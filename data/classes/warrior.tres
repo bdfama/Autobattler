@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="PlayerClassData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_bkjqd"]
+[ext_resource type="Script" path="res://scripts/data/relics/class_stat_relic_effect.gd" id="2_a5s2i"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_rujjv"]
+[ext_resource type="Script" path="res://scripts/data/player_class_data.gd" id="4_jwgmo"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="5_2ir2t"]
+[ext_resource type="Resource" path="res://data/cards/heroes/ember_knight.tres" id="6_8ov8c"]
+[ext_resource type="Resource" path="res://data/cards/heroes/tide_guardian.tres" id="7_fwuxe"]
+[ext_resource type="Resource" path="res://data/cards/heroes/grove_warden.tres" id="8_48voe"]
+[ext_resource type="Resource" path="res://data/cards/heroes/shadow_rogue.tres" id="9_8i4hq"]
+[ext_resource type="Resource" path="res://data/cards/heroes/thorn_archer.tres" id="10_erjtx"]
+[ext_resource type="Resource" path="res://data/cards/items/iron_sword.tres" id="11_d2qwg"]
+[ext_resource type="Resource" path="res://data/cards/items/oak_shield.tres" id="12_1iwrn"]
+[ext_resource type="Resource" path="res://data/cards/items/swift_boots.tres" id="13_3718b"]
+[ext_resource type="Resource" path="res://data/cards/items/ember_ring.tres" id="14_eprxc"]
+[ext_resource type="Resource" path="res://data/cards/spells/war_cry.tres" id="15_ce2g0"]
+[ext_resource type="Resource" path="res://data/cards/spells/healing_potion.tres" id="16_n6ucg"]
+[ext_resource type="Resource" path="res://data/cards/players/spiked_armor.tres" id="17_v338d"]
+[ext_resource type="Resource" path="res://data/cards/players/barrier.tres" id="18_t6m4f"]
+
+[sub_resource type="Resource" id="Resource_0ciy3"]
+script = ExtResource("2_a5s2i")
+unit_class = 0
+all_classes = true
+hp_percent = 15
+attack_percent = 10
+
+[sub_resource type="Resource" id="Resource_6q5rc"]
+script = ExtResource("3_rujjv")
+id = &"battle_hardened"
+display_name = "Battle Hardened"
+effects = Array[ExtResource("1_bkjqd")]([SubResource("Resource_0ciy3")])
+
+[resource]
+script = ExtResource("4_jwgmo")
+id = &"warrior"
+display_name = "Warrior"
+description = "Leads a strong team of heroes into battle and gears them up with items. Few spells, but tough heroes."
+element = 3
+max_hp = 70
+starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("6_8ov8c"), ExtResource("7_fwuxe"), ExtResource("8_48voe"), ExtResource("9_8i4hq"), ExtResource("10_erjtx"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("13_3718b"), ExtResource("14_eprxc"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("17_v338d"), ExtResource("17_v338d"), ExtResource("17_v338d"), ExtResource("18_t6m4f"), ExtResource("18_t6m4f")])
+passive = SubResource("Resource_6q5rc")

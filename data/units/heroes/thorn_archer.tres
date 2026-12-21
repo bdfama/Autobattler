@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_4jlxq"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_vlgxd"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_w3du8"]
+
+[sub_resource type="Resource" id="Resource_f7f6p"]
+script = ExtResource("2_w3du8")
+hits = 3
+per_level = 2
+target = 1
+
+[resource]
+script = ExtResource("2_vlgxd")
+id = &"thorn_archer"
+display_name = "Thorn Archer"
+element = 2
+unit_class = 2
+preferred_zone = 2
+max_hp = 40
+attack = 7
+attack_interval = 1.1
+attack_range = 4
+ability_name = "Volley"
+ability_mana = 60
+ability_effects = Array[ExtResource("1_4jlxq")]([SubResource("Resource_f7f6p")])
+crit_chance = 15

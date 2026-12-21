@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_iw772"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_bqv68"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_n2xpk"]
+
+[sub_resource type="Resource" id="Resource_meafi"]
+script = ExtResource("2_bqv68")
+amount = 10
+hits = 2
+per_level = 4
+target = 1
+
+[resource]
+script = ExtResource("2_n2xpk")
+id = &"night_stalker"
+display_name = "Night Stalker"
+element = 4
+unit_class = 2
+preferred_zone = 1
+max_hp = 45
+attack = 6
+attack_interval = 0.9
+attack_range = 2
+ability_name = "Twin Shot"
+ability_mana = 50
+ability_effects = Array[ExtResource("1_iw772")]([SubResource("Resource_meafi")])
+crit_chance = 15

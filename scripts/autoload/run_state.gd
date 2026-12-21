@@ -1,0 +1,777 @@
+extends Node
+## Everything about the current run: deck, board, HP, gold, relics, map and position.
+
+signal changed
+
+const LANES := 5 ## Map columns.
+const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
+
+var active: bool = false
+var rules: GameRules
+var hp: int = 0
+var max_hp: int = 0
+var gold: int = 0
+var deck: Array[CardInstance] = []
+## Heroes that stay on the board between fights: Vector2i -> CardInstance.
+var board: Dictionary = {}
+var relics: Array[RelicData] = []
+## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
+var afflictions: Array[RelicData] = []
+## Temporary buffs from wells: [{"relic": RelicData, "fights": int}], counted down per fight.
+var blessings: Array[Dictionary] = []
+## What the last elite did to you, shown on the reward screen ("" = nothing).
+var last_curse_text: String = ""
+## The character the player chose for this run ("you").
+var player_class: PlayerClassData
+## Cards that leveled up and still wait for the player to pick a perk.
+## Each entry: {"card": CardInstance, "options": Array[PerkData]}.
+var pending_level_ups: Array[Dictionary] = []
+var map: Array[MapNode] = []
+var current_node: int = -1
+## Map nodes entered this act, in order (the path drawn on the map).
+var visited: Array[int] = []
+var last_gold_reward: int = 0
+var pending_relic_choice: bool = false
+var last_victory: bool = false
+var gems_earned: int = 0
+var seed_value: int = 0
+## Current act (world): 1-3, then Eternal (4, 5, ...).
+var act: int = 1
+## Floors cleared in earlier acts. total_floor() adds the floor in this act.
+var floor_offset: int = 0
+## True once all normal acts are cleared (the run counts as a win).
+var cleared_all_acts: bool = false
+## A boss that ended the act was beaten: the reward screen continues to the next act.
+var pending_next_act: bool = false
+## Bosses already used in this act, so a multi-boss act never repeats one.
+var _used_bosses: Array[EncounterData] = []
+var rng := RandomNumberGenerator.new()
+
+
+func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
+	rules = CardDB.rules
+	player_class = p_class
+	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system())
+	rng.seed = seed_value
+	max_hp = player_class.max_hp
+	hp = max_hp
+	gold = player_class.starting_gold
+	deck.clear()
+	board.clear()
+	relics.clear()
+	afflictions.clear()
+	blessings.clear()
+	last_curse_text = ""
+	pending_level_ups.clear()
+	for card in SaveManager.get_deck(player_class):
+		_add_or_merge(card)
+	current_node = -1
+	gems_earned = 0
+	pending_relic_choice = false
+	act = 1
+	floor_offset = 0
+	cleared_all_acts = false
+	pending_next_act = false
+	_generate_map()
+	active = true
+	changed.emit()
+
+
+## 1-based floor in the current act (or the one about to be entered).
+func floor_number() -> int:
+	return 1 if current_node < 0 else map[current_node].floor_index + 1
+
+
+## 1-based floor counted over the whole run (all acts).
+func total_floor() -> int:
+	return floor_offset + floor_number()
+
+
+func is_eternal() -> bool:
+	return act > rules.bosses_per_act.size()
+
+
+## Eternal floors cleared: the leaderboard score.
+func eternal_score() -> int:
+	if not is_eternal():
+		return 0
+	var normal_floors := 0
+	for bosses in rules.bosses_per_act:
+		normal_floors += rules.map_floors + bosses - 1
+	return maxi(total_floor() - normal_floors - 1, 0)
+
+
+func bosses_this_act() -> int:
+	return rules.bosses_per_act[act - 1] if act <= rules.bosses_per_act.size() else rules.eternal_bosses
+
+
+## Floors in this act: the normal floors plus one floor per extra boss.
+func act_floors() -> int:
+	return rules.map_floors + bosses_this_act() - 1
+
+
+func act_name() -> String:
+	if is_eternal():
+		return "Eternal %d" % (act - rules.bosses_per_act.size())
+	return rules.act_names[act - 1] if act <= rules.act_names.size() else "Act %d" % act
+
+
+## Starts the next act: new map, full heal. After the last normal act the run goes Eternal.
+func start_next_act() -> void:
+	floor_offset += act_floors()
+	act += 1
+	pending_next_act = false
+	current_node = -1
+	hp = max_hp
+	_generate_map()
+	changed.emit()
+
+
+## Relics plus the class passive: everything that gives the team a passive bonus.
+func bonuses() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	if player_class != null and player_class.passive != null:
+		list.append(player_class.passive)
+	list.append_array(relics)
+	list.append_array(afflictions)
+	for blessing in blessings:
+		list.append(blessing["relic"])
+	return list
+
+
+func hand_size() -> int:
+	var size := rules.hand_size(total_floor() - 1) + perk_bonus(&"draw_bonus")
+	for relic in bonuses():
+		for effect in relic.effects:
+			if effect != null:
+				size += effect.draw_bonus()
+	return size
+
+
+func energy_per_fight() -> int:
+	var energy := rules.energy_per_round + perk_bonus(&"energy_bonus")
+	for relic in bonuses():
+		for effect in relic.effects:
+			if effect != null:
+				energy += effect.energy_bonus()
+	return energy
+
+
+# ---------------------------------------------------------------- map
+
+## The map has LANES columns. Paths only go straight up or to a neighbouring lane, and at
+## most MAX_CROSSINGS pairs of paths cross on the whole map, so routes stay easy to read.
+func _generate_map() -> void:
+	map.clear()
+	visited.clear()
+	_used_bosses.clear()
+	var floor_count := act_floors()
+	var lanes_per_floor: Array = [] ## Array of sorted lane lists
+	var edges: Array = [] ## per floor gap: Array of [from_lane, to_lane]
+	var crossings := 0
+	var start: Array[int] = []
+	for lane in LANES:
+		start.append(lane)
+	_shuffle(start)
+	var first: Array[int] = start.slice(0, rng.randi_range(3, 4))
+	first.sort()
+	lanes_per_floor.append(first)
+	for f in range(1, floor_count):
+		var below: Array[int] = lanes_per_floor[f - 1]
+		var gap: Array = []
+		var above: Array[int] = []
+		if f >= rules.map_floors - 1:
+			# Boss floors: one node in the middle that every path leads to.
+			above = [LANES / 2]
+			for lane in below:
+				gap.append([lane, LANES / 2])
+		else:
+			# Each node goes up straight or to a neighbouring lane.
+			for lane in below:
+				var options: Array[int] = [lane, lane, lane]
+				if lane > 0:
+					options.append(lane - 1)
+				if lane < LANES - 1:
+					options.append(lane + 1)
+				var target: int = options[rng.randi_range(0, options.size() - 1)]
+				if _crosses(gap, lane, target):
+					if crossings >= MAX_CROSSINGS or rng.randf() < 0.7:
+						target = lane
+						if _crosses(gap, lane, target):
+							target = _uncrossed_target(gap, lane)
+					else:
+						crossings += 1
+				gap.append([lane, target])
+				if not above.has(target):
+					above.append(target)
+			# 3 or 4 nodes per floor: split paths into free neighbouring lanes.
+			var wanted := rng.randi_range(3, 4)
+			var tries := 0
+			while above.size() < wanted and tries < 30:
+				tries += 1
+				var from: int = below[rng.randi_range(0, below.size() - 1)]
+				var side := from + (1 if rng.randf() < 0.5 else -1)
+				if side < 0 or side >= LANES or above.has(side) or _crosses(gap, from, side):
+					continue
+				gap.append([from, side])
+				above.append(side)
+			# Some extra branches to neighbouring nodes, without crossings.
+			for lane in below:
+				for side: int in [lane - 1, lane + 1]:
+					if above.has(side) and rng.randf() < 0.4 and not _has_edge(gap, lane, side) and not _crosses(gap, lane, side):
+						gap.append([lane, side])
+			above.sort()
+		lanes_per_floor.append(above)
+		edges.append(gap)
+	# Build the nodes.
+	var by_lane: Array = [] ## floor -> {lane: MapNode}
+	for f in floor_count:
+		var row := {}
+		for lane: int in lanes_per_floor[f]:
+			var node := MapNode.new()
+			node.index = map.size()
+			node.floor_index = f
+			node.x = (lane + 0.5) / LANES
+			node.type = _node_type_for_floor(f)
+			if node.is_battle():
+				node.encounter = _pick_encounter(node.type, floor_offset + f + 1)
+			map.append(node)
+			row[lane] = node
+		by_lane.append(row)
+	for f in edges.size():
+		for edge: Array in edges[f]:
+			var from: MapNode = by_lane[f][edge[0]]
+			var to: MapNode = by_lane[f + 1][edge[1]]
+			if not from.next.has(to.index):
+				from.next.append(to.index)
+
+
+func _shuffle(values: Array[int]) -> void:
+	for i in range(values.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := values[i]
+		values[i] = values[j]
+		values[j] = tmp
+
+
+func _has_edge(gap: Array, from: int, to: int) -> bool:
+	for edge: Array in gap:
+		if edge[0] == from and edge[1] == to:
+			return true
+	return false
+
+
+## True if a path from lane `from` up to lane `to` would cross a path already in `gap`.
+static func _crosses(gap: Array, from: int, to: int) -> bool:
+	for edge: Array in gap:
+		var a: int = edge[0]
+		var b: int = edge[1]
+		if (a < from and b > to) or (a > from and b < to):
+			return true
+	return false
+
+
+## A neighbouring (or straight) lane that crosses nothing; straight up as a last resort.
+func _uncrossed_target(gap: Array, from: int) -> int:
+	for target: int in [from, from - 1, from + 1]:
+		if target >= 0 and target < LANES and not _crosses(gap, from, target):
+			return target
+	return from
+
+
+func _node_type_for_floor(f: int) -> MapNode.Type:
+	if f == 0:
+		return MapNode.Type.FIGHT
+	if f >= rules.map_floors - 1:
+		return MapNode.Type.BOSS
+	if f == rules.map_floors - 2:
+		return MapNode.Type.REST
+	var roll := rng.randi_range(1, 100)
+	if f >= 3 and roll <= 16:
+		return MapNode.Type.ELITE
+	if roll <= 62:
+		return MapNode.Type.FIGHT
+	if roll <= 78:
+		return MapNode.Type.SHOP
+	if roll <= 86:
+		return MapNode.Type.REST
+	if roll <= 94:
+		return MapNode.Type.WELL
+	return MapNode.Type.TREASURE
+
+
+func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
+	var kind := EncounterData.Kind.NORMAL
+	if type == MapNode.Type.ELITE:
+		kind = EncounterData.Kind.ELITE
+	elif type == MapNode.Type.BOSS:
+		kind = EncounterData.Kind.BOSS
+	var options := CardDB.encounters_for(kind, floor_no, act)
+	if kind == EncounterData.Kind.BOSS:
+		# Newest bosses first; never the same boss twice in one act.
+		var fresh := options.filter(func(e: EncounterData) -> bool: return not _used_bosses.has(e))
+		var newest := fresh.filter(func(e: EncounterData) -> bool: return e.min_act == mini(act, _max_boss_act()))
+		if not newest.is_empty():
+			fresh = newest
+		if not fresh.is_empty():
+			options.assign(fresh)
+	if options.is_empty():
+		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, act)
+	var picked := options[rng.randi_range(0, options.size() - 1)]
+	if kind == EncounterData.Kind.BOSS:
+		_used_bosses.append(picked)
+	return picked
+
+
+func _max_boss_act() -> int:
+	var best := 1
+	for e in CardDB.encounters_for(EncounterData.Kind.BOSS, 999, 999):
+		best = maxi(best, e.min_act)
+	return best
+
+
+func available_nodes() -> Array[int]:
+	var result: Array[int] = []
+	if current_node < 0:
+		for node in map:
+			if node.floor_index == 0:
+				result.append(node.index)
+	else:
+		result.assign(map[current_node].next)
+	return result
+
+
+## Moves to a map node. Returns the screen to open.
+func enter_node(index: int) -> String:
+	current_node = index
+	visited.append(index)
+	last_curse_text = ""
+	changed.emit()
+	match map[index].type:
+		MapNode.Type.SHOP:
+			return "shop"
+		MapNode.Type.REST:
+			return "rest"
+		MapNode.Type.WELL:
+			return "well"
+		MapNode.Type.TREASURE:
+			pending_relic_choice = true
+			return "reward"
+	return "battle"
+
+
+func current_encounter() -> EncounterData:
+	return map[current_node].encounter if current_node >= 0 else null
+
+
+## Called after a battle. Returns the next screen.
+## `wounds`: CardInstance -> fraction of HP missing for heroes that survived.
+func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] = [], wounds: Dictionary = {}) -> String:
+	hp = player_hp
+	# Damage stays on heroes until a campfire or well heals it.
+	for hero: CardInstance in wounds:
+		hero.wound = clampf(wounds[hero], 0.0, 0.95)
+	# Heroes that died leave the board and go back to the draw pile, keeping level and items.
+	for hero in fallen:
+		hero.wound = rules.fallen_wound
+		if is_on_board(hero):
+			board.erase(hero_cell(hero))
+	_tick_blessings()
+	if hp <= 0:
+		end_run(false)
+		return "result"
+	if winner != "player":
+		# Retreated: keep going without a reward. Losing to the boss ends the run.
+		if map[current_node].type == MapNode.Type.BOSS:
+			end_run(false)
+			return "result"
+		changed.emit()
+		return "map"
+	var encounter := current_encounter()
+	last_gold_reward = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
+	gold += last_gold_reward
+	if map[current_node].type == MapNode.Type.BOSS:
+		# Every boss gives a relic. The last boss of an act opens the next act.
+		pending_relic_choice = true
+		if map[current_node].floor_index == act_floors() - 1:
+			pending_next_act = true
+			if act == rules.bosses_per_act.size() and not cleared_all_acts:
+				cleared_all_acts = true
+				SaveManager.add_gems(rules.victory_gems)
+		changed.emit()
+		return "reward"
+	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
+	changed.emit()
+	return "reward"
+
+
+func end_run(victory: bool) -> void:
+	victory = victory or cleared_all_acts
+	last_victory = victory
+	gems_earned = total_floor() * 2 + (rules.victory_gems if cleared_all_acts else 0)
+	SaveManager.add_gems(total_floor() * 2)
+	SaveManager.record_run(victory, total_floor())
+	if is_eternal():
+		Leaderboard.submit(eternal_score(), String(player_class.id) if player_class else "", total_floor())
+	active = false
+	changed.emit()
+
+
+# ---------------------------------------------------------------- deck and board
+
+## Cards you can draw this fight: not on the board and not attached to a hero.
+func draw_pile() -> Array[CardInstance]:
+	var pile: Array[CardInstance] = []
+	for card in deck:
+		if not is_on_board(card) and not is_attached(card):
+			pile.append(card)
+	return pile
+
+
+func draw_hand() -> Array[CardInstance]:
+	var pile := draw_pile()
+	for i in range(pile.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := pile[i]
+		pile[i] = pile[j]
+		pile[j] = tmp
+	var hand := pile.slice(0, mini(hand_size(), pile.size()))
+	# With an empty board, make sure the hand has at least one hero (if the deck has one).
+	if board.is_empty() and not hand.any(_is_hero):
+		for card in pile.slice(hand.size()):
+			if _is_hero(card):
+				if hand.is_empty():
+					hand.append(card)
+				else:
+					hand[hand.size() - 1] = card
+				break
+	return hand
+
+
+func _is_hero(card: CardInstance) -> bool:
+	return card.data.kind == CardData.Kind.HERO
+
+
+func is_on_board(card: CardInstance) -> bool:
+	return board.values().has(card)
+
+
+func is_attached(card: CardInstance) -> bool:
+	for hero: CardInstance in board.values():
+		if hero.items.has(card) or hero.skills.has(card):
+			return true
+	return false
+
+
+func hero_cell(card: CardInstance) -> Vector2i:
+	for cell in board:
+		if board[cell] == card:
+			return cell
+	return Vector2i(-1, -1)
+
+
+func place_hero(card: CardInstance, cell: Vector2i) -> bool:
+	if card.data.kind != CardData.Kind.HERO or not BattleSim.is_player_cell(cell) or board.has(cell):
+		return false
+	board[cell] = card
+	changed.emit()
+	return true
+
+
+## Moves (or swaps) heroes on the board during preparation.
+func move_hero(from: Vector2i, to: Vector2i) -> void:
+	if not board.has(from) or not BattleSim.is_player_cell(to) or from == to:
+		return
+	var other: CardInstance = board.get(to)
+	board[to] = board[from]
+	if other != null:
+		board[from] = other
+	else:
+		board.erase(from)
+	changed.emit()
+
+
+func attach_item(item: CardInstance, hero: CardInstance) -> bool:
+	if item.data.kind != CardData.Kind.ITEM or not hero.has_free_item_slot():
+		return false
+	hero.items.append(item)
+	changed.emit()
+	return true
+
+
+func attach_skill(skill: CardInstance, hero: CardInstance) -> bool:
+	if skill.data.kind != CardData.Kind.SKILL or not hero.has_free_socket():
+		return false
+	hero.skills.append(skill)
+	changed.emit()
+	return true
+
+
+## A spell was cast. Returns true if it used its last charge and left the deck.
+func use_spell(card: CardInstance) -> bool:
+	if card.uses_left < 0:
+		return false
+	card.uses_left -= 1
+	if card.uses_left <= 0:
+		deck.erase(card)
+		changed.emit()
+		return true
+	return false
+
+
+## Adds a card. Heroes and items with the same name merge into a higher level.
+## Returns a short text for the UI.
+func acquire(data: CardData) -> String:
+	var text := _add_or_merge(data)
+	changed.emit()
+	return text
+
+
+func _add_or_merge(data: CardData) -> String:
+	if data.merges():
+		var existing := find_instance(data)
+		if existing != null:
+			if existing.level >= rules.max_level:
+				return "%s is already max level." % data.display_name
+			existing.level += 1
+			_queue_level_up(existing)
+			return "%s reached level %d!" % [data.display_name, existing.level]
+	deck.append(CardInstance.new(data))
+	return "%s added to your deck." % data.display_name
+
+
+# ---------------------------------------------------------------- level-up perks
+
+const PERK_CHOICES := 3
+
+
+func _queue_level_up(card: CardInstance) -> void:
+	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
+		return p.stackable or not card.perks.has(p))
+	var options: Array[PerkData] = []
+	while options.size() < PERK_CHOICES and not pool.is_empty():
+		options.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	if not options.is_empty():
+		pending_level_ups.append({"card": card, "options": options})
+
+
+func has_pending_level_up() -> bool:
+	return not pending_level_ups.is_empty()
+
+
+## Pick option `index` for the oldest pending level-up.
+func choose_perk(index: int) -> PerkData:
+	if pending_level_ups.is_empty():
+		return null
+	var entry: Dictionary = pending_level_ups.pop_front()
+	var options: Array[PerkData] = entry["options"]
+	var perk := options[clampi(index, 0, options.size() - 1)]
+	(entry["card"] as CardInstance).perks.append(perk)
+	changed.emit()
+	return perk
+
+
+## Every card instance in the run (deck plus items attached to heroes), once.
+func all_instances() -> Array[CardInstance]:
+	var list: Array[CardInstance] = []
+	for card in deck:
+		if not list.has(card):
+			list.append(card)
+		for item in card.items + card.skills:
+			if not list.has(item):
+				list.append(item)
+	return list
+
+
+func perk_bonus(field: StringName) -> int:
+	var total := 0
+	for card in all_instances():
+		total += card.perk_bonus(field)
+	return total
+
+
+func find_instance(data: CardData) -> CardInstance:
+	for card in deck:
+		if card.data == data:
+			return card
+	return null
+
+
+## Level you would get by taking this card now (1 = new card).
+func level_after_acquire(data: CardData) -> int:
+	var existing := find_instance(data) if data.merges() else null
+	return existing.level + 1 if existing != null else 1
+
+
+func can_acquire(data: CardData) -> bool:
+	return level_after_acquire(data) <= rules.max_level
+
+
+# ---------------------------------------------------------------- curses
+
+## An elite curses you: a curse card in your deck or a lasting affliction.
+## Returns the text for the player, or "" if there was nothing left to give.
+func apply_elite_curse() -> String:
+	var options: Array = []
+	options.append_array(CardDB.curse_cards())
+	options.append_array(CardDB.all_afflictions().filter(func(a: RelicData) -> bool: return not afflictions.has(a)))
+	if options.is_empty():
+		return ""
+	var picked: Variant = options[rng.randi_range(0, options.size() - 1)]
+	if picked is CardData:
+		deck.append(CardInstance.new(picked))
+		return "The elite cursed your deck: %s (%s)" % [picked.display_name, picked.build_description()]
+	afflictions.append(picked)
+	return "The elite cursed you: %s (%s)" % [picked.display_name, picked.build_description()]
+
+
+func curse_cards_in_deck() -> Array[CardInstance]:
+	var list: Array[CardInstance] = []
+	list.assign(deck.filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.CURSE))
+	return list
+
+
+func cleanse_affliction(affliction: RelicData) -> void:
+	afflictions.erase(affliction)
+	changed.emit()
+
+
+## Campfire purify: removes every affliction and every curse card.
+func purify() -> int:
+	var count := afflictions.size()
+	afflictions.clear()
+	for card in curse_cards_in_deck():
+		deck.erase(card)
+		count += 1
+	changed.emit()
+	return count
+
+
+func has_curses() -> bool:
+	return not afflictions.is_empty() or not curse_cards_in_deck().is_empty()
+
+
+func remove_card(card: CardInstance) -> void:
+	if is_on_board(card):
+		board.erase(hero_cell(card))
+	for hero: CardInstance in board.values():
+		hero.items.erase(card)
+		hero.skills.erase(card)
+	deck.erase(card)
+	changed.emit()
+
+
+func random_cards(count: int) -> Array[CardData]:
+	var pool := CardDB.reward_pool().filter(can_acquire)
+	var picked: Array[CardData] = []
+	while picked.size() < count and not pool.is_empty():
+		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return picked
+
+
+func random_relics(count: int) -> Array[RelicData]:
+	var pool := CardDB.all_relics().filter(func(r: RelicData) -> bool: return not relics.has(r))
+	var picked: Array[RelicData] = []
+	while picked.size() < count and not pool.is_empty():
+		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return picked
+
+
+func add_relic(relic: RelicData) -> void:
+	relics.append(relic)
+	changed.emit()
+
+
+func spend_gold(amount: int) -> bool:
+	if gold < amount:
+		return false
+	gold -= amount
+	changed.emit()
+	return true
+
+
+## Campfire rest: heals you and fully heals every hero.
+func rest_heal() -> void:
+	hp = mini(hp + int(max_hp * rules.rest_heal_percent / 100.0), max_hp)
+	heal_heroes(1.0)
+	changed.emit()
+
+
+## Heals every hero card by `fraction` of its max HP.
+func heal_heroes(fraction: float) -> void:
+	for card in deck:
+		card.wound = maxf(card.wound - fraction, 0.0)
+
+
+func wounded_heroes() -> int:
+	return deck.filter(func(c: CardInstance) -> bool: return c.wound > 0.0).size()
+
+
+## Well: pay gold to heal heroes and yourself.
+func well_heal() -> bool:
+	if not spend_gold(rules.well_heal_price):
+		return false
+	hp = mini(hp + int(max_hp * rules.well_heal_percent / 100.0), max_hp)
+	heal_heroes(rules.well_heal_percent / 100.0)
+	changed.emit()
+	return true
+
+
+## Well: pay gold for a temporary buff that lasts a few fights.
+func well_bless(relic: RelicData) -> bool:
+	if not spend_gold(rules.well_blessing_price):
+		return false
+	blessings.append({"relic": relic, "fights": rules.well_blessing_fights})
+	changed.emit()
+	return true
+
+
+func _tick_blessings() -> void:
+	for blessing in blessings:
+		blessing["fights"] -= 1
+	blessings = blessings.filter(func(b: Dictionary) -> bool: return b["fights"] > 0)
+
+
+## An enemy put a curse card in your deck (it stays after the fight).
+func add_curse_card(curse: CardData) -> CardInstance:
+	var card := CardInstance.new(curse)
+	deck.append(card)
+	changed.emit()
+	return card
+
+
+func next_battle_seed() -> int:
+	return rng.randi()
+
+
+## Short description of the run, used by the DevChat.
+func summary() -> Dictionary:
+	if not active:
+		return {"active": false}
+	var cards: PackedStringArray = []
+	for card in deck:
+		cards.append(card.get_display_name() + (" (%d uses)" % card.uses_left if card.uses_left >= 0 else ""))
+	var board_text: PackedStringArray = []
+	for cell in board:
+		board_text.append("%s@%d,%d" % [board[cell].get_display_name(), cell.x, cell.y])
+	var relic_names: PackedStringArray = []
+	for relic in relics:
+		relic_names.append(relic.display_name)
+	var encounter := current_encounter()
+	return {
+		"active": active,
+		"class": String(player_class.id) if player_class else "",
+		"hp": hp,
+		"max_hp": max_hp,
+		"gold": gold,
+		"act": act,
+		"floor": floor_number(),
+		"total_floor": total_floor(),
+		"node": map[current_node].label() if current_node >= 0 else "",
+		"encounter": String(encounter.id) if encounter else "",
+		"deck": cards,
+		"board": board_text,
+		"relics": relic_names,
+		"afflictions": afflictions.map(func(a: RelicData) -> String: return a.display_name),
+		"seed": seed_value,
+	}

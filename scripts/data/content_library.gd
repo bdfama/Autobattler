@@ -1,0 +1,70 @@
+class_name ContentLibrary
+extends RefCounted
+## Loads every content resource from the data folders (subfolders included).
+## Used by the CardDB autoload and by headless tests.
+
+const DATA_ROOT := "res://data"
+
+var cards: Dictionary = {} ## StringName -> CardData
+var units: Dictionary = {} ## StringName -> UnitData (heroes and enemies)
+var encounters: Dictionary = {} ## StringName -> EncounterData
+var relics: Dictionary = {} ## StringName -> RelicData
+var classes: Dictionary = {} ## StringName -> PlayerClassData
+var perks: Dictionary = {} ## StringName -> PerkData
+var afflictions: Dictionary = {} ## StringName -> RelicData (negative, from elites)
+var combos: Dictionary = {} ## StringName -> SkillComboData
+var blessings: Dictionary = {} ## StringName -> RelicData (temporary buffs bought at wells)
+var rules: GameRules
+
+
+func load_all(root: String = DATA_ROOT) -> void:
+	cards = _load_folder(root.path_join("cards"))
+	units = _load_folder(root.path_join("units"))
+	encounters = _load_folder(root.path_join("encounters"))
+	relics = _load_folder(root.path_join("relics"))
+	classes = _load_folder(root.path_join("classes"))
+	perks = _load_folder(root.path_join("perks"))
+	afflictions = _load_folder(root.path_join("afflictions"))
+	blessings = _load_folder(root.path_join("blessings"))
+	combos = _load_folder(root.path_join("combos"))
+	BattleSim.combos.assign(combos.values())
+	var rules_path := root.path_join("rules.tres")
+	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()
+
+
+## Checks a deck against the rules. Returns "" when valid, else the problem.
+func validate_deck(deck: Array[CardData]) -> String:
+	if deck.size() != rules.deck_size:
+		return "Deck needs exactly %d cards (now %d)." % [rules.deck_size, deck.size()]
+	var counts := {}
+	for card in deck:
+		counts[card] = counts.get(card, 0) + 1
+	for card: CardData in counts:
+		var limit := rules.max_spell_copies if card.is_castable() else 1
+		if counts[card] > limit:
+			return "Max %d copies of %s." % [limit, card.display_name]
+	return ""
+
+
+static func _load_folder(path: String) -> Dictionary:
+	var found := {}
+	_load_into(path, found)
+	return found
+
+
+static func _load_into(path: String, found: Dictionary) -> void:
+	for entry in ResourceLoader.list_directory(path):
+		if entry.ends_with("/"):
+			_load_into(path.path_join(entry.trim_suffix("/")), found)
+			continue
+		if not (entry.ends_with(".tres") or entry.ends_with(".res")):
+			continue
+		var res := load(path.path_join(entry))
+		if res == null or not ("id" in res):
+			push_warning("Skipping %s: not a content resource" % entry)
+			continue
+		if String(res.id) == "":
+			res.id = StringName(entry.get_basename())
+		if found.has(res.id):
+			push_warning("Duplicate content id '%s' in %s" % [res.id, path])
+		found[res.id] = res

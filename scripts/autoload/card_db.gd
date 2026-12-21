@@ -1,0 +1,115 @@
+extends Node
+## Knows every card, unit, encounter and relic in res://data, plus the GameRules.
+## Drop a new .tres file in the right folder and it shows up in the game.
+
+var library := ContentLibrary.new()
+var rules: GameRules:
+	get:
+		return library.rules
+
+
+func _ready() -> void:
+	reload()
+
+
+func reload() -> void:
+	library.load_all()
+	print("CardDB: %d cards, %d units, %d encounters, %d relics, %d classes" % [
+		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size(), library.classes.size()])
+	print("CardDB: %d perks" % library.perks.size())
+
+
+func get_card(id: StringName) -> CardData:
+	return library.cards.get(id)
+
+
+func all_cards() -> Array[CardData]:
+	var list: Array[CardData] = []
+	list.assign(library.cards.values())
+	list.sort_custom(_by_kind_then_name)
+	return list
+
+
+func unlocked_cards() -> Array[CardData]:
+	var list: Array[CardData] = []
+	list.assign(all_cards().filter(func(c: CardData) -> bool:
+		return c.kind != CardData.Kind.CURSE and SaveManager.is_card_unlocked(c)))
+	return list
+
+
+## Cards that may appear in rewards and shops for this save.
+func reward_pool() -> Array[CardData]:
+	var list: Array[CardData] = []
+	list.assign(all_cards().filter(func(c: CardData) -> bool:
+		return c.in_reward_pool and c.kind != CardData.Kind.CURSE and SaveManager.is_card_unlocked(c)))
+	return list
+
+
+## Playable classes in display order.
+func all_classes() -> Array[PlayerClassData]:
+	var list: Array[PlayerClassData] = []
+	list.assign(library.classes.values())
+	list.sort_custom(func(a: PlayerClassData, b: PlayerClassData) -> bool:
+		return a.sort_order < b.sort_order if a.sort_order != b.sort_order else String(a.id) < String(b.id))
+	return list
+
+
+func get_class_data(id: StringName) -> PlayerClassData:
+	var found: PlayerClassData = library.classes.get(id)
+	if found == null and not library.classes.is_empty():
+		found = all_classes()[0]
+	return found
+
+
+## Perks that can be offered when a card of this kind levels up, sorted by id.
+func perks_for(kind: CardData.Kind) -> Array[PerkData]:
+	var list: Array[PerkData] = []
+	for perk: PerkData in library.perks.values():
+		if perk.fits(kind):
+			list.append(perk)
+	list.sort_custom(func(a: PerkData, b: PerkData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
+## Curse cards an elite can add to your deck.
+func curse_cards() -> Array[CardData]:
+	var list: Array[CardData] = []
+	list.assign(all_cards().filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.CURSE))
+	return list
+
+
+## Lasting negative effects an elite can give you.
+func all_blessings() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	list.assign(library.blessings.values())
+	list.sort_custom(func(a: RelicData, b: RelicData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
+func all_afflictions() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	list.assign(library.afflictions.values())
+	list.sort_custom(func(a: RelicData, b: RelicData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
+func all_relics() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	list.assign(library.relics.values())
+	list.sort_custom(func(a: RelicData, b: RelicData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
+func encounters_for(kind: EncounterData.Kind, floor_number: int, act: int = 1) -> Array[EncounterData]:
+	var list: Array[EncounterData] = []
+	for e: EncounterData in library.encounters.values():
+		if e.kind == kind and e.min_floor <= floor_number and e.min_act <= act:
+			list.append(e)
+	list.sort_custom(func(a: EncounterData, b: EncounterData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
+func _by_kind_then_name(a: CardData, b: CardData) -> bool:
+	if a.kind != b.kind:
+		return a.kind < b.kind
+	return a.display_name < b.display_name

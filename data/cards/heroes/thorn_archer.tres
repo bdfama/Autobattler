@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_dk1ni"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_hi1q7"]
+[ext_resource type="Resource" path="res://data/units/heroes/thorn_archer.tres" id="3_l72p6"]
+
+[resource]
+script = ExtResource("2_hi1q7")
+id = &"thorn_archer"
+display_name = "Thorn Archer"
+kind = 0
+element = 2
+cost = 2
+unit = ExtResource("3_l72p6")

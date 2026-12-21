@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_k3uby"]
+[ext_resource type="Resource" path="res://data/units/enemies/fire_imp.tres" id="2_5f0vx"]
+[ext_resource type="Resource" path="res://data/units/enemies/slime.tres" id="3_c6t6u"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_kaajj"]
+
+[sub_resource type="Resource" id="Resource_p4tan"]
+script = ExtResource("1_k3uby")
+unit = ExtResource("2_5f0vx")
+cell = Vector2i(2, 1)
+
+[sub_resource type="Resource" id="Resource_etbel"]
+script = ExtResource("1_k3uby")
+unit = ExtResource("2_5f0vx")
+cell = Vector2i(4, 1)
+
+[sub_resource type="Resource" id="Resource_se8y0"]
+script = ExtResource("1_k3uby")
+unit = ExtResource("3_c6t6u")
+cell = Vector2i(3, 4)
+
+[resource]
+script = ExtResource("4_kaajj")
+id = &"imps"
+display_name = "Imp Nest"
+enemies = Array[ExtResource("1_k3uby")]([SubResource("Resource_p4tan"), SubResource("Resource_etbel"), SubResource("Resource_se8y0")])

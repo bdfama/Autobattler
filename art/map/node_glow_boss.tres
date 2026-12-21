@@ -1,0 +1,53 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://art/map/node_glow_boss_sheet.png" id="1_7v8hb"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dbs3g"]
+atlas = ExtResource("1_7v8hb")
+region = Rect2(0, 0, 50, 50)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_h1log"]
+atlas = ExtResource("1_7v8hb")
+region = Rect2(50, 0, 50, 50)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_10fmu"]
+atlas = ExtResource("1_7v8hb")
+region = Rect2(100, 0, 50, 50)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vxm6c"]
+atlas = ExtResource("1_7v8hb")
+region = Rect2(150, 0, 50, 50)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_585kf"]
+atlas = ExtResource("1_7v8hb")
+region = Rect2(200, 0, 50, 50)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2xhig"]
+atlas = ExtResource("1_7v8hb")
+region = Rect2(250, 0, 50, 50)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dbs3g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_h1log")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_10fmu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vxm6c")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_585kf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2xhig")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 10.0
+}]

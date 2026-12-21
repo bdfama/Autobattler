@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_lj6ox"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_d1t7j"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_h6sk7"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_wggmr"]
+
+[sub_resource type="Resource" id="Resource_e34tj"]
+script = ExtResource("2_d1t7j")
+amount = 15
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Resource_kod6k"]
+script = ExtResource("3_wggmr")
+status = 4
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Resource_d1t7j"]
+script = ExtResource("3_wggmr")
+status = 7
+stacks = 4
+per_level = 0
+target = 2
+
+[resource]
+script = ExtResource("2_h6sk7")
+id = &"tide_leviathan"
+display_name = "Tide Leviathan"
+element = 1
+unit_class = 1
+max_hp = 320
+attack = 8
+attack_interval = 1.3
+attack_range = 2
+ability_name = "Crushing Wave"
+ability_mana = 50
+ability_effects = Array[ExtResource("1_lj6ox")]([SubResource("Resource_e34tj"), SubResource("Resource_kod6k"), SubResource("Resource_d1t7j")])
+armor = 15
+magic_resist = 20
+nature_resist = -25

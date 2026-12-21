@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_vgjp7"]
+[ext_resource type="Script" path="res://scripts/data/relics/element_damage_relic_effect.gd" id="2_wpcgo"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_4ce7r"]
+
+[sub_resource type="Resource" id="Resource_xsonf"]
+script = ExtResource("2_wpcgo")
+
+[resource]
+script = ExtResource("3_4ce7r")
+id = &"phoenix_feather"
+display_name = "Phoenix Feather"
+rarity = 2
+effects = Array[ExtResource("1_vgjp7")]([SubResource("Resource_xsonf")])

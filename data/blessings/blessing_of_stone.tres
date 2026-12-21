@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_6b1dm"]
+[ext_resource type="Script" path="res://scripts/data/relics/class_stat_relic_effect.gd" id="2_onoaa"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_w2shp"]
+
+[sub_resource type="Resource" id="Resource_wv4b7"]
+script = ExtResource("2_onoaa")
+all_classes = true
+hp_percent = 35
+
+[resource]
+script = ExtResource("3_w2shp")
+id = &"blessing_of_stone"
+display_name = "Blessing of Stone"
+effects = Array[ExtResource("1_6b1dm")]([SubResource("Resource_wv4b7")])

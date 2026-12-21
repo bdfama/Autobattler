@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_787lh"]
+[ext_resource type="Script" path="res://scripts/data/relics/class_stat_relic_effect.gd" id="2_85hry"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_mko7o"]
+
+[sub_resource type="Resource" id="Resource_q8d75"]
+script = ExtResource("2_85hry")
+
+[resource]
+script = ExtResource("3_mko7o")
+id = &"bulwark_banner"
+display_name = "Bulwark Banner"
+rarity = 1
+effects = Array[ExtResource("1_787lh")]([SubResource("Resource_q8d75")])

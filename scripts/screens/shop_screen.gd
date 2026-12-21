@@ -1,0 +1,110 @@
+extends Control
+## Buy cards (duplicates of heroes and items level them up), buy a relic or remove a card.
+
+var _offers: Array[CardData] = []
+var _relic: RelicData
+var _sold: Dictionary = {}
+var _relic_sold: bool = false
+var _removed_here: bool = false
+var _message: String = ""
+var _root: Control
+
+
+func _ready() -> void:
+	_offers = RunState.random_cards(5)
+	var relics := RunState.random_relics(1)
+	_relic = relics[0] if not relics.is_empty() else null
+	_build()
+
+
+func _build() -> void:
+	if _root != null:
+		_root.queue_free()
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+	UiKit.run_header(_root)
+	var column := UiKit.centered_column(_root, 12)
+	column.add_child(UiKit.title("Shop"))
+	if _message != "":
+		var msg := UiKit.label(_message, 16, Color("7fd69c"))
+		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(msg)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	column.add_child(row)
+	for i in _offers.size():
+		var card := _offers[i]
+		var slot := VBoxContainer.new()
+		var level := RunState.level_after_acquire(card)
+		var price := card.get_shop_price()
+		var can_buy := not _sold.has(i) and RunState.gold >= price and RunState.can_acquire(card)
+		var view := CardView.new().setup(card, mini(level, RunState.rules.max_level), true)
+		view.dimmed = not can_buy
+		view.pressed.connect(_buy.bind(i))
+		slot.add_child(view)
+		var text := "Sold" if _sold.has(i) else ("Max level" if not RunState.can_acquire(card) else "Buy %dg%s" % [price, "" if level == 1 else " → Lv%d" % level])
+		var buy := UiKit.button(text, _buy.bind(i), 192)
+		buy.disabled = not can_buy
+		slot.add_child(buy)
+		row.add_child(slot)
+	var services := HBoxContainer.new()
+	services.alignment = BoxContainer.ALIGNMENT_CENTER
+	services.add_theme_constant_override("separation", 14)
+	column.add_child(services)
+	if _relic != null:
+		var relic_button := UiKit.relic_button("Sold" if _relic_sold else "Relic: %s (%dg)" % [_relic.display_name, RunState.rules.relic_price], _buy_relic, 330)
+		relic_button.tooltip_text = _relic.build_description()
+		relic_button.disabled = _relic_sold or RunState.gold < RunState.rules.relic_price
+		services.add_child(relic_button)
+	var remove := UiKit.button("Remove a card (%dg)" % RunState.rules.remove_price, _remove, 240)
+	remove.disabled = _removed_here or RunState.gold < RunState.rules.remove_price or RunState.deck.size() <= 1
+	services.add_child(remove)
+	services.add_child(UiKit.button("Leave", func() -> void: EventBus.go_to("map")))
+	if not RunState.afflictions.is_empty():
+		var cleanse_row := HBoxContainer.new()
+		cleanse_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		cleanse_row.add_theme_constant_override("separation", 14)
+		column.add_child(cleanse_row)
+		for affliction in RunState.afflictions:
+			var cleanse := UiKit.button("Cleanse %s (%dg)" % [affliction.display_name, RunState.rules.cleanse_price], _cleanse.bind(affliction), 260)
+			cleanse.tooltip_text = affliction.build_description()
+			cleanse.disabled = RunState.gold < RunState.rules.cleanse_price
+			cleanse_row.add_child(cleanse)
+
+
+func _buy(index: int) -> void:
+	if _sold.has(index) or not RunState.can_acquire(_offers[index]):
+		return
+	if RunState.spend_gold(_offers[index].get_shop_price()):
+		_message = RunState.acquire(_offers[index])
+		_sold[index] = true
+		_build()
+		LevelUpPicker.open_if_pending(self, _build)
+
+
+func _buy_relic() -> void:
+	if RunState.spend_gold(RunState.rules.relic_price):
+		RunState.add_relic(_relic)
+		_relic_sold = true
+		_message = "You got %s." % _relic.display_name
+		_build()
+
+
+func _remove() -> void:
+	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card?")
+	picker.picked.connect(func(card: CardInstance) -> void:
+		if RunState.spend_gold(RunState.rules.remove_price):
+			RunState.remove_card(card)
+			_removed_here = true
+			_message = "%s removed." % card.data.display_name
+		_build())
+	add_child(picker)
+
+
+func _cleanse(affliction: RelicData) -> void:
+	if RunState.spend_gold(RunState.rules.cleanse_price):
+		RunState.cleanse_affliction(affliction)
+		_message = "%s cleansed." % affliction.display_name
+		_build()

@@ -1,0 +1,37 @@
+extends Control
+## Campfire: heal, remove a card, or purify all curses (free, pick one).
+
+
+func _ready() -> void:
+	UiKit.run_header(self)
+	var column := UiKit.centered_column(self, 16)
+	column.add_child(UiKit.title("Campfire"))
+	column.add_child(UiKit.button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 320))
+	column.add_child(UiKit.button("Reflect: remove a card", _remove, 320))
+	if RunState.has_curses():
+		var purify := UiKit.button("Purify: remove all curses", _purify, 320)
+		var names: PackedStringArray = []
+		for affliction in RunState.afflictions:
+			names.append(affliction.display_name)
+		for card in RunState.curse_cards_in_deck():
+			names.append(card.data.display_name)
+		purify.tooltip_text = ", ".join(names)
+		column.add_child(purify)
+
+
+func _rest() -> void:
+	RunState.rest_heal()
+	EventBus.go_to("map")
+
+
+func _remove() -> void:
+	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card?")
+	picker.picked.connect(func(card: CardInstance) -> void:
+		RunState.remove_card(card)
+		EventBus.go_to("map"))
+	add_child(picker)
+
+
+func _purify() -> void:
+	RunState.purify()
+	EventBus.go_to("map")

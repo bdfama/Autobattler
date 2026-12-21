@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="GameRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_avw25"]
+[ext_resource type="Resource" path="res://data/cards/heroes/ember_knight.tres" id="2_c15rd"]
+[ext_resource type="Resource" path="res://data/cards/heroes/tide_guardian.tres" id="3_00wxb"]
+[ext_resource type="Resource" path="res://data/cards/heroes/grove_warden.tres" id="4_3ahds"]
+[ext_resource type="Resource" path="res://data/cards/heroes/shadow_rogue.tres" id="5_w3ep2"]
+[ext_resource type="Resource" path="res://data/cards/heroes/thorn_archer.tres" id="6_f2lht"]
+[ext_resource type="Resource" path="res://data/cards/items/iron_sword.tres" id="7_38gux"]
+[ext_resource type="Resource" path="res://data/cards/items/oak_shield.tres" id="8_0j8qp"]
+[ext_resource type="Resource" path="res://data/cards/items/swift_boots.tres" id="9_edu8e"]
+[ext_resource type="Resource" path="res://data/cards/items/ember_ring.tres" id="10_worsg"]
+[ext_resource type="Resource" path="res://data/cards/spells/war_cry.tres" id="11_hx4kh"]
+[ext_resource type="Resource" path="res://data/cards/spells/healing_potion.tres" id="12_uphw8"]
+[ext_resource type="Resource" path="res://data/cards/players/spiked_armor.tres" id="13_vy3nv"]
+[ext_resource type="Resource" path="res://data/cards/players/barrier.tres" id="14_62har"]
+[ext_resource type="Script" path="res://scripts/data/game_rules.gd" id="15_p66nj"]
+
+[resource]
+script = ExtResource("15_p66nj")
+default_deck = Array[ExtResource("1_avw25")]([ExtResource("2_c15rd"), ExtResource("3_00wxb"), ExtResource("4_3ahds"), ExtResource("5_w3ep2"), ExtResource("6_f2lht"), ExtResource("7_38gux"), ExtResource("8_0j8qp"), ExtResource("9_edu8e"), ExtResource("10_worsg"), ExtResource("11_hx4kh"), ExtResource("11_hx4kh"), ExtResource("11_hx4kh"), ExtResource("12_uphw8"), ExtResource("12_uphw8"), ExtResource("12_uphw8"), ExtResource("13_vy3nv"), ExtResource("13_vy3nv"), ExtResource("13_vy3nv"), ExtResource("14_62har"), ExtResource("14_62har")])

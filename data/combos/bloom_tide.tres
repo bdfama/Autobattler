@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="SkillComboData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_dvhvq"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="2_6oegn"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_k4ja0"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="4_tebfv"]
+[ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="5_ye20h"]
+
+[sub_resource type="Resource" id="Resource_6lmke"]
+script = ExtResource("2_6oegn")
+amount = 14
+per_level = 6
+target = 4
+
+[sub_resource type="Resource" id="Resource_h2iw2"]
+script = ExtResource("3_k4ja0")
+status = 2
+stacks = 4
+per_level = 2
+target = 4
+
+[sub_resource type="Resource" id="Resource_67rax"]
+script = ExtResource("4_tebfv")
+amount = 8
+per_level = 4
+target = 2
+
+[resource]
+script = ExtResource("5_ye20h")
+id = &"bloom_tide"
+display_name = "Bloom Tide"
+element_a = 1
+effects = Array[ExtResource("1_dvhvq")]([SubResource("Resource_6lmke"), SubResource("Resource_h2iw2"), SubResource("Resource_67rax")])
+fx = 2

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_bxmvv"]
+[ext_resource type="Resource" path="res://data/units/enemies/lava_golem.tres" id="2_ck7dg"]
+[ext_resource type="Resource" path="res://data/units/enemies/fire_imp.tres" id="3_rtc2c"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_8mh2v"]
+
+[sub_resource type="Resource" id="Resource_6acp4"]
+script = ExtResource("1_bxmvv")
+unit = ExtResource("2_ck7dg")
+cell = Vector2i(2, 4)
+
+[sub_resource type="Resource" id="Resource_63dx7"]
+script = ExtResource("1_bxmvv")
+unit = ExtResource("2_ck7dg")
+cell = Vector2i(4, 4)
+
+[sub_resource type="Resource" id="Resource_nid7m"]
+script = ExtResource("1_bxmvv")
+unit = ExtResource("3_rtc2c")
+level = 2
+cell = Vector2i(3, 1)
+
+[resource]
+script = ExtResource("4_8mh2v")
+id = &"golem_pair"
+display_name = "Twin Golems"
+kind = 1
+enemies = Array[ExtResource("1_bxmvv")]([SubResource("Resource_6acp4"), SubResource("Resource_63dx7"), SubResource("Resource_nid7m")])
+gold_min = 35
+gold_max = 50

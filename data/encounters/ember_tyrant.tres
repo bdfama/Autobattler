@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_o2x04"]
+[ext_resource type="Resource" path="res://data/units/enemies/ember_tyrant.tres" id="2_v6dww"]
+[ext_resource type="Resource" path="res://data/units/enemies/fire_imp.tres" id="3_5ggyd"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_p67s4"]
+
+[sub_resource type="Resource" id="Resource_hfiet"]
+script = ExtResource("1_o2x04")
+unit = ExtResource("2_v6dww")
+cell = Vector2i(3, 4)
+
+[sub_resource type="Resource" id="Resource_f6aui"]
+script = ExtResource("1_o2x04")
+unit = ExtResource("3_5ggyd")
+level = 2
+cell = Vector2i(1, 1)
+
+[sub_resource type="Resource" id="Resource_jc6sh"]
+script = ExtResource("1_o2x04")
+unit = ExtResource("3_5ggyd")
+level = 2
+cell = Vector2i(5, 1)
+
+[resource]
+script = ExtResource("4_p67s4")
+id = &"ember_tyrant"
+display_name = "The Ember Tyrant"
+kind = 2
+min_act = 2
+enemies = Array[ExtResource("1_o2x04")]([SubResource("Resource_hfiet"), SubResource("Resource_f6aui"), SubResource("Resource_jc6sh")])
+gold_min = 60
+gold_max = 80

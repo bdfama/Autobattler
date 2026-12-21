@@ -1,0 +1,470 @@
+class_name CardView
+extends Control
+## A card drawn with the Aseprite card template (art/cards): a frame per card kind,
+## an art window with an element background, and text placed on the template slices.
+## Full size is 2x the 96x144 template; compact (hand, deck lists) is 1.5x.
+
+signal pressed
+
+const ART_DIR := "res://art/cards/"
+const TEMPLATE_SIZE := Vector2(96, 144)
+const FULL_SCALE := 2.0
+const COMPACT_SCALE := 1.5
+const FULL_SIZE := TEMPLATE_SIZE * FULL_SCALE
+const COMPACT_SIZE := TEMPLATE_SIZE * COMPACT_SCALE
+## Slice rects in template pixels (from art/cards/slices.json).
+const SLICES := {
+	"name": Rect2(8, 7, 59, 9),
+	"energy": Rect2(76, 6, 12, 11),
+	"tier": Rect2(39, 22, 18, 7),
+	"art": Rect2(11, 34, 74, 51),
+	"description": Rect2(10, 94, 76, 29),
+	"element": Rect2(37, 123, 22, 21),
+}
+const ROMAN := ["I", "II", "III", "IV", "V"]
+## Hover this long (mouse) before the big text shows.
+const HOVER_DELAY := 0.25
+## Hold this long (touch or mouse) to show the big text instead of clicking.
+const HOLD_DELAY := 0.4
+
+static var _textures: Dictionary = {}
+
+var card_data: CardData
+var instance: CardInstance
+var level: int = 1
+var uses_left: int = -1
+var interactive: bool = true
+var compact: bool = false
+## Hero cards can be flipped (right click) to show their combat stats on the back.
+var flipped: bool = false
+## When set, the card can be dragged onto the board.
+var draggable: bool = false
+## Grayed out (e.g. not enough energy). Hover keeps it gray.
+var _hovered: bool = false
+var _holding: bool = false
+var _hold_shown: bool = false
+var _touch_input: bool = false
+var dimmed: bool = false:
+	set(value):
+		dimmed = value
+		_apply_tint(false)
+
+
+func setup(p_card: CardData, p_level: int = 1, p_interactive: bool = true, p_compact: bool = false) -> CardView:
+	card_data = p_card
+	level = p_level
+	interactive = p_interactive
+	compact = p_compact
+	uses_left = p_card.max_uses if p_card.is_castable() and p_card.max_uses > 0 else -1
+	_build()
+	return self
+
+
+func setup_instance(p_instance: CardInstance, p_interactive: bool = true, p_compact: bool = false) -> CardView:
+	instance = p_instance
+	setup(p_instance.data, p_instance.level, p_interactive, p_compact)
+	uses_left = p_instance.uses_left
+	_build()
+	return self
+
+
+static func _texture(file: String) -> Texture2D:
+	if not _textures.has(file):
+		var path := ART_DIR + file
+		_textures[file] = load(path) if ResourceLoader.exists(path) else null
+	return _textures[file]
+
+
+static func _kind_file(kind: CardData.Kind) -> String:
+	if kind == CardData.Kind.SKILL and not ResourceLoader.exists(ART_DIR + "frame_skill.png"):
+		return "relic" # Until the art thread draws a skill frame.
+	return String(CardData.Kind.keys()[kind]).to_lower()
+
+
+static func _element_file(element: CardData.Element) -> String:
+	return String(CardData.Element.keys()[element]).to_lower()
+
+
+func _build() -> void:
+	for child in get_children():
+		child.queue_free()
+	var s := COMPACT_SCALE if compact else FULL_SCALE
+	custom_minimum_size = TEMPLATE_SIZE * s
+	size = custom_minimum_size
+	mouse_filter = Control.MOUSE_FILTER_STOP if interactive or draggable else Control.MOUSE_FILTER_PASS
+	tooltip_text = ""
+
+	var element := _element_file(card_data.element)
+	_add_texture(_texture("frame_%s.png" % _kind_file(card_data.kind)), Rect2(Vector2.ZERO, TEMPLATE_SIZE * s))
+	if flipped and _is_hero():
+		_build_back(s)
+		return
+	_add_texture(_texture("art_bg_%s.png" % element), _slice("art", s))
+	var art_texture := _art_texture()
+	if art_texture != null:
+		_add_texture(art_texture, _slice("art", s))
+	else:
+		var initials := _label(_initials(card_data.display_name), int(14 * s), UiKit.INK)
+		_place(initials, _slice("art", s), HORIZONTAL_ALIGNMENT_CENTER)
+	_add_texture(_texture("icon_%s.png" % element), _slice("element", s))
+
+	var name_text := card_data.display_name + (" Lv%d" % level if level > 1 else "")
+	_place_fitted(name_text, _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0), int(8 * s), UiKit.INK,
+		HORIZONTAL_ALIGNMENT_LEFT, false)
+	_place_fitted(str(card_data.cost), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
+	_place_fitted(_tier_text(), _slice("tier", s).grow(s), int(6 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
+	_place_fitted(_body_text(), _slice("description", s).grow(-1.5 * s), int(8 * s), UiKit.INK,
+		HORIZONTAL_ALIGNMENT_CENTER, true)
+
+	if not mouse_entered.is_connected(_hover_on):
+		mouse_entered.connect(_hover_on)
+		mouse_exited.connect(_hover_off)
+
+
+func _is_hero() -> bool:
+	return card_data.kind == CardData.Kind.HERO and card_data.unit != null
+
+
+## The back of a hero card: name, then one row per combat stat.
+func _build_back(s: float) -> void:
+	var inner := Rect2(Vector2(9, 21) * s, Vector2(78, 102) * s)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.1, 0.12, 0.88)
+	shade.position = inner.position
+	shade.size = inner.size
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	_place_fitted(card_data.display_name + (" Lv%d" % level if level > 1 else ""), _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0),
+		int(8 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
+	_place_fitted(str(card_data.cost), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
+	var rows := stat_rows()
+	var row_height := inner.size.y / rows.size()
+	for i in rows.size():
+		var rect := Rect2(inner.position + Vector2(3 * s, i * row_height), Vector2(inner.size.x - 6 * s, row_height))
+		var color: Color = rows[i][2]
+		_place_fitted(rows[i][0], rect, int(6 * s), UiKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false)
+		_place_fitted(rows[i][1], rect, int(6 * s), color, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	_add_texture(_texture("icon_%s.png" % _element_file(card_data.element)), _slice("element", s))
+
+
+## Combat stats of this hero at its level, with items: [label, value, color] rows.
+func stat_rows() -> Array:
+	var u := card_data.unit
+	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
+	var own := CardDB.rules.own_element_resist if CardDB.rules != null else 0
+	var hp := int(round(u.max_hp * mult))
+	var attack := int(round(u.attack * mult))
+	var interval := u.attack_interval
+	if instance != null:
+		for item in instance.items:
+			hp += item.data.bonus_hp * item.level
+			attack += item.data.bonus_attack * item.level
+			if item.data.bonus_attack_speed != 0:
+				interval *= maxf(1.0 - item.data.bonus_attack_speed * item.level / 100.0, 0.2)
+	var rows: Array = [
+		["HP", str(hp), UiKit.INK],
+		["Attack", str(attack), UiKit.INK],
+		["Attack speed", "%.1fs" % interval, UiKit.INK],
+		["Range", str(u.attack_range), UiKit.INK],
+		["Crit chance", "%d%%" % u.crit_chance, UiKit.INK],
+		["Magic damage", "+%d%%" % u.magic_power, UiKit.INK],
+		["Damage resist", "%d%%" % u.armor, UiKit.INK],
+		["Magic resist", "%d%%" % u.magic_resist, UiKit.INK],
+	]
+	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW]:
+		var value := u.resist_for(element, own)
+		var color := Color("7fd69c") if value > 0 else (Color("ff6b6b") if value < 0 else UiKit.INK)
+		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color])
+	return rows
+
+
+func _slice(slice_name: String, s: float) -> Rect2:
+	var r: Rect2 = SLICES[slice_name]
+	return Rect2(r.position * s, r.size * s)
+
+
+func _add_texture(texture: Texture2D, rect: Rect2) -> void:
+	if texture == null:
+		return
+	var tex := TextureRect.new()
+	tex.texture = texture
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.position = rect.position
+	tex.size = rect.size
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tex)
+
+
+func _place(label: Label, rect: Rect2, align: HorizontalAlignment) -> void:
+	label.position = rect.position
+	label.size = rect.size
+	label.horizontal_alignment = align
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	_add_shadow(label)
+	add_child(label)
+
+
+func _add_shadow(label: Label) -> void:
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 1)
+
+
+## Places text in a slice with the largest font size (<= max_size) that fits, centered
+## vertically on the real text height so it sits nicely inside the template box.
+func _place_fitted(text: String, rect: Rect2, max_size: int, color: Color, align: HorizontalAlignment, wrap: bool) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var font_size := max_size
+	var text_size := Vector2.ZERO
+	var spacing := -1 if wrap else 0
+	while font_size > 6:
+		if wrap:
+			text_size = font.get_multiline_string_size(text, align, rect.size.x, font_size)
+			var lines := maxi(1, text.count("\n") + 1)
+			text_size.y += spacing * lines
+		else:
+			text_size = font.get_string_size(text, align, -1, font_size)
+		# Single lines may use the font's empty ascent/descent space beyond the box.
+		var max_height := rect.size.y + 2 if wrap else rect.size.y * 1.6
+		if text_size.x <= rect.size.x and text_size.y <= max_height:
+			break
+		font_size -= 1
+	var label := _label(text, font_size, color)
+	label.horizontal_alignment = align
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_constant_override("line_spacing", spacing)
+	var height := maxf(text_size.y, font.get_height(font_size))
+	# Single lines sit half a template pixel higher: the font's descent makes them look low.
+	var nudge := 0.0 if wrap else rect.size.y * 0.06
+	label.position = Vector2(rect.position.x, rect.get_center().y - height / 2.0 - nudge)
+	label.size = Vector2(rect.size.x, height)
+	_add_shadow(label)
+	add_child(label)
+
+
+## Card art, the hero's unit sprite, or a flask for spells without art.
+func _art_texture() -> Texture2D:
+	if card_data.art != null:
+		return card_data.art
+	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.unit.art != null:
+		return card_data.unit.art
+	if card_data.kind == CardData.Kind.SKILL:
+		var icon := "skill_icon_%s.png" % _element_file(card_data.element)
+		if ResourceLoader.exists(ART_DIR + icon):
+			return _texture(icon)
+	if card_data.is_castable():
+		return _texture("flask_%s.png" % _element_file(card_data.element))
+	return null
+
+
+## Tier box: level for heroes and items, uses left for spells, "!" for curses.
+func _tier_text() -> String:
+	if card_data.kind == CardData.Kind.CURSE:
+		return "!"
+	if card_data.is_castable():
+		return "%dx" % uses_left if uses_left >= 0 else "∞"
+	return ROMAN[clampi(level - 1, 0, ROMAN.size() - 1)]
+
+
+func _tooltip() -> String:
+	var text := "%s (%s)\n%s\n%s" % [card_data.display_name, _kind_line(), card_data.build_description(level),
+		"%s · %s" % [CardData.element_name(card_data.element), CardData.rarity_name(card_data.rarity)]]
+	if card_data.kind == CardData.Kind.HERO and card_data.unit != null:
+		var u := card_data.unit
+		text = "%s (%s)" % [card_data.display_name, _kind_line()]
+		if u.has_ability():
+			text += "\n" + u.ability_text(level)
+		for effect in u.on_hit_effects:
+			if effect != null:
+				text += "\nPassive: on hit, " + effect.describe(level - 1).to_lower() + "."
+		var stats: PackedStringArray = []
+		for row in stat_rows():
+			stats.append("%s %s" % [row[0], row[1]])
+		text += "\n\n" + " · ".join(stats) + "\n%d item slot%s" % [level, "" if level == 1 else "s"]
+	if card_data.kind == CardData.Kind.SKILL:
+		text += "\nMana %d. Socket two skills of different elements in one hero to fuse them:" % card_data.skill_mana
+		for combo in BattleSim.combos:
+			if combo.element_a == card_data.element or combo.element_b == card_data.element:
+				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a
+				text += "\n+ %s = %s" % [CardData.element_name(other), combo.display_name]
+	if card_data.kind == CardData.Kind.HERO:
+		text += "\nSkill sockets: %d" % (1 if level <= 2 else 2)
+	if instance != null:
+		text += instance.perk_text()
+	return text
+
+
+static func _initials(text: String) -> String:
+	var parts := text.split(" ", false)
+	var out := ""
+	for part in parts.slice(0, 2):
+		out += part.left(1)
+	return out.to_upper()
+
+
+func _kind_line() -> String:
+	match card_data.kind:
+		CardData.Kind.HERO:
+			if card_data.unit == null:
+				return "Hero"
+			return "Hero · %s · %s" % [UnitData.class_name_of(card_data.unit.unit_class), UnitData.zone_name(card_data.unit.preferred_zone)]
+		CardData.Kind.ITEM:
+			return "Item"
+		CardData.Kind.SKILL:
+			return "Skill · socket into a hero"
+		CardData.Kind.CURSE:
+			return "Curse · remove at shop or rest"
+		_:
+			return "%s · %s" % [CardData.kind_name(card_data.kind), ("%d uses left" % uses_left) if uses_left >= 0 else "unlimited"]
+
+
+func _body_text() -> String:
+	return _base_body_text() + _perk_names()
+
+
+func _perk_names() -> String:
+	if instance == null or instance.perks.is_empty():
+		return ""
+	var names: PackedStringArray = []
+	for perk in instance.perks:
+		names.append(perk.display_name)
+	return "\n+ " + ", ".join(names)
+
+
+func _base_body_text() -> String:
+	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
+		return _hero_front_text()
+	return card_data.build_description(level)
+
+
+## Front of a hero card: what its ability and passive do. Stats are on the back.
+func _hero_front_text() -> String:
+	var u := card_data.unit
+	var parts: PackedStringArray = []
+	if u.has_ability():
+		var effects: PackedStringArray = []
+		for effect in u.ability_effects:
+			if effect != null:
+				effects.append(effect.describe(level - 1))
+		parts.append("%s: %s." % [u.ability_name, ". ".join(effects)])
+	var passive: PackedStringArray = []
+	for effect in u.on_hit_effects:
+		if effect != null:
+			passive.append(effect.describe(level - 1))
+	if not passive.is_empty():
+		parts.append("Passive: on hit, %s." % ", ".join(passive).to_lower())
+	if parts.is_empty():
+		return _hero_stats(false)
+	return "\n".join(parts)
+
+
+## Hero stats; `full` adds range, speed, item slots and on-hit effects (for tooltips).
+func _hero_stats(full: bool) -> String:
+	var u := card_data.unit
+	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
+	var text := "HP %d  ATK %d" % [int(round(u.max_hp * mult)), int(round(u.attack * mult))]
+	if full:
+		text += "\nRange %d · %.1fs · %s\n%d item slot%s" % [u.attack_range, u.attack_interval,
+			UnitData.zone_name(u.preferred_zone), level, "" if level == 1 else "s"]
+		for effect in u.on_hit_effects:
+			if effect != null:
+				text += "\nOn hit: " + effect.describe(level - 1)
+	return text
+
+
+func _label(text: String, size: int, color: Color) -> Label:
+	var l := UiKit.label(text, size, color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _hover_on() -> void:
+	_hovered = true
+	_apply_tint(true)
+	if _touch_input:
+		return
+	await get_tree().create_timer(HOVER_DELAY).timeout
+	if is_instance_valid(self) and _hovered and not _touch_input:
+		show_readout()
+
+
+func _hover_off() -> void:
+	_hovered = false
+	_apply_tint(false)
+	if not _hold_shown:
+		hide_readout()
+
+
+func _apply_tint(hovered: bool) -> void:
+	var base := Color(0.55, 0.55, 0.55) if dimmed else Color.WHITE
+	modulate = base * (Color(1.15, 1.15, 1.15) if hovered else Color.WHITE)
+
+
+## Big readable text for this card (see CardReadout).
+func show_readout() -> void:
+	if not is_inside_tree():
+		return
+	var lines := _tooltip().split("\n", true, 1)
+	var title := card_data.display_name + (" Lv%d" % level if level > 1 else "")
+	var subtitle := "%s · %d energy" % [_kind_line(), card_data.cost]
+	if _is_hero() and interactive:
+		subtitle += " · right click: flip"
+	var body := lines[1] if lines.size() > 1 else ""
+	CardReadout.show_for(self, title, subtitle, body, UiKit.kind_color(card_data.kind))
+
+
+func hide_readout() -> void:
+	CardReadout.hide_for(self)
+
+
+func _exit_tree() -> void:
+	hide_readout()
+
+
+## Clicks fire on release, so holding a card (touch) can show its text instead.
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_touch_input = event.device == InputEvent.DEVICE_ID_EMULATION
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed and _is_hero():
+		flipped = not flipped
+		_build()
+		accept_event()
+		return
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if event.pressed:
+		_holding = true
+		_hold_shown = false
+		await get_tree().create_timer(HOLD_DELAY).timeout
+		if is_instance_valid(self) and _holding and _touch_input:
+			_hold_shown = true
+			show_readout()
+	else:
+		var was_click := _holding and not _hold_shown
+		_holding = false
+		if _hold_shown:
+			_hold_shown = false
+			hide_readout()
+		if was_click and interactive and get_global_rect().has_point(event.global_position):
+			accept_event()
+			pressed.emit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN:
+		_holding = false
+		hide_readout()
+
+
+func _get_drag_data(_at_position: Vector2) -> Variant:
+	if not draggable or instance == null:
+		return null
+	var preview := CardView.new().setup_instance(instance, false, true)
+	preview.modulate = Color(1, 1, 1, 0.85)
+	set_drag_preview(preview)
+	return {"card": instance}

@@ -1,0 +1,40 @@
+# Godot 4 generated files
+.godot/
+/android/
+# Note: *.import files next to assets ARE committed in Godot 4.
+# They hold import settings (e.g. nearest filtering for pixel art).
+
+# Exports
+/build/
+/export/
+*.pck
+*.exe
+*.zip
+export_credentials.cfg
+
+# Local dev secrets / settings (never commit)
+*.local.cfg
+.env
+dev_chat_secrets.cfg
+
+# DevChat inbox lives only on the dev machine; Claude reads it there
+feedback/inbox.jsonl
+feedback/screenshots/
+
+# Mono / C# (not used, but harmless)
+.mono/
+data_*/
+mono_crash.*.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
+.vscode/
+.idea/
+
+# Aseprite source backups
+*.aseprite~
+
+# Talo plugin is installed locally (Asset Library / GitHub release); its settings.cfg holds the access key
+addons/talo/

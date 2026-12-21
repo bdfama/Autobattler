@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_h1052"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_ofdms"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_x58ik"]
+
+[sub_resource type="Resource" id="Resource_pj1mb"]
+script = ExtResource("2_ofdms")
+amount = 12
+per_level = 0
+target = 2
+
+[resource]
+script = ExtResource("2_x58ik")
+id = &"lava_golem"
+display_name = "Lava Golem"
+element = 3
+unit_class = 1
+max_hp = 80
+attack = 7
+attack_interval = 1.6
+ability_name = "Magma Slam"
+ability_mana = 60
+ability_effects = Array[ExtResource("1_h1052")]([SubResource("Resource_pj1mb")])
+armor = 30
+water_resist = -25

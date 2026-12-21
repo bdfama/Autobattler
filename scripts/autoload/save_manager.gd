@@ -1,0 +1,128 @@
+extends Node
+## Meta progression that survives between runs: gems, unlocked cards, saved deck, stats.
+
+signal gems_changed(gems: int)
+
+const SAVE_PATH := "user://save.json"
+
+var gems: int = 0
+var unlocked_cards: PackedStringArray = []
+## Class id -> card ids of the deck built in "Build deck". Missing = the class's starting deck.
+var saved_decks: Dictionary = {}
+## Class picked last time, preselected in the menus.
+var last_class: String = ""
+## Name shown on the online leaderboard. Empty until the player picks one.
+var player_name: String = ""
+var runs_played: int = 0
+var runs_won: int = 0
+var best_floor: int = 0
+
+
+func _ready() -> void:
+	load_game()
+
+
+func is_card_unlocked(card: CardData) -> bool:
+	return card.unlocked_by_default or unlocked_cards.has(String(card.id))
+
+
+func try_unlock(card: CardData) -> bool:
+	if is_card_unlocked(card) or gems < card.unlock_cost_gems:
+		return false
+	gems -= card.unlock_cost_gems
+	unlocked_cards.append(String(card.id))
+	gems_changed.emit(gems)
+	save_game()
+	return true
+
+
+func add_gems(amount: int) -> void:
+	gems += amount
+	gems_changed.emit(gems)
+	save_game()
+
+
+## The deck to start a run with as this class. Falls back to the class's starting deck
+## if the saved one is missing or no longer valid.
+func get_deck(player_class: PlayerClassData) -> Array[CardData]:
+	var deck: Array[CardData] = []
+	for id in saved_decks.get(String(player_class.id), PackedStringArray()):
+		var card := CardDB.get_card(StringName(id))
+		if card != null and is_card_unlocked(card):
+			deck.append(card)
+	if CardDB.library.validate_deck(deck) != "":
+		deck = starting_deck(player_class)
+	return deck
+
+
+func starting_deck(player_class: PlayerClassData) -> Array[CardData]:
+	var deck: Array[CardData] = []
+	deck.assign(player_class.starting_deck if not player_class.starting_deck.is_empty() else CardDB.rules.default_deck)
+	return deck
+
+
+func set_deck(player_class: PlayerClassData, deck: Array[CardData]) -> void:
+	var ids := PackedStringArray()
+	for card in deck:
+		ids.append(String(card.id))
+	saved_decks[String(player_class.id)] = ids
+	save_game()
+
+
+func set_last_class(player_class: PlayerClassData) -> void:
+	last_class = String(player_class.id)
+	save_game()
+
+
+func record_run(victory: bool, floor_reached: int) -> void:
+	runs_played += 1
+	if victory:
+		runs_won += 1
+	best_floor = maxi(best_floor, floor_reached)
+	save_game()
+
+
+func save_game() -> void:
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		push_error("Could not write save file: %s" % error_string(FileAccess.get_open_error()))
+		return
+	file.store_string(JSON.stringify({
+		"version": 3,
+		"gems": gems,
+		"unlocked_cards": Array(unlocked_cards),
+		"saved_decks": _decks_to_json(),
+		"last_class": last_class,
+		"player_name": player_name,
+		"runs_played": runs_played,
+		"runs_won": runs_won,
+		"best_floor": best_floor,
+	}, "\t"))
+
+
+func load_game() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if not data is Dictionary:
+		push_warning("Save file is unreadable, starting fresh.")
+		return
+	gems = int(data.get("gems", 0))
+	unlocked_cards = PackedStringArray(data.get("unlocked_cards", []))
+	saved_decks.clear()
+	var decks: Variant = data.get("saved_decks", {})
+	if decks is Dictionary:
+		for class_id: String in decks:
+			saved_decks[class_id] = PackedStringArray(decks[class_id])
+	last_class = String(data.get("last_class", ""))
+	player_name = String(data.get("player_name", ""))
+	runs_played = int(data.get("runs_played", 0))
+	runs_won = int(data.get("runs_won", 0))
+	best_floor = int(data.get("best_floor", 0))
+
+
+func _decks_to_json() -> Dictionary:
+	var out := {}
+	for class_id: String in saved_decks:
+		out[class_id] = Array(saved_decks[class_id])
+	return out

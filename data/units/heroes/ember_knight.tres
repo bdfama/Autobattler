@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_ol552"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_0ebac"]
+[ext_resource type="Texture2D" path="res://art/units/warrior/south-east.png" id="2_6o5r1"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_rrrvw"]
+
+[sub_resource type="Resource" id="Resource_7mmhq"]
+script = ExtResource("2_0ebac")
+amount = 15
+per_level = 6
+
+[resource]
+script = ExtResource("2_rrrvw")
+id = &"ember_knight"
+display_name = "Ember Knight"
+element = 3
+art = ExtResource("2_6o5r1")
+max_hp = 70
+attack = 7
+ability_name = "Flame Slash"
+ability_mana = 50
+ability_effects = Array[ExtResource("1_ol552")]([SubResource("Resource_7mmhq")])
+crit_chance = 10
+armor = 15

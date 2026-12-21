@@ -1,0 +1,90 @@
+class_name BattleUnit
+extends RefCounted
+## Runtime state of one unit in a BattleSim: a hero, an enemy, or the player (commander).
+
+enum Status {
+	BURN, ## Lose HP equal to stacks every second, then -1 stack.
+	POISON, ## Lose HP equal to stacks every second, then -1 stack.
+	REGEN, ## Heal HP equal to stacks every second, then -1 stack.
+	STRENGTH, ## +1 damage per stack on every hit. Lasts the whole fight.
+	WEAK, ## Deal 25% less damage. -1 stack every second.
+	THORNS, ## When hit, deal damage equal to stacks back to the attacker.
+	SILENCE, ## Gains no mana. -1 stack every second.
+	DISARM, ## Items do nothing (no item attack, no item on-hit). -1 stack every second.
+}
+
+const STATUS_NAMES := {
+	Status.BURN: "Burn",
+	Status.POISON: "Poison",
+	Status.REGEN: "Regen",
+	Status.STRENGTH: "Strength",
+	Status.WEAK: "Weak",
+	Status.THORNS: "Thorns",
+	Status.SILENCE: "Silence",
+	Status.DISARM: "Disarm",
+}
+
+var id: String
+var team: int = 0 ## BattleSim.Team
+var data: UnitData
+var card: CardInstance ## Hero card (heroes only).
+var is_commander: bool = false
+var display_name: String
+var element: CardData.Element = CardData.Element.NEUTRAL
+var level: int = 1
+var cell: Vector2i = Vector2i(-1, -1)
+
+var max_hp: int = 1
+var hp: int = 1
+var block: int = 0
+var attack: int = 0
+var attack_ticks: int = 10
+var move_ticks: int = 5
+var attack_range: int = 1
+var on_hit_effects: Array[Effect] = []
+var crit_chance: int = 0 ## Percent.
+var magic_power: int = 0 ## Percent bonus to ability, skill and spell damage.
+var armor: int = 0 ## Percent less damage from attacks.
+var magic_resist: int = 0 ## Percent less damage from abilities, skills and spells.
+var resists: Dictionary = {} ## CardData.Element -> percent less damage of that element.
+## Attack and on-hit effects that come from items (switched off by Disarm).
+var item_attack: int = 0
+var item_on_hit: Array[Effect] = []
+var statuses: Dictionary = {} ## Status -> stacks
+## Mana fills from attacking and being hit; a full bar casts the ability.
+var mana: int = 0
+var max_mana: int = 0 ## 0 = no ability.
+var ability_name: String = ""
+var ability_effects: Array[Effect] = []
+## Socketed skills and fused combos, cast with the ability:
+## [{"name": String, "effects": Array[Effect], "level": int, "element": int, "fx": String}]
+var skill_casts: Array[Dictionary] = []
+## Elite leader: a full mana bar curses the player (once per fight).
+var casts_curse: bool = false
+
+var attack_cooldown: int = 0
+var move_cooldown: int = 0
+var target: BattleUnit
+
+
+func is_alive() -> bool:
+	return hp > 0
+
+
+func get_status(status: Status) -> int:
+	return statuses.get(status, 0)
+
+
+func change_status(status: Status, amount: int) -> void:
+	var value: int = get_status(status) + amount
+	if value <= 0:
+		statuses.erase(status)
+	else:
+		statuses[status] = value
+
+
+func status_text() -> String:
+	var parts: PackedStringArray = []
+	for s in statuses:
+		parts.append("%s %d" % [STATUS_NAMES[s], statuses[s]])
+	return "  ".join(parts)

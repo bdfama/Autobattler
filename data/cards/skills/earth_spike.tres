@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_3m14j"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_gr2v3"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_wvw2e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_bxb4o"]
+
+[sub_resource type="Resource" id="Resource_ofhho"]
+script = ExtResource("2_gr2v3")
+amount = 16
+per_level = 6
+
+[sub_resource type="Resource" id="Resource_bq7xi"]
+script = ExtResource("3_wvw2e")
+status = 4
+
+[resource]
+script = ExtResource("4_bxb4o")
+id = &"earth_spike"
+display_name = "Earth Spike"
+kind = 5
+element = 2
+rarity = 1
+effects = Array[ExtResource("1_3m14j")]([SubResource("Resource_ofhho"), SubResource("Resource_bq7xi")])
+max_uses = 0
+skill_mana = 50

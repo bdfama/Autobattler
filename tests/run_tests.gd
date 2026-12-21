@@ -1,0 +1,382 @@
+extends SceneTree
+## Headless tests. Run from the project folder:
+##   godot --headless --path . -s tests/run_tests.gd
+## Exit code 0 = all passed. Also prints a balance report.
+
+var _failures: int = 0
+var _checks: int = 0
+var lib := ContentLibrary.new()
+
+
+func _initialize() -> void:
+	lib.load_all()
+	_test_content_loads()
+	_test_default_deck()
+	_test_classes()
+	_test_perks()
+	_test_curses()
+	_test_mana_and_abilities()
+	_test_acts_and_seasons()
+	_test_wounds_and_nasty_enemies()
+	_test_skills_and_combos()
+	_test_descriptions()
+	_test_damage_block_thorns()
+	_test_units_fight_and_move()
+	_test_no_heroes_hits_player()
+	_test_energy_regen()
+	_test_spells_and_relics()
+	_test_combat_stats()
+	_test_deterministic()
+	_test_every_encounter_ends()
+	_balance_report()
+	print("\n%d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func check(condition: bool, what: String) -> void:
+	_checks += 1
+	if not condition:
+		_failures += 1
+		printerr("FAIL: " + what)
+
+
+func card(id: String) -> CardData:
+	return lib.cards[StringName(id)]
+
+
+func _sim(heroes: Array, encounter_id: String, seed_value: int = 1, relics: Array[RelicData] = [], floor_number: int = 1) -> BattleSim:
+	return BattleSim.new(lib.rules, 50, 50, heroes, lib.encounters[StringName(encounter_id)], floor_number, relics, seed_value)
+
+
+func _hero(id: String, cell: Vector2i, level: int = 1) -> Dictionary:
+	return {"card": CardInstance.new(card(id), level), "cell": cell}
+
+
+func _test_content_loads() -> void:
+	check(lib.cards.size() >= 20, "at least 20 cards load")
+	check(lib.relics.size() >= 5, "relics load")
+	for c: CardData in lib.cards.values():
+		match c.kind:
+			CardData.Kind.HERO:
+				check(c.unit != null, "hero card %s has a unit" % c.id)
+			CardData.Kind.SPELL, CardData.Kind.PLAYER:
+				check(not c.effects.is_empty(), "castable %s has effects" % c.id)
+	for kind in EncounterData.Kind.values():
+		var found := false
+		for e: EncounterData in lib.encounters.values():
+			found = found or e.kind == kind
+		check(found, "an encounter of kind %s exists" % EncounterData.Kind.keys()[kind])
+	for e: EncounterData in lib.encounters.values():
+		for s in e.enemies:
+			check(s.cell.y < BattleSim.PLAYER_FIRST_ROW and BattleSim.is_on_board(s.cell), "%s enemy on enemy side" % e.id)
+
+
+func _test_default_deck() -> void:
+	check(lib.validate_deck(lib.rules.default_deck) == "", "default deck is valid: " + lib.validate_deck(lib.rules.default_deck))
+	var too_many: Array[CardData] = []
+	too_many.assign(lib.rules.default_deck)
+	too_many[0] = card("tide_guardian")
+	check(lib.validate_deck(too_many) != "", "two copies of a hero is rejected")
+
+
+func _test_classes() -> void:
+	check(lib.classes.has(&"warrior") and lib.classes.has(&"mage"), "warrior and mage classes load")
+	for player_class: PlayerClassData in lib.classes.values():
+		var problem := lib.validate_deck(player_class.starting_deck)
+		check(problem == "", "%s starting deck is valid: %s" % [player_class.id, problem])
+		check(player_class.passive != null, "%s has a passive" % player_class.id)
+		check(not lib.relics.values().has(player_class.passive), "%s passive is not in the relic pool" % player_class.id)
+	var warrior: PlayerClassData = lib.classes[&"warrior"]
+	var mage: PlayerClassData = lib.classes[&"mage"]
+	var count_kind := func(deck: Array[CardData], kind: CardData.Kind) -> int:
+		return deck.filter(func(c: CardData) -> bool: return c.kind == kind).size()
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.HERO) > count_kind.call(mage.starting_deck, CardData.Kind.HERO), "warrior has more heroes than mage")
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.ITEM) >= 3, "warrior deck has items")
+	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
+	var passive: Array[RelicData] = [warrior.passive]
+	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
+	check(tough.units[0].max_hp == 46, "warrior passive gives every hero +15%% HP: %d" % tough.units[0].max_hp)
+	var energy := 0
+	for effect in mage.passive.effects:
+		energy += effect.energy_bonus()
+	check(energy == 1, "mage passive gives +1 energy")
+
+
+func _test_perks() -> void:
+	check(lib.perks.size() >= 9, "perks load: %d" % lib.perks.size())
+	for perk: PerkData in lib.perks.values():
+		check(perk.build_description().length() > 3, "perk %s has text" % perk.id)
+	var archer := CardInstance.new(card("thorn_archer"), 2)
+	archer.perks.append(lib.perks[&"toughness"])
+	archer.perks.append(lib.perks[&"spiked_hide"])
+	var sim := _sim([{"card": archer, "cell": Vector2i(3, 9)}], "slimes")
+	var unit := sim.units[0]
+	var base := int(round(40 * lib.rules.level_multiplier(2)))
+	check(unit.max_hp == int(round(base * 1.25)), "toughness gives +25%% HP: %d" % unit.max_hp)
+	check(unit.get_status(BattleUnit.Status.THORNS) == 3, "spiked hide gives 3 thorns")
+	var sword := CardInstance.new(card("iron_sword"), 2)
+	sword.perks.append(lib.perks[&"treasure_hunter"])
+	check(sword.perk_bonus(&"gold_per_win") == 8, "treasure hunter adds gold per win")
+
+
+func _test_curses() -> void:
+	var curses := lib.cards.values().filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.CURSE)
+	check(curses.size() >= 3, "curse cards load")
+	check(lib.afflictions.size() >= 2, "afflictions load")
+	for c: CardData in curses:
+		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
+	check(card("cursed_blade").build_description() == "When drawn: Deal 6 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
+	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
+	sim.start()
+	for u in sim.units:
+		_clear_defenses(u)
+	sim.trigger_curse(CardInstance.new(card("cursed_blade")))
+	check(sim.units[0].hp == sim.units[0].max_hp - 6 and sim.units[1].hp == sim.units[1].max_hp - 6, "cursed blade hits every hero for 6")
+	check(sim.commander.hp == 50, "cursed blade does not hit the player")
+	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
+	var hurt := _sim([], "slimes", 1, wound)
+	hurt.start()
+	check(hurt.commander.get_status(BattleUnit.Status.POISON) == 4, "open wound poisons the player at fight start")
+
+
+func _test_mana_and_abilities() -> void:
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "slimes")
+	var knight := sim.units[0]
+	check(knight.max_mana == 50, "ember knight has a 50 mana ability")
+	sim.start()
+	var cast := false
+	for i in 600:
+		for event in sim.step():
+			cast = cast or (event["type"] == "ability" and event["unit"] == knight.id)
+		if sim.finished:
+			break
+	check(cast, "ember knight casts Flame Slash during a fight")
+	var elite := _sim([_hero("tide_guardian", Vector2i(3, 5))], "golem_pair")
+	var leaders := elite.units.filter(func(u: BattleUnit) -> bool: return u.casts_curse)
+	check(leaders.size() == 1, "an elite fight has one curse leader")
+	check(not _sim([], "slimes").units.any(func(u: BattleUnit) -> bool: return u.casts_curse), "normal fights have no curse leader")
+	elite.start()
+	var cursed := false
+	for i in 1200:
+		for event in elite.step():
+			cursed = cursed or event["type"] == "elite_curse"
+		if elite.finished:
+			break
+	check(cursed, "the elite leader curses you when its mana is full")
+
+
+func _test_wounds_and_nasty_enemies() -> void:
+	var wounded := _hero("ember_knight", Vector2i(3, 5))
+	wounded["card"].wound = 0.5
+	var sim := _sim([wounded], "slimes")
+	check(sim.units[0].hp == int(round(sim.units[0].max_hp * 0.5)), "a wounded hero starts the fight with its lost HP missing")
+	var act1 := _sim([], "slimes")
+	var act3 := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
+	check(act3.units.size() > act1.units.size(), "later acts bring extra enemies")
+	check(BattleSim.enemy_scaling(lib.rules, 1, 5) > BattleSim.enemy_scaling(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
+	# Goblins put a curse card in your deck with Dirty Trick.
+	var goblins := _sim([_hero("tide_guardian", Vector2i(3, 5))], "goblins")
+	goblins.start()
+	for i in 1500:
+		goblins.step()
+		if goblins.finished:
+			break
+	check(not goblins.added_curses.is_empty(), "goblins add a curse card to your deck")
+	# Disarm switches off item attack.
+	var armed := _hero("ember_knight", Vector2i(3, 5))
+	armed["card"].items.append(CardInstance.new(card("iron_sword")))
+	var disarm_sim := _sim([armed], "slimes")
+	var knight := disarm_sim.units[0]
+	check(knight.item_attack > 0, "items add item attack")
+	knight.change_status(BattleUnit.Status.DISARM, 3)
+	var foe := disarm_sim.units[1]
+	_clear_defenses(foe)
+	var before := foe.hp
+	disarm_sim.deal_damage(knight, foe, knight.attack - knight.item_attack)
+	check(before - foe.hp == knight.attack - knight.item_attack, "disarmed heroes hit without their item attack")
+
+
+func _test_skills_and_combos() -> void:
+	check(lib.combos.size() == 6, "six skill combos load")
+	var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
+	var archer: CardInstance = hero["card"]
+	check(archer.socket_count() == 2, "a Lv3 hero has two skill sockets")
+	archer.skills.append(CardInstance.new(card("fire_nova")))
+	archer.skills.append(CardInstance.new(card("earth_spike")))
+	var sim := _sim([hero], "golem_march")
+	var unit := sim.units[0]
+	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Nature skills fuse into Magma Eruption")
+	sim.start()
+	var cast := false
+	for i in 900:
+		for event in sim.step():
+			cast = cast or (event["type"] == "skill" and event["combo"])
+		if sim.finished:
+			break
+
+	check(cast, "the hero casts its combo skill when its mana is full")
+	var single := _hero("ember_knight", Vector2i(3, 5))
+	single["card"].skills.append(CardInstance.new(card("frost_shard")))
+	var single_sim := _sim([single], "slimes")
+	check(single_sim.units[0].skill_casts.size() == 1 and not single_sim.units[0].skill_casts[0]["combo"], "one skill stays a normal skill")
+
+
+func _test_acts_and_seasons() -> void:
+	check(lib.rules.bosses_per_act == [1, 2, 3], "acts have 1, 2 and 3 bosses")
+	var bosses := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.BOSS)
+	check(bosses.filter(func(e: EncounterData) -> bool: return e.min_act <= 3).size() >= 3, "enough bosses for act 3")
+	var heroes := [_hero("ember_knight", Vector2i(3, 5))]
+	var act1 := BattleSim.new(lib.rules, 50, 50, heroes, lib.encounters[&"slimes"], 1, [], 1, 1)
+	var act2 := BattleSim.new(lib.rules, 50, 50, heroes, lib.encounters[&"slimes"], 1, [], 1, 2)
+	check(act2.units[1].max_hp > act1.units[1].max_hp, "enemies are stronger in act 2: %d vs %d" % [act2.units[1].max_hp, act1.units[1].max_hp])
+	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH) == 1, "season 1 starts at the epoch")
+	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH + 14 * 86400) == 2, "a season lasts 2 weeks")
+	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH + 14 * 86400 - 1) == 1, "season 1 ends just before day 14")
+
+
+func _test_descriptions() -> void:
+	check(card("fireball").build_description(1) == "Deal 18 damage.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 24 damage.", "fireball Lv2 text")
+	check(card("iron_sword").build_description(2) == "+8 attack", "iron sword Lv2 text: " + card("iron_sword").build_description(2))
+	check(card("healing_potion").build_description(1).contains("all heroes"), "potion mentions heroes")
+
+
+func _test_damage_block_thorns() -> void:
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "goblins")
+	var knight := sim.units[0]
+	var goblin := sim.units[1]
+	sim.gain_block(goblin, 4)
+	sim.deal_damage(knight, goblin, 10)
+	check(goblin.hp == goblin.max_hp - 6, "block absorbs damage first")
+	sim.add_status(knight, BattleUnit.Status.THORNS, 3)
+	var before := goblin.hp
+	sim.deal_damage(goblin, knight, 5)
+	check(goblin.hp == before - 3, "thorns hurt the attacker")
+
+
+func _test_units_fight_and_move() -> void:
+	var sim := _sim([_hero("tide_guardian", Vector2i(3, 9))], "goblins")
+	var guardian := sim.units[0]
+	sim.start()
+	for i in 30:
+		sim.step()
+	check(guardian.cell.y < 9, "melee hero walks towards enemies")
+	var zone_sim := _sim([_hero("thorn_archer", Vector2i(3, 9))], "goblins")
+	var other := _sim([_hero("thorn_archer", Vector2i(3, 5))], "goblins")
+	check(zone_sim.units[0].attack > other.units[0].attack, "archer in back zone gets the zone bonus")
+	var lv2 := _sim([_hero("ember_knight", Vector2i(3, 5), 2)], "goblins")
+	check(lv2.units[0].max_hp > sim.units[0].max_hp, "level 2 hero has more HP")
+
+
+func _test_energy_regen() -> void:
+	var sim := _sim([_hero("tide_guardian", Vector2i(3, 9))], "golem_pair")
+	sim.start()
+	var regen := 0
+	for i in 50:
+		for e in sim.step():
+			if e["type"] == "energy_regen":
+				regen += 1
+	check(regen == 1, "one energy regen in the first 5 seconds (%d)" % regen)
+
+
+func _test_no_heroes_hits_player() -> void:
+	var sim := _sim([], "goblins")
+	sim.start()
+	for i in 20:
+		sim.step()
+	check(sim.commander.hp < 50, "enemies hit the player when there are no heroes")
+
+
+func _clear_defenses(unit: BattleUnit) -> void:
+	unit.armor = 0
+	unit.magic_resist = 0
+	unit.resists.clear()
+
+
+func _test_combat_stats() -> void:
+	var sim := _sim([_hero("flame_mage", Vector2i(3, 8))], "slimes")
+	sim.start()
+	var mage := sim.units[0]
+	var slime := sim.units[1]
+	check(slime.resists.get(CardData.Element.WATER, 0) == lib.rules.own_element_resist, "units resist their own element")
+	check(slime.resists.get(CardData.Element.FIRE, 0) == -25, "slimes are weak to fire")
+	# Physical: armor and element. Slime armor 0, fire weakness 25% -> 10 * 1.25.
+	var before := slime.hp
+	mage.crit_chance = 0
+	sim.deal_damage(mage, slime, 10)
+	check(before - slime.hp == 13, "fire weakness adds 25%%: %d" % (before - slime.hp))
+	# Magic: magic power 30% and magic resist 20%: 10 * 1.3 * 0.8 * 1.25 = 13.
+	before = slime.hp
+	sim._magic = true
+	sim.deal_damage(mage, slime, 10)
+	sim._magic = false
+	check(before - slime.hp == 13, "magic power vs magic resist: %d" % (before - slime.hp))
+	# Crits on basic attacks only.
+	_clear_defenses(slime)
+	mage.crit_chance = 100
+	slime.hp = slime.max_hp
+	before = slime.hp
+	sim.deal_damage(mage, slime, 10, true)
+	check(before - slime.hp == int(round(10 * lib.rules.crit_multiplier)), "a crit deals crit_multiplier damage")
+
+
+func _test_spells_and_relics() -> void:
+	var sim := _sim([], "slimes")
+	sim.start()
+	var slime := sim.units[0]
+	var fireball := CardInstance.new(card("fireball"))
+	sim.play_spell(fireball)
+	check(slime.hp == slime.max_hp - 18 or sim.units[1].hp == sim.units[1].max_hp - 18, "fireball hits a slime for 18")
+	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
+	var fire_sim := _sim([], "golem_pair", 1, relics)
+	fire_sim.start()
+	for u in fire_sim.units:
+		_clear_defenses(u)
+	fire_sim.play_spell(fireball)
+	var lost := 0
+	for u in fire_sim.units:
+		lost += u.max_hp - u.hp
+	check(lost == 36, "phoenix feather doubles fire damage: %d" % lost)
+	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
+	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
+	check(banner.units[0].max_hp == 130, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
+	# Win with spells only.
+	var only_spells := _sim([], "slimes", 3)
+	only_spells.start()
+	var casts := 0
+	while not only_spells.finished and casts < 12:
+		only_spells.play_spell(CardInstance.new(card("fireball")))
+		casts += 1
+	check(only_spells.winner == "player", "you can win with spells only")
+
+
+func _test_deterministic() -> void:
+	var a := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(2, 9))], "imps", 42)
+	var b := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(2, 9))], "imps", 42)
+	a.run_to_end()
+	b.run_to_end()
+	check(a.tick == b.tick and a.commander.hp == b.commander.hp, "same seed gives the same fight")
+
+
+func _test_every_encounter_ends() -> void:
+	for id: StringName in lib.encounters:
+		var sim := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], String(id), 7)
+		sim.run_to_end()
+		check(sim.finished, "%s ends" % id)
+
+
+## Not pass/fail: win rate of a basic board (4 starting heroes, no spells) per encounter.
+func _balance_report() -> void:
+	print("\nWin rate, 4 starter heroes Lv1, no spells, 50 seeds:")
+	for id: StringName in lib.encounters:
+		var wins := 0
+		var hp := 0
+		var seconds := 0.0
+		for s in 50:
+			var sim := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("tide_guardian", Vector2i(2, 5)),
+				_hero("shadow_rogue", Vector2i(4, 7)), _hero("thorn_archer", Vector2i(3, 9))], String(id), s)
+			if sim.run_to_end() == "player":
+				wins += 1
+				hp += sim.commander.hp
+			seconds += sim.tick / 10.0
+		print("  %-14s %3d%%  avg player HP left %2d  avg %.0fs" % [id, wins * 2, hp / maxi(wins, 1), seconds / 50])

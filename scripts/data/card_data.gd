@@ -1,0 +1,128 @@
+class_name CardData
+extends Resource
+## One card. Create a new card in the FileSystem dock:
+## right click data/cards > Create New > Resource > CardData, then pick its kind.
+##   HERO  - places a unit on the board. Fill in "Hero".
+##   SPELL - played during a fight, limited uses per run. Fill in "Spell".
+##   ITEM  - attached to a hero on the board. Fill in "Item".
+##   PLAYER - like a spell, but it powers up you, the player (block, thorns...). Fill in "Spell".
+##   SKILL - socketed into a hero; cast when the hero's mana is full. Its effects are in
+##           "Spell" > effects. Two skills of different elements on one hero fuse into a
+##           combo skill (SkillComboData in data/combos).
+
+enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
+enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW }
+enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
+
+## Unique id. Leave empty to use the file name.
+@export var id: StringName
+@export var display_name: String = "New Card"
+@export var kind: Kind = Kind.SPELL
+@export var element: Element = Element.NEUTRAL
+@export var rarity: Rarity = Rarity.COMMON
+## Energy to play it.
+@export_range(0, 9) var cost: int = 1
+@export var art: Texture2D
+## Leave empty to build the text automatically.
+@export_multiline var description: String = ""
+
+@export_group("Hero")
+@export var unit: UnitData
+
+@export_group("Spell")
+## What the spell does, in order.
+@export var effects: Array[Effect] = []
+## Uses per run. After the last use the card leaves the deck. 0 = unlimited.
+@export_range(0, 20) var max_uses: int = 3
+
+@export_group("Skill")
+## Mana the hero needs to cast this skill (if the hero has no ability of its own).
+@export var skill_mana: int = 60
+
+@export_group("Item")
+## Bonuses at item level 1. Each level adds the same amount again.
+@export var bonus_attack: int = 0
+@export var bonus_hp: int = 0
+## Percent faster attacks, e.g. 15 = 15% shorter attack interval.
+@export var bonus_attack_speed: int = 0
+## Effects applied on every hit by the hero holding the item.
+@export var item_on_hit_effects: Array[Effect] = []
+
+@export_group("Economy")
+## Price in the shop. 0 = default price for its rarity.
+@export var shop_price: int = 0
+## Can show up as a reward or in the shop.
+@export var in_reward_pool: bool = true
+
+@export_group("Unlocking")
+@export var unlocked_by_default: bool = true
+## Gems needed to unlock this card in the main menu.
+@export var unlock_cost_gems: int = 0
+
+const DEFAULT_PRICES := {
+	Rarity.COMMON: 40,
+	Rarity.UNCOMMON: 60,
+	Rarity.RARE: 85,
+	Rarity.LEGENDARY: 120,
+}
+
+
+func get_shop_price() -> int:
+	return shop_price if shop_price > 0 else DEFAULT_PRICES[rarity]
+
+
+## Heroes, items and skills level up when you get another copy. Spells stack as separate cards.
+func merges() -> bool:
+	return kind == Kind.HERO or kind == Kind.ITEM or kind == Kind.SKILL
+
+
+## Spells and player cards are cast during the fight and have limited uses.
+func is_castable() -> bool:
+	return kind == Kind.SPELL or kind == Kind.PLAYER
+
+
+func build_description(level: int = 1) -> String:
+	if description != "":
+		return description
+	match kind:
+		Kind.HERO:
+			return unit.describe() if unit != null else "No unit set."
+		Kind.ITEM:
+			return _item_description(level)
+		_:
+			var parts: PackedStringArray = []
+			for effect in effects:
+				if effect != null:
+					parts.append(effect.describe(level - 1))
+			var text := ". ".join(parts) + ("." if parts.size() > 0 else "")
+			if kind == Kind.CURSE:
+				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
+			if kind == Kind.SKILL:
+				return "Full mana: " + text
+			return text
+
+
+func _item_description(level: int) -> String:
+	var parts: PackedStringArray = []
+	if bonus_attack != 0:
+		parts.append("+%d attack" % (bonus_attack * level))
+	if bonus_hp != 0:
+		parts.append("+%d HP" % (bonus_hp * level))
+	if bonus_attack_speed != 0:
+		parts.append("+%d%% attack speed" % (bonus_attack_speed * level))
+	for effect in item_on_hit_effects:
+		if effect != null:
+			parts.append("On hit: " + effect.describe(level - 1))
+	return ", ".join(parts)
+
+
+static func element_name(value: Element) -> String:
+	return Element.keys()[value].capitalize()
+
+
+static func rarity_name(value: Rarity) -> String:
+	return Rarity.keys()[value].capitalize()
+
+
+static func kind_name(value: Kind) -> String:
+	return Kind.keys()[value].capitalize()

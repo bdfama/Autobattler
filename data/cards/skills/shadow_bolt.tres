@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_gxi8b"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_tbc6k"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_qibkv"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_1ogi6"]
+
+[sub_resource type="Resource" id="Resource_w75ug"]
+script = ExtResource("2_tbc6k")
+amount = 12
+per_level = 5
+target = 1
+
+[sub_resource type="Resource" id="Resource_l5bl1"]
+script = ExtResource("3_qibkv")
+status = 1
+stacks = 3
+per_level = 2
+target = 1
+
+[resource]
+script = ExtResource("4_1ogi6")
+id = &"shadow_bolt"
+display_name = "Shadow Bolt"
+kind = 5
+element = 4
+rarity = 1
+effects = Array[ExtResource("1_gxi8b")]([SubResource("Resource_w75ug"), SubResource("Resource_l5bl1")])
+max_uses = 0
+skill_mana = 50
