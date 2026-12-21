@@ -63,8 +63,25 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	for slot in encounter.enemies:
 		if slot != null and slot.unit != null:
 			units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, slot.cell, scaling))
+	if encounter.kind == EncounterData.Kind.ELITE:
+		_make_curse_leader()
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
+
+
+## The toughest enemy of an elite fight curses the player when its mana is full.
+## Kill it first to avoid the curse.
+func _make_curse_leader() -> void:
+	var leader: BattleUnit = null
+	for unit in units:
+		if unit.team == Team.ENEMY and (leader == null or unit.max_hp > leader.max_hp):
+			leader = unit
+	if leader == null:
+		return
+	leader.casts_curse = true
+	leader.max_mana = rules.elite_curse_mana
+	leader.ability_name = "Curse"
+	leader.display_name += " (Curser)"
 
 
 func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling: float) -> BattleUnit:
@@ -83,6 +100,10 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.move_ticks = maxi(int(round(data.move_interval * TICKS_PER_SECOND)), 1)
 	unit.attack_range = data.attack_range
 	unit.on_hit_effects = data.on_hit_effects.duplicate()
+	if data.has_ability():
+		unit.max_mana = data.ability_mana
+		unit.ability_name = data.ability_name
+		unit.ability_effects = data.ability_effects.duplicate()
 	return unit
 
 
@@ -224,6 +245,38 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		for effect in unit.on_hit_effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, foe)
+	if foe.is_alive():
+		gain_mana(foe, rules.mana_per_hit)
+	if unit.is_alive():
+		gain_mana(unit, rules.mana_per_attack)
+
+
+## Adds mana; a full bar casts the unit's ability (or the elite curse).
+func gain_mana(unit: BattleUnit, amount: int) -> void:
+	if unit.max_mana <= 0 or finished:
+		return
+	unit.mana = mini(unit.mana + amount, unit.max_mana)
+	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
+	if unit.mana < unit.max_mana:
+		return
+	unit.mana = 0
+	if unit.casts_curse:
+		# Once per fight: the bar stays empty afterwards.
+		unit.max_mana = 0
+		_emit("elite_curse", {"unit": unit.id, "name": unit.display_name})
+		return
+	_emit("ability", {"unit": unit.id, "name": unit.ability_name})
+	for effect in unit.ability_effects:
+		if effect != null:
+			effect.apply(self, unit, unit.level - 1, unit.target)
+	_check_end()
+
+
+## An affliction picked up mid-fight takes effect right away.
+func apply_affliction(affliction: RelicData) -> void:
+	for effect in affliction.effects:
+		if effect != null:
+			effect.on_battle_start(self)
 
 
 func _find_target(unit: BattleUnit) -> BattleUnit:

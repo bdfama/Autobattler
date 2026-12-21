@@ -178,6 +178,7 @@ func available_nodes() -> Array[int]:
 ## Moves to a map node. Returns the screen to open.
 func enter_node(index: int) -> String:
 	current_node = index
+	last_curse_text = ""
 	changed.emit()
 	match map[index].type:
 		MapNode.Type.SHOP:
@@ -195,8 +196,12 @@ func current_encounter() -> EncounterData:
 
 
 ## Called after a battle. Returns the next screen.
-func finish_battle(winner: String, player_hp: int) -> String:
+func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] = []) -> String:
 	hp = player_hp
+	# Heroes that died leave the board and go back to the draw pile, keeping level and items.
+	for hero in fallen:
+		if is_on_board(hero):
+			board.erase(hero_cell(hero))
 	if hp <= 0:
 		end_run(false)
 		return "result"
@@ -214,7 +219,6 @@ func finish_battle(winner: String, player_hp: int) -> String:
 		end_run(true)
 		return "result"
 	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
-	last_curse_text = apply_elite_curse() if pending_relic_choice else ""
 	changed.emit()
 	return "reward"
 
@@ -338,10 +342,6 @@ func _add_or_merge(data: CardData) -> String:
 				return "%s is already max level." % data.display_name
 			existing.level += 1
 			_queue_level_up(existing)
-			if is_on_board(existing):
-				# A leveled hero leaves the board and has to be played (paid) again.
-				board.erase(hero_cell(existing))
-				existing.items.clear()
 			return "%s reached level %d!" % [data.display_name, existing.level]
 	deck.append(CardInstance.new(data))
 	return "%s added to your deck." % data.display_name

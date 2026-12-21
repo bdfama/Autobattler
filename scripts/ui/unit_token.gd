@@ -12,6 +12,8 @@ var draggable: bool = false
 var _hp_bar: ColorRect
 var _hp_back: ColorRect
 var _status: Label
+var _mana_bar: ColorRect
+var _mana_back: ColorRect
 
 
 func setup(display_name: String, element: CardData.Element, art: Texture2D, level: int, is_enemy: bool, items: int = 0) -> UnitToken:
@@ -61,6 +63,20 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_hp_bar.size = _hp_back.size
 	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hp_bar)
+	_mana_back = ColorRect.new()
+	_mana_back.color = Color(0, 0, 0, 0.7)
+	_mana_back.position = Vector2(3, SIZE - 4)
+	_mana_back.size = Vector2(SIZE - 6, 3)
+	_mana_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mana_back.visible = false
+	add_child(_mana_back)
+	_mana_bar = ColorRect.new()
+	_mana_bar.color = Color("5ab4ff")
+	_mana_bar.position = _mana_back.position
+	_mana_bar.size = Vector2(0, 3)
+	_mana_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mana_bar.visible = false
+	add_child(_mana_bar)
 	_status = UiKit.label("", 10, UiKit.SAND)
 	_status.position = Vector2(3, SIZE - 24)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -70,6 +86,22 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 
 func set_hp(hp: int, max_hp: int) -> void:
 	_hp_bar.size.x = _hp_back.size.x * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0)
+
+
+## Purple border for the elite leader that curses you.
+func mark_curser() -> void:
+	var style := (get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
+	style.border_color = UiKit.CURSE_COLOR.lightened(0.3)
+	style.set_border_width_all(4)
+	add_theme_stylebox_override("panel", style)
+
+
+## Shows the mana bar (hidden when max_mana is 0). Curse mana is purple.
+func set_mana(mana: int, max_mana: int, is_curse: bool = false) -> void:
+	_mana_back.visible = max_mana > 0
+	_mana_bar.visible = max_mana > 0
+	_mana_bar.color = Color("c77dff") if is_curse else Color("5ab4ff")
+	_mana_bar.size.x = _mana_back.size.x * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
 
 
 func set_status_text(text: String) -> void:

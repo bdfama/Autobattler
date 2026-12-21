@@ -258,6 +258,11 @@ func _start_fight() -> void:
 		token.tooltip_text = unit.display_name
 		_board.add_token(token, unit.cell)
 		token.set_hp(unit.hp, unit.max_hp)
+		token.set_mana(unit.mana, unit.max_mana, unit.casts_curse)
+		if unit.casts_curse:
+			token.mark_curser()
+		if unit.max_mana > 0:
+			token.tooltip_text += "\n" + ("Curses you when its mana is full. Kill it first!" if unit.casts_curse else unit.data.ability_text(unit.level))
 		_tokens[unit.id] = token
 	_write("[color=#d9a531]— Fight! —[/color]")
 	_apply_events(sim.start())
@@ -318,6 +323,23 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_write("[color=#ff6b6b]%s is defeated[/color]" % _name_of(event["unit"]))
 			"spell":
 				_write("You cast [b]%s[/b]" % event["name"])
+			"mana":
+				var token: UnitToken = _tokens.get(event["unit"])
+				if token != null:
+					var caster := _unit_by_id(event["unit"])
+					token.set_mana(event["mana"], event["max_mana"], caster != null and caster.casts_curse)
+			"ability":
+				var token: UnitToken = _tokens.get(event["unit"])
+				if token != null:
+					token.set_mana(0, 1)
+					token.pop_number(event["name"], Color("5ab4ff"))
+				_write("[color=#5ab4ff]%s uses [b]%s[/b]![/color]" % [_name_of(event["unit"]), event["name"]])
+			"elite_curse":
+				var token: UnitToken = _tokens.get(event["unit"])
+				if token != null:
+					token.set_mana(0, 0)
+					token.pop_number("Curse!", Color("e08ab4"))
+				_on_elite_curse(event["name"])
 			"curse":
 				_write("[color=#e08ab4]Curse! [b]%s[/b] strikes your side.[/color]" % event["name"])
 			"overtime":
@@ -334,6 +356,35 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_refresh_hand()
 			"battle_end":
 				_end_battle(event)
+
+
+func _on_elite_curse(caster_name: String) -> void:
+	var affliction_count := RunState.afflictions.size()
+	var text := RunState.apply_elite_curse()
+	if text == "":
+		return
+	RunState.last_curse_text = text
+	_write("[color=#e08ab4][b]%s[/b] curses you! %s[/color]" % [caster_name, text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: ")])
+	if RunState.afflictions.size() > affliction_count:
+		sim.apply_affliction(RunState.afflictions.back())
+		_apply_events.call_deferred(sim.take_events())
+
+
+func _unit_by_id(unit_id: String) -> BattleUnit:
+	for unit in sim.units:
+		if unit.id == unit_id:
+			return unit
+	return null
+
+
+func _fallen_heroes() -> Array[CardInstance]:
+	var fallen: Array[CardInstance] = []
+	if sim == null:
+		return fallen
+	for unit in sim.units:
+		if unit.team == BattleSim.Team.PLAYER and unit.card != null and not unit.is_alive():
+			fallen.append(unit.card)
+	return fallen
 
 
 func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color) -> void:
@@ -390,4 +441,13 @@ func _end_battle(event: Dictionary) -> void:
 		column.add_child(UiKit.label("No reward, but you keep your HP.", 16, UiKit.MUTED))
 	column.add_child(UiKit.label("Fight took %.1f seconds" % event["seconds"], 16, UiKit.MUTED))
 	column.add_child(UiKit.button("Continue", func() -> void:
-		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"])), 260))
+		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes())), 260))
+	var fallen := _fallen_heroes()
+	if not fallen.is_empty() and winner != "enemies":
+		var names: PackedStringArray = []
+		for hero in fallen:
+			names.append(hero.get_display_name())
+		var note := UiKit.label("Fallen heroes return to your deck: %s" % ", ".join(names), 14, UiKit.MUTED)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.custom_minimum_size = Vector2(260, 0)
+		column.add_child(note)

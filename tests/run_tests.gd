@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_test_classes()
 	_test_perks()
 	_test_curses()
+	_test_mana_and_abilities()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -130,6 +131,32 @@ func _test_curses() -> void:
 	var hurt := _sim([], "slimes", 1, wound)
 	hurt.start()
 	check(hurt.commander.get_status(BattleUnit.Status.POISON) == 4, "open wound poisons the player at fight start")
+
+
+func _test_mana_and_abilities() -> void:
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "slimes")
+	var knight := sim.units[0]
+	check(knight.max_mana == 50, "ember knight has a 50 mana ability")
+	sim.start()
+	var cast := false
+	for i in 600:
+		for event in sim.step():
+			cast = cast or (event["type"] == "ability" and event["unit"] == knight.id)
+		if sim.finished:
+			break
+	check(cast, "ember knight casts Flame Slash during a fight")
+	var elite := _sim([_hero("tide_guardian", Vector2i(3, 5))], "golem_pair")
+	var leaders := elite.units.filter(func(u: BattleUnit) -> bool: return u.casts_curse)
+	check(leaders.size() == 1, "an elite fight has one curse leader")
+	check(not _sim([], "slimes").units.any(func(u: BattleUnit) -> bool: return u.casts_curse), "normal fights have no curse leader")
+	elite.start()
+	var cursed := false
+	for i in 1200:
+		for event in elite.step():
+			cursed = cursed or event["type"] == "elite_curse"
+		if elite.finished:
+			break
+	check(cursed, "the elite leader curses you when its mana is full")
 
 
 func _test_descriptions() -> void:

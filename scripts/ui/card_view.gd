@@ -50,6 +50,8 @@ func _build() -> void:
 	var element_color := UiKit.element_color(card_data.element)
 	add_theme_stylebox_override("panel", UiKit.card_style(card_data.kind, 3 if compact else 4))
 	tooltip_text = "%s\n%s" % [card_data.display_name, card_data.build_description(level)]
+	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.unit.has_ability():
+		tooltip_text += "\n" + card_data.unit.ability_text(level)
 	if instance != null:
 		tooltip_text += instance.perk_text()
 
@@ -152,6 +154,8 @@ func _base_body_text() -> String:
 			for effect in u.on_hit_effects:
 				if effect != null:
 					text += "\nOn hit: " + effect.describe(level - 1)
+			if u.has_ability():
+				text += "\n" + u.ability_text(level)
 		return text
 	return card_data.build_description(level)
 

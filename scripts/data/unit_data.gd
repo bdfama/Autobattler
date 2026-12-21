@@ -28,6 +28,26 @@ enum Zone { FRONT, MIDDLE, BACK }
 @export_group("Abilities")
 ## Effects applied to the target on every hit, e.g. ApplyStatus Burn 1.
 @export var on_hit_effects: Array[Effect] = []
+## Active ability, cast when mana is full. Mana comes from attacking and being hit.
+@export var ability_name: String = ""
+## Mana needed to cast the ability. 0 = no ability.
+@export var ability_mana: int = 0
+## Effects of the ability. Source is this unit; ENEMY hits its current target.
+@export var ability_effects: Array[Effect] = []
+
+
+func has_ability() -> bool:
+	return ability_mana > 0 and not ability_effects.is_empty()
+
+
+func ability_text(level: int = 1) -> String:
+	if not has_ability():
+		return ""
+	var parts: PackedStringArray = []
+	for effect in ability_effects:
+		if effect != null:
+			parts.append(effect.describe(level - 1))
+	return "%s (%d mana): %s." % [ability_name, ability_mana, ". ".join(parts)]
 
 
 static func class_name_of(value: UnitClass) -> String:

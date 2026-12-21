@@ -4,6 +4,11 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_60mdv"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_lwq25"]
 
+[sub_resource type="Resource" id="Resource_s23i0"]
+script = ExtResource("2_60mdv")
+stacks = 3
+target = 2
+
 [sub_resource type="Resource" id="Resource_k8wdd"]
 script = ExtResource("2_60mdv")
 
@@ -19,3 +24,6 @@ attack = 9
 attack_interval = 1.6
 attack_range = 3
 on_hit_effects = Array[ExtResource("1_s23i0")]([SubResource("Resource_k8wdd")])
+ability_name = "Inferno"
+ability_mana = 80
+ability_effects = Array[ExtResource("1_s23i0")]([SubResource("Resource_s23i0")])

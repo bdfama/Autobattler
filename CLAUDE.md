@@ -16,11 +16,12 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - Classes ("you"): `PlayerClassData` in `data/classes/` sets HP, gold, starting deck and a passive (`RelicData`, not in the relic pool). Warrior = heroes + items, Mage = mostly spells, +1 energy.
 - Board 7 wide x 10 rows: rows 0-4 enemies, rows 5-9 player (5-6 front, 7 middle, 8-9 back). Heroes in their preferred zone get `GameRules.zone_bonus`.
 - Each fight: draw a hand (5, +1 every 3 floors, + relics), 3 energy at the start plus +1 every `energy_regen_seconds` (5) during the fight, max `max_energy`. Prep: drag hero cards onto the board and items onto heroes. Then Start: auto battle; click spells to cast them.
-- Heroes stay on the board between fights. Getting another copy levels a hero/item up (max Lv4); a leveled hero leaves the board and must be played again. Item slots = hero level.
+- Heroes stay on the board between fights, also when they level up (another copy levels a hero/item up, max Lv4). Heroes that die in a fight leave the board and go back to the draw pile with their level and items. Item slots = hero level.
+- Mana: units with an ability (`UnitData.ability_*`) gain `mana_per_attack` and `mana_per_hit`; a full bar casts the ability.
 - Level-up perks: on every level-up the player picks 1 of 3 `PerkData` (`LevelUpPicker` overlay; options rolled with the run RNG). Perks give unit stats, start statuses, on-hit effects, or run bonuses (gold per win, draw, energy).
 - Spells have uses per run (`max_uses`); the last use removes the card from the deck.
 - Player HP: with no heroes left, enemies hit the player (`player_damage_factor`). HP 0 ends the run. Retreat ends a fight without reward. You can win with spells only.
-- Elite curses: winning an elite also curses you (`RunState.apply_elite_curse`): a CURSE card in your deck (unplayable, triggers its effects on your side when drawn) or an affliction (`RelicData` in `data/afflictions`, negative start-of-fight effects). Remove curse cards with "Remove a card", cleanse afflictions in the shop (`cleanse_price`), or purify everything at a campfire.
+- Elite curses: the toughest enemy of an elite fight is the Curser (purple border and mana bar). When its mana (`elite_curse_mana`) is full it curses you during the fight (`RunState.apply_elite_curse`); kill it first to avoid that. A curse is a CURSE card in your deck (unplayable, triggers its effects on your side when drawn) or an affliction (`RelicData` in `data/afflictions`, negative start-of-fight effects). Remove curse cards with "Remove a card", cleanse afflictions in the shop (`cleanse_price`), or purify everything at a campfire.
 - Relics: passive team bonuses (`RelicEffect` subclasses). Map: branching routes, fight nodes show their main element.
 
 ## Architecture
@@ -32,7 +33,7 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 
 ## Content guide
 - New card: right click `data/cards/<kind>` > Create New > Resource > `CardData`. Set kind, cost, element, rarity. Hero: pick a `UnitData`. Spell: add effects and `max_uses`. Item: set bonuses.
-- New unit: `UnitData` in `data/units/heroes` or `data/units/enemies` (stats, range, zone, on-hit effects).
+- New unit: `UnitData` in `data/units/heroes` or `data/units/enemies` (stats, range, zone, on-hit effects, ability name/mana/effects).
 - Effects: `DamageEffect`, `BlockEffect`, `HealEffect`, `ApplyStatusEffect` (Burn, Poison, Regen, Strength, Weak, Thorns), `DrawCardsEffect`, `GainEnergyEffect`. `per_level` is the bonus per level.
 - New encounter: `EncounterData` in `data/encounters` with slots (unit, level, cell in rows 0-4), kind, `min_floor`.
 - New class: `PlayerClassData` in `data/classes` (max_hp, starting_gold, starting_deck of 20, passive RelicData with RelicEffects).

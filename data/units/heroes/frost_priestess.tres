@@ -2,7 +2,18 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_qlv48"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_036ne"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_ceyy3"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_ceyy3"]
+
+[sub_resource type="Resource" id="Resource_sqhbw"]
+script = ExtResource("2_ceyy3")
+target = 2
+
+[sub_resource type="Resource" id="Resource_th2kp"]
+script = ExtResource("2_036ne")
+status = 4
+per_level = 0
+target = 2
 
 [sub_resource type="Resource" id="Resource_yb0xn"]
 script = ExtResource("2_036ne")
@@ -21,3 +32,6 @@ max_hp = 40
 attack_interval = 1.4
 attack_range = 3
 on_hit_effects = Array[ExtResource("1_qlv48")]([SubResource("Resource_yb0xn")])
+ability_name = "Frost Nova"
+ability_mana = 70
+ability_effects = Array[ExtResource("1_qlv48")]([SubResource("Resource_sqhbw"), SubResource("Resource_th2kp")])

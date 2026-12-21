@@ -1,7 +1,14 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_gy480"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="2_l8y4a"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_pwqa6"]
+
+[sub_resource type="Resource" id="Resource_i642b"]
+script = ExtResource("2_l8y4a")
+amount = 20
+per_level = 8
+target = 3
 
 [resource]
 script = ExtResource("2_pwqa6")
@@ -12,3 +19,6 @@ unit_class = 1
 max_hp = 100
 attack = 4
 attack_interval = 1.2
+ability_name = "Tidal Shield"
+ability_mana = 50
+ability_effects = Array[ExtResource("1_gy480")]([SubResource("Resource_i642b")])

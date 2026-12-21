@@ -39,6 +39,13 @@ var move_ticks: int = 5
 var attack_range: int = 1
 var on_hit_effects: Array[Effect] = []
 var statuses: Dictionary = {} ## Status -> stacks
+## Mana fills from attacking and being hit; a full bar casts the ability.
+var mana: int = 0
+var max_mana: int = 0 ## 0 = no ability.
+var ability_name: String = ""
+var ability_effects: Array[Effect] = []
+## Elite leader: a full mana bar curses the player (once per fight).
+var casts_curse: bool = false
 
 var attack_cooldown: int = 0
 var move_cooldown: int = 0
