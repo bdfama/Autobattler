@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_7jc02"]
+[ext_resource type="Resource" path="res://data/units/enemies/lava_golem.tres" id="2_hfyyc"]
+[ext_resource type="Resource" path="res://data/units/enemies/bog_witch.tres" id="3_176j0"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_6hfqn"]
+
+[sub_resource type="Resource" id="Resource_k8qff"]
+script = ExtResource("1_7jc02")
+unit = ExtResource("2_hfyyc")
+level = 2
+cell = Vector2i(3, 4)
+
+[sub_resource type="Resource" id="Resource_ddeo0"]
+script = ExtResource("1_7jc02")
+unit = ExtResource("3_176j0")
+level = 2
+cell = Vector2i(1, 1)
+
+[sub_resource type="Resource" id="Resource_ymk21"]
+script = ExtResource("1_7jc02")
+unit = ExtResource("3_176j0")
+level = 2
+cell = Vector2i(5, 1)
+
+[resource]
+script = ExtResource("4_6hfqn")
+id = &"witch_coven"
+display_name = "Witch Coven"
+kind = 1
+min_act = 2
+enemies = Array[ExtResource("1_7jc02")]([SubResource("Resource_k8qff"), SubResource("Resource_ddeo0"), SubResource("Resource_ymk21")])
+gold_min = 45
+gold_max = 60

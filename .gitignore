@@ -35,3 +35,6 @@ Thumbs.db
 
 # Aseprite source backups
 *.aseprite~
+
+# Talo access key (each developer pastes their own)
+addons/talo/settings.cfg

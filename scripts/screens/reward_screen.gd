@@ -67,7 +67,18 @@ func _build() -> void:
 			var level := RunState.level_after_acquire(card)
 			slot.add_child(UiKit.label("New card" if level == 1 else "Upgrades to Lv%d" % level, 14, UiKit.SAND))
 			row.add_child(slot)
-	var done := UiKit.button("Continue" if _card_done and _relic_done else "Skip", _finish)
+	var done_text := "Continue" if _card_done and _relic_done else "Skip"
+	if RunState.pending_next_act:
+		var next_name := "Eternal" if RunState.act >= RunState.rules.bosses_per_act.size() else RunState.rules.act_names[RunState.act]
+		var banner := UiKit.label("%s is cleared! Next: %s (enemies get stronger, you heal to full)." % [RunState.act_name(), next_name], 18, UiKit.ORANGE)
+		if RunState.act == RunState.rules.bosses_per_act.size():
+			banner.text = "You conquered every world! The Eternal waits: endless floors, every 2 weeks a new leaderboard season."
+		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		banner.custom_minimum_size = Vector2(900, 0)
+		column.add_child(banner)
+		done_text = "Onward to %s" % next_name
+	var done := UiKit.button(done_text, _finish)
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(done)
 
@@ -89,4 +100,6 @@ func _pick_relic(relic: RelicData) -> void:
 
 func _finish() -> void:
 	RunState.pending_relic_choice = false
+	if RunState.pending_next_act:
+		RunState.start_next_act()
 	EventBus.go_to("map")

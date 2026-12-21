@@ -30,6 +30,16 @@ var pending_relic_choice: bool = false
 var last_victory: bool = false
 var gems_earned: int = 0
 var seed_value: int = 0
+## Current act (world): 1-3, then Eternal (4, 5, ...).
+var act: int = 1
+## Floors cleared in earlier acts. total_floor() adds the floor in this act.
+var floor_offset: int = 0
+## True once all normal acts are cleared (the run counts as a win).
+var cleared_all_acts: bool = false
+## A boss that ended the act was beaten: the reward screen continues to the next act.
+var pending_next_act: bool = false
+## Bosses already used in this act, so a multi-boss act never repeats one.
+var _used_bosses: Array[EncounterData] = []
 var rng := RandomNumberGenerator.new()
 
 
@@ -52,14 +62,63 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	current_node = -1
 	gems_earned = 0
 	pending_relic_choice = false
+	act = 1
+	floor_offset = 0
+	cleared_all_acts = false
+	pending_next_act = false
 	_generate_map()
 	active = true
 	changed.emit()
 
 
-## 1-based floor the player is on (or about to enter).
+## 1-based floor in the current act (or the one about to be entered).
 func floor_number() -> int:
 	return 1 if current_node < 0 else map[current_node].floor_index + 1
+
+
+## 1-based floor counted over the whole run (all acts).
+func total_floor() -> int:
+	return floor_offset + floor_number()
+
+
+func is_eternal() -> bool:
+	return act > rules.bosses_per_act.size()
+
+
+## Eternal floors cleared: the leaderboard score.
+func eternal_score() -> int:
+	if not is_eternal():
+		return 0
+	var normal_floors := 0
+	for bosses in rules.bosses_per_act:
+		normal_floors += rules.map_floors + bosses - 1
+	return maxi(total_floor() - normal_floors - 1, 0)
+
+
+func bosses_this_act() -> int:
+	return rules.bosses_per_act[act - 1] if act <= rules.bosses_per_act.size() else rules.eternal_bosses
+
+
+## Floors in this act: the normal floors plus one floor per extra boss.
+func act_floors() -> int:
+	return rules.map_floors + bosses_this_act() - 1
+
+
+func act_name() -> String:
+	if is_eternal():
+		return "Eternal %d" % (act - rules.bosses_per_act.size())
+	return rules.act_names[act - 1] if act <= rules.act_names.size() else "Act %d" % act
+
+
+## Starts the next act: new map, full heal. After the last normal act the run goes Eternal.
+func start_next_act() -> void:
+	floor_offset += act_floors()
+	act += 1
+	pending_next_act = false
+	current_node = -1
+	hp = max_hp
+	_generate_map()
+	changed.emit()
 
 
 ## Relics plus the class passive: everything that gives the team a passive bonus.
@@ -73,7 +132,7 @@ func bonuses() -> Array[RelicData]:
 
 
 func hand_size() -> int:
-	var size := rules.hand_size(floor_number() - 1) + perk_bonus(&"draw_bonus")
+	var size := rules.hand_size(total_floor() - 1) + perk_bonus(&"draw_bonus")
 	for relic in bonuses():
 		for effect in relic.effects:
 			if effect != null:
@@ -94,10 +153,12 @@ func energy_per_fight() -> int:
 
 func _generate_map() -> void:
 	map.clear()
+	_used_bosses.clear()
 	var floors: Array = []
-	for f in rules.map_floors:
+	var floor_count := act_floors()
+	for f in floor_count:
 		var count := rng.randi_range(2, MAX_NODES_PER_FLOOR)
-		if f == rules.map_floors - 1:
+		if f >= rules.map_floors - 1:
 			count = 1
 		var row: Array[MapNode] = []
 		for i in count:
@@ -107,12 +168,12 @@ func _generate_map() -> void:
 			node.x = (i + 0.5) / count
 			node.type = _node_type_for_floor(f)
 			if node.is_battle():
-				node.encounter = _pick_encounter(node.type, f + 1)
+				node.encounter = _pick_encounter(node.type, floor_offset + f + 1)
 			map.append(node)
 			row.append(node)
 		floors.append(row)
 	# Connect each node to the closest node(s) above it, and make sure every node is reachable.
-	for f in rules.map_floors - 1:
+	for f in floor_count - 1:
 		var here: Array[MapNode] = floors[f]
 		var above: Array[MapNode] = floors[f + 1]
 		for node in here:
@@ -136,7 +197,7 @@ func _generate_map() -> void:
 func _node_type_for_floor(f: int) -> MapNode.Type:
 	if f == 0:
 		return MapNode.Type.FIGHT
-	if f == rules.map_floors - 1:
+	if f >= rules.map_floors - 1:
 		return MapNode.Type.BOSS
 	if f == rules.map_floors - 2:
 		return MapNode.Type.REST
@@ -158,10 +219,28 @@ func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
 		kind = EncounterData.Kind.ELITE
 	elif type == MapNode.Type.BOSS:
 		kind = EncounterData.Kind.BOSS
-	var options := CardDB.encounters_for(kind, floor_no)
+	var options := CardDB.encounters_for(kind, floor_no, act)
+	if kind == EncounterData.Kind.BOSS:
+		# Newest bosses first; never the same boss twice in one act.
+		var fresh := options.filter(func(e: EncounterData) -> bool: return not _used_bosses.has(e))
+		var newest := fresh.filter(func(e: EncounterData) -> bool: return e.min_act == mini(act, _max_boss_act()))
+		if not newest.is_empty():
+			fresh = newest
+		if not fresh.is_empty():
+			options.assign(fresh)
 	if options.is_empty():
-		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no)
-	return options[rng.randi_range(0, options.size() - 1)]
+		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, act)
+	var picked := options[rng.randi_range(0, options.size() - 1)]
+	if kind == EncounterData.Kind.BOSS:
+		_used_bosses.append(picked)
+	return picked
+
+
+func _max_boss_act() -> int:
+	var best := 1
+	for e in CardDB.encounters_for(EncounterData.Kind.BOSS, 999, 999):
+		best = maxi(best, e.min_act)
+	return best
 
 
 func available_nodes() -> Array[int]:
@@ -216,18 +295,28 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	last_gold_reward = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
 	gold += last_gold_reward
 	if map[current_node].type == MapNode.Type.BOSS:
-		end_run(true)
-		return "result"
+		# Every boss gives a relic. The last boss of an act opens the next act.
+		pending_relic_choice = true
+		if map[current_node].floor_index == act_floors() - 1:
+			pending_next_act = true
+			if act == rules.bosses_per_act.size() and not cleared_all_acts:
+				cleared_all_acts = true
+				SaveManager.add_gems(rules.victory_gems)
+		changed.emit()
+		return "reward"
 	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
 	changed.emit()
 	return "reward"
 
 
 func end_run(victory: bool) -> void:
+	victory = victory or cleared_all_acts
 	last_victory = victory
-	gems_earned = floor_number() * 2 + (25 if victory else 0)
-	SaveManager.add_gems(gems_earned)
-	SaveManager.record_run(victory, floor_number())
+	gems_earned = total_floor() * 2 + (rules.victory_gems if cleared_all_acts else 0)
+	SaveManager.add_gems(total_floor() * 2)
+	SaveManager.record_run(victory, total_floor())
+	if is_eternal():
+		Leaderboard.submit(eternal_score(), String(player_class.id) if player_class else "", total_floor())
 	active = false
 	changed.emit()
 
@@ -525,7 +614,9 @@ func summary() -> Dictionary:
 		"hp": hp,
 		"max_hp": max_hp,
 		"gold": gold,
+		"act": act,
 		"floor": floor_number(),
+		"total_floor": total_floor(),
 		"node": map[current_node].label() if current_node >= 0 else "",
 		"encounter": String(encounter.id) if encounter else "",
 		"deck": cards,

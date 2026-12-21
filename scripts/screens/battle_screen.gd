@@ -248,7 +248,7 @@ func _start_fight() -> void:
 	for cell: Vector2i in RunState.board:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
 	sim = BattleSim.new(RunState.rules, RunState.hp, RunState.max_hp, heroes, RunState.current_encounter(),
-		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed())
+		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act)
 	_board.clear_tokens()
 	_tokens.clear()
 	for unit in sim.units:

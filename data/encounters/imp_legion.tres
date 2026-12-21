@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_5xpl2"]
+[ext_resource type="Resource" path="res://data/units/enemies/fire_imp.tres" id="2_ekgtg"]
+[ext_resource type="Resource" path="res://data/units/enemies/goblin.tres" id="3_v01un"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_aocqp"]
+
+[sub_resource type="Resource" id="Resource_8qa85"]
+script = ExtResource("1_5xpl2")
+unit = ExtResource("2_ekgtg")
+level = 2
+cell = Vector2i(1, 1)
+
+[sub_resource type="Resource" id="Resource_qj8i5"]
+script = ExtResource("1_5xpl2")
+unit = ExtResource("2_ekgtg")
+level = 2
+cell = Vector2i(3, 1)
+
+[sub_resource type="Resource" id="Resource_wv7y2"]
+script = ExtResource("1_5xpl2")
+unit = ExtResource("2_ekgtg")
+level = 2
+cell = Vector2i(5, 1)
+
+[sub_resource type="Resource" id="Resource_w61v7"]
+script = ExtResource("1_5xpl2")
+unit = ExtResource("3_v01un")
+level = 2
+cell = Vector2i(3, 4)
+
+[resource]
+script = ExtResource("4_aocqp")
+id = &"imp_legion"
+display_name = "Imp Legion"
+min_act = 2
+enemies = Array[ExtResource("1_5xpl2")]([SubResource("Resource_8qa85"), SubResource("Resource_qj8i5"), SubResource("Resource_wv7y2"), SubResource("Resource_w61v7")])
+gold_min = 25
+gold_max = 35

@@ -8,19 +8,21 @@ const FLOOR_HEIGHT := 60.0
 const NODE_SIZE := Vector2(96, 34)
 
 var _positions: Dictionary = {} ## node index -> center position
+var _floor_height: float = FLOOR_HEIGHT
 
 
 func build() -> void:
 	for child in get_children():
 		child.queue_free()
 	_positions.clear()
-	var floors := RunState.rules.map_floors
-	custom_minimum_size = Vector2(760, floors * FLOOR_HEIGHT)
+	var floors := RunState.act_floors()
+	_floor_height = minf(FLOOR_HEIGHT, 640.0 / floors)
+	custom_minimum_size = Vector2(760, floors * _floor_height)
 	size = custom_minimum_size
 	var available := RunState.available_nodes()
 	var visited := _visited_nodes()
 	for node in RunState.map:
-		var center := Vector2(60 + node.x * (size.x - 120), size.y - (node.floor_index + 0.5) * FLOOR_HEIGHT)
+		var center := Vector2(60 + node.x * (size.x - 120), size.y - (node.floor_index + 0.5) * _floor_height)
 		_positions[node.index] = center
 		var b := Button.new()
 		b.text = node.label()

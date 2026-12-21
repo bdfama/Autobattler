@@ -9,6 +9,8 @@ enum Kind { NORMAL, ELITE, BOSS }
 @export var kind: Kind = Kind.NORMAL
 ## Only appears on this floor or later (floor 1 = first).
 @export var min_floor: int = 1
+## Only appears in this act or later (1 = first world).
+@export var min_act: int = 1
 @export var enemies: Array[EncounterSlot] = []
 @export var gold_min: int = 15
 @export var gold_max: int = 25

@@ -11,6 +11,7 @@ func _ready() -> void:
 	column.add_child(UiKit.button("New game", func() -> void: EventBus.go_to("class_select"), 320))
 	column.add_child(UiKit.button("Build deck", func() -> void: EventBus.go_to("deck_builder"), 320))
 	column.add_child(UiKit.button("Unlock cards", func() -> void: EventBus.go_to("unlocks"), 320))
+	column.add_child(UiKit.button("Eternal leaderboard", func() -> void: EventBus.go_to("leaderboard"), 320))
 	column.add_child(UiKit.button("Quit", func() -> void: get_tree().quit(), 320))
 	var hint := UiKit.label("F1: talk to Claude (dev builds only)", 14, UiKit.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

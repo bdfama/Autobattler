@@ -23,6 +23,8 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - Player HP: with no heroes left, enemies hit the player (`player_damage_factor`). HP 0 ends the run. Retreat ends a fight without reward. You can win with spells only.
 - Elite curses: the toughest enemy of an elite fight is the Curser (purple border and mana bar). When its mana (`elite_curse_mana`) is full it curses you during the fight (`RunState.apply_elite_curse`); kill it first to avoid that. A curse is a CURSE card in your deck (unplayable, triggers its effects on your side when drawn) or an affliction (`RelicData` in `data/afflictions`, negative start-of-fight effects). Remove curse cards with "Remove a card", cleanse afflictions in the shop (`cleanse_price`), or purify everything at a campfire.
 - Relics: passive team bonuses (`RelicEffect` subclasses). Map: branching routes, fight nodes show their main element.
+- Worlds (acts): `GameRules.bosses_per_act` = [1, 2, 3] boss fights at the end of acts 1-3 (`act_names`). Each act has `map_floors` + extra boss floors, enemies get `enemy_scaling_per_act` stronger, and you heal to full between acts. Encounters have `min_act`. After act 3 the run is a win and goes **Eternal**: endless acts with `eternal_bosses` bosses each.
+- Eternal leaderboard: score = Eternal floors cleared. `Leaderboard` (scripts/leaderboard) keeps 2-week seasons (epoch 2026-12-21 UTC) locally; the online backend is Talo (`LeaderboardBackend`, access key in the git-ignored `addons/talo/settings.cfg`). Top 10 per season get a special skin (to do).
 
 ## Architecture
 - **Data-driven content** in `data/` (subfolders allowed): `CardData` (kind HERO / SPELL / ITEM / PLAYER / CURSE; PLAYER cards buff you, the player), `PlayerClassData`, `UnitData` (heroes and enemies), `EncounterData` + `EncounterSlot` (enemy positions), `RelicData` + `RelicEffect`, and all numbers in `data/rules.tres` (`GameRules`). Spell and on-hit behaviour are lists of reusable `Effect` resources (`scripts/data/effects/`).
@@ -35,7 +37,7 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - New card: right click `data/cards/<kind>` > Create New > Resource > `CardData`. Set kind, cost, element, rarity. Hero: pick a `UnitData`. Spell: add effects and `max_uses`. Item: set bonuses.
 - New unit: `UnitData` in `data/units/heroes` or `data/units/enemies` (stats, range, zone, on-hit effects, ability name/mana/effects).
 - Effects: `DamageEffect`, `BlockEffect`, `HealEffect`, `ApplyStatusEffect` (Burn, Poison, Regen, Strength, Weak, Thorns), `DrawCardsEffect`, `GainEnergyEffect`. `per_level` is the bonus per level.
-- New encounter: `EncounterData` in `data/encounters` with slots (unit, level, cell in rows 0-4), kind, `min_floor`.
+- New encounter: `EncounterData` in `data/encounters` with slots (unit, level, cell in rows 0-4), kind, `min_floor`, `min_act`.
 - New class: `PlayerClassData` in `data/classes` (max_hp, starting_gold, starting_deck of 20, passive RelicData with RelicEffects).
 - New perk: `PerkData` in `data/perks` (for heroes and/or items, stackable, unit stats, start status, on-hit effects, gold/draw/energy bonus).
 - New curse: `CardData` kind CURSE in `data/cards/curses` (effects with ALL_ALLIES / SELF targets, `in_reward_pool` off), or an affliction `RelicData` in `data/afflictions`.

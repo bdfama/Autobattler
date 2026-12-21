@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_perks()
 	_test_curses()
 	_test_mana_and_abilities()
+	_test_acts_and_seasons()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -157,6 +158,19 @@ func _test_mana_and_abilities() -> void:
 		if elite.finished:
 			break
 	check(cursed, "the elite leader curses you when its mana is full")
+
+
+func _test_acts_and_seasons() -> void:
+	check(lib.rules.bosses_per_act == [1, 2, 3], "acts have 1, 2 and 3 bosses")
+	var bosses := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.BOSS)
+	check(bosses.filter(func(e: EncounterData) -> bool: return e.min_act <= 3).size() >= 3, "enough bosses for act 3")
+	var heroes := [_hero("ember_knight", Vector2i(3, 5))]
+	var act1 := BattleSim.new(lib.rules, 50, 50, heroes, lib.encounters[&"slimes"], 1, [], 1, 1)
+	var act2 := BattleSim.new(lib.rules, 50, 50, heroes, lib.encounters[&"slimes"], 1, [], 1, 2)
+	check(act2.units[1].max_hp > act1.units[1].max_hp, "enemies are stronger in act 2: %d vs %d" % [act2.units[1].max_hp, act1.units[1].max_hp])
+	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH) == 1, "season 1 starts at the epoch")
+	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH + 14 * 86400) == 2, "a season lasts 2 weeks")
+	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH + 14 * 86400 - 1) == 1, "season 1 ends just before day 14")
 
 
 func _test_descriptions() -> void:

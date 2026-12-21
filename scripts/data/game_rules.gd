@@ -24,9 +24,19 @@ extends Resource
 @export var zone_bonus: float = 0.2
 
 @export_group("Map")
+## Floors per act before the boss floors (the last of these is the boss floor in act 1).
 @export var map_floors: int = 10
 ## Enemy HP and attack grow by this much per floor (0.05 = +5%).
 @export var enemy_scaling_per_floor: float = 0.05
+## Extra enemy HP and attack per act (0.6 = +60% in act 2, +120% in act 3...).
+@export var enemy_scaling_per_act: float = 0.6
+## Boss fights at the end of each act. After the last entry the run goes Eternal.
+@export var bosses_per_act: Array[int] = [1, 2, 3]
+## Boss fights per Eternal act (endless, scaling keeps growing).
+@export var eternal_bosses: int = 3
+@export var act_names: Array[String] = ["The Verdant Vale", "The Ashen Wastes", "The Shadow Spire"]
+## Gems for clearing all acts (on top of the per-floor gems).
+@export var victory_gems: int = 25
 
 @export_group("Battle")
 ## Mana a unit with an ability gains per attack and when it is hit.

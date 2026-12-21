@@ -121,7 +121,7 @@ static func run_header(parent: Control) -> HBoxContainer:
 		bar.add_child(who)
 	bar.add_child(label("HP %d/%d" % [RunState.hp, RunState.max_hp], 20, Color("ff8a8a")))
 	bar.add_child(label("Gold %d" % RunState.gold, 20, Color("f0c75a")))
-	bar.add_child(label("Floor %d/%d" % [RunState.floor_number(), RunState.rules.map_floors], 20))
+	bar.add_child(label("%s · Floor %d/%d" % [RunState.act_name(), RunState.floor_number(), RunState.act_floors()], 20))
 	bar.add_child(label("Deck %d" % RunState.deck.size(), 20))
 	var relic_names: PackedStringArray = []
 	for relic in RunState.relics:

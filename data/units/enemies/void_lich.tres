@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_0dwp3"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_2tn4h"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_yb8pq"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="3_hqhlv"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_yb8pq"]
+
+[sub_resource type="Resource" id="Resource_afv4d"]
+script = ExtResource("2_yb8pq")
+amount = 20
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Resource_yoqov"]
+script = ExtResource("3_hqhlv")
+amount = 30
+per_level = 0
+target = 3
+
+[sub_resource type="Resource" id="Resource_hqhlv"]
+script = ExtResource("2_2tn4h")
+status = 4
+stacks = 1
+per_level = 0
+
+[resource]
+script = ExtResource("3_yb8pq")
+id = &"void_lich"
+display_name = "Void Lich"
+element = 4
+unit_class = 3
+preferred_zone = 2
+max_hp = 300
+attack = 13
+attack_interval = 1.5
+attack_range = 4
+on_hit_effects = Array[ExtResource("1_0dwp3")]([SubResource("Resource_hqhlv")])
+ability_name = "Soul Drain"
+ability_mana = 60
+ability_effects = Array[ExtResource("1_0dwp3")]([SubResource("Resource_afv4d"), SubResource("Resource_yoqov")])

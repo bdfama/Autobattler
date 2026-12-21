@@ -93,10 +93,10 @@ func all_relics() -> Array[RelicData]:
 	return list
 
 
-func encounters_for(kind: EncounterData.Kind, floor_number: int) -> Array[EncounterData]:
+func encounters_for(kind: EncounterData.Kind, floor_number: int, act: int = 1) -> Array[EncounterData]:
 	var list: Array[EncounterData] = []
 	for e: EncounterData in library.encounters.values():
-		if e.kind == kind and e.min_floor <= floor_number:
+		if e.kind == kind and e.min_floor <= floor_number and e.min_act <= act:
 			list.append(e)
 	list.sort_custom(func(a: EncounterData, b: EncounterData) -> bool: return String(a.id) < String(b.id))
 	return list

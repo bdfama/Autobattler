@@ -31,7 +31,7 @@ var _current_element: int = -1
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
 func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array, encounter: EncounterData,
-		floor_number: int, p_relics: Array[RelicData], seed_value: int) -> void:
+		floor_number: int, p_relics: Array[RelicData], seed_value: int, act: int = 1) -> void:
 	rules = p_rules
 	relics = p_relics
 	rng.seed = seed_value
@@ -59,7 +59,8 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 				if effect != null:
 					effect.apply_to_hero(unit)
 		units.append(unit)
-	var scaling := 1.0 + rules.enemy_scaling_per_floor * maxi(floor_number - 1, 0)
+	var scaling := 1.0 + rules.enemy_scaling_per_floor * maxi(floor_number - 1, 0) \
+		+ rules.enemy_scaling_per_act * maxi(act - 1, 0)
 	for slot in encounter.enemies:
 		if slot != null and slot.unit != null:
 			units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, slot.cell, scaling))
