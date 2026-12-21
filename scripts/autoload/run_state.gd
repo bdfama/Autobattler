@@ -14,6 +14,8 @@ var deck: Array[CardInstance] = []
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 var relics: Array[RelicData] = []
+## The character the player chose for this run ("you").
+var player_class: PlayerClassData
 var map: Array[MapNode] = []
 var current_node: int = -1
 var last_gold_reward: int = 0
@@ -24,17 +26,18 @@ var seed_value: int = 0
 var rng := RandomNumberGenerator.new()
 
 
-func start_run(p_seed: int = 0) -> void:
+func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	rules = CardDB.rules
+	player_class = p_class
 	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system())
 	rng.seed = seed_value
-	max_hp = rules.starting_hp
+	max_hp = player_class.max_hp
 	hp = max_hp
-	gold = rules.starting_gold
+	gold = player_class.starting_gold
 	deck.clear()
 	board.clear()
 	relics.clear()
-	for card in SaveManager.get_deck():
+	for card in SaveManager.get_deck(player_class):
 		_add_or_merge(card)
 	current_node = -1
 	gems_earned = 0
@@ -49,9 +52,18 @@ func floor_number() -> int:
 	return 1 if current_node < 0 else map[current_node].floor_index + 1
 
 
+## Relics plus the class passive: everything that gives the team a passive bonus.
+func bonuses() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	if player_class != null and player_class.passive != null:
+		list.append(player_class.passive)
+	list.append_array(relics)
+	return list
+
+
 func hand_size() -> int:
 	var size := rules.hand_size(floor_number() - 1)
-	for relic in relics:
+	for relic in bonuses():
 		for effect in relic.effects:
 			if effect != null:
 				size += effect.draw_bonus()
@@ -60,7 +72,7 @@ func hand_size() -> int:
 
 func energy_per_fight() -> int:
 	var energy := rules.energy_per_round
-	for relic in relics:
+	for relic in bonuses():
 		for effect in relic.effects:
 			if effect != null:
 				energy += effect.energy_bonus()
@@ -402,6 +414,7 @@ func summary() -> Dictionary:
 	var encounter := current_encounter()
 	return {
 		"active": active,
+		"class": String(player_class.id) if player_class else "",
 		"hp": hp,
 		"max_hp": max_hp,
 		"gold": gold,

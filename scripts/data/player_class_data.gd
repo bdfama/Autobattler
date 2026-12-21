@@ -1,0 +1,25 @@
+class_name PlayerClassData
+extends Resource
+## A playable character ("you"): chosen before a run. Sets your HP, gold,
+## starting deck and a passive bonus that lasts the whole run.
+
+@export var id: StringName
+@export var display_name: String = "New Class"
+@export_multiline var description: String = ""
+@export var element: CardData.Element = CardData.Element.NEUTRAL
+## Portrait or 48x48 sprite. Empty = colored placeholder.
+@export var art: Texture2D
+## Lower numbers are listed first in the class select screen.
+@export var sort_order: int = 0
+
+@export_group("Run start")
+@export var max_hp: int = 60
+@export var starting_gold: int = 50
+## The deck this class starts with until the player saves their own.
+@export var starting_deck: Array[CardData] = []
+## Passive bonus for the whole run. Works like a relic, but is not in the relic pool.
+@export var passive: RelicData
+
+
+func passive_text() -> String:
+	return passive.build_description() if passive != null else ""

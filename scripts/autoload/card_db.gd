@@ -14,8 +14,8 @@ func _ready() -> void:
 
 func reload() -> void:
 	library.load_all()
-	print("CardDB: %d cards, %d units, %d encounters, %d relics" % [
-		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size()])
+	print("CardDB: %d cards, %d units, %d encounters, %d relics, %d classes" % [
+		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size(), library.classes.size()])
 
 
 func get_card(id: StringName) -> CardData:
@@ -40,6 +40,22 @@ func reward_pool() -> Array[CardData]:
 	var list: Array[CardData] = []
 	list.assign(all_cards().filter(func(c: CardData) -> bool: return c.in_reward_pool and SaveManager.is_card_unlocked(c)))
 	return list
+
+
+## Playable classes in display order.
+func all_classes() -> Array[PlayerClassData]:
+	var list: Array[PlayerClassData] = []
+	list.assign(library.classes.values())
+	list.sort_custom(func(a: PlayerClassData, b: PlayerClassData) -> bool:
+		return a.sort_order < b.sort_order if a.sort_order != b.sort_order else String(a.id) < String(b.id))
+	return list
+
+
+func get_class_data(id: StringName) -> PlayerClassData:
+	var found: PlayerClassData = library.classes.get(id)
+	if found == null and not library.classes.is_empty():
+		found = all_classes()[0]
+	return found
 
 
 func all_relics() -> Array[RelicData]:

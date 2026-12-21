@@ -112,6 +112,11 @@ static func run_header(parent: Control) -> HBoxContainer:
 	bar.offset_right = -16
 	bar.offset_top = 10
 	bar.add_theme_constant_override("separation", 28)
+	if RunState.player_class != null:
+		var who := label(RunState.player_class.display_name, 20, UiKit.SAND)
+		who.mouse_filter = Control.MOUSE_FILTER_PASS
+		who.tooltip_text = RunState.player_class.passive_text()
+		bar.add_child(who)
 	bar.add_child(label("HP %d/%d" % [RunState.hp, RunState.max_hp], 20, Color("ff8a8a")))
 	bar.add_child(label("Gold %d" % RunState.gold, 20, Color("f0c75a")))
 	bar.add_child(label("Floor %d/%d" % [RunState.floor_number(), RunState.rules.map_floors], 20))

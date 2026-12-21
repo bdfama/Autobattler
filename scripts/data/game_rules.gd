@@ -3,8 +3,6 @@ extends Resource
 ## All tunable numbers of a run in one place: data/rules.tres.
 
 @export_group("Player")
-@export var starting_hp: int = 60
-@export var starting_gold: int = 50
 @export var energy_per_round: int = 3
 ## During a fight you get +1 energy every this many seconds. 0 = off.
 @export var energy_regen_seconds: int = 5

@@ -12,6 +12,7 @@ func _initialize() -> void:
 	lib.load_all()
 	_test_content_loads()
 	_test_default_deck()
+	_test_classes()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -69,6 +70,29 @@ func _test_default_deck() -> void:
 	too_many.assign(lib.rules.default_deck)
 	too_many[0] = card("tide_guardian")
 	check(lib.validate_deck(too_many) != "", "two copies of a hero is rejected")
+
+
+func _test_classes() -> void:
+	check(lib.classes.has(&"warrior") and lib.classes.has(&"mage"), "warrior and mage classes load")
+	for player_class: PlayerClassData in lib.classes.values():
+		var problem := lib.validate_deck(player_class.starting_deck)
+		check(problem == "", "%s starting deck is valid: %s" % [player_class.id, problem])
+		check(player_class.passive != null, "%s has a passive" % player_class.id)
+		check(not lib.relics.values().has(player_class.passive), "%s passive is not in the relic pool" % player_class.id)
+	var warrior: PlayerClassData = lib.classes[&"warrior"]
+	var mage: PlayerClassData = lib.classes[&"mage"]
+	var count_kind := func(deck: Array[CardData], kind: CardData.Kind) -> int:
+		return deck.filter(func(c: CardData) -> bool: return c.kind == kind).size()
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.HERO) > count_kind.call(mage.starting_deck, CardData.Kind.HERO), "warrior has more heroes than mage")
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.ITEM) >= 3, "warrior deck has items")
+	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
+	var passive: Array[RelicData] = [warrior.passive]
+	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
+	check(tough.units[0].max_hp == 46, "warrior passive gives every hero +15%% HP: %d" % tough.units[0].max_hp)
+	var energy := 0
+	for effect in mage.passive.effects:
+		energy += effect.energy_bonus()
+	check(energy == 1, "mage passive gives +1 energy")
 
 
 func _test_descriptions() -> void:

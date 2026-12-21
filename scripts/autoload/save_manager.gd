@@ -7,8 +7,10 @@ const SAVE_PATH := "user://save.json"
 
 var gems: int = 0
 var unlocked_cards: PackedStringArray = []
-## Card ids of the deck built in "Build deck". Empty = default deck.
-var saved_deck: PackedStringArray = []
+## Class id -> card ids of the deck built in "Build deck". Missing = the class's starting deck.
+var saved_decks: Dictionary = {}
+## Class picked last time, preselected in the menus.
+var last_class: String = ""
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
@@ -38,22 +40,35 @@ func add_gems(amount: int) -> void:
 	save_game()
 
 
-## The deck to start a run with. Falls back to the default deck if the saved one is not valid.
-func get_deck() -> Array[CardData]:
+## The deck to start a run with as this class. Falls back to the class's starting deck
+## if the saved one is missing or no longer valid.
+func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck: Array[CardData] = []
-	for id in saved_deck:
+	for id in saved_decks.get(String(player_class.id), PackedStringArray()):
 		var card := CardDB.get_card(StringName(id))
 		if card != null and is_card_unlocked(card):
 			deck.append(card)
 	if CardDB.library.validate_deck(deck) != "":
-		deck.assign(CardDB.rules.default_deck)
+		deck = starting_deck(player_class)
 	return deck
 
 
-func set_deck(deck: Array[CardData]) -> void:
-	saved_deck.clear()
+func starting_deck(player_class: PlayerClassData) -> Array[CardData]:
+	var deck: Array[CardData] = []
+	deck.assign(player_class.starting_deck if not player_class.starting_deck.is_empty() else CardDB.rules.default_deck)
+	return deck
+
+
+func set_deck(player_class: PlayerClassData, deck: Array[CardData]) -> void:
+	var ids := PackedStringArray()
 	for card in deck:
-		saved_deck.append(String(card.id))
+		ids.append(String(card.id))
+	saved_decks[String(player_class.id)] = ids
+	save_game()
+
+
+func set_last_class(player_class: PlayerClassData) -> void:
+	last_class = String(player_class.id)
 	save_game()
 
 
@@ -71,10 +86,11 @@ func save_game() -> void:
 		push_error("Could not write save file: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.store_string(JSON.stringify({
-		"version": 2,
+		"version": 3,
 		"gems": gems,
 		"unlocked_cards": Array(unlocked_cards),
-		"saved_deck": Array(saved_deck),
+		"saved_decks": _decks_to_json(),
+		"last_class": last_class,
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
@@ -90,7 +106,19 @@ func load_game() -> void:
 		return
 	gems = int(data.get("gems", 0))
 	unlocked_cards = PackedStringArray(data.get("unlocked_cards", []))
-	saved_deck = PackedStringArray(data.get("saved_deck", []))
+	saved_decks.clear()
+	var decks: Variant = data.get("saved_decks", {})
+	if decks is Dictionary:
+		for class_id: String in decks:
+			saved_decks[class_id] = PackedStringArray(decks[class_id])
+	last_class = String(data.get("last_class", ""))
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))
+
+
+func _decks_to_json() -> Dictionary:
+	var out := {}
+	for class_id: String in saved_decks:
+		out[class_id] = Array(saved_decks[class_id])
+	return out

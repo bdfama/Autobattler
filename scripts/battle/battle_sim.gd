@@ -243,13 +243,15 @@ func _move_towards(unit: BattleUnit, goal: Vector2i) -> void:
 
 
 func _tick_statuses(unit: BattleUnit) -> void:
+	# The player is hit softer than heroes, also by damage over time.
+	var factor := rules.player_damage_factor if unit.is_commander else 1.0
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
-		lose_hp(unit, burn, "Burn")
+		lose_hp(unit, maxi(int(round(burn * factor)), 1), "Burn")
 		unit.change_status(BattleUnit.Status.BURN, -1)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
 	if poison > 0 and unit.is_alive():
-		lose_hp(unit, poison, "Poison")
+		lose_hp(unit, maxi(int(round(poison * factor)), 1), "Poison")
 		unit.change_status(BattleUnit.Status.POISON, -1)
 	var regen := unit.get_status(BattleUnit.Status.REGEN)
 	if regen > 0 and unit.is_alive():

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_sfeef"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_8gdgy"]
+
+[resource]
+script = ExtResource("2_8gdgy")
+id = &"storm_adept"
+display_name = "Storm Adept"
+element = 1
+unit_class = 3
+preferred_zone = 2
+max_hp = 38
+attack = 6
+attack_interval = 1.3
+attack_range = 3

@@ -8,7 +8,7 @@ func _ready() -> void:
 		SaveManager.gems, SaveManager.runs_played, SaveManager.runs_won, SaveManager.best_floor], 16, UiKit.MUTED)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(stats)
-	column.add_child(UiKit.button("New game", _start_run, 320))
+	column.add_child(UiKit.button("New game", func() -> void: EventBus.go_to("class_select"), 320))
 	column.add_child(UiKit.button("Build deck", func() -> void: EventBus.go_to("deck_builder"), 320))
 	column.add_child(UiKit.button("Unlock cards", func() -> void: EventBus.go_to("unlocks"), 320))
 	column.add_child(UiKit.button("Quit", func() -> void: get_tree().quit(), 320))
@@ -16,7 +16,3 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)
 
-
-func _start_run() -> void:
-	RunState.start_run()
-	EventBus.go_to("map")

@@ -12,19 +12,20 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - Card art reference: 96x144 card template, blue card with gold border, 4 elements: Water, Nature, Fire, Shadow.
 
 ## Game rules (decided by Davy 2026-12-21)
-- Main menu: New game, Build deck (20 cards), Unlock cards (gems).
+- Main menu: New game (pick a class first), Build deck (20 cards, one saved deck per class), Unlock cards (gems).
+- Classes ("you"): `PlayerClassData` in `data/classes/` sets HP, gold, starting deck and a passive (`RelicData`, not in the relic pool). Warrior = heroes + items, Mage = mostly spells, +1 energy.
 - Board 7 wide x 10 rows: rows 0-4 enemies, rows 5-9 player (5-6 front, 7 middle, 8-9 back). Heroes in their preferred zone get `GameRules.zone_bonus`.
-- Each fight: draw a hand (5, +1 every 3 floors, + relics), 3 energy for the whole fight. Prep: drag hero cards onto the board and items onto heroes. Then Start: auto battle; click spells to cast them.
+- Each fight: draw a hand (5, +1 every 3 floors, + relics), 3 energy at the start plus +1 every `energy_regen_seconds` (5) during the fight, max `max_energy`. Prep: drag hero cards onto the board and items onto heroes. Then Start: auto battle; click spells to cast them.
 - Heroes stay on the board between fights. Getting another copy levels a hero/item up (max Lv4); a leveled hero leaves the board and must be played again. Item slots = hero level.
 - Spells have uses per run (`max_uses`); the last use removes the card from the deck.
 - Player HP: with no heroes left, enemies hit the player (`player_damage_factor`). HP 0 ends the run. Retreat ends a fight without reward. You can win with spells only.
 - Relics: passive team bonuses (`RelicEffect` subclasses). Map: branching routes, fight nodes show their main element.
 
 ## Architecture
-- **Data-driven content** in `data/` (subfolders allowed): `CardData` (kind HERO / SPELL / ITEM), `UnitData` (heroes and enemies), `EncounterData` + `EncounterSlot` (enemy positions), `RelicData` + `RelicEffect`, and all numbers in `data/rules.tres` (`GameRules`). Spell and on-hit behaviour are lists of reusable `Effect` resources (`scripts/data/effects/`).
+- **Data-driven content** in `data/` (subfolders allowed): `CardData` (kind HERO / SPELL / ITEM / PLAYER; PLAYER cards buff you, the player), `PlayerClassData`, `UnitData` (heroes and enemies), `EncounterData` + `EncounterSlot` (enemy positions), `RelicData` + `RelicEffect`, and all numbers in `data/rules.tres` (`GameRules`). Spell and on-hit behaviour are lists of reusable `Effect` resources (`scripts/data/effects/`).
 - **Battle**: `BattleSim` (`scripts/battle/`) is pure logic, 10 ticks per second, seeded RNG. `battle_screen.gd` calls `step()` every tick and animates the returned events; spells go through `play_spell()`. `run_to_end()` runs a whole fight headless.
 - **Autoloads**: `EventBus` (`EventBus.go_to("map")`), `SaveManager` (gems, unlocks, saved deck, stats in `user://save.json`), `CardDB` (wraps `ContentLibrary`, exposes `rules`), `RunState` (deck, board, HP, gold, relics, map), `DevChat`.
-- **Screens**: `scenes/main.tscn` swaps the screens in `scenes/screens/`. UI is built in code: `UiKit`, `CardView`, `UnitToken`, `BoardView`, `MapView`, `DeckPicker` (placeholders until real art).
+- **Screens**: `scenes/main.tscn` swaps the screens in `scenes/screens/`. UI is built in code (palette per card kind in `UiKit`: hero teal, player sand, item stone, spell rust, relic orange): `UiKit`, `CardView`, `UnitToken`, `BoardView`, `MapView`, `DeckPicker` (placeholders until real art).
 - **DevChat**: F1 overlay; `InboxChatBackend` appends to `feedback/inbox.jsonl` with a screenshot and run context. Toggle: Project Settings `autobattler/dev/dev_chat_enabled`; always off in non-debug exports.
 
 ## Content guide
@@ -32,12 +33,13 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - New unit: `UnitData` in `data/units/heroes` or `data/units/enemies` (stats, range, zone, on-hit effects).
 - Effects: `DamageEffect`, `BlockEffect`, `HealEffect`, `ApplyStatusEffect` (Burn, Poison, Regen, Strength, Weak, Thorns), `DrawCardsEffect`, `GainEnergyEffect`. `per_level` is the bonus per level.
 - New encounter: `EncounterData` in `data/encounters` with slots (unit, level, cell in rows 0-4), kind, `min_floor`.
+- New class: `PlayerClassData` in `data/classes` (max_hp, starting_gold, starting_deck of 20, passive RelicData with RelicEffects).
 - New relic: `RelicData` in `data/relics` with `RelicEffect`s (draw, energy, element damage, class stats, start status).
 - Locked card: untick `unlocked_by_default`, set `unlock_cost_gems`.
 
 ## Folder layout
 ```
-data/      cards/, units/, encounters/, relics/, rules.tres
+data/      cards/, units/, encounters/, relics/, classes/, rules.tres
 art/       exported sprites
 scenes/    screens/, ui/, main.tscn
 scripts/   autoload/, data/, battle/, screens/, ui/, dev/

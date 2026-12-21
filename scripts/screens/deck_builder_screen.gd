@@ -2,12 +2,19 @@ extends Control
 ## Build the starting deck from unlocked cards. Click a card to add it, click a deck row to remove it.
 
 var deck: Array[CardData] = []
+var player_class: PlayerClassData
 var _root: Control
 var _scroll_value: int = 0
 
 
 func _ready() -> void:
-	deck = SaveManager.get_deck()
+	_select_class(CardDB.get_class_data(StringName(SaveManager.last_class)))
+
+
+func _select_class(p_class: PlayerClassData) -> void:
+	player_class = p_class
+	deck = SaveManager.get_deck(player_class)
+	_scroll_value = 0
 	_build()
 
 
@@ -22,14 +29,22 @@ func _build() -> void:
 	add_child(_root)
 	var rules := CardDB.rules
 
-	var title := UiKit.label("Build deck", 32, UiKit.GOLD)
-	title.position = Vector2(24, 12)
-	_root.add_child(title)
+	var top := HBoxContainer.new()
+	top.position = Vector2(24, 12)
+	top.add_theme_constant_override("separation", 12)
+	_root.add_child(top)
+	top.add_child(UiKit.label("Build deck", 32, UiKit.GOLD))
+	for other in CardDB.all_classes():
+		var tab := UiKit.button(other.display_name, _switch_class.bind(other), 140)
+		tab.toggle_mode = true
+		tab.button_pressed = other == player_class
+		tab.tooltip_text = "Edit the %s deck" % other.display_name
+		top.add_child(tab)
 
 	var scroll := ScrollContainer.new()
 	scroll.name = "Collection"
-	scroll.position = Vector2(24, 64)
-	scroll.size = Vector2(880, 640)
+	scroll.position = Vector2(24, 72)
+	scroll.size = Vector2(880, 632)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_root.add_child(scroll)
 	var grid := GridContainer.new()
@@ -54,7 +69,7 @@ func _build() -> void:
 	side.add_theme_constant_override("separation", 4)
 	_root.add_child(side)
 	var error := CardDB.library.validate_deck(deck)
-	side.add_child(UiKit.label("Deck %d/%d" % [deck.size(), rules.deck_size], 24, UiKit.GOLD if error == "" else Color("ff8a8a")))
+	side.add_child(UiKit.label("%s deck %d/%d" % [player_class.display_name, deck.size(), rules.deck_size], 24, UiKit.GOLD if error == "" else Color("ff8a8a")))
 	var counts := {}
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1
@@ -79,8 +94,8 @@ func _build() -> void:
 	var save := UiKit.button("Save deck", _save, 340)
 	save.disabled = error != ""
 	side.add_child(save)
-	side.add_child(UiKit.button("Use default deck", func() -> void:
-		deck.assign(rules.default_deck)
+	side.add_child(UiKit.button("Reset to starter deck", func() -> void:
+		deck = SaveManager.starting_deck(player_class)
 		_build(), 340))
 	side.add_child(UiKit.button("Back", func() -> void: EventBus.go_to("main_menu"), 340))
 
@@ -98,5 +113,10 @@ func _remove(card: CardData) -> void:
 
 
 func _save() -> void:
-	SaveManager.set_deck(deck)
+	SaveManager.set_deck(player_class, deck)
 	EventBus.go_to("main_menu")
+
+
+func _switch_class(other: PlayerClassData) -> void:
+	SaveManager.set_last_class(other)
+	_select_class(other)
