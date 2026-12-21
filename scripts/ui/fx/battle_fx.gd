@@ -7,6 +7,15 @@ extends Node2D
 const FIREBALL_FRAMES: SpriteFrames = preload("res://art/fx/fireball.tres")
 const EXPLOSION_FRAMES: SpriteFrames = preload("res://art/fx/fire_explosion.tres")
 const SPLASH_FRAMES: SpriteFrames = preload("res://art/fx/water_splash.tres")
+## Hand-made Aseprite sheets for the six skill combos (SkillComboData.Fx names).
+const COMBO_FRAMES: Dictionary[String, SpriteFrames] = {
+	"magma": preload("res://art/fx/magma_eruption.tres"),
+	"steam": preload("res://art/fx/steam_blast.tres"),
+	"bloom": preload("res://art/fx/bloom_tide.tres"),
+	"hellfire": preload("res://art/fx/hellfire.tres"),
+	"drown": preload("res://art/fx/abyssal_drown.tres"),
+	"plague": preload("res://art/fx/plague_spores.tres"),
+}
 const GLOW_SHADER: Shader = preload("res://scripts/ui/fx/fx_glow.gdshader")
 const HAZE_SHADER: Shader = preload("res://scripts/ui/fx/heat_haze.gdshader")
 const FIRE_GLOW := Color(1.0, 0.5, 0.12)
@@ -163,45 +172,59 @@ func skill(fx: String, from: Vector2, points: Array[Vector2], combo: bool) -> vo
 				_bolt(from, p, SHADOW_GLOW, func() -> void: _flash(p, SHADOW_GLOW, 1.6, 0.4))
 		"magma":
 			for p in points:
-				explosion(p, 1.15)
+				_combo_sprite("magma", p, 1.6, FIRE_GLOW)
 				_rock_burst(p, 1.6)
+				_flash(p, FIRE_GLOW, 2.4, 0.7)
+				_heat_haze(p, 200.0, 0.9)
 			shake(14.0, 0.5)
 		"steam":
 			for p in points:
-				steam_burst(p)
+				_combo_sprite("steam", p, 1.6, Color(0.85, 0.95, 1.0))
+				var steam := _smoke(p)
+				steam.color_ramp = _ramp([Color(1, 1, 1, 0.0), Color(0.92, 0.96, 1.0, 0.7), Color(0.8, 0.85, 0.9, 0.0)])
+				steam.amount = 22
+				steam.emitting = true
 				_heat_haze(p, 170.0, 0.8)
 			shake(7.0)
 		"bloom":
 			for p in points:
+				_combo_sprite("bloom", p, 1.5, NATURE_GLOW)
 				_leaves(p)
 				_flash(p, NATURE_GLOW, 1.5, 0.6)
 		"hellfire":
 			for p in points:
 				_bolt(from, p, Color(1.0, 0.25, 0.4), func() -> void:
-					var boom := _sprite(EXPLOSION_FRAMES, 2.2, false)
-					boom.position = p + Vector2(0, -14)
-					boom.modulate = Color(1.2, 0.6, 1.3)
-					add_child(boom)
+					_combo_sprite("hellfire", p, 1.7, SHADOW_GLOW)
 					_flash(p, SHADOW_GLOW, 2.8, 0.8)
 					_heat_haze(p, 220.0, 1.0)
 					shake(16.0, 0.5))
 		"drown":
 			for p in points:
-				var wave := _sprite(SPLASH_FRAMES, 1.8, false)
-				wave.position = p + Vector2(0, -16)
-				wave.modulate = Color(0.55, 0.5, 1.1)
-				add_child(wave)
+				_combo_sprite("drown", p, 1.6, Color(0.35, 0.35, 1.0))
 				_flash(p, Color(0.3, 0.3, 0.9), 2.0, 0.6)
 			shake(8.0)
 		"plague":
 			for p in points:
+				_combo_sprite("plague", p, 1.5, NATURE_GLOW)
 				var cloud := _smoke(p)
 				cloud.color_ramp = _ramp([Color(0.5, 0.9, 0.3, 0.0), Color(0.45, 0.8, 0.2, 0.75), Color(0.3, 0.5, 0.1, 0.0)])
-				cloud.amount = 24
+				cloud.amount = 16
 				cloud.emitting = true
 				_flash(p, NATURE_GLOW, 1.4, 0.7)
 	if combo and points.size() > 0:
 		_flash(from, Color(1, 0.9, 0.7), 1.2, 0.4)
+
+
+## Plays a combo sheet centred on `at`, with a soft glow copy behind it.
+func _combo_sprite(fx: String, at: Vector2, scale_factor: float, glow_color: Color) -> void:
+	var frames: SpriteFrames = COMBO_FRAMES[fx]
+	var glow := _sprite(frames, scale_factor, false)
+	glow.position = at + Vector2(0, -8)
+	glow.material = _glow_material(glow_color, 0.9, 3.0)
+	add_child(glow)
+	var sprite := _sprite(frames, scale_factor, false)
+	sprite.position = glow.position
+	add_child(sprite)
 
 
 ## A glowing orb flying from `from` to `to` (Shadow Bolt, Hellfire).

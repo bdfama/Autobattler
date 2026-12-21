@@ -191,6 +191,10 @@ func _art_texture() -> Texture2D:
 		return card_data.art
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.unit.art != null:
 		return card_data.unit.art
+	if card_data.kind == CardData.Kind.SKILL:
+		var icon := "skill_icon_%s.png" % _element_file(card_data.element)
+		if ResourceLoader.exists(ART_DIR + icon):
+			return _texture(icon)
 	if card_data.is_castable():
 		return _texture("flask_%s.png" % _element_file(card_data.element))
 	return null
