@@ -72,13 +72,16 @@ func _node_color(node: MapNode) -> Color:
 
 func _tooltip(node: MapNode) -> String:
 	if node.encounter != null:
-		return "%s (%s)\n%s\nMain element: %s" % [node.encounter.display_name, node.label(), node.encounter.describe(),
+		var text := "%s (%s)\n%s\nMain element: %s" % [node.encounter.display_name, node.label(), node.encounter.describe(),
 			CardData.element_name(node.encounter.main_element())]
+		if node.type == MapNode.Type.ELITE:
+			text += "\nReward: a relic. Risk: the elite curses you."
+		return text
 	match node.type:
 		MapNode.Type.SHOP:
-			return "Shop: buy cards and relics, remove a card"
+			return "Shop: buy cards and relics, remove a card, cleanse curses"
 		MapNode.Type.REST:
-			return "Rest: heal or remove a card"
+			return "Rest: heal, remove a card or purify curses"
 		MapNode.Type.TREASURE:
 			return "Choose a relic"
 	return node.label()

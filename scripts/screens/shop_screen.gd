@@ -62,6 +62,16 @@ func _build() -> void:
 	remove.disabled = _removed_here or RunState.gold < RunState.rules.remove_price or RunState.deck.size() <= 1
 	services.add_child(remove)
 	services.add_child(UiKit.button("Leave", func() -> void: EventBus.go_to("map")))
+	if not RunState.afflictions.is_empty():
+		var cleanse_row := HBoxContainer.new()
+		cleanse_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		cleanse_row.add_theme_constant_override("separation", 14)
+		column.add_child(cleanse_row)
+		for affliction in RunState.afflictions:
+			var cleanse := UiKit.button("Cleanse %s (%dg)" % [affliction.display_name, RunState.rules.cleanse_price], _cleanse.bind(affliction), 260)
+			cleanse.tooltip_text = affliction.build_description()
+			cleanse.disabled = RunState.gold < RunState.rules.cleanse_price
+			cleanse_row.add_child(cleanse)
 
 
 func _buy(index: int) -> void:
@@ -91,3 +101,10 @@ func _remove() -> void:
 			_message = "%s removed." % card.data.display_name
 		_build())
 	add_child(picker)
+
+
+func _cleanse(affliction: RelicData) -> void:
+	if RunState.spend_gold(RunState.rules.cleanse_price):
+		RunState.cleanse_affliction(affliction)
+		_message = "%s cleansed." % affliction.display_name
+		_build()

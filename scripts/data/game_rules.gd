@@ -38,6 +38,8 @@ extends Resource
 
 @export_group("Services")
 @export var remove_price: int = 50
+## Shop price to cleanse one affliction (curse from an elite).
+@export var cleanse_price: int = 60
 @export var rest_heal_percent: int = 30
 @export var relic_price: int = 120
 

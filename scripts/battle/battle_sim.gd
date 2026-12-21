@@ -164,6 +164,18 @@ func play_spell(card: CardInstance) -> bool:
 	return true
 
 
+## A curse card was drawn: its effects hit your side. Source is the player.
+func trigger_curse(card: CardInstance) -> void:
+	if finished:
+		return
+	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level})
+	_emit("curse", {"name": card.get_display_name(), "card_id": String(card.data.id)})
+	for effect in card.data.effects:
+		if effect != null:
+			effect.apply(self, commander, 0)
+	_check_end()
+
+
 ## Give up the fight: you keep your HP but get no reward.
 func retreat() -> void:
 	if not finished:

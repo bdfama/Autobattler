@@ -14,6 +14,10 @@ var deck: Array[CardInstance] = []
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 var relics: Array[RelicData] = []
+## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
+var afflictions: Array[RelicData] = []
+## What the last elite did to you, shown on the reward screen ("" = nothing).
+var last_curse_text: String = ""
 ## The character the player chose for this run ("you").
 var player_class: PlayerClassData
 ## Cards that leveled up and still wait for the player to pick a perk.
@@ -40,6 +44,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	deck.clear()
 	board.clear()
 	relics.clear()
+	afflictions.clear()
+	last_curse_text = ""
 	pending_level_ups.clear()
 	for card in SaveManager.get_deck(player_class):
 		_add_or_merge(card)
@@ -62,6 +68,7 @@ func bonuses() -> Array[RelicData]:
 	if player_class != null and player_class.passive != null:
 		list.append(player_class.passive)
 	list.append_array(relics)
+	list.append_array(afflictions)
 	return list
 
 
@@ -207,6 +214,7 @@ func finish_battle(winner: String, player_hp: int) -> String:
 		end_run(true)
 		return "result"
 	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
+	last_curse_text = apply_elite_curse() if pending_relic_choice else ""
 	changed.emit()
 	return "reward"
 
@@ -406,6 +414,50 @@ func can_acquire(data: CardData) -> bool:
 	return level_after_acquire(data) <= rules.max_level
 
 
+# ---------------------------------------------------------------- curses
+
+## An elite curses you: a curse card in your deck or a lasting affliction.
+## Returns the text for the player, or "" if there was nothing left to give.
+func apply_elite_curse() -> String:
+	var options: Array = []
+	options.append_array(CardDB.curse_cards())
+	options.append_array(CardDB.all_afflictions().filter(func(a: RelicData) -> bool: return not afflictions.has(a)))
+	if options.is_empty():
+		return ""
+	var picked: Variant = options[rng.randi_range(0, options.size() - 1)]
+	if picked is CardData:
+		deck.append(CardInstance.new(picked))
+		return "The elite cursed your deck: %s (%s)" % [picked.display_name, picked.build_description()]
+	afflictions.append(picked)
+	return "The elite cursed you: %s (%s)" % [picked.display_name, picked.build_description()]
+
+
+func curse_cards_in_deck() -> Array[CardInstance]:
+	var list: Array[CardInstance] = []
+	list.assign(deck.filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.CURSE))
+	return list
+
+
+func cleanse_affliction(affliction: RelicData) -> void:
+	afflictions.erase(affliction)
+	changed.emit()
+
+
+## Campfire purify: removes every affliction and every curse card.
+func purify() -> int:
+	var count := afflictions.size()
+	afflictions.clear()
+	for card in curse_cards_in_deck():
+		deck.erase(card)
+		count += 1
+	changed.emit()
+	return count
+
+
+func has_curses() -> bool:
+	return not afflictions.is_empty() or not curse_cards_in_deck().is_empty()
+
+
 func remove_card(card: CardInstance) -> void:
 	if is_on_board(card):
 		board.erase(hero_cell(card))
@@ -479,5 +531,6 @@ func summary() -> Dictionary:
 		"deck": cards,
 		"board": board_text,
 		"relics": relic_names,
+		"afflictions": afflictions.map(func(a: RelicData) -> String: return a.display_name),
 		"seed": seed_value,
 	}

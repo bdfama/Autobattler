@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_test_default_deck()
 	_test_classes()
 	_test_perks()
+	_test_curses()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -111,6 +112,24 @@ func _test_perks() -> void:
 	var sword := CardInstance.new(card("iron_sword"), 2)
 	sword.perks.append(lib.perks[&"treasure_hunter"])
 	check(sword.perk_bonus(&"gold_per_win") == 8, "treasure hunter adds gold per win")
+
+
+func _test_curses() -> void:
+	var curses := lib.cards.values().filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.CURSE)
+	check(curses.size() >= 3, "curse cards load")
+	check(lib.afflictions.size() >= 2, "afflictions load")
+	for c: CardData in curses:
+		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
+	check(card("cursed_blade").build_description() == "When drawn: Deal 6 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
+	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
+	sim.start()
+	sim.trigger_curse(CardInstance.new(card("cursed_blade")))
+	check(sim.units[0].hp == sim.units[0].max_hp - 6 and sim.units[1].hp == sim.units[1].max_hp - 6, "cursed blade hits every hero for 6")
+	check(sim.commander.hp == 50, "cursed blade does not hit the player")
+	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
+	var hurt := _sim([], "slimes", 1, wound)
+	hurt.start()
+	check(hurt.commander.get_status(BattleUnit.Status.POISON) == 4, "open wound poisons the player at fight start")
 
 
 func _test_descriptions() -> void:

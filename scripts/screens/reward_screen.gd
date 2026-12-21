@@ -35,6 +35,10 @@ func _build() -> void:
 		var gold := UiKit.label("+%d gold" % RunState.last_gold_reward, 22, Color("f0c75a"))
 		gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(gold)
+	if RunState.last_curse_text != "":
+		var curse := UiKit.label(RunState.last_curse_text + "\nRemove it at a shop or campfire.", 18, Color("e08ab4"))
+		curse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(curse)
 	if _message != "":
 		var msg := UiKit.label(_message, 18, Color("7fd69c"))
 		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

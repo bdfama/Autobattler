@@ -188,7 +188,7 @@ func _refresh_hand() -> void:
 		child.queue_free()
 	for card in hand:
 		var view := CardView.new().setup_instance(card, true, true)
-		view.draggable = phase == Phase.PREP and not card.data.is_castable()
+		view.draggable = phase == Phase.PREP and (card.data.kind == CardData.Kind.HERO or card.data.kind == CardData.Kind.ITEM)
 		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
 		view.pressed.connect(_on_card_clicked.bind(card))
 		_hand_row.add_child(view)
@@ -197,12 +197,17 @@ func _refresh_hand() -> void:
 
 
 func _is_playable_now(card: CardInstance) -> bool:
+	if card.data.kind == CardData.Kind.CURSE:
+		return false
 	if phase == Phase.PREP:
 		return not card.data.is_castable()
 	return phase == Phase.FIGHT and card.data.is_castable()
 
 
 func _on_card_clicked(card: CardInstance) -> void:
+	if card.data.kind == CardData.Kind.CURSE:
+		_write("[color=#e08ab4]%s is a curse: it can't be played. Remove it at a shop or campfire.[/color]" % card.data.display_name)
+		return
 	if card.get_cost() > energy and phase != Phase.DONE:
 		_write("[color=#ff8a8a]Not enough energy for %s (costs %d, you have %d).[/color]" % [card.data.display_name, card.get_cost(), energy])
 		return
@@ -256,7 +261,16 @@ func _start_fight() -> void:
 		_tokens[unit.id] = token
 	_write("[color=#d9a531]— Fight! —[/color]")
 	_apply_events(sim.start())
+	for card in hand.duplicate():
+		_trigger_if_curse(card)
 	_refresh_hand()
+
+
+func _trigger_if_curse(card: CardInstance) -> void:
+	if card.data.kind != CardData.Kind.CURSE or sim == null or sim.finished:
+		return
+	sim.trigger_curse(card)
+	_apply_events(sim.take_events())
 
 
 func _process(delta: float) -> void:
@@ -304,12 +318,16 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_write("[color=#ff6b6b]%s is defeated[/color]" % _name_of(event["unit"]))
 			"spell":
 				_write("You cast [b]%s[/b]" % event["name"])
+			"curse":
+				_write("[color=#e08ab4]Curse! [b]%s[/b] strikes your side.[/color]" % event["name"])
 			"overtime":
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
 			"draw_request":
 				for i in event["count"]:
 					if not pile.is_empty():
-						hand.append(pile.pop_back())
+						var drawn_card: CardInstance = pile.pop_back()
+						hand.append(drawn_card)
+						_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
 			"energy_request", "energy_regen":
 				energy = mini(energy + event["amount"], RunState.rules.max_energy)

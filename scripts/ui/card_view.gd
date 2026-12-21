@@ -121,6 +121,8 @@ func _kind_line() -> String:
 			return "Hero · %s · %s" % [UnitData.class_name_of(card_data.unit.unit_class), UnitData.zone_name(card_data.unit.preferred_zone)]
 		CardData.Kind.ITEM:
 			return "Item"
+		CardData.Kind.CURSE:
+			return "Curse · remove at shop or rest"
 		_:
 			return "%s · %s" % [CardData.kind_name(card_data.kind), ("%d uses left" % uses_left) if uses_left >= 0 else "unlimited"]
 

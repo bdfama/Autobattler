@@ -32,14 +32,16 @@ func all_cards() -> Array[CardData]:
 
 func unlocked_cards() -> Array[CardData]:
 	var list: Array[CardData] = []
-	list.assign(all_cards().filter(func(c: CardData) -> bool: return SaveManager.is_card_unlocked(c)))
+	list.assign(all_cards().filter(func(c: CardData) -> bool:
+		return c.kind != CardData.Kind.CURSE and SaveManager.is_card_unlocked(c)))
 	return list
 
 
 ## Cards that may appear in rewards and shops for this save.
 func reward_pool() -> Array[CardData]:
 	var list: Array[CardData] = []
-	list.assign(all_cards().filter(func(c: CardData) -> bool: return c.in_reward_pool and SaveManager.is_card_unlocked(c)))
+	list.assign(all_cards().filter(func(c: CardData) -> bool:
+		return c.in_reward_pool and c.kind != CardData.Kind.CURSE and SaveManager.is_card_unlocked(c)))
 	return list
 
 
@@ -66,6 +68,21 @@ func perks_for(kind: CardData.Kind) -> Array[PerkData]:
 		if perk.fits(kind):
 			list.append(perk)
 	list.sort_custom(func(a: PerkData, b: PerkData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
+## Curse cards an elite can add to your deck.
+func curse_cards() -> Array[CardData]:
+	var list: Array[CardData] = []
+	list.assign(all_cards().filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.CURSE))
+	return list
+
+
+## Lasting negative effects an elite can give you.
+func all_afflictions() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	list.assign(library.afflictions.values())
+	list.sort_custom(func(a: RelicData, b: RelicData) -> bool: return String(a.id) < String(b.id))
 	return list
 
 

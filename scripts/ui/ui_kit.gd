@@ -25,7 +25,9 @@ const KIND_COLORS := {
 	CardData.Kind.PLAYER: SAND,
 	CardData.Kind.ITEM: STONE,
 	CardData.Kind.SPELL: RUST,
+	CardData.Kind.CURSE: CURSE_COLOR,
 }
+const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
 const RELIC_COLOR := ORANGE
 
 const ELEMENT_COLORS := {
@@ -131,5 +133,15 @@ static func run_header(parent: Control) -> HBoxContainer:
 		tips.append("%s: %s" % [relic.display_name, relic.build_description()])
 	relics.tooltip_text = "\n".join(tips)
 	bar.add_child(relics)
+	if not RunState.afflictions.is_empty():
+		var names: PackedStringArray = []
+		var curse_tips: PackedStringArray = []
+		for affliction in RunState.afflictions:
+			names.append(affliction.display_name)
+			curse_tips.append("%s: %s" % [affliction.display_name, affliction.build_description()])
+		var curses := label("Curses: %s" % ", ".join(names), 16, Color("e08ab4"))
+		curses.mouse_filter = Control.MOUSE_FILTER_PASS
+		curses.tooltip_text = "\n".join(curse_tips)
+		bar.add_child(curses)
 	parent.add_child(bar)
 	return bar

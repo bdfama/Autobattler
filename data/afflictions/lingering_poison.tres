@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_ya1la"]
+[ext_resource type="Script" path="res://scripts/data/relics/start_status_relic_effect.gd" id="2_88x7c"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_kltvq"]
+
+[sub_resource type="Resource" id="Resource_011br"]
+script = ExtResource("2_88x7c")
+status = 1
+stacks = 2
+to_heroes = true
+
+[resource]
+script = ExtResource("3_kltvq")
+id = &"lingering_poison"
+display_name = "Lingering Poison"
+effects = Array[ExtResource("1_ya1la")]([SubResource("Resource_011br")])

@@ -20,10 +20,11 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - Level-up perks: on every level-up the player picks 1 of 3 `PerkData` (`LevelUpPicker` overlay; options rolled with the run RNG). Perks give unit stats, start statuses, on-hit effects, or run bonuses (gold per win, draw, energy).
 - Spells have uses per run (`max_uses`); the last use removes the card from the deck.
 - Player HP: with no heroes left, enemies hit the player (`player_damage_factor`). HP 0 ends the run. Retreat ends a fight without reward. You can win with spells only.
+- Elite curses: winning an elite also curses you (`RunState.apply_elite_curse`): a CURSE card in your deck (unplayable, triggers its effects on your side when drawn) or an affliction (`RelicData` in `data/afflictions`, negative start-of-fight effects). Remove curse cards with "Remove a card", cleanse afflictions in the shop (`cleanse_price`), or purify everything at a campfire.
 - Relics: passive team bonuses (`RelicEffect` subclasses). Map: branching routes, fight nodes show their main element.
 
 ## Architecture
-- **Data-driven content** in `data/` (subfolders allowed): `CardData` (kind HERO / SPELL / ITEM / PLAYER; PLAYER cards buff you, the player), `PlayerClassData`, `UnitData` (heroes and enemies), `EncounterData` + `EncounterSlot` (enemy positions), `RelicData` + `RelicEffect`, and all numbers in `data/rules.tres` (`GameRules`). Spell and on-hit behaviour are lists of reusable `Effect` resources (`scripts/data/effects/`).
+- **Data-driven content** in `data/` (subfolders allowed): `CardData` (kind HERO / SPELL / ITEM / PLAYER / CURSE; PLAYER cards buff you, the player), `PlayerClassData`, `UnitData` (heroes and enemies), `EncounterData` + `EncounterSlot` (enemy positions), `RelicData` + `RelicEffect`, and all numbers in `data/rules.tres` (`GameRules`). Spell and on-hit behaviour are lists of reusable `Effect` resources (`scripts/data/effects/`).
 - **Battle**: `BattleSim` (`scripts/battle/`) is pure logic, 10 ticks per second, seeded RNG. `battle_screen.gd` calls `step()` every tick and animates the returned events; spells go through `play_spell()`. `run_to_end()` runs a whole fight headless.
 - **Autoloads**: `EventBus` (`EventBus.go_to("map")`), `SaveManager` (gems, unlocks, saved deck, stats in `user://save.json`), `CardDB` (wraps `ContentLibrary`, exposes `rules`), `RunState` (deck, board, HP, gold, relics, map), `DevChat`.
 - **Screens**: `scenes/main.tscn` swaps the screens in `scenes/screens/`. UI is built in code (palette per card kind in `UiKit`: hero teal, player sand, item stone, spell rust, relic orange): `UiKit`, `CardView`, `UnitToken`, `BoardView`, `MapView`, `DeckPicker` (placeholders until real art).
@@ -36,12 +37,13 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - New encounter: `EncounterData` in `data/encounters` with slots (unit, level, cell in rows 0-4), kind, `min_floor`.
 - New class: `PlayerClassData` in `data/classes` (max_hp, starting_gold, starting_deck of 20, passive RelicData with RelicEffects).
 - New perk: `PerkData` in `data/perks` (for heroes and/or items, stackable, unit stats, start status, on-hit effects, gold/draw/energy bonus).
+- New curse: `CardData` kind CURSE in `data/cards/curses` (effects with ALL_ALLIES / SELF targets, `in_reward_pool` off), or an affliction `RelicData` in `data/afflictions`.
 - New relic: `RelicData` in `data/relics` with `RelicEffect`s (draw, energy, element damage, class stats, start status).
 - Locked card: untick `unlocked_by_default`, set `unlock_cost_gems`.
 
 ## Folder layout
 ```
-data/      cards/, units/, encounters/, relics/, classes/, perks/, rules.tres
+data/      cards/, units/, encounters/, relics/, classes/, perks/, afflictions/, rules.tres
 art/       exported sprites
 scenes/    screens/, ui/, main.tscn
 scripts/   autoload/, data/, battle/, screens/, ui/, dev/
