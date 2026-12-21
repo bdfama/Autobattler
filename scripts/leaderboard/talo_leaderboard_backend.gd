@@ -5,7 +5,7 @@ extends LeaderboardBackend
 ## Talo dashboard: one leaderboard, internal name INTERNAL_NAME, sort descending,
 ## NOT unique per player. Each entry carries a "season" prop for the 2-week seasons.
 
-const INTERNAL_NAME := "eternal"
+const INTERNAL_NAME := "Leaderboard"
 
 var _talo: Node
 var _player_name: String
