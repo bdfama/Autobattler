@@ -5,6 +5,7 @@ signal changed
 
 const LANES := 5 ## Map columns.
 const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
+const SERVICE_REACH := 3 ## A shop, rest or well is always reachable within this many floors.
 
 var active: bool = false
 var rules: GameRules
@@ -233,8 +234,6 @@ func _generate_map() -> void:
 			node.floor_index = f
 			node.x = (lane + 0.5) / LANES
 			node.type = _node_type_for_floor(f)
-			if node.is_battle():
-				node.encounter = _pick_encounter(node.type, floor_offset + f + 1)
 			map.append(node)
 			row[lane] = node
 		by_lane.append(row)
@@ -244,6 +243,116 @@ func _generate_map() -> void:
 			var to: MapNode = by_lane[f + 1][edge[1]]
 			if not from.next.has(to.index):
 				from.next.append(to.index)
+	_fix_services()
+	# Encounters come last, so they match the final node types.
+	for node in map:
+		if node.is_battle():
+			node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
+
+
+## Changes node types (never paths) so that shops never follow each other, every floor-0 node
+## can reach a shop and a heal before the pre-boss rest, and a service is never far away.
+func _fix_services() -> void:
+	var pre_boss := rules.map_floors - 2
+	var starts: Array[MapNode] = []
+	var normal: Array[MapNode] = []
+	for node in map:
+		if node.floor_index == 0:
+			starts.append(node)
+		if node.floor_index < pre_boss:
+			normal.append(node)
+	_break_shop_pairs()
+	var heals: Array[MapNode.Type] = [MapNode.Type.REST, MapNode.Type.WELL]
+	var services: Array[MapNode.Type] = [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL]
+	_ensure_reachable(starts, [MapNode.Type.SHOP], pre_boss - 1, MapNode.Type.SHOP)
+	_ensure_reachable(starts, heals, pre_boss - 1, MapNode.Type.WELL)
+	_ensure_reachable(normal, services, SERVICE_REACH, MapNode.Type.WELL)
+
+
+## Turns shops into wells until no two shops are neighbours, the most crowded shop first.
+func _break_shop_pairs() -> void:
+	while true:
+		var worst: MapNode = null
+		var most := 0
+		for node in map:
+			if node.type != MapNode.Type.SHOP:
+				continue
+			var count := _shop_neighbours(node)
+			if count > most:
+				most = count
+				worst = node
+		if worst == null:
+			return
+		worst.type = MapNode.Type.WELL
+
+
+## Shops linked to this node by a path, or in the same lane one floor below or above.
+func _shop_neighbours(node: MapNode) -> int:
+	var count := 0
+	for other in map:
+		if other.type != MapNode.Type.SHOP or absi(other.floor_index - node.floor_index) != 1:
+			continue
+		if node.next.has(other.index) or other.next.has(node.index) or is_equal_approx(node.x, other.x):
+			count += 1
+	return count
+
+
+## All nodes on the next `depth` floors that a path from `from` leads to.
+func _nodes_ahead(from: MapNode, depth: int) -> Array[MapNode]:
+	var found: Array[MapNode] = []
+	var row: Array[MapNode] = [from]
+	for step in depth:
+		var above: Array[MapNode] = []
+		for node in row:
+			for index in node.next:
+				if not above.has(map[index]):
+					above.append(map[index])
+		found.append_array(above)
+		row = above
+	return found
+
+
+## Adds `new_type` nodes until each of `starts` has a node of a `wanted` type within `depth`
+## floors. Each step changes the node that helps the most starts, to keep changes few.
+func _ensure_reachable(starts: Array[MapNode], wanted: Array[MapNode.Type], depth: int, new_type: MapNode.Type) -> void:
+	while true:
+		var helps := {} ## MapNode -> number of lacking starts that reach it
+		for start in starts:
+			var ahead := _nodes_ahead(start, depth)
+			if ahead.any(func(n: MapNode) -> bool: return wanted.has(n.type)):
+				continue
+			for node in ahead:
+				helps[node] = int(helps.get(node, 0)) + 1
+		var picked := _pick_node_to_change(helps, new_type)
+		if picked == null:
+			return
+		picked.type = new_type
+
+
+## The most helpful candidate: fights first, elites and relics only if no fight can take it,
+## wells and rests last. Ties are broken by the seeded rng. Null if there is no candidate.
+func _pick_node_to_change(helps: Dictionary, new_type: MapNode.Type) -> MapNode:
+	var tiers: Array[Array] = [
+		[MapNode.Type.FIGHT],
+		[MapNode.Type.ELITE, MapNode.Type.TREASURE],
+		[MapNode.Type.WELL, MapNode.Type.REST],
+	]
+	for tier in tiers:
+		var best: Array[MapNode] = []
+		var most := 0
+		for node: MapNode in helps:
+			var count: int = helps[node]
+			if count < most or not tier.has(node.type) or node.floor_index >= rules.map_floors - 2:
+				continue
+			if new_type == MapNode.Type.SHOP and _shop_neighbours(node) > 0:
+				continue
+			if count > most:
+				best.clear()
+				most = count
+			best.append(node)
+		if not best.is_empty():
+			return best[rng.randi_range(0, best.size() - 1)]
+	return null
 
 
 func _shuffle(values: Array[int]) -> void:
