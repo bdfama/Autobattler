@@ -8,7 +8,7 @@
 - `CardView`: draws the 96x144 Aseprite template slices (`art/cards`, `SLICES`), text auto-fits (`_place_fitted`), clicks fire on release. Hero front = what the ability and passive do; right click flips to the back with all combat stats (`flipped`, `stat_rows()`). `CardReadout` shows big text on hover or touch hold.
 - Battle screen: TFT pick-up (click a hero on the bench or gear in the bag, it follows the pointer, valid cells light up, click a cell; drag also works; right click / Esc cancels). Drag a hero back to the bench for a refund of the energy paid this turn. Click a hero on the board for its stats, also during the fight. Crits show as gold numbers.
 - `BattleFx` (`ui/fx`): sprite sheets from `art/fx/` (SpriteFrames `.tres` built from Aseprite sheets + JSON frame durations; combo sheets `<combo>_sheet.png`), glow and heat-haze shaders, particles, light flashes, shake. Fire spells pause the sim until the fireball lands (`_fx_hold`, `_time_scale`).
-- `MapView`: run-map art in `art/map/` at 2x, node icons (+ visited variants), pulsing glow on available nodes, element pips, dotted paths.
+- `MapView`: run-map art in `art/map/` at 2x, node icons (+ visited variants), pulsing glow on available nodes, element pips, dotted paths. Fixed 88 px floors; `map_screen` scrolls it vertically.
 - Main menu background `art/backgrounds/main_menu.png` with drift and fireflies.
 - DevChat: F1 overlay, `InboxChatBackend` appends to `feedback/inbox.jsonl` with a screenshot and run context. Setting `autobattler/dev/dev_chat_enabled`; off in non-debug exports.
 - Screenshots in the cloud: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s <script>`; `-s` scripts reach autoloads via `root.get_node("/root/RunState")`.

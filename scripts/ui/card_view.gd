@@ -258,6 +258,8 @@ func _place_fitted(text: String, rect: Rect2, max_size: int, color: Color, align
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_constant_override("line_spacing", spacing)
+	else:
+		label.clip_text = true # Else the unscaled text can widen the label and shift it.
 	var height := maxf(text_size.y, font.get_height(font_size))
 	# Single lines sit half a template pixel higher: the font's descent makes them look low.
 	var nudge := 0.0 if wrap else rect.size.y * 0.06

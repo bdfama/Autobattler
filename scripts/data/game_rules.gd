@@ -18,6 +18,16 @@ extends Resource
 @export var max_hand_size: int = 10
 @export var default_deck: Array[CardData] = []
 
+## Heroes and gear (items, skills) you start a run with, picked at random from your deck.
+## The rest of your deck shows up in the rewards after a win.
+@export var starting_heroes: int = 2
+@export var starting_gear: int = 1
+## Rewards shown after a win; you take one of them.
+@export var reward_options: int = 3
+## Elites show more rewards and let you take more of them (on top of the relic).
+@export var elite_reward_options: int = 4
+@export var elite_reward_picks: int = 2
+
 @export_group("Levels")
 @export var max_level: int = 4
 ## HP and attack multiplier per level (index 0 = level 1).

@@ -253,6 +253,27 @@ func _test_bench_and_bag() -> void:
 	check(run.bag().has(c[3]), "gear of a removed hero goes to the bag")
 	check(lib.rules.hand_size(9) == 5 and lib.rules.hand_size(10) == 6, "the hand grows once per world")
 	run.deck.clear()
+	run.board.clear()
+
+	# A run starts with a few random heroes and gear; the rest comes back as rewards.
+	var cards: Array[CardData] = lib.rules.default_deck
+	var first_heroes := {}
+	for s in range(1, 21):
+		run.rng.seed = s
+		run.deck.clear()
+		run._deal_starting_cards(cards)
+		first_heroes[run.heroes()[0].data.id] = true
+		check(run.heroes().size() == lib.rules.starting_heroes and run.bag().size() == lib.rules.starting_gear,
+			"seed %d starts with the right number of heroes and gear" % s)
+		check(run.deck.size() + run.reserve.size() == cards.size(), "seed %d loses no cards" % s)
+	check(first_heroes.size() > 1, "the starting heroes differ per run")
+	var offer: Array[CardData] = run.reward_cards(3)
+	check(offer.size() == 3 and run.reserve.has(offer[0]) and run.reserve.has(offer[1]), "rewards offer your own deck first")
+	run.acquire(offer[0])
+	check(not run.reserve.has(offer[0]), "a taken reward leaves the reserve")
+	run.reserve.clear()
+	check(run.reward_cards(4).size() == 4, "rewards stay full when the reserve is empty")
+	run.deck.clear()
 
 
 func _test_acts_and_seasons() -> void:

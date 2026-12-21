@@ -18,11 +18,16 @@ func _ready() -> void:
 	header_back.size = Vector2(1280, 44)
 	add_child(header_back)
 	UiKit.run_header(self)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(180, 44)
+	scroll.size = Vector2(676, 676)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var map := MapView.new()
-	map.position = Vector2(180, 62)
-	add_child(map)
+	scroll.add_child(map)
 	map.build()
 	map.node_chosen.connect(_enter)
+	_scroll_to_current.call_deferred(scroll, map)
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(860, 60)
@@ -32,7 +37,7 @@ func _ready() -> void:
 	side.add_theme_constant_override("separation", 8)
 	panel.add_child(side)
 	side.add_child(UiKit.label("Choose your path", 26, UiKit.GOLD))
-	var help := UiKit.label("The gem on a fight shows its main element:\nblue Water, green Nature, orange Fire, purple Shadow.\nGlowing nodes can be picked. Hover for details.", 14, UiKit.MUTED)
+	var help := UiKit.label("The gem on a fight shows its main element:\nblue Water, green Nature, orange Fire, purple Shadow.\nGlowing nodes can be picked. Hover for details.\nScroll to look ahead.", 14, UiKit.MUTED)
 	side.add_child(help)
 	side.add_child(UiKit.label("Heroes on board: %d" % RunState.board.size(), 16))
 	side.add_child(UiKit.button("Team and gear", func() -> void: add_child(TeamScreen.new()), 200))
@@ -41,6 +46,13 @@ func _ready() -> void:
 	side.add_child(UiKit.button("Give up run", func() -> void:
 		RunState.end_run(false)
 		EventBus.go_to("result"), 200))
+
+
+## Puts the current node two thirds down, so the floors ahead show above it.
+func _scroll_to_current(scroll: ScrollContainer, map: MapView) -> void:
+	# The scroll range is only known after the container has laid out its child.
+	await get_tree().process_frame
+	scroll.scroll_vertical = roundi(map.focus_y() - scroll.size.y * 2.0 / 3.0)
 
 
 func _enter(index: int) -> void:

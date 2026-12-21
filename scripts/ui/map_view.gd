@@ -8,7 +8,9 @@ signal node_chosen(index: int)
 
 const ART := "res://art/map/"
 const PIXEL := 2.0 ## Art scale.
-const FLOOR_HEIGHT := 60.0
+const FLOOR_HEIGHT := 88.0
+const BOSS_GAP := 20.0 ## Extra room between floors next to a boss floor.
+const PADDING := 64.0 ## Above and below, so glows, "You" and the boss icon are not clipped.
 const ICON := 26.0
 const BOSS_ICON := 40.0
 const DOT_SPACING := 8.0 * PIXEL
@@ -25,7 +27,6 @@ const TYPE_FILES := {
 }
 
 var _positions: Dictionary = {} ## node index -> center position
-var _floor_height: float = FLOOR_HEIGHT
 var _available: Array[int] = []
 var _dots: Dictionary = {} ## state -> Texture2D
 
@@ -36,21 +37,41 @@ func build() -> void:
 	_positions.clear()
 	_dots = {"normal": _tex("path_dot_normal"), "available": _tex("path_dot_available"), "visited": _tex("path_dot_visited")}
 	var floors := RunState.act_floors()
-	_floor_height = minf(FLOOR_HEIGHT, 640.0 / floors)
-	custom_minimum_size = Vector2(660, floors * _floor_height)
+	var boss_floors: Dictionary = {}
+	for node in RunState.map:
+		if node.type == MapNode.Type.BOSS:
+			boss_floors[node.floor_index] = true
+	var rise: Array[float] = [0.0] ## Height of each floor above the first.
+	for f in range(1, floors):
+		var gap := BOSS_GAP if boss_floors.has(f) or boss_floors.has(f - 1) else 0.0
+		rise.append(rise[f - 1] + FLOOR_HEIGHT + gap)
+	custom_minimum_size = Vector2(660, rise[floors - 1] + PADDING * 2.0)
 	size = custom_minimum_size
 	_available = RunState.available_nodes()
 	for node in RunState.map:
-		_positions[node.index] = Vector2(70 + node.x * (size.x - 140), size.y - (node.floor_index + 0.5) * _floor_height)
+		_positions[node.index] = Vector2(70 + node.x * (size.x - 140), size.y - PADDING - rise[node.floor_index])
 	for node in RunState.map:
 		_add_node(node)
 	queue_redraw()
 
 
+## Height of the node the run is at (the first floor before the first pick).
+func focus_y() -> float:
+	var index := RunState.current_node
+	if index < 0:
+		return size.y - PADDING
+	var center: Vector2 = _positions[index]
+	return center.y
+
+
+static func _icon_size(node: MapNode) -> float:
+	return (BOSS_ICON if node.type == MapNode.Type.BOSS else ICON) * PIXEL
+
+
 func _add_node(node: MapNode) -> void:
 	var center: Vector2 = _positions[node.index]
 	var is_boss := node.type == MapNode.Type.BOSS
-	var icon_size := (BOSS_ICON if is_boss else ICON) * PIXEL
+	var icon_size := _icon_size(node)
 	var available := _available.has(node.index)
 	var visited := RunState.visited.has(node.index)
 	if available:
@@ -113,23 +134,25 @@ func _draw() -> void:
 				state = "visited"
 			elif node.index == RunState.current_node and _available.has(next_index):
 				state = "available"
-			_draw_dots(_positions[node.index], _positions[next_index], _dots[state])
+			_draw_dots(node, RunState.map[next_index], _dots[state])
 	if RunState.current_node < 0:
 		return
 
 
-## A dotted path between two nodes, leaving room for the icons.
-func _draw_dots(from: Vector2, to: Vector2, dot: Texture2D) -> void:
+## A dotted path between two nodes, spread evenly between the edges of their icons.
+func _draw_dots(from_node: MapNode, to_node: MapNode, dot: Texture2D) -> void:
 	if dot == null:
 		return
+	var from: Vector2 = _positions[from_node.index]
+	var to: Vector2 = _positions[to_node.index]
 	var length := from.distance_to(to)
-	var margin := ICON * PIXEL * 0.55
+	var start := _icon_size(from_node) / 2.0
+	var free := length - start - _icon_size(to_node) / 2.0
+	var count := maxi(2, roundi(free / DOT_SPACING))
 	var dot_size := dot.get_size() * PIXEL
-	var d := margin
-	while d < length - margin:
-		var p := from.lerp(to, d / length)
+	for i in count:
+		var p := from.lerp(to, (start + free * (i + 0.5) / count) / length)
 		draw_texture_rect(dot, Rect2(p - dot_size / 2.0, dot_size), false)
-		d += DOT_SPACING
 
 
 func _tex(file: String) -> Texture2D:
@@ -142,7 +165,7 @@ func _tooltip(node: MapNode) -> String:
 		var text := "%s (%s)\n%s\nMain element: %s" % [node.encounter.display_name, node.label(), node.encounter.describe(),
 			CardData.element_name(node.encounter.main_element())]
 		if node.type == MapNode.Type.ELITE:
-			text += "\nReward: a relic. Risk: the elite curses you."
+			text += "\nReward: a relic and 2 rewards of your choice. Risk: the elite curses you."
 		return text
 	match node.type:
 		MapNode.Type.SHOP:

@@ -13,6 +13,8 @@ var hp: int = 0
 var max_hp: int = 0
 var gold: int = 0
 var deck: Array[CardInstance] = []
+## Heroes and gear from your deck that you don't have yet. Rewards offer these first.
+var reserve: Array[CardData] = []
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 var relics: Array[RelicData] = []
@@ -64,8 +66,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	blessings.clear()
 	last_curse_text = ""
 	pending_level_ups.clear()
-	for card in SaveManager.get_deck(player_class):
-		_add_or_merge(card)
+	_deal_starting_cards(SaveManager.get_deck(player_class))
 	current_node = -1
 	gems_earned = 0
 	pending_relic_choice = false
@@ -76,6 +77,31 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_generate_map()
 	active = true
 	changed.emit()
+
+
+## You start with all combat cards, but only a few random heroes and pieces of gear from
+## your deck. The others go to the reserve and come back as rewards.
+func _deal_starting_cards(cards: Array[CardData]) -> void:
+	reserve.clear()
+	var shuffled := cards.duplicate()
+	for i in range(shuffled.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: CardData = shuffled[i]
+		shuffled[i] = shuffled[j]
+		shuffled[j] = tmp
+	var heroes_left := rules.starting_heroes
+	var gear_left := rules.starting_gear
+	for card: CardData in shuffled:
+		if card.kind == CardData.Kind.HERO and heroes_left > 0:
+			heroes_left -= 1
+			_add_or_merge(card)
+		elif card.is_gear() and gear_left > 0:
+			gear_left -= 1
+			_add_or_merge(card)
+		elif card.is_combat_card():
+			_add_or_merge(card)
+		else:
+			reserve.append(card)
 
 
 ## 1-based floor in the current act (or the one about to be entered).
@@ -668,6 +694,7 @@ func use_spell(card: CardInstance) -> bool:
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
 	var text := _add_or_merge(data)
+	reserve.erase(data)
 	changed.emit()
 	return text
 
@@ -816,6 +843,25 @@ func random_cards(count: int) -> Array[CardData]:
 	while picked.size() < count and not pool.is_empty():
 		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 	return picked
+
+
+## Rewards after a win: all but one come from your own deck (the reserve) while it lasts,
+## the rest from every unlocked card.
+func reward_cards(count: int) -> Array[CardData]:
+	var picked: Array[CardData] = []
+	var own := reserve.duplicate()
+	while picked.size() < count - 1 and not own.is_empty():
+		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
+		if not picked.has(card) and can_acquire(card):
+			picked.append(card)
+	for card in random_cards(count * 2):
+		if picked.size() < count and not picked.has(card):
+			picked.append(card)
+	return picked
+
+
+func is_elite_node() -> bool:
+	return current_node >= 0 and map[current_node].type == MapNode.Type.ELITE
 
 
 func random_relics(count: int) -> Array[RelicData]:

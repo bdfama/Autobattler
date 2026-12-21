@@ -96,11 +96,11 @@ func _build_ui() -> void:
 
 	var right := 500.0
 	_energy_label = UiKit.label("", 26, UiKit.GOLD)
-	_energy_label.position = Vector2(right, 46)
+	_energy_label.position = Vector2(right, 672)
 	add_child(_energy_label)
 
 	var controls := HBoxContainer.new()
-	controls.position = Vector2(right + 300, 44)
+	controls.position = Vector2(right + 300, 670)
 	controls.size = Vector2(460, 44)
 	controls.alignment = BoxContainer.ALIGNMENT_END
 	controls.add_theme_constant_override("separation", 8)
@@ -124,13 +124,13 @@ func _build_ui() -> void:
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
-	_log.position = Vector2(right, 96)
+	_log.position = Vector2(right, 50)
 	_log.size = Vector2(TeamPanel.AREA.x * 2, TeamPanel.AREA.y)
 	_log.add_theme_font_size_override("normal_font_size", 14)
 	_log.visible = false
 	add_child(_log)
 	_team = TeamPanel.new()
-	_team.position = Vector2(right, 94)
+	_team.position = Vector2(right, 48)
 	_team.hero_cost = _hero_cost
 	_team.changed.connect(_show_prep_board)
 	_team.held_changed.connect(_on_held_changed)
@@ -138,10 +138,10 @@ func _build_ui() -> void:
 	add_child(_team)
 
 	_hand_row = HBoxContainer.new()
-	_hand_row.position = Vector2(right, 476)
+	_hand_row.position = Vector2(right, 430)
 	add_child(_hand_row)
 	_hint = UiKit.label("", 14, UiKit.MUTED)
-	_hint.position = Vector2(right, 695)
+	_hint.position = Vector2(right, 648)
 	add_child(_hint)
 
 
