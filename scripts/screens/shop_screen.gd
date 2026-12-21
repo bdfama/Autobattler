@@ -54,7 +54,7 @@ func _build() -> void:
 	services.add_theme_constant_override("separation", 14)
 	column.add_child(services)
 	if _relic != null:
-		var relic_button := UiKit.button("Sold" if _relic_sold else "Relic: %s (%dg)" % [_relic.display_name, RunState.rules.relic_price], _buy_relic, 330)
+		var relic_button := UiKit.relic_button("Sold" if _relic_sold else "Relic: %s (%dg)" % [_relic.display_name, RunState.rules.relic_price], _buy_relic, 330)
 		relic_button.tooltip_text = _relic.build_description()
 		relic_button.disabled = _relic_sold or RunState.gold < RunState.rules.relic_price
 		services.add_child(relic_button)

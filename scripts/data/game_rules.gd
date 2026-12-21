@@ -6,6 +6,9 @@ extends Resource
 @export var starting_hp: int = 60
 @export var starting_gold: int = 50
 @export var energy_per_round: int = 3
+## During a fight you get +1 energy every this many seconds. 0 = off.
+@export var energy_regen_seconds: int = 5
+@export var max_energy: int = 10
 
 @export_group("Cards")
 @export var deck_size: int = 20

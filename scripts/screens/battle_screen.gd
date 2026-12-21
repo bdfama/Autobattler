@@ -188,7 +188,7 @@ func _refresh_hand() -> void:
 		child.queue_free()
 	for card in hand:
 		var view := CardView.new().setup_instance(card, true, true)
-		view.draggable = phase == Phase.PREP and card.data.kind != CardData.Kind.SPELL
+		view.draggable = phase == Phase.PREP and not card.data.is_castable()
 		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
 		view.pressed.connect(_on_card_clicked.bind(card))
 		_hand_row.add_child(view)
@@ -198,28 +198,28 @@ func _refresh_hand() -> void:
 
 func _is_playable_now(card: CardInstance) -> bool:
 	if phase == Phase.PREP:
-		return card.data.kind != CardData.Kind.SPELL
-	return phase == Phase.FIGHT and card.data.kind == CardData.Kind.SPELL
+		return not card.data.is_castable()
+	return phase == Phase.FIGHT and card.data.is_castable()
 
 
 func _on_card_clicked(card: CardInstance) -> void:
 	if card.get_cost() > energy and phase != Phase.DONE:
 		_write("[color=#ff8a8a]Not enough energy for %s (costs %d, you have %d).[/color]" % [card.data.display_name, card.get_cost(), energy])
 		return
-	if phase == Phase.PREP and card.data.kind == CardData.Kind.SPELL:
+	if phase == Phase.PREP and card.data.is_castable():
 		_write("[color=#aab6d6]Spells are cast during the fight. Press Start battle first.[/color]")
 		return
-	if phase == Phase.FIGHT and card.data.kind != CardData.Kind.SPELL:
+	if phase == Phase.FIGHT and not card.data.is_castable():
 		_write("[color=#aab6d6]Heroes and items can only be played before the fight.[/color]")
 		return
 	if phase == Phase.PREP and card.data.kind == CardData.Kind.HERO:
 		auto_place(card)
-	elif phase == Phase.FIGHT and card.data.kind == CardData.Kind.SPELL:
+	elif phase == Phase.FIGHT and card.data.is_castable():
 		cast(card)
 
 
 func cast(card: CardInstance) -> bool:
-	if phase != Phase.FIGHT or card.get_cost() > energy or card.data.kind != CardData.Kind.SPELL:
+	if phase != Phase.FIGHT or card.get_cost() > energy or not card.data.is_castable():
 		return false
 	energy -= card.get_cost()
 	hand.erase(card)
@@ -311,8 +311,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					if not pile.is_empty():
 						hand.append(pile.pop_back())
 				_refresh_hand()
-			"energy_request":
-				energy += event["amount"]
+			"energy_request", "energy_regen":
+				energy = mini(energy + event["amount"], RunState.rules.max_energy)
 				_refresh_hand()
 			"battle_end":
 				_end_battle(event)

@@ -29,7 +29,7 @@ func validate_deck(deck: Array[CardData]) -> String:
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1
 	for card: CardData in counts:
-		var limit := rules.max_spell_copies if card.kind == CardData.Kind.SPELL else 1
+		var limit := rules.max_spell_copies if card.is_castable() else 1
 		if counts[card] > limit:
 			return "Max %d copies of %s." % [limit, card.display_name]
 	return ""

@@ -19,7 +19,7 @@ func setup(p_id: String, display_name: String, element: CardData.Element, art_te
 	column.add_theme_constant_override("separation", 4)
 	add_child(column)
 
-	_intent_label = UiKit.label("", 14, Color("ffd479"))
+	_intent_label = UiKit.label("", 14, UiKit.SAND)
 	_intent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_intent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_intent_label.custom_minimum_size = Vector2(0, 40)

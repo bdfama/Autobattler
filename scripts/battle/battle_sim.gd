@@ -131,6 +131,8 @@ func step() -> Array[Dictionary]:
 			_act(unit)
 	if not finished:
 		_overtime()
+		if rules.energy_regen_seconds > 0 and tick % (rules.energy_regen_seconds * TICKS_PER_SECOND) == 0:
+			_emit("energy_regen", {"amount": 1})
 	_check_end()
 	return _take_events()
 

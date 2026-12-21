@@ -5,8 +5,9 @@ extends Resource
 ##   HERO  - places a unit on the board. Fill in "Hero".
 ##   SPELL - played during a fight, limited uses per run. Fill in "Spell".
 ##   ITEM  - attached to a hero on the board. Fill in "Item".
+##   PLAYER - like a spell, but it powers up you, the player (block, thorns...). Fill in "Spell".
 
-enum Kind { HERO, SPELL, ITEM }
+enum Kind { HERO, SPELL, ITEM, PLAYER }
 enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW }
 enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
 
@@ -65,7 +66,12 @@ func get_shop_price() -> int:
 
 ## Heroes and items level up when you get another copy. Spells stack as separate cards.
 func merges() -> bool:
-	return kind != Kind.SPELL
+	return not is_castable()
+
+
+## Spells and player cards are cast during the fight and have limited uses.
+func is_castable() -> bool:
+	return kind == Kind.SPELL or kind == Kind.PLAYER
 
 
 func build_description(level: int = 1) -> String:

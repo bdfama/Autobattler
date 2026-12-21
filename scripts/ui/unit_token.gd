@@ -38,7 +38,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 		initials.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(initials)
 	if level > 1:
-		var lv := UiKit.label("%d" % level, 12, Color("ffd479"))
+		var lv := UiKit.label("%d" % level, 12, UiKit.SAND)
 		lv.position = Vector2(3, 0)
 		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(lv)
@@ -61,7 +61,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_hp_bar.size = _hp_back.size
 	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hp_bar)
-	_status = UiKit.label("", 10, Color("ffd479"))
+	_status = UiKit.label("", 10, UiKit.SAND)
 	_status.position = Vector2(3, SIZE - 24)
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_status)

@@ -18,7 +18,7 @@ func _init(p_data: CardData = null, p_level: int = 1) -> void:
 	_next_uid += 1
 	data = p_data
 	level = p_level
-	if data != null and data.kind == CardData.Kind.SPELL and data.max_uses > 0:
+	if data != null and data.is_castable() and data.max_uses > 0:
 		uses_left = data.max_uses
 
 

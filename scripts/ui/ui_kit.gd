@@ -3,12 +3,30 @@ extends RefCounted
 ## Small helpers to build placeholder UI in code. Colors follow the card style:
 ## deep blue panels with a gold border.
 
-const BLUE := Color("1d3f8f")
-const BLUE_DARK := Color("0f1f4a")
-const GOLD := Color("d9a531")
-const INK := Color("f2f4fb")
-const MUTED := Color("aab6d6")
-const BACKGROUND := Color("0b1226")
+# Davy's palette (2026-12-21): DCAA89, D6794D, 30525C, 4C848D, C35627, BFB9B5.
+const SAND := Color("dcaa89")
+const ORANGE := Color("d6794d")
+const DEEP_TEAL := Color("30525c")
+const TEAL := Color("4c848d")
+const RUST := Color("c35627")
+const STONE := Color("bfb9b5")
+
+## General UI colors, derived from the palette.
+const BLUE := DEEP_TEAL ## Panels.
+const BLUE_DARK := Color("1d3238") ## Dark panels.
+const GOLD := SAND ## Borders, titles, highlights.
+const INK := Color("f4efe9")
+const MUTED := Color("b7c4c6")
+const BACKGROUND := Color("132125")
+
+## One color per card type. Relics use RELIC_COLOR.
+const KIND_COLORS := {
+	CardData.Kind.HERO: TEAL,
+	CardData.Kind.PLAYER: SAND,
+	CardData.Kind.ITEM: STONE,
+	CardData.Kind.SPELL: RUST,
+}
+const RELIC_COLOR := ORANGE
 
 const ELEMENT_COLORS := {
 	CardData.Element.NEUTRAL: Color("8a93a8"),
@@ -17,6 +35,25 @@ const ELEMENT_COLORS := {
 	CardData.Element.FIRE: Color("e0592b"),
 	CardData.Element.SHADOW: Color("8a4fc4"),
 }
+
+
+static func kind_color(kind: CardData.Kind) -> Color:
+	return KIND_COLORS.get(kind, STONE)
+
+
+## Card frame: dark body in the type color, border in the type color itself.
+static func card_style(kind: CardData.Kind, border_width: int = 4) -> StyleBoxFlat:
+	var color := kind_color(kind)
+	return panel_style(color.darkened(0.6), color, border_width)
+
+
+## Button styled in the relic color.
+static func relic_button(text: String, on_pressed: Callable, min_width: int = 260) -> Button:
+	var b := button(text, on_pressed, min_width)
+	b.add_theme_stylebox_override("normal", panel_style(RELIC_COLOR.darkened(0.55), RELIC_COLOR, 2))
+	b.add_theme_stylebox_override("hover", panel_style(RELIC_COLOR.darkened(0.35), RELIC_COLOR, 3))
+	b.add_theme_stylebox_override("disabled", panel_style(RELIC_COLOR.darkened(0.75), RELIC_COLOR.darkened(0.5), 1))
+	return b
 
 
 static func element_color(element: CardData.Element) -> Color:

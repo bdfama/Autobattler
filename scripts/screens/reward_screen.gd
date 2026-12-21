@@ -46,7 +46,7 @@ func _build() -> void:
 		relic_row.add_theme_constant_override("separation", 14)
 		column.add_child(relic_row)
 		for relic in _relics:
-			var b := UiKit.button("%s\n%s" % [relic.display_name, relic.build_description()], _pick_relic.bind(relic), 260)
+			var b := UiKit.relic_button("%s\n%s" % [relic.display_name, relic.build_description()], _pick_relic.bind(relic), 260)
 			b.custom_minimum_size.y = 70
 			relic_row.add_child(b)
 	if not _card_done:
@@ -61,7 +61,7 @@ func _build() -> void:
 			view.pressed.connect(_pick_card.bind(card))
 			slot.add_child(view)
 			var level := RunState.level_after_acquire(card)
-			slot.add_child(UiKit.label("New card" if level == 1 else "Upgrades to Lv%d" % level, 14, Color("ffd479")))
+			slot.add_child(UiKit.label("New card" if level == 1 else "Upgrades to Lv%d" % level, 14, UiKit.SAND))
 			row.add_child(slot)
 	var done := UiKit.button("Continue" if _card_done and _relic_done else "Skip", _finish)
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
 	_test_no_heroes_hits_player()
+	_test_energy_regen()
 	_test_spells_and_relics()
 	_test_deterministic()
 	_test_every_encounter_ends()
@@ -50,8 +51,8 @@ func _test_content_loads() -> void:
 		match c.kind:
 			CardData.Kind.HERO:
 				check(c.unit != null, "hero card %s has a unit" % c.id)
-			CardData.Kind.SPELL:
-				check(not c.effects.is_empty(), "spell %s has effects" % c.id)
+			CardData.Kind.SPELL, CardData.Kind.PLAYER:
+				check(not c.effects.is_empty(), "castable %s has effects" % c.id)
 	for kind in EncounterData.Kind.values():
 		var found := false
 		for e: EncounterData in lib.encounters.values():
@@ -102,6 +103,17 @@ func _test_units_fight_and_move() -> void:
 	check(zone_sim.units[0].attack > other.units[0].attack, "archer in back zone gets the zone bonus")
 	var lv2 := _sim([_hero("ember_knight", Vector2i(3, 5), 2)], "goblins")
 	check(lv2.units[0].max_hp > sim.units[0].max_hp, "level 2 hero has more HP")
+
+
+func _test_energy_regen() -> void:
+	var sim := _sim([_hero("tide_guardian", Vector2i(3, 9))], "golem_pair")
+	sim.start()
+	var regen := 0
+	for i in 50:
+		for e in sim.step():
+			if e["type"] == "energy_regen":
+				regen += 1
+	check(regen == 1, "one energy regen in the first 5 seconds (%d)" % regen)
 
 
 func _test_no_heroes_hits_player() -> void:

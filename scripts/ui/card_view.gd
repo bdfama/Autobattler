@@ -28,7 +28,7 @@ func setup(p_card: CardData, p_level: int = 1, p_interactive: bool = true, p_com
 	level = p_level
 	interactive = p_interactive
 	compact = p_compact
-	uses_left = p_card.max_uses if p_card.kind == CardData.Kind.SPELL and p_card.max_uses > 0 else -1
+	uses_left = p_card.max_uses if p_card.is_castable() and p_card.max_uses > 0 else -1
 	_build()
 	return self
 
@@ -48,7 +48,7 @@ func _build() -> void:
 	custom_minimum_size = COMPACT_SIZE if compact else FULL_SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive or draggable else Control.MOUSE_FILTER_PASS
 	var element_color := UiKit.element_color(card_data.element)
-	add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE, UiKit.GOLD, 3 if compact else 4))
+	add_theme_stylebox_override("panel", UiKit.card_style(card_data.kind, 3 if compact else 4))
 	tooltip_text = "%s\n%s" % [card_data.display_name, card_data.build_description(level)]
 
 	var column := VBoxContainer.new()
@@ -67,7 +67,7 @@ func _build() -> void:
 	name_label.clip_text = true
 	top.add_child(name_label)
 	if level > 1:
-		top.add_child(_label("Lv%d" % level, int(16 * scale_factor) + 1, Color("ffd479")))
+		top.add_child(_label("Lv%d" % level, int(16 * scale_factor) + 1, UiKit.SAND))
 
 	var art_frame := PanelContainer.new()
 	art_frame.custom_minimum_size = Vector2(0, 104 * scale_factor)
@@ -91,7 +91,7 @@ func _build() -> void:
 		placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		art_frame.add_child(placeholder)
 
-	column.add_child(_label(_kind_line(), int(13 * scale_factor) + 2, Color("ffd479")))
+	column.add_child(_label(_kind_line(), int(13 * scale_factor) + 2, UiKit.kind_color(card_data.kind).lightened(0.3)))
 
 	var text := _label(_body_text(), int(14 * scale_factor) + 1, UiKit.INK)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -120,7 +120,7 @@ func _kind_line() -> String:
 		CardData.Kind.ITEM:
 			return "Item"
 		_:
-			return "Spell · %s" % ("%d uses left" % uses_left if uses_left >= 0 else "unlimited")
+			return "%s · %s" % [CardData.kind_name(card_data.kind), ("%d uses left" % uses_left) if uses_left >= 0 else "unlimited"]
 
 
 func _body_text() -> String:

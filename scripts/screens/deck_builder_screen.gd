@@ -40,7 +40,7 @@ func _build() -> void:
 	for card in CardDB.unlocked_cards():
 		var view := CardView.new().setup(card, 1, true, true)
 		var count := deck.count(card)
-		var limit := rules.max_spell_copies if card.kind == CardData.Kind.SPELL else 1
+		var limit := rules.max_spell_copies if card.is_castable() else 1
 		if count >= limit:
 			view.dimmed = true
 		view.tooltip_text += "\nIn deck: %d/%d" % [count, limit]
@@ -86,7 +86,7 @@ func _build() -> void:
 
 
 func _add(card: CardData) -> void:
-	var limit := CardDB.rules.max_spell_copies if card.kind == CardData.Kind.SPELL else 1
+	var limit := CardDB.rules.max_spell_copies if card.is_castable() else 1
 	if deck.count(card) < limit and deck.size() < CardDB.rules.deck_size:
 		deck.append(card)
 		_build()
