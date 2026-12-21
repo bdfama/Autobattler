@@ -1,170 +1,371 @@
 extends Node
-## Everything about the current run: hero, deck, HP, gold, map and position.
+## Everything about the current run: deck, board, HP, gold, relics, map and position.
 
 signal changed
 
-enum NodeType { FIGHT, ELITE, SHOP, REST, BOSS }
-
-const NODE_NAMES := {
-	NodeType.FIGHT: "Fight",
-	NodeType.ELITE: "Elite",
-	NodeType.SHOP: "Shop",
-	NodeType.REST: "Rest",
-	NodeType.BOSS: "Boss",
-}
-const FLOOR_COUNT := 8
-const REMOVE_PRICE := 60
-const UPGRADE_PRICE := 50
-const REST_HEAL_PERCENT := 30
+const MAX_NODES_PER_FLOOR := 4
 
 var active: bool = false
-var hero: HeroData
+var rules: GameRules
 var hp: int = 0
 var max_hp: int = 0
 var gold: int = 0
 var deck: Array[CardInstance] = []
-## One entry per floor: an Array of NodeType choices.
-var map: Array = []
-var floor_index: int = 0
-var current_node: NodeType = NodeType.FIGHT
-var current_encounter: EncounterData
+## Heroes that stay on the board between fights: Vector2i -> CardInstance.
+var board: Dictionary = {}
+var relics: Array[RelicData] = []
+var map: Array[MapNode] = []
+var current_node: int = -1
 var last_gold_reward: int = 0
+var pending_relic_choice: bool = false
 var last_victory: bool = false
 var gems_earned: int = 0
 var seed_value: int = 0
 var rng := RandomNumberGenerator.new()
 
 
-func start_run(p_hero: HeroData, p_seed: int = 0) -> void:
+func start_run(p_seed: int = 0) -> void:
+	rules = CardDB.rules
 	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system())
 	rng.seed = seed_value
-	hero = p_hero
-	max_hp = hero.max_hp
+	max_hp = rules.starting_hp
 	hp = max_hp
-	gold = hero.starting_gold
+	gold = rules.starting_gold
 	deck.clear()
-	for card in hero.starting_deck:
-		deck.append(CardInstance.new(card))
-	floor_index = 0
+	board.clear()
+	relics.clear()
+	for card in SaveManager.get_deck():
+		_add_or_merge(card)
+	current_node = -1
 	gems_earned = 0
+	pending_relic_choice = false
 	_generate_map()
 	active = true
 	changed.emit()
 
 
+## 1-based floor the player is on (or about to enter).
+func floor_number() -> int:
+	return 1 if current_node < 0 else map[current_node].floor_index + 1
+
+
+func hand_size() -> int:
+	var size := rules.hand_size(floor_number() - 1)
+	for relic in relics:
+		for effect in relic.effects:
+			if effect != null:
+				size += effect.draw_bonus()
+	return size
+
+
+func energy_per_fight() -> int:
+	var energy := rules.energy_per_round
+	for relic in relics:
+		for effect in relic.effects:
+			if effect != null:
+				energy += effect.energy_bonus()
+	return energy
+
+
+# ---------------------------------------------------------------- map
+
 func _generate_map() -> void:
 	map.clear()
-	for f in FLOOR_COUNT:
-		if f == 0:
-			map.append([NodeType.FIGHT])
-		elif f == FLOOR_COUNT - 1:
-			map.append([NodeType.BOSS])
-		elif f == FLOOR_COUNT - 2:
-			map.append([NodeType.REST, NodeType.SHOP])
-		else:
-			var choices := []
-			for i in rng.randi_range(2, 3):
-				choices.append(_random_node_type(f))
-			map.append(choices)
+	var floors: Array = []
+	for f in rules.map_floors:
+		var count := rng.randi_range(2, MAX_NODES_PER_FLOOR)
+		if f == rules.map_floors - 1:
+			count = 1
+		var row: Array[MapNode] = []
+		for i in count:
+			var node := MapNode.new()
+			node.index = map.size()
+			node.floor_index = f
+			node.x = (i + 0.5) / count
+			node.type = _node_type_for_floor(f)
+			if node.is_battle():
+				node.encounter = _pick_encounter(node.type, f + 1)
+			map.append(node)
+			row.append(node)
+		floors.append(row)
+	# Connect each node to the closest node(s) above it, and make sure every node is reachable.
+	for f in rules.map_floors - 1:
+		var here: Array[MapNode] = floors[f]
+		var above: Array[MapNode] = floors[f + 1]
+		for node in here:
+			var sorted := above.duplicate()
+			sorted.sort_custom(func(a: MapNode, b: MapNode) -> bool: return absf(a.x - node.x) < absf(b.x - node.x))
+			node.next.append(sorted[0].index)
+			if sorted.size() > 1 and rng.randf() < 0.5:
+				node.next.append(sorted[1].index)
+		for target in above:
+			var reached := false
+			for node in here:
+				reached = reached or node.next.has(target.index)
+			if not reached:
+				var closest := here[0]
+				for node in here:
+					if absf(node.x - target.x) < absf(closest.x - target.x):
+						closest = node
+				closest.next.append(target.index)
 
 
-func _random_node_type(floor_number: int) -> NodeType:
+func _node_type_for_floor(f: int) -> MapNode.Type:
+	if f == 0:
+		return MapNode.Type.FIGHT
+	if f == rules.map_floors - 1:
+		return MapNode.Type.BOSS
+	if f == rules.map_floors - 2:
+		return MapNode.Type.REST
 	var roll := rng.randi_range(1, 100)
-	if floor_number >= 3 and roll <= 15:
-		return NodeType.ELITE
-	if roll <= 60:
-		return NodeType.FIGHT
-	if roll <= 80:
-		return NodeType.SHOP
-	return NodeType.REST
+	if f >= 3 and roll <= 16:
+		return MapNode.Type.ELITE
+	if roll <= 62:
+		return MapNode.Type.FIGHT
+	if roll <= 78:
+		return MapNode.Type.SHOP
+	if roll <= 92:
+		return MapNode.Type.REST
+	return MapNode.Type.TREASURE
 
 
-func current_choices() -> Array:
-	return map[floor_index] if floor_index < map.size() else []
-
-
-## Called when the player clicks a node on the map. Returns the screen to open.
-func enter_node(node_type: NodeType) -> String:
-	current_node = node_type
-	match node_type:
-		NodeType.FIGHT:
-			current_encounter = _pick_encounter(EncounterData.Kind.NORMAL)
-		NodeType.ELITE:
-			current_encounter = _pick_encounter(EncounterData.Kind.ELITE)
-		NodeType.BOSS:
-			current_encounter = _pick_encounter(EncounterData.Kind.BOSS)
-		NodeType.SHOP:
-			return "shop"
-		NodeType.REST:
-			return "rest"
-	return "combat"
-
-
-func _pick_encounter(kind: EncounterData.Kind) -> EncounterData:
-	var options := CardDB.encounters_of(kind)
+func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
+	var kind := EncounterData.Kind.NORMAL
+	if type == MapNode.Type.ELITE:
+		kind = EncounterData.Kind.ELITE
+	elif type == MapNode.Type.BOSS:
+		kind = EncounterData.Kind.BOSS
+	var options := CardDB.encounters_for(kind, floor_no)
 	if options.is_empty():
-		options = CardDB.encounters_of(EncounterData.Kind.NORMAL)
+		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no)
 	return options[rng.randi_range(0, options.size() - 1)]
 
 
-func next_combat_seed() -> int:
-	return rng.randi()
+func available_nodes() -> Array[int]:
+	var result: Array[int] = []
+	if current_node < 0:
+		for node in map:
+			if node.floor_index == 0:
+				result.append(node.index)
+	else:
+		result.assign(map[current_node].next)
+	return result
 
 
-## Called by the combat screen when the fight is over. Returns the next screen.
-func finish_combat(winner: String, hero_hp: int) -> String:
-	hp = hero_hp
-	if winner != "hero":
+## Moves to a map node. Returns the screen to open.
+func enter_node(index: int) -> String:
+	current_node = index
+	changed.emit()
+	match map[index].type:
+		MapNode.Type.SHOP:
+			return "shop"
+		MapNode.Type.REST:
+			return "rest"
+		MapNode.Type.TREASURE:
+			pending_relic_choice = true
+			return "reward"
+	return "battle"
+
+
+func current_encounter() -> EncounterData:
+	return map[current_node].encounter if current_node >= 0 else null
+
+
+## Called after a battle. Returns the next screen.
+func finish_battle(winner: String, player_hp: int) -> String:
+	hp = player_hp
+	if hp <= 0:
 		end_run(false)
 		return "result"
-	last_gold_reward = rng.randi_range(current_encounter.gold_min, current_encounter.gold_max)
+	if winner != "player":
+		# Retreated: keep going without a reward. Losing to the boss ends the run.
+		if map[current_node].type == MapNode.Type.BOSS:
+			end_run(false)
+			return "result"
+		changed.emit()
+		return "map"
+	var encounter := current_encounter()
+	last_gold_reward = rng.randi_range(encounter.gold_min, encounter.gold_max)
 	gold += last_gold_reward
-	changed.emit()
-	if current_node == NodeType.BOSS:
+	if map[current_node].type == MapNode.Type.BOSS:
 		end_run(true)
 		return "result"
-	return "reward"
-
-
-## Called when a map node is done (after reward, shop or rest).
-func advance_floor() -> void:
-	floor_index += 1
+	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
 	changed.emit()
+	return "reward"
 
 
 func end_run(victory: bool) -> void:
 	last_victory = victory
-	gems_earned = floor_index * 2 + (25 if victory else 0)
+	gems_earned = floor_number() * 2 + (25 if victory else 0)
 	SaveManager.add_gems(gems_earned)
-	SaveManager.record_run(victory, floor_index + 1)
+	SaveManager.record_run(victory, floor_number())
 	active = false
 	changed.emit()
 
 
-# ---------------------------------------------------------------- deck changes
+# ---------------------------------------------------------------- deck and board
+
+## Cards you can draw this fight: not on the board and not attached to a hero.
+func draw_pile() -> Array[CardInstance]:
+	var pile: Array[CardInstance] = []
+	for card in deck:
+		if not is_on_board(card) and not is_attached(card):
+			pile.append(card)
+	return pile
+
+
+func draw_hand() -> Array[CardInstance]:
+	var pile := draw_pile()
+	for i in range(pile.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := pile[i]
+		pile[i] = pile[j]
+		pile[j] = tmp
+	var hand := pile.slice(0, mini(hand_size(), pile.size()))
+	# With an empty board, make sure the hand has at least one hero (if the deck has one).
+	if board.is_empty() and not hand.any(_is_hero):
+		for card in pile.slice(hand.size()):
+			if _is_hero(card):
+				if hand.is_empty():
+					hand.append(card)
+				else:
+					hand[hand.size() - 1] = card
+				break
+	return hand
+
+
+func _is_hero(card: CardInstance) -> bool:
+	return card.data.kind == CardData.Kind.HERO
+
+
+func is_on_board(card: CardInstance) -> bool:
+	return board.values().has(card)
+
+
+func is_attached(card: CardInstance) -> bool:
+	for hero: CardInstance in board.values():
+		if hero.items.has(card):
+			return true
+	return false
+
+
+func hero_cell(card: CardInstance) -> Vector2i:
+	for cell in board:
+		if board[cell] == card:
+			return cell
+	return Vector2i(-1, -1)
+
+
+func place_hero(card: CardInstance, cell: Vector2i) -> bool:
+	if card.data.kind != CardData.Kind.HERO or not BattleSim.is_player_cell(cell) or board.has(cell):
+		return false
+	board[cell] = card
+	changed.emit()
+	return true
+
+
+## Moves (or swaps) heroes on the board during preparation.
+func move_hero(from: Vector2i, to: Vector2i) -> void:
+	if not board.has(from) or not BattleSim.is_player_cell(to) or from == to:
+		return
+	var other: CardInstance = board.get(to)
+	board[to] = board[from]
+	if other != null:
+		board[from] = other
+	else:
+		board.erase(from)
+	changed.emit()
+
+
+func attach_item(item: CardInstance, hero: CardInstance) -> bool:
+	if item.data.kind != CardData.Kind.ITEM or not hero.has_free_item_slot():
+		return false
+	hero.items.append(item)
+	changed.emit()
+	return true
+
+
+## A spell was cast. Returns true if it used its last charge and left the deck.
+func use_spell(card: CardInstance) -> bool:
+	if card.uses_left < 0:
+		return false
+	card.uses_left -= 1
+	if card.uses_left <= 0:
+		deck.erase(card)
+		changed.emit()
+		return true
+	return false
+
+
+## Adds a card. Heroes and items with the same name merge into a higher level.
+## Returns a short text for the UI.
+func acquire(data: CardData) -> String:
+	var text := _add_or_merge(data)
+	changed.emit()
+	return text
+
+
+func _add_or_merge(data: CardData) -> String:
+	if data.merges():
+		var existing := find_instance(data)
+		if existing != null:
+			if existing.level >= rules.max_level:
+				return "%s is already max level." % data.display_name
+			existing.level += 1
+			if is_on_board(existing):
+				# A leveled hero leaves the board and has to be played (paid) again.
+				board.erase(hero_cell(existing))
+				existing.items.clear()
+			return "%s reached level %d!" % [data.display_name, existing.level]
+	deck.append(CardInstance.new(data))
+	return "%s added to your deck." % data.display_name
+
+
+func find_instance(data: CardData) -> CardInstance:
+	for card in deck:
+		if card.data == data:
+			return card
+	return null
+
+
+## Level you would get by taking this card now (1 = new card).
+func level_after_acquire(data: CardData) -> int:
+	var existing := find_instance(data) if data.merges() else null
+	return existing.level + 1 if existing != null else 1
+
+
+func can_acquire(data: CardData) -> bool:
+	return level_after_acquire(data) <= rules.max_level
+
+
+func remove_card(card: CardInstance) -> void:
+	if is_on_board(card):
+		board.erase(hero_cell(card))
+	for hero: CardInstance in board.values():
+		hero.items.erase(card)
+	deck.erase(card)
+	changed.emit()
+
 
 func random_cards(count: int) -> Array[CardData]:
-	var pool := CardDB.reward_pool()
+	var pool := CardDB.reward_pool().filter(can_acquire)
 	var picked: Array[CardData] = []
 	while picked.size() < count and not pool.is_empty():
-		var card: CardData = pool.pop_at(rng.randi_range(0, pool.size() - 1))
-		picked.append(card)
+		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 	return picked
 
 
-func add_card(card: CardData) -> void:
-	deck.append(CardInstance.new(card))
-	changed.emit()
+func random_relics(count: int) -> Array[RelicData]:
+	var pool := CardDB.all_relics().filter(func(r: RelicData) -> bool: return not relics.has(r))
+	var picked: Array[RelicData] = []
+	while picked.size() < count and not pool.is_empty():
+		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return picked
 
 
-func remove_card(index: int) -> void:
-	deck.remove_at(index)
-	changed.emit()
-
-
-func upgrade_card(index: int) -> void:
-	if deck[index].can_upgrade():
-		deck[index].level += 1
+func add_relic(relic: RelicData) -> void:
+	relics.append(relic)
 	changed.emit()
 
 
@@ -177,26 +378,38 @@ func spend_gold(amount: int) -> bool:
 
 
 func rest_heal() -> void:
-	hp = mini(hp + int(max_hp * REST_HEAL_PERCENT / 100.0), max_hp)
+	hp = mini(hp + int(max_hp * rules.rest_heal_percent / 100.0), max_hp)
 	changed.emit()
+
+
+func next_battle_seed() -> int:
+	return rng.randi()
 
 
 ## Short description of the run, used by the DevChat.
 func summary() -> Dictionary:
-	if not active and hero == null:
+	if not active:
 		return {"active": false}
 	var cards: PackedStringArray = []
 	for card in deck:
-		cards.append(card.get_display_name())
+		cards.append(card.get_display_name() + (" (%d uses)" % card.uses_left if card.uses_left >= 0 else ""))
+	var board_text: PackedStringArray = []
+	for cell in board:
+		board_text.append("%s@%d,%d" % [board[cell].get_display_name(), cell.x, cell.y])
+	var relic_names: PackedStringArray = []
+	for relic in relics:
+		relic_names.append(relic.display_name)
+	var encounter := current_encounter()
 	return {
 		"active": active,
-		"hero": String(hero.id) if hero else "",
 		"hp": hp,
 		"max_hp": max_hp,
 		"gold": gold,
-		"floor": floor_index + 1,
-		"node": NODE_NAMES.get(current_node, ""),
-		"encounter": String(current_encounter.id) if current_encounter else "",
+		"floor": floor_number(),
+		"node": map[current_node].label() if current_node >= 0 else "",
+		"encounter": String(encounter.id) if encounter else "",
 		"deck": cards,
+		"board": board_text,
+		"relics": relic_names,
 		"seed": seed_value,
 	}

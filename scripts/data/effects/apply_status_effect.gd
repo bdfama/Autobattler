@@ -1,9 +1,9 @@
 class_name ApplyStatusEffect
 extends Effect
-## Adds stacks of a status (Burn, Poison, Regen, Strength, Weak).
+## Adds stacks of a status (Burn, Poison, Regen, Strength, Weak, Thorns).
 ## Set target to SELF for buffs like Strength or Regen.
 
-@export var status: Combatant.Status = Combatant.Status.BURN
+@export var status: BattleUnit.Status = BattleUnit.Status.BURN
 @export var stacks: int = 2
 @export var per_level: int = 1
 
@@ -12,13 +12,13 @@ func get_stacks(level: int) -> int:
 	return stacks + per_level * level
 
 
-func apply(sim: CombatSim, source: Combatant, level: int) -> void:
-	for t in sim.get_targets(source, target):
+func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
+	for t in sim.get_targets(source, target, focus):
 		sim.add_status(t, status, get_stacks(level))
 
 
 func describe(level: int) -> String:
-	var status_name: String = Combatant.STATUS_NAMES[status]
+	var status_name: String = BattleUnit.STATUS_NAMES[status]
 	if target == Target.SELF:
 		return "Gain %d %s" % [get_stacks(level), status_name]
 	return "Apply %d %s%s" % [get_stacks(level), status_name, target_suffix()]

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_hv0mc"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_te2fm"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_pr63u"]
+
+[sub_resource type="Resource" id="Resource_8lb2b"]
+script = ExtResource("2_te2fm")
+amount = 18
+per_level = 6
+
+[resource]
+script = ExtResource("3_pr63u")
+id = &"fireball"
+display_name = "Fireball"
+element = 3
+effects = Array[ExtResource("1_hv0mc")]([SubResource("Resource_8lb2b")])

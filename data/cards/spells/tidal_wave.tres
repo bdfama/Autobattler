@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_k64yx"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_l0twv"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_c3siw"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_fcf01"]
+
+[sub_resource type="Resource" id="Resource_uoigj"]
+script = ExtResource("2_l0twv")
+amount = 10
+per_level = 4
+target = 2
+
+[sub_resource type="Resource" id="Resource_h11ng"]
+script = ExtResource("3_c3siw")
+status = 4
+per_level = 0
+target = 2
+
+[resource]
+script = ExtResource("4_fcf01")
+id = &"tidal_wave"
+display_name = "Tidal Wave"
+element = 1
+rarity = 1
+cost = 2
+effects = Array[ExtResource("1_k64yx")]([SubResource("Resource_uoigj"), SubResource("Resource_h11ng")])

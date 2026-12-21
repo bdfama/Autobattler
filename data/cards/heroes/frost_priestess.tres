@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_3istv"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_0btbe"]
+[ext_resource type="Resource" path="res://data/units/heroes/frost_priestess.tres" id="3_oq7ra"]
+
+[resource]
+script = ExtResource("2_0btbe")
+id = &"frost_priestess"
+display_name = "Frost Priestess"
+kind = 0
+element = 1
+rarity = 1
+cost = 2
+unit = ExtResource("3_oq7ra")

@@ -1,11 +1,11 @@
 class_name DeckPicker
 extends Control
-## Full-screen overlay that shows the run deck. Used to view, upgrade or remove a card.
+## Full-screen overlay that shows the run deck. Used to view or remove a card.
 
-signal picked(index: int)
+signal picked(card: CardInstance)
 signal cancelled
 
-enum Mode { VIEW, UPGRADE, REMOVE }
+enum Mode { VIEW, REMOVE }
 
 var mode: Mode = Mode.VIEW
 
@@ -15,7 +15,7 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.8)
+	dim.color = Color(0, 0, 0, 0.85)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
@@ -34,21 +34,18 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.columns = 9
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
 	scroll.add_child(grid)
 
-	for i in RunState.deck.size():
-		var card := RunState.deck[i]
-		var selectable := mode == Mode.REMOVE or (mode == Mode.UPGRADE and card.can_upgrade())
-		var shown_level := card.level + 1 if mode == Mode.UPGRADE and selectable else card.level
-		var view := CardView.new().setup(card.data, shown_level, selectable)
-		if mode != Mode.VIEW and not selectable:
-			view.modulate = Color(1, 1, 1, 0.35)
-		var index := i
+	for card in RunState.deck:
+		var view := CardView.new().setup_instance(card, mode == Mode.REMOVE, true)
+		if RunState.is_on_board(card) or RunState.is_attached(card):
+			view.tooltip_text += "\n(on the board)"
+			view.modulate = Color(0.8, 1, 0.8)
 		view.pressed.connect(func() -> void:
-			picked.emit(index)
+			picked.emit(card)
 			queue_free())
 		grid.add_child(view)
 

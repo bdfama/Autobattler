@@ -26,7 +26,7 @@ func _build() -> void:
 			continue
 		any_locked = true
 		var slot := VBoxContainer.new()
-		slot.add_child(CardView.new().setup(card, 0, false))
+		slot.add_child(CardView.new().setup(card, 1, false))
 		var unlock := UiKit.button("Unlock (%d gems)" % card.unlock_cost_gems, _unlock.bind(card), 192)
 		unlock.disabled = SaveManager.gems < card.unlock_cost_gems
 		slot.add_child(unlock)

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="GameRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_y435t"]
+[ext_resource type="Resource" path="res://data/cards/heroes/ember_knight.tres" id="2_avw25"]
+[ext_resource type="Resource" path="res://data/cards/heroes/tide_guardian.tres" id="3_c15rd"]
+[ext_resource type="Resource" path="res://data/cards/heroes/thorn_archer.tres" id="4_00wxb"]
+[ext_resource type="Resource" path="res://data/cards/heroes/shadow_rogue.tres" id="5_3ahds"]
+[ext_resource type="Resource" path="res://data/cards/items/iron_sword.tres" id="6_w3ep2"]
+[ext_resource type="Resource" path="res://data/cards/items/oak_shield.tres" id="7_f2lht"]
+[ext_resource type="Resource" path="res://data/cards/spells/fireball.tres" id="8_38gux"]
+[ext_resource type="Resource" path="res://data/cards/spells/healing_potion.tres" id="9_0j8qp"]
+[ext_resource type="Resource" path="res://data/cards/spells/barrier.tres" id="10_edu8e"]
+[ext_resource type="Resource" path="res://data/cards/spells/spiked_armor.tres" id="11_worsg"]
+[ext_resource type="Resource" path="res://data/cards/spells/poison_cloud.tres" id="12_hx4kh"]
+[ext_resource type="Resource" path="res://data/cards/spells/war_cry.tres" id="13_uphw8"]
+[ext_resource type="Script" path="res://scripts/data/game_rules.gd" id="14_vy3nv"]
+
+[resource]
+script = ExtResource("14_vy3nv")
+default_deck = Array[ExtResource("1_y435t")]([ExtResource("2_avw25"), ExtResource("3_c15rd"), ExtResource("4_00wxb"), ExtResource("5_3ahds"), ExtResource("6_w3ep2"), ExtResource("7_f2lht"), ExtResource("8_38gux"), ExtResource("8_38gux"), ExtResource("8_38gux"), ExtResource("9_0j8qp"), ExtResource("9_0j8qp"), ExtResource("9_0j8qp"), ExtResource("10_edu8e"), ExtResource("10_edu8e"), ExtResource("10_edu8e"), ExtResource("11_worsg"), ExtResource("11_worsg"), ExtResource("12_hx4kh"), ExtResource("12_hx4kh"), ExtResource("13_uphw8")])

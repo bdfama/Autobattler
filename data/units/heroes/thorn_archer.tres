@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_4jlxq"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_vlgxd"]
+
+[resource]
+script = ExtResource("2_vlgxd")
+id = &"thorn_archer"
+display_name = "Thorn Archer"
+element = 2
+unit_class = 2
+preferred_zone = 2
+max_hp = 40
+attack = 7
+attack_interval = 1.1
+attack_range = 4

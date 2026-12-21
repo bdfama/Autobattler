@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_enaei"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_xja5p"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_vxlin"]
+
+[sub_resource type="Resource" id="Resource_y5nn6"]
+script = ExtResource("2_xja5p")
+status = 1
+stacks = 1
+per_level = 0
+
+[resource]
+script = ExtResource("3_vxlin")
+id = &"bog_witch"
+display_name = "Bog Witch"
+element = 2
+unit_class = 3
+preferred_zone = 2
+max_hp = 30
+attack = 4
+attack_interval = 1.5
+attack_range = 4
+on_hit_effects = Array[ExtResource("1_enaei")]([SubResource("Resource_y5nn6")])

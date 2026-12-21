@@ -14,8 +14,8 @@ func get_amount(level: int) -> int:
 	return amount + per_level * level
 
 
-func apply(sim: CombatSim, source: Combatant, level: int) -> void:
-	for t in sim.get_targets(source, target):
+func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
+	for t in sim.get_targets(source, target, focus):
 		sim.heal(t, get_amount(level))
 
 

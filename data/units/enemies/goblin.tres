@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_rwtiv"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_vc1sk"]
+
+[resource]
+script = ExtResource("2_vc1sk")
+id = &"goblin"
+display_name = "Goblin"
+element = 2
+max_hp = 30

@@ -1,0 +1,48 @@
+class_name UnitData
+extends Resource
+## Stats of a unit on the board: a hero (placed by a hero card) or an enemy.
+## Stats are for level 1; GameRules.level_multipliers scales HP and attack per level.
+
+enum UnitClass { WARRIOR, GUARDIAN, RANGER, MAGE, ROGUE, BEAST }
+enum Zone { FRONT, MIDDLE, BACK }
+
+@export var id: StringName
+@export var display_name: String = "New Unit"
+@export var element: CardData.Element = CardData.Element.NEUTRAL
+@export var unit_class: UnitClass = UnitClass.WARRIOR
+## Heroes in this zone of the board get the zone bonus (GameRules.zone_bonus).
+@export var preferred_zone: Zone = Zone.FRONT
+## 48x48 sprite. Empty = colored placeholder.
+@export var art: Texture2D
+
+@export_group("Stats")
+@export var max_hp: int = 50
+@export var attack: int = 5
+## Seconds between attacks.
+@export_range(0.2, 5.0, 0.1) var attack_interval: float = 1.0
+## 1 = melee (next cell). Range counts cells in any direction, diagonals included.
+@export_range(1, 9) var attack_range: int = 1
+## Seconds per step when walking to a target.
+@export_range(0.1, 3.0, 0.1) var move_interval: float = 0.5
+
+@export_group("Abilities")
+## Effects applied to the target on every hit, e.g. ApplyStatus Burn 1.
+@export var on_hit_effects: Array[Effect] = []
+
+
+static func class_name_of(value: UnitClass) -> String:
+	return UnitClass.keys()[value].capitalize()
+
+
+static func zone_name(value: Zone) -> String:
+	return Zone.keys()[value].capitalize()
+
+
+func describe() -> String:
+	var text := "%s %s · best in %s\nHP %d · ATK %d · every %.1fs · range %d" % [
+		CardData.element_name(element), class_name_of(unit_class), zone_name(preferred_zone).to_lower(),
+		max_hp, attack, attack_interval, attack_range]
+	for effect in on_hit_effects:
+		if effect != null:
+			text += "\nOn hit: " + effect.describe(0)
+	return text

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_asky8"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_i5y45"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="3_bcfp2"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_6hbgm"]
+
+[sub_resource type="Resource" id="Resource_4g1lw"]
+script = ExtResource("2_i5y45")
+status = 5
+stacks = 4
+per_level = 2
+target = 3
+
+[sub_resource type="Resource" id="Resource_p3frh"]
+script = ExtResource("3_bcfp2")
+per_level = 2
+target = 3
+
+[resource]
+script = ExtResource("4_6hbgm")
+id = &"spiked_armor"
+display_name = "Spiked Armor"
+element = 2
+effects = Array[ExtResource("1_asky8")]([SubResource("Resource_4g1lw"), SubResource("Resource_p3frh")])

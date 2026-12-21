@@ -5,18 +5,20 @@ extends Resource
 ## To add a new kind of effect: extend this class, override apply() and describe().
 
 enum Target {
-	ENEMY, ## The front-most living opponent.
-	RANDOM_ENEMY, ## A random living opponent.
-	ALL_ENEMIES, ## Every living opponent.
-	SELF, ## The one who plays the card or action.
-	ALL_ALLIES, ## Every living ally, including self.
+	ENEMY, ## The unit being hit (on-hit effects), else the nearest / front-most enemy.
+	RANDOM_ENEMY, ## A random living enemy.
+	ALL_ENEMIES, ## Every living enemy.
+	SELF, ## The caster. For spells this is you, the player.
+	ALL_ALLIES, ## Every living hero on your side (not the player).
+	WEAKEST_ALLY, ## The hero with the lowest HP.
 }
 
 @export var target: Target = Target.ENEMY
 
 
-## Runs the effect inside a combat. `level` is the card upgrade level (0 = base).
-func apply(_sim: CombatSim, _source: Combatant, _level: int) -> void:
+## Runs the effect in a battle. `level` is the bonus level (0 = level 1).
+## `focus` is the unit being hit, for on-hit effects.
+func apply(_sim: BattleSim, _source: BattleUnit, _level: int, _focus: BattleUnit = null) -> void:
 	pass
 
 
@@ -32,6 +34,8 @@ func target_suffix() -> String:
 		Target.ALL_ENEMIES:
 			return " to all enemies"
 		Target.ALL_ALLIES:
-			return " to all allies"
+			return " to all heroes"
+		Target.WEAKEST_ALLY:
+			return " to your weakest hero"
 		_:
 			return ""

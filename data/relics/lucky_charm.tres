@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_1aixm"]
+[ext_resource type="Script" path="res://scripts/data/relics/draw_bonus_relic_effect.gd" id="2_01psy"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_vk4lv"]
+
+[sub_resource type="Resource" id="Resource_gnmf7"]
+script = ExtResource("2_01psy")
+
+[resource]
+script = ExtResource("3_vk4lv")
+id = &"lucky_charm"
+display_name = "Lucky Charm"
+effects = Array[ExtResource("1_1aixm")]([SubResource("Resource_gnmf7")])

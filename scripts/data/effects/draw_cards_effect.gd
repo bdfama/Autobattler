@@ -1,6 +1,6 @@
 class_name DrawCardsEffect
 extends Effect
-## Draws extra cards this turn (hero only).
+## Draws extra cards from your deck during the fight.
 
 @export var amount: int = 2
 @export var per_level: int = 1
@@ -14,9 +14,9 @@ func get_amount(level: int) -> int:
 	return amount + per_level * level
 
 
-func apply(sim: CombatSim, source: Combatant, level: int) -> void:
-	if source.is_player:
-		sim.draw_cards(get_amount(level))
+func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
+	if source.is_commander:
+		sim.request_draw(get_amount(level))
 
 
 func describe(level: int) -> String:

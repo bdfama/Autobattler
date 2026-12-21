@@ -1,8 +1,11 @@
 extends Node
-## Knows every card, enemy, hero and encounter in res://data.
+## Knows every card, unit, encounter and relic in res://data, plus the GameRules.
 ## Drop a new .tres file in the right folder and it shows up in the game.
 
 var library := ContentLibrary.new()
+var rules: GameRules:
+	get:
+		return library.rules
 
 
 func _ready() -> void:
@@ -11,9 +14,8 @@ func _ready() -> void:
 
 func reload() -> void:
 	library.load_all()
-	print("CardDB: %d cards, %d enemies, %d heroes, %d encounters" % [
-		library.cards.size(), library.enemies.size(),
-		library.heroes.size(), library.encounters.size()])
+	print("CardDB: %d cards, %d units, %d encounters, %d relics" % [
+		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size()])
 
 
 func get_card(id: StringName) -> CardData:
@@ -23,29 +25,40 @@ func get_card(id: StringName) -> CardData:
 func all_cards() -> Array[CardData]:
 	var list: Array[CardData] = []
 	list.assign(library.cards.values())
-	list.sort_custom(func(a: CardData, b: CardData) -> bool: return String(a.id) < String(b.id))
+	list.sort_custom(_by_kind_then_name)
 	return list
 
 
-func all_heroes() -> Array[HeroData]:
-	var list: Array[HeroData] = []
-	list.assign(library.heroes.values())
+func unlocked_cards() -> Array[CardData]:
+	var list: Array[CardData] = []
+	list.assign(all_cards().filter(func(c: CardData) -> bool: return SaveManager.is_card_unlocked(c)))
 	return list
 
 
 ## Cards that may appear in rewards and shops for this save.
 func reward_pool() -> Array[CardData]:
 	var list: Array[CardData] = []
-	for card in all_cards():
-		if card.in_reward_pool and card.rarity != CardData.Rarity.STARTER and SaveManager.is_card_unlocked(card):
-			list.append(card)
+	list.assign(all_cards().filter(func(c: CardData) -> bool: return c.in_reward_pool and SaveManager.is_card_unlocked(c)))
 	return list
 
 
-func encounters_of(kind: EncounterData.Kind) -> Array[EncounterData]:
+func all_relics() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	list.assign(library.relics.values())
+	list.sort_custom(func(a: RelicData, b: RelicData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
+func encounters_for(kind: EncounterData.Kind, floor_number: int) -> Array[EncounterData]:
 	var list: Array[EncounterData] = []
 	for e: EncounterData in library.encounters.values():
-		if e.kind == kind:
+		if e.kind == kind and e.min_floor <= floor_number:
 			list.append(e)
 	list.sort_custom(func(a: EncounterData, b: EncounterData) -> bool: return String(a.id) < String(b.id))
 	return list
+
+
+func _by_kind_then_name(a: CardData, b: CardData) -> bool:
+	if a.kind != b.kind:
+		return a.kind < b.kind
+	return a.display_name < b.display_name

@@ -1,33 +1,87 @@
 extends Control
-## After a won fight: gold is added, pick one of three cards or skip.
+## After a won fight: gold, pick one of three cards. Elites and relic nodes also offer a relic.
+
+var _card_done: bool = false
+var _relic_done: bool = false
+var _root: Control
+var _cards: Array[CardData] = []
+var _relics: Array[RelicData] = []
+var _message: String = ""
+var _is_battle: bool = false
 
 
 func _ready() -> void:
-	UiKit.run_header(self)
-	var column := UiKit.centered_column(self, 16)
-	column.add_child(UiKit.title("Victory!"))
-	var gold := UiKit.label("+%d gold" % RunState.last_gold_reward, 22, Color("f0c75a"))
-	gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(gold)
-	column.add_child(UiKit.label("Add a card to your deck:", 18))
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	column.add_child(row)
-	for card in RunState.random_cards(3):
-		var view := CardView.new().setup(card)
-		view.pressed.connect(_pick.bind(card))
-		row.add_child(view)
-	var skip := UiKit.button("Skip", _done)
-	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(skip)
+	_is_battle = RunState.map[RunState.current_node].is_battle()
+	_card_done = not _is_battle
+	_relic_done = not RunState.pending_relic_choice
+	if _is_battle:
+		_cards = RunState.random_cards(3)
+	if not _relic_done:
+		_relics = RunState.random_relics(3)
+		_relic_done = _relics.is_empty()
+	_build()
 
 
-func _pick(card: CardData) -> void:
-	RunState.add_card(card)
-	_done()
+func _build() -> void:
+	if _root != null:
+		_root.queue_free()
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+	UiKit.run_header(_root)
+	var column := UiKit.centered_column(_root, 14)
+	column.add_child(UiKit.title("Victory!" if _is_battle else "Treasure"))
+	if _is_battle:
+		var gold := UiKit.label("+%d gold" % RunState.last_gold_reward, 22, Color("f0c75a"))
+		gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(gold)
+	if _message != "":
+		var msg := UiKit.label(_message, 18, Color("7fd69c"))
+		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(msg)
+	if not _relic_done:
+		column.add_child(UiKit.label("Choose a relic:", 18))
+		var relic_row := HBoxContainer.new()
+		relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		relic_row.add_theme_constant_override("separation", 14)
+		column.add_child(relic_row)
+		for relic in _relics:
+			var b := UiKit.button("%s\n%s" % [relic.display_name, relic.build_description()], _pick_relic.bind(relic), 260)
+			b.custom_minimum_size.y = 70
+			relic_row.add_child(b)
+	if not _card_done:
+		column.add_child(UiKit.label("Add a card to your deck:", 18))
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 16)
+		column.add_child(row)
+		for card in _cards:
+			var slot := VBoxContainer.new()
+			var view := CardView.new().setup(card, RunState.level_after_acquire(card))
+			view.pressed.connect(_pick_card.bind(card))
+			slot.add_child(view)
+			var level := RunState.level_after_acquire(card)
+			slot.add_child(UiKit.label("New card" if level == 1 else "Upgrades to Lv%d" % level, 14, Color("ffd479")))
+			row.add_child(slot)
+	var done := UiKit.button("Continue" if _card_done and _relic_done else "Skip", _finish)
+	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(done)
 
 
-func _done() -> void:
-	RunState.advance_floor()
+func _pick_card(card: CardData) -> void:
+	_message = RunState.acquire(card)
+	_card_done = true
+	_build()
+
+
+func _pick_relic(relic: RelicData) -> void:
+	RunState.add_relic(relic)
+	_message = "You got %s." % relic.display_name
+	_relic_done = true
+	RunState.pending_relic_choice = false
+	_build()
+
+
+func _finish() -> void:
+	RunState.pending_relic_choice = false
 	EventBus.go_to("map")

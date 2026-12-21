@@ -1,0 +1,68 @@
+class_name BattleUnit
+extends RefCounted
+## Runtime state of one unit in a BattleSim: a hero, an enemy, or the player (commander).
+
+enum Status {
+	BURN, ## Lose HP equal to stacks every second, then -1 stack.
+	POISON, ## Lose HP equal to stacks every second, then -1 stack.
+	REGEN, ## Heal HP equal to stacks every second, then -1 stack.
+	STRENGTH, ## +1 damage per stack on every hit. Lasts the whole fight.
+	WEAK, ## Deal 25% less damage. -1 stack every second.
+	THORNS, ## When hit, deal damage equal to stacks back to the attacker.
+}
+
+const STATUS_NAMES := {
+	Status.BURN: "Burn",
+	Status.POISON: "Poison",
+	Status.REGEN: "Regen",
+	Status.STRENGTH: "Strength",
+	Status.WEAK: "Weak",
+	Status.THORNS: "Thorns",
+}
+
+var id: String
+var team: int = 0 ## BattleSim.Team
+var data: UnitData
+var card: CardInstance ## Hero card (heroes only).
+var is_commander: bool = false
+var display_name: String
+var element: CardData.Element = CardData.Element.NEUTRAL
+var level: int = 1
+var cell: Vector2i = Vector2i(-1, -1)
+
+var max_hp: int = 1
+var hp: int = 1
+var block: int = 0
+var attack: int = 0
+var attack_ticks: int = 10
+var move_ticks: int = 5
+var attack_range: int = 1
+var on_hit_effects: Array[Effect] = []
+var statuses: Dictionary = {} ## Status -> stacks
+
+var attack_cooldown: int = 0
+var move_cooldown: int = 0
+var target: BattleUnit
+
+
+func is_alive() -> bool:
+	return hp > 0
+
+
+func get_status(status: Status) -> int:
+	return statuses.get(status, 0)
+
+
+func change_status(status: Status, amount: int) -> void:
+	var value: int = get_status(status) + amount
+	if value <= 0:
+		statuses.erase(status)
+	else:
+		statuses[status] = value
+
+
+func status_text() -> String:
+	var parts: PackedStringArray = []
+	for s in statuses:
+		parts.append("%s %d" % [STATUS_NAMES[s], statuses[s]])
+	return "  ".join(parts)

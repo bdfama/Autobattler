@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_jvovx"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_pj4m0"]
+
+[resource]
+script = ExtResource("2_pj4m0")
+id = &"skeleton"
+display_name = "Skeleton"
+element = 4
+max_hp = 42
+attack = 6
+attack_interval = 1.1

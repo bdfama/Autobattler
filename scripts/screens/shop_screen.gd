@@ -1,14 +1,19 @@
 extends Control
-## Buy cards, remove a card or upgrade a card.
+## Buy cards (duplicates of heroes and items level them up), buy a relic or remove a card.
 
 var _offers: Array[CardData] = []
+var _relic: RelicData
 var _sold: Dictionary = {}
+var _relic_sold: bool = false
 var _removed_here: bool = false
+var _message: String = ""
 var _root: Control
 
 
 func _ready() -> void:
 	_offers = RunState.random_cards(5)
+	var relics := RunState.random_relics(1)
+	_relic = relics[0] if not relics.is_empty() else null
 	_build()
 
 
@@ -19,8 +24,12 @@ func _build() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	UiKit.run_header(_root)
-	var column := UiKit.centered_column(_root, 14)
+	var column := UiKit.centered_column(_root, 12)
 	column.add_child(UiKit.title("Shop"))
+	if _message != "":
+		var msg := UiKit.label(_message, 16, Color("7fd69c"))
+		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(msg)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
@@ -28,51 +37,50 @@ func _build() -> void:
 	for i in _offers.size():
 		var card := _offers[i]
 		var slot := VBoxContainer.new()
-		slot.add_child(CardView.new().setup(card, 0, false))
+		var level := RunState.level_after_acquire(card)
+		slot.add_child(CardView.new().setup(card, mini(level, RunState.rules.max_level), false))
 		var price := card.get_shop_price()
-		var buy := UiKit.button("Sold" if _sold.has(i) else "Buy %dg" % price, _buy.bind(i), 192)
-		buy.disabled = _sold.has(i) or RunState.gold < price
+		var text := "Sold" if _sold.has(i) else ("Max level" if not RunState.can_acquire(card) else "Buy %dg%s" % [price, "" if level == 1 else " → Lv%d" % level])
+		var buy := UiKit.button(text, _buy.bind(i), 192)
+		buy.disabled = _sold.has(i) or RunState.gold < price or not RunState.can_acquire(card)
 		slot.add_child(buy)
 		row.add_child(slot)
 	var services := HBoxContainer.new()
 	services.alignment = BoxContainer.ALIGNMENT_CENTER
 	services.add_theme_constant_override("separation", 14)
 	column.add_child(services)
-	var remove := UiKit.button("Remove a card (%dg)" % RunState.REMOVE_PRICE, _remove, 260)
-	remove.disabled = _removed_here or RunState.gold < RunState.REMOVE_PRICE or RunState.deck.size() <= 1
+	if _relic != null:
+		var relic_button := UiKit.button("Sold" if _relic_sold else "Relic: %s (%dg)" % [_relic.display_name, RunState.rules.relic_price], _buy_relic, 330)
+		relic_button.tooltip_text = _relic.build_description()
+		relic_button.disabled = _relic_sold or RunState.gold < RunState.rules.relic_price
+		services.add_child(relic_button)
+	var remove := UiKit.button("Remove a card (%dg)" % RunState.rules.remove_price, _remove, 240)
+	remove.disabled = _removed_here or RunState.gold < RunState.rules.remove_price or RunState.deck.size() <= 1
 	services.add_child(remove)
-	var upgrade := UiKit.button("Upgrade a card (%dg)" % RunState.UPGRADE_PRICE, _upgrade, 260)
-	upgrade.disabled = RunState.gold < RunState.UPGRADE_PRICE
-	services.add_child(upgrade)
-	services.add_child(UiKit.button("Leave", _leave))
+	services.add_child(UiKit.button("Leave", func() -> void: EventBus.go_to("map")))
 
 
 func _buy(index: int) -> void:
 	if RunState.spend_gold(_offers[index].get_shop_price()):
-		RunState.add_card(_offers[index])
+		_message = RunState.acquire(_offers[index])
 		_sold[index] = true
+		_build()
+
+
+func _buy_relic() -> void:
+	if RunState.spend_gold(RunState.rules.relic_price):
+		RunState.add_relic(_relic)
+		_relic_sold = true
+		_message = "You got %s." % _relic.display_name
 		_build()
 
 
 func _remove() -> void:
 	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card?")
-	picker.picked.connect(func(index: int) -> void:
-		if RunState.spend_gold(RunState.REMOVE_PRICE):
-			RunState.remove_card(index)
+	picker.picked.connect(func(card: CardInstance) -> void:
+		if RunState.spend_gold(RunState.rules.remove_price):
+			RunState.remove_card(card)
 			_removed_here = true
+			_message = "%s removed." % card.data.display_name
 		_build())
 	add_child(picker)
-
-
-func _upgrade() -> void:
-	var picker := DeckPicker.new().setup(DeckPicker.Mode.UPGRADE, "Upgrade which card?")
-	picker.picked.connect(func(index: int) -> void:
-		if RunState.spend_gold(RunState.UPGRADE_PRICE):
-			RunState.upgrade_card(index)
-		_build())
-	add_child(picker)
-
-
-func _leave() -> void:
-	RunState.advance_floor()
-	EventBus.go_to("map")

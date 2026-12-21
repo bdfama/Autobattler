@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_3qn5e"]
+[ext_resource type="Resource" path="res://data/units/enemies/skeleton.tres" id="2_7ly8p"]
+[ext_resource type="Resource" path="res://data/units/enemies/bog_witch.tres" id="3_lkgt0"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_7qb33"]
+
+[sub_resource type="Resource" id="Resource_xhsf0"]
+script = ExtResource("1_3qn5e")
+unit = ExtResource("2_7ly8p")
+level = 2
+cell = Vector2i(2, 4)
+
+[sub_resource type="Resource" id="Resource_8ek5p"]
+script = ExtResource("1_3qn5e")
+unit = ExtResource("2_7ly8p")
+cell = Vector2i(4, 4)
+
+[sub_resource type="Resource" id="Resource_m0sd7"]
+script = ExtResource("1_3qn5e")
+unit = ExtResource("3_lkgt0")
+cell = Vector2i(3, 0)
+
+[resource]
+script = ExtResource("4_7qb33")
+id = &"crypt_guard"
+display_name = "Crypt Guard"
+kind = 1
+enemies = Array[ExtResource("1_3qn5e")]([SubResource("Resource_xhsf0"), SubResource("Resource_8ek5p"), SubResource("Resource_m0sd7")])
+gold_min = 35
+gold_max = 50

@@ -1,5 +1,5 @@
 extends Node
-## Meta progression that survives between runs: gems, unlocked cards, stats.
+## Meta progression that survives between runs: gems, unlocked cards, saved deck, stats.
 
 signal gems_changed(gems: int)
 
@@ -7,6 +7,8 @@ const SAVE_PATH := "user://save.json"
 
 var gems: int = 0
 var unlocked_cards: PackedStringArray = []
+## Card ids of the deck built in "Build deck". Empty = default deck.
+var saved_deck: PackedStringArray = []
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
@@ -36,6 +38,25 @@ func add_gems(amount: int) -> void:
 	save_game()
 
 
+## The deck to start a run with. Falls back to the default deck if the saved one is not valid.
+func get_deck() -> Array[CardData]:
+	var deck: Array[CardData] = []
+	for id in saved_deck:
+		var card := CardDB.get_card(StringName(id))
+		if card != null and is_card_unlocked(card):
+			deck.append(card)
+	if CardDB.library.validate_deck(deck) != "":
+		deck.assign(CardDB.rules.default_deck)
+	return deck
+
+
+func set_deck(deck: Array[CardData]) -> void:
+	saved_deck.clear()
+	for card in deck:
+		saved_deck.append(String(card.id))
+	save_game()
+
+
 func record_run(victory: bool, floor_reached: int) -> void:
 	runs_played += 1
 	if victory:
@@ -47,12 +68,13 @@ func record_run(victory: bool, floor_reached: int) -> void:
 func save_game() -> void:
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
-		push_error("Could not write save file: %s" % FileAccess.get_open_error())
+		push_error("Could not write save file: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.store_string(JSON.stringify({
-		"version": 1,
+		"version": 2,
 		"gems": gems,
 		"unlocked_cards": Array(unlocked_cards),
+		"saved_deck": Array(saved_deck),
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
@@ -68,16 +90,7 @@ func load_game() -> void:
 		return
 	gems = int(data.get("gems", 0))
 	unlocked_cards = PackedStringArray(data.get("unlocked_cards", []))
+	saved_deck = PackedStringArray(data.get("saved_deck", []))
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))
-
-
-func reset_progress() -> void:
-	gems = 0
-	unlocked_cards.clear()
-	runs_played = 0
-	runs_won = 0
-	best_floor = 0
-	gems_changed.emit(gems)
-	save_game()

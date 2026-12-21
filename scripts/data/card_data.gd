@@ -1,27 +1,48 @@
 class_name CardData
 extends Resource
 ## One card. Create a new card in the FileSystem dock:
-## right click data/cards > Create New > Resource > CardData.
+## right click data/cards > Create New > Resource > CardData, then pick its kind.
+##   HERO  - places a unit on the board. Fill in "Hero".
+##   SPELL - played during a fight, limited uses per run. Fill in "Spell".
+##   ITEM  - attached to a hero on the board. Fill in "Item".
 
+enum Kind { HERO, SPELL, ITEM }
 enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW }
-enum Rarity { STARTER, COMMON, UNCOMMON, RARE }
+enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
 
 ## Unique id. Leave empty to use the file name.
 @export var id: StringName
 @export var display_name: String = "New Card"
-## Leave empty to build the text from the effects automatically.
-@export_multiline var description: String = ""
+@export var kind: Kind = Kind.SPELL
 @export var element: Element = Element.NEUTRAL
 @export var rarity: Rarity = Rarity.COMMON
+## Energy to play it.
 @export_range(0, 9) var cost: int = 1
 @export var art: Texture2D
-## What the card does, in order. Click "Add Element" and pick an effect type.
+## Leave empty to build the text automatically.
+@export_multiline var description: String = ""
+
+@export_group("Hero")
+@export var unit: UnitData
+
+@export_group("Spell")
+## What the spell does, in order.
 @export var effects: Array[Effect] = []
+## Uses per run. After the last use the card leaves the deck. 0 = unlimited.
+@export_range(0, 20) var max_uses: int = 3
+
+@export_group("Item")
+## Bonuses at item level 1. Each level adds the same amount again.
+@export var bonus_attack: int = 0
+@export var bonus_hp: int = 0
+## Percent faster attacks, e.g. 15 = 15% shorter attack interval.
+@export var bonus_attack_speed: int = 0
+## Effects applied on every hit by the hero holding the item.
+@export var item_on_hit_effects: Array[Effect] = []
 
 @export_group("Economy")
-## Price in the shop. 0 = use the default price for its rarity.
+## Price in the shop. 0 = default price for its rarity.
 @export var shop_price: int = 0
-@export_range(0, 5) var max_level: int = 2
 ## Can show up as a reward or in the shop.
 @export var in_reward_pool: bool = true
 
@@ -31,10 +52,10 @@ enum Rarity { STARTER, COMMON, UNCOMMON, RARE }
 @export var unlock_cost_gems: int = 0
 
 const DEFAULT_PRICES := {
-	Rarity.STARTER: 30,
-	Rarity.COMMON: 45,
-	Rarity.UNCOMMON: 65,
-	Rarity.RARE: 90,
+	Rarity.COMMON: 40,
+	Rarity.UNCOMMON: 60,
+	Rarity.RARE: 85,
+	Rarity.LEGENDARY: 120,
 }
 
 
@@ -42,14 +63,39 @@ func get_shop_price() -> int:
 	return shop_price if shop_price > 0 else DEFAULT_PRICES[rarity]
 
 
-func build_description(level: int = 0) -> String:
+## Heroes and items level up when you get another copy. Spells stack as separate cards.
+func merges() -> bool:
+	return kind != Kind.SPELL
+
+
+func build_description(level: int = 1) -> String:
 	if description != "":
 		return description
+	match kind:
+		Kind.HERO:
+			return unit.describe() if unit != null else "No unit set."
+		Kind.ITEM:
+			return _item_description(level)
+		_:
+			var parts: PackedStringArray = []
+			for effect in effects:
+				if effect != null:
+					parts.append(effect.describe(level - 1))
+			return ". ".join(parts) + ("." if parts.size() > 0 else "")
+
+
+func _item_description(level: int) -> String:
 	var parts: PackedStringArray = []
-	for effect in effects:
+	if bonus_attack != 0:
+		parts.append("+%d attack" % (bonus_attack * level))
+	if bonus_hp != 0:
+		parts.append("+%d HP" % (bonus_hp * level))
+	if bonus_attack_speed != 0:
+		parts.append("+%d%% attack speed" % (bonus_attack_speed * level))
+	for effect in item_on_hit_effects:
 		if effect != null:
-			parts.append(effect.describe(level))
-	return ". ".join(parts) + ("." if parts.size() > 0 else "")
+			parts.append("On hit: " + effect.describe(level - 1))
+	return ", ".join(parts)
 
 
 static func element_name(value: Element) -> String:
@@ -58,3 +104,7 @@ static func element_name(value: Element) -> String:
 
 static func rarity_name(value: Rarity) -> String:
 	return Rarity.keys()[value].capitalize()
+
+
+static func kind_name(value: Kind) -> String:
+	return Kind.keys()[value].capitalize()

@@ -6,16 +6,33 @@ extends RefCounted
 const DATA_ROOT := "res://data"
 
 var cards: Dictionary = {} ## StringName -> CardData
-var enemies: Dictionary = {} ## StringName -> EnemyData
-var heroes: Dictionary = {} ## StringName -> HeroData
+var units: Dictionary = {} ## StringName -> UnitData (heroes and enemies)
 var encounters: Dictionary = {} ## StringName -> EncounterData
+var relics: Dictionary = {} ## StringName -> RelicData
+var rules: GameRules
 
 
 func load_all(root: String = DATA_ROOT) -> void:
 	cards = _load_folder(root.path_join("cards"))
-	enemies = _load_folder(root.path_join("enemies"))
-	heroes = _load_folder(root.path_join("heroes"))
+	units = _load_folder(root.path_join("units"))
 	encounters = _load_folder(root.path_join("encounters"))
+	relics = _load_folder(root.path_join("relics"))
+	var rules_path := root.path_join("rules.tres")
+	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()
+
+
+## Checks a deck against the rules. Returns "" when valid, else the problem.
+func validate_deck(deck: Array[CardData]) -> String:
+	if deck.size() != rules.deck_size:
+		return "Deck needs exactly %d cards (now %d)." % [rules.deck_size, deck.size()]
+	var counts := {}
+	for card in deck:
+		counts[card] = counts.get(card, 0) + 1
+	for card: CardData in counts:
+		var limit := rules.max_spell_copies if card.kind == CardData.Kind.SPELL else 1
+		if counts[card] > limit:
+			return "Max %d copies of %s." % [limit, card.display_name]
+	return ""
 
 
 static func _load_folder(path: String) -> Dictionary:

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_ol552"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_rrrvw"]
+
+[resource]
+script = ExtResource("2_rrrvw")
+id = &"ember_knight"
+display_name = "Ember Knight"
+element = 3
+max_hp = 70
+attack = 7

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_h1052"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_x58ik"]
+
+[resource]
+script = ExtResource("2_x58ik")
+id = &"lava_golem"
+display_name = "Lava Golem"
+element = 3
+unit_class = 1
+max_hp = 80
+attack = 7
+attack_interval = 1.6

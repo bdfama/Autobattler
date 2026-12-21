@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_iw772"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_n2xpk"]
+
+[resource]
+script = ExtResource("2_n2xpk")
+id = &"night_stalker"
+display_name = "Night Stalker"
+element = 4
+unit_class = 2
+preferred_zone = 1
+max_hp = 45
+attack = 6
+attack_interval = 0.9
+attack_range = 2

@@ -67,7 +67,7 @@ static func centered_column(parent: Control, separation: int = 16) -> VBoxContai
 	return column
 
 
-## Top bar with HP, gold, floor and a deck button.
+## Top bar with HP, gold, floor, deck size and relics.
 static func run_header(parent: Control) -> HBoxContainer:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -75,10 +75,19 @@ static func run_header(parent: Control) -> HBoxContainer:
 	bar.offset_right = -16
 	bar.offset_top = 10
 	bar.add_theme_constant_override("separation", 28)
-	bar.add_child(label("%s" % RunState.hero.display_name, 20, GOLD))
-	bar.add_child(label("HP %d/%d" % [RunState.hp, RunState.max_hp], 20))
+	bar.add_child(label("HP %d/%d" % [RunState.hp, RunState.max_hp], 20, Color("ff8a8a")))
 	bar.add_child(label("Gold %d" % RunState.gold, 20, Color("f0c75a")))
-	bar.add_child(label("Floor %d/%d" % [RunState.floor_index + 1, RunState.FLOOR_COUNT], 20))
+	bar.add_child(label("Floor %d/%d" % [RunState.floor_number(), RunState.rules.map_floors], 20))
 	bar.add_child(label("Deck %d" % RunState.deck.size(), 20))
+	var relic_names: PackedStringArray = []
+	for relic in RunState.relics:
+		relic_names.append(relic.display_name)
+	var relics := label("Relics: %s" % (", ".join(relic_names) if relic_names.size() > 0 else "none"), 16, UiKit.MUTED)
+	relics.mouse_filter = Control.MOUSE_FILTER_PASS
+	var tips: PackedStringArray = []
+	for relic in RunState.relics:
+		tips.append("%s: %s" % [relic.display_name, relic.build_description()])
+	relics.tooltip_text = "\n".join(tips)
+	bar.add_child(relics)
 	parent.add_child(bar)
 	return bar

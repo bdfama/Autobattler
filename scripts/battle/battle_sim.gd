@@ -1,0 +1,455 @@
+class_name BattleSim
+extends RefCounted
+## Pure battle logic on a 7x10 board, advanced in fixed ticks (10 per second).
+## No nodes and a seeded RNG: the same setup, seed and spell timings give the same fight.
+## The battle screen calls step() as time passes and plays the returned events.
+##
+## Rows 0-4 are the enemy side (row 4 is their front), rows 5-9 are the player side
+## (row 5 is the front). When no heroes are left, enemies hit the player directly.
+
+enum Team { PLAYER, ENEMY }
+
+const TICKS_PER_SECOND := 10
+const BOARD_WIDTH := 7
+const BOARD_HEIGHT := 10
+const PLAYER_FIRST_ROW := 5
+
+var rules: GameRules
+var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
+var commander: BattleUnit ## The player. Not on the board.
+var relics: Array[RelicData] = []
+var tick: int = 0
+var finished: bool = false
+var winner: String = ""
+var rng := RandomNumberGenerator.new()
+## Spells played, with their tick, so a fight can be replayed exactly.
+var command_log: Array[Dictionary] = []
+
+var _events: Array[Dictionary] = []
+var _current_element: int = -1
+
+
+## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
+func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array, encounter: EncounterData,
+		floor_number: int, p_relics: Array[RelicData], seed_value: int) -> void:
+	rules = p_rules
+	relics = p_relics
+	rng.seed = seed_value
+	commander = BattleUnit.new()
+	commander.id = "player"
+	commander.display_name = "You"
+	commander.is_commander = true
+	commander.team = Team.PLAYER
+	commander.max_hp = player_max_hp
+	commander.hp = player_hp
+	for entry in heroes:
+		var card: CardInstance = entry["card"]
+		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, entry["cell"], 1.0)
+		unit.card = card
+		for item in card.items:
+			_apply_item(unit, item)
+		if _zone_of(unit.cell) == card.data.unit.preferred_zone:
+			unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
+		for relic in relics:
+			for effect in relic.effects:
+				if effect != null:
+					effect.apply_to_hero(unit)
+		units.append(unit)
+	var scaling := 1.0 + rules.enemy_scaling_per_floor * maxi(floor_number - 1, 0)
+	for slot in encounter.enemies:
+		if slot != null and slot.unit != null:
+			units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, slot.cell, scaling))
+	for i in units.size():
+		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
+
+
+func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling: float) -> BattleUnit:
+	var unit := BattleUnit.new()
+	unit.data = data
+	unit.team = team
+	unit.display_name = data.display_name
+	unit.element = data.element
+	unit.level = level
+	unit.cell = cell
+	var mult := rules.level_multiplier(level) * scaling
+	unit.max_hp = int(round(data.max_hp * mult))
+	unit.hp = unit.max_hp
+	unit.attack = int(round(data.attack * mult))
+	unit.attack_ticks = maxi(int(round(data.attack_interval * TICKS_PER_SECOND)), 1)
+	unit.move_ticks = maxi(int(round(data.move_interval * TICKS_PER_SECOND)), 1)
+	unit.attack_range = data.attack_range
+	unit.on_hit_effects = data.on_hit_effects.duplicate()
+	return unit
+
+
+func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
+	var data := item.data
+	unit.attack += data.bonus_attack * item.level
+	unit.max_hp += data.bonus_hp * item.level
+	unit.hp = unit.max_hp
+	if data.bonus_attack_speed != 0:
+		var factor := maxf(1.0 - data.bonus_attack_speed * item.level / 100.0, 0.2)
+		unit.attack_ticks = maxi(int(round(unit.attack_ticks * factor)), 1)
+	unit.on_hit_effects.append_array(data.item_on_hit_effects)
+
+
+static func zone_of_row(row: int) -> UnitData.Zone:
+	var depth := row - PLAYER_FIRST_ROW
+	if depth <= 1:
+		return UnitData.Zone.FRONT
+	if depth == 2:
+		return UnitData.Zone.MIDDLE
+	return UnitData.Zone.BACK
+
+
+func _zone_of(cell: Vector2i) -> UnitData.Zone:
+	return zone_of_row(cell.y)
+
+
+# ---------------------------------------------------------------- running
+
+## Call once before the first step(). Applies relic start effects.
+func start() -> Array[Dictionary]:
+	_emit("battle_start", {})
+	for relic in relics:
+		for effect in relic.effects:
+			if effect != null:
+				effect.on_battle_start(self)
+	return _take_events()
+
+
+## Advances one tick (0.1 s). Returns what happened in this tick.
+func step() -> Array[Dictionary]:
+	if finished:
+		return []
+	tick += 1
+	if tick % TICKS_PER_SECOND == 0:
+		for unit in _all_living():
+			_tick_statuses(unit)
+	for unit in units:
+		if unit.is_alive() and not finished:
+			_act(unit)
+	if not finished:
+		_overtime()
+	_check_end()
+	return _take_events()
+
+
+## Runs until the end without spells. Used by tests and balance reports.
+func run_to_end() -> String:
+	start()
+	while not finished:
+		step()
+	return winner
+
+
+## Plays a spell card now. Returns false if the battle is over.
+func play_spell(card: CardInstance) -> bool:
+	if finished:
+		return false
+	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level})
+	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id)})
+	_current_element = card.data.element
+	for effect in card.data.effects:
+		if effect != null:
+			effect.apply(self, commander, card.level - 1)
+	_current_element = -1
+	_check_end()
+	return true
+
+
+## Give up the fight: you keep your HP but get no reward.
+func retreat() -> void:
+	if not finished:
+		_finish("retreat")
+
+
+func take_events() -> Array[Dictionary]:
+	return _take_events()
+
+
+func _act(unit: BattleUnit) -> void:
+	unit.attack_cooldown -= 1
+	unit.move_cooldown -= 1
+	if unit.target == null or not unit.target.is_alive():
+		unit.target = _find_target(unit)
+	var foe := unit.target
+	if foe == null:
+		# No heroes left: enemies hit the player directly.
+		if unit.team == Team.ENEMY and unit.attack_cooldown <= 0:
+			unit.attack_cooldown = unit.attack_ticks
+			_attack(unit, commander)
+		return
+	if _distance(unit.cell, foe.cell) <= unit.attack_range:
+		if unit.attack_cooldown <= 0:
+			unit.attack_cooldown = unit.attack_ticks
+			_attack(unit, foe)
+	elif unit.move_cooldown <= 0:
+		unit.move_cooldown = unit.move_ticks
+		_move_towards(unit, foe.cell)
+
+
+## After overtime starts, every living enemy chips the player each second.
+func _overtime() -> void:
+	if tick < rules.overtime_seconds * TICKS_PER_SECOND or tick % TICKS_PER_SECOND != 0:
+		return
+	if tick == rules.overtime_seconds * TICKS_PER_SECOND:
+		_emit("overtime", {})
+	for unit in living(Team.ENEMY):
+		lose_hp(commander, maxi(unit.attack / 3, 1), "Overtime")
+
+
+func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
+	_emit("attack", {"unit": unit.id, "target": foe.id})
+	deal_damage(unit, foe, unit.attack)
+	if foe.is_alive() or foe.is_commander:
+		for effect in unit.on_hit_effects:
+			if effect != null:
+				effect.apply(self, unit, unit.level - 1, foe)
+
+
+func _find_target(unit: BattleUnit) -> BattleUnit:
+	var best: BattleUnit = null
+	var best_distance := 999
+	for other in units:
+		if other.team == unit.team or not other.is_alive():
+			continue
+		var d := _distance(unit.cell, other.cell)
+		if d < best_distance:
+			best = other
+			best_distance = d
+	return best
+
+
+func _move_towards(unit: BattleUnit, goal: Vector2i) -> void:
+	var best := unit.cell
+	var best_score := _distance(unit.cell, goal) * 100 + _distance_sq(unit.cell, goal)
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			if dx == 0 and dy == 0:
+				continue
+			var cell := unit.cell + Vector2i(dx, dy)
+			if not is_on_board(cell) or unit_at(cell) != null:
+				continue
+			var score := _distance(cell, goal) * 100 + _distance_sq(cell, goal)
+			if score < best_score:
+				best = cell
+				best_score = score
+	if best != unit.cell:
+		unit.cell = best
+		_emit("move", {"unit": unit.id, "cell": best})
+
+
+func _tick_statuses(unit: BattleUnit) -> void:
+	var burn := unit.get_status(BattleUnit.Status.BURN)
+	if burn > 0:
+		lose_hp(unit, burn, "Burn")
+		unit.change_status(BattleUnit.Status.BURN, -1)
+	var poison := unit.get_status(BattleUnit.Status.POISON)
+	if poison > 0 and unit.is_alive():
+		lose_hp(unit, poison, "Poison")
+		unit.change_status(BattleUnit.Status.POISON, -1)
+	var regen := unit.get_status(BattleUnit.Status.REGEN)
+	if regen > 0 and unit.is_alive():
+		heal(unit, regen)
+		unit.change_status(BattleUnit.Status.REGEN, -1)
+	if unit.get_status(BattleUnit.Status.WEAK) > 0:
+		unit.change_status(BattleUnit.Status.WEAK, -1)
+
+
+func _check_end() -> void:
+	if finished:
+		return
+	if not commander.is_alive():
+		_finish("enemies")
+	elif living(Team.ENEMY).is_empty():
+		_finish("player")
+	elif tick >= rules.max_battle_seconds * TICKS_PER_SECOND:
+		_finish("retreat")
+
+
+func _finish(p_winner: String) -> void:
+	finished = true
+	winner = p_winner
+	# Break unit -> target references so the units can be freed.
+	for unit in units:
+		unit.target = null
+	_emit("battle_end", {"winner": winner, "player_hp": commander.hp, "seconds": tick / float(TICKS_PER_SECOND)})
+
+
+# ---------------------------------------------------------------- API for effects
+
+func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = null) -> Array[BattleUnit]:
+	var foe_team := Team.ENEMY if source.team == Team.PLAYER else Team.PLAYER
+	var foes := living(foe_team)
+	var allies := living(source.team)
+	var result: Array[BattleUnit] = []
+	match target:
+		Effect.Target.ENEMY:
+			if focus != null and focus.is_alive():
+				result.append(focus)
+			elif not foes.is_empty():
+				result.append(_closest_to_source(source, foes))
+		Effect.Target.RANDOM_ENEMY:
+			if not foes.is_empty():
+				result.append(foes[rng.randi_range(0, foes.size() - 1)])
+		Effect.Target.ALL_ENEMIES:
+			result = foes
+		Effect.Target.SELF:
+			if source.is_alive():
+				result.append(source)
+		Effect.Target.ALL_ALLIES:
+			result = allies
+		Effect.Target.WEAKEST_ALLY:
+			var weakest: BattleUnit = null
+			for unit in allies:
+				if weakest == null or unit.hp * weakest.max_hp < weakest.hp * unit.max_hp:
+					weakest = unit
+			if weakest != null:
+				result.append(weakest)
+	# Enemies with no heroes in front of them target the player.
+	if result.is_empty() and source.team == Team.ENEMY and target != Effect.Target.SELF and target != Effect.Target.ALL_ALLIES and target != Effect.Target.WEAKEST_ALLY:
+		result.append(commander)
+	return result
+
+
+## Spells hit the enemy closest to your side; units hit the closest enemy to themselves.
+func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> BattleUnit:
+	var best := candidates[0]
+	for unit in candidates:
+		if source.is_commander:
+			if unit.cell.y > best.cell.y or (unit.cell.y == best.cell.y and absi(unit.cell.x - 3) < absi(best.cell.x - 3)):
+				best = unit
+		elif _distance(source.cell, unit.cell) < _distance(source.cell, best.cell):
+			best = unit
+	return best
+
+
+func deal_damage(source: BattleUnit, target: BattleUnit, amount: int) -> void:
+	if not target.is_alive():
+		return
+	var element: int = _current_element if _current_element >= 0 else source.element
+	var damage := float(amount + source.get_status(BattleUnit.Status.STRENGTH))
+	if source.get_status(BattleUnit.Status.WEAK) > 0:
+		damage *= 0.75
+	if source.team == Team.PLAYER:
+		for relic in relics:
+			for effect in relic.effects:
+				if effect != null:
+					damage *= effect.damage_multiplier(element)
+	if target.is_commander and source.team == Team.ENEMY:
+		damage *= rules.player_damage_factor
+	var total := maxi(int(round(damage)), 0)
+	var blocked := mini(target.block, total)
+	target.block -= blocked
+	var hp_loss := total - blocked
+	target.hp = maxi(target.hp - hp_loss, 0)
+	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
+		"hp": target.hp, "block": target.block, "element": element})
+	var thorns := target.get_status(BattleUnit.Status.THORNS)
+	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
+		lose_hp(source, thorns, "Thorns")
+	if not target.is_alive():
+		_emit("died", {"unit": target.id})
+		_check_end()
+
+
+## HP loss that ignores block (Burn, Poison, Thorns).
+func lose_hp(target: BattleUnit, amount: int, cause: String) -> void:
+	if not target.is_alive():
+		return
+	target.hp = maxi(target.hp - amount, 0)
+	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})
+	if not target.is_alive():
+		_emit("died", {"unit": target.id})
+		_check_end()
+
+
+func gain_block(target: BattleUnit, amount: int) -> void:
+	target.block += amount
+	_emit("block", {"target": target.id, "amount": amount, "block": target.block})
+
+
+func heal(target: BattleUnit, amount: int) -> void:
+	var before := target.hp
+	target.hp = mini(target.hp + amount, target.max_hp)
+	_emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
+
+
+func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
+	target.change_status(status, stacks)
+	_emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[status], "stacks": stacks,
+		"text": target.status_text()})
+
+
+## Asks the battle screen to draw cards (the sim does not own the hand).
+func request_draw(count: int) -> void:
+	_emit("draw_request", {"count": count})
+
+
+func request_energy(amount: int) -> void:
+	_emit("energy_request", {"amount": amount})
+
+
+# ---------------------------------------------------------------- helpers
+
+func living(team: Team) -> Array[BattleUnit]:
+	var alive: Array[BattleUnit] = []
+	for unit in units:
+		if unit.team == team and unit.is_alive():
+			alive.append(unit)
+	return alive
+
+
+func _all_living() -> Array[BattleUnit]:
+	var alive: Array[BattleUnit] = []
+	for unit in units:
+		if unit.is_alive():
+			alive.append(unit)
+	if commander.is_alive():
+		alive.append(commander)
+	return alive
+
+
+func unit_at(cell: Vector2i) -> BattleUnit:
+	for unit in units:
+		if unit.is_alive() and unit.cell == cell:
+			return unit
+	return null
+
+
+func find_unit(unit_id: String) -> BattleUnit:
+	if unit_id == "player":
+		return commander
+	for unit in units:
+		if unit.id == unit_id:
+			return unit
+	return null
+
+
+static func is_on_board(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.x < BOARD_WIDTH and cell.y >= 0 and cell.y < BOARD_HEIGHT
+
+
+static func is_player_cell(cell: Vector2i) -> bool:
+	return is_on_board(cell) and cell.y >= PLAYER_FIRST_ROW
+
+
+static func _distance(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+static func _distance_sq(a: Vector2i, b: Vector2i) -> int:
+	return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)
+
+
+func _emit(type: String, data: Dictionary) -> void:
+	data["type"] = type
+	data["tick"] = tick
+	_events.append(data)
+
+
+func _take_events() -> Array[Dictionary]:
+	var out := _events
+	_events = []
+	return out

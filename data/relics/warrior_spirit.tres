@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_nv7ho"]
+[ext_resource type="Script" path="res://scripts/data/relics/class_stat_relic_effect.gd" id="2_i6ouu"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_ajsoe"]
+
+[sub_resource type="Resource" id="Resource_qv0l0"]
+script = ExtResource("2_i6ouu")
+unit_class = 0
+hp_percent = 0
+attack_percent = 25
+
+[resource]
+script = ExtResource("3_ajsoe")
+id = &"warrior_spirit"
+display_name = "Warrior Spirit"
+rarity = 1
+effects = Array[ExtResource("1_nv7ho")]([SubResource("Resource_qv0l0")])
