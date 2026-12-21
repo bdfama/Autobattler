@@ -1,0 +1,37 @@
+# Godot 4 generated files
+.godot/
+/android/
+*.import
+# Note: keep *.import ignored only if you re-import on each machine.
+# Godot 4 regenerates .import files from source assets.
+
+# Exports
+/build/
+/export/
+*.pck
+*.exe
+*.zip
+export_credentials.cfg
+
+# Local dev secrets / settings (never commit)
+*.local.cfg
+.env
+dev_chat_secrets.cfg
+
+# DevChat feedback screenshots (inbox text stays tracked)
+feedback/screenshots/
+
+# Mono / C# (not used, but harmless)
+.mono/
+data_*/
+mono_crash.*.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
+.vscode/
+.idea/
+
+# Aseprite source backups
+*.aseprite~
