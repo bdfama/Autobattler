@@ -37,3 +37,5 @@ on_hit_effects = Array[ExtResource("1_qlv48")]([SubResource("Resource_yb0xn")])
 ability_name = "Frost Nova"
 ability_mana = 70
 ability_effects = Array[ExtResource("1_qlv48")]([SubResource("Resource_sqhbw"), SubResource("Resource_th2kp")])
+magic_power = 20
+magic_resist = 15

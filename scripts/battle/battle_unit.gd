@@ -42,6 +42,11 @@ var attack_ticks: int = 10
 var move_ticks: int = 5
 var attack_range: int = 1
 var on_hit_effects: Array[Effect] = []
+var crit_chance: int = 0 ## Percent.
+var magic_power: int = 0 ## Percent bonus to ability, skill and spell damage.
+var armor: int = 0 ## Percent less damage from attacks.
+var magic_resist: int = 0 ## Percent less damage from abilities, skills and spells.
+var resists: Dictionary = {} ## CardData.Element -> percent less damage of that element.
 ## Attack and on-hit effects that come from items (switched off by Disarm).
 var item_attack: int = 0
 var item_on_hit: Array[Effect] = []

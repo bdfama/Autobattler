@@ -38,3 +38,6 @@ on_hit_effects = Array[ExtResource("1_enaei")]([SubResource("Resource_y5nn6")])
 ability_name = "Hex Bolt"
 ability_mana = 50
 ability_effects = Array[ExtResource("1_enaei")]([SubResource("Resource_enaei"), SubResource("Resource_1qcg4")])
+magic_power = 15
+magic_resist = 15
+fire_resist = -25

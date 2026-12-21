@@ -27,3 +27,5 @@ on_hit_effects = Array[ExtResource("1_s23i0")]([SubResource("Resource_k8wdd")])
 ability_name = "Inferno"
 ability_mana = 80
 ability_effects = Array[ExtResource("1_s23i0")]([SubResource("Resource_s23i0")])
+magic_power = 30
+magic_resist = 10

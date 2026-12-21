@@ -35,6 +35,8 @@ var level: int = 1
 var uses_left: int = -1
 var interactive: bool = true
 var compact: bool = false
+## Hero cards can be flipped (right click) to show their combat stats on the back.
+var flipped: bool = false
 ## When set, the card can be dragged onto the board.
 var draggable: bool = false
 ## Grayed out (e.g. not enough energy). Hover keeps it gray.
@@ -94,6 +96,9 @@ func _build() -> void:
 
 	var element := _element_file(card_data.element)
 	_add_texture(_texture("frame_%s.png" % _kind_file(card_data.kind)), Rect2(Vector2.ZERO, TEMPLATE_SIZE * s))
+	if flipped and _is_hero():
+		_build_back(s)
+		return
 	_add_texture(_texture("art_bg_%s.png" % element), _slice("art", s))
 	var art_texture := _art_texture()
 	if art_texture != null:
@@ -114,6 +119,63 @@ func _build() -> void:
 	if not mouse_entered.is_connected(_hover_on):
 		mouse_entered.connect(_hover_on)
 		mouse_exited.connect(_hover_off)
+
+
+func _is_hero() -> bool:
+	return card_data.kind == CardData.Kind.HERO and card_data.unit != null
+
+
+## The back of a hero card: name, then one row per combat stat.
+func _build_back(s: float) -> void:
+	var inner := Rect2(Vector2(9, 21) * s, Vector2(78, 102) * s)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.1, 0.12, 0.88)
+	shade.position = inner.position
+	shade.size = inner.size
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	_place_fitted(card_data.display_name + (" Lv%d" % level if level > 1 else ""), _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0),
+		int(8 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
+	_place_fitted(str(card_data.cost), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
+	var rows := stat_rows()
+	var row_height := inner.size.y / rows.size()
+	for i in rows.size():
+		var rect := Rect2(inner.position + Vector2(3 * s, i * row_height), Vector2(inner.size.x - 6 * s, row_height))
+		var color: Color = rows[i][2]
+		_place_fitted(rows[i][0], rect, int(6 * s), UiKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false)
+		_place_fitted(rows[i][1], rect, int(6 * s), color, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	_add_texture(_texture("icon_%s.png" % _element_file(card_data.element)), _slice("element", s))
+
+
+## Combat stats of this hero at its level, with items: [label, value, color] rows.
+func stat_rows() -> Array:
+	var u := card_data.unit
+	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
+	var own := CardDB.rules.own_element_resist if CardDB.rules != null else 0
+	var hp := int(round(u.max_hp * mult))
+	var attack := int(round(u.attack * mult))
+	var interval := u.attack_interval
+	if instance != null:
+		for item in instance.items:
+			hp += item.data.bonus_hp * item.level
+			attack += item.data.bonus_attack * item.level
+			if item.data.bonus_attack_speed != 0:
+				interval *= maxf(1.0 - item.data.bonus_attack_speed * item.level / 100.0, 0.2)
+	var rows: Array = [
+		["HP", str(hp), UiKit.INK],
+		["Attack", str(attack), UiKit.INK],
+		["Attack speed", "%.1fs" % interval, UiKit.INK],
+		["Range", str(u.attack_range), UiKit.INK],
+		["Crit chance", "%d%%" % u.crit_chance, UiKit.INK],
+		["Magic damage", "+%d%%" % u.magic_power, UiKit.INK],
+		["Damage resist", "%d%%" % u.armor, UiKit.INK],
+		["Magic resist", "%d%%" % u.magic_resist, UiKit.INK],
+	]
+	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW]:
+		var value := u.resist_for(element, own)
+		var color := Color("7fd69c") if value > 0 else (Color("ff6b6b") if value < 0 else UiKit.INK)
+		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color])
+	return rows
 
 
 func _slice(slice_name: String, s: float) -> Rect2:
@@ -214,9 +276,16 @@ func _tooltip() -> String:
 		"%s · %s" % [CardData.element_name(card_data.element), CardData.rarity_name(card_data.rarity)]]
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null:
 		var u := card_data.unit
-		text = "%s (%s)\n%s" % [card_data.display_name, _kind_line(), _hero_stats(true)]
+		text = "%s (%s)" % [card_data.display_name, _kind_line()]
 		if u.has_ability():
 			text += "\n" + u.ability_text(level)
+		for effect in u.on_hit_effects:
+			if effect != null:
+				text += "\nPassive: on hit, " + effect.describe(level - 1).to_lower() + "."
+		var stats: PackedStringArray = []
+		for row in stat_rows():
+			stats.append("%s %s" % [row[0], row[1]])
+		text += "\n\n" + " · ".join(stats) + "\n%d item slot%s" % [level, "" if level == 1 else "s"]
 	if card_data.kind == CardData.Kind.SKILL:
 		text += "\nMana %d. Socket two skills of different elements in one hero to fuse them:" % card_data.skill_mana
 		for combo in BattleSim.combos:
@@ -269,11 +338,29 @@ func _perk_names() -> String:
 
 func _base_body_text() -> String:
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
-		var text := _hero_stats(false)
-		if card_data.unit.has_ability() and not compact:
-			text += "\n" + card_data.unit.ability_name
-		return text
+		return _hero_front_text()
 	return card_data.build_description(level)
+
+
+## Front of a hero card: what its ability and passive do. Stats are on the back.
+func _hero_front_text() -> String:
+	var u := card_data.unit
+	var parts: PackedStringArray = []
+	if u.has_ability():
+		var effects: PackedStringArray = []
+		for effect in u.ability_effects:
+			if effect != null:
+				effects.append(effect.describe(level - 1))
+		parts.append("%s: %s." % [u.ability_name, ". ".join(effects)])
+	var passive: PackedStringArray = []
+	for effect in u.on_hit_effects:
+		if effect != null:
+			passive.append(effect.describe(level - 1))
+	if not passive.is_empty():
+		parts.append("Passive: on hit, %s." % ", ".join(passive).to_lower())
+	if parts.is_empty():
+		return _hero_stats(false)
+	return "\n".join(parts)
 
 
 ## Hero stats; `full` adds range, speed, item slots and on-hit effects (for tooltips).
@@ -325,6 +412,8 @@ func show_readout() -> void:
 	var lines := _tooltip().split("\n", true, 1)
 	var title := card_data.display_name + (" Lv%d" % level if level > 1 else "")
 	var subtitle := "%s · %d energy" % [_kind_line(), card_data.cost]
+	if _is_hero() and interactive:
+		subtitle += " · right click: flip"
 	var body := lines[1] if lines.size() > 1 else ""
 	CardReadout.show_for(self, title, subtitle, body, UiKit.kind_color(card_data.kind))
 
@@ -341,6 +430,11 @@ func _exit_tree() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_touch_input = event.device == InputEvent.DEVICE_ID_EMULATION
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed and _is_hero():
+		flipped = not flipped
+		_build()
+		accept_event()
+		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if event.pressed:

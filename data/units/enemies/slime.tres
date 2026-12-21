@@ -28,3 +28,5 @@ attack_interval = 1.2
 ability_name = "Sticky Goo"
 ability_mana = 50
 ability_effects = Array[ExtResource("1_6aad1")]([SubResource("Resource_7bvu2"), SubResource("Resource_q7wxb")])
+magic_resist = 20
+fire_resist = -25

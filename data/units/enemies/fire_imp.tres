@@ -21,3 +21,5 @@ attack = 3
 attack_interval = 1.3
 attack_range = 3
 on_hit_effects = Array[ExtResource("1_loq7r")]([SubResource("Resource_88u2r")])
+magic_resist = 10
+water_resist = -25

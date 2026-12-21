@@ -61,6 +61,12 @@ func _add_node(node: MapNode) -> void:
 		glow.position = center
 		glow.play(&"default")
 		add_child(glow)
+		# The glow sheet itself only shimmers slightly, so pulse it clearly.
+		var pulse := glow.create_tween().set_loops()
+		pulse.tween_property(glow, "modulate", Color(1.6, 1.4, 1.0, 1.0), 0.45).set_trans(Tween.TRANS_SINE)
+		pulse.parallel().tween_property(glow, "scale", Vector2.ONE * PIXEL * 1.12, 0.45).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(glow, "modulate", Color(1, 1, 1, 0.35), 0.45).set_trans(Tween.TRANS_SINE)
+		pulse.parallel().tween_property(glow, "scale", Vector2.ONE * PIXEL, 0.45).set_trans(Tween.TRANS_SINE)
 	var button := TextureButton.new()
 	var file: String = TYPE_FILES.get(node.type, "node_fight")
 	button.texture_normal = _tex(file + ("_visited" if visited else ""))

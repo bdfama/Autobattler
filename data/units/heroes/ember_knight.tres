@@ -21,3 +21,5 @@ attack = 7
 ability_name = "Flame Slash"
 ability_mana = 50
 ability_effects = Array[ExtResource("1_ol552")]([SubResource("Resource_7mmhq")])
+crit_chance = 10
+armor = 15

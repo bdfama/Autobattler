@@ -27,6 +27,22 @@ enum Zone { FRONT, MIDDLE, BACK }
 ## Seconds per step when walking to a target.
 @export_range(0.1, 3.0, 0.1) var move_interval: float = 0.5
 
+@export_group("Combat stats")
+## Chance in percent that a basic attack is a critical hit (rules.crit_multiplier damage).
+@export_range(0, 100) var crit_chance: int = 5
+## Bonus in percent to damage from abilities and skills.
+@export_range(0, 200) var magic_power: int = 0
+## Damage resistance in percent against basic attacks and on-hit damage.
+@export_range(-50, 75) var armor: int = 0
+## Magic resistance in percent against abilities, skills and spells.
+@export_range(-50, 75) var magic_resist: int = 0
+## Elemental resistances in percent (negative = weakness). Units also resist their own
+## element by rules.own_element_resist.
+@export_range(-50, 75) var water_resist: int = 0
+@export_range(-50, 75) var nature_resist: int = 0
+@export_range(-50, 75) var fire_resist: int = 0
+@export_range(-50, 75) var shadow_resist: int = 0
+
 @export_group("Abilities")
 ## Effects applied to the target on every hit, e.g. ApplyStatus Burn 1.
 @export var on_hit_effects: Array[Effect] = []
@@ -50,6 +66,25 @@ func ability_text(level: int = 1) -> String:
 		if effect != null:
 			parts.append(effect.describe(level - 1))
 	return "%s (%d mana): %s." % [ability_name, ability_mana, ". ".join(parts)]
+
+
+## Resistance in percent against `against` (an element), including the own-element bonus.
+func resist_for(against: CardData.Element, own_bonus: int) -> int:
+	var value := 0
+	match against:
+		CardData.Element.WATER:
+			value = water_resist
+		CardData.Element.NATURE:
+			value = nature_resist
+		CardData.Element.FIRE:
+			value = fire_resist
+		CardData.Element.SHADOW:
+			value = shadow_resist
+		_:
+			return 0
+	if against == element:
+		value += own_bonus
+	return value
 
 
 static func class_name_of(value: UnitClass) -> String:

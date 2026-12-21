@@ -24,3 +24,4 @@ attack_range = 4
 ability_name = "Volley"
 ability_mana = 60
 ability_effects = Array[ExtResource("1_4jlxq")]([SubResource("Resource_f7f6p")])
+crit_chance = 15

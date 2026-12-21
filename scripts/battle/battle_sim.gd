@@ -32,6 +32,8 @@ var command_log: Array[Dictionary] = []
 
 var _events: Array[Dictionary] = []
 var _current_element: int = -1
+## True while an ability, skill or spell resolves: its damage is magic damage.
+var _magic: bool = false
 
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
@@ -177,6 +179,14 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.move_ticks = maxi(int(round(data.move_interval * TICKS_PER_SECOND)), 1)
 	unit.attack_range = data.attack_range
 	unit.on_hit_effects = data.on_hit_effects.duplicate()
+	unit.crit_chance = data.crit_chance
+	unit.magic_power = data.magic_power
+	unit.armor = data.armor
+	unit.magic_resist = data.magic_resist
+	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW]:
+		var resist := data.resist_for(element, rules.own_element_resist)
+		if resist != 0:
+			unit.resists[element] = resist
 	if data.has_ability():
 		unit.max_mana = data.ability_mana
 		unit.ability_name = data.ability_name
@@ -255,9 +265,11 @@ func play_spell(card: CardInstance) -> bool:
 	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level})
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id)})
 	_current_element = card.data.element
+	_magic = true
 	for effect in card.data.effects:
 		if effect != null:
 			effect.apply(self, commander, card.level - 1)
+	_magic = false
 	_current_element = -1
 	_check_end()
 	return true
@@ -319,7 +331,7 @@ func _overtime() -> void:
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_emit("attack", {"unit": unit.id, "target": foe.id})
 	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
-	deal_damage(unit, foe, unit.attack - (unit.item_attack if disarmed else 0))
+	deal_damage(unit, foe, unit.attack - (unit.item_attack if disarmed else 0), true)
 	if foe.is_alive() or foe.is_commander:
 		var effects := unit.on_hit_effects.duplicate()
 		if not disarmed:
@@ -349,9 +361,11 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		return
 	if not unit.ability_effects.is_empty():
 		_emit("ability", {"unit": unit.id, "name": unit.ability_name})
+		_magic = true
 		for effect in unit.ability_effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, unit.target)
+		_magic = false
 	for cast in unit.skill_casts:
 		if finished:
 			break
@@ -364,9 +378,11 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		_emit("skill", {"unit": unit.id, "name": cast["name"], "fx": cast["fx"], "combo": cast["combo"], "aoe": aoe,
 			"allies": allies, "target": unit.target.id if unit.target != null else ""})
 		_current_element = cast["element"]
+		_magic = true
 		for effect: Effect in cast["effects"]:
 			if effect != null:
 				effect.apply(self, unit, cast["level"] - 1, unit.target)
+		_magic = false
 		_current_element = -1
 	_check_end()
 
@@ -498,13 +514,25 @@ func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> Ba
 	return best
 
 
-func deal_damage(source: BattleUnit, target: BattleUnit, amount: int) -> void:
+## `basic_attack` hits can crit. Damage is magic while an ability, skill or spell resolves
+## (magic power vs magic resist), otherwise physical (armor). Elemental resists apply to both.
+func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_attack: bool = false) -> void:
 	if not target.is_alive():
 		return
 	var element: int = _current_element if _current_element >= 0 else source.element
 	var damage := float(amount + source.get_status(BattleUnit.Status.STRENGTH))
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= 0.75
+	var crit := false
+	if basic_attack and source.crit_chance > 0 and rng.randi_range(1, 100) <= source.crit_chance:
+		crit = true
+		damage *= rules.crit_multiplier
+	if _magic:
+		damage *= 1.0 + source.magic_power / 100.0
+		damage *= _resist_factor(target.magic_resist)
+	else:
+		damage *= _resist_factor(target.armor)
+	damage *= _resist_factor(target.resists.get(element, 0))
 	if source.team == Team.PLAYER:
 		for relic in relics:
 			for effect in relic.effects:
@@ -518,13 +546,17 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int) -> void:
 	var hp_loss := total - blocked
 	target.hp = maxi(target.hp - hp_loss, 0)
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
-		"hp": target.hp, "block": target.block, "element": element})
+		"hp": target.hp, "block": target.block, "element": element, "crit": crit})
 	var thorns := target.get_status(BattleUnit.Status.THORNS)
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
 		lose_hp(source, thorns, "Thorns")
 	if not target.is_alive():
 		_emit("died", {"unit": target.id})
 		_check_end()
+
+
+func _resist_factor(percent: int) -> float:
+	return 1.0 - clampi(percent, -50, rules.max_resist) / 100.0
 
 
 ## HP loss that ignores block (Burn, Poison, Thorns).

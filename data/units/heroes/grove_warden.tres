@@ -28,3 +28,5 @@ on_hit_effects = Array[ExtResource("1_o75c2")]([SubResource("Resource_5r8aj")])
 ability_name = "Bloom"
 ability_mana = 60
 ability_effects = Array[ExtResource("1_o75c2")]([SubResource("Resource_o75c2")])
+armor = 25
+magic_resist = 10

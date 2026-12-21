@@ -25,3 +25,4 @@ attack_range = 2
 ability_name = "Twin Shot"
 ability_mana = 50
 ability_effects = Array[ExtResource("1_iw772")]([SubResource("Resource_meafi")])
+crit_chance = 15

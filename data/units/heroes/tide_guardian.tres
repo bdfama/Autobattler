@@ -22,3 +22,5 @@ attack_interval = 1.2
 ability_name = "Tidal Shield"
 ability_mana = 50
 ability_effects = Array[ExtResource("1_gy480")]([SubResource("Resource_i642b")])
+armor = 25
+magic_resist = 15

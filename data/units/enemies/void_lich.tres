@@ -53,3 +53,6 @@ on_hit_effects = Array[ExtResource("1_0dwp3")]([SubResource("Resource_hqhlv")])
 ability_name = "Soul Drain"
 ability_mana = 60
 ability_effects = Array[ExtResource("1_0dwp3")]([SubResource("Resource_afv4d"), SubResource("Resource_yoqov"), SubResource("Resource_yijxn"), SubResource("Resource_a5opr")])
+magic_power = 20
+magic_resist = 30
+fire_resist = -25

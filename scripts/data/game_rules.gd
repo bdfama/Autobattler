@@ -56,6 +56,12 @@ extends Resource
 @export var mana_per_hit: int = 5
 ## Mana the elite leader needs before it curses you.
 @export var elite_curse_mana: int = 100
+## Damage factor of a critical hit.
+@export var crit_multiplier: float = 1.5
+## Every unit resists damage of its own element by this many percent.
+@export var own_element_resist: int = 20
+## Resistances are capped at this many percent.
+@export var max_resist: int = 75
 ## Enemies hitting you directly deal this part of their attack (0.25 = 25%).
 @export var player_damage_factor: float = 0.25
 ## After this many seconds every enemy also chips the player each second.

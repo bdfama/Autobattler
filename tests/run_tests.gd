@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_test_no_heroes_hits_player()
 	_test_energy_regen()
 	_test_spells_and_relics()
+	_test_combat_stats()
 	_test_deterministic()
 	_test_every_encounter_ends()
 	_balance_report()
@@ -127,6 +128,8 @@ func _test_curses() -> void:
 	check(card("cursed_blade").build_description() == "When drawn: Deal 6 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
 	sim.start()
+	for u in sim.units:
+		_clear_defenses(u)
 	sim.trigger_curse(CardInstance.new(card("cursed_blade")))
 	check(sim.units[0].hp == sim.units[0].max_hp - 6 and sim.units[1].hp == sim.units[1].max_hp - 6, "cursed blade hits every hero for 6")
 	check(sim.commander.hp == 50, "cursed blade does not hit the player")
@@ -187,6 +190,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 	check(knight.item_attack > 0, "items add item attack")
 	knight.change_status(BattleUnit.Status.DISARM, 3)
 	var foe := disarm_sim.units[1]
+	_clear_defenses(foe)
 	var before := foe.hp
 	disarm_sim.deal_damage(knight, foe, knight.attack - knight.item_attack)
 	check(before - foe.hp == knight.attack - knight.item_attack, "disarmed heroes hit without their item attack")
@@ -283,6 +287,39 @@ func _test_no_heroes_hits_player() -> void:
 	check(sim.commander.hp < 50, "enemies hit the player when there are no heroes")
 
 
+func _clear_defenses(unit: BattleUnit) -> void:
+	unit.armor = 0
+	unit.magic_resist = 0
+	unit.resists.clear()
+
+
+func _test_combat_stats() -> void:
+	var sim := _sim([_hero("flame_mage", Vector2i(3, 8))], "slimes")
+	sim.start()
+	var mage := sim.units[0]
+	var slime := sim.units[1]
+	check(slime.resists.get(CardData.Element.WATER, 0) == lib.rules.own_element_resist, "units resist their own element")
+	check(slime.resists.get(CardData.Element.FIRE, 0) == -25, "slimes are weak to fire")
+	# Physical: armor and element. Slime armor 0, fire weakness 25% -> 10 * 1.25.
+	var before := slime.hp
+	mage.crit_chance = 0
+	sim.deal_damage(mage, slime, 10)
+	check(before - slime.hp == 13, "fire weakness adds 25%%: %d" % (before - slime.hp))
+	# Magic: magic power 30% and magic resist 20%: 10 * 1.3 * 0.8 * 1.25 = 13.
+	before = slime.hp
+	sim._magic = true
+	sim.deal_damage(mage, slime, 10)
+	sim._magic = false
+	check(before - slime.hp == 13, "magic power vs magic resist: %d" % (before - slime.hp))
+	# Crits on basic attacks only.
+	_clear_defenses(slime)
+	mage.crit_chance = 100
+	slime.hp = slime.max_hp
+	before = slime.hp
+	sim.deal_damage(mage, slime, 10, true)
+	check(before - slime.hp == int(round(10 * lib.rules.crit_multiplier)), "a crit deals crit_multiplier damage")
+
+
 func _test_spells_and_relics() -> void:
 	var sim := _sim([], "slimes")
 	sim.start()
@@ -293,6 +330,8 @@ func _test_spells_and_relics() -> void:
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
+	for u in fire_sim.units:
+		_clear_defenses(u)
 	fire_sim.play_spell(fireball)
 	var lost := 0
 	for u in fire_sim.units:

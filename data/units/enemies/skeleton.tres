@@ -20,3 +20,5 @@ attack_interval = 1.1
 ability_name = "Rusting Grip"
 ability_mana = 60
 ability_effects = Array[ExtResource("1_jvovx")]([SubResource("Resource_gd23b")])
+armor = 10
+nature_resist = -25

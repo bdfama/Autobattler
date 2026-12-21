@@ -447,7 +447,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				if token != null:
 					token.flash()
 			"damage":
-				_on_hp_change(event["target"], event["hp"], -event["amount"], Color("ff6b6b"))
+				_on_hp_change(event["target"], event["hp"], -event["amount"],
+					Color("ffd23f") if event.get("crit", false) else Color("ff6b6b"))
 				var hit_token: UnitToken = _tokens.get(event["target"])
 				if hit_token != null:
 					hit_token.play_hit()

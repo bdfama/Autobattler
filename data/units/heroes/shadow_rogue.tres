@@ -28,3 +28,4 @@ on_hit_effects = Array[ExtResource("1_bxxd5")]([SubResource("Resource_7vy1x")])
 ability_name = "Backstab"
 ability_mana = 50
 ability_effects = Array[ExtResource("1_bxxd5")]([SubResource("Resource_rkhw8")])
+crit_chance = 25

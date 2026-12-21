@@ -24,3 +24,5 @@ attack_range = 3
 ability_name = "Chain Lightning"
 ability_mana = 70
 ability_effects = Array[ExtResource("1_sfeef")]([SubResource("Resource_8kre4")])
+magic_power = 25
+magic_resist = 10

@@ -37,3 +37,6 @@ attack_range = 2
 ability_name = "Crushing Wave"
 ability_mana = 50
 ability_effects = Array[ExtResource("1_lj6ox")]([SubResource("Resource_e34tj"), SubResource("Resource_kod6k"), SubResource("Resource_d1t7j")])
+armor = 15
+magic_resist = 20
+nature_resist = -25

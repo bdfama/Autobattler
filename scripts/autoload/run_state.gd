@@ -3,7 +3,8 @@ extends Node
 
 signal changed
 
-const MAX_NODES_PER_FLOOR := 4
+const LANES := 5 ## Map columns.
+const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
 
 var active: bool = false
 var rules: GameRules
@@ -158,48 +159,124 @@ func energy_per_fight() -> int:
 
 # ---------------------------------------------------------------- map
 
+## The map has LANES columns. Paths only go straight up or to a neighbouring lane, and at
+## most MAX_CROSSINGS pairs of paths cross on the whole map, so routes stay easy to read.
 func _generate_map() -> void:
 	map.clear()
 	visited.clear()
 	_used_bosses.clear()
-	var floors: Array = []
 	var floor_count := act_floors()
-	for f in floor_count:
-		var count := rng.randi_range(2, MAX_NODES_PER_FLOOR)
+	var lanes_per_floor: Array = [] ## Array of sorted lane lists
+	var edges: Array = [] ## per floor gap: Array of [from_lane, to_lane]
+	var crossings := 0
+	var start: Array[int] = []
+	for lane in LANES:
+		start.append(lane)
+	_shuffle(start)
+	var first: Array[int] = start.slice(0, rng.randi_range(3, 4))
+	first.sort()
+	lanes_per_floor.append(first)
+	for f in range(1, floor_count):
+		var below: Array[int] = lanes_per_floor[f - 1]
+		var gap: Array = []
+		var above: Array[int] = []
 		if f >= rules.map_floors - 1:
-			count = 1
-		var row: Array[MapNode] = []
-		for i in count:
+			# Boss floors: one node in the middle that every path leads to.
+			above = [LANES / 2]
+			for lane in below:
+				gap.append([lane, LANES / 2])
+		else:
+			# Each node goes up straight or to a neighbouring lane.
+			for lane in below:
+				var options: Array[int] = [lane, lane, lane]
+				if lane > 0:
+					options.append(lane - 1)
+				if lane < LANES - 1:
+					options.append(lane + 1)
+				var target: int = options[rng.randi_range(0, options.size() - 1)]
+				if _crosses(gap, lane, target):
+					if crossings >= MAX_CROSSINGS or rng.randf() < 0.7:
+						target = lane
+						if _crosses(gap, lane, target):
+							target = _uncrossed_target(gap, lane)
+					else:
+						crossings += 1
+				gap.append([lane, target])
+				if not above.has(target):
+					above.append(target)
+			# 3 or 4 nodes per floor: split paths into free neighbouring lanes.
+			var wanted := rng.randi_range(3, 4)
+			var tries := 0
+			while above.size() < wanted and tries < 30:
+				tries += 1
+				var from: int = below[rng.randi_range(0, below.size() - 1)]
+				var side := from + (1 if rng.randf() < 0.5 else -1)
+				if side < 0 or side >= LANES or above.has(side) or _crosses(gap, from, side):
+					continue
+				gap.append([from, side])
+				above.append(side)
+			# Some extra branches to neighbouring nodes, without crossings.
+			for lane in below:
+				for side: int in [lane - 1, lane + 1]:
+					if above.has(side) and rng.randf() < 0.4 and not _has_edge(gap, lane, side) and not _crosses(gap, lane, side):
+						gap.append([lane, side])
+			above.sort()
+		lanes_per_floor.append(above)
+		edges.append(gap)
+	# Build the nodes.
+	var by_lane: Array = [] ## floor -> {lane: MapNode}
+	for f in floor_count:
+		var row := {}
+		for lane: int in lanes_per_floor[f]:
 			var node := MapNode.new()
 			node.index = map.size()
 			node.floor_index = f
-			node.x = (i + 0.5) / count
+			node.x = (lane + 0.5) / LANES
 			node.type = _node_type_for_floor(f)
 			if node.is_battle():
 				node.encounter = _pick_encounter(node.type, floor_offset + f + 1)
 			map.append(node)
-			row.append(node)
-		floors.append(row)
-	# Connect each node to the closest node(s) above it, and make sure every node is reachable.
-	for f in floor_count - 1:
-		var here: Array[MapNode] = floors[f]
-		var above: Array[MapNode] = floors[f + 1]
-		for node in here:
-			var sorted := above.duplicate()
-			sorted.sort_custom(func(a: MapNode, b: MapNode) -> bool: return absf(a.x - node.x) < absf(b.x - node.x))
-			node.next.append(sorted[0].index)
-			if sorted.size() > 1 and rng.randf() < 0.5:
-				node.next.append(sorted[1].index)
-		for target in above:
-			var reached := false
-			for node in here:
-				reached = reached or node.next.has(target.index)
-			if not reached:
-				var closest := here[0]
-				for node in here:
-					if absf(node.x - target.x) < absf(closest.x - target.x):
-						closest = node
-				closest.next.append(target.index)
+			row[lane] = node
+		by_lane.append(row)
+	for f in edges.size():
+		for edge: Array in edges[f]:
+			var from: MapNode = by_lane[f][edge[0]]
+			var to: MapNode = by_lane[f + 1][edge[1]]
+			if not from.next.has(to.index):
+				from.next.append(to.index)
+
+
+func _shuffle(values: Array[int]) -> void:
+	for i in range(values.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := values[i]
+		values[i] = values[j]
+		values[j] = tmp
+
+
+func _has_edge(gap: Array, from: int, to: int) -> bool:
+	for edge: Array in gap:
+		if edge[0] == from and edge[1] == to:
+			return true
+	return false
+
+
+## True if a path from lane `from` up to lane `to` would cross a path already in `gap`.
+static func _crosses(gap: Array, from: int, to: int) -> bool:
+	for edge: Array in gap:
+		var a: int = edge[0]
+		var b: int = edge[1]
+		if (a < from and b > to) or (a > from and b < to):
+			return true
+	return false
+
+
+## A neighbouring (or straight) lane that crosses nothing; straight up as a last resort.
+func _uncrossed_target(gap: Array, from: int) -> int:
+	for target: int in [from, from - 1, from + 1]:
+		if target >= 0 and target < LANES and not _crosses(gap, from, target):
+			return target
+	return from
 
 
 func _node_type_for_floor(f: int) -> MapNode.Type:
