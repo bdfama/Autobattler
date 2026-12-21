@@ -16,6 +16,11 @@ var interactive: bool = true
 var compact: bool = false
 ## When set, the card can be dragged onto the board.
 var draggable: bool = false
+## Grayed out (e.g. not enough energy). Hover keeps it gray.
+var dimmed: bool = false:
+	set(value):
+		dimmed = value
+		_apply_tint(false)
 
 
 func setup(p_card: CardData, p_level: int = 1, p_interactive: bool = true, p_compact: bool = false) -> CardView:
@@ -141,11 +146,16 @@ func _label(text: String, size: int, color: Color) -> Label:
 
 
 func _hover_on() -> void:
-	modulate = Color(1.15, 1.15, 1.15)
+	_apply_tint(true)
 
 
 func _hover_off() -> void:
-	modulate = Color.WHITE
+	_apply_tint(false)
+
+
+func _apply_tint(hovered: bool) -> void:
+	var base := Color(0.55, 0.55, 0.55) if dimmed else Color.WHITE
+	modulate = base * (Color(1.15, 1.15, 1.15) if hovered else Color.WHITE)
 
 
 func _gui_input(event: InputEvent) -> void:

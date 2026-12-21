@@ -42,7 +42,7 @@ func _build() -> void:
 		var count := deck.count(card)
 		var limit := rules.max_spell_copies if card.kind == CardData.Kind.SPELL else 1
 		if count >= limit:
-			view.modulate = Color(0.5, 0.5, 0.5)
+			view.dimmed = true
 		view.tooltip_text += "\nIn deck: %d/%d" % [count, limit]
 		view.pressed.connect(_add.bind(card))
 		grid.add_child(view)

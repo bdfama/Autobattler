@@ -189,9 +189,7 @@ func _refresh_hand() -> void:
 	for card in hand:
 		var view := CardView.new().setup_instance(card, true, true)
 		view.draggable = phase == Phase.PREP and card.data.kind != CardData.Kind.SPELL
-		var playable := card.get_cost() <= energy and _is_playable_now(card)
-		if not playable:
-			view.modulate = Color(0.6, 0.6, 0.6)
+		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
 		view.pressed.connect(_on_card_clicked.bind(card))
 		_hand_row.add_child(view)
 	_energy_label.text = "Energy %d" % energy
@@ -205,6 +203,15 @@ func _is_playable_now(card: CardInstance) -> bool:
 
 
 func _on_card_clicked(card: CardInstance) -> void:
+	if card.get_cost() > energy and phase != Phase.DONE:
+		_write("[color=#ff8a8a]Not enough energy for %s (costs %d, you have %d).[/color]" % [card.data.display_name, card.get_cost(), energy])
+		return
+	if phase == Phase.PREP and card.data.kind == CardData.Kind.SPELL:
+		_write("[color=#aab6d6]Spells are cast during the fight. Press Start battle first.[/color]")
+		return
+	if phase == Phase.FIGHT and card.data.kind != CardData.Kind.SPELL:
+		_write("[color=#aab6d6]Heroes and items can only be played before the fight.[/color]")
+		return
 	if phase == Phase.PREP and card.data.kind == CardData.Kind.HERO:
 		auto_place(card)
 	elif phase == Phase.FIGHT and card.data.kind == CardData.Kind.SPELL:

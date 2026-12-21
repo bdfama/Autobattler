@@ -38,11 +38,15 @@ func _build() -> void:
 		var card := _offers[i]
 		var slot := VBoxContainer.new()
 		var level := RunState.level_after_acquire(card)
-		slot.add_child(CardView.new().setup(card, mini(level, RunState.rules.max_level), false))
 		var price := card.get_shop_price()
+		var can_buy := not _sold.has(i) and RunState.gold >= price and RunState.can_acquire(card)
+		var view := CardView.new().setup(card, mini(level, RunState.rules.max_level), true)
+		view.dimmed = not can_buy
+		view.pressed.connect(_buy.bind(i))
+		slot.add_child(view)
 		var text := "Sold" if _sold.has(i) else ("Max level" if not RunState.can_acquire(card) else "Buy %dg%s" % [price, "" if level == 1 else " → Lv%d" % level])
 		var buy := UiKit.button(text, _buy.bind(i), 192)
-		buy.disabled = _sold.has(i) or RunState.gold < price or not RunState.can_acquire(card)
+		buy.disabled = not can_buy
 		slot.add_child(buy)
 		row.add_child(slot)
 	var services := HBoxContainer.new()
@@ -61,6 +65,8 @@ func _build() -> void:
 
 
 func _buy(index: int) -> void:
+	if _sold.has(index) or not RunState.can_acquire(_offers[index]):
+		return
 	if RunState.spend_gold(_offers[index].get_shop_price()):
 		_message = RunState.acquire(_offers[index])
 		_sold[index] = true
