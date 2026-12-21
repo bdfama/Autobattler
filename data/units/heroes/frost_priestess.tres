@@ -2,11 +2,12 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_qlv48"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_036ne"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_ceyy3"]
+[ext_resource type="Texture2D" path="res://art/units/cleric/south-east.png" id="2_ceyy3"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_yb0xn"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_ceyy3"]
 
 [sub_resource type="Resource" id="Resource_sqhbw"]
-script = ExtResource("2_ceyy3")
+script = ExtResource("2_yb0xn")
 target = 2
 
 [sub_resource type="Resource" id="Resource_th2kp"]
@@ -28,6 +29,7 @@ display_name = "Frost Priestess"
 element = 1
 unit_class = 3
 preferred_zone = 2
+art = ExtResource("2_ceyy3")
 max_hp = 40
 attack_interval = 1.4
 attack_range = 3
