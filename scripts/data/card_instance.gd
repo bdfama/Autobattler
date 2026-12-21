@@ -11,6 +11,8 @@ var level: int = 1
 var uses_left: int = -1
 ## For heroes on the board: attached item instances.
 var items: Array[CardInstance] = []
+## Perks picked on level-ups (heroes and items).
+var perks: Array[PerkData] = []
 
 
 func _init(p_data: CardData = null, p_level: int = 1) -> void:
@@ -31,7 +33,23 @@ func get_display_name() -> String:
 
 
 func get_description() -> String:
-	return data.build_description(level)
+	return data.build_description(level) + perk_text()
+
+
+## "\nPerk: ..." lines for every picked perk, or "".
+func perk_text() -> String:
+	var text := ""
+	for perk in perks:
+		text += "\n%s: %s" % [perk.display_name, perk.build_description()]
+	return text
+
+
+## Sum of a run bonus field (gold_per_win, draw_bonus, energy_bonus) over the perks.
+func perk_bonus(field: StringName) -> int:
+	var total := 0
+	for perk in perks:
+		total += int(perk.get(field))
+	return total
 
 
 func item_slots() -> int:

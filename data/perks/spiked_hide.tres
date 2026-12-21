@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_2f1me"]
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="2_5mqdd"]
+
+[resource]
+script = ExtResource("2_5mqdd")
+id = &"spiked_hide"
+display_name = "Spiked Hide"
+start_status_stacks = 3

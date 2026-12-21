@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_content_loads()
 	_test_default_deck()
 	_test_classes()
+	_test_perks()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -93,6 +94,23 @@ func _test_classes() -> void:
 	for effect in mage.passive.effects:
 		energy += effect.energy_bonus()
 	check(energy == 1, "mage passive gives +1 energy")
+
+
+func _test_perks() -> void:
+	check(lib.perks.size() >= 9, "perks load: %d" % lib.perks.size())
+	for perk: PerkData in lib.perks.values():
+		check(perk.build_description().length() > 3, "perk %s has text" % perk.id)
+	var archer := CardInstance.new(card("thorn_archer"), 2)
+	archer.perks.append(lib.perks[&"toughness"])
+	archer.perks.append(lib.perks[&"spiked_hide"])
+	var sim := _sim([{"card": archer, "cell": Vector2i(3, 9)}], "slimes")
+	var unit := sim.units[0]
+	var base := int(round(40 * lib.rules.level_multiplier(2)))
+	check(unit.max_hp == int(round(base * 1.25)), "toughness gives +25%% HP: %d" % unit.max_hp)
+	check(unit.get_status(BattleUnit.Status.THORNS) == 3, "spiked hide gives 3 thorns")
+	var sword := CardInstance.new(card("iron_sword"), 2)
+	sword.perks.append(lib.perks[&"treasure_hunter"])
+	check(sword.perk_bonus(&"gold_per_win") == 8, "treasure hunter adds gold per win")
 
 
 func _test_descriptions() -> void:

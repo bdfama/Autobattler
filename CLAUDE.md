@@ -17,6 +17,7 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - Board 7 wide x 10 rows: rows 0-4 enemies, rows 5-9 player (5-6 front, 7 middle, 8-9 back). Heroes in their preferred zone get `GameRules.zone_bonus`.
 - Each fight: draw a hand (5, +1 every 3 floors, + relics), 3 energy at the start plus +1 every `energy_regen_seconds` (5) during the fight, max `max_energy`. Prep: drag hero cards onto the board and items onto heroes. Then Start: auto battle; click spells to cast them.
 - Heroes stay on the board between fights. Getting another copy levels a hero/item up (max Lv4); a leveled hero leaves the board and must be played again. Item slots = hero level.
+- Level-up perks: on every level-up the player picks 1 of 3 `PerkData` (`LevelUpPicker` overlay; options rolled with the run RNG). Perks give unit stats, start statuses, on-hit effects, or run bonuses (gold per win, draw, energy).
 - Spells have uses per run (`max_uses`); the last use removes the card from the deck.
 - Player HP: with no heroes left, enemies hit the player (`player_damage_factor`). HP 0 ends the run. Retreat ends a fight without reward. You can win with spells only.
 - Relics: passive team bonuses (`RelicEffect` subclasses). Map: branching routes, fight nodes show their main element.
@@ -34,12 +35,13 @@ Roguelite deckbuilder autobattler. The player builds a deck before a run, buys, 
 - Effects: `DamageEffect`, `BlockEffect`, `HealEffect`, `ApplyStatusEffect` (Burn, Poison, Regen, Strength, Weak, Thorns), `DrawCardsEffect`, `GainEnergyEffect`. `per_level` is the bonus per level.
 - New encounter: `EncounterData` in `data/encounters` with slots (unit, level, cell in rows 0-4), kind, `min_floor`.
 - New class: `PlayerClassData` in `data/classes` (max_hp, starting_gold, starting_deck of 20, passive RelicData with RelicEffects).
+- New perk: `PerkData` in `data/perks` (for heroes and/or items, stackable, unit stats, start status, on-hit effects, gold/draw/energy bonus).
 - New relic: `RelicData` in `data/relics` with `RelicEffect`s (draw, energy, element damage, class stats, start status).
 - Locked card: untick `unlocked_by_default`, set `unlock_cost_gems`.
 
 ## Folder layout
 ```
-data/      cards/, units/, encounters/, relics/, classes/, rules.tres
+data/      cards/, units/, encounters/, relics/, classes/, perks/, rules.tres
 art/       exported sprites
 scenes/    screens/, ui/, main.tscn
 scripts/   autoload/, data/, battle/, screens/, ui/, dev/

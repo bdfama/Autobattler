@@ -16,6 +16,7 @@ func reload() -> void:
 	library.load_all()
 	print("CardDB: %d cards, %d units, %d encounters, %d relics, %d classes" % [
 		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size(), library.classes.size()])
+	print("CardDB: %d perks" % library.perks.size())
 
 
 func get_card(id: StringName) -> CardData:
@@ -56,6 +57,16 @@ func get_class_data(id: StringName) -> PlayerClassData:
 	if found == null and not library.classes.is_empty():
 		found = all_classes()[0]
 	return found
+
+
+## Perks that can be offered when a card of this kind levels up, sorted by id.
+func perks_for(kind: CardData.Kind) -> Array[PerkData]:
+	var list: Array[PerkData] = []
+	for perk: PerkData in library.perks.values():
+		if perk.fits(kind):
+			list.append(perk)
+	list.sort_custom(func(a: PerkData, b: PerkData) -> bool: return String(a.id) < String(b.id))
+	return list
 
 
 func all_relics() -> Array[RelicData]:

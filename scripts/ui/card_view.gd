@@ -50,6 +50,8 @@ func _build() -> void:
 	var element_color := UiKit.element_color(card_data.element)
 	add_theme_stylebox_override("panel", UiKit.card_style(card_data.kind, 3 if compact else 4))
 	tooltip_text = "%s\n%s" % [card_data.display_name, card_data.build_description(level)]
+	if instance != null:
+		tooltip_text += instance.perk_text()
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2 if compact else 4)
@@ -124,6 +126,19 @@ func _kind_line() -> String:
 
 
 func _body_text() -> String:
+	return _base_body_text() + _perk_names()
+
+
+func _perk_names() -> String:
+	if instance == null or instance.perks.is_empty():
+		return ""
+	var names: PackedStringArray = []
+	for perk in instance.perks:
+		names.append(perk.display_name)
+	return "\n+ " + ", ".join(names)
+
+
+func _base_body_text() -> String:
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
 		var u := card_data.unit
 		var mult := 1.0

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_rmr8k"]
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="2_7b5hp"]
+
+[resource]
+script = ExtResource("2_7b5hp")
+id = &"sharpened"
+display_name = "Sharpened"
+attack_percent = 20

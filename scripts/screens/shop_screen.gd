@@ -71,6 +71,7 @@ func _buy(index: int) -> void:
 		_message = RunState.acquire(_offers[index])
 		_sold[index] = true
 		_build()
+		LevelUpPicker.open_if_pending(self, _build)
 
 
 func _buy_relic() -> void:

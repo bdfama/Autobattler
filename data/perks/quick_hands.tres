@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_1ycnw"]
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="2_gpalh"]
+
+[resource]
+script = ExtResource("2_gpalh")
+id = &"quick_hands"
+display_name = "Quick Hands"
+attack_speed_percent = 20

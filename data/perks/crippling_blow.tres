@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_r6kiu"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_o2xtv"]
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="3_vjpuy"]
+
+[sub_resource type="Resource" id="Resource_2ikws"]
+script = ExtResource("2_o2xtv")
+status = 4
+stacks = 1
+per_level = 0
+
+[resource]
+script = ExtResource("3_vjpuy")
+id = &"crippling_blow"
+display_name = "Crippling Blow"
+stackable = false
+on_hit_effects = Array[ExtResource("1_r6kiu")]([SubResource("Resource_2ikws")])

@@ -72,6 +72,7 @@ func _pick_card(card: CardData) -> void:
 	_message = RunState.acquire(card)
 	_card_done = true
 	_build()
+	LevelUpPicker.open_if_pending(self, _build)
 
 
 func _pick_relic(relic: RelicData) -> void:

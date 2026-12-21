@@ -16,6 +16,9 @@ var board: Dictionary = {}
 var relics: Array[RelicData] = []
 ## The character the player chose for this run ("you").
 var player_class: PlayerClassData
+## Cards that leveled up and still wait for the player to pick a perk.
+## Each entry: {"card": CardInstance, "options": Array[PerkData]}.
+var pending_level_ups: Array[Dictionary] = []
 var map: Array[MapNode] = []
 var current_node: int = -1
 var last_gold_reward: int = 0
@@ -37,6 +40,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	deck.clear()
 	board.clear()
 	relics.clear()
+	pending_level_ups.clear()
 	for card in SaveManager.get_deck(player_class):
 		_add_or_merge(card)
 	current_node = -1
@@ -62,7 +66,7 @@ func bonuses() -> Array[RelicData]:
 
 
 func hand_size() -> int:
-	var size := rules.hand_size(floor_number() - 1)
+	var size := rules.hand_size(floor_number() - 1) + perk_bonus(&"draw_bonus")
 	for relic in bonuses():
 		for effect in relic.effects:
 			if effect != null:
@@ -71,7 +75,7 @@ func hand_size() -> int:
 
 
 func energy_per_fight() -> int:
-	var energy := rules.energy_per_round
+	var energy := rules.energy_per_round + perk_bonus(&"energy_bonus")
 	for relic in bonuses():
 		for effect in relic.effects:
 			if effect != null:
@@ -197,7 +201,7 @@ func finish_battle(winner: String, player_hp: int) -> String:
 		changed.emit()
 		return "map"
 	var encounter := current_encounter()
-	last_gold_reward = rng.randi_range(encounter.gold_min, encounter.gold_max)
+	last_gold_reward = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
 	gold += last_gold_reward
 	if map[current_node].type == MapNode.Type.BOSS:
 		end_run(true)
@@ -325,6 +329,7 @@ func _add_or_merge(data: CardData) -> String:
 			if existing.level >= rules.max_level:
 				return "%s is already max level." % data.display_name
 			existing.level += 1
+			_queue_level_up(existing)
 			if is_on_board(existing):
 				# A leveled hero leaves the board and has to be played (paid) again.
 				board.erase(hero_cell(existing))
@@ -332,6 +337,56 @@ func _add_or_merge(data: CardData) -> String:
 			return "%s reached level %d!" % [data.display_name, existing.level]
 	deck.append(CardInstance.new(data))
 	return "%s added to your deck." % data.display_name
+
+
+# ---------------------------------------------------------------- level-up perks
+
+const PERK_CHOICES := 3
+
+
+func _queue_level_up(card: CardInstance) -> void:
+	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
+		return p.stackable or not card.perks.has(p))
+	var options: Array[PerkData] = []
+	while options.size() < PERK_CHOICES and not pool.is_empty():
+		options.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	if not options.is_empty():
+		pending_level_ups.append({"card": card, "options": options})
+
+
+func has_pending_level_up() -> bool:
+	return not pending_level_ups.is_empty()
+
+
+## Pick option `index` for the oldest pending level-up.
+func choose_perk(index: int) -> PerkData:
+	if pending_level_ups.is_empty():
+		return null
+	var entry: Dictionary = pending_level_ups.pop_front()
+	var options: Array[PerkData] = entry["options"]
+	var perk := options[clampi(index, 0, options.size() - 1)]
+	(entry["card"] as CardInstance).perks.append(perk)
+	changed.emit()
+	return perk
+
+
+## Every card instance in the run (deck plus items attached to heroes), once.
+func all_instances() -> Array[CardInstance]:
+	var list: Array[CardInstance] = []
+	for card in deck:
+		if not list.has(card):
+			list.append(card)
+		for item in card.items:
+			if not list.has(item):
+				list.append(item)
+	return list
+
+
+func perk_bonus(field: StringName) -> int:
+	var total := 0
+	for card in all_instances():
+		total += card.perk_bonus(field)
+	return total
 
 
 func find_instance(data: CardData) -> CardInstance:

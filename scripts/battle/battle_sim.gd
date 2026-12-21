@@ -48,6 +48,10 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		unit.card = card
 		for item in card.items:
 			_apply_item(unit, item)
+			for perk in item.perks:
+				perk.apply_to_unit(unit)
+		for perk in card.perks:
+			perk.apply_to_unit(unit)
 		if _zone_of(unit.cell) == card.data.unit.preferred_zone:
 			unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
 		for relic in relics:

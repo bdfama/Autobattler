@@ -10,6 +10,7 @@ var units: Dictionary = {} ## StringName -> UnitData (heroes and enemies)
 var encounters: Dictionary = {} ## StringName -> EncounterData
 var relics: Dictionary = {} ## StringName -> RelicData
 var classes: Dictionary = {} ## StringName -> PlayerClassData
+var perks: Dictionary = {} ## StringName -> PerkData
 var rules: GameRules
 
 
@@ -19,6 +20,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	encounters = _load_folder(root.path_join("encounters"))
 	relics = _load_folder(root.path_join("relics"))
 	classes = _load_folder(root.path_join("classes"))
+	perks = _load_folder(root.path_join("perks"))
 	var rules_path := root.path_join("rules.tres")
 	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()
 
