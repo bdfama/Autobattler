@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_j8nq8"]
+[ext_resource type="Resource" path="res://data/enemies/slime.tres" id="2_v1xas"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="3_bvmom"]
+
+[resource]
+script = ExtResource("3_bvmom")
+id = &"slimes"
+enemies = Array[ExtResource("1_j8nq8")]([ExtResource("2_v1xas"), ExtResource("2_v1xas")])

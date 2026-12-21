@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_6sv6c"]
+[ext_resource type="Script" path="res://scripts/data/effects/draw_cards_effect.gd" id="2_r6ice"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_sq7dq"]
+
+[sub_resource type="Resource" id="Resource_fp07j"]
+script = ExtResource("2_r6ice")
+target = 3
+
+[resource]
+script = ExtResource("3_sq7dq")
+id = &"second_wind"
+display_name = "Second Wind"
+rarity = 2
+cost = 0
+effects = Array[ExtResource("1_6sv6c")]([SubResource("Resource_fp07j")])

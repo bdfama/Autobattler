@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_36oiv"]
+[ext_resource type="Resource" path="res://data/enemies/goblin.tres" id="2_aiiyg"]
+[ext_resource type="Resource" path="res://data/enemies/fire_imp.tres" id="3_j8r43"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_n3x4m"]
+
+[resource]
+script = ExtResource("4_n3x4m")
+id = &"ambush"
+kind = 1
+enemies = Array[ExtResource("1_36oiv")]([ExtResource("2_aiiyg"), ExtResource("2_aiiyg"), ExtResource("3_j8r43")])
+gold_min = 35
+gold_max = 50

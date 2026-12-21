@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_qqjcs"]
+[ext_resource type="Resource" path="res://data/enemies/shade_knight.tres" id="2_tww4q"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="3_wft6n"]
+
+[resource]
+script = ExtResource("3_wft6n")
+id = &"shade_knight"
+kind = 2
+enemies = Array[ExtResource("1_qqjcs")]([ExtResource("2_tww4q")])
+gold_min = 0
+gold_max = 0

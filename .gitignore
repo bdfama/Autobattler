@@ -17,7 +17,8 @@ export_credentials.cfg
 .env
 dev_chat_secrets.cfg
 
-# DevChat feedback screenshots (inbox text stays tracked)
+# DevChat inbox lives only on the dev machine; Claude reads it there
+feedback/inbox.jsonl
 feedback/screenshots/
 
 # Mono / C# (not used, but harmless)

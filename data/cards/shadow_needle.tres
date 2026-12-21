@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_wwaq5"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_uo54a"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_h33ea"]
+
+[sub_resource type="Resource" id="Resource_wag75"]
+script = ExtResource("2_uo54a")
+status = 1
+stacks = 3
+
+[resource]
+script = ExtResource("3_h33ea")
+id = &"shadow_needle"
+display_name = "Shadow Needle"
+element = 4
+cost = 0
+effects = Array[ExtResource("1_wwaq5")]([SubResource("Resource_wag75")])

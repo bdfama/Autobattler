@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_action.gd" id="1_tsokr"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="2_nm75t"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="3_mdrv5"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="4_h0avr"]
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="5_xt3vt"]
+
+[sub_resource type="Resource" id="Resource_xaki2"]
+script = ExtResource("3_mdrv5")
+amount = 8
+
+[sub_resource type="Resource" id="Resource_0vjk1"]
+script = ExtResource("1_tsokr")
+display_name = "Stab"
+effects = Array[ExtResource("2_nm75t")]([SubResource("Resource_xaki2")])
+
+[sub_resource type="Resource" id="Resource_sco4a"]
+script = ExtResource("3_mdrv5")
+amount = 8
+
+[sub_resource type="Resource" id="Resource_bnf36"]
+script = ExtResource("1_tsokr")
+display_name = "Stab"
+effects = Array[ExtResource("2_nm75t")]([SubResource("Resource_sco4a")])
+
+[sub_resource type="Resource" id="Resource_7ueuy"]
+script = ExtResource("4_h0avr")
+status = 3
+stacks = 1
+target = 3
+
+[sub_resource type="Resource" id="Resource_5j5ks"]
+script = ExtResource("1_tsokr")
+display_name = "Rally"
+effects = Array[ExtResource("2_nm75t")]([SubResource("Resource_7ueuy")])
+
+[resource]
+script = ExtResource("5_xt3vt")
+id = &"goblin"
+display_name = "Goblin"
+element = 2
+max_hp = 30
+actions = Array[ExtResource("1_tsokr")]([SubResource("Resource_0vjk1"), SubResource("Resource_bnf36"), SubResource("Resource_5j5ks")])

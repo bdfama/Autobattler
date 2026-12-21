@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_3gcyw"]
+[ext_resource type="Resource" path="res://data/enemies/fire_imp.tres" id="2_ow7mx"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="3_2mmsu"]
+
+[resource]
+script = ExtResource("3_2mmsu")
+id = &"imp_pack"
+enemies = Array[ExtResource("1_3gcyw")]([ExtResource("2_ow7mx"), ExtResource("2_ow7mx")])
