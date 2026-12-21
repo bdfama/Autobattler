@@ -21,7 +21,7 @@ const TYPE_FILES := {
 	MapNode.Type.REST: "node_rest",
 	MapNode.Type.TREASURE: "node_treasure",
 	MapNode.Type.BOSS: "node_boss",
-	MapNode.Type.WELL: "node_rest", ## No well icon yet: the rest icon tinted blue.
+	MapNode.Type.WELL: "node_well",
 }
 
 var _positions: Dictionary = {} ## node index -> center position
@@ -71,8 +71,6 @@ func _add_node(node: MapNode) -> void:
 	button.size = Vector2(icon_size, icon_size)
 	button.position = center - button.size / 2.0
 	button.disabled = not available
-	if node.type == MapNode.Type.WELL:
-		button.self_modulate = Color(0.6, 0.85, 1.3)
 	if not available and not visited:
 		# Upcoming nodes stay in color so you can plan, just a bit darker.
 		button.texture_disabled = button.texture_normal
