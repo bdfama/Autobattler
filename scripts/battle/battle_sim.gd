@@ -82,10 +82,13 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 
 
-## Equipped skills: every pair of different elements with a matching combo fuses into it.
+## Active skills: every pair of different elements with a matching combo fuses into it.
 ## A hero without an ability of its own gets a mana bar for its skills.
 func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
-	var remaining := card.skills
+	var remaining: Array[CardInstance] = []
+	for skill in card.skills:
+		if not skill.data.is_passive():
+			remaining.append(skill)
 	if remaining.is_empty():
 		return
 	var index := 0
@@ -218,7 +221,11 @@ func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
 	if data.bonus_attack_speed != 0:
 		var factor := maxf(1.0 - data.bonus_attack_speed * item.level / 100.0, 0.2)
 		unit.attack_ticks = maxi(int(round(unit.attack_ticks * factor)), 1)
-	unit.item_on_hit.append_array(data.item_on_hit_effects)
+	unit.crit_chance += data.bonus_crit * item.level
+	unit.magic_power += data.bonus_magic * item.level
+	for effect in data.item_on_hit_effects:
+		if effect != null:
+			unit.item_on_hit.append({"effect": effect, "level": item.level, "element": data.element})
 
 
 static func zone_of_row(row: int) -> UnitData.Zone:
@@ -281,9 +288,14 @@ func play_spell(card: CardInstance) -> bool:
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id)})
 	_current_element = card.data.element
 	_magic = true
-	for effect in card.data.effects:
-		if effect != null:
-			effect.apply(self, commander, card.level - 1)
+	for _cast in 1 + card.perk_bonus(&"spell_echo"):
+		for effect in card.data.effects:
+			if effect != null:
+				effect.apply(self, commander, card.effect_level() - 1)
+	for perk in card.perks:
+		for effect in perk.cast_effects:
+			if effect != null:
+				effect.apply(self, commander, 0)
 	_magic = false
 	_current_element = -1
 	_check_end()
@@ -348,12 +360,14 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
 	deal_damage(unit, foe, unit.attack - (unit.item_attack if disarmed else 0), true)
 	if foe.is_alive() or foe.is_commander:
-		var effects := unit.on_hit_effects.duplicate()
-		if not disarmed:
-			effects.append_array(unit.item_on_hit)
-		for effect in effects:
+		for effect in unit.on_hit_effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, foe)
+		if not disarmed:
+			for entry in unit.item_on_hit:
+				_current_element = entry["element"]
+				(entry["effect"] as Effect).apply(self, unit, entry["level"] - 1, foe)
+			_current_element = -1
 	if foe.is_alive():
 		gain_mana(foe, rules.mana_per_hit)
 	if unit.is_alive():

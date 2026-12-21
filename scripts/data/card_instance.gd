@@ -36,7 +36,12 @@ func _init(p_data: CardData = null, p_level: int = 1) -> void:
 
 
 func get_cost() -> int:
-	return data.cost
+	return maxi(data.cost + perk_bonus(&"spell_cost"), 0)
+
+
+## Level of the effects: the card level plus spell perks.
+func effect_level() -> int:
+	return level + perk_bonus(&"spell_levels")
 
 
 func get_display_name() -> String:
@@ -44,7 +49,7 @@ func get_display_name() -> String:
 
 
 func get_description() -> String:
-	return data.build_description(level) + perk_text()
+	return data.build_description(effect_level()) + perk_text()
 
 
 ## "\nPerk: ..." lines for every picked perk, or "".

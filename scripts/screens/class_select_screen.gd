@@ -77,7 +77,7 @@ static func _start_text(deck: Array[CardData]) -> String:
 	var heroes := deck.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO).size()
 	var gear := deck.filter(func(c: CardData) -> bool: return c.is_gear()).size()
 	var parts: PackedStringArray = []
-	for entry: Array in [[mini(heroes, CardDB.rules.starting_heroes), "hero", "heroes"], [mini(gear, CardDB.rules.starting_gear), "item", "items"]]:
+	for entry: Array in [[mini(heroes, CardDB.rules.starting_heroes), "hero", "heroes"], [mini(gear, CardDB.rules.starting_gear), "skill", "skills"]]:
 		if entry[0] > 0:
 			parts.append("%d random %s" % [entry[0], entry[1] if entry[0] == 1 else entry[2]])
 	if parts.is_empty():

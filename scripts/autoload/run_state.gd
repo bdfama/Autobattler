@@ -690,13 +690,42 @@ func use_spell(card: CardInstance) -> bool:
 	return false
 
 
-## Adds a card. Heroes and items with the same name merge into a higher level.
+## Adds a card. Heroes and gear with the same name merge into a higher level; a spell you
+## already have upgrades all its copies instead of adding one more.
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
-	var text := _add_or_merge(data)
+	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
 	reserve.erase(data)
 	changed.emit()
 	return text
+
+
+## Every copy of a card in the deck.
+func copies_of(data: CardData) -> Array[CardInstance]:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data == data)
+
+
+## Spells and player cards that can still level up, one per card.
+func upgradable_spells() -> Array[CardInstance]:
+	var list: Array[CardInstance] = []
+	for card in deck:
+		if card.data.is_castable() and card.level < rules.max_level and find_instance(card.data) == card:
+			list.append(card)
+	return list
+
+
+## Levels up every copy of a spell, gives each copy +1 use and lets the player pick a perk.
+func upgrade_spell(data: CardData) -> String:
+	var copies := copies_of(data)
+	if copies.is_empty() or copies[0].level >= rules.max_level:
+		return "%s is already max level." % data.display_name
+	for card in copies:
+		card.level += 1
+		if card.uses_left >= 0:
+			card.uses_left += 1
+	_queue_level_up(copies[0])
+	changed.emit()
+	return "%s reached level %d%s" % [data.display_name, copies[0].level, " (all %d copies)!" % copies.size() if copies.size() > 1 else "!"]
 
 
 func _add_or_merge(data: CardData) -> String:
@@ -724,6 +753,8 @@ const PERK_CHOICES := 3
 
 func _queue_level_up(card: CardInstance) -> void:
 	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
+		if p.spell_cost < 0 and card.get_cost() == 0:
+			return false
 		return p.stackable or not card.perks.has(p))
 	var options: Array[PerkData] = []
 	while options.size() < PERK_CHOICES and not pool.is_empty():
@@ -743,7 +774,14 @@ func choose_perk(index: int) -> PerkData:
 	var entry: Dictionary = pending_level_ups.pop_front()
 	var options: Array[PerkData] = entry["options"]
 	var perk := options[clampi(index, 0, options.size() - 1)]
-	(entry["card"] as CardInstance).perks.append(perk)
+	var leveled: CardInstance = entry["card"]
+	var copies: Array[CardInstance] = [leveled]
+	if leveled.data.is_castable():
+		copies = copies_of(leveled.data)
+	for card in copies:
+		card.perks.append(perk)
+		if card.uses_left >= 0:
+			card.uses_left += perk.spell_uses
 	changed.emit()
 	return perk
 
@@ -776,7 +814,7 @@ func find_instance(data: CardData) -> CardInstance:
 
 ## Level you would get by taking this card now (1 = new card).
 func level_after_acquire(data: CardData) -> int:
-	var existing := find_instance(data) if data.merges() else null
+	var existing := find_instance(data) if data.merges() or data.is_castable() else null
 	return existing.level + 1 if existing != null else 1
 
 
@@ -845,15 +883,18 @@ func random_cards(count: int) -> Array[CardData]:
 	return picked
 
 
-## Rewards after a win: all but one come from your own deck (the reserve) while it lasts,
-## the rest from every unlocked card.
+## Rewards after a win: two from your own deck (the reserve), one spell upgrade, and the
+## rest from every unlocked card.
 func reward_cards(count: int) -> Array[CardData]:
 	var picked: Array[CardData] = []
 	var own := reserve.duplicate()
-	while picked.size() < count - 1 and not own.is_empty():
+	while picked.size() < mini(count, 2) and not own.is_empty():
 		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
 		if not picked.has(card) and can_acquire(card):
 			picked.append(card)
+	var spells := upgradable_spells()
+	if not spells.is_empty() and picked.size() < count:
+		picked.append(spells[rng.randi_range(0, spells.size() - 1)].data)
 	for card in random_cards(count * 2):
 		if picked.size() < count and not picked.has(card):
 			picked.append(card)

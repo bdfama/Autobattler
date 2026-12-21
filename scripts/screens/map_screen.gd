@@ -40,7 +40,7 @@ func _ready() -> void:
 	var help := UiKit.label("The gem on a fight shows its main element:\nblue Water, green Nature, orange Fire, purple Shadow.\nGlowing nodes can be picked. Hover for details.\nScroll to look ahead.", 14, UiKit.MUTED)
 	side.add_child(help)
 	side.add_child(UiKit.label("Heroes on board: %d" % RunState.board.size(), 16))
-	side.add_child(UiKit.button("Team and gear", func() -> void: add_child(TeamScreen.new()), 200))
+	side.add_child(UiKit.button("Team and skills", func() -> void: add_child(TeamScreen.new()), 200))
 	side.add_child(UiKit.button("View deck", func() -> void:
 		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck")), 200))
 	side.add_child(UiKit.button("Give up run", func() -> void:

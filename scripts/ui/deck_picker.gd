@@ -5,7 +5,7 @@ extends Control
 signal picked(card: CardInstance)
 signal cancelled
 
-enum Mode { VIEW, REMOVE }
+enum Mode { VIEW, REMOVE, UPGRADE }
 
 var mode: Mode = Mode.VIEW
 
@@ -38,9 +38,12 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	sections.add_theme_constant_override("separation", 10)
 	scroll.add_child(sections)
 	var gear := RunState.deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear())
-	_add_section(sections, "Cards (drawn and played in fights)", RunState.draw_pile())
-	_add_section(sections, "Heroes", RunState.heroes())
-	_add_section(sections, "Items and skills", gear)
+	if mode == Mode.UPGRADE:
+		_add_section(sections, "Your spells (all copies level up)", RunState.upgradable_spells())
+	else:
+		_add_section(sections, "Cards (drawn and played in fights)", RunState.draw_pile())
+		_add_section(sections, "Heroes", RunState.heroes())
+		_add_section(sections, "Skills", gear)
 
 	var close := UiKit.button("Close" if mode == Mode.VIEW else "Cancel", func() -> void:
 		cancelled.emit()
@@ -60,7 +63,7 @@ func _add_section(parent: Control, title_text: String, cards: Array) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	parent.add_child(grid)
 	for card: CardInstance in cards:
-		var view := CardView.new().setup_instance(card, mode == Mode.REMOVE, true)
+		var view := CardView.new().setup_instance(card, mode != Mode.VIEW, true)
 		view.pressed.connect(func() -> void:
 			picked.emit(card)
 			queue_free())

@@ -119,7 +119,7 @@ func _build() -> void:
 	var name_text := card_data.display_name + (" Lv%d" % level if level > 1 else "")
 	_place_fitted(name_text, _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0), int(8 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_LEFT, false)
-	_place_fitted(str(card_data.cost), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
+	_place_fitted(str(_cost()), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
 	_place_fitted(_tier_text(), _slice("tier", s).grow(s), int(6 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
 	_place_fitted(_body_text(), _slice("description", s).grow(-1.5 * s), int(8 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -133,13 +133,22 @@ func _build_piece(s: float) -> void:
 	add_child(picture)
 	_place_fitted(card_data.display_name, Rect2(Vector2(2, 73) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, false)
-	var kind := CardData.kind_name(card_data.kind)
+	var kind := "Passive" if card_data.is_passive() else CardData.kind_name(card_data.kind)
 	if _is_hero():
 		kind = "%d energy · %s" % [card_data.cost, UnitData.class_name_of(card_data.unit.unit_class)]
 	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 84) * s, Vector2(92, 8) * s), int(6.5 * s),
 		UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
 	_place_fitted(_body_text(), Rect2(Vector2(4, 95) * s, Vector2(88, 45) * s), int(8 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, true)
+
+
+func _cost() -> int:
+	return instance.get_cost() if instance != null else card_data.cost
+
+
+## Level used for the effect text (spell perks can raise it).
+func _effect_level() -> int:
+	return instance.effect_level() if instance != null else level
 
 
 func _is_hero() -> bool:
@@ -305,7 +314,7 @@ static func show_piece_readout(control: Control, piece: CardInstance) -> void:
 
 
 func _tooltip() -> String:
-	var text := "%s (%s)\n%s\n%s" % [card_data.display_name, _kind_line(), card_data.build_description(level),
+	var text := "%s (%s)\n%s\n%s" % [card_data.display_name, _kind_line(), card_data.build_description(_effect_level()),
 		"%s · %s" % [CardData.element_name(card_data.element), CardData.rarity_name(card_data.rarity)]]
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null:
 		var u := card_data.unit
@@ -318,9 +327,9 @@ func _tooltip() -> String:
 		var stats: PackedStringArray = []
 		for row in stat_rows():
 			stats.append("%s %s" % [row[0], row[1]])
-		text += "\n\n" + " · ".join(stats) + "\n%d gear slot%s (items and skills)" % [level, "" if level == 1 else "s"]
-	if card_data.kind == CardData.Kind.SKILL:
-		text += "\nMana %d. Uses an item slot. Two skills of different elements on one hero fuse:" % card_data.skill_mana
+		text += "\n\n" + " · ".join(stats) + "\n%d gear slot%s for skills" % [level, "" if level == 1 else "s"]
+	if card_data.kind == CardData.Kind.SKILL and not card_data.is_passive():
+		text += "\nMana %d. Two active skills of different elements on one hero fuse:" % card_data.skill_mana
 		for combo in BattleSim.combos:
 			if combo.element_a == card_data.element or combo.element_b == card_data.element:
 				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a
@@ -347,7 +356,7 @@ func _kind_line() -> String:
 		CardData.Kind.ITEM:
 			return "Item"
 		CardData.Kind.SKILL:
-			return "Skill · uses an item slot"
+			return "Passive skill" if card_data.is_passive() else "Active skill"
 		CardData.Kind.CURSE:
 			return "Curse · remove at shop or rest"
 		_:
@@ -370,7 +379,7 @@ func _perk_names() -> String:
 func _base_body_text() -> String:
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
 		return _hero_front_text()
-	return card_data.build_description(level)
+	return card_data.build_description(_effect_level())
 
 
 ## Front of a hero card: what its ability and passive do. Stats are on the back.
@@ -449,7 +458,7 @@ func _show_readout_at(control: Control) -> void:
 	var title := card_data.display_name + (" Lv%d" % level if level > 1 else "")
 	var subtitle := _kind_line()
 	if not card_data.is_gear():
-		subtitle += " · %d energy" % card_data.cost
+		subtitle += " · %d energy" % _cost()
 	if _is_hero() and interactive:
 		subtitle += " · right click: flip"
 	var body := lines[1] if lines.size() > 1 else ""

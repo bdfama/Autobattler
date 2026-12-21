@@ -65,6 +65,9 @@ func _abilities(hero: CardInstance, stats: BattleUnit) -> Control:
 			parts.append("Passive: on hit, %s." % effect.describe(hero.level - 1).to_lower())
 	for cast in stats.skill_casts:
 		parts.append("%s: %s" % ["Combo skill" if cast["combo"] else "Skill", cast["name"]])
+	for gear in hero.items:
+		if gear.data.is_passive():
+			parts.append("%s: %s" % [gear.data.display_name, gear.data.build_description(gear.level).trim_prefix("Passive: ")])
 	for perk in hero.perks:
 		parts.append("%s: %s" % [perk.display_name, perk.build_description()])
 	if parts.is_empty():
@@ -114,7 +117,7 @@ func _stats(unit: BattleUnit) -> Control:
 func _gear(hero: CardInstance) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
-	column.add_child(UiKit.label("Gear %d/%d" % [hero.items.size(), hero.item_slots()], 15, UiKit.GOLD))
+	column.add_child(UiKit.label("Skills %d/%d" % [hero.items.size(), hero.item_slots()], 15, UiKit.GOLD))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 0)

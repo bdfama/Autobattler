@@ -1,7 +1,7 @@
 extends Control
 ## Preparation and fight on the board.
-## Prep: click a hero on the bench and click a cell to place it (or drag it), hand out gear
-## from the bag (TeamPanel), then press Start.
+## Prep: click a hero on the bench and click a cell to place it (or drag it), hand out
+## skills from the bag (TeamPanel), then press Start.
 ## Fight: the BattleSim advances 10 ticks per second; click cards to cast them.
 ## Clicking a hero on the board shows its stats and gear at any time.
 

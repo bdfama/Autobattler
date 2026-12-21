@@ -4,6 +4,13 @@ extends Node
 signal gems_changed(gems: int)
 
 const SAVE_PATH := "user://save.json"
+## Removed cards in old saved decks -> the card that took their place.
+const REPLACED_CARDS := {
+	"iron_sword": "keen_edge",
+	"oak_shield": "iron_skin",
+	"swift_boots": "swift_strikes",
+	"ember_ring": "flame_edge",
+}
 
 var gems: int = 0
 var unlocked_cards: PackedStringArray = []
@@ -47,7 +54,7 @@ func add_gems(amount: int) -> void:
 func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck: Array[CardData] = []
 	for id in saved_decks.get(String(player_class.id), PackedStringArray()):
-		var card := CardDB.get_card(StringName(id))
+		var card := CardDB.get_card(StringName(REPLACED_CARDS.get(String(id), id)))
 		if card != null and is_card_unlocked(card):
 			deck.append(card)
 	if CardDB.library.validate_deck(deck) != "":

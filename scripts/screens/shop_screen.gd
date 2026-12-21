@@ -6,6 +6,7 @@ var _relic: RelicData
 var _sold: Dictionary = {}
 var _relic_sold: bool = false
 var _removed_here: bool = false
+var _upgraded_here: bool = false
 var _message: String = ""
 var _root: Control
 
@@ -58,9 +59,12 @@ func _build() -> void:
 		relic_button.tooltip_text = _relic.build_description()
 		relic_button.disabled = _relic_sold or RunState.gold < RunState.rules.relic_price
 		services.add_child(relic_button)
-	var remove := UiKit.button("Remove one (%dg)" % RunState.rules.remove_price, _remove, 240)
+	var remove := UiKit.button("Remove one (%dg)" % RunState.rules.remove_price, _remove, 200)
 	remove.disabled = _removed_here or RunState.gold < RunState.rules.remove_price or RunState.deck.size() <= 1
 	services.add_child(remove)
+	var upgrade := UiKit.button("Upgrade a spell (%dg)" % RunState.rules.upgrade_spell_price, _upgrade, 240)
+	upgrade.disabled = _upgraded_here or RunState.gold < RunState.rules.upgrade_spell_price or RunState.upgradable_spells().is_empty()
+	services.add_child(upgrade)
 	services.add_child(UiKit.button("Leave", func() -> void: EventBus.go_to("map")))
 	if not RunState.afflictions.is_empty():
 		var cleanse_row := HBoxContainer.new()
@@ -92,8 +96,19 @@ func _buy_relic() -> void:
 		_build()
 
 
+func _upgrade() -> void:
+	var picker := DeckPicker.new().setup(DeckPicker.Mode.UPGRADE, "Upgrade which spell?")
+	picker.picked.connect(func(card: CardInstance) -> void:
+		if RunState.spend_gold(RunState.rules.upgrade_spell_price):
+			_message = RunState.upgrade_spell(card.data)
+			_upgraded_here = true
+		_build()
+		LevelUpPicker.open_if_pending(self, _build))
+	add_child(picker)
+
+
 func _remove() -> void:
-	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card, hero or item?")
+	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card, hero or skill?")
 	picker.picked.connect(func(card: CardInstance) -> void:
 		if RunState.spend_gold(RunState.rules.remove_price):
 			RunState.remove_card(card)

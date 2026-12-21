@@ -13,7 +13,7 @@ func _ready() -> void:
 	add_child(shade)
 	var column := UiKit.centered_column(self, 14)
 	column.add_child(UiKit.title("Your team"))
-	var help := UiKit.label("Click an item or skill, then click a hero or slot. Right click a slot to empty it.", 15, UiKit.MUTED)
+	var help := UiKit.label("Click a skill, then click a hero or slot. Right click a slot to empty it.", 15, UiKit.MUTED)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(help)
 	var team := TeamPanel.new()

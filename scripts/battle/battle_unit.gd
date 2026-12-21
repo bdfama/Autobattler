@@ -49,7 +49,7 @@ var magic_resist: int = 0 ## Percent less damage from abilities, skills and spel
 var resists: Dictionary = {} ## CardData.Element -> percent less damage of that element.
 ## Attack and on-hit effects that come from items (switched off by Disarm).
 var item_attack: int = 0
-var item_on_hit: Array[Effect] = []
+var item_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
 var statuses: Dictionary = {} ## Status -> stacks
 ## Mana fills from attacking and being hit; a full bar casts the ability.
 var mana: int = 0

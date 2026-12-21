@@ -73,7 +73,7 @@ func _build() -> void:
 			view.pressed.connect(_pick_card.bind(card))
 			slot.add_child(view)
 			var level := RunState.level_after_acquire(card)
-			slot.add_child(UiKit.label(("From your deck" if RunState.reserve.has(card) else "New") if level == 1 else "Upgrades to Lv%d" % level, 14, UiKit.SAND))
+			slot.add_child(UiKit.label(("From your deck" if RunState.reserve.has(card) else "New") if level == 1 else ("Upgrades all copies to Lv%d" if card.is_castable() else "Upgrades to Lv%d") % level, 14, UiKit.SAND))
 			row.add_child(slot)
 	var done_text := "Continue" if _card_done and _relic_done else "Skip"
 	if RunState.pending_next_act:

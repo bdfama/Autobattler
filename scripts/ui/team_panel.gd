@@ -37,7 +37,7 @@ func _ready() -> void:
 	_bench.can_drop_check = func(data: Dictionary) -> bool: return placing and data.has("hero_cell")
 	_bench.dropped.connect(func(data: Dictionary) -> void: bench_requested.emit(RunState.board[data["hero_cell"]]))
 	add_child(_bench)
-	_bag = PieceArea.new().setup("Bag: items and skills (free to move)", 5, AREA, UiKit.STONE)
+	_bag = PieceArea.new().setup("Skills (free to move)", 5, AREA, UiKit.STONE)
 	_bag.position = Vector2(SIZE.x - AREA.x, 0)
 	_bag.clicked.connect(_on_bag_clicked)
 	_bag.can_drop_check = func(data: Dictionary) -> bool:

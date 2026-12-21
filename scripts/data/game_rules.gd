@@ -23,9 +23,9 @@ extends Resource
 @export var starting_heroes: int = 2
 @export var starting_gear: int = 1
 ## Rewards shown after a win; you take one of them.
-@export var reward_options: int = 3
+@export var reward_options: int = 4
 ## Elites show more rewards and let you take more of them (on top of the relic).
-@export var elite_reward_options: int = 4
+@export var elite_reward_options: int = 5
 @export var elite_reward_picks: int = 2
 
 @export_group("Levels")
@@ -85,6 +85,8 @@ extends Resource
 @export var remove_price: int = 50
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60
+## Shop price to upgrade one spell (all copies).
+@export var upgrade_spell_price: int = 70
 @export var rest_heal_percent: int = 30
 @export var relic_price: int = 120
 

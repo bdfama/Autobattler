@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_wounds_and_nasty_enemies()
 	_test_skills_and_combos()
 	_test_bench_and_bag()
+	_test_spell_upgrades_and_passives()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -93,7 +94,7 @@ func _test_classes() -> void:
 	var count_kind := func(deck: Array[CardData], kind: CardData.Kind) -> int:
 		return deck.filter(func(c: CardData) -> bool: return c.kind == kind).size()
 	check(count_kind.call(warrior.starting_deck, CardData.Kind.HERO) > count_kind.call(mage.starting_deck, CardData.Kind.HERO), "warrior has more heroes than mage")
-	check(count_kind.call(warrior.starting_deck, CardData.Kind.ITEM) >= 3, "warrior deck has items")
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.SKILL) >= 3, "warrior deck has skills")
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
 	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
@@ -116,7 +117,7 @@ func _test_perks() -> void:
 	var base := int(round(40 * lib.rules.level_multiplier(2)))
 	check(unit.max_hp == int(round(base * 1.25)), "toughness gives +25%% HP: %d" % unit.max_hp)
 	check(unit.get_status(BattleUnit.Status.THORNS) == 3, "spiked hide gives 3 thorns")
-	var sword := CardInstance.new(card("iron_sword"), 2)
+	var sword := CardInstance.new(card("keen_edge"), 2)
 	sword.perks.append(lib.perks[&"treasure_hunter"])
 	check(sword.perk_bonus(&"gold_per_win") == 8, "treasure hunter adds gold per win")
 
@@ -186,7 +187,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 	check(not goblins.added_curses.is_empty(), "goblins add a curse card to your deck")
 	# Disarm switches off item attack.
 	var armed := _hero("ember_knight", Vector2i(3, 5))
-	armed["card"].items.append(CardInstance.new(card("iron_sword")))
+	armed["card"].items.append(CardInstance.new(card("keen_edge")))
 	var disarm_sim := _sim([armed], "slimes")
 	var knight := disarm_sim.units[0]
 	check(knight.item_attack > 0, "items add item attack")
@@ -229,7 +230,7 @@ func _test_bench_and_bag() -> void:
 	run.rules = lib.rules
 	run.deck.clear()
 	run.board.clear()
-	var ids := ["ember_knight", "thorn_archer", "iron_sword", "oak_shield", "fire_nova", "war_cry", "war_cry", "dead_weight"]
+	var ids := ["ember_knight", "thorn_archer", "keen_edge", "iron_skin", "fire_nova", "war_cry", "war_cry", "dead_weight"]
 	var c: Array[CardInstance] = []
 	for id: String in ids:
 		c.append(CardInstance.new(card(id)))
@@ -248,7 +249,7 @@ func _test_bench_and_bag() -> void:
 	check(not run.equip(c[5], knight), "spells can't be equipped")
 	run.bench_hero(knight)
 	check(run.bench().size() == 2 and run.holder_of(c[3]) == knight, "a benched hero keeps its gear")
-	check(run.preview_unit(knight).max_hp == card("ember_knight").unit.max_hp + card("oak_shield").bonus_hp, "the preview shows stats with gear")
+	check(run.preview_unit(knight).max_hp == card("ember_knight").unit.max_hp + card("iron_skin").bonus_hp, "the preview shows stats with gear")
 	run.remove_card(knight)
 	check(run.bag().has(c[3]), "gear of a removed hero goes to the bag")
 	check(lib.rules.hand_size(9) == 5 and lib.rules.hand_size(10) == 6, "the hand grows once per world")
@@ -274,6 +275,54 @@ func _test_bench_and_bag() -> void:
 	run.reserve.clear()
 	check(run.reward_cards(4).size() == 4, "rewards stay full when the reserve is empty")
 	run.deck.clear()
+
+
+## Spell upgrades work on every copy; passive skills change stats and hits.
+func _test_spell_upgrades_and_passives() -> void:
+	var run: Node = root.get_node("RunState")
+	run.rules = lib.rules
+	run.deck.clear()
+	run.board.clear()
+	run.pending_level_ups.clear()
+	for i in 3:
+		run.deck.append(CardInstance.new(card("fireball")))
+	run.acquire(card("fireball"))
+	check(run.deck.size() == 3 and run.deck.all(func(c: CardInstance) -> bool: return c.level == 2 and c.uses_left == 4),
+		"a new copy upgrades all copies and gives +1 use")
+	check(run.pending_level_ups.size() == 1 and run.pending_level_ups[0]["options"].size() == 3, "a spell upgrade offers 3 perks")
+	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_deep_reserves"]
+	run.choose_perk(0)
+	check(run.deck.all(func(c: CardInstance) -> bool: return c.uses_left == 7 and c.perks.size() == 1), "a spell perk works on every copy")
+	run.deck.clear()
+
+	var damage := func(perk_ids: Array) -> int:
+		var spell := CardInstance.new(card("fireball"))
+		for id: String in perk_ids:
+			spell.perks.append(lib.perks[StringName(id)])
+		var sim := _sim([_hero("ember_knight", Vector2i(3, 9))], "golem_pair")
+		sim.play_spell(spell)
+		var total := 0
+		for event in sim.take_events():
+			if event["type"] == "damage":
+				total += event["amount"] + event["blocked"]
+		return total
+	var base: int = damage.call([])
+	check(damage.call(["spell_echo"]) == base * 2, "echo casts the spell twice")
+	check(damage.call(["spell_empowered"]) > base, "empowered raises the damage")
+	var cheap := CardInstance.new(card("fireball"))
+	cheap.perks.append(lib.perks[&"spell_quick_cast"])
+	check(cheap.get_cost() == card("fireball").cost - 1, "quick cast lowers the cost")
+
+	var plain := _sim([_hero("ember_knight", Vector2i(3, 5))], "slimes").units[0]
+	var skilled := _hero("ember_knight", Vector2i(3, 5))
+	skilled["card"].items.append(CardInstance.new(card("swift_strikes")))
+	skilled["card"].items.append(CardInstance.new(card("flame_edge"), 2))
+	var unit := _sim([skilled], "slimes").units[0]
+	check(unit.attack_ticks < plain.attack_ticks, "Swift Strikes makes the hero attack faster")
+	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
+	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
+		"Flame Edge hits with its own level and element")
+	check(card("flame_edge").build_description(1) == "Passive: +2 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
 
 
 func _test_acts_and_seasons() -> void:
@@ -362,7 +411,7 @@ func _reaches(map: Array[MapNode], from: MapNode, wanted: Array, depth: int) -> 
 func _test_descriptions() -> void:
 	check(card("fireball").build_description(1) == "Deal 18 damage.", "fireball text: " + card("fireball").build_description(1))
 	check(card("fireball").build_description(2) == "Deal 24 damage.", "fireball Lv2 text")
-	check(card("iron_sword").build_description(2) == "+8 attack", "iron sword Lv2 text: " + card("iron_sword").build_description(2))
+	check(card("keen_edge").build_description(2) == "Passive: +8 attack", "keen edge Lv2 text: " + card("keen_edge").build_description(2))
 	check(card("healing_potion").build_description(1).contains("all heroes"), "potion mentions heroes")
 
 

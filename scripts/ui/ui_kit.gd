@@ -28,7 +28,7 @@ const KIND_COLORS := {
 	CardData.Kind.CURSE: CURSE_COLOR,
 	CardData.Kind.SKILL: SKILL_COLOR,
 }
-const SKILL_COLOR := Color("8f7ad8") ## Skill cards (equipped in item slots).
+const SKILL_COLOR := Color("8f7ad8") ## Skill cards (equipped on heroes).
 const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
 const RELIC_COLOR := ORANGE
 
