@@ -14,6 +14,8 @@ enum Zone { FRONT, MIDDLE, BACK }
 @export var preferred_zone: Zone = Zone.FRONT
 ## 48x48 sprite. Empty = colored placeholder.
 @export var art: Texture2D
+## Optional animated sprite with "idle" (loop) and "hit" animations; replaces `art` on the board.
+@export var sprite_frames: SpriteFrames
 
 @export_group("Stats")
 @export var max_hp: int = 50

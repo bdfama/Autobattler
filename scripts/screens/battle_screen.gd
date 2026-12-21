@@ -30,6 +30,11 @@ var _held: CardInstance
 var _ghost: Control
 ## Seconds until the next +1 energy during the fight.
 var _regen_left: float = 0.0
+var _fx: BattleFx
+## While true the sim waits (a spell is flying, or hit-stop).
+var _fx_hold: bool = false
+## Slow motion after big hits (1.0 = normal).
+var _time_scale: float = 1.0
 
 
 func _ready() -> void:
@@ -38,6 +43,9 @@ func _ready() -> void:
 	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
 	energy = RunState.energy_per_fight()
 	_build_ui()
+	_fx = BattleFx.new()
+	_fx.shake_target = self
+	add_child(_fx)
 	_show_prep_board()
 	_refresh_hand()
 	_refresh_player(RunState.hp, RunState.max_hp, 0, "")
@@ -128,6 +136,7 @@ func _show_prep_board() -> void:
 		if slot == null or slot.unit == null:
 			continue
 		var token := UnitToken.new().setup(slot.unit.display_name, slot.unit.element, slot.unit.art, slot.level, true)
+		token.set_animation(slot.unit.sprite_frames)
 		token.tooltip_text = "%s Lv%d\n%s" % [slot.unit.display_name, slot.level, slot.unit.describe()]
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		_board.add_token(token, slot.cell)
@@ -331,7 +340,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 
 
 func cast(card: CardInstance) -> bool:
-	if phase != Phase.FIGHT or card.get_cost() > energy or not card.data.is_castable():
+	if phase != Phase.FIGHT or card.get_cost() > energy or not card.data.is_castable() or _fx_hold:
 		return false
 	energy -= card.get_cost()
 	hand.erase(card)
@@ -366,6 +375,7 @@ func _start_fight() -> void:
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		token.tooltip_text = unit.display_name
 		_board.add_token(token, unit.cell)
+		token.set_animation(unit.data.sprite_frames)
 		token.set_hp(unit.hp, unit.max_hp)
 		token.set_mana(unit.mana, unit.max_mana, unit.casts_curse)
 		if unit.casts_curse:
@@ -390,8 +400,10 @@ func _trigger_if_curse(card: CardInstance) -> void:
 func _process(delta: float) -> void:
 	if phase != Phase.FIGHT:
 		return
-	_accumulator += delta * speed
-	_regen_left -= delta * speed
+	if _fx_hold:
+		return
+	_accumulator += delta * speed * _time_scale
+	_regen_left -= delta * speed * _time_scale
 	_update_energy_label()
 	var step_time := 1.0 / BattleSim.TICKS_PER_SECOND
 	while _accumulator >= step_time and phase == Phase.FIGHT:
@@ -400,7 +412,10 @@ func _process(delta: float) -> void:
 
 
 func _apply_events(events: Array[Dictionary]) -> void:
-	for event in events:
+	for index in events.size():
+		var event := events[index]
+		if event["type"] == "spell" and _spell_fx(event, events.slice(index + 1)):
+			return # The rest is applied when the spell lands.
 		match event["type"]:
 			"move":
 				var token: UnitToken = _tokens.get(event["unit"])
@@ -413,6 +428,9 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					token.flash()
 			"damage":
 				_on_hp_change(event["target"], event["hp"], -event["amount"], Color("ff6b6b"))
+				var hit_token: UnitToken = _tokens.get(event["target"])
+				if hit_token != null:
+					hit_token.play_hit()
 			"lose_hp":
 				_on_hp_change(event["target"], event["hp"], -event["amount"], Color("c77dff"))
 			"heal":
@@ -456,7 +474,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"overtime":
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
 			"draw_request":
-				for i in event["count"]:
+				for _draw in event["count"]:
 					if not pile.is_empty():
 						var drawn_card: CardInstance = pile.pop_back()
 						hand.append(drawn_card)
@@ -469,6 +487,71 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_refresh_hand()
 			"battle_end":
 				_end_battle(event)
+
+
+# ---------------------------------------------------------------- spell effects
+
+## Fire spells throw fireballs at every enemy they damage; the sim waits until they land,
+## then the hits play with an explosion, hit-stop, slow motion and screen shake.
+## Water spells splash on their targets. Returns true if it took over the remaining events.
+func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
+	var card := CardDB.get_card(StringName(event.get("card_id", "")))
+	if card == null:
+		return false
+	var targets: Array[String] = []
+	for later in rest:
+		if later["type"] == "spell":
+			break
+		if later["type"] == "damage" and _tokens.has(later["target"]) and not targets.has(later["target"]):
+			var unit := _unit_by_id(later["target"])
+			if unit != null and unit.team == BattleSim.Team.ENEMY:
+				targets.append(later["target"])
+	if targets.is_empty():
+		return false
+	if card.element == CardData.Element.WATER:
+		for target in targets:
+			_fx.splash(_token_center(target))
+		return false
+	if card.element != CardData.Element.FIRE:
+		return false
+	_write("You cast [b]%s[/b]" % event["name"])
+	_fx_hold = true
+	var origin := _fx.to_local(_board.global_position + Vector2(BoardView.CELL * BattleSim.BOARD_WIDTH / 2.0, BoardView.CELL * BattleSim.BOARD_HEIGHT + 10))
+	var landed := [0]
+	for n in targets.size():
+		var target := targets[n]
+		var unit := _unit_by_id(target)
+		var on_water := unit != null and unit.element == CardData.Element.WATER
+		var impact := func() -> void:
+			var at := _token_center(target)
+			_fx.explosion(at, 1.0)
+			if on_water:
+				_fx.steam_burst(at)
+			landed[0] += 1
+			if landed[0] == targets.size():
+				_apply_events(rest)
+				_hit_stop()
+		get_tree().create_timer(0.09 * n).timeout.connect(func() -> void:
+			_fx.fireball(origin, _token_center(target), impact))
+	return true
+
+
+func _token_center(unit_id: String) -> Vector2:
+	var token: UnitToken = _tokens.get(unit_id)
+	if token == null:
+		return Vector2.ZERO
+	return _fx.to_local(token.global_position + token.size / 2.0)
+
+
+## A short freeze on impact, then slow motion that eases back to normal speed.
+func _hit_stop() -> void:
+	_fx_hold = true
+	await get_tree().create_timer(0.12).timeout
+	_fx_hold = false
+	_time_scale = 0.3
+	var tween := create_tween()
+	tween.tween_interval(0.35)
+	tween.tween_property(self, "_time_scale", 1.0, 0.6).set_ease(Tween.EASE_IN)
 
 
 func _on_elite_curse(caster_name: String) -> void:

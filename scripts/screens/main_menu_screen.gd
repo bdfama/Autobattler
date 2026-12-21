@@ -1,9 +1,29 @@
 extends Control
+## Main menu over Davy's painted forest background, with a slow camera drift,
+## floating fireflies and a dark panel behind the buttons.
+
+const BACKGROUND: Texture2D = preload("res://art/backgrounds/main_menu.png")
 
 
 func _ready() -> void:
-	var column := UiKit.centered_column(self, 18)
-	column.add_child(UiKit.title("AUTOBATTLER"))
+	_build_background()
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	var style := UiKit.panel_style(Color(0.07, 0.12, 0.14, 0.78), UiKit.GOLD, 3)
+	style.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(column)
+	var title := UiKit.title("AUTOBATTLER")
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	title.add_theme_constant_override("shadow_offset_x", 3)
+	title.add_theme_constant_override("shadow_offset_y", 3)
+	column.add_child(title)
 	var stats := UiKit.label("Gems %d   ·   Runs %d   ·   Wins %d   ·   Best floor %d" % [
 		SaveManager.gems, SaveManager.runs_played, SaveManager.runs_won, SaveManager.best_floor], 16, UiKit.MUTED)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -17,3 +37,55 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)
 
+
+func _build_background() -> void:
+	var picture := TextureRect.new()
+	picture.texture = BACKGROUND
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(picture)
+	# Slow drift and zoom, back and forth, so the scene feels alive.
+	picture.pivot_offset = get_viewport_rect().size / 2.0
+	picture.scale = Vector2.ONE * 1.04
+	var tween := picture.create_tween().set_loops()
+	tween.tween_property(picture, "scale", Vector2.ONE * 1.09, 14.0).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_property(picture, "position", Vector2(-18, -8), 14.0).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(picture, "scale", Vector2.ONE * 1.04, 14.0).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_property(picture, "position", Vector2.ZERO, 14.0).set_trans(Tween.TRANS_SINE)
+	add_child(_fireflies())
+
+
+func _fireflies() -> CPUParticles2D:
+	var screen := get_viewport_rect().size
+	var p := CPUParticles2D.new()
+	p.position = screen / 2.0
+	p.amount = 46
+	p.lifetime = 7.0
+	p.preprocess = 7.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = screen / 2.0
+	p.direction = Vector2.UP
+	p.spread = 180.0
+	p.gravity = Vector2(0, -6)
+	p.initial_velocity_min = 4.0
+	p.initial_velocity_max = 18.0
+	p.orbit_velocity_min = -0.02
+	p.orbit_velocity_max = 0.02
+	p.scale_amount_min = 1.5
+	p.scale_amount_max = 3.5
+	var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	p.texture = ImageTexture.create_from_image(image)
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.6, 1.0, 0.9, 0.0))
+	ramp.set_color(1, Color(1.0, 0.8, 0.4, 0.0))
+	ramp.add_point(0.3, Color(0.75, 1.0, 0.85, 0.9))
+	ramp.add_point(0.7, Color(1.0, 0.85, 0.5, 0.8))
+	p.color_ramp = ramp
+	var material := CanvasItemMaterial.new()
+	material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	p.material = material
+	return p

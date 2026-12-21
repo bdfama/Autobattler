@@ -14,6 +14,9 @@ var _hp_back: ColorRect
 var _status: Label
 var _mana_bar: ColorRect
 var _mana_back: ColorRect
+var _anim: AnimatedSprite2D
+var _art_rect: TextureRect
+var _initials_text: String = ""
 
 
 func setup(display_name: String, element: CardData.Element, art: Texture2D, level: int, is_enemy: bool, items: int = 0) -> UnitToken:
@@ -32,8 +35,10 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(tex)
+		_art_rect = tex
 	else:
-		var initials := UiKit.label(_initials(display_name), 16, UiKit.INK)
+		_initials_text = _initials(display_name)
+		var initials := UiKit.label(_initials_text, 16, UiKit.INK)
 		initials.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -82,6 +87,32 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_status)
 	return self
+
+
+## Animated unit sprite (UnitData.sprite_frames): loops "idle", plays "hit" when damaged.
+func set_animation(frames: SpriteFrames) -> void:
+	if frames == null or not frames.has_animation(&"idle"):
+		return
+	if _art_rect != null:
+		_art_rect.visible = false
+	for child in get_children():
+		if child is Label and child.text == _initials_text:
+			child.visible = false
+	_anim = AnimatedSprite2D.new()
+	_anim.sprite_frames = frames
+	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_anim.position = Vector2(SIZE, SIZE) / 2.0
+	var frame_size := frames.get_frame_texture(&"idle", 0).get_size()
+	_anim.scale = Vector2.ONE * minf(SIZE / frame_size.x, SIZE / frame_size.y)
+	add_child(_anim)
+	move_child(_anim, 0)
+	_anim.play(&"idle")
+	_anim.animation_finished.connect(func() -> void: _anim.play(&"idle"))
+
+
+func play_hit() -> void:
+	if _anim != null and _anim.sprite_frames.has_animation(&"hit"):
+		_anim.play(&"hit")
 
 
 func set_hp(hp: int, max_hp: int) -> void:

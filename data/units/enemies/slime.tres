@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_6aad1"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_1hde8"]
+[ext_resource type="SpriteFrames" path="res://art/fx/slime_frames.tres" id="3_1hde8"]
 
 [resource]
 script = ExtResource("2_1hde8")
@@ -9,6 +10,7 @@ id = &"slime"
 display_name = "Slime"
 element = 1
 unit_class = 5
+sprite_frames = ExtResource("3_1hde8")
 max_hp = 32
 attack = 4
 attack_interval = 1.2

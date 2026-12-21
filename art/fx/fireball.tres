@@ -1,0 +1,67 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://art/fx/fireball_sheet.png" id="1_8ytxe"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pqckd"]
+atlas = ExtResource("1_8ytxe")
+region = Rect2(0, 0, 56, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rxxfs"]
+atlas = ExtResource("1_8ytxe")
+region = Rect2(56, 0, 56, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sc0n0"]
+atlas = ExtResource("1_8ytxe")
+region = Rect2(112, 0, 56, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ogkor"]
+atlas = ExtResource("1_8ytxe")
+region = Rect2(168, 0, 56, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_14pcu"]
+atlas = ExtResource("1_8ytxe")
+region = Rect2(224, 0, 56, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_el8es"]
+atlas = ExtResource("1_8ytxe")
+region = Rect2(280, 0, 56, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_u1hdo"]
+atlas = ExtResource("1_8ytxe")
+region = Rect2(336, 0, 56, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f34g5"]
+atlas = ExtResource("1_8ytxe")
+region = Rect2(392, 0, 56, 32)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_pqckd")
+}, {
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_rxxfs")
+}, {
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_sc0n0")
+}, {
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_ogkor")
+}, {
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_14pcu")
+}, {
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_el8es")
+}, {
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_u1hdo")
+}, {
+"duration": 1.4,
+"texture": SubResource("AtlasTexture_f34g5")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 20.0
+}]
