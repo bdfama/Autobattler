@@ -6,6 +6,9 @@ extends Resource
 enum UnitClass { WARRIOR, GUARDIAN, RANGER, MAGE, ROGUE, BEAST }
 enum Zone { FRONT, MIDDLE, BACK }
 
+## GameRules.attack_tempo, set by ContentLibrary so texts show the speed used in fights.
+static var attack_tempo: float = 1.0
+
 @export var id: StringName
 @export var display_name: String = "New Unit"
 @export var element: CardData.Element = CardData.Element.NEUTRAL
@@ -98,7 +101,7 @@ static func zone_name(value: Zone) -> String:
 func describe() -> String:
 	var text := "%s %s · best in %s\nHP %d · ATK %d · every %.1fs · range %d" % [
 		CardData.element_name(element), class_name_of(unit_class), zone_name(preferred_zone).to_lower(),
-		max_hp, attack, attack_interval, attack_range]
+		max_hp, attack, attack_interval * attack_tempo, attack_range]
 	for effect in on_hit_effects:
 		if effect != null:
 			text += "\nOn hit: " + effect.describe(0)

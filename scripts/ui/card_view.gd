@@ -183,7 +183,7 @@ func stat_rows() -> Array:
 	var own := CardDB.rules.own_element_resist if CardDB.rules != null else 0
 	var hp := int(round(u.max_hp * mult))
 	var attack := int(round(u.attack * mult))
-	var interval := u.attack_interval
+	var interval := u.attack_interval * UnitData.attack_tempo
 	if instance != null:
 		for item in instance.items:
 			hp += item.data.bonus_hp * item.level
@@ -409,7 +409,7 @@ func _hero_stats(full: bool) -> String:
 	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
 	var text := "HP %d  ATK %d" % [int(round(u.max_hp * mult)), int(round(u.attack * mult))]
 	if full:
-		text += "\nRange %d · %.1fs · %s\n%d item slot%s" % [u.attack_range, u.attack_interval,
+		text += "\nRange %d · %.1fs · %s\n%d item slot%s" % [u.attack_range, u.attack_interval * UnitData.attack_tempo,
 			UnitData.zone_name(u.preferred_zone), level, "" if level == 1 else "s"]
 		for effect in u.on_hit_effects:
 			if effect != null:

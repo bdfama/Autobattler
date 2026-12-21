@@ -34,6 +34,8 @@ var _events: Array[Dictionary] = []
 var _current_element: int = -1
 ## True while an ability, skill or spell resolves: its damage is magic damage.
 var _magic: bool = false
+## Kind of the encounter being fought; picks the enemy HP factor.
+var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
@@ -70,6 +72,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		unit.hp = maxi(int(round(unit.max_hp * (1.0 - card.wound))), 1)
 		units.append(unit)
 	var scaling := enemy_scaling(rules, floor_number, act)
+	_encounter_kind = encounter.kind
 	var taken: Dictionary = {}
 	for slot in encounter.enemies:
 		if slot != null and slot.unit != null:
@@ -190,11 +193,16 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.level = level
 	unit.cell = cell
 	var mult := rules.level_multiplier(level) * scaling
-	unit.max_hp = int(round(data.max_hp * mult))
+	var hp_mult := mult
+	var attack_mult := mult
+	if team == Team.ENEMY:
+		hp_mult *= _enemy_hp_factor()
+		attack_mult *= _enemy_attack_factor()
+	unit.max_hp = int(round(data.max_hp * hp_mult))
 	unit.hp = unit.max_hp
-	unit.attack = int(round(data.attack * mult))
-	unit.attack_ticks = maxi(int(round(data.attack_interval * TICKS_PER_SECOND)), 1)
-	unit.move_ticks = maxi(int(round(data.move_interval * TICKS_PER_SECOND)), 1)
+	unit.attack = int(round(data.attack * attack_mult))
+	unit.attack_ticks = maxi(int(round(data.attack_interval * rules.attack_tempo * TICKS_PER_SECOND)), 1)
+	unit.move_ticks = maxi(int(round(data.move_interval * rules.move_tempo * TICKS_PER_SECOND)), 1)
 	unit.attack_range = data.attack_range
 	unit.on_hit_effects = data.on_hit_effects.duplicate()
 	unit.crit_chance = data.crit_chance
@@ -210,6 +218,24 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 		unit.ability_name = data.ability_name
 		unit.ability_effects = data.ability_effects.duplicate()
 	return unit
+
+
+func _enemy_hp_factor() -> float:
+	match _encounter_kind:
+		EncounterData.Kind.ELITE:
+			return rules.elite_hp_factor
+		EncounterData.Kind.BOSS:
+			return rules.boss_hp_factor
+	return rules.enemy_hp_factor
+
+
+func _enemy_attack_factor() -> float:
+	match _encounter_kind:
+		EncounterData.Kind.ELITE:
+			return rules.elite_attack_factor
+		EncounterData.Kind.BOSS:
+			return rules.boss_attack_factor
+	return rules.enemy_attack_factor
 
 
 func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
@@ -619,6 +645,8 @@ func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> v
 ## Enemy effect: a curse card goes into the player's deck (RunState adds it after the
 ## event; the sim only records it so headless runs can see it too).
 func add_curse_card(curse: CardData) -> void:
+	if added_curses.size() >= rules.max_curses_per_fight:
+		return
 	added_curses.append(curse)
 	_emit("add_curse", {"card_id": String(curse.id), "name": curse.display_name})
 

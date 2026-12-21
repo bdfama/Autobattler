@@ -7,6 +7,7 @@
 - New game: pick a class (`PlayerClassData`: HP, gold, starting deck of 20, passive relic). Warrior = heroes + items, Mage = spells, +1 energy.
 - `deck` holds everything you own, but only combat cards (`CardData.is_combat_card()`: spells, player cards, curses) are drawn. Heroes wait on the `bench()`, gear (items and skills, `is_gear()`) in the `bag()`.
 - Start: `_deal_starting_cards` gives all combat cards but only `starting_heroes` + `starting_gear` random ones from the deck; the rest waits in `reserve`. `reward_cards()` offers mostly from the reserve after each win. Elites give a relic plus `elite_reward_picks` of `elite_reward_options`.
+- Spells: `acquire()` of a spell you own calls `upgrade_spell()`: every copy +1 level, +1 use and one shared spell perk. Also at shops (`upgrade_spell_price`) and campfires. `reward_cards()` always offers one upgrade.
 - Hand: 5 cards, +1 every `floors_per_extra_card` floors (one per world), + relics/perks, at most `max_hand_size`. Spells have `max_uses` per run; the last use removes the card.
 - Heroes stay on the board between fights; a copy levels a hero/item up (max Lv4) and the player picks 1 of 3 `PerkData` (`LevelUpPicker`). Fallen heroes go back to the bench with `fallen_wound`.
 - Gear slots = hero level, shared by items and skills (`CardInstance.items`; `skills` is a filtered view). `equip()` / `unequip()` are free and swap when the slot is taken. Only placing a hero costs energy.

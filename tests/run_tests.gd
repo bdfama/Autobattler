@@ -409,8 +409,8 @@ func _reaches(map: Array[MapNode], from: MapNode, wanted: Array, depth: int) -> 
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 18 damage.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 24 damage.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 27 damage.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 36 damage.", "fireball Lv2 text")
 	check(card("keen_edge").build_description(2) == "Passive: +8 attack", "keen edge Lv2 text: " + card("keen_edge").build_description(2))
 	check(card("healing_potion").build_description(1).contains("all heroes"), "potion mentions heroes")
 
@@ -500,7 +500,7 @@ func _test_spells_and_relics() -> void:
 	var slime := sim.units[0]
 	var fireball := CardInstance.new(card("fireball"))
 	sim.play_spell(fireball)
-	check(slime.hp == slime.max_hp - 18 or sim.units[1].hp == sim.units[1].max_hp - 18, "fireball hits a slime for 18")
+	check(slime.hp == slime.max_hp - 27 or sim.units[1].hp == sim.units[1].max_hp - 27, "fireball hits a slime for 27")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -510,7 +510,7 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 36, "phoenix feather doubles fire damage: %d" % lost)
+	check(lost == 54, "phoenix feather doubles fire damage: %d" % lost)
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
 	check(banner.units[0].max_hp == 130, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)

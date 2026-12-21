@@ -30,6 +30,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	BattleSim.combos.assign(combos.values())
 	var rules_path := root.path_join("rules.tres")
 	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()
+	UnitData.attack_tempo = rules.attack_tempo
 
 
 ## Checks a deck against the rules. Returns "" when valid, else the problem.
