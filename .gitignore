@@ -1,9 +1,8 @@
 # Godot 4 generated files
 .godot/
 /android/
-*.import
-# Note: keep *.import ignored only if you re-import on each machine.
-# Godot 4 regenerates .import files from source assets.
+# Note: *.import files next to assets ARE committed in Godot 4.
+# They hold import settings (e.g. nearest filtering for pixel art).
 
 # Exports
 /build/

@@ -43,4 +43,4 @@ feedback/  DevChat inbox (not exported)
 - Combat changes: run the sim with a fixed seed and compare the event log.
 
 ## Git
-- Do not commit `.godot/` or `*.import` (see `.gitignore`).
+- Do not commit `.godot/` (cache). Do commit `*.import` files: they store per-asset import settings such as nearest filtering for pixel art.
