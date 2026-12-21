@@ -3,6 +3,8 @@ extends Control
 ## A card drawn with the Aseprite card template (art/cards): a frame per card kind,
 ## an art window with an element background, and text placed on the template slices.
 ## Full size is 2x the 96x144 template; compact (hand, deck lists) is 1.5x.
+## Only combat cards get a frame. Heroes, items and skills use the same size and clicks,
+## but are drawn as a loose picture with text (_build_piece).
 
 signal pressed
 
@@ -95,10 +97,16 @@ func _build() -> void:
 	tooltip_text = ""
 
 	var element := _element_file(card_data.element)
-	_add_texture(_texture("frame_%s.png" % _kind_file(card_data.kind)), Rect2(Vector2.ZERO, TEMPLATE_SIZE * s))
-	if flipped and _is_hero():
-		_build_back(s)
+	if not mouse_entered.is_connected(_hover_on):
+		mouse_entered.connect(_hover_on)
+		mouse_exited.connect(_hover_off)
+	if not card_data.is_combat_card():
+		if flipped and _is_hero():
+			_build_back(s)
+		else:
+			_build_piece(s)
 		return
+	_add_texture(_texture("frame_%s.png" % _kind_file(card_data.kind)), Rect2(Vector2.ZERO, TEMPLATE_SIZE * s))
 	_add_texture(_texture("art_bg_%s.png" % element), _slice("art", s))
 	var art_texture := _art_texture()
 	if art_texture != null:
@@ -116,9 +124,22 @@ func _build() -> void:
 	_place_fitted(_body_text(), _slice("description", s).grow(-1.5 * s), int(8 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, true)
 
-	if not mouse_entered.is_connected(_hover_on):
-		mouse_entered.connect(_hover_on)
-		mouse_exited.connect(_hover_off)
+
+## A hero, item or skill: no frame, just its picture, name, level and what it does.
+func _build_piece(s: float) -> void:
+	var side := (64.0 if _is_hero() else 48.0) * s
+	var picture := PieceIcon.make_picture(card_data, side)
+	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, 38.0 * s - side / 2.0)
+	add_child(picture)
+	_place_fitted(card_data.display_name, Rect2(Vector2(2, 73) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
+		HORIZONTAL_ALIGNMENT_CENTER, false)
+	var kind := CardData.kind_name(card_data.kind)
+	if _is_hero():
+		kind = "%d energy · %s" % [card_data.cost, UnitData.class_name_of(card_data.unit.unit_class)]
+	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 84) * s, Vector2(92, 8) * s), int(6.5 * s),
+		UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
+	_place_fitted(_body_text(), Rect2(Vector2(4, 95) * s, Vector2(88, 45) * s), int(8 * s), UiKit.INK,
+		HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _is_hero() -> bool:
@@ -136,7 +157,6 @@ func _build_back(s: float) -> void:
 	add_child(shade)
 	_place_fitted(card_data.display_name + (" Lv%d" % level if level > 1 else ""), _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0),
 		int(8 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
-	_place_fitted(str(card_data.cost), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
 	var rows := stat_rows()
 	var row_height := inner.size.y / rows.size()
 	for i in rows.size():
@@ -238,6 +258,8 @@ func _place_fitted(text: String, rect: Rect2, max_size: int, color: Color, align
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_constant_override("line_spacing", spacing)
+	else:
+		label.clip_text = true # Else the unscaled text can widen the label and shift it.
 	var height := maxf(text_size.y, font.get_height(font_size))
 	# Single lines sit half a template pixel higher: the font's descent makes them look low.
 	var nudge := 0.0 if wrap else rect.size.y * 0.06
@@ -271,6 +293,17 @@ func _tier_text() -> String:
 	return ROMAN[clampi(level - 1, 0, ROMAN.size() - 1)]
 
 
+## The big readout for a hero, item or skill that is not drawn as a CardView (PieceIcon).
+static func show_piece_readout(control: Control, piece: CardInstance) -> void:
+	var view := CardView.new()
+	view.instance = piece
+	view.card_data = piece.data
+	view.level = piece.level
+	view.interactive = false
+	view._show_readout_at(control)
+	view.free()
+
+
 func _tooltip() -> String:
 	var text := "%s (%s)\n%s\n%s" % [card_data.display_name, _kind_line(), card_data.build_description(level),
 		"%s · %s" % [CardData.element_name(card_data.element), CardData.rarity_name(card_data.rarity)]]
@@ -285,15 +318,13 @@ func _tooltip() -> String:
 		var stats: PackedStringArray = []
 		for row in stat_rows():
 			stats.append("%s %s" % [row[0], row[1]])
-		text += "\n\n" + " · ".join(stats) + "\n%d item slot%s" % [level, "" if level == 1 else "s"]
+		text += "\n\n" + " · ".join(stats) + "\n%d gear slot%s (items and skills)" % [level, "" if level == 1 else "s"]
 	if card_data.kind == CardData.Kind.SKILL:
-		text += "\nMana %d. Socket two skills of different elements in one hero to fuse them:" % card_data.skill_mana
+		text += "\nMana %d. Uses an item slot. Two skills of different elements on one hero fuse:" % card_data.skill_mana
 		for combo in BattleSim.combos:
 			if combo.element_a == card_data.element or combo.element_b == card_data.element:
 				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a
 				text += "\n+ %s = %s" % [CardData.element_name(other), combo.display_name]
-	if card_data.kind == CardData.Kind.HERO:
-		text += "\nSkill sockets: %d" % (1 if level <= 2 else 2)
 	if instance != null:
 		text += instance.perk_text()
 	return text
@@ -316,7 +347,7 @@ func _kind_line() -> String:
 		CardData.Kind.ITEM:
 			return "Item"
 		CardData.Kind.SKILL:
-			return "Skill · socket into a hero"
+			return "Skill · uses an item slot"
 		CardData.Kind.CURSE:
 			return "Curse · remove at shop or rest"
 		_:
@@ -385,6 +416,7 @@ func _label(text: String, size: int, color: Color) -> Label:
 
 func _hover_on() -> void:
 	_hovered = true
+	z_index = 1 # On top of overlapping cards in the hand.
 	_apply_tint(true)
 	if _touch_input:
 		return
@@ -395,6 +427,7 @@ func _hover_on() -> void:
 
 func _hover_off() -> void:
 	_hovered = false
+	z_index = 0
 	_apply_tint(false)
 	if not _hold_shown:
 		hide_readout()
@@ -407,15 +440,20 @@ func _apply_tint(hovered: bool) -> void:
 
 ## Big readable text for this card (see CardReadout).
 func show_readout() -> void:
-	if not is_inside_tree():
-		return
+	if is_inside_tree():
+		_show_readout_at(self)
+
+
+func _show_readout_at(control: Control) -> void:
 	var lines := _tooltip().split("\n", true, 1)
 	var title := card_data.display_name + (" Lv%d" % level if level > 1 else "")
-	var subtitle := "%s · %d energy" % [_kind_line(), card_data.cost]
+	var subtitle := _kind_line()
+	if not card_data.is_gear():
+		subtitle += " · %d energy" % card_data.cost
 	if _is_hero() and interactive:
 		subtitle += " · right click: flip"
 	var body := lines[1] if lines.size() > 1 else ""
-	CardReadout.show_for(self, title, subtitle, body, UiKit.kind_color(card_data.kind))
+	CardReadout.show_for(control, title, subtitle, body, UiKit.kind_color(card_data.kind))
 
 
 func hide_readout() -> void:

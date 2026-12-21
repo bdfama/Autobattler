@@ -17,8 +17,10 @@ func _initialize() -> void:
 	_test_curses()
 	_test_mana_and_abilities()
 	_test_acts_and_seasons()
+	_test_map_services()
 	_test_wounds_and_nasty_enemies()
 	_test_skills_and_combos()
+	_test_bench_and_bag()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -200,9 +202,9 @@ func _test_skills_and_combos() -> void:
 	check(lib.combos.size() == 6, "six skill combos load")
 	var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
 	var archer: CardInstance = hero["card"]
-	check(archer.socket_count() == 2, "a Lv3 hero has two skill sockets")
-	archer.skills.append(CardInstance.new(card("fire_nova")))
-	archer.skills.append(CardInstance.new(card("earth_spike")))
+	check(archer.item_slots() == 3, "a Lv3 hero has three gear slots")
+	archer.items.append(CardInstance.new(card("fire_nova")))
+	archer.items.append(CardInstance.new(card("earth_spike")))
 	var sim := _sim([hero], "golem_march")
 	var unit := sim.units[0]
 	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Nature skills fuse into Magma Eruption")
@@ -216,9 +218,62 @@ func _test_skills_and_combos() -> void:
 
 	check(cast, "the hero casts its combo skill when its mana is full")
 	var single := _hero("ember_knight", Vector2i(3, 5))
-	single["card"].skills.append(CardInstance.new(card("frost_shard")))
+	single["card"].items.append(CardInstance.new(card("frost_shard")))
 	var single_sim := _sim([single], "slimes")
 	check(single_sim.units[0].skill_casts.size() == 1 and not single_sim.units[0].skill_casts[0]["combo"], "one skill stays a normal skill")
+
+
+## Heroes and gear are not drawn; gear moves for free between the bag and heroes.
+func _test_bench_and_bag() -> void:
+	var run: Node = root.get_node("RunState")
+	run.rules = lib.rules
+	run.deck.clear()
+	run.board.clear()
+	var ids := ["ember_knight", "thorn_archer", "iron_sword", "oak_shield", "fire_nova", "war_cry", "war_cry", "dead_weight"]
+	var c: Array[CardInstance] = []
+	for id: String in ids:
+		c.append(CardInstance.new(card(id)))
+	run.deck.assign(c)
+	var knight := c[0]
+	var archer := c[1]
+	check(run.draw_pile().size() == 3, "only combat cards are drawn")
+	check(run.bench().size() == 2 and run.bag().size() == 3, "heroes start on the bench, gear in the bag")
+	run.place_hero(knight, Vector2i(3, 5))
+	check(run.equip(c[2], knight) and run.bag().size() == 2, "the sword is equipped")
+	check(run.equip(c[4], knight) and knight.items == [c[4]], "a skill replaces the sword in a full hero")
+	check(run.bag().has(c[2]), "the replaced sword is back in the bag")
+	run.equip(c[3], archer)
+	run.equip(c[4], archer)
+	check(archer.items == [c[4]] and knight.items == [c[3]], "two full heroes swap gear")
+	check(not run.equip(c[5], knight), "spells can't be equipped")
+	run.bench_hero(knight)
+	check(run.bench().size() == 2 and run.holder_of(c[3]) == knight, "a benched hero keeps its gear")
+	check(run.preview_unit(knight).max_hp == card("ember_knight").unit.max_hp + card("oak_shield").bonus_hp, "the preview shows stats with gear")
+	run.remove_card(knight)
+	check(run.bag().has(c[3]), "gear of a removed hero goes to the bag")
+	check(lib.rules.hand_size(9) == 5 and lib.rules.hand_size(10) == 6, "the hand grows once per world")
+	run.deck.clear()
+	run.board.clear()
+
+	# A run starts with a few random heroes and gear; the rest comes back as rewards.
+	var cards: Array[CardData] = lib.rules.default_deck
+	var first_heroes := {}
+	for s in range(1, 21):
+		run.rng.seed = s
+		run.deck.clear()
+		run._deal_starting_cards(cards)
+		first_heroes[run.heroes()[0].data.id] = true
+		check(run.heroes().size() == lib.rules.starting_heroes and run.bag().size() == lib.rules.starting_gear,
+			"seed %d starts with the right number of heroes and gear" % s)
+		check(run.deck.size() + run.reserve.size() == cards.size(), "seed %d loses no cards" % s)
+	check(first_heroes.size() > 1, "the starting heroes differ per run")
+	var offer: Array[CardData] = run.reward_cards(3)
+	check(offer.size() == 3 and run.reserve.has(offer[0]) and run.reserve.has(offer[1]), "rewards offer your own deck first")
+	run.acquire(offer[0])
+	check(not run.reserve.has(offer[0]), "a taken reward leaves the reserve")
+	run.reserve.clear()
+	check(run.reward_cards(4).size() == 4, "rewards stay full when the reserve is empty")
+	run.deck.clear()
 
 
 func _test_acts_and_seasons() -> void:
@@ -232,6 +287,76 @@ func _test_acts_and_seasons() -> void:
 	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH) == 1, "season 1 starts at the epoch")
 	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH + 14 * 86400) == 2, "a season lasts 2 weeks")
 	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH + 14 * 86400 - 1) == 1, "season 1 ends just before day 14")
+
+
+func _test_map_services() -> void:
+	# Test scripts cannot name autoloads directly, so fetch the nodes from the tree.
+	var card_db := root.get_node("CardDB")
+	if card_db.library.encounters.is_empty(): # _ready has not run yet.
+		card_db.reload()
+	var run: Node = root.get_node("RunState")
+	run.rules = lib.rules
+	var seeds := 250
+	for act in range(1, lib.rules.bosses_per_act.size() + 2):
+		run.act = act
+		var bad := {} ## problem -> seeds that show it
+		for s in range(1, seeds + 1):
+			run.rng.seed = s
+			run._generate_map()
+			for problem in _map_problems(run.map, lib.rules.map_floors - 2, run.MAX_CROSSINGS):
+				if not bad.has(problem):
+					bad[problem] = []
+				bad[problem].append(s)
+		check(bad.is_empty(), "act %d maps (%d floors): %s" % [act, run.act_floors(), bad])
+	run.act = 1
+	run.map.clear()
+
+
+## Broken map guarantees: shop pairs, services out of reach, too many crossing paths.
+func _map_problems(map: Array[MapNode], pre_boss: int, max_crossings: int) -> Array[String]:
+	var problems := {} ## used as a set
+	var edges: Array = [] ## [from: MapNode, to: MapNode]
+	for node in map:
+		for index in node.next:
+			edges.append([node, map[index]])
+		if node.is_battle() != (node.encounter != null):
+			problems["encounter does not match type"] = true
+		if node.floor_index == 0 and node.type != MapNode.Type.FIGHT:
+			problems["floor 0 is not a fight"] = true
+		if node.floor_index == pre_boss and node.type != MapNode.Type.REST:
+			problems["no rest before the boss"] = true
+		if node.type == MapNode.Type.SHOP:
+			for other in map:
+				if other.type == MapNode.Type.SHOP and other.floor_index == node.floor_index + 1 \
+						and (node.next.has(other.index) or is_equal_approx(node.x, other.x)):
+					problems["two shops in a row"] = true
+		if node.floor_index < pre_boss and not _reaches(map, node, [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL], 3):
+			problems["no service within 3 floors"] = true
+		if node.floor_index == 0:
+			if not _reaches(map, node, [MapNode.Type.SHOP], pre_boss - 1):
+				problems["no shop on any route"] = true
+			if not _reaches(map, node, [MapNode.Type.REST, MapNode.Type.WELL], pre_boss - 1):
+				problems["no heal on any route"] = true
+	var crossings := 0
+	for i in edges.size():
+		for j in range(i + 1, edges.size()):
+			var a: Array = edges[i]
+			var b: Array = edges[j]
+			if a[0].floor_index == b[0].floor_index and (a[0].x - b[0].x) * (a[1].x - b[1].x) < 0.0:
+				crossings += 1
+	if crossings > max_crossings:
+		problems["too many crossings"] = true
+	var found: Array[String] = []
+	found.assign(problems.keys())
+	return found
+
+
+## True if a path from `from` leads to a node of a wanted type within `depth` floors.
+func _reaches(map: Array[MapNode], from: MapNode, wanted: Array, depth: int) -> bool:
+	for index in from.next:
+		if depth > 0 and (wanted.has(map[index].type) or _reaches(map, map[index], wanted, depth - 1)):
+			return true
+	return false
 
 
 func _test_descriptions() -> void:

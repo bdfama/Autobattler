@@ -5,6 +5,7 @@ signal changed
 
 const LANES := 5 ## Map columns.
 const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
+const SERVICE_REACH := 3 ## A shop, rest or well is always reachable within this many floors.
 
 var active: bool = false
 var rules: GameRules
@@ -12,6 +13,8 @@ var hp: int = 0
 var max_hp: int = 0
 var gold: int = 0
 var deck: Array[CardInstance] = []
+## Heroes and gear from your deck that you don't have yet. Rewards offer these first.
+var reserve: Array[CardData] = []
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 var relics: Array[RelicData] = []
@@ -63,8 +66,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	blessings.clear()
 	last_curse_text = ""
 	pending_level_ups.clear()
-	for card in SaveManager.get_deck(player_class):
-		_add_or_merge(card)
+	_deal_starting_cards(SaveManager.get_deck(player_class))
 	current_node = -1
 	gems_earned = 0
 	pending_relic_choice = false
@@ -75,6 +77,31 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_generate_map()
 	active = true
 	changed.emit()
+
+
+## You start with all combat cards, but only a few random heroes and pieces of gear from
+## your deck. The others go to the reserve and come back as rewards.
+func _deal_starting_cards(cards: Array[CardData]) -> void:
+	reserve.clear()
+	var shuffled := cards.duplicate()
+	for i in range(shuffled.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: CardData = shuffled[i]
+		shuffled[i] = shuffled[j]
+		shuffled[j] = tmp
+	var heroes_left := rules.starting_heroes
+	var gear_left := rules.starting_gear
+	for card: CardData in shuffled:
+		if card.kind == CardData.Kind.HERO and heroes_left > 0:
+			heroes_left -= 1
+			_add_or_merge(card)
+		elif card.is_gear() and gear_left > 0:
+			gear_left -= 1
+			_add_or_merge(card)
+		elif card.is_combat_card():
+			_add_or_merge(card)
+		else:
+			reserve.append(card)
 
 
 ## 1-based floor in the current act (or the one about to be entered).
@@ -145,7 +172,7 @@ func hand_size() -> int:
 		for effect in relic.effects:
 			if effect != null:
 				size += effect.draw_bonus()
-	return size
+	return mini(size, rules.max_hand_size)
 
 
 func energy_per_fight() -> int:
@@ -233,8 +260,6 @@ func _generate_map() -> void:
 			node.floor_index = f
 			node.x = (lane + 0.5) / LANES
 			node.type = _node_type_for_floor(f)
-			if node.is_battle():
-				node.encounter = _pick_encounter(node.type, floor_offset + f + 1)
 			map.append(node)
 			row[lane] = node
 		by_lane.append(row)
@@ -244,6 +269,116 @@ func _generate_map() -> void:
 			var to: MapNode = by_lane[f + 1][edge[1]]
 			if not from.next.has(to.index):
 				from.next.append(to.index)
+	_fix_services()
+	# Encounters come last, so they match the final node types.
+	for node in map:
+		if node.is_battle():
+			node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
+
+
+## Changes node types (never paths) so that shops never follow each other, every floor-0 node
+## can reach a shop and a heal before the pre-boss rest, and a service is never far away.
+func _fix_services() -> void:
+	var pre_boss := rules.map_floors - 2
+	var starts: Array[MapNode] = []
+	var normal: Array[MapNode] = []
+	for node in map:
+		if node.floor_index == 0:
+			starts.append(node)
+		if node.floor_index < pre_boss:
+			normal.append(node)
+	_break_shop_pairs()
+	var heals: Array[MapNode.Type] = [MapNode.Type.REST, MapNode.Type.WELL]
+	var services: Array[MapNode.Type] = [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL]
+	_ensure_reachable(starts, [MapNode.Type.SHOP], pre_boss - 1, MapNode.Type.SHOP)
+	_ensure_reachable(starts, heals, pre_boss - 1, MapNode.Type.WELL)
+	_ensure_reachable(normal, services, SERVICE_REACH, MapNode.Type.WELL)
+
+
+## Turns shops into wells until no two shops are neighbours, the most crowded shop first.
+func _break_shop_pairs() -> void:
+	while true:
+		var worst: MapNode = null
+		var most := 0
+		for node in map:
+			if node.type != MapNode.Type.SHOP:
+				continue
+			var count := _shop_neighbours(node)
+			if count > most:
+				most = count
+				worst = node
+		if worst == null:
+			return
+		worst.type = MapNode.Type.WELL
+
+
+## Shops linked to this node by a path, or in the same lane one floor below or above.
+func _shop_neighbours(node: MapNode) -> int:
+	var count := 0
+	for other in map:
+		if other.type != MapNode.Type.SHOP or absi(other.floor_index - node.floor_index) != 1:
+			continue
+		if node.next.has(other.index) or other.next.has(node.index) or is_equal_approx(node.x, other.x):
+			count += 1
+	return count
+
+
+## All nodes on the next `depth` floors that a path from `from` leads to.
+func _nodes_ahead(from: MapNode, depth: int) -> Array[MapNode]:
+	var found: Array[MapNode] = []
+	var row: Array[MapNode] = [from]
+	for step in depth:
+		var above: Array[MapNode] = []
+		for node in row:
+			for index in node.next:
+				if not above.has(map[index]):
+					above.append(map[index])
+		found.append_array(above)
+		row = above
+	return found
+
+
+## Adds `new_type` nodes until each of `starts` has a node of a `wanted` type within `depth`
+## floors. Each step changes the node that helps the most starts, to keep changes few.
+func _ensure_reachable(starts: Array[MapNode], wanted: Array[MapNode.Type], depth: int, new_type: MapNode.Type) -> void:
+	while true:
+		var helps := {} ## MapNode -> number of lacking starts that reach it
+		for start in starts:
+			var ahead := _nodes_ahead(start, depth)
+			if ahead.any(func(n: MapNode) -> bool: return wanted.has(n.type)):
+				continue
+			for node in ahead:
+				helps[node] = int(helps.get(node, 0)) + 1
+		var picked := _pick_node_to_change(helps, new_type)
+		if picked == null:
+			return
+		picked.type = new_type
+
+
+## The most helpful candidate: fights first, elites and relics only if no fight can take it,
+## wells and rests last. Ties are broken by the seeded rng. Null if there is no candidate.
+func _pick_node_to_change(helps: Dictionary, new_type: MapNode.Type) -> MapNode:
+	var tiers: Array[Array] = [
+		[MapNode.Type.FIGHT],
+		[MapNode.Type.ELITE, MapNode.Type.TREASURE],
+		[MapNode.Type.WELL, MapNode.Type.REST],
+	]
+	for tier in tiers:
+		var best: Array[MapNode] = []
+		var most := 0
+		for node: MapNode in helps:
+			var count: int = helps[node]
+			if count < most or not tier.has(node.type) or node.floor_index >= rules.map_floors - 2:
+				continue
+			if new_type == MapNode.Type.SHOP and _shop_neighbours(node) > 0:
+				continue
+			if count > most:
+				best.clear()
+				most = count
+			best.append(node)
+		if not best.is_empty():
+			return best[rng.randi_range(0, best.size() - 1)]
+	return null
 
 
 func _shuffle(values: Array[int]) -> void:
@@ -371,7 +506,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	# Damage stays on heroes until a campfire or well heals it.
 	for hero: CardInstance in wounds:
 		hero.wound = clampf(wounds[hero], 0.0, 0.95)
-	# Heroes that died leave the board and go back to the draw pile, keeping level and items.
+	# Heroes that died leave the board and go back to the bench, keeping level and items.
 	for hero in fallen:
 		hero.wound = rules.fallen_wound
 		if is_on_board(hero):
@@ -419,13 +554,10 @@ func end_run(victory: bool) -> void:
 
 # ---------------------------------------------------------------- deck and board
 
-## Cards you can draw this fight: not on the board and not attached to a hero.
+## Cards you can draw in a fight: spells, player cards and curses.
+## Heroes and gear are not cards you draw; see bench() and bag().
 func draw_pile() -> Array[CardInstance]:
-	var pile: Array[CardInstance] = []
-	for card in deck:
-		if not is_on_board(card) and not is_attached(card):
-			pile.append(card)
-	return pile
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card())
 
 
 func draw_hand() -> Array[CardInstance]:
@@ -435,32 +567,34 @@ func draw_hand() -> Array[CardInstance]:
 		var tmp := pile[i]
 		pile[i] = pile[j]
 		pile[j] = tmp
-	var hand := pile.slice(0, mini(hand_size(), pile.size()))
-	# With an empty board, make sure the hand has at least one hero (if the deck has one).
-	if board.is_empty() and not hand.any(_is_hero):
-		for card in pile.slice(hand.size()):
-			if _is_hero(card):
-				if hand.is_empty():
-					hand.append(card)
-				else:
-					hand[hand.size() - 1] = card
-				break
-	return hand
+	return pile.slice(0, mini(hand_size(), pile.size()))
 
 
-func _is_hero(card: CardInstance) -> bool:
-	return card.data.kind == CardData.Kind.HERO
+## Every hero you own, on the board or on the bench.
+func heroes() -> Array[CardInstance]:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO)
+
+
+## Heroes that are not on the board.
+func bench() -> Array[CardInstance]:
+	return heroes().filter(func(c: CardInstance) -> bool: return not is_on_board(c))
+
+
+## Items and skills that no hero has equipped.
+func bag() -> Array[CardInstance]:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear() and holder_of(c) == null)
 
 
 func is_on_board(card: CardInstance) -> bool:
 	return board.values().has(card)
 
 
-func is_attached(card: CardInstance) -> bool:
-	for hero: CardInstance in board.values():
-		if hero.items.has(card) or hero.skills.has(card):
-			return true
-	return false
+## The hero (board or bench) that has this item or skill equipped, or null.
+func holder_of(gear: CardInstance) -> CardInstance:
+	for hero in heroes():
+		if hero.items.has(gear):
+			return hero
+	return null
 
 
 func hero_cell(card: CardInstance) -> Vector2i:
@@ -491,20 +625,57 @@ func move_hero(from: Vector2i, to: Vector2i) -> void:
 	changed.emit()
 
 
-func attach_item(item: CardInstance, hero: CardInstance) -> bool:
-	if item.data.kind != CardData.Kind.ITEM or not hero.has_free_item_slot():
+## Takes a hero off the board; it waits on the bench with its gear.
+func bench_hero(card: CardInstance) -> bool:
+	if not is_on_board(card):
 		return false
-	hero.items.append(item)
+	board.erase(hero_cell(card))
 	changed.emit()
 	return true
 
 
-func attach_skill(skill: CardInstance, hero: CardInstance) -> bool:
-	if skill.data.kind != CardData.Kind.SKILL or not hero.has_free_socket():
+## Equips an item or skill for free, from the bag or from another hero. Gear that was in
+## `slot` (or in the first slot when the hero is full) swaps places with it.
+func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
+	if not gear.data.is_gear() or hero.data.kind != CardData.Kind.HERO or hero.items.has(gear):
 		return false
-	hero.skills.append(skill)
+	var index := -1
+	if slot >= 0 and slot < hero.items.size():
+		index = slot
+	elif not hero.has_free_item_slot():
+		index = 0
+	var from := holder_of(gear)
+	var from_index := from.items.find(gear) if from != null else -1
+	if from != null:
+		from.items.remove_at(from_index)
+	if index < 0:
+		hero.items.append(gear)
+	else:
+		if from != null:
+			from.items.insert(from_index, hero.items[index])
+		hero.items[index] = gear
 	changed.emit()
 	return true
+
+
+## Puts equipped gear back in the bag (free).
+func unequip(gear: CardInstance) -> bool:
+	var hero := holder_of(gear)
+	if hero == null:
+		return false
+	hero.items.erase(gear)
+	changed.emit()
+	return true
+
+
+## The hero as it would enter a fight now, with level, gear, perks, relics and wounds applied.
+func preview_unit(hero: CardInstance) -> BattleUnit:
+	var cell := hero_cell(hero)
+	if not is_on_board(hero):
+		# On the bench: any row outside the preferred zone, so there is no zone bonus.
+		cell = Vector2i(0, BattleSim.BOARD_HEIGHT - 1 if hero.data.unit.preferred_zone == UnitData.Zone.FRONT else BattleSim.PLAYER_FIRST_ROW)
+	var sim := BattleSim.new(rules, hp, max_hp, [{"card": hero, "cell": cell}], EncounterData.new(), 1, bonuses(), 1)
+	return sim.units[0]
 
 
 ## A spell was cast. Returns true if it used its last charge and left the deck.
@@ -523,6 +694,7 @@ func use_spell(card: CardInstance) -> bool:
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
 	var text := _add_or_merge(data)
+	reserve.erase(data)
 	changed.emit()
 	return text
 
@@ -537,6 +709,11 @@ func _add_or_merge(data: CardData) -> String:
 			_queue_level_up(existing)
 			return "%s reached level %d!" % [data.display_name, existing.level]
 	deck.append(CardInstance.new(data))
+	match data.kind:
+		CardData.Kind.HERO:
+			return "%s joins your bench." % data.display_name
+		CardData.Kind.ITEM, CardData.Kind.SKILL:
+			return "%s is in your bag." % data.display_name
 	return "%s added to your deck." % data.display_name
 
 
@@ -577,7 +754,7 @@ func all_instances() -> Array[CardInstance]:
 	for card in deck:
 		if not list.has(card):
 			list.append(card)
-		for item in card.items + card.skills:
+		for item in card.items:
 			if not list.has(item):
 				list.append(item)
 	return list
@@ -654,9 +831,8 @@ func has_curses() -> bool:
 func remove_card(card: CardInstance) -> void:
 	if is_on_board(card):
 		board.erase(hero_cell(card))
-	for hero: CardInstance in board.values():
+	for hero in heroes():
 		hero.items.erase(card)
-		hero.skills.erase(card)
 	deck.erase(card)
 	changed.emit()
 
@@ -667,6 +843,25 @@ func random_cards(count: int) -> Array[CardData]:
 	while picked.size() < count and not pool.is_empty():
 		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 	return picked
+
+
+## Rewards after a win: all but one come from your own deck (the reserve) while it lasts,
+## the rest from every unlocked card.
+func reward_cards(count: int) -> Array[CardData]:
+	var picked: Array[CardData] = []
+	var own := reserve.duplicate()
+	while picked.size() < count - 1 and not own.is_empty():
+		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
+		if not picked.has(card) and can_acquire(card):
+			picked.append(card)
+	for card in random_cards(count * 2):
+		if picked.size() < count and not picked.has(card):
+			picked.append(card)
+	return picked
+
+
+func is_elite_node() -> bool:
+	return current_node >= 0 and map[current_node].type == MapNode.Type.ELITE
 
 
 func random_relics(count: int) -> Array[RelicData]:
@@ -753,7 +948,10 @@ func summary() -> Dictionary:
 		cards.append(card.get_display_name() + (" (%d uses)" % card.uses_left if card.uses_left >= 0 else ""))
 	var board_text: PackedStringArray = []
 	for cell in board:
-		board_text.append("%s@%d,%d" % [board[cell].get_display_name(), cell.x, cell.y])
+		var gear: PackedStringArray = []
+		for item: CardInstance in board[cell].items:
+			gear.append(item.get_display_name())
+		board_text.append("%s@%d,%d%s" % [board[cell].get_display_name(), cell.x, cell.y, " [%s]" % ", ".join(gear) if not gear.is_empty() else ""])
 	var relic_names: PackedStringArray = []
 	for relic in relics:
 		relic_names.append(relic.display_name)

@@ -82,23 +82,29 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 
 
-## Socketed skills: two skills of different elements with a matching combo fuse into it.
+## Equipped skills: every pair of different elements with a matching combo fuses into it.
 ## A hero without an ability of its own gets a mana bar for its skills.
 func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
-	if card.skills.is_empty():
+	var remaining := card.skills
+	if remaining.is_empty():
 		return
-	var remaining: Array[CardInstance] = card.skills.duplicate()
-	if remaining.size() >= 2 and combos.size() > 0:
-		var a := remaining[0]
-		var b := remaining[1]
-		for combo: SkillComboData in combos:
-			if a.data.element != b.data.element and combo.matches(a.data.element, b.data.element):
-				unit.skill_casts.append({"name": combo.display_name, "effects": combo.effects, "level": mini(a.level, b.level),
-					"element": combo.element_a, "fx": String(SkillComboData.Fx.keys()[combo.fx]).to_lower(), "combo": true,
-					"mana": combo.mana})
-				remaining.erase(a)
-				remaining.erase(b)
-				break
+	var index := 0
+	while index < remaining.size():
+		var a := remaining[index]
+		var fused := false
+		for b: CardInstance in remaining.slice(index + 1):
+			var combo := _combo_for(a, b)
+			if combo == null:
+				continue
+			unit.skill_casts.append({"name": combo.display_name, "effects": combo.effects, "level": mini(a.level, b.level),
+				"element": combo.element_a, "fx": String(SkillComboData.Fx.keys()[combo.fx]).to_lower(), "combo": true,
+				"mana": combo.mana})
+			remaining.erase(a)
+			remaining.erase(b)
+			fused = true
+			break
+		if not fused:
+			index += 1
 	for skill in remaining:
 		unit.skill_casts.append({"name": skill.data.display_name, "effects": skill.data.effects, "level": skill.level,
 			"element": skill.data.element, "fx": String(CardData.Element.keys()[skill.data.element]).to_lower(), "combo": false,
@@ -109,6 +115,15 @@ func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
 			mana = mini(mana, cast["mana"])
 		unit.max_mana = mana
 		unit.ability_name = unit.skill_casts[0]["name"]
+
+
+func _combo_for(a: CardInstance, b: CardInstance) -> SkillComboData:
+	if a.data.element == b.data.element:
+		return null
+	for combo: SkillComboData in combos:
+		if combo.matches(a.data.element, b.data.element):
+			return combo
+	return null
 
 
 ## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)

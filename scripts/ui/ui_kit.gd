@@ -28,7 +28,7 @@ const KIND_COLORS := {
 	CardData.Kind.CURSE: CURSE_COLOR,
 	CardData.Kind.SKILL: SKILL_COLOR,
 }
-const SKILL_COLOR := Color("8f7ad8") ## Skill cards (socketed into heroes).
+const SKILL_COLOR := Color("8f7ad8") ## Skill cards (equipped in item slots).
 const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
 const RELIC_COLOR := ORANGE
 
@@ -108,7 +108,7 @@ static func centered_column(parent: Control, separation: int = 16) -> VBoxContai
 	return column
 
 
-## Top bar with HP, gold, floor, deck size and relics.
+## Top bar with HP, gold, floor, number of combat cards and relics.
 static func run_header(parent: Control) -> HBoxContainer:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -124,7 +124,7 @@ static func run_header(parent: Control) -> HBoxContainer:
 	bar.add_child(label("HP %d/%d" % [RunState.hp, RunState.max_hp], 20, Color("ff8a8a")))
 	bar.add_child(label("Gold %d" % RunState.gold, 20, Color("f0c75a")))
 	bar.add_child(label("%s · Floor %d/%d" % [RunState.act_name(), RunState.floor_number(), RunState.act_floors()], 20))
-	bar.add_child(label("Deck %d" % RunState.deck.size(), 20))
+	bar.add_child(label("Cards %d" % RunState.draw_pile().size(), 20))
 	var relic_names: PackedStringArray = []
 	for relic in RunState.relics:
 		relic_names.append(relic.display_name)

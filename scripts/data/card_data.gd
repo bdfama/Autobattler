@@ -6,7 +6,7 @@ extends Resource
 ##   SPELL - played during a fight, limited uses per run. Fill in "Spell".
 ##   ITEM  - attached to a hero on the board. Fill in "Item".
 ##   PLAYER - like a spell, but it powers up you, the player (block, thorns...). Fill in "Spell".
-##   SKILL - socketed into a hero; cast when the hero's mana is full. Its effects are in
+##   SKILL - takes an item slot on a hero; cast when the hero's mana is full. Its effects are in
 ##           "Spell" > effects. Two skills of different elements on one hero fuse into a
 ##           combo skill (SkillComboData in data/combos).
 
@@ -79,6 +79,17 @@ func merges() -> bool:
 ## Spells and player cards are cast during the fight and have limited uses.
 func is_castable() -> bool:
 	return kind == Kind.SPELL or kind == Kind.PLAYER
+
+
+## Gear (items and skills) is equipped in a hero's item slots.
+func is_gear() -> bool:
+	return kind == Kind.ITEM or kind == Kind.SKILL
+
+
+## Real cards: what you draw and play during a fight. Heroes and gear live on the bench
+## and in the bag instead.
+func is_combat_card() -> bool:
+	return is_castable() or kind == Kind.CURSE
 
 
 func build_description(level: int = 1) -> String:

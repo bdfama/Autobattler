@@ -58,7 +58,7 @@ func _build() -> void:
 		relic_button.tooltip_text = _relic.build_description()
 		relic_button.disabled = _relic_sold or RunState.gold < RunState.rules.relic_price
 		services.add_child(relic_button)
-	var remove := UiKit.button("Remove a card (%dg)" % RunState.rules.remove_price, _remove, 240)
+	var remove := UiKit.button("Remove one (%dg)" % RunState.rules.remove_price, _remove, 240)
 	remove.disabled = _removed_here or RunState.gold < RunState.rules.remove_price or RunState.deck.size() <= 1
 	services.add_child(remove)
 	services.add_child(UiKit.button("Leave", func() -> void: EventBus.go_to("map")))
@@ -93,7 +93,7 @@ func _buy_relic() -> void:
 
 
 func _remove() -> void:
-	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card?")
+	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card, hero or item?")
 	picker.picked.connect(func(card: CardInstance) -> void:
 		if RunState.spend_gold(RunState.rules.remove_price):
 			RunState.remove_card(card)

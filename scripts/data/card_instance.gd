@@ -9,10 +9,16 @@ var data: CardData
 var level: int = 1
 ## For spells: uses left this run. -1 = unlimited.
 var uses_left: int = -1
-## For heroes on the board: attached item instances.
+## For heroes: equipped gear (items and skills share the same slots, see item_slots()).
 var items: Array[CardInstance] = []
-## For heroes on the board: socketed skill cards.
-var skills: Array[CardInstance] = []
+## The equipped gear that is a skill (read only, equip through `items`).
+var skills: Array[CardInstance]:
+	get:
+		var list: Array[CardInstance] = []
+		for item in items:
+			if item.data.kind == CardData.Kind.SKILL:
+				list.append(item)
+		return list
 ## Perks picked on level-ups (heroes and items).
 var perks: Array[PerkData] = []
 ## Heroes: fraction of max HP missing, carried between fights (0 = healthy).
@@ -57,19 +63,9 @@ func perk_bonus(field: StringName) -> int:
 	return total
 
 
+## Gear slots of a hero (items and skills): one per level.
 func item_slots() -> int:
 	return level if data.kind == CardData.Kind.HERO else 0
-
-
-## Skill sockets: 1 at level 1-2, 2 at level 3-4.
-func socket_count() -> int:
-	if data.kind != CardData.Kind.HERO:
-		return 0
-	return 1 if level <= 2 else 2
-
-
-func has_free_socket() -> bool:
-	return skills.size() < socket_count()
 
 
 func has_free_item_slot() -> bool:

@@ -12,9 +12,21 @@ extends Resource
 @export var deck_size: int = 20
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
-## You draw one extra card every this many floors.
-@export var floors_per_extra_card: int = 3
+## You draw one extra card every this many floors (10 = one more per world).
+@export var floors_per_extra_card: int = 10
+## You never hold more cards than this; extra draws stay in the deck.
+@export var max_hand_size: int = 10
 @export var default_deck: Array[CardData] = []
+
+## Heroes and gear (items, skills) you start a run with, picked at random from your deck.
+## The rest of your deck shows up in the rewards after a win.
+@export var starting_heroes: int = 2
+@export var starting_gear: int = 1
+## Rewards shown after a win; you take one of them.
+@export var reward_options: int = 3
+## Elites show more rewards and let you take more of them (on top of the relic).
+@export var elite_reward_options: int = 4
+@export var elite_reward_picks: int = 2
 
 @export_group("Levels")
 @export var max_level: int = 4
