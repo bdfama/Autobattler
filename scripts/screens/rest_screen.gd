@@ -6,7 +6,7 @@ func _ready() -> void:
 	UiKit.run_header(self)
 	var column := UiKit.centered_column(self, 16)
 	column.add_child(UiKit.title("Campfire"))
-	column.add_child(UiKit.button("Rest: heal %d%% HP" % RunState.rules.rest_heal_percent, _rest, 320))
+	column.add_child(UiKit.button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 320))
 	column.add_child(UiKit.button("Reflect: remove a card", _remove, 320))
 	if RunState.has_curses():
 		var purify := UiKit.button("Purify: remove all curses", _purify, 320)

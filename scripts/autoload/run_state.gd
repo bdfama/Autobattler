@@ -16,6 +16,8 @@ var board: Dictionary = {}
 var relics: Array[RelicData] = []
 ## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
 var afflictions: Array[RelicData] = []
+## Temporary buffs from wells: [{"relic": RelicData, "fights": int}], counted down per fight.
+var blessings: Array[Dictionary] = []
 ## What the last elite did to you, shown on the reward screen ("" = nothing).
 var last_curse_text: String = ""
 ## The character the player chose for this run ("you").
@@ -55,6 +57,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	board.clear()
 	relics.clear()
 	afflictions.clear()
+	blessings.clear()
 	last_curse_text = ""
 	pending_level_ups.clear()
 	for card in SaveManager.get_deck(player_class):
@@ -128,6 +131,8 @@ func bonuses() -> Array[RelicData]:
 		list.append(player_class.passive)
 	list.append_array(relics)
 	list.append_array(afflictions)
+	for blessing in blessings:
+		list.append(blessing["relic"])
 	return list
 
 
@@ -208,8 +213,10 @@ func _node_type_for_floor(f: int) -> MapNode.Type:
 		return MapNode.Type.FIGHT
 	if roll <= 78:
 		return MapNode.Type.SHOP
-	if roll <= 92:
+	if roll <= 86:
 		return MapNode.Type.REST
+	if roll <= 94:
+		return MapNode.Type.WELL
 	return MapNode.Type.TREASURE
 
 
@@ -264,6 +271,8 @@ func enter_node(index: int) -> String:
 			return "shop"
 		MapNode.Type.REST:
 			return "rest"
+		MapNode.Type.WELL:
+			return "well"
 		MapNode.Type.TREASURE:
 			pending_relic_choice = true
 			return "reward"
@@ -275,12 +284,18 @@ func current_encounter() -> EncounterData:
 
 
 ## Called after a battle. Returns the next screen.
-func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] = []) -> String:
+## `wounds`: CardInstance -> fraction of HP missing for heroes that survived.
+func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] = [], wounds: Dictionary = {}) -> String:
 	hp = player_hp
+	# Damage stays on heroes until a campfire or well heals it.
+	for hero: CardInstance in wounds:
+		hero.wound = clampf(wounds[hero], 0.0, 0.95)
 	# Heroes that died leave the board and go back to the draw pile, keeping level and items.
 	for hero in fallen:
+		hero.wound = rules.fallen_wound
 		if is_on_board(hero):
 			board.erase(hero_cell(hero))
+	_tick_blessings()
 	if hp <= 0:
 		end_run(false)
 		return "result"
@@ -585,9 +600,54 @@ func spend_gold(amount: int) -> bool:
 	return true
 
 
+## Campfire rest: heals you and fully heals every hero.
 func rest_heal() -> void:
 	hp = mini(hp + int(max_hp * rules.rest_heal_percent / 100.0), max_hp)
+	heal_heroes(1.0)
 	changed.emit()
+
+
+## Heals every hero card by `fraction` of its max HP.
+func heal_heroes(fraction: float) -> void:
+	for card in deck:
+		card.wound = maxf(card.wound - fraction, 0.0)
+
+
+func wounded_heroes() -> int:
+	return deck.filter(func(c: CardInstance) -> bool: return c.wound > 0.0).size()
+
+
+## Well: pay gold to heal heroes and yourself.
+func well_heal() -> bool:
+	if not spend_gold(rules.well_heal_price):
+		return false
+	hp = mini(hp + int(max_hp * rules.well_heal_percent / 100.0), max_hp)
+	heal_heroes(rules.well_heal_percent / 100.0)
+	changed.emit()
+	return true
+
+
+## Well: pay gold for a temporary buff that lasts a few fights.
+func well_bless(relic: RelicData) -> bool:
+	if not spend_gold(rules.well_blessing_price):
+		return false
+	blessings.append({"relic": relic, "fights": rules.well_blessing_fights})
+	changed.emit()
+	return true
+
+
+func _tick_blessings() -> void:
+	for blessing in blessings:
+		blessing["fights"] -= 1
+	blessings = blessings.filter(func(b: Dictionary) -> bool: return b["fights"] > 0)
+
+
+## An enemy put a curse card in your deck (it stays after the fight).
+func add_curse_card(curse: CardData) -> CardInstance:
+	var card := CardInstance.new(curse)
+	deck.append(card)
+	changed.emit()
+	return card
 
 
 func next_battle_seed() -> int:

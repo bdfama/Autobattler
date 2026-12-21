@@ -2,7 +2,7 @@ class_name MapNode
 extends RefCounted
 ## One stop on the run map.
 
-enum Type { FIGHT, ELITE, SHOP, REST, TREASURE, BOSS }
+enum Type { FIGHT, ELITE, SHOP, REST, TREASURE, BOSS, WELL }
 
 const TYPE_NAMES := {
 	Type.FIGHT: "Fight",
@@ -11,6 +11,7 @@ const TYPE_NAMES := {
 	Type.REST: "Rest",
 	Type.TREASURE: "Relic",
 	Type.BOSS: "Boss",
+	Type.WELL: "Well",
 }
 
 var index: int

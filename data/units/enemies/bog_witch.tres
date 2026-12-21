@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_enaei"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_xja5p"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_vxlin"]
+[ext_resource type="Resource" path="res://data/cards/curses/hex.tres" id="3_y5nn6"]
+[ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="4_oirsh"]
 
 [sub_resource type="Resource" id="Resource_enaei"]
 script = ExtResource("2_xja5p")
@@ -10,6 +12,10 @@ status = 1
 stacks = 3
 per_level = 0
 target = 2
+
+[sub_resource type="Resource" id="Resource_1qcg4"]
+script = ExtResource("4_oirsh")
+curse = ExtResource("3_y5nn6")
 
 [sub_resource type="Resource" id="Resource_y5nn6"]
 script = ExtResource("2_xja5p")
@@ -31,4 +37,4 @@ attack_range = 4
 on_hit_effects = Array[ExtResource("1_enaei")]([SubResource("Resource_y5nn6")])
 ability_name = "Hex Bolt"
 ability_mana = 50
-ability_effects = Array[ExtResource("1_enaei")]([SubResource("Resource_enaei")])
+ability_effects = Array[ExtResource("1_enaei")]([SubResource("Resource_enaei"), SubResource("Resource_1qcg4")])

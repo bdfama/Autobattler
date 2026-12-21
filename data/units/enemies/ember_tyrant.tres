@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_kcs8o"]
 [ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="3_kcs8o"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_tirmo"]
+[ext_resource type="Resource" path="res://data/cards/curses/cursed_blade.tres" id="4_bgmgh"]
+[ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="5_rkqd4"]
 
 [sub_resource type="Resource" id="Resource_tirmo"]
 script = ExtResource("2_kcs8o")
@@ -16,6 +18,10 @@ script = ExtResource("3_kcs8o")
 amount = 8
 per_level = 0
 target = 2
+
+[sub_resource type="Resource" id="Resource_77npv"]
+script = ExtResource("5_rkqd4")
+curse = ExtResource("4_bgmgh")
 
 [sub_resource type="Resource" id="Resource_bgmgh"]
 script = ExtResource("2_kcs8o")
@@ -33,4 +39,4 @@ attack_interval = 1.1
 on_hit_effects = Array[ExtResource("1_tqb8u")]([SubResource("Resource_bgmgh")])
 ability_name = "Firestorm"
 ability_mana = 50
-ability_effects = Array[ExtResource("1_tqb8u")]([SubResource("Resource_tirmo"), SubResource("Resource_rkqd4")])
+ability_effects = Array[ExtResource("1_tqb8u")]([SubResource("Resource_tirmo"), SubResource("Resource_rkqd4"), SubResource("Resource_77npv")])

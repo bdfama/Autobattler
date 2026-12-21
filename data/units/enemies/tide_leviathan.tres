@@ -17,6 +17,13 @@ status = 4
 per_level = 0
 target = 2
 
+[sub_resource type="Resource" id="Resource_d1t7j"]
+script = ExtResource("3_wggmr")
+status = 7
+stacks = 4
+per_level = 0
+target = 2
+
 [resource]
 script = ExtResource("2_h6sk7")
 id = &"tide_leviathan"
@@ -29,4 +36,4 @@ attack_interval = 1.3
 attack_range = 2
 ability_name = "Crushing Wave"
 ability_mana = 50
-ability_effects = Array[ExtResource("1_lj6ox")]([SubResource("Resource_e34tj"), SubResource("Resource_kod6k")])
+ability_effects = Array[ExtResource("1_lj6ox")]([SubResource("Resource_e34tj"), SubResource("Resource_kod6k"), SubResource("Resource_d1t7j")])

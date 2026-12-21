@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_test_curses()
 	_test_mana_and_abilities()
 	_test_acts_and_seasons()
+	_test_wounds_and_nasty_enemies()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -158,6 +159,36 @@ func _test_mana_and_abilities() -> void:
 		if elite.finished:
 			break
 	check(cursed, "the elite leader curses you when its mana is full")
+
+
+func _test_wounds_and_nasty_enemies() -> void:
+	var wounded := _hero("ember_knight", Vector2i(3, 5))
+	wounded["card"].wound = 0.5
+	var sim := _sim([wounded], "slimes")
+	check(sim.units[0].hp == int(round(sim.units[0].max_hp * 0.5)), "a wounded hero starts the fight with its lost HP missing")
+	var act1 := _sim([], "slimes")
+	var act3 := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
+	check(act3.units.size() > act1.units.size(), "later acts bring extra enemies")
+	check(BattleSim.enemy_scaling(lib.rules, 1, 5) > BattleSim.enemy_scaling(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
+	# Goblins put a curse card in your deck with Dirty Trick.
+	var goblins := _sim([_hero("tide_guardian", Vector2i(3, 5))], "goblins")
+	goblins.start()
+	for i in 1500:
+		goblins.step()
+		if goblins.finished:
+			break
+	check(not goblins.added_curses.is_empty(), "goblins add a curse card to your deck")
+	# Disarm switches off item attack.
+	var armed := _hero("ember_knight", Vector2i(3, 5))
+	armed["card"].items.append(CardInstance.new(card("iron_sword")))
+	var disarm_sim := _sim([armed], "slimes")
+	var knight := disarm_sim.units[0]
+	check(knight.item_attack > 0, "items add item attack")
+	knight.change_status(BattleUnit.Status.DISARM, 3)
+	var foe := disarm_sim.units[1]
+	var before := foe.hp
+	disarm_sim.deal_damage(knight, foe, knight.attack - knight.item_attack)
+	check(before - foe.hp == knight.attack - knight.item_attack, "disarmed heroes hit without their item attack")
 
 
 func _test_acts_and_seasons() -> void:

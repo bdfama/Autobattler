@@ -126,11 +126,23 @@ static func run_header(parent: Control) -> HBoxContainer:
 	var relic_names: PackedStringArray = []
 	for relic in RunState.relics:
 		relic_names.append(relic.display_name)
-	var relics := label("Relics: %s" % (", ".join(relic_names) if relic_names.size() > 0 else "none"), 16, UiKit.MUTED)
+	# Short list (hover for all); a long one would run off the screen.
+	var relic_text := "none"
+	if relic_names.size() > 3:
+		relic_text = "%s +%d more" % [", ".join(relic_names.slice(0, 2)), relic_names.size() - 2]
+	elif relic_names.size() > 0:
+		relic_text = ", ".join(relic_names)
+	var relics := label("Relics: %s" % relic_text, 16, UiKit.MUTED)
 	relics.mouse_filter = Control.MOUSE_FILTER_PASS
+	relics.clip_text = true
+	relics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tips: PackedStringArray = []
 	for relic in RunState.relics:
 		tips.append("%s: %s" % [relic.display_name, relic.build_description()])
+	for blessing in RunState.blessings:
+		tips.append("%s (%d fights): %s" % [blessing["relic"].display_name, blessing["fights"], blessing["relic"].build_description()])
+	if not RunState.blessings.is_empty():
+		relics.text += "  ·  Blessings %d" % RunState.blessings.size()
 	relics.tooltip_text = "\n".join(tips)
 	bar.add_child(relics)
 	if not RunState.afflictions.is_empty():

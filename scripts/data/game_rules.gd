@@ -30,6 +30,18 @@ extends Resource
 @export var enemy_scaling_per_floor: float = 0.05
 ## Extra enemy HP and attack per act (0.6 = +60% in act 2, +120% in act 3...).
 @export var enemy_scaling_per_act: float = 0.6
+## Eternal acts multiply enemy stats again by this, per Eternal act (1.25 = +25% each).
+@export var eternal_scaling: float = 1.25
+## Extra enemies per act after act 1 in normal and elite fights.
+@export var reinforcements_per_act: int = 1
+## Heroes that die come back at this fraction of HP missing (0.5 = half HP).
+@export var fallen_wound: float = 0.5
+## Well: heal all heroes and the player for gold.
+@export var well_heal_price: int = 40
+@export var well_heal_percent: int = 50
+## Well: a blessing (temporary buff) for gold, lasting this many fights.
+@export var well_blessing_price: int = 60
+@export var well_blessing_fights: int = 3
 ## Boss fights at the end of each act. After the last entry the run goes Eternal.
 @export var bosses_per_act: Array[int] = [1, 2, 3]
 ## Boss fights per Eternal act (endless, scaling keeps growing).

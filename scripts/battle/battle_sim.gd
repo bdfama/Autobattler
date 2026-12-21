@@ -17,6 +17,8 @@ const PLAYER_FIRST_ROW := 5
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
 var commander: BattleUnit ## The player. Not on the board.
+## Curse cards enemies added to your deck this fight.
+var added_curses: Array[CardData] = []
 var relics: Array[RelicData] = []
 var tick: int = 0
 var finished: bool = false
@@ -58,16 +60,57 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			for effect in relic.effects:
 				if effect != null:
 					effect.apply_to_hero(unit)
+		# Damage taken in earlier fights stays until a campfire or well heals it.
+		unit.hp = maxi(int(round(unit.max_hp * (1.0 - card.wound))), 1)
 		units.append(unit)
-	var scaling := 1.0 + rules.enemy_scaling_per_floor * maxi(floor_number - 1, 0) \
-		+ rules.enemy_scaling_per_act * maxi(act - 1, 0)
+	var scaling := enemy_scaling(rules, floor_number, act)
+	var taken: Dictionary = {}
 	for slot in encounter.enemies:
 		if slot != null and slot.unit != null:
 			units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, slot.cell, scaling))
+			taken[slot.cell] = true
+	_add_reinforcements(encounter, act, scaling, taken)
 	if encounter.kind == EncounterData.Kind.ELITE:
 		_make_curse_leader()
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
+
+
+## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)
+## every act multiplies it again, so the endless mode keeps getting harder.
+static func enemy_scaling(p_rules: GameRules, floor_number: int, act: int) -> float:
+	var scaling := 1.0 + p_rules.enemy_scaling_per_floor * maxi(floor_number - 1, 0) \
+		+ p_rules.enemy_scaling_per_act * maxi(act - 1, 0)
+	var eternal_acts := act - p_rules.bosses_per_act.size()
+	if eternal_acts > 0:
+		scaling *= pow(p_rules.eternal_scaling, eternal_acts)
+	return scaling
+
+
+## From act 2 on, normal and elite fights bring extra enemies (copies of the encounter's
+## units) so the board fills up as the run goes on.
+func _add_reinforcements(encounter: EncounterData, act: int, scaling: float, taken: Dictionary) -> void:
+	if encounter.kind == EncounterData.Kind.BOSS or act <= 1:
+		return
+	var pool: Array[EncounterSlot] = []
+	for slot in encounter.enemies:
+		if slot != null and slot.unit != null:
+			pool.append(slot)
+	if pool.is_empty():
+		return
+	var extra := mini((act - 1) * rules.reinforcements_per_act, 8)
+	for i in extra:
+		var slot := pool[rng.randi_range(0, pool.size() - 1)]
+		var cell := Vector2i(-1, -1)
+		for attempt in 30:
+			var candidate := Vector2i(rng.randi_range(0, BOARD_WIDTH - 1), rng.randi_range(0, PLAYER_FIRST_ROW - 1))
+			if not taken.has(candidate):
+				cell = candidate
+				break
+		if cell == Vector2i(-1, -1):
+			return
+		taken[cell] = true
+		units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, cell, scaling))
 
 
 ## The toughest enemy of an elite fight curses the player when its mana is full.
@@ -111,12 +154,13 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
 	var data := item.data
 	unit.attack += data.bonus_attack * item.level
+	unit.item_attack += data.bonus_attack * item.level
 	unit.max_hp += data.bonus_hp * item.level
 	unit.hp = unit.max_hp
 	if data.bonus_attack_speed != 0:
 		var factor := maxf(1.0 - data.bonus_attack_speed * item.level / 100.0, 0.2)
 		unit.attack_ticks = maxi(int(round(unit.attack_ticks * factor)), 1)
-	unit.on_hit_effects.append_array(data.item_on_hit_effects)
+	unit.item_on_hit.append_array(data.item_on_hit_effects)
 
 
 static func zone_of_row(row: int) -> UnitData.Zone:
@@ -241,9 +285,13 @@ func _overtime() -> void:
 
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_emit("attack", {"unit": unit.id, "target": foe.id})
-	deal_damage(unit, foe, unit.attack)
+	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
+	deal_damage(unit, foe, unit.attack - (unit.item_attack if disarmed else 0))
 	if foe.is_alive() or foe.is_commander:
-		for effect in unit.on_hit_effects:
+		var effects := unit.on_hit_effects.duplicate()
+		if not disarmed:
+			effects.append_array(unit.item_on_hit)
+		for effect in effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, foe)
 	if foe.is_alive():
@@ -254,7 +302,7 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 
 ## Adds mana; a full bar casts the unit's ability (or the elite curse).
 func gain_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished:
+	if unit.max_mana <= 0 or finished or unit.get_status(BattleUnit.Status.SILENCE) > 0:
 		return
 	unit.mana = mini(unit.mana + amount, unit.max_mana)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
@@ -327,8 +375,9 @@ func _tick_statuses(unit: BattleUnit) -> void:
 	if regen > 0 and unit.is_alive():
 		heal(unit, regen)
 		unit.change_status(BattleUnit.Status.REGEN, -1)
-	if unit.get_status(BattleUnit.Status.WEAK) > 0:
-		unit.change_status(BattleUnit.Status.WEAK, -1)
+	for timed in [BattleUnit.Status.WEAK, BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM]:
+		if unit.get_status(timed) > 0:
+			unit.change_status(timed, -1)
 
 
 func _check_end() -> void:
@@ -454,6 +503,13 @@ func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> v
 	target.change_status(status, stacks)
 	_emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[status], "stacks": stacks,
 		"text": target.status_text()})
+
+
+## Enemy effect: a curse card goes into the player's deck (RunState adds it after the
+## event; the sim only records it so headless runs can see it too).
+func add_curse_card(curse: CardData) -> void:
+	added_curses.append(curse)
+	_emit("add_curse", {"card_id": String(curse.id), "name": curse.display_name})
 
 
 ## Asks the battle screen to draw cards (the sim does not own the hand).

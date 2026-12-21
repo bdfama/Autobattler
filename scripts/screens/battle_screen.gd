@@ -10,6 +10,8 @@ var phase: Phase = Phase.PREP
 var energy: int = 0
 var hand: Array[CardInstance] = []
 var pile: Array[CardInstance] = []
+## Spells cast this fight that still have uses; shuffled back in when the pile runs out.
+var discard: Array[CardInstance] = []
 var sim: BattleSim
 var speed: float = 1.0
 
@@ -41,6 +43,7 @@ func _ready() -> void:
 	var drawn := RunState.draw_hand()
 	hand = drawn
 	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
+	_shuffle(pile)
 	energy = RunState.energy_per_fight()
 	_build_ui()
 	_fx = BattleFx.new()
@@ -86,8 +89,8 @@ func _build_ui() -> void:
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
-	_log.position = Vector2(right, 92)
-	_log.size = Vector2(760, 210)
+	_log.position = Vector2(right, 100)
+	_log.size = Vector2(760, 204)
 	_log.add_theme_font_size_override("normal_font_size", 14)
 	add_child(_log)
 
@@ -131,6 +134,7 @@ func _show_prep_board() -> void:
 			card.level, false, card.items.size())
 		token.draggable = true
 		token.tooltip_text = _hero_tooltip(card)
+		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
 		_board.add_token(token, cell)
 	for slot in RunState.current_encounter().enemies:
 		if slot == null or slot.unit == null:
@@ -144,6 +148,8 @@ func _show_prep_board() -> void:
 
 func _hero_tooltip(card: CardInstance) -> String:
 	var text := "%s\n%s" % [card.get_display_name(), card.data.unit.describe()]
+	if card.wound > 0.0:
+		text += "\nWounded: %d%% HP (heal at a campfire or well)" % int(round((1.0 - card.wound) * 100))
 	text += "\nItems %d/%d" % [card.items.size(), card.item_slots()]
 	for item in card.items:
 		text += "\n- %s: %s" % [item.get_display_name(), item.get_description()]
@@ -348,6 +354,8 @@ func cast(card: CardInstance) -> bool:
 	_apply_events(sim.take_events())
 	if RunState.use_spell(card):
 		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
+	else:
+		discard.append(card)
 	_refresh_hand()
 	return true
 
@@ -475,6 +483,11 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
 			"draw_request":
 				for _draw in event["count"]:
+					if pile.is_empty() and not discard.is_empty():
+						pile.append_array(discard)
+						discard.clear()
+						_shuffle(pile)
+						_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
 					if not pile.is_empty():
 						var drawn_card: CardInstance = pile.pop_back()
 						hand.append(drawn_card)
@@ -485,6 +498,12 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					_regen_left = RunState.rules.energy_regen_seconds
 				energy = mini(energy + event["amount"], RunState.rules.max_energy)
 				_refresh_hand()
+			"add_curse":
+				var curse_data := CardDB.get_card(StringName(event["card_id"]))
+				if curse_data != null:
+					var curse_card := RunState.add_curse_card(curse_data)
+					pile.insert(RunState.rng.randi_range(0, pile.size()), curse_card)
+				_write("[color=#e08ab4]%s is shuffled into your deck. It stays until you remove it.[/color]" % event["name"])
 			"battle_end":
 				_end_battle(event)
 
@@ -573,6 +592,25 @@ func _unit_by_id(unit_id: String) -> BattleUnit:
 	return null
 
 
+func _shuffle(cards: Array[CardInstance]) -> void:
+	for i in range(cards.size() - 1, 0, -1):
+		var j := RunState.rng.randi_range(0, i)
+		var tmp := cards[i]
+		cards[i] = cards[j]
+		cards[j] = tmp
+
+
+## Surviving heroes keep their damage: CardInstance -> fraction of HP missing.
+func _hero_wounds() -> Dictionary:
+	var wounds := {}
+	if sim == null:
+		return wounds
+	for unit in sim.units:
+		if unit.team == BattleSim.Team.PLAYER and unit.card != null and unit.is_alive():
+			wounds[unit.card] = 1.0 - float(unit.hp) / maxf(unit.max_hp, 1)
+	return wounds
+
+
 func _fallen_heroes() -> Array[CardInstance]:
 	var fallen: Array[CardInstance] = []
 	if sim == null:
@@ -626,7 +664,7 @@ func _end_battle(event: Dictionary) -> void:
 	var winner: String = event["winner"]
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.panel_style())
-	panel.position = Vector2(560, 250)
+	panel.position = Vector2(110, 240)
 	add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
@@ -637,7 +675,7 @@ func _end_battle(event: Dictionary) -> void:
 		column.add_child(UiKit.label("No reward, but you keep your HP.", 16, UiKit.MUTED))
 	column.add_child(UiKit.label("Fight took %.1f seconds" % event["seconds"], 16, UiKit.MUTED))
 	column.add_child(UiKit.button("Continue", func() -> void:
-		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes())), 260))
+		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds())), 260))
 	var fallen := _fallen_heroes()
 	if not fallen.is_empty() and winner != "enemies":
 		var names: PackedStringArray = []

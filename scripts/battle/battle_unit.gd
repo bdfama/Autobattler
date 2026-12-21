@@ -9,6 +9,8 @@ enum Status {
 	STRENGTH, ## +1 damage per stack on every hit. Lasts the whole fight.
 	WEAK, ## Deal 25% less damage. -1 stack every second.
 	THORNS, ## When hit, deal damage equal to stacks back to the attacker.
+	SILENCE, ## Gains no mana. -1 stack every second.
+	DISARM, ## Items do nothing (no item attack, no item on-hit). -1 stack every second.
 }
 
 const STATUS_NAMES := {
@@ -18,6 +20,8 @@ const STATUS_NAMES := {
 	Status.STRENGTH: "Strength",
 	Status.WEAK: "Weak",
 	Status.THORNS: "Thorns",
+	Status.SILENCE: "Silence",
+	Status.DISARM: "Disarm",
 }
 
 var id: String
@@ -38,6 +42,9 @@ var attack_ticks: int = 10
 var move_ticks: int = 5
 var attack_range: int = 1
 var on_hit_effects: Array[Effect] = []
+## Attack and on-hit effects that come from items (switched off by Disarm).
+var item_attack: int = 0
+var item_on_hit: Array[Effect] = []
 var statuses: Dictionary = {} ## Status -> stacks
 ## Mana fills from attacking and being hit; a full bar casts the ability.
 var mana: int = 0

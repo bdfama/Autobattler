@@ -69,6 +69,8 @@ func _node_color(node: MapNode) -> Color:
 			return Color("6aa7a0")
 		MapNode.Type.TREASURE:
 			return Color("c9a0ff")
+		MapNode.Type.WELL:
+			return Color("5ab4ff")
 	return Color.GRAY
 
 
@@ -86,4 +88,6 @@ func _tooltip(node: MapNode) -> String:
 			return "Rest: heal, remove a card or purify curses"
 		MapNode.Type.TREASURE:
 			return "Choose a relic"
+		MapNode.Type.WELL:
+			return "Well: pay gold to heal your heroes, or for a blessing that lasts a few fights"
 	return node.label()

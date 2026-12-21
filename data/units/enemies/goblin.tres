@@ -2,6 +2,18 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_rwtiv"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_vc1sk"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_vqm5x"]
+[ext_resource type="Resource" path="res://data/cards/curses/dead_weight.tres" id="3_pkh7j"]
+[ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="4_tc5tf"]
+
+[sub_resource type="Resource" id="Resource_8nryt"]
+script = ExtResource("2_vqm5x")
+status = 6
+stacks = 4
+
+[sub_resource type="Resource" id="Resource_ybphg"]
+script = ExtResource("4_tc5tf")
+curse = ExtResource("3_pkh7j")
 
 [resource]
 script = ExtResource("2_vc1sk")
@@ -9,3 +21,6 @@ id = &"goblin"
 display_name = "Goblin"
 element = 2
 max_hp = 30
+ability_name = "Dirty Trick"
+ability_mana = 60
+ability_effects = Array[ExtResource("1_rwtiv")]([SubResource("Resource_8nryt"), SubResource("Resource_ybphg")])

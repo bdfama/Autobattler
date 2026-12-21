@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_irhmm"]
+[ext_resource type="Script" path="res://scripts/data/relics/element_damage_relic_effect.gd" id="2_5nrf8"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_yo3h8"]
+
+[sub_resource type="Resource" id="Resource_hxsaq"]
+script = ExtResource("2_5nrf8")
+multiplier = 1.5
+
+[resource]
+script = ExtResource("3_yo3h8")
+id = &"blessing_of_flame"
+display_name = "Blessing of Flame"
+effects = Array[ExtResource("1_irhmm")]([SubResource("Resource_hxsaq")])

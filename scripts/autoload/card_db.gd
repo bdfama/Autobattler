@@ -79,6 +79,13 @@ func curse_cards() -> Array[CardData]:
 
 
 ## Lasting negative effects an elite can give you.
+func all_blessings() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	list.assign(library.blessings.values())
+	list.sort_custom(func(a: RelicData, b: RelicData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
 func all_afflictions() -> Array[RelicData]:
 	var list: Array[RelicData] = []
 	list.assign(library.afflictions.values())

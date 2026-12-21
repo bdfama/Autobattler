@@ -13,6 +13,9 @@ var uses_left: int = -1
 var items: Array[CardInstance] = []
 ## Perks picked on level-ups (heroes and items).
 var perks: Array[PerkData] = []
+## Heroes: fraction of max HP missing, carried between fights (0 = healthy).
+## Campfires and wells heal it.
+var wound: float = 0.0
 
 
 func _init(p_data: CardData = null, p_level: int = 1) -> void:
