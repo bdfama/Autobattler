@@ -34,7 +34,7 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 9
+	grid.columns = 8
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	scroll.add_child(grid)

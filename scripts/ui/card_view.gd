@@ -1,12 +1,29 @@
 class_name CardView
-extends PanelContainer
-## Placeholder card visual. Full size is 2x the 96x144 card template; compact is for the hand.
-## Replace with the Aseprite card frame later; the layout stays the same.
+extends Control
+## A card drawn with the Aseprite card template (art/cards): a frame per card kind,
+## an art window with an element background, and text placed on the template slices.
+## Full size is 2x the 96x144 template; compact (hand, deck lists) is 1.5x.
 
 signal pressed
 
-const FULL_SIZE := Vector2(192, 288)
-const COMPACT_SIZE := Vector2(120, 180)
+const ART_DIR := "res://art/cards/"
+const TEMPLATE_SIZE := Vector2(96, 144)
+const FULL_SCALE := 2.0
+const COMPACT_SCALE := 1.5
+const FULL_SIZE := TEMPLATE_SIZE * FULL_SCALE
+const COMPACT_SIZE := TEMPLATE_SIZE * COMPACT_SCALE
+## Slice rects in template pixels (from art/cards/slices.json).
+const SLICES := {
+	"name": Rect2(8, 7, 59, 9),
+	"energy": Rect2(76, 6, 12, 11),
+	"tier": Rect2(39, 22, 18, 7),
+	"art": Rect2(11, 34, 74, 51),
+	"description": Rect2(10, 94, 76, 29),
+	"element": Rect2(37, 123, 22, 21),
+}
+const ROMAN := ["I", "II", "III", "IV", "V"]
+
+static var _textures: Dictionary = {}
 
 var card_data: CardData
 var instance: CardInstance
@@ -41,78 +58,129 @@ func setup_instance(p_instance: CardInstance, p_interactive: bool = true, p_comp
 	return self
 
 
+static func _texture(file: String) -> Texture2D:
+	if not _textures.has(file):
+		var path := ART_DIR + file
+		_textures[file] = load(path) if ResourceLoader.exists(path) else null
+	return _textures[file]
+
+
+static func _kind_file(kind: CardData.Kind) -> String:
+	return String(CardData.Kind.keys()[kind]).to_lower()
+
+
+static func _element_file(element: CardData.Element) -> String:
+	return String(CardData.Element.keys()[element]).to_lower()
+
+
 func _build() -> void:
 	for child in get_children():
 		child.queue_free()
-	var scale_factor := 0.65 if compact else 1.0
-	custom_minimum_size = COMPACT_SIZE if compact else FULL_SIZE
+	var s := COMPACT_SCALE if compact else FULL_SCALE
+	custom_minimum_size = TEMPLATE_SIZE * s
+	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive or draggable else Control.MOUSE_FILTER_PASS
-	var element_color := UiKit.element_color(card_data.element)
-	add_theme_stylebox_override("panel", UiKit.card_style(card_data.kind, 3 if compact else 4))
-	tooltip_text = "%s\n%s" % [card_data.display_name, card_data.build_description(level)]
-	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.unit.has_ability():
-		tooltip_text += "\n" + card_data.unit.ability_text(level)
-	if instance != null:
-		tooltip_text += instance.perk_text()
+	tooltip_text = _tooltip()
 
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 2 if compact else 4)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(column)
-
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(top)
-	var cost := _label(str(card_data.cost), int(22 * scale_factor), UiKit.GOLD)
-	cost.custom_minimum_size = Vector2(18 if compact else 26, 0)
-	top.add_child(cost)
-	var name_label := _label(card_data.display_name, int(17 * scale_factor) + (1 if compact else 0), UiKit.INK)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.clip_text = true
-	top.add_child(name_label)
-	if level > 1:
-		top.add_child(_label("Lv%d" % level, int(16 * scale_factor) + 1, UiKit.SAND))
-
-	var art_frame := PanelContainer.new()
-	art_frame.custom_minimum_size = Vector2(0, 104 * scale_factor)
-	art_frame.add_theme_stylebox_override("panel", UiKit.panel_style(element_color.darkened(0.35), element_color, 2))
-	art_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(art_frame)
-	var art_texture: Texture2D = card_data.art
-	if art_texture == null and card_data.kind == CardData.Kind.HERO and card_data.unit != null:
-		art_texture = card_data.unit.art
+	var element := _element_file(card_data.element)
+	_add_texture(_texture("frame_%s.png" % _kind_file(card_data.kind)), Rect2(Vector2.ZERO, TEMPLATE_SIZE * s))
+	_add_texture(_texture("art_bg_%s.png" % element), _slice("art", s))
+	var art_texture := _art_texture()
 	if art_texture != null:
-		var art := TextureRect.new()
-		art.texture = art_texture
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		art_frame.add_child(art)
+		_add_texture(art_texture, _slice("art", s))
 	else:
-		var placeholder := _label(CardData.kind_name(card_data.kind), int(16 * scale_factor) + 1, element_color.lightened(0.4))
-		placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		art_frame.add_child(placeholder)
+		var initials := _label(_initials(card_data.display_name), int(14 * s), UiKit.INK)
+		_place(initials, _slice("art", s), HORIZONTAL_ALIGNMENT_CENTER)
+	_add_texture(_texture("icon_%s.png" % element), _slice("element", s))
 
-	column.add_child(_label(_kind_line(), int(13 * scale_factor) + 2, UiKit.kind_color(card_data.kind).lightened(0.3)))
+	var name_text := card_data.display_name + (" Lv%d" % level if level > 1 else "")
+	var name_label := _label(name_text, int(5.5 * s) + 1, UiKit.INK)
+	_place(name_label, _slice("name", s).grow_individual(-2 * s, 0, -s, 0), HORIZONTAL_ALIGNMENT_LEFT)
+	_place(_label(str(card_data.cost), int(7 * s), UiKit.SAND), _slice("energy", s), HORIZONTAL_ALIGNMENT_CENTER)
+	_place(_label(_tier_text(), int(4.5 * s) + 1, UiKit.INK), _slice("tier", s), HORIZONTAL_ALIGNMENT_CENTER)
 
-	var text := _label(_body_text(), int(14 * scale_factor) + 1, UiKit.INK)
+	var text := _label(_body_text(), int(4.6 * s) + 1, UiKit.INK)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.clip_text = true
-	column.add_child(text)
-
-	if not compact:
-		var footer := _label("%s · %s" % [CardData.element_name(card_data.element), CardData.rarity_name(card_data.rarity)], 12, UiKit.MUTED)
-		footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(footer)
+	text.add_theme_constant_override("line_spacing", -2 if compact else -1)
+	_place(text, _slice("description", s).grow(-1.5 * s), HORIZONTAL_ALIGNMENT_CENTER)
 
 	if interactive:
 		if not mouse_entered.is_connected(_hover_on):
 			mouse_entered.connect(_hover_on)
 			mouse_exited.connect(_hover_off)
+
+
+func _slice(slice_name: String, s: float) -> Rect2:
+	var r: Rect2 = SLICES[slice_name]
+	return Rect2(r.position * s, r.size * s)
+
+
+func _add_texture(texture: Texture2D, rect: Rect2) -> void:
+	if texture == null:
+		return
+	var tex := TextureRect.new()
+	tex.texture = texture
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.position = rect.position
+	tex.size = rect.size
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tex)
+
+
+func _place(label: Label, rect: Rect2, align: HorizontalAlignment) -> void:
+	label.position = rect.position
+	label.size = rect.size
+	label.horizontal_alignment = align
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 1)
+	add_child(label)
+
+
+## Card art, the hero's unit sprite, or a flask for spells without art.
+func _art_texture() -> Texture2D:
+	if card_data.art != null:
+		return card_data.art
+	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.unit.art != null:
+		return card_data.unit.art
+	if card_data.is_castable():
+		return _texture("flask_%s.png" % _element_file(card_data.element))
+	return null
+
+
+## Tier box: level for heroes and items, uses left for spells, "!" for curses.
+func _tier_text() -> String:
+	if card_data.kind == CardData.Kind.CURSE:
+		return "!"
+	if card_data.is_castable():
+		return "%dx" % uses_left if uses_left >= 0 else "∞"
+	return ROMAN[clampi(level - 1, 0, ROMAN.size() - 1)]
+
+
+func _tooltip() -> String:
+	var text := "%s (%s)\n%s\n%s" % [card_data.display_name, _kind_line(), card_data.build_description(level),
+		"%s · %s" % [CardData.element_name(card_data.element), CardData.rarity_name(card_data.rarity)]]
+	if card_data.kind == CardData.Kind.HERO and card_data.unit != null:
+		var u := card_data.unit
+		text = "%s (%s)\n%s" % [card_data.display_name, _kind_line(), _hero_stats(true)]
+		if u.has_ability():
+			text += "\n" + u.ability_text(level)
+	if instance != null:
+		text += instance.perk_text()
+	return text
+
+
+static func _initials(text: String) -> String:
+	var parts := text.split(" ", false)
+	var out := ""
+	for part in parts.slice(0, 2):
+		out += part.left(1)
+	return out.to_upper()
 
 
 func _kind_line() -> String:
@@ -144,20 +212,25 @@ func _perk_names() -> String:
 
 func _base_body_text() -> String:
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
-		var u := card_data.unit
-		var mult := 1.0
-		if CardDB.rules != null:
-			mult = CardDB.rules.level_multiplier(level)
-		var text := "HP %d  ATK %d\nRange %d · %.1fs" % [int(round(u.max_hp * mult)), int(round(u.attack * mult)), u.attack_range, u.attack_interval]
-		if not compact:
-			text += "\n%d item slot%s" % [level, "" if level == 1 else "s"]
-			for effect in u.on_hit_effects:
-				if effect != null:
-					text += "\nOn hit: " + effect.describe(level - 1)
-			if u.has_ability():
-				text += "\n" + u.ability_text(level)
+		var text := _hero_stats(false)
+		if card_data.unit.has_ability() and not compact:
+			text += "\n" + card_data.unit.ability_name
 		return text
 	return card_data.build_description(level)
+
+
+## Hero stats; `full` adds range, speed, item slots and on-hit effects (for tooltips).
+func _hero_stats(full: bool) -> String:
+	var u := card_data.unit
+	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
+	var text := "HP %d  ATK %d" % [int(round(u.max_hp * mult)), int(round(u.attack * mult))]
+	if full:
+		text += "\nRange %d · %.1fs · %s\n%d item slot%s" % [u.attack_range, u.attack_interval,
+			UnitData.zone_name(u.preferred_zone), level, "" if level == 1 else "s"]
+		for effect in u.on_hit_effects:
+			if effect != null:
+				text += "\nOn hit: " + effect.describe(level - 1)
+	return text
 
 
 func _label(text: String, size: int, color: Color) -> Label:

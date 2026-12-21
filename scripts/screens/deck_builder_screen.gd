@@ -44,11 +44,11 @@ func _build() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "Collection"
 	scroll.position = Vector2(24, 72)
-	scroll.size = Vector2(880, 632)
+	scroll.size = Vector2(900, 632)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_root.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 7
+	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(grid)
@@ -64,8 +64,8 @@ func _build() -> void:
 	scroll.scroll_vertical = _scroll_value
 
 	var side := VBoxContainer.new()
-	side.position = Vector2(920, 20)
-	side.custom_minimum_size = Vector2(340, 0)
+	side.position = Vector2(932, 20)
+	side.custom_minimum_size = Vector2(330, 0)
 	side.add_theme_constant_override("separation", 4)
 	_root.add_child(side)
 	var error := CardDB.library.validate_deck(deck)
