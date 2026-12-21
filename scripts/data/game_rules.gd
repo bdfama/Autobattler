@@ -12,8 +12,10 @@ extends Resource
 @export var deck_size: int = 20
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
-## You draw one extra card every this many floors.
-@export var floors_per_extra_card: int = 3
+## You draw one extra card every this many floors (10 = one more per world).
+@export var floors_per_extra_card: int = 10
+## You never hold more cards than this; extra draws stay in the deck.
+@export var max_hand_size: int = 10
 @export var default_deck: Array[CardData] = []
 
 @export_group("Levels")

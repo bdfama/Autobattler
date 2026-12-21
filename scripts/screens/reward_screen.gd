@@ -54,7 +54,7 @@ func _build() -> void:
 			b.custom_minimum_size.y = 70
 			relic_row.add_child(b)
 	if not _card_done:
-		column.add_child(UiKit.label("Add a card to your deck:", 18))
+		column.add_child(UiKit.label("Choose a reward:", 18))
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 16)
@@ -65,7 +65,7 @@ func _build() -> void:
 			view.pressed.connect(_pick_card.bind(card))
 			slot.add_child(view)
 			var level := RunState.level_after_acquire(card)
-			slot.add_child(UiKit.label("New card" if level == 1 else "Upgrades to Lv%d" % level, 14, UiKit.SAND))
+			slot.add_child(UiKit.label("New" if level == 1 else "Upgrades to Lv%d" % level, 14, UiKit.SAND))
 			row.add_child(slot)
 	var done_text := "Continue" if _card_done and _relic_done else "Skip"
 	if RunState.pending_next_act:

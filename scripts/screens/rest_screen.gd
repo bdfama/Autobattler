@@ -25,7 +25,7 @@ func _rest() -> void:
 
 
 func _remove() -> void:
-	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card?")
+	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card, hero or item?")
 	picker.picked.connect(func(card: CardInstance) -> void:
 		RunState.remove_card(card)
 		EventBus.go_to("map"))

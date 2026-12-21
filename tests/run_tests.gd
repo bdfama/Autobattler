@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_map_services()
 	_test_wounds_and_nasty_enemies()
 	_test_skills_and_combos()
+	_test_bench_and_bag()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -201,9 +202,9 @@ func _test_skills_and_combos() -> void:
 	check(lib.combos.size() == 6, "six skill combos load")
 	var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
 	var archer: CardInstance = hero["card"]
-	check(archer.socket_count() == 2, "a Lv3 hero has two skill sockets")
-	archer.skills.append(CardInstance.new(card("fire_nova")))
-	archer.skills.append(CardInstance.new(card("earth_spike")))
+	check(archer.item_slots() == 3, "a Lv3 hero has three gear slots")
+	archer.items.append(CardInstance.new(card("fire_nova")))
+	archer.items.append(CardInstance.new(card("earth_spike")))
 	var sim := _sim([hero], "golem_march")
 	var unit := sim.units[0]
 	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Nature skills fuse into Magma Eruption")
@@ -217,9 +218,41 @@ func _test_skills_and_combos() -> void:
 
 	check(cast, "the hero casts its combo skill when its mana is full")
 	var single := _hero("ember_knight", Vector2i(3, 5))
-	single["card"].skills.append(CardInstance.new(card("frost_shard")))
+	single["card"].items.append(CardInstance.new(card("frost_shard")))
 	var single_sim := _sim([single], "slimes")
 	check(single_sim.units[0].skill_casts.size() == 1 and not single_sim.units[0].skill_casts[0]["combo"], "one skill stays a normal skill")
+
+
+## Heroes and gear are not drawn; gear moves for free between the bag and heroes.
+func _test_bench_and_bag() -> void:
+	var run: Node = root.get_node("RunState")
+	run.rules = lib.rules
+	run.deck.clear()
+	run.board.clear()
+	var ids := ["ember_knight", "thorn_archer", "iron_sword", "oak_shield", "fire_nova", "war_cry", "war_cry", "dead_weight"]
+	var c: Array[CardInstance] = []
+	for id: String in ids:
+		c.append(CardInstance.new(card(id)))
+	run.deck.assign(c)
+	var knight := c[0]
+	var archer := c[1]
+	check(run.draw_pile().size() == 3, "only combat cards are drawn")
+	check(run.bench().size() == 2 and run.bag().size() == 3, "heroes start on the bench, gear in the bag")
+	run.place_hero(knight, Vector2i(3, 5))
+	check(run.equip(c[2], knight) and run.bag().size() == 2, "the sword is equipped")
+	check(run.equip(c[4], knight) and knight.items == [c[4]], "a skill replaces the sword in a full hero")
+	check(run.bag().has(c[2]), "the replaced sword is back in the bag")
+	run.equip(c[3], archer)
+	run.equip(c[4], archer)
+	check(archer.items == [c[4]] and knight.items == [c[3]], "two full heroes swap gear")
+	check(not run.equip(c[5], knight), "spells can't be equipped")
+	run.bench_hero(knight)
+	check(run.bench().size() == 2 and run.holder_of(c[3]) == knight, "a benched hero keeps its gear")
+	check(run.preview_unit(knight).max_hp == card("ember_knight").unit.max_hp + card("oak_shield").bonus_hp, "the preview shows stats with gear")
+	run.remove_card(knight)
+	check(run.bag().has(c[3]), "gear of a removed hero goes to the bag")
+	check(lib.rules.hand_size(9) == 5 and lib.rules.hand_size(10) == 6, "the hand grows once per world")
+	run.deck.clear()
 
 
 func _test_acts_and_seasons() -> void:

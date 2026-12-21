@@ -56,7 +56,7 @@ var mana: int = 0
 var max_mana: int = 0 ## 0 = no ability.
 var ability_name: String = ""
 var ability_effects: Array[Effect] = []
-## Socketed skills and fused combos, cast with the ability:
+## Equipped skills and fused combos, cast with the ability:
 ## [{"name": String, "effects": Array[Effect], "level": int, "element": int, "fx": String}]
 var skill_casts: Array[Dictionary] = []
 ## Elite leader: a full mana bar curses the player (once per fight).

@@ -1,6 +1,6 @@
 class_name SkillComboData
 extends Resource
-## Two skill cards of different elements socketed in the same hero fuse into this combo
+## Two skills of different elements equipped on the same hero fuse into this combo
 ## skill. Create one in data/combos: pick the two elements, the effects and the effect
 ## animation (fx).
 

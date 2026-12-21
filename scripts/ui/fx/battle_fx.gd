@@ -153,7 +153,7 @@ func steam_burst(at: Vector2) -> void:
 const NATURE_GLOW := Color(0.45, 0.85, 0.3)
 const SHADOW_GLOW := Color(0.65, 0.3, 1.0)
 
-## Plays a socketed skill (fx = element name) or a combo (fx = SkillComboData.Fx name)
+## Plays an equipped skill (fx = element name) or a combo (fx = SkillComboData.Fx name)
 ## from the caster at `from` onto `points`.
 func skill(fx: String, from: Vector2, points: Array[Vector2], combo: bool) -> void:
 	match fx:

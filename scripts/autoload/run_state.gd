@@ -146,7 +146,7 @@ func hand_size() -> int:
 		for effect in relic.effects:
 			if effect != null:
 				size += effect.draw_bonus()
-	return size
+	return mini(size, rules.max_hand_size)
 
 
 func energy_per_fight() -> int:
@@ -480,7 +480,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	# Damage stays on heroes until a campfire or well heals it.
 	for hero: CardInstance in wounds:
 		hero.wound = clampf(wounds[hero], 0.0, 0.95)
-	# Heroes that died leave the board and go back to the draw pile, keeping level and items.
+	# Heroes that died leave the board and go back to the bench, keeping level and items.
 	for hero in fallen:
 		hero.wound = rules.fallen_wound
 		if is_on_board(hero):
@@ -528,13 +528,10 @@ func end_run(victory: bool) -> void:
 
 # ---------------------------------------------------------------- deck and board
 
-## Cards you can draw this fight: not on the board and not attached to a hero.
+## Cards you can draw in a fight: spells, player cards and curses.
+## Heroes and gear are not cards you draw; see bench() and bag().
 func draw_pile() -> Array[CardInstance]:
-	var pile: Array[CardInstance] = []
-	for card in deck:
-		if not is_on_board(card) and not is_attached(card):
-			pile.append(card)
-	return pile
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card())
 
 
 func draw_hand() -> Array[CardInstance]:
@@ -544,32 +541,34 @@ func draw_hand() -> Array[CardInstance]:
 		var tmp := pile[i]
 		pile[i] = pile[j]
 		pile[j] = tmp
-	var hand := pile.slice(0, mini(hand_size(), pile.size()))
-	# With an empty board, make sure the hand has at least one hero (if the deck has one).
-	if board.is_empty() and not hand.any(_is_hero):
-		for card in pile.slice(hand.size()):
-			if _is_hero(card):
-				if hand.is_empty():
-					hand.append(card)
-				else:
-					hand[hand.size() - 1] = card
-				break
-	return hand
+	return pile.slice(0, mini(hand_size(), pile.size()))
 
 
-func _is_hero(card: CardInstance) -> bool:
-	return card.data.kind == CardData.Kind.HERO
+## Every hero you own, on the board or on the bench.
+func heroes() -> Array[CardInstance]:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO)
+
+
+## Heroes that are not on the board.
+func bench() -> Array[CardInstance]:
+	return heroes().filter(func(c: CardInstance) -> bool: return not is_on_board(c))
+
+
+## Items and skills that no hero has equipped.
+func bag() -> Array[CardInstance]:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear() and holder_of(c) == null)
 
 
 func is_on_board(card: CardInstance) -> bool:
 	return board.values().has(card)
 
 
-func is_attached(card: CardInstance) -> bool:
-	for hero: CardInstance in board.values():
-		if hero.items.has(card) or hero.skills.has(card):
-			return true
-	return false
+## The hero (board or bench) that has this item or skill equipped, or null.
+func holder_of(gear: CardInstance) -> CardInstance:
+	for hero in heroes():
+		if hero.items.has(gear):
+			return hero
+	return null
 
 
 func hero_cell(card: CardInstance) -> Vector2i:
@@ -600,20 +599,57 @@ func move_hero(from: Vector2i, to: Vector2i) -> void:
 	changed.emit()
 
 
-func attach_item(item: CardInstance, hero: CardInstance) -> bool:
-	if item.data.kind != CardData.Kind.ITEM or not hero.has_free_item_slot():
+## Takes a hero off the board; it waits on the bench with its gear.
+func bench_hero(card: CardInstance) -> bool:
+	if not is_on_board(card):
 		return false
-	hero.items.append(item)
+	board.erase(hero_cell(card))
 	changed.emit()
 	return true
 
 
-func attach_skill(skill: CardInstance, hero: CardInstance) -> bool:
-	if skill.data.kind != CardData.Kind.SKILL or not hero.has_free_socket():
+## Equips an item or skill for free, from the bag or from another hero. Gear that was in
+## `slot` (or in the first slot when the hero is full) swaps places with it.
+func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
+	if not gear.data.is_gear() or hero.data.kind != CardData.Kind.HERO or hero.items.has(gear):
 		return false
-	hero.skills.append(skill)
+	var index := -1
+	if slot >= 0 and slot < hero.items.size():
+		index = slot
+	elif not hero.has_free_item_slot():
+		index = 0
+	var from := holder_of(gear)
+	var from_index := from.items.find(gear) if from != null else -1
+	if from != null:
+		from.items.remove_at(from_index)
+	if index < 0:
+		hero.items.append(gear)
+	else:
+		if from != null:
+			from.items.insert(from_index, hero.items[index])
+		hero.items[index] = gear
 	changed.emit()
 	return true
+
+
+## Puts equipped gear back in the bag (free).
+func unequip(gear: CardInstance) -> bool:
+	var hero := holder_of(gear)
+	if hero == null:
+		return false
+	hero.items.erase(gear)
+	changed.emit()
+	return true
+
+
+## The hero as it would enter a fight now, with level, gear, perks, relics and wounds applied.
+func preview_unit(hero: CardInstance) -> BattleUnit:
+	var cell := hero_cell(hero)
+	if not is_on_board(hero):
+		# On the bench: any row outside the preferred zone, so there is no zone bonus.
+		cell = Vector2i(0, BattleSim.BOARD_HEIGHT - 1 if hero.data.unit.preferred_zone == UnitData.Zone.FRONT else BattleSim.PLAYER_FIRST_ROW)
+	var sim := BattleSim.new(rules, hp, max_hp, [{"card": hero, "cell": cell}], EncounterData.new(), 1, bonuses(), 1)
+	return sim.units[0]
 
 
 ## A spell was cast. Returns true if it used its last charge and left the deck.
@@ -646,6 +682,11 @@ func _add_or_merge(data: CardData) -> String:
 			_queue_level_up(existing)
 			return "%s reached level %d!" % [data.display_name, existing.level]
 	deck.append(CardInstance.new(data))
+	match data.kind:
+		CardData.Kind.HERO:
+			return "%s joins your bench." % data.display_name
+		CardData.Kind.ITEM, CardData.Kind.SKILL:
+			return "%s is in your bag." % data.display_name
 	return "%s added to your deck." % data.display_name
 
 
@@ -686,7 +727,7 @@ func all_instances() -> Array[CardInstance]:
 	for card in deck:
 		if not list.has(card):
 			list.append(card)
-		for item in card.items + card.skills:
+		for item in card.items:
 			if not list.has(item):
 				list.append(item)
 	return list
@@ -763,9 +804,8 @@ func has_curses() -> bool:
 func remove_card(card: CardInstance) -> void:
 	if is_on_board(card):
 		board.erase(hero_cell(card))
-	for hero: CardInstance in board.values():
+	for hero in heroes():
 		hero.items.erase(card)
-		hero.skills.erase(card)
 	deck.erase(card)
 	changed.emit()
 
@@ -862,7 +902,10 @@ func summary() -> Dictionary:
 		cards.append(card.get_display_name() + (" (%d uses)" % card.uses_left if card.uses_left >= 0 else ""))
 	var board_text: PackedStringArray = []
 	for cell in board:
-		board_text.append("%s@%d,%d" % [board[cell].get_display_name(), cell.x, cell.y])
+		var gear: PackedStringArray = []
+		for item: CardInstance in board[cell].items:
+			gear.append(item.get_display_name())
+		board_text.append("%s@%d,%d%s" % [board[cell].get_display_name(), cell.x, cell.y, " [%s]" % ", ".join(gear) if not gear.is_empty() else ""])
 	var relic_names: PackedStringArray = []
 	for relic in relics:
 		relic_names.append(relic.display_name)
