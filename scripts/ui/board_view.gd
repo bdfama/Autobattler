@@ -73,3 +73,16 @@ func highlight_player_cells(on: bool) -> void:
 	for cell: Vector2i in _cells:
 		if BattleSim.is_player_cell(cell):
 			_cells[cell].modulate = Color(1.3, 1.3, 1.6) if on else Color.WHITE
+
+
+## Board cell under a global (screen) position, or (-1, -1).
+func cell_at(global_point: Vector2) -> Vector2i:
+	var local := get_global_transform_with_canvas().affine_inverse() * global_point
+	var cell := Vector2i(floori(local.x / CELL), floori(local.y / CELL))
+	return cell if _cells.has(cell) else Vector2i(-1, -1)
+
+
+## Highlights the given cells (where a held card can go); an empty list clears it.
+func highlight_cells(cells: Array[Vector2i]) -> void:
+	for cell: Vector2i in _cells:
+		_cells[cell].modulate = Color(1.5, 1.5, 1.2) if cells.has(cell) else Color.WHITE

@@ -1,0 +1,95 @@
+class_name CardReadout
+extends CanvasLayer
+## Large, readable text for a card: shown next to the card on mouse hover, or while a
+## card is held down on touch screens. Only the text grows, the card stays the same size.
+
+const WIDTH := 320.0
+const MARGIN := 10.0
+
+static var _instance: CardReadout
+
+var owner_control: Control
+var _panel: PanelContainer
+var _title: Label
+var _subtitle: Label
+var _body: Label
+
+
+static func show_for(control: Control, title: String, subtitle: String, body: String, accent: Color) -> void:
+	if not is_instance_valid(_instance):
+		_instance = CardReadout.new()
+		control.get_tree().root.add_child(_instance)
+	_instance._show(control, title, subtitle, body, accent)
+
+
+static func hide_for(control: Control) -> void:
+	if is_instance_valid(_instance) and _instance.owner_control == control:
+		_instance._panel.visible = false
+		_instance.owner_control = null
+
+
+func _init() -> void:
+	layer = 90
+	_panel = PanelContainer.new()
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.custom_minimum_size = Vector2(WIDTH, 0)
+	_panel.visible = false
+	add_child(_panel)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 4)
+	_panel.add_child(column)
+	_title = _make_label(24, UiKit.GOLD)
+	_subtitle = _make_label(15, UiKit.MUTED)
+	_body = _make_label(19, UiKit.INK)
+	column.add_child(_title)
+	column.add_child(_subtitle)
+	column.add_child(_body)
+
+
+func _make_label(font_size: int, color: Color) -> Label:
+	var label := UiKit.label("", font_size, color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(WIDTH - 24, 0)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _process(_delta: float) -> void:
+	# Hide when the card disappears (hand rebuilt, screen changed).
+	if _panel.visible and (not is_instance_valid(owner_control) or not owner_control.is_visible_in_tree()):
+		_panel.visible = false
+		owner_control = null
+
+
+func _show(control: Control, title: String, subtitle: String, body: String, accent: Color) -> void:
+	owner_control = control
+	_title.text = title
+	_subtitle.text = subtitle
+	_subtitle.visible = subtitle != ""
+	_body.text = body
+	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, accent, 3))
+	_panel.visible = true
+	_panel.reset_size()
+	_place.call_deferred()
+
+
+## Above the card when there is room, otherwise below it; kept inside the screen.
+func _place() -> void:
+	if not is_instance_valid(owner_control):
+		return
+	_panel.reset_size()
+	var screen := owner_control.get_viewport_rect().size
+	var card := owner_control.get_global_rect()
+	var panel_size := _panel.size
+	var pos := Vector2(card.get_center().x - panel_size.x / 2.0, card.position.y - panel_size.y - MARGIN)
+	if pos.y < MARGIN:
+		pos.y = card.end.y + MARGIN
+	if pos.y + panel_size.y > screen.y - MARGIN:
+		# No room above or below: put it beside the card.
+		pos.y = clampf(card.position.y, MARGIN, screen.y - panel_size.y - MARGIN)
+		pos.x = card.end.x + MARGIN
+		if pos.x + panel_size.x > screen.x - MARGIN:
+			pos.x = card.position.x - panel_size.x - MARGIN
+	pos.x = clampf(pos.x, MARGIN, maxf(MARGIN, screen.x - panel_size.x - MARGIN))
+	_panel.position = pos

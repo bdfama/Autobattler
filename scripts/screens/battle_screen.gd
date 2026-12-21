@@ -1,6 +1,7 @@
 extends Control
 ## Preparation and fight on the board.
-## Prep: drag hero cards onto your half, drag items onto heroes, then press Start.
+## Prep: click a hero or item card to pick it up and click a cell to put it down (or drag it),
+## then press Start.
 ## Fight: the BattleSim advances 10 ticks per second; click spell cards to cast them.
 
 enum Phase { PREP, FIGHT, DONE }
@@ -23,6 +24,12 @@ var _log: RichTextLabel
 var _start_button: Button
 var _speed_row: HBoxContainer
 var _accumulator: float = 0.0
+var _hand_views: Array[CardView] = []
+## Card picked up by clicking it (TFT style); it follows the pointer until placed.
+var _held: CardInstance
+var _ghost: Control
+## Seconds until the next +1 energy during the fight.
+var _regen_left: float = 0.0
 
 
 func _ready() -> void:
@@ -35,7 +42,7 @@ func _ready() -> void:
 	_refresh_hand()
 	_refresh_player(RunState.hp, RunState.max_hp, 0, "")
 	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
-	_write("Drag heroes onto your side and items onto heroes. Spells are cast during the fight.")
+	_write("Click a hero to pick it up, then click a cell on your side. Items go onto a hero. Spells are cast during the fight.")
 
 
 func _build_ui() -> void:
@@ -65,7 +72,7 @@ func _build_ui() -> void:
 	_energy_label.position = Vector2(right, 50)
 	add_child(_energy_label)
 	_hint = UiKit.label("", 15, UiKit.MUTED)
-	_hint.position = Vector2(right + 180, 58)
+	_hint.position = Vector2(right + 290, 58)
 	add_child(_hint)
 
 	_log = RichTextLabel.new()
@@ -165,6 +172,8 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 			energy -= card.get_cost()
 			hand.erase(card)
 			_write("You play [b]%s[/b]" % card.get_display_name())
+			if card == _held:
+				_drop_held()
 	_show_prep_board()
 	_refresh_hand()
 
@@ -184,16 +193,111 @@ func auto_place(card: CardInstance) -> bool:
 # ---------------------------------------------------------------- hand
 
 func _refresh_hand() -> void:
-	for child in _hand_row.get_children():
-		child.queue_free()
-	for card in hand:
-		var view := CardView.new().setup_instance(card, true, true)
+	var same := _hand_views.size() == hand.size()
+	if same:
+		for i in hand.size():
+			if not is_instance_valid(_hand_views[i]) or _hand_views[i].instance != hand[i]:
+				same = false
+				break
+	if not same:
+		# Rebuild only when the cards changed, so hovering and clicking are not interrupted.
+		for child in _hand_row.get_children():
+			child.queue_free()
+		_hand_views.clear()
+		for card in hand:
+			var view := CardView.new().setup_instance(card, true, true)
+			view.pressed.connect(_on_card_clicked.bind(card))
+			_hand_row.add_child(view)
+			_hand_views.append(view)
+	for view in _hand_views:
+		var card := view.instance
 		view.draggable = phase == Phase.PREP and (card.data.kind == CardData.Kind.HERO or card.data.kind == CardData.Kind.ITEM)
 		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
-		view.pressed.connect(_on_card_clicked.bind(card))
-		_hand_row.add_child(view)
-	_energy_label.text = "Energy %d" % energy
-	_hint.text = "Drag heroes and items onto the board" if phase == Phase.PREP else "Click a spell to cast it"
+		if card == _held:
+			view.modulate = Color(1.3, 1.2, 0.85)
+	_update_energy_label()
+	if _held != null:
+		_hint.text = "Click a highlighted cell (right click: cancel)"
+	else:
+		_hint.text = "Click or drag heroes and items onto the board" if phase == Phase.PREP else "Click a spell to cast it"
+
+
+func _update_energy_label() -> void:
+	var text := "Energy %d" % energy
+	if phase == Phase.FIGHT and energy < RunState.rules.max_energy:
+		text += "  (+1 in %ds)" % ceili(maxf(_regen_left, 0.0))
+	if _energy_label.text != text:
+		_energy_label.text = text
+
+
+# ---------------------------------------------------------------- pick up and place
+
+func _pick_up(card: CardInstance) -> void:
+	_drop_held()
+	_held = card
+	var art: Texture2D = card.data.art
+	var element := card.data.element
+	if card.data.kind == CardData.Kind.HERO and card.data.unit != null:
+		art = card.data.unit.art
+		element = card.data.unit.element
+	var token := UnitToken.new().setup(card.data.display_name, element, art, card.level, false)
+	token.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in token.get_children():
+		if child is Control:
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	token.top_level = true
+	token.z_index = 100
+	token.modulate = Color(1, 1, 1, 0.85)
+	add_child(token)
+	_ghost = token
+	_move_ghost(get_global_mouse_position())
+	var valid: Array[Vector2i] = []
+	for y in range(BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT):
+		for x in BattleSim.BOARD_WIDTH:
+			if _can_drop(Vector2i(x, y), {"card": card}):
+				valid.append(Vector2i(x, y))
+	_board.highlight_cells(valid)
+	if valid.is_empty():
+		_write("[color=#aab6d6]No room for %s: %s[/color]" % [card.data.display_name,
+			"place a hero first, or free an item slot." if card.data.kind == CardData.Kind.ITEM else "your side is full."])
+	_refresh_hand()
+
+
+func _drop_held() -> void:
+	_held = null
+	if is_instance_valid(_ghost):
+		_ghost.queue_free()
+	_ghost = null
+	_board.highlight_cells([] as Array[Vector2i])
+	if is_inside_tree() and _hand_row != null:
+		_refresh_hand()
+
+
+func _move_ghost(point: Vector2) -> void:
+	if is_instance_valid(_ghost):
+		_ghost.global_position = point - Vector2(UnitToken.SIZE, UnitToken.SIZE) / 2.0
+
+
+func _input(event: InputEvent) -> void:
+	if _held == null:
+		return
+	if event is InputEventMouseMotion:
+		_move_ghost(event.global_position)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_drop_held()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_drop_held()
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_move_ghost(event.global_position)
+			var cell := _board.cell_at(event.global_position)
+			if cell == Vector2i(-1, -1):
+				return # Clicks outside the board work as usual (e.g. pick another card).
+			if _can_drop(cell, {"card": _held}):
+				_on_drop(cell, {"card": _held})
+			get_viewport().set_input_as_handled()
 
 
 func _is_playable_now(card: CardInstance) -> bool:
@@ -217,8 +321,11 @@ func _on_card_clicked(card: CardInstance) -> void:
 	if phase == Phase.FIGHT and not card.data.is_castable():
 		_write("[color=#aab6d6]Heroes and items can only be played before the fight.[/color]")
 		return
-	if phase == Phase.PREP and card.data.kind == CardData.Kind.HERO:
-		auto_place(card)
+	if phase == Phase.PREP and (card.data.kind == CardData.Kind.HERO or card.data.kind == CardData.Kind.ITEM):
+		if _held == card:
+			_drop_held()
+		else:
+			_pick_up(card)
 	elif phase == Phase.FIGHT and card.data.is_castable():
 		cast(card)
 
@@ -241,7 +348,9 @@ func cast(card: CardInstance) -> bool:
 func _start_fight() -> void:
 	if phase != Phase.PREP:
 		return
+	_drop_held()
 	phase = Phase.FIGHT
+	_regen_left = RunState.rules.energy_regen_seconds
 	_start_button.visible = false
 	_speed_row.visible = true
 	var heroes := []
@@ -282,6 +391,8 @@ func _process(delta: float) -> void:
 	if phase != Phase.FIGHT:
 		return
 	_accumulator += delta * speed
+	_regen_left -= delta * speed
+	_update_energy_label()
 	var step_time := 1.0 / BattleSim.TICKS_PER_SECOND
 	while _accumulator >= step_time and phase == Phase.FIGHT:
 		_accumulator -= step_time
@@ -352,6 +463,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 						_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
 			"energy_request", "energy_regen":
+				if event["type"] == "energy_regen":
+					_regen_left = RunState.rules.energy_regen_seconds
 				energy = mini(energy + event["amount"], RunState.rules.max_energy)
 				_refresh_hand()
 			"battle_end":

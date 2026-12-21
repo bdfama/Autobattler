@@ -22,6 +22,10 @@ const SLICES := {
 	"element": Rect2(37, 123, 22, 21),
 }
 const ROMAN := ["I", "II", "III", "IV", "V"]
+## Hover this long (mouse) before the big text shows.
+const HOVER_DELAY := 0.25
+## Hold this long (touch or mouse) to show the big text instead of clicking.
+const HOLD_DELAY := 0.4
 
 static var _textures: Dictionary = {}
 
@@ -34,6 +38,10 @@ var compact: bool = false
 ## When set, the card can be dragged onto the board.
 var draggable: bool = false
 ## Grayed out (e.g. not enough energy). Hover keeps it gray.
+var _hovered: bool = false
+var _holding: bool = false
+var _hold_shown: bool = false
+var _touch_input: bool = false
 var dimmed: bool = false:
 	set(value):
 		dimmed = value
@@ -80,7 +88,7 @@ func _build() -> void:
 	custom_minimum_size = TEMPLATE_SIZE * s
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive or draggable else Control.MOUSE_FILTER_PASS
-	tooltip_text = _tooltip()
+	tooltip_text = ""
 
 	var element := _element_file(card_data.element)
 	_add_texture(_texture("frame_%s.png" % _kind_file(card_data.kind)), Rect2(Vector2.ZERO, TEMPLATE_SIZE * s))
@@ -94,21 +102,16 @@ func _build() -> void:
 	_add_texture(_texture("icon_%s.png" % element), _slice("element", s))
 
 	var name_text := card_data.display_name + (" Lv%d" % level if level > 1 else "")
-	var name_label := _label(name_text, int(5.5 * s) + 1, UiKit.INK)
-	_place(name_label, _slice("name", s).grow_individual(-2 * s, 0, -s, 0), HORIZONTAL_ALIGNMENT_LEFT)
-	_place(_label(str(card_data.cost), int(7 * s), UiKit.SAND), _slice("energy", s), HORIZONTAL_ALIGNMENT_CENTER)
-	_place(_label(_tier_text(), int(4.5 * s) + 1, UiKit.INK), _slice("tier", s), HORIZONTAL_ALIGNMENT_CENTER)
+	_place_fitted(name_text, _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0), int(8 * s), UiKit.INK,
+		HORIZONTAL_ALIGNMENT_LEFT, false)
+	_place_fitted(str(card_data.cost), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
+	_place_fitted(_tier_text(), _slice("tier", s).grow(s), int(6 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
+	_place_fitted(_body_text(), _slice("description", s).grow(-1.5 * s), int(8 * s), UiKit.INK,
+		HORIZONTAL_ALIGNMENT_CENTER, true)
 
-	var text := _label(_body_text(), int(4.6 * s) + 1, UiKit.INK)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.clip_text = true
-	text.add_theme_constant_override("line_spacing", -2 if compact else -1)
-	_place(text, _slice("description", s).grow(-1.5 * s), HORIZONTAL_ALIGNMENT_CENTER)
-
-	if interactive:
-		if not mouse_entered.is_connected(_hover_on):
-			mouse_entered.connect(_hover_on)
-			mouse_exited.connect(_hover_off)
+	if not mouse_entered.is_connected(_hover_on):
+		mouse_entered.connect(_hover_on)
+		mouse_exited.connect(_hover_off)
 
 
 func _slice(slice_name: String, s: float) -> Rect2:
@@ -136,9 +139,47 @@ func _place(label: Label, rect: Rect2, align: HorizontalAlignment) -> void:
 	label.horizontal_alignment = align
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.clip_text = true
+	_add_shadow(label)
+	add_child(label)
+
+
+func _add_shadow(label: Label) -> void:
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 1)
+
+
+## Places text in a slice with the largest font size (<= max_size) that fits, centered
+## vertically on the real text height so it sits nicely inside the template box.
+func _place_fitted(text: String, rect: Rect2, max_size: int, color: Color, align: HorizontalAlignment, wrap: bool) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var font_size := max_size
+	var text_size := Vector2.ZERO
+	var spacing := -1 if wrap else 0
+	while font_size > 6:
+		if wrap:
+			text_size = font.get_multiline_string_size(text, align, rect.size.x, font_size)
+			var lines := maxi(1, text.count("\n") + 1)
+			text_size.y += spacing * lines
+		else:
+			text_size = font.get_string_size(text, align, -1, font_size)
+		# Single lines may use the font's empty ascent/descent space beyond the box.
+		var max_height := rect.size.y + 2 if wrap else rect.size.y * 1.6
+		if text_size.x <= rect.size.x and text_size.y <= max_height:
+			break
+		font_size -= 1
+	var label := _label(text, font_size, color)
+	label.horizontal_alignment = align
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_constant_override("line_spacing", spacing)
+	var height := maxf(text_size.y, font.get_height(font_size))
+	# Single lines sit half a template pixel higher: the font's descent makes them look low.
+	var nudge := 0.0 if wrap else rect.size.y * 0.06
+	label.position = Vector2(rect.position.x, rect.get_center().y - height / 2.0 - nudge)
+	label.size = Vector2(rect.size.x, height)
+	_add_shadow(label)
 	add_child(label)
 
 
@@ -240,11 +281,20 @@ func _label(text: String, size: int, color: Color) -> Label:
 
 
 func _hover_on() -> void:
+	_hovered = true
 	_apply_tint(true)
+	if _touch_input:
+		return
+	await get_tree().create_timer(HOVER_DELAY).timeout
+	if is_instance_valid(self) and _hovered and not _touch_input:
+		show_readout()
 
 
 func _hover_off() -> void:
+	_hovered = false
 	_apply_tint(false)
+	if not _hold_shown:
+		hide_readout()
 
 
 func _apply_tint(hovered: bool) -> void:
@@ -252,11 +302,53 @@ func _apply_tint(hovered: bool) -> void:
 	modulate = base * (Color(1.15, 1.15, 1.15) if hovered else Color.WHITE)
 
 
-func _gui_input(event: InputEvent) -> void:
-	if not interactive:
+## Big readable text for this card (see CardReadout).
+func show_readout() -> void:
+	if not is_inside_tree():
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.double_click == false:
-		pressed.emit()
+	var lines := _tooltip().split("\n", true, 1)
+	var title := card_data.display_name + (" Lv%d" % level if level > 1 else "")
+	var subtitle := "%s · %d energy" % [_kind_line(), card_data.cost]
+	var body := lines[1] if lines.size() > 1 else ""
+	CardReadout.show_for(self, title, subtitle, body, UiKit.kind_color(card_data.kind))
+
+
+func hide_readout() -> void:
+	CardReadout.hide_for(self)
+
+
+func _exit_tree() -> void:
+	hide_readout()
+
+
+## Clicks fire on release, so holding a card (touch) can show its text instead.
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_touch_input = event.device == InputEvent.DEVICE_ID_EMULATION
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if event.pressed:
+		_holding = true
+		_hold_shown = false
+		await get_tree().create_timer(HOLD_DELAY).timeout
+		if is_instance_valid(self) and _holding and _touch_input:
+			_hold_shown = true
+			show_readout()
+	else:
+		var was_click := _holding and not _hold_shown
+		_holding = false
+		if _hold_shown:
+			_hold_shown = false
+			hide_readout()
+		if was_click and interactive and get_global_rect().has_point(event.global_position):
+			accept_event()
+			pressed.emit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN:
+		_holding = false
+		hide_readout()
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
