@@ -36,5 +36,5 @@ Thumbs.db
 # Aseprite source backups
 *.aseprite~
 
-# Talo access key (each developer pastes their own)
-addons/talo/settings.cfg
+# Talo plugin is installed locally (Asset Library / GitHub release); its settings.cfg holds the access key
+addons/talo/

@@ -10,10 +10,33 @@ const SEASON_EPOCH := 1797811200
 const SEASON_DAYS := 14
 const TOP_COUNT := 10
 
-## Optional online backend (see TaloLeaderboardBackend). null = local only.
-static var backend: LeaderboardBackend
+## Online backend (TaloLeaderboardBackend) once the Talo plugin and a player name exist.
+static var backend: LeaderboardBackend:
+	get:
+		if backend == null:
+			var name: String = _player_name()
+			var talo := TaloLeaderboardBackend.find_talo()
+			if name != "" and talo != null:
+				backend = TaloLeaderboardBackend.new(talo, name)
+		return backend
 static var _entries: Array[Dictionary] = []
 static var _loaded: bool = false
+
+
+## Read the name from the SaveManager autoload at runtime, so this class also
+## compiles in headless test scripts where autoloads are not available.
+static func _player_name() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return ""
+	var save: Node = tree.root.get_node_or_null("SaveManager")
+	if save == null:
+		return ""
+	return str(save.get("player_name"))
+
+
+static func is_online() -> bool:
+	return backend != null
 
 
 static func season_at(unix_time: int) -> int:

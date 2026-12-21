@@ -11,6 +11,8 @@ var unlocked_cards: PackedStringArray = []
 var saved_decks: Dictionary = {}
 ## Class picked last time, preselected in the menus.
 var last_class: String = ""
+## Name shown on the online leaderboard. Empty until the player picks one.
+var player_name: String = ""
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
@@ -91,6 +93,7 @@ func save_game() -> void:
 		"unlocked_cards": Array(unlocked_cards),
 		"saved_decks": _decks_to_json(),
 		"last_class": last_class,
+		"player_name": player_name,
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
@@ -112,6 +115,7 @@ func load_game() -> void:
 		for class_id: String in decks:
 			saved_decks[class_id] = PackedStringArray(decks[class_id])
 	last_class = String(data.get("last_class", ""))
+	player_name = String(data.get("player_name", ""))
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))
