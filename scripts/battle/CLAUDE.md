@@ -1,0 +1,17 @@
+# Battle (BattleSim)
+
+`BattleSim` is pure logic: 10 ticks per second, seeded RNG, `step()` returns events that
+`scenes/screens/battle_screen.gd` animates. Spells go through `play_spell()`. `run_to_end()` runs a fight headless.
+Battle changes: run the sim with a fixed seed and compare results; keep `tests/run_tests.gd` green.
+
+## Rules
+- Board 7 x 10: rows 0-4 enemies, rows 5-9 player (5-6 front, 7 middle, 8-9 back). Heroes in their preferred zone get `rules.zone_bonus`.
+- Energy: `energy_per_round` at the start, +1 every `energy_regen_seconds`, max `max_energy`.
+- Mana: units with an ability gain `mana_per_attack` / `mana_per_hit`; a full bar casts it. Elite "Curser" (toughest elite enemy) curses the player when its `elite_curse_mana` bar is full (once per fight).
+- Combat stats (`UnitData` "Combat stats", copied into `BattleUnit`): crit chance (basic attacks only, `rules.crit_multiplier`), magic power (% bonus while an ability, skill or spell resolves: `_magic`), armor (damage resist vs attacks and on-hit), magic resist, per-element resists (negative = weakness; own element +`rules.own_element_resist`, capped at `max_resist`). Damage events carry `crit`.
+- Statuses (`BattleUnit.Status`): Burn, Poison, Regen, Strength, Weak, Thorns, Silence (no mana), Disarm (no item attack / item on-hit).
+- Items add attack/HP/speed (`item_attack`, `item_on_hit`). Skills (`CardInstance.skills`) are cast with the ability; two skills of different elements fuse into a `SkillComboData` combo (static `BattleSim.combos`), emitted as a "skill" event with an `fx` name.
+- Enemy abilities can add curse cards (`AddCurseCardEffect` -> `add_curse` event). From act 2, fights get `reinforcements_per_act` extra enemies per act; `enemy_scaling()` scales stats per floor/act, Eternal by `eternal_scaling`.
+- Wounds: heroes start with `CardInstance.wound` (fraction of HP missing), applied after relics.
+- Player HP: with no heroes left enemies hit the player (`player_damage_factor`); overtime after `overtime_seconds`.
+- Effects (`scripts/data/effects/`): Damage, Block, Heal, ApplyStatus, DrawCards, GainEnergy, AddCurseCard. `per_level` is the bonus per level.
