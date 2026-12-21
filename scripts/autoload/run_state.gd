@@ -27,6 +27,8 @@ var player_class: PlayerClassData
 var pending_level_ups: Array[Dictionary] = []
 var map: Array[MapNode] = []
 var current_node: int = -1
+## Map nodes entered this act, in order (the path drawn on the map).
+var visited: Array[int] = []
 var last_gold_reward: int = 0
 var pending_relic_choice: bool = false
 var last_victory: bool = false
@@ -158,6 +160,7 @@ func energy_per_fight() -> int:
 
 func _generate_map() -> void:
 	map.clear()
+	visited.clear()
 	_used_bosses.clear()
 	var floors: Array = []
 	var floor_count := act_floors()
@@ -264,6 +267,7 @@ func available_nodes() -> Array[int]:
 ## Moves to a map node. Returns the screen to open.
 func enter_node(index: int) -> String:
 	current_node = index
+	visited.append(index)
 	last_curse_text = ""
 	changed.emit()
 	match map[index].type:

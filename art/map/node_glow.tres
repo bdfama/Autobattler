@@ -1,0 +1,53 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://art/map/node_glow_sheet.png" id="1_a4wrw"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0jupy"]
+atlas = ExtResource("1_a4wrw")
+region = Rect2(0, 0, 34, 34)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tqmju"]
+atlas = ExtResource("1_a4wrw")
+region = Rect2(34, 0, 34, 34)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r1oj1"]
+atlas = ExtResource("1_a4wrw")
+region = Rect2(68, 0, 34, 34)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1a0ry"]
+atlas = ExtResource("1_a4wrw")
+region = Rect2(102, 0, 34, 34)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vlnox"]
+atlas = ExtResource("1_a4wrw")
+region = Rect2(136, 0, 34, 34)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xgga7"]
+atlas = ExtResource("1_a4wrw")
+region = Rect2(170, 0, 34, 34)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0jupy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tqmju")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r1oj1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1a0ry")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vlnox")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xgga7")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 10.0
+}]

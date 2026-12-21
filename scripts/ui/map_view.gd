@@ -1,77 +1,136 @@
 class_name MapView
 extends Control
-## Draws the run map: floors bottom to top, lines between connected nodes, one button per node.
+## Draws the run map with the Aseprite run-map art (art/map, drawn at 2x): node icons per
+## type (grey when visited), an animated glow behind nodes you can pick, element pips on
+## fights, and dotted paths (visited / available / normal).
 
 signal node_chosen(index: int)
 
+const ART := "res://art/map/"
+const PIXEL := 2.0 ## Art scale.
 const FLOOR_HEIGHT := 60.0
-const NODE_SIZE := Vector2(96, 34)
+const ICON := 26.0
+const BOSS_ICON := 40.0
+const DOT_SPACING := 8.0 * PIXEL
+const GLOW: SpriteFrames = preload("res://art/map/node_glow.tres")
+const BOSS_GLOW: SpriteFrames = preload("res://art/map/node_glow_boss.tres")
+const TYPE_FILES := {
+	MapNode.Type.FIGHT: "node_fight",
+	MapNode.Type.ELITE: "node_elite",
+	MapNode.Type.SHOP: "node_shop",
+	MapNode.Type.REST: "node_rest",
+	MapNode.Type.TREASURE: "node_treasure",
+	MapNode.Type.BOSS: "node_boss",
+	MapNode.Type.WELL: "node_rest", ## No well icon yet: the rest icon tinted blue.
+}
 
 var _positions: Dictionary = {} ## node index -> center position
 var _floor_height: float = FLOOR_HEIGHT
+var _available: Array[int] = []
+var _dots: Dictionary = {} ## state -> Texture2D
 
 
 func build() -> void:
 	for child in get_children():
 		child.queue_free()
 	_positions.clear()
+	_dots = {"normal": _tex("path_dot_normal"), "available": _tex("path_dot_available"), "visited": _tex("path_dot_visited")}
 	var floors := RunState.act_floors()
 	_floor_height = minf(FLOOR_HEIGHT, 640.0 / floors)
-	custom_minimum_size = Vector2(760, floors * _floor_height)
+	custom_minimum_size = Vector2(660, floors * _floor_height)
 	size = custom_minimum_size
-	var available := RunState.available_nodes()
-	var visited := _visited_nodes()
+	_available = RunState.available_nodes()
 	for node in RunState.map:
-		var center := Vector2(60 + node.x * (size.x - 120), size.y - (node.floor_index + 0.5) * _floor_height)
-		_positions[node.index] = center
-		var b := Button.new()
-		b.text = node.label()
-		b.size = NODE_SIZE
-		b.position = center - NODE_SIZE / 2
-		b.add_theme_font_size_override("font_size", 15)
-		var color := _node_color(node)
-		var border := UiKit.GOLD if available.has(node.index) else color.darkened(0.3)
-		b.add_theme_stylebox_override("normal", UiKit.panel_style(color.darkened(0.45), border, 3 if available.has(node.index) else 1))
-		b.add_theme_stylebox_override("hover", UiKit.panel_style(color.darkened(0.2), UiKit.GOLD, 3))
-		b.add_theme_stylebox_override("disabled", UiKit.panel_style(color.darkened(0.65), color.darkened(0.5), 1))
-		b.disabled = not available.has(node.index)
-		if visited.has(node.index):
-			b.modulate = Color(1, 1, 1, 0.5)
-		if node.index == RunState.current_node:
-			b.text = "> " + b.text
-		b.tooltip_text = _tooltip(node)
-		b.pressed.connect(func() -> void: node_chosen.emit(node.index))
-		add_child(b)
+		_positions[node.index] = Vector2(70 + node.x * (size.x - 140), size.y - (node.floor_index + 0.5) * _floor_height)
+	for node in RunState.map:
+		_add_node(node)
 	queue_redraw()
+
+
+func _add_node(node: MapNode) -> void:
+	var center: Vector2 = _positions[node.index]
+	var is_boss := node.type == MapNode.Type.BOSS
+	var icon_size := (BOSS_ICON if is_boss else ICON) * PIXEL
+	var available := _available.has(node.index)
+	var visited := RunState.visited.has(node.index)
+	if available:
+		var glow := AnimatedSprite2D.new()
+		glow.sprite_frames = BOSS_GLOW if is_boss else GLOW
+		glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		glow.scale = Vector2.ONE * PIXEL
+		glow.position = center
+		glow.play(&"default")
+		add_child(glow)
+	var button := TextureButton.new()
+	var file: String = TYPE_FILES.get(node.type, "node_fight")
+	button.texture_normal = _tex(file + ("_visited" if visited else ""))
+	button.texture_disabled = _tex(file + "_visited") if not visited and not available else button.texture_normal
+	button.ignore_texture_size = true
+	button.stretch_mode = TextureButton.STRETCH_SCALE
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	button.size = Vector2(icon_size, icon_size)
+	button.position = center - button.size / 2.0
+	button.disabled = not available
+	if node.type == MapNode.Type.WELL:
+		button.self_modulate = Color(0.6, 0.85, 1.3)
+	if not available and not visited:
+		# Upcoming nodes stay in color so you can plan, just a bit darker.
+		button.texture_disabled = button.texture_normal
+		button.modulate = Color(0.8, 0.8, 0.8)
+	button.tooltip_text = _tooltip(node)
+	button.pressed.connect(func() -> void: node_chosen.emit(node.index))
+	if available:
+		button.mouse_entered.connect(func() -> void: button.scale = Vector2.ONE * 1.12)
+		button.mouse_exited.connect(func() -> void: button.scale = Vector2.ONE)
+		button.pivot_offset = button.size / 2.0
+	add_child(button)
+	if node.encounter != null:
+		var pip := TextureRect.new()
+		pip.texture = _tex("element_" + String(CardData.Element.keys()[node.encounter.main_element()]).to_lower())
+		pip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pip.size = Vector2(11, 11) * PIXEL
+		pip.position = center + Vector2(icon_size / 2.0 - 8 * PIXEL, icon_size / 2.0 - 8 * PIXEL) - pip.size / 2.0
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(pip)
+	if node.index == RunState.current_node:
+		var here := UiKit.label("You", 13, UiKit.SAND)
+		here.position = center + Vector2(-14, icon_size / 2.0 - 4)
+		here.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(here)
 
 
 func _draw() -> void:
 	for node in RunState.map:
-		for next_index in node.next:
-			draw_line(_positions[node.index], _positions[next_index], Color(1, 1, 1, 0.18), 2.0)
+		for next_index: int in node.next:
+			var state := "normal"
+			var from_index := RunState.visited.find(node.index)
+			if from_index >= 0 and from_index + 1 < RunState.visited.size() and RunState.visited[from_index + 1] == next_index:
+				state = "visited"
+			elif node.index == RunState.current_node and _available.has(next_index):
+				state = "available"
+			_draw_dots(_positions[node.index], _positions[next_index], _dots[state])
+	if RunState.current_node < 0:
+		return
 
 
-func _visited_nodes() -> Array[int]:
-	# The map has no stored path, so only the current node counts as visited for now.
-	var result: Array[int] = []
-	if RunState.current_node >= 0:
-		result.append(RunState.current_node)
-	return result
+## A dotted path between two nodes, leaving room for the icons.
+func _draw_dots(from: Vector2, to: Vector2, dot: Texture2D) -> void:
+	if dot == null:
+		return
+	var length := from.distance_to(to)
+	var margin := ICON * PIXEL * 0.55
+	var dot_size := dot.get_size() * PIXEL
+	var d := margin
+	while d < length - margin:
+		var p := from.lerp(to, d / length)
+		draw_texture_rect(dot, Rect2(p - dot_size / 2.0, dot_size), false)
+		d += DOT_SPACING
 
 
-func _node_color(node: MapNode) -> Color:
-	if node.encounter != null:
-		return UiKit.element_color(node.encounter.main_element())
-	match node.type:
-		MapNode.Type.SHOP:
-			return Color("d9a531")
-		MapNode.Type.REST:
-			return Color("6aa7a0")
-		MapNode.Type.TREASURE:
-			return Color("c9a0ff")
-		MapNode.Type.WELL:
-			return Color("5ab4ff")
-	return Color.GRAY
+func _tex(file: String) -> Texture2D:
+	var path := ART + file + ".png"
+	return load(path) if ResourceLoader.exists(path) else null
 
 
 func _tooltip(node: MapNode) -> String:

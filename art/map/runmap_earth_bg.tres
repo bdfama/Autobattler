@@ -1,0 +1,67 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://art/map/runmap_earth_bg_sheet.png" id="1_ky7wj"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yswhl"]
+atlas = ExtResource("1_ky7wj")
+region = Rect2(0, 0, 640, 360)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_foxnf"]
+atlas = ExtResource("1_ky7wj")
+region = Rect2(640, 0, 640, 360)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0qr8b"]
+atlas = ExtResource("1_ky7wj")
+region = Rect2(1280, 0, 640, 360)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_noju3"]
+atlas = ExtResource("1_ky7wj")
+region = Rect2(1920, 0, 640, 360)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qqnio"]
+atlas = ExtResource("1_ky7wj")
+region = Rect2(2560, 0, 640, 360)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_es0rk"]
+atlas = ExtResource("1_ky7wj")
+region = Rect2(3200, 0, 640, 360)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j44af"]
+atlas = ExtResource("1_ky7wj")
+region = Rect2(3840, 0, 640, 360)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ii503"]
+atlas = ExtResource("1_ky7wj")
+region = Rect2(4480, 0, 640, 360)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yswhl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_foxnf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0qr8b")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_noju3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qqnio")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_es0rk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j44af")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ii503")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 7.6923076923076925
+}]
