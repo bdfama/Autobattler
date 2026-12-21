@@ -20,6 +20,9 @@ var commander: BattleUnit ## The player. Not on the board.
 ## Curse cards enemies added to your deck this fight.
 var added_curses: Array[CardData] = []
 var relics: Array[RelicData] = []
+## Skill combos (from data/combos), set before heroes are built. Static so every sim
+## shares the loaded list; ContentLibrary fills it.
+static var combos: Array[SkillComboData] = []
 var tick: int = 0
 var finished: bool = false
 var winner: String = ""
@@ -54,6 +57,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 				perk.apply_to_unit(unit)
 		for perk in card.perks:
 			perk.apply_to_unit(unit)
+		_add_skills(unit, card)
 		if _zone_of(unit.cell) == card.data.unit.preferred_zone:
 			unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
 		for relic in relics:
@@ -74,6 +78,35 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		_make_curse_leader()
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
+
+
+## Socketed skills: two skills of different elements with a matching combo fuse into it.
+## A hero without an ability of its own gets a mana bar for its skills.
+func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
+	if card.skills.is_empty():
+		return
+	var remaining: Array[CardInstance] = card.skills.duplicate()
+	if remaining.size() >= 2 and combos.size() > 0:
+		var a := remaining[0]
+		var b := remaining[1]
+		for combo: SkillComboData in combos:
+			if a.data.element != b.data.element and combo.matches(a.data.element, b.data.element):
+				unit.skill_casts.append({"name": combo.display_name, "effects": combo.effects, "level": mini(a.level, b.level),
+					"element": combo.element_a, "fx": String(SkillComboData.Fx.keys()[combo.fx]).to_lower(), "combo": true,
+					"mana": combo.mana})
+				remaining.erase(a)
+				remaining.erase(b)
+				break
+	for skill in remaining:
+		unit.skill_casts.append({"name": skill.data.display_name, "effects": skill.data.effects, "level": skill.level,
+			"element": skill.data.element, "fx": String(CardData.Element.keys()[skill.data.element]).to_lower(), "combo": false,
+			"mana": skill.data.skill_mana})
+	if unit.max_mana <= 0:
+		var mana := 999
+		for cast in unit.skill_casts:
+			mana = mini(mana, cast["mana"])
+		unit.max_mana = mana
+		unit.ability_name = unit.skill_casts[0]["name"]
 
 
 ## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)
@@ -314,10 +347,27 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		unit.max_mana = 0
 		_emit("elite_curse", {"unit": unit.id, "name": unit.display_name})
 		return
-	_emit("ability", {"unit": unit.id, "name": unit.ability_name})
-	for effect in unit.ability_effects:
-		if effect != null:
-			effect.apply(self, unit, unit.level - 1, unit.target)
+	if not unit.ability_effects.is_empty():
+		_emit("ability", {"unit": unit.id, "name": unit.ability_name})
+		for effect in unit.ability_effects:
+			if effect != null:
+				effect.apply(self, unit, unit.level - 1, unit.target)
+	for cast in unit.skill_casts:
+		if finished:
+			break
+		var aoe := false
+		var allies := false
+		for effect: Effect in cast["effects"]:
+			if effect != null:
+				aoe = aoe or effect.target == Effect.Target.ALL_ENEMIES
+				allies = allies or effect.target == Effect.Target.ALL_ALLIES or effect.target == Effect.Target.WEAKEST_ALLY
+		_emit("skill", {"unit": unit.id, "name": cast["name"], "fx": cast["fx"], "combo": cast["combo"], "aoe": aoe,
+			"allies": allies, "target": unit.target.id if unit.target != null else ""})
+		_current_element = cast["element"]
+		for effect: Effect in cast["effects"]:
+			if effect != null:
+				effect.apply(self, unit, cast["level"] - 1, unit.target)
+		_current_element = -1
 	_check_end()
 
 

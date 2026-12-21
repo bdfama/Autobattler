@@ -74,6 +74,8 @@ static func _texture(file: String) -> Texture2D:
 
 
 static func _kind_file(kind: CardData.Kind) -> String:
+	if kind == CardData.Kind.SKILL and not ResourceLoader.exists(ART_DIR + "frame_skill.png"):
+		return "relic" # Until the art thread draws a skill frame.
 	return String(CardData.Kind.keys()[kind]).to_lower()
 
 
@@ -211,6 +213,14 @@ func _tooltip() -> String:
 		text = "%s (%s)\n%s" % [card_data.display_name, _kind_line(), _hero_stats(true)]
 		if u.has_ability():
 			text += "\n" + u.ability_text(level)
+	if card_data.kind == CardData.Kind.SKILL:
+		text += "\nMana %d. Socket two skills of different elements in one hero to fuse them:" % card_data.skill_mana
+		for combo in BattleSim.combos:
+			if combo.element_a == card_data.element or combo.element_b == card_data.element:
+				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a
+				text += "\n+ %s = %s" % [CardData.element_name(other), combo.display_name]
+	if card_data.kind == CardData.Kind.HERO:
+		text += "\nSkill sockets: %d" % (1 if level <= 2 else 2)
 	if instance != null:
 		text += instance.perk_text()
 	return text
@@ -232,6 +242,8 @@ func _kind_line() -> String:
 			return "Hero · %s · %s" % [UnitData.class_name_of(card_data.unit.unit_class), UnitData.zone_name(card_data.unit.preferred_zone)]
 		CardData.Kind.ITEM:
 			return "Item"
+		CardData.Kind.SKILL:
+			return "Skill · socket into a hero"
 		CardData.Kind.CURSE:
 			return "Curse · remove at shop or rest"
 		_:

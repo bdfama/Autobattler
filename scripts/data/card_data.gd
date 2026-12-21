@@ -6,8 +6,11 @@ extends Resource
 ##   SPELL - played during a fight, limited uses per run. Fill in "Spell".
 ##   ITEM  - attached to a hero on the board. Fill in "Item".
 ##   PLAYER - like a spell, but it powers up you, the player (block, thorns...). Fill in "Spell".
+##   SKILL - socketed into a hero; cast when the hero's mana is full. Its effects are in
+##           "Spell" > effects. Two skills of different elements on one hero fuse into a
+##           combo skill (SkillComboData in data/combos).
 
-enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE }
+enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
 enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW }
 enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
 
@@ -31,6 +34,10 @@ enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
 @export var effects: Array[Effect] = []
 ## Uses per run. After the last use the card leaves the deck. 0 = unlimited.
 @export_range(0, 20) var max_uses: int = 3
+
+@export_group("Skill")
+## Mana the hero needs to cast this skill (if the hero has no ability of its own).
+@export var skill_mana: int = 60
 
 @export_group("Item")
 ## Bonuses at item level 1. Each level adds the same amount again.
@@ -64,9 +71,9 @@ func get_shop_price() -> int:
 	return shop_price if shop_price > 0 else DEFAULT_PRICES[rarity]
 
 
-## Heroes and items level up when you get another copy. Spells stack as separate cards.
+## Heroes, items and skills level up when you get another copy. Spells stack as separate cards.
 func merges() -> bool:
-	return kind == Kind.HERO or kind == Kind.ITEM
+	return kind == Kind.HERO or kind == Kind.ITEM or kind == Kind.SKILL
 
 
 ## Spells and player cards are cast during the fight and have limited uses.
@@ -90,6 +97,8 @@ func build_description(level: int = 1) -> String:
 			var text := ". ".join(parts) + ("." if parts.size() > 0 else "")
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
+			if kind == Kind.SKILL:
+				return "Full mana: " + text
 			return text
 
 

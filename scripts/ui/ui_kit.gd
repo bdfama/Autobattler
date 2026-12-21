@@ -26,7 +26,9 @@ const KIND_COLORS := {
 	CardData.Kind.ITEM: STONE,
 	CardData.Kind.SPELL: RUST,
 	CardData.Kind.CURSE: CURSE_COLOR,
+	CardData.Kind.SKILL: SKILL_COLOR,
 }
+const SKILL_COLOR := Color("8f7ad8") ## Skill cards (socketed into heroes).
 const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
 const RELIC_COLOR := ORANGE
 

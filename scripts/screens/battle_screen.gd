@@ -153,6 +153,9 @@ func _hero_tooltip(card: CardInstance) -> String:
 	text += "\nItems %d/%d" % [card.items.size(), card.item_slots()]
 	for item in card.items:
 		text += "\n- %s: %s" % [item.get_display_name(), item.get_description()]
+	text += "\nSkills %d/%d" % [card.skills.size(), card.socket_count()]
+	for skill in card.skills:
+		text += "\n- %s: %s" % [skill.get_display_name(), skill.get_description()]
 	return text
 
 
@@ -170,6 +173,9 @@ func _can_drop(cell: Vector2i, data: Dictionary) -> bool:
 		CardData.Kind.ITEM:
 			var hero: CardInstance = RunState.board.get(cell)
 			return hero != null and hero.has_free_item_slot()
+		CardData.Kind.SKILL:
+			var skill_hero: CardInstance = RunState.board.get(cell)
+			return skill_hero != null and skill_hero.has_free_socket()
 	return false
 
 
@@ -183,6 +189,8 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 			ok = RunState.place_hero(card, cell)
 		elif card.data.kind == CardData.Kind.ITEM:
 			ok = RunState.attach_item(card, RunState.board[cell])
+		elif card.data.kind == CardData.Kind.SKILL:
+			ok = RunState.attach_skill(card, RunState.board[cell])
 		if ok:
 			energy -= card.get_cost()
 			hand.erase(card)
@@ -226,7 +234,7 @@ func _refresh_hand() -> void:
 			_hand_views.append(view)
 	for view in _hand_views:
 		var card := view.instance
-		view.draggable = phase == Phase.PREP and (card.data.kind == CardData.Kind.HERO or card.data.kind == CardData.Kind.ITEM)
+		view.draggable = phase == Phase.PREP and _is_placeable(card)
 		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
 		if card == _held:
 			view.modulate = Color(1.3, 1.2, 0.85)
@@ -274,7 +282,7 @@ func _pick_up(card: CardInstance) -> void:
 	_board.highlight_cells(valid)
 	if valid.is_empty():
 		_write("[color=#aab6d6]No room for %s: %s[/color]" % [card.data.display_name,
-			"place a hero first, or free an item slot." if card.data.kind == CardData.Kind.ITEM else "your side is full."])
+			"your side is full." if card.data.kind == CardData.Kind.HERO else "place a hero first, or free a slot (items: 1 per level, skills: 1, 2 from Lv3)."])
 	_refresh_hand()
 
 
@@ -315,6 +323,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func _is_placeable(card: CardInstance) -> bool:
+	return card.data.kind in [CardData.Kind.HERO, CardData.Kind.ITEM, CardData.Kind.SKILL]
+
+
 func _is_playable_now(card: CardInstance) -> bool:
 	if card.data.kind == CardData.Kind.CURSE:
 		return false
@@ -336,7 +348,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 	if phase == Phase.FIGHT and not card.data.is_castable():
 		_write("[color=#aab6d6]Heroes and items can only be played before the fight.[/color]")
 		return
-	if phase == Phase.PREP and (card.data.kind == CardData.Kind.HERO or card.data.kind == CardData.Kind.ITEM):
+	if phase == Phase.PREP and _is_placeable(card):
 		if _held == card:
 			_drop_held()
 		else:
@@ -465,6 +477,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				if token != null:
 					var caster := _unit_by_id(event["unit"])
 					token.set_mana(event["mana"], event["max_mana"], caster != null and caster.casts_curse)
+			"skill":
+				_on_skill(event)
 			"ability":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -553,6 +567,30 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 		get_tree().create_timer(0.09 * n).timeout.connect(func() -> void:
 			_fx.fireball(origin, _token_center(target), impact))
 	return true
+
+
+## A hero casts a socketed skill or a fused combo: play its effect on the targets.
+func _on_skill(event: Dictionary) -> void:
+	var caster: UnitToken = _tokens.get(event["unit"])
+	if caster != null:
+		caster.set_mana(0, 1)
+		caster.pop_number(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
+	var color := "#c9b8ff" if event["combo"] else "#5ab4ff"
+	_write("[color=%s]%s casts [b]%s[/b]%s[/color]" % [color, _name_of(event["unit"]), event["name"], "  (combo!)" if event["combo"] else ""])
+	var points: Array[Vector2] = []
+	var caster_unit := _unit_by_id(event["unit"])
+	for unit in sim.units:
+		if not unit.is_alive() or not _tokens.has(unit.id):
+			continue
+		var is_ally := caster_unit != null and unit.team == caster_unit.team
+		if event["allies"] and is_ally:
+			points.append(_token_center(unit.id))
+		elif not is_ally and (event["aoe"] or unit.id == event["target"]):
+			points.append(_token_center(unit.id))
+	var from := _token_center(event["unit"]) if caster != null else Vector2.ZERO
+	_fx.skill(String(event["fx"]), from, points, event["combo"])
+	if event["combo"] and not _fx_hold:
+		_hit_stop()
 
 
 func _token_center(unit_id: String) -> Vector2:

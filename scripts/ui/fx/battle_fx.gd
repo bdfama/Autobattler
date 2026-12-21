@@ -139,6 +139,119 @@ func steam_burst(at: Vector2) -> void:
 	steam.emitting = true
 
 
+# ---------------------------------------------------------------- skills and combos
+
+const NATURE_GLOW := Color(0.45, 0.85, 0.3)
+const SHADOW_GLOW := Color(0.65, 0.3, 1.0)
+
+## Plays a socketed skill (fx = element name) or a combo (fx = SkillComboData.Fx name)
+## from the caster at `from` onto `points`.
+func skill(fx: String, from: Vector2, points: Array[Vector2], combo: bool) -> void:
+	match fx:
+		"fire":
+			for p in points:
+				explosion(p, 0.6)
+		"nature":
+			for p in points:
+				_rock_burst(p, 1.0)
+			shake(4.0)
+		"water":
+			for p in points:
+				splash(p, 0.7)
+		"shadow":
+			for p in points:
+				_bolt(from, p, SHADOW_GLOW, func() -> void: _flash(p, SHADOW_GLOW, 1.6, 0.4))
+		"magma":
+			for p in points:
+				explosion(p, 1.15)
+				_rock_burst(p, 1.6)
+			shake(14.0, 0.5)
+		"steam":
+			for p in points:
+				steam_burst(p)
+				_heat_haze(p, 170.0, 0.8)
+			shake(7.0)
+		"bloom":
+			for p in points:
+				_leaves(p)
+				_flash(p, NATURE_GLOW, 1.5, 0.6)
+		"hellfire":
+			for p in points:
+				_bolt(from, p, Color(1.0, 0.25, 0.4), func() -> void:
+					var boom := _sprite(EXPLOSION_FRAMES, 2.2, false)
+					boom.position = p + Vector2(0, -14)
+					boom.modulate = Color(1.2, 0.6, 1.3)
+					add_child(boom)
+					_flash(p, SHADOW_GLOW, 2.8, 0.8)
+					_heat_haze(p, 220.0, 1.0)
+					shake(16.0, 0.5))
+		"drown":
+			for p in points:
+				var wave := _sprite(SPLASH_FRAMES, 1.8, false)
+				wave.position = p + Vector2(0, -16)
+				wave.modulate = Color(0.55, 0.5, 1.1)
+				add_child(wave)
+				_flash(p, Color(0.3, 0.3, 0.9), 2.0, 0.6)
+			shake(8.0)
+		"plague":
+			for p in points:
+				var cloud := _smoke(p)
+				cloud.color_ramp = _ramp([Color(0.5, 0.9, 0.3, 0.0), Color(0.45, 0.8, 0.2, 0.75), Color(0.3, 0.5, 0.1, 0.0)])
+				cloud.amount = 24
+				cloud.emitting = true
+				_flash(p, NATURE_GLOW, 1.4, 0.7)
+	if combo and points.size() > 0:
+		_flash(from, Color(1, 0.9, 0.7), 1.2, 0.4)
+
+
+## A glowing orb flying from `from` to `to` (Shadow Bolt, Hellfire).
+func _bolt(from: Vector2, to: Vector2, color: Color, on_impact: Callable) -> void:
+	var orb := _sprite(FIREBALL_FRAMES, 1.6, true)
+	orb.modulate = color * 1.4
+	orb.material = _glow_material(color, 1.6, 3.0)
+	orb.position = from
+	orb.rotation = (to - from).angle()
+	add_child(orb)
+	var tween := create_tween()
+	tween.tween_property(orb, "position", to, maxf(from.distance_to(to) / 700.0, 0.2)).set_ease(Tween.EASE_IN)
+	tween.tween_callback(func() -> void:
+		orb.queue_free()
+		on_impact.call())
+
+
+## Earth: chunks of rock and dust bursting up from the ground.
+func _rock_burst(at: Vector2, size: float) -> void:
+	var rocks := _embers(self, int(26 * size), 0.9, true)
+	rocks.position = at + Vector2(0, 10)
+	rocks.material = null
+	rocks.color_ramp = _ramp([Color(0.75, 0.6, 0.4, 1.0), Color(0.5, 0.38, 0.25, 1.0), Color(0.35, 0.27, 0.2, 0.0)])
+	rocks.gravity = Vector2(0, 600)
+	rocks.direction = Vector2.UP
+	rocks.spread = 35.0
+	rocks.initial_velocity_min = 180.0 * size
+	rocks.initial_velocity_max = 320.0 * size
+	rocks.scale_amount_min = 2.0
+	rocks.scale_amount_max = 4.5
+	rocks.emitting = true
+	var dust := _smoke(at + Vector2(0, 12))
+	dust.color_ramp = _ramp([Color(0.6, 0.5, 0.35, 0.0), Color(0.55, 0.45, 0.3, 0.6), Color(0.4, 0.35, 0.25, 0.0)])
+	dust.emitting = true
+
+
+## Nature: glowing green motes rising around a healed hero.
+func _leaves(at: Vector2) -> void:
+	var motes := _embers(self, 30, 1.3, true)
+	motes.position = at + Vector2(0, 16)
+	motes.color_ramp = _ramp([Color(0.8, 1.0, 0.6, 1.0), Color(0.4, 0.9, 0.3, 0.9), Color(0.2, 0.6, 0.2, 0.0)])
+	motes.gravity = Vector2(0, -80)
+	motes.spread = 25.0
+	motes.initial_velocity_min = 30.0
+	motes.initial_velocity_max = 90.0
+	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	motes.emission_sphere_radius = 20.0
+	motes.emitting = true
+
+
 # ---------------------------------------------------------------- building blocks
 
 func _sprite(frames: SpriteFrames, scale_factor: float, loop: bool) -> AnimatedSprite2D:

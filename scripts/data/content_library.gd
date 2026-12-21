@@ -12,6 +12,7 @@ var relics: Dictionary = {} ## StringName -> RelicData
 var classes: Dictionary = {} ## StringName -> PlayerClassData
 var perks: Dictionary = {} ## StringName -> PerkData
 var afflictions: Dictionary = {} ## StringName -> RelicData (negative, from elites)
+var combos: Dictionary = {} ## StringName -> SkillComboData
 var blessings: Dictionary = {} ## StringName -> RelicData (temporary buffs bought at wells)
 var rules: GameRules
 
@@ -25,6 +26,8 @@ func load_all(root: String = DATA_ROOT) -> void:
 	perks = _load_folder(root.path_join("perks"))
 	afflictions = _load_folder(root.path_join("afflictions"))
 	blessings = _load_folder(root.path_join("blessings"))
+	combos = _load_folder(root.path_join("combos"))
+	BattleSim.combos.assign(combos.values())
 	var rules_path := root.path_join("rules.tres")
 	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()
 

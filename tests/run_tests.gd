@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_test_mana_and_abilities()
 	_test_acts_and_seasons()
 	_test_wounds_and_nasty_enemies()
+	_test_skills_and_combos()
 	_test_descriptions()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
@@ -189,6 +190,31 @@ func _test_wounds_and_nasty_enemies() -> void:
 	var before := foe.hp
 	disarm_sim.deal_damage(knight, foe, knight.attack - knight.item_attack)
 	check(before - foe.hp == knight.attack - knight.item_attack, "disarmed heroes hit without their item attack")
+
+
+func _test_skills_and_combos() -> void:
+	check(lib.combos.size() == 6, "six skill combos load")
+	var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
+	var archer: CardInstance = hero["card"]
+	check(archer.socket_count() == 2, "a Lv3 hero has two skill sockets")
+	archer.skills.append(CardInstance.new(card("fire_nova")))
+	archer.skills.append(CardInstance.new(card("earth_spike")))
+	var sim := _sim([hero], "golem_march")
+	var unit := sim.units[0]
+	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Nature skills fuse into Magma Eruption")
+	sim.start()
+	var cast := false
+	for i in 900:
+		for event in sim.step():
+			cast = cast or (event["type"] == "skill" and event["combo"])
+		if sim.finished:
+			break
+
+	check(cast, "the hero casts its combo skill when its mana is full")
+	var single := _hero("ember_knight", Vector2i(3, 5))
+	single["card"].skills.append(CardInstance.new(card("frost_shard")))
+	var single_sim := _sim([single], "slimes")
+	check(single_sim.units[0].skill_casts.size() == 1 and not single_sim.units[0].skill_casts[0]["combo"], "one skill stays a normal skill")
 
 
 func _test_acts_and_seasons() -> void:

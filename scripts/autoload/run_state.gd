@@ -381,7 +381,7 @@ func is_on_board(card: CardInstance) -> bool:
 
 func is_attached(card: CardInstance) -> bool:
 	for hero: CardInstance in board.values():
-		if hero.items.has(card):
+		if hero.items.has(card) or hero.skills.has(card):
 			return true
 	return false
 
@@ -418,6 +418,14 @@ func attach_item(item: CardInstance, hero: CardInstance) -> bool:
 	if item.data.kind != CardData.Kind.ITEM or not hero.has_free_item_slot():
 		return false
 	hero.items.append(item)
+	changed.emit()
+	return true
+
+
+func attach_skill(skill: CardInstance, hero: CardInstance) -> bool:
+	if skill.data.kind != CardData.Kind.SKILL or not hero.has_free_socket():
+		return false
+	hero.skills.append(skill)
 	changed.emit()
 	return true
 
@@ -492,7 +500,7 @@ func all_instances() -> Array[CardInstance]:
 	for card in deck:
 		if not list.has(card):
 			list.append(card)
-		for item in card.items:
+		for item in card.items + card.skills:
 			if not list.has(item):
 				list.append(item)
 	return list
@@ -571,6 +579,7 @@ func remove_card(card: CardInstance) -> void:
 		board.erase(hero_cell(card))
 	for hero: CardInstance in board.values():
 		hero.items.erase(card)
+		hero.skills.erase(card)
 	deck.erase(card)
 	changed.emit()
 
