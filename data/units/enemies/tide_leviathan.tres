@@ -31,6 +31,7 @@ id = &"tide_leviathan"
 display_name = "Tide Leviathan"
 element = 1
 art = ExtResource("9_art")
+board_scale = 1.5
 unit_class = 1
 max_hp = 320
 attack = 8

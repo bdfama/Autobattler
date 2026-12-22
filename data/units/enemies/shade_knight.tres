@@ -30,6 +30,7 @@ id = &"shade_knight"
 display_name = "Shade Knight"
 element = 4
 art = ExtResource("9_art")
+board_scale = 1.5
 max_hp = 260
 attack = 10
 attack_interval = 1.2
