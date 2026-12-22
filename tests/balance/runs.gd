@@ -77,7 +77,7 @@ func go():
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
 	var stat := {}; var reached := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
-		run.start_run(db.get_class_data(StringName(cls)), s + 1)
+		run.start_run(db.get_class_data(StringName(cls)), s + 1 + int(OS.get_environment("SEED")))
 		for id in OS.get_environment("RELIC").split(",", false):
 			for r in db.all_relics(): if String(r.id) == id: run.add_relic(r)
 		while run.active and run.act <= 3:
