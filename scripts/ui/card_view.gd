@@ -179,7 +179,7 @@ static func _wrap_fits(text: String, rect: Rect2, font_size: int) -> bool:
 ## A hero, item or skill: no frame, just its picture, name, level and what it does.
 func _build_piece(s: float) -> void:
 	var side := (64.0 if _is_hero() else 48.0) * s
-	var picture := PieceIcon.make_picture(card_data, side)
+	var picture := PieceIcon.make_picture(card_data, side, PieceIcon.is_hybrid(instance))
 	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, 38.0 * s - side / 2.0)
 	add_child(picture)
 	var title := card_data.display_name

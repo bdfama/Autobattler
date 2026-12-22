@@ -30,7 +30,7 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 	custom_minimum_size = SIZE
 	size = SIZE
 	var you := piece != null and piece.is_you
-	_picture = make_you_picture(PICTURE) if you else make_picture(piece.data if piece != null else null, PICTURE)
+	_picture = make_you_picture(PICTURE) if you else make_picture(piece.data if piece != null else null, PICTURE, is_hybrid(piece))
 	_picture.position = Vector2((SIZE.x - PICTURE) / 2.0, 2)
 	add_child(_picture)
 	if piece != null and not you:
@@ -62,7 +62,7 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 
 ## The picture of a hero, item or skill on a disc in its element color (heroes with a
 ## sprite stand on their own). null = an empty slot.
-static func make_picture(data: CardData, side: float) -> Panel:
+static func make_picture(data: CardData, side: float, hybrid: bool = false) -> Panel:
 	var panel := Panel.new()
 	panel.size = Vector2(side, side)
 	panel.custom_minimum_size = panel.size
@@ -73,6 +73,8 @@ static func make_picture(data: CardData, side: float) -> Panel:
 		style = PixelFrame.create(UiKit.INSET, UiKit.TRIM, 1).sunken()
 	else:
 		art = picture_texture(data)
+		if hybrid:
+			art = UnitSprite.hybrid_art(art)
 		var color := UiKit.element_color(data.element)
 		if data.kind == CardData.Kind.HERO:
 			var disc := StyleBoxFlat.new()
@@ -139,6 +141,11 @@ func _add_marks() -> void:
 		lock.position = Vector2(left - 6, PICTURE - 14)
 		add_child(lock)
 		tooltip_text = UiKit.LOCK_REASON
+
+
+## A merged hero with both origins has its own look.
+static func is_hybrid(hero: CardInstance) -> bool:
+	return hero != null and hero.origin == CardInstance.Origin.HYBRID
 
 
 static func picture_texture(data: CardData) -> Texture2D:
@@ -224,7 +231,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not draggable or piece == null or piece.is_you:
 		return null
 	var preview := Control.new()
-	var picture := make_picture(piece.data, PICTURE)
+	var picture := make_picture(piece.data, PICTURE, is_hybrid(piece))
 	picture.position = -picture.size / 2.0
 	preview.add_child(picture)
 	set_drag_preview(preview)

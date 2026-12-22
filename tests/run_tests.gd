@@ -42,6 +42,7 @@ func _initialize() -> void:
 	_test_board_geometry()
 	_test_aim_geometry()
 	_test_damage_bar()
+	_test_unit_sprite()
 	_test_ui_style()
 	_test_hit_count_passives()
 	_test_you_and_gem_lock()
@@ -826,6 +827,47 @@ func _test_board_geometry() -> void:
 	for point: Vector2 in [Vector2(730, 120), Vector2(1156, 334), Vector2(550, 640), Vector2(124, 424),
 			Vector2(200, 200), Vector2(1100, 600), Vector2.ZERO]:
 		check(view.point_to_cell(point) == none, "%s is outside the floor" % point)
+
+
+func _test_unit_sprite() -> void:
+	var from := Vector2i(3, 5)
+	var expected := {Vector2i(1, 1): "south", Vector2i(1, 0): "south-east", Vector2i(1, -1): "east",
+		Vector2i(0, -1): "north-east", Vector2i(-1, -1): "north", Vector2i(-1, 0): "north-west",
+		Vector2i(-1, 1): "west", Vector2i(0, 1): "south-west", Vector2i(3, -4): "east", Vector2i(1, -5): "north-east"}
+	for delta: Vector2i in expected:
+		var got := UnitSprite.direction_for(from, from + delta)
+		check(got == expected[delta], "direction of %s is %s, got %s" % [delta, expected[delta], got])
+
+	var dir := "res://tests/fixtures/unit_art/"
+	var art: Texture2D = load(dir + "south.png")
+	var merged: Texture2D = load(dir + "hybrid/south.png")
+	check(UnitSprite.hybrid_art(art) == merged, "hybrid picture of a unit that has one")
+	var plain: Texture2D = load("res://art/fx/slime_idle_sheet.png")
+	check(UnitSprite.hybrid_art(plain) == plain and UnitSprite.hybrid_art(null) == null, "hybrid picture falls back")
+
+	# Loaded at run time: UnitToken uses UiKit, which needs the autoloads.
+	var token: Control = load("res://scripts/ui/unit_token.gd").new()
+	token.setup("Fixture", CardData.Element.NATURE, art, 1, false)
+	token.cell = from
+	var sprite: UnitSprite = token.get_child(0)
+	var foot := sprite.position
+	check(token.facing == "north-east" and sprite.picture() == load(dir + "north-east.png"), "heroes face north-east")
+	token.look_at_cell(from + Vector2i(1, 1))
+	check(token.facing == "south" and sprite.shown_texture() == art and sprite.position == foot, "the token turns in place")
+	token.look_at_cell(from)
+	token.look_at_cell(Vector2i(-1, -1))
+	check(token.facing == "south", "no target keeps the facing")
+	token.play_attack(from + Vector2i(1, -1), 1.0)
+	check(sprite.animation == &"attack" and sprite.shown_texture() is AtlasTexture, "attack sheet plays")
+	sprite.advance(1.0)
+	check(sprite.animation == &"" and sprite.shown_texture() == load(dir + "east.png"), "back to the picture")
+	token.play_cast(Vector2i(-1, -1), 2.0)
+	token.play_attack(from + Vector2i(1, 1), 1.0)
+	check(sprite.animation == &"cast" and token.facing == "east", "an attack does not cut off a cast")
+	token.set_origin(CardInstance.Origin.HYBRID)
+	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a hybrid hero shows the hybrid art")
+	check(not sprite.has_sheet(&"cast"), "no sheet of the normal look on a hybrid")
+	token.free()
 
 
 func _test_aim_geometry() -> void:
