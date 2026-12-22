@@ -135,10 +135,6 @@ extends Resource
 @export var lone_wolf_magic: int = 50
 
 @export_group("Relics")
-## Slots for equipped relics in act 1; more per act, up to the maximum.
-@export var relic_slots: int = 3
-@export var relic_slots_per_act: int = 1
-@export var max_relic_slots: int = 6
 ## Chance per rarity tier of an offered relic. Common and Uncommon are one tier (the Common entry).
 @export var relic_rarity_weights: Dictionary = {
 	CardData.Rarity.COMMON: 45,
@@ -188,6 +184,11 @@ extends Resource
 @export var upgrade_spell_price: int = 70
 @export var rest_heal_percent: int = 30
 @export var relic_price: int = 120
+## Offers per shop section.
+@export var shop_heroes: int = 2
+@export var shop_gear: int = 1
+@export var shop_cards: int = 2
+@export var shop_relics: int = 2
 
 
 func level_multiplier(level: int) -> float:

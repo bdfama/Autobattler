@@ -1,39 +1,48 @@
 extends Control
 ## Campfire: rest or one of the other options this campfire offers (free, pick one).
 
+## Where your heroes sit: on the logs first.
+const SPOTS := [[490.0, "south-east"], [796.0, "south-west"], [930.0, "west"], [350.0, "east"]]
+
 
 func _ready() -> void:
-	ScreenBackdrop.add_to(self)
+	PlaceChoice.add_place(self, "campfire")
+	PlaceChoice.add_heroes(self, SPOTS)
+	PlaceChoice.add_flicker(self, Vector2(640, 560), Color(1.0, 0.5, 0.15, 0.3))
 	UiKit.run_header(self)
-	var column := UiKit.screen_panel(self, 16, true)
-	column.add_child(UiKit.title("Campfire"))
-	for option in RunState.rest_options():
-		column.add_child(_option_button(option))
-	var hint := UiKit.label("Other campfires offer other things.", 15, UiKit.MUTED)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(hint)
+	var row := PlaceChoice.tile_row(self)
+	var options := RunState.rest_options()
+	for i in options.size():
+		var tile := _option_tile(options[i], i == 0)
+		tile.name = "Option_%s" % options[i]
+		row.add_child(tile)
+	(row.get_child(0) as Control).grab_focus.call_deferred()
 
 
-func _option_button(option: StringName) -> Button:
+func _option_tile(option: StringName, first: bool) -> PlaceChoice:
+	var tile := PlaceChoice.new()
 	match option:
 		&"remove":
-			return UiKit.button("Reflect: remove a card", _remove, 420)
+			tile.setup("remove", "Reflect", first).add_line("Remove a card").pressed.connect(_remove)
 		&"study":
-			return UiKit.button("Study: upgrade a spell", _study, 420)
+			tile.setup("study", "Study", first).add_line("Upgrade a spell").pressed.connect(_study)
 		&"meditate":
-			return UiKit.button("Meditate: refill all spells", _meditate, 420)
+			tile.setup("refill", "Meditate", first).add_line("Refill all spells").pressed.connect(_meditate)
 		&"purify":
-			var purify := UiKit.button("Purify: remove all curses", _purify, 420)
+			tile.setup("purify", "Purify", first).add_line("Remove all curses").pressed.connect(_purify)
 			var names: PackedStringArray = []
 			for affliction in RunState.afflictions:
 				names.append(affliction.display_name)
 			for card in RunState.curse_cards_in_deck():
 				names.append(card.data.display_name)
-			purify.tooltip_text = ", ".join(names)
-			return purify
+			tile.tooltip_text = ", ".join(names)
 		&"free_gems":
-			return UiKit.button("Loosen: free all gems to move them", _free_gems, 420)
-	return UiKit.primary_button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 420)
+			tile.setup("unlock", "Loosen", first).add_line("Free all gems").pressed.connect(_free_gems)
+			tile.tooltip_text = "Free all gems so you can move them."
+		_:
+			tile.setup("rest", "Rest", first).add_line("+%d%%" % RunState.rules.rest_heal_percent, "heart").pressed.connect(_rest)
+			tile.tooltip_text = "Heal %d%% HP and your heroes to full." % RunState.rules.rest_heal_percent
+	return tile
 
 
 func _free_gems() -> void:

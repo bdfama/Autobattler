@@ -126,8 +126,9 @@ func _build() -> void:
 		var initials := _label(_initials(card_data.display_name), int(14 * s), UiKit.INK)
 		_place(initials, _slice("art", s), HORIZONTAL_ALIGNMENT_CENTER)
 	_add_texture(_texture("icon_%s.png" % element), _slice("element", s))
-	if card_data.is_castable():
+	if UiKit.has_rarity(card_data):
 		_add_rarity_rim(s)
+		_add_rarity_tag(s)
 
 	var name_text := card_data.display_name + (" Lv%d" % level if level > 1 else "")
 	_place_name(name_text, _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0), s)
@@ -185,6 +186,25 @@ func _add_rarity_rim(s: float) -> void:
 	add_child(rim)
 
 
+## The gem, with the word on a full-size card, on a dark tag in the corner of the art window.
+## Stays above TEXT_TOP_LIMIT, so a long text never covers it.
+func _add_rarity_tag(s: float) -> void:
+	var plate := PanelContainer.new()
+	plate.name = "RarityPlate"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.09, 0.1, 0.88)
+	style.corner_radius_bottom_right = 5
+	style.content_margin_left = 2
+	style.content_margin_right = 2 if compact else 7
+	style.content_margin_top = 1
+	style.content_margin_bottom = 1
+	plate.add_theme_stylebox_override("panel", style)
+	plate.position = _slice("art", s).position
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(UiKit.rarity_gem(card_data.rarity, 16) if compact else UiKit.rarity_tag(card_data.rarity, 16, 13))
+	add_child(plate)
+
+
 ## The rules text in its box. A text that would get too small there gets a taller box on a
 ## dark plate over the lower part of the art.
 func _place_description(s: float) -> void:
@@ -215,7 +235,7 @@ static func _wrap_fits(text: String, rect: Rect2, font_size: int) -> bool:
 func _build_piece(s: float) -> void:
 	var side := (64.0 if _is_hero() else 48.0) * s
 	var picture := PieceIcon.make_picture(card_data, side, PieceIcon.is_hybrid(instance))
-	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, 38.0 * s - side / 2.0)
+	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, (33.5 if _is_hero() else 36.0) * s - side / 2.0)
 	add_child(picture)
 	var title := card_data.display_name
 	if instance != null and _is_hero() and instance.origin != CardInstance.Origin.NONE:
@@ -228,14 +248,21 @@ func _build_piece(s: float) -> void:
 		second.position = picture.position + Vector2(side * 0.7, side * 0.55)
 		add_child(second)
 		title = instance.base_name()
-	_place_fitted(title, Rect2(Vector2(2, 73) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
+	_place_fitted(title, Rect2(Vector2(2, 66) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, false)
+	if UiKit.has_rarity(card_data):
+		var line := CenterContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(UiKit.rarity_tag(card_data.rarity, 16, 12 if compact else 14))
+		add_child(line)
+		line.position = Vector2(0, 77 * s)
+		line.size = Vector2(TEMPLATE_SIZE.x * s, 9 * s)
 	var kind := "Passive" if card_data.is_passive() else CardData.kind_name(card_data.kind)
 	if _is_hero():
 		kind = "%d energy · %s%s" % [card_data.cost, "" if card_data.unit.hero_type == UnitData.HeroType.NONE else card_data.unit.type_name() + " ", UnitData.class_name_of(card_data.unit.unit_class)]
-	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 84) * s, Vector2(92, 8) * s), int(6.5 * s),
+	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 86) * s, Vector2(92, 8) * s), int(6.5 * s),
 		UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
-	_place_fitted(_body_text(), Rect2(Vector2(1, 95) * s, Vector2(94, 48) * s), int(8 * s), UiKit.INK,
+	_place_fitted(_body_text(), Rect2(Vector2(1, 96) * s, Vector2(94, 47) * s), int(8 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
@@ -611,6 +638,8 @@ func _show_readout_at(control: Control) -> void:
 		subtitle += " · %d energy" % _cost()
 	if card_data.is_castable():
 		subtitle += "\n%s · %s" % [CardData.rarity_name(card_data.rarity), CardData.element_name(card_data.element)]
+	elif UiKit.has_rarity(card_data):
+		subtitle += " · " + CardData.rarity_name(card_data.rarity)
 	if _is_hero() and interactive:
 		subtitle += " · right click: flip"
 	var body := lines[1] if lines.size() > 1 else ""
