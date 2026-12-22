@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wildspark"
+display_name = "Phoenix Rush"
+description = "Charge in a line through the enemies for {damage} damage and leave burning cells ({burn} damage each second for {seconds}s). A kill charges once more."
+values = {"damage_power": 1.8, "burn_power": 0.25, "seconds": 4.0}

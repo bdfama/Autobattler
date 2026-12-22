@@ -87,6 +87,8 @@ var status_sources: Dictionary = {}
 var status_rows: Dictionary = {}
 ## Equipped skills, as {"id": StringName, "name": String}: each gets a source_stats() row.
 var skill_sources: Array[Dictionary] = []
+## Level-up perks with a fight rule: PerkData.rule -> perk name (PerkRules).
+var perk_rules: Dictionary = {}
 
 ## Element mark left by player-side damage: a CardData.Element value, 0 (NEUTRAL) = none.
 var mark: int = 0

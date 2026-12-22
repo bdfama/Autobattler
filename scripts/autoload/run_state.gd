@@ -1123,13 +1123,15 @@ func can_merge_heroes(keep: CardInstance, other: CardInstance) -> bool:
 
 ## `keep` becomes the hybrid and keeps its gear and wound; `other` leaves the run.
 ## A kept hero from the bench takes over the other's place on the board.
-func merge_heroes(keep: CardInstance, other: CardInstance) -> String:
+## `part_pick`: the HeroSkill index (of the new level) kept from `other`, -1 = the default.
+func merge_heroes(keep: CardInstance, other: CardInstance, part_pick := -1) -> String:
 	if not can_merge_heroes(keep, other):
 		return "These heroes can't be merged."
 	var highest := maxi(keep.level, other.level)
-	_blend(keep, other)
+	_blend(keep, other, part_pick)
 	_move_level_ups(other, keep)
-	if keep.level > highest:
+	# A fusion skill replaces the perk pick of the merge.
+	if keep.level > highest and CardDB.fusion_of(keep.data.unit) == null:
 		_queue_level_up(keep)
 	var spot := hero_cell(other) if is_on_board(other) and not is_on_board(keep) else Vector2i(-1, -1)
 	remove_card(other) # Its gear goes back to the bag, unlocked.
@@ -1162,7 +1164,7 @@ func fuse_skills(a: CardInstance, b: CardInstance) -> String:
 
 
 ## A throwaway copy showing the result of a merge or fusion, or null. Changes nothing.
-func merge_preview(keep: CardInstance, other: CardInstance) -> CardInstance:
+func merge_preview(keep: CardInstance, other: CardInstance, part_pick := -1) -> CardInstance:
 	if not can_merge_heroes(keep, other) and not can_fuse_skills(keep, other):
 		return null
 	var copy := CardInstance.new(keep.data, keep.level)
@@ -1172,11 +1174,11 @@ func merge_preview(keep: CardInstance, other: CardInstance) -> CardInstance:
 	copy.wound = keep.wound
 	copy.scars = keep.scars
 	copy.skill_picks = keep.skill_picks.duplicate()
-	_blend(copy, other)
+	_blend(copy, other, part_pick)
 	return copy
 
 
-func _blend(keep: CardInstance, other: CardInstance) -> void:
+func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
 	keep.part = other.data
 	keep.part_level = other.level
 	keep.perks.append_array(other.perks)
@@ -1186,7 +1188,8 @@ func _blend(keep: CardInstance, other: CardInstance) -> void:
 		keep.origin = CardInstance.Origin.HYBRID
 		keep.scars = maxi(keep.scars, other.scars)
 		for level: String in other.skill_picks:
-			keep.skill_picks[level + "p"] = other.skill_picks[level]
+			keep.skill_picks[level + "p"] = other.skill_picks[level].slice(-HeroSkill.PART_PICKS)
+		keep.pick_skill(part_pick, true) # Ignores -1 and skills of another level.
 	else:
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 

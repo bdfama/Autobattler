@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"reaper"
+display_name = "Reaper"
+description = "A kill gives full mana and heals 20% of its max HP."
+for_items = false
+stackable = false
+rule = &"reaper"

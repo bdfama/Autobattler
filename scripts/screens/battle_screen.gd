@@ -74,6 +74,7 @@ var _stats_left: float = 0.0
 ## Seconds until the next +1 energy during the fight.
 var _regen_left: float = 0.0
 var _fx: BattleFx
+var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _chain: ChainView
 ## Sound id -> msec it was last asked for, to thin out fast fights.
 var _sounded: Dictionary = {}
@@ -114,6 +115,8 @@ func _build_ui() -> void:
 	_board.dropped.connect(_on_drop)
 	_board.empty_clicked.connect(_on_field_clicked)
 	add_child(_board)
+	_fusion = FusionFx.new().setup(_board, _tokens)
+	add_child(_fusion)
 
 	_chain = ChainView.new().setup(_is_player_unit)
 	_chain.position = CHAIN_AT
@@ -914,6 +917,7 @@ func _process(delta: float) -> void:
 				_show_statuses(unit.id)
 	if _fx_hold or _aim.active():
 		return
+	_fusion.advance(delta * speed * _time_scale)
 	_accumulator += delta * speed * _time_scale
 	_regen_left -= delta * speed * _time_scale
 	_update_energy_label()
@@ -943,7 +947,12 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					token.play_walk(event["cell"], speed)
 					token.cell = event["cell"]
 					_glide(token, 0.15 / speed if jump else _step_time(event["unit"]))
+			"fusion", "fusion_end", "zone", "zone_end", "perk":
+				var line := _fusion.handle(event)
+				if line != "":
+					_write(line)
 			"attack":
+				_fusion.handle(event)
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					token.play_attack(_cell_of(event["target"]), speed)
@@ -1443,6 +1452,7 @@ func _write(line: String) -> void:
 func _end_battle(event: Dictionary) -> void:
 	phase = Phase.DONE
 	_aim.cancel()
+	_fusion.clear()
 	var team := sim.team_stats()
 	_stats.show_rows(team)
 	_stats.visible = false

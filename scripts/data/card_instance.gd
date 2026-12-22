@@ -161,20 +161,33 @@ func _picks_key(of_part: bool) -> String:
 	return "%d%s" % [level, "p" if of_part else ""]
 
 
-## HeroSkill indexes this hero uses at its level: its own or those of the merged-in hero,
-## which count as the same level.
+## HeroSkill indexes this hero uses at its level: its own (PICKS) or those of the merged-in hero
+## (PART_PICKS), which count as the same level.
 func active_skills(of_part: bool) -> Array[int]:
 	var source := part if of_part else data
 	var list: Array[int] = []
 	if source == null or source.unit == null or source.unit.hero_class == null:
 		return list
-	list.assign(skill_picks.get(_picks_key(of_part), HeroSkill.default_picks(level)))
-	return list
+	if not of_part:
+		list.assign(skill_picks.get(_picks_key(false), HeroSkill.default_picks(level)))
+		return list
+	# The newest picks that fit the level; old saves may hold more than PART_PICKS.
+	var choices := HeroSkill.choices(level)
+	list.assign(skill_picks.get(_picks_key(true), []).filter(func(i: int) -> bool: return choices.has(i)))
+	if list.is_empty():
+		list = HeroSkill.default_picks(level)
+		return list.slice(0, HeroSkill.PART_PICKS)
+	return list.slice(-HeroSkill.PART_PICKS)
 
 
-## The active skills of a class hero, and those of the hero merged into it.
+## The active skills of a class hero and those from the hero merged into it, after the fusion
+## skill of a merged hero, which is cast first.
 func skill_lines() -> PackedStringArray:
-	var lines := data.unit.skill_lines(level, active_skills(false))
+	var lines: PackedStringArray = []
+	var fusion := FusionSkillData.of(data.unit) if part != null else null
+	if fusion != null:
+		lines.append("%s: %s" % [fusion.display_name, fusion.describe(data.unit, level)])
+	lines.append_array(data.unit.skill_lines(level, active_skills(false)))
 	if part != null and part.unit != null and part.unit.hero_class != null:
 		lines.append("Merged with %s (%s):" % [part.display_name, CardData.element_name(part.element)])
 		lines.append_array(part.unit.skill_lines(level, active_skills(true)))
@@ -187,7 +200,7 @@ func pick_skill(index: int, of_part: bool) -> void:
 	if list.has(index) or not HeroSkill.choices(level).has(index):
 		return
 	list.append(index)
-	if list.size() > HeroSkill.PICKS:
+	if list.size() > (HeroSkill.PART_PICKS if of_part else HeroSkill.PICKS):
 		list.pop_front()
 	skill_picks[_picks_key(of_part)] = list
 

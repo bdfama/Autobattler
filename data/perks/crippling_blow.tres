@@ -14,5 +14,6 @@ per_level = 0
 script = ExtResource("3_vjpuy")
 id = &"crippling_blow"
 display_name = "Crippling Blow"
+for_heroes = false
 stackable = false
 on_hit_effects = Array[ExtResource("1_r6kiu")]([SubResource("Resource_2ikws")])

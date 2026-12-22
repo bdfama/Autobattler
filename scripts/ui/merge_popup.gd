@@ -1,21 +1,30 @@
 class_name MergePopup
 extends Control
-## Confirm merging two heroes or fusing two skills. Shows A + B = result as portraits, the stats
-## as old -> new, every skill slot as old -> new and what else is gained (green) or lost (red).
-## Click a portrait to choose the hero that stays. All numbers come from RunState.merge_preview
-## and a simulated team before and after (`stat_changes`, `skill_changes`, `gains`, `losses`).
-## Changes nothing itself; emits `confirmed`.
+## Confirm merging two heroes or fusing two skills. Two heroes: the one that stays with its own
+## skills at the left, the fusion skill and the choice of one skill of the other at the right,
+## below the stats and what is lost. Click a portrait to choose the hero that stays. Two skill
+## cards: A + B = result, the stats and every skill as old -> new.
+## The popup of two heroes stays narrow, MergeMorph plays at both sides of it.
+## All numbers come from RunState.merge_preview and a simulated team before and after
+## (`stat_changes`, `skill_changes`, `gains`, `losses`). Changes nothing itself; emits `confirmed`.
 
-signal confirmed(keep: CardInstance, other: CardInstance)
+signal confirmed(keep: CardInstance, other: CardInstance, part_pick: int)
 
 const PORTRAIT := 72.0
+## Widest the popup of two heroes gets.
+const MAX_WIDTH := 670.0
+const LEFT_WIDTH := 164.0
+const RIGHT_WIDTH := 434.0
 
 var keep: CardInstance
 var other: CardInstance
 ## Set for two heroes on the board: swaps their places instead of merging.
 var on_swap: Callable
+## The HeroSkill index kept from `other`, -1 = the default.
+var part_pick: int = -1
 ## The animation behind the panel; it lives as long as the popup.
 var _morph: MergeMorph
+var _options: Dictionary = {} ## HeroSkill index -> Button
 
 
 func setup(p_keep: CardInstance, p_other: CardInstance) -> MergePopup:
@@ -54,7 +63,7 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 	rows.append(_change("heart", "Max HP", before.max_hp, after.max_hp))
 	rows.append(_change("sword", "Attack", before.attack, after.attack))
 	rows.append(_change("magic", "Magic damage", before.magic_power, after.magic_power, "%"))
-	rows.append(_change("skill", "Skills it casts", _skills_of(p_keep).size(), _skills_of(result).size()))
+	rows.append(_change("skill", "Skills it casts", _skill_count(p_keep), _skill_count(result)))
 	rows.append(_change("slot", "Slots for loose skills", p_keep.item_slots(), result.item_slots()))
 	var ticks := float(BattleSim.TICKS_PER_SECOND)
 	for row: Dictionary in [
@@ -102,7 +111,11 @@ static func _find(team: Array, card: CardInstance) -> BattleUnit:
 	return null
 
 
-## What the hero or skill card casts now: {"parts", "text"} per skill, first its own half.
+static func _skill_count(hero: CardInstance) -> int:
+	return SkillInfo.of_card(hero).size() + SkillInfo.of_card(hero, true).size()
+
+
+## What the skill card does now: {"parts", "text"} per skill, first its own half.
 static func _skills_of(card: CardInstance) -> Array[Dictionary]:
 	var combo := card.fused_combo()
 	if combo != null:
@@ -113,53 +126,34 @@ static func _skills_of(card: CardInstance) -> Array[Dictionary]:
 
 
 static func _half_skills(card: CardInstance, of_part: bool) -> Array[Dictionary]:
-	var list: Array[Dictionary] = []
 	var source := card.part if of_part else card.data
 	if source == null:
-		return list
+		return []
 	var level := card.part_level if of_part else card.level
-	if not _is_hero(card):
-		return [_skill(source.display_name, EffectIcons.of_skill_card(source, level), source.build_description(level),
-			source.element, 0 if source.is_passive() else source.skill_mana)]
-	var unit := source.unit
-	if unit.hero_class != null:
-		for index in card.active_skills(of_part): # Both halves cast at the level of the hero.
-			list.append(_skill(unit.skill_names[index], EffectIcons.of_hero_skill(unit, index, card.level),
-				HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level)), unit.element, unit.hero_class.skill_mana))
-	elif unit.has_ability():
-		list.append(_skill(unit.ability_name, EffectIcons.of_effects(unit.ability_effects, level, unit.element), unit.ability_text(level),
-			unit.element, unit.ability_mana))
-	return list
+	return [_skill(source.display_name, EffectIcons.of_skill_card(source, level), source.build_description(level),
+		source.element, 0 if source.is_passive() else source.skill_mana)]
 
 
 static func _skill(title: String, parts: Array[Dictionary], text: String, element: int, mana: int) -> Dictionary:
 	return {"kind": "skill", "parts": parts, "text": "%s\n%s" % [title, text], "info": SkillInfo.make(title, text, element, mana)}
 
 
-## Per skill slot what happens: {"from": the card it belongs to, "state", "old": skills, "new":
-## skills}. A slot keeps its place in the cast order, so slot n turns into slot n of the result.
-## "change": another version replaces it; "new": the kept piece gets it as it is; "lost": nothing
-## replaces it. A slot of the kept piece that stays the same is left out.
+## Fusing two skill cards, per skill what happens: {"from": the card it belongs to, "state",
+## "old": skills, "new": skills}. "change": another version replaces it; "new": the kept card
+## gets it as it is. A skill of the kept card that stays the same is left out.
 static func skill_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[Dictionary]:
 	var result := RunState.merge_preview(p_keep, p_other)
 	var list: Array[Dictionary] = []
 	if result.fused_combo() != null:
 		return [{"from": p_keep, "state": "change", "old": _skills_of(p_keep) + _skills_of(p_other), "new": _skills_of(result)}]
 	for card: CardInstance in [p_keep, p_other]:
-		var old := _half_skills(card, false)
-		var new := _half_skills(result, card == p_other)
-		for i in maxi(old.size(), new.size()):
-			var entry := {"from": card, "state": "change", "old": old.slice(i, i + 1), "new": new.slice(i, i + 1)}
-			if i >= new.size():
-				entry["state"] = "lost"
-			elif i >= old.size():
-				entry["state"] = "new"
-			elif old[i]["text"] == new[i]["text"]:
-				if card == p_keep:
-					continue
-				entry["state"] = "new"
-				entry["old"] = []
-			list.append(entry)
+		var entry := {"from": card, "state": "change", "old": _half_skills(card, false), "new": _half_skills(result, card == p_other)}
+		if entry["old"][0]["text"] == entry["new"][0]["text"]:
+			if card == p_keep:
+				continue
+			entry["state"] = "new"
+			entry["old"] = []
+		list.append(entry)
 	return list
 
 
@@ -173,7 +167,9 @@ static func gains(p_keep: CardInstance, p_other: CardInstance) -> Array[Dictiona
 	var list: Array[Dictionary] = []
 	for perk in p_other.perks:
 		list.append(_line("perk", "level", perk.display_name, "Perk of %s\n%s" % [p_other.data.display_name, perk.build_description()]))
-	if result.level > maxi(p_keep.level, p_other.level) and not CardDB.perks_for(p_keep.data.kind).is_empty():
+	# A hero's fusion skill comes instead of the perk pick.
+	var fusion := _is_hero(p_keep) and CardDB.fusion_of(p_keep.data.unit) != null
+	if result.level > maxi(p_keep.level, p_other.level) and not fusion and not CardDB.perks_for(p_keep.data.kind).is_empty():
 		list.append(_line("pick", "level", "Pick a perk", "The level-up lets you choose a perk."))
 	return list
 
@@ -204,8 +200,9 @@ func _build() -> void:
 			continue
 		remove_child(child)
 		child.queue_free()
-	var column := UiKit.popup_column(self, 12)
-	var result := RunState.merge_preview(keep, other)
+	_options.clear()
+	var column := UiKit.popup_column(self, 6 if _is_hero(keep) else 12)
+	var result := RunState.merge_preview(keep, other, part_pick)
 	# A fixed order, so choosing the other hero does not move them.
 	var first := keep if keep.uid < other.uid else other
 	var second := other if first == keep else keep
@@ -214,7 +211,241 @@ func _build() -> void:
 		add_child(_morph)
 	move_child(_morph, 1) # Above the shade, below the panel.
 	_morph.setup(first, second, result)
-	var heading := UiKit.heading("Merge heroes?" if _is_hero(keep) else "Fuse skills?", 26)
+	if _is_hero(keep):
+		_build_heroes(column, result)
+	else:
+		_build_skills(column, first, second, result)
+
+
+func _build_heroes(column: VBoxContainer, result: CardInstance) -> void:
+	var text := "%s: level %d!" % [keep.base_name(), result.level] if result.level > keep.level else "Merge heroes?"
+	var heading := UiKit.title(text)
+	heading.add_theme_font_size_override("font_size", 30)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	column.add_child(body)
+	body.add_child(_kept_side(result))
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = RIGHT_WIDTH
+	right.add_theme_constant_override("separation", 4)
+	body.add_child(right)
+	var fusion := SkillInfo.of_fusion(result)
+	if not fusion.is_empty():
+		right.add_child(UiKit.heading("New skill", 18))
+		right.add_child(SkillInfo.fusion_box(fusion, RIGHT_WIDTH))
+	else:
+		right.alignment = BoxContainer.ALIGNMENT_CENTER # Just the choice, next to the hero.
+	_add_choice(right, result)
+
+	var stats := HFlowContainer.new()
+	stats.name = "Stats"
+	stats.alignment = FlowContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("h_separation", 14)
+	stats.add_theme_constant_override("v_separation", 2)
+	_add_stat_line(stats, stat_changes(keep, other))
+	column.add_child(stats)
+	_add_extra(column)
+	_add_buttons(column, "Merge", 150)
+
+
+## The kept hero and the skills it has after the merge; the other hero below, to keep instead.
+func _kept_side(result: CardInstance) -> Control:
+	var side := VBoxContainer.new()
+	side.name = "Kept"
+	side.custom_minimum_size.x = LEFT_WIDTH
+	side.add_theme_constant_override("separation", 4)
+	side.add_child(_hero_button(keep, 112.0))
+	var keeps := UiKit.heading("Keeps", 17)
+	keeps.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	side.add_child(keeps)
+	var own := SkillInfo.of_card(result).filter(func(i: Dictionary) -> bool: return not i.get("fusion", false))
+	for info: Dictionary in own:
+		var chip := SkillInfo.chip(info)
+		chip.size_flags_horizontal = Control.SIZE_FILL
+		(chip.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		side.add_child(chip)
+	var space := Control.new()
+	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(space)
+	side.add_child(_hero_button(other, 44.0))
+	return side
+
+
+## A hero as a button: the kept one (gold) large, the other one as a small row.
+func _hero_button(hero: CardInstance, picture_size: float) -> Button:
+	var stays := hero == keep
+	var button := Button.new()
+	button.name = "Keep%d" % hero.uid
+	button.custom_minimum_size = Vector2(LEFT_WIDTH, picture_size + (52 if stays else 14))
+	button.focus_mode = Control.FOCUS_NONE
+	button.tooltip_text = "%s stays" % hero.data.display_name if stays else "Keep %s instead" % hero.data.display_name
+	button.pressed.connect(_keep.bind(hero))
+	var normal := UiKit.panel_style(UiKit.DEEP_TEAL if stays else UiKit.INSET, UiKit.GOLD if stays else UiKit.TEAL, 3 if stays else 1)
+	for state: String in ["normal", "pressed", "disabled"]:
+		button.add_theme_stylebox_override(state, normal)
+	button.add_theme_stylebox_override("hover", normal if stays else UiKit.panel_style(UiKit.DEEP_TEAL, UiKit.GOLD, 2))
+	var box: BoxContainer = VBoxContainer.new() if stays else HBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 2 if stays else 8)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(box)
+	var picture := PieceIcon.make_hero_picture(hero.data, picture_size, picture_size, PieceIcon.is_hybrid(hero), hero.level)
+	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(picture)
+	if hero.origin != CardInstance.Origin.NONE:
+		var badge := UiKit.origin_badge(hero.origin)
+		badge.position = Vector2(picture_size - badge.size.x + 4, picture_size - 12)
+		picture.add_child(badge)
+	var title := UiKit.heading(hero.base_name(), 17 if stays else 15, UiKit.GOLD if stays else UiKit.INK)
+	UiKit.fit_label(title, LEFT_WIDTH - (20 if stays else picture_size + 28), 12)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if stays:
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(title)
+	else:
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_theme_constant_override("separation", 0)
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.add_child(title)
+		words.add_child(UiKit.label("Keep instead?", 15, UiKit.MUTED))
+		box.add_child(words)
+	return button
+
+
+## "Choose 1": the other hero's skills of the new level as cards with their full text. A hero
+## without a class only brings its ability, which needs no choice.
+func _add_choice(parent: Control, result: CardInstance) -> void:
+	var unit := result.part.unit
+	var picked := result.active_skills(true)
+	if picked.is_empty():
+		var gets := SkillInfo.of_card(result, true)
+		if not gets.is_empty():
+			parent.add_child(UiKit.heading("Gets", 18))
+			for info: Dictionary in gets:
+				parent.add_child(SkillInfo.chip(info))
+		return
+	parent.add_child(UiKit.heading("Choose 1", 18))
+	var choices := HeroSkill.choices(result.level)
+	var grid := GridContainer.new()
+	grid.name = "Choices"
+	grid.columns = 3 if choices.size() <= 3 else 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	parent.add_child(grid)
+	var width := floorf((RIGHT_WIDTH - 6 * (grid.columns - 1)) / grid.columns)
+	for index in choices:
+		var button := Button.new()
+		button.name = "Option%d" % index
+		button.custom_minimum_size = Vector2(width, 0)
+		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_vertical = Control.SIZE_FILL
+		var box := VBoxContainer.new()
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		box.offset_left = 11
+		box.offset_right = -11
+		box.offset_top = 8
+		box.add_theme_constant_override("separation", 2)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(box)
+		var title := UiKit.heading(unit.skill_names[index], 16, UiKit.INK)
+		UiKit.fit_label(title, width - 22, 12)
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(title)
+		var description := HeroSkill.describe(unit, index, result.level, unit.skill_power_at(result.level))
+		button.tooltip_text = description
+		box.add_child(RulesText.create(description, unit.element, width - 22, 15 if grid.columns == 3 else 14))
+		# Buttons don't grow with their children, so follow the text's height.
+		var fit := func() -> void: button.custom_minimum_size.y = box.get_combined_minimum_size().y + 17
+		box.minimum_size_changed.connect(fit)
+		fit.call()
+		button.pressed.connect(_choose.bind(index))
+		grid.add_child(button)
+		_options[index] = button
+	_show_choice(picked[0])
+
+
+func _choose(index: int) -> void:
+	part_pick = index
+	_show_choice(index)
+
+
+func _show_choice(picked: int) -> void:
+	for index: int in _options:
+		var button: Button = _options[index]
+		var on := index == picked
+		button.set_meta(&"picked", on)
+		var style := UiKit.panel_style(UiKit.DEEP_TEAL if on else UiKit.INSET, UiKit.GOLD if on else UiKit.TEAL, 3 if on else 1)
+		for state: String in ["normal", "pressed", "disabled"]:
+			button.add_theme_stylebox_override(state, style)
+		button.add_theme_stylebox_override("hover", style if on else UiKit.panel_style(UiKit.DEEP_TEAL, UiKit.SAND, 2))
+
+
+## The main stats on one line, each icon old -> new; the rest is in the tooltip.
+func _add_stat_line(parent: Control, rows: Array[Dictionary]) -> void:
+	var minor: PackedStringArray = []
+	for row in rows:
+		if row["minor"] and row["better"] >= 0:
+			minor.append("%s %s → %s" % [row["name"], row["old"], row["new"]])
+	var more := "\n".join(minor)
+	for row in rows:
+		if row["minor"] and row["better"] >= 0:
+			continue
+		var better: int = row["better"]
+		var color := UiKit.BETTER if better > 0 else (UiKit.WORSE if better < 0 else UiKit.INK)
+		var item := HBoxContainer.new()
+		item.name = "Stat_%s" % row["id"]
+		item.add_theme_constant_override("separation", 3)
+		item.mouse_filter = Control.MOUSE_FILTER_PASS
+		item.tooltip_text = row["name"] + ("\n\n" + more if more != "" else "")
+		item.add_child(UiKit.icon(row["icon"], 16))
+		item.add_child(UiKit.heading(row["old"], 16, UiKit.MUTED))
+		item.add_child(UiKit.heading("→", 16, UiKit.MUTED))
+		item.add_child(UiKit.heading(row["new"], 16, color))
+		parent.add_child(item)
+
+
+func _add_extra(column: Control) -> void:
+	var extra := HFlowContainer.new()
+	extra.name = "Extra"
+	extra.alignment = FlowContainer.ALIGNMENT_CENTER
+	extra.add_theme_constant_override("h_separation", 8)
+	extra.add_theme_constant_override("v_separation", 4)
+	column.add_child(extra)
+	for item in losses(keep, other):
+		extra.add_child(_chip(item, UiKit.WORSE))
+	for item in gains(keep, other):
+		extra.add_child(_chip(item, UiKit.BETTER))
+
+
+func _add_buttons(column: Control, verb: String, width: int) -> void:
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 14)
+	column.add_child(buttons)
+	var merge := UiKit.primary_button(verb, func() -> void:
+		queue_free()
+		confirmed.emit(keep, other, part_pick), width)
+	merge.name = "Confirm"
+	buttons.add_child(merge)
+	if on_swap.is_valid():
+		buttons.add_child(UiKit.button("Swap places", func() -> void:
+			queue_free()
+			on_swap.call(), 140))
+	buttons.add_child(UiKit.button("Cancel", queue_free, 120))
+	var warning := UiKit.label("Can't be undone", 15, UiKit.WORSE.lerp(UiKit.MUTED, 0.35))
+	warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	buttons.add_child(warning)
+
+
+func _build_skills(column: VBoxContainer, first: CardInstance, second: CardInstance, result: CardInstance) -> void:
+	var heading := UiKit.heading("Fuse skills?", 26)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
 	var top := HBoxContainer.new()
@@ -235,91 +466,44 @@ func _build() -> void:
 	var changes := skill_changes(keep, other)
 	if not changes.is_empty():
 		_add_skills(body, changes)
-	var extra := HBoxContainer.new()
-	extra.alignment = BoxContainer.ALIGNMENT_CENTER
-	extra.add_theme_constant_override("separation", 8)
-	column.add_child(extra)
-	for item in losses(keep, other):
-		extra.add_child(_chip(item, UiKit.WORSE))
-	for item in gains(keep, other):
-		extra.add_child(_chip(item, UiKit.BETTER))
-
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 14)
-	column.add_child(buttons)
-	var merge := UiKit.primary_button("Merge" if _is_hero(keep) else "Fuse", func() -> void:
-		queue_free()
-		confirmed.emit(keep, other), 180)
-	buttons.add_child(merge)
-	if on_swap.is_valid():
-		buttons.add_child(UiKit.button("Swap places", func() -> void:
-			queue_free()
-			on_swap.call(), 150))
-	buttons.add_child(UiKit.button("Cancel", queue_free, 150))
-	var warning := UiKit.label("Can't be undone", 15, UiKit.WORSE.lerp(UiKit.MUTED, 0.35))
-	warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	buttons.add_child(warning)
+	_add_extra(column)
+	_add_buttons(column, "Fuse", 180)
 
 
 func _keep(hero: CardInstance) -> void:
-	if hero != keep:
-		other = keep
-		keep = hero
+	if hero == keep:
+		return
+	other = keep
+	keep = hero
+	part_pick = -1
 	_build.call_deferred()
 
 
-## Picture, name, level and origin. The two heroes are buttons: the gold one stays.
+## Picture, name and level of a skill card.
 func _portrait(piece: CardInstance, result: bool) -> Control:
-	var hero := _is_hero(piece)
-	var choice := hero and not result
-	var stays := piece == keep
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(176, 146)
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_filter = Control.MOUSE_FILTER_STOP if choice else Control.MOUSE_FILTER_IGNORE
-	var normal: StyleBox = StyleBoxEmpty.new()
-	if choice:
-		button.name = "Keep%d" % piece.uid
-		button.tooltip_text = "%s stays" % piece.data.display_name if stays else "Keep %s instead" % piece.data.display_name
-		button.pressed.connect(_keep.bind(piece))
-		normal = UiKit.panel_style(UiKit.DEEP_TEAL if stays else UiKit.INSET, UiKit.GOLD if stays else UiKit.TEAL, 4 if stays else 1)
-	elif result:
-		normal = UiKit.panel_style(UiKit.INSET, UiKit.BETTER.darkened(0.25), 2)
-	for state: String in ["normal", "pressed", "disabled"]:
-		button.add_theme_stylebox_override(state, normal)
-	button.add_theme_stylebox_override("hover", UiKit.panel_style(UiKit.DEEP_TEAL, UiKit.GOLD, 2) if choice and not stays else normal)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(176, 146)
+	frame.add_theme_stylebox_override("panel",
+		UiKit.panel_style(UiKit.INSET, UiKit.BETTER.darkened(0.25), 2) if result else StyleBoxEmpty.new())
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 1)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(box)
-	var picture := PieceIcon.make_picture(piece.data, PORTRAIT, PieceIcon.is_hybrid(piece), piece.level)
+	frame.add_child(box)
+	var picture := PieceIcon.make_picture(piece.data, PORTRAIT, false, piece.level)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(picture)
-	if hero and piece.origin != CardInstance.Origin.NONE:
-		var badge := UiKit.origin_badge(piece.origin)
-		badge.position = Vector2(PORTRAIT - badge.size.x + 6, PORTRAIT - 14)
-		picture.add_child(badge)
-	elif result and piece.part != null:
+	if result and piece.part != null:
 		var second := PieceIcon.make_picture(piece.part, PORTRAIT * 0.5)
 		second.position = Vector2(PORTRAIT - 26, PORTRAIT - 30)
 		picture.add_child(second)
 	var title := UiKit.heading(piece.base_name(), 16, UiKit.GOLD)
 	UiKit.fit_label(title, 160, 12)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(title)
-	var line := HBoxContainer.new()
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_theme_constant_override("separation", 10)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(line)
-	line.add_child(UiKit.stat("level", str(piece.level), 15, UiKit.BETTER if result else UiKit.INK))
-	if choice:
-		line.add_child(UiKit.label("Stays" if stays else "Keep?", 15, UiKit.GOLD if stays else UiKit.MUTED))
-	return button
+	var level := UiKit.stat("level", str(piece.level), 15, UiKit.BETTER if result else UiKit.INK)
+	level.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(level)
+	return frame
 
 
 func _sign(text: String) -> Label:
@@ -371,29 +555,16 @@ func _add_stat(grid: GridContainer, row: Dictionary, more: String) -> void:
 		grid.add_child(cell)
 
 
-## A row per skill slot: whose it is, the dimmed old skill, the new one.
+## A row per skill: the dimmed old one, the new one.
 func _add_skills(parent: Control, changes: Array[Dictionary]) -> void:
-	var heroes := _is_hero(keep)
-	var grid := _grid(parent, 4 if heroes else 3)
+	var grid := _grid(parent, 3)
 	grid.name = "Skills"
-	var last: CardInstance = null
 	for change in changes:
-		var from: CardInstance = change["from"]
-		if heroes:
-			if from != last:
-				var picture := PieceIcon.make_picture(from.data, 26)
-				picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				picture.mouse_filter = Control.MOUSE_FILTER_PASS
-				picture.tooltip_text = from.data.display_name
-				grid.add_child(picture)
-			else:
-				grid.add_child(Control.new())
-		last = from
 		var state: String = change["state"]
-		var arrow: Control = UiKit.icon("up", 16) if state == "new" else UiKit.icon("down", 16)
+		var arrow: Control = UiKit.icon("up", 16)
 		if state == "change":
 			arrow = UiKit.heading("→", 18, UiKit.MUTED)
-		var before := _chips(change["old"], UiKit.WORSE if state == "lost" else UiKit.MUTED)
+		var before := _chips(change["old"], UiKit.MUTED)
 		if state == "change":
 			before.modulate = Color(1, 1, 1, 0.65)
 		grid.add_child(before)

@@ -7,5 +7,6 @@
 script = ExtResource("2_jakjx")
 id = &"second_wind"
 display_name = "Second Wind"
+for_heroes = false
 start_status = 2
 start_status_stacks = 3
