@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="d"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="s"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("d")
+amount = 12
+per_level = 5
+target = 0
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("s")
+stacks = 2
+per_level = 1
+target = 0
+status = 10
+
+[resource]
+script = ExtResource("4")
+id = &"holy_ray"
+display_name = "Holy Ray"
+element = 5
+rarity = 1
+effects = Array[ExtResource("1")]([SubResource("E0"), SubResource("E1")])
+kind = 5
+max_uses = 0
+skill_mana = 50

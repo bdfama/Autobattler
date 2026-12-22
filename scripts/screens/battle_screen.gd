@@ -18,12 +18,14 @@ var discard: Array[CardInstance] = []
 var sim: BattleSim
 var speed: float = 1.0
 
+var _header: HBoxContainer
 var _board: BoardView
 var _tokens: Dictionary = {} ## unit id -> UnitToken
 var _hand_row: HBoxContainer
 var _energy_label: Label
-var _player_hp: ProgressBar
-var _player_label: Label
+var _you_bar: YouBar
+## The card waiting for its target to be clicked. The fight stands still meanwhile.
+var _targeting: CardInstance
 var _hint: Label
 var _log: RichTextLabel
 ## Damage, tanking and healing per unit, live during the fight.
@@ -64,33 +66,28 @@ func _ready() -> void:
 	add_child(_fx)
 	_show_prep_board()
 	_refresh_hand()
-	_refresh_player(RunState.hp, RunState.max_hp, 0, "")
+	_you_bar.show_hp(RunState.hp, RunState.max_hp, 0, "")
 	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
 	if not RunState.board.is_empty():
 		_team.select(RunState.board.values()[0])
 
 
 func _build_ui() -> void:
-	UiKit.run_header(self)
+	_header = UiKit.run_header(self)
 	_board = BoardView.new()
 	_board.position = Vector2(70, 50)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)
 	add_child(_board)
 
-	var player_box := VBoxContainer.new()
-	player_box.position = Vector2(70, 618)
-	player_box.custom_minimum_size = Vector2(BoardView.CELL * BattleSim.BOARD_WIDTH, 0)
-	add_child(player_box)
-	_player_label = UiKit.label("", 16, UiKit.INK)
-	player_box.add_child(_player_label)
-	_player_hp = ProgressBar.new()
-	_player_hp.show_percentage = false
-	_player_hp.custom_minimum_size = Vector2(BoardView.CELL * BattleSim.BOARD_WIDTH - 2, 16)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("d23b3b")
-	_player_hp.add_theme_stylebox_override("fill", fill)
-	player_box.add_child(_player_hp)
+	_you_bar = YouBar.new().setup(Vector2(BoardView.CELL * BattleSim.BOARD_WIDTH, 52))
+	_you_bar.position = Vector2(69, 612)
+	_you_bar.clicked.connect(_on_you_clicked)
+	_you_bar.can_drop_check = func(data: Dictionary) -> bool:
+		var card: CardInstance = data.get("card")
+		return phase == Phase.PREP and card != null and card.data.is_gear() and not RunState.you.items.has(card)
+	_you_bar.on_drop = func(data: Dictionary) -> void: _team.equip(data["card"], RunState.you)
+	add_child(_you_bar)
 
 	var encounter := RunState.current_encounter()
 	var foes := UiKit.label("%s: %s" % [encounter.display_name, encounter.describe()], 14, UiKit.MUTED)
@@ -116,7 +113,11 @@ func _build_ui() -> void:
 		_speed_row.add_child(UiKit.button("%dx" % int(s), func() -> void: speed = s, 56))
 	_speed_row.visible = false
 	controls.add_child(_speed_row)
+	controls.add_child(UiKit.button("Elements", func() -> void:
+		_put_everything_down()
+		ElementsHelp.open(self), 110))
 	controls.add_child(UiKit.button("Deck", func() -> void:
+		_put_everything_down()
 		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck")), 90))
 	_start_button = UiKit.button("Start battle", _start_fight, 200)
 	controls.add_child(_start_button)
@@ -137,7 +138,9 @@ func _build_ui() -> void:
 	_team = TeamPanel.new()
 	_team.position = Vector2(right, 48)
 	_team.hero_cost = _hero_cost
-	_team.changed.connect(_show_prep_board)
+	_team.popup_host = self
+	_team.changed.connect(_on_team_changed)
+	_team.notice.connect(func(text: String) -> void: _hint.text = text)
 	_team.held_changed.connect(_on_held_changed)
 	_team.bench_requested.connect(_bench_hero)
 	add_child(_team)
@@ -159,6 +162,7 @@ func _show_prep_board() -> void:
 		var card: CardInstance = RunState.board[cell]
 		var token := UnitToken.new().setup(card.data.unit.display_name, card.data.unit.element, card.data.unit.art,
 			card.level, false, card.items.size())
+		token.set_origin(card.origin)
 		token.draggable = true
 		token.clicked.connect(_team.select.bind(card))
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
@@ -186,17 +190,75 @@ func _can_drop(cell: Vector2i, data: Dictionary) -> bool:
 	var card: CardInstance = data.get("card")
 	if card == null:
 		return false
+	if _is_merge_drop(cell, card):
+		return true
 	if card.data.kind == CardData.Kind.HERO:
 		return _hero_cost(card) <= energy and BattleSim.is_player_cell(cell) and not RunState.board.has(cell)
 	return card.data.is_gear() and RunState.board.has(cell) and not RunState.board[cell].items.has(card)
 
 
+## A bench hero put on a hero on the board: merge them (or say why not).
+func _is_merge_drop(cell: Vector2i, card: CardInstance) -> bool:
+	return phase == Phase.PREP and card.data.kind == CardData.Kind.HERO and RunState.board.has(cell) \
+		and RunState.board[cell] != card and not RunState.is_on_board(card)
+
+
+## A board hero dragged onto another one it can merge with.
+func _is_board_merge(from: Vector2i, to: Vector2i) -> bool:
+	return RunState.board.has(from) and RunState.board.has(to) \
+		and RunState.can_merge_heroes(RunState.board[to], RunState.board[from])
+
+
+## While a board hero is dragged, lights up the heroes it can merge with.
+func _notification(what: int) -> void:
+	if _board == null or phase != Phase.PREP:
+		return
+	if what == NOTIFICATION_DRAG_BEGIN:
+		var data: Variant = get_viewport().gui_get_drag_data()
+		if not data is Dictionary or not data.has("hero_cell"):
+			return
+		var cells: Array[Vector2i] = []
+		for cell: Vector2i in RunState.board:
+			if _is_board_merge(data["hero_cell"], cell):
+				cells.append(cell)
+		_board.highlight_cells(cells)
+	elif what == NOTIFICATION_DRAG_END and _team.held == null:
+		_board.highlight_cells([] as Array[Vector2i])
+
+
+## Heroes may have been merged: refund the energy of those that are gone, unless the
+## merged hero came from the bench and took over the paid place.
+func _on_team_changed() -> void:
+	var arrived: CardInstance = null
+	for hero: CardInstance in RunState.board.values():
+		if not _free_heroes.has(hero):
+			arrived = hero
+			_free_heroes.append(hero)
+	for hero: CardInstance in _paid.keys():
+		if not RunState.deck.has(hero):
+			if arrived != null:
+				_paid[arrived] = _paid[hero]
+			else:
+				energy += _paid[hero]
+			_paid.erase(hero)
+	_free_heroes = _free_heroes.filter(func(h: CardInstance) -> bool: return RunState.deck.has(h))
+	_show_prep_board()
+	_refresh_hand()
+
+
 func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 	if data.has("hero_cell"):
-		_team.selected = RunState.board.get(data["hero_cell"])
-		RunState.move_hero(data["hero_cell"], cell)
+		var from: Vector2i = data["hero_cell"]
+		if _is_board_merge(from, cell):
+			_team.request_merge(RunState.board[cell], RunState.board[from], _swap_heroes.bind(from, cell))
+			return
+		_swap_heroes(from, cell)
+		return
 	else:
 		var card: CardInstance = data["card"]
+		if _is_merge_drop(cell, card):
+			_team.request_merge(RunState.board[cell], card)
+			return
 		if card.data.is_gear():
 			_team.equip(card, RunState.board[cell]) # Redraws through `changed`.
 			return
@@ -208,6 +270,13 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 				_paid[card] = cost
 			_team.selected = card
 			_team.put_down()
+	_refresh_team()
+
+
+## Moves a board hero to another cell; a hero that stands there takes its place.
+func _swap_heroes(from: Vector2i, to: Vector2i) -> void:
+	_team.selected = RunState.board.get(from)
+	RunState.move_hero(from, to)
 	_refresh_team()
 
 
@@ -234,7 +303,7 @@ func auto_place(card: CardInstance) -> bool:
 	for row in rows[card.data.unit.preferred_zone] + [5, 6, 7, 8, 9]:
 		for x in [3, 2, 4, 1, 5, 0, 6]:
 			var cell := Vector2i(x, row)
-			if _can_drop(cell, {"card": card}):
+			if not RunState.board.has(cell) and _can_drop(cell, {"card": card}):
 				_on_drop(cell, {"card": card})
 				return true
 	return false
@@ -270,18 +339,20 @@ func _refresh_hand() -> void:
 
 
 func _update_hint() -> void:
-	if phase == Phase.FIGHT:
-		_hint.text = "Click a card to cast it. Click a hero to see its stats."
+	if _targeting != null:
+		_hint.text = "Choose a target for %s: a hero or You (right click: cancel)." % _targeting.data.display_name
+	elif phase == Phase.FIGHT:
+		_hint.text = "Click a card to cast it. Click a hero or You to see stats."
 	elif phase == Phase.DONE:
 		_hint.text = ""
 	elif _team.held == null:
-		_hint.text = "Place heroes from the bench. Your cards are for during the fight."
+		_hint.text = "Place heroes; cards are for during the fight. Merge: drag a hero (also on the board) or skill onto another."
 	elif _team.held.data.is_gear():
-		_hint.text = "Click a hero or a gear slot (right click: cancel)."
+		_hint.text = "Click a hero, You or a slot. Skill on skill: fuse (right click: cancel)."
 	elif _hero_cost(_team.held) > energy:
 		_hint.text = "Not enough energy: %s costs %d, you have %d." % [_team.held.data.display_name, _hero_cost(_team.held), energy]
 	else:
-		_hint.text = "Click a highlighted cell (right click: cancel)."
+		_hint.text = "Click a highlighted cell, or another hero to merge (right click: cancel)."
 
 
 func _update_energy_label() -> void:
@@ -294,19 +365,39 @@ func _update_energy_label() -> void:
 
 # ---------------------------------------------------------------- pick up and place
 
+## A relic did something: its icon in the header lights up.
+func _flash_relic(event: Dictionary) -> void:
+	var icon := _header.find_child("Relic_%s" % event["id"], true, false) as Control
+	if icon == null:
+		return
+	icon.pivot_offset = icon.size / 2.0
+	var tween := icon.create_tween()
+	tween.tween_property(icon, "scale", Vector2(1.35, 1.35), 0.08)
+	tween.parallel().tween_property(icon, "modulate", Color(1.8, 1.8, 1.4), 0.08)
+	tween.tween_property(icon, "scale", Vector2.ONE, 0.25)
+	tween.parallel().tween_property(icon, "modulate", Color.WHITE, 0.25)
+
+
 ## Lights up the cells where the picked-up hero or gear can go.
 func _on_held_changed(piece: CardInstance) -> void:
 	var valid: Array[Vector2i] = []
 	if piece != null:
 		for y in range(BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT):
 			for x in BattleSim.BOARD_WIDTH:
-				if _can_drop(Vector2i(x, y), {"card": piece}):
-					valid.append(Vector2i(x, y))
+				var cell := Vector2i(x, y)
+				if not _can_drop(cell, {"card": piece}):
+					continue
+				if not _is_merge_drop(cell, piece) or RunState.can_merge_heroes(RunState.board[cell], piece):
+					valid.append(cell)
+	_you_bar.set_highlight(piece != null and piece.data.is_gear())
 	_board.highlight_cells(valid)
 	_update_hint()
 
 
 func _input(event: InputEvent) -> void:
+	if _targeting != null:
+		_input_target(event)
+		return
 	if _team.held == null or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var cell := _board.cell_at(event.global_position)
@@ -326,18 +417,36 @@ func _on_card_clicked(card: CardInstance) -> void:
 		_hint.text = "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
 	elif phase == Phase.PREP:
 		_hint.text = "Cards are played during the fight. Press Start battle first."
-	elif phase == Phase.FIGHT and card.get_cost() > energy:
+	elif _targeting == card:
+		_cancel_target()
+	elif card.get_cost() > energy:
 		_hint.text = "Not enough energy for %s (costs %d, you have %d)." % [card.data.display_name, card.get_cost(), energy]
+	elif phase == Phase.FIGHT:
+		_cancel_target()
+		if card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty():
+			_choose_target(card)
+		else:
+			cast(card)
+
+
+func _on_you_clicked() -> void:
+	if _team.held != null and _team.held.data.is_gear() and phase == Phase.PREP:
+		_team.equip(_team.held, RunState.you)
+		return
+	_team.put_down()
+	if phase == Phase.PREP or sim == null:
+		_team.select(RunState.you)
 	else:
-		cast(card)
+		_select_unit(sim.commander)
 
 
-func cast(card: CardInstance) -> bool:
+## Pays for a card and plays it. `focus` gets the effects meant for yourself (null = You).
+func cast(card: CardInstance, focus: BattleUnit = null) -> bool:
 	if phase != Phase.FIGHT or card.get_cost() > energy or not card.data.is_castable() or _fx_hold:
 		return false
 	energy -= card.get_cost()
 	hand.erase(card)
-	sim.play_spell(card)
+	sim.play_spell(card, focus)
 	_apply_events(sim.take_events())
 	if RunState.use_spell(card):
 		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
@@ -347,12 +456,65 @@ func cast(card: CardInstance) -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- card targets
+
+## Cards such as Barrier can go on a hero or on You. The fight waits for the click.
+func _choose_target(card: CardInstance) -> void:
+	_targeting = card
+	var cells: Array[Vector2i] = []
+	for unit in sim.living(BattleSim.Team.PLAYER):
+		cells.append(unit.cell)
+	_board.highlight_cells(cells)
+	_you_bar.set_highlight(true)
+	_update_hint()
+
+
+func _input_target(event: InputEvent) -> void:
+	if (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+		_cancel_target()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var focus: BattleUnit = null
+		if _you_bar.get_global_rect().has_point(event.global_position):
+			focus = sim.commander
+		else:
+			var cell := _board.cell_at(event.global_position)
+			for unit in sim.living(BattleSim.Team.PLAYER):
+				if unit.cell == cell:
+					focus = unit
+		if focus == null:
+			return # Cards and buttons handle their own clicks.
+		var card := _targeting
+		_cancel_target()
+		cast(card, focus)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _cancel_target() -> void:
+	if _targeting == null:
+		return
+	_targeting = null
+	var none: Array[Vector2i] = []
+	_board.highlight_cells(none)
+	_you_bar.set_highlight(false)
+	_update_hint()
+
+
+func _put_everything_down() -> void:
+	_cancel_target()
+	_team.put_down()
+
+
 # ---------------------------------------------------------------- fight
 
 func _start_fight() -> void:
 	if phase != Phase.PREP:
 		return
+	_put_everything_down()
 	phase = Phase.FIGHT
+	RunState.lock_gear()
 	_team.set_fight_mode()
 	_log.visible = true
 	_stats.visible = true
@@ -363,12 +525,14 @@ func _start_fight() -> void:
 	for cell: Vector2i in RunState.board:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
 	sim = BattleSim.new(RunState.rules, RunState.hp, RunState.max_hp, heroes, RunState.current_encounter(),
-		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act)
+		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you)
 	_board.clear_tokens()
 	_tokens.clear()
 	for unit in sim.units:
 		var token := UnitToken.new().setup(unit.display_name, unit.element, unit.data.art, unit.level,
 			unit.team == BattleSim.Team.ENEMY, unit.card.items.size() if unit.card else 0)
+		if unit.card != null:
+			token.set_origin(unit.card.origin)
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		token.tooltip_text = unit.display_name
 		_board.add_token(token, unit.cell)
@@ -378,13 +542,17 @@ func _start_fight() -> void:
 		if unit.casts_curse:
 			token.mark_curser()
 		if unit.max_mana > 0:
-			token.tooltip_text += "\n" + ("Curses you when its mana is full. Kill it first!" if unit.casts_curse else unit.data.ability_text(unit.level))
+			token.tooltip_text += "\n" + ("Curses you when its mana is full. Kill it first!" if unit.casts_curse else "\n".join(HeroPanel.hero_lines(unit.card)) if unit.card != null else unit.data.ability_text(unit.level))
 		_tokens[unit.id] = token
 		if unit.card != null:
 			token.clicked.connect(_select_unit.bind(unit))
 			if unit.card == _team.selected:
 				_select_unit(unit)
-	if _shown_unit == null:
+	_refresh_from_commander()
+	_you_bar.set_mana(sim.commander.mana, sim.commander.max_mana)
+	if _team.selected != null and _team.selected.is_you:
+		_select_unit(sim.commander)
+	elif _shown_unit == null:
 		_team.select(null)
 	_write("[color=#d9a531]— Fight! —[/color]")
 	_stats.show_rows(sim.team_stats())
@@ -398,7 +566,10 @@ func _start_fight() -> void:
 func _select_unit(unit: BattleUnit) -> void:
 	_shown_unit = unit
 	_shown_left = 0.5
-	_team.select(unit.card, unit)
+	if unit.is_commander:
+		_team.select(RunState.you, unit, sim.you_bonus())
+	else:
+		_team.select(unit.card, unit)
 
 
 func _trigger_if_curse(card: CardInstance) -> void:
@@ -418,7 +589,7 @@ func _process(delta: float) -> void:
 	if _stats_left <= 0.0:
 		_stats_left = 0.25
 		_stats.show_rows(sim.team_stats())
-	if _fx_hold:
+	if _fx_hold or _targeting != null:
 		return
 	_accumulator += delta * speed * _time_scale
 	_regen_left -= delta * speed * _time_scale
@@ -445,8 +616,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				if token != null:
 					token.flash()
 			"damage":
-				_on_hp_change(event["target"], event["hp"], -event["amount"],
-					Color("ffd23f") if event.get("crit", false) else Color("ff6b6b"))
+				_on_damage(event)
 				var hit_token: UnitToken = _tokens.get(event["target"])
 				if hit_token != null:
 					hit_token.play_hit()
@@ -471,7 +641,15 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_write("[color=#ff6b6b]%s is defeated[/color]" % _name_of(event["unit"]))
 			"spell":
 				_write("You cast [b]%s[/b]" % event["name"])
+			"mark":
+				var token: UnitToken = _tokens.get(event["target"])
+				if token != null:
+					token.set_mark(event["element"])
+			"reaction":
+				_on_reaction(event)
 			"mana":
+				if event["unit"] == "player":
+					_you_bar.set_mana(event["mana"], event["max_mana"])
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					var caster := _unit_by_id(event["unit"])
@@ -492,6 +670,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_on_elite_curse(event["name"])
 			"curse":
 				_write("[color=#e08ab4]Curse! [b]%s[/b] strikes your side.[/color]" % event["name"])
+			"relic":
+				_flash_relic(event)
 			"overtime":
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
 			"draw_request":
@@ -574,25 +754,46 @@ func _on_skill(event: Dictionary) -> void:
 	if caster != null:
 		caster.set_mana(0, 1)
 		caster.pop_number(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
+	elif event["unit"] == "player":
+		_you_bar.set_mana(0, 1)
+		_you_bar.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 	var color := "#c9b8ff" if event["combo"] else "#5ab4ff"
 	_write("[color=%s]%s casts [b]%s[/b]%s[/color]" % [color, _name_of(event["unit"]), event["name"], "  (combo!)" if event["combo"] else ""])
-	var points: Array[Vector2] = []
-	var caster_unit := _unit_by_id(event["unit"])
-	for unit in sim.units:
-		if not unit.is_alive() or not _tokens.has(unit.id):
-			continue
-		var is_ally := caster_unit != null and unit.team == caster_unit.team
-		if event["allies"] and is_ally:
-			points.append(_token_center(unit.id))
-		elif not is_ally and (event["aoe"] or unit.id == event["target"]):
-			points.append(_token_center(unit.id))
-	var from := _token_center(event["unit"]) if caster != null else Vector2.ZERO
-	_fx.skill(String(event["fx"]), from, points, event["combo"])
+	_fx.skill(String(event["fx"]), _token_center(event["unit"]), _effect_points(event), event["combo"])
 	if event["combo"] and not _fx_hold:
 		_hit_stop()
 
 
+## A second element on a marked enemy: the combo effect with its name.
+func _on_reaction(event: Dictionary) -> void:
+	var token: UnitToken = _tokens.get(event["target"])
+	if token != null:
+		token.pop_number(event["name"], Color("ffe9a8"), 16)
+	_write("[color=#ffe9a8]Reaction: [b]%s[/b] on %s[/color]" % [event["name"], _name_of(event["target"])])
+	_fx.skill(String(event["fx"]), _token_center(event["unit"]), _effect_points(event), true)
+
+
+## Where a skill or reaction lands: allies, all foes or the target.
+func _effect_points(event: Dictionary) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	var caster := sim.find_unit(event["unit"])
+	for unit in sim.units:
+		if not _tokens.has(unit.id):
+			continue
+		var is_ally := caster != null and unit.team == caster.team
+		var wanted: bool = (event["allies"] and is_ally and unit.is_alive()) \
+			or (not is_ally and ((event["aoe"] and unit.is_alive()) or unit.id == event["target"]))
+		if wanted:
+			points.append(_token_center(unit.id))
+	# A solo player is their own ally.
+	if event["allies"] and points.is_empty() and caster != null and caster.team == BattleSim.Team.PLAYER:
+		points.append(_token_center("player"))
+	return points
+
+
 func _token_center(unit_id: String) -> Vector2:
+	if unit_id == "player":
+		return _fx.to_local(_you_bar.global_position + _you_bar.size / 2.0)
 	var token: UnitToken = _tokens.get(unit_id)
 	if token == null:
 		return Vector2.ZERO
@@ -658,16 +859,31 @@ func _fallen_heroes() -> Array[CardInstance]:
 	return fallen
 
 
-func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color) -> void:
+## Strong element hits are bigger with "!", weak ones small and grey, crits gold.
+func _on_damage(event: Dictionary) -> void:
+	var color := Color("ffd23f") if event.get("crit", false) else Color("ff6b6b")
+	var effect: int = event.get("effect", 0)
+	var font_size := 18
+	if effect > 0:
+		font_size = 25
+	elif effect < 0:
+		font_size = 13
+		color = Color("a9b2b5")
+	_on_hp_change(event["target"], event["hp"], -event["amount"], color, font_size, "!" if effect > 0 else "")
+
+
+func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size: int = 18, suffix: String = "") -> void:
 	if unit_id == "player":
 		_refresh_from_commander()
+		if delta != 0:
+			_you_bar.pop("%+d%s" % [delta, suffix], color, font_size)
 		return
 	var token: UnitToken = _tokens.get(unit_id)
 	var unit := sim.find_unit(unit_id)
 	if token != null and unit != null:
 		token.set_hp(hp, unit.max_hp)
 		if delta != 0:
-			token.pop_number("%+d" % delta, color)
+			token.pop_number("%+d%s" % [delta, suffix], color, font_size)
 
 
 func _on_block(unit_id: String) -> void:
@@ -677,13 +893,7 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_refresh_player(c.hp, c.max_hp, c.block, c.status_text())
-
-
-func _refresh_player(hp: int, max_hp: int, block: int, statuses: String) -> void:
-	_player_hp.max_value = max_hp
-	_player_hp.value = hp
-	_player_label.text = "You  %d/%d%s  %s" % [hp, max_hp, "  Block %d" % block if block > 0 else "", statuses]
+	_you_bar.show_hp(c.hp, c.max_hp, c.block, c.status_text())
 
 
 func _name_of(unit_id: String) -> String:

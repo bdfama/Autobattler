@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_apply"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="3_effec"]
+[ext_resource type="Script" path="res://scripts/data/relics/trigger_relic_effect.gd" id="4_trigg"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="5_relic"]
+[ext_resource type="Texture2D" path="res://art/relics/venom_fang.png" id="art"]
+
+[sub_resource type="Resource" id="Effect_1"]
+script = ExtResource("2_apply")
+target = 0
+status = 1
+stacks = 6
+per_level = 5
+
+[sub_resource type="Resource" id="Relic_2"]
+script = ExtResource("4_trigg")
+trigger = 1
+effects = Array[ExtResource("3_effec")]([SubResource("Effect_1")])
+
+[resource]
+script = ExtResource("5_relic")
+id = &"venom_fang"
+display_name = "Venom Fang"
+art = ExtResource("art")
+rarity = 0
+effects = Array[ExtResource("1_relic")]([SubResource("Relic_2")])

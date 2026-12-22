@@ -6,9 +6,9 @@
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_b4jg5"]
 [ext_resource type="Script" path="res://scripts/data/player_class_data.gd" id="4_srxku"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="5_wtygw"]
-[ext_resource type="Resource" path="res://data/cards/heroes/frost_priestess.tres" id="6_ttxsn"]
-[ext_resource type="Resource" path="res://data/cards/heroes/storm_adept.tres" id="7_4clds"]
-[ext_resource type="Resource" path="res://data/cards/heroes/thorn_archer.tres" id="8_6eowd"]
+[ext_resource type="Resource" path="res://data/cards/heroes/frostfern.tres" id="6_ttxsn"]
+[ext_resource type="Resource" path="res://data/cards/heroes/hydra_drive.tres" id="7_4clds"]
+[ext_resource type="Resource" path="res://data/cards/heroes/briarwyn.tres" id="8_6eowd"]
 [ext_resource type="Resource" path="res://data/cards/spells/fireball.tres" id="9_tm5w4"]
 [ext_resource type="Resource" path="res://data/cards/spells/poison_cloud.tres" id="10_7pgy1"]
 [ext_resource type="Resource" path="res://data/cards/spells/tidal_wave.tres" id="11_dfke3"]
@@ -16,6 +16,9 @@
 [ext_resource type="Resource" path="res://data/cards/spells/mending_light.tres" id="13_2lla4"]
 [ext_resource type="Resource" path="res://data/cards/players/focus.tres" id="14_gaqei"]
 [ext_resource type="Resource" path="res://data/cards/players/barrier.tres" id="15_bcgfw"]
+
+[ext_resource type="Resource" path="res://data/cards/skills/fire_nova.tres" id="16_nova"]
+[ext_resource type="Resource" path="res://data/cards/skills/arcane_mind.tres" id="17_mind"]
 
 [sub_resource type="Resource" id="Resource_sw8na"]
 script = ExtResource("2_7i70b")
@@ -40,5 +43,5 @@ description = "Fights with a deck full of spells and only a few mage heroes. Les
 element = 1
 sort_order = 1
 max_hp = 60
-starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("11_dfke3"), ExtResource("11_dfke3"), ExtResource("12_3rej4"), ExtResource("12_3rej4"), ExtResource("13_2lla4"), ExtResource("13_2lla4"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("15_bcgfw"), ExtResource("15_bcgfw")])
+starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("11_dfke3"), ExtResource("11_dfke3"), ExtResource("12_3rej4"), ExtResource("12_3rej4"), ExtResource("13_2lla4"), ExtResource("13_2lla4"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("15_bcgfw"), ExtResource("16_nova"), ExtResource("17_mind")])
 passive = SubResource("Resource_aivfd")

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/sentinel.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"moonwillow"
+display_name = "Moonwillow"
+element = 1
+hero_class = ExtResource("2_class")
+hero_type = 1
+theme = "moonlit willow defender"
+skill_names = PackedStringArray("Tideburst I", "Rainfall I", "Deepwater Pulse I", "Oceanic Guard II", "Tsunami Arc II", "Abyssal Wave II", "Aqua Lance III", "Mist Veil III", "Tidal Snare III", "Riptide Cut III", "Healing Current III", "Frost Spray IV", "Tideburst IV", "Rainfall IV", "Deepwater Pulse IV", "Oceanic Guard IV")
+skill_statuses = Array[int]([-1, 7, -1, 6, -1, -1, -1, 7, -1, 6, 7, -1, -1, 4, 6, 7])
+skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

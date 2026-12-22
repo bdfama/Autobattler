@@ -10,6 +10,10 @@ var lib := ContentLibrary.new()
 
 func _initialize() -> void:
 	lib.load_all()
+	# Simple old heroes with fixed numbers, only for the rule tests.
+	for file in DirAccess.get_files_at("res://tests/fixtures/cards"):
+		var fixture := load("res://tests/fixtures/cards/" + file) as CardData
+		lib.cards[fixture.id] = fixture
 	_test_content_loads()
 	_test_default_deck()
 	_test_classes()
@@ -34,7 +38,21 @@ func _initialize() -> void:
 	_test_deterministic()
 	_test_fight_stats()
 	_test_hit_count_passives()
+	_test_you_and_gem_lock()
+	_test_origins_and_merging()
+	_test_merge_takes_board_spot()
+	_test_skill_fusing()
+	_test_campfire_rotation()
 	_test_every_encounter_ends()
+	_test_element_wheel()
+	_test_reactions()
+	_test_you_fights()
+	_test_hybrids_and_fused_skills()
+	_test_prepared_cards()
+	_test_you_relics()
+	_test_trigger_relics()
+	_test_class_heroes()
+	_test_light_root_shock()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -82,7 +100,7 @@ func _test_default_deck() -> void:
 	check(lib.validate_deck(lib.rules.default_deck) == "", "default deck is valid: " + lib.validate_deck(lib.rules.default_deck))
 	var too_many: Array[CardData] = []
 	too_many.assign(lib.rules.default_deck)
-	too_many[0] = card("tide_guardian")
+	too_many[0] = too_many[1]
 	check(lib.validate_deck(too_many) != "", "two copies of a hero is rejected")
 
 
@@ -204,7 +222,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 
 
 func _test_skills_and_combos() -> void:
-	check(lib.combos.size() == 6, "six skill combos load")
+	check(lib.combos.size() == 10, "a combo for every pair of elements")
 	var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
 	var archer: CardInstance = hero["card"]
 	check(archer.item_slots() == 3, "a Lv3 hero has three gear slots")
@@ -470,7 +488,7 @@ func _plain_gear(attack: int, hp: int) -> CardData:
 ## DevChat notes: fixed notes are marked, and the sync pushes them to their own branch.
 func _test_notes() -> void:
 	var inbox := '{"time":"a","status":"new","message":"x"}\n{"time":"b","status":"new","message":"y"}\n'
-	var out := InboxChatBackend.apply_fixed(inbox, PackedStringArray(["a"]))
+	var out := InboxChatBackend.apply_fixed(inbox, InboxChatBackend.read_lines("a\r\nc\r\n"))
 	check(JSON.parse_string(out.split("\n")[0])["status"] == "fixed" and out.split("\n")[1] == inbox.split("\n")[1], "only listed notes are marked fixed")
 	var base := OS.get_cache_dir().path_join("autobattler_notes_test")
 	OS.execute("rm", ["-rf", base])
@@ -504,6 +522,7 @@ func _test_damage_block_thorns() -> void:
 	var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "goblins")
 	var knight := sim.units[0]
 	var goblin := sim.units[1]
+	_clear_defenses(goblin)
 	sim.gain_block(goblin, 4)
 	sim.deal_damage(knight, goblin, 10)
 	check(goblin.hp == goblin.max_hp - 6, "block absorbs damage first")
@@ -550,6 +569,7 @@ func _clear_defenses(unit: BattleUnit) -> void:
 	unit.armor = 0
 	unit.magic_resist = 0
 	unit.resists.clear()
+	unit.element = CardData.Element.NEUTRAL
 
 
 func _test_combat_stats() -> void:
@@ -558,7 +578,8 @@ func _test_combat_stats() -> void:
 	var mage := sim.units[0]
 	var slime := sim.units[1]
 	check(slime.resists.get(CardData.Element.WATER, 0) == lib.rules.own_element_resist, "units resist their own element")
-	check(slime.resists.get(CardData.Element.FIRE, 0) == -25, "slimes are weak to fire")
+	slime.resists[CardData.Element.FIRE] = -25
+	slime.element = CardData.Element.NEUTRAL # Keep the element wheel out of this.
 	# Physical: armor and element. Slime armor 0, fire weakness 25% -> 10 * 1.25.
 	var before := slime.hp
 	mage.crit_chance = 0
@@ -584,6 +605,8 @@ func _test_spells_and_relics() -> void:
 	sim.start()
 	var slime := sim.units[0]
 	var fireball := CardInstance.new(card("fireball"))
+	for u in sim.units:
+		_clear_defenses(u)
 	sim.play_spell(fireball)
 	check(slime.hp == slime.max_hp - 27 or sim.units[1].hp == sim.units[1].max_hp - 27, "fireball hits a slime for 27")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
@@ -603,10 +626,10 @@ func _test_spells_and_relics() -> void:
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
 	var casts := 0
-	while not only_spells.finished and casts < 12:
+	while not only_spells.finished and casts < 15:
 		only_spells.play_spell(CardInstance.new(card("fireball")))
 		casts += 1
-	check(only_spells.winner == "player", "you can win with spells only")
+	check(only_spells.winner == "player", "you can win with spells only (%d casts)" % casts)
 
 
 func _test_deterministic() -> void:
@@ -723,7 +746,548 @@ func _test_every_encounter_ends() -> void:
 		check(sim.finished, "%s ends" % id)
 
 
+## RunState with an empty deck and a fresh `you`, without starting a real run.
+func _fresh_run() -> Node:
+	var card_db := root.get_node("CardDB")
+	if card_db.library.encounters.is_empty():
+		card_db.reload()
+	var run: Node = root.get_node("RunState")
+	run.rules = lib.rules
+	run.player_class = null
+	run.hp = 50
+	run.max_hp = 50
+	run.act = 1
+	run.current_node = -1
+	run.seed_value = 7
+	run.deck.clear()
+	run.spent.clear()
+	run.board.clear()
+	run.relics.clear()
+	run.afflictions.clear()
+	run.blessings.clear()
+	run.pending_level_ups.clear()
+	run._acquired_heroes.clear()
+	run._rest_key = Vector2i(-1, -1)
+	run.you = CardInstance.new()
+	run.you.is_you = true
+	run._update_you_slots()
+	return run
+
+
+func _test_you_and_gem_lock() -> void:
+	var run := _fresh_run()
+	var you: CardInstance = run.you
+	check(you.slots == lib.rules.you_slots and you.items.is_empty(), "you start with empty slots")
+	var knight := CardInstance.new(card("ember_knight"))
+	var nova := CardInstance.new(card("fire_nova"))
+	var spike := CardInstance.new(card("earth_spike"))
+	var frost := CardInstance.new(card("frost_shard"))
+	run.deck.assign([knight, nova, spike, frost])
+	check(run.equip(nova, you) and run.holder_of(nova) == you and not run.bag().has(nova), "you can hold a skill")
+	check(run.equip(spike, knight) and run.equip(nova, knight) and run.holder_of(spike) == you, "a hero and you swap gear")
+	check(run.preview_unit(you).is_commander, "your preview is the commander")
+	run.place_hero(knight, Vector2i(3, 5))
+	run.lock_gear()
+	check(nova.locked and spike.locked and not frost.locked, "a fight locks worn gear")
+	check(not run.unequip(nova) and not run.equip(nova, you) and not run.equip(frost, knight), "locked gear can't move or be replaced")
+	check(run.equip(frost, you) and run.unequip(frost), "a free slot still works")
+	run.unlock_gear()
+	check(run.unequip(spike), "unlocked gear comes off")
+	run.lock_gear()
+	run.remove_card(knight)
+	check(run.bag().has(nova) and not nova.locked, "a removed hero leaves its gear unlocked")
+	run.equip(spike, you)
+	run.lock_gear()
+	run.start_next_act()
+	check(not spike.locked and you.slots == lib.rules.you_slots + 1, "a new world unlocks gear and adds a slot")
+	run.act = 9
+	run._update_you_slots()
+	check(you.slots == lib.rules.you_max_slots, "your slots are capped")
+	run.map.clear()
+	run.act = 1
+
+
+func _test_origins_and_merging() -> void:
+	var run := _fresh_run()
+	var knight_data := card("ember_knight")
+	var cards: Array[CardData] = lib.rules.default_deck
+	for s in range(1, 11):
+		run.rng.seed = s
+		run.deck.clear()
+		run._deal_starting_cards(cards)
+		var origins: Array = run.heroes().map(func(c: CardInstance) -> int: return c.origin)
+		check(origins.has(CardInstance.Origin.NATURE) and origins.has(CardInstance.Origin.MECH), "seed %d starts with one of each origin" % s)
+	run.deck.clear()
+
+	var offered: CardInstance.Origin = run.offered_origin(knight_data)
+	check(offered != CardInstance.Origin.NONE and run.offered_origin(knight_data) == offered, "the offered origin is stable")
+	check(run.offered_origin(card("fireball")) == CardInstance.Origin.NONE, "only heroes have an origin")
+	run.acquire(knight_data)
+	var first: CardInstance = run.heroes()[0]
+	check(first.origin == offered, "you get the offered origin")
+	for i in 30:
+		var next: CardInstance.Origin = run.offered_origin(knight_data)
+		var expected: int = run.level_after_acquire(knight_data)
+		var target: CardInstance = run.find_instance(knight_data)
+		if target != null and expected > lib.rules.max_level:
+			check(not run.can_acquire(knight_data), "a maxed hero can't be taken")
+		run.acquire(knight_data)
+		if run.heroes().size() == 2:
+			check(next != offered and expected == 1, "the opposite origin is a separate hero")
+			break
+		check(next == offered, "the same origin levels up")
+		first.level = 1
+	check(run.heroes().size() == 2, "both origins get offered")
+
+	var keep: CardInstance = run.heroes()[0]
+	var other: CardInstance = run.heroes()[1]
+	var sword := CardInstance.new(card("flame_edge"))
+	run.deck.append(sword)
+	run.equip(sword, other)
+	other.level = 3
+	other.perks.append(lib.perks[&"toughness"])
+	keep.wound = 0.3
+	run.place_hero(other, Vector2i(3, 5))
+	run.lock_gear()
+	check(run.can_merge_heroes(keep, other) and not run.can_merge_heroes(keep, keep), "Nature and Mech can merge")
+	var preview: CardInstance = run.merge_preview(keep, other)
+	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 4 and keep.part == null and run.heroes().size() == 2,
+		"a preview changes nothing")
+	run.merge_heroes(keep, other)
+	check(keep.origin == CardInstance.Origin.HYBRID and keep.part == knight_data and keep.part_level == 3 and keep.level == 4,
+		"the kept hero becomes a hybrid, one level above the highest")
+	check(run.has_pending_level_up(), "merging gives a perk pick")
+	run.pending_level_ups.clear()
+	check(keep.perks.size() >= 1 and keep.wound == 0.3 and run.heroes() == [keep] and run.board == {Vector2i(3, 5): keep},
+		"perks add up, the other leaves its place")
+	check(run.bag().has(sword) and not sword.locked, "the other hero's gear returns unlocked")
+	check(keep.get_description().contains("\n"), "hybrid text: " + keep.get_description())
+	check(not run.can_merge_heroes(keep, CardInstance.new(knight_data)), "a hybrid can't merge again")
+	keep.level = 1
+	run.acquire(knight_data)
+	check(run.heroes().size() == 1 and keep.level == 2, "a copy of the main hero levels the hybrid")
+	check(run.summary().is_empty() == false, "summary runs")
+	run.deck.clear()
+	run.pending_level_ups.clear()
+
+
+func _test_merge_takes_board_spot() -> void:
+	var run := _fresh_run()
+	var bench := CardInstance.new(card("ember_knight"))
+	bench.origin = CardInstance.Origin.NATURE
+	var placed := CardInstance.new(card("grove_warden"))
+	placed.origin = CardInstance.Origin.MECH
+	run.deck.assign([bench, placed])
+	run.place_hero(placed, Vector2i(2, 6))
+	run.merge_heroes(bench, placed)
+	check(run.board == {Vector2i(2, 6): bench}, "a kept bench hero takes the board spot")
+	run.deck.clear()
+	run.board.clear()
+	run.pending_level_ups.clear()
+
+
+func _test_skill_fusing() -> void:
+	var run := _fresh_run()
+	var nova := CardInstance.new(card("fire_nova"))
+	var spike := CardInstance.new(card("earth_spike"), 2)
+	var knight := CardInstance.new(card("ember_knight"))
+	run.deck.assign([nova, spike, knight])
+	run.equip(spike, run.you)
+	check(not run.can_fuse_skills(nova, spike), "only skills in the bag fuse")
+	run.unequip(spike)
+	check(run.merge_preview(nova, spike).part == spike.data and nova.part == null, "fuse preview changes nothing")
+	run.fuse_skills(nova, spike)
+	check(nova.part == spike.data and nova.level == 3 and nova.part_level == 3 and run.bag() == [nova],
+		"two skills become one, one level above the highest")
+	check(run.has_pending_level_up(), "fusing gives a perk pick")
+	check(nova.get_display_name() == "Magma Eruption Lv3", "named after the combo: " + nova.get_display_name())
+	check(nova.get_description().contains("Magma Eruption"), "fused text: " + nova.get_description())
+	check(run.level_after_acquire(spike.data) == 4, "the part is still owned")
+	run.acquire(spike.data)
+	check(run.bag() == [nova] and nova.level == 3 and nova.part_level == 4, "copies level their own half")
+	check(nova.get_display_name().ends_with("Lv3"), "a combo shows its weakest half")
+	run.acquire(nova.data)
+	check(nova.level == 4, "the other half levels too")
+	var fresh := CardInstance.new(card("fire_nova"))
+	var other := CardInstance.new(card("earth_spike"))
+	run.deck.assign([fresh, other])
+	run.fuse_skills(fresh, other)
+	check(fresh.level == 2 and fresh.part_level == 2, "two level 1 skills give a level 2 skill")
+	run.deck.clear()
+	run.pending_level_ups.clear()
+
+
+func _test_campfire_rotation() -> void:
+	var run := _fresh_run()
+	var knight := CardInstance.new(card("ember_knight"))
+	var nova := CardInstance.new(card("fire_nova"))
+	run.deck.assign([knight, nova, CardInstance.new(card("fireball"))])
+	run.equip(nova, knight)
+	run.place_hero(knight, Vector2i(3, 5))
+	run.lock_gear()
+	var seen := {}
+	for node in 40:
+		run.current_node = node
+		var options: Array[StringName] = run.rest_options()
+		check(options[0] == &"rest" and options.size() == 1 + lib.rules.rest_extra_options, "campfire %d: %s" % [node, options])
+		check(run.rest_options() == options, "campfire options stay the same")
+		for option in options:
+			seen[option] = true
+	check(seen.has(&"free_gems") and seen.has(&"study") and seen.has(&"remove"), "options rotate: %s" % [seen.keys()])
+	check(not seen.has(&"purify") and not seen.has(&"meditate"), "useless options are not offered")
+	run.current_node = -1
+	run.deck.clear()
+	run.board.clear()
+
+
+func _events_of(events: Array[Dictionary], type: String) -> Array:
+	return events.filter(func(e: Dictionary) -> bool: return e["type"] == type)
+
+
+func _solo(you: CardInstance, relics: Array[RelicData] = [], hp: int = 50) -> BattleSim:
+	return BattleSim.new(lib.rules, hp, 50, [], lib.encounters[&"slimes"], 1, relics, 1, 1, you)
+
+
+func _you(gear: Array) -> CardInstance:
+	var you := CardInstance.new()
+	you.is_you = true
+	you.slots = 5
+	for id: Variant in gear:
+		you.items.append(CardInstance.new(card(id) if id is String else id))
+	return you
+
+
+func _test_element_wheel() -> void:
+	var fire := CardData.Element.FIRE
+	var nature := CardData.Element.NATURE
+	var water := CardData.Element.WATER
+	var shadow := CardData.Element.SHADOW
+	var neutral := CardData.Element.NEUTRAL
+	var rules := lib.rules
+	for pair: Array in [[fire, nature], [nature, water], [water, fire]]:
+		check(BattleSim.element_factor(rules, pair[0], pair[1]) == rules.element_strong, "strong %s" % [pair])
+		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_weak, "weak %s" % [pair])
+	check(BattleSim.element_factor(rules, shadow, fire) == rules.shadow_factor
+		and BattleSim.element_factor(rules, water, shadow) == rules.shadow_factor, "shadow both ways")
+	check(BattleSim.element_factor(rules, shadow, shadow) == 1.0 and BattleSim.element_factor(rules, neutral, fire) == 1.0
+		and BattleSim.element_factor(rules, fire, neutral) == 1.0, "same and neutral are x1")
+	var sim := _sim([], "slimes")
+	var foe := sim.units[0]
+	_clear_defenses(foe)
+	foe.element = nature
+	sim._current_element = fire
+	sim.deal_damage(sim.commander, foe, 10)
+	var hit: Dictionary = _events_of(sim.take_events(), "damage")[0]
+	check(hit["amount"] == 15 and hit["effect"] == 1, "a strong hit: %s" % hit)
+
+
+func _test_reactions() -> void:
+	var sim := _sim([], "golem_pair")
+	var foe := sim.units[0]
+	for u in sim.units:
+		_clear_defenses(u)
+		u.max_hp = 1000
+		u.hp = 1000
+	sim._current_element = CardData.Element.FIRE
+	sim.deal_damage(sim.commander, foe, 10)
+	check(foe.mark == CardData.Element.FIRE and _events_of(sim.take_events(), "mark").size() == 1, "fire marks")
+	sim.deal_damage(sim.commander, foe, 10)
+	check(_events_of(sim.take_events(), "mark").is_empty(), "the same element does nothing")
+	sim._current_element = CardData.Element.NATURE
+	var before := foe.hp
+	sim.deal_damage(sim.commander, foe, 10)
+	var events := sim.take_events()
+	var reaction := _events_of(events, "reaction")
+	check(reaction.size() == 1 and reaction[0]["name"] == "Magma Eruption" and reaction[0]["target"] == foe.id, "fire + nature reacts")
+	# Magma: 14 damage and 4 burn to all, halved.
+	check(before - foe.hp == 10 + 7 and foe.get_status(BattleUnit.Status.BURN) == 2,
+		"reaction at half power: %d" % (before - foe.hp))
+	check(foe.mark == 0 and sim.units[1].mark == 0, "reaction damage does not mark")
+	sim.deal_damage(sim.commander, foe, 10)
+	check(foe.mark == 0, "no new mark during the cooldown")
+	sim.tick += int(lib.rules.reaction_cooldown * BattleSim.TICKS_PER_SECOND)
+	sim.deal_damage(sim.commander, foe, 10)
+	check(foe.mark == CardData.Element.NATURE, "marks again after the cooldown")
+
+
+func _test_you_fights() -> void:
+	var plain := _solo(null)
+	check(plain.commander.max_hp == 50 and plain.commander.magic_power == 0, "no You: nothing changes")
+	var bare := _solo(_you([]))
+	check(bare.commander.max_hp == 100 and bare.commander.magic_power == 152 and bare.commander.attack == 0,
+		"lone wolf without gear: HP and magic only")
+	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 100, "magic": 152}, "bonus: %s" % bare.you_bonus())
+	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
+	var you := sim.commander
+	check(you.max_hp == 120 and you.hp == 72, "bonus HP keeps the same health fraction: %d/%d" % [you.hp, you.max_hp])
+	check(you.attack == int(round((lib.rules.you_attack + 2) * (1.0 + 4 * lib.rules.lone_wolf_attack))), "you attack %d" % you.attack)
+	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
+	for u in sim.units:
+		u.hp = 100000
+	sim.start()
+	var seen := {}
+	for i in 600:
+		for e in sim.step():
+			if e.get("unit", "") == "player":
+				seen[e["type"]] = true
+		if sim.finished:
+			break
+	check(seen.has("attack") and seen.has("mana") and seen.has("skill"), "you attack and cast: %s" % [seen.keys()])
+	var end := _solo(_you([]), [], 50)
+	end.start()
+	end.commander.hp = 51
+	for u in end.units:
+		u.hp = 0
+	end._check_end()
+	check(_events_of(end.take_events(), "battle_end")[0]["player_hp"] == 26, "HP goes back to the run scale, rounded up")
+	var healer := _solo(_you([]))
+	healer.commander.hp = 10
+	healer.play_spell(CardInstance.new(card("healing_potion")))
+	check(healer.commander.hp > 10, "a solo player can heal with ally cards")
+
+
+func _test_hybrids_and_fused_skills() -> void:
+	var base := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes").units[0]
+	var hero := _hero("tide_guardian", Vector2i(3, 5))
+	hero["card"].part = card("ember_knight")
+	var sim := _sim([hero], "slimes")
+	var unit := sim.units[0]
+	var knight := card("ember_knight").unit
+	check(unit.max_hp == base.max_hp + int(round(knight.max_hp * lib.rules.hybrid_stat_share)), "hybrid HP %d" % unit.max_hp)
+	check(unit.part_ability.get("name", "") == knight.ability_name, "hybrid keeps the part's ability")
+	check(unit.part_on_hit.size() == knight.on_hit_effects.size(), "hybrid keeps the part's on-hit")
+	sim.start()
+	unit.mana = unit.max_mana - 1
+	sim.gain_mana(unit, 1)
+	var casts := _events_of(sim.take_events(), "ability")
+	check(casts.size() == (2 if base.data.has_ability() else 1), "both abilities cast together: %d" % casts.size())
+
+	var fused := func(a: String, b: String) -> BattleUnit:
+		var entry := _hero("thorn_archer", Vector2i(3, 9), 2)
+		var gear := CardInstance.new(card(a))
+		gear.part = card(b)
+		entry["card"].items.append(gear)
+		entry["card"].items.append(CardInstance.new(card("frost_shard")))
+		return _sim([entry], "slimes").units[0]
+	var plain := _sim([_hero("thorn_archer", Vector2i(3, 9), 2)], "slimes").units[0]
+	var double: BattleUnit = fused.call("swift_strikes", "fire_attack")
+	var speed := card("swift_strikes").bonus_attack_speed + card("fire_attack").bonus_attack_speed
+	check(double.attack_ticks == int(round(plain.attack_ticks * (1.0 - speed / 100.0))), "fused speed adds up")
+	check(double.nth_attacks.size() == 1, "fused keeps the hit-count passive")
+	var mixed: BattleUnit = fused.call("fire_nova", "earth_spike")
+	check(mixed.skill_casts.size() == 2 and mixed.skill_casts.any(func(c: Dictionary) -> bool: return c["name"] == "Magma Eruption"),
+		"fused actives combo and leave other skills alone: %d" % mixed.skill_casts.size())
+	var same: BattleUnit = fused.call("fire_nova", "fire_nova")
+	check(same.skill_casts.size() == 3, "same element casts both")
+
+
+func _test_prepared_cards() -> void:
+	check(card("spiked_armor").needs_target() and not card("fireball").needs_target(), "needs_target")
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "slimes")
+	var knight := sim.units[0]
+	sim.play_spell(CardInstance.new(card("barrier")), knight)
+	check(knight.block > 0 and sim.commander.block == 0, "SELF goes to the focus")
+	check(sim.command_log[-1]["focus"] == knight.id, "the focus is logged")
+	sim.play_spell(CardInstance.new(card("barrier")))
+	check(sim.commander.block > 0, "without focus it is yours")
+
+
+func _test_you_relics() -> void:
+	var relic := func(id: String) -> Array[RelicData]:
+		var list: Array[RelicData] = [lib.relics[StringName(id)]]
+		return list
+	var gear := _you([_plain_gear(2, 0)])
+	var base := _solo(gear).commander.attack
+	check(_solo(gear, relic.call("lone_fang")).commander.attack > base, "lone fang")
+	check(_solo(gear, relic.call("duelists_vow")).commander.attack > base, "duelist's vow")
+	check(lib.relics[&"spare_belt"].effects[0].you_slots() == 1, "spare belt")
+	var sim := _solo(null, relic.call("blood_pact"), 20)
+	_clear_defenses(sim.units[0])
+	sim.deal_damage(sim.commander, sim.units[0], 20)
+	check(sim.commander.hp == 22, "blood pact heals 10%%: %d" % sim.commander.hp)
+
+
+func _relic_sim(id: String, act: int = 1) -> BattleSim:
+	var list: Array[RelicData] = [lib.relics[StringName(id)]]
+	var sim := BattleSim.new(lib.rules, 50, 50, [_hero("ember_knight", Vector2i(3, 5)), _hero("grove_warden", Vector2i(2, 5))],
+		lib.encounters[&"slimes"], 1, list, 1, act)
+	for unit in sim.units:
+		_clear_defenses(unit)
+		unit.crit_chance = 0
+		unit.on_hit_effects.clear()
+		unit.max_mana = 0
+		unit.element = CardData.Element.NEUTRAL
+	return sim
+
+
+func _test_trigger_relics() -> void:
+	for relic: RelicData in lib.relics.values():
+		check(relic.art != null and relic.art.get_width() == 32, "%s has its own icon" % relic.id)
+		check(relic.build_description().length() > 10, "%s: %s" % [relic.id, relic.build_description()])
+	var sim := _relic_sim("venom_fang")
+	var foe: BattleUnit = sim.units[2]
+	foe.max_hp = 9999
+	foe.hp = 9999
+	sim._attack(sim.units[0], foe)
+	sim._attack(sim.units[0], foe)
+	check(foe.get_status(BattleUnit.Status.POISON) == 6, "first attack poisons once: %d" % foe.get_status(BattleUnit.Status.POISON))
+	sim._attack(sim.units[1], foe)
+	check(foe.get_status(BattleUnit.Status.POISON) == 12, "every hero has a first attack")
+	sim = _relic_sim("venom_fang", 2)
+	foe = sim.units[2]
+	foe.hp = 9999
+	sim._attack(sim.units[0], foe)
+	check(foe.get_status(BattleUnit.Status.POISON) == 11, "relic effects grow per world")
+	sim = _relic_sim("assassins_eye")
+	foe = sim.units[2]
+	foe.hp = 9999
+	sim._attack(sim.units[0], foe)
+	check(9999 - foe.hp == int(round(sim.units[0].attack * 2.5)), "first attack crits for 250%%: %d" % (9999 - foe.hp))
+	var before := foe.hp
+	sim._attack(sim.units[0], foe)
+	check(before - foe.hp == sim.units[0].attack, "the second attack is normal")
+	sim = _relic_sim("burning_hourglass")
+	foe = sim.units[2]
+	foe.hp = 9999
+	sim._attack(sim.units[0], foe)
+	check(9999 - foe.hp == sim.units[0].attack + 7, "bonus fire damage early on: %d" % (9999 - foe.hp))
+	sim.tick = 51
+	before = foe.hp
+	sim._attack(sim.units[0], foe)
+	check(before - foe.hp == sim.units[0].attack, "no bonus after 5 seconds")
+	sim = _relic_sim("aegis_clock")
+	for unit in sim.units:
+		unit.stun_ticks = 9999
+	for i in 49:
+		sim.step()
+	check(sim.units[0].block == 0, "no shield yet")
+	sim.step()
+	check(sim.units[0].block == 25 and sim.units[1].block == 25 and sim.commander.block == 25 and sim.units[2].block == 0,
+		"after 5 seconds your side gets a shield")
+	sim = _relic_sim("thorn_crown")
+	sim.start()
+	check(sim.units[0].get_status(BattleUnit.Status.THORNS) == 3 and sim.commander.get_status(BattleUnit.Status.THORNS) == 3, "thorns for everyone")
+	sim = _relic_sim("angel_wing")
+	var hero: BattleUnit = sim.units[0]
+	sim.deal_damage(sim.units[2], hero, 9999)
+	check(hero.hp == int(round(hero.max_hp * 0.4)), "angel wing saves a hero")
+	sim.deal_damage(sim.units[2], hero, 9999)
+	check(not hero.is_alive(), "only once per fight")
+	sim = _relic_sim("iron_heart")
+	hero = sim.units[0]
+	sim.lose_hp(hero, hero.max_hp / 2 + 1, "test")
+	sim.lose_hp(hero, 1, "test")
+	check(hero.block == 30, "iron heart gives block once: %d" % hero.block)
+	sim = _relic_sim("powder_keg")
+	var chained: int = sim.units[3].hp
+	sim.deal_damage(sim.commander, sim.units[2], 9999)
+	check(sim.units[3].hp == chained - 12, "a dying enemy explodes")
+	sim = _relic_sim("frost_bell")
+	sim._attack(sim.units[0], sim.units[2])
+	check(sim.units[2].stun_ticks > 0, "first attack stuns")
+	sim = _relic_sim("spell_prism")
+	sim.units[0].max_mana = 100
+	sim.play_spell(CardInstance.new(card("war_cry")))
+	check(sim.units[0].mana == 15, "a card gives mana")
+
+
 ## Not pass/fail: win rate of a basic board (4 starting heroes, no spells) per encounter.
+## The 40 heroes that get stats and skills from their HeroClassData.
+func _test_class_heroes() -> void:
+	var types := {UnitData.HeroType.NATURE: 0, UnitData.HeroType.MECH: 0}
+	for hero_card: CardData in _class_heroes():
+		var unit := hero_card.unit
+		types[unit.hero_type] += 1
+		check(unit.skill_names.size() == HeroSkill.TEMPLATES.size() and unit.skill_statuses.size() == HeroSkill.TEMPLATES.size()
+			and unit.skill_buffs.size() == HeroSkill.TEMPLATES.size(), "%s has every skill" % unit.id)
+		for index in HeroSkill.TEMPLATES.size():
+			var template := HeroSkill.TEMPLATES[index]
+			check(not template.has("status") or unit.skill_statuses[index] != HeroSkill.NO_STATUS, "%s skill %d has a status" % [unit.id, index])
+	check(types[UnitData.HeroType.NATURE] == 20 and types[UnitData.HeroType.MECH] == 20, "20 Nature and 20 Mech heroes")
+	check(lib.hero_classes.size() == 6, "six hero classes")
+	# Picking skills: 3 of 5 from level 3, nothing to pick before.
+	var hero := CardInstance.new(card("emberroot"), 3)
+	check(hero.active_skills(false) == HeroSkill.default_picks(3), "a level 3 hero starts with the default skills")
+	hero.pick_skill(7, false)
+	check(hero.active_skills(false).size() == 3 and hero.active_skills(false).has(7), "a picked skill replaces the oldest")
+	hero.pick_skill(0, false)
+	check(not hero.active_skills(false).has(0), "skills of another level can't be picked")
+	hero.level = 4
+	check(hero.active_skills(false) == HeroSkill.default_picks(4), "a new level brings new skills")
+	# A merged hero casts the skills of both halves in turns, each in its own element.
+	hero.level = 2
+	hero.part = card("hydra_drive")
+	hero.part_level = 1
+	hero.origin = CardInstance.Origin.HYBRID
+	var sim := _sim([{"card": hero, "cell": Vector2i(3, 9)}], "slimes")
+	var mage := sim.units[0]
+	check(mage.hero_skills.size() == 6 and mage.part_power > 0.0, "a merged hero has the skills of both")
+	var names: Array = []
+	sim.start()
+	for i in 2:
+		sim._cast_hero_skill(mage, mage.hero_skills[i])
+	for event in sim._take_events():
+		if event["type"] == "skill":
+			names.append(event["fx"])
+	check(names == ["fire", "water"], "halves take turns: %s" % [names])
+	check(sim._merged_power(mage, false) <= mage.skill_power(false) * lib.rules.merge_power_cap + 0.01, "a merge adds a capped bonus")
+	# Buffs wear off exactly.
+	var magic := mage.magic_power
+	sim.add_buff(mage, HeroSkill.Buff.MAGIC, 30)
+	sim.add_buff(mage, HeroSkill.Buff.MAGIC, 30)
+	check(mage.magic_power == magic + 30, "the same buff does not stack")
+	sim.tick += HeroSkill.BUFF_SECONDS * BattleSim.TICKS_PER_SECOND
+	sim._tick_regen(mage)
+	check(mage.magic_power == magic, "a buff wears off")
+	# An assassin in the middle row starts behind the enemies.
+	var jump := _sim([_hero("nullwing", Vector2i(3, 7)), _hero("vesperthorn", Vector2i(2, 5))], "goblins")
+	jump.start()
+	check(jump.units[0].cell.y < BattleSim.PLAYER_FIRST_ROW, "a middle row assassin jumps")
+	check(jump.units[1].cell == Vector2i(2, 5), "a front row assassin stays")
+	# The same fight twice gives the same result.
+	var team: Array = [_hero("solpetal", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4), _hero("gravemind_unit", Vector2i(2, 9), 4)]
+	var first := _sim(team, "golem_pair", 5)
+	var second := _sim(team, "golem_pair", 5)
+	check(first.run_to_end() == second.run_to_end() and first.tick == second.tick, "class hero fights are deterministic")
+
+
+func _class_heroes() -> Array[CardData]:
+	var heroes: Array[CardData] = []
+	for entry: CardData in lib.cards.values():
+		if entry.kind == CardData.Kind.HERO and entry.unit.hero_class != null:
+			heroes.append(entry)
+	return heroes
+
+
+func _test_light_root_shock() -> void:
+	var light := CardData.Element.LIGHT
+	check(BattleSim.element_factor(lib.rules, light, CardData.Element.SHADOW) == lib.rules.element_strong, "Light is strong against Shadow")
+	check(BattleSim.element_factor(lib.rules, CardData.Element.SHADOW, light) == lib.rules.shadow_factor, "Shadow hurts Light")
+	check(BattleSim.element_factor(lib.rules, light, CardData.Element.FIRE) == 1.0, "Light is neutral to Fire")
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 9))], "slimes")
+	var slime := sim.units[1]
+	_clear_defenses(slime)
+	slime.element = CardData.Element.NEUTRAL
+	sim._current_element = CardData.Element.NEUTRAL
+	var before := slime.hp
+	sim.add_status(slime, BattleUnit.Status.SHOCK, 2)
+	sim.deal_damage(sim.units[0], slime, 8)
+	check(before - slime.hp == int(round(8 * lib.rules.shock_factor)), "a shocked enemy takes more damage")
+	var cell := slime.cell
+	sim.add_status(slime, BattleUnit.Status.ROOT, 5)
+	sim.start()
+	for i in 20:
+		sim.step()
+	check(slime.cell == cell, "a rooted enemy does not walk")
+	# A skill that hits every enemy sets off one reaction.
+	var cleric := _sim([_hero("solpetal", Vector2i(3, 5), 1)], "goblins")
+	for unit in cleric.living(BattleSim.Team.ENEMY):
+		unit.mark = CardData.Element.FIRE
+	cleric._cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
+	var reactions := cleric._take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "reaction")
+	check(reactions.size() == 1, "one reaction per cast: %d" % reactions.size())
+
+
 func _balance_report() -> void:
 	print("\nWin rate, 4 starter heroes Lv1, no spells, 50 seeds:")
 	for id: StringName in lib.encounters:

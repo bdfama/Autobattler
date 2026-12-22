@@ -23,4 +23,3 @@ ability_name = "Magma Slam"
 ability_mana = 60
 ability_effects = Array[ExtResource("1_h1052")]([SubResource("Resource_pj1mb")])
 armor = 30
-water_resist = -25

@@ -1,18 +1,37 @@
 [gd_resource type="Resource" script_class="RelicData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_nv7ho"]
-[ext_resource type="Script" path="res://scripts/data/relics/class_stat_relic_effect.gd" id="2_i6ouu"]
-[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_ajsoe"]
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
+[ext_resource type="Script" path="res://scripts/data/relics/class_stat_relic_effect.gd" id="2_class"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_apply"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="4_effec"]
+[ext_resource type="Script" path="res://scripts/data/relics/trigger_relic_effect.gd" id="5_trigg"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="6_relic"]
+[ext_resource type="Texture2D" path="res://art/relics/warrior_spirit.png" id="art"]
 
-[sub_resource type="Resource" id="Resource_qv0l0"]
-script = ExtResource("2_i6ouu")
+[sub_resource type="Resource" id="Relic_1"]
+script = ExtResource("2_class")
 unit_class = 0
 hp_percent = 0
 attack_percent = 25
 
+[sub_resource type="Resource" id="Effect_2"]
+script = ExtResource("3_apply")
+target = 3
+status = 3
+stacks = 1
+per_level = 1
+
+[sub_resource type="Resource" id="Relic_3"]
+script = ExtResource("5_trigg")
+trigger = 4
+seconds = 5
+for_everyone = true
+effects = Array[ExtResource("4_effec")]([SubResource("Effect_2")])
+
 [resource]
-script = ExtResource("3_ajsoe")
+script = ExtResource("6_relic")
 id = &"warrior_spirit"
 display_name = "Warrior Spirit"
+art = ExtResource("art")
 rarity = 1
-effects = Array[ExtResource("1_nv7ho")]([SubResource("Resource_qv0l0")])
+effects = Array[ExtResource("1_relic")]([SubResource("Relic_1"), SubResource("Relic_3")])

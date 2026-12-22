@@ -31,4 +31,3 @@ ability_name = "Strangling Roots"
 ability_mana = 50
 ability_effects = Array[ExtResource("1_sc3ll")]([SubResource("Resource_tlkkf")])
 armor = 25
-fire_resist = -25

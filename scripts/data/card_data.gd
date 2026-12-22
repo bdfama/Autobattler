@@ -12,7 +12,7 @@ extends Resource
 ##           combo skill (SkillComboData in data/combos).
 
 enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
-enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW }
+enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW, LIGHT }
 enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
 
 ## Unique id. Leave empty to use the file name.
@@ -102,6 +102,13 @@ func is_gear() -> bool:
 ## A skill that always works instead of being cast.
 func is_passive() -> bool:
 	return kind == Kind.SKILL and effects.is_empty()
+
+
+## Castable cards with a SELF effect: played on a chosen unit (BattleSim.play_spell focus).
+## Draw and energy effects have no target and don't count.
+func needs_target() -> bool:
+	return is_castable() and effects.any(func(e: Effect) -> bool:
+		return e != null and e.target == Effect.Target.SELF and not (e is DrawCardsEffect or e is GainEnergyEffect))
 
 
 ## Real cards: what you draw and play during a fight. Heroes and gear live on the bench

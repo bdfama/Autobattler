@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/sentinel.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"aegis_01"
+display_name = "Aegis-01"
+element = 5
+hero_class = ExtResource("2_class")
+hero_type = 2
+theme = "shield chassis"
+skill_names = PackedStringArray("Lumen Bolt I", "Flash Step I", "Radiant Mark I", "Prism Cut II", "Dawn Shield II", "Spark Mend II", "Radiant Storm III", "Prism Nova III", "Judgment Ray III", "Celestial Surge III", "Thunder Crown III", "Solar Verdict IV", "Lumen Bolt IV", "Flash Step IV", "Radiant Mark IV", "Prism Cut IV")
+skill_statuses = Array[int]([-1, 7, -1, 10, -1, -1, -1, 7, -1, 10, 7, -1, -1, 0, 10, 7])
+skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

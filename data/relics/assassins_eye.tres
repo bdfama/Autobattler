@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
+[ext_resource type="Script" path="res://scripts/data/relics/first_crit_relic_effect.gd" id="2_first"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_relic"]
+[ext_resource type="Texture2D" path="res://art/relics/assassins_eye.png" id="art"]
+
+[sub_resource type="Resource" id="Relic_1"]
+script = ExtResource("2_first")
+
+[resource]
+script = ExtResource("3_relic")
+id = &"assassins_eye"
+display_name = "Assassin's Eye"
+art = ExtResource("art")
+rarity = 1
+effects = Array[ExtResource("1_relic")]([SubResource("Relic_1")])

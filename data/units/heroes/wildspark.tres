@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/warrior.tres" id="2_class"]
+[ext_resource type="Texture2D" path="res://art/units/warrior/south-east.png" id="3_art"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"wildspark"
+display_name = "Wildspark"
+element = 3
+art = ExtResource("3_art")
+hero_class = ExtResource("2_class")
+hero_type = 1
+theme = "wildfire blade"
+skill_names = PackedStringArray("Scorching Arc I", "Burning Edge I", "Ember Ward I", "Inferno Pulse II", "Blaze Volley II", "Heatwave II", "Hellfire Crown III", "Phoenix Surge III", "Cataclysm Core III", "Eruption Protocol III", "Cinder Bolt III", "Flame Trap IV", "Scorching Arc IV", "Burning Edge IV", "Ember Ward IV", "Inferno Pulse IV")
+skill_statuses = Array[int]([-1, 4, -1, 0, -1, -1, -1, 4, -1, 0, 4, -1, -1, 7, 0, 4])
+skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

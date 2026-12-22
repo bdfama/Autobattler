@@ -56,9 +56,7 @@ func _build() -> void:
 		relic_row.add_theme_constant_override("separation", 14)
 		column.add_child(relic_row)
 		for relic in _relics:
-			var b := UiKit.relic_button("%s\n%s" % [relic.display_name, relic.build_description()], _pick_relic.bind(relic), 260)
-			b.custom_minimum_size.y = 70
-			relic_row.add_child(b)
+			relic_row.add_child(UiKit.relic_card(relic, _pick_relic.bind(relic), "", 340))
 	if not _card_done:
 		var heading := "Choose a reward:"
 		if RunState.is_elite_node():
@@ -74,7 +72,14 @@ func _build() -> void:
 			view.pressed.connect(_pick_card.bind(card))
 			slot.add_child(view)
 			var level := RunState.level_after_acquire(card)
-			slot.add_child(UiKit.label(("From your deck" if RunState.reserve.has(card) else "New") if level == 1 else ("Upgrades all copies to Lv%d" if card.is_castable() else "Upgrades to Lv%d") % level, 14, UiKit.SAND))
+			var note: String = ("From your deck" if RunState.reserve.has(card) else "New") if level == 1 else ("Upgrades all copies to Lv%d" if card.is_castable() else "Upgrades to Lv%d") % level
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 8)
+			line.add_child(UiKit.label(note, 14, UiKit.SAND))
+			var origin := RunState.offered_origin(card)
+			if origin != CardInstance.Origin.NONE:
+				line.add_child(UiKit.label(String(CardInstance.Origin.keys()[origin]).capitalize(), 14, UiKit.origin_color(origin).lightened(0.35)))
+			slot.add_child(line)
 			row.add_child(slot)
 	var done_text := "Continue" if _card_done and _relic_done else "Skip"
 	if RunState.pending_next_act:

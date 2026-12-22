@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="HeroClassData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_class_data.gd" id="1_class"]
+
+[resource]
+script = ExtResource("1_class")
+id = &"warrior"
+unit_class = 0
+role = "Frontline damage dealer; melee pressure and STR scaling."
+preferred_zone = 0
+max_hp = 56
+attack = 7
+attack_interval = 1.0
+crit_chance = 10
+magic_power = 0
+armor = 14
+magic_resist = 5
+start_mana = 5
+mana_regen = 1.0
+hp_regen = 0.4
+hp_growth = 55
+attack_growth = 55
+crit_growth = 3
+magic_growth = 2
+armor_growth = 2
+magic_resist_growth = 1
+start_mana_growth = 2
+mana_regen_growth = 0.15
+hp_regen_growth = 0.15
+resist_growth = 2
+skill_mana = 60
+scaling = 0
+power_factor = 0.76
+attack_reach = 0
+area_reach = 6
+support_reach = 9
+attack_share = 1.0
+area_share = 0.7
+support_share = 1.0

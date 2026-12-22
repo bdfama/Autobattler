@@ -1,17 +1,34 @@
 [gd_resource type="Resource" script_class="RelicData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_00oke"]
-[ext_resource type="Script" path="res://scripts/data/relics/element_damage_relic_effect.gd" id="2_10k7s"]
-[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_0nc17"]
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
+[ext_resource type="Script" path="res://scripts/data/relics/element_damage_relic_effect.gd" id="2_eleme"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="3_healx"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="4_effec"]
+[ext_resource type="Script" path="res://scripts/data/relics/trigger_relic_effect.gd" id="5_trigg"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="6_relic"]
+[ext_resource type="Texture2D" path="res://art/relics/tidal_pearl.png" id="art"]
 
-[sub_resource type="Resource" id="Resource_gdwoe"]
-script = ExtResource("2_10k7s")
+[sub_resource type="Resource" id="Relic_1"]
+script = ExtResource("2_eleme")
 element = 1
 multiplier = 1.5
 
+[sub_resource type="Resource" id="Effect_2"]
+script = ExtResource("3_healx")
+target = 5
+amount = 8
+per_level = 8
+
+[sub_resource type="Resource" id="Relic_3"]
+script = ExtResource("5_trigg")
+trigger = 4
+seconds = 5
+effects = Array[ExtResource("4_effec")]([SubResource("Effect_2")])
+
 [resource]
-script = ExtResource("3_0nc17")
+script = ExtResource("6_relic")
 id = &"tidal_pearl"
 display_name = "Tidal Pearl"
+art = ExtResource("art")
 rarity = 2
-effects = Array[ExtResource("1_00oke")]([SubResource("Resource_gdwoe")])
+effects = Array[ExtResource("1_relic")]([SubResource("Relic_1"), SubResource("Relic_3")])

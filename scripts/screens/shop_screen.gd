@@ -2,6 +2,8 @@ extends Control
 ## Buy cards (duplicates of heroes and items level them up), buy a relic or remove a card.
 
 var _offers: Array[CardData] = []
+## Origin of each offered hero; stays shown after it is sold.
+var _origins: Array[CardInstance.Origin] = []
 var _relic: RelicData
 var _sold: Dictionary = {}
 var _relic_sold: bool = false
@@ -13,6 +15,8 @@ var _root: Control
 
 func _ready() -> void:
 	_offers = RunState.random_cards(5)
+	for card in _offers:
+		_origins.append(RunState.offered_origin(card))
 	var relics := RunState.random_relics(1)
 	_relic = relics[0] if not relics.is_empty() else null
 	_build()
@@ -45,6 +49,11 @@ func _build() -> void:
 		view.dimmed = not can_buy
 		view.pressed.connect(_buy.bind(i))
 		slot.add_child(view)
+		if card.kind == CardData.Kind.HERO:
+			var origin: CardInstance.Origin = _origins[i]
+			var tag := UiKit.label(String(CardInstance.Origin.keys()[origin]).capitalize(), 14, UiKit.origin_color(origin).lightened(0.35))
+			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			slot.add_child(tag)
 		var text := "Sold" if _sold.has(i) else ("Max level" if not RunState.can_acquire(card) else "Buy %dg%s" % [price, "" if level == 1 else " → Lv%d" % level])
 		var buy := UiKit.button(text, _buy.bind(i), 192)
 		buy.disabled = not can_buy
@@ -55,10 +64,11 @@ func _build() -> void:
 	services.add_theme_constant_override("separation", 14)
 	column.add_child(services)
 	if _relic != null:
-		var relic_button := UiKit.relic_button("Sold" if _relic_sold else "Relic: %s (%dg)" % [_relic.display_name, RunState.rules.relic_price], _buy_relic, 330)
-		relic_button.tooltip_text = _relic.build_description()
+		var relic_button := UiKit.relic_card(_relic, _buy_relic, "  Sold" if _relic_sold else "  %dg" % RunState.rules.relic_price, 400)
+		relic_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		relic_button.disabled = _relic_sold or RunState.gold < RunState.rules.relic_price
-		services.add_child(relic_button)
+		column.add_child(relic_button)
+		column.move_child(relic_button, services.get_index())
 	var remove := UiKit.button("Remove one (%dg)" % RunState.rules.remove_price, _remove, 200)
 	remove.disabled = _removed_here or RunState.gold < RunState.rules.remove_price or RunState.deck.size() <= 1
 	services.add_child(remove)

@@ -1,6 +1,8 @@
 extends Control
 ## Build the starting deck from unlocked cards. Click a card to add it, click a deck row or its "−" to remove it.
 
+const FILTERS: Array[String] = ["All", "Nature heroes", "Mech heroes", "Skills", "Spells"]
+
 var deck: Array[CardData] = []
 var player_class: PlayerClassData
 var _root: Control
@@ -8,6 +10,8 @@ var _scroll_value: int = 0
 var _list_scroll_value: int = 0
 ## Why the last click did nothing (deck full, copy limit). Cleared by the next change.
 var _notice: String = ""
+## Which cards the collection shows (one of FILTERS).
+var _filter: String = "All"
 
 
 func _ready() -> void:
@@ -49,10 +53,22 @@ func _build() -> void:
 		tab.tooltip_text = "Edit the %s deck" % other.display_name
 		top.add_child(tab)
 
+	var filters := HBoxContainer.new()
+	filters.position = Vector2(24, 66)
+	filters.add_theme_constant_override("separation", 8)
+	_root.add_child(filters)
+	for filter in FILTERS:
+		var tab := UiKit.button(filter, _set_filter.bind(filter), 130)
+		tab.custom_minimum_size.y = 0
+		tab.add_theme_font_size_override("font_size", 15)
+		tab.toggle_mode = true
+		tab.button_pressed = filter == _filter
+		filters.add_child(tab)
+
 	var scroll := ScrollContainer.new()
 	scroll.name = "Collection"
-	scroll.position = Vector2(24, 72)
-	scroll.size = Vector2(900, 632)
+	scroll.position = Vector2(24, 108)
+	scroll.size = Vector2(900, 596)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_root.add_child(scroll)
 	var grid := GridContainer.new()
@@ -61,6 +77,8 @@ func _build() -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(grid)
 	for card in CardDB.unlocked_cards():
+		if not _shown(card):
+			continue
 		var view := CardView.new().setup(card, 1, true, true)
 		var count := deck.count(card)
 		var limit := rules.max_spell_copies if card.is_castable() else 1
@@ -123,6 +141,25 @@ func _build() -> void:
 		deck = SaveManager.starting_deck(player_class)
 		_build(), 340))
 	side.add_child(UiKit.button("Back", _back, 340))
+
+
+func _set_filter(filter: String) -> void:
+	_filter = filter
+	_build()
+	(_root.find_child("Collection", true, false) as ScrollContainer).set_deferred("scroll_vertical", 0)
+
+
+func _shown(card: CardData) -> bool:
+	match _filter:
+		"Nature heroes":
+			return card.kind == CardData.Kind.HERO and card.unit.hero_type == UnitData.HeroType.NATURE
+		"Mech heroes":
+			return card.kind == CardData.Kind.HERO and card.unit.hero_type == UnitData.HeroType.MECH
+		"Skills":
+			return card.is_gear()
+		"Spells":
+			return card.is_castable()
+	return true
 
 
 func _add(card: CardData) -> void:

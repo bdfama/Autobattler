@@ -29,6 +29,13 @@ var blessings: Array[Dictionary] = []
 var last_curse_text: String = ""
 ## The character the player chose for this run ("you").
 var player_class: PlayerClassData
+## The player as a gear holder (is_you, `slots` gear slots, no unit).
+var you: CardInstance
+## Hero card id -> times acquired, so the next offer rolls a new origin.
+var _acquired_heroes: Dictionary = {}
+## Campfire options of the node in `_rest_key` (act, node).
+var _rest_options: Array[StringName] = []
+var _rest_key := Vector2i(-1, -1)
 ## Cards that leveled up and still wait for the player to pick a perk.
 ## Each entry: {"card": CardInstance, "options": Array[PerkData]}.
 var pending_level_ups: Array[Dictionary] = []
@@ -73,6 +80,10 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	blessings.clear()
 	last_curse_text = ""
 	pending_level_ups.clear()
+	_acquired_heroes.clear()
+	_rest_key = Vector2i(-1, -1)
+	you = CardInstance.new()
+	you.is_you = true
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	current_node = -1
 	gems_earned = 0
@@ -81,6 +92,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	floor_offset = 0
 	cleared_all_acts = false
 	pending_next_act = false
+	_update_you_slots()
 	_generate_map()
 	active = true
 	changed.emit()
@@ -98,9 +110,18 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 		shuffled[j] = tmp
 	var heroes_left := rules.starting_heroes
 	var gear_left := rules.starting_gear
+	# The starting heroes are of both types if the deck has them, so they can merge.
+	var types: Array[CardInstance.Origin] = []
+	var starters: Array[CardData] = []
+	for wanted_new: bool in [true, false]:
+		for card: CardData in shuffled:
+			if card.kind != CardData.Kind.HERO or starters.size() >= heroes_left or starters.has(card):
+				continue
+			if not wanted_new or not types.has(offered_origin(card)):
+				starters.append(card)
+				types.append(offered_origin(card))
 	for card: CardData in shuffled:
-		if card.kind == CardData.Kind.HERO and heroes_left > 0:
-			heroes_left -= 1
+		if starters.has(card):
 			_add_or_merge(card)
 		elif card.is_gear() and gear_left > 0:
 			gear_left -= 1
@@ -158,6 +179,8 @@ func start_next_act() -> void:
 	current_node = -1
 	hp = max_hp
 	refill_spells()
+	unlock_gear()
+	_update_you_slots()
 	_generate_map()
 	changed.emit()
 
@@ -561,6 +584,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 		if is_on_board(hero):
 			board.erase(hero_cell(hero))
 	_tick_blessings()
+	_update_you_slots()
 	# There is no retreat: a fight that isn't won ends the run.
 	if hp <= 0 or winner != "player":
 		end_run(false)
@@ -623,7 +647,7 @@ func bench() -> Array[CardInstance]:
 	return heroes().filter(func(c: CardInstance) -> bool: return not is_on_board(c))
 
 
-## Items and skills that no hero has equipped.
+## Items and skills that nobody (hero or you) has equipped.
 func bag() -> Array[CardInstance]:
 	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear() and holder_of(c) == null)
 
@@ -632,12 +656,20 @@ func is_on_board(card: CardInstance) -> bool:
 	return board.values().has(card)
 
 
-## The hero (board or bench) that has this item or skill equipped, or null.
+## The hero (board or bench) or `you` that has this item or skill equipped, or null.
 func holder_of(gear: CardInstance) -> CardInstance:
-	for hero in heroes():
-		if hero.items.has(gear):
-			return hero
+	for holder in _holders():
+		if holder.items.has(gear):
+			return holder
 	return null
+
+
+## Everyone who can carry gear: your heroes and you.
+func _holders() -> Array[CardInstance]:
+	var list := heroes()
+	if you != null:
+		list.append(you)
+	return list
 
 
 func hero_cell(card: CardInstance) -> Vector2i:
@@ -677,17 +709,27 @@ func bench_hero(card: CardInstance) -> bool:
 	return true
 
 
-## Equips an item or skill for free, from the bag or from another hero. Gear that was in
-## `slot` (or in the first slot when the hero is full) swaps places with it.
+## Equips an item or skill for free on a hero or on `you`, from the bag or another holder.
+## Gear that was in `slot` (or the first unlocked one when full) swaps places with it.
+## Locked gear can't be moved or replaced.
 func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
-	if not gear.data.is_gear() or hero.data.kind != CardData.Kind.HERO or hero.items.has(gear):
+	if not gear.data.is_gear() or not (hero.is_you or hero.data.kind == CardData.Kind.HERO) or hero.items.has(gear):
+		return false
+	var from := holder_of(gear)
+	if from != null and gear.locked:
 		return false
 	var index := -1
 	if slot >= 0 and slot < hero.items.size():
 		index = slot
+		if hero.items[index].locked:
+			return false
 	elif not hero.has_free_item_slot():
-		index = 0
-	var from := holder_of(gear)
+		for i in hero.items.size():
+			if not hero.items[i].locked:
+				index = i
+				break
+		if index < 0:
+			return false
 	var from_index := from.items.find(gear) if from != null else -1
 	if from != null:
 		from.items.remove_at(from_index)
@@ -701,24 +743,69 @@ func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
 	return true
 
 
-## Puts equipped gear back in the bag (free).
+## Puts equipped gear back in the bag (free), unless it is locked.
 func unequip(gear: CardInstance) -> bool:
 	var hero := holder_of(gear)
-	if hero == null:
+	if hero == null or gear.locked:
 		return false
 	hero.items.erase(gear)
 	changed.emit()
 	return true
 
 
+## A fight starts: the gear of board heroes and you is stuck until it is freed.
+func lock_gear() -> void:
+	var holders: Array = board.values()
+	if you != null:
+		holders.append(you)
+	for holder: CardInstance in holders:
+		for item in holder.items:
+			item.locked = true
+	changed.emit()
+
+
+## Frees all gear (campfire "free_gems" and every new world).
+func unlock_gear() -> void:
+	for holder in _holders():
+		for item in holder.items:
+			item.locked = false
+	changed.emit()
+
+
+func has_locked_gear() -> bool:
+	return _holders().any(func(h: CardInstance) -> bool: return h.items.any(func(i: CardInstance) -> bool: return i.locked))
+
+
+## Slots of `you`: more per act (up to the maximum) plus relic slots. Overflow goes to the bag.
+func _update_you_slots() -> void:
+	if you == null:
+		return
+	var count := mini(rules.you_slots + act - 1, rules.you_max_slots)
+	for relic in bonuses():
+		for effect in relic.effects:
+			if effect != null and effect.has_method(&"you_slots"):
+				count += int(effect.call(&"you_slots"))
+	you.slots = maxi(count, 0)
+	while you.items.size() > you.slots:
+		var dropped: CardInstance = you.items.pop_back()
+		dropped.locked = false
+
+
 ## The hero as it would enter a fight now, with level, gear, perks, relics and wounds applied.
+## For `you` it is the commander, next to the heroes on the board.
 func preview_unit(hero: CardInstance) -> BattleUnit:
-	var cell := hero_cell(hero)
-	if not is_on_board(hero):
-		# On the bench: any row outside the preferred zone, so there is no zone bonus.
-		cell = Vector2i(0, BattleSim.BOARD_HEIGHT - 1 if hero.data.unit.preferred_zone == UnitData.Zone.FRONT else BattleSim.PLAYER_FIRST_ROW)
-	var sim := BattleSim.new(rules, hp, max_hp, [{"card": hero, "cell": cell}], EncounterData.new(), 1, bonuses(), 1)
-	return sim.units[0]
+	var entries: Array = []
+	if hero.is_you:
+		for board_cell: Vector2i in board:
+			entries.append({"card": board[board_cell], "cell": board_cell})
+	else:
+		var cell := hero_cell(hero)
+		if not is_on_board(hero):
+			# On the bench: any row outside the preferred zone, so there is no zone bonus.
+			cell = Vector2i(0, BattleSim.BOARD_HEIGHT - 1 if hero.data.unit.preferred_zone == UnitData.Zone.FRONT else BattleSim.PLAYER_FIRST_ROW)
+		entries.append({"card": hero, "cell": cell})
+	var sim := BattleSim.new(rules, hp, max_hp, entries, EncounterData.new(), total_floor() if hero.is_you else 1, bonuses(), 1, act, you)
+	return sim.commander if hero.is_you else sim.units[0]
 
 
 ## A spell was cast. Returns true if it used its last charge and left the deck.
@@ -759,6 +846,8 @@ func refill_spells() -> int:
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
+	if data.kind == CardData.Kind.HERO:
+		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
 	reserve.erase(data)
 	changed.emit()
 	return text
@@ -793,22 +882,152 @@ func upgrade_spell(data: CardData) -> String:
 	return "%s reached level %d%s" % [data.display_name, copies[0].level, " (all %d copies)!" % copies.size() if copies.size() > 1 else "!"]
 
 
-func _add_or_merge(data: CardData) -> String:
+func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> String:
+	if data.kind == CardData.Kind.HERO and origin == CardInstance.Origin.NONE:
+		origin = offered_origin(data)
 	if data.merges():
-		var existing := find_instance(data)
+		var existing := _matching_hero(data, origin) if data.kind == CardData.Kind.HERO else find_instance(data)
 		if existing != null:
-			if existing.level >= rules.max_level:
+			# A fused skill levels the half that matches.
+			var is_part := existing.data != data
+			var level := existing.part_level if is_part else existing.level
+			if level >= rules.max_level:
 				return "%s is already max level." % data.display_name
-			existing.level += 1
+			if is_part:
+				existing.part_level += 1
+			else:
+				existing.level += 1
 			_queue_level_up(existing)
-			return "%s reached level %d!" % [data.display_name, existing.level]
-	deck.append(CardInstance.new(data))
+			return "%s reached level %d!" % [data.display_name, level + 1]
+	var card := CardInstance.new(data)
+	card.origin = origin
+	deck.append(card)
 	match data.kind:
 		CardData.Kind.HERO:
 			return "%s joins your bench." % data.display_name
 		CardData.Kind.ITEM, CardData.Kind.SKILL:
 			return "%s is in your bag." % data.display_name
 	return "%s added to your deck." % data.display_name
+
+
+# ---------------------------------------------------------------- origins and merging
+
+## Nature or Mech: fixed per hero. Heroes without a type roll it, the same until you acquire them.
+func offered_origin(data: CardData) -> CardInstance.Origin:
+	if data.kind != CardData.Kind.HERO:
+		return CardInstance.Origin.NONE
+	match data.unit.hero_type:
+		UnitData.HeroType.NATURE:
+			return CardInstance.Origin.NATURE
+		UnitData.HeroType.MECH:
+			return CardInstance.Origin.MECH
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash("%d:%s:%d" % [seed_value, data.id, int(_acquired_heroes.get(data.id, 0))])
+	return CardInstance.Origin.NATURE if roll.randi_range(0, 1) == 0 else CardInstance.Origin.MECH
+
+
+## The hero a copy of this origin levels up: the same origin first, then a hybrid with this
+## hero as main. Prefers one below the maximum level. Null if the copy is a new hero.
+func _matching_hero(data: CardData, origin: CardInstance.Origin) -> CardInstance:
+	var same: Array[CardInstance] = []
+	var hybrids: Array[CardInstance] = []
+	for card in deck:
+		if card.data != data:
+			continue
+		if card.origin == origin or card.origin == CardInstance.Origin.NONE:
+			same.append(card)
+		elif card.origin == CardInstance.Origin.HYBRID:
+			hybrids.append(card)
+	var found := same + hybrids
+	for card in found:
+		if card.level < rules.max_level:
+			return card
+	return found[0] if not found.is_empty() else null
+
+
+## Two different hero instances, one Nature and one Mech.
+func can_merge_heroes(keep: CardInstance, other: CardInstance) -> bool:
+	if keep == other or keep.is_you or other.is_you:
+		return false
+	if keep.data.kind != CardData.Kind.HERO or other.data.kind != CardData.Kind.HERO:
+		return false
+	var origins := [keep.origin, other.origin]
+	return origins.has(CardInstance.Origin.NATURE) and origins.has(CardInstance.Origin.MECH)
+
+
+## `keep` becomes the hybrid and keeps its gear and wound; `other` leaves the run.
+## A kept hero from the bench takes over the other's place on the board.
+func merge_heroes(keep: CardInstance, other: CardInstance) -> String:
+	if not can_merge_heroes(keep, other):
+		return "These heroes can't be merged."
+	var highest := maxi(keep.level, other.level)
+	_blend(keep, other)
+	_move_level_ups(other, keep)
+	if keep.level > highest:
+		_queue_level_up(keep)
+	var spot := hero_cell(other) if is_on_board(other) and not is_on_board(keep) else Vector2i(-1, -1)
+	remove_card(other) # Its gear goes back to the bag, unlocked.
+	if spot != Vector2i(-1, -1):
+		place_hero(keep, spot)
+	return "%s and %s merged into a %s hero!" % [keep.data.display_name, other.data.display_name, keep.origin_name()]
+
+
+## Two different skills in the bag, neither fused yet.
+func can_fuse_skills(a: CardInstance, b: CardInstance) -> bool:
+	if a == b or a.is_you or b.is_you:
+		return false
+	for skill: CardInstance in [a, b]:
+		if skill.data.kind != CardData.Kind.SKILL or skill.part != null or not deck.has(skill) or holder_of(skill) != null:
+			return false
+	return true
+
+
+## `a` does the work of both skills in one slot; `b` leaves the run.
+func fuse_skills(a: CardInstance, b: CardInstance) -> String:
+	if not can_fuse_skills(a, b):
+		return "These skills can't be fused."
+	var highest := maxi(a.level, b.level)
+	_blend(a, b)
+	_move_level_ups(b, a)
+	if a.level > highest:
+		_queue_level_up(a)
+	remove_card(b)
+	return "%s and %s fused into %s!" % [a.data.display_name, b.data.display_name, a.get_display_name()]
+
+
+## A throwaway copy showing the result of a merge or fusion, or null. Changes nothing.
+func merge_preview(keep: CardInstance, other: CardInstance) -> CardInstance:
+	if not can_merge_heroes(keep, other) and not can_fuse_skills(keep, other):
+		return null
+	var copy := CardInstance.new(keep.data, keep.level)
+	copy.origin = keep.origin
+	copy.items = keep.items.duplicate()
+	copy.perks = keep.perks.duplicate()
+	copy.wound = keep.wound
+	copy.skill_picks = keep.skill_picks.duplicate()
+	_blend(copy, other)
+	return copy
+
+
+func _blend(keep: CardInstance, other: CardInstance) -> void:
+	keep.part = other.data
+	keep.part_level = other.level
+	keep.perks.append_array(other.perks)
+	# One above the highest of the two, so the result is always at least level 2.
+	keep.level = mini(maxi(keep.level, other.level) + 1, rules.max_level)
+	if keep.data.kind == CardData.Kind.HERO:
+		keep.origin = CardInstance.Origin.HYBRID
+		for level: String in other.skill_picks:
+			keep.skill_picks[level + "p"] = other.skill_picks[level]
+	else:
+		keep.part_level = keep.level # Both halves of a fused skill get the new level.
+
+
+## Perks still to be picked for a merged-away card go to the card that stays.
+func _move_level_ups(from: CardInstance, to: CardInstance) -> void:
+	for entry in pending_level_ups:
+		if entry["card"] == from:
+			entry["card"] = to
 
 
 # ---------------------------------------------------------------- level-up perks
@@ -870,10 +1089,16 @@ func perk_bonus(field: StringName) -> int:
 	return total
 
 
-## The first copy you own, deck before spent, or null.
+## The card a new copy would level up, or null. Heroes: by the offered origin. Otherwise
+## the first copy you own, deck before spent, or a fused skill holding it.
 func find_instance(data: CardData) -> CardInstance:
+	if data.kind == CardData.Kind.HERO:
+		return _matching_hero(data, offered_origin(data))
 	for card in deck + spent:
 		if card.data == data:
+			return card
+	for card in deck:
+		if card.part == data and data.kind == CardData.Kind.SKILL:
 			return card
 	return null
 
@@ -881,7 +1106,9 @@ func find_instance(data: CardData) -> CardInstance:
 ## Level you would get by taking this card now (1 = new card).
 func level_after_acquire(data: CardData) -> int:
 	var existing := find_instance(data) if data.merges() or data.is_castable() else null
-	return existing.level + 1 if existing != null else 1
+	if existing == null:
+		return 1
+	return (existing.level if existing.data == data else existing.part_level) + 1
 
 
 func can_acquire(data: CardData) -> bool:
@@ -903,6 +1130,7 @@ func apply_elite_curse() -> String:
 		deck.append(CardInstance.new(picked))
 		return "The elite cursed your deck: %s (%s)" % [picked.display_name, picked.build_description()]
 	afflictions.append(picked)
+	_update_you_slots()
 	return "The elite cursed you: %s (%s)" % [picked.display_name, picked.build_description()]
 
 
@@ -914,6 +1142,7 @@ func curse_cards_in_deck() -> Array[CardInstance]:
 
 func cleanse_affliction(affliction: RelicData) -> void:
 	afflictions.erase(affliction)
+	_update_you_slots()
 	changed.emit()
 
 
@@ -921,6 +1150,7 @@ func cleanse_affliction(affliction: RelicData) -> void:
 func purify() -> int:
 	var count := afflictions.size()
 	afflictions.clear()
+	_update_you_slots()
 	for card in curse_cards_in_deck():
 		deck.erase(card)
 		count += 1
@@ -935,17 +1165,32 @@ func has_curses() -> bool:
 func remove_card(card: CardInstance) -> void:
 	if is_on_board(card):
 		board.erase(hero_cell(card))
-	for hero in heroes():
-		hero.items.erase(card)
+	for item in card.items:
+		item.locked = false
+	card.items.clear()
+	for holder in _holders():
+		holder.items.erase(card)
+	card.locked = false
 	deck.erase(card)
 	changed.emit()
 
 
+## Random unlocked cards. With 40 heroes in the pool a hero is a fixed share of the offers,
+## and often one you already have, so levelling up stays possible.
 func random_cards(count: int) -> Array[CardData]:
 	var pool := CardDB.reward_pool().filter(can_acquire)
+	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
 	var picked: Array[CardData] = []
 	while picked.size() < count and not pool.is_empty():
-		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		var hero := rng.randf() < rules.hero_offer_share
+		var group := pool.filter(func(c: CardData) -> bool: return (c.kind == CardData.Kind.HERO) == hero)
+		if hero and rng.randf() < rules.known_hero_share and group.any(known):
+			group = group.filter(known)
+		if group.is_empty():
+			group = pool
+		var card: CardData = group[rng.randi_range(0, group.size() - 1)]
+		pool.erase(card)
+		picked.append(card)
 	return picked
 
 
@@ -981,6 +1226,7 @@ func random_relics(count: int) -> Array[RelicData]:
 
 func add_relic(relic: RelicData) -> void:
 	relics.append(relic)
+	_update_you_slots()
 	changed.emit()
 
 
@@ -990,6 +1236,32 @@ func spend_gold(amount: int) -> bool:
 	gold -= amount
 	changed.emit()
 	return true
+
+
+## What this campfire offers: &"rest" plus a few random options that are useful now
+## (&"remove", &"study", &"meditate", &"purify", &"free_gems"). Fixed per node.
+func rest_options() -> Array[StringName]:
+	var key := Vector2i(act, current_node)
+	if key == _rest_key:
+		return _rest_options.duplicate()
+	var eligible: Array[StringName] = []
+	if not deck.is_empty():
+		eligible.append(&"remove")
+	if not upgradable_spells().is_empty():
+		eligible.append(&"study")
+	if can_refill_spells():
+		eligible.append(&"meditate")
+	if has_curses():
+		eligible.append(&"purify")
+	if has_locked_gear():
+		eligible.append(&"free_gems")
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash("%d:%d:%d" % [seed_value, act, current_node])
+	_rest_key = key
+	_rest_options = [&"rest"]
+	while _rest_options.size() <= rules.rest_extra_options and not eligible.is_empty():
+		_rest_options.append(eligible.pop_at(roll.randi_range(0, eligible.size() - 1)))
+	return _rest_options.duplicate()
 
 
 ## Campfire rest: heals you and fully heals every hero.
@@ -1024,6 +1296,7 @@ func well_bless(relic: RelicData) -> bool:
 	if not spend_gold(rules.well_blessing_price):
 		return false
 	blessings.append({"relic": relic, "fights": rules.well_blessing_fights})
+	_update_you_slots()
 	changed.emit()
 	return true
 
@@ -1052,16 +1325,20 @@ func summary() -> Dictionary:
 		return {"active": false}
 	var cards: PackedStringArray = []
 	for card in deck:
-		cards.append(card.get_display_name() + (" (%d uses)" % card.uses_left if card.uses_left >= 0 else ""))
+		cards.append(_summary_name(card) + (" (%d uses)" % card.uses_left if card.uses_left >= 0 else ""))
 	var board_text: PackedStringArray = []
 	for cell in board:
 		var gear: PackedStringArray = []
 		for item: CardInstance in board[cell].items:
-			gear.append(item.get_display_name())
-		board_text.append("%s@%d,%d%s" % [board[cell].get_display_name(), cell.x, cell.y, " [%s]" % ", ".join(gear) if not gear.is_empty() else ""])
+			gear.append(_summary_name(item))
+		board_text.append("%s@%d,%d%s" % [_summary_name(board[cell]), cell.x, cell.y, " [%s]" % ", ".join(gear) if not gear.is_empty() else ""])
 	var relic_names: PackedStringArray = []
 	for relic in relics:
 		relic_names.append(relic.display_name)
+	var you_gear: PackedStringArray = []
+	if you != null:
+		for item in you.items:
+			you_gear.append(_summary_name(item))
 	var encounter := current_encounter()
 	return {
 		"active": active,
@@ -1076,7 +1353,18 @@ func summary() -> Dictionary:
 		"encounter": String(encounter.id) if encounter else "",
 		"deck": cards,
 		"board": board_text,
+		"you": you_gear,
 		"relics": relic_names,
 		"afflictions": afflictions.map(func(a: RelicData) -> String: return a.display_name),
 		"seed": seed_value,
 	}
+
+
+## Card name with its origin and merged-in part, for summary().
+func _summary_name(card: CardInstance) -> String:
+	var info: PackedStringArray = []
+	if card.origin != CardInstance.Origin.NONE:
+		info.append(card.origin_name())
+	if card.part != null:
+		info.append("with %s Lv%d" % [card.part.display_name, card.part_level])
+	return card.get_display_name() + (" {%s}" % ", ".join(info) if not info.is_empty() else "")

@@ -18,6 +18,8 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 
 
 func describe(level: int) -> String:
+	if status == BattleUnit.Status.STUN:
+		return "Stun for %d second%s" % [get_stacks(level), "" if get_stacks(level) == 1 else "s"]
 	var status_name: String = BattleUnit.STATUS_NAMES[status]
 	if target == Target.SELF:
 		return "Gain %d %s" % [get_stacks(level), status_name]

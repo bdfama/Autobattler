@@ -43,6 +43,7 @@ func _ready() -> void:
 	side.add_child(UiKit.button("Team and skills", func() -> void: add_child(TeamScreen.new()), 200))
 	side.add_child(UiKit.button("View deck", func() -> void:
 		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck")), 200))
+	side.add_child(UiKit.button("Elements", func() -> void: ElementsHelp.open(self), 200))
 	side.add_child(UiKit.button("Give up run", func() -> void:
 		RunState.end_run(false)
 		EventBus.go_to("result"), 200))

@@ -1,14 +1,31 @@
 [gd_resource type="Resource" script_class="RelicData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_1aixm"]
-[ext_resource type="Script" path="res://scripts/data/relics/draw_bonus_relic_effect.gd" id="2_01psy"]
-[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_vk4lv"]
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
+[ext_resource type="Script" path="res://scripts/data/relics/draw_bonus_relic_effect.gd" id="2_drawx"]
+[ext_resource type="Script" path="res://scripts/data/effects/draw_cards_effect.gd" id="3_drawx"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="4_effec"]
+[ext_resource type="Script" path="res://scripts/data/relics/trigger_relic_effect.gd" id="5_trigg"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="6_relic"]
+[ext_resource type="Texture2D" path="res://art/relics/lucky_charm.png" id="art"]
 
-[sub_resource type="Resource" id="Resource_gnmf7"]
-script = ExtResource("2_01psy")
+[sub_resource type="Resource" id="Relic_1"]
+script = ExtResource("2_drawx")
+
+[sub_resource type="Resource" id="Effect_2"]
+script = ExtResource("3_drawx")
+target = 3
+amount = 1
+per_level = 0
+
+[sub_resource type="Resource" id="Relic_3"]
+script = ExtResource("5_trigg")
+trigger = 5
+effects = Array[ExtResource("4_effec")]([SubResource("Effect_2")])
 
 [resource]
-script = ExtResource("3_vk4lv")
+script = ExtResource("6_relic")
 id = &"lucky_charm"
 display_name = "Lucky Charm"
-effects = Array[ExtResource("1_1aixm")]([SubResource("Resource_gnmf7")])
+art = ExtResource("art")
+rarity = 0
+effects = Array[ExtResource("1_relic")]([SubResource("Relic_1"), SubResource("Relic_3")])

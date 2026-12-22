@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/warrior.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"thornmaw"
+display_name = "Thornmaw"
+element = 2
+hero_class = ExtResource("2_class")
+hero_type = 1
+theme = "thorn beast fighter"
+skill_names = PackedStringArray("Briar Shot I", "Root Snare I", "Seed Volley I", "Vine Lash II", "Bloom Guard II", "Spore Burst II", "Verdant Surge III", "Rootbind Nova III", "Primal Harvest III", "Grove Awakening III", "Worldroot Strike III", "Living Canopy IV", "Briar Shot IV", "Root Snare IV", "Seed Volley IV", "Vine Lash IV")
+skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
+skill_buffs = Array[int]([0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0])

@@ -13,11 +13,14 @@ func _ready() -> void:
 	add_child(shade)
 	var column := UiKit.centered_column(self, 14)
 	column.add_child(UiKit.title("Your team"))
-	var help := UiKit.label("Click a skill, then click a hero or slot. Right click a slot to empty it.", 15, UiKit.MUTED)
+	var how := "Click a skill, then a hero, you or a slot. Right click a slot to empty it.\nMerge: put a Nature hero on a Mech one, or a bag skill on a bag skill."
+	var help := UiKit.label(how, 15, UiKit.MUTED)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(help)
 	var team := TeamPanel.new()
 	team.placing = false
+	team.popup_host = self
+	team.notice.connect(func(text: String) -> void: help.text = how.get_slice("\n", 0) + "\n" + text)
 	column.add_child(team)
 	if not RunState.heroes().is_empty():
 		team.select(RunState.heroes()[0])

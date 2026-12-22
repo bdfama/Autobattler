@@ -29,17 +29,23 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 	piece = p_piece
 	custom_minimum_size = SIZE
 	size = SIZE
-	_picture = make_picture(piece.data if piece != null else null, PICTURE)
+	var you := piece != null and piece.is_you
+	_picture = make_you_picture(PICTURE) if you else make_picture(piece.data if piece != null else null, PICTURE)
 	_picture.position = Vector2((SIZE.x - PICTURE) / 2.0, 2)
 	add_child(_picture)
-	if piece != null:
+	if piece != null and not you:
+		_add_marks()
 		if piece.level > 1:
 			_corner_label("Lv%d" % piece.level, Vector2(4, -2), UiKit.SAND)
 		if cost > 0:
 			_corner_label(str(cost), Vector2(SIZE.x - 14, -2), Color("ffe08a"))
 		if piece.wound > 0.0:
 			_add_hp_bar()
-	var text := caption if piece == null else piece.data.display_name
+	var text := caption
+	if you:
+		text = "You"
+	elif piece != null:
+		text = piece.base_name()
 	var name_label := UiKit.label(text, 11, UiKit.MUTED if piece == null else UiKit.INK)
 	name_label.clip_text = true # Before the size, or the full text sets the minimum width.
 	name_label.position = Vector2(1, PICTURE + 4)
@@ -97,6 +103,46 @@ static func make_picture(data: CardData, side: float) -> Panel:
 	return panel
 
 
+## Placeholder picture for the player.
+static func make_you_picture(side: float) -> Panel:
+	var panel := Panel.new()
+	panel.size = Vector2(side, side)
+	panel.custom_minimum_size = panel.size
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(int(side / 2.0))
+	style.bg_color = UiKit.SAND.darkened(0.5)
+	style.border_color = UiKit.SAND
+	style.set_border_width_all(maxi(int(side / 24.0), 1))
+	panel.add_theme_stylebox_override("panel", style)
+	var text := UiKit.label("YOU", int(side * 0.3), UiKit.INK)
+	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(text)
+	return panel
+
+
+## Origin badge (heroes), the second half of a fused skill and the lock of stuck gear.
+func _add_marks() -> void:
+	var left := (SIZE.x - PICTURE) / 2.0
+	if piece.data.kind == CardData.Kind.HERO and piece.origin != CardInstance.Origin.NONE:
+		var badge := UiKit.origin_badge(piece.origin)
+		badge.position = Vector2(SIZE.x - badge.size.x - 2, PICTURE - 11)
+		add_child(badge)
+		tooltip_text = piece.origin_name()
+	if piece.part != null and piece.data.kind == CardData.Kind.SKILL:
+		var second := make_picture(piece.part, PICTURE * 0.55)
+		second.position = Vector2(left + PICTURE - second.size.x + 8, PICTURE - second.size.y + 4)
+		add_child(second)
+	if piece.locked:
+		var lock := UiKit.lock_mark()
+		lock.position = Vector2(left - 6, PICTURE - 14)
+		add_child(lock)
+		tooltip_text = UiKit.LOCK_REASON
+
+
 static func picture_texture(data: CardData) -> Texture2D:
 	if data.art != null:
 		return data.art
@@ -136,7 +182,7 @@ func _add_hp_bar() -> void:
 func _hover_on() -> void:
 	_hovered = true
 	_picture.modulate = Color(1.25, 1.25, 1.25)
-	if piece == null or piece.data.kind == CardData.Kind.HERO:
+	if piece == null or piece.is_you or piece.data.kind == CardData.Kind.HERO:
 		return # Clicking a hero fills the HeroPanel, a big text would only cover it.
 	await get_tree().create_timer(HOVER_DELAY).timeout
 	if is_instance_valid(self) and _hovered and is_inside_tree():
@@ -177,7 +223,7 @@ func _notification(what: int) -> void:
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if not draggable or piece == null:
+	if not draggable or piece == null or piece.is_you:
 		return null
 	var preview := Control.new()
 	var picture := make_picture(piece.data, PICTURE)

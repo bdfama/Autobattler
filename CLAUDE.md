@@ -18,7 +18,7 @@ Area agents in `.claude/agents/` (battle, run, ui, content) each work in one are
 thread per feature, over one long conversation: long context is what costs the most tokens.
 
 ## Stack and folders
-- Art: Aseprite pixel art exported to `art/` (cards 96x144 template, 4 elements: Water, Nature, Fire, Shadow). Code threads ignore Aseprite and its MCP.
+- Art: Aseprite pixel art exported to `art/` (cards 96x144 template, 5 elements: Water, Nature, Fire, Shadow, Light). Code threads ignore Aseprite and its MCP.
 - `data/` content resources, `scripts/` (autoload, data, battle, screens, ui, dev, leaderboard), `scenes/`, `tests/`, `feedback/` (DevChat inbox, git-ignored), `addons/`.
 - Autoloads: `EventBus` (`go_to("map")`), `SaveManager`, `CardDB` (content + `rules`), `RunState`, `DevChat`.
 

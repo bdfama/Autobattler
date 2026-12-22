@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/warrior.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"titan_relay"
+display_name = "Titan Relay"
+element = 2
+hero_class = ExtResource("2_class")
+hero_type = 2
+theme = "heavy rooted chassis"
+skill_names = PackedStringArray("Ancient Bloom I", "Verdant Surge I", "Rootbind Nova I", "Primal Harvest II", "Grove Awakening II", "Worldroot Strike II", "Vine Lash III", "Bloom Guard III", "Spore Burst III", "Thorn Barrage III", "Wildgrowth III", "Canopy Pulse IV", "Ancient Bloom IV", "Verdant Surge IV", "Rootbind Nova IV", "Primal Harvest IV")
+skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
+skill_buffs = Array[int]([0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0])

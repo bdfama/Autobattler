@@ -37,4 +37,3 @@ ability_mana = 40
 ability_effects = Array[ExtResource("1_mm7ln")]([SubResource("Resource_31h12"), SubResource("Resource_ss7m0")])
 armor = 20
 magic_resist = 20
-nature_resist = -25

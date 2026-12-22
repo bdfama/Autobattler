@@ -151,6 +151,7 @@ func steam_burst(at: Vector2) -> void:
 # ---------------------------------------------------------------- skills and combos
 
 const NATURE_GLOW := Color(0.45, 0.85, 0.3)
+const LIGHT_GLOW := Color(1.0, 0.85, 0.4)
 const SHADOW_GLOW := Color(0.65, 0.3, 1.0)
 
 ## Plays an equipped skill (fx = element name) or a combo (fx = SkillComboData.Fx name)
@@ -170,6 +171,27 @@ func skill(fx: String, from: Vector2, points: Array[Vector2], combo: bool) -> vo
 		"shadow":
 			for p in points:
 				_bolt(from, p, SHADOW_GLOW, func() -> void: _flash(p, SHADOW_GLOW, 1.6, 0.4))
+		"light":
+			for p in points:
+				_holy_light(p, 1.0)
+		"solar":
+			for p in points:
+				explosion(p, 0.7)
+				_holy_light(p, 1.4)
+		"prism":
+			for p in points:
+				splash(p, 0.7)
+				_holy_light(p, 1.0)
+		"dawn":
+			for p in points:
+				_leaves(p)
+				_holy_light(p, 1.0)
+		"eclipse":
+			for p in points:
+				_bolt(from, p, SHADOW_GLOW, func() -> void:
+					_holy_light(p, 1.6)
+					_flash(p, SHADOW_GLOW, 2.6, 0.8)
+					shake(12.0, 0.4))
 		"magma":
 			for p in points:
 				_combo_sprite("magma", p, 1.6, FIRE_GLOW)
@@ -259,6 +281,22 @@ func _rock_burst(at: Vector2, size: float) -> void:
 	var dust := _smoke(at + Vector2(0, 12))
 	dust.color_ramp = _ramp([Color(0.6, 0.5, 0.35, 0.0), Color(0.55, 0.45, 0.3, 0.6), Color(0.4, 0.35, 0.25, 0.0)])
 	dust.emitting = true
+
+
+## Light: golden sparks raining down in a flash.
+func _holy_light(at: Vector2, size: float) -> void:
+	var sparks := _embers(self, int(28 * size), 0.8, true)
+	sparks.position = at + Vector2(0, -50)
+	sparks.color_ramp = _ramp([Color(1.0, 1.0, 0.9, 1.0), Color(1.0, 0.85, 0.4, 0.9), Color(0.9, 0.6, 0.2, 0.0)])
+	sparks.direction = Vector2.DOWN
+	sparks.spread = 12.0
+	sparks.gravity = Vector2(0, 160)
+	sparks.initial_velocity_min = 80.0
+	sparks.initial_velocity_max = 220.0
+	sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	sparks.emission_sphere_radius = 14.0
+	sparks.emitting = true
+	_flash(at, LIGHT_GLOW, 1.5 * size, 0.5)
 
 
 ## Nature: glowing green motes rising around a healed hero.

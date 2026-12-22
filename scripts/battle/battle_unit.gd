@@ -9,9 +9,11 @@ enum Status {
 	STRENGTH, ## +1 damage per stack on every hit. Lasts the whole fight.
 	WEAK, ## Deal 25% less damage. -1 stack every second.
 	THORNS, ## When hit, deal damage equal to stacks back to the attacker.
-	SILENCE, ## Gains no mana. -1 stack every second.
-	DISARM, ## Items do nothing (no item attack, no item on-hit). -1 stack every second.
+	SILENCE, ## Gains no mana; units without a mana bar lose rules.silence_attack_loss. -1 stack every second.
+	DISARM, ## Items do nothing; units without items lose rules.disarm_attack_loss. -1 stack every second.
 	STUN, ## Cannot move, attack or gain mana. Timed in ticks (stun_ticks); stacks = seconds rounded up.
+	ROOT, ## Cannot walk and attacks a third slower. -1 stack every second.
+	SHOCK, ## Takes rules.shock_factor damage. -1 stack every second.
 }
 
 const STATUS_NAMES := {
@@ -24,6 +26,8 @@ const STATUS_NAMES := {
 	Status.SILENCE: "Silence",
 	Status.DISARM: "Disarm",
 	Status.STUN: "Stun",
+	Status.ROOT: "Root",
+	Status.SHOCK: "Shock",
 }
 
 var id: String
@@ -75,6 +79,28 @@ var stats: Dictionary = {"damage": 0, "taken": 0, "healing": 0, "blocked": 0, "s
 ## Status -> id of the unit that applied it last (ids, so units hold no reference cycles).
 var status_sources: Dictionary = {}
 
+## Element mark left by player-side damage: a CardData.Element value, 0 (NEUTRAL) = none.
+var mark: int = 0
+var mark_ready_tick: int = 0 ## No new mark before this tick (after a reaction).
+## Hybrid heroes: the merged-in hero's on-hit effects and ability.
+var part_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
+var part_ability: Dictionary = {} ## {"name": String, "effects": Array[Effect], "level": int, "element": int}
+
+## Class heroes: skills cast one after the other, one per full mana bar:
+## [{"unit": UnitData, "index": int, "level": int, "power": float}] (power 0 = live from stats).
+var hero_skills: Array[Dictionary] = []
+var next_skill: int = 0
+var base_power: float = 0.0 ## Own skill power when the fight started, to scale the part's.
+var part_power: float = 0.0 ## Skill power of the merged-in hero.
+var merge_bonus: float = 0.0
+var mana_regen: float = 0.0 ## Per second.
+var hp_regen: float = 0.0 ## Percent of max HP per second.
+var mana_pool: float = 0.0
+var regen_pool: float = 0.0
+## Timed stat changes: [{"stat": HeroSkill.Buff, "amount": int, "until": int (tick)}]
+var buffs: Array[Dictionary] = []
+var attacks_made: int = 0 ## Basic attacks this fight.
+var was_below_half: bool = false ## "First time below half HP" relics are used up.
 var attack_cooldown: int = 0
 var move_cooldown: int = 0
 var target: BattleUnit
@@ -94,6 +120,33 @@ func change_status(status: Status, amount: int) -> void:
 		statuses.erase(status)
 	else:
 		statuses[status] = value
+
+
+## Adds (or with a negative amount removes) one of the HeroSkill.Buff stats.
+func change_stat(stat: HeroSkill.Buff, amount: int) -> void:
+	match stat:
+		HeroSkill.Buff.MAGIC:
+			magic_power += amount
+		HeroSkill.Buff.MAGIC_RESIST:
+			magic_resist += amount
+		HeroSkill.Buff.STRENGTH:
+			attack += amount
+		HeroSkill.Buff.ARMOR:
+			armor += amount
+		HeroSkill.Buff.CRIT:
+			crit_chance += amount
+		HeroSkill.Buff.ELEMENT_RESIST:
+			for value in range(CardData.Element.WATER, CardData.Element.size()):
+				resists[value] = resists.get(value, 0) + amount
+
+
+## The merged-in and own skill power right now.
+func skill_power(of_part: bool) -> float:
+	var own := data.hero_class.skill_power(attack, mini(crit_chance, 75), magic_power, armor, max_hp, level) if data.hero_class != null else 0.0
+	if part_power <= 0.0:
+		return own
+	var growth := own / base_power if base_power > 0.0 else 1.0
+	return part_power * growth if of_part else own
 
 
 func status_text() -> String:

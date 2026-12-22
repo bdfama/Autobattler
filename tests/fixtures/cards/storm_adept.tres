@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_hxopm"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_y3mw2"]
+[ext_resource type="Resource" path="res://tests/fixtures/units/storm_adept.tres" id="3_s884p"]
+
+[resource]
+script = ExtResource("2_y3mw2")
+id = &"storm_adept"
+display_name = "Storm Adept"
+kind = 0
+element = 1
+cost = 2
+unit = ExtResource("3_s884p")
