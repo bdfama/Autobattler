@@ -945,6 +945,7 @@ func can_merge_heroes(keep: CardInstance, other: CardInstance) -> bool:
 
 
 ## `keep` becomes the hybrid and keeps its gear and wound; `other` leaves the run.
+## A kept hero from the bench takes over the other's place on the board.
 func merge_heroes(keep: CardInstance, other: CardInstance) -> String:
 	if not can_merge_heroes(keep, other):
 		return "These heroes can't be merged."
@@ -953,7 +954,10 @@ func merge_heroes(keep: CardInstance, other: CardInstance) -> String:
 	_move_level_ups(other, keep)
 	if keep.level > highest:
 		_queue_level_up(keep)
+	var spot := hero_cell(other) if is_on_board(other) and not is_on_board(keep) else Vector2i(-1, -1)
 	remove_card(other) # Its gear goes back to the bag, unlocked.
+	if spot != Vector2i(-1, -1):
+		place_hero(keep, spot)
 	return "%s and %s merged into a %s hero!" % [keep.data.display_name, other.data.display_name, keep.origin_name()]
 
 

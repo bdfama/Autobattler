@@ -202,11 +202,43 @@ func _is_merge_drop(cell: Vector2i, card: CardInstance) -> bool:
 		and RunState.board[cell] != card and not RunState.is_on_board(card)
 
 
-## Heroes may have been merged: refund the energy of those that are gone.
+## A board hero dragged onto another one it can merge with.
+func _is_board_merge(from: Vector2i, to: Vector2i) -> bool:
+	return RunState.board.has(from) and RunState.board.has(to) \
+		and RunState.can_merge_heroes(RunState.board[to], RunState.board[from])
+
+
+## While a board hero is dragged, lights up the heroes it can merge with.
+func _notification(what: int) -> void:
+	if _board == null or phase != Phase.PREP:
+		return
+	if what == NOTIFICATION_DRAG_BEGIN:
+		var data: Variant = get_viewport().gui_get_drag_data()
+		if not data is Dictionary or not data.has("hero_cell"):
+			return
+		var cells: Array[Vector2i] = []
+		for cell: Vector2i in RunState.board:
+			if _is_board_merge(data["hero_cell"], cell):
+				cells.append(cell)
+		_board.highlight_cells(cells)
+	elif what == NOTIFICATION_DRAG_END and _team.held == null:
+		_board.highlight_cells([] as Array[Vector2i])
+
+
+## Heroes may have been merged: refund the energy of those that are gone, unless the
+## merged hero came from the bench and took over the paid place.
 func _on_team_changed() -> void:
+	var arrived: CardInstance = null
+	for hero: CardInstance in RunState.board.values():
+		if not _free_heroes.has(hero):
+			arrived = hero
+			_free_heroes.append(hero)
 	for hero: CardInstance in _paid.keys():
 		if not RunState.deck.has(hero):
-			energy += _paid[hero]
+			if arrived != null:
+				_paid[arrived] = _paid[hero]
+			else:
+				energy += _paid[hero]
 			_paid.erase(hero)
 	_free_heroes = _free_heroes.filter(func(h: CardInstance) -> bool: return RunState.deck.has(h))
 	_show_prep_board()
@@ -215,8 +247,12 @@ func _on_team_changed() -> void:
 
 func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 	if data.has("hero_cell"):
-		_team.selected = RunState.board.get(data["hero_cell"])
-		RunState.move_hero(data["hero_cell"], cell)
+		var from: Vector2i = data["hero_cell"]
+		if _is_board_merge(from, cell):
+			_team.request_merge(RunState.board[cell], RunState.board[from], _swap_heroes.bind(from, cell))
+			return
+		_swap_heroes(from, cell)
+		return
 	else:
 		var card: CardInstance = data["card"]
 		if _is_merge_drop(cell, card):
@@ -233,6 +269,13 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 				_paid[card] = cost
 			_team.selected = card
 			_team.put_down()
+	_refresh_team()
+
+
+## Moves a board hero to another cell; a hero that stands there takes its place.
+func _swap_heroes(from: Vector2i, to: Vector2i) -> void:
+	_team.selected = RunState.board.get(from)
+	RunState.move_hero(from, to)
 	_refresh_team()
 
 
@@ -302,7 +345,7 @@ func _update_hint() -> void:
 	elif phase == Phase.DONE:
 		_hint.text = ""
 	elif _team.held == null:
-		_hint.text = "Place heroes; cards are for during the fight. Merge: hero on hero, or skill on skill."
+		_hint.text = "Place heroes; cards are for during the fight. Merge: drag a hero (also on the board) or skill onto another."
 	elif _team.held.data.is_gear():
 		_hint.text = "Click a hero, You or a slot. Skill on skill: fuse (right click: cancel)."
 	elif _hero_cost(_team.held) > energy:

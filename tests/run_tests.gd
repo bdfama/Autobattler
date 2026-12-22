@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_test_hit_count_passives()
 	_test_you_and_gem_lock()
 	_test_origins_and_merging()
+	_test_merge_takes_board_spot()
 	_test_skill_fusing()
 	_test_campfire_rotation()
 	_test_every_encounter_ends()
@@ -850,7 +851,8 @@ func _test_origins_and_merging() -> void:
 		"the kept hero becomes a hybrid, one level above the highest")
 	check(run.has_pending_level_up(), "merging gives a perk pick")
 	run.pending_level_ups.clear()
-	check(keep.perks.size() >= 1 and keep.wound == 0.3 and run.heroes() == [keep] and run.board.is_empty(), "perks add up, the other leaves")
+	check(keep.perks.size() >= 1 and keep.wound == 0.3 and run.heroes() == [keep] and run.board == {Vector2i(3, 5): keep},
+		"perks add up, the other leaves its place")
 	check(run.bag().has(sword) and not sword.locked, "the other hero's gear returns unlocked")
 	check(keep.get_description().contains("\n"), "hybrid text: " + keep.get_description())
 	check(not run.can_merge_heroes(keep, CardInstance.new(knight_data)), "a hybrid can't merge again")
@@ -859,6 +861,21 @@ func _test_origins_and_merging() -> void:
 	check(run.heroes().size() == 1 and keep.level == 2, "a copy of the main hero levels the hybrid")
 	check(run.summary().is_empty() == false, "summary runs")
 	run.deck.clear()
+	run.pending_level_ups.clear()
+
+
+func _test_merge_takes_board_spot() -> void:
+	var run := _fresh_run()
+	var bench := CardInstance.new(card("ember_knight"))
+	bench.origin = CardInstance.Origin.NATURAL
+	var placed := CardInstance.new(card("grove_warden"))
+	placed.origin = CardInstance.Origin.MECHANIC
+	run.deck.assign([bench, placed])
+	run.place_hero(placed, Vector2i(2, 6))
+	run.merge_heroes(bench, placed)
+	check(run.board == {Vector2i(2, 6): bench}, "a kept bench hero takes the board spot")
+	run.deck.clear()
+	run.board.clear()
 	run.pending_level_ups.clear()
 
 

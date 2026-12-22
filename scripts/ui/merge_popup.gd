@@ -7,6 +7,8 @@ signal confirmed(keep: CardInstance, other: CardInstance)
 
 var keep: CardInstance
 var other: CardInstance
+## Set for two heroes on the board: swaps their places instead of merging.
+var on_swap: Callable
 
 
 func setup(p_keep: CardInstance, p_other: CardInstance) -> MergePopup:
@@ -67,6 +69,10 @@ func _build() -> void:
 	buttons.add_child(UiKit.button("Merge", func() -> void:
 		queue_free()
 		confirmed.emit(keep, other), 180))
+	if on_swap.is_valid():
+		buttons.add_child(UiKit.button("Swap places", func() -> void:
+			queue_free()
+			on_swap.call(), 180))
 	buttons.add_child(UiKit.button("Cancel", queue_free, 180))
 
 

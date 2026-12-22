@@ -127,7 +127,11 @@ func refresh() -> void:
 			return _is_gear(card) or (_is_hero(card) and card != i.piece and not i.piece.is_you)
 		icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void:
 			if data.has("hero_cell"):
-				bench_requested.emit(RunState.board[data["hero_cell"]])
+				var placed: CardInstance = RunState.board[data["hero_cell"]]
+				if RunState.can_merge_heroes(i.piece, placed):
+					request_merge(i.piece, placed)
+				else:
+					bench_requested.emit(placed)
 			elif _is_hero(data["card"]):
 				request_merge(i.piece, data["card"])
 			else:
@@ -148,7 +152,8 @@ func refresh() -> void:
 
 
 ## Opens the confirm popup for merging two heroes or fusing two skills, or says why not.
-func request_merge(target: CardInstance, moved: CardInstance) -> void:
+## With `on_swap` the popup also offers to only swap places.
+func request_merge(target: CardInstance, moved: CardInstance, on_swap: Callable = Callable()) -> void:
 	put_down()
 	var heroes := _is_hero(target)
 	var possible := RunState.can_merge_heroes(target, moved) if heroes else RunState.can_fuse_skills(target, moved)
@@ -159,6 +164,7 @@ func request_merge(target: CardInstance, moved: CardInstance) -> void:
 			notice.emit("These can't be fused: a fused skill holds two skills already.")
 		return
 	var popup := MergePopup.new().setup(target, moved)
+	popup.on_swap = on_swap
 	popup.confirmed.connect(_merge)
 	(popup_host if popup_host != null else self).add_child(popup)
 
