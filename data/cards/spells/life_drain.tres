@@ -14,7 +14,7 @@ per_level = 6
 script = ExtResource("3_jca87")
 amount = 10
 per_level = 3
-target = 3
+target = 5
 
 [resource]
 script = ExtResource("4_6spmw")
@@ -22,4 +22,5 @@ id = &"life_drain"
 display_name = "Life Drain"
 element = 4
 rarity = 1
+aim_radius = 0.8
 effects = Array[ExtResource("1_g6d56")]([SubResource("Resource_jpdbb"), SubResource("Resource_hkys4")])

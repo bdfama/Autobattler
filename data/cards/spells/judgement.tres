@@ -24,4 +24,5 @@ id = &"judgement"
 display_name = "Judgement"
 element = 5
 rarity = 1
+aim_radius = 2.0
 effects = Array[ExtResource("1")]([SubResource("E0"), SubResource("E1")])
