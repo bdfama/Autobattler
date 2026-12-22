@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+[ext_resource type="Resource" path="res://data/units/heroes/razor_dronekeeper.tres" id="2_unit"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"razor_dronekeeper"
+display_name = "Razor Dronekeeper"
+kind = 0
+element = 4
+cost = 2
+unit = ExtResource("2_unit")

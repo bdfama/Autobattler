@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+[ext_resource type="Resource" path="res://data/units/heroes/rootquake.tres" id="2_unit"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"rootquake"
+display_name = "Rootquake"
+kind = 0
+element = 2
+cost = 2
+unit = ExtResource("2_unit")

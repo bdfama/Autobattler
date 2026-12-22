@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/sentinel.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"mosswarden"
+display_name = "Mosswarden"
+element = 2
+hero_class = ExtResource("2_class")
+hero_type = 1
+theme = "moss armored guardian"
+skill_names = PackedStringArray("Living Canopy I", "Briar Shot I", "Root Snare I", "Seed Volley II", "Vine Lash II", "Bloom Guard II", "Ancient Bloom III", "Verdant Surge III", "Rootbind Nova III", "Primal Harvest III", "Grove Awakening III", "Worldroot Strike IV", "Living Canopy IV", "Briar Shot IV", "Root Snare IV", "Seed Volley IV")
+skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
+skill_buffs = Array[int]([0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])

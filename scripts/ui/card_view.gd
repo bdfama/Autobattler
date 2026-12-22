@@ -146,7 +146,7 @@ func _build_piece(s: float) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, false)
 	var kind := "Passive" if card_data.is_passive() else CardData.kind_name(card_data.kind)
 	if _is_hero():
-		kind = "%d energy · %s" % [card_data.cost, UnitData.class_name_of(card_data.unit.unit_class)]
+		kind = "%d energy · %s%s" % [card_data.cost, "" if card_data.unit.hero_type == UnitData.HeroType.NONE else card_data.unit.type_name() + " ", UnitData.class_name_of(card_data.unit.unit_class)]
 	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 84) * s, Vector2(92, 8) * s), int(6.5 * s),
 		UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
 	_place_fitted(_body_text(), Rect2(Vector2(4, 95) * s, Vector2(88, 45) * s), int(8 * s), UiKit.INK,
@@ -192,8 +192,8 @@ func stat_rows() -> Array:
 	var u := card_data.unit
 	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
 	var own := CardDB.rules.own_element_resist if CardDB.rules != null else 0
-	var hp := int(round(u.max_hp * mult))
-	var attack := int(round(u.attack * mult))
+	var hp := int(round(u.hp_at(level, mult)))
+	var attack := int(round(u.attack_at(level, mult)))
 	var interval := u.attack_interval * UnitData.attack_tempo
 	if instance != null:
 		for item in instance.items:
@@ -201,18 +201,20 @@ func stat_rows() -> Array:
 			attack += item.data.bonus_attack * item.level
 			if item.data.bonus_attack_speed != 0:
 				interval *= maxf(1.0 - item.data.bonus_attack_speed * item.level / 100.0, 0.2)
+	var growth := u.hero_class if u.hero_class != null else HeroClassData.new()
+	var up := level - 1 if u.hero_class != null else 0
 	var rows: Array = [
 		["HP", str(hp), UiKit.INK],
 		["Attack", str(attack), UiKit.INK],
 		["Attack speed", "%.1fs" % interval, UiKit.INK],
 		["Range", str(u.attack_range), UiKit.INK],
-		["Crit chance", "%d%%" % u.crit_chance, UiKit.INK],
-		["Magic damage", "+%d%%" % u.magic_power, UiKit.INK],
-		["Damage resist", "%d%%" % u.armor, UiKit.INK],
-		["Magic resist", "%d%%" % u.magic_resist, UiKit.INK],
+		["Crit chance", "%d%%" % (u.crit_chance + growth.crit_growth * up), UiKit.INK],
+		["Magic damage", "+%d%%" % (u.magic_power + growth.magic_growth * up), UiKit.INK],
+		["Damage resist", "%d%%" % (u.armor + growth.armor_growth * up), UiKit.INK],
+		["Magic resist", "%d%%" % (u.magic_resist + growth.magic_resist_growth * up), UiKit.INK],
 	]
-	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW]:
-		var value := u.resist_for(element, own)
+	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+		var value := u.resist_for(element, own) + growth.resist_growth * up
 		var color := Color("7fd69c") if value > 0 else (Color("ff6b6b") if value < 0 else UiKit.INK)
 		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color])
 	return rows
@@ -330,7 +332,9 @@ func _tooltip() -> String:
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null:
 		var u := card_data.unit
 		text = "%s (%s)" % [card_data.display_name, _kind_line()]
-		if u.has_ability():
+		if u.hero_class != null:
+			text += "\n" + "\n".join(u.skill_lines(level, instance.active_skills(false) if instance != null else HeroSkill.default_picks(level)))
+		elif u.has_ability():
 			text += "\n" + u.ability_text(level)
 		for effect in u.on_hit_effects:
 			if effect != null:
@@ -365,7 +369,7 @@ func _kind_line() -> String:
 		CardData.Kind.HERO:
 			if card_data.unit == null:
 				return "Hero"
-			return "Hero · %s · %s" % [UnitData.class_name_of(card_data.unit.unit_class), UnitData.zone_name(card_data.unit.preferred_zone)]
+			return "Hero · %s%s · %s" % ["" if card_data.unit.hero_type == UnitData.HeroType.NONE else card_data.unit.type_name() + " ", UnitData.class_name_of(card_data.unit.unit_class), UnitData.zone_name(card_data.unit.preferred_zone)]
 		CardData.Kind.ITEM:
 			return "Item"
 		CardData.Kind.SKILL:
@@ -392,6 +396,8 @@ func _perk_names() -> String:
 func _base_body_text() -> String:
 	if instance != null and instance.part != null:
 		if _is_hero():
+			if card_data.unit.hero_class != null and instance.part.unit.hero_class != null:
+				return "\n".join([_skill_names(false), "+ %s:" % instance.part.display_name, _skill_names(true)])
 			return "\n".join(HeroPanel.hero_lines(instance))
 		return instance.get_description().trim_suffix(instance.perk_text())
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
@@ -399,9 +405,22 @@ func _base_body_text() -> String:
 	return card_data.build_description(_effect_level())
 
 
+func _skill_names(of_part: bool) -> String:
+	var unit := instance.part.unit if of_part else card_data.unit
+	var names: PackedStringArray = []
+	for index in instance.active_skills(of_part):
+		names.append(unit.skill_names[index])
+	return ", ".join(names)
+
+
 ## Front of a hero card: what its ability and passive do. Stats are on the back.
 func _hero_front_text() -> String:
 	var u := card_data.unit
+	if u.hero_class != null:
+		var lines: PackedStringArray = []
+		for index in (instance.active_skills(false) if instance != null else HeroSkill.default_picks(level)):
+			lines.append("%s: %s" % [u.skill_names[index], HeroSkill.describe_short(u, index, level, u.skill_power_at(level))])
+		return "\n".join(lines)
 	var parts: PackedStringArray = []
 	if u.has_ability():
 		var effects: PackedStringArray = []
@@ -424,7 +443,7 @@ func _hero_front_text() -> String:
 func _hero_stats(full: bool) -> String:
 	var u := card_data.unit
 	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
-	var text := "HP %d  ATK %d" % [int(round(u.max_hp * mult)), int(round(u.attack * mult))]
+	var text := "HP %d  ATK %d" % [int(round(u.hp_at(level, mult))), int(round(u.attack_at(level, mult)))]
 	if full:
 		text += "\nRange %d · %.1fs · %s\n%d item slot%s" % [u.attack_range, u.attack_interval * UnitData.attack_tempo,
 			UnitData.zone_name(u.preferred_zone), level, "" if level == 1 else "s"]

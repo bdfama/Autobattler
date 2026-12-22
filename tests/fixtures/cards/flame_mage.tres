@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_j6b21"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_btfw3"]
+[ext_resource type="Resource" path="res://tests/fixtures/units/flame_mage.tres" id="3_f8oph"]
+
+[resource]
+script = ExtResource("2_btfw3")
+id = &"flame_mage"
+display_name = "Flame Mage"
+kind = 0
+element = 3
+rarity = 2
+cost = 3
+unit = ExtResource("3_f8oph")
+unlocked_by_default = false
+unlock_cost_gems = 30

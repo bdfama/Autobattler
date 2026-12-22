@@ -4,7 +4,7 @@ extends Resource
 ## skill. Create one in data/combos: pick the two elements, the effects and the effect
 ## animation (fx).
 
-enum Fx { MAGMA, STEAM, BLOOM, HELLFIRE, DROWN, PLAGUE }
+enum Fx { MAGMA, STEAM, BLOOM, HELLFIRE, DROWN, PLAGUE, SOLAR, PRISM, DAWN, ECLIPSE }
 
 @export var id: StringName
 @export var display_name: String = "New Combo"

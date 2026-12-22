@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="HeroClassData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_class_data.gd" id="1_class"]
+
+[resource]
+script = ExtResource("1_class")
+id = &"ranger"
+unit_class = 2
+role = "Backline attacker; fires at targets from the rear row."
+preferred_zone = 2
+max_hp = 38
+attack = 8
+attack_interval = 1.1
+attack_range = 4
+crit_chance = 15
+magic_power = 0
+armor = 5
+magic_resist = 5
+start_mana = 8
+mana_regen = 1.0
+hp_regen = 0.1
+hp_growth = 65
+attack_growth = 85
+crit_growth = 4
+magic_growth = 2
+armor_growth = 1
+magic_resist_growth = 1
+start_mana_growth = 3
+mana_regen_growth = 0.15
+hp_regen_growth = 0.05
+resist_growth = 1
+skill_mana = 60
+scaling = 1
+power_factor = 0.83
+attack_reach = 1
+area_reach = 5
+support_reach = 10
+attack_share = 1.0
+area_share = 0.75
+support_share = 1.0

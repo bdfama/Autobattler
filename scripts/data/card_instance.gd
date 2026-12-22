@@ -2,8 +2,8 @@ class_name CardInstance
 extends RefCounted
 ## A card owned during a run: the card data plus its level, uses left and attached items.
 
-## Every hero is born Natural or Mechanic. Merging one of each makes a Hybrid.
-enum Origin { NONE, NATURAL, MECHANIC, HYBRID }
+## Every hero is Nature or Mech. Merging one of each makes a Hybrid.
+enum Origin { NONE, NATURE, MECH, HYBRID }
 
 static var _next_uid: int = 1
 
@@ -28,6 +28,8 @@ var perks: Array[PerkData] = []
 ## Campfires and wells heal it.
 var wound: float = 0.0
 var origin: Origin = Origin.NONE
+## Heroes: picked skills per level and half, "2" or "2p" (part) -> Array[int] of HeroSkill indexes.
+var skill_picks: Dictionary = {}
 ## Hybrid heroes and fused skills: the card that was merged into this one, and its level.
 ## A hybrid adds rules.hybrid_stat_share of that hero's stats plus its whole ability and
 ## passives; a fused skill does the work of both skills in one slot.
@@ -96,7 +98,7 @@ func fused_combo() -> SkillComboData:
 
 
 func origin_name() -> String:
-	return "Natural Mechanic" if origin == Origin.HYBRID else String(Origin.keys()[origin]).capitalize()
+	return "Hybrid" if origin == Origin.HYBRID else String(Origin.keys()[origin]).capitalize()
 
 
 func get_description() -> String:
@@ -111,6 +113,8 @@ func get_description() -> String:
 
 ## A hybrid does both heroes' abilities and on-hit passives.
 func _hybrid_text() -> String:
+	if data.unit != null and data.unit.hero_class != null:
+		return "\n".join(skill_lines())
 	var lines: PackedStringArray = [data.build_description(level)]
 	# Generated hero texts hold no ability, custom descriptions do.
 	if data.description == "" and data.unit != null and data.unit.has_ability():
@@ -149,6 +153,41 @@ func perk_bonus(field: StringName) -> int:
 	for perk in perks:
 		total += int(perk.get(field))
 	return total
+
+
+func _picks_key(of_part: bool) -> String:
+	return "%d%s" % [level, "p" if of_part else ""]
+
+
+## HeroSkill indexes this hero uses at its level: its own or those of the merged-in hero,
+## which count as the same level.
+func active_skills(of_part: bool) -> Array[int]:
+	var source := part if of_part else data
+	var list: Array[int] = []
+	if source == null or source.unit == null or source.unit.hero_class == null:
+		return list
+	list.assign(skill_picks.get(_picks_key(of_part), HeroSkill.default_picks(level)))
+	return list
+
+
+## The active skills of a class hero, and those of the hero merged into it.
+func skill_lines() -> PackedStringArray:
+	var lines := data.unit.skill_lines(level, active_skills(false))
+	if part != null and part.unit != null and part.unit.hero_class != null:
+		lines.append("Merged with %s (%s):" % [part.display_name, CardData.element_name(part.element)])
+		lines.append_array(part.unit.skill_lines(level, active_skills(true)))
+	return lines
+
+
+## Swaps a skill in; the oldest pick makes room. Used skills can't be switched off.
+func pick_skill(index: int, of_part: bool) -> void:
+	var list := active_skills(of_part)
+	if list.has(index) or not HeroSkill.choices(level).has(index):
+		return
+	list.append(index)
+	if list.size() > HeroSkill.PICKS:
+		list.pop_front()
+	skill_picks[_picks_key(of_part)] = list
 
 
 ## Gear slots of a hero (items and skills): one per level.

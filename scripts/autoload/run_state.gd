@@ -110,13 +110,19 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 		shuffled[j] = tmp
 	var heroes_left := rules.starting_heroes
 	var gear_left := rules.starting_gear
-	# The starting heroes alternate between Natural and Mechanic.
-	var origin := CardInstance.Origin.NATURAL if rng.randi_range(0, 1) == 0 else CardInstance.Origin.MECHANIC
+	# The starting heroes are of both types if the deck has them, so they can merge.
+	var types: Array[CardInstance.Origin] = []
+	var starters: Array[CardData] = []
+	for wanted_new: bool in [true, false]:
+		for card: CardData in shuffled:
+			if card.kind != CardData.Kind.HERO or starters.size() >= heroes_left or starters.has(card):
+				continue
+			if not wanted_new or not types.has(offered_origin(card)):
+				starters.append(card)
+				types.append(offered_origin(card))
 	for card: CardData in shuffled:
-		if card.kind == CardData.Kind.HERO and heroes_left > 0:
-			heroes_left -= 1
-			_add_or_merge(card, origin)
-			origin = CardInstance.Origin.MECHANIC if origin == CardInstance.Origin.NATURAL else CardInstance.Origin.NATURAL
+		if starters.has(card):
+			_add_or_merge(card)
 		elif card.is_gear() and gear_left > 0:
 			gear_left -= 1
 			_add_or_merge(card)
@@ -906,13 +912,18 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 
 # ---------------------------------------------------------------- origins and merging
 
-## Natural or Mechanic as this hero card is offered now; the same until you acquire it.
+## Nature or Mech: fixed per hero. Heroes without a type roll it, the same until you acquire them.
 func offered_origin(data: CardData) -> CardInstance.Origin:
 	if data.kind != CardData.Kind.HERO:
 		return CardInstance.Origin.NONE
+	match data.unit.hero_type:
+		UnitData.HeroType.NATURE:
+			return CardInstance.Origin.NATURE
+		UnitData.HeroType.MECH:
+			return CardInstance.Origin.MECH
 	var roll := RandomNumberGenerator.new()
 	roll.seed = hash("%d:%s:%d" % [seed_value, data.id, int(_acquired_heroes.get(data.id, 0))])
-	return CardInstance.Origin.NATURAL if roll.randi_range(0, 1) == 0 else CardInstance.Origin.MECHANIC
+	return CardInstance.Origin.NATURE if roll.randi_range(0, 1) == 0 else CardInstance.Origin.MECH
 
 
 ## The hero a copy of this origin levels up: the same origin first, then a hybrid with this
@@ -934,14 +945,14 @@ func _matching_hero(data: CardData, origin: CardInstance.Origin) -> CardInstance
 	return found[0] if not found.is_empty() else null
 
 
-## Two different hero instances, one Natural and one Mechanic.
+## Two different hero instances, one Nature and one Mech.
 func can_merge_heroes(keep: CardInstance, other: CardInstance) -> bool:
 	if keep == other or keep.is_you or other.is_you:
 		return false
 	if keep.data.kind != CardData.Kind.HERO or other.data.kind != CardData.Kind.HERO:
 		return false
 	var origins := [keep.origin, other.origin]
-	return origins.has(CardInstance.Origin.NATURAL) and origins.has(CardInstance.Origin.MECHANIC)
+	return origins.has(CardInstance.Origin.NATURE) and origins.has(CardInstance.Origin.MECH)
 
 
 ## `keep` becomes the hybrid and keeps its gear and wound; `other` leaves the run.
@@ -993,6 +1004,7 @@ func merge_preview(keep: CardInstance, other: CardInstance) -> CardInstance:
 	copy.items = keep.items.duplicate()
 	copy.perks = keep.perks.duplicate()
 	copy.wound = keep.wound
+	copy.skill_picks = keep.skill_picks.duplicate()
 	_blend(copy, other)
 	return copy
 
@@ -1005,6 +1017,8 @@ func _blend(keep: CardInstance, other: CardInstance) -> void:
 	keep.level = mini(maxi(keep.level, other.level) + 1, rules.max_level)
 	if keep.data.kind == CardData.Kind.HERO:
 		keep.origin = CardInstance.Origin.HYBRID
+		for level: String in other.skill_picks:
+			keep.skill_picks[level + "p"] = other.skill_picks[level]
 	else:
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
@@ -1161,11 +1175,22 @@ func remove_card(card: CardInstance) -> void:
 	changed.emit()
 
 
+## Random unlocked cards. With 40 heroes in the pool a hero is a fixed share of the offers,
+## and often one you already have, so levelling up stays possible.
 func random_cards(count: int) -> Array[CardData]:
 	var pool := CardDB.reward_pool().filter(can_acquire)
+	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
 	var picked: Array[CardData] = []
 	while picked.size() < count and not pool.is_empty():
-		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		var hero := rng.randf() < rules.hero_offer_share
+		var group := pool.filter(func(c: CardData) -> bool: return (c.kind == CardData.Kind.HERO) == hero)
+		if hero and rng.randf() < rules.known_hero_share and group.any(known):
+			group = group.filter(known)
+		if group.is_empty():
+			group = pool
+		var card: CardData = group[rng.randi_range(0, group.size() - 1)]
+		pool.erase(card)
+		picked.append(card)
 	return picked
 
 

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/warrior.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"nightforge"
+display_name = "Nightforge"
+element = 4
+hero_class = ExtResource("2_class")
+hero_type = 2
+theme = "dark alloy melee chassis"
+skill_names = PackedStringArray("Soul Mist I", "Dark Pulse I", "Void Ambush I", "Shadowfall II", "Abyssal Claw II", "Blackout II", "Oblivion Strike III", "Umbral Dart III", "Shade Step III", "Dusk Mark III", "Night Rend III", "Eclipse Guard IV", "Soul Mist IV", "Dark Pulse IV", "Void Ambush IV", "Shadowfall IV")
+skill_statuses = Array[int]([-1, 1, -1, 6, -1, -1, -1, 1, -1, 6, 1, -1, -1, 4, 6, 1])
+skill_buffs = Array[int]([0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0])

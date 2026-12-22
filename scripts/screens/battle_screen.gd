@@ -542,7 +542,7 @@ func _start_fight() -> void:
 		if unit.casts_curse:
 			token.mark_curser()
 		if unit.max_mana > 0:
-			token.tooltip_text += "\n" + ("Curses you when its mana is full. Kill it first!" if unit.casts_curse else unit.data.ability_text(unit.level))
+			token.tooltip_text += "\n" + ("Curses you when its mana is full. Kill it first!" if unit.casts_curse else "\n".join(HeroPanel.hero_lines(unit.card)) if unit.card != null else unit.data.ability_text(unit.level))
 		_tokens[unit.id] = token
 		if unit.card != null:
 			token.clicked.connect(_select_unit.bind(unit))

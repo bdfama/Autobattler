@@ -10,6 +10,10 @@ var lib := ContentLibrary.new()
 
 func _initialize() -> void:
 	lib.load_all()
+	# Simple old heroes with fixed numbers, only for the rule tests.
+	for file in DirAccess.get_files_at("res://tests/fixtures/cards"):
+		var fixture := load("res://tests/fixtures/cards/" + file) as CardData
+		lib.cards[fixture.id] = fixture
 	_test_content_loads()
 	_test_default_deck()
 	_test_classes()
@@ -47,6 +51,8 @@ func _initialize() -> void:
 	_test_prepared_cards()
 	_test_you_relics()
 	_test_trigger_relics()
+	_test_class_heroes()
+	_test_light_root_shock()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -94,7 +100,7 @@ func _test_default_deck() -> void:
 	check(lib.validate_deck(lib.rules.default_deck) == "", "default deck is valid: " + lib.validate_deck(lib.rules.default_deck))
 	var too_many: Array[CardData] = []
 	too_many.assign(lib.rules.default_deck)
-	too_many[0] = card("tide_guardian")
+	too_many[0] = too_many[1]
 	check(lib.validate_deck(too_many) != "", "two copies of a hero is rejected")
 
 
@@ -216,7 +222,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 
 
 func _test_skills_and_combos() -> void:
-	check(lib.combos.size() == 6, "six skill combos load")
+	check(lib.combos.size() == 10, "a combo for every pair of elements")
 	var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
 	var archer: CardInstance = hero["card"]
 	check(archer.item_slots() == 3, "a Lv3 hero has three gear slots")
@@ -810,7 +816,7 @@ func _test_origins_and_merging() -> void:
 		run.deck.clear()
 		run._deal_starting_cards(cards)
 		var origins: Array = run.heroes().map(func(c: CardInstance) -> int: return c.origin)
-		check(origins.has(CardInstance.Origin.NATURAL) and origins.has(CardInstance.Origin.MECHANIC), "seed %d starts with one of each origin" % s)
+		check(origins.has(CardInstance.Origin.NATURE) and origins.has(CardInstance.Origin.MECH), "seed %d starts with one of each origin" % s)
 	run.deck.clear()
 
 	var offered: CardInstance.Origin = run.offered_origin(knight_data)
@@ -843,7 +849,7 @@ func _test_origins_and_merging() -> void:
 	keep.wound = 0.3
 	run.place_hero(other, Vector2i(3, 5))
 	run.lock_gear()
-	check(run.can_merge_heroes(keep, other) and not run.can_merge_heroes(keep, keep), "Natural and Mechanic can merge")
+	check(run.can_merge_heroes(keep, other) and not run.can_merge_heroes(keep, keep), "Nature and Mech can merge")
 	var preview: CardInstance = run.merge_preview(keep, other)
 	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 4 and keep.part == null and run.heroes().size() == 2,
 		"a preview changes nothing")
@@ -868,9 +874,9 @@ func _test_origins_and_merging() -> void:
 func _test_merge_takes_board_spot() -> void:
 	var run := _fresh_run()
 	var bench := CardInstance.new(card("ember_knight"))
-	bench.origin = CardInstance.Origin.NATURAL
+	bench.origin = CardInstance.Origin.NATURE
 	var placed := CardInstance.new(card("grove_warden"))
-	placed.origin = CardInstance.Origin.MECHANIC
+	placed.origin = CardInstance.Origin.MECH
 	run.deck.assign([bench, placed])
 	run.place_hero(placed, Vector2i(2, 6))
 	run.merge_heroes(bench, placed)
@@ -1186,6 +1192,102 @@ func _test_trigger_relics() -> void:
 
 
 ## Not pass/fail: win rate of a basic board (4 starting heroes, no spells) per encounter.
+## The 40 heroes that get stats and skills from their HeroClassData.
+func _test_class_heroes() -> void:
+	var types := {UnitData.HeroType.NATURE: 0, UnitData.HeroType.MECH: 0}
+	for hero_card: CardData in _class_heroes():
+		var unit := hero_card.unit
+		types[unit.hero_type] += 1
+		check(unit.skill_names.size() == HeroSkill.TEMPLATES.size() and unit.skill_statuses.size() == HeroSkill.TEMPLATES.size()
+			and unit.skill_buffs.size() == HeroSkill.TEMPLATES.size(), "%s has every skill" % unit.id)
+		for index in HeroSkill.TEMPLATES.size():
+			var template := HeroSkill.TEMPLATES[index]
+			check(not template.has("status") or unit.skill_statuses[index] != HeroSkill.NO_STATUS, "%s skill %d has a status" % [unit.id, index])
+	check(types[UnitData.HeroType.NATURE] == 20 and types[UnitData.HeroType.MECH] == 20, "20 Nature and 20 Mech heroes")
+	check(lib.hero_classes.size() == 6, "six hero classes")
+	# Picking skills: 3 of 5 from level 3, nothing to pick before.
+	var hero := CardInstance.new(card("emberroot"), 3)
+	check(hero.active_skills(false) == HeroSkill.default_picks(3), "a level 3 hero starts with the default skills")
+	hero.pick_skill(7, false)
+	check(hero.active_skills(false).size() == 3 and hero.active_skills(false).has(7), "a picked skill replaces the oldest")
+	hero.pick_skill(0, false)
+	check(not hero.active_skills(false).has(0), "skills of another level can't be picked")
+	hero.level = 4
+	check(hero.active_skills(false) == HeroSkill.default_picks(4), "a new level brings new skills")
+	# A merged hero casts the skills of both halves in turns, each in its own element.
+	hero.level = 2
+	hero.part = card("hydra_drive")
+	hero.part_level = 1
+	hero.origin = CardInstance.Origin.HYBRID
+	var sim := _sim([{"card": hero, "cell": Vector2i(3, 9)}], "slimes")
+	var mage := sim.units[0]
+	check(mage.hero_skills.size() == 6 and mage.part_power > 0.0, "a merged hero has the skills of both")
+	var names: Array = []
+	sim.start()
+	for i in 2:
+		sim._cast_hero_skill(mage, mage.hero_skills[i])
+	for event in sim._take_events():
+		if event["type"] == "skill":
+			names.append(event["fx"])
+	check(names == ["fire", "water"], "halves take turns: %s" % [names])
+	check(sim._merged_power(mage, false) <= mage.skill_power(false) * lib.rules.merge_power_cap + 0.01, "a merge adds a capped bonus")
+	# Buffs wear off exactly.
+	var magic := mage.magic_power
+	sim.add_buff(mage, HeroSkill.Buff.MAGIC, 30)
+	sim.add_buff(mage, HeroSkill.Buff.MAGIC, 30)
+	check(mage.magic_power == magic + 30, "the same buff does not stack")
+	sim.tick += HeroSkill.BUFF_SECONDS * BattleSim.TICKS_PER_SECOND
+	sim._tick_regen(mage)
+	check(mage.magic_power == magic, "a buff wears off")
+	# An assassin in the middle row starts behind the enemies.
+	var jump := _sim([_hero("nullwing", Vector2i(3, 7)), _hero("vesperthorn", Vector2i(2, 5))], "goblins")
+	jump.start()
+	check(jump.units[0].cell.y < BattleSim.PLAYER_FIRST_ROW, "a middle row assassin jumps")
+	check(jump.units[1].cell == Vector2i(2, 5), "a front row assassin stays")
+	# The same fight twice gives the same result.
+	var team: Array = [_hero("solpetal", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4), _hero("gravemind_unit", Vector2i(2, 9), 4)]
+	var first := _sim(team, "golem_pair", 5)
+	var second := _sim(team, "golem_pair", 5)
+	check(first.run_to_end() == second.run_to_end() and first.tick == second.tick, "class hero fights are deterministic")
+
+
+func _class_heroes() -> Array[CardData]:
+	var heroes: Array[CardData] = []
+	for entry: CardData in lib.cards.values():
+		if entry.kind == CardData.Kind.HERO and entry.unit.hero_class != null:
+			heroes.append(entry)
+	return heroes
+
+
+func _test_light_root_shock() -> void:
+	var light := CardData.Element.LIGHT
+	check(BattleSim.element_factor(lib.rules, light, CardData.Element.SHADOW) == lib.rules.element_strong, "Light is strong against Shadow")
+	check(BattleSim.element_factor(lib.rules, CardData.Element.SHADOW, light) == lib.rules.shadow_factor, "Shadow hurts Light")
+	check(BattleSim.element_factor(lib.rules, light, CardData.Element.FIRE) == 1.0, "Light is neutral to Fire")
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 9))], "slimes")
+	var slime := sim.units[1]
+	_clear_defenses(slime)
+	slime.element = CardData.Element.NEUTRAL
+	sim._current_element = CardData.Element.NEUTRAL
+	var before := slime.hp
+	sim.add_status(slime, BattleUnit.Status.SHOCK, 2)
+	sim.deal_damage(sim.units[0], slime, 8)
+	check(before - slime.hp == int(round(8 * lib.rules.shock_factor)), "a shocked enemy takes more damage")
+	var cell := slime.cell
+	sim.add_status(slime, BattleUnit.Status.ROOT, 5)
+	sim.start()
+	for i in 20:
+		sim.step()
+	check(slime.cell == cell, "a rooted enemy does not walk")
+	# A skill that hits every enemy sets off one reaction.
+	var cleric := _sim([_hero("solpetal", Vector2i(3, 5), 1)], "goblins")
+	for unit in cleric.living(BattleSim.Team.ENEMY):
+		unit.mark = CardData.Element.FIRE
+	cleric._cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
+	var reactions := cleric._take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "reaction")
+	check(reactions.size() == 1, "one reaction per cast: %d" % reactions.size())
+
+
 func _balance_report() -> void:
 	print("\nWin rate, 4 starter heroes Lv1, no spells, 50 seeds:")
 	for id: StringName in lib.encounters:

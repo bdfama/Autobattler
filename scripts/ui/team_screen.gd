@@ -13,7 +13,7 @@ func _ready() -> void:
 	add_child(shade)
 	var column := UiKit.centered_column(self, 14)
 	column.add_child(UiKit.title("Your team"))
-	var how := "Click a skill, then a hero, you or a slot. Right click a slot to empty it.\nMerge: put a Natural hero on a Mechanic one, or a bag skill on a bag skill."
+	var how := "Click a skill, then a hero, you or a slot. Right click a slot to empty it.\nMerge: put a Nature hero on a Mech one, or a bag skill on a bag skill."
 	var help := UiKit.label(how, 15, UiKit.MUTED)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(help)

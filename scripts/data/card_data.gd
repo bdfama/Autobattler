@@ -12,7 +12,7 @@ extends Resource
 ##           combo skill (SkillComboData in data/combos).
 
 enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
-enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW }
+enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW, LIGHT }
 enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
 
 ## Unique id. Leave empty to use the file name.

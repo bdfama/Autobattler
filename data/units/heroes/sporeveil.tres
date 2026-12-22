@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/cleric.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"sporeveil"
+display_name = "Sporeveil"
+element = 2
+hero_class = ExtResource("2_class")
+hero_type = 1
+theme = "spore support"
+skill_names = PackedStringArray("Grove Awakening I", "Worldroot Strike I", "Living Canopy I", "Briar Shot II", "Root Snare II", "Seed Volley II", "Wildgrowth III", "Canopy Pulse III", "Ancient Bloom III", "Verdant Surge III", "Rootbind Nova III", "Primal Harvest IV", "Grove Awakening IV", "Worldroot Strike IV", "Living Canopy IV", "Briar Shot IV")
+skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
+skill_buffs = Array[int]([0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0])

@@ -46,6 +46,13 @@ var _lifesteal_pool: float = 0.0
 var _spell_focus: BattleUnit = null
 ## True while a reaction resolves: amounts are scaled and nothing marks or reacts.
 var _reacting: bool = false
+## Skills that set off marks: ignore the mark cooldown / react at full strength.
+var _trigger_mark: bool = false
+var _amplify_mark: bool = false
+var _full_reaction: bool = false
+## A hero skill sets off one reaction per cast, however many enemies it hits.
+var _skill_reacted: bool = false
+var _in_hero_skill: bool = false
 var _current_element: int = -1
 ## Unit whose effect is being applied: gets credit for statuses, healing and block.
 var _caster: BattleUnit = null
@@ -87,6 +94,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		for perk in card.perks:
 			perk.apply_to_unit(unit)
 		_add_skills(unit, card)
+		_add_hero_skills(unit, card)
 		if _zone_of(unit.cell) == card.data.unit.preferred_zone:
 			unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
 		for relic in relics:
@@ -165,17 +173,25 @@ func you_bonus() -> Dictionary:
 func _apply_part(unit: BattleUnit, part: UnitData, level: int) -> void:
 	var share := rules.hybrid_stat_share
 	var mult := rules.level_multiplier(level)
-	unit.max_hp += int(round(part.max_hp * mult * share))
+	unit.max_hp += int(round(part.hp_at(level, mult) * share))
 	unit.hp = unit.max_hp
-	unit.attack += int(round(part.attack * mult * share))
+	unit.attack += int(round(part.attack_at(level, mult) * share))
 	unit.crit_chance += int(round(part.crit_chance * share))
+	unit.mana_regen += part.mana_regen * share
+	unit.hp_regen += part.hp_regen * share
 	unit.magic_power += int(round(part.magic_power * share))
 	unit.armor += int(round(part.armor * share))
 	unit.magic_resist += int(round(part.magic_resist * share))
 	for effect in part.on_hit_effects:
 		if effect != null:
 			unit.part_on_hit.append({"effect": effect, "level": level, "element": part.element})
-	if part.has_ability():
+	if part.hero_class != null:
+		# The part's skills are as strong as that hero would be at the merged level.
+		unit.part_power = part.skill_power_at(unit.level)
+		unit.merge_bonus = rules.pure_merge_bonus if part.element == unit.element else 0.0
+		if unit.max_mana <= 0:
+			unit.max_mana = part.ability_mana
+	elif part.has_ability():
 		unit.part_ability = {"name": part.ability_name, "effects": part.ability_effects, "level": level,
 			"element": part.element}
 		if unit.max_mana <= 0:
@@ -329,6 +345,9 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	if team == Team.ENEMY:
 		hp_mult *= _enemy_hp_factor()
 		attack_mult *= _enemy_attack_factor()
+	if data.hero_class != null and team == Team.PLAYER:
+		hp_mult = data.hp_at(level, 1.0) / data.max_hp
+		attack_mult = data.attack_at(level, 1.0) / data.attack
 	unit.max_hp = int(round(data.max_hp * hp_mult))
 	unit.hp = unit.max_hp
 	unit.attack = int(round(data.attack * attack_mult))
@@ -340,15 +359,45 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.magic_power = data.magic_power
 	unit.armor = data.armor
 	unit.magic_resist = data.magic_resist
-	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW]:
+	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
 		var resist := data.resist_for(element, rules.own_element_resist)
 		if resist != 0:
 			unit.resists[element] = resist
-	if data.has_ability():
+	if data.hero_class != null:
+		_apply_class(unit, data.hero_class, level)
+	elif data.has_ability():
 		unit.max_mana = data.ability_mana
 		unit.ability_name = data.ability_name
 		unit.ability_effects = data.ability_effects.duplicate()
 	return unit
+
+
+## Class growth of a hero besides HP and attack.
+func _apply_class(unit: BattleUnit, hero_class: HeroClassData, level: int) -> void:
+	var up := level - 1
+	unit.crit_chance += hero_class.crit_growth * up
+	unit.magic_power += hero_class.magic_growth * up
+	unit.armor += hero_class.armor_growth * up
+	unit.magic_resist += hero_class.magic_resist_growth * up
+	unit.change_stat(HeroSkill.Buff.ELEMENT_RESIST, hero_class.resist_growth * up)
+	unit.max_mana = hero_class.skill_mana
+	unit.mana = mini(unit.data.start_mana + hero_class.start_mana_growth * up, unit.max_mana - 1)
+	unit.mana_regen = unit.data.mana_regen + hero_class.mana_regen_growth * up
+	unit.hp_regen = unit.data.hp_regen + hero_class.hp_regen_growth * up
+
+
+## The picked skills of a hero, own and merged-in ones in turns.
+func _add_hero_skills(unit: BattleUnit, card: CardInstance) -> void:
+	if card.data.unit.hero_class == null:
+		return
+	unit.base_power = unit.skill_power(false)
+	var own := card.active_skills(false)
+	var part := card.active_skills(true)
+	for i in maxi(own.size(), part.size()):
+		if i < own.size():
+			unit.hero_skills.append({"unit": card.data.unit, "index": own[i], "part": false})
+		if i < part.size():
+			unit.hero_skills.append({"unit": card.part.unit, "index": part[i], "part": true})
 
 
 func _enemy_hp_factor() -> float:
@@ -421,7 +470,29 @@ func start() -> Array[Dictionary]:
 		for effect in relic.effects:
 			if effect != null:
 				effect.on_battle_start(self)
+	for unit in units:
+		if unit.team == Team.PLAYER and unit.data.unit_class == UnitData.UnitClass.ASSASSIN \
+				and _zone_of(unit.cell) == UnitData.Zone.MIDDLE and unit.data.hero_class != null:
+			_jump_behind(unit)
 	return _take_events()
+
+
+## Assassins in the middle row jump behind the enemy that stands furthest back.
+func _jump_behind(unit: BattleUnit) -> void:
+	var foes := living(Team.ENEMY)
+	if foes.is_empty():
+		return
+	var prey := foes[0]
+	for foe in foes:
+		if foe.cell.y < prey.cell.y:
+			prey = foe
+	for offset: Vector2i in [Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+		var cell := prey.cell + offset
+		if is_on_board(cell) and unit_at(cell) == null:
+			unit.cell = cell
+			unit.target = prey
+			_emit("move", {"unit": unit.id, "cell": cell})
+			return
 
 
 ## Advances one tick (0.1 s). Returns what happened in this tick.
@@ -432,6 +503,7 @@ func step() -> Array[Dictionary]:
 	if tick % TICKS_PER_SECOND == 0:
 		for unit in _all_living():
 			_tick_statuses(unit)
+			_tick_regen(unit)
 	for unit in units:
 		if unit.is_alive() and not finished:
 			_act(unit)
@@ -511,7 +583,9 @@ func _act(unit: BattleUnit) -> void:
 			_end_stun(unit)
 		return
 	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
-	unit.attack_cooldown -= 1
+	var rooted := unit.get_status(BattleUnit.Status.ROOT) > 0
+	if not rooted or tick % 3 != 0:
+		unit.attack_cooldown -= 1
 	unit.move_cooldown -= 1
 	if unit.target == null or not unit.target.is_alive():
 		unit.target = _find_target(unit)
@@ -526,7 +600,7 @@ func _act(unit: BattleUnit) -> void:
 		if unit.attack_cooldown <= 0:
 			unit.attack_cooldown = unit.attack_ticks
 			_attack(unit, foe)
-	elif unit.move_cooldown <= 0:
+	elif unit.move_cooldown <= 0 and not rooted:
 		unit.move_cooldown = unit.move_ticks
 		_move_towards(unit, foe.cell)
 
@@ -562,7 +636,12 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_emit("attack", {"unit": unit.id, "target": foe.id})
 	unit.attacks_made += 1
 	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
-	deal_damage(unit, foe, unit.attack - (unit.item_attack if disarmed else 0), true)
+	var strength := unit.attack
+	if disarmed:
+		strength = strength - unit.item_attack if unit.item_attack > 0 else int(round(strength * (1.0 - rules.disarm_attack_loss)))
+	if unit.max_mana <= 0 and unit.get_status(BattleUnit.Status.SILENCE) > 0:
+		strength = int(round(strength * (1.0 - rules.silence_attack_loss)))
+	deal_damage(unit, foe, strength, true)
 	if foe.is_alive() or foe.is_commander:
 		_caster = unit
 		for effect in unit.on_hit_effects:
@@ -660,6 +739,10 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		_caster = null
 		_magic = false
 		_current_element = -1
+	if not unit.hero_skills.is_empty() and not finished:
+		var skill := unit.hero_skills[unit.next_skill % unit.hero_skills.size()]
+		unit.next_skill += 1
+		_cast_hero_skill(unit, skill)
 	for cast in unit.skill_casts:
 		if finished:
 			break
@@ -676,6 +759,170 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		_magic = false
 		_current_element = -1
 	_check_end()
+
+
+# ---------------------------------------------------------------- hero skills
+
+## Casts one HeroSkill. Its element is that of the hero it came from.
+func _cast_hero_skill(unit: BattleUnit, entry: Dictionary) -> void:
+	var source: UnitData = entry["unit"]
+	var hero_class := source.hero_class
+	var index: int = entry["index"]
+	var skill: Dictionary = HeroSkill.TEMPLATES[index]
+	var status := source.skill_statuses[index]
+	var power := _merged_power(unit, entry["part"])
+	var area: bool = skill.get("area", false)
+	var share := hero_class.area_share if area else hero_class.attack_share
+	var foes: Array[BattleUnit] = []
+	if skill.has("damage"):
+		foes = reach_targets(unit, hero_class.area_reach if area else hero_class.attack_reach)
+	var allies: Array[BattleUnit] = []
+	if skill.has("shield") or skill.has("heal") or skill.get("buff", "") == "allies":
+		allies = reach_targets(unit, hero_class.support_reach)
+	_emit("skill", {"unit": unit.id, "name": source.skill_names[index], "fx": String(CardData.Element.keys()[source.element]).to_lower(),
+		"combo": false, "aoe": false, "allies": foes.is_empty(), "target": foes[0].id if not foes.is_empty() else "",
+		"targets": (foes if not foes.is_empty() else allies).map(func(u: BattleUnit) -> String: return u.id)})
+	_caster = unit
+	_current_element = source.element
+	_skill_reacted = false
+	_in_hero_skill = true
+	for foe in foes:
+		_trigger_mark = skill.get("trigger", false)
+		_amplify_mark = skill.get("amplify", false)
+		_deal_skill_damage(unit, foe, HeroSkill.amount(power, skill["damage"], share), hero_class.magic_damage)
+		_trigger_mark = false
+		_amplify_mark = false
+		if finished or not foe.is_alive():
+			continue
+		if skill.has("status") and status != HeroSkill.NO_STATUS:
+			add_status(foe, status, HeroSkill.dot_stacks(power * skill["dot"] * share * share) if HeroSkill.is_dot(status) else HeroSkill.control_seconds(skill["status"], share))
+		if skill.has("sap") and not foe.is_commander:
+			add_buff(foe, HeroSkill.Buff.STRENGTH, -int(skill["sap"]))
+	_in_hero_skill = false
+	for ally in allies:
+		if finished:
+			break
+		if skill.has("shield"):
+			gain_block(ally, HeroSkill.amount(power, skill["shield"], hero_class.support_share))
+		if skill.has("heal"):
+			heal(ally, HeroSkill.amount(power, skill["heal"], hero_class.support_share))
+		if skill.has("mana") and ally != unit:
+			# Straight into the bar: a skill never makes another hero cast in the middle of it.
+			ally.mana = clampi(ally.mana + int(skill["mana"]), 0, maxi(ally.max_mana - 1, 0))
+			_emit("mana", {"unit": ally.id, "mana": ally.mana, "max_mana": ally.max_mana})
+	if skill.has("buff") and not finished:
+		var buff: HeroSkill.Buff = source.skill_buffs[index]
+		for target in (allies if skill["buff"] == "allies" else [unit] as Array[BattleUnit]):
+			add_buff(target, buff, HeroSkill.buff_amount(buff, unit.level))
+	if skill.has("cleanse") and status != HeroSkill.NO_STATUS:
+		for ally in living(unit.team):
+			var stacks := ally.get_status(status)
+			if stacks > 0:
+				add_status(ally, status, -stacks)
+	_caster = null
+	_current_element = -1
+
+
+## Power of the own or merged-in skills, including what the other half adds (capped).
+func _merged_power(unit: BattleUnit, of_part: bool) -> float:
+	var power := unit.skill_power(of_part)
+	if unit.part_power <= 0.0:
+		return power
+	var total := (power + unit.skill_power(not of_part) * rules.merge_power_share) * (1.0 + unit.merge_bonus)
+	return minf(total, power * rules.merge_power_cap)
+
+
+## Skill power already holds the caster's magic, so magic damage only meets magic resist here.
+func _deal_skill_damage(source: BattleUnit, target: BattleUnit, amount: int, magic: bool) -> void:
+	var magic_power := source.magic_power
+	source.magic_power = 0
+	_magic = magic
+	deal_damage(source, target, amount)
+	_magic = false
+	source.magic_power = magic_power
+
+
+## Units a hero skill reaches (HeroClassData.Reach).
+func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach) -> Array[BattleUnit]:
+	var foes := living(Team.ENEMY if unit.team == Team.PLAYER else Team.PLAYER)
+	var result: Array[BattleUnit] = []
+	match reach:
+		HeroClassData.Reach.SELF:
+			result.append(unit)
+			return result
+		HeroClassData.Reach.ALL_ALLIES:
+			return living(unit.team)
+		HeroClassData.Reach.SELF_AND_ADJACENT:
+			result.assign(living(unit.team).filter(func(u: BattleUnit) -> bool: return _distance(u.cell, unit.cell) <= 1))
+			return result
+		HeroClassData.Reach.WEAKEST_ALLY:
+			return get_targets(unit, Effect.Target.WEAKEST_ALLY)
+	if foes.is_empty():
+		return result
+	var front := unit.target if unit.target != null and unit.target.is_alive() else _closest_to_source(unit, foes)
+	match reach:
+		HeroClassData.Reach.MARKED:
+			var marked := foes.filter(func(u: BattleUnit) -> bool: return u.mark != CardData.Element.NEUTRAL)
+			result.append(front if marked.is_empty() or marked.has(front) else marked[0])
+		HeroClassData.Reach.LOWEST_HP:
+			var weakest := foes[0]
+			for foe in foes:
+				if foe.hp < weakest.hp:
+					weakest = foe
+			result.append(weakest)
+		HeroClassData.Reach.REAR:
+			var rear := foes[0].cell.y
+			for foe in foes:
+				rear = mini(rear, foe.cell.y)
+			result.assign(foes.filter(func(u: BattleUnit) -> bool: return u.cell.y <= rear + 1))
+		HeroClassData.Reach.ALL_ENEMIES:
+			result = foes
+		HeroClassData.Reach.ADJACENT:
+			result.assign(foes.filter(func(u: BattleUnit) -> bool: return _distance(u.cell, unit.cell) <= 1))
+		HeroClassData.Reach.LINE:
+			result.assign(foes.filter(func(u: BattleUnit) -> bool: return u.cell.x == front.cell.x))
+		HeroClassData.Reach.CONE:
+			result.assign(foes.filter(func(u: BattleUnit) -> bool: return _distance(u.cell, front.cell) <= 1 and u.cell.y <= front.cell.y))
+		HeroClassData.Reach.WIDE:
+			result.assign(foes.filter(func(u: BattleUnit) -> bool: return _distance(u.cell, front.cell) <= 2))
+	if result.is_empty():
+		result.append(front)
+	return result
+
+
+## A stat change that wears off after HeroSkill.BUFF_SECONDS. Attack changes in percent.
+## The same buff again only renews it.
+func add_buff(target: BattleUnit, stat: HeroSkill.Buff, percent: int) -> void:
+	var amount := int(round(target.attack * percent / 100.0)) if stat == HeroSkill.Buff.STRENGTH else percent
+	for buff in target.buffs:
+		if buff["stat"] == stat and signi(buff["amount"]) == signi(amount):
+			buff["until"] = tick + HeroSkill.BUFF_SECONDS * TICKS_PER_SECOND
+			return
+	target.change_stat(stat, amount)
+	target.buffs.append({"stat": stat, "amount": amount, "until": tick + HeroSkill.BUFF_SECONDS * TICKS_PER_SECOND})
+	_emit("buff", {"target": target.id, "text": "%s%d%% %s" % ["+" if percent > 0 else "", percent, HeroSkill.BUFF_NAMES[stat]]})
+
+
+## Mana and HP regeneration and buffs that run out, once per second.
+func _tick_regen(unit: BattleUnit) -> void:
+	for buff in unit.buffs.duplicate():
+		if tick >= buff["until"]:
+			unit.change_stat(buff["stat"], -buff["amount"])
+			unit.buffs.erase(buff)
+	if not unit.is_alive() or finished:
+		return
+	if unit.hp_regen > 0.0:
+		unit.regen_pool += unit.max_hp * unit.hp_regen / 100.0
+		# In small portions, so the board does not fill up with +1's.
+		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 3.0) and unit.hp < unit.max_hp:
+			heal(unit, int(unit.regen_pool), unit)
+			unit.regen_pool = 0.0
+	if unit.mana_regen > 0.0:
+		unit.mana_pool += unit.mana_regen
+		var amount := int(unit.mana_pool)
+		unit.mana_pool -= amount
+		if amount > 0:
+			gain_mana(unit, amount)
 
 
 func _effect_shape(effects: Array) -> Dictionary:
@@ -742,7 +989,8 @@ func _tick_statuses(unit: BattleUnit) -> void:
 	if regen > 0 and unit.is_alive():
 		heal(unit, regen, _status_source(unit, BattleUnit.Status.REGEN))
 		unit.change_status(BattleUnit.Status.REGEN, -1)
-	for timed in [BattleUnit.Status.WEAK, BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM]:
+	for timed in [BattleUnit.Status.WEAK, BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM,
+			BattleUnit.Status.ROOT, BattleUnit.Status.SHOCK]:
 		if unit.get_status(timed) > 0:
 			unit.change_status(timed, -1)
 
@@ -989,7 +1237,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= 0.75
 	var crit := false
-	if basic_attack and source.crit_chance > 0 and rng.randi_range(1, 100) <= source.crit_chance:
+	if basic_attack and source.crit_chance > 0 and rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null else rules.max_crit):
 		crit = true
 		damage *= rules.crit_multiplier
 	if basic_attack and source.team == Team.PLAYER and source.attacks_made == 1:
@@ -1003,6 +1251,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	else:
 		damage *= _resist_factor(target.armor)
 	damage *= _resist_factor(target.resists.get(element, 0))
+	if target.get_status(BattleUnit.Status.SHOCK) > 0:
+		damage *= rules.shock_factor
 	var wheel := element_factor(rules, element, target.element)
 	damage *= wheel
 	if source.team == Team.PLAYER:
@@ -1042,6 +1292,10 @@ static func element_factor(p_rules: GameRules, attack_element: int, target_eleme
 	var neutral := CardData.Element.NEUTRAL
 	if attack_element == neutral or target_element == neutral or attack_element == target_element:
 		return 1.0
+	if attack_element == CardData.Element.LIGHT:
+		return p_rules.element_strong if target_element == CardData.Element.SHADOW else 1.0
+	if target_element == CardData.Element.LIGHT:
+		return p_rules.shadow_factor if attack_element == CardData.Element.SHADOW else 1.0
 	if attack_element == CardData.Element.SHADOW or target_element == CardData.Element.SHADOW:
 		return p_rules.shadow_factor
 	var beats := {CardData.Element.FIRE: CardData.Element.NATURE, CardData.Element.NATURE: CardData.Element.WATER,
@@ -1053,7 +1307,8 @@ static func element_factor(p_rules: GameRules, attack_element: int, target_eleme
 ## consumes the mark and sets off the matching combo at reduced power.
 func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> void:
 	if finished or _reacting or element == CardData.Element.NEUTRAL or element == target.mark \
-			or tick < target.mark_ready_tick:
+			or (tick < target.mark_ready_tick and not _trigger_mark) \
+			or (_in_hero_skill and _skill_reacted):
 		return
 	var combo := _combo_for(target.mark, element) if target.mark != CardData.Element.NEUTRAL else null
 	if combo == null:
@@ -1072,10 +1327,13 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_caster = source
 	_spell_focus = null
 	_reacting = true
+	_full_reaction = _amplify_mark
+	_skill_reacted = true
 	for effect in combo.effects:
 		if effect != null:
 			effect.apply(self, source, source.level - 1, target)
 	_reacting = false
+	_full_reaction = false
 	_current_element = previous[0]
 	_magic = previous[1]
 	_caster = previous[2]
@@ -1084,7 +1342,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 
 ## Damage, healing, block and status amounts while a reaction resolves.
 func _scaled(amount: int) -> int:
-	if not _reacting or amount <= 0:
+	if not _reacting or _full_reaction or amount <= 0:
 		return amount
 	return maxi(int(round(amount * rules.reaction_power)), 1)
 

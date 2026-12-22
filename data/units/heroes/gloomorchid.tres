@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/assassin.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"gloomorchid"
+display_name = "Gloomorchid"
+element = 4
+hero_class = ExtResource("2_class")
+hero_type = 1
+theme = "dark orchid stalker"
+skill_names = PackedStringArray("Shadowfall I", "Abyssal Claw I", "Blackout I", "Phantom Swarm II", "Nightmare Bloom II", "Eclipse Nova II", "Dusk Mark III", "Night Rend III", "Eclipse Guard III", "Soul Mist III", "Dark Pulse III", "Void Ambush IV", "Shadowfall IV", "Abyssal Claw IV", "Blackout IV", "Phantom Swarm IV")
+skill_statuses = Array[int]([-1, 1, -1, 6, -1, -1, -1, 1, -1, 6, 1, -1, -1, 4, 6, 1])
+skill_buffs = Array[int]([0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0])

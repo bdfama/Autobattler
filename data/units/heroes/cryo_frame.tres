@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/sentinel.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"cryo_frame"
+display_name = "Cryo-Frame"
+element = 1
+hero_class = ExtResource("2_class")
+hero_type = 2
+theme = "cryogenic defense chassis"
+skill_names = PackedStringArray("Abyssal Wave I", "Floodgate I", "Maelstrom I", "Leviathan Surge II", "Undertow II", "Aqua Lance II", "Frost Spray III", "Tideburst III", "Rainfall III", "Deepwater Pulse III", "Oceanic Guard III", "Tsunami Arc IV", "Abyssal Wave IV", "Floodgate IV", "Maelstrom IV", "Leviathan Surge IV")
+skill_statuses = Array[int]([-1, 7, -1, 6, -1, -1, -1, 7, -1, 6, 7, -1, -1, 4, 6, 7])
+skill_buffs = Array[int]([0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0])

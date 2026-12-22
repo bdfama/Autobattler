@@ -3,7 +3,9 @@ extends Resource
 ## Stats of a unit on the board: a hero (placed by a hero card) or an enemy.
 ## Stats are for level 1; GameRules.level_multipliers scales HP and attack per level.
 
-enum UnitClass { WARRIOR, GUARDIAN, RANGER, MAGE, ROGUE, BEAST }
+enum UnitClass { WARRIOR, SENTINEL, RANGER, MAGE, ASSASSIN, BEAST, CLERIC }
+## Heroes are Nature or Mech; one of each can merge.
+enum HeroType { NONE, NATURE, MECH }
 enum Zone { FRONT, MIDDLE, BACK }
 
 ## GameRules.attack_tempo, set by ContentLibrary so texts show the speed used in fights.
@@ -45,6 +47,17 @@ static var attack_tempo: float = 1.0
 @export_range(-50, 75) var nature_resist: int = 0
 @export_range(-50, 75) var fire_resist: int = 0
 @export_range(-50, 75) var shadow_resist: int = 0
+@export_range(-50, 75) var light_resist: int = 0
+
+@export_group("Hero")
+## Set for heroes: stats, growth and skills come from the class (see use_class).
+@export var hero_class: HeroClassData
+@export var hero_type: HeroType = HeroType.NONE
+@export var theme: String = ""
+## One entry per HeroSkill template.
+@export var skill_names: PackedStringArray = []
+@export var skill_statuses: Array[int] = []
+@export var skill_buffs: Array[int] = []
 
 @export_group("Abilities")
 ## Effects applied to the target on every hit, e.g. ApplyStatus Burn 1.
@@ -55,6 +68,80 @@ static var attack_tempo: float = 1.0
 @export var ability_mana: int = 0
 ## Effects of the ability. Source is this unit; ENEMY hits its current target.
 @export var ability_effects: Array[Effect] = []
+
+
+## Mana per second and percent of HP healed per second (heroes only).
+var start_mana: int = 0
+var mana_regen: float = 0.0
+var hp_regen: float = 0.0
+
+
+## Copies the class's level 1 stats, with a small twist per type and element. ContentLibrary
+## calls this for every hero, so the class files are the only place with numbers.
+func use_class() -> void:
+	unit_class = hero_class.unit_class
+	preferred_zone = hero_class.preferred_zone
+	max_hp = hero_class.max_hp
+	attack = hero_class.attack
+	attack_interval = hero_class.attack_interval
+	attack_range = hero_class.attack_range
+	crit_chance = hero_class.crit_chance
+	magic_power = hero_class.magic_power
+	armor = hero_class.armor
+	magic_resist = hero_class.magic_resist
+	start_mana = hero_class.start_mana
+	mana_regen = hero_class.mana_regen
+	hp_regen = hero_class.hp_regen
+	ability_mana = hero_class.skill_mana
+	if hero_type == HeroType.NATURE:
+		hp_regen += 0.3
+	elif hero_type == HeroType.MECH:
+		armor += 4
+	match element:
+		CardData.Element.FIRE:
+			attack += 1
+		CardData.Element.WATER:
+			start_mana += 3
+		CardData.Element.NATURE:
+			max_hp = int(round(max_hp * 1.02))
+		CardData.Element.SHADOW:
+			crit_chance += 8
+			attack += 1
+			max_hp = int(round(max_hp * 1.15))
+		CardData.Element.LIGHT:
+			magic_resist += 6
+			armor += 3
+			max_hp = int(round(max_hp * 1.15))
+
+
+func type_name() -> String:
+	return String(HeroType.keys()[hero_type]).capitalize()
+
+
+## HP and attack at a level. `multiplier` is GameRules.level_multiplier, used without a class.
+func hp_at(level: int, multiplier: float) -> float:
+	return max_hp * (multiplier if hero_class == null else 1.0 + hero_class.hp_growth / 100.0 * (level - 1))
+
+
+func attack_at(level: int, multiplier: float) -> float:
+	return attack * (multiplier if hero_class == null else 1.0 + hero_class.attack_growth / 100.0 * (level - 1))
+
+
+## Skill power of this hero on its own (no gear, no merge) at a level.
+func skill_power_at(level: int) -> float:
+	if hero_class == null:
+		return 0.0
+	var up := level - 1
+	return hero_class.skill_power(attack_at(level, 1.0), crit_chance + hero_class.crit_growth * up,
+		magic_power + hero_class.magic_growth * up, armor + hero_class.armor_growth * up, hp_at(level, 1.0), level)
+
+
+## "Name: what it does" for the given skills.
+func skill_lines(level: int, picks: Array[int], power: float = -1.0) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	for index in picks:
+		lines.append("%s: %s" % [skill_names[index], HeroSkill.describe(self, index, level, power if power >= 0.0 else skill_power_at(level))])
+	return lines
 
 
 func has_ability() -> bool:
@@ -83,6 +170,8 @@ func resist_for(against: CardData.Element, own_bonus: int) -> int:
 			value = fire_resist
 		CardData.Element.SHADOW:
 			value = shadow_resist
+		CardData.Element.LIGHT:
+			value = light_resist
 		_:
 			return 0
 	if against == element:

@@ -12,6 +12,15 @@ const REPLACED_CARDS := {
 	"iron_skin": "concussion",
 	"swift_boots": "swift_strikes",
 	"ember_ring": "flame_edge",
+	"ember_knight": "wildspark",
+	"tide_guardian": "cryo_frame",
+	"grove_warden": "bloom_engine",
+	"shadow_rogue": "nullwing",
+	"thorn_archer": "briarwyn",
+	"flame_mage": "emberroot",
+	"frost_priestess": "frostfern",
+	"storm_adept": "hydra_drive",
+	"night_stalker": "razor_dronekeeper",
 }
 
 var gems: int = 0

@@ -38,6 +38,7 @@ const ELEMENT_COLORS := {
 	CardData.Element.NATURE: Color("4fae4a"),
 	CardData.Element.FIRE: Color("e0592b"),
 	CardData.Element.SHADOW: Color("8a4fc4"),
+	CardData.Element.LIGHT: Color("e0bd45"),
 }
 
 
@@ -236,17 +237,17 @@ const LOCK_REASON := "Stuck until a campfire frees gems or the world ends."
 
 
 static func origin_color(origin: CardInstance.Origin) -> Color:
-	return MECHANIC_COLOR if origin == CardInstance.Origin.MECHANIC else NATURAL_COLOR
+	return MECHANIC_COLOR if origin == CardInstance.Origin.MECH else NATURAL_COLOR
 
 
-## "N" (Natural), "M" (Mechanic) or both (Hybrid) as small colored squares.
+## "N" (Nature), "M" (Mech) or both (Hybrid) as small colored squares.
 static func origin_badge(origin: CardInstance.Origin) -> Control:
 	var badge := Control.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var letters: Array = []
-	if origin == CardInstance.Origin.NATURAL or origin == CardInstance.Origin.HYBRID:
+	if origin == CardInstance.Origin.NATURE or origin == CardInstance.Origin.HYBRID:
 		letters.append(["N", NATURAL_COLOR])
-	if origin == CardInstance.Origin.MECHANIC or origin == CardInstance.Origin.HYBRID:
+	if origin == CardInstance.Origin.MECH or origin == CardInstance.Origin.HYBRID:
 		letters.append(["M", MECHANIC_COLOR])
 	for i in letters.size():
 		var back := ColorRect.new()

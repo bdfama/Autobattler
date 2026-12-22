@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="HeroClassData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_class_data.gd" id="1_class"]
+
+[resource]
+script = ExtResource("1_class")
+id = &"sentinel"
+unit_class = 1
+role = "Frontline tank; absorbs damage and protects allies."
+preferred_zone = 0
+max_hp = 68
+attack = 4
+attack_interval = 1.2
+crit_chance = 5
+magic_power = 5
+armor = 22
+magic_resist = 15
+start_mana = 10
+mana_regen = 1.4
+hp_regen = 0.6
+hp_growth = 45
+attack_growth = 40
+crit_growth = 1
+magic_growth = 5
+armor_growth = 3
+magic_resist_growth = 3
+start_mana_growth = 4
+mana_regen_growth = 0.3
+hp_regen_growth = 0.15
+resist_growth = 3
+skill_mana = 60
+scaling = 4
+power_factor = 0.66
+attack_reach = 4
+area_reach = 4
+support_reach = 11
+attack_share = 0.65
+area_share = 0.65
+support_share = 0.52

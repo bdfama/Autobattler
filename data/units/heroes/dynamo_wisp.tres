@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/mage.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"dynamo_wisp"
+display_name = "Dynamo Wisp"
+element = 5
+hero_class = ExtResource("2_class")
+hero_type = 2
+theme = "lightning energy chassis"
+skill_names = PackedStringArray("Thunder Crown I", "Solar Verdict I", "Lumen Bolt I", "Flash Step II", "Radiant Mark II", "Prism Cut II", "Halo Pulse III", "Lightning Arc III", "Radiant Storm III", "Prism Nova III", "Judgment Ray III", "Celestial Surge IV", "Thunder Crown IV", "Solar Verdict IV", "Lumen Bolt IV", "Flash Step IV")
+skill_statuses = Array[int]([-1, 7, -1, 10, -1, -1, -1, 7, -1, 10, 7, -1, -1, 0, 10, 7])
+skill_buffs = Array[int]([0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0])

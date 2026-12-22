@@ -3,7 +3,10 @@ extends PanelContainer
 ## Everything about one hero: picture, what it does, its stats and its gear slots.
 
 const SIZE := Vector2(760, 192)
-const ELEMENTS: Array[CardData.Element] = [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW]
+const ELEMENTS: Array[CardData.Element] = [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]
+
+## "Skills" was clicked.
+signal skills_requested(hero: CardInstance)
 
 ## The gear slot icons of the shown hero (also the empty and locked ones).
 var slots: Array[PieceIcon] = []
@@ -46,7 +49,7 @@ func _identity(hero: CardInstance) -> Control:
 	var column := VBoxContainer.new()
 	column.custom_minimum_size = Vector2(120, 0)
 	column.add_theme_constant_override("separation", 0)
-	var picture := PieceIcon.make_you_picture(80) if hero.is_you else PieceIcon.make_picture(hero.data, 80)
+	var picture := PieceIcon.make_you_picture(80) if hero.is_you else PieceIcon.make_picture(hero.data, 64 if hero.data.unit.hero_class != null else 80)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(picture)
 	if hero.is_you:
@@ -60,8 +63,16 @@ func _identity(hero: CardInstance) -> Control:
 	if hero.origin != CardInstance.Origin.NONE:
 		var origin := _centered(hero.origin_name(), 13, UiKit.origin_color(hero.origin).lightened(0.35))
 		origin.mouse_filter = Control.MOUSE_FILTER_PASS
-		origin.tooltip_text = "Merge one Natural and one Mechanic hero into a Hybrid."
+		origin.tooltip_text = "Merge one Nature and one Mech hero into a Hybrid."
 		column.add_child(origin)
+	if hero.data.unit.hero_class != null:
+		var choose := UiKit.button("Skills", func() -> void: skills_requested.emit(hero), 90)
+		choose.name = "Skills"
+		choose.custom_minimum_size.y = 0
+		choose.add_theme_font_size_override("font_size", 13)
+		choose.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		choose.tooltip_text = "See all skills of this hero. From level 3 you choose which 3 it uses."
+		column.add_child(choose)
 	return column
 
 
@@ -113,6 +124,8 @@ func _text_box(parts: PackedStringArray) -> Control:
 
 ## Ability and on-hit passive of a hero, plus those of the hero merged into it.
 static func hero_lines(hero: CardInstance) -> PackedStringArray:
+	if hero.data.unit.hero_class != null:
+		return hero.skill_lines()
 	var lines := _unit_lines(hero.data.unit, hero.level)
 	if hero.part != null and hero.part.unit != null:
 		lines.append("Merged with %s Lv%d" % [hero.part.display_name, hero.part_level])
@@ -165,6 +178,8 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 		rows[3][1] = "all" if fights else "-"
 	for element in ELEMENTS:
 		rows.append(["%s res." % CardData.element_name(element), "%d%%" % unit.resists.get(element, 0)])
+	if rows.size() % 2 == 1:
+		rows.append(["Mana", "%d/%d" % [unit.mana, unit.max_mana]])
 	# Two stats per line: the first half on the left, the second half on the right.
 	var half := rows.size() / 2
 	for i in half:

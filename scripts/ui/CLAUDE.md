@@ -8,6 +8,7 @@
 - You: `YouBar` under the board (HP, block, mana, popups). Click selects `RunState.you` in the HeroPanel (Lone Wolf text from `BattleSim.you_bonus()`); gear can be clicked or dragged onto it. `you` is a `CardInstance` with null `data`: check `is_you` before reading `data`.
 - Relics: `UiKit.relic_icon`, `relic_card` (reward, shop), header icons (click: `RelicList`; flash on "relic" events).
 - Merge/fuse: hero on hero (bench, board or map list) or bag skill on bag skill, by drag or click-hold then click, opens `MergePopup` (`TeamPanel.request_merge`; reasons go out as `notice`). Two mergeable heroes on the board: the popup also offers "Swap places".
+- `SkillPicker` (button "Skills" in `HeroPanel`): all skills of the level, from level 3 pick 3 of 5 (`CardInstance.pick_skill`). Read-only during a fight.
 - Marks on heroes and gear: origin badge (`UiKit.origin_badge`, N/M), second small icon on fused skills, padlock on locked gear (`UiKit.LOCK_REASON`).
 - Card targets: during the fight a clicked card with `needs_target()` waits for a click on a hero or the You bar while the fight stands still (`_targeting`); without living heroes it goes to You.
 - Campfire buttons come from `RunState.rest_options()`. `ElementsHelp` popup (battle and map).

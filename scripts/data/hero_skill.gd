@@ -1,0 +1,145 @@
+class_name HeroSkill
+extends RefCounted
+## The skills of heroes that have a HeroClassData. All heroes share these 16 templates; the
+## class decides whom they reach and how hard they hit, the hero adds its element, names,
+## statuses and buff stats (UnitData.skill_*).
+
+enum Buff { MAGIC, MAGIC_RESIST, ELEMENT_RESIST, STRENGTH, ARMOR, CRIT }
+
+const BUFF_NAMES := {
+	Buff.MAGIC: "magic damage", Buff.MAGIC_RESIST: "magic resist", Buff.ELEMENT_RESIST: "elemental resist",
+	Buff.STRENGTH: "attack", Buff.ARMOR: "damage resist", Buff.CRIT: "crit chance",
+}
+## Percent a buff gives at level 1; +25% of it per level.
+const BUFF_AMOUNTS := {
+	Buff.MAGIC: 30, Buff.MAGIC_RESIST: 16, Buff.ELEMENT_RESIST: 16, Buff.STRENGTH: 24, Buff.ARMOR: 14, Buff.CRIT: 20,
+}
+const BUFF_SECONDS := 8
+const NO_STATUS := -1
+
+## Skills per level: 3, 3, 5, 5. A hero uses PICKS of those of its current level.
+const PICKS := 3
+const FIRST_INDEX: Array[int] = [0, 3, 6, 11]
+const COUNTS: Array[int] = [3, 3, 5, 5]
+const DEFAULT_PICKS: Array = [[0, 1, 2], [3, 4, 5], [6, 9, 10], [11, 12, 14]]
+
+## damage: power on the class's attack reach ("area": on its area reach instead).
+## status: seconds for Weak, Silence, Disarm, Root and Shock, or `dot` power for Burn and Poison.
+## shield / heal: power on the support reach. mana: for the support reach. buff: "self" or
+## "allies" (support reach). sap: percent less attack for the target. trigger: sets off a mark
+## without cooldown. amplify: that reaction at full strength. cleanse: all heroes lose the status.
+const TEMPLATES: Array[Dictionary] = [
+	{"damage": 2.0},
+	{"damage": 0.7, "status": 3, "dot": 1.4},
+	{"buff": "self", "shield": 1.3},
+	{"damage": 1.6, "status": 2, "dot": 0.8},
+	{"shield": 2.2},
+	{"heal": 0.9, "mana": 12},
+	{"damage": 2.3, "trigger": true},
+	{"damage": 0.8, "status": 3, "dot": 1.5, "buff": "self"},
+	{"damage": 1.9, "sap": 25},
+	{"damage": 0.8, "status": 2, "dot": 0.6, "heal": 1.6},
+	{"damage": 1.9, "area": true, "status": 3, "dot": 0.7},
+	{"damage": 2.6, "trigger": true, "amplify": true},
+	{"shield": 2.1, "buff": "allies"},
+	{"damage": 1.9, "status": 3, "dot": 1.2},
+	{"damage": 2.1, "area": true, "status": 3, "dot": 0.8},
+	{"heal": 1.6, "mana": 15, "cleanse": true},
+]
+
+
+## Indexes of the skills a hero can choose from at this level.
+static func choices(level: int) -> Array[int]:
+	var tier := clampi(level, 1, FIRST_INDEX.size()) - 1
+	var list: Array[int] = []
+	for i in COUNTS[tier]:
+		list.append(FIRST_INDEX[tier] + i)
+	return list
+
+
+static func default_picks(level: int) -> Array[int]:
+	var list: Array[int] = []
+	list.assign(DEFAULT_PICKS[clampi(level, 1, DEFAULT_PICKS.size()) - 1])
+	return list
+
+
+static func buff_amount(buff: Buff, level: int) -> int:
+	return int(round(BUFF_AMOUNTS[buff] * (1.0 + 0.25 * (level - 1))))
+
+
+static func is_dot(status: int) -> bool:
+	return status == BattleUnit.Status.BURN or status == BattleUnit.Status.POISON
+
+
+## Poison and Burn add up over casts, so skills that reach many (low share) give far less.
+## Stacks that together deal about `damage`: n stacks deal n + (n-1) + ... + 1.
+static func dot_stacks(damage: float) -> int:
+	return maxi(int(round((sqrt(8.0 * damage + 1.0) - 1.0) / 2.0)), 1)
+
+
+## Weak, Root, Silence and the like last shorter on skills that reach many.
+static func control_seconds(seconds: int, share: float) -> int:
+	return maxi(int(round(seconds * share)), 1)
+
+
+static func amount(power: float, factor: float, share: float) -> int:
+	return maxi(int(round(power * factor * share)), 1)
+
+
+## The same in a few words, for the small card front: "16 damage, 3 Burn".
+static func describe_short(unit: UnitData, index: int, level: int, power: float) -> String:
+	var skill := TEMPLATES[index]
+	var hero_class := unit.hero_class
+	var share := hero_class.area_share if skill.get("area", false) else hero_class.attack_share
+	var status := unit.skill_statuses[index]
+	var parts: PackedStringArray = []
+	if skill.has("damage"):
+		parts.append("%d damage" % amount(power, skill["damage"], share))
+	if skill.has("status") and status != NO_STATUS:
+		parts.append("%s %s" % [str(dot_stacks(power * skill["dot"] * share * share)) if is_dot(status) else "%ds" % control_seconds(skill["status"], share), BattleUnit.STATUS_NAMES[status]])
+	if skill.has("shield"):
+		parts.append("%d block" % amount(power, skill["shield"], hero_class.support_share))
+	if skill.has("heal"):
+		parts.append("heal %d" % amount(power, skill["heal"], hero_class.support_share))
+	if skill.has("buff"):
+		var buff: Buff = unit.skill_buffs[index]
+		parts.append("+%d%% %s" % [buff_amount(buff, level), BUFF_NAMES[buff]])
+	return ", ".join(parts)
+
+
+## What skill `index` of `unit` does, e.g. "Deal 16 Fire damage to the front enemy."
+static func describe(unit: UnitData, index: int, level: int, power: float) -> String:
+	var skill := TEMPLATES[index]
+	var hero_class := unit.hero_class
+	var parts: PackedStringArray = []
+	var area: bool = skill.get("area", false)
+	var reach: String = HeroClassData.REACH_TEXT[hero_class.area_reach if area else hero_class.attack_reach]
+	var share := hero_class.area_share if area else hero_class.attack_share
+	var status := unit.skill_statuses[index]
+	if skill.has("damage"):
+		parts.append("Deal %d %s damage to %s" % [amount(power, skill["damage"], share), CardData.element_name(unit.element), reach])
+	if skill.has("status") and status != NO_STATUS:
+		if is_dot(status):
+			parts.append("Apply %d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]])
+		else:
+			parts.append("%s for %ds" % [BattleUnit.STATUS_NAMES[status], control_seconds(skill["status"], share)])
+	if skill.has("sap"):
+		parts.append("It loses %d%% attack for %ds" % [skill["sap"], BUFF_SECONDS])
+	if skill.get("amplify", false):
+		parts.append("Sets off its mark at full strength")
+	elif skill.get("trigger", false):
+		parts.append("Always sets off its mark")
+	var support: String = HeroClassData.REACH_TEXT[hero_class.support_reach]
+	if skill.has("shield"):
+		parts.append("Give %d block to %s" % [amount(power, skill["shield"], hero_class.support_share), support])
+	if skill.has("heal"):
+		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
+	if skill.has("mana"):
+		parts.append("+%d mana for the others" % skill["mana"])
+	if skill.has("buff"):
+		var buff: Buff = unit.skill_buffs[index]
+		parts.append("%s +%d%% %s for %ds" % ["Gain" if skill["buff"] == "self" else "They get",
+			buff_amount(buff, level), BUFF_NAMES[buff], BUFF_SECONDS])
+	if skill.has("cleanse") and status != NO_STATUS:
+		parts.append("Cleanses %s" % BattleUnit.STATUS_NAMES[status])
+	return ". ".join(parts) + "."

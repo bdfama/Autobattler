@@ -2,7 +2,7 @@ class_name ClassStatRelicEffect
 extends RelicEffect
 ## Heroes of one class get extra HP and/or attack.
 
-@export var unit_class: UnitData.UnitClass = UnitData.UnitClass.GUARDIAN
+@export var unit_class: UnitData.UnitClass = UnitData.UnitClass.SENTINEL
 ## Ignore unit_class and buff every hero.
 @export var all_classes: bool = false
 @export var hp_percent: int = 30

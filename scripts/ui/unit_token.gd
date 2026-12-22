@@ -94,7 +94,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	return self
 
 
-## Natural / Mechanic badge of a hero.
+## Nature / Mech badge of a hero.
 func set_origin(origin: CardInstance.Origin) -> void:
 	if origin == CardInstance.Origin.NONE:
 		return

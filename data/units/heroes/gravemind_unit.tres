@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/mage.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"gravemind_unit"
+display_name = "Gravemind Unit"
+element = 4
+hero_class = ExtResource("2_class")
+hero_type = 2
+theme = "shadow AI chassis"
+skill_names = PackedStringArray("Nightmare Bloom I", "Eclipse Nova I", "Void Requiem I", "Oblivion Strike II", "Umbral Dart II", "Shade Step II", "Dark Pulse III", "Void Ambush III", "Shadowfall III", "Abyssal Claw III", "Blackout III", "Phantom Swarm IV", "Nightmare Bloom IV", "Eclipse Nova IV", "Void Requiem IV", "Oblivion Strike IV")
+skill_statuses = Array[int]([-1, 1, -1, 6, -1, -1, -1, 1, -1, 6, 1, -1, -1, 4, 6, 1])
+skill_buffs = Array[int]([0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0])

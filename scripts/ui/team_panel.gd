@@ -53,6 +53,11 @@ func _ready() -> void:
 	hero_panel = HeroPanel.new()
 	hero_panel.position = Vector2(0, SIZE.y - HeroPanel.SIZE.y)
 	add_child(hero_panel)
+	hero_panel.skills_requested.connect(func(hero: CardInstance) -> void:
+		var popup := SkillPicker.open(popup_host if popup_host != null else self, hero, _read_only)
+		popup.changed.connect(func() -> void:
+			select(hero)
+			changed.emit()))
 	refresh()
 
 
@@ -159,7 +164,7 @@ func request_merge(target: CardInstance, moved: CardInstance, on_swap: Callable 
 	var possible := RunState.can_merge_heroes(target, moved) if heroes else RunState.can_fuse_skills(target, moved)
 	if not possible:
 		if heroes:
-			notice.emit("Merging needs one Natural and one Mechanic hero.")
+			notice.emit("Merging needs one Nature and one Mech hero.")
 		else:
 			notice.emit("These can't be fused: a fused skill holds two skills already.")
 		return
@@ -261,7 +266,7 @@ func _on_hero_clicked(icon: PieceIcon) -> void:
 		if RunState.can_merge_heroes(icon.piece, moved):
 			request_merge(icon.piece, moved)
 			return
-		notice.emit("Merging needs one Natural and one Mechanic hero.")
+		notice.emit("Merging needs one Nature and one Mech hero.")
 	var was_held := held == icon.piece
 	select(icon.piece)
 	if was_held or icon.piece.is_you:

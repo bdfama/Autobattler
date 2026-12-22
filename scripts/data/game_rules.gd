@@ -107,6 +107,13 @@ extends Resource
 @export var element_weak: float = 0.75
 ## Shadow deals and takes this much with every other element.
 @export var shadow_factor: float = 1.25
+## Light beats Shadow by element_strong and takes shadow_factor from it; the rest is neutral.
+## Attack lost by a disarmed unit without gear (0.4 = -40%).
+@export var disarm_attack_loss: float = 0.4
+## Attack lost by a silenced unit without a mana bar.
+@export var silence_attack_loss: float = 0.25
+## Extra damage a shocked unit takes.
+@export var shock_factor: float = 1.25
 ## Part of a combo's effects that a reaction on a marked enemy deals.
 @export var reaction_power: float = 0.5
 ## Seconds before the same enemy can be marked again after a reaction.
@@ -130,6 +137,18 @@ extends Resource
 @export_group("Merging")
 ## Part of the stats of the merged-in hero that the kept hero gains.
 @export var hybrid_stat_share: float = 0.25
+## Part of the other half's skill power that the skills of each half gain.
+@export var merge_power_share: float = 0.15
+## Part of random card offers that is a hero, and part of those that levels one you have.
+@export var hero_offer_share: float = 0.3
+@export var known_hero_share: float = 0.4
+## Extra skill power for a merge of two heroes of the same element (they can't set off
+## reactions on their own).
+@export var pure_merge_bonus: float = 0.15
+## A merge never multiplies the power of a skill by more than this.
+@export var merge_power_cap: float = 1.5
+## Crit chance of heroes stops here.
+@export var max_crit: int = 75
 
 @export_group("Services")
 ## Options at a campfire besides resting, picked at random.

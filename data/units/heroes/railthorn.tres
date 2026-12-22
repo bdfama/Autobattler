@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/hero_classes/ranger.tres" id="2_class"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"railthorn"
+display_name = "Railthorn"
+element = 2
+hero_class = ExtResource("2_class")
+hero_type = 2
+theme = "thorn railgun chassis"
+skill_names = PackedStringArray("Seed Volley I", "Vine Lash I", "Bloom Guard I", "Spore Burst II", "Thorn Barrage II", "Wildgrowth II", "Primal Harvest III", "Grove Awakening III", "Worldroot Strike III", "Living Canopy III", "Briar Shot III", "Root Snare IV", "Seed Volley IV", "Vine Lash IV", "Bloom Guard IV", "Spore Burst IV")
+skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
+skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

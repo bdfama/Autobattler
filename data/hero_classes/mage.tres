@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="HeroClassData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_class_data.gd" id="1_class"]
+
+[resource]
+script = ExtResource("1_class")
+id = &"mage"
+unit_class = 3
+role = "Backline spell attacker; casts from the rear row and scales primarily with M."
+preferred_zone = 2
+max_hp = 30
+attack = 5
+attack_interval = 1.4
+attack_range = 3
+crit_chance = 5
+magic_power = 25
+armor = 2
+magic_resist = 12
+start_mana = 18
+mana_regen = 2.0
+hp_regen = 0.1
+hp_growth = 50
+attack_growth = 40
+crit_growth = 2
+magic_growth = 10
+armor_growth = 1
+magic_resist_growth = 2
+start_mana_growth = 5
+mana_regen_growth = 0.4
+hp_regen_growth = 0.05
+resist_growth = 1
+skill_mana = 60
+scaling = 2
+power_factor = 0.78
+magic_damage = true
+attack_reach = 2
+area_reach = 7
+support_reach = 10
+attack_share = 0.7
+area_share = 0.6
+support_share = 1.0

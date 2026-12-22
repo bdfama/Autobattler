@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SkillComboData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="d"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="h"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="s"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("d")
+amount = 6
+per_level = 3
+target = 2
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("h")
+amount = 12
+per_level = 6
+target = 4
+
+[sub_resource type="Resource" id="E2"]
+script = ExtResource("s")
+stacks = 2
+per_level = 1
+target = 4
+status = 2
+
+[resource]
+script = ExtResource("c")
+id = &"dawn_bloom"
+display_name = "Dawn Bloom"
+element_a = 5
+element_b = 2
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("E2")])
+fx = 8
