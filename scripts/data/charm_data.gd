@@ -10,7 +10,7 @@ enum Op { ADD, TIMES, COPY }
 @export var art: Texture2D
 @export var rarity: CardData.Rarity = CardData.Rarity.COMMON
 @export var op: Op = Op.ADD
-## What counts. ADD: reaction, crit, kill, card, alternate, big_card, skill, time, heroes, elements, gold, bosses.
+## What counts. ADD: reaction, crit, kill, card, same, opposite, dusk, big_card, skill, time, heroes, elements, gold, bosses.
 ## TIMES: mono, few_heroes, front, merged, unmerged, cards. COPY: mirror.
 @export var rule: StringName
 ## ADD: Mult per count. TIMES: the factor.
