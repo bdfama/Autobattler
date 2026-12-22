@@ -134,6 +134,20 @@ extends Resource
 ## Percent points of magic damage (spells and skills) per empty spot.
 @export var lone_wolf_magic: int = 38
 
+@export_group("Relics")
+## Slots for equipped relics in act 1; more per act, up to the maximum.
+@export var relic_slots: int = 3
+@export var relic_slots_per_act: int = 1
+@export var max_relic_slots: int = 6
+## Chance per rarity tier of an offered relic. Common and Uncommon are one tier (the Common entry).
+@export var relic_rarity_weights: Dictionary = {
+	CardData.Rarity.COMMON: 45,
+	CardData.Rarity.UNCOMMON: 45,
+	CardData.Rarity.RARE: 35,
+	CardData.Rarity.EPIC: 15,
+	CardData.Rarity.LEGENDARY: 5,
+}
+
 @export_group("Merging")
 ## Part of the stats of the merged-in hero that the kept hero gains.
 @export var hybrid_stat_share: float = 0.25

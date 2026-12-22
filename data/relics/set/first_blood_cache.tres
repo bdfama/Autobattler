@@ -22,4 +22,5 @@ id = &"first_blood_cache"
 display_name = "First Blood Cache"
 art = ExtResource("art")
 rarity = 2
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

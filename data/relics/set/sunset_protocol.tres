@@ -22,4 +22,5 @@ id = &"sunset_protocol"
 display_name = "Sunset Protocol"
 art = ExtResource("art")
 rarity = 2
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

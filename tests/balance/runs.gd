@@ -36,7 +36,7 @@ func fight(stat: Dictionary) -> String:
 			if h.has_free_item_slot(): run.equip(g, h); break
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
-	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you)
+	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks)
 	run.lock_gear()
 	var hand: Array = run.draw_hand()
 	var ev: Array = sim.start()
@@ -59,7 +59,7 @@ func fight(stat: Dictionary) -> String:
 	if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0}
 	stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played
 	if sim.winner == "player": stat[k].w += 1
-	return run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds)
+	return run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
 func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")

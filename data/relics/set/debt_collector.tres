@@ -22,4 +22,5 @@ id = &"debt_collector"
 display_name = "Debt Collector"
 art = ExtResource("art")
 rarity = 2
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

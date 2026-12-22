@@ -22,4 +22,5 @@ id = &"minimalist_core"
 display_name = "Minimalist Core"
 art = ExtResource("art")
 rarity = 4
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

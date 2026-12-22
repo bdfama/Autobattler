@@ -525,7 +525,7 @@ func _start_fight() -> void:
 	for cell: Vector2i in RunState.board:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
 	sim = BattleSim.new(RunState.rules, RunState.hp, RunState.max_hp, heroes, RunState.current_encounter(),
-		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you)
+		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks)
 	_board.clear_tokens()
 	_tokens.clear()
 	for unit in sim.units:
@@ -922,7 +922,8 @@ func _end_battle(event: Dictionary) -> void:
 	column.add_child(UiKit.title(titles.get(winner, winner)))
 	column.add_child(UiKit.label("Fight took %.1f seconds" % event["seconds"], 16, UiKit.MUTED))
 	column.add_child(UiKit.button("Continue", func() -> void:
-		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds())), 260))
+		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
+			sim.tick / float(BattleSim.TICKS_PER_SECOND))), 260))
 	var fallen := _fallen_heroes()
 	if not fallen.is_empty() and winner != "enemies":
 		var names: PackedStringArray = []

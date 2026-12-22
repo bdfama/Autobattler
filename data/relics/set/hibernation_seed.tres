@@ -22,4 +22,5 @@ id = &"hibernation_seed"
 display_name = "Hibernation Seed"
 art = ExtResource("art")
 rarity = 2
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])
