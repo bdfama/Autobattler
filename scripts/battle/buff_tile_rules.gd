@@ -188,13 +188,16 @@ func stands_still(unit: BattleUnit) -> bool:
 
 
 ## Ticks until the next step. Fractions are carried over, so small bonuses count.
-func move_delay(unit: BattleUnit) -> int:
+func move_delay(sim: BattleSim, unit: BattleUnit) -> int:
 	var percent := 0.0
 	if unit.tile != null:
 		match unit.tile.rule:
 			# Only asked when the hero walks, so the first step already leaves the tile.
 			&"move_speed", &"move_to_attack", &"move_after_leaving":
 				percent = _value(unit, "move")
+				if unit.tile.rule == &"move_after_leaving":
+					# The same key again only renews it.
+					sim.add_mod(unit, "tile:left", {"speed": _value(unit, "speed")}, 0.0)
 			&"low_hp_mods":
 				if _below(unit, _value(unit, "below")):
 					percent = _value(unit, "move")
