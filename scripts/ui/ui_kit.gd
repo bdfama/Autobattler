@@ -19,6 +19,9 @@ const INK := Color("f4efe9")
 const MUTED := Color("b7c4c6")
 const BACKGROUND := Color("132125")
 
+## Popups lie above the battlefield, its panels, damage numbers and effects.
+const POPUP_Z := 60
+
 ## One color per card type. Relics use RELIC_COLOR.
 const KIND_COLORS := {
 	CardData.Kind.HERO: TEAL,
@@ -320,7 +323,7 @@ static func lock_mark() -> Control:
 ## Dark overlay with a centered gold panel; returns the panel's column.
 static func popup_column(overlay: Control, separation: int = 10) -> VBoxContainer:
 	overlay.top_level = true
-	overlay.z_index = 150
+	overlay.z_index = 150 # Above POPUP_Z: these can open on top of a full-screen popup.
 	overlay.position = Vector2.ZERO
 	overlay.size = overlay.get_viewport_rect().size
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP

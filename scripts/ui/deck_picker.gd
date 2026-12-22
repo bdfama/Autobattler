@@ -12,6 +12,7 @@ var mode: Mode = Mode.VIEW
 
 func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	mode = p_mode
+	z_index = UiKit.POPUP_Z
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()

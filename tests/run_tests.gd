@@ -37,6 +37,8 @@ func _initialize() -> void:
 	_test_combat_stats()
 	_test_deterministic()
 	_test_fight_stats()
+	_test_board_geometry()
+	_test_damage_bar()
 	_test_hit_count_passives()
 	_test_you_and_gem_lock()
 	_test_origins_and_merging()
@@ -681,6 +683,11 @@ func _test_fight_stats() -> void:
 		for i in rows.size():
 			total += rows[i]["damage"]
 			kills += rows[i]["kills"]
+			var typed := 0
+			for type: StringName in rows[i]["by_type"]:
+				check(BattleSim.DAMAGE_TYPES.has(type), "%s: known damage type %s" % [id, type])
+				typed += rows[i]["by_type"][type]
+			check(typed == rows[i]["damage"], "%s: damage per type adds up" % id)
 			check(i == 0 or rows[i - 1]["damage"] >= rows[i]["damage"], "%s: stats sorted by damage" % id)
 		var dead := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and not u.is_alive()).size()
 		check(total == lost and total > 0, "%s: damage stats %d match enemy losses %d" % [id, total, lost])
@@ -693,6 +700,7 @@ func _test_fight_stats() -> void:
 	slime.hp = 2
 	sim.play_spell(CardInstance.new(card("fireball")))
 	check(sim.commander.stats["damage"] > 0, "spell damage goes to You")
+	check(sim.commander.stats["by_type"].get(&"fire", 0) == sim.commander.stats["damage"], "Fireball counts as fire damage")
 	var burner := sim.units[0]
 	var other := sim.units[2]
 	other.hp = 3
@@ -701,6 +709,33 @@ func _test_fight_stats() -> void:
 	sim._caster = null
 	sim._tick_statuses(other)
 	check(burner.stats["damage"] == 3 and burner.stats["kills"] == 1, "burn credits its applier without overkill")
+
+
+func _test_board_geometry() -> void:
+	var view: GDScript = load("res://scripts/ui/board_view.gd")
+	var none := Vector2i(-1, -1)
+	for y in BattleSim.BOARD_HEIGHT:
+		for x in BattleSim.BOARD_WIDTH:
+			var center: Vector2 = view.cell_center(Vector2i(x, y))
+			for offset: Vector2 in [Vector2.ZERO, Vector2(55, 0), Vector2(-55, 0), Vector2(0, 27), Vector2(0, -27)]:
+				check(view.point_to_cell(center + offset) == Vector2i(x, y), "point %s of cell %d,%d maps back" % [offset, x, y])
+	# The floor corners are top (730,124), right (1150,334), bottom (550,634), left (130,424).
+	check(view.cell_top(Vector2i(7, 0)) == Vector2(1150, 334) and view.cell_top(Vector2i(7, 10)) == Vector2(550, 634)
+		and view.cell_top(Vector2i(0, 10)) == Vector2(130, 424), "floor corners")
+	for point: Vector2 in [Vector2(730, 120), Vector2(1156, 334), Vector2(550, 640), Vector2(124, 424),
+			Vector2(200, 200), Vector2(1100, 600), Vector2.ZERO]:
+		check(view.point_to_cell(point) == none, "%s is outside the floor" % point)
+
+
+func _test_damage_bar() -> void:
+	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
+	var parts: Array = panel.segments({&"poison": 3, &"fire": 5, &"physical": 7, &"water": 0})
+	check(parts == [{"type": &"physical", "value": 7}, {"type": &"fire", "value": 5}, {"type": &"poison", "value": 3}],
+		"stacked bar segments follow the damage type order: %s" % [parts])
+	var colors := {}
+	for type: StringName in BattleSim.DAMAGE_TYPES:
+		colors[panel.type_color(type)] = true
+	check(colors.size() == BattleSim.DAMAGE_TYPES.size(), "every damage type has its own color")
 
 
 func _test_hit_count_passives() -> void:

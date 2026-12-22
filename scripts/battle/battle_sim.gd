@@ -18,6 +18,18 @@ const STUN_IMMUNITY_TICKS := 20
 ## The opening: Rush classes and relics work now, Stall ones after it.
 const OPENING_SECONDS := 10
 
+## Damage types of the damage monitor, in the order it draws them.
+const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"nature", &"shadow", &"light", &"poison", &"other"]
+const ELEMENT_TYPES := {
+	CardData.Element.WATER: &"water",
+	CardData.Element.NATURE: &"nature",
+	CardData.Element.FIRE: &"fire",
+	CardData.Element.SHADOW: &"shadow",
+	CardData.Element.LIGHT: &"light",
+}
+## HP loss that ignores block, by its cause; everything else is "other".
+const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical"}
+
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
 var commander: BattleUnit ## The player. Not on the board.
@@ -1116,7 +1128,7 @@ func team_stats(team: Team = Team.PLAYER) -> Array[Dictionary]:
 		var unit := side[i]
 		rows.append({"unit": unit, "name": unit.display_name, "damage": unit.stats["damage"], "taken": unit.stats["taken"],
 			"healing": unit.stats["healing"], "blocked": unit.stats["blocked"], "shield": unit.stats["shield"],
-			"kills": unit.stats["kills"], "alive": unit.is_alive()})
+			"kills": unit.stats["kills"], "by_type": unit.stats["by_type"].duplicate(), "alive": unit.is_alive()})
 	return rows
 
 
@@ -1125,14 +1137,22 @@ func _status_source(unit: BattleUnit, status: BattleUnit.Status) -> BattleUnit:
 	return find_unit(unit.status_sources.get(status, ""))
 
 
-## Books removed HP + block. Uncredited damage to enemies counts for the player.
-func _record_damage(source: BattleUnit, target: BattleUnit, removed: int) -> void:
+## Type of a hit for the damage monitor: attacks are physical, magic goes by its element.
+static func damage_type(element: int, magic: bool) -> StringName:
+	return ELEMENT_TYPES.get(element, &"magic") if magic else &"physical"
+
+
+## Books removed HP + block, also per damage type (DAMAGE_TYPES). Uncredited damage to enemies counts for the player.
+func _record_damage(source: BattleUnit, target: BattleUnit, removed: int, type: StringName) -> void:
 	target.stats["taken"] += removed
 	if source == null and target.team == Team.ENEMY:
 		source = commander
 	if source == null or source.team == target.team:
 		return
 	source.stats["damage"] += removed
+	if removed > 0:
+		var by_type: Dictionary = source.stats["by_type"]
+		by_type[type] = int(by_type.get(type, 0)) + removed
 	if removed > 0 and not target.is_alive():
 		source.stats["kills"] += 1
 	if source == commander and removed > 0:
@@ -1355,7 +1375,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	target.stats["blocked"] += blocked
 	var removed := hp_before - target.hp
 	_cheat_death(target)
-	_record_damage(source, target, blocked + removed)
+	_record_damage(source, target, blocked + removed, damage_type(element, _magic))
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit,
 		"effect": signi(int(signf(wheel - 1.0)))})
@@ -1492,7 +1512,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 	target.hp = maxi(target.hp - amount, 0)
 	var removed := hp_before - target.hp
 	_cheat_death(target)
-	_record_damage(source, target, removed)
+	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"))
 	if relic_rules != null and (cause == "Burn" or cause == "Poison"):
 		relic_rules.after_dot(self, source, removed)
 	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})

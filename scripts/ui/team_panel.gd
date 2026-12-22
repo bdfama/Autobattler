@@ -4,7 +4,8 @@ extends Control
 ## hero (or you). Gear moves for free until a fight locks it: click it and click where it
 ## should go, or drag it. A skill on a skill fuses them, a hero on a hero merges them
 ## (MergePopup).
-## The battle screen places it next to the board; TeamScreen shows it on the map.
+## The battle screen uses it `docked`: a HeroSummary top left (the HeroPanel is its popup)
+## and bench, bag and hand as tabs of a dock bottom right. TeamScreen shows it on the map.
 
 ## The team changed (gear moved). The owner redraws what depends on it.
 signal changed
@@ -14,13 +15,24 @@ signal held_changed(piece: CardInstance)
 signal bench_requested(hero: CardInstance)
 ## Why something did not work, for the screen's hint line.
 signal notice(text: String)
+## Another dock tab was opened (docked only).
+signal tab_changed(tab: Tab)
+
+enum Tab { HEROES, GEAR, HAND }
 
 const SIZE := Vector2(760, 376)
 const AREA := Vector2(375, 176)
+const SCREEN := Vector2(1280, 720)
+const DOCK := Rect2(700, 575, 568, 141)
+const TAB_HEIGHT := 28.0
 
 ## Battle preparation: heroes can be picked up and benched, and only the bench is listed.
 ## Off (map): every hero is listed and only gear moves.
 var placing: bool = true
+## Battle layout, see above. Set before adding to the tree.
+var docked: bool = false
+var tab: Tab = Tab.HEROES
+var summary: HeroSummary
 var held: CardInstance
 var selected: CardInstance
 ## Energy it costs to place a hero (shown on the bench): func(hero) -> int.
@@ -32,18 +44,22 @@ var _bench: PieceArea
 var _bag: PieceArea
 var _ghost: Control
 var _read_only: bool = false
+var _tabs: HBoxContainer
+var _close_details: Button
 
 
 func _ready() -> void:
-	custom_minimum_size = SIZE
-	size = SIZE
+	custom_minimum_size = SCREEN if docked else SIZE
+	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bench = PieceArea.new().setup("Bench: place heroes (number = energy)" if placing else "Heroes", 5, AREA, UiKit.TEAL)
+	_bench = PieceArea.new().setup("Bench: place heroes (number = energy)" if placing else "Heroes",
+		8 if docked else 5, _area_size(), UiKit.TEAL)
 	_bench.clicked.connect(_on_bench_clicked)
 	_bench.can_drop_check = func(data: Dictionary) -> bool: return placing and data.has("hero_cell")
 	_bench.dropped.connect(func(data: Dictionary) -> void: bench_requested.emit(RunState.board[data["hero_cell"]]))
 	add_child(_bench)
-	_bag = PieceArea.new().setup("Skills (locked once a fight starts)", 5, AREA, UiKit.STONE)
+	_bag = PieceArea.new().setup("Skills (locked once a fight starts)",
+		8 if docked else 5, _area_size(), UiKit.STONE)
 	_bag.position = Vector2(SIZE.x - AREA.x, 0)
 	_bag.clicked.connect(_on_bag_clicked)
 	_bag.can_drop_check = func(data: Dictionary) -> bool:
@@ -58,7 +74,75 @@ func _ready() -> void:
 		popup.changed.connect(func() -> void:
 			select(hero)
 			changed.emit()))
+	if docked:
+		_build_dock()
 	refresh()
+
+
+func _area_size() -> Vector2:
+	return Vector2(DOCK.size.x, DOCK.size.y - TAB_HEIGHT) if docked else AREA
+
+
+func _build_dock() -> void:
+	var content := DOCK.position + Vector2(0, TAB_HEIGHT)
+	_bench.position = content
+	_bag.position = content
+	_tabs = HBoxContainer.new()
+	_tabs.position = DOCK.position
+	_tabs.add_theme_constant_override("separation", 4)
+	add_child(_tabs)
+	for entry: Array in [[Tab.HEROES, "Heroes"], [Tab.GEAR, "Gear"], [Tab.HAND, "Hand"]]:
+		var which: Tab = entry[0]
+		var button := UiKit.button(entry[1], set_tab.bind(which), 96)
+		button.name = "Tab" + entry[1]
+		button.custom_minimum_size.y = TAB_HEIGHT - 2
+		button.add_theme_font_size_override("font_size", 14)
+		button.toggle_mode = true
+		# Dragging something over a tab opens it.
+		button.set_drag_forwarding(Callable(), func(_at: Vector2, _data: Variant) -> bool:
+			set_tab.call_deferred(which)
+			return false, Callable())
+		_tabs.add_child(button)
+	summary = HeroSummary.new()
+	summary.position = Vector2(12, 56)
+	summary.details_requested.connect(func() -> void: show_details(not hero_panel.visible))
+	add_child(summary)
+	hero_panel.position = Vector2(12, 232)
+	hero_panel.z_index = 3 # Above the bars of the units.
+	summary.z_index = 3
+	move_child(hero_panel, -1)
+	_close_details = UiKit.button("Close", show_details.bind(false), 80)
+	_close_details.position = hero_panel.position + Vector2(HeroPanel.SIZE.x + 4, 0)
+	_close_details.custom_minimum_size.y = 30
+	_close_details.z_index = 3
+	add_child(_close_details)
+	show_details(false)
+	set_tab(Tab.HEROES)
+
+
+func set_tab(which: Tab) -> void:
+	if not docked or _read_only:
+		return
+	tab = which
+	_bench.visible = which == Tab.HEROES
+	_bag.visible = which == Tab.GEAR
+	for i in _tabs.get_child_count():
+		(_tabs.get_child(i) as Button).set_pressed_no_signal(i == which)
+	tab_changed.emit(which)
+
+
+func show_details(on: bool) -> void:
+	hero_panel.visible = on
+	_close_details.visible = on
+
+
+## True if a screen position is on one of the docked panels, not on the board behind it.
+func covers(global_point: Vector2) -> bool:
+	if not docked:
+		return false
+	var panels: Array[Control] = [summary, hero_panel, _close_details, _bench, _bag, _tabs]
+	return panels.any(func(c: Control) -> bool:
+		return c.is_visible_in_tree() and c.get_global_rect().has_point(global_point))
 
 
 ## During a fight only the hero panel stays, and gear can't be moved.
@@ -67,6 +151,8 @@ func set_fight_mode() -> void:
 	_read_only = true
 	_bench.visible = false
 	_bag.visible = false
+	if docked:
+		_tabs.visible = false
 
 
 ## `unit` is the live unit during a fight; `bonus` is then BattleSim.you_bonus().
@@ -74,13 +160,23 @@ func select(hero: CardInstance, unit: BattleUnit = null, bonus: Dictionary = {})
 	selected = hero
 	if hero == null:
 		hero_panel.show_empty()
+		if docked:
+			summary.show_empty()
 		return
 	if hero.is_you and unit == null:
 		var preview := _preview_you()
 		unit = preview.commander
 		bonus = preview.you_bonus()
-	hero_panel.show_hero(hero, unit if unit != null else RunState.preview_unit(hero), bonus)
-	for icon in hero_panel.slots:
+	var shown := unit if unit != null else RunState.preview_unit(hero)
+	hero_panel.show_hero(hero, shown, bonus)
+	_wire_slots(hero_panel.slots)
+	if docked:
+		summary.show_hero(hero, shown)
+		_wire_slots(summary.slots)
+
+
+func _wire_slots(slots: Array[PieceIcon]) -> void:
+	for icon in slots:
 		if icon.piece != null and icon.piece.locked:
 			icon.clicked.connect(_on_slot_clicked)
 			continue
@@ -204,6 +300,8 @@ func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
 func pick_up(piece: CardInstance) -> void:
 	put_down()
 	held = piece
+	if RunState.holder_of(piece) != null:
+		set_tab(Tab.GEAR) # So it can go back into the bag.
 	_ghost = Control.new()
 	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ghost.top_level = true
@@ -227,6 +325,9 @@ func put_down() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if docked and held == null and hero_panel.visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		show_details(false)
+		get_viewport().set_input_as_handled()
 	if held == null:
 		return
 	if event is InputEventMouseMotion:
