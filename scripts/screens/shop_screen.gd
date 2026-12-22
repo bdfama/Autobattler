@@ -269,6 +269,7 @@ func _buy(key: String, index: int) -> void:
 		return
 	if RunState.spend_gold(card.get_shop_price()):
 		_message = RunState.acquire(card)
+		Sfx.play("coin")
 		_sold[key + str(index)] = true
 		_build()
 		LevelUpPicker.open_if_pending(self, _build)
@@ -280,6 +281,8 @@ func _buy_relic(index: int) -> void:
 	if RunState.spend_gold(RunState.rules.relic_price):
 		var relic := _relics[index]
 		RunState.add_relic(relic)
+		Sfx.play("coin")
+		Sfx.play("relic")
 		_message = "+ %s" % relic.display_name
 		_sold["relics%d" % index] = true
 		_build()
@@ -290,6 +293,7 @@ func _upgrade() -> void:
 	picker.picked.connect(func(card: CardInstance) -> void:
 		if RunState.spend_gold(RunState.rules.upgrade_spell_price):
 			_message = RunState.upgrade_spell(card.data)
+			Sfx.play("coin")
 			_upgraded_here = true
 		_build()
 		LevelUpPicker.open_if_pending(self, _build))
@@ -301,6 +305,7 @@ func _remove() -> void:
 	picker.picked.connect(func(card: CardInstance) -> void:
 		if RunState.spend_gold(RunState.rules.remove_price):
 			RunState.remove_card(card)
+			Sfx.play("coin")
 			_removed_here = true
 			_message = "%s removed." % card.data.display_name
 		_build())
@@ -310,5 +315,6 @@ func _remove() -> void:
 func _cleanse(affliction: RelicData) -> void:
 	if RunState.spend_gold(RunState.rules.cleanse_price):
 		RunState.cleanse_affliction(affliction)
+		Sfx.play("coin")
 		_message = "%s cleansed." % affliction.display_name
 		_build()

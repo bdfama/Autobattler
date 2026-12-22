@@ -99,6 +99,13 @@ func _initialize() -> void:
 	await _test_map_screen()
 	await _test_place_screens()
 	_test_music()
+	_test_chain_rules()
+	await _test_chain_across_spell()
+	await _test_victory_count()
+	_test_sound_setting()
+	await _test_menu_buttons()
+	_test_run_save()
+	_test_card_locks()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -3374,6 +3381,324 @@ func _test_music() -> void:
 	save.load_game() # The loads above replaced the settings and progress in memory.
 	save.music_on = was_on
 	player.set_volume(was_volume)
+
+
+## A run part way: merged heroes, fused skill, gear, perks, relics, tiles, blessing.
+func _saved_run() -> Node:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	run.rng.seed = 9007199254740995 # Beyond 2^53.
+	var heroes: Array = run.heroes()
+	var keep: CardInstance = heroes[0]
+	var other: CardInstance = heroes[1]
+	keep.origin = CardInstance.Origin.NATURE
+	other.origin = CardInstance.Origin.MECH
+	run.place_hero(other, Vector2i(3, 6))
+	run.merge_heroes(keep, other)
+	var skills: Array[CardInstance] = []
+	for data: CardData in lib.cards.values():
+		if data.kind == CardData.Kind.SKILL and data.resource_path.begins_with("res://data/") and skills.size() < 3:
+			var skill := CardInstance.new(data)
+			run.deck.append(skill)
+			skills.append(skill)
+	run.fuse_skills(skills[0], skills[1])
+	run.equip(skills[0], keep)
+	run.equip(skills[2], run.you)
+	run.lock_gear()
+	keep.wound = 0.25
+	keep.scars = 2
+	keep.skill_picks["2"] = [1, 0] as Array[int]
+	for relic: RelicData in lib.relics.values().slice(0, 3):
+		run.add_relic(relic)
+	run.relic_stacks[run.relics[0].id] = 3
+	run.blessings.append({"relic": lib.blessings.values()[0], "fights": 2})
+	run.afflictions.append(lib.afflictions.values()[0])
+	run.buff_tiles.append(lib.buff_tiles.values()[0])
+	run.last_curse_text = "Cursed \u2014 \u00e9"
+	run.gold = 500
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.FIGHT:
+			run.enter_node(id)
+			break
+	return run
+
+
+## Everything a run holds as text; objects are numbered so shared instances show.
+func _snapshot(value: Variant, seen: Dictionary) -> String:
+	if value is Array:
+		return "[%s]%d" % [",".join(value.map(func(v: Variant) -> String: return _snapshot(v, seen))), value.get_typed_builtin()]
+	if value is Dictionary:
+		var parts: PackedStringArray = []
+		for key: Variant in value:
+			parts.append(_snapshot(key, seen) + ":" + _snapshot(value[key], seen))
+		return "{%s}" % ",".join(parts)
+	if value is RandomNumberGenerator:
+		return "rng %d %d" % [value.seed, value.state]
+	if value is Resource:
+		return value.resource_path
+	if value is Object:
+		if seen.has(value):
+			return "#%d" % seen[value]
+		seen[value] = seen.size()
+		var parts: PackedStringArray = []
+		for property: Dictionary in value.get_script().get_script_property_list():
+			if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and property["name"] not in ["skills", "rules", "_next_uid"]:
+				parts.append("%s=%s" % [property["name"], _snapshot(value.get(property["name"]), seen)])
+		return "#%d(%s)" % [seen[value], ";".join(parts)]
+	return "%d %s" % [typeof(value), var_to_str(value)]
+
+
+## The shop, reward, well and fight rolls from the current state.
+func _rolls(run: Node) -> String:
+	var seen := {}
+	var out := _snapshot([run.shop_offers(), run.random_relics(3), run.reward_cards(3)], seen)
+	var drawn: Array = run.draw_hand().map(func(c: CardInstance) -> int: return c.uid)
+	var board: Array = []
+	for cell: Vector2i in run.board:
+		board.append({"card": run.board[cell], "cell": cell})
+	var sim := BattleSim.new(run.rules, run.hp, run.max_hp, board, run.current_encounter(), run.floor_number(),
+		run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, run.board_layout())
+	var winner := sim.run_to_end()
+	return "%s %s %s %d %d %d" % [out, drawn, winner, sim.tick, sim.commander.hp, run.roll_battle_gold()]
+
+
+func _test_run_save() -> void:
+	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
+	var save := root.get_node("SaveManager")
+	var player_file: String = save.SAVE_PATH
+	var had_save := FileAccess.file_exists(player_file)
+	var before := FileAccess.get_file_as_bytes(player_file) if had_save else PackedByteArray()
+	var real_path: String = saver.file_path
+	saver.file_path = "user://test_run.json"
+	saver.clear()
+	check(not saver.has_run() and saver.summary().is_empty() and saver.resume() == "", "no save, no run")
+
+	var run := _saved_run()
+	saver.checkpoint("battle")
+	check(saver.has_run(), "a checkpoint saves the run")
+	var info: Dictionary = saver.summary()
+	check(info["class_name"] == run.player_class.display_name and info["place"] == run.act_name()
+		and info["floor"] == run.floor_number(), "the summary names class, act and floor")
+	var state := _snapshot(run, {})
+	var rolls := _rolls(run)
+	var highest := 0
+	for c: CardInstance in run.all_instances():
+		highest = maxi(highest, c.uid)
+	CardInstance._next_uid = 1
+	run.deck.clear()
+	run.gold = 0
+	check(saver.resume() == "battle", "resume opens the saved screen")
+	check(_snapshot(run, {}) == state, "the run comes back exactly")
+	check(CardInstance.new().uid > highest, "uids continue above the loaded ones")
+	var hero: CardInstance = run.board.values()[0]
+	check(run.deck.has(hero) and hero.items.size() == 1 and run.deck.has(hero.items[0]), "board, deck and gear share instances")
+	check(_rolls(run) == rolls, "same offers and the same fight after resume")
+
+	saver.resume()
+	saver.checkpoint("map")
+	run.pending_relic_choice = true
+	run._queue_level_up(run.heroes()[0])
+	saver.checkpoint("reward")
+	var next: Array = [run.random_relics(3), run.reward_cards(3)]
+	check(saver.resume() == "reward" and run.has_pending_level_up(), "pending level-ups are saved")
+	run.choose_perk(0) # A typed option list must survive.
+	saver.resume()
+	check([run.random_relics(3), run.reward_cards(3)] == next, "same reward offers after resume")
+
+	var good := FileAccess.get_file_as_string(saver.file_path)
+	var broken: Array = ["", "{\"version\": 1", "\u00ff\u00fe", good.replace("\"version\":1.0", "\"version\":99").replace("\"version\":1,", "\"version\":99,")]
+	for text: String in broken:
+		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
+		check(not saver.has_run() and saver.summary().is_empty(), "unusable save counts as none")
+		check(saver.resume() == "" and not run.active, "and is not loaded")
+	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
+		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
+		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")
+
+	run = _saved_run()
+	saver.checkpoint("battle")
+	run.finish_battle("enemies", 0)
+	check(not saver.has_run(), "defeat clears the save")
+	run = _saved_run()
+	saver.checkpoint("map")
+	run = _saved_run() # A run that never saved leaves the file alone.
+	run.end_run(false)
+	check(saver.has_run(), "an unsaved run does not clear the save")
+
+	saver.clear()
+	saver.file_path = real_path
+	if had_save:
+		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
+	else:
+		DirAccess.remove_absolute(player_file)
+	save.load_game()
+
+
+func _test_card_locks() -> void:
+	var save := root.get_node("SaveManager")
+	var locked: CardData = card("fire_attack").duplicate()
+	locked.id = &"test_locked"
+	locked.unlocked_by_default = false
+	locked.unlock_cost_gems = 1
+	var gems: int = save.gems
+	save.gems = 5
+	save.ignore_locks = true
+	check(save.is_card_unlocked(locked) and not save.try_unlock(locked) and save.gems == 5, "debug: open, and costs no gems")
+	check(not save.unlocked_cards.has("test_locked"), "nothing is written as unlocked")
+	save.ignore_locks = false
+	check(not save.is_card_unlocked(locked), "with the flag off the lock holds")
+	save.gems = gems
+	save.ignore_locks = OS.is_debug_build()
+
+
+func _test_chain_rules() -> void:
+	var chain := ChainCounter.new(func(id: String) -> bool: return id in ["h", "player"])
+	var crit := func(tick: int, source: String, target: String) -> Dictionary:
+		return {"type": "damage", "tick": tick, "source": source, "target": target, "crit": true}
+	check(not chain.feed(crit.call(0, "e", "h")) and chain.count == 0, "enemy crits are not counted")
+	chain.feed(crit.call(0, "h", "e"))
+	chain.feed({"type": "died", "tick": 20, "unit": "e"})
+	check(chain.count == 2 and not chain.advance(40) and chain.time_left(30) == 0.5, "a link within 2 seconds goes on")
+	check(chain.advance(41) and chain.count == 0 and chain.best == 2, "the chain breaks after the window")
+	var view_script: GDScript = load("res://scripts/ui/chain_view.gd")
+	var view: Control = view_script.new().setup(func(id: String) -> bool: return id == "h")
+	view.feed(crit.call(0, "h", "e"))
+	check(not view.visible, "one link shows nothing")
+	view.feed(crit.call(1, "h", "e"))
+	check(view.visible and view.mouse_filter == Control.MOUSE_FILTER_IGNORE, "from two links the counter shows")
+	check(view_script.font_size_for(3) < view_script.font_size_for(25) and view_script.font_size_for(45) == view_script.FONT_MAX, "it grows, capped")
+	view.free()
+
+
+## Events that wait for a flying fireball are counted once, when it lands.
+func _test_chain_across_spell() -> void:
+	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	screen._start_fight()
+	screen.set_process(false)
+	var spell: CardData = null
+	for data: CardData in lib.cards.values():
+		if data.kind == CardData.Kind.SPELL and data.element == CardData.Element.FIRE \
+				and load("res://scripts/ui/ui_kit.gd").spell_group_of(data) == CardData.SpellGroup.DAMAGE:
+			spell = data
+			break
+	var enemy: BattleUnit = screen.sim.living(BattleSim.Team.ENEMY)[0]
+	var chain: Control = screen.get("_chain")
+	var events: Array[Dictionary] = [{"type": "spell", "tick": 0, "card_id": String(spell.id), "name": spell.display_name}]
+	for i in 3:
+		events.append({"type": "damage", "tick": 0, "source": "player", "target": enemy.id, "amount": 1, "hp": enemy.hp, "crit": true})
+	var before: int = chain.counter.count
+	screen._apply_events(events)
+	check(screen.get("_fx_hold") and chain.counter.count == before, "nothing is counted while the fireball flies")
+	for i in 600:
+		if chain.counter.count != before:
+			break
+		await process_frame
+	await create_timer(0.3).timeout
+	check(chain.counter.count == before + 3, "the deferred events count once: %d" % (chain.counter.count - before))
+	screen.free()
+
+
+func _test_victory_count() -> void:
+	var save := root.get_node("SaveManager")
+	var records: Dictionary = save.records.duplicate()
+	save.records.clear()
+	save.records.merge({"damage": 10, "chain": 99, "gold": 5})
+	var script: GDScript = load("res://scripts/ui/victory_panel.gd")
+	check(script.is_overkill(true, 7.0, EncounterData.Kind.NORMAL) and not script.is_overkill(true, 7.1, EncounterData.Kind.NORMAL)
+			and script.is_overkill(true, 11.0, EncounterData.Kind.ELITE) and script.is_overkill(true, 14.0, EncounterData.Kind.BOSS)
+			and not script.is_overkill(false, 1.0, EncounterData.Kind.BOSS), "overkill thresholds")
+	var unit := _sim([_hero("ember_knight", Vector2i(3, 5))], String(lib.encounters.keys()[0])).units[0]
+	var row := {"unit": unit, "name": "A", "damage": 120, "taken": 0, "healing": 0, "blocked": 0, "shield": 0,
+		"kills": 0, "by_type": {}, "alive": true}
+	var team: Array[Dictionary] = [row]
+	var none: Array[Dictionary] = []
+	var panel: Control = script.new().setup(true, 5.2, 12, team, none, [], lib, 7, EncounterData.Kind.NORMAL)
+	var paid := [0]
+	panel.confirmed.connect(func() -> void: paid[0] += 1)
+	root.add_child(panel)
+	await process_frame
+	check(panel.counting() and save.records["damage"] == 120 and save.records["chain"] == 99 and save.records["gold"] == 12,
+		"the records are stored once, when the screen opens")
+	panel.confirm()
+	check(not panel.counting() and paid[0] == 0 and not panel.get("_collecting"), "a press during the count only finishes it")
+	var damage := panel.find_child("ResultDamage", true, false)
+	check(damage.find_child("Number", true, false).text == "120" and damage.find_child("NewBest", true, false).visible
+			and not panel.find_child("ResultChain", true, false).find_child("NewBest", true, false).visible
+			and panel.find_child("ResultChain", true, false).find_child("Number", true, false).text == "x7", "final numbers and records")
+	check(panel.find_child("Flames", true, false).visible and damage.tooltip_text == "Overkill: won in 5.2 s", "flames on a fast win")
+	panel.confirm()
+	panel.confirm()
+	check(paid[0] == 1, "then OK takes the gold")
+	panel.free()
+	panel = script.new().setup(false, 5.0, 0, team, none, [], lib, 200)
+	root.add_child(panel)
+	await process_frame
+	panel.finish_count()
+	check(save.records["chain"] == 99 and panel.find_child("Flames", true, false) == null
+			and not panel.find_child("ResultChain", true, false).find_child("NewBest", true, false).visible, "a lost fight sets no records")
+	panel.free()
+	save.records.clear()
+	save.records.merge(records)
+	save.save_game()
+
+
+func _test_sound_setting() -> void:
+	var save := root.get_node("SaveManager")
+	var sfx := root.get_node("Sfx")
+	var was_on: bool = save.sfx_on
+	var was_volume: float = save.sfx_volume
+	var control: Control = load("res://scripts/ui/music_control.gd").new()
+	root.add_child(control)
+	var toggle: Button = control.find_child("SoundToggle", true, false)
+	toggle.pressed.emit()
+	check(save.sfx_on != was_on and toggle.text == ("Sound: on" if save.sfx_on else "Sound: off"), "the sound toggle")
+	var slider: HSlider = control.find_child("SoundRow", true, false).find_children("*", "HSlider", true, false)[0]
+	slider.value = 0.35
+	control.free() # Saves what still waits.
+	save.sfx_volume = 0.9
+	save.load_game()
+	check(is_equal_approx(save.sfx_volume, 0.35) and save.sfx_on, "the sound volume is saved")
+	sfx.set_enabled(was_on)
+	sfx.set_volume(was_volume)
+	save.save_game()
+
+
+func _test_menu_buttons() -> void:
+	var saves: GDScript = load("res://scripts/autoload/run_save.gd")
+	var path: String = saves.file_path
+	saves.file_path = "user://test_menu_run.json"
+	saves.clear()
+	var open := func() -> Control:
+		var menu: Control = load("res://scenes/screens/main_menu.tscn").instantiate()
+		root.add_child(menu)
+		return menu
+	var menu: Control = open.call()
+	var new_game: Button = menu.find_child("NewGame", true, false)
+	check(menu.find_child("Continue", true, false) == null and new_game.theme_type_variation == &"PrimaryButton",
+		"without a saved run New game is the main button")
+	menu.free()
+	# Looks like a save, but cannot be loaded.
+	FileAccess.open(saves.file_path, FileAccess.WRITE).store_string(JSON.stringify({"version": 1, "screen": "map",
+		"summary": {"class_name": "Warrior", "place": "Here", "floor": 3}, "state": {}, "objects": []}))
+	menu = open.call()
+	var resume: Button = menu.find_child("Continue", true, false)
+	new_game = menu.find_child("NewGame", true, false)
+	check(resume != null and resume.theme_type_variation == &"PrimaryButton" and resume.get_index() < new_game.get_index()
+			and resume.tooltip_text == "Warrior · Here · floor 3" and new_game.theme_type_variation != &"PrimaryButton"
+			and new_game.tooltip_text != "", "Continue is the main button on a saved run")
+	resume.pressed.emit()
+	await process_frame
+	new_game = menu.find_child("NewGame", true, false)
+	check(menu.find_child("Continue", true, false) == null and new_game.theme_type_variation == &"PrimaryButton",
+		"a broken save disappears from the menu")
+	menu.free()
+	saves.clear()
+	saves.file_path = path
+	var result: Control = load("res://scenes/screens/result.tscn").instantiate()
+	root.add_child(result)
+	check(result.find_child("NewRun", true, false).theme_type_variation == &"PrimaryButton"
+			and result.find_child("MainMenu", true, false).theme_type_variation != &"PrimaryButton", "New run leads after a run")
+	result.free()
 
 
 func _balance_report() -> void:

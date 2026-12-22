@@ -252,6 +252,7 @@ func _tile_card(tile: BuffTileData) -> Button:
 
 
 func _pick_tile(tile: BuffTileData) -> void:
+	Sfx.play("card")
 	RunState.add_buff_tile(tile)
 	_build()
 
@@ -264,6 +265,7 @@ func _heading(text: String) -> Label:
 
 func _pick_card(card: CardData) -> void:
 	_message = RunState.acquire(card)
+	Sfx.play("card")
 	_cards.erase(card)
 	_picks_left -= 1
 	_card_done = _picks_left <= 0 or _cards.is_empty()
@@ -273,6 +275,7 @@ func _pick_card(card: CardData) -> void:
 
 func _pick_relic(relic: RelicData) -> void:
 	RunState.add_relic(relic)
+	Sfx.play("relic")
 	_message = "+ %s" % relic.display_name
 	_relic_done = true
 	RunState.pending_relic_choice = false

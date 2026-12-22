@@ -51,3 +51,7 @@
 - Reward screen: one carved window (`reward_screen._add_frame`: `art/ui/reward_frame.png` as tiled nine-patch, `reward_ribbon.png` over its top edge) holds the curse, message, relics and cards; only the button is outside.
 - Destination shows only played heroes (on the board); none played = no portraits. Stop icons: `art/map/node_*.png` (32 px, boss 48) and `art/icons/node_*.png` (52 px, `RouteMinimap.big_icon_of`).
 - Skill pictures: `art/skills/<id>.png` (96 px, cropped from Davy's icon sheets), set as `art` on the card.
+- Sound: `Sfx` autoload. `BattleScreen._sound` thins fight sounds at 2x/4x; `VolumeRow` is one on/off + slider row, `MusicControl` holds Music and Sound.
+- `ChainView` (battle, `CHAIN_AT`): "x5" from 2 links, fed every event in `_apply_events` after the spell-effect return (deferred events count once); bar and break run on sim ticks.
+- `VictoryPanel` first counts damage, chain and gold (a press only finishes it), "New best!" via `SaveManager.beat_record` (won fights), `PixelFlames` under `OVERKILL_SECONDS`; over `ROOMY_ROWS` team rows are lower.
+- Main menu: "Continue" (`RunSave`) is primary when a run is saved; result screen leads with "New run".
