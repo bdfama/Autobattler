@@ -159,3 +159,76 @@ static func run_header(parent: Control) -> HBoxContainer:
 		bar.add_child(curses)
 	parent.add_child(bar)
 	return bar
+
+
+const NATURAL_COLOR := Color("3f8f3a")
+const MECHANIC_COLOR := Color("a8743a")
+const LOCK_REASON := "Stuck until a campfire frees gems or the world ends."
+
+
+static func origin_color(origin: CardInstance.Origin) -> Color:
+	return MECHANIC_COLOR if origin == CardInstance.Origin.MECHANIC else NATURAL_COLOR
+
+
+## "N" (Natural), "M" (Mechanic) or both (Hybrid) as small colored squares.
+static func origin_badge(origin: CardInstance.Origin) -> Control:
+	var badge := Control.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var letters: Array = []
+	if origin == CardInstance.Origin.NATURAL or origin == CardInstance.Origin.HYBRID:
+		letters.append(["N", NATURAL_COLOR])
+	if origin == CardInstance.Origin.MECHANIC or origin == CardInstance.Origin.HYBRID:
+		letters.append(["M", MECHANIC_COLOR])
+	for i in letters.size():
+		var back := ColorRect.new()
+		back.color = letters[i][1]
+		back.position = Vector2(i * 13, 0)
+		back.size = Vector2(12, 13)
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(back)
+		var letter := label(letters[i][0], 10, INK)
+		letter.position = back.position + Vector2(2, -1)
+		letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(letter)
+	badge.size = Vector2(maxi(letters.size(), 0) * 13, 13)
+	return badge
+
+
+## A small padlock for gear that is stuck.
+static func lock_mark() -> Control:
+	var mark := Control.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.size = Vector2(14, 16)
+	for part: Array in [[Rect2(0, 6, 14, 10), Color.BLACK], [Rect2(2, 0, 10, 8), Color.BLACK], [Rect2(3, 1, 8, 2), SAND],
+			[Rect2(3, 1, 2, 7), SAND], [Rect2(9, 1, 2, 7), SAND], [Rect2(1, 7, 12, 8), SAND], [Rect2(6, 9, 2, 4), Color.BLACK]]:
+		var rect := ColorRect.new()
+		rect.position = part[0].position
+		rect.size = part[0].size
+		rect.color = part[1]
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.add_child(rect)
+	return mark
+
+
+## Dark overlay with a centered gold panel; returns the panel's column.
+static func popup_column(overlay: Control, separation: int = 10) -> VBoxContainer:
+	overlay.top_level = true
+	overlay.z_index = 150
+	overlay.position = Vector2.ZERO
+	overlay.size = overlay.get_viewport_rect().size
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.75)
+	shade.size = overlay.size
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(shade)
+	var center := CenterContainer.new()
+	center.size = overlay.size
+	overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", panel_style(BLUE_DARK, GOLD, 3))
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", separation)
+	panel.add_child(column)
+	return column

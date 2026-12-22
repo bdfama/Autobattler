@@ -1,26 +1,43 @@
 extends Control
-## Campfire: heal, remove a card, upgrade or refill spells, or purify all curses (free, pick one).
+## Campfire: rest or one of the other options this campfire offers (free, pick one).
 
 
 func _ready() -> void:
 	UiKit.run_header(self)
 	var column := UiKit.centered_column(self, 16)
 	column.add_child(UiKit.title("Campfire"))
-	column.add_child(UiKit.button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 320))
-	column.add_child(UiKit.button("Reflect: remove a card", _remove, 320))
-	if not RunState.upgradable_spells().is_empty():
-		column.add_child(UiKit.button("Study: upgrade a spell", _study, 320))
-	if RunState.can_refill_spells():
-		column.add_child(UiKit.button("Meditate: refill all spells", _meditate, 320))
-	if RunState.has_curses():
-		var purify := UiKit.button("Purify: remove all curses", _purify, 320)
-		var names: PackedStringArray = []
-		for affliction in RunState.afflictions:
-			names.append(affliction.display_name)
-		for card in RunState.curse_cards_in_deck():
-			names.append(card.data.display_name)
-		purify.tooltip_text = ", ".join(names)
-		column.add_child(purify)
+	for option in RunState.rest_options():
+		column.add_child(_option_button(option))
+	var hint := UiKit.label("Other campfires offer other things.", 15, UiKit.MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(hint)
+
+
+func _option_button(option: StringName) -> Button:
+	match option:
+		&"remove":
+			return UiKit.button("Reflect: remove a card", _remove, 420)
+		&"study":
+			return UiKit.button("Study: upgrade a spell", _study, 420)
+		&"meditate":
+			return UiKit.button("Meditate: refill all spells", _meditate, 420)
+		&"purify":
+			var purify := UiKit.button("Purify: remove all curses", _purify, 420)
+			var names: PackedStringArray = []
+			for affliction in RunState.afflictions:
+				names.append(affliction.display_name)
+			for card in RunState.curse_cards_in_deck():
+				names.append(card.data.display_name)
+			purify.tooltip_text = ", ".join(names)
+			return purify
+		&"free_gems":
+			return UiKit.button("Loosen: free all gems to move them", _free_gems, 420)
+	return UiKit.button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 420)
+
+
+func _free_gems() -> void:
+	RunState.unlock_gear()
+	EventBus.go_to("map")
 
 
 func _rest() -> void:

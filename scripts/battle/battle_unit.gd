@@ -75,6 +75,13 @@ var stats: Dictionary = {"damage": 0, "taken": 0, "healing": 0, "blocked": 0, "s
 ## Status -> id of the unit that applied it last (ids, so units hold no reference cycles).
 var status_sources: Dictionary = {}
 
+## Element mark left by player-side damage: a CardData.Element value, 0 (NEUTRAL) = none.
+var mark: int = 0
+var mark_ready_tick: int = 0 ## No new mark before this tick (after a reaction).
+## Hybrid heroes: the merged-in hero's on-hit effects and ability.
+var part_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
+var part_ability: Dictionary = {} ## {"name": String, "effects": Array[Effect], "level": int, "element": int}
+
 var attack_cooldown: int = 0
 var move_cooldown: int = 0
 var target: BattleUnit

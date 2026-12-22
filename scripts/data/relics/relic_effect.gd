@@ -18,6 +18,26 @@ func damage_multiplier(_element: CardData.Element) -> float:
 	return 1.0
 
 
+## Percent more attack for You.
+func you_attack_percent(_hero_count: int) -> int:
+	return 0
+
+
+## Percent more HP for You during fights.
+func you_hp_percent() -> int:
+	return 0
+
+
+## Extra gear slots for You (used by RunState).
+func you_slots() -> int:
+	return 0
+
+
+## Percent of the damage You deal that heals You.
+func you_lifesteal_percent() -> int:
+	return 0
+
+
 ## Change a hero's stats when the fight starts.
 func apply_to_hero(_unit: BattleUnit) -> void:
 	pass

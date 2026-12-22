@@ -131,7 +131,18 @@ func _build_piece(s: float) -> void:
 	var picture := PieceIcon.make_picture(card_data, side)
 	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, 38.0 * s - side / 2.0)
 	add_child(picture)
-	_place_fitted(card_data.display_name, Rect2(Vector2(2, 73) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
+	var title := card_data.display_name
+	if instance != null and _is_hero() and instance.origin != CardInstance.Origin.NONE:
+		var badge := UiKit.origin_badge(instance.origin)
+		badge.position = picture.position + Vector2(side - badge.size.x, side - badge.size.y)
+		badge.tooltip_text = instance.origin_name()
+		add_child(badge)
+	if instance != null and instance.part != null and card_data.kind == CardData.Kind.SKILL:
+		var second := PieceIcon.make_picture(instance.part, side * 0.55)
+		second.position = picture.position + Vector2(side * 0.7, side * 0.55)
+		add_child(second)
+		title += " + " + instance.part.display_name
+	_place_fitted(title, Rect2(Vector2(2, 73) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, false)
 	var kind := "Passive" if card_data.is_passive() else CardData.kind_name(card_data.kind)
 	if _is_hero():
@@ -334,6 +345,8 @@ func _tooltip() -> String:
 			if combo.element_a == card_data.element or combo.element_b == card_data.element:
 				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a
 				text += "\n+ %s = %s" % [CardData.element_name(other), combo.display_name]
+	if instance != null and instance.part != null:
+		return "%s (%s)\n%s" % [instance.get_display_name(), _kind_line(), _base_body_text() + instance.perk_text()]
 	if instance != null:
 		text += instance.perk_text()
 	return text
@@ -377,6 +390,10 @@ func _perk_names() -> String:
 
 
 func _base_body_text() -> String:
+	if instance != null and instance.part != null:
+		if _is_hero():
+			return "\n".join(HeroPanel.hero_lines(instance))
+		return instance.get_description().trim_suffix(instance.perk_text())
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
 		return _hero_front_text()
 	return card_data.build_description(_effect_level())

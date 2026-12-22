@@ -1,0 +1,96 @@
+class_name YouBar
+extends Panel
+## The player under the board: HP, block, statuses and mana. Click it for your stats and
+## gear; gear can be dropped on it; it can be the target of a card.
+
+signal clicked
+
+## Returns true if dragged `data` may be dropped here: func(data) -> bool.
+var can_drop_check: Callable
+var on_drop: Callable
+var _label: Label
+var _hp: ProgressBar
+var _mana_back: ColorRect
+var _mana: ColorRect
+
+
+func setup(bar_size: Vector2) -> YouBar:
+	size = bar_size
+	custom_minimum_size = bar_size
+	tooltip_text = "You: click for your stats and gear."
+	_set_border(UiKit.DEEP_TEAL, 2)
+	_label = UiKit.label("", 15, UiKit.INK)
+	_label.position = Vector2(6, 1)
+	_label.clip_text = true
+	_label.size = Vector2(bar_size.x - 12, 22)
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_label)
+	_hp = ProgressBar.new()
+	_hp.show_percentage = false
+	_hp.position = Vector2(6, 26)
+	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("d23b3b")
+	_hp.add_theme_stylebox_override("fill", fill)
+	add_child(_hp)
+	_hp.size = Vector2(bar_size.x - 12, 14)
+	_mana_back = ColorRect.new()
+	_mana_back.color = Color(0, 0, 0, 0.7)
+	_mana_back.position = Vector2(6, 43)
+	_mana_back.size = Vector2(bar_size.x - 12, 5)
+	_mana_back.visible = false
+	_mana_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_mana_back)
+	_mana = ColorRect.new()
+	_mana.color = Color("5ab4ff")
+	_mana.size = Vector2(0, 5)
+	_mana.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mana_back.add_child(_mana)
+	return self
+
+
+func show_hp(hp: int, max_hp: int, block: int, statuses: String) -> void:
+	_hp.max_value = max_hp
+	_hp.value = hp
+	_label.text = "You  %d/%d%s  %s" % [hp, max_hp, "  Block %d" % block if block > 0 else "", statuses]
+
+
+func set_mana(mana: int, max_mana: int) -> void:
+	_mana_back.visible = max_mana > 0
+	_mana.size.x = _mana_back.size.x * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
+
+
+func set_highlight(on: bool) -> void:
+	_set_border(Color("ffe08a") if on else UiKit.DEEP_TEAL, 4 if on else 2)
+
+
+func pop(text: String, color: Color, font_size: int = 18) -> void:
+	var number := UiKit.label(text, font_size, color)
+	number.position = Vector2(randf_range(size.x * 0.45, size.x * 0.75), 2)
+	number.z_index = 20
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	number.add_theme_color_override("font_outline_color", Color.BLACK)
+	number.add_theme_constant_override("outline_size", 4)
+	add_child(number)
+	var tween := create_tween()
+	tween.tween_property(number, "position:y", -30.0, 0.6)
+	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.6)
+	tween.tween_callback(number.queue_free)
+
+
+func _set_border(color: Color, width: int) -> void:
+	add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, color, width))
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		accept_event()
+		clicked.emit()
+
+
+func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+	return data is Dictionary and can_drop_check.is_valid() and can_drop_check.call(data)
+
+
+func _drop_data(_at_position: Vector2, data: Variant) -> void:
+	on_drop.call(data)

@@ -2,6 +2,8 @@ extends Control
 ## Buy cards (duplicates of heroes and items level them up), buy a relic or remove a card.
 
 var _offers: Array[CardData] = []
+## Origin of each offered hero; stays shown after it is sold.
+var _origins: Array[CardInstance.Origin] = []
 var _relic: RelicData
 var _sold: Dictionary = {}
 var _relic_sold: bool = false
@@ -13,6 +15,8 @@ var _root: Control
 
 func _ready() -> void:
 	_offers = RunState.random_cards(5)
+	for card in _offers:
+		_origins.append(RunState.offered_origin(card))
 	var relics := RunState.random_relics(1)
 	_relic = relics[0] if not relics.is_empty() else null
 	_build()
@@ -45,6 +49,11 @@ func _build() -> void:
 		view.dimmed = not can_buy
 		view.pressed.connect(_buy.bind(i))
 		slot.add_child(view)
+		if card.kind == CardData.Kind.HERO:
+			var origin: CardInstance.Origin = _origins[i]
+			var tag := UiKit.label(String(CardInstance.Origin.keys()[origin]).capitalize(), 14, UiKit.origin_color(origin).lightened(0.35))
+			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			slot.add_child(tag)
 		var text := "Sold" if _sold.has(i) else ("Max level" if not RunState.can_acquire(card) else "Buy %dg%s" % [price, "" if level == 1 else " → Lv%d" % level])
 		var buy := UiKit.button(text, _buy.bind(i), 192)
 		buy.disabled = not can_buy

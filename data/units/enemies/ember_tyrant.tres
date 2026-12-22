@@ -42,4 +42,3 @@ ability_mana = 50
 ability_effects = Array[ExtResource("1_tqb8u")]([SubResource("Resource_tirmo"), SubResource("Resource_rkqd4"), SubResource("Resource_77npv")])
 armor = 20
 magic_resist = 15
-water_resist = -25

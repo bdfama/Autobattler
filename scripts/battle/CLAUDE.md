@@ -18,5 +18,10 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Player HP: with no heroes left enemies hit the player (`player_damage_factor`); overtime after `overtime_seconds`.
 - Effects (`scripts/data/effects/`): Damage, Block, Heal, ApplyStatus, DrawCards, GainEnergy, AddCurseCard. `per_level` is the bonus per level.
 - Fight stats: `BattleUnit.stats` and `team_stats(team)` (sorted by damage; player side includes "You"). damage/taken = HP + block removed, no overkill. Credit follows `status_sources` (latest applier) and `_caster` (set around every `Effect.apply`; a new call site must set it). Uncredited damage to enemies goes to "You".
+- Element wheel (`element_factor`): Fire > Nature > Water > Fire (`element_strong`/`element_weak`), Shadow vs any other element `shadow_factor`; neutral or same = 1. Damage events carry `effect` 1/0/-1.
+- Reactions: player-side elemental damage sets `BattleUnit.mark` (`CardData.Element`, 0 = none; event `mark`). Another element consumes it: that combo's effects at `reaction_power`, source level, focused on the enemy (event `reaction`). Reaction damage never marks; `reaction_cooldown` per enemy.
+- You: last constructor argument `you`. Null = no You rules. Gear makes You attack, gain mana and cast (id "player"). Lone Wolf HP/magic apply with or without gear, attack only with gear (`you_bonus()`). `commander.hp/max_hp` are fight scale; `battle_end.player_hp` is run scale.
+- Hybrids (`card.part` = hero) add `hybrid_stat_share` of stats plus `part_on_hit` / `part_ability`; fused skills (gear with `part`) apply both and only combo with each other.
+- `play_spell(card, focus)`: SELF effects go to `focus`. With no living heroes, the player side's ALL_ALLIES / WEAKEST_ALLY mean You (curses too).
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack, no bonus while disarmed.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.

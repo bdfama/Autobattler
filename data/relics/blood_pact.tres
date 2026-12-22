@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_base"]
+[ext_resource type="Script" path="res://scripts/data/relics/you_relic_effect.gd" id="2_you"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_relic"]
+
+[sub_resource type="Resource" id="Resource_you"]
+script = ExtResource("2_you")
+lifesteal_percent = 10
+
+[resource]
+script = ExtResource("3_relic")
+id = &"blood_pact"
+display_name = "Blood Pact"
+rarity = 2
+effects = Array[ExtResource("1_base")]([SubResource("Resource_you")])

@@ -33,6 +33,16 @@ var rng := RandomNumberGenerator.new()
 var command_log: Array[Dictionary] = []
 
 var _events: Array[Dictionary] = []
+## The player's gear holder; null = no You rules (no Lone Wolf, no own attacks).
+var _you: CardInstance = null
+var _you_fights: bool = false
+var _hero_count: int = 0
+var _run_max_hp: int = 1
+var _lifesteal_pool: float = 0.0
+## Target of the SELF effects of the spell being played.
+var _spell_focus: BattleUnit = null
+## True while a reaction resolves: amounts are scaled and nothing marks or reacts.
+var _reacting: bool = false
 var _current_element: int = -1
 ## Unit whose effect is being applied: gets credit for statuses, healing and block.
 var _caster: BattleUnit = null
@@ -44,7 +54,8 @@ var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
 func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array, encounter: EncounterData,
-		floor_number: int, p_relics: Array[RelicData], seed_value: int, act: int = 1) -> void:
+		floor_number: int, p_relics: Array[RelicData], seed_value: int, act: int = 1,
+		you: CardInstance = null) -> void:
 	rules = p_rules
 	relics = p_relics
 	rng.seed = seed_value
@@ -55,10 +66,16 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	commander.team = Team.PLAYER
 	commander.max_hp = player_max_hp
 	commander.hp = player_hp
+	_you = you
+	_hero_count = heroes.size()
+	_run_max_hp = player_max_hp
+	_setup_you(floor_number, act)
 	for entry in heroes:
 		var card: CardInstance = entry["card"]
 		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, entry["cell"], 1.0)
 		unit.card = card
+		if card.part != null and card.part.unit != null:
+			_apply_part(unit, card.part.unit, card.part_level)
 		for item in card.items:
 			_apply_item(unit, item)
 			for perk in item.perks:
@@ -91,26 +108,97 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 
 
+## The player as a fighter (with gear) and the Lone Wolf bonus (whenever `you` is given).
+func _setup_you(floor_number: int, act: int) -> void:
+	if _you == null:
+		return
+	var health := float(commander.hp) / commander.max_hp
+	_you_fights = not _you.items.is_empty()
+	if _you_fights:
+		var floors := floor_number - 1 + rules.map_floors * (act - 1)
+		commander.attack = int(round(rules.you_attack * (1.0 + rules.you_attack_per_floor * floors)))
+		commander.attack_ticks = maxi(int(round(rules.you_attack_interval * rules.attack_tempo * TICKS_PER_SECOND)), 1)
+		commander.attack_range = BOARD_WIDTH + BOARD_HEIGHT
+		for item in _you.items:
+			if commander.element == CardData.Element.NEUTRAL:
+				commander.element = item.data.element
+			_apply_item(commander, item)
+			for perk in item.perks:
+				perk.apply_to_unit(commander)
+		_add_skills(commander, _you)
+	var empty := _empty_spots()
+	var attack_factor := 1.0 + empty * rules.lone_wolf_attack
+	var attack_percent := 0
+	var hp_percent := 0
+	for relic in relics:
+		for effect in relic.effects:
+			if effect != null:
+				attack_percent += effect.you_attack_percent(_hero_count)
+				hp_percent += effect.you_hp_percent()
+	if _you_fights:
+		commander.attack = int(round(commander.attack * attack_factor * (1.0 + attack_percent / 100.0)))
+	var hp_factor := (1.0 + empty * rules.lone_wolf_hp) * (1.0 + hp_percent / 100.0)
+	commander.max_hp = int(round(commander.max_hp * hp_factor))
+	# The same fraction as in the run, so bonus HP never heals you between fights.
+	commander.hp = maxi(floori(commander.max_hp * health), 1)
+	commander.magic_power += empty * rules.lone_wolf_magic
+
+
+func _empty_spots() -> int:
+	return maxi(rules.lone_wolf_spots - _hero_count, 0)
+
+
+## Lone Wolf bonuses of this fight, for the UI: empty spots and percentages.
+func you_bonus() -> Dictionary:
+	var empty := _empty_spots() if _you != null else 0
+	return {"spots": empty,
+		"attack": int(round(empty * rules.lone_wolf_attack * 100.0)) if _you_fights else 0,
+		"hp": int(round(empty * rules.lone_wolf_hp * 100.0)),
+		"magic": empty * rules.lone_wolf_magic}
+
+
+## Hybrid heroes: a share of the merged-in hero's stats, plus its on-hit effects and ability.
+func _apply_part(unit: BattleUnit, part: UnitData, level: int) -> void:
+	var share := rules.hybrid_stat_share
+	var mult := rules.level_multiplier(level)
+	unit.max_hp += int(round(part.max_hp * mult * share))
+	unit.hp = unit.max_hp
+	unit.attack += int(round(part.attack * mult * share))
+	unit.crit_chance += int(round(part.crit_chance * share))
+	unit.magic_power += int(round(part.magic_power * share))
+	unit.armor += int(round(part.armor * share))
+	unit.magic_resist += int(round(part.magic_resist * share))
+	for effect in part.on_hit_effects:
+		if effect != null:
+			unit.part_on_hit.append({"effect": effect, "level": level, "element": part.element})
+	if part.has_ability():
+		unit.part_ability = {"name": part.ability_name, "effects": part.ability_effects, "level": level,
+			"element": part.element}
+		if unit.max_mana <= 0:
+			unit.max_mana = part.ability_mana
+			unit.ability_name = part.ability_name
+
+
 ## Active skills: every pair of different elements with a matching combo fuses into it.
-## A hero without an ability of its own gets a mana bar for its skills.
+## A fused skill card (`part`) only combines with its own other half.
+## A unit without an ability of its own gets a mana bar for its skills.
 func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
 	var remaining: Array[CardInstance] = []
+	var fused_cards: Array[CardInstance] = []
 	for skill in card.skills:
-		if not skill.data.is_passive():
+		if skill.part != null:
+			fused_cards.append(skill)
+		elif not skill.data.is_passive():
 			remaining.append(skill)
-	if remaining.is_empty():
-		return
 	var index := 0
 	while index < remaining.size():
 		var a := remaining[index]
 		var fused := false
 		for b: CardInstance in remaining.slice(index + 1):
-			var combo := _combo_for(a, b)
+			var combo := _combo_for(a.data.element, b.data.element)
 			if combo == null:
 				continue
-			unit.skill_casts.append({"name": combo.display_name, "effects": combo.effects, "level": mini(a.level, b.level),
-				"element": combo.element_a, "fx": String(SkillComboData.Fx.keys()[combo.fx]).to_lower(), "combo": true,
-				"mana": combo.mana})
+			_add_combo_cast(unit, combo, mini(a.level, b.level))
 			remaining.erase(a)
 			remaining.erase(b)
 			fused = true
@@ -118,10 +206,18 @@ func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
 		if not fused:
 			index += 1
 	for skill in remaining:
-		unit.skill_casts.append({"name": skill.data.display_name, "effects": skill.data.effects, "level": skill.level,
-			"element": skill.data.element, "fx": String(CardData.Element.keys()[skill.data.element]).to_lower(), "combo": false,
-			"mana": skill.data.skill_mana})
-	if unit.max_mana <= 0:
+		_add_cast(unit, skill.data, skill.level)
+	for skill in fused_cards:
+		var both_active := not skill.data.is_passive() and not skill.part.is_passive()
+		var combo := _combo_for(skill.data.element, skill.part.element) if both_active else null
+		if combo != null:
+			_add_combo_cast(unit, combo, mini(skill.level, skill.part_level))
+			continue
+		if not skill.data.is_passive():
+			_add_cast(unit, skill.data, skill.level)
+		if not skill.part.is_passive():
+			_add_cast(unit, skill.part, skill.part_level)
+	if unit.max_mana <= 0 and not unit.skill_casts.is_empty():
 		var mana := 999
 		for cast in unit.skill_casts:
 			mana = mini(mana, cast["mana"])
@@ -129,11 +225,26 @@ func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
 		unit.ability_name = unit.skill_casts[0]["name"]
 
 
-func _combo_for(a: CardInstance, b: CardInstance) -> SkillComboData:
-	if a.data.element == b.data.element:
+func _add_cast(unit: BattleUnit, data: CardData, level: int) -> void:
+	unit.skill_casts.append({"name": data.display_name, "effects": data.effects, "level": level,
+		"element": data.element, "fx": String(CardData.Element.keys()[data.element]).to_lower(), "combo": false,
+		"mana": data.skill_mana})
+
+
+func _add_combo_cast(unit: BattleUnit, combo: SkillComboData, level: int) -> void:
+	unit.skill_casts.append({"name": combo.display_name, "effects": combo.effects, "level": level,
+		"element": combo.element_a, "fx": _combo_fx(combo), "combo": true, "mana": combo.mana})
+
+
+static func _combo_fx(combo: SkillComboData) -> String:
+	return String(SkillComboData.Fx.keys()[combo.fx]).to_lower()
+
+
+func _combo_for(a: int, b: int) -> SkillComboData:
+	if a == b:
 		return null
 	for combo: SkillComboData in combos:
-		if combo.matches(a.data.element, b.data.element):
+		if combo.matches(a, b):
 			return combo
 	return null
 
@@ -254,26 +365,34 @@ func _enemy_attack_factor() -> float:
 	return rules.enemy_attack_factor
 
 
+## A gear piece; a fused skill (`part`) does the work of both, with their bonuses added up.
 func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
-	var data := item.data
-	unit.attack += data.bonus_attack * item.level
-	unit.item_attack += data.bonus_attack * item.level
-	unit.max_hp += data.bonus_hp * item.level
-	unit.hp = unit.max_hp
-	if data.bonus_attack_speed != 0:
-		var factor := maxf(1.0 - data.bonus_attack_speed * item.level / 100.0, 0.2)
+	var speed := item.data.bonus_attack_speed * item.level
+	_apply_gear(unit, item.data, item.level)
+	if item.part != null:
+		speed += item.part.bonus_attack_speed * item.part_level
+		_apply_gear(unit, item.part, item.part_level)
+	if speed != 0:
+		var factor := maxf(1.0 - speed / 100.0, 0.2)
 		unit.attack_ticks = maxi(int(round(unit.attack_ticks * factor)), 1)
-	unit.crit_chance += data.bonus_crit * item.level
-	unit.magic_power += data.bonus_magic * item.level
+
+
+func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
+	unit.attack += data.bonus_attack * level
+	unit.item_attack += data.bonus_attack * level
+	unit.max_hp += data.bonus_hp * level
+	unit.hp += data.bonus_hp * level
+	unit.crit_chance += data.bonus_crit * level
+	unit.magic_power += data.bonus_magic * level
 	if data.every_n_attacks > 0:
 		var stun_seconds := 0.0
 		if data.nth_attack_stun > 0.0:
-			stun_seconds = data.nth_attack_stun + data.nth_attack_stun_per_level * (item.level - 1)
-		unit.nth_attacks.append({"every": data.every_n_attacks, "damage": data.nth_attack_damage * item.level,
+			stun_seconds = data.nth_attack_stun + data.nth_attack_stun_per_level * (level - 1)
+		unit.nth_attacks.append({"every": data.every_n_attacks, "damage": data.nth_attack_damage * level,
 			"stun_ticks": int(round(stun_seconds * TICKS_PER_SECOND)), "element": data.element, "count": 0})
 	for effect in data.item_on_hit_effects:
 		if effect != null:
-			unit.item_on_hit.append({"effect": effect, "level": item.level, "element": data.element})
+			unit.item_on_hit.append({"effect": effect, "level": level, "element": data.element})
 
 
 static func zone_of_row(row: int) -> UnitData.Zone:
@@ -312,6 +431,8 @@ func step() -> Array[Dictionary]:
 	for unit in units:
 		if unit.is_alive() and not finished:
 			_act(unit)
+	if _you_fights and commander.is_alive() and not finished:
+		_act_you()
 	if not finished:
 		_overtime()
 		if rules.energy_regen_seconds > 0 and tick % (rules.energy_regen_seconds * TICKS_PER_SECOND) == 0:
@@ -329,10 +450,12 @@ func run_to_end() -> String:
 
 
 ## Plays a spell card now. Returns false if the battle is over.
-func play_spell(card: CardInstance) -> bool:
+func play_spell(card: CardInstance, focus: BattleUnit = null) -> bool:
 	if finished:
 		return false
-	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level})
+	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level,
+		"focus": focus.id if focus != null else ""})
+	_spell_focus = focus if focus != null and focus.is_alive() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id)})
 	_current_element = card.data.element
 	_magic = true
@@ -348,6 +471,7 @@ func play_spell(card: CardInstance) -> bool:
 	_caster = null
 	_magic = false
 	_current_element = -1
+	_spell_focus = null
 	_check_end()
 	return true
 
@@ -358,11 +482,13 @@ func trigger_curse(card: CardInstance) -> void:
 		return
 	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level})
 	_emit("curse", {"name": card.get_display_name(), "card_id": String(card.data.id)})
+	_current_element = CardData.Element.NEUTRAL
 	_caster = commander
 	for effect in card.data.effects:
 		if effect != null:
 			effect.apply(self, commander, 0)
 	_caster = null
+	_current_element = -1
 	_check_end()
 
 
@@ -398,6 +524,23 @@ func _act(unit: BattleUnit) -> void:
 		_move_towards(unit, foe.cell)
 
 
+## The player's own basic attack, at the enemy closest to your side.
+func _act_you() -> void:
+	if commander.stun_ticks > 0:
+		commander.stun_ticks -= 1
+		if commander.stun_ticks == 0:
+			_end_stun(commander)
+		return
+	commander.attack_cooldown -= 1
+	var foes := living(Team.ENEMY)
+	if foes.is_empty():
+		return
+	commander.target = _closest_to_source(commander, foes)
+	if commander.attack_cooldown <= 0:
+		commander.attack_cooldown = commander.attack_ticks
+		_attack(commander, commander.target)
+
+
 ## After overtime starts, every living enemy chips the player each second.
 func _overtime() -> void:
 	if tick < rules.overtime_seconds * TICKS_PER_SECOND or tick % TICKS_PER_SECOND != 0:
@@ -417,6 +560,10 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		for effect in unit.on_hit_effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, foe)
+		for entry in unit.part_on_hit:
+			_current_element = entry["element"]
+			(entry["effect"] as Effect).apply(self, unit, entry["level"] - 1, foe)
+		_current_element = -1
 		if not disarmed:
 			for entry in unit.item_on_hit:
 				_current_element = entry["element"]
@@ -491,17 +638,24 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 				effect.apply(self, unit, unit.level - 1, unit.target)
 		_caster = null
 		_magic = false
+	if not unit.part_ability.is_empty() and not finished:
+		var part := unit.part_ability
+		_emit("ability", {"unit": unit.id, "name": part["name"]})
+		_current_element = part["element"]
+		_magic = true
+		_caster = unit
+		for effect: Effect in part["effects"]:
+			if effect != null:
+				effect.apply(self, unit, part["level"] - 1, unit.target)
+		_caster = null
+		_magic = false
+		_current_element = -1
 	for cast in unit.skill_casts:
 		if finished:
 			break
-		var aoe := false
-		var allies := false
-		for effect: Effect in cast["effects"]:
-			if effect != null:
-				aoe = aoe or effect.target == Effect.Target.ALL_ENEMIES
-				allies = allies or effect.target == Effect.Target.ALL_ALLIES or effect.target == Effect.Target.WEAKEST_ALLY
-		_emit("skill", {"unit": unit.id, "name": cast["name"], "fx": cast["fx"], "combo": cast["combo"], "aoe": aoe,
-			"allies": allies, "target": unit.target.id if unit.target != null else ""})
+		var shape := _effect_shape(cast["effects"])
+		_emit("skill", {"unit": unit.id, "name": cast["name"], "fx": cast["fx"], "combo": cast["combo"], "aoe": shape["aoe"],
+			"allies": shape["allies"], "target": unit.target.id if unit.target != null else ""})
 		_current_element = cast["element"]
 		_magic = true
 		_caster = unit
@@ -512,6 +666,16 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		_magic = false
 		_current_element = -1
 	_check_end()
+
+
+func _effect_shape(effects: Array) -> Dictionary:
+	var aoe := false
+	var allies := false
+	for effect: Effect in effects:
+		if effect != null:
+			aoe = aoe or effect.target == Effect.Target.ALL_ENEMIES
+			allies = allies or effect.target == Effect.Target.ALL_ALLIES or effect.target == Effect.Target.WEAKEST_ALLY
+	return {"aoe": aoe, "allies": allies}
 
 
 ## An affliction picked up mid-fight takes effect right away.
@@ -555,7 +719,7 @@ func _move_towards(unit: BattleUnit, goal: Vector2i) -> void:
 
 func _tick_statuses(unit: BattleUnit) -> void:
 	# The player is hit softer than heroes, also by damage over time.
-	var factor := rules.player_damage_factor if unit.is_commander else 1.0
+	var factor := _player_factor() if unit.is_commander else 1.0
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
 		lose_hp(unit, maxi(int(round(burn * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
@@ -590,7 +754,20 @@ func _finish(p_winner: String) -> void:
 	# Break unit -> target references so the units can be freed.
 	for unit in units:
 		unit.target = null
-	_emit("battle_end", {"winner": winner, "player_hp": commander.hp, "seconds": tick / float(TICKS_PER_SECOND)})
+	commander.target = null
+	_emit("battle_end", {"winner": winner, "player_hp": _run_hp(), "seconds": tick / float(TICKS_PER_SECOND)})
+
+
+## Without heroes from the start You are the target all fight long: high risk, high reward.
+func _player_factor() -> float:
+	return rules.solo_damage_factor if _you != null and _hero_count == 0 else rules.player_damage_factor
+
+
+## The player's HP on the run's scale: the same fraction of the run's max, rounded up.
+func _run_hp() -> int:
+	if commander.max_hp == _run_max_hp:
+		return commander.hp
+	return ceili(float(commander.hp * _run_max_hp) / commander.max_hp)
 
 
 # ---------------------------------------------------------------- fight stats
@@ -633,6 +810,29 @@ func _record_damage(source: BattleUnit, target: BattleUnit, removed: int) -> voi
 	source.stats["damage"] += removed
 	if removed > 0 and not target.is_alive():
 		source.stats["kills"] += 1
+	if source == commander and removed > 0:
+		_lifesteal(removed)
+
+
+## Relics that heal You for part of your damage; fractions add up over hits.
+func _lifesteal(dealt: int) -> void:
+	var percent := 0
+	for relic in relics:
+		for effect in relic.effects:
+			if effect != null:
+				percent += effect.you_lifesteal_percent()
+	if percent <= 0 or not commander.is_alive():
+		return
+	_lifesteal_pool += dealt * percent / 100.0
+	var amount := int(_lifesteal_pool + 0.0001)
+	if amount <= 0:
+		return
+	_lifesteal_pool -= amount
+	if commander.hp < commander.max_hp:
+		var reacting := _reacting
+		_reacting = false
+		heal(commander, amount, commander)
+		_reacting = reacting
 
 
 # ---------------------------------------------------------------- API for effects
@@ -646,7 +846,7 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 		Effect.Target.ENEMY:
 			if focus != null and focus.is_alive():
 				result.append(focus)
-			elif not foes.is_empty():
+			elif not foes.is_empty() and not _reacting:
 				result.append(_closest_to_source(source, foes))
 		Effect.Target.RANDOM_ENEMY:
 			if not foes.is_empty():
@@ -654,7 +854,10 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 		Effect.Target.ALL_ENEMIES:
 			result = foes
 		Effect.Target.SELF:
-			if source.is_alive():
+			if source.is_commander and _spell_focus != null:
+				if _spell_focus.is_alive():
+					result.append(_spell_focus)
+			elif source.is_alive():
 				result.append(source)
 		Effect.Target.ALL_ALLIES:
 			result = allies
@@ -665,6 +868,10 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 					weakest = unit
 			if weakest != null:
 				result.append(weakest)
+	# A solo player is their own ally.
+	if allies.is_empty() and source.team == Team.PLAYER and commander.is_alive() \
+			and (target == Effect.Target.ALL_ALLIES or target == Effect.Target.WEAKEST_ALLY):
+		result.append(commander)
 	# Enemies with no heroes in front of them target the player.
 	if result.is_empty() and source.team == Team.ENEMY and target != Effect.Target.SELF and target != Effect.Target.ALL_ALLIES and target != Effect.Target.WEAKEST_ALLY:
 		result.append(commander)
@@ -689,7 +896,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if not target.is_alive():
 		return
 	var element: int = _current_element if _current_element >= 0 else source.element
-	var damage := float(amount + source.get_status(BattleUnit.Status.STRENGTH))
+	var damage := float(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH))
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= 0.75
 	var crit := false
@@ -702,13 +909,15 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	else:
 		damage *= _resist_factor(target.armor)
 	damage *= _resist_factor(target.resists.get(element, 0))
+	var wheel := element_factor(rules, element, target.element)
+	damage *= wheel
 	if source.team == Team.PLAYER:
 		for relic in relics:
 			for effect in relic.effects:
 				if effect != null:
 					damage *= effect.damage_multiplier(element)
 	if target.is_commander and source.team == Team.ENEMY:
-		damage *= rules.player_damage_factor
+		damage *= _player_factor()
 	var total := maxi(int(round(damage)), 0)
 	var blocked := mini(target.block, total)
 	target.block -= blocked
@@ -718,7 +927,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	target.stats["blocked"] += blocked
 	_record_damage(source, target, blocked + hp_before - target.hp)
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
-		"hp": target.hp, "block": target.block, "element": element, "crit": crit})
+		"hp": target.hp, "block": target.block, "element": element, "crit": crit,
+		"effect": signi(int(signf(wheel - 1.0)))})
 	var thorns := target.get_status(BattleUnit.Status.THORNS)
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
@@ -726,6 +936,61 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if not target.is_alive():
 		_emit("died", {"unit": target.id})
 		_check_end()
+	elif total > 0 and source.team == Team.PLAYER and target.team == Team.ENEMY:
+		_mark_or_react(source, target, element)
+
+
+## Element wheel: Fire > Nature > Water > Fire. Shadow is rules.shadow_factor against and
+## from every other element. Neutral and same element are 1.
+static func element_factor(p_rules: GameRules, attack_element: int, target_element: int) -> float:
+	var neutral := CardData.Element.NEUTRAL
+	if attack_element == neutral or target_element == neutral or attack_element == target_element:
+		return 1.0
+	if attack_element == CardData.Element.SHADOW or target_element == CardData.Element.SHADOW:
+		return p_rules.shadow_factor
+	var beats := {CardData.Element.FIRE: CardData.Element.NATURE, CardData.Element.NATURE: CardData.Element.WATER,
+		CardData.Element.WATER: CardData.Element.FIRE}
+	return p_rules.element_strong if beats[attack_element] == target_element else p_rules.element_weak
+
+
+## Player-side elemental damage marks an enemy; a different element on a marked enemy
+## consumes the mark and sets off the matching combo at reduced power.
+func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> void:
+	if finished or _reacting or element == CardData.Element.NEUTRAL or element == target.mark \
+			or tick < target.mark_ready_tick:
+		return
+	var combo := _combo_for(target.mark, element) if target.mark != CardData.Element.NEUTRAL else null
+	if combo == null:
+		target.mark = element
+		_emit("mark", {"target": target.id, "element": element})
+		return
+	target.mark = CardData.Element.NEUTRAL
+	target.mark_ready_tick = tick + int(round(rules.reaction_cooldown * TICKS_PER_SECOND))
+	_emit("mark", {"target": target.id, "element": target.mark})
+	var shape := _effect_shape(combo.effects)
+	_emit("reaction", {"unit": source.id, "target": target.id, "name": combo.display_name, "fx": _combo_fx(combo),
+		"aoe": shape["aoe"], "allies": shape["allies"]})
+	var previous := [_current_element, _magic, _caster, _spell_focus]
+	_current_element = combo.element_a
+	_magic = true
+	_caster = source
+	_spell_focus = null
+	_reacting = true
+	for effect in combo.effects:
+		if effect != null:
+			effect.apply(self, source, source.level - 1, target)
+	_reacting = false
+	_current_element = previous[0]
+	_magic = previous[1]
+	_caster = previous[2]
+	_spell_focus = previous[3]
+
+
+## Damage, healing, block and status amounts while a reaction resolves.
+func _scaled(amount: int) -> int:
+	if not _reacting or amount <= 0:
+		return amount
+	return maxi(int(round(amount * rules.reaction_power)), 1)
 
 
 func _resist_factor(percent: int) -> float:
@@ -746,12 +1011,14 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 
 
 func gain_block(target: BattleUnit, amount: int) -> void:
+	amount = _scaled(amount)
 	target.block += amount
 	(_caster if _caster != null else target).stats["shield"] += amount
 	_emit("block", {"target": target.id, "amount": amount, "block": target.block})
 
 
 func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> void:
+	amount = _scaled(amount)
 	var before := target.hp
 	target.hp = mini(target.hp + amount, target.max_hp)
 	if source == null:
@@ -761,6 +1028,7 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> void:
 
 
 func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
+	stacks = _scaled(stacks)
 	if status == BattleUnit.Status.STUN:
 		stun(target, stacks * TICKS_PER_SECOND)
 		return

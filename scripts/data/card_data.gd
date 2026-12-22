@@ -104,6 +104,13 @@ func is_passive() -> bool:
 	return kind == Kind.SKILL and effects.is_empty()
 
 
+## Castable cards with a SELF effect: played on a chosen unit (BattleSim.play_spell focus).
+## Draw and energy effects have no target and don't count.
+func needs_target() -> bool:
+	return is_castable() and effects.any(func(e: Effect) -> bool:
+		return e != null and e.target == Effect.Target.SELF and not (e is DrawCardsEffect or e is GainEnergyEffect))
+
+
 ## Real cards: what you draw and play during a fight. Heroes and gear live on the bench
 ## and in the bag instead.
 func is_combat_card() -> bool:

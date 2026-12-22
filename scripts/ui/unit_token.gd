@@ -20,6 +20,7 @@ var _mana_back: ColorRect
 var _anim: AnimatedSprite2D
 var _art_rect: TextureRect
 var _initials_text: String = ""
+var _mark: Panel
 var _pressing: bool = false
 
 
@@ -93,6 +94,33 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	return self
 
 
+## Natural / Mechanic badge of a hero.
+func set_origin(origin: CardInstance.Origin) -> void:
+	if origin == CardInstance.Origin.NONE:
+		return
+	var badge := UiKit.origin_badge(origin)
+	badge.position = Vector2(SIZE - badge.size.x - 2, 10)
+	add_child(badge)
+
+
+## Element mark left by your damage (a colored dot); NEUTRAL hides it.
+func set_mark(element: CardData.Element) -> void:
+	if _mark == null:
+		_mark = Panel.new()
+		_mark.size = Vector2(12, 12)
+		_mark.position = Vector2(SIZE - 11, 24)
+		_mark.z_index = 2
+		_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_mark)
+	_mark.visible = element != CardData.Element.NEUTRAL
+	var style := StyleBoxFlat.new()
+	style.bg_color = UiKit.element_color(element).lightened(0.2)
+	style.border_color = Color.WHITE
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	_mark.add_theme_stylebox_override("panel", style)
+
+
 ## Animated unit sprite (UnitData.sprite_frames): loops "idle", plays "hit" when damaged.
 func set_animation(frames: SpriteFrames) -> void:
 	if frames == null or not frames.has_animation(&"idle"):
@@ -143,8 +171,8 @@ func set_status_text(text: String) -> void:
 	_status.text = text.left(10)
 
 
-func pop_number(text: String, color: Color) -> void:
-	var number := UiKit.label(text, 18, color)
+func pop_number(text: String, color: Color, font_size: int = 18) -> void:
+	var number := UiKit.label(text, font_size, color)
 	number.position = Vector2(6, -6)
 	number.z_index = 20
 	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
