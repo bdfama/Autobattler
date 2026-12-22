@@ -140,7 +140,7 @@ func _build_ui() -> void:
 	add_child(_monitor_buttons)
 	_monitor_buttons.add_child(_small_button("Damage", func() -> void: _stats.visible = not _stats.visible))
 	_monitor_buttons.add_child(_small_button("Log", func() -> void: _log.visible = not _log.visible))
-	_stats = FightStatsPanel.new().setup(MONITOR_WIDTH, 0, true)
+	_stats = FightStatsPanel.new().setup(MONITOR_WIDTH)
 	_stats.position = MONITOR_AT
 	_stats.z_index = 3
 	_stats.visible = false
@@ -591,6 +591,8 @@ func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
 
 
 func _input(event: InputEvent) -> void:
+	if phase == Phase.DONE:
+		return # The victory screen is on top.
 	if _aim.active():
 		_aim.handle(event)
 		return
@@ -1269,30 +1271,21 @@ func _write(line: String) -> void:
 func _end_battle(event: Dictionary) -> void:
 	phase = Phase.DONE
 	_aim.cancel()
-	RunState.last_fight_stats = sim.team_stats()
-	_stats.show_rows(RunState.last_fight_stats)
+	var team := sim.team_stats()
+	_stats.show_rows(team)
+	_stats.visible = false
+	_log.visible = false
 	_refresh_hand()
 	var winner: String = event["winner"]
-	var panel := PanelContainer.new()
-	panel.z_index = 55 # Above the smoke and light of BattleFx, below the popups.
-	panel.add_theme_stylebox_override("panel", UiKit.big_panel_style())
-	panel.position = Vector2(500, 230)
-	add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
-	panel.add_child(column)
-	var titles := {"player": "Victory!", "enemies": "Defeat"}
-	column.add_child(UiKit.title(titles.get(winner, winner)))
-	column.add_child(UiKit.label("%.1f s" % event["seconds"], 16, UiKit.MUTED))
-	column.add_child(UiKit.primary_button("Continue", func() -> void:
+	var won: bool = winner == "player" and event["player_hp"] > 0
+	var enemy_elements: Array = []
+	for unit in sim.units:
+		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
+			enemy_elements.append(unit.element)
+	var panel := VictoryPanel.new().setup(won, event["seconds"], RunState.roll_battle_gold() if won else 0, team,
+		sim.source_stats(), enemy_elements, CardDB.library)
+	panel.name = "VictoryPanel"
+	panel.confirmed.connect(func() -> void:
 		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
-			sim.tick / float(BattleSim.TICKS_PER_SECOND))), 260))
-	var fallen := _fallen_heroes()
-	if not fallen.is_empty() and winner != "enemies":
-		var names: PackedStringArray = []
-		for hero in fallen:
-			names.append(hero.get_display_name())
-		var note := UiKit.label("Back to the bench: %s" % ", ".join(names), 14, UiKit.MUTED)
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note.custom_minimum_size = Vector2(260, 0)
-		column.add_child(note)
+			sim.tick / float(BattleSim.TICKS_PER_SECOND))))
+	add_child(panel)
