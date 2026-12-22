@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7roqddk6vlh2"
-path="res://.godot/imported/stop_water.png-361dfff682df9752d9be8eea483ac457.ctex"
+uid="uid://bmfcjmg68eedx"
+path="res://.godot/imported/card_shadow.png-8f2dc169e94cebf75c8b3157b0af53c5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/map/stop_water.png"
-dest_files=["res://.godot/imported/stop_water.png-361dfff682df9752d9be8eea483ac457.ctex"]
+source_file="res://art/map/card_shadow.png"
+dest_files=["res://.godot/imported/card_shadow.png-8f2dc169e94cebf75c8b3157b0af53c5.ctex"]
 
 [params]
 

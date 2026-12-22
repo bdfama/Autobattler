@@ -3,9 +3,9 @@ extends Control
 ## for the next few fights.
 
 ## The row with the portraits of your heroes, below the well.
-const PORTRAIT := 84.0
-const PORTRAIT_GAP := 12
-const PORTRAITS_Y := 626.0
+const PORTRAIT := 88.0
+const PORTRAIT_GAP := 18
+const PORTRAITS_Y := 622.0
 const MAX_PORTRAITS := 7
 
 var _blessings: Array[RelicData] = []
@@ -91,10 +91,7 @@ func _add_portraits() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(row)
 	for hero: CardInstance in ordered.slice(0, MAX_PORTRAITS):
-		var picture := PieceIcon.make_hero_picture(hero.data, PORTRAIT, PORTRAIT,
-			hero.origin == CardInstance.Origin.HYBRID, hero.level)
-		picture.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
-		row.add_child(picture)
+		row.add_child(PlaceChoice.framed_portrait(hero, PORTRAIT))
 
 
 func _heal() -> void:

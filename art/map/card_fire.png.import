@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://qe8e23opyboy"
-path="res://.godot/imported/stop_fire.png-4a3750f21762457935fd8b95845d9cb5.ctex"
+uid="uid://bddesp8sxjv3p"
+path="res://.godot/imported/card_fire.png-2f96a559d23e37aa13a3f7437b888dd0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/map/stop_fire.png"
-dest_files=["res://.godot/imported/stop_fire.png-4a3750f21762457935fd8b95845d9cb5.ctex"]
+source_file="res://art/map/card_fire.png"
+dest_files=["res://.godot/imported/card_fire.png-2f96a559d23e37aa13a3f7437b888dd0.ctex"]
 
 [params]
 
