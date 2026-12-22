@@ -76,6 +76,8 @@ func _initialize() -> void:
 	_test_aimed_spells()
 	_test_spell_effects()
 	await _test_spell_screens()
+	await _test_map_screen()
+	await _test_place_screens()
 	_test_music()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
@@ -648,6 +650,69 @@ func _test_screen_skips_lost_fight() -> void:
 	screen.hand.clear()
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.DONE and screen.sim.winner == "enemies", "the fight ends at once when nothing can be done")
+	screen.free()
+
+
+## Every act fits on the map screen, and giving up asks first.
+func _test_map_screen() -> void:
+	await process_frame
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	var view: GDScript = load("res://scripts/ui/map_view.gd")
+	var area := Rect2(0, 48, 1280, 570) # Between the header and the bar.
+	for act in [1, 2, 3]:
+		run.act = act
+		var bad: Array[String] = []
+		for s in range(1, 60):
+			run.rng.seed = s
+			run._generate_map()
+			var at: Dictionary = view.call("node_positions", run.map, run.act_floors(), act)
+			var far: float = view.call("max_scroll", at)
+			for node: MapNode in run.map:
+				var rect: Rect2 = view.call("island_rect", at[node.index], node.type == MapNode.Type.BOSS)
+				if rect.position.y < area.position.y or rect.end.y > area.end.y:
+					bad.append("seed %d: node %d outside header and bar at %s" % [s, node.index, rect])
+				if node.floor_index == 0 and not area.encloses(rect):
+					bad.append("seed %d: first floor not visible at the left end" % s)
+				if node.floor_index == run.act_floors() - 1 and not area.encloses(Rect2(rect.position - Vector2(far, 0), rect.size)):
+					bad.append("seed %d: last floor not reachable by panning" % s)
+				for other: MapNode in run.map:
+					if other.index > node.index and rect.intersects(view.call("island_rect", at[other.index], other.type == MapNode.Type.BOSS)):
+						bad.append("seed %d: islands %d and %d overlap" % [s, node.index, other.index])
+		check(bad.is_empty(), "act %d map layout (%d floors): %s" % [act, run.act_floors(), bad.slice(0, 3)])
+	run.act = 1
+	run._generate_map()
+	var screen: Control = load("res://scenes/screens/map.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	check(screen.find_children("*", "ScrollContainer", true, false).is_empty(), "the map has no scrollbar")
+	var map: Control = screen._map
+	map.pan_to(-500.0, false)
+	check(map.scroll() == 0.0, "panning stops at the left end")
+	map.pan_to(99999.0, false)
+	check(map.scroll() == view.call("max_scroll", map._positions), "panning stops at the right end")
+	map.pan_to(400.0, false)
+	map.node_chosen.disconnect(screen._enter)
+	var chosen: Array[int] = []
+	map.node_chosen.connect(func(index: int) -> void: chosen.append(index))
+	var node_button: BaseButton = map.find_child("Node_%d" % run.available_nodes()[0], true, false)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.global_position = Vector2(600, 300)
+	var drag := InputEventMouseMotion.new()
+	drag.global_position = Vector2(500, 300)
+	node_button.gui_input.emit(press)
+	node_button.gui_input.emit(drag)
+	node_button.pressed.emit()
+	check(map.scroll() == 500.0 and chosen.is_empty(), "dragging pans and is not a click")
+	node_button.gui_input.emit(press)
+	node_button.pressed.emit()
+	check(chosen.size() == 1, "a click still picks the node")
+	check(_press(screen, "GiveUp"), "the flag can be pressed")
+	var popup := screen.find_child("ConfirmGiveUp", true, false)
+	check(popup != null and run.active, "giving up asks first")
+	check(_press(popup, "Cancel") and popup.is_queued_for_deletion() and run.active, "keep playing closes the question")
 	screen.free()
 
 
@@ -1862,6 +1927,19 @@ func _test_spell_offers() -> void:
 	var first: Array[CardData] = run.random_cards(8)
 	run.rng.seed = 21
 	check(run.random_cards(8) == first, "card offers follow the run seed")
+	run.rng.seed = 33
+	var shop: Dictionary = run.shop_offers()
+	run.rng.seed = 33
+	check(run.shop_offers() == shop, "shop offers follow the run seed")
+	for i in 200:
+		shop = run.shop_offers()
+		var all: Array = shop["heroes"] + shop["gear"] + shop["cards"]
+		check(shop["heroes"].size() == lib.rules.shop_heroes and shop["gear"].size() == lib.rules.shop_gear \
+				and shop["cards"].size() == lib.rules.shop_cards, "shop offers per kind")
+		check(shop["heroes"].all(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO) \
+				and shop["gear"].all(func(c: CardData) -> bool: return c.is_gear()) \
+				and shop["cards"].all(func(c: CardData) -> bool: return c.is_castable()), "shop sections hold their kind")
+		check(all.all(func(c: CardData) -> bool: return all.count(c) == 1), "shop offers have no duplicates")
 	for id in fakes:
 		db_lib.cards.erase(id)
 	run.deck.clear()
@@ -2563,6 +2641,63 @@ func _test_spell_effects() -> void:
 		run.run_to_end()
 		return str([run.tick, run.commander.hp, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.rng.state])
 	check(fight.call(false) == fight.call(true), "no working mods, same fight")
+
+
+## Shop, campfire and well: everything shows and stays on the 1280x720 screen.
+func _test_place_screens() -> void:
+	await process_frame
+	var run := _fresh_run()
+	run.gold = 999
+	run.current_node = 0
+	run.deck.assign([CardInstance.new(card("warrior" if lib.cards.has(&"warrior") else "ember_knight"))])
+	for affliction: RelicData in root.get_node("CardDB").all_afflictions():
+		run.afflictions.append(affliction)
+	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
+	root.add_child(shop)
+	await process_frame
+	await process_frame
+	var offers: Dictionary = shop.get("_offers")
+	for key: String in offers:
+		var section := shop.find_child("Section_" + key, true, false)
+		check(section != null and offers[key].size() > 0 and range(offers[key].size()).all(
+				func(i: int) -> bool: return section.find_child("Buy_%s_%d" % [key, i], true, false) != null),
+				"shop section %s shows its offers" % key)
+	check(shop.find_child("Section_relics", true, false).find_children("Relic_*", "Button", true, false).size() == lib.rules.shop_relics, "shop shows its relics")
+	check(shop.find_child("Section_services", true, false).find_children("Cleanse_*", "Button", true, false).size() == run.afflictions.size(), "a cleanse per curse")
+	_check_on_screen(shop, "shop")
+	var edge := func(key: String) -> float: return (shop.find_child("Section_" + key, true, false) as Control).get_global_rect().end.x
+	check(edge.call("relics") == edge.call("gear") and edge.call("services") == edge.call("cards"), "shop rows line up")
+	var gold: int = run.gold
+	var deck: int = run.deck.size()
+	var bought: CardData = offers["cards"][0]
+	check(_press(shop, "Buy_cards_0") and run.gold == gold - bought.get_shop_price() and run.deck.size() == deck + 1, "buying a card")
+	gold = run.gold
+	check(_press(shop, "BuyRelic_0") and run.gold == gold - lib.rules.relic_price \
+			and run.relics.size() + run.relic_bag.size() == 1, "buying a relic")
+	await process_frame
+	await process_frame
+	check(shop.find_child("Offer_relics_0", true, false).find_child("Sold", true, false) != null \
+			and shop.find_child("Offer_cards_0", true, false).find_child("Sold", true, false) != null, "sold places")
+	_check_on_screen(shop, "shop after buying")
+	shop.free()
+	for place: String in ["rest", "well"]:
+		var screen: Control = load("res://scenes/screens/%s.tscn" % place).instantiate()
+		root.add_child(screen)
+		await process_frame
+		await process_frame
+		var tiles := screen.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return (b as Control).size == Vector2(232, 236))
+		check(tiles.size() == (run.rest_options().size() if place == "rest" else 3), "%s tiles %d" % [place, tiles.size()])
+		_check_on_screen(screen, place)
+		screen.free()
+	run.afflictions.clear()
+	run.deck.clear()
+
+
+func _check_on_screen(screen: Control, what: String) -> void:
+	var area := Rect2(0, 0, 1280, 720)
+	var out := screen.find_children("*", "Button", true, false) + screen.find_children("Section_*", "PanelContainer", true, false)
+	out = out.filter(func(c: Node) -> bool: return (c as Control).is_visible_in_tree() and not area.encloses((c as Control).get_global_rect()))
+	check(out.is_empty(), "%s stays on screen: %s" % [what, ", ".join(out.map(func(c: Node) -> String: return "%s %s" % [c.name, (c as Control).get_global_rect()]))])
 
 
 func _test_music() -> void:
