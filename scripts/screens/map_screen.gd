@@ -15,7 +15,11 @@ func _ready() -> void:
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	background.play(&"default")
 	add_child(background)
-	UiKit.run_header(self)
+	var music := MusicButton.new()
+	music.custom_minimum_size = Vector2(130, 32)
+	music.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	music.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	UiKit.run_header(self).add_child(music)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(180, UiKit.HEADER_HEIGHT + 4)
 	scroll.size = Vector2(676, 720 - scroll.position.y)

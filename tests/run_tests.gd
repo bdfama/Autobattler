@@ -32,6 +32,8 @@ func _initialize() -> void:
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
 	_test_no_heroes_hits_player()
+	_test_nothing_left_to_do()
+	await _test_screen_skips_lost_fight()
 	_test_energy_regen()
 	_test_spells_and_relics()
 	_test_combat_stats()
@@ -63,6 +65,7 @@ func _initialize() -> void:
 	await _test_relic_swap_in_preparation()
 	_test_class_heroes()
 	_test_light_root_shock()
+	_test_music()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -573,6 +576,68 @@ func _test_no_heroes_hits_player() -> void:
 	for i in 20:
 		sim.step()
 	check(sim.commander.hp < 50, "enemies hit the player when there are no heroes")
+
+
+func _test_nothing_left_to_do() -> void:
+	var curse: Array[CardInstance] = [CardInstance.new(card("dread"))]
+	var spell: Array[CardInstance] = [CardInstance.new(card("dread")), CardInstance.new(card("healing_potion"))]
+	var sim := _sim([], "goblins")
+	sim.start()
+	check(sim.nothing_left_to_do([]) and sim.nothing_left_to_do(curse), "no heroes and no castable cards: nothing left to do")
+	check(not sim.nothing_left_to_do(spell), "a castable card is still something to do")
+	var team := _sim([_hero("ember_knight", Vector2i(3, 5))], "goblins")
+	team.start()
+	check(not team.nothing_left_to_do([]), "a living hero keeps the fight going")
+	var you := CardInstance.new(card("dread"))
+	you.items.append(CardInstance.new(card("fire_attack")))
+	var geared := _solo(you)
+	geared.start()
+	check(not geared.nothing_left_to_do([]), "You with gear keep fighting")
+
+	# Skipping gives exactly the result of watching, also when burning enemies still die.
+	for burn: int in [0, 500]:
+		var watched := _sim([], "goblins", 4)
+		var skipped := _sim([], "goblins", 4)
+		for each: BattleSim in [watched, skipped]:
+			each.start()
+			if burn > 0:
+				for enemy in each.living(BattleSim.Team.ENEMY):
+					each.add_status(enemy, BattleUnit.Status.BURN, burn)
+				each.take_events()
+		while not watched.finished:
+			watched.step()
+		var events := skipped.skip_to_end()
+		check(skipped.finished and skipped.winner == ("player" if burn > 0 else "enemies"), "skipping ends the fight with the right winner")
+		check(skipped.winner == watched.winner and skipped.tick == watched.tick and skipped.commander.hp == watched.commander.hp,
+			"skipping matches watching the fight")
+		check(events[-1]["type"] == "battle_end", "the end of the fight is the last event")
+
+	var drawing := _sim([], "goblins")
+	drawing.start()
+	drawing.request_draw(1)
+	drawing.skip_to_end()
+	check(not drawing.finished, "a drawn card pauses the skipping")
+
+
+func _test_screen_skips_lost_fight() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.FIGHT:
+			run.current_node = id
+			break
+	run.board.clear()
+	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	screen.hand.assign([CardInstance.new(card("healing_potion"))])
+	screen._start_fight()
+	screen._process(0.1)
+	check(screen.phase == screen.Phase.FIGHT, "the fight goes on while a card can be cast")
+	screen.hand.clear()
+	screen._process(0.1)
+	check(screen.phase == screen.Phase.DONE and screen.sim.winner == "enemies", "the fight ends at once when nothing can be done")
+	screen.free()
 
 
 func _clear_defenses(unit: BattleUnit) -> void:
@@ -1717,6 +1782,43 @@ func _test_light_root_shock() -> void:
 	cleric.cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
 	var reactions := cleric._take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "reaction")
 	check(reactions.size() == 1, "one reaction per cast: %d" % reactions.size())
+
+
+func _test_music() -> void:
+	var music: GDScript = load("res://scripts/autoload/music_player.gd")
+	var screens: Dictionary = load("res://scripts/main.gd").get_script_constant_map()["SCREENS"]
+	var tracks := {}
+	for screen: String in screens:
+		for world: String in ["1", "2", "3", "eternal"]:
+			for type: int in [-1, MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+				for won: bool in [true, false]:
+					var track: String = music.track_for(screen, world, type, won)
+					check(track != "" and (track != "menu" or screen == "main_menu"), "%s has its own track" % screen)
+					tracks[track] = true
+	var fights := {}
+	for world: String in ["1", "2", "3", "eternal"]:
+		for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+			fights[music.track_for("battle", world, type)] = true
+	check(fights.size() == 12, "every world and fight kind sounds different")
+	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
+	check(music.world_key(3, false) == "3" and music.world_key(5, true) == "eternal", "world keys")
+	var missing: Array = tracks.keys().filter(func(t: String) -> bool: return not ResourceLoader.exists(music.path_for(t)))
+	check(missing.is_empty(), "music files missing: %s" % ", ".join(PackedStringArray(missing)))
+
+	var save := root.get_node("SaveManager")
+	var player := root.get_node("MusicPlayer")
+	var path: String = save.SAVE_PATH
+	var had_save := FileAccess.file_exists(path)
+	var before := FileAccess.get_file_as_string(path) if had_save else ""
+	var was_on: bool = save.music_on
+	player.set_enabled(not was_on)
+	check(save.music_on != was_on, "the toggle changes the setting")
+	player.set_enabled(was_on)
+	check(save.music_on == was_on, "and back")
+	if had_save:
+		FileAccess.open(path, FileAccess.WRITE).store_string(before)
+	else:
+		DirAccess.remove_absolute(path)
 
 
 func _balance_report() -> void:

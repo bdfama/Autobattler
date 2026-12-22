@@ -3,11 +3,6 @@ extends Control
 ## floating fireflies and a dark panel behind the buttons.
 
 const BACKGROUND: Texture2D = preload("res://art/backgrounds/main_menu.png")
-const MUSIC: AudioStreamOggVorbis = preload("res://audio/menu_theme.ogg")
-const MUSIC_VOLUME_DB := -9.0
-
-var _music: AudioStreamPlayer
-var _music_button: Button
 
 
 func _ready() -> void:
@@ -45,27 +40,11 @@ func _ready() -> void:
 
 
 func _build_music() -> void:
-	_music = AudioStreamPlayer.new()
-	_music.stream = MUSIC # Loops: set in menu_theme.ogg.import.
-	_music.volume_db = MUSIC_VOLUME_DB
-	add_child(_music)
-	_music_button = UiKit.button("", _toggle_music, 130)
-	_music_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
-	_music_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_music_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(_music_button)
-	_apply_music()
-
-
-func _toggle_music() -> void:
-	SaveManager.music_on = not SaveManager.music_on
-	SaveManager.save_game()
-	_apply_music()
-
-
-func _apply_music() -> void:
-	_music_button.text = "Music: on" if SaveManager.music_on else "Music: off"
-	_music.playing = SaveManager.music_on
+	var button := MusicButton.new()
+	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(button)
 
 
 func _build_background() -> void:

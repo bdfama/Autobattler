@@ -721,7 +721,11 @@ func _process(delta: float) -> void:
 	var step_time := 1.0 / BattleSim.TICKS_PER_SECOND
 	while _accumulator >= step_time and phase == Phase.FIGHT:
 		_accumulator -= step_time
-		_apply_events(sim.step())
+		if sim.nothing_left_to_do(hand):
+			_accumulator = 0.0
+			_apply_events(sim.skip_to_end())
+		else:
+			_apply_events(sim.step())
 
 
 func _apply_events(events: Array[Dictionary]) -> void:

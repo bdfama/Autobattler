@@ -28,4 +28,4 @@
 - DevChat: F1 overlay, `InboxChatBackend` appends to `feedback/inbox.jsonl` with a screenshot and run context. Setting `autobattler/dev/dev_chat_enabled`; off in non-debug exports.
 - Screenshots in the cloud: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s <script>`; `-s` scripts reach autoloads via `root.get_node("/root/RunState")`.
 - `FightStatsPanel`: damage, taken, healed and kills per unit, from `BattleSim.team_stats()`; compact (name, stacked bar per damage type, number) in the battle screen, full behind "Fight stats" on the reward screen (`RunState.last_fight_stats`).
-- Menu music: `audio/menu_theme.ogg` (looping), on/off in `SaveManager.music_on`.
+- Music: `MusicPlayer` autoload picks `audio/music/<track>.ogg` per screen, world and fight kind (`track_for`); `MusicButton` or M toggles `SaveManager.music_on`.
