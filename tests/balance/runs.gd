@@ -97,8 +97,13 @@ func go():
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.well_heal()
 			elif scr == "shop":
-				for c in run.random_cards(5):
+				var relics: Array = run.random_relics(run.rules.shop_relics)
+				var offers: Dictionary = run.shop_offers()
+				for c in offers["heroes"] + offers["gear"] + offers["cards"]:
 					if val(c) >= 2 and run.spend_gold(c.get_shop_price()): run.acquire(c)
+				if OS.get_environment("SHOPRELIC") != "0":
+					for r in relics:
+						if run.spend_gold(run.rules.relic_price): run.add_relic(r)
 			while run.has_pending_level_up(): run.choose_perk(0)
 			if run.pending_next_act: run.start_next_act()
 		reached.append(run.total_floor())

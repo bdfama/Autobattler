@@ -26,16 +26,14 @@ func _build() -> void:
 		remove_child(child)
 		child.queue_free()
 	var column := UiKit.popup_column(self, 8)
-	var heading := UiKit.heading("%s: skills at level %d" % [hero.data.display_name, hero.level], 26)
+	var heading := UiKit.heading("%s Lv%d" % [hero.data.display_name, hero.level], 26)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
 	var choosing := HeroSkill.choices(hero.level).size() > HeroSkill.PICKS
-	var hint := "Every full mana bar casts the next skill."
 	if choosing and not _read_only:
-		hint += " Click a skill to use it; the oldest choice drops out."
-	elif not choosing:
-		hint += " From level 3 you choose 3 of 5."
-	column.add_child(_line(hint, UiKit.MUTED))
+		column.add_child(_line("Pick 3", UiKit.MUTED))
+	heading.mouse_filter = Control.MOUSE_FILTER_PASS
+	heading.tooltip_text = "Every full mana bar casts the next skill. From level 3 you choose 3 of 5."
 	var halves := HBoxContainer.new()
 	halves.add_theme_constant_override("separation", 14)
 	column.add_child(halves)
@@ -46,7 +44,7 @@ func _build() -> void:
 	if hero.level < CardDB.rules.max_level:
 		for index in HeroSkill.choices(hero.level + 1):
 			next.append(hero.data.unit.skill_names[index])
-		column.add_child(_line("Level %d replaces these with: %s" % [hero.level + 1, ", ".join(next)], UiKit.MUTED))
+		column.add_child(_line("Level %d: %s" % [hero.level + 1, ", ".join(next)], UiKit.MUTED))
 	var close := UiKit.button("Close", queue_free, 180)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)

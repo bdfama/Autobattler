@@ -44,9 +44,9 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(name_label)
 	var fights := not hero.is_you or unit.attack > 0
-	info.add_child(UiKit.label("HP %d/%d" % [unit.hp, unit.max_hp], 14, UiKit.INK))
-	info.add_child(UiKit.label("Attack %s" % (str(unit.attack) if fights else "-"), 15, UiKit.INK))
-	info.add_child(UiKit.label("Speed %s" % ("%.1fs" % (float(unit.attack_ticks) / BattleSim.TICKS_PER_SECOND) if fights else "-"), 15, UiKit.INK))
+	info.add_child(UiKit.stat("heart", "%d/%d" % [unit.hp, unit.max_hp], 15, UiKit.INK, "HP"))
+	info.add_child(UiKit.stat("sword", str(unit.attack) if fights else "-", 15, UiKit.INK, "Attack"))
+	info.add_child(UiKit.stat("speed", "%.1fs" % (float(unit.attack_ticks) / BattleSim.TICKS_PER_SECOND) if fights else "-", 15, UiKit.INK, "Time per attack"))
 
 	var details := UiKit.button("Details", details_requested.emit, 68)
 	details.name = "Details"

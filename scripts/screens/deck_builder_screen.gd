@@ -150,7 +150,7 @@ func _build() -> void:
 		var count := deck.count(card)
 		var limit := rules.max_spell_copies if card.is_castable() else 1
 		view.dimmed = count >= limit
-		view.tooltip_text = "In deck: %d/%d" % [count, limit]
+		view.tooltip_text = "In deck: %d/%d. Click to add." % [count, limit]
 
 	var side := VBoxContainer.new()
 	side.position = Vector2(932, 20)
@@ -162,8 +162,6 @@ func _build() -> void:
 	var counts := {}
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1
-	var hint := UiKit.label("Click a card to add it, click − to remove it", 14, UiKit.MUTED)
-	side.add_child(hint)
 	var list_scroll := ScrollContainer.new()
 	list_scroll.name = "DeckList"
 	list_scroll.custom_minimum_size = Vector2(340, 440)
@@ -193,9 +191,10 @@ func _build() -> void:
 		line.add_child(minus)
 		list.add_child(line)
 	list_scroll.set_deferred("scroll_vertical", _list_scroll_value)
-	var status := _notice if _notice != "" else (error if error != "" else "Deck is ready.")
-	var message := UiKit.label(status, 14, Color("ff8a8a") if error != "" or _notice != "" else Color("7fd69c"))
+	var status := _notice if _notice != "" else error
+	var message := UiKit.label(status, 14, UiKit.WORSE)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.visible = status != ""
 	side.add_child(message)
 	var save := UiKit.primary_button("Save deck", _save, 340)
 	save.disabled = error != ""

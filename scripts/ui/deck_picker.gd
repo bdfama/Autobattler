@@ -40,9 +40,9 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	scroll.add_child(sections)
 	var gear := RunState.deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear())
 	if mode == Mode.UPGRADE:
-		_add_section(sections, "Your spells (all copies level up)", RunState.upgradable_spells())
+		_add_section(sections, "Spells", RunState.upgradable_spells())
 	else:
-		_add_section(sections, "Cards (drawn and played in fights)", RunState.draw_pile())
+		_add_section(sections, "Cards", RunState.draw_pile())
 		_add_section(sections, "Heroes", RunState.heroes())
 		_add_section(sections, "Skills", gear)
 

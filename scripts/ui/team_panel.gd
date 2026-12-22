@@ -57,13 +57,13 @@ func _ready() -> void:
 	custom_minimum_size = SCREEN if docked else SIZE
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bench = PieceArea.new().setup("Bench: place heroes (number = energy)" if placing else "Heroes",
+	_bench = PieceArea.new().setup("Bench" if placing else "Heroes",
 		8, _area_size(BENCH_AREA), UiKit.TRIM, not docked)
 	_bench.clicked.connect(_on_bench_clicked)
 	_bench.can_drop_check = func(data: Dictionary) -> bool: return placing and data.has("hero_cell")
 	_bench.dropped.connect(func(data: Dictionary) -> void: bench_requested.emit(RunState.board[data["hero_cell"]]))
 	add_child(_bench)
-	_bag = PieceArea.new().setup("Skills (locked once a fight starts)",
+	_bag = PieceArea.new().setup("Skills",
 		8 if docked else 7, _area_size(BAG_AREA), UiKit.TRIM, not docked)
 	_bag.position = Vector2(SIZE.x - BAG_AREA.x, 0)
 	_bag.clicked.connect(_on_bag_clicked)

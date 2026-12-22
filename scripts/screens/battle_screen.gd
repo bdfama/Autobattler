@@ -29,9 +29,6 @@ var sim: BattleSim
 var speed: float = 1.0
 
 var _header: HBoxContainer
-## Relics and their energy as last applied; they can be swapped during preparation.
-var _relics_seen: Array[RelicData] = []
-var _relic_energy: int = 0
 var _board: BoardView
 var _tokens: Dictionary = {} ## unit id -> UnitToken
 var _glides: Dictionary = {} ## unit id -> the Tween moving its token
@@ -80,8 +77,6 @@ func _ready() -> void:
 	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
 	_shuffle(pile)
 	energy = RunState.energy_per_fight()
-	_relic_energy = energy
-	_relics_seen.assign(RunState.relics)
 	_free_heroes.assign(RunState.board.values())
 	_build_ui()
 	_fx = BattleFx.new()
@@ -92,21 +87,22 @@ func _ready() -> void:
 	_you_bar.show_hp(RunState.hp, RunState.max_hp, 0, "")
 	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
 	_set_prep_step(Phase.DEPLOY)
-	RunState.changed.connect(_on_relics_changed)
 
 
 func _build_ui() -> void:
 	_board = BoardView.new()
 	_board.act = RunState.act
+	_board.floor_number = RunState.floor_number()
+	_board.show_spots = true
 	var sky := BattleBackdrop.new()
-	sky.horizon = BoardView.world_for(RunState.act)["sky"]
+	sky.horizon = BoardView.world_for(RunState.act, RunState.floor_number())["sky"]
 	add_child(sky)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)
 	_board.empty_clicked.connect(_deselect)
 	add_child(_board)
 
-	_header = UiKit.run_header(self)
+	_header = UiKit.run_header(self, 200)
 	_header.z_index = 2 # The island runs under the header.
 
 	_you_bar = YouBar.new().setup(Vector2(318, 52))
@@ -263,6 +259,7 @@ func _set_prep_step(step: Phase) -> void:
 		return
 	_put_everything_down()
 	phase = step
+	_board.show_spots = step == Phase.DEPLOY
 	_team.set_step(TeamPanel.Tab.HEROES if step == Phase.DEPLOY else TeamPanel.Tab.GEAR)
 	_show_prep_board()
 	_update_step()
@@ -395,21 +392,6 @@ func _on_team_changed() -> void:
 	_update_step()
 
 
-func _on_relics_changed() -> void:
-	if not preparing() or RunState.relics == _relics_seen:
-		return
-	_relics_seen.assign(RunState.relics)
-	var now := RunState.energy_per_fight()
-	energy += now - _relic_energy
-	_relic_energy = now
-	# Extra cards go back on top of the pile, so swapping never rerolls the hand.
-	while hand.size() > RunState.hand_size():
-		pile.append(hand.pop_back())
-	while hand.size() < RunState.hand_size() and not pile.is_empty():
-		hand.append(pile.pop_back())
-	_refresh_team()
-
-
 func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 	if data.has("hero_cell"):
 		var from: Vector2i = data["hero_cell"]
@@ -523,18 +505,17 @@ func _update_hint() -> void:
 	if _aim.active():
 		_hint.text = _aim.hint()
 	elif phase == Phase.FIGHT:
-		_hint.text = "Drag a card onto the field to cast it. Click a hero for stats."
+		_hint.text = "Drag a card onto the field."
 	elif phase == Phase.DONE:
 		_hint.text = ""
 	elif _team.held == null:
-		_hint.text = "Place your heroes. Drag a hero onto another to merge." if phase == Phase.DEPLOY \
-			else "Give skills to heroes or You. Drag a skill onto another to fuse."
+		_hint.text = "Place your heroes." if phase == Phase.DEPLOY else "Give skills to heroes or You."
 	elif _team.held.data.is_gear():
-		_hint.text = "Click a hero, You or a slot. Skill on skill: fuse (right click: cancel)."
+		_hint.text = "Click a hero, You or a skill to fuse."
 	elif _hero_cost(_team.held) > energy:
-		_hint.text = "Not enough energy: %s costs %d, you have %d." % [_team.held.data.display_name, _hero_cost(_team.held), energy]
+		_hint.text = "%d energy needed." % _hero_cost(_team.held)
 	else:
-		_hint.text = "Click a highlighted cell, or another hero to merge (right click: cancel)."
+		_hint.text = "Click a dot, or a hero to merge."
 
 
 func _update_energy_label() -> void:
@@ -550,6 +531,8 @@ func _update_energy_label() -> void:
 ## A relic did something: its icon in the header lights up.
 func _flash_relic(event: Dictionary) -> void:
 	var icon := _header.find_child("Relic_%s" % event["id"], true, false) as Control
+	if icon == null:
+		icon = _header.find_child("MoreRelics", true, false) as Control # It did not fit in the bar.
 	if icon == null:
 		return
 	icon.pivot_offset = icon.size / 2.0
@@ -569,11 +552,42 @@ func _on_held_changed(piece: CardInstance) -> void:
 				var cell := Vector2i(x, y)
 				if not _can_drop(cell, {"card": piece}):
 					continue
-				if not _is_merge_drop(cell, piece) or RunState.can_merge_heroes(RunState.board[cell], piece):
+				# Free cells for a hero only get a dot, see _update_spots().
+				if RunState.can_merge_heroes(RunState.board[cell], piece) if _is_merge_drop(cell, piece) else piece.data.is_gear():
 					valid.append(cell)
 	_you_bar.set_highlight(piece != null and piece.data.is_gear())
 	_board.highlight_cells(valid)
 	_update_hint()
+
+
+## Drop data of the hero that is being held or dragged, or {}.
+func _carried_hero() -> Dictionary:
+	var data: Variant = {"card": _team.held} if _team.held != null else get_viewport().gui_get_drag_data()
+	if not data is Dictionary:
+		return {}
+	var card: CardInstance = data.get("card")
+	return data if data.has("hero_cell") or (card != null and card.data != null and card.data.kind == CardData.Kind.HERO) else {}
+
+
+## Dots on the free cells during the heroes step and while a hero is carried; the cell the
+## hero would land on when let go at `point` lights up.
+func _update_spots(carried: Dictionary, point: Vector2) -> void:
+	_board.show_spots = phase == Phase.DEPLOY or not carried.is_empty()
+	_board.landing = _landing_cell(carried, point)
+
+
+func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
+	var none := Vector2i(-1, -1)
+	if carried.is_empty() or _ui_covers(point):
+		return none
+	var token := _board.token_at(point)
+	var cell := _board.cell_at(point) if token == null else _board.drop_target(token.cell, point, carried)
+	if cell == none or not _can_drop(cell, carried):
+		return none
+	var card: CardInstance = carried.get("card")
+	if card != null and _is_merge_drop(cell, card) and not RunState.can_merge_heroes(RunState.board[cell], card):
+		return none
+	return cell
 
 
 func _input(event: InputEvent) -> void:
@@ -622,7 +636,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 	elif _aim.card == card:
 		_aim.cancel()
 	elif card.get_cost() > energy:
-		_hint.text = "Not enough energy for %s (costs %d, you have %d)." % [card.data.display_name, card.get_cost(), energy]
+		_hint.text = "%d energy needed." % card.get_cost()
 	elif phase == Phase.FIGHT:
 		_aim.cancel()
 		if card.data.is_aimed() or (card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()):
@@ -672,6 +686,8 @@ func _start_fight() -> void:
 	_put_everything_down()
 	_deselect()
 	phase = Phase.FIGHT
+	_board.show_spots = false
+	_board.landing = Vector2i(-1, -1)
 	RunState.lock_gear()
 	_team.set_fight_mode()
 	_update_step()
@@ -741,6 +757,8 @@ func _trigger_if_curse(card: CardInstance) -> void:
 
 
 func _process(delta: float) -> void:
+	if preparing():
+		_update_spots(_carried_hero(), get_global_mouse_position())
 	if phase != Phase.FIGHT:
 		return
 	_shown_left -= delta
@@ -1265,7 +1283,7 @@ func _end_battle(event: Dictionary) -> void:
 	panel.add_child(column)
 	var titles := {"player": "Victory!", "enemies": "Defeat"}
 	column.add_child(UiKit.title(titles.get(winner, winner)))
-	column.add_child(UiKit.label("Fight took %.1f seconds" % event["seconds"], 16, UiKit.MUTED))
+	column.add_child(UiKit.label("%.1f s" % event["seconds"], 16, UiKit.MUTED))
 	column.add_child(UiKit.primary_button("Continue", func() -> void:
 		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
 			sim.tick / float(BattleSim.TICKS_PER_SECOND))), 260))
@@ -1274,7 +1292,7 @@ func _end_battle(event: Dictionary) -> void:
 		var names: PackedStringArray = []
 		for hero in fallen:
 			names.append(hero.get_display_name())
-		var note := UiKit.label("Fallen heroes return to your bench: %s" % ", ".join(names), 14, UiKit.MUTED)
+		var note := UiKit.label("Back to the bench: %s" % ", ".join(names), 14, UiKit.MUTED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		note.custom_minimum_size = Vector2(260, 0)
 		column.add_child(note)
