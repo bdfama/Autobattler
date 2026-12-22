@@ -103,6 +103,8 @@ func _initialize() -> void:
 	await _test_place_screens()
 	_test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
+	preload("res://tests/bond_run_tests.gd").new(self).run()
+	preload("res://tests/bond_tests.gd").new(self).run()
 	_test_chain_rules()
 	await _test_chain_across_spell()
 	await _test_victory_count()

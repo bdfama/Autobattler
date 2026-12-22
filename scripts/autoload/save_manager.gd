@@ -46,6 +46,8 @@ var battle_speed: float = 1.0
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
+## Hero unit id -> campfire chat indexes ever seen.
+var seen_chats: Dictionary = {}
 ## Debug builds treat every card as unlocked (never saved). Tests of the locks switch it off.
 var ignore_locks: bool = OS.is_debug_build()
 
@@ -132,6 +134,19 @@ func record_run(victory: bool, floor_reached: int) -> void:
 	save_game()
 
 
+func has_seen_chat(hero_id: StringName, index: int) -> bool:
+	return seen_chats.get(String(hero_id), []).has(index)
+
+
+func mark_chat_seen(hero_id: StringName, index: int) -> void:
+	if has_seen_chat(hero_id, index):
+		return
+	var seen: Array = seen_chats.get(String(hero_id), [])
+	seen.append(index)
+	seen_chats[String(hero_id)] = seen
+	save_game()
+
+
 func save_game() -> void:
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
@@ -153,6 +168,7 @@ func save_game() -> void:
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
+		"seen_chats": seen_chats,
 	}, "\t"))
 
 
@@ -187,6 +203,12 @@ func load_game() -> void:
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))
+	seen_chats.clear()
+	var saved_chats: Variant = data.get("seen_chats", {})
+	if saved_chats is Dictionary:
+		for hero_id: String in saved_chats:
+			if saved_chats[hero_id] is Array:
+				seen_chats[hero_id] = saved_chats[hero_id].map(func(i: Variant) -> int: return int(i))
 
 
 func _decks_to_json() -> Dictionary:

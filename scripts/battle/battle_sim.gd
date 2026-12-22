@@ -61,6 +61,7 @@ var tile_rules: BuffTileRules = null
 ## Fusion skills of merged heroes and perks with a fight rule; null when there are none.
 var fusion_rules: FusionRules = null
 var perk_rules: PerkRules = null
+var bond_rules: BondRules = null ## Hearts between you and your heroes.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
 var tick: int = 0
@@ -199,6 +200,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		tile_rules.setup(self)
 	fusion_rules = FusionRules.create(self)
 	perk_rules = PerkRules.create(self)
+	bond_rules = BondRules.create(self)
 
 
 ## Where a unit that was put on `cell` starts: elsewhere when that cell is missing.
@@ -626,6 +628,8 @@ func step() -> Array[Dictionary]:
 		fusion_rules.on_tick(self)
 	if perk_rules != null:
 		perk_rules.on_tick(self)
+	if bond_rules != null:
+		bond_rules.on_tick(self)
 	if tick % TICKS_PER_SECOND == 0:
 		for unit in _all_living():
 			_tick_statuses(unit)
@@ -736,6 +740,8 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_spell_focus = null
 	_source = previous_source
 	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
+	if bond_rules != null:
+		bond_rules.on_card_played(self, card)
 	_check_end()
 	_sync_spots()
 	return true
@@ -906,7 +912,7 @@ func _act(unit: BattleUnit) -> void:
 	var foe := unit.target
 	if foe == null:
 		# No heroes left: enemies hit the player directly.
-		if unit.team == Team.ENEMY and unit.attack_cooldown <= 0:
+		if unit.team == Team.ENEMY and unit.attack_cooldown <= 0 and (bond_rules == null or not bond_rules.hidden()):
 			unit.attack_cooldown = _attack_interval(unit)
 			_attack(unit, commander)
 		return
@@ -1004,6 +1010,8 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		perk_rules.after_attack(self, unit, foe, strength)
 	if fusion_rules != null:
 		fusion_rules.after_attack(self, unit, foe, strength)
+	if bond_rules != null:
+		bond_rules.after_attack(self, unit, foe, strength)
 	_source = previous_source
 	if unit.team == Team.PLAYER and foe.is_alive():
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(self, unit, foe))
@@ -2022,6 +2030,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		if sure_crit > 0.0:
 			damage *= maxf(sure_crit / (crit_factor if crit else 1.0), 1.0)
 			crit = true
+	if bond_rules != null and bond_rules.sure_crit and not crit:
+		crit = true
+		damage *= crit_factor
 	if perk_rules != null:
 		if not crit and perk_rules.forced_crit(source, basic_attack):
 			crit = true
@@ -2081,6 +2092,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		target.block = 0
 	if perk_rules != null and perk_rules.guard(self, source, target, total - target.block):
 		total = 0
+	if bond_rules != null:
+		total = bond_rules.incoming(self, source, target, total)
 	var blocked := mini(target.block, total)
 	target.block -= blocked
 	var hp_loss := total - blocked
@@ -2315,6 +2328,8 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 		amount = fusion_rules.reduced(target, amount)
 	if perk_rules != null and cause != "Guard" and perk_rules.guard(self, source, target, amount):
 		amount = 0
+	if bond_rules != null:
+		amount = bond_rules.loss(self, target, amount)
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - amount, _hp_floor(target))
 	var removed := hp_before - target.hp
@@ -2347,6 +2362,11 @@ func report_relic(relic: RelicData) -> void:
 
 func can_act(unit: BattleUnit) -> bool:
 	return unit.is_alive() and unit.stun_ticks == 0 and not unit.flags.has("wake")
+
+
+## Whether the bond card may be played now.
+func bond_ready() -> bool:
+	return bond_rules != null and bond_rules.ready(self)
 
 
 static func cells_apart(a: Vector2i, b: Vector2i) -> int:
@@ -2638,7 +2658,7 @@ func _immune(target: BattleUnit, status: BattleUnit.Status) -> bool:
 
 
 func _hp_floor(target: BattleUnit) -> int:
-	if (fusion_rules != null and fusion_rules.undying(target)) or (perk_rules != null and perk_rules.standing(target)):
+	if (fusion_rules != null and fusion_rules.undying(target)) or (perk_rules != null and perk_rules.standing(target)) or (bond_rules != null and bond_rules.holds(target)):
 		return 1
 	if tile_rules != null and tile_rules.undying(self, target):
 		return 1

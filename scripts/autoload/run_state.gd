@@ -7,6 +7,10 @@ const LANES := 5 ## Map columns.
 const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
 const SERVICE_REACH := 3 ## A shop, rest or well is always reachable within this many floors.
 const MAX_TYPE_ROLLS := 50 ## Node type rolls per map before giving up on the guarantees.
+## Third answer of the love scene, after love_answer and "Friends for life." (BondData).
+const LOVE_FRIENDS := "Friends for life."
+const LOVE_LATER := "Not yet."
+const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than gold.", "Then I wait. The fire is not going anywhere."]
 
 var active: bool = false
 ## This run is the one in the autosave (RunSave), so ending it clears the file. Runs that
@@ -44,6 +48,15 @@ var _acquired_heroes: Dictionary = {}
 ## Campfire options of the node in `_rest_key` (act, node).
 var _rest_options: Array[StringName] = []
 var _rest_key := Vector2i(-1, -1)
+## Campfire (act, node) where a hero was talked to; one talk per campfire.
+var _talk_key := Vector2i(-1, -1)
+## Hero unit id -> chat indexes had this run, the one longest ago first.
+var _chats_had: Dictionary = {}
+## Heroes that gained half a heart in the last fight.
+var last_bond_gains: Array[CardInstance] = []
+## The bond card of this fight and what it was built from. Not saved (RunSave.SKIP).
+var _bond_card: CardInstance
+var _bond_card_key: String = ""
 ## Cards that leveled up and still wait for the player to pick a perk.
 ## Each entry: {"card": CardInstance, "options": Array[PerkData]}.
 var pending_level_ups: Array[Dictionary] = []
@@ -96,6 +109,10 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	pending_level_ups.clear()
 	_acquired_heroes.clear()
 	_rest_key = Vector2i(-1, -1)
+	_talk_key = Vector2i(-1, -1)
+	_chats_had.clear()
+	last_bond_gains.clear()
+	_bond_card = null
 	you = CardInstance.new()
 	you.is_you = true
 	_deal_starting_cards(SaveManager.get_deck(player_class))
@@ -604,6 +621,8 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	var fingerprint := _fingerprint()
 	var team_changed := _team_fingerprint != "" and fingerprint != _team_fingerprint
 	_team_fingerprint = fingerprint
+	last_bond_gains.clear()
+	_bond_card = null
 	hp = player_hp
 	# Damage stays on heroes until a campfire or well heals it.
 	for hero: CardInstance in wounds:
@@ -625,6 +644,8 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	gold += last_gold_reward
 	_grow_relics(not fallen.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
+	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
+		_grow_bonds()
 	if map[current_node].type == MapNode.Type.BOSS:
 		# Every boss gives a relic. The last boss of an act opens the next act.
 		pending_relic_choice = true
@@ -697,6 +718,135 @@ func _add_scars(wounds: Dictionary) -> void:
 	for hero: CardInstance in wounds:
 		if (1.0 - float(wounds[hero])) * 100.0 < float(veteran.values["limit"]):
 			hero.scars = mini(hero.scars + 1, int(veteran.values["max"]))
+
+
+## Half a heart for every hero still standing after a hard fight (fallen ones left the board).
+func _grow_bonds() -> void:
+	for hero: CardInstance in board.values():
+		if hero.bond < BondData.CLOSE:
+			hero.bond += 1
+			last_bond_gains.append(hero)
+
+
+# ---------------------------------------------------------------- hearts
+
+## A campfire, nobody talked at it yet, and this hero of yours has something to say.
+func can_talk(hero: CardInstance) -> bool:
+	if not active or current_node < 0 or map[current_node].type != MapNode.Type.REST:
+		return false
+	if _talk_key == Vector2i(act, current_node) or hero == null or not deck.has(hero):
+		return false
+	return hero.data.kind == CardData.Kind.HERO and BondData.of(hero.data.unit) != null
+
+
+## {"love": bool, "line": String, "answers": Array[String] in shown order}, {} if you can't talk.
+## The same on every call; the talk only counts once it is answered.
+func start_talk(hero: CardInstance) -> Dictionary:
+	if not can_talk(hero):
+		return {}
+	var bond := BondData.of(hero.data.unit)
+	if _is_love_scene(hero):
+		var answers: Array[String] = [bond.love_answer, LOVE_FRIENDS, LOVE_LATER]
+		return {"love": true, "line": bond.love_line, "answers": answers}
+	var chat: Dictionary = bond.chats[_pick_chat(bond)]
+	var shown: Array[String] = []
+	for index in _answer_order(bond):
+		shown.append(chat["answers"][index])
+	return {"love": false, "line": chat["line"], "answers": shown}
+
+
+## {"reply": String, "gain": half hearts, "love": bool}, {} if you can't talk or there is no such answer.
+func answer_talk(hero: CardInstance, shown_index: int) -> Dictionary:
+	if not can_talk(hero) or shown_index < 0 or shown_index > 2:
+		return {}
+	var bond := BondData.of(hero.data.unit)
+	var before := hero.bond
+	var reply: String
+	var love := false
+	if _is_love_scene(hero):
+		love = shown_index < 2
+		if love:
+			hero.bond = BondData.LOVE
+		reply = bond.love_reply if shown_index == 0 else LOVE_REPLIES[shown_index - 1]
+	else:
+		var chat := _pick_chat(bond)
+		var answer: int = _answer_order(bond)[shown_index]
+		if answer == 0:
+			hero.bond = maxi(hero.bond, mini(hero.bond + 2, BondData.CLOSE))
+		reply = bond.chats[chat]["replies"][answer]
+		var had: Array = _chats_had.get(bond.id, [])
+		had.erase(chat)
+		had.append(chat)
+		_chats_had[bond.id] = had
+		SaveManager.mark_chat_seen(bond.id, chat)
+	_talk_key = Vector2i(act, current_node)
+	changed.emit()
+	return {"reply": reply, "gain": hero.bond - before, "love": love}
+
+
+func _is_love_scene(hero: CardInstance) -> bool:
+	return hero.bond >= BondData.CLOSE and beloved() == null
+
+
+## The first chat not had this run, never seen ones first; else the one had longest ago.
+func _pick_chat(bond: BondData) -> int:
+	var had: Array = _chats_had.get(bond.id, [])
+	var fresh: Array = range(bond.chats.size()).filter(func(i: int) -> bool: return not had.has(i))
+	if fresh.is_empty():
+		return had[0]
+	for index: int in fresh:
+		if not SaveManager.has_seen_chat(bond.id, index):
+			return index
+	return fresh[0]
+
+
+## Shown position -> answer index in the data, fixed per node and hero.
+func _answer_order(bond: BondData) -> Array[int]:
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash("talk:%d:%d:%d:%s" % [seed_value, act, current_node, bond.id])
+	var left: Array[int] = [0, 1, 2]
+	var order: Array[int] = []
+	while not left.is_empty():
+		order.append(left.pop_at(roll.randi_range(0, left.size() - 1)))
+	return order
+
+
+## The hero you are in love with, or null.
+func beloved() -> CardInstance:
+	for card in deck:
+		if card.bond >= BondData.LOVE and card.data.kind == CardData.Kind.HERO:
+			return card
+	return null
+
+
+## The card you share with your love while that hero is on the board, else null. Built here,
+## never part of the deck; the same instance for the whole fight.
+func bond_card() -> CardInstance:
+	var hero := beloved()
+	if hero == null or not is_on_board(hero):
+		return null
+	var bond := hero.bond_skill()
+	if bond == null:
+		return null
+	var key := "%d:%s:%d:%d:%d" % [hero.uid, bond.id, hero.level, act, current_node]
+	if _bond_card == null or key != _bond_card_key:
+		var data := CardData.new()
+		data.id = StringName("bond_%s" % bond.id)
+		data.kind = CardData.Kind.PLAYER
+		data.display_name = bond.skill_name
+		data.art = UnitSprite.portrait_of(hero.data.unit.art)
+		var unit: UnitData = CardDB.library.units.get(bond.id)
+		data.element = unit.element if unit != null else hero.data.element
+		data.cost = rules.bond_card_cost
+		data.max_uses = 0
+		data.in_reward_pool = false
+		data.description = bond.describe(hero.data.unit.skill_power_at(hero.level))
+		var effect := BondEffect.new()
+		effect.bond_id = bond.id
+		data.effects = [effect]
+		_bond_card = CardInstance.new(data)
+		_bond_card_key = key
+	return _bond_card
 
 
 func end_run(victory: bool) -> void:
@@ -1155,6 +1305,8 @@ func merge_preview(keep: CardInstance, other: CardInstance, part_pick := -1) -> 
 	copy.wound = keep.wound
 	copy.scars = keep.scars
 	copy.skill_picks = keep.skill_picks.duplicate()
+	copy.bond = keep.bond
+	copy.bond_unit = keep.bond_unit
 	_blend(copy, other, part_pick)
 	return copy
 
@@ -1168,6 +1320,10 @@ func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
 	if keep.data.kind == CardData.Kind.HERO:
 		keep.origin = CardInstance.Origin.HYBRID
 		keep.scars = maxi(keep.scars, other.scars)
+		# The love of the other half comes along.
+		if other.bond >= BondData.LOVE:
+			keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
+		keep.bond = maxi(keep.bond, other.bond)
 		for level: String in other.skill_picks:
 			keep.skill_picks[level + "p"] = other.skill_picks[level].slice(-HeroSkill.PART_PICKS)
 		keep.pick_skill(part_pick, true) # Ignores -1 and skills of another level.

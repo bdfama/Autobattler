@@ -183,6 +183,8 @@ extends Resource
 @export_group("Services")
 ## Options at a campfire besides resting, picked at random.
 @export var rest_extra_options: int = 2
+## Energy of the card you share with your love (RunState.bond_card).
+@export var bond_card_cost: int = 1
 @export var remove_price: int = 50
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60

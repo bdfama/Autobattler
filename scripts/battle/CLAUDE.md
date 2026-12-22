@@ -43,6 +43,11 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Events: `fusion`, `fusion_end`, `zone` (kind thorns / fire / rain, `team` = the caster's), `zone_end`; source kind `fusion`.
 - `PerkData.rule` -> `BattleUnit.perk_rules` -> `PerkRules` (`sim.perk_rules`, null without one); event `perk`, source kind `perk`. Deaths and full bars they cause resolve on the next tick, so nothing chains inside one hit.
 
+## Hearts (bond)
+- `BondRules` (`sim.bond_rules`, null without hearts) reads `CardInstance.bond`: Trust = half mana bar, Close = one catch per hero of a heavy hit on You (12% of max HP or lethal, after block; never below 1 HP), Love = the bond card (`BondEffect`) casts the skill of `data/bonds/`; check `sim.bond_ready()` first.
+- Hits on your side pass `incoming` (in `deal_damage`) and `loss` (in `lose_hp`): immunity, redirect, shared shield, catch. No rng. Raincaller and Nullwing use `flags["wake"]`.
+- Events: `bond_catch`, `bond`, `bond_hit`, `bond_end`, plus `zone` / `zone_end` (ids `bond_zone_*`) for Wildspark's fire; source kind `bond`.
+
 ## Relic rules (Nature + Mech set)
 - `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`
   (all numbers; the text shows them as `{key}`; names starting with `cost_` are the drawback).
