@@ -1,41 +1,100 @@
 extends Control
-## The run map. Pick one of the glowing nodes; the bar below shows your team and what
-## waits at the node under the pointer.
+## The Destination screen: your team on the left, the stops you can go to in a carousel and
+## the route that is still open in the minimap below.
 
 
 const ICONS := "res://art/icons/"
-const BAR := Rect2(8, 618, 1264, 96)
-const SLOT := 68.0
-const SLOT_STEP := 74.0
-const MIN_SLOTS := 4
-const MAX_SLOTS := 6
-const INFO_WIDTH := 500.0
-const DEFAULT_INFO := "Choose your next stop"
+const FALLBACK_PORTRAIT := "res://art/units/warrior/south.png"
+const BIG_FRAME := Rect2(90, 100, 156, 156)
+const SMALL_SIDE := 92.0
+const SMALL_SLOTS := 3
+## Carousel places by distance from the selected card; the outer ones are hidden.
+const SLOTS := {-2: Vector2(220, 138), -1: Vector2(388, 138), 0: Vector2(640, 104), 1: Vector2(984, 138),
+	2: Vector2(1150, 138)}
+const CAROUSEL := Rect2(340, 100, 920, 356)
+const SLIDE_TIME := 0.2
+const BAND_X := 370.0
+const BAND_WIDTH := 720.0
 
-var _map: MapView
-var _portraits: Control
-var _info_gem: TextureRect
-var _info_title: Label
-var _info_note: Label
-var _info_text: Label
+var _options: Array[int] = [] ## Reachable stops, top of the minimap first.
+var _selected := 0 ## Position in _options.
+var _cards: Array[DestinationCard] = []
+var _minimap: RouteMinimap
+var _team: Control
+var _prev: Button
+var _next: Button
+var _title: Label
+var _note: Label
+var _travel_button: Button
+var _slide: Tween
+var _base_children := 0 ## More children than this: a popup is open.
+var _leaving := false
 
 
 func _ready() -> void:
+	_add_background()
+	_add_header()
+	var heading := UiKit.title("Destination")
+	heading.position = Vector2(500, 52)
+	heading.size = Vector2(600, 44)
+	add_child(heading)
+	_team = Control.new()
+	_team.name = "Team"
+	_team.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_team)
+	_add_buttons()
+	_add_carousel()
+	_add_band()
+	_minimap = RouteMinimap.new()
+	_minimap.name = "Minimap"
+	_minimap.position = Vector2(0, 536)
+	add_child(_minimap)
+	_minimap.build(_portrait_texture())
+	_minimap.node_picked.connect(_pick)
+	_update_team()
+	if not _options.is_empty():
+		_select((_options.size() - 1) / 2, false)
+	_base_children = get_child_count()
+	RunState.changed.connect(_update_team)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if get_child_count() > _base_children:
+		return
+	if event.is_action_pressed("ui_left"):
+		_select(_selected - 1)
+	elif event.is_action_pressed("ui_right"):
+		_select(_selected + 1)
+	elif event.is_action_pressed("ui_accept"):
+		_travel()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## The world's sky and, below, the dark ground of the minimap with the colored band.
+func _add_background() -> void:
 	var sky := TextureRect.new()
-	sky.texture = load(MapView.ART + "sky_%s.png" % MapView.world_of(RunState.act))
+	sky.texture = load(RouteMinimap.ART + "sky_%s.png" % RouteMinimap.world_of(RunState.act))
 	sky.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	sky.size = Vector2(1280, 720)
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sky)
-	_map = MapView.new()
-	add_child(_map)
-	_map.build()
-	_map.node_chosen.connect(_enter)
-	_map.node_hovered.connect(_show_info)
-	_add_header()
-	_add_bar()
-	RunState.changed.connect(_update_team)
+	_polygon([Vector2(0, 470), Vector2(300, 470), Vector2(352, 522), Vector2(1280, 522), Vector2(1280, 720), Vector2(0, 720)],
+		Color("0b181b"))
+	for band: Array in [[466.0, 6.0, UiKit.TRIM_LIGHT], [478.0, 56.0, UiKit.BUTTON]]:
+		var y: float = band[0]
+		var h: float = band[1]
+		_polygon([Vector2(0, y - 52), Vector2(296, y - 52), Vector2(348, y), Vector2(1280, y), Vector2(1280, y + h),
+			Vector2(348 - h * 0.35, y + h), Vector2(296 - h * 0.35, y - 52 + h), Vector2(0, y - 52 + h)], band[2])
+
+
+func _polygon(points: Array, color: Color) -> void:
+	var shape := Polygon2D.new()
+	shape.polygon = PackedVector2Array(points)
+	shape.color = color
+	add_child(shape)
 
 
 func _add_header() -> void:
@@ -50,151 +109,252 @@ func _add_header() -> void:
 	add_child(tools)
 
 
-func _add_bar() -> void:
-	var back := Panel.new()
-	back.add_theme_stylebox_override("panel", PixelFrame.create(Color("1a353b"), UiKit.TRIM, 2, true))
-	back.position = BAR.position
-	back.size = BAR.size
-	add_child(back)
-	_portraits = Control.new()
-	_portraits.position = Vector2(28, 632)
-	add_child(_portraits)
-	_update_team()
-	_add_info()
+func _add_buttons() -> void:
 	var buttons: Array = [
-		["team", "Team and skills", func() -> void: add_child(TeamScreen.new())],
+		["team", "Team and skills", _open_team],
 		["deck", "View deck", func() -> void: add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck"))],
 		["elements", "Elements", func() -> void: ElementsHelp.open(self)],
 	]
 	for i in buttons.size():
-		var b := _icon_button(buttons[i][0], buttons[i][1], buttons[i][2], Vector2(SLOT, SLOT), 3.0)
-		b.name = String(buttons[i][0]).capitalize()
-		b.position = Vector2(1034 + i * 76, 632)
+		var b := _icon_button(buttons[i][0], buttons[i][1], buttons[i][2], Vector2(48, 48), 2.0)
+		b.name = "%sButton" % String(buttons[i][0]).capitalize()
+		b.position = Vector2(90 + i * 56, 430)
 		add_child(b)
 
 
-func _add_info() -> void:
-	var row := HBoxContainer.new()
-	row.position = Vector2(488, 628)
-	row.size = Vector2(INFO_WIDTH + 44, 76)
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(row)
-	_info_gem = TextureRect.new()
-	_info_gem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_info_gem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_info_gem.custom_minimum_size = Vector2(33, 33)
-	_info_gem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_info_gem)
-	var column := VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 0)
-	row.add_child(column)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	column.add_child(top)
-	_info_title = UiKit.heading("", 22)
-	top.add_child(_info_title)
-	_info_note = UiKit.label("", 15, UiKit.SAND)
-	_info_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(_info_note)
-	_info_text = UiKit.label("", 15, UiKit.MUTED)
-	_info_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_text.custom_minimum_size = Vector2(INFO_WIDTH, 0)
-	_info_text.add_theme_constant_override("line_spacing", 0)
-	column.add_child(_info_text)
-	_show_info(-1)
+func _add_carousel() -> void:
+	_options = RunState.available_nodes()
+	_options.sort_custom(func(a: int, b: int) -> bool: return RunState.map[a].x < RunState.map[b].x)
+	var area := Control.new()
+	area.name = "Carousel"
+	area.position = CAROUSEL.position
+	area.size = CAROUSEL.size
+	area.gui_input.connect(_on_wheel)
+	add_child(area)
+	for i in _options.size():
+		var card := DestinationCard.new().setup(RunState.map[_options[i]])
+		card.pressed.connect(func() -> void:
+			if i == _selected:
+				_travel()
+			else:
+				_select(i))
+		area.add_child(card)
+		_cards.append(card)
+	_prev = _arrow("PrevOption", -1, Vector2(344, 252))
+	_next = _arrow("NextOption", 1, Vector2(1222, 252))
 
 
-## Fills the middle of the bar with the node `index`, or the default line for -1.
-func _show_info(index: int) -> void:
-	_info_gem.visible = false
-	_info_note.text = ""
-	_info_text.text = ""
-	if index < 0:
-		_info_title.text = DEFAULT_INFO
+func _arrow(arrow_name: String, way: int, at: Vector2) -> Button:
+	var b := Button.new()
+	b.name = arrow_name
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	for state in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.position = at
+	b.size = Vector2(40, 60)
+	b.tooltip_text = "Previous destination" if way < 0 else "Next destination"
+	b.pressed.connect(func() -> void: _select(_selected + way))
+	b.draw.connect(func() -> void:
+		var x := 20.0 - 10.0 * way
+		var points := PackedVector2Array([Vector2(x, 10), Vector2(x + 20.0 * way, 30), Vector2(x, 50)])
+		b.draw_colored_polygon(points, Color.WHITE if b.is_hovered() else UiKit.GOLD)
+		b.draw_polyline(points + PackedVector2Array([points[0]]), UiKit.OUTLINE, 2.0))
+	add_child(b)
+	return b
+
+
+func _add_band() -> void:
+	_title = UiKit.title("")
+	_title.name = "PlaceName"
+	_title.add_theme_color_override("font_color", DestinationCard.LIGHT_FILL)
+	_title.position = Vector2(BAND_X, 471)
+	_title.size = Vector2(BAND_WIDTH, 38)
+	add_child(_title)
+	_note = UiKit.label("", 15, UiKit.INK)
+	_note.name = "PlaceNote"
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.position = Vector2(BAND_X, 512)
+	_note.size = Vector2(BAND_WIDTH, 22)
+	_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_note.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_note)
+	_travel_button = UiKit.primary_button("Travel", _travel, 150)
+	_travel_button.name = "Travel"
+	_travel_button.focus_mode = Control.FOCUS_NONE
+	_travel_button.position = Vector2(1110, 484)
+	_travel_button.disabled = _options.is_empty()
+	add_child(_travel_button)
+
+
+func _on_wheel(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return
+	if button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT]:
+		_select(_selected - 1)
+	elif button.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT]:
+		_select(_selected + 1)
+
+
+## A click on a stop in the minimap; only the next stops can be chosen.
+func _pick(index: int) -> void:
+	var at := _options.find(index)
+	if at >= 0:
+		_select(at)
+
+
+func _select(position_in_options: int, smooth: bool = true) -> void:
+	if _options.is_empty():
+		return
+	var old := _selected
+	_selected = clampi(position_in_options, 0, _options.size() - 1)
+	if _slide != null:
+		_slide.kill()
+		_slide = null
+	if smooth and old != _selected:
+		_slide = create_tween().set_parallel()
+	for i in _cards.size():
+		var card := _cards[i]
+		var offset := i - _selected
+		var shown := absi(offset) <= 1
+		var target: Vector2 = SLOTS[clampi(offset, -2, 2)] - CAROUSEL.position
+		card.set_big(offset == 0)
+		if _slide == null:
+			card.position = target
+			card.modulate.a = 1.0
+			card.visible = shown
+			continue
+		if shown and not card.visible:
+			card.position = SLOTS[clampi(offset * 2, -2, 2)] - CAROUSEL.position
+			card.modulate.a = 0.0
+		card.visible = card.visible or shown
+		_slide.tween_property(card, "position", target, SLIDE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_slide.tween_property(card, "modulate:a", 1.0 if shown else 0.0, SLIDE_TIME)
+		if not shown:
+			_slide.tween_callback(card.hide).set_delay(SLIDE_TIME)
+	_prev.visible = _selected > 0
+	_next.visible = _selected < _options.size() - 1
+	_minimap.select(_options[_selected])
+	_show_info(RunState.map[_options[_selected]])
+
+
+func _show_info(node: MapNode) -> void:
+	if node.encounter != null:
+		_title.text = node.encounter.display_name
+		_note.text = node.encounter.describe()
+		if node.type == MapNode.Type.ELITE:
+			_note.text = "Elite, it curses you: " + _note.text
+		elif node.type == MapNode.Type.BOSS:
+			_note.text = "Boss: " + _note.text
 	else:
-		var node: MapNode = RunState.map[index]
-		if node.encounter != null:
-			var element := String(CardData.Element.keys()[node.encounter.main_element()]).to_lower()
-			_info_gem.texture = load(MapView.ART + "element_%s.png" % element)
-			_info_gem.visible = true
-			_info_title.text = node.encounter.display_name
-			if node.type == MapNode.Type.ELITE:
-				_info_note.text = "Elite: relic and 2 rewards, but you get cursed"
-			elif node.type == MapNode.Type.BOSS:
-				_info_note.text = "Boss"
-			_info_text.text = node.encounter.describe()
+		_title.text = node.label()
+		_note.text = RouteMinimap.place_text(node.type)
+	_note.tooltip_text = RouteMinimap.tooltip(node)
+	_title.add_theme_font_size_override("font_size", UiKit.TITLE_SIZE)
+	UiKit.fit_label(_title, BAND_WIDTH, 24)
+
+
+func _travel() -> void:
+	if _leaving or _options.is_empty():
+		return
+	_leaving = true
+	RunState.changed.disconnect(_update_team)
+	EventBus.go_to(RunState.enter_node(_options[_selected]))
+
+
+## Heroes with a portrait first.
+func _team_order() -> Array[CardInstance]:
+	var with: Array[CardInstance] = []
+	var without: Array[CardInstance] = []
+	for hero in RunState.heroes():
+		if hero.data.unit != null and UnitSprite.portrait_of(hero.data.unit.art) != null:
+			with.append(hero)
 		else:
-			var text := MapView.tooltip(node)
-			_info_title.text = node.label()
-			_info_text.text = text.trim_prefix(node.label() + ": ")
-	_info_text.visible = _info_text.text != ""
+			without.append(hero)
+	with.append_array(without)
+	return with
+
+
+## The picture that marks you in the minimap.
+func _portrait_texture() -> Texture2D:
+	var heroes := _team_order()
+	if not heroes.is_empty() and heroes[0].data.unit != null:
+		var portrait := UnitSprite.portrait_of(heroes[0].data.unit.art)
+		if portrait != null:
+			return portrait
+		var art := PieceIcon.picture_texture(heroes[0].data)
+		if art != null:
+			return art
+	return load(FALLBACK_PORTRAIT)
 
 
 ## The portraits of your heroes; a click opens the team screen.
 func _update_team() -> void:
-	for child in _portraits.get_children():
-		_portraits.remove_child(child)
+	for child in _team.get_children():
+		_team.remove_child(child)
 		child.queue_free()
-	var heroes := RunState.heroes()
-	for i in clampi(heroes.size(), MIN_SLOTS, MAX_SLOTS):
-		var slot: Control
-		if i < heroes.size():
-			slot = _portrait(heroes[i])
-		else:
-			slot = Panel.new()
-			slot.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.DISABLED_TRIM, 1).sunken())
-		slot.position = Vector2(i * SLOT_STEP, 0)
-		slot.size = Vector2(SLOT, SLOT)
-		_portraits.add_child(slot)
-	if heroes.size() > MAX_SLOTS:
-		var more := UiKit.label("+%d" % (heroes.size() - MAX_SLOTS), 15)
+	var heroes := _team_order()
+	var first := _hero_frame(heroes[0] if not heroes.is_empty() else null, BIG_FRAME.size.x)
+	first.position = BIG_FRAME.position
+	_team.add_child(first)
+	for i in mini(heroes.size() - 1, SMALL_SLOTS):
+		var frame := _hero_frame(heroes[i + 1], SMALL_SIDE)
+		frame.position = Vector2(22 + i * 100, 280)
+		_team.add_child(frame)
+	if heroes.size() > SMALL_SLOTS + 1:
+		var more := UiKit.label("+%d" % (heroes.size() - SMALL_SLOTS - 1), 17)
+		more.name = "More"
 		more.add_theme_color_override("font_outline_color", Color.BLACK)
 		more.add_theme_constant_override("outline_size", 4)
-		more.position = Vector2(MAX_SLOTS * SLOT_STEP - 36, 44)
-		_portraits.add_child(more)
-	_map.update_hero()
+		more.position = Vector2(286, 374)
+		_team.add_child(more)
+	if _minimap != null:
+		_minimap.set_portrait(_portrait_texture())
 
 
-func _portrait(hero: CardInstance) -> Button:
-	var b := UiKit.button("", func() -> void: add_child(TeamScreen.new()), int(SLOT))
+func _hero_frame(hero: CardInstance, side: float) -> Button:
+	var b := UiKit.button("", _open_team, int(side))
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(side, side)
+	b.size = Vector2(side, side)
 	b.add_theme_stylebox_override("normal", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
 	b.add_theme_stylebox_override("hover", PixelFrame.create(UiKit.PANEL, UiKit.GOLD, 2))
+	if hero == null:
+		b.tooltip_text = "No heroes yet"
+		var letter := UiKit.title(RunState.player_class.display_name.left(1) if RunState.player_class != null else "?")
+		letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(letter)
+		return b
 	b.tooltip_text = "%s, level %d" % [hero.base_name(), hero.level]
-	var art := PieceIcon.picture_texture(hero.data)
-	if art != null and UnitSprite.has_directions(art):
-		art = UnitSprite.look_art(art, hero.level, PieceIcon.is_hybrid(hero))
-		# Head and shoulders out of the full body.
-		var used := art.get_image().get_used_rect()
-		var crop := AtlasTexture.new()
-		crop.atlas = art
-		crop.region = Rect2(used.get_center().x - 15, used.position.y, 30, 30)
-		_center_picture(b, crop, Vector2(SLOT, SLOT), 2.0)
-	else:
-		var picture := PieceIcon.make_picture(hero.data, 56, PieceIcon.is_hybrid(hero), hero.level)
-		picture.position = Vector2(6, 6)
-		b.add_child(picture)
+	var picture := PlaceChoice.framed_portrait(hero, side)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(picture)
 	return b
+
+
+func _open_team() -> void:
+	add_child(TeamScreen.new())
 
 
 func _icon_button(icon: String, tip: String, on_pressed: Callable, side: Vector2, scale_by: float) -> Button:
 	var b := UiKit.button("", on_pressed, int(side.x))
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = side
 	b.tooltip_text = tip
 	b.size = side
-	_center_picture(b, load(ICONS + icon + ".png"), side, scale_by)
-	return b
-
-
-func _center_picture(parent: Control, texture: Texture2D, box: Vector2, scale_by: float) -> void:
+	var texture: Texture2D = load(ICONS + icon + ".png")
 	var rect := TextureRect.new()
 	rect.texture = texture
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.size = texture.get_size() * scale_by
-	rect.position = ((box - rect.size) / 2.0).snappedf(2.0)
+	rect.position = ((side - rect.size) / 2.0).snappedf(2.0)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(rect)
+	b.add_child(rect)
+	return b
 
 
 func _confirm_give_up() -> void:
@@ -223,8 +383,3 @@ func _confirm_give_up() -> void:
 			overlay.queue_free())
 	no.gui_input.connect(overlay.gui_input.emit)
 	yes.gui_input.connect(overlay.gui_input.emit)
-
-
-func _enter(index: int) -> void:
-	RunState.changed.disconnect(_update_team)
-	EventBus.go_to(RunState.enter_node(index))

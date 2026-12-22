@@ -659,66 +659,95 @@ func _test_screen_skips_lost_fight() -> void:
 	screen.free()
 
 
-## Every act fits on the map screen, and giving up asks first.
+## The Destination screen: the minimap shows what is still open, the carousel picks the stop.
 func _test_map_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
-	var view: GDScript = load("res://scripts/ui/map_view.gd")
-	var area := Rect2(0, 48, 1280, 570) # Between the header and the bar.
+	var minimap: GDScript = load("res://scripts/ui/route_minimap.gd")
 	for act in [1, 2, 3]:
 		run.act = act
 		var bad: Array[String] = []
-		for s in range(1, 60):
+		for s in range(1, 40):
 			run.rng.seed = s
 			run._generate_map()
-			var at: Dictionary = view.call("node_positions", run.map, run.act_floors(), act)
-			var far: float = view.call("max_scroll", at)
-			for node: MapNode in run.map:
-				var rect: Rect2 = view.call("island_rect", at[node.index], node.type == MapNode.Type.BOSS)
-				if rect.position.y < area.position.y or rect.end.y > area.end.y:
-					bad.append("seed %d: node %d outside header and bar at %s" % [s, node.index, rect])
-				if node.floor_index == 0 and not area.encloses(rect):
-					bad.append("seed %d: first floor not visible at the left end" % s)
-				if node.floor_index == run.act_floors() - 1 and not area.encloses(Rect2(rect.position - Vector2(far, 0), rect.size)):
-					bad.append("seed %d: last floor not reachable by panning" % s)
-				for other: MapNode in run.map:
-					if other.index > node.index and rect.intersects(view.call("island_rect", at[other.index], other.type == MapNode.Type.BOSS)):
-						bad.append("seed %d: islands %d and %d overlap" % [s, node.index, other.index])
-		check(bad.is_empty(), "act %d map layout (%d floors): %s" % [act, run.act_floors(), bad.slice(0, 3)])
+			run.visited.clear()
+			run.current_node = -1
+			while true:
+				var wanted: Dictionary = {}
+				for index: int in run.visited:
+					wanted[index] = true
+				var open: Array[int] = run.available_nodes()
+				while not open.is_empty():
+					var index: int = open.pop_back()
+					wanted[index] = true
+					open.append_array(run.map[index].next)
+				var at: Dictionary = minimap.call("layout")
+				if at.size() != wanted.size() or not wanted.keys().all(func(i: int) -> bool: return at.has(i)):
+					bad.append("seed %d: shown stops differ at node %d" % [s, run.current_node])
+				for i: int in at:
+					var same: Array = at.keys().filter(func(o: int) -> bool:
+						return o != i and run.map[o].floor_index == run.map[i].floor_index)
+					for o: int in same:
+						var apart: float = absf(at[i].y - at[o].y)
+						if apart < (38.0 if same.size() >= 3 else 48.0):
+							bad.append("seed %d: stops %d and %d only %s apart" % [s, i, o, apart])
+						if (run.map[i].x < run.map[o].x) != (at[i].y < at[o].y):
+							bad.append("seed %d: lane order lost" % s)
+					if at[i].y < 17.0 or at[i].y > 169.0:
+						bad.append("seed %d: stop %d outside the minimap" % [s, i])
+				var next: Array[int] = run.available_nodes()
+				if next.is_empty():
+					break
+				run.current_node = next[s % next.size()]
+				run.visited.append(run.current_node)
+		check(bad.is_empty(), "act %d minimap (%d floors): %s" % [act, run.act_floors(), bad.slice(0, 3)])
 	run.act = 1
 	run._generate_map()
+	run.visited.clear()
+	run.current_node = -1
+	var hub: MapNode = run.map[run.available_nodes()[0]]
+	run.current_node = hub.index
+	run.visited.append(hub.index)
+	var own: Array[int] = hub.next.duplicate()
+	for count in [1, 2, 5]:
+		var targets: Array[int] = []
+		for node: MapNode in run.map:
+			if node.floor_index == 1 and targets.size() < count:
+				targets.append(node.index)
+		hub.next.assign(targets)
+		count = targets.size()
+		var screen: Control = load("res://scenes/screens/map.tscn").instantiate()
+		root.add_child(screen)
+		await process_frame
+		var cards: Array = screen.find_children("Card_*", "Button", true, false)
+		var seen: int = cards.filter(func(c: Control) -> bool: return c.visible).size()
+		var middle: int = (count - 1) / 2
+		check(cards.size() == count and screen._selected == middle and cards[middle].big
+			and seen == mini(count, middle + 2) - maxi(middle - 1, 0), "carousel with %d options: %d shown" % [count, seen])
+		check(screen._prev.visible == (middle > 0) and screen._next.visible == (middle < count - 1), "arrows with %d options" % count)
+		screen.free()
+	hub.next.assign(own)
 	var screen: Control = load("res://scenes/screens/map.tscn").instantiate()
 	root.add_child(screen)
 	await process_frame
-	check(screen.find_children("*", "ScrollContainer", true, false).is_empty(), "the map has no scrollbar")
-	var map: Control = screen._map
-	map.pan_to(-500.0, false)
-	check(map.scroll() == 0.0, "panning stops at the left end")
-	map.pan_to(99999.0, false)
-	check(map.scroll() == view.call("max_scroll", map._positions), "panning stops at the right end")
-	map.pan_to(400.0, false)
-	map.node_chosen.disconnect(screen._enter)
-	var chosen: Array[int] = []
-	map.node_chosen.connect(func(index: int) -> void: chosen.append(index))
-	var node_button: BaseButton = map.find_child("Node_%d" % run.available_nodes()[0], true, false)
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_LEFT
-	press.pressed = true
-	press.global_position = Vector2(600, 300)
-	var drag := InputEventMouseMotion.new()
-	drag.global_position = Vector2(500, 300)
-	node_button.gui_input.emit(press)
-	node_button.gui_input.emit(drag)
-	node_button.pressed.emit()
-	check(map.scroll() == 500.0 and chosen.is_empty(), "dragging pans and is not a click")
-	node_button.gui_input.emit(press)
-	node_button.pressed.emit()
-	check(chosen.size() == 1, "a click still picks the node")
+	var last: int = screen._options.size() - 1
+	var target: int = screen._options[last]
+	var stop: BaseButton = screen.find_child("Node_%d" % target, true, false)
+	stop.pressed.emit()
+	var title: Label = screen.find_child("PlaceName", true, false)
+	var node: MapNode = run.map[target]
+	check(screen._selected == last and title.text == (node.encounter.display_name if node.encounter != null else node.label()),
+		"a stop in the minimap selects it and the band follows")
+	screen._minimap.pan_to(-500.0)
+	check(screen._minimap.scroll() == 0.0, "the minimap stops at the left end")
+	screen._minimap.pan_to(99999.0)
+	check(screen._minimap.scroll() == screen._minimap.max_scroll(), "the minimap stops at the right end")
 	check(_press(screen, "GiveUp"), "the flag can be pressed")
 	var popup := screen.find_child("ConfirmGiveUp", true, false)
 	check(popup != null and run.active, "giving up asks first")
 	check(_press(popup, "Cancel") and popup.is_queued_for_deletion() and run.active, "keep playing closes the question")
+	check(_press(screen, "Travel") and run.current_node == target, "Travel enters the selected stop")
 	screen.free()
 
 
