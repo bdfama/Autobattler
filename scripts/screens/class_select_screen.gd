@@ -3,7 +3,8 @@ extends Control
 
 
 func _ready() -> void:
-	var column := UiKit.centered_column(self, 20)
+	ScreenBackdrop.add_to(self)
+	var column := UiKit.centered_column(self, 14)
 	var heading := UiKit.title("Choose your hero")
 	column.add_child(heading)
 	var row := HBoxContainer.new()
@@ -20,11 +21,12 @@ func _ready() -> void:
 func _class_panel(player_class: PlayerClassData) -> PanelContainer:
 	var color := UiKit.element_color(player_class.element)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(400, 470)
+	panel.custom_minimum_size = Vector2(400, 0)
 	var selected := String(player_class.id) == SaveManager.last_class
-	panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, UiKit.SAND if selected else color, 4))
+	panel.add_theme_stylebox_override("panel", UiKit.big_panel_style(UiKit.BLUE, UiKit.GOLD) if selected
+		else UiKit.panel_style(UiKit.BLUE_DARK, color).roomy())
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)
 
 	var portrait := TextureRect.new() if player_class.art != null else null
@@ -67,7 +69,7 @@ func _class_panel(player_class: PlayerClassData) -> PanelContainer:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
-	box.add_child(UiKit.button("Play as %s" % player_class.display_name, _play.bind(player_class), 360))
+	box.add_child(UiKit.primary_button("Play as %s" % player_class.display_name, _play.bind(player_class), 360))
 	box.add_child(UiKit.button("Edit deck", _edit_deck.bind(player_class), 360))
 	return panel
 

@@ -99,24 +99,11 @@ func _build_ui() -> void:
 	_board.dropped.connect(_on_drop)
 	add_child(_board)
 
-	# The island runs under the header.
-	var strip := ColorRect.new()
-	strip.color = Color("0f1c1e")
-	strip.size = Vector2(1280, 46)
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(strip)
-	var trim := ColorRect.new()
-	trim.color = Color("b98d52")
-	trim.position = Vector2(0, 46)
-	trim.size = Vector2(1280, 2)
-	trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(trim)
 	_header = UiKit.run_header(self)
-	for part: CanvasItem in [strip, trim, _header]:
-		part.z_index = 2
+	_header.z_index = 2 # The island runs under the header.
 
 	_you_bar = YouBar.new().setup(Vector2(318, 52))
-	_you_bar.position = Vector2(12, 590)
+	_you_bar.position = Vector2(12, 580)
 	_you_bar.clicked.connect(_on_you_clicked)
 	_you_bar.can_drop_check = func(data: Dictionary) -> bool:
 		var card: CardInstance = data.get("card")
@@ -124,11 +111,11 @@ func _build_ui() -> void:
 	_you_bar.on_drop = func(data: Dictionary) -> void: _team.equip(data["card"], RunState.you)
 	add_child(_you_bar)
 	_energy_label = _outlined_label(24, UiKit.GOLD)
-	_energy_label.position = Vector2(12, 644)
+	_energy_label.position = Vector2(12, 628)
 	add_child(_energy_label)
 	_hint = _outlined_label(12, UiKit.INK)
-	_hint.position = Vector2(12, 678)
-	_hint.size = Vector2(318, 38)
+	_hint.position = Vector2(12, 664)
+	_hint.size = Vector2(330, 50)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_hint)
 
@@ -161,10 +148,7 @@ func _build_ui() -> void:
 	_log.position = Vector2(MONITOR_AT.x, 300)
 	_log.z_index = 3
 	_log.size = Vector2(MONITOR_WIDTH, 215)
-	for font: String in ["normal_font_size", "bold_font_size"]:
-		_log.add_theme_font_size_override(font, 13)
-	var log_back := UiKit.panel_style(Color(0.05, 0.1, 0.12, 0.92), UiKit.TEAL, 2)
-	_log.add_theme_stylebox_override("normal", log_back)
+	_log.add_theme_stylebox_override("normal", UiKit.panel_style(Color(UiKit.INSET, 0.94), UiKit.TRIM, 2))
 	_log.visible = false
 	add_child(_log)
 
@@ -203,7 +187,7 @@ func _build_ui() -> void:
 		_speed_row.add_child(UiKit.button("%dx" % int(s), func() -> void: speed = s, 56))
 	_speed_row.visible = false
 	controls.add_child(_speed_row)
-	_start_button = UiKit.button("Start battle", _start_fight, 200)
+	_start_button = UiKit.primary_button("Start battle", _start_fight, 200)
 	controls.add_child(_start_button)
 
 	_hand_row = HBoxContainer.new()
@@ -228,7 +212,7 @@ func _build_ui() -> void:
 
 func _outlined_label(font_size: int, color: Color) -> Label:
 	var label := UiKit.label("", font_size, color)
-	label.add_theme_color_override("font_outline_color", Color("0f1c1e"))
+	label.add_theme_color_override("font_outline_color", UiKit.BACKGROUND)
 	label.add_theme_constant_override("outline_size", 6)
 	return label
 
@@ -236,7 +220,6 @@ func _outlined_label(font_size: int, color: Color) -> Label:
 func _small_button(text: String, on_pressed: Callable) -> Button:
 	var button := UiKit.button(text, on_pressed, 80)
 	button.custom_minimum_size.y = 30
-	button.add_theme_font_size_override("font_size", 14)
 	return button
 
 
@@ -1064,8 +1047,8 @@ func _end_battle(event: Dictionary) -> void:
 	_refresh_hand()
 	var winner: String = event["winner"]
 	var panel := PanelContainer.new()
-	panel.z_index = 30
-	panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	panel.z_index = 55 # Above the smoke and light of BattleFx, below the popups.
+	panel.add_theme_stylebox_override("panel", UiKit.big_panel_style())
 	panel.position = Vector2(500, 230)
 	add_child(panel)
 	var column := VBoxContainer.new()
@@ -1074,7 +1057,7 @@ func _end_battle(event: Dictionary) -> void:
 	var titles := {"player": "Victory!", "enemies": "Defeat"}
 	column.add_child(UiKit.title(titles.get(winner, winner)))
 	column.add_child(UiKit.label("Fight took %.1f seconds" % event["seconds"], 16, UiKit.MUTED))
-	column.add_child(UiKit.button("Continue", func() -> void:
+	column.add_child(UiKit.primary_button("Continue", func() -> void:
 		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
 			sim.tick / float(BattleSim.TICKS_PER_SECOND))), 260))
 	var fallen := _fallen_heroes()

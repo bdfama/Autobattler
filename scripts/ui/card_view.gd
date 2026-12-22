@@ -255,40 +255,55 @@ func _add_shadow(label: Label) -> void:
 	label.add_theme_constant_override("shadow_offset_y", 1)
 
 
-## Places text in a slice with the largest font size (<= max_size) that fits, centered
-## vertically on the real text height so it sits nicely inside the template box.
+## Places text in a slice, centered vertically on the real text height so it sits nicely
+## inside the template box. It uses the pixel font if the text fits at its crisp size,
+## else the smooth engine font at the largest size (<= max_size) that fits.
 func _place_fitted(text: String, rect: Rect2, max_size: int, color: Color, align: HorizontalAlignment, wrap: bool) -> void:
-	var font: Font = ThemeDB.fallback_font
-	var font_size := max_size
-	var text_size := Vector2.ZERO
-	var spacing := -1 if wrap else 0
-	while font_size > 6:
-		if wrap:
-			text_size = font.get_multiline_string_size(text, align, rect.size.x, font_size)
-			var lines := maxi(1, text.count("\n") + 1)
-			text_size.y += spacing * lines
-		else:
-			text_size = font.get_string_size(text, align, -1, font_size)
-		# Single lines may use the font's empty ascent/descent space beyond the box.
-		var max_height := rect.size.y + 2 if wrap else rect.size.y * 1.6
-		if text_size.x <= rect.size.x and text_size.y <= max_height:
-			break
-		font_size -= 1
+	var font: Font = UiKit.text_font()
+	var font_size := UiKit.TEXT_SIZE
+	var spacing := -5 if wrap else 0
+	var text_size := _measure(font, text, rect.size.x, font_size, align, spacing, wrap)
+	# The pixel glyphs are much lower than the font's line, so a single line needs little room.
+	var fits := text_size.x <= rect.size.x and (text_size.y <= rect.size.y + 2 if wrap else rect.size.y >= 12.0)
+	if not fits:
+		font = ThemeDB.fallback_font
+		spacing = -1 if wrap else 0
+		font_size = max_size
+		while font_size > 6:
+			text_size = _measure(font, text, rect.size.x, font_size, align, spacing, wrap)
+			# Single lines may use the font's empty ascent/descent space beyond the box.
+			var max_height := rect.size.y + 2 if wrap else rect.size.y * 1.6
+			if text_size.x <= rect.size.x and text_size.y <= max_height:
+				break
+			font_size -= 1
 	var label := _label(text, font_size, color)
+	if not fits:
+		UiKit.smooth_font(label, font_size)
 	label.horizontal_alignment = align
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_constant_override("line_spacing", spacing)
+		label.add_theme_constant_override("paragraph_spacing", spacing)
 	else:
 		label.clip_text = true # Else the unscaled text can widen the label and shift it.
+	_add_shadow(label)
+	add_child(label) # Before the size: outside the tree the minimum height uses another font.
 	var height := maxf(text_size.y, font.get_height(font_size))
 	# Single lines sit half a template pixel higher: the font's descent makes them look low.
 	var nudge := 0.0 if wrap else rect.size.y * 0.06
 	label.position = Vector2(rect.position.x, rect.get_center().y - height / 2.0 - nudge)
 	label.size = Vector2(rect.size.x, height)
-	_add_shadow(label)
-	add_child(label)
+
+
+static func _measure(font: Font, text: String, width: float, font_size: int, align: HorizontalAlignment,
+		spacing: int, wrap: bool) -> Vector2:
+	if not wrap:
+		return font.get_string_size(text, align, -1, font_size)
+	var measured := font.get_multiline_string_size(text, align, width, font_size)
+	var lines := maxi(1, roundi(measured.y / font.get_height(font_size)))
+	measured.y += spacing * (lines - 1)
+	return measured
 
 
 ## Card art, the hero's unit sprite, or a flask for spells without art.

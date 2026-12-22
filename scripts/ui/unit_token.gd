@@ -211,9 +211,7 @@ func _standee(display_name: String, element: CardData.Element) -> Control:
 	panel.size = STANDEE_SIZE
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var color := UiKit.element_color(element)
-	var style := UiKit.panel_style(color.darkened(0.3), Color("ff6b6b") if _enemy else UiKit.GOLD, 2)
-	style.corner_radius_top_left = 28
-	style.corner_radius_top_right = 28
+	var style := UiKit.panel_style(color.darkened(0.3), Color("ff6b6b") if _enemy else UiKit.TRIM, 2)
 	panel.add_theme_stylebox_override("panel", style)
 	var initials := _outlined(_initials(display_name), 22, UiKit.INK)
 	initials.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -363,8 +361,9 @@ func set_statuses(statuses: Dictionary) -> void:
 		var more := i == shown - 1 and _statuses.size() > shown
 		var number := _outlined("+" if more else str(_statuses[keys[i]]), 10, UiKit.INK)
 		number.add_theme_constant_override("outline_size", 3)
-		number.size = Vector2(CHIP_SIZE.x, CHIP_SIZE.y)
-		number.position = Vector2(0, -1)
+		UiKit.fit_label(number, CHIP_SIZE.x + 1, 10) # Two digits don't fit in the pixel font.
+		number.size = Vector2(CHIP_SIZE.x, number.get_minimum_size().y)
+		number.position = ((CHIP_SIZE - number.size) / 2.0).floor()
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		back.add_child(number)

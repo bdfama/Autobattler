@@ -1,7 +1,9 @@
 # UI and screens
 
-`scenes/main.tscn` swaps the screens in `scenes/screens/`. UI is built in code; palette per card kind in `UiKit`
-(hero teal, player sand, item stone, spell rust, relic orange, skill 8f7ad8).
+`scenes/main.tscn` swaps the screens in `scenes/screens/`. UI is built in code. Style "Teal Grove": `TealTheme` (shared theme) and `PixelFrame` (dark outline, brass trim, `roomy()` = 10 px to the text, `sunken()` = empty slot); colors are the constants in `UiKit`, card kinds in `UiKit.KIND_COLORS`.
+- Fonts: Jersey 10 (text) and 15 (headings), crisp at 20/30/40 only; `UiKit.label` snaps. Text that doesn't fit: `UiKit.smooth_font` / `fit_label`, never cut off a name.
+- New screen: `ScreenBackdrop.add_to(self)`, then `UiKit.run_header` + `screen_panel(..., true)`, or `centered_column` + `below_header` + `group()` per block. Popups: `popup_column`.
+- One main action per screen is `UiKit.primary_button`, all others `UiKit.button`.
 
 - Only combat cards have a card frame. Heroes, items and skills are drawn frameless: `CardView._build_piece` (shop, rewards, lists) and `PieceIcon` (bench, bag, gear slots).
 - `TeamPanel` = bench + bag (`PieceArea`) + `HeroPanel` (stats from `RunState.preview_unit()` or the live unit, and gear slots). Click-to-hold or drag moves gear. On the map through `TeamScreen` (You is listed with the heroes). Battle screen uses it `docked`: `HeroSummary` top left ("Details" toggles the HeroPanel), bench/bag/hand as dock tabs bottom right.

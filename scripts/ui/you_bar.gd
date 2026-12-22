@@ -18,25 +18,24 @@ func setup(bar_size: Vector2) -> YouBar:
 	size = bar_size
 	custom_minimum_size = bar_size
 	tooltip_text = "You: click for your stats and gear."
-	_set_border(UiKit.DEEP_TEAL, 2)
+	_set_border(UiKit.TRIM, 1)
 	_label = UiKit.label("", 15, UiKit.INK)
-	_label.position = Vector2(6, 1)
+	_label.position = Vector2(8, 3)
 	_label.clip_text = true
-	_label.size = Vector2(bar_size.x - 12, 22)
+	_label.size = Vector2(bar_size.x - 16, 22)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
 	_hp = ProgressBar.new()
 	_hp.show_percentage = false
-	_hp.position = Vector2(6, 26)
+	_hp.position = Vector2(6, 25)
 	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("d23b3b")
+	var fill := TealTheme.bar_fill(Color("d23b3b"))
 	_hp.add_theme_stylebox_override("fill", fill)
 	add_child(_hp)
-	_hp.size = Vector2(bar_size.x - 12, 14)
+	_hp.size = Vector2(bar_size.x - 12, 16)
 	_mana_back = ColorRect.new()
 	_mana_back.color = Color(0, 0, 0, 0.7)
-	_mana_back.position = Vector2(6, 43)
+	_mana_back.position = Vector2(6, 42)
 	_mana_back.size = Vector2(bar_size.x - 12, 5)
 	_mana_back.visible = false
 	_mana_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -61,7 +60,7 @@ func set_mana(mana: int, max_mana: int) -> void:
 
 
 func set_highlight(on: bool) -> void:
-	_set_border(Color("ffe08a") if on else UiKit.DEEP_TEAL, 4 if on else 2)
+	_set_border(Color("ffe08a") if on else UiKit.TRIM, 4 if on else 1)
 
 
 func pop(text: String, color: Color, font_size: int = 18) -> void:

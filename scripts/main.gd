@@ -20,8 +20,7 @@ var _current: Node
 
 
 func _ready() -> void:
-	theme = Theme.new()
-	theme.default_font_size = 18
+	theme = TealTheme.install()
 	var background := ColorRect.new()
 	background.color = UiKit.BACKGROUND
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

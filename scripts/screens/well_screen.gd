@@ -10,6 +10,7 @@ var _root: Control
 
 
 func _ready() -> void:
+	ScreenBackdrop.add_to(self)
 	var pool := CardDB.all_blessings()
 	while _blessings.size() < 2 and not pool.is_empty():
 		_blessings.append(pool.pop_at(RunState.rng.randi_range(0, pool.size() - 1)))
@@ -23,7 +24,7 @@ func _build() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	UiKit.run_header(_root)
-	var column := UiKit.centered_column(_root, 14)
+	var column := UiKit.screen_panel(_root, 14, true)
 	column.add_child(UiKit.title("Well"))
 	var info := UiKit.label("Wounded heroes: %d   ·   HP %d/%d" % [RunState.wounded_heroes(), RunState.hp, RunState.max_hp], 16, UiKit.MUTED)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -33,7 +34,7 @@ func _build() -> void:
 		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(msg)
 	var rules := RunState.rules
-	var heal := UiKit.button("Drink: heal you and all heroes %d%% (%dg)" % [rules.well_heal_percent, rules.well_heal_price], _heal, 440)
+	var heal := UiKit.primary_button("Drink: heal you and all heroes %d%% (%dg)" % [rules.well_heal_percent, rules.well_heal_price], _heal, 440)
 	heal.disabled = _healed or RunState.gold < rules.well_heal_price
 	column.add_child(heal)
 	for blessing in _blessings:

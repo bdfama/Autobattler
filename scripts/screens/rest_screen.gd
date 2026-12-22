@@ -3,8 +3,9 @@ extends Control
 
 
 func _ready() -> void:
+	ScreenBackdrop.add_to(self)
 	UiKit.run_header(self)
-	var column := UiKit.centered_column(self, 16)
+	var column := UiKit.screen_panel(self, 16, true)
 	column.add_child(UiKit.title("Campfire"))
 	for option in RunState.rest_options():
 		column.add_child(_option_button(option))
@@ -32,7 +33,7 @@ func _option_button(option: StringName) -> Button:
 			return purify
 		&"free_gems":
 			return UiKit.button("Loosen: free all gems to move them", _free_gems, 420)
-	return UiKit.button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 420)
+	return UiKit.primary_button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 420)
 
 
 func _free_gems() -> void:

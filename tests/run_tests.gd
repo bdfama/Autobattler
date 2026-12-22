@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_test_aim_geometry()
 	_test_damage_bar()
 	_test_unit_sprite()
+	_test_ui_style()
 	_test_hit_count_passives()
 	_test_you_and_gem_lock()
 	_test_origins_and_merging()
@@ -872,6 +873,25 @@ func _test_damage_bar() -> void:
 	for type: StringName in BattleSim.DAMAGE_TYPES:
 		colors[panel.type_color(type)] = true
 	check(colors.size() == BattleSim.DAMAGE_TYPES.size(), "every damage type has its own color")
+
+
+func _test_ui_style() -> void:
+	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
+	var sizes := [11, 20, 22, 23, 34, 35, 64].map(func(s: int) -> int: return ui.font_size(s))
+	check(sizes == [20, 20, 20, 30, 30, 40, 40], "font sizes snap to crisp pixel sizes: %s" % [sizes])
+	for symbol in "·−—∞": # → only exists in system fonts, as before.
+		check(ui.text_font().has_char(symbol.unicode_at(0)) or ThemeDB.fallback_font.has_char(symbol.unicode_at(0)),
+			"symbol can be drawn: " + symbol)
+	var thin: StyleBox = ui.panel_style(ui.PANEL, ui.TRIM, 1)
+	var heavy: StyleBox = ui.panel_style(ui.PANEL, ui.TRIM, 4)
+	check(thin.thickness() < heavy.thickness(), "a selected frame is heavier")
+	check(heavy.get_margin(SIDE_LEFT) >= heavy.thickness(), "content stays inside the frame")
+	var rarity := Color("5aaef2")
+	var framed: StyleBox = ui.panel_style(ui.PANEL, rarity)
+	check(framed.mid == rarity and framed.light != framed.dark, "a colored border keeps its color")
+	var theme: Theme = load("res://scripts/ui/teal_theme.gd").install()
+	check(theme.default_font_size == 20 and theme.get_type_variation_base("PrimaryButton") == &"Button", "shared theme")
+	check(ThemeDB.get_default_theme().default_font == ui.text_font(), "the theme reaches every control")
 
 
 func _test_hit_count_passives() -> void:

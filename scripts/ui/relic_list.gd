@@ -6,7 +6,7 @@ extends Control
 ## take over; clicking one swaps.
 
 const SLOT_WIDTH := 104
-const TILE_HEIGHT := 112
+const TILE_HEIGHT := 118
 const GAP := 6
 const WIDTH := SLOT_WIDTH * 9 + GAP * 8 ## Room for 6 slots plus 3 of the Anvil.
 const HINT := "Click a relic to read it. Click it again to equip or unequip it."
@@ -40,7 +40,7 @@ func _ready() -> void:
 	top.add_theme_constant_override("separation", 20)
 	column.add_child(top)
 	var heading := UiKit.title("Your relics")
-	heading.add_theme_font_size_override("font_size", 30)
+	heading.add_theme_font_size_override("font_size", UiKit.font_size(30))
 	top.add_child(heading)
 	_counter = UiKit.label("", 20, UiKit.MUTED)
 	_counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -78,7 +78,7 @@ func _ready() -> void:
 
 func _detail_panel() -> Control:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BACKGROUND, UiKit.DEEP_TEAL, 2))
+	panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BACKGROUND, UiKit.DEEP_TEAL, 2).roomy())
 	panel.custom_minimum_size = Vector2(WIDTH, 156)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -109,7 +109,7 @@ func _detail_panel() -> Control:
 func _wrapped(font_size: int, color: Color) -> Label:
 	var label := UiKit.label("", font_size, color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(WIDTH - 170, 0)
+	label.custom_minimum_size = Vector2(WIDTH - 190, 0)
 	return label
 
 
@@ -140,7 +140,6 @@ func _refresh() -> void:
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = "%s (%d fights left)" % [relic.display_name, blessing["fights"]]
-		b.add_theme_font_size_override("font_size", 14)
 		b.pressed.connect(_select.bind(relic))
 		_blessings.add_child(b)
 	_show_detail()
@@ -178,12 +177,11 @@ func _tile(relic: RelicData, prefix: String, swap: bool) -> Button:
 		picture.add_child(stacks)
 	var title := UiKit.label(relic.display_name, 12, color)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	if size == 1: # Room for two lines.
+	if size == 1: # Room for two lines: a name is never cut off.
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title.max_lines_visible = 2
-		title.custom_minimum_size = Vector2(0, 32)
-		title.add_theme_constant_override("line_spacing", -2)
+		title.custom_minimum_size = Vector2(0, 40)
+		if UiKit.text_font().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.TEXT_SIZE).x > SLOT_WIDTH - 10:
+			UiKit.smooth_font(title, 13)
 	inside.add_child(title)
 	if size > 1:
 		var mark := UiKit.label("%d slots" % size, 11, UiKit.MUTED)

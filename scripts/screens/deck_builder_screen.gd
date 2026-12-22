@@ -15,6 +15,7 @@ var _filter: String = "All"
 
 
 func _ready() -> void:
+	ScreenBackdrop.add_to(self)
 	_select_class(CardDB.get_class_data(StringName(SaveManager.last_class)))
 
 
@@ -60,7 +61,6 @@ func _build() -> void:
 	for filter in FILTERS:
 		var tab := UiKit.button(filter, _set_filter.bind(filter), 130)
 		tab.custom_minimum_size.y = 0
-		tab.add_theme_font_size_override("font_size", 15)
 		tab.toggle_mode = true
 		tab.button_pressed = filter == _filter
 		filters.add_child(tab)
@@ -134,7 +134,7 @@ func _build() -> void:
 	var message := UiKit.label(status, 14, Color("ff8a8a") if error != "" or _notice != "" else Color("7fd69c"))
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(message)
-	var save := UiKit.button("Save deck", _save, 340)
+	var save := UiKit.primary_button("Save deck", _save, 340)
 	save.disabled = error != ""
 	side.add_child(save)
 	side.add_child(UiKit.button("Reset to starter deck", func() -> void:
@@ -211,7 +211,7 @@ func _confirm_leave() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(label)
 	if error == "":
-		column.add_child(UiKit.button("Save and leave", _save, 320))
+		column.add_child(UiKit.primary_button("Save and leave", _save, 320))
 	column.add_child(UiKit.button("Keep editing", overlay.queue_free, 320))
 	column.add_child(UiKit.button("Leave without saving", func() -> void: EventBus.go_to("main_menu"), 320))
 
