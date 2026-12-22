@@ -69,6 +69,7 @@ func _initialize() -> void:
 	_test_spell_offers()
 	await _test_relic_screen()
 	await _test_relic_swap_in_preparation()
+	await _test_placement_spots()
 	await _test_battle_steps()
 	await _test_placement_under_details()
 	_test_class_heroes()
@@ -1950,6 +1951,26 @@ func _test_relic_swap_in_preparation() -> void:
 	run.equip_relic(_relic("battery"))
 	check(screen.hand == hand and screen.energy == energy, "putting them back gives the same hand and energy")
 	check(screen.hand.size() + screen.pile.size() == cards, "no card is lost")
+	screen.free()
+
+
+func _test_placement_spots() -> void:
+	var at := Vector2i(3, 5)
+	var other := Vector2i(1, 7)
+	var screen: Control = await _battle_screen(1, {at: CardInstance.new(card("mosswarden"))})
+	var board: Control = screen._board
+	var free: Vector2 = board.cell_center(other)
+	screen._update_spots({}, free)
+	check(board.show_spots and board.landing == Vector2i(-1, -1), "the heroes step shows the dots, nothing lights up")
+	screen._set_prep_step(screen.Phase.SKILLS)
+	screen._update_spots({}, free)
+	check(not board.show_spots, "no dots after the heroes step")
+	screen._update_spots({"hero_cell": at}, free)
+	check(board.show_spots and board.landing == other, "carrying a hero shows the dots and where it lands")
+	screen._update_spots({"hero_cell": at}, board.cell_center(Vector2i(3, 1)))
+	check(board.landing == Vector2i(-1, -1), "a hero can't land on the enemy side")
+	screen._start_fight()
+	check(not board.show_spots and board.landing == Vector2i(-1, -1), "no dots in the fight")
 	screen.free()
 
 

@@ -34,8 +34,15 @@ var floor_number: int = 1
 ## Marks the free cells a hero can stand on. The floor itself has no drawn tiles.
 var show_spots: bool = false:
 	set(value):
-		show_spots = value
-		_redraw_cells()
+		if show_spots != value:
+			show_spots = value
+			_redraw_cells()
+## Cell where the carried hero lands when let go, or (-1, -1).
+var landing: Vector2i = Vector2i(-1, -1):
+	set(value):
+		if landing != value:
+			landing = value
+			_redraw_cells()
 ## Set by the battle screen: returns true if `data` may be dropped on `cell`.
 var can_drop_check: Callable
 var _cells: Dictionary = {} ## Vector2i -> BoardCell
