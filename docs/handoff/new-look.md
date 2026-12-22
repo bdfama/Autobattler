@@ -8,11 +8,7 @@ Goal (approved by Davy on 2026-12-22, mockups were made with PixelLab art):
 - The field stays free: UI sits in the four corners.
 
 ## 2. UI style "Teal Grove": BUILT (how to use it in `scripts/ui/CLAUDE.md`)
-Left for the battle screen (`battle_screen.gd`):
-- Remove its own header strip.
-- Drop the 13/14 px font overrides (log and top buttons).
-- Make "Start battle" the primary button.
-- The hint line bottom left is clipped at the bottom.
+- Open: long card texts and names use the smooth font where the pixel font does not fit.
 
 ## 3. Aimed spells (not started)
 - Geometry: `BoardView.point_to_cell()` and `cell_center()`; a radius in cells is an ellipse twice as wide as high.

@@ -43,6 +43,7 @@ static func build() -> Theme:
 	theme.set_color("default_color", "RichTextLabel", UiKit.INK)
 	for font: String in ["normal_font_size", "bold_font_size"]:
 		theme.set_font_size(font, "RichTextLabel", UiKit.TEXT_SIZE)
+	theme.set_font("bold_font", "RichTextLabel", UiKit.text_font())
 
 	for type: String in ["VScrollBar", "HScrollBar"]:
 		var track := _flat(UiKit.INSET, UiKit.OUTLINE, 2)
