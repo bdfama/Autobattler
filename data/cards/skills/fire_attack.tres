@@ -5,10 +5,12 @@
 
 [resource]
 script = ExtResource("2")
-id = &"keen_edge"
-display_name = "Keen Edge"
+id = &"fire_attack"
+display_name = "Fire Attack"
 kind = 5
-element = 0
-rarity = 0
+element = 3
+rarity = 1
 max_uses = 0
-bonus_attack = 4
+bonus_attack_speed = 20
+every_n_attacks = 2
+nth_attack_damage = 1

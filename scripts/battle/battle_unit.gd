@@ -11,6 +11,7 @@ enum Status {
 	THORNS, ## When hit, deal damage equal to stacks back to the attacker.
 	SILENCE, ## Gains no mana. -1 stack every second.
 	DISARM, ## Items do nothing (no item attack, no item on-hit). -1 stack every second.
+	STUN, ## Cannot move, attack or gain mana. Timed in ticks (stun_ticks); stacks = seconds rounded up.
 }
 
 const STATUS_NAMES := {
@@ -22,6 +23,7 @@ const STATUS_NAMES := {
 	Status.THORNS: "Thorns",
 	Status.SILENCE: "Silence",
 	Status.DISARM: "Disarm",
+	Status.STUN: "Stun",
 }
 
 var id: String
@@ -61,6 +63,17 @@ var ability_effects: Array[Effect] = []
 var skill_casts: Array[Dictionary] = []
 ## Elite leader: a full mana bar curses the player (once per fight).
 var casts_curse: bool = false
+
+## Hit-count passives: [{"every": int, "damage": int, "stun_ticks": int, "element": int, "count": int}]
+var nth_attacks: Array[Dictionary] = []
+var stun_ticks: int = 0
+var stun_immune_ticks: int = 0 ## After a stun, so a unit is never locked for good.
+var is_boss: bool = false ## Takes half stun duration.
+## Fight totals. damage/taken = HP + block removed (no overkill; damage and kills count
+## the other team only), blocked = part of taken absorbed by block, shield = block given.
+var stats: Dictionary = {"damage": 0, "taken": 0, "healing": 0, "blocked": 0, "shield": 0, "kills": 0}
+## Status -> id of the unit that applied it last (ids, so units hold no reference cycles).
+var status_sources: Dictionary = {}
 
 var attack_cooldown: int = 0
 var move_cooldown: int = 0

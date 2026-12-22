@@ -10,6 +10,7 @@ var _cards: Array[CardData] = []
 var _relics: Array[RelicData] = []
 var _message: String = ""
 var _is_battle: bool = false
+var _stats_panel: FightStatsPanel
 
 
 func _ready() -> void:
@@ -89,6 +90,21 @@ func _build() -> void:
 	var done := UiKit.button(done_text, _finish)
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(done)
+	if _is_battle and not RunState.last_fight_stats.is_empty():
+		_add_stats_button()
+
+
+## The fight stats open over the screen, so the rewards keep their room.
+func _add_stats_button() -> void:
+	var button := UiKit.button("Fight stats", func() -> void: _stats_panel.visible = not _stats_panel.visible, 130)
+	button.position = Vector2(20, 60)
+	_root.add_child(button)
+	_stats_panel = FightStatsPanel.new().setup(430, 0)
+	_stats_panel.position = Vector2(20, 112)
+	_stats_panel.z_index = 10
+	_stats_panel.visible = false
+	_stats_panel.show_rows(RunState.last_fight_stats)
+	_root.add_child(_stats_panel)
 
 
 func _pick_card(card: CardData) -> void:

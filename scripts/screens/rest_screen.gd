@@ -1,5 +1,5 @@
 extends Control
-## Campfire: heal, remove a card, or purify all curses (free, pick one).
+## Campfire: heal, remove a card, upgrade or refill spells, or purify all curses (free, pick one).
 
 
 func _ready() -> void:
@@ -10,6 +10,8 @@ func _ready() -> void:
 	column.add_child(UiKit.button("Reflect: remove a card", _remove, 320))
 	if not RunState.upgradable_spells().is_empty():
 		column.add_child(UiKit.button("Study: upgrade a spell", _study, 320))
+	if RunState.can_refill_spells():
+		column.add_child(UiKit.button("Meditate: refill all spells", _meditate, 320))
 	if RunState.has_curses():
 		var purify := UiKit.button("Purify: remove all curses", _purify, 320)
 		var names: PackedStringArray = []
@@ -23,6 +25,11 @@ func _ready() -> void:
 
 func _rest() -> void:
 	RunState.rest_heal()
+	EventBus.go_to("map")
+
+
+func _meditate() -> void:
+	RunState.refill_spells()
 	EventBus.go_to("map")
 
 

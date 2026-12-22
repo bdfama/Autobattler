@@ -1,8 +1,13 @@
 extends Control
-## Main menu over Davy's painted forest background, with a slow camera drift,
+## Main menu over Davy's painted forest background, standing still, with
 ## floating fireflies and a dark panel behind the buttons.
 
 const BACKGROUND: Texture2D = preload("res://art/backgrounds/main_menu.png")
+const MUSIC: AudioStreamOggVorbis = preload("res://audio/menu_theme.ogg")
+const MUSIC_VOLUME_DB := -9.0
+
+var _music: AudioStreamPlayer
+var _music_button: Button
 
 
 func _ready() -> void:
@@ -36,6 +41,31 @@ func _ready() -> void:
 	var hint := UiKit.label("F1: talk to Claude (dev builds only)", 14, UiKit.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)
+	_build_music() # Last, so the panel does not cover the button.
+
+
+func _build_music() -> void:
+	_music = AudioStreamPlayer.new()
+	_music.stream = MUSIC # Loops: set in menu_theme.ogg.import.
+	_music.volume_db = MUSIC_VOLUME_DB
+	add_child(_music)
+	_music_button = UiKit.button("", _toggle_music, 130)
+	_music_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	_music_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_music_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_music_button)
+	_apply_music()
+
+
+func _toggle_music() -> void:
+	SaveManager.music_on = not SaveManager.music_on
+	SaveManager.save_game()
+	_apply_music()
+
+
+func _apply_music() -> void:
+	_music_button.text = "Music: on" if SaveManager.music_on else "Music: off"
+	_music.playing = SaveManager.music_on
 
 
 func _build_background() -> void:
@@ -47,14 +77,6 @@ func _build_background() -> void:
 	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(picture)
-	# Slow drift and zoom, back and forth, so the scene feels alive.
-	picture.pivot_offset = get_viewport_rect().size / 2.0
-	picture.scale = Vector2.ONE * 1.04
-	var tween := picture.create_tween().set_loops()
-	tween.tween_property(picture, "scale", Vector2.ONE * 1.09, 14.0).set_trans(Tween.TRANS_SINE)
-	tween.parallel().tween_property(picture, "position", Vector2(-18, -8), 14.0).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(picture, "scale", Vector2.ONE * 1.04, 14.0).set_trans(Tween.TRANS_SINE)
-	tween.parallel().tween_property(picture, "position", Vector2.ZERO, 14.0).set_trans(Tween.TRANS_SINE)
 	add_child(_fireflies())
 
 

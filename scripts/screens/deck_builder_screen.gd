@@ -1,10 +1,13 @@
 extends Control
-## Build the starting deck from unlocked cards. Click a card to add it, click a deck row to remove it.
+## Build the starting deck from unlocked cards. Click a card to add it, click a deck row or its "−" to remove it.
 
 var deck: Array[CardData] = []
 var player_class: PlayerClassData
 var _root: Control
 var _scroll_value: int = 0
+var _list_scroll_value: int = 0
+## Why the last click did nothing (deck full, copy limit). Cleared by the next change.
+var _notice: String = ""
 
 
 func _ready() -> void:
@@ -15,6 +18,8 @@ func _select_class(p_class: PlayerClassData) -> void:
 	player_class = p_class
 	deck = SaveManager.get_deck(player_class)
 	_scroll_value = 0
+	_list_scroll_value = 0
+	_notice = ""
 	_build()
 
 
@@ -23,6 +28,9 @@ func _build() -> void:
 		var old_scroll := _root.find_child("Collection", true, false) as ScrollContainer
 		if old_scroll != null:
 			_scroll_value = old_scroll.scroll_vertical
+		var old_list := _root.find_child("DeckList", true, false) as ScrollContainer
+		if old_list != null:
+			_list_scroll_value = old_list.scroll_vertical
 		_root.queue_free()
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -73,10 +81,15 @@ func _build() -> void:
 	var counts := {}
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1
+	var hint := UiKit.label("Click a card to add it, click − to remove it", 14, UiKit.MUTED)
+	side.add_child(hint)
 	var list_scroll := ScrollContainer.new()
-	list_scroll.custom_minimum_size = Vector2(340, 470)
+	list_scroll.name = "DeckList"
+	list_scroll.custom_minimum_size = Vector2(340, 440)
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	side.add_child(list_scroll)
 	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_scroll.add_child(list)
 	var sorted: Array = counts.keys()
 	sorted.sort_custom(func(a: CardData, b: CardData) -> bool:
@@ -87,9 +100,20 @@ func _build() -> void:
 		row.text = "%dx  %s  (%s%s)" % [counts[card], card.display_name, CardData.kind_name(card.kind), cost]
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.tooltip_text = "Click to remove one"
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.clip_text = true
 		row.pressed.connect(_remove.bind(card))
-		list.add_child(row)
-	var message := UiKit.label(error if error != "" else "Deck is ready.", 14, Color("ff8a8a") if error != "" else Color("7fd69c"))
+		var minus := UiKit.button("−", _remove.bind(card), 40)
+		minus.name = "Remove"
+		minus.custom_minimum_size.y = 0
+		minus.tooltip_text = "Remove one %s" % card.display_name
+		var line := HBoxContainer.new()
+		line.add_child(row)
+		line.add_child(minus)
+		list.add_child(line)
+	list_scroll.set_deferred("scroll_vertical", _list_scroll_value)
+	var status := _notice if _notice != "" else (error if error != "" else "Deck is ready.")
+	var message := UiKit.label(status, 14, Color("ff8a8a") if error != "" or _notice != "" else Color("7fd69c"))
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(message)
 	var save := UiKit.button("Save deck", _save, 340)
@@ -98,19 +122,61 @@ func _build() -> void:
 	side.add_child(UiKit.button("Reset to starter deck", func() -> void:
 		deck = SaveManager.starting_deck(player_class)
 		_build(), 340))
-	side.add_child(UiKit.button("Back", func() -> void: EventBus.go_to("main_menu"), 340))
+	side.add_child(UiKit.button("Back", _back, 340))
 
 
 func _add(card: CardData) -> void:
 	var limit := CardDB.rules.max_spell_copies if card.is_castable() else 1
-	if deck.count(card) < limit and deck.size() < CardDB.rules.deck_size:
+	if deck.count(card) >= limit:
+		_notice = "%s: at most %d in a deck." % [card.display_name, limit]
+	elif deck.size() >= CardDB.rules.deck_size:
+		_notice = "Deck is full. Click − to remove a card first."
+	else:
 		deck.append(card)
-		_build()
+		_notice = ""
+	_build()
 
 
 func _remove(card: CardData) -> void:
 	deck.erase(card)
+	_notice = ""
 	_build()
+
+
+## Leaving keeps the last saved deck, so ask first when there are changes to lose.
+func _back() -> void:
+	if _has_changes():
+		_confirm_leave()
+	else:
+		EventBus.go_to("main_menu")
+
+
+func _has_changes() -> bool:
+	var ids := func(cards: Array[CardData]) -> Array:
+		var out := cards.map(func(c: CardData) -> String: return String(c.id))
+		out.sort()
+		return out
+	return ids.call(deck) != ids.call(SaveManager.get_deck(player_class))
+
+
+func _confirm_leave() -> void:
+	var overlay := ColorRect.new()
+	overlay.name = "LeaveDialog"
+	overlay.color = Color(0, 0, 0, 0.8)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(overlay)
+	var column := UiKit.centered_column(overlay)
+	var error := CardDB.library.validate_deck(deck)
+	column.add_child(UiKit.title("Deck not saved"))
+	var reason := error if error != "" else "Your changes are not saved yet."
+	for text: String in [reason, "Leaving keeps your last saved deck."]:
+		var label := UiKit.label(text, 18, UiKit.INK)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
+	if error == "":
+		column.add_child(UiKit.button("Save and leave", _save, 320))
+	column.add_child(UiKit.button("Keep editing", overlay.queue_free, 320))
+	column.add_child(UiKit.button("Leave without saving", func() -> void: EventBus.go_to("main_menu"), 320))
 
 
 func _save() -> void:

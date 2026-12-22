@@ -5,6 +5,8 @@ extends Control
 ## Fight: the BattleSim advances 10 ticks per second; click cards to cast them.
 ## Clicking a hero on the board shows its stats and gear at any time.
 
+const STATS_WIDTH := 430.0
+
 enum Phase { PREP, FIGHT, DONE }
 
 var phase: Phase = Phase.PREP
@@ -24,6 +26,8 @@ var _player_hp: ProgressBar
 var _player_label: Label
 var _hint: Label
 var _log: RichTextLabel
+## Damage, tanking and healing per unit, live during the fight.
+var _stats: FightStatsPanel
 var _start_button: Button
 var _speed_row: HBoxContainer
 var _accumulator: float = 0.0
@@ -37,6 +41,7 @@ var _paid: Dictionary = {} ## CardInstance -> int
 ## Hero whose live stats are shown during the fight.
 var _shown_unit: BattleUnit
 var _shown_left: float = 0.0
+var _stats_left: float = 0.0
 ## Seconds until the next +1 energy during the fight.
 var _regen_left: float = 0.0
 var _fx: BattleFx
@@ -109,10 +114,6 @@ func _build_ui() -> void:
 	_speed_row.add_theme_constant_override("separation", 6)
 	for s in [1.0, 2.0, 4.0]:
 		_speed_row.add_child(UiKit.button("%dx" % int(s), func() -> void: speed = s, 56))
-	_speed_row.add_child(UiKit.button("Retreat", func() -> void:
-		if phase == Phase.FIGHT:
-			sim.retreat()
-			_apply_events(sim.take_events()), 100))
 	_speed_row.visible = false
 	controls.add_child(_speed_row)
 	controls.add_child(UiKit.button("Deck", func() -> void:
@@ -125,10 +126,14 @@ func _build_ui() -> void:
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
 	_log.position = Vector2(right, 50)
-	_log.size = Vector2(TeamPanel.AREA.x * 2, TeamPanel.AREA.y)
+	_log.size = Vector2(TeamPanel.SIZE.x - STATS_WIDTH - 10, TeamPanel.AREA.y)
 	_log.add_theme_font_size_override("normal_font_size", 14)
 	_log.visible = false
 	add_child(_log)
+	_stats = FightStatsPanel.new().setup(STATS_WIDTH, TeamPanel.AREA.y)
+	_stats.position = Vector2(right + TeamPanel.SIZE.x - STATS_WIDTH, 50)
+	_stats.visible = false
+	add_child(_stats)
 	_team = TeamPanel.new()
 	_team.position = Vector2(right, 48)
 	_team.hero_cost = _hero_cost
@@ -267,6 +272,8 @@ func _refresh_hand() -> void:
 func _update_hint() -> void:
 	if phase == Phase.FIGHT:
 		_hint.text = "Click a card to cast it. Click a hero to see its stats."
+	elif phase == Phase.DONE:
+		_hint.text = ""
 	elif _team.held == null:
 		_hint.text = "Place heroes from the bench. Your cards are for during the fight."
 	elif _team.held.data.is_gear():
@@ -348,6 +355,7 @@ func _start_fight() -> void:
 	phase = Phase.FIGHT
 	_team.set_fight_mode()
 	_log.visible = true
+	_stats.visible = true
 	_regen_left = RunState.rules.energy_regen_seconds
 	_start_button.visible = false
 	_speed_row.visible = true
@@ -379,6 +387,7 @@ func _start_fight() -> void:
 	if _shown_unit == null:
 		_team.select(null)
 	_write("[color=#d9a531]— Fight! —[/color]")
+	_stats.show_rows(sim.team_stats())
 	_apply_events(sim.start())
 	for card in hand.duplicate():
 		_trigger_if_curse(card)
@@ -405,6 +414,10 @@ func _process(delta: float) -> void:
 	_shown_left -= delta
 	if _shown_unit != null and _shown_left <= 0.0:
 		_select_unit(_shown_unit)
+	_stats_left -= delta
+	if _stats_left <= 0.0:
+		_stats_left = 0.25
+		_stats.show_rows(sim.team_stats())
 	if _fx_hold:
 		return
 	_accumulator += delta * speed * _time_scale
@@ -684,6 +697,8 @@ func _write(line: String) -> void:
 
 func _end_battle(event: Dictionary) -> void:
 	phase = Phase.DONE
+	RunState.last_fight_stats = sim.team_stats()
+	_stats.show_rows(RunState.last_fight_stats)
 	_refresh_hand()
 	var winner: String = event["winner"]
 	var panel := PanelContainer.new()
@@ -693,10 +708,8 @@ func _end_battle(event: Dictionary) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
-	var titles := {"player": "Victory!", "enemies": "Defeat", "retreat": "Retreated"}
+	var titles := {"player": "Victory!", "enemies": "Defeat"}
 	column.add_child(UiKit.title(titles.get(winner, winner)))
-	if winner == "retreat":
-		column.add_child(UiKit.label("No reward, but you keep your HP.", 16, UiKit.MUTED))
 	column.add_child(UiKit.label("Fight took %.1f seconds" % event["seconds"], 16, UiKit.MUTED))
 	column.add_child(UiKit.button("Continue", func() -> void:
 		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds())), 260))

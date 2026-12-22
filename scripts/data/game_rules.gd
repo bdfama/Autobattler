@@ -96,7 +96,7 @@ extends Resource
 ## After this many seconds every enemy also chips the player each second.
 ## Above the length of an ordinary boss fight.
 @export var overtime_seconds: int = 90
-## After this many seconds the fight ends as a retreat (no reward).
+## After this many seconds the fight is lost.
 @export var max_battle_seconds: int = 180
 
 @export_group("Services")

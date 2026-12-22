@@ -6,8 +6,10 @@ signal gems_changed(gems: int)
 const SAVE_PATH := "user://save.json"
 ## Removed cards in old saved decks -> the card that took their place.
 const REPLACED_CARDS := {
-	"iron_sword": "keen_edge",
-	"oak_shield": "iron_skin",
+	"iron_sword": "fire_attack",
+	"keen_edge": "fire_attack",
+	"oak_shield": "concussion",
+	"iron_skin": "concussion",
 	"swift_boots": "swift_strikes",
 	"ember_ring": "flame_edge",
 }
@@ -20,6 +22,8 @@ var saved_decks: Dictionary = {}
 var last_class: String = ""
 ## Name shown on the online leaderboard. Empty until the player picks one.
 var player_name: String = ""
+## Menu music, switched off with the button on the main menu.
+var music_on: bool = true
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
@@ -101,6 +105,7 @@ func save_game() -> void:
 		"saved_decks": _decks_to_json(),
 		"last_class": last_class,
 		"player_name": player_name,
+		"music_on": music_on,
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
@@ -123,6 +128,7 @@ func load_game() -> void:
 			saved_decks[class_id] = PackedStringArray(decks[class_id])
 	last_class = String(data.get("last_class", ""))
 	player_name = String(data.get("player_name", ""))
+	music_on = bool(data.get("music_on", true))
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))
