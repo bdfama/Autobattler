@@ -127,8 +127,12 @@ extends Resource
 
 @export_group("Mult")
 ## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
-@export var mult_per_reaction: float = 0.1
-@export var mult_per_card: float = 0.1
+## Gain of the first card that fits the one before it; every next one in a row adds a step more.
+@export var mult_step: float = 0.1
+## Most that one card gains by its order.
+@export var mult_step_max: float = 0.5
+## Fight time a skill card waits before the hero casts it alone.
+@export var skill_card_seconds: float = 6.0
 ## Extra enemy HP factor per act, to answer the Mult.
 @export var mult_hp_per_act: Array[float] = [1.0, 1.0, 1.0]
 ## Eternal: every further act multiplies the last entry by this.

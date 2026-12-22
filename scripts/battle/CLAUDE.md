@@ -39,11 +39,18 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
 
 ## Mult and charms (`TeamMult`, `sim.mult`; `CharmData`; numbers `rules` group "Mult")
-- All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Poison/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember), damage by the target's max HP (`lose_hp(..., false)`).
+- All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Poison/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember, Giant Slayer), damage by the target's max HP (`lose_hp(..., false)`).
 - Everything derived from a hit (lifesteal, reflect, relic and tile `after_hit`/`after_dot`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
-- Base rows reactions and cards, then charm seats left to right. A reaction or card counts before its own damage; so does a hero's `cast_all` (skill charm). Crit and kill count after the hit. No rng.
+- One base row "cards" (the order), then charm seats left to right. Every played card (spells, skill cards, neutral ones too) counts for `card`/`cards`; reactions add nothing without a charm. A card counts before its own damage; so does a hero's `cast_all` (skill charm). Crit and kill count after the hit. No rng.
+- Order: `fits()` = first card, same element, `OPPOSITES` pair, or Shadow/Light before or now. Fitting cards in a row gain `mult_step`, 2x, ... up to `mult_step_max`; a misfit gains 0 and resets `streak`; neutral changes nothing. The base row's `amount` is the total the order gave (`count` 1). `same`/`opposite` look at `last_element`, `dusk` is any Shadow/Light card.
 - `use_charms` before `start()` fixes the board conditions. Event `mult` {value, gain, id, index}, kept by `skip_to_end`.
-- `mult_gain` is a dry run without crits or random targets; it ignores kills by the card's own reactions.
+- `mult_gain` / `mult_gain_skill` are dry runs without crits or random targets; reactions are estimates (fusion casts count none).
+
+## Skill cards (`hold_skills`, default false = cast at once)
+- A full bar of your side (not the curse) holds: mana stays full, `gain_mana`/`add_mana` do nothing, `is_holding(unit)`. `ready_skills()` rows carry the `BattleUnit` in "unit" and `play_skill(unit)` takes it; events `skill_ready` {unit id} and `skill_gone` {unit id, played}.
+- The card's name and element come from `next_cast()`, which shares `_hero_entry` with `cast_all`.
+- `skill_card_seconds` only run while playable (not stunned, silenced, asleep); then `cast_all` without card Mult. Drained mana or death removes the card. Repeats (echo, twin) and relics calling `cast_all` never make cards. Skill cards don't fire relic `on_card_played`. `skip_to_end` casts waiting cards at once.
+- Headless player: `BattleBot.play_skills(sim)` after each step, `BattleBot.pick_card(sim, cards, energy)`.
 
 ## Fusion skills and rule perks
 - A merged hero whose kept half has `data/fusion_skills/<unit id>.tres` (`FusionSkillData`, numbers in `values`, `*_power` = skill power factor) casts it first: `hero_skills[0]` = {"unit", "index": -1, "fusion"}, so check `has("fusion")` before using `index`. Rules in `FusionRules` (`sim.fusion_rules`, null without one). Damage goes through `isolated_hit`: both elements, one reaction per cast; ticks own element, no marks.

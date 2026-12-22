@@ -39,9 +39,9 @@ const ELEMENT_TYPES := {
 const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
 	"Reflect": &"physical"}
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
-const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember"]
+const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
 
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
@@ -58,6 +58,11 @@ static var combos: Array[SkillComboData] = []
 static var relic_pool: Array[RelicData] = []
 ## Multiplies the damage of your side; use_charms() seats the charms.
 var mult: TeamMult
+## A full mana bar of your side becomes a free skill card instead of casting at once
+## (the battle screen and bots set it). See ready_skills() and play_skill().
+var hold_skills: bool = false
+## Unit with a waiting skill card -> {"left", "total"} in ticks, oldest first.
+var _held: Dictionary = {}
 ## The RuleRelicEffects at work; null when there are none.
 var relic_rules: RelicRules = null
 ## Buff tiles under the starting heroes; null when there are none.
@@ -668,6 +673,8 @@ func step() -> Array[Dictionary]:
 			_tick_statuses(unit)
 			_tick_regen(unit)
 			_tick_spot(unit)
+	if not _held.is_empty():
+		_tick_cards()
 	for unit in units:
 		if unit.is_alive() and not finished:
 			_act(unit)
@@ -712,12 +719,18 @@ func skip_to_end() -> Array[Dictionary]:
 		hp_before[unit] = unit.hp
 	var kept: Array[Dictionary] = []
 	var paused := false
+	# Nobody is there to play skill cards: waiting ones are cast now, new ones at once.
+	var holding := hold_skills
+	hold_skills = false
+	for unit: BattleUnit in _held:
+		_held[unit]["left"] = 0
 	while not finished and not paused:
 		for event in step():
 			if event["type"] in SKIP_KEEPS:
 				kept.append(event)
 			paused = paused or event["type"] == "draw_request"
 		paused = paused or not living(Team.PLAYER).is_empty()
+	hold_skills = holding
 	for unit: BattleUnit in hp_before:
 		if unit.hp != hp_before[unit]:
 			report_hp(unit, "Skipped", unit.hp - hp_before[unit])
@@ -1202,13 +1215,19 @@ func _end_stun(unit: BattleUnit) -> void:
 func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
-	if unit == null or unit.max_mana <= 0 or finished or unit.stun_ticks > 0 or unit.get_status(BattleUnit.Status.SILENCE) > 0:
+	if unit == null or unit.max_mana <= 0 or finished or unit.stun_ticks > 0 or unit.get_status(BattleUnit.Status.SILENCE) > 0 \
+			or _held.has(unit):
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)
 	unit.mana = mini(unit.mana + amount, unit.max_mana)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
 	if unit.mana < unit.max_mana:
+		return
+	if hold_skills and unit.team == Team.PLAYER and not next_cast(unit).is_empty():
+		var ticks := maxi(int(round(rules.skill_card_seconds * TICKS_PER_SECOND)), 1)
+		_held[unit] = {"left": ticks, "total": ticks}
+		_emit("skill_ready", {"unit": unit.id})
 		return
 	unit.mana = 0
 	if unit.casts_curse:
@@ -1221,10 +1240,161 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 
 ## Straight into the bar: never casts in the middle of something else, the next bit of mana does.
 func add_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished or amount <= 0:
+	if unit.max_mana <= 0 or finished or amount <= 0 or _held.has(unit):
 		return
 	unit.mana = clampi(unit.mana + amount, 0, unit.max_mana - 1)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
+
+
+# ---------------------------------------------------------------- skill cards
+
+## The waiting skill cards, oldest first: {"unit", "id", "name", "element",
+## "time_left" (1 = just ready, 0 = casting), "playable"}.
+func ready_skills() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if finished:
+		return result
+	for unit: BattleUnit in _held:
+		var card := next_cast(unit)
+		card["unit"] = unit
+		card["time_left"] = float(_held[unit]["left"]) / _held[unit]["total"]
+		card["playable"] = _playable(unit)
+		result.append(card)
+	return result
+
+
+## Plays the skill card of `unit`: the order and the Mult first, then the skill.
+func play_skill(unit: BattleUnit) -> bool:
+	if finished or not _held.has(unit) or not _playable(unit):
+		return false
+	var element: int = next_cast(unit)["element"]
+	command_log.append({"tick": tick, "skill": unit.id})
+	_remove_card(unit, true)
+	mult.count_card(element, 0)
+	_cast_held(unit)
+	_sync_spots()
+	return true
+
+
+## What playing the skill card of `unit` now adds to the Mult; 0 without one. The reactions
+## are an estimate. Changes nothing and rolls no dice.
+func mult_gain_skill(unit: BattleUnit) -> float:
+	if finished or not _held.has(unit):
+		return 0.0
+	var card := next_cast(unit)
+	return mult.preview(card["element"], 0, _expected_skill_reactions(unit), not unit.is_commander) - mult.value()
+
+
+## What cast_all() shows for `unit` next, as {"id", "name", "element"}: its next hero or
+## fusion skill, else its ability, else its first gear skill. Empty when it has none.
+func next_cast(unit: BattleUnit) -> Dictionary:
+	if not unit.hero_skills.is_empty():
+		var entry := _hero_entry(unit, unit.next_skill)
+		var source: UnitData = entry["unit"]
+		if entry.has("fusion"):
+			return {"id": entry["fusion"].id, "name": entry["fusion"].display_name, "element": int(source.element)}
+		return {"id": _skill_id(source, entry["index"]), "name": source.skill_names[entry["index"]], "element": int(source.element)}
+	if not unit.ability_effects.is_empty():
+		return {"id": &"ability", "name": unit.ability_name, "element": int(unit.element)}
+	if not unit.part_ability.is_empty():
+		return {"id": &"part_ability", "name": unit.part_ability["name"], "element": int(unit.part_ability["element"])}
+	if not unit.skill_casts.is_empty():
+		var cast := unit.skill_casts[0]
+		return {"id": cast["id"], "name": cast["name"], "element": int(cast["element"])}
+	return {}
+
+
+func is_holding(unit: BattleUnit) -> bool:
+	return _held.has(unit)
+
+
+func _hero_entry(unit: BattleUnit, index: int) -> Dictionary:
+	return unit.hero_skills[maxi(index, 0) % unit.hero_skills.size()]
+
+
+func _playable(unit: BattleUnit) -> bool:
+	return can_act(unit) and unit.get_status(BattleUnit.Status.SILENCE) <= 0
+
+
+## Time only passes for units that could be played; then they cast alone, without Mult.
+func _tick_cards() -> void:
+	for unit: BattleUnit in _held.keys():
+		if finished:
+			return
+		if not _held.has(unit):
+			continue
+		if not unit.is_alive():
+			_drop_card(unit)
+		elif _playable(unit):
+			_held[unit]["left"] -= 1
+			if _held[unit]["left"] <= 0:
+				_remove_card(unit, false)
+				_cast_held(unit)
+
+
+func _remove_card(unit: BattleUnit, played: bool) -> void:
+	_held.erase(unit)
+	_emit("skill_gone", {"unit": unit.id, "played": played})
+
+
+## A fallen unit loses its card and the full bar with it.
+func _drop_card(unit: BattleUnit) -> void:
+	unit.mana = 0
+	_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
+	_remove_card(unit, false)
+
+
+func _cast_held(unit: BattleUnit) -> void:
+	unit.mana = 0
+	_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
+	if unit.target == null or not unit.target.is_alive():
+		var foes := living(Team.ENEMY)
+		if unit.is_commander:
+			unit.target = null if foes.is_empty() else _closest_to_source(unit, foes)
+		else:
+			unit.target = _find_target(unit)
+	cast_all(unit)
+
+
+## Reactions the next skill of `unit` would set off: one for a hero skill, else one per
+## enemy its damage effects reach that carries a fitting mark.
+func _expected_skill_reactions(unit: BattleUnit) -> int:
+	if relic_rules != null and not relic_rules.can_react(unit):
+		return 0
+	if not unit.hero_skills.is_empty():
+		var entry := _hero_entry(unit, unit.next_skill)
+		if entry.has("fusion"):
+			return 0
+		var source: UnitData = entry["unit"]
+		var skill: Dictionary = HeroSkill.TEMPLATES[entry["index"]]
+		if not skill.has("damage"):
+			return 0
+		var reach := source.hero_class.area_reach if skill.get("area", false) else source.hero_class.attack_reach
+		for foe in reach_targets(unit, reach):
+			if _would_react(foe, source.element, skill.get("trigger", false)):
+				return 1
+		return 0
+	var casts: Array = []
+	if not unit.ability_effects.is_empty():
+		casts.append([unit.ability_effects, int(unit.element)])
+	if not unit.part_ability.is_empty():
+		casts.append([unit.part_ability["effects"], int(unit.part_ability["element"])])
+	for cast in unit.skill_casts:
+		casts.append([cast["effects"], int(cast["element"])])
+	var hit: Dictionary = {}
+	for cast: Array in casts:
+		for effect: Effect in cast[0]:
+			if not effect is DamageEffect or effect.target == Effect.Target.RANDOM_ENEMY:
+				continue
+			for foe in get_targets(unit, effect.target, unit.target, effect.target_count):
+				if foe.team == Team.ENEMY and _would_react(foe, cast[1], false):
+					hit[foe] = true
+	return hit.size()
+
+
+func _would_react(foe: BattleUnit, element: int, ignore_cooldown: bool) -> bool:
+	return foe.mark != CardData.Element.NEUTRAL and foe.mark != element and (ignore_cooldown or tick >= foe.mark_ready_tick) \
+		and _combo_for(foe.mark, element) != null
 
 
 ## Ability, merged-in ability, the next hero skill and gear skills: together one skill.
@@ -1266,7 +1436,7 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
 		_current_element = -1
 	if not unit.hero_skills.is_empty() and not finished:
 		var index: int = unit.next_skill if echo.is_empty() else echo["skill"]
-		var skill := unit.hero_skills[maxi(index, 0) % unit.hero_skills.size()]
+		var skill := _hero_entry(unit, index)
 		if echo.is_empty():
 			unit.next_skill += 1
 		cast_index = maxi(index, 0)
@@ -2030,6 +2200,9 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 		tile_rules.on_died(self, unit, killer)
 	if unit.team == Team.ENEMY:
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_enemy_died(self))
+	# Last, so relics that pass on a fallen hero's mana still see it.
+	if _held.has(unit) and not unit.is_alive():
+		_drop_card(unit)
 
 
 # ---------------------------------------------------------------- API for effects
@@ -2842,6 +3015,9 @@ func drain_mana(unit: BattleUnit, amount: int) -> void:
 		return
 	unit.mana = maxi(unit.mana - amount, 0)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
+	# A bar that is no longer full takes its skill card along.
+	if _held.has(unit) and unit.mana < unit.max_mana:
+		_remove_card(unit, false)
 
 
 ## Removes up to `count` debuffs (0 = all): statuses in `only`, or every debuff status and

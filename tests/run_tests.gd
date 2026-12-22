@@ -68,6 +68,7 @@ func _initialize() -> void:
 	_test_charms()
 	_test_mult_damage()
 	_test_mult_gain()
+	_test_skill_cards()
 	_test_you_fights()
 	_test_hybrids_and_fused_skills()
 	_test_prepared_cards()
@@ -1635,8 +1636,12 @@ func _mult_of(charms: Array, counted: Array = [], context: Dictionary = {}, merg
 	var seats: Array[CharmData] = []
 	seats.assign(charms)
 	sim.use_charms(seats, context)
-	for rule: StringName in counted:
-		sim.mult.count(rule)
+	# An int plays a card of that element, a name counts that rule once.
+	for entry: Variant in counted:
+		if entry is int:
+			sim.mult.count_card(entry, 1)
+		else:
+			sim.mult.count(entry)
 	return sim.mult.value()
 
 
@@ -1644,10 +1649,33 @@ func _test_charms() -> void:
 	var add := CharmData.Op.ADD
 	var times := CharmData.Op.TIMES
 	var copy := CharmData.Op.COPY
-	check(is_equal_approx(_mult_of([], [&"reaction", &"card", &"card"]), 1.3), "base: reactions and cards add 0.1")
 	for rule: StringName in [&"reaction", &"crit", &"kill", &"card", &"skill"]:
-		var base := 0.1 if rule in [&"reaction", &"card"] else 0.0
-		check(is_equal_approx(_mult_of([_charm(rule, 0.15)], [rule, rule]), 1.0 + 2 * (base + 0.15)), "charm counts " + rule)
+		check(is_equal_approx(_mult_of([_charm(rule, 0.15)], [rule, rule]), 1.3), "charm counts " + rule)
+	var fire := CardData.Element.FIRE
+	var water := CardData.Element.WATER
+	var nature := CardData.Element.NATURE
+	var shadow := CardData.Element.SHADOW
+	var light := CardData.Element.LIGHT
+	var neutral := CardData.Element.NEUTRAL
+	check(is_equal_approx(_mult_of([], [neutral, &"reaction"]), 1.0), "neutral cards and reactions give nothing by themselves")
+	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.6), "a streak gains 0.1, 0.2, 0.3")
+	check(is_equal_approx(_mult_of([], [fire, fire, fire, fire, fire, fire, fire]), 3.5), "a card gains 0.5 at most")
+	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.3), "neutral cards keep the order")
+	check(is_equal_approx(_mult_of([], [fire, fire, nature, nature, nature]), 1.6),
+		"a card that does not fit gains nothing and starts the streak over")
+	check(is_equal_approx(_mult_of([], [nature, shadow, water, light, nature]), 2.5), "Shadow and Light fit all, all fits after them")
+	var order := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
+	check(order.fits(nature) and not order.fits(neutral), "the first card fits, neutral never does")
+	order.count_card(fire, 0)
+	check(order.fits(water) and order.fits(fire) and order.fits(light) and not order.fits(nature)
+		and order.last_element == fire and order.streak == 1, "same, opposite or Shadow/Light fit")
+	check(is_equal_approx(_mult_of([_charm(&"same", 0.1)], [fire, fire, neutral, fire]), 1.6 + 0.2), "echo counts the same element")
+	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.3 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, shadow]), 1.3 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, shadow]), 1.3), "prism counts opposites")
+	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [shadow, light, fire]), 1.6 + 0.3), "eclipse counts Shadow and Light")
+	check(is_equal_approx(_mult_of([_charm(&"card", 0.05)], [neutral, neutral]), 1.1), "scroll counts neutral cards")
+	check(is_equal_approx(_mult_of([_charm(&"cards", 1.6, times, 2)], [neutral, neutral]), 1.6), "storm counts neutral cards")
 	check(is_equal_approx(_mult_of([_charm(&"heroes", 0.12)]), 1.24), "crowd counts heroes")
 	# Ember Knight (front, Fire) and Thorn Archer (back).
 	var elements := {}
@@ -1681,7 +1709,7 @@ func _test_charms() -> void:
 	sim.start()
 	for i in 100:
 		sim.step()
-	check(is_equal_approx(sim.mult.value(), 4.2) and sim.mult.rows()[4]["count"] == 2, "hourglass every 5 seconds")
+	check(is_equal_approx(sim.mult.value(), 4.2) and sim.mult.rows()[3]["count"] == 2, "hourglass every 5 seconds")
 	sim.units[0].hp = 0
 	check(is_equal_approx(sim.mult.value(), 4.2) and sim.mult.best >= sim.mult.value(), "a fallen hero changes nothing")
 	var described := _charm(&"gold", 0.04, add, 50)
@@ -1757,7 +1785,7 @@ func _test_mult_gain() -> void:
 	var foes := 0
 	for unit in sim.units:
 		foes += int(unit.team == BattleSim.Team.ENEMY)
-	check(is_equal_approx(sim.mult.value() - 1.0, expected) and is_equal_approx(expected, 0.25 + 0.2 * foes),
+	check(is_equal_approx(sim.mult.value() - 1.0, expected) and is_equal_approx(expected, 0.25 + 0.1 * foes),
 		"mult_gain is what happens: %s / %s" % [expected, sim.mult.value() - 1.0])
 	var events := sim.take_events()
 	var types := events.map(func(e: Dictionary) -> String: return e["type"])
@@ -1771,14 +1799,124 @@ func _test_mult_gain() -> void:
 	check(runs[0] == runs[1], "the Mult is deterministic")
 
 
-## Runs a test of exact damage numbers without the card and reaction Mult.
+## Two level 2 class heroes that cast when their bar is filled by hand; skill cards on.
+func _card_sim() -> BattleSim:
+	var heroes := _class_heroes()
+	var sim := _sim([{"card": CardInstance.new(heroes[0], 2), "cell": Vector2i(2, 5)},
+		{"card": CardInstance.new(heroes[1], 2), "cell": Vector2i(4, 5)}], "slimes", 3)
+	for unit in sim.units:
+		unit.max_hp = 1000
+		unit.hp = 1000
+	sim.start()
+	sim.hold_skills = true
+	return sim
+
+
+func _fill(sim: BattleSim, unit: BattleUnit) -> void:
+	sim.gain_mana(unit, unit.max_mana * 2)
+
+
+func _test_skill_cards() -> void:
+	var sim := _card_sim()
+	var hero := sim.units[0]
+	var other := sim.units[1]
+	var next := hero.next_skill
+	_fill(sim, hero)
+	var events := sim.take_events()
+	var cards := sim.ready_skills()
+	check(cards.size() == 1 and cards[0]["unit"] == hero and cards[0]["playable"] and cards[0]["time_left"] == 1.0
+		and cards[0]["element"] == int(hero.element) and cards[0]["name"] == sim.next_cast(hero)["name"]
+		and _events_of(events, "skill_ready").size() == 1 and _events_of(events, "skill").is_empty()
+		and hero.next_skill == next and hero.mana == hero.max_mana, "a full bar waits as a skill card")
+	_fill(sim, hero)
+	sim.add_mana(hero, 5)
+	check(hero.mana == hero.max_mana and sim.ready_skills().size() == 1 and sim.take_events().is_empty(), "a waiting hero gains no mana")
+	var expected := sim.mult_gain_skill(hero)
+	var state := sim.rng.state
+	check(expected >= 0.1 and sim.mult_gain_skill(hero) == expected and sim.rng.state == state and sim.mult.value() == 1.0
+		and sim.mult_gain_skill(other) == 0.0, "mult_gain_skill changes nothing")
+	check(not sim.play_skill(other) and sim.play_skill(hero) and not sim.play_skill(hero), "play_skill plays a waiting card once")
+	events = sim.take_events()
+	var types := events.map(func(e: Dictionary) -> String: return e["type"])
+	check(sim.mult.best >= 1.1 and sim.mult.last_element == int(hero.element) and hero.mana == 0 and hero.next_skill == next + 1
+		and _events_of(events, "skill_gone")[0]["played"] and types.find("mult") < types.find("skill"),
+		"a played skill card counts before its skill")
+
+	# Not played: it casts alone, without Mult and without touching the order.
+	sim = _card_sim()
+	hero = sim.units[0]
+	_fill(sim, hero)
+	hero.stun_ticks = 30
+	for i in 30:
+		sim.step()
+	check(sim.ready_skills().size() == 1 and sim.ready_skills()[0]["time_left"] == 1.0, "a stunned hero's card waits")
+	sim.add_status(hero, BattleUnit.Status.SILENCE, 2)
+	check(not sim.ready_skills()[0]["playable"] and not sim.play_skill(hero), "a silenced hero can't be played")
+	hero.statuses.clear()
+	var ticks := int(lib.rules.skill_card_seconds * BattleSim.TICKS_PER_SECOND)
+	for i in ticks - 1:
+		sim.step()
+	check(sim.is_holding(hero), "a card lasts skill_card_seconds")
+	events = sim.step()
+	check(not sim.is_holding(hero) and hero.next_skill == 1 and sim.mult.value() == 1.0 and sim.mult.streak == 0
+		and not _events_of(events, "skill_gone")[0]["played"] and not _events_of(events, "skill").is_empty(),
+		"an unplayed skill casts alone without Mult")
+
+	sim = _card_sim()
+	hero = sim.units[0]
+	_fill(sim, hero)
+	sim.drain_mana(hero, 1)
+	check(sim.ready_skills().is_empty() and hero.next_skill == 0
+		and not _events_of(sim.take_events(), "skill_gone")[0]["played"], "drained mana takes the card away")
+	_fill(sim, hero)
+	sim.lose_hp(hero, 100000, "Burn")
+	check(sim.ready_skills().is_empty() and hero.mana == 0 and hero.next_skill == 0, "a dead hero loses the card")
+
+	# Repeats cast directly and never become cards.
+	sim = _card_sim()
+	hero = sim.units[0]
+	sim.cast_all(hero, {"skill": 0, "perk": true})
+	check(sim.ready_skills().is_empty(), "a repeat cast is no card")
+
+	sim = _card_sim()
+	hero = sim.units[0]
+	_fill(sim, hero)
+	sim.skip_to_end()
+	check(hero.next_skill == 1 and sim.ready_skills().is_empty() and sim.hold_skills, "skip_to_end casts waiting skills at once")
+
+	# The bot: deterministic, plays cards and raises the Mult.
+	var runs: Array = []
+	for i in 2:
+		var heroes := _class_heroes()
+		var fight := _sim([{"card": CardInstance.new(heroes[0], 2), "cell": Vector2i(2, 5)},
+			{"card": CardInstance.new(heroes[0], 2), "cell": Vector2i(4, 5)}], "slimes", 7, [], 8)
+		for unit in fight.units:
+			if unit.team == BattleSim.Team.ENEMY:
+				unit.max_hp *= 10
+				unit.hp = unit.max_hp
+		fight.hold_skills = true
+		fight.start()
+		var played := 0
+		while not fight.finished:
+			fight.step()
+			BattleBot.play_skills(fight)
+		played = fight.command_log.size()
+		runs.append([fight.tick, fight.winner, fight.mult.value(), played])
+	check(runs[0] == runs[1] and runs[0][3] > 1 and runs[0][2] > 1.0, "the bot plays skill cards: %s" % [runs])
+	var dud := _spell_of([_make(DamageEffect.new(), {"amount": 1})])
+	var lit := _spell_of([_make(DamageEffect.new(), {"amount": 1})])
+	lit.data.element = CardData.Element.LIGHT
+	var hand: Array[CardInstance] = [dud, lit]
+	check(BattleBot.pick_card(_spell_sim(), hand) == lit and BattleBot.pick_card(_spell_sim(), hand, -1) == lit,
+		"the bot picks the card with the highest gain")
+
+
+## Runs a test of exact damage numbers without the Mult of the card order.
 func _without_mult_gain(test: Callable) -> void:
-	var per := [lib.rules.mult_per_card, lib.rules.mult_per_reaction]
-	lib.rules.mult_per_card = 0.0
-	lib.rules.mult_per_reaction = 0.0
+	var step := lib.rules.mult_step
+	lib.rules.mult_step = 0.0
 	test.call()
-	lib.rules.mult_per_card = per[0]
-	lib.rules.mult_per_reaction = per[1]
+	lib.rules.mult_step = step
 
 
 func _events_of(events: Array[Dictionary], type: String) -> Array:

@@ -1,19 +1,31 @@
 class_name TeamMult
 extends RefCounted
 ## The Mult of a fight: all damage of the player's side to enemies is multiplied by it.
-## It starts at x1, every reaction and card adds to it, and charms apply left to right
-## after those base rows. Pure logic without rng; BattleSim feeds it what happens.
+## It starts at x1, the order you play cards in builds it, and charms apply left to right
+## after that base row. Pure logic without rng; BattleSim feeds it what happens.
 
 ## Rules that count during the fight; all others are fixed when the fight starts.
-const LIVE_RULES: Array[StringName] = [&"reaction", &"crit", &"kill", &"card", &"cards", &"alternate", &"big_card", &"skill", &"time"]
+const LIVE_RULES: Array[StringName] = [&"reaction", &"crit", &"kill", &"card", &"cards", &"same", &"opposite", &"dusk", &"big_card", &"skill", &"time"]
 ## Base rows in front of the charm seats.
-const BASE_ROWS := 2
+const BASE_ROWS := 1
+## Pairs of opposite elements, in either order; a new pair is one line.
+const OPPOSITES: Array[Array] = [
+	[CardData.Element.FIRE, CardData.Element.WATER],
+	[CardData.Element.SHADOW, CardData.Element.LIGHT],
+]
+## Elements that fit any card, and after which any card fits.
+const WILD: Array[int] = [CardData.Element.SHADOW, CardData.Element.LIGHT]
 
 ## Highest value of this fight.
 var best: float = 1.0
+## Element of the last card played that had one; NEUTRAL = none yet.
+var last_element: int = CardData.Element.NEUTRAL
+## Cards in a row that fitted the one before them.
+var streak: int = 0
 
 var _value: float = 1.0
-var _last_element: int = CardData.Element.NEUTRAL ## Of the last card with an element.
+var _step: float
+var _step_max: float
 var _rows: Array[Dictionary] = []
 ## Called as emit("mult", data).
 var _emit: Callable
@@ -21,10 +33,10 @@ var _emit: Callable
 
 func _init(rules: GameRules, emit: Callable) -> void:
 	_emit = emit
-	_rows = [
-		_row(&"reactions", CharmData.Op.ADD, &"reaction", rules.mult_per_reaction, 0, 0),
-		_row(&"cards", CharmData.Op.ADD, &"card", rules.mult_per_card, 0, 0),
-	]
+	_step = rules.mult_step
+	_step_max = rules.mult_step_max
+	# Its amount is everything the order gave so far.
+	_rows = [_row(&"cards", CharmData.Op.ADD, &"order", 0.0, 0, 0)]
 
 
 ## Seats the charms, left to right. `facts` describes the board at the start of the fight:
@@ -87,27 +99,59 @@ func on_tick(tick: int) -> void:
 			_update(row)
 
 
-## You played a card; it counts for every card rule it fits.
+## Whether a card of `element` continues the order. Neutral cards are outside it.
+func fits(element: int) -> bool:
+	if element == CardData.Element.NEUTRAL:
+		return false
+	return last_element == CardData.Element.NEUTRAL or element == last_element or element in WILD \
+		or last_element in WILD or opposites(last_element, element)
+
+
+static func opposites(a: int, b: int) -> bool:
+	return OPPOSITES.has([a, b]) or OPPOSITES.has([b, a])
+
+
+## You played a card: first the order, then every charm it counts for.
 func count_card(element: int, cost: int) -> void:
-	var raised := _card_rules(element, cost)
+	var raised := _card_rules(element)
+	var gain := _order_gain(element)
 	if element != CardData.Element.NEUTRAL:
-		_last_element = element
+		streak = streak + 1 if fits(element) else 0
+		last_element = element
+	if gain > 0.0:
+		var row := _rows[0]
+		row["amount"] = snappedf(row["amount"] + gain, 0.0001)
+		row["count"] = 1
+		_update(row)
 	for rule: StringName in raised:
 		count(rule, cost)
 
 
 ## The value after playing this card and setting off `reactions`; changes nothing.
-func preview(element: int, cost: int, reactions: int) -> float:
-	var extra := _card_rules(element, cost)
+## `skill_cast`: it is the skill card of a hero, which also counts for `skill`.
+func preview(element: int, cost: int, reactions: int, skill_cast: bool = false) -> float:
+	var extra := _card_rules(element)
 	extra[&"reaction"] = reactions
+	extra[&"skill"] = int(skill_cast)
+	extra[&"order"] = _order_gain(element)
 	return _compute(extra, cost)
 
 
-## The rules a card counts for. `alternate`: another element than the card before it.
-func _card_rules(element: int, _cost: int) -> Dictionary:
+func _order_gain(element: int) -> float:
+	return minf(_step * (streak + 1), _step_max) if fits(element) else 0.0
+
+
+## The rules a card counts for. `same` and `opposite` look at the element before it.
+func _card_rules(element: int) -> Dictionary:
 	var result := {&"card": 1, &"cards": 1, &"big_card": 1}
-	if element != CardData.Element.NEUTRAL and _last_element != CardData.Element.NEUTRAL and element != _last_element:
-		result[&"alternate"] = 1
+	if element == CardData.Element.NEUTRAL:
+		return result
+	if element == last_element:
+		result[&"same"] = 1
+	elif opposites(last_element, element):
+		result[&"opposite"] = 1
+	if element in WILD:
+		result[&"dusk"] = 1
 	return result
 
 
@@ -148,6 +192,9 @@ func _met(row: Dictionary, times: int) -> bool:
 func _compute(extra: Dictionary = {}, cost: int = 0) -> float:
 	var total := 1.0
 	for row in _rows:
+		if not row["seat"]:
+			total += row["amount"] * row["count"] + float(extra.get(row["rule"], 0.0))
+			continue
 		var times: int = row["count"]
 		if _fits(row, cost):
 			times += int(extra.get(row["rule"], 0))
