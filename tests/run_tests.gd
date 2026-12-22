@@ -32,6 +32,8 @@ func _initialize() -> void:
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
 	_test_no_heroes_hits_player()
+	_test_nothing_left_to_do()
+	await _test_screen_skips_lost_fight()
 	_test_energy_regen()
 	_test_spells_and_relics()
 	_test_combat_stats()
@@ -572,6 +574,68 @@ func _test_no_heroes_hits_player() -> void:
 	for i in 20:
 		sim.step()
 	check(sim.commander.hp < 50, "enemies hit the player when there are no heroes")
+
+
+func _test_nothing_left_to_do() -> void:
+	var curse: Array[CardInstance] = [CardInstance.new(card("dread"))]
+	var spell: Array[CardInstance] = [CardInstance.new(card("dread")), CardInstance.new(card("healing_potion"))]
+	var sim := _sim([], "goblins")
+	sim.start()
+	check(sim.nothing_left_to_do([]) and sim.nothing_left_to_do(curse), "no heroes and no castable cards: nothing left to do")
+	check(not sim.nothing_left_to_do(spell), "a castable card is still something to do")
+	var team := _sim([_hero("ember_knight", Vector2i(3, 5))], "goblins")
+	team.start()
+	check(not team.nothing_left_to_do([]), "a living hero keeps the fight going")
+	var you := CardInstance.new(card("dread"))
+	you.items.append(CardInstance.new(card("fire_attack")))
+	var geared := _solo(you)
+	geared.start()
+	check(not geared.nothing_left_to_do([]), "You with gear keep fighting")
+
+	# Skipping gives exactly the result of watching, also when burning enemies still die.
+	for burn: int in [0, 500]:
+		var watched := _sim([], "goblins", 4)
+		var skipped := _sim([], "goblins", 4)
+		for each: BattleSim in [watched, skipped]:
+			each.start()
+			if burn > 0:
+				for enemy in each.living(BattleSim.Team.ENEMY):
+					each.add_status(enemy, BattleUnit.Status.BURN, burn)
+				each.take_events()
+		while not watched.finished:
+			watched.step()
+		var events := skipped.skip_to_end()
+		check(skipped.finished and skipped.winner == ("player" if burn > 0 else "enemies"), "skipping ends the fight with the right winner")
+		check(skipped.winner == watched.winner and skipped.tick == watched.tick and skipped.commander.hp == watched.commander.hp,
+			"skipping matches watching the fight")
+		check(events[-1]["type"] == "battle_end", "the end of the fight is the last event")
+
+	var drawing := _sim([], "goblins")
+	drawing.start()
+	drawing.request_draw(1)
+	drawing.skip_to_end()
+	check(not drawing.finished, "a drawn card pauses the skipping")
+
+
+func _test_screen_skips_lost_fight() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.FIGHT:
+			run.current_node = id
+			break
+	run.board.clear()
+	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	screen.hand.assign([CardInstance.new(card("healing_potion"))])
+	screen._start_fight()
+	screen._process(0.1)
+	check(screen.phase == screen.Phase.FIGHT, "the fight goes on while a card can be cast")
+	screen.hand.clear()
+	screen._process(0.1)
+	check(screen.phase == screen.Phase.DONE and screen.sim.winner == "enemies", "the fight ends at once when nothing can be done")
+	screen.free()
 
 
 func _clear_defenses(unit: BattleUnit) -> void:
