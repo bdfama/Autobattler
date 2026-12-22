@@ -900,7 +900,7 @@ func _act(unit: BattleUnit) -> void:
 	elif unit.move_cooldown <= 0 and not rooted:
 		if tile_rules != null and tile_rules.stands_still(unit):
 			return
-		unit.move_cooldown = unit.move_ticks if tile_rules == null else tile_rules.move_delay(unit)
+		unit.move_cooldown = unit.move_ticks if tile_rules == null else tile_rules.move_delay(self, unit)
 		_move_towards(unit, foe.cell)
 
 

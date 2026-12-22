@@ -14,6 +14,7 @@ func _initialize():
 	for i in ids.size():
 		if i % parts != part: continue
 		var tile = lib.buff_tiles[ids[i]]
+		if OS.get_environment("TILE") != "" and not String(tile.id) in OS.get_environment("TILE").split(","): continue
 		var same := 0
 		var sum := 0.0; var square := 0.0; var base := 0.0; var wins := [0, 0]
 		var n := int(OS.get_environment("N"))
