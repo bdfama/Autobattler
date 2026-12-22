@@ -20,14 +20,10 @@ var spent: Array[CardInstance] = []
 var reserve: Array[CardData] = []
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
-## Equipped relics, in the order they were equipped.
+## Owned relics in the order they were gained; all of them are always active.
 var relics: Array[RelicData] = []
-## Owned relics that are not at work.
-var relic_bag: Array[RelicData] = []
 ## Relic id -> stacks of relics that grow during the run.
 var relic_stacks: Dictionary = {}
-## True during a fight: relics can't be swapped.
-var relics_locked: bool = false
 ## Heroes and skills of the previous fight ("" = no fight yet), see _fingerprint().
 var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
@@ -85,9 +81,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	last_fight_stats.clear()
 	board.clear()
 	relics.clear()
-	relic_bag.clear()
 	relic_stacks.clear()
-	relics_locked = false
 	_team_fingerprint = ""
 	afflictions.clear()
 	blessings.clear()
@@ -564,7 +558,6 @@ func available_nodes() -> Array[int]:
 ## Moves to a map node. Returns the screen to open.
 func enter_node(index: int) -> String:
 	current_node = index
-	relics_locked = false
 	visited.append(index)
 	last_curse_text = ""
 	changed.emit()
@@ -590,7 +583,6 @@ func current_encounter() -> EncounterData:
 ## `seconds`: length of the fight, -1 if unknown.
 func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] = [], wounds: Dictionary = {},
 		seconds: float = -1.0) -> String:
-	relics_locked = false
 	# Taken before fallen heroes leave the board.
 	var fingerprint := _fingerprint()
 	var team_changed := _team_fingerprint != "" and fingerprint != _team_fingerprint
@@ -647,7 +639,7 @@ func _fingerprint() -> String:
 	return ",".join(team) + "|" + ",".join(skills)
 
 
-## Stacks of the equipped growth relics after a won fight.
+## Stacks of the growth relics after a won fight.
 func _grow_relics(fell: bool, team_changed: bool, seconds: float) -> void:
 	for relic in relics:
 		for effect in relic.effects:
@@ -841,7 +833,6 @@ func lock_gear() -> void:
 	for holder: CardInstance in holders:
 		for item in holder.items:
 			item.locked = true
-	relics_locked = true
 	changed.emit()
 
 
@@ -1399,7 +1390,7 @@ func random_relics(count: int) -> Array[RelicData]:
 	var owned_heroes := heroes()
 	var tiers := {} ## tier rarity -> Array[RelicData]
 	for relic in CardDB.all_relics():
-		if relics.has(relic) or relic_bag.has(relic) or not _relic_useful(relic, owned_heroes):
+		if relics.has(relic) or not _relic_useful(relic, owned_heroes):
 			continue
 		var tier := _rarity_tier(relic.rarity)
 		if not tiers.has(tier):
@@ -1430,117 +1421,16 @@ func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- relic slots
+# ---------------------------------------------------------------- relics
 
-## Slots a relic takes: 2 for a Legendary with a rule, else 1.
-func relic_size(relic: RelicData) -> int:
-	var big := relic.rarity == CardData.Rarity.LEGENDARY \
-		and relic.effects.any(func(e: RelicEffect) -> bool: return e is RuleRelicEffect)
-	return 2 if big else 1
-
-
-## All relic slots now, including those of the Anvil.
-func relic_slots() -> int:
-	return _base_relic_slots() + _anvil_slots(relics)
-
-
-## Slots taken by the equipped relics.
-func relic_slots_used() -> int:
-	var used := 0
-	for relic in relics:
-		used += relic_size(relic)
-	return used
-
-
-## Why equip_relic() would refuse, or "". Changes nothing.
-func equip_problem(relic: RelicData, replaces: RelicData = null) -> String:
-	if relics_locked:
-		return "Relics can't be swapped during a fight."
-	if not relic_bag.has(relic):
-		return "That relic is not in your relic bag."
-	if replaces != null and not relics.has(replaces):
-		return "The relic to replace is not equipped."
-	var list := relics.duplicate()
-	list.erase(replaces)
-	list.append(relic)
-	return _relic_problem(list)
-
-
-## Equips a relic from the bag; `replaces` goes to the bag. Returns "" or why not.
-func equip_relic(relic: RelicData, replaces: RelicData = null) -> String:
-	var problem := equip_problem(relic, replaces)
-	if problem != "":
-		return problem
-	relic_bag.erase(relic)
-	if replaces != null:
-		relics.erase(replaces)
-		relic_bag.append(replaces)
-	relics.append(relic)
-	_relics_changed()
-	return ""
-
-
-## Moves an equipped relic to the bag, with any relics that no longer fit without it.
-func unequip_relic(relic: RelicData) -> bool:
-	if relics_locked or not relics.has(relic):
-		return false
-	relics.erase(relic)
-	relic_bag.append(relic)
-	# Oldest first, so the most recently equipped ones make room.
-	var kept: Array[RelicData] = []
-	for other in relics:
-		kept.append(other)
-		if _relic_problem(kept) != "":
-			kept.pop_back()
-			relic_bag.append(other)
-	relics.assign(kept)
-	_relics_changed()
-	return true
-
-
-## A new relic: equipped if there is room (true), else put in the bag (false).
+## Gains a relic; there is no limit. Returns false if you already own it.
 func add_relic(relic: RelicData) -> bool:
-	if relics.has(relic) or relic_bag.has(relic):
-		return relics.has(relic)
-	var list := relics.duplicate()
-	list.append(relic)
-	var fits := _relic_problem(list) == ""
-	if fits:
-		relics.append(relic)
-	else:
-		relic_bag.append(relic)
-	_relics_changed()
-	return fits
-
-
-## What is wrong with equipping exactly these relics, as a text for the player ("" = valid).
-func _relic_problem(list: Array[RelicData]) -> String:
-	var anvil := _rule_effect(list, &"anvil") != null
-	var total := 0
-	var big := 0 ## Slots of Epic and Legendary relics, which can't use the Anvil's.
-	var legendaries := 0
-	for relic in list:
-		var size := relic_size(relic)
-		total += size
-		if relic.rarity == CardData.Rarity.EPIC or relic.rarity == CardData.Rarity.LEGENDARY:
-			big += size
-		legendaries += int(relic.rarity == CardData.Rarity.LEGENDARY)
-	if anvil and legendaries > 1:
-		return "The Anvil allows no other Legendary relic."
-	if total > _base_relic_slots() + _anvil_slots(list):
-		return "No free relic slot."
-	if big > _base_relic_slots():
-		return "Epic and Legendary relics can't use the Anvil's slots."
-	return ""
-
-
-func _base_relic_slots() -> int:
-	return mini(rules.relic_slots + rules.relic_slots_per_act * (act - 1), rules.max_relic_slots)
-
-
-func _anvil_slots(list: Array[RelicData]) -> int:
-	var anvil := _rule_effect(list, &"anvil")
-	return int(anvil.values["slots"]) if anvil != null else 0
+	if relics.has(relic):
+		return false
+	relics.append(relic)
+	_update_you_slots()
+	changed.emit()
+	return true
 
 
 ## The effect with this rule among the relics, or null.
@@ -1550,11 +1440,6 @@ func _rule_effect(list: Array[RelicData], rule: StringName) -> RuleRelicEffect:
 			if effect is RuleRelicEffect and effect.rule == rule:
 				return effect
 	return null
-
-
-func _relics_changed() -> void:
-	_update_you_slots()
-	changed.emit()
 
 
 func spend_gold(amount: int) -> bool:
@@ -1662,9 +1547,6 @@ func summary() -> Dictionary:
 	var relic_names: PackedStringArray = []
 	for relic in relics:
 		relic_names.append(relic.display_name)
-	var relic_bag_names: PackedStringArray = []
-	for relic in relic_bag:
-		relic_bag_names.append(relic.display_name)
 	var you_gear: PackedStringArray = []
 	if you != null:
 		for item in you.items:
@@ -1685,7 +1567,6 @@ func summary() -> Dictionary:
 		"board": board_text,
 		"you": you_gear,
 		"relics": relic_names,
-		"relic_bag": relic_bag_names,
 		"relic_stacks": relic_stacks.duplicate(),
 		"afflictions": afflictions.map(func(a: RelicData) -> String: return a.display_name),
 		"seed": seed_value,

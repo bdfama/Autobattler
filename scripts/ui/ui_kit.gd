@@ -133,6 +133,48 @@ static func rarity_color(rarity: CardData.Rarity) -> Color:
 	return RARITY_COLORS.get(rarity, STONE)
 
 
+## Grades from low to high; the enum has Legendary before Epic.
+const RARITY_GRADE := {
+	CardData.Rarity.COMMON: 1, CardData.Rarity.UNCOMMON: 2, CardData.Rarity.RARE: 3,
+	CardData.Rarity.EPIC: 4, CardData.Rarity.LEGENDARY: 5,
+}
+
+
+## Curses and well blessings have no grade: they get no gem.
+static func has_rarity(content: Resource) -> bool:
+	if content is CardData:
+		return content.kind != CardData.Kind.CURSE
+	return content is RelicData and not CardDB.library.blessings.has(content.id)
+
+
+static func rarity_texture(rarity: CardData.Rarity, side: int = 22) -> Texture2D:
+	var size := "icon" if side >= 22 else ("small" if side >= 16 else "tiny")
+	return load(ICON % [size, "rarity_%d" % RARITY_GRADE[rarity]])
+
+
+## The gem of a grade (bead, triangle, diamond, hexagon, crown). Drawn at 11, 16 and 22 px.
+static func rarity_gem(rarity: CardData.Rarity, side: int = 16) -> TextureRect:
+	var gem := _icon_rect(rarity_texture(rarity, side), side)
+	gem.name = "RarityGem"
+	gem.size = Vector2(side, side)
+	return gem
+
+
+## The gem with the name of the grade in its color.
+static func rarity_tag(rarity: CardData.Rarity, side: int = 16, size: int = 14) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "RarityTag"
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(rarity_gem(rarity, side))
+	var word := small_label(CardData.rarity_name(rarity), size, rarity_color(rarity))
+	word.name = "RarityName"
+	word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(word)
+	return row
+
+
 ## Most stacks of a growth relic, 0 for a relic that does not grow.
 static func max_stacks(relic: RelicData) -> int:
 	for effect in relic.effects:
@@ -146,7 +188,12 @@ static func max_stacks(relic: RelicData) -> int:
 static func stack_badge(relic: RelicData, font_size: int) -> Label:
 	if max_stacks(relic) <= 0:
 		return null
-	var badge := label(str(int(RunState.relic_stacks.get(relic.id, 0))), font_size)
+	return count_badge(str(int(RunState.relic_stacks.get(relic.id, 0))), font_size)
+
+
+## A small number in the bottom right corner of an icon.
+static func count_badge(text: String, font_size: int) -> Label:
+	var badge := small_label(text, font_size)
 	badge.name = "Stacks"
 	badge.add_theme_color_override("font_outline_color", Color.BLACK)
 	badge.add_theme_constant_override("outline_size", 3)
@@ -157,35 +204,85 @@ static func stack_badge(relic: RelicData, font_size: int) -> Label:
 	return badge
 
 
-## True if some bag relic can be equipped right now without replacing anything.
-static func can_equip_from_bag() -> bool:
-	return RunState.relic_bag.any(func(r: RelicData) -> bool: return RunState.equip_problem(r) == "")
+const ICON := "res://art/ui/%s_%s.png"
+const HP_COLOR := Color("ff8a8a")
+const COIN_COLOR := Color("f0c75a")
+const CURSE_TEXT := Color("e08ab4")
+const BETTER := Color("7fe08a")
+const WORSE := Color("ff8a8a")
 
 
-## What to tell the player after add_relic(), which returned `equipped`.
-static func relic_gain_message(relic: RelicData, equipped: bool) -> String:
-	if equipped:
-		return "You got %s." % relic.display_name
-	var problem := RunState.equip_problem(relic)
-	var why := "No free slot, so it is in your relic bag." if problem == "No free relic slot." \
-		else "It is in your relic bag: %s" % problem
-	return "You got %s. %s Click your relics at the top to swap." % [relic.display_name, why]
+static func icon_texture(id: String, side: int = 22) -> Texture2D:
+	return load(ICON % ["small" if side < 22 else "icon", id])
 
 
-## Line on a relic card that warns that the relic will go to the bag.
-class BagNote extends Label:
-	var relic: RelicData
+## A small picture from art/ui (heart, coin, sword, ...): drawn at 16 and 22 px, so use those sizes.
+static func icon(id: String, side: int = 22) -> TextureRect:
+	return _icon_rect(icon_texture(id, side), side)
 
-	func _ready() -> void:
-		RunState.changed.connect(refresh)
-		refresh()
 
-	func refresh() -> void:
-		var list: Array[RelicData] = RunState.relics.duplicate()
-		list.append(relic)
-		# Same check as add_relic(), which has no public dry run.
-		visible = not RunState.relics.has(relic) and not RunState.relic_bag.has(relic) \
-			and RunState._relic_problem(list) != ""
+static func _icon_rect(texture: Texture2D, side: int) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = texture
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = Vector2(side, side)
+	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+## An icon with a number; `tip` says in words what it is.
+static func stat(id: String, text: String, size: int = TEXT_SIZE, color: Color = INK, tip: String = "") -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	row.add_child(icon(id, 16 if size < 16 else 22))
+	var value := label(text, size, color)
+	value.name = "Value"
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(value)
+	row.tooltip_text = tip
+	row.mouse_filter = Control.MOUSE_FILTER_PASS if tip != "" else Control.MOUSE_FILTER_IGNORE
+	return row
+
+
+## A button that costs gold: words, then a coin with the price, then `after`.
+static func price_button(text: String, price: int, on_pressed: Callable, min_width: int = 180, after: String = "",
+		enabled: bool = true, main: bool = false) -> Button:
+	return icon_button(text, "coin", str(price), COIN_COLOR, on_pressed, min_width, after, enabled, main)
+
+
+## A button with words, then an icon with its value, then `after`.
+static func icon_button(text: String, icon_id: String, value: String, value_color: Color, on_pressed: Callable,
+		min_width: int = 180, after: String = "", enabled: bool = true, main: bool = false) -> Button:
+	var b := primary_button("", on_pressed, min_width) if main else button("", on_pressed, min_width)
+	b.disabled = not enabled
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var color := INK if enabled else DISABLED_TEXT
+	var words := func(part: String) -> void:
+		if part == "":
+			return
+		var l := label(part, TEXT_SIZE, color)
+		l.add_theme_font_override("font", medium_font())
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+	words.call(text)
+	row.add_child(stat(icon_id, value, TEXT_SIZE, value_color if enabled else DISABLED_TEXT))
+	words.call(after)
+	if not enabled:
+		row.modulate = Color(1, 1, 1, 0.75)
+	b.add_child(row)
+	# Buttons don't grow with their children.
+	var fit := func() -> void: b.custom_minimum_size.x = maxf(min_width, row.get_combined_minimum_size().x + 36)
+	row.minimum_size_changed.connect(fit)
+	fit.call()
+	return b
 
 
 static func kind_color(kind: CardData.Kind) -> Color:
@@ -211,6 +308,7 @@ static func relic_button(text: String, on_pressed: Callable, min_width: int = 26
 static func relic_icon(relic: RelicData, side: int = 32) -> Control:
 	if relic.art == null:
 		var letter := label(relic.display_name.left(1), side / 2, RELIC_COLOR)
+		letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		letter.custom_minimum_size = Vector2(side, side)
 		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -228,9 +326,11 @@ static func relic_icon(relic: RelicData, side: int = 32) -> Control:
 
 
 ## Big button to take or buy a relic: icon, name and the full text of what it does.
-static func relic_card(relic: RelicData, on_pressed: Callable, note: String = "", width: int = 280) -> Button:
+## `price` adds a coin with the price, `note` a word after the name.
+static func relic_card(relic: RelicData, on_pressed: Callable, note: String = "", width: int = 280, price: int = 0) -> Button:
 	var b := relic_button("", on_pressed, width)
-	var rarity := rarity_color(relic.rarity)
+	var graded := has_rarity(relic)
+	var rarity := rarity_color(relic.rarity) if graded else GOLD
 	b.add_theme_stylebox_override("normal", panel_style(RELIC_COLOR.darkened(0.65), rarity, 3))
 	b.add_theme_stylebox_override("hover", panel_style(RELIC_COLOR.darkened(0.45), rarity, 4))
 	b.add_theme_stylebox_override("disabled", panel_style(RELIC_COLOR.darkened(0.8), rarity.darkened(0.45), 2))
@@ -239,25 +339,40 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
-	row.add_child(relic_icon(relic, 64))
+	var picture := VBoxContainer.new()
+	picture.alignment = BoxContainer.ALIGNMENT_CENTER
+	picture.add_theme_constant_override("separation", 1)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(picture)
+	var icon_box := relic_icon(relic, 64)
+	picture.add_child(icon_box)
+	if graded: # Gem on the icon and the word below it, so the text column stays as it was.
+		var gem := rarity_gem(relic.rarity, 22)
+		gem.position = Vector2(-7, -7)
+		icon_box.add_child(gem)
+		var word := small_label(CardData.rarity_name(relic.rarity), 13, rarity)
+		word.name = "RarityName"
+		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fit_label(word, 64, 11)
+		picture.add_child(word)
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.add_theme_constant_override("separation", 0)
 	row.add_child(texts)
-	texts.add_child(heading(relic.display_name + note, 17, rarity))
-	if RunState.relic_size(relic) > 1:
-		texts.add_child(label("%d slots" % RunState.relic_size(relic), 13, MUTED))
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 12)
+	texts.add_child(top)
+	top.add_child(heading(relic.display_name, 17, rarity))
+	if note != "":
+		top.add_child(label(note, 15, MUTED))
+	if price > 0:
+		top.add_child(stat("coin", str(price), 17, COIN_COLOR))
 	b.tooltip_text = relic.build_description()
 	texts.add_child(RulesText.create(relic.build_description(), CardData.Element.NEUTRAL, width - 108, 15))
-	var bag_note := BagNote.new()
-	bag_note.relic = relic
-	bag_note.text = "No free slot: goes to your relic bag."
-	bag_note.add_theme_color_override("font_color", GOLD)
-	bag_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bag_note.custom_minimum_size = Vector2(width - 108, 0)
-	texts.add_child(bag_note)
 	# Buttons don't grow with their children, so follow the text's height.
 	var fit := func() -> void: b.custom_minimum_size.y = maxf(row.get_combined_minimum_size().y + 32, 96)
 	row.minimum_size_changed.connect(fit)
@@ -376,39 +491,41 @@ static func group(parent: Control, separation: int = 8, margin: int = 16) -> VBo
 	return column
 
 
-## Top bar with HP, gold, floor, number of combat cards and relics.
-static func run_header(parent: Control) -> HBoxContainer:
+## Top bar: HP, gold, world and floor, curses, then the relics. Only icons and numbers; the
+## tooltips explain them. `keep_free` is the width a screen needs for its own buttons at the right.
+static func run_header(parent: Control, keep_free: float = 0.0) -> HBoxContainer:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	bar.offset_left = 16
-	bar.offset_right = -16
-	bar.offset_top = 10
-	bar.add_theme_constant_override("separation", 28)
+	bar.offset_right = -16 - keep_free
+	bar.offset_top = 6
+	bar.add_theme_constant_override("separation", 24)
 	bar.draw.connect(_draw_header_strip.bind(bar))
+	var tip := "Your HP"
 	if RunState.player_class != null:
-		var who := label(RunState.player_class.display_name, 20, UiKit.SAND)
-		who.mouse_filter = Control.MOUSE_FILTER_PASS
-		who.tooltip_text = RunState.player_class.passive_text()
-		bar.add_child(who)
-	bar.add_child(label("HP %d/%d" % [RunState.hp, RunState.max_hp], 20, Color("ff8a8a")))
-	bar.add_child(label("Gold %d" % RunState.gold, 20, Color("f0c75a")))
-	bar.add_child(label("%s · Floor %d/%d" % [RunState.act_name(), RunState.floor_number(), RunState.act_floors()], 20))
-	bar.add_child(label("Cards %d" % RunState.draw_pile().size(), 20))
-	bar.add_child(RelicBar.new().setup(parent))
+		tip = "%s: your HP" % RunState.player_class.display_name
+		if RunState.player_class.passive != null:
+			tip += "\n%s: %s" % [RunState.player_class.passive.display_name, RunState.player_class.passive_text()]
+	var hp := stat("heart", "%d/%d" % [RunState.hp, RunState.max_hp], 20, HP_COLOR, tip)
+	hp.name = "Hp"
+	bar.add_child(hp)
+	var gold := stat("coin", str(RunState.gold), 20, COIN_COLOR, "Gold")
+	gold.name = "Gold"
+	bar.add_child(gold)
+	var place := label("%s %d/%d" % [RunState.act_name(), RunState.floor_number(), RunState.act_floors()], 20)
+	place.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	place.size_flags_vertical = Control.SIZE_FILL
+	place.mouse_filter = Control.MOUSE_FILTER_PASS
+	place.tooltip_text = "Floor %d of %d in this world" % [RunState.floor_number(), RunState.act_floors()]
+	bar.add_child(place)
 	if not RunState.afflictions.is_empty():
-		var names: PackedStringArray = []
 		var curse_tips: PackedStringArray = []
 		for affliction in RunState.afflictions:
-			names.append(affliction.display_name)
 			curse_tips.append("%s: %s" % [affliction.display_name, affliction.build_description()])
-		var curses := label("Curses: %s" % ", ".join(names), 16, Color("e08ab4"))
-		curses.mouse_filter = Control.MOUSE_FILTER_PASS
-		curses.tooltip_text = "\n".join(curse_tips)
-		# Takes the room that is left, so a long list never pushes the header off screen.
-		curses.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		curses.size_flags_stretch_ratio = 100.0
-		curses.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var curses := stat("curse", str(RunState.afflictions.size()), 20, CURSE_TEXT, "Curses\n" + "\n".join(curse_tips))
+		curses.name = "Curses"
 		bar.add_child(curses)
+	bar.add_child(RelicBar.new().setup(parent))
 	parent.add_child(bar)
 	return bar
 

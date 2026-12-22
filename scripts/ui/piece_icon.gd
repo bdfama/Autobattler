@@ -60,8 +60,8 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 	return self
 
 
-## The picture of a hero, item or skill on a disc in its element color (heroes with a
-## sprite stand on their own). null = an empty slot.
+## The picture of a hero, item or skill on a disc in its element color, with a rim in its
+## rarity color. null = an empty slot.
 static func make_picture(data: CardData, side: float, hybrid: bool = false) -> Panel:
 	var panel := Panel.new()
 	panel.size = Vector2(side, side)
@@ -80,9 +80,11 @@ static func make_picture(data: CardData, side: float, hybrid: bool = false) -> P
 			var disc := StyleBoxFlat.new()
 			disc.set_corner_radius_all(int(side / 2.0))
 			disc.bg_color = Color(color, 0.25) if art != null else color.darkened(0.25)
+			disc.border_color = UiKit.rarity_color(data.rarity)
+			disc.set_border_width_all(3 if side >= 90 else 2)
 			style = disc
 		else:
-			style = PixelFrame.create(color.darkened(0.5), UiKit.kind_color(data.kind), 1 if side < 64 else 2)
+			style = PixelFrame.create(color.darkened(0.5), UiKit.rarity_color(data.rarity) if UiKit.has_rarity(data) else UiKit.kind_color(data.kind), 1 if side < 64 else 2)
 	panel.add_theme_stylebox_override("panel", style)
 	if art != null:
 		var tex := TextureRect.new()
@@ -127,6 +129,10 @@ static func make_you_picture(side: float) -> Panel:
 ## Origin badge (heroes), the second half of a fused skill and the lock of stuck gear.
 func _add_marks() -> void:
 	var left := (SIZE.x - PICTURE) / 2.0
+	if UiKit.has_rarity(piece.data):
+		var gem := UiKit.rarity_gem(piece.data.rarity, 16)
+		gem.position = Vector2(left - 9, 17)
+		add_child(gem)
 	if piece.data.kind == CardData.Kind.HERO and piece.origin != CardInstance.Origin.NONE:
 		var badge := UiKit.origin_badge(piece.origin)
 		badge.position = Vector2(SIZE.x - badge.size.x - 2, PICTURE - 11)
