@@ -44,12 +44,11 @@ func _build() -> void:
 	column.add_child(top)
 	top.add_child(UiKit.title(("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure"))
 	if _is_battle:
-		var gold := UiKit.label("+%d gold" % RunState.last_gold_reward, 22, Color("f0c75a"))
-		gold.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		top.add_child(gold)
+		top.add_child(UiKit.stat("coin", "+%d" % RunState.last_gold_reward, 24, UiKit.COIN_COLOR, "Gold"))
 	if RunState.last_curse_text != "":
-		var curse := UiKit.label(RunState.last_curse_text + " Remove it at a shop or campfire.", 18, Color("e08ab4"))
-		curse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var curse := UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: "),
+			18, UiKit.CURSE_TEXT, "The elite cursed you. Remove it at a shop or campfire.")
+		curse.alignment = BoxContainer.ALIGNMENT_CENTER
 		column.add_child(curse)
 	if _message != "":
 		var msg := UiKit.label(_message, 18, Color("7fd69c"))
@@ -57,7 +56,7 @@ func _build() -> void:
 		column.add_child(msg)
 	if not _relic_done:
 		var relics := UiKit.group(column, 8, 12)
-		relics.add_child(UiKit.label("Choose a relic:", 18))
+		relics.add_child(_heading("Choose a relic"))
 		var relic_row := HBoxContainer.new()
 		relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		relic_row.add_theme_constant_override("separation", 14)
@@ -65,11 +64,11 @@ func _build() -> void:
 		for relic in _relics:
 			relic_row.add_child(UiKit.relic_card(relic, _pick_relic.bind(relic), "", 340))
 	if not _card_done:
-		var heading := "Choose a reward:"
+		var heading := "Choose a reward"
 		if RunState.is_elite_node():
-			heading = "Elite bonus: choose %d rewards:" % _picks_left if _picks_left > 1 else "Elite bonus: choose 1 more:"
+			heading = "Choose %d rewards" % _picks_left if _picks_left > 1 else "Choose 1 more"
 		var rewards := UiKit.group(column, 8, 12)
-		rewards.add_child(UiKit.label(heading, 18))
+		rewards.add_child(_heading(heading))
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 16)
@@ -80,10 +79,15 @@ func _build() -> void:
 			view.pressed.connect(_pick_card.bind(card))
 			slot.add_child(view)
 			var level := RunState.level_after_acquire(card)
-			var note: String = ("From your deck" if RunState.reserve.has(card) else "New") if level == 1 else ("Upgrades all copies to Lv%d" if card.is_castable() else "Upgrades to Lv%d") % level
+			var note: String = ("Your deck" if RunState.reserve.has(card) else "New") if level == 1 else "→ Lv%d" % level
 			var line := HBoxContainer.new()
 			line.add_theme_constant_override("separation", 8)
-			line.add_child(UiKit.label(note, 14, UiKit.SAND))
+			var note_label := UiKit.label(note, 14, UiKit.SAND if level == 1 else UiKit.BETTER)
+			if level > 1 and card.is_castable():
+				note_label.mouse_filter = Control.MOUSE_FILTER_PASS
+				note_label.tooltip_text = "Upgrades all copies"
+			line.add_child(note_label)
+			line.alignment = BoxContainer.ALIGNMENT_CENTER
 			var origin := RunState.offered_origin(card)
 			if origin != CardInstance.Origin.NONE:
 				line.add_child(UiKit.label(String(CardInstance.Origin.keys()[origin]).capitalize(), 14, UiKit.origin_color(origin).lightened(0.35)))
@@ -95,12 +99,10 @@ func _build() -> void:
 	foot.add_theme_constant_override("separation", 20)
 	if RunState.pending_next_act:
 		var next_name := "Eternal" if RunState.act >= RunState.rules.bosses_per_act.size() else RunState.rules.act_names[RunState.act]
-		var banner := UiKit.label("%s is cleared! Next: %s (enemies get stronger, you heal to full)." % [RunState.act_name(), next_name], 18, UiKit.ORANGE)
+		var banner := UiKit.label("%s cleared! You heal to full." % RunState.act_name(), 18, UiKit.ORANGE)
 		if RunState.act == RunState.rules.bosses_per_act.size():
-			banner.text = "You conquered every world! The Eternal waits: endless floors, every 2 weeks a new leaderboard season."
+			banner.text = "Every world conquered! The Eternal: endless floors."
 		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		banner.custom_minimum_size = Vector2(700, 0)
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		foot.add_child(banner)
 		done_text = "Onward to %s" % next_name
@@ -110,6 +112,12 @@ func _build() -> void:
 	column.add_child(foot)
 	if _is_battle and not RunState.last_fight_stats.is_empty():
 		_add_stats_button()
+
+
+func _heading(text: String) -> Label:
+	var label := UiKit.heading(text, 18)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
 
 
 ## The fight stats open over the screen, so the rewards keep their room.
@@ -135,7 +143,8 @@ func _pick_card(card: CardData) -> void:
 
 
 func _pick_relic(relic: RelicData) -> void:
-	_message = UiKit.relic_gain_message(relic, RunState.add_relic(relic))
+	RunState.add_relic(relic)
+	_message = "+ %s" % relic.display_name
 	_relic_done = true
 	RunState.pending_relic_choice = false
 	_build()

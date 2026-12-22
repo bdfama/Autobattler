@@ -39,7 +39,7 @@ func _ready() -> void:
 
 
 func _add_header() -> void:
-	var header := UiKit.run_header(self)
+	UiKit.run_header(self, 186)
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
 	tools.add_child(MusicButton.new())
@@ -47,12 +47,6 @@ func _add_header() -> void:
 	give_up.name = "GiveUp"
 	tools.add_child(give_up)
 	tools.position = Vector2(1280 - 16 - 186, 1)
-	# Keeps the header's own content clear of the two buttons.
-	var room := Control.new()
-	room.custom_minimum_size = Vector2(186, 0)
-	room.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_child(room)
 	add_child(tools)
 
 
@@ -170,8 +164,7 @@ func _portrait(hero: CardInstance) -> Button:
 	b.tooltip_text = "%s, level %d" % [hero.base_name(), hero.level]
 	var art := PieceIcon.picture_texture(hero.data)
 	if art != null and UnitSprite.has_directions(art):
-		if PieceIcon.is_hybrid(hero):
-			art = UnitSprite.hybrid_art(art)
+		art = UnitSprite.look_art(art, hero.level, PieceIcon.is_hybrid(hero))
 		# Head and shoulders out of the full body.
 		var used := art.get_image().get_used_rect()
 		var crop := AtlasTexture.new()
@@ -179,7 +172,7 @@ func _portrait(hero: CardInstance) -> Button:
 		crop.region = Rect2(used.get_center().x - 15, used.position.y, 30, 30)
 		_center_picture(b, crop, Vector2(SLOT, SLOT), 2.0)
 	else:
-		var picture := PieceIcon.make_picture(hero.data, 56, PieceIcon.is_hybrid(hero))
+		var picture := PieceIcon.make_picture(hero.data, 56, PieceIcon.is_hybrid(hero), hero.level)
 		picture.position = Vector2(6, 6)
 		b.add_child(picture)
 	return b

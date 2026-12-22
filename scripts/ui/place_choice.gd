@@ -12,20 +12,7 @@ const ICON_DIR := "res://art/icons/"
 const SHORT_COLOR := Color("ff9a8c")
 const MAX_HEROES := 4
 
-static var _scaled: Dictionary = {}
-
 var _column: VBoxContainer
-
-
-## art/icons/<icon_name>.png blown up with hard pixels, for Button.icon.
-static func scaled_icon(icon_name: String, factor: int = 2) -> Texture2D:
-	var key := "%s@%d" % [icon_name, factor]
-	if not _scaled.has(key):
-		var texture: Texture2D = load(ICON_DIR + icon_name + ".png")
-		var image := texture.get_image()
-		image.resize(image.get_width() * factor, image.get_height() * factor, Image.INTERPOLATE_NEAREST)
-		_scaled[key] = ImageTexture.create_from_image(image)
-	return _scaled[key]
 
 
 static func picture(icon_name: String, side: int) -> TextureRect:
@@ -64,7 +51,7 @@ func setup(icon_name: String, title: String, primary: bool = false, icon_side: i
 	return self
 
 
-## A short line under the name, optionally behind a small icon.
+## A short line under the name, optionally behind a small icon (UiKit.icon).
 func add_line(text: String, icon_name: String = "", color: Color = UiKit.INK) -> PlaceChoice:
 	var label := UiKit.label(text, 17, color)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -74,7 +61,7 @@ func add_line(text: String, icon_name: String = "", color: Color = UiKit.INK) ->
 		_column.add_child(label)
 		return self
 	var row := _row()
-	row.add_child(picture(icon_name, 24))
+	row.add_child(UiKit.icon(icon_name))
 	row.add_child(label)
 	return self
 
@@ -90,7 +77,7 @@ func add_rules(text: String) -> PlaceChoice:
 func add_price(price: int) -> PlaceChoice:
 	var row := _row()
 	row.name = "Price"
-	row.add_child(picture("coin", 32))
+	row.add_child(UiKit.icon("coin"))
 	row.add_child(UiKit.heading(str(price), 20, UiKit.GOLD if RunState.gold >= price else SHORT_COLOR))
 	return self
 
@@ -137,8 +124,7 @@ static func add_heroes(parent: Control, spots: Array, feet_y: float = 602.0) -> 
 		var art: Texture2D = hero.data.unit.art if hero.data.unit != null else null
 		if placed >= mini(MAX_HEROES, spots.size()) or not UnitSprite.has_directions(art):
 			continue
-		if hero.origin == CardInstance.Origin.HYBRID:
-			art = UnitSprite.hybrid_art(art)
+		art = UnitSprite.look_art(art, hero.level, PieceIcon.is_hybrid(hero))
 		var path := art.resource_path.get_base_dir().path_join("%s.png" % spots[placed][1])
 		var texture: Texture2D = load(path) if ResourceLoader.exists(path) else art
 		var image := texture.get_image()

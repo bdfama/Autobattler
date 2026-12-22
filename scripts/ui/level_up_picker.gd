@@ -42,11 +42,8 @@ func _build() -> void:
 	var card: CardInstance = entry["card"]
 	var options: Array[PerkData] = entry["options"]
 	var column := UiKit.centered_column(_root, 18)
-	var heading := UiKit.title("%s reached level %d!" % [card.base_name(), card.level])
+	var heading := UiKit.title("%s: level %d!" % [card.base_name(), card.level])
 	column.add_child(heading)
-	var hint := UiKit.label("Choose what the level-up gives:", 18, UiKit.MUTED)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(hint)
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

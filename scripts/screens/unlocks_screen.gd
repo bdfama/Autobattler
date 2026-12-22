@@ -18,8 +18,8 @@ func _build() -> void:
 	add_child(_root)
 	_content = UiKit.screen_panel(_root, 14)
 	_content.add_child(UiKit.title("Unlock cards"))
-	var gems := UiKit.label("Gems: %d" % SaveManager.gems, 22, UiKit.GOLD)
-	gems.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var gems := UiKit.stat("gem", str(SaveManager.gems), 22, UiKit.GLOW, "Gems, earned in runs")
+	gems.alignment = BoxContainer.ALIGNMENT_CENTER
 	_content.add_child(gems)
 	var locked := CardDB.all_cards().filter(func(c: CardData) -> bool: return not SaveManager.is_card_unlocked(c))
 	var row := GridContainer.new()
@@ -34,8 +34,8 @@ func _build() -> void:
 	for card: CardData in locked:
 		var slot := VBoxContainer.new()
 		slot.add_child(CardView.new().setup(card, 1, false))
-		var unlock := UiKit.button("Unlock (%d gems)" % card.unlock_cost_gems, _unlock.bind(card), 192)
-		unlock.disabled = SaveManager.gems < card.unlock_cost_gems
+		var unlock := UiKit.icon_button("Unlock", "gem", str(card.unlock_cost_gems), UiKit.GLOW, _unlock.bind(card), 192, "",
+			SaveManager.gems >= card.unlock_cost_gems)
 		slot.add_child(unlock)
 		row.add_child(slot)
 	if locked.is_empty():
