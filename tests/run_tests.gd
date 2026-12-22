@@ -103,6 +103,7 @@ func _initialize() -> void:
 	await _test_place_screens()
 	_test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
+	await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	_test_chain_rules()
 	await _test_chain_across_spell()
 	await _test_victory_count()
@@ -110,6 +111,7 @@ func _initialize() -> void:
 	await _test_menu_buttons()
 	_test_run_save()
 	_test_card_locks()
+	_test_shelved_heroes()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -3636,6 +3638,55 @@ func _test_card_locks() -> void:
 	check(not save.is_card_unlocked(locked), "with the flag off the lock holds")
 	save.gems = gems
 	save.ignore_locks = OS.is_debug_build()
+
+
+## Shelved heroes are off everywhere, also with the debug unlock, but still load by id.
+func _test_shelved_heroes() -> void:
+	var db := root.get_node("CardDB")
+	var save := root.get_node("SaveManager")
+	var real: ContentLibrary = db.library
+	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO
+	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved)
+	var active: Array = real.active_cards().filter(is_hero)
+	check(active.size() == 20 and off.size() == 20 and off.all(is_hero), "20 heroes active, 20 shelved")
+	for hero_class: HeroClassData in real.hero_classes.values():
+		check(active.any(func(c: CardData) -> bool: return c.unit.hero_class == hero_class), "an active %s" % hero_class.id)
+	for element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+		check(active.any(func(c: CardData) -> bool: return c.element == element), "an active hero of element %d" % element)
+	var ignored: bool = save.ignore_locks
+	save.ignore_locks = true
+	var clean := func(cards: Array) -> bool: return not cards.any(func(c: CardData) -> bool: return c.shelved)
+	check(clean.call(db.all_cards()) and clean.call(db.unlocked_cards()) and clean.call(db.reward_pool()), "not listed, even in debug")
+	var frostfern: CardData = db.get_card(&"frostfern")
+	check(frostfern != null and frostfern.shelved and frostfern.unit != null, "a shelved hero loads by id")
+	check(clean.call(db.rules.default_deck), "default deck")
+	var run := _fresh_run()
+	for player_class: PlayerClassData in real.classes.values():
+		check(clean.call(player_class.starting_deck), "%s starting deck" % player_class.id)
+		var saved: Variant = save.saved_decks.get(String(player_class.id))
+		var ids := PackedStringArray()
+		for data: CardData in player_class.starting_deck:
+			ids.append(String(data.id))
+		ids[0] = "frostfern"
+		save.saved_decks[String(player_class.id)] = ids
+		check(clean.call(save.get_deck(player_class)), "a saved deck with a shelved hero is not dealt")
+		save.saved_decks.erase(String(player_class.id))
+		for seed_value in 60:
+			run.start_run(player_class, seed_value)
+			var seen: Array = run.deck.map(func(c: CardInstance) -> CardData: return c.data)
+			seen.append_array(run.reserve)
+			seen.append_array(run.random_cards(8))
+			seen.append_array(run.reward_cards(3))
+			var shop: Dictionary = run.shop_offers()
+			check(shop["heroes"].size() == run.rules.shop_heroes, "the shop still has its heroes")
+			seen.append_array(shop["heroes"])
+			check(clean.call(seen), "%s seed %d offers no shelved hero" % [player_class.id, seed_value])
+		if saved != null:
+			save.saved_decks[String(player_class.id)] = saved
+	run.reserve.assign([frostfern]) # A run saved before the hero was shelved.
+	check(clean.call(run.reward_cards(3)), "not rewarded from an old reserve")
+	save.ignore_locks = ignored
+	run.end_run(false)
 
 
 func _test_chain_rules() -> void:

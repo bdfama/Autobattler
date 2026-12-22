@@ -25,6 +25,7 @@
 - Autosave (`RunSave`, `user://run.json`): `main.gd` checkpoints before map, battle, shop, rest, well and reward, so `resume()` restarts that screen with the same rolls. `end_run` clears it (only if `owns_save`).
 - Saved by reflection: every script variable of `RunState` and its objects (`RunSave.SKIP` lists the exceptions). Anything a screen rolls must come from `RunState.rng` or a seed. New value types need a case in `_encode`/`_decode`.
 - Debug builds ignore card locks (`SaveManager.ignore_locks`).
+- Shelved cards (`CardData.shelved`) are out of the game, debug too: take random or listed cards from `CardDB` or `ContentLibrary.active_cards()`; `library.cards` / `get_card` keep them for loading by id.
 - Relics: unlimited, no slots or bag; everything in `relics` is always active. `add_relic()` ignores duplicates. Anvil (rule `anvil`) only boosts Commons (`RelicRules`).
 - Growth (`relic_stacks`, won fights) and Veteran's Scar run in `finish_battle(..., seconds)`; `BattleSim` needs `relic_stacks`, then the `BoardLayout`. `random_relics`: unowned, fitting your heroes (`needs`), drawn by rarity tier.
 - Battlefield of a fight: `board_layout()` (from act and floor, not saved) plus `buff_tiles`; boss n (1-3) fills `tile_offer` with a random tier n tile per zone, the reward screen calls `add_buff_tile()`. `settle_board()` moves heroes off cells that don't exist there; the battle screen calls it first.

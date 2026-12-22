@@ -11,3 +11,4 @@ kind = 0
 element = 5
 cost = 2
 unit = ExtResource("2_unit")
+shelved = true

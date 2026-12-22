@@ -1070,7 +1070,7 @@ func _end_stun(unit: BattleUnit) -> void:
 func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
-	if unit == null or unit.max_mana <= 0 or finished or unit.stun_ticks > 0 or unit.get_status(BattleUnit.Status.SILENCE) > 0:
+	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or unit.get_status(BattleUnit.Status.SILENCE) > 0:
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)
@@ -1089,7 +1089,7 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 
 ## Straight into the bar: never casts in the middle of something else, the next bit of mana does.
 func add_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished or amount <= 0:
+	if unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken"):
 		return
 	unit.mana = clampi(unit.mana + amount, 0, unit.max_mana - 1)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
@@ -1539,7 +1539,7 @@ func _attack_interval(unit: BattleUnit) -> int:
 		ticks = int(round(ticks * (1.0 + rules.spot_mire_percent / 100.0)))
 	if perk_rules != null and perk_rules.standing(unit):
 		ticks = maxi(ticks / 2, 1)
-	return ticks
+	return ticks if fusion_rules == null else fusion_rules.hasted(unit, ticks)
 
 
 func _tick_statuses(unit: BattleUnit) -> void:
@@ -2403,6 +2403,9 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 		amount = relic_rules.heal_amount(self, source, target, amount, _current_element)
 	if target.mod_of("healed") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + target.mod_of("healed") / 100.0))), 0)
+	var swarm := fusion_rules.swarm(target) if fusion_rules != null else {}
+	if not swarm.is_empty():
+		amount *= 2
 	var before := target.hp
 	target.hp = mini(target.hp + amount, target.max_hp)
 	source.stats["healing"] += target.hp - before
@@ -2410,12 +2413,16 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 		_booked(source)["healing"] += target.hp - before
 	_emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
 	var over := maxi(amount - (target.hp - before), 0)
+	if over > 0 and not swarm.is_empty():
+		fusion_rules.overheal_block(self, swarm, target, over)
+		return 0
 	return over if tile_rules == null else tile_rules.overheal(self, target, over)
 
 
 ## Whether healing this unit does anything now.
 func wants_heal(unit: BattleUnit) -> bool:
-	return unit.hp < unit.max_hp or (tile_rules != null and tile_rules.overheals(unit))
+	return unit.hp < unit.max_hp or (tile_rules != null and tile_rules.overheals(unit)) \
+		or (fusion_rules != null and not fusion_rules.swarm(unit).is_empty())
 
 
 func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:

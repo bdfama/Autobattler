@@ -13,7 +13,7 @@ var RR = load("res://scripts/battle/relic_rules.gd")
 func _initialize():
 	lib = load("res://scripts/data/content_library.gd").new(); lib.load_all()
 	for kv in OS.get_environment("SET").split(",", false): lib.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
-	for c in lib.cards.values():
+	for c in lib.active_cards():
 		if c.kind == 0: heroes.append(c)
 		elif c.kind == 5: skills.append(c)
 	heroes.sort_custom(func(a, b): return String(a.id) < String(b.id))

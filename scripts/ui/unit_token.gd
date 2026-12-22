@@ -366,6 +366,11 @@ func set_hp(hp: int, max_hp: int) -> void:
 	_hp_bar.size.x = BAR_WIDTH * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0)
 
 
+## An enemy that fights for you for a while wears your health bar color; off puts it back.
+func set_owned(yours: bool) -> void:
+	_hp_bar.color = Color("7fd69c") if yours or not _enemy else Color("ff6b6b")
+
+
 ## Purple ring under the elite leader that curses you.
 func mark_curser() -> void:
 	_curser = true

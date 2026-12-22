@@ -1436,7 +1436,7 @@ func reward_cards(count: int) -> Array[CardData]:
 	var own := reserve.duplicate()
 	while picked.size() < mini(count, 2) and not own.is_empty():
 		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
-		if not picked.has(card) and can_acquire(card):
+		if not picked.has(card) and not card.shelved and can_acquire(card):
 			picked.append(card)
 	var spells := upgradable_spells()
 	if not spells.is_empty() and picked.size() < count:

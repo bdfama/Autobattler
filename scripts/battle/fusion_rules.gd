@@ -18,7 +18,7 @@ var _seeds: Dictionary = {}
 ## Explosions of dead seeded enemies, resolved on the next tick: {"cell", "seed"}.
 var _blasts: Array[Dictionary] = []
 var _zones: int = 0
-var _sets: Array[FusionSet] = [FusionNature.new()]
+var _sets: Array[FusionSet] = [FusionNature.new(), FusionMech.new()]
 ## The hero that takes redirected damage right now: it stays at 1 HP.
 var _floored: BattleUnit = null
 var _summons: int = 0
@@ -644,14 +644,26 @@ func hurt_summon(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	target.block -= blocked
 	var lost := mini(amount - blocked, target.hp)
 	target.hp -= lost
+	# What heroes still do to a taken-over enemy (Burn, Poison) stays credited to them.
+	var side := target.team
+	if target.flags.has("taken") and (source == null or source.team == BattleSim.Team.PLAYER):
+		target.team = BattleSim.Team.ENEMY
 	sim._record_damage(source, target, blocked + lost, &"physical")
+	target.team = side
 	if cause == "":
 		sim._emit("damage", {"source": source.id, "target": target.id, "amount": lost, "blocked": blocked,
 			"hp": target.hp, "block": target.block, "element": int(source.element), "crit": false, "effect": 0})
 	else:
 		sim._emit("lose_hp", {"target": target.id, "amount": lost, "cause": cause, "hp": target.hp})
 	if not target.is_alive():
-		sim._on_died(target, source)
+		var killer := source
+		if target.flags.has("taken"):
+			# Its death counts as that of an enemy; the owner gets the kill.
+			if source != null and source.team != BattleSim.Team.PLAYER:
+				killer = target.flags["taken"]["unit"]
+				killer.stats["kills"] += 1
+			give_back(sim, target)
+		sim._on_died(target, killer)
 
 
 ## A summoned unit attacks: the hit counts as its owner's fusion skill and leaves no mark.
@@ -659,3 +671,63 @@ func summon_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 	var made: Dictionary = unit.flags["cast"]
 	sim._emit("attack", {"unit": unit.id, "target": foe.id})
 	sim.isolated_hit(made["unit"], foe, unit.attack, int(unit.element), made["magic"], made["source"], true, false)
+
+
+## Hostile Takeover: the enemy counts as a summoned helper, so no hero rules touch it, it is
+## no longer a living enemy (the fight can end) and its attacks are those of the caster.
+func take_over(sim: BattleSim, made: Dictionary, unit: BattleUnit, share: float) -> void:
+	unit.flags["taken"] = made
+	unit.flags["cast"] = made
+	unit.flags["own_attack"] = unit.attack
+	unit.attack = maxi(int(round(unit.attack * share)), 1)
+	unit.summoned = true
+	unit.team = BattleSim.Team.PLAYER
+	unit.mark = CardData.Element.NEUTRAL
+	_forget(sim, unit)
+
+
+func give_back(sim: BattleSim, unit: BattleUnit) -> void:
+	unit.attack = unit.flags["own_attack"]
+	for flag: String in ["taken", "cast", "own_attack"]:
+		unit.flags.erase(flag)
+	unit.summoned = false
+	unit.team = BattleSim.Team.ENEMY
+	_forget(sim, unit)
+
+
+## A unit changed sides: nobody keeps aiming at it, and it chooses anew.
+func _forget(sim: BattleSim, unit: BattleUnit) -> void:
+	unit.target = null
+	for other in sim.units:
+		if other.target == unit:
+			other.target = null
+	if sim.commander.target == unit:
+		sim.commander.target = null
+
+
+## Overheat: attacks come faster.
+func hasted(unit: BattleUnit, ticks: int) -> int:
+	var effect := _of(unit, &"overheat")
+	return ticks if effect.is_empty() else maxi(int(round(ticks / effect["haste"])), 1)
+
+
+## Repair Swarm on a hero (or You) right now, or empty.
+func swarm(unit: BattleUnit) -> Dictionary:
+	if unit.team != BattleSim.Team.PLAYER or unit.summoned or not unit.is_alive():
+		return {}
+	return _any(&"swarm")
+
+
+## What did not fit of a heal during Repair Swarm becomes block.
+func overheal_block(sim: BattleSim, effect: Dictionary, target: BattleUnit, over: int) -> void:
+	target.block += over
+	var owner: BattleUnit = effect["unit"]
+	owner.stats["shield"] += over
+	var previous := sim._source
+	sim._source = effect["cast"]["source"]
+	sim._booked(owner)["shield"] += over
+	sim._source = previous
+	sim._emit("block", {"target": target.id, "amount": over, "block": target.block})
+	if sim.tick >= int(target.flags.get("swarm_step", 0)):
+		target.flags["swarm_step"] = sim.tick + BattleSim.TICKS_PER_SECOND
+		step(sim, effect["cast"], "overheal", [target], [target.cell])
