@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/battle_hymn.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("stat_mod_effect")
+stats = {"attack": 12.0, "magic": 12.0}
+seconds = 6.0
+target = 4
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("stat_mod_effect")
+stats = {"attack": 8.0, "magic": 8.0}
+seconds = 6.0
+target = 4
+when = 1
+
+[resource]
+script = ExtResource("c")
+id = &"battle_hymn"
+display_name = "Battle Hymn"
+element = 5
+rarity = 2
+cost = 1
+art = ExtResource("a")
+flavor_text = "Increases team attack and magic during opening."
+spell_group = 3
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+max_uses = 2
+aim_radius = 3.7

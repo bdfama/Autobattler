@@ -11,9 +11,19 @@ enum Target {
 	SELF, ## The caster. For spells this is you, the player.
 	ALL_ALLIES, ## Every living hero on your side (not the player).
 	WEAKEST_ALLY, ## The hero with the lowest HP.
+	WEAKEST_ENEMY, ## The enemy with the lowest share of its HP left.
+	STRONGEST_ENEMY, ## The enemy with the highest attack.
+	FULLEST_ENEMY, ## The enemy with the most share of its mana bar filled.
+	STRONGEST_ALLY, ## The hero with the highest attack.
+	ALLY, ## The hero nearest the center of the circle.
 }
 
+const ENEMY_TARGETS: Array[Target] = [Target.ENEMY, Target.RANDOM_ENEMY, Target.ALL_ENEMIES,
+	Target.WEAKEST_ENEMY, Target.STRONGEST_ENEMY, Target.FULLEST_ENEMY]
+
 @export var target: Target = Target.ENEMY
+## How many units the single-unit targets pick (ignored by SELF and ALL_*).
+@export var target_count: int = 1
 
 
 ## Runs the effect in a battle. `level` is the bonus level (0 = level 1).
@@ -28,35 +38,79 @@ func describe(_level: int) -> String:
 
 
 func targets_enemies() -> bool:
-	return target == Target.ENEMY or target == Target.RANDOM_ENEMY or target == Target.ALL_ENEMIES
+	return target in ENEMY_TARGETS
+
+
+## describe() on a card; `circle` when this effect only reaches the aimed circle.
+func describe_in(level: int, circle: bool) -> String:
+	var text := describe(level)
+	if not circle or circle_suffix() == "":
+		return text
+	var suffix := target_suffix()
+	if suffix != "":
+		return text.replace(suffix, circle_suffix())
+	# Effects on one enemy have no suffix of their own.
+	return text + circle_suffix() if self is DamageEffect or self is ApplyStatusEffect else text
+
+
+## Who the effect reaches, e.g. "the 3 weakest heroes in the circle".
+func noun(circle: bool) -> String:
+	var n := target_count
+	var inside := " in the circle" if circle else ""
+	var center := " nearest the center" if circle else ""
+	match target:
+		Target.ENEMY:
+			if n > 1:
+				return "%s%d enemies%s" % ["the " if circle else "", n, center]
+			return "the enemy" + center
+		Target.RANDOM_ENEMY:
+			return ("%d random enemies" % n if n > 1 else "a random enemy") + inside
+		Target.ALL_ENEMIES:
+			return "enemies in the circle" if circle else "all enemies"
+		Target.SELF:
+			return "the chosen hero"
+		Target.ALL_ALLIES:
+			return "heroes in the circle" if circle else "all heroes"
+		Target.WEAKEST_ALLY:
+			if n > 1:
+				return "%s %d weakest heroes%s" % ["the" if circle else "your", n, inside]
+			return ("the weakest hero" + inside) if circle else "your weakest hero"
+		Target.WEAKEST_ENEMY:
+			return ("the %d weakest enemies" % n if n > 1 else "the weakest enemy") + inside
+		Target.STRONGEST_ENEMY:
+			return ("the %d strongest enemies" % n if n > 1 else "the strongest enemy") + inside
+		Target.FULLEST_ENEMY:
+			return ("the %d enemies with the most mana" % n if n > 1 else "the enemy with the most mana") + inside
+		Target.STRONGEST_ALLY:
+			if n > 1:
+				return "%s %d strongest heroes%s" % ["the" if circle else "your", n, inside]
+			return ("the strongest hero" + inside) if circle else "your strongest hero"
+		Target.ALLY:
+			if n > 1:
+				return "%s%d heroes%s" % ["the " if circle else "", n, center]
+			return ("the hero" + center) if circle else "one hero"
+	return ""
+
+
+## More than one unit: "get" instead of "gets".
+func is_plural() -> bool:
+	return target == Target.ALL_ENEMIES or target == Target.ALL_ALLIES or (target != Target.SELF and target_count > 1)
 
 
 ## Replaces target_suffix() on aimed cards.
 func circle_suffix() -> String:
-	match target:
-		Target.ENEMY:
-			return " to the enemy nearest the center"
-		Target.RANDOM_ENEMY:
-			return " to a random enemy in the circle"
-		Target.ALL_ENEMIES:
-			return " to enemies in the circle"
-		Target.ALL_ALLIES:
-			return " to heroes in the circle"
-		Target.WEAKEST_ALLY:
-			return " to the weakest hero in the circle"
-		_:
-			return ""
+	return "" if target == Target.SELF else " to " + noun(true)
 
 
 func target_suffix() -> String:
-	match target:
-		Target.RANDOM_ENEMY:
-			return " to a random enemy"
-		Target.ALL_ENEMIES:
-			return " to all enemies"
-		Target.ALL_ALLIES:
-			return " to all heroes"
-		Target.WEAKEST_ALLY:
-			return " to your weakest hero"
-		_:
-			return ""
+	if target == Target.SELF or (target == Target.ENEMY and target_count <= 1):
+		return ""
+	return " to " + noun(false)
+
+
+static func sentence(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
+static func number(value: float) -> String:
+	return str(snappedf(value, 0.1)).trim_suffix(".0")

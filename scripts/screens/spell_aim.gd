@@ -168,7 +168,7 @@ func _drop() -> void:
 		aim = _aim_at(_point)
 		if sim.aim_targets(card, aim).is_empty():
 			cancel()
-			refused.emit("Nobody in the circle: card kept.")
+			refused.emit("Nobody %s: card kept." % _area_words(dropped))
 			return
 	cancel()
 	cast_requested.emit(dropped, focus, aim)
@@ -188,12 +188,21 @@ func hint() -> String:
 	if not card.data.is_aimed():
 		return "%s to cast %s (right click: cancel)." % [verb, title]
 	if _inside.is_empty():
-		return "Nobody in the circle."
+		return "Nobody %s." % _area_words(card)
 	if _inside[0].is_commander:
 		return "%s to cast on You." % verb
 	var many := "enemies" if card.data.aims_at_enemies() else "heroes"
 	var one := "enemy" if card.data.aims_at_enemies() else "hero"
-	return "%s to cast: %d %s in the circle" % [verb, _inside.size(), one if _inside.size() == 1 else many]
+	return "%s to cast: %d %s %s" % [verb, _inside.size(), one if _inside.size() == 1 else many, _area_words(card)]
+
+
+static func _area_words(p_card: CardInstance) -> String:
+	match p_card.data.aim_shape:
+		CardData.AimShape.ROW:
+			return "in the row"
+		CardData.AimShape.COLUMN:
+			return "in the column"
+	return "in the circle"
 
 
 func _process(delta: float) -> void:
@@ -217,16 +226,18 @@ func _update() -> void:
 	if card == null:
 		return
 	if card.data.is_aimed():
+		# Off the field the circle waits in the middle of the side it is meant for.
 		var on_field := _on_field(_point)
 		_inside.clear()
-		if on_field:
-			var aim := _aim_at(_point)
-			_inside = sim.aim_targets(card, aim)
-			_circle.position = BoardView.aim_to_point(aim)
-			_circle.radius = card.data.aim_radius
-			_circle.color = UiKit.element_color(card.data.element)
-			_circle.empty = _inside.is_empty()
-		_circle.visible = on_field
+		var aim := _aim_at(_point) if on_field else side_middle(card.data)
+		_inside = sim.aim_targets(card, aim)
+		_circle.position = BoardView.aim_to_point(aim)
+		_circle.radius = card.data.aim_radius
+		_circle.shape = card.data.aim_shape
+		_circle.aim = aim
+		_circle.color = UiKit.element_color(card.data.element)
+		_circle.empty = _inside.is_empty()
+		_circle.visible = true
 		_mark(_inside)
 	elif _wants_target():
 		var focus := _focus_at(_point)
@@ -255,6 +266,13 @@ func _wants_target() -> bool:
 
 func _on_field(point: Vector2) -> bool:
 	return not covered.call(point) and _board.cell_at(point) != Vector2i(-1, -1)
+
+
+## The aim in the middle of the enemy half or your own.
+static func side_middle(data: CardData) -> Vector2:
+	var first := 0 if data.aims_at_enemies() else BattleSim.PLAYER_FIRST_ROW
+	var last := BattleSim.PLAYER_FIRST_ROW - 1 if data.aims_at_enemies() else BattleSim.BOARD_HEIGHT - 1
+	return Vector2((BattleSim.BOARD_WIDTH - 1) / 2.0, (first + last) / 2.0)
 
 
 func _aim_at(point: Vector2) -> Vector2:

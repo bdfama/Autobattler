@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/abyssal_drown.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 8
+per_level = 3
+target = 2
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("stat_mod_effect")
+stats = {"speed": -30.0}
+seconds = 4.0
+target = 2
+
+[sub_resource type="Resource" id="E2"]
+script = ExtResource("apply_status_effect")
+status = 6
+stacks = 2
+per_level = 1
+target = 2
+
+[sub_resource type="Resource" id="E3"]
+script = ExtResource("apply_status_effect")
+status = 1
+stacks = 4
+per_level = 1
+target = 2
+
+[resource]
+script = ExtResource("c")
+id = &"abyssal_drown"
+display_name = "Abyssal Drown"
+element = 1
+rarity = 4
+cost = 2
+art = ExtResource("a")
+flavor_text = "Heavy slow, Silence, and Water/Shadow DoT."
+spell_group = 4
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("E2"), SubResource("E3")])
+max_uses = 2
+aim_radius = 1.6

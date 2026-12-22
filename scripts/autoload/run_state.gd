@@ -1270,23 +1270,71 @@ func remove_card(card: CardInstance) -> void:
 	changed.emit()
 
 
-## Random unlocked cards. With 40 heroes in the pool a hero is a fixed share of the offers,
-## and often one you already have, so levelling up stays possible.
+## Random unlocked cards. Heroes, combat cards (spells and player cards) and gear each get a
+## fixed share of the offers, so a big group does not drown the others. Heroes and combat
+## cards are often ones you already have, so levelling up stays possible.
 func random_cards(count: int) -> Array[CardData]:
 	var pool := CardDB.reward_pool().filter(can_acquire)
 	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
+	var known_spell := func(c: CardData) -> bool: return find_instance(c) != null
 	var picked: Array[CardData] = []
 	while picked.size() < count and not pool.is_empty():
 		var hero := rng.randf() < rules.hero_offer_share
 		var group := pool.filter(func(c: CardData) -> bool: return (c.kind == CardData.Kind.HERO) == hero)
 		if hero and rng.randf() < rules.known_hero_share and group.any(known):
 			group = group.filter(known)
+		var combat := false
+		if not hero:
+			combat = rng.randf() < rules.spell_offer_share
+			var part := group.filter(func(c: CardData) -> bool: return c.is_castable() == combat)
+			if part.is_empty():
+				combat = not combat
+			else:
+				group = part
 		if group.is_empty():
 			group = pool
-		var card: CardData = group[rng.randi_range(0, group.size() - 1)]
+			combat = group[0].is_castable() and group.all(func(c: CardData) -> bool: return c.is_castable())
+		var card: CardData
+		if not combat:
+			card = group[rng.randi_range(0, group.size() - 1)]
+		elif rng.randf() < rules.known_spell_share and group.any(known_spell):
+			var owned := group.filter(known_spell)
+			card = owned[rng.randi_range(0, owned.size() - 1)]
+		else:
+			card = _draw_by_rarity(group)
 		pool.erase(card)
 		picked.append(card)
 	return picked
+
+
+## Common and Uncommon are one rarity tier.
+func _rarity_tier(rarity: CardData.Rarity) -> CardData.Rarity:
+	return CardData.Rarity.COMMON if rarity == CardData.Rarity.UNCOMMON else rarity
+
+
+## Draws one of the tiers present, by the given chance per tier.
+func _draw_tier(tiers: Array, weights: Dictionary) -> int:
+	var total := 0.0
+	for tier: int in tiers:
+		total += float(weights.get(tier, 0))
+	var roll := rng.randf() * total
+	for tier: int in tiers:
+		roll -= float(weights.get(tier, 0))
+		if roll < 0.0:
+			return tier
+	return tiers.back()
+
+
+## A card from a non-empty list: its rarity tier first, then a card inside it.
+func _draw_by_rarity(cards: Array) -> CardData:
+	var tiers := {} ## tier rarity -> Array of CardData
+	for card: CardData in cards:
+		var tier := _rarity_tier(card.rarity)
+		if not tiers.has(tier):
+			tiers[tier] = []
+		tiers[tier].append(card)
+	var pool: Array = tiers[_draw_tier(tiers.keys(), rules.card_rarity_weights)]
+	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
 ## Rewards after a win: two from your own deck (the reserve), one spell upgrade, and the
@@ -1318,23 +1366,13 @@ func random_relics(count: int) -> Array[RelicData]:
 	for relic in CardDB.all_relics():
 		if relics.has(relic) or relic_bag.has(relic) or not _relic_useful(relic, owned_heroes):
 			continue
-		# Common and Uncommon are one tier.
-		var tier := CardData.Rarity.COMMON if relic.rarity == CardData.Rarity.UNCOMMON else relic.rarity
+		var tier := _rarity_tier(relic.rarity)
 		if not tiers.has(tier):
 			tiers[tier] = []
 		tiers[tier].append(relic)
 	var picked: Array[RelicData] = []
 	while picked.size() < count and not tiers.is_empty():
-		var total := 0.0
-		for tier: int in tiers:
-			total += float(rules.relic_rarity_weights.get(tier, 0))
-		var roll := rng.randf() * total
-		var chosen: int = tiers.keys().back()
-		for tier: int in tiers:
-			roll -= float(rules.relic_rarity_weights.get(tier, 0))
-			if roll < 0.0:
-				chosen = tier
-				break
+		var chosen := _draw_tier(tiers.keys(), rules.relic_rarity_weights)
 		var pool: Array = tiers[chosen]
 		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 		if pool.is_empty():
