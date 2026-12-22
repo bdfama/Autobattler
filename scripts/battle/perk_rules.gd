@@ -3,16 +3,16 @@ extends RefCounted
 ## Level-up perks with a fight rule (PerkData.rule), one per sim; null without them.
 ## BattleUnit.perk_rules holds rule -> perk name. Holds no sim reference.
 
-const ECHO_EVERY := 3
+const ECHO_EVERY := 2
 const STAND_SECONDS := 3
-const EXECUTE_BELOW := 12
+const EXECUTE_BELOW := 16
 const RICOCHET_SHARE := 0.5
-const GIANT_SHARE := 0.01
+const GIANT_SHARE := 0.015
 const BURN_PER_SECOND := 0.03
 const FIRST_STUN_SECONDS := 2
-const PHASE_SECONDS := 5
-const THIEF_MANA := 10
-const CORE_SHARE := 0.3
+const PHASE_SECONDS := 9
+const THIEF_MANA := 6
+const CORE_SHARE := 0.7
 
 ## Heroes that fight on (Last Stand).
 var _standing: Array[BattleUnit] = []
@@ -228,7 +228,7 @@ func on_cast_start(unit: BattleUnit) -> void:
 	_reaped.erase(unit)
 
 
-## Echo: every 3rd skill once more. The repeat itself does not count.
+## Echo: every ECHO_EVERY-th skill once more. The repeat itself does not count.
 func after_cast(sim: BattleSim, unit: BattleUnit, echo: Dictionary, skill: int) -> void:
 	if not echo.is_empty() or not _has(unit, &"echo") or sim.finished or not unit.is_alive():
 		return

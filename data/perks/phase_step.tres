@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"phase_step"
 display_name = "Phase Step"
-description = "Every 5s it dodges 1 hit and steps behind the attacker."
+description = "Every 9s it dodges 1 hit and steps behind the attacker."
 for_items = false
 stackable = false
 rule = &"phase_step"

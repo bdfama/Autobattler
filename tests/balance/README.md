@@ -27,3 +27,9 @@
   Lone Wolf raised with it. 200 runs per build (seeds 1-100 and `SEED=5000`): mage 75 -> 47%, warrior 69 -> 39% with heroes; alone mage 15%,
   warrior 25%. `SEED` shifts the seeds, so a tuned set can be checked on runs it was not tuned on. With the evened-out
   tiles: mage 46%, warrior 38%.
+- `N=500 PART=0 PARTS=4 godot --headless --path . -s tests/balance/fusion.gd` (four parts in parallel, ~2 min): what each fusion
+  skill (in the cycle of a merged hero, against the same hero without it) and each rule perk adds. `ONLY=id,id` for some.
+  2026-12-22 after evening out: skills +0.025 (Void Twin) to +0.058 (Thornline), median +0.040; perks median +0.022, at most
+  +0.035; Reaper +0.004 and Guardian +0.000 have no number to tune (Guardian fires in 4% of fights).
+- 2026-12-22, merge skills, 400 runs per build (seeds from 0, 5000, 10000, 15000), before the change -> after evening out:
+  mage 44 -> 54%, warrior 35 -> 41%. Mage is above the target; fusion skills and rule perks both add to it.

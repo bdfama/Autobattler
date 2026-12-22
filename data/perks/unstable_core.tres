@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"unstable_core"
 display_name = "Unstable Core"
-description = "Explodes on death for 30% of its max HP on adjacent enemies."
+description = "Explodes on death for 70% of its max HP on adjacent enemies."
 for_items = false
 stackable = false
 rule = &"unstable_core"

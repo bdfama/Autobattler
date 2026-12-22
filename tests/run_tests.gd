@@ -79,6 +79,8 @@ func _initialize() -> void:
 	await _test_relic_screen()
 	await _test_run_header()
 	_test_merge_popup()
+	await _test_merge_choice()
+	_test_fusion_fx()
 	await _test_merge_morph()
 	_test_effect_icons()
 	_test_rarity_marks()
@@ -2318,34 +2320,13 @@ func _test_merge_popup() -> void:
 		var gained: Array = popup.gains(keep, other)
 		check(rows["heart"]["old"] == str(before.max_hp) and rows["sword"]["old"] == str(before.attack), "old stats are those of the hero panel")
 		check(rows["level"]["new"] == str(preview.level) and rows["slot"]["new"] == str(preview.item_slots()), "level and slots from the preview")
-		var changes: Array = popup.skill_changes(keep, other)
-		var slots := {keep: 0, other: 0}
-		for change: Dictionary in changes:
-			var from: CardInstance = change["from"]
-			var of_part := from == other
-			var i: int = slots[from]
-			slots[from] += 1
-			if change["state"] == "lost":
-				check(of_part and i >= HeroSkill.PART_PICKS and change["new"].is_empty(), "only the other's skills beyond the chosen one are lost")
-				continue
-			var unit := from.data.unit
-			var now: int = preview.active_skills(of_part)[i]
-			check(change["new"][0]["text"] == "%s\n%s" % [unit.skill_names[now], HeroSkill.describe(unit, now, preview.level, unit.skill_power_at(preview.level))],
-				"slot %d of %s is slot %d of the result" % [i, unit.id, i])
-			if change["state"] == "change":
-				var was: int = from.active_skills(false)[i]
-				check(change["old"][0]["text"] == "%s\n%s" % [unit.skill_names[was], HeroSkill.describe(unit, was, from.level, unit.skill_power_at(from.level))], "the old skill of the same slot")
-		check(slots[keep] == (0 if preview.level == keep.level else 3) and slots[other] == 3, "each slot that changes shows once at %s" % [levels])
-		check(changes.filter(func(c: Dictionary) -> bool: return c["state"] == "lost").size() == HeroSkill.PICKS - HeroSkill.PART_PICKS,
-			"the other hero keeps one skill")
-		check(changes.all(func(c: Dictionary) -> bool: return c["state"] == "lost" or (c["state"] == "new") == (c["from"] == other and other.level == preview.level)), "only skills that come along as they are count as new")
 		for id: String in ["level", "heart", "sword", "magic", "skill", "slot"]:
 			check(rows.has(id) and not rows[id]["minor"], "%s always has a row" % id)
 		var kinds: Array = lost.map(func(i: Dictionary) -> String: return i["kind"])
 		check(kinds.has("hero") and kinds.has("board"), "the other hero and its place are lost")
 		check(kinds.has("slots") == (preview.item_slots() < keep.item_slots() + other.item_slots()), "team slots at level %s" % [levels])
 		check(gained.any(func(i: Dictionary) -> bool: return i["kind"] == "perk"), "the other's perks come along")
-		check(gained.any(func(i: Dictionary) -> bool: return i["kind"] == "pick") == (preview.level > maxi(levels[0], levels[1])), "a perk pick only with a new level")
+		check(not gained.any(func(i: Dictionary) -> bool: return i["kind"] == "pick"), "no perk pick next to a fusion skill")
 		if levels == [2, 2]:
 			run.merge_heroes(keep, other)
 			run.pending_level_ups.clear()
@@ -2388,6 +2369,70 @@ func _test_merge_popup() -> void:
 	check(view.get("keep") == b and view.get("other") == a, "the clicked hero stays")
 	view.free()
 	run.deck.clear()
+
+
+func _test_merge_choice() -> void:
+	var popup_script: GDScript = load("res://scripts/ui/merge_popup.gd")
+	var team_script: GDScript = load("res://scripts/ui/team_panel.gd")
+	var run := _fresh_run()
+	run.you = _you([])
+	# A fusion skill and three choices, five choices at level 3, and a hero without one.
+	for case: Array in [["mosswarden", "aegis_01", 1], ["raincaller", "hydra_drive", 2], ["frostfern", "voltstrider", 3]]:
+		var keep := CardInstance.new(card(case[0]), case[2])
+		keep.origin = CardInstance.Origin.NATURE
+		var other := CardInstance.new(card(case[1]), case[2])
+		other.origin = CardInstance.Origin.MECH
+		run.deck.assign([keep, other])
+		var fusion: FusionSkillData = root.get_node("CardDB").fusion_of(keep.data.unit)
+		var team: Control = team_script.new()
+		root.add_child(team)
+		team.request_merge(keep, other)
+		var popup: Control = team.get_children().filter(func(c: Node) -> bool: return c.get_script() == popup_script)[0]
+		for frame in 3:
+			await process_frame
+		var panel: Control = popup.find_children("*", "PanelContainer", true, false)[0]
+		check(panel.size.x <= popup_script.MAX_WIDTH and panel.size.y <= 720.0 and absf(panel.get_global_rect().get_center().x - 640.0) < 2.0,
+			"%s: the popup is narrow and centered (%s)" % [case[0], panel.size])
+		check((popup.find_child("Fusion", true, false) != null) == (fusion != null), "%s: the new skill only when there is one" % case[0])
+		var level: int = run.merge_preview(keep, other).level
+		var options: Array = popup.find_children("Option*", "Button", true, false)
+		check(options.size() == HeroSkill.choices(level).size(), "%s: every skill of level %d can be chosen" % [case[0], level])
+		check(options.filter(func(b: Button) -> bool: return b.get_meta(&"picked")).size() == 1, "one is preselected")
+		var wanted: int = HeroSkill.choices(level)[-1]
+		(popup.find_child("Option%d" % wanted, true, false) as Button).pressed.emit()
+		(popup.find_child("Confirm", true, false) as Button).pressed.emit()
+		check(keep.part == other.data and keep.active_skills(true) == [wanted], "%s: the chosen skill reaches the hero" % case[0])
+		run.pending_level_ups.clear()
+		for child in team.get_children():
+			if child.get_script().resource_path.ends_with("level_up_picker.gd"):
+				child.free()
+		team.free()
+		run.deck.clear()
+
+
+func _test_fusion_fx() -> void:
+	var board: Control = load("res://scripts/ui/board_view.gd").new()
+	var fx: Node = load("res://scripts/ui/fusion_fx.gd").new().setup(board, {})
+	root.add_child(board)
+	root.add_child(fx)
+	for id: String in ["briarwyn", "emberroot", "solpetal", "mosswarden", "wildspark", "raincaller", "aegis_01", "pyroclast", "nullwing"]:
+		fx.handle({"type": "fusion", "unit": "u", "id": id, "name": id, "element": CardData.Element.FIRE,
+			"part_element": CardData.Element.WATER, "targets": ["u"], "cells": [Vector2i(1, 2), Vector2i(2, 2)], "seconds": 4.0})
+	for kind: String in ["thorns", "fire", "rain"]:
+		fx.handle({"type": "zone", "id": kind, "kind": kind, "cells": [Vector2i(1, 2)], "seconds": 4.0, "team": 0})
+	fx.handle({"type": "perk", "unit": "u", "rule": "echo"})
+	fx.advance(10.0)
+	check(fx.busy(), "zones and lasting fusion skills stay until the sim ends them")
+	for kind: String in ["thorns", "fire", "rain"]:
+		fx.handle({"type": "zone_end", "id": kind})
+	for id: String in ["briarwyn", "emberroot", "solpetal", "mosswarden", "wildspark", "raincaller", "aegis_01", "pyroclast", "nullwing"]:
+		fx.handle({"type": "fusion_end", "unit": "u", "id": id})
+	check(not fx.busy(), "and then nothing is left")
+	fx.handle({"type": "perk", "unit": "u", "rule": "reaper"})
+	fx.clear()
+	check(not fx.busy(), "a cleared fight leaves nothing")
+	fx.free()
+	board.free()
 
 
 func _test_effect_icons() -> void:

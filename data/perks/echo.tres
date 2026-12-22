@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"echo"
 display_name = "Echo"
-description = "Every 3rd skill is repeated for free."
+description = "Every 2nd skill is repeated for free."
 for_items = false
 stackable = false
 rule = &"echo"

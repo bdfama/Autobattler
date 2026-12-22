@@ -1,7 +1,7 @@
 class_name SkillPicker
 extends Control
 ## Popup with every skill a hero can use at its level. From level 3 it picks 3 of 5; a merged
-## hero picks 3 for each half.
+## hero also picks 1 of the other half and shows its fusion skill on top.
 
 signal changed
 
@@ -29,17 +29,21 @@ func _build() -> void:
 	var heading := UiKit.heading("%s Lv%d" % [hero.data.display_name, hero.level], 26)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
-	var choosing := HeroSkill.choices(hero.level).size() > HeroSkill.PICKS
-	if choosing and not _read_only:
-		column.add_child(_line("Pick 3", UiKit.MUTED))
+	var merged := hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null
 	heading.mouse_filter = Control.MOUSE_FILTER_PASS
 	heading.tooltip_text = "Every full mana bar casts the next skill. From level 3 you choose 3 of 5."
+	var fusion := SkillInfo.of_fusion(hero)
+	if not fusion.is_empty():
+		var box := SkillInfo.fusion_box(fusion, 660.0)
+		box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.tooltip_text = "Cast first in every fight."
+		column.add_child(box)
 	var halves := HBoxContainer.new()
 	halves.add_theme_constant_override("separation", 14)
 	column.add_child(halves)
-	halves.add_child(_half(false, choosing))
-	if hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null:
-		halves.add_child(_half(true, choosing))
+	halves.add_child(_half(false))
+	if merged:
+		halves.add_child(_half(true))
 	if hero.level < CardDB.rules.max_level:
 		var next := HBoxContainer.new()
 		next.name = "Next"
@@ -56,7 +60,9 @@ func _build() -> void:
 	column.add_child(close)
 
 
-func _half(of_part: bool, choosing: bool) -> Control:
+func _half(of_part: bool) -> Control:
+	var picks := HeroSkill.PART_PICKS if of_part else HeroSkill.PICKS
+	var choosing := HeroSkill.choices(hero.level).size() > picks
 	var unit := hero.part.unit if of_part else hero.data.unit
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 5)
@@ -64,6 +70,8 @@ func _half(of_part: bool, choosing: bool) -> Control:
 	title.add_theme_constant_override("separation", 6)
 	title.add_child(HeroPanel.element_icon(unit.element, 20))
 	title.add_child(UiKit.heading(unit.display_name, 18, RulesText.ELEMENT_TEXT[unit.element]))
+	if choosing and not _read_only:
+		title.add_child(UiKit.label("Pick %d" % picks, 15, UiKit.MUTED))
 	column.add_child(title)
 	var active := hero.active_skills(of_part)
 	var width := 590.0 if hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null else 660.0
@@ -102,14 +110,6 @@ func _pick(index: int, of_part: bool) -> void:
 	hero.pick_skill(index, of_part)
 	changed.emit()
 	_build.call_deferred()
-
-
-func _line(text: String, color: Color) -> Label:
-	var label := UiKit.label(text, 14, color)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(500, 0)
-	return label
 
 
 func _input(event: InputEvent) -> void:

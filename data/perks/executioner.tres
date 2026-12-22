@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"executioner"
 display_name = "Executioner"
-description = "Enemies it hits that end under 12% HP die. No bosses."
+description = "Enemies it hits that end under 16% HP die. No bosses."
 for_items = false
 stackable = false
 rule = &"executioner"

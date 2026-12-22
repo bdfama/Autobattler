@@ -331,9 +331,9 @@ func request_merge(target: CardInstance, moved: CardInstance, on_swap: Callable 
 	(popup_host if popup_host != null else self).add_child(popup)
 
 
-func _merge(keep: CardInstance, other: CardInstance) -> void:
+func _merge(keep: CardInstance, other: CardInstance, part_pick: int = -1) -> void:
 	var heroes := _is_hero(keep)
-	var message := RunState.merge_heroes(keep, other) if heroes else RunState.fuse_skills(keep, other)
+	var message := RunState.merge_heroes(keep, other, part_pick) if heroes else RunState.fuse_skills(keep, other)
 	if heroes:
 		selected = keep
 	refresh()

@@ -22,6 +22,7 @@ func run() -> void:
 	_test_siege()
 	_test_void_twin()
 	_test_perks()
+	_test_minimalist()
 	_test_determinism()
 
 
@@ -168,7 +169,7 @@ func _test_second_dawn() -> void:
 	sim.lose_hp(hero, 99999, "Burn")
 	sim.lose_hp(sim.commander, 5, "Burn")
 	t.check(hero.hp == 1 and sim.commander.hp == HIGH_HP - 5, "heroes stay at 1 HP, You not")
-	_steps(sim, 3.0)
+	_steps(sim, 4.0)
 	t.check(hero.hp > 1, "everyone is healed at the end")
 	sim.lose_hp(hero, 99999, "Burn")
 	t.check(not hero.is_alive(), "afterwards they can die again")
@@ -199,7 +200,7 @@ func _test_living_fortress() -> void:
 	t.check(plain < 20 and plain > 0, "it takes less damage: %d" % plain)
 	for foe in foes:
 		foe.stun_ticks = HIGH_HP
-	_steps(sim, 3.0)
+	_steps(sim, 4.0)
 	t.check(other.hp > 1, "half of the damage heals the team")
 
 
@@ -239,8 +240,8 @@ func _test_monsoon() -> void:
 	sim.set_mark(foe, CardData.Element.WATER)
 	sim._skill_reacted = false
 	sim.mark_enemy(sim.units[0], foe, CardData.Element.FIRE)
-	t.check(_of(sim.take_events(), "reaction").size() == 1, "at most one reaction per 1.5 s")
-	sim.tick += 15
+	t.check(_of(sim.take_events(), "reaction").size() == 1, "at most one reaction per 3 s")
+	sim.tick += 30
 	sim.set_mark(foe, CardData.Element.WATER)
 	sim._skill_reacted = false
 	sim.mark_enemy(sim.units[0], foe, CardData.Element.FIRE)
@@ -252,12 +253,12 @@ func _test_bastion() -> void:
 	var foe := _foes(sim)[0]
 	var hero := sim.units[1]
 	_cast(sim)
-	for i in 6:
+	for i in 5:
 		sim.deal_damage(foe, hero, 5)
-	t.check(hero.hp == hero.max_hp, "6 hits do nothing")
+	t.check(hero.hp == hero.max_hp, "5 hits do nothing")
 	t.check(_of(sim.take_events(), "fusion_end").size() == 1, "then the wall is gone")
 	sim.deal_damage(foe, hero, 5)
-	t.check(hero.hp < hero.max_hp, "the 7th hits")
+	t.check(hero.hp < hero.max_hp, "the 6th hits")
 	_cast(sim)
 	_steps(sim, 8.0)
 	var before := hero.hp
@@ -296,9 +297,9 @@ func _test_void_twin() -> void:
 	sim._attack(unit, foe)
 	var twin_hits := _of(sim.take_events(), "damage").map(func(e: Dictionary) -> int: return e["element"])
 	t.check(twin_hits.count(CardData.Element.SHADOW) >= 2 and twin_hits.has(CardData.Element.WATER), "and attacks, with both elements")
-	_steps(sim, 6.0)
+	_steps(sim, 14.0)
 	sim.cast_all(unit)
-	t.check(_of(sim.take_events(), "skill").size() <= 1, "gone after 6 s")
+	t.check(_of(sim.take_events(), "skill").size() <= 1, "gone after 14 s")
 
 
 func _perk_fight(perk: String, ids: Array = ["briarwyn"], encounter: String = "imp_legion") -> BattleSim:
@@ -320,7 +321,7 @@ func _test_perks() -> void:
 		sim.cast_all(unit)
 	var events := sim.take_events()
 	skills = _of(events, "skill").size()
-	t.check(skills == 8 and _of(events, "perk").size() == 2, "every 3rd skill is repeated: %d" % skills)
+	t.check(skills == 9 and _of(events, "perk").size() == 3, "every 2nd skill is repeated: %d" % skills)
 	# Last Stand
 	sim = _perk_fight("last_stand", ["briarwyn", "hydra_drive"])
 	unit = sim.units[0]
@@ -335,9 +336,9 @@ func _test_perks() -> void:
 	# Executioner
 	sim = _perk_fight("executioner")
 	var foe := _foes(sim)[0]
-	foe.hp = foe.max_hp * 12 / 100 + 1
+	foe.hp = foe.max_hp * 16 / 100 + 1
 	sim.deal_damage(sim.units[0], foe, 2)
-	t.check(not foe.is_alive(), "under 12% it dies")
+	t.check(not foe.is_alive(), "under 16% it dies")
 	var boss := _foes(sim)[0]
 	boss.is_boss = true
 	boss.hp = 100
@@ -372,8 +373,8 @@ func _test_perks() -> void:
 	var before := foe.hp
 	sim._attack(sim.units[0], foe)
 	events = sim.take_events()
-	t.check(_of(events, "lose_hp").size() == 1 and _of(events, "lose_hp")[0]["amount"] == HIGH_HP / 100 and foe.hp < before,
-		"1% of max HP on a boss")
+	t.check(_of(events, "lose_hp").size() == 1 and _of(events, "lose_hp")[0]["amount"] == HIGH_HP * 15 / 1000 and foe.hp < before,
+		"1.5% of max HP on a boss")
 	# Slow Burn
 	sim = _perk_fight("slow_burn")
 	foe = _foes(sim)[0]
@@ -397,11 +398,11 @@ func _test_perks() -> void:
 	sim._attack(foe, unit)
 	t.check(unit.hp == unit.max_hp and sim.cells_apart(unit.cell, foe.cell) == 1, "dodges and steps behind")
 	sim.deal_damage(foe, unit, 5)
-	t.check(unit.hp < unit.max_hp, "not again within 5 s")
-	sim.tick += 50
+	t.check(unit.hp < unit.max_hp, "not again within 9 s")
+	sim.tick += 90
 	before = unit.hp
 	sim.deal_damage(foe, unit, 5)
-	t.check(unit.hp == before, "again after 5 s")
+	t.check(unit.hp == before, "again after 9 s")
 	# Guardian
 	sim = _perk_fight("guardian", ["briarwyn", "hydra_drive"])
 	unit = sim.units[0]
@@ -421,7 +422,7 @@ func _test_perks() -> void:
 	foe.mana = 30
 	unit.mana = 0
 	sim._attack(unit, foe)
-	t.check(foe.mana == 20 and unit.mana == 10 + t.lib.rules.mana_per_attack, "steals mana: %d, %d" % [foe.mana, unit.mana])
+	t.check(foe.mana == 24 and unit.mana == 6 + t.lib.rules.mana_per_attack, "steals mana: %d, %d" % [foe.mana, unit.mana])
 	# Unstable Core
 	sim = _perk_fight("unstable_core", ["briarwyn", "hydra_drive"])
 	unit = sim.units[0]
@@ -431,6 +432,18 @@ func _test_perks() -> void:
 	sim.lose_hp(unit, 99999, "Burn")
 	_steps(sim, 0.1)
 	t.check(_lost(foes[0]) > 0 and _lost(foes[1]) == 0, "explodes on adjacent enemies")
+
+
+## Minimalist Core keeps a merged hero's own first skill, not the fusion skill.
+func _test_minimalist() -> void:
+	var hero := CardInstance.new(t.card("briarwyn"), 2)
+	hero.part = t.card("hydra_drive")
+	hero.origin = CardInstance.Origin.HYBRID
+	var relics: Array[RelicData] = [t.lib.relics[&"minimalist_core"]]
+	var sim: BattleSim = t._sim([{"card": hero, "cell": Vector2i(3, 7)}], "imp_legion", 1, relics)
+	var skills := sim.units[0].hero_skills
+	t.check(skills.size() == 1 and not skills[0].has("fusion") and not skills[0]["part"]
+		and skills[0]["index"] == hero.active_skills(false)[0], "Minimalist Core keeps the own first skill")
 
 
 ## Whole fights with fusion heroes and every rule perk: same seed, same fight.
