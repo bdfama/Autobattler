@@ -1458,7 +1458,8 @@ func _end_battle(event: Dictionary) -> void:
 		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
 			enemy_elements.append(unit.element)
 	var panel := VictoryPanel.new().setup(won, event["seconds"], RunState.roll_battle_gold() if won else 0, team,
-		sim.source_stats(), enemy_elements, CardDB.library, _chain.best(), RunState.current_encounter().kind)
+		sim.source_stats(), enemy_elements, CardDB.library, _chain.best(), RunState.current_encounter().kind,
+		RunState.interest())
 	panel.name = "VictoryPanel"
 	panel.confirmed.connect(func() -> void:
 		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
