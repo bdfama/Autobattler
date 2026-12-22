@@ -19,7 +19,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Measure with `tests/balance/` (see its README).
 
 ## Spells
-- `data/cards/spells/` = 9 older spells, `data/cards/spells/set/` = the 100 of the Nature + Mech set, icons in `art/cards/spells/` (64x61).
+- `data/cards/spells/` = 9 older spells, `data/cards/spells/set/` = the 100 of the Nature + Mech set, icons in `art/cards/spells/` (about 190x130, the 74:51 shape of the art window).
 - The card text is generated from the effects; `flavor_text` is Davy's sentence (hover text). `spell_group` gives the bonuses of levels 2-4.
 - Common / Rare cost 1 energy (3 / 2 uses), Epic 2, Legendary 3 (2 uses). `aim_shape` circle, row or column; radius: one unit 0.8,
   3x3 1.6, "all" 3.7 (a whole side when aimed at its middle), row or column 0.9 = two lines.
