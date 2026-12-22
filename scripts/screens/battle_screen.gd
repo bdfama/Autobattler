@@ -259,6 +259,7 @@ func _set_prep_step(step: Phase) -> void:
 		return
 	_put_everything_down()
 	phase = step
+	_board.show_spots = step == Phase.DEPLOY
 	_team.set_step(TeamPanel.Tab.HEROES if step == Phase.DEPLOY else TeamPanel.Tab.GEAR)
 	_show_prep_board()
 	_update_step()
@@ -514,7 +515,7 @@ func _update_hint() -> void:
 	elif _hero_cost(_team.held) > energy:
 		_hint.text = "%d energy needed." % _hero_cost(_team.held)
 	else:
-		_hint.text = "Click a cell, or a hero to merge."
+		_hint.text = "Click a dot, or a hero to merge."
 
 
 func _update_energy_label() -> void:
@@ -551,11 +552,42 @@ func _on_held_changed(piece: CardInstance) -> void:
 				var cell := Vector2i(x, y)
 				if not _can_drop(cell, {"card": piece}):
 					continue
-				if not _is_merge_drop(cell, piece) or RunState.can_merge_heroes(RunState.board[cell], piece):
+				# Free cells for a hero only get a dot, see _update_spots().
+				if RunState.can_merge_heroes(RunState.board[cell], piece) if _is_merge_drop(cell, piece) else piece.data.is_gear():
 					valid.append(cell)
 	_you_bar.set_highlight(piece != null and piece.data.is_gear())
 	_board.highlight_cells(valid)
 	_update_hint()
+
+
+## Drop data of the hero that is being held or dragged, or {}.
+func _carried_hero() -> Dictionary:
+	var data: Variant = {"card": _team.held} if _team.held != null else get_viewport().gui_get_drag_data()
+	if not data is Dictionary:
+		return {}
+	var card: CardInstance = data.get("card")
+	return data if data.has("hero_cell") or (card != null and card.data != null and card.data.kind == CardData.Kind.HERO) else {}
+
+
+## Dots on the free cells during the heroes step and while a hero is carried; the cell the
+## hero would land on when let go at `point` lights up.
+func _update_spots(carried: Dictionary, point: Vector2) -> void:
+	_board.show_spots = phase == Phase.DEPLOY or not carried.is_empty()
+	_board.landing = _landing_cell(carried, point)
+
+
+func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
+	var none := Vector2i(-1, -1)
+	if carried.is_empty() or _ui_covers(point):
+		return none
+	var token := _board.token_at(point)
+	var cell := _board.cell_at(point) if token == null else _board.drop_target(token.cell, point, carried)
+	if cell == none or not _can_drop(cell, carried):
+		return none
+	var card: CardInstance = carried.get("card")
+	if card != null and _is_merge_drop(cell, card) and not RunState.can_merge_heroes(RunState.board[cell], card):
+		return none
+	return cell
 
 
 func _input(event: InputEvent) -> void:
@@ -655,6 +687,7 @@ func _start_fight() -> void:
 	_deselect()
 	phase = Phase.FIGHT
 	_board.show_spots = false
+	_board.landing = Vector2i(-1, -1)
 	RunState.lock_gear()
 	_team.set_fight_mode()
 	_update_step()
@@ -724,6 +757,8 @@ func _trigger_if_curse(card: CardInstance) -> void:
 
 
 func _process(delta: float) -> void:
+	if preparing():
+		_update_spots(_carried_hero(), get_global_mouse_position())
 	if phase != Phase.FIGHT:
 		return
 	_shown_left -= delta
