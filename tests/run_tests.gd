@@ -480,7 +480,7 @@ func _plain_gear(attack: int, hp: int) -> CardData:
 ## DevChat notes: fixed notes are marked, and the sync pushes them to their own branch.
 func _test_notes() -> void:
 	var inbox := '{"time":"a","status":"new","message":"x"}\n{"time":"b","status":"new","message":"y"}\n'
-	var out := InboxChatBackend.apply_fixed(inbox, PackedStringArray(["a"]))
+	var out := InboxChatBackend.apply_fixed(inbox, InboxChatBackend.read_lines("a\r\nc\r\n"))
 	check(JSON.parse_string(out.split("\n")[0])["status"] == "fixed" and out.split("\n")[1] == inbox.split("\n")[1], "only listed notes are marked fixed")
 	var base := OS.get_cache_dir().path_join("autobattler_notes_test")
 	OS.execute("rm", ["-rf", base])

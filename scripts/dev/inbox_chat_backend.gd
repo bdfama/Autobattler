@@ -48,7 +48,7 @@ static func mark_fixed() -> void:
 	var path := feedback_dir().path_join(INBOX_FILE)
 	if not FileAccess.file_exists(path) or not FileAccess.file_exists(FIXED_FILE):
 		return
-	var fixed := FileAccess.get_file_as_string(FIXED_FILE).split("\n", false)
+	var fixed := read_lines(FileAccess.get_file_as_string(FIXED_FILE))
 	var before := FileAccess.get_file_as_string(path)
 	var after := apply_fixed(before, fixed)
 	if after == before:
@@ -56,6 +56,11 @@ static func mark_fixed() -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file != null:
 		file.store_string(after)
+
+
+## The lines without line ends: git on Windows writes CRLF.
+static func read_lines(text: String) -> PackedStringArray:
+	return text.replace("\r", "").split("\n", false)
 
 
 static func apply_fixed(inbox: String, fixed: PackedStringArray) -> String:
