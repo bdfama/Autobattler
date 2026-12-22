@@ -73,6 +73,10 @@ $incoming = @(Read-Git -c core.quotepath=off diff --name-only HEAD $new)
 $both = @($local | Where-Object { $incoming -contains $_ })
 $merged = @{}
 foreach ($file in $both) {
+    # Alleen andere regeleinden, of importgegevens van een bestand dat verdwijnt: neem de update.
+    $changes = Read-Git diff --ignore-cr-at-eol HEAD '--' $file
+    $kept = Read-Git ls-tree --name-only $new '--' $file
+    if (-not $changes -or ($file -like '*.import' -and -not $kept)) { continue }
     $mine = Read-Git hash-object -w '--' $file
     $base = Read-Git rev-parse "HEAD:$file"
     $theirs = Read-Git rev-parse "${new}:$file"
@@ -102,6 +106,10 @@ $output = Invoke-Git merge --ff-only $new
 if ($LASTEXITCODE -ne 0) { Stop-WithMessage "Git weigert de update.`n$($output | Select-Object -First 6 | Out-String)" }
 
 foreach ($file in $both) {
+    if (-not $merged.ContainsKey($file)) {
+        $script:Restore.Remove((Join-Path $Repo $file))
+        continue
+    }
     Invoke-Git update-index --cacheinfo "100644,$($merged[$file]),$file" | Out-Null
     Invoke-Git checkout-index -f '--' $file | Out-Null
     $ok = $LASTEXITCODE -eq 0
