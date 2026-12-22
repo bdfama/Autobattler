@@ -122,8 +122,7 @@ func _pick_card(card: CardData) -> void:
 
 
 func _pick_relic(relic: RelicData) -> void:
-	RunState.add_relic(relic)
-	_message = "You got %s." % relic.display_name
+	_message = UiKit.relic_gain_message(relic, RunState.add_relic(relic))
 	_relic_done = true
 	RunState.pending_relic_choice = false
 	_build()

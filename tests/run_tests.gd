@@ -55,6 +55,8 @@ func _initialize() -> void:
 	_test_relic_slots()
 	_test_relic_growth()
 	_test_relic_offers()
+	await _test_relic_screen()
+	await _test_relic_swap_in_preparation()
 	_test_class_heroes()
 	_test_light_root_shock()
 	_balance_report()
@@ -1450,6 +1452,92 @@ func _test_relic_offers() -> void:
 		run.deck.append(other)
 		run.place_hero(other, Vector2i(x, 9))
 	check(run.preview_unit(knight).card == knight, "preview returns the asked hero on a full board")
+
+
+## The UI scripts use the autoloads, so they are loaded at run time.
+func _press(node: Node, child: String) -> bool:
+	var button := node.find_child(child, true, false) as Button
+	if button == null or button.disabled:
+		return false
+	button.pressed.emit()
+	return true
+
+
+func _test_relic_screen() -> void:
+	await process_frame # Before the first frame nodes are not in the tree.
+	var run := _fresh_run()
+	var list_script: GDScript = load("res://scripts/ui/relic_list.gd")
+	var bar_script: GDScript = load("res://scripts/ui/relic_bar.gd")
+	var host := Control.new()
+	root.add_child(host)
+	var a := _test_relic("ui_a", CardData.Rarity.COMMON)
+	var b := _test_relic("ui_b", CardData.Rarity.RARE)
+	var c := _test_relic("ui_c", CardData.Rarity.EPIC)
+	var d := _test_relic("ui_d", CardData.Rarity.COMMON)
+	run.relic_bag.append(a)
+	var bar: Node = bar_script.new()
+	bar.call("setup", host)
+	host.add_child(bar)
+	check(bar.find_child("FreeSlot", true, false) != null, "the header marks a free slot")
+	var popup: Node = list_script.call("open", host)
+	check(_press(popup, "Bag_ui_a") and run.relics.is_empty(), "one click only selects")
+	check(_press(popup, "Bag_ui_a") and run.relics == [a], "a second click equips")
+	check(bar.find_child("Relic_ui_a", true, false) != null and bar.find_child("FreeSlot", true, false) == null, "the header follows")
+	run.add_relic(b)
+	run.add_relic(d)
+	run.add_relic(c)
+	check(run.relic_bag == [c], "a full row")
+	_press(popup, "Bag_ui_c")
+	check(not _press(popup, "Action"), "no plain equip on a full row")
+	check(_press(popup, "Slot_ui_b") and run.relics == [a, d, c] and run.relic_bag == [b], "clicking a slot swaps")
+	_press(popup, "Slot_ui_a")
+	check(run.relics.has(a) and _press(popup, "Action") and not run.relics.has(a), "read first, then unequip")
+	check(is_instance_valid(popup) and popup.is_inside_tree() and bar.find_child("Relic_ui_a", true, false) == null, "the popup survives a header rebuild")
+	run.lock_gear()
+	_press(popup, "Slot_ui_d")
+	check(not _press(popup, "Action") or not popup.find_child("Action", true, false).visible, "no button in a fight")
+	_press(popup, "Slot_ui_d")
+	check(run.relics.has(d), "locked in a fight")
+	run.relics_locked = false
+	popup.free()
+
+	run = _fresh_run()
+	var anvil := _relic("relic_forgers_anvil")
+	for relic in [anvil, a, b, d, _test_relic("ui_e", CardData.Rarity.COMMON)]:
+		run.add_relic(relic)
+	popup = list_script.call("open", host)
+	_press(popup, "Slot_relic_forgers_anvil")
+	_press(popup, "Action")
+	var note: String = popup.get("_message")
+	check(run.relics == [a, b, d] and run.relic_bag.size() == 2 and note.contains("bag too"), "the Anvil takes relics along: " + note)
+	host.free()
+
+
+## Swapping relics before a fight changes the hand and energy, but never rerolls cards.
+func _test_relic_swap_in_preparation() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.FIGHT:
+			run.current_node = id
+			break
+	run.relics.assign([_relic("lucky_charm"), _relic("battery")] as Array[RelicData])
+	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	var hand: Array = screen.hand.duplicate()
+	var cards: int = hand.size() + screen.pile.size()
+	var energy: int = screen.energy
+	var full: int = run.hand_size()
+	run.unequip_relic(_relic("lucky_charm"))
+	run.unequip_relic(_relic("battery"))
+	check(run.hand_size() < full and screen.hand.size() == mini(run.hand_size(), cards), "taking off a draw relic shrinks the hand")
+	check(screen.energy == run.energy_per_fight() and screen.energy < energy, "taking off an energy relic takes its energy")
+	run.equip_relic(_relic("lucky_charm"))
+	run.equip_relic(_relic("battery"))
+	check(screen.hand == hand and screen.energy == energy, "putting them back gives the same hand and energy")
+	check(screen.hand.size() + screen.pile.size() == cards, "no card is lost")
+	screen.free()
 
 
 func _test_class_heroes() -> void:

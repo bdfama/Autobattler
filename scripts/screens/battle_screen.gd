@@ -19,6 +19,9 @@ var sim: BattleSim
 var speed: float = 1.0
 
 var _header: HBoxContainer
+## Relics and their energy as last applied; they can be swapped during preparation.
+var _relics_seen: Array[RelicData] = []
+var _relic_energy: int = 0
 var _board: BoardView
 var _tokens: Dictionary = {} ## unit id -> UnitToken
 var _hand_row: HBoxContainer
@@ -59,6 +62,8 @@ func _ready() -> void:
 	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
 	_shuffle(pile)
 	energy = RunState.energy_per_fight()
+	_relic_energy = energy
+	_relics_seen.assign(RunState.relics)
 	_free_heroes.assign(RunState.board.values())
 	_build_ui()
 	_fx = BattleFx.new()
@@ -70,6 +75,7 @@ func _ready() -> void:
 	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
 	if not RunState.board.is_empty():
 		_team.select(RunState.board.values()[0])
+	RunState.changed.connect(_on_relics_changed)
 
 
 func _build_ui() -> void:
@@ -244,6 +250,21 @@ func _on_team_changed() -> void:
 	_free_heroes = _free_heroes.filter(func(h: CardInstance) -> bool: return RunState.deck.has(h))
 	_show_prep_board()
 	_refresh_hand()
+
+
+func _on_relics_changed() -> void:
+	if phase != Phase.PREP or RunState.relics == _relics_seen:
+		return
+	_relics_seen.assign(RunState.relics)
+	var now := RunState.energy_per_fight()
+	energy += now - _relic_energy
+	_relic_energy = now
+	# Extra cards go back on top of the pile, so swapping never rerolls the hand.
+	while hand.size() > RunState.hand_size():
+		pile.append(hand.pop_back())
+	while hand.size() < RunState.hand_size() and not pile.is_empty():
+		hand.append(pile.pop_back())
+	_refresh_team()
 
 
 func _on_drop(cell: Vector2i, data: Dictionary) -> void:

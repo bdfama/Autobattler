@@ -100,9 +100,8 @@ func _buy(index: int) -> void:
 
 func _buy_relic() -> void:
 	if RunState.spend_gold(RunState.rules.relic_price):
-		RunState.add_relic(_relic)
+		_message = UiKit.relic_gain_message(_relic, RunState.add_relic(_relic))
 		_relic_sold = true
-		_message = "You got %s." % _relic.display_name
 		_build()
 
 
