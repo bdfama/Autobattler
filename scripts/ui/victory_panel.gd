@@ -148,22 +148,29 @@ static func total(row: Dictionary) -> int:
 	return int(row["damage"]) + int(row["healing"]) + int(row["shield"])
 
 
-## One row for all basic attacks together: a row per hero would only repeat the team list.
+## One row for all basic attacks and one per reaction, whoever did them: a row per hero
+## would only repeat the team list.
 static func pooled(rows: Array[Dictionary]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var attacks: Dictionary = {}
+	var shared: Dictionary = {}
 	for row in rows:
-		if row["kind"] != &"attack":
+		if row["kind"] not in [&"attack", &"reaction"]:
 			result.append(row)
-		elif attacks.is_empty():
-			attacks = row.duplicate(true)
-			attacks["name"] = "Basic attacks"
-			result.append(attacks)
-		else:
-			for key: String in ["damage", "healing", "shield", "uses", "strong", "weak"]:
-				attacks[key] += row[key]
-			for type: StringName in row["by_type"]:
-				attacks["by_type"][type] = int(attacks["by_type"].get(type, 0)) + int(row["by_type"][type])
+			continue
+		var key := "%s|%s" % [row["kind"], row["id"] if row["kind"] == &"reaction" else &""]
+		if not shared.has(key):
+			var first := row.duplicate()
+			first["by_type"] = row["by_type"].duplicate()
+			if row["kind"] == &"attack":
+				first["name"] = "Basic attacks"
+			shared[key] = first
+			result.append(first)
+			continue
+		var into: Dictionary = shared[key]
+		for number: String in ["damage", "healing", "shield", "uses", "strong", "weak"]:
+			into[number] += row[number]
+		for type: StringName in row["by_type"]:
+			into["by_type"][type] = int(into["by_type"].get(type, 0)) + int(row["by_type"][type])
 	return result
 
 

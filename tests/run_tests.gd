@@ -985,8 +985,9 @@ func _test_victory_judging() -> void:
 	check(good == [&"attack"], "zeros and resisted rows are not listed as working: %s" % [good])
 	check(panel.failed([row.call(&"attack", &"", 20), row.call(&"reaction", &"x", 90, 80)] as Array[Dictionary], lib).is_empty(),
 		"a resisted source above the average still worked")
-	var pool: Array = panel.pooled([row.call(&"attack", &"", 20), rows[4], row.call(&"attack", &"", 5)] as Array[Dictionary])
-	check(pool.size() == 2 and pool[0]["damage"] == 25 and pool[0]["by_type"][&"fire"] == 25, "basic attacks share one row")
+	var pool: Array = panel.pooled([row.call(&"attack", &"", 20), rows[4], row.call(&"attack", &"", 5), rows[4]] as Array[Dictionary])
+	check(pool.size() == 2 and pool[0]["damage"] == 25 and pool[0]["by_type"][&"fire"] == 25 and pool[1]["damage"] == 80,
+		"basic attacks share one row, and so does each reaction")
 	check(panel.resisting(rows[4], [CardData.Element.WATER], lib.rules) == CardData.Element.WATER, "water resists fire")
 
 
