@@ -3037,6 +3037,8 @@ func _test_place_screens() -> void:
 		var tiles := screen.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return (b as Control).size == Vector2(232, 236))
 		check(tiles.size() == (run.rest_options().size() if place == "rest" else 3), "%s tiles %d" % [place, tiles.size()])
 		_check_on_screen(screen, place)
+		if place == "well":
+			check(screen.find_child("Portraits", true, false).get_child_count() == mini(run.heroes().size(), 7), "a portrait per hero at the well")
 		screen.free()
 	run.afflictions.clear()
 	run.deck.clear()
