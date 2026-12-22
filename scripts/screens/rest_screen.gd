@@ -9,21 +9,18 @@ func _ready() -> void:
 	column.add_child(UiKit.title("Campfire"))
 	for option in RunState.rest_options():
 		column.add_child(_option_button(option))
-	var hint := UiKit.label("Other campfires offer other things.", 15, UiKit.MUTED)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(hint)
 
 
 func _option_button(option: StringName) -> Button:
 	match option:
 		&"remove":
-			return UiKit.button("Reflect: remove a card", _remove, 420)
+			return UiKit.button("Remove a card", _remove, 340)
 		&"study":
-			return UiKit.button("Study: upgrade a spell", _study, 420)
+			return UiKit.button("Upgrade a spell", _study, 340)
 		&"meditate":
-			return UiKit.button("Meditate: refill all spells", _meditate, 420)
+			return UiKit.button("Refill all spells", _meditate, 340)
 		&"purify":
-			var purify := UiKit.button("Purify: remove all curses", _purify, 420)
+			var purify := UiKit.button("Remove all curses", _purify, 340)
 			var names: PackedStringArray = []
 			for affliction in RunState.afflictions:
 				names.append(affliction.display_name)
@@ -32,8 +29,12 @@ func _option_button(option: StringName) -> Button:
 			purify.tooltip_text = ", ".join(names)
 			return purify
 		&"free_gems":
-			return UiKit.button("Loosen: free all gems to move them", _free_gems, 420)
-	return UiKit.primary_button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 420)
+			var free := UiKit.button("Free stuck skills", _free_gems, 340)
+			free.tooltip_text = "Skills that got stuck in a fight can be moved again."
+			return free
+	var rest := UiKit.icon_button("Rest", "heart", "+%d%%" % RunState.rules.rest_heal_percent, UiKit.INK, _rest, 340, "", true, true)
+	rest.tooltip_text = "You heal %d%% of your HP, your heroes heal to full." % RunState.rules.rest_heal_percent
+	return rest
 
 
 func _free_gems() -> void:

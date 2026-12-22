@@ -4,7 +4,6 @@ extends Control
 
 const BACKGROUND: SpriteFrames = preload("res://art/map/runmap_earth_bg.tres")
 
-var _slot_notice: Button
 
 
 func _ready() -> void:
@@ -43,12 +42,6 @@ func _ready() -> void:
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.custom_minimum_size = Vector2(340, 0)
 	side.add_child(help)
-	# Only before the first node of a new act, so it is said once.
-	if RunState.act > 1 and RunState.current_node < 0 and UiKit.can_equip_from_bag():
-		_slot_notice = UiKit.relic_button("A relic slot is free: equip", func() -> void: RelicList.open(self), 200)
-		_slot_notice.name = "SlotNotice"
-		side.add_child(_slot_notice)
-		RunState.changed.connect(_update_slot_notice)
 	side.add_child(UiKit.label("Heroes on board: %d" % RunState.board.size(), 16))
 	side.add_child(UiKit.button("Team and skills", func() -> void: add_child(TeamScreen.new()), 200))
 	side.add_child(UiKit.button("View deck", func() -> void:
@@ -57,10 +50,6 @@ func _ready() -> void:
 	side.add_child(UiKit.button("Give up run", func() -> void:
 		RunState.end_run(false)
 		EventBus.go_to("result"), 200))
-
-
-func _update_slot_notice() -> void:
-	_slot_notice.visible = UiKit.can_equip_from_bag()
 
 
 ## Puts the current node two thirds down, so the floors ahead show above it.

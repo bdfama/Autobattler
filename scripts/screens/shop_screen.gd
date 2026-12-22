@@ -56,8 +56,9 @@ func _build() -> void:
 			var tag := UiKit.label(String(CardInstance.Origin.keys()[origin]).capitalize(), 14, UiKit.origin_color(origin).lightened(0.35))
 			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			slot.add_child(tag)
-		var text := "Sold" if _sold.has(i) else ("Max level" if not RunState.can_acquire(card) else "Buy %dg%s" % [price, "" if level == 1 else " → Lv%d" % level])
-		var buy := UiKit.button(text, _buy.bind(i), 192)
+		var gone := "Sold" if _sold.has(i) else ("Max level" if not RunState.can_acquire(card) else "")
+		var buy := UiKit.button(gone, _buy.bind(i), 192) if gone != "" \
+			else UiKit.price_button("", price, _buy.bind(i), 192, "" if level == 1 else "→ Lv%d" % level, can_buy)
 		buy.disabled = not can_buy
 		buy.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END # In one row.
 		slot.add_child(buy)
@@ -67,7 +68,7 @@ func _build() -> void:
 	bottom.add_theme_constant_override("separation", 24)
 	column.add_child(bottom)
 	if _relic != null:
-		var relic_button := UiKit.relic_card(_relic, _buy_relic, "  Sold" if _relic_sold else "  %dg" % RunState.rules.relic_price, 400)
+		var relic_button := UiKit.relic_card(_relic, _buy_relic, "Sold" if _relic_sold else "", 400, 0 if _relic_sold else RunState.rules.relic_price)
 		relic_button.disabled = _relic_sold or RunState.gold < RunState.rules.relic_price
 		UiKit.group(bottom).add_child(relic_button)
 	var services := GridContainer.new()
@@ -76,18 +77,20 @@ func _build() -> void:
 	services.add_theme_constant_override("h_separation", 12)
 	services.add_theme_constant_override("v_separation", 8)
 	bottom.add_child(services)
-	var remove := UiKit.button("Remove one (%dg)" % RunState.rules.remove_price, _remove, 260)
-	remove.disabled = _removed_here or RunState.gold < RunState.rules.remove_price or RunState.deck.size() <= 1
+	var can_remove := not _removed_here and RunState.gold >= RunState.rules.remove_price and RunState.deck.size() > 1
+	var remove := UiKit.price_button("Remove", RunState.rules.remove_price, _remove, 220, "", can_remove)
+	remove.tooltip_text = "Remove a card, hero or skill (once per shop)"
 	services.add_child(remove)
-	var upgrade := UiKit.button("Upgrade a spell (%dg)" % RunState.rules.upgrade_spell_price, _upgrade, 260)
-	upgrade.disabled = _upgraded_here or RunState.gold < RunState.rules.upgrade_spell_price or RunState.upgradable_spells().is_empty()
+	var can_upgrade := not _upgraded_here and RunState.gold >= RunState.rules.upgrade_spell_price and not RunState.upgradable_spells().is_empty()
+	var upgrade := UiKit.price_button("Upgrade spell", RunState.rules.upgrade_spell_price, _upgrade, 220, "", can_upgrade)
+	upgrade.tooltip_text = "Upgrade all copies of a spell (once per shop)"
 	services.add_child(upgrade)
 	for affliction in RunState.afflictions:
-		var cleanse := UiKit.button("Cleanse %s (%dg)" % [affliction.display_name, RunState.rules.cleanse_price], _cleanse.bind(affliction), 260)
+		var cleanse := UiKit.price_button("Cleanse %s" % affliction.display_name, RunState.rules.cleanse_price,
+			_cleanse.bind(affliction), 220, "", RunState.gold >= RunState.rules.cleanse_price)
 		cleanse.tooltip_text = affliction.build_description()
-		cleanse.disabled = RunState.gold < RunState.rules.cleanse_price
 		services.add_child(cleanse)
-	services.add_child(UiKit.primary_button("Leave", func() -> void: EventBus.go_to("map"), 260))
+	services.add_child(UiKit.primary_button("Leave", func() -> void: EventBus.go_to("map"), 220))
 
 
 func _buy(index: int) -> void:
@@ -102,7 +105,8 @@ func _buy(index: int) -> void:
 
 func _buy_relic() -> void:
 	if RunState.spend_gold(RunState.rules.relic_price):
-		_message = UiKit.relic_gain_message(_relic, RunState.add_relic(_relic))
+		_message = "+ %s" % _relic.display_name
+		RunState.add_relic(_relic)
 		_relic_sold = true
 		_build()
 
