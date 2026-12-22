@@ -1773,7 +1773,7 @@ func _test_rule_relics() -> void:
 				var sim := BattleSim.new(lib.rules, 50, 50, team, encounters[setup % encounters.size()], 6, active, 7 + setup, 2, null, {relic.id: 3})
 				sim.run_to_end()
 				check(sim.finished, "%s: the fight ends" % relic.id)
-				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> int: return row["damage"])])
+				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
 			changed = changed or logs[0] != logs[1]
 		check(changed or relic.id == &"relic_forgers_anvil", "%s changes a fight" % relic.id)
 	check(count == 100, "the set has 100 relics")
