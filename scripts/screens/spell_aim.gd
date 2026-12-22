@@ -168,7 +168,7 @@ func _drop() -> void:
 		aim = _aim_at(_point)
 		if sim.aim_targets(card, aim).is_empty():
 			cancel()
-			refused.emit("Nobody in the circle: card kept.")
+			refused.emit("Nobody %s: card kept." % _area_words(dropped))
 			return
 	cancel()
 	cast_requested.emit(dropped, focus, aim)
@@ -188,12 +188,21 @@ func hint() -> String:
 	if not card.data.is_aimed():
 		return "%s to cast %s (right click: cancel)." % [verb, title]
 	if _inside.is_empty():
-		return "Nobody in the circle."
+		return "Nobody %s." % _area_words(card)
 	if _inside[0].is_commander:
 		return "%s to cast on You." % verb
 	var many := "enemies" if card.data.aims_at_enemies() else "heroes"
 	var one := "enemy" if card.data.aims_at_enemies() else "hero"
-	return "%s to cast: %d %s in the circle" % [verb, _inside.size(), one if _inside.size() == 1 else many]
+	return "%s to cast: %d %s %s" % [verb, _inside.size(), one if _inside.size() == 1 else many, _area_words(card)]
+
+
+static func _area_words(p_card: CardInstance) -> String:
+	match p_card.data.aim_shape:
+		CardData.AimShape.ROW:
+			return "in the row"
+		CardData.AimShape.COLUMN:
+			return "in the column"
+	return "in the circle"
 
 
 func _process(delta: float) -> void:
@@ -224,6 +233,8 @@ func _update() -> void:
 		_inside = sim.aim_targets(card, aim)
 		_circle.position = BoardView.aim_to_point(aim)
 		_circle.radius = card.data.aim_radius
+		_circle.shape = card.data.aim_shape
+		_circle.aim = aim
 		_circle.color = UiKit.element_color(card.data.element)
 		_circle.empty = _inside.is_empty()
 		_circle.visible = true

@@ -1,6 +1,6 @@
 class_name PullEffect
 extends Effect
-## Drags enemies together on the free cells nearest the center of the circle. Bosses stay.
+## Drags enemies together on the free cells nearest the aim point. Bosses stay.
 
 
 func _init() -> void:

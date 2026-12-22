@@ -17,6 +17,9 @@ enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
 ## Picks the bonuses a spell gets per level (BattleSim.play_spell).
 enum SpellGroup { NONE, DAMAGE, HEALING, BUFF, DEBUFF }
 
+## Area of an aimed spell: a circle, or a horizontal or vertical line across the board.
+enum AimShape { CIRCLE, ROW, COLUMN }
+
 ## Unique id. Leave empty to use the file name.
 @export var id: StringName
 @export var display_name: String = "New Card"
@@ -39,8 +42,10 @@ enum SpellGroup { NONE, DAMAGE, HEALING, BUFF, DEBUFF }
 @export var effects: Array[Effect] = []
 ## Uses per run. After the last use the card leaves the deck. 0 = unlimited.
 @export_range(0, 20) var max_uses: int = 3
-## Radius in board cells of the circle the spell is aimed at. 0 = not aimed.
+## Radius in board cells of the circle the spell is aimed at; for ROW and COLUMN half the thickness
+## of the line. 0 = not aimed.
 @export var aim_radius: float = 0.0
+@export var aim_shape: AimShape = AimShape.CIRCLE
 @export var spell_group: SpellGroup = SpellGroup.NONE
 
 @export_group("Skill")
@@ -154,6 +159,9 @@ func build_description(level: int = 1) -> String:
 					parts.append(_shorten(part, who, effect.is_plural()) if who == before and who != "" else part)
 					before = who
 			var text := ". ".join(parts) + ("." if parts.size() > 0 else "")
+			# Effects word their area as a circle; lines rename it.
+			if is_aimed() and aim_shape != AimShape.CIRCLE:
+				text = text.replace("in the circle", "in the row" if aim_shape == AimShape.ROW else "in the column")
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:

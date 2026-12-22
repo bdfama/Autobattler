@@ -27,6 +27,8 @@ const ROMAN := ["I", "II", "III", "IV", "V"]
 ## The description never gets smaller than this; long texts grow up over the art instead.
 const MIN_TEXT := 13
 const MIN_TEXT_COMPACT := 10
+## Card names never get smaller than this; longer ones take two lines.
+const MIN_NAME := 11
 ## Highest the text may reach, in template px (the art starts at 34).
 const TEXT_TOP_LIMIT := 46.0
 ## Hover this long (mouse) before the big text shows.
@@ -127,11 +129,43 @@ func _build() -> void:
 		_add_rarity_rim(s)
 
 	var name_text := card_data.display_name + (" Lv%d" % level if level > 1 else "")
-	_place_fitted(name_text, _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0), int(8 * s), UiKit.INK,
-		HORIZONTAL_ALIGNMENT_LEFT, false)
+	_place_name(name_text, _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0), s)
 	_place_fitted(str(_cost()), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
 	_place_fitted(_tier_text(), _slice("tier", s).grow(s), int(6 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
 	_place_description(s)
+
+
+## The name on one line, or on two lines at MIN_NAME (on its own plate, a bit taller than the
+## slice) when one line would get unreadably small.
+func _place_name(text: String, rect: Rect2, s: float) -> void:
+	var font := ThemeDB.fallback_font
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, MIN_NAME).x <= rect.size.x:
+		_place_fitted(text, rect, int(8 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
+		return
+	var label := _label(text, MIN_NAME, UiKit.INK)
+	UiKit.smooth_font(label, MIN_NAME)
+	# A word wider than the line gets tighter letters.
+	for word in text.split(" "):
+		if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, MIN_NAME).x > rect.size.x:
+			var tight := FontVariation.new()
+			tight.base_font = font
+			tight.spacing_glyph = -1
+			label.add_theme_font_override("font", tight)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.max_lines_visible = 2
+	label.add_theme_constant_override("line_spacing", -4)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_add_shadow(label)
+	var plate := ColorRect.new()
+	plate.name = "NamePlate"
+	plate.color = Color(0.07, 0.09, 0.1, 0.92)
+	plate.position = Vector2(rect.position.x - 2, rect.get_center().y - 13)
+	plate.size = Vector2(rect.size.x + 3, 26)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(plate)
+	add_child(label) # Before the size, see _place_fitted.
+	label.position = Vector2(rect.position.x, plate.position.y - 3)
+	label.size = Vector2(rect.size.x, 32)
 
 
 ## A thin line in the rarity color around the art window.

@@ -4,7 +4,7 @@ Goal: every spell of Davy's file (`nature_mech_spells_100.json` + icon sheet, 20
 name, rarity, element, his description and an effect that does what the description says. The 13 older combat cards stay.
 
 ## Decisions
-- All spells keep the aimed circle. File targets become a radius: single 0.8, 2 adjacent 1.2, 3x3 / cross / column 1.6, row 2.0,
+- All spells are aimed: a circle, or a row / column line (`CardData.aim_shape`, `aim_radius` = half thickness). File targets become a radius: single 0.8, 2 adjacent 1.2, 3x3 / cross / column 1.6, row 2.0,
   front and mid row 2.6, "all" 3.7 (covers a whole side when aimed at its middle). "Lowest HP", "highest ATK" and so on pick inside the circle.
 - Mana cost becomes energy (Common/Rare 1, Epic 2, Legendary 3), cooldown becomes the number of uses.
 - The four "bonus effects" per level of the file come from `CardData.spell_group`, not from each card.

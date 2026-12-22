@@ -1932,6 +1932,30 @@ func _test_aimed_spells() -> void:
 	check(sim.units[0].hp == sim.units[0].max_hp and sim.units[1].hp < sim.units[1].max_hp
 		and sim.units[2].hp < sim.units[2].max_hp, "inside is hit, outside is not")
 
+	# Lines: full width or length, `aim_radius` is half the thickness.
+	for shape: CardData.AimShape in [CardData.AimShape.ROW, CardData.AimShape.COLUMN]:
+		var row := shape == CardData.AimShape.ROW
+		var line := _spell_of([_make(DamageEffect.new(), {"target": Effect.Target.ALL_ENEMIES, "amount": 5})], 0, 1, 0.9)
+		line.data.aim_shape = shape
+		var lines := _sim([], "imps")
+		lines.start()
+		for i in lines.units.size():
+			_clear_defenses(lines.units[i])
+			lines.units[i].hp = lines.units[i].max_hp if i < 3 else 0
+		var spots: Array[Vector2i] = [Vector2i(0, 1), Vector2i(6, 2), Vector2i(3, 4)]
+		for i in 3:
+			lines.units[i].cell = spots[i] if row else Vector2i(spots[i].y, spots[i].x)
+		var aim := lines.best_aim(line)
+		check((aim.y if row else aim.x) == 1.5, "best_aim puts a line between cells: %s" % aim)
+		var caught := lines.aim_targets(line, aim)
+		check(caught == [lines.units[0], lines.units[1]], "a line hits from end to end")
+		lines.play_spell(line)
+		var cast: Dictionary = _events_of(lines.take_events(), "spell")[0]
+		check(cast["shape"] == shape and cast["aim"] == aim, "the spell event carries the shape")
+		check(lines.units[0].hp < lines.units[0].max_hp and lines.units[1].hp < lines.units[1].max_hp
+			and lines.units[2].hp == lines.units[2].max_hp, "only the line is hit")
+		check(line.data.build_description(1).contains("in the row" if row else "in the column"), "line text: " + line.data.build_description(1))
+
 	var heal := _sim([_hero("ember_knight", Vector2i(0, 5)), _hero("thorn_archer", Vector2i(6, 9))], "slimes")
 	heal.start()
 	var near := heal.living(BattleSim.Team.PLAYER)[0]

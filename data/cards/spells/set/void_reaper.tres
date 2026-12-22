@@ -31,4 +31,5 @@ flavor_text = "Swings a dark-energy scythe that shreds shields and armor."
 spell_group = 1
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
 max_uses = 2
-aim_radius = 2
+aim_radius = 0.9
+aim_shape = 1

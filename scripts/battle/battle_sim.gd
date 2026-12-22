@@ -75,6 +75,7 @@ var _spell_focus: BattleUnit = null
 ## Circle of the aimed card whose own effects are resolving; NO_AIM = no limit.
 var _aim: Vector2 = NO_AIM
 var _aim_radius: float = 0.0
+var _aim_shape: CardData.AimShape = CardData.AimShape.CIRCLE
 var _aim_enemies: bool = false
 ## True while a reaction resolves: amounts are scaled and nothing marks or reacts.
 var _reacting: bool = false
@@ -620,7 +621,7 @@ func skip_to_end() -> Array[Dictionary]:
 
 
 ## Plays a spell card now. Returns false if the battle is over.
-## `aim` is the center of an aimed card's circle in cell units; NO_AIM picks best_aim().
+## `aim` is the center of an aimed card's area in cell units; NO_AIM picks best_aim().
 func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_AIM) -> bool:
 	if finished:
 		return false
@@ -633,12 +634,13 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 		"focus": focus.id if focus != null else "", "aim": aim})
 	_spell_focus = focus if focus != null and focus.is_alive() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
-		"aim": aim, "radius": radius})
+		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
 	_current_element = card.data.element
 	_magic = true
 	_caster = commander
 	_aim = aim
 	_aim_radius = radius
+	_aim_shape = card.data.aim_shape
 	_aim_enemies = card.data.aims_at_enemies()
 	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
 		"level": card.effect_level(), "touched": [], "healed": []}
@@ -665,7 +667,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	return true
 
 
-## Living units an aimed card would reach with its circle at `aim`.
+## Living units an aimed card would reach with its area at `aim`.
 func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	if not card.data.is_aimed():
@@ -677,10 +679,10 @@ func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
 		if commander.is_alive():
 			result.append(commander)
 		return result
-	return _in_circle(side, aim, card.data.aim_radius)
+	return _in_area(side, aim, card.data.aim_radius, card.data.aim_shape)
 
 
-## The cell to aim at when nobody does: most units in the circle, then most missing HP (heals)
+## Where to aim when nobody does (a cell; lines also try half cells): most units in the area, then most missing HP (heals)
 ## or closest to your side, then the best centered. Does not use the rng.
 func best_aim(card: CardInstance) -> Vector2:
 	var enemies := card.data.aims_at_enemies()
@@ -690,10 +692,13 @@ func best_aim(card: CardInstance) -> Vector2:
 	var wanted := _wanted_target(card.data, side, enemies, heals)
 	var best := Vector2(BOARD_WIDTH / 2, 2 if enemies else PLAYER_FIRST_ROW + 2)
 	var best_score: Array = []
-	for y in BOARD_HEIGHT:
-		for x in BOARD_WIDTH:
-			var spot := Vector2(x, y)
-			var hit := _in_circle(side, spot, card.data.aim_radius)
+	# A line can sit between two cells to cover both.
+	var step_x := 0.5 if card.data.aim_shape == CardData.AimShape.COLUMN else 1.0
+	var step_y := 0.5 if card.data.aim_shape == CardData.AimShape.ROW else 1.0
+	for row in int((BOARD_HEIGHT - 1) / step_y) + 1:
+		for column in int((BOARD_WIDTH - 1) / step_x) + 1:
+			var spot := Vector2(column * step_x, row * step_y)
+			var hit := _in_area(side, spot, card.data.aim_radius, card.data.aim_shape)
 			if hit.is_empty():
 				continue
 			var priority := 0
@@ -709,7 +714,7 @@ func best_aim(card: CardInstance) -> Vector2:
 				if wanted["center"]:
 					near = -spot.distance_squared_to(Vector2(unit.cell))
 			# Compared in order, higher wins.
-			var score: Array = [has_wanted, near, hit.size(), priority, -spread, y, -absi(x - BOARD_WIDTH / 2), -x]
+			var score: Array = [has_wanted, near, hit.size(), priority, -spread, spot.y, -absf(spot.x - BOARD_WIDTH / 2), -spot.x]
 			if best_score.is_empty() or score > best_score:
 				best = spot
 				best_score = score
@@ -758,10 +763,19 @@ func _ranked(candidates: Array[BattleUnit], kind: Effect.Target) -> BattleUnit:
 	return best
 
 
-func _in_circle(candidates: Array[BattleUnit], center: Vector2, radius: float) -> Array[BattleUnit]:
+func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, shape: CardData.AimShape) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	for unit in candidates:
-		if Vector2(unit.cell).distance_to(center) <= radius + AIM_EPSILON:
+		var cell := Vector2(unit.cell)
+		var distance: float
+		match shape:
+			CardData.AimShape.ROW:
+				distance = absf(cell.y - center.y)
+			CardData.AimShape.COLUMN:
+				distance = absf(cell.x - center.x)
+			_:
+				distance = cell.distance_to(center)
+		if distance <= radius + AIM_EPSILON:
 			result.append(unit)
 	return result
 
@@ -1487,14 +1501,14 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 	var foe_team := Team.ENEMY if source.team == Team.PLAYER else Team.PLAYER
 	var foes := living(foe_team)
 	var allies := living(source.team)
-	# A solo player is their own ally. Decided before the circle: an empty circle stays empty.
+	# A solo player is their own ally. Decided before the area: an empty area stays empty.
 	var solo := allies.is_empty() and source.team == Team.PLAYER
-	# An aimed card only reaches its circle on the side it aims at.
+	# An aimed card only reaches its area on the side it aims at.
 	var aimed := source.is_commander and _aim != NO_AIM
 	if aimed and _aim_enemies:
-		foes = _in_circle(foes, _aim, _aim_radius)
+		foes = _in_area(foes, _aim, _aim_radius, _aim_shape)
 	elif aimed:
-		allies = _in_circle(allies, _aim, _aim_radius)
+		allies = _in_area(allies, _aim, _aim_radius, _aim_shape)
 	var result: Array[BattleUnit] = []
 	match target:
 		Effect.Target.ENEMY:
@@ -2230,7 +2244,7 @@ func _free_cell(center: Vector2, unit: BattleUnit) -> Vector2i:
 	return best
 
 
-## Moves the units one after the other to the free cells nearest the center of the circle.
+## Moves the units one after the other to the free cells nearest the aim point.
 func pull(targets: Array[BattleUnit]) -> void:
 	if targets.is_empty():
 		return

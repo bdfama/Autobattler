@@ -24,4 +24,5 @@ flavor_text = "Silences rear-row casters briefly."
 spell_group = 4
 effects = Array[ExtResource("e")]([SubResource("E0")])
 max_uses = 2
-aim_radius = 2
+aim_radius = 0.9
+aim_shape = 1

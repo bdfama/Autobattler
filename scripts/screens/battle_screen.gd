@@ -837,7 +837,8 @@ func _on_revived(event: Dictionary) -> void:
 
 # ---------------------------------------------------------------- spell effects
 
-## Aimed spells land on their circle: one big fireball, or an impact of their element.
+## Aimed spells land on their area: one big fireball, or an impact of their element; lines get
+## a few smaller ones in quick succession along the line.
 ## Healing and buffs only get a rising glow on who they reach. Other fire spells throw a
 ## fireball at every enemy they damage. With fireballs the sim waits until they land, then
 ## the hits play with hit-stop, slow motion and screen shake. Returns true if it took over
@@ -849,6 +850,8 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 	var aim: Vector2 = event.get("aim", BattleSim.NO_AIM)
 	var aimed := aim != BattleSim.NO_AIM
 	var radius: float = event.get("radius", 0.0)
+	var shape: CardData.AimShape = event.get("shape", CardData.AimShape.CIRCLE)
+	var line := aimed and shape != CardData.AimShape.CIRCLE
 	var group := UiKit.spell_group_of(card)
 	var friendly := group == CardData.SpellGroup.HEALING or group == CardData.SpellGroup.BUFF
 	var targets: Array[String] = [] # Damaged enemies.
@@ -867,7 +870,7 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 	var fireballs := card.element == CardData.Element.FIRE and not friendly and not targets.is_empty()
 	if not fireballs:
 		if aimed:
-			AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element))
+			AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element), shape)
 		if friendly:
 			for id in reached:
 				_fx.rise(_token_center(id), UiKit.element_color(card.element))
@@ -877,7 +880,14 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 		var points: Array[Vector2] = []
 		for id in reached:
 			points.append(_token_center(id))
-		if aimed:
+		if line:
+			var debuff := group == CardData.SpellGroup.DEBUFF
+			_along_line(aim, shape, func(at: Vector2, index: int) -> void:
+				var hit: Array[Vector2] = []
+				if index == 1:
+					hit = points # The units get their own effect once.
+				_fx.impact(card.element, at, hit, AimCircle.half_axes(minf(radius, 1.0)), debuff))
+		elif aimed:
 			_fx.impact(card.element, _aim_center(aim), points, AimCircle.half_axes(radius),
 				group == CardData.SpellGroup.DEBUFF)
 		elif card.element == CardData.Element.WATER:
@@ -896,8 +906,12 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 	if aimed:
 		var at := _aim_center(aim)
 		_fx.fireball(origin, at, func() -> void:
-			AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element))
-			_fx.explosion(at, 1.0 + 0.4 * radius)
+			AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element), shape)
+			if line:
+				_along_line(aim, shape, func(spot: Vector2, _index: int) -> void:
+					_fx.explosion(spot, 0.9))
+			else:
+				_fx.explosion(at, 1.0 + 0.4 * radius)
 			for target in targets:
 				if on_water.call(target):
 					_fx.steam_burst(_token_center(target))
@@ -922,6 +936,20 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 
 func _aim_center(aim: Vector2) -> Vector2:
 	return _fx.to_local(_board.global_position + BoardView.aim_to_point(aim))
+
+
+## Calls `burst(at, index)` at 3 to 5 spots along the line, one shortly after the other.
+func _along_line(aim: Vector2, shape: CardData.AimShape, burst: Callable) -> void:
+	var row := shape == CardData.AimShape.ROW
+	var length := BattleSim.BOARD_WIDTH if row else BattleSim.BOARD_HEIGHT
+	var count := clampi(roundi(length / 2.0), 3, 5)
+	for i in count:
+		var along := -0.5 + length * (i + 0.5) / count
+		var at := _aim_center(Vector2(along, aim.y) if row else Vector2(aim.x, along))
+		if i == 0:
+			burst.call(at, i)
+		else:
+			get_tree().create_timer(0.08 * i).timeout.connect(burst.bind(at, i))
 
 
 ## Status chips over a unit; the full names are in its tooltip.
