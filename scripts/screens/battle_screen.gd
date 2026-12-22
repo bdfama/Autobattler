@@ -2,7 +2,8 @@ extends Control
 ## Preparation and fight on the board.
 ## Prep: click a hero on the bench and click a cell to place it (or drag it), hand out
 ## skills from the bag (TeamPanel), then press Start.
-## Fight: the BattleSim advances 10 ticks per second; click cards to cast them.
+## Fight: the BattleSim advances 10 ticks per second; drag cards onto the field to cast
+## them (SpellAim).
 ## Clicking a hero on the board shows its stats and gear at any time.
 
 ## Right hand column: damage monitor and log.
@@ -34,8 +35,8 @@ var _tokens: Dictionary = {} ## unit id -> UnitToken
 var _hand_row: HBoxContainer
 var _energy_label: Label
 var _you_bar: YouBar
-## The card waiting for its target to be clicked. The fight stands still meanwhile.
-var _targeting: CardInstance
+## Aiming a card from the hand. The fight stands still meanwhile.
+var _aim: SpellAim
 var _hint: Label
 var _log: RichTextLabel
 ## Damage, tanking and healing per unit, live during the fight.
@@ -197,6 +198,16 @@ func _build_ui() -> void:
 	_hand_row.visible = false
 	add_child(_team)
 	add_child(_hand_row)
+
+	_aim = SpellAim.new().setup(_board, _you_bar, _hand_row, _hand_views, _tokens)
+	_aim.can_play = func(card: CardInstance) -> bool:
+		return hand.has(card) and _is_playable_now(card) and card.get_cost() <= energy and not _fx_hold
+	_aim.covered = func(point: Vector2) -> bool:
+		return _ui_covers(point) or (_hand_row.visible and Rect2(HAND_AT, Vector2(HAND_WIDTH, 720 - HAND_AT.y)).has_point(point))
+	_aim.cast_requested.connect(cast)
+	_aim.changed.connect(_update_hint)
+	_aim.refused.connect(func(text: String) -> void: _hint.text = text)
+	add_child(_aim)
 
 
 func _outlined_label(font_size: int, color: Color) -> Label:
@@ -404,6 +415,7 @@ func _refresh_hand() -> void:
 		for card in hand:
 			var view := CardView.new().setup_instance(card, true, true)
 			view.pressed.connect(_on_card_clicked.bind(card))
+			view.gui_input.connect(_aim.card_input.bind(view))
 			var holder := Control.new()
 			holder.custom_minimum_size = Vector2(CardView.COMPACT_SIZE.x, 720 - HAND_AT.y)
 			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -419,6 +431,8 @@ func _refresh_hand() -> void:
 	var room := HAND_WIDTH - CardView.COMPACT_SIZE.x * hand.size()
 	_hand_row.add_theme_constant_override("separation", mini(8, floori(room / maxf(hand.size() - 1, 1))))
 	_update_energy_label()
+	if _aim.active() and not hand.has(_aim.card):
+		_aim.cancel()
 	_update_hint()
 
 
@@ -429,10 +443,10 @@ func _raise_card(view: CardView, up: bool) -> void:
 
 
 func _update_hint() -> void:
-	if _targeting != null:
-		_hint.text = "Choose a target for %s: a hero or You (right click: cancel)." % _targeting.data.display_name
+	if _aim.active():
+		_hint.text = _aim.hint()
 	elif phase == Phase.FIGHT:
-		_hint.text = "Click a card to cast it. Click a hero or You to see stats."
+		_hint.text = "Drag a card onto the field to cast it. Click a hero for stats."
 	elif phase == Phase.DONE:
 		_hint.text = ""
 	elif _team.held == null:
@@ -485,8 +499,8 @@ func _on_held_changed(piece: CardInstance) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _targeting != null:
-		_input_target(event)
+	if _aim.active():
+		_aim.handle(event)
 		return
 	if _team.held == null or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -520,14 +534,14 @@ func _on_card_clicked(card: CardInstance) -> void:
 		_hint.text = "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
 	elif phase == Phase.PREP:
 		_hint.text = "Cards are played during the fight. Press Start battle first."
-	elif _targeting == card:
-		_cancel_target()
+	elif _aim.card == card:
+		_aim.cancel()
 	elif card.get_cost() > energy:
 		_hint.text = "Not enough energy for %s (costs %d, you have %d)." % [card.data.display_name, card.get_cost(), energy]
 	elif phase == Phase.FIGHT:
-		_cancel_target()
-		if card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty():
-			_choose_target(card)
+		_aim.cancel()
+		if card.data.is_aimed() or (card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()):
+			_aim.start(card, false)
 		else:
 			cast(card)
 
@@ -543,13 +557,14 @@ func _on_you_clicked() -> void:
 		_select_unit(sim.commander)
 
 
-## Pays for a card and plays it. `focus` gets the effects meant for yourself (null = You).
-func cast(card: CardInstance, focus: BattleUnit = null) -> bool:
+## Pays for a card and plays it. `focus` gets the effects meant for yourself (null = You),
+## `aim` is where an aimed card lands (NO_AIM = the sim picks the best spot).
+func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	if phase != Phase.FIGHT or card.get_cost() > energy or not card.data.is_castable() or _fx_hold:
 		return false
 	energy -= card.get_cost()
 	hand.erase(card)
-	sim.play_spell(card, focus)
+	sim.play_spell(card, focus, aim)
 	_apply_events(sim.take_events())
 	if RunState.use_spell(card):
 		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
@@ -559,55 +574,8 @@ func cast(card: CardInstance, focus: BattleUnit = null) -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- card targets
-
-## Cards such as Barrier can go on a hero or on You. The fight waits for the click.
-func _choose_target(card: CardInstance) -> void:
-	_targeting = card
-	var cells: Array[Vector2i] = []
-	for unit in sim.living(BattleSim.Team.PLAYER):
-		cells.append(unit.cell)
-	_board.highlight_cells(cells)
-	_you_bar.set_highlight(true)
-	_update_hint()
-
-
-func _input_target(event: InputEvent) -> void:
-	if (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) \
-			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
-		_cancel_target()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var focus: BattleUnit = null
-		if _you_bar.get_global_rect().has_point(event.global_position):
-			focus = sim.commander
-		else:
-			var token := _board.token_at(event.global_position)
-			var cell := _board.cell_at(event.global_position)
-			for unit in sim.living(BattleSim.Team.PLAYER):
-				if (token != null and token.unit_id == unit.id) or (focus == null and unit.cell == cell):
-					focus = unit
-		if focus == null:
-			return # Cards and buttons handle their own clicks.
-		var card := _targeting
-		_cancel_target()
-		cast(card, focus)
-	else:
-		return
-	get_viewport().set_input_as_handled()
-
-
-func _cancel_target() -> void:
-	if _targeting == null:
-		return
-	_targeting = null
-	var none: Array[Vector2i] = []
-	_board.highlight_cells(none)
-	_you_bar.set_highlight(false)
-	_update_hint()
-
-
 func _put_everything_down() -> void:
-	_cancel_target()
+	_aim.cancel()
 	_team.put_down()
 
 
@@ -634,6 +602,7 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks)
 	_board.clear_tokens()
 	_tokens.clear()
+	_aim.sim = sim
 	for unit in sim.units:
 		var token := UnitToken.new().setup(unit.display_name, unit.element, unit.data.art, unit.level,
 			unit.team == BattleSim.Team.ENEMY, unit.card.items.size() if unit.card else 0)
@@ -696,7 +665,11 @@ func _process(delta: float) -> void:
 	if _stats_left <= 0.0:
 		_stats_left = 0.25
 		_stats.show_rows(sim.team_stats())
-	if _fx_hold or _targeting != null:
+		# Statuses also wear off without an event.
+		if not _fx_hold:
+			for unit in sim.units:
+				_show_statuses(unit.id)
+	if _fx_hold or _aim.active():
 		return
 	_accumulator += delta * speed * _time_scale
 	_regen_left -= delta * speed * _time_scale
@@ -739,9 +712,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"block":
 				_on_block(event["target"])
 			"status":
-				var token: UnitToken = _tokens.get(event["target"])
-				if token != null:
-					token.set_status_text(event["text"])
+				if _tokens.has(event["target"]):
+					_show_statuses(event["target"])
 				elif event["target"] == "player":
 					_refresh_from_commander()
 				_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
@@ -815,13 +787,17 @@ func _apply_events(events: Array[Dictionary]) -> void:
 
 # ---------------------------------------------------------------- spell effects
 
-## Fire spells throw fireballs at every enemy they damage; the sim waits until they land,
-## then the hits play with an explosion, hit-stop, slow motion and screen shake.
-## Water spells splash on their targets. Returns true if it took over the remaining events.
+## Aimed spells land on their circle: one big fireball, a splash or a pulse in the element
+## color. Other fire spells throw a fireball at every enemy they damage. With fireballs the
+## sim waits until they land, then the hits play with hit-stop, slow motion and screen
+## shake. Returns true if it took over the remaining events.
 func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 	var card := CardDB.get_card(StringName(event.get("card_id", "")))
 	if card == null:
 		return false
+	var aim: Vector2 = event.get("aim", BattleSim.NO_AIM)
+	var aimed := aim != BattleSim.NO_AIM
+	var radius: float = event.get("radius", 0.0)
 	var targets: Array[String] = []
 	for later in rest:
 		if later["type"] == "spell":
@@ -830,34 +806,69 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 			var unit := _unit_by_id(later["target"])
 			if unit != null and unit.team == BattleSim.Team.ENEMY:
 				targets.append(later["target"])
+	var fireballs := card.element == CardData.Element.FIRE and not targets.is_empty()
+	if aimed and not fireballs:
+		AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element))
+		if card.element == CardData.Element.WATER:
+			var half := AimCircle.half_axes(radius) * 0.6
+			_fx.splash(_aim_center(aim), 1.3)
+			for offset: Vector2 in [Vector2(-half.x, 0), Vector2(half.x, 0), Vector2(0, -half.y), Vector2(0, half.y)]:
+				_fx.splash(_aim_center(aim) + offset, 0.8)
+		return false
 	if targets.is_empty():
 		return false
 	if card.element == CardData.Element.WATER:
 		for target in targets:
 			_fx.splash(_token_center(target))
 		return false
-	if card.element != CardData.Element.FIRE:
+	if not fireballs:
 		return false
 	_write("You cast [b]%s[/b]" % event["name"])
 	_fx_hold = true
 	var origin := _fx.to_local(_board.global_position + BoardView.cell_center(Vector2i(3, BattleSim.BOARD_HEIGHT - 1)) + Vector2(-20, 30))
+	var on_water := func(target: String) -> bool:
+		var unit := _unit_by_id(target)
+		return unit != null and unit.element == CardData.Element.WATER
+	var land := func() -> void:
+		_apply_events(rest)
+		_hit_stop()
+	if aimed:
+		var at := _aim_center(aim)
+		_fx.fireball(origin, at, func() -> void:
+			AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element))
+			_fx.explosion(at, 1.0 + 0.4 * radius)
+			for target in targets:
+				if on_water.call(target):
+					_fx.steam_burst(_token_center(target))
+			land.call())
+		return true
 	var landed := [0]
 	for n in targets.size():
 		var target := targets[n]
-		var unit := _unit_by_id(target)
-		var on_water := unit != null and unit.element == CardData.Element.WATER
+		var steams: bool = on_water.call(target)
 		var impact := func() -> void:
 			var at := _token_center(target)
 			_fx.explosion(at, 1.0)
-			if on_water:
+			if steams:
 				_fx.steam_burst(at)
 			landed[0] += 1
 			if landed[0] == targets.size():
-				_apply_events(rest)
-				_hit_stop()
+				land.call()
 		get_tree().create_timer(0.09 * n).timeout.connect(func() -> void:
 			_fx.fireball(origin, _token_center(target), impact))
 	return true
+
+
+func _aim_center(aim: Vector2) -> Vector2:
+	return _fx.to_local(_board.global_position + BoardView.aim_to_point(aim))
+
+
+## Status chips over a unit; the full names are in its tooltip.
+func _show_statuses(unit_id: String) -> void:
+	var token: UnitToken = _tokens.get(unit_id)
+	var unit := _unit_by_id(unit_id)
+	if token != null and unit != null:
+		token.set_statuses(unit.statuses)
 
 
 ## A hero casts an equipped skill or a fused combo: play its effect on the targets.
@@ -1019,6 +1030,7 @@ func _write(line: String) -> void:
 
 func _end_battle(event: Dictionary) -> void:
 	phase = Phase.DONE
+	_aim.cancel()
 	RunState.last_fight_stats = sim.team_stats()
 	_stats.show_rows(RunState.last_fight_stats)
 	_refresh_hand()

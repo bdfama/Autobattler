@@ -23,6 +23,7 @@ display_name = "Inferno"
 element = 3
 rarity = 2
 cost = 2
+aim_radius = 2.2
 effects = Array[ExtResource("1_wyews")]([SubResource("Resource_ufugh"), SubResource("Resource_aypxr")])
 max_uses = 2
 unlocked_by_default = false
