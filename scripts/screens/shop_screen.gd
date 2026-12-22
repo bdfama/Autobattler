@@ -124,15 +124,11 @@ func _card_slot(key: String, index: int) -> Control:
 func _build_relics() -> void:
 	var column := _section("relics", "Relics", Rect2(MARGIN, BOTTOM_Y, SIDE_WIDTH + GAP + MIDDLE_WIDTH, BOTTOM_HEIGHT),
 		UiKit.RELIC_COLOR)
-	# The message shares the heading's line, so it never moves anything.
-	var message := UiKit.label(_message, 15, Color("9be8b4"))
-	message.name = "Message"
-	message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	message.mouse_filter = Control.MOUSE_FILTER_PASS
-	message.tooltip_text = _message
-	column.get_node("Head").add_child(message)
+	# The prices share the heading's line, each above its relic: long relic texts need the height.
+	var head: HBoxContainer = column.get_node("Head")
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.custom_minimum_size.y = 36
+	var title := head.get_child(0)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -141,6 +137,14 @@ func _build_relics() -> void:
 	var price := RunState.rules.relic_price
 	for i in _relics.size():
 		var relic := _relics[i]
+		var above := HBoxContainer.new()
+		above.custom_minimum_size.x = RELIC_WIDTH
+		head.add_child(above)
+		if i == 0:
+			title.reparent(above, false)
+		var space := _blank(Vector2.ZERO)
+		space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		above.add_child(space)
 		var slot := VBoxContainer.new()
 		slot.name = "Offer_relics_%d" % i
 		slot.custom_minimum_size.x = RELIC_WIDTH
@@ -151,13 +155,10 @@ func _build_relics() -> void:
 			empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			slot.add_child(empty)
 			continue
-		var top := HBoxContainer.new()
-		slot.add_child(top)
-		top.alignment = BoxContainer.ALIGNMENT_END
 		var buy := _price_button(price, "", _buy_relic.bind(i))
 		buy.name = "BuyRelic_%d" % i
 		buy.disabled = RunState.gold < price
-		top.add_child(buy)
+		above.add_child(buy)
 		var card := UiKit.relic_card(relic, _buy_relic.bind(i), "", RELIC_WIDTH)
 		card.name = "Relic_%d" % i
 		card.disabled = RunState.gold < price
@@ -169,6 +170,15 @@ func _build_services() -> void:
 	var x := MARGIN + SIDE_WIDTH + MIDDLE_WIDTH + GAP * 2
 	var column := _section("services", "Services", Rect2(x, BOTTOM_Y, SIDE_WIDTH, BOTTOM_HEIGHT))
 	column.add_theme_constant_override("separation", 3)
+	# The message shares the heading's line, so it never moves anything.
+	var message := UiKit.label(_message, 15, Color("9be8b4"))
+	message.name = "Message"
+	message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	message.mouse_filter = Control.MOUSE_FILTER_PASS
+	message.tooltip_text = _message
+	column.get_node("Head").add_child(message)
 	var rules := RunState.rules
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 8)
