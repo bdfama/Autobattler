@@ -34,6 +34,7 @@ var _relics_seen: Array[RelicData] = []
 var _relic_energy: int = 0
 var _board: BoardView
 var _tokens: Dictionary = {} ## unit id -> UnitToken
+var _glides: Dictionary = {} ## unit id -> the Tween moving its token
 var _hand_row: HBoxContainer
 var _energy_label: Label
 var _you_bar: YouBar
@@ -687,6 +688,7 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks)
 	_board.clear_tokens()
 	_tokens.clear()
+	_glides.clear()
 	_aim.sim = sim
 	for unit in sim.units:
 		var token := UnitToken.new().setup(unit.display_name, unit.element, unit.data.art, unit.level,
@@ -772,14 +774,16 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"move":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
-					var tween := token.create_tween()
-					token.look_at_cell(event["cell"])
+					var step: Vector2i = (event["cell"] - token.cell).abs()
+					var jump := maxi(step.x, step.y) > 1
+					token.play_walk(event["cell"], speed)
 					token.cell = event["cell"]
-					tween.tween_property(token, "position", _board.token_position(token, event["cell"]), 0.15 / speed)
+					_glide(token, 0.15 / speed if jump else _step_time(event["unit"]))
 			"attack":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					token.play_attack(_cell_of(event["target"]), speed)
+					_hurry_glide(token)
 					if not token.has_attack_sheet():
 						token.flash()
 			"damage":
@@ -814,6 +818,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"died":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
+					_hurry_glide(token)
 					token.fade_out()
 				_write("[color=#ff6b6b]%s is defeated[/color]" % _name_of(event["unit"]))
 			"spell":
@@ -837,6 +842,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					token.play_cast(Vector2i(-1, -1), speed)
+					_hurry_glide(token)
 					token.set_mana(0, 1)
 					token.pop_number(event["name"], Color("5ab4ff"))
 				_write("[color=#5ab4ff]%s uses [b]%s[/b]![/color]" % [_name_of(event["unit"]), event["name"]])
@@ -903,6 +909,7 @@ func _on_revived(event: Dictionary) -> void:
 	if token == null or unit == null:
 		return
 	token.cell = event["cell"]
+	_stop_glide(token)
 	token.position = _board.token_position(token, event["cell"])
 	token.fade_in()
 	token.set_hp(event["hp"], unit.max_hp)
@@ -1031,6 +1038,39 @@ func _along_line(aim: Vector2, shape: CardData.AimShape, burst: Callable) -> voi
 			get_tree().create_timer(0.08 * i).timeout.connect(burst.bind(at, i))
 
 
+## Real seconds between two steps of a unit, so that steps in a row join into one glide.
+func _step_time(unit_id: String) -> float:
+	return _unit_by_id(unit_id).move_ticks / float(BattleSim.TICKS_PER_SECOND) / speed
+
+
+## Moves a token from where it is now to its cell at a steady pace. The walk ends if no
+## next step follows within a tick.
+func _glide(token: UnitToken, time: float) -> void:
+	_stop_glide(token)
+	var tween := token.create_tween()
+	tween.tween_property(token, "position", _board.token_position(token, token.cell), time)
+	tween.tween_interval(1.0 / BattleSim.TICKS_PER_SECOND / speed)
+	tween.tween_callback(token.stop_walk)
+	_glides[token.unit_id] = tween
+
+
+func _stop_glide(token: UnitToken) -> void:
+	var tween: Tween = _glides.get(token.unit_id)
+	if tween != null:
+		tween.kill()
+	_glides.erase(token.unit_id)
+	token.stop_walk()
+
+
+## A unit that attacks, casts or falls while on its way covers the rest quickly.
+func _hurry_glide(token: UnitToken) -> void:
+	token.stop_walk()
+	var tween: Tween = _glides.get(token.unit_id)
+	if tween != null and tween.is_running() \
+			and not token.position.is_equal_approx(_board.token_position(token, token.cell)):
+		_glide(token, 0.1 / speed)
+
+
 ## Status chips over a unit; the full names are in its tooltip.
 func _show_statuses(unit_id: String) -> void:
 	var token: UnitToken = _tokens.get(unit_id)
@@ -1044,6 +1084,7 @@ func _on_skill(event: Dictionary) -> void:
 	var caster: UnitToken = _tokens.get(event["unit"])
 	if caster != null:
 		caster.play_cast(_cell_of(event.get("target", "")), speed)
+		_hurry_glide(caster)
 		caster.set_mana(0, 1)
 		caster.pop_number(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 	elif event["unit"] == "player":

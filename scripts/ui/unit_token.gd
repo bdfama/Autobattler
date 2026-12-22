@@ -158,6 +158,18 @@ func play_attack(target: Vector2i, speed: float = 1.0) -> void:
 	_move_body(way.normalized() * LUNGE, speed)
 
 
+## A step toward a board cell: turn there and loop the walk sheet, if there is one.
+func play_walk(target: Vector2i, speed: float = 1.0) -> void:
+	look_at_cell(target)
+	if _sprite != null:
+		_sprite.start_walk(speed)
+
+
+func stop_walk() -> void:
+	if _sprite != null:
+		_sprite.stop_walk()
+
+
 func play_cast(target: Vector2i, speed: float = 1.0) -> void:
 	look_at_cell(target)
 	if _sprite != null and _sprite.has_sheet(&"cast"):
