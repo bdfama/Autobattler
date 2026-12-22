@@ -1331,9 +1331,13 @@ func place_unit(unit: BattleUnit, cell: Vector2i) -> void:
 
 # ---------------------------------------------------------------- floor spots
 
-## The BoardLayout.Spot under a unit, or -1. You are not on the board.
+## The BoardLayout.Spot that works on a unit, or -1. You are not on the board and buff
+## spots do nothing for enemies.
 func spot_of(unit: BattleUnit) -> int:
-	return -1 if unit.is_commander else layout.spots.get(unit.cell, -1)
+	if unit.is_commander:
+		return -1
+	var spot: int = layout.spots.get(unit.cell, -1)
+	return -1 if spot in BoardLayout.BUFFS and unit.team != Team.PLAYER else spot
 
 
 ## Tells the screen when a unit steps on or off a spot (dying steps off).

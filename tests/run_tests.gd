@@ -56,6 +56,7 @@ func _initialize() -> void:
 	_test_every_encounter_ends()
 	_test_board_layouts()
 	_test_floor_spots()
+	_test_boss_spots()
 	_test_element_wheel()
 	_test_reactions()
 	_test_you_fights()
@@ -2232,6 +2233,7 @@ func _test_missing_cells_on_screen() -> void:
 			run.current_node = id
 			break
 	run.map[run.current_node].encounter = lib.encounters[&"slimes"]
+	run.buff_spots.assign([BoardLayout.Spot.SPRING])
 	var hero := CardInstance.new(card("mosswarden"))
 	run.deck.append(hero)
 	run.board.clear()
@@ -2244,7 +2246,7 @@ func _test_missing_cells_on_screen() -> void:
 	check(layout.id == &"verdant_steps" and run.board.size() == 1 and layout.has_cell(cell), "a hero on a missing cell moves to an existing one")
 	check(not screen._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
 		"heroes can't be put on missing cells")
-	screen._update_spots({"hero_cell": cell}, screen._board.cell_center(Vector2i(4, 7)))
+	screen._update_spots({"hero_cell": cell}, screen._board.cell_center(Vector2i(3, 7)))
 	check(screen._hint.text.begins_with("Spring spot"), "the hint explains the spot under a carried hero")
 	screen._start_fight()
 	check(screen.sim.layout == layout, "the fight uses the layout of the screen")
@@ -3008,7 +3010,10 @@ func _test_board_layouts() -> void:
 	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		var layout := BoardLayout.of(layout_id)
+		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2}[String(layout.island).get_slice("_", 0)],
+			"%s: number of debuff spots" % layout_id)
 		for cell: Vector2i in layout.spots:
+			check(cell.y < BattleSim.PLAYER_FIRST_ROW and not BoardLayout.is_buff(layout.spots[cell]), "%s: only debuffs, on the enemy half" % layout_id)
 			check(layout.has_cell(cell), "%s: spot %s is on the floor" % [layout_id, cell])
 		for e: EncounterData in lib.encounters.values():
 			for s in e.enemies:
@@ -3119,3 +3124,28 @@ func _test_floor_spots() -> void:
 	sim.place_unit(hero, Vector2i(3, 9))
 	check(sim._attack_interval(hero) == roundi(interval * 1.25), "Mire: slower attacks")
 	check(sim.spot_of(sim.commander) == -1, "You stand on no spot")
+	var enemy: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	enemy.cell = Vector2i(0, 9)
+	check(sim.spot_of(enemy) == -1, "a buff spot does nothing for an enemy")
+	enemy.cell = Vector2i(4, 9)
+	check(sim.spot_of(enemy) == BoardLayout.Spot.EMBER, "a debuff spot works on enemies too")
+	for layout_id: StringName in BoardLayout.LAYOUTS:
+		for cell in BoardLayout.BUFF_CELLS:
+			check(BoardLayout.of(layout_id).has_cell(cell) and BattleSim.is_player_cell(cell), "%s: buff cell %s is on your side" % [layout_id, cell])
+
+
+func _test_boss_spots() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.BOSS:
+			run.current_node = id
+	run.map[run.current_node].encounter = lib.encounters[&"slimes"]
+	check(run.board_layout().spots.is_empty(), "no spots before the first boss")
+	for count in range(1, 5):
+		run.finish_battle("player", 50)
+		check(run.pending_spot_choice == (count <= 3), "boss %d gives a spot: %s" % [count, count <= 3])
+		run.add_buff_spot(BoardLayout.Spot.GUARD)
+		check(run.buff_spots.size() == mini(count, 3) and run.board_layout().spots.size() == mini(count, 3), "spots after boss %d" % count)
+	run.start_run(lib.classes[&"warrior"], 6)
+	check(run.buff_spots.is_empty(), "a new run starts without spots")

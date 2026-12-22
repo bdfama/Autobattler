@@ -52,6 +52,9 @@ var last_gold_reward: int = 0
 ## BattleSim.team_stats() of the last fight, for the reward screen.
 var last_fight_stats: Array[Dictionary] = []
 var pending_relic_choice: bool = false
+## Floor spots (BoardLayout.Spot) earned from the first bosses; on every battlefield of the run.
+var buff_spots: Array[int] = []
+var pending_spot_choice: bool = false
 var last_victory: bool = false
 var gems_earned: int = 0
 var seed_value: int = 0
@@ -95,6 +98,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	current_node = -1
 	gems_earned = 0
 	pending_relic_choice = false
+	buff_spots.clear()
+	pending_spot_choice = false
 	act = 1
 	floor_offset = 0
 	cleared_all_acts = false
@@ -610,6 +615,8 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	if map[current_node].type == MapNode.Type.BOSS:
 		# Every boss gives a relic. The last boss of an act opens the next act.
 		pending_relic_choice = true
+		# The first three also give a buff spot.
+		pending_spot_choice = buff_spots.size() < BoardLayout.BUFF_CELLS.size()
 		if map[current_node].floor_index == act_floors() - 1:
 			pending_next_act = true
 			if act == rules.bosses_per_act.size() and not cleared_all_acts:
@@ -761,7 +768,17 @@ func place_hero(card: CardInstance, cell: Vector2i) -> bool:
 
 ## The battlefield of the current fight.
 func board_layout() -> BoardLayout:
-	return BoardLayout.for_fight(act, floor_number())
+	var layout := BoardLayout.for_fight(act, floor_number())
+	layout.add_buffs(buff_spots)
+	return layout
+
+
+## The buff spot you choose after one of the first bosses.
+func add_buff_spot(spot: BoardLayout.Spot) -> void:
+	if pending_spot_choice and BoardLayout.is_buff(spot):
+		pending_spot_choice = false
+		buff_spots.append(spot)
+		changed.emit()
 
 
 ## Heroes keep their cells between fights; those whose cell does not exist on this

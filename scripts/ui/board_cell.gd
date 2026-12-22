@@ -40,7 +40,7 @@ func _draw() -> void:
 		Vector2(half.x, size.y - 1), Vector2(2, half.y)])
 	var lands := board.landing == cell
 	if spot >= 0:
-		_draw_pad(half)
+		draw_pad(self, half, spot)
 	if not highlighted and not lands:
 		if spot < 0 and board.show_spots and BattleSim.is_player_cell(cell) and board.token_on(cell) == null:
 			_draw_spot(half)
@@ -51,15 +51,15 @@ func _draw() -> void:
 
 
 ## A floor spot: a colored plate with its sign. Buffs are bright, debuffs dark with a bright rim.
-func _draw_pad(half: Vector2) -> void:
+static func draw_pad(on: CanvasItem, half: Vector2, spot: int) -> void:
 	var color: Color = PAD_COLORS[spot]
 	var good := BoardLayout.is_buff(spot as BoardLayout.Spot)
 	var rim := PackedVector2Array()
 	for corner: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
 		rim.append(half + corner * half * 0.8)
-	draw_colored_polygon(rim, Color(color, 0.5) if good else Color(color.darkened(0.75), 0.75))
+	on.draw_colored_polygon(rim, Color(color, 0.5) if good else Color(color.darkened(0.75), 0.75))
 	rim.append(rim[0])
-	draw_polyline(rim, Color(color.lightened(0.2), 0.95), 3.0)
+	on.draw_polyline(rim, Color(color.lightened(0.2), 0.95), 3.0)
 	var rows: Array = SIGNS[spot]
 	var from := half - Vector2((rows[0] as String).length(), rows.size()) * SIGN_PIXEL / 2.0
 	for pass_index in 2:
@@ -69,9 +69,9 @@ func _draw_pad(half: Vector2) -> void:
 				if row[x] == "#":
 					var at := (from + Vector2(x, y) * SIGN_PIXEL).round()
 					if pass_index == 0:
-						draw_rect(Rect2(at - Vector2(2, 2), Vector2.ONE * (SIGN_PIXEL + 4.0)), Color(0.06, 0.08, 0.1, 0.9))
+						on.draw_rect(Rect2(at - Vector2(2, 2), Vector2.ONE * (SIGN_PIXEL + 4.0)), Color(0.06, 0.08, 0.1, 0.9))
 					else:
-						draw_rect(Rect2(at, Vector2.ONE * SIGN_PIXEL), color.lightened(0.45))
+						on.draw_rect(Rect2(at, Vector2.ONE * SIGN_PIXEL), color.lightened(0.45))
 
 
 ## A flat pebble-like dot on the floor.

@@ -86,6 +86,7 @@ func go():
 					var cards: Array = run.reward_cards(5 if elite else 4)
 					cards.sort_custom(func(a, b): return val(a) > val(b))
 					for i in (2 if elite else 1): run.acquire(cards[i])
+				if run.pending_spot_choice: run.add_buff_spot([0, 2, 1][run.buff_spots.size()]) # might, spring, guard
 				if run.pending_relic_choice:
 					var r: Array = run.random_relics(1)
 					if r.size(): run.add_relic(r[0])

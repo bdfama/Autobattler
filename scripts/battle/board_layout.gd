@@ -3,24 +3,28 @@ extends RefCounted
 ## Shape of one battlefield: which cells of the 7x10 board exist and which hold a
 ## floor spot. Pure data; BattleSim applies the rules.
 
-## Floor spots. They work for both teams while a living unit stands on them.
+## Floor spots, active while a living unit stands on them. Debuffs belong to a layout, lie on
+## the enemy half and hurt both teams. Buffs are earned from bosses and only help your heroes.
 enum Spot { MIGHT, GUARD, SPRING, MIRE, EMBER }
 
 const LAYOUTS: Dictionary = {
 	&"verdant": {"island": &"verdant", "gone": [], "spots": {}},
 	&"verdant_steps": {"island": &"verdant_steps", "gone": [Rect2i(0, 8, 2, 2), Rect2i(6, 0, 1, 3)],
-		"spots": {Vector2i(3, 5): Spot.GUARD, Vector2i(4, 7): Spot.SPRING, Vector2i(2, 3): Spot.MIRE}},
+		"spots": {}},
 	&"ember": {"island": &"ember", "gone": [],
-		"spots": {Vector2i(2, 5): Spot.MIGHT, Vector2i(4, 5): Spot.EMBER, Vector2i(4, 4): Spot.MIGHT, Vector2i(2, 4): Spot.EMBER}},
+		"spots": {Vector2i(3, 3): Spot.EMBER}},
 	&"ember_corner": {"island": &"ember_corner", "gone": [Rect2i(5, 8, 2, 2), Rect2i(0, 0, 1, 3)],
-		"spots": {Vector2i(3, 6): Spot.MIGHT, Vector2i(1, 5): Spot.EMBER, Vector2i(5, 3): Spot.EMBER}},
-	&"spire": {"island": &"spire", "gone": [], "spots": {}},
+		"spots": {Vector2i(2, 4): Spot.EMBER}},
+	&"spire": {"island": &"spire", "gone": [], "spots": {Vector2i(2, 3): Spot.MIRE, Vector2i(4, 4): Spot.EMBER}},
 	&"spire_cross": {"island": &"spire_cross",
 		"gone": [Rect2i(0, 0, 1, 3), Rect2i(6, 0, 1, 3), Rect2i(0, 8, 1, 2), Rect2i(6, 8, 1, 2)],
-		"spots": {Vector2i(3, 5): Spot.MIRE, Vector2i(1, 6): Spot.MIGHT, Vector2i(5, 6): Spot.GUARD, Vector2i(3, 3): Spot.MIGHT}},
+		"spots": {Vector2i(3, 3): Spot.EMBER, Vector2i(5, 4): Spot.MIRE}},
 	&"frost": {"island": &"frost", "gone": [],
-		"spots": {Vector2i(1, 5): Spot.GUARD, Vector2i(5, 5): Spot.MIRE, Vector2i(3, 7): Spot.SPRING, Vector2i(3, 2): Spot.SPRING}},
+		"spots": {Vector2i(2, 4): Spot.MIRE, Vector2i(4, 3): Spot.MIRE}},
 }
+## Cells of the buff spots you earn, in that order. They exist on every layout.
+const BUFF_CELLS: Array[Vector2i] = [Vector2i(3, 7), Vector2i(2, 5), Vector2i(5, 6)]
+const BUFFS: Array[Spot] = [Spot.MIGHT, Spot.GUARD, Spot.SPRING]
 ## Layout ids per world; fights in a world take turns by floor.
 const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember_corner"], [&"spire", &"frost", &"spire_cross"]]
 
@@ -54,6 +58,12 @@ static func of(layout_id: StringName) -> BoardLayout:
 static func for_fight(act: int, floor_number: int) -> BoardLayout:
 	var names: Array = WORLDS[posmod(act - 1, WORLDS.size())]
 	return of(names[posmod(floor_number - 1, names.size())])
+
+
+## Puts the earned buff spots on the floor.
+func add_buffs(buffs: Array[int]) -> void:
+	for i in mini(buffs.size(), BUFF_CELLS.size()):
+		spots[BUFF_CELLS[i]] = buffs[i]
 
 
 func has_cell(cell: Vector2i) -> bool:
@@ -96,4 +106,4 @@ static func spot_text(spot: Spot, rules: GameRules = null) -> String:
 
 
 static func is_buff(spot: Spot) -> bool:
-	return spot in [Spot.MIGHT, Spot.GUARD, Spot.SPRING]
+	return spot in BUFFS
