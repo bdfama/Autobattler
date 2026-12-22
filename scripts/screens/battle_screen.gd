@@ -97,8 +97,10 @@ func _ready() -> void:
 func _build_ui() -> void:
 	_board = BoardView.new()
 	_board.act = RunState.act
+	_board.floor_number = RunState.floor_number()
+	_board.show_spots = true
 	var sky := BattleBackdrop.new()
-	sky.horizon = BoardView.world_for(RunState.act)["sky"]
+	sky.horizon = BoardView.world_for(RunState.act, RunState.floor_number())["sky"]
 	add_child(sky)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)
@@ -669,6 +671,7 @@ func _start_fight() -> void:
 	_put_everything_down()
 	_deselect()
 	phase = Phase.FIGHT
+	_board.show_spots = false
 	RunState.lock_gear()
 	_team.set_fight_mode()
 	_update_step()
