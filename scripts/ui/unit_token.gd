@@ -42,6 +42,7 @@ var body_scale: float = 1.0
 ## Direction the unit looks, one of UnitSprite.DIRECTIONS.
 var facing: String = "north-east"
 var _sprite: UnitSprite
+var _level: int = 1
 var _body_tween: Tween
 var _body_home: Vector2
 var _enemy: bool = false
@@ -79,9 +80,11 @@ var _notes: int = 0
 
 func setup(display_name: String, element: CardData.Element, art: Texture2D, level: int, is_enemy: bool, items: int = 0) -> UnitToken:
 	_enemy = is_enemy
+	_level = level
 	facing = "south-west" if is_enemy else "north-east"
 	if UnitSprite.has_directions(art):
 		_sprite = UnitSprite.new().setup(art, facing)
+		_sprite.set_look(level, false)
 		_body = _sprite
 		_place_sprite()
 	elif art != null:
@@ -292,7 +295,7 @@ func set_origin(origin: CardInstance.Origin, badge: bool = true) -> void:
 	if origin == CardInstance.Origin.NONE:
 		return
 	if origin == CardInstance.Origin.HYBRID and _sprite != null:
-		_sprite.set_hybrid(true)
+		_sprite.set_look(_level, true)
 		_place_sprite()
 		_hud.position = Vector2(size.x / 2.0, 0)
 	if not badge:

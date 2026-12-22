@@ -83,6 +83,10 @@ var is_boss: bool = false ## Takes half stun duration.
 var stats: Dictionary = {"damage": 0, "taken": 0, "healing": 0, "blocked": 0, "shield": 0, "kills": 0, "by_type": {}}
 ## Status -> id of the unit that applied it last (ids, so units hold no reference cycles).
 var status_sources: Dictionary = {}
+## Status -> FightSources source that applied it last, for BattleSim.source_stats().
+var status_rows: Dictionary = {}
+## Equipped skills, as {"id": StringName, "name": String}: each gets a source_stats() row.
+var skill_sources: Array[Dictionary] = []
 
 ## Element mark left by player-side damage: a CardData.Element value, 0 (NEUTRAL) = none.
 var mark: int = 0

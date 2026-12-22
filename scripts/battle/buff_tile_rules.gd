@@ -50,6 +50,13 @@ func _report(sim: BattleSim, unit: BattleUnit) -> void:
 	sim._emit("tile", {"unit": unit.id, "tile": String(unit.tile.id)})
 
 
+## What happens until the returned source is put back counts for this hero's tile on the victory screen.
+func _credit(sim: BattleSim, unit: BattleUnit) -> Dictionary:
+	var previous := sim._source
+	sim._source = FightSources.source(&"tile", unit.tile.id, unit.tile.display_name, unit)
+	return previous
+
+
 # ---------------------------------------------------------------- start
 
 ## Units are built, relics and wounds applied: everything that changes a hero for good.
@@ -83,7 +90,9 @@ func _apply_mods(sim: BattleSim, unit: BattleUnit) -> void:
 	for stat: String in unit.tile.mods:
 		stats[stat] = _value(unit, unit.tile.mods[stat])
 	if not stats.is_empty():
+		var credited := _credit(sim, unit)
 		sim.add_mod(unit, "tile", stats, 0.0)
+		sim._source = credited
 	# Bonus movement speed of the tile itself turns into attack.
 	if unit.tile.rule == &"move_to_attack":
 		var attack := floorf(_value(unit, "move") / _value(unit, "step")) * _value(unit, "attack")
@@ -97,7 +106,9 @@ func on_start(sim: BattleSim) -> void:
 			continue
 		_report(sim, unit)
 		if unit.tile.rule == &"start_block":
+			var credited := _credit(sim, unit)
 			sim.gain_block(unit, int(_value(unit, "block")))
+			sim._source = credited
 
 
 ## A revived hero lost its mods.
@@ -136,11 +147,15 @@ func on_second(sim: BattleSim) -> void:
 					continue
 				for foe in sim.living(BattleSim.Team.ENEMY):
 					if BattleSim.cells_apart(unit.cell, foe.cell) <= int(_value(unit, "radius")):
+						var credited := _credit(sim, unit)
 						sim.lose_hp(foe, int(_value(unit, "damage")), "Burn", unit)
+						sim._source = credited
 			&"super_toxin":
 				for foe in sim.living(BattleSim.Team.ENEMY):
 					if _poisoned_by(foe, unit):
+						var credited := _credit(sim, unit)
 						sim.lose_hp(foe, maxi(int(round(foe.max_hp * _value(unit, "percent") / 100.0)), 1), "Poison", unit)
+						sim._source = credited
 
 
 ## Switches the low HP bonuses on and off.
@@ -157,7 +172,9 @@ func sync(sim: BattleSim) -> void:
 			for stat: String in ["speed", "regen", "lifesteal"]:
 				if unit.tile.values.has(stat):
 					stats[stat] = _value(unit, stat)
+			var credited := _credit(sim, unit)
 			sim.add_mod(unit, "tile:low", stats, 0.0)
+			sim._source = credited
 			_report(sim, unit)
 		else:
 			unit.mods = unit.mods.filter(func(m: Dictionary) -> bool: return m["key"] != "tile:low")
@@ -267,7 +284,9 @@ func _chain(sim: BattleSim, cast: Dictionary) -> void:
 			if BattleSim._distance_sq(foe.cell, first.cell) < BattleSim._distance_sq(next.cell, first.cell):
 				next = foe
 		rest.erase(next)
+		var credited := _credit(sim, unit)
 		sim.relic_damage(unit, next, amount, hits[first]["element"])
+		sim._source = credited
 
 
 # ---------------------------------------------------------------- damage
@@ -358,7 +377,9 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 	if _has(target, &"reflect") and source.is_alive() and not source.is_commander and not sim.finished:
 		var back := int(round((removed + blocked) * _value(target, "percent") / 100.0))
 		if back > 0:
+			var credited := _credit(sim, target)
 			sim.lose_hp(source, back, "Reflect", target)
+			sim._source = credited
 	if source.tile != null and source.is_alive() and not sim.finished:
 		match source.tile.rule:
 			&"melee_lifesteal":
@@ -367,7 +388,9 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 					var whole := int(stored + 0.0001)
 					source.flags["t_leech"] = stored - whole
 					if whole > 0 and sim.wants_heal(source):
+						var credited := _credit(sim, source)
 						sim.heal(source, whole, source)
+						sim._source = credited
 			&"crit_mana":
 				if crit:
 					sim.add_mana(source, int(_value(source, "mana")))
@@ -392,7 +415,9 @@ func _execute(sim: BattleSim, hero: BattleUnit, target: BattleUnit) -> void:
 		return
 	target.flags["t_execute"] = true
 	_report(sim, hero)
+	var credited := _credit(sim, hero)
 	sim.lose_hp(target, target.hp, "Execute", hero)
+	sim._source = credited
 	target.flags.erase("t_execute")
 
 
@@ -424,7 +449,9 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 		&"super_toxin":
 			var caster := sim._caster
 			sim._caster = unit
+			var credited := _credit(sim, unit)
 			sim.add_status(foe, BattleUnit.Status.POISON, int(_value(unit, "stacks")))
+			sim._source = credited
 			sim._caster = caster
 
 
@@ -451,7 +478,9 @@ func save(sim: BattleSim, unit: BattleUnit) -> void:
 			_report(sim, unit)
 			var reacting := sim._reacting
 			sim._reacting = false
+			var credited := _credit(sim, unit)
 			sim.heal(unit, int(_value(unit, "heal")), unit)
+			sim._source = credited
 			sim._reacting = reacting
 		&"immortal":
 			if unit.is_alive():
@@ -483,6 +512,9 @@ func overheal(sim: BattleSim, unit: BattleUnit, over: int) -> int:
 	var gain := mini(over, int(unit.max_hp * _value(unit, "cap") / 100.0) - unit.block)
 	unit.block += gain
 	unit.stats["shield"] += gain
+	var credited := _credit(sim, unit)
+	sim._booked(unit)["shield"] += gain
+	sim._source = credited
 	sim._emit("block", {"target": unit.id, "amount": gain, "block": unit.block})
 	return over - gain
 
@@ -506,7 +538,9 @@ func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 		var amount := int(round(unit.max_hp * _value(unit, "percent") / 100.0))
 		for foe in sim.living(BattleSim.Team.ENEMY):
 			if BattleSim.cells_apart(unit.cell, foe.cell) <= int(_value(unit, "radius")):
+				var credited := _credit(sim, unit)
 				sim.relic_damage(unit, foe, amount, CardData.Element.NEUTRAL)
+				sim._source = credited
 
 
 func _ally_bonus(sim: BattleSim, unit: BattleUnit) -> void:

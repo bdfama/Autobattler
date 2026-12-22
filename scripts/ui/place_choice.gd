@@ -124,8 +124,7 @@ static func add_heroes(parent: Control, spots: Array, feet_y: float = 602.0) -> 
 		var art: Texture2D = hero.data.unit.art if hero.data.unit != null else null
 		if placed >= mini(MAX_HEROES, spots.size()) or not UnitSprite.has_directions(art):
 			continue
-		if hero.origin == CardInstance.Origin.HYBRID:
-			art = UnitSprite.hybrid_art(art)
+		art = UnitSprite.look_art(art, hero.level, PieceIcon.is_hybrid(hero))
 		var path := art.resource_path.get_base_dir().path_join("%s.png" % spots[placed][1])
 		var texture: Texture2D = load(path) if ResourceLoader.exists(path) else art
 		var image := texture.get_image()

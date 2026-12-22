@@ -2,8 +2,11 @@ extends Control
 ## Well: pay gold to heal (you and your heroes) and/or buy a blessing, a temporary buff
 ## for the next few fights.
 
-## Where your heroes stand around the well.
-const SPOTS := [[500.0, "south-east"], [782.0, "south-west"], [884.0, "west"], [398.0, "east"]]
+## The row with the portraits of your heroes, below the well.
+const PORTRAIT := 84.0
+const PORTRAIT_GAP := 12
+const PORTRAITS_Y := 626.0
+const MAX_PORTRAITS := 7
 
 var _blessings: Array[RelicData] = []
 var _bought: Dictionary = {}
@@ -27,7 +30,7 @@ func _build() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	PlaceChoice.add_place(_root, "well")
-	PlaceChoice.add_heroes(_root, SPOTS)
+	_add_portraits()
 	PlaceChoice.add_flicker(_root, Vector2(640, 540), Color(0.3, 0.9, 0.85, 0.18))
 	UiKit.run_header(_root)
 	if _message != "":
@@ -71,6 +74,27 @@ func _build() -> void:
 	leave.name = "Leave"
 	leave.position = Vector2(1056, 652)
 	_root.add_child(leave)
+
+
+## Your heroes with their portrait first; those without one show the usual disc.
+func _add_portraits() -> void:
+	var heroes := RunState.heroes()
+	var with_portrait := func(hero: CardInstance) -> bool: return UnitSprite.portrait_of(hero.data.unit.art) != null
+	var ordered: Array = heroes.filter(with_portrait)
+	ordered.append_array(heroes.filter(func(hero: CardInstance) -> bool: return not with_portrait.call(hero)))
+	var row := HBoxContainer.new()
+	row.name = "Portraits"
+	row.position = Vector2(0, PORTRAITS_Y)
+	row.size = Vector2(1280, PORTRAIT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", PORTRAIT_GAP)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(row)
+	for hero: CardInstance in ordered.slice(0, MAX_PORTRAITS):
+		var picture := PieceIcon.make_hero_picture(hero.data, PORTRAIT, PORTRAIT,
+			hero.origin == CardInstance.Origin.HYBRID, hero.level)
+		picture.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
+		row.add_child(picture)
 
 
 func _heal() -> void:

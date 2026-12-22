@@ -150,7 +150,7 @@ func steam_burst(at: Vector2) -> void:
 
 # ---------------------------------------------------------------- skills and combos
 
-const NATURE_GLOW := Color(0.45, 0.85, 0.3)
+const NATURE_GLOW := Color(0.8, 0.52, 0.25)
 const LIGHT_GLOW := Color(1.0, 0.85, 0.4)
 const SHADOW_GLOW := Color(0.65, 0.3, 1.0)
 

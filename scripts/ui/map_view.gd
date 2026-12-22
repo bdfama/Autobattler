@@ -119,8 +119,7 @@ static func hero_texture() -> Texture2D:
 	for hero in RunState.heroes():
 		var art := PieceIcon.picture_texture(hero.data)
 		if art != null and UnitSprite.has_directions(art):
-			if PieceIcon.is_hybrid(hero):
-				art = UnitSprite.hybrid_art(art)
+			art = UnitSprite.look_art(art, hero.level, PieceIcon.is_hybrid(hero))
 			var south := art.resource_path.get_base_dir() + "/south.png"
 			if ResourceLoader.exists(south):
 				return load(south)

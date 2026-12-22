@@ -1,5 +1,5 @@
 extends Control
-## After a won fight: gold and a reward of your choice, mostly from your own deck.
+## After a won fight (the gold is paid on the victory screen): a reward of your choice, mostly from your own deck.
 ## Elites let you take two and also offer a relic, like relic nodes.
 
 const TILE_CARD_WIDTH := 290
@@ -12,7 +12,6 @@ var _cards: Array[CardData] = []
 var _relics: Array[RelicData] = []
 var _message: String = ""
 var _is_battle: bool = false
-var _stats_panel: FightStatsPanel
 
 
 func _ready() -> void:
@@ -45,8 +44,6 @@ func _build() -> void:
 	top.add_theme_constant_override("separation", 24)
 	column.add_child(top)
 	top.add_child(UiKit.title(("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure"))
-	if _is_battle:
-		top.add_child(UiKit.stat("coin", "+%d" % RunState.last_gold_reward, 24, UiKit.COIN_COLOR, "Gold"))
 	if RunState.last_curse_text != "":
 		var curse := UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: "),
 			18, UiKit.CURSE_TEXT, "The elite cursed you. Remove it at a shop or campfire.")
@@ -115,8 +112,6 @@ func _build() -> void:
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(done)
 	column.add_child(foot)
-	if _is_battle and not RunState.last_fight_stats.is_empty():
-		_add_stats_button()
 
 
 ## The buff tile of a boss: on your side of every battlefield for the rest of the run.
@@ -205,19 +200,6 @@ func _heading(text: String) -> Label:
 	var label := UiKit.heading(text, 18)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return label
-
-
-## The fight stats open over the screen, so the rewards keep their room.
-func _add_stats_button() -> void:
-	var button := UiKit.button("Fight stats", func() -> void: _stats_panel.visible = not _stats_panel.visible, 130)
-	button.position = Vector2(20, 54)
-	_root.add_child(button)
-	_stats_panel = FightStatsPanel.new().setup(430, 0)
-	_stats_panel.position = Vector2(20, 112)
-	_stats_panel.z_index = 10
-	_stats_panel.visible = false
-	_stats_panel.show_rows(RunState.last_fight_stats)
-	_root.add_child(_stats_panel)
 
 
 func _pick_card(card: CardData) -> void:

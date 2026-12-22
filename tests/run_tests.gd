@@ -39,10 +39,14 @@ func _initialize() -> void:
 	_test_combat_stats()
 	_test_deterministic()
 	_test_fight_stats()
+	_test_source_stats()
+	_test_victory_judging()
+	await _test_victory_screen()
 	_test_board_geometry()
 	_test_aim_geometry()
 	_test_damage_bar()
 	_test_unit_sprite()
+	_test_unit_looks()
 	_test_enemy_art()
 	_test_boss_size()
 	_test_ui_style()
@@ -894,6 +898,139 @@ func _test_fight_stats() -> void:
 	check(burner.stats["damage"] == 3 and burner.stats["kills"] == 1, "burn credits its applier without overkill")
 
 
+## Fights one encounter with gear skills, a passive skill, spells and relics; fireball every 4 s.
+func _source_fight(id: String, seed_value: int) -> BattleSim:
+	var archer := _hero("thorn_archer", Vector2i(3, 8), 3)
+	archer["card"].items.append(CardInstance.new(card("venom_edge")))
+	archer["card"].items.append(CardInstance.new(card("fire_nova")))
+	var relics: Array[RelicData] = []
+	for relic_id: StringName in lib.relics:
+		if relics.size() < 40 and (seed_value + relics.size()) % 2 == 0:
+			relics.append(lib.relics[relic_id])
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 5), 2), archer], id, seed_value, relics)
+	sim.start()
+	var spells := 0
+	while not sim.finished:
+		sim.step()
+		if sim.tick % 40 == 0 and spells < 4:
+			spells += 1
+			sim.play_spell(CardInstance.new(card("fireball")))
+	return sim
+
+
+func _test_source_stats() -> void:
+	var seed_value := 0
+	for id: StringName in lib.encounters:
+		seed_value += 1
+		var sim := _source_fight(String(id), seed_value)
+		var rows := sim.source_stats()
+		for key: String in ["damage", "healing", "shield"]:
+			var by_unit := 0
+			for row in sim.team_stats():
+				by_unit += row[key]
+			var by_source := 0
+			for row in rows:
+				by_source += row[key]
+			check(by_unit == by_source, "%s: source %s %d matches unit totals %d" % [id, key, by_source, by_unit])
+		for i in rows.size():
+			var row := rows[i]
+			var typed := 0
+			for type: StringName in row["by_type"]:
+				typed += row["by_type"][type]
+			check(typed == row["damage"], "%s: %s damage per type adds up" % [id, row["name"]])
+			check(row["strong"] + row["weak"] <= row["damage"], "%s: %s strong + weak within damage" % [id, row["name"]])
+			check(i == 0 or rows[i - 1]["damage"] + rows[i - 1]["healing"] + rows[i - 1]["shield"]
+				>= row["damage"] + row["healing"] + row["shield"], "%s: source stats sorted" % id)
+		check(rows.any(func(r: Dictionary) -> bool: return r["kind"] == &"spell" and r["id"] == &"fireball"),
+			"%s: played spell has a row" % id)
+		check(rows.any(func(r: Dictionary) -> bool: return r["kind"] == &"skill"), "%s: equipped skill has a row" % id)
+		check(_plain_rows(rows) == _plain_rows(_source_fight(String(id), seed_value).source_stats()),
+			"%s: same seed gives the same source stats" % id)
+
+	# A skill that is never cast still has its row.
+	var idle := _hero("thorn_archer", Vector2i(3, 8))
+	idle["card"].items.append(CardInstance.new(card("fire_nova")))
+	var fresh := _sim([idle], "slimes")
+	var nova := fresh.source_stats().filter(func(r: Dictionary) -> bool: return r["id"] == &"fire_nova")
+	check(nova.size() == 1 and nova[0]["uses"] == 0 and nova[0]["damage"] == 0, "uncast skill has a zero row")
+
+	# Damage over time goes to the source that applied the status.
+	for status: BattleUnit.Status in [BattleUnit.Status.POISON, BattleUnit.Status.BURN]:
+		var sim := _sim([], "slimes")
+		sim.start()
+		var effect := _make(ApplyStatusEffect.new(), {"status": status, "stacks": 4, "target": Effect.Target.ALL_ENEMIES})
+		sim.play_spell(_spell_of([effect]))
+		_wait(sim, 3 * BattleSim.TICKS_PER_SECOND)
+		var spell := sim.source_stats().filter(func(r: Dictionary) -> bool: return r["kind"] == &"spell")
+		check(spell.size() == 1 and spell[0]["damage"] > 0 and spell[0]["uses"] == 1,
+			"%s is booked on the spell that applied it" % BattleUnit.STATUS_NAMES[status])
+
+
+func _plain_rows(rows: Array[Dictionary]) -> Array:
+	return rows.map(func(r: Dictionary) -> Array: return [r["kind"], r["id"], r["unit"].id, r["damage"], r["healing"],
+		r["shield"], r["uses"], r["strong"], r["weak"], r["by_type"]])
+
+
+## What the victory screen lists as working and not working.
+func _test_victory_judging() -> void:
+	var panel: GDScript = load("res://scripts/ui/victory_panel.gd")
+	var damage_spell := card("fireball")
+	var buff_spell: CardData
+	for data: CardData in lib.cards.values():
+		if data.kind == CardData.Kind.SPELL and not data.effects.is_empty() and not panel.intends_numbers(data.effects):
+			buff_spell = data
+			break
+	check(buff_spell != null and panel.intends_numbers(damage_spell.effects), "a damage spell and a buff spell exist")
+	var row := func(kind: StringName, id: StringName, damage: int, weak: int = 0) -> Dictionary:
+		return {"kind": kind, "id": id, "name": String(id), "unit": null, "damage": damage, "healing": 0, "shield": 0,
+			"uses": 1, "strong": 0, "weak": weak, "by_type": {&"fire": damage}}
+	var rows: Array[Dictionary] = [row.call(&"attack", &"", 100), row.call(&"spell", damage_spell.id, 0),
+		row.call(&"spell", buff_spell.id, 0), row.call(&"other", &"", 0), row.call(&"reaction", &"x", 40, 30)]
+	var bad: Array = panel.failed(rows, lib).map(func(e: Dictionary) -> Array: return [e["row"]["id"], e["resisted"]])
+	check(bad == [[damage_spell.id, false], [&"x", true]], "only the empty damage spell and the resisted source are bad: %s" % [bad])
+	var good: Array = panel.worked(rows, lib).map(func(r: Dictionary) -> StringName: return r["kind"])
+	check(good == [&"attack"], "zeros and resisted rows are not listed as working: %s" % [good])
+	check(panel.failed([row.call(&"attack", &"", 20), row.call(&"reaction", &"x", 90, 80)] as Array[Dictionary], lib).is_empty(),
+		"a resisted source above the average still worked")
+	var pool: Array = panel.pooled([row.call(&"attack", &"", 20), rows[4], row.call(&"attack", &"", 5), rows[4]] as Array[Dictionary])
+	check(pool.size() == 2 and pool[0]["damage"] == 25 and pool[0]["by_type"][&"fire"] == 25 and pool[1]["damage"] == 80,
+		"basic attacks share one row, and so does each reaction")
+	check(panel.resisting(rows[4], [CardData.Element.WATER], lib.rules) == CardData.Element.WATER, "water resists fire")
+
+
+## The screen opens after every fight; OK pays the gold once and goes on.
+func _test_victory_screen() -> void:
+	var bus := root.get_node("EventBus")
+	for won: bool in [true, false]:
+		var run := _fresh_run()
+		run.start_run(lib.classes[&"warrior"], 5)
+		for id: int in run.map.size():
+			if run.map[id].type == MapNode.Type.FIGHT:
+				run.current_node = id
+				break
+		run.board.clear()
+		var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+		root.add_child(screen)
+		await process_frame
+		screen._start_fight()
+		var seen: Array[String] = []
+		var listen := func(screen_name: String) -> void: seen.append(screen_name)
+		bus.screen_requested.connect(listen)
+		var gold_before: int = run.gold
+		screen._end_battle({"winner": "player" if won else "enemies", "player_hp": run.hp if won else 0, "seconds": 3.0})
+		var panel: Control = screen.get_node_or_null("VictoryPanel")
+		check(panel != null, "the victory screen opens after a %s fight" % ("won" if won else "lost"))
+		check(run.gold == gold_before and seen.is_empty(), "nothing is paid before OK")
+		var reward: int = run.roll_battle_gold() if won else 0
+		panel.confirm()
+		panel.confirm()
+		panel.confirm()
+		check(run.gold == gold_before + reward and seen == (["reward"] if won else ["result"]),
+			"OK pays once and goes on: gold %d, %s" % [run.gold - gold_before, seen])
+		bus.screen_requested.disconnect(listen)
+		screen.free()
+
+
 func _test_board_geometry() -> void:
 	var view: GDScript = load("res://scripts/ui/board_view.gd")
 	var none := Vector2i(-1, -1)
@@ -927,9 +1064,9 @@ func _test_unit_sprite() -> void:
 	var dir := "res://tests/fixtures/unit_art/"
 	var art: Texture2D = load(dir + "south.png")
 	var merged: Texture2D = load(dir + "hybrid/south.png")
-	check(UnitSprite.hybrid_art(art) == merged, "hybrid picture of a unit that has one")
+	check(UnitSprite.look_art(art, 1, true) == merged, "hybrid picture of a unit that has one")
 	var plain: Texture2D = load("res://art/fx/slime_idle_sheet.png")
-	check(UnitSprite.hybrid_art(plain) == plain and UnitSprite.hybrid_art(null) == null, "hybrid picture falls back")
+	check(UnitSprite.look_art(plain, 4, true) == plain and UnitSprite.look_art(null, 4, true) == null, "hybrid picture falls back")
 
 	# Loaded at run time: UnitToken uses UiKit, which needs the autoloads.
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
@@ -969,6 +1106,28 @@ func _test_unit_sprite() -> void:
 	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a hybrid hero shows the hybrid art")
 	check(not sprite.has_sheet(&"cast"), "no sheet of the normal look on a hybrid")
 	token.free()
+
+
+## Only level2/ exists next to hybrid/ in the fixtures.
+func _test_unit_looks() -> void:
+	var dir := "res://tests/fixtures/unit_art/"
+	var art: Texture2D = load(dir + "south.png")
+	var second: Texture2D = load(dir + "level2/south.png")
+	for level in range(1, 5):
+		check(UnitSprite.look_art(art, level, false) == (art if level == 1 else second), "look at level %d" % level)
+		check(UnitSprite.look_art(art, level, true) == load(dir + "hybrid/south.png"), "hybrid wins at level %d" % level)
+	var token: Control = load("res://scripts/ui/unit_token.gd").new()
+	token.setup("Fixture", CardData.Element.NATURE, art, 3, false)
+	var sprite: UnitSprite = token.get_child(0)
+	check(sprite.default_picture() == load(dir + "level2/north-east.png"), "the token shows the level look")
+	check(not sprite.has_sheet(&"attack") and not sprite.has_sheet(&"walk"), "no sheets of another look")
+	token.set_origin(CardInstance.Origin.HYBRID)
+	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a merged level 3 hero looks hybrid")
+	token.free()
+	var bare: Texture2D = load("res://art/fx/slime_idle_sheet.png")
+	check(UnitSprite.look_art(bare, 4, false) == bare, "no folders, no other look")
+	check(UnitSprite.portrait_of(art) == load(dir + "portrait.png"), "portrait next to the art")
+	check(UnitSprite.portrait_of(bare) == null and UnitSprite.portrait_of(null) == null, "no portrait")
 
 
 ## Column and row of the sheet cell on screen.
@@ -2937,6 +3096,8 @@ func _test_place_screens() -> void:
 		var tiles := screen.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return (b as Control).size == Vector2(232, 236))
 		check(tiles.size() == (run.rest_options().size() if place == "rest" else 3), "%s tiles %d" % [place, tiles.size()])
 		_check_on_screen(screen, place)
+		if place == "well":
+			check(screen.find_child("Portraits", true, false).get_child_count() == mini(run.heroes().size(), 7), "a portrait per hero at the well")
 		screen.free()
 	run.afflictions.clear()
 	run.deck.clear()
@@ -3237,6 +3398,8 @@ func _test_buff_tile_rules() -> void:
 	sim = make.call("pebble_shield")
 	sim.start()
 	check(sim.units[0].block == 50, "pebble shield starts with block")
+	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 50),
+		"the victory screen can show what the tile did")
 
 	sim = make.call("artillery_tower")
 	hero = sim.units[0]
