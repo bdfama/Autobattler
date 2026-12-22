@@ -80,6 +80,7 @@ func _initialize() -> void:
 	_test_relic_offers()
 	_test_spell_offers()
 	_test_shop_services()
+	_test_run_charms()
 	await _test_relic_screen()
 	await _test_run_header()
 	_test_merge_popup()
@@ -1405,6 +1406,9 @@ func _fresh_run() -> Node:
 	run.board.clear()
 	run.relics.clear()
 	run.relic_stacks.clear()
+	run.charms.clear()
+	run.charm_offer.clear()
+	run.bosses_beaten = 0
 	run._team_fingerprint = ""
 	run.afflictions.clear()
 	run.blessings.clear()
@@ -2417,10 +2421,120 @@ func _test_shop_services() -> void:
 	var kinds := {}
 	for i in 50:
 		kinds[run.shop_pack()] = true
-	check(kinds.size() == 2 and kinds.has(&"heroes") and kinds.has(&"cards"), "shops sell both packs")
+	check(kinds.size() == 3 and kinds.has(&"heroes") and kinds.has(&"cards") and kinds.has(&"charms"), "shops sell all packs")
 	run.map.clear()
 	run.current_node = -1
 	run.gold = 0
+
+
+## Charms in the run: offers, seats, shop pack, start Mult and the autosave.
+func _test_run_charms() -> void:
+	var run := _fresh_run()
+	var db: Node = root.get_node("CardDB")
+	var all: Array[CharmData] = db.all_charms()
+	check(all.size() == 16 and db.library.charms[&"coin"].need == 50, "charms are loaded")
+
+	run.start_run(lib.classes[&"warrior"], 5)
+	var offer: Array[CharmData] = run.charm_offer.duplicate()
+	check(offer.size() == 3 and offer.all(func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.COMMON \
+			and offer.count(c) == 1 and c.for_class in [&"", &"warrior"]), "a run starts with 3 Commons to choose from")
+	var rolls: int = run.rng.state
+	run.start_run(lib.classes[&"warrior"], 5)
+	check(run.charm_offer == offer and run.rng.state == rolls, "the start offer follows the seed")
+	run._offer_start_charms()
+	check(run.rng.state == rolls and run.rng.seed == 5, "and leaves the run rng alone")
+	check(not run.take_charm_offer(3) and run.take_charm_offer(1) and run.charms == [offer[1]] and run.charm_offer.is_empty(), "take one")
+
+	run = _fresh_run()
+	run.player_class = lib.classes[&"mage"]
+	var mage: Array[CharmData] = run.random_charms(all.size())
+	check(mage.any(func(c: CharmData) -> bool: return c.for_class == &"mage")
+			and mage.all(func(c: CharmData) -> bool: return c.for_class != &"warrior" and not c.needs_heroes), "mage charms")
+	run.player_class = lib.classes[&"warrior"]
+	check(not run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.needs_heroes), "without heroes none that need them")
+	var knight := CardInstance.new(card("ember_knight"))
+	run.deck.assign([knight])
+	check(run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.needs_heroes), "with heroes they are offered")
+
+	check(run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.EPIC)
+			and not run.random_charms(all.size(), CardData.Rarity.EPIC).any(
+					func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.LEGENDARY), "Epic ranks below Legendary")
+
+	var seats: int = lib.rules.charm_seats
+	for i in seats:
+		check(run.add_charm(all[i]), "a free seat takes a charm")
+	check(not run.add_charm(all[seats]) and not run.add_charm(all[0], 1) and run.charms.size() == seats, "full, and no doubles")
+	check(run.add_charm(all[seats], 2) and run.charms[2] == all[seats] and run.charms.size() == seats, "replace a seat")
+	check(not run.random_charms(all.size()).any(func(c: CharmData) -> bool: return run.charms.has(c)), "owned charms are not offered")
+	var order: Array[CharmData] = run.charms.duplicate()
+	run.move_charm(0, seats - 1)
+	check(run.charms[seats - 1] == order[0] and run.charms[0] == order[1], "move a charm")
+	run.charm_offer.assign([all[seats + 1]])
+	check(not run.take_charm_offer(0) and run.charm_offer.size() == 1, "a full bar keeps the offer")
+	run.skip_charm_offer()
+	check(run.charm_offer.is_empty(), "skip the offer")
+
+	run.charms.assign([db.library.charms[&"coin"], db.library.charms[&"vanguard"]])
+	run.gold = 100
+	var mult: Dictionary = run.start_mult()
+	check(is_equal_approx(mult["value"], 1.2) and mult["active"] == [true, false], "start Mult of an empty board")
+	for x in 3:
+		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
+		if x > 0:
+			run.deck.append(hero)
+		run.place_hero(hero, Vector2i(x + 2, BattleSim.PLAYER_FIRST_ROW))
+	mult = run.start_mult()
+	check(is_equal_approx(mult["value"], 1.68) and mult["active"] == [true, true], "start Mult follows the board")
+
+	var node := MapNode.new()
+	node.type = MapNode.Type.FIGHT
+	node.encounter = lib.encounters[&"slimes"]
+	run.map.assign([node])
+	run.current_node = 0
+	for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+		node.type = type
+		run.charm_offer.clear()
+		run.finish_battle("player", 50)
+		check(run.charm_offer.size() == (0 if type == MapNode.Type.FIGHT else 3), "charm offer after node type %d" % type)
+	check(run.bosses_beaten == 1 and run.charm_context() == {"gold": run.gold, "bosses": 1}, "bosses are counted")
+
+	run.charms.clear()
+	run.gold = lib.rules.pack_price
+	check(run.open_pack(&"charms").is_empty() and run.gold == lib.rules.pack_price, "open_pack leaves charm packs alone")
+	var pack: Array[CharmData] = run.open_charm_pack()
+	check(run.gold == 0 and pack.size() == lib.rules.pack_options, "the charm pack is paid")
+	check(run.open_charm_pack().is_empty(), "no charm pack without the gold")
+	run.charms.assign(run.random_charms(all.size()).slice(2))
+	run.gold = lib.rules.pack_price
+	check(run.open_charm_pack().is_empty() and run.gold == lib.rules.pack_price, "no charm pack when too few are left")
+	for i in 30:
+		check(run.shop_pack() != &"charms", "and the shop does not sell one")
+
+	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
+	var real_path: String = saver.file_path
+	saver.file_path = "user://test_charms.json"
+	run.start_run(lib.classes[&"warrior"], 5)
+	run.add_charm(db.library.charms[&"spark"])
+	run.add_charm(db.library.charms[&"coin"])
+	run.bosses_beaten = 2
+	var saved: Array = [run.charms.duplicate(), run.charm_offer.duplicate()]
+	saver.checkpoint("map")
+	run.charms.clear()
+	run.charm_offer.clear()
+	run.bosses_beaten = 0
+	check(saver.resume() == "map" and [run.charms, run.charm_offer] == saved and run.bosses_beaten == 2, "charms are saved")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(saver.file_path))
+	for key: String in ["charms", "charm_offer", "bosses_beaten"]:
+		data["state"].erase(key)
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(JSON.stringify(data))
+	check(saver.resume() == "map" and run.charms.is_empty() and run.charm_offer.is_empty() and run.bosses_beaten == 0, "old saves load")
+	saver.clear()
+	saver.file_path = real_path
+	run.end_run(false)
+	run.deck.clear()
+	run.board.clear()
+	run.charms.clear()
+	run.charm_offer.clear()
 
 
 ## The UI scripts use the autoloads, so they are loaded at run time.
