@@ -13,6 +13,11 @@ const SHORT_COLOR := Color("ff9a8c")
 const MAX_HEROES := 4
 ## Trim and inner line of the portrait frame.
 const FRAME_EDGE := 8.0
+## The row of portraits with their HP, at the bottom of a place.
+const HP_PORTRAIT := 72.0
+const HP_ROW_Y := 606.0
+const MAX_PORTRAITS := 7
+const MAX_HEAL_ROWS := 3
 
 var _column: VBoxContainer
 
@@ -170,6 +175,82 @@ static func framed_portrait(hero: CardInstance, side: float) -> Panel:
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(picture)
 	return frame
+
+
+## HP and max HP the hero would fight with now, after healing `healed` (part of max HP).
+static func health(hero: CardInstance, healed: float = 0.0) -> Vector2i:
+	var wound := hero.wound
+	hero.wound = maxf(wound - healed, 0.0)
+	var unit := RunState.preview_unit(hero)
+	hero.wound = wound
+	return Vector2i(unit.hp, unit.max_hp)
+
+
+## A portrait per hero with its HP bar and number below; wounded ones in red.
+static func add_health_row(parent: Control) -> HBoxContainer:
+	var heroes := RunState.heroes()
+	var hurt := heroes.filter(func(h: CardInstance) -> bool: return h.wound > 0.0)
+	var ordered: Array = hurt + heroes.filter(func(h: CardInstance) -> bool: return h.wound <= 0.0)
+	var row := HBoxContainer.new()
+	row.name = "Portraits"
+	row.position = Vector2(0, HP_ROW_Y)
+	row.size = Vector2(1280, HP_PORTRAIT + 32)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(row)
+	for hero: CardInstance in ordered.slice(0, MAX_PORTRAITS):
+		row.add_child(_health_portrait(hero))
+	return row
+
+
+static func _health_portrait(hero: CardInstance) -> VBoxContainer:
+	var hp := health(hero)
+	var hurt := hp.x < hp.y
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var portrait := framed_portrait(hero, HP_PORTRAIT)
+	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	portrait.tooltip_text += "\n%d/%d HP" % [hp.x, hp.y]
+	column.add_child(portrait)
+	var bar := ProgressBar.new()
+	bar.name = "HpBar"
+	bar.show_percentage = false
+	bar.max_value = hp.y
+	bar.value = hp.x
+	bar.custom_minimum_size = Vector2(HP_PORTRAIT + 14, 12)
+	bar.add_theme_stylebox_override("fill", TealTheme.bar_fill(UiKit.RUST.lightened(0.15) if hurt else Color("5fae6c")))
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(bar)
+	var plate := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(UiKit.BACKGROUND, 0.85)
+	style.set_corner_radius_all(4)
+	plate.add_theme_stylebox_override("panel", style)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var value := UiKit.stat("heart", "%d/%d" % [hp.x, hp.y], 15, UiKit.WORSE if hurt else UiKit.INK)
+	value.name = "Hp"
+	value.alignment = BoxContainer.ALIGNMENT_CENTER
+	plate.add_child(value)
+	column.add_child(plate)
+	return column
+
+
+## A line per wounded hero: "Name 40 → 90" when `healed` of its max HP comes back.
+func add_heal_lines(healed: float) -> PlaceChoice:
+	var hurt := RunState.heroes().filter(func(h: CardInstance) -> bool: return h.wound > 0.0)
+	for hero: CardInstance in hurt.slice(0, MAX_HEAL_ROWS):
+		var now := health(hero)
+		var row := _row()
+		row.name = "Heal_%d" % hero.uid
+		var name_label := UiKit.label(hero.base_name(), 15, UiKit.INK)
+		UiKit.fit_label(name_label, 108, 11)
+		row.add_child(name_label)
+		row.add_child(UiKit.heading("%d → %d" % [now.x, health(hero, healed).x], 16, UiKit.BETTER))
+	if hurt.size() > MAX_HEAL_ROWS:
+		add_line("+%d more" % (hurt.size() - MAX_HEAL_ROWS), "", UiKit.INK)
+	return self
 
 
 ## A soft light at `center` that flickers.

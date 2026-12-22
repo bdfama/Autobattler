@@ -5,8 +5,9 @@ extends Control
 ## should go, or drag it. A skill on a skill fuses them, a hero on a hero merges them
 ## (MergePopup).
 ## The battle screen uses it `docked`: a HeroSummary top left (the HeroPanel is its popup)
-## and a dock bottom right
-## with the bench or the bag (whichever the screen's step is, `set_step`) and a Hand tab. TeamScreen shows it on the map.
+## and a centered PrepChooser with large tiles of the bench or the bag (the screen's step,
+## `set_step`), plus a drop zone bottom right while something from the field is carried.
+## TeamScreen shows it on the map.
 
 ## The team changed (gear moved). The owner redraws what depends on it.
 signal changed
@@ -16,32 +17,33 @@ signal held_changed(piece: CardInstance)
 signal bench_requested(hero: CardInstance)
 ## Why something did not work, for the screen's hint line.
 signal notice(text: String)
-## Another dock tab was opened (docked only).
-signal tab_changed(tab: Tab)
-
-enum Tab { HEROES, GEAR, HAND }
+enum Tab { HEROES, GEAR }
 
 const SIZE := Vector2(1200, 500) ## On the map; docked it fills the screen.
 const BENCH_AREA := Vector2(640, 220) ## Eight pieces on a row.
 const BAG_AREA := Vector2(548, 220)
 const MAP_HERO_PANEL := Vector2(1200, 278)
 const SCREEN := Vector2(1280, 720)
-const DOCK := Rect2(700, 575, 568, 141)
-const TAB_HEIGHT := 28.0
+const STASH := Rect2(700, 604, 240, 100) ## Drop zone for what comes off the field.
+const CHOOSER_COLUMNS := 5
 
 ## Battle preparation: heroes can be picked up and benched, and only the bench is listed.
 ## Off (map): every hero is listed and only gear moves.
 var placing: bool = true
 ## Battle layout, see above. Set before adding to the tree.
 var docked: bool = false
-var tab: Tab = Tab.HEROES
-## The preparation step's own tab: HEROES while deploying, GEAR while handing out skills.
+## The preparation step: HEROES while deploying, GEAR while handing out skills.
 var step: Tab = Tab.HEROES
 var summary: HeroSummary
 var held: CardInstance
 var selected: CardInstance
 ## Energy it costs to place a hero (shown on the bench): func(hero) -> int.
 var hero_cost: Callable
+## Docked: false dims a bench hero that costs too much: func(hero) -> bool.
+var affordable: Callable
+var chooser: PrepChooser
+var stash: PieceArea
+var _stash_label: Label
 var hero_panel: HeroPanel
 ## Full screen Control the merge popup is added to.
 var popup_host: Control
@@ -49,7 +51,6 @@ var _bench: PieceArea
 var _bag: PieceArea
 var _ghost: Control
 var _read_only: bool = false
-var _tabs: HBoxContainer
 var _close_details: Button
 
 
@@ -57,20 +58,21 @@ func _ready() -> void:
 	custom_minimum_size = SCREEN if docked else SIZE
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bench = PieceArea.new().setup("Bench" if placing else "Heroes",
-		8, _area_size(BENCH_AREA), UiKit.TRIM, not docked)
+	_bench = PieceArea.new().setup("" if docked else ("Bench" if placing else "Heroes"),
+		CHOOSER_COLUMNS if docked else 8, BENCH_AREA, UiKit.TRIM, not docked)
 	_bench.clicked.connect(_on_bench_clicked)
 	_bench.can_drop_check = func(data: Dictionary) -> bool: return placing and data.has("hero_cell")
 	_bench.dropped.connect(func(data: Dictionary) -> void: bench_requested.emit(RunState.board[data["hero_cell"]]))
-	add_child(_bench)
-	_bag = PieceArea.new().setup("Skills",
-		8 if docked else 7, _area_size(BAG_AREA), UiKit.TRIM, not docked)
+	_bag = PieceArea.new().setup("" if docked else "Skills",
+		CHOOSER_COLUMNS if docked else 7, BAG_AREA, UiKit.TRIM, not docked)
 	_bag.position = Vector2(SIZE.x - BAG_AREA.x, 0)
 	_bag.clicked.connect(_on_bag_clicked)
 	_bag.can_drop_check = func(data: Dictionary) -> bool:
 		return data.has("card") and RunState.holder_of(data["card"]) != null
 	_bag.dropped.connect(func(data: Dictionary) -> void: _unequip(data["card"]))
-	add_child(_bag)
+	if not docked:
+		add_child(_bench)
+		add_child(_bag)
 	hero_panel = HeroPanel.new()
 	if not docked:
 		hero_panel.custom_minimum_size = MAP_HERO_PANEL
@@ -83,33 +85,38 @@ func _ready() -> void:
 			select(hero)
 			changed.emit()))
 	if docked:
-		_build_dock()
+		_build_docked()
 	refresh()
 
 
-func _area_size(on_map: Vector2) -> Vector2:
-	return Vector2(DOCK.size.x, DOCK.size.y - TAB_HEIGHT) if docked else on_map
-
-
-func _build_dock() -> void:
-	var content := DOCK.position + Vector2(0, TAB_HEIGHT)
-	_bench.position = content
-	_bag.position = content
-	_tabs = HBoxContainer.new()
-	_tabs.position = DOCK.position
-	_tabs.add_theme_constant_override("separation", 4)
-	add_child(_tabs)
-	for entry: Array in [[Tab.HEROES, "Heroes"], [Tab.GEAR, "Skills"], [Tab.HAND, "Hand"]]:
-		var which: Tab = entry[0]
-		var button := UiKit.button(entry[1], set_tab.bind(which), 96)
-		button.name = "Tab" + Tab.keys()[which].capitalize()
-		button.custom_minimum_size.y = TAB_HEIGHT - 2
-		button.toggle_mode = true
-		# Dragging something over a tab opens it.
-		button.set_drag_forwarding(Callable(), func(_at: Vector2, _data: Variant) -> bool:
-			set_tab.call_deferred(which)
-			return false, Callable())
-		_tabs.add_child(button)
+func _build_docked() -> void:
+	chooser = PrepChooser.new()
+	chooser.name = "Chooser"
+	for area: PieceArea in [_bench, _bag]:
+		var style := UiKit.panel_style(UiKit.INSET, UiKit.TRIM_DARK, 1)
+		style.set_content_margin_all(8)
+		area.add_theme_stylebox_override("panel", style)
+		chooser.body.add_child(area)
+	add_child(chooser)
+	stash = PieceArea.new().setup("", 1, STASH.size, UiKit.GOLD)
+	stash.name = "Stash"
+	stash.position = STASH.position
+	stash.visible = false
+	_stash_label = UiKit.heading("", 18)
+	_stash_label.custom_minimum_size = Vector2(STASH.size.x - 24, STASH.size.y - 16)
+	_stash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stash_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stash_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stash.grid.add_child(_stash_label)
+	stash.clicked.connect(_on_bag_clicked)
+	stash.can_drop_check = func(data: Dictionary) -> bool:
+		return data.has("hero_cell") or (data.has("card") and RunState.holder_of(data["card"]) != null)
+	stash.dropped.connect(func(data: Dictionary) -> void:
+		if data.has("hero_cell"):
+			bench_requested.emit(RunState.board[data["hero_cell"]])
+		else:
+			_unequip(data["card"]))
+	add_child(stash)
 	summary = HeroSummary.new()
 	summary.position = Vector2(12, 56)
 	summary.details_requested.connect(func() -> void: show_details(not hero_panel.visible))
@@ -117,6 +124,8 @@ func _build_dock() -> void:
 	hero_panel.position = Vector2(12, 232) # Under the summary, above the front cells near you.
 	hero_panel.z_index = 3 # Above the bars of the units.
 	summary.z_index = 3
+	chooser.z_index = 3
+	stash.z_index = 3
 	move_child(hero_panel, -1)
 	_close_details = UiKit.button("Close", show_details.bind(false), 80)
 	_close_details.position = hero_panel.position + Vector2(HeroPanel.SIZE.x + 4, 0)
@@ -127,25 +136,42 @@ func _build_dock() -> void:
 	set_step(Tab.HEROES)
 
 
-## Shows that step's tab next to the Hand tab and opens it.
+## Shows the bench or the loose skills in the chooser.
 func set_step(which: Tab) -> void:
 	step = which
-	if not docked:
+	if not docked or _read_only:
 		return
-	for i in [Tab.HEROES, Tab.GEAR]:
-		(_tabs.get_child(i) as Button).visible = i == which
-	set_tab(which)
-
-
-func set_tab(which: Tab) -> void:
-	if not docked or _read_only or (which != step and which != Tab.HAND):
-		return
-	tab = which
 	_bench.visible = which == Tab.HEROES
 	_bag.visible = which == Tab.GEAR
-	for i in _tabs.get_child_count():
-		(_tabs.get_child(i) as Button).set_pressed_no_signal(i == which)
-	tab_changed.emit(which)
+	chooser.set_step(which)
+	_fit_chooser()
+
+
+## The area of the step follows its number of tiles (at most two rows, then it scrolls).
+func _fit_chooser() -> void:
+	for area: PieceArea in [_bench, _bag]:
+		var count := RunState.bench().size() if area == _bench else RunState.bag().size()
+		var tile := PrepTile.HERO_SIZE if area == _bench else PrepTile.GEAR_SIZE
+		var rows := clampi(ceili(count / float(CHOOSER_COLUMNS)), 1, 2)
+		area.custom_minimum_size = Vector2(tile.x * clampi(count, 1, CHOOSER_COLUMNS) + 24, tile.y * rows + 18)
+		area.grid.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+		area.size_flags_horizontal = Control.SIZE_FILL
+	chooser.reset_size.call_deferred()
+
+
+## "" hides the drop zone.
+func show_stash(text: String) -> void:
+	stash.visible = text != ""
+	_stash_label.text = text
+
+
+## True if `piece` could be merged or fused with another one in the chooser.
+func has_partner(piece: CardInstance) -> bool:
+	if _is_hero(piece):
+		return not RunState.is_on_board(piece) and RunState.bench().any(
+			func(other: CardInstance) -> bool: return other != piece and RunState.can_merge_heroes(other, piece))
+	return RunState.bag().has(piece) and RunState.bag().any(
+		func(other: CardInstance) -> bool: return other != piece and RunState.can_fuse_skills(other, piece))
 
 
 ## Never open while a piece is held or dragged: it lies over the board.
@@ -159,7 +185,7 @@ func show_details(on: bool) -> void:
 func covers(global_point: Vector2) -> bool:
 	if not docked:
 		return false
-	var panels: Array[Control] = [summary, hero_panel, _close_details, _bench, _bag, _tabs]
+	var panels: Array[Control] = [summary, hero_panel, _close_details, chooser, stash]
 	return panels.any(func(c: Control) -> bool:
 		return c.is_visible_in_tree() and c.get_global_rect().has_point(global_point))
 
@@ -171,7 +197,8 @@ func set_fight_mode() -> void:
 	_bench.visible = false
 	_bag.visible = false
 	if docked:
-		_tabs.visible = false
+		chooser.visible = false
+		stash.visible = false
 
 
 ## `unit` is the live unit during a fight; `bonus` is then BattleSim.you_bonus().
@@ -233,6 +260,7 @@ func refresh() -> void:
 		selected = null # Merged away.
 	for area: PieceArea in [_bench, _bag]:
 		for child in area.grid.get_children():
+			child.name = "Gone%d" % child.get_instance_id() # Frees the name for the new tile.
 			child.queue_free()
 	var listed: Array[CardInstance] = []
 	if placing:
@@ -244,6 +272,8 @@ func refresh() -> void:
 	for hero in listed:
 		var cost: int = hero_cost.call(hero) if placing and hero_cost.is_valid() else 0
 		var icon := _add_icon(_bench, hero, cost)
+		if docked:
+			icon.name = "Hero_%d" % hero.uid
 		icon.draggable = true
 		icon.clicked.connect(_on_hero_clicked)
 		icon.can_drop_check = func(i: PieceIcon, data: Dictionary) -> bool:
@@ -274,6 +304,12 @@ func refresh() -> void:
 				_swap_with_bag(data["card"], i.piece)
 			else:
 				request_merge(i.piece, data["card"]))
+	if docked:
+		if listed.is_empty():
+			var empty := UiKit.label("Bench empty", 15, UiKit.MUTED)
+			empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_bench.grid.add_child(empty)
+		_fit_chooser()
 	select(selected)
 
 
@@ -327,8 +363,6 @@ func pick_up(piece: CardInstance) -> void:
 	held = piece
 	if docked:
 		show_details(false)
-	if RunState.holder_of(piece) != null:
-		set_tab(Tab.GEAR) # So it can go back into the bag.
 	_ghost = Control.new()
 	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ghost.top_level = true
@@ -371,7 +405,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _add_icon(area: PieceArea, piece: CardInstance, cost: int) -> PieceIcon:
-	var icon := PieceIcon.new().setup(piece, "", cost)
+	var icon: PieceIcon
+	if docked:
+		var can: bool = cost == 0 or not affordable.is_valid() or affordable.call(piece)
+		icon = PrepTile.new().setup_large(piece, cost, can)
+	else:
+		icon = PieceIcon.new().setup(piece, "", cost)
 	area.grid.add_child(icon)
 	return icon
 

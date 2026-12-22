@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/skills/concussion.png" id="art"]
 
 [resource]
 script = ExtResource("2")
@@ -14,3 +15,4 @@ max_uses = 0
 every_n_attacks = 11
 nth_attack_stun = 1.5
 nth_attack_stun_per_level = 0.5
+art = ExtResource("art")

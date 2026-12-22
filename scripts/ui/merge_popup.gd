@@ -105,7 +105,8 @@ static func _skills_of(card: CardInstance) -> Array[Dictionary]:
 	var combo := card.fused_combo()
 	if combo != null:
 		var level := mini(card.level, card.part_level)
-		return [_skill(combo.display_name, EffectIcons.of_effects(combo.effects, level, combo.element_a), combo.build_description(level))]
+		return [_skill(combo.display_name, EffectIcons.of_effects(combo.effects, level, combo.element_a), combo.build_description(level),
+			combo.element_a, combo.mana)]
 	return _half_skills(card, false) + _half_skills(card, true)
 
 
@@ -116,19 +117,21 @@ static func _half_skills(card: CardInstance, of_part: bool) -> Array[Dictionary]
 		return list
 	var level := card.part_level if of_part else card.level
 	if not _is_hero(card):
-		return [_skill(source.display_name, EffectIcons.of_skill_card(source, level), source.build_description(level))]
+		return [_skill(source.display_name, EffectIcons.of_skill_card(source, level), source.build_description(level),
+			source.element, 0 if source.is_passive() else source.skill_mana)]
 	var unit := source.unit
 	if unit.hero_class != null:
 		for index in card.active_skills(of_part): # Both halves cast at the level of the hero.
 			list.append(_skill(unit.skill_names[index], EffectIcons.of_hero_skill(unit, index, card.level),
-				HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level))))
+				HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level)), unit.element, unit.hero_class.skill_mana))
 	elif unit.has_ability():
-		list.append(_skill(unit.ability_name, EffectIcons.of_effects(unit.ability_effects, level, unit.element), unit.ability_text(level)))
+		list.append(_skill(unit.ability_name, EffectIcons.of_effects(unit.ability_effects, level, unit.element), unit.ability_text(level),
+			unit.element, unit.ability_mana))
 	return list
 
 
-static func _skill(title: String, parts: Array[Dictionary], text: String) -> Dictionary:
-	return {"kind": "skill", "parts": parts, "text": "%s\n%s" % [title, text]}
+static func _skill(title: String, parts: Array[Dictionary], text: String, element: int, mana: int) -> Dictionary:
+	return {"kind": "skill", "parts": parts, "text": "%s\n%s" % [title, text], "info": SkillInfo.make(title, text, element, mana)}
 
 
 ## Per skill slot what happens: {"from": the card it belongs to, "state", "old": skills, "new":
@@ -409,10 +412,11 @@ func _chip(item: Dictionary, color: Color) -> Control:
 	style.content_margin_top = 1
 	style.content_margin_bottom = 1
 	chip.add_theme_stylebox_override("panel", style)
-	chip.tooltip_text = item["text"]
 	if item["kind"] == "skill":
+		SkillInfo.attach(chip, item["info"])
 		chip.add_child(EffectIcons.row(item["parts"]))
 	else:
+		chip.tooltip_text = item["text"]
 		var line := UiKit.stat(item["icon"], item["label"], 15, color)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_child(line)

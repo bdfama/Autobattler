@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_8utss"]
 [ext_resource type="Script" path="res://scripts/data/effects/gain_energy_effect.gd" id="2_amus8"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_qirkg"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/optics_calibration.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_202le"]
 script = ExtResource("2_amus8")
@@ -17,3 +18,4 @@ kind = 3
 rarity = 1
 cost = 0
 effects = Array[ExtResource("1_8utss")]([SubResource("Resource_202le")])
+art = ExtResource("art")

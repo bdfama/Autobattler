@@ -136,9 +136,29 @@ func _block(line: String, element: CardData.Element) -> Dictionary:
 func _cast_blocks(stats: BattleUnit) -> Array:
 	var blocks: Array = []
 	for cast in stats.skill_casts:
-		blocks.append({"name": "Combo skill" if cast["combo"] else "Skill", "text": "", "title": cast["name"],
-			"element": CardData.Element.NEUTRAL})
+		var block := {"name": "Combo skill" if cast["combo"] else "Skill", "text": "", "title": cast["name"],
+			"element": CardData.Element.NEUTRAL}
+		var info := _cast_info(stats.card, cast["name"])
+		if not info.is_empty():
+			block["info"] = info
+		blocks.append(block)
 	return blocks
+
+
+## The popup of a skill that comes from equipped gear.
+func _cast_info(holder: CardInstance, title: String) -> Dictionary:
+	if holder == null:
+		return {}
+	for gear in holder.items:
+		var combo := gear.fused_combo()
+		if combo != null and combo.display_name == title:
+			var level := mini(gear.level, gear.part_level)
+			return SkillInfo.make(title, combo.build_description(level), combo.element_a, combo.mana)
+		for half: Array in [[gear.data, gear.level], [gear.part, gear.part_level]]:
+			var data: CardData = half[0]
+			if data != null and data.display_name == title:
+				return SkillInfo.make(title, data.build_description(half[1]), data.element, data.skill_mana)
+	return {}
 
 
 func _passive_blocks(holder: CardInstance) -> Array:
@@ -193,6 +213,10 @@ func _block_view(entry: Dictionary) -> Control:
 		text.tooltip_text = entry["text"]
 		text.mouse_filter = Control.MOUSE_FILTER_PASS
 		block.add_child(text)
+	if entry.has("info"):
+		for child: Control in block.get_children():
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		SkillInfo.attach(block, entry["info"])
 	return block
 
 
@@ -227,6 +251,11 @@ func _abilities(hero: CardInstance, stats: BattleUnit) -> Control:
 			merged.append(_block(line, element))
 			continue
 		(blocks if merged.is_empty() else merged).append(_block(line, element))
+	var skills := SkillInfo.of_card(hero) + SkillInfo.of_card(hero, true)
+	for block: Dictionary in blocks + merged:
+		for info: Dictionary in skills:
+			if info["title"] == block["name"]:
+				block["info"] = info
 	var extra := _cast_blocks(stats)
 	extra.append_array(_passive_blocks(hero))
 	for perk in hero.perks:

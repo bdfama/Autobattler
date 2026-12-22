@@ -17,15 +17,15 @@ const SCREEN := Vector2(1280, 720)
 const ART_SCALE := 2.0
 ## How far the bars of a unit may move up to stay clear of its neighbours'.
 const MAX_HUD_LIFT := 44.0
-## Every island: texture, the pixel of the floor's top corner in it, and the sky color.
+## Every island: texture and the pixel of the floor's top corner in it.
 const ISLANDS: Dictionary = {
-	&"verdant": {"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37), "sky": Color("1c3b40")},
-	&"ember": {"texture": "res://art/battlefields/ember.png", "corner": Vector2(344, 25), "sky": Color("43231b")},
-	&"spire": {"texture": "res://art/battlefields/spire.png", "corner": Vector2(345, 54), "sky": Color("2c1d45")},
-	&"verdant_steps": {"texture": "res://art/battlefields/verdant_steps.png", "corner": Vector2(285, 37), "sky": Color("1c3b40")},
-	&"ember_corner": {"texture": "res://art/battlefields/ember_corner.png", "corner": Vector2(344, 10), "sky": Color("43231b")},
-	&"spire_cross": {"texture": "res://art/battlefields/spire_cross.png", "corner": Vector2(315, 34), "sky": Color("2c1d45")},
-	&"frost": {"texture": "res://art/battlefields/frost.png", "corner": Vector2(341, 48), "sky": Color("24405c")},
+	&"verdant": {"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37)},
+	&"ember": {"texture": "res://art/battlefields/ember.png", "corner": Vector2(344, 25)},
+	&"spire": {"texture": "res://art/battlefields/spire.png", "corner": Vector2(345, 54)},
+	&"verdant_steps": {"texture": "res://art/battlefields/verdant_steps.png", "corner": Vector2(285, 37)},
+	&"ember_corner": {"texture": "res://art/battlefields/ember_corner.png", "corner": Vector2(344, 10)},
+	&"spire_cross": {"texture": "res://art/battlefields/spire_cross.png", "corner": Vector2(315, 34)},
+	&"frost": {"texture": "res://art/battlefields/frost.png", "corner": Vector2(341, 48)},
 }
 ## Shape and spots of this fight. Set before adding to the tree.
 var layout: BoardLayout = BoardLayout.plain()
@@ -34,6 +34,12 @@ var show_spots: bool = false:
 	set(value):
 		if show_spots != value:
 			show_spots = value
+			_redraw_cells()
+## Stripes on the middle zone row, so front, middle and back are told apart (preparation).
+var show_zones: bool = false:
+	set(value):
+		if show_zones != value:
+			show_zones = value
 			_redraw_cells()
 ## Cell where the carried hero lands when let go, or (-1, -1).
 var landing: Vector2i = Vector2i(-1, -1):

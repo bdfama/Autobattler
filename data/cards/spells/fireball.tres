@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_hv0mc"]
 [ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_te2fm"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_pr63u"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/fireball.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_8lb2b"]
 script = ExtResource("2_te2fm")
@@ -17,3 +18,4 @@ display_name = "Fireball"
 element = 3
 aim_radius = 1.2
 effects = Array[ExtResource("1_hv0mc")]([SubResource("Resource_8lb2b")])
+art = ExtResource("art")

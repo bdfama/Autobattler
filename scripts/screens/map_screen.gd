@@ -102,7 +102,7 @@ func _add_header() -> void:
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
 	tools.add_child(MusicButton.new())
-	var give_up := _icon_button("flag", "Give up run", _confirm_give_up, Vector2(48, 44), 2.0)
+	var give_up := _icon_button("flag", "Give up run", _confirm_give_up, Vector2(48, 44), 1.0)
 	give_up.name = "GiveUp"
 	tools.add_child(give_up)
 	tools.position = Vector2(1280 - 16 - 186, 1)
@@ -116,7 +116,7 @@ func _add_buttons() -> void:
 		["elements", "Elements", func() -> void: ElementsHelp.open(self)],
 	]
 	for i in buttons.size():
-		var b := _icon_button(buttons[i][0], buttons[i][1], buttons[i][2], Vector2(48, 48), 2.0)
+		var b := _icon_button(buttons[i][0], buttons[i][1], buttons[i][2], Vector2(48, 48), 1.0)
 		b.name = "%sButton" % String(buttons[i][0]).capitalize()
 		b.position = Vector2(90 + i * 56, 430)
 		add_child(b)
@@ -263,11 +263,11 @@ func _travel() -> void:
 	EventBus.go_to(RunState.enter_node(_options[_selected]))
 
 
-## Heroes with a portrait first.
+## The heroes you have played (they stay on the board), those with a portrait first.
 func _team_order() -> Array[CardInstance]:
 	var with: Array[CardInstance] = []
 	var without: Array[CardInstance] = []
-	for hero in RunState.heroes():
+	for hero: CardInstance in RunState.heroes().filter(RunState.is_on_board):
 		if hero.data.unit != null and UnitSprite.portrait_of(hero.data.unit.art) != null:
 			with.append(hero)
 		else:
@@ -289,13 +289,17 @@ func _portrait_texture() -> Texture2D:
 	return load(FALLBACK_PORTRAIT)
 
 
-## The portraits of your heroes; a click opens the team screen.
+## The portraits of your played heroes, nothing without them; a click opens the team screen.
 func _update_team() -> void:
 	for child in _team.get_children():
 		_team.remove_child(child)
 		child.queue_free()
 	var heroes := _team_order()
-	var first := _hero_frame(heroes[0] if not heroes.is_empty() else null, BIG_FRAME.size.x)
+	if heroes.is_empty():
+		if _minimap != null:
+			_minimap.set_portrait(_portrait_texture())
+		return
+	var first := _hero_frame(heroes[0], BIG_FRAME.size.x)
 	first.position = BIG_FRAME.position
 	_team.add_child(first)
 	for i in mini(heroes.size() - 1, SMALL_SLOTS):
@@ -320,14 +324,6 @@ func _hero_frame(hero: CardInstance, side: float) -> Button:
 	b.size = Vector2(side, side)
 	b.add_theme_stylebox_override("normal", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
 	b.add_theme_stylebox_override("hover", PixelFrame.create(UiKit.PANEL, UiKit.GOLD, 2))
-	if hero == null:
-		b.tooltip_text = "No heroes yet"
-		var letter := UiKit.title(RunState.player_class.display_name.left(1) if RunState.player_class != null else "?")
-		letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(letter)
-		return b
 	b.tooltip_text = "%s, level %d" % [hero.base_name(), hero.level]
 	var picture := PlaceChoice.framed_portrait(hero, side)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -86,6 +86,10 @@ func _initialize() -> void:
 	await _test_tile_choice()
 	await _test_battle_steps()
 	await _test_placement_under_details()
+	await _test_battle_speed()
+	await _test_prep_chooser()
+	_test_skill_popups()
+	await _test_health_at_places()
 	_test_class_heroes()
 	_test_light_root_shock()
 	_test_aimed_spells()
@@ -740,6 +744,18 @@ func _test_map_screen() -> void:
 	var screen: Control = load("res://scenes/screens/map.tscn").instantiate()
 	root.add_child(screen)
 	await process_frame
+	var board_before: Dictionary = run.board.duplicate()
+	run.board.clear()
+	screen._update_team()
+	check(screen._team.get_child_count() == 0, "without a played hero the map shows no portraits")
+	if not run.heroes().is_empty():
+		run.board[Vector2i(3, 6)] = run.heroes()[0]
+		screen._update_team()
+		check(screen._team.get_child_count() == 1, "only the played hero is on the map")
+	run.board = board_before
+	screen._update_team()
+	for file in DirAccess.get_files_at("res://data/cards/skills"):
+		check(load("res://data/cards/skills/" + file.trim_suffix(".remap")).art != null, "%s has its own picture" % file)
 	var last: int = screen._options.size() - 1
 	var target: int = screen._options[last]
 	var stop: BaseButton = screen.find_child("Node_%d" % target, true, false)
@@ -2401,11 +2417,13 @@ func _test_placement_spots() -> void:
 	var screen: Control = await _battle_screen(1, {at: CardInstance.new(card("mosswarden"))})
 	var board: Control = screen._board
 	var free: Vector2 = board.cell_center(other)
+	screen._team.chooser.visible = false # Away while a hero is carried.
 	screen._update_spots({}, free)
 	check(board.show_spots and board.landing == Vector2i(-1, -1), "the heroes step shows the dots, nothing lights up")
 	screen._set_prep_step(screen.Phase.SKILLS)
 	screen._update_spots({}, free)
 	check(not board.show_spots, "no dots after the heroes step")
+	screen._team.chooser.visible = false
 	screen._update_spots({"hero_cell": at}, free)
 	check(board.show_spots and board.landing == other, "carrying a hero shows the dots and where it lands")
 	screen._update_spots({"hero_cell": at}, board.cell_center(Vector2i(3, 1)))
@@ -2436,6 +2454,7 @@ func _test_missing_cells_on_screen() -> void:
 	check(layout.id == &"verdant_steps" and run.board.size() == 1 and layout.has_cell(cell), "a hero on a missing cell moves to an existing one")
 	check(not screen._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
 		"heroes can't be put on missing cells")
+	screen._team.chooser.visible = false # Away while a hero is carried.
 	screen._update_spots({"hero_cell": cell}, screen._board.cell_center(Vector2i(3, 7)))
 	check(screen._hint.text.begins_with("Gust"), "the hint explains the tile under a carried hero")
 	var floor_cell: Control = screen._board._cells[Vector2i(3, 7)]
@@ -2601,7 +2620,9 @@ func _test_battle_steps() -> void:
 	var token: Node = screen.get("_board").token_on(Vector2i(3, 6))
 	check(main.text == "Next: Skills (2)" and bench.visible and not bag.visible, "deploy shows the bench and counts loose skills")
 	check(token.find_child("Origin", true, false) != null and not token.has_free_slot(), "origin badge in preparation, no slot mark yet")
-	team.call("set_tab", 2)
+	var hand_button := screen.find_child("Hand", true, false) as Button
+	hand_button.button_pressed = true
+	hand_button.pressed.emit()
 	check((screen.get("_hand_row") as Control).visible, "the hand can be looked at before the fight")
 	main.pressed.emit()
 	token = screen.get("_board").token_on(Vector2i(3, 6))
@@ -2612,6 +2633,7 @@ func _test_battle_steps() -> void:
 
 	var summary: Control = team.get("summary")
 	var details: Control = team.get("hero_panel")
+	(screen.find_child("HidePanel", true, false) as Button).pressed.emit() # It lies over the hero.
 	for dismiss in ["field", "right", "esc"]:
 		await _click(_center(screen, Vector2i(3, 6)))
 		team.call("show_details", true)
@@ -2674,6 +2696,121 @@ func _test_placement_under_details() -> void:
 		run.move_hero(Vector2i(0, 6), Vector2i(6, 7))
 		screen.call("_bench_hero", moss)
 	screen.free()
+
+
+func _test_battle_speed() -> void:
+	var save: Node = root.get_node("SaveManager")
+	var before: float = save.battle_speed
+	var screen := await _battle_screen(0)
+	screen._start_fight()
+	(screen.find_child("Speed4", true, false) as Button).pressed.emit()
+	screen.free()
+	save.battle_speed = 1.0
+	save.load_game()
+	check(save.battle_speed == 4.0, "the fight speed is saved")
+	screen = await _battle_screen(0)
+	var fast := screen.find_child("Speed4", true, false) as Button
+	check(screen.speed == 4.0 and fast.button_pressed and fast.theme_type_variation == &"PrimaryButton",
+		"the next fight keeps 4x and shows it selected")
+	check(not (screen.find_child("Speed1", true, false) as Button).button_pressed, "only one speed is selected")
+	screen.free()
+	save.set_battle_speed(before)
+
+
+func _test_prep_chooser() -> void:
+	root.size = Vector2i(1280, 720)
+	var on_board := CardInstance.new(card("aegis_01"))
+	var screen := await _battle_screen(0, {Vector2i(3, 6): on_board})
+	var run: Node = root.get_node("RunState")
+	var team: Node = screen.get("_team")
+	var chooser: Control = team.get("chooser")
+	var corner: Button = screen.get("_start_button")
+	var open: Button = screen.get("_open_button")
+	var board: Control = screen.get("_board")
+	await process_frame
+	check(chooser.visible and not corner.visible and not open.visible, "preparation opens with the centered chooser")
+	check(absf(chooser.get_global_rect().get_center().x - 640.0) < 2.0, "the chooser is centered")
+	check(board.show_zones, "the middle zone is striped in preparation")
+	(chooser.find_child("HidePanel", true, false) as Button).pressed.emit()
+	check(not chooser.visible and corner.visible and open.visible, "Hide puts it away, the main button stays")
+	open.pressed.emit()
+	check(chooser.visible, "one button brings it back")
+	await _click(_center(screen, Vector2i(6, 9)))
+	check(not chooser.visible, "a click beside it puts it away")
+	open.pressed.emit()
+
+	var moss: CardInstance = run.bench()[0]
+	var energy: int = screen.energy
+	team.call("pick_up", moss)
+	check(not chooser.visible, "carrying a hero hides the chooser")
+	var glow: Dictionary = board.get("_cells")
+	check(glow[Vector2i(0, 9)].highlighted and glow[Vector2i(6, 5)].highlighted and not glow[Vector2i(3, 6)].highlighted
+		and not glow[Vector2i(3, 2)].highlighted, "every cell the hero can go to glows")
+	team.call("put_down")
+	check(chooser.visible and not glow[Vector2i(0, 9)].highlighted, "cancelling brings the chooser back")
+	team.call("pick_up", moss)
+	await _click(_center(screen, Vector2i(1, 7)))
+	check(run.board.get(Vector2i(1, 7)) == moss and not chooser.visible and corner.visible,
+		"nothing left to place: the chooser stays away")
+
+	# Dragging it off the field onto the drop zone refunds the energy.
+	team.call("select", null)
+	var from := _center(screen, Vector2i(1, 7))
+	var to: Vector2 = (team.get("stash") as Control).position + Vector2(120, 50)
+	_mouse(from, true)
+	_mouse(from + Vector2(30, 20), null, MOUSE_BUTTON_LEFT, from)
+	await process_frame
+	await process_frame
+	check((team.get("stash") as Control).visible, "carrying a hero off the field shows the bench zone")
+	_mouse(to, null, MOUSE_BUTTON_LEFT, from + Vector2(30, 20))
+	_mouse(to, false)
+	await process_frame
+	await process_frame
+	check(run.bench().has(moss) and screen.energy == energy, "dropped there it goes back and is refunded")
+	check(chooser.visible and not (team.get("stash") as Control).visible, "and the chooser returns")
+	screen.call("_start_fight")
+	check(not chooser.visible and not open.visible and not board.show_zones, "nothing of it in the fight")
+	screen.free()
+
+
+## Skill names everywhere carry a popup with the full text and the mana cost.
+func _test_skill_popups() -> void:
+	var info_script: GDScript = load("res://scripts/ui/skill_info.gd")
+	var hero := CardInstance.new(_class_heroes()[0])
+	var infos: Array = info_script.of_card(hero)
+	check(infos.size() == HeroSkill.PICKS and infos.all(func(i: Dictionary) -> bool: return i["mana"] > 0 and i["text"] != ""),
+		"each skill has its text and mana cost")
+	var chip: Control = info_script.chip(infos[0])
+	root.add_child(chip)
+	chip.mouse_entered.emit()
+	var readout: Object = load("res://scripts/ui/card_readout.gd").get("_instance")
+	check(readout.get("owner_control") == chip and readout.get("_title").text == infos[0]["title"]
+		and readout.get("_subtitle").text == "%d mana" % infos[0]["mana"], "hovering a skill name explains it")
+	chip.mouse_exited.emit()
+	check(readout.get("owner_control") == null, "and leaving closes it")
+	chip.free()
+
+
+func _test_health_at_places() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	run.gold = 999
+	var hero := CardInstance.new(card("mosswarden"))
+	hero.wound = 0.5
+	run.deck.assign([hero])
+	run.board.clear()
+	var unit: BattleUnit = run.preview_unit(hero)
+	for place: String in ["well", "rest"]:
+		var screen: Control = load("res://scenes/screens/%s.tscn" % place).instantiate()
+		root.add_child(screen)
+		await process_frame
+		var row := screen.find_child("Portraits", true, false)
+		check(row.find_child("HpBar", true, false) != null
+			and row.find_child("Value", true, false).text == "%d/%d" % [unit.hp, unit.max_hp], "%s shows the HP of each hero" % place)
+		check(screen.find_child("Heal_%d" % hero.uid, true, false) != null and hero.wound == 0.5, "%s says who gets healed" % place)
+		_check_on_screen(screen, place + " with a wounded hero")
+		screen.free()
+	run.deck.clear()
 
 
 func _center(screen: Control, cell: Vector2i) -> Vector2:

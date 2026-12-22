@@ -63,6 +63,11 @@ static func icon_of(node: MapNode, visited: bool = false) -> Texture2D:
 	return load(ART + String(TYPE_FILES[node.type]) + ("_visited" if visited else "") + ".png")
 
 
+## The same picture larger (52 px), for the destination cards.
+static func big_icon_of(node: MapNode) -> Texture2D:
+	return load("res://art/icons/%s.png" % TYPE_FILES[node.type])
+
+
 ## What a shop, rest, relic or well stop does.
 static func place_text(type: MapNode.Type) -> String:
 	match type:

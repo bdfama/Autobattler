@@ -2,12 +2,6 @@ extends Control
 ## Well: pay gold to heal (you and your heroes) and/or buy a blessing, a temporary buff
 ## for the next few fights.
 
-## The row with the portraits of your heroes, below the well.
-const PORTRAIT := 88.0
-const PORTRAIT_GAP := 18
-const PORTRAITS_Y := 622.0
-const MAX_PORTRAITS := 7
-
 var _blessings: Array[RelicData] = []
 var _bought: Dictionary = {}
 var _healed: bool = false
@@ -30,7 +24,7 @@ func _build() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	PlaceChoice.add_place(_root, "well")
-	_add_portraits()
+	PlaceChoice.add_health_row(_root)
 	PlaceChoice.add_flicker(_root, Vector2(640, 540), Color(0.3, 0.9, 0.85, 0.18))
 	UiKit.run_header(_root)
 	if _message != "":
@@ -43,11 +37,12 @@ func _build() -> void:
 	var rules := RunState.rules
 	var row := PlaceChoice.tile_row(_root)
 	var wounded := RunState.wounded_heroes()
-	var drink := PlaceChoice.new().setup("water", "Drink", true, 72)
+	var drink := PlaceChoice.new().setup("water", "Drink", true, 72 if wounded == 0 else 40)
 	drink.name = "Drink"
-	drink.add_line("+%d%%" % rules.well_heal_percent, "heart")
-	if wounded > 0:
-		drink.add_line("%d wounded hero%s" % [wounded, "" if wounded == 1 else "es"])
+	if wounded == 0:
+		drink.add_line("+%d%%" % rules.well_heal_percent, "heart")
+	else:
+		drink.add_heal_lines(rules.well_heal_percent / 100.0)
 	if _healed:
 		drink.add_line("Done", "", UiKit.MUTED)
 	else:
@@ -74,24 +69,6 @@ func _build() -> void:
 	leave.name = "Leave"
 	leave.position = Vector2(1056, 652)
 	_root.add_child(leave)
-
-
-## Your heroes with their portrait first; those without one show the usual disc.
-func _add_portraits() -> void:
-	var heroes := RunState.heroes()
-	var with_portrait := func(hero: CardInstance) -> bool: return UnitSprite.portrait_of(hero.data.unit.art) != null
-	var ordered: Array = heroes.filter(with_portrait)
-	ordered.append_array(heroes.filter(func(hero: CardInstance) -> bool: return not with_portrait.call(hero)))
-	var row := HBoxContainer.new()
-	row.name = "Portraits"
-	row.position = Vector2(0, PORTRAITS_Y)
-	row.size = Vector2(1280, PORTRAIT)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", PORTRAIT_GAP)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(row)
-	for hero: CardInstance in ordered.slice(0, MAX_PORTRAITS):
-		row.add_child(PlaceChoice.framed_portrait(hero, PORTRAIT))
 
 
 func _heal() -> void:

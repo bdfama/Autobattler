@@ -80,8 +80,8 @@ func _add_picture() -> void:
 	var island: Texture2D = load(RouteMinimap.ART + "card_%s.png" % element)
 	_picture(window, island, (middle + Vector2(0, 14) - island.get_size()).snappedf(2.0), 2.0)
 	if node.encounter == null:
-		var icon := RouteMinimap.icon_of(node)
-		var times := 4.0 if big else 3.0
+		var icon := RouteMinimap.big_icon_of(node)
+		var times := 2.0
 		_picture(window, icon, (middle - Vector2(0, 12) - icon.get_size() * times / 2.0).snappedf(2.0), times)
 		return
 	_add_enemies(window, middle)
@@ -113,8 +113,8 @@ func _add_enemies(window: Control, middle: Vector2) -> void:
 
 func _add_footer() -> void:
 	var y := size.y - FOOTER / 2.0 - 3.0
-	var icon := RouteMinimap.icon_of(node)
-	var times := 1.0 if node.type == MapNode.Type.BOSS else 2.0
+	var icon := RouteMinimap.big_icon_of(node)
+	var times := 1.0
 	var icon_size := icon.get_size() * times
 	_picture(_content, icon, Vector2(EDGE, y - icon_size.y / 2.0).round(), times)
 	var ink := DARK_INK if big else UiKit.INK

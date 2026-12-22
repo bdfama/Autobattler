@@ -16,8 +16,11 @@ const HAND_WIDTH := 676.0
 const CARD_RISE := 104.0
 
 enum Phase { DEPLOY, SKILLS, FIGHT, DONE }
+## The chooser panel in preparation: shown while something can be placed (AUTO), asked for
+## with its button (SHOWN) or put away by the player (HIDDEN).
+enum Wish { AUTO, SHOWN, HIDDEN }
 
-const STEP_NAMES: Array[String] = ["1 Heroes", "2 Skills", "3 Fight"]
+const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 
 var phase: Phase = Phase.DEPLOY
 var energy: int = 0
@@ -42,10 +45,14 @@ var _log: RichTextLabel
 ## Damage, tanking and healing per unit, live during the fight.
 var _stats: FightStatsPanel
 var _monitor_buttons: HBoxContainer
-## Back to the deploy step.
+## Back to the deploy step (in the chooser).
 var _back_button: Button
-## The three steps, the current one highlighted.
-var _steps: HBoxContainer
+var _wish: Wish = Wish.AUTO
+## True once the chooser stepped aside for what is being carried.
+var _carry_hid: bool = false
+## Brings the chooser back after it was put away.
+var _open_button: Button
+var _hand_button: Button
 ## Enemy names, shown in preparation.
 var _foes: Label
 var _start_button: Button
@@ -78,6 +85,7 @@ func _ready() -> void:
 	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
 	_shuffle(pile)
 	energy = RunState.energy_per_fight()
+	speed = SaveManager.battle_speed
 	_free_heroes.assign(RunState.board.values())
 	_build_ui()
 	_fx = BattleFx.new()
@@ -94,12 +102,12 @@ func _build_ui() -> void:
 	_board = BoardView.new()
 	_board.layout = RunState.board_layout()
 	_board.show_spots = true
+	_board.show_zones = true
 	var sky := BattleBackdrop.new()
-	sky.horizon = BoardView.island_of(_board.layout)["sky"]
 	add_child(sky)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)
-	_board.empty_clicked.connect(_deselect)
+	_board.empty_clicked.connect(_on_field_clicked)
 	add_child(_board)
 
 	_header = UiKit.run_header(self, 200)
@@ -126,8 +134,8 @@ func _build_ui() -> void:
 	_foes = _outlined_label(14, UiKit.INK)
 	_foes.text = "%s: %s" % [encounter.display_name, encounter.describe()]
 	_foes.position = Vector2(962, 56)
-	_foes.size = Vector2(306, 60)
 	_foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_foes.size = Vector2(306, 60)
 	_foes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_foes)
 
@@ -158,12 +166,12 @@ func _build_ui() -> void:
 	_team = TeamPanel.new()
 	_team.docked = true
 	_team.hero_cost = _hero_cost
+	_team.affordable = func(hero: CardInstance) -> bool: return _hero_cost(hero) <= energy
 	_team.popup_host = self
 	_team.changed.connect(_on_team_changed)
 	_team.notice.connect(func(text: String) -> void: _hint.text = text)
 	_team.held_changed.connect(_on_held_changed)
 	_team.bench_requested.connect(_bench_hero)
-	_team.tab_changed.connect(func(tab: TeamPanel.Tab) -> void: _hand_row.visible = tab == TeamPanel.Tab.HAND)
 
 	var top := HBoxContainer.new()
 	top.position = Vector2(1068, 8)
@@ -180,35 +188,32 @@ func _build_ui() -> void:
 		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck"))))
 
 	var controls := HBoxContainer.new()
-	controls.position = Vector2(968, 525)
-	controls.size = Vector2(300, 44)
+	controls.position = Vector2(868, 525)
+	controls.size = Vector2(400, 44)
 	controls.add_theme_constant_override("separation", 8)
 	controls.alignment = BoxContainer.ALIGNMENT_END
 	add_child(controls)
 	_speed_row = HBoxContainer.new()
 	_speed_row.add_theme_constant_override("separation", 6)
-	for s in [1.0, 2.0, 4.0]:
-		_speed_row.add_child(UiKit.button("%dx" % int(s), func() -> void: speed = s, 56))
+	for s in SPEEDS:
+		var button := UiKit.button("%dx" % int(s), _set_speed.bind(s), 56)
+		button.name = "Speed%d" % int(s)
+		button.toggle_mode = true
+		_speed_row.add_child(button)
 	_speed_row.visible = false
+	_show_speed()
 	controls.add_child(_speed_row)
-	_back_button = UiKit.button("Back", _set_prep_step.bind(Phase.DEPLOY), 80)
-	_back_button.name = "Back"
-	controls.add_child(_back_button)
+	_hand_button = UiKit.button("Hand", _toggle_hand, 70)
+	_hand_button.name = "Hand"
+	_hand_button.toggle_mode = true
+	_hand_button.tooltip_text = "Look at your cards"
+	controls.add_child(_hand_button)
+	_open_button = UiKit.button("Heroes", _open_chooser, 86)
+	_open_button.name = "OpenPanel"
+	controls.add_child(_open_button)
 	_start_button = UiKit.primary_button("Start battle", _on_main_pressed, 200)
 	_start_button.name = "Main"
 	controls.add_child(_start_button)
-
-	_steps = HBoxContainer.new()
-	_steps.position = Vector2(968, 492)
-	_steps.size = Vector2(300, 30)
-	_steps.alignment = BoxContainer.ALIGNMENT_END
-	_steps.add_theme_constant_override("separation", 4)
-	add_child(_steps)
-	for text in STEP_NAMES:
-		var step := PanelContainer.new()
-		step.add_child(_outlined_label(15, UiKit.MUTED))
-		(step.get_child(0) as Label).text = text
-		_steps.add_child(step)
 
 	_hand_row = HBoxContainer.new()
 	_hand_row.position = HAND_AT
@@ -218,6 +223,12 @@ func _build_ui() -> void:
 	_hand_row.visible = false
 	add_child(_team)
 	add_child(_hand_row)
+	_back_button = _team.chooser.back_button
+	_back_button.pressed.connect(_set_prep_step.bind(Phase.DEPLOY))
+	_team.chooser.main_pressed.connect(_on_main_pressed)
+	_team.chooser.hide_pressed.connect(func() -> void:
+		_wish = Wish.HIDDEN
+		_sync_prep_ui())
 
 	_aim = SpellAim.new().setup(_board, _you_bar, _hand_row, _hand_views, _tokens)
 	_aim.can_play = func(card: CardInstance) -> bool:
@@ -258,12 +269,16 @@ func _set_prep_step(step: Phase) -> void:
 	if not preparing() or (step != Phase.DEPLOY and step != Phase.SKILLS):
 		return
 	_put_everything_down()
+	_deselect()
 	phase = step
+	_wish = Wish.AUTO
+	_show_hand(false)
 	_board.show_spots = step == Phase.DEPLOY
 	_team.set_step(TeamPanel.Tab.HEROES if step == Phase.DEPLOY else TeamPanel.Tab.GEAR)
 	_show_prep_board()
 	_update_step()
 	_update_hint()
+	_sync_prep_ui()
 
 
 ## The main button: on to the skills if any are loose, else into the fight.
@@ -276,17 +291,110 @@ func _on_main_pressed() -> void:
 
 func _update_step() -> void:
 	var loose := RunState.bag().size()
-	_start_button.text = "Next: Skills (%d)" % loose if phase == Phase.DEPLOY and loose > 0 else "Start battle"
-	_back_button.visible = phase == Phase.SKILLS
-	var current := 0 if phase == Phase.DEPLOY else 1 if phase == Phase.SKILLS else 2
-	for i in _steps.get_child_count():
-		var step := _steps.get_child(i) as PanelContainer
-		var style := UiKit.panel_style(Color(UiKit.BLUE_DARK, 0.95 if i == current else 0.6),
-			UiKit.GOLD if i == current else Color.TRANSPARENT, 2)
-		style.content_margin_top = 2 # Stays clear of the button under it.
-		style.content_margin_bottom = 2
-		step.add_theme_stylebox_override("panel", style)
-		(step.get_child(0) as Label).add_theme_color_override("font_color", UiKit.GOLD if i == current else UiKit.MUTED)
+	var text := "Next: Skills (%d)" % loose if phase == Phase.DEPLOY and loose > 0 else "Start battle"
+	_start_button.text = text
+	_team.chooser.main_button.text = text
+	_open_button.text = "Heroes" if phase == Phase.DEPLOY else "Skills"
+
+
+# ---------------------------------------------------------------- chooser panel
+
+## True if something in the chooser of this step can be put somewhere.
+func _has_placeable() -> bool:
+	if phase == Phase.DEPLOY:
+		return RunState.bench().any(func(hero: CardInstance) -> bool:
+			return _team.has_partner(hero) or _valid_cells({"card": hero}).size() > 0)
+	var holders: Array = RunState.board.values()
+	holders.append(RunState.you)
+	var free := holders.any(func(h: CardInstance) -> bool: return h.items.size() < h.item_slots())
+	return RunState.bag().any(func(gear: CardInstance) -> bool: return free or _team.has_partner(gear))
+
+
+func _open_chooser() -> void:
+	_put_everything_down()
+	_deselect()
+	_show_hand(false)
+	_wish = Wish.SHOWN
+	_sync_prep_ui()
+
+
+## A click beside the panel puts it away; it also closes the summary.
+func _on_field_clicked() -> void:
+	if preparing() and _team.chooser.visible:
+		_wish = Wish.HIDDEN
+	_deselect()
+	_sync_prep_ui()
+
+
+func _gui_input(event: InputEvent) -> void: # The sky around the island.
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_on_field_clicked()
+
+
+func _toggle_hand() -> void:
+	_show_hand(_hand_button.button_pressed)
+	if _hand_button.button_pressed:
+		_wish = Wish.HIDDEN
+	_sync_prep_ui()
+
+
+func _show_hand(on: bool) -> void:
+	_hand_button.set_pressed_no_signal(on)
+	_hand_row.visible = on
+
+
+## Decides what of the preparation UI is on screen. While a piece is carried the chooser
+## steps aside (with a merge partner in it: only once the pointer leaves it).
+func _sync_prep_ui() -> void:
+	if not preparing():
+		return
+	var carried := _carried()
+	var open := _wish == Wish.SHOWN or (_wish == Wish.AUTO and _has_placeable())
+	open = open and not _team.hero_panel.visible
+	var zone := ""
+	if carried.is_empty():
+		_carry_hid = false
+	else:
+		var card: CardInstance = carried.get("card")
+		if carried.has("hero_cell"):
+			var paid: int = _paid.get(RunState.board.get(carried["hero_cell"]), 0)
+			zone = "Back to bench" + ("\n+%d energy" % paid if paid > 0 else "")
+		elif card != null and RunState.holder_of(card) != null:
+			zone = "Unequip"
+		var stays := open and not _carry_hid and card != null and _team.has_partner(card) \
+			and _team.chooser.visible and _team.chooser.get_global_rect().has_point(get_global_mouse_position())
+		_carry_hid = not stays
+		open = stays
+	_team.chooser.visible = open
+	_team.show_stash(zone)
+	_start_button.visible = not open
+	var listed := RunState.bench() if phase == Phase.DEPLOY else RunState.bag()
+	_open_button.visible = not open and not listed.is_empty()
+
+
+## Drop data of what is being held or dragged, or {}.
+func _carried() -> Dictionary:
+	if _team.held != null:
+		return {"card": _team.held}
+	var data: Variant = get_viewport().gui_get_drag_data() if get_viewport().gui_is_dragging() else null
+	return data if data is Dictionary and (data.has("card") or data.has("hero_cell")) else {}
+
+
+## Own cells where what is carried can go. Heroes only light up where a merge works.
+func _valid_cells(carried: Dictionary) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if carried.is_empty():
+		return cells
+	var card: CardInstance = carried.get("card")
+	for y in range(BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT):
+		for x in BattleSim.BOARD_WIDTH:
+			var cell := Vector2i(x, y)
+			if not _can_drop(cell, carried):
+				continue
+			if card != null and _is_merge_drop(cell, card) and not RunState.can_merge_heroes(RunState.board[cell], card):
+				continue
+			cells.append(cell)
+	return cells
 
 
 ## Closes the hero summary and Details.
@@ -353,24 +461,22 @@ func _is_board_merge(from: Vector2i, to: Vector2i) -> bool:
 		and RunState.can_merge_heroes(RunState.board[to], RunState.board[from])
 
 
-## While a board hero is dragged, lights up the heroes it can merge with.
+## A drag starts or ends: the chooser steps aside or comes back.
 func _notification(what: int) -> void:
 	if _board == null or not preparing():
 		return
 	if what == NOTIFICATION_DRAG_BEGIN:
-		var data: Variant = get_viewport().gui_get_drag_data()
-		if data is Dictionary and data.has("card") and RunState.holder_of(data["card"]) != null:
-			_team.set_tab(TeamPanel.Tab.GEAR)
-		if not data is Dictionary or not data.has("hero_cell"):
-			return
-		_team.set_tab(TeamPanel.Tab.HEROES)
-		var cells: Array[Vector2i] = []
-		for cell: Vector2i in RunState.board:
-			if _is_board_merge(data["hero_cell"], cell):
-				cells.append(cell)
-		_board.highlight_cells(cells)
-	elif what == NOTIFICATION_DRAG_END and _team.held == null:
-		_board.highlight_cells([] as Array[Vector2i])
+		_sync_prep_ui.call_deferred() # The drag may have started in the chooser.
+	elif what == NOTIFICATION_DRAG_END:
+		if _wish == Wish.SHOWN:
+			_wish = Wish.AUTO
+		_after_drag.call_deferred()
+
+
+func _after_drag() -> void:
+	if preparing():
+		_update_spots(_carried(), get_global_mouse_position())
+		_sync_prep_ui()
 
 
 ## Heroes may have been merged: refund the energy of those that are gone, unless the
@@ -392,6 +498,7 @@ func _on_team_changed() -> void:
 	_show_prep_board()
 	_refresh_hand()
 	_update_step()
+	_sync_prep_ui()
 
 
 func _on_drop(cell: Vector2i, data: Dictionary) -> void:
@@ -444,6 +551,7 @@ func _refresh_team() -> void:
 	_team.refresh()
 	_refresh_hand()
 	_update_step()
+	_sync_prep_ui()
 
 
 ## Used by tests and by clicking: places a hero card on the first free cell of its preferred zone.
@@ -517,13 +625,13 @@ func _update_hint() -> void:
 		var tile: BuffTileData = _board.layout.tiles[_board.landing]
 		_hint.text = "%s: %s" % [tile.display_name, tile.describe()]
 	elif _team.held == null:
-		_hint.text = "Place your heroes." if phase == Phase.DEPLOY else "Give skills to heroes or You."
+		_hint.text = ""
 	elif _team.held.data.is_gear():
 		_hint.text = "Click a hero, You or a skill to fuse."
 	elif _hero_cost(_team.held) > energy:
 		_hint.text = "%d energy needed." % _hero_cost(_team.held)
 	else:
-		_hint.text = "Click a dot, or a hero to merge."
+		_hint.text = "Click a yellow cell."
 
 
 func _update_energy_label() -> void:
@@ -551,36 +659,22 @@ func _flash_relic(event: Dictionary) -> void:
 	tween.parallel().tween_property(icon, "modulate", Color.WHITE, 0.25)
 
 
-## Lights up the cells where the picked-up hero or gear can go.
 func _on_held_changed(piece: CardInstance) -> void:
-	var valid: Array[Vector2i] = []
-	if piece != null:
-		for y in range(BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT):
-			for x in BattleSim.BOARD_WIDTH:
-				var cell := Vector2i(x, y)
-				if not _can_drop(cell, {"card": piece}):
-					continue
-				# Free cells for a hero only get a dot, see _update_spots().
-				if RunState.can_merge_heroes(RunState.board[cell], piece) if _is_merge_drop(cell, piece) else piece.data.is_gear():
-					valid.append(cell)
 	_you_bar.set_highlight(piece != null and piece.data.is_gear())
-	_board.highlight_cells(valid)
+	if piece == null and _wish == Wish.SHOWN:
+		_wish = Wish.AUTO
+	_update_spots(_carried(), get_global_mouse_position())
 	_update_hint()
+	_sync_prep_ui()
 
 
-## Drop data of the hero that is being held or dragged, or {}.
-func _carried_hero() -> Dictionary:
-	var data: Variant = {"card": _team.held} if _team.held != null else get_viewport().gui_get_drag_data()
-	if not data is Dictionary:
-		return {}
-	var card: CardInstance = data.get("card")
-	return data if data.has("hero_cell") or (card != null and card.data != null and card.data.kind == CardData.Kind.HERO) else {}
-
-
-## Dots on the free cells during the heroes step and while a hero is carried; the cell the
-## hero would land on when let go at `point` lights up.
+## Dots on the free cells during the heroes step; while something is carried every cell it can
+## go to glows, and the one it would land on when let go at `point` glows strongest.
 func _update_spots(carried: Dictionary, point: Vector2) -> void:
-	_board.show_spots = phase == Phase.DEPLOY or not carried.is_empty()
+	var card: CardInstance = carried.get("card")
+	var hero := carried.has("hero_cell") or (card != null and card.data.kind == CardData.Kind.HERO)
+	_board.show_spots = phase == Phase.DEPLOY or hero
+	_board.highlight_cells(_valid_cells(carried))
 	var landing := _landing_cell(carried, point)
 	if landing != _board.landing:
 		_board.landing = landing
@@ -631,7 +725,7 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_stats, _log, _start_button, _back_button, _steps, _you_bar]
+	var panels: Array[Control] = [_stats, _log, _start_button, _open_button, _hand_button, _you_bar]
 	panels.append_array(_hand_views)
 	return _team.covers(point) or panels.any(func(c: Control) -> bool:
 		return c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -686,6 +780,20 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	return true
 
 
+## The fight speed stays for the next fights, also after a restart.
+func _set_speed(value: float) -> void:
+	speed = value
+	SaveManager.set_battle_speed(value)
+	_show_speed()
+
+
+func _show_speed() -> void:
+	for i in _speed_row.get_child_count():
+		var button := _speed_row.get_child(i) as Button
+		button.set_pressed_no_signal(SPEEDS[i] == speed)
+		button.theme_type_variation = &"PrimaryButton" if SPEEDS[i] == speed else &""
+
+
 func _put_everything_down() -> void:
 	_aim.cancel()
 	_team.put_down()
@@ -699,18 +807,20 @@ func _start_fight() -> void:
 	_put_everything_down()
 	_deselect()
 	phase = Phase.FIGHT
+	_board.show_zones = false
+	_board.highlight_cells([] as Array[Vector2i])
 	_board.show_spots = false
 	_board.landing = Vector2i(-1, -1)
 	RunState.lock_gear()
 	_team.set_fight_mode()
-	_update_step()
+	_hand_button.visible = false
+	_open_button.visible = false
 	_stats.visible = true
 	_monitor_buttons.visible = true
 	_foes.visible = false
 	_hand_row.visible = true
 	_regen_left = RunState.rules.energy_regen_seconds
 	_start_button.visible = false
-	_back_button.visible = false
 	_speed_row.visible = true
 	var heroes := []
 	for cell: Vector2i in RunState.board:
@@ -773,7 +883,8 @@ func _trigger_if_curse(card: CardInstance) -> void:
 
 func _process(delta: float) -> void:
 	if preparing():
-		_update_spots(_carried_hero(), get_global_mouse_position())
+		_update_spots(_carried(), get_global_mouse_position())
+		_sync_prep_ui()
 	if phase != Phase.FIGHT:
 		return
 	_shown_left -= delta

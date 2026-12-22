@@ -35,6 +35,8 @@ var player_name: String = ""
 var music_on: bool = true
 ## 0..1, set with MusicPlayer.set_volume().
 var music_volume: float = 0.5
+## Fight speed picked last (1, 2 or 4).
+var battle_speed: float = 1.0
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
@@ -96,6 +98,11 @@ func set_last_class(player_class: PlayerClassData) -> void:
 	save_game()
 
 
+func set_battle_speed(speed: float) -> void:
+	battle_speed = speed
+	save_game()
+
+
 func record_run(victory: bool, floor_reached: int) -> void:
 	runs_played += 1
 	if victory:
@@ -118,6 +125,7 @@ func save_game() -> void:
 		"player_name": player_name,
 		"music_on": music_on,
 		"music_volume": music_volume,
+		"battle_speed": battle_speed,
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
@@ -142,6 +150,9 @@ func load_game() -> void:
 	player_name = String(data.get("player_name", ""))
 	music_on = bool(data.get("music_on", true))
 	music_volume = clampf(float(data.get("music_volume", 0.5)), 0.0, 1.0)
+	battle_speed = float(data.get("battle_speed", 1.0))
+	if battle_speed not in [1.0, 2.0, 4.0]:
+		battle_speed = 1.0
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))

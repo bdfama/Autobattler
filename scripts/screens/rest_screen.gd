@@ -9,6 +9,7 @@ func _ready() -> void:
 	PlaceChoice.add_place(self, "campfire")
 	PlaceChoice.add_heroes(self, SPOTS)
 	PlaceChoice.add_flicker(self, Vector2(640, 560), Color(1.0, 0.5, 0.15, 0.3))
+	PlaceChoice.add_health_row(self)
 	UiKit.run_header(self)
 	var row := PlaceChoice.tile_row(self)
 	var options := RunState.rest_options()
@@ -40,7 +41,11 @@ func _option_tile(option: StringName, first: bool) -> PlaceChoice:
 			tile.setup("unlock", "Loosen", first).add_line("Free all gems").pressed.connect(_free_gems)
 			tile.tooltip_text = "Free all gems so you can move them."
 		_:
-			tile.setup("rest", "Rest", first).add_line("+%d%%" % RunState.rules.rest_heal_percent, "heart").pressed.connect(_rest)
+			var wounded := RunState.wounded_heroes() > 0
+			tile.setup("rest", "Rest", first, 48 if wounded else 96).add_line("+%d%%" % RunState.rules.rest_heal_percent, "heart")
+			if wounded:
+				tile.add_heal_lines(1.0)
+			tile.pressed.connect(_rest)
 			tile.tooltip_text = "Heal %d%% HP and your heroes to full." % RunState.rules.rest_heal_percent
 	return tile
 

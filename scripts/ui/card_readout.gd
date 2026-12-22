@@ -9,6 +9,7 @@ const MARGIN := 10.0
 static var _instance: CardReadout
 
 var owner_control: Control
+var _beside: bool = false
 var _panel: PanelContainer
 var _title: Label
 var _subtitle: Label
@@ -17,10 +18,11 @@ var _flavor: Label
 
 
 static func show_for(control: Control, title: String, subtitle: String, body: String, accent: Color,
-		element: CardData.Element = CardData.Element.NEUTRAL, flavor: String = "") -> void:
+		element: CardData.Element = CardData.Element.NEUTRAL, flavor: String = "", beside: bool = false) -> void:
 	if not is_instance_valid(_instance):
 		_instance = CardReadout.new()
 		control.get_tree().root.add_child(_instance)
+	_instance._beside = beside
 	_instance._show(control, title, subtitle, body, accent, element, flavor)
 
 
@@ -81,7 +83,8 @@ func _show(control: Control, title: String, subtitle: String, body: String, acce
 	_place.call_deferred()
 
 
-## Above the card when there is room, otherwise below it; kept inside the screen.
+## Above the card when there is room, otherwise below it; `beside` puts it right or left of
+## the control. Kept inside the screen.
 func _place() -> void:
 	if not is_instance_valid(owner_control):
 		return
@@ -90,6 +93,15 @@ func _place() -> void:
 	var card := owner_control.get_global_rect()
 	var panel_size := _panel.size
 	var pos := Vector2(card.get_center().x - panel_size.x / 2.0, card.position.y - panel_size.y - MARGIN)
+	if _beside:
+		var column := owner_control.get_parent_control() # Clear of the other chips in the list.
+		if column != null:
+			var around := column.get_global_rect()
+			card = Rect2(around.position.x, card.position.y, maxf(around.size.x, card.size.x), card.size.y)
+		pos = Vector2(card.end.x + MARGIN, clampf(card.get_center().y - panel_size.y / 2.0, MARGIN,
+			maxf(MARGIN, screen.y - panel_size.y - MARGIN)))
+		if pos.x + panel_size.x > screen.x - MARGIN:
+			pos.x = card.position.x - panel_size.x - MARGIN
 	if pos.y < MARGIN:
 		pos.y = card.end.y + MARGIN
 	if pos.y + panel_size.y > screen.y - MARGIN:

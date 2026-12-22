@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_dsmn2"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_6p2qi"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_tn0v3"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/curse_of_dread.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_wuxma"]
 script = ExtResource("2_6p2qi")
@@ -19,3 +20,4 @@ element = 4
 cost = 0
 effects = Array[ExtResource("1_dsmn2")]([SubResource("Resource_wuxma")])
 in_reward_pool = false
+art = ExtResource("art")

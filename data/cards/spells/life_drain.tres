@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_til5t"]
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="3_jca87"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_6spmw"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/vampiric_transfusion.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_jpdbb"]
 script = ExtResource("2_til5t")
@@ -24,3 +25,4 @@ element = 4
 rarity = 1
 aim_radius = 0.8
 effects = Array[ExtResource("1_g6d56")]([SubResource("Resource_jpdbb"), SubResource("Resource_hkys4")])
+art = ExtResource("art")
