@@ -1263,6 +1263,28 @@ func ready_skills() -> Array[Dictionary]:
 	return result
 
 
+## A card for every living unit with a skill, in a fixed order, also while it still charges:
+## the entry of ready_skills() plus "charge" 0..1 and "ready". A hero's mana fills it.
+func skill_cards() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if finished:
+		return result
+	var ready := {}
+	for card in ready_skills():
+		ready[card["unit"]] = card
+	for unit in everyone():
+		if ready.has(unit):
+			ready[unit]["charge"] = 1.0
+			ready[unit]["ready"] = true
+			result.append(ready[unit])
+		elif unit.max_mana > 0 and not next_cast(unit).is_empty():
+			var card := next_cast(unit)
+			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false,
+				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0)})
+			result.append(card)
+	return result
+
+
 ## Plays the skill card of `unit`: the order and the Mult first, then the skill.
 func play_skill(unit: BattleUnit) -> bool:
 	if finished or not _held.has(unit) or not _playable(unit):

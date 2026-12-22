@@ -58,6 +58,9 @@ have `needs_heroes`. `for_class` = PlayerClassData id.
 - Skill cards: `sim.hold_skills: bool` (default false = units cast at once as before, no Mult; the battle screen and the bots
   set it true). `sim.ready_skills() -> Array[Dictionary]` {"unit", "id", "name", "element", "time_left" 0..1, "playable"};
   `sim.play_skill(unit) -> bool`; events `skill_ready` {"unit"} and `skill_gone` {"unit", "played"}.
+- `sim.skill_cards()` = one entry per living unit with a skill, also while charging ("charge" 0..1, "ready"). Davy (23:07): the
+  card is grey and slowly fills with color until it can be used, with a clear counter. The UI card takes only a charge, so the
+  Mage can later fill it by a timer instead of a hero on the board (other thread).
 - Order: `sim.mult.last_element`, `sim.mult.streak`, `sim.mult.fits(element) -> bool`.
 - event `mult` {"value", "gain", "id", "index"} each time it changes (index = charm seat, -1 for the base); one at the start.
 - `sim.mult_gain(card, aim) -> float`: what playing this card right now adds to the Mult: order, streak and charms (Spark:
@@ -70,7 +73,7 @@ Run: `RunState.charms` (max `rules.charm_seats` = 5), `add_charm(charm, replace_
 elites and bosses offer 1 of 3 (skippable). Saved with the run. Shop pack: after the shop branch is in main.
 
 UI: the big number of ChainView becomes the Mult ("x1.4") with the element last played and the streak; a floating "+0.2" names
-its cause; hover = breakdown. Skill cards stand next to the hand with the hero's portrait, skill name, element and a time bar;
+its cause; hover = breakdown. Leave x 0-150, y 360-580 free (Player figure, other thread). Skill cards stand next to the hand with the hero's portrait, skill name, element and a time bar;
 click = play. Cards that fit light up with a chip "+0.3"; cards that don't are normal without a chip. CharmBar with five seats
 (battle and map), lit when active, flash when it fires, drag or click-click to reorder. Victory screen: highest Mult and what
 built it. The longest chain disappears.
