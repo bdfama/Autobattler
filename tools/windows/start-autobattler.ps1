@@ -12,7 +12,9 @@ $env:GIT_TERMINAL_PROMPT = '0'
 $script:Restore = @{}
 
 $GitProgram = (Get-Command git -CommandType Application | Select-Object -First 1).Source
-function Invoke-Git { & $GitProgram -C $Repo @args 2>&1 | ForEach-Object { "$_" } }
+function Invoke-Git { & $GitProgram -c core.safecrlf=false -C $Repo @args 2>&1 | ForEach-Object { "$_" } }
+# Alleen het antwoord, zonder waarschuwingen van git ertussen.
+function Read-Git { & $GitProgram -c core.safecrlf=false -C $Repo @args 2>$null }
 
 function Open-Godot {
     if ($TestRun) { Write-Host 'TEST: Godot openen'; return }
@@ -56,8 +58,8 @@ if (-not $TestRun) {
 Write-Host 'Laatste versie ophalen...'
 $output = Invoke-Git fetch origin main
 if ($LASTEXITCODE -ne 0) { Stop-WithMessage "Geen verbinding met GitHub.`n$($output | Select-Object -Last 2 | Out-String)" }
-$old = Invoke-Git rev-parse HEAD
-$new = Invoke-Git rev-parse FETCH_HEAD
+$old = Read-Git rev-parse HEAD
+$new = Read-Git rev-parse FETCH_HEAD
 Invoke-Git merge-base --is-ancestor $new HEAD | Out-Null
 if ($LASTEXITCODE -eq 0) {
     Write-Host 'Je hebt al de laatste versie.'
@@ -66,19 +68,19 @@ if ($LASTEXITCODE -eq 0) {
 }
 
 # Bestanden die lokaal zijn aangepast en ook in de update zitten, worden eerst los samengevoegd.
-$local = @(Invoke-Git -c core.quotepath=off diff --name-only HEAD)
-$incoming = @(Invoke-Git -c core.quotepath=off diff --name-only HEAD $new)
+$local = @(Read-Git -c core.quotepath=off diff --name-only HEAD)
+$incoming = @(Read-Git -c core.quotepath=off diff --name-only HEAD $new)
 $both = @($local | Where-Object { $incoming -contains $_ })
 $merged = @{}
 foreach ($file in $both) {
-    $mine = Invoke-Git hash-object -w '--' $file
-    $base = Invoke-Git rev-parse "HEAD:$file"
-    $theirs = Invoke-Git rev-parse "${new}:$file"
+    $mine = Read-Git hash-object -w '--' $file
+    $base = Read-Git rev-parse "HEAD:$file"
+    $theirs = Read-Git rev-parse "${new}:$file"
     if ("$mine$base$theirs" -notmatch '^[0-9a-f]{120}$') { Stop-WithMessage "De update en jij hebben allebei $file gewijzigd." }
-    if ($file -eq 'project.godot') { $result = Invoke-Git merge-file --object-id --union $mine $base $theirs }
-    else { $result = Invoke-Git merge-file --object-id $mine $base $theirs }
+    if ($file -eq 'project.godot') { $result = Read-Git merge-file --object-id --union $mine $base $theirs }
+    else { $result = Read-Git merge-file --object-id $mine $base $theirs }
     if ($LASTEXITCODE -ne 0 -or "$result" -notmatch '^[0-9a-f]{40}$') { Stop-WithMessage "De update en jij hebben allebei $file gewijzigd." }
-    if ($file -eq 'project.godot' -and (Test-DuplicateSetting @(Invoke-Git cat-file -p $result))) {
+    if ($file -eq 'project.godot' -and (Test-DuplicateSetting @(Read-Git cat-file -p $result))) {
         Stop-WithMessage "De update en jij hebben dezelfde instelling in $file gewijzigd."
     }
     $merged[$file] = "$result"
@@ -108,7 +110,7 @@ foreach ($file in $both) {
 }
 
 Write-Host 'Bijgewerkt. Nieuw in deze versie:'
-Invoke-Git log --first-parent --format='  - %b' "$old..$new" | Where-Object { $_.Trim(' -') } | Select-Object -First 10 | ForEach-Object { Write-Host $_ }
+Read-Git log --first-parent --format='  - %b' "$old..$new" | Where-Object { $_.Trim(' -') } | Select-Object -First 10 | ForEach-Object { Write-Host $_ }
 Open-Godot
 if (-not $TestRun) { Start-Sleep -Seconds 5 }
 exit 0
