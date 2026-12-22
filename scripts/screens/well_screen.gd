@@ -2,6 +2,9 @@ extends Control
 ## Well: pay gold to heal (you and your heroes) and/or buy a blessing, a temporary buff
 ## for the next few fights.
 
+## Where your heroes stand around the well.
+const SPOTS := [[500.0, "south-east"], [782.0, "south-west"], [884.0, "west"], [398.0, "east"]]
+
 var _blessings: Array[RelicData] = []
 var _bought: Dictionary = {}
 var _healed: bool = false
@@ -10,7 +13,6 @@ var _root: Control
 
 
 func _ready() -> void:
-	ScreenBackdrop.add_to(self)
 	var pool := CardDB.all_blessings()
 	while _blessings.size() < 2 and not pool.is_empty():
 		_blessings.append(pool.pop_at(RunState.rng.randi_range(0, pool.size() - 1)))
@@ -19,44 +21,67 @@ func _ready() -> void:
 
 func _build() -> void:
 	if _root != null:
+		remove_child(_root)
 		_root.queue_free()
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
+	PlaceChoice.add_place(_root, "well")
+	PlaceChoice.add_heroes(_root, SPOTS)
+	PlaceChoice.add_flicker(_root, Vector2(640, 540), Color(0.3, 0.9, 0.85, 0.18))
 	UiKit.run_header(_root)
-	var column := UiKit.screen_panel(_root, 14, true)
-	column.add_child(UiKit.title("Well"))
-	if RunState.wounded_heroes() > 0:
-		var info := UiKit.stat("hero", "%d wounded" % RunState.wounded_heroes(), 16, UiKit.WORSE, "Heroes that miss HP")
-		info.alignment = BoxContainer.ALIGNMENT_CENTER
-		column.add_child(info)
 	if _message != "":
-		var msg := UiKit.label(_message, 16, Color("7fd69c"))
+		var msg := UiKit.label(_message, 17, Color("9be8b4"))
+		msg.name = "Message"
+		msg.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		msg.offset_top = 64
 		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(msg)
+		_root.add_child(msg)
 	var rules := RunState.rules
-	var heal := UiKit.price_button("Heal all %d%%" % rules.well_heal_percent, rules.well_heal_price, _heal, 440, "",
-		not _healed and RunState.gold >= rules.well_heal_price, true)
-	heal.tooltip_text = "Heals you and all heroes %d%% of their HP." % rules.well_heal_percent
-	column.add_child(heal)
-	for blessing in _blessings:
-		var sold := _bought.has(blessing)
-		var button := UiKit.relic_card(blessing, _bless.bind(blessing), "Sold" if sold else "%d fights" % rules.well_blessing_fights,
-			440, 0 if sold else rules.well_blessing_price)
-		button.disabled = _bought.has(blessing) or RunState.gold < rules.well_blessing_price
-		column.add_child(button)
-	column.add_child(UiKit.button("Leave", func() -> void: EventBus.go_to("map"), 440))
+	var row := PlaceChoice.tile_row(_root)
+	var wounded := RunState.wounded_heroes()
+	var drink := PlaceChoice.new().setup("water", "Drink", true, 72)
+	drink.name = "Drink"
+	drink.add_line("+%d%%" % rules.well_heal_percent, "heart")
+	if wounded > 0:
+		drink.add_line("%d wounded hero%s" % [wounded, "" if wounded == 1 else "es"])
+	if _healed:
+		drink.add_line("Done", "", UiKit.MUTED)
+	else:
+		drink.add_price(rules.well_heal_price)
+	drink.tooltip_text = "Heal you and all your heroes %d%%." % rules.well_heal_percent
+	drink.disabled = _healed or RunState.gold < rules.well_heal_price
+	drink.pressed.connect(_heal)
+	row.add_child(drink)
+	for i in _blessings.size():
+		var blessing := _blessings[i]
+		var tile := PlaceChoice.new().setup("bless", blessing.display_name, false, 72)
+		tile.name = "Blessing_%d" % i
+		tile.add_rules(blessing.build_description())
+		tile.add_line("%d fights" % rules.well_blessing_fights, "", UiKit.MUTED)
+		if _bought.has(blessing):
+			tile.add_line("Sold", "", UiKit.MUTED)
+		else:
+			tile.add_price(rules.well_blessing_price)
+		tile.tooltip_text = blessing.build_description()
+		tile.disabled = _bought.has(blessing) or RunState.gold < rules.well_blessing_price
+		tile.pressed.connect(_bless.bind(blessing))
+		row.add_child(tile)
+	var leave := UiKit.button("Leave", func() -> void: EventBus.go_to("map"), 200)
+	leave.name = "Leave"
+	leave.position = Vector2(1056, 652)
+	_root.add_child(leave)
 
 
 func _heal() -> void:
 	if RunState.well_heal():
 		_healed = true
-		_message = "Healed."
+		_message = "The water mends your wounds."
 		_build()
 
 
 func _bless(blessing: RelicData) -> void:
 	if RunState.well_bless(blessing):
 		_bought[blessing] = true
-		_message = "+ %s" % blessing.display_name
+		_message = "%s for the next %d fights." % [blessing.display_name, RunState.rules.well_blessing_fights]
 		_build()
