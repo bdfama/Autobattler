@@ -27,7 +27,7 @@ func _build() -> void:
 		child.queue_free()
 	var column := UiKit.popup_column(self, 8)
 	var heading := UiKit.title("%s: skills at level %d" % [hero.data.display_name, hero.level])
-	heading.add_theme_font_size_override("font_size", 28)
+	heading.add_theme_font_size_override("font_size", UiKit.font_size(28))
 	column.add_child(heading)
 	var choosing := HeroSkill.choices(hero.level).size() > HeroSkill.PICKS
 	var hint := "Every full mana bar casts the next skill."
@@ -59,11 +59,12 @@ func _half(of_part: bool, choosing: bool) -> Control:
 	column.add_child(UiKit.label("%s · %s" % [unit.display_name, CardData.element_name(unit.element)], 16,
 		UiKit.element_color(unit.element).lightened(0.3)))
 	var active := hero.active_skills(of_part)
+	var width := 590.0 if hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null else 660.0
 	for index in HeroSkill.choices(hero.level):
 		var used := active.has(index)
 		var button := Button.new()
 		button.name = "Skill%d%s" % [index, "p" if of_part else ""]
-		button.custom_minimum_size = Vector2(560, 58)
+		button.custom_minimum_size = Vector2(width, 64 if width > 600.0 else 84) # Narrow rows wrap to two lines.
 		button.disabled = _read_only or not choosing
 		var style := UiKit.panel_style(UiKit.DEEP_TEAL if used else UiKit.BLUE_DARK, UiKit.GOLD if used else UiKit.TEAL, 2)
 		for state: String in ["normal", "hover", "pressed", "disabled"]:
@@ -72,6 +73,8 @@ func _half(of_part: bool, choosing: bool) -> Control:
 			HeroSkill.describe(unit, index, hero.level, unit.skill_power_at(hero.level))], 13, UiKit.INK if used else UiKit.MUTED)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		text.offset_left = 22 # Clear of the frame.
+		text.offset_right = -22
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(text)

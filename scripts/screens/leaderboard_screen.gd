@@ -3,7 +3,8 @@ extends Control
 
 
 func _ready() -> void:
-	var column := UiKit.centered_column(self, 12)
+	ScreenBackdrop.add_to(self)
+	var column := UiKit.screen_panel(self, 12)
 	column.add_child(UiKit.title("Eternal Leaderboard"))
 	var left := Leaderboard.seconds_left()
 	var info := UiKit.label("Season %d   ·   resets in %dd %dh   ·   Top %d earn the season skin" % [

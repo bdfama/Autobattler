@@ -37,7 +37,8 @@ func refresh() -> void:
 	if free:
 		var marker := _text_button("!", UiKit.GOLD, "A relic slot is free")
 		marker.name = "FreeSlot"
-		marker.add_theme_font_size_override("font_size", 22)
+		marker.add_theme_font_override("font", UiKit.title_font())
+		marker.add_theme_font_size_override("font_size", UiKit.font_size(30))
 		add_child(marker)
 	for relic in RunState.relics.slice(0, MAX_ICONS):
 		add_child(_icon(relic))
@@ -81,7 +82,6 @@ func _text_button(text: String, color: Color, tip: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	b.custom_minimum_size = Vector2(0, 34)
-	b.add_theme_font_size_override("font_size", 15)
 	b.add_theme_color_override("font_color", color)
 	b.pressed.connect(_open)
 	return b

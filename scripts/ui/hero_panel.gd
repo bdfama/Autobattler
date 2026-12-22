@@ -15,7 +15,10 @@ var slots: Array[PieceIcon] = []
 func _init() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
-	add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, UiKit.TEAL, 2))
+	var style := UiKit.panel_style().roomy()
+	style.content_margin_top = 12 # Six stat rows have to fit the fixed height.
+	style.content_margin_bottom = 12
+	add_theme_stylebox_override("panel", style)
 
 
 func show_empty() -> void:
@@ -30,7 +33,7 @@ func show_empty() -> void:
 func show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary = {}) -> void:
 	_clear()
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 10)
 	add_child(row)
 	row.add_child(_identity(hero))
 	row.add_child(_you_abilities(hero, unit, bonus) if hero.is_you else _abilities(hero, unit))
@@ -49,7 +52,7 @@ func _identity(hero: CardInstance) -> Control:
 	var column := VBoxContainer.new()
 	column.custom_minimum_size = Vector2(120, 0)
 	column.add_theme_constant_override("separation", 0)
-	var picture := PieceIcon.make_you_picture(80) if hero.is_you else PieceIcon.make_picture(hero.data, 64 if hero.data.unit.hero_class != null else 80)
+	var picture := PieceIcon.make_you_picture(64) if hero.is_you else PieceIcon.make_picture(hero.data, 48 if hero.data.unit.hero_class != null else 64)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(picture)
 	if hero.is_you:
@@ -69,7 +72,6 @@ func _identity(hero: CardInstance) -> Control:
 		var choose := UiKit.button("Skills", func() -> void: skills_requested.emit(hero), 90)
 		choose.name = "Skills"
 		choose.custom_minimum_size.y = 0
-		choose.add_theme_font_size_override("font_size", 13)
 		choose.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		choose.tooltip_text = "See all skills of this hero. From level 3 you choose which 3 it uses."
 		column.add_child(choose)
@@ -111,7 +113,7 @@ func _passive_lines(holder: CardInstance) -> PackedStringArray:
 
 func _text_box(parts: PackedStringArray) -> Control:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(178, 0)
+	scroll.custom_minimum_size = Vector2(160, 0)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var text := UiKit.label("\n".join(parts), 13, UiKit.INK)
@@ -159,7 +161,7 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 3)
+	grid.add_theme_constant_override("v_separation", -2)
 	var rows: Array = [
 		["HP", "%d/%d" % [unit.hp, unit.max_hp]],
 		["Attack", str(unit.attack)],

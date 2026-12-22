@@ -32,7 +32,7 @@ func _build() -> void:
 	var column := UiKit.popup_column(self)
 	var preview := RunState.merge_preview(keep, other)
 	var heading := UiKit.title("Merge heroes?" if _is_hero() else "Fuse skills?")
-	heading.add_theme_font_size_override("font_size", 30)
+	heading.add_theme_font_size_override("font_size", UiKit.font_size(30))
 	column.add_child(heading)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -66,7 +66,7 @@ func _build() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 14)
 	column.add_child(buttons)
-	buttons.add_child(UiKit.button("Merge", func() -> void:
+	buttons.add_child(UiKit.primary_button("Merge", func() -> void:
 		queue_free()
 		confirmed.emit(keep, other), 180))
 	if on_swap.is_valid():
@@ -85,7 +85,7 @@ func _keep(hero: CardInstance) -> void:
 
 func _piece_column(heading: String, piece: CardInstance, result: bool) -> Control:
 	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(300 if result else 170, 0)
+	column.custom_minimum_size = Vector2(420 if result else 280, 0)
 	column.add_theme_constant_override("separation", 4)
 	column.add_child(_centered(heading, 14, UiKit.MUTED))
 	var icon := PieceIcon.new().setup(piece)
@@ -102,7 +102,7 @@ func _piece_column(heading: String, piece: CardInstance, result: bool) -> Contro
 		column.add_child(_centered("HP %d · Attack %d · %d gear slot%s" % [unit.max_hp, unit.attack,
 			piece.item_slots(), "" if piece.item_slots() == 1 else "s"], 13, UiKit.SAND))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(column.custom_minimum_size.x, 150)
+	scroll.custom_minimum_size = Vector2(column.custom_minimum_size.x, 224)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var text := _wrapped("\n".join(HeroPanel.hero_lines(piece)) if _is_hero() else piece.get_description(), 13, UiKit.INK, column.custom_minimum_size.x - 8)
 	scroll.add_child(text)

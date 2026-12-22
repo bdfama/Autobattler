@@ -59,12 +59,13 @@ func _add_section(parent: Control, title_text: String, cards: Array) -> void:
 		return
 	parent.add_child(UiKit.label("%s: %d" % [title_text, cards.size()], 20, UiKit.GOLD))
 	var grid := GridContainer.new()
-	grid.columns = 8
+	grid.columns = 6
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	parent.add_child(grid)
 	for card: CardInstance in cards:
-		var view := CardView.new().setup_instance(card, mode != Mode.VIEW, true)
+		var view := CardView.new().setup_instance(card, mode != Mode.VIEW)
 		view.pressed.connect(func() -> void:
 			picked.emit(card)
 			queue_free())

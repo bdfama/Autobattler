@@ -65,8 +65,8 @@ func setup(width: float, height: float, p_compact: bool = false) -> FightStatsPa
 	compact = p_compact
 	_font_size = 12 if compact else 14
 	custom_minimum_size = Vector2(width, height)
-	var style := UiKit.panel_style(Color(0.05, 0.1, 0.12, 0.9 if compact else 0.96), UiKit.TEAL, 2)
-	style.set_content_margin_all(6 if compact else 8)
+	var style := UiKit.panel_style(Color(UiKit.INSET, 0.92 if compact else 0.97), UiKit.TRIM, 2)
+	style.set_content_margin_all(10 if compact else 12)
 	add_theme_stylebox_override("panel", style)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)

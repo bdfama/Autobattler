@@ -14,7 +14,10 @@ var slots: Array[PieceIcon] = []
 func _init() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
-	add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.BLUE_DARK, 0.94), UiKit.TEAL, 2))
+	var style := UiKit.panel_style(Color(UiKit.BLUE, 0.96))
+	style.content_margin_left = 16 # Text stays clear of the frame; the height is fixed.
+	style.content_margin_right = 16
+	add_theme_stylebox_override("panel", style)
 
 
 func show_empty() -> void:
@@ -55,7 +58,6 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	var details := UiKit.button("Details", details_requested.emit, 68)
 	details.name = "Details"
 	details.custom_minimum_size.y = 28
-	details.add_theme_font_size_override("font_size", 13)
 	details.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	top.add_child(details)
 
