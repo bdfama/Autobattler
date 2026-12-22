@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nightivy"
+display_name = "Thousand Eyes"
+description = "Shoot {arrows} arrows of {arrow} damage, each at the enemy with the least HP. Every kill gives one more arrow (at most {extra})."
+values = {"arrow_power": 0.95, "arrows": 5.0, "extra": 5.0}

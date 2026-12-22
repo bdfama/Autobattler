@@ -4,6 +4,10 @@ extends RefCounted
 ## A damaging cast hits with the element of both halves, one after the other, and sets off
 ## one reaction at most. Damage over time uses the own element and leaves no marks.
 ## Holds no sim reference, so nothing keeps the fight alive.
+##
+## The first 9 skills are in this file. The others live in a FusionSet per batch (FusionNature);
+## add the next batch the same way and list it in `_sets`. The shared helpers at the bottom
+## (absorb, redirect, hide, move, summon, step) are for every set.
 
 const SEED_REACH := 1
 
@@ -14,6 +18,10 @@ var _seeds: Dictionary = {}
 ## Explosions of dead seeded enemies, resolved on the next tick: {"cell", "seed"}.
 var _blasts: Array[Dictionary] = []
 var _zones: int = 0
+var _sets: Array[FusionSet] = [FusionNature.new()]
+## The hero that takes redirected damage right now: it stays at 1 HP.
+var _floored: BattleUnit = null
+var _summons: int = 0
 
 
 static func create(sim: BattleSim) -> FusionRules:
@@ -53,8 +61,27 @@ func cast(sim: BattleSim, unit: BattleUnit, entry: Dictionary, strength: float) 
 			_siege(sim, made)
 		&"nullwing":
 			_void_twin(sim, made)
+		_:
+			foes = _set_cast(sim, made)
 	if sim.relic_rules != null and not sim.finished:
 		sim.relic_rules.on_cast(sim, unit, entry, foes, power)
+
+
+func _set_cast(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
+	var data: FusionSkillData = made["data"]
+	var unit: BattleUnit = made["unit"]
+	for skills in _sets:
+		if not skills.handles(data.id):
+			continue
+		made["set"] = skills
+		var previous := [sim._caster, sim._source]
+		sim._caster = unit
+		sim._source = made["source"]
+		var foes := skills.cast(self, sim, made)
+		sim._caster = previous[0]
+		sim._source = previous[1]
+		return foes
+	return []
 
 
 func _thornline(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
@@ -105,7 +132,7 @@ func _living_fortress(sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
 	_announce(sim, made, [unit], [unit.cell], data.value("seconds"))
-	_last(sim, made, &"fortress", data.value("seconds"))["taken"] = 0
+	_last(sim, made, &"fortress", data.value("seconds"), [], {"taken": 0, "less": data.value("less"), "dies_with": true})
 
 
 func _phoenix_rush(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
@@ -182,7 +209,7 @@ func _siege(sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
 	_announce(sim, made, [unit], [unit.cell], data.value("seconds"))
-	_last(sim, made, &"siege", data.value("seconds"))
+	_last(sim, made, &"siege", data.value("seconds"), [], {"dies_with": true})
 
 
 func _void_twin(sim: BattleSim, made: Dictionary) -> void:
@@ -195,12 +222,21 @@ func _void_twin(sim: BattleSim, made: Dictionary) -> void:
 			spot = unit.cell + offset
 			break
 	_announce(sim, made, [unit], [spot], data.value("seconds"))
-	_last(sim, made, &"twin", data.value("seconds"))
+	_last(sim, made, &"twin", data.value("seconds"), [], {"dies_with": true})
+
+
+## Prism Split: the whole cast once more, without the rules that count casts.
+func split_repeat(sim: BattleSim, unit: BattleUnit, echo: Dictionary) -> void:
+	for skills in _sets:
+		skills.on_split(self, sim, unit)
+	sim.cast_all(unit, echo)
 
 
 # ---------------------------------------------------------------- lasting effects
 
 func on_tick(sim: BattleSim) -> void:
+	for skills in _sets:
+		skills.on_tick(self, sim)
 	for blast in _blasts.duplicate():
 		_blasts.erase(blast)
 		if not sim.finished:
@@ -235,6 +271,9 @@ func _second(sim: BattleSim, effect: Dictionary) -> void:
 			_wet(sim, foes)
 			for foe in foes:
 				_tick_damage(sim, made, foe, "rain_power")
+		_:
+			if made.has("set"):
+				(made["set"] as FusionSet).second(self, sim, effect)
 
 
 func _end(sim: BattleSim, effect: Dictionary) -> void:
@@ -261,6 +300,9 @@ func _end(sim: BattleSim, effect: Dictionary) -> void:
 					foe.target = null
 		&"siege":
 			unit.target = null
+		_:
+			if made.has("set"):
+				(made["set"] as FusionSet).finish(self, sim, effect)
 	sim._source = previous
 	if effect.has("zone"):
 		sim._emit("zone_end", {"id": effect["zone"]})
@@ -268,14 +310,16 @@ func _end(sim: BattleSim, effect: Dictionary) -> void:
 
 
 ## Starts an effect; a second cast of the same hero replaces the first.
-func _last(sim: BattleSim, made: Dictionary, kind: StringName, seconds: float, cells: Array[Vector2i] = []) -> Dictionary:
+func _last(sim: BattleSim, made: Dictionary, kind: StringName, seconds: float, cells: Array[Vector2i] = [],
+		extra: Dictionary = {}) -> Dictionary:
 	var unit: BattleUnit = made["unit"]
 	for old in _active.duplicate():
 		if old["unit"] == unit and old["kind"] == kind:
 			_end(sim, old)
 	var effect := {"kind": kind, "unit": unit, "cast": made, "until": sim.tick + int(round(seconds * BattleSim.TICKS_PER_SECOND)),
 		"next": sim.tick + BattleSim.TICKS_PER_SECOND, "cells": cells, "start": sim.tick}
-	if kind in [&"thorns", &"fire", &"rain"]:
+	effect.merge(extra)
+	if kind in [&"thorns", &"fire", &"rain", &"flowers"]:
 		_zones += 1
 		effect["zone"] = "zone_%d" % _zones
 		sim._emit("zone", {"id": effect["zone"], "kind": String(kind), "cells": cells, "seconds": seconds,
@@ -366,8 +410,16 @@ func on_died(sim: BattleSim, unit: BattleUnit) -> void:
 		_blasts.append({"cell": unit.cell, "seed": _seeds[unit.id]})
 		_seeds.erase(unit.id)
 	for effect in _active.duplicate():
-		if effect["unit"] == unit and effect["kind"] in [&"fortress", &"siege", &"twin"] and not sim.finished:
+		if effect["unit"] == unit and effect.get("dies_with", false) and not sim.finished:
 			_end(sim, effect)
+	for skills in _sets:
+		skills.on_died(self, sim, unit)
+
+
+## After a hit that reached its target.
+func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit) -> void:
+	for skills in _sets:
+		skills.after_hit(self, sim, source, target)
 
 
 func _of(unit: BattleUnit, kind: StringName) -> Dictionary:
@@ -384,9 +436,9 @@ func _any(kind: StringName) -> Dictionary:
 	return {}
 
 
-## Second Dawn.
+## Second Dawn, and a hero that takes another's damage (Moon Bond).
 func undying(unit: BattleUnit) -> bool:
-	return unit.team == BattleSim.Team.PLAYER and not unit.is_commander and not _any(&"dawn").is_empty()
+	return unit == _floored or unit.team == BattleSim.Team.PLAYER and not unit.is_commander and not _any(&"dawn").is_empty()
 
 
 ## The hero an enemy has to attack (Living Fortress), or null. Bosses give in for 1 s.
@@ -415,18 +467,48 @@ func twin_share(unit: BattleUnit) -> float:
 	return 0.0 if effect.is_empty() else effect["cast"]["data"].value("percent") / 100.0
 
 
-## Less damage for a Living Fortress.
+## Less damage for effects with "less" (Living Fortress, Ember Shell).
 func reduced(target: BattleUnit, amount: int) -> int:
-	var effect := _of(target, &"fortress")
-	if effect.is_empty() or amount <= 0:
-		return amount
-	return int(round(amount * (1.0 - effect["cast"]["data"].value("less") / 100.0)))
+	for effect in _active:
+		if effect["unit"] == target and effect.has("less") and amount > 0:
+			amount = int(round(amount * (1.0 - effect["less"] / 100.0)))
+	return amount
 
 
+## Adds to effects that count damage ("taken"): of their own hero, or of their "victim".
 func note_taken(target: BattleUnit, amount: int) -> void:
-	var effect := _of(target, &"fortress")
-	if not effect.is_empty():
-		effect["taken"] += amount
+	for effect in _active:
+		if effect.has("taken") and effect.get("victim", effect["unit"]) == target:
+			effect["taken"] += amount
+
+
+## A hit about to land: swallowed, reduced or taken over by another hero. Returns what is left.
+func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> int:
+	if swallows(sim, source, target, amount):
+		return 0
+	return redirected(sim, source, target, reduced(target, amount))
+
+
+## Moon Bond: the bonded hero takes it, block first, and never dies of it.
+func redirected(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> int:
+	if _floored != null or amount <= 0:
+		return amount
+	for effect in _active:
+		if effect.get("friend") != target:
+			continue
+		var taker: BattleUnit = effect["unit"]
+		if not taker.is_alive() or is_hidden(taker):
+			continue
+		var blocked := mini(taker.block, amount)
+		taker.block -= blocked
+		note_taken(taker, blocked)
+		step(sim, effect["cast"], "redirect", [target], [target.cell])
+		if amount > blocked:
+			_floored = taker
+			sim.lose_hp(taker, amount - blocked, "Guard", source)
+			_floored = null
+		return 0
+	return amount
 
 
 ## Bastion Protocol: true when this hit on a hero is swallowed.
@@ -476,3 +558,104 @@ func _fullest_line(foes: Array[BattleUnit], unit: BattleUnit, rows: bool, skip: 
 		if best < 0 or counts[line] > counts[best] or (counts[line] == counts[best] and absi(line - own) < absi(best - own)):
 			best = line
 	return best
+
+
+# ---------------------------------------------------------------- shared helpers
+
+## A later visible moment of a fusion skill, for the screen.
+func step(sim: BattleSim, made: Dictionary, step_name: String, targets: Array, cells: Array) -> void:
+	var unit: BattleUnit = made["unit"]
+	var data: FusionSkillData = made["data"]
+	var spots: Array[Vector2i] = []
+	spots.assign(cells)
+	sim._emit("fusion_step", {"unit": unit.id, "id": String(data.id), "step": step_name,
+		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "cells": spots})
+
+
+## Untargetable: nothing hits it, nothing targets it and it does nothing until reveal().
+func hide_unit(sim: BattleSim, unit: BattleUnit) -> void:
+	unit.flags["wake"] = 1 << 30
+	unit.flags["ashes"] = true
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		if foe.target == unit:
+			foe.target = null
+
+
+func reveal(unit: BattleUnit) -> void:
+	unit.flags.erase("wake")
+	unit.flags.erase("ashes")
+
+
+func is_hidden(unit: BattleUnit) -> bool:
+	return unit.flags.has("ashes")
+
+
+## Whether a hero is only gone for a moment, so enemies wait instead of going for You.
+func any_hidden(sim: BattleSim) -> bool:
+	return sim.living(BattleSim.Team.PLAYER).any(is_hidden)
+
+
+## The units an enemy's ability can pick: no hidden heroes, but the summoned ones.
+func seen_by_enemies(sim: BattleSim, heroes: Array[BattleUnit]) -> Array[BattleUnit]:
+	var seen: Array[BattleUnit] = []
+	seen.assign(heroes.filter(func(u: BattleUnit) -> bool: return not is_hidden(u)))
+	for unit in sim.units:
+		if unit.summoned and unit.is_alive():
+			seen.append(unit)
+	return seen
+
+
+## Moves a unit to the free cell nearest `center`.
+func move_near(sim: BattleSim, unit: BattleUnit, center: Vector2) -> void:
+	var cell := sim._free_cell(center, unit)
+	if cell != unit.cell:
+		sim.place_unit(unit, cell)
+
+
+## Puts a small helper of the player's side on the free cell nearest `center`; null when none is.
+func summon(sim: BattleSim, unit_name: String, element: CardData.Element, center: Vector2, hp: int, attack: int) -> BattleUnit:
+	var data := UnitData.new()
+	data.display_name = unit_name
+	data.element = element
+	data.board_scale = 0.6
+	var made := BattleUnit.new()
+	made.summoned = true
+	made.data = data
+	made.display_name = unit_name
+	made.element = element
+	made.team = BattleSim.Team.PLAYER
+	made.max_hp = hp
+	made.hp = hp
+	made.attack = attack
+	made.attack_ticks = 15
+	made.attack_range = 1
+	made.cell = sim._free_cell(center, made)
+	if not sim.layout.has_cell(made.cell):
+		return null
+	_summons += 1
+	made.id = "summon_%d" % _summons
+	sim.units.append(made)
+	return made
+
+
+## Damage and HP loss on a summoned unit: none of the rules for heroes apply.
+func hurt_summon(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, cause: String = "") -> void:
+	var blocked := mini(target.block, amount) if cause == "" else 0
+	target.block -= blocked
+	var lost := mini(amount - blocked, target.hp)
+	target.hp -= lost
+	sim._record_damage(source, target, blocked + lost, &"physical")
+	if cause == "":
+		sim._emit("damage", {"source": source.id, "target": target.id, "amount": lost, "blocked": blocked,
+			"hp": target.hp, "block": target.block, "element": int(source.element), "crit": false, "effect": 0})
+	else:
+		sim._emit("lose_hp", {"target": target.id, "amount": lost, "cause": cause, "hp": target.hp})
+	if not target.is_alive():
+		sim._on_died(target, source)
+
+
+## A summoned unit attacks: the hit counts as its owner's fusion skill and leaves no mark.
+func summon_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
+	var made: Dictionary = unit.flags["cast"]
+	sim._emit("attack", {"unit": unit.id, "target": foe.id})
+	sim.isolated_hit(made["unit"], foe, unit.attack, int(unit.element), made["magic"], made["source"], true, false)
