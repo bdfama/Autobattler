@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_test_combat_stats()
 	_test_deterministic()
 	_test_fight_stats()
+	_test_source_stats()
 	_test_board_geometry()
 	_test_aim_geometry()
 	_test_damage_bar()
@@ -816,6 +817,79 @@ func _test_fight_stats() -> void:
 	sim._caster = null
 	sim._tick_statuses(other)
 	check(burner.stats["damage"] == 3 and burner.stats["kills"] == 1, "burn credits its applier without overkill")
+
+
+## Fights one encounter with gear skills, a passive skill, spells and relics; fireball every 4 s.
+func _source_fight(id: String, seed_value: int) -> BattleSim:
+	var archer := _hero("thorn_archer", Vector2i(3, 8), 3)
+	archer["card"].items.append(CardInstance.new(card("venom_edge")))
+	archer["card"].items.append(CardInstance.new(card("fire_nova")))
+	var relics: Array[RelicData] = []
+	for relic_id: StringName in lib.relics:
+		if relics.size() < 40 and (seed_value + relics.size()) % 2 == 0:
+			relics.append(lib.relics[relic_id])
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 5), 2), archer], id, seed_value, relics)
+	sim.start()
+	var spells := 0
+	while not sim.finished:
+		sim.step()
+		if sim.tick % 40 == 0 and spells < 4:
+			spells += 1
+			sim.play_spell(CardInstance.new(card("fireball")))
+	return sim
+
+
+func _test_source_stats() -> void:
+	var seed_value := 0
+	for id: StringName in lib.encounters:
+		seed_value += 1
+		var sim := _source_fight(String(id), seed_value)
+		var rows := sim.source_stats()
+		for key: String in ["damage", "healing", "shield"]:
+			var by_unit := 0
+			for row in sim.team_stats():
+				by_unit += row[key]
+			var by_source := 0
+			for row in rows:
+				by_source += row[key]
+			check(by_unit == by_source, "%s: source %s %d matches unit totals %d" % [id, key, by_source, by_unit])
+		for i in rows.size():
+			var row := rows[i]
+			var typed := 0
+			for type: StringName in row["by_type"]:
+				typed += row["by_type"][type]
+			check(typed == row["damage"], "%s: %s damage per type adds up" % [id, row["name"]])
+			check(row["strong"] + row["weak"] <= row["damage"], "%s: %s strong + weak within damage" % [id, row["name"]])
+			check(i == 0 or rows[i - 1]["damage"] + rows[i - 1]["healing"] + rows[i - 1]["shield"]
+				>= row["damage"] + row["healing"] + row["shield"], "%s: source stats sorted" % id)
+		check(rows.any(func(r: Dictionary) -> bool: return r["kind"] == &"spell" and r["id"] == &"fireball"),
+			"%s: played spell has a row" % id)
+		check(rows.any(func(r: Dictionary) -> bool: return r["kind"] == &"skill"), "%s: equipped skill has a row" % id)
+		check(_plain_rows(rows) == _plain_rows(_source_fight(String(id), seed_value).source_stats()),
+			"%s: same seed gives the same source stats" % id)
+
+	# A skill that is never cast still has its row.
+	var idle := _hero("thorn_archer", Vector2i(3, 8))
+	idle["card"].items.append(CardInstance.new(card("fire_nova")))
+	var fresh := _sim([idle], "slimes")
+	var nova := fresh.source_stats().filter(func(r: Dictionary) -> bool: return r["id"] == &"fire_nova")
+	check(nova.size() == 1 and nova[0]["uses"] == 0 and nova[0]["damage"] == 0, "uncast skill has a zero row")
+
+	# Damage over time goes to the source that applied the status.
+	for status: BattleUnit.Status in [BattleUnit.Status.POISON, BattleUnit.Status.BURN]:
+		var sim := _sim([], "slimes")
+		sim.start()
+		var effect := _make(ApplyStatusEffect.new(), {"status": status, "stacks": 4, "target": Effect.Target.ALL_ENEMIES})
+		sim.play_spell(_spell_of([effect]))
+		_wait(sim, 3 * BattleSim.TICKS_PER_SECOND)
+		var spell := sim.source_stats().filter(func(r: Dictionary) -> bool: return r["kind"] == &"spell")
+		check(spell.size() == 1 and spell[0]["damage"] > 0 and spell[0]["uses"] == 1,
+			"%s is booked on the spell that applied it" % BattleUnit.STATUS_NAMES[status])
+
+
+func _plain_rows(rows: Array[Dictionary]) -> Array:
+	return rows.map(func(r: Dictionary) -> Array: return [r["kind"], r["id"], r["unit"].id, r["damage"], r["healing"],
+		r["shield"], r["uses"], r["strong"], r["weak"], r["by_type"]])
 
 
 func _test_board_geometry() -> void:
