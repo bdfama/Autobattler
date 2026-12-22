@@ -2134,7 +2134,7 @@ func _test_rarity_marks() -> void:
 				for x in side:
 					shape += "#" if picture.get_pixel(x, y).a > 0.5 else "."
 			shapes[shape] = true
-		for id: String in ["fire_nova", "emberroot", "swift_strikes", "battle_hymn"]:
+		for id: String in ["fire_nova", "swift_strikes", "battle_hymn"]:
 			var data: CardData = card(id).duplicate()
 			data.rarity = rarity
 			for compact: bool in [false, true]:
@@ -2155,9 +2155,10 @@ func _test_rarity_marks() -> void:
 		check(popup.find_child("RarityName", true, false).text == CardData.rarity_name(rarity), "the relic detail names its grade")
 		popup.free()
 	check(shapes.size() == 15, "every grade has its own shape at every size")
-	var curse: Control = view_script.new().setup(card("hex"))
-	check(curse.find_child("RarityGem", true, false) == null, "a curse has no grade")
-	curse.free()
+	for id: String in ["hex", "emberroot"]:
+		var plain: Control = view_script.new().setup(card(id))
+		check(plain.find_child("RarityGem", true, false) == null and plain.find_child("RarityName", true, false) == null, "%s has no grade" % id)
+		plain.free()
 	run.relics.clear()
 
 

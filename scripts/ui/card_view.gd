@@ -250,6 +250,8 @@ func _build_piece(s: float) -> void:
 		title = instance.base_name()
 	_place_fitted(title, Rect2(Vector2(2, 66) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, false)
+	# Without a grade the lines below move up and the text gets its room.
+	var up := 0.0 if UiKit.has_rarity(card_data) else 9.0
 	if UiKit.has_rarity(card_data):
 		var line := CenterContainer.new()
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -260,9 +262,9 @@ func _build_piece(s: float) -> void:
 	var kind := "Passive" if card_data.is_passive() else CardData.kind_name(card_data.kind)
 	if _is_hero():
 		kind = "%d energy · %s%s" % [card_data.cost, "" if card_data.unit.hero_type == UnitData.HeroType.NONE else card_data.unit.type_name() + " ", UnitData.class_name_of(card_data.unit.unit_class)]
-	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 86) * s, Vector2(92, 8) * s), int(6.5 * s),
+	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 86 - up) * s, Vector2(92, 8) * s), int(6.5 * s),
 		UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
-	_place_fitted(_body_text(), Rect2(Vector2(1, 96) * s, Vector2(94, 47) * s), int(8 * s), UiKit.INK,
+	_place_fitted(_body_text(), Rect2(Vector2(1, 96 - up) * s, Vector2(94, 47 + up) * s), int(8 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
