@@ -6,6 +6,8 @@ extends Control
 ## Accepts dropped hero cards, item cards (on a hero) and moved heroes.
 
 signal dropped(cell: Vector2i, data: Dictionary)
+## A cell without a unit on it was clicked.
+signal empty_clicked
 
 ## Screen size of a cell diamond.
 const CELL_SIZE := Vector2(120, 60)
@@ -136,7 +138,7 @@ func _add_zone_labels() -> void:
 		var edge := ORIGIN + Vector2(-row * CELL_SIZE.x, row * CELL_SIZE.y) / 2.0
 		var tag := UiKit.label(UnitData.zone_name(zone), 13, UiKit.INK)
 		tag.add_theme_color_override("font_outline_color", Color("0f1c1e"))
-		tag.add_theme_constant_override("outline_size", 6)
+		tag.add_theme_constant_override("outline_size", 4)
 		tag.size = Vector2(60, 18)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		tag.position = edge + Vector2(-70, -28)

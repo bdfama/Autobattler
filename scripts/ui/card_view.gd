@@ -138,12 +138,12 @@ func _build() -> void:
 ## The name on one line, or on two lines at MIN_NAME (on its own plate, a bit taller than the
 ## slice) when one line would get unreadably small.
 func _place_name(text: String, rect: Rect2, s: float) -> void:
-	var font := ThemeDB.fallback_font
+	var font := UiKit.text_font()
 	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, MIN_NAME).x <= rect.size.x:
 		_place_fitted(text, rect, int(8 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
 		return
 	var label := _label(text, MIN_NAME, UiKit.INK)
-	UiKit.smooth_font(label, MIN_NAME)
+	label.add_theme_font_size_override("font_size", MIN_NAME)
 	# A word wider than the line gets tighter letters.
 	for word in text.split(" "):
 		if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, MIN_NAME).x > rect.size.x:
@@ -206,7 +206,7 @@ func _place_description(s: float) -> void:
 
 
 static func _wrap_fits(text: String, rect: Rect2, font_size: int) -> bool:
-	var measured := _measure(ThemeDB.fallback_font, text, rect.size.x, font_size, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+	var measured := _measure(UiKit.heading_font(), text, rect.size.x, font_size, HORIZONTAL_ALIGNMENT_CENTER, true)
 	return measured.x <= rect.size.x and measured.y <= rect.size.y + 2
 
 
@@ -234,7 +234,7 @@ func _build_piece(s: float) -> void:
 		kind = "%d energy · %s%s" % [card_data.cost, "" if card_data.unit.hero_type == UnitData.HeroType.NONE else card_data.unit.type_name() + " ", UnitData.class_name_of(card_data.unit.unit_class)]
 	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 84) * s, Vector2(92, 8) * s), int(6.5 * s),
 		UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
-	_place_fitted(_body_text(), Rect2(Vector2(4, 95) * s, Vector2(88, 45) * s), int(8 * s), UiKit.INK,
+	_place_fitted(_body_text(), Rect2(Vector2(1, 95) * s, Vector2(94, 48) * s), int(8 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
@@ -267,7 +267,12 @@ func _build_back(s: float) -> void:
 	for i in rows.size():
 		var rect := Rect2(inner.position + Vector2(3 * s, i * row_height), Vector2(inner.size.x - 6 * s, row_height))
 		var color: Color = rows[i][2]
-		_place_fitted(rows[i][0], rect, int(6 * s), UiKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false)
+		if rows[i].size() > 3:
+			var side := row_height - 2.0
+			_add_texture(_texture("icon_%s.png" % _element_file(rows[i][3])), Rect2(rect.position + Vector2(0, 1), Vector2(side, side)))
+			_place_fitted("resist", rect.grow_individual(-side - 2, 0, 0, 0), int(6 * s), UiKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false)
+		else:
+			_place_fitted(rows[i][0], rect, int(6 * s), UiKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false)
 		_place_fitted(rows[i][1], rect, int(6 * s), color, HORIZONTAL_ALIGNMENT_RIGHT, false)
 	_add_texture(_texture("icon_%s.png" % _element_file(card_data.element)), _slice("element", s))
 
@@ -301,7 +306,7 @@ func stat_rows() -> Array:
 	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
 		var value := u.resist_for(element, own) + growth.resist_growth * up
 		var color := Color("7fd69c") if value > 0 else (Color("ff6b6b") if value < 0 else UiKit.INK)
-		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color])
+		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color, element])
 	return rows
 
 
@@ -342,54 +347,60 @@ func _add_shadow(label: Label) -> void:
 
 
 ## Places text in a slice, centered vertically on the real text height so it sits nicely
-## inside the template box. It uses the pixel font if the text fits at its crisp size,
-## else the smooth engine font at the largest size (<= max_size) that fits.
+## inside the template box, at the largest size (<= max_size + 1) that fits. Wrapped text is
+## rules text: it gets colors and element icons (RulesText).
 func _place_fitted(text: String, rect: Rect2, max_size: int, color: Color, align: HorizontalAlignment, wrap: bool) -> void:
 	var font: Font = UiKit.text_font()
-	var font_size := UiKit.TEXT_SIZE
-	var spacing := -5 if wrap else 0
-	var text_size := _measure(font, text, rect.size.x, font_size, align, spacing, wrap)
-	# The pixel glyphs are much lower than the font's line, so a single line needs little room.
-	var fits := text_size.x <= rect.size.x and (text_size.y <= rect.size.y + 2 if wrap else rect.size.y >= 12.0)
-	if not fits:
-		font = ThemeDB.fallback_font
-		spacing = -1 if wrap else 0
-		font_size = max_size
-		while font_size > 6:
-			text_size = _measure(font, text, rect.size.x, font_size, align, spacing, wrap)
-			# Single lines may use the font's empty ascent/descent space beyond the box.
-			var max_height := rect.size.y + 2 if wrap else rect.size.y * 1.6
-			if text_size.x <= rect.size.x and text_size.y <= max_height:
-				break
-			font_size -= 1
+	# Icons and bold numbers are wider than the plain words, so measure with SemiBold.
+	var measure_font: Font = UiKit.heading_font() if wrap else font
+	var font_size := max_size + 1
+	var text_size := _measure(measure_font, text, rect.size.x, font_size, align, wrap)
+	while font_size > 8:
+		# Single lines may use the font's empty ascent/descent space beyond the box.
+		var max_height := rect.size.y + 2 if wrap else rect.size.y * 1.6
+		if text_size.x <= rect.size.x and text_size.y <= max_height:
+			break
+		font_size -= 1
+		text_size = _measure(measure_font, text, rect.size.x, font_size, align, wrap)
+	if wrap:
+		var rules := RulesText.create(text, card_data.element, rect.size.x, font_size, color,
+			align == HORIZONTAL_ALIGNMENT_CENTER, true)
+		rules.fit_content = false
+		rules.add_theme_constant_override("line_separation", 0)
+		rules.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+		add_child(rules)
+		rules.position = rect.position
+		rules.size = rect.size
+		# The real layout is only known in the tree: shrink until it fits, then center.
+		rules.ready.connect(_fit_rules.bind(rules, text, rect, font_size, align), CONNECT_ONE_SHOT)
+		return
 	var label := _label(text, font_size, color)
-	if not fits:
-		UiKit.smooth_font(label, font_size)
+	label.add_theme_font_size_override("font_size", font_size) # May be below the usual minimum.
 	label.horizontal_alignment = align
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_constant_override("line_spacing", spacing)
-		label.add_theme_constant_override("paragraph_spacing", spacing)
-	else:
-		label.clip_text = true # Else the unscaled text can widen the label and shift it.
+	label.clip_text = true # Else the unscaled text can widen the label and shift it.
 	_add_shadow(label)
 	add_child(label) # Before the size: outside the tree the minimum height uses another font.
-	var height := maxf(text_size.y, font.get_height(font_size))
-	# Single lines sit half a template pixel higher: the font's descent makes them look low.
-	var nudge := 0.0 if wrap else rect.size.y * 0.06
-	label.position = Vector2(rect.position.x, rect.get_center().y - height / 2.0 - nudge)
+	var height := font.get_height(font_size)
+	label.position = Vector2(rect.position.x, rect.get_center().y - height / 2.0)
 	label.size = Vector2(rect.size.x, height)
 
 
+func _fit_rules(rules: RichTextLabel, text: String, rect: Rect2, font_size: int, align: HorizontalAlignment) -> void:
+	while font_size > 7 and rules.get_content_height() > rect.size.y + 2:
+		font_size -= 1
+		RulesText.set_size(rules, font_size)
+		RulesText.set_text(rules, text, card_data.element, align == HORIZONTAL_ALIGNMENT_CENTER, true)
+	var height := minf(rules.get_content_height(), rect.size.y + 2)
+	rules.position.y = rect.get_center().y - height / 2.0
+	rules.size.y = height
+
+
 static func _measure(font: Font, text: String, width: float, font_size: int, align: HorizontalAlignment,
-		spacing: int, wrap: bool) -> Vector2:
+		wrap: bool) -> Vector2:
 	if not wrap:
 		return font.get_string_size(text, align, -1, font_size)
-	var measured := font.get_multiline_string_size(text, align, width, font_size)
-	var lines := maxi(1, roundi(measured.y / font.get_height(font_size)))
-	measured.y += spacing * (lines - 1)
-	return measured
+	return font.get_multiline_string_size(text, align, width, font_size)
 
 
 ## Card art, the hero's unit sprite, or a flask for spells without art.
@@ -601,7 +612,8 @@ func _show_readout_at(control: Control) -> void:
 	if _is_hero() and interactive:
 		subtitle += " · right click: flip"
 	var body := lines[1] if lines.size() > 1 else ""
-	CardReadout.show_for(control, title, subtitle, body.strip_edges(), UiKit.kind_color(card_data.kind), card_data.flavor_text)
+	CardReadout.show_for(control, title, subtitle, body.strip_edges(), UiKit.kind_color(card_data.kind),
+		card_data.element, card_data.flavor_text)
 
 
 func hide_readout() -> void:

@@ -2,7 +2,11 @@ class_name HeroPanel
 extends PanelContainer
 ## Everything about one hero: picture, what it does, its stats and its gear slots.
 
-const SIZE := Vector2(760, 192)
+const SIZE := Vector2(860, 308)
+## A hybrid shows the skills of both halves side by side.
+const HYBRID_SIZE := Vector2(1180, 308)
+## Stats and gear, right of the skill texts.
+const SIDE_WIDTH := 4 * 70.0 + 8.0
 const ELEMENTS: Array[CardData.Element] = [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]
 
 ## "Skills" was clicked.
@@ -16,7 +20,7 @@ func _init() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
 	var style := UiKit.panel_style().roomy()
-	style.content_margin_top = 12 # Six stat rows have to fit the fixed height.
+	style.content_margin_top = 12 # The text and six stat rows have to fit the fixed height.
 	style.content_margin_bottom = 12
 	add_theme_stylebox_override("panel", style)
 
@@ -29,16 +33,27 @@ func show_empty() -> void:
 	add_child(hint)
 
 
+static func size_for(hero: CardInstance) -> Vector2:
+	var hybrid := hero != null and not hero.is_you and hero.part != null and hero.part.unit != null
+	return HYBRID_SIZE if hybrid else SIZE
+
+
 ## `unit` holds the stats to show: a live unit during a fight, else RunState.preview_unit().
 func show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary = {}) -> void:
 	_clear()
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 12)
 	add_child(row)
 	row.add_child(_identity(hero))
 	row.add_child(_you_abilities(hero, unit, bonus) if hero.is_you else _abilities(hero, unit))
-	row.add_child(_stats(unit, hero.is_you))
-	row.add_child(_gear(hero))
+	var side := VBoxContainer.new()
+	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
+	side.add_theme_constant_override("separation", 8)
+	side.add_child(_stats(unit, hero.is_you))
+	side.add_child(_gear(hero))
+	row.add_child(side)
+	# Unwrapped text can stretch the panel for a moment; it never shrinks by itself.
+	set_deferred(&"size", custom_minimum_size)
 
 
 func _clear() -> void:
@@ -60,7 +75,11 @@ func _identity(hero: CardInstance) -> Control:
 		if RunState.player_class != null:
 			column.add_child(_centered(RunState.player_class.display_name, 13, UiKit.INK))
 		return column
-	column.add_child(_centered(hero.data.display_name, 15, UiKit.GOLD))
+	var name_label := _centered(hero.data.display_name, 16, UiKit.GOLD)
+	name_label.add_theme_font_override("font", UiKit.heading_font())
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.custom_minimum_size = Vector2(120, 0) # Else it wraps per letter before layout.
+	column.add_child(name_label)
 	column.add_child(_centered("Level %d %s" % [hero.level, UnitData.class_name_of(hero.data.unit.unit_class)], 13, UiKit.INK))
 	column.add_child(_centered("Best in: %s" % UnitData.zone_name(hero.data.unit.preferred_zone), 13, UiKit.MUTED))
 	if hero.origin != CardInstance.Origin.NONE:
@@ -80,13 +99,12 @@ func _identity(hero: CardInstance) -> Control:
 
 ## You: the Lone Wolf bonus, then what your gear does.
 func _you_abilities(you: CardInstance, stats: BattleUnit, bonus: Dictionary) -> Control:
-	var parts: PackedStringArray = [lone_wolf_text(bonus)]
-	for cast in stats.skill_casts:
-		parts.append("%s: %s" % ["Combo skill" if cast["combo"] else "Skill", cast["name"]])
-	parts.append_array(_passive_lines(you))
+	var blocks: Array = [_block(lone_wolf_text(bonus), CardData.Element.NEUTRAL)]
+	blocks.append_array(_cast_blocks(stats))
+	blocks.append_array(_passive_blocks(you))
 	if you.items.is_empty():
-		parts.append("Give yourself a skill to fight along.")
-	return _text_box(parts)
+		blocks.append(_block("Give yourself a skill to fight along.", CardData.Element.NEUTRAL))
+	return _text_box(blocks)
 
 
 static func lone_wolf_text(bonus: Dictionary) -> String:
@@ -101,27 +119,75 @@ static func lone_wolf_text(bonus: Dictionary) -> String:
 	return "Lone Wolf x%d: %s" % [spots, ", ".join(list)]
 
 
-func _passive_lines(holder: CardInstance) -> PackedStringArray:
-	var lines: PackedStringArray = []
+## One block of the text column: the name on its own line, its effect below.
+func _block(line: String, element: CardData.Element) -> Dictionary:
+	var colon := line.find(": ")
+	if colon < 0:
+		return {"name": "", "text": line, "element": element}
+	return {"name": line.left(colon), "text": line.substr(colon + 2), "element": element}
+
+
+func _cast_blocks(stats: BattleUnit) -> Array:
+	var blocks: Array = []
+	for cast in stats.skill_casts:
+		blocks.append({"name": "Combo skill" if cast["combo"] else "Skill", "text": "", "title": cast["name"],
+			"element": CardData.Element.NEUTRAL})
+	return blocks
+
+
+func _passive_blocks(holder: CardInstance) -> Array:
+	var blocks: Array = []
 	for gear in holder.items:
 		if gear.data.is_passive():
-			lines.append("%s: %s" % [gear.data.display_name, gear.data.build_description(gear.level).trim_prefix("Passive: ")])
+			blocks.append({"name": gear.data.display_name, "element": gear.data.element,
+				"text": gear.data.build_description(gear.level).trim_prefix("Passive: ")})
 		if gear.part != null and gear.part.is_passive():
-			lines.append("%s: %s" % [gear.part.display_name, gear.part.build_description(gear.part_level).trim_prefix("Passive: ")])
-	return lines
+			blocks.append({"name": gear.part.display_name, "element": gear.part.element,
+				"text": gear.part.build_description(gear.part_level).trim_prefix("Passive: ")})
+	return blocks
 
 
-func _text_box(parts: PackedStringArray) -> Control:
+## The texts: a block per skill or passive, in one column or two (a hybrid's halves),
+## scrolling only when they don't fit.
+func _text_box(blocks: Array, second: Array = []) -> Control:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(160, 0)
+	scroll.name = "Texts"
+	scroll.custom_minimum_size = Vector2(240, 0)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var text := UiKit.label("\n".join(parts), 13, UiKit.INK)
-	text.add_theme_constant_override("line_spacing", -1)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(text)
+	var columns := HBoxContainer.new()
+	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("separation", 14)
+	scroll.add_child(columns)
+	for list: Array in [blocks, second]:
+		if list.is_empty():
+			continue
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation", 4)
+		columns.add_child(column)
+		for entry: Dictionary in list:
+			column.add_child(_block_view(entry))
 	return scroll
+
+
+func _block_view(entry: Dictionary) -> Control:
+	var block := VBoxContainer.new()
+	block.add_theme_constant_override("separation", 0)
+	if entry["name"] != "":
+		var title: String = entry["name"]
+		if entry.has("title"):
+			title += ": " + String(entry["title"])
+		var name_label := UiKit.heading(title, 16, UiKit.GOLD)
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_label.custom_minimum_size = Vector2(150, 0) # Else it wraps per letter before layout.
+		block.add_child(name_label)
+	if entry["text"] != "":
+		var text := RulesText.create(entry["text"], entry["element"], 0.0, 15)
+		text.tooltip_text = entry["text"]
+		text.mouse_filter = Control.MOUSE_FILTER_PASS
+		block.add_child(text)
+	return block
 
 
 ## Ability and on-hit passive of a hero, plus those of the hero merged into it.
@@ -146,22 +212,30 @@ static func _unit_lines(unit: UnitData, level: int) -> PackedStringArray:
 
 
 func _abilities(hero: CardInstance, stats: BattleUnit) -> Control:
-	var parts := hero_lines(hero)
-	for cast in stats.skill_casts:
-		parts.append("%s: %s" % ["Combo skill" if cast["combo"] else "Skill", cast["name"]])
-	parts.append_array(_passive_lines(hero))
+	var blocks: Array = []
+	var merged: Array = []
+	var element := hero.data.element
+	for line in hero_lines(hero):
+		if line.begins_with("Merged with") and hero.part != null:
+			element = hero.part.element
+			merged.append(_block(line, element))
+			continue
+		(blocks if merged.is_empty() else merged).append(_block(line, element))
+	var extra := _cast_blocks(stats)
+	extra.append_array(_passive_blocks(hero))
 	for perk in hero.perks:
-		parts.append("%s: %s" % [perk.display_name, perk.build_description()])
-	if parts.is_empty():
-		parts.append("No ability. Equip a skill to give it one.")
-	return _text_box(parts)
+		extra.append({"name": perk.display_name, "text": perk.build_description(), "element": hero.data.element})
+	blocks.append_array(extra)
+	if blocks.is_empty():
+		blocks.append(_block("No ability. Equip a skill to give it one.", element))
+	return _text_box(blocks, merged)
 
 
 func _stats(unit: BattleUnit, you: bool) -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", -2)
+	grid.add_theme_constant_override("v_separation", -3)
 	var rows: Array = [
 		["HP", "%d/%d" % [unit.hp, unit.max_hp]],
 		["Attack", str(unit.attack)],
@@ -179,17 +253,26 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 		rows[2][1] = rows[2][1] if fights else "-"
 		rows[3][1] = "all" if fights else "-"
 	for element in ELEMENTS:
-		rows.append(["%s res." % CardData.element_name(element), "%d%%" % unit.resists.get(element, 0)])
+		rows.append([element, "%d%%" % unit.resists.get(element, 0)])
 	if rows.size() % 2 == 1:
 		rows.append(["Mana", "%d/%d" % [unit.mana, unit.max_mana]])
 	# Two stats per line: the first half on the left, the second half on the right.
 	var half := rows.size() / 2
 	for i in half:
 		for entry: Array in [rows[i], rows[i + half]]:
-			grid.add_child(UiKit.label(entry[0], 13, UiKit.MUTED))
-			var value := UiKit.label(entry[1], 13, UiKit.INK)
+			if entry[0] is String:
+				var key := UiKit.label(entry[0], 15, UiKit.MUTED)
+				key.custom_minimum_size = Vector2(80, 0)
+				grid.add_child(key)
+			else:
+				var icon := element_icon(entry[0], 18)
+				icon.tooltip_text = "%s resistance" % CardData.element_name(entry[0])
+				icon.mouse_filter = Control.MOUSE_FILTER_PASS
+				icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				grid.add_child(icon)
+			var value := UiKit.label(entry[1], 15, UiKit.INK)
 			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			value.custom_minimum_size = Vector2(38, 0)
+			value.custom_minimum_size = Vector2(46, 0)
 			if entry[1].begins_with("-"):
 				value.add_theme_color_override("font_color", Color("ff6b6b"))
 			grid.add_child(value)
@@ -199,16 +282,16 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 func _gear(hero: CardInstance) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
-	column.add_child(UiKit.label("Skills %d/%d" % [hero.items.size(), hero.item_slots()], 15, UiKit.GOLD))
+	column.add_child(UiKit.heading("Skills %d/%d" % [hero.items.size(), hero.item_slots()], 15))
 	var rules := RunState.rules
-	# Four slots fit; more (relics, later acts) scroll.
+	# Four slots fit on a row; more (relics, later acts) scroll.
 	var count := maxi(rules.max_level, hero.item_slots())
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(2 * PieceIcon.SIZE.x + 8, 2 * PieceIcon.SIZE.y)
+	scroll.custom_minimum_size = Vector2(SIDE_WIDTH, PieceIcon.SIZE.y + 2)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 0)
 	grid.add_theme_constant_override("v_separation", 0)
 	scroll.add_child(grid)
@@ -231,3 +314,15 @@ func _centered(text: String, font_size: int, color: Color) -> Label:
 	var label := UiKit.label(text, font_size, color)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return label
+
+
+static func element_icon(element: CardData.Element, side: int) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = load(RulesText.ICON % CardData.element_name(element).to_lower())
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(side, side)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon

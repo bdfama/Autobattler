@@ -155,13 +155,13 @@ func _add_row() -> Dictionary:
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	var bar := DamageBar.new()
-	bar.custom_minimum_size = Vector2(0, 16 if compact else 18)
+	bar.custom_minimum_size = Vector2(0, 20) # As high as the number, so it sits centered.
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.mouse_filter = Control.MOUSE_FILTER_PASS
-	var damage := UiKit.label("", _font_size, UiKit.INK)
+	var damage := UiKit.small_label("", 14, UiKit.INK)
 	damage.add_theme_color_override("font_outline_color", Color.BLACK)
-	damage.add_theme_constant_override("outline_size", 4)
+	damage.add_theme_constant_override("outline_size", 3)
 	damage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	damage.offset_left = 4
 	damage.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

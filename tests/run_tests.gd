@@ -45,6 +45,7 @@ func _initialize() -> void:
 	_test_unit_sprite()
 	_test_enemy_art()
 	_test_ui_style()
+	_test_rules_text()
 	_test_hit_count_passives()
 	_test_you_and_gem_lock()
 	_test_origins_and_merging()
@@ -67,6 +68,8 @@ func _initialize() -> void:
 	_test_spell_offers()
 	await _test_relic_screen()
 	await _test_relic_swap_in_preparation()
+	await _test_battle_steps()
+	await _test_placement_under_details()
 	_test_class_heroes()
 	_test_light_root_shock()
 	_test_aimed_spells()
@@ -935,11 +938,14 @@ func _test_damage_bar() -> void:
 
 func _test_ui_style() -> void:
 	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
-	var sizes := [11, 20, 22, 23, 34, 35, 64].map(func(s: int) -> int: return ui.font_size(s))
-	check(sizes == [20, 20, 20, 30, 30, 40, 40], "font sizes snap to crisp pixel sizes: %s" % [sizes])
-	for symbol in "·−—∞": # → only exists in system fonts, as before.
-		check(ui.text_font().has_char(symbol.unicode_at(0)) or ThemeDB.fallback_font.has_char(symbol.unicode_at(0)),
+	var sizes := [11, 14, 15, 17, 22, 40].map(func(s: int) -> int: return ui.font_size(s))
+	check(sizes == [15, 15, 15, 17, 22, 40], "font sizes keep a readable minimum: %s" % [sizes])
+	for symbol in "·−—∞→":
+		check(ui.text_font().has_char(symbol.unicode_at(0)) or ThemeDB.fallback_font.has_char(symbol.unicode_at(0)) or symbol == "→",
 			"symbol can be drawn: " + symbol)
+	check(ui.label("x", 17).get_theme_font_size("font_size") == 17, "labels keep the asked size")
+	check(ui.title("x").get_theme_font("font") == ui.title_font(), "screen titles use the pixel font")
+	check(ui.label("x", 24).get_theme_font("font") == ui.heading_font(), "headings are SemiBold")
 	var thin: StyleBox = ui.panel_style(ui.PANEL, ui.TRIM, 1)
 	var heavy: StyleBox = ui.panel_style(ui.PANEL, ui.TRIM, 4)
 	check(thin.thickness() < heavy.thickness(), "a selected frame is heavier")
@@ -948,8 +954,42 @@ func _test_ui_style() -> void:
 	var framed: StyleBox = ui.panel_style(ui.PANEL, rarity)
 	check(framed.mid == rarity and framed.light != framed.dark, "a colored border keeps its color")
 	var theme: Theme = load("res://scripts/ui/teal_theme.gd").install()
-	check(theme.default_font_size == 20 and theme.get_type_variation_base("PrimaryButton") == &"Button", "shared theme")
+	check(theme.default_font_size == 17 and theme.get_type_variation_base("PrimaryButton") == &"Button", "shared theme")
 	check(ThemeDB.get_default_theme().default_font == ui.text_font(), "the theme reaches every control")
+
+
+func _test_rules_text() -> void:
+	var rules: GDScript = load("res://scripts/ui/rich_text.gd")
+	var water := CardData.Element.WATER
+	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
+	var chips: Dictionary = load("res://scripts/ui/unit_token.gd").STATUS_COLORS
+	var code: String = rules.bbcode("Deal 14 Water damage to the front enemy.", water)
+	check(code.contains("14[/color][/b][img=") and code.contains("icon_water.png[/img] damage") and not code.contains("Water"),
+		"element damage is a colored number with its icon: " + code)
+	check(code.contains(rules.ELEMENT_TEXT[water].to_html(false)), "damage number in the element color")
+	code = rules.bbcode("Deal 14 damage.", CardData.Element.FIRE)
+	check(code.contains("icon_fire.png"), "damage without element uses the card's element: " + code)
+	code = rules.bbcode("Deal 14 damage.")
+	check(not code.contains("[img") and code.contains("14"), "neutral damage has no icon: " + code)
+	code = rules.bbcode("Heal 12 on the weakest hero.")
+	check(code.contains("[color=#%s]12" % rules.HEAL.to_html(false)), "heal number is green: " + code)
+	code = rules.bbcode("Give 9 block to all heroes. +12 mana for the others.")
+	check(code.contains(rules.BLOCK.to_html(false)) and code.contains(rules.MANA.to_html(false)), "block and mana colors: " + code)
+	code = rules.bbcode("Apply 3 Burn. Weak for 2s.")
+	check(code.contains(rules.readable(chips[BattleUnit.Status.BURN]).to_html(false)) and code.contains(rules.VALUE.to_html(false)),
+		"statuses take their chip color, seconds are highlighted: " + code)
+	check(rules.bbcode("Gain +20% attack speed.") == "Gain [color=#%s]+20%%[/color] attack speed." % rules.VALUE.to_html(false), "percentages are highlighted")
+	check(rules.bbcode("No numbers here.") == "No numbers here.", "plain text stays plain")
+	check(rules.bbcode("[b]x[/b]") == "[lb]b]x[lb]/b]", "brackets are escaped")
+	var keep: String = rules.bbcode("Water Lance: 16 damage", water, 16, true)
+	check(keep.begins_with("[b]Water Lance[/b]: "), "skill names keep their words: " + keep)
+	for element: int in rules.ELEMENT_TEXT:
+		check(rules.contrast(rules.ELEMENT_TEXT[element], ui.DEEP_TEAL) >= 4.5, "element text contrast %d" % element)
+	for status: int in chips:
+		check(rules.contrast(rules.readable(chips[status]), ui.DEEP_TEAL) >= 4.5, "status contrast %d" % status)
+	var label: RichTextLabel = rules.create("Deal 3 damage.", water, 200)
+	check(label.mouse_filter == Control.MOUSE_FILTER_IGNORE and label.fit_content, "rules text lets the mouse through")
+	label.free()
 
 
 func _test_hit_count_passives() -> void:
@@ -1932,6 +1972,152 @@ func _class_heroes() -> Array[CardData]:
 	return heroes
 
 
+## A battle screen with a Mosswarden on the bench and `gear` skills in the bag.
+func _battle_screen(gear: int, on_board: Dictionary = {}) -> Control:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.FIGHT:
+			run.current_node = id
+			break
+	run.board.clear()
+	for owned: CardInstance in run.deck.duplicate():
+		if owned.data.is_gear() or owned.data.kind == CardData.Kind.HERO:
+			run.deck.erase(owned)
+	run.you.items.clear()
+	for i in gear:
+		run.deck.append(CardInstance.new(_plain_gear(1, 1)))
+	for cell: Vector2i in on_board:
+		run.deck.append(on_board[cell])
+		run.board[cell] = on_board[cell]
+	run.deck.append(CardInstance.new(card("mosswarden")))
+	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	return screen
+
+
+func _mouse(at: Vector2, pressed: Variant, button: int = MOUSE_BUTTON_LEFT, from: Vector2 = Vector2.ZERO) -> void:
+	var event: InputEventMouse
+	if pressed == null:
+		event = InputEventMouseMotion.new()
+		event.relative = at - from
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	else:
+		event = InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+func _click(at: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
+	_mouse(at, true, button)
+	_mouse(at, false, button)
+	await process_frame
+
+
+func _test_battle_steps() -> void:
+	root.size = Vector2i(1280, 720)
+	var screen := await _battle_screen(0)
+	var team: Node = screen.get("_team")
+	var main: Button = screen.get("_start_button")
+	check(screen.phase == screen.Phase.DEPLOY and main.text == "Start battle", "no loose skills: the skill step is skipped")
+	check(not (team.get("summary") as Control).visible and not (team.get("hero_panel") as Control).visible, "no summary by default")
+	main.pressed.emit()
+	check(screen.phase == screen.Phase.FIGHT, "Start battle goes straight into the fight")
+	screen.free()
+
+	var hero := CardInstance.new(card("aegis_01"))
+	hero.origin = CardInstance.Origin.MECH
+	screen = await _battle_screen(2, {Vector2i(3, 6): hero})
+	team = screen.get("_team")
+	main = screen.get("_start_button")
+	var bench: Control = team.get("_bench")
+	var bag: Control = team.get("_bag")
+	var token: Node = screen.get("_board").token_on(Vector2i(3, 6))
+	check(main.text == "Next: Skills (2)" and bench.visible and not bag.visible, "deploy shows the bench and counts loose skills")
+	check(token.find_child("Origin", true, false) != null and not token.has_free_slot(), "origin badge in preparation, no slot mark yet")
+	team.call("set_tab", 2)
+	check((screen.get("_hand_row") as Control).visible, "the hand can be looked at before the fight")
+	main.pressed.emit()
+	token = screen.get("_board").token_on(Vector2i(3, 6))
+	check(screen.phase == screen.Phase.SKILLS and bag.visible and not bench.visible and main.text == "Start battle", "the skill step shows the bag")
+	check(token.has_free_slot() and (screen.get("_back_button") as Button).visible, "free slots are marked, Back is there")
+	(screen.get("_back_button") as Button).pressed.emit()
+	check(screen.phase == screen.Phase.DEPLOY and bench.visible, "Back returns to deploy")
+
+	var summary: Control = team.get("summary")
+	var details: Control = team.get("hero_panel")
+	for dismiss in ["field", "right", "esc"]:
+		await _click(_center(screen, Vector2i(3, 6)))
+		team.call("show_details", true)
+		check(summary.visible and details.visible, "clicking a hero shows it (%s)" % dismiss)
+		if dismiss == "field":
+			await _click(_center(screen, Vector2i(6, 7)))
+		elif dismiss == "right":
+			await _click(_center(screen, Vector2i(6, 7)), MOUSE_BUTTON_RIGHT)
+		else:
+			var escape := InputEventKey.new()
+			escape.keycode = KEY_ESCAPE
+			escape.pressed = true
+			root.push_input(escape)
+			await process_frame
+		check(not summary.visible and not details.visible, "%s closes summary and Details" % dismiss)
+	screen.call("_start_fight")
+	check(not bench.visible and not bag.visible and not summary.visible, "no dock or summary in the fight")
+	token = screen.get("_tokens").values()[0]
+	check(screen.get("_board").token_on(Vector2i(3, 6)).find_child("Origin", true, false) == null, "no origin badge in the fight")
+	await _click(_center(screen, Vector2i(3, 6)))
+	check(summary.visible, "clicking a hero in the fight shows it")
+	await _click(_center(screen, Vector2i(6, 9)))
+	screen._process(1.0)
+	check(not summary.visible, "a click on the field closes it in the fight too")
+	screen.free()
+
+
+## The Details panel lies over the front cells; it must not block placing or moving a hero.
+func _test_placement_under_details() -> void:
+	root.size = Vector2i(1280, 720)
+	var other := CardInstance.new(card("aegis_01"))
+	var screen := await _battle_screen(0, {Vector2i(6, 7): other})
+	var team: Node = screen.get("_team")
+	var details: Control = team.get("hero_panel")
+	var run: Node = root.get_node("RunState")
+	var moss: CardInstance = run.bench()[0]
+	for cell: Vector2i in [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)]:
+		team.call("select", other)
+		team.call("show_details", true)
+		check(details.get_global_rect().has_point(_center(screen, cell)), "Details covers %s" % cell)
+		# Click-hold.
+		team.call("pick_up", moss)
+		team.call("show_details", true)
+		check(not details.visible, "Details stays closed while a piece is held")
+		await _click(_center(screen, cell))
+		check(run.board.get(cell) == moss, "click places on %s" % cell)
+		# Drag from the board to the neighbour and back.
+		team.call("select", other)
+		team.call("show_details", true)
+		var from := _center(screen, Vector2i(6, 7))
+		var to := _center(screen, Vector2i(0, 6))
+		_mouse(from, true)
+		_mouse(from + Vector2(-30, -10), null, MOUSE_BUTTON_LEFT, from)
+		await process_frame
+		check(not details.visible, "Details closes when a drag starts")
+		_mouse(to, null, MOUSE_BUTTON_LEFT, from + Vector2(-30, -10))
+		_mouse(to, false)
+		await process_frame
+		check(run.board.get(Vector2i(0, 6)) == other, "drag moves a hero under the panel")
+		run.move_hero(Vector2i(0, 6), Vector2i(6, 7))
+		screen.call("_bench_hero", moss)
+	screen.free()
+
+
+func _center(screen: Control, cell: Vector2i) -> Vector2:
+	return screen.get("_board").call("cell_center", cell)
+
+
 func _test_aimed_spells() -> void:
 	var fireball := CardInstance.new(card("fireball"))
 	var potion := CardInstance.new(card("healing_potion"))
@@ -2341,7 +2527,8 @@ func _test_music() -> void:
 			for type: int in [-1, MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 				for won: bool in [true, false]:
 					var track: String = music.track_for(screen, world, type, won)
-					check(track != "" and (track != "menu" or screen == "main_menu"), "%s has its own track" % screen)
+					var menu := screen in ["main_menu", "class_select", "deck_builder", "unlocks", "leaderboard"]
+					check(track != "" and (track == "menu") == menu, "%s plays the right kind of track" % screen)
 					tracks[track] = true
 	var fights := {}
 	for world: String in ["1", "2", "3", "eternal"]:
@@ -2363,10 +2550,31 @@ func _test_music() -> void:
 	check(save.music_on != was_on, "the toggle changes the setting")
 	player.set_enabled(was_on)
 	check(save.music_on == was_on, "and back")
+
+	var was_volume: float = save.music_volume
+	var bus := AudioServer.get_bus_index(music.BUS)
+	player.set_volume(0.5)
+	check(is_equal_approx(AudioServer.get_bus_volume_linear(bus), 1.0), "half volume is the normal level")
+	player.set_volume(3.0)
+	check(save.music_volume == 1.0 and is_equal_approx(AudioServer.get_bus_volume_linear(bus), 2.0), "volume clamps at twice the level")
+	player.set_volume(-1.0)
+	check(save.music_volume == 0.0 and AudioServer.get_bus_volume_linear(bus) == 0.0, "zero is silent")
+	player.set_volume(0.3)
+	save.save_game()
+	save.music_volume = 0.9
+	save.load_game()
+	check(is_equal_approx(save.music_volume, 0.3), "volume saves and loads")
+	for case: Array in [['{"music_volume": 7}', 1.0], ['{}', 0.5]]:
+		FileAccess.open(path, FileAccess.WRITE).store_string(case[0])
+		save.load_game()
+		check(save.music_volume == case[1], "loaded volume of %s" % case[0])
 	if had_save:
 		FileAccess.open(path, FileAccess.WRITE).store_string(before)
 	else:
 		DirAccess.remove_absolute(path)
+	save.load_game() # The loads above replaced the settings and progress in memory.
+	save.music_on = was_on
+	player.set_volume(was_volume)
 
 
 func _balance_report() -> void:

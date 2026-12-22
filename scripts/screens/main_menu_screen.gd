@@ -36,15 +36,15 @@ func _ready() -> void:
 	var hint := UiKit.label("F1: talk to Claude (dev builds only)", 14, UiKit.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)
-	_build_music() # Last, so the panel does not cover the button.
+	_build_music() # Last, so the panel does not cover it.
 
 
 func _build_music() -> void:
-	var button := MusicButton.new()
-	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
-	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	button.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(button)
+	var music := MusicControl.new()
+	music.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	music.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	music.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(music)
 
 
 func _build_background() -> void:
