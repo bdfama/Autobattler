@@ -175,13 +175,9 @@ func move_delay(unit: BattleUnit) -> int:
 	var percent := 0.0
 	if unit.tile != null:
 		match unit.tile.rule:
-			&"move_speed", &"move_to_attack":
+			# Only asked when the hero walks, so the first step already leaves the tile.
+			&"move_speed", &"move_to_attack", &"move_after_leaving":
 				percent = _value(unit, "move")
-			&"move_after_leaving":
-				if unit.cell != unit.tile_cell:
-					unit.flags["t_left"] = true
-				if unit.flags.has("t_left"):
-					percent = _value(unit, "move")
 			&"low_hp_mods":
 				if _below(unit, _value(unit, "below")):
 					percent = _value(unit, "move")

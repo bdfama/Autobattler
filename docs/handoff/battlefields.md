@@ -5,7 +5,7 @@ Goal (Davy, 2026-12-22): more floating maps, no visible tiles, maps that are not
 ## Done
 - Ice island, no drawn tiles, dots only while placing, landing cell lights up.
 - Shapes and floor spots: `BoardLayout` (`scripts/battle/board_layout.gd`). Three cut islands made from the existing art without PixelLab.
-- Buff spots are earned: choose one after each of the first three boss fights. Debuff spots only on the enemy half: world 1 none, 2 one, 3 two (Davy, 2026-12-22).
+- Buff tiles are earned: 61 tiles from Davy's list (`data/buff_tiles/`), choose front, middle or back after each of the first three bosses. Debuff spots only on the enemy half: world 1 none, 2 one, 3 two (Davy, 2026-12-22).
 - Numbers and places of the spots are Claude's first choice (`GameRules.spot_*`, `BoardLayout`).
 
 ## To do (waiting for Davy)

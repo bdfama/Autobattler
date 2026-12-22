@@ -3463,9 +3463,7 @@ func _test_buff_tile_rules() -> void:
 	sim = make.call("war_drum")
 	hero = sim.units[0]
 	hero.move_ticks = 6
-	check(sim.tile_rules.move_delay(hero) == 6, "no speed on the tile")
-	hero.cell = Vector2i(3, 5)
-	check(sim.tile_rules.move_delay(hero) == 5, "faster after leaving")
+	check(sim.tile_rules.move_delay(hero) == 5, "faster from the first step off the tile")
 	sim = make.call("speed_crystal")
 	check(sim.units[0].mod_of("attack") == 5.0, "movement speed becomes attack")
 	sim = make.call("night_hunt")
