@@ -38,8 +38,10 @@ const ELEMENT_TYPES := {
 ## HP loss that ignores block, by its cause; everything else is "other".
 const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
 	"Reflect": &"physical"}
+## HP loss that the Mult never raises: executes and damage by the target's max HP.
+const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
 
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
@@ -54,6 +56,8 @@ var layout: BoardLayout
 static var combos: Array[SkillComboData] = []
 ## Every relic, for The Rulebreaker's Dice. ContentLibrary fills it.
 static var relic_pool: Array[RelicData] = []
+## Multiplies the damage of your side; use_charms() seats the charms.
+var mult: TeamMult
 ## The RuleRelicEffects at work; null when there are none.
 var relic_rules: RelicRules = null
 ## Buff tiles under the starting heroes; null when there are none.
@@ -124,6 +128,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		floor_number: int, p_relics: Array[RelicData], seed_value: int, act: int = 1,
 		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null) -> void:
 	rules = p_rules
+	mult = TeamMult.new(rules, _emit)
 	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
 	rng.seed = seed_value
@@ -360,6 +365,36 @@ func _combo_for(a: int, b: int) -> SkillComboData:
 	return null
 
 
+## Seats the charms; call before start(). `context`: {"gold", "bosses"} of the run.
+## Board conditions are fixed here, so a hero that falls does not lower the Mult.
+func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
+	var elements: Dictionary = {}
+	var facts := {"heroes": 0, "neutral": 0, "front": 0, "merged": 0,
+		"gold": int(context.get("gold", 0)), "bosses": int(context.get("bosses", 0))}
+	for unit in units:
+		if unit.team != Team.PLAYER:
+			continue
+		facts["heroes"] += 1
+		if unit.element == CardData.Element.NEUTRAL:
+			facts["neutral"] += 1
+		else:
+			elements[unit.element] = true
+		if _zone_of(unit.cell) == UnitData.Zone.FRONT:
+			facts["front"] += 1
+		if unit.merged:
+			facts["merged"] += 1
+	facts["elements"] = elements.size()
+	mult.setup(charms, facts)
+
+
+## Extra enemy HP of an act that answers the Mult.
+static func mult_hp_factor(p_rules: GameRules, act: int) -> float:
+	var steps := p_rules.mult_hp_per_act
+	if steps.is_empty():
+		return 1.0
+	return steps[clampi(act - 1, 0, steps.size() - 1)] * pow(p_rules.mult_hp_eternal, maxi(act - steps.size(), 0))
+
+
 ## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)
 ## every act multiplies it again, so the endless mode keeps getting harder.
 static func enemy_scaling(p_rules: GameRules, floor_number: int, act: int) -> float:
@@ -430,11 +465,11 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.element = data.element
 	unit.level = level
 	unit.cell = cell
-	var mult := rules.level_multiplier(level) * scaling
-	var hp_mult := mult
-	var attack_mult := mult
+	var stat_mult := rules.level_multiplier(level) * scaling
+	var hp_mult := stat_mult
+	var attack_mult := stat_mult
 	if team == Team.ENEMY:
-		hp_mult *= _enemy_hp_factor()
+		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number)
 		attack_mult *= _enemy_attack_factor()
 	if data.hero_class != null and team == Team.PLAYER:
 		hp_mult = data.hp_at(level, 1.0) / data.max_hp
@@ -558,6 +593,7 @@ func _zone_of(cell: Vector2i) -> UnitData.Zone:
 ## Call once before the first step(). Applies relic start effects.
 func start() -> Array[Dictionary]:
 	_emit("battle_start", {})
+	_emit("mult", {"value": mult.value(), "gain": mult.value() - 1.0, "id": &"start", "index": -1})
 	for relic in relics:
 		for effect in relic.effects:
 			if effect != null:
@@ -603,6 +639,7 @@ func step() -> Array[Dictionary]:
 	if finished:
 		return []
 	tick += 1
+	mult.on_tick(tick)
 	_tick_mods()
 	if relic_rules != null:
 		relic_rules.on_tick(self)
@@ -688,6 +725,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_spell_focus = focus if focus != null and focus.is_alive() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
+	mult.count_card(card.data.element, card.data.cost)
 	var previous_source := _source
 	_source = FightSources.source(&"spell", card.data.id, card.data.display_name, commander)
 	_row(_source)["uses"] += 1
@@ -723,6 +761,103 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_check_end()
 	_sync_spots()
 	return true
+
+
+## What playing this card now adds to the Mult: its own gain plus the reactions its direct
+## damage sets off. Changes nothing and rolls no dice, so hits on random enemies only count
+## when they reach every enemy.
+func mult_gain(card: CardInstance, aim: Vector2 = NO_AIM) -> float:
+	if finished:
+		return 0.0
+	return mult.preview(card.data.element, card.data.cost, _expected_reactions(card, aim)) - mult.value()
+
+
+func _expected_reactions(card: CardInstance, aim: Vector2) -> int:
+	var element := int(card.data.element)
+	if element == CardData.Element.NEUTRAL or (relic_rules != null and not relic_rules.can_react(commander)):
+		return 0
+	if not card.data.is_aimed():
+		aim = NO_AIM
+	elif aim == NO_AIM:
+		aim = best_aim(card)
+	var previous := [_current_element, _magic, _aim, _aim_radius, _aim_shape, _aim_enemies, _spell, _spell_focus]
+	_current_element = element
+	_magic = true
+	_spell_focus = null
+	_aim = aim
+	_aim_radius = card.data.aim_radius if card.data.is_aimed() else 0.0
+	_aim_shape = card.data.aim_shape
+	_aim_enemies = card.data.aims_at_enemies()
+	_spell = {"group": card.data.spell_group, "level": card.effect_level()}
+	var hit: Dictionary = {}
+	var reactions := 0
+	for _cast in 1 + card.perk_bonus(&"spell_echo"):
+		for effect in card.data.effects:
+			if effect is DamageEffect:
+				reactions = _expect_hits(effect, card.effect_level() - 1, card.data, hit, reactions)
+	_spell = {}
+	_aim = NO_AIM
+	for perk in card.perks:
+		for effect in perk.cast_effects:
+			if effect is DamageEffect:
+				reactions = _expect_hits(effect, 0, card.data, hit, reactions)
+	_current_element = previous[0]
+	_magic = previous[1]
+	_aim = previous[2]
+	_aim_radius = previous[3]
+	_aim_shape = previous[4]
+	_aim_enemies = previous[5]
+	_spell = previous[6]
+	_spell_focus = previous[7]
+	return reactions
+
+
+## Only the first hit on an enemy can react: after it the enemy is marked with this element
+## or on cooldown. An enemy that dies from it sets off nothing.
+func _expect_hits(effect: DamageEffect, level: int, card: CardData, hit: Dictionary, reactions: int) -> int:
+	var element := int(card.element)
+	var targets: Array[BattleUnit] = []
+	if effect.target == Effect.Target.RANDOM_ENEMY:
+		var all := get_targets(commander, Effect.Target.ALL_ENEMIES)
+		if effect.target_count >= all.size():
+			targets = all
+	else:
+		targets = get_targets(commander, effect.target, null, effect.target_count)
+	var options := hit_options(effect)
+	for target in targets:
+		if target.team != Team.ENEMY or hit.has(target) or target.flags.has("wake"):
+			continue
+		hit[target] = true
+		if target.mark == CardData.Element.NEUTRAL or target.mark == element or tick < target.mark_ready_tick \
+				or _combo_for(target.mark, element) == null:
+			continue
+		var damage := _expected_damage(target, effect.get_amount(level), element, options)
+		var total := int(round(maxi(int(round(damage)), 0) * mult.preview(element, card.cost, reactions)))
+		var block: int = 0 if options.get("strip_block", false) else target.block
+		if total > 0 and (total - block < target.hp or _hp_floor(target) > 0):
+			reactions += 1
+	return reactions
+
+
+## A hit of your card without crits, as deal_damage() would work it out.
+func _expected_damage(target: BattleUnit, amount: int, element: int, options: Dictionary) -> float:
+	var damage := float(_scaled(amount) + commander.get_status(BattleUnit.Status.STRENGTH))
+	if commander.get_status(BattleUnit.Status.WEAK) > 0:
+		damage *= 0.75
+	if tile_rules != null:
+		damage *= tile_rules.damage_factor(self, commander, target, false)
+	var guard := target.magic_resist
+	if relic_rules != null:
+		damage *= relic_rules.damage_factor(self, commander, target, element, false)
+		guard = relic_rules.magic_resist_of(commander, target, element)
+	var true_damage: bool = options.get("true", false)
+	var wheel := relic_rules.wheel(self, commander, target, element) if relic_rules != null else element_factor(rules, element, target.element)
+	damage *= 1.0 + commander.magic_power / 100.0
+	if true_damage:
+		wheel = 1.0
+	else:
+		damage *= _resist_factor(_pierced(guard, options.get("pierce", 0)))
+	return _after_armor(damage, commander, target, element, options, true_damage, wheel)
 
 
 ## Living units an aimed card would reach with its area at `aim`.
@@ -1067,6 +1202,8 @@ func add_mana(unit: BattleUnit, amount: int) -> void:
 ## Ability, merged-in ability, the next hero skill and gear skills: together one skill.
 ## `echo` is the queued repeat of a buff tile; it casts the same hero skill again.
 func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
+	if unit.team == Team.PLAYER and not unit.is_commander:
+		mult.count(&"skill")
 	var outer: Dictionary = tile_rules.begin_cast(self, unit, echo) if tile_rules != null else {}
 	if not unit.ability_effects.is_empty():
 		_emit("ability", {"unit": unit.id, "name": unit.ability_name})
@@ -1647,7 +1784,8 @@ static func damage_type(element: int, magic: bool) -> StringName:
 
 
 ## Books removed HP + block, also per damage type (DAMAGE_TYPES). Uncredited damage to enemies counts for the player.
-func _record_damage(source: BattleUnit, target: BattleUnit, removed: int, type: StringName, wheel: float = 1.0) -> void:
+func _record_damage(source: BattleUnit, target: BattleUnit, removed: int, type: StringName, wheel: float = 1.0,
+		base: int = -1) -> void:
 	target.stats["taken"] += removed
 	if source == null and target.team == Team.ENEMY:
 		source = commander
@@ -1669,8 +1807,10 @@ func _record_damage(source: BattleUnit, target: BattleUnit, removed: int, type: 
 			booked["weak"] += removed
 	if removed > 0 and not target.is_alive():
 		source.stats["kills"] += 1
-	if source == commander and removed > 0:
-		_lifesteal(removed)
+	# Healing from damage works with the amount before the Mult.
+	var dealt := removed if base < 0 else base
+	if source == commander and dealt > 0:
+		_lifesteal(dealt)
 
 
 ## Relics that heal You for part of your damage; fractions add up over hits.
@@ -1790,6 +1930,8 @@ func _check_half_hp(target: BattleUnit) -> void:
 
 func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	_emit("died", {"unit": unit.id})
+	if unit.team == Team.ENEMY:
+		mult.count(&"kill")
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
 	_check_end()
@@ -1955,28 +2097,11 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if tile_rules != null:
 		guard = _pierced(guard, tile_rules.skill_pierce(source))
 	var resist := 1.0 if true_damage else _resist_factor(_pierced(guard, pierce))
-	damage *= resist
-	if not true_damage:
-		damage *= _resist_factor(_pierced(target.resists.get(element, 0), pierce))
-	if target.get_status(BattleUnit.Status.SHOCK) > 0:
-		damage *= rules.shock_factor
 	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.element)
 	if true_damage:
 		wheel = 1.0
-	damage *= wheel
-	damage *= maxf(1.0 + (source.mod_of("dealt") + source.mod_of("dealt:%d" % element)) / 100.0, 0.0)
-	damage *= 1.0 + target.mod_of("taken") / 100.0
-	if _reacting:
-		damage *= 1.0 + _reaction_damage / 100.0
-	if options.get("execute_bonus", 0) != 0 and target.hp * 100 < target.max_hp * int(options["execute_below"]):
-		damage *= 1.0 + options["execute_bonus"] / 100.0
-	if source.team == Team.PLAYER:
-		for relic in relics:
-			for effect in relic.effects:
-				if effect != null:
-					damage *= effect.damage_multiplier(element)
-	if target.is_commander and source.team == Team.ENEMY:
-		damage *= _player_factor()
+	damage *= resist
+	damage = _after_armor(damage, source, target, element, options, true_damage, wheel)
 	var total := maxi(int(round(damage)), 0)
 	if relic_rules != null:
 		total = relic_rules.absorb(self, target, total)
@@ -1984,6 +2109,10 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		total = tile_rules.incoming(self, source, target, total)
 	if options.get("strip_block", false):
 		target.block = 0
+	# The Mult goes in here, once. Whatever derives from this hit (healing, reflects, relics)
+	# gets the amounts without it.
+	var unmultiplied := total
+	total = int(round(total * _mult_factor(source, target)))
 	var blocked := mini(target.block, total)
 	target.block -= blocked
 	var hp_loss := total - blocked
@@ -1991,11 +2120,16 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	target.hp = maxi(target.hp - hp_loss, _hp_floor(target))
 	target.stats["blocked"] += blocked
 	var removed := hp_before - target.hp
+	var base_blocked := mini(blocked, unmultiplied)
+	var base_removed := mini(removed, unmultiplied - base_blocked)
 	_cheat_death(target)
-	_record_damage(source, target, blocked + removed, damage_type(_reaction_element if _reacting else element, _magic), wheel)
+	_record_damage(source, target, blocked + removed, damage_type(_reaction_element if _reacting else element, _magic), wheel,
+		base_blocked + base_removed)
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit,
 		"effect": signi(int(signf(wheel - 1.0)))})
+	if crit and source.team == Team.PLAYER and target.team == Team.ENEMY:
+		mult.count(&"crit")
 	var thorns := target.get_status(BattleUnit.Status.THORNS)
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
@@ -2012,16 +2146,47 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		add_status(source, BattleUnit.Status.BURN, burn)
 		_source = previous_source
 		_caster = caster
-	_mod_lifesteal(source, target, removed)
+	_mod_lifesteal(source, target, base_removed)
 	_check_half_hp(target)
 	if not target.is_alive():
 		_on_died(target, source)
 	elif total > 0 and source.team == Team.PLAYER and target.team == Team.ENEMY:
 		_mark_or_react(source, target, element)
 	if relic_rules != null:
-		relic_rules.after_hit(self, source, target, removed, blocked, damage / resist, basic_attack, element)
+		relic_rules.after_hit(self, source, target, base_removed, base_blocked, damage / resist, basic_attack, element)
 	if tile_rules != null:
-		tile_rules.after_hit(self, source, target, removed, blocked, basic_attack, crit)
+		tile_rules.after_hit(self, source, target, base_removed, base_blocked, basic_attack, crit)
+
+
+## Everything on the target's side of a hit, after armor or magic resist.
+func _after_armor(damage: float, source: BattleUnit, target: BattleUnit, element: int, options: Dictionary,
+		true_damage: bool, wheel: float) -> float:
+	if not true_damage:
+		damage *= _resist_factor(_pierced(target.resists.get(element, 0), options.get("pierce", 0)))
+	if target.get_status(BattleUnit.Status.SHOCK) > 0:
+		damage *= rules.shock_factor
+	damage *= wheel
+	damage *= maxf(1.0 + (source.mod_of("dealt") + source.mod_of("dealt:%d" % element)) / 100.0, 0.0)
+	damage *= 1.0 + target.mod_of("taken") / 100.0
+	if _reacting:
+		damage *= 1.0 + _reaction_damage / 100.0
+	if options.get("execute_bonus", 0) != 0 and target.hp * 100 < target.max_hp * int(options["execute_below"]):
+		damage *= 1.0 + options["execute_bonus"] / 100.0
+	if source.team == Team.PLAYER:
+		for relic in relics:
+			for effect in relic.effects:
+				if effect != null:
+					damage *= effect.damage_multiplier(element)
+	if target.is_commander and source.team == Team.ENEMY:
+		damage *= _player_factor()
+	return damage
+
+
+## The Mult on a hit: only your side's damage to enemies (uncredited damage counts as yours).
+func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
+	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
+		return 1.0
+	return mult.value()
 
 
 ## Element wheel: Fire > Nature > Water > Fire. Shadow is rules.shadow_factor against and
@@ -2070,6 +2235,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	var shape := _effect_shape(combo.effects)
 	_emit("reaction", {"unit": source.id, "target": target.id, "name": combo.display_name, "fx": _combo_fx(combo),
 		"aoe": shape["aoe"], "allies": shape["allies"]})
+	mult.count(&"reaction")
 	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source]
 	_source = _unit_source(source, &"reaction", combo.id, combo.display_name)
 	if not _source.is_empty():
@@ -2158,21 +2324,26 @@ func _resist_factor(percent: int) -> float:
 	return 1.0 - clampi(percent, -50, rules.max_resist) / 100.0
 
 
-## HP loss that ignores block (Burn, Poison, Thorns).
-func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null) -> void:
+## HP loss that ignores block (Burn, Poison, Thorns). `amount` is before the Mult; pass
+## `multiplied` false for damage by the target's max HP.
+func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null, multiplied: bool = true) -> void:
 	if not target.is_alive() or target.flags.has("wake"):
 		return
 	if tile_rules != null and (cause == "Burn" or cause == "Poison"):
 		amount = tile_rules.incoming(self, source, target, amount)
 	elif tile_rules != null and cause != "Guard":
 		amount = tile_rules.guarded(self, target, amount)
+	var unmultiplied := amount
+	if multiplied and not cause in NO_MULT_CAUSES:
+		amount = int(round(amount * _mult_factor(source, target)))
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - amount, _hp_floor(target))
 	var removed := hp_before - target.hp
+	var base_removed := mini(removed, unmultiplied)
 	_cheat_death(target)
-	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"))
+	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
 	if relic_rules != null and (cause == "Burn" or cause == "Poison"):
-		relic_rules.after_dot(self, source, removed)
+		relic_rules.after_dot(self, source, base_removed)
 	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})
 	_check_half_hp(target)
 	if not target.is_alive():

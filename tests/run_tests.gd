@@ -35,7 +35,7 @@ func _initialize() -> void:
 	_test_nothing_left_to_do()
 	await _test_screen_skips_lost_fight()
 	_test_energy_regen()
-	_test_spells_and_relics()
+	_without_mult_gain(_test_spells_and_relics)
 	_test_combat_stats()
 	_test_deterministic()
 	_test_fight_stats()
@@ -63,7 +63,10 @@ func _initialize() -> void:
 	_test_boss_tiles()
 	_test_buff_tile_rules()
 	_test_element_wheel()
-	_test_reactions()
+	_without_mult_gain(_test_reactions)
+	_test_charms()
+	_test_mult_damage()
+	_test_mult_gain()
 	_test_you_fights()
 	_test_hybrids_and_fused_skills()
 	_test_prepared_cards()
@@ -81,7 +84,7 @@ func _initialize() -> void:
 	await _test_merge_morph()
 	_test_effect_icons()
 	_test_rarity_marks()
-	_test_reaction_numbers()
+	_without_mult_gain(_test_reaction_numbers)
 	await _test_placement_spots()
 	await _test_missing_cells_on_screen()
 	await _test_tile_choice()
@@ -94,7 +97,7 @@ func _initialize() -> void:
 	_test_class_heroes()
 	_test_light_root_shock()
 	_test_aimed_spells()
-	_test_spell_effects()
+	_without_mult_gain(_test_spell_effects)
 	await _test_spell_screens()
 	await _test_map_screen()
 	await _test_place_screens()
@@ -1571,6 +1574,170 @@ func _test_campfire_rotation() -> void:
 	run.current_node = -1
 	run.deck.clear()
 	run.board.clear()
+
+
+func _charm(rule: StringName, amount: float, op: int = CharmData.Op.ADD, need: int = 0) -> CharmData:
+	var charm := CharmData.new()
+	charm.id = rule
+	charm.rule = rule
+	charm.amount = amount
+	charm.op = op as CharmData.Op
+	charm.need = need
+	return charm
+
+
+## Value of a fresh two-hero fight with these charms after `rules` happened once each.
+func _mult_of(charms: Array, counted: Array = [], context: Dictionary = {}, merged: int = 0) -> float:
+	var sim := _spell_sim()
+	for i in merged:
+		sim.units[i].merged = true
+	var seats: Array[CharmData] = []
+	seats.assign(charms)
+	sim.use_charms(seats, context)
+	for rule: StringName in counted:
+		sim.mult.count(rule)
+	return sim.mult.value()
+
+
+func _test_charms() -> void:
+	var add := CharmData.Op.ADD
+	var times := CharmData.Op.TIMES
+	var copy := CharmData.Op.COPY
+	check(is_equal_approx(_mult_of([], [&"reaction", &"card", &"card"]), 1.3), "base: reactions and cards add 0.1")
+	for rule: StringName in [&"reaction", &"crit", &"kill", &"card", &"skill"]:
+		var base := 0.1 if rule in [&"reaction", &"card"] else 0.0
+		check(is_equal_approx(_mult_of([_charm(rule, 0.15)], [rule, rule]), 1.0 + 2 * (base + 0.15)), "charm counts " + rule)
+	check(is_equal_approx(_mult_of([_charm(&"heroes", 0.12)]), 1.24), "crowd counts heroes")
+	# Ember Knight (front, Fire) and Thorn Archer (back).
+	var elements := {}
+	for unit in _spell_sim().units.slice(0, 2):
+		if unit.element != CardData.Element.NEUTRAL:
+			elements[unit.element] = true
+	check(is_equal_approx(_mult_of([_charm(&"elements", 0.2)]), 1.0 + 0.2 * elements.size()), "rainbow counts elements")
+	check(is_equal_approx(_mult_of([_charm(&"gold", 0.1, add, 50)], [], {"gold": 149}), 1.2), "greedy counts per 50 gold")
+	check(is_equal_approx(_mult_of([_charm(&"bosses", 0.3)], [], {"bosses": 4}), 2.2), "trophy counts bosses")
+	check(is_equal_approx(_mult_of([_charm(&"mono", 1.6, times, 2)]), 1.6 if elements.size() == 1 else 1.0), "purity")
+	check(is_equal_approx(_mult_of([_charm(&"few_heroes", 1.6, times, 2)]), 1.6), "lone charm")
+	check(is_equal_approx(_mult_of([_charm(&"front", 1.4, times, 1)]), 1.4)
+		and is_equal_approx(_mult_of([_charm(&"front", 1.4, times, 3)]), 1.0), "vanguard needs heroes in front")
+	check(is_equal_approx(_mult_of([_charm(&"merged", 1.5, times, 2)], [], {}, 2), 1.5)
+		and is_equal_approx(_mult_of([_charm(&"merged", 1.5, times, 2)], [], {}, 1), 1.0), "alloy")
+	check(is_equal_approx(_mult_of([_charm(&"unmerged", 1.8, times, 2)]), 1.8)
+		and is_equal_approx(_mult_of([_charm(&"unmerged", 1.8, times, 2)], [], {}, 1), 1.0), "purebred")
+	var plus := _charm(&"bosses", 0.5)
+	var double := _charm(&"few_heroes", 2.0, times, 2)
+	var mirror := _charm(&"mirror", 0.0, copy)
+	check(is_equal_approx(_mult_of([plus, double], [], {"bosses": 1}), 3.0)
+		and is_equal_approx(_mult_of([double, plus], [], {"bosses": 1}), 2.5), "charms apply left to right")
+	check(is_equal_approx(_mult_of([mirror, double]), 4.0), "mirror copies the charm to its right")
+	check(is_equal_approx(_mult_of([double, mirror]), 2.0), "a mirror at the end does nothing")
+	check(is_equal_approx(_mult_of([mirror, mirror, double]), 8.0), "mirrors chain")
+	check(is_equal_approx(_mult_of([mirror, _charm(&"kill", 0.15)], [&"kill"]), 1.3), "mirror copies a live counter")
+	var sim := _spell_sim()
+	var seats: Array[CharmData] = [mirror, double, _charm(&"time", 0.1, add, 5), _charm(&"merged", 1.5, times, 2)]
+	sim.use_charms(seats, {})
+	check(sim.mult.active(0) and sim.mult.active(2) and not sim.mult.active(3) and not sim.mult.active(4), "active seats")
+	sim.start()
+	for i in 100:
+		sim.step()
+	check(is_equal_approx(sim.mult.value(), 4.2) and sim.mult.rows()[4]["count"] == 2, "hourglass every 5 seconds")
+	sim.units[0].hp = 0
+	check(is_equal_approx(sim.mult.value(), 4.2) and sim.mult.best >= sim.mult.value(), "a fallen hero changes nothing")
+	var described := _charm(&"gold", 0.04, add, 50)
+	described.text = "+{amount} per {need} gold"
+	check(described.build_description() == "+0.04 per 50 gold", "charm text")
+
+
+func _test_mult_damage() -> void:
+	var sim := _spell_sim()
+	var foe := sim.units[2]
+	for unit in sim.units:
+		unit.max_hp = 1000
+		unit.hp = 1000
+	var seats: Array[CharmData] = [_charm(&"few_heroes", 2.0, CharmData.Op.TIMES, 2)]
+	sim.use_charms(seats, {})
+	sim.take_events()
+	sim._current_element = CardData.Element.NEUTRAL
+	foe.block = 6
+	sim.deal_damage(sim.commander, foe, 10)
+	check(foe.hp == 1000 - 14 and foe.block == 0, "a hit is multiplied once, before block")
+	for cause: String in ["Burn", "Poison", "Thorns", "Overcharge"]:
+		foe.hp = 1000
+		sim.lose_hp(foe, 10, cause)
+		check(foe.hp == 980, cause + " on enemies is multiplied")
+	for cause: String in ["Ember", "Execute"]:
+		foe.hp = 1000
+		sim.lose_hp(foe, 10, cause)
+		check(foe.hp == 990, cause + " is not multiplied")
+	foe.hp = 1000
+	sim.lose_hp(foe, 10, "Poison", null, false)
+	check(foe.hp == 990, "percent of max HP is not multiplied")
+	var hero := sim.units[0]
+	sim.lose_hp(hero, 10, "Burn")
+	check(hero.hp == 990, "your side takes no Mult")
+	sim.heal(hero, 4)
+	sim.gain_block(hero, 5)
+	check(hero.hp == 994 and hero.block == 5, "healing and block are not multiplied")
+	# Lifesteal works with the amount before the Mult.
+	sim.add_mod(hero, "test", {"lifesteal": 50.0}, 60.0)
+	hero.hp = 900
+	foe.hp = 1000
+	foe.block = 0
+	_clear_defenses(foe)
+	sim.deal_damage(hero, foe, 20)
+	var dealt := 1000 - foe.hp
+	check(hero.hp - 900 == dealt / 4, "lifesteal ignores the Mult: %d of %d" % [hero.hp - 900, dealt])
+	check(BattleSim.mult_hp_factor(lib.rules, 9) == 1.0, "no extra enemy HP by default")
+	var rules: GameRules = lib.rules.duplicate()
+	rules.mult_hp_per_act.assign([1.0, 2.0, 3.0])
+	rules.mult_hp_eternal = 1.5
+	check(BattleSim.mult_hp_factor(rules, 2) == 2.0 and BattleSim.mult_hp_factor(rules, 5) == 6.75, "enemy HP per act")
+
+
+func _test_mult_gain() -> void:
+	var sim := _spell_sim()
+	for unit in sim.units:
+		unit.max_hp = 1000
+		unit.hp = 1000
+	var seats: Array[CharmData] = [_charm(&"card", 0.15), _charm(&"reaction", 0.1)]
+	sim.use_charms(seats, {})
+	var bolt := _spell_of([_make(DamageEffect.new(), {"amount": 5, "target": Effect.Target.ALL_ENEMIES})])
+	bolt.data.element = CardData.Element.NATURE
+	check(is_equal_approx(sim.mult_gain(bolt), 0.25), "no marks: the card gain")
+	for unit in sim.living(BattleSim.Team.ENEMY):
+		unit.mark = CardData.Element.FIRE
+	var expected := sim.mult_gain(bolt)
+	var state := sim.rng.state
+	var hp := sim.units[2].hp
+	check(is_equal_approx(sim.mult_gain(bolt), expected) and sim.rng.state == state and sim.units[2].hp == hp
+		and sim.units[2].mark == CardData.Element.FIRE and sim.mult.value() == 1.0, "mult_gain changes nothing")
+	sim.take_events()
+	sim.play_spell(bolt)
+	var foes := 0
+	for unit in sim.units:
+		foes += int(unit.team == BattleSim.Team.ENEMY)
+	check(is_equal_approx(sim.mult.value() - 1.0, expected) and is_equal_approx(expected, 0.25 + 0.2 * foes),
+		"mult_gain is what happens: %s / %s" % [expected, sim.mult.value() - 1.0])
+	var events := sim.take_events()
+	var types := events.map(func(e: Dictionary) -> String: return e["type"])
+	check(types.find("mult") < types.find("damage"), "a card counts before its effects")
+	var runs: Array = []
+	for i in 2:
+		var fight := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(2, 9))], "slimes", 5)
+		fight.use_charms(seats, {})
+		fight.run_to_end()
+		runs.append([fight.tick, fight.winner, fight.mult.value(), fight.mult.best])
+	check(runs[0] == runs[1], "the Mult is deterministic")
+
+
+## Runs a test of exact damage numbers without the card and reaction Mult.
+func _without_mult_gain(test: Callable) -> void:
+	var per := [lib.rules.mult_per_card, lib.rules.mult_per_reaction]
+	lib.rules.mult_per_card = 0.0
+	lib.rules.mult_per_reaction = 0.0
+	test.call()
+	lib.rules.mult_per_card = per[0]
+	lib.rules.mult_per_reaction = per[1]
 
 
 func _events_of(events: Array[Dictionary], type: String) -> Array:

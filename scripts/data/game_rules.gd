@@ -125,6 +125,16 @@ extends Resource
 ## Seconds before the same enemy can be marked again after a reaction.
 @export var reaction_cooldown: float = 3.0
 
+@export_group("Mult")
+## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
+@export var mult_per_reaction: float = 0.1
+@export var mult_per_card: float = 0.1
+## Extra enemy HP factor per act, to answer the Mult.
+@export var mult_hp_per_act: Array[float] = [1.0, 1.0, 1.0]
+## Eternal: every further act multiplies the last entry by this.
+@export var mult_hp_eternal: float = 1.0
+@export var charm_seats: int = 5
+
 @export_group("You")
 ## Gear slots of the player in act 1; one more per act, up to the maximum.
 @export var you_slots: int = 2

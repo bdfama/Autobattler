@@ -38,6 +38,13 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack, no bonus while disarmed.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
 
+## Mult and charms (`TeamMult`, `sim.mult`; `CharmData`; numbers `rules` group "Mult")
+- All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Poison/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember), damage by the target's max HP (`lose_hp(..., false)`).
+- Everything derived from a hit (lifesteal, reflect, relic and tile `after_hit`/`after_dot`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
+- Base rows reactions and cards, then charm seats left to right. A reaction or card counts before its own damage; so does a hero's `cast_all` (skill charm). Crit and kill count after the hit. No rng.
+- `use_charms` before `start()` fixes the board conditions. Event `mult` {value, gain, id, index}, kept by `skip_to_end`.
+- `mult_gain` is a dry run without crits or random targets; it ignores kills by the card's own reactions.
+
 ## Relic rules (Nature + Mech set)
 - `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`
   (all numbers; the text shows them as `{key}`; names starting with `cost_` are the drawback).
