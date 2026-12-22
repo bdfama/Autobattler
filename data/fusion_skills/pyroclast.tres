@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pyroclast"
+display_name = "Siege Mode"
+description = "Stand still for {seconds}s. Every attack becomes a mortar shot that also hits a 3x3 area for {shot} damage."
+values = {"shot_power": 2.0, "seconds": 8.0}

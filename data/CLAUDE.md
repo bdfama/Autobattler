@@ -13,6 +13,8 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Locked card: untick `unlocked_by_default`, set `unlock_cost_gems`.
 - Hit-count passive skill: `every_n_attacks` (N-th attack; 11 = "after every 10, the next one") with `nth_attack_damage` (x level) and/or `nth_attack_stun` + `_per_level` seconds. Examples: `fire_attack`, `concussion`.
 
+- Fusion skill: `FusionSkillData` in `data/fusion_skills/<hero unit id>.tres` (tune `values`, the text follows). Hero perks are the 12 with a `rule` (fight code in `PerkRules`) plus spark, tactician and treasure_hunter; the plain stat perks are for skills only.
+
 ## Relics
 - `data/relics/` = 22 older relics (mostly for You), `data/relics/set/` = the 100 of the Nature + Mech set (`RuleRelicEffect`, see
   `scripts/battle/CLAUDE.md`). Icons in `art/relics/` and `art/relics/set/` (64x64, no border: the game draws the rarity border).

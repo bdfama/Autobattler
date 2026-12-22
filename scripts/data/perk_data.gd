@@ -24,6 +24,8 @@ extends Resource
 @export var start_status: BattleUnit.Status = BattleUnit.Status.THORNS
 @export var start_status_stacks: int = 0
 @export var on_hit_effects: Array[Effect] = []
+## A fight rule of its own, handled by PerkRules.
+@export var rule: StringName
 
 @export_group("Run bonuses")
 @export var gold_per_win: int = 0
@@ -63,6 +65,8 @@ func apply_to_unit(unit: BattleUnit) -> void:
 	if start_status_stacks > 0:
 		unit.change_status(start_status, start_status_stacks)
 	unit.on_hit_effects.append_array(on_hit_effects)
+	if rule != &"":
+		unit.perk_rules[rule] = display_name
 
 
 func build_description() -> String:

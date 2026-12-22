@@ -607,7 +607,7 @@ func _source_row(data: Dictionary, most: int, index: int, library: ContentLibrar
 		parts.append({"type": &"heal", "value": data["healing"]})
 	if data["shield"] > 0:
 		parts.append({"type": &"block", "value": data["shield"]})
-	var owned: bool = data["kind"] in [&"skill", &"hero_skill", &"other"]
+	var owned: bool = data["kind"] in [&"skill", &"hero_skill", &"fusion", &"perk", &"other"]
 	var tip := "%s (%s%s)\nDamage %d (strong %d, weak %d)\nHealing %d, block %d\nUsed %d times" % [data["name"],
 		String(data["kind"]).capitalize().to_lower(), ", " + unit.display_name if owned else "", data["damage"],
 		data["strong"], data["weak"], data["healing"], data["shield"], data["uses"]]
@@ -657,6 +657,15 @@ func _source_icon(data: Dictionary, library: ContentLibrary) -> Control:
 	match data["kind"]:
 		&"attack":
 			picture = _picture(UiKit.icon_texture("sword"), 22)
+		&"fusion": # Both elements it hits with.
+			var pair := HBoxContainer.new()
+			pair.add_theme_constant_override("separation", -4)
+			for element: int in [int(unit.element), unit.part_element]:
+				if element != CardData.Element.NEUTRAL:
+					pair.add_child(_element_icon(element, 22))
+			picture = pair if pair.get_child_count() > 0 else _picture(UiKit.icon_texture("skill"), 22)
+		&"perk":
+			picture = _picture(UiKit.icon_texture("level"), 22)
 		&"spell", &"skill":
 			var piece: CardData = library.cards.get(id)
 			if piece != null:

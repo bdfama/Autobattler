@@ -219,6 +219,9 @@ func begin_cast(sim: BattleSim, unit: BattleUnit, echo: Dictionary) -> Dictionar
 	if unit.tile == null:
 		return previous
 	_cast = {"unit": unit, "factor": 1.0, "crit": false, "echo": 1.0, "hits": {}}
+	# The repeat of the Echo perk is full strength and no new cast.
+	if echo.has("perk"):
+		return previous
 	if not echo.is_empty():
 		_cast["echo"] = _of(unit, &"echo", "percent", 100.0) / 100.0
 		return previous

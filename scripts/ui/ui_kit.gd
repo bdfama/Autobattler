@@ -52,6 +52,10 @@ const KIND_COLORS := {
 	CardData.Kind.SKILL: SKILL_COLOR,
 }
 const SKILL_COLOR := Color("8f7ad8") ## Skill cards (equipped on heroes).
+## The fusion skill of a merged hero: fill, rim and name.
+const FUSION_BG := Color("3a2660")
+const FUSION_TRIM := Color("c9a6ff")
+const FUSION_INK := Color("e6d6ff")
 const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
 const RELIC_COLOR := ORANGE
 const TEXT_FONT: FontFile = preload("res://art/fonts/FiraSans-Regular.ttf")
