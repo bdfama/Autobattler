@@ -5,8 +5,10 @@ counted events and did nothing). One number now, with a rule you can read and ch
 
 ## The rule (Davy, 23:04: hero skills are cards too, and the ORDER you play cards in builds the Mult)
 - Every fight starts at x1. It never drops during a fight.
-- **A card fits** the last element played when it is: the same element, the element that beats it (Fire -> Water -> Nature
-  -> Fire), or Shadow / Light. After Shadow or Light everything fits. The first card always fits.
+- **A card fits** the last element played when it is: the same element, its opposite (Fire/Water, Shadow/Light),
+  or Shadow / Light. After Shadow or Light everything fits. The first card always fits.
+  Nature has no opposite yet. Davy wants a new element Lightning for it (other thread), so opposites live in ONE table
+  (`TeamMult.OPPOSITES`): adding Nature/Lightning must be one line.
 - **Streak**: the first fitting card gives +0.1, the next +0.2, ... up to +0.5 per card. A card that does not fit gives
   nothing and starts the streak over with itself (the next fitting card gives +0.1); the Mult stays.
 - Neutral cards give nothing and change nothing (last element and streak stay).
@@ -30,7 +32,7 @@ text` ({amount} and {need} filled in by `build_description()`).
 | spark | Spark Charm | all | Common | ADD | reaction | | 0.05 | every reaction |
 | scroll | Scroll Charm | all | Common | ADD | card | | 0.05 | every card you play |
 | echo | Echo Charm | all | Common | ADD | same | | 0.1 | a card of the same element as the one before it |
-| prism | Prism Charm | all | Common | ADD | counter | | 0.15 | a card that beats the element before it |
+| prism | Prism Charm | all | Common | ADD | opposite | | 0.15 | a card of the opposite element of the one before it |
 | eclipse | Eclipse Charm | all | Rare | ADD | dusk | | 0.15 | every Shadow or Light card |
 | coin | Greedy Charm | all | Rare | ADD | gold | 50 | 0.1 | per 50 gold you hold at the start |
 | trophy | Trophy Charm | all | Epic | ADD | bosses | | 0.3 | per boss beaten this run, no maximum |

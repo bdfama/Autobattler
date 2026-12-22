@@ -1230,15 +1230,12 @@ func add_mana(unit: BattleUnit, amount: int) -> void:
 ## Ability, merged-in ability, the next hero skill and gear skills: together one skill.
 ## `echo` is the queued repeat of a buff tile; it casts the same hero skill again.
 func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
-<<<<<<< HEAD
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		mult.count(&"skill")
-=======
 	if perk_rules != null:
 		perk_rules.on_cast_start(unit)
 	var twin := fusion_rules != null and fusion_rules.twin_active(unit)
 	var cast_index := -1
->>>>>>> origin/claude/project-thread-7yy1wq
 	var outer: Dictionary = tile_rules.begin_cast(self, unit, echo) if tile_rules != null else {}
 	if not unit.ability_effects.is_empty():
 		_emit("ability", {"unit": unit.id, "name": unit.ability_name})
@@ -2207,15 +2204,12 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		total = tile_rules.incoming(self, source, target, total)
 	if options.get("strip_block", false):
 		target.block = 0
-<<<<<<< HEAD
 	# The Mult goes in here, once. Whatever derives from this hit (healing, reflects, relics)
 	# gets the amounts without it.
 	var unmultiplied := total
 	total = int(round(total * _mult_factor(source, target)))
-=======
 	if perk_rules != null and perk_rules.guard(self, source, target, total - target.block):
 		total = 0
->>>>>>> origin/claude/project-thread-7yy1wq
 	var blocked := mini(target.block, total)
 	target.block -= blocked
 	var hp_loss := total - blocked
@@ -2223,13 +2217,10 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	target.hp = maxi(target.hp - hp_loss, _hp_floor(target))
 	target.stats["blocked"] += blocked
 	var removed := hp_before - target.hp
-<<<<<<< HEAD
 	var base_blocked := mini(blocked, unmultiplied)
 	var base_removed := mini(removed, unmultiplied - base_blocked)
-=======
 	if fusion_rules != null:
 		fusion_rules.note_taken(target, blocked + removed)
->>>>>>> origin/claude/project-thread-7yy1wq
 	_cheat_death(target)
 	_record_damage(source, target, blocked + removed, damage_type(_reaction_element if _reacting else element, _magic), wheel,
 		base_blocked + base_removed)
@@ -2263,8 +2254,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if relic_rules != null:
 		relic_rules.after_hit(self, source, target, base_removed, base_blocked, damage / resist, basic_attack, element)
 	if tile_rules != null:
-<<<<<<< HEAD
 		tile_rules.after_hit(self, source, target, base_removed, base_blocked, basic_attack, crit)
+	if perk_rules != null:
+		perk_rules.after_hit(self, source, target)
 
 
 ## Everything on the target's side of a hit, after armor or magic resist.
@@ -2296,11 +2288,6 @@ func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
 	return mult.value()
-=======
-		tile_rules.after_hit(self, source, target, removed, blocked, basic_attack, crit)
-	if perk_rules != null:
-		perk_rules.after_hit(self, source, target)
->>>>>>> origin/claude/project-thread-7yy1wq
 
 
 ## Element wheel: Fire > Nature > Water > Fire. Shadow is rules.shadow_factor against and
@@ -2491,25 +2478,19 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 		amount = tile_rules.incoming(self, source, target, amount)
 	elif tile_rules != null and cause != "Guard":
 		amount = tile_rules.guarded(self, target, amount)
-<<<<<<< HEAD
+	if fusion_rules != null:
+		amount = fusion_rules.reduced(target, amount)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:
 		amount = int(round(amount * _mult_factor(source, target)))
-	var hp_before := target.hp
-	target.hp = maxi(target.hp - amount, _hp_floor(target))
-	var removed := hp_before - target.hp
-	var base_removed := mini(removed, unmultiplied)
-=======
-	if fusion_rules != null:
-		amount = fusion_rules.reduced(target, amount)
 	if perk_rules != null and cause != "Guard" and perk_rules.guard(self, source, target, amount):
 		amount = 0
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - amount, _hp_floor(target))
 	var removed := hp_before - target.hp
+	var base_removed := mini(removed, unmultiplied)
 	if fusion_rules != null:
 		fusion_rules.note_taken(target, removed)
->>>>>>> origin/claude/project-thread-7yy1wq
 	_cheat_death(target)
 	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
 	if relic_rules != null and (cause == "Burn" or cause == "Poison"):
