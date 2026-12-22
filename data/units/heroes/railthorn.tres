@@ -11,6 +11,6 @@ element = 2
 hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "thorn railgun chassis"
-skill_names = PackedStringArray("Seed Volley I", "Vine Lash I", "Bloom Guard I", "Spore Burst II", "Thorn Barrage II", "Wildgrowth II", "Primal Harvest III", "Grove Awakening III", "Worldroot Strike III", "Living Canopy III", "Briar Shot III", "Root Snare IV", "Seed Volley IV", "Vine Lash IV", "Bloom Guard IV", "Spore Burst IV")
+skill_names = PackedStringArray("Seed Volley", "Vine Lash", "Bloom Guard", "Spore Burst", "Thorn Barrage", "Wildgrowth", "Primal Harvest", "Grove Awakening", "Worldroot Strike", "Living Canopy", "Briar Shot", "Root Snare", "Seed Volley", "Vine Lash", "Bloom Guard", "Spore Burst")
 skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
 skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

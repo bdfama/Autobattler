@@ -11,6 +11,6 @@ element = 3
 hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "magma armor chassis"
-skill_names = PackedStringArray("Flame Trap I", "Scorching Arc I", "Burning Edge I", "Ember Ward II", "Inferno Pulse II", "Blaze Volley II", "Ashen Nova III", "Hellfire Crown III", "Phoenix Surge III", "Cataclysm Core III", "Eruption Protocol III", "Cinder Bolt IV", "Flame Trap IV", "Scorching Arc IV", "Burning Edge IV", "Ember Ward IV")
+skill_names = PackedStringArray("Flame Trap", "Scorching Arc", "Burning Edge", "Ember Ward", "Inferno Pulse", "Blaze Volley", "Ashen Nova", "Hellfire Crown", "Phoenix Surge", "Cataclysm Core", "Eruption Protocol", "Cinder Bolt", "Flame Trap", "Scorching Arc", "Burning Edge", "Ember Ward")
 skill_statuses = Array[int]([-1, 4, -1, 0, -1, -1, -1, 4, -1, 0, 4, -1, -1, 7, 0, 4])
 skill_buffs = Array[int]([0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])

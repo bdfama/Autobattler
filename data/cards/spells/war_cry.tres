@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_hpdi5"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_twwqt"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_2j3vk"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/battle_hymn.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_qcsg1"]
 script = ExtResource("2_twwqt")
@@ -16,3 +17,4 @@ id = &"war_cry"
 display_name = "War Cry"
 aim_radius = 2.2
 effects = Array[ExtResource("1_hpdi5")]([SubResource("Resource_qcsg1")])
+art = ExtResource("art")

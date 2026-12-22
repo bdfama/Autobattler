@@ -541,7 +541,7 @@ func _base_body_text() -> String:
 	if instance != null and instance.part != null:
 		if _is_hero():
 			if card_data.unit.hero_class != null and instance.part.unit.hero_class != null:
-				return "\n".join([_skill_names(false), "+ %s:" % instance.part.display_name, _skill_names(true)])
+				return "\n".join([_skill_names(false), _skill_names(true)])
 			return "\n".join(HeroPanel.hero_lines(instance))
 		return instance.get_description().trim_suffix(instance.perk_text())
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":

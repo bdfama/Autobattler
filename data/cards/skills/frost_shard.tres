@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_oakf4"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_cc7vv"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_1hiky"]
+[ext_resource type="Texture2D" path="res://art/skills/frost_shard.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_q603x"]
 script = ExtResource("2_oakf4")
@@ -24,3 +25,4 @@ rarity = 1
 effects = Array[ExtResource("1_62rce")]([SubResource("Resource_q603x"), SubResource("Resource_rimxn")])
 max_uses = 0
 skill_mana = 50
+art = ExtResource("art")

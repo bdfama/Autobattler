@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_hew0n"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_h3jwi"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/dead_weight.png" id="art"]
 
 [resource]
 script = ExtResource("2_h3jwi")
@@ -10,3 +11,4 @@ display_name = "Dead Weight"
 kind = 4
 cost = 0
 in_reward_pool = false
+art = ExtResource("art")

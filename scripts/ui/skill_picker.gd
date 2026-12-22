@@ -40,11 +40,17 @@ func _build() -> void:
 	halves.add_child(_half(false, choosing))
 	if hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null:
 		halves.add_child(_half(true, choosing))
-	var next: PackedStringArray = []
 	if hero.level < CardDB.rules.max_level:
+		var next := HBoxContainer.new()
+		next.name = "Next"
+		next.alignment = BoxContainer.ALIGNMENT_CENTER
+		next.add_theme_constant_override("separation", 6)
+		next.add_child(UiKit.label("Level %d:" % (hero.level + 1), 15, UiKit.MUTED))
+		var unit := hero.data.unit
 		for index in HeroSkill.choices(hero.level + 1):
-			next.append(hero.data.unit.skill_names[index])
-		column.add_child(_line("Level %d: %s" % [hero.level + 1, ", ".join(next)], UiKit.MUTED))
+			next.add_child(SkillInfo.chip(SkillInfo.make(unit.skill_names[index], HeroSkill.describe(unit, index,
+				hero.level + 1, unit.skill_power_at(hero.level + 1)), unit.element, unit.hero_class.skill_mana)))
+		column.add_child(next)
 	var close := UiKit.button("Close", queue_free, 180)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)
@@ -79,8 +85,8 @@ func _half(of_part: bool, choosing: bool) -> Control:
 		texts.offset_left = 22 # Clear of the frame.
 		texts.offset_right = -22
 		texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		texts.add_child(UiKit.heading("%s%s" % [unit.skill_names[index], "  (in use)" if used else ""], 16,
-			UiKit.GOLD if used else UiKit.INK))
+		texts.add_child(UiKit.heading("%s · %d mana%s" % [unit.skill_names[index], unit.hero_class.skill_mana,
+			"  (in use)" if used else ""], 16, UiKit.GOLD if used else UiKit.INK))
 		texts.add_child(RulesText.create(description, unit.element, width - 44, 15))
 		button.add_child(texts)
 		# Buttons don't grow with their children, so follow the text's height.

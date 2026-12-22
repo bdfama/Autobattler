@@ -30,6 +30,7 @@ func setup(title: String, columns: int, area_size: Vector2, border: Color, roomy
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading.add_theme_constant_override("margin_left", 0 if roomy else 6)
 	heading.add_child(UiKit.label(title, 15, UiKit.GOLD))
+	heading.visible = title != ""
 	column.add_child(heading)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

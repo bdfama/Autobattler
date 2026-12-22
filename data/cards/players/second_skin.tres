@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="2_8m7i4"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_oo18c"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_2ibax"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/eclipse_cloak.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_iiovm"]
 script = ExtResource("2_8m7i4")
@@ -25,3 +26,4 @@ kind = 3
 element = 4
 rarity = 1
 effects = Array[ExtResource("1_or5aq")]([SubResource("Resource_iiovm"), SubResource("Resource_lf0sv")])
+art = ExtResource("art")

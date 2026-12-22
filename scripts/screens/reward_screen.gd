@@ -3,6 +3,12 @@ extends Control
 ## Elites let you take two and also offer a relic, like relic nodes.
 
 const TILE_CARD_WIDTH := 290
+const FRAME: Texture2D = preload("res://art/ui/reward_frame.png")
+const RIBBON: Texture2D = preload("res://art/ui/reward_ribbon.png")
+## Corner and edge sizes of FRAME; the rest repeats.
+const FRAME_SIDE := 54
+const FRAME_TOP := 54
+const RIBBON_RISE := 34.0 ## How far the ribbon sticks out above the frame.
 
 var _card_done: bool = false
 var _picks_left: int = 1
@@ -37,13 +43,9 @@ func _build() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	UiKit.run_header(_root)
-	var column := UiKit.centered_column(_root, 8)
-	UiKit.below_header(column)
-	var top := HBoxContainer.new()
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.add_theme_constant_override("separation", 24)
-	column.add_child(top)
-	top.add_child(UiKit.title(("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure"))
+	var outer := UiKit.centered_column(_root, 8)
+	UiKit.below_header(outer)
+	var column := _add_frame(outer, ("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure")
 	if RunState.last_curse_text != "":
 		var curse := UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: "),
 			18, UiKit.CURSE_TEXT, "The elite cursed you. Remove it at a shop or campfire.")
@@ -57,7 +59,7 @@ func _build() -> void:
 		_add_tile_choice(column)
 		return
 	if not _relic_done:
-		var relics := UiKit.group(column, 8, 12)
+		var relics := _section(column)
 		relics.add_child(_heading("Choose a relic"))
 		var relic_row := HBoxContainer.new()
 		relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -69,7 +71,7 @@ func _build() -> void:
 		var heading := "Choose a reward"
 		if RunState.is_elite_node():
 			heading = "Choose %d rewards" % _picks_left if _picks_left > 1 else "Choose 1 more"
-		var rewards := UiKit.group(column, 8, 12)
+		var rewards := _section(column)
 		rewards.add_child(_heading(heading))
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -111,12 +113,70 @@ func _build() -> void:
 	var done := UiKit.button(done_text, _finish) if done_text == "Skip" else UiKit.primary_button(done_text, _finish)
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(done)
-	column.add_child(foot)
+	outer.add_child(foot)
+
+
+## The carved window with the ribbon over its top edge; returns the column inside.
+func _add_frame(parent: Control, title: String) -> VBoxContainer:
+	var space := MarginContainer.new() # Room for the part of the ribbon above the frame.
+	space.add_theme_constant_override("margin_top", int(RIBBON_RISE))
+	space.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	parent.add_child(space)
+	var panel := PanelContainer.new()
+	panel.name = "RewardFrame"
+	panel.custom_minimum_size.x = 560
+	var style := StyleBoxTexture.new()
+	style.texture = FRAME
+	style.texture_margin_left = FRAME_SIDE
+	style.texture_margin_right = FRAME_SIDE
+	style.texture_margin_top = FRAME_TOP
+	style.texture_margin_bottom = FRAME_TOP
+	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	style.content_margin_left = FRAME_SIDE
+	style.content_margin_right = FRAME_SIDE
+	style.content_margin_top = RIBBON.get_height() - RIBBON_RISE + 6
+	style.content_margin_bottom = 30
+	panel.add_theme_stylebox_override("panel", style)
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	space.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(column)
+
+	var over := Control.new() # Takes no room itself, so the ribbon can hang over the edge.
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	space.add_child(over)
+	var ribbon := TextureRect.new()
+	ribbon.name = "Ribbon"
+	ribbon.texture = RIBBON
+	ribbon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	ribbon.position = Vector2(-RIBBON.get_width() / 2.0, -RIBBON_RISE)
+	over.add_child(ribbon)
+	var words := UiKit.title(title)
+	words.add_theme_color_override("font_color", Color("fff0cc"))
+	words.position = Vector2(0, -4)
+	words.size = Vector2(RIBBON.get_width(), 40)
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(words)
+	UiKit.fit_label(words, 196, 24)
+	return column
+
+
+func _section(parent: Control) -> VBoxContainer:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 8)
+	parent.add_child(section)
+	return section
 
 
 ## The buff tile of a boss: on your side of every battlefield for the rest of the run.
 func _add_tile_choice(column: Control) -> void:
-	var step := UiKit.group(column, 10, 16)
+	var step := _section(column)
 	step.add_child(_heading("Choose a buff tile"))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_yoflc"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_rh7xt"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_bh3nj"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/weakening_mist.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_p2jht"]
 script = ExtResource("2_rh7xt")
@@ -17,3 +18,4 @@ display_name = "Poison Cloud"
 element = 4
 aim_radius = 2.0
 effects = Array[ExtResource("1_yoflc")]([SubResource("Resource_p2jht")])
+art = ExtResource("art")

@@ -1,0 +1,69 @@
+class_name SkillInfo
+extends RefCounted
+## A hero skill wherever it shows as a name or icons: hovering opens a popup next to it with
+## the name, the mana cost and the full colored text. `attach` works on any Control.
+## An info is {"title", "text", "element", "mana"}; mana 0 = passive.
+
+
+static func make(title: String, text: String, element: int, mana: int) -> Dictionary:
+	return {"title": title, "text": text, "element": element, "mana": mana}
+
+
+## Skill `index` of a class hero card (of its merged half with `of_part`).
+static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Dictionary:
+	var unit := card.part.unit if of_part else card.data.unit
+	return make(unit.skill_names[index], HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level)),
+		unit.element, unit.hero_class.skill_mana)
+
+
+## Every skill the card casts now, its own half first.
+static func of_card(card: CardInstance, of_part: bool = false) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	var source := card.part if of_part else card.data
+	if source == null or source.unit == null:
+		return list
+	var unit := source.unit
+	if unit.hero_class != null:
+		for index in card.active_skills(of_part):
+			list.append(of_hero(card, index, of_part))
+	elif unit.has_ability():
+		var level := card.part_level if of_part else card.level
+		list.append(make(unit.ability_name, unit.ability_text(level), unit.element, unit.ability_mana))
+	return list
+
+
+static func attach(control: Control, info: Dictionary) -> void:
+	control.tooltip_text = "" # The popup replaces it.
+	if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+		control.mouse_filter = Control.MOUSE_FILTER_PASS
+	control.set_meta(&"skill_info", info)
+	control.mouse_entered.connect(show_for.bind(control, info))
+	control.mouse_exited.connect(CardReadout.hide_for.bind(control))
+	control.tree_exiting.connect(CardReadout.hide_for.bind(control))
+
+
+static func show_for(control: Control, info: Dictionary) -> void:
+	CardReadout.show_for(control, info["title"], "%d mana" % info["mana"] if info["mana"] > 0 else "Passive",
+		info["text"], UiKit.SKILL_COLOR, info["element"], "", true)
+
+
+## The name of a skill on a small framed strip with the popup.
+static func chip(info: Dictionary, size: int = 15) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "SkillChip"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(UiKit.SKILL_COLOR, 0.22)
+	style.border_color = UiKit.SKILL_COLOR
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 1
+	style.content_margin_bottom = 1
+	panel.add_theme_stylebox_override("panel", style)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var label := UiKit.label(info["title"], size, UiKit.INK)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(label)
+	attach(panel, info)
+	return panel

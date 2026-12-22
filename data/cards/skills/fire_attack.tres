@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/skills/fire_attack.png" id="art"]
 
 [resource]
 script = ExtResource("2")
@@ -14,3 +15,4 @@ max_uses = 0
 bonus_attack_speed = 20
 every_n_attacks = 2
 nth_attack_damage = 1
+art = ExtResource("art")

@@ -11,6 +11,6 @@ element = 4
 hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "drone swarm chassis"
-skill_names = PackedStringArray("Eclipse Nova I", "Void Requiem I", "Oblivion Strike I", "Umbral Dart II", "Shade Step II", "Dusk Mark II", "Void Ambush III", "Shadowfall III", "Abyssal Claw III", "Blackout III", "Phantom Swarm III", "Nightmare Bloom IV", "Eclipse Nova IV", "Void Requiem IV", "Oblivion Strike IV", "Umbral Dart IV")
+skill_names = PackedStringArray("Eclipse Nova", "Void Requiem", "Oblivion Strike", "Umbral Dart", "Shade Step", "Dusk Mark", "Void Ambush", "Shadowfall", "Abyssal Claw", "Blackout", "Phantom Swarm", "Nightmare Bloom", "Eclipse Nova", "Void Requiem", "Oblivion Strike", "Umbral Dart")
 skill_statuses = Array[int]([-1, 1, -1, 6, -1, -1, -1, 1, -1, 6, 1, -1, -1, 4, 6, 1])
 skill_buffs = Array[int]([0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0])

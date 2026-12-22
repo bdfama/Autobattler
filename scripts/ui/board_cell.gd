@@ -18,8 +18,10 @@ const SIGNS: Dictionary = {
 const SIGN_PIXEL := 2.0
 ## Size of a buff tile's plate as a part of the cell.
 const TILE_SCALE := 0.9
-const VALID_TINT := Color(1.0, 0.86, 0.4, 0.34)
-const LANDING_TINT := Color(1.0, 0.86, 0.4, 0.6)
+const VALID_TINT := Color(1.0, 0.84, 0.18, 0.46)
+const LANDING_TINT := Color(1.0, 0.9, 0.25, 0.85)
+const ZONE_TINT := Color(1.0, 0.97, 0.85, 0.07)
+const ZONE_STRIPE := Color(1.0, 0.97, 0.85, 0.2)
 
 var board: BoardView
 var cell: Vector2i
@@ -39,6 +41,8 @@ func _draw() -> void:
 	var points := PackedVector2Array([Vector2(half.x, 1), Vector2(size.x - 2, half.y),
 		Vector2(half.x, size.y - 1), Vector2(2, half.y)])
 	var lands := board.landing == cell
+	if board.show_zones and BattleSim.is_player_cell(cell) and BattleSim.zone_of_row(cell.y) == UnitData.Zone.MIDDLE:
+		_draw_stripes(points)
 	if spot >= 0:
 		draw_pad(self, half, spot)
 	if tile != null:
@@ -49,7 +53,14 @@ func _draw() -> void:
 		return
 	draw_colored_polygon(points, LANDING_TINT if lands else VALID_TINT)
 	points.append(points[0])
-	draw_polyline(points, Color(1.0, 0.9, 0.55, 0.95), 4.0 if lands else 2.0)
+	draw_polyline(points, Color(1.0, 0.98, 0.8) if lands else Color(1.0, 0.86, 0.3, 0.95), 4.0 if lands else 2.0)
+
+
+## Stripes along the row; `points` are the top, right, bottom and left corner.
+func _draw_stripes(points: PackedVector2Array) -> void:
+	draw_colored_polygon(points, ZONE_TINT)
+	for t: float in [0.2, 0.5, 0.8]:
+		draw_line(points[0].lerp(points[3], t), points[1].lerp(points[2], t), ZONE_STRIPE, 4.0)
 
 
 ## A debuff spot: a dark plate with a bright rim and its sign.

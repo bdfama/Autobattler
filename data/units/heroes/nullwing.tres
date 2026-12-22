@@ -13,6 +13,6 @@ art = ExtResource("3_art")
 hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "void stealth chassis"
-skill_names = PackedStringArray("Void Ambush I", "Shadowfall I", "Abyssal Claw I", "Blackout II", "Phantom Swarm II", "Nightmare Bloom II", "Shade Step III", "Dusk Mark III", "Night Rend III", "Eclipse Guard III", "Soul Mist III", "Dark Pulse IV", "Void Ambush IV", "Shadowfall IV", "Abyssal Claw IV", "Blackout IV")
+skill_names = PackedStringArray("Void Ambush", "Shadowfall", "Abyssal Claw", "Blackout", "Phantom Swarm", "Nightmare Bloom", "Shade Step", "Dusk Mark", "Night Rend", "Eclipse Guard", "Soul Mist", "Dark Pulse", "Void Ambush", "Shadowfall", "Abyssal Claw", "Blackout")
 skill_statuses = Array[int]([-1, 1, -1, 6, -1, -1, -1, 1, -1, 6, 1, -1, -1, 4, 6, 1])
 skill_buffs = Array[int]([0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0])

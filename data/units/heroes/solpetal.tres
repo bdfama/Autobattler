@@ -13,6 +13,6 @@ art = ExtResource("3_art")
 hero_class = ExtResource("2_class")
 hero_type = 1
 theme = "radiant floral healer"
-skill_names = PackedStringArray("Judgment Ray I", "Celestial Surge I", "Thunder Crown I", "Solar Verdict II", "Lumen Bolt II", "Flash Step II", "Lightburst III", "Sunbeam III", "Halo Pulse III", "Lightning Arc III", "Radiant Storm III", "Prism Nova IV", "Judgment Ray IV", "Celestial Surge IV", "Thunder Crown IV", "Solar Verdict IV")
+skill_names = PackedStringArray("Judgment Ray", "Celestial Surge", "Thunder Crown", "Solar Verdict", "Lumen Bolt", "Flash Step", "Lightburst", "Sunbeam", "Halo Pulse", "Lightning Arc", "Radiant Storm", "Prism Nova", "Judgment Ray", "Celestial Surge", "Thunder Crown", "Solar Verdict")
 skill_statuses = Array[int]([-1, 7, -1, 10, -1, -1, -1, 7, -1, 10, 7, -1, -1, 0, 10, 7])
 skill_buffs = Array[int]([0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0])
