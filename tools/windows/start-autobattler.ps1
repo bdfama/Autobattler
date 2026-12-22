@@ -68,8 +68,8 @@ if ($LASTEXITCODE -eq 0) {
 }
 
 # Bestanden die lokaal zijn aangepast en ook in de update zitten, worden eerst los samengevoegd.
-$local = @(Read-Git -c core.quotepath=off diff --name-only HEAD)
-$incoming = @(Read-Git -c core.quotepath=off diff --name-only HEAD $new)
+$local = @(Read-Git -c core.quotepath=off diff-index --name-only HEAD)
+$incoming = @(Read-Git -c core.quotepath=off diff --no-renames --name-only HEAD $new)
 $both = @($local | Where-Object { $incoming -contains $_ })
 $merged = @{}
 foreach ($file in $both) {
