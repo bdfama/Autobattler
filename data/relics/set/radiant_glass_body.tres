@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/radiant_glass_body.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &""
+values = {"dealt": 50.0, "speed": 30.0, "cost_taken": 50.0}
+mods = Array[Dictionary]([{"who": "element:5", "when": "opening", "stat": "dealt", "value": "dealt"}, {"who": "element:5", "when": "opening", "stat": "speed", "value": "speed"}, {"who": "element:5", "when": "always", "stat": "taken:4", "value": "cost_taken"}])
+text = "Light heroes in the first 10s: +{dealt}% damage and +{speed}% attack speed. They take +{cost_taken}% Shadow damage."
+growth = 0
+max_stacks = 0
+needs = "element:5"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"radiant_glass_body"
+display_name = "Radiant Glass Body"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

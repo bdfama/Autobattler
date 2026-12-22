@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/hibernation_seed.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"hibernation"
+values = {"seconds": 6.0, "block": 30.0, "power": 25.0}
+mods = Array[Dictionary]([])
+text = "Your most fragile hero sleeps for {seconds}s. Nothing can touch it. It wakes with {block}% of its HP as block, full mana and +{power}% attack and magic damage."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"hibernation_seed"
+display_name = "Hibernation Seed"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

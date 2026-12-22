@@ -13,7 +13,7 @@ extends Resource
 
 enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
 enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW, LIGHT }
-enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
+enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
 
 ## Unique id. Leave empty to use the file name.
 @export var id: StringName
@@ -76,6 +76,7 @@ const DEFAULT_PRICES := {
 	Rarity.UNCOMMON: 60,
 	Rarity.RARE: 85,
 	Rarity.LEGENDARY: 120,
+	Rarity.EPIC: 100,
 }
 
 

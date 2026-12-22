@@ -10,3 +10,9 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Class: `PlayerClassData` in `data/classes`. Perk: `PerkData` in `data/perks` (`for_heroes`, `for_items` = skills, `for_spells` = spell upgrades with `cast_effects`). Combo: `SkillComboData` in `data/combos`.
 - Locked card: untick `unlocked_by_default`, set `unlock_cost_gems`.
 - Hit-count passive skill: `every_n_attacks` (N-th attack; 11 = "after every 10, the next one") with `nth_attack_damage` (x level) and/or `nth_attack_stun` + `_per_level` seconds. Examples: `fire_attack`, `concussion`.
+
+## Relics
+- `data/relics/` = 22 older relics (mostly for You), `data/relics/set/` = the 100 of the Nature + Mech set (`RuleRelicEffect`, see
+  `scripts/battle/CLAUDE.md`). Icons in `art/relics/` and `art/relics/set/` (64x64, no border: the game draws the rarity border).
+- Tune a relic by changing `values` only; the text follows. Budgets: Common +15/-8, Rare +22/-10, Epic +30/-15, Legendary +45/-20.
+- Measure with `tests/balance/` (see its README).

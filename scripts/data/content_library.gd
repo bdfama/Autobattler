@@ -33,6 +33,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 		if unit.hero_class != null:
 			unit.use_class()
 	BattleSim.combos.assign(combos.values())
+	BattleSim.relic_pool.assign(relics.values())
 	var rules_path := root.path_join("rules.tres")
 	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()
 	UnitData.attack_tempo = rules.attack_tempo

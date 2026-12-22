@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/tidal_heart.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"tidal_heart"
+values = {"heal": 35.0, "resist": 20.0, "cost_water": 20.0}
+mods = Array[Dictionary]([{"who": "all", "when": "late", "stat": "res:1", "value": "resist"}, {"who": "all", "when": "opening", "stat": "dealt:1", "value": "-cost_water"}])
+text = "Water skills also heal your weakest hero for {heal}% of their power. After 10s: +{resist}% Water resist. First 10s: -{cost_water}% Water damage."
+growth = 0
+max_stacks = 0
+needs = "element:1"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"tidal_heart"
+display_name = "Tidal Heart"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

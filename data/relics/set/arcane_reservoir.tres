@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/arcane_reservoir.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &""
+values = {"magic": 20.0, "mana": 15.0, "cost_attack": 20.0}
+mods = Array[Dictionary]([{"who": "class:3", "when": "always", "stat": "mag", "value": "magic"}, {"who": "class:3", "when": "always", "stat": "smana", "value": "mana"}, {"who": "class:3", "when": "always", "stat": "atk", "value": "-cost_attack"}])
+text = "Mages: +{magic}% magic damage and +{mana} starting mana, but -{cost_attack}% attack."
+growth = 0
+max_stacks = 0
+needs = "class:3"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"arcane_reservoir"
+display_name = "Arcane Reservoir"
+art = ExtResource("art")
+rarity = 0
+effects = Array[ExtResource("1")]([SubResource("rule")])

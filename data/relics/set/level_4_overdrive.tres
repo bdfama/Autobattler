@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/level_4_overdrive.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"extra_skill"
+values = {"cost_mana": 10.0, "cost_hp": 10.0}
+mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "smana", "value": "-cost_mana"}, {"who": "heroes", "when": "always", "stat": "hp", "value": "-cost_hp"}])
+text = "Heroes of level 3 and up use a fourth skill. Heroes start with {cost_mana} less mana and have -{cost_hp}% HP."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"level_4_overdrive"
+display_name = "Level-4 Overdrive"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

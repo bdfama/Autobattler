@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/living_chassis.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"living_chassis"
+values = {"regen": 0.5, "cost_taken": 5.0}
+mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "regen", "value": "regen"}, {"who": "heroes", "when": "always", "stat": "taken", "value": "cost_taken"}])
+text = "Every hero counts as both Nature and Mech for relics and heals {regen}% of max HP per second. Heroes take +{cost_taken}% damage."
+growth = 0
+max_stacks = 0
+needs = "type:1|type:2"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"living_chassis"
+display_name = "Living Chassis"
+art = ExtResource("art")
+rarity = 4
+effects = Array[ExtResource("1")]([SubResource("rule")])

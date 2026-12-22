@@ -29,6 +29,7 @@ mana_regen_growth = 0.3
 hp_regen_growth = 0.15
 resist_growth = 3
 skill_mana = 60
+timing = 2
 scaling = 4
 power_factor = 0.66
 attack_reach = 4

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/mirror_grid_protocol.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"mirror_grid"
+values = {"range": 4.0, "crit": 15.0, "cost_taken": 25.0}
+mods = Array[Dictionary]([{"who": "front", "when": "always", "stat": "crit", "value": "crit"}, {"who": "back", "when": "opening", "stat": "taken", "value": "cost_taken"}])
+text = "Front heroes attack from {range} cells away with +{crit}% crit chance. Enemies go for your back rows first, which take +{cost_taken}% damage in the first 10s."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = false
+
+[resource]
+script = ExtResource("3")
+id = &"mirror_grid_protocol"
+display_name = "Mirror Grid Protocol"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

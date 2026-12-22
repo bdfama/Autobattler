@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/scrap_reclaimer.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"scrap"
+values = {"share": 50.0, "cost_healed": 30.0}
+mods = Array[Dictionary]([])
+text = "A falling Mech hero gives the other Mechs {share}% of its resists and mana. Your Nature heroes are healed {cost_healed}% less for 3s."
+growth = 0
+max_stacks = 0
+needs = "type:2"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"scrap_reclaimer"
+display_name = "Scrap Reclaimer"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/debt_collector.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"debt"
+values = {"mana": 30.0, "cost_mana": 50.0, "cost_seconds": 8.0}
+mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "smana", "value": "mana"}])
+text = "Heroes start with +{mana} mana. After its first skill a hero has -{cost_mana}% mana regen for {cost_seconds}s."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"debt_collector"
+display_name = "Debt Collector"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/static_overgrowth.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"overgrowth_static"
+values = {"damage": 8.0, "root": 2.0, "cost_taken": 5.0}
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "taken", "value": "cost_taken"}])
+text = "Dawn Bloom (Light + Nature) also strikes with lightning and Roots for {root}s. Your side takes +{cost_taken}% damage."
+growth = 0
+max_stacks = 0
+needs = "element:5|element:2"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"static_overgrowth"
+display_name = "Static Overgrowth"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

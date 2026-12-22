@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/predators_contract.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"predator"
+values = {"dealt": 35.0, "mana": 50.0, "cost_regen": 50.0}
+mods = Array[Dictionary]([{"who": "class:4", "when": "opening", "stat": "dealt", "value": "dealt"}, {"who": "class:4", "when": "always", "stat": "regenp", "value": "-cost_regen"}])
+text = "Assassins deal +{dealt}% damage in the first 10s, and a kill fills {mana}% of their mana. -{cost_regen}% HP regen."
+growth = 0
+max_stacks = 0
+needs = "class:4"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"predators_contract"
+display_name = "Predator's Contract"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

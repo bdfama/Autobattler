@@ -99,11 +99,27 @@ var mana_pool: float = 0.0
 var regen_pool: float = 0.0
 ## Timed stat changes: [{"stat": HeroSkill.Buff, "amount": int, "until": int (tick)}]
 var buffs: Array[Dictionary] = []
+## A merged hero and the element of its other half.
+var merged: bool = false
+var part_element: int = 0
+## Kept by RelicRules: percentages and points per stat, what of it is already in the fields
+## above, and loose facts about this unit ("wake": tick until which nothing can touch it).
+var bonus: Dictionary = {}
+var bonus_applied: Dictionary = {}
+var flags: Dictionary = {}
 var attacks_made: int = 0 ## Basic attacks this fight.
 var was_below_half: bool = false ## "First time below half HP" relics are used up.
 var attack_cooldown: int = 0
 var move_cooldown: int = 0
 var target: BattleUnit
+
+
+func is_merged() -> bool:
+	return merged
+
+
+func bonus_of(stat: String) -> float:
+	return bonus.get(stat, 0.0)
 
 
 func is_alive() -> bool:

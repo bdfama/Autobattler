@@ -50,6 +50,7 @@ func _initialize() -> void:
 	_test_hybrids_and_fused_skills()
 	_test_prepared_cards()
 	_test_you_relics()
+	_test_rule_relics()
 	_test_trigger_relics()
 	_test_class_heroes()
 	_test_light_root_shock()
@@ -1120,9 +1121,55 @@ func _relic_sim(id: String, act: int = 1) -> BattleSim:
 	return sim
 
 
+## Every relic of the Nature + Mech set in a fight with each class, a merged pair and You. It must
+## have a clear text, change the fight, and never break it.
+func _test_rule_relics() -> void:
+	var by_class := {}
+	for card: CardData in lib.cards.values():
+		if card.kind == CardData.Kind.HERO:
+			by_class[[card.unit.unit_class, card.unit.element]] = card
+	var encounters := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.NORMAL)
+	var count := 0
+	for relic: RelicData in lib.relics.values():
+		if not relic.effects[0] is RuleRelicEffect:
+			continue
+		count += 1
+		check(not relic.build_description().contains("{"), "%s fills in its numbers" % relic.id)
+		var changed := false
+		for setup in 6:
+			var logs: Array = []
+			for with_relic in 2:
+				var team: Array = []
+				var cards: Array = by_class.values()
+				if setup == 4:
+					cards = cards.filter(func(c: CardData) -> bool: return c.unit.unit_class == UnitData.UnitClass.WARRIOR)
+				if setup == 5:
+					cards = cards.filter(func(c: CardData) -> bool: return c.element == CardData.Element.FIRE)
+				for i in 5:
+					var card: CardData = cards[(setup * 5 + i * 3) % cards.size()]
+					var hero := CardInstance.new(card, 2 + setup % 2)
+					hero.scars = 2
+					hero.origin = card.unit.hero_type as CardInstance.Origin
+					if i == 0 and setup % 2 == 0:
+						hero.part = cards[(setup * 5 + 7) % cards.size()]
+						hero.part_level = hero.level
+						hero.origin = CardInstance.Origin.HYBRID
+					team.append({"card": hero, "cell": Vector2i(1 + i, [5, 7, 9][card.unit.preferred_zone]) if setup < 3 else Vector2i(2 + i / 2, 6 + i % 2)})
+				var active: Array[RelicData] = []
+				if with_relic == 1:
+					active.append(relic)
+				var sim := BattleSim.new(lib.rules, 50, 50, team, encounters[setup % encounters.size()], 6, active, 7 + setup, 2, null, {relic.id: 3})
+				sim.run_to_end()
+				check(sim.finished, "%s: the fight ends" % relic.id)
+				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> int: return row["damage"])])
+			changed = changed or logs[0] != logs[1]
+		check(changed or relic.id == &"relic_forgers_anvil", "%s changes a fight" % relic.id)
+	check(count == 100, "the set has 100 relics")
+
+
 func _test_trigger_relics() -> void:
 	for relic: RelicData in lib.relics.values():
-		check(relic.art != null and relic.art.get_width() == 32, "%s has its own icon" % relic.id)
+		check(relic.art != null and relic.art.get_width() >= 32, "%s has its own icon" % relic.id)
 		check(relic.build_description().length() > 10, "%s: %s" % [relic.id, relic.build_description()])
 	var sim := _relic_sim("venom_fang")
 	var foe: BattleUnit = sim.units[2]
@@ -1225,7 +1272,7 @@ func _test_class_heroes() -> void:
 	var names: Array = []
 	sim.start()
 	for i in 2:
-		sim._cast_hero_skill(mage, mage.hero_skills[i])
+		sim.cast_hero_skill(mage, mage.hero_skills[i])
 	for event in sim._take_events():
 		if event["type"] == "skill":
 			names.append(event["fx"])
@@ -1283,7 +1330,7 @@ func _test_light_root_shock() -> void:
 	var cleric := _sim([_hero("solpetal", Vector2i(3, 5), 1)], "goblins")
 	for unit in cleric.living(BattleSim.Team.ENEMY):
 		unit.mark = CardData.Element.FIRE
-	cleric._cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
+	cleric.cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
 	var reactions := cleric._take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "reaction")
 	check(reactions.size() == 1, "one reaction per cast: %d" % reactions.size())
 

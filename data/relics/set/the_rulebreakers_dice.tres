@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/the_rulebreakers_dice.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"dice"
+values = {"count": 2.0, "taken": 10.0}
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "taken", "value": "taken"}])
+text = "Every fight two random relics you don't have work for you, without their drawbacks. Your side takes +{taken}% damage."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = false
+
+[resource]
+script = ExtResource("3")
+id = &"the_rulebreakers_dice"
+display_name = "The Rulebreaker's Dice"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

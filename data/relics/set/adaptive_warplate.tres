@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/adaptive_warplate.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &""
+values = {"armor": 3.0, "cost_speed": 12.0}
+mods = Array[Dictionary]([{"who": "class:1", "when": "grow", "stat": "arm", "value": "armor"}, {"who": "class:1", "when": "always", "stat": "speed", "value": "-cost_speed"}])
+text = "Sentinels gain +{armor}% damage resist for every fight you win. They have -{cost_speed}% attack speed."
+growth = 1
+max_stacks = 8
+needs = "class:1"
+on_dice = false
+
+[resource]
+script = ExtResource("3")
+id = &"adaptive_warplate"
+display_name = "Adaptive Warplate"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

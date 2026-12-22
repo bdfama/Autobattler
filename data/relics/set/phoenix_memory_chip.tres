@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/phoenix_memory_chip.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"phoenix_chip"
+values = {"hp": 40.0, "speed": 30.0, "cost_drain": 5.0}
+mods = Array[Dictionary]([])
+text = "The first hero to fall returns after 3s with {hp}% HP, +{speed}% attack speed and immunity to debuffs. It loses {cost_drain}% of max HP per second."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"phoenix_memory_chip"
+display_name = "Phoenix Memory Chip"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

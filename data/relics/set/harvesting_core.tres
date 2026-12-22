@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/harvesting_core.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &""
+values = {"steal": 1.5, "late": 6.0, "cost_healed": 25.0}
+mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "steal", "value": "steal"}, {"who": "all", "when": "late", "stat": "steal", "value": "late"}, {"who": "all", "when": "always", "stat": "healed", "value": "-cost_healed"}])
+text = "+{steal}% lifesteal for every fight you win, and +{late}% after 10s. Other healing is {cost_healed}% lower."
+growth = 1
+max_stacks = 10
+needs = ""
+on_dice = false
+
+[resource]
+script = ExtResource("3")
+id = &"harvesting_core"
+display_name = "Harvesting Core"
+art = ExtResource("art")
+rarity = 4
+effects = Array[ExtResource("1")]([SubResource("rule")])

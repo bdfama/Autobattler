@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/monochrome_engine.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"monochrome"
+values = {"stats": 15.0, "resist": 10.0, "cost_no_react": 1.0}
+mods = Array[Dictionary]([{"who": "mono", "when": "always", "stat": "hp", "value": "stats"}, {"who": "mono", "when": "always", "stat": "atk", "value": "stats"}, {"who": "mono", "when": "always", "stat": "mag", "value": "stats"}, {"who": "mono", "when": "always", "stat": "res", "value": "resist"}])
+text = "If all your heroes share one element: +{stats}% HP, attack and magic damage, +{resist}% elemental resist, and they are never weak against an element. They set off no reactions."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"monochrome_engine"
+display_name = "Monochrome Engine"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])
