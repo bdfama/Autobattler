@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"stormglass"
-values = {"shadow": 40.0, "speed": 25.0, "cost_taken": 20.0}
+values = {"shadow": 40.0, "speed": 25.0, "cost_taken": 10.0}
 mods = Array[Dictionary]([{"who": "element:5", "when": "opening", "stat": "speed", "value": "speed"}, {"who": "element:5", "when": "always", "stat": "taken:4", "value": "cost_taken"}])
 text = "Light damage to Shadow enemies +{shadow}%. Light heroes: +{speed}% attack speed in the first 10s, but +{cost_taken}% Shadow damage taken."
 growth = 0

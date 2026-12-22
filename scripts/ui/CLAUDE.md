@@ -4,8 +4,11 @@
 (hero teal, player sand, item stone, spell rust, relic orange, skill 8f7ad8).
 
 - Only combat cards have a card frame. Heroes, items and skills are drawn frameless: `CardView._build_piece` (shop, rewards, lists) and `PieceIcon` (bench, bag, gear slots).
-- `TeamPanel` = bench + bag (`PieceArea`) + `HeroPanel` (stats from `RunState.preview_unit()` or the live unit, and gear slots). Click-to-hold or drag moves gear. Used in the battle screen and, through `TeamScreen`, on the map (there You is listed with the heroes).
-- You: `YouBar` under the board (HP, block, mana, popups). Click selects `RunState.you` in the HeroPanel (Lone Wolf text from `BattleSim.you_bonus()`); gear can be clicked or dragged onto it. `you` is a `CardInstance` with null `data`: check `is_you` before reading `data`.
+- `TeamPanel` = bench + bag (`PieceArea`) + `HeroPanel` (stats from `RunState.preview_unit()` or the live unit, and gear slots). Click-to-hold or drag moves gear. On the map through `TeamScreen` (You is listed with the heroes). Battle screen uses it `docked`: `HeroSummary` top left ("Details" toggles the HeroPanel), bench/bag/hand as dock tabs bottom right.
+- Board: `BoardView` fills the screen; isometric 7x10, cells 120x60, floor top corner at (730,124). All geometry in its static functions (`cell_top`, `cell_center`, `point_to_cell`); island per world in `BoardView.WORLDS` (`art/battlefields/`, floor-corner pixel each). `BattleBackdrop` draws the sky.
+- `UnitToken`: sprite at 2x, feet on the cell center, bars above the head, sorted by depth. Art in `art/units/<name>/` faces north-east (heroes) or south-west (enemies). Drops on a body go through `BoardView.drop_target`.
+- Battle layout: UI only in the corners (hero top left, You/energy/hint bottom left, dock and Start bottom right, enemy names or damage monitor and log top right). Panels over the board must be listed in `_ui_covers`.
+- You: `YouBar` bottom left (HP, block, mana, popups). Click selects `RunState.you` in the HeroPanel (Lone Wolf text from `BattleSim.you_bonus()`); gear can be clicked or dragged onto it. `you` is a `CardInstance` with null `data`: check `is_you` before reading `data`.
 - Relics: `UiKit.relic_icon`, `relic_card` (reward, shop; `BagNote` warns it goes to the bag), `UiKit.rarity_color`.
 - `RelicBar` (header): used/slots, icons "Relic_<id>" (flash on "relic" events), gold "!" when a bag relic fits; follows `RunState.changed`.
 - `RelicList` (popup): slots, relic bag, detail. Click selects, second click or button equips/unequips; a non-fitting bag relic lights up swap slots. Read-only in a fight. `map_screen` points at it at the start of a new act; `battle_screen` adjusts energy after swaps in preparation.
@@ -22,5 +25,5 @@
 - Deck builder: click a collection card to add, click a deck row or its "−" to remove; Back with unsaved changes asks first.
 - DevChat: F1 overlay, `InboxChatBackend` appends to `feedback/inbox.jsonl` with a screenshot and run context. Setting `autobattler/dev/dev_chat_enabled`; off in non-debug exports.
 - Screenshots in the cloud: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s <script>`; `-s` scripts reach autoloads via `root.get_node("/root/RunState")`.
-- `FightStatsPanel`: damage, taken, healed and kills per unit, from `BattleSim.team_stats()`; live in the battle screen, and behind "Fight stats" on the reward screen (`RunState.last_fight_stats`).
+- `FightStatsPanel`: damage, taken, healed and kills per unit, from `BattleSim.team_stats()`; compact (name, stacked bar per damage type, number) in the battle screen, full behind "Fight stats" on the reward screen (`RunState.last_fight_stats`).
 - Music: `MusicPlayer` autoload picks `audio/music/<track>.ogg` per screen, world and fight kind (`track_for`); `MusicButton` or M toggles `SaveManager.music_on`.

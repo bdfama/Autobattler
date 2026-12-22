@@ -75,7 +75,7 @@ var stun_immune_ticks: int = 0 ## After a stun, so a unit is never locked for go
 var is_boss: bool = false ## Takes half stun duration.
 ## Fight totals. damage/taken = HP + block removed (no overkill; damage and kills count
 ## the other team only), blocked = part of taken absorbed by block, shield = block given.
-var stats: Dictionary = {"damage": 0, "taken": 0, "healing": 0, "blocked": 0, "shield": 0, "kills": 0}
+var stats: Dictionary = {"damage": 0, "taken": 0, "healing": 0, "blocked": 0, "shield": 0, "kills": 0, "by_type": {}}
 ## Status -> id of the unit that applied it last (ids, so units hold no reference cycles).
 var status_sources: Dictionary = {}
 

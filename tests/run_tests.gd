@@ -37,6 +37,8 @@ func _initialize() -> void:
 	_test_combat_stats()
 	_test_deterministic()
 	_test_fight_stats()
+	_test_board_geometry()
+	_test_damage_bar()
 	_test_hit_count_passives()
 	_test_you_and_gem_lock()
 	_test_origins_and_merging()
@@ -51,6 +53,7 @@ func _initialize() -> void:
 	_test_prepared_cards()
 	_test_you_relics()
 	_test_rule_relics()
+	_test_relic_balance_rules()
 	_test_trigger_relics()
 	_test_relic_slots()
 	_test_relic_growth()
@@ -681,6 +684,11 @@ func _test_fight_stats() -> void:
 		for i in rows.size():
 			total += rows[i]["damage"]
 			kills += rows[i]["kills"]
+			var typed := 0
+			for type: StringName in rows[i]["by_type"]:
+				check(BattleSim.DAMAGE_TYPES.has(type), "%s: known damage type %s" % [id, type])
+				typed += rows[i]["by_type"][type]
+			check(typed == rows[i]["damage"], "%s: damage per type adds up" % id)
 			check(i == 0 or rows[i - 1]["damage"] >= rows[i]["damage"], "%s: stats sorted by damage" % id)
 		var dead := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and not u.is_alive()).size()
 		check(total == lost and total > 0, "%s: damage stats %d match enemy losses %d" % [id, total, lost])
@@ -693,6 +701,7 @@ func _test_fight_stats() -> void:
 	slime.hp = 2
 	sim.play_spell(CardInstance.new(card("fireball")))
 	check(sim.commander.stats["damage"] > 0, "spell damage goes to You")
+	check(sim.commander.stats["by_type"].get(&"fire", 0) == sim.commander.stats["damage"], "Fireball counts as fire damage")
 	var burner := sim.units[0]
 	var other := sim.units[2]
 	other.hp = 3
@@ -701,6 +710,33 @@ func _test_fight_stats() -> void:
 	sim._caster = null
 	sim._tick_statuses(other)
 	check(burner.stats["damage"] == 3 and burner.stats["kills"] == 1, "burn credits its applier without overkill")
+
+
+func _test_board_geometry() -> void:
+	var view: GDScript = load("res://scripts/ui/board_view.gd")
+	var none := Vector2i(-1, -1)
+	for y in BattleSim.BOARD_HEIGHT:
+		for x in BattleSim.BOARD_WIDTH:
+			var center: Vector2 = view.cell_center(Vector2i(x, y))
+			for offset: Vector2 in [Vector2.ZERO, Vector2(55, 0), Vector2(-55, 0), Vector2(0, 27), Vector2(0, -27)]:
+				check(view.point_to_cell(center + offset) == Vector2i(x, y), "point %s of cell %d,%d maps back" % [offset, x, y])
+	# The floor corners are top (730,124), right (1150,334), bottom (550,634), left (130,424).
+	check(view.cell_top(Vector2i(7, 0)) == Vector2(1150, 334) and view.cell_top(Vector2i(7, 10)) == Vector2(550, 634)
+		and view.cell_top(Vector2i(0, 10)) == Vector2(130, 424), "floor corners")
+	for point: Vector2 in [Vector2(730, 120), Vector2(1156, 334), Vector2(550, 640), Vector2(124, 424),
+			Vector2(200, 200), Vector2(1100, 600), Vector2.ZERO]:
+		check(view.point_to_cell(point) == none, "%s is outside the floor" % point)
+
+
+func _test_damage_bar() -> void:
+	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
+	var parts: Array = panel.segments({&"poison": 3, &"fire": 5, &"physical": 7, &"water": 0})
+	check(parts == [{"type": &"physical", "value": 7}, {"type": &"fire", "value": 5}, {"type": &"poison", "value": 3}],
+		"stacked bar segments follow the damage type order: %s" % [parts])
+	var colors := {}
+	for type: StringName in BattleSim.DAMAGE_TYPES:
+		colors[panel.type_color(type)] = true
+	check(colors.size() == BattleSim.DAMAGE_TYPES.size(), "every damage type has its own color")
 
 
 func _test_hit_count_passives() -> void:
@@ -1024,13 +1060,15 @@ func _test_reactions() -> void:
 func _test_you_fights() -> void:
 	var plain := _solo(null)
 	check(plain.commander.max_hp == 50 and plain.commander.magic_power == 0, "no You: nothing changes")
+	var hp_factor: float = 1.0 + 4 * lib.rules.lone_wolf_hp
+	var magic: int = 4 * lib.rules.lone_wolf_magic
 	var bare := _solo(_you([]))
-	check(bare.commander.max_hp == 100 and bare.commander.magic_power == 152 and bare.commander.attack == 0,
+	check(bare.commander.max_hp == int(round(50 * hp_factor)) and bare.commander.magic_power == magic and bare.commander.attack == 0,
 		"lone wolf without gear: HP and magic only")
-	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 100, "magic": 152}, "bonus: %s" % bare.you_bonus())
+	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": int(round(400 * lib.rules.lone_wolf_hp)), "magic": magic}, "bonus: %s" % bare.you_bonus())
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
-	check(you.max_hp == 120 and you.hp == 72, "bonus HP keeps the same health fraction: %d/%d" % [you.hp, you.max_hp])
+	check(you.max_hp == int(round(60 * hp_factor)) and you.hp == floori(you.max_hp * 0.6), "bonus HP keeps the same health fraction: %d/%d" % [you.hp, you.max_hp])
 	check(you.attack == int(round((lib.rules.you_attack + 2) * (1.0 + 4 * lib.rules.lone_wolf_attack))), "you attack %d" % you.attack)
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
@@ -1046,7 +1084,7 @@ func _test_you_fights() -> void:
 	check(seen.has("attack") and seen.has("mana") and seen.has("skill"), "you attack and cast: %s" % [seen.keys()])
 	var end := _solo(_you([]), [], 50)
 	end.start()
-	end.commander.hp = 51
+	end.commander.hp = end.commander.max_hp / 2 + 1
 	for u in end.units:
 		u.hp = 0
 	end._check_end()
@@ -1114,8 +1152,10 @@ func _test_you_relics() -> void:
 	check(lib.relics[&"spare_belt"].effects[0].you_slots() == 1, "spare belt")
 	var sim := _solo(null, relic.call("blood_pact"), 20)
 	_clear_defenses(sim.units[0])
-	sim.deal_damage(sim.commander, sim.units[0], 20)
-	check(sim.commander.hp == 22, "blood pact heals 10%%: %d" % sim.commander.hp)
+	sim.units[0].hp = 1000
+	sim.deal_damage(sim.commander, sim.units[0], 100)
+	var healed: int = relic.call("blood_pact")[0].effects[0].you_lifesteal_percent()
+	check(sim.commander.hp == 20 + healed, "blood pact heals its share: %d" % sim.commander.hp)
 
 
 func _relic_sim(id: String, act: int = 1) -> BattleSim:
@@ -1177,6 +1217,29 @@ func _test_rule_relics() -> void:
 	check(count == 100, "the set has 100 relics")
 
 
+## Rules that balance some relics: a third of the lifesteal for You, power for the forced merge, block
+## at the start, and swapped stats that never get worse.
+func _test_relic_balance_rules() -> void:
+	var list: Array[RelicData] = [_relic("leeching_edge")]
+	var sim := _solo(_you([_plain_gear(2, 0)]), list, 20)
+	sim.commander.hp = 20
+	sim.units[0].hp = 100000
+	_clear_defenses(sim.units[0])
+	sim.deal_damage(sim.commander, sim.units[0], 300)
+	var values: Dictionary = _relic("leeching_edge").effects[0].values
+	var full: float = 300 * values["steal"] / 100.0
+	check(sim.commander.hp > 20 and sim.commander.hp - 20 < full * 0.5, "You get a third of the lifesteal: %d" % (sim.commander.hp - 20))
+	var plain := _relic_sim("leeching_edge")
+	var fused := _relic_sim("forced_fusion_core")
+	check(fused.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER).size() <= 2, "forced fusion fields no extra hero")
+	var swapped := _relic_sim("muscle_brain_swap")
+	for i in 2:
+		check(swapped.units[i].attack >= plain.units[i].attack, "the swap never lowers attack")
+	var shielded := _relic_sim("shield_to_sword_capacitor")
+	shielded.start()
+	check(shielded.units[0].block > 0, "Shield-to-Sword starts with block")
+
+
 func _test_trigger_relics() -> void:
 	for relic: RelicData in lib.relics.values():
 		check(relic.art != null and relic.art.get_width() >= 32, "%s has its own icon" % relic.id)
@@ -1219,7 +1282,8 @@ func _test_trigger_relics() -> void:
 		sim.step()
 	check(sim.units[0].block == 0, "no shield yet")
 	sim.step()
-	check(sim.units[0].block == 25 and sim.units[1].block == 25 and sim.commander.block == 25 and sim.units[2].block == 0,
+	var shield: int = _relic("aegis_clock").effects[0].effects[0].amount
+	check(shield > 0 and sim.units[0].block == shield and sim.units[1].block == shield and sim.commander.block == shield and sim.units[2].block == 0,
 		"after 5 seconds your side gets a shield")
 	sim = _relic_sim("thorn_crown")
 	sim.start()
@@ -1234,7 +1298,7 @@ func _test_trigger_relics() -> void:
 	hero = sim.units[0]
 	sim.lose_hp(hero, hero.max_hp / 2 + 1, "test")
 	sim.lose_hp(hero, 1, "test")
-	check(hero.block == 30, "iron heart gives block once: %d" % hero.block)
+	check(hero.block == 18, "iron heart gives block once: %d" % hero.block)
 	sim = _relic_sim("powder_keg")
 	var chained: int = sim.units[3].hp
 	sim.deal_damage(sim.commander, sim.units[2], 9999)

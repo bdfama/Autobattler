@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"hourglass"
-values = {"power": 70.0, "cost_mana": 20.0}
+values = {"power": 120.0, "cost_mana": 5.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "mregen", "value": "-cost_mana"}])
 text = "The first skill of every hero repeats after 2s at {power}% power. Heroes have -{cost_mana}% mana regen."
 growth = 0

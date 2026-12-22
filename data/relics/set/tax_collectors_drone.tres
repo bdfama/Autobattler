@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"speed": 4.0, "gold": 15.0, "fast": 10.0, "slow": 20.0}
+values = {"speed": 4.0, "gold": 15.0, "fast": 12.0, "slow": 25.0}
 mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "speed", "value": "speed"}])
 text = "Win within {fast}s: +{gold} gold and +{speed}% attack speed. A win slower than {slow}s loses one stack."
 growth = 5

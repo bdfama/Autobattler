@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"eclipse_battery"
-values = {"shadow": 25.0, "react": 40.0, "cost_taken": 12.0}
+values = {"shadow": 40.0, "react": 60.0, "cost_taken": 5.0}
 mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "dealt:4", "value": "shadow"}, {"who": "all", "when": "always", "stat": "taken", "value": "cost_taken"}])
 text = "First 10s: +{shadow}% Shadow damage. Reactions with Shadow are {react}% stronger. Your side takes +{cost_taken}% damage."
 growth = 0

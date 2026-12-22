@@ -15,6 +15,7 @@ extends RefCounted
 const NEVER := 1 << 30
 const MAX_SPEED := 60.0
 const MAX_STEAL := 30.0
+const YOU_STEAL := 1.0 / 3.0 ## You deal so much alone that full lifesteal can't be beaten.
 const MAX_REDUCTION := -50.0
 const FIELDS: Array[String] = ["atk", "mag", "arm", "mr", "crit"]
 const DEBUFFS: Array[int] = [BattleUnit.Status.BURN, BattleUnit.Status.POISON, BattleUnit.Status.WEAK,
@@ -29,6 +30,7 @@ var _echoes: Array[Dictionary] = []
 var _once: Dictionary = {}
 var _was_opening: bool = true
 var _deaths: int = 0
+var _fused_hero: CardInstance ## The hero that Forced Fusion made.
 var _busy: bool = false ## A rule is dealing damage: it sets off no other rules.
 
 
@@ -131,6 +133,7 @@ func fuse(heroes: Array) -> Array:
 		keep = mech
 		other = nature
 	var hero: CardInstance = keep["card"]
+	_fused_hero = hero
 	var fused := CardInstance.new(hero.data, hero.level)
 	fused.origin = CardInstance.Origin.HYBRID
 	fused.items = hero.items
@@ -194,11 +197,15 @@ func setup(sim: BattleSim) -> void:
 
 
 func _setup_hero(_sim: BattleSim, unit: BattleUnit) -> void:
+	if _fused_hero != null and unit.card == _fused_hero:
+		for stat: String in ["hp", "atk", "mag"]:
+			_timed.append({"unit": unit, "stat": stat, "amount": val(&"forced_fusion", "power"), "until": NEVER})
 	if has(&"stat_swap"):
 		var bonus := 1.0 + val(&"stat_swap", "bonus") / 100.0
 		var attack := unit.attack
-		unit.attack = maxi(int(round(unit.magic_power * 0.35 * bonus)), 2)
-		unit.magic_power = int(round(attack * 3.0 * bonus))
+		var keep := val(&"stat_swap", "keep") / 100.0
+		unit.attack = maxi(int(round(maxf(unit.magic_power * 0.35 * bonus, attack * keep))), 2)
+		unit.magic_power = int(round(maxf(attack * 3.0 * bonus, unit.magic_power * keep)))
 		var armor := unit.armor
 		unit.armor = unit.magic_resist
 		unit.magic_resist = armor
@@ -423,6 +430,9 @@ func on_start(sim: BattleSim) -> void:
 			sim.gain_block(unit, amount)
 			unit.flags["glass"] = amount
 		_flash(sim, &"glass_shield")
+	if has(&"shield_sword"):
+		for unit in team:
+			sim.gain_block(unit, int(unit.max_hp * val(&"shield_sword", "start") / 100.0))
 	if has(&"hibernation") and team.size() > 1:
 		var sleeper := team[0]
 		for unit in team:
@@ -529,7 +539,8 @@ func _on_second(sim: BattleSim, second: int, opening: bool) -> void:
 	if has(&"overtime_panic") and not opening and second % 5 == 0:
 		for unit in sim.units:
 			if unit.is_alive():
-				add_timed(sim, unit, "taken", val(&"overtime_panic", "taken"), -1.0)
+				var key := "taken" if unit.team == BattleSim.Team.ENEMY else "cost_taken"
+				add_timed(sim, unit, "taken", val(&"overtime_panic", key), -1.0)
 				add_timed(sim, unit, "healed", -val(&"overtime_panic", "healed"), -1.0)
 		_flash(sim, &"overtime_panic")
 	if has(&"drone") and second % int(val(&"drone", "every")) == 0:
@@ -611,7 +622,7 @@ func save(sim: BattleSim, unit: BattleUnit) -> bool:
 		unit.hp = 1
 		return true
 	if has(&"stasis_pod") and unit.data.unit_class in [UnitData.UnitClass.MAGE, UnitData.UnitClass.CLERIC] \
-			and _ready_for(sim, "pod" + unit.id, -1.0):
+			and _ready_for(sim, "pod", -1.0):
 		unit.hp = 1
 		unit.flags["pod"] = true
 		_encase(sim, unit, val(&"stasis_pod", "seconds"))
@@ -704,7 +715,7 @@ func absorb(sim: BattleSim, target: BattleUnit, total: int) -> int:
 		var strong := sim.find_unit(String(_once["strong"]))
 		if strong != null and strong.is_alive() and total > 1:
 			var moved := int(total * val(&"tether", "share") / 100.0)
-			sim.lose_hp(strong, moved, "Link")
+			sim.lose_hp(strong, maxi(moved / 2, 1), "Link")
 			return total - moved
 	return total
 
@@ -726,6 +737,8 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 		var steal := minf(source.bonus_of("steal"), MAX_STEAL)
 		if has(&"umbral_mercy") and element == CardData.Element.SHADOW:
 			steal += val(&"umbral_mercy", "heal")
+		if source.is_commander:
+			steal *= YOU_STEAL
 		_leech(sim, source, removed * steal / 100.0)
 		if has(&"mana_vampire") and basic and source.max_mana > 0:
 			var drained := mini(target.mana, int(val(&"mana_vampire", "drain")))
@@ -837,6 +850,9 @@ func _enemy_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 			sim.add_mana(hero, int(val(&"first_blood", "mana")))
 		_flash(sim, &"first_blood")
 	if has(&"adrenaline") and is_opening(sim):
+		if not _once.has("opening_kill"):
+			for hero in _heroes(sim):
+				add_timed(sim, hero, "speed", val(&"adrenaline", "speed"), -1.0)
 		_once["opening_kill"] = NEVER
 		var limit := (BattleSim.OPENING_SECONDS + int(val(&"adrenaline", "max"))) * BattleSim.TICKS_PER_SECOND
 		opening_end = mini(opening_end + int(val(&"adrenaline", "seconds") * BattleSim.TICKS_PER_SECOND), limit)
@@ -1072,10 +1088,10 @@ func target_score(unit: BattleUnit, distance: int) -> int:
 	return distance
 
 
-## Anchor Vine: a melee enemy at your back row is pulled to a front hero, once per enemy.
+## Anchor Vine: a melee enemy at your middle or back rows is pulled to a front hero, once per enemy.
 func intercept(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> bool:
 	if not has(&"anchor_vine") or unit.team != BattleSim.Team.ENEMY or unit.attack_range > 1 or foe.is_commander \
-			or foe.flags.get("zone", -1) != UnitData.Zone.BACK:
+			or foe.flags.get("zone", -1) == UnitData.Zone.FRONT:
 		return false
 	var guard: BattleUnit = null
 	for hero in _heroes(sim):

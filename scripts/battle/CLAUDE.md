@@ -18,7 +18,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Wounds: heroes start with `CardInstance.wound` (fraction of HP missing), applied after relics.
 - Player HP: with no heroes left enemies hit the player (`player_damage_factor`); overtime after `overtime_seconds`.
 - Effects (`scripts/data/effects/`): Damage, Block, Heal, ApplyStatus, DrawCards, GainEnergy, AddCurseCard. `per_level` is the bonus per level.
-- Fight stats: `BattleUnit.stats` and `team_stats(team)` (sorted by damage; player side includes "You"). damage/taken = HP + block removed, no overkill. Credit follows `status_sources` (latest applier) and `_caster` (set around every `Effect.apply`; a new call site must set it). Uncredited damage to enemies goes to "You".
+- Fight stats: `BattleUnit.stats` and `team_stats(team)` (sorted by damage; player side includes "You"). damage/taken = HP + block removed, no overkill. Credit follows `status_sources` (latest applier) and `_caster` (set around every `Effect.apply`; a new call site must set it). Uncredited damage to enemies goes to "You". `by_type` splits damage over `DAMAGE_TYPES`: attacks are physical, magic goes by element, Burn is fire.
 - Element wheel (`element_factor`): Fire > Nature > Water > Fire (`element_strong`/`element_weak`), Shadow vs any other element `shadow_factor`; Light vs Shadow `element_strong`, else 1; neutral or same = 1. Damage events carry `effect` 1/0/-1.
 - Reactions: player-side elemental damage sets `BattleUnit.mark` (`CardData.Element`, 0 = none; event `mark`). Another element consumes it: that combo's effects at `reaction_power`, source level, focused on the enemy (event `reaction`). Reaction damage never marks; `reaction_cooldown` per enemy.
 - You: last constructor argument `you`. Null = no You rules. Gear makes You attack, gain mana and cast (id "player"). Lone Wolf HP/magic apply with or without gear, attack only with gear (`you_bonus()`). `commander.hp/max_hp` are fight scale; `battle_end.player_hp` is run scale.
@@ -36,3 +36,4 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
   such relic is active, so always check. Stat changes land in `BattleUnit.bonus`, refreshed every second.
 - `flags["wake"]` = asleep/sealed: untouchable and passive. `relic_damage` never marks. `add_mana` never casts.
 - The opening is the first `OPENING_SECONDS` (10). Rush classes get `rules.timing_bonus` skill power in it, Stall classes after it.
+- You get a third (`YOU_STEAL`) of lifesteal from these relics: alone you deal so much damage that full lifesteal decides a run.

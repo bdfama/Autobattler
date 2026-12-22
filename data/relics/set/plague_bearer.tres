@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"plague_bearer"
-values = {"cost_dealt": 10.0}
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "dealt", "value": "-cost_dealt"}])
-text = "Burn and Poison of an enemy that dies jump to the nearest enemy. Direct damage is {cost_dealt}% lower."
+values = {"cost_dealt": 2.0, "status": 50.0}
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "dealt", "value": "-cost_dealt"}, {"who": "all", "when": "always", "stat": "status:0", "value": "status"}, {"who": "all", "when": "always", "stat": "status:1", "value": "status"}])
+text = "Burn and Poison of an enemy that dies jump to the nearest enemy. Your side applies +{status}% Burn and Poison. Direct damage is {cost_dealt}% lower."
 growth = 0
 max_stacks = 0
 needs = ""

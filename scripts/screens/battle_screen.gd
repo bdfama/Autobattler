@@ -5,7 +5,14 @@ extends Control
 ## Fight: the BattleSim advances 10 ticks per second; click cards to cast them.
 ## Clicking a hero on the board shows its stats and gear at any time.
 
-const STATS_WIDTH := 430.0
+## Right hand column: damage monitor and log.
+const MONITOR_AT := Vector2(968, 88)
+const MONITOR_WIDTH := 300.0
+## The hand may reach a bit left of the dock, so every card keeps its cost in view.
+const HAND_AT := Vector2(592, 606)
+const HAND_WIDTH := 676.0
+## How far a hovered card rises out of the dock.
+const CARD_RISE := 104.0
 
 enum Phase { PREP, FIGHT, DONE }
 
@@ -33,6 +40,9 @@ var _hint: Label
 var _log: RichTextLabel
 ## Damage, tanking and healing per unit, live during the fight.
 var _stats: FightStatsPanel
+var _monitor_buttons: HBoxContainer
+## Enemy names, shown in preparation.
+var _foes: Label
 var _start_button: Button
 var _speed_row: HBoxContainer
 var _accumulator: float = 0.0
@@ -79,39 +89,112 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
-	_header = UiKit.run_header(self)
 	_board = BoardView.new()
-	_board.position = Vector2(70, 50)
+	_board.act = RunState.act
+	var sky := BattleBackdrop.new()
+	sky.horizon = BoardView.world_for(RunState.act)["sky"]
+	add_child(sky)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)
 	add_child(_board)
 
-	_you_bar = YouBar.new().setup(Vector2(BoardView.CELL * BattleSim.BOARD_WIDTH, 52))
-	_you_bar.position = Vector2(69, 612)
+	# The island runs under the header.
+	var strip := ColorRect.new()
+	strip.color = Color("0f1c1e")
+	strip.size = Vector2(1280, 46)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(strip)
+	var trim := ColorRect.new()
+	trim.color = Color("b98d52")
+	trim.position = Vector2(0, 46)
+	trim.size = Vector2(1280, 2)
+	trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(trim)
+	_header = UiKit.run_header(self)
+	for part: CanvasItem in [strip, trim, _header]:
+		part.z_index = 2
+
+	_you_bar = YouBar.new().setup(Vector2(318, 52))
+	_you_bar.position = Vector2(12, 590)
 	_you_bar.clicked.connect(_on_you_clicked)
 	_you_bar.can_drop_check = func(data: Dictionary) -> bool:
 		var card: CardInstance = data.get("card")
 		return phase == Phase.PREP and card != null and card.data.is_gear() and not RunState.you.items.has(card)
 	_you_bar.on_drop = func(data: Dictionary) -> void: _team.equip(data["card"], RunState.you)
 	add_child(_you_bar)
+	_energy_label = _outlined_label(24, UiKit.GOLD)
+	_energy_label.position = Vector2(12, 644)
+	add_child(_energy_label)
+	_hint = _outlined_label(12, UiKit.INK)
+	_hint.position = Vector2(12, 678)
+	_hint.size = Vector2(318, 38)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_hint)
 
 	var encounter := RunState.current_encounter()
-	var foes := UiKit.label("%s: %s" % [encounter.display_name, encounter.describe()], 14, UiKit.MUTED)
-	foes.position = Vector2(70, 666)
-	foes.size = Vector2(BoardView.CELL * BattleSim.BOARD_WIDTH, 44)
-	foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(foes)
+	_foes = _outlined_label(14, UiKit.INK)
+	_foes.text = "%s: %s" % [encounter.display_name, encounter.describe()]
+	_foes.position = Vector2(962, 56)
+	_foes.size = Vector2(306, 60)
+	_foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_foes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(_foes)
 
-	var right := 500.0
-	_energy_label = UiKit.label("", 26, UiKit.GOLD)
-	_energy_label.position = Vector2(right, 672)
-	add_child(_energy_label)
+	_monitor_buttons = HBoxContainer.new()
+	_monitor_buttons.position = Vector2(MONITOR_AT.x, 54)
+	_monitor_buttons.size = Vector2(MONITOR_WIDTH, 30)
+	_monitor_buttons.alignment = BoxContainer.ALIGNMENT_END
+	_monitor_buttons.add_theme_constant_override("separation", 6)
+	_monitor_buttons.visible = false
+	add_child(_monitor_buttons)
+	_monitor_buttons.add_child(_small_button("Damage", func() -> void: _stats.visible = not _stats.visible))
+	_monitor_buttons.add_child(_small_button("Log", func() -> void: _log.visible = not _log.visible))
+	_stats = FightStatsPanel.new().setup(MONITOR_WIDTH, 0, true)
+	_stats.position = MONITOR_AT
+	_stats.z_index = 3
+	_stats.visible = false
+	add_child(_stats)
+	_log = RichTextLabel.new()
+	_log.bbcode_enabled = true
+	_log.scroll_following = true
+	_log.position = Vector2(MONITOR_AT.x, 300)
+	_log.z_index = 3
+	_log.size = Vector2(MONITOR_WIDTH, 215)
+	for font: String in ["normal_font_size", "bold_font_size"]:
+		_log.add_theme_font_size_override(font, 13)
+	var log_back := UiKit.panel_style(Color(0.05, 0.1, 0.12, 0.92), UiKit.TEAL, 2)
+	_log.add_theme_stylebox_override("normal", log_back)
+	_log.visible = false
+	add_child(_log)
+
+	_team = TeamPanel.new()
+	_team.docked = true
+	_team.hero_cost = _hero_cost
+	_team.popup_host = self
+	_team.changed.connect(_on_team_changed)
+	_team.notice.connect(func(text: String) -> void: _hint.text = text)
+	_team.held_changed.connect(_on_held_changed)
+	_team.bench_requested.connect(_bench_hero)
+	_team.tab_changed.connect(func(tab: TeamPanel.Tab) -> void: _hand_row.visible = tab == TeamPanel.Tab.HAND)
+
+	var top := HBoxContainer.new()
+	top.position = Vector2(1068, 8)
+	top.size = Vector2(200, 30)
+	top.alignment = BoxContainer.ALIGNMENT_END
+	top.add_theme_constant_override("separation", 6)
+	add_child(top)
+	top.z_index = 2
+	top.add_child(_small_button("Elements", func() -> void:
+		_put_everything_down()
+		ElementsHelp.open(self)))
+	top.add_child(_small_button("Deck", func() -> void:
+		_put_everything_down()
+		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck"))))
 
 	var controls := HBoxContainer.new()
-	controls.position = Vector2(right + 300, 670)
-	controls.size = Vector2(460, 44)
+	controls.position = Vector2(1010, 525)
+	controls.size = Vector2(258, 44)
 	controls.alignment = BoxContainer.ALIGNMENT_END
-	controls.add_theme_constant_override("separation", 8)
 	add_child(controls)
 	_speed_row = HBoxContainer.new()
 	_speed_row.add_theme_constant_override("separation", 6)
@@ -119,44 +202,31 @@ func _build_ui() -> void:
 		_speed_row.add_child(UiKit.button("%dx" % int(s), func() -> void: speed = s, 56))
 	_speed_row.visible = false
 	controls.add_child(_speed_row)
-	controls.add_child(UiKit.button("Elements", func() -> void:
-		_put_everything_down()
-		ElementsHelp.open(self), 110))
-	controls.add_child(UiKit.button("Deck", func() -> void:
-		_put_everything_down()
-		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck")), 90))
 	_start_button = UiKit.button("Start battle", _start_fight, 200)
 	controls.add_child(_start_button)
 
-	# Preparation: bench and bag above the hero details. Fight: the log takes their place.
-	_log = RichTextLabel.new()
-	_log.bbcode_enabled = true
-	_log.scroll_following = true
-	_log.position = Vector2(right, 50)
-	_log.size = Vector2(TeamPanel.SIZE.x - STATS_WIDTH - 10, TeamPanel.AREA.y)
-	_log.add_theme_font_size_override("normal_font_size", 14)
-	_log.visible = false
-	add_child(_log)
-	_stats = FightStatsPanel.new().setup(STATS_WIDTH, TeamPanel.AREA.y)
-	_stats.position = Vector2(right + TeamPanel.SIZE.x - STATS_WIDTH, 50)
-	_stats.visible = false
-	add_child(_stats)
-	_team = TeamPanel.new()
-	_team.position = Vector2(right, 48)
-	_team.hero_cost = _hero_cost
-	_team.popup_host = self
-	_team.changed.connect(_on_team_changed)
-	_team.notice.connect(func(text: String) -> void: _hint.text = text)
-	_team.held_changed.connect(_on_held_changed)
-	_team.bench_requested.connect(_bench_hero)
-	add_child(_team)
-
 	_hand_row = HBoxContainer.new()
-	_hand_row.position = Vector2(right, 430)
+	_hand_row.position = HAND_AT
+	_hand_row.size = Vector2(HAND_WIDTH, 720 - HAND_AT.y)
+	_hand_row.alignment = BoxContainer.ALIGNMENT_END
+	_hand_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand_row.visible = false
+	add_child(_team)
 	add_child(_hand_row)
-	_hint = UiKit.label("", 14, UiKit.MUTED)
-	_hint.position = Vector2(right, 648)
-	add_child(_hint)
+
+
+func _outlined_label(font_size: int, color: Color) -> Label:
+	var label := UiKit.label("", font_size, color)
+	label.add_theme_color_override("font_outline_color", Color("0f1c1e"))
+	label.add_theme_constant_override("outline_size", 6)
+	return label
+
+
+func _small_button(text: String, on_pressed: Callable) -> Button:
+	var button := UiKit.button(text, on_pressed, 80)
+	button.custom_minimum_size.y = 30
+	button.add_theme_font_size_override("font_size", 14)
+	return button
 
 
 # ---------------------------------------------------------------- preparation
@@ -221,8 +291,11 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_DRAG_BEGIN:
 		var data: Variant = get_viewport().gui_get_drag_data()
+		if data is Dictionary and data.has("card") and RunState.holder_of(data["card"]) != null:
+			_team.set_tab(TeamPanel.Tab.GEAR)
 		if not data is Dictionary or not data.has("hero_cell"):
 			return
+		_team.set_tab(TeamPanel.Tab.HEROES)
 		var cells: Array[Vector2i] = []
 		for cell: Vector2i in RunState.board:
 			if _is_board_merge(data["hero_cell"], cell):
@@ -342,21 +415,34 @@ func _refresh_hand() -> void:
 	if not same:
 		# Rebuild only when the cards changed, so hovering and clicking are not interrupted.
 		for child in _hand_row.get_children():
+			_hand_row.remove_child(child)
 			child.queue_free()
 		_hand_views.clear()
 		for card in hand:
 			var view := CardView.new().setup_instance(card, true, true)
 			view.pressed.connect(_on_card_clicked.bind(card))
-			_hand_row.add_child(view)
+			var holder := Control.new()
+			holder.custom_minimum_size = Vector2(CardView.COMPACT_SIZE.x, 720 - HAND_AT.y)
+			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			holder.add_child(view)
+			view.mouse_entered.connect(_raise_card.bind(view, true))
+			view.mouse_exited.connect(_raise_card.bind(view, false))
+			_hand_row.add_child(holder)
 			_hand_views.append(view)
 	for view in _hand_views:
 		var card := view.instance
 		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
 	# Cards overlap when the hand is too wide, so every card stays in view.
-	var room := TeamPanel.SIZE.x - CardView.COMPACT_SIZE.x * hand.size()
+	var room := HAND_WIDTH - CardView.COMPACT_SIZE.x * hand.size()
 	_hand_row.add_theme_constant_override("separation", mini(8, floori(room / maxf(hand.size() - 1, 1))))
 	_update_energy_label()
 	_update_hint()
+
+
+## Cards peek out of the dock and rise in full when hovered.
+func _raise_card(view: CardView, up: bool) -> void:
+	view.z_index = 5 if up else 0
+	view.create_tween().tween_property(view, "position:y", -CARD_RISE if up else 0.0, 0.1)
 
 
 func _update_hint() -> void:
@@ -367,7 +453,7 @@ func _update_hint() -> void:
 	elif phase == Phase.DONE:
 		_hint.text = ""
 	elif _team.held == null:
-		_hint.text = "Place heroes; cards are for during the fight. Merge: drag a hero (also on the board) or skill onto another."
+		_hint.text = "Place heroes, then start. Drag a hero or skill onto another to merge."
 	elif _team.held.data.is_gear():
 		_hint.text = "Click a hero, You or a slot. Skill on skill: fuse (right click: cancel)."
 	elif _hero_cost(_team.held) > energy:
@@ -421,12 +507,25 @@ func _input(event: InputEvent) -> void:
 		return
 	if _team.held == null or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
-	var cell := _board.cell_at(event.global_position)
-	if cell == Vector2i(-1, -1):
+	if _ui_covers(event.global_position):
 		return # The bench, bag and gear slots handle their own clicks.
+	var cell := _board.cell_at(event.global_position)
+	var token := _board.token_at(event.global_position)
+	if token != null:
+		cell = _board.drop_target(token.cell, event.global_position, {"card": _team.held})
+	if cell == Vector2i(-1, -1):
+		return
 	if _can_drop(cell, {"card": _team.held}):
 		_on_drop(cell, {"card": _team.held})
 	get_viewport().set_input_as_handled()
+
+
+## True on a panel or button that lies over the board.
+func _ui_covers(point: Vector2) -> bool:
+	var panels: Array[Control] = [_stats, _log, _start_button, _you_bar]
+	panels.append_array(_hand_views)
+	return _team.covers(point) or panels.any(func(c: Control) -> bool:
+		return c.is_visible_in_tree() and c.get_global_rect().has_point(point))
 
 
 func _is_playable_now(card: CardInstance) -> bool:
@@ -499,9 +598,10 @@ func _input_target(event: InputEvent) -> void:
 		if _you_bar.get_global_rect().has_point(event.global_position):
 			focus = sim.commander
 		else:
+			var token := _board.token_at(event.global_position)
 			var cell := _board.cell_at(event.global_position)
 			for unit in sim.living(BattleSim.Team.PLAYER):
-				if unit.cell == cell:
+				if (token != null and token.unit_id == unit.id) or (focus == null and unit.cell == cell):
 					focus = unit
 		if focus == null:
 			return # Cards and buttons handle their own clicks.
@@ -537,8 +637,10 @@ func _start_fight() -> void:
 	phase = Phase.FIGHT
 	RunState.lock_gear()
 	_team.set_fight_mode()
-	_log.visible = true
 	_stats.visible = true
+	_monitor_buttons.visible = true
+	_foes.visible = false
+	_hand_row.visible = true
 	_regen_left = RunState.rules.energy_regen_seconds
 	_start_button.visible = false
 	_speed_row.visible = true
@@ -556,8 +658,9 @@ func _start_fight() -> void:
 			token.set_origin(unit.card.origin)
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		token.tooltip_text = unit.display_name
-		_board.add_token(token, unit.cell)
+		token.unit_id = unit.id
 		token.set_animation(unit.data.sprite_frames)
+		_board.add_token(token, unit.cell)
 		token.set_hp(unit.hp, unit.max_hp)
 		token.set_mana(unit.mana, unit.max_mana, unit.casts_curse)
 		if unit.casts_curse:
@@ -631,7 +734,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					var tween := token.create_tween()
-					tween.tween_property(token, "position", _board.cell_position(event["cell"]), 0.15 / speed)
+					token.cell = event["cell"]
+					tween.tween_property(token, "position", _board.token_position(token, event["cell"]), 0.15 / speed)
 			"attack":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -749,7 +853,7 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 		return false
 	_write("You cast [b]%s[/b]" % event["name"])
 	_fx_hold = true
-	var origin := _fx.to_local(_board.global_position + Vector2(BoardView.CELL * BattleSim.BOARD_WIDTH / 2.0, BoardView.CELL * BattleSim.BOARD_HEIGHT + 10))
+	var origin := _fx.to_local(_board.global_position + BoardView.cell_center(Vector2i(3, BattleSim.BOARD_HEIGHT - 1)) + Vector2(-20, 30))
 	var landed := [0]
 	for n in targets.size():
 		var target := targets[n]
@@ -933,8 +1037,9 @@ func _end_battle(event: Dictionary) -> void:
 	_refresh_hand()
 	var winner: String = event["winner"]
 	var panel := PanelContainer.new()
+	panel.z_index = 30
 	panel.add_theme_stylebox_override("panel", UiKit.panel_style())
-	panel.position = Vector2(110, 240)
+	panel.position = Vector2(500, 230)
 	add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)

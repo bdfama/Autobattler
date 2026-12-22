@@ -1,97 +1,162 @@
 class_name UnitToken
-extends Panel
-## A unit on the board: art (or element-colored placeholder), level, HP bar and item dots.
+extends Control
+## A unit standing on the board: sprite (or an element-colored standee with initials) on a
+## soft shadow, with HP and mana bar, level, item dots and marks above its head.
+## The control covers the visible body; its feet are at foot().
 
 ## Clicked without dragging.
 signal clicked
 
-const SIZE := 52
+const STANDEE_SIZE := Vector2(64, 80)
+## Sprites up to this size are shown at exactly 2x.
+const SPRITE_MAX := 64.0
+const MIN_BODY := 48.0
+const BAR_WIDTH := 48.0
+const UNIT_ART_DIR := "res://art/units/"
+
+static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 
 var unit_id: String = ""
-## Board cell for heroes in preparation (for dragging).
+## Board cell the unit stands on.
 var cell: Vector2i = Vector2i(-1, -1)
 var board: BoardView
 var draggable: bool = false
+var _enemy: bool = false
+var _curser: bool = false
+## Bars and marks, drawn above every body.
+var _hud: Control
+var _body: Control
 var _hp_bar: ColorRect
-var _hp_back: ColorRect
 var _status: Label
 var _mana_bar: ColorRect
 var _mana_back: ColorRect
 var _anim: AnimatedSprite2D
-var _art_rect: TextureRect
-var _initials_text: String = ""
 var _mark: Panel
 var _pressing: bool = false
 
 
 func setup(display_name: String, element: CardData.Element, art: Texture2D, level: int, is_enemy: bool, items: int = 0) -> UnitToken:
-	custom_minimum_size = Vector2(SIZE, SIZE)
-	size = Vector2(SIZE, SIZE)
-	var color := UiKit.element_color(element)
-	var style := UiKit.panel_style(color.darkened(0.2), Color("ff6b6b") if is_enemy else UiKit.GOLD, 2)
-	style.set_content_margin_all(0)
-	add_theme_stylebox_override("panel", style)
+	_enemy = is_enemy
 	if art != null:
+		var texture := facing_art(art, is_enemy)
 		var tex := TextureRect.new()
-		tex.texture = art
+		tex.texture = texture
 		tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(tex)
-		_art_rect = tex
+		var factor := _sprite_scale(texture)
+		tex.size = texture.get_size() * factor
+		tex.position = _place_body(_used_rect(texture), factor)
+		_body = tex
 	else:
-		_initials_text = _initials(display_name)
-		var initials := UiKit.label(_initials_text, 16, UiKit.INK)
-		initials.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		initials.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(initials)
-	if level > 1:
-		var lv := UiKit.label("%d" % level, 12, UiKit.SAND)
-		lv.position = Vector2(3, 0)
-		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(lv)
-	for i in items:
-		var dot := ColorRect.new()
-		dot.color = UiKit.GOLD
-		dot.size = Vector2(5, 5)
-		dot.position = Vector2(SIZE - 8 - i * 7, 3)
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(dot)
-	_hp_back = ColorRect.new()
-	_hp_back.color = Color(0, 0, 0, 0.7)
-	_hp_back.position = Vector2(3, SIZE - 8)
-	_hp_back.size = Vector2(SIZE - 6, 5)
-	_hp_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hp_back)
-	_hp_bar = ColorRect.new()
-	_hp_bar.color = Color("ff6b6b") if is_enemy else Color("7fd69c")
-	_hp_bar.position = _hp_back.position
-	_hp_bar.size = _hp_back.size
-	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hp_bar)
-	_mana_back = ColorRect.new()
-	_mana_back.color = Color(0, 0, 0, 0.7)
-	_mana_back.position = Vector2(3, SIZE - 4)
-	_mana_back.size = Vector2(SIZE - 6, 3)
-	_mana_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body = _standee(display_name, element)
+		_set_body_size(STANDEE_SIZE)
+	add_child(_body)
+
+	_hud = Control.new()
+	_hud.z_index = 1
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hud)
+	_bar_rect(Color(0, 0, 0, 0.8), Rect2(-BAR_WIDTH / 2.0 - 1, -15, BAR_WIDTH + 2, 7))
+	_hp_bar = _bar_rect(Color("ff6b6b") if is_enemy else Color("7fd69c"), Rect2(-BAR_WIDTH / 2.0, -14, BAR_WIDTH, 5))
+	_mana_back = _bar_rect(Color(0, 0, 0, 0.8), Rect2(-BAR_WIDTH / 2.0 - 1, -8, BAR_WIDTH + 2, 5))
 	_mana_back.visible = false
-	add_child(_mana_back)
-	_mana_bar = ColorRect.new()
-	_mana_bar.color = Color("5ab4ff")
-	_mana_bar.position = _mana_back.position
-	_mana_bar.size = Vector2(0, 3)
-	_mana_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mana_bar = _bar_rect(Color("5ab4ff"), Rect2(-BAR_WIDTH / 2.0, -7, 0, 3))
 	_mana_bar.visible = false
-	add_child(_mana_bar)
-	_status = UiKit.label("", 10, UiKit.SAND)
-	_status.position = Vector2(3, SIZE - 24)
-	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_status)
+	if level > 1:
+		var lv := _outlined("%d" % level, 13, UiKit.SAND)
+		lv.position = Vector2(-BAR_WIDTH / 2.0 - 12, -21)
+		_hud.add_child(lv)
+	for i in items:
+		var dot := _bar_rect(UiKit.GOLD, Rect2(-BAR_WIDTH / 2.0 + i * 8, -22, 5, 5))
+		dot.tooltip_text = ""
+	_status = _outlined("", 11, UiKit.SAND)
+	_status.size = Vector2(100, 14)
+	_status.position = Vector2(-50, -36)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hud.add_child(_status)
+	_hud.position = Vector2(size.x / 2.0, 0)
 	return self
+
+
+## Units with art in art/units/<name>/ look north-east (heroes) or south-west (enemies).
+static func facing_art(art: Texture2D, is_enemy: bool) -> Texture2D:
+	if not art.resource_path.begins_with(UNIT_ART_DIR):
+		return art
+	var path := art.resource_path.get_base_dir().path_join("south-west.png" if is_enemy else "north-east.png")
+	return load(path) if ResourceLoader.exists(path) else art
+
+
+## The middle of the soles, in local coordinates.
+func foot() -> Vector2:
+	return Vector2(size.x / 2.0, size.y)
+
+
+static func _sprite_scale(texture: Texture2D) -> float:
+	var longest := maxf(texture.get_width(), texture.get_height())
+	return 2.0 if longest <= SPRITE_MAX else SPRITE_MAX * 2.0 / longest
+
+
+static func _used_rect(texture: Texture2D) -> Rect2:
+	if not _used_rects.has(texture):
+		var image := texture.get_image()
+		var used := Rect2(image.get_used_rect()) if image != null else Rect2()
+		_used_rects[texture] = used if used.has_area() else Rect2(Vector2.ZERO, texture.get_size())
+	return _used_rects[texture]
+
+
+func _set_body_size(body: Vector2) -> void:
+	custom_minimum_size = body.max(Vector2(MIN_BODY, MIN_BODY))
+	size = custom_minimum_size
+
+
+## Sizes the token to the visible pixels and returns where the sprite's top left goes.
+func _place_body(used: Rect2, factor: float) -> Vector2:
+	_set_body_size(used.size * factor)
+	return foot() - Vector2(used.get_center().x, used.end.y) * factor
+
+
+func _standee(display_name: String, element: CardData.Element) -> Control:
+	var panel := Panel.new()
+	panel.size = STANDEE_SIZE
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var color := UiKit.element_color(element)
+	var style := UiKit.panel_style(color.darkened(0.3), Color("ff6b6b") if _enemy else UiKit.GOLD, 2)
+	style.corner_radius_top_left = 28
+	style.corner_radius_top_right = 28
+	panel.add_theme_stylebox_override("panel", style)
+	var initials := _outlined(_initials(display_name), 22, UiKit.INK)
+	initials.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	panel.add_child(initials)
+	return panel
+
+
+func _bar_rect(color: Color, rect: Rect2) -> ColorRect:
+	var bar := ColorRect.new()
+	bar.color = color
+	bar.position = rect.position
+	bar.size = rect.size
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(bar)
+	return bar
+
+
+static func _outlined(text: String, font_size: int, color: Color) -> Label:
+	var label := UiKit.label(text, font_size, color)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 4)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _draw() -> void:
+	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42))
+	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.18))
+	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))
+	if _curser:
+		draw_arc(Vector2.ZERO, 38.0, 0.0, TAU, 32, UiKit.CURSE_COLOR.lightened(0.45), 5.0)
 
 
 ## Nature / Mech badge of a hero.
@@ -99,8 +164,8 @@ func set_origin(origin: CardInstance.Origin) -> void:
 	if origin == CardInstance.Origin.NONE:
 		return
 	var badge := UiKit.origin_badge(origin)
-	badge.position = Vector2(SIZE - badge.size.x - 2, 10)
-	add_child(badge)
+	badge.position = Vector2(BAR_WIDTH / 2.0 + 3, -18)
+	_hud.add_child(badge)
 
 
 ## Element mark left by your damage (a colored dot); NEUTRAL hides it.
@@ -108,10 +173,9 @@ func set_mark(element: CardData.Element) -> void:
 	if _mark == null:
 		_mark = Panel.new()
 		_mark.size = Vector2(12, 12)
-		_mark.position = Vector2(SIZE - 11, 24)
-		_mark.z_index = 2
+		_mark.position = Vector2(BAR_WIDTH / 2.0 - 6, -29)
 		_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_mark)
+		_hud.add_child(_mark)
 	_mark.visible = element != CardData.Element.NEUTRAL
 	var style := StyleBoxFlat.new()
 	style.bg_color = UiKit.element_color(element).lightened(0.2)
@@ -122,20 +186,20 @@ func set_mark(element: CardData.Element) -> void:
 
 
 ## Animated unit sprite (UnitData.sprite_frames): loops "idle", plays "hit" when damaged.
+## Call before the token is put on the board, it changes the body size.
 func set_animation(frames: SpriteFrames) -> void:
 	if frames == null or not frames.has_animation(&"idle"):
 		return
-	if _art_rect != null:
-		_art_rect.visible = false
-	for child in get_children():
-		if child is Label and child.text == _initials_text:
-			child.visible = false
+	_body.visible = false
+	var first := frames.get_frame_texture(&"idle", 0)
+	var factor := _sprite_scale(first)
 	_anim = AnimatedSprite2D.new()
 	_anim.sprite_frames = frames
 	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_anim.position = Vector2(SIZE, SIZE) / 2.0
-	var frame_size := frames.get_frame_texture(&"idle", 0).get_size()
-	_anim.scale = Vector2.ONE * minf(SIZE / frame_size.x, SIZE / frame_size.y)
+	_anim.centered = false
+	_anim.scale = Vector2.ONE * factor
+	_anim.position = _place_body(_used_rect(first), factor)
+	_hud.position = Vector2(size.x / 2.0, 0)
 	add_child(_anim)
 	move_child(_anim, 0)
 	_anim.play(&"idle")
@@ -148,15 +212,13 @@ func play_hit() -> void:
 
 
 func set_hp(hp: int, max_hp: int) -> void:
-	_hp_bar.size.x = _hp_back.size.x * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0)
+	_hp_bar.size.x = BAR_WIDTH * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0)
 
 
-## Purple border for the elite leader that curses you.
+## Purple ring under the elite leader that curses you.
 func mark_curser() -> void:
-	var style := (get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
-	style.border_color = UiKit.CURSE_COLOR.lightened(0.3)
-	style.set_border_width_all(4)
-	add_theme_stylebox_override("panel", style)
+	_curser = true
+	queue_redraw()
 
 
 ## Shows the mana bar (hidden when max_mana is 0). Curse mana is purple.
@@ -164,18 +226,17 @@ func set_mana(mana: int, max_mana: int, is_curse: bool = false) -> void:
 	_mana_back.visible = max_mana > 0
 	_mana_bar.visible = max_mana > 0
 	_mana_bar.color = Color("c77dff") if is_curse else Color("5ab4ff")
-	_mana_bar.size.x = _mana_back.size.x * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
+	_mana_bar.size.x = BAR_WIDTH * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
 
 
 func set_status_text(text: String) -> void:
-	_status.text = text.left(10)
+	_status.text = text.left(16)
 
 
 func pop_number(text: String, color: Color, font_size: int = 18) -> void:
-	var number := UiKit.label(text, font_size, color)
-	number.position = Vector2(6, -6)
+	var number := _outlined(text, font_size, color)
+	number.position = Vector2(size.x / 2.0 - 16, 4)
 	number.z_index = 20
-	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(number)
 	var tween := create_tween()
 	tween.tween_property(number, "position:y", -34.0, 0.5)
@@ -196,6 +257,24 @@ static func _initials(text: String) -> String:
 	return text.left(2)
 
 
+## A see-through copy of the body that follows the pointer.
+func drag_preview() -> Control:
+	var preview := Control.new()
+	var copy: Control
+	if _body is TextureRect and _body.visible:
+		var tex := (_body as TextureRect).duplicate() as TextureRect
+		copy = tex
+	else:
+		var box := ColorRect.new()
+		box.color = Color(1, 1, 1, 0.4)
+		box.size = size
+		copy = box
+	copy.position = -copy.size / 2.0
+	copy.modulate.a = 0.6
+	preview.add_child(copy)
+	return preview
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
@@ -213,16 +292,15 @@ func _notification(what: int) -> void:
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not draggable:
 		return null
-	var preview := ColorRect.new()
-	preview.color = Color(1, 1, 1, 0.4)
-	preview.size = Vector2(SIZE, SIZE)
-	set_drag_preview(preview)
+	set_drag_preview(drag_preview())
 	return {"hero_cell": cell}
 
 
-func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
-	return board != null and cell != Vector2i(-1, -1) and board.can_drop(cell, data)
+func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
+	if board == null or cell == Vector2i(-1, -1):
+		return false
+	return board.can_drop(board.drop_target(cell, get_global_transform_with_canvas() * at_position, data), data)
 
 
-func _drop_data(_at_position: Vector2, data: Variant) -> void:
-	board.drop(cell, data)
+func _drop_data(at_position: Vector2, data: Variant) -> void:
+	board.drop(board.drop_target(cell, get_global_transform_with_canvas() * at_position, data), data)
