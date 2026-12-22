@@ -144,10 +144,6 @@ extends Resource
 @export var lone_wolf_magic: int = 50
 
 @export_group("Relics")
-## Slots for equipped relics in act 1; more per act, up to the maximum.
-@export var relic_slots: int = 3
-@export var relic_slots_per_act: int = 1
-@export var max_relic_slots: int = 6
 ## Chance per rarity tier of an offered relic. Common and Uncommon are one tier (the Common entry).
 @export var relic_rarity_weights: Dictionary = {
 	CardData.Rarity.COMMON: 45,

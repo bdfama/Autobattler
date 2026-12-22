@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dae260jesnl5d"
-path="res://.godot/imported/coin.png-87dfb76114ea64d1c36c0d6e0e6d02f5.ctex"
+uid="uid://cskybg6iq38da"
+path="res://.godot/imported/icon_down.png-2ef3b870176afa1c2745a2c8d8c97789.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/icons/coin.png"
-dest_files=["res://.godot/imported/coin.png-87dfb76114ea64d1c36c0d6e0e6d02f5.ctex"]
+source_file="res://art/ui/icon_down.png"
+dest_files=["res://.godot/imported/icon_down.png-2ef3b870176afa1c2745a2c8d8c97789.ctex"]
 
 [params]
 

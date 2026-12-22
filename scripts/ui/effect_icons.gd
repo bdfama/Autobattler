@@ -1,0 +1,135 @@
+class_name EffectIcons
+extends RefCounted
+## What a skill or reaction does as icons and numbers instead of a sentence: a list of parts
+## {"icon": ui icon or "", "element": icon of that element, "text", "color", "who"}, drawn by
+## `row`. The full sentence belongs in the tooltip.
+
+const REACH := {
+	HeroClassData.Reach.NEAREST: "", HeroClassData.Reach.SELF: "", HeroClassData.Reach.MARKED: "marked",
+	HeroClassData.Reach.REAR: "rear", HeroClassData.Reach.LOWEST_HP: "weakest", HeroClassData.Reach.ADJACENT: "near",
+	HeroClassData.Reach.LINE: "line", HeroClassData.Reach.CONE: "cone", HeroClassData.Reach.WIDE: "wide",
+	HeroClassData.Reach.ALL_ENEMIES: "all", HeroClassData.Reach.WEAKEST_ALLY: "weakest",
+	HeroClassData.Reach.SELF_AND_ADJACENT: "near", HeroClassData.Reach.ALL_ALLIES: "all",
+}
+const BUFF_ICONS := {
+	HeroSkill.Buff.MAGIC: "magic", HeroSkill.Buff.MAGIC_RESIST: "resist", HeroSkill.Buff.ELEMENT_RESIST: "resist",
+	HeroSkill.Buff.STRENGTH: "sword", HeroSkill.Buff.ARMOR: "armor", HeroSkill.Buff.CRIT: "crit",
+}
+
+
+static func _part(icon: String, text: String, color: Color, who: String = "", element: int = -1) -> Dictionary:
+	return {"icon": icon, "text": text, "color": color, "who": who, "element": element}
+
+
+static func _status(status: int, text: String, who: String = "") -> Dictionary:
+	var color := RulesText.readable(UnitToken.STATUS_COLORS.get(status, Color.GRAY))
+	return _part("", "%s %s" % [text, BattleUnit.STATUS_NAMES[status]], color, who)
+
+
+## A HeroSkill template of `unit`, with the numbers of HeroSkill.describe().
+static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dictionary]:
+	var parts: Array[Dictionary] = []
+	var skill: Dictionary = HeroSkill.TEMPLATES[index]
+	var hero_class := unit.hero_class
+	var power := unit.skill_power_at(level)
+	var area: bool = skill.get("area", false)
+	var share := hero_class.area_share if area else hero_class.attack_share
+	var reach: String = REACH[hero_class.area_reach if area else hero_class.attack_reach]
+	var support: String = REACH[hero_class.support_reach]
+	var status := unit.skill_statuses[index]
+	if skill.has("damage"):
+		parts.append(_part("", str(HeroSkill.amount(power, skill["damage"], share)), RulesText.ELEMENT_TEXT[unit.element], reach, unit.element))
+	if skill.has("status") and status != HeroSkill.NO_STATUS:
+		parts.append(_status(status, str(HeroSkill.dot_stacks(power * skill["dot"] * share * share)) if HeroSkill.is_dot(status)
+			else "%ds" % HeroSkill.control_seconds(skill["status"], share)))
+	if skill.has("sap"):
+		parts.append(_part("sword", "-%d%%" % skill["sap"], RulesText.VALUE))
+	if skill.get("amplify", false) or skill.get("trigger", false):
+		parts.append(_part("", "reaction" + ("+" if skill.get("amplify", false) else ""), RulesText.VALUE))
+	if skill.has("shield"):
+		parts.append(_part("block", str(HeroSkill.amount(power, skill["shield"], hero_class.support_share)), RulesText.BLOCK, support))
+	if skill.has("heal"):
+		parts.append(_part("heal", str(HeroSkill.amount(power, skill["heal"], hero_class.support_share)), RulesText.HEAL, support))
+	if skill.has("mana"):
+		parts.append(_part("mana", "+%d" % skill["mana"], RulesText.MANA))
+	if skill.has("buff"):
+		var buff: HeroSkill.Buff = unit.skill_buffs[index] as HeroSkill.Buff
+		parts.append(_part(BUFF_ICONS[buff], "+%d%%" % HeroSkill.buff_amount(buff, level), RulesText.VALUE,
+			"" if skill["buff"] == "self" else support))
+	if skill.has("cleanse") and status != HeroSkill.NO_STATUS:
+		parts.append(_part("", "no %s" % BattleUnit.STATUS_NAMES[status], RulesText.HEAL))
+	return parts
+
+
+## A list of effects; damage takes `element`. Effects without a short form keep their own words.
+static func of_effects(effects: Array, level: int, element: int) -> Array[Dictionary]:
+	var parts: Array[Dictionary] = []
+	for effect: Effect in effects:
+		if effect == null:
+			continue
+		var who := ""
+		if effect.target == Effect.Target.ALL_ENEMIES or effect.target == Effect.Target.ALL_ALLIES:
+			who = "all"
+		elif effect.target_suffix() != "":
+			who = effect.target_suffix().trim_prefix(" to ").trim_prefix("your ")
+		if effect is DamageEffect:
+			var hits := " x%d" % effect.hits if effect.hits > 1 else ""
+			parts.append(_part("", str(effect.get_amount(level - 1)) + hits, RulesText.ELEMENT_TEXT[element], who, element))
+		elif effect is HealEffect:
+			parts.append(_part("heal", str(effect.get_amount(level - 1)), RulesText.HEAL, who))
+		elif effect is BlockEffect:
+			parts.append(_part("block", str(effect.get_amount(level - 1)), RulesText.BLOCK, who))
+		elif effect is ApplyStatusEffect:
+			var stacks := str(effect.get_stacks(level - 1))
+			parts.append(_status(effect.status, stacks + "s" if effect.status == BattleUnit.Status.STUN else stacks, who))
+		else:
+			parts.append(_part("", effect.describe(level - 1), UiKit.INK))
+	return parts
+
+
+## A skill card: what it casts, or for a passive what it adds.
+static func of_skill_card(data: CardData, level: int) -> Array[Dictionary]:
+	if not data.is_passive():
+		return of_effects(data.effects, level, data.element)
+	var parts: Array[Dictionary] = []
+	for entry: Array in [["sword", data.bonus_attack, ""], ["heart", data.bonus_hp, ""], ["speed", data.bonus_attack_speed, "%"],
+			["crit", data.bonus_crit, "%"], ["magic", data.bonus_magic, "%"]]:
+		if entry[1] != 0:
+			parts.append(_part(entry[0], "+%d%s" % [entry[1] * level, entry[2]], RulesText.VALUE))
+	for part in of_effects(data.item_on_hit_effects, level, data.element):
+		part["who"] = "per hit"
+		parts.append(part)
+	if data.every_n_attacks > 0:
+		if data.nth_attack_damage != 0:
+			parts.append(_part("", "+%d" % (data.nth_attack_damage * level), RulesText.ELEMENT_TEXT[data.element],
+				"every %d hits" % data.every_n_attacks, data.element))
+		if data.nth_attack_stun > 0.0:
+			parts.append(_status(BattleUnit.Status.STUN, "%ss" % str(snappedf(data.nth_attack_stun
+				+ data.nth_attack_stun_per_level * (level - 1), 0.1)), "every %d hits" % data.every_n_attacks))
+	return parts
+
+
+static func row(parts: Array[Dictionary], size: int = 15) -> HBoxContainer:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in parts.size():
+		var part := parts[i]
+		if i > 0:
+			box.add_child(words("·", size, UiKit.MUTED))
+		if part["element"] > CardData.Element.NEUTRAL:
+			box.add_child(HeroPanel.element_icon(part["element"], 20))
+		elif part["icon"] != "":
+			box.add_child(UiKit.icon(part["icon"], 16))
+		box.add_child(words(part["text"], size, part["color"], true))
+		if part["who"] != "":
+			box.add_child(words(part["who"], size, UiKit.MUTED))
+	return box
+
+
+static func words(text: String, size: int, color: Color, strong: bool = false) -> Label:
+	var label := UiKit.label(text, size, color)
+	if strong:
+		label.add_theme_font_override("font", UiKit.heading_font())
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label

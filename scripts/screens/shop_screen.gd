@@ -84,14 +84,6 @@ func _section(key: String, title: String, rect: Rect2, accent: Color = UiKit.TRI
 	return column
 
 
-## The colored rarity name over an offer. Drop it once cards and relic cards show it themselves.
-func _rarity_tag(rarity: CardData.Rarity) -> Label:
-	var tag := UiKit.label(CardData.rarity_name(rarity), 15, UiKit.rarity_color(rarity))
-	tag.name = "RarityTag"
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return tag
-
-
 func _card_slot(key: String, index: int) -> Control:
 	var card: CardData = _offers[key][index]
 	var slot := VBoxContainer.new()
@@ -99,18 +91,10 @@ func _card_slot(key: String, index: int) -> Control:
 	slot.custom_minimum_size.x = CardView.FULL_SIZE.x
 	slot.add_theme_constant_override("separation", 4)
 	if _sold.has(key + str(index)):
-		slot.add_child(_blank(Vector2(0, 20)))
 		var empty := _sold_place()
 		empty.custom_minimum_size = CardView.FULL_SIZE
 		slot.add_child(empty)
 		return slot
-	# Heroes have no rarity to speak of as long as they are all common.
-	if key != "heroes" or card.rarity != CardData.Rarity.COMMON:
-		var tag := _rarity_tag(card.rarity)
-		tag.custom_minimum_size.y = 20
-		slot.add_child(tag)
-	else:
-		slot.add_child(_blank(Vector2(0, 20)))
 	var level := RunState.level_after_acquire(card)
 	var shown := mini(level, RunState.rules.max_level)
 	var price := card.get_shop_price()
@@ -169,10 +153,7 @@ func _build_relics() -> void:
 			continue
 		var top := HBoxContainer.new()
 		slot.add_child(top)
-		var tag := _rarity_tag(relic.rarity)
-		tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		top.add_child(tag)
+		top.alignment = BoxContainer.ALIGNMENT_END
 		var buy := _price_button(price, "", _buy_relic.bind(i))
 		buy.name = "BuyRelic_%d" % i
 		buy.disabled = RunState.gold < price
@@ -244,7 +225,7 @@ func _plain_button(text: String, on_pressed: Callable) -> Button:
 ## Coin and number, reddish when you can't pay it.
 func _price_button(price: int, suffix: String, on_pressed: Callable) -> Button:
 	var b := _plain_button(str(price) + suffix, on_pressed)
-	b.icon = PlaceChoice.scaled_icon("coin")
+	b.icon = UiKit.icon_texture("coin")
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_constant_override("h_separation", 6)
 	b.add_theme_color_override("font_disabled_color",
@@ -288,7 +269,8 @@ func _buy_relic(index: int) -> void:
 		return
 	if RunState.spend_gold(RunState.rules.relic_price):
 		var relic := _relics[index]
-		_message = UiKit.relic_gain_message(relic, RunState.add_relic(relic))
+		RunState.add_relic(relic)
+		_message = "+ %s" % relic.display_name
 		_sold["relics%d" % index] = true
 		_build()
 

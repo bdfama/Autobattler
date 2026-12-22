@@ -52,17 +52,21 @@ func _class_panel(player_class: PlayerClassData) -> PanelContainer:
 	box.add_child(name_label)
 	var description := RulesText.create(player_class.description, CardData.Element.NEUTRAL, 360, 16)
 	box.add_child(description)
-	box.add_child(UiKit.label("HP %d   ·   Gold %d" % [player_class.max_hp, player_class.starting_gold], 16, UiKit.MUTED))
+	var numbers := HBoxContainer.new()
+	numbers.alignment = BoxContainer.ALIGNMENT_CENTER
+	numbers.add_theme_constant_override("separation", 28)
+	numbers.add_child(UiKit.stat("heart", str(player_class.max_hp), 20, UiKit.HP_COLOR, "Your HP"))
+	numbers.add_child(UiKit.stat("coin", str(player_class.starting_gold), 20, UiKit.COIN_COLOR, "Starting gold"))
+	box.add_child(numbers)
 	if player_class.passive != null:
 		var passive := UiKit.label("%s: %s" % [player_class.passive.display_name, player_class.passive_text()], 16, UiKit.ORANGE)
 		passive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		passive.custom_minimum_size = Vector2(360, 0)
 		box.add_child(passive)
-	box.add_child(UiKit.label("Deck: " + _deck_summary(SaveManager.get_deck(player_class)), 16, UiKit.MUTED))
-	var start := UiKit.label(_start_text(SaveManager.get_deck(player_class)), 14, UiKit.MUTED)
-	start.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	start.custom_minimum_size = Vector2(340, 0)
-	box.add_child(start)
+	var deck := UiKit.label("Deck: " + _deck_summary(SaveManager.get_deck(player_class)), 16, UiKit.MUTED)
+	deck.mouse_filter = Control.MOUSE_FILTER_PASS
+	deck.tooltip_text = _start_text(SaveManager.get_deck(player_class))
+	box.add_child(deck)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
