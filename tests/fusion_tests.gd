@@ -1,0 +1,465 @@
+extends RefCounted
+## Fusion skills of merged heroes and perks with a fight rule. Part of tests/run_tests.gd.
+
+const HIGH_HP := 100000
+
+var t ## The test run: check(), card() and lib.
+
+
+func _init(p_tests) -> void:
+	t = p_tests
+
+
+func run() -> void:
+	_test_content()
+	_test_thornline()
+	_test_wildfire_seed()
+	_test_second_dawn()
+	_test_living_fortress()
+	_test_phoenix_rush()
+	_test_monsoon()
+	_test_bastion()
+	_test_siege()
+	_test_void_twin()
+	_test_perks()
+	_test_determinism()
+
+
+## Every unit stunned and without a mana bar, enemies without defenses and very tough.
+func _fight(ids: Array, part: String = "", perks: Array = [], encounter: String = "imp_legion", still: bool = true) -> BattleSim:
+	var heroes: Array = []
+	var cells := [Vector2i(3, 7), Vector2i(2, 7), Vector2i(4, 7), Vector2i(3, 9)]
+	for i in ids.size():
+		var hero := CardInstance.new(t.card(ids[i]), 2)
+		if i == 0:
+			if part != "":
+				hero.part = t.card(part)
+				hero.origin = CardInstance.Origin.HYBRID
+			for perk: String in perks:
+				hero.perks.append(t.lib.perks[StringName(perk)])
+		heroes.append({"card": hero, "cell": cells[i]})
+	var sim: BattleSim = t._sim(heroes, encounter)
+	for unit in sim.units:
+		if unit.team == BattleSim.Team.ENEMY:
+			t._clear_defenses(unit)
+			unit.max_hp = HIGH_HP
+			unit.hp = HIGH_HP
+		if still:
+			unit.stun_ticks = HIGH_HP
+			unit.max_mana = 0
+	sim.commander.hp = HIGH_HP
+	sim.commander.max_hp = HIGH_HP
+	sim.take_events()
+	return sim
+
+
+func _foes(sim: BattleSim) -> Array[BattleUnit]:
+	return sim.living(BattleSim.Team.ENEMY)
+
+
+func _cast(sim: BattleSim) -> Array[Dictionary]:
+	sim.cast_hero_skill(sim.units[0], sim.units[0].hero_skills[0])
+	return sim.take_events()
+
+
+func _steps(sim: BattleSim, seconds: float) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	for i in int(round(seconds * BattleSim.TICKS_PER_SECOND)):
+		events.append_array(sim.step())
+	return events
+
+
+func _of(events: Array[Dictionary], type: String) -> Array:
+	return events.filter(func(e: Dictionary) -> bool: return e["type"] == type)
+
+
+func _lost(unit: BattleUnit) -> int:
+	return unit.max_hp - unit.hp
+
+
+func _row_of(sim: BattleSim, id: String) -> Dictionary:
+	for row in sim.source_stats():
+		if String(row["id"]) == id:
+			return row
+	return {}
+
+
+func _test_content() -> void:
+	for id: String in ["briarwyn", "emberroot", "solpetal", "mosswarden", "wildspark", "raincaller", "aegis_01",
+			"pyroclast", "nullwing"]:
+		var unit: UnitData = t.lib.units[StringName(id)]
+		var data := FusionSkillData.of(unit)
+		t.check(data != null and data.id == unit.id, "%s has a fusion skill" % id)
+		var text := data.describe(unit, 2, -1.0)
+		t.check(text.length() > 20 and not text.contains("{"), "%s fusion text: %s" % [id, text])
+	t.check(FusionSkillData.of(t.lib.units[&"hydra_drive"]) == null, "other heroes have none yet")
+	var sim := _fight(["briarwyn"], "hydra_drive")
+	t.check(sim.units[0].hero_skills[0].has("fusion") and sim.fusion_rules != null, "the fusion skill is first")
+	t.check(not _row_of(sim, "briarwyn").is_empty(), "the fusion skill has a source row")
+	var plain := _fight(["briarwyn"])
+	t.check(plain.fusion_rules == null and plain.perk_rules == null, "no rules without fusion heroes or rule perks")
+	for perk: PerkData in t.lib.perks.values():
+		if perk.rule != &"":
+			t.check(perk.for_heroes and not perk.for_items and not perk.stackable, "%s is a hero perk, once" % perk.id)
+	var hero_perks: Array = t.lib.perks.values().filter(func(p: PerkData) -> bool: return p.for_heroes)
+	t.check(hero_perks.size() == 15, "12 rule perks and 3 economy ones for heroes: %d" % hero_perks.size())
+
+
+func _test_thornline() -> void:
+	var sim := _fight(["briarwyn"], "hydra_drive")
+	var foes := _foes(sim)
+	foes[0].cell = Vector2i(0, 2)
+	foes[1].cell = Vector2i(6, 2)
+	foes[2].cell = Vector2i(3, 0)
+	foes[3].cell = Vector2i(5, 0)
+	foes[1].is_boss = true
+	var events := _cast(sim)
+	var hits := _of(events, "damage")
+	t.check(hits.map(func(e: Dictionary) -> int: return e["element"]).has(CardData.Element.WATER)
+		and hits.map(func(e: Dictionary) -> int: return e["element"]).has(CardData.Element.NATURE), "the arrow hits with both elements")
+	t.check(_of(events, "reaction").size() == 1, "one reaction per cast")
+	# The same element twice: no reaction that reaches other rows.
+	sim = _fight(["briarwyn"], "mosswarden")
+	foes = _foes(sim)
+	foes[0].cell = Vector2i(0, 2)
+	foes[1].cell = Vector2i(6, 2)
+	foes[2].cell = Vector2i(3, 0)
+	foes[3].cell = Vector2i(5, 0)
+	foes[1].is_boss = true
+	events = _cast(sim)
+	t.check(_lost(foes[0]) > 0 and _lost(foes[1]) > 0 and _lost(foes[2]) == 0, "the arrow hits one whole row")
+	t.check(foes[0].get_status(BattleUnit.Status.ROOT) == 2 and foes[1].get_status(BattleUnit.Status.ROOT) == 1, "root, bosses 1 s")
+	t.check(_of(events, "fusion").size() == 1 and _of(events, "zone")[0]["kind"] == "thorns", "events of the thorns")
+	var before := _lost(foes[0])
+	events = _steps(sim, 6.0)
+	t.check(_of(events, "damage").size() >= 12 and _lost(foes[0]) > before and _lost(foes[2]) == 0, "thorns hurt each second")
+	t.check(foes[0].get_status(BattleUnit.Status.ROOT) == 0, "rooted only once")
+	t.check(_of(events, "zone_end").size() == 1 and _of(events, "fusion_end").size() == 1, "the thorns end")
+	t.check(_of(_steps(sim, 2.0), "damage").is_empty(), "and stop hurting")
+
+
+func _test_wildfire_seed() -> void:
+	var sim := _fight(["emberroot"], "wildspark")
+	var foes := _foes(sim)
+	for i in foes.size():
+		foes[i].cell = Vector2i(i * 2 if i == 3 else i, 2)
+	sim.units[0].target = foes[0]
+	foes[0].hp = 1
+	_cast(sim)
+	t.check(not foes[0].is_alive() and _lost(foes[1]) == 0, "the seeded enemy dies first")
+	_steps(sim, 0.1)
+	t.check(_lost(foes[1]) > 0 and _lost(foes[2]) == 0, "it explodes on adjacent enemies")
+	var seeds: Dictionary = sim.fusion_rules._seeds
+	t.check(seeds.size() == 2 and seeds[foes[1].id]["generation"] == 1, "the seed jumps to 2 others")
+	seeds[foes[1].id]["generation"] = 2
+	seeds.erase(foes[2].id)
+	foes[1].hp = 0
+	sim._on_died(foes[1])
+	_steps(sim, 0.1)
+	t.check(seeds.is_empty(), "the last generation does not jump")
+
+
+func _test_second_dawn() -> void:
+	var sim := _fight(["solpetal", "briarwyn"], "hydra_drive")
+	var foe := _foes(sim)[0]
+	var hero := sim.units[1]
+	_cast(sim)
+	sim.deal_damage(foe, hero, 99999)
+	sim.lose_hp(hero, 99999, "Burn")
+	sim.lose_hp(sim.commander, 5, "Burn")
+	t.check(hero.hp == 1 and sim.commander.hp == HIGH_HP - 5, "heroes stay at 1 HP, You not")
+	_steps(sim, 3.0)
+	t.check(hero.hp > 1, "everyone is healed at the end")
+	sim.lose_hp(hero, 99999, "Burn")
+	t.check(not hero.is_alive(), "afterwards they can die again")
+
+
+func _test_living_fortress() -> void:
+	var sim := _fight(["mosswarden", "briarwyn"], "hydra_drive")
+	var tank := sim.units[0]
+	var other := sim.units[1]
+	var foes := _foes(sim)
+	foes[1].is_boss = true
+	other.hp = 1
+	tank.hp = tank.max_hp
+	_cast(sim)
+	for foe in foes:
+		foe.stun_ticks = 0
+		foe.target = other
+		foe.attack = 0
+	_steps(sim, 0.1)
+	t.check(foes[0].target == tank and foes[1].target == tank, "all enemies target it")
+	var before := tank.hp
+	sim.deal_damage(foes[0], tank, 20)
+	var plain := before - tank.hp
+	foes[1].target = other
+	_steps(sim, 1.2)
+	t.check(sim.fusion_rules.taunter(sim, foes[1]) == null and sim.fusion_rules.taunter(sim, foes[0]) == tank,
+		"a boss is taunted for 1 s")
+	t.check(plain < 20 and plain > 0, "it takes less damage: %d" % plain)
+	for foe in foes:
+		foe.stun_ticks = HIGH_HP
+	_steps(sim, 3.0)
+	t.check(other.hp > 1, "half of the damage heals the team")
+
+
+func _test_phoenix_rush() -> void:
+	var sim := _fight(["wildspark"], "hydra_drive")
+	var unit := sim.units[0]
+	var foes := _foes(sim)
+	foes[0].cell = Vector2i(3, 3)
+	foes[1].cell = Vector2i(3, 2)
+	foes[2].cell = Vector2i(5, 1)
+	foes[0].hp = 1
+	var events := _cast(sim)
+	t.check(_lost(foes[1]) > 0 and _lost(foes[2]) > 0, "a kill makes it charge once more")
+	t.check(_of(events, "move").size() == 2 and sim.unit_at(unit.cell) == unit and unit.cell.y < BattleSim.PLAYER_FIRST_ROW,
+		"it ends on a free cell")
+	var cells: Array = _of(events, "zone")[0]["cells"]
+	t.check(cells.has(Vector2i(3, 2)), "the line burns")
+	var before := _lost(foes[1])
+	_steps(sim, 1.0)
+	t.check(_lost(foes[1]) > before, "burning cells hurt")
+
+
+func _test_monsoon() -> void:
+	var sim := _fight(["raincaller"], "emberroot")
+	var foes := _foes(sim)
+	var events := _cast(sim)
+	t.check(_of(events, "reaction").size() == 1, "one reaction at the cast")
+	events = _steps(sim, 1.0)
+	t.check(_of(events, "damage").size() >= foes.size(), "rain hurts each second")
+	var foe := foes[1]
+	foe.flags.erase("rain_ready")
+	foe.mark_ready_tick = 0
+	_steps(sim, 1.0)
+	t.check(foe.mark == CardData.Element.WATER, "enemies are marked with Water again")
+	sim._skill_reacted = false
+	sim.mark_enemy(sim.units[0], foe, CardData.Element.FIRE)
+	sim.set_mark(foe, CardData.Element.WATER)
+	sim._skill_reacted = false
+	sim.mark_enemy(sim.units[0], foe, CardData.Element.FIRE)
+	t.check(_of(sim.take_events(), "reaction").size() == 1, "at most one reaction per 1.5 s")
+	sim.tick += 15
+	sim.set_mark(foe, CardData.Element.WATER)
+	sim._skill_reacted = false
+	sim.mark_enemy(sim.units[0], foe, CardData.Element.FIRE)
+	t.check(_of(sim.take_events(), "reaction").size() == 1, "and again after that")
+
+
+func _test_bastion() -> void:
+	var sim := _fight(["aegis_01", "briarwyn"], "hydra_drive")
+	var foe := _foes(sim)[0]
+	var hero := sim.units[1]
+	_cast(sim)
+	for i in 6:
+		sim.deal_damage(foe, hero, 5)
+	t.check(hero.hp == hero.max_hp, "6 hits do nothing")
+	t.check(_of(sim.take_events(), "fusion_end").size() == 1, "then the wall is gone")
+	sim.deal_damage(foe, hero, 5)
+	t.check(hero.hp < hero.max_hp, "the 7th hits")
+	_cast(sim)
+	_steps(sim, 8.0)
+	var before := hero.hp
+	sim.deal_damage(foe, hero, 5)
+	t.check(hero.hp < before, "it ends after 8 s")
+
+
+func _test_siege() -> void:
+	var sim := _fight(["pyroclast"], "wildspark")
+	var unit := sim.units[0]
+	var foes := _foes(sim)
+	foes[0].cell = Vector2i(3, 1)
+	foes[1].cell = Vector2i(4, 1)
+	foes[2].cell = Vector2i(0, 4)
+	foes[3].cell = Vector2i(6, 4)
+	_cast(sim)
+	unit.stun_ticks = 0
+	unit.target = foes[0]
+	unit.attack_cooldown = 0
+	var events := _steps(sim, 0.1)
+	t.check(unit.cell == Vector2i(3, 7) and _of(events, "attack").size() == 1, "it stands still and shoots far")
+	t.check(_lost(foes[1]) > 0 and _lost(foes[2]) == 0 and _lost(foes[0]) > _lost(foes[1]), "a mortar shot hits 3x3")
+	_steps(sim, 8.0)
+	t.check(unit.cell != Vector2i(3, 7), "afterwards it walks again")
+
+
+func _test_void_twin() -> void:
+	var sim := _fight(["nullwing"], "hydra_drive")
+	var unit := sim.units[0]
+	var foe := _foes(sim)[0]
+	_cast(sim)
+	unit.next_skill = 1
+	sim.cast_all(unit)
+	var casts := _of(sim.take_events(), "skill")
+	t.check(casts.size() == 2 and casts[0]["name"] == casts[1]["name"], "the twin repeats the skill")
+	sim._attack(unit, foe)
+	var twin_hits := _of(sim.take_events(), "damage").map(func(e: Dictionary) -> int: return e["element"])
+	t.check(twin_hits.count(CardData.Element.SHADOW) >= 2 and twin_hits.has(CardData.Element.WATER), "and attacks, with both elements")
+	_steps(sim, 6.0)
+	sim.cast_all(unit)
+	t.check(_of(sim.take_events(), "skill").size() <= 1, "gone after 6 s")
+
+
+func _perk_fight(perk: String, ids: Array = ["briarwyn"], encounter: String = "imp_legion") -> BattleSim:
+	var sim := _fight(ids, "", [perk], encounter)
+	t.check(sim.perk_rules != null, "%s has rules" % perk)
+	return sim
+
+
+func _fired(sim: BattleSim, rule: String) -> int:
+	return _of(sim.take_events(), "perk").filter(func(e: Dictionary) -> bool: return e["rule"] == rule).size()
+
+
+func _test_perks() -> void:
+	# Echo
+	var sim := _perk_fight("echo")
+	var unit := sim.units[0]
+	var skills := 0
+	for i in 6:
+		sim.cast_all(unit)
+	var events := sim.take_events()
+	skills = _of(events, "skill").size()
+	t.check(skills == 8 and _of(events, "perk").size() == 2, "every 3rd skill is repeated: %d" % skills)
+	# Last Stand
+	sim = _perk_fight("last_stand", ["briarwyn", "hydra_drive"])
+	unit = sim.units[0]
+	var ticks := sim._attack_interval(unit)
+	sim.lose_hp(unit, 99999, "Burn")
+	t.check(unit.hp == 1 and sim._attack_interval(unit) == ticks / 2, "it fights on, twice as fast")
+	sim.heal(unit, 999, unit)
+	_steps(sim, 2.9)
+	t.check(unit.is_alive(), "for 3 s")
+	_steps(sim, 0.1)
+	t.check(not unit.is_alive(), "then dies, healed or not")
+	# Executioner
+	sim = _perk_fight("executioner")
+	var foe := _foes(sim)[0]
+	foe.hp = foe.max_hp * 12 / 100 + 1
+	sim.deal_damage(sim.units[0], foe, 2)
+	t.check(not foe.is_alive(), "under 12% it dies")
+	var boss := _foes(sim)[0]
+	boss.is_boss = true
+	boss.hp = 100
+	sim.deal_damage(sim.units[0], boss, 2)
+	t.check(boss.is_alive(), "no execute on a boss")
+	# Ricochet
+	sim = _perk_fight("ricochet")
+	sim._attack(sim.units[0], _foes(sim)[0])
+	var hits := _of(sim.take_events(), "damage")
+	t.check(hits.size() == 2 and hits[1]["target"] != hits[0]["target"] and hits[1]["amount"] < hits[0]["amount"], "attacks bounce")
+	t.check(_row_of(sim, "ricochet").get("damage", 0) > 0, "the bounce has its own row")
+	# Reaper
+	sim = _perk_fight("reaper")
+	unit = sim.units[0]
+	unit.stun_ticks = 0
+	unit.max_mana = 60
+	unit.mana = 0
+	foe = _foes(sim)[0]
+	foe.hp = 1
+	sim.deal_damage(unit, foe, 5)
+	t.check(unit.mana == unit.max_mana, "a kill fills the bar")
+	unit.attack_cooldown = 1000
+	unit.move_cooldown = 1000
+	events = _steps(sim, 0.1)
+	t.check(_of(events, "skill").size() == 1 and unit.mana < unit.max_mana, "and it casts")
+	# Giant Slayer
+	sim = _perk_fight("giant_slayer")
+	foe = _foes(sim)[0]
+	sim._attack(sim.units[0], foe)
+	t.check(_fired(sim, "giant_slayer") == 0, "nothing extra on a normal enemy")
+	foe.is_boss = true
+	var before := foe.hp
+	sim._attack(sim.units[0], foe)
+	events = sim.take_events()
+	t.check(_of(events, "lose_hp").size() == 1 and _of(events, "lose_hp")[0]["amount"] == HIGH_HP / 100 and foe.hp < before,
+		"1% of max HP on a boss")
+	# Slow Burn
+	sim = _perk_fight("slow_burn")
+	foe = _foes(sim)[0]
+	sim.deal_damage(sim.units[0], foe, 100)
+	var first := _lost(foe)
+	sim.tick = 100
+	sim.deal_damage(sim.units[0], foe, 100)
+	t.check(absi(_lost(foe) - first - int(round(first * 1.3))) <= 1, "+30%% after 10 s: %d, %d" % [first, _lost(foe) - first])
+	# First Blood
+	sim = _perk_fight("first_blood")
+	foe = _foes(sim)[0]
+	foe.stun_ticks = 0
+	sim._attack(sim.units[0], foe)
+	t.check(_of(sim.take_events(), "damage")[0]["crit"] and foe.stun_ticks == 20, "first attack crits and stuns 2 s")
+	# Phase Step
+	sim = _perk_fight("phase_step")
+	unit = sim.units[0]
+	unit.stun_ticks = 0
+	foe = _foes(sim)[0]
+	foe.cell = Vector2i(3, 4)
+	sim._attack(foe, unit)
+	t.check(unit.hp == unit.max_hp and sim.cells_apart(unit.cell, foe.cell) == 1, "dodges and steps behind")
+	sim.deal_damage(foe, unit, 5)
+	t.check(unit.hp < unit.max_hp, "not again within 5 s")
+	sim.tick += 50
+	before = unit.hp
+	sim.deal_damage(foe, unit, 5)
+	t.check(unit.hp == before, "again after 5 s")
+	# Guardian
+	sim = _perk_fight("guardian", ["briarwyn", "hydra_drive"])
+	unit = sim.units[0]
+	var friend := sim.units[1]
+	friend.hp = 3
+	sim.deal_damage(_foes(sim)[0], friend, 10)
+	t.check(friend.hp == 3 and unit.hp < unit.max_hp, "takes the killing blow")
+	sim.deal_damage(_foes(sim)[0], friend, 10)
+	t.check(not friend.is_alive(), "only once")
+	# Mana Thief
+	sim = _perk_fight("mana_thief")
+	unit = sim.units[0]
+	unit.max_mana = 100
+	unit.stun_ticks = 0
+	foe = _foes(sim)[0]
+	foe.max_mana = 100
+	foe.mana = 30
+	unit.mana = 0
+	sim._attack(unit, foe)
+	t.check(foe.mana == 20 and unit.mana == 10 + t.lib.rules.mana_per_attack, "steals mana: %d, %d" % [foe.mana, unit.mana])
+	# Unstable Core
+	sim = _perk_fight("unstable_core", ["briarwyn", "hydra_drive"])
+	unit = sim.units[0]
+	var foes := _foes(sim)
+	foes[0].cell = unit.cell + Vector2i(0, -1)
+	foes[1].cell = Vector2i(0, 0)
+	sim.lose_hp(unit, 99999, "Burn")
+	_steps(sim, 0.1)
+	t.check(_lost(foes[0]) > 0 and _lost(foes[1]) == 0, "explodes on adjacent enemies")
+
+
+## Whole fights with fusion heroes and every rule perk: same seed, same fight.
+func _test_determinism() -> void:
+	var rule_ids: Array = t.lib.perks.values().filter(func(p: PerkData) -> bool: return p.rule != &"").map(
+		func(p: PerkData) -> String: return String(p.id))
+	rule_ids.sort()
+	var fusions := ["briarwyn", "emberroot", "solpetal", "mosswarden", "wildspark", "raincaller", "aegis_01",
+		"pyroclast", "nullwing"]
+	var encounters: Array = t.lib.encounters.keys()
+	encounters.sort()
+	for run_index in 18:
+		var logs: Array[String] = []
+		for twice in 2:
+			var heroes: Array = []
+			for i in 3:
+				var hero := CardInstance.new(t.card(fusions[(run_index + i * 3) % fusions.size()]), 3)
+				hero.part = t.card(fusions[(run_index + i * 3 + 1) % fusions.size()])
+				hero.origin = CardInstance.Origin.HYBRID
+				for k in 4:
+					hero.perks.append(t.lib.perks[StringName(rule_ids[(run_index + i * 4 + k) % rule_ids.size()])])
+				heroes.append({"card": hero, "cell": Vector2i(2 + i, 5 + i)})
+			var sim: BattleSim = t._sim(heroes, String(encounters[run_index % encounters.size()]), run_index)
+			var events := sim.start()
+			while not sim.finished:
+				events.append_array(sim.step())
+			t.check(sim.tick <= t.lib.rules.max_battle_seconds * BattleSim.TICKS_PER_SECOND, "fight %d ends" % run_index)
+			var summary := "%s %d %d" % [sim.winner, sim.tick, events.size()]
+			for unit in sim.units:
+				summary += " %d" % unit.hp
+			logs.append(summary)
+		t.check(logs[0] == logs[1], "fight %d is the same twice" % run_index)

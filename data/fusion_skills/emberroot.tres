@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"emberroot"
+display_name = "Wildfire Seed"
+description = "Deal {damage} damage and plant a seed in an enemy. When it dies, it explodes for {blast} damage on adjacent enemies and the seed jumps to {jumps} others, at most {generations} times in a row."
+values = {"damage_power": 1.7, "blast_power": 1.2, "jumps": 2.0, "generations": 2.0}

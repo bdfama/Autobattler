@@ -55,6 +55,7 @@ func _initialize() -> void:
 	_test_you_and_gem_lock()
 	_test_origins_and_merging()
 	_test_merge_takes_board_spot()
+	_test_merge_part_pick()
 	_test_skill_fusing()
 	_test_campfire_rotation()
 	_test_every_encounter_ends()
@@ -99,6 +100,7 @@ func _initialize() -> void:
 	await _test_map_screen()
 	await _test_place_screens()
 	_test_music()
+	preload("res://tests/fusion_tests.gd").new(self).run()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -1512,6 +1514,40 @@ func _test_merge_takes_board_spot() -> void:
 	run.pending_level_ups.clear()
 
 
+func _test_merge_part_pick() -> void:
+	var run := _fresh_run()
+	var keep := CardInstance.new(card("emberroot"), 2)
+	keep.origin = CardInstance.Origin.NATURE
+	var other := CardInstance.new(card("hydra_drive"), 2)
+	other.origin = CardInstance.Origin.MECH
+	other.pick_skill(7, true) # Not a skill of level 2.
+	other.skill_picks = {"2": [3, 4, 5], "3": [6, 7, 8]} # A level 3 pick waits for the merge.
+	run.deck.assign([keep, other])
+	var preview: CardInstance = run.merge_preview(keep, other)
+	check(preview.level == 3 and preview.active_skills(true) == [8], "carried picks are cut to the newest one")
+	check(run.merge_preview(keep, other, 9).active_skills(true) == [9] and keep.skill_picks.is_empty(), "a preview shows the pick")
+	check(run.merge_preview(keep, other, 1).active_skills(true) == [8], "a pick of another level falls back to the default")
+	var lines: PackedStringArray = preview.skill_lines()
+	var fusion: FusionSkillData = root.get_node("CardDB").fusion_of(keep.data.unit)
+	check(lines.size() == HeroSkill.PICKS + HeroSkill.PART_PICKS + 2 and lines[0].begins_with(fusion.display_name + ": ")
+		and lines[4].begins_with("Merged with") and preview.get_description().contains("Merged with"), "hybrid text: " + preview.get_description())
+	run.pending_level_ups.assign([{"card": other, "options": []}])
+	run.merge_heroes(keep, other, 10)
+	check(run.pending_level_ups.size() == 1 and run.pending_level_ups[0]["card"] == keep,
+		"no perk pick for a fusion skill; a pending one moves along")
+	check(keep.active_skills(true) == [10] and keep.active_skills(false) == HeroSkill.default_picks(3), "the merge takes the pick")
+	keep.pick_skill(6, true)
+	check(keep.active_skills(true) == [6], "a new pick replaces the only one")
+	keep.level = 4
+	check(keep.active_skills(true) == [HeroSkill.default_picks(4)[0]], "without a pick the first default of the level")
+	keep.skill_picks["4p"] = [11, 13, 15] # An old save with three.
+	check(keep.active_skills(true) == [15], "three stored picks load as one")
+	keep.pick_skill(12, true)
+	check(keep.skill_picks["4p"] == [12], "and are stored as one")
+	run.deck.clear()
+	run.pending_level_ups.clear()
+
+
 func _test_skill_fusing() -> void:
 	var run := _fresh_run()
 	var nova := CardInstance.new(card("fire_nova"))
@@ -2289,6 +2325,9 @@ func _test_merge_popup() -> void:
 			var of_part := from == other
 			var i: int = slots[from]
 			slots[from] += 1
+			if change["state"] == "lost":
+				check(of_part and i >= HeroSkill.PART_PICKS and change["new"].is_empty(), "only the other's skills beyond the chosen one are lost")
+				continue
 			var unit := from.data.unit
 			var now: int = preview.active_skills(of_part)[i]
 			check(change["new"][0]["text"] == "%s\n%s" % [unit.skill_names[now], HeroSkill.describe(unit, now, preview.level, unit.skill_power_at(preview.level))],
@@ -2297,8 +2336,9 @@ func _test_merge_popup() -> void:
 				var was: int = from.active_skills(false)[i]
 				check(change["old"][0]["text"] == "%s\n%s" % [unit.skill_names[was], HeroSkill.describe(unit, was, from.level, unit.skill_power_at(from.level))], "the old skill of the same slot")
 		check(slots[keep] == (0 if preview.level == keep.level else 3) and slots[other] == 3, "each slot that changes shows once at %s" % [levels])
-		check(not changes.any(func(c: Dictionary) -> bool: return c["state"] == "lost"), "no hero skill is lost: each slot has a successor")
-		check(changes.all(func(c: Dictionary) -> bool: return (c["state"] == "new") == (c["from"] == other and other.level == preview.level)), "only skills that come along as they are count as new")
+		check(changes.filter(func(c: Dictionary) -> bool: return c["state"] == "lost").size() == HeroSkill.PICKS - HeroSkill.PART_PICKS,
+			"the other hero keeps one skill")
+		check(changes.all(func(c: Dictionary) -> bool: return c["state"] == "lost" or (c["state"] == "new") == (c["from"] == other and other.level == preview.level)), "only skills that come along as they are count as new")
 		for id: String in ["level", "heart", "sword", "magic", "skill", "slot"]:
 			check(rows.has(id) and not rows[id]["minor"], "%s always has a row" % id)
 		var kinds: Array = lost.map(func(i: Dictionary) -> String: return i["kind"])
@@ -2556,11 +2596,13 @@ func _test_class_heroes() -> void:
 	hero.origin = CardInstance.Origin.HYBRID
 	var sim := _sim([{"card": hero, "cell": Vector2i(3, 9)}], "slimes")
 	var mage := sim.units[0]
-	check(mage.hero_skills.size() == 6 and mage.part_power > 0.0, "a merged hero has the skills of both")
+	var halves: Array = mage.hero_skills.map(func(s: Dictionary) -> bool: return s.get("part", false))
+	check(halves.count(true) == HeroSkill.PART_PICKS and halves.count(false) == HeroSkill.PICKS + 1 and mage.hero_skills[0].has("fusion") and mage.part_power > 0.0,
+		"a merged hero has its fusion skill, its own skills and one of the other half")
 	var names: Array = []
 	sim.start()
 	for i in 2:
-		sim.cast_hero_skill(mage, mage.hero_skills[i])
+		sim.cast_hero_skill(mage, mage.hero_skills[i + 1])
 	for event in sim._take_events():
 		if event["type"] == "skill":
 			names.append(event["fx"])

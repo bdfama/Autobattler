@@ -71,6 +71,11 @@ func perks_for(kind: CardData.Kind) -> Array[PerkData]:
 	return list
 
 
+## The fusion skill of a merged hero that keeps this unit; null when not built yet.
+func fusion_of(unit: UnitData) -> FusionSkillData:
+	return FusionSkillData.of(unit)
+
+
 ## Curse cards an elite can add to your deck.
 func curse_cards() -> Array[CardData]:
 	var list: Array[CardData] = []

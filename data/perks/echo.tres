@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"echo"
+display_name = "Echo"
+description = "Every 3rd skill is repeated for free."
+for_items = false
+stackable = false
+rule = &"echo"

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"giant_slayer"
+display_name = "Giant Slayer"
+description = "Attacks on elites and bosses also deal 1% of their max HP."
+for_items = false
+stackable = false
+rule = &"giant_slayer"

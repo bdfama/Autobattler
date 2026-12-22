@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"solpetal"
+display_name = "Second Dawn"
+description = "For {seconds}s no hero can drop below 1 HP (You not included). Then every hero is healed for {heal}."
+values = {"heal_power": 0.7, "seconds": 3.0}

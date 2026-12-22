@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"aegis_01"
+display_name = "Bastion Protocol"
+description = "A wall of light: the next {hits} hits on your heroes deal no damage. Ends after {seconds}s."
+values = {"hits": 6.0, "seconds": 8.0}

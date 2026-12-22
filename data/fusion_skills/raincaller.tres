@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"raincaller"
+display_name = "Monsoon"
+description = "Deal {hit} damage to all enemies and make it rain for {seconds}s: every second enemies count as marked with Water and take {rain} damage, so other elements react (once per enemy each {cooldown}s)."
+values = {"hit_power": 0.5, "rain_power": 0.2, "seconds": 6.0, "cooldown": 1.5}

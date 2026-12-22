@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mosswarden"
+display_name = "Living Fortress"
+description = "For {seconds}s all enemies attack this hero and it takes {less}% less damage. Then {share}% of the damage it took heals the team."
+values = {"seconds": 4.0, "less": 40.0, "share": 50.0}
