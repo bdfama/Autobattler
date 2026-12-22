@@ -14,6 +14,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Enemy abilities can add curse cards (`AddCurseCardEffect` -> `add_curse` event), at most `max_curses_per_fight` per fight. From act 2, fights get `reinforcements_per_act` extra enemies per act; `enemy_scaling()` scales stats per floor/act, Eternal by `eternal_scaling`.
 - Pace: `attack_tempo` / `move_tempo` slow all units; enemies get `enemy_/elite_/boss_hp_factor` and `_attack_factor` per encounter kind. Burn/Poison/Regen still tick once per second.
 - Target median fight at 1x with spells: normal 14-22 s, elite 20-35 s, boss 30-50 s; overbuilt teams win normals under 6 s. Re-measure after changing stats or these levers, over whole runs: wounds carry over, so numbers that look fine per fight can still kill a run.
+- Relic hooks (`RelicEffect.on_second/on_attack/on_enemy_died/on_half_hp/on_card_played`, `first_attack_crit`, `cheat_death_percent`) run through `_relic_hook`; a relic that did something emits a "relic" event. Relic effects go through `apply_relic_effects`, which restores the state of an effect it interrupts.
 - Wounds: heroes start with `CardInstance.wound` (fraction of HP missing), applied after relics.
 - Player HP: with no heroes left enemies hit the player (`player_damage_factor`); overtime after `overtime_seconds`.
 - Effects (`scripts/data/effects/`): Damage, Block, Heal, ApplyStatus, DrawCards, GainEnergy, AddCurseCard. `per_level` is the bonus per level.

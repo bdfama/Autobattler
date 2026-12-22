@@ -60,6 +60,96 @@ static func relic_button(text: String, on_pressed: Callable, min_width: int = 26
 	return b
 
 
+## The relic's own picture, or its first letter if it has none (blessings).
+static func relic_icon(relic: RelicData, side: int = 32) -> Control:
+	if relic.art == null:
+		var letter := label(relic.display_name.left(1), side / 2, RELIC_COLOR)
+		letter.custom_minimum_size = Vector2(side, side)
+		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		return letter
+	var picture := TextureRect.new()
+	picture.texture = relic.art
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = Vector2(side, side)
+	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return picture
+
+
+## Big button to take or buy a relic: icon, name and the full text of what it does.
+static func relic_card(relic: RelicData, on_pressed: Callable, note: String = "", width: int = 280) -> Button:
+	var b := relic_button("", on_pressed, width)
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	row.add_child(relic_icon(relic, 64))
+	var texts := VBoxContainer.new()
+	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.add_theme_constant_override("separation", 0)
+	row.add_child(texts)
+	texts.add_child(label(relic.display_name + note, 17, GOLD))
+	var text := label(relic.build_description(), 13)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(width - 96, 0)
+	texts.add_child(text)
+	# Buttons don't grow with their children, so follow the text's height.
+	var fit := func() -> void: b.custom_minimum_size.y = maxf(row.get_combined_minimum_size().y + 20, 88)
+	row.minimum_size_changed.connect(fit)
+	fit.call()
+	return b
+
+
+const HEADER_RELICS := 9
+
+## Relic icons for the header; hover for the text, click for the whole list. The icons are
+## named "Relic_<id>" so a fight can flash them.
+static func _relic_bar(parent: Control) -> Control:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 4)
+	if RunState.relics.is_empty() and RunState.blessings.is_empty():
+		row.add_child(label("Relics: none", 16, MUTED))
+		return row
+	var shown := RunState.relics.slice(0, HEADER_RELICS)
+	for relic in shown:
+		var b := Button.new()
+		b.flat = true
+		b.name = "Relic_%s" % relic.id
+		b.custom_minimum_size = Vector2(34, 32)
+		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		b.tooltip_text = "%s\n%s" % [relic.display_name, relic.build_description()]
+		b.focus_mode = Control.FOCUS_NONE
+		var icon := relic_icon(relic, 32)
+		icon.position = Vector2(1, 0)
+		icon.size = Vector2(32, 32)
+		b.add_child(icon)
+		b.pressed.connect(RelicList.open.bind(parent))
+		row.add_child(b)
+	var more: PackedStringArray = []
+	if RunState.relics.size() > shown.size():
+		more.append("+%d" % (RunState.relics.size() - shown.size()))
+	if not RunState.blessings.is_empty():
+		more.append("Blessings %d" % RunState.blessings.size())
+	if not more.is_empty():
+		var rest := Button.new()
+		rest.flat = true
+		rest.text = " · ".join(more)
+		rest.add_theme_font_size_override("font_size", 15)
+		rest.add_theme_color_override("font_color", MUTED)
+		rest.focus_mode = Control.FOCUS_NONE
+		rest.pressed.connect(RelicList.open.bind(parent))
+		row.add_child(rest)
+	return row
+
+
 static func element_color(element: CardData.Element) -> Color:
 	return ELEMENT_COLORS.get(element, Color.GRAY)
 
@@ -125,28 +215,7 @@ static func run_header(parent: Control) -> HBoxContainer:
 	bar.add_child(label("Gold %d" % RunState.gold, 20, Color("f0c75a")))
 	bar.add_child(label("%s · Floor %d/%d" % [RunState.act_name(), RunState.floor_number(), RunState.act_floors()], 20))
 	bar.add_child(label("Cards %d" % RunState.draw_pile().size(), 20))
-	var relic_names: PackedStringArray = []
-	for relic in RunState.relics:
-		relic_names.append(relic.display_name)
-	# Short list (hover for all); a long one would run off the screen.
-	var relic_text := "none"
-	if relic_names.size() > 3:
-		relic_text = "%s +%d more" % [", ".join(relic_names.slice(0, 2)), relic_names.size() - 2]
-	elif relic_names.size() > 0:
-		relic_text = ", ".join(relic_names)
-	var relics := label("Relics: %s" % relic_text, 16, UiKit.MUTED)
-	relics.mouse_filter = Control.MOUSE_FILTER_PASS
-	relics.clip_text = true
-	relics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tips: PackedStringArray = []
-	for relic in RunState.relics:
-		tips.append("%s: %s" % [relic.display_name, relic.build_description()])
-	for blessing in RunState.blessings:
-		tips.append("%s (%d fights): %s" % [blessing["relic"].display_name, blessing["fights"], blessing["relic"].build_description()])
-	if not RunState.blessings.is_empty():
-		relics.text += "  ·  Blessings %d" % RunState.blessings.size()
-	relics.tooltip_text = "\n".join(tips)
-	bar.add_child(relics)
+	bar.add_child(_relic_bar(parent))
 	if not RunState.afflictions.is_empty():
 		var names: PackedStringArray = []
 		var curse_tips: PackedStringArray = []

@@ -46,6 +46,7 @@ func _initialize() -> void:
 	_test_hybrids_and_fused_skills()
 	_test_prepared_cards()
 	_test_you_relics()
+	_test_trigger_relics()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -1007,9 +1008,9 @@ func _test_you_fights() -> void:
 	var plain := _solo(null)
 	check(plain.commander.max_hp == 50 and plain.commander.magic_power == 0, "no You: nothing changes")
 	var bare := _solo(_you([]))
-	check(bare.commander.max_hp == 100 and bare.commander.magic_power == 120 and bare.commander.attack == 0,
+	check(bare.commander.max_hp == 100 and bare.commander.magic_power == 152 and bare.commander.attack == 0,
 		"lone wolf without gear: HP and magic only")
-	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 100, "magic": 120}, "bonus: %s" % bare.you_bonus())
+	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 100, "magic": 152}, "bonus: %s" % bare.you_bonus())
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
 	check(you.max_hp == 120 and you.hp == 72, "bonus HP keeps the same health fraction: %d/%d" % [you.hp, you.max_hp])
@@ -1098,6 +1099,90 @@ func _test_you_relics() -> void:
 	_clear_defenses(sim.units[0])
 	sim.deal_damage(sim.commander, sim.units[0], 20)
 	check(sim.commander.hp == 22, "blood pact heals 10%%: %d" % sim.commander.hp)
+
+
+func _relic_sim(id: String, act: int = 1) -> BattleSim:
+	var list: Array[RelicData] = [lib.relics[StringName(id)]]
+	var sim := BattleSim.new(lib.rules, 50, 50, [_hero("ember_knight", Vector2i(3, 5)), _hero("grove_warden", Vector2i(2, 5))],
+		lib.encounters[&"slimes"], 1, list, 1, act)
+	for unit in sim.units:
+		_clear_defenses(unit)
+		unit.crit_chance = 0
+		unit.on_hit_effects.clear()
+		unit.max_mana = 0
+		unit.element = CardData.Element.NEUTRAL
+	return sim
+
+
+func _test_trigger_relics() -> void:
+	for relic: RelicData in lib.relics.values():
+		check(relic.art != null and relic.art.get_width() == 32, "%s has its own icon" % relic.id)
+		check(relic.build_description().length() > 10, "%s: %s" % [relic.id, relic.build_description()])
+	var sim := _relic_sim("venom_fang")
+	var foe: BattleUnit = sim.units[2]
+	foe.max_hp = 9999
+	foe.hp = 9999
+	sim._attack(sim.units[0], foe)
+	sim._attack(sim.units[0], foe)
+	check(foe.get_status(BattleUnit.Status.POISON) == 6, "first attack poisons once: %d" % foe.get_status(BattleUnit.Status.POISON))
+	sim._attack(sim.units[1], foe)
+	check(foe.get_status(BattleUnit.Status.POISON) == 12, "every hero has a first attack")
+	sim = _relic_sim("venom_fang", 2)
+	foe = sim.units[2]
+	foe.hp = 9999
+	sim._attack(sim.units[0], foe)
+	check(foe.get_status(BattleUnit.Status.POISON) == 11, "relic effects grow per world")
+	sim = _relic_sim("assassins_eye")
+	foe = sim.units[2]
+	foe.hp = 9999
+	sim._attack(sim.units[0], foe)
+	check(9999 - foe.hp == int(round(sim.units[0].attack * 2.5)), "first attack crits for 250%%: %d" % (9999 - foe.hp))
+	var before := foe.hp
+	sim._attack(sim.units[0], foe)
+	check(before - foe.hp == sim.units[0].attack, "the second attack is normal")
+	sim = _relic_sim("burning_hourglass")
+	foe = sim.units[2]
+	foe.hp = 9999
+	sim._attack(sim.units[0], foe)
+	check(9999 - foe.hp == sim.units[0].attack + 7, "bonus fire damage early on: %d" % (9999 - foe.hp))
+	sim.tick = 51
+	before = foe.hp
+	sim._attack(sim.units[0], foe)
+	check(before - foe.hp == sim.units[0].attack, "no bonus after 5 seconds")
+	sim = _relic_sim("aegis_clock")
+	for unit in sim.units:
+		unit.stun_ticks = 9999
+	for i in 49:
+		sim.step()
+	check(sim.units[0].block == 0, "no shield yet")
+	sim.step()
+	check(sim.units[0].block == 25 and sim.units[1].block == 25 and sim.commander.block == 25 and sim.units[2].block == 0,
+		"after 5 seconds your side gets a shield")
+	sim = _relic_sim("thorn_crown")
+	sim.start()
+	check(sim.units[0].get_status(BattleUnit.Status.THORNS) == 3 and sim.commander.get_status(BattleUnit.Status.THORNS) == 3, "thorns for everyone")
+	sim = _relic_sim("angel_wing")
+	var hero: BattleUnit = sim.units[0]
+	sim.deal_damage(sim.units[2], hero, 9999)
+	check(hero.hp == int(round(hero.max_hp * 0.4)), "angel wing saves a hero")
+	sim.deal_damage(sim.units[2], hero, 9999)
+	check(not hero.is_alive(), "only once per fight")
+	sim = _relic_sim("iron_heart")
+	hero = sim.units[0]
+	sim.lose_hp(hero, hero.max_hp / 2 + 1, "test")
+	sim.lose_hp(hero, 1, "test")
+	check(hero.block == 30, "iron heart gives block once: %d" % hero.block)
+	sim = _relic_sim("powder_keg")
+	var chained: int = sim.units[3].hp
+	sim.deal_damage(sim.commander, sim.units[2], 9999)
+	check(sim.units[3].hp == chained - 12, "a dying enemy explodes")
+	sim = _relic_sim("frost_bell")
+	sim._attack(sim.units[0], sim.units[2])
+	check(sim.units[2].stun_ticks > 0, "first attack stuns")
+	sim = _relic_sim("spell_prism")
+	sim.units[0].max_mana = 100
+	sim.play_spell(CardInstance.new(card("war_cry")))
+	check(sim.units[0].mana == 15, "a card gives mana")
 
 
 ## Not pass/fail: win rate of a basic board (4 starting heroes, no spells) per encounter.

@@ -48,5 +48,39 @@ func on_battle_start(_sim: BattleSim) -> void:
 	pass
 
 
+## Hooks during the fight return true when they did something (the relic's icon flashes).
+## Every full second.
+func on_second(_sim: BattleSim, _second: int) -> bool:
+	return false
+
+
+## After a basic attack of a hero or of You.
+func on_attack(_sim: BattleSim, _unit: BattleUnit, _foe: BattleUnit) -> bool:
+	return false
+
+
+func on_enemy_died(_sim: BattleSim) -> bool:
+	return false
+
+
+## The first time a hero or You drops below half HP.
+func on_half_hp(_sim: BattleSim, _unit: BattleUnit) -> bool:
+	return false
+
+
+func on_card_played(_sim: BattleSim) -> bool:
+	return false
+
+
+## Damage factor of a guaranteed crit on everyone's first attack; 0 = none.
+func first_attack_crit() -> float:
+	return 0.0
+
+
+## HP percent the first falling hero keeps; 0 = none.
+func cheat_death_percent() -> int:
+	return 0
+
+
 func describe() -> String:
 	return ""

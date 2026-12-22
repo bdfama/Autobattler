@@ -56,9 +56,7 @@ func _build() -> void:
 		relic_row.add_theme_constant_override("separation", 14)
 		column.add_child(relic_row)
 		for relic in _relics:
-			var b := UiKit.relic_button("%s\n%s" % [relic.display_name, relic.build_description()], _pick_relic.bind(relic), 260)
-			b.custom_minimum_size.y = 70
-			relic_row.add_child(b)
+			relic_row.add_child(UiKit.relic_card(relic, _pick_relic.bind(relic), "", 340))
 	if not _card_done:
 		var heading := "Choose a reward:"
 		if RunState.is_elite_node():

@@ -37,6 +37,9 @@ var _events: Array[Dictionary] = []
 var _you: CardInstance = null
 var _you_fights: bool = false
 var _hero_count: int = 0
+var _act_number: int = 1
+## A relic already saved a hero this fight.
+var _cheated_death: bool = false
 var _run_max_hp: int = 1
 var _lifesteal_pool: float = 0.0
 ## Target of the SELF effects of the spell being played.
@@ -69,6 +72,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	_you = you
 	_hero_count = heroes.size()
 	_run_max_hp = player_max_hp
+	_act_number = act
 	_setup_you(floor_number, act)
 	for entry in heroes:
 		var card: CardInstance = entry["card"]
@@ -433,6 +437,8 @@ func step() -> Array[Dictionary]:
 			_act(unit)
 	if _you_fights and commander.is_alive() and not finished:
 		_act_you()
+	if tick % TICKS_PER_SECOND == 0 and not finished:
+		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_second(self, tick / TICKS_PER_SECOND))
 	if not finished:
 		_overtime()
 		if rules.energy_regen_seconds > 0 and tick % (rules.energy_regen_seconds * TICKS_PER_SECOND) == 0:
@@ -472,6 +478,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null) -> bool:
 	_magic = false
 	_current_element = -1
 	_spell_focus = null
+	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
 	_check_end()
 	return true
 
@@ -553,6 +560,7 @@ func _overtime() -> void:
 
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_emit("attack", {"unit": unit.id, "target": foe.id})
+	unit.attacks_made += 1
 	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
 	deal_damage(unit, foe, unit.attack - (unit.item_attack if disarmed else 0), true)
 	if foe.is_alive() or foe.is_commander:
@@ -571,6 +579,8 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 			_current_element = -1
 		_caster = null
 	_count_attack(unit, foe, disarmed)
+	if unit.team == Team.PLAYER and foe.is_alive():
+		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(self, unit, foe))
 	if foe.is_alive():
 		gain_mana(foe, rules.mana_per_hit)
 	if unit.is_alive():
@@ -835,6 +845,85 @@ func _lifesteal(dealt: int) -> void:
 		_reacting = reacting
 
 
+# ---------------------------------------------------------------- relics
+
+## Living heroes and You.
+func everyone() -> Array[BattleUnit]:
+	var list := living(Team.PLAYER)
+	if commander.is_alive():
+		list.append(commander)
+	return list
+
+
+## Asks every relic effect to react; those that did are reported for the UI.
+func _relic_hook(hook: Callable) -> void:
+	for relic in relics:
+		for effect in relic.effects:
+			if finished:
+				return
+			if effect != null and hook.call(effect):
+				_emit("relic", {"id": String(relic.id), "name": relic.display_name})
+
+
+## Runs relic effects as magic of `element`, one level higher per world. It can happen in
+## the middle of another effect, so the state of that one is put back afterwards.
+func apply_relic_effects(effects: Array[Effect], source: BattleUnit, element: CardData.Element, focus: BattleUnit = null) -> bool:
+	if finished:
+		return false
+	var previous := [_current_element, _magic, _caster, _spell_focus, _reacting]
+	_current_element = element
+	_magic = true
+	_caster = source
+	_spell_focus = null
+	_reacting = false
+	for effect in effects:
+		if effect != null:
+			effect.apply(self, source, _act_number - 1, focus)
+	_current_element = previous[0]
+	_magic = previous[1]
+	_caster = previous[2]
+	_spell_focus = previous[3]
+	_reacting = previous[4]
+	return true
+
+
+func _first_attack_crit() -> float:
+	var best := 0.0
+	for relic in relics:
+		for effect in relic.effects:
+			if effect != null:
+				best = maxf(best, effect.first_attack_crit())
+	return best
+
+
+## Once per fight a relic keeps a falling hero on its feet.
+func _cheat_death(target: BattleUnit) -> void:
+	if target.is_alive() or target.team != Team.PLAYER or target.is_commander or _cheated_death:
+		return
+	for relic in relics:
+		for effect in relic.effects:
+			var percent := effect.cheat_death_percent() if effect != null else 0
+			if percent > 0:
+				_cheated_death = true
+				target.hp = maxi(int(round(target.max_hp * percent / 100.0)), 1)
+				_emit("relic", {"id": String(relic.id), "name": relic.display_name})
+				return
+
+
+func _check_half_hp(target: BattleUnit) -> void:
+	if target.team != Team.PLAYER or target.was_below_half or not target.is_alive() or target.hp * 2 >= target.max_hp:
+		return
+	target.was_below_half = true
+	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_half_hp(self, target))
+
+
+func _on_died(unit: BattleUnit) -> void:
+	_emit("died", {"unit": unit.id})
+	_check_end()
+	if unit.team == Team.ENEMY:
+		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_enemy_died(self))
+
+
 # ---------------------------------------------------------------- API for effects
 
 func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = null) -> Array[BattleUnit]:
@@ -903,6 +992,11 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if basic_attack and source.crit_chance > 0 and rng.randi_range(1, 100) <= source.crit_chance:
 		crit = true
 		damage *= rules.crit_multiplier
+	if basic_attack and source.team == Team.PLAYER and source.attacks_made == 1:
+		var sure_crit := _first_attack_crit()
+		if sure_crit > 0.0:
+			damage *= maxf(sure_crit / (rules.crit_multiplier if crit else 1.0), 1.0)
+			crit = true
 	if _magic:
 		damage *= 1.0 + source.magic_power / 100.0
 		damage *= _resist_factor(target.magic_resist)
@@ -925,7 +1019,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - hp_loss, 0)
 	target.stats["blocked"] += blocked
-	_record_damage(source, target, blocked + hp_before - target.hp)
+	var removed := hp_before - target.hp
+	_cheat_death(target)
+	_record_damage(source, target, blocked + removed)
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit,
 		"effect": signi(int(signf(wheel - 1.0)))})
@@ -933,9 +1029,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
 		lose_hp(source, thorns, "Thorns", thorns_source if thorns_source != null else target)
+	_check_half_hp(target)
 	if not target.is_alive():
-		_emit("died", {"unit": target.id})
-		_check_end()
+		_on_died(target)
 	elif total > 0 and source.team == Team.PLAYER and target.team == Team.ENEMY:
 		_mark_or_react(source, target, element)
 
@@ -1003,11 +1099,13 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 		return
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - amount, 0)
-	_record_damage(source, target, hp_before - target.hp)
+	var removed := hp_before - target.hp
+	_cheat_death(target)
+	_record_damage(source, target, removed)
 	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})
+	_check_half_hp(target)
 	if not target.is_alive():
-		_emit("died", {"unit": target.id})
-		_check_end()
+		_on_died(target)
 
 
 func gain_block(target: BattleUnit, amount: int) -> void:

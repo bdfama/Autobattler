@@ -18,6 +18,7 @@ var discard: Array[CardInstance] = []
 var sim: BattleSim
 var speed: float = 1.0
 
+var _header: HBoxContainer
 var _board: BoardView
 var _tokens: Dictionary = {} ## unit id -> UnitToken
 var _hand_row: HBoxContainer
@@ -72,7 +73,7 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
-	UiKit.run_header(self)
+	_header = UiKit.run_header(self)
 	_board = BoardView.new()
 	_board.position = Vector2(70, 50)
 	_board.can_drop_check = _can_drop
@@ -363,6 +364,19 @@ func _update_energy_label() -> void:
 
 
 # ---------------------------------------------------------------- pick up and place
+
+## A relic did something: its icon in the header lights up.
+func _flash_relic(event: Dictionary) -> void:
+	var icon := _header.find_child("Relic_%s" % event["id"], true, false) as Control
+	if icon == null:
+		return
+	icon.pivot_offset = icon.size / 2.0
+	var tween := icon.create_tween()
+	tween.tween_property(icon, "scale", Vector2(1.35, 1.35), 0.08)
+	tween.parallel().tween_property(icon, "modulate", Color(1.8, 1.8, 1.4), 0.08)
+	tween.tween_property(icon, "scale", Vector2.ONE, 0.25)
+	tween.parallel().tween_property(icon, "modulate", Color.WHITE, 0.25)
+
 
 ## Lights up the cells where the picked-up hero or gear can go.
 func _on_held_changed(piece: CardInstance) -> void:
@@ -656,6 +670,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_on_elite_curse(event["name"])
 			"curse":
 				_write("[color=#e08ab4]Curse! [b]%s[/b] strikes your side.[/color]" % event["name"])
+			"relic":
+				_flash_relic(event)
 			"overtime":
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
 			"draw_request":

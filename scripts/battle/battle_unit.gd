@@ -82,6 +82,8 @@ var mark_ready_tick: int = 0 ## No new mark before this tick (after a reaction).
 var part_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
 var part_ability: Dictionary = {} ## {"name": String, "effects": Array[Effect], "level": int, "element": int}
 
+var attacks_made: int = 0 ## Basic attacks this fight.
+var was_below_half: bool = false ## "First time below half HP" relics are used up.
 var attack_cooldown: int = 0
 var move_cooldown: int = 0
 var target: BattleUnit
