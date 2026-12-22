@@ -27,3 +27,8 @@
   Lone Wolf raised with it. 200 runs per build (seeds 1-100 and `SEED=5000`): mage 75 -> 47%, warrior 69 -> 39% with heroes; alone mage 15%,
   warrior 25%. `SEED` shifts the seeds, so a tuned set can be checked on runs it was not tuned on. With the evened-out
   tiles: mage 46%, warrior 38%.
+- Shop in the bot: offers with val >= 2, relics, one surprise pack per shop, a reroll while it still has 120 for a relic after it.
+  `REROLL=0`, `PACK=0`, `SET=interest_max=0` turn parts off. 2026-12-22 (200 runs, seeds 1-100 and `SEED=5000`), off / interest /
+  reroll / pack / all, full clears: warrior 38/41/38/36/39%, mage 46/49/46/56/54%; alone off -> all: warrior 25 -> 28%, mage 16 -> 19%.
+  Gold left at the end with all on: ~200-330; per run 0.4-0.5 packs and under 0.05 rerolls. With `KEEP=40` (rerolls down to 40 gold
+  left) it is 39 / 53%, still only 0.1 reroll per run: the bot spends its gold first, so the reroll is barely measured. No enemy or price change.

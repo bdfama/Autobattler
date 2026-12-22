@@ -7,6 +7,8 @@ const LANES := 5 ## Map columns.
 const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
 const SERVICE_REACH := 3 ## A shop, rest or well is always reachable within this many floors.
 const MAX_TYPE_ROLLS := 50 ## Node type rolls per map before giving up on the guarantees.
+## Kinds of surprise pack a shop can sell; a new kind also needs a case in _pack_pool().
+const PACK_KINDS: Array[StringName] = [&"heroes", &"cards"]
 
 var active: bool = false
 ## This run is the one in the autosave (RunSave), so ending it clears the file. Runs that
@@ -52,6 +54,10 @@ var current_node: int = -1
 ## Map nodes entered this act, in order (the path drawn on the map).
 var visited: Array[int] = []
 var last_gold_reward: int = 0
+## Interest paid by the last fight, not part of last_gold_reward.
+var last_interest: int = 0
+## Rerolls done in the current shop.
+var shop_rerolls: int = 0
 var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
 ## Buff tiles earned from the first bosses; on every battlefield of the run.
@@ -86,6 +92,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	deck.clear()
 	spent.clear()
 	_rolled_gold = -1
+	last_interest = 0
+	shop_rerolls = 0
 	board.clear()
 	relics.clear()
 	relic_stacks.clear()
@@ -569,6 +577,7 @@ func enter_node(index: int) -> String:
 	current_node = index
 	visited.append(index)
 	last_curse_text = ""
+	shop_rerolls = 0
 	changed.emit()
 	match map[index].type:
 		MapNode.Type.SHOP:
@@ -595,6 +604,13 @@ func roll_battle_gold() -> int:
 	return _rolled_gold
 
 
+## Gold the gold you hold now earns when you win a fight.
+func interest() -> int:
+	if rules.interest_step <= 0:
+		return 0
+	return mini(gold / rules.interest_step, rules.interest_max)
+
+
 ## Called after a battle. Returns the next screen.
 ## `wounds`: CardInstance -> fraction of HP missing for heroes that survived.
 ## `seconds`: length of the fight, -1 if unknown.
@@ -615,6 +631,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 			board.erase(hero_cell(hero))
 	_tick_blessings()
 	_update_you_slots()
+	last_interest = 0
 	# There is no retreat: a fight that isn't won ends the run.
 	if hp <= 0 or winner != "player":
 		end_run(false)
@@ -622,7 +639,9 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	var encounter := current_encounter()
 	last_gold_reward = roll_battle_gold()
 	_rolled_gold = -1
-	gold += last_gold_reward
+	# Interest counts the gold held before this fight's own gold.
+	last_interest = interest()
+	gold += last_interest + last_gold_reward
 	_grow_relics(not fallen.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	if map[current_node].type == MapNode.Type.BOSS:
@@ -1363,19 +1382,79 @@ func random_cards(count: int) -> Array[CardData]:
 
 ## The shop's fixed card sections: "heroes", "gear" (items and skills) and "cards" (castable).
 ## Same pool and odds inside a kind as random_cards; a kind that runs out gives fewer.
+## Cards in `shown` (the offers before a reroll) only come back to fill a section up.
 ## Relics are offered separately (random_relics, rules.shop_relics).
-func shop_offers() -> Dictionary:
+func shop_offers(shown: Array[CardData] = []) -> Dictionary:
 	var pool := CardDB.reward_pool().filter(can_acquire)
-	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
-	var known_spell := func(c: CardData) -> bool: return find_instance(c) != null
 	return {
-		"heroes": _draw_offers(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
-				rules.shop_heroes, known, rules.known_hero_share, false),
-		"gear": _draw_offers(pool.filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.HERO and not c.is_castable()),
-				rules.shop_gear, Callable(), 0.0, false),
-		"cards": _draw_offers(pool.filter(func(c: CardData) -> bool: return c.is_castable()),
-				rules.shop_cards, known_spell, rules.known_spell_share, true),
+		"heroes": _shop_section(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
+				rules.shop_heroes, _is_known_hero, rules.known_hero_share, false, shown),
+		"gear": _shop_section(pool.filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.HERO and not c.is_castable()),
+				rules.shop_gear, Callable(), 0.0, false, shown),
+		"cards": _shop_section(pool.filter(func(c: CardData) -> bool: return c.is_castable()),
+				rules.shop_cards, _is_known_spell, rules.known_spell_share, true, shown),
 	}
+
+
+## One shop section: cards not in `shown` first, filled up from `shown` if that is too few.
+func _shop_section(group: Array, count: int, known: Callable, share: float, by_rarity: bool,
+		shown: Array[CardData]) -> Array[CardData]:
+	var fresh := group.filter(func(c: CardData) -> bool: return not shown.has(c))
+	var old := group.filter(func(c: CardData) -> bool: return shown.has(c))
+	var picked := _draw_offers(fresh, count, known, share, by_rarity)
+	picked.append_array(_draw_offers(old, count - picked.size(), known, share, by_rarity))
+	return picked
+
+
+func _is_known_hero(data: CardData) -> bool:
+	return deck.any(func(own: CardInstance) -> bool: return own.data == data)
+
+
+func _is_known_spell(data: CardData) -> bool:
+	return find_instance(data) != null
+
+
+# ---------------------------------------------------------------- shop services
+
+func reroll_price() -> int:
+	return rules.reroll_price + rules.reroll_price_step * shop_rerolls
+
+
+## Pays for new offers; the shop screen then draws them. False when short of gold.
+func reroll_shop() -> bool:
+	var price := reroll_price()
+	if gold < price:
+		return false
+	shop_rerolls += 1 # Before paying, so `changed` already sees the new price.
+	return spend_gold(price)
+
+
+## Which surprise pack this shop sells, or &"" if no kind has enough cards.
+func shop_pack() -> StringName:
+	var kinds := PACK_KINDS.filter(func(kind: StringName) -> bool: return _pack_pool(kind).size() >= rules.pack_options)
+	return &"" if kinds.is_empty() else kinds[rng.randi_range(0, kinds.size() - 1)]
+
+
+## Pays for a pack and returns its cards; the player takes one with acquire() for free.
+## Empty and nothing paid when short of gold or of cards.
+func open_pack(kind: StringName) -> Array[CardData]:
+	var pool := _pack_pool(kind)
+	if pool.size() < rules.pack_options or not spend_gold(rules.pack_price):
+		return []
+	if kind == &"heroes":
+		return _draw_offers(pool, rules.pack_options, _is_known_hero, rules.known_hero_share, false)
+	return _draw_offers(pool, rules.pack_options, _is_known_spell, rules.known_spell_share, true)
+
+
+## The acquirable cards of the reward pool that a pack of this kind draws from.
+func _pack_pool(kind: StringName) -> Array:
+	var pool := CardDB.reward_pool().filter(can_acquire)
+	match kind:
+		&"heroes":
+			return pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
+		&"cards":
+			return pool.filter(func(c: CardData) -> bool: return c.is_castable())
+	return []
 
 
 ## Up to `count` different cards from `group` (which it empties): with chance `share` one that
@@ -1449,12 +1528,26 @@ func is_elite_node() -> bool:
 
 
 ## Relics to offer: none you own, only ones your heroes can use, drawn by rarity tier.
-func random_relics(count: int) -> Array[RelicData]:
+## Relics in `shown` (the offers before a reroll) only come back if there are too few others.
+func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]:
 	var owned_heroes := heroes()
-	var tiers := {} ## tier rarity -> Array[RelicData]
+	var fresh: Array[RelicData] = []
+	var old: Array[RelicData] = []
 	for relic in CardDB.all_relics():
 		if relics.has(relic) or not _relic_useful(relic, owned_heroes):
 			continue
+		if shown.has(relic):
+			old.append(relic)
+		else:
+			fresh.append(relic)
+	var picked := _draw_relics(fresh, count)
+	picked.append_array(_draw_relics(old, count - picked.size()))
+	return picked
+
+
+func _draw_relics(from: Array[RelicData], count: int) -> Array[RelicData]:
+	var tiers := {} ## tier rarity -> Array[RelicData]
+	for relic in from:
 		var tier := _rarity_tier(relic.rarity)
 		if not tiers.has(tier):
 			tiers[tier] = []
