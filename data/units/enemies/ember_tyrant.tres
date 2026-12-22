@@ -35,6 +35,7 @@ id = &"ember_tyrant"
 display_name = "Ember Tyrant"
 element = 3
 art = ExtResource("9_art")
+board_scale = 1.5
 max_hp = 400
 attack = 12
 attack_interval = 1.1

@@ -314,7 +314,9 @@ func _show_prep_board() -> void:
 	for slot in RunState.current_encounter().enemies:
 		if slot == null or slot.unit == null:
 			continue
-		var token := UnitToken.new().setup(slot.unit.display_name, slot.unit.element, slot.unit.art, slot.level, true)
+		var token := UnitToken.new()
+		token.body_scale = slot.unit.board_scale
+		token.setup(slot.unit.display_name, slot.unit.element, slot.unit.art, slot.level, true)
 		token.set_animation(slot.unit.sprite_frames)
 		token.tooltip_text = "%s Lv%d\n%s" % [slot.unit.display_name, slot.level, slot.unit.describe()]
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -692,7 +694,9 @@ func _start_fight() -> void:
 	_tokens.clear()
 	_aim.sim = sim
 	for unit in sim.units:
-		var token := UnitToken.new().setup(unit.display_name, unit.element, unit.data.art, unit.level,
+		var token := UnitToken.new()
+		token.body_scale = unit.data.board_scale
+		token.setup(unit.display_name, unit.element, unit.data.art, unit.level,
 			unit.team == BattleSim.Team.ENEMY, unit.card.items.size() if unit.card else 0)
 		if unit.card != null:
 			token.set_origin(unit.card.origin, false) # The badge only helps with merging.

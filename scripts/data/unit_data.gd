@@ -21,6 +21,8 @@ static var attack_tempo: float = 1.0
 @export var art: Texture2D
 ## Optional animated sprite with "idle" (loop) and "hit" animations; replaces `art` on the board.
 @export var sprite_frames: SpriteFrames
+## Size of the body on the board compared to other units; bosses are larger. Looks only.
+@export_range(1.0, 2.0, 0.5) var board_scale: float = 1.0
 
 @export_group("Stats")
 @export var max_hp: int = 50
