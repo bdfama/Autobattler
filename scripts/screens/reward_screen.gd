@@ -54,8 +54,8 @@ func _build() -> void:
 		var msg := UiKit.label(_message, 18, Color("7fd69c"))
 		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(msg)
-	if RunState.pending_spot_choice: # A step of its own, before the relic and the cards.
-		_add_spot_choice(column)
+	if not RunState.tile_offer.is_empty(): # A step of its own, before the relic and the cards.
+		_add_tile_choice(column)
 		return
 	if not _relic_done:
 		var relics := UiKit.group(column, 8, 12)
@@ -117,48 +117,16 @@ func _build() -> void:
 		_add_stats_button()
 
 
-## The buff spot of a boss: on your side of every battlefield for the rest of the run.
-func _add_spot_choice(column: Control) -> void:
-	var group := UiKit.group(column, 12, 16)
-	group.add_child(_heading("Choose a buff spot"))
-	var info := UiKit.label("It lies on your side of every battlefield for the rest of the run and helps the hero who stands on it.", 16, UiKit.SAND)
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	group.add_child(info)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	group.add_child(row)
-	for spot in BoardLayout.BUFFS:
-		var color: Color = BoardCell.PAD_COLORS[spot]
-		var button := UiKit.button("", _pick_spot.bind(spot), 260)
-		button.name = "Spot_%s" % BoardLayout.spot_name(spot)
-		button.custom_minimum_size = Vector2(260, 190)
-		button.add_theme_stylebox_override("normal", UiKit.panel_style(color.darkened(0.8), color, 3))
-		button.add_theme_stylebox_override("hover", UiKit.panel_style(color.darkened(0.65), color.lightened(0.2), 4))
-		row.add_child(button)
-		var content := VBoxContainer.new()
-		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
-		content.alignment = BoxContainer.ALIGNMENT_CENTER
-		content.add_theme_constant_override("separation", 10)
-		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(content)
-		var pad := Control.new()
-		pad.custom_minimum_size = BoardView.CELL_SIZE
-		pad.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pad.draw.connect(func() -> void: BoardCell.draw_pad(pad, BoardView.CELL_SIZE / 2.0, spot))
-		content.add_child(pad)
-		var title := UiKit.heading(BoardLayout.spot_name(spot), 20, color.lightened(0.3))
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		content.add_child(title)
-		var text := UiKit.label(BoardLayout.spot_text(spot, RunState.rules), 16, UiKit.INK)
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		content.add_child(text)
+## The buff tile of a boss: on your side of every battlefield for the rest of the run.
+func _add_tile_choice(column: Control) -> void:
+	for tile in RunState.tile_offer:
+		var button := UiKit.button(tile.display_name, _pick_tile.bind(tile), 260)
+		button.name = "Tile_%s" % tile.id
+		column.add_child(button)
 
 
-func _pick_spot(spot: BoardLayout.Spot) -> void:
-	RunState.add_buff_spot(spot)
+func _pick_tile(tile: BuffTileData) -> void:
+	RunState.add_buff_tile(tile)
 	_build()
 
 

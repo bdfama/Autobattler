@@ -2233,7 +2233,7 @@ func _test_missing_cells_on_screen() -> void:
 			run.current_node = id
 			break
 	run.map[run.current_node].encounter = lib.encounters[&"slimes"]
-	run.buff_spots.assign([BoardLayout.Spot.SPRING])
+	run.buff_tiles.assign([lib.buff_tiles[&"gust"]])
 	var hero := CardInstance.new(card("mosswarden"))
 	run.deck.append(hero)
 	run.board.clear()

@@ -8,14 +8,10 @@ const SPOT_LIGHT := Color(1.0, 0.97, 0.85, 0.5)
 const SPOT_DARK := Color(0.05, 0.08, 0.1, 0.35)
 const SPOT_RADIUS := 9.0
 const PAD_COLORS: Dictionary = {
-	BoardLayout.Spot.MIGHT: Color("f2a93b"), BoardLayout.Spot.GUARD: Color("5fa8f0"), BoardLayout.Spot.SPRING: Color("6fd66a"),
 	BoardLayout.Spot.MIRE: Color("b06fe0"), BoardLayout.Spot.EMBER: Color("f0553a"),
 }
-## Pixel sign per floor spot: sword, shield, plus, slow (arrows down), flame.
+## Pixel sign per debuff spot: slow (arrows down), flame.
 const SIGNS: Dictionary = {
-	BoardLayout.Spot.MIGHT: ["........##", ".......###", "......###.", ".....###..", "#...###...", "##.###....", ".####.....", "..###.....", ".#..##....", "#........."],
-	BoardLayout.Spot.GUARD: ["####.####", "#########", "#########", "#########", ".#######.", ".#######.", "..#####..", "...###...", "....#...."],
-	BoardLayout.Spot.SPRING: ["...###...", "...###...", "...###...", "#########", "#########", "#########", "...###...", "...###...", "...###..."],
 	BoardLayout.Spot.MIRE: ["##.....##", ".##...##.", "..##.##..", "...###...", "##..#..##", ".##...##.", "..##.##..", "...###...", "....#...."],
 	BoardLayout.Spot.EMBER: ["....#....", "...##....", "...###.#.", ".#.#####.", ".#######.", "####.####", "###...###", ".##...##.", "..#####.."],
 }
@@ -50,14 +46,13 @@ func _draw() -> void:
 	draw_polyline(points, Color(1.0, 0.9, 0.55, 0.95), 4.0 if lands else 2.0)
 
 
-## A floor spot: a colored plate with its sign. Buffs are bright, debuffs dark with a bright rim.
+## A debuff spot: a dark plate with a bright rim and its sign.
 static func draw_pad(on: CanvasItem, half: Vector2, spot: int) -> void:
 	var color: Color = PAD_COLORS[spot]
-	var good := BoardLayout.is_buff(spot as BoardLayout.Spot)
 	var rim := PackedVector2Array()
 	for corner: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
 		rim.append(half + corner * half * 0.8)
-	on.draw_colored_polygon(rim, Color(color, 0.5) if good else Color(color.darkened(0.75), 0.75))
+	on.draw_colored_polygon(rim, Color(color.darkened(0.75), 0.75))
 	rim.append(rim[0])
 	on.draw_polyline(rim, Color(color.lightened(0.2), 0.95), 3.0)
 	var rows: Array = SIGNS[spot]
