@@ -2,12 +2,19 @@ extends Node
 ## Looping music per screen, world and kind of fight, crossfaded on every screen change.
 
 signal enabled_changed(on: bool)
+signal volume_changed(value: float)
 
 const MUSIC_DIR := "res://audio/music/"
 const MENU_TRACK := "menu"
 const MENU_PATH := "res://audio/menu_theme.ogg"
+## Level of a track at DEFAULT_VOLUME.
 const VOLUME_DB := -9.0
+const DEFAULT_VOLUME := 0.5
+## Carries the player's volume, so the fades on the players never overwrite it.
+const BUS := &"Music"
 const FADE_SECONDS := 0.8
+## Tracks that come in slower than the normal crossfade.
+const SLOW_FADE_IN := {"boss_1": 3.0}
 
 var _players: Array[AudioStreamPlayer] = []
 var _active: int = 0
@@ -28,9 +35,7 @@ static func world_key(act: int, eternal: bool) -> String:
 ## `node_type` is a MapNode.Type (-1 = no node); `victory` only matters on the result screen.
 static func track_for(screen: String, world: String, node_type: int = -1, victory: bool = false) -> String:
 	match screen:
-		"class_select", "deck_builder", "unlocks":
-			return "prepare"
-		"leaderboard", "shop", "well", "reward":
+		"shop", "well", "reward":
 			return screen
 		"rest":
 			return "campfire"
@@ -54,8 +59,13 @@ static func path_for(track: String) -> String:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if AudioServer.get_bus_index(BUS) < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, BUS)
+	_apply_volume()
 	for i in 2:
 		var player := AudioStreamPlayer.new()
+		player.bus = BUS
 		add_child(player)
 		_players.append(player)
 	EventBus.screen_changed.connect(_on_screen_changed)
@@ -71,6 +81,17 @@ func set_enabled(on: bool) -> void:
 	else:
 		_stop_all()
 	enabled_changed.emit(on)
+
+
+## 0..1 for all music. Does not write the save file; the caller does that when the change is done.
+func set_volume(value: float) -> void:
+	SaveManager.music_volume = clampf(value, 0.0, 1.0)
+	_apply_volume()
+	volume_changed.emit(SaveManager.music_volume)
+
+
+func _apply_volume() -> void:
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(BUS), SaveManager.music_volume / DEFAULT_VOLUME)
 
 
 ## Unhandled, so typing an M in a text field never gets here.
@@ -116,7 +137,7 @@ func _play(track: String) -> void:
 	if not old.playing and not new.playing:
 		return
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(new, "volume_linear", db_to_linear(VOLUME_DB), FADE_SECONDS)
+	_tween.tween_property(new, "volume_linear", db_to_linear(VOLUME_DB), float(SLOW_FADE_IN.get(track, FADE_SECONDS)))
 	_tween.tween_property(old, "volume_linear", 0.0, FADE_SECONDS)
 	_tween.chain().tween_callback(old.stop)
 
