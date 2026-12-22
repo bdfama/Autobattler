@@ -65,6 +65,8 @@ func _initialize() -> void:
 	_test_relic_offers()
 	await _test_relic_screen()
 	await _test_relic_swap_in_preparation()
+	await _test_battle_steps()
+	await _test_placement_under_details()
 	_test_class_heroes()
 	_test_light_root_shock()
 	_test_aimed_spells()
@@ -1824,6 +1826,152 @@ func _class_heroes() -> Array[CardData]:
 		if entry.kind == CardData.Kind.HERO and entry.unit.hero_class != null:
 			heroes.append(entry)
 	return heroes
+
+
+## A battle screen with a Mosswarden on the bench and `gear` skills in the bag.
+func _battle_screen(gear: int, on_board: Dictionary = {}) -> Control:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.FIGHT:
+			run.current_node = id
+			break
+	run.board.clear()
+	for owned: CardInstance in run.deck.duplicate():
+		if owned.data.is_gear() or owned.data.kind == CardData.Kind.HERO:
+			run.deck.erase(owned)
+	run.you.items.clear()
+	for i in gear:
+		run.deck.append(CardInstance.new(_plain_gear(1, 1)))
+	for cell: Vector2i in on_board:
+		run.deck.append(on_board[cell])
+		run.board[cell] = on_board[cell]
+	run.deck.append(CardInstance.new(card("mosswarden")))
+	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	return screen
+
+
+func _mouse(at: Vector2, pressed: Variant, button: int = MOUSE_BUTTON_LEFT, from: Vector2 = Vector2.ZERO) -> void:
+	var event: InputEventMouse
+	if pressed == null:
+		event = InputEventMouseMotion.new()
+		event.relative = at - from
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	else:
+		event = InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+func _click(at: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
+	_mouse(at, true, button)
+	_mouse(at, false, button)
+	await process_frame
+
+
+func _test_battle_steps() -> void:
+	root.size = Vector2i(1280, 720)
+	var screen := await _battle_screen(0)
+	var team: Node = screen.get("_team")
+	var main: Button = screen.get("_start_button")
+	check(screen.phase == screen.Phase.DEPLOY and main.text == "Start battle", "no loose skills: the skill step is skipped")
+	check(not (team.get("summary") as Control).visible and not (team.get("hero_panel") as Control).visible, "no summary by default")
+	main.pressed.emit()
+	check(screen.phase == screen.Phase.FIGHT, "Start battle goes straight into the fight")
+	screen.free()
+
+	var hero := CardInstance.new(card("aegis_01"))
+	hero.origin = CardInstance.Origin.MECH
+	screen = await _battle_screen(2, {Vector2i(3, 6): hero})
+	team = screen.get("_team")
+	main = screen.get("_start_button")
+	var bench: Control = team.get("_bench")
+	var bag: Control = team.get("_bag")
+	var token: Node = screen.get("_board").token_on(Vector2i(3, 6))
+	check(main.text == "Next: Skills (2)" and bench.visible and not bag.visible, "deploy shows the bench and counts loose skills")
+	check(token.find_child("Origin", true, false) != null and not token.has_free_slot(), "origin badge in preparation, no slot mark yet")
+	team.call("set_tab", 2)
+	check((screen.get("_hand_row") as Control).visible, "the hand can be looked at before the fight")
+	main.pressed.emit()
+	token = screen.get("_board").token_on(Vector2i(3, 6))
+	check(screen.phase == screen.Phase.SKILLS and bag.visible and not bench.visible and main.text == "Start battle", "the skill step shows the bag")
+	check(token.has_free_slot() and (screen.get("_back_button") as Button).visible, "free slots are marked, Back is there")
+	(screen.get("_back_button") as Button).pressed.emit()
+	check(screen.phase == screen.Phase.DEPLOY and bench.visible, "Back returns to deploy")
+
+	var summary: Control = team.get("summary")
+	var details: Control = team.get("hero_panel")
+	for dismiss in ["field", "right", "esc"]:
+		await _click(_center(screen, Vector2i(3, 6)))
+		team.call("show_details", true)
+		check(summary.visible and details.visible, "clicking a hero shows it (%s)" % dismiss)
+		if dismiss == "field":
+			await _click(_center(screen, Vector2i(6, 7)))
+		elif dismiss == "right":
+			await _click(_center(screen, Vector2i(6, 7)), MOUSE_BUTTON_RIGHT)
+		else:
+			var escape := InputEventKey.new()
+			escape.keycode = KEY_ESCAPE
+			escape.pressed = true
+			root.push_input(escape)
+			await process_frame
+		check(not summary.visible and not details.visible, "%s closes summary and Details" % dismiss)
+	screen.call("_start_fight")
+	check(not bench.visible and not bag.visible and not summary.visible, "no dock or summary in the fight")
+	token = screen.get("_tokens").values()[0]
+	check(screen.get("_board").token_on(Vector2i(3, 6)).find_child("Origin", true, false) == null, "no origin badge in the fight")
+	await _click(_center(screen, Vector2i(3, 6)))
+	check(summary.visible, "clicking a hero in the fight shows it")
+	await _click(_center(screen, Vector2i(6, 9)))
+	screen._process(1.0)
+	check(not summary.visible, "a click on the field closes it in the fight too")
+	screen.free()
+
+
+## The Details panel lies over the front cells; it must not block placing or moving a hero.
+func _test_placement_under_details() -> void:
+	root.size = Vector2i(1280, 720)
+	var other := CardInstance.new(card("aegis_01"))
+	var screen := await _battle_screen(0, {Vector2i(6, 7): other})
+	var team: Node = screen.get("_team")
+	var details: Control = team.get("hero_panel")
+	var run: Node = root.get_node("RunState")
+	var moss: CardInstance = run.bench()[0]
+	for cell: Vector2i in [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)]:
+		team.call("select", other)
+		team.call("show_details", true)
+		check(details.get_global_rect().has_point(_center(screen, cell)), "Details covers %s" % cell)
+		# Click-hold.
+		team.call("pick_up", moss)
+		team.call("show_details", true)
+		check(not details.visible, "Details stays closed while a piece is held")
+		await _click(_center(screen, cell))
+		check(run.board.get(cell) == moss, "click places on %s" % cell)
+		# Drag from the board to the neighbour and back.
+		team.call("select", other)
+		team.call("show_details", true)
+		var from := _center(screen, Vector2i(6, 7))
+		var to := _center(screen, Vector2i(0, 6))
+		_mouse(from, true)
+		_mouse(from + Vector2(-30, -10), null, MOUSE_BUTTON_LEFT, from)
+		await process_frame
+		check(not details.visible, "Details closes when a drag starts")
+		_mouse(to, null, MOUSE_BUTTON_LEFT, from + Vector2(-30, -10))
+		_mouse(to, false)
+		await process_frame
+		check(run.board.get(Vector2i(0, 6)) == other, "drag moves a hero under the panel")
+		run.move_hero(Vector2i(0, 6), Vector2i(6, 7))
+		screen.call("_bench_hero", moss)
+	screen.free()
+
+
+func _center(screen: Control, cell: Vector2i) -> Vector2:
+	return screen.get("_board").call("cell_center", cell)
 
 
 func _test_aimed_spells() -> void:

@@ -34,8 +34,10 @@ func _has_point(point: Vector2) -> bool:
 
 func _gui_input(event: InputEvent) -> void:
 	var token := board.token_on(cell)
-	if token != null:
+	if token != null and token.modulate.a > 0.5:
 		token._gui_input(event)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		board.empty_clicked.emit()
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:

@@ -62,6 +62,7 @@ var hud_lift: float = 0.0:
 			_hud.position.y = -value
 			_stem.visible = value > 6.0
 			_stem.size.y = value
+var _free_slot: Label
 var _aimed: bool = false
 var _aim_color: Color = Color.WHITE
 var _mana_bar: ColorRect
@@ -243,6 +244,9 @@ func _draw() -> void:
 	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42))
 	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.18))
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))
+	if has_free_slot():
+		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, Color.BLACK, 9.0, true)
+		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, UiKit.GOLD, 5.0, true)
 	if _curser:
 		draw_arc(Vector2.ZERO, 38.0, 0.0, TAU, 32, UiKit.CURSE_COLOR.lightened(0.45), 5.0)
 	if _aimed:
@@ -251,17 +255,35 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 33.0, 0.0, TAU, 40, Color(1, 1, 0.9), 4.5, true)
 
 
-## Nature / Mech badge of a hero.
-func set_origin(origin: CardInstance.Origin) -> void:
+## Gold ring at the feet and a "+" above the head: this hero can take another skill.
+func set_free_slot(on: bool) -> void:
+	if on and _free_slot == null:
+		_free_slot = _outlined("+ Skill", 15, UiKit.GOLD)
+		_free_slot.position = Vector2(-24, -36)
+		_hud.add_child(_free_slot)
+	if _free_slot != null:
+		_free_slot.visible = on
+	queue_redraw()
+
+
+func has_free_slot() -> bool:
+	return _free_slot != null and _free_slot.visible
+
+
+## Nature / Mech badge of a hero (`badge` off keeps only the hybrid look).
+func set_origin(origin: CardInstance.Origin, badge: bool = true) -> void:
 	if origin == CardInstance.Origin.NONE:
 		return
 	if origin == CardInstance.Origin.HYBRID and _sprite != null:
 		_sprite.set_hybrid(true)
 		_place_sprite()
 		_hud.position = Vector2(size.x / 2.0, 0)
-	var badge := UiKit.origin_badge(origin)
-	badge.position = Vector2(BAR_WIDTH / 2.0 + 3, -18)
-	_hud.add_child(badge)
+	if not badge:
+		return
+	var mark := UiKit.origin_badge(origin)
+	mark.name = "Origin"
+	mark.position = Vector2(BAR_WIDTH / 2.0 + 3, -18)
+	_hud.add_child(mark)
 
 
 ## Element mark left by your damage (a colored dot); NEUTRAL hides it.

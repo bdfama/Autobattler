@@ -20,15 +20,6 @@ func _init() -> void:
 	add_theme_stylebox_override("panel", style)
 
 
-func show_empty() -> void:
-	_clear()
-	var hint := UiKit.label("Click a hero to see its stats and gear.", 15, UiKit.MUTED)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(hint)
-
-
 ## `unit` holds the stats to show, as for HeroPanel.show_hero().
 func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	_clear()

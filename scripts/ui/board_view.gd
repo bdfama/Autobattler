@@ -6,6 +6,8 @@ extends Control
 ## Accepts dropped hero cards, item cards (on a hero) and moved heroes.
 
 signal dropped(cell: Vector2i, data: Dictionary)
+## A cell without a unit on it was clicked.
+signal empty_clicked
 
 ## Screen size of a cell diamond.
 const CELL_SIZE := Vector2(120, 60)
