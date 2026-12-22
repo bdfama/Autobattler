@@ -1,64 +1,177 @@
 class_name BoardView
 extends Control
-## The 7x10 board. Top half is the enemy side, bottom half is yours (front, middle, back).
+## The 7x10 board on a floating island, seen isometrically. Cells with y below 5 are the
+## enemy side (top right), the rest is yours (bottom left). Fills the whole screen; all
+## geometry is in screen coordinates and lives in the static functions below.
 ## Accepts dropped hero cards, item cards (on a hero) and moved heroes.
 
 signal dropped(cell: Vector2i, data: Dictionary)
 
-const CELL := 56
+## Screen size of a cell diamond.
+const CELL_SIZE := Vector2(120, 60)
+## Screen position of the floor's top corner.
+const ORIGIN := Vector2(730, 124)
+const SCREEN := Vector2(1280, 720)
+const ART_SCALE := 2.0
+## Island per world: texture and the pixel of the floor's top corner in it, and the sky color.
+const WORLDS: Array[Dictionary] = [
+	{"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37), "sky": Color("1c3b40")},
+	{"texture": "res://art/battlefields/ember.png", "corner": Vector2(344, 25), "sky": Color("43231b")},
+	{"texture": "res://art/battlefields/spire.png", "corner": Vector2(345, 54), "sky": Color("2c1d45")},
+]
 
+## Act (1-3, Eternal cycles through the worlds). Set before adding to the tree.
+var act: int = 1
 ## Set by the battle screen: returns true if `data` may be dropped on `cell`.
 var can_drop_check: Callable
-var _cells: Dictionary = {} ## Vector2i -> Panel
+var _cells: Dictionary = {} ## Vector2i -> BoardCell
+var _island: Texture2D
+var _island_at: Vector2
+
+
+## The island of an act; worlds without art yet use the first one.
+static func world_for(p_act: int) -> Dictionary:
+	var world := WORLDS[posmod(p_act - 1, WORLDS.size())]
+	return world if ResourceLoader.exists(world["texture"]) else WORLDS[0]
+
+
+## Top corner of a cell. Grid corners (x = 0..7, y = 0..10) are valid too.
+static func cell_top(cell: Vector2i) -> Vector2:
+	return ORIGIN + Vector2((cell.x - cell.y) * CELL_SIZE.x, (cell.x + cell.y) * CELL_SIZE.y) / 2.0
+
+
+static func cell_center(cell: Vector2i) -> Vector2:
+	return cell_top(cell) + Vector2(0, CELL_SIZE.y / 2.0)
+
+
+## Board cell under a board-local point, or (-1, -1).
+static func point_to_cell(point: Vector2) -> Vector2i:
+	var u := (point.x - ORIGIN.x) / (CELL_SIZE.x / 2.0)
+	var v := (point.y - ORIGIN.y) / (CELL_SIZE.y / 2.0)
+	var cell := Vector2i(floori((v + u) / 2.0), floori((v - u) / 2.0))
+	if cell.x < 0 or cell.y < 0 or cell.x >= BattleSim.BOARD_WIDTH or cell.y >= BattleSim.BOARD_HEIGHT:
+		return Vector2i(-1, -1)
+	return cell
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(CELL * BattleSim.BOARD_WIDTH, CELL * BattleSim.BOARD_HEIGHT)
-	size = custom_minimum_size
+	size = SCREEN
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var world := world_for(act)
+	_island = load(world["texture"])
+	_island_at = ORIGIN - (world["corner"] as Vector2) * ART_SCALE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for y in BattleSim.BOARD_HEIGHT:
 		for x in BattleSim.BOARD_WIDTH:
 			var cell := BoardCell.new()
 			cell.board = self
 			cell.cell = Vector2i(x, y)
-			cell.position = Vector2(x * CELL, y * CELL)
-			cell.size = Vector2(CELL - 2, CELL - 2)
-			cell.add_theme_stylebox_override("panel", _cell_style(Vector2i(x, y)))
+			cell.position = cell_top(cell.cell) - Vector2(CELL_SIZE.x / 2.0, 0)
+			cell.size = CELL_SIZE
 			add_child(cell)
-			_cells[Vector2i(x, y)] = cell
+			_cells[cell.cell] = cell
+	var middle := Line2D.new()
+	middle.points = PackedVector2Array([cell_top(Vector2i(0, BattleSim.PLAYER_FIRST_ROW)),
+		cell_top(Vector2i(BattleSim.BOARD_WIDTH, BattleSim.PLAYER_FIRST_ROW))])
+	middle.width = 2.0
+	middle.default_color = Color(1.0, 0.86, 0.55, 0.75)
+	add_child(middle)
+	_add_zone_labels()
+
+
+## Front / Middle / Back along the left floor edge of your side.
+func _add_zone_labels() -> void:
+	var rows := {}
 	for row in range(BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT):
 		var zone := BattleSim.zone_of_row(row)
-		if row == BattleSim.PLAYER_FIRST_ROW or row == BattleSim.PLAYER_FIRST_ROW + 2 or row == BattleSim.PLAYER_FIRST_ROW + 3:
-			var tag := UiKit.label(UnitData.zone_name(zone), 12, UiKit.MUTED)
-			tag.position = Vector2(-52, row * CELL + 18)
-			add_child(tag)
+		if not rows.has(zone):
+			rows[zone] = []
+		rows[zone].append(row)
+	for zone: UnitData.Zone in rows:
+		var list: Array = rows[zone]
+		var row: float = (list.front() + list.back() + 1) / 2.0
+		var edge := ORIGIN + Vector2(-row * CELL_SIZE.x, row * CELL_SIZE.y) / 2.0
+		var tag := UiKit.label(UnitData.zone_name(zone), 13, UiKit.INK)
+		tag.add_theme_color_override("font_outline_color", Color("0f1c1e"))
+		tag.add_theme_constant_override("outline_size", 6)
+		tag.size = Vector2(60, 18)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tag.position = edge + Vector2(-70, -28)
+		add_child(tag)
 
 
-func _cell_style(cell: Vector2i) -> StyleBoxFlat:
-	var enemy_side := cell.y < BattleSim.PLAYER_FIRST_ROW
-	var base := Color("3a1c28") if enemy_side else Color("1a2c55")
-	if not enemy_side and BattleSim.zone_of_row(cell.y) == UnitData.Zone.MIDDLE:
-		base = base.lightened(0.08)
-	var style := StyleBoxFlat.new()
-	style.bg_color = base
-	style.set_corner_radius_all(3)
-	return style
+func _draw() -> void:
+	if _island != null:
+		draw_texture_rect(_island, Rect2(_island_at, _island.get_size() * ART_SCALE), false)
 
 
-func cell_position(cell: Vector2i) -> Vector2:
-	return Vector2(cell.x * CELL + (CELL - 2 - UnitToken.SIZE) / 2.0, cell.y * CELL + (CELL - 2 - UnitToken.SIZE) / 2.0)
+func _process(_delta: float) -> void:
+	_sort_tokens()
+
+
+## Units further down the screen are drawn (and clicked) in front, also while moving.
+func _sort_tokens() -> void:
+	var tokens := _tokens()
+	var sorted := tokens.duplicate()
+	sorted.sort_custom(func(a: UnitToken, b: UnitToken) -> bool:
+		var fa := a.position + a.foot()
+		var fb := b.position + b.foot()
+		return fa.x < fb.x if is_equal_approx(fa.y, fb.y) else fa.y < fb.y)
+	if sorted == tokens:
+		return
+	for token: UnitToken in sorted:
+		move_child(token, -1)
+
+
+func _tokens() -> Array:
+	return get_children().filter(func(c: Node) -> bool: return c is UnitToken and not c.is_queued_for_deletion())
+
+
+## Where `token` has to be so its feet are on the center of `cell`.
+func token_position(token: UnitToken, cell: Vector2i) -> Vector2:
+	return cell_center(cell) - token.foot()
 
 
 func add_token(token: UnitToken, cell: Vector2i) -> void:
 	token.board = self
 	token.cell = cell
-	token.position = cell_position(cell)
+	token.position = token_position(token, cell)
 	add_child(token)
+	_sort_tokens()
 
 
 func clear_tokens() -> void:
 	for child in get_children():
 		if child is UnitToken:
 			child.queue_free()
+
+
+func token_on(cell: Vector2i) -> UnitToken:
+	for token: UnitToken in _tokens():
+		if token.cell == cell:
+			return token
+	return null
+
+
+## Front-most unit whose body is under a global position, or null.
+func token_at(global_point: Vector2) -> UnitToken:
+	var tokens := _tokens()
+	tokens.reverse()
+	for token: UnitToken in tokens:
+		if token.modulate.a > 0.5 and token.get_global_rect().has_point(global_point):
+			return token
+	return null
+
+
+## Where a drop on the body of the unit on `token_cell` goes. Bodies stand in front of the
+## cells behind them, so a hero still lands on a free valid cell under the pointer.
+func drop_target(token_cell: Vector2i, global_point: Vector2, data: Variant) -> Vector2i:
+	var card: CardInstance = (data as Dictionary).get("card") if data is Dictionary else null
+	var under := cell_at(global_point)
+	if (card == null or not card.data.is_gear()) and under != token_cell and under != Vector2i(-1, -1) \
+			and token_on(under) == null and can_drop(under, data):
+		return under
+	return token_cell
 
 
 func can_drop(cell: Vector2i, data: Variant) -> bool:
@@ -69,20 +182,12 @@ func drop(cell: Vector2i, data: Variant) -> void:
 	dropped.emit(cell, data)
 
 
-func highlight_player_cells(on: bool) -> void:
-	for cell: Vector2i in _cells:
-		if BattleSim.is_player_cell(cell):
-			_cells[cell].modulate = Color(1.3, 1.3, 1.6) if on else Color.WHITE
-
-
 ## Board cell under a global (screen) position, or (-1, -1).
 func cell_at(global_point: Vector2) -> Vector2i:
-	var local := get_global_transform_with_canvas().affine_inverse() * global_point
-	var cell := Vector2i(floori(local.x / CELL), floori(local.y / CELL))
-	return cell if _cells.has(cell) else Vector2i(-1, -1)
+	return point_to_cell(get_global_transform_with_canvas().affine_inverse() * global_point)
 
 
 ## Highlights the given cells (where a held card can go); an empty list clears it.
 func highlight_cells(cells: Array[Vector2i]) -> void:
 	for cell: Vector2i in _cells:
-		_cells[cell].modulate = Color(1.5, 1.5, 1.2) if cells.has(cell) else Color.WHITE
+		(_cells[cell] as BoardCell).highlighted = cells.has(cell)

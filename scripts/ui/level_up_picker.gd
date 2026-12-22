@@ -21,6 +21,7 @@ var _root: Control
 
 
 func _ready() -> void:
+	z_index = UiKit.POPUP_Z
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
