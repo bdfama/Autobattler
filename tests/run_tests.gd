@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_test_aim_geometry()
 	_test_damage_bar()
 	_test_unit_sprite()
+	_test_enemy_art()
 	_test_ui_style()
 	_test_hit_count_passives()
 	_test_you_and_gem_lock()
@@ -868,6 +869,32 @@ func _test_unit_sprite() -> void:
 	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a hybrid hero shows the hybrid art")
 	check(not sprite.has_sheet(&"cast"), "no sheet of the normal look on a hybrid")
 	token.free()
+
+
+## Enemies with art have every direction, sheets of the right shape and face the heroes.
+func _test_enemy_art() -> void:
+	for id: String in ["goblin", "skeleton", "fire_imp", "bog_witch"]:
+		var unit: UnitData = load("res://data/units/enemies/%s.tres" % id)
+		check(UnitSprite.has_directions(unit.art), "%s has direction pictures" % id)
+		if unit.art == null:
+			continue
+		var dir := unit.art.resource_path.get_base_dir()
+		for direction in UnitSprite.DIRECTIONS:
+			check(ResourceLoader.exists(dir.path_join(direction + ".png")), "%s has a %s picture" % [id, direction])
+		var sheets: Array[String] = ["attack"]
+		if unit.ability_mana > 0 and not unit.ability_effects.is_empty():
+			sheets.append("cast")
+		for sheet in sheets:
+			var path := dir.path_join(sheet + ".png")
+			check(ResourceLoader.exists(path), "%s has a %s sheet" % [id, sheet])
+			if ResourceLoader.exists(path):
+				var texture: Texture2D = load(path)
+				check(texture.get_width() % UnitSprite.FRAMES == 0
+					and texture.get_width() == texture.get_height(), "%s %s sheet is 8 x 8 cells" % [id, sheet])
+		var token: Control = load("res://scripts/ui/unit_token.gd").new()
+		token.setup(unit.display_name, unit.element, unit.art, 1, true)
+		check(token.facing == "south-west" and token.has_attack_sheet(), "%s faces the heroes and can attack" % id)
+		token.free()
 
 
 func _test_aim_geometry() -> void:
