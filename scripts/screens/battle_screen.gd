@@ -714,6 +714,18 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_on_hp_change(event["target"], event["hp"], event["amount"], Color("7fd69c"))
 			"block":
 				_on_block(event["target"])
+				if event["amount"] < 0:
+					_float_note(event["target"], "Block %d" % event["amount"], Color("a9b2b5"))
+			"revived":
+				_on_revived(event)
+			"miss":
+				_float_note(event["target"], "Miss", Color("dfe6e8"))
+			"cleanse":
+				_float_note(event["target"], "Cleansed", Color("aee8ff"))
+				_show_statuses(event["target"])
+			"buff":
+				var bad := is_bad_note(event["text"])
+				_float_note(event["target"], UnitToken.short_note(event["text"]), Color("d9a6ff") if bad else Color("ffe38a"))
 			"status":
 				if _tokens.has(event["target"]):
 					_show_statuses(event["target"])
@@ -723,8 +735,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"died":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
-					var tween := token.create_tween()
-					tween.tween_property(token, "modulate:a", 0.0, 0.3)
+					token.fade_out()
 				_write("[color=#ff6b6b]%s is defeated[/color]" % _name_of(event["unit"]))
 			"spell":
 				_write("You cast [b]%s[/b]" % event["name"])
@@ -789,12 +800,49 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_end_battle(event)
 
 
+## A short word over a unit or the You bar.
+func _float_note(unit_id: String, text: String, color: Color) -> void:
+	if unit_id == "player":
+		_you_bar.pop(text.replace("\n", ", "), color, 14)
+		return
+	var token: UnitToken = _tokens.get(unit_id)
+	if token != null:
+		token.pop_note(text, color)
+
+
+## True if the text of a "buff" event is bad for who gets it.
+static func is_bad_note(text: String) -> bool:
+	if text.contains("damage taken") or text.contains("miss chance") or text.contains("does not wear off"):
+		return not text.begins_with("-")
+	return text.begins_with("-")
+
+
+## A fallen hero stands up again on its (maybe new) cell.
+func _on_revived(event: Dictionary) -> void:
+	var token: UnitToken = _tokens.get(event["unit"])
+	var unit := _unit_by_id(event["unit"])
+	if token == null or unit == null:
+		return
+	token.cell = event["cell"]
+	token.position = _board.token_position(token, event["cell"])
+	token.fade_in()
+	token.set_hp(event["hp"], unit.max_hp)
+	token.set_mark(CardData.Element.NEUTRAL)
+	token.set_mana(unit.mana, unit.max_mana)
+	_show_statuses(event["unit"])
+	token.pop_note("Revived!", Color("ffe38a"))
+	_fx.rise(_token_center(event["unit"]), BattleFx.LIGHT_GLOW)
+	_write("[color=#ffe38a]%s is revived[/color]" % _name_of(event["unit"]))
+
+
 # ---------------------------------------------------------------- spell effects
 
-## Aimed spells land on their circle: one big fireball, a splash or a pulse in the element
-## color. Other fire spells throw a fireball at every enemy they damage. With fireballs the
-## sim waits until they land, then the hits play with hit-stop, slow motion and screen
-## shake. Returns true if it took over the remaining events.
+## Aimed spells land on their area: one big fireball, or an impact of their element; lines get
+## a few smaller ones in quick succession along the line.
+## Healing and buffs only get a rising glow on who they reach. Other fire spells throw a
+## fireball at every enemy they damage. With fireballs the sim waits until they land, then
+## the hits play with hit-stop, slow motion and screen shake. Returns true if it took over
+## the remaining events.
 func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 	var card := CardDB.get_card(StringName(event.get("card_id", "")))
 	if card == null:
@@ -802,30 +850,49 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 	var aim: Vector2 = event.get("aim", BattleSim.NO_AIM)
 	var aimed := aim != BattleSim.NO_AIM
 	var radius: float = event.get("radius", 0.0)
-	var targets: Array[String] = []
+	var shape: CardData.AimShape = event.get("shape", CardData.AimShape.CIRCLE)
+	var line := aimed and shape != CardData.AimShape.CIRCLE
+	var group := UiKit.spell_group_of(card)
+	var friendly := group == CardData.SpellGroup.HEALING or group == CardData.SpellGroup.BUFF
+	var targets: Array[String] = [] # Damaged enemies.
+	var reached: Array[String] = [] # Everyone the card did something to.
 	for later in rest:
 		if later["type"] == "spell":
 			break
-		if later["type"] == "damage" and _tokens.has(later["target"]) and not targets.has(later["target"]):
-			var unit := _unit_by_id(later["target"])
+		var id: String = later.get("target", later.get("unit", ""))
+		if later["type"] in ["damage", "heal", "block", "status", "buff", "cleanse", "revived", "mana"] \
+				and (_tokens.has(id) or id == "player") and not reached.has(id):
+			reached.append(id)
+		if later["type"] == "damage" and _tokens.has(id) and not targets.has(id):
+			var unit := _unit_by_id(id)
 			if unit != null and unit.team == BattleSim.Team.ENEMY:
-				targets.append(later["target"])
-	var fireballs := card.element == CardData.Element.FIRE and not targets.is_empty()
-	if aimed and not fireballs:
-		AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element))
-		if card.element == CardData.Element.WATER:
-			var half := AimCircle.half_axes(radius) * 0.6
-			_fx.splash(_aim_center(aim), 1.3)
-			for offset: Vector2 in [Vector2(-half.x, 0), Vector2(half.x, 0), Vector2(0, -half.y), Vector2(0, half.y)]:
-				_fx.splash(_aim_center(aim) + offset, 0.8)
-		return false
-	if targets.is_empty():
-		return false
-	if card.element == CardData.Element.WATER:
-		for target in targets:
-			_fx.splash(_token_center(target))
-		return false
+				targets.append(id)
+	var fireballs := card.element == CardData.Element.FIRE and not friendly and not targets.is_empty()
 	if not fireballs:
+		if aimed:
+			AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element), shape)
+		if friendly:
+			for id in reached:
+				_fx.rise(_token_center(id), UiKit.element_color(card.element))
+			if reached.is_empty() and aimed:
+				_fx.rise(_aim_center(aim), UiKit.element_color(card.element))
+			return false
+		var points: Array[Vector2] = []
+		for id in reached:
+			points.append(_token_center(id))
+		if line:
+			var debuff := group == CardData.SpellGroup.DEBUFF
+			_along_line(aim, shape, func(at: Vector2, index: int) -> void:
+				var hit: Array[Vector2] = []
+				if index == 1:
+					hit = points # The units get their own effect once.
+				_fx.impact(card.element, at, hit, AimCircle.half_axes(minf(radius, 1.0)), debuff))
+		elif aimed:
+			_fx.impact(card.element, _aim_center(aim), points, AimCircle.half_axes(radius),
+				group == CardData.SpellGroup.DEBUFF)
+		elif card.element == CardData.Element.WATER:
+			for target in targets:
+				_fx.splash(_token_center(target))
 		return false
 	_write("You cast [b]%s[/b]" % event["name"])
 	_fx_hold = true
@@ -839,8 +906,12 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 	if aimed:
 		var at := _aim_center(aim)
 		_fx.fireball(origin, at, func() -> void:
-			AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element))
-			_fx.explosion(at, 1.0 + 0.4 * radius)
+			AimCircle.pulse(_board, aim, radius, UiKit.element_color(card.element), shape)
+			if line:
+				_along_line(aim, shape, func(spot: Vector2, _index: int) -> void:
+					_fx.explosion(spot, 0.9))
+			else:
+				_fx.explosion(at, 1.0 + 0.4 * radius)
 			for target in targets:
 				if on_water.call(target):
 					_fx.steam_burst(_token_center(target))
@@ -865,6 +936,20 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 
 func _aim_center(aim: Vector2) -> Vector2:
 	return _fx.to_local(_board.global_position + BoardView.aim_to_point(aim))
+
+
+## Calls `burst(at, index)` at 3 to 5 spots along the line, one shortly after the other.
+func _along_line(aim: Vector2, shape: CardData.AimShape, burst: Callable) -> void:
+	var row := shape == CardData.AimShape.ROW
+	var length := BattleSim.BOARD_WIDTH if row else BattleSim.BOARD_HEIGHT
+	var count := clampi(roundi(length / 2.0), 3, 5)
+	for i in count:
+		var along := -0.5 + length * (i + 0.5) / count
+		var at := _aim_center(Vector2(along, aim.y) if row else Vector2(aim.x, along))
+		if i == 0:
+			burst.call(at, i)
+		else:
+			get_tree().create_timer(0.08 * i).timeout.connect(burst.bind(at, i))
 
 
 ## Status chips over a unit; the full names are in its tooltip.

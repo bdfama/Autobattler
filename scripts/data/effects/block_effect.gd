@@ -4,6 +4,8 @@ extends Effect
 
 @export var amount: int = 5
 @export var per_level: int = 3
+## Extra block per point of the target's armor.
+@export var per_armor: float = 0.0
 
 
 func _init() -> void:
@@ -15,11 +17,12 @@ func get_amount(level: int) -> int:
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
-	for t in sim.get_targets(source, target, focus):
-		sim.gain_block(t, get_amount(level))
+	for t in sim.effect_targets(source, self, focus):
+		sim.gain_block(t, get_amount(level) + int(round(maxi(t.armor, 0) * per_armor)))
 
 
 func describe(level: int) -> String:
+	var extra := " (+%s per armor)" % number(per_armor) if per_armor > 0.0 else ""
 	if target == Target.SELF:
-		return "Gain %d block" % get_amount(level)
-	return "Give %d block%s" % [get_amount(level), target_suffix()]
+		return "Gain %d block%s" % [get_amount(level), extra]
+	return "Give %d block%s%s" % [get_amount(level), target_suffix(), extra]

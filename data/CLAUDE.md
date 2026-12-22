@@ -16,3 +16,11 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
   `scripts/battle/CLAUDE.md`). Icons in `art/relics/` and `art/relics/set/` (64x64, no border: the game draws the rarity border).
 - Tune a relic by changing `values` only; the text follows. Budgets: Common +15/-8, Rare +22/-10, Epic +30/-15, Legendary +45/-20.
 - Measure with `tests/balance/` (see its README).
+
+## Spells
+- `data/cards/spells/` = 9 older spells, `data/cards/spells/set/` = the 100 of the Nature + Mech set, icons in `art/cards/spells/` (64x61).
+- The card text is generated from the effects; `flavor_text` is Davy's sentence (hover text). `spell_group` gives the bonuses of levels 2-4.
+- Common / Rare cost 1 energy (3 / 2 uses), Epic 2, Legendary 3 (2 uses). `aim_shape` circle, row or column; radius: one unit 0.8,
+  3x3 1.6, "all" 3.7 (a whole side when aimed at its middle), row or column 0.9 = two lines.
+- Offers: `spell_offer_share`, `card_rarity_weights` and `known_spell_share` in `GameRules`. A low `known_spell_share` costs the Mage wins:
+  spells you own then hardly level up. Measure spells with `tests/balance/spells.py`.

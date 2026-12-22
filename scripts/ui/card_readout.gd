@@ -13,13 +13,15 @@ var _panel: PanelContainer
 var _title: Label
 var _subtitle: Label
 var _body: Label
+var _flavor: Label
 
 
-static func show_for(control: Control, title: String, subtitle: String, body: String, accent: Color) -> void:
+static func show_for(control: Control, title: String, subtitle: String, body: String, accent: Color,
+		flavor: String = "") -> void:
 	if not is_instance_valid(_instance):
 		_instance = CardReadout.new()
 		control.get_tree().root.add_child(_instance)
-	_instance._show(control, title, subtitle, body, accent)
+	_instance._show(control, title, subtitle, body, accent, flavor)
 
 
 static func hide_for(control: Control) -> void:
@@ -45,6 +47,8 @@ func _init() -> void:
 	column.add_child(_title)
 	column.add_child(_subtitle)
 	column.add_child(_body)
+	_flavor = _make_label(16, UiKit.MUTED)
+	column.add_child(_flavor)
 
 
 func _make_label(font_size: int, color: Color) -> Label:
@@ -62,12 +66,14 @@ func _process(_delta: float) -> void:
 		owner_control = null
 
 
-func _show(control: Control, title: String, subtitle: String, body: String, accent: Color) -> void:
+func _show(control: Control, title: String, subtitle: String, body: String, accent: Color, flavor: String) -> void:
 	owner_control = control
 	_title.text = title
 	_subtitle.text = subtitle
 	_subtitle.visible = subtitle != ""
 	_body.text = body
+	_flavor.text = flavor
+	_flavor.visible = flavor != ""
 	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, accent, 3))
 	_panel.visible = true
 	_panel.reset_size()

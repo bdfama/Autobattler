@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/orbital_strike.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 220
+per_level = 69
+target = 7
+
+[resource]
+script = ExtResource("c")
+id = &"orbital_strike"
+display_name = "Orbital Strike"
+element = 5
+rarity = 4
+cost = 2
+art = ExtResource("a")
+flavor_text = "Calls down a satellite beam on the strongest enemy."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 2
+aim_radius = 2.6

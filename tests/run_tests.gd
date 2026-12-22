@@ -63,11 +63,14 @@ func _initialize() -> void:
 	_test_relic_slots()
 	_test_relic_growth()
 	_test_relic_offers()
+	_test_spell_offers()
 	await _test_relic_screen()
 	await _test_relic_swap_in_preparation()
 	_test_class_heroes()
 	_test_light_root_shock()
 	_test_aimed_spells()
+	_test_spell_effects()
+	await _test_spell_screens()
 	_test_music()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
@@ -641,6 +644,33 @@ func _test_screen_skips_lost_fight() -> void:
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.DONE and screen.sim.winner == "enemies", "the fight ends at once when nothing can be done")
 	screen.free()
+
+
+func _test_spell_screens() -> void:
+	await process_frame
+	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
+	check(ui.spell_group_of(card("poison_cloud")) == CardData.SpellGroup.DEBUFF
+		and ui.spell_group_of(card("war_cry")) == CardData.SpellGroup.BUFF
+		and ui.spell_group_of(card("healing_potion")) == CardData.SpellGroup.HEALING
+		and ui.spell_group_of(card("life_drain")) == CardData.SpellGroup.DAMAGE, "older spells get a group from their effects")
+	var view_script: GDScript = load("res://scripts/ui/card_view.gd")
+	var view: Control = view_script.new().setup(card("battle_hymn"), 4, true, true)
+	root.add_child(view)
+	check(view.find_child("TextPlate", true, false) != null and view.find_child("Rarity", true, false) != null,
+		"a long spell text gets a taller box, the rarity shows")
+	view.free()
+	var builder: Control = load("res://scripts/screens/deck_builder_screen.gd").new()
+	root.add_child(builder)
+	builder._set_filter("Spells")
+	builder._set_group(CardData.SpellGroup.DAMAGE)
+	builder._set_element(CardData.Element.FIRE)
+	var shown: Array = builder._views.keys().filter(func(c: CardData) -> bool: return builder._views[c].visible)
+	var fits := func(c: CardData) -> bool:
+		return c.is_castable() and c.element == CardData.Element.FIRE and ui.spell_group_of(c) == CardData.SpellGroup.DAMAGE
+	check(not shown.is_empty() and shown.all(fits), "spell sub-filters")
+	builder.free()
+	var token: GDScript = load("res://scripts/ui/unit_token.gd")
+	check(token.short_note("+12% attack, +12% magic damage, +5 armor") == "+12% attack\n+12% magic +1", "short buff notes")
 
 
 func _clear_defenses(unit: BattleUnit) -> void:
@@ -1674,6 +1704,54 @@ func _test_relic_offers() -> void:
 	check(run.preview_unit(knight).card == knight, "preview returns the asked hero on a full board")
 
 
+## Heroes, combat cards and gear keep their share, combat cards are drawn by rarity.
+func _test_spell_offers() -> void:
+	var run := _fresh_run()
+	var db_lib: ContentLibrary = root.get_node("CardDB").library
+	var fakes: Array[StringName] = []
+	for i in 120:
+		var fake := CardData.new()
+		fake.id = StringName("fake_spell_%d" % i)
+		fake.display_name = "Fake %d" % i
+		fake.kind = CardData.Kind.SPELL
+		fake.rarity = [CardData.Rarity.COMMON, CardData.Rarity.UNCOMMON, CardData.Rarity.RARE,
+			CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY][i % 5]
+		db_lib.cards[fake.id] = fake
+		fakes.append(fake.id)
+	var owned: CardData = db_lib.cards[&"fake_spell_4"] # A Legendary.
+	run.deck.assign([CardInstance.new(owned)])
+	run.rng.seed = 7
+	var heroes := 0
+	var combat := 0
+	var gear := 0
+	var known := 0
+	var tiers := {}
+	for i in 6000:
+		var offer: CardData = run.random_cards(1)[0]
+		heroes += int(offer.kind == CardData.Kind.HERO)
+		gear += int(offer.is_gear())
+		if offer.is_castable():
+			combat += 1
+			if offer == owned:
+				known += 1
+				continue
+			var tier: int = run._rarity_tier(offer.rarity)
+			tiers[tier] = tiers.get(tier, 0) + 1
+	check(absf(heroes / 6000.0 - lib.rules.hero_offer_share) < 0.03, "hero share of offers %d/6000" % heroes)
+	check(absf(combat / float(combat + gear) - lib.rules.spell_offer_share) < 0.03, "combat card share %d, gear %d" % [combat, gear])
+	check(absf(known / float(combat) - lib.rules.known_spell_share) < 0.04, "owned spell share %d/%d" % [known, combat])
+	for tier: int in [CardData.Rarity.COMMON, CardData.Rarity.RARE, CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY]:
+		var share: float = tiers.get(tier, 0) * 100.0 / (combat - known)
+		check(absf(share - lib.rules.card_rarity_weights[tier]) < 4.0, "card rarity %d drawn %.1f%%" % [tier, share])
+	run.rng.seed = 21
+	var first: Array[CardData] = run.random_cards(8)
+	run.rng.seed = 21
+	check(run.random_cards(8) == first, "card offers follow the run seed")
+	for id in fakes:
+		db_lib.cards.erase(id)
+	run.deck.clear()
+
+
 ## The UI scripts use the autoloads, so they are loaded at run time.
 func _press(node: Node, child: String) -> bool:
 	var button := node.find_child(child, true, false) as Button
@@ -1854,6 +1932,30 @@ func _test_aimed_spells() -> void:
 	check(sim.units[0].hp == sim.units[0].max_hp and sim.units[1].hp < sim.units[1].max_hp
 		and sim.units[2].hp < sim.units[2].max_hp, "inside is hit, outside is not")
 
+	# Lines: full width or length, `aim_radius` is half the thickness.
+	for shape: CardData.AimShape in [CardData.AimShape.ROW, CardData.AimShape.COLUMN]:
+		var row := shape == CardData.AimShape.ROW
+		var line := _spell_of([_make(DamageEffect.new(), {"target": Effect.Target.ALL_ENEMIES, "amount": 5})], 0, 1, 0.9)
+		line.data.aim_shape = shape
+		var lines := _sim([], "imps")
+		lines.start()
+		for i in lines.units.size():
+			_clear_defenses(lines.units[i])
+			lines.units[i].hp = lines.units[i].max_hp if i < 3 else 0
+		var spots: Array[Vector2i] = [Vector2i(0, 1), Vector2i(6, 2), Vector2i(3, 4)]
+		for i in 3:
+			lines.units[i].cell = spots[i] if row else Vector2i(spots[i].y, spots[i].x)
+		var aim := lines.best_aim(line)
+		check((aim.y if row else aim.x) == 1.5, "best_aim puts a line between cells: %s" % aim)
+		var caught := lines.aim_targets(line, aim)
+		check(caught == [lines.units[0], lines.units[1]], "a line hits from end to end")
+		lines.play_spell(line)
+		var cast: Dictionary = _events_of(lines.take_events(), "spell")[0]
+		check(cast["shape"] == shape and cast["aim"] == aim, "the spell event carries the shape")
+		check(lines.units[0].hp < lines.units[0].max_hp and lines.units[1].hp < lines.units[1].max_hp
+			and lines.units[2].hp == lines.units[2].max_hp, "only the line is hit")
+		check(line.data.build_description(1).contains("in the row" if row else "in the column"), "line text: " + line.data.build_description(1))
+
 	var heal := _sim([_hero("ember_knight", Vector2i(0, 5)), _hero("thorn_archer", Vector2i(6, 9))], "slimes")
 	heal.start()
 	var near := heal.living(BattleSim.Team.PLAYER)[0]
@@ -1918,6 +2020,288 @@ func _test_light_root_shock() -> void:
 	cleric.cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
 	var reactions := cleric._take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "reaction")
 	check(reactions.size() == 1, "one reaction per cast: %d" % reactions.size())
+
+
+# ---------------------------------------------------------------- spell building blocks
+
+func _make(effect: Effect, values: Dictionary) -> Effect:
+	for key: String in values:
+		effect.set(key, values[key])
+	return effect
+
+
+func _spell_of(effects: Array, group: int = 0, level: int = 1, radius: float = 0.0, id: String = "test_spell") -> CardInstance:
+	var data := CardData.new()
+	data.id = StringName(id)
+	data.spell_group = group as CardData.SpellGroup
+	data.effects.assign(effects)
+	data.aim_radius = radius
+	return CardInstance.new(data, level)
+
+
+## Two heroes against slimes without defenses; not started, so nothing moves unless stepped.
+func _spell_sim() -> BattleSim:
+	var sim := _sim([_hero("ember_knight", Vector2i(2, 5)), _hero("thorn_archer", Vector2i(4, 9))], "slimes")
+	for unit in sim.units:
+		_clear_defenses(unit)
+		unit.crit_chance = 0
+		unit.max_hp = 1000
+		unit.hp = 1000
+	return sim
+
+
+func _wait(sim: BattleSim, ticks: int) -> void:
+	for i in ticks:
+		sim.step()
+
+
+func _test_spell_effects() -> void:
+	var t := Effect.Target
+	check(t.WEAKEST_ALLY == 5 and t.WEAKEST_ENEMY == 6 and t.ALLY == 10, "target order")
+	var sim := _spell_sim()
+	var hero := sim.units[0]
+	var other := sim.units[1]
+	var foe := sim.units[2]
+	var foes := sim.living(BattleSim.Team.ENEMY)
+
+	# Targets.
+	foes[1].hp = 100
+	foes[0].attack = 500
+	other.attack = 900
+	check(sim.get_targets(sim.commander, t.WEAKEST_ENEMY) == [foes[1]] and sim.get_targets(sim.commander, t.STRONGEST_ENEMY) == [foes[0]]
+		and sim.get_targets(sim.commander, t.STRONGEST_ALLY) == [other], "ranked targets")
+	foes[1].max_mana = 100
+	foes[1].mana = 90
+	check(sim.get_targets(sim.commander, t.FULLEST_ENEMY) == [foes[1]], "fullest enemy")
+	check(sim.get_targets(sim.commander, t.RANDOM_ENEMY, null, 9).size() == foes.size(), "distinct random targets")
+	check(sim.get_targets(sim.commander, t.ENEMY, null, 2).size() == 2 and sim.get_targets(sim.commander, t.ALLY).size() == 1, "counts")
+	check(sim.get_targets(foe, t.ALLY) == [foe], "an enemy's ally is an enemy")
+	var solo := _solo(_you([]))
+	check(solo.get_targets(solo.commander, t.STRONGEST_ALLY) == [solo.commander] and solo.get_targets(solo.commander, t.ALLY) == [solo.commander], "solo is its own ally")
+
+	# Stat mods: every field, renewal, adding up, expiry.
+	var all := {"attack": 50.0, "magic": 10.0, "armor": 7.0, "magic_resist": 6.0, "crit": 5.0, "resist": 4.0, "resist:1": 3.0}
+	var fields := func() -> Array: return [hero.attack, hero.magic_power, hero.armor, hero.magic_resist, hero.crit_chance,
+		hero.resists.get(1, 0), hero.resists.get(2, 0)]
+	hero.attack = 100
+	var before: Array = fields.call()
+	var buff := _spell_of([_make(StatModEffect.new(), {"target": t.STRONGEST_ALLY, "stats": all, "seconds": 3.0, "growth": 0.0})])
+	other.attack = 1
+	sim.play_spell(buff)
+	check(fields.call() == [150, before[1] + 10, before[2] + 7, before[3] + 6, before[4] + 5, 7, 4], "stat keys: %s" % str(fields.call()))
+	sim.play_spell(buff)
+	check(hero.attack == 150 and hero.mods.size() == 1, "the same card renews")
+	sim.add_mod(hero, "second", {"attack": 10.0}, 1.0)
+	check(hero.attack == 160, "different cards add up")
+	hero.change_stat(HeroSkill.Buff.ARMOR, 5)
+	sim.tick = 30
+	sim._tick_mods()
+	check(hero.attack == 150, "still active on its last tick")
+	sim.tick = 31
+	sim._tick_mods()
+	hero.change_stat(HeroSkill.Buff.ARMOR, -5)
+	check(fields.call() == before and hero.mods.is_empty(), "expiry restores: %s" % str(fields.call()))
+
+	var grown: StatModEffect = _make(StatModEffect.new(), {"stats": {"attack": 10.0, "undying": 1.0}, "seconds": 4.0})
+	check(grown.get_stats(2) == {"attack": 15.0, "undying": 1.0} and grown.get_seconds(2) == 6.0, "growth per level")
+	check(grown.describe_in(0, true).contains("can't drop below 1 HP") and grown.describe_in(0, true).ends_with("for 4s"), "mod text")
+	var weakest: Effect = _make(HealEffect.new(), {"target": t.WEAKEST_ALLY, "target_count": 3})
+	check(weakest.describe_in(0, true).contains("to the 3 weakest heroes in the circle"), "count text")
+
+	sim = _spell_sim()
+	sim.tick = 0
+	sim.add_mod(sim.units[0], "o", {"armor": 5.0}, 0.0, StatModEffect.When.OPENING)
+	sim.add_mod(sim.units[0], "l", {"crit": 5.0}, 0.0, StatModEffect.When.LATE)
+	check(sim.units[0].armor == 5 and sim.units[0].crit_chance == 0, "opening mod")
+	sim.tick = BattleSim.OPENING_SECONDS * BattleSim.TICKS_PER_SECOND
+	sim._tick_mods()
+	check(sim.units[0].armor == 0 and sim.units[0].crit_chance == 5, "late mod")
+
+	# Combat keys.
+	sim = _spell_sim()
+	hero = sim.units[0]
+	foe = sim.units[2]
+	hero.element = CardData.Element.NEUTRAL
+	var hit := func(amount: int) -> int:
+		var hp := foe.hp
+		sim.deal_damage(hero, foe, amount)
+		return hp - foe.hp
+	sim.add_mod(hero, "a", {"dealt": 50.0}, 0.0)
+	sim.add_mod(foe, "b", {"taken": 100.0}, 0.0)
+	check(hit.call(10) == 30, "dealt and taken")
+	sim.add_mod(foe, "b", {"taken": -90.0}, 0.0)
+	check(hit.call(100) == 60, "taken is capped")
+	foe.mods.clear()
+	sim.add_mod(foe, "d", {"dodge": 100.0, "speed": -90.0, "healed": -50.0}, 0.0)
+	check(foe.mod_of("dodge") == 60.0 and foe.attack_interval_ticks() == int(round(foe.attack_ticks / 0.4)), "caps and speed")
+	sim.add_mod(hero, "m", {"miss": 60.0}, 0.0)
+	sim.take_events()
+	for i in 30:
+		sim._attack(hero, foe)
+	check(not _events_of(sim.take_events(), "miss").is_empty(), "attacks can miss")
+	foe.hp = 500
+	sim.heal(foe, 100)
+	check(foe.hp == 550, "healing received")
+	foe.max_mana = 100
+	foe.mana = 0
+	sim.add_mod(foe, "mana", {"mana": 50.0, "endless_burn": 1.0, "undying": 1.0, "unstoppable": 1.0, "burn_attackers": 2.0, "regen": 2.0}, 0.0)
+	sim.gain_mana(foe, 10)
+	check(foe.mana == 15, "mana gain")
+	for status in [BattleUnit.Status.STUN, BattleUnit.Status.ROOT, BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM]:
+		sim.add_status(foe, status, 2)
+		check(foe.get_status(status) == 0, "unstoppable")
+	sim.stun(foe, 10)
+	check(foe.stun_ticks == 0, "no stun")
+	sim.add_status(hero, BattleUnit.Status.ROOT, 2)
+	sim.add_mod(sim.units[1], "r", {"rootproof": 1.0}, 0.0)
+	sim.add_status(sim.units[1], BattleUnit.Status.ROOT, 2)
+	check(sim.units[1].get_status(BattleUnit.Status.ROOT) == 0, "rootproof")
+	sim.add_status(foe, BattleUnit.Status.BURN, 3)
+	sim._tick_statuses(foe)
+	check(foe.get_status(BattleUnit.Status.BURN) == 3, "endless burn")
+	var hp_before := foe.hp
+	sim._tick_regen(foe)
+	check(foe.hp == hp_before + 10, "regen (halved by healed): %d" % (foe.hp - hp_before))
+	sim.deal_damage(hero, foe, 5)
+	check(hero.get_status(BattleUnit.Status.BURN) == 2, "attackers burn")
+	sim.deal_damage(hero, foe, 99999)
+	sim.lose_hp(foe, 99999, "Burn")
+	check(foe.hp == 1, "undying")
+	hero.mods.clear()
+	sim._refresh_mods(hero)
+	hero.hp = 500
+	sim.add_mod(hero, "ls", {"lifesteal": 50.0, "crit_damage": 100.0}, 0.0)
+	sim.deal_damage(hero, sim.units[3], 40)
+	check(hero.hp == 520, "lifesteal: %d" % hero.hp)
+
+	# Damage, heal and block fields.
+	sim = _spell_sim()
+	hero = sim.units[0]
+	foe = sim.units[2]
+	foe.armor = 50
+	foe.block = 30
+	sim.play_spell(_spell_of([_make(DamageEffect.new(), {"amount": 100, "pierce": 50, "strip_block": true})]), null)
+	var struck: Array = sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and u.hp < u.max_hp)
+	check(struck.size() == 1, "one enemy hit")
+	var mark: BattleUnit = struck[0]
+	mark.hp = 100
+	mark.armor = 50
+	mark.block = 30
+	mark.element = CardData.Element.NEUTRAL
+	sim.deal_damage(sim.commander, mark, 20, false, {"true": true, "strip_block": true, "execute_below": 50, "execute_bonus": 100})
+	check(mark.hp == 60 and mark.block == 0, "true damage, strip, execute: %d" % mark.hp)
+	hero.hp = 200
+	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 10, "target": t.WEAKEST_ALLY, "missing_percent": 10, "low_bonus": 50})]))
+	check(hero.hp == 200 + int(round(90 * 1.5)), "missing and low heal: %d" % hero.hp)
+	hero.armor = 10
+	sim.play_spell(_spell_of([_make(BlockEffect.new(), {"amount": 5, "target": t.ALL_ALLIES, "per_armor": 2.0})]))
+	check(hero.block == 25, "block per armor")
+
+	# Mana, cleanse, corrupt, HP cost, pull, revive.
+	hero.max_mana = 100
+	hero.mana = 90
+	sim.play_spell(_spell_of([_make(ManaEffect.new(), {"amount": 50, "target": t.ALL_ALLIES})]))
+	check(hero.mana == 99, "given mana never casts")
+	sim.play_spell(_spell_of([_make(ManaEffect.new(), {"amount": -20, "per_level": 5, "target": t.ALL_ALLIES})], 0, 2))
+	check(hero.mana == 74, "drain grows with level")
+	sim.play_spell(_spell_of([_make(ManaEffect.new(), {"empty": true, "target": t.ALL_ALLIES})]))
+	check(hero.mana == 0, "empty")
+	sim.add_status(hero, BattleUnit.Status.POISON, 3)
+	sim.add_status(hero, BattleUnit.Status.STUN, 2)
+	sim.add_mod(hero, "bad", {"attack": -20.0, "armor": 3.0}, 0.0)
+	sim.play_spell(_spell_of([_make(CleanseEffect.new(), {"count": 1, "target": t.ALL_ALLIES})]))
+	check(hero.stun_ticks == 0 and hero.get_status(BattleUnit.Status.POISON) == 3, "cleanse counts")
+	sim.take_events()
+	sim.play_spell(_spell_of([_make(CleanseEffect.new(), {"target": t.ALL_ALLIES})]))
+	check(hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("attack") == 0.0 and hero.mod_of("armor") == 3.0, "cleanse all")
+	check(not _events_of(sim.take_events(), "cleanse").is_empty(), "cleanse event")
+	foe.block = 10
+	sim.add_status(foe, BattleUnit.Status.STRENGTH, 2)
+	sim.add_mod(foe, "good", {"armor": 5.0}, 0.0)
+	sim.corrupt(foe, 2)
+	check(foe.block == 0 and foe.get_status(BattleUnit.Status.STRENGTH) == 0 and foe.mod_of("armor") == 0.0
+		and foe.get_status(BattleUnit.Status.WEAK) == 6, "corrupt")
+	hero.hp = 100
+	sim.play_spell(_spell_of([_make(HpCostEffect.new(), {"percent": 30, "target": t.ALL_ALLIES})]))
+	check(hero.hp == 70, "hp cost")
+	hero.hp = 1
+	sim.play_spell(_spell_of([_make(HpCostEffect.new(), {"percent": 100, "target": t.ALL_ALLIES})]))
+	check(hero.hp == 1, "never deadly")
+	var boss := sim.units[3]
+	boss.is_boss = true
+	foe.cell = Vector2i(0, 2)
+	boss.cell = Vector2i(6, 2)
+	sim.play_spell(_spell_of([PullEffect.new()], 0, 1, 3.7), null, Vector2(3, 2))
+	check(Vector2(foe.cell).distance_to(Vector2(3, 2)) <= 1.5 and boss.cell == Vector2i(6, 2), "pull: %s" % foe.cell)
+
+	var revive := _spell_of([ReviveEffect.new()])
+	hero.hp = 1000
+	sim.units[1].hp = 100
+	sim.play_spell(revive)
+	check(sim.units[1].hp == 110, "revive fallback heals")
+	sim.add_mod(hero, "x", {"armor": 5.0}, 0.0)
+	sim.lose_hp(hero, 99999, "Burn")
+	sim.take_events()
+	sim.units[1].cell = hero.cell
+	sim.play_spell(revive)
+	check(hero.is_alive() and hero.hp == 300 and hero.armor == 10 and hero.cell != sim.units[1].cell, "revive")
+	check(not _events_of(sim.take_events(), "revived").is_empty(), "revived event")
+
+	# Level bonuses.
+	var damage_group := CardData.SpellGroup.DAMAGE
+	sim = _spell_sim()
+	sim._spell = {"group": damage_group, "level": 3, "card": "x"}
+	check(sim.hit_options(DamageEffect.new())["pierce"] == 15 and sim.hit_options(DamageEffect.new())["crit"] == 0, "damage Lv3")
+	sim._spell["level"] = 4
+	check(sim.hit_options(DamageEffect.new())["crit"] == 20, "damage Lv4")
+	sim._spell = {}
+	var fire := _spell_of([_make(DamageEffect.new(), {"amount": 1, "target": t.ALL_ENEMIES})], damage_group, 2)
+	fire.data.element = CardData.Element.FIRE
+	sim.play_spell(fire)
+	check(sim.units[2].mark_bonus == 15, "marks react stronger")
+
+	sim = _spell_sim()
+	hero = sim.units[0]
+	hero.hp = 400
+	sim.add_status(hero, BattleUnit.Status.POISON, 3)
+	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 100, "per_level": 0, "target": t.WEAKEST_ALLY})], CardData.SpellGroup.HEALING, 4))
+	check(hero.hp == 510 and hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("regen") == 1.0, "healing bonuses")
+	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 2000, "target": t.ALL_ALLIES})], CardData.SpellGroup.HEALING, 4))
+	check(hero.hp == hero.max_hp and hero.block > 1000, "overheal becomes block")
+
+	sim = _spell_sim()
+	hero = sim.units[0]
+	hero.max_mana = 100
+	hero.mana = 0
+	sim.play_spell(_spell_of([_make(StatModEffect.new(), {"target": t.ALL_ALLIES, "stats": {"armor": 1.0}, "seconds": 5.0})],
+		CardData.SpellGroup.BUFF, 4))
+	check(hero.mana == 10, "buff Lv3 mana")
+	sim.tick = 40
+	sim.deal_damage(hero, sim.units[2], 99999)
+	check(hero.mods[0]["until"] == 40 + 80, "a kill renews the buff")
+
+	sim = _spell_sim()
+	foes = sim.living(BattleSim.Team.ENEMY)
+	sim.play_spell(_spell_of([_make(ApplyStatusEffect.new(), {"status": BattleUnit.Status.POISON, "stacks": 5, "per_level": 0,
+		"target": t.STRONGEST_ENEMY})], CardData.SpellGroup.DEBUFF, 4))
+	var cursed: BattleUnit = foes.filter(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.POISON) > 0)[0]
+	check(cursed.mod_of("healed") == -20.0, "debuff Lv3")
+	sim.lose_hp(cursed, 99999, "Burn")
+	var heirs := sim.living(BattleSim.Team.ENEMY).filter(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.POISON) == 5)
+	check(heirs.size() == 1 and heirs[0].mod_of("healed") == -20.0 and heirs[0].spread.is_empty(), "debuffs jump once")
+
+	var texts := _spell_of([_make(DamageEffect.new(), {})], damage_group)
+	check(not texts.data.build_description(1).contains("Bonus") and texts.data.build_description(4).contains("20% crit"), "bonus text")
+
+	# A fight with an expired mod ends like one without.
+	var fight := func(with_mod: bool) -> String:
+		var run := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(2, 9))], "imps", 42)
+		run.start()
+		if with_mod:
+			run.add_mod(run.units[0], "none", {"armor": 0.0}, 2.0)
+		run.run_to_end()
+		return str([run.tick, run.commander.hp, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.rng.state])
+	check(fight.call(false) == fight.call(true), "no working mods, same fight")
 
 
 func _test_music() -> void:

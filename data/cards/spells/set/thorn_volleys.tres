@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/thorn_volleys.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 14
+per_level = 4
+target = 1
+target_count = 3
+
+[resource]
+script = ExtResource("c")
+id = &"thorn_volleys"
+display_name = "Thorn Volleys"
+element = 2
+rarity = 2
+cost = 1
+art = ExtResource("a")
+flavor_text = "Fires sharp spines at three random foes."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 2
+aim_radius = 2.6
