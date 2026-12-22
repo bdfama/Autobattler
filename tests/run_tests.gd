@@ -2340,7 +2340,8 @@ func _test_music() -> void:
 			for type: int in [-1, MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 				for won: bool in [true, false]:
 					var track: String = music.track_for(screen, world, type, won)
-					check(track != "" and (track != "menu" or screen == "main_menu"), "%s has its own track" % screen)
+					var menu := screen in ["main_menu", "class_select", "deck_builder", "unlocks", "leaderboard"]
+					check(track != "" and (track == "menu") == menu, "%s plays the right kind of track" % screen)
 					tracks[track] = true
 	var fights := {}
 	for world: String in ["1", "2", "3", "eternal"]:
@@ -2362,10 +2363,31 @@ func _test_music() -> void:
 	check(save.music_on != was_on, "the toggle changes the setting")
 	player.set_enabled(was_on)
 	check(save.music_on == was_on, "and back")
+
+	var was_volume: float = save.music_volume
+	var bus := AudioServer.get_bus_index(music.BUS)
+	player.set_volume(0.5)
+	check(is_equal_approx(AudioServer.get_bus_volume_linear(bus), 1.0), "half volume is the normal level")
+	player.set_volume(3.0)
+	check(save.music_volume == 1.0 and is_equal_approx(AudioServer.get_bus_volume_linear(bus), 2.0), "volume clamps at twice the level")
+	player.set_volume(-1.0)
+	check(save.music_volume == 0.0 and AudioServer.get_bus_volume_linear(bus) == 0.0, "zero is silent")
+	player.set_volume(0.3)
+	save.save_game()
+	save.music_volume = 0.9
+	save.load_game()
+	check(is_equal_approx(save.music_volume, 0.3), "volume saves and loads")
+	for case: Array in [['{"music_volume": 7}', 1.0], ['{}', 0.5]]:
+		FileAccess.open(path, FileAccess.WRITE).store_string(case[0])
+		save.load_game()
+		check(save.music_volume == case[1], "loaded volume of %s" % case[0])
 	if had_save:
 		FileAccess.open(path, FileAccess.WRITE).store_string(before)
 	else:
 		DirAccess.remove_absolute(path)
+	save.load_game() # The loads above replaced the settings and progress in memory.
+	save.music_on = was_on
+	player.set_volume(was_volume)
 
 
 func _balance_report() -> void:
