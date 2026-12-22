@@ -246,7 +246,9 @@ func _setup_hero(_sim: BattleSim, unit: BattleUnit) -> void:
 				unit.hero_skills.append({"unit": unit.data, "index": index, "part": false})
 				break
 	if has(&"minimalist") and unit.hero_skills.size() > 1:
-		unit.hero_skills = [unit.hero_skills[0]]
+		# The hero's own first skill: not the fusion skill or one of the merged-in hero.
+		unit.hero_skills.assign(unit.hero_skills.filter(
+			func(s: Dictionary) -> bool: return not s["part"] and not s.has("fusion")).slice(0, 1))
 
 
 ## What a unit without the fight around it matches: used for offers in RunState too.

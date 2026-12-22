@@ -16,12 +16,46 @@ static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Di
 		unit.element, unit.hero_class.skill_mana)
 
 
-## Every skill the card casts now, its own half first.
+## The fusion skill of a merged hero (cast before the others), {} when there is none.
+static func of_fusion(card: CardInstance) -> Dictionary:
+	if card.part == null or card.data.unit == null:
+		return {}
+	var unit := card.data.unit
+	var fusion := CardDB.fusion_of(unit)
+	if fusion == null:
+		return {}
+	var info := make(fusion.display_name, fusion.describe(unit, card.level), unit.element,
+		unit.hero_class.skill_mana if unit.hero_class != null else 0)
+	info["fusion"] = true
+	return info
+
+
+## The fusion skill with its full text, set apart from the other skills.
+static func fusion_box(info: Dictionary, width: float) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "Fusion"
+	var style := UiKit.panel_style(UiKit.FUSION_BG, UiKit.FUSION_TRIM, 2).roomy()
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", style)
+	panel.custom_minimum_size.x = width
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	panel.add_child(box)
+	box.add_child(UiKit.heading(info["title"], 20, UiKit.FUSION_INK))
+	var text := RulesText.create(info["text"], info["element"], width - 24, 14)
+	box.add_child(text)
+	return panel
+
+
+## Every skill the card casts now: the fusion skill first, then its own half.
 static func of_card(card: CardInstance, of_part: bool = false) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	var source := card.part if of_part else card.data
 	if source == null or source.unit == null:
 		return list
+	if not of_part and not of_fusion(card).is_empty():
+		list.append(of_fusion(card))
 	var unit := source.unit
 	if unit.hero_class != null:
 		for index in card.active_skills(of_part):
@@ -52,9 +86,10 @@ static func chip(info: Dictionary, size: int = 15) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = "SkillChip"
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(UiKit.SKILL_COLOR, 0.22)
-	style.border_color = UiKit.SKILL_COLOR
-	style.set_border_width_all(1)
+	var fusion: bool = info.get("fusion", false)
+	style.bg_color = UiKit.FUSION_BG if fusion else Color(UiKit.SKILL_COLOR, 0.22)
+	style.border_color = UiKit.FUSION_TRIM if fusion else UiKit.SKILL_COLOR
+	style.set_border_width_all(2 if fusion else 1)
 	style.set_corner_radius_all(3)
 	style.content_margin_left = 8
 	style.content_margin_right = 8

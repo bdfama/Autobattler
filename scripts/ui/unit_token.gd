@@ -33,6 +33,7 @@ const STATUS_COLORS := {
 static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 
 var unit_id: String = ""
+var display_name: String = ""
 ## Board cell the unit stands on.
 var cell: Vector2i = Vector2i(-1, -1)
 var board: BoardView
@@ -79,6 +80,7 @@ var _notes: int = 0
 
 
 func setup(display_name: String, element: CardData.Element, art: Texture2D, level: int, is_enemy: bool, items: int = 0) -> UnitToken:
+	self.display_name = display_name
 	_enemy = is_enemy
 	_level = level
 	facing = "south-west" if is_enemy else "north-east"
@@ -196,6 +198,17 @@ func _move_body(offset: Vector2, speed: float) -> void:
 	_body_tween = create_tween()
 	_body_tween.tween_property(body, "position", _body_home + offset, time)
 	_body_tween.tween_property(body, "position", _body_home, time)
+
+
+## What the body shows now and where, for a drawn copy: {"texture", "rect"}, {} without art.
+func body_picture() -> Dictionary:
+	if _sprite != null:
+		var shown := _sprite.shown_texture()
+		var still := _sprite.picture().get_size() * _sprite.factor
+		var size_now := shown.get_size() * _sprite.factor
+		return {"texture": shown, "rect": Rect2(_sprite.position + (still - size_now) / 2.0, size_now)}
+	var rect := _body as TextureRect
+	return {} if rect == null else {"texture": rect.texture, "rect": Rect2(rect.position, rect.size)}
 
 
 ## The middle of the soles, in local coordinates.

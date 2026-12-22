@@ -7,4 +7,5 @@
 script = ExtResource("2_gpalh")
 id = &"quick_hands"
 display_name = "Quick Hands"
+for_heroes = false
 attack_speed_percent = 20

@@ -494,7 +494,10 @@ func _tooltip() -> String:
 				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a
 				text += "\n+ %s = %s" % [CardData.element_name(other), combo.display_name]
 	if instance != null and instance.part != null:
-		return "%s (%s)\n%s" % [instance.get_display_name(), _kind_line(), _base_body_text() + instance.perk_text()]
+		var body := _base_body_text()
+		if _is_hero() and card_data.unit.hero_class != null:
+			body = "\n".join(instance.skill_lines()) # With the full text of each.
+		return "%s (%s)\n%s" % [instance.get_display_name(), _kind_line(), body + instance.perk_text()]
 	if instance != null:
 		text += instance.perk_text()
 	return text
@@ -541,7 +544,11 @@ func _base_body_text() -> String:
 	if instance != null and instance.part != null:
 		if _is_hero():
 			if card_data.unit.hero_class != null and instance.part.unit.hero_class != null:
-				return "\n".join([_skill_names(false), _skill_names(true)])
+				var lines: PackedStringArray = [_skill_names(false), _skill_names(true)]
+				var fusion := CardDB.fusion_of(card_data.unit)
+				if fusion != null:
+					lines.insert(0, fusion.display_name)
+				return "\n".join(lines)
 			return "\n".join(HeroPanel.hero_lines(instance))
 		return instance.get_description().trim_suffix(instance.perk_text())
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":

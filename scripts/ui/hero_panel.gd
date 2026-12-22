@@ -204,7 +204,7 @@ func _block_view(entry: Dictionary) -> Control:
 		var title: String = entry["name"]
 		if entry.has("title"):
 			title += ": " + String(entry["title"])
-		var name_label := UiKit.heading(title, 16, UiKit.GOLD)
+		var name_label := UiKit.heading(title, 16, UiKit.FUSION_TRIM if entry.get("fusion", false) else UiKit.GOLD)
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_label.custom_minimum_size = Vector2(150, 0) # Else it wraps per letter before layout.
 		block.add_child(name_label)
@@ -257,6 +257,13 @@ func _abilities(hero: CardInstance, stats: BattleUnit) -> Control:
 			for info: Dictionary in SkillInfo.of_card(hero, half[1]):
 				if info["title"] == block["name"]:
 					block["info"] = info
+					block["fusion"] = info.get("fusion", false)
+	# Next to the one skill of the other half, so both columns stay short.
+	if not merged.is_empty():
+		for block: Dictionary in blocks.duplicate():
+			if block.get("fusion", false):
+				blocks.erase(block)
+				merged.push_front(block)
 	var extra := _cast_blocks(stats)
 	extra.append_array(_passive_blocks(hero))
 	for perk in hero.perks:
