@@ -78,6 +78,7 @@ func _initialize() -> void:
 	await _test_relic_screen()
 	await _test_run_header()
 	_test_merge_popup()
+	await _test_merge_morph()
 	_test_effect_icons()
 	_test_rarity_marks()
 	_test_reaction_numbers()
@@ -2214,6 +2215,46 @@ func _test_run_header() -> void:
 			host.free()
 	run.relics.clear()
 	run.afflictions.clear()
+
+
+func _test_merge_morph() -> void:
+	var popup_script: GDScript = load("res://scripts/ui/merge_popup.gd")
+	var morph_script: GDScript = load("res://scripts/ui/merge_morph.gd")
+	var run := _fresh_run()
+	run.you = _you([])
+	var pairs := [["mosswarden", "aegis_01"], ["frostfern", "voltstrider"], ["fire_nova", "earth_spike"]]
+	for pair: Array in pairs:
+		var keep := CardInstance.new(card(pair[0]))
+		var other := CardInstance.new(card(pair[1]))
+		if keep.data.kind == CardData.Kind.HERO:
+			keep.origin = CardInstance.Origin.NATURE
+			other.origin = CardInstance.Origin.MECH
+		run.deck.assign([keep, other])
+		check(run.merge_preview(keep, other) != null, "%s can be merged" % pair[0])
+		var popup: Control = popup_script.new().setup(keep, other)
+		root.add_child(popup)
+		var morph: Control = popup.find_child("MergeMorph", false, false)
+		check(morph != null and morph.get_index() == 1, "%s: the morph lies between the shade and the panel" % pair[0])
+		check(morph.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the morph lets the mouse through")
+		for at: float in [0.0, morph_script.CHARGE_END, morph_script.DASH_END, morph_script.FUSION_END, morph_script.REVEAL_END,
+				morph_script.HOLD_END, morph_script.LOOP, morph_script.LOOP + 2.0]:
+			for edge: float in [-0.01, 0.0, 0.01]:
+				morph.seek(maxf(at + edge, 0.0))
+		morph.seek(1.0)
+		check(morph.source_nodes.all(func(n: Node2D) -> bool: return n.visible) and not morph.result_node.visible, "%s: the sources charge" % pair[0])
+		morph.seek(6.0)
+		check(morph.source_nodes.all(func(n: Node2D) -> bool: return not n.visible) and morph.result_node.visible, "%s: the hold shows the result" % pair[0])
+		var sources: Array = morph.source_nodes.duplicate()
+		var result: Node2D = morph.result_node
+		popup._keep(other)
+		await process_frame
+		check(popup.find_child("MergeMorph", false, false) == morph and morph.get_index() == 1, "%s: choosing keeps the morph" % pair[0])
+		check(morph.source_nodes == sources and morph.result_node != result and morph.time >= 6.0, "only the result is swapped, the clock runs on")
+		popup.hide()
+		check(not morph.is_processing(), "a hidden morph stands still")
+		popup.queue_free()
+		await process_frame
+		check(not is_instance_valid(morph), "the morph is freed with the popup")
 
 
 func _test_merge_popup() -> void:
