@@ -8,7 +8,7 @@ signal finished(message: String)
 
 ## Seconds between two cards popping up.
 const POP_GAP := 0.18
-const TITLES := {&"heroes": "Hero pack", &"cards": "Spell pack"}
+const TITLES := {&"heroes": "Hero pack", &"cards": "Spell pack", &"charms": "Charm pack"}
 
 
 ## The sealed pack: its picture on a slow glow with a few twinkles. A click opens it.
@@ -16,7 +16,7 @@ class PackArt extends Control:
 	signal pressed
 
 	const PICTURE := "res://art/ui/pack_%s.png"
-	const GLOWS := {&"heroes": Color("5fc4b0"), &"cards": Color("f0a040")}
+	const GLOWS := {&"heroes": Color("5fc4b0"), &"cards": Color("f0a040"), &"charms": Color("b48cff")}
 	## Twinkle places around the picture, each with its own moment.
 	const TWINKLES: Array[Vector3] = [Vector3(-50, -46, 0.0), Vector3(52, -18, 0.9), Vector3(-44, 40, 1.7),
 		Vector3(46, 52, 0.4), Vector3(30, -62, 1.3)]

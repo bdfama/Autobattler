@@ -39,7 +39,7 @@ var music_volume: float = 0.5
 var sfx_on: bool = true
 ## 0..1, set with Sfx.set_volume().
 var sfx_volume: float = 0.7
-## Best results in one won fight: "damage", "chain", "gold" -> int.
+## Best results in one won fight: "damage", "mult" (hundredths), "gold" -> int.
 var records: Dictionary = {}
 ## Fight speed picked last (1, 2 or 4).
 var battle_speed: float = 1.0

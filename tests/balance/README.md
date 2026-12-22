@@ -38,3 +38,7 @@
   +0.035; Reaper +0.004 and Guardian +0.000 have no number to tune (Guardian fires in 4% of fights).
 - 2026-12-22, merge skills, 400 runs per build (seeds from 0, 5000, 10000, 15000), before the change -> after evening out:
   mage 44 -> 54%, warrior 35 -> 41%. Mage is above the target; fusion skills and rule perks both add to it.
+- 2026-12-22, Mult (card order, skill cards, charms; `mult_hp_per_act` 1.4 / 3.2 / 6.5, Eternal x1.25 per act): the bot plays the order that
+  raises the Mult most (`BattleBot`), `ORDER=0` ignores it. 80 runs: warrior 48%, mage 65% clear; `ORDER=0` (48 runs) 4% / 6%; alone 14% / 33%.
+  Best Mult per fight, median: x2-3 in act 1, x6-7 in act 2, x14-16 in act 3. A person plays the order worse than the bot, so its share is
+  meant to lie above the old 40% target. `SET=hp=1.4/3.2/6.5` tries other HP factors, `MAXACT=6` plays on into Eternal.

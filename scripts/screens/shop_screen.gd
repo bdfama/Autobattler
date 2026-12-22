@@ -218,7 +218,8 @@ func _build_pack() -> void:
 		slot.add_child(empty)
 		return
 	var rules := RunState.rules
-	var tip := "Open it and take 1 of %d %s" % [rules.pack_options, "heroes" if _pack == &"heroes" else "spells"]
+	var what: String = {&"heroes": "heroes", &"cards": "spells", &"charms": "charms"}[_pack]
+	var tip := "Open it and take 1 of %d %s" % [rules.pack_options, what]
 	var art := PackPicker.PackArt.new().setup(_pack)
 	art.name = "Art"
 	art.tooltip_text = tip
@@ -340,6 +341,9 @@ func _flip_in() -> void:
 func _buy_pack() -> void:
 	if _pack_sold or _pack == &"":
 		return
+	if _pack == &"charms":
+		_buy_charm_pack()
+		return
 	var cards := RunState.open_pack(_pack)
 	if cards.is_empty():
 		return
@@ -352,6 +356,22 @@ func _buy_pack() -> void:
 		_message = message
 		_build()
 		LevelUpPicker.open_if_pending(self, _build))
+	add_child(picker)
+
+
+func _buy_charm_pack() -> void:
+	var charms := RunState.open_charm_pack()
+	if charms.is_empty():
+		return
+	_pack_sold = true
+	Sfx.play("coin")
+	Sfx.play("relic")
+	_build()
+	var picker := CharmPicker.new().setup(PackPicker.TITLES[&"charms"], charms,
+		func(index: int, replace: int) -> bool: return RunState.add_charm(charms[index], replace))
+	picker.finished.connect(func(message: String) -> void:
+		_message = message
+		_build())
 	add_child(picker)
 
 

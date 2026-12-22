@@ -111,8 +111,9 @@ func _initialize() -> void:
 	await _test_victory_interest()
 	_test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
-	_test_chain_rules()
-	await _test_chain_across_spell()
+	await _test_mult_view()
+	await _test_skill_strip()
+	await _test_charm_ui()
 	await _test_victory_count()
 	_test_sound_setting()
 	await _test_menu_buttons()
@@ -4237,58 +4238,139 @@ func _test_card_locks() -> void:
 	save.ignore_locks = OS.is_debug_build()
 
 
-func _test_chain_rules() -> void:
-	var chain := ChainCounter.new(func(id: String) -> bool: return id in ["h", "player"])
-	var crit := func(tick: int, source: String, target: String) -> Dictionary:
-		return {"type": "damage", "tick": tick, "source": source, "target": target, "crit": true}
-	check(not chain.feed(crit.call(0, "e", "h")) and chain.count == 0, "enemy crits are not counted")
-	chain.feed(crit.call(0, "h", "e"))
-	chain.feed({"type": "died", "tick": 20, "unit": "e"})
-	check(chain.count == 2 and not chain.advance(40) and chain.time_left(30) == 0.5, "a link within 2 seconds goes on")
-	check(chain.advance(41) and chain.count == 0 and chain.best == 2, "the chain breaks after the window")
-	var view_script: GDScript = load("res://scripts/ui/chain_view.gd")
-	var view: Control = view_script.new().setup(func(id: String) -> bool: return id == "h")
-	view.feed(crit.call(0, "h", "e"))
-	check(not view.visible, "one link shows nothing")
-	view.feed(crit.call(1, "h", "e"))
-	check(view.visible and view.mouse_filter == Control.MOUSE_FILTER_IGNORE, "from two links the counter shows")
-	check(view_script.font_size_for(3) < view_script.font_size_for(25) and view_script.font_size_for(45) == view_script.FONT_MAX, "it grows, capped")
+func _test_mult_view() -> void:
+	var script: GDScript = load("res://scripts/ui/mult_view.gd")
+	check(script.text_of(1.0) == "x1.0" and script.text_of(1.4) == "x1.4" and script.text_of(2.35) == "x2.35"
+			and script.gain_text(0.2) == "+0.2", "Mult numbers")
+	check(script.RULE.split(" ", false).size() <= 25, "the rule is short")
+	check(script.font_size_for(1.2) < script.font_size_for(3.0) and script.font_size_for(40.0) == script.FONT_MAX, "it grows, capped")
+	var sim := _spell_sim()
+	var seats: Array[CharmData] = [lib.charms[&"scroll"]]
+	sim.use_charms(seats, {})
+	var view: Control = script.new()
+	root.add_child(view)
+	view.refresh(sim.mult)
+	check(view.visible and view.get("_number").text == "x1.0" and view.find_child("Fits_Water", true, false) != null
+			and view.find_child("Last", true, false) == null, "shown at x1, anything fits at the start")
+	sim.start()
+	sim.take_events()
+	sim.mult.count_card(CardData.Element.FIRE, 1)
+	for event in _events_of(sim.take_events(), "mult"):
+		view.on_event(event, sim.mult)
+	await process_frame
+	check(view.value == sim.mult.value() and view.find_child("Last", true, false) != null
+			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Nature", true, false) == null,
+			"the order shows the last element and what fits")
+	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Card order +0.1")
+			and view.tooltip_text.contains("Scroll Charm +0.05"), "each gain floats with its cause, the tooltip breaks it down")
 	view.free()
 
 
-## Events that wait for a flying fireball are counted once, when it lands.
-func _test_chain_across_spell() -> void:
+func _test_skill_strip() -> void:
 	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	var run := root.get_node("RunState")
 	screen._start_fight()
 	screen.set_process(false)
-	var spell: CardData = null
-	for data: CardData in lib.cards.values():
-		if data.kind == CardData.Kind.SPELL and data.element == CardData.Element.FIRE \
-				and load("res://scripts/ui/ui_kit.gd").spell_group_of(data) == CardData.SpellGroup.DAMAGE:
-			spell = data
-			break
-	var enemy: BattleUnit = screen.sim.living(BattleSim.Team.ENEMY)[0]
-	var chain: Control = screen.get("_chain")
-	var events: Array[Dictionary] = [{"type": "spell", "tick": 0, "card_id": String(spell.id), "name": spell.display_name}]
-	for i in 3:
-		events.append({"type": "damage", "tick": 0, "source": "player", "target": enemy.id, "amount": 1, "hp": enemy.hp, "crit": true})
-	var before: int = chain.counter.count
-	screen._apply_events(events)
-	check(screen.get("_fx_hold") and chain.counter.count == before, "nothing is counted while the fireball flies")
-	for i in 600:
-		if chain.counter.count != before:
-			break
-		await process_frame
-	await create_timer(0.3).timeout
-	check(chain.counter.count == before + 3, "the deferred events count once: %d" % (chain.counter.count - before))
+	var sim: BattleSim = screen.sim
+	var strip: Control = screen.get("_skills")
+	check(sim.hold_skills and strip.visible, "skills wait as cards in a fight")
+	var hero := sim.units[0]
+	sim.add_mana(hero, hero.max_mana / 2)
+	screen._apply_events(sim.take_events())
+	var view: Control = strip.card_of(hero)
+	check(view != null and view.name == "Skill_%s" % hero.id and not view.is_ready
+			and view.find_child("Counter", true, false).text.ends_with("%"), "a charging card shows how far it is")
+	check(not screen.play_skill(hero), "a charging card can't be played")
+	sim.gain_mana(hero, 1000)
+	screen._apply_events(sim.take_events())
+	view = strip.card_of(hero)
+	check(view.is_ready and view.charge == 1.0 and view.find_child("Counter", true, false).text.ends_with("s")
+			and view.info["title"] == sim.next_cast(hero)["name"], "a full bar makes it ready")
+	var chip := view.get_node_or_null("MultChip")
+	check(chip != null and chip.get_node("Gain").text == load("res://scripts/ui/mult_view.gd").gain_text(sim.mult_gain_skill(hero)),
+			"a skill that fits carries its gain")
+	var hand_row: Control = screen.get("_hand_row")
+	check(hand_row.position.x >= strip.get_global_rect().end.x, "the hand stays beside the skill cards")
+	for view_card: Control in screen.get("_hand_views"):
+		var gain: float = sim.mult_gain(view_card.instance) if view_card.instance.data.is_castable() else 0.0
+		check((view_card.get_node_or_null("MultChip") != null) == (gain > 0.0001), "hand chip only with a gain")
+	var key := InputEventKey.new()
+	key.keycode = KEY_1
+	key.pressed = true
+	screen._unhandled_key_input(key)
+	check(not sim.is_holding(hero) and sim.mult.value() > 1.0 and not strip.card_of(hero).is_ready
+			and screen.get("_mult_view").value == sim.mult.value(), "key 1 plays it and the Mult rises")
 	screen.free()
+	run.deck.clear()
+
+
+func _test_charm_ui() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	var seats := int(lib.rules.charm_seats)
+	var offered: int = run.charm_offer.size()
+	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
+	root.add_child(map)
+	await process_frame
+	var picker: Control = map.get_node_or_null("CharmPicker")
+	check(offered == 3 and picker != null and picker.find_children("Take_*", "Button", true, false).size() == 3,
+			"a new run offers 3 charms on the map")
+	check(_press(picker, "Take_0") and run.charms.size() == 1 and run.charm_offer.is_empty(), "taking one seats it")
+	await process_frame
+	check(map.get_node_or_null("CharmPicker") == null, "the picker closes")
+	run.add_charm(lib.charms[&"alloy"])
+	var bar: Control = map.find_child("Charms", true, false)
+	check(bar.get_child_count() == seats and bar.find_child("Charm_1", true, false).tooltip_text.contains("Alloy Charm")
+			and not bar.find_child("Charm_1", true, false).get_meta(&"lit"), "five seats, unmet charms are dim")
+	var first: CharmData = run.charms[0]
+	check(_press(bar, "Charm_0") and _press(bar, "Charm_1") and run.charms[1] == first, "click two seats to reorder")
+	bar._drop_on(Vector2.ZERO, {"charm_seat": 1}, 0)
+	check(run.charms[0] == first, "or drag")
+	bar.set_fight(_spell_sim().mult)
+	check(not _press(bar, "Charm_0") or bar.picked < 0, "no reordering in a fight")
+	map.free()
+
+	for id: StringName in lib.charms:
+		if run.charms.size() < seats:
+			run.add_charm(lib.charms[id])
+	var spare: Array[CharmData] = run.random_charms(3)
+	run.charm_offer = spare.duplicate()
+	var host := Control.new()
+	root.add_child(host)
+	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
+	check(_press(picker, "Take_1") and run.charm_offer.size() == 3 and picker.find_child("Replace_0", true, false) != null,
+			"with full seats it asks which to replace")
+	check(_press(picker, "Replace_2") and run.charms[2] == spare[1] and run.charms.size() == seats, "and replaces that one")
+	await process_frame
+	run.charm_offer = run.random_charms(3)
+	var before: Array = run.charms.duplicate()
+	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
+	check(_press(picker, "Skip") and run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
+	host.free()
+
+	run.charms.clear()
+	run.gold = 999
+	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
+	root.add_child(shop)
+	await process_frame
+	shop.set("_pack", &"charms")
+	shop.set("_pack_sold", false)
+	shop._build()
+	check(_press(shop, "BuyPack"), "the charm pack is for sale")
+	picker = shop.get_node_or_null("CharmPicker")
+	check(picker != null and run.gold == 999 - lib.rules.pack_price and _press(picker, "Take_0") and run.charms.size() == 1,
+			"a charm pack gives one of three")
+	await process_frame
+	shop.free()
+	run.charms.clear()
+	run.deck.clear()
 
 
 func _test_victory_count() -> void:
 	var save := root.get_node("SaveManager")
 	var records: Dictionary = save.records.duplicate()
 	save.records.clear()
-	save.records.merge({"damage": 10, "chain": 99, "gold": 5})
+	save.records.merge({"damage": 10, "mult": 250, "gold": 5})
 	var script: GDScript = load("res://scripts/ui/victory_panel.gd")
 	check(script.is_overkill(true, 7.0, EncounterData.Kind.NORMAL) and not script.is_overkill(true, 7.1, EncounterData.Kind.NORMAL)
 			and script.is_overkill(true, 11.0, EncounterData.Kind.ELITE) and script.is_overkill(true, 14.0, EncounterData.Kind.BOSS)
@@ -4298,30 +4380,32 @@ func _test_victory_count() -> void:
 		"kills": 0, "by_type": {}, "alive": true}
 	var team: Array[Dictionary] = [row]
 	var none: Array[Dictionary] = []
-	var panel: Control = script.new().setup(true, 5.2, 12, team, none, [], lib, 7, EncounterData.Kind.NORMAL)
+	var panel: Control = script.new().setup(true, 5.2, 12, team, none, [], lib, 7.0, EncounterData.Kind.NORMAL, 0,
+		[{"id": &"cards", "op": CharmData.Op.ADD, "amount": 6.0, "count": 1}])
 	var paid := [0]
 	panel.confirmed.connect(func() -> void: paid[0] += 1)
 	root.add_child(panel)
 	await process_frame
-	check(panel.counting() and save.records["damage"] == 120 and save.records["chain"] == 99 and save.records["gold"] == 12,
+	check(panel.counting() and save.records["damage"] == 120 and save.records["mult"] == 700 and save.records["gold"] == 12,
 		"the records are stored once, when the screen opens")
 	panel.confirm()
 	check(not panel.counting() and paid[0] == 0 and not panel.get("_collecting"), "a press during the count only finishes it")
 	var damage := panel.find_child("ResultDamage", true, false)
 	check(damage.find_child("Number", true, false).text == "120" and damage.find_child("NewBest", true, false).visible
-			and not panel.find_child("ResultChain", true, false).find_child("NewBest", true, false).visible
-			and panel.find_child("ResultChain", true, false).find_child("Number", true, false).text == "x7", "final numbers and records")
+			and panel.find_child("ResultMult", true, false).find_child("NewBest", true, false).visible
+			and panel.find_child("ResultMult", true, false).find_child("Number", true, false).text == "x7.0"
+			and panel.find_child("ResultMult", true, false).tooltip_text.contains("Card order +6.0"), "final numbers and records")
 	check(panel.find_child("Flames", true, false).visible and damage.tooltip_text == "Overkill: won in 5.2 s", "flames on a fast win")
 	panel.confirm()
 	panel.confirm()
 	check(paid[0] == 1, "then OK takes the gold")
 	panel.free()
-	panel = script.new().setup(false, 5.0, 0, team, none, [], lib, 200)
+	panel = script.new().setup(false, 5.0, 0, team, none, [], lib, 9.0)
 	root.add_child(panel)
 	await process_frame
 	panel.finish_count()
-	check(save.records["chain"] == 99 and panel.find_child("Flames", true, false) == null
-			and not panel.find_child("ResultChain", true, false).find_child("NewBest", true, false).visible, "a lost fight sets no records")
+	check(save.records["mult"] == 700 and panel.find_child("Flames", true, false) == null
+			and not panel.find_child("ResultMult", true, false).find_child("NewBest", true, false).visible, "a lost fight sets no records")
 	panel.free()
 	save.records.clear()
 	save.records.merge(records)

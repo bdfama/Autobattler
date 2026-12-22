@@ -3,6 +3,7 @@ var run: Node
 var db: Node
 var rerolls := 0
 var packs := 0
+var mults := []
 ## Charm rules whose value depends on the board or the run; the rest is judged by rarity.
 const BOARD_RULES: Array[StringName] = [&"elements", &"mono", &"front", &"merged", &"unmerged", &"gold", &"bosses"]
 func _initialize(): go.call_deferred()
@@ -52,6 +53,8 @@ func fight(stat: Dictionary) -> String:
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
 	sim.use_charms(run.charms, run.charm_context())
+	sim.hold_skills = true
+	var smart: bool = OS.get_environment("ORDER") != "0" # 0 = cards in hand order, skill cards run out
 	run.lock_gear()
 	var hand: Array = run.draw_hand()
 	var ev: Array = sim.start()
@@ -60,10 +63,13 @@ func fight(stat: Dictionary) -> String:
 		for e in ev:
 			if e["type"] in ["energy_request", "energy_regen"]: energy = mini(energy + e["amount"], run.rules.max_energy)
 			if e["type"] == "add_curse": run.add_curse_card(db.get_card(StringName(e["card_id"])))
-		for c in hand.duplicate():
+		var next: CardInstance = BattleBot.pick_card(sim, typed_hand(hand), energy) if smart and (sim.tick > 20 or solo) else null
+		for c in ([next] if next != null else ([] if smart else hand.duplicate())):
 			if c.data.is_castable() and c.get_cost() <= energy and (sim.tick > 20 or solo) and not sim.finished:
 				energy -= c.get_cost(); hand.erase(c); sim.play_spell(c); run.use_spell(c); played += 1; break
-		ev = sim.take_events() if false else sim.step()
+		if smart and not sim.finished: BattleBot.play_skills(sim)
+		ev = sim.step()
+	mults.append([run.act, sim.mult.best])
 	var fallen: Array[CardInstance] = []
 	var wounds := {}
 	for u in sim.units:
@@ -75,6 +81,10 @@ func fight(stat: Dictionary) -> String:
 	stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played
 	if sim.winner == "player": stat[k].w += 1
 	return run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
+func typed_hand(hand: Array) -> Array[CardInstance]:
+	var result: Array[CardInstance] = []
+	result.assign(hand)
+	return result
 func charm_score(c: CharmData) -> float:
 	if c.rule in BOARD_RULES:
 		var before: float = run.start_mult()["value"]
@@ -144,6 +154,9 @@ func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
 	for kv in OS.get_environment("SET").split(",", false):
+		if kv.begins_with("hp="): # hp=1.2/1.6/2.0 -> mult_hp_per_act
+			db.rules.mult_hp_per_act.assign(Array(kv.trim_prefix("hp=").split("/")).map(func(v): return float(v)))
+			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
 	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
@@ -151,7 +164,7 @@ func go():
 		for id in OS.get_environment("RELIC").split(",", false):
 			for r in db.all_relics(): if String(r.id) == id: run.add_relic(r)
 		take_charm()
-		while run.active and run.act <= 3:
+		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else 3):
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0
 			for h in run.heroes(): hurt += h.wound
@@ -193,6 +206,10 @@ func go():
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
 	var n := float(reached.size())
 	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n])
+	for act in [1, 2, 3]:
+		var b: Array = mults.filter(func(m): return m[0] == act).map(func(m): return m[1])
+		b.sort()
+		if b.size(): print("best mult act %d median %.1f p90 %.1f max %.1f" % [act, b[b.size() / 2], b[int(b.size() * 0.9)], b[-1]])
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
 		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n])

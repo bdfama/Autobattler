@@ -27,7 +27,7 @@ const OVERKILL_SECONDS := {EncounterData.Kind.NORMAL: 7.0, EncounterData.Kind.EL
 const ROOMY_ROWS := 7
 ## The results in the order they count: node name, SaveManager record key, tooltip.
 const RESULTS: Array = [["ResultDamage", "damage", "Total damage of your team"],
-	["ResultChain", "chain", "Longest chain: reactions, crits and kills in a row"], ["ResultGold", "gold", "Gold won"]]
+	["ResultMult", "mult", "Highest Mult"], ["ResultGold", "gold", "Gold won"]]
 ## Sources that can be called bad when they did (almost) nothing.
 const JUDGED_KINDS: Array[StringName] = [&"spell", &"skill", &"hero_skill", &"relic"]
 
@@ -72,11 +72,11 @@ var _compact: bool = false
 
 
 ## `gold` is what the fight pays, 0 for a lost one. `enemy_elements` is used to show what
-## resisted a source, `chain` is the longest one, `kind` sets what counts as overkill,
+## resisted a source, `mult` is the highest Mult (`mult_rows` = TeamMult.rows()), `kind` sets what counts as overkill,
 ## `interest` is paid on top of `gold` and shown apart.
 func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], sources: Array[Dictionary],
-		enemy_elements: Array, library: ContentLibrary, chain: int = 0,
-		kind: EncounterData.Kind = EncounterData.Kind.NORMAL, interest: int = 0) -> VictoryPanel:
+		enemy_elements: Array, library: ContentLibrary, mult: float = 1.0,
+		kind: EncounterData.Kind = EncounterData.Kind.NORMAL, interest: int = 0, mult_rows: Array = []) -> VictoryPanel:
 	_won = won
 	_gold = gold
 	_interest = interest if won else 0
@@ -85,7 +85,7 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	var damage := 0
 	for entry in team:
 		damage += int(entry["damage"])
-	_values = [damage, chain, gold]
+	_values = [damage, roundi(mult * 100.0), gold] # The Mult in hundredths.
 	if won:
 		for i in RESULTS.size():
 			_records[i] = SaveManager.beat_record(RESULTS[i][1], _values[i])
@@ -118,6 +118,8 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	top.add_child(time)
 
 	column.add_child(_build_results())
+	if not mult_rows.is_empty():
+		_boxes[1].tooltip_text = "Highest " + MultView.breakdown(mult, mult_rows)
 	if is_overkill(won, seconds, kind):
 		_add_flames()
 
@@ -183,7 +185,7 @@ func _show_value(share: float, index: int) -> void:
 
 
 static func _text_of(index: int, value: int) -> String:
-	return "x%d" % value if RESULTS[index][1] == "chain" else str(value)
+	return MultView.text_of(value / 100.0) if RESULTS[index][1] == "mult" else str(value)
 
 
 ## The next result has its final number: a pop, and what it earned.
@@ -421,7 +423,7 @@ func _build_results() -> HBoxContainer:
 		line.add_theme_constant_override("separation", 10)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(line)
-		if RESULTS[i][1] != "chain":
+		if RESULTS[i][1] != "mult":
 			line.add_child(_picture(UiKit.icon_texture("sword" if i == 0 else "coin"), 22))
 		var number := UiKit.label(_text_of(i, 0), 40, UiKit.GOLD)
 		number.name = "Number"
