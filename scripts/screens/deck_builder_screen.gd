@@ -83,7 +83,8 @@ func _build() -> void:
 		return a.kind < b.kind if a.kind != b.kind else a.display_name < b.display_name)
 	for card: CardData in sorted:
 		var row := Button.new()
-		row.text = "%dx  %s  (%s, %d)" % [counts[card], card.display_name, CardData.kind_name(card.kind), card.cost]
+		var cost := "" if card.is_gear() else ", %d" % card.cost # Gear is free to equip.
+		row.text = "%dx  %s  (%s%s)" % [counts[card], card.display_name, CardData.kind_name(card.kind), cost]
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.tooltip_text = "Click to remove one"
 		row.pressed.connect(_remove.bind(card))

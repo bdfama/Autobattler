@@ -1,0 +1,195 @@
+class_name PieceIcon
+extends Control
+## A hero, item or skill without a card frame: its picture with the name below it.
+## Used on the bench, in the bag and in a hero's gear slots. Without a piece it is an
+## empty (or locked) slot.
+
+signal clicked(icon: PieceIcon)
+signal right_clicked(icon: PieceIcon)
+## Something was dragged onto this icon: {"card": CardInstance} or {"hero_cell": Vector2i}.
+signal dropped(icon: PieceIcon, data: Dictionary)
+
+const SIZE := Vector2(70, 72)
+const PICTURE := 48.0
+const HOVER_DELAY := 0.25
+
+var piece: CardInstance
+## Gear slot number on the shown hero, or -1 when this is not a slot.
+var slot: int = -1
+var locked: bool = false
+var draggable: bool = false
+## Returns true if `data` may be dropped here: func(icon, data) -> bool.
+var can_drop_check: Callable
+var _picture: Panel
+var _pressing: bool = false
+var _hovered: bool = false
+
+
+func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceIcon:
+	piece = p_piece
+	custom_minimum_size = SIZE
+	size = SIZE
+	_picture = make_picture(piece.data if piece != null else null, PICTURE)
+	_picture.position = Vector2((SIZE.x - PICTURE) / 2.0, 2)
+	add_child(_picture)
+	if piece != null:
+		if piece.level > 1:
+			_corner_label("Lv%d" % piece.level, Vector2(4, -2), UiKit.SAND)
+		if cost > 0:
+			_corner_label(str(cost), Vector2(SIZE.x - 14, -2), Color("ffe08a"))
+		if piece.wound > 0.0:
+			_add_hp_bar()
+	var text := caption if piece == null else piece.data.display_name
+	var name_label := UiKit.label(text, 11, UiKit.MUTED if piece == null else UiKit.INK)
+	name_label.clip_text = true # Before the size, or the full text sets the minimum width.
+	name_label.position = Vector2(1, PICTURE + 4)
+	name_label.size = Vector2(SIZE.x - 2, 18)
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(name_label)
+	mouse_entered.connect(_hover_on)
+	mouse_exited.connect(_hover_off)
+	return self
+
+
+## The picture of a hero, item or skill on a disc in its element color (heroes with a
+## sprite stand on their own). null = an empty slot.
+static func make_picture(data: CardData, side: float) -> Panel:
+	var panel := Panel.new()
+	panel.size = Vector2(side, side)
+	panel.custom_minimum_size = panel.size
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var art: Texture2D = null
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(int(side / 8.0))
+	if data == null:
+		style.bg_color = Color(0, 0, 0, 0.35)
+		style.border_color = Color(UiKit.MUTED, 0.5)
+		style.set_border_width_all(2)
+	else:
+		art = picture_texture(data)
+		var color := UiKit.element_color(data.element)
+		if data.kind == CardData.Kind.HERO:
+			style.set_corner_radius_all(int(side / 2.0))
+			style.bg_color = Color(color, 0.25) if art != null else color.darkened(0.25)
+		else:
+			style.bg_color = color.darkened(0.5)
+			style.border_color = UiKit.kind_color(data.kind)
+			style.set_border_width_all(maxi(int(side / 24.0), 1))
+	panel.add_theme_stylebox_override("panel", style)
+	if art != null:
+		var tex := TextureRect.new()
+		tex.texture = art
+		tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(tex)
+	elif data != null:
+		var initials := UiKit.label(CardView._initials(data.display_name), int(side * 0.36), UiKit.INK)
+		initials.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		initials.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(initials)
+	return panel
+
+
+static func picture_texture(data: CardData) -> Texture2D:
+	if data.art != null:
+		return data.art
+	if data.kind == CardData.Kind.HERO:
+		return data.unit.art if data.unit != null else null
+	if data.kind == CardData.Kind.SKILL:
+		var path := CardView.ART_DIR + "skill_icon_%s.png" % CardView._element_file(data.element)
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
+
+
+func _corner_label(text: String, at: Vector2, color: Color) -> void:
+	var label := UiKit.label(text, 13, color)
+	label.position = at
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 4)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+
+
+func _add_hp_bar() -> void:
+	var back := ColorRect.new()
+	back.color = Color(0, 0, 0, 0.7)
+	back.position = Vector2((SIZE.x - PICTURE) / 2.0, PICTURE - 3)
+	back.size = Vector2(PICTURE, 5)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(back)
+	var bar := ColorRect.new()
+	bar.color = Color("7fd69c")
+	bar.position = back.position
+	bar.size = Vector2(PICTURE * (1.0 - piece.wound), 5)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bar)
+
+
+func _hover_on() -> void:
+	_hovered = true
+	_picture.modulate = Color(1.25, 1.25, 1.25)
+	if piece == null or piece.data.kind == CardData.Kind.HERO:
+		return # Clicking a hero fills the HeroPanel, a big text would only cover it.
+	await get_tree().create_timer(HOVER_DELAY).timeout
+	if is_instance_valid(self) and _hovered and is_inside_tree():
+		CardView.show_piece_readout(self, piece)
+
+
+func _hover_off() -> void:
+	_hovered = false
+	_picture.modulate = Color.WHITE
+	CardReadout.hide_for(self)
+
+
+func _exit_tree() -> void:
+	CardReadout.hide_for(self)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton:
+		return
+	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		accept_event()
+		right_clicked.emit(self)
+	elif event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		if event.pressed:
+			_hovered = false
+			CardReadout.hide_for(self)
+			_pressing = true
+		elif _pressing:
+			_pressing = false
+			clicked.emit(self)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN:
+		_pressing = false
+		CardReadout.hide_for(self)
+
+
+func _get_drag_data(_at_position: Vector2) -> Variant:
+	if not draggable or piece == null:
+		return null
+	var preview := Control.new()
+	var picture := make_picture(piece.data, PICTURE)
+	picture.position = -picture.size / 2.0
+	preview.add_child(picture)
+	set_drag_preview(preview)
+	return {"card": piece}
+
+
+func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+	return data is Dictionary and can_drop_check.is_valid() and can_drop_check.call(self, data)
+
+
+func _drop_data(_at_position: Vector2, data: Variant) -> void:
+	dropped.emit(self, data)

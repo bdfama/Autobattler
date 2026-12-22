@@ -5,7 +5,7 @@ extends Control
 signal picked(card: CardInstance)
 signal cancelled
 
-enum Mode { VIEW, REMOVE }
+enum Mode { VIEW, REMOVE, UPGRADE }
 
 var mode: Mode = Mode.VIEW
 
@@ -33,21 +33,17 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
-	var grid := GridContainer.new()
-	grid.columns = 8
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	scroll.add_child(grid)
-
-	for card in RunState.deck:
-		var view := CardView.new().setup_instance(card, mode == Mode.REMOVE, true)
-		if RunState.is_on_board(card) or RunState.is_attached(card):
-			view.tooltip_text += "\n(on the board)"
-			view.modulate = Color(0.8, 1, 0.8)
-		view.pressed.connect(func() -> void:
-			picked.emit(card)
-			queue_free())
-		grid.add_child(view)
+	var sections := VBoxContainer.new()
+	sections.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sections.add_theme_constant_override("separation", 10)
+	scroll.add_child(sections)
+	var gear := RunState.deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear())
+	if mode == Mode.UPGRADE:
+		_add_section(sections, "Your spells (all copies level up)", RunState.upgradable_spells())
+	else:
+		_add_section(sections, "Cards (drawn and played in fights)", RunState.draw_pile())
+		_add_section(sections, "Heroes", RunState.heroes())
+		_add_section(sections, "Skills", gear)
 
 	var close := UiKit.button("Close" if mode == Mode.VIEW else "Cancel", func() -> void:
 		cancelled.emit()
@@ -55,3 +51,20 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)
 	return self
+
+
+func _add_section(parent: Control, title_text: String, cards: Array) -> void:
+	if cards.is_empty():
+		return
+	parent.add_child(UiKit.label("%s: %d" % [title_text, cards.size()], 20, UiKit.GOLD))
+	var grid := GridContainer.new()
+	grid.columns = 8
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	parent.add_child(grid)
+	for card: CardInstance in cards:
+		var view := CardView.new().setup_instance(card, mode != Mode.VIEW, true)
+		view.pressed.connect(func() -> void:
+			picked.emit(card)
+			queue_free())
+		grid.add_child(view)

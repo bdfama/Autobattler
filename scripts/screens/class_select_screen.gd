@@ -59,6 +59,10 @@ func _class_panel(player_class: PlayerClassData) -> PanelContainer:
 		passive.custom_minimum_size = Vector2(360, 0)
 		box.add_child(passive)
 	box.add_child(UiKit.label("Deck: " + _deck_summary(SaveManager.get_deck(player_class)), 16, UiKit.MUTED))
+	var start := UiKit.label(_start_text(SaveManager.get_deck(player_class)), 14, UiKit.MUTED)
+	start.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	start.custom_minimum_size = Vector2(340, 0)
+	box.add_child(start)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -66,6 +70,19 @@ func _class_panel(player_class: PlayerClassData) -> PanelContainer:
 	box.add_child(UiKit.button("Play as %s" % player_class.display_name, _play.bind(player_class), 360))
 	box.add_child(UiKit.button("Edit deck", _edit_deck.bind(player_class), 360))
 	return panel
+
+
+## Which heroes and gear of the deck a run starts with.
+static func _start_text(deck: Array[CardData]) -> String:
+	var heroes := deck.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO).size()
+	var gear := deck.filter(func(c: CardData) -> bool: return c.is_gear()).size()
+	var parts: PackedStringArray = []
+	for entry: Array in [[mini(heroes, CardDB.rules.starting_heroes), "hero", "heroes"], [mini(gear, CardDB.rules.starting_gear), "skill", "skills"]]:
+		if entry[0] > 0:
+			parts.append("%d random %s" % [entry[0], entry[1] if entry[0] == 1 else entry[2]])
+	if parts.is_empty():
+		return "You start with only your cards."
+	return "You start with %s from it. Win fights to get the rest." % " and ".join(parts)
 
 
 static func _deck_summary(deck: Array[CardData]) -> String:

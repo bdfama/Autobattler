@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("3")
+target = 4
+status = 3
+stacks = 1
+
+[resource]
+script = ExtResource("2")
+id = &"spell_battle_hymn"
+display_name = "Battle Hymn"
+for_heroes = false
+for_items = false
+for_spells = true
+cast_effects = Array[ExtResource("1")]([SubResource("E0")])

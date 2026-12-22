@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="PlayerClassData" format=3]
 
 [ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_ntoji"]
+[ext_resource type="Script" path="res://scripts/data/relics/class_stat_relic_effect.gd" id="1_stats"]
 [ext_resource type="Script" path="res://scripts/data/relics/energy_bonus_relic_effect.gd" id="2_7i70b"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_b4jg5"]
 [ext_resource type="Script" path="res://scripts/data/player_class_data.gd" id="4_srxku"]
@@ -19,11 +20,17 @@
 [sub_resource type="Resource" id="Resource_sw8na"]
 script = ExtResource("2_7i70b")
 
+[sub_resource type="Resource" id="Resource_stats"]
+script = ExtResource("1_stats")
+all_classes = true
+hp_percent = 30
+attack_percent = 30
+
 [sub_resource type="Resource" id="Resource_aivfd"]
 script = ExtResource("3_b4jg5")
 id = &"arcane_flow"
 display_name = "Arcane Flow"
-effects = Array[ExtResource("1_ntoji")]([SubResource("Resource_sw8na")])
+effects = Array[ExtResource("1_ntoji")]([SubResource("Resource_sw8na"), SubResource("Resource_stats")])
 
 [resource]
 script = ExtResource("4_srxku")
@@ -32,6 +39,6 @@ display_name = "Mage"
 description = "Fights with a deck full of spells and only a few mage heroes. Less HP, more energy."
 element = 1
 sort_order = 1
-max_hp = 55
+max_hp = 60
 starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("11_dfke3"), ExtResource("11_dfke3"), ExtResource("12_3rej4"), ExtResource("12_3rej4"), ExtResource("13_2lla4"), ExtResource("13_2lla4"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("15_bcgfw"), ExtResource("15_bcgfw")])
 passive = SubResource("Resource_aivfd")

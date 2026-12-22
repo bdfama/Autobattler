@@ -8,6 +8,8 @@ func _ready() -> void:
 	column.add_child(UiKit.title("Campfire"))
 	column.add_child(UiKit.button("Rest: heal %d%% HP, heroes to full" % RunState.rules.rest_heal_percent, _rest, 320))
 	column.add_child(UiKit.button("Reflect: remove a card", _remove, 320))
+	if not RunState.upgradable_spells().is_empty():
+		column.add_child(UiKit.button("Study: upgrade a spell", _study, 320))
 	if RunState.has_curses():
 		var purify := UiKit.button("Purify: remove all curses", _purify, 320)
 		var names: PackedStringArray = []
@@ -24,8 +26,16 @@ func _rest() -> void:
 	EventBus.go_to("map")
 
 
+func _study() -> void:
+	var picker := DeckPicker.new().setup(DeckPicker.Mode.UPGRADE, "Upgrade which spell?")
+	picker.picked.connect(func(card: CardInstance) -> void:
+		RunState.upgrade_spell(card.data)
+		LevelUpPicker.open_if_pending(self, func() -> void: EventBus.go_to("map")))
+	add_child(picker)
+
+
 func _remove() -> void:
-	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card?")
+	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card, hero or skill?")
 	picker.picked.connect(func(card: CardInstance) -> void:
 		RunState.remove_card(card)
 		EventBus.go_to("map"))

@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="Resource_p2jht"]
 script = ExtResource("2_rh7xt")
 status = 1
-stacks = 4
+stacks = 5
 target = 2
 
 [resource]

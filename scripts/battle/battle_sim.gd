@@ -34,6 +34,8 @@ var _events: Array[Dictionary] = []
 var _current_element: int = -1
 ## True while an ability, skill or spell resolves: its damage is magic damage.
 var _magic: bool = false
+## Kind of the encounter being fought; picks the enemy HP factor.
+var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
@@ -70,6 +72,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		unit.hp = maxi(int(round(unit.max_hp * (1.0 - card.wound))), 1)
 		units.append(unit)
 	var scaling := enemy_scaling(rules, floor_number, act)
+	_encounter_kind = encounter.kind
 	var taken: Dictionary = {}
 	for slot in encounter.enemies:
 		if slot != null and slot.unit != null:
@@ -82,23 +85,32 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 
 
-## Socketed skills: two skills of different elements with a matching combo fuse into it.
+## Active skills: every pair of different elements with a matching combo fuses into it.
 ## A hero without an ability of its own gets a mana bar for its skills.
 func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
-	if card.skills.is_empty():
+	var remaining: Array[CardInstance] = []
+	for skill in card.skills:
+		if not skill.data.is_passive():
+			remaining.append(skill)
+	if remaining.is_empty():
 		return
-	var remaining: Array[CardInstance] = card.skills.duplicate()
-	if remaining.size() >= 2 and combos.size() > 0:
-		var a := remaining[0]
-		var b := remaining[1]
-		for combo: SkillComboData in combos:
-			if a.data.element != b.data.element and combo.matches(a.data.element, b.data.element):
-				unit.skill_casts.append({"name": combo.display_name, "effects": combo.effects, "level": mini(a.level, b.level),
-					"element": combo.element_a, "fx": String(SkillComboData.Fx.keys()[combo.fx]).to_lower(), "combo": true,
-					"mana": combo.mana})
-				remaining.erase(a)
-				remaining.erase(b)
-				break
+	var index := 0
+	while index < remaining.size():
+		var a := remaining[index]
+		var fused := false
+		for b: CardInstance in remaining.slice(index + 1):
+			var combo := _combo_for(a, b)
+			if combo == null:
+				continue
+			unit.skill_casts.append({"name": combo.display_name, "effects": combo.effects, "level": mini(a.level, b.level),
+				"element": combo.element_a, "fx": String(SkillComboData.Fx.keys()[combo.fx]).to_lower(), "combo": true,
+				"mana": combo.mana})
+			remaining.erase(a)
+			remaining.erase(b)
+			fused = true
+			break
+		if not fused:
+			index += 1
 	for skill in remaining:
 		unit.skill_casts.append({"name": skill.data.display_name, "effects": skill.data.effects, "level": skill.level,
 			"element": skill.data.element, "fx": String(CardData.Element.keys()[skill.data.element]).to_lower(), "combo": false,
@@ -109,6 +121,15 @@ func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
 			mana = mini(mana, cast["mana"])
 		unit.max_mana = mana
 		unit.ability_name = unit.skill_casts[0]["name"]
+
+
+func _combo_for(a: CardInstance, b: CardInstance) -> SkillComboData:
+	if a.data.element == b.data.element:
+		return null
+	for combo: SkillComboData in combos:
+		if combo.matches(a.data.element, b.data.element):
+			return combo
+	return null
 
 
 ## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)
@@ -172,11 +193,16 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.level = level
 	unit.cell = cell
 	var mult := rules.level_multiplier(level) * scaling
-	unit.max_hp = int(round(data.max_hp * mult))
+	var hp_mult := mult
+	var attack_mult := mult
+	if team == Team.ENEMY:
+		hp_mult *= _enemy_hp_factor()
+		attack_mult *= _enemy_attack_factor()
+	unit.max_hp = int(round(data.max_hp * hp_mult))
 	unit.hp = unit.max_hp
-	unit.attack = int(round(data.attack * mult))
-	unit.attack_ticks = maxi(int(round(data.attack_interval * TICKS_PER_SECOND)), 1)
-	unit.move_ticks = maxi(int(round(data.move_interval * TICKS_PER_SECOND)), 1)
+	unit.attack = int(round(data.attack * attack_mult))
+	unit.attack_ticks = maxi(int(round(data.attack_interval * rules.attack_tempo * TICKS_PER_SECOND)), 1)
+	unit.move_ticks = maxi(int(round(data.move_interval * rules.move_tempo * TICKS_PER_SECOND)), 1)
 	unit.attack_range = data.attack_range
 	unit.on_hit_effects = data.on_hit_effects.duplicate()
 	unit.crit_chance = data.crit_chance
@@ -194,6 +220,24 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	return unit
 
 
+func _enemy_hp_factor() -> float:
+	match _encounter_kind:
+		EncounterData.Kind.ELITE:
+			return rules.elite_hp_factor
+		EncounterData.Kind.BOSS:
+			return rules.boss_hp_factor
+	return rules.enemy_hp_factor
+
+
+func _enemy_attack_factor() -> float:
+	match _encounter_kind:
+		EncounterData.Kind.ELITE:
+			return rules.elite_attack_factor
+		EncounterData.Kind.BOSS:
+			return rules.boss_attack_factor
+	return rules.enemy_attack_factor
+
+
 func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
 	var data := item.data
 	unit.attack += data.bonus_attack * item.level
@@ -203,7 +247,11 @@ func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
 	if data.bonus_attack_speed != 0:
 		var factor := maxf(1.0 - data.bonus_attack_speed * item.level / 100.0, 0.2)
 		unit.attack_ticks = maxi(int(round(unit.attack_ticks * factor)), 1)
-	unit.item_on_hit.append_array(data.item_on_hit_effects)
+	unit.crit_chance += data.bonus_crit * item.level
+	unit.magic_power += data.bonus_magic * item.level
+	for effect in data.item_on_hit_effects:
+		if effect != null:
+			unit.item_on_hit.append({"effect": effect, "level": item.level, "element": data.element})
 
 
 static func zone_of_row(row: int) -> UnitData.Zone:
@@ -266,9 +314,14 @@ func play_spell(card: CardInstance) -> bool:
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id)})
 	_current_element = card.data.element
 	_magic = true
-	for effect in card.data.effects:
-		if effect != null:
-			effect.apply(self, commander, card.level - 1)
+	for _cast in 1 + card.perk_bonus(&"spell_echo"):
+		for effect in card.data.effects:
+			if effect != null:
+				effect.apply(self, commander, card.effect_level() - 1)
+	for perk in card.perks:
+		for effect in perk.cast_effects:
+			if effect != null:
+				effect.apply(self, commander, 0)
 	_magic = false
 	_current_element = -1
 	_check_end()
@@ -333,12 +386,14 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
 	deal_damage(unit, foe, unit.attack - (unit.item_attack if disarmed else 0), true)
 	if foe.is_alive() or foe.is_commander:
-		var effects := unit.on_hit_effects.duplicate()
-		if not disarmed:
-			effects.append_array(unit.item_on_hit)
-		for effect in effects:
+		for effect in unit.on_hit_effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, foe)
+		if not disarmed:
+			for entry in unit.item_on_hit:
+				_current_element = entry["element"]
+				(entry["effect"] as Effect).apply(self, unit, entry["level"] - 1, foe)
+			_current_element = -1
 	if foe.is_alive():
 		gain_mana(foe, rules.mana_per_hit)
 	if unit.is_alive():
@@ -590,6 +645,8 @@ func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> v
 ## Enemy effect: a curse card goes into the player's deck (RunState adds it after the
 ## event; the sim only records it so headless runs can see it too).
 func add_curse_card(curse: CardData) -> void:
+	if added_curses.size() >= rules.max_curses_per_fight:
+		return
 	added_curses.append(curse)
 	_emit("add_curse", {"card_id": String(curse.id), "name": curse.display_name})
 

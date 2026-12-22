@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+
+[resource]
+script = ExtResource("2")
+id = &"arcane_mind"
+display_name = "Arcane Mind"
+kind = 5
+element = 1
+rarity = 1
+max_uses = 0
+bonus_magic = 20

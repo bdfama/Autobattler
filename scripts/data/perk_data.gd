@@ -1,7 +1,8 @@
 class_name PerkData
 extends Resource
 ## A level-up choice. When a hero or item card levels up, the player picks one of
-## three perks. Hero perks buff that hero; item perks buff the hero holding the item.
+## three perks. Hero perks buff that hero; gear perks buff the hero holding the skill.
+## Spell perks change the spell itself.
 ## Run perks (gold, draw, energy) work while the card is in your deck.
 
 @export var id: StringName
@@ -9,7 +10,8 @@ extends Resource
 ## Leave empty to build the text from the fields below.
 @export_multiline var description: String = ""
 @export var for_heroes: bool = true
-@export var for_items: bool = true
+@export var for_items: bool = true ## Items and skills.
+@export var for_spells: bool = false ## Spells and player cards: works on every copy.
 ## Can be picked again on a later level-up of the same card.
 @export var stackable: bool = true
 
@@ -28,9 +30,23 @@ extends Resource
 @export var draw_bonus: int = 0
 @export var energy_bonus: int = 0
 
+@export_group("Spell upgrades")
+@export var spell_levels: int = 0 ## Extra levels for the effects of the spell.
+@export var spell_cost: int = 0 ## Energy cost change, e.g. -1.
+@export var spell_uses: int = 0 ## Extra uses, once, on every copy.
+@export var spell_echo: int = 0 ## Extra times the spell is cast.
+@export var cast_effects: Array[Effect] = [] ## Also happens when the spell is cast.
+
 
 func fits(kind: CardData.Kind) -> bool:
-	return (kind == CardData.Kind.HERO and for_heroes) or (kind == CardData.Kind.ITEM and for_items)
+	match kind:
+		CardData.Kind.HERO:
+			return for_heroes
+		CardData.Kind.ITEM, CardData.Kind.SKILL:
+			return for_items
+		CardData.Kind.SPELL, CardData.Kind.PLAYER:
+			return for_spells
+	return false
 
 
 ## Applies the unit part of the perk to a hero in battle.
@@ -72,4 +88,15 @@ func build_description() -> String:
 		parts.append("Draw %d extra card%s each fight" % [draw_bonus, "" if draw_bonus == 1 else "s"])
 	if energy_bonus > 0:
 		parts.append("+%d energy each fight" % energy_bonus)
+	if spell_levels > 0:
+		parts.append("Much stronger effect (+%d levels)" % spell_levels)
+	if spell_cost < 0:
+		parts.append("Costs %d less energy" % -spell_cost)
+	if spell_uses > 0:
+		parts.append("+%d uses" % spell_uses)
+	if spell_echo > 0:
+		parts.append("Casts one more time")
+	for effect in cast_effects:
+		if effect != null:
+			parts.append("When cast: " + effect.describe(0).to_lower())
 	return ". ".join(parts) + "."

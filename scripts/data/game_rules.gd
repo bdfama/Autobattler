@@ -12,9 +12,21 @@ extends Resource
 @export var deck_size: int = 20
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
-## You draw one extra card every this many floors.
-@export var floors_per_extra_card: int = 3
+## You draw one extra card every this many floors (10 = one more per world).
+@export var floors_per_extra_card: int = 10
+## You never hold more cards than this; extra draws stay in the deck.
+@export var max_hand_size: int = 10
 @export var default_deck: Array[CardData] = []
+
+## Heroes and gear (items, skills) you start a run with, picked at random from your deck.
+## The rest of your deck shows up in the rewards after a win.
+@export var starting_heroes: int = 2
+@export var starting_gear: int = 1
+## Rewards shown after a win; you take one of them.
+@export var reward_options: int = 4
+## Elites show more rewards and let you take more of them (on top of the relic).
+@export var elite_reward_options: int = 5
+@export var elite_reward_picks: int = 2
 
 @export_group("Levels")
 @export var max_level: int = 4
@@ -26,10 +38,11 @@ extends Resource
 @export_group("Map")
 ## Floors per act before the boss floors (the last of these is the boss floor in act 1).
 @export var map_floors: int = 10
-## Enemy HP and attack grow by this much per floor (0.05 = +5%).
-@export var enemy_scaling_per_floor: float = 0.05
-## Extra enemy HP and attack per act (0.6 = +60% in act 2, +120% in act 3...).
-@export var enemy_scaling_per_act: float = 0.6
+## Enemy HP and attack grow by this much per floor (0.08 = +8%).
+@export var enemy_scaling_per_floor: float = 0.08
+## Extra enemy HP and attack per act (1.0 = +100% in act 2, +200% in act 3...).
+## Keeps acts 2 and 3 up with levelled heroes; keep it above 9 floors of per-floor scaling.
+@export var enemy_scaling_per_act: float = 1.0
 ## Eternal acts multiply enemy stats again by this, per Eternal act (1.25 = +25% each).
 @export var eternal_scaling: float = 1.25
 ## Extra enemies per act after act 1 in normal and elite fights.
@@ -51,9 +64,25 @@ extends Resource
 @export var victory_gems: int = 25
 
 @export_group("Battle")
+## Tempo: every unit's attack interval is multiplied by this (both sides; higher = slower fights).
+@export var attack_tempo: float = 2.2
+## Same for the time per step when walking.
+@export var move_tempo: float = 1.4
+## Enemy HP multiplier per encounter kind, on top of the floor/act scaling (longer fights).
+@export var enemy_hp_factor: float = 2.2
+@export var elite_hp_factor: float = 1.8
+@export var boss_hp_factor: float = 0.95
+## Enemy attack multiplier per encounter kind, on top of the floor/act scaling.
+## Below 1 keeps long fights survivable.
+@export var enemy_attack_factor: float = 0.5
+@export var elite_attack_factor: float = 0.55
+@export var boss_attack_factor: float = 0.4
 ## Mana a unit with an ability gains per attack and when it is hit.
 @export var mana_per_attack: int = 10
 @export var mana_per_hit: int = 5
+## Enemy abilities add at most this many curse cards to your deck per fight
+## (long fights would otherwise fill it, since curses stay).
+@export var max_curses_per_fight: int = 2
 ## Mana the elite leader needs before it curses you.
 @export var elite_curse_mana: int = 100
 ## Damage factor of a critical hit.
@@ -65,14 +94,17 @@ extends Resource
 ## Enemies hitting you directly deal this part of their attack (0.25 = 25%).
 @export var player_damage_factor: float = 0.25
 ## After this many seconds every enemy also chips the player each second.
-@export var overtime_seconds: int = 45
+## Above the length of an ordinary boss fight.
+@export var overtime_seconds: int = 90
 ## After this many seconds the fight ends as a retreat (no reward).
-@export var max_battle_seconds: int = 120
+@export var max_battle_seconds: int = 180
 
 @export_group("Services")
 @export var remove_price: int = 50
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60
+## Shop price to upgrade one spell (all copies).
+@export var upgrade_spell_price: int = 70
 @export var rest_heal_percent: int = 30
 @export var relic_price: int = 120
 

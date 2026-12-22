@@ -1,7 +1,9 @@
 extends Control
-## After a won fight: gold, pick one of three cards. Elites and relic nodes also offer a relic.
+## After a won fight: gold and a reward of your choice, mostly from your own deck.
+## Elites let you take two and also offer a relic, like relic nodes.
 
 var _card_done: bool = false
+var _picks_left: int = 1
 var _relic_done: bool = false
 var _root: Control
 var _cards: Array[CardData] = []
@@ -15,7 +17,10 @@ func _ready() -> void:
 	_card_done = not _is_battle
 	_relic_done = not RunState.pending_relic_choice
 	if _is_battle:
-		_cards = RunState.random_cards(3)
+		var rules := RunState.rules
+		var elite := RunState.is_elite_node()
+		_picks_left = rules.elite_reward_picks if elite else 1
+		_cards = RunState.reward_cards(rules.elite_reward_options if elite else rules.reward_options)
 	if not _relic_done:
 		_relics = RunState.random_relics(3)
 		_relic_done = _relics.is_empty()
@@ -30,7 +35,7 @@ func _build() -> void:
 	add_child(_root)
 	UiKit.run_header(_root)
 	var column := UiKit.centered_column(_root, 14)
-	column.add_child(UiKit.title("Victory!" if _is_battle else "Treasure"))
+	column.add_child(UiKit.title(("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure"))
 	if _is_battle:
 		var gold := UiKit.label("+%d gold" % RunState.last_gold_reward, 22, Color("f0c75a"))
 		gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -54,18 +59,21 @@ func _build() -> void:
 			b.custom_minimum_size.y = 70
 			relic_row.add_child(b)
 	if not _card_done:
-		column.add_child(UiKit.label("Add a card to your deck:", 18))
+		var heading := "Choose a reward:"
+		if RunState.is_elite_node():
+			heading = "Elite bonus: choose %d rewards:" % _picks_left if _picks_left > 1 else "Elite bonus: choose 1 more:"
+		column.add_child(UiKit.label(heading, 18))
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 16)
 		column.add_child(row)
 		for card in _cards:
 			var slot := VBoxContainer.new()
-			var view := CardView.new().setup(card, RunState.level_after_acquire(card))
+			var view := CardView.new().setup(card, RunState.level_after_acquire(card), true, not _relic_done) # Compact next to a relic choice.
 			view.pressed.connect(_pick_card.bind(card))
 			slot.add_child(view)
 			var level := RunState.level_after_acquire(card)
-			slot.add_child(UiKit.label("New card" if level == 1 else "Upgrades to Lv%d" % level, 14, UiKit.SAND))
+			slot.add_child(UiKit.label(("From your deck" if RunState.reserve.has(card) else "New") if level == 1 else ("Upgrades all copies to Lv%d" if card.is_castable() else "Upgrades to Lv%d") % level, 14, UiKit.SAND))
 			row.add_child(slot)
 	var done_text := "Continue" if _card_done and _relic_done else "Skip"
 	if RunState.pending_next_act:
@@ -85,7 +93,9 @@ func _build() -> void:
 
 func _pick_card(card: CardData) -> void:
 	_message = RunState.acquire(card)
-	_card_done = true
+	_cards.erase(card)
+	_picks_left -= 1
+	_card_done = _picks_left <= 0 or _cards.is_empty()
 	_build()
 	LevelUpPicker.open_if_pending(self, _build)
 

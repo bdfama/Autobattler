@@ -1,0 +1,26 @@
+class_name TeamScreen
+extends Control
+## Overlay on the map: look at your heroes and move gear between fights.
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.85)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	var column := UiKit.centered_column(self, 14)
+	column.add_child(UiKit.title("Your team"))
+	var help := UiKit.label("Click a skill, then click a hero or slot. Right click a slot to empty it.", 15, UiKit.MUTED)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(help)
+	var team := TeamPanel.new()
+	team.placing = false
+	column.add_child(team)
+	if not RunState.heroes().is_empty():
+		team.select(RunState.heroes()[0])
+	var close := UiKit.button("Close", queue_free)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(close)

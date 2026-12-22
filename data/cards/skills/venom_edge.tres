@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("3")
+status = 1
+stacks = 1
+
+[resource]
+script = ExtResource("2")
+id = &"venom_edge"
+display_name = "Venom Edge"
+kind = 5
+element = 4
+rarity = 1
+max_uses = 0
+item_on_hit_effects = Array[ExtResource("1")]([SubResource("E0")])

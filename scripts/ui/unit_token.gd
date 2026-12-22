@@ -2,6 +2,9 @@ class_name UnitToken
 extends Panel
 ## A unit on the board: art (or element-colored placeholder), level, HP bar and item dots.
 
+## Clicked without dragging.
+signal clicked
+
 const SIZE := 52
 
 var unit_id: String = ""
@@ -17,6 +20,7 @@ var _mana_back: ColorRect
 var _anim: AnimatedSprite2D
 var _art_rect: TextureRect
 var _initials_text: String = ""
+var _pressing: bool = false
 
 
 func setup(display_name: String, element: CardData.Element, art: Texture2D, level: int, is_enemy: bool, items: int = 0) -> UnitToken:
@@ -162,6 +166,20 @@ static func _initials(text: String) -> String:
 	if parts.size() >= 2:
 		return (parts[0].left(1) + parts[1].left(1)).to_upper()
 	return text.left(2)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_pressing = true
+		elif _pressing:
+			_pressing = false
+			clicked.emit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN:
+		_pressing = false
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:

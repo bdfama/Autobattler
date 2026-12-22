@@ -1,8 +1,9 @@
 extends Control
 ## Preparation and fight on the board.
-## Prep: click a hero or item card to pick it up and click a cell to put it down (or drag it),
-## then press Start.
-## Fight: the BattleSim advances 10 ticks per second; click spell cards to cast them.
+## Prep: click a hero on the bench and click a cell to place it (or drag it), hand out
+## skills from the bag (TeamPanel), then press Start.
+## Fight: the BattleSim advances 10 ticks per second; click cards to cast them.
+## Clicking a hero on the board shows its stats and gear at any time.
 
 enum Phase { PREP, FIGHT, DONE }
 
@@ -27,9 +28,15 @@ var _start_button: Button
 var _speed_row: HBoxContainer
 var _accumulator: float = 0.0
 var _hand_views: Array[CardView] = []
-## Card picked up by clicking it (TFT style); it follows the pointer until placed.
-var _held: CardInstance
-var _ghost: Control
+## Bench, bag and hero details.
+var _team: TeamPanel
+## Heroes that are free to place: they started on the board or were paid for this turn.
+var _free_heroes: Array[CardInstance] = []
+## Energy paid for heroes placed this preparation, refunded when they go back to the bench.
+var _paid: Dictionary = {} ## CardInstance -> int
+## Hero whose live stats are shown during the fight.
+var _shown_unit: BattleUnit
+var _shown_left: float = 0.0
 ## Seconds until the next +1 energy during the fight.
 var _regen_left: float = 0.0
 var _fx: BattleFx
@@ -45,6 +52,7 @@ func _ready() -> void:
 	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
 	_shuffle(pile)
 	energy = RunState.energy_per_fight()
+	_free_heroes.assign(RunState.board.values())
 	_build_ui()
 	_fx = BattleFx.new()
 	_fx.shake_target = self
@@ -53,7 +61,8 @@ func _ready() -> void:
 	_refresh_hand()
 	_refresh_player(RunState.hp, RunState.max_hp, 0, "")
 	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
-	_write("Click a hero to pick it up, then click a cell on your side. Items go onto a hero. Spells are cast during the fight.")
+	if not RunState.board.is_empty():
+		_team.select(RunState.board.values()[0])
 
 
 func _build_ui() -> void:
@@ -78,49 +87,62 @@ func _build_ui() -> void:
 	_player_hp.add_theme_stylebox_override("fill", fill)
 	player_box.add_child(_player_hp)
 
+	var encounter := RunState.current_encounter()
+	var foes := UiKit.label("%s: %s" % [encounter.display_name, encounter.describe()], 14, UiKit.MUTED)
+	foes.position = Vector2(70, 666)
+	foes.size = Vector2(BoardView.CELL * BattleSim.BOARD_WIDTH, 44)
+	foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(foes)
+
 	var right := 500.0
 	_energy_label = UiKit.label("", 26, UiKit.GOLD)
-	_energy_label.position = Vector2(right, 50)
+	_energy_label.position = Vector2(right, 672)
 	add_child(_energy_label)
-	_hint = UiKit.label("", 15, UiKit.MUTED)
-	_hint.position = Vector2(right + 290, 58)
-	add_child(_hint)
-
-	_log = RichTextLabel.new()
-	_log.bbcode_enabled = true
-	_log.scroll_following = true
-	_log.position = Vector2(right, 100)
-	_log.size = Vector2(760, 204)
-	_log.add_theme_font_size_override("normal_font_size", 14)
-	add_child(_log)
-
-	var hand_scroll := ScrollContainer.new()
-	hand_scroll.position = Vector2(right, 318)
-	hand_scroll.size = Vector2(760, 200)
-	hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(hand_scroll)
-	_hand_row = HBoxContainer.new()
-	_hand_row.add_theme_constant_override("separation", 8)
-	hand_scroll.add_child(_hand_row)
 
 	var controls := HBoxContainer.new()
-	controls.position = Vector2(right, 540)
-	controls.add_theme_constant_override("separation", 10)
+	controls.position = Vector2(right + 300, 670)
+	controls.size = Vector2(460, 44)
+	controls.alignment = BoxContainer.ALIGNMENT_END
+	controls.add_theme_constant_override("separation", 8)
 	add_child(controls)
-	_start_button = UiKit.button("Start battle", _start_fight, 200)
-	controls.add_child(_start_button)
-	controls.add_child(UiKit.button("Deck", func() -> void:
-		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck")), 100))
 	_speed_row = HBoxContainer.new()
 	_speed_row.add_theme_constant_override("separation", 6)
 	for s in [1.0, 2.0, 4.0]:
-		_speed_row.add_child(UiKit.button("%dx" % int(s), func() -> void: speed = s, 60))
+		_speed_row.add_child(UiKit.button("%dx" % int(s), func() -> void: speed = s, 56))
 	_speed_row.add_child(UiKit.button("Retreat", func() -> void:
 		if phase == Phase.FIGHT:
 			sim.retreat()
 			_apply_events(sim.take_events()), 100))
 	_speed_row.visible = false
 	controls.add_child(_speed_row)
+	controls.add_child(UiKit.button("Deck", func() -> void:
+		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck")), 90))
+	_start_button = UiKit.button("Start battle", _start_fight, 200)
+	controls.add_child(_start_button)
+
+	# Preparation: bench and bag above the hero details. Fight: the log takes their place.
+	_log = RichTextLabel.new()
+	_log.bbcode_enabled = true
+	_log.scroll_following = true
+	_log.position = Vector2(right, 50)
+	_log.size = Vector2(TeamPanel.AREA.x * 2, TeamPanel.AREA.y)
+	_log.add_theme_font_size_override("normal_font_size", 14)
+	_log.visible = false
+	add_child(_log)
+	_team = TeamPanel.new()
+	_team.position = Vector2(right, 48)
+	_team.hero_cost = _hero_cost
+	_team.changed.connect(_show_prep_board)
+	_team.held_changed.connect(_on_held_changed)
+	_team.bench_requested.connect(_bench_hero)
+	add_child(_team)
+
+	_hand_row = HBoxContainer.new()
+	_hand_row.position = Vector2(right, 430)
+	add_child(_hand_row)
+	_hint = UiKit.label("", 14, UiKit.MUTED)
+	_hint.position = Vector2(right, 648)
+	add_child(_hint)
 
 
 # ---------------------------------------------------------------- preparation
@@ -133,7 +155,7 @@ func _show_prep_board() -> void:
 		var token := UnitToken.new().setup(card.data.unit.display_name, card.data.unit.element, card.data.unit.art,
 			card.level, false, card.items.size())
 		token.draggable = true
-		token.tooltip_text = _hero_tooltip(card)
+		token.clicked.connect(_team.select.bind(card))
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
 		_board.add_token(token, cell)
 	for slot in RunState.current_encounter().enemies:
@@ -146,17 +168,9 @@ func _show_prep_board() -> void:
 		_board.add_token(token, slot.cell)
 
 
-func _hero_tooltip(card: CardInstance) -> String:
-	var text := "%s\n%s" % [card.get_display_name(), card.data.unit.describe()]
-	if card.wound > 0.0:
-		text += "\nWounded: %d%% HP (heal at a campfire or well)" % int(round((1.0 - card.wound) * 100))
-	text += "\nItems %d/%d" % [card.items.size(), card.item_slots()]
-	for item in card.items:
-		text += "\n- %s: %s" % [item.get_display_name(), item.get_description()]
-	text += "\nSkills %d/%d" % [card.skills.size(), card.socket_count()]
-	for skill in card.skills:
-		text += "\n- %s: %s" % [skill.get_display_name(), skill.get_description()]
-	return text
+## Energy to put a hero on the board. Heroes that were already there stay free.
+func _hero_cost(hero: CardInstance) -> int:
+	return 0 if _free_heroes.has(hero) else hero.get_cost()
 
 
 func _can_drop(cell: Vector2i, data: Dictionary) -> bool:
@@ -165,39 +179,47 @@ func _can_drop(cell: Vector2i, data: Dictionary) -> bool:
 	if data.has("hero_cell"):
 		return BattleSim.is_player_cell(cell)
 	var card: CardInstance = data.get("card")
-	if card == null or card.get_cost() > energy:
+	if card == null:
 		return false
-	match card.data.kind:
-		CardData.Kind.HERO:
-			return BattleSim.is_player_cell(cell) and not RunState.board.has(cell)
-		CardData.Kind.ITEM:
-			var hero: CardInstance = RunState.board.get(cell)
-			return hero != null and hero.has_free_item_slot()
-		CardData.Kind.SKILL:
-			var skill_hero: CardInstance = RunState.board.get(cell)
-			return skill_hero != null and skill_hero.has_free_socket()
-	return false
+	if card.data.kind == CardData.Kind.HERO:
+		return _hero_cost(card) <= energy and BattleSim.is_player_cell(cell) and not RunState.board.has(cell)
+	return card.data.is_gear() and RunState.board.has(cell) and not RunState.board[cell].items.has(card)
 
 
 func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 	if data.has("hero_cell"):
+		_team.selected = RunState.board.get(data["hero_cell"])
 		RunState.move_hero(data["hero_cell"], cell)
 	else:
 		var card: CardInstance = data["card"]
-		var ok := false
-		if card.data.kind == CardData.Kind.HERO:
-			ok = RunState.place_hero(card, cell)
-		elif card.data.kind == CardData.Kind.ITEM:
-			ok = RunState.attach_item(card, RunState.board[cell])
-		elif card.data.kind == CardData.Kind.SKILL:
-			ok = RunState.attach_skill(card, RunState.board[cell])
-		if ok:
-			energy -= card.get_cost()
-			hand.erase(card)
-			_write("You play [b]%s[/b]" % card.get_display_name())
-			if card == _held:
-				_drop_held()
+		if card.data.is_gear():
+			_team.equip(card, RunState.board[cell]) # Redraws through `changed`.
+			return
+		var cost := _hero_cost(card)
+		if RunState.place_hero(card, cell):
+			energy -= cost
+			if not _free_heroes.has(card):
+				_free_heroes.append(card)
+				_paid[card] = cost
+			_team.selected = card
+			_team.put_down()
+	_refresh_team()
+
+
+## Back to the bench. Energy paid for the hero in this preparation is refunded.
+func _bench_hero(hero: CardInstance) -> void:
+	if phase != Phase.PREP or not RunState.bench_hero(hero):
+		return
+	if _paid.has(hero):
+		energy += _paid[hero]
+		_paid.erase(hero)
+		_free_heroes.erase(hero)
+	_refresh_team()
+
+
+func _refresh_team() -> void:
 	_show_prep_board()
+	_team.refresh()
 	_refresh_hand()
 
 
@@ -234,15 +256,25 @@ func _refresh_hand() -> void:
 			_hand_views.append(view)
 	for view in _hand_views:
 		var card := view.instance
-		view.draggable = phase == Phase.PREP and _is_placeable(card)
 		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
-		if card == _held:
-			view.modulate = Color(1.3, 1.2, 0.85)
+	# Cards overlap when the hand is too wide, so every card stays in view.
+	var room := TeamPanel.SIZE.x - CardView.COMPACT_SIZE.x * hand.size()
+	_hand_row.add_theme_constant_override("separation", mini(8, floori(room / maxf(hand.size() - 1, 1))))
 	_update_energy_label()
-	if _held != null:
-		_hint.text = "Click a highlighted cell (right click: cancel)"
+	_update_hint()
+
+
+func _update_hint() -> void:
+	if phase == Phase.FIGHT:
+		_hint.text = "Click a card to cast it. Click a hero to see its stats."
+	elif _team.held == null:
+		_hint.text = "Place heroes from the bench. Your cards are for during the fight."
+	elif _team.held.data.is_gear():
+		_hint.text = "Click a hero or a gear slot (right click: cancel)."
+	elif _hero_cost(_team.held) > energy:
+		_hint.text = "Not enough energy: %s costs %d, you have %d." % [_team.held.data.display_name, _hero_cost(_team.held), energy]
 	else:
-		_hint.text = "Click or drag heroes and items onto the board" if phase == Phase.PREP else "Click a spell to cast it"
+		_hint.text = "Click a highlighted cell (right click: cancel)."
 
 
 func _update_energy_label() -> void:
@@ -255,105 +287,41 @@ func _update_energy_label() -> void:
 
 # ---------------------------------------------------------------- pick up and place
 
-func _pick_up(card: CardInstance) -> void:
-	_drop_held()
-	_held = card
-	var art: Texture2D = card.data.art
-	var element := card.data.element
-	if card.data.kind == CardData.Kind.HERO and card.data.unit != null:
-		art = card.data.unit.art
-		element = card.data.unit.element
-	var token := UnitToken.new().setup(card.data.display_name, element, art, card.level, false)
-	token.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for child in token.get_children():
-		if child is Control:
-			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	token.top_level = true
-	token.z_index = 100
-	token.modulate = Color(1, 1, 1, 0.85)
-	add_child(token)
-	_ghost = token
-	_move_ghost(get_global_mouse_position())
+## Lights up the cells where the picked-up hero or gear can go.
+func _on_held_changed(piece: CardInstance) -> void:
 	var valid: Array[Vector2i] = []
-	for y in range(BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT):
-		for x in BattleSim.BOARD_WIDTH:
-			if _can_drop(Vector2i(x, y), {"card": card}):
-				valid.append(Vector2i(x, y))
+	if piece != null:
+		for y in range(BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT):
+			for x in BattleSim.BOARD_WIDTH:
+				if _can_drop(Vector2i(x, y), {"card": piece}):
+					valid.append(Vector2i(x, y))
 	_board.highlight_cells(valid)
-	if valid.is_empty():
-		_write("[color=#aab6d6]No room for %s: %s[/color]" % [card.data.display_name,
-			"your side is full." if card.data.kind == CardData.Kind.HERO else "place a hero first, or free a slot (items: 1 per level, skills: 1, 2 from Lv3)."])
-	_refresh_hand()
-
-
-func _drop_held() -> void:
-	_held = null
-	if is_instance_valid(_ghost):
-		_ghost.queue_free()
-	_ghost = null
-	_board.highlight_cells([] as Array[Vector2i])
-	if is_inside_tree() and _hand_row != null:
-		_refresh_hand()
-
-
-func _move_ghost(point: Vector2) -> void:
-	if is_instance_valid(_ghost):
-		_ghost.global_position = point - Vector2(UnitToken.SIZE, UnitToken.SIZE) / 2.0
+	_update_hint()
 
 
 func _input(event: InputEvent) -> void:
-	if _held == null:
+	if _team.held == null or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if event is InputEventMouseMotion:
-		_move_ghost(event.global_position)
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		_drop_held()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			_drop_held()
-			get_viewport().set_input_as_handled()
-		elif event.button_index == MOUSE_BUTTON_LEFT:
-			_move_ghost(event.global_position)
-			var cell := _board.cell_at(event.global_position)
-			if cell == Vector2i(-1, -1):
-				return # Clicks outside the board work as usual (e.g. pick another card).
-			if _can_drop(cell, {"card": _held}):
-				_on_drop(cell, {"card": _held})
-			get_viewport().set_input_as_handled()
-
-
-func _is_placeable(card: CardInstance) -> bool:
-	return card.data.kind in [CardData.Kind.HERO, CardData.Kind.ITEM, CardData.Kind.SKILL]
+	var cell := _board.cell_at(event.global_position)
+	if cell == Vector2i(-1, -1):
+		return # The bench, bag and gear slots handle their own clicks.
+	if _can_drop(cell, {"card": _team.held}):
+		_on_drop(cell, {"card": _team.held})
+	get_viewport().set_input_as_handled()
 
 
 func _is_playable_now(card: CardInstance) -> bool:
-	if card.data.kind == CardData.Kind.CURSE:
-		return false
-	if phase == Phase.PREP:
-		return not card.data.is_castable()
 	return phase == Phase.FIGHT and card.data.is_castable()
 
 
 func _on_card_clicked(card: CardInstance) -> void:
 	if card.data.kind == CardData.Kind.CURSE:
-		_write("[color=#e08ab4]%s is a curse: it can't be played. Remove it at a shop or campfire.[/color]" % card.data.display_name)
-		return
-	if card.get_cost() > energy and phase != Phase.DONE:
-		_write("[color=#ff8a8a]Not enough energy for %s (costs %d, you have %d).[/color]" % [card.data.display_name, card.get_cost(), energy])
-		return
-	if phase == Phase.PREP and card.data.is_castable():
-		_write("[color=#aab6d6]Spells are cast during the fight. Press Start battle first.[/color]")
-		return
-	if phase == Phase.FIGHT and not card.data.is_castable():
-		_write("[color=#aab6d6]Heroes and items can only be played before the fight.[/color]")
-		return
-	if phase == Phase.PREP and _is_placeable(card):
-		if _held == card:
-			_drop_held()
-		else:
-			_pick_up(card)
-	elif phase == Phase.FIGHT and card.data.is_castable():
+		_hint.text = "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
+	elif phase == Phase.PREP:
+		_hint.text = "Cards are played during the fight. Press Start battle first."
+	elif phase == Phase.FIGHT and card.get_cost() > energy:
+		_hint.text = "Not enough energy for %s (costs %d, you have %d)." % [card.data.display_name, card.get_cost(), energy]
+	else:
 		cast(card)
 
 
@@ -377,8 +345,9 @@ func cast(card: CardInstance) -> bool:
 func _start_fight() -> void:
 	if phase != Phase.PREP:
 		return
-	_drop_held()
 	phase = Phase.FIGHT
+	_team.set_fight_mode()
+	_log.visible = true
 	_regen_left = RunState.rules.energy_regen_seconds
 	_start_button.visible = false
 	_speed_row.visible = true
@@ -403,11 +372,24 @@ func _start_fight() -> void:
 		if unit.max_mana > 0:
 			token.tooltip_text += "\n" + ("Curses you when its mana is full. Kill it first!" if unit.casts_curse else unit.data.ability_text(unit.level))
 		_tokens[unit.id] = token
+		if unit.card != null:
+			token.clicked.connect(_select_unit.bind(unit))
+			if unit.card == _team.selected:
+				_select_unit(unit)
+	if _shown_unit == null:
+		_team.select(null)
 	_write("[color=#d9a531]— Fight! —[/color]")
 	_apply_events(sim.start())
 	for card in hand.duplicate():
 		_trigger_if_curse(card)
 	_refresh_hand()
+
+
+## Shows a hero with its live stats; refreshed twice per second during the fight.
+func _select_unit(unit: BattleUnit) -> void:
+	_shown_unit = unit
+	_shown_left = 0.5
+	_team.select(unit.card, unit)
 
 
 func _trigger_if_curse(card: CardInstance) -> void:
@@ -420,6 +402,9 @@ func _trigger_if_curse(card: CardInstance) -> void:
 func _process(delta: float) -> void:
 	if phase != Phase.FIGHT:
 		return
+	_shown_left -= delta
+	if _shown_unit != null and _shown_left <= 0.0:
+		_select_unit(_shown_unit)
 	if _fx_hold:
 		return
 	_accumulator += delta * speed * _time_scale
@@ -503,7 +488,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 						discard.clear()
 						_shuffle(pile)
 						_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
-					if not pile.is_empty():
+					if not pile.is_empty() and hand.size() < RunState.rules.max_hand_size:
 						var drawn_card: CardInstance = pile.pop_back()
 						hand.append(drawn_card)
 						_trigger_if_curse.call_deferred(drawn_card)
@@ -570,7 +555,7 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 	return true
 
 
-## A hero casts a socketed skill or a fused combo: play its effect on the targets.
+## A hero casts an equipped skill or a fused combo: play its effect on the targets.
 func _on_skill(event: Dictionary) -> void:
 	var caster: UnitToken = _tokens.get(event["unit"])
 	if caster != null:
@@ -720,7 +705,7 @@ func _end_battle(event: Dictionary) -> void:
 		var names: PackedStringArray = []
 		for hero in fallen:
 			names.append(hero.get_display_name())
-		var note := UiKit.label("Fallen heroes return to your deck: %s" % ", ".join(names), 14, UiKit.MUTED)
+		var note := UiKit.label("Fallen heroes return to your bench: %s" % ", ".join(names), 14, UiKit.MUTED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		note.custom_minimum_size = Vector2(260, 0)
 		column.add_child(note)

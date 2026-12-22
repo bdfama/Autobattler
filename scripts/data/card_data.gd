@@ -6,8 +6,9 @@ extends Resource
 ##   SPELL - played during a fight, limited uses per run. Fill in "Spell".
 ##   ITEM  - attached to a hero on the board. Fill in "Item".
 ##   PLAYER - like a spell, but it powers up you, the player (block, thorns...). Fill in "Spell".
-##   SKILL - socketed into a hero; cast when the hero's mana is full. Its effects are in
-##           "Spell" > effects. Two skills of different elements on one hero fuse into a
+##   SKILL - takes a gear slot on a hero. Active: has "Spell" > effects, cast when the
+##           hero's mana is full. Passive: no effects, only the bonuses in "Passive skill or
+##           item", which always work. Two active skills of different elements on one hero fuse into a
 ##           combo skill (SkillComboData in data/combos).
 
 enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
@@ -39,13 +40,17 @@ enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
 ## Mana the hero needs to cast this skill (if the hero has no ability of its own).
 @export var skill_mana: int = 60
 
-@export_group("Item")
+@export_group("Passive skill or item")
 ## Bonuses at item level 1. Each level adds the same amount again.
 @export var bonus_attack: int = 0
 @export var bonus_hp: int = 0
 ## Percent faster attacks, e.g. 15 = 15% shorter attack interval.
 @export var bonus_attack_speed: int = 0
-## Effects applied on every hit by the hero holding the item.
+## Percent points of extra critical hit chance.
+@export var bonus_crit: int = 0
+## Percent more damage from abilities and skills.
+@export var bonus_magic: int = 0
+## Effects applied on every hit by the hero holding it, in the element of this card.
 @export var item_on_hit_effects: Array[Effect] = []
 
 @export_group("Economy")
@@ -71,7 +76,8 @@ func get_shop_price() -> int:
 	return shop_price if shop_price > 0 else DEFAULT_PRICES[rarity]
 
 
-## Heroes, items and skills level up when you get another copy. Spells stack as separate cards.
+## Heroes, items and skills merge into one card. Spells keep separate copies in the deck, but
+## a new copy during a run upgrades all of them (RunState.acquire).
 func merges() -> bool:
 	return kind == Kind.HERO or kind == Kind.ITEM or kind == Kind.SKILL
 
@@ -79,6 +85,22 @@ func merges() -> bool:
 ## Spells and player cards are cast during the fight and have limited uses.
 func is_castable() -> bool:
 	return kind == Kind.SPELL or kind == Kind.PLAYER
+
+
+## Gear (items and skills) is equipped in a hero's item slots.
+func is_gear() -> bool:
+	return kind == Kind.ITEM or kind == Kind.SKILL
+
+
+## A skill that always works instead of being cast.
+func is_passive() -> bool:
+	return kind == Kind.SKILL and effects.is_empty()
+
+
+## Real cards: what you draw and play during a fight. Heroes and gear live on the bench
+## and in the bag instead.
+func is_combat_card() -> bool:
+	return is_castable() or kind == Kind.CURSE
 
 
 func build_description(level: int = 1) -> String:
@@ -90,6 +112,8 @@ func build_description(level: int = 1) -> String:
 		Kind.ITEM:
 			return _item_description(level)
 		_:
+			if is_passive():
+				return "Passive: " + _item_description(level)
 			var parts: PackedStringArray = []
 			for effect in effects:
 				if effect != null:
@@ -110,9 +134,16 @@ func _item_description(level: int) -> String:
 		parts.append("+%d HP" % (bonus_hp * level))
 	if bonus_attack_speed != 0:
 		parts.append("+%d%% attack speed" % (bonus_attack_speed * level))
+	if bonus_crit != 0:
+		parts.append("+%d%% crit chance" % (bonus_crit * level))
+	if bonus_magic != 0:
+		parts.append("+%d%% magic damage" % (bonus_magic * level))
 	for effect in item_on_hit_effects:
-		if effect != null:
-			parts.append("On hit: " + effect.describe(level - 1))
+		if effect is DamageEffect:
+			var damage := effect as DamageEffect
+			parts.append("+%d %s damage on attack" % [damage.get_amount(level - 1), element_name(element).to_lower()])
+		elif effect != null:
+			parts.append("on attack: " + effect.describe(level - 1).to_lower())
 	return ", ".join(parts)
 
 
