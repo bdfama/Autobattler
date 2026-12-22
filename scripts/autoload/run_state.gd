@@ -9,6 +9,9 @@ const SERVICE_REACH := 3 ## A shop, rest or well is always reachable within this
 const MAX_TYPE_ROLLS := 50 ## Node type rolls per map before giving up on the guarantees.
 
 var active: bool = false
+## This run is the one in the autosave (RunSave), so ending it clears the file. Runs that
+## are only driven headless never save and leave the file alone.
+var owns_save: bool = false
 var rules: GameRules
 var hp: int = 0
 var max_hp: int = 0
@@ -73,6 +76,7 @@ var rng := RandomNumberGenerator.new()
 
 func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	rules = CardDB.rules
+	owns_save = false
 	player_class = p_class
 	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system())
 	rng.seed = seed_value
@@ -704,6 +708,9 @@ func end_run(victory: bool) -> void:
 	if is_eternal():
 		Leaderboard.submit(eternal_score(), String(player_class.id) if player_class else "", total_floor())
 	active = false
+	if owns_save:
+		RunSave.clear()
+		owns_save = false
 	changed.emit()
 
 

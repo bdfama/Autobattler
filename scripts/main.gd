@@ -35,6 +35,8 @@ func _show_screen(screen_name: String) -> void:
 		return
 	if _current != null:
 		_current.queue_free()
+	# Before the screen exists, so it rolls its offers again after a resume.
+	RunSave.checkpoint(screen_name)
 	_current = load(SCREENS[screen_name]).instantiate()
 	add_child(_current)
 	EventBus.current_screen = screen_name

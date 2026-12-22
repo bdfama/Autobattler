@@ -14,6 +14,8 @@ var keep: CardInstance
 var other: CardInstance
 ## Set for two heroes on the board: swaps their places instead of merging.
 var on_swap: Callable
+## The animation behind the panel; it lives as long as the popup.
+var _morph: MergeMorph
 
 
 func setup(p_keep: CardInstance, p_other: CardInstance) -> MergePopup:
@@ -198,10 +200,20 @@ static func losses(p_keep: CardInstance, p_other: CardInstance) -> Array[Diction
 
 func _build() -> void:
 	for child in get_children():
+		if child == _morph:
+			continue
 		remove_child(child)
 		child.queue_free()
 	var column := UiKit.popup_column(self, 12)
 	var result := RunState.merge_preview(keep, other)
+	# A fixed order, so choosing the other hero does not move them.
+	var first := keep if keep.uid < other.uid else other
+	var second := other if first == keep else keep
+	if _morph == null:
+		_morph = MergeMorph.new()
+		add_child(_morph)
+	move_child(_morph, 1) # Above the shade, below the panel.
+	_morph.setup(first, second, result)
 	var heading := UiKit.heading("Merge heroes?" if _is_hero(keep) else "Fuse skills?", 26)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
@@ -209,11 +221,9 @@ func _build() -> void:
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_theme_constant_override("separation", 16)
 	column.add_child(top)
-	# A fixed order, so choosing the other hero does not move them.
-	var first := keep if keep.uid < other.uid else other
 	top.add_child(_portrait(first, false))
 	top.add_child(_sign("+"))
-	top.add_child(_portrait(other if first == keep else keep, false))
+	top.add_child(_portrait(second, false))
 	top.add_child(_sign("="))
 	top.add_child(_portrait(result, true))
 

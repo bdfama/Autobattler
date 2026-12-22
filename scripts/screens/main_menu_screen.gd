@@ -4,6 +4,10 @@ extends Control
 
 const BACKGROUND: Texture2D = preload("res://art/backgrounds/main_menu.png")
 
+var _column: VBoxContainer
+## Resuming failed: the saved run is not offered again.
+var _broken_save: bool = false
+
 
 func _ready() -> void:
 	_build_background()
@@ -28,7 +32,8 @@ func _ready() -> void:
 		SaveManager.gems, SaveManager.runs_played, SaveManager.runs_won, SaveManager.best_floor], 16, UiKit.MUTED)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(stats)
-	column.add_child(UiKit.primary_button("New game", func() -> void: EventBus.go_to("class_select"), 320))
+	_column = column
+	_add_play_buttons(stats.get_index() + 1)
 	column.add_child(UiKit.button("Build deck", func() -> void: EventBus.go_to("deck_builder"), 320))
 	column.add_child(UiKit.button("Unlock cards", func() -> void: EventBus.go_to("unlocks"), 320))
 	column.add_child(UiKit.button("Eternal leaderboard", func() -> void: EventBus.go_to("leaderboard"), 320))
@@ -37,6 +42,39 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)
 	_build_music() # Last, so the panel does not cover it.
+
+
+## "Continue" on top when a run is saved, else "New game" is the main button.
+func _add_play_buttons(at: int) -> void:
+	var saved := not _broken_save and RunSave.has_run()
+	var start := func() -> void: EventBus.go_to("class_select")
+	var new_game: Button = UiKit.button("New game", start, 320) if saved else UiKit.primary_button("New game", start, 320)
+	new_game.name = "NewGame"
+	_column.add_child(new_game)
+	_column.move_child(new_game, at)
+	if not saved:
+		return
+	new_game.tooltip_text = "Replaces your saved run"
+	var resume := UiKit.primary_button("Continue", _on_continue, 320)
+	resume.name = "Continue"
+	var info := RunSave.summary()
+	resume.tooltip_text = "%s · %s · floor %d" % [info.get("class_name", ""), info.get("place", ""), int(info.get("floor", 1))]
+	_column.add_child(resume)
+	_column.move_child(resume, at)
+
+
+func _on_continue() -> void:
+	var screen := RunSave.resume()
+	if screen != "":
+		EventBus.go_to(screen)
+		return
+	_broken_save = true
+	var at := (_column.find_child("Continue", false, false) as Control).get_index()
+	for button_name: String in ["Continue", "NewGame"]:
+		var button := _column.find_child(button_name, false, false)
+		_column.remove_child(button)
+		button.queue_free()
+	_add_play_buttons(at)
 
 
 func _build_music() -> void:

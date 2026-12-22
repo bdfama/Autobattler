@@ -21,6 +21,10 @@ func _ready() -> void:
 		var board := UiKit.button("Leaderboard", func() -> void: EventBus.go_to("leaderboard"))
 		board.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(board)
-	var back := UiKit.primary_button("Main menu", func() -> void: EventBus.go_to("main_menu"))
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(back)
+	var again := UiKit.primary_button("New run", func() -> void: EventBus.go_to("class_select"))
+	again.name = "NewRun"
+	var back := UiKit.button("Main menu", func() -> void: EventBus.go_to("main_menu"))
+	back.name = "MainMenu"
+	for button: Button in [again, back]:
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(button)

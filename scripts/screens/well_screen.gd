@@ -73,6 +73,7 @@ func _build() -> void:
 
 func _heal() -> void:
 	if RunState.well_heal():
+		Sfx.play("coin")
 		_healed = true
 		_message = "The water mends your wounds."
 		_build()
@@ -80,6 +81,8 @@ func _heal() -> void:
 
 func _bless(blessing: RelicData) -> void:
 	if RunState.well_bless(blessing):
+		Sfx.play("coin")
+		Sfx.play("relic")
 		_bought[blessing] = true
 		_message = "%s for the next %d fights." % [blessing.display_name, RunState.rules.well_blessing_fights]
 		_build()
