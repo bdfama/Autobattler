@@ -339,6 +339,7 @@ func _merge(keep: CardInstance, other: CardInstance, part_pick: int = -1) -> voi
 	refresh()
 	changed.emit()
 	notice.emit(message)
+	Sfx.play("merge")
 	LevelUpPicker.open_if_pending(popup_host if popup_host != null else self, func() -> void:
 		refresh()
 		changed.emit())

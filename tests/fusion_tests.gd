@@ -356,10 +356,12 @@ func _test_perks() -> void:
 	unit.stun_ticks = 0
 	unit.max_mana = 60
 	unit.mana = 0
+	unit.hp = 1
 	foe = _foes(sim)[0]
 	foe.hp = 1
 	sim.deal_damage(unit, foe, 5)
 	t.check(unit.mana == unit.max_mana, "a kill fills the bar")
+	t.check(unit.hp > 1, "and heals")
 	unit.attack_cooldown = 1000
 	unit.move_cooldown = 1000
 	events = _steps(sim, 0.1)
@@ -410,6 +412,7 @@ func _test_perks() -> void:
 	friend.hp = 3
 	sim.deal_damage(_foes(sim)[0], friend, 10)
 	t.check(friend.hp == 3 and unit.hp < unit.max_hp, "takes the killing blow")
+	t.check(unit.block > 0, "and gains block")
 	sim.deal_damage(_foes(sim)[0], friend, 10)
 	t.check(not friend.is_alive(), "only once")
 	# Mana Thief

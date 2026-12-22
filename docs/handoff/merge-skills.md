@@ -37,9 +37,9 @@ Davy approved this on 2026-12-22 ("build it, choose 1 skill"). Proposal: https:/
 ## New level-up choices for heroes (replace the plain stat ones; the economy ones stay: spark, tactician, treasure_hunter)
 Echo: every 2nd skill is repeated for free. Last Stand: the first time it would die it fights on for 3 s, twice as fast, then dies (heals can't save it).
 Executioner: enemies it hits that end under 16% HP die (no bosses). Ricochet: attacks bounce to a second enemy for 50%.
-Reaper: a kill gives full mana. Giant Slayer: attacks on elites and bosses also deal 1.5% of their max HP. Slow Burn: +3% damage every second of the fight.
+Reaper: a kill gives full mana and heals 20%. Giant Slayer: attacks on elites and bosses also deal 1.5% of their max HP. Slow Burn: +3% damage every second of the fight.
 First Blood: its first attack always crits and stuns 2 s. Phase Step: every 9 s it dodges 1 hit and steps behind the attacker.
-Guardian: once per fight it takes the killing blow for an adjacent hero. Mana Thief: attacks steal mana from the target. Unstable Core: explodes on death for 70% of its max HP.
+Guardian: once per fight it takes the killing blow for another hero, then gains block (40% of its max HP). Mana Thief: attacks steal mana from the target. Unstable Core: explodes on death for 70% of its max HP.
 None is stackable. They are heroes only; gear and spells keep their own perks.
 
 ## To do after the first 9

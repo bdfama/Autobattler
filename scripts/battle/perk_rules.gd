@@ -13,6 +13,8 @@ const FIRST_STUN_SECONDS := 2
 const PHASE_SECONDS := 9
 const THIEF_MANA := 6
 const CORE_SHARE := 0.7
+const REAPER_HEAL := 0.2
+const GUARD_BLOCK := 0.4
 
 ## Heroes that fight on (Last Stand).
 var _standing: Array[BattleUnit] = []
@@ -95,19 +97,29 @@ func dodges(sim: BattleSim, source: BattleUnit, target: BattleUnit) -> bool:
 	return true
 
 
-## Guardian: a neighbor takes the whole blow that would kill. True when it did.
+## Guardian: another hero takes the whole blow that would kill. True when it did.
 func guard(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> bool:
 	if target.team != BattleSim.Team.PLAYER or target.is_commander or amount < target.hp or sim._hp_floor(target) > 0:
 		return false
 	for hero in sim.living(BattleSim.Team.PLAYER):
-		if hero == target or not _has(hero, &"guardian") or hero.flags.has("p_guarded") or hero.flags.has("wake") \
-				or BattleSim.cells_apart(hero.cell, target.cell) > 1:
+		if hero == target or not _has(hero, &"guardian") or hero.flags.has("p_guarded") or hero.flags.has("wake"):
 			continue
 		hero.flags["p_guarded"] = true
 		_fire(sim, hero, &"guardian")
 		sim.lose_hp(hero, amount, "Guard", source)
+		if hero.is_alive() and not sim.finished:
+			_with_source(sim, hero, &"guardian", func() -> void:
+				sim.gain_block(hero, maxi(int(round(hero.max_hp * GUARD_BLOCK)), 1)))
 		return true
 	return false
+
+
+## Runs `work` with the perk's own row as the source of what it does.
+func _with_source(sim: BattleSim, unit: BattleUnit, rule: StringName, work: Callable) -> void:
+	var previous := sim._source
+	sim._source = _source(unit, rule)
+	work.call()
+	sim._source = previous
 
 
 ## Executioner.
@@ -205,6 +217,8 @@ func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 		killer.mana = killer.max_mana
 		sim._emit("mana", {"unit": killer.id, "mana": killer.mana, "max_mana": killer.max_mana})
 		_fire(sim, killer, &"reaper")
+		_with_source(sim, killer, &"reaper", func() -> void:
+			sim.heal(killer, maxi(int(round(killer.max_hp * REAPER_HEAL)), 1), killer))
 		if not _reaped.has(killer):
 			_reaped.append(killer)
 

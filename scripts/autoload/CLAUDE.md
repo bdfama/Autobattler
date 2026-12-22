@@ -22,6 +22,9 @@
 - Rest heals heroes fully and can purify curses; shop sells cards/relics, removes cards, cleanses afflictions (`cleanse_price`); wells sell a heal (`well_heal_price`) and blessings (`data/blessings`, last `well_blessing_fights` fights).
 - Acts: `bosses_per_act` = [1, 2, 3], `act_names`; heal to full between acts. After act 3 the run is a win and goes Eternal (endless acts, `eternal_bosses` bosses each).
 - Leaderboard (`scripts/leaderboard`): score = Eternal floors cleared, 2-week seasons from 2026-12-21 UTC, kept locally; online via Talo (`TaloLeaderboardBackend`, internal name `Leaderboard`, found at runtime through the `Talo` autoload). Entries carry `season`, `class`, `total_floor`. Top 10 per season get a special skin (to do).
+- Autosave (`RunSave`, `user://run.json`): `main.gd` checkpoints before map, battle, shop, rest, well and reward, so `resume()` restarts that screen with the same rolls. `end_run` clears it (only if `owns_save`).
+- Saved by reflection: every script variable of `RunState` and its objects (`RunSave.SKIP` lists the exceptions). Anything a screen rolls must come from `RunState.rng` or a seed. New value types need a case in `_encode`/`_decode`.
+- Debug builds ignore card locks (`SaveManager.ignore_locks`).
 - Relics: unlimited, no slots or bag; everything in `relics` is always active. `add_relic()` ignores duplicates. Anvil (rule `anvil`) only boosts Commons (`RelicRules`).
 - Growth (`relic_stacks`, won fights) and Veteran's Scar run in `finish_battle(..., seconds)`; `BattleSim` needs `relic_stacks`, then the `BoardLayout`. `random_relics`: unowned, fitting your heroes (`needs`), drawn by rarity tier.
 - Battlefield of a fight: `board_layout()` (from act and floor, not saved) plus `buff_tiles`; boss n (1-3) fills `tile_offer` with a random tier n tile per zone, the reward screen calls `add_buff_tile()`. `settle_board()` moves heroes off cells that don't exist there; the battle screen calls it first.

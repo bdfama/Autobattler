@@ -35,11 +35,19 @@ var player_name: String = ""
 var music_on: bool = true
 ## 0..1, set with MusicPlayer.set_volume().
 var music_volume: float = 0.5
+## All sound effects, switched with Sfx.set_enabled().
+var sfx_on: bool = true
+## 0..1, set with Sfx.set_volume().
+var sfx_volume: float = 0.7
+## Best results in one won fight: "damage", "chain", "gold" -> int.
+var records: Dictionary = {}
 ## Fight speed picked last (1, 2 or 4).
 var battle_speed: float = 1.0
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
+## Debug builds treat every card as unlocked (never saved). Tests of the locks switch it off.
+var ignore_locks: bool = OS.is_debug_build()
 
 
 func _ready() -> void:
@@ -47,6 +55,8 @@ func _ready() -> void:
 
 
 func is_card_unlocked(card: CardData) -> bool:
+	if ignore_locks and OS.is_debug_build():
+		return true
 	return card.unlocked_by_default or unlocked_cards.has(String(card.id))
 
 
@@ -103,6 +113,17 @@ func set_battle_speed(speed: float) -> void:
 	save_game()
 
 
+## Keeps the best result. Returns true when an older record was beaten; the first one ever
+## is only stored.
+func beat_record(key: String, value: int) -> bool:
+	var old := int(records.get(key, 0))
+	if value <= old:
+		return false
+	records[key] = value
+	save_game()
+	return old > 0
+
+
 func record_run(victory: bool, floor_reached: int) -> void:
 	runs_played += 1
 	if victory:
@@ -125,6 +146,9 @@ func save_game() -> void:
 		"player_name": player_name,
 		"music_on": music_on,
 		"music_volume": music_volume,
+		"sfx_on": sfx_on,
+		"sfx_volume": sfx_volume,
+		"records": records,
 		"battle_speed": battle_speed,
 		"runs_played": runs_played,
 		"runs_won": runs_won,
@@ -150,6 +174,13 @@ func load_game() -> void:
 	player_name = String(data.get("player_name", ""))
 	music_on = bool(data.get("music_on", true))
 	music_volume = clampf(float(data.get("music_volume", 0.5)), 0.0, 1.0)
+	sfx_on = bool(data.get("sfx_on", true))
+	sfx_volume = clampf(float(data.get("sfx_volume", 0.7)), 0.0, 1.0)
+	records.clear()
+	var saved_records: Variant = data.get("records", {})
+	if saved_records is Dictionary:
+		for key: String in saved_records:
+			records[key] = int(saved_records[key])
 	battle_speed = float(data.get("battle_speed", 1.0))
 	if battle_speed not in [1.0, 2.0, 4.0]:
 		battle_speed = 1.0

@@ -17,6 +17,17 @@ const Z := 55
 const COIN_SECONDS := 0.4
 ## Where the coin of the run header is, for the flying coins.
 const HEADER_COIN := Vector2(130, 12)
+const COIN_GAP := 0.06
+## Seconds each of the three results counts up.
+const COUNT_SECONDS := 0.45
+## A fight won within this time was overkill: flames on the damage. About the fastest
+## quarter of the fights of each kind.
+const OVERKILL_SECONDS := {EncounterData.Kind.NORMAL: 7.0, EncounterData.Kind.ELITE: 11.0, EncounterData.Kind.BOSS: 14.0}
+## More team rows than this are drawn lower, so the screen still fits.
+const ROOMY_ROWS := 7
+## The results in the order they count: node name, SaveManager record key, tooltip.
+const RESULTS: Array = [["ResultDamage", "damage", "Total damage of your team"],
+	["ResultChain", "chain", "Longest chain: reactions, crits and kills in a row"], ["ResultGold", "gold", "Gold won"]]
 ## Sources that can be called bad when they did (almost) nothing.
 const JUDGED_KINDS: Array[StringName] = [&"spell", &"skill", &"hero_skill", &"relic"]
 
@@ -46,14 +57,35 @@ var _gold: int = 0
 var _button: Button
 var _collecting: bool = false
 var _done: bool = false
+var _values: Array[int] = [0, 0, 0]
+var _records: Array[bool] = [false, false, false]
+var _boxes: Array[PanelContainer] = []
+var _numbers: Array[Label] = []
+var _tags: Array[Label] = []
+var _flames: PixelFlames
+var _seconds: float = 0.0
+## How many results have finished counting.
+var _landed: int = 0
+var _count: Tween
+var _compact: bool = false
 
 
 ## `gold` is what the fight pays, 0 for a lost one. `enemy_elements` is used to show what
-## resisted a source.
+## resisted a source, `chain` is the longest one, `kind` sets what counts as overkill.
 func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], sources: Array[Dictionary],
-		enemy_elements: Array, library: ContentLibrary) -> VictoryPanel:
+		enemy_elements: Array, library: ContentLibrary, chain: int = 0,
+		kind: EncounterData.Kind = EncounterData.Kind.NORMAL) -> VictoryPanel:
 	_won = won
 	_gold = gold
+	_seconds = seconds
+	_compact = team.size() > ROOMY_ROWS
+	var damage := 0
+	for entry in team:
+		damage += int(entry["damage"])
+	_values = [damage, chain, gold]
+	if won:
+		for i in RESULTS.size():
+			_records[i] = SaveManager.beat_record(RESULTS[i][1], _values[i])
 	z_index = Z
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -82,6 +114,10 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(time)
 
+	column.add_child(_build_results())
+	if is_overkill(won, seconds, kind):
+		_add_flames()
+
 	var panels := HBoxContainer.new()
 	panels.add_theme_constant_override("separation", 24)
 	column.add_child(panels)
@@ -105,6 +141,63 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 
 func _ready() -> void:
 	get_viewport().gui_release_focus() # So Enter and Space reach this screen.
+	Sfx.play("win" if _won else "lose")
+	_count = create_tween()
+	for i in RESULTS.size():
+		_count.tween_method(_show_value.bind(i), 0.0, 1.0, COUNT_SECONDS)
+		_count.tween_callback(_land)
+
+
+## A click during the count only finishes it.
+func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and counting():
+		get_viewport().set_input_as_handled()
+		finish_count()
+
+
+func counting() -> bool:
+	return _landed < RESULTS.size()
+
+
+func finish_count() -> void:
+	if _count != null:
+		_count.kill()
+	while counting():
+		_land()
+
+
+static func is_overkill(won: bool, seconds: float, kind: EncounterData.Kind) -> bool:
+	return won and seconds <= float(OVERKILL_SECONDS[kind])
+
+
+func _show_value(share: float, index: int) -> void:
+	var text := _text_of(index, roundi(_values[index] * share))
+	if _numbers[index].text == text:
+		return
+	_numbers[index].text = text
+	Sfx.play("count", 0.8 + 0.8 * share)
+
+
+static func _text_of(index: int, value: int) -> String:
+	return "x%d" % value if RESULTS[index][1] == "chain" else str(value)
+
+
+## The next result has its final number: a pop, and what it earned.
+func _land() -> void:
+	var index := _landed
+	_landed += 1
+	_numbers[index].text = _text_of(index, _values[index])
+	var box := _boxes[index]
+	box.pivot_offset = box.size / 2.0
+	box.scale = Vector2.ONE * 1.12
+	box.create_tween().tween_property(box, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _records[index]:
+		_tags[index].visible = true
+		Sfx.play("record")
+	if index == 0 and _flames != null:
+		_flames.visible = true
+		Sfx.play("flames")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -118,6 +211,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func confirm() -> void:
 	if _done:
 		return
+	if counting():
+		finish_count() # This press does not take the gold yet.
+		return
 	if _collecting or not _won or _gold <= 0:
 		_finish()
 		return
@@ -129,8 +225,9 @@ func confirm() -> void:
 		coin.position = from
 		coin.size = Vector2(22, 22)
 		add_child(coin)
-		flight.tween_property(coin, "position", HEADER_COIN, COIN_SECONDS).set_delay(i * 0.03) \
+		flight.tween_property(coin, "position", HEADER_COIN, COIN_SECONDS).set_delay(i * COIN_GAP) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		flight.tween_callback(func() -> void: Sfx.play("coin", 1.0 + 0.08 * i)).set_delay(i * COIN_GAP)
 	flight.chain().tween_callback(_finish)
 
 
@@ -305,6 +402,57 @@ static func resisting(row: Dictionary, enemy_elements: Array, rules: GameRules) 
 
 # ---------------------------------------------------------------- building
 
+func _build_results() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Results"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	for i in RESULTS.size():
+		var box := PanelContainer.new()
+		box.name = RESULTS[i][0]
+		box.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97)))
+		box.custom_minimum_size = Vector2(250, 60)
+		box.tooltip_text = RESULTS[i][2]
+		var line := HBoxContainer.new()
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_theme_constant_override("separation", 10)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(line)
+		if RESULTS[i][1] != "chain":
+			line.add_child(_picture(UiKit.icon_texture("sword" if i == 0 else "coin"), 22))
+		var number := UiKit.label(_text_of(i, 0), 40, UiKit.GOLD)
+		number.name = "Number"
+		number.add_theme_font_override("font", UiKit.title_font())
+		number.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+		number.add_theme_constant_override("outline_size", 10 if i == 0 else 6)
+		line.add_child(number)
+		var tag := UiKit.heading("New best!", 15)
+		tag.name = "NewBest"
+		tag.add_theme_color_override("font_color", UiKit.GLOW)
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tag.visible = false
+		line.add_child(tag)
+		row.add_child(box)
+		_boxes.append(box)
+		_numbers.append(number)
+		_tags.append(tag)
+	return row
+
+
+## Fire behind the damage number; it lights up when the number has counted.
+func _add_flames() -> void:
+	var number := _numbers[0]
+	_flames = PixelFlames.new(Vector2(136, 92))
+	_flames.name = "Flames"
+	_flames.show_behind_parent = true
+	_flames.visible = false
+	number.add_child(_flames)
+	number.resized.connect(func() -> void:
+		_flames.position = Vector2((number.size.x - _flames.size.x) / 2.0, number.size.y - _flames.size.y + 4.0))
+	_boxes[0].tooltip_text = "Overkill: won in %.1f s" % _seconds
+
+
+
 func _panel(parent: Control, width: float) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	var style := UiKit.big_panel_style(Color(UiKit.PANEL, 0.97))
@@ -325,6 +473,8 @@ func _build_team(column: VBoxContainer, team: Array[Dictionary]) -> void:
 	for entry in team:
 		most = maxi(most, entry["damage"])
 		types.merge(entry["by_type"])
+	if _compact:
+		column.add_theme_constant_override("separation", 2)
 	for i in team.size():
 		var entry := team[i]
 		column.add_child(_team_row(entry, most, i == 0 and entry["damage"] > 0, i))
@@ -347,6 +497,8 @@ func _team_row(entry: Dictionary, most: int, best: bool, index: int) -> Control:
 	if fallen:
 		tip += "\nFallen: back to the bench"
 	var row := _row(tip)
+	var side := 34 if _compact else 44
+	row.custom_minimum_size.y = side
 	row.name = "Team%d" % index
 	var mark := Control.new()
 	mark.custom_minimum_size = Vector2(24, 24)
@@ -359,15 +511,15 @@ func _team_row(entry: Dictionary, most: int, best: bool, index: int) -> Control:
 		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.add_child(star)
 	row.add_child(mark)
-	var portrait := _portrait(unit, 44)
+	var portrait := _portrait(unit, side)
 	if fallen:
 		portrait.modulate = Color(0.45, 0.45, 0.45)
 		var cross := Cross.new()
 		cross.name = "Fallen"
-		cross.position = Vector2(30, 30)
+		cross.position = Vector2(side - 14, side - 14)
 		cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(44, 44)
+		holder.custom_minimum_size = Vector2(side, side)
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(portrait)
 		holder.add_child(cross)
@@ -389,7 +541,7 @@ func _team_row(entry: Dictionary, most: int, best: bool, index: int) -> Control:
 		line.add_child(UiKit.stat("heal", str(entry["healing"]), 15, UiKit.INK))
 	if entry["shield"] > 0:
 		line.add_child(UiKit.stat("block", str(entry["shield"]), 15, UiKit.INK))
-	middle.add_child(_bar(parts, most, 14, index))
+	middle.add_child(_bar(parts, most, 8 if _compact else 14, index))
 	row.add_child(_number(entry["damage"], 64))
 	return row
 

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"reaper"
 display_name = "Reaper"
-description = "A kill gives full mana."
+description = "A kill gives full mana and heals 20% of its max HP."
 for_items = false
 stackable = false
 rule = &"reaper"

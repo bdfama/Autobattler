@@ -21,6 +21,8 @@ enum Phase { DEPLOY, SKILLS, FIGHT, DONE }
 enum Wish { AUTO, SHOWN, HIDDEN }
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
+## The chain counter sits in the sky above the field, left of the enemies.
+const CHAIN_AT := Vector2(424, 52)
 
 var phase: Phase = Phase.DEPLOY
 var energy: int = 0
@@ -73,6 +75,9 @@ var _stats_left: float = 0.0
 var _regen_left: float = 0.0
 var _fx: BattleFx
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
+var _chain: ChainView
+## Sound id -> msec it was last asked for, to thin out fast fights.
+var _sounded: Dictionary = {}
 ## While true the sim waits (a spell is flying, or hit-stop).
 var _fx_hold: bool = false
 ## Slow motion after big hits (1.0 = normal).
@@ -112,6 +117,11 @@ func _build_ui() -> void:
 	add_child(_board)
 	_fusion = FusionFx.new().setup(_board, _tokens)
 	add_child(_fusion)
+
+	_chain = ChainView.new().setup(_is_player_unit)
+	_chain.position = CHAIN_AT
+	_chain.z_index = 2
+	add_child(_chain)
 
 	_header = UiKit.run_header(self, 200)
 	_header.z_index = 2 # The island runs under the header.
@@ -511,6 +521,7 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 			_team.request_merge(RunState.board[cell], RunState.board[from], _swap_heroes.bind(from, cell))
 			return
 		_swap_heroes(from, cell)
+		Sfx.play("card")
 		return
 	else:
 		var card: CardInstance = data["card"]
@@ -519,9 +530,11 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 			return
 		if card.data.is_gear():
 			_team.equip(card, RunState.board[cell]) # Redraws through `changed`.
+			Sfx.play("card")
 			return
 		var cost := _hero_cost(card)
 		if RunState.place_hero(card, cell):
+			Sfx.play("card")
 			energy -= cost
 			if not _free_heroes.has(card):
 				_free_heroes.append(card)
@@ -774,6 +787,7 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	energy -= card.get_cost()
 	hand.erase(card)
 	sim.play_spell(card, focus, aim)
+	Sfx.play("card")
 	_apply_events(sim.take_events())
 	if RunState.use_spell(card):
 		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
@@ -915,6 +929,7 @@ func _process(delta: float) -> void:
 			_apply_events(sim.skip_to_end())
 		else:
 			_apply_events(sim.step())
+		_chain.advance(sim.tick)
 
 
 func _apply_events(events: Array[Dictionary]) -> void:
@@ -922,6 +937,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 		var event := events[index]
 		if event["type"] == "spell" and _spell_fx(event, events.slice(index + 1)):
 			return # The rest is applied when the spell lands.
+		_chain.feed(event) # After the return above, so deferred events count once.
 		match event["type"]:
 			"move":
 				var token: UnitToken = _tokens.get(event["unit"])
@@ -981,6 +997,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					_refresh_from_commander()
 				_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
 			"died":
+				_sound("kill")
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					_hurry_glide(token)
@@ -1020,6 +1037,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"curse":
 				_write("[color=#e08ab4]Curse! [b]%s[/b] strikes your side.[/color]" % event["name"])
 			"relic":
+				_sound("relic", -8.0, 250)
 				_flash_relic(event)
 			"overtime":
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
@@ -1048,6 +1066,23 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_write("[color=#e08ab4]%s is shuffled into your deck. It stays until you remove it.[/color]" % event["name"])
 			"battle_end":
 				_end_battle(event)
+
+
+func _is_player_unit(unit_id: String) -> bool:
+	if unit_id == "player":
+		return true
+	var unit := sim.find_unit(unit_id) if sim != null else null
+	return unit != null and unit.team == BattleSim.Team.PLAYER
+
+
+## A fight sound. At higher speeds the same one comes less often and a bit softer.
+func _sound(id: String, volume_db: float = 0.0, gap_msec: int = 0) -> void:
+	var now := Time.get_ticks_msec()
+	var gap := gap_msec + int(30.0 * (speed - 1.0))
+	if now - int(_sounded.get(id, -gap)) < gap:
+		return
+	_sounded[id] = now
+	Sfx.play(id, randf_range(0.95, 1.05), volume_db - (speed - 1.0))
 
 
 ## A short word over a unit or the You bar.
@@ -1267,6 +1302,7 @@ func _on_reaction(event: Dictionary) -> void:
 	var token: UnitToken = _tokens.get(event["target"])
 	if token != null:
 		token.pop_number(event["name"], Color("ffe9a8"), 16)
+	_sound("reaction", -2.0)
 	_write("[color=#ffe9a8]Reaction: [b]%s[/b] on %s[/color]" % [event["name"], _name_of(event["target"])])
 	_fx.skill(String(event["fx"]), _token_center(event["unit"]), _effect_points(event), true)
 
@@ -1373,6 +1409,10 @@ func _on_damage(event: Dictionary) -> void:
 	elif effect < 0:
 		font_size = 13
 		color = Color("a9b2b5")
+	if event.get("crit", false):
+		_sound("crit", -2.0)
+	else:
+		_sound("hit", -13.0 if effect < 0 else -7.0, 30)
 	_on_hp_change(event["target"], event["hp"], -event["amount"], color, font_size, "!" if effect > 0 else "")
 
 
@@ -1417,15 +1457,18 @@ func _end_battle(event: Dictionary) -> void:
 	_stats.show_rows(team)
 	_stats.visible = false
 	_log.visible = false
+	_chain.hide()
 	_refresh_hand()
 	var winner: String = event["winner"]
 	var won: bool = winner == "player" and event["player_hp"] > 0
+	if not won and RunState.owns_save:
+		RunSave.clear() # Quitting on this screen does not bring the lost run back.
 	var enemy_elements: Array = []
 	for unit in sim.units:
 		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
 			enemy_elements.append(unit.element)
 	var panel := VictoryPanel.new().setup(won, event["seconds"], RunState.roll_battle_gold() if won else 0, team,
-		sim.source_stats(), enemy_elements, CardDB.library)
+		sim.source_stats(), enemy_elements, CardDB.library, _chain.best(), RunState.current_encounter().kind)
 	panel.name = "VictoryPanel"
 	panel.confirmed.connect(func() -> void:
 		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
