@@ -11,6 +11,6 @@ element = 1
 hero_class = ExtResource("2_class")
 hero_type = 1
 theme = "frost fern caster"
-skill_names = PackedStringArray("Frost Spray I", "Tideburst I", "Rainfall I", "Deepwater Pulse II", "Oceanic Guard II", "Tsunami Arc II", "Undertow III", "Aqua Lance III", "Mist Veil III", "Tidal Snare III", "Riptide Cut III", "Healing Current IV", "Frost Spray IV", "Tideburst IV", "Rainfall IV", "Deepwater Pulse IV")
+skill_names = PackedStringArray("Frost Spray", "Tideburst", "Rainfall", "Deepwater Pulse", "Oceanic Guard", "Tsunami Arc", "Undertow", "Aqua Lance", "Mist Veil", "Tidal Snare", "Riptide Cut", "Healing Current", "Frost Spray", "Tideburst", "Rainfall", "Deepwater Pulse")
 skill_statuses = Array[int]([-1, 7, -1, 6, -1, -1, -1, 7, -1, 6, 7, -1, -1, 4, 6, 7])
 skill_buffs = Array[int]([0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0])

@@ -11,6 +11,6 @@ element = 5
 hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "lightning dash chassis"
-skill_names = PackedStringArray("Prism Cut I", "Dawn Shield I", "Spark Mend I", "Lightburst II", "Sunbeam II", "Halo Pulse II", "Celestial Surge III", "Thunder Crown III", "Solar Verdict III", "Lumen Bolt III", "Flash Step III", "Radiant Mark IV", "Prism Cut IV", "Dawn Shield IV", "Spark Mend IV", "Lightburst IV")
+skill_names = PackedStringArray("Prism Cut", "Dawn Shield", "Spark Mend", "Lightburst", "Sunbeam", "Halo Pulse", "Celestial Surge", "Thunder Crown", "Solar Verdict", "Lumen Bolt", "Flash Step", "Radiant Mark", "Prism Cut", "Dawn Shield", "Spark Mend", "Lightburst")
 skill_statuses = Array[int]([-1, 7, -1, 10, -1, -1, -1, 7, -1, 10, 7, -1, -1, 0, 10, 7])
 skill_buffs = Array[int]([0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0])

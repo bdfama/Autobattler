@@ -11,6 +11,6 @@ element = 3
 hero_class = ExtResource("2_class")
 hero_type = 1
 theme = "ash flower assassin"
-skill_names = PackedStringArray("Burning Edge I", "Ember Ward I", "Inferno Pulse I", "Blaze Volley II", "Heatwave II", "Magma Bloom II", "Phoenix Surge III", "Cataclysm Core III", "Eruption Protocol III", "Cinder Bolt III", "Flame Trap III", "Scorching Arc IV", "Burning Edge IV", "Ember Ward IV", "Inferno Pulse IV", "Blaze Volley IV")
+skill_names = PackedStringArray("Burning Edge", "Ember Ward", "Inferno Pulse", "Blaze Volley", "Heatwave", "Magma Bloom", "Phoenix Surge", "Cataclysm Core", "Eruption Protocol", "Cinder Bolt", "Flame Trap", "Scorching Arc", "Burning Edge", "Ember Ward", "Inferno Pulse", "Blaze Volley")
 skill_statuses = Array[int]([-1, 4, -1, 0, -1, -1, -1, 4, -1, 0, 4, -1, -1, 7, 0, 4])
 skill_buffs = Array[int]([0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])

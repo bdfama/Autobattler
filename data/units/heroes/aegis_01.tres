@@ -13,6 +13,6 @@ art = ExtResource("3_art")
 hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "shield chassis"
-skill_names = PackedStringArray("Lumen Bolt I", "Flash Step I", "Radiant Mark I", "Prism Cut II", "Dawn Shield II", "Spark Mend II", "Radiant Storm III", "Prism Nova III", "Judgment Ray III", "Celestial Surge III", "Thunder Crown III", "Solar Verdict IV", "Lumen Bolt IV", "Flash Step IV", "Radiant Mark IV", "Prism Cut IV")
+skill_names = PackedStringArray("Lumen Bolt", "Flash Step", "Radiant Mark", "Prism Cut", "Dawn Shield", "Spark Mend", "Radiant Storm", "Prism Nova", "Judgment Ray", "Celestial Surge", "Thunder Crown", "Solar Verdict", "Lumen Bolt", "Flash Step", "Radiant Mark", "Prism Cut")
 skill_statuses = Array[int]([-1, 7, -1, 10, -1, -1, -1, 7, -1, 10, 7, -1, -1, 0, 10, 7])
 skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

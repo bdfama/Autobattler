@@ -11,6 +11,6 @@ element = 5
 hero_class = ExtResource("2_class")
 hero_type = 1
 theme = "light seed marksman"
-skill_names = PackedStringArray("Prism Nova I", "Judgment Ray I", "Celestial Surge I", "Thunder Crown II", "Solar Verdict II", "Lumen Bolt II", "Spark Mend III", "Lightburst III", "Sunbeam III", "Halo Pulse III", "Lightning Arc III", "Radiant Storm IV", "Prism Nova IV", "Judgment Ray IV", "Celestial Surge IV", "Thunder Crown IV")
+skill_names = PackedStringArray("Prism Nova", "Judgment Ray", "Celestial Surge", "Thunder Crown", "Solar Verdict", "Lumen Bolt", "Spark Mend", "Lightburst", "Sunbeam", "Halo Pulse", "Lightning Arc", "Radiant Storm", "Prism Nova", "Judgment Ray", "Celestial Surge", "Thunder Crown")
 skill_statuses = Array[int]([-1, 7, -1, 10, -1, -1, -1, 7, -1, 10, 7, -1, -1, 0, 10, 7])
 skill_buffs = Array[int]([0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0])

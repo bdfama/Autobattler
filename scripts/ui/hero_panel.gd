@@ -245,17 +245,18 @@ func _abilities(hero: CardInstance, stats: BattleUnit) -> Control:
 	var blocks: Array = []
 	var merged: Array = []
 	var element := hero.data.element
+	var in_part := false
 	for line in hero_lines(hero):
-		if line.begins_with("Merged with") and hero.part != null:
+		if line.begins_with("Merged with") and hero.part != null: # Only splits the halves.
 			element = hero.part.element
-			merged.append(_block(line, element))
+			in_part = true
 			continue
-		(blocks if merged.is_empty() else merged).append(_block(line, element))
-	var skills := SkillInfo.of_card(hero) + SkillInfo.of_card(hero, true)
-	for block: Dictionary in blocks + merged:
-		for info: Dictionary in skills:
-			if info["title"] == block["name"]:
-				block["info"] = info
+		(merged if in_part else blocks).append(_block(line, element))
+	for half: Array in [[blocks, false], [merged, true]]: # Both halves can have a skill of the same name.
+		for block: Dictionary in half[0]:
+			for info: Dictionary in SkillInfo.of_card(hero, half[1]):
+				if info["title"] == block["name"]:
+					block["info"] = info
 	var extra := _cast_blocks(stats)
 	extra.append_array(_passive_blocks(hero))
 	for perk in hero.perks:

@@ -67,12 +67,7 @@ func _hero_column(card: CardInstance) -> Control:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	for of_part: bool in [false, true]:
-		var skills := SkillInfo.of_card(card, of_part)
-		if of_part and not skills.is_empty():
-			var half := UiKit.label("+ %s" % card.part.display_name, 15, UiKit.MUTED)
-			half.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			column.add_child(half)
-		for info in skills:
+		for info in SkillInfo.of_card(card, of_part):
 			column.add_child(SkillInfo.chip(info))
 	return column
 

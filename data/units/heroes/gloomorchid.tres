@@ -11,6 +11,6 @@ element = 4
 hero_class = ExtResource("2_class")
 hero_type = 1
 theme = "dark orchid stalker"
-skill_names = PackedStringArray("Shadowfall I", "Abyssal Claw I", "Blackout I", "Phantom Swarm II", "Nightmare Bloom II", "Eclipse Nova II", "Dusk Mark III", "Night Rend III", "Eclipse Guard III", "Soul Mist III", "Dark Pulse III", "Void Ambush IV", "Shadowfall IV", "Abyssal Claw IV", "Blackout IV", "Phantom Swarm IV")
+skill_names = PackedStringArray("Shadowfall", "Abyssal Claw", "Blackout", "Phantom Swarm", "Nightmare Bloom", "Eclipse Nova", "Dusk Mark", "Night Rend", "Eclipse Guard", "Soul Mist", "Dark Pulse", "Void Ambush", "Shadowfall", "Abyssal Claw", "Blackout", "Phantom Swarm")
 skill_statuses = Array[int]([-1, 1, -1, 6, -1, -1, -1, 1, -1, 6, 1, -1, -1, 4, 6, 1])
 skill_buffs = Array[int]([0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0])
