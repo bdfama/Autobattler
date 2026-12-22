@@ -3,7 +3,7 @@ extends Control
 ## for the next few fights.
 
 ## Where your heroes stand around the well.
-const SPOTS := [[500.0, "south-east"], [782.0, "south-west"], [884.0, "west"], [398.0, "east"]]
+const SPOTS := [[474.0, "south-east"], [810.0, "south-west"], [912.0, "west"], [372.0, "east"]]
 
 var _blessings: Array[RelicData] = []
 var _bought: Dictionary = {}
