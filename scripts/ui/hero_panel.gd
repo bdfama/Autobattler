@@ -49,7 +49,7 @@ func _identity(hero: CardInstance) -> Control:
 	var column := VBoxContainer.new()
 	column.custom_minimum_size = Vector2(120, 0)
 	column.add_theme_constant_override("separation", 0)
-	var picture := PieceIcon.make_you_picture(80) if hero.is_you else PieceIcon.make_picture(hero.data, 64 if hero.data.unit.hero_class != null else 80)
+	var picture := PieceIcon.make_you_picture(80) if hero.is_you else PieceIcon.make_picture(hero.data, 64 if hero.data.unit.hero_class != null else 80, PieceIcon.is_hybrid(hero))
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(picture)
 	if hero.is_you:

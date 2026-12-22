@@ -734,12 +734,15 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					var tween := token.create_tween()
+					token.look_at_cell(event["cell"])
 					token.cell = event["cell"]
 					tween.tween_property(token, "position", _board.token_position(token, event["cell"]), 0.15 / speed)
 			"attack":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
-					token.flash()
+					token.play_attack(_cell_of(event["target"]), speed)
+					if not token.has_attack_sheet():
+						token.flash()
 			"damage":
 				_on_damage(event)
 				var hit_token: UnitToken = _tokens.get(event["target"])
@@ -784,6 +787,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"ability":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
+					token.play_cast(Vector2i(-1, -1), speed)
 					token.set_mana(0, 1)
 					token.pop_number(event["name"], Color("5ab4ff"))
 				_write("[color=#5ab4ff]%s uses [b]%s[/b]![/color]" % [_name_of(event["unit"]), event["name"]])
@@ -877,6 +881,7 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 func _on_skill(event: Dictionary) -> void:
 	var caster: UnitToken = _tokens.get(event["unit"])
 	if caster != null:
+		caster.play_cast(_cell_of(event.get("target", "")), speed)
 		caster.set_mana(0, 1)
 		caster.pop_number(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 	elif event["unit"] == "player":
@@ -914,6 +919,12 @@ func _effect_points(event: Dictionary) -> Array[Vector2]:
 	if event["allies"] and points.is_empty() and caster != null and caster.team == BattleSim.Team.PLAYER:
 		points.append(_token_center("player"))
 	return points
+
+
+## (-1, -1) for units without a token (the player, nobody).
+func _cell_of(unit_id: String) -> Vector2i:
+	var token: UnitToken = _tokens.get(unit_id)
+	return token.cell if token != null else Vector2i(-1, -1)
 
 
 func _token_center(unit_id: String) -> Vector2:
