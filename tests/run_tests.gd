@@ -63,12 +63,14 @@ func _initialize() -> void:
 	_test_rule_relics()
 	_test_relic_balance_rules()
 	_test_trigger_relics()
-	_test_relic_slots()
+	_test_unlimited_relics()
 	_test_relic_growth()
 	_test_relic_offers()
 	_test_spell_offers()
 	await _test_relic_screen()
-	await _test_relic_swap_in_preparation()
+	await _test_run_header()
+	_test_merge_popup()
+	_test_effect_icons()
 	await _test_battle_steps()
 	await _test_placement_under_details()
 	_test_class_heroes()
@@ -1171,9 +1173,7 @@ func _fresh_run() -> Node:
 	run.spent.clear()
 	run.board.clear()
 	run.relics.clear()
-	run.relic_bag.clear()
 	run.relic_stacks.clear()
-	run.relics_locked = false
 	run._team_fingerprint = ""
 	run.afflictions.clear()
 	run.blessings.clear()
@@ -1693,49 +1693,26 @@ func _test_relic(id: String, rarity: CardData.Rarity, rule: bool = false) -> Rel
 	return relic
 
 
-func _test_relic_slots() -> void:
+func _test_unlimited_relics() -> void:
 	var run := _fresh_run()
-	check(run.relic_slots() == 3, "3 relic slots in act 1")
-	run.act = 2
-	check(run.relic_slots() == 4, "a slot per act")
-	run.act = 9
-	check(run.relic_slots() == 6, "relic slots are capped")
-	run.act = 1
-	var legend := _test_relic("legend", CardData.Rarity.LEGENDARY, true)
-	var plain_legend := _test_relic("plain_legend", CardData.Rarity.LEGENDARY)
-	var epic := _test_relic("epic", CardData.Rarity.EPIC)
-	var a := _test_relic("a", CardData.Rarity.COMMON)
-	var b := _test_relic("b", CardData.Rarity.RARE)
-	var c := _test_relic("c", CardData.Rarity.UNCOMMON)
-	var d := _test_relic("d", CardData.Rarity.COMMON)
-	check(run.relic_size(legend) == 2 and run.relic_size(plain_legend) == 1 and run.relic_size(epic) == 1, "rule Legendaries take 2 slots")
-	check(run.add_relic(legend) and run.add_relic(a) and not run.add_relic(b), "no room puts a relic in the bag")
-	check(run.relic_slots_used() == 3 and run.relic_bag == [b] and run.bonuses() == [legend, a], "bag relics give nothing")
-	check(run.equip_problem(b) == "No free relic slot." and run.equip_relic(b) != "", "a full loadout refuses")
-	check(run.equip_problem(b, a) == "" and run.relics == [legend, a], "a dry run changes nothing")
-	check(run.equip_relic(b, a) == "" and run.relics == [legend, b] and run.relic_bag == [a], "swapping")
+	var owned: Array[RelicData] = []
+	for i in 12:
+		var rarity: CardData.Rarity = CardData.Rarity.LEGENDARY if i < 3 else CardData.Rarity.COMMON
+		owned.append(_test_relic("many%d" % i, rarity, i < 3))
+		check(run.add_relic(owned[i]), "relic %d is gained" % i)
+	check(run.relics == owned and run.bonuses() == owned, "every owned relic is active")
+	check(not run.add_relic(owned[0]) and run.relics.size() == 12, "duplicates are ignored")
 	run.lock_gear()
-	check(not run.unequip_relic(b) and run.equip_relic(a, b) != "", "no swapping in a fight")
-	check(not run.add_relic(c) and run.relic_bag.has(c), "a relic can still be gained in a fight")
-	run.finish_battle("enemy", 0)
-	check(run.unequip_relic(b), "swapping again after the fight")
-	run.act = 2
-	check(not run.relics.has(b) and run.relic_slots() == 4, "a new slot equips nothing by itself")
-
-	# The Anvil: 3 extra slots for relics below Epic, and no other Legendary.
-	run = _fresh_run()
 	var anvil := _relic("relic_forgers_anvil")
-	check(run.add_relic(anvil) and run.relic_slots() == 6, "the Anvil adds slots")
-	check(not run.add_relic(plain_legend) and run.equip_problem(plain_legend).contains("Legendary"), "no Legendary next to the Anvil")
-	check(run.add_relic(epic) and not run.add_relic(_test_relic("epic2", CardData.Rarity.EPIC)), "Epics can't use the Anvil slots")
-	check(run.add_relic(a) and run.add_relic(b) and run.add_relic(c) and not run.add_relic(d) and run.relic_slots_used() == 6, "the Anvil slots fill up")
-	check(run.unequip_relic(anvil) and run.relics == [epic, a, b], "the newest relics that no longer fit leave")
-	check(run.relic_bag.has(anvil) and run.relic_bag.has(c), "they go to the bag")
-	check(run.equip_relic(anvil) == "" and run.equip_relic(c) == "" and run.equip_relic(d) != "", "the Anvil comes back")
-	run = _fresh_run()
-	run.add_relic(plain_legend)
-	check(not run.add_relic(anvil) and run.equip_problem(anvil).contains("Legendary"), "the Anvil refuses a Legendary")
-	check(run.equip_relic(anvil, plain_legend) == "", "the Anvil can replace it")
+	check(run.add_relic(anvil) and run.bonuses().has(anvil), "a relic gained in a fight is active")
+
+	var plain := _test_relic("anvil_common", CardData.Rarity.COMMON, true)
+	var effect: RuleRelicEffect = plain.effects[0]
+	effect.rule = &"test_rule"
+	effect.values = {"amount": 2.0}
+	var rules := RelicRules.create([plain, anvil] as Array[RelicData], {}, run.rng)
+	check(anvil.effects[0].values == {"boost": 50.0}, "the Anvil only boosts, by half")
+	check(rules.val(&"test_rule", "amount") == 3.0, "the Anvil makes Commons stronger")
 
 
 func _test_relic_growth() -> void:
@@ -1793,9 +1770,9 @@ func _test_relic_growth() -> void:
 	check(stacks.call(RuleRelicEffect.Growth.CHANGED) == 2, "a new skill changes the team")
 	var kept: int = stacks.call(RuleRelicEffect.Growth.WIN)
 	run.relic_stacks[relics[RuleRelicEffect.Growth.WIN].id] = 1
-	run.unequip_relic(relics[RuleRelicEffect.Growth.WIN])
+	run.relics.erase(relics[RuleRelicEffect.Growth.WIN])
 	win.call(false)
-	check(kept == 3 and stacks.call(RuleRelicEffect.Growth.WIN) == 1, "bag relics keep their stacks")
+	check(kept == 3 and stacks.call(RuleRelicEffect.Growth.WIN) == 1, "only owned relics grow")
 
 	run = _fresh_run()
 	run.deck.assign([knight, archer])
@@ -1844,7 +1821,7 @@ func _test_relic_offers() -> void:
 		ids[relic.id] = true
 	check(ids.size() == offered.size(), "no doubles")
 	run.add_relic(offered[0])
-	run.relic_bag.append(offered[1])
+	run.add_relic(offered[1])
 	var rest: Array[RelicData] = run.random_relics(all)
 	check(rest.size() == offered.size() - 2 and not rest.has(offered[0]) and not rest.has(offered[1]), "owned relics are not offered")
 
@@ -1957,78 +1934,167 @@ func _press(node: Node, child: String) -> bool:
 func _test_relic_screen() -> void:
 	await process_frame # Before the first frame nodes are not in the tree.
 	var run := _fresh_run()
-	var list_script: GDScript = load("res://scripts/ui/relic_list.gd")
-	var bar_script: GDScript = load("res://scripts/ui/relic_bar.gd")
 	var host := Control.new()
 	root.add_child(host)
-	var a := _test_relic("ui_a", CardData.Rarity.COMMON)
-	var b := _test_relic("ui_b", CardData.Rarity.RARE)
-	var c := _test_relic("ui_c", CardData.Rarity.EPIC)
-	var d := _test_relic("ui_d", CardData.Rarity.COMMON)
-	run.relic_bag.append(a)
-	var bar: Node = bar_script.new()
+	var bar: Control = load("res://scripts/ui/relic_bar.gd").new()
+	bar.size = Vector2(600, 34)
 	bar.call("setup", host)
 	host.add_child(bar)
-	check(bar.find_child("FreeSlot", true, false) != null, "the header marks a free slot")
-	var popup: Node = list_script.call("open", host)
-	check(_press(popup, "Bag_ui_a") and run.relics.is_empty(), "one click only selects")
-	check(_press(popup, "Bag_ui_a") and run.relics == [a], "a second click equips")
-	check(bar.find_child("Relic_ui_a", true, false) != null and bar.find_child("FreeSlot", true, false) == null, "the header follows")
+	check(bar.get_child_count() == 0, "no relics: nothing in the header")
+	var a := _test_relic("ui_a", CardData.Rarity.COMMON)
+	var b := _test_relic("ui_b", CardData.Rarity.RARE)
+	run.add_relic(a)
 	run.add_relic(b)
-	run.add_relic(d)
-	run.add_relic(c)
-	check(run.relic_bag == [c], "a full row")
-	_press(popup, "Bag_ui_c")
-	check(not _press(popup, "Action"), "no plain equip on a full row")
-	check(_press(popup, "Slot_ui_b") and run.relics == [a, d, c] and run.relic_bag == [b], "clicking a slot swaps")
-	_press(popup, "Slot_ui_a")
-	check(run.relics.has(a) and _press(popup, "Action") and not run.relics.has(a), "read first, then unequip")
-	check(is_instance_valid(popup) and popup.is_inside_tree() and bar.find_child("Relic_ui_a", true, false) == null, "the popup survives a header rebuild")
-	run.lock_gear()
-	_press(popup, "Slot_ui_d")
-	check(not _press(popup, "Action") or not popup.find_child("Action", true, false).visible, "no button in a fight")
-	_press(popup, "Slot_ui_d")
-	check(run.relics.has(d), "locked in a fight")
-	run.relics_locked = false
-	popup.free()
-
-	run = _fresh_run()
-	var anvil := _relic("relic_forgers_anvil")
-	for relic in [anvil, a, b, d, _test_relic("ui_e", CardData.Rarity.COMMON)]:
-		run.add_relic(relic)
-	popup = list_script.call("open", host)
-	_press(popup, "Slot_relic_forgers_anvil")
-	_press(popup, "Action")
-	var note: String = popup.get("_message")
-	check(run.relics == [a, b, d] and run.relic_bag.size() == 2 and note.contains("bag too"), "the Anvil takes relics along: " + note)
+	check(bar.find_child("Relic_ui_a", true, false) != null and bar.find_child("Relic_ui_b", true, false) != null, "the header follows")
+	var popup: Node = load("res://scripts/ui/relic_list.gd").call("open", host)
+	check(popup.find_child("Tile_ui_a", true, false) != null and popup.get("_name").text == a.display_name, "the first relic is explained at once")
+	_press(popup, "Tile_ui_b")
+	check(popup.get("_selected") == b, "a click selects")
+	run.add_relic(_test_relic("ui_c", CardData.Rarity.EPIC))
+	check(popup.find_child("Tile_ui_c", true, false) != null, "the popup follows")
 	host.free()
 
 
-## Swapping relics before a fight changes the hand and energy, but never rerolls cards.
-func _test_relic_swap_in_preparation() -> void:
+func _header_texts(node: Node, texts: PackedStringArray) -> PackedStringArray:
+	for child in node.get_children():
+		if child is Label or child is Button:
+			texts.append(child.text)
+		_header_texts(child, texts)
+	return texts
+
+
+func _test_run_header() -> void:
+	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
-	for id: int in run.map.size():
-		if run.map[id].type == MapNode.Type.FIGHT:
-			run.current_node = id
-			break
-	run.relics.assign([_relic("lucky_charm"), _relic("battery")] as Array[RelicData])
-	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
-	root.add_child(screen)
-	await process_frame
-	var hand: Array = screen.hand.duplicate()
-	var cards: int = hand.size() + screen.pile.size()
-	var energy: int = screen.energy
-	var full: int = run.hand_size()
-	run.unequip_relic(_relic("lucky_charm"))
-	run.unequip_relic(_relic("battery"))
-	check(run.hand_size() < full and screen.hand.size() == mini(run.hand_size(), cards), "taking off a draw relic shrinks the hand")
-	check(screen.energy == run.energy_per_fight() and screen.energy < energy, "taking off an energy relic takes its energy")
-	run.equip_relic(_relic("lucky_charm"))
-	run.equip_relic(_relic("battery"))
-	check(screen.hand == hand and screen.energy == energy, "putting them back gives the same hand and energy")
-	check(screen.hand.size() + screen.pile.size() == cards, "no card is lost")
-	screen.free()
+	run.relics.clear()
+	run.afflictions.assign([lib.afflictions[&"open_wound"]])
+	for count: int in [0, 25, 60]:
+		run.relics.assign(lib.relics.values().slice(0, count))
+		for keep_free: float in [0.0, 200.0]:
+			var host := Control.new()
+			host.size = Vector2(1280, 720)
+			root.add_child(host)
+			var bar: HBoxContainer = ui.run_header(host, keep_free)
+			await process_frame
+			await process_frame
+			var texts := _header_texts(bar, [])
+			var all := " ".join(texts)
+			check(not all.contains("Cards") and not all.contains("Relics") and not all.contains("HP") and not all.contains("Gold") and not all.contains("Warrior"),
+				"the header has no words for its numbers: " + all)
+			check(texts.has("%d/%d" % [run.hp, run.max_hp]) and texts.has(str(run.gold)), "HP and gold: " + all)
+			check(bar.get_node("Hp").tooltip_text.contains(run.player_class.passive_text()), "the class passive is in the heart's tooltip")
+			check(bar.get_node("Curses").tooltip_text.contains(lib.afflictions[&"open_wound"].display_name), "curses are named in the tooltip")
+			var shown := 0
+			var right := 0.0
+			for relic: RelicData in run.relics:
+				var icon := bar.find_child("Relic_%s" % relic.id, true, false) as Control
+				if icon != null:
+					shown += 1
+					right = maxf(right, icon.get_global_rect().end.x)
+			var more := bar.find_child("MoreRelics", true, false) as Button
+			if more != null:
+				right = more.get_global_rect().end.x
+			check(right <= 1280 - 16 - keep_free and bar.get_global_rect().end.x <= 1280 - 16 - keep_free + 0.5, "%d relics fit in the bar: %d" % [count, int(right)])
+			check(shown == count or (more != null and more.text == "+%d" % (count - shown)), "%d relics are all reachable" % count)
+			check(count != 25 or keep_free > 0.0 or shown == 25, "25 relics all show on a screen without buttons")
+			host.free()
+	run.relics.clear()
+	run.afflictions.clear()
+
+
+func _test_merge_popup() -> void:
+	var popup: GDScript = load("res://scripts/ui/merge_popup.gd")
+	var run := _fresh_run()
+	run.you = _you([])
+	var keep := CardInstance.new(card("emberroot"))
+	keep.origin = CardInstance.Origin.NATURE
+	var mech: Array = _class_heroes().filter(func(c: CardData) -> bool: return c.unit.hero_type == UnitData.HeroType.MECH)
+	var other := CardInstance.new(mech[0])
+	other.origin = CardInstance.Origin.MECH
+	other.perks.append(lib.perks[&"toughness"])
+	run.deck.assign([keep, other])
+	run.place_hero(keep, Vector2i(3, 5))
+	run.place_hero(other, Vector2i(4, 5))
+	for levels: Array in [[1, 1], [2, 2], [4, 4], [1, 3]]:
+		keep.level = levels[0]
+		other.level = levels[1]
+		var before: BattleUnit = run.preview_unit(keep)
+		var preview: CardInstance = run.merge_preview(keep, other)
+		var rows := {}
+		for row: Dictionary in popup.stat_changes(keep, other):
+			rows[row["id"]] = row
+		var lost: Array = popup.losses(keep, other)
+		var gained: Array = popup.gains(keep, other)
+		check(rows["heart"]["old"] == str(before.max_hp) and rows["sword"]["old"] == str(before.attack), "old stats are those of the hero panel")
+		check(rows["level"]["new"] == str(preview.level) and rows["slot"]["new"] == str(preview.item_slots()), "level and slots from the preview")
+		var texts := "\n".join(preview.skill_lines())
+		for item: Dictionary in gained:
+			if item["kind"] == "skill":
+				check(texts.contains(item["text"].get_slice("\n", 1)), "a gained skill is in the result: " + item["text"])
+		for item: Dictionary in lost:
+			if item["kind"] == "skill":
+				check(not texts.contains(item["text"].replace("\n", ": ")), "a lost skill is not in the result: " + item["text"])
+		var kinds: Array = lost.map(func(i: Dictionary) -> String: return i["kind"])
+		check(kinds.has("hero") and kinds.has("board"), "the other hero and its place are lost")
+		check(kinds.has("slots") == (preview.item_slots() < keep.item_slots() + other.item_slots()), "team slots at level %s" % [levels])
+		check(gained.any(func(i: Dictionary) -> bool: return i["kind"] == "perk"), "the other's perks come along")
+		check(gained.any(func(i: Dictionary) -> bool: return i["kind"] == "pick") == (preview.level > maxi(levels[0], levels[1])), "a perk pick only with a new level")
+		if levels == [2, 2]:
+			run.merge_heroes(keep, other)
+			run.pending_level_ups.clear()
+			var after: BattleUnit = run.preview_unit(keep)
+			check(rows["heart"]["new"] == str(after.max_hp) and rows["sword"]["new"] == str(after.attack), "the merge gives the promised stats")
+			for id: String in ["crit", "magic", "armor", "resist"]:
+				var stat: String = {"crit": "crit_chance", "magic": "magic_power", "armor": "armor", "resist": "magic_resist"}[id]
+				check(int(signf(after.get(stat) - before.get(stat))) == (rows[id]["better"] if rows.has(id) else 0), "%s gets better or worse as shown" % id)
+			keep.part = null
+			keep.origin = CardInstance.Origin.NATURE
+			keep.perks.clear()
+			run.deck.assign([keep, other])
+			run.place_hero(other, Vector2i(4, 5))
+	run.unplace_hero(other) if run.has_method(&"unplace_hero") else run.board.erase(Vector2i(4, 5))
+	check(not popup.losses(keep, other).any(func(i: Dictionary) -> bool: return i["kind"] == "board"), "a bench hero has no place to lose")
+
+	var nova := CardInstance.new(card("fire_nova"))
+	var spike := CardInstance.new(card("earth_spike"))
+	var edge := CardInstance.new(card("flame_edge"))
+	run.board.clear()
+	run.deck.assign([nova, spike, edge])
+	var gains: Array = popup.gains(nova, spike)
+	check(gains.any(func(i: Dictionary) -> bool: return i["text"].contains("Magma Eruption")) and popup.losses(nova, spike).size() == 2, "two skills become their combo")
+	check(popup.losses(nova, edge).is_empty(), "without a combo both skills stay")
+	run.deck.clear()
+
+	# The popup itself builds, and clicking the other portrait swaps who stays.
+	var a := CardInstance.new(card("emberroot"))
+	a.origin = CardInstance.Origin.NATURE
+	var b := CardInstance.new(mech[0])
+	b.origin = CardInstance.Origin.MECH
+	run.deck.assign([a, b])
+	var view: Control = popup.new().setup(a, b)
+	root.add_child(view)
+	view.call("_keep", b)
+	check(view.get("keep") == b and view.get("other") == a, "the clicked hero stays")
+	view.free()
+	run.deck.clear()
+
+
+func _test_effect_icons() -> void:
+	var icons: GDScript = load("res://scripts/ui/effect_icons.gd")
+	# Every number of the sentence is in the short form too.
+	for hero_card: CardData in _class_heroes():
+		for index in HeroSkill.TEMPLATES.size():
+			var unit := hero_card.unit
+			var short := " ".join(icons.of_hero_skill(unit, index, 2).map(func(p: Dictionary) -> String: return p["text"]))
+			var full := HeroSkill.describe(unit, index, 2, unit.skill_power_at(2)).replace(" for %ds" % HeroSkill.BUFF_SECONDS, "")
+			for found in RegEx.create_from_string("\\d+").search_all(full):
+				check(short.contains(found.get_string()), "%s skill %d: %s | %s" % [unit.id, index, short, full])
+	for combo: SkillComboData in lib.combos.values() if lib.combos is Dictionary else lib.combos:
+		check(icons.of_effects(combo.effects, 1, combo.element_a).size() == combo.effects.size(), "%s in icons" % combo.id)
+	for skill: CardData in lib.cards.values():
+		if skill.kind == CardData.Kind.SKILL:
+			check(not icons.of_skill_card(skill, 1).is_empty(), "%s in icons" % skill.id)
 
 
 func _test_class_heroes() -> void:
@@ -2673,7 +2739,7 @@ func _test_place_screens() -> void:
 	check(_press(shop, "Buy_cards_0") and run.gold == gold - bought.get_shop_price() and run.deck.size() == deck + 1, "buying a card")
 	gold = run.gold
 	check(_press(shop, "BuyRelic_0") and run.gold == gold - lib.rules.relic_price \
-			and run.relics.size() + run.relic_bag.size() == 1, "buying a relic")
+			and run.relics.size() == 1, "buying a relic")
 	await process_frame
 	await process_frame
 	check(shop.find_child("Offer_relics_0", true, false).find_child("Sold", true, false) != null \

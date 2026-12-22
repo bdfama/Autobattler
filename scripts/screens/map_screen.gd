@@ -39,7 +39,7 @@ func _ready() -> void:
 
 
 func _add_header() -> void:
-	var header := UiKit.run_header(self)
+	UiKit.run_header(self, 186)
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
 	tools.add_child(MusicButton.new())
@@ -47,12 +47,6 @@ func _add_header() -> void:
 	give_up.name = "GiveUp"
 	tools.add_child(give_up)
 	tools.position = Vector2(1280 - 16 - 186, 1)
-	# Keeps the header's own content clear of the two buttons.
-	var room := Control.new()
-	room.custom_minimum_size = Vector2(186, 0)
-	room.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_child(room)
 	add_child(tools)
 
 

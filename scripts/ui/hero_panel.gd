@@ -9,6 +9,11 @@ const HYBRID_SIZE := Vector2(1180, 308)
 const SIDE_WIDTH := 4 * 70.0 + 8.0
 const ELEMENTS: Array[CardData.Element] = [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]
 
+const STAT_NAMES := {
+	"heart": "HP", "sword": "Attack", "speed": "Time per attack", "range": "Attack range", "crit": "Crit chance",
+	"magic": "Magic damage", "armor": "Damage resist", "resist": "Magic resist", "mana": "Mana",
+}
+
 ## "Skills" was clicked.
 signal skills_requested(hero: CardInstance)
 
@@ -27,7 +32,7 @@ func _init() -> void:
 
 func show_empty() -> void:
 	_clear()
-	var hint := UiKit.label("Click a hero to see its stats and gear.", 16, UiKit.MUTED)
+	var hint := UiKit.label("Click a hero", 16, UiKit.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(hint)
@@ -237,14 +242,14 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", -3)
 	var rows: Array = [
-		["HP", "%d/%d" % [unit.hp, unit.max_hp]],
-		["Attack", str(unit.attack)],
-		["Speed", "%.1fs" % (float(unit.attack_ticks) / BattleSim.TICKS_PER_SECOND)],
-		["Range", str(unit.attack_range)],
-		["Crit", "%d%%" % unit.crit_chance],
-		["Magic dmg", "+%d%%" % unit.magic_power],
-		["Dmg resist", "%d%%" % unit.armor],
-		["Magic res.", "%d%%" % unit.magic_resist],
+		["heart", "%d/%d" % [unit.hp, unit.max_hp]],
+		["sword", str(unit.attack)],
+		["speed", "%.1fs" % (float(unit.attack_ticks) / BattleSim.TICKS_PER_SECOND)],
+		["range", str(unit.attack_range)],
+		["crit", "%d%%" % unit.crit_chance],
+		["magic", "+%d%%" % unit.magic_power],
+		["armor", "%d%%" % unit.armor],
+		["resist", "%d%%" % unit.magic_resist],
 	]
 	if you:
 		# Without gear you don't attack; with it you reach the whole board.
@@ -255,14 +260,16 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 	for element in ELEMENTS:
 		rows.append([element, "%d%%" % unit.resists.get(element, 0)])
 	if rows.size() % 2 == 1:
-		rows.append(["Mana", "%d/%d" % [unit.mana, unit.max_mana]])
+		rows.append(["mana", "%d/%d" % [unit.mana, unit.max_mana]])
 	# Two stats per line: the first half on the left, the second half on the right.
 	var half := rows.size() / 2
 	for i in half:
 		for entry: Array in [rows[i], rows[i + half]]:
 			if entry[0] is String:
-				var key := UiKit.label(entry[0], 15, UiKit.MUTED)
-				key.custom_minimum_size = Vector2(80, 0)
+				var key := UiKit.icon(entry[0], 16)
+				key.tooltip_text = STAT_NAMES[entry[0]]
+				key.mouse_filter = Control.MOUSE_FILTER_PASS
+				key.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				grid.add_child(key)
 			else:
 				var icon := element_icon(entry[0], 18)
@@ -271,8 +278,9 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 				icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				grid.add_child(icon)
 			var value := UiKit.label(entry[1], 15, UiKit.INK)
-			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			value.custom_minimum_size = Vector2(46, 0)
+			value.custom_minimum_size = Vector2(76, 0)
+			value.tooltip_text = STAT_NAMES.get(entry[0], "")
+			value.mouse_filter = Control.MOUSE_FILTER_PASS
 			if entry[1].begins_with("-"):
 				value.add_theme_color_override("font_color", Color("ff6b6b"))
 			grid.add_child(value)

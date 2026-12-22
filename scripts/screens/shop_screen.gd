@@ -244,7 +244,7 @@ func _plain_button(text: String, on_pressed: Callable) -> Button:
 ## Coin and number, reddish when you can't pay it.
 func _price_button(price: int, suffix: String, on_pressed: Callable) -> Button:
 	var b := _plain_button(str(price) + suffix, on_pressed)
-	b.icon = PlaceChoice.scaled_icon("coin")
+	b.icon = UiKit.icon_texture("coin")
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_constant_override("h_separation", 6)
 	b.add_theme_color_override("font_disabled_color",
@@ -288,7 +288,8 @@ func _buy_relic(index: int) -> void:
 		return
 	if RunState.spend_gold(RunState.rules.relic_price):
 		var relic := _relics[index]
-		_message = UiKit.relic_gain_message(relic, RunState.add_relic(relic))
+		RunState.add_relic(relic)
+		_message = "+ %s" % relic.display_name
 		_sold["relics%d" % index] = true
 		_build()
 
