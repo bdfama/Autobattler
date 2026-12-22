@@ -1,17 +1,18 @@
 class_name FightStatsPanel
 extends PanelContainer
-## What every unit on your side did in a fight, from BattleSim.team_stats(). The damage
-## bar is stacked per damage type, with a legend. Full: damage, taken, healed and kills
-## (reward screen). Compact: name, bar and number (battle screen).
+## The damage monitor in a fight, from BattleSim.team_stats(): name, a bar stacked per damage
+## type and the number, with an icon legend. The bar, colors and icons are shared with
+## VictoryPanel.
 
-const COLUMNS := ["", "Damage", "Taken", "Healed", "Kills"]
-const COLUMN_WIDTHS := [120.0, 0.0, 56.0, 62.0, 44.0]
-const COMPACT_NAME_WIDTH := 92.0
+const NAME_WIDTH := 108.0
 const TYPE_COLORS := {
 	&"physical": Color("aebccd"),
 	&"magic": Color("d465c4"),
-	&"poison": Color("c3d92f"),
+	&"poison": Color("4fc23f"),
 	&"other": Color("7d7d7d"),
+	## Not damage types: the other parts of a source's bar on the victory screen.
+	&"heal": Color("8ff0b0"),
+	&"block": Color("cfe8ef"),
 }
 const ELEMENT_TYPES := {
 	&"fire": CardData.Element.FIRE,
@@ -20,28 +21,40 @@ const ELEMENT_TYPES := {
 	&"shadow": CardData.Element.SHADOW,
 	&"light": CardData.Element.LIGHT,
 }
+const CARD_ICON := "res://art/cards/icon_%s.png"
 
 
-## One bar: a colored segment per damage type, `most` damage fills it.
+## One bar: a colored segment per type, `most` fills it. A light upper edge and a divider keep
+## dark colors (Shadow) visible on the dark background.
 class DamageBar extends Control:
 	var segments: Array[Dictionary] = []
 	var most: int = 1
+	## Share of the bar that is drawn, for the fill animation.
+	var reveal: float = 1.0:
+		set(value):
+			reveal = value
+			queue_redraw()
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
 		var total := 0
 		for segment in segments:
-			var from := roundf(size.x * total / most)
+			var from := roundf(size.x * reveal * total / most)
 			total += int(segment["value"])
-			draw_rect(Rect2(from, 0, roundf(size.x * total / most) - from, size.y), FightStatsPanel.type_color(segment["type"]))
+			var width := roundf(size.x * reveal * total / most) - from
+			if width <= 0.0:
+				continue
+			var color := FightStatsPanel.type_color(segment["type"])
+			draw_rect(Rect2(from, 0, width, size.y), color)
+			draw_rect(Rect2(from, 0, width, 2), color.lightened(0.45))
+			if from > 0.0:
+				draw_rect(Rect2(from, 0, 1, size.y), Color(1, 1, 1, 0.55))
 
 
-var compact: bool = false
-var _font_size: int = 14
 var _grid: GridContainer
 var _legend: HFlowContainer
 var _legend_types: Array = []
-## One entry per unit: {"name", "bar", "damage", "taken", "healing", "kills"} controls.
+## One entry per unit: {"name", "bar", "damage"} controls.
 var _rows: Array[Dictionary] = []
 
 
@@ -49,6 +62,47 @@ static func type_color(type: StringName) -> Color:
 	if ELEMENT_TYPES.has(type):
 		return UiKit.element_color(ELEMENT_TYPES[type])
 	return TYPE_COLORS.get(type, TYPE_COLORS[&"other"])
+
+
+## Sword, wand, element or skull (poison); "heal" and "block" have their own.
+static func type_icon(type: StringName) -> Texture2D:
+	match type:
+		&"physical":
+			return UiKit.icon_texture("sword")
+		&"magic":
+			return UiKit.icon_texture("magic")
+		&"heal", &"block":
+			return UiKit.icon_texture(String(type))
+		&"other":
+			return load(CARD_ICON % "neutral")
+	return load(CARD_ICON % String(type))
+
+
+static func type_name(type: StringName) -> String:
+	return String(type).capitalize()
+
+
+## Icon and color swatch per type; the name is the tooltip.
+static func legend_entry(type: StringName) -> HBoxContainer:
+	var entry := HBoxContainer.new()
+	entry.add_theme_constant_override("separation", 3)
+	entry.tooltip_text = type_name(type)
+	entry.mouse_filter = Control.MOUSE_FILTER_PASS
+	var picture := TextureRect.new()
+	picture.texture = type_icon(type)
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = Vector2(22, 22)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.add_child(picture)
+	var swatch := ColorRect.new()
+	swatch.color = type_color(type)
+	swatch.custom_minimum_size = Vector2(10, 10)
+	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.add_child(swatch)
+	return entry
 
 
 ## The parts of a bar, in BattleSim.DAMAGE_TYPES order: [{"type", "value"}], no empty ones.
@@ -60,39 +114,22 @@ static func segments(by_type: Dictionary) -> Array[Dictionary]:
 	return parts
 
 
-## A height of 0 grows with the rows.
-func setup(width: float, height: float, p_compact: bool = false) -> FightStatsPanel:
-	compact = p_compact
-	_font_size = 12 if compact else 14
-	custom_minimum_size = Vector2(width, height)
-	var style := UiKit.panel_style(Color(UiKit.INSET, 0.92 if compact else 0.97), UiKit.TRIM, 2)
-	style.set_content_margin_all(10 if compact else 12)
+func setup(width: float) -> FightStatsPanel:
+	custom_minimum_size = Vector2(width, 0)
+	var style := UiKit.panel_style(Color(UiKit.INSET, 0.92), UiKit.TRIM, 2)
+	style.set_content_margin_all(10)
 	add_theme_stylebox_override("panel", style)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	add_child(column)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	if height <= 0.0:
-		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED # Grows with its rows.
-	column.add_child(scroll)
 	_grid = GridContainer.new()
-	_grid.columns = 2 if compact else COLUMNS.size()
-	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override("h_separation", 6 if compact else 8)
+	_grid.columns = 2
+	_grid.add_theme_constant_override("h_separation", 6)
 	_grid.add_theme_constant_override("v_separation", 2)
-	scroll.add_child(_grid)
-	if not compact:
-		for i in COLUMNS.size():
-			var heading := _cell(COLUMNS[i], i, UiKit.GOLD)
-			if i == 1:
-				heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			_grid.add_child(heading)
+	column.add_child(_grid)
 	_legend = HFlowContainer.new()
-	_legend.add_theme_constant_override("h_separation", 8)
-	_legend.add_theme_constant_override("v_separation", 0)
+	_legend.add_theme_constant_override("h_separation", 10)
+	_legend.add_theme_constant_override("v_separation", 2)
 	column.add_child(_legend)
 	return self
 
@@ -112,7 +149,7 @@ func show_rows(stats: Array[Dictionary]) -> void:
 		var parts := segments(entry.get("by_type", {}))
 		var tip := "%s\nBlocked %d damage, gave %d block" % [entry["name"], entry["blocked"], entry["shield"]]
 		for part in parts:
-			tip += "\n%s: %d" % [String(part["type"]).capitalize(), part["value"]]
+			tip += "\n%s: %d" % [type_name(part["type"]), part["value"]]
 		var name_label: Label = row["name"]
 		name_label.text = entry["name"]
 		name_label.tooltip_text = tip
@@ -123,9 +160,6 @@ func show_rows(stats: Array[Dictionary]) -> void:
 		bar.segments = parts
 		bar.queue_redraw()
 		(row["damage"] as Label).text = str(entry["damage"])
-		if not compact:
-			for key: String in ["taken", "healing", "kills"]:
-				(row[key] as Label).text = str(entry[key])
 	_show_legend(segments(types).map(func(part: Dictionary) -> StringName: return part["type"]))
 
 
@@ -137,21 +171,13 @@ func _show_legend(types: Array) -> void:
 	for child in _legend.get_children():
 		child.queue_free()
 	for type: StringName in types:
-		var entry := HBoxContainer.new()
-		entry.add_theme_constant_override("separation", 3)
-		var swatch := ColorRect.new()
-		swatch.color = type_color(type)
-		swatch.custom_minimum_size = Vector2(9, 9)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		entry.add_child(swatch)
-		entry.add_child(UiKit.label(String(type).capitalize(), 11, UiKit.MUTED))
-		_legend.add_child(entry)
+		_legend.add_child(legend_entry(type))
 
 
 func _add_row() -> Dictionary:
-	var row := {"name": _cell("", 0)}
-	var name_label: Label = row["name"]
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var name_label := UiKit.label("", 12, UiKit.INK)
+	name_label.custom_minimum_size.x = NAME_WIDTH
+	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	var bar := DamageBar.new()
@@ -166,21 +192,6 @@ func _add_row() -> Dictionary:
 	damage.offset_left = 4
 	damage.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(damage)
-	row["bar"] = bar
-	row["damage"] = damage
 	_grid.add_child(name_label)
 	_grid.add_child(bar)
-	if not compact:
-		row.merge({"taken": _cell("", 2), "healing": _cell("", 3), "kills": _cell("", 4)})
-		for key: String in ["taken", "healing", "kills"]:
-			_grid.add_child(row[key])
-	return row
-
-
-func _cell(text: String, column: int, color: Color = UiKit.INK) -> Label:
-	var label := UiKit.label(text, _font_size, color)
-	var width: float = COMPACT_NAME_WIDTH if compact and column == 0 else COLUMN_WIDTHS[column]
-	label.custom_minimum_size.x = width
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.clip_text = width > 0.0
-	return label
+	return {"name": name_label, "bar": bar, "damage": damage}
