@@ -117,10 +117,11 @@ func _build() -> void:
 	_add_texture(_texture("art_bg_%s.png" % element), _slice("art", s))
 	var art_texture := _art_texture()
 	if art_texture != null:
-		# Castable cards' own pictures fill the whole window, cropped evenly.
+		# Castable cards' own pictures fill the whole window. They are larger than it, so smooth scaling.
 		var cover := card_data.is_castable() and card_data.art != null
 		_add_texture(art_texture, _slice("art", s),
-			TextureRect.STRETCH_KEEP_ASPECT_COVERED if cover else TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+			TextureRect.STRETCH_KEEP_ASPECT_COVERED if cover else TextureRect.STRETCH_KEEP_ASPECT_CENTERED,
+			CanvasItem.TEXTURE_FILTER_LINEAR if cover else CanvasItem.TEXTURE_FILTER_NEAREST)
 	else:
 		var initials := _label(_initials(card_data.display_name), int(14 * s), UiKit.INK)
 		_place(initials, _slice("art", s), HORIZONTAL_ALIGNMENT_CENTER)
@@ -316,12 +317,13 @@ func _slice(slice_name: String, s: float) -> Rect2:
 
 
 func _add_texture(texture: Texture2D, rect: Rect2,
-		stretch: TextureRect.StretchMode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED) -> void:
+		stretch: TextureRect.StretchMode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED,
+		filter: CanvasItem.TextureFilter = CanvasItem.TEXTURE_FILTER_NEAREST) -> void:
 	if texture == null:
 		return
 	var tex := TextureRect.new()
 	tex.texture = texture
-	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tex.texture_filter = filter
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tex.stretch_mode = stretch
 	tex.position = rect.position
