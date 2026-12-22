@@ -24,4 +24,5 @@ display_name = "Tidal Wave"
 element = 1
 rarity = 1
 cost = 2
+aim_radius = 2.2
 effects = Array[ExtResource("1_k64yx")]([SubResource("Resource_uoigj"), SubResource("Resource_h11ng")])

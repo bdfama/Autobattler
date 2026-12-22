@@ -8,10 +8,12 @@
 script = ExtResource("2_te2fm")
 amount = 27
 per_level = 9
+target = 2
 
 [resource]
 script = ExtResource("3_pr63u")
 id = &"fireball"
 display_name = "Fireball"
 element = 3
+aim_radius = 1.2
 effects = Array[ExtResource("1_hv0mc")]([SubResource("Resource_8lb2b")])

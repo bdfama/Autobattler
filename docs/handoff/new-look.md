@@ -15,17 +15,14 @@ Goal (approved by Davy on 2026-12-22, mockups were made with PixelLab art):
 - Font: Jersey 10 (text, 20 px steps) and Jersey 15 (titles), from Google Fonts, license OFL (add OFL.txt).
 - One shared Godot Theme instead of styles per control, used on every screen.
 
-## 3. Aimed spells (not started)
-- Geometry: `BoardView.point_to_cell()` and `cell_center()`; a radius in cells is an ellipse twice as wide as high.
-- `BattleSim.play_spell()` has no target cell yet. Spells keep the energy and use rules they have.
-- Drag a card from the hand to the field: a radius circle follows the pointer, release to cast there. Right click or
-  Esc cancels. Davy: "lijkt goed op het voorbeeld, inderdaad met een radius".
-- Open: which spells keep hitting everything, the radius per spell, and damage after that change (measure win rates).
+## 3. Aimed spells: BUILT (details in `scripts/ui/CLAUDE.md` and `scripts/battle/CLAUDE.md`)
+- `CardData.aim_radius` per spell: life drain 0.8, fireball and mending light 1.2, judgement and poison cloud 2.0,
+  inferno, tidal wave, healing potion and war cry 2.2. No spell hits the whole field any more; fireball became an area spell.
+- Whole simulated runs (100 per build, bot aims at the biggest group) stayed within noise, so damage is unchanged.
 
 ## 4. Damage monitor with a color per damage type: BUILT
 - Asked by Davy. `team_stats()` rows have `by_type`; the bar of each unit is stacked in those colors, with a legend.
 
 ## Still open
-- Units that stand close together overlap each other's bars and status text.
 - Heroes: Davy wants no new PixelLab heroes for now. Mosswarden is in the game; the rest use placeholders.
 - PixelLab scripts and mockups are in the project files folder `pixellab_trial/`.

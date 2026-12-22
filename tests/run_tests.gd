@@ -32,12 +32,15 @@ func _initialize() -> void:
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
 	_test_no_heroes_hits_player()
+	_test_nothing_left_to_do()
+	await _test_screen_skips_lost_fight()
 	_test_energy_regen()
 	_test_spells_and_relics()
 	_test_combat_stats()
 	_test_deterministic()
 	_test_fight_stats()
 	_test_board_geometry()
+	_test_aim_geometry()
 	_test_damage_bar()
 	_test_unit_sprite()
 	_test_hit_count_passives()
@@ -63,6 +66,7 @@ func _initialize() -> void:
 	await _test_relic_swap_in_preparation()
 	_test_class_heroes()
 	_test_light_root_shock()
+	_test_aimed_spells()
 	_test_music()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
@@ -523,10 +527,10 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 27 damage.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 36 damage.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 27 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 36 damage to enemies in the circle.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "Passive: +8 attack", "passive skill Lv2 text")
-	check(card("healing_potion").build_description(1).contains("all heroes"), "potion mentions heroes")
+	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
 
 
 func _test_damage_block_thorns() -> void:
@@ -576,6 +580,68 @@ func _test_no_heroes_hits_player() -> void:
 	check(sim.commander.hp < 50, "enemies hit the player when there are no heroes")
 
 
+func _test_nothing_left_to_do() -> void:
+	var curse: Array[CardInstance] = [CardInstance.new(card("dread"))]
+	var spell: Array[CardInstance] = [CardInstance.new(card("dread")), CardInstance.new(card("healing_potion"))]
+	var sim := _sim([], "goblins")
+	sim.start()
+	check(sim.nothing_left_to_do([]) and sim.nothing_left_to_do(curse), "no heroes and no castable cards: nothing left to do")
+	check(not sim.nothing_left_to_do(spell), "a castable card is still something to do")
+	var team := _sim([_hero("ember_knight", Vector2i(3, 5))], "goblins")
+	team.start()
+	check(not team.nothing_left_to_do([]), "a living hero keeps the fight going")
+	var you := CardInstance.new(card("dread"))
+	you.items.append(CardInstance.new(card("fire_attack")))
+	var geared := _solo(you)
+	geared.start()
+	check(not geared.nothing_left_to_do([]), "You with gear keep fighting")
+
+	# Skipping gives exactly the result of watching, also when burning enemies still die.
+	for burn: int in [0, 500]:
+		var watched := _sim([], "goblins", 4)
+		var skipped := _sim([], "goblins", 4)
+		for each: BattleSim in [watched, skipped]:
+			each.start()
+			if burn > 0:
+				for enemy in each.living(BattleSim.Team.ENEMY):
+					each.add_status(enemy, BattleUnit.Status.BURN, burn)
+				each.take_events()
+		while not watched.finished:
+			watched.step()
+		var events := skipped.skip_to_end()
+		check(skipped.finished and skipped.winner == ("player" if burn > 0 else "enemies"), "skipping ends the fight with the right winner")
+		check(skipped.winner == watched.winner and skipped.tick == watched.tick and skipped.commander.hp == watched.commander.hp,
+			"skipping matches watching the fight")
+		check(events[-1]["type"] == "battle_end", "the end of the fight is the last event")
+
+	var drawing := _sim([], "goblins")
+	drawing.start()
+	drawing.request_draw(1)
+	drawing.skip_to_end()
+	check(not drawing.finished, "a drawn card pauses the skipping")
+
+
+func _test_screen_skips_lost_fight() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.FIGHT:
+			run.current_node = id
+			break
+	run.board.clear()
+	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	screen.hand.assign([CardInstance.new(card("healing_potion"))])
+	screen._start_fight()
+	screen._process(0.1)
+	check(screen.phase == screen.Phase.FIGHT, "the fight goes on while a card can be cast")
+	screen.hand.clear()
+	screen._process(0.1)
+	check(screen.phase == screen.Phase.DONE and screen.sim.winner == "enemies", "the fight ends at once when nothing can be done")
+	screen.free()
+
+
 func _clear_defenses(unit: BattleUnit) -> void:
 	unit.armor = 0
 	unit.magic_resist = 0
@@ -618,14 +684,17 @@ func _test_spells_and_relics() -> void:
 	var fireball := CardInstance.new(card("fireball"))
 	for u in sim.units:
 		_clear_defenses(u)
-	sim.play_spell(fireball)
-	check(slime.hp == slime.max_hp - 27 or sim.units[1].hp == sim.units[1].max_hp - 27, "fireball hits a slime for 27")
+	sim.play_spell(fireball, null, Vector2(slime.cell))
+	check(slime.hp == slime.max_hp - 27, "fireball hits a slime for 27")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
 	for u in fire_sim.units:
 		_clear_defenses(u)
-	fire_sim.play_spell(fireball)
+	for i in range(1, fire_sim.units.size()):
+		fire_sim.units[i].cell = Vector2i(i - 1, 0)
+	fire_sim.units[0].cell = Vector2i(3, 4)
+	fire_sim.play_spell(fireball, null, Vector2(3, 4))
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
@@ -768,6 +837,30 @@ func _test_unit_sprite() -> void:
 	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a hybrid hero shows the hybrid art")
 	check(not sprite.has_sheet(&"cast"), "no sheet of the normal look on a hybrid")
 	token.free()
+
+
+func _test_aim_geometry() -> void:
+	var view: GDScript = load("res://scripts/ui/board_view.gd")
+	for y in BattleSim.BOARD_HEIGHT:
+		for x in BattleSim.BOARD_WIDTH:
+			var center: Vector2 = view.cell_center(Vector2i(x, y))
+			check(view.aim_to_point(Vector2(x, y)) == center and view.point_to_aim(center).is_equal_approx(Vector2(x, y)),
+				"aim %d,%d is the cell center" % [x, y])
+	var aim := Vector2(2.3, 6.75)
+	check(view.point_to_aim(view.aim_to_point(aim)).is_equal_approx(aim), "aim and point are inverses")
+	var circle: GDScript = load("res://scripts/ui/aim_circle.gd")
+	var axes: Vector2 = circle.half_axes(2.0)
+	check(axes.distance_to(Vector2(169.71, 84.85)) < 0.1, "circle half axes: %s" % axes)
+	# The ellipse's rim is exactly `radius` cells from the aim.
+	for i in 8:
+		var t := TAU * i / 8
+		var rim: Vector2 = view.aim_to_point(aim) + Vector2(cos(t), sin(t)) * axes
+		check(absf(view.point_to_aim(rim).distance_to(aim) - 2.0) < 0.001, "rim point %d is 2 cells out" % i)
+	var rects: Array[Rect2] = [Rect2(0, 100, 50, 12), Rect2(30, 90, 50, 30), Rect2(200, 100, 50, 12)]
+	var lifts: PackedFloat32Array = view.stack_huds(rects)
+	check(lifts[0] == 0.0 and lifts[2] == 0.0 and lifts[1] > 0.0 and lifts[1] <= view.MAX_HUD_LIFT
+		and not rects[0].intersects(Rect2(rects[1].position - Vector2(0, lifts[1]), rects[1].size)),
+		"overlapping bars move up, others stay: %s" % [lifts])
 
 
 func _test_damage_bar() -> void:
@@ -1711,6 +1804,71 @@ func _class_heroes() -> Array[CardData]:
 		if entry.kind == CardData.Kind.HERO and entry.unit.hero_class != null:
 			heroes.append(entry)
 	return heroes
+
+
+func _test_aimed_spells() -> void:
+	var fireball := CardInstance.new(card("fireball"))
+	var potion := CardInstance.new(card("healing_potion"))
+	check(fireball.data.is_aimed() and fireball.data.aims_at_enemies() and not potion.data.aims_at_enemies(), "aimed sides")
+	check(not card("barrier").is_aimed() and card("barrier").needs_target(), "player cards stay unaimed")
+	var sim := _sim([], "imps")
+	sim.start()
+	check(sim.units.size() >= 3, "three enemies to aim at")
+	var cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(4, 2), Vector2i(5, 2)]
+	for i in range(3, sim.units.size()):
+		sim.units[i].hp = 0
+	for i in 3:
+		_clear_defenses(sim.units[i])
+		sim.units[i].cell = cells[i]
+	var best := sim.best_aim(fireball)
+	var picked := sim.aim_targets(fireball, best)
+	check(picked.size() == 2 and picked.has(sim.units[1]) and picked.has(sim.units[2]), "best_aim picks the group: %s" % best)
+	check(sim.aim_targets(fireball, Vector2(2.8, 2)).has(sim.units[1]), "the edge of the radius hits")
+	check(not sim.aim_targets(fireball, Vector2(2.7, 2)).has(sim.units[1]), "past the radius misses")
+	sim.play_spell(fireball, null, Vector2(2, 9))
+	check(sim.units.slice(0, 3).all(func(u: BattleUnit) -> bool: return u.hp == u.max_hp), "an empty circle does nothing")
+	sim.take_events()
+	sim.play_spell(fireball)
+	var event: Dictionary = _events_of(sim.take_events(), "spell")[0]
+	check(event["aim"] == best and event["radius"] == fireball.data.aim_radius and sim.command_log[-1]["aim"] == best, "no aim means best_aim")
+	check(sim.units[0].hp == sim.units[0].max_hp and sim.units[1].hp < sim.units[1].max_hp
+		and sim.units[2].hp < sim.units[2].max_hp, "inside is hit, outside is not")
+
+	var heal := _sim([_hero("ember_knight", Vector2i(0, 5)), _hero("thorn_archer", Vector2i(6, 9))], "slimes")
+	heal.start()
+	var near := heal.living(BattleSim.Team.PLAYER)[0]
+	var far := heal.living(BattleSim.Team.PLAYER)[1]
+	near.hp = near.max_hp - 1
+	far.hp = 1
+	check(heal.best_aim(potion).distance_to(Vector2(far.cell)) <= potion.data.aim_radius, "best_aim heals the most hurt")
+	near.hp = 10
+	heal.play_spell(potion, null, Vector2(near.cell))
+	check(near.hp > 10 and far.hp == 1, "a heal only reaches its circle")
+	var before := near.hp
+	heal.play_spell(CardInstance.new(card("mending_light")), null, Vector2(3, 0))
+	check(near.hp == before and far.hp == 1 and heal.commander.hp == heal.commander.max_hp, "an empty heal circle does nothing")
+
+	var solo := _solo(_you([]))
+	solo.commander.hp = 10
+	check(solo.aim_targets(potion, Vector2.ZERO) == [solo.commander], "a solo player is in every ally circle")
+	solo.play_spell(potion, null, Vector2.ZERO)
+	check(solo.commander.hp > 10, "solo ally card heals You")
+
+	var fight := func() -> String:
+		var run := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(2, 9))], "imps", 42)
+		run.start()
+		while not run.finished:
+			run.step()
+			if run.tick == 30:
+				run.play_spell(CardInstance.new(card("fireball")), null, Vector2(3, 3))
+			elif run.tick == 60:
+				run.play_spell(CardInstance.new(card("inferno")))
+		return str([run.tick, run.commander.hp, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.command_log])
+	check(fight.call() == fight.call(), "same seed and aims give the same fight")
+
+	check(card("mending_light").build_description(1).contains("to the weakest hero in the circle"), "weakest text")
+	var drain := card("life_drain").build_description(1)
+	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to your weakest hero"), "drain text: " + drain)
 
 
 func _test_light_root_shock() -> void:

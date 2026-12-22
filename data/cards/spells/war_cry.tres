@@ -14,4 +14,5 @@ target = 4
 script = ExtResource("3_2j3vk")
 id = &"war_cry"
 display_name = "War Cry"
+aim_radius = 2.2
 effects = Array[ExtResource("1_hpdi5")]([SubResource("Resource_qcsg1")])
