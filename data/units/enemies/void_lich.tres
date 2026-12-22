@@ -45,6 +45,7 @@ id = &"void_lich"
 display_name = "Void Lich"
 element = 4
 art = ExtResource("9_art")
+board_scale = 1.5
 unit_class = 3
 preferred_zone = 2
 max_hp = 420

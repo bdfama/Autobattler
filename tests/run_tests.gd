@@ -44,6 +44,7 @@ func _initialize() -> void:
 	_test_damage_bar()
 	_test_unit_sprite()
 	_test_enemy_art()
+	_test_boss_size()
 	_test_ui_style()
 	_test_rules_text()
 	_test_hit_count_passives()
@@ -920,6 +921,26 @@ func _test_enemy_art() -> void:
 		token.setup(unit.display_name, unit.element, unit.art, 1, true)
 		check(token.facing == "south-west" and token.has_attack_sheet(), "%s faces the heroes and can attack" % id)
 		token.free()
+
+
+## Every enemy that leads a boss fight is larger on the board, feet still on its cell.
+func _test_boss_size() -> void:
+	for file in ResourceLoader.list_directory("res://data/encounters"):
+		var encounter: EncounterData = load("res://data/encounters/" + file)
+		if encounter.kind != EncounterData.Kind.BOSS:
+			continue
+		var boss: UnitData = encounter.enemies[0].unit
+		check(boss.board_scale > 1.0, "%s is larger than other units" % boss.id)
+		var tokens: Array[Control] = []
+		for size: float in [1.0, boss.board_scale]:
+			var token: Control = load("res://scripts/ui/unit_token.gd").new()
+			token.body_scale = size
+			token.setup(boss.display_name, boss.element, boss.art, 1, true)
+			tokens.append(token)
+		check(tokens[1].size.is_equal_approx(tokens[0].size * boss.board_scale), "%s body grows with its scale" % boss.id)
+		check(tokens[1].foot() == Vector2(tokens[1].size.x / 2.0, tokens[1].size.y), "%s stands on its feet" % boss.id)
+		for token in tokens:
+			token.free()
 
 
 func _test_aim_geometry() -> void:

@@ -24,6 +24,7 @@ id = &"elder_treant"
 display_name = "Elder Treant"
 element = 2
 art = ExtResource("9_art")
+board_scale = 1.5
 unit_class = 1
 max_hp = 460
 attack = 9

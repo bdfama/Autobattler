@@ -37,6 +37,8 @@ var unit_id: String = ""
 var cell: Vector2i = Vector2i(-1, -1)
 var board: BoardView
 var draggable: bool = false
+## Size of the body and its shadow compared to other units (UnitData.board_scale). Set before setup().
+var body_scale: float = 1.0
 ## Direction the unit looks, one of UnitSprite.DIRECTIONS.
 var facing: String = "north-east"
 var _sprite: UnitSprite
@@ -88,7 +90,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 		tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var factor := _sprite_scale(art)
+		var factor := _sprite_scale(art) * body_scale
 		tex.size = art.get_size() * factor
 		tex.position = _place_body(_used_rect(art), factor)
 		_body = tex
@@ -128,7 +130,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 ## stay put when the unit turns.
 func _place_sprite() -> void:
 	var texture := _sprite.default_picture()
-	_sprite.factor = _sprite_scale(texture)
+	_sprite.factor = _sprite_scale(texture) * body_scale
 	_sprite.position = _place_body(_used_rect(texture), _sprite.factor)
 
 
@@ -256,7 +258,7 @@ static func _outlined(text: String, font_size: int, color: Color) -> Label:
 
 
 func _draw() -> void:
-	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42))
+	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42) * body_scale)
 	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.18))
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))
 	if has_free_slot():
@@ -325,7 +327,7 @@ func set_animation(frames: SpriteFrames) -> void:
 		return
 	_body.visible = false
 	var first := frames.get_frame_texture(&"idle", 0)
-	var factor := _sprite_scale(first)
+	var factor := _sprite_scale(first) * body_scale
 	_anim = AnimatedSprite2D.new()
 	_anim.sprite_frames = frames
 	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
