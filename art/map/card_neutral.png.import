@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mkxmmq1cfacp"
-path="res://.godot/imported/stop_water_boss.png-7f8d9c455175a16edc77681da6c0dd2a.ctex"
+uid="uid://xwv41s44xlx2"
+path="res://.godot/imported/card_neutral.png-afa7de4e1f4a168afb25bd0c88a59794.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/map/stop_water_boss.png"
-dest_files=["res://.godot/imported/stop_water_boss.png-7f8d9c455175a16edc77681da6c0dd2a.ctex"]
+source_file="res://art/map/card_neutral.png"
+dest_files=["res://.godot/imported/card_neutral.png-afa7de4e1f4a168afb25bd0c88a59794.ctex"]
 
 [params]
 

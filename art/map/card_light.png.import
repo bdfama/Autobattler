@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://brg36bhhus44e"
-path="res://.godot/imported/stop_nature_boss.png-ceb986a599eb95da5fca7a346e408a37.ctex"
+uid="uid://kmjbjgv6am7e"
+path="res://.godot/imported/card_light.png-005f9c13b3617745d6f6e33e1753567b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/map/stop_nature_boss.png"
-dest_files=["res://.godot/imported/stop_nature_boss.png-ceb986a599eb95da5fca7a346e408a37.ctex"]
+source_file="res://art/map/card_light.png"
+dest_files=["res://.godot/imported/card_light.png-005f9c13b3617745d6f6e33e1753567b.ctex"]
 
 [params]
 
