@@ -159,7 +159,7 @@ extends Resource
 ## Of the other offers, the part that is a combat card (spell or player card); the rest is gear.
 @export var spell_offer_share: float = 0.46
 ## Part of combat card offers that levels one you have, when there is one.
-@export var known_spell_share: float = 0.25
+@export var known_spell_share: float = 0.5
 ## Chance per rarity tier of an offered combat card. Common and Uncommon are one tier.
 @export var card_rarity_weights: Dictionary = {
 	CardData.Rarity.COMMON: 45,
