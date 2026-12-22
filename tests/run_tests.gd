@@ -874,10 +874,31 @@ func _test_unit_sprite() -> void:
 	token.play_cast(Vector2i(-1, -1), 2.0)
 	token.play_attack(from + Vector2i(1, 1), 1.0)
 	check(sprite.animation == &"cast" and token.facing == "east", "an attack does not cut off a cast")
+	sprite.advance(1.0)
+	token.play_walk(from + Vector2i(1, 1), 1.0)
+	sprite.advance(UnitSprite.WALK_FRAME_TIME * 10.5)
+	check(sprite.animation == &"walk" and _walk_cell(sprite) == Vector2(2, 0), "the walk loops past 8 frames")
+	token.play_walk(from + Vector2i(1, -1), 1.0)
+	check(_walk_cell(sprite) == Vector2(2, 2), "turning and walking on keep the frame")
+	token.play_attack(Vector2i(-1, -1), 1.0)
+	check(sprite.animation == &"attack", "an attack interrupts the walk")
+	sprite.advance(1.0)
+	check(sprite.animation == &"", "the walk has ended after the attack")
+	token.play_walk(Vector2i(-1, -1), 1.0)
+	token.stop_walk()
+	check(sprite.animation == &"" and sprite.shown_texture() == load(dir + "east.png"), "stopping returns to the picture")
 	token.set_origin(CardInstance.Origin.HYBRID)
+	token.play_walk(Vector2i(-1, -1), 1.0)
+	check(sprite.animation == &"", "without a walk sheet nothing changes")
 	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a hybrid hero shows the hybrid art")
 	check(not sprite.has_sheet(&"cast"), "no sheet of the normal look on a hybrid")
 	token.free()
+
+
+## Column and row of the sheet cell on screen.
+func _walk_cell(sprite: UnitSprite) -> Vector2:
+	var atlas: AtlasTexture = sprite.shown_texture()
+	return atlas.region.position / atlas.region.size
 
 
 ## Every enemy has art with all directions, sheets of the right shape and face the heroes.

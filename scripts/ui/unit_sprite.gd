@@ -1,8 +1,8 @@
 class_name UnitSprite
 extends Control
 ## The body picture of a unit with art in art/units/<name>/: one picture per direction
-## (<direction>.png) and optional attack.png / cast.png sheets (a row per direction in the
-## order of DIRECTIONS, FRAMES columns, cells centered on the picture). The same set in
+## (<direction>.png) and optional attack.png / cast.png / walk.png sheets (a row per direction in
+## the order of DIRECTIONS, FRAMES columns, cells centered on the picture). The same set in
 ## hybrid/ is the merged look. Any file may be missing.
 ## The control covers the direction picture; animation cells stick out evenly around it.
 
@@ -13,6 +13,7 @@ const FRAMES := 8
 const WIND_UP_FRAMES := 4
 const WIND_UP_TIME := 0.03
 const FRAME_TIME := 0.05
+const WALK_FRAME_TIME := 0.07
 const HYBRID_DIR := "hybrid"
 
 var direction: String = "south"
@@ -21,7 +22,7 @@ var factor: float = 2.0:
 	set(value):
 		factor = value
 		_refresh()
-## The running animation (&"attack" or &"cast"), or empty.
+## The running animation (&"attack", &"cast" or the looping &"walk"), or empty.
 var animation: StringName = &""
 var _art: Texture2D
 var _base_dir: String
@@ -32,6 +33,8 @@ var _sheet: Texture2D
 var _frame: int = 0
 var _time: float = 0.0
 var _speed: float = 1.0
+## Walk again when the attack or cast is over.
+var _walk_next: bool = false
 
 
 ## The direction on screen from one board cell to another. The iso board squashes the
@@ -81,6 +84,7 @@ func setup(art: Texture2D, default_direction: String) -> UnitSprite:
 func set_hybrid(on: bool) -> void:
 	var hybrid := _base_dir.path_join(HYBRID_DIR)
 	_dir = hybrid if on and _has_pictures(hybrid) else _base_dir
+	_walk_next = false
 	_stop()
 
 
@@ -112,12 +116,28 @@ func face(new_direction: String) -> void:
 func play(anim: StringName, speed: float = 1.0) -> void:
 	if not has_sheet(anim) or (anim == &"attack" and animation == &"cast"):
 		return
-	_sheet = load(_dir.path_join("%s.png" % anim))
-	animation = anim
+	_walk_next = false
 	_speed = maxf(speed, 0.01)
-	_frame = 0
-	_time = 0.0
-	_refresh()
+	_begin(anim)
+
+
+## Loops the walk sheet. Walking on keeps the frame count; during an attack or cast the walk
+## starts when that is over.
+func start_walk(speed: float = 1.0) -> void:
+	if not has_sheet(&"walk"):
+		return
+	if animation == &"attack" or animation == &"cast":
+		_walk_next = true
+		return
+	_speed = maxf(speed, 0.01)
+	if animation != &"walk":
+		_begin(&"walk")
+
+
+func stop_walk() -> void:
+	_walk_next = false
+	if animation == &"walk":
+		_stop()
 
 
 func advance(delta: float) -> void:
@@ -128,7 +148,13 @@ func advance(delta: float) -> void:
 		_time -= _frame_time()
 		_frame += 1
 		if _frame >= FRAMES:
+			if animation == &"walk":
+				_frame = 0
+				continue
 			_stop()
+			if _walk_next:
+				_walk_next = false
+				start_walk(_speed)
 			return
 	_refresh()
 
@@ -138,7 +164,17 @@ func _process(delta: float) -> void:
 
 
 func _frame_time() -> float:
+	if animation == &"walk":
+		return WALK_FRAME_TIME / _speed
 	return (WIND_UP_TIME if _frame < WIND_UP_FRAMES else FRAME_TIME) / _speed
+
+
+func _begin(anim: StringName) -> void:
+	_sheet = load(_dir.path_join("%s.png" % anim))
+	animation = anim
+	_frame = 0
+	_time = 0.0
+	_refresh()
 
 
 func _stop() -> void:
