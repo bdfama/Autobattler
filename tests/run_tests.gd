@@ -681,6 +681,11 @@ func _test_fight_stats() -> void:
 		for i in rows.size():
 			total += rows[i]["damage"]
 			kills += rows[i]["kills"]
+			var typed := 0
+			for type: StringName in rows[i]["by_type"]:
+				check(BattleSim.DAMAGE_TYPES.has(type), "%s: known damage type %s" % [id, type])
+				typed += rows[i]["by_type"][type]
+			check(typed == rows[i]["damage"], "%s: damage per type adds up" % id)
 			check(i == 0 or rows[i - 1]["damage"] >= rows[i]["damage"], "%s: stats sorted by damage" % id)
 		var dead := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and not u.is_alive()).size()
 		check(total == lost and total > 0, "%s: damage stats %d match enemy losses %d" % [id, total, lost])
@@ -693,6 +698,7 @@ func _test_fight_stats() -> void:
 	slime.hp = 2
 	sim.play_spell(CardInstance.new(card("fireball")))
 	check(sim.commander.stats["damage"] > 0, "spell damage goes to You")
+	check(sim.commander.stats["by_type"].get(&"fire", 0) == sim.commander.stats["damage"], "Fireball counts as fire damage")
 	var burner := sim.units[0]
 	var other := sim.units[2]
 	other.hp = 3
