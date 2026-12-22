@@ -56,7 +56,7 @@ func _initialize() -> void:
 	_test_every_encounter_ends()
 	_test_board_layouts()
 	_test_floor_spots()
-	_test_boss_spots()
+	_test_boss_tiles()
 	_test_element_wheel()
 	_test_reactions()
 	_test_you_fights()
@@ -3013,7 +3013,7 @@ func _test_board_layouts() -> void:
 		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2}[String(layout.island).get_slice("_", 0)],
 			"%s: number of debuff spots" % layout_id)
 		for cell: Vector2i in layout.spots:
-			check(cell.y < BattleSim.PLAYER_FIRST_ROW and not BoardLayout.is_buff(layout.spots[cell]), "%s: only debuffs, on the enemy half" % layout_id)
+			check(cell.y < BattleSim.PLAYER_FIRST_ROW, "%s: only debuffs, on the enemy half" % layout_id)
 			check(layout.has_cell(cell), "%s: spot %s is on the floor" % [layout_id, cell])
 		for e: EncounterData in lib.encounters.values():
 			for s in e.enemies:
@@ -3082,36 +3082,13 @@ func _test_floor_spots() -> void:
 	check(str(log_a) == str(log_b) and a.rng.state == b.rng.state, "a plain layout changes nothing")
 
 	var layout := BoardLayout.plain()
-	layout.spots = {Vector2i(0, 9): BoardLayout.Spot.MIGHT, Vector2i(1, 9): BoardLayout.Spot.GUARD,
-		Vector2i(2, 9): BoardLayout.Spot.SPRING, Vector2i(3, 9): BoardLayout.Spot.MIRE,
-		Vector2i(4, 9): BoardLayout.Spot.EMBER}
+	layout.spots = {Vector2i(3, 9): BoardLayout.Spot.MIRE, Vector2i(4, 9): BoardLayout.Spot.EMBER}
 	var sim := _layout_sim(layout, [_hero("ember_knight", Vector2i(6, 9))], "slimes")
 	sim.start()
 	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
-	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
-	hero.crit_chance = 0
-	var hit := func(source: BattleUnit, target: BattleUnit) -> int:
-		target.max_hp = 1000
-		target.hp = 1000
-		target.block = 0
-		sim.deal_damage(source, target, 100)
-		return 1000 - target.hp
-	var dealt: int = hit.call(hero, foe)
-	sim.place_unit(hero, Vector2i(0, 9))
-	check(absi(hit.call(hero, foe) - roundi(dealt * 1.25)) <= 1, "Might: more damage dealt")
-	sim.place_unit(hero, Vector2i(6, 9))
-	var taken: int = hit.call(foe, hero)
-	sim.take_events()
-	sim.place_unit(hero, Vector2i(1, 9))
-	check(sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "spot" and e["on"] and e["spot"] == BoardLayout.Spot.GUARD),
-		"stepping on a spot is reported")
-	check(absi(hit.call(foe, hero) - roundi(taken * 0.75)) <= 1, "Guard: less damage taken")
-	sim.place_unit(hero, Vector2i(2, 9))
-	check(sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "spot" and not e["on"]), "stepping off is reported")
 	hero.max_hp = 1000
-	hero.hp = 500
-	sim._tick_spot(hero)
-	check(hero.hp == 520, "Spring heals 2% per second")
+	hero.hp = 520
+	sim.take_events()
 	sim.place_unit(hero, Vector2i(4, 9))
 	sim._tick_spot(hero)
 	check(hero.hp == 500, "Ember burns 2% per second")
@@ -3119,33 +3096,49 @@ func _test_floor_spots() -> void:
 	sim._tick_spot(hero)
 	check(not hero.is_alive(), "Ember can kill")
 	hero.hp = 500
+	sim.take_events()
 	sim.place_unit(hero, Vector2i(6, 9))
+	check(sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "spot" and not e["on"]), "stepping off is reported")
 	var interval := sim._attack_interval(hero)
 	sim.place_unit(hero, Vector2i(3, 9))
 	check(sim._attack_interval(hero) == roundi(interval * 1.25), "Mire: slower attacks")
 	check(sim.spot_of(sim.commander) == -1, "You stand on no spot")
 	var enemy: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
-	enemy.cell = Vector2i(0, 9)
-	check(sim.spot_of(enemy) == -1, "a buff spot does nothing for an enemy")
 	enemy.cell = Vector2i(4, 9)
 	check(sim.spot_of(enemy) == BoardLayout.Spot.EMBER, "a debuff spot works on enemies too")
+
+
+func _test_boss_tiles() -> void:
+	var counts := {}
+	for tile: BuffTileData in lib.buff_tiles.values():
+		counts[[tile.zone, tile.tier]] = counts.get([tile.zone, tile.tier], 0) + 1
+		check(tile.icon != null and not tile.describe().contains("{"), "%s: icon and numbers in the text" % tile.id)
+		check(tile.rule != &"" or not tile.mods.is_empty(), "%s does something" % tile.id)
+		for stat: String in tile.mods:
+			check(tile.values.has(tile.mods[stat]), "%s: value of %s" % [tile.id, stat])
+	check(lib.buff_tiles.size() == 61 and counts.size() == 9, "61 tiles over three zones and tiers")
 	for layout_id: StringName in BoardLayout.LAYOUTS:
-		for cell in BoardLayout.BUFF_CELLS:
-			check(BoardLayout.of(layout_id).has_cell(cell) and BattleSim.is_player_cell(cell), "%s: buff cell %s is on your side" % [layout_id, cell])
+		for zone: UnitData.Zone in BoardLayout.TILE_CELLS:
+			for cell: Vector2i in BoardLayout.TILE_CELLS[zone]:
+				check(BoardLayout.of(layout_id).has_cell(cell) and BattleSim.is_player_cell(cell) and BattleSim.zone_of_row(cell.y) == zone,
+					"%s: tile cell %s lies in its zone" % [layout_id, cell])
 
-
-func _test_boss_spots() -> void:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
 	for id: int in run.map.size():
 		if run.map[id].type == MapNode.Type.BOSS:
 			run.current_node = id
 	run.map[run.current_node].encounter = lib.encounters[&"slimes"]
-	check(run.board_layout().spots.is_empty(), "no spots before the first boss")
+	check(run.board_layout().tiles.is_empty(), "no tiles before the first boss")
 	for count in range(1, 5):
 		run.finish_battle("player", 50)
-		check(run.pending_spot_choice == (count <= 3), "boss %d gives a spot: %s" % [count, count <= 3])
-		run.add_buff_spot(BoardLayout.Spot.GUARD)
-		check(run.buff_spots.size() == mini(count, 3) and run.board_layout().spots.size() == mini(count, 3), "spots after boss %d" % count)
+		var zones: Array = run.tile_offer.map(func(t: BuffTileData) -> int: return t.zone)
+		check(zones == ([0, 1, 2] if count <= 3 else []), "boss %d offers a tile per zone: %s" % [count, zones])
+		check(run.tile_offer.all(func(t: BuffTileData) -> bool: return t.tier == count), "boss %d offers tier %d" % [count, count])
+		run.add_buff_tile(lib.buff_tiles[&"iron_tile"] if count > 1 else lib.buff_tiles[&"death_ray"])
+		check(run.buff_tiles.size() == mini(count - 1, 3), "only an offered tile can be taken")
+		if count <= 3:
+			run.add_buff_tile(run.tile_offer[0])
+		check(run.buff_tiles.size() == mini(count, 3) and run.board_layout().tiles.size() == mini(count, 3), "tiles after boss %d" % count)
 	run.start_run(lib.classes[&"warrior"], 6)
-	check(run.buff_spots.is_empty(), "a new run starts without spots")
+	check(run.buff_tiles.is_empty(), "a new run starts without tiles")

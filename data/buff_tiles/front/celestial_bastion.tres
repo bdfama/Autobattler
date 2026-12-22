@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/celestial_bastion.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"celestial_bastion"
+display_name = "Celestial Bastion"
+zone = 0
+tier = 3
+icon = ExtResource("2")
+text = "Takes over {share}% of the damage to allies within 1 tile, reduced by {less}%."
+mods = {}
+rule = &"guardian"
+values = {"share": 30, "less": 20}

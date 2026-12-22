@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/mana_crystal.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"mana_crystal"
+display_name = "Mana Crystal"
+zone = 2
+tier = 2
+icon = ExtResource("2")
+text = "Starts with {start}% mana. +{magic}% magic power."
+mods = {"magic": "magic"}
+rule = &"start_mana"
+values = {"start": 50, "magic": 20}

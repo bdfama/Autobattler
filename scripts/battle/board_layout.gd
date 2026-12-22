@@ -3,9 +3,9 @@ extends RefCounted
 ## Shape of one battlefield: which cells of the 7x10 board exist and which hold a
 ## floor spot. Pure data; BattleSim applies the rules.
 
-## Floor spots, active while a living unit stands on them. Debuffs belong to a layout, lie on
-## the enemy half and hurt both teams. Buffs are earned from bosses and only help your heroes.
-enum Spot { MIGHT, GUARD, SPRING, MIRE, EMBER }
+## Debuff spots, active while a living unit stands on them. They belong to a layout, lie on
+## the enemy half and hurt both teams.
+enum Spot { MIRE, EMBER }
 
 const LAYOUTS: Dictionary = {
 	&"verdant": {"island": &"verdant", "gone": [], "spots": {}},
@@ -22,9 +22,12 @@ const LAYOUTS: Dictionary = {
 	&"frost": {"island": &"frost", "gone": [],
 		"spots": {Vector2i(2, 4): Spot.MIRE, Vector2i(4, 3): Spot.MIRE}},
 }
-## Cells of the buff spots you earn, in that order. They exist on every layout.
-const BUFF_CELLS: Array[Vector2i] = [Vector2i(3, 7), Vector2i(2, 5), Vector2i(5, 6)]
-const BUFFS: Array[Spot] = [Spot.MIGHT, Spot.GUARD, Spot.SPRING]
+## Cells of the buff tiles you earn per zone, in that order. They exist on every layout.
+const TILE_CELLS: Dictionary = {
+	UnitData.Zone.FRONT: [Vector2i(3, 6), Vector2i(1, 5), Vector2i(5, 5)],
+	UnitData.Zone.MIDDLE: [Vector2i(3, 7), Vector2i(1, 7), Vector2i(5, 7)],
+	UnitData.Zone.BACK: [Vector2i(3, 8), Vector2i(2, 9), Vector2i(4, 9)],
+}
 ## Layout ids per world; fights in a world take turns by floor.
 const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember_corner"], [&"spire", &"frost", &"spire_cross"]]
 
@@ -34,6 +37,8 @@ var island: StringName = &"verdant"
 var gone: Dictionary = {}
 ## Vector2i -> Spot.
 var spots: Dictionary = {}
+## Vector2i -> BuffTileData, for the hero that starts the fight there.
+var tiles: Dictionary = {}
 
 
 ## The full board without spots.
@@ -60,10 +65,13 @@ static func for_fight(act: int, floor_number: int) -> BoardLayout:
 	return of(names[posmod(floor_number - 1, names.size())])
 
 
-## Puts the earned buff spots on the floor.
-func add_buffs(buffs: Array[int]) -> void:
-	for i in mini(buffs.size(), BUFF_CELLS.size()):
-		spots[BUFF_CELLS[i]] = buffs[i]
+## Puts the earned buff tiles on the floor, each on the next cell of its zone.
+func add_tiles(earned: Array[BuffTileData]) -> void:
+	for tile in earned:
+		for cell: Vector2i in TILE_CELLS[tile.zone]:
+			if not tiles.has(cell):
+				tiles[cell] = tile
+				break
 
 
 func has_cell(cell: Vector2i) -> bool:
@@ -86,7 +94,7 @@ func nearest_free(cell: Vector2i, taken: Dictionary, rows_from: int, rows_to: in
 
 
 static func spot_name(spot: Spot) -> String:
-	return ["Might", "Guard", "Spring", "Mire", "Ember"][spot]
+	return ["Mire", "Ember"][spot]
 
 
 ## Rule text of a spot; `rules` null uses the default numbers.
@@ -94,16 +102,6 @@ static func spot_text(spot: Spot, rules: GameRules = null) -> String:
 	if rules == null:
 		rules = GameRules.new()
 	match spot:
-		Spot.MIGHT:
-			return "Deals %d%% more damage." % rules.spot_might_percent
-		Spot.GUARD:
-			return "Takes %d%% less damage." % rules.spot_guard_percent
-		Spot.SPRING:
-			return "Heals %d%% of max HP per second." % rules.spot_spring_percent
 		Spot.MIRE:
 			return "Attacks %d%% slower." % rules.spot_mire_percent
 	return "Loses %d%% of max HP per second." % rules.spot_ember_percent
-
-
-static func is_buff(spot: Spot) -> bool:
-	return spot in BUFFS

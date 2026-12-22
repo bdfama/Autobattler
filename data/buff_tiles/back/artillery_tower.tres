@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/artillery_tower.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"artillery_tower"
+display_name = "Artillery Tower"
+zone = 2
+tier = 3
+icon = ExtResource("2")
+text = "Unlimited attack range. +{damage}% damage to enemies {distance} or more tiles away."
+mods = {}
+rule = &"far_damage"
+values = {"range": 99, "damage": 30, "distance": 5}

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/time_reversal.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"time_reversal"
+display_name = "Time Reversal"
+zone = 1
+tier = 3
+icon = ExtResource("2")
+text = "On a deadly hit, returns to this tile with {hp}% HP. Once per fight."
+mods = {}
+rule = &"rewind"
+values = {"hp": 40}

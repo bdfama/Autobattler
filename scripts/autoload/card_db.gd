@@ -93,6 +93,16 @@ func all_afflictions() -> Array[RelicData]:
 	return list
 
 
+## Buff tiles of one tier and zone, sorted by id.
+func buff_tiles(tier: int, zone: UnitData.Zone) -> Array[BuffTileData]:
+	var list: Array[BuffTileData] = []
+	for tile: BuffTileData in library.buff_tiles.values():
+		if tile.tier == tier and tile.zone == zone:
+			list.append(tile)
+	list.sort_custom(func(a: BuffTileData, b: BuffTileData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
 func all_relics() -> Array[RelicData]:
 	var list: Array[RelicData] = []
 	list.assign(library.relics.values())

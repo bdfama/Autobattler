@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/altar_of_the_martyr.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"altar_of_the_martyr"
+display_name = "Altar of the Martyr"
+zone = 0
+tier = 3
+icon = ExtResource("2")
+text = "On death, explodes for {percent}% of max HP as damage to enemies within {radius} tiles."
+mods = {}
+rule = &"death_blast"
+values = {"percent": 25, "radius": 2}

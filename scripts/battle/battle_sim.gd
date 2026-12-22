@@ -1331,13 +1331,9 @@ func place_unit(unit: BattleUnit, cell: Vector2i) -> void:
 
 # ---------------------------------------------------------------- floor spots
 
-## The BoardLayout.Spot that works on a unit, or -1. You are not on the board and buff
-## spots do nothing for enemies.
+## The BoardLayout.Spot that works on a unit, or -1. You are not on the board.
 func spot_of(unit: BattleUnit) -> int:
-	if unit.is_commander:
-		return -1
-	var spot: int = layout.spots.get(unit.cell, -1)
-	return -1 if spot in BoardLayout.BUFFS and unit.team != Team.PLAYER else spot
+	return -1 if unit.is_commander else layout.spots.get(unit.cell, -1)
 
 
 ## Tells the screen when a unit steps on or off a spot (dying steps off).
@@ -1359,16 +1355,12 @@ func _sync_spots() -> void:
 		_update_spot(unit)
 
 
-## Spring and Ember, once per second.
+## Ember, once per second.
 func _tick_spot(unit: BattleUnit) -> void:
 	if not unit.is_alive() or finished or unit.flags.has("wake"):
 		return
-	match spot_of(unit):
-		BoardLayout.Spot.SPRING:
-			if unit.hp < unit.max_hp:
-				heal(unit, maxi(int(round(unit.max_hp * rules.spot_spring_percent / 100.0)), 1), unit)
-		BoardLayout.Spot.EMBER:
-			lose_hp(unit, maxi(int(round(unit.max_hp * rules.spot_ember_percent / 100.0)), 1), "Ember")
+	if spot_of(unit) == BoardLayout.Spot.EMBER:
+		lose_hp(unit, maxi(int(round(unit.max_hp * rules.spot_ember_percent / 100.0)), 1), "Ember")
 
 
 func _attack_interval(unit: BattleUnit) -> int:
@@ -1752,10 +1744,6 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	damage *= wheel
 	damage *= maxf(1.0 + (source.mod_of("dealt") + source.mod_of("dealt:%d" % element)) / 100.0, 0.0)
 	damage *= 1.0 + target.mod_of("taken") / 100.0
-	if spot_of(source) == BoardLayout.Spot.MIGHT:
-		damage *= 1.0 + rules.spot_might_percent / 100.0
-	if spot_of(target) == BoardLayout.Spot.GUARD:
-		damage *= 1.0 - rules.spot_guard_percent / 100.0
 	if _reacting:
 		damage *= 1.0 + _reaction_damage / 100.0
 	if options.get("execute_bonus", 0) != 0 and target.hp * 100 < target.max_hp * int(options["execute_below"]):
@@ -1935,8 +1923,6 @@ func _resist_factor(percent: int) -> float:
 func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null) -> void:
 	if not target.is_alive() or target.flags.has("wake"):
 		return
-	if CAUSE_TYPES.has(cause) and spot_of(target) == BoardLayout.Spot.GUARD:
-		amount = maxi(int(round(amount * (1.0 - rules.spot_guard_percent / 100.0))), 1)
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - amount, _hp_floor(target))
 	var removed := hp_before - target.hp

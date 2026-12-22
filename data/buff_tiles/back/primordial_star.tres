@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/primordial_star.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"primordial_star"
+display_name = "Primordial Star"
+zone = 2
+tier = 3
+icon = ExtResource("2")
+text = "Starts with full mana. +{magic}% magic power."
+mods = {"magic": "magic"}
+rule = &"start_mana"
+values = {"start": 100, "magic": 40}

@@ -15,6 +15,7 @@ var afflictions: Dictionary = {} ## StringName -> RelicData (negative, from elit
 var combos: Dictionary = {} ## StringName -> SkillComboData
 var blessings: Dictionary = {} ## StringName -> RelicData (temporary buffs bought at wells)
 var hero_classes: Dictionary = {} ## StringName -> HeroClassData
+var buff_tiles: Dictionary = {} ## StringName -> BuffTileData
 var rules: GameRules
 
 
@@ -29,6 +30,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	blessings = _load_folder(root.path_join("blessings"))
 	combos = _load_folder(root.path_join("combos"))
 	hero_classes = _load_folder(root.path_join("hero_classes"))
+	buff_tiles = _load_folder(root.path_join("buff_tiles"))
 	for unit: UnitData in units.values():
 		if unit.hero_class != null:
 			unit.use_class()

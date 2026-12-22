@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/throne_of_death.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"throne_of_death"
+display_name = "Throne of Death"
+zone = 1
+tier = 3
+icon = ExtResource("2")
+text = "Automatically executes any enemy below {below}% HP."
+mods = {}
+rule = &"execute_all"
+values = {"below": 25}

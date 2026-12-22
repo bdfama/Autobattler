@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/regen_core.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"regen_core"
+display_name = "Regen Core"
+zone = 0
+tier = 2
+icon = ExtResource("2")
+text = "At {below}% HP, heals {heal} HP. Once per fight."
+mods = {}
+rule = &"emergency_heal"
+values = {"below": 20, "heal": 300}
