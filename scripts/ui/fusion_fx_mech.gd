@@ -7,9 +7,9 @@ const IDS: Array[String] = ["cryo_frame", "stormpiercer", "bloom_engine", "titan
 	"gravemind_unit", "voltstrider"]
 const BLINK_GAP := 0.12
 const ICE := Color("cdefff")
-## The sim lands in the same tick it takes off, so the jump takes this long on screen.
+## The jump takes at least this long on screen (the sim lands after 0.6 s).
 const RISE_TIME := 0.3
-const DROP_TIME := 0.16
+const DROP_TIME := 0.08
 const AIR_TIME := 0.55
 ## Bosses halve a stun, so their ice goes first; "thaw" only comes at the end.
 const BOSS_FREEZE := 1.0

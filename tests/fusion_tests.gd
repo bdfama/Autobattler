@@ -858,6 +858,10 @@ func _test_titanfall() -> void:
 	for i in foes.size():
 		foes[i].cell = Vector2i([2, 3, 4, 3, 0, 6, 0][i % 7], [2, 2, 2, 1, 0, 0, 4][i % 7])
 	var events := _cast(sim)
+	t.check(_stepped(events, "land").is_empty() and _lost(foes[0]) == 0, "no damage while it is in the air")
+	for foe in foes:
+		foe.stun_ticks = HIGH_HP
+	events.append_array(_steps(sim, 0.7))
 	var crater: Vector2i = _stepped(events, "land")[0]["cells"][0]
 	t.check(_stepped(events, "launch").size() == 1 and unit.cell == crater, "it lands on the crater")
 	t.check(_one_per_cell(sim) and _lost(foes[0]) > 0, "one per cell, damage")

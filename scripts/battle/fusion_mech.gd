@@ -5,6 +5,9 @@ extends FusionSet
 const IDS: Array[StringName] = [&"cryo_frame", &"stormpiercer", &"bloom_engine", &"titan_relay", &"hellcoil",
 	&"gravemind_unit", &"voltstrider"]
 
+## Titanfall: from the jump to the landing.
+const AIR_SECONDS := 0.6
+
 
 func handles(id: StringName) -> bool:
 	return IDS.has(id)
@@ -20,7 +23,7 @@ func cast(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUn
 		&"bloom_engine":
 			_repair_swarm(core, sim, made)
 		&"titan_relay":
-			return _titanfall(core, sim, made)
+			_titanfall(core, sim, made)
 		&"hellcoil":
 			return _overheat(core, sim, made)
 		&"gravemind_unit":
@@ -86,11 +89,12 @@ func _repair_swarm(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 		sim.heal(hero, _amount(made, "heal_power"), unit)
 
 
-func _titanfall(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
+## In the air it can't be hit; the damage comes when it lands (`_crash`).
+func _titanfall(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var foes := sim.living(BattleSim.Team.ENEMY)
 	if foes.is_empty():
-		return foes
+		return
 	# The cell with most enemies on and around it; ties: the nearest jump.
 	var crater := foes[0].cell
 	var most := 0
@@ -103,19 +107,26 @@ func _titanfall(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Ba
 			if count > most or (count == most and BattleSim.cells_apart(cell, unit.cell) < BattleSim.cells_apart(crater, unit.cell)):
 				crater = cell
 				most = count
-	var hit := _around(foes, crater)
-	core._announce(sim, made, hit, [crater], 0.0)
+	core._announce(sim, made, _around(foes, crater), [crater], AIR_SECONDS)
 	core.step(sim, made, "launch", [unit], [crater])
-	core._hit(sim, made, hit, "damage_power")
+	core._last(sim, made, &"titan", AIR_SECONDS, [], {"crater": crater})
+	core.hide_unit(sim, unit)
+
+
+func _crash(core: FusionRules, sim: BattleSim, made: Dictionary, crater: Vector2i) -> void:
+	var unit: BattleUnit = made["unit"]
 	if sim.finished or not unit.is_alive():
-		return hit
+		return
+	var hit := _around(sim.living(BattleSim.Team.ENEMY), crater)
+	core._hit(sim, made, hit, "damage_power")
+	if not unit.is_alive():
+		return
 	for foe in hit:
 		if foe.is_alive() and not foe.is_boss:
 			_knock(sim, foe, crater)
 	core.move_near(sim, unit, Vector2(crater))
 	unit.target = null
 	core.step(sim, made, "land", hit, [crater])
-	return hit
 
 
 ## One cell further from the crater, or the best free cell beside it; stays when boxed in.
@@ -252,6 +263,9 @@ func finish(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
 		&"cryo":
 			var thawed: Array = effect["frozen"].filter(func(u: BattleUnit) -> bool: return u.is_alive())
 			core.step(sim, made, "thaw", thawed, _cells_of(thawed))
+		&"titan":
+			core.reveal(unit)
+			_crash(core, sim, made, effect["crater"])
 		&"overheat":
 			_refuel(core, sim, effect)
 			core.step(sim, made, "cooldown", [unit], [unit.cell])

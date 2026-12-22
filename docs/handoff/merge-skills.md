@@ -96,6 +96,10 @@ Stormpiercer, Voltstrider and Wildspark may move to a new Lightning element: alw
 (targets, cells [point]); hellcoil `cooldown` (at the end) and `refuel` (after a kill); titan_relay `launch` and `land` (targets, cells [crater]).
 A unit that changes place uses the existing move event of the sim, so tokens follow by themselves.
 
-## To do
-Rules of the 7, shelving, effects for the 11 (these 7, Tidebloom, Nightivy, Gloomorchid, Lumenleaf), a balance round with the 20 heroes, then
-rewrite this file for what is left: the 20 shelved heroes.
+## Status
+Done: all 20 active heroes (rules, effects, balance). Shelved: `shelved = true` in `data/cards/heroes/<id>.tres`; remove it to bring a hero back.
+
+## To do when shelved heroes come back
+- Rules ready, effects missing in `scripts/ui/fusion_fx_nature.gd`: Vesperthorn, Frostfern, Dawnseeder, Rootquake, Cinderbark, Sporeveil (its mushroom
+  also needs a token on the step `sprout`), Thornmaw, Ashblossom, Moonwillow, Prismroot.
+- Nothing built: Hydra-Drive, Railthorn, Nightforge, Sunlance, Dynamo Wisp, Magma Core MkII, Tidebreaker, Circuit Sage, Razor Dronekeeper, Verdant Gear.
