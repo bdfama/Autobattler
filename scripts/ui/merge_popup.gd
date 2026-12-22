@@ -1,9 +1,10 @@
 class_name MergePopup
 extends Control
 ## Confirm merging two heroes or fusing two skills. Shows A + B = result as portraits, the stats
-## as old -> new, what is new (green) and what is lost (red). Click a portrait to choose the hero
-## that stays. All numbers come from RunState.merge_preview and a simulated team before and
-## after (`stat_changes`, `gains`, `losses`). Changes nothing itself; emits `confirmed`.
+## as old -> new, every skill slot as old -> new and what else is gained (green) or lost (red).
+## Click a portrait to choose the hero that stays. All numbers come from RunState.merge_preview
+## and a simulated team before and after (`stat_changes`, `skill_changes`, `gains`, `losses`).
+## Changes nothing itself; emits `confirmed`.
 
 signal confirmed(keep: CardInstance, other: CardInstance)
 
@@ -31,8 +32,9 @@ static func _is_hero(card: CardInstance) -> bool:
 
 # ---------------------------------------------------------------- what changes
 
-## Rows {"id", "icon", "name", "old", "new", "better": 1 / 0 / -1, "diff"}. The first ones always
-## show, the others only when they change. Heroes are compared with the one that stays.
+## Rows {"id", "icon", "name", "old", "new", "better": 1 / 0 / -1, "minor"}. Minor ones only get
+## a row when they get worse, else they are in the tooltip. Heroes are compared with the one
+## that stays.
 static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[Dictionary]:
 	var result := RunState.merge_preview(p_keep, p_other)
 	var rows: Array[Dictionary] = [_change("level", "Level", p_keep.level, result.level)]
@@ -49,6 +51,7 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 	var after: BattleUnit = units[1]
 	rows.append(_change("heart", "Max HP", before.max_hp, after.max_hp))
 	rows.append(_change("sword", "Attack", before.attack, after.attack))
+	rows.append(_change("magic", "Magic damage", before.magic_power, after.magic_power, "%"))
 	rows.append(_change("skill", "Skills it casts", _skills_of(p_keep).size(), _skills_of(result).size()))
 	rows.append(_change("slot", "Slots for loose skills", p_keep.item_slots(), result.item_slots()))
 	var ticks := float(BattleSim.TICKS_PER_SECOND)
@@ -56,10 +59,10 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 			_change("speed", "Seconds per attack", snappedf(before.attack_ticks / ticks, 0.1), snappedf(after.attack_ticks / ticks, 0.1), "s", true),
 			_change("range", "Attack range", before.attack_range, after.attack_range),
 			_change("crit", "Crit chance", before.crit_chance, after.crit_chance, "%"),
-			_change("magic", "Magic damage", before.magic_power, after.magic_power, "%"),
 			_change("armor", "Damage resist", before.armor, after.armor, "%"),
 			_change("resist", "Magic resist", before.magic_resist, after.magic_resist, "%")]:
 		if row["better"] != 0:
+			row["minor"] = true
 			rows.append(row)
 	return rows
 
@@ -67,7 +70,7 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 static func _change(id: String, title: String, old: float, new: float, unit: String = "", low_is_good: bool = false) -> Dictionary:
 	var diff := snappedf(new - old, 0.1)
 	return {"id": id, "icon": id, "name": title, "old": Effect.number(old) + unit, "new": Effect.number(new) + unit,
-		"diff": ("+" if diff > 0 else "") + Effect.number(diff) + unit, "better": signi(int(signf(diff))) * (-1 if low_is_good else 1)}
+		"minor": false, "better": signi(int(signf(diff))) * (-1 if low_is_good else 1)}
 
 
 ## The kept hero before and after. On the board both stand on its cell among the team, so the
@@ -97,29 +100,30 @@ static func _find(team: Array, card: CardInstance) -> BattleUnit:
 	return null
 
 
-## What the hero or skill card casts now: {"parts", "text"} per skill.
+## What the hero or skill card casts now: {"parts", "text"} per skill, first its own half.
 static func _skills_of(card: CardInstance) -> Array[Dictionary]:
+	var combo := card.fused_combo()
+	if combo != null:
+		var level := mini(card.level, card.part_level)
+		return [_skill(combo.display_name, EffectIcons.of_effects(combo.effects, level, combo.element_a), combo.build_description(level))]
+	return _half_skills(card, false) + _half_skills(card, true)
+
+
+static func _half_skills(card: CardInstance, of_part: bool) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
-	if not _is_hero(card):
-		var combo := card.fused_combo()
-		if combo != null:
-			var level := mini(card.level, card.part_level)
-			return [_skill(combo.display_name, EffectIcons.of_effects(combo.effects, level, combo.element_a), combo.build_description(level))]
-		list.append(_skill(card.data.display_name, EffectIcons.of_skill_card(card.data, card.level), card.data.build_description(card.level)))
-		if card.part != null:
-			list.append(_skill(card.part.display_name, EffectIcons.of_skill_card(card.part, card.part_level), card.part.build_description(card.part_level)))
+	var source := card.part if of_part else card.data
+	if source == null:
 		return list
-	for of_part: bool in [false, true]:
-		var unit: UnitData = card.data.unit if not of_part else (card.part.unit if card.part != null else null)
-		if unit == null:
-			continue
-		if unit.hero_class != null:
-			for index in card.active_skills(of_part):
-				list.append(_skill(unit.skill_names[index], EffectIcons.of_hero_skill(unit, index, card.level),
-					HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level))))
-		elif unit.has_ability():
-			var level := card.part_level if of_part else card.level
-			list.append(_skill(unit.ability_name, EffectIcons.of_effects(unit.ability_effects, level, unit.element), unit.ability_text(level)))
+	var level := card.part_level if of_part else card.level
+	if not _is_hero(card):
+		return [_skill(source.display_name, EffectIcons.of_skill_card(source, level), source.build_description(level))]
+	var unit := source.unit
+	if unit.hero_class != null:
+		for index in card.active_skills(of_part): # Both halves cast at the level of the hero.
+			list.append(_skill(unit.skill_names[index], EffectIcons.of_hero_skill(unit, index, card.level),
+				HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level))))
+	elif unit.has_ability():
+		list.append(_skill(unit.ability_name, EffectIcons.of_effects(unit.ability_effects, level, unit.element), unit.ability_text(level)))
 	return list
 
 
@@ -127,19 +131,41 @@ static func _skill(title: String, parts: Array[Dictionary], text: String) -> Dic
 	return {"kind": "skill", "parts": parts, "text": "%s\n%s" % [title, text]}
 
 
-static func _missing_from(list: Array[Dictionary], from: Array[Dictionary]) -> Array[Dictionary]:
-	return list.filter(func(s: Dictionary) -> bool:
-		return not from.any(func(t: Dictionary) -> bool: return t["text"] == s["text"]))
+## Per skill slot what happens: {"from": the card it belongs to, "state", "old": skills, "new":
+## skills}. A slot keeps its place in the cast order, so slot n turns into slot n of the result.
+## "change": another version replaces it; "new": the kept piece gets it as it is; "lost": nothing
+## replaces it. A slot of the kept piece that stays the same is left out.
+static func skill_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[Dictionary]:
+	var result := RunState.merge_preview(p_keep, p_other)
+	var list: Array[Dictionary] = []
+	if result.fused_combo() != null:
+		return [{"from": p_keep, "state": "change", "old": _skills_of(p_keep) + _skills_of(p_other), "new": _skills_of(result)}]
+	for card: CardInstance in [p_keep, p_other]:
+		var old := _half_skills(card, false)
+		var new := _half_skills(result, card == p_other)
+		for i in maxi(old.size(), new.size()):
+			var entry := {"from": card, "state": "change", "old": old.slice(i, i + 1), "new": new.slice(i, i + 1)}
+			if i >= new.size():
+				entry["state"] = "lost"
+			elif i >= old.size():
+				entry["state"] = "new"
+			elif old[i]["text"] == new[i]["text"]:
+				if card == p_keep:
+					continue
+				entry["state"] = "new"
+				entry["old"] = []
+			list.append(entry)
+	return list
 
 
 static func _line(kind: String, icon: String, label: String, tip: String) -> Dictionary:
 	return {"kind": kind, "icon": icon, "label": label, "text": tip}
 
 
-## Green items: skills and perks the result has and the kept piece had not.
+## Green items next to the skills: the other's perks and a perk to pick.
 static func gains(p_keep: CardInstance, p_other: CardInstance) -> Array[Dictionary]:
 	var result := RunState.merge_preview(p_keep, p_other)
-	var list := _missing_from(_skills_of(result), _skills_of(p_keep))
+	var list: Array[Dictionary] = []
 	for perk in p_other.perks:
 		list.append(_line("perk", "level", perk.display_name, "Perk of %s\n%s" % [p_other.data.display_name, perk.build_description()]))
 	if result.level > maxi(p_keep.level, p_other.level) and not CardDB.perks_for(p_keep.data.kind).is_empty():
@@ -147,7 +173,7 @@ static func gains(p_keep: CardInstance, p_other: CardInstance) -> Array[Dictiona
 	return list
 
 
-## Red items: the hero that goes, its place, skill slots of the team and skills that disappear.
+## Red items next to the skills: the hero that goes, its place and skill slots of the team.
 static func losses(p_keep: CardInstance, p_other: CardInstance) -> Array[Dictionary]:
 	var result := RunState.merge_preview(p_keep, p_other)
 	var list: Array[Dictionary] = []
@@ -162,10 +188,6 @@ static func losses(p_keep: CardInstance, p_other: CardInstance) -> Array[Diction
 		if slots < 0:
 			list.append(_line("slots", "slot", "%d in team" % slots, "The two heroes have %d skill slots together, the result has %d." % [
 				p_keep.item_slots() + p_other.item_slots(), result.item_slots()]))
-	var old := _skills_of(p_keep)
-	old.append_array(_skills_of(p_other))
-	if _is_hero(p_keep) or result.fused_combo() != null: # Else both skills stay, at a higher level.
-		list.append_array(_missing_from(old, _skills_of(result)))
 	return list
 
 
@@ -196,26 +218,18 @@ func _build() -> void:
 	body.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_theme_constant_override("separation", 12)
 	column.add_child(body)
-	var grid := GridContainer.new()
-	grid.name = "Stats"
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 3)
-	_box(body, UiKit.TRIM, "", UiKit.INK).add_child(grid)
-	for row in stat_changes(keep, other):
-		_add_stat(grid, row)
-	var gained := gains(keep, other)
-	if not gained.is_empty():
-		var box := _box(body, UiKit.BETTER.darkened(0.25), "up", UiKit.BETTER)
-		box.name = "Gains"
-		for item in gained:
-			box.add_child(_chip(item, UiKit.BETTER))
-	var lost := losses(keep, other)
-	if not lost.is_empty():
-		var box := _box(body, UiKit.WORSE.darkened(0.25), "down", UiKit.WORSE)
-		box.name = "Losses"
-		for item in lost:
-			box.add_child(_chip(item, UiKit.WORSE))
+	_add_stats(body, stat_changes(keep, other))
+	var changes := skill_changes(keep, other)
+	if not changes.is_empty():
+		_add_skills(body, changes)
+	var extra := HBoxContainer.new()
+	extra.alignment = BoxContainer.ALIGNMENT_CENTER
+	extra.add_theme_constant_override("separation", 8)
+	column.add_child(extra)
+	for item in losses(keep, other):
+		extra.add_child(_chip(item, UiKit.WORSE))
+	for item in gains(keep, other):
+		extra.add_child(_chip(item, UiKit.BETTER))
 
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -224,16 +238,15 @@ func _build() -> void:
 	var merge := UiKit.primary_button("Merge" if _is_hero(keep) else "Fuse", func() -> void:
 		queue_free()
 		confirmed.emit(keep, other), 180)
-	merge.tooltip_text = "This can't be undone."
 	buttons.add_child(merge)
 	if on_swap.is_valid():
 		buttons.add_child(UiKit.button("Swap places", func() -> void:
 			queue_free()
 			on_swap.call(), 150))
 	buttons.add_child(UiKit.button("Cancel", queue_free, 150))
-	var warning := UiKit.label("No undo", 15, UiKit.WORSE)
-	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(warning)
+	var warning := UiKit.label("Can't be undone", 15, UiKit.WORSE.lerp(UiKit.MUTED, 0.35))
+	warning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	buttons.add_child(warning)
 
 
 func _keep(hero: CardInstance) -> void:
@@ -302,35 +315,86 @@ func _sign(text: String) -> Label:
 	return label
 
 
-## A framed column, with an arrow on top when it is about gains or losses.
-func _box(parent: Control, border: Color, icon: String, _color: Color) -> VBoxContainer:
+func _grid(parent: Control, columns: int) -> GridContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.INSET, border, 2).roomy())
+	panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.INSET, UiKit.TRIM, 2).roomy())
 	parent.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 4)
-	panel.add_child(column)
-	if icon != "":
-		var arrow := UiKit.icon(icon)
-		arrow.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		column.add_child(arrow)
-	return column
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 5)
+	grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	panel.add_child(grid)
+	return grid
 
 
-func _add_stat(grid: GridContainer, row: Dictionary) -> void:
+func _add_stats(parent: Control, rows: Array[Dictionary]) -> void:
+	var grid := _grid(parent, 5)
+	grid.name = "Stats"
+	var minor: PackedStringArray = []
+	for row in rows:
+		if row["minor"] and row["better"] >= 0:
+			minor.append("%s %s → %s" % [row["name"], row["old"], row["new"]])
+	var more := "\n".join(minor)
+	(grid.get_parent() as Control).tooltip_text = more
+	for row in rows:
+		if not row["minor"] or row["better"] < 0:
+			_add_stat(grid, row, more)
+
+
+func _add_stat(grid: GridContainer, row: Dictionary, more: String) -> void:
 	var better: int = row["better"]
-	var color := UiKit.BETTER if better > 0 else (UiKit.WORSE if better < 0 else UiKit.MUTED)
+	var color := UiKit.BETTER if better > 0 else (UiKit.WORSE if better < 0 else UiKit.INK)
 	var cells: Array[Control] = [UiKit.icon(row["icon"])]
-	for entry: Array in [[row["old"], UiKit.MUTED], ["→", UiKit.MUTED], [row["new"], color if better != 0 else UiKit.INK]]:
+	for entry: Array in [[row["old"], UiKit.MUTED], ["→", UiKit.MUTED], [row["new"], color]]:
 		var value := UiKit.heading(entry[0], 18, entry[1])
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if cells.size() == 1 else HORIZONTAL_ALIGNMENT_LEFT
 		cells.append(value)
 	cells.append(UiKit.icon("up" if better > 0 else "down", 16) if better != 0 else Control.new())
-	cells.append(UiKit.heading(row["diff"] if better != 0 else "=", 16, color))
 	for cell in cells:
-		cell.tooltip_text = row["name"]
+		cell.name = "%s_%d" % [row["id"], cell.get_instance_id()]
+		cell.tooltip_text = row["name"] + ("\n\n" + more if more != "" else "")
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		grid.add_child(cell)
+
+
+## A row per skill slot: whose it is, the dimmed old skill, the new one.
+func _add_skills(parent: Control, changes: Array[Dictionary]) -> void:
+	var heroes := _is_hero(keep)
+	var grid := _grid(parent, 4 if heroes else 3)
+	grid.name = "Skills"
+	var last: CardInstance = null
+	for change in changes:
+		var from: CardInstance = change["from"]
+		if heroes:
+			if from != last:
+				var picture := PieceIcon.make_picture(from.data, 26)
+				picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				picture.mouse_filter = Control.MOUSE_FILTER_PASS
+				picture.tooltip_text = from.data.display_name
+				grid.add_child(picture)
+			else:
+				grid.add_child(Control.new())
+		last = from
+		var state: String = change["state"]
+		var arrow: Control = UiKit.icon("up", 16) if state == "new" else UiKit.icon("down", 16)
+		if state == "change":
+			arrow = UiKit.heading("→", 18, UiKit.MUTED)
+		var before := _chips(change["old"], UiKit.WORSE if state == "lost" else UiKit.MUTED)
+		if state == "change":
+			before.modulate = Color(1, 1, 1, 0.65)
+		grid.add_child(before)
+		grid.add_child(arrow)
+		grid.add_child(_chips(change["new"], UiKit.BETTER if state == "new" else UiKit.TRIM_LIGHT))
+
+
+func _chips(skills: Array, color: Color) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 5)
+	for skill: Dictionary in skills:
+		column.add_child(_chip(skill, color))
+	return column
 
 
 ## One gained or lost thing on a tinted strip; the sentence is in the tooltip.

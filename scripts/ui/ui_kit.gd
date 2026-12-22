@@ -133,6 +133,48 @@ static func rarity_color(rarity: CardData.Rarity) -> Color:
 	return RARITY_COLORS.get(rarity, STONE)
 
 
+## Grades from low to high; the enum has Legendary before Epic.
+const RARITY_GRADE := {
+	CardData.Rarity.COMMON: 1, CardData.Rarity.UNCOMMON: 2, CardData.Rarity.RARE: 3,
+	CardData.Rarity.EPIC: 4, CardData.Rarity.LEGENDARY: 5,
+}
+
+
+## Curses and well blessings have no grade: they get no gem.
+static func has_rarity(content: Resource) -> bool:
+	if content is CardData:
+		return content.kind != CardData.Kind.CURSE
+	return content is RelicData and not CardDB.library.blessings.has(content.id)
+
+
+static func rarity_texture(rarity: CardData.Rarity, side: int = 22) -> Texture2D:
+	var size := "icon" if side >= 22 else ("small" if side >= 16 else "tiny")
+	return load(ICON % [size, "rarity_%d" % RARITY_GRADE[rarity]])
+
+
+## The gem of a grade (bead, triangle, diamond, hexagon, crown). Drawn at 11, 16 and 22 px.
+static func rarity_gem(rarity: CardData.Rarity, side: int = 16) -> TextureRect:
+	var gem := _icon_rect(rarity_texture(rarity, side), side)
+	gem.name = "RarityGem"
+	gem.size = Vector2(side, side)
+	return gem
+
+
+## The gem with the name of the grade in its color.
+static func rarity_tag(rarity: CardData.Rarity, side: int = 16, size: int = 14) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "RarityTag"
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(rarity_gem(rarity, side))
+	var word := small_label(CardData.rarity_name(rarity), size, rarity_color(rarity))
+	word.name = "RarityName"
+	word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(word)
+	return row
+
+
 ## Most stacks of a growth relic, 0 for a relic that does not grow.
 static func max_stacks(relic: RelicData) -> int:
 	for effect in relic.effects:
@@ -287,7 +329,8 @@ static func relic_icon(relic: RelicData, side: int = 32) -> Control:
 ## `price` adds a coin with the price, `note` a word after the name.
 static func relic_card(relic: RelicData, on_pressed: Callable, note: String = "", width: int = 280, price: int = 0) -> Button:
 	var b := relic_button("", on_pressed, width)
-	var rarity := rarity_color(relic.rarity)
+	var graded := has_rarity(relic)
+	var rarity := rarity_color(relic.rarity) if graded else GOLD
 	b.add_theme_stylebox_override("normal", panel_style(RELIC_COLOR.darkened(0.65), rarity, 3))
 	b.add_theme_stylebox_override("hover", panel_style(RELIC_COLOR.darkened(0.45), rarity, 4))
 	b.add_theme_stylebox_override("disabled", panel_style(RELIC_COLOR.darkened(0.8), rarity.darkened(0.45), 2))
@@ -296,7 +339,23 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
-	row.add_child(relic_icon(relic, 64))
+	var picture := VBoxContainer.new()
+	picture.alignment = BoxContainer.ALIGNMENT_CENTER
+	picture.add_theme_constant_override("separation", 1)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(picture)
+	var icon_box := relic_icon(relic, 64)
+	picture.add_child(icon_box)
+	if graded: # Gem on the icon and the word below it, so the text column stays as it was.
+		var gem := rarity_gem(relic.rarity, 22)
+		gem.position = Vector2(-7, -7)
+		icon_box.add_child(gem)
+		var word := small_label(CardData.rarity_name(relic.rarity), 13, rarity)
+		word.name = "RarityName"
+		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fit_label(word, 64, 11)
+		picture.add_child(word)
 	var texts := VBoxContainer.new()
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER

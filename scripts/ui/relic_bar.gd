@@ -73,10 +73,10 @@ func _icon(relic: RelicData, side: int, fights: int) -> Button:
 	b.name = "Relic_%s" % relic.id
 	b.size = Vector2(side, side)
 	b.focus_mode = Control.FOCUS_NONE
-	var style := UiKit.panel_style(UiKit.BLUE_DARK, UiKit.rarity_color(relic.rarity), 1)
+	var style := UiKit.panel_style(UiKit.BLUE_DARK, UiKit.rarity_color(relic.rarity) if fights <= 0 else UiKit.TRIM, 1)
 	for state: String in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(state, style)
-	b.tooltip_text = "%s\n%s" % [relic.display_name, relic.build_description()]
+	b.tooltip_text = "%s%s\n%s" % [relic.display_name, " · " + CardData.rarity_name(relic.rarity) if fights <= 0 else "", relic.build_description()]
 	if fights > 0:
 		b.tooltip_text += "\n%d fights left" % fights
 	var icon := UiKit.relic_icon(relic, side - 2)
@@ -84,6 +84,10 @@ func _icon(relic: RelicData, side: int, fights: int) -> Button:
 	icon.size = Vector2(side - 2, side - 2)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(icon)
+	if fights <= 0:
+		var gem := UiKit.rarity_gem(relic.rarity, 11)
+		gem.position = Vector2(-1, -1)
+		b.add_child(gem)
 	var badge := UiKit.stack_badge(relic, 11) if fights <= 0 else UiKit.count_badge(str(fights), 11)
 	if badge != null:
 		badge.offset_top += 4

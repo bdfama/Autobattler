@@ -71,6 +71,8 @@ func _initialize() -> void:
 	await _test_run_header()
 	_test_merge_popup()
 	_test_effect_icons()
+	_test_rarity_marks()
+	_test_reaction_numbers()
 	await _test_battle_steps()
 	await _test_placement_under_details()
 	_test_class_heroes()
@@ -1950,13 +1952,25 @@ func _test_merge_popup() -> void:
 		var gained: Array = popup.gains(keep, other)
 		check(rows["heart"]["old"] == str(before.max_hp) and rows["sword"]["old"] == str(before.attack), "old stats are those of the hero panel")
 		check(rows["level"]["new"] == str(preview.level) and rows["slot"]["new"] == str(preview.item_slots()), "level and slots from the preview")
-		var texts := "\n".join(preview.skill_lines())
-		for item: Dictionary in gained:
-			if item["kind"] == "skill":
-				check(texts.contains(item["text"].get_slice("\n", 1)), "a gained skill is in the result: " + item["text"])
-		for item: Dictionary in lost:
-			if item["kind"] == "skill":
-				check(not texts.contains(item["text"].replace("\n", ": ")), "a lost skill is not in the result: " + item["text"])
+		var changes: Array = popup.skill_changes(keep, other)
+		var slots := {keep: 0, other: 0}
+		for change: Dictionary in changes:
+			var from: CardInstance = change["from"]
+			var of_part := from == other
+			var i: int = slots[from]
+			slots[from] += 1
+			var unit := from.data.unit
+			var now: int = preview.active_skills(of_part)[i]
+			check(change["new"][0]["text"] == "%s\n%s" % [unit.skill_names[now], HeroSkill.describe(unit, now, preview.level, unit.skill_power_at(preview.level))],
+				"slot %d of %s is slot %d of the result" % [i, unit.id, i])
+			if change["state"] == "change":
+				var was: int = from.active_skills(false)[i]
+				check(change["old"][0]["text"] == "%s\n%s" % [unit.skill_names[was], HeroSkill.describe(unit, was, from.level, unit.skill_power_at(from.level))], "the old skill of the same slot")
+		check(slots[keep] == (0 if preview.level == keep.level else 3) and slots[other] == 3, "each slot that changes shows once at %s" % [levels])
+		check(not changes.any(func(c: Dictionary) -> bool: return c["state"] == "lost"), "no hero skill is lost: each slot has a successor")
+		check(changes.all(func(c: Dictionary) -> bool: return (c["state"] == "new") == (c["from"] == other and other.level == preview.level)), "only skills that come along as they are count as new")
+		for id: String in ["level", "heart", "sword", "magic", "skill", "slot"]:
+			check(rows.has(id) and not rows[id]["minor"], "%s always has a row" % id)
 		var kinds: Array = lost.map(func(i: Dictionary) -> String: return i["kind"])
 		check(kinds.has("hero") and kinds.has("board"), "the other hero and its place are lost")
 		check(kinds.has("slots") == (preview.item_slots() < keep.item_slots() + other.item_slots()), "team slots at level %s" % [levels])
@@ -1983,9 +1997,13 @@ func _test_merge_popup() -> void:
 	var edge := CardInstance.new(card("flame_edge"))
 	run.board.clear()
 	run.deck.assign([nova, spike, edge])
-	var gains: Array = popup.gains(nova, spike)
-	check(gains.any(func(i: Dictionary) -> bool: return i["text"].contains("Magma Eruption")) and popup.losses(nova, spike).size() == 2, "two skills become their combo")
-	check(popup.losses(nova, edge).is_empty(), "without a combo both skills stay")
+	var fused: Array = popup.skill_changes(nova, spike)
+	check(fused.size() == 1 and fused[0]["old"].size() == 2 and fused[0]["new"][0]["text"].contains("Magma Eruption"), "two skills become their combo")
+	check(fused[0]["new"][0]["text"].contains(run.merge_preview(nova, spike).fused_combo().build_description(2)), "the combo has the numbers of the preview")
+	check(popup.losses(nova, spike).is_empty() and popup.losses(nova, edge).is_empty(), "a fuse loses no skill")
+	var both: Array = popup.skill_changes(nova, edge)
+	check(both.size() == 2 and both.all(func(c: Dictionary) -> bool: return c["state"] == "change"), "without a combo both skills stay, a level higher")
+	check(both[1]["new"][0]["text"].contains(edge.data.build_description(2)), "the second skill gets the new level too")
 	run.deck.clear()
 
 	# The popup itself builds, and clicking the other portrait swaps who stays.
@@ -2017,6 +2035,90 @@ func _test_effect_icons() -> void:
 	for skill: CardData in lib.cards.values():
 		if skill.kind == CardData.Kind.SKILL:
 			check(not icons.of_skill_card(skill, 1).is_empty(), "%s in icons" % skill.id)
+
+
+## Every grade has its own gem on cards, heroes, gear and relics.
+func _test_rarity_marks() -> void:
+	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
+	var view_script: GDScript = load("res://scripts/ui/card_view.gd")
+	var run := _fresh_run()
+	var order: Array = [CardData.Rarity.COMMON, CardData.Rarity.UNCOMMON, CardData.Rarity.RARE, CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY]
+	var shapes := {}
+	for i in order.size():
+		var rarity: CardData.Rarity = order[i]
+		check(ui.RARITY_GRADE[rarity] == i + 1, "Epic ranks below Legendary")
+		for side: int in [11, 16, 22]:
+			var picture: Image = ui.rarity_texture(rarity, side).get_image()
+			check(picture.get_width() == side, "gem of %d px" % side)
+			var shape := "%d:" % side
+			for y in side:
+				for x in side:
+					shape += "#" if picture.get_pixel(x, y).a > 0.5 else "."
+			shapes[shape] = true
+		for id: String in ["fire_nova", "emberroot", "swift_strikes", "battle_hymn"]:
+			var data: CardData = card(id).duplicate()
+			data.rarity = rarity
+			for compact: bool in [false, true]:
+				var view: Control = view_script.new().setup(data, 1, true, compact)
+				_check_gem(view, rarity, "%s compact %s" % [id, compact])
+				if not compact:
+					check(view.find_child("RarityName", true, false).text == CardData.rarity_name(rarity), "%s names its grade" % id)
+				view.free()
+		var relic := _test_relic("gem", rarity)
+		var button: Control = ui.relic_card(relic, func() -> void: pass)
+		_check_gem(button, rarity, "relic card")
+		check(button.find_child("RarityName", true, false).text == CardData.rarity_name(rarity), "a relic card names its grade")
+		button.free()
+		run.relics.assign([relic])
+		var popup: Control = load("res://scripts/ui/relic_list.gd").new()
+		root.add_child(popup)
+		_check_gem(popup.find_child("Tile_gem", true, false), rarity, "relic tile")
+		check(popup.find_child("RarityName", true, false).text == CardData.rarity_name(rarity), "the relic detail names its grade")
+		popup.free()
+	check(shapes.size() == 15, "every grade has its own shape at every size")
+	var curse: Control = view_script.new().setup(card("hex"))
+	check(curse.find_child("RarityGem", true, false) == null, "a curse has no grade")
+	curse.free()
+	run.relics.clear()
+
+
+func _check_gem(node: Node, rarity: CardData.Rarity, what: String) -> void:
+	var gem := node.find_child("RarityGem", true, false) as TextureRect
+	var grade: int = [CardData.Rarity.COMMON, CardData.Rarity.UNCOMMON, CardData.Rarity.RARE, CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY].find(rarity) + 1
+	check(gem != null and gem.texture.resource_path.ends_with("rarity_%d.png" % grade), "%s shows the gem of grade %d" % [what, grade])
+
+
+## The Elements popup shows what a reaction really gives in a fight.
+func _test_reaction_numbers() -> void:
+	var help: GDScript = load("res://scripts/ui/elements_help.gd")
+	_fresh_run()
+	for combo: SkillComboData in BattleSim.combos:
+		var shown: Array[Effect] = help.in_fight(combo).effects
+		var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "slimes")
+		var hero := sim.units[0]
+		hero.magic_power = 0
+		for unit in sim.units:
+			unit.max_hp = 1000
+			unit.hp = 500 # Room for healing.
+			unit.armor = 0
+			unit.magic_resist = 0
+			unit.resists = {}
+			unit.element = CardData.Element.NEUTRAL as CardData.Element
+		var foe: BattleUnit = sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY)[0]
+		sim.set_mark(foe, combo.element_a)
+		sim._take_events()
+		sim._mark_or_react(hero, foe, combo.element_b)
+		for effect in shown:
+			if effect is DamageEffect:
+				check(500 - foe.hp == effect.amount * effect.hits, "%s: %d damage shown, %d done" % [combo.id, effect.amount, 500 - foe.hp])
+			elif effect is HealEffect:
+				check(hero.hp - 500 == effect.amount, "%s: %d heal shown, %d done" % [combo.id, effect.amount, hero.hp - 500])
+			elif effect is ApplyStatusEffect:
+				var target := hero if effect.target == Effect.Target.ALL_ALLIES else foe
+				if effect.status == BattleUnit.Status.STUN:
+					check(target.stun_ticks == effect.stacks * BattleSim.TICKS_PER_SECOND, "%s: stun" % combo.id)
+				else:
+					check(target.get_status(effect.status) == effect.stacks, "%s: %d stacks shown, %d done" % [combo.id, effect.stacks, target.get_status(effect.status)])
 
 
 func _test_class_heroes() -> void:

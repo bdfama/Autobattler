@@ -27,10 +27,10 @@ func _ready() -> void:
 	_wheel(boxes, [CardData.Element.LIGHT, CardData.Element.SHADOW], "", [["up", strong]],
 		"Light deals x%s damage to Shadow, and normal damage to the rest." % strong)
 
-	var how := UiKit.label("Hit a marked enemy with another element: reaction at %d%%" % int(round(rules.reaction_power * 100)), 16, UiKit.MUTED)
+	var how := UiKit.label("Hit a marked enemy with another element for a reaction", 16, UiKit.MUTED)
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	how.mouse_filter = Control.MOUSE_FILTER_PASS
-	how.tooltip_text = "Elemental damage marks an enemy with a colored dot.\nA reaction has %d%% of the strength shown here." % int(round(rules.reaction_power * 100))
+	how.tooltip_text = "Elemental damage marks an enemy with a colored dot.\nThe numbers are for a level 1 hero, before its bonuses and the enemy's resists."
 	column.add_child(how)
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -38,10 +38,29 @@ func _ready() -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	column.add_child(grid)
 	for combo: SkillComboData in BattleSim.combos:
-		grid.add_child(_reaction(combo))
+		grid.add_child(_reaction(in_fight(combo)))
 	var close := UiKit.button("Close", queue_free)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)
+
+
+## The combo with the amounts it has as a reaction at level 1. The scaling and rounding are
+## those of the fight itself (BattleSim._scaled).
+static func in_fight(combo: SkillComboData) -> SkillComboData:
+	var sim := RunState._preview_sim([], 1)
+	sim._reacting = true
+	var copy: SkillComboData = combo.duplicate()
+	var effects: Array[Effect] = []
+	for effect in combo.effects:
+		if effect == null:
+			continue
+		var scaled: Effect = effect.duplicate()
+		for field: StringName in [&"amount", &"stacks"]:
+			if field in scaled:
+				scaled.set(field, sim._scaled(scaled.get(field)))
+		effects.append(scaled)
+	copy.effects = effects
+	return copy
 
 
 ## Elements with arrows between them (strong against the next) and the damage factors.

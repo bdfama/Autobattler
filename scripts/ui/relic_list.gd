@@ -15,6 +15,7 @@ var _grid: GridContainer
 var _scroll: ScrollContainer
 var _icon: CenterContainer
 var _name: Label
+var _grade: CenterContainer
 var _info: Label
 var _text: RichTextLabel
 
@@ -65,6 +66,8 @@ func _detail_panel() -> Control:
 	texts.add_child(top)
 	_name = UiKit.heading("", 19)
 	top.add_child(_name)
+	_grade = CenterContainer.new()
+	top.add_child(_grade)
 	_info = UiKit.label("", 15, UiKit.MUTED)
 	top.add_child(_info)
 	_text = RulesText.create("", CardData.Element.NEUTRAL, WIDTH - 130, 16)
@@ -103,7 +106,7 @@ func _tile(relic: RelicData, fights: int) -> Button:
 	b.custom_minimum_size = Vector2(TILE, TILE)
 	b.focus_mode = Control.FOCUS_NONE
 	var selected := relic == _selected
-	var border := Color.WHITE if selected else UiKit.rarity_color(relic.rarity)
+	var border := Color.WHITE if selected else (UiKit.rarity_color(relic.rarity) if fights <= 0 else UiKit.TRIM)
 	var fill := UiKit.DEEP_TEAL if selected else UiKit.INSET
 	for state: String in ["normal", "pressed"]:
 		b.add_theme_stylebox_override(state, UiKit.panel_style(fill, border, 2))
@@ -113,6 +116,10 @@ func _tile(relic: RelicData, fights: int) -> Button:
 	icon.size = Vector2(48, 48)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(icon)
+	if fights <= 0:
+		var gem := UiKit.rarity_gem(relic.rarity, 16)
+		gem.position = Vector2(1, 1)
+		b.add_child(gem)
 	var badge := UiKit.stack_badge(relic, 15) if fights <= 0 else UiKit.count_badge(str(fights), 15)
 	if badge != null:
 		badge.offset_left -= 6
@@ -133,14 +140,16 @@ func _hover(relic: RelicData) -> void:
 
 func _show_detail() -> void:
 	var relic := _hovered if _hovered != null else _selected
-	for child in _icon.get_children():
-		_icon.remove_child(child)
+	for child in _icon.get_children() + _grade.get_children():
+		child.get_parent().remove_child(child)
 		child.queue_free()
 	if relic == null:
 		return
 	_icon.add_child(UiKit.relic_icon(relic, 64))
 	_name.text = relic.display_name
-	_name.add_theme_color_override("font_color", UiKit.rarity_color(relic.rarity))
+	_name.add_theme_color_override("font_color", UiKit.rarity_color(relic.rarity) if UiKit.has_rarity(relic) else UiKit.GOLD)
+	if UiKit.has_rarity(relic):
+		_grade.add_child(UiKit.rarity_tag(relic.rarity, 16, 15))
 	var max_stacks := UiKit.max_stacks(relic)
 	_info.text = "%d/%d" % [RunState.relic_stacks.get(relic.id, 0), max_stacks] if max_stacks > 0 else ""
 	for blessing in RunState.blessings:
