@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/water_drop.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"water_drop"
+display_name = "Water Drop"
+zone = 2
+tier = 1
+icon = ExtResource("2")
+text = "Skills cost {cost}% less mana."
+mods = {}
+rule = &"mana_cost"
+values = {"cost": 10}

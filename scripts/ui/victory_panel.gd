@@ -496,6 +496,10 @@ func _source_icon(data: Dictionary, library: ContentLibrary) -> Control:
 		&"reaction":
 			if library.combos.has(id):
 				picture = _combo_icon(library.combos[id])
+		&"tile":
+			var tile: BuffTileData = library.buff_tiles.get(id)
+			if tile != null:
+				picture = _picture(tile.icon, 36)
 		&"relic":
 			var relic := _relic(id, library)
 			if relic != null:

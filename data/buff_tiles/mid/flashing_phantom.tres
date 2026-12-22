@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/flashing_phantom.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"flashing_phantom"
+display_name = "Flashing Phantom"
+zone = 1
+tier = 3
+icon = ExtResource("2")
+text = "On each kill, teleports behind the weakest enemy."
+mods = {}
+rule = &"kill_teleport"
+values = {}

@@ -51,6 +51,10 @@ var visited: Array[int] = []
 var last_gold_reward: int = 0
 var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
+## Buff tiles earned from the first bosses; on every battlefield of the run.
+var buff_tiles: Array[BuffTileData] = []
+## The tiles to choose from after a boss (one front, one middle, one back); empty = no choice.
+var tile_offer: Array[BuffTileData] = []
 var last_victory: bool = false
 var gems_earned: int = 0
 var seed_value: int = 0
@@ -94,6 +98,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	current_node = -1
 	gems_earned = 0
 	pending_relic_choice = false
+	buff_tiles.clear()
+	tile_offer.clear()
 	act = 1
 	floor_offset = 0
 	cleared_all_acts = false
@@ -618,6 +624,8 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	if map[current_node].type == MapNode.Type.BOSS:
 		# Every boss gives a relic. The last boss of an act opens the next act.
 		pending_relic_choice = true
+		# The first three also give a buff tile.
+		_offer_tiles()
 		if map[current_node].floor_index == act_floors() - 1:
 			pending_next_act = true
 			if act == rules.bosses_per_act.size() and not cleared_all_acts:
@@ -765,6 +773,46 @@ func place_hero(card: CardInstance, cell: Vector2i) -> bool:
 	board[cell] = card
 	changed.emit()
 	return true
+
+
+## The battlefield of the current fight.
+func board_layout() -> BoardLayout:
+	var layout := BoardLayout.for_fight(act, floor_number())
+	layout.add_tiles(buff_tiles)
+	return layout
+
+
+## The n-th boss offers tier n: one random tile per zone.
+func _offer_tiles() -> void:
+	tile_offer.clear()
+	var tier := buff_tiles.size() + 1
+	if tier > BuffTileData.MAX_TIER:
+		return
+	for zone: UnitData.Zone in BoardLayout.TILE_CELLS:
+		var pool := CardDB.buff_tiles(tier, zone)
+		if not pool.is_empty():
+			tile_offer.append(pool[rng.randi_range(0, pool.size() - 1)])
+
+
+## The buff tile you choose after one of the first bosses.
+func add_buff_tile(tile: BuffTileData) -> void:
+	if tile in tile_offer:
+		tile_offer.clear()
+		buff_tiles.append(tile)
+		changed.emit()
+
+
+## Heroes keep their cells between fights; those whose cell does not exist on this
+## battlefield move to the nearest free one.
+func settle_board() -> void:
+	var layout := board_layout()
+	for cell: Vector2i in board.keys():
+		if layout.has_cell(cell):
+			continue
+		var spot := layout.nearest_free(cell, board, BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT - 1)
+		if spot != Vector2i(-1, -1):
+			board[spot] = board[cell]
+			board.erase(cell)
 
 
 ## Moves (or swaps) heroes on the board during preparation.

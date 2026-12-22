@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/war_drum.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"war_drum"
+display_name = "War Drum"
+zone = 0
+tier = 2
+icon = ExtResource("2")
+text = "+{move}% movement speed after leaving this tile."
+mods = {}
+rule = &"move_after_leaving"
+values = {"move": 20}

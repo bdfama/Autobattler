@@ -19,13 +19,23 @@ func fight(stat: Dictionary) -> String:
 		var bg: Array = run.bag()
 		if run.can_fuse_skills(bg[0], bg[1]): run.fuse_skills(bg[0], bg[1])
 		while run.has_pending_level_up(): run.choose_perk(0)
+	run.settle_board()
+	var layout = run.board_layout() if OS.get_environment("PLAIN") != "1" else null
+	for cell in (layout.tiles if layout != null else {}): # heroes keep their cells: step onto a new tile of your zone
+		for from in run.board.keys():
+			if not run.board.has(cell) and not layout.tiles.has(from) and run.board[from].data.unit.preferred_zone == layout.tiles[cell].zone:
+				run.move_hero(from, cell)
 	for h in ([] if solo else run.bench()):
 		if h.get_cost() <= energy and run.board.size() < 12:
 			var rows := {0: [5, 6], 1: [7], 2: [8, 9]}
+			var done := false
+			for cell in (layout.tiles if layout != null else {}): # a free buff tile of its zone first
+				if not done and layout.tiles[cell].zone == h.data.unit.preferred_zone and not run.board.has(cell):
+					done = run.place_hero(h, cell)
 			for y in rows[h.data.unit.preferred_zone] + [6, 7, 8, 9, 5]:
-				var done := false
+				if done: break
 				for x in [3, 2, 4, 1, 5, 0, 6]:
-					if run.place_hero(h, Vector2i(x, y)): done = true; break
+					if (layout == null or layout.has_cell(Vector2i(x, y))) and run.place_hero(h, Vector2i(x, y)): done = true; break
 				if done: break
 			energy -= h.get_cost()
 	if solo or OS.get_environment("YOU") == "1":
@@ -36,7 +46,7 @@ func fight(stat: Dictionary) -> String:
 			if h.has_free_item_slot(): run.equip(g, h); break
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
-	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks)
+	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
 	run.lock_gear()
 	var hand: Array = run.draw_hand()
 	var ev: Array = sim.start()
@@ -84,6 +94,12 @@ func go():
 					var cards: Array = run.reward_cards(5 if elite else 4)
 					cards.sort_custom(func(a, b): return val(a) > val(b))
 					for i in (2 if elite else 1): run.acquire(cards[i])
+				if run.tile_offer.size(): # the zone with most heroes
+					var most = run.tile_offer[0]
+					var in_zone := func(t) -> int: return run.board.values().filter(func(h): return h.data.unit.preferred_zone == t.zone).size()
+					for t in run.tile_offer:
+						if in_zone.call(t) > in_zone.call(most): most = t
+					run.add_buff_tile(most)
 				if run.pending_relic_choice:
 					var r: Array = run.random_relics(1)
 					if r.size(): run.add_relic(r[0])

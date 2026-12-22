@@ -58,6 +58,10 @@ func _initialize() -> void:
 	_test_skill_fusing()
 	_test_campfire_rotation()
 	_test_every_encounter_ends()
+	_test_board_layouts()
+	_test_floor_spots()
+	_test_boss_tiles()
+	_test_buff_tile_rules()
 	_test_element_wheel()
 	_test_reactions()
 	_test_you_fights()
@@ -78,6 +82,8 @@ func _initialize() -> void:
 	_test_rarity_marks()
 	_test_reaction_numbers()
 	await _test_placement_spots()
+	await _test_missing_cells_on_screen()
+	await _test_tile_choice()
 	await _test_battle_steps()
 	await _test_placement_under_details()
 	_test_class_heroes()
@@ -1068,11 +1074,11 @@ func _test_board_geometry() -> void:
 	for point: Vector2 in [Vector2(730, 120), Vector2(1156, 334), Vector2(550, 640), Vector2(124, 424),
 			Vector2(200, 200), Vector2(1100, 600), Vector2.ZERO]:
 		check(view.point_to_cell(point) == none, "%s is outside the floor" % point)
-	for names: Array in view.WORLDS:
-		for island: StringName in names:
-			check(view.ISLANDS.has(island) and ResourceLoader.exists(view.ISLANDS[island]["texture"]), "island %s has art" % island)
-	check(view.world_for(3, 1) == view.ISLANDS[&"spire"] and view.world_for(3, 2) == view.ISLANDS[&"frost"]
-		and view.world_for(6, 3) == view.ISLANDS[&"spire"], "fights take turns between the islands of a world")
+	for id: StringName in BoardLayout.LAYOUTS:
+		var island: StringName = BoardLayout.of(id).island
+		check(view.ISLANDS.has(island) and ResourceLoader.exists(view.ISLANDS[island]["texture"]), "island %s has art" % island)
+	check(BoardLayout.for_fight(3, 1).id == &"spire" and BoardLayout.for_fight(3, 2).id == &"frost"
+		and BoardLayout.for_fight(6, 3).id == &"spire_cross", "fights take turns between the islands of a world")
 
 
 func _test_unit_sprite() -> void:
@@ -2409,6 +2415,59 @@ func _test_placement_spots() -> void:
 	screen.free()
 
 
+func _test_missing_cells_on_screen() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].floor_index == 1:
+			run.current_node = id
+			break
+	run.map[run.current_node].encounter = lib.encounters[&"slimes"]
+	run.buff_tiles.assign([lib.buff_tiles[&"gust"]])
+	var hero := CardInstance.new(card("mosswarden"))
+	run.deck.append(hero)
+	run.board.clear()
+	run.board[Vector2i(0, 9)] = hero
+	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	var layout: BoardLayout = screen._board.layout
+	var cell: Vector2i = run.hero_cell(hero)
+	check(layout.id == &"verdant_steps" and run.board.size() == 1 and layout.has_cell(cell), "a hero on a missing cell moves to an existing one")
+	check(not screen._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
+		"heroes can't be put on missing cells")
+	screen._update_spots({"hero_cell": cell}, screen._board.cell_center(Vector2i(3, 7)))
+	check(screen._hint.text.begins_with("Gust"), "the hint explains the tile under a carried hero")
+	var floor_cell: Control = screen._board._cells[Vector2i(3, 7)]
+	check(floor_cell.tile == lib.buff_tiles[&"gust"] and floor_cell.tooltip_text.begins_with("Gust"), "the tile lies on the floor")
+	screen._start_fight()
+	check(screen.sim.layout == layout, "the fight uses the layout of the screen")
+	screen.free()
+
+
+## After a boss: a buff tile first, then the relic and the cards.
+func _test_tile_choice() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].floor_index == 1:
+			run.current_node = id
+			break
+	run.pending_relic_choice = true
+	run.tile_offer.assign([lib.buff_tiles[&"altar_of_the_martyr"], lib.buff_tiles[&"super_toxin"], lib.buff_tiles[&"death_ray"]])
+	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	var buttons := screen.find_children("Tile_*", "Button", true, false)
+	check(buttons.size() == 3, "three tiles to choose from")
+	(screen.find_child("Tile_super_toxin", true, false) as Button).pressed.emit()
+	await process_frame
+	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "pressing a tile takes it")
+	check(screen.find_children("Tile_*", "Button", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
+		func(l: Label) -> bool: return l.text == "Choose a relic"), "the relic step follows")
+	screen.free()
+
+
 func _test_class_heroes() -> void:
 	var types := {UnitData.HeroType.NATURE: 0, UnitData.HeroType.MECH: 0}
 	for hero_card: CardData in _class_heroes():
@@ -3153,3 +3212,485 @@ func _balance_report() -> void:
 				hp += sim.commander.hp
 			seconds += sim.tick / 10.0
 		print("  %-14s %3d%%  avg player HP left %2d  avg %.0fs" % [id, wins * 2, hp / maxi(wins, 1), seconds / 50])
+
+
+func _layout_sim(layout: BoardLayout, heroes: Array, encounter_id: String, seed_value: int = 1, act: int = 1) -> BattleSim:
+	return BattleSim.new(lib.rules, 50, 50, heroes, lib.encounters[StringName(encounter_id)], 3, [] as Array[RelicData], seed_value, act,
+		null, {}, layout)
+
+
+func _test_board_layouts() -> void:
+	for names: Array in BoardLayout.WORLDS:
+		for layout_id: StringName in names:
+			check(BoardLayout.LAYOUTS.has(layout_id), "world layout %s exists" % layout_id)
+	check(BoardLayout.for_fight(4, 2).id == &"verdant_steps", "the Eternal cycles through the layouts")
+	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
+	for layout_id: StringName in BoardLayout.LAYOUTS:
+		var layout := BoardLayout.of(layout_id)
+		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2}[String(layout.island).get_slice("_", 0)],
+			"%s: number of debuff spots" % layout_id)
+		for cell: Vector2i in layout.spots:
+			check(cell.y < BattleSim.PLAYER_FIRST_ROW, "%s: only debuffs, on the enemy half" % layout_id)
+			check(layout.has_cell(cell), "%s: spot %s is on the floor" % [layout_id, cell])
+		for e: EncounterData in lib.encounters.values():
+			for s in e.enemies:
+				check(layout.has_cell(s.cell), "%s: %s enemy at %s is on the floor" % [layout_id, e.id, s.cell])
+		var reached: Array[Vector2i] = [Vector2i(3, 5)]
+		var index := 0
+		while index < reached.size():
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					var cell := reached[index] + Vector2i(dx, dy)
+					if layout.has_cell(cell) and not reached.has(cell):
+						reached.append(cell)
+			index += 1
+		check(reached.size() == full - layout.gone.size(), "%s: the floor is one piece" % layout_id)
+
+		var off := 0
+		var encounters: Array = lib.encounters.keys()
+		encounters.sort()
+		for seed_value in 12:
+			# The corner heroes stand on a missing cell in the cut-off layouts.
+			var sim := _layout_sim(layout, [_hero("ember_knight", Vector2i(0, 9)), _hero("grove_warden", Vector2i(6, 9)),
+				_hero("ember_knight", Vector2i(3, 5)), _hero("grove_warden", Vector2i(2, 7))],
+				String(encounters[seed_value % encounters.size()]), seed_value, 3)
+			sim.start()
+			var cells: Dictionary = {}
+			for unit in sim.units:
+				cells[unit.cell] = true
+			check(cells.size() == sim.units.size(), "%s: everyone starts on an own cell" % layout_id)
+			while not sim.finished:
+				sim.step()
+				for unit in sim.units:
+					off += int(unit.is_alive() and not layout.has_cell(unit.cell))
+		check(off == 0, "%s: no unit ever stands on a missing cell (%d)" % [layout_id, off])
+
+	# A wall with one hole at the side: walking straight at the foe ends against it.
+	var wall := BoardLayout.plain()
+	for x in range(0, 6):
+		wall.gone[Vector2i(x, 5)] = true
+		wall.gone[Vector2i(x, 6)] = true
+	var sim := _layout_sim(wall, [_hero("ember_knight", Vector2i(0, 7))], "slimes")
+	sim.start()
+	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	for enemy in sim.living(BattleSim.Team.ENEMY):
+		enemy.stun_ticks = 100000
+		if enemy != foe:
+			enemy.hp = 0
+	foe.cell = Vector2i(0, 4)
+	for i in 300:
+		if sim.cells_apart(hero.cell, foe.cell) <= hero.attack_range:
+			break
+		sim.step()
+	check(sim.cells_apart(hero.cell, foe.cell) <= hero.attack_range, "a melee hero walks around a gap to its foe")
+
+
+func _test_floor_spots() -> void:
+	var heroes := func() -> Array: return [_hero("ember_knight", Vector2i(3, 5)), _hero("grove_warden", Vector2i(2, 8))]
+	var a := _layout_sim(null, heroes.call(), "slimes", 5, 2)
+	var b := _layout_sim(BoardLayout.of(&"verdant"), heroes.call(), "slimes", 5, 2)
+	var log_a := a.start()
+	var log_b := b.start()
+	while not a.finished:
+		log_a.append_array(a.step())
+	while not b.finished:
+		log_b.append_array(b.step())
+	check(str(log_a) == str(log_b) and a.rng.state == b.rng.state, "a plain layout changes nothing")
+
+	var layout := BoardLayout.plain()
+	layout.spots = {Vector2i(3, 9): BoardLayout.Spot.MIRE, Vector2i(4, 9): BoardLayout.Spot.EMBER}
+	var sim := _layout_sim(layout, [_hero("ember_knight", Vector2i(6, 9))], "slimes")
+	sim.start()
+	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
+	hero.max_hp = 1000
+	hero.hp = 520
+	sim.take_events()
+	sim.place_unit(hero, Vector2i(4, 9))
+	sim._tick_spot(hero)
+	check(hero.hp == 500, "Ember burns 2% per second")
+	hero.hp = 1
+	sim._tick_spot(hero)
+	check(not hero.is_alive(), "Ember can kill")
+	hero.hp = 500
+	sim.take_events()
+	sim.place_unit(hero, Vector2i(6, 9))
+	check(sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "spot" and not e["on"]), "stepping off is reported")
+	var interval := sim._attack_interval(hero)
+	sim.place_unit(hero, Vector2i(3, 9))
+	check(sim._attack_interval(hero) == roundi(interval * 1.25), "Mire: slower attacks")
+	check(sim.spot_of(sim.commander) == -1, "You stand on no spot")
+	var enemy: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	enemy.cell = Vector2i(4, 9)
+	check(sim.spot_of(enemy) == BoardLayout.Spot.EMBER, "a debuff spot works on enemies too")
+
+
+func _test_boss_tiles() -> void:
+	var counts := {}
+	for tile: BuffTileData in lib.buff_tiles.values():
+		counts[[tile.zone, tile.tier]] = counts.get([tile.zone, tile.tier], 0) + 1
+		check(tile.icon != null and not tile.describe().contains("{"), "%s: icon and numbers in the text" % tile.id)
+		check(tile.rule != &"" or not tile.mods.is_empty(), "%s does something" % tile.id)
+		for stat: String in tile.mods:
+			check(tile.values.has(tile.mods[stat]), "%s: value of %s" % [tile.id, stat])
+	check(lib.buff_tiles.size() == 61 and counts.size() == 9, "61 tiles over three zones and tiers")
+	for layout_id: StringName in BoardLayout.LAYOUTS:
+		for zone: UnitData.Zone in BoardLayout.TILE_CELLS:
+			for cell: Vector2i in BoardLayout.TILE_CELLS[zone]:
+				check(BoardLayout.of(layout_id).has_cell(cell) and BattleSim.is_player_cell(cell) and BattleSim.zone_of_row(cell.y) == zone,
+					"%s: tile cell %s lies in its zone" % [layout_id, cell])
+
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.BOSS:
+			run.current_node = id
+	run.map[run.current_node].encounter = lib.encounters[&"slimes"]
+	check(run.board_layout().tiles.is_empty(), "no tiles before the first boss")
+	for count in range(1, 5):
+		run.finish_battle("player", 50)
+		var zones: Array = run.tile_offer.map(func(t: BuffTileData) -> int: return t.zone)
+		check(zones == ([0, 1, 2] if count <= 3 else []), "boss %d offers a tile per zone: %s" % [count, zones])
+		check(run.tile_offer.all(func(t: BuffTileData) -> bool: return t.tier == count), "boss %d offers tier %d" % [count, count])
+		run.add_buff_tile(lib.buff_tiles[&"iron_tile"] if count > 1 else lib.buff_tiles[&"death_ray"])
+		check(run.buff_tiles.size() == mini(count - 1, 3), "only an offered tile can be taken")
+		if count <= 3:
+			run.add_buff_tile(run.tile_offer[0])
+		check(run.buff_tiles.size() == mini(count, 3) and run.board_layout().tiles.size() == mini(count, 3), "tiles after boss %d" % count)
+	run.start_run(lib.classes[&"warrior"], 6)
+	check(run.buff_tiles.is_empty(), "a new run starts without tiles")
+
+
+func _test_buff_tile_rules() -> void:
+	var cell := Vector2i(3, 6)
+	# A melee hero without a bar of its own on the tile, two bare enemies.
+	var make := func(id: String, encounter: String = "golem_pair", with_ally: bool = false) -> BattleSim:
+		var layout := BoardLayout.plain()
+		layout.tiles[cell] = lib.buff_tiles[StringName(id)]
+		var heroes := [_hero("ember_knight", cell)]
+		if with_ally:
+			heroes.append(_hero("thorn_archer", Vector2i(4, 6)))
+		var sim := BattleSim.new(lib.rules, 50, 50, heroes, lib.encounters[StringName(encounter)], 1, [], 1, 1, null, {}, layout)
+		for unit in sim.units:
+			_clear_defenses(unit)
+			unit.crit_chance = 0
+			unit.on_hit_effects.clear()
+			unit.ability_effects = []
+			if unit.team == BattleSim.Team.ENEMY:
+				unit.hp = 1000
+				unit.max_hp = 1000
+		return sim
+	var foes := func(sim: BattleSim) -> Array[BattleUnit]: return sim.living(BattleSim.Team.ENEMY)
+	var hit := func(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int = 100, basic: bool = false) -> int:
+		var before := target.hp + target.block
+		sim.deal_damage(source, target, amount, basic)
+		return before - target.hp - target.block
+	var skill := func(sim: BattleSim, amount: int = 100) -> int:
+		var effect := DamageEffect.new()
+		effect.amount = amount
+		effect.target = Effect.Target.ENEMY
+		var hero := sim.units[0]
+		hero.ability_effects = [effect]
+		hero.target = sim.living(BattleSim.Team.ENEMY)[0]
+		var before := hero.target.hp
+		sim.cast_all(hero)
+		return before - sim.living(BattleSim.Team.ENEMY)[0].hp
+	var events := func(sim: BattleSim, type: String) -> int:
+		return sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == type).size()
+
+	# Plain mods and the "tile" event.
+	var sim: BattleSim = make.call("iron_tile")
+	var hero := sim.units[0]
+	check(hero.armor == 0 and hero.mod_of("armor") == 10.0 and hero.tile.id == &"iron_tile", "a tile's mods reach its hero")
+	check(sim.start().filter(func(e: Dictionary) -> bool: return e["type"] == "tile").size() == 1, "the tile is announced at the start")
+
+	sim = make.call("wooden_barricade")
+	var plain := _sim([_hero("ember_knight", cell)], "golem_pair").units[0].max_hp
+	check(sim.units[0].max_hp == plain + 100 and sim.units[0].hp == plain + 100, "barricade adds max HP")
+	var wounded := _hero("ember_knight", cell)
+	wounded["card"].wound = 0.5
+	var layout := BoardLayout.plain()
+	layout.tiles[cell] = lib.buff_tiles[&"throne_of_the_colossus"]
+	hero = BattleSim.new(lib.rules, 50, 50, [wounded], lib.encounters[&"golem_pair"], 1, [], 1, 1, null, {}, layout).units[0]
+	check(hero.max_hp == int(round(plain * 1.4)) and absi(hero.hp * 2 - hero.max_hp) <= 2 and hero.mod_of("unstoppable") > 0.0,
+		"throne keeps the wounded share")
+
+	sim = make.call("vantage_point")
+	check(sim.units[0].attack_range == 2, "vantage point adds range")
+	sim = make.call("sharpshooter_nest")
+	hero = sim.units[0]
+	sim.start()
+	for i in 20:
+		sim.step()
+	check(hero.attack_range == 3 and hero.cell == cell, "the nest never walks")
+
+	sim = make.call("pebble_shield")
+	sim.start()
+	check(sim.units[0].block == 50, "pebble shield starts with block")
+	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 50),
+		"the victory screen can show what the tile did")
+
+	sim = make.call("artillery_tower")
+	hero = sim.units[0]
+	foes.call(sim)[0].cell = Vector2i(3, 0)
+	foes.call(sim)[1].cell = Vector2i(3, 5)
+	check(hero.attack_range == 99 and hit.call(sim, hero, foes.call(sim)[0]) == 130 and hit.call(sim, hero, foes.call(sim)[1]) == 100,
+		"far enemies take more")
+	sim = make.call("blood_trail")
+	foes.call(sim)[0].hp = 400
+	check(hit.call(sim, sim.units[0], foes.call(sim)[0]) == 110 and hit.call(sim, sim.units[0], foes.call(sim)[1]) == 100, "low enemies take more")
+	sim = make.call("eclipse_point")
+	foes.call(sim)[0].cell = Vector2i(0, 0)
+	foes.call(sim)[1].cell = Vector2i(6, 0)
+	check(hit.call(sim, sim.units[0], foes.call(sim)[0]) == 135, "a lone enemy takes more")
+	foes.call(sim)[1].cell = Vector2i(1, 0)
+	check(hit.call(sim, sim.units[0], foes.call(sim)[0]) == 100, "not with a neighbour")
+
+	# Crits.
+	sim = make.call("razor_edge")
+	hero = sim.units[0]
+	var foe: BattleUnit = foes.call(sim)[0]
+	foe.cell = Vector2i(3, 5)
+	check(hit.call(sim, hero, foe, 100, true) == 100, "no backstab from the front")
+	foe.target = foes.call(sim)[1]
+	check(hit.call(sim, hero, foe, 100, true) == 150, "backstab on a busy enemy")
+	sim = make.call("perfect_precision")
+	hero = sim.units[0]
+	hero.attacks_made = 3
+	check(hit.call(sim, hero, foes.call(sim)[0], 100, true) == 300, "every third attack is a mega crit")
+	sim = make.call("chrono_cut")
+	hero = sim.units[0]
+	hero.max_mana = 50
+	hero.mana = 0
+	hero.crit_chance = 100
+	hit.call(sim, hero, foes.call(sim)[0], 10, true)
+	check(hero.mana == 5, "a crit gives mana")
+	sim = make.call("void_blade")
+	foes.call(sim)[0].armor = 50
+	foes.call(sim)[0].resists[sim.units[0].element] = 50
+	check(hit.call(sim, sim.units[0], foes.call(sim)[0], 100, true) == 100, "physical damage is true damage")
+	sim = make.call("twin_blade")
+	hero = sim.units[0]
+	sim.take_events()
+	sim._attack(hero, foes.call(sim)[0])
+	check(events.call(sim, "damage") == 2, "the first attack strikes twice")
+	sim._attack(hero, foes.call(sim)[0])
+	check(events.call(sim, "damage") == 1, "only the first")
+
+	# Mana and skills.
+	sim = make.call("primordial_star")
+	hero = sim.units[0]
+	check(hero.max_mana == 0 or hero.mana == hero.max_mana - 1, "full mana at the start")
+	var class_hero := _class_heroes()[0]
+	for entry: Array in [["water_drop", 0.9, 0], ["primordial_star", 1.0, 100], ["mana_crystal", 1.0, 50]]:
+		layout = BoardLayout.plain()
+		layout.tiles[cell] = lib.buff_tiles[StringName(entry[0])]
+		var with: BattleUnit = BattleSim.new(lib.rules, 50, 50, [{"card": CardInstance.new(class_hero, 3), "cell": cell}],
+			lib.encounters[&"slimes"], 1, [], 1, 1, null, {}, layout).units[0]
+		var bare: BattleUnit = _sim([{"card": CardInstance.new(class_hero, 3), "cell": cell}], "slimes").units[0]
+		check(with.max_mana == int(round(bare.max_mana * entry[1])), "%s bar" % entry[0])
+		if entry[2] > 0:
+			check(with.mana == mini(maxi(bare.mana, with.max_mana * entry[2] / 100), with.max_mana - 1), "%s start" % entry[0])
+	layout = BoardLayout.plain()
+	layout.tiles[cell] = lib.buff_tiles[&"mana_spring"]
+	hero = BattleSim.new(lib.rules, 50, 50, [{"card": CardInstance.new(class_hero, 3), "cell": cell}],
+		lib.encounters[&"slimes"], 1, [], 1, 1, null, {}, layout).units[0]
+	check(is_equal_approx(hero.mana_regen, _sim([{"card": CardInstance.new(class_hero, 3), "cell": cell}], "slimes").units[0].mana_regen * 1.15),
+		"mana spring regenerates faster")
+
+	sim = make.call("death_ray")
+	check(skill.call(sim) == 250 and skill.call(sim) == 100, "only the first skill is a death ray")
+	sim = make.call("overload")
+	check(skill.call(sim) == 100 and skill.call(sim) == 100 and skill.call(sim) == 150, "every third skill crits")
+	sim = make.call("triple_shot")
+	foes.call(sim)[0].armor = 50
+	foes.call(sim)[0].magic_resist = 50
+	check(skill.call(sim) == 100 - 35 and hit.call(sim, sim.units[0], foes.call(sim)[0]) == 50, "skills pierce, attacks do not")
+	sim = make.call("chain_reaction")
+	var other: BattleUnit = foes.call(sim)[1]
+	skill.call(sim)
+	check(1000 - other.hp == 50 and other.mark == CardData.Element.NEUTRAL, "the skill jumps once, without a mark")
+	sim = make.call("double_cast")
+	hero = sim.units[0]
+	sim.start()
+	foe = foes.call(sim)[0]
+	for unit: BattleUnit in foes.call(sim):
+		unit.stun_ticks = 1000
+	hero.stun_ticks = 1000
+	var first: int = skill.call(sim)
+	var before := foe.hp
+	for i in 30:
+		sim.step()
+	check(first == 100 and before - foe.hp == 70, "the skill echoes once at 70%%, got %d" % (before - foe.hp))
+
+	sim = make.call("hunting_hawk")
+	foe = foes.call(sim)[0]
+	sim._attack(sim.units[0], foe)
+	sim._attack(sim.units[0], foe)
+	check(foe.mod_of("speed") == -25.0, "attacks slow, without stacking")
+	sim = make.call("super_toxin")
+	hero = sim.units[0]
+	foe = foes.call(sim)[0]
+	foe.cell = Vector2i(3, 5)
+	sim._attack(hero, foe)
+	check(foe.get_status(BattleUnit.Status.POISON) == 2 and hit.call(sim, foe, hero) == 50, "poisoned enemies hit softer")
+	before = foe.hp
+	sim.tile_rules.on_second(sim)
+	check(before - foe.hp == 10, "and lose HP every second")
+
+	# Survival.
+	sim = make.call("alchemist_pool")
+	sim.add_status(sim.units[0], BattleUnit.Status.BURN, 5)
+	sim.add_status(sim.units[0], BattleUnit.Status.POISON, 5)
+	check(sim.units[0].statuses.is_empty(), "no burn or poison")
+	sim = make.call("unbreakable_fort")
+	check(hit.call(sim, foes.call(sim)[0], sim.units[0], 40) == 20, "the fort halves damage at first")
+	sim.tick = 60
+	check(hit.call(sim, foes.call(sim)[0], sim.units[0], 40) == 40, "then not")
+	sim = make.call("diamond_crust")
+	hero = sim.units[0]
+	before = hero.hp
+	for i in 3:
+		sim._attack(foes.call(sim)[0], hero)
+		if i == 1:
+			check(hero.hp == before, "two attacks do nothing")
+	check(hero.hp < before, "the third one hits")
+	sim = make.call("crystal_colossus")
+	foe = foes.call(sim)[0]
+	hit.call(sim, foe, sim.units[0], 40)
+	check(1000 - foe.hp == 14, "damage is reflected")
+	sim = make.call("celestial_bastion", "golem_pair", true)
+	hero = sim.units[0]
+	var ally := sim.units[1]
+	ally.block = 5
+	before = hero.hp
+	check(hit.call(sim, foes.call(sim)[0], ally, 30) == 21 and before - hero.hp == 7 and ally.block == 0, "the guardian takes a share")
+	sim = make.call("lionheart")
+	hero = sim.units[0]
+	sim.lose_hp(hero, 100000, "Burn")
+	sim.lose_hp(hero, 100000, "Burn")
+	check(hero.hp == 1, "cannot die")
+	sim.tick = 40
+	sim.lose_hp(hero, 100000, "Burn")
+	check(not hero.is_alive(), "until the time is up")
+	sim = make.call("regen_core")
+	hero = sim.units[0]
+	hero.max_hp = 1000
+	hero.hp = 1000
+	sim.deal_damage(foes.call(sim)[0], hero, 810)
+	check(hero.hp == 490, "heals once at 20%%: %d" % hero.hp)
+	sim.deal_damage(foes.call(sim)[0], hero, 400)
+	check(hero.hp == 90, "only once")
+	sim = make.call("time_reversal")
+	hero = sim.units[0]
+	sim.place_unit(hero, Vector2i(0, 5))
+	sim.deal_damage(foes.call(sim)[0], hero, 100000)
+	check(hero.hp == int(round(hero.max_hp * 0.4)) and hero.cell == cell, "rewinds to the tile")
+	sim.deal_damage(foes.call(sim)[0], hero, 100000)
+	check(not hero.is_alive(), "once")
+	sim = make.call("blood_king_tile")
+	hero = sim.units[0]
+	sim.heal(hero, 30)
+	check(hero.block == 30, "overheal becomes block")
+	sim.heal(hero, 100000)
+	check(hero.block == hero.max_hp, "up to the cap")
+	sim = make.call("bloodstone")
+	hero = sim.units[0]
+	hero.hp = 1
+	foes.call(sim)[0].cell = Vector2i(3, 5)
+	hit.call(sim, hero, foes.call(sim)[0], 100, true)
+	check(hero.hp == 6, "melee lifesteal")
+	sim = make.call("lifewood_root")
+	hero = sim.units[0]
+	hero.hp = 1
+	sim._sync_spots()
+	check(hero.mod_of("regen") == 3.0, "regen while low")
+	hero.hp = hero.max_hp
+	sim._sync_spots()
+	check(hero.mod_of("regen") == 0.0, "off again")
+
+	# Deaths and executes.
+	sim = make.call("altar_of_the_martyr")
+	hero = sim.units[0]
+	foe = foes.call(sim)[0]
+	foe.cell = Vector2i(3, 4)
+	foes.call(sim)[1].cell = Vector2i(0, 0)
+	sim.lose_hp(hero, 100000, "Burn")
+	check(1000 - foe.hp == int(round(hero.max_hp * 0.25)) and foes.call(sim)[1].hp == 1000, "explodes on death")
+	sim = make.call("ascension", "golem_pair", true)
+	sim.lose_hp(sim.units[1], 100000, "Burn")
+	check(sim.units[0].magic_power == 10 and sim.units[0].mod_of("speed") == 10.0, "grows when an ally dies")
+	sim = make.call("execution_mark")
+	foe = foes.call(sim)[0]
+	foe.hp = 200
+	hit.call(sim, sim.units[0], foe, 60)
+	check(not foe.is_alive(), "a hit executes below 15%")
+	sim = make.call("throne_of_death", "golem_pair", true)
+	foe = foes.call(sim)[0]
+	foe.hp = 300
+	sim.lose_hp(foe, 60, "Poison")
+	check(not foe.is_alive() and sim.units[0].stats["kills"] == 1, "throne of death executes for its hero")
+	sim = make.call("flashing_phantom")
+	hero = sim.units[0]
+	var weak: BattleUnit = foes.call(sim)[1]
+	weak.hp = 500
+	weak.cell = Vector2i(1, 2)
+	foes.call(sim)[0].hp = 1
+	hit.call(sim, hero, foes.call(sim)[0])
+	check(hero.cell == Vector2i(1, 1) and hero.target == weak, "teleports behind the weakest after a kill")
+	sim = make.call("warm_ash")
+	foes.call(sim)[0].cell = Vector2i(3, 5)
+	foes.call(sim)[1].cell = Vector2i(0, 0)
+	sim.tile_rules.on_second(sim)
+	check(foes.call(sim)[0].hp == 995 and foes.call(sim)[1].hp == 1000, "burn aura")
+
+	# Movement.
+	sim = make.call("gust")
+	hero = sim.units[0]
+	hero.move_ticks = 7
+	var total := 0
+	for i in 28:
+		total += sim.tile_rules.move_delay(hero)
+	check(absi(total - 175) <= 1, "movement fractions are carried: %d" % total)
+	sim = make.call("war_drum")
+	hero = sim.units[0]
+	hero.move_ticks = 6
+	check(sim.tile_rules.move_delay(hero) == 5, "faster from the first step off the tile")
+	sim = make.call("speed_crystal")
+	check(sim.units[0].mod_of("attack") == 5.0, "movement speed becomes attack")
+	sim = make.call("night_hunt")
+	hero = sim.units[0]
+	hero.hp = 1
+	sim._sync_spots()
+	check(hero.mod_of("speed") == 15.0 and hero.mod_of("lifesteal") == 20.0, "night hunt wakes up when low")
+
+	# Every tile on a hero in act 3; starting elsewhere changes nothing.
+	var heroes := _class_heroes()
+	var ids := lib.buff_tiles.keys()
+	ids.sort()
+	var encounters := ["golem_march", "imp_legion", "void_lich"]
+	for i in ids.size():
+		var tile: BuffTileData = lib.buff_tiles[ids[i]]
+		var spot: Vector2i = BoardLayout.TILE_CELLS[tile.zone][0]
+		for seed_value in 3:
+			var floor_layout := BoardLayout.for_fight(3, seed_value + 1)
+			floor_layout.add_tiles([tile] as Array[BuffTileData])
+			var team := [{"card": CardInstance.new(heroes[(i + seed_value * 7) % heroes.size()], 4), "cell": spot},
+				{"card": CardInstance.new(heroes[(i * 3 + 11) % heroes.size()], 3), "cell": spot + Vector2i(1, 0)}]
+			var run := BattleSim.new(lib.rules, 50, 50, team, lib.encounters[StringName(encounters[seed_value])], 10, [], seed_value + 1, 3,
+				null, {}, floor_layout)
+			run.run_to_end()
+			check(run.finished, "%s: a fight ends" % tile.id)
+		var away: Array[String] = []
+		for with_tile: bool in [true, false]:
+			var floor_layout := BoardLayout.plain()
+			if with_tile:
+				floor_layout.add_tiles([tile] as Array[BuffTileData])
+			var run := BattleSim.new(lib.rules, 50, 50, [{"card": CardInstance.new(heroes[i % heroes.size()], 3), "cell": Vector2i(0, 6)}],
+				lib.encounters[&"golem_pair"], 1, [], 9, 1, null, {}, floor_layout)
+			var log := run.start()
+			while not run.finished:
+				log.append_array(run.step())
+			check(run.tile_rules == null and run.units[0].tile == null, "%s: nothing elsewhere" % tile.id)
+			away.append(str(log))
+		check(away[0] == away[1], "%s: same fight without standing on it" % tile.id)

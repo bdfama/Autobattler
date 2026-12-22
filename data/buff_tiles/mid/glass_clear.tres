@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/glass_clear.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"glass_clear"
+display_name = "Glass Clear"
+zone = 1
+tier = 2
+icon = ExtResource("2")
+text = "+{crit}% crit chance, but {hp_percent}% max HP."
+mods = {"crit": "crit"}
+rule = &"max_hp"
+values = {"crit": 30, "hp_percent": -10}

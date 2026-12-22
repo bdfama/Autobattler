@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/lifewood_root.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"lifewood_root"
+display_name = "Lifewood Root"
+zone = 0
+tier = 2
+icon = ExtResource("2")
+text = "Heals {regen}% max HP per second below {below}% HP."
+mods = {}
+rule = &"low_hp_mods"
+values = {"regen": 3, "below": 40}

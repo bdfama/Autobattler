@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/unbreakable_fort.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"unbreakable_fort"
+display_name = "Unbreakable Fort"
+zone = 0
+tier = 3
+icon = ExtResource("2")
+text = "Takes {less}% less damage for the first {seconds} seconds."
+mods = {}
+rule = &"opening_guard"
+values = {"less": 50, "seconds": 6}

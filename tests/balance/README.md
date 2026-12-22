@@ -15,3 +15,10 @@
   and without one cast; margin change per energy, by `spell_group` and rarity (~2 min for all). Aim per rarity C/R/E/L = 1/1.2/1.3/1.5
   times the group's base (about damage and debuff 0.019, buff 0.024, healing 0.052). AoE elemental damage also sets marks for
   reactions, so it stays high however small the amount.
+- `PLAIN=1 ... runs.sh` plays every fight on the full board without floor spots. 2026-12-22 (100 runs per build), plain -> with
+  shapes, debuff spots and earned buff spots: mage 70 -> 75%, warrior 48 -> 58% with heroes; alone mage 28 -> 28%, warrior 25 -> 25%.
+  Runs with heroes were already above the 40% target before the spots.
+- `ONLY="warrior_0_0 mage_0_0" N=100 ... runs.sh` plays only those builds. The bot picks the offered tile of the zone with most heroes and
+  puts a hero on it. With the 61 buff tiles (2026-12-22, 100 runs): mage 75%, warrior 69% with heroes (placeholder spots: 75 / 58%).
+- `for p in 0 1 2 3; do PART=$p PARTS=4 N=100 godot --headless --path . -s tests/balance/tiles.gd & done; wait` (1 min): what each buff tile adds.
+  2026-12-22 strongest: Super Toxin +0.23, Infinity +0.22, Wooden Barricade +0.20, Regen Core +0.16; about half of the tiles stay under +0.02.

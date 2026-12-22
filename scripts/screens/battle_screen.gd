@@ -72,6 +72,7 @@ var _time_scale: float = 1.0
 
 
 func _ready() -> void:
+	RunState.settle_board()
 	var drawn := RunState.draw_hand()
 	hand = drawn
 	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
@@ -91,11 +92,10 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	_board = BoardView.new()
-	_board.act = RunState.act
-	_board.floor_number = RunState.floor_number()
+	_board.layout = RunState.board_layout()
 	_board.show_spots = true
 	var sky := BattleBackdrop.new()
-	sky.horizon = BoardView.world_for(RunState.act, RunState.floor_number())["sky"]
+	sky.horizon = BoardView.island_of(_board.layout)["sky"]
 	add_child(sky)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)
@@ -118,7 +118,7 @@ func _build_ui() -> void:
 	add_child(_energy_label)
 	_hint = _outlined_label(12, UiKit.INK)
 	_hint.position = Vector2(12, 664)
-	_hint.size = Vector2(330, 50)
+	_hint.size = Vector2(570, 50) # Two lines hold the longest tile text.
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_hint)
 
@@ -306,6 +306,8 @@ func _show_prep_board() -> void:
 		token.set_free_slot(phase == Phase.SKILLS and card.items.size() < card.item_slots())
 		token.clicked.connect(_team.select.bind(card))
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
+		if _board.layout.tiles.has(cell):
+			token.tooltip_text = BoardView.tile_tooltip(_board.layout.tiles[cell])
 		_board.add_token(token, cell)
 	for slot in RunState.current_encounter().enemies:
 		if slot == null or slot.unit == null:
@@ -325,7 +327,7 @@ func _hero_cost(hero: CardInstance) -> int:
 
 
 func _can_drop(cell: Vector2i, data: Dictionary) -> bool:
-	if not preparing():
+	if not preparing() or not _board.layout.has_cell(cell):
 		return false
 	if data.has("hero_cell"):
 		return BattleSim.is_player_cell(cell)
@@ -508,6 +510,12 @@ func _update_hint() -> void:
 		_hint.text = "Drag a card onto the field."
 	elif phase == Phase.DONE:
 		_hint.text = ""
+	elif _board.layout.spots.has(_board.landing):
+		var spot: BoardLayout.Spot = _board.layout.spots[_board.landing]
+		_hint.text = "%s spot: %s" % [BoardLayout.spot_name(spot), BoardLayout.spot_text(spot, RunState.rules)]
+	elif _board.layout.tiles.has(_board.landing):
+		var tile: BuffTileData = _board.layout.tiles[_board.landing]
+		_hint.text = "%s: %s" % [tile.display_name, tile.describe()]
 	elif _team.held == null:
 		_hint.text = "Place your heroes." if phase == Phase.DEPLOY else "Give skills to heroes or You."
 	elif _team.held.data.is_gear():
@@ -573,7 +581,10 @@ func _carried_hero() -> Dictionary:
 ## hero would land on when let go at `point` lights up.
 func _update_spots(carried: Dictionary, point: Vector2) -> void:
 	_board.show_spots = phase == Phase.DEPLOY or not carried.is_empty()
-	_board.landing = _landing_cell(carried, point)
+	var landing := _landing_cell(carried, point)
+	if landing != _board.landing:
+		_board.landing = landing
+		_update_hint()
 
 
 func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
@@ -705,7 +716,7 @@ func _start_fight() -> void:
 	for cell: Vector2i in RunState.board:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
 	sim = BattleSim.new(RunState.rules, RunState.hp, RunState.max_hp, heroes, RunState.current_encounter(),
-		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks)
+		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	_board.clear_tokens()
 	_tokens.clear()
 	_glides.clear()
@@ -728,6 +739,8 @@ func _start_fight() -> void:
 			token.mark_curser()
 		if unit.max_mana > 0:
 			token.tooltip_text += "\n" + ("Curses you when its mana is full. Kill it first!" if unit.casts_curse else "\n".join(HeroPanel.hero_lines(unit.card)) if unit.card != null else unit.data.ability_text(unit.level))
+		if unit.team == BattleSim.Team.PLAYER and _board.layout.tiles.has(unit.cell): # Its for the whole fight.
+			token.tooltip_text += "\n" + BoardView.tile_tooltip(_board.layout.tiles[unit.cell])
 		_tokens[unit.id] = token
 		if unit.card != null:
 			token.clicked.connect(_select_unit.bind(unit))
@@ -827,6 +840,14 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_on_revived(event)
 			"miss":
 				_float_note(event["target"], "Miss", Color("dfe6e8"))
+			"spot":
+				if event["on"] and _tokens.has(event["unit"]):
+					var spot: BoardLayout.Spot = event["spot"]
+					_tokens[event["unit"]].pop_note(BoardLayout.spot_name(spot), BoardCell.PAD_COLORS[spot])
+			"tile":
+				if _tokens.has(event["unit"]):
+					var tile: BuffTileData = CardDB.library.buff_tiles[StringName(event["tile"])]
+					_tokens[event["unit"]].pop_note(tile.display_name, UiKit.rarity_color(tile.rarity()))
 			"cleanse":
 				_float_note(event["target"], "Cleansed", Color("aee8ff"))
 				_show_statuses(event["target"])

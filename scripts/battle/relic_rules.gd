@@ -194,7 +194,7 @@ func setup(sim: BattleSim) -> void:
 	if has(&"rearguard"):
 		var empty := 0
 		for x in BattleSim.BOARD_WIDTH:
-			empty += int(not team.any(func(u: BattleUnit) -> bool: return u.cell == Vector2i(x, BattleSim.PLAYER_FIRST_ROW)))
+			empty += int(sim.layout.has_cell(Vector2i(x, BattleSim.PLAYER_FIRST_ROW)) and not team.any(func(u: BattleUnit) -> bool: return u.cell == Vector2i(x, BattleSim.PLAYER_FIRST_ROW)))
 		for unit in team:
 			if unit.flags["zone"] == UnitData.Zone.BACK:
 				_timed.append({"unit": unit, "source": {}, "stat": "mag", "amount": empty * val(&"rearguard", "magic"), "until": NEVER})
@@ -815,7 +815,7 @@ func _leech(sim: BattleSim, unit: BattleUnit, amount: float) -> void:
 	var stored: float = unit.flags.get("leech", 0.0) + amount
 	var whole := int(stored)
 	unit.flags["leech"] = stored - whole
-	if whole > 0 and unit.is_alive() and unit.hp < unit.max_hp:
+	if whole > 0 and unit.is_alive() and sim.wants_heal(unit):
 		sim.heal(unit, whole, unit)
 
 
@@ -1183,7 +1183,7 @@ func _move_next_to(sim: BattleSim, unit: BattleUnit, goal: BattleUnit) -> void:
 		for dy in range(-reach, reach + 1):
 			for dx in range(-reach, reach + 1):
 				var cell := goal.cell + Vector2i(dx, dy)
-				if BattleSim.is_on_board(cell) and sim.unit_at(cell) == null:
+				if sim.layout.has_cell(cell) and sim.unit_at(cell) == null:
 					sim.place_unit(unit, cell)
 					return
 

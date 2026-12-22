@@ -6,6 +6,9 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 
 ## Rules
 - Board 7 x 10: rows 0-4 enemies, rows 5-9 player (5-6 front, 7 middle, 8-9 back). Heroes in their preferred zone get `rules.zone_bonus`.
+- Battlefields (`BoardLayout`, last `BattleSim.new` argument, null = full board): `gone` cells don't exist (walking is breadth-first only then; ranged attacks cross gaps; units placed there move to `nearest_free`). Put units on cells only through `layout.has_cell`. `for_fight(act, floor)` picks one.
+- Floor spots (`BoardLayout.Spot`, debuffs only, numbers `rules.spot_*_percent`) lie in `LAYOUTS` on the enemy half (world 1: none, 2: one, 3: two), work while standing on them on both teams, never on You; event `spot` {unit, spot, on}.
+- Buff tiles (`layout.tiles`, `BuffTileData`, `BuffTileRules`, `sim.tile_rules` null without one) work the whole fight for the hero that starts on them; event `tile` {unit, tile}. One `cast_all` = one skill. Mods keyed `tile*` can't be stripped.
 - Energy: `energy_per_round` at the start, +1 every `energy_regen_seconds`, max `max_energy`.
 - Mana: units with an ability gain `mana_per_attack` / `mana_per_hit`; a full bar casts it. Elite "Curser" (toughest elite enemy) curses the player when its `elite_curse_mana` bar is full (once per fight).
 - Combat stats (`UnitData` "Combat stats", copied into `BattleUnit`): crit chance (basic attacks only, `rules.crit_multiplier`), magic power (% bonus while an ability, skill or spell resolves: `_magic`), armor (damage resist vs attacks and on-hit), magic resist, per-element resists (negative = weakness; own element +`rules.own_element_resist`, capped at `max_resist`). Damage events carry `crit`.

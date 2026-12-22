@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuffTileData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/buff_tile_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/buff_tiles/chrono_cut.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"chrono_cut"
+display_name = "Chrono Cut"
+zone = 1
+tier = 2
+icon = ExtResource("2")
+text = "Each crit gives {mana} mana."
+mods = {}
+rule = &"crit_mana"
+values = {"mana": 5}
