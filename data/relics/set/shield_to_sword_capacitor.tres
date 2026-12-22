@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"shield_sword"
-values = {"share": 50.0, "cost_decay": 10.0}
+values = {"share": 100.0, "cost_decay": 5.0, "start": 12.0}
 mods = Array[Dictionary]([])
-text = "Block also gives attack and magic damage: +{share}% of the block, up to 60%. Block fades by {cost_decay}% per second."
+text = "Heroes start with {start}% of max HP as block. Block also gives attack and magic damage: +{share}% of the block, up to 60%. Block fades by {cost_decay}% per second."
 growth = 0
 max_stacks = 0
 needs = ""

@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"speed": 4.0, "cost_armor": 12.0}
+values = {"speed": 6.0, "cost_armor": 8.0}
 mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "speed", "value": "speed"}, {"who": "all", "when": "late", "stat": "arm", "value": "-cost_armor"}])
 text = "+{speed}% attack speed for every fight you win. After 10s: -{cost_armor}% damage resist."
 growth = 1

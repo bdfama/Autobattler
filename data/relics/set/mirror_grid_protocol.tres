@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"mirror_grid"
-values = {"range": 4.0, "crit": 15.0, "cost_taken": 25.0}
-mods = Array[Dictionary]([{"who": "front", "when": "always", "stat": "crit", "value": "crit"}, {"who": "back", "when": "opening", "stat": "taken", "value": "cost_taken"}])
-text = "Front heroes attack from {range} cells away with +{crit}% crit chance. Enemies go for your back rows first, which take +{cost_taken}% damage in the first 10s."
+values = {"range": 4.0, "crit": 40.0, "taken": 50.0}
+mods = Array[Dictionary]([{"who": "front", "when": "always", "stat": "crit", "value": "crit"}, {"who": "back", "when": "opening", "stat": "taken", "value": "-taken"}])
+text = "Front heroes attack from {range} cells away with +{crit}% crit chance. Enemies go for your back rows first, which take {taken}% less damage in the first 10s."
 growth = 0
 max_stacks = 0
 needs = ""

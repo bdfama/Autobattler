@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"adrenaline"
-values = {"seconds": 3.0, "max": 9.0, "cost_weak": 4.0}
+values = {"seconds": 4.0, "max": 12.0, "cost_weak": 3.0, "speed": 30.0}
 mods = Array[Dictionary]([])
-text = "A kill in the first 10s makes the opening last {seconds}s longer (up to {max}s). Without a kill your heroes are Weak for {cost_weak}s."
+text = "A kill in the first 10s makes the opening last {seconds}s longer (up to {max}s), and the first one gives your heroes +{speed}% attack speed for the fight. Without a kill your heroes are Weak for {cost_weak}s."
 growth = 0
 max_stacks = 0
 needs = ""

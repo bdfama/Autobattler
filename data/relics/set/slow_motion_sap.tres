@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"slow_motion"
-values = {"slow": 25.0}
-mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "speed", "value": "-slow"}, {"who": "enemies", "when": "opening", "stat": "speed", "value": "-slow"}, {"who": "all", "when": "opening", "stat": "mregen", "value": "-slow"}, {"who": "enemies", "when": "opening", "stat": "mregen", "value": "-slow"}])
-text = "First 10s: everyone, enemies too, has -{slow}% attack speed and mana regen."
+values = {"slow": 30.0, "cost_slow": 15.0}
+mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "speed", "value": "-cost_slow"}, {"who": "enemies", "when": "opening", "stat": "speed", "value": "-slow"}, {"who": "all", "when": "opening", "stat": "mregen", "value": "-cost_slow"}, {"who": "enemies", "when": "opening", "stat": "mregen", "value": "-slow"}])
+text = "First 10s: enemies have -{slow}% attack speed and mana regen, your side -{cost_slow}%."
 growth = 0
 max_stacks = 0
 needs = ""

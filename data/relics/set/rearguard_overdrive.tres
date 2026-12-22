@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"rearguard"
-values = {"magic": 4.0, "crit": 2.0, "cost_regen": 50.0}
+values = {"magic": 12.0, "crit": 5.0, "cost_regen": 25.0}
 mods = Array[Dictionary]([{"who": "front", "when": "always", "stat": "regenp", "value": "-cost_regen"}])
 text = "For every empty tile in your first row, back heroes get +{magic}% magic damage and +{crit}% crit chance. Front heroes have -{cost_regen}% HP regen."
 growth = 0

@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"dealt": 35.0, "crit": 15.0, "cost_hp": 20.0, "cost_armor": 10.0}
+values = {"dealt": 70.0, "crit": 20.0, "cost_hp": 5.0, "cost_armor": 3.0}
 mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "dealt", "value": "dealt"}, {"who": "all", "when": "opening", "stat": "crit", "value": "crit"}, {"who": "all", "when": "always", "stat": "hp", "value": "-cost_hp"}, {"who": "all", "when": "always", "stat": "arm", "value": "-cost_armor"}])
 text = "First 10s: +{dealt}% damage and +{crit}% crit chance. Always: -{cost_hp}% HP and -{cost_armor}% damage resist."
 growth = 0
