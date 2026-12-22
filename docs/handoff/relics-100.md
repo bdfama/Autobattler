@@ -16,7 +16,7 @@ Goal: Davy's 100 relics in the game, balanced, with his icons. His file held onl
      fight's seconds, the fallen heroes and a fingerprint of team and skills for `CHANGED`. `FAST_WIN` also pays `values.gold`.
    - Veteran's Scar: `CardInstance.scars` +1 (max `values.max`) for heroes that end a won fight below `values.limit` % HP.
    - Relic Forger's Anvil: +`values.slots` slots for Common/Rare only, no other Legendary.
-   - Offers (`random_relics`): weight by rarity (Common 45, Rare 35, Epic 15, Legendary 5) and only relics whose `needs`
+   - Offers (`random_relics`, now leaves out relics that need growth or slots; remove that filter): weight by rarity (Common 45, Rare 35, Epic 15, Legendary 5) and only relics whose `needs`
      fits a hero you own (`RelicRules.fits`, alternatives split by `|`); with no heroes only relics that work for You.
    - `preview_unit`: for a hero on the board build the sim with the whole board, else "alone", "led" and "mono" show wrongly.
 2. **ui**: relic popup (`RelicList`) with slots and bag, rarity border and name colour, stacks on the icon, 64x64 icons, slot count
