@@ -3406,7 +3406,7 @@ func _test_buff_tile_rules() -> void:
 
 	sim = make.call("wooden_barricade")
 	var plain := _sim([_hero("ember_knight", cell)], "golem_pair").units[0].max_hp
-	check(sim.units[0].max_hp == plain + 100 and sim.units[0].hp == plain + 100, "barricade adds max HP")
+	check(sim.units[0].max_hp == plain + 40 and sim.units[0].hp == plain + 40, "barricade adds max HP")
 	var wounded := _hero("ember_knight", cell)
 	wounded["card"].wound = 0.5
 	var layout := BoardLayout.plain()
@@ -3533,7 +3533,7 @@ func _test_buff_tile_rules() -> void:
 	foe = foes.call(sim)[0]
 	foe.cell = Vector2i(3, 5)
 	sim._attack(hero, foe)
-	check(foe.get_status(BattleUnit.Status.POISON) == 2 and hit.call(sim, foe, hero) == 50, "poisoned enemies hit softer")
+	check(foe.get_status(BattleUnit.Status.POISON) == 1 and hit.call(sim, foe, hero, 40) == 30, "poisoned enemies hit softer")
 	before = foe.hp
 	sim.tile_rules.on_second(sim)
 	check(before - foe.hp == 10, "and lose HP every second")
@@ -3578,8 +3578,8 @@ func _test_buff_tile_rules() -> void:
 	hero.max_hp = 1000
 	hero.hp = 1000
 	sim.deal_damage(foes.call(sim)[0], hero, 810)
-	check(hero.hp == 490, "heals once at 20%%: %d" % hero.hp)
-	sim.deal_damage(foes.call(sim)[0], hero, 400)
+	check(hero.hp == 250, "heals once at 20%%: %d" % hero.hp)
+	sim.deal_damage(foes.call(sim)[0], hero, 160)
 	check(hero.hp == 90, "only once")
 	sim = make.call("time_reversal")
 	hero = sim.units[0]
@@ -3650,12 +3650,13 @@ func _test_buff_tile_rules() -> void:
 	hero.move_ticks = 7
 	var total := 0
 	for i in 28:
-		total += sim.tile_rules.move_delay(hero)
-	check(absi(total - 175) <= 1, "movement fractions are carried: %d" % total)
+		total += sim.tile_rules.move_delay(sim, hero)
+	check(hero.mod_of("dodge") == 10.0 and absi(total - 157) <= 1, "movement fractions are carried: %d" % total)
 	sim = make.call("war_drum")
 	hero = sim.units[0]
 	hero.move_ticks = 6
-	check(sim.tile_rules.move_delay(hero) == 5, "faster from the first step off the tile")
+	check(hero.mod_of("speed") == 0.0 and sim.tile_rules.move_delay(sim, hero) == 4 and hero.mod_of("speed") == 20.0,
+		"faster steps and attacks from the first step off the tile")
 	sim = make.call("speed_crystal")
 	check(sim.units[0].mod_of("attack") == 5.0, "movement speed becomes attack")
 	sim = make.call("night_hunt")

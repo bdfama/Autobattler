@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "Skills cost {cost}% less mana. +{mana}% mana gain."
 mods = {"mana": "mana"}
 rule = &"mana_cost"
-values = {"cost": 30, "mana": 45}
+values = {"cost": 20, "mana": 25}
