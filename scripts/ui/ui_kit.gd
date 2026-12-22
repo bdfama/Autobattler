@@ -32,9 +32,10 @@ const BLUE := PANEL ## Panels.
 const BLUE_DARK := INSET ## Dark panels.
 const GOLD := TRIM_LIGHT ## Titles and highlights; as a border: bright brass (selected).
 
-## Jersey 10 is only crisp at 20 and 40, Jersey 15 at 20, 30 and 40.
-const TEXT_SIZE := 20
-const HEADING_SIZE := 30
+## Fira Sans reads at any size; the pixel font (Jersey 15) is only for screen titles, at 40.
+const TEXT_SIZE := 17 ## Normal labels and buttons.
+const MIN_TEXT_SIZE := 15 ## Smallest body text; only tiny chips go below (small_label).
+const HEADING_SIZE := 22 ## From here on text is SemiBold.
 const TITLE_SIZE := 40
 const HEADER_HEIGHT := 46.0
 
@@ -53,7 +54,9 @@ const KIND_COLORS := {
 const SKILL_COLOR := Color("8f7ad8") ## Skill cards (equipped on heroes).
 const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
 const RELIC_COLOR := ORANGE
-const TEXT_FONT: FontFile = preload("res://art/fonts/Jersey10-Regular.ttf")
+const TEXT_FONT: FontFile = preload("res://art/fonts/FiraSans-Regular.ttf")
+const MEDIUM_FONT: FontFile = preload("res://art/fonts/FiraSans-Medium.ttf")
+const HEADING_FONT: FontFile = preload("res://art/fonts/FiraSans-SemiBold.ttf")
 const TITLE_FONT: FontFile = preload("res://art/fonts/Jersey15-Regular.ttf")
 const RARITY_COLORS := {
 	CardData.Rarity.COMMON: STONE,
@@ -73,12 +76,22 @@ const ELEMENT_COLORS := {
 }
 
 
-## The pixel font for text; the engine font fills in ∞, and → comes from a system font.
+## Body text; the engine font fills in what Fira Sans lacks.
 static func text_font() -> FontFile:
 	return _with_fallback(TEXT_FONT)
 
 
-## The pixel font for headings and titles.
+## Buttons and tooltips: a bit heavier than body text.
+static func medium_font() -> FontFile:
+	return _with_fallback(MEDIUM_FONT)
+
+
+## SemiBold, for small headings and names.
+static func heading_font() -> FontFile:
+	return _with_fallback(HEADING_FONT)
+
+
+## The pixel font, for large screen titles only.
 static func title_font() -> FontFile:
 	return _with_fallback(TITLE_FONT)
 
@@ -89,24 +102,18 @@ static func _with_fallback(font: FontFile) -> FontFile:
 	return font
 
 
-## Snaps a wanted size to one where the pixel fonts are crisp.
+## The wanted size, but never below what is readable.
 static func font_size(size: int) -> int:
-	if size <= 22:
-		return TEXT_SIZE
-	return HEADING_SIZE if size <= 34 else TITLE_SIZE
+	return maxi(size, MIN_TEXT_SIZE)
 
 
-## Gives a label the smooth engine font at any size, for text that does not fit otherwise.
-static func smooth_font(l: Label, size: int) -> void:
-	l.add_theme_font_override("font", ThemeDB.fallback_font)
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_constant_override("line_spacing", -1)
-
-
-## For one-line text in a narrow box: keeps the pixel font if it fits `width`.
+## For one-line text in a narrow box: shrinks it (not below `small_size`) until it fits `width`.
 static func fit_label(l: Label, width: float, small_size: int) -> void:
-	if text_font().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SIZE).x > width:
-		smooth_font(l, small_size)
+	var font := l.get_theme_font("font") if l.has_theme_font_override("font") else text_font()
+	var size := l.get_theme_font_size("font_size") if l.has_theme_font_size_override("font_size") else TEXT_SIZE
+	while size > small_size and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	l.add_theme_font_size_override("font_size", size)
 
 
 ## The group of a castable card; the older cards without one get it from their effects.
@@ -142,7 +149,7 @@ static func stack_badge(relic: RelicData, font_size: int) -> Label:
 	var badge := label(str(int(RunState.relic_stacks.get(relic.id, 0))), font_size)
 	badge.name = "Stacks"
 	badge.add_theme_color_override("font_outline_color", Color.BLACK)
-	badge.add_theme_constant_override("outline_size", 6)
+	badge.add_theme_constant_override("outline_size", 3)
 	badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -239,13 +246,11 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.add_theme_constant_override("separation", 0)
 	row.add_child(texts)
-	texts.add_child(label(relic.display_name + note, 17, rarity))
+	texts.add_child(heading(relic.display_name + note, 17, rarity))
 	if RunState.relic_size(relic) > 1:
 		texts.add_child(label("%d slots" % RunState.relic_size(relic), 13, MUTED))
-	var text := label(relic.build_description(), 13)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(width - 108, 0)
-	texts.add_child(text)
+	b.tooltip_text = relic.build_description()
+	texts.add_child(RulesText.create(relic.build_description(), CardData.Element.NEUTRAL, width - 108, 15))
 	var bag_note := BagNote.new()
 	bag_note.relic = relic
 	bag_note.text = "No free slot: goes to your relic bag."
@@ -283,11 +288,28 @@ static func label(text: String, size: int = TEXT_SIZE, color: Color = INK) -> La
 	TealTheme.install()
 	var l := Label.new()
 	l.text = text
-	var snapped_size := font_size(size)
-	if snapped_size >= HEADING_SIZE:
+	var real_size := font_size(size)
+	if real_size >= TITLE_SIZE:
 		l.add_theme_font_override("font", title_font())
-	l.add_theme_font_size_override("font_size", snapped_size)
+	elif real_size >= HEADING_SIZE:
+		l.add_theme_font_override("font", heading_font())
+	l.add_theme_font_size_override("font_size", real_size)
 	l.add_theme_color_override("font_color", color)
+	return l
+
+
+## A name or small heading, in SemiBold.
+static func heading(text: String, size: int = TEXT_SIZE, color: Color = GOLD) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_font_override("font", heading_font())
+	return l
+
+
+## Below the normal minimum: only for numbers and names on tiny chips and icons.
+static func small_label(text: String, size: int, color: Color = INK) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_font_override("font", medium_font())
+	l.add_theme_font_size_override("font_size", size)
 	return l
 
 

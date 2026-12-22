@@ -11,7 +11,8 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
-	var column := UiKit.centered_column(self, 14)
+	var column := UiKit.centered_column(self, 6)
+	UiKit.below_header(column)
 	column.add_child(UiKit.title("Your team"))
 	var how := "Click a skill, then a hero, you or a slot. Right click a slot to empty it.\nMerge: put a Nature hero on a Mech one, or a bag skill on a bag skill."
 	var help := UiKit.label(how, 15, UiKit.MUTED)

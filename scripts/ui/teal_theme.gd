@@ -23,8 +23,8 @@ static func build() -> Theme:
 	_buttons(theme, "PrimaryButton", UiKit.BUTTON)
 
 	theme.set_color("font_color", "Label", UiKit.INK)
-	theme.set_constant("line_spacing", "Label", -4)
-	theme.set_constant("paragraph_spacing", "Label", -4)
+	theme.set_constant("line_spacing", "Label", 0)
+	theme.set_constant("paragraph_spacing", "Label", 0)
 	for type: String in ["Panel", "PanelContainer"]:
 		theme.set_stylebox("panel", type, PixelFrame.create(UiKit.PANEL, UiKit.TRIM))
 
@@ -43,7 +43,7 @@ static func build() -> Theme:
 	theme.set_color("default_color", "RichTextLabel", UiKit.INK)
 	for font: String in ["normal_font_size", "bold_font_size"]:
 		theme.set_font_size(font, "RichTextLabel", UiKit.TEXT_SIZE)
-	theme.set_font("bold_font", "RichTextLabel", UiKit.text_font())
+	theme.set_font("bold_font", "RichTextLabel", UiKit.heading_font())
 
 	for type: String in ["VScrollBar", "HScrollBar"]:
 		var track := _flat(UiKit.INSET, UiKit.OUTLINE, 2)
@@ -55,7 +55,8 @@ static func build() -> Theme:
 
 	theme.set_stylebox("panel", "TooltipPanel", PixelFrame.create(UiKit.PANEL, UiKit.TRIM, 1))
 	theme.set_color("font_color", "TooltipLabel", UiKit.INK)
-	theme.set_font_size("font_size", "TooltipLabel", UiKit.TEXT_SIZE)
+	theme.set_font_size("font_size", "TooltipLabel", 16)
+	theme.set_font("font", "TooltipLabel", UiKit.medium_font())
 
 	for type: String in ["HSeparator", "VSeparator"]:
 		var line := StyleBoxLine.new()
@@ -86,10 +87,11 @@ static func _buttons(theme: Theme, type: String, fill: Color) -> void:
 		style.content_margin_left = 14
 		style.content_margin_right = 14
 		var shift := 2.0 if state == "pressed" else 0.0
-		style.content_margin_top = 3 + shift
-		style.content_margin_bottom = 5 - shift
+		style.content_margin_top = 4 + shift
+		style.content_margin_bottom = 4 - shift
 		theme.set_stylebox(state, type, style)
 	theme.set_stylebox("focus", type, _focus())
+	theme.set_font("font", type, UiKit.medium_font())
 	theme.set_color("font_color", type, UiKit.INK)
 	theme.set_color("font_focus_color", type, UiKit.INK)
 	theme.set_color("font_hover_color", type, Color.WHITE)

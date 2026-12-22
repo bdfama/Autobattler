@@ -10,8 +10,8 @@ static func open(parent: Control) -> void:
 func _ready() -> void:
 	var rules := CardDB.rules
 	var column := UiKit.popup_column(self, 8)
-	var heading := UiKit.title("Elements")
-	heading.add_theme_font_size_override("font_size", UiKit.font_size(30))
+	var heading := UiKit.heading("Elements", 28)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
 	var wheel := HBoxContainer.new()
 	wheel.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -24,9 +24,8 @@ func _ready() -> void:
 	column.add_child(_line("Strong against the next one: x%s damage. The other way round: x%s." % [
 		_number(rules.element_strong), _number(rules.element_weak)]))
 	column.add_child(_line("Shadow: x%s damage against every other element, and takes x%s from them." % [
-		_number(rules.shadow_factor), _number(rules.shadow_factor)], UiKit.ELEMENT_COLORS[CardData.Element.SHADOW].lightened(0.4)))
-	column.add_child(_line("Light: x%s damage against Shadow, normal against the rest." % _number(rules.element_strong),
-		UiKit.ELEMENT_COLORS[CardData.Element.LIGHT].lightened(0.3)))
+		_number(rules.shadow_factor), _number(rules.shadow_factor)]))
+	column.add_child(_line("Light: x%s damage against Shadow, normal against the rest." % _number(rules.element_strong)))
 	column.add_child(HSeparator.new())
 	column.add_child(_line("Your elemental damage marks an enemy (colored dot). Hit a marked enemy with another element to set off a reaction at %d%% strength:" % int(round(rules.reaction_power * 100))))
 	var grid := GridContainer.new()
@@ -41,24 +40,29 @@ func _ready() -> void:
 		pair.add_child(_element(combo.element_b, 15))
 		grid.add_child(pair)
 		grid.add_child(UiKit.label(combo.display_name, 15, UiKit.GOLD))
-		var text := UiKit.label(combo.build_description(1), 14, UiKit.INK)
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text.custom_minimum_size = Vector2(600, 0)
+		var text := RulesText.create(combo.build_description(1), CardData.Element.NEUTRAL, 600, 15)
+		text.tooltip_text = combo.build_description(1)
+		text.mouse_filter = Control.MOUSE_FILTER_PASS
 		grid.add_child(text)
 	var close := UiKit.button("Close", queue_free)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)
 
 
-func _element(element: CardData.Element, font_size: int) -> Label:
-	return UiKit.label(CardData.element_name(element), font_size, UiKit.element_color(element).lightened(0.25))
+## The element's icon with its name: this popup teaches which is which.
+func _element(element: CardData.Element, font_size: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.add_child(HeroPanel.element_icon(element, font_size + 2))
+	row.add_child(UiKit.heading(CardData.element_name(element), font_size, RulesText.ELEMENT_TEXT[element]))
+	return row
 
 
-func _line(text: String, color: Color = UiKit.INK) -> Label:
-	var label := UiKit.label(text, 15, color)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(860, 0)
+func _line(text: String) -> RichTextLabel:
+	var label := RulesText.create(text, CardData.Element.NEUTRAL, 860, 16, UiKit.INK, true)
+	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	label.tooltip_text = text
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	return label
 
 

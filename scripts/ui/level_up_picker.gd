@@ -69,16 +69,13 @@ func _option_button(perk: PerkData, index: int) -> Button:
 	box.add_theme_constant_override("separation", 10)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
-	var name_label := UiKit.label(perk.display_name, 22, UiKit.SAND)
+	var name_label := UiKit.heading(perk.display_name, 20, UiKit.SAND)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(name_label)
-	var text := UiKit.label(perk.build_description(), 16, UiKit.INK)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.custom_minimum_size = Vector2(180, 0)
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(text)
+	button.tooltip_text = perk.build_description()
+	box.add_child(RulesText.create(perk.build_description(), RunState.pending_level_ups[0]["card"].data.element,
+		180, 16, UiKit.INK, true))
 	return button
 
 

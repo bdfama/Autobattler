@@ -2,18 +2,18 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dt8nn1ucd7fl1"
-path="res://.godot/imported/Jersey10-Regular.ttf-3a83a86dc77cba494437c38f09bbb596.fontdata"
+uid="uid://c5t6jj2j7y5lb"
+path="res://.godot/imported/FiraSans-Medium.ttf-0b75fe17f74690f922864ed1d6bddd7d.fontdata"
 
 [deps]
 
-source_file="res://art/fonts/Jersey10-Regular.ttf"
-dest_files=["res://.godot/imported/Jersey10-Regular.ttf-3a83a86dc77cba494437c38f09bbb596.fontdata"]
+source_file="res://art/fonts/FiraSans-Medium.ttf"
+dest_files=["res://.godot/imported/FiraSans-Medium.ttf-0b75fe17f74690f922864ed1d6bddd7d.fontdata"]
 
 [params]
 
 Rendering=null
-antialiasing=0
+antialiasing=1
 generate_mipmaps=false
 disable_embedded_bitmaps=true
 multichannel_signed_distance_field=false
@@ -22,8 +22,8 @@ msdf_size=48
 allow_system_fallback=true
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=0
-subpixel_positioning=0
+hinting=3
+subpixel_positioning=4
 keep_rounding_remainders=true
 oversampling=0.0
 Fallbacks=null

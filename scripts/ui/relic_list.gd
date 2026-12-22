@@ -22,7 +22,7 @@ var _bag_hint: Label
 var _blessings: HFlowContainer
 var _name: Label
 var _info: Label
-var _text: Label
+var _text: RichTextLabel
 var _note: Label
 var _action: Button
 var _cancel: Button
@@ -40,7 +40,8 @@ func _ready() -> void:
 	top.add_theme_constant_override("separation", 20)
 	column.add_child(top)
 	var heading := UiKit.title("Your relics")
-	heading.add_theme_font_size_override("font_size", UiKit.font_size(30))
+	heading.add_theme_font_override("font", UiKit.heading_font())
+	heading.add_theme_font_size_override("font_size", 28)
 	top.add_child(heading)
 	_counter = UiKit.label("", 20, UiKit.MUTED)
 	_counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -91,7 +92,8 @@ func _detail_panel() -> Control:
 	texts.add_child(_name)
 	_info = UiKit.label("", 13, UiKit.MUTED)
 	texts.add_child(_info)
-	_text = _wrapped(15, UiKit.INK)
+	_text = RulesText.create("", CardData.Element.NEUTRAL, WIDTH - 190, 15)
+	_text.mouse_filter = Control.MOUSE_FILTER_PASS
 	texts.add_child(_text)
 	_note = _wrapped(14, UiKit.SAND)
 	texts.add_child(_note)
@@ -180,8 +182,8 @@ func _tile(relic: RelicData, prefix: String, swap: bool) -> Button:
 	if size == 1: # Room for two lines: a name is never cut off.
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		title.custom_minimum_size = Vector2(0, 40)
-		if UiKit.text_font().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.TEXT_SIZE).x > SLOT_WIDTH - 10:
-			UiKit.smooth_font(title, 13)
+		if UiKit.text_font().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.MIN_TEXT_SIZE).x > SLOT_WIDTH - 10:
+			title.add_theme_font_size_override("font_size", 13)
 	inside.add_child(title)
 	if size > 1:
 		var mark := UiKit.label("%d slots" % size, 11, UiKit.MUTED)
@@ -324,7 +326,8 @@ func _show_detail() -> void:
 		if max_stacks > 0:
 			info += " · Stacks %d/%d" % [RunState.relic_stacks.get(relic.id, 0), max_stacks]
 		_info.text = info + (" · Equipped" if RunState.relics.has(relic) else " · In your bag")
-	_text.text = relic.build_description()
+	RulesText.set_text(_text, relic.build_description())
+	_text.tooltip_text = relic.build_description()
 
 
 func _input(event: InputEvent) -> void:

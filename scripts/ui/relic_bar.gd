@@ -37,8 +37,8 @@ func refresh() -> void:
 	if free:
 		var marker := _text_button("!", UiKit.GOLD, "A relic slot is free")
 		marker.name = "FreeSlot"
-		marker.add_theme_font_override("font", UiKit.title_font())
-		marker.add_theme_font_size_override("font_size", UiKit.font_size(30))
+		marker.add_theme_font_override("font", UiKit.heading_font())
+		marker.add_theme_font_size_override("font_size", 26)
 		add_child(marker)
 	for relic in RunState.relics.slice(0, MAX_ICONS):
 		add_child(_icon(relic))

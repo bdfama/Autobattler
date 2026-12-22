@@ -5,7 +5,8 @@ extends Control
 ## should go, or drag it. A skill on a skill fuses them, a hero on a hero merges them
 ## (MergePopup).
 ## The battle screen uses it `docked`: a HeroSummary top left (the HeroPanel is its popup)
-## and bench, bag and hand as tabs of a dock bottom right. TeamScreen shows it on the map.
+## and a dock bottom right
+## with the bench or the bag (whichever the screen's step is, `set_step`) and a Hand tab. TeamScreen shows it on the map.
 
 ## The team changed (gear moved). The owner redraws what depends on it.
 signal changed
@@ -23,7 +24,7 @@ enum Tab { HEROES, GEAR, HAND }
 const SIZE := Vector2(1200, 500) ## On the map; docked it fills the screen.
 const BENCH_AREA := Vector2(640, 220) ## Eight pieces on a row.
 const BAG_AREA := Vector2(548, 220)
-const MAP_HERO_PANEL := Vector2(1200, 268)
+const MAP_HERO_PANEL := Vector2(1200, 278)
 const SCREEN := Vector2(1280, 720)
 const DOCK := Rect2(700, 575, 568, 141)
 const TAB_HEIGHT := 28.0
@@ -34,6 +35,8 @@ var placing: bool = true
 ## Battle layout, see above. Set before adding to the tree.
 var docked: bool = false
 var tab: Tab = Tab.HEROES
+## The preparation step's own tab: HEROES while deploying, GEAR while handing out skills.
+var step: Tab = Tab.HEROES
 var summary: HeroSummary
 var held: CardInstance
 var selected: CardInstance
@@ -96,10 +99,10 @@ func _build_dock() -> void:
 	_tabs.position = DOCK.position
 	_tabs.add_theme_constant_override("separation", 4)
 	add_child(_tabs)
-	for entry: Array in [[Tab.HEROES, "Heroes"], [Tab.GEAR, "Gear"], [Tab.HAND, "Hand"]]:
+	for entry: Array in [[Tab.HEROES, "Heroes"], [Tab.GEAR, "Skills"], [Tab.HAND, "Hand"]]:
 		var which: Tab = entry[0]
 		var button := UiKit.button(entry[1], set_tab.bind(which), 96)
-		button.name = "Tab" + entry[1]
+		button.name = "Tab" + Tab.keys()[which].capitalize()
 		button.custom_minimum_size.y = TAB_HEIGHT - 2
 		button.toggle_mode = true
 		# Dragging something over a tab opens it.
@@ -111,7 +114,7 @@ func _build_dock() -> void:
 	summary.position = Vector2(12, 56)
 	summary.details_requested.connect(func() -> void: show_details(not hero_panel.visible))
 	add_child(summary)
-	hero_panel.position = Vector2(12, 232)
+	hero_panel.position = Vector2(12, 232) # Under the summary, above the front cells near you.
 	hero_panel.z_index = 3 # Above the bars of the units.
 	summary.z_index = 3
 	move_child(hero_panel, -1)
@@ -121,11 +124,21 @@ func _build_dock() -> void:
 	_close_details.z_index = 3
 	add_child(_close_details)
 	show_details(false)
-	set_tab(Tab.HEROES)
+	set_step(Tab.HEROES)
+
+
+## Shows that step's tab next to the Hand tab and opens it.
+func set_step(which: Tab) -> void:
+	step = which
+	if not docked:
+		return
+	for i in [Tab.HEROES, Tab.GEAR]:
+		(_tabs.get_child(i) as Button).visible = i == which
+	set_tab(which)
 
 
 func set_tab(which: Tab) -> void:
-	if not docked or _read_only:
+	if not docked or _read_only or (which != step and which != Tab.HAND):
 		return
 	tab = which
 	_bench.visible = which == Tab.HEROES
@@ -135,7 +148,9 @@ func set_tab(which: Tab) -> void:
 	tab_changed.emit(which)
 
 
+## Never open while a piece is held or dragged: it lies over the board.
 func show_details(on: bool) -> void:
+	on = on and held == null and selected != null
 	hero_panel.visible = on
 	_close_details.visible = on
 
@@ -165,16 +180,22 @@ func select(hero: CardInstance, unit: BattleUnit = null, bonus: Dictionary = {})
 	if hero == null:
 		hero_panel.show_empty()
 		if docked:
-			summary.show_empty()
+			summary.visible = false
+			show_details(false)
 		return
 	if hero.is_you and unit == null:
 		var preview := _preview_you()
 		unit = preview.commander
 		bonus = preview.you_bonus()
 	var shown := unit if unit != null else RunState.preview_unit(hero)
+	if docked: # Before show_hero, which fits the panel to it.
+		hero_panel.custom_minimum_size = HeroPanel.size_for(hero)
+		hero_panel.size = hero_panel.custom_minimum_size
+		_close_details.position.x = hero_panel.position.x + hero_panel.custom_minimum_size.x + 4
 	hero_panel.show_hero(hero, shown, bonus)
 	_wire_slots(hero_panel.slots)
 	if docked:
+		summary.visible = true
 		summary.show_hero(hero, shown)
 		_wire_slots(summary.slots)
 
@@ -304,6 +325,8 @@ func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
 func pick_up(piece: CardInstance) -> void:
 	put_down()
 	held = piece
+	if docked:
+		show_details(false)
 	if RunState.holder_of(piece) != null:
 		set_tab(Tab.GEAR) # So it can go back into the bag.
 	_ghost = Control.new()
@@ -328,10 +351,15 @@ func put_down() -> void:
 		held_changed.emit(null)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN and docked and hero_panel != null:
+		var data: Variant = get_viewport().gui_get_drag_data()
+		if data is Dictionary and (data.has("card") or data.has("hero_cell")):
+			# Deferred: the drag may start on a slot of the panel itself.
+			show_details.call_deferred(false)
+
+
 func _input(event: InputEvent) -> void:
-	if docked and held == null and hero_panel.visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		show_details(false)
-		get_viewport().set_input_as_handled()
 	if held == null:
 		return
 	if event is InputEventMouseMotion:

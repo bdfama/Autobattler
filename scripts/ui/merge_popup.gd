@@ -31,8 +31,8 @@ func _build() -> void:
 		child.queue_free()
 	var column := UiKit.popup_column(self)
 	var preview := RunState.merge_preview(keep, other)
-	var heading := UiKit.title("Merge heroes?" if _is_hero() else "Fuse skills?")
-	heading.add_theme_font_size_override("font_size", UiKit.font_size(30))
+	var heading := UiKit.heading("Merge heroes?" if _is_hero() else "Fuse skills?", 28)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -92,7 +92,9 @@ func _piece_column(heading: String, piece: CardInstance, result: bool) -> Contro
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(icon)
-	column.add_child(_wrapped(piece.get_display_name(), 16, UiKit.GOLD, column.custom_minimum_size.x))
+	var title := _wrapped(piece.get_display_name(), 17, UiKit.GOLD, column.custom_minimum_size.x)
+	title.add_theme_font_override("font", UiKit.heading_font())
+	column.add_child(title)
 	var line := "Level %d" % piece.level
 	if _is_hero():
 		line += " · %s" % piece.origin_name()
@@ -104,7 +106,10 @@ func _piece_column(heading: String, piece: CardInstance, result: bool) -> Contro
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(column.custom_minimum_size.x, 224)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var text := _wrapped("\n".join(HeroPanel.hero_lines(piece)) if _is_hero() else piece.get_description(), 13, UiKit.INK, column.custom_minimum_size.x - 8)
+	var plain := "\n".join(HeroPanel.hero_lines(piece)) if _is_hero() else piece.get_description()
+	var text := RulesText.create(plain, piece.data.element, column.custom_minimum_size.x - 8, 15, UiKit.INK, true, true)
+	text.tooltip_text = plain
+	text.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.add_child(text)
 	column.add_child(scroll)
 	return column

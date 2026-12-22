@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Large, readable text for a card: shown next to the card on mouse hover, or while a
 ## card is held down on touch screens. Only the text grows, the card stays the same size.
 
-const WIDTH := 320.0
+const WIDTH := 340.0
 const MARGIN := 10.0
 
 static var _instance: CardReadout
@@ -12,16 +12,16 @@ var owner_control: Control
 var _panel: PanelContainer
 var _title: Label
 var _subtitle: Label
-var _body: Label
+var _body: RichTextLabel
 var _flavor: Label
 
 
 static func show_for(control: Control, title: String, subtitle: String, body: String, accent: Color,
-		flavor: String = "") -> void:
+		element: CardData.Element = CardData.Element.NEUTRAL, flavor: String = "") -> void:
 	if not is_instance_valid(_instance):
 		_instance = CardReadout.new()
 		control.get_tree().root.add_child(_instance)
-	_instance._show(control, title, subtitle, body, accent, flavor)
+	_instance._show(control, title, subtitle, body, accent, element, flavor)
 
 
 static func hide_for(control: Control) -> void:
@@ -41,9 +41,9 @@ func _init() -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 4)
 	_panel.add_child(column)
-	_title = _make_label(24, UiKit.GOLD)
+	_title = _make_label(22, UiKit.GOLD)
 	_subtitle = _make_label(15, UiKit.MUTED)
-	_body = _make_label(19, UiKit.INK)
+	_body = RulesText.create("", CardData.Element.NEUTRAL, WIDTH - 24, 17)
 	column.add_child(_title)
 	column.add_child(_subtitle)
 	column.add_child(_body)
@@ -66,12 +66,13 @@ func _process(_delta: float) -> void:
 		owner_control = null
 
 
-func _show(control: Control, title: String, subtitle: String, body: String, accent: Color, flavor: String) -> void:
+func _show(control: Control, title: String, subtitle: String, body: String, accent: Color,
+		element: CardData.Element, flavor: String) -> void:
 	owner_control = control
 	_title.text = title
 	_subtitle.text = subtitle
 	_subtitle.visible = subtitle != ""
-	_body.text = body
+	RulesText.set_text(_body, body, element, false, true)
 	_flavor.text = flavor
 	_flavor.visible = flavor != ""
 	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, accent, 3))
