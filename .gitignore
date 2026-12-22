@@ -20,6 +20,7 @@ dev_chat_secrets.cfg
 # DevChat inbox lives only on the dev machine; Claude reads it there
 feedback/inbox.jsonl
 feedback/screenshots/
+feedback/.notes_git/
 
 # Mono / C# (not used, but harmless)
 .mono/

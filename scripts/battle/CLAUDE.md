@@ -17,3 +17,6 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Wounds: heroes start with `CardInstance.wound` (fraction of HP missing), applied after relics.
 - Player HP: with no heroes left enemies hit the player (`player_damage_factor`); overtime after `overtime_seconds`.
 - Effects (`scripts/data/effects/`): Damage, Block, Heal, ApplyStatus, DrawCards, GainEnergy, AddCurseCard. `per_level` is the bonus per level.
+- Fight stats: `BattleUnit.stats` and `team_stats(team)` (sorted by damage; player side includes "You"). damage/taken = HP + block removed, no overkill. Credit follows `status_sources` (latest applier) and `_caster` (set around every `Effect.apply`; a new call site must set it). Uncredited damage to enemies goes to "You".
+- Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack, no bonus while disarmed.
+- Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.

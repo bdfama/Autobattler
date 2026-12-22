@@ -13,6 +13,7 @@ var _history: RichTextLabel
 var _line_edit: LineEdit
 var _screenshot: Image
 var _paused_before: bool = false
+var _notes_sync := NotesSync.new()
 
 
 static func is_enabled() -> bool:
@@ -27,6 +28,20 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
 	_panel.visible = false
+	if OS.has_feature("editor") and DisplayServer.get_name() != "headless":
+		InboxChatBackend.mark_fixed()
+		_notes_sync.finished.connect(_on_notes_synced)
+		if FileAccess.file_exists(InboxChatBackend.feedback_dir().path_join(InboxChatBackend.INBOX_FILE)):
+			_notes_sync.start() # Notes that could not be sent last time go along now.
+
+
+func _exit_tree() -> void:
+	_notes_sync.stop()
+
+
+func _on_notes_synced(ok: bool) -> void:
+	_history.append_text("[color=#aab6d6]%s[/color]\n" % (
+		"Your notes are on GitHub." if ok else "Not on GitHub yet: your notes are saved here and go along next time."))
 
 
 func _build() -> void:
@@ -95,6 +110,8 @@ func _send() -> void:
 	_history.append_text("[b]You:[/b] %s\n" % message)
 	var status := backend.send(message, _context(), _screenshot)
 	_history.append_text("[color=#aab6d6]%s[/color]\n" % status)
+	if OS.has_feature("editor"):
+		_notes_sync.start()
 
 
 func _context() -> Dictionary:

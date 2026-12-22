@@ -35,6 +35,13 @@ func _init(p_data: CardData = null, p_level: int = 1) -> void:
 		uses_left = data.max_uses
 
 
+## Uses a fully refilled copy has: base, +1 per level and perk uses. -1 = unlimited.
+func max_uses_now() -> int:
+	if data == null or not data.is_castable() or data.max_uses <= 0:
+		return -1
+	return data.max_uses + level - 1 + perk_bonus(&"spell_uses")
+
+
 func get_cost() -> int:
 	return maxi(data.cost + perk_bonus(&"spell_cost"), 0)
 
@@ -60,7 +67,7 @@ func perk_text() -> String:
 	return text
 
 
-## Sum of a run bonus field (gold_per_win, draw_bonus, energy_bonus) over the perks.
+## Sum of a run bonus field (gold_per_win, draw_bonus, energy_bonus, spell_uses) over the perks.
 func perk_bonus(field: StringName) -> int:
 	var total := 0
 	for perk in perks:

@@ -6,6 +6,7 @@ signal changed
 const LANES := 5 ## Map columns.
 const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
 const SERVICE_REACH := 3 ## A shop, rest or well is always reachable within this many floors.
+const MAX_TYPE_ROLLS := 50 ## Node type rolls per map before giving up on the guarantees.
 
 var active: bool = false
 var rules: GameRules
@@ -13,6 +14,8 @@ var hp: int = 0
 var max_hp: int = 0
 var gold: int = 0
 var deck: Array[CardInstance] = []
+## Spells and player cards without uses left, out of the deck until the next refill.
+var spent: Array[CardInstance] = []
 ## Heroes and gear from your deck that you don't have yet. Rewards offer these first.
 var reserve: Array[CardData] = []
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
@@ -34,6 +37,8 @@ var current_node: int = -1
 ## Map nodes entered this act, in order (the path drawn on the map).
 var visited: Array[int] = []
 var last_gold_reward: int = 0
+## BattleSim.team_stats() of the last fight, for the reward screen.
+var last_fight_stats: Array[Dictionary] = []
 var pending_relic_choice: bool = false
 var last_victory: bool = false
 var gems_earned: int = 0
@@ -60,6 +65,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	hp = max_hp
 	gold = player_class.starting_gold
 	deck.clear()
+	spent.clear()
+	last_fight_stats.clear()
 	board.clear()
 	relics.clear()
 	afflictions.clear()
@@ -143,13 +150,14 @@ func act_name() -> String:
 	return rules.act_names[act - 1] if act <= rules.act_names.size() else "Act %d" % act
 
 
-## Starts the next act: new map, full heal. After the last normal act the run goes Eternal.
+## Starts the next act: new map, full heal, all spells refilled. After the last normal act the run goes Eternal.
 func start_next_act() -> void:
 	floor_offset += act_floors()
 	act += 1
 	pending_next_act = false
 	current_node = -1
 	hp = max_hp
+	refill_spells()
 	_generate_map()
 	changed.emit()
 
@@ -269,16 +277,23 @@ func _generate_map() -> void:
 			var to: MapNode = by_lane[f + 1][edge[1]]
 			if not from.next.has(to.index):
 				from.next.append(to.index)
-	_fix_services()
+	# If the guarantees can't be met with these types, roll the types again (paths stay).
+	var rolls := 1
+	while not _fix_services() and rolls < MAX_TYPE_ROLLS:
+		rolls += 1
+		for node in map:
+			node.type = _node_type_for_floor(node.floor_index)
 	# Encounters come last, so they match the final node types.
 	for node in map:
 		if node.is_battle():
 			node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
 
 
-## Changes node types (never paths) so that shops never follow each other, every floor-0 node
-## can reach a shop and a heal before the pre-boss rest, and a service is never far away.
-func _fix_services() -> void:
+## Changes node types (never paths) so that a service (shop, rest, well) is never directly
+## followed by another one, shops never follow each other, every floor-0 node can reach a shop
+## and a heal before the pre-boss rest, and a service is never far away.
+## Returns false if one of the reach guarantees could not be met.
+func _fix_services() -> bool:
 	var pre_boss := rules.map_floors - 2
 	var starts: Array[MapNode] = []
 	var normal: Array[MapNode] = []
@@ -287,12 +302,40 @@ func _fix_services() -> void:
 			starts.append(node)
 		if node.floor_index < pre_boss:
 			normal.append(node)
+	_separate_services()
 	_break_shop_pairs()
 	var heals: Array[MapNode.Type] = [MapNode.Type.REST, MapNode.Type.WELL]
 	var services: Array[MapNode.Type] = [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL]
-	_ensure_reachable(starts, [MapNode.Type.SHOP], pre_boss - 1, MapNode.Type.SHOP)
-	_ensure_reachable(starts, heals, pre_boss - 1, MapNode.Type.WELL)
-	_ensure_reachable(normal, services, SERVICE_REACH, MapNode.Type.WELL)
+	return _ensure_reachable(starts, [MapNode.Type.SHOP], pre_boss - 1, MapNode.Type.SHOP) \
+		and _ensure_reachable(starts, heals, pre_boss - 1, MapNode.Type.WELL) \
+		and _ensure_reachable(normal, services, SERVICE_REACH, MapNode.Type.WELL)
+
+
+## Turns services into fights where they follow another service. The floor below the
+## pre-boss rests becomes all fights. Nodes are ordered by floor, so parents are done first.
+func _separate_services() -> void:
+	var last_free := rules.map_floors - 3
+	for node in map:
+		if node.floor_index == last_free and not node.is_battle():
+			node.type = MapNode.Type.FIGHT
+	for node in map:
+		if node.floor_index <= last_free and _is_service(node):
+			for other in map:
+				if other.next.has(node.index) and _is_service(other):
+					node.type = MapNode.Type.FIGHT
+					break
+
+
+static func _is_service(node: MapNode) -> bool:
+	return node.type == MapNode.Type.SHOP or node.type == MapNode.Type.REST or node.type == MapNode.Type.WELL
+
+
+## True if a node one path step below or above is a service.
+func _has_service_neighbour(node: MapNode) -> bool:
+	for other in map:
+		if _is_service(other) and (node.next.has(other.index) or other.next.has(node.index)):
+			return true
+	return false
 
 
 ## Turns shops into wells until no two shops are neighbours, the most crowded shop first.
@@ -340,19 +383,23 @@ func _nodes_ahead(from: MapNode, depth: int) -> Array[MapNode]:
 
 ## Adds `new_type` nodes until each of `starts` has a node of a `wanted` type within `depth`
 ## floors. Each step changes the node that helps the most starts, to keep changes few.
-func _ensure_reachable(starts: Array[MapNode], wanted: Array[MapNode.Type], depth: int, new_type: MapNode.Type) -> void:
+## Returns false if a start still lacks one and no node can be changed.
+func _ensure_reachable(starts: Array[MapNode], wanted: Array[MapNode.Type], depth: int, new_type: MapNode.Type) -> bool:
 	while true:
 		var helps := {} ## MapNode -> number of lacking starts that reach it
+		var lacking := false
 		for start in starts:
 			var ahead := _nodes_ahead(start, depth)
 			if ahead.any(func(n: MapNode) -> bool: return wanted.has(n.type)):
 				continue
+			lacking = true
 			for node in ahead:
 				helps[node] = int(helps.get(node, 0)) + 1
 		var picked := _pick_node_to_change(helps, new_type)
 		if picked == null:
-			return
+			return not lacking
 		picked.type = new_type
+	return true
 
 
 ## The most helpful candidate: fights first, elites and relics only if no fight can take it,
@@ -369,6 +416,8 @@ func _pick_node_to_change(helps: Dictionary, new_type: MapNode.Type) -> MapNode:
 		for node: MapNode in helps:
 			var count: int = helps[node]
 			if count < most or not tier.has(node.type) or node.floor_index >= rules.map_floors - 2:
+				continue
+			if _has_service_neighbour(node):
 				continue
 			if new_type == MapNode.Type.SHOP and _shop_neighbours(node) > 0:
 				continue
@@ -512,16 +561,10 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 		if is_on_board(hero):
 			board.erase(hero_cell(hero))
 	_tick_blessings()
-	if hp <= 0:
+	# There is no retreat: a fight that isn't won ends the run.
+	if hp <= 0 or winner != "player":
 		end_run(false)
 		return "result"
-	if winner != "player":
-		# Retreated: keep going without a reward. Losing to the boss ends the run.
-		if map[current_node].type == MapNode.Type.BOSS:
-			end_run(false)
-			return "result"
-		changed.emit()
-		return "map"
 	var encounter := current_encounter()
 	last_gold_reward = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
 	gold += last_gold_reward
@@ -685,9 +728,30 @@ func use_spell(card: CardInstance) -> bool:
 	card.uses_left -= 1
 	if card.uses_left <= 0:
 		deck.erase(card)
+		spent.append(card)
 		changed.emit()
 		return true
 	return false
+
+
+func can_refill_spells() -> bool:
+	return not spent.is_empty() or deck.any(func(c: CardInstance) -> bool: return c.uses_left >= 0 and c.uses_left < c.max_uses_now())
+
+
+## Gives every spell and player card its uses back and returns spent ones to the deck.
+## Returns how many cards were refilled. Removed cards stay gone.
+func refill_spells() -> int:
+	var count := 0
+	for card in deck + spent:
+		var full := card.max_uses_now()
+		if full >= 0 and card.uses_left < full:
+			card.uses_left = full
+			count += 1
+	deck.append_array(spent)
+	spent.clear()
+	if count > 0:
+		changed.emit()
+	return count
 
 
 ## Adds a card. Heroes and gear with the same name merge into a higher level; a spell you
@@ -700,9 +764,9 @@ func acquire(data: CardData) -> String:
 	return text
 
 
-## Every copy of a card in the deck.
+## Every copy of a card you own: in the deck or spent.
 func copies_of(data: CardData) -> Array[CardInstance]:
-	return deck.filter(func(c: CardInstance) -> bool: return c.data == data)
+	return (deck + spent).filter(func(c: CardInstance) -> bool: return c.data == data)
 
 
 ## Spells and player cards that can still level up, one per card.
@@ -721,7 +785,8 @@ func upgrade_spell(data: CardData) -> String:
 		return "%s is already max level." % data.display_name
 	for card in copies:
 		card.level += 1
-		if card.uses_left >= 0:
+		# Spent copies stay empty; a refill gives them the new maximum.
+		if card.uses_left > 0:
 			card.uses_left += 1
 	_queue_level_up(copies[0])
 	changed.emit()
@@ -780,7 +845,7 @@ func choose_perk(index: int) -> PerkData:
 		copies = copies_of(leveled.data)
 	for card in copies:
 		card.perks.append(perk)
-		if card.uses_left >= 0:
+		if card.uses_left > 0:
 			card.uses_left += perk.spell_uses
 	changed.emit()
 	return perk
@@ -805,8 +870,9 @@ func perk_bonus(field: StringName) -> int:
 	return total
 
 
+## The first copy you own, deck before spent, or null.
 func find_instance(data: CardData) -> CardInstance:
-	for card in deck:
+	for card in deck + spent:
 		if card.data == data:
 			return card
 	return null

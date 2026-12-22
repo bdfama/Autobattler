@@ -13,6 +13,8 @@ const TICKS_PER_SECOND := 10
 const BOARD_WIDTH := 7
 const BOARD_HEIGHT := 10
 const PLAYER_FIRST_ROW := 5
+## Ticks after a stun ends during which the unit cannot be stunned again.
+const STUN_IMMUNITY_TICKS := 20
 
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
@@ -32,6 +34,8 @@ var command_log: Array[Dictionary] = []
 
 var _events: Array[Dictionary] = []
 var _current_element: int = -1
+## Unit whose effect is being applied: gets credit for statuses, healing and block.
+var _caster: BattleUnit = null
 ## True while an ability, skill or spell resolves: its damage is magic damage.
 var _magic: bool = false
 ## Kind of the encounter being fought; picks the enemy HP factor.
@@ -81,6 +85,8 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	_add_reinforcements(encounter, act, scaling, taken)
 	if encounter.kind == EncounterData.Kind.ELITE:
 		_make_curse_leader()
+	elif encounter.kind == EncounterData.Kind.BOSS:
+		_mark_bosses()
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 
@@ -184,6 +190,16 @@ func _make_curse_leader() -> void:
 	leader.display_name += " (Curser)"
 
 
+## The toughest enemy type of a boss fight is the boss.
+func _mark_bosses() -> void:
+	var toughest: UnitData = null
+	for unit in units:
+		if unit.team == Team.ENEMY and (toughest == null or unit.data.max_hp > toughest.max_hp):
+			toughest = unit.data
+	for unit in units:
+		unit.is_boss = unit.team == Team.ENEMY and unit.data == toughest
+
+
 func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling: float) -> BattleUnit:
 	var unit := BattleUnit.new()
 	unit.data = data
@@ -249,6 +265,12 @@ func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
 		unit.attack_ticks = maxi(int(round(unit.attack_ticks * factor)), 1)
 	unit.crit_chance += data.bonus_crit * item.level
 	unit.magic_power += data.bonus_magic * item.level
+	if data.every_n_attacks > 0:
+		var stun_seconds := 0.0
+		if data.nth_attack_stun > 0.0:
+			stun_seconds = data.nth_attack_stun + data.nth_attack_stun_per_level * (item.level - 1)
+		unit.nth_attacks.append({"every": data.every_n_attacks, "damage": data.nth_attack_damage * item.level,
+			"stun_ticks": int(round(stun_seconds * TICKS_PER_SECOND)), "element": data.element, "count": 0})
 	for effect in data.item_on_hit_effects:
 		if effect != null:
 			unit.item_on_hit.append({"effect": effect, "level": item.level, "element": data.element})
@@ -314,6 +336,7 @@ func play_spell(card: CardInstance) -> bool:
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id)})
 	_current_element = card.data.element
 	_magic = true
+	_caster = commander
 	for _cast in 1 + card.perk_bonus(&"spell_echo"):
 		for effect in card.data.effects:
 			if effect != null:
@@ -322,6 +345,7 @@ func play_spell(card: CardInstance) -> bool:
 		for effect in perk.cast_effects:
 			if effect != null:
 				effect.apply(self, commander, 0)
+	_caster = null
 	_magic = false
 	_current_element = -1
 	_check_end()
@@ -334,16 +358,12 @@ func trigger_curse(card: CardInstance) -> void:
 		return
 	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level})
 	_emit("curse", {"name": card.get_display_name(), "card_id": String(card.data.id)})
+	_caster = commander
 	for effect in card.data.effects:
 		if effect != null:
 			effect.apply(self, commander, 0)
+	_caster = null
 	_check_end()
-
-
-## Give up the fight: you keep your HP but get no reward.
-func retreat() -> void:
-	if not finished:
-		_finish("retreat")
 
 
 func take_events() -> Array[Dictionary]:
@@ -351,6 +371,13 @@ func take_events() -> Array[Dictionary]:
 
 
 func _act(unit: BattleUnit) -> void:
+	if unit.stun_ticks > 0:
+		# Cooldowns stand still while stunned.
+		unit.stun_ticks -= 1
+		if unit.stun_ticks == 0:
+			_end_stun(unit)
+		return
+	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
 	unit.attack_cooldown -= 1
 	unit.move_cooldown -= 1
 	if unit.target == null or not unit.target.is_alive():
@@ -378,7 +405,7 @@ func _overtime() -> void:
 	if tick == rules.overtime_seconds * TICKS_PER_SECOND:
 		_emit("overtime", {})
 	for unit in living(Team.ENEMY):
-		lose_hp(commander, maxi(unit.attack / 3, 1), "Overtime")
+		lose_hp(commander, maxi(unit.attack / 3, 1), "Overtime", unit)
 
 
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
@@ -386,6 +413,7 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
 	deal_damage(unit, foe, unit.attack - (unit.item_attack if disarmed else 0), true)
 	if foe.is_alive() or foe.is_commander:
+		_caster = unit
 		for effect in unit.on_hit_effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, foe)
@@ -394,15 +422,55 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 				_current_element = entry["element"]
 				(entry["effect"] as Effect).apply(self, unit, entry["level"] - 1, foe)
 			_current_element = -1
+		_caster = null
+	_count_attack(unit, foe, disarmed)
 	if foe.is_alive():
 		gain_mana(foe, rules.mana_per_hit)
 	if unit.is_alive():
 		gain_mana(unit, rules.mana_per_attack)
 
 
+## Hit-count passives: every Nth basic attack adds its bonus (not while disarmed).
+func _count_attack(unit: BattleUnit, foe: BattleUnit, disarmed: bool) -> void:
+	for passive in unit.nth_attacks:
+		passive["count"] += 1
+		if passive["count"] % int(passive["every"]) != 0 or disarmed or not foe.is_alive():
+			continue
+		if passive["damage"] > 0:
+			_current_element = passive["element"]
+			deal_damage(unit, foe, passive["damage"])
+			_current_element = -1
+		if passive["stun_ticks"] > 0:
+			stun(foe, passive["stun_ticks"])
+
+
+## Stuns for a number of ticks (bosses: half). Ignored while stunned or just recovered,
+## and on the player.
+func stun(target: BattleUnit, ticks: int) -> void:
+	if finished or not target.is_alive() or target.is_commander or target.stun_ticks > 0 or target.stun_immune_ticks > 0:
+		return
+	if target.is_boss:
+		ticks = int(round(ticks / 2.0))
+	if ticks <= 0:
+		return
+	target.stun_ticks = ticks
+	var seconds := ceili(ticks / float(TICKS_PER_SECOND))
+	target.statuses[BattleUnit.Status.STUN] = seconds
+	_emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.STUN], "stacks": seconds,
+		"text": target.status_text()})
+
+
+func _end_stun(unit: BattleUnit) -> void:
+	var seconds := unit.get_status(BattleUnit.Status.STUN)
+	unit.statuses.erase(BattleUnit.Status.STUN)
+	unit.stun_immune_ticks = STUN_IMMUNITY_TICKS
+	_emit("status", {"target": unit.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.STUN], "stacks": -seconds,
+		"text": unit.status_text()})
+
+
 ## Adds mana; a full bar casts the unit's ability (or the elite curse).
 func gain_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished or unit.get_status(BattleUnit.Status.SILENCE) > 0:
+	if unit.max_mana <= 0 or finished or unit.stun_ticks > 0 or unit.get_status(BattleUnit.Status.SILENCE) > 0:
 		return
 	unit.mana = mini(unit.mana + amount, unit.max_mana)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
@@ -417,9 +485,11 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if not unit.ability_effects.is_empty():
 		_emit("ability", {"unit": unit.id, "name": unit.ability_name})
 		_magic = true
+		_caster = unit
 		for effect in unit.ability_effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, unit.target)
+		_caster = null
 		_magic = false
 	for cast in unit.skill_casts:
 		if finished:
@@ -434,9 +504,11 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 			"allies": allies, "target": unit.target.id if unit.target != null else ""})
 		_current_element = cast["element"]
 		_magic = true
+		_caster = unit
 		for effect: Effect in cast["effects"]:
 			if effect != null:
 				effect.apply(self, unit, cast["level"] - 1, unit.target)
+		_caster = null
 		_magic = false
 		_current_element = -1
 	_check_end()
@@ -486,15 +558,15 @@ func _tick_statuses(unit: BattleUnit) -> void:
 	var factor := rules.player_damage_factor if unit.is_commander else 1.0
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
-		lose_hp(unit, maxi(int(round(burn * factor)), 1), "Burn")
+		lose_hp(unit, maxi(int(round(burn * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
 		unit.change_status(BattleUnit.Status.BURN, -1)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
 	if poison > 0 and unit.is_alive():
-		lose_hp(unit, maxi(int(round(poison * factor)), 1), "Poison")
+		lose_hp(unit, maxi(int(round(poison * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
 		unit.change_status(BattleUnit.Status.POISON, -1)
 	var regen := unit.get_status(BattleUnit.Status.REGEN)
 	if regen > 0 and unit.is_alive():
-		heal(unit, regen)
+		heal(unit, regen, _status_source(unit, BattleUnit.Status.REGEN))
 		unit.change_status(BattleUnit.Status.REGEN, -1)
 	for timed in [BattleUnit.Status.WEAK, BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM]:
 		if unit.get_status(timed) > 0:
@@ -509,7 +581,7 @@ func _check_end() -> void:
 	elif living(Team.ENEMY).is_empty():
 		_finish("player")
 	elif tick >= rules.max_battle_seconds * TICKS_PER_SECOND:
-		_finish("retreat")
+		_finish("enemies")
 
 
 func _finish(p_winner: String) -> void:
@@ -519,6 +591,48 @@ func _finish(p_winner: String) -> void:
 	for unit in units:
 		unit.target = null
 	_emit("battle_end", {"winner": winner, "player_hp": commander.hp, "seconds": tick / float(TICKS_PER_SECOND)})
+
+
+# ---------------------------------------------------------------- fight stats
+
+## Totals per unit of one side, highest damage first; the player's side includes "You".
+## Valid at any tick, also after the fight.
+func team_stats(team: Team = Team.PLAYER) -> Array[Dictionary]:
+	var side: Array[BattleUnit] = []
+	for unit in units:
+		if unit.team == team:
+			side.append(unit)
+	if team == Team.PLAYER:
+		side.append(commander)
+	var order := range(side.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var first: int = side[a].stats["damage"]
+		var second: int = side[b].stats["damage"]
+		return first > second or (first == second and a < b))
+	var rows: Array[Dictionary] = []
+	for i: int in order:
+		var unit := side[i]
+		rows.append({"unit": unit, "name": unit.display_name, "damage": unit.stats["damage"], "taken": unit.stats["taken"],
+			"healing": unit.stats["healing"], "blocked": unit.stats["blocked"], "shield": unit.stats["shield"],
+			"kills": unit.stats["kills"], "alive": unit.is_alive()})
+	return rows
+
+
+## Who applied a status; null when nobody did (relics, perks).
+func _status_source(unit: BattleUnit, status: BattleUnit.Status) -> BattleUnit:
+	return find_unit(unit.status_sources.get(status, ""))
+
+
+## Books removed HP + block. Uncredited damage to enemies counts for the player.
+func _record_damage(source: BattleUnit, target: BattleUnit, removed: int) -> void:
+	target.stats["taken"] += removed
+	if source == null and target.team == Team.ENEMY:
+		source = commander
+	if source == null or source.team == target.team:
+		return
+	source.stats["damage"] += removed
+	if removed > 0 and not target.is_alive():
+		source.stats["kills"] += 1
 
 
 # ---------------------------------------------------------------- API for effects
@@ -599,12 +713,16 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var blocked := mini(target.block, total)
 	target.block -= blocked
 	var hp_loss := total - blocked
+	var hp_before := target.hp
 	target.hp = maxi(target.hp - hp_loss, 0)
+	target.stats["blocked"] += blocked
+	_record_damage(source, target, blocked + hp_before - target.hp)
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit})
 	var thorns := target.get_status(BattleUnit.Status.THORNS)
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
-		lose_hp(source, thorns, "Thorns")
+		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
+		lose_hp(source, thorns, "Thorns", thorns_source if thorns_source != null else target)
 	if not target.is_alive():
 		_emit("died", {"unit": target.id})
 		_check_end()
@@ -615,10 +733,12 @@ func _resist_factor(percent: int) -> float:
 
 
 ## HP loss that ignores block (Burn, Poison, Thorns).
-func lose_hp(target: BattleUnit, amount: int, cause: String) -> void:
+func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null) -> void:
 	if not target.is_alive():
 		return
+	var hp_before := target.hp
 	target.hp = maxi(target.hp - amount, 0)
+	_record_damage(source, target, hp_before - target.hp)
 	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})
 	if not target.is_alive():
 		_emit("died", {"unit": target.id})
@@ -627,17 +747,29 @@ func lose_hp(target: BattleUnit, amount: int, cause: String) -> void:
 
 func gain_block(target: BattleUnit, amount: int) -> void:
 	target.block += amount
+	(_caster if _caster != null else target).stats["shield"] += amount
 	_emit("block", {"target": target.id, "amount": amount, "block": target.block})
 
 
-func heal(target: BattleUnit, amount: int) -> void:
+func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> void:
 	var before := target.hp
 	target.hp = mini(target.hp + amount, target.max_hp)
+	if source == null:
+		source = _caster if _caster != null else target
+	source.stats["healing"] += target.hp - before
 	_emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
 
 
 func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
+	if status == BattleUnit.Status.STUN:
+		stun(target, stacks * TICKS_PER_SECOND)
+		return
 	target.change_status(status, stacks)
+	if stacks > 0:
+		if _caster != null:
+			target.status_sources[status] = _caster.id
+		else:
+			target.status_sources.erase(status)
 	_emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[status], "stacks": stacks,
 		"text": target.status_text()})
 

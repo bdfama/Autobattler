@@ -22,7 +22,9 @@ func _initialize() -> void:
 	_test_skills_and_combos()
 	_test_bench_and_bag()
 	_test_spell_upgrades_and_passives()
+	_test_spell_refill()
 	_test_descriptions()
+	_test_notes()
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
 	_test_no_heroes_hits_player()
@@ -30,6 +32,8 @@ func _initialize() -> void:
 	_test_spells_and_relics()
 	_test_combat_stats()
 	_test_deterministic()
+	_test_fight_stats()
+	_test_hit_count_passives()
 	_test_every_encounter_ends()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
@@ -117,7 +121,7 @@ func _test_perks() -> void:
 	var base := int(round(40 * lib.rules.level_multiplier(2)))
 	check(unit.max_hp == int(round(base * 1.25)), "toughness gives +25%% HP: %d" % unit.max_hp)
 	check(unit.get_status(BattleUnit.Status.THORNS) == 3, "spiked hide gives 3 thorns")
-	var sword := CardInstance.new(card("keen_edge"), 2)
+	var sword := CardInstance.new(card("flame_edge"), 2)
 	sword.perks.append(lib.perks[&"treasure_hunter"])
 	check(sword.perk_bonus(&"gold_per_win") == 8, "treasure hunter adds gold per win")
 
@@ -187,7 +191,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 	check(not goblins.added_curses.is_empty(), "goblins add a curse card to your deck")
 	# Disarm switches off item attack.
 	var armed := _hero("ember_knight", Vector2i(3, 5))
-	armed["card"].items.append(CardInstance.new(card("keen_edge")))
+	armed["card"].items.append(CardInstance.new(_plain_gear(4, 0)))
 	var disarm_sim := _sim([armed], "slimes")
 	var knight := disarm_sim.units[0]
 	check(knight.item_attack > 0, "items add item attack")
@@ -230,10 +234,11 @@ func _test_bench_and_bag() -> void:
 	run.rules = lib.rules
 	run.deck.clear()
 	run.board.clear()
-	var ids := ["ember_knight", "thorn_archer", "keen_edge", "iron_skin", "fire_nova", "war_cry", "war_cry", "dead_weight"]
+	var ids := ["ember_knight", "thorn_archer", "flame_edge", "concussion", "fire_nova", "war_cry", "war_cry", "dead_weight"]
 	var c: Array[CardInstance] = []
 	for id: String in ids:
 		c.append(CardInstance.new(card(id)))
+	c[3] = CardInstance.new(_plain_gear(0, 30))
 	run.deck.assign(c)
 	var knight := c[0]
 	var archer := c[1]
@@ -249,7 +254,7 @@ func _test_bench_and_bag() -> void:
 	check(not run.equip(c[5], knight), "spells can't be equipped")
 	run.bench_hero(knight)
 	check(run.bench().size() == 2 and run.holder_of(c[3]) == knight, "a benched hero keeps its gear")
-	check(run.preview_unit(knight).max_hp == card("ember_knight").unit.max_hp + card("iron_skin").bonus_hp, "the preview shows stats with gear")
+	check(run.preview_unit(knight).max_hp == card("ember_knight").unit.max_hp + 30, "the preview shows stats with gear")
 	run.remove_card(knight)
 	check(run.bag().has(c[3]), "gear of a removed hero goes to the bag")
 	check(lib.rules.hand_size(9) == 5 and lib.rules.hand_size(10) == 6, "the hand grows once per world")
@@ -325,6 +330,44 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(card("flame_edge").build_description(1) == "Passive: +2 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
 
 
+## Spent spells leave the deck but come back on a refill; removed cards don't.
+func _test_spell_refill() -> void:
+	var run: Node = root.get_node("RunState")
+	run.rules = lib.rules
+	run.deck.clear()
+	run.spent.clear()
+	run.board.clear()
+	run.pending_level_ups.clear()
+	for i in 3:
+		run.deck.append(CardInstance.new(card("fireball")))
+	check(not run.can_refill_spells() and run.refill_spells() == 0, "full spells need no refill")
+	var first: CardInstance = run.deck[0]
+	var removed: CardInstance = run.deck[2]
+	for i in 3:
+		run.use_spell(first)
+	run.use_spell(run.deck[0])
+	check(run.deck.size() == 2 and run.spent == [first], "a used up spell moves to spent")
+	run.remove_card(removed)
+	run.acquire(card("fireball"))
+	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_deep_reserves"]
+	run.choose_perk(0)
+	check(first.level == 2 and first.perks.size() == 1 and first.uses_left == 0, "spent copies level up but stay empty")
+	check(run.can_refill_spells() and run.refill_spells() == 2, "refill counts used and spent cards")
+	check(run.deck.size() == 2 and run.spent.is_empty() and not run.deck.has(removed), "spent cards return, removed ones don't")
+	check(run.deck.all(func(c: CardInstance) -> bool: return c.uses_left == 7 and c.max_uses_now() == 7), "refilled copies are equal")
+	# All copies spent: taking the spell again still upgrades them.
+	for c: CardInstance in run.deck.duplicate():
+		for i in 7:
+			run.use_spell(c)
+	check(run.deck.is_empty() and run.level_after_acquire(card("fireball")) == 3, "a spent spell is still owned")
+	run.acquire(card("fireball"))
+	check(run.deck.is_empty() and run.spent.all(func(c: CardInstance) -> bool: return c.level == 3), "it levels up while spent")
+	run.refill_spells()
+	check(run.deck.size() == 2 and run.deck[0].uses_left == 8, "and comes back at the new level")
+	run.deck.clear()
+	run.pending_level_ups.clear()
+
+
 func _test_acts_and_seasons() -> void:
 	check(lib.rules.bosses_per_act == [1, 2, 3], "acts have 1, 2 and 3 bosses")
 	var bosses := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.BOSS)
@@ -374,6 +417,11 @@ func _map_problems(map: Array[MapNode], pre_boss: int, max_crossings: int) -> Ar
 			problems["floor 0 is not a fight"] = true
 		if node.floor_index == pre_boss and node.type != MapNode.Type.REST:
 			problems["no rest before the boss"] = true
+		var services := [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL]
+		if services.has(node.type) and node.next.any(func(i: int) -> bool: return services.has(map[i].type)):
+			problems["two services in a row"] = true
+		if node.floor_index == pre_boss - 1 and node.type != MapNode.Type.FIGHT and node.type != MapNode.Type.ELITE:
+			problems["no fight before the pre-boss rest"] = true
 		if node.type == MapNode.Type.SHOP:
 			for other in map:
 				if other.type == MapNode.Type.SHOP and other.floor_index == node.floor_index + 1 \
@@ -408,10 +456,47 @@ func _reaches(map: Array[MapNode], from: MapNode, wanted: Array, depth: int) -> 
 	return false
 
 
+## A passive skill with only flat stats, for tests.
+func _plain_gear(attack: int, hp: int) -> CardData:
+	var data := CardData.new()
+	data.id = &"plain_gear"
+	data.kind = CardData.Kind.SKILL
+	data.max_uses = 0
+	data.bonus_attack = attack
+	data.bonus_hp = hp
+	return data
+
+
+## DevChat notes: fixed notes are marked, and the sync pushes them to their own branch.
+func _test_notes() -> void:
+	var inbox := '{"time":"a","status":"new","message":"x"}\n{"time":"b","status":"new","message":"y"}\n'
+	var out := InboxChatBackend.apply_fixed(inbox, PackedStringArray(["a"]))
+	check(JSON.parse_string(out.split("\n")[0])["status"] == "fixed" and out.split("\n")[1] == inbox.split("\n")[1], "only listed notes are marked fixed")
+	var base := OS.get_cache_dir().path_join("autobattler_notes_test")
+	OS.execute("rm", ["-rf", base])
+	var project := base.path_join("game")
+	var notes := project.path_join("feedback")
+	DirAccess.make_dir_recursive_absolute(notes.path_join("screenshots"))
+	OS.execute("git", ["init", "--quiet", "--bare", base.path_join("remote.git")])
+	OS.execute("git", ["init", "--quiet", project])
+	OS.execute("git", ["-C", project, "remote", "add", "origin", base.path_join("remote.git")])
+	for text in ["one", "two"]:
+		var file := FileAccess.open(notes.path_join("inbox.jsonl"), FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		check(NotesSync.sync_now(project, notes), "notes sync: " + text)
+		OS.execute("rm", ["-rf", notes.path_join(".notes_git")]) # A fresh copy continues the branch.
+	var log: Array = []
+	OS.execute("git", ["-C", base.path_join("remote.git"), "show", "feedback-notes:inbox.jsonl"], log)
+	OS.execute("git", ["-C", base.path_join("remote.git"), "rev-list", "--count", "feedback-notes"], log)
+	check(log.size() == 2 and log[0] == "two" and String(log[1]).strip_edges() == "2", "the notes branch has both versions: %s" % [log])
+	OS.execute("rm", ["-rf", base])
+
+
 func _test_descriptions() -> void:
 	check(card("fireball").build_description(1) == "Deal 27 damage.", "fireball text: " + card("fireball").build_description(1))
 	check(card("fireball").build_description(2) == "Deal 36 damage.", "fireball Lv2 text")
-	check(card("keen_edge").build_description(2) == "Passive: +8 attack", "keen edge Lv2 text: " + card("keen_edge").build_description(2))
+	check(_plain_gear(4, 0).build_description(2) == "Passive: +8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("all heroes"), "potion mentions heroes")
 
 
@@ -530,6 +615,105 @@ func _test_deterministic() -> void:
 	a.run_to_end()
 	b.run_to_end()
 	check(a.tick == b.tick and a.commander.hp == b.commander.hp, "same seed gives the same fight")
+
+
+func _test_fight_stats() -> void:
+	for id: StringName in lib.encounters:
+		var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
+		hero["card"].items.append(CardInstance.new(card("venom_edge")))
+		hero["card"].items.append(CardInstance.new(card("fire_nova")))
+		var sim := _sim([_hero("ember_knight", Vector2i(3, 5)), hero], String(id), 5)
+		sim.start()
+		sim.add_status(sim.commander, BattleUnit.Status.THORNS, 3)
+		# Enemy HP + block lost, read from the events (amounts clamped to the HP left).
+		var left := {}
+		for unit in sim.units:
+			left[unit.id] = unit.hp
+		var lost := 0
+		var spells := 0
+		while not sim.finished:
+			var events := sim.step()
+			if sim.tick % 40 == 0 and spells < 4:
+				spells += 1
+				sim.play_spell(CardInstance.new(card("fireball")))
+				events.append_array(sim.take_events())
+			for event in events:
+				if event["type"] in ["damage", "lose_hp", "heal"]:
+					var target: String = event["target"]
+					if not target.begins_with("enemy"):
+						continue
+					if event["type"] != "heal":
+						lost += left[target] - event["hp"] + event.get("blocked", 0)
+					left[target] = event["hp"]
+		var rows := sim.team_stats()
+		var total := 0
+		var kills := 0
+		for i in rows.size():
+			total += rows[i]["damage"]
+			kills += rows[i]["kills"]
+			check(i == 0 or rows[i - 1]["damage"] >= rows[i]["damage"], "%s: stats sorted by damage" % id)
+		var dead := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and not u.is_alive()).size()
+		check(total == lost and total > 0, "%s: damage stats %d match enemy losses %d" % [id, total, lost])
+		check(kills == dead, "%s: kills %d match dead enemies %d" % [id, kills, dead])
+		check(rows.size() == 3, "stats cover both heroes and You")
+
+	# Damage over time goes to whoever applied it, with no overkill.
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 9))], "slimes")
+	var slime := sim.units[1]
+	slime.hp = 2
+	sim.play_spell(CardInstance.new(card("fireball")))
+	check(sim.commander.stats["damage"] > 0, "spell damage goes to You")
+	var burner := sim.units[0]
+	var other := sim.units[2]
+	other.hp = 3
+	sim._caster = burner
+	sim.add_status(other, BattleUnit.Status.BURN, 9)
+	sim._caster = null
+	sim._tick_statuses(other)
+	check(burner.stats["damage"] == 3 and burner.stats["kills"] == 1, "burn credits its applier without overkill")
+
+
+func _test_hit_count_passives() -> void:
+	check(card("fire_attack").build_description(1) == "Passive: +20% attack speed, every other attack deals +1 fire damage",
+		"fire attack text: " + card("fire_attack").build_description(1))
+	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one stuns for 2.0s",
+		"concussion text: " + card("concussion").build_description(2))
+	var hero := _hero("ember_knight", Vector2i(3, 5))
+	hero["card"].items.append(CardInstance.new(card("fire_attack"), 2))
+	hero["card"].items.append(CardInstance.new(card("concussion")))
+	var sim := _sim([hero], "golem_pair")
+	var knight := sim.units[0]
+	var foe := sim.units[1]
+	knight.max_mana = 0
+	knight.on_hit_effects.clear()
+	knight.crit_chance = 0
+	_clear_defenses(foe)
+	foe.hp = 100000
+	var bonus: Array[int] = []
+	for i in range(1, 12):
+		sim._attack(knight, foe)
+		var hits := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "damage")
+		if hits.size() == 2 and hits[1]["amount"] == 2:
+			bonus.append(i)
+		check((foe.stun_ticks > 0) == (i == 11), "concussion stuns on attack 11 only (%d)" % i)
+	check(str(bonus) == "[2, 4, 6, 8, 10]", "every other attack adds fire damage: %s" % str(bonus))
+	check(foe.stun_ticks == 15, "stun lasts 1.5 s")
+	foe.max_mana = 100
+	foe.mana = 0
+	sim.gain_mana(foe, 10)
+	check(foe.mana == 0, "no mana while stunned")
+	var cell := foe.cell
+	foe.attack_cooldown = 0
+	foe.move_cooldown = 0
+	for i in 15:
+		sim._act(foe)
+	check(foe.cell == cell and foe.attack_cooldown == 0 and foe.stun_ticks == 0, "a stunned unit does nothing, then recovers")
+	sim.stun(foe, 15)
+	check(foe.stun_ticks == 0, "no stun right after a stun")
+	var boss := _sim([], "shade_knight").units[0]
+	check(boss.is_boss, "the boss is marked")
+	sim.stun(boss, 20)
+	check(boss.stun_ticks == 10, "bosses take half stun")
 
 
 func _test_every_encounter_ends() -> void:

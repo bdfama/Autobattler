@@ -8,3 +8,4 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Relic: `RelicData` + `RelicEffect`s in `data/relics`; afflictions in `data/afflictions`; blessings in `data/blessings`.
 - Class: `PlayerClassData` in `data/classes`. Perk: `PerkData` in `data/perks` (`for_heroes`, `for_items` = skills, `for_spells` = spell upgrades with `cast_effects`). Combo: `SkillComboData` in `data/combos`.
 - Locked card: untick `unlocked_by_default`, set `unlock_cost_gems`.
+- Hit-count passive skill: `every_n_attacks` (N-th attack; 11 = "after every 10, the next one") with `nth_attack_damage` (x level) and/or `nth_attack_stun` + `_per_level` seconds. Examples: `fire_attack`, `concussion`.

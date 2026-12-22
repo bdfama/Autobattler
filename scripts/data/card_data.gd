@@ -52,6 +52,13 @@ enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY }
 @export var bonus_magic: int = 0
 ## Effects applied on every hit by the hero holding it, in the element of this card.
 @export var item_on_hit_effects: Array[Effect] = []
+## Hit-count passive: every Nth basic attack of the holder gets the bonus below. 0 = off.
+@export var every_n_attacks: int = 0
+## Extra damage in the element of this card on that attack. Grows with level.
+@export var nth_attack_damage: int = 0
+## Seconds that attack stuns its target (bosses: half).
+@export var nth_attack_stun: float = 0.0
+@export var nth_attack_stun_per_level: float = 0.0
 
 @export_group("Economy")
 ## Price in the shop. 0 = default price for its rarity.
@@ -144,7 +151,20 @@ func _item_description(level: int) -> String:
 			parts.append("+%d %s damage on attack" % [damage.get_amount(level - 1), element_name(element).to_lower()])
 		elif effect != null:
 			parts.append("on attack: " + effect.describe(level - 1).to_lower())
+	if every_n_attacks > 0 and nth_attack_damage != 0:
+		var which := "other" if every_n_attacks == 2 else _ordinal(every_n_attacks)
+		parts.append("every %s attack deals +%d %s damage" % [which, nth_attack_damage * level, element_name(element).to_lower()])
+	if every_n_attacks > 0 and nth_attack_stun > 0.0:
+		var seconds := nth_attack_stun + nth_attack_stun_per_level * (level - 1)
+		parts.append("after every %d attacks, the next one stuns for %ss" % [every_n_attacks - 1, str(snappedf(seconds, 0.1))])
 	return ", ".join(parts)
+
+
+static func _ordinal(n: int) -> String:
+	var suffix := "th"
+	if n % 100 < 11 or n % 100 > 13:
+		suffix = ["th", "st", "nd", "rd"][n % 10] if n % 10 < 4 else "th"
+	return "%d%s" % [n, suffix]
 
 
 static func element_name(value: Element) -> String:
