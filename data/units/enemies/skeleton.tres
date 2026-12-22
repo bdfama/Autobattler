@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_jvovx"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_7dlie"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_pj4m0"]
+[ext_resource type="Texture2D" path="res://art/units/skeleton/south.png" id="9_art"]
 
 [sub_resource type="Resource" id="Resource_gd23b"]
 script = ExtResource("2_7dlie")
@@ -14,6 +15,7 @@ script = ExtResource("2_pj4m0")
 id = &"skeleton"
 display_name = "Skeleton"
 element = 4
+art = ExtResource("9_art")
 max_hp = 42
 attack = 6
 attack_interval = 1.1
