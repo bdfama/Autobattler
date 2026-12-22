@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"pacifist"
-values = {"heal": 40.0, "cost_no_react": 1.0}
+values = {"heal": 200.0, "cost_no_react": 1.0}
 mods = Array[Dictionary]([{"who": "class:6", "when": "always", "stat": "heal", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "shield", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "mregen", "value": "heal"}])
 text = "Clerics deal no damage and set off no reactions. +{heal}% healing, block and mana regen."
 growth = 0

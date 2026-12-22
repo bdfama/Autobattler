@@ -129,10 +129,10 @@ extends Resource
 @export var you_attack_interval: float = 1.0
 ## Lone Wolf: every hero fewer than this many on the board makes you stronger.
 @export var lone_wolf_spots: int = 4
-@export var lone_wolf_attack: float = 0.6
-@export var lone_wolf_hp: float = 0.25
+@export var lone_wolf_attack: float = 0.8
+@export var lone_wolf_hp: float = 0.45
 ## Percent points of magic damage (spells and skills) per empty spot.
-@export var lone_wolf_magic: int = 38
+@export var lone_wolf_magic: int = 50
 
 @export_group("Relics")
 ## Slots for equipped relics in act 1; more per act, up to the maximum.

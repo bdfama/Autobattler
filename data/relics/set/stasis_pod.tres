@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"stasis_pod"
-values = {"seconds": 3.0, "hp": 30.0}
+values = {"seconds": 2.0, "hp": 20.0}
 mods = Array[Dictionary]([])
-text = "Once per fight, a Mage or Cleric that would fall is sealed for {seconds}s instead and returns with {hp}% HP and mana."
+text = "The first Mage or Cleric that would fall is sealed for {seconds}s instead and returns with {hp}% HP and mana."
 growth = 0
 max_stacks = 0
 needs = "class:3|class:6"

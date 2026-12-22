@@ -36,3 +36,4 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
   such relic is active, so always check. Stat changes land in `BattleUnit.bonus`, refreshed every second.
 - `flags["wake"]` = asleep/sealed: untouchable and passive. `relic_damage` never marks. `add_mana` never casts.
 - The opening is the first `OPENING_SECONDS` (10). Rush classes get `rules.timing_bonus` skill power in it, Stall classes after it.
+- You get a third (`YOU_STEAL`) of lifesteal from these relics: alone you deal so much damage that full lifesteal decides a run.

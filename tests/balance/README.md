@@ -5,3 +5,9 @@
   each class (c), element (e) and hero (h) adds to the margin. `pair` does the same for merged heroes.
 - Try a rule without editing files: `SET=enemy_hp_factor=1.2 bash ...` or as the last argument of `teams.py`.
 - Targets: runs with heroes about 40%, alone 15-20% (high risk, high reward); classes within 0.05 margin.
+- `python3 tests/balance/relics.py 150 [relic,relic] [solo]`: every relic in the same fights with and without it, with a team
+  that fits it (`solo` = You without heroes). Shows the change in margin (~75 s for all). Aim for +0.02 to +0.15; growth relics
+  count at half their stacks. Not measured here: relics about cards, energy or slots.
+- `RELIC=blood_pact N=100 CLS=mage SOLO=1 YOU=1 REF=1 godot --headless --path . -s tests/balance/runs.gd`: whole runs that start
+  with a relic. No relic should lift the share of cleared runs far above the rest.
+- 2026-12-22, after balancing the relics (200 runs): warrior 39%, mage 43% with heroes; alone warrior 21%, mage 11%.

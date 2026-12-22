@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"lonely_wolf"
-values = {"power": 30.0, "steal": 10.0, "cost_no_heal": 1.0}
+values = {"power": 20.0, "steal": 8.0, "cost_no_heal": 1.0}
 mods = Array[Dictionary]([{"who": "alone", "when": "always", "stat": "hp", "value": "power"}, {"who": "alone", "when": "always", "stat": "atk", "value": "power"}, {"who": "alone", "when": "always", "stat": "mag", "value": "power"}, {"who": "alone", "when": "always", "stat": "steal", "value": "steal"}])
 text = "A hero with no hero next to it at the start: +{power}% HP, attack and magic damage and {steal}% lifesteal. Clerics can't heal or shield it."
 growth = 0

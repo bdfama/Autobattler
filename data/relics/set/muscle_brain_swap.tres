@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"stat_swap"
-values = {"bonus": 20.0}
+values = {"bonus": 80.0, "keep": 100.0}
 mods = Array[Dictionary]([])
-text = "Swaps every hero's attack and magic damage, and its damage and magic resist. The new attack and magic damage are {bonus}% higher."
+text = "Swaps every hero's attack and magic damage, and its damage and magic resist. The new attack and magic damage are {bonus}% higher and never drop below the old ones."
 growth = 0
 max_stacks = 0
 needs = ""

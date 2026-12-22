@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"bunker"
-values = {"share": 40.0, "cost_speed": 15.0}
+values = {"share": 60.0, "cost_speed": 8.0}
 mods = Array[Dictionary]([])
 text = "After 10s your heroes gather around your healthiest Sentinel and gain {share}% of its damage and magic resist, but -{cost_speed}% attack speed."
 growth = 0

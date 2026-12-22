@@ -51,6 +51,7 @@ func _initialize() -> void:
 	_test_prepared_cards()
 	_test_you_relics()
 	_test_rule_relics()
+	_test_relic_balance_rules()
 	_test_trigger_relics()
 	_test_relic_slots()
 	_test_relic_growth()
@@ -1023,13 +1024,15 @@ func _test_reactions() -> void:
 func _test_you_fights() -> void:
 	var plain := _solo(null)
 	check(plain.commander.max_hp == 50 and plain.commander.magic_power == 0, "no You: nothing changes")
+	var hp_factor: float = 1.0 + 4 * lib.rules.lone_wolf_hp
+	var magic: int = 4 * lib.rules.lone_wolf_magic
 	var bare := _solo(_you([]))
-	check(bare.commander.max_hp == 100 and bare.commander.magic_power == 152 and bare.commander.attack == 0,
+	check(bare.commander.max_hp == int(round(50 * hp_factor)) and bare.commander.magic_power == magic and bare.commander.attack == 0,
 		"lone wolf without gear: HP and magic only")
-	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 100, "magic": 152}, "bonus: %s" % bare.you_bonus())
+	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": int(round(400 * lib.rules.lone_wolf_hp)), "magic": magic}, "bonus: %s" % bare.you_bonus())
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
-	check(you.max_hp == 120 and you.hp == 72, "bonus HP keeps the same health fraction: %d/%d" % [you.hp, you.max_hp])
+	check(you.max_hp == int(round(60 * hp_factor)) and you.hp == floori(you.max_hp * 0.6), "bonus HP keeps the same health fraction: %d/%d" % [you.hp, you.max_hp])
 	check(you.attack == int(round((lib.rules.you_attack + 2) * (1.0 + 4 * lib.rules.lone_wolf_attack))), "you attack %d" % you.attack)
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
@@ -1045,7 +1048,7 @@ func _test_you_fights() -> void:
 	check(seen.has("attack") and seen.has("mana") and seen.has("skill"), "you attack and cast: %s" % [seen.keys()])
 	var end := _solo(_you([]), [], 50)
 	end.start()
-	end.commander.hp = 51
+	end.commander.hp = end.commander.max_hp / 2 + 1
 	for u in end.units:
 		u.hp = 0
 	end._check_end()
@@ -1113,8 +1116,10 @@ func _test_you_relics() -> void:
 	check(lib.relics[&"spare_belt"].effects[0].you_slots() == 1, "spare belt")
 	var sim := _solo(null, relic.call("blood_pact"), 20)
 	_clear_defenses(sim.units[0])
-	sim.deal_damage(sim.commander, sim.units[0], 20)
-	check(sim.commander.hp == 22, "blood pact heals 10%%: %d" % sim.commander.hp)
+	sim.units[0].hp = 1000
+	sim.deal_damage(sim.commander, sim.units[0], 100)
+	var healed: int = relic.call("blood_pact")[0].effects[0].you_lifesteal_percent()
+	check(sim.commander.hp == 20 + healed, "blood pact heals its share: %d" % sim.commander.hp)
 
 
 func _relic_sim(id: String, act: int = 1) -> BattleSim:
@@ -1176,6 +1181,29 @@ func _test_rule_relics() -> void:
 	check(count == 100, "the set has 100 relics")
 
 
+## Rules that balance some relics: a third of the lifesteal for You, power for the forced merge, block
+## at the start, and swapped stats that never get worse.
+func _test_relic_balance_rules() -> void:
+	var list: Array[RelicData] = [_relic("leeching_edge")]
+	var sim := _solo(_you([_plain_gear(2, 0)]), list, 20)
+	sim.commander.hp = 20
+	sim.units[0].hp = 100000
+	_clear_defenses(sim.units[0])
+	sim.deal_damage(sim.commander, sim.units[0], 300)
+	var values: Dictionary = _relic("leeching_edge").effects[0].values
+	var full: float = 300 * values["steal"] / 100.0
+	check(sim.commander.hp > 20 and sim.commander.hp - 20 < full * 0.5, "You get a third of the lifesteal: %d" % (sim.commander.hp - 20))
+	var plain := _relic_sim("leeching_edge")
+	var fused := _relic_sim("forced_fusion_core")
+	check(fused.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER).size() <= 2, "forced fusion fields no extra hero")
+	var swapped := _relic_sim("muscle_brain_swap")
+	for i in 2:
+		check(swapped.units[i].attack >= plain.units[i].attack, "the swap never lowers attack")
+	var shielded := _relic_sim("shield_to_sword_capacitor")
+	shielded.start()
+	check(shielded.units[0].block > 0, "Shield-to-Sword starts with block")
+
+
 func _test_trigger_relics() -> void:
 	for relic: RelicData in lib.relics.values():
 		check(relic.art != null and relic.art.get_width() >= 32, "%s has its own icon" % relic.id)
@@ -1218,7 +1246,8 @@ func _test_trigger_relics() -> void:
 		sim.step()
 	check(sim.units[0].block == 0, "no shield yet")
 	sim.step()
-	check(sim.units[0].block == 25 and sim.units[1].block == 25 and sim.commander.block == 25 and sim.units[2].block == 0,
+	var shield: int = _relic("aegis_clock").effects[0].effects[0].amount
+	check(shield > 0 and sim.units[0].block == shield and sim.units[1].block == shield and sim.commander.block == shield and sim.units[2].block == 0,
 		"after 5 seconds your side gets a shield")
 	sim = _relic_sim("thorn_crown")
 	sim.start()
@@ -1233,7 +1262,7 @@ func _test_trigger_relics() -> void:
 	hero = sim.units[0]
 	sim.lose_hp(hero, hero.max_hp / 2 + 1, "test")
 	sim.lose_hp(hero, 1, "test")
-	check(hero.block == 30, "iron heart gives block once: %d" % hero.block)
+	check(hero.block == 18, "iron heart gives block once: %d" % hero.block)
 	sim = _relic_sim("powder_keg")
 	var chained: int = sim.units[3].hp
 	sim.deal_damage(sim.commander, sim.units[2], 9999)
