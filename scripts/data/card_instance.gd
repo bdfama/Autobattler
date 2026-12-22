@@ -68,10 +68,31 @@ func effect_level() -> int:
 func get_display_name() -> String:
 	if is_you:
 		return "You"
-	var title := data.display_name
+	# A combo is as strong as its weakest half.
+	var shown_level := mini(level, part_level) if fused_combo() != null else level
+	return base_name() + (" Lv%d" % shown_level if shown_level > 1 else "")
+
+
+## The name without the level; a fused skill has its combo's name or both names.
+func base_name() -> String:
+	var combo := fused_combo()
+	if combo != null:
+		return combo.display_name
 	if part != null and data.kind == CardData.Kind.SKILL:
-		title += " + " + part.display_name
-	return title + (" Lv%d" % level if level > 1 else "")
+		return data.display_name + " + " + part.display_name
+	return data.display_name
+
+
+## The combo a fused skill casts: two active skills of different elements. Null otherwise.
+func fused_combo() -> SkillComboData:
+	if part == null or data.kind != CardData.Kind.SKILL or data.is_passive() or part.is_passive():
+		return null
+	if data.element == part.element:
+		return null
+	for combo: SkillComboData in BattleSim.combos:
+		if combo.matches(data.element, part.element):
+			return combo
+	return null
 
 
 func origin_name() -> String:
@@ -107,10 +128,10 @@ func _hybrid_text() -> String:
 
 ## Two active skills of different elements read as their combo, others as both texts.
 func _fused_text() -> String:
-	if not data.is_passive() and not part.is_passive() and data.element != part.element:
-		for combo: SkillComboData in BattleSim.combos:
-			if combo.matches(data.element, part.element):
-				return "Full mana: %s. %s" % [combo.display_name, combo.build_description(mini(effect_level(), part_level))]
+	var combo := fused_combo()
+	if combo != null:
+		return "Full mana: %s. %s\n%s + %s" % [combo.display_name, combo.build_description(mini(effect_level(), part_level)),
+			data.display_name, part.display_name]
 	return data.build_description(effect_level()) + "\n" + part.build_description(part_level)
 
 

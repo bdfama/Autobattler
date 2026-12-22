@@ -618,10 +618,10 @@ func _test_spells_and_relics() -> void:
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
 	var casts := 0
-	while not only_spells.finished and casts < 12:
+	while not only_spells.finished and casts < 15:
 		only_spells.play_spell(CardInstance.new(card("fireball")))
 		casts += 1
-	check(only_spells.winner == "player", "you can win with spells only")
+	check(only_spells.winner == "player", "you can win with spells only (%d casts)" % casts)
 
 
 func _test_deterministic() -> void:
@@ -843,11 +843,13 @@ func _test_origins_and_merging() -> void:
 	run.lock_gear()
 	check(run.can_merge_heroes(keep, other) and not run.can_merge_heroes(keep, keep), "Natural and Mechanic can merge")
 	var preview: CardInstance = run.merge_preview(keep, other)
-	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 3 and keep.part == null and run.heroes().size() == 2,
+	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 4 and keep.part == null and run.heroes().size() == 2,
 		"a preview changes nothing")
 	run.merge_heroes(keep, other)
-	check(keep.origin == CardInstance.Origin.HYBRID and keep.part == knight_data and keep.part_level == 3 and keep.level == 3,
-		"the kept hero becomes a hybrid with the highest level")
+	check(keep.origin == CardInstance.Origin.HYBRID and keep.part == knight_data and keep.part_level == 3 and keep.level == 4,
+		"the kept hero becomes a hybrid, one level above the highest")
+	check(run.has_pending_level_up(), "merging gives a perk pick")
+	run.pending_level_ups.clear()
 	check(keep.perks.size() >= 1 and keep.wound == 0.3 and run.heroes() == [keep] and run.board.is_empty(), "perks add up, the other leaves")
 	check(run.bag().has(sword) and not sword.locked, "the other hero's gear returns unlocked")
 	check(keep.get_description().contains("\n"), "hybrid text: " + keep.get_description())
@@ -871,12 +873,22 @@ func _test_skill_fusing() -> void:
 	run.unequip(spike)
 	check(run.merge_preview(nova, spike).part == spike.data and nova.part == null, "fuse preview changes nothing")
 	run.fuse_skills(nova, spike)
-	check(nova.part == spike.data and nova.part_level == 2 and run.bag() == [nova], "two skills become one")
+	check(nova.part == spike.data and nova.level == 3 and nova.part_level == 3 and run.bag() == [nova],
+		"two skills become one, one level above the highest")
+	check(run.has_pending_level_up(), "fusing gives a perk pick")
+	check(nova.get_display_name() == "Magma Eruption Lv3", "named after the combo: " + nova.get_display_name())
 	check(nova.get_description().contains("Magma Eruption"), "fused text: " + nova.get_description())
-	check(run.level_after_acquire(spike.data) == 3, "the part is still owned")
+	check(run.level_after_acquire(spike.data) == 4, "the part is still owned")
 	run.acquire(spike.data)
+	check(run.bag() == [nova] and nova.level == 3 and nova.part_level == 4, "copies level their own half")
+	check(nova.get_display_name().ends_with("Lv3"), "a combo shows its weakest half")
 	run.acquire(nova.data)
-	check(run.bag() == [nova] and nova.level == 2 and nova.part_level == 3, "copies level their own half")
+	check(nova.level == 4, "the other half levels too")
+	var fresh := CardInstance.new(card("fire_nova"))
+	var other := CardInstance.new(card("earth_spike"))
+	run.deck.assign([fresh, other])
+	run.fuse_skills(fresh, other)
+	check(fresh.level == 2 and fresh.part_level == 2, "two level 1 skills give a level 2 skill")
 	run.deck.clear()
 	run.pending_level_ups.clear()
 
@@ -978,9 +990,9 @@ func _test_you_fights() -> void:
 	var plain := _solo(null)
 	check(plain.commander.max_hp == 50 and plain.commander.magic_power == 0, "no You: nothing changes")
 	var bare := _solo(_you([]))
-	check(bare.commander.max_hp == 100 and bare.commander.magic_power == 80 and bare.commander.attack == 0,
+	check(bare.commander.max_hp == 100 and bare.commander.magic_power == 120 and bare.commander.attack == 0,
 		"lone wolf without gear: HP and magic only")
-	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 100, "magic": 80}, "bonus: %s" % bare.you_bonus())
+	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 100, "magic": 120}, "bonus: %s" % bare.you_bonus())
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
 	check(you.max_hp == 120 and you.hp == 72, "bonus HP keeps the same health fraction: %d/%d" % [you.hp, you.max_hp])

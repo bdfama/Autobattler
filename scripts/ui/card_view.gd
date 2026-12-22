@@ -141,7 +141,7 @@ func _build_piece(s: float) -> void:
 		var second := PieceIcon.make_picture(instance.part, side * 0.55)
 		second.position = picture.position + Vector2(side * 0.7, side * 0.55)
 		add_child(second)
-		title += " + " + instance.part.display_name
+		title = instance.base_name()
 	_place_fitted(title, Rect2(Vector2(2, 73) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, false)
 	var kind := "Passive" if card_data.is_passive() else CardData.kind_name(card_data.kind)

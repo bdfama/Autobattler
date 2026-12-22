@@ -171,6 +171,9 @@ func _merge(keep: CardInstance, other: CardInstance) -> void:
 	refresh()
 	changed.emit()
 	notice.emit(message)
+	LevelUpPicker.open_if_pending(popup_host if popup_host != null else self, func() -> void:
+		refresh()
+		changed.emit())
 
 
 ## Equips gear on a hero or you and shows that one.

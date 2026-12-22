@@ -45,9 +45,7 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 	if you:
 		text = "You"
 	elif piece != null:
-		text = piece.data.display_name
-		if piece.part != null and piece.data.kind == CardData.Kind.SKILL:
-			text += " + " + piece.part.display_name
+		text = piece.base_name()
 	var name_label := UiKit.label(text, 11, UiKit.MUTED if piece == null else UiKit.INK)
 	name_label.clip_text = true # Before the size, or the full text sets the minimum width.
 	name_label.position = Vector2(1, PICTURE + 4)

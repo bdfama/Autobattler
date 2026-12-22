@@ -40,9 +40,9 @@ extends Resource
 @export var map_floors: int = 10
 ## Enemy HP and attack grow by this much per floor (0.08 = +8%).
 @export var enemy_scaling_per_floor: float = 0.08
-## Extra enemy HP and attack per act (1.2 = +120% in act 2, +240% in act 3...).
+## Extra enemy HP and attack per act (1.7 = +170% in act 2, +340% in act 3...).
 ## Keeps acts 2 and 3 up with levelled heroes; keep it above 9 floors of per-floor scaling.
-@export var enemy_scaling_per_act: float = 1.2
+@export var enemy_scaling_per_act: float = 1.7
 ## Eternal acts multiply enemy stats again by this, per Eternal act (1.25 = +25% each).
 @export var eternal_scaling: float = 1.25
 ## Extra enemies per act after act 1 in normal and elite fights.
@@ -69,14 +69,14 @@ extends Resource
 ## Same for the time per step when walking.
 @export var move_tempo: float = 1.4
 ## Enemy HP multiplier per encounter kind, on top of the floor/act scaling (longer fights).
-@export var enemy_hp_factor: float = 2.9
-@export var elite_hp_factor: float = 2.3
-@export var boss_hp_factor: float = 1.4
+@export var enemy_hp_factor: float = 3.2
+@export var elite_hp_factor: float = 2.7
+@export var boss_hp_factor: float = 1.8
 ## Enemy attack multiplier per encounter kind, on top of the floor/act scaling.
 ## Below 1 keeps long fights survivable.
 @export var enemy_attack_factor: float = 0.55
-@export var elite_attack_factor: float = 0.55
-@export var boss_attack_factor: float = 0.45
+@export var elite_attack_factor: float = 0.6
+@export var boss_attack_factor: float = 0.55
 ## Mana a unit with an ability gains per attack and when it is hit.
 @export var mana_per_attack: int = 10
 @export var mana_per_hit: int = 5
@@ -94,7 +94,7 @@ extends Resource
 ## Enemies hitting you directly deal this part of their attack (0.25 = 25%).
 @export var player_damage_factor: float = 0.25
 ## The same when you start the fight without heroes.
-@export var solo_damage_factor: float = 0.6
+@export var solo_damage_factor: float = 0.5
 ## After this many seconds every enemy also chips the player each second.
 ## Above the length of an ordinary boss fight.
 @export var overtime_seconds: int = 90
@@ -122,10 +122,10 @@ extends Resource
 @export var you_attack_interval: float = 1.0
 ## Lone Wolf: every hero fewer than this many on the board makes you stronger.
 @export var lone_wolf_spots: int = 4
-@export var lone_wolf_attack: float = 0.35
+@export var lone_wolf_attack: float = 0.5
 @export var lone_wolf_hp: float = 0.25
 ## Percent points of magic damage (spells and skills) per empty spot.
-@export var lone_wolf_magic: int = 20
+@export var lone_wolf_magic: int = 30
 
 @export_group("Merging")
 ## Part of the stats of the merged-in hero that the kept hero gains.

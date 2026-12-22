@@ -948,8 +948,11 @@ func can_merge_heroes(keep: CardInstance, other: CardInstance) -> bool:
 func merge_heroes(keep: CardInstance, other: CardInstance) -> String:
 	if not can_merge_heroes(keep, other):
 		return "These heroes can't be merged."
+	var highest := maxi(keep.level, other.level)
 	_blend(keep, other)
 	_move_level_ups(other, keep)
+	if keep.level > highest:
+		_queue_level_up(keep)
 	remove_card(other) # Its gear goes back to the bag, unlocked.
 	return "%s and %s merged into a %s hero!" % [keep.data.display_name, other.data.display_name, keep.origin_name()]
 
@@ -968,10 +971,13 @@ func can_fuse_skills(a: CardInstance, b: CardInstance) -> bool:
 func fuse_skills(a: CardInstance, b: CardInstance) -> String:
 	if not can_fuse_skills(a, b):
 		return "These skills can't be fused."
+	var highest := maxi(a.level, b.level)
 	_blend(a, b)
 	_move_level_ups(b, a)
+	if a.level > highest:
+		_queue_level_up(a)
 	remove_card(b)
-	return "%s and %s are fused!" % [a.data.display_name, b.data.display_name]
+	return "%s and %s fused into %s!" % [a.data.display_name, b.data.display_name, a.get_display_name()]
 
 
 ## A throwaway copy showing the result of a merge or fusion, or null. Changes nothing.
@@ -991,9 +997,12 @@ func _blend(keep: CardInstance, other: CardInstance) -> void:
 	keep.part = other.data
 	keep.part_level = other.level
 	keep.perks.append_array(other.perks)
+	# One above the highest of the two, so the result is always at least level 2.
+	keep.level = mini(maxi(keep.level, other.level) + 1, rules.max_level)
 	if keep.data.kind == CardData.Kind.HERO:
 		keep.origin = CardInstance.Origin.HYBRID
-		keep.level = maxi(keep.level, other.level)
+	else:
+		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
 
 ## Perks still to be picked for a merged-away card go to the card that stays.
