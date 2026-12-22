@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_vqm5x"]
 [ext_resource type="Resource" path="res://data/cards/curses/dead_weight.tres" id="3_pkh7j"]
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="4_tc5tf"]
+[ext_resource type="Texture2D" path="res://art/units/goblin/south.png" id="9_art"]
 
 [sub_resource type="Resource" id="Resource_8nryt"]
 script = ExtResource("2_vqm5x")
@@ -20,6 +21,7 @@ script = ExtResource("2_vc1sk")
 id = &"goblin"
 display_name = "Goblin"
 element = 2
+art = ExtResource("9_art")
 max_hp = 30
 ability_name = "Dirty Trick"
 ability_mana = 60

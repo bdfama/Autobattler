@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/umbral_siphon.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("heal_effect")
+amount = 10
+per_level = 3
+target = 4
+missing_percent = 40
+
+[resource]
+script = ExtResource("c")
+id = &"umbral_siphon"
+display_name = "Umbral Siphon"
+element = 4
+rarity = 4
+cost = 2
+art = ExtResource("a")
+flavor_text = "Heals allies for a percentage of missing HP."
+spell_group = 2
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 2
+aim_radius = 3.7

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/static_jammer.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("apply_status_effect")
+status = 6
+stacks = 2
+per_level = 1
+target = 2
+
+[resource]
+script = ExtResource("c")
+id = &"static_jammer"
+display_name = "Static Jammer"
+element = 5
+rarity = 2
+cost = 1
+art = ExtResource("a")
+flavor_text = "Silences rear-row casters briefly."
+spell_group = 4
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 2
+aim_radius = 0.9
+aim_shape = 1

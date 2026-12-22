@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/acid_spray.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 9
+per_level = 3
+target = 2
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("stat_mod_effect")
+stats = {"armor": -8.0}
+seconds = 4.0
+target = 2
+
+[resource]
+script = ExtResource("c")
+id = &"acid_spray"
+display_name = "Acid Spray"
+element = 2
+rarity = 0
+cost = 1
+art = ExtResource("a")
+flavor_text = "Sprays corrosive bio-fluid over the frontline."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+max_uses = 3
+aim_radius = 0.9
+aim_shape = 1

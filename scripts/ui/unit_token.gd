@@ -70,6 +70,9 @@ var _mana_back: ColorRect
 var _anim: AnimatedSprite2D
 var _mark: Panel
 var _pressing: bool = false
+var _fade: Tween
+## Notes waiting or showing: the next one waits its turn, so they never overlap.
+var _notes: int = 0
 
 
 func setup(display_name: String, element: CardData.Element, art: Texture2D, level: int, is_enemy: bool, items: int = 0) -> UnitToken:
@@ -428,6 +431,58 @@ func pop_number(text: String, color: Color, font_size: int = 18) -> void:
 	tween.tween_property(number, "position:y", -34.0, 0.5)
 	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.5)
 	tween.tween_callback(number.queue_free)
+
+
+## The body fades away (the token stays, a revive brings it back).
+func fade_out() -> void:
+	_fade_to(0.0)
+
+
+func fade_in() -> void:
+	modulate.a = 0.0
+	_fade_to(1.0)
+
+
+func _fade_to(alpha: float) -> void:
+	if _fade != null:
+		_fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(self, "modulate:a", alpha, 0.3)
+
+
+## A buff or other word over the head, one after the other.
+func pop_note(text: String, color: Color) -> void:
+	var note := _outlined(text, 13, color)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.z_index = 21
+	note.modulate.a = 0.0
+	add_child(note)
+	note.size = note.get_minimum_size()
+	note.position = Vector2(size.x / 2.0 - note.size.x / 2.0, -28.0 - note.size.y)
+	var wait := _notes * 0.8
+	_notes += 1
+	var tween := create_tween()
+	tween.tween_interval(wait)
+	tween.tween_property(note, "modulate:a", 1.0, 0.08)
+	tween.tween_property(note, "position:y", note.position.y - 20.0, 0.9)
+	tween.parallel().tween_property(note, "modulate:a", 0.0, 0.3).set_delay(0.6)
+	tween.tween_callback(func() -> void:
+		_notes -= 1
+		note.queue_free())
+
+
+## The "buff" event's text, short enough to float over a unit: at most two lines.
+static func short_note(text: String) -> String:
+	for pair: Array in [["immune to stun, root, silence and disarm", "unstoppable"], ["immune to root", "rootproof"],
+			["can't drop below 1 HP", "undying"], ["Burn that does not wear off", "endless Burn"],
+			["Burn on whoever hits", "Burn thorns"], ["HP regen per second", "regen"], ["magic damage", "magic"],
+			["magic resist", "M.resist"], ["attack speed", "speed"], ["miss chance", "miss"],
+			["damage taken", "taken"], ["reaction damage", "reaction"], ["healing received", "healing"]]:
+		text = text.replace(pair[0], pair[1])
+	var parts := text.split(", ", false)
+	if parts.size() <= 2:
+		return "\n".join(parts)
+	return "%s\n%s +%d" % [parts[0], parts[1], parts.size() - 2]
 
 
 func flash() -> void:

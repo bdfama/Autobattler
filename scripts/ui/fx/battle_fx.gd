@@ -313,6 +313,67 @@ func _leaves(at: Vector2) -> void:
 	motes.emitting = true
 
 
+# ---------------------------------------------------------------- aimed spells
+
+## An aimed attack or debuff lands: one effect of its element in the middle of the circle
+## (`half` = its half axes on screen) and a small one on everyone it hit.
+func impact(element: CardData.Element, center: Vector2, points: Array[Vector2], half: Vector2,
+		debuff: bool) -> void:
+	var size := clampf(half.x / 110.0, 0.8, 2.0)
+	match element:
+		CardData.Element.WATER:
+			splash(center, 1.3)
+			for offset: Vector2 in [Vector2(-half.x, 0), Vector2(half.x, 0), Vector2(0, -half.y), Vector2(0, half.y)]:
+				splash(center + offset * 0.6, 0.8)
+		CardData.Element.NATURE:
+			_combo_sprite("plague" if debuff else "bloom", center, size, NATURE_GLOW)
+			for p in points:
+				if debuff:
+					_motes(p, NATURE_GLOW.darkened(0.2))
+				else:
+					_rock_burst(p, 0.7)
+					_leaves(p)
+		CardData.Element.LIGHT:
+			_holy_light(center, size)
+			for p in points:
+				_holy_light(p, 0.8)
+		CardData.Element.SHADOW:
+			_combo_sprite("drown", center, size, SHADOW_GLOW)
+			_flash(center, SHADOW_GLOW, size, 0.6)
+			for p in points:
+				_motes(p, SHADOW_GLOW)
+		CardData.Element.FIRE:
+			# Fire without damage: it only smoulders.
+			for p in points:
+				_motes(p, FIRE_GLOW)
+			_heat_haze(center, 160.0 * size, 0.8)
+		_:
+			for p in points:
+				_motes(p, Color(0.9, 0.9, 0.85))
+
+
+## Heals and buffs: a soft glow rising around a unit, no blast.
+func rise(at: Vector2, color: Color) -> void:
+	_motes(at, color)
+	_flash(at, color, 0.9, 0.8)
+
+
+func _motes(at: Vector2, color: Color) -> void:
+	var motes := _embers(self, 24, 1.2, true)
+	motes.position = at + Vector2(0, 20)
+	motes.explosiveness = 0.5
+	motes.color_ramp = _ramp([color.lightened(0.7), color.lightened(0.2), Color(color, 0.0)])
+	motes.gravity = Vector2(0, -70)
+	motes.spread = 15.0
+	motes.initial_velocity_min = 20.0
+	motes.initial_velocity_max = 60.0
+	motes.damping_min = 0.0
+	motes.damping_max = 20.0
+	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	motes.emission_rect_extents = Vector2(22, 8)
+	motes.emitting = true
+
+
 # ---------------------------------------------------------------- building blocks
 
 func _sprite(frames: SpriteFrames, scale_factor: float, loop: bool) -> AnimatedSprite2D:

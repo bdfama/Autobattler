@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_vxlin"]
 [ext_resource type="Resource" path="res://data/cards/curses/hex.tres" id="3_y5nn6"]
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="4_oirsh"]
+[ext_resource type="Texture2D" path="res://art/units/bog_witch/south.png" id="9_art"]
 
 [sub_resource type="Resource" id="Resource_enaei"]
 script = ExtResource("2_xja5p")
@@ -28,6 +29,7 @@ script = ExtResource("3_vxlin")
 id = &"bog_witch"
 display_name = "Bog Witch"
 element = 2
+art = ExtResource("9_art")
 unit_class = 3
 preferred_zone = 2
 max_hp = 30

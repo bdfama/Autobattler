@@ -116,6 +116,19 @@ static func fit_label(l: Label, width: float, small_size: int) -> void:
 	l.add_theme_font_size_override("font_size", size)
 
 
+## The group of a castable card; the older cards without one get it from their effects.
+static func spell_group_of(card: CardData) -> CardData.SpellGroup:
+	if card.spell_group != CardData.SpellGroup.NONE:
+		return card.spell_group
+	if card.effects.any(func(e: Effect) -> bool: return e is DamageEffect):
+		return CardData.SpellGroup.DAMAGE
+	if card.effects.any(func(e: Effect) -> bool: return e is HealEffect):
+		return CardData.SpellGroup.HEALING
+	if card.aims_at_enemies():
+		return CardData.SpellGroup.DEBUFF
+	return CardData.SpellGroup.BUFF
+
+
 static func rarity_color(rarity: CardData.Rarity) -> Color:
 	return RARITY_COLORS.get(rarity, STONE)
 

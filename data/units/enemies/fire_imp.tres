@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_loq7r"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_wfq8q"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_6s1l3"]
+[ext_resource type="Texture2D" path="res://art/units/fire_imp/south.png" id="9_art"]
 
 [sub_resource type="Resource" id="Resource_88u2r"]
 script = ExtResource("2_wfq8q")
@@ -14,6 +15,7 @@ script = ExtResource("3_6s1l3")
 id = &"fire_imp"
 display_name = "Fire Imp"
 element = 3
+art = ExtResource("9_art")
 unit_class = 3
 preferred_zone = 2
 max_hp = 22

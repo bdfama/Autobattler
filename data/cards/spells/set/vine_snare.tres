@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/vine_snare.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("apply_status_effect")
+status = 9
+stacks = 4
+per_level = 1
+target = 0
+
+[resource]
+script = ExtResource("c")
+id = &"vine_snare"
+display_name = "Vine Snare"
+element = 2
+rarity = 0
+cost = 1
+art = ExtResource("a")
+flavor_text = "Applies Root to immobilize the target."
+spell_group = 4
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 3
+aim_radius = 0.8
