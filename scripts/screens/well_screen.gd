@@ -41,6 +41,7 @@ func _build() -> void:
 		var text := "Sold" if _bought.has(blessing) else "%s: %s, %d fights (%dg)" % [blessing.display_name,
 			blessing.build_description(), rules.well_blessing_fights, rules.well_blessing_price]
 		var button := UiKit.relic_button(text, _bless.bind(blessing), 440)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.disabled = _bought.has(blessing) or RunState.gold < rules.well_blessing_price
 		column.add_child(button)
 	column.add_child(UiKit.button("Leave", func() -> void: EventBus.go_to("map"), 440))

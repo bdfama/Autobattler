@@ -46,7 +46,7 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 		text = "You"
 	elif piece != null:
 		text = piece.base_name()
-	var name_label := UiKit.label(text, 11, UiKit.MUTED if piece == null else UiKit.INK)
+	var name_label := UiKit.small_label(text, 13, UiKit.MUTED if piece == null else UiKit.INK)
 	UiKit.fit_label(name_label, SIZE.x - 2, 11)
 	name_label.clip_text = true # Before the size, or the full text sets the minimum width.
 	name_label.position = Vector2(1, PICTURE + 1)
@@ -161,10 +161,10 @@ static func picture_texture(data: CardData) -> Texture2D:
 
 
 func _corner_label(text: String, at: Vector2, color: Color) -> void:
-	var label := UiKit.label(text, 13, color)
+	var label := UiKit.small_label(text, 12, color)
 	label.position = at
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_constant_override("outline_size", 3)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
 

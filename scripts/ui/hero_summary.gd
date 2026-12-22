@@ -37,14 +37,15 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(info)
 	var title := "You" if hero.is_you else hero.data.display_name + (" Lv%d" % hero.level if hero.level > 1 else "")
-	var name_label := UiKit.label(title, 17, UiKit.GOLD)
+	var name_label := UiKit.heading(title, 17)
+	UiKit.fit_label(name_label, 112, 13)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(name_label)
 	var fights := not hero.is_you or unit.attack > 0
 	info.add_child(UiKit.label("HP %d/%d" % [unit.hp, unit.max_hp], 14, UiKit.INK))
-	info.add_child(UiKit.label("Attack %s" % (str(unit.attack) if fights else "-"), 14, UiKit.INK))
-	info.add_child(UiKit.label("Speed %s" % ("%.1fs" % (float(unit.attack_ticks) / BattleSim.TICKS_PER_SECOND) if fights else "-"), 14, UiKit.INK))
+	info.add_child(UiKit.label("Attack %s" % (str(unit.attack) if fights else "-"), 15, UiKit.INK))
+	info.add_child(UiKit.label("Speed %s" % ("%.1fs" % (float(unit.attack_ticks) / BattleSim.TICKS_PER_SECOND) if fights else "-"), 15, UiKit.INK))
 
 	var details := UiKit.button("Details", details_requested.emit, 68)
 	details.name = "Details"

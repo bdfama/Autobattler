@@ -1,7 +1,8 @@
 # UI and screens
 
 `scenes/main.tscn` swaps the screens in `scenes/screens/`. UI is built in code. Style "Teal Grove": `TealTheme` (shared theme) and `PixelFrame` (dark outline, brass trim, `roomy()` = 10 px to the text, `sunken()` = empty slot); colors are the constants in `UiKit`, card kinds in `UiKit.KIND_COLORS`.
-- Fonts: Jersey 10 (text) and 15 (headings), crisp at 20/30/40 only; `UiKit.label` snaps. Text that doesn't fit: `UiKit.smooth_font` / `fit_label`, never cut off a name.
+- Fonts: Fira Sans (Regular body, Medium buttons and tooltips, SemiBold names and small headings via `UiKit.heading`); the pixel font Jersey 15 only for screen titles (`UiKit.title`, 40 px). `UiKit.label` keeps the asked size with a minimum of 15; `small_label` is for chips and piece icons only. Narrow one-line text: `UiKit.fit_label`, never cut off a name. Thin outlines (3-4) only over the battlefield.
+- Descriptions: always through `RulesText.create` / `set_text` (`rich_text.gd`), never a plain Label: element icons, damage in the element color, heal/block/mana/status/percentage colors (all 4.5:1). Pass the card's or skill's element; keep the plain string as tooltip.
 - New screen: `ScreenBackdrop.add_to(self)`, then `UiKit.run_header` + `screen_panel(..., true)`, or `centered_column` + `below_header` + `group()` per block. Popups: `popup_column`.
 - One main action per screen is `UiKit.primary_button`, all others `UiKit.button`.
 

@@ -235,7 +235,7 @@ func _bar_rect(color: Color, rect: Rect2) -> ColorRect:
 static func _outlined(text: String, font_size: int, color: Color) -> Label:
 	var label := UiKit.label(text, font_size, color)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_constant_override("outline_size", 3)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
 
@@ -383,7 +383,7 @@ func set_statuses(statuses: Dictionary) -> void:
 		var more := i == shown - 1 and _statuses.size() > shown
 		var number := _outlined("+" if more else str(_statuses[keys[i]]), 10, UiKit.INK)
 		number.add_theme_constant_override("outline_size", 3)
-		UiKit.fit_label(number, CHIP_SIZE.x + 1, 10) # Two digits don't fit in the pixel font.
+		number.add_theme_font_size_override("font_size", 10) # Below the usual minimum: it is a chip.
 		number.size = Vector2(CHIP_SIZE.x, number.get_minimum_size().y)
 		number.position = ((CHIP_SIZE - number.size) / 2.0).floor()
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

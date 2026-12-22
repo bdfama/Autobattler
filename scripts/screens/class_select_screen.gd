@@ -50,9 +50,7 @@ func _class_panel(player_class: PlayerClassData) -> PanelContainer:
 	var name_label := UiKit.label(player_class.display_name, 30, UiKit.SAND)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(name_label)
-	var description := UiKit.label(player_class.description, 16, UiKit.INK)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.custom_minimum_size = Vector2(360, 0)
+	var description := RulesText.create(player_class.description, CardData.Element.NEUTRAL, 360, 16)
 	box.add_child(description)
 	box.add_child(UiKit.label("HP %d   ·   Gold %d" % [player_class.max_hp, player_class.starting_gold], 16, UiKit.MUTED))
 	if player_class.passive != null:

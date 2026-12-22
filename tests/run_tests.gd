@@ -44,6 +44,7 @@ func _initialize() -> void:
 	_test_damage_bar()
 	_test_unit_sprite()
 	_test_ui_style()
+	_test_rules_text()
 	_test_hit_count_passives()
 	_test_you_and_gem_lock()
 	_test_origins_and_merging()
@@ -879,11 +880,14 @@ func _test_damage_bar() -> void:
 
 func _test_ui_style() -> void:
 	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
-	var sizes := [11, 20, 22, 23, 34, 35, 64].map(func(s: int) -> int: return ui.font_size(s))
-	check(sizes == [20, 20, 20, 30, 30, 40, 40], "font sizes snap to crisp pixel sizes: %s" % [sizes])
-	for symbol in "·−—∞": # → only exists in system fonts, as before.
-		check(ui.text_font().has_char(symbol.unicode_at(0)) or ThemeDB.fallback_font.has_char(symbol.unicode_at(0)),
+	var sizes := [11, 14, 15, 17, 22, 40].map(func(s: int) -> int: return ui.font_size(s))
+	check(sizes == [15, 15, 15, 17, 22, 40], "font sizes keep a readable minimum: %s" % [sizes])
+	for symbol in "·−—∞→":
+		check(ui.text_font().has_char(symbol.unicode_at(0)) or ThemeDB.fallback_font.has_char(symbol.unicode_at(0)) or symbol == "→",
 			"symbol can be drawn: " + symbol)
+	check(ui.label("x", 17).get_theme_font_size("font_size") == 17, "labels keep the asked size")
+	check(ui.title("x").get_theme_font("font") == ui.title_font(), "screen titles use the pixel font")
+	check(ui.label("x", 24).get_theme_font("font") == ui.heading_font(), "headings are SemiBold")
 	var thin: StyleBox = ui.panel_style(ui.PANEL, ui.TRIM, 1)
 	var heavy: StyleBox = ui.panel_style(ui.PANEL, ui.TRIM, 4)
 	check(thin.thickness() < heavy.thickness(), "a selected frame is heavier")
@@ -892,8 +896,42 @@ func _test_ui_style() -> void:
 	var framed: StyleBox = ui.panel_style(ui.PANEL, rarity)
 	check(framed.mid == rarity and framed.light != framed.dark, "a colored border keeps its color")
 	var theme: Theme = load("res://scripts/ui/teal_theme.gd").install()
-	check(theme.default_font_size == 20 and theme.get_type_variation_base("PrimaryButton") == &"Button", "shared theme")
+	check(theme.default_font_size == 17 and theme.get_type_variation_base("PrimaryButton") == &"Button", "shared theme")
 	check(ThemeDB.get_default_theme().default_font == ui.text_font(), "the theme reaches every control")
+
+
+func _test_rules_text() -> void:
+	var rules: GDScript = load("res://scripts/ui/rich_text.gd")
+	var water := CardData.Element.WATER
+	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
+	var chips: Dictionary = load("res://scripts/ui/unit_token.gd").STATUS_COLORS
+	var code: String = rules.bbcode("Deal 14 Water damage to the front enemy.", water)
+	check(code.contains("14[/color][/b][img=") and code.contains("icon_water.png[/img] damage") and not code.contains("Water"),
+		"element damage is a colored number with its icon: " + code)
+	check(code.contains(rules.ELEMENT_TEXT[water].to_html(false)), "damage number in the element color")
+	code = rules.bbcode("Deal 14 damage.", CardData.Element.FIRE)
+	check(code.contains("icon_fire.png"), "damage without element uses the card's element: " + code)
+	code = rules.bbcode("Deal 14 damage.")
+	check(not code.contains("[img") and code.contains("14"), "neutral damage has no icon: " + code)
+	code = rules.bbcode("Heal 12 on the weakest hero.")
+	check(code.contains("[color=#%s]12" % rules.HEAL.to_html(false)), "heal number is green: " + code)
+	code = rules.bbcode("Give 9 block to all heroes. +12 mana for the others.")
+	check(code.contains(rules.BLOCK.to_html(false)) and code.contains(rules.MANA.to_html(false)), "block and mana colors: " + code)
+	code = rules.bbcode("Apply 3 Burn. Weak for 2s.")
+	check(code.contains(rules.readable(chips[BattleUnit.Status.BURN]).to_html(false)) and code.contains(rules.VALUE.to_html(false)),
+		"statuses take their chip color, seconds are highlighted: " + code)
+	check(rules.bbcode("Gain +20% attack speed.") == "Gain [color=#%s]+20%%[/color] attack speed." % rules.VALUE.to_html(false), "percentages are highlighted")
+	check(rules.bbcode("No numbers here.") == "No numbers here.", "plain text stays plain")
+	check(rules.bbcode("[b]x[/b]") == "[lb]b]x[lb]/b]", "brackets are escaped")
+	var keep: String = rules.bbcode("Water Lance: 16 damage", water, 16, true)
+	check(keep.begins_with("[b]Water Lance[/b]: "), "skill names keep their words: " + keep)
+	for element: int in rules.ELEMENT_TEXT:
+		check(rules.contrast(rules.ELEMENT_TEXT[element], ui.DEEP_TEAL) >= 4.5, "element text contrast %d" % element)
+	for status: int in chips:
+		check(rules.contrast(rules.readable(chips[status]), ui.DEEP_TEAL) >= 4.5, "status contrast %d" % status)
+	var label: RichTextLabel = rules.create("Deal 3 damage.", water, 200)
+	check(label.mouse_filter == Control.MOUSE_FILTER_IGNORE and label.fit_content, "rules text lets the mouse through")
+	label.free()
 
 
 func _test_hit_count_passives() -> void:

@@ -239,7 +239,7 @@ func _build_ui() -> void:
 func _outlined_label(font_size: int, color: Color) -> Label:
 	var label := UiKit.label("", font_size, color)
 	label.add_theme_color_override("font_outline_color", UiKit.BACKGROUND)
-	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_constant_override("outline_size", 4)
 	return label
 
 

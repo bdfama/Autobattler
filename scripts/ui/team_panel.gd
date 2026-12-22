@@ -24,7 +24,7 @@ enum Tab { HEROES, GEAR, HAND }
 const SIZE := Vector2(1200, 500) ## On the map; docked it fills the screen.
 const BENCH_AREA := Vector2(640, 220) ## Eight pieces on a row.
 const BAG_AREA := Vector2(548, 220)
-const MAP_HERO_PANEL := Vector2(1200, 268)
+const MAP_HERO_PANEL := Vector2(1200, 278)
 const SCREEN := Vector2(1280, 720)
 const DOCK := Rect2(700, 575, 568, 141)
 const TAB_HEIGHT := 28.0
@@ -114,7 +114,7 @@ func _build_dock() -> void:
 	summary.position = Vector2(12, 56)
 	summary.details_requested.connect(func() -> void: show_details(not hero_panel.visible))
 	add_child(summary)
-	hero_panel.position = Vector2(12, 268) # Under the summary.
+	hero_panel.position = Vector2(12, 232) # Under the summary, above the front cells near you.
 	hero_panel.z_index = 3 # Above the bars of the units.
 	summary.z_index = 3
 	move_child(hero_panel, -1)
@@ -188,6 +188,10 @@ func select(hero: CardInstance, unit: BattleUnit = null, bonus: Dictionary = {})
 		unit = preview.commander
 		bonus = preview.you_bonus()
 	var shown := unit if unit != null else RunState.preview_unit(hero)
+	if docked: # Before show_hero, which fits the panel to it.
+		hero_panel.custom_minimum_size = HeroPanel.size_for(hero)
+		hero_panel.size = hero_panel.custom_minimum_size
+		_close_details.position.x = hero_panel.position.x + hero_panel.custom_minimum_size.x + 4
 	hero_panel.show_hero(hero, shown, bonus)
 	_wire_slots(hero_panel.slots)
 	if docked:
