@@ -770,7 +770,7 @@ func _leech(sim: BattleSim, unit: BattleUnit, amount: float) -> void:
 	var stored: float = unit.flags.get("leech", 0.0) + amount
 	var whole := int(stored)
 	unit.flags["leech"] = stored - whole
-	if whole > 0 and unit.is_alive() and unit.hp < unit.max_hp:
+	if whole > 0 and unit.is_alive() and sim.wants_heal(unit):
 		sim.heal(unit, whole, unit)
 
 

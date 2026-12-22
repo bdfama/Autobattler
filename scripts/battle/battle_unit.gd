@@ -41,6 +41,9 @@ var level: int = 1
 var cell: Vector2i = Vector2i(-1, -1)
 ## BoardLayout.Spot last reported for this unit, -1 = none.
 var spot: int = -1
+## Buff tile this hero started the fight on (BuffTileRules), and that cell.
+var tile: BuffTileData
+var tile_cell: Vector2i = Vector2i(-1, -1)
 
 var max_hp: int = 1
 var hp: int = 1

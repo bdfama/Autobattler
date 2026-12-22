@@ -36,7 +36,8 @@ const ELEMENT_TYPES := {
 	CardData.Element.LIGHT: &"light",
 }
 ## HP loss that ignores block, by its cause; everything else is "other".
-const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire"}
+const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
+	"Reflect": &"physical"}
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
 const SKIP_KEEPS: Array[String] = ["died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "battle_end"]
 
@@ -55,6 +56,8 @@ static var combos: Array[SkillComboData] = []
 static var relic_pool: Array[RelicData] = []
 ## The RuleRelicEffects at work; null when there are none.
 var relic_rules: RelicRules = null
+## Buff tiles under the starting heroes; null when there are none.
+var tile_rules: BuffTileRules = null
 var tick: int = 0
 var finished: bool = false
 var winner: String = ""
@@ -180,6 +183,9 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 	if relic_rules != null:
 		relic_rules.setup(self)
+	tile_rules = BuffTileRules.create(self)
+	if tile_rules != null:
+		tile_rules.setup(self)
 
 
 ## Where a unit that was put on `cell` starts: elsewhere when that cell is missing.
@@ -549,6 +555,8 @@ func start() -> Array[Dictionary]:
 			_jump_behind(unit)
 	if relic_rules != null:
 		relic_rules.on_start(self)
+	if tile_rules != null:
+		tile_rules.on_start(self)
 	_sync_spots()
 	return _take_events()
 
@@ -562,14 +570,19 @@ func _jump_behind(unit: BattleUnit) -> void:
 	for foe in foes:
 		if foe.cell.y < prey.cell.y:
 			prey = foe
+	if place_behind(unit, prey) and relic_rules != null:
+		relic_rules.after_jump(self, unit)
+
+
+## Puts `unit` on a free cell behind `prey` and makes it the target; false when there is none.
+func place_behind(unit: BattleUnit, prey: BattleUnit) -> bool:
 	for offset: Vector2i in [Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
 		var cell := prey.cell + offset
 		if layout.has_cell(cell) and unit_at(cell) == null:
 			place_unit(unit, cell)
 			unit.target = prey
-			if relic_rules != null:
-				relic_rules.after_jump(self, unit)
-			return
+			return true
+	return false
 
 
 ## Advances one tick (0.1 s). Returns what happened in this tick.
@@ -580,6 +593,10 @@ func step() -> Array[Dictionary]:
 	_tick_mods()
 	if relic_rules != null:
 		relic_rules.on_tick(self)
+	if tile_rules != null:
+		tile_rules.on_tick(self)
+		if tick % TICKS_PER_SECOND == 0:
+			tile_rules.on_second(self)
 	if tick % TICKS_PER_SECOND == 0:
 		for unit in _all_living():
 			_tick_statuses(unit)
@@ -841,6 +858,10 @@ func _act(unit: BattleUnit) -> void:
 	unit.move_cooldown -= 1
 	if unit.target == null or not unit.target.is_alive() or unit.target.flags.has("wake"):
 		unit.target = _find_target(unit)
+	# A hero that cannot walk does not wait for a target out of reach.
+	if tile_rules != null and tile_rules.stands_still(unit) and unit.target != null \
+			and _distance(unit.cell, unit.target.cell) > unit.attack_range:
+		unit.target = _find_target(unit)
 	var foe := unit.target
 	if foe == null:
 		# No heroes left: enemies hit the player directly.
@@ -857,7 +878,9 @@ func _act(unit: BattleUnit) -> void:
 				foe = relic_rules.attack_target(self, unit, foe)
 			_attack(unit, foe)
 	elif unit.move_cooldown <= 0 and not rooted:
-		unit.move_cooldown = unit.move_ticks
+		if tile_rules != null and tile_rules.stands_still(unit):
+			return
+		unit.move_cooldown = unit.move_ticks if tile_rules == null else tile_rules.move_delay(unit)
 		_move_towards(unit, foe.cell)
 
 
@@ -891,7 +914,7 @@ func _overtime() -> void:
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_emit("attack", {"unit": unit.id, "target": foe.id})
 	unit.attacks_made += 1
-	if _misses(unit, foe):
+	if _misses(unit, foe) or (tile_rules != null and tile_rules.negates(self, unit, foe)):
 		_emit("miss", {"source": unit.id, "target": foe.id})
 		if unit.is_alive():
 			gain_mana(unit, rules.mana_per_attack)
@@ -902,7 +925,12 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		strength = strength - unit.item_attack if unit.item_attack > 0 else int(round(strength * (1.0 - rules.disarm_attack_loss)))
 	if unit.max_mana <= 0 and unit.get_status(BattleUnit.Status.SILENCE) > 0:
 		strength = int(round(strength * (1.0 - rules.silence_attack_loss)))
-	deal_damage(unit, foe, strength, true)
+	var twin := tile_rules.twin_percent(unit) if tile_rules != null else 0.0
+	if twin > 0.0:
+		for i in 2:
+			deal_damage(unit, foe, maxi(int(round(strength * twin / 100.0)), 1), true)
+	else:
+		deal_damage(unit, foe, strength, true)
 	if foe.is_alive() or foe.is_commander:
 		_caster = unit
 		for effect in unit.on_hit_effects:
@@ -919,6 +947,8 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 			_current_element = -1
 		_caster = null
 	_count_attack(unit, foe, disarmed)
+	if tile_rules != null:
+		tile_rules.after_attack(self, unit, foe)
 	if unit.team == Team.PLAYER and foe.is_alive():
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(self, unit, foe))
 	if foe.is_alive():
@@ -1003,8 +1033,10 @@ func add_mana(unit: BattleUnit, amount: int) -> void:
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
 
 
-## Ability, merged-in ability, the next hero skill and gear skills.
-func cast_all(unit: BattleUnit) -> void:
+## Ability, merged-in ability, the next hero skill and gear skills: together one skill.
+## `echo` is the queued repeat of a buff tile; it casts the same hero skill again.
+func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
+	var outer: Dictionary = tile_rules.begin_cast(self, unit, echo) if tile_rules != null else {}
 	if not unit.ability_effects.is_empty():
 		_emit("ability", {"unit": unit.id, "name": unit.ability_name})
 		_magic = true
@@ -1027,8 +1059,10 @@ func cast_all(unit: BattleUnit) -> void:
 		_magic = false
 		_current_element = -1
 	if not unit.hero_skills.is_empty() and not finished:
-		var skill := unit.hero_skills[unit.next_skill % unit.hero_skills.size()]
-		unit.next_skill += 1
+		var index: int = unit.next_skill if echo.is_empty() else echo["skill"]
+		var skill := unit.hero_skills[maxi(index, 0) % unit.hero_skills.size()]
+		if echo.is_empty():
+			unit.next_skill += 1
 		cast_hero_skill(unit, skill)
 	for cast in unit.skill_casts:
 		if finished:
@@ -1045,6 +1079,8 @@ func cast_all(unit: BattleUnit) -> void:
 		_caster = null
 		_magic = false
 		_current_element = -1
+	if tile_rules != null:
+		tile_rules.end_cast(self, outer)
 	_check_end()
 
 
@@ -1213,14 +1249,14 @@ func _tick_regen(unit: BattleUnit) -> void:
 	if not unit.is_alive() or finished:
 		return
 	# Spell regen is paid every second, so a short one is not lost in the pool below.
-	if unit.mod_of("regen") > 0.0 and unit.hp < unit.max_hp:
+	if unit.mod_of("regen") > 0.0 and wants_heal(unit):
 		heal(unit, maxi(int(round(unit.max_hp * unit.mod_of("regen") / 100.0)), 1), unit)
 	var hp_regen := unit.hp_regen * maxf(1.0 + unit.bonus_of("regenp") / 100.0, 0.0) + unit.bonus_of("regen")
 	var mana_regen := unit.mana_regen * maxf(1.0 + unit.bonus_of("mregen") / 100.0, 0.0)
 	if hp_regen > 0.0:
 		unit.regen_pool += unit.max_hp * hp_regen / 100.0
 		# In small portions, so the board does not fill up with +1's.
-		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 3.0) and unit.hp < unit.max_hp:
+		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 3.0) and wants_heal(unit):
 			heal(unit, int(unit.regen_pool), unit)
 			unit.regen_pool = 0.0
 	if mana_regen > 0.0:
@@ -1349,6 +1385,8 @@ func _update_spot(unit: BattleUnit) -> void:
 
 
 func _sync_spots() -> void:
+	if tile_rules != null:
+		tile_rules.sync(self)
 	if layout.spots.is_empty():
 		return
 	for unit in units:
@@ -1555,6 +1593,8 @@ func _first_attack_crit() -> float:
 
 ## Once per fight a relic keeps a falling hero on its feet.
 func _cheat_death(target: BattleUnit) -> void:
+	if tile_rules != null:
+		tile_rules.save(self, target)
 	if target.is_alive() or target.team != Team.PLAYER or target.is_commander:
 		return
 	if relic_rules != null and relic_rules.save(self, target):
@@ -1589,6 +1629,8 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 		_spread_debuffs(unit)
 	if relic_rules != null and not unit.is_commander:
 		relic_rules.on_died(self, unit, killer)
+	if tile_rules != null:
+		tile_rules.on_died(self, unit, killer)
 	if unit.team == Team.ENEMY:
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_enemy_died(self))
 
@@ -1722,16 +1764,26 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		if sure_crit > 0.0:
 			damage *= maxf(sure_crit / (crit_factor if crit else 1.0), 1.0)
 			crit = true
+	if tile_rules != null:
+		var forced := tile_rules.forced_crit(source, target, basic_attack, crit, crit_factor, _reacting)
+		if forced > 0.0:
+			crit = true
+			damage *= forced
+		damage *= tile_rules.damage_factor(self, source, target, _reacting)
+		if _magic and not basic_attack and not _reacting:
+			tile_rules.note_skill_hit(source, target, int(round(amount * (1.0 + source.magic_power / 100.0))), element)
 	if relic_rules != null:
 		damage *= relic_rules.damage_factor(self, source, target, element, basic_attack)
 		if basic_attack and not crit:
 			damage *= relic_rules.no_crit_factor(source)
-	var true_damage: bool = options.get("true", false)
+	var true_damage: bool = options.get("true", false) or (tile_rules != null and tile_rules.is_true(source, _magic))
 	var pierce: int = options.get("pierce", 0)
 	var guard := target.armor
 	if _magic:
 		damage *= 1.0 + source.magic_power / 100.0
 		guard = relic_rules.magic_resist_of(source, target, element) if relic_rules != null else target.magic_resist
+	if tile_rules != null:
+		guard = _pierced(guard, tile_rules.skill_pierce(source))
 	var resist := 1.0 if true_damage else _resist_factor(_pierced(guard, pierce))
 	damage *= resist
 	if not true_damage:
@@ -1758,6 +1810,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var total := maxi(int(round(damage)), 0)
 	if relic_rules != null:
 		total = relic_rules.absorb(self, target, total)
+	if tile_rules != null:
+		total = tile_rules.incoming(self, source, target, total)
 	if options.get("strip_block", false):
 		target.block = 0
 	var blocked := mini(target.block, total)
@@ -1790,6 +1844,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		_mark_or_react(source, target, element)
 	if relic_rules != null:
 		relic_rules.after_hit(self, source, target, removed, blocked, damage / resist, basic_attack, element)
+	if tile_rules != null:
+		tile_rules.after_hit(self, source, target, removed, blocked, basic_attack, crit)
 
 
 ## Element wheel: Fire > Nature > Water > Fire. Shadow is rules.shadow_factor against and
@@ -1910,6 +1966,8 @@ func is_magic() -> bool:
 
 ## Damage, healing, block and status amounts while a reaction resolves.
 func _scaled(amount: int) -> int:
+	if tile_rules != null and amount > 0:
+		amount = tile_rules.echo_scale(amount)
 	if not _reacting or amount <= 0:
 		return amount
 	return maxi(int(round(amount * (1.0 if _full_reaction else rules.reaction_power) * _reaction_factor)), 1)
@@ -1923,6 +1981,10 @@ func _resist_factor(percent: int) -> float:
 func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null) -> void:
 	if not target.is_alive() or target.flags.has("wake"):
 		return
+	if tile_rules != null and (cause == "Burn" or cause == "Poison"):
+		amount = tile_rules.incoming(self, source, target, amount)
+	elif tile_rules != null and cause != "Guard":
+		amount = tile_rules.guarded(self, target, amount)
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - amount, _hp_floor(target))
 	var removed := hp_before - target.hp
@@ -1934,6 +1996,8 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 	_check_half_hp(target)
 	if not target.is_alive():
 		_on_died(target, source)
+	if tile_rules != null:
+		tile_rules.after_loss(self, target)
 
 
 ## Tells the screen that a relic changed a unit's HP outside heal() and lose_hp().
@@ -1978,7 +2042,13 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 	target.hp = mini(target.hp + amount, target.max_hp)
 	source.stats["healing"] += target.hp - before
 	_emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
-	return maxi(amount - (target.hp - before), 0)
+	var over := maxi(amount - (target.hp - before), 0)
+	return over if tile_rules == null else tile_rules.overheal(self, target, over)
+
+
+## Whether healing this unit does anything now.
+func wants_heal(unit: BattleUnit) -> bool:
+	return unit.hp < unit.max_hp or (tile_rules != null and tile_rules.overheals(unit))
 
 
 func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
@@ -2215,6 +2285,8 @@ func _mod_change(unit: BattleUnit, stat: String, amount: float) -> int:
 
 
 func _immune(target: BattleUnit, status: BattleUnit.Status) -> bool:
+	if tile_rules != null and tile_rules.immune(target, status):
+		return true
 	if status == BattleUnit.Status.ROOT and target.mod_of("rootproof") > 0.0:
 		return true
 	return target.mod_of("unstoppable") > 0.0 and status in [BattleUnit.Status.STUN, BattleUnit.Status.ROOT,
@@ -2222,6 +2294,8 @@ func _immune(target: BattleUnit, status: BattleUnit.Status) -> bool:
 
 
 func _hp_floor(target: BattleUnit) -> int:
+	if tile_rules != null and tile_rules.undying(self, target):
+		return 1
 	return 1 if target.mod_of("undying") > 0.0 else 0
 
 
@@ -2239,7 +2313,7 @@ func _mod_lifesteal(source: BattleUnit, target: BattleUnit, removed: int) -> voi
 	var stored: float = source.flags.get("mod_leech", 0.0) + removed * percent / 100.0
 	var whole := int(stored + 0.0001)
 	source.flags["mod_leech"] = stored - whole
-	if whole > 0 and source.hp < source.max_hp:
+	if whole > 0 and wants_heal(source):
 		heal(source, whole, source)
 
 
@@ -2275,6 +2349,9 @@ func _strip_mods(unit: BattleUnit, harmful: bool, count: int, done: bool = false
 	for entry in unit.mods.duplicate():
 		if done or (count > 0 and removed >= count):
 			break
+		# Buff tiles cannot be taken away.
+		if String(entry["key"]).begins_with("tile"):
+			continue
 		var stats: Dictionary = entry["stats"]
 		var drop := stats.keys().filter(func(stat: String) -> bool:
 			return StatModEffect.is_harmful(stat, stats[stat]) == harmful and float(stats[stat]) != 0.0)
@@ -2331,6 +2408,8 @@ func revive(team: int, hp_percent: int) -> BattleUnit:
 		unit.cell = cell
 		unit.hp = clampi(int(round(unit.max_hp * hp_percent / 100.0)), 1, unit.max_hp)
 		_emit("revived", {"unit": unit.id, "cell": cell, "hp": unit.hp})
+		if tile_rules != null:
+			tile_rules.on_revived(self, unit)
 		if _spell_level(CardData.SpellGroup.HEALING) >= 3:
 			add_mod(unit, "level:regen", {"regen": 1.0}, 4.0)
 		return unit
