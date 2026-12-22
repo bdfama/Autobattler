@@ -1307,6 +1307,41 @@ func random_cards(count: int) -> Array[CardData]:
 	return picked
 
 
+## The shop's fixed card sections: "heroes", "gear" (items and skills) and "cards" (castable).
+## Same pool and odds inside a kind as random_cards; a kind that runs out gives fewer.
+## Relics are offered separately (random_relics, rules.shop_relics).
+func shop_offers() -> Dictionary:
+	var pool := CardDB.reward_pool().filter(can_acquire)
+	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
+	var known_spell := func(c: CardData) -> bool: return find_instance(c) != null
+	return {
+		"heroes": _draw_offers(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
+				rules.shop_heroes, known, rules.known_hero_share, false),
+		"gear": _draw_offers(pool.filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.HERO and not c.is_castable()),
+				rules.shop_gear, Callable(), 0.0, false),
+		"cards": _draw_offers(pool.filter(func(c: CardData) -> bool: return c.is_castable()),
+				rules.shop_cards, known_spell, rules.known_spell_share, true),
+	}
+
+
+## Up to `count` different cards from `group` (which it empties): with chance `share` one that
+## passes `known`, else any of them, by rarity tier if `by_rarity`.
+func _draw_offers(group: Array, count: int, known: Callable, share: float, by_rarity: bool) -> Array[CardData]:
+	var picked: Array[CardData] = []
+	while picked.size() < count and not group.is_empty():
+		var card: CardData
+		if known.is_valid() and rng.randf() < share and group.any(known):
+			var owned := group.filter(known)
+			card = owned[rng.randi_range(0, owned.size() - 1)]
+		elif by_rarity:
+			card = _draw_by_rarity(group)
+		else:
+			card = group[rng.randi_range(0, group.size() - 1)]
+		group.erase(card)
+		picked.append(card)
+	return picked
+
+
 ## Common and Uncommon are one rarity tier.
 func _rarity_tier(rarity: CardData.Rarity) -> CardData.Rarity:
 	return CardData.Rarity.COMMON if rarity == CardData.Rarity.UNCOMMON else rarity

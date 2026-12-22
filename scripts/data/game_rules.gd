@@ -188,6 +188,11 @@ extends Resource
 @export var upgrade_spell_price: int = 70
 @export var rest_heal_percent: int = 30
 @export var relic_price: int = 120
+## Offers per shop section.
+@export var shop_heroes: int = 2
+@export var shop_gear: int = 1
+@export var shop_cards: int = 2
+@export var shop_relics: int = 2
 
 
 func level_multiplier(level: int) -> float:
