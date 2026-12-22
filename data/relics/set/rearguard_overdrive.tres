@@ -22,4 +22,5 @@ id = &"rearguard_overdrive"
 display_name = "Rearguard Overdrive"
 art = ExtResource("art")
 rarity = 0
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

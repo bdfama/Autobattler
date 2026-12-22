@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"anvil"
-values = {"slots": 2.0, "boost": 30.0}
+values = {"slots": 3.0, "boost": 30.0}
 mods = Array[Dictionary]([])
 text = "+{slots} relic slots for Common and Rare relics, and Common relics are {boost}% stronger. You can equip no other Legendary relic."
 growth = 0

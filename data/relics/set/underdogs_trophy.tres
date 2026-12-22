@@ -22,4 +22,5 @@ id = &"underdogs_trophy"
 display_name = "Underdog's Trophy"
 art = ExtResource("art")
 rarity = 2
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

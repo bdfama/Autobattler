@@ -22,4 +22,5 @@ id = &"reactive_nanobloom"
 display_name = "Reactive Nanobloom"
 art = ExtResource("art")
 rarity = 2
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

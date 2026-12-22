@@ -102,7 +102,7 @@ func _preview_you() -> BattleSim:
 	for cell: Vector2i in RunState.board:
 		entries.append({"card": RunState.board[cell], "cell": cell})
 	return BattleSim.new(RunState.rules, RunState.hp, RunState.max_hp, entries, EncounterData.new(),
-		RunState.total_floor(), RunState.bonuses(), 1, RunState.act, RunState.you)
+		RunState.total_floor(), RunState.bonuses(), 1, RunState.act, RunState.you, RunState.relic_stacks)
 
 
 func refresh() -> void:

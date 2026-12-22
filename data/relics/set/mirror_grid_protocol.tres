@@ -22,4 +22,5 @@ id = &"mirror_grid_protocol"
 display_name = "Mirror Grid Protocol"
 art = ExtResource("art")
 rarity = 3
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -22,4 +22,5 @@ id = &"adrenaline_siphon"
 display_name = "Adrenaline Siphon"
 art = ExtResource("art")
 rarity = 0
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -22,4 +22,5 @@ id = &"tethered_souls"
 display_name = "Tethered Souls"
 art = ExtResource("art")
 rarity = 4
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

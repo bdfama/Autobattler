@@ -22,4 +22,5 @@ id = &"chrono_skip_watch"
 display_name = "Chrono-Skip Watch"
 art = ExtResource("art")
 rarity = 3
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -6,7 +6,9 @@
 - Only combat cards have a card frame. Heroes, items and skills are drawn frameless: `CardView._build_piece` (shop, rewards, lists) and `PieceIcon` (bench, bag, gear slots).
 - `TeamPanel` = bench + bag (`PieceArea`) + `HeroPanel` (stats from `RunState.preview_unit()` or the live unit, and gear slots). Click-to-hold or drag moves gear. Used in the battle screen and, through `TeamScreen`, on the map (there You is listed with the heroes).
 - You: `YouBar` under the board (HP, block, mana, popups). Click selects `RunState.you` in the HeroPanel (Lone Wolf text from `BattleSim.you_bonus()`); gear can be clicked or dragged onto it. `you` is a `CardInstance` with null `data`: check `is_you` before reading `data`.
-- Relics: `UiKit.relic_icon`, `relic_card` (reward, shop), header icons (click: `RelicList`; flash on "relic" events).
+- Relics: `UiKit.relic_icon`, `relic_card` (reward, shop; `BagNote` warns it goes to the bag), `UiKit.rarity_color`.
+- `RelicBar` (header): used/slots, icons "Relic_<id>" (flash on "relic" events), gold "!" when a bag relic fits; follows `RunState.changed`.
+- `RelicList` (popup): slots, relic bag, detail. Click selects, second click or button equips/unequips; a non-fitting bag relic lights up swap slots. Read-only in a fight. `map_screen` points at it at the start of a new act; `battle_screen` adjusts energy after swaps in preparation.
 - Merge/fuse: hero on hero (bench, board or map list) or bag skill on bag skill, by drag or click-hold then click, opens `MergePopup` (`TeamPanel.request_merge`; reasons go out as `notice`). Two mergeable heroes on the board: the popup also offers "Swap places".
 - `SkillPicker` (button "Skills" in `HeroPanel`): all skills of the level, from level 3 pick 3 of 5 (`CardInstance.pick_skill`). Read-only during a fight.
 - Marks on heroes and gear: origin badge (`UiKit.origin_badge`, N/M), second small icon on fused skills, padlock on locked gear (`UiKit.LOCK_REASON`).

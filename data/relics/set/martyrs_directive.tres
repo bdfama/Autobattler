@@ -22,4 +22,5 @@ id = &"martyrs_directive"
 display_name = "Martyr's Directive"
 art = ExtResource("art")
 rarity = 4
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

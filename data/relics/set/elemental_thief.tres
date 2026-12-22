@@ -22,4 +22,5 @@ id = &"elemental_thief"
 display_name = "Elemental Thief"
 art = ExtResource("art")
 rarity = 4
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

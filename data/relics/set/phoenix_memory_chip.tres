@@ -22,4 +22,5 @@ id = &"phoenix_memory_chip"
 display_name = "Phoenix Memory Chip"
 art = ExtResource("art")
 rarity = 3
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

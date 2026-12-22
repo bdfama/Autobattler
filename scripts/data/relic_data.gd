@@ -6,6 +6,8 @@ extends Resource
 @export var display_name: String = "New Relic"
 @export var art: Texture2D
 @export var rarity: CardData.Rarity = CardData.Rarity.COMMON
+## Does nothing for a player without heroes, so it is not offered to one.
+@export var needs_heroes: bool = false
 ## Leave empty to build the text from the effects.
 @export_multiline var description: String = ""
 @export var effects: Array[RelicEffect] = []

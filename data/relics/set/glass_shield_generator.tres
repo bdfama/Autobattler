@@ -22,4 +22,5 @@ id = &"glass_shield_generator"
 display_name = "Glass Shield Generator"
 art = ExtResource("art")
 rarity = 2
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

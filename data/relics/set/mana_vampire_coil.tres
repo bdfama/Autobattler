@@ -22,4 +22,5 @@ id = &"mana_vampire_coil"
 display_name = "Mana Vampire Coil"
 art = ExtResource("art")
 rarity = 2
+needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])
