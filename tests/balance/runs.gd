@@ -1,0 +1,121 @@
+extends SceneTree
+var run: Node
+var db: Node
+func _initialize(): go.call_deferred()
+func fight(stat: Dictionary) -> String:
+	var enc = run.current_encounter()
+	var energy: int = run.energy_per_fight()
+	var used := {}
+	var solo := OS.get_environment("SOLO") == "1"
+	if not solo and OS.get_environment("MERGE") != "0":
+		var again := true
+		while again and run.heroes().size() > 3:
+			again = false
+			for a in run.heroes():
+				for b in run.heroes():
+					if not again and run.can_merge_heroes(a, b) and a.level >= b.level: run.merge_heroes(a, b); again = true
+			while run.has_pending_level_up(): run.choose_perk(0)
+	if run.bag().size() > 3:
+		var bg: Array = run.bag()
+		if run.can_fuse_skills(bg[0], bg[1]): run.fuse_skills(bg[0], bg[1])
+		while run.has_pending_level_up(): run.choose_perk(0)
+	for h in ([] if solo else run.bench()):
+		if h.get_cost() <= energy and run.board.size() < 12:
+			var rows := {0: [5, 6], 1: [7], 2: [8, 9]}
+			for y in rows[h.data.unit.preferred_zone] + [6, 7, 8, 9, 5]:
+				var done := false
+				for x in [3, 2, 4, 1, 5, 0, 6]:
+					if run.place_hero(h, Vector2i(x, y)): done = true; break
+				if done: break
+			energy -= h.get_cost()
+	if solo or OS.get_environment("YOU") == "1":
+		for g in run.bag():
+			if run.you.has_free_item_slot(): run.equip(g, run.you)
+	for g in run.bag():
+		for h in run.board.values():
+			if h.has_free_item_slot(): run.equip(g, h); break
+	var hs := []
+	for c in run.board: hs.append({"card": run.board[c], "cell": c})
+	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you)
+	run.lock_gear()
+	var hand: Array = run.draw_hand()
+	var ev: Array = sim.start()
+	var played := 0
+	while not sim.finished:
+		for e in ev:
+			if e["type"] in ["energy_request", "energy_regen"]: energy = mini(energy + e["amount"], run.rules.max_energy)
+			if e["type"] == "add_curse": run.add_curse_card(db.get_card(StringName(e["card_id"])))
+		for c in hand.duplicate():
+			if c.data.is_castable() and c.get_cost() <= energy and (sim.tick > 20 or solo) and not sim.finished:
+				energy -= c.get_cost(); hand.erase(c); sim.play_spell(c); run.use_spell(c); played += 1; break
+		ev = sim.take_events() if false else sim.step()
+	var fallen: Array[CardInstance] = []
+	var wounds := {}
+	for u in sim.units:
+		if u.team == 0 and u.card != null:
+			if u.is_alive(): wounds[u.card] = 1.0 - float(u.hp) / u.max_hp
+			else: fallen.append(u.card)
+	var k := "a%d k%d" % [run.act, enc.kind]
+	if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0}
+	stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played
+	if sim.winner == "player": stat[k].w += 1
+	return run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds)
+func go():
+	await process_frame
+	run = root.get_node("RunState"); db = root.get_node("CardDB")
+	for kv in OS.get_environment("SET").split(",", false):
+		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
+	var stat := {}; var reached := []; var cls := OS.get_environment("CLS")
+	for s in int(OS.get_environment("N")):
+		run.start_run(db.get_class_data(StringName(cls)), s + 1)
+		while run.active and run.act <= 3:
+			var opts: Array = run.available_nodes()
+			var hurt := 0.0
+			for h in run.heroes(): hurt += h.wound
+			hurt /= maxf(run.heroes().size(), 1)
+			opts.sort_custom(func(a, b): return score(run.map[a].type, hurt) > score(run.map[b].type, hurt))
+			var scr: String = run.enter_node(opts[0])
+			if scr == "battle": scr = fight(stat)
+			if scr == "reward":
+				if run.map[run.current_node].is_battle():
+					var elite: bool = run.is_elite_node()
+					var cards: Array = run.reward_cards(5 if elite else 4)
+					cards.sort_custom(func(a, b): return val(a) > val(b))
+					for i in (2 if elite else 1): run.acquire(cards[i])
+				if run.pending_relic_choice:
+					var r: Array = run.random_relics(1)
+					if r.size(): run.add_relic(r[0])
+					run.pending_relic_choice = false
+			elif scr == "rest":
+				var miss := 0
+				for c in run.deck + run.spent:
+					if c.uses_left >= 0: miss += c.max_uses_now() - c.uses_left
+				if OS.get_environment("REF") == "1" and hurt < 0.35 and miss >= 6 and &"meditate" in run.rest_options(): run.refill_spells() # meditate
+				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
+				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
+			elif scr == "well": run.well_heal()
+			elif scr == "shop":
+				for c in run.random_cards(5):
+					if val(c) >= 2 and run.spend_gold(c.get_shop_price()): run.acquire(c)
+			while run.has_pending_level_up(): run.choose_perk(0)
+			if run.pending_next_act: run.start_next_act()
+		reached.append(run.total_floor())
+	reached.sort()
+	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
+	for k in stat:
+		var t: Array = stat[k].t; t.sort()
+		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n])
+	quit()
+func score(t, hurt):
+	match t:
+		3: return 5.0 if hurt > 0.25 else 1.5 # rest
+		6: return 4.0 if hurt > 0.3 and run.gold >= 40 else 0.5
+		2: return 3.0 if run.gold >= 60 else 0.6
+		4: return 6.0
+		1: return 2.5 if hurt < 0.15 else 0.2
+	return 2.0
+func val(c): 
+	if OS.get_environment("SOLO") == "1": return 0 if c.kind == 0 else (4 if c.is_gear() else (3 if run.find_instance(c) else 2))
+	if c.kind == 0: return 4 if run.heroes().size() < 6 or run.find_instance(c) else 1
+	if c.is_gear(): return 3
+	return 2 if run.find_instance(c) else 0

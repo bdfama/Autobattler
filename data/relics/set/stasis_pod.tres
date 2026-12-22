@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/stasis_pod.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"stasis_pod"
+values = {"seconds": 3.0, "hp": 30.0}
+mods = Array[Dictionary]([])
+text = "Once per fight, a Mage or Cleric that would fall is sealed for {seconds}s instead and returns with {hp}% HP and mana."
+growth = 0
+max_stacks = 0
+needs = "class:3|class:6"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"stasis_pod"
+display_name = "Stasis Pod"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

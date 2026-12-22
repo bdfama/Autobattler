@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/tax_collectors_drone.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &""
+values = {"speed": 4.0, "gold": 15.0, "fast": 10.0, "slow": 20.0}
+mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "speed", "value": "speed"}])
+text = "Win within {fast}s: +{gold} gold and +{speed}% attack speed. A win slower than {slow}s loses one stack."
+growth = 5
+max_stacks = 8
+needs = ""
+on_dice = false
+
+[resource]
+script = ExtResource("3")
+id = &"tax_collectors_drone"
+display_name = "Tax Collector's Drone"
+art = ExtResource("art")
+rarity = 0
+effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -28,3 +28,11 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - `play_spell(card, focus)`: SELF effects go to `focus`. With no living heroes, the player side's ALL_ALLIES / WEAKEST_ALLY mean You (curses too).
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack, no bonus while disarmed.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
+
+## Relic rules (Nature + Mech set)
+- `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`
+  (all numbers; the text shows them as `{key}`; names starting with `cost_` are the drawback).
+- `RelicRules` holds the words of `mods` in its header and one hook per moment; `BattleSim.relic_rules` is null when no
+  such relic is active, so always check. Stat changes land in `BattleUnit.bonus`, refreshed every second.
+- `flags["wake"]` = asleep/sealed: untouchable and passive. `relic_damage` never marks. `add_mana` never casts.
+- The opening is the first `OPENING_SECONDS` (10). Rush classes get `rules.timing_bonus` skill power in it, Stall classes after it.

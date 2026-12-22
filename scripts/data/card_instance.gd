@@ -27,6 +27,8 @@ var perks: Array[PerkData] = []
 ## Heroes: fraction of max HP missing, carried between fights (0 = healthy).
 ## Campfires and wells heal it.
 var wound: float = 0.0
+## Heroes: scars from fights that ended at low HP (relic Veteran's Scar).
+var scars: int = 0
 var origin: Origin = Origin.NONE
 ## Heroes: picked skills per level and half, "2" or "2p" (part) -> Array[int] of HeroSkill indexes.
 var skill_picks: Dictionary = {}

@@ -1217,7 +1217,10 @@ func is_elite_node() -> bool:
 
 
 func random_relics(count: int) -> Array[RelicData]:
-	var pool := CardDB.all_relics().filter(func(r: RelicData) -> bool: return not relics.has(r))
+	# Relics that need growth or slots are not offered yet, see docs/handoff/relics-100.md.
+	var pool := CardDB.all_relics().filter(func(r: RelicData) -> bool:
+		return not relics.has(r) and not r.effects.any(func(e: RelicEffect) -> bool:
+			return e is RuleRelicEffect and (e.growth != RuleRelicEffect.Growth.NONE or e.rule in [&"anvil", &"veteran"])))
 	var picked: Array[RelicData] = []
 	while picked.size() < count and not pool.is_empty():
 		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))

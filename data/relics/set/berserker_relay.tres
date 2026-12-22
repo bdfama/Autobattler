@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/berserker_relay.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &""
+values = {"attack": 25.0, "crit": 10.0, "cost_armor": 15.0}
+mods = Array[Dictionary]([{"who": "class:0", "when": "healthy", "stat": "atk", "value": "attack"}, {"who": "class:0", "when": "healthy", "stat": "crit", "value": "crit"}, {"who": "class:0", "when": "hurt", "stat": "arm", "value": "-cost_armor"}])
+text = "Warriors above half HP: +{attack}% attack and +{crit}% crit chance. Below half HP: -{cost_armor}% damage resist."
+growth = 0
+max_stacks = 0
+needs = "class:0"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"berserker_relay"
+display_name = "Berserker Relay"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

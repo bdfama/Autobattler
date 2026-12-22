@@ -22,6 +22,8 @@ enum Reach {
 }
 ## Stats the skills scale with.
 enum Scaling { STRENGTH, STRENGTH_CRIT, MAGIC, MAGIC_DEFENSE, DEFENSE_HP }
+## When skills are stronger (rules.timing_bonus): in the opening, after it, or never.
+enum Timing { FLEXIBLE, RUSH, STALL }
 
 const REACH_TEXT := {
 	Reach.NEAREST: "the front enemy", Reach.MARKED: "a marked enemy", Reach.REAR: "the rear enemies",
@@ -67,6 +69,7 @@ const REACH_TEXT := {
 
 @export_group("Skills")
 @export var skill_mana: int = 40
+@export var timing: Timing = Timing.FLEXIBLE
 @export var scaling: Scaling = Scaling.STRENGTH
 ## Multiplies the power that the scaling stats give; the main balance knob of a class.
 @export var power_factor: float = 1.0

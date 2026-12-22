@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/elemental_thief.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"thief"
+values = {"dealt": 40.0, "seconds": 4.0, "cost_resist": 20.0}
+mods = Array[Dictionary]([])
+text = "After setting off a reaction, a hero's attacks take that enemy's element and deal +{dealt}% damage to it for {seconds}s. The hero has -{cost_resist}% resist to its own element meanwhile."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"elemental_thief"
+display_name = "Elemental Thief"
+art = ExtResource("art")
+rarity = 4
+effects = Array[ExtResource("1")]([SubResource("rule")])

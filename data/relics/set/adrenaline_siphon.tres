@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/adrenaline_siphon.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"adrenaline"
+values = {"seconds": 3.0, "max": 9.0, "cost_weak": 4.0}
+mods = Array[Dictionary]([])
+text = "A kill in the first 10s makes the opening last {seconds}s longer (up to {max}s). Without a kill your heroes are Weak for {cost_weak}s."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"adrenaline_siphon"
+display_name = "Adrenaline Siphon"
+art = ExtResource("art")
+rarity = 0
+effects = Array[ExtResource("1")]([SubResource("rule")])

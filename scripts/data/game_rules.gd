@@ -145,6 +145,8 @@ extends Resource
 ## Extra skill power for a merge of two heroes of the same element (they can't set off
 ## reactions on their own).
 @export var pure_merge_bonus: float = 0.15
+## Extra skill power for Rush classes in the first 10 s and Stall classes after it.
+@export var timing_bonus: float = 0.15
 ## A merge never multiplies the power of a skill by more than this.
 @export var merge_power_cap: float = 1.5
 ## Crit chance of heroes stops here.

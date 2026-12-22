@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/executioners_bounty.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"bounty"
+values = {"execute": 12.0, "speed": 20.0, "cost_healthy": 20.0}
+mods = Array[Dictionary]([])
+text = "Assassins finish off enemies below {execute}% HP (bosses: half of that) and get +{speed}% attack speed for 3s. They deal {cost_healthy}% less to enemies above 70% HP."
+growth = 0
+max_stacks = 0
+needs = "class:4"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"executioners_bounty"
+display_name = "Executioner's Bounty"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

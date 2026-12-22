@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/symbiotic_spore.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"symbiotic"
+values = {"speed": 20.0, "cost_dealt": 15.0}
+mods = Array[Dictionary]([{"who": "type:1", "when": "always", "stat": "dealt", "value": "-cost_dealt"}])
+text = "When a Nature hero heals, the nearest Mech gets +{speed}% attack speed for 4s and loses a debuff. Nature heroes deal -{cost_dealt}% damage."
+growth = 0
+max_stacks = 0
+needs = "type:1|type:2"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"symbiotic_spore"
+display_name = "Symbiotic Spore"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

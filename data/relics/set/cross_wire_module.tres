@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/cross_wire_module.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"cross_wire"
+values = {"cost_mana": 20.0}
+mods = Array[Dictionary]([{"who": "merged", "when": "always", "stat": "maxmana", "value": "cost_mana"}])
+text = "Skills of merged heroes also mark with the element of their other half, so they set off their own reactions. They need +{cost_mana}% mana."
+growth = 0
+max_stacks = 0
+needs = "merged"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"cross_wire_module"
+display_name = "Cross-Wire Module"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

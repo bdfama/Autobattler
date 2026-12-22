@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/fortress_afterimage.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &""
+values = {"taken": 20.0, "shield": 30.0, "cost_dealt": 15.0}
+mods = Array[Dictionary]([{"who": "all", "when": "late", "stat": "taken", "value": "-taken"}, {"who": "all", "when": "late", "stat": "shield", "value": "shield"}, {"who": "all", "when": "opening", "stat": "dealt", "value": "-cost_dealt"}])
+text = "After 10s: take {taken}% less damage and gain +{shield}% block. First 10s: -{cost_dealt}% damage."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"fortress_afterimage"
+display_name = "Fortress Afterimage"
+art = ExtResource("art")
+rarity = 4
+effects = Array[ExtResource("1")]([SubResource("rule")])

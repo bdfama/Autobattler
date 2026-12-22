@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/umbral_mercy.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"umbral_mercy"
+values = {"heal": 25.0, "dot": 10.0, "cost_taken": 15.0}
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "taken", "value": "cost_taken"}])
+text = "Shadow hits heal the attacker for {heal}% of the damage; Shadow Burn and Poison heal {dot}%. Your side takes +{cost_taken}% damage."
+growth = 0
+max_stacks = 0
+needs = "element:4"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"umbral_mercy"
+display_name = "Umbral Mercy"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

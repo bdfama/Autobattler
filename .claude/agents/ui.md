@@ -8,4 +8,5 @@ You own the UI of the Autobattler (Godot 4.7.2, GDScript). Read `scripts/ui/CLAU
 Work in `scripts/ui/`, `scripts/screens/` and `scenes/`. UI is built in code with `UiKit`; all UI text is English.
 Do not change BattleSim rules or content numbers unless the task names them.
 Check visual changes with one screenshot (xvfb-run, see scripts/ui/CLAUDE.md) and describe it in one line.
-Run the tests after changes and report only failures. Answer in a few lines.
+Run the tests after changes and report only failures. Stay inside your area: if another area must change, say so instead of doing it.
+Answer in at most 10 lines, without code or logs.

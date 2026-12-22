@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/glass_cannon_protocol.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &""
+values = {"dealt": 35.0, "crit": 15.0, "cost_hp": 20.0, "cost_armor": 10.0}
+mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "dealt", "value": "dealt"}, {"who": "all", "when": "opening", "stat": "crit", "value": "crit"}, {"who": "all", "when": "always", "stat": "hp", "value": "-cost_hp"}, {"who": "all", "when": "always", "stat": "arm", "value": "-cost_armor"}])
+text = "First 10s: +{dealt}% damage and +{crit}% crit chance. Always: -{cost_hp}% HP and -{cost_armor}% damage resist."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"glass_cannon_protocol"
+display_name = "Glass Cannon Protocol"
+art = ExtResource("art")
+rarity = 4
+effects = Array[ExtResource("1")]([SubResource("rule")])
