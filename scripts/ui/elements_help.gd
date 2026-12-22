@@ -11,7 +11,7 @@ func _ready() -> void:
 	var rules := CardDB.rules
 	var column := UiKit.popup_column(self, 8)
 	var heading := UiKit.title("Elements")
-	heading.add_theme_font_size_override("font_size", 30)
+	heading.add_theme_font_size_override("font_size", UiKit.font_size(30))
 	column.add_child(heading)
 	var wheel := HBoxContainer.new()
 	wheel.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -16,7 +16,7 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	var style := UiKit.panel_style(Color(0.07, 0.12, 0.14, 0.78), UiKit.GOLD, 3)
+	var style := UiKit.big_panel_style(Color(UiKit.PANEL, 0.88))
 	style.set_content_margin_all(28)
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
@@ -33,7 +33,7 @@ func _ready() -> void:
 		SaveManager.gems, SaveManager.runs_played, SaveManager.runs_won, SaveManager.best_floor], 16, UiKit.MUTED)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(stats)
-	column.add_child(UiKit.button("New game", func() -> void: EventBus.go_to("class_select"), 320))
+	column.add_child(UiKit.primary_button("New game", func() -> void: EventBus.go_to("class_select"), 320))
 	column.add_child(UiKit.button("Build deck", func() -> void: EventBus.go_to("deck_builder"), 320))
 	column.add_child(UiKit.button("Unlock cards", func() -> void: EventBus.go_to("unlocks"), 320))
 	column.add_child(UiKit.button("Eternal leaderboard", func() -> void: EventBus.go_to("leaderboard"), 320))

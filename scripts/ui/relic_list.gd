@@ -40,7 +40,7 @@ func _ready() -> void:
 	top.add_theme_constant_override("separation", 20)
 	column.add_child(top)
 	var heading := UiKit.title("Your relics")
-	heading.add_theme_font_size_override("font_size", 30)
+	heading.add_theme_font_size_override("font_size", UiKit.font_size(30))
 	top.add_child(heading)
 	_counter = UiKit.label("", 20, UiKit.MUTED)
 	_counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -140,7 +140,6 @@ func _refresh() -> void:
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = "%s (%d fights left)" % [relic.display_name, blessing["fights"]]
-		b.add_theme_font_size_override("font_size", 14)
 		b.pressed.connect(_select.bind(relic))
 		_blessings.add_child(b)
 	_show_detail()

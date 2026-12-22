@@ -15,14 +15,10 @@ func _ready() -> void:
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	background.play(&"default")
 	add_child(background)
-	var header_back := ColorRect.new()
-	header_back.color = Color(0.05, 0.09, 0.1, 0.75)
-	header_back.size = Vector2(1280, 44)
-	add_child(header_back)
 	UiKit.run_header(self)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(180, 44)
-	scroll.size = Vector2(676, 676)
+	scroll.position = Vector2(180, UiKit.HEADER_HEIGHT + 4)
+	scroll.size = Vector2(676, 720 - scroll.position.y)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var map := MapView.new()
@@ -33,13 +29,15 @@ func _ready() -> void:
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(860, 60)
-	panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.06, 0.1, 0.11, 0.85), UiKit.GOLD, 2))
+	panel.add_theme_stylebox_override("panel", UiKit.big_panel_style(Color(UiKit.PANEL, 0.94)))
 	add_child(panel)
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 8)
 	panel.add_child(side)
 	side.add_child(UiKit.label("Choose your path", 26, UiKit.GOLD))
-	var help := UiKit.label("The gem on a fight shows its main element:\nblue Water, green Nature, orange Fire, purple Shadow.\nGlowing nodes can be picked. Hover for details.\nScroll to look ahead.", 14, UiKit.MUTED)
+	var help := UiKit.label("The gem on a fight shows its main element:\nblue Water, green Nature, orange Fire,\npurple Shadow. Glowing nodes can be picked. Hover for details.\nScroll to look ahead.", 14, UiKit.MUTED)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size = Vector2(340, 0)
 	side.add_child(help)
 	# Only before the first node of a new act, so it is said once.
 	if RunState.act > 1 and RunState.current_node < 0 and UiKit.can_equip_from_bag():

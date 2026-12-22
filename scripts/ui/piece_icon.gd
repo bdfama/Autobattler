@@ -47,9 +47,10 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 	elif piece != null:
 		text = piece.base_name()
 	var name_label := UiKit.label(text, 11, UiKit.MUTED if piece == null else UiKit.INK)
+	UiKit.fit_label(name_label, SIZE.x - 2, 11)
 	name_label.clip_text = true # Before the size, or the full text sets the minimum width.
-	name_label.position = Vector2(1, PICTURE + 4)
-	name_label.size = Vector2(SIZE.x - 2, 18)
+	name_label.position = Vector2(1, PICTURE + 1)
+	name_label.size = Vector2(SIZE.x - 2, 23)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE

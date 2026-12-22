@@ -32,7 +32,7 @@ func _build() -> void:
 	var column := UiKit.popup_column(self)
 	var preview := RunState.merge_preview(keep, other)
 	var heading := UiKit.title("Merge heroes?" if _is_hero() else "Fuse skills?")
-	heading.add_theme_font_size_override("font_size", 30)
+	heading.add_theme_font_size_override("font_size", UiKit.font_size(30))
 	column.add_child(heading)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -85,7 +85,7 @@ func _keep(hero: CardInstance) -> void:
 
 func _piece_column(heading: String, piece: CardInstance, result: bool) -> Control:
 	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(300 if result else 170, 0)
+	column.custom_minimum_size = Vector2(340 if result else 200, 0)
 	column.add_theme_constant_override("separation", 4)
 	column.add_child(_centered(heading, 14, UiKit.MUTED))
 	var icon := PieceIcon.new().setup(piece)

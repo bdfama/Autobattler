@@ -53,13 +53,13 @@ func _ready() -> void:
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bench = PieceArea.new().setup("Bench: place heroes (number = energy)" if placing else "Heroes",
-		8 if docked else 5, _area_size(), UiKit.TEAL)
+		8 if docked else 5, _area_size(), UiKit.TRIM)
 	_bench.clicked.connect(_on_bench_clicked)
 	_bench.can_drop_check = func(data: Dictionary) -> bool: return placing and data.has("hero_cell")
 	_bench.dropped.connect(func(data: Dictionary) -> void: bench_requested.emit(RunState.board[data["hero_cell"]]))
 	add_child(_bench)
 	_bag = PieceArea.new().setup("Skills (locked once a fight starts)",
-		8 if docked else 5, _area_size(), UiKit.STONE)
+		8 if docked else 5, _area_size(), UiKit.TRIM)
 	_bag.position = Vector2(SIZE.x - AREA.x, 0)
 	_bag.clicked.connect(_on_bag_clicked)
 	_bag.can_drop_check = func(data: Dictionary) -> bool:
@@ -96,7 +96,6 @@ func _build_dock() -> void:
 		var button := UiKit.button(entry[1], set_tab.bind(which), 96)
 		button.name = "Tab" + entry[1]
 		button.custom_minimum_size.y = TAB_HEIGHT - 2
-		button.add_theme_font_size_override("font_size", 14)
 		button.toggle_mode = true
 		# Dragging something over a tab opens it.
 		button.set_drag_forwarding(Callable(), func(_at: Vector2, _data: Variant) -> bool:

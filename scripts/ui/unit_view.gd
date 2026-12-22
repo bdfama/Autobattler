@@ -14,7 +14,7 @@ var _art: Control
 func setup(p_id: String, display_name: String, element: CardData.Element, art_texture: Texture2D) -> UnitView:
 	unit_id = p_id
 	custom_minimum_size = Vector2(200, 0)
-	add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, UiKit.GOLD, 2))
+	add_theme_stylebox_override("panel", UiKit.panel_style())
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	add_child(column)
@@ -47,8 +47,7 @@ func setup(p_id: String, display_name: String, element: CardData.Element, art_te
 	_hp_bar = ProgressBar.new()
 	_hp_bar.show_percentage = false
 	_hp_bar.custom_minimum_size = Vector2(0, 14)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("d23b3b")
+	var fill := TealTheme.bar_fill(Color("d23b3b"))
 	_hp_bar.add_theme_stylebox_override("fill", fill)
 	column.add_child(_hp_bar)
 	_hp_label = UiKit.label("", 16)

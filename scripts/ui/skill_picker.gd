@@ -27,7 +27,7 @@ func _build() -> void:
 		child.queue_free()
 	var column := UiKit.popup_column(self, 8)
 	var heading := UiKit.title("%s: skills at level %d" % [hero.data.display_name, hero.level])
-	heading.add_theme_font_size_override("font_size", 28)
+	heading.add_theme_font_size_override("font_size", UiKit.font_size(28))
 	column.add_child(heading)
 	var choosing := HeroSkill.choices(hero.level).size() > HeroSkill.PICKS
 	var hint := "Every full mana bar casts the next skill."
@@ -63,7 +63,7 @@ func _half(of_part: bool, choosing: bool) -> Control:
 		var used := active.has(index)
 		var button := Button.new()
 		button.name = "Skill%d%s" % [index, "p" if of_part else ""]
-		button.custom_minimum_size = Vector2(560, 58)
+		button.custom_minimum_size = Vector2(660, 58)
 		button.disabled = _read_only or not choosing
 		var style := UiKit.panel_style(UiKit.DEEP_TEAL if used else UiKit.BLUE_DARK, UiKit.GOLD if used else UiKit.TEAL, 2)
 		for state: String in ["normal", "hover", "pressed", "disabled"]:

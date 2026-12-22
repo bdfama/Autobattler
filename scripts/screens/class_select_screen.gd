@@ -22,7 +22,8 @@ func _class_panel(player_class: PlayerClassData) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(400, 470)
 	var selected := String(player_class.id) == SaveManager.last_class
-	panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, UiKit.SAND if selected else color, 4))
+	panel.add_theme_stylebox_override("panel", UiKit.big_panel_style(UiKit.BLUE, UiKit.GOLD) if selected
+		else UiKit.panel_style(UiKit.BLUE_DARK, color))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
@@ -67,7 +68,7 @@ func _class_panel(player_class: PlayerClassData) -> PanelContainer:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
-	box.add_child(UiKit.button("Play as %s" % player_class.display_name, _play.bind(player_class), 360))
+	box.add_child(UiKit.primary_button("Play as %s" % player_class.display_name, _play.bind(player_class), 360))
 	box.add_child(UiKit.button("Edit deck", _edit_deck.bind(player_class), 360))
 	return panel
 

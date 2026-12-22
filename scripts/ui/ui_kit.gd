@@ -1,7 +1,7 @@
 class_name UiKit
 extends RefCounted
-## Small helpers to build placeholder UI in code. Colors follow the card style:
-## deep blue panels with a gold border.
+## Small helpers to build the UI in code, in the "Teal Grove" style: deep teal pixel
+## frames with a brass trim (PixelFrame) and a shared theme (TealTheme).
 
 # Davy's palette (2026-12-21): DCAA89, D6794D, 30525C, 4C848D, C35627, BFB9B5.
 const SAND := Color("dcaa89")
@@ -11,13 +11,32 @@ const TEAL := Color("4c848d")
 const RUST := Color("c35627")
 const STONE := Color("bfb9b5")
 
-## General UI colors, derived from the palette.
-const BLUE := DEEP_TEAL ## Panels.
-const BLUE_DARK := Color("1d3238") ## Dark panels.
-const GOLD := SAND ## Borders, titles, highlights.
-const INK := Color("f4efe9")
-const MUTED := Color("b7c4c6")
-const BACKGROUND := Color("132125")
+## "Teal Grove" interface palette.
+const BACKGROUND := Color("0f1c1e")
+const PANEL := Color("1f3f45")
+const INSET := Color("13272b")
+const TRIM := Color("b98d52")
+const TRIM_LIGHT := Color("f0cf8e")
+const TRIM_DARK := Color("64472a")
+const INK := Color("f5eedd")
+const MUTED := Color("a9c2bd")
+const BUTTON := Color("a84f28") ## Main action.
+const GLOW := Color("5fc4b0")
+const OUTLINE := Color("060d0e")
+const DISABLED_FILL := Color("1a2a2d")
+const DISABLED_TRIM := Color("4d4a40")
+const DISABLED_TEXT := Color("93a8a4") ## 5.8:1 on DISABLED_FILL.
+
+## General names used by the screens.
+const BLUE := PANEL ## Panels.
+const BLUE_DARK := INSET ## Dark panels.
+const GOLD := TRIM_LIGHT ## Titles and highlights; as a border: bright brass (selected).
+
+## Jersey 10 is only crisp at 20 and 40, Jersey 15 at 20, 30 and 40.
+const TEXT_SIZE := 20
+const HEADING_SIZE := 30
+const TITLE_SIZE := 40
+const HEADER_HEIGHT := 46.0
 
 ## Popups lie above the battlefield, its panels, damage numbers and effects.
 const POPUP_Z := 60
@@ -34,6 +53,8 @@ const KIND_COLORS := {
 const SKILL_COLOR := Color("8f7ad8") ## Skill cards (equipped on heroes).
 const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
 const RELIC_COLOR := ORANGE
+const TEXT_FONT: FontFile = preload("res://art/fonts/Jersey10-Regular.ttf")
+const TITLE_FONT: FontFile = preload("res://art/fonts/Jersey15-Regular.ttf")
 const RARITY_COLORS := {
 	CardData.Rarity.COMMON: STONE,
 	CardData.Rarity.UNCOMMON: Color("7ccf63"),
@@ -50,6 +71,42 @@ const ELEMENT_COLORS := {
 	CardData.Element.SHADOW: Color("8a4fc4"),
 	CardData.Element.LIGHT: Color("e0bd45"),
 }
+
+
+## The pixel font for text; the engine font fills in ∞, and → comes from a system font.
+static func text_font() -> FontFile:
+	return _with_fallback(TEXT_FONT)
+
+
+## The pixel font for headings and titles.
+static func title_font() -> FontFile:
+	return _with_fallback(TITLE_FONT)
+
+
+static func _with_fallback(font: FontFile) -> FontFile:
+	if font.fallbacks.is_empty():
+		font.fallbacks = [ThemeDB.fallback_font]
+	return font
+
+
+## Snaps a wanted size to one where the pixel fonts are crisp.
+static func font_size(size: int) -> int:
+	if size <= 22:
+		return TEXT_SIZE
+	return HEADING_SIZE if size <= 34 else TITLE_SIZE
+
+
+## Gives a label the smooth engine font at any size, for text that does not fit otherwise.
+static func smooth_font(l: Label, size: int) -> void:
+	l.add_theme_font_override("font", ThemeDB.fallback_font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_constant_override("line_spacing", -1)
+
+
+## For one-line text in a narrow box: keeps the pixel font if it fits `width`.
+static func fit_label(l: Label, width: float, small_size: int) -> void:
+	if text_font().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SIZE).x > width:
+		smooth_font(l, small_size)
 
 
 static func rarity_color(rarity: CardData.Rarity) -> Color:
@@ -116,7 +173,7 @@ static func kind_color(kind: CardData.Kind) -> Color:
 
 
 ## Card frame: dark body in the type color, border in the type color itself.
-static func card_style(kind: CardData.Kind, border_width: int = 4) -> StyleBoxFlat:
+static func card_style(kind: CardData.Kind, border_width: int = 4) -> PixelFrame:
 	var color := kind_color(kind)
 	return panel_style(color.darkened(0.6), color, border_width)
 
@@ -179,7 +236,6 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 	var bag_note := BagNote.new()
 	bag_note.relic = relic
 	bag_note.text = "No free slot: goes to your relic bag."
-	bag_note.add_theme_font_size_override("font_size", 13)
 	bag_note.add_theme_color_override("font_color", GOLD)
 	bag_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bag_note.custom_minimum_size = Vector2(width - 96, 0)
@@ -195,20 +251,29 @@ static func element_color(element: CardData.Element) -> Color:
 	return ELEMENT_COLORS.get(element, Color.GRAY)
 
 
-static func panel_style(bg: Color = BLUE, border: Color = GOLD, border_width: int = 3) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = border
-	style.set_border_width_all(border_width)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(8)
+## A pixel frame. Width 1 is thin, 2 and 3 are normal, 4 is heavy (selected).
+static func panel_style(bg: Color = BLUE, border: Color = TRIM, border_width: int = 3) -> PixelFrame:
+	TealTheme.install()
+	var weight := 1 if border_width <= 1 else (2 if border_width <= 3 else 3)
+	return PixelFrame.create(bg, border, weight)
+
+
+## The frame of big panels and popups, with a diamond on each corner.
+static func big_panel_style(bg: Color = BLUE, border: Color = TRIM) -> PixelFrame:
+	TealTheme.install()
+	var style := PixelFrame.create(bg, border, 2, true)
+	style.set_content_margin_all(20)
 	return style
 
 
-static func label(text: String, size: int = 18, color: Color = INK) -> Label:
+static func label(text: String, size: int = TEXT_SIZE, color: Color = INK) -> Label:
+	TealTheme.install()
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	var snapped_size := font_size(size)
+	if snapped_size >= HEADING_SIZE:
+		l.add_theme_font_override("font", title_font())
+	l.add_theme_font_size_override("font_size", snapped_size)
 	l.add_theme_color_override("font_color", color)
 	return l
 
@@ -220,11 +285,18 @@ static func title(text: String) -> Label:
 
 
 static func button(text: String, on_pressed: Callable, min_width: int = 180) -> Button:
+	TealTheme.install()
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(min_width, 44)
-	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(on_pressed)
+	return b
+
+
+## The main action of a screen.
+static func primary_button(text: String, on_pressed: Callable, min_width: int = 180) -> Button:
+	var b := button(text, on_pressed, min_width)
+	b.theme_type_variation = &"PrimaryButton"
 	return b
 
 
@@ -247,6 +319,7 @@ static func run_header(parent: Control) -> HBoxContainer:
 	bar.offset_right = -16
 	bar.offset_top = 10
 	bar.add_theme_constant_override("separation", 28)
+	bar.draw.connect(_draw_header_strip.bind(bar))
 	if RunState.player_class != null:
 		var who := label(RunState.player_class.display_name, 20, UiKit.SAND)
 		who.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -269,6 +342,15 @@ static func run_header(parent: Control) -> HBoxContainer:
 		bar.add_child(curses)
 	parent.add_child(bar)
 	return bar
+
+
+## The strip behind the header, drawn by the header itself across the whole screen.
+static func _draw_header_strip(bar: Control) -> void:
+	var at := -bar.position
+	var width := bar.get_viewport_rect().size.x
+	bar.draw_rect(Rect2(at, Vector2(width, HEADER_HEIGHT)), INSET)
+	bar.draw_rect(Rect2(at + Vector2(0, HEADER_HEIGHT), Vector2(width, 2)), TRIM)
+	bar.draw_rect(Rect2(at + Vector2(0, HEADER_HEIGHT + 2), Vector2(width, 2)), TRIM_DARK)
 
 
 const NATURAL_COLOR := Color("3f8f3a")
@@ -296,12 +378,29 @@ static func origin_badge(origin: CardInstance.Origin) -> Control:
 		back.size = Vector2(12, 13)
 		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.add_child(back)
-		var letter := label(letters[i][0], 10, INK)
-		letter.position = back.position + Vector2(2, -1)
-		letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.add_child(letter)
+		_add_badge_letter(back, letters[i][0])
 	badge.size = Vector2(maxi(letters.size(), 0) * 13, 13)
 	return badge
+
+
+## 5x5 letters at 2x: no font is crisp and small enough for the badge.
+const BADGE_LETTERS := {
+	"N": ["#...#", "##..#", "#.#.#", "#..##", "#...#"],
+	"M": ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
+}
+
+
+static func _add_badge_letter(back: ColorRect, letter: String) -> void:
+	for y in 5:
+		for x in 5:
+			if BADGE_LETTERS[letter][y][x] != "#":
+				continue
+			var dot := ColorRect.new()
+			dot.color = INK
+			dot.position = Vector2(1 + x * 2, 1 + y * 2)
+			dot.size = Vector2(2, 2)
+			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			back.add_child(dot)
 
 
 ## A small padlock for gear that is stuck.
@@ -336,7 +435,7 @@ static func popup_column(overlay: Control, separation: int = 10) -> VBoxContaine
 	center.size = overlay.size
 	overlay.add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", panel_style(BLUE_DARK, GOLD, 3))
+	panel.add_theme_stylebox_override("panel", big_panel_style())
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", separation)

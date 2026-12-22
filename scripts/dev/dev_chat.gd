@@ -46,7 +46,7 @@ func _on_notes_synced(ok: bool) -> void:
 
 func _build() -> void:
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.04, 0.07, 0.16, 0.96), UiKit.GOLD, 2))
+	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97)))
 	_panel.anchor_left = 1.0
 	_panel.anchor_right = 1.0
 	_panel.anchor_bottom = 1.0
@@ -68,7 +68,6 @@ func _build() -> void:
 	_history.bbcode_enabled = true
 	_history.scroll_following = true
 	_history.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_history.add_theme_font_size_override("normal_font_size", 15)
 	column.add_child(_history)
 
 	var row := HBoxContainer.new()

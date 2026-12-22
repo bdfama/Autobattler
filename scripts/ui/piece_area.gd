@@ -14,10 +14,13 @@ var grid: GridContainer
 func setup(title: String, columns: int, area_size: Vector2, border: Color) -> PieceArea:
 	custom_minimum_size = area_size
 	size = area_size
-	add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.BLUE_DARK, 0.85), border, 2))
+	var style := UiKit.panel_style(Color(UiKit.BLUE_DARK, 0.92), border, 2)
+	style.content_margin_top = 6 # The bench must fit the battle screen's low dock.
+	style.content_margin_bottom = 4
+	add_theme_stylebox_override("panel", style)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 2)
+	column.add_theme_constant_override("separation", 0)
 	add_child(column)
 	column.add_child(UiKit.label(title, 15, UiKit.GOLD))
 	var scroll := ScrollContainer.new()

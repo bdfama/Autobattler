@@ -121,9 +121,7 @@ func _standee(display_name: String, element: CardData.Element) -> Control:
 	panel.size = STANDEE_SIZE
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var color := UiKit.element_color(element)
-	var style := UiKit.panel_style(color.darkened(0.3), Color("ff6b6b") if _enemy else UiKit.GOLD, 2)
-	style.corner_radius_top_left = 28
-	style.corner_radius_top_right = 28
+	var style := UiKit.panel_style(color.darkened(0.3), Color("ff6b6b") if _enemy else UiKit.TRIM, 2)
 	panel.add_theme_stylebox_override("panel", style)
 	var initials := _outlined(_initials(display_name), 22, UiKit.INK)
 	initials.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
