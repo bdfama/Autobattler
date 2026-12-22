@@ -19,7 +19,12 @@ func _ready() -> void:
 	header_back.color = Color(0.05, 0.09, 0.1, 0.75)
 	header_back.size = Vector2(1280, 44)
 	add_child(header_back)
-	UiKit.run_header(self)
+	var music := MusicButton.new()
+	music.custom_minimum_size = Vector2(130, 32)
+	music.add_theme_font_size_override("font_size", 16)
+	music.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	music.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	UiKit.run_header(self).add_child(music)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(180, 44)
 	scroll.size = Vector2(676, 676)
