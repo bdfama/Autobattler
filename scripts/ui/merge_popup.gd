@@ -282,7 +282,7 @@ func _portrait(piece: CardInstance, result: bool) -> Control:
 	box.add_theme_constant_override("separation", 1)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
-	var picture := PieceIcon.make_picture(piece.data, PORTRAIT, PieceIcon.is_hybrid(piece))
+	var picture := PieceIcon.make_picture(piece.data, PORTRAIT, PieceIcon.is_hybrid(piece), piece.level)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(picture)
 	if hero and piece.origin != CardInstance.Origin.NONE:

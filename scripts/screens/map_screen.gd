@@ -164,8 +164,7 @@ func _portrait(hero: CardInstance) -> Button:
 	b.tooltip_text = "%s, level %d" % [hero.base_name(), hero.level]
 	var art := PieceIcon.picture_texture(hero.data)
 	if art != null and UnitSprite.has_directions(art):
-		if PieceIcon.is_hybrid(hero):
-			art = UnitSprite.hybrid_art(art)
+		art = UnitSprite.look_art(art, hero.level, PieceIcon.is_hybrid(hero))
 		# Head and shoulders out of the full body.
 		var used := art.get_image().get_used_rect()
 		var crop := AtlasTexture.new()
@@ -173,7 +172,7 @@ func _portrait(hero: CardInstance) -> Button:
 		crop.region = Rect2(used.get_center().x - 15, used.position.y, 30, 30)
 		_center_picture(b, crop, Vector2(SLOT, SLOT), 2.0)
 	else:
-		var picture := PieceIcon.make_picture(hero.data, 56, PieceIcon.is_hybrid(hero))
+		var picture := PieceIcon.make_picture(hero.data, 56, PieceIcon.is_hybrid(hero), hero.level)
 		picture.position = Vector2(6, 6)
 		b.add_child(picture)
 	return b

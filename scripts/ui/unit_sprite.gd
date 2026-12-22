@@ -3,7 +3,7 @@ extends Control
 ## The body picture of a unit with art in art/units/<name>/: one picture per direction
 ## (<direction>.png) and optional attack.png / cast.png / walk.png sheets (a row per direction in
 ## the order of DIRECTIONS, FRAMES columns, cells centered on the picture). The same set in
-## hybrid/ is the merged look. Any file may be missing.
+## level2/ - level4/ (higher levels) or hybrid/ (merged) is another look. Any file may be missing.
 ## The control covers the direction picture; animation cells stick out evenly around it.
 
 ## Clockwise on screen, also the row order of the sheets.
@@ -15,6 +15,8 @@ const WIND_UP_TIME := 0.03
 const FRAME_TIME := 0.05
 const WALK_FRAME_TIME := 0.07
 const HYBRID_DIR := "hybrid"
+const LEVEL_DIR := "level%d"
+const PORTRAIT_FILE := "portrait.png"
 
 var direction: String = "south"
 ## Screen pixels per art pixel.
@@ -47,11 +49,34 @@ static func direction_for(from: Vector2i, to: Vector2i) -> String:
 	return DIRECTIONS[posmod(2 - octant, 8)]
 
 
-## The hybrid/ version of a picture if there is one, else the picture itself.
-static func hybrid_art(art: Texture2D) -> Texture2D:
+## The folder of a unit's look: hybrid/ for a hybrid that has one, else the highest levelN/
+## up to its level, else the unit's own folder.
+static func look_dir(base_dir: String, level: int, hybrid: bool) -> String:
+	if hybrid and _has_pictures(base_dir.path_join(HYBRID_DIR)):
+		return base_dir.path_join(HYBRID_DIR)
+	for n in range(level, 1, -1):
+		if _has_pictures(base_dir.path_join(LEVEL_DIR % n)):
+			return base_dir.path_join(LEVEL_DIR % n)
+	return base_dir
+
+
+## The version of a still picture in the unit's look, else the picture itself.
+static func look_art(art: Texture2D, level: int, hybrid: bool) -> Texture2D:
 	if art == null or art.resource_path == "":
 		return art
-	var path := art.resource_path.get_base_dir().path_join(HYBRID_DIR).path_join(art.resource_path.get_file())
+	return _in_dir(look_dir(art.resource_path.get_base_dir(), level, hybrid), art)
+
+
+## portrait.png next to the unit's art, or null.
+static func portrait_of(art: Texture2D) -> Texture2D:
+	if art == null or art.resource_path == "":
+		return null
+	var path := art.resource_path.get_base_dir().path_join(PORTRAIT_FILE)
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+static func _in_dir(dir: String, art: Texture2D) -> Texture2D:
+	var path := dir.path_join(art.resource_path.get_file())
 	return load(path) if ResourceLoader.exists(path) else art
 
 
@@ -80,10 +105,9 @@ func setup(art: Texture2D, default_direction: String) -> UnitSprite:
 	return self
 
 
-## Switches between the normal and the merged look (only if hybrid/ has pictures).
-func set_hybrid(on: bool) -> void:
-	var hybrid := _base_dir.path_join(HYBRID_DIR)
-	_dir = hybrid if on and _has_pictures(hybrid) else _base_dir
+## Switches to the look of this level, or the merged look.
+func set_look(level: int, hybrid: bool) -> void:
+	_dir = look_dir(_base_dir, level, hybrid)
 	_walk_next = false
 	_stop()
 
@@ -188,7 +212,7 @@ func _picture(wanted: String) -> Texture2D:
 		var path := _dir.path_join(name + ".png")
 		if ResourceLoader.exists(path):
 			return load(path)
-	return hybrid_art(_art) if _dir != _base_dir else _art
+	return _in_dir(_dir, _art)
 
 
 func _refresh() -> void:
