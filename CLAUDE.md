@@ -38,7 +38,7 @@ Every agent adds tests for its own area in `tests/`. The main session runs the w
 ## Stack and folders
 - Art: Aseprite pixel art exported to `art/` (cards 96x144 template, 5 elements: Water, Nature, Fire, Shadow, Light). Code threads ignore Aseprite and its MCP.
 - `data/` content resources, `scripts/` (autoload, data, battle, screens, ui, dev, leaderboard), `scenes/`, `tests/`, `feedback/` (DevChat inbox, git-ignored), `addons/`.
-- Autoloads: `EventBus` (`go_to("map")`), `SaveManager`, `CardDB` (content + `rules`), `RunState`, `DevChat`.
+- Autoloads: `EventBus` (`go_to("map")`), `SaveManager`, `CardDB` (content + `rules`), `RunState`, `MusicPlayer`, `DevChat`.
 
 ## Conventions
 - GDScript style guide: `snake_case` files/functions/vars, `PascalCase` class_name, `UPPER_SNAKE_CASE` constants.

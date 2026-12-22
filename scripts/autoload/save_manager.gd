@@ -31,7 +31,7 @@ var saved_decks: Dictionary = {}
 var last_class: String = ""
 ## Name shown on the online leaderboard. Empty until the player picks one.
 var player_name: String = ""
-## Menu music, switched off with the button on the main menu.
+## All music, switched with MusicPlayer.set_enabled() (button or M).
 var music_on: bool = true
 var runs_played: int = 0
 var runs_won: int = 0
