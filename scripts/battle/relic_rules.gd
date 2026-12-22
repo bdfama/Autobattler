@@ -173,7 +173,7 @@ func setup(sim: BattleSim) -> void:
 	if has(&"rearguard"):
 		var empty := 0
 		for x in BattleSim.BOARD_WIDTH:
-			empty += int(not team.any(func(u: BattleUnit) -> bool: return u.cell == Vector2i(x, BattleSim.PLAYER_FIRST_ROW)))
+			empty += int(sim.layout.has_cell(Vector2i(x, BattleSim.PLAYER_FIRST_ROW)) and not team.any(func(u: BattleUnit) -> bool: return u.cell == Vector2i(x, BattleSim.PLAYER_FIRST_ROW)))
 		for unit in team:
 			if unit.flags["zone"] == UnitData.Zone.BACK:
 				_timed.append({"unit": unit, "stat": "mag", "amount": empty * val(&"rearguard", "magic"), "until": NEVER})
@@ -1112,7 +1112,7 @@ func _move_next_to(sim: BattleSim, unit: BattleUnit, goal: BattleUnit) -> void:
 		for dy in range(-reach, reach + 1):
 			for dx in range(-reach, reach + 1):
 				var cell := goal.cell + Vector2i(dx, dy)
-				if BattleSim.is_on_board(cell) and sim.unit_at(cell) == null:
+				if sim.layout.has_cell(cell) and sim.unit_at(cell) == null:
 					sim.place_unit(unit, cell)
 					return
 

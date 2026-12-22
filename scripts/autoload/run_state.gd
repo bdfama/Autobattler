@@ -767,6 +767,24 @@ func place_hero(card: CardInstance, cell: Vector2i) -> bool:
 	return true
 
 
+## The battlefield of the current fight.
+func board_layout() -> BoardLayout:
+	return BoardLayout.for_fight(act, floor_number())
+
+
+## Heroes keep their cells between fights; those whose cell does not exist on this
+## battlefield move to the nearest free one.
+func settle_board() -> void:
+	var layout := board_layout()
+	for cell: Vector2i in board.keys():
+		if layout.has_cell(cell):
+			continue
+		var spot := layout.nearest_free(cell, board, BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT - 1)
+		if spot != Vector2i(-1, -1):
+			board[spot] = board[cell]
+			board.erase(cell)
+
+
 ## Moves (or swaps) heroes on the board during preparation.
 func move_hero(from: Vector2i, to: Vector2i) -> void:
 	if not board.has(from) or not BattleSim.is_player_cell(to) or from == to:

@@ -54,6 +54,8 @@ func _initialize() -> void:
 	_test_skill_fusing()
 	_test_campfire_rotation()
 	_test_every_encounter_ends()
+	_test_board_layouts()
+	_test_floor_spots()
 	_test_element_wheel()
 	_test_reactions()
 	_test_you_fights()
@@ -70,6 +72,7 @@ func _initialize() -> void:
 	await _test_relic_screen()
 	await _test_relic_swap_in_preparation()
 	await _test_placement_spots()
+	await _test_missing_cells_on_screen()
 	await _test_battle_steps()
 	await _test_placement_under_details()
 	_test_class_heroes()
@@ -898,11 +901,11 @@ func _test_board_geometry() -> void:
 	for point: Vector2 in [Vector2(730, 120), Vector2(1156, 334), Vector2(550, 640), Vector2(124, 424),
 			Vector2(200, 200), Vector2(1100, 600), Vector2.ZERO]:
 		check(view.point_to_cell(point) == none, "%s is outside the floor" % point)
-	for names: Array in view.WORLDS:
-		for island: StringName in names:
-			check(view.ISLANDS.has(island) and ResourceLoader.exists(view.ISLANDS[island]["texture"]), "island %s has art" % island)
-	check(view.world_for(3, 1) == view.ISLANDS[&"spire"] and view.world_for(3, 2) == view.ISLANDS[&"frost"]
-		and view.world_for(6, 3) == view.ISLANDS[&"spire"], "fights take turns between the islands of a world")
+	for id: StringName in BoardLayout.LAYOUTS:
+		var island: StringName = BoardLayout.of(id).island
+		check(view.ISLANDS.has(island) and ResourceLoader.exists(view.ISLANDS[island]["texture"]), "island %s has art" % island)
+	check(BoardLayout.for_fight(3, 1).id == &"spire" and BoardLayout.for_fight(3, 2).id == &"frost"
+		and BoardLayout.for_fight(6, 3).id == &"spire_cross", "fights take turns between the islands of a world")
 
 
 func _test_unit_sprite() -> void:
@@ -2052,6 +2055,33 @@ func _test_placement_spots() -> void:
 	screen.free()
 
 
+func _test_missing_cells_on_screen() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].floor_index == 1:
+			run.current_node = id
+			break
+	run.map[run.current_node].encounter = lib.encounters[&"slimes"]
+	var hero := CardInstance.new(card("mosswarden"))
+	run.deck.append(hero)
+	run.board.clear()
+	run.board[Vector2i(0, 9)] = hero
+	var screen: Control = load("res://scenes/screens/battle.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	var layout: BoardLayout = screen._board.layout
+	var cell: Vector2i = run.hero_cell(hero)
+	check(layout.id == &"verdant_steps" and run.board.size() == 1 and layout.has_cell(cell), "a hero on a missing cell moves to an existing one")
+	check(not screen._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
+		"heroes can't be put on missing cells")
+	screen._update_spots({"hero_cell": cell}, screen._board.cell_center(Vector2i(4, 7)))
+	check(screen._hint.text.begins_with("Spring spot"), "the hint explains the spot under a carried hero")
+	screen._start_fight()
+	check(screen.sim.layout == layout, "the fight uses the layout of the screen")
+	screen.free()
+
+
 func _test_class_heroes() -> void:
 	var types := {UnitData.HeroType.NATURE: 0, UnitData.HeroType.MECH: 0}
 	for hero_card: CardData in _class_heroes():
@@ -2794,3 +2824,129 @@ func _balance_report() -> void:
 				hp += sim.commander.hp
 			seconds += sim.tick / 10.0
 		print("  %-14s %3d%%  avg player HP left %2d  avg %.0fs" % [id, wins * 2, hp / maxi(wins, 1), seconds / 50])
+
+
+func _layout_sim(layout: BoardLayout, heroes: Array, encounter_id: String, seed_value: int = 1, act: int = 1) -> BattleSim:
+	return BattleSim.new(lib.rules, 50, 50, heroes, lib.encounters[StringName(encounter_id)], 3, [] as Array[RelicData], seed_value, act,
+		null, {}, layout)
+
+
+func _test_board_layouts() -> void:
+	for names: Array in BoardLayout.WORLDS:
+		for layout_id: StringName in names:
+			check(BoardLayout.LAYOUTS.has(layout_id), "world layout %s exists" % layout_id)
+	check(BoardLayout.for_fight(4, 2).id == &"verdant_steps", "the Eternal cycles through the layouts")
+	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
+	for layout_id: StringName in BoardLayout.LAYOUTS:
+		var layout := BoardLayout.of(layout_id)
+		for cell: Vector2i in layout.spots:
+			check(layout.has_cell(cell), "%s: spot %s is on the floor" % [layout_id, cell])
+		for e: EncounterData in lib.encounters.values():
+			for s in e.enemies:
+				check(layout.has_cell(s.cell), "%s: %s enemy at %s is on the floor" % [layout_id, e.id, s.cell])
+		var reached: Array[Vector2i] = [Vector2i(3, 5)]
+		var index := 0
+		while index < reached.size():
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					var cell := reached[index] + Vector2i(dx, dy)
+					if layout.has_cell(cell) and not reached.has(cell):
+						reached.append(cell)
+			index += 1
+		check(reached.size() == full - layout.gone.size(), "%s: the floor is one piece" % layout_id)
+
+		var off := 0
+		var encounters: Array = lib.encounters.keys()
+		encounters.sort()
+		for seed_value in 12:
+			# The corner heroes stand on a missing cell in the cut-off layouts.
+			var sim := _layout_sim(layout, [_hero("ember_knight", Vector2i(0, 9)), _hero("grove_warden", Vector2i(6, 9)),
+				_hero("ember_knight", Vector2i(3, 5)), _hero("grove_warden", Vector2i(2, 7))],
+				String(encounters[seed_value % encounters.size()]), seed_value, 3)
+			sim.start()
+			var cells: Dictionary = {}
+			for unit in sim.units:
+				cells[unit.cell] = true
+			check(cells.size() == sim.units.size(), "%s: everyone starts on an own cell" % layout_id)
+			while not sim.finished:
+				sim.step()
+				for unit in sim.units:
+					off += int(unit.is_alive() and not layout.has_cell(unit.cell))
+		check(off == 0, "%s: no unit ever stands on a missing cell (%d)" % [layout_id, off])
+
+	# A wall with one hole at the side: walking straight at the foe ends against it.
+	var wall := BoardLayout.plain()
+	for x in range(0, 6):
+		wall.gone[Vector2i(x, 5)] = true
+		wall.gone[Vector2i(x, 6)] = true
+	var sim := _layout_sim(wall, [_hero("ember_knight", Vector2i(0, 7))], "slimes")
+	sim.start()
+	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	for enemy in sim.living(BattleSim.Team.ENEMY):
+		enemy.stun_ticks = 100000
+		if enemy != foe:
+			enemy.hp = 0
+	foe.cell = Vector2i(0, 4)
+	for i in 300:
+		if sim.cells_apart(hero.cell, foe.cell) <= hero.attack_range:
+			break
+		sim.step()
+	check(sim.cells_apart(hero.cell, foe.cell) <= hero.attack_range, "a melee hero walks around a gap to its foe")
+
+
+func _test_floor_spots() -> void:
+	var heroes := func() -> Array: return [_hero("ember_knight", Vector2i(3, 5)), _hero("grove_warden", Vector2i(2, 8))]
+	var a := _layout_sim(null, heroes.call(), "slimes", 5, 2)
+	var b := _layout_sim(BoardLayout.of(&"verdant"), heroes.call(), "slimes", 5, 2)
+	var log_a := a.start()
+	var log_b := b.start()
+	while not a.finished:
+		log_a.append_array(a.step())
+	while not b.finished:
+		log_b.append_array(b.step())
+	check(str(log_a) == str(log_b) and a.rng.state == b.rng.state, "a plain layout changes nothing")
+
+	var layout := BoardLayout.plain()
+	layout.spots = {Vector2i(0, 9): BoardLayout.Spot.MIGHT, Vector2i(1, 9): BoardLayout.Spot.GUARD,
+		Vector2i(2, 9): BoardLayout.Spot.SPRING, Vector2i(3, 9): BoardLayout.Spot.MIRE,
+		Vector2i(4, 9): BoardLayout.Spot.EMBER}
+	var sim := _layout_sim(layout, [_hero("ember_knight", Vector2i(6, 9))], "slimes")
+	sim.start()
+	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	hero.crit_chance = 0
+	var hit := func(source: BattleUnit, target: BattleUnit) -> int:
+		target.max_hp = 1000
+		target.hp = 1000
+		target.block = 0
+		sim.deal_damage(source, target, 100)
+		return 1000 - target.hp
+	var dealt: int = hit.call(hero, foe)
+	sim.place_unit(hero, Vector2i(0, 9))
+	check(absi(hit.call(hero, foe) - roundi(dealt * 1.25)) <= 1, "Might: more damage dealt")
+	sim.place_unit(hero, Vector2i(6, 9))
+	var taken: int = hit.call(foe, hero)
+	sim.take_events()
+	sim.place_unit(hero, Vector2i(1, 9))
+	check(sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "spot" and e["on"] and e["spot"] == BoardLayout.Spot.GUARD),
+		"stepping on a spot is reported")
+	check(absi(hit.call(foe, hero) - roundi(taken * 0.75)) <= 1, "Guard: less damage taken")
+	sim.place_unit(hero, Vector2i(2, 9))
+	check(sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "spot" and not e["on"]), "stepping off is reported")
+	hero.max_hp = 1000
+	hero.hp = 500
+	sim._tick_spot(hero)
+	check(hero.hp == 520, "Spring heals 2% per second")
+	sim.place_unit(hero, Vector2i(4, 9))
+	sim._tick_spot(hero)
+	check(hero.hp == 500, "Ember burns 2% per second")
+	hero.hp = 1
+	sim._tick_spot(hero)
+	check(not hero.is_alive(), "Ember can kill")
+	hero.hp = 500
+	sim.place_unit(hero, Vector2i(6, 9))
+	var interval := sim._attack_interval(hero)
+	sim.place_unit(hero, Vector2i(3, 9))
+	check(sim._attack_interval(hero) == roundi(interval * 1.25), "Mire: slower attacks")
+	check(sim.spot_of(sim.commander) == -1, "You stand on no spot")

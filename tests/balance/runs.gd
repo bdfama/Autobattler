@@ -19,13 +19,15 @@ func fight(stat: Dictionary) -> String:
 		var bg: Array = run.bag()
 		if run.can_fuse_skills(bg[0], bg[1]): run.fuse_skills(bg[0], bg[1])
 		while run.has_pending_level_up(): run.choose_perk(0)
+	run.settle_board()
+	var layout = run.board_layout() if OS.get_environment("PLAIN") != "1" else null
 	for h in ([] if solo else run.bench()):
 		if h.get_cost() <= energy and run.board.size() < 12:
 			var rows := {0: [5, 6], 1: [7], 2: [8, 9]}
 			for y in rows[h.data.unit.preferred_zone] + [6, 7, 8, 9, 5]:
 				var done := false
 				for x in [3, 2, 4, 1, 5, 0, 6]:
-					if run.place_hero(h, Vector2i(x, y)): done = true; break
+					if (layout == null or layout.has_cell(Vector2i(x, y))) and run.place_hero(h, Vector2i(x, y)): done = true; break
 				if done: break
 			energy -= h.get_cost()
 	if solo or OS.get_environment("YOU") == "1":
@@ -36,7 +38,7 @@ func fight(stat: Dictionary) -> String:
 			if h.has_free_item_slot(): run.equip(g, h); break
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
-	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks)
+	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
 	run.lock_gear()
 	var hand: Array = run.draw_hand()
 	var ev: Array = sim.start()

@@ -7,11 +7,26 @@ extends Control
 const SPOT_LIGHT := Color(1.0, 0.97, 0.85, 0.5)
 const SPOT_DARK := Color(0.05, 0.08, 0.1, 0.35)
 const SPOT_RADIUS := 9.0
+const PAD_COLORS: Dictionary = {
+	BoardLayout.Spot.MIGHT: Color("f2a93b"), BoardLayout.Spot.GUARD: Color("5fa8f0"), BoardLayout.Spot.SPRING: Color("6fd66a"),
+	BoardLayout.Spot.MIRE: Color("b06fe0"), BoardLayout.Spot.EMBER: Color("f0553a"),
+}
+## Pixel sign per floor spot: sword, shield, plus, slow (arrows down), flame.
+const SIGNS: Dictionary = {
+	BoardLayout.Spot.MIGHT: ["........##", ".......###", "......###.", ".....###..", "#...###...", "##.###....", ".####.....", "..###.....", ".#..##....", "#........."],
+	BoardLayout.Spot.GUARD: ["####.####", "#########", "#########", "#########", ".#######.", ".#######.", "..#####..", "...###...", "....#...."],
+	BoardLayout.Spot.SPRING: ["...###...", "...###...", "...###...", "#########", "#########", "#########", "...###...", "...###...", "...###..."],
+	BoardLayout.Spot.MIRE: ["##.....##", ".##...##.", "..##.##..", "...###...", "##..#..##", ".##...##.", "..##.##..", "...###...", "....#...."],
+	BoardLayout.Spot.EMBER: ["....#....", "...##....", "...###.#.", ".#.#####.", ".#######.", "####.####", "###...###", ".##...##.", "..#####.."],
+}
+const SIGN_PIXEL := 2.0
 const VALID_TINT := Color(1.0, 0.86, 0.4, 0.34)
 const LANDING_TINT := Color(1.0, 0.86, 0.4, 0.6)
 
 var board: BoardView
 var cell: Vector2i
+## BoardLayout.Spot on this cell, or -1.
+var spot: int = -1
 var highlighted: bool = false:
 	set(value):
 		if highlighted != value:
@@ -24,13 +39,39 @@ func _draw() -> void:
 	var points := PackedVector2Array([Vector2(half.x, 1), Vector2(size.x - 2, half.y),
 		Vector2(half.x, size.y - 1), Vector2(2, half.y)])
 	var lands := board.landing == cell
+	if spot >= 0:
+		_draw_pad(half)
 	if not highlighted and not lands:
-		if board.show_spots and BattleSim.is_player_cell(cell) and board.token_on(cell) == null:
+		if spot < 0 and board.show_spots and BattleSim.is_player_cell(cell) and board.token_on(cell) == null:
 			_draw_spot(half)
 		return
 	draw_colored_polygon(points, LANDING_TINT if lands else VALID_TINT)
 	points.append(points[0])
 	draw_polyline(points, Color(1.0, 0.9, 0.55, 0.95), 4.0 if lands else 2.0)
+
+
+## A floor spot: a colored plate with its sign. Buffs are bright, debuffs dark with a bright rim.
+func _draw_pad(half: Vector2) -> void:
+	var color: Color = PAD_COLORS[spot]
+	var good := BoardLayout.is_buff(spot as BoardLayout.Spot)
+	var rim := PackedVector2Array()
+	for corner: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+		rim.append(half + corner * half * 0.8)
+	draw_colored_polygon(rim, Color(color, 0.5) if good else Color(color.darkened(0.75), 0.75))
+	rim.append(rim[0])
+	draw_polyline(rim, Color(color.lightened(0.2), 0.95), 3.0)
+	var rows: Array = SIGNS[spot]
+	var from := half - Vector2((rows[0] as String).length(), rows.size()) * SIGN_PIXEL / 2.0
+	for pass_index in 2:
+		for y in rows.size():
+			var row: String = rows[y]
+			for x in row.length():
+				if row[x] == "#":
+					var at := (from + Vector2(x, y) * SIGN_PIXEL).round()
+					if pass_index == 0:
+						draw_rect(Rect2(at - Vector2(2, 2), Vector2.ONE * (SIGN_PIXEL + 4.0)), Color(0.06, 0.08, 0.1, 0.9))
+					else:
+						draw_rect(Rect2(at, Vector2.ONE * SIGN_PIXEL), color.lightened(0.45))
 
 
 ## A flat pebble-like dot on the floor.

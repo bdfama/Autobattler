@@ -22,15 +22,13 @@ const ISLANDS: Dictionary = {
 	&"verdant": {"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37), "sky": Color("1c3b40")},
 	&"ember": {"texture": "res://art/battlefields/ember.png", "corner": Vector2(344, 25), "sky": Color("43231b")},
 	&"spire": {"texture": "res://art/battlefields/spire.png", "corner": Vector2(345, 54), "sky": Color("2c1d45")},
+	&"verdant_steps": {"texture": "res://art/battlefields/verdant_steps.png", "corner": Vector2(285, 37), "sky": Color("1c3b40")},
+	&"ember_corner": {"texture": "res://art/battlefields/ember_corner.png", "corner": Vector2(344, 10), "sky": Color("43231b")},
+	&"spire_cross": {"texture": "res://art/battlefields/spire_cross.png", "corner": Vector2(315, 34), "sky": Color("2c1d45")},
 	&"frost": {"texture": "res://art/battlefields/frost.png", "corner": Vector2(341, 48), "sky": Color("24405c")},
 }
-## Islands per world. Fights on the way take turns between them; the first is the main one.
-const WORLDS: Array[Array] = [[&"verdant"], [&"ember"], [&"spire", &"frost"]]
-
-## Act (1-3, Eternal cycles through the worlds). Set before adding to the tree.
-var act: int = 1
-## Floor of the fight in this act (1 = first); picks the island within the world.
-var floor_number: int = 1
+## Shape and spots of this fight. Set before adding to the tree.
+var layout: BoardLayout = BoardLayout.plain()
 ## Marks the free cells a hero can stand on. The floor itself has no drawn tiles.
 var show_spots: bool = false:
 	set(value):
@@ -50,10 +48,9 @@ var _island: Texture2D
 var _island_at: Vector2
 
 
-## The island of a fight. Art that is missing falls back to the first island.
-static func world_for(p_act: int, p_floor: int = 1) -> Dictionary:
-	var names: Array = WORLDS[posmod(p_act - 1, WORLDS.size())]
-	var island: Dictionary = ISLANDS[names[posmod(p_floor - 1, names.size())]]
+## Picture and sky of a layout. Art that is missing falls back to the first island.
+static func island_of(p_layout: BoardLayout) -> Dictionary:
+	var island: Dictionary = ISLANDS.get(p_layout.island, ISLANDS[&"verdant"])
 	return island if ResourceLoader.exists(island["texture"]) else ISLANDS[&"verdant"]
 
 
@@ -120,17 +117,23 @@ static func point_to_cell(point: Vector2) -> Vector2i:
 func _ready() -> void:
 	size = SCREEN
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var world := world_for(act, floor_number)
+	var world := island_of(layout)
 	_island = load(world["texture"])
 	_island_at = ORIGIN - (world["corner"] as Vector2) * ART_SCALE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for y in BattleSim.BOARD_HEIGHT:
 		for x in BattleSim.BOARD_WIDTH:
+			if not layout.has_cell(Vector2i(x, y)):
+				continue
 			var cell := BoardCell.new()
 			cell.board = self
 			cell.cell = Vector2i(x, y)
 			cell.position = cell_top(cell.cell) - Vector2(CELL_SIZE.x / 2.0, 0)
 			cell.size = CELL_SIZE
+			if layout.spots.has(cell.cell):
+				var spot: BoardLayout.Spot = layout.spots[cell.cell]
+				cell.spot = spot
+				cell.tooltip_text = "%s\n%s" % [BoardLayout.spot_name(spot), BoardLayout.spot_text(spot, CardDB.rules)]
 			add_child(cell)
 			_cells[cell.cell] = cell
 	var middle := Line2D.new()
@@ -153,7 +156,10 @@ func _add_zone_labels() -> void:
 	for zone: UnitData.Zone in rows:
 		var list: Array = rows[zone]
 		var row: float = (list.front() + list.back() + 1) / 2.0
-		var edge := ORIGIN + Vector2(-row * CELL_SIZE.x, row * CELL_SIZE.y) / 2.0
+		var column := 0
+		while column < BattleSim.BOARD_WIDTH - 1 and not layout.has_cell(Vector2i(column, floori(row))):
+			column += 1
+		var edge := ORIGIN + Vector2((column - row) * CELL_SIZE.x, (column + row) * CELL_SIZE.y) / 2.0
 		var tag := UiKit.label(UnitData.zone_name(zone), 13, UiKit.INK)
 		tag.add_theme_color_override("font_outline_color", Color("0f1c1e"))
 		tag.add_theme_constant_override("outline_size", 4)

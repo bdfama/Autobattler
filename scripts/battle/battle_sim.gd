@@ -36,7 +36,7 @@ const ELEMENT_TYPES := {
 	CardData.Element.LIGHT: &"light",
 }
 ## HP loss that ignores block, by its cause; everything else is "other".
-const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical"}
+const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire"}
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
 const SKIP_KEEPS: Array[String] = ["died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "battle_end"]
 
@@ -46,6 +46,8 @@ var commander: BattleUnit ## The player. Not on the board.
 ## Curse cards enemies added to your deck this fight.
 var added_curses: Array[CardData] = []
 var relics: Array[RelicData] = []
+## Shape and floor spots of the battlefield.
+var layout: BoardLayout
 ## Skill combos (from data/combos), set before heroes are built. Static so every sim
 ## shares the loaded list; ContentLibrary fills it.
 static var combos: Array[SkillComboData] = []
@@ -109,10 +111,12 @@ var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
 ## relic_stacks: relic id -> stacks of relics that grow during the run.
+## Heroes and enemies placed on a missing cell of `p_layout` move to the nearest free one.
 func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array, encounter: EncounterData,
 		floor_number: int, p_relics: Array[RelicData], seed_value: int, act: int = 1,
-		you: CardInstance = null, relic_stacks: Dictionary = {}) -> void:
+		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null) -> void:
 	rules = p_rules
+	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
 	rng.seed = seed_value
 	relic_rules = RelicRules.create(relics, relic_stacks, rng, relic_pool)
@@ -130,9 +134,13 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	_run_max_hp = player_max_hp
 	_act_number = act
 	_setup_you(floor_number, act)
+	var hero_cells: Dictionary = {}
+	for entry in heroes:
+		if layout.has_cell(entry["cell"]):
+			hero_cells[entry["cell"]] = true
 	for entry in heroes:
 		var card: CardInstance = entry.get("build", entry["card"])
-		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, entry["cell"], 1.0)
+		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, _start_cell(entry["cell"], hero_cells, PLAYER_FIRST_ROW, BOARD_HEIGHT - 1), 1.0)
 		unit.card = entry["card"]
 		if card.part != null and card.part.unit != null:
 			_apply_part(unit, card.part.unit, card.part_level)
@@ -157,9 +165,12 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	_encounter_kind = encounter.kind
 	var taken: Dictionary = {}
 	for slot in encounter.enemies:
-		if slot != null and slot.unit != null:
-			units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, slot.cell, scaling))
+		if slot != null and slot.unit != null and layout.has_cell(slot.cell):
 			taken[slot.cell] = true
+	for slot in encounter.enemies:
+		if slot != null and slot.unit != null:
+			var cell := _start_cell(slot.cell, taken, 0, PLAYER_FIRST_ROW - 1)
+			units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, cell, scaling))
 	_add_reinforcements(encounter, act, scaling, taken)
 	if encounter.kind == EncounterData.Kind.ELITE:
 		_make_curse_leader()
@@ -169,6 +180,15 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 	if relic_rules != null:
 		relic_rules.setup(self)
+
+
+## Where a unit that was put on `cell` starts: elsewhere when that cell is missing.
+func _start_cell(cell: Vector2i, taken: Dictionary, rows_from: int, rows_to: int) -> Vector2i:
+	if not layout.gone.has(cell):
+		return cell
+	var free := layout.nearest_free(cell, taken, rows_from, rows_to)
+	taken[free] = true
+	return free
 
 
 ## The player as a fighter (with gear) and the Lone Wolf bonus (whenever `you` is given).
@@ -350,7 +370,7 @@ func _add_reinforcements(encounter: EncounterData, act: int, scaling: float, tak
 		var cell := Vector2i(-1, -1)
 		for attempt in 30:
 			var candidate := Vector2i(rng.randi_range(0, BOARD_WIDTH - 1), rng.randi_range(0, PLAYER_FIRST_ROW - 1))
-			if not taken.has(candidate):
+			if not taken.has(candidate) and layout.has_cell(candidate):
 				cell = candidate
 				break
 		if cell == Vector2i(-1, -1):
@@ -529,6 +549,7 @@ func start() -> Array[Dictionary]:
 			_jump_behind(unit)
 	if relic_rules != null:
 		relic_rules.on_start(self)
+	_sync_spots()
 	return _take_events()
 
 
@@ -543,7 +564,7 @@ func _jump_behind(unit: BattleUnit) -> void:
 			prey = foe
 	for offset: Vector2i in [Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
 		var cell := prey.cell + offset
-		if is_on_board(cell) and unit_at(cell) == null:
+		if layout.has_cell(cell) and unit_at(cell) == null:
 			place_unit(unit, cell)
 			unit.target = prey
 			if relic_rules != null:
@@ -563,6 +584,7 @@ func step() -> Array[Dictionary]:
 		for unit in _all_living():
 			_tick_statuses(unit)
 			_tick_regen(unit)
+			_tick_spot(unit)
 	for unit in units:
 		if unit.is_alive() and not finished:
 			_act(unit)
@@ -575,6 +597,7 @@ func step() -> Array[Dictionary]:
 		if rules.energy_regen_seconds > 0 and tick % (rules.energy_regen_seconds * TICKS_PER_SECOND) == 0:
 			_emit("energy_regen", {"amount": 1})
 	_check_end()
+	_sync_spots()
 	return _take_events()
 
 
@@ -664,6 +687,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_spell_focus = null
 	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
 	_check_end()
+	_sync_spots()
 	return true
 
 
@@ -794,6 +818,7 @@ func trigger_curse(card: CardInstance) -> void:
 	_caster = null
 	_current_element = -1
 	_check_end()
+	_sync_spots()
 
 
 func take_events() -> Array[Dictionary]:
@@ -820,12 +845,12 @@ func _act(unit: BattleUnit) -> void:
 	if foe == null:
 		# No heroes left: enemies hit the player directly.
 		if unit.team == Team.ENEMY and unit.attack_cooldown <= 0:
-			unit.attack_cooldown = unit.attack_interval_ticks()
+			unit.attack_cooldown = _attack_interval(unit)
 			_attack(unit, commander)
 		return
 	if _distance(unit.cell, foe.cell) <= unit.attack_range:
 		if unit.attack_cooldown <= 0:
-			unit.attack_cooldown = unit.attack_interval_ticks()
+			unit.attack_cooldown = _attack_interval(unit)
 			if relic_rules != null:
 				if relic_rules.intercept(self, unit, foe):
 					return
@@ -1240,6 +1265,12 @@ func _find_target(unit: BattleUnit) -> BattleUnit:
 
 
 func _move_towards(unit: BattleUnit, goal: Vector2i) -> void:
+	# Greedy steps can get stuck behind a missing part of the floor.
+	if not layout.gone.is_empty():
+		var next := _path_step(unit, goal)
+		if next != unit.cell:
+			place_unit(unit, next)
+		return
 	var best := unit.cell
 	var best_score := _distance(unit.cell, goal) * 100 + _distance_sq(unit.cell, goal)
 	for dy in [-1, 0, 1]:
@@ -1257,9 +1288,90 @@ func _move_towards(unit: BattleUnit, goal: Vector2i) -> void:
 		place_unit(unit, best)
 
 
+## First step of a shortest walk to a cell in range of `goal`: around other units, or,
+## when they close every way, along the shape of the floor if that step is free.
+func _path_step(unit: BattleUnit, goal: Vector2i) -> Vector2i:
+	var next := _search_step(unit, goal, false)
+	if next == unit.cell:
+		next = _search_step(unit, goal, true)
+	return next if next == unit.cell or unit_at(next) == null else unit.cell
+
+
+## Breadth-first; of the cells equally many steps away the one nearest `goal` wins.
+func _search_step(unit: BattleUnit, goal: Vector2i, through_units: bool) -> Vector2i:
+	var reach := maxi(unit.attack_range, 1)
+	var first: Dictionary = {unit.cell: unit.cell} ## Cell -> first step towards it.
+	var frontier: Array[Vector2i] = [unit.cell]
+	while not frontier.is_empty():
+		var next: Array[Vector2i] = []
+		var best := unit.cell
+		var best_distance := 1 << 30
+		for from in frontier:
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					var cell := from + Vector2i(dx, dy)
+					if first.has(cell) or not layout.has_cell(cell) or (not through_units and unit_at(cell) != null):
+						continue
+					first[cell] = cell if from == unit.cell else first[from]
+					next.append(cell)
+					if _distance(cell, goal) <= reach and _distance_sq(cell, goal) < best_distance:
+						best = first[cell]
+						best_distance = _distance_sq(cell, goal)
+		if best != unit.cell:
+			return best
+		frontier = next
+	return unit.cell
+
+
 func place_unit(unit: BattleUnit, cell: Vector2i) -> void:
 	unit.cell = cell
 	_emit("move", {"unit": unit.id, "cell": cell})
+	_update_spot(unit)
+
+
+# ---------------------------------------------------------------- floor spots
+
+## The BoardLayout.Spot under a unit, or -1. You are not on the board.
+func spot_of(unit: BattleUnit) -> int:
+	return -1 if unit.is_commander else layout.spots.get(unit.cell, -1)
+
+
+## Tells the screen when a unit steps on or off a spot (dying steps off).
+func _update_spot(unit: BattleUnit) -> void:
+	var now := spot_of(unit) if unit.is_alive() else -1
+	if now == unit.spot:
+		return
+	if unit.spot >= 0:
+		_emit("spot", {"unit": unit.id, "spot": unit.spot, "on": false})
+	unit.spot = now
+	if now >= 0:
+		_emit("spot", {"unit": unit.id, "spot": now, "on": true})
+
+
+func _sync_spots() -> void:
+	if layout.spots.is_empty():
+		return
+	for unit in units:
+		_update_spot(unit)
+
+
+## Spring and Ember, once per second.
+func _tick_spot(unit: BattleUnit) -> void:
+	if not unit.is_alive() or finished or unit.flags.has("wake"):
+		return
+	match spot_of(unit):
+		BoardLayout.Spot.SPRING:
+			if unit.hp < unit.max_hp:
+				heal(unit, maxi(int(round(unit.max_hp * rules.spot_spring_percent / 100.0)), 1), unit)
+		BoardLayout.Spot.EMBER:
+			lose_hp(unit, maxi(int(round(unit.max_hp * rules.spot_ember_percent / 100.0)), 1), "Ember")
+
+
+func _attack_interval(unit: BattleUnit) -> int:
+	var ticks := unit.attack_interval_ticks()
+	if spot_of(unit) == BoardLayout.Spot.MIRE:
+		ticks = int(round(ticks * (1.0 + rules.spot_mire_percent / 100.0)))
+	return ticks
 
 
 func _tick_statuses(unit: BattleUnit) -> void:
@@ -1636,6 +1748,10 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	damage *= wheel
 	damage *= maxf(1.0 + (source.mod_of("dealt") + source.mod_of("dealt:%d" % element)) / 100.0, 0.0)
 	damage *= 1.0 + target.mod_of("taken") / 100.0
+	if spot_of(source) == BoardLayout.Spot.MIGHT:
+		damage *= 1.0 + rules.spot_might_percent / 100.0
+	if spot_of(target) == BoardLayout.Spot.GUARD:
+		damage *= 1.0 - rules.spot_guard_percent / 100.0
 	if _reacting:
 		damage *= 1.0 + _reaction_damage / 100.0
 	if options.get("execute_bonus", 0) != 0 and target.hp * 100 < target.max_hp * int(options["execute_below"]):
@@ -1815,6 +1931,8 @@ func _resist_factor(percent: int) -> float:
 func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null) -> void:
 	if not target.is_alive() or target.flags.has("wake"):
 		return
+	if CAUSE_TYPES.has(cause) and spot_of(target) == BoardLayout.Spot.GUARD:
+		amount = maxi(int(round(amount * (1.0 - rules.spot_guard_percent / 100.0))), 1)
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - amount, _hp_floor(target))
 	var removed := hp_before - target.hp
@@ -2236,6 +2354,8 @@ func _free_cell(center: Vector2, unit: BattleUnit) -> Vector2i:
 	for y in BOARD_HEIGHT:
 		for x in BOARD_WIDTH:
 			var cell := Vector2i(x, y)
+			if not layout.has_cell(cell):
+				continue
 			var there := unit_at(cell)
 			var distance := center.distance_squared_to(Vector2(cell))
 			if (there == null or there == unit) and distance < best_distance:

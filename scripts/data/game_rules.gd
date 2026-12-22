@@ -101,6 +101,15 @@ extends Resource
 ## After this many seconds the fight is lost.
 @export var max_battle_seconds: int = 180
 
+@export_group("Floor spots")
+## Numbers of the BoardLayout spots, in percent: more damage dealt, less damage taken,
+## HP healed or lost per second (of max HP) and slower attacks.
+@export var spot_might_percent: int = 25
+@export var spot_guard_percent: int = 25
+@export var spot_spring_percent: int = 2
+@export var spot_mire_percent: int = 25
+@export var spot_ember_percent: int = 2
+
 @export_group("Elements")
 ## Fire beats Nature, Nature beats Water, Water beats Fire.
 @export var element_strong: float = 1.5

@@ -75,6 +75,7 @@ var _time_scale: float = 1.0
 
 
 func _ready() -> void:
+	RunState.settle_board()
 	var drawn := RunState.draw_hand()
 	hand = drawn
 	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
@@ -97,11 +98,10 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	_board = BoardView.new()
-	_board.act = RunState.act
-	_board.floor_number = RunState.floor_number()
+	_board.layout = RunState.board_layout()
 	_board.show_spots = true
 	var sky := BattleBackdrop.new()
-	sky.horizon = BoardView.world_for(RunState.act, RunState.floor_number())["sky"]
+	sky.horizon = BoardView.island_of(_board.layout)["sky"]
 	add_child(sky)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)
@@ -331,7 +331,7 @@ func _hero_cost(hero: CardInstance) -> int:
 
 
 func _can_drop(cell: Vector2i, data: Dictionary) -> bool:
-	if not preparing():
+	if not preparing() or not _board.layout.has_cell(cell):
 		return false
 	if data.has("hero_cell"):
 		return BattleSim.is_player_cell(cell)
@@ -529,6 +529,9 @@ func _update_hint() -> void:
 		_hint.text = "Drag a card onto the field to cast it. Click a hero for stats."
 	elif phase == Phase.DONE:
 		_hint.text = ""
+	elif _board.layout.spots.has(_board.landing):
+		var spot: BoardLayout.Spot = _board.layout.spots[_board.landing]
+		_hint.text = "%s spot: %s" % [BoardLayout.spot_name(spot), BoardLayout.spot_text(spot, RunState.rules)]
 	elif _team.held == null:
 		_hint.text = "Place your heroes. Drag a hero onto another to merge." if phase == Phase.DEPLOY \
 			else "Give skills to heroes or You. Drag a skill onto another to fuse."
@@ -593,7 +596,10 @@ func _carried_hero() -> Dictionary:
 ## hero would land on when let go at `point` lights up.
 func _update_spots(carried: Dictionary, point: Vector2) -> void:
 	_board.show_spots = phase == Phase.DEPLOY or not carried.is_empty()
-	_board.landing = _landing_cell(carried, point)
+	var landing := _landing_cell(carried, point)
+	if landing != _board.landing:
+		_board.landing = landing
+		_update_hint()
 
 
 func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
@@ -723,7 +729,7 @@ func _start_fight() -> void:
 	for cell: Vector2i in RunState.board:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
 	sim = BattleSim.new(RunState.rules, RunState.hp, RunState.max_hp, heroes, RunState.current_encounter(),
-		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks)
+		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	_board.clear_tokens()
 	_tokens.clear()
 	_glides.clear()
@@ -845,6 +851,10 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_on_revived(event)
 			"miss":
 				_float_note(event["target"], "Miss", Color("dfe6e8"))
+			"spot":
+				if event["on"] and _tokens.has(event["unit"]):
+					var spot: BoardLayout.Spot = event["spot"]
+					_tokens[event["unit"]].pop_note(BoardLayout.spot_name(spot), BoardCell.PAD_COLORS[spot])
 			"cleanse":
 				_float_note(event["target"], "Cleansed", Color("aee8ff"))
 				_show_statuses(event["target"])

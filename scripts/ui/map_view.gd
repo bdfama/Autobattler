@@ -66,7 +66,7 @@ var _dragged := false ## The last press moved the map, so it is not a click.
 
 ## The island set of an act: "verdant", "ember" or "spire".
 static func world_of(act: int) -> String:
-	return String(BoardView.WORLDS[posmod(act - 1, BoardView.WORLDS.size())][0])
+	return String(BoardLayout.WORLDS[posmod(act - 1, BoardLayout.WORLDS.size())][0])
 
 
 ## node index -> middle of the island's floor, in map coordinates. The jitter depends only

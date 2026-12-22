@@ -15,3 +15,5 @@
   and without one cast; margin change per energy, by `spell_group` and rarity (~2 min for all). Aim per rarity C/R/E/L = 1/1.2/1.3/1.5
   times the group's base (about damage and debuff 0.019, buff 0.024, healing 0.052). AoE elemental damage also sets marks for
   reactions, so it stays high however small the amount.
+- `PLAIN=1 ... runs.sh` plays every fight on the full board without floor spots. 2026-12-22 (60 runs per build), plain -> with layouts:
+  mage 66 -> 61%, warrior 43 -> 46% with heroes; alone mage 23 -> 28%, warrior 20 -> 21%: within noise.

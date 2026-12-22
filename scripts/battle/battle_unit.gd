@@ -39,6 +39,8 @@ var display_name: String
 var element: CardData.Element = CardData.Element.NEUTRAL
 var level: int = 1
 var cell: Vector2i = Vector2i(-1, -1)
+## BoardLayout.Spot last reported for this unit, -1 = none.
+var spot: int = -1
 
 var max_hp: int = 1
 var hp: int = 1
