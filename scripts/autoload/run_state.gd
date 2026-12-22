@@ -49,8 +49,6 @@ var current_node: int = -1
 ## Map nodes entered this act, in order (the path drawn on the map).
 var visited: Array[int] = []
 var last_gold_reward: int = 0
-## BattleSim.team_stats() of the last fight, for the reward screen.
-var last_fight_stats: Array[Dictionary] = []
 var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
 var last_victory: bool = false
@@ -79,7 +77,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	gold = player_class.starting_gold
 	deck.clear()
 	spent.clear()
-	last_fight_stats.clear()
 	_rolled_gold = -1
 	board.clear()
 	relics.clear()

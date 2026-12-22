@@ -12,7 +12,7 @@ const VALUE := Color("f7e2a6") ## Percentages and seconds.
 const ELEMENT_TEXT := {
 	CardData.Element.NEUTRAL: Color("dbe0ea"),
 	CardData.Element.WATER: Color("95d2ff"),
-	CardData.Element.NATURE: Color("d9a46c"),
+	CardData.Element.NATURE: Color("e7b580"),
 	CardData.Element.FIRE: Color("ffb287"),
 	CardData.Element.SHADOW: Color("dcbcff"),
 	CardData.Element.LIGHT: Color("ffe27a"),
