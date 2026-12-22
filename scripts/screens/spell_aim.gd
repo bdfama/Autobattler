@@ -1,0 +1,282 @@
+class_name SpellAim
+extends Node
+## Casting a card from the hand by hand: drag it onto the field, or click it and then click
+## the field. Aimed cards show their circle, cards with a target wait for a hero or You.
+## The battle screen pauses the fight while `active()`.
+
+signal cast_requested(card: CardInstance, focus: BattleUnit, aim: Vector2)
+## Started, moved or stopped: the hint line should be refreshed.
+signal changed
+## Released without casting, with the reason.
+signal refused(text: String)
+
+## Pointer travel before a press on a card becomes a drag.
+const DRAG_START := 12.0
+## How far the hand sinks while aiming, and how far the aimed card sticks out of it.
+const HAND_DROP := 66.0
+const CARD_LIFT := 34.0
+
+var sim: BattleSim
+## The card being aimed, or null.
+var card: CardInstance
+## True if the card can be cast right now: func(card) -> bool.
+var can_play: Callable
+## True where the UI lies over the board: func(point) -> bool.
+var covered: Callable
+var _board: BoardView
+var _you_bar: YouBar
+var _hand_row: Control
+var _views: Array[CardView]
+var _tokens: Dictionary ## unit id -> UnitToken
+var _circle: AimCircle
+var _dragging: bool = false
+## Click mode: the button went down on the field, the release casts.
+var _armed: bool = false
+var _press_view: CardView
+var _press_at: Vector2
+var _point: Vector2
+var _hand_at: float = 0.0
+## Units in the circle right now.
+var _inside: Array[BattleUnit] = []
+
+
+func setup(board: BoardView, you_bar: YouBar, hand_row: Control, views: Array[CardView], tokens: Dictionary) -> SpellAim:
+	_board = board
+	_you_bar = you_bar
+	_hand_row = hand_row
+	_views = views
+	_tokens = tokens
+	_circle = AimCircle.new()
+	_circle.visible = false
+	_board.add_floor(_circle)
+	return self
+
+
+func active() -> bool:
+	return card != null
+
+
+func start(p_card: CardInstance, drag: bool) -> void:
+	cancel()
+	if not can_play.call(p_card):
+		return
+	card = p_card
+	_dragging = drag
+	_armed = false
+	_hand_at = _hand_row.position.y
+	_hand_row.position.y += HAND_DROP
+	var view := _view_of(card)
+	if view != null:
+		view.get_parent().modulate.a = 0.65
+	for other in _views:
+		other.hide_readout()
+	# No tooltips over the circle.
+	for token: UnitToken in _tokens.values():
+		token.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _wants_target():
+		var cells: Array[Vector2i] = []
+		for unit in sim.living(BattleSim.Team.PLAYER):
+			cells.append(unit.cell)
+		_board.highlight_cells(cells)
+		_you_bar.set_highlight(true)
+	_update()
+
+
+func cancel() -> void:
+	_press_view = null
+	if card == null:
+		return
+	var view := _view_of(card)
+	if view != null:
+		view.get_parent().modulate.a = 1.0
+		view.position.y = 0.0
+	card = null
+	_armed = false
+	_inside.clear()
+	_hand_row.position.y = _hand_at
+	_circle.visible = false
+	for token: UnitToken in _tokens.values():
+		token.set_aimed(false)
+		token.mouse_filter = Control.MOUSE_FILTER_PASS
+	_board.highlight_cells([] as Array[Vector2i])
+	_you_bar.set_highlight(false)
+	changed.emit()
+
+
+## Connected to gui_input of the cards in the hand: a press that moves becomes a drag.
+func card_input(event: InputEvent, view: CardView) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_press_view = view if event.pressed else null
+		_press_at = event.global_position
+	elif event is InputEventMouseMotion and _press_view == view and event.global_position.distance_to(_press_at) > DRAG_START:
+		_press_view = null
+		if can_play.call(view.instance):
+			_point = event.global_position
+			# Forgets the press, so this never also counts as a click.
+			view.notification(Node.NOTIFICATION_DRAG_BEGIN)
+			start(view.instance, true)
+
+
+## All input while aiming; the battle screen passes it on.
+func handle(event: InputEvent) -> void:
+	if (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+		cancel()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion:
+		_point = event.global_position
+		_update()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_point = event.global_position
+		_update()
+		if _dragging:
+			# Not marked as handled: the card under the press still needs its release.
+			if not event.pressed:
+				_drop()
+		else:
+			_click(event.pressed)
+
+
+func _click(pressed: bool) -> void:
+	var usable := _focus_at(_point) != null if _wants_target() else _on_field(_point)
+	if pressed:
+		if usable:
+			_armed = true
+			get_viewport().set_input_as_handled()
+		elif not _wants_target() and not covered.call(_point):
+			cancel() # Off the board. Buttons there still get the click.
+	elif _armed:
+		_armed = false
+		get_viewport().set_input_as_handled()
+		_drop()
+
+
+## Casts where the pointer is, or gives the card back.
+func _drop() -> void:
+	var dropped := card
+	var focus: BattleUnit = null
+	var aim := BattleSim.NO_AIM
+	if _wants_target():
+		focus = _focus_at(_point)
+		if focus == null:
+			cancel()
+			return
+	elif not _on_field(_point):
+		cancel()
+		return
+	elif card.data.is_aimed():
+		aim = _aim_at(_point)
+		if sim.aim_targets(card, aim).is_empty():
+			cancel()
+			refused.emit("Nobody in the circle: card kept.")
+			return
+	cancel()
+	cast_requested.emit(dropped, focus, aim)
+
+
+func hint() -> String:
+	var verb := "Release" if _dragging else "Click"
+	var title := card.data.display_name
+	if _wants_target():
+		if _dragging:
+			return "Release on a hero or You to cast %s (right click: cancel)." % title
+		return "Choose a target for %s: a hero or You (right click: cancel)." % title
+	if not _on_field(_point):
+		if _dragging:
+			return "Drag %s onto the field. Release here to cancel." % title
+		return "Click the field to cast %s (right click: cancel)." % title
+	if not card.data.is_aimed():
+		return "%s to cast %s (right click: cancel)." % [verb, title]
+	if _inside.is_empty():
+		return "Nobody in the circle."
+	if _inside[0].is_commander:
+		return "%s to cast on You." % verb
+	var many := "enemies" if card.data.aims_at_enemies() else "heroes"
+	var one := "enemy" if card.data.aims_at_enemies() else "hero"
+	return "%s to cast: %d %s in the circle" % [verb, _inside.size(), one if _inside.size() == 1 else many]
+
+
+func _process(delta: float) -> void:
+	if card == null:
+		return
+	if not can_play.call(card):
+		cancel()
+		return
+	var view := _view_of(card)
+	if view != null:
+		view.position.y = move_toward(view.position.y, -CARD_LIFT, delta * 700.0)
+	_update()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _dragging:
+		cancel() # The release may never arrive.
+
+
+func _update() -> void:
+	if card == null:
+		return
+	if card.data.is_aimed():
+		var on_field := _on_field(_point)
+		_inside.clear()
+		if on_field:
+			var aim := _aim_at(_point)
+			_inside = sim.aim_targets(card, aim)
+			_circle.position = BoardView.aim_to_point(aim)
+			_circle.radius = card.data.aim_radius
+			_circle.color = UiKit.element_color(card.data.element)
+			_circle.empty = _inside.is_empty()
+		_circle.visible = on_field
+		_mark(_inside)
+	elif _wants_target():
+		var focus := _focus_at(_point)
+		var under: Array[BattleUnit] = []
+		if focus != null:
+			under.append(focus)
+		_mark(under)
+	changed.emit()
+
+
+## Rings at the feet of these units; You lights up if the commander is one of them.
+func _mark(units: Array[BattleUnit]) -> void:
+	var ids := {}
+	for unit in units:
+		ids[unit.id] = true
+	var tint := UiKit.element_color(card.data.element)
+	for id: String in _tokens:
+		(_tokens[id] as UnitToken).set_aimed(ids.has(id), tint)
+	_you_bar.set_highlight(_wants_target() or ids.has(sim.commander.id))
+
+
+## True if the card goes on one hero or You instead of on the field.
+func _wants_target() -> bool:
+	return card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()
+
+
+func _on_field(point: Vector2) -> bool:
+	return not covered.call(point) and _board.cell_at(point) != Vector2i(-1, -1)
+
+
+func _aim_at(point: Vector2) -> Vector2:
+	return BoardView.point_to_aim(_board.get_global_transform_with_canvas().affine_inverse() * point)
+
+
+func _focus_at(point: Vector2) -> BattleUnit:
+	if _you_bar.get_global_rect().has_point(point):
+		return sim.commander
+	if covered.call(point):
+		return null
+	var token := _board.token_at(point)
+	var cell := _board.cell_at(point)
+	var focus: BattleUnit = null
+	for unit in sim.living(BattleSim.Team.PLAYER):
+		if (token != null and token.unit_id == unit.id) or (focus == null and unit.cell == cell):
+			focus = unit
+	return focus
+
+
+func _view_of(p_card: CardInstance) -> CardView:
+	for view in _views:
+		if is_instance_valid(view) and view.instance == p_card:
+			return view
+	return null

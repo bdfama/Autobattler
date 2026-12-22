@@ -15,4 +15,5 @@ script = ExtResource("3_bh3nj")
 id = &"poison_cloud"
 display_name = "Poison Cloud"
 element = 4
+aim_radius = 2.0
 effects = Array[ExtResource("1_yoflc")]([SubResource("Resource_p2jht")])

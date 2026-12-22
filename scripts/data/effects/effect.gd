@@ -27,6 +27,27 @@ func describe(_level: int) -> String:
 	return ""
 
 
+func targets_enemies() -> bool:
+	return target == Target.ENEMY or target == Target.RANDOM_ENEMY or target == Target.ALL_ENEMIES
+
+
+## Replaces target_suffix() on aimed cards.
+func circle_suffix() -> String:
+	match target:
+		Target.ENEMY:
+			return " to the enemy nearest the center"
+		Target.RANDOM_ENEMY:
+			return " to a random enemy in the circle"
+		Target.ALL_ENEMIES:
+			return " to enemies in the circle"
+		Target.ALL_ALLIES:
+			return " to heroes in the circle"
+		Target.WEAKEST_ALLY:
+			return " to the weakest hero in the circle"
+		_:
+			return ""
+
+
 func target_suffix() -> String:
 	match target:
 		Target.RANDOM_ENEMY:

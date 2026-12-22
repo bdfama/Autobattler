@@ -13,6 +13,8 @@ const CELL_SIZE := Vector2(120, 60)
 const ORIGIN := Vector2(730, 124)
 const SCREEN := Vector2(1280, 720)
 const ART_SCALE := 2.0
+## How far the bars of a unit may move up to stay clear of its neighbours'.
+const MAX_HUD_LIFT := 44.0
 ## Island per world: texture and the pixel of the floor's top corner in it, and the sky color.
 const WORLDS: Array[Dictionary] = [
 	{"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37), "sky": Color("1c3b40")},
@@ -42,6 +44,47 @@ static func cell_top(cell: Vector2i) -> Vector2:
 
 static func cell_center(cell: Vector2i) -> Vector2:
 	return cell_top(cell) + Vector2(0, CELL_SIZE.y / 2.0)
+
+
+## A spot on the floor in cell units (the center of cell (2,3) is (2,3)) for a board-local
+## point; also outside the floor. The exact inverse of aim_to_point().
+static func point_to_aim(point: Vector2) -> Vector2:
+	var u := (point.x - ORIGIN.x) / (CELL_SIZE.x / 2.0)
+	var v := (point.y - ORIGIN.y) / (CELL_SIZE.y / 2.0) - 1.0
+	return Vector2((v + u) / 2.0, (v - u) / 2.0)
+
+
+static func aim_to_point(aim: Vector2) -> Vector2:
+	return ORIGIN + Vector2((aim.x - aim.y) * CELL_SIZE.x, (aim.x + aim.y + 1.0) * CELL_SIZE.y) / 2.0
+
+
+## How far each HUD rectangle has to move up so they don't cover each other. Front units
+## come first in `rects` and keep their place.
+static func stack_huds(rects: Array[Rect2]) -> PackedFloat32Array:
+	var lifts := PackedFloat32Array()
+	var placed: Array[Rect2] = []
+	for rect in rects:
+		var lift := 0.0
+		var moved := rect
+		var blocked := true
+		while blocked and lift < MAX_HUD_LIFT:
+			blocked = false
+			for other in placed:
+				if other.intersects(moved):
+					lift = minf(rect.end.y - other.position.y + 1.0, MAX_HUD_LIFT)
+					moved = Rect2(rect.position - Vector2(0, lift), rect.size)
+					blocked = true
+		lifts.append(lift)
+		placed.append(moved)
+	return lifts
+
+
+## Something lying on the floor: above the island and cells, under every unit.
+func add_floor(node: Node) -> void:
+	add_child(node)
+	var first := _tokens()
+	if not first.is_empty():
+		move_child(node, (first[0] as Node).get_index())
 
 
 ## Board cell under a board-local point, or (-1, -1).
@@ -105,8 +148,22 @@ func _draw() -> void:
 		draw_texture_rect(_island, Rect2(_island_at, _island.get_size() * ART_SCALE), false)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_sort_tokens()
+	_spread_huds(delta)
+
+
+## Moves the bars of units that stand close together apart.
+func _spread_huds(delta: float) -> void:
+	var tokens := _tokens().filter(func(t: UnitToken) -> bool: return t.modulate.a > 0.5)
+	tokens.reverse() # Drawn last is in front.
+	var rects: Array[Rect2] = []
+	for token: UnitToken in tokens:
+		rects.append(token.hud_rect())
+	var lifts := stack_huds(rects)
+	for i in tokens.size():
+		var token: UnitToken = tokens[i]
+		token.hud_lift = lerpf(token.hud_lift, lifts[i], minf(delta * 12.0, 1.0))
 
 
 ## Units further down the screen are drawn (and clicked) in front, also while moving.

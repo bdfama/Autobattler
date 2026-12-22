@@ -13,6 +13,20 @@ const SPRITE_MAX := 64.0
 const MIN_BODY := 48.0
 const BAR_WIDTH := 48.0
 const UNIT_ART_DIR := "res://art/units/"
+## Status chips: small squares with the stacks, at most two rows of four.
+const CHIP_SIZE := Vector2(14, 13)
+const CHIPS_PER_ROW := 4
+const CHIP_ROWS := 2
+## Bottom of the lowest chip row, above the bars and marks.
+const CHIPS_BOTTOM := -30.0
+const STATUS_COLORS := {
+	BattleUnit.Status.BURN: Color("d9581f"), BattleUnit.Status.POISON: Color("5f8f22"),
+	BattleUnit.Status.REGEN: Color("1f9466"), BattleUnit.Status.STRENGTH: Color("b63a3a"),
+	BattleUnit.Status.WEAK: Color("776a8c"), BattleUnit.Status.THORNS: Color("8a6b3d"),
+	BattleUnit.Status.SILENCE: Color("4a5cc0"), BattleUnit.Status.DISARM: Color("68767c"),
+	BattleUnit.Status.STUN: Color("a87f0c"), BattleUnit.Status.ROOT: Color("3f6a2c"),
+	BattleUnit.Status.SHOCK: Color("1f85b0"),
+}
 
 static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 
@@ -27,7 +41,22 @@ var _curser: bool = false
 var _hud: Control
 var _body: Control
 var _hp_bar: ColorRect
-var _status: Label
+var _chips: Control
+var _statuses: Dictionary = {}
+var _base_tooltip: String = ""
+var _stem: ColorRect
+## How far the bars have moved up to stay clear of a neighbour (set by the board).
+var hud_lift: float = 0.0:
+	set(value):
+		if is_equal_approx(hud_lift, value):
+			return
+		hud_lift = value
+		if _hud != null:
+			_hud.position.y = -value
+			_stem.visible = value > 6.0
+			_stem.size.y = value
+var _aimed: bool = false
+var _aim_color: Color = Color.WHITE
 var _mana_bar: ColorRect
 var _mana_back: ColorRect
 var _anim: AnimatedSprite2D
@@ -57,6 +86,9 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_hud.z_index = 1
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud)
+	# Ties lifted bars to their unit.
+	_stem = _bar_rect(Color(1, 1, 1, 0.55), Rect2(-1, -3, 2, 0))
+	_stem.visible = false
 	_bar_rect(Color(0, 0, 0, 0.8), Rect2(-BAR_WIDTH / 2.0 - 1, -15, BAR_WIDTH + 2, 7))
 	_hp_bar = _bar_rect(Color("ff6b6b") if is_enemy else Color("7fd69c"), Rect2(-BAR_WIDTH / 2.0, -14, BAR_WIDTH, 5))
 	_mana_back = _bar_rect(Color(0, 0, 0, 0.8), Rect2(-BAR_WIDTH / 2.0 - 1, -8, BAR_WIDTH + 2, 5))
@@ -70,11 +102,9 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	for i in items:
 		var dot := _bar_rect(UiKit.GOLD, Rect2(-BAR_WIDTH / 2.0 + i * 8, -22, 5, 5))
 		dot.tooltip_text = ""
-	_status = _outlined("", 11, UiKit.SAND)
-	_status.size = Vector2(100, 14)
-	_status.position = Vector2(-50, -36)
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hud.add_child(_status)
+	_chips = Control.new()
+	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_chips)
 	_hud.position = Vector2(size.x / 2.0, 0)
 	return self
 
@@ -157,6 +187,10 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))
 	if _curser:
 		draw_arc(Vector2.ZERO, 38.0, 0.0, TAU, 32, UiKit.CURSE_COLOR.lightened(0.45), 5.0)
+	if _aimed:
+		draw_circle(Vector2.ZERO, 31.0, Color(_aim_color.lightened(0.3), 0.55))
+		draw_arc(Vector2.ZERO, 33.0, 0.0, TAU, 40, Color.BLACK, 8.0, true)
+		draw_arc(Vector2.ZERO, 33.0, 0.0, TAU, 40, Color(1, 1, 0.9), 4.5, true)
 
 
 ## Nature / Mech badge of a hero.
@@ -199,7 +233,7 @@ func set_animation(frames: SpriteFrames) -> void:
 	_anim.centered = false
 	_anim.scale = Vector2.ONE * factor
 	_anim.position = _place_body(_used_rect(first), factor)
-	_hud.position = Vector2(size.x / 2.0, 0)
+	_hud.position = Vector2(size.x / 2.0, -hud_lift)
 	add_child(_anim)
 	move_child(_anim, 0)
 	_anim.play(&"idle")
@@ -229,8 +263,75 @@ func set_mana(mana: int, max_mana: int, is_curse: bool = false) -> void:
 	_mana_bar.size.x = BAR_WIDTH * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
 
 
-func set_status_text(text: String) -> void:
-	_status.text = text.left(16)
+## BattleUnit.statuses as colored chips; their names go in the tooltip.
+func set_statuses(statuses: Dictionary) -> void:
+	if statuses == _statuses:
+		return
+	if _statuses.is_empty():
+		_base_tooltip = tooltip_text
+	_statuses = statuses.duplicate()
+	for child in _chips.get_children():
+		_chips.remove_child(child)
+		child.queue_free()
+	var names: PackedStringArray = []
+	for status in _statuses:
+		names.append("%s %d" % [BattleUnit.STATUS_NAMES[status], _statuses[status]])
+	tooltip_text = _base_tooltip if names.is_empty() else _base_tooltip + "\n" + ", ".join(names)
+	var shown := mini(_statuses.size(), CHIPS_PER_ROW * CHIP_ROWS)
+	var keys := _statuses.keys()
+	for i in shown:
+		var row := i / CHIPS_PER_ROW
+		var in_row := mini(shown - row * CHIPS_PER_ROW, CHIPS_PER_ROW)
+		var left := -(in_row * (CHIP_SIZE.x + 1) - 1) / 2.0
+		var back := ColorRect.new()
+		back.color = Color.BLACK
+		back.position = Vector2(left + (i % CHIPS_PER_ROW) * (CHIP_SIZE.x + 1), CHIPS_BOTTOM - CHIP_SIZE.y - row * (CHIP_SIZE.y + 1)).floor()
+		back.size = CHIP_SIZE
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_chips.add_child(back)
+		var face := ColorRect.new()
+		face.color = STATUS_COLORS.get(keys[i], Color.GRAY)
+		face.position = Vector2.ONE
+		face.size = CHIP_SIZE - Vector2(2, 2)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.add_child(face)
+		# More than fit: the last chip says so.
+		var more := i == shown - 1 and _statuses.size() > shown
+		var number := _outlined("+" if more else str(_statuses[keys[i]]), 10, UiKit.INK)
+		number.add_theme_constant_override("outline_size", 3)
+		number.size = Vector2(CHIP_SIZE.x, CHIP_SIZE.y)
+		number.position = Vector2(0, -1)
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		back.add_child(number)
+
+
+## The area of the bars, marks and chips in board coordinates, before any lift.
+func hud_rect() -> Rect2:
+	var left := -BAR_WIDTH / 2.0 - 1
+	var right := BAR_WIDTH / 2.0 + 1
+	var top := -15.0
+	for child: Control in _hud.get_children():
+		if child == _stem or child == _chips or not child.visible:
+			continue
+		left = minf(left, child.position.x)
+		right = maxf(right, child.position.x + child.size.x)
+		top = minf(top, maxf(child.position.y, -29.0))
+	if not _statuses.is_empty():
+		var rows := mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS)
+		top = CHIPS_BOTTOM - rows * (CHIP_SIZE.y + 1) + 1
+		left = minf(left, -30.0)
+		right = maxf(right, 30.0)
+	return Rect2(position + Vector2(size.x / 2.0 + left, top), Vector2(right - left, -3.0 - top))
+
+
+## Bright ring at the feet while a spell is aimed at this unit.
+func set_aimed(on: bool, color: Color = Color.WHITE) -> void:
+	if on == _aimed and color == _aim_color:
+		return
+	_aimed = on
+	_aim_color = color
+	queue_redraw()
 
 
 func pop_number(text: String, color: Color, font_size: int = 18) -> void:

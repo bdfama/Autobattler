@@ -15,6 +15,9 @@ const BOARD_HEIGHT := 10
 const PLAYER_FIRST_ROW := 5
 ## Ticks after a stun ends during which the unit cannot be stunned again.
 const STUN_IMMUNITY_TICKS := 20
+## `aim` of a spell that is not aimed, or that leaves the choice to best_aim().
+const NO_AIM := Vector2.INF
+const AIM_EPSILON := 0.001
 ## The opening: Rush classes and relics work now, Stall ones after it.
 const OPENING_SECONDS := 10
 
@@ -62,6 +65,10 @@ var _run_max_hp: int = 1
 var _lifesteal_pool: float = 0.0
 ## Target of the SELF effects of the spell being played.
 var _spell_focus: BattleUnit = null
+## Circle of the aimed card whose own effects are resolving; NO_AIM = no limit.
+var _aim: Vector2 = NO_AIM
+var _aim_radius: float = 0.0
+var _aim_enemies: bool = false
 ## True while a reaction resolves: amounts are scaled and nothing marks or reacts.
 var _reacting: bool = false
 ## Skills that set off marks: ignore the mark cooldown / react at full strength.
@@ -564,20 +571,31 @@ func run_to_end() -> String:
 
 
 ## Plays a spell card now. Returns false if the battle is over.
-func play_spell(card: CardInstance, focus: BattleUnit = null) -> bool:
+## `aim` is the center of an aimed card's circle in cell units; NO_AIM picks best_aim().
+func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_AIM) -> bool:
 	if finished:
 		return false
+	var radius := card.data.aim_radius if card.data.is_aimed() else 0.0
+	if not card.data.is_aimed():
+		aim = NO_AIM
+	elif aim == NO_AIM:
+		aim = best_aim(card)
 	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level,
-		"focus": focus.id if focus != null else ""})
+		"focus": focus.id if focus != null else "", "aim": aim})
 	_spell_focus = focus if focus != null and focus.is_alive() else null
-	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id)})
+	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
+		"aim": aim, "radius": radius})
 	_current_element = card.data.element
 	_magic = true
 	_caster = commander
+	_aim = aim
+	_aim_radius = radius
+	_aim_enemies = card.data.aims_at_enemies()
 	for _cast in 1 + card.perk_bonus(&"spell_echo"):
 		for effect in card.data.effects:
 			if effect != null:
 				effect.apply(self, commander, card.effect_level() - 1)
+	_aim = NO_AIM
 	for perk in card.perks:
 		for effect in perk.cast_effects:
 			if effect != null:
@@ -589,6 +607,56 @@ func play_spell(card: CardInstance, focus: BattleUnit = null) -> bool:
 	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
 	_check_end()
 	return true
+
+
+## Living units an aimed card would reach with its circle at `aim`.
+func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
+	var result: Array[BattleUnit] = []
+	if not card.data.is_aimed():
+		return result
+	var enemies := card.data.aims_at_enemies()
+	var side := living(Team.ENEMY if enemies else Team.PLAYER)
+	# A solo player is their own ally, wherever they aim.
+	if not enemies and side.is_empty():
+		if commander.is_alive():
+			result.append(commander)
+		return result
+	return _in_circle(side, aim, card.data.aim_radius)
+
+
+## The cell to aim at when nobody does: most units in the circle, then most missing HP (heals)
+## or closest to your side, then the best centered. Does not use the rng.
+func best_aim(card: CardInstance) -> Vector2:
+	var enemies := card.data.aims_at_enemies()
+	var side := living(Team.ENEMY if enemies else Team.PLAYER)
+	var heals := card.data.effects.any(func(e: Effect) -> bool: return e is HealEffect and not e.targets_enemies())
+	var best := Vector2(BOARD_WIDTH / 2, 2 if enemies else PLAYER_FIRST_ROW + 2)
+	var best_score: Array = []
+	for y in BOARD_HEIGHT:
+		for x in BOARD_WIDTH:
+			var spot := Vector2(x, y)
+			var hit := _in_circle(side, spot, card.data.aim_radius)
+			if hit.is_empty():
+				continue
+			var priority := 0
+			var spread := 0.0
+			for unit in hit:
+				priority += unit.max_hp - unit.hp if heals else unit.cell.y
+				spread += spot.distance_squared_to(Vector2(unit.cell))
+			# Compared in order, higher wins.
+			var score: Array = [hit.size(), priority, -spread, y, -absi(x - BOARD_WIDTH / 2), -x]
+			if best_score.is_empty() or score > best_score:
+				best = spot
+				best_score = score
+	return best
+
+
+func _in_circle(candidates: Array[BattleUnit], center: Vector2, radius: float) -> Array[BattleUnit]:
+	var result: Array[BattleUnit] = []
+	for unit in candidates:
+		if Vector2(unit.cell).distance_to(center) <= radius + AIM_EPSILON:
+			result.append(unit)
+	return result
 
 
 ## A curse card was drawn: its effects hit your side. Source is the player.
@@ -1205,11 +1273,12 @@ func _relic_hook(hook: Callable) -> void:
 func apply_relic_effects(effects: Array[Effect], source: BattleUnit, element: CardData.Element, focus: BattleUnit = null) -> bool:
 	if finished:
 		return false
-	var previous := [_current_element, _magic, _caster, _spell_focus, _reacting]
+	var previous := [_current_element, _magic, _caster, _spell_focus, _reacting, _aim]
 	_current_element = element
 	_magic = true
 	_caster = source
 	_spell_focus = null
+	_aim = NO_AIM
 	_reacting = false
 	for effect in effects:
 		if effect != null:
@@ -1219,6 +1288,7 @@ func apply_relic_effects(effects: Array[Effect], source: BattleUnit, element: Ca
 	_caster = previous[2]
 	_spell_focus = previous[3]
 	_reacting = previous[4]
+	_aim = previous[5]
 	return true
 
 
@@ -1271,13 +1341,21 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 	var foe_team := Team.ENEMY if source.team == Team.PLAYER else Team.PLAYER
 	var foes := living(foe_team)
 	var allies := living(source.team)
+	# A solo player is their own ally. Decided before the circle: an empty circle stays empty.
+	var solo := allies.is_empty() and source.team == Team.PLAYER
+	# An aimed card only reaches its circle on the side it aims at.
+	var aimed := source.is_commander and _aim != NO_AIM
+	if aimed and _aim_enemies:
+		foes = _in_circle(foes, _aim, _aim_radius)
+	elif aimed:
+		allies = _in_circle(allies, _aim, _aim_radius)
 	var result: Array[BattleUnit] = []
 	match target:
 		Effect.Target.ENEMY:
 			if focus != null and focus.is_alive():
 				result.append(focus)
 			elif not foes.is_empty() and not _reacting:
-				result.append(_closest_to_source(source, foes))
+				result.append(_closest_to_aim(foes) if aimed and _aim_enemies else _closest_to_source(source, foes))
 		Effect.Target.RANDOM_ENEMY:
 			if not foes.is_empty():
 				result.append(foes[rng.randi_range(0, foes.size() - 1)])
@@ -1298,14 +1376,21 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 					weakest = unit
 			if weakest != null:
 				result.append(weakest)
-	# A solo player is their own ally.
-	if allies.is_empty() and source.team == Team.PLAYER and commander.is_alive() \
+	if solo and commander.is_alive() \
 			and (target == Effect.Target.ALL_ALLIES or target == Effect.Target.WEAKEST_ALLY):
 		result.append(commander)
 	# Enemies with no heroes in front of them target the player.
 	if result.is_empty() and source.team == Team.ENEMY and target != Effect.Target.SELF and target != Effect.Target.ALL_ALLIES and target != Effect.Target.WEAKEST_ALLY:
 		result.append(commander)
 	return result
+
+
+func _closest_to_aim(candidates: Array[BattleUnit]) -> BattleUnit:
+	var best := candidates[0]
+	for unit in candidates:
+		if Vector2(unit.cell).distance_squared_to(_aim) < Vector2(best.cell).distance_squared_to(_aim):
+			best = unit
+	return best
 
 
 ## Spells hit the enemy closest to your side; units hit the closest enemy to themselves.
@@ -1430,11 +1515,12 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	var shape := _effect_shape(combo.effects)
 	_emit("reaction", {"unit": source.id, "target": target.id, "name": combo.display_name, "fx": _combo_fx(combo),
 		"aoe": shape["aoe"], "allies": shape["allies"]})
-	var previous := [_current_element, _magic, _caster, _spell_focus]
+	var previous := [_current_element, _magic, _caster, _spell_focus, _aim]
 	_current_element = combo.element_a
 	_magic = true
 	_caster = source
 	_spell_focus = null
+	_aim = NO_AIM
 	_reacting = true
 	_reaction_name = combo.display_name
 	_reaction_factor = relic_rules.reaction_factor(source, combo) if relic_rules != null else 1.0
@@ -1449,6 +1535,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_magic = previous[1]
 	_caster = previous[2]
 	_spell_focus = previous[3]
+	_aim = previous[4]
 	if relic_rules != null:
 		relic_rules.on_reaction(self, source, target, combo, old_mark)
 

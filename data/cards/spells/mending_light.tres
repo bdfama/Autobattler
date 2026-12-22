@@ -23,4 +23,5 @@ id = &"mending_light"
 display_name = "Mending Light"
 element = 1
 rarity = 1
+aim_radius = 1.2
 effects = Array[ExtResource("1_rnxte")]([SubResource("Resource_tqhr1"), SubResource("Resource_rxc0s")])

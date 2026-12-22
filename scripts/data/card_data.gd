@@ -35,6 +35,8 @@ enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
 @export var effects: Array[Effect] = []
 ## Uses per run. After the last use the card leaves the deck. 0 = unlimited.
 @export_range(0, 20) var max_uses: int = 3
+## Radius in board cells of the circle the spell is aimed at. 0 = not aimed.
+@export var aim_radius: float = 0.0
 
 @export_group("Skill")
 ## Mana the hero needs to cast this skill (if the hero has no ability of its own).
@@ -105,10 +107,19 @@ func is_passive() -> bool:
 	return kind == Kind.SKILL and effects.is_empty()
 
 
+func is_aimed() -> bool:
+	return is_castable() and aim_radius > 0.0
+
+
+## Aimed cards: the circle is for enemies if any effect targets them, else for allies.
+func aims_at_enemies() -> bool:
+	return effects.any(func(e: Effect) -> bool: return e != null and e.targets_enemies())
+
+
 ## Castable cards with a SELF effect: played on a chosen unit (BattleSim.play_spell focus).
 ## Draw and energy effects have no target and don't count.
 func needs_target() -> bool:
-	return is_castable() and effects.any(func(e: Effect) -> bool:
+	return is_castable() and not is_aimed() and effects.any(func(e: Effect) -> bool:
 		return e != null and e.target == Effect.Target.SELF and not (e is DrawCardsEffect or e is GainEnergyEffect))
 
 
@@ -132,13 +143,26 @@ func build_description(level: int = 1) -> String:
 			var parts: PackedStringArray = []
 			for effect in effects:
 				if effect != null:
-					parts.append(effect.describe(level - 1))
+					parts.append(_effect_text(effect, level))
 			var text := ". ".join(parts) + ("." if parts.size() > 0 else "")
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
 				return "Full mana: " + text
 			return text
+
+
+## Effects on the aimed side only reach the circle, and say so.
+func _effect_text(effect: Effect, level: int) -> String:
+	var text := effect.describe(level - 1)
+	var circle := effect.circle_suffix()
+	if not is_aimed() or circle == "" or effect.targets_enemies() != aims_at_enemies():
+		return text
+	var suffix := effect.target_suffix()
+	if suffix != "":
+		return text.replace(suffix, circle)
+	# Effects on one enemy have no suffix of their own.
+	return text + circle if effect is DamageEffect or effect is ApplyStatusEffect else text
 
 
 func _item_description(level: int) -> String:
