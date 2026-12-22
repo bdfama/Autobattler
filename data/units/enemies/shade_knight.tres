@@ -6,6 +6,7 @@
 [ext_resource type="Resource" path="res://data/cards/curses/dread.tres" id="3_bjmal"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_sk4rx"]
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="4_31h12"]
+[ext_resource type="Texture2D" path="res://art/units/shade_knight/south.png" id="9_art"]
 
 [sub_resource type="Resource" id="Resource_31h12"]
 script = ExtResource("2_sk4rx")
@@ -28,6 +29,7 @@ script = ExtResource("3_sk4rx")
 id = &"shade_knight"
 display_name = "Shade Knight"
 element = 4
+art = ExtResource("9_art")
 max_hp = 260
 attack = 10
 attack_interval = 1.2
