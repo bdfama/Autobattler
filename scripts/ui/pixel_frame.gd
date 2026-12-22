@@ -47,6 +47,20 @@ static func create(p_fill: Color, border: Color, p_weight: int = 2, p_diamonds: 
 	return frame
 
 
+## Swaps the light and dark sides, for something pressed into a panel (an empty slot).
+func sunken() -> PixelFrame:
+	var top := light
+	light = dark
+	dark = top
+	return self
+
+
+## Keeps `gap` clear pixels between the border and what is inside.
+func roomy(gap: float = 10.0) -> PixelFrame:
+	set_content_margin_all(thickness() + gap)
+	return self
+
+
 ## Width of the whole border in screen pixels.
 func thickness() -> float:
 	var outline := 1 if weight == 1 else 2

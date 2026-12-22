@@ -14,6 +14,7 @@ var _root: Control
 
 
 func _ready() -> void:
+	ScreenBackdrop.add_to(self)
 	_offers = RunState.random_cards(5)
 	for card in _offers:
 		_origins.append(RunState.offered_origin(card))
@@ -29,7 +30,8 @@ func _build() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	UiKit.run_header(_root)
-	var column := UiKit.centered_column(_root, 12)
+	var column := UiKit.centered_column(_root, 8)
+	UiKit.below_header(column)
 	column.add_child(UiKit.title("Shop"))
 	if _message != "":
 		var msg := UiKit.label(_message, 16, Color("7fd69c"))
@@ -38,7 +40,7 @@ func _build() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
-	column.add_child(row)
+	UiKit.group(column).add_child(row)
 	for i in _offers.size():
 		var card := _offers[i]
 		var slot := VBoxContainer.new()
@@ -57,35 +59,35 @@ func _build() -> void:
 		var text := "Sold" if _sold.has(i) else ("Max level" if not RunState.can_acquire(card) else "Buy %dg%s" % [price, "" if level == 1 else " → Lv%d" % level])
 		var buy := UiKit.button(text, _buy.bind(i), 192)
 		buy.disabled = not can_buy
+		buy.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END # In one row.
 		slot.add_child(buy)
 		row.add_child(slot)
-	var services := HBoxContainer.new()
-	services.alignment = BoxContainer.ALIGNMENT_CENTER
-	services.add_theme_constant_override("separation", 14)
-	column.add_child(services)
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom.add_theme_constant_override("separation", 24)
+	column.add_child(bottom)
 	if _relic != null:
 		var relic_button := UiKit.relic_card(_relic, _buy_relic, "  Sold" if _relic_sold else "  %dg" % RunState.rules.relic_price, 400)
-		relic_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		relic_button.disabled = _relic_sold or RunState.gold < RunState.rules.relic_price
-		column.add_child(relic_button)
-		column.move_child(relic_button, services.get_index())
-	var remove := UiKit.button("Remove one (%dg)" % RunState.rules.remove_price, _remove, 200)
+		UiKit.group(bottom).add_child(relic_button)
+	var services := GridContainer.new()
+	services.columns = 2
+	services.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	services.add_theme_constant_override("h_separation", 12)
+	services.add_theme_constant_override("v_separation", 8)
+	bottom.add_child(services)
+	var remove := UiKit.button("Remove one (%dg)" % RunState.rules.remove_price, _remove, 260)
 	remove.disabled = _removed_here or RunState.gold < RunState.rules.remove_price or RunState.deck.size() <= 1
 	services.add_child(remove)
-	var upgrade := UiKit.button("Upgrade a spell (%dg)" % RunState.rules.upgrade_spell_price, _upgrade, 240)
+	var upgrade := UiKit.button("Upgrade a spell (%dg)" % RunState.rules.upgrade_spell_price, _upgrade, 260)
 	upgrade.disabled = _upgraded_here or RunState.gold < RunState.rules.upgrade_spell_price or RunState.upgradable_spells().is_empty()
 	services.add_child(upgrade)
-	services.add_child(UiKit.button("Leave", func() -> void: EventBus.go_to("map")))
-	if not RunState.afflictions.is_empty():
-		var cleanse_row := HBoxContainer.new()
-		cleanse_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		cleanse_row.add_theme_constant_override("separation", 14)
-		column.add_child(cleanse_row)
-		for affliction in RunState.afflictions:
-			var cleanse := UiKit.button("Cleanse %s (%dg)" % [affliction.display_name, RunState.rules.cleanse_price], _cleanse.bind(affliction), 260)
-			cleanse.tooltip_text = affliction.build_description()
-			cleanse.disabled = RunState.gold < RunState.rules.cleanse_price
-			cleanse_row.add_child(cleanse)
+	for affliction in RunState.afflictions:
+		var cleanse := UiKit.button("Cleanse %s (%dg)" % [affliction.display_name, RunState.rules.cleanse_price], _cleanse.bind(affliction), 260)
+		cleanse.tooltip_text = affliction.build_description()
+		cleanse.disabled = RunState.gold < RunState.rules.cleanse_price
+		services.add_child(cleanse)
+	services.add_child(UiKit.primary_button("Leave", func() -> void: EventBus.go_to("map"), 260))
 
 
 func _buy(index: int) -> void:

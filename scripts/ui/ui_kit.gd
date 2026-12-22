@@ -215,7 +215,7 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 	b.add_theme_stylebox_override("hover", panel_style(RELIC_COLOR.darkened(0.45), rarity, 4))
 	b.add_theme_stylebox_override("disabled", panel_style(RELIC_COLOR.darkened(0.8), rarity.darkened(0.45), 2))
 	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
@@ -231,17 +231,17 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 		texts.add_child(label("%d slots" % RunState.relic_size(relic), 13, MUTED))
 	var text := label(relic.build_description(), 13)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(width - 96, 0)
+	text.custom_minimum_size = Vector2(width - 108, 0)
 	texts.add_child(text)
 	var bag_note := BagNote.new()
 	bag_note.relic = relic
 	bag_note.text = "No free slot: goes to your relic bag."
 	bag_note.add_theme_color_override("font_color", GOLD)
 	bag_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bag_note.custom_minimum_size = Vector2(width - 96, 0)
+	bag_note.custom_minimum_size = Vector2(width - 108, 0)
 	texts.add_child(bag_note)
 	# Buttons don't grow with their children, so follow the text's height.
-	var fit := func() -> void: b.custom_minimum_size.y = maxf(row.get_combined_minimum_size().y + 20, 88)
+	var fit := func() -> void: b.custom_minimum_size.y = maxf(row.get_combined_minimum_size().y + 32, 96)
 	row.minimum_size_changed.connect(fit)
 	fit.call()
 	return b
@@ -308,6 +308,33 @@ static func centered_column(parent: Control, separation: int = 16) -> VBoxContai
 	column.add_theme_constant_override("separation", separation)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(column)
+	return column
+
+
+## The centered big panel that holds a screen's content; returns the panel's column.
+static func screen_panel(parent: Control, separation: int = 16, under_header: bool = false) -> VBoxContainer:
+	var outer := centered_column(parent)
+	if under_header:
+		below_header(outer)
+	return group(outer, separation, 28)
+
+
+## Keeps a centered_column clear of the run header.
+static func below_header(column: VBoxContainer) -> void:
+	(column.get_parent() as Control).offset_top = HEADER_HEIGHT + 4
+
+
+## A big panel that groups things which belong together; returns its column.
+static func group(parent: Control, separation: int = 8, margin: int = 16) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	var style := big_panel_style(Color(PANEL, 0.96))
+	style.set_content_margin_all(margin)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", separation)
+	panel.add_child(column)
 	return column
 
 

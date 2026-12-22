@@ -15,9 +15,9 @@ var slots: Array[PieceIcon] = []
 func _init() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
-	var style := UiKit.panel_style()
-	style.content_margin_top = 8 # Six stat rows have to fit the fixed height.
-	style.content_margin_bottom = 8
+	var style := UiKit.panel_style().roomy()
+	style.content_margin_top = 12 # Six stat rows have to fit the fixed height.
+	style.content_margin_bottom = 12
 	add_theme_stylebox_override("panel", style)
 
 
@@ -33,7 +33,7 @@ func show_empty() -> void:
 func show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary = {}) -> void:
 	_clear()
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 10)
 	add_child(row)
 	row.add_child(_identity(hero))
 	row.add_child(_you_abilities(hero, unit, bonus) if hero.is_you else _abilities(hero, unit))
@@ -113,7 +113,7 @@ func _passive_lines(holder: CardInstance) -> PackedStringArray:
 
 func _text_box(parts: PackedStringArray) -> Control:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(178, 0)
+	scroll.custom_minimum_size = Vector2(160, 0)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var text := UiKit.label("\n".join(parts), 13, UiKit.INK)

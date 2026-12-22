@@ -20,8 +20,10 @@ signal tab_changed(tab: Tab)
 
 enum Tab { HEROES, GEAR, HAND }
 
-const SIZE := Vector2(760, 376)
-const AREA := Vector2(375, 176)
+const SIZE := Vector2(1200, 500) ## On the map; docked it fills the screen.
+const BENCH_AREA := Vector2(640, 220) ## Eight pieces on a row.
+const BAG_AREA := Vector2(548, 220)
+const MAP_HERO_PANEL := Vector2(1200, 268)
 const SCREEN := Vector2(1280, 720)
 const DOCK := Rect2(700, 575, 568, 141)
 const TAB_HEIGHT := 28.0
@@ -53,21 +55,24 @@ func _ready() -> void:
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bench = PieceArea.new().setup("Bench: place heroes (number = energy)" if placing else "Heroes",
-		8 if docked else 5, _area_size(), UiKit.TRIM)
+		8, _area_size(BENCH_AREA), UiKit.TRIM, not docked)
 	_bench.clicked.connect(_on_bench_clicked)
 	_bench.can_drop_check = func(data: Dictionary) -> bool: return placing and data.has("hero_cell")
 	_bench.dropped.connect(func(data: Dictionary) -> void: bench_requested.emit(RunState.board[data["hero_cell"]]))
 	add_child(_bench)
 	_bag = PieceArea.new().setup("Skills (locked once a fight starts)",
-		8 if docked else 5, _area_size(), UiKit.TRIM)
-	_bag.position = Vector2(SIZE.x - AREA.x, 0)
+		8 if docked else 7, _area_size(BAG_AREA), UiKit.TRIM, not docked)
+	_bag.position = Vector2(SIZE.x - BAG_AREA.x, 0)
 	_bag.clicked.connect(_on_bag_clicked)
 	_bag.can_drop_check = func(data: Dictionary) -> bool:
 		return data.has("card") and RunState.holder_of(data["card"]) != null
 	_bag.dropped.connect(func(data: Dictionary) -> void: _unequip(data["card"]))
 	add_child(_bag)
 	hero_panel = HeroPanel.new()
-	hero_panel.position = Vector2(0, SIZE.y - HeroPanel.SIZE.y)
+	if not docked:
+		hero_panel.custom_minimum_size = MAP_HERO_PANEL
+		hero_panel.size = MAP_HERO_PANEL
+		hero_panel.position = Vector2(0, SIZE.y - MAP_HERO_PANEL.y)
 	add_child(hero_panel)
 	hero_panel.skills_requested.connect(func(hero: CardInstance) -> void:
 		var popup := SkillPicker.open(popup_host if popup_host != null else self, hero, _read_only)
@@ -79,8 +84,8 @@ func _ready() -> void:
 	refresh()
 
 
-func _area_size() -> Vector2:
-	return Vector2(DOCK.size.x, DOCK.size.y - TAB_HEIGHT) if docked else AREA
+func _area_size(on_map: Vector2) -> Vector2:
+	return Vector2(DOCK.size.x, DOCK.size.y - TAB_HEIGHT) if docked else on_map
 
 
 func _build_dock() -> void:

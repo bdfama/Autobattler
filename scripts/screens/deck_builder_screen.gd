@@ -15,6 +15,7 @@ var _filter: String = "All"
 
 
 func _ready() -> void:
+	ScreenBackdrop.add_to(self)
 	_select_class(CardDB.get_class_data(StringName(SaveManager.last_class)))
 
 
@@ -210,7 +211,7 @@ func _confirm_leave() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(label)
 	if error == "":
-		column.add_child(UiKit.button("Save and leave", _save, 320))
+		column.add_child(UiKit.primary_button("Save and leave", _save, 320))
 	column.add_child(UiKit.button("Keep editing", overlay.queue_free, 320))
 	column.add_child(UiKit.button("Leave without saving", func() -> void: EventBus.go_to("main_menu"), 320))
 

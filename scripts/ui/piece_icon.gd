@@ -68,22 +68,19 @@ static func make_picture(data: CardData, side: float) -> Panel:
 	panel.custom_minimum_size = panel.size
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var art: Texture2D = null
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(int(side / 8.0))
+	var style: StyleBox
 	if data == null:
-		style.bg_color = Color(0, 0, 0, 0.35)
-		style.border_color = Color(UiKit.MUTED, 0.5)
-		style.set_border_width_all(2)
+		style = PixelFrame.create(UiKit.INSET, UiKit.TRIM, 1).sunken()
 	else:
 		art = picture_texture(data)
 		var color := UiKit.element_color(data.element)
 		if data.kind == CardData.Kind.HERO:
-			style.set_corner_radius_all(int(side / 2.0))
-			style.bg_color = Color(color, 0.25) if art != null else color.darkened(0.25)
+			var disc := StyleBoxFlat.new()
+			disc.set_corner_radius_all(int(side / 2.0))
+			disc.bg_color = Color(color, 0.25) if art != null else color.darkened(0.25)
+			style = disc
 		else:
-			style.bg_color = color.darkened(0.5)
-			style.border_color = UiKit.kind_color(data.kind)
-			style.set_border_width_all(maxi(int(side / 24.0), 1))
+			style = PixelFrame.create(color.darkened(0.5), UiKit.kind_color(data.kind), 1 if side < 64 else 2)
 	panel.add_theme_stylebox_override("panel", style)
 	if art != null:
 		var tex := TextureRect.new()

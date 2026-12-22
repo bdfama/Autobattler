@@ -65,7 +65,7 @@ func _option_button(perk: PerkData, index: int) -> Button:
 	button.add_theme_stylebox_override("pressed", UiKit.panel_style(UiKit.DEEP_TEAL, UiKit.SAND, 4))
 	button.pressed.connect(_pick.bind(index))
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 	box.add_theme_constant_override("separation", 10)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
@@ -76,7 +76,7 @@ func _option_button(perk: PerkData, index: int) -> Button:
 	var text := UiKit.label(perk.build_description(), 16, UiKit.INK)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.custom_minimum_size = Vector2(196, 0)
+	text.custom_minimum_size = Vector2(180, 0)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(text)
 	return button

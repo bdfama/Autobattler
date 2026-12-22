@@ -46,7 +46,7 @@ func _on_notes_synced(ok: bool) -> void:
 
 func _build() -> void:
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97)))
+	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL).roomy())
 	_panel.anchor_left = 1.0
 	_panel.anchor_right = 1.0
 	_panel.anchor_bottom = 1.0
@@ -77,7 +77,7 @@ func _build() -> void:
 	_line_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_line_edit.text_submitted.connect(func(_text: String) -> void: _send())
 	row.add_child(_line_edit)
-	row.add_child(UiKit.button("Send", _send, 80))
+	row.add_child(UiKit.primary_button("Send", _send, 80))
 
 
 func _input(event: InputEvent) -> void:

@@ -14,7 +14,10 @@ var slots: Array[PieceIcon] = []
 func _init() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
-	add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.BLUE, 0.96)))
+	var style := UiKit.panel_style(Color(UiKit.BLUE, 0.96))
+	style.content_margin_left = 16 # Text stays clear of the frame; the height is fixed.
+	style.content_margin_right = 16
+	add_theme_stylebox_override("panel", style)
 
 
 func show_empty() -> void:
