@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_yb8pq"]
 [ext_resource type="Resource" path="res://data/cards/curses/dread.tres" id="5_afv4d"]
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="6_yoqov"]
+[ext_resource type="Texture2D" path="res://art/units/void_lich/south.png" id="9_art"]
 
 [sub_resource type="Resource" id="Resource_afv4d"]
 script = ExtResource("2_yb8pq")
@@ -43,6 +44,7 @@ script = ExtResource("3_yb8pq")
 id = &"void_lich"
 display_name = "Void Lich"
 element = 4
+art = ExtResource("9_art")
 unit_class = 3
 preferred_zone = 2
 max_hp = 420

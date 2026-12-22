@@ -874,10 +874,11 @@ func _test_unit_sprite() -> void:
 	token.free()
 
 
-## Enemies with art have every direction, sheets of the right shape and face the heroes.
+## Every enemy has art with all directions, sheets of the right shape and face the heroes.
 func _test_enemy_art() -> void:
-	for id: String in ["goblin", "skeleton", "fire_imp", "bog_witch"]:
-		var unit: UnitData = load("res://data/units/enemies/%s.tres" % id)
+	for file in ResourceLoader.list_directory("res://data/units/enemies"):
+		var id := file.get_basename()
+		var unit: UnitData = load("res://data/units/enemies/" + file)
 		check(UnitSprite.has_directions(unit.art), "%s has direction pictures" % id)
 		if unit.art == null:
 			continue

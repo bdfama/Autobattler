@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_dqamf"]
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="2_wmed7"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_dqamf"]
+[ext_resource type="Texture2D" path="res://art/units/elder_treant/south.png" id="9_art"]
 
 [sub_resource type="Resource" id="Resource_tlkkf"]
 script = ExtResource("2_dqamf")
@@ -22,6 +23,7 @@ script = ExtResource("3_dqamf")
 id = &"elder_treant"
 display_name = "Elder Treant"
 element = 2
+art = ExtResource("9_art")
 unit_class = 1
 max_hp = 460
 attack = 9
