@@ -30,7 +30,8 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 	custom_minimum_size = SIZE
 	size = SIZE
 	var you := piece != null and piece.is_you
-	_picture = make_you_picture(PICTURE) if you else make_picture(piece.data if piece != null else null, PICTURE, is_hybrid(piece))
+	_picture = make_you_picture(PICTURE) if you else make_picture(piece.data if piece != null else null, PICTURE, is_hybrid(piece),
+		piece.level if piece != null else 1)
 	_picture.position = Vector2((SIZE.x - PICTURE) / 2.0, 2)
 	add_child(_picture)
 	if piece != null and not you:
@@ -62,7 +63,7 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 
 ## The picture of a hero, item or skill on a disc in its element color (heroes with a
 ## sprite stand on their own). null = an empty slot.
-static func make_picture(data: CardData, side: float, hybrid: bool = false) -> Panel:
+static func make_picture(data: CardData, side: float, hybrid: bool = false, level: int = 1) -> Panel:
 	var panel := Panel.new()
 	panel.size = Vector2(side, side)
 	panel.custom_minimum_size = panel.size
@@ -73,8 +74,8 @@ static func make_picture(data: CardData, side: float, hybrid: bool = false) -> P
 		style = PixelFrame.create(UiKit.INSET, UiKit.TRIM, 1).sunken()
 	else:
 		art = picture_texture(data)
-		if hybrid:
-			art = UnitSprite.hybrid_art(art)
+		if data.kind == CardData.Kind.HERO:
+			art = UnitSprite.look_art(art, level, hybrid)
 		var color := UiKit.element_color(data.element)
 		if data.kind == CardData.Kind.HERO:
 			var disc := StyleBoxFlat.new()
@@ -100,6 +101,55 @@ static func make_picture(data: CardData, side: float, hybrid: bool = false) -> P
 		initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		initials.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(initials)
+	return panel
+
+
+## The portrait of a hero in a rounded square with the element color; without portrait.png the
+## usual picture of side `plain`. `corner` > 0 puts the sprite of the look over a corner.
+static func make_hero_picture(data: CardData, side: float, plain: float, hybrid: bool, level: int,
+		corner: float = 0.0) -> Panel:
+	var portrait: Texture2D = null
+	if data.kind == CardData.Kind.HERO and data.unit != null:
+		portrait = UnitSprite.portrait_of(data.unit.art)
+	if portrait == null:
+		return make_picture(data, plain, hybrid, level)
+	var color := UiKit.element_color(data.element)
+	var panel := Panel.new()
+	panel.name = "Portrait"
+	panel.size = Vector2(side, side)
+	panel.custom_minimum_size = panel.size
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var back := StyleBoxFlat.new()
+	back.set_corner_radius_all(int(side / 8.0))
+	back.bg_color = color.darkened(0.65)
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var face := Panel.new() # Cuts the portrait to the rounded corners.
+	face.add_theme_stylebox_override("panel", back)
+	face.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(face)
+	var tex := TextureRect.new()
+	tex.texture = portrait
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(tex)
+	var border := Panel.new() # Its own node, so it lies over the portrait.
+	var line := back.duplicate() as StyleBoxFlat
+	line.draw_center = false
+	line.border_color = color
+	line.set_border_width_all(maxi(int(side / 32.0), 2))
+	border.add_theme_stylebox_override("panel", line)
+	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(border)
+	if corner > 0.0:
+		var sprite := make_picture(data, corner, hybrid, level)
+		sprite.position = Vector2(side - corner, side - corner)
+		panel.add_child(sprite)
 	return panel
 
 
@@ -231,7 +281,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not draggable or piece == null or piece.is_you:
 		return null
 	var preview := Control.new()
-	var picture := make_picture(piece.data, PICTURE, is_hybrid(piece))
+	var picture := make_picture(piece.data, PICTURE, is_hybrid(piece), piece.level)
 	picture.position = -picture.size / 2.0
 	preview.add_child(picture)
 	set_drag_preview(preview)

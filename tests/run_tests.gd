@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_test_aim_geometry()
 	_test_damage_bar()
 	_test_unit_sprite()
+	_test_unit_looks()
 	_test_enemy_art()
 	_test_boss_size()
 	_test_ui_style()
@@ -846,9 +847,9 @@ func _test_unit_sprite() -> void:
 	var dir := "res://tests/fixtures/unit_art/"
 	var art: Texture2D = load(dir + "south.png")
 	var merged: Texture2D = load(dir + "hybrid/south.png")
-	check(UnitSprite.hybrid_art(art) == merged, "hybrid picture of a unit that has one")
+	check(UnitSprite.look_art(art, 1, true) == merged, "hybrid picture of a unit that has one")
 	var plain: Texture2D = load("res://art/fx/slime_idle_sheet.png")
-	check(UnitSprite.hybrid_art(plain) == plain and UnitSprite.hybrid_art(null) == null, "hybrid picture falls back")
+	check(UnitSprite.look_art(plain, 4, true) == plain and UnitSprite.look_art(null, 4, true) == null, "hybrid picture falls back")
 
 	# Loaded at run time: UnitToken uses UiKit, which needs the autoloads.
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
@@ -888,6 +889,28 @@ func _test_unit_sprite() -> void:
 	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a hybrid hero shows the hybrid art")
 	check(not sprite.has_sheet(&"cast"), "no sheet of the normal look on a hybrid")
 	token.free()
+
+
+## Only level2/ exists next to hybrid/ in the fixtures.
+func _test_unit_looks() -> void:
+	var dir := "res://tests/fixtures/unit_art/"
+	var art: Texture2D = load(dir + "south.png")
+	var second: Texture2D = load(dir + "level2/south.png")
+	for level in range(1, 5):
+		check(UnitSprite.look_art(art, level, false) == (art if level == 1 else second), "look at level %d" % level)
+		check(UnitSprite.look_art(art, level, true) == load(dir + "hybrid/south.png"), "hybrid wins at level %d" % level)
+	var token: Control = load("res://scripts/ui/unit_token.gd").new()
+	token.setup("Fixture", CardData.Element.NATURE, art, 3, false)
+	var sprite: UnitSprite = token.get_child(0)
+	check(sprite.default_picture() == load(dir + "level2/north-east.png"), "the token shows the level look")
+	check(not sprite.has_sheet(&"attack") and not sprite.has_sheet(&"walk"), "no sheets of another look")
+	token.set_origin(CardInstance.Origin.HYBRID)
+	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a merged level 3 hero looks hybrid")
+	token.free()
+	var bare: Texture2D = load("res://art/fx/slime_idle_sheet.png")
+	check(UnitSprite.look_art(bare, 4, false) == bare, "no folders, no other look")
+	check(UnitSprite.portrait_of(art) == load(dir + "portrait.png"), "portrait next to the art")
+	check(UnitSprite.portrait_of(bare) == null and UnitSprite.portrait_of(null) == null, "no portrait")
 
 
 ## Column and row of the sheet cell on screen.
