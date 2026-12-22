@@ -85,5 +85,17 @@ Batch B, Mech heroes.
 Events for these: `fusion` / `fusion_end` / `zone` / `zone_end` as above, plus `fusion_step` {unit, id, step: String, targets: [ids], cells: [Vector2i]} for
 every later visible moment (a shot of a turret, a shard burst, a beam moving, a landing).
 
+## The 20 heroes that stay (Davy, 2026-12-22 23:18)
+Raincaller, Tidebloom, Cryo-Frame, Stormpiercer, Mosswarden, Briarwyn, Bloom Engine, Titan Relay, Emberroot, Wildspark, Pyroclast, Hellcoil,
+Nightivy, Gloomorchid, Nullwing, Gravemind Unit, Solpetal, Lumenleaf, Aegis-01, Voltstrider. The other 20 are shelved: off, nothing deleted,
+maybe locked characters later. Their finished fusion rules stay; batch B only gets the 7 Mech heroes of this list now.
+Stormpiercer, Voltstrider and Wildspark may move to a new Lightning element: always read the element from the unit, never write it in a rule or effect.
+
+`fusion_step` names of batch B: voltstrider `blink` (one per target, cells [from, to]) and `home`; gravemind_unit `takeover` (target) and `release`
+(target), or `stun` for a boss; bloom_engine `overheal` (target; at most 1 per second per hero); cryo_frame `thaw` (targets); stormpiercer `pull`
+(targets, cells [point]); hellcoil `cooldown` (at the end) and `refuel` (after a kill); titan_relay `launch` and `land` (targets, cells [crater]).
+A unit that changes place uses the existing move event of the sim, so tokens follow by themselves.
+
 ## To do
-Rules A, rules B, effects for both, a balance round with all 40 (start: mage 54%, warrior 41% with the first 9), then remove this file.
+Rules of the 7, shelving, effects for the 11 (these 7, Tidebloom, Nightivy, Gloomorchid, Lumenleaf), a balance round with the 20 heroes, then
+rewrite this file for what is left: the 20 shelved heroes.
