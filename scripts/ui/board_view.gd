@@ -48,6 +48,10 @@ var _island: Texture2D
 var _island_at: Vector2
 
 
+static func tile_tooltip(tile: BuffTileData) -> String:
+	return "%s\n%s" % [tile.display_name, tile.describe()]
+
+
 ## Picture and sky of a layout. Art that is missing falls back to the first island.
 static func island_of(p_layout: BoardLayout) -> Dictionary:
 	var island: Dictionary = ISLANDS.get(p_layout.island, ISLANDS[&"verdant"])
@@ -134,6 +138,10 @@ func _ready() -> void:
 				var spot: BoardLayout.Spot = layout.spots[cell.cell]
 				cell.spot = spot
 				cell.tooltip_text = "%s\n%s" % [BoardLayout.spot_name(spot), BoardLayout.spot_text(spot, CardDB.rules)]
+			if layout.tiles.has(cell.cell):
+				cell.tile = layout.tiles[cell.cell]
+				cell.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # The picture is shrunk.
+				cell.tooltip_text = tile_tooltip(cell.tile)
 			add_child(cell)
 			_cells[cell.cell] = cell
 	var middle := Line2D.new()

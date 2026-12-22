@@ -78,6 +78,7 @@ func _initialize() -> void:
 	_test_reaction_numbers()
 	await _test_placement_spots()
 	await _test_missing_cells_on_screen()
+	await _test_tile_choice()
 	await _test_battle_steps()
 	await _test_placement_under_details()
 	_test_class_heroes()
@@ -2247,9 +2248,34 @@ func _test_missing_cells_on_screen() -> void:
 	check(not screen._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
 		"heroes can't be put on missing cells")
 	screen._update_spots({"hero_cell": cell}, screen._board.cell_center(Vector2i(3, 7)))
-	check(screen._hint.text.begins_with("Spring spot"), "the hint explains the spot under a carried hero")
+	check(screen._hint.text.begins_with("Gust"), "the hint explains the tile under a carried hero")
+	var floor_cell: Control = screen._board._cells[Vector2i(3, 7)]
+	check(floor_cell.tile == lib.buff_tiles[&"gust"] and floor_cell.tooltip_text.begins_with("Gust"), "the tile lies on the floor")
 	screen._start_fight()
 	check(screen.sim.layout == layout, "the fight uses the layout of the screen")
+	screen.free()
+
+
+## After a boss: a buff tile first, then the relic and the cards.
+func _test_tile_choice() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].floor_index == 1:
+			run.current_node = id
+			break
+	run.pending_relic_choice = true
+	run.tile_offer.assign([lib.buff_tiles[&"altar_of_the_martyr"], lib.buff_tiles[&"super_toxin"], lib.buff_tiles[&"death_ray"]])
+	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	var buttons := screen.find_children("Tile_*", "Button", true, false)
+	check(buttons.size() == 3, "three tiles to choose from")
+	(screen.find_child("Tile_super_toxin", true, false) as Button).pressed.emit()
+	await process_frame
+	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "pressing a tile takes it")
+	check(screen.find_children("Tile_*", "Button", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
+		func(l: Label) -> bool: return l.text == "Choose a relic"), "the relic step follows")
 	screen.free()
 
 
