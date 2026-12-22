@@ -140,10 +140,10 @@ const RARITY_GRADE := {
 }
 
 
-## Curses and well blessings have no grade: they get no gem.
+## Heroes, curses and well blessings have no grade: they get no gem.
 static func has_rarity(content: Resource) -> bool:
 	if content is CardData:
-		return content.kind != CardData.Kind.CURSE
+		return content.kind not in [CardData.Kind.CURSE, CardData.Kind.HERO]
 	return content is RelicData and not CardDB.library.blessings.has(content.id)
 
 
