@@ -69,9 +69,9 @@ const RARITY_COLORS := {
 const ELEMENT_COLORS := {
 	CardData.Element.NEUTRAL: Color("8a93a8"),
 	CardData.Element.WATER: Color("3b8fe0"),
-	CardData.Element.NATURE: Color("4fae4a"),
+	CardData.Element.NATURE: Color("9c6838"),
 	CardData.Element.FIRE: Color("e0592b"),
-	CardData.Element.SHADOW: Color("8a4fc4"),
+	CardData.Element.SHADOW: Color("5d3094"),
 	CardData.Element.LIGHT: Color("e0bd45"),
 }
 

@@ -89,6 +89,7 @@ var _in_hero_skill: bool = false
 ## Strength and name of the reaction that is resolving.
 var _reaction_factor: float = 1.0
 var _reaction_name: String = ""
+var _reaction_element: int = -1 ## Element of the hit that set the reaction off; its damage is booked as that type.
 ## Damage dealt by relics leaves no marks.
 var _no_marks: bool = false
 var _current_element: int = -1
@@ -1829,7 +1830,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	target.stats["blocked"] += blocked
 	var removed := hp_before - target.hp
 	_cheat_death(target)
-	_record_damage(source, target, blocked + removed, damage_type(element, _magic), wheel)
+	_record_damage(source, target, blocked + removed, damage_type(_reaction_element if _reacting else element, _magic), wheel)
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit,
 		"effect": signi(int(signf(wheel - 1.0)))})
@@ -1917,6 +1918,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_aim = NO_AIM
 	_reacting = true
 	_reaction_name = combo.display_name
+	_reaction_element = element
 	_reaction_factor = relic_rules.reaction_factor(source, combo) if relic_rules != null else 1.0
 	_reaction_factor *= 1.0 + strength / 100.0
 	_reaction_damage = source.mod_of("reaction")

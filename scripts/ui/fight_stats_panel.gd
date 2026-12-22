@@ -10,7 +10,7 @@ const COMPACT_NAME_WIDTH := 92.0
 const TYPE_COLORS := {
 	&"physical": Color("aebccd"),
 	&"magic": Color("d465c4"),
-	&"poison": Color("c3d92f"),
+	&"poison": Color("4fc23f"),
 	&"other": Color("7d7d7d"),
 }
 const ELEMENT_TYPES := {

@@ -51,6 +51,7 @@ var visited: Array[int] = []
 var last_gold_reward: int = 0
 ## BattleSim.team_stats() of the last fight, for the reward screen.
 var last_fight_stats: Array[Dictionary] = []
+var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
 var last_victory: bool = false
 var gems_earned: int = 0
@@ -79,6 +80,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	deck.clear()
 	spent.clear()
 	last_fight_stats.clear()
+	_rolled_gold = -1
 	board.clear()
 	relics.clear()
 	relic_stacks.clear()
@@ -578,6 +580,14 @@ func current_encounter() -> EncounterData:
 	return map[current_node].encounter if current_node >= 0 else null
 
 
+## Gold for winning the current fight. The victory screen shows it before finish_battle() pays it out.
+func roll_battle_gold() -> int:
+	if _rolled_gold < 0:
+		var encounter := current_encounter()
+		_rolled_gold = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
+	return _rolled_gold
+
+
 ## Called after a battle. Returns the next screen.
 ## `wounds`: CardInstance -> fraction of HP missing for heroes that survived.
 ## `seconds`: length of the fight, -1 if unknown.
@@ -603,7 +613,8 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 		end_run(false)
 		return "result"
 	var encounter := current_encounter()
-	last_gold_reward = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
+	last_gold_reward = roll_battle_gold()
+	_rolled_gold = -1
 	gold += last_gold_reward
 	_grow_relics(not fallen.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
