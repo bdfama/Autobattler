@@ -18,6 +18,11 @@ const STUN_IMMUNITY_TICKS := 20
 ## `aim` of a spell that is not aimed, or that leaves the choice to best_aim().
 const NO_AIM := Vector2.INF
 const AIM_EPSILON := 0.001
+## `until` of a change that lasts the whole fight.
+const NEVER := 1 << 30
+## Statuses a cleanse removes, in this order.
+const DEBUFF_STATUSES: Array[int] = [BattleUnit.Status.STUN, BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM,
+	BattleUnit.Status.ROOT, BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.BURN, BattleUnit.Status.POISON]
 ## The opening: Rush classes and relics work now, Stall ones after it.
 const OPENING_SECONDS := 10
 
@@ -33,7 +38,7 @@ const ELEMENT_TYPES := {
 ## HP loss that ignores block, by its cause; everything else is "other".
 const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical"}
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["died", "add_curse", "draw_request", "energy_request", "energy_regen", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "battle_end"]
 
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
@@ -90,6 +95,13 @@ var _current_element: int = -1
 var _caster: BattleUnit = null
 ## True while an ability, skill or spell resolves: its damage is magic damage.
 var _magic: bool = false
+## The spell whose own effects are resolving, for its level bonuses; empty for everything else
+## (reactions, relic effects, perks).
+var _spell: Dictionary = {}
+## Heroes that fell this fight, first one first.
+var _fallen: Array[BattleUnit] = []
+## Extra percent damage of the reaction that is resolving ("reaction" stat).
+var _reaction_damage: float = 0.0
 ## Kind of the encounter being fought; picks the enemy HP factor.
 var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 
@@ -543,6 +555,7 @@ func step() -> Array[Dictionary]:
 	if finished:
 		return []
 	tick += 1
+	_tick_mods()
 	if relic_rules != null:
 		relic_rules.on_tick(self)
 	if tick % TICKS_PER_SECOND == 0:
@@ -627,10 +640,17 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_aim = aim
 	_aim_radius = radius
 	_aim_enemies = card.data.aims_at_enemies()
+	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
+		"level": card.effect_level(), "touched": [], "healed": []}
 	for _cast in 1 + card.perk_bonus(&"spell_echo"):
 		for effect in card.data.effects:
 			if effect != null:
 				effect.apply(self, commander, card.effect_level() - 1)
+	if _spell_level(CardData.SpellGroup.BUFF) >= 3:
+		for unit: BattleUnit in _spell["touched"]:
+			if unit.team == Team.PLAYER and unit.is_alive():
+				add_mana(unit, 10)
+	_spell = {}
 	_aim = NO_AIM
 	for perk in card.perks:
 		for effect in perk.cast_effects:
@@ -665,7 +685,9 @@ func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
 func best_aim(card: CardInstance) -> Vector2:
 	var enemies := card.data.aims_at_enemies()
 	var side := living(Team.ENEMY if enemies else Team.PLAYER)
-	var heals := card.data.effects.any(func(e: Effect) -> bool: return e is HealEffect and not e.targets_enemies())
+	var heals := card.data.effects.any(func(e: Effect) -> bool:
+		return (e is HealEffect or e is ReviveEffect) and not e.targets_enemies())
+	var wanted := _wanted_target(card.data, side, enemies, heals)
 	var best := Vector2(BOARD_WIDTH / 2, 2 if enemies else PLAYER_FIRST_ROW + 2)
 	var best_score: Array = []
 	for y in BOARD_HEIGHT:
@@ -679,11 +701,60 @@ func best_aim(card: CardInstance) -> Vector2:
 			for unit in hit:
 				priority += unit.max_hp - unit.hp if heals else unit.cell.y
 				spread += spot.distance_squared_to(Vector2(unit.cell))
+			var has_wanted := 0
+			var near := 0.0
+			if not wanted.is_empty():
+				var unit: BattleUnit = wanted["unit"]
+				has_wanted = int(hit.has(unit))
+				if wanted["center"]:
+					near = -spot.distance_squared_to(Vector2(unit.cell))
 			# Compared in order, higher wins.
-			var score: Array = [hit.size(), priority, -spread, y, -absi(x - BOARD_WIDTH / 2), -x]
+			var score: Array = [has_wanted, near, hit.size(), priority, -spread, y, -absi(x - BOARD_WIDTH / 2), -x]
 			if best_score.is_empty() or score > best_score:
 				best = spot
 				best_score = score
+	return best
+
+
+## The one unit a single-target card must reach: {"unit", "center": aim right at it}; empty = none.
+func _wanted_target(data: CardData, side: Array[BattleUnit], enemies: bool, heals: bool) -> Dictionary:
+	if side.is_empty():
+		return {}
+	for effect in data.effects:
+		if effect == null or effect.targets_enemies() != enemies:
+			continue
+		var kind := effect.target
+		var center := false
+		if kind == Effect.Target.ALLY and not heals:
+			kind = Effect.Target.STRONGEST_ALLY
+			center = true
+		elif kind == Effect.Target.ENEMY and (effect is StatModEffect or effect is ManaEffect or effect is CorruptEffect):
+			kind = Effect.Target.STRONGEST_ENEMY
+			center = true
+		elif kind == Effect.Target.ALLY:
+			kind = Effect.Target.WEAKEST_ALLY
+			center = true
+		elif not kind in [Effect.Target.WEAKEST_ENEMY, Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY,
+				Effect.Target.STRONGEST_ALLY]:
+			continue
+		return {"unit": _ranked(side, kind), "center": center}
+	return {}
+
+
+## The first of `candidates` that is the weakest, strongest or fullest.
+func _ranked(candidates: Array[BattleUnit], kind: Effect.Target) -> BattleUnit:
+	var best := candidates[0]
+	for unit in candidates:
+		match kind:
+			Effect.Target.WEAKEST_ALLY, Effect.Target.WEAKEST_ENEMY:
+				if unit.hp * best.max_hp < best.hp * unit.max_hp:
+					best = unit
+			Effect.Target.STRONGEST_ALLY, Effect.Target.STRONGEST_ENEMY:
+				if unit.attack > best.attack:
+					best = unit
+			Effect.Target.FULLEST_ENEMY:
+				if unit.mana * maxi(best.max_mana, 1) > best.mana * maxi(unit.max_mana, 1):
+					best = unit
 	return best
 
 
@@ -735,12 +806,12 @@ func _act(unit: BattleUnit) -> void:
 	if foe == null:
 		# No heroes left: enemies hit the player directly.
 		if unit.team == Team.ENEMY and unit.attack_cooldown <= 0:
-			unit.attack_cooldown = unit.attack_ticks
+			unit.attack_cooldown = unit.attack_interval_ticks()
 			_attack(unit, commander)
 		return
 	if _distance(unit.cell, foe.cell) <= unit.attack_range:
 		if unit.attack_cooldown <= 0:
-			unit.attack_cooldown = unit.attack_ticks
+			unit.attack_cooldown = unit.attack_interval_ticks()
 			if relic_rules != null:
 				if relic_rules.intercept(self, unit, foe):
 					return
@@ -764,7 +835,7 @@ func _act_you() -> void:
 		return
 	commander.target = _closest_to_source(commander, foes)
 	if commander.attack_cooldown <= 0:
-		commander.attack_cooldown = commander.attack_ticks
+		commander.attack_cooldown = commander.attack_interval_ticks()
 		_attack(commander, commander.target)
 
 
@@ -781,6 +852,11 @@ func _overtime() -> void:
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_emit("attack", {"unit": unit.id, "target": foe.id})
 	unit.attacks_made += 1
+	if _misses(unit, foe):
+		_emit("miss", {"source": unit.id, "target": foe.id})
+		if unit.is_alive():
+			gain_mana(unit, rules.mana_per_attack)
+		return
 	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
 	var strength := unit.attack
 	if disarmed:
@@ -812,6 +888,14 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		gain_mana(unit, rules.mana_per_attack)
 
 
+## "miss" of the attacker and "dodge" of the target. No rng roll when both are 0.
+func _misses(unit: BattleUnit, foe: BattleUnit) -> bool:
+	var miss := unit.mod_of("miss") / 100.0
+	var dodge := foe.mod_of("dodge") / 100.0
+	var chance := 1.0 - (1.0 - miss) * (1.0 - dodge)
+	return chance > 0.0 and rng.randf() < chance
+
+
 ## Hit-count passives: every Nth basic attack adds its bonus (not while disarmed).
 func _count_attack(unit: BattleUnit, foe: BattleUnit, disarmed: bool) -> void:
 	for passive in unit.nth_attacks:
@@ -829,7 +913,8 @@ func _count_attack(unit: BattleUnit, foe: BattleUnit, disarmed: bool) -> void:
 ## Stuns for a number of ticks (bosses: half). Ignored while stunned or just recovered,
 ## and on the player.
 func stun(target: BattleUnit, ticks: int) -> void:
-	if finished or not target.is_alive() or target.is_commander or target.stun_ticks > 0 or target.stun_immune_ticks > 0:
+	if finished or not target.is_alive() or target.is_commander or target.stun_ticks > 0 or target.stun_immune_ticks > 0 \
+			or target.mod_of("unstoppable") > 0.0:
 		return
 	if target.is_boss:
 		ticks = int(round(ticks / 2.0))
@@ -856,6 +941,8 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		unit = relic_rules.mana_receiver(self, unit)
 	if unit == null or unit.max_mana <= 0 or finished or unit.stun_ticks > 0 or unit.get_status(BattleUnit.Status.SILENCE) > 0:
 		return
+	if unit.mod_of("mana") != 0.0:
+		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)
 	unit.mana = mini(unit.mana + amount, unit.max_mana)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
 	if unit.mana < unit.max_mana:
@@ -1086,6 +1173,9 @@ func _tick_regen(unit: BattleUnit) -> void:
 			unit.buffs.erase(buff)
 	if not unit.is_alive() or finished:
 		return
+	# Spell regen is paid every second, so a short one is not lost in the pool below.
+	if unit.mod_of("regen") > 0.0 and unit.hp < unit.max_hp:
+		heal(unit, maxi(int(round(unit.max_hp * unit.mod_of("regen") / 100.0)), 1), unit)
 	var hp_regen := unit.hp_regen * maxf(1.0 + unit.bonus_of("regenp") / 100.0, 0.0) + unit.bonus_of("regen")
 	var mana_regen := unit.mana_regen * maxf(1.0 + unit.bonus_of("mregen") / 100.0, 0.0)
 	if hp_regen > 0.0:
@@ -1108,7 +1198,8 @@ func _effect_shape(effects: Array) -> Dictionary:
 	for effect: Effect in effects:
 		if effect != null:
 			aoe = aoe or effect.target == Effect.Target.ALL_ENEMIES
-			allies = allies or effect.target == Effect.Target.ALL_ALLIES or effect.target == Effect.Target.WEAKEST_ALLY
+			allies = allies or effect.target in [Effect.Target.ALL_ALLIES, Effect.Target.WEAKEST_ALLY,
+				Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]
 	return {"aoe": aoe, "allies": allies}
 
 
@@ -1163,7 +1254,8 @@ func _tick_statuses(unit: BattleUnit) -> void:
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
 		lose_hp(unit, maxi(int(round(burn * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
-		unit.change_status(BattleUnit.Status.BURN, -1)
+		if unit.mod_of("endless_burn") <= 0.0:
+			unit.change_status(BattleUnit.Status.BURN, -1)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
 	if poison > 0 and unit.is_alive():
 		lose_hp(unit, maxi(int(round(poison * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
@@ -1309,7 +1401,8 @@ func _relic_hook(hook: Callable) -> void:
 func apply_relic_effects(effects: Array[Effect], source: BattleUnit, element: CardData.Element, focus: BattleUnit = null) -> bool:
 	if finished:
 		return false
-	var previous := [_current_element, _magic, _caster, _spell_focus, _reacting, _aim]
+	var previous := [_current_element, _magic, _caster, _spell_focus, _reacting, _aim, _spell]
+	_spell = {}
 	_current_element = element
 	_magic = true
 	_caster = source
@@ -1325,6 +1418,7 @@ func apply_relic_effects(effects: Array[Effect], source: BattleUnit, element: Ca
 	_spell_focus = previous[3]
 	_reacting = previous[4]
 	_aim = previous[5]
+	_spell = previous[6]
 	return true
 
 
@@ -1364,7 +1458,13 @@ func _check_half_hp(target: BattleUnit) -> void:
 
 func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	_emit("died", {"unit": unit.id})
+	if unit.team == Team.PLAYER and not unit.is_commander:
+		_fallen.append(unit)
 	_check_end()
+	if not finished:
+		if unit.team == Team.ENEMY:
+			_renew_on_kill(killer)
+		_spread_debuffs(unit)
 	if relic_rules != null and not unit.is_commander:
 		relic_rules.on_died(self, unit, killer)
 	if unit.team == Team.ENEMY:
@@ -1373,7 +1473,17 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 
 # ---------------------------------------------------------------- API for effects
 
-func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = null) -> Array[BattleUnit]:
+## Targets of an effect, remembered for the level bonuses of a spell.
+func effect_targets(source: BattleUnit, effect: Effect, focus: BattleUnit = null) -> Array[BattleUnit]:
+	var result := get_targets(source, effect.target, focus, effect.target_count)
+	if not _spell.is_empty():
+		for unit in result:
+			if not _spell["touched"].has(unit):
+				_spell["touched"].append(unit)
+	return result
+
+
+func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = null, count: int = 1) -> Array[BattleUnit]:
 	var foe_team := Team.ENEMY if source.team == Team.PLAYER else Team.PLAYER
 	var foes := living(foe_team)
 	var allies := living(source.team)
@@ -1388,13 +1498,20 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 	var result: Array[BattleUnit] = []
 	match target:
 		Effect.Target.ENEMY:
+			var rest := foes.duplicate()
 			if focus != null and focus.is_alive():
 				result.append(focus)
-			elif not foes.is_empty() and not _reacting:
-				result.append(_closest_to_aim(foes) if aimed and _aim_enemies else _closest_to_source(source, foes))
+				rest.erase(focus)
+			while result.size() < count and not rest.is_empty() and not _reacting:
+				var next := _closest_to_aim(rest) if aimed and _aim_enemies else _closest_to_source(source, rest)
+				result.append(next)
+				rest.erase(next)
 		Effect.Target.RANDOM_ENEMY:
-			if not foes.is_empty():
-				result.append(foes[rng.randi_range(0, foes.size() - 1)])
+			var rest := foes.duplicate()
+			while result.size() < count and not rest.is_empty():
+				var next: BattleUnit = rest[rng.randi_range(0, rest.size() - 1)]
+				result.append(next)
+				rest.erase(next)
 		Effect.Target.ALL_ENEMIES:
 			result = foes
 		Effect.Target.SELF:
@@ -1405,19 +1522,32 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 				result.append(source)
 		Effect.Target.ALL_ALLIES:
 			result = allies
-		Effect.Target.WEAKEST_ALLY:
-			var weakest: BattleUnit = null
-			for unit in allies:
-				if weakest == null or unit.hp * weakest.max_hp < weakest.hp * unit.max_hp:
-					weakest = unit
-			if weakest != null:
-				result.append(weakest)
-	if solo and commander.is_alive() \
-			and (target == Effect.Target.ALL_ALLIES or target == Effect.Target.WEAKEST_ALLY):
+		Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY:
+			result = _pick(allies, target, count)
+		Effect.Target.WEAKEST_ENEMY, Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY:
+			result = _pick(foes, target, count)
+		Effect.Target.ALLY:
+			var rest := allies.duplicate()
+			while result.size() < count and not rest.is_empty():
+				var next := _closest_to_aim(rest) if aimed and not _aim_enemies else _closest_to_source(source, rest)
+				result.append(next)
+				rest.erase(next)
+	var friendly := target in [Effect.Target.ALL_ALLIES, Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]
+	if solo and commander.is_alive() and friendly:
 		result.append(commander)
 	# Enemies with no heroes in front of them target the player.
-	if result.is_empty() and source.team == Team.ENEMY and target != Effect.Target.SELF and target != Effect.Target.ALL_ALLIES and target != Effect.Target.WEAKEST_ALLY:
+	if result.is_empty() and source.team == Team.ENEMY and target != Effect.Target.SELF and not friendly:
 		result.append(commander)
+	return result
+
+
+func _pick(candidates: Array[BattleUnit], kind: Effect.Target, count: int) -> Array[BattleUnit]:
+	var rest := candidates.duplicate()
+	var result: Array[BattleUnit] = []
+	while result.size() < count and not rest.is_empty():
+		var next := _ranked(rest, kind)
+		result.append(next)
+		rest.erase(next)
 	return result
 
 
@@ -1443,7 +1573,9 @@ func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> Ba
 
 ## `basic_attack` hits can crit. Damage is magic while an ability, skill or spell resolves
 ## (magic power vs magic resist), otherwise physical (armor). Elemental resists apply to both.
-func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_attack: bool = false) -> void:
+## `options` come from hit_options() for card and ability effects.
+func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_attack: bool = false,
+		options: Dictionary = {}) -> void:
 	if not target.is_alive() or target.flags.has("wake"):
 		return
 	var element: int = _current_element if _current_element >= 0 else int(source.element)
@@ -1456,6 +1588,10 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var crit_factor := rules.crit_multiplier
 	if relic_rules != null:
 		crit_factor = relic_rules.crit_multiplier(source, crit_factor)
+	crit_factor += source.mod_of("crit_damage") / 100.0
+	if options.get("crit", 0) > 0 and rng.randi_range(1, 100) <= options["crit"]:
+		crit = true
+		damage *= crit_factor
 	if basic_attack and source.crit_chance > 0 and rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null else rules.max_crit):
 		crit = true
 		damage *= crit_factor
@@ -1468,16 +1604,28 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		damage *= relic_rules.damage_factor(self, source, target, element, basic_attack)
 		if basic_attack and not crit:
 			damage *= relic_rules.no_crit_factor(source)
-	var resist := _resist_factor(target.armor)
+	var true_damage: bool = options.get("true", false)
+	var pierce: int = options.get("pierce", 0)
+	var guard := target.armor
 	if _magic:
 		damage *= 1.0 + source.magic_power / 100.0
-		resist = _resist_factor(relic_rules.magic_resist_of(source, target, element) if relic_rules != null else target.magic_resist)
+		guard = relic_rules.magic_resist_of(source, target, element) if relic_rules != null else target.magic_resist
+	var resist := 1.0 if true_damage else _resist_factor(_pierced(guard, pierce))
 	damage *= resist
-	damage *= _resist_factor(target.resists.get(element, 0))
+	if not true_damage:
+		damage *= _resist_factor(_pierced(target.resists.get(element, 0), pierce))
 	if target.get_status(BattleUnit.Status.SHOCK) > 0:
 		damage *= rules.shock_factor
 	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.element)
+	if true_damage:
+		wheel = 1.0
 	damage *= wheel
+	damage *= maxf(1.0 + (source.mod_of("dealt") + source.mod_of("dealt:%d" % element)) / 100.0, 0.0)
+	damage *= 1.0 + target.mod_of("taken") / 100.0
+	if _reacting:
+		damage *= 1.0 + _reaction_damage / 100.0
+	if options.get("execute_bonus", 0) != 0 and target.hp * 100 < target.max_hp * int(options["execute_below"]):
+		damage *= 1.0 + options["execute_bonus"] / 100.0
 	if source.team == Team.PLAYER:
 		for relic in relics:
 			for effect in relic.effects:
@@ -1488,11 +1636,13 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var total := maxi(int(round(damage)), 0)
 	if relic_rules != null:
 		total = relic_rules.absorb(self, target, total)
+	if options.get("strip_block", false):
+		target.block = 0
 	var blocked := mini(target.block, total)
 	target.block -= blocked
 	var hp_loss := total - blocked
 	var hp_before := target.hp
-	target.hp = maxi(target.hp - hp_loss, 0)
+	target.hp = maxi(target.hp - hp_loss, _hp_floor(target))
 	target.stats["blocked"] += blocked
 	var removed := hp_before - target.hp
 	_cheat_death(target)
@@ -1504,6 +1654,13 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
 		lose_hp(source, thorns, "Thorns", thorns_source if thorns_source != null else target)
+	var burn := int(target.mod_of("burn_attackers"))
+	if burn > 0 and source != target and not source.is_commander and source.is_alive():
+		var caster := _caster
+		_caster = target
+		add_status(source, BattleUnit.Status.BURN, burn)
+		_caster = caster
+	_mod_lifesteal(source, target, removed)
 	_check_half_hp(target)
 	if not target.is_alive():
 		_on_died(target, source)
@@ -1533,6 +1690,11 @@ static func element_factor(p_rules: GameRules, attack_element: int, target_eleme
 ## Player-side elemental damage marks an enemy; a different element on a marked enemy
 ## consumes the mark and sets off the matching combo at reduced power.
 func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> void:
+	var mark_bonus := 0
+	if _spell_level(CardData.SpellGroup.DAMAGE) >= 2:
+		mark_bonus = 30 if _spell["level"] >= 4 else 15
+	if not _reacting and not _no_marks and element != CardData.Element.NEUTRAL and element == target.mark:
+		target.mark_bonus = maxi(target.mark_bonus, mark_bonus)
 	if finished or _reacting or _no_marks or element == CardData.Element.NEUTRAL or element == target.mark \
 			or (tick < target.mark_ready_tick and not _trigger_mark) \
 			or (_in_hero_skill and _skill_reacted):
@@ -1542,8 +1704,11 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 		combo = null
 	if combo == null:
 		target.mark = element
+		target.mark_bonus = mark_bonus
 		_emit("mark", {"target": target.id, "element": element})
 		return
+	var strength := target.mark_bonus
+	target.mark_bonus = 0
 	var old_mark := target.mark
 	target.mark = CardData.Element.NEUTRAL
 	target.mark_ready_tick = tick + int(round(rules.reaction_cooldown * TICKS_PER_SECOND))
@@ -1551,7 +1716,8 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	var shape := _effect_shape(combo.effects)
 	_emit("reaction", {"unit": source.id, "target": target.id, "name": combo.display_name, "fx": _combo_fx(combo),
 		"aoe": shape["aoe"], "allies": shape["allies"]})
-	var previous := [_current_element, _magic, _caster, _spell_focus, _aim]
+	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell]
+	_spell = {}
 	_current_element = combo.element_a
 	_magic = true
 	_caster = source
@@ -1560,6 +1726,8 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_reacting = true
 	_reaction_name = combo.display_name
 	_reaction_factor = relic_rules.reaction_factor(source, combo) if relic_rules != null else 1.0
+	_reaction_factor *= 1.0 + strength / 100.0
+	_reaction_damage = source.mod_of("reaction")
 	_full_reaction = _amplify_mark
 	_skill_reacted = true
 	for effect in combo.effects:
@@ -1572,6 +1740,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_caster = previous[2]
 	_spell_focus = previous[3]
 	_aim = previous[4]
+	_spell = previous[5]
 	if relic_rules != null:
 		relic_rules.on_reaction(self, source, target, combo, old_mark)
 
@@ -1586,6 +1755,7 @@ func mark_enemy(source: BattleUnit, target: BattleUnit, element: int) -> void:
 
 func set_mark(target: BattleUnit, element: int) -> void:
 	target.mark = element
+	target.mark_bonus = 0
 	_emit("mark", {"target": target.id, "element": element})
 
 
@@ -1632,7 +1802,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 	if not target.is_alive() or target.flags.has("wake"):
 		return
 	var hp_before := target.hp
-	target.hp = maxi(target.hp - amount, 0)
+	target.hp = maxi(target.hp - amount, _hp_floor(target))
 	var removed := hp_before - target.hp
 	_cheat_death(target)
 	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"))
@@ -1673,20 +1843,26 @@ func gain_block(target: BattleUnit, amount: int) -> void:
 	_emit("block", {"target": target.id, "amount": amount, "block": target.block})
 
 
-func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> void:
+## Returns what did not fit (overheal).
+func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 	amount = _scaled(amount)
 	if source == null:
 		source = _caster if _caster != null else target
 	if relic_rules != null:
 		amount = relic_rules.heal_amount(self, source, target, amount, _current_element)
+	if target.mod_of("healed") != 0.0:
+		amount = maxi(int(round(amount * (1.0 + target.mod_of("healed") / 100.0))), 0)
 	var before := target.hp
 	target.hp = mini(target.hp + amount, target.max_hp)
 	source.stats["healing"] += target.hp - before
 	_emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
+	return maxi(amount - (target.hp - before), 0)
 
 
 func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
 	stacks = _scaled(stacks)
+	if stacks > 0 and _immune(target, status):
+		return
 	if relic_rules != null and stacks > 0:
 		stacks = relic_rules.status_stacks(self, _caster, target, status, stacks, _current_element)
 		if stacks <= 0:
@@ -1720,6 +1896,361 @@ func request_draw(count: int) -> void:
 
 func request_energy(amount: int) -> void:
 	_emit("energy_request", {"amount": amount})
+
+
+# ---------------------------------------------------------------- spell building blocks
+
+## Level (1-4) of the resolving spell if it is of `group`, else 0.
+func _spell_level(group: CardData.SpellGroup) -> int:
+	return int(_spell["level"]) if not _spell.is_empty() and _spell["group"] == group else 0
+
+
+## DamageEffect fields plus the level bonuses of a damage spell.
+func hit_options(effect: DamageEffect) -> Dictionary:
+	var level := _spell_level(CardData.SpellGroup.DAMAGE)
+	return {"pierce": mini(effect.pierce + (15 if level >= 3 else 0), 100), "true": effect.true_damage,
+		"strip_block": effect.strip_block, "execute_below": effect.execute_below, "execute_bonus": effect.execute_bonus,
+		"crit": 20 if level >= 4 else 0}
+
+
+## A heal by an effect, with the level bonuses of a healing spell.
+func spell_heal(target: BattleUnit, amount: int) -> void:
+	var level := _spell_level(CardData.SpellGroup.HEALING)
+	if level >= 2 and target.hp * 2 < target.max_hp:
+		amount = int(round(amount * 1.1))
+	var first: bool = level > 0 and not _spell["healed"].has(target)
+	if first:
+		_spell["healed"].append(target)
+		if level >= 4:
+			cleanse(target, 1)
+	var over := heal(target, amount)
+	if level >= 4 and over > 0:
+		gain_block(target, over)
+	if first and level >= 3:
+		add_mod(target, "level:regen", {"regen": 1.0}, 4.0)
+
+
+## Key under which an effect's stat change is renewed.
+func mod_key(effect: Effect) -> String:
+	if _spell.is_empty():
+		return "effect:%d" % effect.get_instance_id()
+	return "%s#%d" % [_spell["card"], _spell["effects"].find(effect)]
+
+
+## A stat change for `seconds` (0 = the rest of the fight). The same key only renews it.
+func add_mod(target: BattleUnit, key: String, stats: Dictionary, seconds: float,
+		when: int = StatModEffect.When.ALWAYS) -> void:
+	if finished or not target.is_alive():
+		return
+	var ticks := int(round(seconds * TICKS_PER_SECOND))
+	var entry := {"key": key, "card": _spell.get("card", ""), "stats": stats.duplicate(), "ticks": ticks,
+		"until": tick + ticks if ticks > 0 else NEVER, "when": when,
+		"renew": target.team == Team.PLAYER and _spell_level(CardData.SpellGroup.BUFF) >= 4}
+	var index := -1
+	for i in target.mods.size():
+		if target.mods[i]["key"] == key:
+			index = i
+	if index < 0:
+		target.mods.append(entry)
+		_emit("buff", {"target": target.id, "text": StatModEffect.stat_text(stats)})
+	else:
+		target.mods[index] = entry
+	_refresh_mods(target)
+	var harmful := false
+	for stat: String in stats:
+		harmful = harmful or StatModEffect.is_harmful(stat, stats[stat])
+	if harmful and not key.begins_with("level:"):
+		_note_debuff(target, -1, seconds if seconds > 0.0 else -1.0)
+
+
+## Called for every status an effect applies, for the level bonuses of debuff spells.
+func note_status(target: BattleUnit, status: int, stacks: int) -> void:
+	if status in DEBUFF_STATUSES and target.get_status(status as BattleUnit.Status) > 0:
+		_note_debuff(target, status, float(stacks))
+
+
+## Level 3 of a debuff spell cuts healing while it lasts, level 4 remembers what moves on death.
+func _note_debuff(target: BattleUnit, status: int, seconds: float) -> void:
+	var level := _spell_level(CardData.SpellGroup.DEBUFF)
+	if level < 3 or target.team != Team.ENEMY or not target.is_alive():
+		return
+	var key := "level:healed:%s" % _spell["card"]
+	var until := NEVER if seconds < 0.0 else tick + int(round(seconds * TICKS_PER_SECOND))
+	for entry in target.mods:
+		if entry["key"] == key:
+			until = maxi(until, entry["until"])
+	add_mod(target, key, {"healed": -20.0}, 0.0 if until == NEVER else float(until - tick) / TICKS_PER_SECOND)
+	if level < 4:
+		return
+	if target.spread.get("card", "") != _spell["card"]:
+		target.spread = {"card": _spell["card"], "statuses": []}
+	if status >= 0 and not target.spread["statuses"].has(status):
+		target.spread["statuses"].append(status)
+
+
+## The card's debuffs that are still on a dying enemy jump to the nearest one, once.
+func _spread_debuffs(unit: BattleUnit) -> void:
+	if unit.spread.is_empty():
+		return
+	var info := unit.spread
+	unit.spread = {}
+	var next: BattleUnit = null
+	for other in living(unit.team):
+		if next == null or _distance(other.cell, unit.cell) < _distance(next.cell, unit.cell):
+			next = other
+	if next == null:
+		return
+	# Not part of whatever killed the unit.
+	var previous := [_reacting, _caster, _spell]
+	_reacting = false
+	_caster = commander
+	_spell = {}
+	for status: int in info["statuses"]:
+		var stacks := unit.get_status(status as BattleUnit.Status)
+		if stacks > 0:
+			add_status(next, status as BattleUnit.Status, stacks)
+	for entry in unit.mods:
+		if entry["card"] == info["card"] and tick < entry["until"]:
+			next.mods = next.mods.filter(func(m: Dictionary) -> bool: return m["key"] != entry["key"])
+			next.mods.append(entry.duplicate(true))
+			_emit("buff", {"target": next.id, "text": StatModEffect.stat_text(entry["stats"])})
+	_refresh_mods(next)
+	_reacting = previous[0]
+	_caster = previous[1]
+	_spell = previous[2]
+
+
+## Level 4 of a buff spell: a kill by a buffed unit starts its duration again for everyone.
+func _renew_on_kill(killer: BattleUnit) -> void:
+	if killer == null:
+		return
+	var cards: Array[String] = []
+	for entry in killer.mods:
+		if entry["renew"]:
+			cards.append(entry["card"])
+	if cards.is_empty():
+		return
+	for unit in units + ([commander] as Array[BattleUnit]):
+		for entry in unit.mods:
+			if entry["renew"] and entry["card"] in cards and entry["ticks"] > 0:
+				entry["until"] = tick + entry["ticks"]
+
+
+## Drops changes that ran out; a change made before step n lasts exactly its ticks.
+func _tick_mods() -> void:
+	for unit in units:
+		if not unit.mods.is_empty():
+			_expire_mods(unit)
+	if not commander.mods.is_empty():
+		_expire_mods(commander)
+
+
+func _expire_mods(unit: BattleUnit) -> void:
+	unit.mods = unit.mods.filter(func(m: Dictionary) -> bool: return tick <= m["until"])
+	_refresh_mods(unit)
+
+
+func is_opening() -> bool:
+	return relic_rules.is_opening(self) if relic_rules != null else tick < OPENING_SECONDS * TICKS_PER_SECOND
+
+
+## Adds up the working changes and puts the difference into the unit's fields.
+func _refresh_mods(unit: BattleUnit) -> void:
+	var total := {}
+	var opening := is_opening()
+	for entry in unit.mods:
+		if (entry["when"] == StatModEffect.When.OPENING and not opening) or (entry["when"] == StatModEffect.When.LATE and opening):
+			continue
+		for stat: String in entry["stats"]:
+			total[stat] = float(total.get(stat, 0.0)) + float(entry["stats"][stat])
+	for stat: String in ["dodge", "miss", "lifesteal"]:
+		if total.has(stat):
+			total[stat] = clampf(total[stat], 0.0, 60.0)
+	if total.has("speed"):
+		total["speed"] = clampf(total["speed"], -60.0, 60.0)
+	if total.has("taken"):
+		total["taken"] = maxf(total["taken"], -60.0)
+	unit.mod = total
+	var base: int = unit.flags.get("base_attack", unit.attack - int(unit.mod_applied.get("attack", 0)))
+	unit.attack += _mod_change(unit, "attack", base * float(total.get("attack", 0.0)) / 100.0)
+	unit.magic_power += _mod_change(unit, "magic", total.get("magic", 0.0))
+	unit.armor += _mod_change(unit, "armor", total.get("armor", 0.0))
+	unit.magic_resist += _mod_change(unit, "magic_resist", total.get("magic_resist", 0.0))
+	unit.crit_chance += _mod_change(unit, "crit", total.get("crit", 0.0))
+	for element in range(CardData.Element.WATER, CardData.Element.size()):
+		var key := "resist:%d" % element
+		var value := float(total.get("resist", 0.0)) + float(total.get(key, 0.0))
+		var change := _mod_change(unit, key, value)
+		if change != 0:
+			unit.resists[element] = unit.resists.get(element, 0) + change
+
+
+func _mod_change(unit: BattleUnit, stat: String, amount: float) -> int:
+	var value := int(round(amount))
+	var change := value - int(unit.mod_applied.get(stat, 0))
+	unit.mod_applied[stat] = value
+	return change
+
+
+func _immune(target: BattleUnit, status: BattleUnit.Status) -> bool:
+	if status == BattleUnit.Status.ROOT and target.mod_of("rootproof") > 0.0:
+		return true
+	return target.mod_of("unstoppable") > 0.0 and status in [BattleUnit.Status.STUN, BattleUnit.Status.ROOT,
+		BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM]
+
+
+func _hp_floor(target: BattleUnit) -> int:
+	return 1 if target.mod_of("undying") > 0.0 else 0
+
+
+func _pierced(percent: int, pierce: int) -> int:
+	return int(round(percent * (1.0 - pierce / 100.0))) if percent > 0 and pierce > 0 else percent
+
+
+## The "lifesteal" stat; You get a third of it, like of relic lifesteal.
+func _mod_lifesteal(source: BattleUnit, target: BattleUnit, removed: int) -> void:
+	var percent := source.mod_of("lifesteal")
+	if percent <= 0.0 or removed <= 0 or _reacting or source.team == target.team or not source.is_alive():
+		return
+	if source.is_commander:
+		percent *= RelicRules.YOU_STEAL
+	var stored: float = source.flags.get("mod_leech", 0.0) + removed * percent / 100.0
+	var whole := int(stored + 0.0001)
+	source.flags["mod_leech"] = stored - whole
+	if whole > 0 and source.hp < source.max_hp:
+		heal(source, whole, source)
+
+
+func drain_mana(unit: BattleUnit, amount: int) -> void:
+	if unit.max_mana <= 0 or finished or amount <= 0:
+		return
+	unit.mana = maxi(unit.mana - amount, 0)
+	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
+
+
+## Removes up to `count` debuffs (0 = all): statuses in `only`, or every debuff status and
+## the harmful part of stat changes.
+func cleanse(unit: BattleUnit, count: int = 0, only: Array[int] = []) -> void:
+	var removed := 0
+	for status: int in DEBUFF_STATUSES if only.is_empty() else only:
+		if (count > 0 and removed >= count) or unit.get_status(status as BattleUnit.Status) <= 0:
+			continue
+		if status == BattleUnit.Status.STUN:
+			unit.stun_ticks = 0
+			_end_stun(unit)
+		else:
+			add_status(unit, status as BattleUnit.Status, -unit.get_status(status as BattleUnit.Status))
+		removed += 1
+	if only.is_empty():
+		removed += _strip_mods(unit, true, count - removed if count > 0 else 0, count > 0 and removed >= count)
+	if removed > 0:
+		_emit("cleanse", {"target": unit.id, "count": removed})
+
+
+## Takes the harmful (or helpful) stats out of up to `count` changes (0 = all).
+func _strip_mods(unit: BattleUnit, harmful: bool, count: int, done: bool = false) -> int:
+	var removed := 0
+	for entry in unit.mods.duplicate():
+		if done or (count > 0 and removed >= count):
+			break
+		var stats: Dictionary = entry["stats"]
+		var drop := stats.keys().filter(func(stat: String) -> bool:
+			return StatModEffect.is_harmful(stat, stats[stat]) == harmful and float(stats[stat]) != 0.0)
+		if drop.is_empty():
+			continue
+		for stat: String in drop:
+			stats.erase(stat)
+		if stats.is_empty():
+			unit.mods.erase(entry)
+		removed += 1
+	if removed > 0:
+		_refresh_mods(unit)
+	return removed
+
+
+func corrupt(target: BattleUnit, weak_seconds: int) -> void:
+	var kinds := 0
+	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS]:
+		if target.get_status(status) > 0:
+			add_status(target, status, -target.get_status(status))
+			kinds += 1
+	if target.block > 0:
+		_emit("block", {"target": target.id, "amount": -target.block, "block": 0})
+		target.block = 0
+		kinds += 1
+	if _strip_mods(target, false, 0) > 0:
+		kinds += 1
+	if kinds > 0 and weak_seconds > 0:
+		add_status(target, BattleUnit.Status.WEAK, kinds * weak_seconds)
+		note_status(target, BattleUnit.Status.WEAK, kinds * weak_seconds)
+
+
+## Brings back the first fallen hero; null when there is none.
+func revive(team: int, hp_percent: int) -> BattleUnit:
+	if team != Team.PLAYER or finished:
+		return null
+	while not _fallen.is_empty():
+		var unit: BattleUnit = _fallen.pop_front()
+		if unit.is_alive():
+			continue
+		var cell := _free_cell(Vector2(unit.cell), unit)
+		unit.mods.clear()
+		_refresh_mods(unit)
+		unit.statuses.clear()
+		unit.status_sources.clear()
+		unit.block = 0
+		unit.mark = CardData.Element.NEUTRAL
+		unit.stun_ticks = 0
+		unit.attack_cooldown = 0
+		unit.move_cooldown = 0
+		unit.target = null
+		for flag in ["wake", "sleep", "pod", "phoenix"]:
+			unit.flags.erase(flag)
+		unit.cell = cell
+		unit.hp = clampi(int(round(unit.max_hp * hp_percent / 100.0)), 1, unit.max_hp)
+		_emit("revived", {"unit": unit.id, "cell": cell, "hp": unit.hp})
+		if _spell_level(CardData.SpellGroup.HEALING) >= 3:
+			add_mod(unit, "level:regen", {"regen": 1.0}, 4.0)
+		return unit
+	return null
+
+
+## The free cell (or the one `unit` stands on) nearest to `center`.
+func _free_cell(center: Vector2, unit: BattleUnit) -> Vector2i:
+	var best := unit.cell
+	var best_distance := INF
+	for y in BOARD_HEIGHT:
+		for x in BOARD_WIDTH:
+			var cell := Vector2i(x, y)
+			var there := unit_at(cell)
+			var distance := center.distance_squared_to(Vector2(cell))
+			if (there == null or there == unit) and distance < best_distance:
+				best = cell
+				best_distance = distance
+	return best
+
+
+## Moves the units one after the other to the free cells nearest the center of the circle.
+func pull(targets: Array[BattleUnit]) -> void:
+	if targets.is_empty():
+		return
+	var center := _aim
+	if center == NO_AIM:
+		center = Vector2.ZERO
+		for unit in targets:
+			center += Vector2(unit.cell) / targets.size()
+	var rest := targets.duplicate()
+	while not rest.is_empty():
+		var next: BattleUnit = rest[0]
+		for unit: BattleUnit in rest:
+			if center.distance_squared_to(Vector2(unit.cell)) < center.distance_squared_to(Vector2(next.cell)):
+				next = unit
+		rest.erase(next)
+		if next.is_boss or next.is_commander:
+			continue
+		var cell := _free_cell(center, next)
+		if center.distance_squared_to(Vector2(cell)) < center.distance_squared_to(Vector2(next.cell)):
+			place_unit(next, cell)
 
 
 # ---------------------------------------------------------------- helpers

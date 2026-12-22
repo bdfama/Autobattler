@@ -156,6 +156,18 @@ extends Resource
 ## Part of random card offers that is a hero, and part of those that levels one you have.
 @export var hero_offer_share: float = 0.3
 @export var known_hero_share: float = 0.4
+## Of the other offers, the part that is a combat card (spell or player card); the rest is gear.
+@export var spell_offer_share: float = 0.46
+## Part of combat card offers that levels one you have, when there is one.
+@export var known_spell_share: float = 0.25
+## Chance per rarity tier of an offered combat card. Common and Uncommon are one tier.
+@export var card_rarity_weights: Dictionary = {
+	CardData.Rarity.COMMON: 45,
+	CardData.Rarity.UNCOMMON: 45,
+	CardData.Rarity.RARE: 35,
+	CardData.Rarity.EPIC: 15,
+	CardData.Rarity.LEGENDARY: 5,
+}
 ## Extra skill power for a merge of two heroes of the same element (they can't set off
 ## reactions on their own).
 @export var pure_merge_bonus: float = 0.15

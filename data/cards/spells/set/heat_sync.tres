@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/heat_sync.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("stat_mod_effect")
+stats = {"attack": 40.0, "dealt:3": 20.0}
+seconds = 7.0
+target = 10
+
+[resource]
+script = ExtResource("c")
+id = &"heat_sync"
+display_name = "Heat Sync"
+element = 3
+rarity = 0
+cost = 1
+art = ExtResource("a")
+flavor_text = "Increases STR and Fire damage."
+spell_group = 3
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 3
+aim_radius = 0.8

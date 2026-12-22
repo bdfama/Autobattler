@@ -47,13 +47,16 @@ func _draw() -> void:
 	var r := CELL_RADIUS * radius
 	# Drawn as circles and squashed to the floor.
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
-	draw_circle(Vector2.ZERO, r, Color(tint, 0.18 if empty else 0.34))
-	draw_circle(Vector2.ZERO, r * 0.62, Color(tint, 0.12))
+	# Big circles are fainter inside, so the field stays visible through them.
+	var fade := clampf(1.6 / maxf(radius, 1.6), 0.55, 1.0)
+	draw_circle(Vector2.ZERO, r, Color(tint, 0.18 if empty else 0.34 * fade))
+	draw_circle(Vector2.ZERO, r * 0.62, Color(tint, 0.12 * fade))
 	draw_arc(Vector2.ZERO, r, 0.0, TAU, 72, Color(0, 0, 0, 0.65), 12.0, true)
 	draw_arc(Vector2.ZERO, r, 0.0, TAU, 72, bright, 7.0, true)
 	draw_arc(Vector2.ZERO, r - 16.0, 0.0, TAU, 72, Color(bright, 0.7), 2.5, true)
-	for i in MARKS:
-		var angle := _turn + TAU * i / MARKS
+	var marks := maxi(MARKS, roundi(radius * 5.0) * 2) # Same spacing on big circles.
+	for i in marks:
+		var angle := _turn + TAU * i / marks
 		var out := Vector2.from_angle(angle)
 		if i % 2 == 0:
 			draw_arc(Vector2.ZERO, r - 9.0, angle - 0.11, angle + 0.11, 6, bright, 4.0, true)

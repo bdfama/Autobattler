@@ -14,6 +14,8 @@ extends Resource
 enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
 enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW, LIGHT }
 enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
+## Picks the bonuses a spell gets per level (BattleSim.play_spell).
+enum SpellGroup { NONE, DAMAGE, HEALING, BUFF, DEBUFF }
 
 ## Unique id. Leave empty to use the file name.
 @export var id: StringName
@@ -26,6 +28,8 @@ enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
 @export var art: Texture2D
 ## Leave empty to build the text automatically.
 @export_multiline var description: String = ""
+## Story text, shown in the big hover text.
+@export_multiline var flavor_text: String = ""
 
 @export_group("Hero")
 @export var unit: UnitData
@@ -37,6 +41,7 @@ enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
 @export_range(0, 20) var max_uses: int = 3
 ## Radius in board cells of the circle the spell is aimed at. 0 = not aimed.
 @export var aim_radius: float = 0.0
+@export var spell_group: SpellGroup = SpellGroup.NONE
 
 @export_group("Skill")
 ## Mana the hero needs to cast this skill (if the hero has no ability of its own).
@@ -141,28 +146,62 @@ func build_description(level: int = 1) -> String:
 			if is_passive():
 				return "Passive: " + _item_description(level)
 			var parts: PackedStringArray = []
+			var before := "" # Who the previous effect reached: not named twice.
 			for effect in effects:
 				if effect != null:
-					parts.append(_effect_text(effect, level))
+					var who := effect.noun(true) if effect.target != Effect.Target.SELF else ""
+					var part := _effect_text(effect, level)
+					parts.append(_shorten(part, who, effect.is_plural()) if who == before and who != "" else part)
+					before = who
 			var text := ". ".join(parts) + ("." if parts.size() > 0 else "")
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
 				return "Full mana: " + text
-			return text
+			var bonus := level_bonus_text(level)
+			return text + " " + bonus if bonus != "" else text
+
+
+## The bonus a castable card has at `level` because of its spell_group; "" = none.
+func level_bonus_text(level: int) -> String:
+	if not is_castable() or level < 2:
+		return ""
+	var parts: PackedStringArray = []
+	match spell_group:
+		SpellGroup.DAMAGE:
+			parts.append("marks react +%d%%" % (30 if level >= 4 else 15))
+			if level >= 3:
+				parts.append("+15 pierce")
+			if level >= 4:
+				parts.append("20% crit")
+		SpellGroup.HEALING:
+			parts.append("+10% below half HP")
+			if level >= 3:
+				parts.append("1% regen for 4s")
+			if level >= 4:
+				parts.append("cleanses 1, overheal becomes block")
+		SpellGroup.BUFF:
+			if level >= 3:
+				parts.append("+10 mana")
+			if level >= 4:
+				parts.append("kills renew it")
+		SpellGroup.DEBUFF:
+			if level >= 3:
+				parts.append("-20% healing")
+			if level >= 4:
+				parts.append("jumps once on death")
+	return "Bonus: %s." % ", ".join(parts) if not parts.is_empty() else ""
+
+
+## "They get ..." or "Apply 3 Burn" instead of naming the same targets again.
+static func _shorten(text: String, who: String, plural: bool) -> String:
+	return text.replace(Effect.sentence(who), "They" if plural else "It").replace(" to " + who, "") \
+		.replace(who, "them" if plural else "it")
 
 
 ## Effects on the aimed side only reach the circle, and say so.
 func _effect_text(effect: Effect, level: int) -> String:
-	var text := effect.describe(level - 1)
-	var circle := effect.circle_suffix()
-	if not is_aimed() or circle == "" or effect.targets_enemies() != aims_at_enemies():
-		return text
-	var suffix := effect.target_suffix()
-	if suffix != "":
-		return text.replace(suffix, circle)
-	# Effects on one enemy have no suffix of their own.
-	return text + circle if effect is DamageEffect or effect is ApplyStatusEffect else text
+	return effect.describe_in(level - 1, is_aimed() and effect.targets_enemies() == aims_at_enemies())
 
 
 func _item_description(level: int) -> String:

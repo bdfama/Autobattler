@@ -3,91 +3,154 @@ extends Control
 
 const FILTERS: Array[String] = ["All", "Nature heroes", "Mech heroes", "Skills", "Spells"]
 
+## Sub-filters under "Spells"; index = CardData.SpellGroup (0 = all).
+const GROUPS: Array[String] = ["All spells", "Damage", "Healing", "Buffs", "Debuffs"]
+
 var deck: Array[CardData] = []
 var player_class: PlayerClassData
 var _root: Control
-var _scroll_value: int = 0
 var _list_scroll_value: int = 0
 ## Why the last click did nothing (deck full, copy limit). Cleared by the next change.
 var _notice: String = ""
 ## Which cards the collection shows (one of FILTERS).
 var _filter: String = "All"
+var _group: CardData.SpellGroup = CardData.SpellGroup.NONE
+## -1 = every element.
+var _element: int = -1
+## The collection is built once; filters and deck changes only update these.
+var _views: Dictionary = {} ## CardData -> CardView
+var _class_tabs: Array[Button] = []
+var _filter_tabs: Array[Button] = []
+var _group_tabs: Array[Button] = []
+var _sub_filters: HBoxContainer
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
 	ScreenBackdrop.add_to(self)
+	_build_collection()
 	_select_class(CardDB.get_class_data(StringName(SaveManager.last_class)))
 
 
 func _select_class(p_class: PlayerClassData) -> void:
 	player_class = p_class
 	deck = SaveManager.get_deck(player_class)
-	_scroll_value = 0
 	_list_scroll_value = 0
 	_notice = ""
 	_build()
 
 
+## Heroes, then skills, then spells; each by cost, then name.
+static func sorted_cards(cards: Array) -> Array:
+	var rank := func(c: CardData) -> int:
+		return 0 if c.kind == CardData.Kind.HERO else (1 if c.is_gear() else 2)
+	var out := cards.duplicate()
+	out.sort_custom(func(a: CardData, b: CardData) -> bool:
+		if rank.call(a) != rank.call(b):
+			return rank.call(a) < rank.call(b)
+		return a.cost < b.cost if a.cost != b.cost else a.display_name < b.display_name)
+	return out
+
+
+func _build_collection() -> void:
+	var top := HBoxContainer.new()
+	top.position = Vector2(24, 12)
+	top.add_theme_constant_override("separation", 12)
+	add_child(top)
+	top.add_child(UiKit.label("Build deck", 32, UiKit.GOLD))
+	for other in CardDB.all_classes():
+		var tab := UiKit.button(other.display_name, _switch_class.bind(other), 140)
+		tab.toggle_mode = true
+		tab.set_meta("class", other)
+		tab.tooltip_text = "Edit the %s deck" % other.display_name
+		top.add_child(tab)
+		_class_tabs.append(tab)
+
+	var filters := HBoxContainer.new()
+	filters.position = Vector2(24, 66)
+	filters.add_theme_constant_override("separation", 8)
+	add_child(filters)
+	for filter in FILTERS:
+		var tab := _tab(filter, _set_filter.bind(filter), 130)
+		filters.add_child(tab)
+		_filter_tabs.append(tab)
+
+	_sub_filters = HBoxContainer.new()
+	_sub_filters.name = "SpellFilters"
+	_sub_filters.position = Vector2(24, 108)
+	_sub_filters.add_theme_constant_override("separation", 8)
+	add_child(_sub_filters)
+	for i in GROUPS.size():
+		var tab := _tab(GROUPS[i], _set_group.bind(i), 110)
+		_sub_filters.add_child(tab)
+		_group_tabs.append(tab)
+	var elements := OptionButton.new()
+	elements.name = "Element"
+	elements.custom_minimum_size.x = 180
+	elements.add_item("All elements")
+	for element: int in CardData.Element.values():
+		elements.add_item(CardData.element_name(element))
+	elements.item_selected.connect(func(index: int) -> void: _set_element(index - 1))
+	_sub_filters.add_child(elements)
+
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Collection"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_scroll)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	_scroll.add_child(grid)
+	for card: CardData in sorted_cards(CardDB.unlocked_cards()):
+		var view := CardView.new().setup(card, 1, true, true)
+		view.pressed.connect(_add.bind(card))
+		grid.add_child(view)
+		_views[card] = view
+	_apply_filter()
+
+
+func _tab(text: String, on_pressed: Callable, width: int) -> Button:
+	var tab := UiKit.button(text, on_pressed, width)
+	tab.custom_minimum_size.y = 0
+	tab.toggle_mode = true
+	return tab
+
+
+## Shows the cards of the chosen filters and places the scroll area under the tabs.
+func _apply_filter() -> void:
+	for i in FILTERS.size():
+		_filter_tabs[i].set_pressed_no_signal(FILTERS[i] == _filter)
+	for i in _group_tabs.size():
+		_group_tabs[i].set_pressed_no_signal(i == _group)
+	_sub_filters.visible = _filter == "Spells"
+	var top := 150.0 if _sub_filters.visible else 108.0
+	_scroll.position = Vector2(24, top)
+	_scroll.size = Vector2(900, 704 - top)
+	for card: CardData in _views:
+		(_views[card] as CardView).visible = _shown(card)
+
+
+## Updates what depends on the deck: class tabs, card states and the deck panel.
 func _build() -> void:
 	if _root != null:
-		var old_scroll := _root.find_child("Collection", true, false) as ScrollContainer
-		if old_scroll != null:
-			_scroll_value = old_scroll.scroll_vertical
 		var old_list := _root.find_child("DeckList", true, false) as ScrollContainer
 		if old_list != null:
 			_list_scroll_value = old_list.scroll_vertical
 		_root.queue_free()
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	var rules := CardDB.rules
-
-	var top := HBoxContainer.new()
-	top.position = Vector2(24, 12)
-	top.add_theme_constant_override("separation", 12)
-	_root.add_child(top)
-	top.add_child(UiKit.label("Build deck", 32, UiKit.GOLD))
-	for other in CardDB.all_classes():
-		var tab := UiKit.button(other.display_name, _switch_class.bind(other), 140)
-		tab.toggle_mode = true
-		tab.button_pressed = other == player_class
-		tab.tooltip_text = "Edit the %s deck" % other.display_name
-		top.add_child(tab)
-
-	var filters := HBoxContainer.new()
-	filters.position = Vector2(24, 66)
-	filters.add_theme_constant_override("separation", 8)
-	_root.add_child(filters)
-	for filter in FILTERS:
-		var tab := UiKit.button(filter, _set_filter.bind(filter), 130)
-		tab.custom_minimum_size.y = 0
-		tab.toggle_mode = true
-		tab.button_pressed = filter == _filter
-		filters.add_child(tab)
-
-	var scroll := ScrollContainer.new()
-	scroll.name = "Collection"
-	scroll.position = Vector2(24, 108)
-	scroll.size = Vector2(900, 596)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_root.add_child(scroll)
-	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	scroll.add_child(grid)
-	for card in CardDB.unlocked_cards():
-		if not _shown(card):
-			continue
-		var view := CardView.new().setup(card, 1, true, true)
+	for tab in _class_tabs:
+		tab.set_pressed_no_signal(tab.get_meta("class") == player_class)
+	for card: CardData in _views:
+		var view: CardView = _views[card]
 		var count := deck.count(card)
 		var limit := rules.max_spell_copies if card.is_castable() else 1
-		if count >= limit:
-			view.dimmed = true
-		view.tooltip_text += "\nIn deck: %d/%d" % [count, limit]
-		view.pressed.connect(_add.bind(card))
-		grid.add_child(view)
-	scroll.scroll_vertical = _scroll_value
+		view.dimmed = count >= limit
+		view.tooltip_text = "In deck: %d/%d" % [count, limit]
 
 	var side := VBoxContainer.new()
 	side.position = Vector2(932, 20)
@@ -145,8 +208,22 @@ func _build() -> void:
 
 func _set_filter(filter: String) -> void:
 	_filter = filter
-	_build()
-	(_root.find_child("Collection", true, false) as ScrollContainer).set_deferred("scroll_vertical", 0)
+	_refilter()
+
+
+func _set_group(group: int) -> void:
+	_group = group as CardData.SpellGroup
+	_refilter()
+
+
+func _set_element(element: int) -> void:
+	_element = element
+	_refilter()
+
+
+func _refilter() -> void:
+	_apply_filter()
+	_scroll.set_deferred("scroll_vertical", 0)
 
 
 func _shown(card: CardData) -> bool:
@@ -158,7 +235,9 @@ func _shown(card: CardData) -> bool:
 		"Skills":
 			return card.is_gear()
 		"Spells":
-			return card.is_castable()
+			return card.is_castable() \
+				and (_group == CardData.SpellGroup.NONE or UiKit.spell_group_of(card) == _group) \
+				and (_element < 0 or card.element == _element)
 	return true
 
 

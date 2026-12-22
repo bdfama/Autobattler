@@ -11,3 +11,7 @@
 - `RELIC=blood_pact N=100 CLS=mage SOLO=1 YOU=1 REF=1 godot --headless --path . -s tests/balance/runs.gd`: whole runs that start
   with a relic. No relic should lift the share of cleared runs far above the rest.
 - 2026-12-22, after balancing the relics (200 runs): warrior 39%, mage 43% with heroes; alone warrior 21%, mage 11%.
+- `python3 tests/balance/spells.py 150 [spell,spell] [level]`: every spell (and the older combat cards) in the same fights with
+  and without one cast; margin change per energy, by `spell_group` and rarity (~2 min for all). Aim per rarity C/R/E/L = 1/1.2/1.3/1.5
+  times the group's base (about damage and debuff 0.019, buff 0.024, healing 0.052). AoE elemental damage also sets marks for
+  reactions, so it stays high however small the amount.

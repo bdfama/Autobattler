@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/abyssal_spike.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 70
+per_level = 23
+target = 0
+pierce = 40
+
+[resource]
+script = ExtResource("c")
+id = &"abyssal_spike"
+display_name = "Abyssal Spike"
+element = 4
+rarity = 2
+cost = 1
+art = ExtResource("a")
+flavor_text = "Impales a target with dark energy, ignoring part of MR."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 2
+aim_radius = 0.8

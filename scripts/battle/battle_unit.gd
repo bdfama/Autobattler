@@ -82,6 +82,14 @@ var status_sources: Dictionary = {}
 ## Element mark left by player-side damage: a CardData.Element value, 0 (NEUTRAL) = none.
 var mark: int = 0
 var mark_ready_tick: int = 0 ## No new mark before this tick (after a reaction).
+var mark_bonus: int = 0 ## Percent stronger reaction of the current mark (damage spells).
+## Timed stat changes of StatModEffect, kept apart from relic bonuses so both add up:
+## [{"key": String, "card": String, "stats": Dictionary, "until": int (tick), "ticks": int, "when": int, "renew": bool}]
+var mods: Array[Dictionary] = []
+var mod: Dictionary = {} ## Totals of the mods working now.
+var mod_applied: Dictionary = {} ## What of them is already in the fields above.
+## Level 4 debuff spell that moves on when this unit dies: {"card": String, "statuses": Array}
+var spread: Dictionary = {}
 ## Hybrid heroes: the merged-in hero's on-hit effects and ability.
 var part_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
 var part_ability: Dictionary = {} ## {"name": String, "effects": Array[Effect], "level": int, "element": int}
@@ -120,6 +128,16 @@ func is_merged() -> bool:
 
 func bonus_of(stat: String) -> float:
 	return bonus.get(stat, 0.0)
+
+
+func mod_of(stat: String) -> float:
+	return mod.get(stat, 0.0)
+
+
+## Ticks between basic attacks, with the speed changes of spells.
+func attack_interval_ticks() -> int:
+	var speed := mod_of("speed")
+	return attack_ticks if speed == 0.0 else maxi(int(round(attack_ticks / (1.0 + speed / 100.0))), 1)
 
 
 func is_alive() -> bool:
