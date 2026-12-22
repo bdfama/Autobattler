@@ -266,6 +266,10 @@ static func run_header(parent: Control) -> HBoxContainer:
 		var curses := label("Curses: %s" % ", ".join(names), 16, Color("e08ab4"))
 		curses.mouse_filter = Control.MOUSE_FILTER_PASS
 		curses.tooltip_text = "\n".join(curse_tips)
+		# Takes the room that is left, so a long list never pushes the header off screen.
+		curses.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		curses.size_flags_stretch_ratio = 100.0
+		curses.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		bar.add_child(curses)
 	parent.add_child(bar)
 	return bar

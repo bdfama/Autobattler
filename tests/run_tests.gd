@@ -64,6 +64,7 @@ func _initialize() -> void:
 	await _test_relic_swap_in_preparation()
 	_test_class_heroes()
 	_test_light_root_shock()
+	_test_music()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -1761,6 +1762,43 @@ func _test_light_root_shock() -> void:
 	cleric.cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
 	var reactions := cleric._take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "reaction")
 	check(reactions.size() == 1, "one reaction per cast: %d" % reactions.size())
+
+
+func _test_music() -> void:
+	var music: GDScript = load("res://scripts/autoload/music_player.gd")
+	var screens: Dictionary = load("res://scripts/main.gd").get_script_constant_map()["SCREENS"]
+	var tracks := {}
+	for screen: String in screens:
+		for world: String in ["1", "2", "3", "eternal"]:
+			for type: int in [-1, MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+				for won: bool in [true, false]:
+					var track: String = music.track_for(screen, world, type, won)
+					check(track != "" and (track != "menu" or screen == "main_menu"), "%s has its own track" % screen)
+					tracks[track] = true
+	var fights := {}
+	for world: String in ["1", "2", "3", "eternal"]:
+		for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+			fights[music.track_for("battle", world, type)] = true
+	check(fights.size() == 12, "every world and fight kind sounds different")
+	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
+	check(music.world_key(3, false) == "3" and music.world_key(5, true) == "eternal", "world keys")
+	var missing: Array = tracks.keys().filter(func(t: String) -> bool: return not ResourceLoader.exists(music.path_for(t)))
+	check(missing.is_empty(), "music files missing: %s" % ", ".join(PackedStringArray(missing)))
+
+	var save := root.get_node("SaveManager")
+	var player := root.get_node("MusicPlayer")
+	var path: String = save.SAVE_PATH
+	var had_save := FileAccess.file_exists(path)
+	var before := FileAccess.get_file_as_string(path) if had_save else ""
+	var was_on: bool = save.music_on
+	player.set_enabled(not was_on)
+	check(save.music_on != was_on, "the toggle changes the setting")
+	player.set_enabled(was_on)
+	check(save.music_on == was_on, "and back")
+	if had_save:
+		FileAccess.open(path, FileAccess.WRITE).store_string(before)
+	else:
+		DirAccess.remove_absolute(path)
 
 
 func _balance_report() -> void:

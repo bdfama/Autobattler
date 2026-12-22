@@ -24,6 +24,7 @@ EventBus="*res://scripts/autoload/event_bus.gd"
 SaveManager="*res://scripts/autoload/save_manager.gd"
 CardDB="*res://scripts/autoload/card_db.gd"
 RunState="*res://scripts/autoload/run_state.gd"
+MusicPlayer="*res://scripts/autoload/music_player.gd"
 DevChat="*res://scripts/dev/dev_chat.gd"
 
 [display]
