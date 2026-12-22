@@ -12,7 +12,9 @@ const STANDEE_SIZE := Vector2(64, 80)
 const SPRITE_MAX := 64.0
 const MIN_BODY := 48.0
 const BAR_WIDTH := 48.0
-const UNIT_ART_DIR := "res://art/units/"
+## Body movement of units without an animation sheet, in pixels.
+const LUNGE := 14.0
+const HOP := 10.0
 ## Status chips: small squares with the stacks, at most two rows of four.
 const CHIP_SIZE := Vector2(14, 13)
 const CHIPS_PER_ROW := 4
@@ -35,6 +37,11 @@ var unit_id: String = ""
 var cell: Vector2i = Vector2i(-1, -1)
 var board: BoardView
 var draggable: bool = false
+## Direction the unit looks, one of UnitSprite.DIRECTIONS.
+var facing: String = "north-east"
+var _sprite: UnitSprite
+var _body_tween: Tween
+var _body_home: Vector2
 var _enemy: bool = false
 var _curser: bool = false
 ## Bars and marks, drawn above every body.
@@ -66,16 +73,20 @@ var _pressing: bool = false
 
 func setup(display_name: String, element: CardData.Element, art: Texture2D, level: int, is_enemy: bool, items: int = 0) -> UnitToken:
 	_enemy = is_enemy
-	if art != null:
-		var texture := facing_art(art, is_enemy)
+	facing = "south-west" if is_enemy else "north-east"
+	if UnitSprite.has_directions(art):
+		_sprite = UnitSprite.new().setup(art, facing)
+		_body = _sprite
+		_place_sprite()
+	elif art != null:
 		var tex := TextureRect.new()
-		tex.texture = texture
+		tex.texture = art
 		tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var factor := _sprite_scale(texture)
-		tex.size = texture.get_size() * factor
-		tex.position = _place_body(_used_rect(texture), factor)
+		var factor := _sprite_scale(art)
+		tex.size = art.get_size() * factor
+		tex.position = _place_body(_used_rect(art), factor)
 		_body = tex
 	else:
 		_body = _standee(display_name, element)
@@ -109,12 +120,61 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	return self
 
 
-## Units with art in art/units/<name>/ look north-east (heroes) or south-west (enemies).
-static func facing_art(art: Texture2D, is_enemy: bool) -> Texture2D:
-	if not art.resource_path.begins_with(UNIT_ART_DIR):
-		return art
-	var path := art.resource_path.get_base_dir().path_join("south-west.png" if is_enemy else "north-east.png")
-	return load(path) if ResourceLoader.exists(path) else art
+## One placement for every direction and frame, from the default facing, so the feet
+## stay put when the unit turns.
+func _place_sprite() -> void:
+	var texture := _sprite.default_picture()
+	_sprite.factor = _sprite_scale(texture)
+	_sprite.position = _place_body(_used_rect(texture), _sprite.factor)
+
+
+## Turns toward a board cell; its own cell or (-1, -1) keeps the facing.
+func look_at_cell(target: Vector2i) -> void:
+	if target == cell or target == Vector2i(-1, -1):
+		return
+	facing = UnitSprite.direction_for(cell, target)
+	if _sprite != null:
+		_sprite.face(facing)
+
+
+func has_attack_sheet() -> bool:
+	return _sprite != null and _sprite.has_sheet(&"attack")
+
+
+## Attack on the unit at target (may be (-1, -1)): the sheet, or a lunge of the body.
+func play_attack(target: Vector2i, speed: float = 1.0) -> void:
+	if _sprite == null or _sprite.animation != &"cast":
+		look_at_cell(target)
+	if has_attack_sheet():
+		_sprite.play(&"attack", speed)
+		return
+	var index := UnitSprite.DIRECTIONS.find(facing)
+	# Rows turn clockwise from south; squash to the iso view.
+	var way := Vector2.DOWN.rotated(-index * PI / 4.0) * Vector2(1.0, 0.5)
+	_move_body(way.normalized() * LUNGE, speed)
+
+
+func play_cast(target: Vector2i, speed: float = 1.0) -> void:
+	look_at_cell(target)
+	if _sprite != null and _sprite.has_sheet(&"cast"):
+		_sprite.play(&"cast", speed)
+		return
+	_move_body(Vector2(0, -HOP), speed)
+
+
+## Moves only the body and back; the token's position belongs to the move tween.
+func _move_body(offset: Vector2, speed: float) -> void:
+	var body: Variant = _anim if _anim != null else _body
+	if _body_tween != null and _body_tween.is_valid():
+		_body_tween.kill()
+		body.position = _body_home
+	if not is_inside_tree():
+		return
+	_body_home = body.position
+	var time := 0.08 / maxf(speed, 0.01)
+	_body_tween = create_tween()
+	_body_tween.tween_property(body, "position", _body_home + offset, time)
+	_body_tween.tween_property(body, "position", _body_home, time)
 
 
 ## The middle of the soles, in local coordinates.
@@ -195,6 +255,10 @@ func _draw() -> void:
 func set_origin(origin: CardInstance.Origin) -> void:
 	if origin == CardInstance.Origin.NONE:
 		return
+	if origin == CardInstance.Origin.HYBRID and _sprite != null:
+		_sprite.set_hybrid(true)
+		_place_sprite()
+		_hud.position = Vector2(size.x / 2.0, 0)
 	var badge := UiKit.origin_badge(origin)
 	badge.position = Vector2(BAR_WIDTH / 2.0 + 3, -18)
 	_hud.add_child(badge)
@@ -361,9 +425,14 @@ static func _initials(text: String) -> String:
 func drag_preview() -> Control:
 	var preview := Control.new()
 	var copy: Control
-	if _body is TextureRect and _body.visible:
-		var tex := (_body as TextureRect).duplicate() as TextureRect
-		copy = tex
+	if _sprite != null and _sprite.visible:
+		copy = TextureRect.new()
+		(copy as TextureRect).texture = _sprite.picture()
+		(copy as TextureRect).expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		copy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		copy.size = _sprite.size
+	elif _body is TextureRect and _body.visible:
+		copy = (_body as TextureRect).duplicate() as TextureRect
 	else:
 		var box := ColorRect.new()
 		box.color = Color(1, 1, 1, 0.4)
