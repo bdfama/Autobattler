@@ -29,6 +29,8 @@ const ELEMENT_TYPES := {
 }
 ## HP loss that ignores block, by its cause; everything else is "other".
 const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical"}
+## Events that skip_to_end() passes on; the rest is only there to be watched.
+const SKIP_KEEPS: Array[String] = ["died", "add_curse", "draw_request", "energy_request", "energy_regen", "battle_end"]
 
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
@@ -561,6 +563,40 @@ func run_to_end() -> String:
 	while not finished:
 		step()
 	return winner
+
+
+## True when only waiting is left: no living heroes, You have no gear that fights
+## and no card in `hand` can be cast, now or once enough energy has come in.
+func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
+	if finished or _you_fights or not living(Team.PLAYER).is_empty():
+		return false
+	for card in hand:
+		if card.data.is_castable() and card.get_cost() <= rules.max_energy:
+			return false
+	return true
+
+
+## Runs the rest of the fight at once, with the same result as watching it. Pauses when
+## a card is drawn or a hero returns, because then the player may have something to do again.
+## Returns only the events that still matter, plus one HP change per unit.
+func skip_to_end() -> Array[Dictionary]:
+	var hp_before: Dictionary = {}
+	for unit in everyone():
+		hp_before[unit] = unit.hp
+	var kept: Array[Dictionary] = []
+	var paused := false
+	while not finished and not paused:
+		for event in step():
+			if event["type"] in SKIP_KEEPS:
+				kept.append(event)
+			paused = paused or event["type"] == "draw_request"
+		paused = paused or not living(Team.PLAYER).is_empty()
+	for unit: BattleUnit in hp_before:
+		if unit.hp != hp_before[unit]:
+			report_hp(unit, "Skipped", unit.hp - hp_before[unit])
+	var out := _take_events()
+	out.append_array(kept)
+	return out
 
 
 ## Plays a spell card now. Returns false if the battle is over.
