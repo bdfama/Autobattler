@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pyroclast"
+chats = Array[Dictionary]([{
+"line": "QUERY: humans sit near fire. I am fire. Sit?",
+"answers": ["Only if you do not snore.", "Sure.", "Is that safe?"],
+"replies": ["HA. HA. HA. Laugh module: working.", "SITTING CONFIRMED.", "MOSTLY."]
+}, {
+"line": "I tried to hug a tree. It is gone now.",
+"answers": ["You swept it off its roots.", "Poor tree.", "Do not hug me."],
+"replies": ["JOKE FOUND. Saving it. Forever.", "I SENT ITS FAMILY ASH.", "NOTED. Sadly."]
+}, {
+"line": "My core runs hotter when you talk. Defect?",
+"answers": ["No, I am just that hot.", "Let me check the bolts.", "I will talk less, then."],
+"replies": ["CORRECT. Vent open. Vent open.", "Bolts are fine. Continue.", "NEGATIVE. Keep talking."]
+}])
+love_line = "I looked up \"love\". The manual says: do not touch. I disagree."
+love_answer = "Then burn the manual. I love you."
+love_reply = "MANUAL BURNED. Best day logged."
+skill_name = "Climb On"
+description = "You ride on its shoulders for {seconds}s: it attacks for two and nothing can hit you."
+values = {"seconds": 8.0, "attacks": 2.0}

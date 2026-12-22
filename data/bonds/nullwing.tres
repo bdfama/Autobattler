@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nullwing"
+chats = Array[Dictionary]([{
+"line": "...",
+"answers": ["...", "Hello?", "Are you broken?"],
+"replies": ["...Good talk.", "Shh.", "No. Quiet."]
+}, {
+"line": "You left the light on this side. Why?",
+"answers": ["In case you wanted to come closer.", "I forgot.", "So I can see you."],
+"replies": ["...I moved one step. Did you notice?", "Hm.", "Nobody sees me."]
+}, {
+"line": "I know every way out of here. Seven.",
+"answers": ["Which one would you take?", "Good to know.", "Planning to leave?"],
+"replies": ["None. Not tonight.", "Yes.", "I always plan. I never said when."]
+}])
+love_line = "I vanish. It is what I am. I do not want to, here."
+love_answer = "Then be seen. I love you."
+love_reply = "...You always knew where to look."
+skill_name = "Out of the Dark"
+description = "You both vanish for {seconds}s. Then you strike the strongest enemy together: {damage} damage each, always a critical hit."
+values = {"damage_power": 1.9, "seconds": 4.0}

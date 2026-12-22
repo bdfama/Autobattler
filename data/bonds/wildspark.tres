@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wildspark"
+chats = Array[Dictionary]([{
+"line": "Bet I can jump over this fire. Blindfolded.",
+"answers": ["Double or nothing: backwards.", "Please do not.", "I believe you."],
+"replies": ["HA! Now you are talking!", "Boring. But sweet.", "Believing is not betting!"]
+}, {
+"line": "I got this scar from a dragon. Or a goose.",
+"answers": ["Rematch! I hold your coat.", "Which one was it?", "You should be careful."],
+"replies": ["You and me against all geese!", "It had wings. It was angry.", "Careful gives no scars."]
+}, {
+"line": "If we win all this, what do we do first?",
+"answers": ["Something even crazier.", "Sleep for a week.", "Count the gold."],
+"replies": ["I knew I picked the right one!", "Fine. One day. Then we go.", "You count. I spend."]
+}])
+love_line = "My heart does this jump. Not the fighting kind."
+love_answer = "Mine jumps, too. I love you."
+love_reply = "Ha! Then we jump together!"
+skill_name = "Dance of Sparks"
+description = "Jumps between you and the enemies {jumps} times: {damage} fire damage each. Every landing leaves fire for {seconds}s."
+values = {"damage_power": 0.7, "jumps": 6.0, "burn_power": 0.15, "seconds": 4.0}
