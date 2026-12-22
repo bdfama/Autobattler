@@ -17,15 +17,25 @@ const SCREEN := Vector2(1280, 720)
 const ART_SCALE := 2.0
 ## How far the bars of a unit may move up to stay clear of its neighbours'.
 const MAX_HUD_LIFT := 44.0
-## Island per world: texture and the pixel of the floor's top corner in it, and the sky color.
-const WORLDS: Array[Dictionary] = [
-	{"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37), "sky": Color("1c3b40")},
-	{"texture": "res://art/battlefields/ember.png", "corner": Vector2(344, 25), "sky": Color("43231b")},
-	{"texture": "res://art/battlefields/spire.png", "corner": Vector2(345, 54), "sky": Color("2c1d45")},
-]
+## Every island: texture, the pixel of the floor's top corner in it, and the sky color.
+const ISLANDS: Dictionary = {
+	&"verdant": {"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37), "sky": Color("1c3b40")},
+	&"ember": {"texture": "res://art/battlefields/ember.png", "corner": Vector2(344, 25), "sky": Color("43231b")},
+	&"spire": {"texture": "res://art/battlefields/spire.png", "corner": Vector2(345, 54), "sky": Color("2c1d45")},
+	&"frost": {"texture": "res://art/battlefields/frost.png", "corner": Vector2(341, 48), "sky": Color("24405c")},
+}
+## Islands per world. Fights on the way take turns between them; the first is the main one.
+const WORLDS: Array[Array] = [[&"verdant"], [&"ember"], [&"spire", &"frost"]]
 
 ## Act (1-3, Eternal cycles through the worlds). Set before adding to the tree.
 var act: int = 1
+## Floor of the fight in this act (1 = first); picks the island within the world.
+var floor_number: int = 1
+## Marks the free cells a hero can stand on. The floor itself has no drawn tiles.
+var show_spots: bool = false:
+	set(value):
+		show_spots = value
+		_redraw_cells()
 ## Set by the battle screen: returns true if `data` may be dropped on `cell`.
 var can_drop_check: Callable
 var _cells: Dictionary = {} ## Vector2i -> BoardCell
@@ -33,10 +43,11 @@ var _island: Texture2D
 var _island_at: Vector2
 
 
-## The island of an act; worlds without art yet use the first one.
-static func world_for(p_act: int) -> Dictionary:
-	var world := WORLDS[posmod(p_act - 1, WORLDS.size())]
-	return world if ResourceLoader.exists(world["texture"]) else WORLDS[0]
+## The island of a fight. Art that is missing falls back to the first island.
+static func world_for(p_act: int, p_floor: int = 1) -> Dictionary:
+	var names: Array = WORLDS[posmod(p_act - 1, WORLDS.size())]
+	var island: Dictionary = ISLANDS[names[posmod(p_floor - 1, names.size())]]
+	return island if ResourceLoader.exists(island["texture"]) else ISLANDS[&"verdant"]
 
 
 ## Top corner of a cell. Grid corners (x = 0..7, y = 0..10) are valid too.
@@ -102,7 +113,7 @@ static func point_to_cell(point: Vector2) -> Vector2i:
 func _ready() -> void:
 	size = SCREEN
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var world := world_for(act)
+	var world := world_for(act, floor_number)
 	_island = load(world["texture"])
 	_island_at = ORIGIN - (world["corner"] as Vector2) * ART_SCALE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -119,7 +130,7 @@ func _ready() -> void:
 	middle.points = PackedVector2Array([cell_top(Vector2i(0, BattleSim.PLAYER_FIRST_ROW)),
 		cell_top(Vector2i(BattleSim.BOARD_WIDTH, BattleSim.PLAYER_FIRST_ROW))])
 	middle.width = 2.0
-	middle.default_color = Color(1.0, 0.86, 0.55, 0.75)
+	middle.default_color = Color(1.0, 0.86, 0.55, 0.4)
 	add_child(middle)
 	_add_zone_labels()
 
@@ -197,12 +208,14 @@ func add_token(token: UnitToken, cell: Vector2i) -> void:
 	token.position = token_position(token, cell)
 	add_child(token)
 	_sort_tokens()
+	_redraw_cells()
 
 
 func clear_tokens() -> void:
 	for child in get_children():
 		if child is UnitToken:
 			child.queue_free()
+	_redraw_cells()
 
 
 func token_on(cell: Vector2i) -> UnitToken:
@@ -250,3 +263,8 @@ func cell_at(global_point: Vector2) -> Vector2i:
 func highlight_cells(cells: Array[Vector2i]) -> void:
 	for cell: Vector2i in _cells:
 		(_cells[cell] as BoardCell).highlighted = cells.has(cell)
+
+
+func _redraw_cells() -> void:
+	for cell: BoardCell in _cells.values():
+		cell.queue_redraw()

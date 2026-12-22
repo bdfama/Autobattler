@@ -832,6 +832,11 @@ func _test_board_geometry() -> void:
 	for point: Vector2 in [Vector2(730, 120), Vector2(1156, 334), Vector2(550, 640), Vector2(124, 424),
 			Vector2(200, 200), Vector2(1100, 600), Vector2.ZERO]:
 		check(view.point_to_cell(point) == none, "%s is outside the floor" % point)
+	for names: Array in view.WORLDS:
+		for island: StringName in names:
+			check(view.ISLANDS.has(island) and ResourceLoader.exists(view.ISLANDS[island]["texture"]), "island %s has art" % island)
+	check(view.world_for(3, 1) == view.ISLANDS[&"spire"] and view.world_for(3, 2) == view.ISLANDS[&"frost"]
+		and view.world_for(6, 3) == view.ISLANDS[&"spire"], "fights take turns between the islands of a world")
 
 
 func _test_unit_sprite() -> void:
