@@ -61,6 +61,12 @@
   Alone (24 runs): 8 / 16%, as good as unchanged by `solo_damage_factor` 0.25.
 - 2026-12-23, all 21 heroes talk, combo break in: love skills +0.03 (Sunrise Vow, Catch!, Climb On) to +0.08 (Spare Parts, Last Waltz), median +0.056;
   the test plays no hand, so Catch! counts too low. 80 runs, TALK=0 -> 70: warrior 30 -> 40%, mage 51 -> 48% (about 5 points of noise each).
+- Final bosses: `ORDER=0.5 N=64 NSOLO=48 bash tests/balance/final_boss.sh snap /tmp/fb <seed>` saves every team that reaches the
+  last boss (~2 min; repeat with seeds 100 apart), `REPS=2 bash tests/balance/final_boss.sh play /tmp/fb` plays them against the
+  four final and three old act 3 bosses (~3 min; `VS=worldeater` for one). Aim: final bosses within ~6 points, 5-12 under the old ones.
+  2026-12-23, tuned on seeds 0-400, checked on 5000-5400 (~80 teams per class, 49 alone), warrior/mage/alone, before -> after:
+  queen 94/99/100 -> 89/91/95, worldeater 99/100/100 -> 94/89/88, champion 97/97/95 -> 94/91/91, moth 99/98/100 -> 90/89/90;
+  old bosses 99/100/100. Median fight 25 -> 35 s (alone 14 -> 26 s), overtime 1 -> 6%. `ORDER=1` (seeds 6000-6200): 92-98 / 86-98 / 85-98.
 - 2026-12-23, slower fights for Davy (enemy HP up, attack down, `skill_card_seconds` 10, overtime 100 / max 300 s; 100 runs per class,
   `TALK=70 REF=1`, seeds 60000-90000, before -> after): median normal fight mage 5/12/17 -> 12/21/28 s per act, warrior 13/16/21 -> 28/24/28 s;
   bosses 6-23 -> 23-39 (mage), 11-26 -> 25-39 s (warrior); full clears mage 51 -> 51%, warrior 38 -> 39%; alone mage 23 -> 20%, warrior 6 -> 5%.
