@@ -21,6 +21,8 @@ func _init(p_tests) -> void:
 
 
 func run() -> void:
+	var had_charms_enabled: bool = t.lib.rules.charms_enabled
+	t.lib.rules.charms_enabled = true
 	_test_each_charm()
 	_test_times_and_wipes()
 	_test_guards()
@@ -28,6 +30,7 @@ func run() -> void:
 	_test_windows()
 	_test_mirror()
 	_test_order_and_determinism()
+	t.lib.rules.charms_enabled = had_charms_enabled
 
 
 ## A fight with these charms (ids of data/charms) in which only the charms move.

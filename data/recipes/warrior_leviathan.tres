@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"warrior_leviathan"
+display_name = "Leviathan's Wave"
+for_class = &"warrior"
+order = Array[int]([1, 1, 1, 1])
+text = "Washes every enemy to the back row."
+fx = &"wave"
+power = 0.25
+push_back = true

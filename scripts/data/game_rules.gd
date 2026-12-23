@@ -4,8 +4,10 @@ extends Resource
 
 @export_group("Player")
 @export var energy_per_round: int = 3
-## During a fight you get +1 energy every this many seconds. 0 = off.
-@export var energy_regen_seconds: int = 5
+## During a fight you get +1 energy every this many seconds. 0 = off: energy comes with a new hand.
+@export var energy_regen_seconds: int = 0
+## Two hands are at least this many fight seconds apart (FightDeck).
+@export var hand_seconds: float = 5.0
 @export var max_energy: int = 10
 
 @export_group("Cards")
@@ -142,11 +144,29 @@ extends Resource
 @export var mult_hp_per_act: Array[float] = [1.6, 3.8, 13.0]
 ## Eternal: every further act multiplies the last entry by this.
 @export var mult_hp_eternal: float = 1.25
+## Charms are off since the secret recipes took their place. Everything of them is kept: true
+## (with recipes_enabled = false) brings them back.
+@export var charms_enabled: bool = false
 @export var charm_seats: int = 5
 ## Shortest time of one round of the charms; after the last one they rest until then.
 @export var charm_lap_seconds: float = 15.0
 ## Gold for skipping a choice of charms while all seats are full.
 @export var charm_skip_gold: int = 30
+
+@export_group("Recipes")
+@export var recipes_enabled: bool = true
+## What a card without damage (shield, buff) is worth in the recipe slot.
+@export var recipe_card_worth: int = 200
+## Four elements that are no recipe do this share of their cards together, on one enemy.
+@export var recipe_miss_share: float = 0.5
+## Extra damage of a recipe per level it was upgraded this run.
+@export var recipe_level_bonus: float = 0.25
+## The wheel per Mult: from `recipe_wheel_mults[i]` on, the eight parts of `recipe_wheels[i]`.
+@export var recipe_wheel_mults: Array[float] = [1.0, 2.0, 3.5]
+@export var recipe_wheels: Array[PackedFloat32Array] = [
+	PackedFloat32Array([1.0, 1.2, 1.0, 1.5, 1.0, 1.2, 1.0, 1.2]),
+	PackedFloat32Array([1.2, 1.5, 1.2, 2.0, 1.2, 1.5, 1.2, 1.5]),
+	PackedFloat32Array([1.5, 2.0, 1.5, 3.0, 1.5, 2.0, 1.5, 2.0])]
 
 @export_group("You")
 ## Share of the charge your own skills have at the start of a fight.

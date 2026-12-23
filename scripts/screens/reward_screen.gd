@@ -35,6 +35,7 @@ func _ready() -> void:
 		_relic_done = _relics.is_empty()
 	_build()
 	CharmPicker.open_offer(self)
+	RecipePagePicker.open_offer(self)
 
 
 func _build() -> void:

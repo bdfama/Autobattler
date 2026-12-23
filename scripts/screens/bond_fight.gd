@@ -32,11 +32,6 @@ func castable(hand: Array[CardInstance]) -> Array[CardInstance]:
 	return rest
 
 
-## Cards that count towards the hand limit.
-func held(hand: Array[CardInstance]) -> int:
-	return hand.size() - (1 if card != null and hand.has(card) else 0)
-
-
 ## A small heart in place of the uses of the card, and why it can't be played.
 func dress(views: Array[HandCard]) -> void:
 	for view in views:

@@ -19,6 +19,7 @@ var hero_classes: Dictionary = {} ## StringName -> HeroClassData
 var buff_tiles: Dictionary = {} ## StringName -> BuffTileData
 var player_skills: Dictionary = {} ## StringName -> CardData, the skills of the classes
 var charms: Dictionary = {} ## StringName -> CharmData
+var recipes: Dictionary = {} ## StringName -> RecipeData
 var boss_rules: Dictionary = {} ## StringName -> BossRuleData
 var rules: GameRules
 
@@ -37,6 +38,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	hero_classes = _load_folder(root.path_join("hero_classes"))
 	buff_tiles = _load_folder(root.path_join("buff_tiles"))
 	charms = _load_folder(root.path_join("charms"))
+	recipes = _load_folder(root.path_join("recipes"))
 	boss_rules = _load_folder(root.path_join("boss_rules"))
 	player_skills = _load_folder(root.path_join("player_skills"))
 	for unit: UnitData in units.values():

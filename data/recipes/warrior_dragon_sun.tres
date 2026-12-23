@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"warrior_dragon_sun"
+display_name = "Dragon's Sun"
+for_class = &"warrior"
+order = Array[int]([3, 3, 3, 3])
+text = "Burns every enemy."
+fx = &"sun"
+power = 0.25
+burn = 6

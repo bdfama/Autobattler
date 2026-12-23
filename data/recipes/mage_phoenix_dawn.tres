@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_phoenix_dawn"
+display_name = "Phoenix Dawn"
+for_class = &"mage"
+order = Array[int]([3, 5, 5, 3])
+text = "Heals your team fully. Burns enemies."
+fx = &"sun"
+power = 0.31
+heal = 1.0
+burn = 6

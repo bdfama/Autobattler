@@ -519,8 +519,9 @@ static func interest_rule() -> String:
 
 
 ## Top bar: HP, gold, world and floor, curses, then the relics. Only icons and numbers; the
-## tooltips explain them. `keep_free` is the width a screen needs for its own buttons at the right.
-static func run_header(parent: Control, keep_free: float = 0.0) -> HBoxContainer:
+## tooltips explain them. `keep_free` is the width a screen needs for its own buttons at the right,
+## `recipes` = false when the screen has its own "Recipes" button.
+static func run_header(parent: Control, keep_free: float = 0.0, recipes: bool = true) -> HBoxContainer:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	bar.offset_left = 16
@@ -553,6 +554,10 @@ static func run_header(parent: Control, keep_free: float = 0.0) -> HBoxContainer
 		var curses := stat("curse", str(RunState.afflictions.size()), 20, CURSE_TEXT, "Curses\n" + "\n".join(curse_tips))
 		curses.name = "Curses"
 		bar.add_child(curses)
+	if recipes:
+		var book := RecipeBookButton.new()
+		book.host = parent
+		bar.add_child(book)
 	bar.add_child(RelicBar.new().setup(parent))
 	parent.add_child(bar)
 	return bar

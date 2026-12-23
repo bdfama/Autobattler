@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_hellgate"
+display_name = "Hellgate"
+for_class = &"mage"
+order = Array[int]([4, 3, 3, 4])
+text = "Burns every enemy, twice as long."
+fx = &"hole"
+power = 0.4
+burn = 12

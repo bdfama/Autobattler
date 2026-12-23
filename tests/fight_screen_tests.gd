@@ -20,7 +20,10 @@ func run() -> void:
 	_save.set_hand_sorting("element|-1|-1", false)
 	var kit = load("res://scripts/ui/ui_kit.gd")
 	t.check(kit.number(999) == "999" and kit.number(-12340) == "-12,340" and kit.number(1234567) == "1,234,567", "big numbers get separators")
+	t.lib.rules.recipes_enabled = false # The sort panel stands where the recipe slot is.
 	await _test_stacks_sorting_and_keys()
+	t.lib.rules.recipes_enabled = true
+	await _test_recipe_slot()
 	await _test_rail_hand_rail()
 	await _test_outcomes_and_strips()
 	await _test_range_states()
@@ -124,6 +127,40 @@ func _test_stacks_sorting_and_keys() -> void:
 	_screen._input(t._button(at, false))
 	t.check(aim.card == null and _screen.hand.size() == 2 and _screen.energy < 10, "and dropping it casts")
 	_close()
+
+
+func _test_recipe_slot() -> void:
+	var data: Dictionary = _save._recipe_data.duplicate(true)
+	_save._recipe_data.clear()
+	_save._recipe_books.clear()
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_screen.speed = 4.0
+	_screen.energy = 1
+	_give(["fireball", "tidal_surge", "fireball", "tidal_surge"])
+	var cards: Array = _screen.hand.duplicate()
+	t.check(_screen._slot != null and not _screen._sort.visible and not _screen.slot_card(cards[0]), "the slot is closed while you have energy")
+	_screen.energy = 0
+	_screen._refresh_hand()
+	var before: int = _screen.sim.team_stats().size()
+	for card: CardInstance in cards.slice(0, 3):
+		_screen._on_card_clicked(card)
+	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.size() == 1 and _screen.energy == 0 and before > 0, "a click slots a leftover card, free")
+	var plain: float = _screen.sim.mult.value()
+	_screen._on_card_clicked(cards[3])
+	t.check(_screen._brewing and _screen.sim.recipes.pending()["right"] == 4 and not _screen.slot_card(cards[3]), "the fourth card starts the brew: perfect order")
+	for i in 900:
+		if not _screen._brewing:
+			break
+		var brew = _screen.get_children().filter(func(c: Node) -> bool: return c is Control and c.has_signal(&"finished") and c.has_method(&"play"))
+		if not brew.is_empty():
+			brew[0].advance(0.1)
+		await t.process_frame
+	t.check(not _screen._brewing and _screen.sim.recipes.slot.is_empty() and _screen._slotted.is_empty() and plain >= 1.0, "the brew ends and empties the slot")
+	t.check(cards.all(func(c: CardInstance) -> bool: return _screen.deck.all_cards().has(c)), "the cards come back in a later hand")
+	t.check(_save.recipe_book(&"warrior").known(&"warrior_boiling_sea") or _save.recipe_book(&"mage").count() > 0, "the book has the new recipe")
+	await _close()
+	_save._recipe_data = data
+	_save._recipe_books.clear()
 
 
 func _test_rail_hand_rail() -> void:
