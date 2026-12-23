@@ -7,7 +7,7 @@ extends Control
 ## The battle screen uses it `docked`: a HeroSummary top left (the HeroPanel is its popup)
 ## and a centered PrepChooser with large tiles of the bench or the bag (the screen's step,
 ## `set_step`), plus a drop zone bottom right while something from the field is carried.
-## TeamScreen shows it on the map.
+## On the map the Heroes tab of TeamScreen is a `HeroesTab`, which only draws it differently.
 
 ## The team changed (gear moved). The owner redraws what depends on it.
 signal changed
@@ -19,10 +19,8 @@ signal bench_requested(hero: CardInstance)
 signal notice(text: String)
 enum Tab { HEROES, GEAR }
 
-const SIZE := Vector2(1200, 500) ## On the map; docked it fills the screen.
-const BENCH_AREA := Vector2(640, 220) ## Eight pieces on a row.
+const BENCH_AREA := Vector2(640, 220)
 const BAG_AREA := Vector2(548, 220)
-const MAP_HERO_PANEL := Vector2(1200, 278)
 const SCREEN := Vector2(1280, 720)
 const STASH := Rect2(700, 604, 240, 100) ## Drop zone for what comes off the field.
 const CHOOSER_COLUMNS := 5
@@ -55,41 +53,49 @@ var _close_details: Button
 
 
 func _ready() -> void:
-	custom_minimum_size = SCREEN if docked else SIZE
+	custom_minimum_size = SCREEN
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bench = PieceArea.new().setup("" if docked else ("Bench" if placing else "Heroes"),
-		CHOOSER_COLUMNS if docked else 8, BENCH_AREA, UiKit.TRIM, not docked)
+	if docked:
+		_build_docked()
+	else:
+		_build_view()
+	refresh()
+
+
+## The layout off the battle screen; it sets `_bench` and `_bag` (HeroesTab).
+func _build_view() -> void:
+	_bench = PieceArea.new().setup(CHOOSER_COLUMNS, BENCH_AREA, UiKit.TRIM)
+	_bag = PieceArea.new().setup(CHOOSER_COLUMNS, BAG_AREA, UiKit.TRIM)
+	add_child(_bench)
+	add_child(_bag)
+
+
+## Shows the selected hero off the battle screen (null = nothing selected).
+func _show_hero(_hero: CardInstance, _unit: BattleUnit, _bonus: Dictionary) -> void:
+	pass
+
+
+func _open_skills(hero: CardInstance) -> void:
+	var popup := SkillPicker.open(popup_host if popup_host != null else self, hero, _read_only)
+	popup.changed.connect(func() -> void:
+		select(hero)
+		changed.emit())
+
+
+func _build_docked() -> void:
+	_bench = PieceArea.new().setup(CHOOSER_COLUMNS, BENCH_AREA, UiKit.TRIM)
 	_bench.clicked.connect(_on_bench_clicked)
 	_bench.can_drop_check = func(data: Dictionary) -> bool: return placing and data.has("hero_cell")
 	_bench.dropped.connect(func(data: Dictionary) -> void: bench_requested.emit(RunState.board[data["hero_cell"]]))
-	_bag = PieceArea.new().setup("" if docked else "Skills",
-		CHOOSER_COLUMNS if docked else 7, BAG_AREA, UiKit.TRIM, not docked)
-	_bag.position = Vector2(SIZE.x - BAG_AREA.x, 0)
+	_bag = PieceArea.new().setup(CHOOSER_COLUMNS, BAG_AREA, UiKit.TRIM)
 	_bag.clicked.connect(_on_bag_clicked)
 	_bag.can_drop_check = func(data: Dictionary) -> bool:
 		return data.has("card") and RunState.holder_of(data["card"]) != null
 	_bag.dropped.connect(func(data: Dictionary) -> void: _unequip(data["card"]))
-	if not docked:
-		add_child(_bench)
-		add_child(_bag)
 	hero_panel = HeroPanel.new()
-	if not docked:
-		hero_panel.custom_minimum_size = MAP_HERO_PANEL
-		hero_panel.size = MAP_HERO_PANEL
-		hero_panel.position = Vector2(0, SIZE.y - MAP_HERO_PANEL.y)
 	add_child(hero_panel)
-	hero_panel.skills_requested.connect(func(hero: CardInstance) -> void:
-		var popup := SkillPicker.open(popup_host if popup_host != null else self, hero, _read_only)
-		popup.changed.connect(func() -> void:
-			select(hero)
-			changed.emit()))
-	if docked:
-		_build_docked()
-	refresh()
-
-
-func _build_docked() -> void:
+	hero_panel.skills_requested.connect(_open_skills)
 	chooser = PrepChooser.new()
 	chooser.name = "Chooser"
 	for area: PieceArea in [_bench, _bag]:
@@ -98,7 +104,7 @@ func _build_docked() -> void:
 		area.add_theme_stylebox_override("panel", style)
 		chooser.body.add_child(area)
 	add_child(chooser)
-	stash = PieceArea.new().setup("", 1, STASH.size, UiKit.GOLD)
+	stash = PieceArea.new().setup(1, STASH.size, UiKit.GOLD)
 	stash.name = "Stash"
 	stash.position = STASH.position
 	stash.visible = false
@@ -205,26 +211,30 @@ func set_fight_mode() -> void:
 func select(hero: CardInstance, unit: BattleUnit = null, bonus: Dictionary = {}) -> void:
 	selected = hero
 	if hero == null:
-		hero_panel.show_empty()
 		if docked:
+			hero_panel.show_empty()
 			summary.visible = false
 			show_details(false)
+		else:
+			_show_hero(null, null, {})
 		return
 	if hero.is_you and unit == null:
 		var preview := _preview_you()
 		unit = preview.commander
 		bonus = preview.you_bonus()
 	var shown := unit if unit != null else RunState.preview_unit(hero)
-	if docked: # Before show_hero, which fits the panel to it.
-		hero_panel.custom_minimum_size = HeroPanel.size_for(hero)
-		hero_panel.size = hero_panel.custom_minimum_size
-		_close_details.position.x = hero_panel.position.x + hero_panel.custom_minimum_size.x + 4
+	if not docked:
+		_show_hero(hero, shown, bonus)
+		return
+	# Before show_hero, which fits the panel to it.
+	hero_panel.custom_minimum_size = HeroPanel.size_for(hero)
+	hero_panel.size = hero_panel.custom_minimum_size
+	_close_details.position.x = hero_panel.position.x + hero_panel.custom_minimum_size.x + 4
 	hero_panel.show_hero(hero, shown, bonus)
 	_wire_slots(hero_panel.slots)
-	if docked:
-		summary.visible = true
-		summary.show_hero(hero, shown)
-		_wire_slots(summary.slots)
+	summary.visible = true
+	summary.show_hero(hero, shown)
+	_wire_slots(summary.slots)
 
 
 func _wire_slots(slots: Array[PieceIcon]) -> void:

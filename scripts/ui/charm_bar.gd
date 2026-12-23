@@ -1,12 +1,18 @@
 class_name CharmBar
 extends Control
 ## The five charm seats ("Charm_0".."Charm_4"), left to right. Lit when the charm counts, dim
-## otherwise. Outside a fight charms move by drag or by clicking two seats.
+## otherwise. Outside a fight charms move by drag or by clicking two seats. The large seats
+## of the Relics tab (`setup_large`) are diamonds: a click opens the charm, a drag moves it.
+
+signal opened(charm: CharmData)
 
 const SEAT := 36.0
 const GAP := 3.0
+const LARGE_SEAT := 116.0
+const LARGE_GAP := 28.0
 
 var editable: bool = false
+var large: bool = false
 ## Seat picked up by a click, -1 = none.
 var picked: int = -1
 var _mult: TeamMult ## The fight's Mult; null outside a fight.
@@ -29,6 +35,14 @@ func setup(p_editable: bool) -> CharmBar:
 	RunState.changed.connect(refresh)
 	refresh()
 	return self
+
+
+## Large diamond seats, for a screen of their own.
+func setup_large() -> CharmBar:
+	large = true
+	size = Vector2(RunState.rules.charm_seats * (LARGE_SEAT + LARGE_GAP) - LARGE_GAP, LARGE_SEAT)
+	custom_minimum_size = size
+	return setup(true)
 
 
 ## The charms are fixed from here on; `mult` says which count.
@@ -84,6 +98,9 @@ func _build(active: Array) -> void:
 		child.queue_free()
 	for i in RunState.rules.charm_seats:
 		var charm: CharmData = RunState.charms[i] if i < RunState.charms.size() else null
+		if large:
+			_add_large_seat(i, charm, i < active.size() and active[i])
+			continue
 		var seat := Button.new()
 		seat.name = "Charm_%d" % i
 		seat.position = Vector2(i * (SEAT + GAP), 0)
@@ -114,6 +131,21 @@ func _build(active: Array) -> void:
 		seat.pressed.connect(_click.bind(i))
 		seat.set_drag_forwarding(_drag_from.bind(i), _can_drop_on, _drop_on.bind(i))
 		add_child(seat)
+
+
+func _add_large_seat(index: int, charm: CharmData, on: bool) -> void:
+	var seat := Diamond.new().setup(LARGE_SEAT, charm.art if charm != null else null, 64.0, Color("0d1416"))
+	seat.name = "Charm_%d" % index
+	seat.position = Vector2(index * (LARGE_SEAT + LARGE_GAP), 0)
+	seat.rim = UiKit.rarity_color(charm.rarity) if charm != null else Color("4a483e")
+	seat.tooltip_text = "Empty charm seat"
+	if charm != null:
+		seat.picture_tint = Color.WHITE if on else Color(0.55, 0.58, 0.6)
+		seat.tooltip_text = tooltip_of(charm) + "\nCharms count from left to right. Drag to move."
+		seat.pressed.connect(func() -> void: opened.emit(charm))
+	seat.set_meta(&"lit", on)
+	seat.set_drag_forwarding(_drag_from.bind(index), _can_drop_on, _drop_on.bind(index))
+	add_child(seat)
 
 
 func _light(seat: Button, on: bool) -> void:

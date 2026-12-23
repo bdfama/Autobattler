@@ -10,7 +10,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Relic: `RelicData` + `RelicEffect`s in `data/relics`, each with its own 32x32 icon `art/relics/<id>.png` (`TriggerRelicEffect`: effects on fight start, first attack, first seconds, a time, an enemy death, half HP or a played card, +1 level per world; `YouRelicEffect`: your attack, HP, slots, solo attack, lifesteal); afflictions in `data/afflictions`; blessings in `data/blessings`.
 - Buff tile: `BuffTileData` in `data/buff_tiles/<zone>` (tier 1-3, `mods` = StatMod key -> key in `values`, `rule` in `BuffTileRules`), icon 96x96 without frame in `art/buff_tiles/`. Numbers are Davy's; tune `values` only, the text follows. Measure with `tests/balance/tiles.gd`.
 - Class: `PlayerClassData` in `data/classes`. Perk: `PerkData` in `data/perks` (`for_heroes`, `for_items` = skills, `for_spells` = spell upgrades with `cast_effects`). Combo: `SkillComboData` in `data/combos`.
-- Heroes in play: 20 of the 40. The rest have `shelved = true` in their card (`data/cards/heroes`); remove that line to turn one back on (the test counting 20 / 20 then needs the new number).
+- Heroes in play: 21 of the 40 (ids wildspark, solpetal and sporeveil are shown as Warbanner, Sunlion and Spiritmask). The rest have `shelved = true` in their card (`data/cards/heroes`); remove that line to turn one back on (the test counting 21 / 19 then needs the new number).
 - Locked card: untick `unlocked_by_default`, set `unlock_cost_gems`.
 - Hit-count passive skill: `every_n_attacks` (N-th attack; 11 = "after every 10, the next one") with `nth_attack_damage` (x level) and/or `nth_attack_stun` + `_per_level` seconds. Examples: `fire_attack`, `concussion`.
 

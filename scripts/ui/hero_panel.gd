@@ -50,7 +50,8 @@ func show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary = {}) -> 
 	row.add_theme_constant_override("separation", 12)
 	add_child(row)
 	row.add_child(_identity(hero))
-	row.add_child(_you_abilities(hero, unit, bonus) if hero.is_you else _abilities(hero, unit))
+	var blocks := blocks_of(hero, unit, bonus)
+	row.add_child(_text_box(blocks[0], blocks[1]))
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
 	side.add_theme_constant_override("separation", 8)
@@ -108,13 +109,19 @@ func _identity(hero: CardInstance) -> Control:
 
 
 ## You: the Lone Wolf bonus, then what your gear does.
-func _you_abilities(you: CardInstance, stats: BattleUnit, bonus: Dictionary) -> Control:
+## The named texts of a hero or you: [own blocks, blocks of the merged-in half].
+## A block is {"name", "text", "element"} with "title", "info" and "fusion" where they apply.
+static func blocks_of(hero: CardInstance, stats: BattleUnit, bonus: Dictionary = {}) -> Array:
+	return [_you_blocks(hero, stats, bonus), []] if hero.is_you else _hero_blocks(hero, stats)
+
+
+static func _you_blocks(you: CardInstance, stats: BattleUnit, bonus: Dictionary) -> Array:
 	var blocks: Array = [_block(lone_wolf_text(bonus), CardData.Element.NEUTRAL)]
 	blocks.append_array(_cast_blocks(stats))
 	blocks.append_array(_passive_blocks(you))
 	if you.items.is_empty():
 		blocks.append(_block("Give yourself a skill to fight along.", CardData.Element.NEUTRAL))
-	return _text_box(blocks)
+	return blocks
 
 
 static func lone_wolf_text(bonus: Dictionary) -> String:
@@ -130,14 +137,14 @@ static func lone_wolf_text(bonus: Dictionary) -> String:
 
 
 ## One block of the text column: the name on its own line, its effect below.
-func _block(line: String, element: CardData.Element) -> Dictionary:
+static func _block(line: String, element: CardData.Element) -> Dictionary:
 	var colon := line.find(": ")
 	if colon < 0:
 		return {"name": "", "text": line, "element": element}
 	return {"name": line.left(colon), "text": line.substr(colon + 2), "element": element}
 
 
-func _cast_blocks(stats: BattleUnit) -> Array:
+static func _cast_blocks(stats: BattleUnit) -> Array:
 	var blocks: Array = []
 	for cast in stats.skill_casts:
 		var block := {"name": "Combo skill" if cast["combo"] else "Skill", "text": "", "title": cast["name"],
@@ -150,7 +157,7 @@ func _cast_blocks(stats: BattleUnit) -> Array:
 
 
 ## The popup of a skill that comes from equipped gear.
-func _cast_info(holder: CardInstance, title: String) -> Dictionary:
+static func _cast_info(holder: CardInstance, title: String) -> Dictionary:
 	if holder == null:
 		return {}
 	for gear in holder.items:
@@ -165,7 +172,7 @@ func _cast_info(holder: CardInstance, title: String) -> Dictionary:
 	return {}
 
 
-func _passive_blocks(holder: CardInstance) -> Array:
+static func _passive_blocks(holder: CardInstance) -> Array:
 	var blocks: Array = []
 	for gear in holder.items:
 		if gear.data.is_passive():
@@ -245,7 +252,7 @@ static func _unit_lines(unit: UnitData, level: int) -> PackedStringArray:
 	return lines
 
 
-func _abilities(hero: CardInstance, stats: BattleUnit) -> Control:
+static func _hero_blocks(hero: CardInstance, stats: BattleUnit) -> Array:
 	var blocks: Array = []
 	var merged: Array = []
 	var element := hero.data.element
@@ -275,14 +282,11 @@ func _abilities(hero: CardInstance, stats: BattleUnit) -> Control:
 	blocks.append_array(extra)
 	if blocks.is_empty():
 		blocks.append(_block("No ability. Equip a skill to give it one.", element))
-	return _text_box(blocks, merged)
+	return [blocks, merged]
 
 
-func _stats(unit: BattleUnit, you: bool) -> Control:
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", -3)
+## [icon id or element, value] per stat.
+static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 	var rows: Array = [
 		["heart", "%d/%d" % [unit.hp, unit.max_hp]],
 		["sword", str(unit.attack)],
@@ -303,6 +307,15 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 		rows.append([element, "%d%%" % unit.resists.get(element, 0)])
 	if rows.size() % 2 == 1:
 		rows.append(["mana", "%d/%d" % [unit.mana, unit.max_mana]])
+	return rows
+
+
+func _stats(unit: BattleUnit, you: bool) -> Control:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", -3)
+	var rows := stat_rows(unit, you)
 	# Two stats per line: the first half on the left, the second half on the right.
 	var half := rows.size() / 2
 	for i in half:
@@ -349,15 +362,19 @@ func _gear(hero: CardInstance) -> Control:
 		var icon := PieceIcon.new()
 		icon.slot = i
 		icon.locked = i >= hero.item_slots()
-		var caption := "Empty"
-		if icon.locked:
-			caption = "Act %d" % (i - rules.you_slots + 2) if hero.is_you else "Level %d" % (i + 1)
-		icon.setup(hero.items[i] if i < hero.items.size() else null, caption)
+		icon.setup(hero.items[i] if i < hero.items.size() else null, slot_caption(hero, i))
 		if icon.locked:
 			icon.modulate = Color(1, 1, 1, 0.45)
 		grid.add_child(icon)
 		slots.append(icon)
 	return column
+
+
+## What an empty or locked gear slot says.
+static func slot_caption(hero: CardInstance, index: int) -> String:
+	if index < hero.item_slots():
+		return "Empty"
+	return "Act %d" % (index - RunState.rules.you_slots + 2) if hero.is_you else "Level %d" % (index + 1)
 
 
 func _centered(text: String, font_size: int, color: Color) -> Label:

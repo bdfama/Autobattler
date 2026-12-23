@@ -1,11 +1,15 @@
 class_name TeamMult
 extends RefCounted
 ## The Mult of a fight: all damage of the player's side to enemies is multiplied by it.
-## It starts at x1, the order you play cards in builds it, and charms apply left to right
-## after that base row. Pure logic without rng; BattleSim feeds it what happens.
+## It starts at x1, the order you play cards in builds it (the combo), and charms apply left to
+## right after that base row. A card of a wrong element breaks the combo: all Mult won
+## during the fight is gone, from the order and from charms that count (LOST_RULES). The rest of
+## the charms stays, and KEEP charms soften or stop the break. Pure logic without rng; BattleSim feeds it what happens.
 
 ## Rules that count during the fight; all others are fixed when the fight starts.
 const LIVE_RULES: Array[StringName] = [&"reaction", &"crit", &"kill", &"card", &"cards", &"same", &"opposite", &"dusk", &"big_card", &"skill", &"time"]
+## Charm rules whose count goes back to 0 when the combo breaks.
+const LOST_RULES: Array[StringName] = [&"reaction", &"crit", &"kill", &"card", &"same", &"opposite", &"dusk", &"big_card", &"skill"]
 ## Base rows in front of the charm seats.
 const BASE_ROWS := 1
 ## Pairs of opposite elements, in either order; a new pair is one line.
@@ -20,12 +24,16 @@ const WILD: Array[int] = [CardData.Element.SHADOW, CardData.Element.LIGHT]
 var best: float = 1.0
 ## Element of the last card played that had one; NEUTRAL = none yet.
 var last_element: int = CardData.Element.NEUTRAL
-## Cards in a row that fitted the one before them.
+## Id of the `mult` event of a broken combo.
+const BREAK := &"break"
+
+## Cards in the combo: those in a row that fitted, with the one that started it.
 var streak: int = 0
 
 var _value: float = 1.0
-var _step: float
-var _step_max: float
+var _same: float
+var _dusk: float
+var _opposite: float
 var _rows: Array[Dictionary] = []
 ## Called as emit("mult", data).
 var _emit: Callable
@@ -33,9 +41,10 @@ var _emit: Callable
 
 func _init(rules: GameRules, emit: Callable) -> void:
 	_emit = emit
-	_step = rules.mult_step
-	_step_max = rules.mult_step_max
-	# Its amount is everything the order gave so far.
+	_same = rules.mult_same
+	_dusk = rules.mult_dusk
+	_opposite = rules.mult_opposite
+	# Its amount is what the combo gave so far.
 	_rows = [_row(&"cards", CharmData.Op.ADD, &"order", 0.0, 0, 0)]
 
 
@@ -54,7 +63,7 @@ func setup(charms: Array[CharmData], facts: Dictionary) -> void:
 		if copied == null:
 			_rows.append(_row(id, CharmData.Op.COPY, &"", 0.0, 0, i))
 		else:
-			_rows.append(_row(id, copied.op, copied.rule, copied.amount, _start_count(copied, facts), i, copied.need))
+			_rows.append(_row(id, copied.op, copied.rule, copied.amount, _start_count(copied, facts), i, copied.need, copied.elements))
 	_value = _compute()
 	best = _value
 
@@ -70,6 +79,8 @@ func active(index: int) -> bool:
 	var row := _rows[index + BASE_ROWS]
 	if row["op"] == CharmData.Op.TIMES:
 		return _met(row, row["count"])
+	if row["op"] == CharmData.Op.KEEP:
+		return row["count"] > 0
 	return row["rule"] in LIVE_RULES or row["count"] > 0
 
 
@@ -104,21 +115,47 @@ func fits(element: int) -> bool:
 	if element == CardData.Element.NEUTRAL:
 		return false
 	return last_element == CardData.Element.NEUTRAL or element == last_element or element in WILD \
-		or last_element in WILD or opposites(last_element, element)
+		or last_element in WILD or opposites(last_element, element) or _linked(last_element, element)
 
 
 static func opposites(a: int, b: int) -> bool:
 	return OPPOSITES.has([a, b]) or OPPOSITES.has([b, a])
 
 
+## Whether a charm lets these two elements chain.
+func _linked(a: int, b: int) -> bool:
+	for row in _rows:
+		if row["rule"] == &"link" and a in row["elements"] and b in row["elements"]:
+			return true
+	return false
+
+
+## Whether a card of `element` would break the order (a charm can still save the combo).
+func breaks(element: int) -> bool:
+	return element != CardData.Element.NEUTRAL and not fits(element)
+
+
 ## You played a card: first the order, then every charm it counts for.
 func count_card(element: int, cost: int) -> void:
 	var raised := _card_rules(element)
 	var gain := _order_gain(element)
+	var broken := breaks(element)
+	var share := _kept_share(element)
+	var saver := _saver() if broken and _compute({}, 0, 0.0) < _value else {}
+	if broken:
+		streak = streak + 1 if not saver.is_empty() else 1
+	elif element != CardData.Element.NEUTRAL:
+		streak += 1
 	if element != CardData.Element.NEUTRAL:
-		streak = streak + 1 if fits(element) else 0
 		last_element = element
-	if gain > 0.0:
+	if not saver.is_empty():
+		saver["count"] -= 1
+		_emit.call("mult", {"value": _value, "gain": 0.0, "id": saver["id"], "index": saver["index"]})
+	elif broken:
+		for row in _rows:
+			_cut(row, share)
+		_update(_rows[0], BREAK)
+	elif gain > 0.0:
 		var row := _rows[0]
 		row["amount"] = snappedf(row["amount"] + gain, 0.0001)
 		row["count"] = 1
@@ -134,11 +171,45 @@ func preview(element: int, cost: int, reactions: int, skill_cast: bool = false) 
 	extra[&"reaction"] = reactions
 	extra[&"skill"] = int(skill_cast)
 	extra[&"order"] = _order_gain(element)
-	return _compute(extra, cost)
+	return _compute(extra, cost, _kept_share(element))
 
 
+## What the order gives for this card.
 func _order_gain(element: int) -> float:
-	return minf(_step * (streak + 1), _step_max) if fits(element) else 0.0
+	if fits(element):
+		if last_element == CardData.Element.NEUTRAL or element == last_element:
+			return _same
+		if element in WILD or last_element in WILD or not opposites(last_element, element):
+			return _dusk
+		return _opposite
+	return 0.0
+
+
+## The share of the won Mult that is left after a card of `element`: 1 unless it breaks the combo.
+func _kept_share(element: int) -> float:
+	if not breaks(element) or not _saver().is_empty():
+		return 1.0
+	var lost := 1.0
+	for row in _rows:
+		if row["op"] == CharmData.Op.KEEP and row["rule"] == &"soften":
+			lost *= 1.0 - row["amount"]
+	return 1.0 - lost
+
+
+## Leaves `share` of what a row won during the fight.
+func _cut(row: Dictionary, share: float) -> void:
+	if not row["seat"]:
+		row["amount"] = snappedf(row["amount"] * share, 0.0001)
+	elif row["rule"] in LOST_RULES:
+		row["count"] = int(row["count"] * share)
+
+
+## The first charm that still stops a break; empty when none does.
+func _saver() -> Dictionary:
+	for row in _rows:
+		if row["op"] == CharmData.Op.KEEP and row["rule"] == &"forgive" and row["count"] > 0:
+			return row
+	return {}
 
 
 ## The rules a card counts for. `same` and `opposite` look at the element before it.
@@ -158,6 +229,10 @@ func _card_rules(element: int) -> Dictionary:
 func _start_count(charm: CharmData, facts: Dictionary) -> int:
 	var heroes: int = facts["heroes"]
 	match charm.rule:
+		&"forgive":
+			return charm.need
+		&"soften", &"link":
+			return 1
 		&"heroes":
 			return heroes
 		&"elements":
@@ -189,9 +264,14 @@ func _met(row: Dictionary, times: int) -> bool:
 	return times >= (row["need"] if row["rule"] == &"cards" else 1)
 
 
-func _compute(extra: Dictionary = {}, cost: int = 0) -> float:
+## `share`: how much of the won Mult is left, for a card that breaks the combo.
+func _compute(extra: Dictionary = {}, cost: int = 0, share: float = 1.0) -> float:
 	var total := 1.0
-	for row in _rows:
+	for each in _rows:
+		var row := each
+		if share < 1.0:
+			row = each.duplicate()
+			_cut(row, share)
 		if not row["seat"]:
 			total += row["amount"] * row["count"] + float(extra.get(row["rule"], 0.0))
 			continue
@@ -205,16 +285,17 @@ func _compute(extra: Dictionary = {}, cost: int = 0) -> float:
 	return snappedf(total, 0.0001)
 
 
-func _update(row: Dictionary) -> void:
+func _update(row: Dictionary, id: StringName = row["id"]) -> void:
 	var next := _compute()
 	if next == _value:
 		return
 	var gain := next - _value
 	_value = next
 	best = maxf(best, next)
-	_emit.call("mult", {"value": next, "gain": gain, "id": row["id"], "index": row["index"] if row["seat"] else -1})
+	_emit.call("mult", {"value": next, "gain": gain, "id": id, "index": row["index"] if row["seat"] else -1})
 
 
-func _row(id: StringName, op: CharmData.Op, rule: StringName, amount: float, times: int, index: int, need: int = 0) -> Dictionary:
-	return {"id": id, "op": op, "rule": rule, "amount": amount, "count": times, "index": index, "need": need,
+func _row(id: StringName, op: CharmData.Op, rule: StringName, amount: float, times: int, index: int, need: int = 0,
+		elements: Array[int] = []) -> Dictionary:
+	return {"id": id, "op": op, "rule": rule, "amount": amount, "count": times, "index": index, "need": need, "elements": elements,
 		"seat": _rows.size() >= BASE_ROWS}

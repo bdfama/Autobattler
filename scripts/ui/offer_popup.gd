@@ -2,7 +2,7 @@ class_name OfferPopup
 extends Control
 ## Full-screen close-up of one thing: its picture on a tilted card with stripes in the element
 ## color, beside it the card with everything it does, and Buy and Close below. Esc, right click
-## or a click beside it closes it. Fill it with `card_info`, `relic_info` or an own dictionary:
+## or a click beside it closes it. Fill it with `card_info`, `relic_info`, `charm_info` or an own dictionary:
 ## title, kind, picture, zoom (size of the picture), element, rarity (-1 = none), level,
 ## origin, strip ([icon, text, tooltip] entries), blocks ([heading, text, muted]), price
 ## (< 0 = nothing to buy), maxed.
@@ -94,12 +94,41 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 	return info
 
 
+## A card you own, with its level, uses left, perks and fusion. Nothing to buy.
+static func instance_info(card: CardInstance) -> Dictionary:
+	var info := card_info(card.data, card.level, card.origin)
+	info["title"] = card.get_display_name()
+	info["level"] = 0
+	info["maxed"] = false
+	info["price"] = -1
+	if card.data.is_castable():
+		info["strip"] = [["mana", str(card.get_cost()), "Energy to play it"],
+			["", "%d/%d" % [card.uses_left, card.max_uses_now()] if card.uses_left >= 0 else "∞", "Uses left"]]
+	if card.part != null or not card.perks.is_empty() or card.data.is_castable():
+		var flavor: Array = info["blocks"].filter(func(b: Array) -> bool: return b[2] and b[0] == "")
+		info["blocks"] = [["", card.get_description(), false]] + flavor
+	var holder := RunState.holder_of(card) if card.data.is_gear() else null
+	if holder != null:
+		info["blocks"].append(["", "Held by %s" % ("you" if holder.is_you else holder.base_name()), true])
+	return info
+
+
 static func relic_info(relic: RelicData) -> Dictionary:
 	return {
 		"title": relic.display_name, "kind": "Relic", "picture": relic.art, "zoom": Vector2(256, 256),
 		"element": CardData.Element.NEUTRAL, "rarity": relic.rarity if UiKit.has_rarity(relic) else -1,
 		"level": 0, "origin": CardInstance.Origin.NONE, "price": CardDB.rules.relic_price, "maxed": false,
 		"strip": [["", "Relic", "Always active once you have it"]], "blocks": [["", relic.build_description(), false]],
+	}
+
+
+static func charm_info(charm: CharmData) -> Dictionary:
+	return {
+		"title": charm.display_name, "kind": "Charm", "picture": charm.art, "zoom": Vector2(256, 256),
+		"element": CardData.Element.NEUTRAL, "rarity": charm.rarity, "level": 0,
+		"origin": CardInstance.Origin.NONE, "price": -1, "maxed": false,
+		"strip": [["", "Charm", "Raises your Mult; charms count from left to right"]],
+		"blocks": [["", charm.build_description(), false]],
 	}
 
 

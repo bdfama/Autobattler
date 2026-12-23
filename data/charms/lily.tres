@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharmData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/charm_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/charms/lily.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"lily"
+display_name = "Lily Charm"
+art = ExtResource("2")
+rarity = 1
+op = 3
+rule = &"link"
+elements = Array[int]([1, 2])
+text = "Water and Nature chain with each other."
