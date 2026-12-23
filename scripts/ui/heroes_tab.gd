@@ -161,6 +161,18 @@ func _add_portrait(hero: CardInstance) -> void:
 		element.position = Vector2(288, 24)
 		element.size = Vector2(44, 44)
 		box.add_child(element)
+	if hero.offstage and not _read_only:
+		var along := RunState.companions().has(hero)
+		var toggle := UiKit.button("Joins you" if along else "Rests", func() -> void:
+			if not RunState.set_companion(hero, not along):
+				notice.emit("Only %d heroes can join a fight. Let another one rest first." % RunState.companion_limit())
+			refresh()
+			select(hero), 110)
+		toggle.name = "Companion"
+		toggle.tooltip_text = "Heroes that join you give their skill cards in every fight (%d of %d)." % [
+			RunState.companions().size(), RunState.companion_limit()]
+		toggle.position = Vector2(24, 64)
+		box.add_child(toggle)
 	if hero.data.unit.hero_class != null:
 		var choose := UiKit.button("Skills", func() -> void: _open_skills(hero), 80)
 		choose.name = "Skills"
@@ -289,6 +301,8 @@ func show_skill(index: int) -> void:
 		text = info["text"] if text == "" else text
 		element = info["element"]
 		mana = "%d mana" % info["mana"] if info["mana"] > 0 else "Passive"
+	if selected != null and selected.offstage and mana != "Passive":
+		mana = "every %d s" % int(CardDB.rules.companion_charge(selected.data.unit.unit_class))
 	_mana.text = mana
 	_title.text = title
 	_title.add_theme_color_override("font_color", UiKit.FUSION_TRIM if block.get("fusion", false) else UiKit.GOLD)
@@ -313,6 +327,8 @@ func text_fits() -> bool:
 
 
 func _add_slots(hero: CardInstance) -> void:
+	if hero.offstage:
+		return # Only gives its skill cards, so it holds no gear.
 	# Four slots fill the row; more (relics, later acts) get smaller.
 	var count := maxi(RunState.rules.max_level, hero.item_slots())
 	var pitch := SLOT_SIDE + 16.0

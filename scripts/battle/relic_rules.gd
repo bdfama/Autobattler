@@ -175,6 +175,9 @@ func fuse(heroes: Array) -> Array:
 
 ## Units are built: remember their base values and apply everything that works all fight.
 func setup(sim: BattleSim) -> void:
+	for unit in sim.units:
+		if unit.is_totem():
+			unit.flags["zone"] = -1
 	var team := _heroes(sim)
 	for unit in team:
 		var zone := BattleSim.zone_of_row(unit.cell.y)
@@ -215,6 +218,22 @@ func setup(sim: BattleSim) -> void:
 				for other in team:
 					if other.cell == unit.cell + Vector2i(0, 1):
 						unit.mana = mini(unit.mana + int(other.mana * val(&"domino", "mana") / 100.0), unit.max_mana - 1)
+
+
+## Companions stand nowhere, so no rule about places fits them. Their charge is not touched.
+func setup_companions(sim: BattleSim) -> void:
+	var team := sim.companions
+	var mono := team.size() > 1 and team.all(func(u: BattleUnit) -> bool: return u.element == team[0].element)
+	var merged := team.any(func(u: BattleUnit) -> bool: return u.is_merged())
+	for unit in team:
+		unit.flags.merge({"zone": -1, "alone": false, "led": false, "column": false, "mono": mono, "purist": not merged})
+		_setup_hero(sim, unit)
+		unit.flags["base_attack"] = unit.attack
+		unit.flags["base_ticks"] = unit.attack_ticks
+		_refresh_unit(sim, unit)
+		# Some classes draw their skill power from HP.
+		unit.max_hp = maxi(int(round(unit.max_hp * maxf(1.0 + unit.bonus_of("hp") / 100.0, 0.4))), 1)
+		unit.hp = unit.max_hp
 
 
 func _setup_hero(_sim: BattleSim, unit: BattleUnit) -> void:
@@ -278,7 +297,7 @@ func _matches(unit: BattleUnit, who: String) -> bool:
 		return false
 	if who == "all":
 		return true
-	if unit.is_commander:
+	if unit.is_commander or unit.is_totem():
 		return false
 	for word in who.split("&", false):
 		var number := int(word.get_slice(":", 1))
@@ -310,8 +329,9 @@ func is_type(unit: BattleUnit, type: int) -> bool:
 	return has(&"living_chassis") or unit.is_merged() or (unit.data.hero_type if unit.data != null else 0) == type
 
 
+## The living heroes on the board; totems are none.
 func _heroes(sim: BattleSim) -> Array[BattleUnit]:
-	return sim.living(BattleSim.Team.PLAYER)
+	return sim.living(BattleSim.Team.PLAYER).filter(func(u: BattleUnit) -> bool: return not u.is_totem())
 
 
 # ---------------------------------------------------------------- stats
@@ -321,6 +341,8 @@ func refresh(sim: BattleSim) -> void:
 	for unit in sim.units:
 		if unit.is_alive():
 			_refresh_unit(sim, unit)
+	for unit in sim.companions:
+		_refresh_unit(sim, unit)
 	if sim.commander.is_alive():
 		_refresh_unit(sim, sim.commander)
 
@@ -655,7 +677,7 @@ func _wake(sim: BattleSim, unit: BattleUnit) -> void:
 
 ## A hero would fall. Returns true when a relic keeps it in the fight.
 func save(sim: BattleSim, unit: BattleUnit) -> bool:
-	if unit.is_commander or unit.team != BattleSim.Team.PLAYER:
+	if unit.is_commander or unit.is_totem() or unit.team != BattleSim.Team.PLAYER:
 		return false
 	if has(&"borrowed_time") and is_opening(sim):
 		unit.hp = 1
@@ -765,7 +787,7 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 	_busy = true
 	if source.team == BattleSim.Team.PLAYER:
 		_hero_hit(sim, source, target, removed, blocked, basic, element)
-	elif target.team == BattleSim.Team.PLAYER and not target.is_commander:
+	elif target.team == BattleSim.Team.PLAYER and not target.is_commander and not target.is_totem():
 		_hero_was_hit(sim, source, target, removed, blocked, raw)
 	_busy = false
 
@@ -775,7 +797,7 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 		var steal := minf(source.bonus_of("steal"), MAX_STEAL)
 		if has(&"umbral_mercy") and element == CardData.Element.DARK:
 			steal += val(&"umbral_mercy", "heal")
-		if source.is_commander:
+		if source.is_commander or source.companion:
 			steal *= YOU_STEAL
 		var leech_from := _as(sim, &"umbral_mercy")
 		if not (has(&"umbral_mercy") and element == CardData.Element.DARK):
@@ -814,7 +836,10 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			_flash(sim, &"cryo")
 
 
+## What a companion leeches is for You.
 func _leech(sim: BattleSim, unit: BattleUnit, amount: float) -> void:
+	if unit.companion:
+		unit = sim.commander
 	var stored: float = unit.flags.get("leech", 0.0) + amount
 	var whole := int(stored)
 	unit.flags["leech"] = stored - whole
@@ -891,7 +916,7 @@ func after_dot(sim: BattleSim, source: BattleUnit, removed: int) -> void:
 # ---------------------------------------------------------------- deaths
 
 func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
-	if sim.finished:
+	if sim.finished or unit.is_totem():
 		return
 	if unit.team == BattleSim.Team.ENEMY:
 		_enemy_died(sim, unit, killer)

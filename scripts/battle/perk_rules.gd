@@ -28,15 +28,15 @@ static func create(sim: BattleSim) -> PerkRules:
 	for unit in sim.units:
 		if not unit.perk_rules.is_empty():
 			var made := PerkRules.new()
-			made._register(sim)
+			for other in sim.units:
+				made.register(sim, other)
 			return made
 	return null
 
 
-func _register(sim: BattleSim) -> void:
-	for unit in sim.units:
-		for rule: StringName in unit.perk_rules:
-			sim._row(_source(unit, rule))
+func register(sim: BattleSim, unit: BattleUnit) -> void:
+	for rule: StringName in unit.perk_rules:
+		sim._row(_source(unit, rule))
 
 
 func _source(unit: BattleUnit, rule: StringName) -> Dictionary:
@@ -212,7 +212,7 @@ func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 	_reaped.erase(unit)
 	if _has(unit, &"unstable_core"):
 		_blasts.append({"unit": unit, "cell": unit.cell})
-	if unit.team == BattleSim.Team.ENEMY and _has(killer, &"reaper") and killer.is_alive() and killer.max_mana > 0 \
+	if unit.team == BattleSim.Team.ENEMY and _has(killer, &"reaper") and not killer.companion and killer.is_alive() and killer.max_mana > 0 \
 			and not sim.finished:
 		killer.mana = killer.max_mana
 		sim._emit("mana", {"unit": killer.id, "mana": killer.mana, "max_mana": killer.max_mana})

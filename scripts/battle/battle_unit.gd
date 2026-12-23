@@ -40,6 +40,9 @@ var is_commander: bool = false
 ## A helper on the board that is not a hero (FusionRules mushrooms): no relic, perk or tile rules,
 ## not in living(), only enemies can target it.
 var summoned: bool = false
+## A hero that is not on the board and only gives its skill cards on a timer (BattleSim.use_companions).
+## Not in BattleSim.units; nothing can hit, heal or change it.
+var companion: bool = false
 var display_name: String
 var element: CardData.Element = CardData.Element.NEUTRAL
 var level: int = 1
@@ -136,6 +139,10 @@ var was_below_half: bool = false ## "First time below half HP" relics are used u
 var attack_cooldown: int = 0
 var move_cooldown: int = 0
 var target: BattleUnit
+
+
+func is_totem() -> bool:
+	return data != null and data.totem
 
 
 func is_merged() -> bool:

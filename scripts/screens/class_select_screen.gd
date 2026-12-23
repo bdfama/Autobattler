@@ -161,10 +161,15 @@ func _fill_info(player_class: PlayerClassData) -> void:
 	for card in player_class.skills:
 		skills.add_child(SkillInfo.chip(SkillInfo.of_player(CardInstance.new(card))))
 
-	var play := UiKit.primary_button("Play", _play.bind(player_class), 190)
+	var open := SaveManager.is_class_unlocked(player_class)
+	var play := UiKit.primary_button("Play" if open else "Locked", _play.bind(player_class), 190)
 	play.name = "Play"
+	play.disabled = not open
+	if not open:
+		words.text = "Win a run with the %s to unlock." % CardDB.get_class_data(player_class.unlocked_by).display_name
 	var edit := UiKit.button("Edit deck", _edit_deck.bind(player_class), 190)
 	edit.name = "EditDeck"
+	edit.disabled = not open
 	var y := 18.0
 	for button: Button in [play, edit]:
 		button.focus_mode = Control.FOCUS_NONE
@@ -213,6 +218,8 @@ func _back() -> void:
 
 
 func _play(player_class: PlayerClassData) -> void:
+	if not SaveManager.is_class_unlocked(player_class):
+		return
 	SaveManager.last_played = String(player_class.id)
 	SaveManager.set_last_class(player_class)
 	RunState.start_run(player_class)

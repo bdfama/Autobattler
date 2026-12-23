@@ -33,7 +33,7 @@ func frame_path(element: CardData.Element, combo_type: int) -> String:
 static func current() -> CardLook:
 	var player: PlayerClassData = RunState.player_class if RunState.active else null
 	if player == null:
-		player = CardDB.get_class_data(StringName(SaveManager.last_class))
+		player = SaveManager.default_class()
 	return for_class(player)
 
 

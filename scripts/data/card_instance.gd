@@ -43,6 +43,8 @@ var locked: bool = false
 var bond: int = 0
 ## Heroes: whose bond skill you share ("" = its own); a merge can bring in the love of the other half.
 var bond_unit: StringName = &""
+## Heroes of a class that does not place them: they only give their skill cards, and hold no gear.
+var offstage: bool = false
 ## The player as a gear holder (RunState.you). Has `slots` gear slots and no unit.
 var is_you: bool = false
 var slots: int = 0
@@ -220,7 +222,7 @@ func pick_skill(index: int, of_part: bool) -> void:
 func item_slots() -> int:
 	if is_you:
 		return slots
-	return level if data.kind == CardData.Kind.HERO else 0
+	return level if data.kind == CardData.Kind.HERO and not offstage and not data.is_totem() else 0
 
 
 func has_free_item_slot() -> bool:

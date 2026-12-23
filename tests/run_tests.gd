@@ -122,9 +122,12 @@ func _initialize() -> void:
 	await _test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
 	preload("res://tests/reach_tests.gd").new(self).run()
+	preload("res://tests/mage_battle_tests.gd").new(self).run()
 	await preload("res://tests/fight_screen_tests.gd").new(self).run()
 	preload("res://tests/card_look_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
+	preload("res://tests/mage_run_tests.gd").new(self).run()
+	await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	preload("res://tests/final_boss_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
 	preload("res://tests/content_json_tests.gd").new(self).run()
@@ -2079,7 +2082,7 @@ func _test_combo_types() -> void:
 			check(lib.bridges.values().filter(func(p: SkillComboData) -> bool: return p.matches(a, b)).size() == int(odd),
 				"one Bridge effect for every pair that doesn't fit")
 	for card: CardData in lib.active_cards():
-		check(card.element != CardData.Element.NEUTRAL, "%s has an element" % card.id)
+		check(card.element != CardData.Element.NEUTRAL or card.is_totem(), "%s has an element" % card.id)
 	var mult := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
 	mult.count_card(earth, 1, bridge)
 	check(not mult.bridged and mult.last_element == CardData.Element.NEUTRAL, "a Bridge without a combo starts nothing")
@@ -2577,7 +2580,7 @@ func _relic_sim(id: String, act: int = 1) -> BattleSim:
 func _test_rule_relics() -> void:
 	var by_class := {}
 	for card: CardData in lib.cards.values():
-		if card.kind == CardData.Kind.HERO:
+		if card.kind == CardData.Kind.HERO and not card.is_totem():
 			by_class[[card.unit.unit_class, card.unit.element]] = card
 	var encounters := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.NORMAL)
 	var count := 0
@@ -5019,7 +5022,7 @@ func _test_shelved_heroes() -> void:
 	var db := root.get_node("CardDB")
 	var save := root.get_node("SaveManager")
 	var real: ContentLibrary = db.library
-	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO
+	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO and not c.is_totem()
 	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved)
 	var active: Array = real.active_cards().filter(is_hero)
 	check(active.size() == 21 and off.size() == 19 and off.all(is_hero), "21 heroes active, 19 shelved")

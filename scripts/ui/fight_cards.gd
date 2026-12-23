@@ -58,7 +58,7 @@ static func skill_info(unit: BattleUnit, row: Dictionary) -> Dictionary:
 ## CardFace info of a hero skill card.
 static func skill_face(unit: BattleUnit, row: Dictionary) -> Dictionary:
 	var reach := 0
-	if not unit.is_commander and unit.data.hero_class != null:
+	if not unit.is_commander and not unit.companion and unit.data.hero_class != null:
 		reach = int(unit.data.hero_class.cast_range)
 	return {"title": row["name"], "element": row["element"], "combo_type": row["combo_type"],
 		"picture": picture_of(unit, row), "pixel": unit.is_commander, "text": skill_info(unit, row)["text"],

@@ -12,6 +12,8 @@ const FORMAT := 1
 ## `kind`: CardData.Kind of the cards in the section. `new_folder`: where added entries go.
 const SECTIONS: Array[Dictionary] = [
 	{"name": "heroes", "folder": "res://data/cards/heroes", "type": "CardData", "kind": CardData.Kind.HERO},
+	{"name": "totems", "folder": "res://data/cards/totems", "type": "CardData", "kind": CardData.Kind.HERO},
+	{"name": "totem_units", "folder": "res://data/units/totems", "type": "UnitData"},
 	{"name": "spells", "folder": "res://data/cards/spells", "type": "CardData", "kind": CardData.Kind.SPELL, "new_folder": "res://data/cards/spells/set"},
 	{"name": "player_cards", "folder": "res://data/cards/players", "type": "CardData", "kind": CardData.Kind.PLAYER},
 	{"name": "skill_cards", "folder": "res://data/cards/skills", "type": "CardData", "kind": CardData.Kind.SKILL},

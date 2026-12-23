@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Texture2D" path="res://art/units/thorn_totem/south.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"thorn_totem"
+display_name = "Thorn Totem"
+art = ExtResource("2_art")
+element = 2
+preferred_zone = 0
+max_hp = 750
+attack = 0
+totem = true
+totem_rule = &"thorns"
+totem_values = {
+"damage": 45,
+"damage_up": 30
+}
+totem_text = "Attackers take {damage} Earth damage."
