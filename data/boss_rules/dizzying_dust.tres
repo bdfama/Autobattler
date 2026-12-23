@@ -24,5 +24,5 @@ values = {
 50
 ]
 }
-hp_factors = Array[float]([0.14, 0.2, 0.24])
-attack_factors = Array[float]([0.5, 0.6, 0.65])
+hp_factors = Array[float]([0.08, 0.18, 0.2])
+attack_factors = Array[float]([0.26, 0.48, 0.52])

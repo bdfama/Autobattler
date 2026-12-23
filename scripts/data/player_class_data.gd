@@ -30,6 +30,9 @@ extends Resource
 
 @export_group("Run start")
 @export var max_hp: int = 100
+## Enemies have this many times their HP against this class, per world (the last one holds after
+## that), so that a class that hits harder still gets long fights. Empty = x1.
+@export var enemy_hp_per_act: Array[float] = []
 @export var starting_gold: int = 50
 ## The deck this class starts with until the player saves their own.
 @export var starting_deck: Array[CardData] = []
@@ -48,6 +51,10 @@ extends Resource
 @export var skill_pool: Array[CardData] = []
 ## Passive bonus for the whole run. Works like a relic, but is not in the relic pool.
 @export var passive: RelicData
+
+
+func enemy_hp_factor(act: int) -> float:
+	return 1.0 if enemy_hp_per_act.is_empty() else enemy_hp_per_act[clampi(act - 1, 0, enemy_hp_per_act.size() - 1)]
 
 
 func passive_text() -> String:

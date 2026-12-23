@@ -171,15 +171,18 @@ var _fallen: Array[BattleUnit] = []
 var _reaction_damage: float = 0.0
 ## Kind of the encounter being fought; picks the enemy HP factor.
 var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
+var _class_hp: float = 1.0
 
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
 ## relic_stacks: relic id -> stacks of relics that grow during the run.
+## p_class_hp: extra enemy HP factor of the chosen Player (PlayerClassData.enemy_hp_factor()).
 ## Heroes and enemies placed on a missing cell of `p_layout` move to the nearest free one.
 func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array, encounter: EncounterData,
 		floor_number: int, p_relics: Array[RelicData], seed_value: int, act: int = 1,
-		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null) -> void:
+		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null, p_class_hp: float = 1.0) -> void:
 	rules = p_rules
+	_class_hp = p_class_hp
 	mult = TeamMult.new(rules, _emit)
 	recipes = RecipeRules.new(self)
 	layout = p_layout if p_layout != null else BoardLayout.plain()
@@ -639,7 +642,7 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	var hp_mult := stat_mult
 	var attack_mult := stat_mult
 	if team == Team.ENEMY:
-		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number)
+		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number) * _class_hp
 		attack_mult *= _enemy_attack_factor()
 	if data.hero_class != null and team == Team.PLAYER:
 		hp_mult = data.hp_at(level, 1.0) / data.max_hp
