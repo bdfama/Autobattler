@@ -1,12 +1,26 @@
 class_name VictoryPanel
 extends Control
-## The screen at the end of a fight, over the dimmed battlefield: who did the damage, what
-## worked and what did not, and one button that takes the gold. Icons, bars and numbers;
-## the words are in tooltips.
+## The screen at the end of a fight, over the dimmed battlefield: the three results, a window
+## with the tabs Damage, Defense and Sources (Q/E or click), and one button that takes the
+## gold. Portraits, icons, bars and numbers; the words are in tooltips.
 
 ## The player pressed OK (emitted once).
 signal confirmed
 
+enum Tab { DAMAGE, DEFENSE, SOURCES }
+
+const TAB_NAMES: Array[String] = ["Damage", "Defense", "Sources"]
+## The window on the 1280x720 stage (the same on every tab) and the room inside its frame.
+const WINDOW := Rect2(60, 184, 1160, 464)
+const CONTENT := Rect2(24, 14, 1112, 414)
+const LEGEND_Y := 428.0
+## Portraits by the number of entries: [most entries, columns, portrait, row height, row gap].
+## The last row holds a full board (7x5 cells) and You.
+const LAYOUTS: Array = [[2, 2, 180, 192, 10], [4, 2, 140, 152, 12], [6, 2, 112, 122, 10], [8, 2, 88, 96, 6],
+	[10, 2, 70, 77, 4], [15, 3, 70, 77, 4], [18, 3, 58, 63, 4], [28, 4, 48, 54, 4], [40, 5, 44, 50, 2]]
+## From this portrait size an entry has a big number on a line of its own.
+const BIG := 88
+const COLUMN_GAP := 10
 const WORKED_ROWS := 4
 const FAILED_ROWS := 3
 ## A source did "almost nothing" below this share of the average of all sources that did
@@ -23,8 +37,6 @@ const COUNT_SECONDS := 0.45
 ## A fight won within this time was overkill: flames on the damage. About the fastest
 ## quarter of the fights of each kind.
 const OVERKILL_SECONDS := {EncounterData.Kind.NORMAL: 7.0, EncounterData.Kind.ELITE: 11.0, EncounterData.Kind.BOSS: 14.0}
-## More team rows than this are drawn lower, so the screen still fits.
-const ROOMY_ROWS := 7
 ## The results in the order they count: node name, SaveManager record key, tooltip.
 const RESULTS: Array = [["ResultDamage", "damage", "Total damage of your team"],
 	["ResultMult", "mult", "Highest Mult"], ["ResultGold", "gold", "Gold won"]]
@@ -68,7 +80,15 @@ var _seconds: float = 0.0
 ## How many results have finished counting.
 var _landed: int = 0
 var _count: Tween
-var _compact: bool = false
+var tab: Tab = Tab.DAMAGE
+var _team: Array[Dictionary] = []
+var _sources: Array[Dictionary] = []
+var _enemy_elements: Array = []
+var _library: ContentLibrary
+var _tabs: Array[Button] = []
+var _body: Control
+## The bars fill slower when the screen opens than after a tab switch.
+var _switched: bool = false
 
 
 ## `gold` is what the fight pays, 0 for a lost one. `enemy_elements` is used to show what
@@ -81,7 +101,10 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	_gold = gold
 	_interest = interest if won else 0
 	_seconds = seconds
-	_compact = team.size() > ROOMY_ROWS
+	_team = team
+	_sources = sources
+	_enemy_elements = enemy_elements
+	_library = library
 	var damage := 0
 	for entry in team:
 		damage += int(entry["damage"])
@@ -99,15 +122,14 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	center.add_child(column)
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(1280, 720)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(stage)
 
-	var top := HBoxContainer.new()
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.add_theme_constant_override("separation", 16)
-	column.add_child(top)
+	var top := _band(stage, 4, 48, 16)
 	var title := UiKit.title("Victory!" if won else "Defeat")
 	title.name = "Title"
 	if not won:
@@ -117,31 +139,95 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(time)
 
-	column.add_child(_build_results())
+	var results := _build_results()
+	results.position = Vector2(0, 54)
+	results.size = Vector2(1280, 60)
+	stage.add_child(results)
 	if not mult_rows.is_empty():
 		_boxes[1].tooltip_text = "Highest " + MultView.breakdown(mult, mult_rows)
 	if is_overkill(won, seconds, kind):
 		_add_flames()
 
-	var panels := HBoxContainer.new()
-	panels.add_theme_constant_override("separation", 24)
-	column.add_child(panels)
-	_build_team(_panel(panels, 580), team)
-	var right := _panel(panels, 500)
-	_build_sources(right, sources, enemy_elements, library)
+	_build_window(stage)
 
-	_button = UiKit.primary_button("  +%d      OK  " % (gold + _interest) if won else "OK", confirm, 0 if won else 260)
+	var bottom := _band(stage, 656, 56, 0)
+	_button = UiKit.primary_button("  +%d      OK  " % (gold + _interest) if won else "OK", confirm, 260)
 	_button.name = "Ok"
-	_button.custom_minimum_size.y = 60
+	_button.custom_minimum_size.y = 56
 	_button.add_theme_font_size_override("font_size", 26)
 	_button.focus_mode = Control.FOCUS_NONE
-	_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if won:
 		_button.icon = UiKit.icon_texture("coin")
 		_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_button.tooltip_text = "Take the gold"
-	column.add_child(_button)
+	bottom.add_child(_button)
+	show_tab(Tab.DAMAGE)
+	_switched = true
 	return self
+
+
+## A centered line across the stage.
+func _band(stage: Control, y: float, height: float, separation: int) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", separation)
+	line.position = Vector2(0, y)
+	line.size = Vector2(1280, height)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(line)
+	return line
+
+
+## The tabs with Q and E beside them, and the framed window under them.
+func _build_window(stage: Control) -> void:
+	var window := Control.new()
+	window.name = "Window"
+	window.position = WINDOW.position
+	window.size = WINDOW.size
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(window)
+	var frame := TeamScreen.frame("F_brass", WINDOW.size, 30, 1)
+	frame.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	frame.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	window.add_child(frame)
+	_body = Control.new()
+	_body.name = "Body"
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	window.add_child(_body)
+	var left := 640.0 - (TAB_NAMES.size() * 228.0 - 8.0) / 2.0
+	for i in TAB_NAMES.size():
+		var b := TeamScreen.tab_button(TAB_NAMES[i])
+		b.pressed.connect(show_tab.bind(i))
+		stage.add_child(b)
+		_tabs.append(b)
+	for key: Array in [["Q", -1, left - 50.0, "PrevTab"], ["E", 1, left + TAB_NAMES.size() * 228.0 + 6.0, "NextTab"]]:
+		var b := UiKit.button(key[0], turn.bind(key[1]), 36)
+		b.name = key[3]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(36, 36)
+		b.position = Vector2(key[2], WINDOW.position.y - 44.0)
+		stage.add_child(b)
+
+
+func turn(way: int) -> void:
+	show_tab(wrapi(tab + way, 0, TAB_NAMES.size()) as Tab)
+
+
+func show_tab(which: Tab) -> void:
+	tab = which
+	var left := 640.0 - (TAB_NAMES.size() * 228.0 - 8.0) / 2.0
+	for i in _tabs.size():
+		TeamScreen.style_tab(_tabs[i], left + i * 228.0, WINDOW.position.y + 2.0, i == tab)
+	for child in _body.get_children():
+		_body.remove_child(child)
+		child.queue_free()
+	match tab:
+		Tab.DAMAGE:
+			_build_damage()
+		Tab.DEFENSE:
+			_build_defense()
+		Tab.SOURCES:
+			_build_sources()
 
 
 func _ready() -> void:
@@ -156,11 +242,13 @@ func _ready() -> void:
 		_count.tween_callback(_land)
 
 
-## A click during the count only finishes it.
+## A click during the count only finishes it; on a tab it also switches.
 func _input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and counting():
-		get_viewport().set_input_as_handled()
+		var at := click.position
+		if not _tabs.any(func(b: Button) -> bool: return b.get_global_rect().has_point(at)):
+			get_viewport().set_input_as_handled()
 		finish_count()
 
 
@@ -210,9 +298,14 @@ func _land() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key.pressed and not key.echo and key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+	if not key.pressed or key.echo:
+		return
+	if key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 		get_viewport().set_input_as_handled()
 		confirm()
+	elif key.keycode in [KEY_Q, KEY_E]:
+		get_viewport().set_input_as_handled()
+		turn(-1 if key.keycode == KEY_Q else 1)
 
 
 ## The first press takes the gold (coins fly to the header), a second one skips the flight.
@@ -418,7 +511,9 @@ func _build_results() -> HBoxContainer:
 	for i in RESULTS.size():
 		var box := PanelContainer.new()
 		box.name = RESULTS[i][0]
-		box.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97)))
+		var style := UiKit.panel_style(Color(UiKit.PANEL, 0.97))
+		style.set_content_margin_all(6)
+		box.add_theme_stylebox_override("panel", style)
 		box.custom_minimum_size = Vector2(250, 60)
 		box.tooltip_text = RESULTS[i][2]
 		var line := HBoxContainer.new()
@@ -477,128 +572,380 @@ func _add_flames() -> void:
 
 
 
-func _panel(parent: Control, width: float) -> VBoxContainer:
-	var panel := PanelContainer.new()
-	var style := UiKit.big_panel_style(Color(UiKit.PANEL, 0.97))
-	style.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", style)
-	panel.custom_minimum_size.x = width
-	parent.add_child(panel)
+# ---------------------------------------------------------------- damage and defense
+
+func _build_damage() -> void:
+	var most := 1
+	var types := {}
+	for entry in _team:
+		most = maxi(most, entry["damage"])
+		types.merge(entry["by_type"])
+	var order := _ranked(func(entry: Dictionary) -> int: return entry["damage"])
+	var layout := _layout(order.size())
+	for i in order.size():
+		var entry := order[i]
+		var parts := FightStatsPanel.segments(entry["by_type"])
+		var tip := "%s\nDamage %d, kills %d" % [entry["name"], entry["damage"], entry["kills"]]
+		for part in parts:
+			tip += "\n%s: %d" % [FightStatsPanel.type_name(part["type"]), part["value"]]
+		var best: bool = i == 0 and entry["damage"] > 0
+		var column := _entry("Team%d" % i, entry, i, layout, best, tip)
+		var side: int = layout[2]
+		var line := _line(8)
+		column.add_child(line)
+		var kills := UiKit.label("%d %s" % [entry["kills"], "kill" if entry["kills"] == 1 else "kills"], 15, UiKit.MUTED)
+		kills.name = "Kills"
+		kills.size_flags_vertical = Control.SIZE_SHRINK_END if side >= BIG else Control.SIZE_SHRINK_CENTER
+		kills.modulate.a = 1.0 if entry["kills"] > 0 else 0.4
+		var number := _number(entry["damage"], _number_size(side))
+		if side >= BIG:
+			line.add_child(number)
+			var room := Control.new()
+			room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line.add_child(room)
+			line.add_child(kills)
+			column.move_child(_name_of(entry, column, side), 0)
+		else:
+			line.add_child(_name_of(entry, null, side, column.size.x - (130 if side >= 58 else 56)))
+			if side >= 58:
+				line.add_child(kills)
+			else:
+				kills.free()
+			line.add_child(number)
+		column.add_child(_bar(parts, most, _bar_height(side), i))
+	var legend := _legend()
+	for part in FightStatsPanel.segments(types):
+		legend.add_child(FightStatsPanel.legend_entry(part["type"]))
+
+
+func _build_defense() -> void:
+	var most := 1
+	for entry in _team:
+		most = maxi(most, entry["taken"])
+	var order := _ranked(_defended)
+	var layout := _layout(order.size())
+	for i in order.size():
+		var entry := order[i]
+		var blocked := mini(entry["blocked"], entry["taken"])
+		var lost: int = entry["taken"] - blocked
+		var tips: Array[String] = ["Damage taken: %d\nBlock absorbed %d, HP lost %d" % [entry["taken"], blocked, lost],
+			"Block given: %d" % entry["shield"], "Healing done: %d" % entry["healing"]]
+		var column := _entry("Defense%d" % i, entry, i, layout, i == 0 and _defended(entry) > 0,
+			"%s\n%s" % [entry["name"], "\n".join(tips)])
+		var side: int = layout[2]
+		column.add_child(_name_of(entry, null, side, column.size.x))
+		var line := _line(16 if side >= BIG else 6)
+		column.add_child(line)
+		var values: Array = [["Taken", "heart", entry["taken"]], ["Shield", "block", entry["shield"]],
+			["Healed", "heal", entry["healing"]]]
+		for v in values.size():
+			var stat := UiKit.stat(values[v][1], str(values[v][2]), _value_size(side), UiKit.INK, tips[v])
+			if side < BIG:
+				var picture := stat.get_child(0) as TextureRect
+				picture.texture = UiKit.icon_texture(values[v][1], 16)
+				picture.custom_minimum_size = Vector2(16, 16)
+				stat.add_theme_constant_override("separation", 3)
+				stat.custom_minimum_size.x = 44
+			else:
+				stat.custom_minimum_size.x = 92
+			stat.name = values[v][0]
+			if values[v][2] == 0:
+				stat.modulate.a = 0.35
+			line.add_child(stat)
+		var parts: Array[Dictionary] = [{"type": &"block", "value": blocked}, {"type": &"hp", "value": lost}]
+		column.add_child(_bar(parts, most, _bar_height(side), i))
+	var legend := _legend()
+	for swatch: Array in [[&"block", "Absorbed", "Damage taken that block absorbed"],
+			[&"hp", "HP lost", "Damage taken that cost HP"]]:
+		var entry := _line(6)
+		entry.tooltip_text = swatch[2]
+		entry.mouse_filter = Control.MOUSE_FILTER_PASS
+		var color := ColorRect.new()
+		color.color = FightStatsPanel.type_color(swatch[0])
+		color.custom_minimum_size = Vector2(14, 14)
+		color.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		color.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		entry.add_child(color)
+		entry.add_child(UiKit.label(swatch[1], 15, UiKit.MUTED))
+		legend.add_child(entry)
+
+
+static func _defended(entry: Dictionary) -> int:
+	return int(entry["taken"]) + int(entry["shield"]) + int(entry["healing"])
+
+
+## The team, the highest `score` first; equals keep their order.
+func _ranked(score: Callable) -> Array[Dictionary]:
+	var order := range(_team.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var first: int = score.call(_team[a])
+		var second: int = score.call(_team[b])
+		return first > second or (first == second and a < b))
+	var result: Array[Dictionary] = []
+	for i: int in order:
+		result.append(_team[i])
+	return result
+
+
+static func _layout(count: int) -> Array:
+	for layout: Array in LAYOUTS:
+		if count <= int(layout[0]):
+			return layout
+	return LAYOUTS.back()
+
+
+static func _number_size(side: int) -> int:
+	if side >= 140:
+		return 52
+	if side >= 112:
+		return 44
+	return 34 if side >= BIG else (26 if side >= 70 else 20)
+
+
+static func _value_size(side: int) -> int:
+	if side >= 140:
+		return 30
+	if side >= 112:
+		return 26
+	return 22 if side >= BIG else 15
+
+
+static func _bar_height(side: int) -> float:
+	if side >= 140:
+		return 22.0
+	return 14.0 if side >= BIG else (8.0 if side >= 58 else 5.0)
+
+
+## One hero or You: a panel with the framed portrait; returns the column beside it.
+func _entry(node_name: String, entry: Dictionary, index: int, layout: Array, best: bool, tip: String) -> VBoxContainer:
+	var columns: int = layout[1]
+	var side: int = layout[2]
+	var height: int = layout[3]
+	var gap: int = layout[4]
+	var rows := ceili(_team.size() / float(columns))
+	var width := floorf((CONTENT.size.x - (columns - 1) * COLUMN_GAP) / columns)
+	var top := CONTENT.position.y + floorf((CONTENT.size.y - rows * height - (rows - 1) * gap) / 2.0)
+	var panel := Panel.new()
+	panel.name = node_name
+	panel.position = Vector2(CONTENT.position.x + (index % columns) * (width + COLUMN_GAP),
+		top + floori(index / float(columns)) * (height + gap))
+	panel.size = Vector2(width, height)
+	panel.tooltip_text = tip
+	var fallen := _is_fallen(entry)
+	if fallen:
+		panel.tooltip_text += "\nFallen: back to the bench"
+	panel.add_theme_stylebox_override("panel", _card_style(best))
+	_body.add_child(panel)
+	var inset := floorf((height - side) / 2.0)
+	var portrait := _portrait(entry["unit"], side, best, fallen)
+	portrait.position = Vector2(inset, inset)
+	panel.add_child(portrait)
+	if best:
+		var star := Star.new()
+		star.name = "Best"
+		star.size = Vector2(24, 24)
+		star.position = portrait.position - Vector2(7, 7)
+		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(star)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.name = "Info"
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 6 if side >= 112 else (2 if side >= 70 else (0 if side >= 58 else -2)))
+	column.position = Vector2(inset + side + (16 if side >= BIG else 8), 0)
+	column.size = Vector2(width - column.position.x - (16 if side >= BIG else 8), height)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(column)
 	return column
 
 
-func _build_team(column: VBoxContainer, team: Array[Dictionary]) -> void:
-	column.add_child(UiKit.heading("Team", 22))
-	var most := 1
-	var types := {}
-	for entry in team:
-		most = maxi(most, entry["damage"])
-		types.merge(entry["by_type"])
-	if _compact:
-		column.add_theme_constant_override("separation", 2)
-	for i in team.size():
-		var entry := team[i]
-		column.add_child(_team_row(entry, most, i == 0 and entry["damage"] > 0, i))
-	var legend := HBoxContainer.new()
-	legend.add_theme_constant_override("separation", 14)
-	legend.alignment = BoxContainer.ALIGNMENT_END
-	for part in FightStatsPanel.segments(types):
-		legend.add_child(FightStatsPanel.legend_entry(part["type"]))
-	column.add_child(legend)
+static func _card_style(best: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("2f2418", 0.92) if best else Color(0.05, 0.09, 0.11, 0.75)
+	style.border_color = Color("f0cf8e") if best else Color("5d4a31")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	return style
 
 
-func _team_row(entry: Dictionary, most: int, best: bool, index: int) -> Control:
-	var unit: BattleUnit = entry["unit"]
-	var fallen: bool = not entry["alive"] and not unit.is_commander
-	var parts := FightStatsPanel.segments(entry["by_type"])
-	var tip := "%s\nDamage %d, kills %d\nTaken %d, blocked %d\nHealed %d, gave %d block" % [entry["name"],
-		entry["damage"], entry["kills"], entry["taken"], entry["blocked"], entry["healing"], entry["shield"]]
-	for part in parts:
-		tip += "\n%s: %d" % [FightStatsPanel.type_name(part["type"]), part["value"]]
+static func _is_fallen(entry: Dictionary) -> bool:
+	return not entry["alive"] and not (entry["unit"] as BattleUnit).is_commander
+
+
+## The name, on a line of `width` or added to `column` over its full width.
+func _name_of(entry: Dictionary, column: VBoxContainer, side: int, width: float = 0.0) -> Label:
+	var color := UiKit.MUTED.darkened(0.15) if _is_fallen(entry) else (UiKit.INK if side < BIG else UiKit.GOLD)
+	var label := _name_label(entry["name"], color, 22 if side >= 140 else (18 if side >= BIG else 15))
+	label.name = "Name"
+	if column != null:
+		width = column.size.x
+		column.add_child(label)
+	UiKit.fit_label(label, width, 11)
+	return label
+
+
+## The framed portrait with level badge; greyed with a red cross when fallen.
+func _portrait(unit: BattleUnit, side: int, best: bool, fallen: bool, badges: bool = true) -> Control:
+	var box := Control.new()
+	box.name = "Portrait"
+	box.custom_minimum_size = Vector2(side, side)
+	box.size = box.custom_minimum_size
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var factor := 2 if side >= 80 else 1
+	var face := Control.new()
+	face.size = box.size
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(face)
+	face.add_child(TeamScreen.frame("f_hot" if best else "f_dim", box.size, 20, factor))
+	var inset := 9.0 if factor == 2 else 5.0
+	var inner := Control.new()
+	inner.position = Vector2.ONE * inset
+	inner.size = Vector2.ONE * (side - inset * 2.0)
+	inner.clip_contents = true
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(inner)
+	var area := Rect2(Vector2.ZERO, inner.size)
+	var art: Texture2D = null if unit.is_commander else unit.data.art
+	var portrait := UnitSprite.portrait_of(art)
+	# Your figure is small pixel art: it may run off the bottom, so it is drawn a size up.
+	var player := TeamScreen.player_picture(Rect2(Vector2.ZERO, inner.size * (1.5 if side < 112 else 1.3)), true) if unit.is_commander else null
+	if player != null:
+		player.position = Vector2((inner.size.x - player.size.x) / 2.0, maxf((inner.size.y - player.size.y) / 2.0, 0.0)).round()
+		inner.add_child(player)
+	elif portrait != null:
+		inner.add_child(TeamScreen.picture(portrait, area, true))
+	else:
+		var disc: Control = PieceIcon.make_you_picture(inner.size.x) if unit.is_commander \
+			else PieceIcon.make_picture(unit.card.data if unit.card != null else null, inner.size.x,
+				PieceIcon.is_hybrid(unit.card), unit.level)
+		inner.add_child(disc)
 	if fallen:
-		tip += "\nFallen: back to the bench"
-	var row := _row(tip)
-	var side := 34 if _compact else 44
-	row.custom_minimum_size.y = side
-	row.name = "Team%d" % index
-	var mark := Control.new()
-	mark.custom_minimum_size = Vector2(24, 24)
-	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if best:
-		var star := Star.new()
-		star.name = "Best"
-		star.size = mark.custom_minimum_size
-		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mark.add_child(star)
-	row.add_child(mark)
-	var portrait := _portrait(unit, side)
-	if fallen:
-		portrait.modulate = Color(0.45, 0.45, 0.45)
+		face.modulate = Color(0.4, 0.4, 0.42)
 		var cross := Cross.new()
 		cross.name = "Fallen"
-		cross.position = Vector2(side - 14, side - 14)
+		cross.scale = Vector2.ONE * maxf(side / 56.0, 1.0)
+		cross.position = Vector2(side - 14.0 * cross.scale.x - 3.0, 3.0)
 		cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(side, side)
-		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(portrait)
-		holder.add_child(cross)
-		row.add_child(holder)
-	else:
-		row.add_child(portrait)
-	var middle := VBoxContainer.new()
-	middle.add_theme_constant_override("separation", 2)
-	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(middle)
+		box.add_child(cross)
+	if badges and not unit.is_commander:
+		var badge := 24.0 if side >= BIG else (17.0 if side >= 58 else 14.0)
+		var back := ColorRect.new()
+		back.name = "LevelBadge"
+		back.color = UiKit.BUTTON
+		back.size = Vector2(badge, badge)
+		back.position = box.size - back.size - Vector2(2, 2)
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(back)
+		var level := UiKit.small_label(str(unit.level), 17 if side >= BIG else (12 if side >= 58 else 10), UiKit.INK)
+		level.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		level.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		level.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.add_child(level)
+		if side >= BIG and unit.card != null and unit.card.origin != CardInstance.Origin.NONE:
+			var origin := UiKit.origin_badge(unit.card.origin)
+			origin.position = Vector2(2, side - origin.size.y - 2)
+			box.add_child(origin)
+	return box
+
+
+func _line(separation: int) -> HBoxContainer:
 	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 12)
+	line.add_theme_constant_override("separation", separation)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	middle.add_child(line)
-	var name_label := _name_label(entry["name"], UiKit.MUTED.darkened(0.15) if fallen else UiKit.INK)
-	line.add_child(name_label)
-	if entry["healing"] > 0:
-		line.add_child(UiKit.stat("heal", str(entry["healing"]), 15, UiKit.INK))
-	if entry["shield"] > 0:
-		line.add_child(UiKit.stat("block", str(entry["shield"]), 15, UiKit.INK))
-	middle.add_child(_bar(parts, most, 8 if _compact else 14, index))
-	row.add_child(_number(entry["damage"], 64))
-	return row
+	return line
 
 
-func _build_sources(column: VBoxContainer, sources: Array[Dictionary], enemy_elements: Array, library: ContentLibrary) -> void:
-	sources = pooled(sources)
-	var best := worked(sources, library)
-	var bad := failed(sources, library)
+## The centered line at the bottom of the window.
+func _legend() -> HBoxContainer:
+	var legend := _line(22)
+	legend.name = "Legend"
+	legend.alignment = BoxContainer.ALIGNMENT_CENTER
+	legend.position = Vector2(CONTENT.position.x, LEGEND_Y)
+	legend.size = Vector2(CONTENT.size.x, 22)
+	_body.add_child(legend)
+	return legend
+
+
+# ---------------------------------------------------------------- sources
+
+func _build_sources() -> void:
+	var sources := pooled(_sources)
+	var best := worked(sources, _library)
+	var bad := failed(sources, _library)
 	var most := 1
 	for row in best:
 		most = maxi(most, total(row))
-	column.add_child(_section("up", "What worked"))
+	var width := floorf((CONTENT.size.x - 24.0) / 2.0)
+	var columns: Array[VBoxContainer] = []
+	for i in 2:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 10)
+		column.position = CONTENT.position + Vector2(i * (width + 24.0), 2)
+		column.size = Vector2(width, CONTENT.size.y)
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body.add_child(column)
+		column.add_child(_section("up" if i == 0 else "down", "What worked" if i == 0 else "What didn't"))
+		columns.append(column)
+	var rule := ColorRect.new()
+	rule.color = Color("5d4a31")
+	rule.position = CONTENT.position + Vector2(width + 11.0, 8)
+	rule.size = Vector2(2, CONTENT.size.y - 16.0)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body.add_child(rule)
+	var types := {}
 	for i in best.size():
-		var made := _source_row(best[i], most, i, library)
+		var made := _source_row(best[i], most, i, _library)
 		made.name = "Worked%d" % i
-		column.add_child(made)
-	if bad.is_empty():
-		return
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 4
-	column.add_child(gap)
-	column.add_child(_section("down", "What didn't"))
+		columns[0].add_child(_source_card(made, i == 0))
+		_note_types(types, best[i])
 	for i in bad.size():
-		var made := _source_row(bad[i]["row"], most, i, library)
+		var made := _source_row(bad[i]["row"], most, i, _library)
 		made.name = "Failed%d" % i
 		if bad[i]["resisted"]:
-			_add_resisted(made, bad[i]["row"], enemy_elements, library)
-		column.add_child(made)
+			_add_resisted(made, bad[i]["row"], _enemy_elements, _library)
+		columns[1].add_child(_source_card(made, false))
+		_note_types(types, bad[i]["row"])
+	for i in 2:
+		if (best if i == 0 else bad).is_empty():
+			var none := UiKit.label("Nothing", 18, UiKit.MUTED.darkened(0.2))
+			none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			none.custom_minimum_size.y = 76
+			none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			columns[i].add_child(none)
+	var legend := _legend()
+	for part in FightStatsPanel.segments(types):
+		legend.add_child(FightStatsPanel.legend_entry(part["type"]))
+	for type: StringName in [&"heal", &"block"]:
+		if types.has(type):
+			legend.add_child(FightStatsPanel.legend_entry(type))
+
+
+func _note_types(types: Dictionary, row: Dictionary) -> void:
+	types.merge(row["by_type"])
+	if row["healing"] > 0:
+		types[&"heal"] = true
+	if row["shield"] > 0:
+		types[&"block"] = true
+
+
+func _source_card(row: Control, best: bool) -> PanelContainer:
+	var card := PanelContainer.new()
+	var style := _card_style(best)
+	style.set_content_margin_all(8)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	card.add_theme_stylebox_override("panel", style)
+	card.custom_minimum_size.y = 76
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(row)
+	return card
 
 
 func _section(icon: String, text: String) -> HBoxContainer:
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 8)
+	var line := _line(8)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_child(UiKit.icon(icon))
 	line.add_child(UiKit.heading(text, 22))
 	return line
@@ -617,17 +964,22 @@ func _source_row(data: Dictionary, most: int, index: int, library: ContentLibrar
 		String(data["kind"]).capitalize().to_lower(), ", " + unit.display_name if owned else "", data["damage"],
 		data["strong"], data["weak"], data["healing"], data["shield"], data["uses"]]
 	var row := _row(tip)
+	row.add_theme_constant_override("separation", 10)
 	row.add_child(_source_icon(data, library))
 	if owned:
-		row.add_child(_portrait(unit, 28))
+		row.add_child(_portrait(unit, 48, false, false, false))
 	var middle := VBoxContainer.new()
-	middle.add_theme_constant_override("separation", 2)
+	middle.alignment = BoxContainer.ALIGNMENT_CENTER
+	middle.add_theme_constant_override("separation", 4)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(middle)
-	middle.add_child(_name_label(data["name"], UiKit.INK))
-	middle.add_child(_bar(parts, most, 12, index))
-	row.add_child(_number(total(data), 56))
+	middle.add_child(_name_label(data["name"], UiKit.INK, 17))
+	middle.add_child(_bar(parts, most, 14, index))
+	var number := _number(total(data), 26)
+	number.custom_minimum_size.x = 64
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(number)
 	# Plain numbers are damage; healing and block get their icon.
 	var most_of: StringName = &""
 	if maxi(data["healing"], data["shield"]) > data["damage"]:
@@ -735,16 +1087,6 @@ func _picture(texture: Texture2D, side: int) -> TextureRect:
 	return rect
 
 
-func _portrait(unit: BattleUnit, side: float) -> Control:
-	var picture: Panel
-	if unit.is_commander:
-		picture = PieceIcon.make_you_picture(side)
-	else:
-		picture = PieceIcon.make_picture(unit.card.data if unit.card != null else null, side, PieceIcon.is_hybrid(unit.card))
-	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return picture
-
-
 func _row(tip: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -754,8 +1096,8 @@ func _row(tip: String) -> HBoxContainer:
 	return row
 
 
-func _name_label(text: String, color: Color) -> Label:
-	var label := UiKit.heading(text, 15)
+func _name_label(text: String, color: Color, size: int) -> Label:
+	var label := UiKit.heading(text, size)
 	label.add_theme_color_override("font_color", color)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
@@ -764,15 +1106,18 @@ func _name_label(text: String, color: Color) -> Label:
 	return label
 
 
-func _number(value: int, width: float) -> Label:
-	var label := UiKit.label(str(value), 22, UiKit.INK)
-	label.custom_minimum_size.x = width
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+func _number(value: int, size: int) -> Label:
+	var label := UiKit.label(str(value), size, UiKit.INK)
+	label.name = "Number"
+	label.add_theme_font_override("font", UiKit.title_font() if size >= 26 else UiKit.heading_font())
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if value == 0:
+		label.modulate.a = 0.4
 	return label
 
 
-## Fills in over half a second, one row after the other.
+## Fills in from the left, one entry after the other.
 func _bar(parts: Array[Dictionary], most: int, height: float, index: int) -> FightStatsPanel.DamageBar:
 	var bar := FightStatsPanel.DamageBar.new()
 	bar.custom_minimum_size.y = height
@@ -780,6 +1125,8 @@ func _bar(parts: Array[Dictionary], most: int, height: float, index: int) -> Fig
 	bar.most = most
 	bar.reveal = 0.0
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var seconds := 0.25 if _switched else 0.45
+	var delay := (0.01 if _switched else 0.05) * index
 	bar.ready.connect(func() -> void:
-		bar.create_tween().tween_property(bar, "reveal", 1.0, 0.45).set_delay(0.05 * index).set_ease(Tween.EASE_OUT))
+		bar.create_tween().tween_property(bar, "reveal", 1.0, seconds).set_delay(delay).set_ease(Tween.EASE_OUT))
 	return bar
