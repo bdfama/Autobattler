@@ -4613,6 +4613,7 @@ func _test_sound_setting() -> void:
 
 
 func _test_menu_buttons() -> void:
+	root.size = Vector2i(1280, 720)
 	var saves: GDScript = load("res://scripts/autoload/run_save.gd")
 	var path: String = saves.file_path
 	saves.file_path = "user://test_menu_run.json"
@@ -4622,24 +4623,31 @@ func _test_menu_buttons() -> void:
 		root.add_child(menu)
 		return menu
 	var menu: Control = open.call()
+	await process_frame
+	var orrery: Control = menu.find_child("Orrery", true, false)
 	var new_game: Button = menu.find_child("NewGame", true, false)
-	check(menu.find_child("Continue", true, false) == null and new_game.theme_type_variation == &"PrimaryButton",
+	check(menu.find_child("Continue", true, false) == null and orrery.main_button() == new_game and orrery.selected == 0,
 		"without a saved run New game is the main button")
+	await _check_menu(menu, 5)
 	menu.free()
 	# Looks like a save, but cannot be loaded.
 	FileAccess.open(saves.file_path, FileAccess.WRITE).store_string(JSON.stringify({"version": 1, "screen": "map",
 		"summary": {"class_name": "Warrior", "place": "Here", "floor": 3}, "state": {}, "objects": []}))
 	menu = open.call()
+	await process_frame
+	orrery = menu.find_child("Orrery", true, false)
 	var resume: Button = menu.find_child("Continue", true, false)
 	new_game = menu.find_child("NewGame", true, false)
-	check(resume != null and resume.theme_type_variation == &"PrimaryButton" and resume.get_index() < new_game.get_index()
-			and resume.tooltip_text == "Warrior · Here · floor 3" and new_game.theme_type_variation != &"PrimaryButton"
+	check(resume != null and orrery.main_button() == resume and orrery.selected_button() == resume
+			and resume.get_index() < new_game.get_index() and resume.tooltip_text == "Warrior · Here · floor 3"
 			and new_game.tooltip_text != "", "Continue is the main button on a saved run")
+	await _check_menu(menu, 6)
+	resume = menu.find_child("Continue", true, false)
 	resume.pressed.emit()
 	await process_frame
 	new_game = menu.find_child("NewGame", true, false)
-	check(menu.find_child("Continue", true, false) == null and new_game.theme_type_variation == &"PrimaryButton",
-		"a broken save disappears from the menu")
+	check(menu.find_child("Continue", true, false) == null and orrery.main_button() == new_game
+			and orrery.selected == 0 and orrery.buttons().size() == 5, "a broken save disappears from the menu")
 	menu.free()
 	saves.clear()
 	saves.file_path = path
@@ -4648,6 +4656,70 @@ func _test_menu_buttons() -> void:
 	check(result.find_child("NewRun", true, false).theme_type_variation == &"PrimaryButton"
 			and result.find_child("MainMenu", true, false).theme_type_variation != &"PrimaryButton", "New run leads after a run")
 	result.free()
+
+
+## The ring of the main menu with `count` items: places, selection, keys, sound and sizes.
+func _check_menu(menu: Control, count: int) -> void:
+	var orrery: Control = menu.find_child("Orrery", true, false)
+	var buttons: Array[Button] = orrery.buttons()
+	check(buttons.size() == count, "the menu has %d items" % count)
+	for i in count:
+		var spot: Vector2 = orrery.node_point(i) - orrery.center()
+		check(is_equal_approx(spot.length(), 225.0)
+				and absf(angle_difference(spot.angle(), -PI / 2.0 + TAU * i / count)) < 0.001
+				and buttons[i].get_rect().has_point(orrery.node_point(i)) and buttons[i].size.y >= 44.0,
+			"%s sits on the ring at an even angle and its click area holds the node" % buttons[i].name)
+	check(root.gui_get_focus_owner() == buttons[0], "the main item has focus at the start")
+	var wash: Node = menu.find_child("Wash", true, false)
+	var washes: GDScript = load("res://scripts/ui/menu_wash.gd")
+	var deck: Button = menu.find_child("BuildDeck", true, false)
+	deck.mouse_entered.emit()
+	check(orrery.selected_button() == deck
+			and wash.get("_goal")[0] == Color(washes.MOODS[CardData.Element.WATER][0]), "hovering selects and changes the mood")
+	for action: StringName in [&"ui_right", &"ui_down", &"ui_left", &"ui_up"]:
+		buttons[0].grab_focus()
+		var seen := {}
+		for i in count:
+			var key := InputEventAction.new()
+			key.action = action
+			key.pressed = true
+			root.push_input(key)
+			seen[orrery.selected] = true
+		check(seen.size() == count and orrery.selected == 0, "%s goes round all menu items" % action)
+	var sound: Button = menu.find_child("Sound", true, false)
+	var music: Control = menu.find_child("Music", true, false)
+	check(not music.visible, "the volume controls start hidden")
+	await _click(sound.get_global_rect().get_center())
+	check(music.visible, "Sound opens the volume controls")
+	await _click(music.get_global_rect().position + Vector2(4, 4))
+	check(music.visible, "a click on the volume controls keeps them open")
+	await _click(Vector2(100, 100))
+	check(not music.visible, "a click elsewhere closes them")
+	await _click(sound.get_global_rect().get_center())
+	var escape := InputEventAction.new()
+	escape.action = &"ui_cancel"
+	escape.pressed = true
+	root.push_input(escape)
+	check(not music.visible, "Esc closes the volume controls")
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1024, 768), Vector2(1920, 1080)]:
+		var frame := Control.new()
+		frame.size = window
+		root.add_child(frame)
+		menu.reparent(frame, false)
+		await process_frame
+		var rects: Array[Rect2] = [(menu.find_child("Stats", true, false) as Control).get_global_rect(),
+			sound.get_global_rect()]
+		for i in count:
+			rects.append(orrery.label_rect(i))
+		var clear: bool = orrery.center().is_equal_approx(window / 2.0)
+		for i in rects.size():
+			clear = clear and Rect2(Vector2.ZERO, window).encloses(rects[i])
+			for j in i:
+				clear = clear and not rects[i].intersects(rects[j])
+		check(clear, "menu texts stay apart and on the screen at %s" % window)
+		menu.reparent(root, false)
+		frame.free()
+	buttons[0].grab_focus()
 
 
 func _test_player_figure() -> void:

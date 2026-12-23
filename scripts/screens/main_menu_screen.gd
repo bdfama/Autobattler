@@ -1,66 +1,52 @@
 extends Control
-## Main menu over Davy's painted forest background, standing still, with
-## floating fireflies and a dark panel behind the buttons.
+## Main menu: the menu as a solar system (MenuOrrery) over a watercolor sky (MenuWash) that
+## takes the mood of the selected item. Stats and sound sit quietly in the bottom corners.
 
-const BACKGROUND: Texture2D = preload("res://art/backgrounds/main_menu.png")
+const DevChatScript := preload("res://scripts/dev/dev_chat.gd")
 
-var _column: VBoxContainer
+var _wash := MenuWash.new()
+var _orrery := MenuOrrery.new()
+var _sound: Button
+var _music: MusicControl
+var _corner_font := FontVariation.new()
 ## Resuming failed: the saved run is not offered again.
 var _broken_save: bool = false
 
 
 func _ready() -> void:
-	_build_background()
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	var style := UiKit.big_panel_style(Color(UiKit.PANEL, 0.88))
-	style.set_content_margin_all(28)
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	panel.add_child(column)
-	var title := UiKit.title("AUTOBATTLER")
-	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	title.add_theme_constant_override("shadow_offset_x", 3)
-	title.add_theme_constant_override("shadow_offset_y", 3)
-	column.add_child(title)
-	var stats := UiKit.label("Gems %d   ·   Runs %d   ·   Wins %d   ·   Best floor %d" % [
-		SaveManager.gems, SaveManager.runs_played, SaveManager.runs_won, SaveManager.best_floor], 16, UiKit.MUTED)
-	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(stats)
-	_column = column
-	_add_play_buttons(stats.get_index() + 1)
-	column.add_child(UiKit.button("Build deck", func() -> void: EventBus.go_to("deck_builder"), 320))
-	column.add_child(UiKit.button("Unlock cards", func() -> void: EventBus.go_to("unlocks"), 320))
-	column.add_child(UiKit.button("Eternal leaderboard", func() -> void: EventBus.go_to("leaderboard"), 320))
-	column.add_child(UiKit.button("Quit", func() -> void: get_tree().quit(), 320))
-	var hint := UiKit.label("F1: talk to Claude (dev builds only)", 14, UiKit.MUTED)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(hint)
-	_build_music() # Last, so the panel does not cover it.
+	TealTheme.install()
+	_wash.name = "Wash"
+	add_child(_wash)
+	_orrery.name = "Orrery"
+	_orrery.mood_chosen.connect(_wash.set_mood)
+	add_child(_orrery)
+	_build_menu()
+	_build_corners()
 
 
-## "Continue" on top when a run is saved, else "New game" is the main button.
-func _add_play_buttons(at: int) -> void:
+## "Continue" is the main item when a run is saved, else "New game".
+func _build_menu() -> void:
 	var saved := not _broken_save and RunSave.has_run()
-	var start := func() -> void: EventBus.go_to("class_select")
-	var new_game: Button = UiKit.button("New game", start, 320) if saved else UiKit.primary_button("New game", start, 320)
-	new_game.name = "NewGame"
-	_column.add_child(new_game)
-	_column.move_child(new_game, at)
-	if not saved:
-		return
-	new_game.tooltip_text = "Replaces your saved run"
-	var resume := UiKit.primary_button("Continue", _on_continue, 320)
-	resume.name = "Continue"
-	var info := RunSave.summary()
-	resume.tooltip_text = "%s · %s · floor %d" % [info.get("class_name", ""), info.get("place", ""), int(info.get("floor", 1))]
-	_column.add_child(resume)
-	_column.move_child(resume, at)
+	var new_game := {"name": "NewGame", "text": "New game", "mood": CardData.Element.FIRE,
+		"action": func() -> void: EventBus.go_to("class_select")}
+	var deck := _item("BuildDeck", "Build deck", CardData.Element.WATER, "deck_builder")
+	var unlocks := _item("Unlocks", "Unlock cards", CardData.Element.NATURE, "unlocks")
+	var board := _item("Leaderboard", "Leaderboard", CardData.Element.SHADOW, "leaderboard")
+	var quit := {"name": "Quit", "text": "Quit", "mood": CardData.Element.NEUTRAL,
+		"action": func() -> void: get_tree().quit()}
+	var items: Array[Dictionary] = [new_game, deck, board, quit, unlocks]
+	if saved:
+		new_game["tip"] = "Replaces your saved run"
+		var info := RunSave.summary()
+		var resume := {"name": "Continue", "text": "Continue", "mood": CardData.Element.LIGHT, "action": _on_continue,
+			"tip": "%s · %s · floor %d" % [info.get("class_name", ""), info.get("place", ""), int(info.get("floor", 1))]}
+		items = [resume, new_game, deck, quit, board, unlocks]
+	_orrery.set_items(items)
+	_wash.set_mood(items[0]["mood"] as CardData.Element, not is_node_ready())
+
+
+func _item(node_name: String, text: String, mood: CardData.Element, screen: String) -> Dictionary:
+	return {"name": node_name, "text": text, "mood": mood, "action": func() -> void: EventBus.go_to(screen)}
 
 
 func _on_continue() -> void:
@@ -69,62 +55,79 @@ func _on_continue() -> void:
 		EventBus.go_to(screen)
 		return
 	_broken_save = true
-	var at := (_column.find_child("Continue", false, false) as Control).get_index()
-	for button_name: String in ["Continue", "NewGame"]:
-		var button := _column.find_child(button_name, false, false)
-		_column.remove_child(button)
-		button.queue_free()
-	_add_play_buttons(at)
+	_build_menu()
 
 
-func _build_music() -> void:
-	var music := MusicControl.new()
-	music.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
-	music.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	music.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(music)
+## Stats (and the F1 hint) bottom left, "Sound" with its MusicControl bottom right.
+func _build_corners() -> void:
+	_corner_font.base_font = MenuOrrery.LABEL_FONT
+	_corner_font.spacing_glyph = 1
+	var corner := VBoxContainer.new()
+	corner.name = "Stats"
+	corner.add_theme_constant_override("separation", 4)
+	_pin(corner, Vector2(0, 1), Vector2(24, -18))
+	corner.add_child(_quiet_label("Gems %d     Runs %d     Wins %d     Best floor %d" % [
+		SaveManager.gems, SaveManager.runs_played, SaveManager.runs_won, SaveManager.best_floor]))
+	if DevChatScript.is_enabled():
+		corner.add_child(_quiet_label("F1: talk to Claude (dev builds only)"))
+
+	_sound = Button.new()
+	_sound.name = "Sound"
+	_sound.text = "Sound"
+	_sound.tooltip_text = "Music and sound volume"
+	_sound.custom_minimum_size = Vector2(88, 44)
+	_sound.add_theme_font_override("font", _corner_font)
+	_sound.add_theme_font_size_override("font_size", 17)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		_sound.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_sound.add_theme_color_override("font_color", Color(1, 1, 1, 0.82))
+	for state: String in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		_sound.add_theme_color_override(state, Color.WHITE)
+	_sound.pressed.connect(func() -> void: _music.visible = not _music.visible)
+	_pin(_sound, Vector2(1, 1), Vector2(-14, -6))
+
+	_music = MusicControl.new()
+	_music.name = "Music"
+	_music.visible = false
+	_pin(_music, Vector2(1, 1), Vector2(-16, -56))
+
+	var main := _orrery.main_button()
+	_sound.focus_neighbor_left = _sound.get_path_to(main)
+	_sound.focus_neighbor_top = _sound.get_path_to(main)
 
 
-func _build_background() -> void:
-	var picture := TextureRect.new()
-	picture.texture = BACKGROUND
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(picture)
-	add_child(_fireflies())
+## Puts `control` at a corner of the screen (`anchor` 0 or 1), growing inwards.
+func _pin(control: Control, anchor: Vector2, offset: Vector2) -> void:
+	control.anchor_left = anchor.x
+	control.anchor_right = anchor.x
+	control.anchor_top = anchor.y
+	control.anchor_bottom = anchor.y
+	control.offset_left = offset.x
+	control.offset_right = offset.x
+	control.offset_top = offset.y
+	control.offset_bottom = offset.y
+	control.grow_horizontal = Control.GROW_DIRECTION_BEGIN if anchor.x > 0.0 else Control.GROW_DIRECTION_END
+	control.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(control)
 
 
-func _fireflies() -> CPUParticles2D:
-	var screen := get_viewport_rect().size
-	var p := CPUParticles2D.new()
-	p.position = screen / 2.0
-	p.amount = 46
-	p.lifetime = 7.0
-	p.preprocess = 7.0
-	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	p.emission_rect_extents = screen / 2.0
-	p.direction = Vector2.UP
-	p.spread = 180.0
-	p.gravity = Vector2(0, -6)
-	p.initial_velocity_min = 4.0
-	p.initial_velocity_max = 18.0
-	p.orbit_velocity_min = -0.02
-	p.orbit_velocity_max = 0.02
-	p.scale_amount_min = 1.5
-	p.scale_amount_max = 3.5
-	var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
-	image.fill(Color.WHITE)
-	p.texture = ImageTexture.create_from_image(image)
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.6, 1.0, 0.9, 0.0))
-	ramp.set_color(1, Color(1.0, 0.8, 0.4, 0.0))
-	ramp.add_point(0.3, Color(0.75, 1.0, 0.85, 0.9))
-	ramp.add_point(0.7, Color(1.0, 0.85, 0.5, 0.8))
-	p.color_ramp = ramp
-	var material := CanvasItemMaterial.new()
-	material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	p.material = material
-	return p
+func _quiet_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_override("font", _corner_font)
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.78))
+	return label
+
+
+## A press beside the open sound panel, or Esc, closes it.
+func _input(event: InputEvent) -> void:
+	if _music == null or not _music.visible:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		_music.visible = false
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed:
+		var at: Vector2 = (make_input_local(event) as InputEventMouseButton).position + global_position
+		if not _music.get_global_rect().has_point(at) and not _sound.get_global_rect().has_point(at):
+			_music.visible = false
