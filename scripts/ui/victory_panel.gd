@@ -421,10 +421,7 @@ static func should_have_numbers(row: Dictionary, library: ContentLibrary) -> boo
 
 
 static func _relic(id: StringName, library: ContentLibrary) -> RelicData:
-	for pool: Dictionary in [library.relics, library.blessings, library.afflictions]:
-		if pool.has(id):
-			return pool[id]
-	return null
+	return SourceIcon.relic_of(id, library)
 
 
 ## Less than POOR_SHARE of the average of the sources that did something.
@@ -1006,79 +1003,24 @@ func _add_resisted(row: HBoxContainer, data: Dictionary, enemy_elements: Array, 
 	marks.tooltip_text = "%d of %d damage was resisted%s" % [data["weak"], data["damage"],
 		" by %s enemies" % CardData.element_name(against) if against != CardData.Element.NEUTRAL else ""]
 	marks.mouse_filter = Control.MOUSE_FILTER_PASS
-	marks.add_child(_element_icon(element, 22))
+	marks.add_child(SourceIcon.element_icon(element, 22))
 	marks.add_child(UiKit.icon("down", 16))
 	row.add_child(marks)
 	row.move_child(marks, row.get_child_count() - 3)
 
 
 func _source_icon(data: Dictionary, library: ContentLibrary) -> Control:
-	var id: StringName = data["id"]
 	var unit: BattleUnit = data["unit"]
-	var picture: Control = null
-	match data["kind"]:
-		&"attack":
-			picture = _picture(UiKit.icon_texture("sword"), 22)
-		&"bond":
-			picture = BondHearts.create(2, 2, 1)
-		&"fusion": # Both elements it hits with.
-			var pair := HBoxContainer.new()
-			pair.add_theme_constant_override("separation", -4)
-			for element: int in [int(unit.element), unit.part_element]:
-				if element != CardData.Element.NEUTRAL:
-					pair.add_child(_element_icon(element, 22))
-			picture = pair if pair.get_child_count() > 0 else _picture(UiKit.icon_texture("skill"), 22)
-		&"perk":
-			picture = _picture(UiKit.icon_texture("level"), 22)
-		&"spell", &"skill":
-			var piece: CardData = library.card_or_player_skill(id)
-			if piece != null:
-				var art := PieceIcon.picture_texture(piece)
-				picture = _picture(art, 36) if art != null else _element_icon(piece.element, 22)
-			elif library.combos.has(id):
-				picture = _combo_icon(library.combos[id])
-		&"reaction":
-			var pair: SkillComboData = library.combos.get(id, library.bridges.get(id))
-			if pair != null:
-				picture = _combo_icon(pair)
-		&"tile":
-			var tile: BuffTileData = library.buff_tiles.get(id)
-			if tile != null:
-				picture = _picture(tile.icon, 36)
-		&"relic":
-			var relic := _relic(id, library)
-			if relic != null:
-				picture = UiKit.relic_icon(relic, 36)
-		&"hero_skill":
-			var element: int = unit.element
-			if id == &"part_ability":
-				element = unit.part_ability.get("element", element)
-			elif id != &"ability":
-				var hero: UnitData = library.units.get(StringName(String(id).left(String(id).rfind("_"))))
-				if hero != null:
-					element = hero.element
-			picture = _element_icon(element, 22) if element != CardData.Element.NEUTRAL \
-				else _picture(UiKit.icon_texture("skill"), 22)
-	if picture == null:
-		picture = _picture(UiKit.icon_texture("skill"), 22)
+	var element: int = unit.element if unit != null else CardData.Element.NEUTRAL
+	var part_element: int = unit.part_element if unit != null else CardData.Element.NEUTRAL
+	var ability_element: int = int(unit.part_ability.get("element", element)) if unit != null else -1
+	var picture := SourceIcon.create(data["kind"], data["id"], library, element, part_element, ability_element)
 	var slot := CenterContainer.new()
 	slot.custom_minimum_size = Vector2(40, 40)
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(picture)
 	return slot
-
-
-func _combo_icon(combo: SkillComboData) -> Control:
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", -4)
-	pair.add_child(_element_icon(combo.element_a, 22))
-	pair.add_child(_element_icon(combo.element_b, 22))
-	return pair
-
-
-func _element_icon(element: int, side: int) -> TextureRect:
-	return _picture(load(FightStatsPanel.CARD_ICON % CardData.element_name(element as CardData.Element).to_lower()), side)
 
 
 func _picture(texture: Texture2D, side: int) -> TextureRect:
