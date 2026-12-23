@@ -125,10 +125,12 @@ func _initialize() -> void:
 	preload("res://tests/mage_battle_tests.gd").new(self).run()
 	await preload("res://tests/fight_screen_tests.gd").new(self).run()
 	preload("res://tests/card_look_tests.gd").new(self).run()
+	await load("res://tests/player_setup_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
 	preload("res://tests/mage_run_tests.gd").new(self).run()
 	await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	preload("res://tests/final_boss_tests.gd").new(self).run()
+	preload("res://tests/boss_rule_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
 	preload("res://tests/content_json_tests.gd").new(self).run()
 	preload("res://tests/charm_sequence_tests.gd").new(self).run()
@@ -482,7 +484,7 @@ func _test_spell_refill() -> void:
 
 
 func _test_acts_and_seasons() -> void:
-	check(lib.rules.bosses_per_act == [1, 2, 3], "acts have 1, 2 and 3 bosses")
+	check(lib.rules.bosses_per_act == [1, 1, 1], "every world has one boss")
 	var bosses := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.BOSS)
 	check(bosses.filter(func(e: EncounterData) -> bool: return e.min_act <= 3).size() >= 3, "enough bosses for act 3")
 	var heroes := [_hero("ember_knight", Vector2i(3, 5))]
@@ -1822,7 +1824,7 @@ func _test_hit_count_passives() -> void:
 	check(foe.cell == cell and foe.attack_cooldown == 0 and foe.stun_ticks == 0, "a stunned unit does nothing, then recovers")
 	sim.stun(foe, 15)
 	check(foe.stun_ticks == 0, "no stun right after a stun")
-	var boss := _sim([], "shade_knight").units[0]
+	var boss := _sim([], "worldeater").units[0]
 	check(boss.is_boss, "the boss is marked")
 	sim.stun(boss, 20)
 	check(boss.stun_ticks == 10, "bosses take half stun")
@@ -5687,7 +5689,7 @@ func _test_lightning_encounters() -> void:
 		sim.run_to_end()
 		check(sim.finished, "%s ends" % e.id)
 	for wanted: Array in [[EncounterData.Kind.NORMAL, 1], [EncounterData.Kind.NORMAL, 2], [EncounterData.Kind.NORMAL, 3],
-			[EncounterData.Kind.ELITE, 1], [EncounterData.Kind.BOSS, 2]]:
+			[EncounterData.Kind.ELITE, 1], [EncounterData.Kind.ELITE, 2]]:
 		check(kinds.has(wanted), "a Lightning fight of kind %d from world %d" % wanted)
 
 

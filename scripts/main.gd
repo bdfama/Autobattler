@@ -4,6 +4,7 @@ extends Control
 const SCREENS := {
 	"main_menu": "res://scenes/screens/main_menu.tscn",
 	"class_select": "res://scenes/screens/class_select.tscn",
+	"player_setup": "res://scenes/screens/player_setup.tscn",
 	"leaderboard": "res://scenes/screens/leaderboard.tscn",
 	"unlocks": "res://scenes/screens/unlocks.tscn",
 	"map": "res://scenes/screens/map.tscn",

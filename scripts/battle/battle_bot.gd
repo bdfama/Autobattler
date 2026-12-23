@@ -56,7 +56,7 @@ static func worth(sim: BattleSim, type: int, outlook: Dictionary) -> float:
 		CardData.ComboType.BRIDGE:
 			return 0.05 if sim.mult.last_element != CardData.Element.NEUTRAL and not sim.mult.bridged else 0.0
 		CardData.ComboType.DETONATE:
-			return 1.0 if sim.mult.value() >= DETONATE_FROM else -1.0
+			return 1.0 if sim.mult.value() >= DETONATE_FROM or (sim.boss_rules != null and sim.boss_rules.wants_detonate(sim)) else -1.0
 	return outlook["gain"] + (0.1 if outlook["kind"] == &"bridge" else 0.0)
 
 

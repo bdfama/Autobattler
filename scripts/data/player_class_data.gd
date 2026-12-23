@@ -12,6 +12,9 @@ extends Resource
 ## The figure next to the board: a folder picture like hero art (see PlayerFigure).
 ## Null = the default figure.
 @export var figure: Texture2D
+## Full-size figure and backdrop of the Player setup screen.
+@export var big_art: Texture2D
+@export var setup_background: Texture2D
 ## Card design (data/card_looks) of this class, unless the player picked another.
 @export var card_look: StringName = &"gold"
 ## Lower numbers are listed first in the class select screen.
@@ -35,6 +38,8 @@ extends Resource
 ## Your own skills in a fight, shown beside your figure: a Detonate and a Chain or Bridge. They cost
 ## no energy and charge with time. The cards are in data/player_skills.
 @export var skills: Array[CardData] = []
+## Every skill this class can pick from; `skills` is the default pair (Detonate, then Chain or Bridge).
+@export var skill_pool: Array[CardData] = []
 ## Passive bonus for the whole run. Works like a relic, but is not in the relic pool.
 @export var passive: RelicData
 

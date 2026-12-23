@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://data/units/enemies/moth_empress.tres" id="2_meu"]
 [ext_resource type="Resource" path="res://data/units/enemies/goblin.tres" id="3_megb"]
 [ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_mee"]
+[ext_resource type="Resource" path="res://data/boss_rules/dizzying_dust.tres" id="9_rule"]
 
 [sub_resource type="Resource" id="Resource_meboss"]
 script = ExtResource("1_mes")
@@ -27,8 +28,8 @@ script = ExtResource("4_mee")
 id = &"moth_empress"
 display_name = "The Moth Empress"
 kind = 2
-min_act = 3
 final_boss = true
+rule = ExtResource("9_rule")
 enemies = Array[ExtResource("1_mes")]([SubResource("Resource_meboss"), SubResource("Resource_megb1"), SubResource("Resource_megb2")])
 gold_min = 100
 gold_max = 120

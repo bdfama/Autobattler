@@ -2,12 +2,14 @@ extends Node
 ## Knows every card, unit, encounter and relic in res://data, plus the GameRules.
 ## Drop a new .tres file in the right folder and it shows up in the game.
 
-## Encounter ids of the final bosses, in the order they rotate between runs.
+## Encounter ids of the bosses, one per world of a run. As the final boss they follow each other in the order they rotate between runs.
 const FINAL_BOSSES: Array[StringName] = [&"worldeater", &"hollow_queen", &"first_champion", &"moth_empress"]
 
 var library := ContentLibrary.new()
 ## Card designs by id (data/card_looks).
 var card_looks: Dictionary = {}
+## Target (player skill or card look) id -> UnlockGoal (data/unlock_goals).
+var unlock_goals: Dictionary = {}
 var rules: GameRules:
 	get:
 		return library.rules
@@ -21,6 +23,7 @@ func _ready() -> void:
 func reload() -> void:
 	library.load_all()
 	card_looks = ContentLibrary._load_folder("res://data/card_looks")
+	unlock_goals = ContentLibrary._load_folder("res://data/unlock_goals")
 	print("CardDB: %d cards, %d units, %d encounters, %d relics, %d classes" % [
 		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size(), library.classes.size()])
 	print("CardDB: %d perks" % library.perks.size())
@@ -144,7 +147,7 @@ func all_charms() -> Array[CharmData]:
 func encounters_for(kind: EncounterData.Kind, floor_number: int, act: int = 1) -> Array[EncounterData]:
 	var list: Array[EncounterData] = []
 	for e: EncounterData in library.encounters.values():
-		if e.kind == kind and not e.final_boss and e.min_floor <= floor_number and e.min_act <= act:
+		if e.kind == kind and e.min_floor <= floor_number and e.min_act <= act:
 			list.append(e)
 	list.sort_custom(func(a: EncounterData, b: EncounterData) -> bool: return String(a.id) < String(b.id))
 	return list

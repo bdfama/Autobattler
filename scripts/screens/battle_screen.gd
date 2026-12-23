@@ -71,6 +71,7 @@ var _hand_button: Button
 ## Enemy names, shown in preparation.
 var _foes: Label
 var _start_button: Button
+var _boss_rule: BossRulePanel ## Null without a boss rule.
 var _speed_row: HBoxContainer
 var _accumulator: float = 0.0
 ## Bench, bag and hero details.
@@ -179,6 +180,12 @@ func _build_ui() -> void:
 	_foes.size = Vector2(306, 60)
 	_foes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_foes)
+	_boss_rule = BossRulePanel.create(encounter, RunState.act, 380.0)
+	if _boss_rule != null:
+		_foes.visible = false
+		_boss_rule.position = Vector2(888, 56)
+		_boss_rule.z_index = 2
+		add_child(_boss_rule)
 
 	_stats = FightStatsPanel.new().setup(MONITOR_WIDTH)
 	_stats.position = MONITOR_AT
@@ -1016,10 +1023,10 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view]
+	var panels: Array[Control] = [_boss_rule, _stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
-		return c.is_visible_in_tree() and c.get_global_rect().has_point(point))
+		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
 
 
 func _is_playable_now(card: CardInstance) -> bool:
@@ -1130,7 +1137,7 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
-	sim.use_player_skills(RunState.player_class.skills)
+	sim.use_player_skills(RunState.player_skills)
 	sim.use_companions(RunState.companions())
 	_marks.sim = sim
 	_charm_bar.set_fight(sim.charm_rules)
@@ -1202,6 +1209,8 @@ func _process(delta: float) -> void:
 	if phase != Phase.FIGHT:
 		return
 	_sync_range()
+	if _boss_rule != null and sim.boss_rules != null:
+		_boss_rule.show_status(sim.boss_rules.status(sim))
 	_shown_left -= delta
 	if _shown_unit != null and _shown_left <= 0.0:
 		_select_unit(_shown_unit)
@@ -1304,6 +1313,9 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				if event["on"] and _tokens.has(event["unit"]):
 					var spot: BoardLayout.Spot = event["spot"]
 					_tokens[event["unit"]].pop_note(BoardLayout.spot_name(spot), BoardCell.PAD_COLORS[spot])
+			"boss_rule":
+				if _tokens.has(event["unit"]):
+					_tokens[event["unit"]].pop_note(BossRulePanel.note_of(event), UiKit.GOLD)
 			"totem":
 				if _tokens.has(event["unit"]):
 					_tokens[event["unit"]].pop_note(_name_of(event["unit"]), UiKit.GOLD)
@@ -1872,6 +1884,7 @@ func _end_battle(event: Dictionary) -> void:
 	for unit in sim.units:
 		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
 			enemy_elements.append(unit.element)
+	RunState.note_fight(sim.unlock_facts())
 	var panel := VictoryPanel.new().setup(won, event["seconds"], RunState.roll_battle_gold() if won else 0, team,
 		sim.source_stats(), enemy_elements, CardDB.library, sim.mult.best, RunState.current_encounter().kind,
 		RunState.interest(), sim.mult.rows())

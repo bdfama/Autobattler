@@ -92,6 +92,8 @@ var tile_rules: BuffTileRules = null
 ## Fusion skills of merged heroes and perks with a fight rule; null when there are none.
 var fusion_rules: FusionRules = null
 var perk_rules: PerkRules = null
+## The rule of the boss (EncounterData.rule); null without one.
+var boss_rules: BossRules
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
@@ -113,6 +115,7 @@ var _you_fights: bool = false
 ## Your own skills, and how many ticks each has charged (full = ready).
 var player_skills: Array[CardInstance] = []
 var _player_charge: Array[int] = []
+var skill_rules := PlayerSkillRules.new()
 var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
@@ -216,14 +219,17 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	for slot in encounter.enemies:
 		if slot != null and slot.unit != null:
 			var cell := _start_cell(slot.cell, taken, 0, PLAYER_FIRST_ROW - 1)
-			units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, cell, scaling))
+			# Beside a boss with a rule the others grow with the worlds too.
+			var level := slot.level if encounter.rule == null else mini(slot.level, act)
+			units.append(_make_unit(slot.unit, level, Team.ENEMY, cell, scaling))
 	_add_reinforcements(encounter, act, scaling, taken)
 	if encounter.kind == EncounterData.Kind.ELITE:
-		_make_curse_leader()
+		_make_curse_leader(encounter.champion)
 	elif encounter.kind == EncounterData.Kind.BOSS:
 		_mark_bosses()
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
+	boss_rules = BossRules.create(self, encounter, act)
 	_register_sources()
 	if relic_rules != null:
 		relic_rules.setup(self)
@@ -558,7 +564,7 @@ func _add_reinforcements(encounter: EncounterData, act: int, scaling: float, tak
 		return
 	var pool: Array[EncounterSlot] = []
 	for slot in encounter.enemies:
-		if slot != null and slot.unit != null:
+		if slot != null and slot.unit != null and not (encounter.champion and slot == encounter.enemies[0]):
 			pool.append(slot)
 	if pool.is_empty():
 		return
@@ -578,11 +584,13 @@ func _add_reinforcements(encounter: EncounterData, act: int, scaling: float, tak
 
 
 ## The toughest enemy of an elite fight curses the player when its mana is full.
-## Kill it first to avoid the curse.
-func _make_curse_leader() -> void:
+## Kill it first to avoid the curse. With a `champion` (the first enemy) it is another one.
+func _make_curse_leader(champion: bool = false) -> void:
 	var leader: BattleUnit = null
 	for unit in units:
-		if unit.team == Team.ENEMY and (leader == null or unit.max_hp > leader.max_hp):
+		if unit.team == Team.ENEMY and champion:
+			champion = false
+		elif unit.team == Team.ENEMY and (leader == null or unit.max_hp > leader.max_hp):
 			leader = unit
 	if leader == null:
 		return
@@ -851,6 +859,8 @@ func step() -> Array[Dictionary]:
 		perk_rules.on_tick(self)
 	if bond_rules != null:
 		bond_rules.on_tick(self)
+	if boss_rules != null:
+		boss_rules.on_tick(self)
 	if totem_rules != null:
 		totem_rules.on_tick(self)
 	if tick % TICKS_PER_SECOND == 0:
@@ -862,6 +872,7 @@ func step() -> Array[Dictionary]:
 			_tick_spot(unit)
 	if not _held.is_empty():
 		_tick_cards()
+	skill_rules.on_tick(self)
 	_tick_companions()
 	for i in player_skills.size():
 		if _player_charge[i] < _charge_ticks(i):
@@ -882,6 +893,11 @@ func step() -> Array[Dictionary]:
 	_check_end()
 	_sync_spots()
 	return _take_events()
+
+
+## What the unlock goals count (RunState.note_fight), once the fight is over.
+func unlock_facts() -> Dictionary:
+	return skill_rules.unlock_facts(self)
 
 
 ## Runs until the end without spells. Used by tests and balance reports.
@@ -958,6 +974,9 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_spell_focus = focus if focus != null and focus.is_alive() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
+	var from_hand := not player_skills.has(card)
+	if from_hand:
+		skill_rules.count_spell(int(card.data.element))
 	_count_card(_combo_element(card.data), card.data.cost, card.data.combo_type)
 	var previous_source := _source
 	_source = FightSources.source(&"spell", card.data.id, card.data.display_name, commander)
@@ -969,9 +988,12 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_aim_radius = radius
 	_aim_shape = card.data.aim_shape
 	_aim_enemies = card.data.aims_at_enemies()
+	if from_hand and aim != NO_AIM and skill_rules.take_wide():
+		_aim_radius = PlayerSkillRules.WHOLE_FIELD
+		_aim_shape = CardData.AimShape.CIRCLE
 	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
 		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": []}
-	var casts := 1 + card.perk_bonus(&"spell_echo")
+	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
 	if totem_rules != null:
 		casts += totem_rules.on_spell(self, card.data)
 	for _cast in casts:
@@ -1090,6 +1112,8 @@ func _count_card(element: int, cost: int, type: int) -> void:
 	var pair := _pair_of(link)
 	mult.count_card(element, cost, type)
 	charm_rules.on_card()
+	if boss_rules != null:
+		boss_rules.on_card(self, element, type)
 	if pair != null:
 		_cast_pair(pair, link["kind"])
 
@@ -1929,6 +1953,8 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 		_source = previous_source
 		_caster = null
 		_magic = false
+		if boss_rules != null:
+			boss_rules.on_cast(self, unit)
 	if not unit.part_ability.is_empty() and not finished:
 		var part := unit.part_ability
 		_emit("ability", {"unit": unit.id, "name": part["name"]})
@@ -2523,6 +2549,8 @@ func place_unit(unit: BattleUnit, cell: Vector2i) -> void:
 
 ## The BoardLayout.Spot that works on a unit, or -1. You are not on the board.
 func spot_of(unit: BattleUnit) -> int:
+	if boss_rules != null and unit == boss_rules.boss:
+		return -1
 	return -1 if unit.is_commander else layout.spots.get(unit.cell, -1)
 
 
@@ -3115,6 +3143,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		damage *= relic_rules.damage_factor(self, source, target, element, basic_attack)
 		if basic_attack and not crit:
 			damage *= relic_rules.no_crit_factor(source)
+	if boss_rules != null:
+		damage *= boss_rules.damage_factor(self, source, basic_attack)
 	var true_damage: bool = options.get("true", false) or (tile_rules != null and tile_rules.is_true(source, _magic))
 	var pierce: int = options.get("pierce", 0)
 	var guard := target.armor
@@ -3136,6 +3166,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		total = relic_rules.absorb(self, target, total)
 	if tile_rules != null:
 		total = tile_rules.incoming(self, source, target, total)
+	if boss_rules != null:
+		total = boss_rules.incoming(target, total)
 	if options.get("strip_block", false):
 		target.block = 0
 	# The Mult goes in here, once. Whatever derives from this hit (healing, reflects, relics)
@@ -3170,6 +3202,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
 		lose_hp(source, thorns * BattleUnit.STACK_POWER, "Thorns", thorns_source if thorns_source != null else target)
 		_source = previous_source
+		if target == commander:
+			skill_rules.on_thorns_used(self)
 	var burn := int(target.mod_of("burn_attackers"))
 	if burn > 0 and source != target and not source.is_commander and source.is_alive():
 		var caster := _caster
@@ -3426,6 +3460,8 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 		amount = fusion_rules.reduced(target, amount)
 		if cause != "Guard":
 			amount = fusion_rules.redirected(self, source, target, amount)
+	if boss_rules != null:
+		amount = boss_rules.incoming(target, amount)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:
 		amount = int(round(amount * _mult_factor(source, target)))

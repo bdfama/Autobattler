@@ -95,3 +95,5 @@
 - 2026-12-23, final bosses after the big numbers and longer fights (`ORDER=0.5`, 115 teams with heroes from seeds 0 and 5000, 2 fights each): the plain x10
   gave 97% wins with 81-93 s for the queen, so she has half the HP and all four hit harder. Now warrior/mage: queen 98/90%, worldeater 98/90%,
   champion 98/90%, moth 95/85%; old bosses 100%. Median 44 s, the queen 58-71 s. Alone (37 teams) 66%.
+- 2026-12-23, one boss per world with rules (20 runs per class, seeds 9000, rough, before Davy's new run setup): clear warrior 20%, mage 15%.
+  Bosses won in world 1 / 2 / 3: warrior 88 / 100 / 57%, mage 63 / 63 / 100% (3 fights); 45-60 s, 60-84 s and about 110 s. Tune once the new run setup is in.

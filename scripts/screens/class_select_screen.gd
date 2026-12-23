@@ -1,6 +1,6 @@
 extends Control
 ## Pick who you play as before a run: a dark hall where the light falls on the chosen player
-## and the other one is a shadow. Click a figure or use left and right; Enter plays, Esc goes back.
+## and the other one is a shadow. Click a figure or use left and right; Enter goes on to Player setup, Esc goes back.
 
 const DIR := "res://art/ui/player_select/"
 ## The two places in the hall: the middle of the plinth's top, and its light and beam.
@@ -77,7 +77,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_right"):
 		select(mini(selected + 1, _classes.size() - 1))
 	elif event.is_action_pressed("ui_accept"):
-		_play(_classes[selected])
+		_choose(_classes[selected])
 	elif event.is_action_pressed("ui_cancel"):
 		_back()
 	else:
@@ -158,24 +158,18 @@ func _fill_info(player_class: PlayerClassData) -> void:
 
 	var skills := _stat_row(100, 8)
 	skills.name = "Skills"
-	for card in player_class.skills:
+	for card in SaveManager.get_player_skills(player_class):
 		skills.add_child(SkillInfo.chip(SkillInfo.of_player(CardInstance.new(card))))
 
 	var open := SaveManager.is_class_unlocked(player_class)
-	var play := UiKit.primary_button("Play" if open else "Locked", _play.bind(player_class), 190)
-	play.name = "Play"
-	play.disabled = not open
+	var next := UiKit.primary_button("Choose" if open else "Locked", _choose.bind(player_class), 190)
+	next.name = "Play"
+	next.disabled = not open
 	if not open:
 		words.text = "Win a run with the %s to unlock." % CardDB.get_class_data(player_class.unlocked_by).display_name
-	var edit := UiKit.button("Edit deck", _edit_deck.bind(player_class), 190)
-	edit.name = "EditDeck"
-	edit.disabled = not open
-	var y := 18.0
-	for button: Button in [play, edit]:
-		button.focus_mode = Control.FOCUS_NONE
-		button.position = Vector2(PANEL.size.x - 26 - 190, y)
-		_info.add_child(button)
-		y += button.get_combined_minimum_size().y + 10
+	next.focus_mode = Control.FOCUS_NONE
+	next.position = Vector2(PANEL.size.x - 26 - 190, (PANEL.size.y - next.get_combined_minimum_size().y) / 2.0)
+	_info.add_child(next)
 
 
 func _stat_row(y: float, gap: int) -> HBoxContainer:
@@ -217,15 +211,8 @@ func _back() -> void:
 	EventBus.go_to("main_menu")
 
 
-func _play(player_class: PlayerClassData) -> void:
+func _choose(player_class: PlayerClassData) -> void:
 	if not SaveManager.is_class_unlocked(player_class):
 		return
-	SaveManager.last_played = String(player_class.id)
 	SaveManager.set_last_class(player_class)
-	RunState.start_run(player_class)
-	EventBus.go_to("map")
-
-
-func _edit_deck(player_class: PlayerClassData) -> void:
-	SaveManager.set_last_class(player_class)
-	EventBus.go_to("deck_builder")
+	EventBus.go_to("player_setup")

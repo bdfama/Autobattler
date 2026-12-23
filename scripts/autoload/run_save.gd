@@ -12,7 +12,7 @@ const OLD_HP_FACTOR := 10
 ## Screens that start from a checkpoint.
 const SCREENS: Array[String] = ["map", "battle", "shop", "rest", "well", "reward"]
 ## Script variables that are not saved: computed, static, or set again on load.
-const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond_card", "_bond_card_key"]
+const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond_card", "_bond_card_key", "new_unlocks"]
 
 ## Tests point this somewhere else.
 static var file_path: String = "user://run.json"
@@ -101,6 +101,7 @@ static func resume() -> String:
 		RunState.rules = CardDB.rules
 		RunState.owns_save = true
 		RunState.ensure_final_boss() # Old saves have none.
+		RunState.ensure_player_skills()
 		RunState.settle_class()
 		RunState.changed.emit()
 		return data["screen"]

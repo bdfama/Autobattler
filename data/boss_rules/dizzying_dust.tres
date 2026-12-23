@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="BossRuleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_rule_data.gd" id="1_rule"]
+
+[resource]
+script = ExtResource("1_rule")
+id = &"dizzying_dust"
+display_name = "Dizzying Dust"
+texts = Array[String](["After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count.", "After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count.", "After {cards} Chain cards your combo adds no more Mult, and each extra one gives {poison} Poison. A break keeps half of your Mult and starts a new count."])
+values = {
+"cards": [
+7,
+6,
+5
+],
+"poison": [
+0,
+0,
+2
+],
+"keep": [
+50,
+50,
+50
+]
+}
+hp_factors = Array[float]([0.14, 0.2, 0.24])
+attack_factors = Array[float]([0.5, 0.6, 0.65])

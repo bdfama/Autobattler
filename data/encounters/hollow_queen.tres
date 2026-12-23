@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://data/units/enemies/hollow_queen.tres" id="2_hqu"]
 [ext_resource type="Resource" path="res://data/units/enemies/skeleton.tres" id="3_hqsk"]
 [ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_hqe"]
+[ext_resource type="Resource" path="res://data/boss_rules/six_hands.tres" id="9_rule"]
 
 [sub_resource type="Resource" id="Resource_hqboss"]
 script = ExtResource("1_hqs")
@@ -27,8 +28,8 @@ script = ExtResource("4_hqe")
 id = &"hollow_queen"
 display_name = "The Hollow Queen"
 kind = 2
-min_act = 3
 final_boss = true
+rule = ExtResource("9_rule")
 enemies = Array[ExtResource("1_hqs")]([SubResource("Resource_hqboss"), SubResource("Resource_hqsk1"), SubResource("Resource_hqsk2")])
 gold_min = 100
 gold_max = 120
