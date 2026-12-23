@@ -88,10 +88,8 @@ func _test_lone_wolf() -> void:
 	foe.element = CardData.Element.NEUTRAL
 	sim.deal_damage(foe, you, 40)
 	var soft := 50 - you.hp
-	var plain: BattleSim = t._solo(null)
-	plain.commander.hp = 50
-	plain.deal_damage(plain.living(BattleSim.Team.ENEMY)[0], plain.commander, 40)
-	t.check(soft > 0 and soft < 50 - plain.commander.hp, "hits are softer: %d, plain %d" % [soft, 50 - plain.commander.hp])
+	var plain: float = 40 * t.lib.rules.solo_damage_factor
+	t.check(soft > 0 and soft < plain, "hits are softer: %d, without Lone Wolf %.0f" % [soft, plain])
 
 
 func _test_texts() -> void:

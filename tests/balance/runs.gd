@@ -5,6 +5,7 @@ const BondPlay := preload("res://tests/balance/bond_play.gd")
 var talk_chance := int(OS.get_environment("TALK")) # % of fitting answers; 0 = never talks
 var talk_rng := RandomNumberGenerator.new() # its own, so TALK=0 plays the same runs
 var casts := 0
+var brewed := 0 # recipes set off
 var rerolls := 0
 var packs := 0
 var mults := []
@@ -70,8 +71,9 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if h.has_free_item_slot(): run.equip(g, h); break
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
-	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
+	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act))
 	sim.use_charms(run.charms, run.charm_context())
+	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels)
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
@@ -116,7 +118,9 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if smart and next != null:
 				var gain: float = BattleBot.worth(sim, next.data.combo_type, sim.outlook(next))
 				if gain < -0.35: next = null
-			if smart and next == null: deck.redraw()
+			if smart and next == null:
+				if deck.is_spent(): brewed += slot_leftovers(sim, deck)
+				deck.redraw()
 		for c in ([next] if smart and next != null else ([] if smart else hand.duplicate())):
 			if c.data.is_castable() and c.get_cost() <= deck.energy - keep and (sim.tick > 20 or solo or caster) and not sim.finished:
 				
@@ -155,8 +159,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		if u.team == 0 and u.card != null:
 			if u.is_alive(): wounds[u.card] = 1.0 - float(u.hp) / u.max_hp
 			else: fallen.append(u.card)
-	if OS.get_environment("RAW") == "1": # one line per fight: seed act kind floor won seconds biggest hit
-		print("R %d %d %d %d %d %.1f %d" % [run_seed, run.act, enc.kind, run.floor_number(), int(sim.winner == "player"), sim.tick / 10.0, biggest])
+	if OS.get_environment("RAW") == "1": # one line per fight: seed act kind floor won seconds biggest hit encounter
+		print("R %d %d %d %d %d %.1f %d %s" % [run_seed, run.act, enc.kind, run.floor_number(), int(sim.winner == "player"), sim.tick / 10.0, biggest, enc.id])
 	for k in ["a%d k%d" % [run.act, enc.kind]] + (["first fight"] if run.act == 1 and run.floor_number() == 1 else []):
 		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
 		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)
@@ -165,6 +169,22 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
+## The cards you cannot pay go in the recipe slot while they keep a recipe possible (RECIPES=0: never).
+## This player knows the whole book, so a new one is weaker. Returns the recipes set off.
+func slot_leftovers(sim, deck: FightDeck) -> int:
+	while not deck.is_new_hand_coming():
+		var card := BattleBot.pick_slot(sim, typed_hand(deck.hand))
+		if card == null: return 0
+		var elements: Array[int] = sim.recipes.elements()
+		elements.append(int(card.data.element))
+		if not sim.recipes.list().any(func(r): return r.missing(elements) != null): return 0
+		if not sim.recipes.slot_card(card): return 0
+		deck.take(card)
+		deck.put_away(card)
+		if sim.recipes.is_waiting():
+			sim.recipes.brew()
+			return 1
+	return 0
 ## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
 func take_picks():
 	while not run.next_pick().is_empty():
@@ -250,6 +270,12 @@ func order_charms():
 		if target == null or rank(c) > rank(target): target = c
 	for m in mirrors: order.insert(order.find(target) + 1 if target != null else order.size(), m)
 	for i in order.size(): run.move_charm(run.charms.find(order[i]), i)
+## A recipe page of an elite or a boss: this bot knows the book, so it is always a level (not saved).
+func take_recipe():
+	if run.recipe_offer.is_empty(): return
+	var id: StringName = run.recipe_offer[0].id
+	run.recipe_levels[id] = int(run.recipe_levels.get(id, 1)) + 1
+	run.recipe_offer.clear()
 func take_charm():
 	if run.charm_offer.is_empty(): return
 	var pick := pick_charm(run.charm_offer)
@@ -291,6 +317,9 @@ func go():
 		if kv.begins_with("hp="): # hp=1.2/1.6/2.0 -> mult_hp_per_act
 			db.rules.mult_hp_per_act.assign(Array(kv.trim_prefix("hp=").split("/")).map(func(v): return float(v)))
 			continue
+		if kv.begins_with("class="): # class=4/3/2.3 -> enemy_hp_per_act of the class played
+			db.get_class_data(StringName(OS.get_environment("CLS"))).enemy_hp_per_act.assign(Array(kv.trim_prefix("class=").split("/")).map(func(v): return float(v)))
+			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
 	saves = load("res://scripts/autoload/run_save.gd")
 	saves.file_path = UNUSED_SAVE
@@ -326,6 +355,7 @@ func go():
 			if scr == "battle": scr = fight(stat)
 			if scr == "snap": break
 			take_charm() # After an elite or a boss.
+			take_recipe()
 			if scr == "reward":
 				if run.map[run.current_node].is_battle():
 					var elite: bool = run.is_elite_node()
@@ -370,6 +400,7 @@ func go():
 		var b: Array = mults.filter(func(m): return m[0] == act).map(func(m): return m[1])
 		b.sort()
 		if b.size(): print("best mult act %d median %.1f p90 %.1f max %.1f" % [act, b[b.size() / 2], b[int(b.size() * 0.9)], b[-1]])
+	print("recipes per run %.1f" % (brewed / n))
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
 		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f biggest hit %d" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n, median(stat[k].hit)])

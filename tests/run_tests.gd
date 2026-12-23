@@ -252,7 +252,10 @@ func _test_classes() -> void:
 	var energy := 0
 	for effect in mage.passive.effects:
 		energy += effect.energy_bonus()
-	check(energy == 1, "mage passive gives +1 energy")
+	check(energy == 0, "every class gets the same energy per hand")
+	check(warrior.enemy_hp_factor(1) == 1.0 and mage.enemy_hp_factor(9) == mage.enemy_hp_per_act[-1], "enemy HP per class, the last world holds")
+	var mage_sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 1, [], 1, 1, null, {}, null, 2.0)
+	check(absi(mage_sim.units[0].max_hp - 2 * _sim([], "slimes").units[0].max_hp) <= 1, "the class factor raises enemy HP")
 
 
 func _test_perks() -> void:
@@ -1355,7 +1358,7 @@ func _test_spells_and_relics() -> void:
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
 	var casts := 0
-	while not only_spells.finished and casts < 60: # HP grew with the slower fights.
+	while not only_spells.finished and casts < 200: # HP grew with the slower fights.
 		only_spells.play_spell(CardInstance.new(card("fireball")))
 		casts += 1
 	check(only_spells.winner == "player", "you can win with spells only (%d casts)" % casts)
@@ -2743,7 +2746,7 @@ func _test_trigger_relics() -> void:
 	check(hero.block == 180, "iron heart gives block once: %d" % hero.block)
 	sim = _relic_sim("powder_keg")
 	var chained: int = sim.units[3].hp
-	sim.deal_damage(sim.commander, sim.units[2], 9999)
+	sim.deal_damage(sim.commander, sim.units[2], 99999)
 	check(sim.units[3].hp == chained - 120, "a dying enemy explodes")
 	sim = _relic_sim("frost_bell")
 	sim._attack(sim.units[0], sim.units[2])

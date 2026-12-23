@@ -99,3 +99,8 @@
   Bosses won in world 1 / 2 / 3: warrior 88 / 100 / 57%, mage 63 / 63 / 100% (3 fights); 45-60 s, 60-84 s and about 110 s. Tune once the new run setup is in.
 - 2026-12-23, Light enemies in (90 warrior runs, seeds from 0, 400 and 800, rough): act 1 Halo Choir 100% in 33 s, Dawn Watch 94% in 27 s, Marble Gate 100% in 36 s;
   act 2 Sun Pride 90% in 50 s (Storm Pack 85%, 63 s); act 3 Radiant Host 86% in 99 s (Thunder Patrol 80%, 93 s). The Ophan was met 7 times only: 133 s in act 2, with heal 120 -> 60 still 116 s (Stormhorn 93 s), so HP went from 3500 to 3000 (not measured again).
+- 2026-12-24, whole game after the new run rules and the recipes (80 runs per class, seeds 801000-804000, 20 per final boss, `REF=1`, the bot knows
+  every recipe; `RECIPES=0` = none): clear warrior 45%, mage 59% (chosen target 50%; before: 54 / 100%). First fight 27 / 25 s (was 9 / 5 s).
+  Changed: `mult_hp_per_act` 12 / 4.5 / 6, `boss_attack_factor` 0.3, `solo_damage_factor` 1.1, `enemy_hp_per_act` of the Mage 4.2 / 3 / 2.8, Arcane Flow
+  without energy, weaker bosses in world 1, a weaker Moth Empress. `SET=class=4/3/2` tries other values of `enemy_hp_per_act`. Without recipes and with
+  `ORDER=0.6` 50 / 70% (20 runs). The Moth Empress is still the hardest boss, for the Mage in world 1 and in the final.

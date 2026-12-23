@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_ntoji"]
 [ext_resource type="Script" path="res://scripts/data/relics/class_stat_relic_effect.gd" id="1_stats"]
-[ext_resource type="Script" path="res://scripts/data/relics/energy_bonus_relic_effect.gd" id="2_7i70b"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_b4jg5"]
 [ext_resource type="Script" path="res://scripts/data/player_class_data.gd" id="4_srxku"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="5_wtygw"]
@@ -36,9 +35,6 @@
 [ext_resource type="Resource" path="res://data/cards/skills/shadow_bolt.tres" id="c_shadow_bolt"]
 [ext_resource type="Resource" path="res://data/cards/skills/holy_ray.tres" id="c_holy_ray"]
 
-[sub_resource type="Resource" id="Resource_sw8na"]
-script = ExtResource("2_7i70b")
-
 [sub_resource type="Resource" id="Resource_stats"]
 script = ExtResource("1_stats")
 all_classes = true
@@ -49,7 +45,7 @@ attack_percent = 30
 script = ExtResource("3_b4jg5")
 id = &"arcane_flow"
 display_name = "Arcane Flow"
-effects = Array[ExtResource("1_ntoji")]([SubResource("Resource_sw8na"), SubResource("Resource_stats")])
+effects = Array[ExtResource("1_ntoji")]([SubResource("Resource_stats")])
 
 [resource]
 script = ExtResource("4_srxku")
@@ -65,6 +61,7 @@ merges_spells = true
 unlocked_by = &"warrior"
 starting_extras = Array[ExtResource("5_wtygw")]([ExtResource("21_stone")])
 max_hp = 90
+enemy_hp_per_act = Array[float]([4.2, 3.0, 2.8])
 starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("own_light_ray"), ExtResource("own_light_ray"), ExtResource("own_dark_energy_ball"), ExtResource("own_dark_energy_ball"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("c_inferno"), ExtResource("c_life_drain"), ExtResource("c_judgement"), ExtResource("c_mending_light"), ExtResource("c_tidal_wave"), ExtResource("16_nova"), ExtResource("c_shadow_bolt"), ExtResource("c_holy_ray"), ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd")])
 deck_cards = 25
 deck_skills = 3
