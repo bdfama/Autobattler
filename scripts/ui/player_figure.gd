@@ -57,12 +57,10 @@ func setup(art: Texture2D, bar: YouBar) -> PlayerFigure:
 	bar.highlight_changed.connect(set_highlight)
 	tooltip_text = bar.tooltip_text
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# The visible pixels decide the size. The feet are the middle of the lowest rows, so a
-	# sword held out does not push the body off the rock.
+	# The visible pixels decide the size.
 	var image := _still.get_image()
 	var used := Rect2(image.get_used_rect())
-	var soles := Rect2(0, used.end.y - SOLE_ROWS, image.get_width(), SOLE_ROWS)
-	var stand := soles.position.x + Rect2(image.get_region(Rect2i(soles)).get_used_rect()).get_center().x
+	var stand := stand_of(_still).x
 	var body_size := used.size * FACTOR
 	var rock := Rect2(-ROCK_STAND * FACTOR, ROCK.get_size() * FACTOR)
 	var area := Rect2(Vector2((used.position.x - stand) * FACTOR, -body_size.y), body_size).merge(rock)
@@ -76,6 +74,15 @@ func setup(art: Texture2D, bar: YouBar) -> PlayerFigure:
 	add_child(_body)
 	_refresh()
 	return self
+
+
+## The soles in art pixels: the middle of the lowest rows, so a sword held out does not push
+## the body aside.
+static func stand_of(art: Texture2D) -> Vector2:
+	var image := art.get_image()
+	var bottom := image.get_used_rect().end.y
+	var soles := Rect2i(0, bottom - SOLE_ROWS, image.get_width(), SOLE_ROWS)
+	return Vector2(Rect2(image.get_region(soles).get_used_rect()).get_center().x, bottom)
 
 
 ## Where the soles are, in local coordinates.
