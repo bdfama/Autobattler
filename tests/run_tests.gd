@@ -147,6 +147,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): await _test_mult_view()
 	if _mine(): await _test_skill_aiming()
 	if _mine(): await _test_charm_ui()

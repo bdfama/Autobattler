@@ -91,6 +91,8 @@ var current_node: int = -1
 ## Map nodes entered this act, in order (the path drawn on the map).
 var visited: Array[int] = []
 var last_gold_reward: int = 0
+## One packed RunLog entry per fight of this run; kept after it ends for the run end screen.
+var fight_log: PackedStringArray = PackedStringArray()
 ## Interest paid by the last fight, not part of last_gold_reward.
 var last_interest: int = 0
 ## Rerolls done in the current shop.
@@ -142,6 +144,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	board.clear()
 	relics.clear()
 	relic_stacks.clear()
+	fight_log.clear()
 	charms.clear()
 	charm_offer.clear()
 	shelved_charms.clear()
@@ -768,6 +771,21 @@ func roll_battle_gold() -> int:
 		var encounter := current_encounter()
 		_rolled_gold = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
 	return _rolled_gold
+
+
+## Call once per fight, before finish_battle(); `gold` as the victory screen shows it.
+func log_fight(sim: BattleSim, won: bool, gold_reward: int) -> void:
+	fight_log.append(RunLog.pack(RunLog.entry(sim, current_encounter(), act, floor_number(), gold_reward, won)))
+
+
+## The fights of this run in order; broken entries are left out.
+func fights() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for text in fight_log:
+		var fight := RunLog.unpack(text)
+		if not fight.is_empty():
+			list.append(fight)
+	return list
 
 
 ## Gold the gold you hold now earns when you win a fight.
