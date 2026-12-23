@@ -29,3 +29,10 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
   3x3 1.6, "all" 3.7 (a whole side when aimed at its middle), row or column 0.9 = two lines.
 - Offers: `spell_offer_share`, `card_rarity_weights` and `known_spell_share` in `GameRules`. A low `known_spell_share` costs the Mage wins:
   spells you own then hardly level up. Measure spells with `tests/balance/spells.py`.
+
+## All content as JSON (Davy edits it, we import it)
+- `scripts/dev/content_json_cli.gd -- export <folder>` writes `fusebound_content.json` and `fusebound_guide.json` (rules, how to edit, every
+  field; prose in `docs/content_guide.json`, `{name}` = a number of `GameRules`). Keep the original next to the file Davy gets.
+- `... -- import <edited> --base=<original>` lists the changes, his notes and mistakes; add `--apply` to write the `.tres` files. Do the notes
+  and changed `_text` fields (the lines with `!`) by hand. Afterwards: tests, and look at tests that count entries.
+- A new export field works by itself; a new content folder is one line in `ContentJson.SECTIONS`. Change `docs/content_guide.json` with the rules.

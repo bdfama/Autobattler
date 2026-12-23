@@ -117,6 +117,7 @@ func _initialize() -> void:
 	preload("res://tests/fusion_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
+	preload("res://tests/content_json_tests.gd").new(self).run()
 	await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	await _test_mult_view()
 	await _test_skill_strip()
