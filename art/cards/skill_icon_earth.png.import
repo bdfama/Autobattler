@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd0n4aog0rh50"
-path="res://.godot/imported/art_bg_nature.png-12bba775d7c51e1a780b9ae4483851d7.ctex"
+uid="uid://c2k6egfo03g6u"
+path="res://.godot/imported/skill_icon_earth.png-a356b9add85890d149eca89f7fb4e72b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/cards/art_bg_nature.png"
-dest_files=["res://.godot/imported/art_bg_nature.png-12bba775d7c51e1a780b9ae4483851d7.ctex"]
+source_file="res://art/cards/skill_icon_earth.png"
+dest_files=["res://.godot/imported/skill_icon_earth.png-a356b9add85890d149eca89f7fb4e72b.ctex"]
 
 [params]
 

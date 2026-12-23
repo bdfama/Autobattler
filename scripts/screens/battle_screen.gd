@@ -708,9 +708,12 @@ func _update_chips() -> void:
 	var fighting := sim != null and phase == Phase.FIGHT
 	for view in _hand_views:
 		var gain := 0.0
+		var note := ""
 		if fighting and view.instance.data.is_castable():
-			gain = sim.mult_gain(view.instance, _aimed_at() if _aim.card == view.instance else BattleSim.NO_AIM)
-		MultView.set_chip(view, gain, Vector2(40, -10))
+			var outlook := sim.outlook(view.instance, _aimed_at() if _aim.card == view.instance else BattleSim.NO_AIM)
+			gain = outlook["gain"]
+			note = MultView.note_of(outlook, view.instance.data.combo_type)
+		MultView.set_chip(view, gain, Vector2(38, -10), note, view.instance.data.combo_type == CardData.ComboType.DETONATE)
 		MultView.set_element(view, view.instance.data.element, Vector2(4, -14))
 		_glow(view, gain > 0.0001 and not view.dimmed, Rect2(Vector2.ZERO, CardView.COMPACT_SIZE))
 	for unit in _skills.units:
@@ -1499,7 +1502,7 @@ func _on_skill(event: Dictionary) -> void:
 	if event.has("area") and by != null and by.team == BattleSim.Team.PLAYER:
 		AimCircle.flash(_board, event["area"], UiKit.element_color(by.element))
 	var color := "#c9b8ff" if event["combo"] else "#5ab4ff"
-	_write("[color=%s]%s casts [b]%s[/b]%s[/color]" % [color, _name_of(event["unit"]), event["name"], "  (combo!)" if event["combo"] else ""])
+	_write("[color=%s]%s casts [b]%s[/b]%s[/color]" % [color, _name_of(event["unit"]), event["name"], "  (%s!)" % event.get("kind", "combo") if event["combo"] else ""])
 	_fx.skill(String(event["fx"]), _token_center(event["unit"]), _effect_points(event), event["combo"])
 	if event["combo"] and not _fx_hold:
 		_hit_stop()

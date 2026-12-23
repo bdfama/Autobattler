@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddiwa6i8amkww"
-path="res://.godot/imported/flask_shadow.png-e00ddec0b9f5dd0174de70299eba89ce.ctex"
+uid="uid://cjambp8of3e71"
+path="res://.godot/imported/card_earth.png-8fa42b968ab839615ff3d5a3a81a4260.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/cards/flask_shadow.png"
-dest_files=["res://.godot/imported/flask_shadow.png-e00ddec0b9f5dd0174de70299eba89ce.ctex"]
+source_file="res://art/map/card_earth.png"
+dest_files=["res://.godot/imported/card_earth.png-8fa42b968ab839615ff3d5a3a81a4260.ctex"]
 
 [params]
 

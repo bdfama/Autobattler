@@ -73,10 +73,11 @@ const RARITY_COLORS := {
 const ELEMENT_COLORS := {
 	CardData.Element.NEUTRAL: Color("8a93a8"),
 	CardData.Element.WATER: Color("3b8fe0"),
-	CardData.Element.NATURE: Color("9c6838"),
+	CardData.Element.EARTH: Color("9c6838"),
 	CardData.Element.FIRE: Color("e0592b"),
-	CardData.Element.SHADOW: Color("5d3094"),
+	CardData.Element.DARK: Color("5d3094"),
 	CardData.Element.LIGHT: Color("e0bd45"),
+	CardData.Element.LIGHTNING: Color("1f9c92"),
 }
 
 
@@ -382,6 +383,15 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 	row.minimum_size_changed.connect(fit)
 	fit.call()
 	return b
+
+
+static func combo_type_color(type: CardData.ComboType) -> Color:
+	match type:
+		CardData.ComboType.BRIDGE:
+			return Color("9fd8ff")
+		CardData.ComboType.DETONATE:
+			return Color("ff9a5c")
+	return Color("ffe38a")
 
 
 static func element_color(element: CardData.Element) -> Color:

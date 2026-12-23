@@ -36,3 +36,8 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - `... -- import <edited> --base=<original>` lists the changes, his notes and mistakes; add `--apply` to write the `.tres` files. Do the notes
   and changed `_text` fields (the lines with `!`) by hand. Afterwards: tests, and look at tests that count entries.
 - A new export field works by itself; a new content folder is one line in `ContentJson.SECTIONS`. Change `docs/content_guide.json` with the rules.
+
+## Elements
+- Everything has an element except relics and charms: Earth (was Nature), Lightning, Fire, Water, Light, Dark (was Shadow). The number in a `.tres` is the enum value: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning (saves and old files keep working).
+- "Nature" now only means the hero type (Nature or Mech). A JSON file with the old element names still imports (`ContentJson.OLD_ELEMENTS`).
+- `combo_type` of a card: 0 Chain, 1 Bridge (spell group Buff, War Cry, Focus, Barrier), 2 Detonate (9 heavy hits). `data/bridges/` = the extra effect of a Bridge between two elements, `data/combos/` = reactions, fused skills and the skill of a broken chain.

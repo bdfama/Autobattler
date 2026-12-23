@@ -16,6 +16,7 @@ script = ExtResource("c")
 id = &"tidal_clarity"
 display_name = "Tidal Clarity"
 element = 1
+combo_type = 1
 rarity = 4
 cost = 2
 art = ExtResource("a")

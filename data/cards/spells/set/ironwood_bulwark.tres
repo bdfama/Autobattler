@@ -16,6 +16,7 @@ script = ExtResource("c")
 id = &"ironwood_bulwark"
 display_name = "Ironwood Bulwark"
 element = 2
+combo_type = 1
 rarity = 4
 cost = 2
 art = ExtResource("a")

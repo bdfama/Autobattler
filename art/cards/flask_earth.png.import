@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqensxylt7klv"
-path="res://.godot/imported/e_lightning.png-917750739c9615e0f3a8f1b509964424.ctex"
+uid="uid://drw0ivw5hyrw1"
+path="res://.godot/imported/flask_earth.png-85c2cbb7e973ab7f84c52813e5f11612.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/team/e_lightning.png"
-dest_files=["res://.godot/imported/e_lightning.png-917750739c9615e0f3a8f1b509964424.ctex"]
+source_file="res://art/cards/flask_earth.png"
+dest_files=["res://.godot/imported/flask_earth.png-85c2cbb7e973ab7f84c52813e5f11612.ctex"]
 
 [params]
 

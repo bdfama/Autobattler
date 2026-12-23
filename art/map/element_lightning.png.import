@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2k6egfo03g6u"
-path="res://.godot/imported/skill_icon_nature.png-9c6cb047d0eeaa9221c3461c38649d20.ctex"
+uid="uid://l556hpntodb4"
+path="res://.godot/imported/element_lightning.png-a9126f1e82d0ce9012be6ae34b11cf62.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/cards/skill_icon_nature.png"
-dest_files=["res://.godot/imported/skill_icon_nature.png-9c6cb047d0eeaa9221c3461c38649d20.ctex"]
+source_file="res://art/map/element_lightning.png"
+dest_files=["res://.godot/imported/element_lightning.png-a9126f1e82d0ce9012be6ae34b11cf62.ctex"]
 
 [params]
 

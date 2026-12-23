@@ -30,13 +30,14 @@ const DEBUFF_STATUSES: Array[int] = [BattleUnit.Status.STUN, BattleUnit.Status.S
 const OPENING_SECONDS := 10
 
 ## Damage types of the damage monitor, in the order it draws them.
-const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"nature", &"shadow", &"light", &"poison", &"other"]
+const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"dark", &"light", &"lightning", &"poison", &"other"]
 const ELEMENT_TYPES := {
 	CardData.Element.WATER: &"water",
-	CardData.Element.NATURE: &"nature",
+	CardData.Element.EARTH: &"earth",
 	CardData.Element.FIRE: &"fire",
-	CardData.Element.SHADOW: &"shadow",
+	CardData.Element.DARK: &"dark",
 	CardData.Element.LIGHT: &"light",
+	CardData.Element.LIGHTNING: &"lightning",
 }
 ## HP loss that ignores block, by its cause; everything else is "other".
 const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
@@ -61,6 +62,8 @@ var layout: BoardLayout
 ## Skill combos (from data/combos), set before heroes are built. Static so every sim
 ## shares the loaded list; ContentLibrary fills it.
 static var combos: Array[SkillComboData] = []
+## What a Bridge between two elements that don't fit adds (from data/bridges).
+static var bridges: Array[SkillComboData] = []
 ## Every relic, for The Rulebreaker's Dice. ContentLibrary fills it.
 static var relic_pool: Array[RelicData] = []
 ## Multiplies the damage of your side; use_charms() seats the charms.
@@ -364,13 +367,14 @@ func _add_cast(unit: BattleUnit, data: CardData, level: int) -> void:
 	unit.skill_sources.append({"id": data.id, "name": data.display_name})
 	unit.skill_casts.append({"id": data.id, "name": data.display_name, "effects": data.effects, "level": level,
 		"element": data.element, "fx": String(CardData.Element.keys()[data.element]).to_lower(), "combo": false,
-		"mana": data.skill_mana})
+		"mana": data.skill_mana, "combo_type": data.combo_type})
 
 
 func _add_combo_cast(unit: BattleUnit, combo: SkillComboData, level: int) -> void:
 	unit.skill_sources.append({"id": combo.id, "name": combo.display_name})
 	unit.skill_casts.append({"id": combo.id, "name": combo.display_name, "effects": combo.effects, "level": level,
-		"element": combo.element_a, "fx": _combo_fx(combo), "combo": true, "mana": combo.mana})
+		"element": combo.element_a, "fx": _combo_fx(combo), "combo": true, "mana": combo.mana,
+		"combo_type": CardData.ComboType.CHAIN})
 
 
 static func _combo_fx(combo: SkillComboData) -> String:
@@ -506,7 +510,7 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.magic_power = data.magic_power
 	unit.armor = data.armor
 	unit.magic_resist = data.magic_resist
-	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+	for element: CardData.Element in CardData.ELEMENTS:
 		var resist := data.resist_for(element, rules.own_element_resist)
 		if resist != 0:
 			unit.resists[element] = resist
@@ -770,7 +774,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_spell_focus = focus if focus != null and focus.is_alive() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
-	mult.count_card(card.data.element, card.data.cost)
+	_count_card(card.data.element, card.data.cost, card.data.combo_type)
 	var previous_source := _source
 	_source = FightSources.source(&"spell", card.data.id, card.data.display_name, commander)
 	_row(_source)["uses"] += 1
@@ -802,6 +806,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_current_element = -1
 	_spell_focus = null
 	_source = previous_source
+	mult.end_detonate()
 	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
 	if bond_rules != null:
 		bond_rules.on_card_played(self, card)
@@ -816,7 +821,87 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 func mult_gain(card: CardInstance, aim: Vector2 = NO_AIM) -> float:
 	if finished:
 		return 0.0
-	return mult.preview(card.data.element, card.data.cost, _expected_reactions(card, aim)) - mult.value()
+	return outlook(card, aim)["gain"]
+
+
+## What playing this card now does to the combo; changes nothing and rolls no dice:
+## {"gain": change of the Mult, "mult": what it hits with, "after": the Mult afterwards, "breaks",
+## "kind": &"bridge" / &"break" / &"" and the skill of that pair: "skill" (id), "skill_name", "skill_text"}.
+func outlook(card: CardInstance, aim: Vector2 = NO_AIM) -> Dictionary:
+	return _outlook(int(card.data.element), card.data.cost, card.data.combo_type, _expected_reactions(card, aim), false)
+
+
+## outlook() of the skill card of `unit`.
+func outlook_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> Dictionary:
+	var card := next_cast(unit)
+	return _outlook(card["element"], 0, card["combo_type"], _expected_skill_reactions(unit, aim), not unit.is_commander)
+
+
+func _outlook(element: int, cost: int, type: int, reactions: int, hero_cast: bool) -> Dictionary:
+	var hits := mult.preview(element, cost, reactions, hero_cast, type)
+	var detonates := type == CardData.ComboType.DETONATE
+	var after := mult.after_detonate() if detonates else hits
+	var link := mult.link_of(element, type)
+	var pair := _pair_of(link)
+	return {"gain": after - mult.value(), "mult": hits * (rules.detonate_factor if detonates else 1.0), "after": after,
+		"breaks": mult.breaks(element, type), "kind": link["kind"] if pair != null else &"",
+		"skill": pair.id if pair != null else &"", "skill_name": pair.display_name if pair != null else "",
+		"skill_text": pair.build_description(_pair_level()) if pair != null else ""}
+
+
+func _pair_of(link: Dictionary) -> SkillComboData:
+	if link.is_empty():
+		return null
+	for pair: SkillComboData in (bridges if link["kind"] == &"bridge" else combos):
+		if pair.matches(link["from"], link["to"]):
+			return pair
+	return null
+
+
+## The skills of element pairs grow with the world.
+func _pair_level() -> int:
+	return maxi(_act_number, 1) * 2 - 1
+
+
+## A card is played: the order and the Mult, then the skill of the two elements it linked.
+func _count_card(element: int, cost: int, type: int) -> void:
+	var link := mult.link_of(element, type)
+	var pair := _pair_of(link)
+	mult.count_card(element, cost, type)
+	if pair != null:
+		_cast_pair(pair, link["kind"])
+
+
+## You cast the skill of a break or a Bridge. It leaves no marks and sets off no reactions.
+func _cast_pair(pair: SkillComboData, kind: StringName) -> void:
+	if finished:
+		return
+	var foes := living(Team.ENEMY)
+	var target := _closest_to_source(commander, foes) if not foes.is_empty() else null
+	var shape := _effect_shape(pair.effects)
+	_emit("skill", {"unit": commander.id, "name": pair.display_name, "fx": _combo_fx(pair), "combo": true, "kind": kind,
+		"aoe": shape["aoe"], "allies": shape["allies"], "target": target.id if target != null else ""})
+	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source, _no_marks]
+	_source = FightSources.source(&"reaction", pair.id, pair.display_name, commander)
+	_row(_source)["uses"] += 1
+	_spell = {}
+	_current_element = pair.element_a
+	_magic = true
+	_caster = commander
+	_spell_focus = null
+	_aim = NO_AIM
+	_no_marks = true
+	for effect in pair.effects:
+		if effect != null:
+			effect.apply(self, commander, _pair_level() - 1, target if effect.targets_enemies() else null)
+	_current_element = previous[0]
+	_magic = previous[1]
+	_caster = previous[2]
+	_spell_focus = previous[3]
+	_aim = previous[4]
+	_spell = previous[5]
+	_source = previous[6]
+	_no_marks = previous[7]
 
 
 func _expected_reactions(card: CardInstance, aim: Vector2) -> int:
@@ -879,7 +964,7 @@ func _expect_hits(effect: DamageEffect, level: int, card: CardData, hit: Diction
 				or _combo_for(target.mark, element) == null:
 			continue
 		var damage := _expected_damage(target, effect.get_amount(level), element, options)
-		var total := int(round(maxi(int(round(damage)), 0) * mult.preview(element, card.cost, reactions)))
+		var total := int(round(maxi(int(round(damage)), 0) * mult.preview(element, card.cost, reactions, false, card.combo_type)))
 		var block: int = 0 if options.get("strip_block", false) else target.block
 		if total > 0 and (total - block < target.hp or _hp_floor(target) > 0):
 			reactions += 1
@@ -1426,12 +1511,13 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
 		aim = best_skill_aim(unit)
 	elif skill_aim_targets(unit, aim).is_empty():
 		return false
-	var element: int = next_cast(unit)["element"]
+	var card := next_cast(unit)
 	command_log.append({"tick": tick, "skill": unit.id, "aim": aim})
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
-	mult.count_card(element, 0)
+	_count_card(card["element"], 0, card["combo_type"])
 	_cast_held(unit, saved, aim)
+	mult.end_detonate()
 	_sync_spots()
 	return true
 
@@ -1441,26 +1527,28 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
 func mult_gain_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> float:
 	if finished or not _held.has(unit):
 		return 0.0
-	var card := next_cast(unit)
-	return mult.preview(card["element"], 0, _expected_skill_reactions(unit, aim), not unit.is_commander) - mult.value()
+	return outlook_skill(unit, aim)["gain"]
 
 
-## What cast_all() shows for `unit` next, as {"id", "name", "element"}: its next hero or
+## What cast_all() shows for `unit` next, as {"id", "name", "element", "combo_type"}: its next hero or
 ## fusion skill, else its ability, else its first gear skill. Empty when it has none.
 func next_cast(unit: BattleUnit) -> Dictionary:
 	if not unit.hero_skills.is_empty():
 		var entry := _hero_entry(unit, unit.next_skill)
 		var source: UnitData = entry["unit"]
 		if entry.has("fusion"):
-			return {"id": entry["fusion"].id, "name": entry["fusion"].display_name, "element": int(source.element)}
-		return {"id": _skill_id(source, entry["index"]), "name": source.skill_names[entry["index"]], "element": int(source.element)}
+			return {"id": entry["fusion"].id, "name": entry["fusion"].display_name, "element": int(source.element),
+				"combo_type": CardData.ComboType.CHAIN}
+		return {"id": _skill_id(source, entry["index"]), "name": source.skill_names[entry["index"]], "element": int(source.element),
+			"combo_type": HeroSkill.combo_type(entry["index"])}
 	if not unit.ability_effects.is_empty():
-		return {"id": &"ability", "name": unit.ability_name, "element": int(unit.element)}
+		return {"id": &"ability", "name": unit.ability_name, "element": int(unit.element), "combo_type": CardData.ComboType.CHAIN}
 	if not unit.part_ability.is_empty():
-		return {"id": &"part_ability", "name": unit.part_ability["name"], "element": int(unit.part_ability["element"])}
+		return {"id": &"part_ability", "name": unit.part_ability["name"], "element": int(unit.part_ability["element"]),
+			"combo_type": CardData.ComboType.CHAIN}
 	if not unit.skill_casts.is_empty():
 		var cast := unit.skill_casts[0]
-		return {"id": cast["id"], "name": cast["name"], "element": int(cast["element"])}
+		return {"id": cast["id"], "name": cast["name"], "element": int(cast["element"]), "combo_type": cast["combo_type"]}
 	return {}
 
 
@@ -2775,24 +2863,29 @@ func _after_armor(damage: float, source: BattleUnit, target: BattleUnit, element
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return mult.value()
+	return mult.hit_value()
 
 
-## Element wheel: Fire > Nature > Water > Fire. Shadow is rules.shadow_factor against and
-## from every other element. Neutral and same element are 1.
+## What each element of the wheel is strong against.
+const WHEEL := {
+	CardData.Element.FIRE: CardData.Element.EARTH,
+	CardData.Element.EARTH: CardData.Element.LIGHTNING,
+	CardData.Element.LIGHTNING: CardData.Element.WATER,
+	CardData.Element.WATER: CardData.Element.FIRE,
+}
+
+
+## Element wheel: Fire > Earth > Lightning > Water > Fire. Light and Dark are strong against
+## each other. Everything else is 1.
 static func element_factor(p_rules: GameRules, attack_element: int, target_element: int) -> float:
-	var neutral := CardData.Element.NEUTRAL
-	if attack_element == neutral or target_element == neutral or attack_element == target_element:
-		return 1.0
-	if attack_element == CardData.Element.LIGHT:
-		return p_rules.element_strong if target_element == CardData.Element.SHADOW else 1.0
-	if target_element == CardData.Element.LIGHT:
-		return p_rules.shadow_factor if attack_element == CardData.Element.SHADOW else 1.0
-	if attack_element == CardData.Element.SHADOW or target_element == CardData.Element.SHADOW:
-		return p_rules.shadow_factor
-	var beats := {CardData.Element.FIRE: CardData.Element.NATURE, CardData.Element.NATURE: CardData.Element.WATER,
-		CardData.Element.WATER: CardData.Element.FIRE}
-	return p_rules.element_strong if beats[attack_element] == target_element else p_rules.element_weak
+	if WHEEL.get(attack_element, -1) == target_element:
+		return p_rules.element_strong
+	if WHEEL.get(target_element, -1) == attack_element:
+		return p_rules.element_weak
+	var pair := [attack_element, target_element]
+	if pair.has(CardData.Element.LIGHT) and pair.has(CardData.Element.DARK):
+		return p_rules.element_strong
+	return 1.0
 
 
 ## Player-side elemental damage marks an enemy; a different element on a marked enemy

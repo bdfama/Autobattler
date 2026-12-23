@@ -129,6 +129,8 @@ func _build() -> void:
 	if UiKit.has_rarity(card_data):
 		_add_rarity_rim(s)
 		_add_rarity_tag(s)
+	if card_data.has_combo_type():
+		_add_type_tag(s)
 
 	var name_text := card_data.display_name + (" Lv%d" % level if level > 1 else "")
 	_place_name(name_text, _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0), s)
@@ -202,6 +204,26 @@ func _add_rarity_tag(s: float) -> void:
 	plate.position = _slice("art", s).position
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(UiKit.rarity_gem(card_data.rarity, 16) if compact else UiKit.rarity_tag(card_data.rarity, 16, 13))
+	add_child(plate)
+
+
+## Chain, Bridge or Detonate, under the rarity.
+func _add_type_tag(s: float) -> void:
+	var plate := PanelContainer.new()
+	plate.name = "TypePlate"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.09, 0.1, 0.88)
+	style.corner_radius_top_right = 5
+	style.corner_radius_bottom_right = 5
+	style.content_margin_left = 4
+	style.content_margin_right = 6
+	plate.add_theme_stylebox_override("panel", style)
+	plate.position = _slice("art", s).position + Vector2(0, 22)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := UiKit.small_label(CardData.combo_type_name(card_data.combo_type), 12 if compact else 13,
+		UiKit.combo_type_color(card_data.combo_type))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(label)
 	add_child(plate)
 
 
@@ -334,7 +356,7 @@ func stat_rows() -> Array:
 		["Damage resist", "%d%%" % (u.armor + growth.armor_growth * up), UiKit.INK],
 		["Magic resist", "%d%%" % (u.magic_resist + growth.magic_resist_growth * up), UiKit.INK],
 	]
-	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+	for element: CardData.Element in CardData.ELEMENTS:
 		var value := u.resist_for(element, own) + growth.resist_growth * up
 		var color := Color("7fd69c") if value > 0 else (Color("ff6b6b") if value < 0 else UiKit.INK)
 		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color, element])
@@ -520,11 +542,11 @@ func _kind_line() -> String:
 		CardData.Kind.ITEM:
 			return "Item"
 		CardData.Kind.SKILL:
-			return "Passive skill" if card_data.is_passive() else "Active skill"
+			return "Passive skill" if card_data.is_passive() else "Active skill · " + CardData.combo_type_name(card_data.combo_type)
 		CardData.Kind.CURSE:
 			return "Curse · remove at shop or rest"
 		_:
-			return "%s · %s" % [CardData.kind_name(card_data.kind), ("%d uses left" % uses_left) if uses_left >= 0 else "unlimited"]
+			return "%s · %s · %s" % [CardData.kind_name(card_data.kind), CardData.combo_type_name(card_data.combo_type), ("%d uses left" % uses_left) if uses_left >= 0 else "unlimited"]
 
 
 func _body_text() -> String:

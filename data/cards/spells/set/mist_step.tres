@@ -22,6 +22,7 @@ script = ExtResource("c")
 id = &"mist_step"
 display_name = "Mist Step"
 element = 1
+combo_type = 1
 rarity = 2
 cost = 1
 art = ExtResource("a")

@@ -18,6 +18,7 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "curses", "folder": "res://data/cards/curses", "type": "CardData", "kind": CardData.Kind.CURSE},
 	{"name": "charms", "folder": "res://data/charms", "type": "CharmData"},
 	{"name": "skill_combos", "folder": "res://data/combos", "type": "SkillComboData"},
+	{"name": "bridges", "folder": "res://data/bridges", "type": "SkillComboData"},
 	{"name": "perks", "folder": "res://data/perks", "type": "PerkData"},
 	{"name": "relics", "folder": "res://data/relics", "type": "RelicData"},
 	{"name": "buff_tiles", "folder": "res://data/buff_tiles", "type": "BuffTileData"},
@@ -83,7 +84,7 @@ func _init(p_lib: ContentLibrary) -> void:
 		_bases[String(entry["class"])] = String(entry["base"])
 	for section in SECTIONS:
 		var found := {}
-		for pool: Dictionary in [lib.cards, lib.charms, lib.combos, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
+		for pool: Dictionary in [lib.cards, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
 				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters]:
 			for res: Resource in pool.values():
 				if res.resource_path.begins_with(section["folder"] + "/"):
@@ -400,10 +401,32 @@ static func _flat(value: Variant) -> String:
 
 # ---------------------------------------------------------------- import
 
+## Files exported before 2026-12-23 use the old names of two elements.
+const OLD_ELEMENTS := {"Nature": "Earth", "Shadow": "Dark"}
+const ELEMENT_FIELDS: Array[String] = ["element", "element_a", "element_b"]
+
+
+static func _rename_elements(value: Variant) -> void:
+	if value is Array:
+		for each: Variant in value:
+			_rename_elements(each)
+	elif value is Dictionary:
+		for key: Variant in value:
+			var inner: Variant = value[key]
+			if key in ELEMENT_FIELDS and inner is String:
+				value[key] = OLD_ELEMENTS.get(inner, inner)
+			elif key == "elements" and inner is Array:
+				value[key] = inner.map(func(each: Variant) -> Variant: return OLD_ELEMENTS.get(each, each))
+			else:
+				_rename_elements(inner)
+
+
 ## Compares `edited` with `base` (the export it was made from) and returns what has to change:
 ## {"section", "id", "field", "old", "new", "action": "set" / "add" / "delete", ...}.
 ## Problems land in `errors`, things for a person in `remarks`. Changes nothing.
 func plan(base: Dictionary, edited: Dictionary) -> Array[Dictionary]:
+	_rename_elements(base)
+	_rename_elements(edited)
 	errors.clear()
 	remarks.clear()
 	var steps: Array[Dictionary] = []

@@ -7,7 +7,7 @@ const SIZE := Vector2(860, 308)
 const HYBRID_SIZE := Vector2(1180, 308)
 ## Stats and gear, right of the skill texts.
 const SIDE_WIDTH := 4 * 70.0 + 8.0
-const ELEMENTS: Array[CardData.Element] = [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]
+const ELEMENTS: Array[CardData.Element] = CardData.ELEMENTS
 
 const STAT_NAMES := {
 	"heart": "HP", "sword": "Attack", "speed": "Time per attack", "range": "Attack range", "crit": "Crit chance",

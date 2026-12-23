@@ -11,4 +11,4 @@ art = ExtResource("2")
 rarity = 2
 rule = &"dusk"
 amount = 0.15
-text = "+{amount} Mult for every Shadow or Light card."
+text = "+{amount} Mult for every Dark or Light card."

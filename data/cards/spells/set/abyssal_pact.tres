@@ -22,6 +22,7 @@ script = ExtResource("c")
 id = &"abyssal_pact"
 display_name = "Abyssal Pact"
 element = 4
+combo_type = 1
 rarity = 2
 cost = 1
 art = ExtResource("a")

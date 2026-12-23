@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0vyfto5nw3id"
-path="res://.godot/imported/element_shadow.png-a4d7b0f646412b3dd9bd565534ebf549.ctex"
+uid="uid://bcr4178hxfvti"
+path="res://.godot/imported/icon_dark.png-532f55b61316e9dde85a8e2aca539670.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/map/element_shadow.png"
-dest_files=["res://.godot/imported/element_shadow.png-a4d7b0f646412b3dd9bd565534ebf549.ctex"]
+source_file="res://art/cards/icon_dark.png"
+dest_files=["res://.godot/imported/icon_dark.png-532f55b61316e9dde85a8e2aca539670.ctex"]
 
 [params]
 

@@ -49,6 +49,11 @@ const TEMPLATES: Array[Dictionary] = [
 	{"heal": 1.6, "mana": 15, "cleanse": true},
 ]
 
+## Skill slots that are not Chain cards: shields and buffs are Bridges, the heaviest hits of
+## tier 3 and 4 are Detonates.
+const BRIDGES: Array[int] = [2, 4, 12]
+const DETONATES: Array[int] = [6, 11, 14]
+
 ## Damaging skills per shape: radius in cells and share of the power each target gets,
 ## as [normal, "area"]. Row and column: half thickness. Cone: length (BattleSim makes it
 ## longer when the nearest enemy is further). Shapes that reach more get a lower share.
@@ -71,6 +76,12 @@ static func shape_of(unit: UnitData, index: int) -> CardData.AimShape:
 		position += int(TEMPLATES[i].has("damage"))
 	var shapes := unit.hero_class.shapes
 	return shapes[position % shapes.size()]
+
+
+static func combo_type(index: int) -> CardData.ComboType:
+	if index in BRIDGES:
+		return CardData.ComboType.BRIDGE
+	return CardData.ComboType.DETONATE if index in DETONATES else CardData.ComboType.CHAIN
 
 
 static func radius_of(unit: UnitData, index: int) -> float:

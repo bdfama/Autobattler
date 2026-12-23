@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drw0ivw5hyrw1"
-path="res://.godot/imported/flask_nature.png-41295b2c45de6f0cdfb4c042269b0726.ctex"
+uid="uid://tiwt52hs3bur"
+path="res://.godot/imported/flask_lightning.png-2f96aecd0d7e7efc14b02ac115d238a5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/cards/flask_nature.png"
-dest_files=["res://.godot/imported/flask_nature.png-41295b2c45de6f0cdfb4c042269b0726.ctex"]
+source_file="res://art/cards/flask_lightning.png"
+dest_files=["res://.godot/imported/flask_lightning.png-2f96aecd0d7e7efc14b02ac115d238a5.ctex"]
 
 [params]
 

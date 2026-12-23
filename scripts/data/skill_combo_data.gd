@@ -4,12 +4,13 @@ extends Resource
 ## skill. Create one in data/combos: pick the two elements, the effects and the effect
 ## animation (fx).
 
-enum Fx { MAGMA, STEAM, BLOOM, HELLFIRE, DROWN, PLAGUE, SOLAR, PRISM, DAWN, ECLIPSE }
+enum Fx { MAGMA, STEAM, BLOOM, HELLFIRE, DROWN, PLAGUE, SOLAR, PRISM, DAWN, ECLIPSE,
+	QUAKE, PLASMA, SURGE, FLASH, BLACKBOLT }
 
 @export var id: StringName
 @export var display_name: String = "New Combo"
 @export var element_a: CardData.Element = CardData.Element.FIRE
-@export var element_b: CardData.Element = CardData.Element.NATURE
+@export var element_b: CardData.Element = CardData.Element.EARTH
 ## What the combo does when the hero casts it. `level` is the lower of the two skills.
 @export var effects: Array[Effect] = []
 @export var mana: int = 70

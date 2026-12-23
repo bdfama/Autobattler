@@ -12,4 +12,4 @@ rarity = 1
 op = 3
 rule = &"link"
 elements = Array[int]([1, 2])
-text = "Water and Nature chain with each other."
+text = "Water and Earth chain with each other."

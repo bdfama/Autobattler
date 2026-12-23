@@ -8,6 +8,7 @@
 script = ExtResource("2_h3jwi")
 id = &"dead_weight"
 display_name = "Dead Weight"
+element = 2
 kind = 4
 cost = 0
 in_reward_pool = false

@@ -2,9 +2,10 @@ class_name TeamMult
 extends RefCounted
 ## The Mult of a fight: all damage of the player's side to enemies is multiplied by it.
 ## It starts at x1, the order you play cards in builds it (the combo), and charms apply left to
-## right after that base row. A card of a wrong element breaks the combo: all Mult won
+## right after that base row. A Chain card of a wrong element breaks the combo: all Mult won
 ## during the fight is gone, from the order and from charms that count (LOST_RULES). The rest of
-## the charms stays, and KEEP charms soften or stop the break. Pure logic without rng; BattleSim feeds it what happens.
+## the charms stays, and KEEP charms soften or stop the break. A Bridge keeps the combo and opens
+## it to any element; a Detonate hits with double the Mult and ends the combo. Pure logic without rng; BattleSim feeds it what happens.
 
 ## Rules that count during the fight; all others are fixed when the fight starts.
 const LIVE_RULES: Array[StringName] = [&"reaction", &"crit", &"kill", &"card", &"cards", &"same", &"opposite", &"dusk", &"big_card", &"skill", &"time"]
@@ -15,10 +16,11 @@ const BASE_ROWS := 1
 ## Pairs of opposite elements, in either order; a new pair is one line.
 const OPPOSITES: Array[Array] = [
 	[CardData.Element.FIRE, CardData.Element.WATER],
-	[CardData.Element.SHADOW, CardData.Element.LIGHT],
+	[CardData.Element.EARTH, CardData.Element.LIGHTNING],
+	[CardData.Element.DARK, CardData.Element.LIGHT],
 ]
-## Elements that fit any card, and after which any card fits.
-const WILD: Array[int] = [CardData.Element.SHADOW, CardData.Element.LIGHT]
+## Elements the `dusk` charm rule counts.
+const DUSK: Array[int] = [CardData.Element.DARK, CardData.Element.LIGHT]
 
 ## Highest value of this fight.
 var best: float = 1.0
@@ -26,14 +28,21 @@ var best: float = 1.0
 var last_element: int = CardData.Element.NEUTRAL
 ## Id of the `mult` event of a broken combo.
 const BREAK := &"break"
+## Id of the `mult` event after a Detonate.
+const DETONATE := &"detonate"
+
+## A Bridge was played: the next Chain card may have any element.
+var bridged: bool = false
 
 ## Cards in the combo: those in a row that fitted, with the one that started it.
 var streak: int = 0
 
 var _value: float = 1.0
 var _same: float
-var _dusk: float
+var _bridge: float
 var _opposite: float
+var _detonate_factor: float
+var _detonating: bool = false
 var _rows: Array[Dictionary] = []
 ## Called as emit("mult", data).
 var _emit: Callable
@@ -42,7 +51,8 @@ var _emit: Callable
 func _init(rules: GameRules, emit: Callable) -> void:
 	_emit = emit
 	_same = rules.mult_same
-	_dusk = rules.mult_dusk
+	_bridge = rules.mult_bridge
+	_detonate_factor = rules.detonate_factor
 	_opposite = rules.mult_opposite
 	# Its amount is what the combo gave so far.
 	_rows = [_row(&"cards", CharmData.Op.ADD, &"order", 0.0, 0, 0)]
@@ -70,6 +80,11 @@ func setup(charms: Array[CharmData], facts: Dictionary) -> void:
 
 func value() -> float:
 	return _value
+
+
+## What a hit is multiplied by right now: the value, and more while a Detonate resolves.
+func hit_value() -> float:
+	return _value * (_detonate_factor if _detonating else 1.0)
 
 
 ## Whether the charm in seat `index` will count: its condition is met.
@@ -110,12 +125,12 @@ func on_tick(tick: int) -> void:
 			_update(row)
 
 
-## Whether a card of `element` continues the order. Neutral cards are outside it.
+## Whether a Chain card of `element` continues the order. Neutral cards are outside it.
 func fits(element: int) -> bool:
 	if element == CardData.Element.NEUTRAL:
 		return false
-	return last_element == CardData.Element.NEUTRAL or element == last_element or element in WILD \
-		or last_element in WILD or opposites(last_element, element) or _linked(last_element, element)
+	return last_element == CardData.Element.NEUTRAL or bridged or element == last_element \
+		or opposites(last_element, element) or _linked(last_element, element)
 
 
 static func opposites(a: int, b: int) -> bool:
@@ -130,14 +145,37 @@ func _linked(a: int, b: int) -> bool:
 	return false
 
 
-## Whether a card of `element` would break the order (a charm can still save the combo).
-func breaks(element: int) -> bool:
-	return element != CardData.Element.NEUTRAL and not fits(element)
+## Whether a card would break the order (a charm can still save the combo). Only Chain cards can.
+func breaks(element: int, type: int = CardData.ComboType.CHAIN) -> bool:
+	return type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL and not fits(element)
 
 
-## You played a card: first the order, then every charm it counts for.
-func count_card(element: int, cost: int) -> void:
-	var raised := _card_rules(element)
+## Which pair of elements this card links, or {}: {"kind": &"bridge" / &"break", "from", "to"}.
+## A Bridge links two elements that are neither the same nor opposites; a break that no charm
+## stops sets off the skill of the two.
+func link_of(element: int, type: int = CardData.ComboType.CHAIN) -> Dictionary:
+	if type != CardData.ComboType.CHAIN or element == CardData.Element.NEUTRAL or last_element == CardData.Element.NEUTRAL \
+			or element == last_element or opposites(last_element, element):
+		return {}
+	if bridged:
+		return {"kind": &"bridge", "from": last_element, "to": element}
+	if breaks(element) and _saver().is_empty():
+		return {"kind": &"break", "from": last_element, "to": element}
+	return {}
+
+
+## You played a card: first the order, then every charm it counts for. A Detonate needs
+## end_detonate() once its damage is done.
+func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -> void:
+	var raised := _card_rules(element, type)
+	if type != CardData.ComboType.CHAIN:
+		_detonating = type == CardData.ComboType.DETONATE
+		if type == CardData.ComboType.BRIDGE and last_element != CardData.Element.NEUTRAL and not bridged:
+			bridged = true
+			_emit.call("mult", {"value": _value, "gain": 0.0, "id": &"bridge", "index": -1})
+		for rule: StringName in raised:
+			count(rule, cost)
+		return
 	var gain := _order_gain(element)
 	var broken := breaks(element)
 	var share := _kept_share(element)
@@ -148,6 +186,7 @@ func count_card(element: int, cost: int) -> void:
 		streak += 1
 	if element != CardData.Element.NEUTRAL:
 		last_element = element
+		bridged = false
 	if not saver.is_empty():
 		saver["count"] -= 1
 		_emit.call("mult", {"value": _value, "gain": 0.0, "id": saver["id"], "index": saver["index"]})
@@ -164,12 +203,35 @@ func count_card(element: int, cost: int) -> void:
 		count(rule, cost)
 
 
-## The value after playing this card and setting off `reactions`; changes nothing.
+## The Detonate did its damage: the combo and all Mult won in the fight are gone.
+func end_detonate() -> void:
+	if not _detonating:
+		return
+	_detonating = false
+	last_element = CardData.Element.NEUTRAL
+	bridged = false
+	streak = 0
+	for row in _rows:
+		_cut(row, 0.0)
+	var before := _value
+	_value = _compute()
+	_emit.call("mult", {"value": _value, "gain": _value - before, "id": DETONATE, "index": -1})
+
+
+## The value after end_detonate(), if a Detonate were played now.
+func after_detonate() -> float:
+	return _compute({}, 0, 0.0)
+
+
+## The value this card hits with after setting off `reactions`; changes nothing. For a Detonate
+## that is before the combo ends, without the double.
 ## `skill_cast`: it is the skill card of a hero, which also counts for `skill`.
-func preview(element: int, cost: int, reactions: int, skill_cast: bool = false) -> float:
-	var extra := _card_rules(element)
+func preview(element: int, cost: int, reactions: int, skill_cast: bool = false, type: int = CardData.ComboType.CHAIN) -> float:
+	var extra := _card_rules(element, type)
 	extra[&"reaction"] = reactions
 	extra[&"skill"] = int(skill_cast)
+	if type != CardData.ComboType.CHAIN:
+		return _compute(extra, cost)
 	extra[&"order"] = _order_gain(element)
 	return _compute(extra, cost, _kept_share(element))
 
@@ -179,9 +241,7 @@ func _order_gain(element: int) -> float:
 	if fits(element):
 		if last_element == CardData.Element.NEUTRAL or element == last_element:
 			return _same
-		if element in WILD or last_element in WILD or not opposites(last_element, element):
-			return _dusk
-		return _opposite
+		return _opposite if opposites(last_element, element) else _bridge
 	return 0.0
 
 
@@ -213,15 +273,15 @@ func _saver() -> Dictionary:
 
 
 ## The rules a card counts for. `same` and `opposite` look at the element before it.
-func _card_rules(element: int) -> Dictionary:
+func _card_rules(element: int, type: int) -> Dictionary:
 	var result := {&"card": 1, &"cards": 1, &"big_card": 1}
-	if element == CardData.Element.NEUTRAL:
+	if element == CardData.Element.NEUTRAL or type != CardData.ComboType.CHAIN:
 		return result
 	if element == last_element:
 		result[&"same"] = 1
 	elif opposites(last_element, element):
 		result[&"opposite"] = 1
-	if element in WILD:
+	if element in DUSK:
 		result[&"dusk"] = 1
 	return result
 
