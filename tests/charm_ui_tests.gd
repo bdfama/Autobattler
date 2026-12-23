@@ -14,6 +14,8 @@ func _init(p_tests) -> void:
 
 
 func run() -> void:
+	var had_charms_enabled: bool = t.lib.rules.charms_enabled
+	t.lib.rules.charms_enabled = true
 	bar_script = load("res://scripts/ui/charm_bar.gd")
 	popup_script = load("res://scripts/ui/offer_popup.gd")
 	var before: Array = state.charms.duplicate()
@@ -22,6 +24,7 @@ func run() -> void:
 	await _test_popups()
 	_test_mult_after_jump()
 	state.charms.assign(before)
+	t.lib.rules.charms_enabled = had_charms_enabled
 
 
 func _charm(seconds: float, fields: Dictionary = {}) -> CharmData:

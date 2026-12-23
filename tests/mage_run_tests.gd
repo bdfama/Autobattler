@@ -216,6 +216,8 @@ func _test_offers() -> void:
 
 
 func _test_useless_offers() -> void:
+	var had_charms_enabled: bool = t.lib.rules.charms_enabled
+	t.lib.rules.charms_enabled = true
 	t.check(t.card("war_cry").only_buffs_hero_attacks(), "War Cry only helps heroes")
 	for id: String in ["fireball", "healing_potion", "mending_light", "barrier", "focus", "spiked_armor", "second_skin"]:
 		t.check(not t.card(id).only_buffs_hero_attacks(), "%s is useful" % id)
@@ -224,6 +226,7 @@ func _test_useless_offers() -> void:
 	t.check(relics.size() > 5 and relics.all(func(r: RelicData) -> bool: return not r.needs_heroes and r.effects.all(
 		func(e: RelicEffect) -> bool: return not e is RuleRelicEffect or e.needs == "")), "no relics for board heroes")
 	t.check(run_state.random_charms(200).all(func(c: CharmData) -> bool: return not c.needs_heroes), "no charms for board heroes")
+	t.lib.rules.charms_enabled = had_charms_enabled
 
 
 func _test_totem_offer() -> void:

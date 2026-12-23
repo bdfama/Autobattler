@@ -135,6 +135,8 @@ func _initialize() -> void:
 	preload("res://tests/content_json_tests.gd").new(self).run()
 	preload("res://tests/charm_sequence_tests.gd").new(self).run()
 	preload("res://tests/charm_tests.gd").new(self).run()
+	preload("res://tests/recipe_run_tests.gd").new(self).run()
+	preload("res://tests/recipe_tests.gd").new(self).run()
 	await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	preload("res://tests/boss_sprite_tests.gd").new(self).run()
 	await _test_mult_view()
@@ -1117,6 +1119,8 @@ func _test_team_screen() -> void:
 	screen.show_tab(2)
 	await process_frame
 	check(screen.find_children("Tile_*", "Button", true, false).is_empty(), "no relics, no tiles")
+	var had_charms_enabled: bool = lib.rules.charms_enabled
+	lib.rules.charms_enabled = true
 	run.charms.assign(lib.charms.values().slice(0, 3))
 	screen.show_tab(2)
 	await process_frame
@@ -1134,6 +1138,7 @@ func _test_team_screen() -> void:
 		check(charm_card != null and charm_card.fits(), "charm %s opens and fits" % run.charms[0].id)
 		charm_card.free()
 	run.charms.clear()
+	lib.rules.charms_enabled = had_charms_enabled
 	_check_reachable(screen, "0 relics")
 	for i in 40:
 		run.add_relic(_test_relic("many_%d" % i, CardData.Rarity.COMMON))
@@ -3031,10 +3036,20 @@ func _test_shop_services() -> void:
 				and (c.kind == CardData.Kind.HERO if kind == &"heroes" else c.is_castable())), "the %s pack holds its kind" % kind)
 		run.gold = lib.rules.pack_price - 1
 		check(run.open_pack(kind).is_empty() and run.gold == lib.rules.pack_price - 1, "no %s pack without the gold" % kind)
-	var kinds := {}
-	for i in 50:
-		kinds[run.shop_pack()] = true
-	check(kinds.size() == 3 and kinds.has(&"heroes") and kinds.has(&"cards") and kinds.has(&"charms"), "shops sell all packs")
+	# Charms and recipe pages share one place in the shop: whichever is switched on.
+	run.player_class = lib.classes[&"warrior"] # Recipes are per Player.
+	var had: Array = [lib.rules.charms_enabled, lib.rules.recipes_enabled]
+	for charms_on: bool in [true, false]:
+		lib.rules.charms_enabled = charms_on
+		lib.rules.recipes_enabled = not charms_on
+		var kinds := {}
+		for i in 50:
+			kinds[run.shop_pack()] = true
+		check(kinds.size() == 3 and kinds.has(&"heroes") and kinds.has(&"cards")
+				and kinds.has(&"charms" if charms_on else &"recipes"), "shops sell all packs")
+	lib.rules.charms_enabled = had[0]
+	lib.rules.recipes_enabled = had[1]
+	run.player_class = null
 	run.map.clear()
 	run.current_node = -1
 	run.gold = 0
@@ -3042,6 +3057,10 @@ func _test_shop_services() -> void:
 
 ## Charms in the run: offers, seats, shop pack, start Mult and the autosave.
 func _test_run_charms() -> void:
+	var had_charms_enabled: bool = lib.rules.charms_enabled
+	lib.rules.charms_enabled = true
+	var had_recipes_enabled: bool = lib.rules.recipes_enabled
+	lib.rules.recipes_enabled = false
 	var run := _fresh_run()
 	var db: Node = root.get_node("CardDB")
 	var all: Array[CharmData] = db.all_charms()
@@ -3151,6 +3170,8 @@ func _test_run_charms() -> void:
 	run.board.clear()
 	run.charms.clear()
 	run.charm_offer.clear()
+	lib.rules.charms_enabled = had_charms_enabled
+	lib.rules.recipes_enabled = had_recipes_enabled
 
 
 ## The UI scripts use the autoloads, so they are loaded at run time.
@@ -5227,6 +5248,10 @@ func _right_click(screen: Control) -> void:
 
 
 func _test_charm_ui() -> void:
+	var had_charms_enabled: bool = lib.rules.charms_enabled
+	lib.rules.charms_enabled = true
+	var had_recipes_enabled: bool = lib.rules.recipes_enabled
+	lib.rules.recipes_enabled = false
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
 	var seats := int(lib.rules.charm_seats)
@@ -5295,6 +5320,8 @@ func _test_charm_ui() -> void:
 	shop.free()
 	run.charms.clear()
 	run.deck.clear()
+	lib.rules.charms_enabled = had_charms_enabled
+	lib.rules.recipes_enabled = had_recipes_enabled
 
 
 func _test_victory_count() -> void:
