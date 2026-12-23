@@ -14,7 +14,8 @@ const VOLUME_DB := -9.0
 const DEFAULT_VOLUME := 0.5
 ## Carries the player's volume, so the fades on the players never overwrite it.
 const BUS := &"Music"
-## Plays once over the victory screen of a won fight, then the menu songs come back.
+## Plays once over the victory screen of a won fight, when every world is conquered and at the end
+## of such a run. Then the menu songs come back.
 const WIN_TRACK := "battle_won"
 const FADE_OUT_SECONDS := 1.5
 const FADE_IN_SECONDS := 2.0
@@ -41,7 +42,7 @@ static func world_key(act: int, eternal: bool) -> String:
 
 
 ## `node_type` is a MapNode.Type (-1 = no node); `final_boss` is the last boss of the last world.
-## `victory` only matters on the result screen.
+## `victory` (every world conquered in this run) only matters on the result screen.
 static func track_for(screen: String, world: String, node_type: int = -1, victory: bool = false,
 		final_boss: bool = false) -> String:
 	match screen:
@@ -53,7 +54,10 @@ static func track_for(screen: String, world: String, node_type: int = -1, victor
 					return "final_boss" if final_boss else "boss_" + world
 			return "fight_" + world
 		"result":
-			return "victory" if victory else "defeat"
+			return WIN_TRACK if victory else "defeat"
+		"reward":
+			if final_boss:
+				return WIN_TRACK # "Every world conquered!": goes on from the victory screen.
 	return MENU_TRACK
 
 
@@ -115,7 +119,7 @@ func _on_screen_changed(screen: String) -> void:
 	var node_type: int = RunState.map[node].type if node >= 0 and node < RunState.map.size() else -1
 	var eternal := RunState.rules != null and RunState.is_eternal() # No rules before the first run.
 	var track := track_for(screen, world_key(RunState.act, eternal), node_type,
-		RunState.last_victory and not eternal, # Same test as the title of the result screen.
+		RunState.last_victory,
 		RunState.rules != null and RunState.is_final_boss())
 	if track == _track:
 		return

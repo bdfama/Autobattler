@@ -4421,10 +4421,40 @@ func _test_menu_songs(player: Node) -> void:
 	win.finished.emit()
 	var after: AudioStreamPlayer = player._players[player._active]
 	check(after != win and after.stream.resource_path.contains("/menu_") and player._track == "menu", "then the menu songs return")
+	_test_win_music_at_the_end(player)
 	save.music_on = false
 	check(not player.play_win(), "no win music while music is off")
 	player._stop_all()
 	save.music_on = was_on
+
+
+## The win music is not cut off by the reward screen of the final boss, and ends a run that beat it.
+func _test_win_music_at_the_end(player: Node) -> void:
+	var run := root.get_node("RunState")
+	var old := [run.rules, run.act, run.map, run.current_node, run.last_victory]
+	run.rules = root.get_node("CardDB").rules
+	run.act = 3
+	run._generate_map()
+	for i: int in run.map.size():
+		if run.map[i].floor_index == run.act_floors() - 1:
+			run.current_node = i
+	player.play_win()
+	var win: AudioStreamPlayer = player._players[player._active]
+	player._on_screen_changed("reward")
+	check(player._players[player._active] == win and win.playing, "the win music goes on after the final boss")
+	run.act = 4
+	run.current_node = -1
+	player._on_screen_changed("map")
+	check(player._track == "menu", "Eternal starts with the menu songs")
+	for won: bool in [true, false]:
+		run.last_victory = won
+		player._on_screen_changed("result")
+		check(player._track == ("battle_won" if won else "defeat"), "result music, every world conquered: %s" % won)
+	run.rules = old[0]
+	run.act = old[1]
+	run.map = old[2]
+	run.current_node = old[3]
+	run.last_victory = old[4]
 
 
 ## Only the last boss of the last world counts as the final boss.
@@ -4464,6 +4494,8 @@ func _test_music() -> void:
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true
+	check(music.track_for("reward", "3", MapNode.Type.BOSS, false, true) == "battle_won", "conquering every world plays the win music")
+	check(music.track_for("result", "eternal", -1, true) == "battle_won" and music.track_for("result", "1") == "defeat", "the end of the run")
 	tracks.erase("menu")
 	for song: String in music.MENU_SONGS:
 		tracks[song] = true
