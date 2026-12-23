@@ -18,7 +18,7 @@ enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
 enum SpellGroup { NONE, DAMAGE, HEALING, BUFF, DEBUFF }
 
 ## Area of an aimed spell: a circle, or a horizontal or vertical line across the board.
-enum AimShape { CIRCLE, ROW, COLUMN }
+enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 
 ## Unique id. Leave empty to use the file name.
 @export var id: StringName

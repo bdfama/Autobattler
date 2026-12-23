@@ -25,7 +25,7 @@ const FIRST_INDEX: Array[int] = [0, 3, 6, 11]
 const COUNTS: Array[int] = [3, 3, 5, 5]
 const DEFAULT_PICKS: Array = [[0, 1, 2], [3, 4, 5], [6, 9, 10], [11, 12, 14]]
 
-## damage: power on the class's attack reach ("area": on its area reach instead).
+## damage: power on enemies in the skill's shape ("area": the larger version of it).
 ## status: seconds for Weak, Silence, Disarm, Root and Shock, or `dot` power for Burn and Poison.
 ## shield / heal: power on the support reach. mana: for the support reach. buff: "self" or
 ## "allies" (support reach). sap: percent less attack for the target. trigger: sets off a mark
@@ -48,6 +48,42 @@ const TEMPLATES: Array[Dictionary] = [
 	{"damage": 2.1, "area": true, "status": 3, "dot": 0.8},
 	{"heal": 1.6, "mana": 15, "cleanse": true},
 ]
+
+## Damaging skills per shape: radius in cells and share of the power each target gets,
+## as [normal, "area"]. Row and column: half thickness. Cone: length (BattleSim makes it
+## longer when the nearest enemy is further). Shapes that reach more get a lower share.
+const SHAPE_STATS := {
+	CardData.AimShape.CIRCLE: {"radius": [1.5, 2.3], "share": [0.6, 0.5]},
+	CardData.AimShape.ROW: {"radius": [0.4, 1.0], "share": [0.65, 0.5]},
+	CardData.AimShape.COLUMN: {"radius": [0.4, 1.0], "share": [0.85, 0.65]},
+	CardData.AimShape.CONE: {"radius": [3.5, 5.0], "share": [0.65, 0.55]},
+}
+const SHAPE_TEXT := {
+	CardData.AimShape.CIRCLE: "circle", CardData.AimShape.ROW: "row",
+	CardData.AimShape.COLUMN: "column", CardData.AimShape.CONE: "cone",
+}
+
+
+## The shape of damaging skill `index`: the class's shapes in turn over the damaging templates.
+static func shape_of(unit: UnitData, index: int) -> CardData.AimShape:
+	var position := 0
+	for i in index:
+		position += int(TEMPLATES[i].has("damage"))
+	var shapes := unit.hero_class.shapes
+	return shapes[position % shapes.size()]
+
+
+static func radius_of(unit: UnitData, index: int) -> float:
+	var shape := shape_of(unit, index)
+	var radius: float = SHAPE_STATS[shape]["radius"][int(TEMPLATES[index].get("area", false))]
+	return radius * unit.hero_class.circle_scale if shape == CardData.AimShape.CIRCLE else radius
+
+
+## Part of the power each enemy gets from damaging skill `index`.
+static func share_of(unit: UnitData, index: int) -> float:
+	if not TEMPLATES[index].has("damage"):
+		return 1.0
+	return SHAPE_STATS[shape_of(unit, index)]["share"][int(TEMPLATES[index].get("area", false))]
 
 
 ## Indexes of the skills a hero can choose from at this level.
@@ -92,11 +128,11 @@ static func amount(power: float, factor: float, share: float) -> int:
 static func describe_short(unit: UnitData, index: int, level: int, power: float) -> String:
 	var skill := TEMPLATES[index]
 	var hero_class := unit.hero_class
-	var share := hero_class.area_share if skill.get("area", false) else hero_class.attack_share
+	var share := share_of(unit, index)
 	var status := unit.skill_statuses[index]
 	var parts: PackedStringArray = []
 	if skill.has("damage"):
-		parts.append("%d damage" % amount(power, skill["damage"], share))
+		parts.append("%d damage in a %s" % [amount(power, skill["damage"], share), SHAPE_TEXT[shape_of(unit, index)]])
 	if skill.has("status") and status != NO_STATUS:
 		parts.append("%s %s" % [str(dot_stacks(power * skill["dot"] * share * share)) if is_dot(status) else "%ds" % control_seconds(skill["status"], share), BattleUnit.STATUS_NAMES[status]])
 	if skill.has("shield"):
@@ -114,12 +150,10 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 	var skill := TEMPLATES[index]
 	var hero_class := unit.hero_class
 	var parts: PackedStringArray = []
-	var area: bool = skill.get("area", false)
-	var reach: String = HeroClassData.REACH_TEXT[hero_class.area_reach if area else hero_class.attack_reach]
-	var share := hero_class.area_share if area else hero_class.attack_share
+	var share := share_of(unit, index)
 	var status := unit.skill_statuses[index]
 	if skill.has("damage"):
-		parts.append("Deal %d %s damage to %s" % [amount(power, skill["damage"], share), CardData.element_name(unit.element), reach])
+		parts.append("Deal %d %s damage to enemies in a %s" % [amount(power, skill["damage"], share), CardData.element_name(unit.element), SHAPE_TEXT[shape_of(unit, index)]])
 	if skill.has("status") and status != NO_STATUS:
 		if is_dot(status):
 			parts.append("Apply %d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]])

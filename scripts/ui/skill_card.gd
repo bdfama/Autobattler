@@ -4,7 +4,8 @@ extends Control
 ## bottom; ready it glows and a bar runs down until it casts by itself. It only knows a charge,
 ## so any source can fill it.
 
-signal pressed
+## The left button went down on the card, at this screen position.
+signal pressed(at: Vector2)
 
 const HEIGHT := 84.0
 const SHADER_CODE := "shader_type canvas_item;
@@ -31,6 +32,11 @@ var seconds_left: float = 0.0
 var element: int = CardData.Element.NEUTRAL
 ## Popup of the skill, see SkillInfo.make().
 var info: Dictionary = {}
+## CardData.AimShape of the next skill, -1 when it is not aimed.
+var shape: int = -1
+## The player is aiming this card.
+var aiming: bool = false
+var _symbol := Control.new()
 var _picture := TextureRect.new()
 var _icon: TextureRect
 var _counter: Label
@@ -83,6 +89,15 @@ func setup(width: float, texture: Texture2D, p_element: int) -> SkillCard:
 	_key.add_theme_constant_override("outline_size", 4)
 	_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_key)
+	_symbol.name = "Shape"
+	_symbol.position = Vector2(width - 19, 37)
+	_symbol.size = Vector2(18, 18)
+	_symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_symbol.visible = false
+	_symbol.draw.connect(func() -> void:
+		if shape >= 0:
+			AimCircle.draw_symbol(_symbol, Rect2(Vector2.ZERO, _symbol.size), shape as CardData.AimShape, Color.WHITE))
+	add_child(_symbol)
 	mouse_entered.connect(func() -> void:
 		if not info.is_empty():
 			SkillInfo.show_for(self, info))
@@ -119,6 +134,21 @@ func set_state(p_charge: float, p_ready: bool, p_playable: bool, p_time_left: fl
 	queue_redraw()
 
 
+func set_shape(p_shape: int) -> void:
+	if shape == p_shape:
+		return
+	shape = p_shape
+	_symbol.visible = shape >= 0
+	_symbol.queue_redraw()
+
+
+func set_aiming(on: bool) -> void:
+	if aiming == on:
+		return
+	aiming = on
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	if is_ready and playable:
 		_clock += delta
@@ -132,6 +162,8 @@ func _draw() -> void:
 	if live:
 		var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 		draw_rect(box.grow(3.0 + pulse * 2.0), Color(color.lightened(0.35), 0.35 + 0.3 * pulse))
+	if aiming:
+		draw_rect(box.grow(5.0), Color.WHITE)
 	draw_rect(box, UiKit.OUTLINE)
 	var inner := box.grow(-2.0)
 	draw_rect(inner, Color("2b3537"))
@@ -151,4 +183,4 @@ func _gui_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT and click.pressed:
 		accept_event()
-		pressed.emit()
+		pressed.emit(click.global_position)
