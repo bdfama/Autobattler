@@ -1638,6 +1638,8 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 	var unit := sim.find_unit(unit_id)
 	if token != null and unit != null:
 		token.set_hp(hp, unit.max_hp)
+		if delta < 0:
+			token.take_hit(-delta, unit.max_hp, speed)
 		if delta != 0:
 			token.pop_number("%+d%s" % [delta, suffix], color, font_size)
 

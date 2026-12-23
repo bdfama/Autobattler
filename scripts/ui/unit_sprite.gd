@@ -4,6 +4,9 @@ extends Control
 ## (<direction>.png) and optional attack.png / cast.png / walk.png sheets (a row per direction in
 ## the order of DIRECTIONS, FRAMES columns, cells centered on the picture). The same set in
 ## level2/ - level4/ (higher levels) or hybrid/ (merged) is another look. Any file may be missing.
+## A folder whose only direction picture is south-west.png is single-facing: that picture and its
+## one-row sheets serve every direction, mirrored for the eastern ones. An idle.png loops while
+## nothing else plays; hurt.png plays on a heavy hit (hurt()).
 ## The control covers the direction picture; animation cells stick out evenly around it.
 
 ## Clockwise on screen, also the row order of the sheets.
@@ -14,6 +17,11 @@ const WIND_UP_FRAMES := 4
 const WIND_UP_TIME := 0.03
 const FRAME_TIME := 0.05
 const WALK_FRAME_TIME := 0.07
+const IDLE_FRAME_TIME := 0.14
+## Seconds from one hurt animation to the next.
+const HURT_PAUSE := 1.5
+const SINGLE_FACING := "south-west"
+const MIRRORED: Array[String] = ["east", "south-east", "north-east"]
 const HYBRID_DIR := "hybrid"
 const LEVEL_DIR := "level%d"
 const PORTRAIT_FILE := "portrait.png"
@@ -24,7 +32,12 @@ var factor: float = 2.0:
 	set(value):
 		factor = value
 		_refresh()
-## The running animation (&"attack", &"cast" or the looping &"walk"), or empty.
+## The art column (x) a mirrored picture turns around, so the feet stay put; negative: the middle.
+var mirror_axis: float = -1.0:
+	set(value):
+		mirror_axis = value
+		_refresh()
+## The running animation (&"attack", &"cast", &"hurt" or the looping &"walk" and &"idle"), or empty.
 var animation: StringName = &""
 var _art: Texture2D
 var _base_dir: String
@@ -35,6 +48,9 @@ var _sheet: Texture2D
 var _frame: int = 0
 var _time: float = 0.0
 var _speed: float = 1.0
+var _hurt_wait: float = 0.0
+## Flipped copies for drawers that take a texture.
+static var _flipped: Dictionary = {} ## Texture2D -> Texture2D
 ## Walk again when the attack or cast is over.
 var _walk_next: bool = false
 
@@ -101,7 +117,7 @@ func setup(art: Texture2D, default_direction: String) -> UnitSprite:
 	_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rect)
-	_refresh()
+	_stop()
 	return self
 
 
@@ -127,6 +143,26 @@ func shown_texture() -> Texture2D:
 	return _rect.texture
 
 
+## Where the shown texture is, in this control's coordinates.
+func shown_rect() -> Rect2:
+	return Rect2(_rect.position, _rect.size)
+
+
+## Whether the picture is shown flipped (a single-facing unit looking east).
+func is_mirrored() -> bool:
+	return direction in MIRRORED and is_single_facing(_dir)
+
+
+## The still picture of the current facing as it looks on screen, for drawn copies.
+func mirrored_picture() -> Texture2D:
+	var still := picture()
+	if not _flipped.has(still):
+		var image := still.get_image()
+		image.flip_x()
+		_flipped[still] = ImageTexture.create_from_image(image)
+	return _flipped[still]
+
+
 func has_sheet(anim: StringName) -> bool:
 	return ResourceLoader.exists(_dir.path_join("%s.png" % anim))
 
@@ -134,6 +170,16 @@ func has_sheet(anim: StringName) -> bool:
 func face(new_direction: String) -> void:
 	direction = new_direction
 	_refresh()
+
+
+## A heavy hit: plays hurt.png, never over an attack or cast and not again within HURT_PAUSE.
+func hurt(speed: float = 1.0) -> void:
+	if _hurt_wait > 0.0 or animation == &"attack" or animation == &"cast" or not has_sheet(&"hurt"):
+		return
+	_hurt_wait = HURT_PAUSE
+	var walking := animation == &"walk"
+	play(&"hurt", speed)
+	_walk_next = walking
 
 
 ## Plays a sheet once. An attack restarts an attack but never cuts off a cast.
@@ -150,7 +196,7 @@ func play(anim: StringName, speed: float = 1.0) -> void:
 func start_walk(speed: float = 1.0) -> void:
 	if not has_sheet(&"walk"):
 		return
-	if animation == &"attack" or animation == &"cast":
+	if animation == &"attack" or animation == &"cast" or animation == &"hurt":
 		_walk_next = true
 		return
 	_speed = maxf(speed, 0.01)
@@ -165,14 +211,16 @@ func stop_walk() -> void:
 
 
 func advance(delta: float) -> void:
+	_hurt_wait = maxf(_hurt_wait - delta, 0.0)
 	if animation == &"":
 		return
+	var before := _frame
 	_time += delta
 	while _time >= _frame_time():
 		_time -= _frame_time()
 		_frame += 1
 		if _frame >= FRAMES:
-			if animation == &"walk":
+			if animation == &"walk" or animation == &"idle":
 				_frame = 0
 				continue
 			_stop()
@@ -180,7 +228,8 @@ func advance(delta: float) -> void:
 				_walk_next = false
 				start_walk(_speed)
 			return
-	_refresh()
+	if _frame != before:
+		_refresh()
 
 
 func _process(delta: float) -> void:
@@ -188,6 +237,8 @@ func _process(delta: float) -> void:
 
 
 func _frame_time() -> float:
+	if animation == &"idle":
+		return IDLE_FRAME_TIME
 	if animation == &"walk":
 		return WALK_FRAME_TIME / _speed
 	return (WIND_UP_TIME if _frame < WIND_UP_FRAMES else FRAME_TIME) / _speed
@@ -201,18 +252,28 @@ func _begin(anim: StringName) -> void:
 	_refresh()
 
 
+## Back to rest: the idle loop if there is one, else the still picture.
 func _stop() -> void:
+	if has_sheet(&"idle"):
+		_begin(&"idle")
+		return
 	animation = &""
 	_sheet = null
 	_refresh()
 
 
 func _picture(wanted: String) -> Texture2D:
-	for name: String in [wanted, _default_direction]:
+	for name: String in [wanted, _default_direction, SINGLE_FACING]:
 		var path := _dir.path_join(name + ".png")
 		if ResourceLoader.exists(path):
 			return load(path)
 	return _in_dir(_dir, _art)
+
+
+## Whether a folder holds only the one picture that serves every direction.
+static func is_single_facing(dir: String) -> bool:
+	return ResourceLoader.exists(dir.path_join(SINGLE_FACING + ".png")) and DIRECTIONS.all(
+		func(d: String) -> bool: return d == SINGLE_FACING or not ResourceLoader.exists(dir.path_join(d + ".png")))
 
 
 func _refresh() -> void:
@@ -220,15 +281,22 @@ func _refresh() -> void:
 		return
 	var still := picture()
 	size = still.get_size() * factor
+	var mirrored := is_mirrored()
+	_rect.flip_h = mirrored
+	var shift := Vector2.ZERO
+	if mirrored and mirror_axis >= 0.0:
+		shift.x = (2.0 * mirror_axis - still.get_width()) * factor
 	if animation == &"":
 		_rect.texture = still
 		_rect.size = size
-		_rect.position = Vector2.ZERO
+		_rect.position = shift
 		return
-	var cell := Vector2(_sheet.get_width() / float(FRAMES), _sheet.get_height() / float(DIRECTIONS.size()))
+	var rows := 1 if _sheet.get_height() * FRAMES == _sheet.get_width() else DIRECTIONS.size()
+	var row := 0 if rows == 1 else DIRECTIONS.find(direction)
+	var cell := Vector2(_sheet.get_width() / float(FRAMES), _sheet.get_height() / float(rows))
 	var atlas := AtlasTexture.new()
 	atlas.atlas = _sheet
-	atlas.region = Rect2(Vector2(_frame, DIRECTIONS.find(direction)) * cell, cell)
+	atlas.region = Rect2(Vector2(_frame, row) * cell, cell)
 	_rect.texture = atlas
 	_rect.size = cell * factor
-	_rect.position = (size - _rect.size) / 2.0
+	_rect.position = (size - _rect.size) / 2.0 + shift
