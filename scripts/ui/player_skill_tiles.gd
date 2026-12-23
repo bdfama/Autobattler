@@ -1,8 +1,8 @@
 class_name PlayerSkillTiles
 extends Control
 ## The two skills of the Player beside their figure (keys Q and W): tiles "PlayerSkill_<index>"
-## that fill bottom up, one per row of BattleSim.player_skill_cards(). A ready one says above it
-## what it does to the Mult ("badge" and "strip" of the row, as on a hand card).
+## that fill bottom up, one per row of BattleSim.player_skill_cards(). A ready one names
+## the skill it sets off ("strip" of the row, as on a hand card).
 
 signal pressed(index: int, at: Vector2)
 
@@ -50,7 +50,7 @@ func refresh(rows: Array[Dictionary]) -> void:
 			var style := UiKit.panel_style(Color("0c1418"), rim, 3 if ready else 2)
 			for state: String in ["normal", "hover", "pressed"]:
 				tile.add_theme_stylebox_override(state, style)
-		_show_badge(tile, row.get("badge", ["", ""]), row.get("strip", ["", "", Color.WHITE]))
+		_show_strip(tile, row.get("strip", ["", "", Color.WHITE]))
 
 
 func is_ready(index: int) -> bool:
@@ -61,16 +61,8 @@ func count() -> int:
 	return _tiles.size()
 
 
-## The badge above a tile and, over its lower half, the skill it sets off.
-func _show_badge(tile: Button, badge: Array, strip: Array) -> void:
-	var value := tile.get_node("Badge") as Label
-	value.visible = badge[0] != ""
-	if value.visible:
-		value.text = badge[1] if badge[1] != "" else "keep"
-		value.add_theme_stylebox_override("normal", HandCard.badge_style(badge[0]))
-		value.add_theme_color_override("font_color", HandCard.badge_ink(badge[0]))
-		value.reset_size()
-		value.position = Vector2(roundf((TILE.x - value.get_combined_minimum_size().x) / 2.0), -30)
+## Over the lower half of a tile: the skill it sets off.
+func _show_strip(tile: Button, strip: Array) -> void:
 	var note := tile.get_node("Strip") as Label
 	note.visible = strip[1] != ""
 	if note.visible:
@@ -117,10 +109,6 @@ func _make(index: int) -> Button:
 		icon.size = Vector2.ONE * part[2]
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(icon)
-	var badge := HandCard._pixel_label(22)
-	badge.name = "Badge"
-	badge.visible = false
-	tile.add_child(badge)
 	var strip := UiKit.small_label("", 11, Color.WHITE)
 	strip.name = "Strip"
 	strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
