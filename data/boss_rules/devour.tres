@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="BossRuleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_rule_data.gd" id="1_rule"]
+
+[resource]
+script = ExtResource("1_rule")
+id = &"devour"
+display_name = "Devour"
+texts = Array[String](["Every {seconds} seconds he swallows half of your combo Mult and heals {heal}% of his HP. If your combo gives less than x{floor}, he chokes and is stunned for {stun} seconds.", "Every {seconds} seconds he swallows all of your combo Mult and heals {heal}% of his HP. If your combo gives less than x{floor}, he chokes and is stunned for {stun} seconds.", "Every {seconds} seconds he swallows all of your combo Mult, heals {heal}% of his HP and grows {strength}% stronger. If your combo gives less than x{floor}, he chokes and is stunned for {stun} seconds."])
+values = {
+"seconds": [
+30,
+25,
+20
+],
+"eaten": [
+50,
+100,
+100
+],
+"heal": [
+3,
+6,
+10
+],
+"strength": [
+0,
+0,
+15
+],
+"floor": [
+1.5,
+1.5,
+1.5
+],
+"stun": [
+3,
+3,
+3
+]
+}
+hp_factors = Array[float]([0.2, 0.3, 1.0])
+attack_factors = Array[float]([0.25, 0.35, 1.0])

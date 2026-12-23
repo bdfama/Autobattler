@@ -5,6 +5,7 @@
 [ext_resource type="Resource" path="res://data/units/enemies/lava_golem.tres" id="3_wegl"]
 [ext_resource type="Resource" path="res://data/units/enemies/fire_imp.tres" id="4_weim"]
 [ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="5_wee"]
+[ext_resource type="Resource" path="res://data/boss_rules/devour.tres" id="9_rule"]
 
 [sub_resource type="Resource" id="Resource_weboss"]
 script = ExtResource("1_web")
@@ -28,8 +29,8 @@ script = ExtResource("5_wee")
 id = &"worldeater"
 display_name = "The Worldeater"
 kind = 2
-min_act = 3
 final_boss = true
+rule = ExtResource("9_rule")
 enemies = Array[ExtResource("1_web")]([SubResource("Resource_weboss"), SubResource("Resource_wegol"), SubResource("Resource_weimp")])
 gold_min = 100
 gold_max = 120
