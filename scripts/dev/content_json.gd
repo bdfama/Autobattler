@@ -15,6 +15,7 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "spells", "folder": "res://data/cards/spells", "type": "CardData", "kind": CardData.Kind.SPELL, "new_folder": "res://data/cards/spells/set"},
 	{"name": "player_cards", "folder": "res://data/cards/players", "type": "CardData", "kind": CardData.Kind.PLAYER},
 	{"name": "skill_cards", "folder": "res://data/cards/skills", "type": "CardData", "kind": CardData.Kind.SKILL},
+	{"name": "player_skills", "folder": "res://data/player_skills", "type": "CardData", "kind": CardData.Kind.PLAYER},
 	{"name": "curses", "folder": "res://data/cards/curses", "type": "CardData", "kind": CardData.Kind.CURSE},
 	{"name": "charms", "folder": "res://data/charms", "type": "CharmData"},
 	{"name": "skill_combos", "folder": "res://data/combos", "type": "SkillComboData"},
@@ -84,7 +85,7 @@ func _init(p_lib: ContentLibrary) -> void:
 		_bases[String(entry["class"])] = String(entry["base"])
 	for section in SECTIONS:
 		var found := {}
-		for pool: Dictionary in [lib.cards, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
+		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
 				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters]:
 			for res: Resource in pool.values():
 				if res.resource_path.begins_with(section["folder"] + "/"):

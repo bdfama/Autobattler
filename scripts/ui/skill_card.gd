@@ -134,6 +134,12 @@ func set_state(p_charge: float, p_ready: bool, p_playable: bool, p_time_left: fl
 	queue_redraw()
 
 
+## Other words than set_state() gives: under the picture and for the key.
+func set_words(counter: String, key: String) -> void:
+	_counter.text = counter
+	_key.text = key
+
+
 func set_shape(p_shape: int) -> void:
 	if shape == p_shape:
 		return

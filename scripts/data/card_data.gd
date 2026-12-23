@@ -55,6 +55,10 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var aim_shape: AimShape = AimShape.CIRCLE
 @export var spell_group: SpellGroup = SpellGroup.NONE
 
+@export_group("Player skill")
+## Seconds a skill of the Player charges before it can be played (again).
+@export var charge_seconds: float = 20.0
+
 @export_group("Skill")
 ## Mana the hero needs to cast this skill (if the hero has no ability of its own).
 @export var skill_mana: int = 60

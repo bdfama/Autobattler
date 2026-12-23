@@ -26,6 +26,7 @@ const MULT_AT := Vector2(343, 92)
 const CHARMS_AT := Vector2(336, 56)
 ## The skill cards stand under the field, between You and the hand.
 const SKILLS_AT := Vector2(340, 632)
+const PLAYER_SKILLS_AT := Vector2(132, 488)
 
 var phase: Phase = Phase.DEPLOY
 var energy: int = 0
@@ -84,6 +85,7 @@ var _bond_fx: BondFx
 var _mult_view: MultView
 var _charm_bar: CharmBar
 var _skills: SkillStrip
+var _player_skills: PlayerSkillBar
 ## Where the aimed card was aimed when its chip was last worked out.
 var _chip_aim: Vector2 = BattleSim.NO_AIM
 ## Sound id -> msec it was last asked for, to thin out fast fights.
@@ -262,6 +264,11 @@ func _build_ui() -> void:
 	_skills.visible = false
 	_skills.played.connect(play_skill)
 	add_child(_skills)
+	_player_skills = PlayerSkillBar.new()
+	_player_skills.position = PLAYER_SKILLS_AT
+	_player_skills.z_index = 2
+	_player_skills.played.connect(play_player_skill)
+	add_child(_player_skills)
 	_back_button = _team.chooser.back_button
 	_back_button.pressed.connect(_set_prep_step.bind(Phase.DEPLOY))
 	_team.chooser.main_pressed.connect(_on_main_pressed)
@@ -271,6 +278,8 @@ func _build_ui() -> void:
 
 	_aim = SpellAim.new().setup(_board, _you_bar, _hand_row, _hand_views, _tokens)
 	_aim.can_play = func(card: CardInstance) -> bool:
+		if sim != null and sim.player_skills.has(card):
+			return phase == Phase.FIGHT and not _fx_hold and sim.player_skill_cards()[sim.player_skills.find(card)]["ready"]
 		return hand.has(card) and _is_playable_now(card) and card.get_cost() <= energy and not _fx_hold
 	_aim.covered = func(point: Vector2) -> bool:
 		return _ui_covers(point) or (_hand_row.visible and Rect2(_hand_row.position.x, HAND_AT.y, _hand_row.size.x, 720 - HAND_AT.y).has_point(point))
@@ -690,6 +699,7 @@ func _after_events() -> void:
 	_charm_bar.update_fight()
 	var width := _skills.size.x
 	_skills.refresh(sim)
+	_player_skills.refresh(sim)
 	if _skills.size.x != width:
 		_fit_hand()
 	_update_chips()
@@ -716,6 +726,17 @@ func _update_chips() -> void:
 		MultView.set_chip(view, gain, Vector2(38, -10), note, view.instance.data.combo_type == CardData.ComboType.DETONATE)
 		MultView.set_element(view, view.instance.data.element, Vector2(4, -14))
 		_glow(view, gain > 0.0001 and not view.dimmed, Rect2(Vector2.ZERO, CardView.COMPACT_SIZE))
+	for i in _player_skills.cards.size():
+		var own := sim.player_skills[i]
+		var card := _player_skills.cards[i]
+		card.set_aiming(_aim.card == own)
+		var gain := 0.0
+		var note := ""
+		if fighting and card.is_ready:
+			var outlook := sim.outlook(own, _aimed_at() if _aim.card == own else BattleSim.NO_AIM)
+			gain = outlook["gain"]
+			note = MultView.note_of(outlook, own.data.combo_type)
+		MultView.set_chip(card, gain, Vector2(12, -14), note, own.data.combo_type == CardData.ComboType.DETONATE)
 	for unit in _skills.units:
 		var card := _skills.card_of(unit)
 		var gain := sim.mult_gain_skill(unit, _aimed_at() if _aim.skill == unit else BattleSim.NO_AIM) if fighting and card.is_ready and card.playable else 0.0
@@ -756,6 +777,27 @@ func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
 	return _aim.skill == unit
 
 
+## Your own skill: an aimed one waits for a click on the field (a second press picks the best aim),
+## the others work at once.
+func play_player_skill(index: int) -> bool:
+	if phase != Phase.FIGHT or _fx_hold or index >= sim.player_skills.size() or not sim.player_skill_cards()[index]["ready"]:
+		return false
+	var card := sim.player_skills[index]
+	if not card.data.is_aimed() or _aim.card == card:
+		return cast_player_skill(index)
+	_aim.start(card, false)
+	return _aim.card == card
+
+
+func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+	_aim.cancel()
+	if phase != Phase.FIGHT or _fx_hold or not sim.play_player_skill(index, aim):
+		return false
+	Sfx.play("card")
+	_apply_events(sim.take_events())
+	return true
+
+
 func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	_aim.cancel()
 	if phase != Phase.FIGHT or _fx_hold or not sim.play_skill(unit, aim):
@@ -767,7 +809,14 @@ func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if phase != Phase.FIGHT or not key.pressed or key.echo or key.keycode < KEY_1 or key.keycode > KEY_9:
+	if phase != Phase.FIGHT or not key.pressed or key.echo:
+		return
+	var own := PlayerSkillBar.KEYS.find(key.keycode)
+	if own >= 0 and own < sim.player_skills.size():
+		play_player_skill(own)
+		get_viewport().set_input_as_handled()
+		return
+	if key.keycode < KEY_1 or key.keycode > KEY_9:
 		return
 	var index := key.keycode - KEY_1
 	if index < _skills.units.size():
@@ -895,7 +944,7 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view, _skills]
+	var panels: Array[Control] = [_stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view, _skills, _player_skills]
 	panels.append_array(_hand_views)
 	return _team.covers(point) or panels.any(func(c: Control) -> bool:
 		return c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -936,6 +985,8 @@ func _on_you_clicked() -> void:
 ## Pays for a card and plays it. `focus` gets the effects meant for yourself (null = You),
 ## `aim` is where an aimed card lands (NO_AIM = the sim picks the best spot).
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+	if sim != null and sim.player_skills.has(card):
+		return cast_player_skill(sim.player_skills.find(card), aim)
 	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _fx_hold:
 		return false
 	energy -= card.get_cost()
@@ -1003,6 +1054,8 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
+	sim.use_player_skills(RunState.player_class.skills)
+	_player_skills.setup(sim)
 	_charm_bar.set_fight(sim.mult)
 	_skills.visible = true
 	_board.clear_tokens()
@@ -1678,6 +1731,7 @@ func _end_battle(event: Dictionary) -> void:
 	_mult_view.hide()
 	_charm_bar.hide()
 	_skills.clear()
+	_player_skills.clear()
 	_skills.hide()
 	_refresh_hand()
 	var winner: String = event["winner"]

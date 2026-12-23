@@ -68,6 +68,8 @@ func _initialize() -> void:
 	_without_mult_gain(_test_reactions)
 	_test_charms()
 	_test_combo_types()
+	_test_player_skills()
+	await _test_player_skill_bar()
 	_test_mult_damage()
 	_test_mult_gain()
 	_test_skill_cards()
@@ -753,6 +755,10 @@ func _test_screen_skips_lost_fight() -> void:
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.FIGHT, "the fight goes on while a card can be cast")
 	screen.hand.clear()
+	screen._process(0.1)
+	check(screen.phase == screen.Phase.FIGHT, "and while You have skills of your own")
+	screen.sim.player_skills.clear()
+	screen.get("_player_skills").clear()
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.DONE and screen.sim.winner == "enemies", "the fight ends at once when nothing can be done")
 	screen.free()
@@ -2210,6 +2216,70 @@ func _test_combo_types() -> void:
 		"hero skills have a type by slot")
 
 
+## Your own two skills charge during the fight, cost nothing and count in the order.
+func _test_player_skills() -> void:
+	for player_class: PlayerClassData in lib.classes.values():
+		var types := player_class.skills.map(func(c: CardData) -> int: return c.combo_type)
+		check(types.size() == 2 and types.has(CardData.ComboType.DETONATE) and types.has(CardData.ComboType.BRIDGE),
+			"%s starts with a Detonate and a Bridge" % player_class.id)
+		for data in player_class.skills:
+			check(lib.player_skills.get(data.id) == data and not lib.cards.has(data.id) and data.charge_seconds > 0.0
+				and data.element != CardData.Element.NEUTRAL and data.build_description() != "", "player skill %s is complete" % data.id)
+
+	var sim := _spell_sim()
+	check(sim.player_skill_cards().is_empty() and not sim.play_player_skill(0), "no skills without a class")
+	sim.use_player_skills((lib.classes[&"warrior"] as PlayerClassData).skills)
+	var strike := sim.player_skills[0]
+	check(not sim.play_player_skill(0) and sim.player_skill_cards()[0]["charge"] == 0.0, "they start empty")
+	for unit in sim.units:
+		unit.max_hp = 100000
+		unit.hp = 100000
+	sim.start()
+	var ready := []
+	for i in int(strike.data.charge_seconds * BattleSim.TICKS_PER_SECOND):
+		for event in sim.step():
+			if event["type"] == "player_skill_ready":
+				ready.append(event["index"])
+	var row := sim.player_skill_cards()[0]
+	check(row["ready"] and row["charge"] == 1.0 and row["seconds"] == 0.0 and ready.count(0) == 1 and ready.has(1),
+		"both are ready once charged, and say so once")
+	sim.mult.setup([] as Array[CharmData], {"heroes": 0, "elements": 0, "neutral": 0, "front": 0, "merged": 0, "gold": 0, "bosses": 0})
+	sim.mult.count_card(CardData.Element.FIRE, 1)
+	sim.mult.count_card(CardData.Element.WATER, 1)
+	var value := sim.mult.value()
+	check(sim.outlook(sim.player_skills[1])["after"] == value and sim.play_player_skill(1) and sim.mult.value() == value and sim.mult.bridged,
+		"the Bridge keeps the Mult")
+	var hp := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> int: return u.hp)
+	check(sim.play_player_skill(0) and sim.mult.value() == 1.0, "the Detonate ends it")
+	var hurt := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> int: return u.hp)
+	var lost := 0
+	for i in hp.size():
+		lost += hp[i] - hurt[i]
+	check(lost >= int(45 * value * lib.rules.detonate_factor * 0.5), "and hits hard: %d" % lost)
+	check(not sim.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "then it charges again")
+	var later := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
+	later.use_player_skills((lib.classes[&"mage"] as PlayerClassData).skills)
+	check(later.player_skills[0].level == 3, "they grow with the world")
+
+
+func _test_player_skill_bar() -> void:
+	root.size = Vector2i(1280, 720)
+	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	screen.call("_start_fight")
+	var bar: Control = screen.get("_player_skills")
+	var sim: BattleSim = screen.get("sim")
+	check(bar.cards.size() == 2 and not bar.cards[0].is_ready and not screen.play_player_skill(0), "two own skills stand on the field, empty")
+	_check_on_screen(bar, "own skills")
+	sim._player_charge.assign([sim._charge_ticks(0), sim._charge_ticks(1)])
+	screen.call("_after_events")
+	check(bar.cards[0].is_ready and bar.cards[1].is_ready, "they fill up")
+	_key(KEY_W)
+	check(not sim.player_skill_cards()[1]["ready"] and not bar.cards[1].is_ready, "W plays the second")
+	check(screen.play_player_skill(0) and screen.get("_aim").card == sim.player_skills[0] and sim.player_skill_cards()[0]["ready"], "an aimed one waits for a click")
+	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "a second press finds the best spot")
+	screen.free()
+
+
 func _test_mult_damage() -> void:
 	var sim := _spell_sim()
 	var foe := sim.units[2]
@@ -2612,6 +2682,7 @@ func _test_rule_relics() -> void:
 			by_class[[card.unit.unit_class, card.unit.element]] = card
 	var encounters := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.NORMAL)
 	var count := 0
+	var plain := {} ## setup -> the fight without a relic, the same for every relic
 	for relic: RelicData in lib.relics.values():
 		if not relic.effects[0] is RuleRelicEffect:
 			continue
@@ -2621,6 +2692,9 @@ func _test_rule_relics() -> void:
 		for setup in 6:
 			var logs: Array = []
 			for with_relic in 2:
+				if with_relic == 0 and plain.has(setup):
+					logs.append(plain[setup])
+					continue
 				var team: Array = []
 				var cards: Array = by_class.values()
 				if setup == 4:
@@ -2644,6 +2718,7 @@ func _test_rule_relics() -> void:
 				sim.run_to_end()
 				check(sim.finished, "%s: the fight ends" % relic.id)
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
+			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
 		check(changed or relic.id == &"relic_forgers_anvil", "%s changes a fight" % relic.id)
 	check(count == 100, "the set has 100 relics")
