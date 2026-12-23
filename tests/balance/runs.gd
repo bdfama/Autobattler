@@ -214,6 +214,10 @@ func go():
 	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
 		run.start_run(db.get_class_data(StringName(cls)), s + 1 + int(OS.get_environment("SEED")))
+		if OS.has_environment("BOSS") and not run.set_final_boss(StringName(OS.get_environment("BOSS"))):
+			push_error("Unknown BOSS: " + OS.get_environment("BOSS"))
+			quit(1)
+			return
 		talk_rng.seed = 31 * (s + 1 + int(OS.get_environment("SEED")))
 		var had_love := false
 		for id in OS.get_environment("RELIC").split(",", false):

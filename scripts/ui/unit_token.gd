@@ -11,6 +11,16 @@ const STANDEE_SIZE := Vector2(64, 80)
 ## Sprites up to this size are shown at exactly 2x.
 const SPRITE_MAX := 64.0
 const MIN_BODY := 48.0
+## Art at least this big (the final bosses, 192) is drawn at 2x at BIG_BOARD_SCALE.
+const BIG_ART := 160.0
+const BIG_BOARD_SCALE := 1.5
+const BIG_BAR_WIDTH := 96.0
+## Height of the run header: the bars of a towering unit stay below it.
+const TOP_BAR := 52.0
+## How far down from the middle of its cell a towering unit may stand to stay below that bar.
+const MAX_STAND_DROP := 52.0
+## A hit of this share of max HP or more makes the unit flinch (hurt.png).
+const HEAVY_HIT := 0.08
 const BAR_WIDTH := 48.0
 ## Body movement of units without an animation sheet, in pixels.
 const LUNGE := 14.0
@@ -43,6 +53,11 @@ var body_scale: float = 1.0
 ## Direction the unit looks, one of UnitSprite.DIRECTIONS.
 var facing: String = "north-east"
 var _sprite: UnitSprite
+## Towering art: wider bars, clicks only on its pixels.
+var _big: bool = false
+var _bar_width: float = BAR_WIDTH
+var _hud_drop: float = 0.0
+static var _images: Dictionary = {} ## Texture2D -> Image
 var _level: int = 1
 var _body_tween: Tween
 var _body_home: Vector2
@@ -63,7 +78,7 @@ var hud_lift: float = 0.0:
 			return
 		hud_lift = value
 		if _hud != null:
-			_hud.position.y = -value
+			_place_hud()
 			_stem.visible = value > 6.0
 			_stem.size.y = value
 var _free_slot: Label
@@ -87,6 +102,9 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	if UnitSprite.has_directions(art):
 		_sprite = UnitSprite.new().setup(art, facing)
 		_sprite.set_look(level, false)
+		_big = _is_big(_sprite.default_picture())
+		if _big:
+			_bar_width = BIG_BAR_WIDTH
 		_body = _sprite
 		_place_sprite()
 	elif art != null:
@@ -111,18 +129,18 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	# Ties lifted bars to their unit.
 	_stem = _bar_rect(Color(1, 1, 1, 0.55), Rect2(-1, -3, 2, 0))
 	_stem.visible = false
-	_bar_rect(Color(0, 0, 0, 0.8), Rect2(-BAR_WIDTH / 2.0 - 1, -15, BAR_WIDTH + 2, 7))
-	_hp_bar = _bar_rect(Color("ff6b6b") if is_enemy else Color("7fd69c"), Rect2(-BAR_WIDTH / 2.0, -14, BAR_WIDTH, 5))
-	_mana_back = _bar_rect(Color(0, 0, 0, 0.8), Rect2(-BAR_WIDTH / 2.0 - 1, -8, BAR_WIDTH + 2, 5))
+	_bar_rect(Color(0, 0, 0, 0.8), Rect2(-_bar_width / 2.0 - 1, -15, _bar_width + 2, 7))
+	_hp_bar = _bar_rect(Color("ff6b6b") if is_enemy else Color("7fd69c"), Rect2(-_bar_width / 2.0, -14, _bar_width, 5))
+	_mana_back = _bar_rect(Color(0, 0, 0, 0.8), Rect2(-_bar_width / 2.0 - 1, -8, _bar_width + 2, 5))
 	_mana_back.visible = false
-	_mana_bar = _bar_rect(Color("5ab4ff"), Rect2(-BAR_WIDTH / 2.0, -7, 0, 3))
+	_mana_bar = _bar_rect(Color("5ab4ff"), Rect2(-_bar_width / 2.0, -7, 0, 3))
 	_mana_bar.visible = false
 	if level > 1:
 		var lv := _outlined("%d" % level, 13, UiKit.SAND)
-		lv.position = Vector2(-BAR_WIDTH / 2.0 - 12, -21)
+		lv.position = Vector2(-_bar_width / 2.0 - 12, -21)
 		_hud.add_child(lv)
 	for i in items:
-		var dot := _bar_rect(UiKit.GOLD, Rect2(-BAR_WIDTH / 2.0 + i * 8, -22, 5, 5))
+		var dot := _bar_rect(UiKit.GOLD, Rect2(-_bar_width / 2.0 + i * 8, -22, 5, 5))
 		dot.tooltip_text = ""
 	_chips = Control.new()
 	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -136,7 +154,9 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 func _place_sprite() -> void:
 	var texture := _sprite.default_picture()
 	_sprite.factor = _sprite_scale(texture) * body_scale
-	_sprite.position = _place_body(_used_rect(texture), _sprite.factor)
+	var used := _used_rect(texture)
+	_sprite.mirror_axis = used.get_center().x
+	_sprite.position = _place_body(used, _sprite.factor)
 
 
 ## Turns toward a board cell; its own cell or (-1, -1) keeps the facing.
@@ -204,9 +224,10 @@ func _move_body(offset: Vector2, speed: float) -> void:
 func body_picture() -> Dictionary:
 	if _sprite != null:
 		var shown := _sprite.shown_texture()
-		var still := _sprite.picture().get_size() * _sprite.factor
-		var size_now := shown.get_size() * _sprite.factor
-		return {"texture": shown, "rect": Rect2(_sprite.position + (still - size_now) / 2.0, size_now)}
+		var at := _sprite.shown_rect()
+		if _sprite.is_mirrored():
+			shown = _sprite.mirrored_picture()
+		return {"texture": shown, "rect": Rect2(_sprite.position + at.position, at.size)}
 	var rect := _body as TextureRect
 	return {} if rect == null else {"texture": rect.texture, "rect": Rect2(rect.position, rect.size)}
 
@@ -218,7 +239,13 @@ func foot() -> Vector2:
 
 static func _sprite_scale(texture: Texture2D) -> float:
 	var longest := maxf(texture.get_width(), texture.get_height())
+	if _is_big(texture): # Times board_scale 1.5 this is exactly 2 screen pixels per art pixel.
+		return 2.0 / BIG_BOARD_SCALE
 	return 2.0 if longest <= SPRITE_MAX else SPRITE_MAX * 2.0 / longest
+
+
+static func _is_big(texture: Texture2D) -> bool:
+	return maxf(texture.get_width(), texture.get_height()) >= BIG_ART
 
 
 static func _used_rect(texture: Texture2D) -> Rect2:
@@ -273,8 +300,65 @@ static func _outlined(text: String, font_size: int, color: Color) -> Label:
 	return label
 
 
+## Towering art only takes the pointer on its own pixels, so units and cells around it stay
+## clickable; other units on their whole rectangle.
+func _has_point(point: Vector2) -> bool:
+	if not Rect2(Vector2.ZERO, size).has_point(point):
+		if not _big:
+			return false
+	if not _big:
+		return true
+	var still := _sprite.picture()
+	if not _images.has(still):
+		_images[still] = still.get_image()
+	var image: Image = _images[still]
+	var shown := _sprite.shown_rect()
+	# The still picture, moved with a mirrored one; animation cells are centered on it.
+	var corner := _sprite.position + shown.get_center() - still.get_size() * _sprite.factor / 2.0
+	var pixel := Vector2i(((point - corner) / _sprite.factor).floor())
+	if _sprite.is_mirrored():
+		pixel.x = image.get_width() - 1 - pixel.x
+	return Rect2i(Vector2i.ZERO, image.get_size()).has_point(pixel) and image.get_pixelv(pixel).a > 0.1
+
+
+## Whether a board-local point is on this unit.
+func covers(point: Vector2) -> bool:
+	return _has_point(point - position)
+
+
+## Towering art near the far edge stands a bit lower in its cell, so its head stays on screen.
+func stand_drop(feet_y: float) -> float:
+	return clampf(TOP_BAR + 2.0 - (feet_y - size.y), 0.0, MAX_STAND_DROP) if _big else 0.0
+
+
+## The bars sit above the head, lifted clear of neighbours, never under the top bar.
+func _place_hud() -> void:
+	var reach := 16.0 # Height of the bars above the token; status chips reach higher.
+	if not _statuses.is_empty():
+		reach = -CHIPS_BOTTOM + mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS) * (CHIP_SIZE.y + 1)
+	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift, 0.0) if _big else 0.0
+	_hud.position.y = _hud_drop - hud_lift
+
+
+func _process(_delta: float) -> void:
+	if _big and _hud != null:
+		_place_hud()
+
+
+## Height at which numbers pop up: over the head, on the chest of a towering unit.
+func _pop_top() -> float:
+	return size.y * 0.35 if _big else 0.0
+
+
+## HP lost in one blow; a heavy one makes the unit flinch.
+func take_hit(amount: int, max_hp: int, speed: float = 1.0) -> void:
+	if _sprite != null and amount >= max_hp * HEAVY_HIT:
+		_sprite.hurt(speed)
+
+
 func _draw() -> void:
-	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42) * body_scale)
+	var spread := body_scale * (1.5 if _big else 1.0)
+	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42) * spread)
 	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.18))
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))
 	if has_free_slot():
@@ -315,7 +399,7 @@ func set_origin(origin: CardInstance.Origin, badge: bool = true) -> void:
 		return
 	var mark := UiKit.origin_badge(origin)
 	mark.name = "Origin"
-	mark.position = Vector2(BAR_WIDTH / 2.0 + 3, -18)
+	mark.position = Vector2(_bar_width / 2.0 + 3, -18)
 	_hud.add_child(mark)
 
 
@@ -324,7 +408,7 @@ func set_mark(element: CardData.Element) -> void:
 	if _mark == null:
 		_mark = Panel.new()
 		_mark.size = Vector2(12, 12)
-		_mark.position = Vector2(BAR_WIDTH / 2.0 - 6, -29)
+		_mark.position = Vector2(_bar_width / 2.0 - 6, -29)
 		_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hud.add_child(_mark)
 	_mark.visible = element != CardData.Element.NEUTRAL
@@ -363,7 +447,7 @@ func play_hit() -> void:
 
 
 func set_hp(hp: int, max_hp: int) -> void:
-	_hp_bar.size.x = BAR_WIDTH * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0)
+	_hp_bar.size.x = _bar_width * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0)
 
 
 ## An enemy that fights for you for a while wears your health bar color; off puts it back.
@@ -382,7 +466,7 @@ func set_mana(mana: int, max_mana: int, is_curse: bool = false) -> void:
 	_mana_back.visible = max_mana > 0
 	_mana_bar.visible = max_mana > 0
 	_mana_bar.color = Color("c77dff") if is_curse else Color("5ab4ff")
-	_mana_bar.size.x = BAR_WIDTH * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
+	_mana_bar.size.x = _bar_width * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
 
 
 ## BattleUnit.statuses as colored chips; their names go in the tooltip.
@@ -431,8 +515,8 @@ func set_statuses(statuses: Dictionary) -> void:
 
 ## The area of the bars, marks and chips in board coordinates, before any lift.
 func hud_rect() -> Rect2:
-	var left := -BAR_WIDTH / 2.0 - 1
-	var right := BAR_WIDTH / 2.0 + 1
+	var left := -_bar_width / 2.0 - 1
+	var right := _bar_width / 2.0 + 1
 	var top := -15.0
 	for child: Control in _hud.get_children():
 		if child == _stem or child == _chips or not child.visible:
@@ -445,7 +529,7 @@ func hud_rect() -> Rect2:
 		top = CHIPS_BOTTOM - rows * (CHIP_SIZE.y + 1) + 1
 		left = minf(left, -30.0)
 		right = maxf(right, 30.0)
-	return Rect2(position + Vector2(size.x / 2.0 + left, top), Vector2(right - left, -3.0 - top))
+	return Rect2(position + Vector2(size.x / 2.0 + left, top + _hud_drop), Vector2(right - left, -3.0 - top))
 
 
 ## Bright ring at the feet while a spell is aimed at this unit.
@@ -459,11 +543,11 @@ func set_aimed(on: bool, color: Color = Color.WHITE) -> void:
 
 func pop_number(text: String, color: Color, font_size: int = 18) -> void:
 	var number := _outlined(text, font_size, color)
-	number.position = Vector2(size.x / 2.0 - 16, 4)
+	number.position = Vector2(size.x / 2.0 - 16, _pop_top() + 4.0)
 	number.z_index = 20
 	add_child(number)
 	var tween := create_tween()
-	tween.tween_property(number, "position:y", -34.0, 0.5)
+	tween.tween_property(number, "position:y", _pop_top() - 34.0, 0.5)
 	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.5)
 	tween.tween_callback(number.queue_free)
 
@@ -493,7 +577,7 @@ func pop_note(text: String, color: Color) -> void:
 	note.modulate.a = 0.0
 	add_child(note)
 	note.size = note.get_minimum_size()
-	note.position = Vector2(size.x / 2.0 - note.size.x / 2.0, -28.0 - note.size.y)
+	note.position = Vector2(size.x / 2.0 - note.size.x / 2.0, _pop_top() - 28.0 - note.size.y)
 	var wait := _notes * 0.8
 	_notes += 1
 	var tween := create_tween()
@@ -543,6 +627,7 @@ func drag_preview() -> Control:
 		(copy as TextureRect).expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		copy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		copy.size = _sprite.size
+		(copy as TextureRect).flip_h = _sprite.is_mirrored()
 	elif _body is TextureRect and _body.visible:
 		copy = (_body as TextureRect).duplicate() as TextureRect
 	else:

@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_we0ef"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_we1as"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="3_we2dm"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="4_we3hl"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="5_we4ud"]
+[ext_resource type="Texture2D" path="res://art/units/worldeater/south-west.png" id="6_art"]
+
+[sub_resource type="Resource" id="Resource_wehit"]
+script = ExtResource("2_we1as")
+status = 0
+stacks = 1
+per_level = 0
+target = 0
+
+[sub_resource type="Resource" id="Resource_wedmg"]
+script = ExtResource("3_we2dm")
+amount = 30
+hits = 1
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Resource_weburn"]
+script = ExtResource("2_we1as")
+status = 0
+stacks = 4
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Resource_weheal"]
+script = ExtResource("4_we3hl")
+amount = 60
+per_level = 0
+target = 3
+
+[resource]
+script = ExtResource("5_we4ud")
+id = &"worldeater"
+display_name = "Worldeater"
+element = 3
+art = ExtResource("6_art")
+board_scale = 1.5
+unit_class = 0
+preferred_zone = 0
+max_hp = 572
+attack = 16
+attack_interval = 2.2
+attack_range = 2
+move_interval = 0.8
+on_hit_effects = Array[ExtResource("1_we0ef")]([SubResource("Resource_wehit")])
+ability_name = "Swallow the Sun"
+ability_mana = 90
+ability_effects = Array[ExtResource("1_we0ef")]([SubResource("Resource_wedmg"), SubResource("Resource_weburn"), SubResource("Resource_weheal")])
+magic_power = 10
+magic_resist = 10
+armor = 35
+water_resist = -25

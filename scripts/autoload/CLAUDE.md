@@ -26,6 +26,8 @@
 - `finish_battle`: won elite/boss = +1 half heart for board heroes (`last_bond_gains`); talk and fights stop at Close, only the love scene (nobody `beloved()`) reaches Love.
 - `bond_card()`: built in code while the beloved is on the board, one instance per fight, never in the deck; `_bond_card` is in `RunSave.SKIP`.
 - Acts: `bosses_per_act` = [1, 2, 3], `act_names`; heal to full between acts. After act 3 the run is a win and goes Eternal (endless acts, `eternal_bosses` bosses each).
+- Final boss: `CardDB.FINAL_BOSSES` (encounters with `final_boss`, excluded from `encounters_for`) rotate per run; `final_boss_id` sits on the last node of act 3. `SaveManager.next_boss()` peeks, skipping bosses met this round; `menu_boss()` is for the menu.
+- The rotation only changes when `tracks_bosses()` (saved at `RunSave.game_path`), so headless runs leave it alone; balance runs force it with `BOSS=<id>` (`set_final_boss`).
 - Leaderboard (`scripts/leaderboard`): score = Eternal floors cleared, 2-week seasons from 2026-12-21 UTC, kept locally; online via Talo (`TaloLeaderboardBackend`, internal name `Leaderboard`, found at runtime through the `Talo` autoload). Entries carry `season`, `class`, `total_floor`. Top 10 per season get a special skin (to do).
 - Autosave (`RunSave`, `user://run.json`): `main.gd` checkpoints before map, battle, shop, rest, well and reward, so `resume()` restarts that screen with the same rolls. `end_run` clears it (only if `owns_save`).
 - Saved by reflection: every script variable of `RunState` and its objects (`RunSave.SKIP` lists the exceptions). Anything a screen rolls must come from `RunState.rng` or a seed. New value types need a case in `_encode`/`_decode`.

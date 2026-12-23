@@ -108,7 +108,11 @@ func _add_enemies(window: Control, middle: Vector2) -> void:
 			art = load(facing)
 		var used := art.get_image().get_used_rect()
 		var feet: Vector2 = middle + spots[i] * (1.0 if big else 0.8)
-		_picture(window, art, (feet - Vector2(used.get_center().x, used.end.y) * scale_by).snappedf(2.0), scale_by)
+		var times := scale_by
+		if maxf(art.get_width(), art.get_height()) >= UnitToken.BIG_ART:
+			times = 1.0 # Already fills the window.
+			feet.y = maxf(feet.y, minf(used.size.y + 4.0, window.size.y - 4.0))
+		_picture(window, art, (feet - Vector2(used.get_center().x, used.end.y) * times).snappedf(2.0), times)
 
 
 func _add_footer() -> void:
