@@ -14,7 +14,7 @@ https://claude.ai/artifact/C3yBzZb4zMP4XLxD7SP2YV
   fallen, because enemies mostly reach You when no hero is left. Love: a bond card, once per fight, while the hero is alive.
 - Merge: the kept hero gets the highest `bond`; the love of the other half comes along with `bond_unit`.
 - Fallen heroes keep their hearts, removed heroes are gone. Hearts reset each run. Chats never seen before come first (SaveManager).
-- 9 heroes have `data/bonds/<unit id>.tres`; the other 11 follow when they have art.
+- All 21 active heroes have `data/bonds/<unit id>.tres`.
 
 ## Contract
 - `BondData.of(unit)`, `BondData.by_id(id)`, `CardInstance.bond_skill() -> BondData` (null without love).
@@ -34,7 +34,7 @@ The Mage still places heroes in the current game, so the rules are the same for 
 work on skill cards: Trust = starts half loaded, Close = loads faster, half heart = that card was played in the elite or boss fight.
 
 ## Status
-Built and tested; pull request open. To do: the other 11 heroes once they have art, the detailed art (January 2027), skill cards for the Mage.
+First nine in main (PR 47); all 21 active heroes built and tested after that. To do: the detailed art (January 2027), skill cards for the Mage.
 Close catches a hit in only about 5% of fights, because enemies reach You only when no hero is left (they now walk to the Player figure first).
 
 ## Second batch (12 more heroes, 2026-12-23)

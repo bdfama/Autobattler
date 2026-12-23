@@ -59,3 +59,5 @@
   `TALK=70`): perfect order (`ORDER=1`) warrior 45%, mage 46%; half right (`ORDER=0.5`) 20 / 35%; everything played at once without
   looking (`ORDER=0.001`) 13 / 35%. Before the break rule all three were the same (48-50 / 60-70%). `PARTS=1` prints what built the Mult.
   Alone (24 runs): 8 / 16%, as good as unchanged by `solo_damage_factor` 0.25.
+- 2026-12-23, all 21 heroes talk, combo break in: love skills +0.03 (Sunrise Vow, Catch!, Climb On) to +0.08 (Spare Parts, Last Waltz), median +0.056;
+  the test plays no hand, so Catch! counts too low. 80 runs, TALK=0 -> 70: warrior 30 -> 40%, mage 51 -> 48% (about 5 points of noise each).
