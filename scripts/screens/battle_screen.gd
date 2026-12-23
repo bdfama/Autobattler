@@ -1099,6 +1099,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					token.cell = event["cell"]
 					_glide(token, 0.15 / speed if jump else _step_time(event["unit"]))
 			"fusion", "fusion_end", "fusion_step", "zone", "zone_end", "perk":
+				if event["type"] == "fusion_step" and event["step"] == "sprout":
+					_add_summons(event)
 				var line := _fusion.handle(event)
 				if line != "":
 					_write(line)
@@ -1161,6 +1163,9 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				if token != null:
 					_hurry_glide(token)
 					token.fade_out()
+					var fallen := _unit_by_id(event["unit"])
+					if fallen != null and fallen.summoned: # Its cell is free for the next one.
+						token.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				_refresh_hand()
 				_write("[color=#ff6b6b]%s is defeated[/color]" % _name_of(event["unit"]))
 			"spell":
@@ -1264,6 +1269,19 @@ static func is_bad_note(text: String) -> bool:
 	if text.contains("damage taken") or text.contains("miss chance") or text.contains("does not wear off"):
 		return not text.begins_with("-")
 	return text.begins_with("-")
+
+
+## Units that join during the fight (spirits) get their token; later events move and hurt it.
+func _add_summons(event: Dictionary) -> void:
+	for index in (event["targets"] as Array).size():
+		var unit := _unit_by_id(event["targets"][index])
+		if unit == null or _tokens.has(unit.id):
+			continue
+		var token := SpiritArt.token(unit)
+		_board.add_token(token, event["cells"][index]) # Where it appeared, it may have walked since.
+		_tokens[unit.id] = token
+		token.set_hp(unit.max_hp, unit.max_hp)
+		token.fade_in()
 
 
 ## A fallen hero stands up again on its (maybe new) cell.
@@ -1480,7 +1498,7 @@ func _effect_points(event: Dictionary) -> Array[Vector2]:
 		if not _tokens.has(unit.id):
 			continue
 		var is_ally := caster != null and unit.team == caster.team
-		var wanted: bool = (event["allies"] and is_ally and unit.is_alive()) \
+		var wanted: bool = (event["allies"] and is_ally and unit.is_alive() and not unit.summoned) \
 			or (not is_ally and ((event["aoe"] and unit.is_alive()) or unit.id == event["target"]))
 		if wanted:
 			points.append(_token_center(unit.id))

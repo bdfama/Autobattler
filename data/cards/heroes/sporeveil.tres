@@ -6,9 +6,8 @@
 [resource]
 script = ExtResource("1_card")
 id = &"sporeveil"
-display_name = "Sporeveil"
+display_name = "Spiritmask"
 kind = 0
 element = 2
 cost = 2
 unit = ExtResource("2_unit")
-shelved = true

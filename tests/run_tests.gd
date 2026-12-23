@@ -4376,7 +4376,7 @@ func _test_shelved_heroes() -> void:
 	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO
 	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved)
 	var active: Array = real.active_cards().filter(is_hero)
-	check(active.size() == 20 and off.size() == 20 and off.all(is_hero), "20 heroes active, 20 shelved")
+	check(active.size() == 21 and off.size() == 19 and off.all(is_hero), "21 heroes active, 19 shelved")
 	for hero_class: HeroClassData in real.hero_classes.values():
 		check(active.any(func(c: CardData) -> bool: return c.unit.hero_class == hero_class), "an active %s" % hero_class.id)
 	for element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:

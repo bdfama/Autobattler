@@ -1,8 +1,8 @@
 class_name FusionFxNature
 extends FusionFxSet
-## Tide of Life, Thousand Eyes, Orchid's Kiss and Prism Split.
+## Tide of Life, Thousand Eyes, Orchid's Kiss, Prism Split and Spirit Kin.
 
-const IDS: Array[String] = ["tidebloom", "nightivy", "gloomorchid", "lumenleaf"]
+const IDS: Array[String] = ["tidebloom", "nightivy", "gloomorchid", "lumenleaf", "sporeveil"]
 const ARROW_GAP := 0.11
 
 ## Heroes whose next skill Prism Split doubles: id -> the hero that split it.
@@ -18,6 +18,8 @@ func cast(fx: FusionFx, effect: Dictionary) -> void:
 	var color := fx._tint(effect["unit"], effect["id"])
 	var other := fx._tint(effect["unit"], effect["id"], 1)
 	match effect["id"]:
+		"sporeveil":
+			_spirit_wave(fx, from, effect["targets"])
 		"nightivy": # Eyes open in the dark around the archer.
 			fx._shoot(0.9, func(t: float) -> void:
 				var open := sin(PI * t)
@@ -45,6 +47,16 @@ func step(fx: FusionFx, event: Dictionary) -> void:
 	var targets: Array = event["targets"]
 	var cells: Array = event["cells"]
 	match event["id"]:
+		"sporeveil":
+			if event["step"] != "sprout":
+				return
+			for cell: Vector2i in cells:
+				var foot := fx._cell(cell)
+				fx._shoot(0.7, func(t: float) -> void:
+					fx._ring(foot, 10.0 + 40.0 * t, Color(SpiritArt.GLOW, 1.0 - t), 4.0)
+					for i in 5:
+						var at := foot + Vector2(sin(i * 2.4 + t * 8.0) * 22.0 * (1.0 - t), -70.0 * t - i * 5.0)
+						fx._orb(at, 4.0 * (1.0 - t), SpiritArt.GLOW))
 		"tidebloom":
 			if event["step"] not in ["revive", "wave"]:
 				return
@@ -155,6 +167,39 @@ func busy() -> bool:
 
 func clear(_fx: FusionFx) -> void:
 	_split.clear()
+
+
+## Turquoise spirit wisps sweep over the whole field to the far side, one through every enemy.
+func _spirit_wave(fx: FusionFx, from: Vector2, targets: Array) -> void:
+	fx._shoot(1.1, func(t: float) -> void:
+		var row := lerpf(BattleSim.BOARD_HEIGHT - 0.5, -1.0, t)
+		var fade := clampf(sin(PI * t) * 1.6, 0.0, 1.0)
+		var points := PackedVector2Array()
+		for i in BattleSim.BOARD_WIDTH * 4 + 1:
+			var x := i / 4.0 - 0.5
+			var at := fx._cell(Vector2i.ZERO) + Vector2((x - row) * fx.HALF.x, (x + row) * fx.HALF.y)
+			points.append(at + Vector2(0, sin(i * 0.8 + t * 16.0) * 8.0 - 16.0))
+		fx.draw_polyline(points, Color(SpiritArt.GLOW, 0.35 * fade), 22.0)
+		fx.draw_polyline(points, Color(SpiritArt.GLOW.lightened(0.6), 0.9 * fade), 4.0)
+		for i in range(2, points.size(), 4):
+			_wisp(fx, points[i] + Vector2(0, sin(i + t * 12.0) * 10.0 - 14.0), Vector2(0, -1), fade))
+	for id: String in targets:
+		var to := fx._center(id)
+		fx._shoot(0.7, func(t: float) -> void:
+			var fly := minf(t / 0.65, 1.0)
+			var at := from.lerp(to, fly) + Vector2(0, -60.0 * sin(PI * fly))
+			if t < 0.65:
+				_wisp(fx, at, (to - from).normalized(), 1.0)
+			else:
+				var burst := (t - 0.65) / 0.35
+				fx._ring(to, 12.0 + 40.0 * burst, Color(SpiritArt.GLOW, 1.0 - burst), 5.0))
+
+
+## A spirit flame flying `way`, its tail behind it.
+func _wisp(fx: FusionFx, at: Vector2, way: Vector2, alpha: float) -> void:
+	for i in range(3, 0, -1):
+		fx._orb(at - way * (i * 9.0), 6.0 - i, Color(SpiritArt.GLOW, alpha * (1.0 - i * 0.22)))
+	fx._orb(at, 6.5, Color(SpiritArt.GLOW, alpha))
 
 
 ## A wave rolling over your half of the field, from the back to the front.

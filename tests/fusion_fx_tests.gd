@@ -6,7 +6,7 @@ extends RefCounted
 const STEPS := {
 	"tidebloom": ["revive", "wave"], "nightivy": ["arrow"], "gloomorchid": ["bloom"], "lumenleaf": ["split"],
 	"cryo_frame": ["thaw"], "stormpiercer": ["pull"], "bloom_engine": ["overheal"], "titan_relay": ["launch", "land"],
-	"hellcoil": ["refuel", "cooldown"], "gravemind_unit": ["takeover", "release", "stun"], "voltstrider": ["blink", "home"],
+	"sporeveil": ["sprout"], "hellcoil": ["refuel", "cooldown"], "gravemind_unit": ["takeover", "release", "stun"], "voltstrider": ["blink", "home"],
 }
 
 var t ## The test run: check() and root.
@@ -20,6 +20,7 @@ func run() -> void:
 	_test_steps()
 	_test_tokens()
 	await _test_revived_token()
+	await _test_spirit_token()
 
 
 func _stage() -> Array:
@@ -141,4 +142,47 @@ func _test_revived_token() -> void:
 			"cells": [unit.cell]}] as Array[Dictionary])
 	await t.create_timer(0.5).timeout
 	t.check(token.visible and token.modulate.a > 0.9, "and its token comes back")
+	screen.free()
+
+
+## Spirit Kin: a returned enemy gets a token of its own; events around it never break.
+func _test_spirit_token() -> void:
+	var run = t._fresh_run()
+	run.start_run(t.lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].type == MapNode.Type.FIGHT:
+			run.current_node = id
+			break
+	var hero := CardInstance.new(t.card("sporeveil"), 1)
+	run.deck.append(hero)
+	run.board.clear()
+	run.board[Vector2i(3, 7)] = hero
+	var screen = load("res://scenes/screens/battle.tscn").instantiate()
+	t.root.add_child(screen)
+	screen._start_fight()
+	screen.set_process(false)
+	var sim: BattleSim = screen.sim
+	sim.take_events()
+	sim.fusion_rules = FusionRules.new() # Only there with a merged hero.
+	var spirit: BattleUnit = sim.fusion_rules.summon(sim, "Spirit", CardData.Element.NATURE, Vector2(3, 5), 30, 5)
+	var id := spirit.id
+	var early: Array[Dictionary] = [{"type": "move", "unit": id, "cell": spirit.cell}, {"type": "attack", "unit": id, "target": id},
+		{"type": "damage", "source": id, "target": id, "amount": 1, "hp": 29}, {"type": "died", "unit": id}]
+	screen._apply_events(early)
+	t.check(not screen._tokens.has(id), "events before its token do nothing")
+	var sprout := {"type": "fusion_step", "unit": sim.units[0].id, "id": "sporeveil", "step": "sprout",
+		"targets": [id], "cells": [spirit.cell]}
+	screen._apply_events([sprout, sprout] as Array[Dictionary])
+	var token = screen._tokens.get(id)
+	t.check(token != null and token.cell == spirit.cell and token.get_parent() == screen._board, "a spirit gets a token")
+	t.check(screen._board._tokens().filter(func(other) -> bool: return other.unit_id == id).size() == 1, "only one")
+	sim.place_unit(spirit, spirit.cell + Vector2i(0, -1))
+	sim.lose_hp(spirit, 15, "Burn")
+	screen._apply_events(sim.take_events())
+	t.check(token.cell == spirit.cell and is_equal_approx(token._hp_bar.size.x, token.BAR_WIDTH * 0.5), "it walks and is hurt")
+	sim.lose_hp(spirit, 999, "Burn")
+	screen._apply_events(sim.take_events())
+	await t.create_timer(0.5).timeout
+	t.check(token.modulate.a < 0.1, "and disappears when it dies")
+	screen._apply_events(early)
 	screen.free()
