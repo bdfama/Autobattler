@@ -21,13 +21,18 @@
 [ext_resource type="Texture2D" path="res://art/units/player_warrior/east.png" id="20_figure"]
 [ext_resource type="Resource" path="res://data/player_skills/commanders_strike.tres" id="ps_commanders_strike"]
 [ext_resource type="Resource" path="res://data/player_skills/rally.tres" id="ps_rally"]
+[ext_resource type="Resource" path="res://data/player_skills/last_order.tres" id="ps_last_order"]
+[ext_resource type="Resource" path="res://data/player_skills/iron_thorns.tres" id="ps_iron_thorns"]
+[ext_resource type="Resource" path="res://data/player_skills/shield_wall.tres" id="ps_shield_wall"]
+[ext_resource type="Texture2D" path="res://art/ui/player_setup/big_warrior.png" id="setup_big"]
+[ext_resource type="Texture2D" path="res://art/ui/player_setup/bg_warrior.png" id="setup_bg"]
 
 [sub_resource type="Resource" id="Resource_0ciy3"]
 script = ExtResource("2_a5s2i")
 unit_class = 0
 all_classes = true
-hp_percent = 15
-attack_percent = 10
+hp_percent = 5
+attack_percent = 0
 
 [sub_resource type="Resource" id="Resource_6q5rc"]
 script = ExtResource("3_rujjv")
@@ -39,7 +44,7 @@ effects = Array[ExtResource("1_bkjqd")]([SubResource("Resource_0ciy3")])
 script = ExtResource("4_jwgmo")
 id = &"warrior"
 display_name = "Warrior"
-description = "Leads a strong team of heroes into battle and trains them with skills. Few spells, but tough heroes."
+description = "Leads a strong team of heroes into battle and trains them with skills."
 element = 3
 figure = ExtResource("20_figure")
 card_look = &"gold"
@@ -47,3 +52,6 @@ max_hp = 700
 starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("6_8ov8c"), ExtResource("7_fwuxe"), ExtResource("8_48voe"), ExtResource("9_8i4hq"), ExtResource("10_erjtx"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("13_3718b"), ExtResource("14_eprxc"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("17_v338d"), ExtResource("17_v338d"), ExtResource("17_v338d"), ExtResource("18_t6m4f"), ExtResource("18_t6m4f")])
 passive = SubResource("Resource_6q5rc")
 skills = Array[ExtResource("5_2ir2t")]([ExtResource("ps_commanders_strike"), ExtResource("ps_rally")])
+big_art = ExtResource("setup_big")
+setup_background = ExtResource("setup_bg")
+skill_pool = Array[ExtResource("5_2ir2t")]([ExtResource("ps_commanders_strike"), ExtResource("ps_last_order"), ExtResource("ps_rally"), ExtResource("ps_iron_thorns"), ExtResource("ps_shield_wall")])

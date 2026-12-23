@@ -1,48 +1,55 @@
 class_name TeamMult
 extends RefCounted
 ## The Mult of a fight: all damage of the player's side to enemies is multiplied by it.
-## It starts at x1, the order you play cards in builds it (the combo), and charms apply left to
-## right after that base row. A Chain card of a wrong element breaks the combo: all Mult won
-## during the fight is gone, from the order and from charms that count (LOST_RULES). The rest of
-## the charms stays, and KEEP charms soften or stop the break. A Bridge keeps the combo and opens
-## it to any element; a Detonate hits with double the Mult and ends the combo. Pure logic without rng; BattleSim feeds it what happens.
+## One running value that starts at x1. The order you play cards in adds to it (the combo) and
+## charms add to it or multiply it (CharmRules). A Chain card of a wrong element breaks the
+## combo and the value goes back to 1, unless a guard of a charm softens or stops that. A Bridge
+## keeps the combo and opens it to any element; a Detonate hits with double the Mult and ends
+## the combo. Charms also open windows here, for what the next cards do. Pure logic without rng.
 
-## Rules that count during the fight; all others are fixed when the fight starts.
-const LIVE_RULES: Array[StringName] = [&"reaction", &"crit", &"kill", &"card", &"cards", &"same", &"opposite", &"dusk", &"big_card", &"skill", &"time"]
-## Charm rules whose count goes back to 0 when the combo breaks.
-const LOST_RULES: Array[StringName] = [&"reaction", &"crit", &"kill", &"card", &"same", &"opposite", &"dusk", &"big_card", &"skill"]
-## Base rows in front of the charm seats.
-const BASE_ROWS := 1
 ## Pairs of opposite elements, in either order; a new pair is one line.
 const OPPOSITES: Array[Array] = [
 	[CardData.Element.FIRE, CardData.Element.WATER],
 	[CardData.Element.EARTH, CardData.Element.LIGHTNING],
 	[CardData.Element.DARK, CardData.Element.LIGHT],
 ]
-## Elements the `dusk` charm rule counts.
-const DUSK: Array[int] = [CardData.Element.DARK, CardData.Element.LIGHT]
+## Id of the `mult` event of a broken combo.
+const BREAK := &"break"
+## Id of the `mult` event after a Detonate.
+const DETONATE := &"detonate"
+## Id of the `mult` event and row of Mult a boss took.
+const EATEN := &"devour"
 
 ## Highest value of this fight.
 var best: float = 1.0
 ## Element of the last card played that had one; NEUTRAL = none yet.
 var last_element: int = CardData.Element.NEUTRAL
-## Id of the `mult` event of a broken combo.
-const BREAK := &"break"
-## Id of the `mult` event after a Detonate.
-const DETONATE := &"detonate"
-
 ## A Bridge was played: the next Chain card may have any element.
 var bridged: bool = false
-
 ## Cards in the combo: those in a row that fitted, with the one that started it.
 var streak: int = 0
+## Number of the running combo: goes up with every break and Detonate.
+var combo: int = 0
+## Open windows {kind, index (charm seat), id, ticks, amount, elements, need}.
+var windows: Array[Dictionary] = []
+## Guards against a wrong element {kind, index, id, amount}, at most one per seat.
+var guards: Array[Dictionary] = []
+
+## A boss rule (BossRules): Chain cards past this many in one combo add nothing; 0 = no limit.
+var chain_limit: int = 0
+## A boss rule: the share of the won Mult that a break leaves at least.
+var break_keeps: float = 0.0
+## Whether the last card counted broke the combo.
+var broke: bool = false
 
 var _value: float = 1.0
 var _same: float
 var _bridge: float
 var _opposite: float
 var _detonate_factor: float
-var _detonating: bool = false
+## Factor of the Detonate that is resolving, 0 = none.
+var _detonating: float = 0.0
+## What built the value since the last break or Detonate: {id, op, amount, count}.
 var _rows: Array[Dictionary] = []
 ## Called as emit("mult", data).
 var _emit: Callable
@@ -52,30 +59,8 @@ func _init(rules: GameRules, emit: Callable) -> void:
 	_emit = emit
 	_same = rules.mult_same
 	_bridge = rules.mult_bridge
-	_detonate_factor = rules.detonate_factor
 	_opposite = rules.mult_opposite
-	# Its amount is what the combo gave so far.
-	_rows = [_row(&"cards", CharmData.Op.ADD, &"order", 0.0, 0, 0)]
-
-
-## Seats the charms, left to right. `facts` describes the board at the start of the fight:
-## heroes, elements (distinct), neutral, front, merged, gold, bosses.
-func setup(charms: Array[CharmData], facts: Dictionary) -> void:
-	_rows.resize(BASE_ROWS)
-	for i in charms.size():
-		# A mirror takes over the first charm to its right that is not a mirror.
-		var from := i
-		while from < charms.size() and charms[from] != null and charms[from].op == CharmData.Op.COPY:
-			from += 1
-		var seat := charms[i]
-		var copied: CharmData = charms[from] if from < charms.size() else null
-		var id: StringName = seat.id if seat != null else &""
-		if copied == null:
-			_rows.append(_row(id, CharmData.Op.COPY, &"", 0.0, 0, i))
-		else:
-			_rows.append(_row(id, copied.op, copied.rule, copied.amount, _start_count(copied, facts), i, copied.need, copied.elements))
-	_value = _compute()
-	best = _value
+	_detonate_factor = rules.detonate_factor
 
 
 func value() -> float:
@@ -84,46 +69,80 @@ func value() -> float:
 
 ## What a hit is multiplied by right now: the value, and more while a Detonate resolves.
 func hit_value() -> float:
-	return _value * (_detonate_factor if _detonating else 1.0)
+	return _value * (_detonating if _detonating > 0.0 else 1.0)
 
 
-## Whether the charm in seat `index` will count: its condition is met.
-func active(index: int) -> bool:
-	if index < 0 or index + BASE_ROWS >= _rows.size():
-		return false
-	var row := _rows[index + BASE_ROWS]
-	if row["op"] == CharmData.Op.TIMES:
-		return _met(row, row["count"])
-	if row["op"] == CharmData.Op.KEEP:
-		return row["count"] > 0
-	return row["rule"] in LIVE_RULES or row["count"] > 0
-
-
-## Breakdown in the order it is applied.
+## What built the value, in order: {"id", "op": &"add" / &"times", "amount", "count"}.
+## Equal ids in a row are one entry: `amount` is their sum (add) or product (times).
 func rows() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
+	return _rows.duplicate(true)
+
+
+func add(amount: float, id: StringName, index: int = -1) -> void:
+	_record(id, &"add", amount)
+	_set_value(_value + amount, id, index)
+
+
+func multiply(factor: float, id: StringName, index: int = -1) -> void:
+	_record(id, &"times", factor)
+	_set_value(_value * factor, id, index)
+
+
+## Mult the order of the cards gave in this combo and that is still there; not what charms gave.
+func order_gain() -> float:
+	var sum := 0.0
 	for row in _rows:
-		result.append({"id": row["id"], "op": row["op"], "amount": row["amount"], "count": row["count"]})
-	return result
+		if row["id"] == &"cards" or row["id"] == EATEN:
+			sum += row["amount"]
+	return clampf(sum, 0.0, _value - 1.0)
 
 
-## Something that counts happened once. Every row it raises reports its own gain.
-func count(rule: StringName, cost: int = 0) -> void:
-	for row in _rows:
-		if row["rule"] == rule and _fits(row, cost):
-			row["count"] += 1
-			_update(row)
+## A boss takes `amount` of order_gain(); the combo itself goes on. Its row in the breakdown is EATEN.
+func eat(amount: float) -> void:
+	if amount > 0.0:
+		_record(EATEN, &"add", -amount)
+		_set_value(maxf(_value - amount, 1.0), EATEN, -1)
 
 
-func on_tick(tick: int) -> void:
-	for row in _rows:
-		if row["rule"] != &"time":
-			continue
-		var passed := tick / (maxi(row["need"], 1) * BattleSim.TICKS_PER_SECOND)
-		if passed != row["count"]:
-			row["count"] = passed
-			_update(row)
+## The chain continues from `element`; the Mult and the streak stay.
+func jump(element: int) -> void:
+	last_element = element
+	bridged = false
 
+
+# ---------------------------------------------------------------- windows and guards
+
+## Opens the window of a charm seat, or starts it again. `ticks` it stays open.
+func open_window(kind: StringName, index: int, id: StringName, ticks: int, amount: float = 0.0,
+		elements: Array[int] = [], need: int = 0) -> void:
+	windows = windows.filter(func(w: Dictionary) -> bool: return w["index"] != index)
+	windows.append({"kind": kind, "index": index, "id": id, "ticks": ticks, "amount": amount, "elements": elements, "need": need})
+
+
+## Sets the guard of a charm seat: &"soften" or &"forgive".
+func set_guard(kind: StringName, index: int, id: StringName, amount: float = 0.0) -> void:
+	guards = guards.filter(func(g: Dictionary) -> bool: return g["index"] != index)
+	guards.append({"kind": kind, "index": index, "id": id, "amount": amount})
+
+
+func tick_windows() -> void:
+	for window in windows:
+		window["ticks"] -= 1
+	windows = windows.filter(func(w: Dictionary) -> bool: return w["ticks"] > 0)
+
+
+## Factor the next Detonate hits with.
+func detonate_factor() -> float:
+	var open := windows.filter(func(w: Dictionary) -> bool: return w["kind"] == &"detonate")
+	if open.is_empty():
+		return _detonate_factor
+	var factor := 0.0
+	for window: Dictionary in open:
+		factor = maxf(factor, window["amount"])
+	return factor
+
+
+# ---------------------------------------------------------------- cards
 
 ## Whether a Chain card of `element` continues the order. Neutral cards are outside it.
 func fits(element: int) -> bool:
@@ -139,19 +158,19 @@ static func opposites(a: int, b: int) -> bool:
 
 ## Whether a charm lets these two elements chain.
 func _linked(a: int, b: int) -> bool:
-	for row in _rows:
-		if row["rule"] == &"link" and a in row["elements"] and b in row["elements"]:
+	for window in windows:
+		if window["kind"] == &"link" and a in window["elements"] and b in window["elements"]:
 			return true
 	return false
 
 
-## Whether a card would break the order (a charm can still save the combo). Only Chain cards can.
+## Whether a card would break the order (a guard can still save the combo). Only Chain cards can.
 func breaks(element: int, type: int = CardData.ComboType.CHAIN) -> bool:
 	return type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL and not fits(element)
 
 
 ## Which pair of elements this card links, or {}: {"kind": &"bridge" / &"break", "from", "to"}.
-## A Bridge links two elements that are neither the same nor opposites; a break that no charm
+## A Bridge links two elements that are neither the same nor opposites; a break that no guard
 ## stops sets off the skill of the two.
 func link_of(element: int, type: int = CardData.ComboType.CHAIN) -> Dictionary:
 	if type != CardData.ComboType.CHAIN or element == CardData.Element.NEUTRAL or last_element == CardData.Element.NEUTRAL \
@@ -164,76 +183,93 @@ func link_of(element: int, type: int = CardData.ComboType.CHAIN) -> Dictionary:
 	return {}
 
 
-## You played a card: first the order, then every charm it counts for. A Detonate needs
+## You played a card: first the order, then what the open windows add. A Detonate needs
 ## end_detonate() once its damage is done.
 func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -> void:
-	var raised := _card_rules(element, type)
+	var plan := _plan(element, cost, type)
+	broke = plan["broken"] and plan["saver"].is_empty()
 	if type != CardData.ComboType.CHAIN:
-		_detonating = type == CardData.ComboType.DETONATE
+		_detonating = detonate_factor() if type == CardData.ComboType.DETONATE else 0.0
+		_use(plan["used"])
 		if type == CardData.ComboType.BRIDGE and last_element != CardData.Element.NEUTRAL and not bridged:
 			bridged = true
 			_emit.call("mult", {"value": _value, "gain": 0.0, "id": &"bridge", "index": -1})
-		for rule: StringName in raised:
-			count(rule, cost)
-		return
-	var gain := _order_gain(element)
-	var broken := breaks(element)
-	var share := _kept_share(element)
-	var saver := _saver() if broken and _compute({}, 0, 0.0) < _value else {}
-	if broken:
-		streak = streak + 1 if not saver.is_empty() else 1
-	elif element != CardData.Element.NEUTRAL:
-		streak += 1
-	if element != CardData.Element.NEUTRAL:
-		last_element = element
-		bridged = false
-	if not saver.is_empty():
-		saver["count"] -= 1
-		_emit.call("mult", {"value": _value, "gain": 0.0, "id": saver["id"], "index": saver["index"]})
-	elif broken:
-		for row in _rows:
-			_cut(row, share)
-		_update(_rows[0], BREAK)
-	elif gain > 0.0:
-		var row := _rows[0]
-		row["amount"] = snappedf(row["amount"] + gain, 0.0001)
-		row["count"] = 1
-		_update(row)
-	for rule: StringName in raised:
-		count(rule, cost)
+	else:
+		var broken: bool = plan["broken"]
+		var saver: Dictionary = plan["saver"]
+		if broken:
+			streak = streak + 1 if not saver.is_empty() else 1
+		elif element != CardData.Element.NEUTRAL:
+			streak += 1
+		if element != CardData.Element.NEUTRAL:
+			last_element = element
+			bridged = false
+		_use(plan["used"])
+		if not saver.is_empty():
+			guards.erase(saver)
+			_emit.call("mult", {"value": _value, "gain": 0.0, "id": saver["id"], "index": saver["index"]})
+		elif broken:
+			_break(plan["base"])
+		elif plan["gain"] > 0.0:
+			add(plan["gain"], &"cards")
+	for extra: Dictionary in plan["extra"]:
+		add(extra["amount"], extra["id"], extra["index"])
 
 
-## The Detonate did its damage: the combo and all Mult won in the fight are gone.
+## The Detonate did its damage: the combo and the Mult are gone.
 func end_detonate() -> void:
-	if not _detonating:
+	if _detonating <= 0.0:
 		return
-	_detonating = false
+	_detonating = 0.0
 	last_element = CardData.Element.NEUTRAL
 	bridged = false
 	streak = 0
-	for row in _rows:
-		_cut(row, 0.0)
-	var before := _value
-	_value = _compute()
-	_emit.call("mult", {"value": _value, "gain": _value - before, "id": DETONATE, "index": -1})
+	combo += 1
+	_rows.clear()
+	var gain := 1.0 - _value
+	_value = 1.0
+	_emit.call("mult", {"value": _value, "gain": gain, "id": DETONATE, "index": -1})
 
 
-## The value after end_detonate(), if a Detonate were played now.
-func after_detonate() -> float:
-	return _compute({}, 0, 0.0)
+## The value this card hits with; changes nothing. For a Detonate that is before the combo
+## ends, without its factor.
+func preview(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -> float:
+	var plan := _plan(element, cost, type)
+	var result: float = plan["base"] + plan["gain"]
+	for extra: Dictionary in plan["extra"]:
+		result += extra["amount"]
+	return snappedf(result, 0.0001)
 
 
-## The value this card hits with after setting off `reactions`; changes nothing. For a Detonate
-## that is before the combo ends, without the double.
-## `skill_cast`: it is the skill card of a hero, which also counts for `skill`.
-func preview(element: int, cost: int, reactions: int, skill_cast: bool = false, type: int = CardData.ComboType.CHAIN) -> float:
-	var extra := _card_rules(element, type)
-	extra[&"reaction"] = reactions
-	extra[&"skill"] = int(skill_cast)
-	if type != CardData.ComboType.CHAIN:
-		return _compute(extra, cost)
-	extra[&"order"] = _order_gain(element)
-	return _compute(extra, cost, _kept_share(element))
+## What a card does, without doing it: {"broken", "saver" (guard), "base" (value after a
+## break, else now), "gain" (of the order), "extra" (rows of big_card windows), "used" (windows)}.
+func _plan(element: int, cost: int, type: int) -> Dictionary:
+	var plan := {"broken": breaks(element, type), "saver": {}, "base": _value, "gain": 0.0, "extra": [], "used": []}
+	if plan["broken"]:
+		plan["saver"] = _saver()
+		if plan["saver"].is_empty():
+			plan["base"] = snappedf(1.0 + (_value - 1.0) * _kept_share(), 0.0001)
+	elif type == CardData.ComboType.CHAIN and (chain_limit <= 0 or streak < chain_limit):
+		var gain := _order_gain(element)
+		for window in windows:
+			var same: bool = window["kind"] == &"same" and element == last_element
+			var opposite: bool = window["kind"] == &"opposite" and opposites(last_element, element)
+			if element != CardData.Element.NEUTRAL and (same or opposite):
+				gain *= window["amount"]
+				plan["used"].append(window)
+		plan["gain"] = snappedf(gain, 0.0001)
+	for window in windows:
+		if window["kind"] == &"big_card" and cost >= window["need"]:
+			plan["extra"].append({"amount": window["amount"], "id": window["id"], "index": window["index"]})
+			plan["used"].append(window)
+		elif window["kind"] == &"detonate" and type == CardData.ComboType.DETONATE:
+			plan["used"].append(window)
+	return plan
+
+
+func _use(used: Array) -> void:
+	for window: Dictionary in used:
+		windows.erase(window)
 
 
 ## What the order gives for this card.
@@ -245,117 +281,52 @@ func _order_gain(element: int) -> float:
 	return 0.0
 
 
-## The share of the won Mult that is left after a card of `element`: 1 unless it breaks the combo.
-func _kept_share(element: int) -> float:
-	if not breaks(element) or not _saver().is_empty():
-		return 1.0
+## The share of the won Mult that the soften guards keep on a break.
+func _kept_share() -> float:
 	var lost := 1.0
-	for row in _rows:
-		if row["op"] == CharmData.Op.KEEP and row["rule"] == &"soften":
-			lost *= 1.0 - row["amount"]
-	return 1.0 - lost
+	for guard in guards:
+		if guard["kind"] == &"soften":
+			lost *= 1.0 - guard["amount"]
+	return maxf(1.0 - lost, break_keeps)
 
 
-## Leaves `share` of what a row won during the fight.
-func _cut(row: Dictionary, share: float) -> void:
-	if not row["seat"]:
-		row["amount"] = snappedf(row["amount"] * share, 0.0001)
-	elif row["rule"] in LOST_RULES:
-		row["count"] = int(row["count"] * share)
-
-
-## The first charm that still stops a break; empty when none does.
+## The guard that stops a break; empty when none does or there is nothing to lose.
 func _saver() -> Dictionary:
-	for row in _rows:
-		if row["op"] == CharmData.Op.KEEP and row["rule"] == &"forgive" and row["count"] > 0:
-			return row
+	if _value > 1.0:
+		for guard in guards:
+			if guard["kind"] == &"forgive":
+				return guard
 	return {}
 
 
-## The rules a card counts for. `same` and `opposite` look at the element before it.
-func _card_rules(element: int, type: int) -> Dictionary:
-	var result := {&"card": 1, &"cards": 1, &"big_card": 1}
-	if element == CardData.Element.NEUTRAL or type != CardData.ComboType.CHAIN:
-		return result
-	if element == last_element:
-		result[&"same"] = 1
-	elif opposites(last_element, element):
-		result[&"opposite"] = 1
-	if element in DUSK:
-		result[&"dusk"] = 1
-	return result
+## The combo breaks and `left` of the value stays.
+func _break(left: float) -> void:
+	combo += 1
+	_rows.clear()
+	if left > 1.0:
+		for guard in guards:
+			if guard["kind"] == &"soften":
+				_record(guard["id"], &"add", left - 1.0)
+				break
+		if _rows.is_empty():
+			_record(&"dizzying_dust", &"add", left - 1.0)
+	_set_value(left, BREAK, -1)
 
 
-func _start_count(charm: CharmData, facts: Dictionary) -> int:
-	var heroes: int = facts["heroes"]
-	match charm.rule:
-		&"forgive":
-			return charm.need
-		&"soften", &"link":
-			return 1
-		&"heroes":
-			return heroes
-		&"elements":
-			return facts["elements"]
-		&"gold":
-			return int(facts["gold"]) / maxi(charm.need, 1)
-		&"bosses":
-			return facts["bosses"]
-		&"mono":
-			return int(heroes >= charm.need and facts["elements"] == 1 and facts["neutral"] == 0)
-		&"few_heroes":
-			return int(heroes <= charm.need)
-		&"front":
-			return int(facts["front"] >= charm.need)
-		&"merged":
-			return int(facts["merged"] >= charm.need)
-		&"unmerged":
-			return int(heroes >= charm.need and facts["merged"] == 0)
-	return 0
-
-
-## A `big_card` row only takes cards that cost at least `need`.
-func _fits(row: Dictionary, cost: int) -> bool:
-	return row["rule"] != &"big_card" or cost >= row["need"]
-
-
-## Whether a TIMES row counts: `cards` waits for its number of cards, the others are 0 or 1.
-func _met(row: Dictionary, times: int) -> bool:
-	return times >= (row["need"] if row["rule"] == &"cards" else 1)
-
-
-## `share`: how much of the won Mult is left, for a card that breaks the combo.
-func _compute(extra: Dictionary = {}, cost: int = 0, share: float = 1.0) -> float:
-	var total := 1.0
-	for each in _rows:
-		var row := each
-		if share < 1.0:
-			row = each.duplicate()
-			_cut(row, share)
-		if not row["seat"]:
-			total += row["amount"] * row["count"] + float(extra.get(row["rule"], 0.0))
-			continue
-		var times: int = row["count"]
-		if _fits(row, cost):
-			times += int(extra.get(row["rule"], 0))
-		if row["op"] == CharmData.Op.ADD:
-			total += row["amount"] * times
-		elif row["op"] == CharmData.Op.TIMES and _met(row, times):
-			total *= row["amount"]
-	return snappedf(total, 0.0001)
-
-
-func _update(row: Dictionary, id: StringName = row["id"]) -> void:
-	var next := _compute()
+func _set_value(next: float, id: StringName, index: int) -> void:
+	next = snappedf(next, 0.0001)
 	if next == _value:
 		return
 	var gain := next - _value
 	_value = next
 	best = maxf(best, next)
-	_emit.call("mult", {"value": next, "gain": gain, "id": id, "index": row["index"] if row["seat"] else -1})
+	_emit.call("mult", {"value": next, "gain": gain, "id": id, "index": index})
 
 
-func _row(id: StringName, op: CharmData.Op, rule: StringName, amount: float, times: int, index: int, need: int = 0,
-		elements: Array[int] = []) -> Dictionary:
-	return {"id": id, "op": op, "rule": rule, "amount": amount, "count": times, "index": index, "need": need, "elements": elements,
-		"seat": _rows.size() >= BASE_ROWS}
+func _record(id: StringName, op: StringName, amount: float) -> void:
+	if not _rows.is_empty() and _rows.back()["id"] == id and _rows.back()["op"] == op:
+		var last: Dictionary = _rows.back()
+		last["amount"] = snappedf(last["amount"] * amount if op == &"times" else last["amount"] + amount, 0.0001)
+		last["count"] += 1
+		return
+	_rows.append({"id": id, "op": op, "amount": amount, "count": 1})

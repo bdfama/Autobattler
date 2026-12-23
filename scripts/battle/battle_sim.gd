@@ -62,6 +62,8 @@ const NOWHERE := Vector2i(-1, -1)
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
 var commander: BattleUnit ## The player. Not on the board.
+## Heroes that only give their skill cards (use_companions). Not in `units`.
+var companions: Array[BattleUnit] = []
 ## Curse cards enemies added to your deck this fight.
 var added_curses: Array[CardData] = []
 var relics: Array[RelicData] = []
@@ -76,6 +78,8 @@ static var bridges: Array[SkillComboData] = []
 static var relic_pool: Array[RelicData] = []
 ## Multiplies the damage of your side; use_charms() seats the charms.
 var mult: TeamMult
+## The timed charms; empty without any.
+var charm_rules := CharmRules.new()
 ## A full mana bar of your side becomes a free skill card instead of casting at once
 ## (the battle screen and bots set it). See ready_skills() and play_skill().
 var hold_skills: bool = false
@@ -88,7 +92,10 @@ var tile_rules: BuffTileRules = null
 ## Fusion skills of merged heroes and perks with a fight rule; null when there are none.
 var fusion_rules: FusionRules = null
 var perk_rules: PerkRules = null
+## The rule of the boss (EncounterData.rule); null without one.
+var boss_rules: BossRules
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
+var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
 var _casting: Dictionary = {}
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
@@ -108,6 +115,7 @@ var _you_fights: bool = false
 ## Your own skills, and how many ticks each has charged (full = ready).
 var player_skills: Array[CardInstance] = []
 var _player_charge: Array[int] = []
+var skill_rules := PlayerSkillRules.new()
 var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
@@ -178,7 +186,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	commander.max_hp = player_max_hp
 	commander.hp = player_hp
 	_you = you
-	_hero_count = heroes.size()
+	_hero_count = heroes.filter(func(entry: Dictionary) -> bool: return not entry["card"].data.is_totem()).size()
 	_run_max_hp = player_max_hp
 	_act_number = act
 	_setup_you(floor_number, act)
@@ -190,22 +198,15 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		var card: CardInstance = entry.get("build", entry["card"])
 		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, _start_cell(entry["cell"], hero_cells, PLAYER_FIRST_ROW, BOARD_HEIGHT - 1), 1.0)
 		unit.card = entry["card"]
-		if card.part != null and card.part.unit != null:
-			_apply_part(unit, card.part.unit, card.part_level)
-		for item in card.items:
-			_apply_item(unit, item)
-			for perk in item.perks:
-				perk.apply_to_unit(unit)
-		for perk in card.perks:
-			perk.apply_to_unit(unit)
-		_add_skills(unit, card)
-		_add_hero_skills(unit, card)
-		if _zone_of(unit.cell) == card.data.unit.preferred_zone:
-			unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
-		for relic in relics:
-			for effect in relic.effects:
-				if effect != null:
-					effect.apply_to_hero(unit)
+		_equip(unit, card)
+		if unit.is_totem():
+			unit.max_hp = int(round(unit.max_hp * totem_growth()))
+			unit.attack = 0
+			unit.max_mana = 0
+		else:
+			if _zone_of(unit.cell) == card.data.unit.preferred_zone:
+				unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
+			_apply_hero_relics(unit)
 		# Damage taken in earlier fights stays until a campfire or well heals it.
 		unit.hp = maxi(int(round(unit.max_hp * (1.0 - card.wound))), 1)
 		units.append(unit)
@@ -218,14 +219,17 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	for slot in encounter.enemies:
 		if slot != null and slot.unit != null:
 			var cell := _start_cell(slot.cell, taken, 0, PLAYER_FIRST_ROW - 1)
-			units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, cell, scaling))
+			# Beside a boss with a rule the others grow with the worlds too.
+			var level := slot.level if encounter.rule == null else mini(slot.level, act)
+			units.append(_make_unit(slot.unit, level, Team.ENEMY, cell, scaling))
 	_add_reinforcements(encounter, act, scaling, taken)
 	if encounter.kind == EncounterData.Kind.ELITE:
-		_make_curse_leader()
+		_make_curse_leader(encounter.champion)
 	elif encounter.kind == EncounterData.Kind.BOSS:
 		_mark_bosses()
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
+	boss_rules = BossRules.create(self, encounter, act)
 	_register_sources()
 	if relic_rules != null:
 		relic_rules.setup(self)
@@ -235,6 +239,33 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	fusion_rules = FusionRules.create(self)
 	perk_rules = PerkRules.create(self)
 	bond_rules = BondRules.create(self)
+	totem_rules = TotemRules.create(self)
+
+
+## Everything a hero brings: merged-in half, gear, perks and skills.
+func _equip(unit: BattleUnit, card: CardInstance) -> void:
+	if card.part != null and card.part.unit != null:
+		_apply_part(unit, card.part.unit, card.part_level)
+	for item in card.items:
+		_apply_item(unit, item)
+		for perk in item.perks:
+			perk.apply_to_unit(unit)
+	for perk in card.perks:
+		perk.apply_to_unit(unit)
+	_add_skills(unit, card)
+	_add_hero_skills(unit, card)
+
+
+func _apply_hero_relics(unit: BattleUnit) -> void:
+	for relic in relics:
+		for effect in relic.effects:
+			if effect != null:
+				effect.apply_to_hero(unit)
+
+
+## Factor on the HP and damage of totems in this world.
+func totem_growth() -> float:
+	return pow(rules.totem_hp_per_act, maxi(_act_number - 1, 0))
 
 
 ## Where a unit that was put on `cell` starts: elsewhere when that cell is missing.
@@ -404,26 +435,34 @@ func _combo_for(a: int, b: int) -> SkillComboData:
 	return null
 
 
-## Seats the charms; call before start(). `context`: {"gold", "bosses"} of the run.
+## Seats the charms (CharmRules); call before start(). `context`: {"gold", "bosses"} of the run.
 ## Board conditions are fixed here, so a hero that falls does not lower the Mult.
 func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 	var elements: Dictionary = {}
 	var facts := {"heroes": 0, "neutral": 0, "front": 0, "merged": 0,
-		"gold": int(context.get("gold", 0)), "bosses": int(context.get("bosses", 0))}
+		"gold": int(context.get("gold", 0)), "bosses": int(context.get("bosses", 0)),
+		"element": CardData.Element.NEUTRAL, "front_units": []}
 	for unit in units:
 		if unit.team != Team.PLAYER:
+			continue
+		if unit.is_totem():
+			# No hero, but a shield for the front still reaches it.
+			if _zone_of(unit.cell) == UnitData.Zone.FRONT:
+				facts["front_units"].append(unit)
 			continue
 		facts["heroes"] += 1
 		if unit.element == CardData.Element.NEUTRAL:
 			facts["neutral"] += 1
 		else:
 			elements[unit.element] = true
+			facts["element"] = int(unit.element)
 		if _zone_of(unit.cell) == UnitData.Zone.FRONT:
 			facts["front"] += 1
+			facts["front_units"].append(unit)
 		if unit.merged:
 			facts["merged"] += 1
 	facts["elements"] = elements.size()
-	mult.setup(charms, facts)
+	charm_rules.setup(charms, facts, mult, rules)
 
 
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
@@ -433,6 +472,70 @@ func use_player_skills(cards: Array[CardData]) -> void:
 	for data in cards:
 		player_skills.append(CardInstance.new(data, clampi(_act_number, 1, rules.max_level)))
 		_player_charge.append(int(rules.player_skill_start * _charge_ticks(_player_charge.size())))
+
+
+## Heroes that are not on the board but give their skill cards on a timer; call before start().
+## They charge by time only (rules.companion_charge) and cast from PLAYER_CELL without a limit on
+## their range; what they give their side goes to You and the totems. Fusion skills need a hero
+## on the board, so they leave those out.
+func use_companions(cards: Array[CardInstance]) -> void:
+	for card in cards:
+		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, PLAYER_CELL, 1.0)
+		unit.companion = true
+		unit.id = "companion_%d" % companions.size()
+		unit.card = card
+		_equip(unit, card)
+		unit.hero_skills.assign(unit.hero_skills.filter(func(s: Dictionary) -> bool: return not s.has("fusion")))
+		_apply_hero_relics(unit)
+		unit.hp = unit.max_hp
+		commander.block += unit.block
+		unit.block = 0
+		companions.append(unit)
+	if relic_rules != null:
+		relic_rules.setup_companions(self)
+	for unit in companions:
+		if not unit.perk_rules.is_empty():
+			if perk_rules == null:
+				perk_rules = PerkRules.new()
+			perk_rules.register(self, unit)
+		_register_unit(unit)
+		unit.max_mana = 0
+		unit.mana = 0
+		if not next_cast(unit).is_empty():
+			unit.max_mana = maxi(int(round(rules.companion_charge(unit.data.unit_class) * TICKS_PER_SECOND)), 1)
+			unit.mana = mini(int(unit.max_mana * rules.companion_start), unit.max_mana - 1)
+
+
+## Whom a companion helps: You first, then the pieces on the board.
+func _companion_team() -> Array[BattleUnit]:
+	var team: Array[BattleUnit] = []
+	if commander.is_alive():
+		team.append(commander)
+	team.append_array(living(Team.PLAYER))
+	return team
+
+
+## One tick of charge. A full one holds as a skill card, or casts when nobody holds cards.
+func _tick_companions() -> void:
+	for unit in companions:
+		if finished:
+			return
+		if unit.max_mana <= 0:
+			continue
+		if _held.has(unit):
+			if not hold_skills:
+				_remove_card(unit, false)
+				_cast_held(unit, 0)
+			continue
+		unit.mana += 1
+		if unit.mana < unit.max_mana:
+			continue
+		if hold_skills:
+			# It waits until it is played: these cards do not run out.
+			_held[unit] = {"left": 1, "total": 1, "saved": 0, "since": tick}
+			_emit("skill_ready", {"unit": unit.id})
+		else:
+			_cast_held(unit, 0)
 
 
 ## Extra enemy HP of an act that answers the Mult.
@@ -461,7 +564,7 @@ func _add_reinforcements(encounter: EncounterData, act: int, scaling: float, tak
 		return
 	var pool: Array[EncounterSlot] = []
 	for slot in encounter.enemies:
-		if slot != null and slot.unit != null:
+		if slot != null and slot.unit != null and not (encounter.champion and slot == encounter.enemies[0]):
 			pool.append(slot)
 	if pool.is_empty():
 		return
@@ -481,11 +584,13 @@ func _add_reinforcements(encounter: EncounterData, act: int, scaling: float, tak
 
 
 ## The toughest enemy of an elite fight curses the player when its mana is full.
-## Kill it first to avoid the curse.
-func _make_curse_leader() -> void:
+## Kill it first to avoid the curse. With a `champion` (the first enemy) it is another one.
+func _make_curse_leader(champion: bool = false) -> void:
 	var leader: BattleUnit = null
 	for unit in units:
-		if unit.team == Team.ENEMY and (leader == null or unit.max_hp > leader.max_hp):
+		if unit.team == Team.ENEMY and champion:
+			champion = false
+		elif unit.team == Team.ENEMY and (leader == null or unit.max_hp > leader.max_hp):
 			leader = unit
 	if leader == null:
 		return
@@ -740,7 +845,7 @@ func step() -> Array[Dictionary]:
 	if finished:
 		return []
 	tick += 1
-	mult.on_tick(tick)
+	charm_rules.on_tick(self)
 	_tick_mods()
 	if relic_rules != null:
 		relic_rules.on_tick(self)
@@ -754,13 +859,21 @@ func step() -> Array[Dictionary]:
 		perk_rules.on_tick(self)
 	if bond_rules != null:
 		bond_rules.on_tick(self)
+	if boss_rules != null:
+		boss_rules.on_tick(self)
+	if totem_rules != null:
+		totem_rules.on_tick(self)
 	if tick % TICKS_PER_SECOND == 0:
+		for unit in companions:
+			_tick_regen(unit)
 		for unit in _all_living():
 			_tick_statuses(unit)
 			_tick_regen(unit)
 			_tick_spot(unit)
 	if not _held.is_empty():
 		_tick_cards()
+	skill_rules.on_tick(self)
+	_tick_companions()
 	for i in player_skills.size():
 		if _player_charge[i] < _charge_ticks(i):
 			_player_charge[i] += 1
@@ -782,6 +895,11 @@ func step() -> Array[Dictionary]:
 	return _take_events()
 
 
+## What the unlock goals count (RunState.note_fight), once the fight is over.
+func unlock_facts() -> Dictionary:
+	return skill_rules.unlock_facts(self)
+
+
 ## Runs until the end without spells. Used by tests and balance reports.
 func run_to_end() -> String:
 	start()
@@ -790,10 +908,16 @@ func run_to_end() -> String:
 	return winner
 
 
-## True when only waiting is left: no living heroes, You have no gear that fights
+## Whether a hero still fights on the board; totems don't count.
+func _has_fighters() -> bool:
+	return living(Team.PLAYER).any(func(u: BattleUnit) -> bool: return not u.is_totem())
+
+
+## True when only waiting is left: no living heroes, no companions, You have no gear that fights
 ## and no card in `hand` can be cast, now or once enough energy has come in.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
-	if finished or _you_fights or not player_skills.is_empty() or not living(Team.PLAYER).is_empty():
+	if finished or _you_fights or not player_skills.is_empty() or _has_fighters() \
+			or companions.any(func(u: BattleUnit) -> bool: return u.max_mana > 0):
 		return false
 	for card in hand:
 		if card.data.is_castable() and card.get_cost() <= rules.max_energy:
@@ -822,7 +946,7 @@ func skip_to_end() -> Array[Dictionary]:
 			if event["type"] in SKIP_KEEPS:
 				kept.append(event)
 			paused = paused or event["type"] == "draw_request"
-		paused = paused or not living(Team.PLAYER).is_empty()
+		paused = paused or _has_fighters()
 	hold_skills = holding
 	for unit: BattleUnit in hp_before:
 		if unit.hp != hp_before[unit]:
@@ -840,7 +964,7 @@ func skip_to_end() -> Array[Dictionary]:
 func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_AIM) -> bool:
 	if finished:
 		return false
-	var radius := card.data.aim_radius if card.data.is_aimed() else 0.0
+	var radius := spell_radius(card)
 	if not card.data.is_aimed():
 		aim = NO_AIM
 	elif aim == NO_AIM:
@@ -850,7 +974,10 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_spell_focus = focus if focus != null and focus.is_alive() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
-	_count_card(card.data.element, card.data.cost, card.data.combo_type)
+	var from_hand := not player_skills.has(card)
+	if from_hand:
+		skill_rules.count_spell(int(card.data.element))
+	_count_card(_combo_element(card.data), card.data.cost, card.data.combo_type)
 	var previous_source := _source
 	_source = FightSources.source(&"spell", card.data.id, card.data.display_name, commander)
 	_row(_source)["uses"] += 1
@@ -861,12 +988,30 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_aim_radius = radius
 	_aim_shape = card.data.aim_shape
 	_aim_enemies = card.data.aims_at_enemies()
+	if from_hand and aim != NO_AIM and skill_rules.take_wide():
+		_aim_radius = PlayerSkillRules.WHOLE_FIELD
+		_aim_shape = CardData.AimShape.CIRCLE
 	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
-		"level": card.effect_level(), "touched": [], "healed": []}
-	for _cast in 1 + card.perk_bonus(&"spell_echo"):
-		for effect in card.data.effects:
-			if effect != null:
-				effect.apply(self, commander, card.effect_level() - 1)
+		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": []}
+	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
+	if totem_rules != null:
+		casts += totem_rules.on_spell(self, card.data)
+	for _cast in casts:
+		for i in card.data.effects.size():
+			if card.data.effects[i] == null:
+				continue
+			_current_element = card.data.effect_element(i)
+			_spell["factor"] = _spell_factor(card.data, _current_element)
+			# Two copies of one spell share their effects; as halves they still add up.
+			if card.data.is_merged_spell():
+				_spell["index"] = i
+			card.data.effects[i].apply(self, commander, card.effect_level() - 1)
+	_current_element = card.data.element
+	if totem_rules != null:
+		totem_rules.after_spell(self, _spell["hits"])
+	var merge_combo := card.data.merge_combo()
+	if merge_combo != null:
+		_cast_pair(merge_combo, &"merge", card.effect_level())
 	if _spell_level(CardData.SpellGroup.BUFF) >= 3:
 		for unit: BattleUnit in _spell["touched"]:
 			if unit.team == Team.PLAYER and unit.is_alive():
@@ -891,9 +1036,31 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	return true
 
 
-## What playing this card now adds to the Mult: its own gain plus the reactions its direct
-## damage sets off. Changes nothing and rolls no dice, so hits on random enemies only count
-## when they reach every enemy.
+## Radius of an aimed card (half the thickness of a line) with everything that widens it; 0 = not aimed.
+func spell_radius(card: CardInstance) -> float:
+	if not card.data.is_aimed():
+		return 0.0
+	return card.data.aim_radius * (totem_rules.area_factor(card.data) if totem_rules != null else 1.0)
+
+
+## Factor on the damage of a spell's effects of `element`.
+func _spell_factor(data: CardData, element: int) -> float:
+	var factor := 1.0 + GameRules.SAME_ELEMENT_MERGE_BONUS / 100.0 if data.has_same_element_bonus() else 1.0
+	return factor * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
+
+
+## The element a card counts as in the combo: of a merged spell the half that fits, the first
+## one when both or none do.
+func _combo_element(data: CardData) -> int:
+	if not data.is_merged_spell():
+		return int(data.element)
+	var first := int(data.halves[0].element)
+	var second := int(data.halves[1].element)
+	return second if mult.fits(second) and not mult.fits(first) else first
+
+
+## What playing this card now adds to the Mult: the order and the open windows of the charms.
+## Changes nothing and rolls no dice.
 func mult_gain(card: CardInstance, aim: Vector2 = NO_AIM) -> float:
 	if finished:
 		return 0.0
@@ -904,22 +1071,22 @@ func mult_gain(card: CardInstance, aim: Vector2 = NO_AIM) -> float:
 ## {"gain": change of the Mult, "mult": what it hits with, "after": the Mult afterwards, "breaks",
 ## "kind": &"bridge" / &"break" / &"" and the skill of that pair: "skill" (id), "skill_name", "skill_text"}.
 func outlook(card: CardInstance, aim: Vector2 = NO_AIM) -> Dictionary:
-	return _outlook(int(card.data.element), card.data.cost, card.data.combo_type, _expected_reactions(card, aim), false)
+	return _outlook(_combo_element(card.data), card.data.cost, card.data.combo_type)
 
 
 ## outlook() of the skill card of `unit`.
 func outlook_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> Dictionary:
 	var card := next_cast(unit)
-	return _outlook(card["element"], 0, card["combo_type"], _expected_skill_reactions(unit, aim), not unit.is_commander)
+	return _outlook(card["element"], 0, card["combo_type"])
 
 
-func _outlook(element: int, cost: int, type: int, reactions: int, hero_cast: bool) -> Dictionary:
-	var hits := mult.preview(element, cost, reactions, hero_cast, type)
+func _outlook(element: int, cost: int, type: int) -> Dictionary:
+	var hits := mult.preview(element, cost, type)
 	var detonates := type == CardData.ComboType.DETONATE
-	var after := mult.after_detonate() if detonates else hits
+	var after := 1.0 if detonates else hits
 	var link := mult.link_of(element, type)
 	var pair := _pair_of(link)
-	return {"gain": after - mult.value(), "mult": hits * (rules.detonate_factor if detonates else 1.0), "after": after,
+	return {"gain": after - mult.value(), "mult": hits * (mult.detonate_factor() if detonates else 1.0), "after": after,
 		"breaks": mult.breaks(element, type), "kind": link["kind"] if pair != null else &"",
 		"skill": pair.id if pair != null else &"", "skill_name": pair.display_name if pair != null else "",
 		"skill_text": pair.build_description(_pair_level()) if pair != null else ""}
@@ -944,16 +1111,24 @@ func _count_card(element: int, cost: int, type: int) -> void:
 	var link := mult.link_of(element, type)
 	var pair := _pair_of(link)
 	mult.count_card(element, cost, type)
+	charm_rules.on_card()
+	if boss_rules != null:
+		boss_rules.on_card(self, element, type)
 	if pair != null:
 		_cast_pair(pair, link["kind"])
 
 
-## You cast the skill of a break or a Bridge. It leaves no marks and sets off no reactions.
-func _cast_pair(pair: SkillComboData, kind: StringName) -> void:
+## You cast the skill of a break, a Bridge or a merged spell (`level`, 0 = that of the world).
+## It leaves no marks and sets off no reactions.
+func _cast_pair(pair: SkillComboData, kind: StringName, level: int = 0) -> void:
 	if finished:
 		return
+	if level <= 0:
+		level = _pair_level()
 	var foes := living(Team.ENEMY)
-	var target := _closest_to_source(commander, foes) if not foes.is_empty() else null
+	var target: BattleUnit = null
+	if not foes.is_empty():
+		target = _closest_to_aim(foes) if _aim != NO_AIM and _aim_enemies else _closest_to_source(commander, foes)
 	var shape := _effect_shape(pair.effects)
 	_emit("skill", {"unit": commander.id, "name": pair.display_name, "fx": _combo_fx(pair), "combo": true, "kind": kind,
 		"aoe": shape["aoe"], "allies": shape["allies"], "target": target.id if target != null else ""})
@@ -969,7 +1144,7 @@ func _cast_pair(pair: SkillComboData, kind: StringName) -> void:
 	_no_marks = true
 	for effect in pair.effects:
 		if effect != null:
-			effect.apply(self, commander, _pair_level() - 1, target if effect.targets_enemies() else null)
+			effect.apply(self, commander, level - 1, target if effect.targets_enemies() else null)
 	_current_element = previous[0]
 	_magic = previous[1]
 	_caster = previous[2]
@@ -980,110 +1155,47 @@ func _cast_pair(pair: SkillComboData, kind: StringName) -> void:
 	_no_marks = previous[7]
 
 
-func _expected_reactions(card: CardInstance, aim: Vector2) -> int:
-	var element := int(card.data.element)
-	if element == CardData.Element.NEUTRAL or (relic_rules != null and not relic_rules.can_react(commander)):
-		return 0
-	if not card.data.is_aimed():
-		aim = NO_AIM
-	elif aim == NO_AIM:
-		aim = best_aim(card)
-	var previous := [_current_element, _magic, _aim, _aim_radius, _aim_shape, _aim_enemies, _spell, _spell_focus]
-	_current_element = element
-	_magic = true
-	_spell_focus = null
-	_aim = aim
-	_aim_radius = card.data.aim_radius if card.data.is_aimed() else 0.0
-	_aim_shape = card.data.aim_shape
-	_aim_enemies = card.data.aims_at_enemies()
-	_spell = {"group": card.data.spell_group, "level": card.effect_level()}
-	var hit: Dictionary = {}
-	var reactions := 0
-	for _cast in 1 + card.perk_bonus(&"spell_echo"):
-		for effect in card.data.effects:
-			if effect is DamageEffect:
-				reactions = _expect_hits(effect, card.effect_level() - 1, card.data, hit, reactions)
-	_spell = {}
-	_aim = NO_AIM
-	for perk in card.perks:
-		for effect in perk.cast_effects:
-			if effect is DamageEffect:
-				reactions = _expect_hits(effect, 0, card.data, hit, reactions)
-	_current_element = previous[0]
-	_magic = previous[1]
-	_aim = previous[2]
-	_aim_radius = previous[3]
-	_aim_shape = previous[4]
-	_aim_enemies = previous[5]
-	_spell = previous[6]
-	_spell_focus = previous[7]
-	return reactions
-
-
-## Only the first hit on an enemy can react: after it the enemy is marked with this element
-## or on cooldown. An enemy that dies from it sets off nothing.
-func _expect_hits(effect: DamageEffect, level: int, card: CardData, hit: Dictionary, reactions: int) -> int:
-	var element := int(card.element)
-	var targets: Array[BattleUnit] = []
-	if effect.target == Effect.Target.RANDOM_ENEMY:
-		var all := get_targets(commander, Effect.Target.ALL_ENEMIES)
-		if effect.target_count >= all.size():
-			targets = all
-	else:
-		targets = get_targets(commander, effect.target, null, effect.target_count)
-	var options := hit_options(effect)
-	for target in targets:
-		if target.team != Team.ENEMY or hit.has(target) or target.flags.has("wake"):
-			continue
-		hit[target] = true
-		if target.mark == CardData.Element.NEUTRAL or target.mark == element or tick < target.mark_ready_tick \
-				or _combo_for(target.mark, element) == null:
-			continue
-		var damage := _expected_damage(target, effect.get_amount(level), element, options)
-		var total := int(round(maxi(int(round(damage)), 0) * mult.preview(element, card.cost, reactions, false, card.combo_type)))
-		var block: int = 0 if options.get("strip_block", false) else target.block
-		if total > 0 and (total - block < target.hp or _hp_floor(target) > 0):
-			reactions += 1
-	return reactions
-
-
-## A hit of your card without crits, as deal_damage() would work it out.
-func _expected_damage(target: BattleUnit, amount: int, element: int, options: Dictionary) -> float:
-	var damage := float(_scaled(amount) + commander.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER)
-	if commander.get_status(BattleUnit.Status.WEAK) > 0:
-		damage *= 0.75
-	if tile_rules != null:
-		damage *= tile_rules.damage_factor(self, commander, target, false)
-	var guard := target.magic_resist
-	if relic_rules != null:
-		damage *= relic_rules.damage_factor(self, commander, target, element, false)
-		guard = relic_rules.magic_resist_of(commander, target, element)
-	var true_damage: bool = options.get("true", false)
-	var wheel := relic_rules.wheel(self, commander, target, element) if relic_rules != null else element_factor(rules, element, target.element)
-	damage *= 1.0 + commander.magic_power / 100.0
-	if true_damage:
-		wheel = 1.0
-	else:
-		damage *= _resist_factor(_pierced(guard, options.get("pierce", 0)))
-	return _after_armor(damage, commander, target, element, options, true_damage, wheel)
-
-
-## Living units an aimed card would reach with its area at `aim`.
+## Living units an aimed card would hit with its area at `aim`: not everyone inside when it only
+## picks some of them (a random pick shows all it can choose from).
 func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	if not card.data.is_aimed():
 		return result
 	var enemies := card.data.aims_at_enemies()
 	var side := living(Team.ENEMY if enemies else Team.PLAYER)
-	# A solo player is their own ally, wherever they aim.
-	if not enemies and side.is_empty():
-		if commander.is_alive():
-			result.append(commander)
-		return result
-	return _in_area(side, aim, card.data.aim_radius, card.data.aim_shape)
+	var inside := _in_area(side, aim, spell_radius(card), card.data.aim_shape)
+	for effect in card.data.effects:
+		if effect == null or effect.targets_enemies() != enemies:
+			continue
+		for unit in _aim_picks(effect, inside, aim):
+			if not result.has(unit):
+				result.append(unit)
+	# A player without fighters is their own ally, wherever they aim.
+	if not enemies and not _has_fighters() and commander.is_alive():
+		result.append(commander)
+	return result
 
 
-## Where to aim when nobody does (a cell; lines also try half cells): most units in the area, then most missing HP (heals)
+## The units `inside` the area that `effect` picks, like get_targets() does.
+func _aim_picks(effect: Effect, inside: Array[BattleUnit], aim: Vector2) -> Array[BattleUnit]:
+	match effect.target:
+		Effect.Target.ENEMY, Effect.Target.ALLY:
+			var rest := inside.duplicate()
+			var result: Array[BattleUnit] = []
+			while result.size() < effect.target_count and not rest.is_empty():
+				var next := _closest_to(rest, aim)
+				result.append(next)
+				rest.erase(next)
+			return result
+		Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.WEAKEST_ENEMY, \
+				Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY:
+			return _pick(inside, effect.target, effect.target_count)
+		Effect.Target.SELF:
+			return []
+	return inside
+
+
+## Where to aim when nobody does (a cell; lines and circles smaller than a cell also try half cells): most units in the area, then most missing HP (heals)
 ## or closest to your side, then the best centered. Does not use the rng.
 func best_aim(card: CardInstance) -> Vector2:
 	var enemies := card.data.aims_at_enemies()
@@ -1093,13 +1205,16 @@ func best_aim(card: CardInstance) -> Vector2:
 	var wanted := _wanted_target(card.data, side, enemies, heals)
 	var best := Vector2(BOARD_WIDTH / 2, 2 if enemies else PLAYER_FIRST_ROW + 2)
 	var best_score: Array = []
-	# A line can sit between two cells to cover both.
-	var step_x := 0.5 if card.data.aim_shape == CardData.AimShape.COLUMN else 1.0
-	var step_y := 0.5 if card.data.aim_shape == CardData.AimShape.ROW else 1.0
+	var radius := spell_radius(card)
+	# A line or a small circle that hits everyone inside can sit between cells to cover more.
+	var small := card.data.aim_shape == CardData.AimShape.CIRCLE and radius < 1.0 \
+		and card.data.effects.any(func(e: Effect) -> bool: return e != null and e.target == Effect.Target.ALL_ENEMIES)
+	var step_x := 0.5 if small or card.data.aim_shape == CardData.AimShape.COLUMN else 1.0
+	var step_y := 0.5 if small or card.data.aim_shape == CardData.AimShape.ROW else 1.0
 	for row in int((BOARD_HEIGHT - 1) / step_y) + 1:
 		for column in int((BOARD_WIDTH - 1) / step_x) + 1:
 			var spot := Vector2(column * step_x, row * step_y)
-			var hit := _in_area(side, spot, card.data.aim_radius, card.data.aim_shape)
+			var hit := _in_area(side, spot, radius, card.data.aim_shape)
 			if hit.is_empty():
 				continue
 			var priority := 0
@@ -1229,7 +1344,7 @@ func _act(unit: BattleUnit) -> void:
 			_end_stun(unit)
 		return
 	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
-	if bond_rules != null and bond_rules.entranced(self, unit):
+	if unit.is_totem() or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	var rooted := unit.get_status(BattleUnit.Status.ROOT) > 0
 	if not rooted or tick % 3 != 0:
@@ -1246,10 +1361,11 @@ func _act(unit: BattleUnit) -> void:
 	if tile_rules != null and tile_rules.stands_still(unit) and unit.target != null \
 			and _distance(unit.cell, unit.target.cell) > unit.attack_range:
 		unit.target = _find_target(unit)
-	if fusion_rules != null:
-		var taunt := fusion_rules.taunter(self, unit)
-		if taunt != null:
-			unit.target = taunt
+	var taunt := fusion_rules.taunter(self, unit) if fusion_rules != null else null
+	if taunt == null and totem_rules != null:
+		taunt = totem_rules.taunter(self, unit)
+	if taunt != null:
+		unit.target = taunt
 	var siege := fusion_rules != null and fusion_rules.sieging(unit)
 	var foe := unit.target
 	if foe == null:
@@ -1440,6 +1556,8 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		fusion_rules.after_attack(self, unit, foe, strength)
 	if bond_rules != null:
 		bond_rules.after_attack(self, unit, foe, strength)
+	if totem_rules != null:
+		totem_rules.after_attack(self, unit, foe)
 	_source = previous_source
 	if unit.team == Team.PLAYER and foe.is_alive():
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(self, unit, foe))
@@ -1477,7 +1595,7 @@ func _count_attack(unit: BattleUnit, foe: BattleUnit, disarmed: bool) -> void:
 ## Stuns for a number of ticks (bosses: half). Ignored while stunned or just recovered,
 ## and on the player.
 func stun(target: BattleUnit, ticks: int) -> void:
-	if finished or not target.is_alive() or target.is_commander or target.stun_ticks > 0 or target.stun_immune_ticks > 0 \
+	if finished or not target.is_alive() or target.is_commander or target.companion or target.stun_ticks > 0 or target.stun_immune_ticks > 0 \
 			or target.mod_of("unstoppable") > 0.0 or target.flags.has("ashes"):
 		return
 	if target.is_boss:
@@ -1501,6 +1619,8 @@ func _end_stun(unit: BattleUnit) -> void:
 
 ## Adds mana; a full bar casts the unit's ability (or the elite curse).
 func gain_mana(unit: BattleUnit, amount: int) -> void:
+	if unit.companion:
+		return # Only time charges it.
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
 	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or _casting.has(unit) \
@@ -1531,7 +1651,7 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 
 ## Straight into the bar: never casts in the middle of something else, the next bit of mana does.
 func add_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or _casting.has(unit):
+	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or _casting.has(unit):
 		return
 	if _held.has(unit):
 		_save_mana(unit, amount)
@@ -1549,7 +1669,8 @@ func _save_mana(unit: BattleUnit, amount: int) -> void:
 # ---------------------------------------------------------------- skill cards
 
 ## The waiting skill cards, oldest first: {"unit", "id", "name", "element",
-## "time_left" (1 = just ready, 0 = casting), "playable"}.
+## "time_left" (1 = just ready, 0 = casting), "playable", "companion", "seconds" (until ready, only
+## companions count down; 0 here), "waited" (seconds a companion's card is ready)}.
 func ready_skills() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if finished:
@@ -1559,6 +1680,9 @@ func ready_skills() -> Array[Dictionary]:
 		card["unit"] = unit
 		card["time_left"] = float(_held[unit]["left"]) / _held[unit]["total"]
 		card["playable"] = _playable(unit)
+		card["companion"] = unit.companion
+		card["seconds"] = 0.0
+		card["waited"] = float(tick - int(_held[unit].get("since", tick))) / TICKS_PER_SECOND
 		result.append(card)
 	return result
 
@@ -1572,7 +1696,7 @@ func skill_cards() -> Array[Dictionary]:
 	var ready := {}
 	for card in ready_skills():
 		ready[card["unit"]] = card
-	for unit in everyone():
+	for unit in everyone() + companions:
 		if ready.has(unit):
 			ready[unit]["charge"] = 1.0
 			ready[unit]["ready"] = true
@@ -1580,7 +1704,8 @@ func skill_cards() -> Array[Dictionary]:
 		elif unit.max_mana > 0 and not unit.flags.has("taken") and not next_cast(unit).is_empty():
 			var card := next_cast(unit)
 			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false, "walking": _casting.has(unit),
-				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0)})
+				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0), "companion": unit.companion, "waited": 0.0,
+				"seconds": float(unit.max_mana - unit.mana) / TICKS_PER_SECOND if unit.companion else 0.0})
 			result.append(card)
 	return result
 
@@ -1635,8 +1760,8 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
 	return true
 
 
-## What playing the skill card of `unit` now adds to the Mult; 0 without one. The reactions
-## are an estimate. Changes nothing and rolls no dice.
+## What playing the skill card of `unit` now adds to the Mult; 0 without one.
+## Changes nothing and rolls no dice.
 func mult_gain_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> float:
 	if finished or not _held.has(unit):
 		return 0.0
@@ -1682,7 +1807,7 @@ func _tick_cards() -> void:
 	for unit: BattleUnit in _held.keys():
 		if finished:
 			return
-		if not _held.has(unit):
+		if not _held.has(unit) or unit.companion:
 			continue
 		if not unit.is_alive():
 			_drop_card(unit)
@@ -1712,7 +1837,7 @@ func _cast_held(unit: BattleUnit, saved: int, aim: Vector2 = NO_AIM) -> void:
 	_emit("mana", {"unit": unit.id, "mana": saved, "max_mana": unit.max_mana})
 	if unit.target == null or not unit.target.is_alive():
 		var foes := living(Team.ENEMY)
-		if unit.is_commander:
+		if unit.is_commander or unit.companion:
 			unit.target = null if foes.is_empty() else _closest_to_source(unit, foes)
 		else:
 			unit.target = _find_target(unit)
@@ -1730,7 +1855,6 @@ func _cast_or_walk(unit: BattleUnit, aim: Vector2, saved: int) -> void:
 			var plan := cast_plan(unit, wanted)
 			if not plan["in_range"] and plan["possible"]:
 				# Counted now, as if it was cast: the delayed cast keeps this Mult.
-				mult.count(&"skill")
 				_casting[unit] = {"aim": wanted, "factor": mult.hit_value(), "saved": saved, "until": tick + CAST_WALK_MAX_TICKS,
 					"next": float(tick)}
 				unit.mana = 0
@@ -1765,15 +1889,15 @@ func _walk_to_cast(unit: BattleUnit, rooted: bool) -> void:
 	if not _in_reach(unit.cell, aim, _cast_range(unit)) or skill_aim_targets(unit, aim).is_empty():
 		aim = NO_AIM
 	_mult_override = entry["factor"]
-	cast_all(unit, {}, aim, true)
+	cast_all(unit, {}, aim)
 	_mult_override = -1.0
 	if unit.is_alive() and unit.max_mana > 0 and entry["saved"] > 0:
 		add_mana(unit, entry["saved"])
 
 
-## How far a hero skill reaches from the caster's cell; INF for enemies and You.
+## How far a hero skill reaches from the caster's cell; INF for enemies, companions and You.
 func _cast_range(unit: BattleUnit) -> float:
-	if unit.team != Team.PLAYER or unit.is_commander or unit.data.hero_class == null:
+	if unit.team != Team.PLAYER or unit.is_commander or unit.companion or unit.data.hero_class == null:
 		return INF
 	return unit.data.hero_class.cast_range
 
@@ -1835,56 +1959,10 @@ func _plan_walk(unit: BattleUnit, aim: Vector2, reach: float, maps: Array) -> Di
 	return {"in_range": false, "cell": unit.cell, "steps": 0, "possible": false}
 
 
-## Reactions the next skill of `unit` would set off: one for a hero skill, else one per
-## enemy its damage effects reach that carries a fitting mark.
-func _expected_skill_reactions(unit: BattleUnit, aim: Vector2) -> int:
-	if relic_rules != null and not relic_rules.can_react(unit):
-		return 0
-	if not unit.hero_skills.is_empty():
-		var entry := _hero_entry(unit, unit.next_skill)
-		if entry.has("fusion"):
-			return 0
-		var area := _skill_area(unit, entry)
-		if area.is_empty():
-			return 0
-		var source: UnitData = entry["unit"]
-		var trigger: bool = HeroSkill.TEMPLATES[entry["index"]].get("trigger", false)
-		var marked := _skill_foes(unit).filter(func(u: BattleUnit) -> bool: return _would_react(u, source.element, trigger))
-		# Only look for the best aim when something could react at all.
-		if marked.is_empty():
-			return 0
-		if aim == NO_AIM:
-			aim = best_skill_aim(unit)
-		return int(skill_aim_targets(unit, aim).any(func(u: BattleUnit) -> bool: return marked.has(u)))
-	var casts: Array = []
-	if not unit.ability_effects.is_empty():
-		casts.append([unit.ability_effects, int(unit.element)])
-	if not unit.part_ability.is_empty():
-		casts.append([unit.part_ability["effects"], int(unit.part_ability["element"])])
-	for cast in unit.skill_casts:
-		casts.append([cast["effects"], int(cast["element"])])
-	var hit: Dictionary = {}
-	for cast: Array in casts:
-		for effect: Effect in cast[0]:
-			if not effect is DamageEffect or effect.target == Effect.Target.RANDOM_ENEMY:
-				continue
-			for foe in get_targets(unit, effect.target, unit.target, effect.target_count):
-				if foe.team == Team.ENEMY and _would_react(foe, cast[1], false):
-					hit[foe] = true
-	return hit.size()
-
-
-func _would_react(foe: BattleUnit, element: int, ignore_cooldown: bool) -> bool:
-	return foe.mark != CardData.Element.NEUTRAL and foe.mark != element and (ignore_cooldown or tick >= foe.mark_ready_tick) \
-		and _combo_for(foe.mark, element) != null
-
-
 ## Ability, merged-in ability, the next hero skill and gear skills: together one skill.
 ## `echo` is the queued repeat of a buff tile; it casts the same hero skill again.
 ## `aim` is the player's aim for the hero skill; repeats pick their own.
-func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM, counted: bool = false) -> void:
-	if unit.team == Team.PLAYER and not unit.is_commander and not counted:
-		mult.count(&"skill")
+func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) -> void:
 	if perk_rules != null:
 		perk_rules.on_cast_start(unit)
 	var twin := fusion_rules != null and fusion_rules.twin_active(unit)
@@ -1903,6 +1981,8 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM, co
 		_source = previous_source
 		_caster = null
 		_magic = false
+		if boss_rules != null:
+			boss_rules.on_cast(self, unit)
 	if not unit.part_ability.is_empty() and not finished:
 		var part := unit.part_ability
 		_emit("ability", {"unit": unit.id, "name": part["name"]})
@@ -2220,10 +2300,15 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 			add_mana(ally, int(skill["mana"]))
 	if skill.has("buff") and not finished:
 		var buff: HeroSkill.Buff = source.skill_buffs[index]
-		for target in (allies if skill["buff"] == "allies" else [unit] as Array[BattleUnit]):
+		var buffed: Array[BattleUnit] = [unit]
+		if unit.companion:
+			buffed = _companion_buffed(unit, buff)
+		elif skill["buff"] == "allies":
+			buffed = allies
+		for target in buffed:
 			add_buff(target, buff, HeroSkill.buff_amount(buff, unit.level))
 	if skill.has("cleanse") and status != HeroSkill.NO_STATUS:
-		for ally in living(unit.team):
+		for ally in _companion_team() if unit.companion else living(unit.team):
 			if not _in_reach(unit.cell, Vector2(ally.cell), _cast_range(unit)):
 				continue
 			var stacks := ally.get_status(status)
@@ -2234,6 +2319,22 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 	_current_element = -1
 	if relic_rules != null:
 		relic_rules.on_cast(self, unit, entry, foes, power)
+
+
+## A buff of a companion raises its own power, and helps You and the totems where the stat does
+## anything for them.
+func _companion_buffed(unit: BattleUnit, buff: HeroSkill.Buff) -> Array[BattleUnit]:
+	var result: Array[BattleUnit] = [unit]
+	for ally in _companion_team():
+		var works := true
+		match buff:
+			HeroSkill.Buff.STRENGTH, HeroSkill.Buff.CRIT:
+				works = ally.attack > 0
+			HeroSkill.Buff.MAGIC:
+				works = not ally.is_totem()
+		if works:
+			result.append(ally)
+	return result
 
 
 ## Rush classes hit harder in the opening, Stall classes after it.
@@ -2271,6 +2372,10 @@ func _deal_skill_damage(source: BattleUnit, target: BattleUnit, amount: int, mag
 func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach, cast_range: float = INF) -> Array[BattleUnit]:
 	var foes := living(Team.ENEMY if unit.team == Team.PLAYER else Team.PLAYER)
 	var result: Array[BattleUnit] = []
+	if unit.companion and reach in [HeroClassData.Reach.SELF, HeroClassData.Reach.SELF_AND_ADJACENT,
+			HeroClassData.Reach.WEAKEST_ALLY, HeroClassData.Reach.ALL_ALLIES]:
+		var team := _companion_team()
+		return _pick(team, Effect.Target.WEAKEST_ALLY, 1) if reach == HeroClassData.Reach.WEAKEST_ALLY else team
 	match reach:
 		HeroClassData.Reach.SELF:
 			result.append(unit)
@@ -2472,6 +2577,8 @@ func place_unit(unit: BattleUnit, cell: Vector2i) -> void:
 
 ## The BoardLayout.Spot that works on a unit, or -1. You are not on the board.
 func spot_of(unit: BattleUnit) -> int:
+	if boss_rules != null and unit == boss_rules.boss:
+		return -1
 	return -1 if unit.is_commander else layout.spots.get(unit.cell, -1)
 
 
@@ -2558,7 +2665,7 @@ func _finish(p_winner: String) -> void:
 	if perk_rules != null:
 		perk_rules.on_finish(self)
 	# Break unit -> target references so the units can be freed.
-	for unit in units:
+	for unit in units + companions:
 		unit.target = null
 	commander.target = null
 	_emit("battle_end", {"winner": winner, "player_hp": _run_hp(), "seconds": tick / float(TICKS_PER_SECOND)})
@@ -2586,6 +2693,7 @@ func team_stats(team: Team = Team.PLAYER) -> Array[Dictionary]:
 		if unit.team == team and not unit.summoned:
 			side.append(unit)
 	if team == Team.PLAYER:
+		side.append_array(companions)
 		side.append(commander)
 	var order := range(side.size())
 	order.sort_custom(func(a: int, b: int) -> bool:
@@ -2679,20 +2787,23 @@ func _start_relic(relic: RelicData, effect: RelicEffect) -> void:
 ## Every skill and ability gets a row up front, so the ones that did nothing show too.
 func _register_sources() -> void:
 	for unit in units + ([commander] as Array[BattleUnit]):
-		if unit.team != Team.PLAYER:
+		if unit.team == Team.PLAYER:
+			_register_unit(unit)
+
+
+func _register_unit(unit: BattleUnit) -> void:
+	for skill in unit.skill_sources:
+		_row(FightSources.source(&"skill", skill["id"], skill["name"], unit))
+	if not unit.ability_effects.is_empty():
+		_row(FightSources.source(&"hero_skill", &"ability", unit.ability_name, unit))
+	if not unit.part_ability.is_empty():
+		_row(FightSources.source(&"hero_skill", &"part_ability", unit.part_ability["name"], unit))
+	for entry in unit.hero_skills:
+		if entry.has("fusion"):
+			_row(FightSources.source(&"fusion", entry["fusion"].id, entry["fusion"].display_name, unit))
 			continue
-		for skill in unit.skill_sources:
-			_row(FightSources.source(&"skill", skill["id"], skill["name"], unit))
-		if not unit.ability_effects.is_empty():
-			_row(FightSources.source(&"hero_skill", &"ability", unit.ability_name, unit))
-		if not unit.part_ability.is_empty():
-			_row(FightSources.source(&"hero_skill", &"part_ability", unit.part_ability["name"], unit))
-		for entry in unit.hero_skills:
-			if entry.has("fusion"):
-				_row(FightSources.source(&"fusion", entry["fusion"].id, entry["fusion"].display_name, unit))
-				continue
-			var data: UnitData = entry["unit"]
-			_row(FightSources.source(&"hero_skill", _skill_id(data, entry["index"]), data.skill_names[entry["index"]], unit))
+		var data: UnitData = entry["unit"]
+		_row(FightSources.source(&"hero_skill", _skill_id(data, entry["index"]), data.skill_names[entry["index"]], unit))
 
 
 ## Who applied a status; null when nobody did (relics, perks).
@@ -2850,7 +2961,7 @@ func _saves(target: BattleUnit) -> void:
 
 
 func _check_half_hp(target: BattleUnit) -> void:
-	if target.team != Team.PLAYER or target.was_below_half or not target.is_alive() or target.hp * 2 >= target.max_hp:
+	if target.team != Team.PLAYER or target.is_totem() or target.was_below_half or not target.is_alive() or target.hp * 2 >= target.max_hp:
 		return
 	target.was_below_half = true
 	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_half_hp(self, target))
@@ -2861,14 +2972,14 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	if unit.summoned:
 		unit.target = null
 		return
-	if unit.team == Team.ENEMY:
-		mult.count(&"kill")
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
 	if fusion_rules != null:
 		fusion_rules.on_died(self, unit)
 	if perk_rules != null:
 		perk_rules.on_died(self, unit, killer)
+	if totem_rules != null:
+		totem_rules.on_died(unit)
 	_check_end()
 	if not finished:
 		if unit.team == Team.ENEMY:
@@ -2908,8 +3019,10 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 	var allies := living(source.team)
 	if fusion_rules != null and source.team == Team.ENEMY:
 		foes = fusion_rules.seen_by_enemies(self, foes)
-	# A solo player is their own ally. Decided before the area: an empty area stays empty.
-	var solo := allies.is_empty() and source.team == Team.PLAYER
+	# Without heroes on the board (totems are none) the player is their own ally, also outside the area.
+	var solo := source.team == Team.PLAYER and not source.companion and not _has_fighters()
+	if source.companion:
+		allies = _companion_team()
 	# An aimed card only reaches its area on the side it aims at.
 	var aimed := source.is_commander and _aim != NO_AIM
 	if aimed and _aim_enemies:
@@ -2939,6 +3052,9 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 			if source.is_commander and _spell_focus != null:
 				if _spell_focus.is_alive():
 					result.append(_spell_focus)
+			elif source.companion:
+				if commander.is_alive():
+					result.append(commander)
 			elif source.is_alive():
 				result.append(source)
 		Effect.Target.ALL_ALLIES:
@@ -2974,9 +3090,13 @@ func _pick(candidates: Array[BattleUnit], kind: Effect.Target, count: int) -> Ar
 
 
 func _closest_to_aim(candidates: Array[BattleUnit]) -> BattleUnit:
+	return _closest_to(candidates, _aim)
+
+
+func _closest_to(candidates: Array[BattleUnit], spot: Vector2) -> BattleUnit:
 	var best := candidates[0]
 	for unit in candidates:
-		if Vector2(unit.cell).distance_squared_to(_aim) < Vector2(best.cell).distance_squared_to(_aim):
+		if Vector2(unit.cell).distance_squared_to(spot) < Vector2(best.cell).distance_squared_to(spot):
 			best = unit
 	return best
 
@@ -2985,7 +3105,7 @@ func _closest_to_aim(candidates: Array[BattleUnit]) -> BattleUnit:
 func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> BattleUnit:
 	var best := candidates[0]
 	for unit in candidates:
-		if source.is_commander:
+		if source.is_commander or source.companion:
 			if unit.cell.y > best.cell.y or (unit.cell.y == best.cell.y and absi(unit.cell.x - 3) < absi(best.cell.x - 3)):
 				best = unit
 		elif _distance(source.cell, unit.cell) < _distance(source.cell, best.cell):
@@ -2998,7 +3118,7 @@ func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> Ba
 ## `options` come from hit_options() for card and ability effects.
 func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_attack: bool = false,
 		options: Dictionary = {}) -> void:
-	if not target.is_alive() or target.flags.has("wake"):
+	if not target.is_alive() or target.companion or target.flags.has("wake"):
 		return
 	if target.summoned:
 		fusion_rules.hurt_summon(self, source, target, maxi(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER, 0))
@@ -3012,6 +3132,10 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var damage := float(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER)
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= 0.75
+	# A direct hit of the spell itself: not of a reaction, a relic or a pair skill on the way.
+	if not _spell.is_empty() and source.is_commander and target.team == Team.ENEMY and not _reacting and not _no_marks:
+		damage *= _spell["factor"]
+		_spell["hits"].append({"target": target, "element": element, "amount": amount * float(_spell["factor"])})
 	var crit := false
 	var crit_factor := rules.crit_multiplier
 	if relic_rules != null:
@@ -3028,6 +3152,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		if sure_crit > 0.0:
 			damage *= maxf(sure_crit / (crit_factor if crit else 1.0), 1.0)
 			crit = true
+	if charm_rules.takes_crit(source, basic_attack) and not crit:
+		crit = true
+		damage *= crit_factor
 	if bond_rules != null and not crit and bond_rules.crits(source, basic_attack):
 		crit = true
 		damage *= crit_factor
@@ -3048,6 +3175,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		damage *= relic_rules.damage_factor(self, source, target, element, basic_attack)
 		if basic_attack and not crit:
 			damage *= relic_rules.no_crit_factor(source)
+	if boss_rules != null:
+		damage *= boss_rules.damage_factor(self, source, basic_attack)
 	var true_damage: bool = options.get("true", false) or (tile_rules != null and tile_rules.is_true(source, _magic))
 	var pierce: int = options.get("pierce", 0)
 	var guard := target.armor
@@ -3069,6 +3198,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		total = relic_rules.absorb(self, target, total)
 	if tile_rules != null:
 		total = tile_rules.incoming(self, source, target, total)
+	if boss_rules != null:
+		total = boss_rules.incoming(target, total)
 	if options.get("strip_block", false):
 		target.block = 0
 	# The Mult goes in here, once. Whatever derives from this hit (healing, reflects, relics)
@@ -3096,8 +3227,6 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit,
 		"effect": signi(int(signf(wheel - 1.0)))})
-	if crit and source.team == Team.PLAYER and target.team == Team.ENEMY:
-		mult.count(&"crit")
 	var thorns := target.get_status(BattleUnit.Status.THORNS)
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
@@ -3105,6 +3234,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
 		lose_hp(source, thorns * BattleUnit.STACK_POWER, "Thorns", thorns_source if thorns_source != null else target)
 		_source = previous_source
+		if target == commander:
+			skill_rules.on_thorns_used(self)
 	var burn := int(target.mod_of("burn_attackers"))
 	if burn > 0 and source != target and not source.is_commander and source.is_alive():
 		var caster := _caster
@@ -3218,7 +3349,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	var shape := _effect_shape(combo.effects)
 	_emit("reaction", {"unit": source.id, "target": target.id, "name": combo.display_name, "fx": _combo_fx(combo),
 		"aoe": shape["aoe"], "allies": shape["allies"]})
-	mult.count(&"reaction")
+	charm_rules.on_reaction(tick)
 	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source]
 	_source = _unit_source(source, &"reaction", combo.id, combo.display_name)
 	if not _source.is_empty():
@@ -3348,7 +3479,7 @@ func _resist_factor(percent: int) -> float:
 ## HP loss that ignores block (Burn, Poison, Thorns). `amount` is before the Mult; pass
 ## `multiplied` false for damage by the target's max HP.
 func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null, multiplied: bool = true) -> void:
-	if not target.is_alive() or target.flags.has("wake"):
+	if not target.is_alive() or target.companion or target.flags.has("wake"):
 		return
 	if target.summoned:
 		fusion_rules.hurt_summon(self, source, target, amount, cause)
@@ -3361,6 +3492,8 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 		amount = fusion_rules.reduced(target, amount)
 		if cause != "Guard":
 			amount = fusion_rules.redirected(self, source, target, amount)
+	if boss_rules != null:
+		amount = boss_rules.incoming(target, amount)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:
 		amount = int(round(amount * _mult_factor(source, target)))
@@ -3413,6 +3546,8 @@ static func cells_apart(a: Vector2i, b: Vector2i) -> int:
 
 
 func gain_block(target: BattleUnit, amount: int) -> void:
+	if target.companion:
+		return
 	amount = _scaled(amount)
 	if relic_rules != null:
 		amount = relic_rules.block_amount(self, _caster, target, amount)
@@ -3426,6 +3561,8 @@ func gain_block(target: BattleUnit, amount: int) -> void:
 
 ## Returns what did not fit (overheal).
 func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
+	if target.companion:
+		return 0
 	amount = _scaled(amount)
 	if source == null:
 		source = _caster if _caster != null else target
@@ -3456,6 +3593,8 @@ func wants_heal(unit: BattleUnit) -> bool:
 
 
 func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
+	if target.companion:
+		return
 	stacks = _scaled(stacks)
 	if stacks > 0 and _immune(target, status):
 		return
@@ -3534,13 +3673,13 @@ func spell_heal(target: BattleUnit, amount: int) -> void:
 func mod_key(effect: Effect) -> String:
 	if _spell.is_empty():
 		return "effect:%d" % effect.get_instance_id()
-	return "%s#%d" % [_spell["card"], _spell["effects"].find(effect)]
+	return "%s#%d" % [_spell["card"], _spell.get("index", _spell["effects"].find(effect))]
 
 
 ## A stat change for `seconds` (0 = the rest of the fight). The same key only renews it.
 func add_mod(target: BattleUnit, key: String, stats: Dictionary, seconds: float,
 		when: int = StatModEffect.When.ALWAYS) -> void:
-	if finished or not target.is_alive():
+	if finished or not target.is_alive() or target.companion:
 		return
 	var ticks := int(round(seconds * TICKS_PER_SECOND))
 	var entry := {"key": key, "source": _source, "card": _spell.get("card", ""), "stats": stats.duplicate(), "ticks": ticks,
@@ -3735,7 +3874,7 @@ func _mod_lifesteal(source: BattleUnit, target: BattleUnit, removed: int) -> voi
 
 
 func drain_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished or amount <= 0:
+	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0:
 		return
 	unit.mana = maxi(unit.mana - amount, 0)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
@@ -3908,6 +4047,9 @@ func find_unit(unit_id: String) -> BattleUnit:
 	if unit_id == "player":
 		return commander
 	for unit in units:
+		if unit.id == unit_id:
+			return unit
+	for unit in companions:
 		if unit.id == unit_id:
 			return unit
 	return null

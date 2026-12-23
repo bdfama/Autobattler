@@ -135,8 +135,8 @@ static func charm_info(charm: CharmData) -> Dictionary:
 		"title": charm.display_name, "kind": "Charm", "picture": charm.art, "zoom": Vector2(256, 256),
 		"element": CardData.Element.NEUTRAL, "rarity": charm.rarity, "level": 0,
 		"origin": CardInstance.Origin.NONE, "price": -1, "maxed": false,
-		"strip": [["", "Charm", "Raises your Mult; charms count from left to right"]],
-		"blocks": [["", charm.build_description(), false]],
+		"strip": [["speed", CharmBar.time_text(charm), "Charge time"], ["", CharmBar.pace_of(charm), CharmBar.ORDER_TEXT]],
+		"blocks": [["", charm.build_description(), false], ["", CharmBar.ORDER_TEXT, true]],
 	}
 
 

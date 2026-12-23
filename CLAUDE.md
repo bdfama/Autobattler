@@ -50,6 +50,7 @@ Every agent adds tests for its own area in `tests/`. The main session runs the w
 
 ## Testing
 - Tests: `godot --headless --path . -s tests/run_tests.gd` (exit code 0 = pass; prints a win-rate table).
+- Faster, the same tests in four parts at once (about a minute): `python3 tests/run_parallel.py`.
 - After adding a `class_name` or assets: `godot --headless --path . --import`.
 - Headless start: `godot --headless --path . --quit-after 30`.
 

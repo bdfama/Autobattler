@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UnlockGoal" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unlock_goal.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"attunement"
+text = "Play 3 spells of one element in a row, 5 times"
+event = &"element_row"
+need = 5

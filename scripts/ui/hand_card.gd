@@ -1,8 +1,7 @@
 class_name HandCard
 extends Control
 ## One place in the hand: the top card of a stack of equal cards, with the stack behind it, the
-## badge above (what it does to the Mult), the strip on the art (the skill it sets off) and,
-## for a hero skill, the bar that runs down until it casts by itself.
+## strip on the art (the skill it sets off), a red glow when it breaks the combo and, for a hero skill, the bar that runs down until it casts by itself.
 
 signal clicked
 ## The left button went down on the card, at this screen position.
@@ -11,8 +10,7 @@ signal hovered(on: bool)
 
 const SIZE := Vector2(120, 180)
 const GHOST_STEP := Vector2(6, -6)
-const BREAK_COLOR := Color("ff6a4f")
-const BRIDGE_COLOR := Color("78ecd6")
+const BREAK_COLOR := Color("e5281e")
 const DETONATE_COLOR := Color("ff7a2d")
 const GAIN_COLOR := Color("ffd23c")
 const STRIP_BREAK := Color("b3301c")
@@ -32,9 +30,8 @@ var dimmed: bool = false
 var filtered: bool = false
 var selected: bool = false
 var is_hovered: bool = false
-var badge_text: String = ""
 ## "gain", "keep", "break", "detonate" or "".
-var badge_kind: String = ""
+var outcome: String = ""
 var strip_top: String = ""
 var strip_bottom: String = ""
 ## Share of the time left before the skill casts by itself; -1 for deck cards.
@@ -44,9 +41,6 @@ var target: Vector2
 var face: CardFace
 var _face_info: Dictionary = {}
 var _ghosts := Control.new()
-var _badge := PanelContainer.new()
-var _badge_icon: TextureRect
-var _badge_label: Label
 var _count := PanelContainer.new()
 var _count_label: Label
 var _bar := ColorRect.new()
@@ -73,20 +67,6 @@ func _init() -> void:
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.add_child(_bar_fill)
 
-	_badge.name = "Badge"
-	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_badge.add_child(row)
-	_badge_icon = CardFace.combo_icon(CardData.ComboType.BRIDGE, 16)
-	_badge_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_badge_icon)
-	_badge_label = _pixel_label(22)
-	_badge_label.name = "Value"
-	row.add_child(_badge_label)
-	_badge.visible = false
-
 	_count.name = "Count"
 	_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_count.add_theme_stylebox_override("panel", _plate(Color("fff6df")))
@@ -97,7 +77,6 @@ func _init() -> void:
 	_count.visible = false
 
 	add_child(_bar)
-	add_child(_badge)
 	add_child(_count)
 	mouse_entered.connect(func() -> void: hovered.emit(true))
 	mouse_exited.connect(func() -> void: hovered.emit(false))
@@ -167,29 +146,11 @@ func set_count(p_count: int) -> void:
 		(_ghosts.get_child(i) as Control).position = GHOST_STEP * (_ghosts.get_child_count() - i)
 
 
-## The plate and the text color of a badge, also for the player skills on the field.
-static func badge_style(kind: String) -> StyleBoxFlat:
-	var colors := {"gain": GAIN_COLOR, "keep": BRIDGE_COLOR, "break": BREAK_COLOR, "detonate": DETONATE_COLOR}
-	return _plate(colors[kind])
-
-
-static func badge_ink(kind: String) -> Color:
-	return Color.WHITE if kind in ["break", "detonate"] else Color("1b1408")
-
-
-func set_badge(kind: String, text: String) -> void:
-	badge_kind = kind
-	badge_text = text
-	_badge.visible = kind != ""
-	if kind == "":
-		return
-	_badge.add_theme_stylebox_override("panel", badge_style(kind))
-	_badge_icon.visible = kind == "keep"
-	_badge_label.visible = text != ""
-	_badge_label.text = text
-	_badge_label.add_theme_color_override("font_color", badge_ink(kind))
-	_badge.reset_size()
-	_badge.position = Vector2(roundf((SIZE.x - _badge.get_combined_minimum_size().x) / 2.0), -30)
+## What playing the card does to the combo. Nothing is written above the card: one that
+## breaks the combo glows red, a Detonate orange.
+func set_outcome(kind: String) -> void:
+	outcome = kind
+	_apply()
 
 
 func set_strip(top: String, bottom: String, color: Color) -> void:
@@ -220,8 +181,12 @@ func _apply() -> void:
 	if face == null:
 		return
 	face.set_dimmed(dimmed and not is_hovered)
-	var glow := Color.WHITE if selected else DETONATE_COLOR
-	face.set_glow(glow, 1.0 if selected or type == CardData.ComboType.DETONATE else 0.0)
+	if selected:
+		face.set_glow(Color.WHITE, 1.0)
+	elif outcome == "break":
+		face.set_glow(BREAK_COLOR, 0.7)
+	else:
+		face.set_glow(DETONATE_COLOR, 1.0 if type == CardData.ComboType.DETONATE else 0.0)
 	modulate = Color(0.45, 0.45, 0.5) if filtered and not is_hovered else Color.WHITE
 
 

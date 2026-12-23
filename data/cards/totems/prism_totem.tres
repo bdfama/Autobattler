@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+[ext_resource type="Resource" path="res://data/units/totems/prism_totem.tres" id="2_unit"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"prism_totem"
+display_name = "Prism Totem"
+kind = 0
+element = 5
+rarity = 3
+cost = 2
+flavor_text = "One light goes in. Two come out."
+unit = ExtResource("2_unit")
+for_class = &"mage"
+min_act = 3

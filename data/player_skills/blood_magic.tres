@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/vampiric_transfusion.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/hp_cost_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x1"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+target = 3
+percent = 10
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
+amount = 1500
+per_level = 350
+target = 7
+
+[resource]
+script = ExtResource("c")
+id = &"blood_magic"
+display_name = "Blood Magic"
+kind = 3
+element = 4
+combo_type = 2
+rarity = 2
+cost = 0
+art = ExtResource("a")
+flavor_text = "Everything has a price."
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+max_uses = 0
+charge_seconds = 20.0
+in_reward_pool = false

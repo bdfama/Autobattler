@@ -1,0 +1,113 @@
+class_name BossRulePanel
+extends PanelContainer
+## The boss of this world and its one rule (BossRuleData): on the map from the start of the
+## world, beside the board while you place, and in the fight as a small panel with the state.
+
+const DANGER := Color("ff6b5a")
+const SOON_SECONDS := 5.0
+
+var _text: RichTextLabel
+var _state: HBoxContainer
+var _shown: String = "" ## What _state shows now, so it is only rebuilt when that changes.
+
+
+## Null for an encounter without a rule. `width` in pixels, `act` picks the form.
+static func create(encounter: EncounterData, act: int, width: float) -> BossRulePanel:
+	if encounter == null or encounter.rule == null or encounter.enemies.is_empty():
+		return null
+	var panel := BossRulePanel.new()
+	panel._build(encounter, act, width)
+	return panel
+
+
+func _build(encounter: EncounterData, act: int, width: float) -> void:
+	name = "BossRule"
+	var rule := encounter.rule
+	var unit := encounter.enemies[0].unit
+	custom_minimum_size.x = width
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	tooltip_text = "%s (%s)\n%s: %s" % [unit.display_name, BossRuleData.form_name(act), rule.display_name, rule.text(act)]
+	var style := UiKit.panel_style(Color(UiKit.INSET, 0.94), UiKit.TRIM, 2)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 7
+	style.content_margin_bottom = 8
+	add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(column)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(top)
+	top.add_child(MultView.element_icon(unit.element, 20))
+	top.add_child(UiKit.heading(rule.display_name, 16))
+	var who := UiKit.label("%s, %s" % [unit.display_name, BossRuleData.form_name(act).to_lower()], 15, UiKit.INK)
+	who.name = "Who"
+	top.add_child(who)
+	_text = RulesText.create(rule.text(act), CardData.Element.NEUTRAL, width - 24.0, 15)
+	_text.name = "Text"
+	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_text)
+	_state = HBoxContainer.new()
+	_state.name = "State"
+	_state.add_theme_constant_override("separation", 5)
+	_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_state.visible = false
+	column.add_child(_state)
+
+
+## In the fight: the state instead of the text, which stays in the tooltip.
+func show_status(status: Dictionary) -> void:
+	if _text.visible:
+		_text.visible = false
+		_state.visible = true
+		reset_size()
+	var line := _line_of(status)
+	var key := str(line) + str(status.get("elements", []))
+	if key == _shown:
+		return
+	_shown = key
+	for child in _state.get_children():
+		_state.remove_child(child)
+		child.queue_free()
+	for element: int in status.get("elements", []):
+		if element != CardData.Element.NEUTRAL:
+			_state.add_child(MultView.element_icon(element, 20))
+	_state.add_child(UiKit.label(line[0], 16, DANGER if line[1] else UiKit.INK))
+
+
+## [text, whether it is a warning]
+static func _line_of(status: Dictionary) -> Array:
+	match status["id"]:
+		&"devour":
+			var left := ceili(status["seconds_left"])
+			if status["would_choke"]:
+				return ["Bite in %d s: he will choke" % left, false]
+			return ["Bite in %d s" % left, status["seconds_left"] <= SOON_SECONDS]
+		&"six_hands":
+			return ["%d of %d hands closed" % [status["closed"], status["hands"]], status["closed"] > 0]
+		&"fair_duel":
+			return ["His hits: x%.1f" % status["factor"], status["factor"] >= status["cap"] - 0.05]
+		&"dizzying_dust":
+			return ["%d / %d Chain cards" % [status["count"], status["cards"]], status["count"] >= status["cards"]]
+	return ["", false]
+
+
+## The word that pops over the boss for a `boss_rule` event; "" for none.
+static func note_of(event: Dictionary) -> String:
+	match event["step"]:
+		&"bite":
+			return "Devour!"
+		&"choke":
+			return "Chokes!"
+		&"hand_open":
+			return "Hand opened"
+		&"hand_close":
+			return "Hand closed"
+		&"strike":
+			return "Strikes back!"
+		&"dizzy":
+			return "Dizzy!"
+	return ""

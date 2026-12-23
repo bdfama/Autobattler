@@ -2,12 +2,14 @@ extends Node
 ## Knows every card, unit, encounter and relic in res://data, plus the GameRules.
 ## Drop a new .tres file in the right folder and it shows up in the game.
 
-## Encounter ids of the final bosses, in the order they rotate between runs.
+## Encounter ids of the bosses, one per world of a run. As the final boss they follow each other in the order they rotate between runs.
 const FINAL_BOSSES: Array[StringName] = [&"worldeater", &"hollow_queen", &"first_champion", &"moth_empress"]
 
 var library := ContentLibrary.new()
 ## Card designs by id (data/card_looks).
 var card_looks: Dictionary = {}
+## Target (player skill or card look) id -> UnlockGoal (data/unlock_goals).
+var unlock_goals: Dictionary = {}
 var rules: GameRules:
 	get:
 		return library.rules
@@ -15,17 +17,25 @@ var rules: GameRules:
 
 func _ready() -> void:
 	reload()
+	SaveManager.settle_last_class()
 
 
 func reload() -> void:
 	library.load_all()
 	card_looks = ContentLibrary._load_folder("res://data/card_looks")
+	unlock_goals = ContentLibrary._load_folder("res://data/unlock_goals")
 	print("CardDB: %d cards, %d units, %d encounters, %d relics, %d classes" % [
 		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size(), library.classes.size()])
 	print("CardDB: %d perks" % library.perks.size())
 
 
+## Null for an unknown id. "a+b" is the merged spell of a and b.
 func get_card(id: StringName) -> CardData:
+	var halves := String(id).split("+")
+	if halves.size() == 2:
+		var a: CardData = library.cards.get(StringName(halves[0]))
+		var b: CardData = library.cards.get(StringName(halves[1]))
+		return CardData.merge_of(a, b) if a != null and b != null else null
 	return library.cards.get(id)
 
 
@@ -41,6 +51,12 @@ func unlocked_cards() -> Array[CardData]:
 	list.assign(all_cards().filter(func(c: CardData) -> bool:
 		return c.kind != CardData.Kind.CURSE and SaveManager.is_card_unlocked(c)))
 	return list
+
+
+## Cards this class can build a deck with, locked ones included. Totems are found in the run.
+func cards_for(player_class: PlayerClassData) -> Array[CardData]:
+	return all_cards().filter(func(c: CardData) -> bool:
+		return c.kind != CardData.Kind.CURSE and not c.is_totem() and c.fits_class(player_class.id))
 
 
 ## Cards that may appear in rewards and shops for this save.
@@ -131,7 +147,7 @@ func all_charms() -> Array[CharmData]:
 func encounters_for(kind: EncounterData.Kind, floor_number: int, act: int = 1) -> Array[EncounterData]:
 	var list: Array[EncounterData] = []
 	for e: EncounterData in library.encounters.values():
-		if e.kind == kind and not e.final_boss and e.min_floor <= floor_number and e.min_act <= act:
+		if e.kind == kind and e.min_floor <= floor_number and e.min_act <= act:
 			list.append(e)
 	list.sort_custom(func(a: EncounterData, b: EncounterData) -> bool: return String(a.id) < String(b.id))
 	return list

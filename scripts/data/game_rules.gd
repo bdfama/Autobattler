@@ -143,6 +143,8 @@ extends Resource
 ## Eternal: every further act multiplies the last entry by this.
 @export var mult_hp_eternal: float = 1.25
 @export var charm_seats: int = 5
+## Shortest time of one round of the charms; after the last one they rest until then.
+@export var charm_lap_seconds: float = 15.0
 ## Gold for skipping a choice of charms while all seats are full.
 @export var charm_skip_gold: int = 30
 
@@ -237,3 +239,35 @@ func level_multiplier(level: int) -> float:
 
 func hand_size(floor_number: int) -> int:
 	return base_hand_size + floor_number / maxi(floors_per_extra_card, 1)
+
+@export_group("Mage")
+## Extra damage in percent of a merged spell whose halves have the same element.
+const SAME_ELEMENT_MERGE_BONUS := 50
+## Heroes that give their skill cards per fight in world 1; one more in every later world.
+@export var companion_slots: int = 3
+@export var companion_slots_max: int = 5
+## Seconds a companion's skill card charges, by UnitData.UnitClass name in small letters.
+@export var companion_seconds: Dictionary = {
+	"assassin": 8.0,
+	"mage": 9.0,
+	"ranger": 10.0,
+	"cleric": 11.0,
+	"warrior": 12.0,
+	"sentinel": 13.0,
+}
+## Share of the charge that is already there when the fight starts.
+@export_range(0.0, 1.0) var companion_start: float = 0.5
+## Uses every spell gets back after a win (classes that merge spells).
+@export var spell_uses_per_win: int = 1
+## Chance that a hero offer is a totem instead (classes that place no heroes).
+@export var totem_offer_share: float = 0.4
+## Totem HP and damage grow by this factor per world after the first.
+@export var totem_hp_per_act: float = 1.6
+
+
+func companion_charge(unit_class: UnitData.UnitClass) -> float:
+	return float(companion_seconds.get(String(UnitData.UnitClass.keys()[unit_class]).to_lower(), 10.0))
+
+
+func companions_in(act: int) -> int:
+	return mini(companion_slots + maxi(act - 1, 0), companion_slots_max)

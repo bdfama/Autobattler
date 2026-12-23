@@ -39,7 +39,7 @@ func _find(from: Dictionary, section: String, id: String) -> Dictionary:
 
 func _test_complete(lib: ContentLibrary) -> void:
 	var cards := 0
-	for section: String in ["heroes", "spells", "player_cards", "skill_cards", "curses"]:
+	for section: String in ["heroes", "totems", "spells", "player_cards", "skill_cards", "curses"]:
 		cards += tree[section].size()
 	t.check(cards == lib.cards.size(), "export holds every card")
 	for pair: Array in [["charms", lib.charms], ["relics", lib.relics], ["perks", lib.perks], ["buff_tiles", lib.buff_tiles],
@@ -76,18 +76,18 @@ func _test_plan() -> void:
 	var edited := _copy(tree)
 	_find(edited, "spells", "fireball")["cost"] = 3
 	_find(edited, "spells", "fireball")["_text_per_level"] = ["Burns the moon"]
-	_find(edited, "charms", "echo")["amount"] = 0.25
+	_find(edited, "charms", "echo")["window_amount"] = 2.5
 	_find(edited, "charms", "echo")["note"] = "Make it glow"
 	_find(edited, "heroes", "briarwyn")["unit"]["skills"][1]["status"] = "Burn"
 	_find(edited, "heroes", "briarwyn")["merge_skill"]["values"]["seconds"] = 8
 	edited["rules"]["mult_same"] = 0.3
-	edited["charms"].append({"id": "test_charm", "display_name": "Test", "op": "Add", "rule": "kill", "amount": 0.1, "text": "+{amount}"})
+	edited["charms"].append({"id": "test_charm", "display_name": "Test", "charge_seconds": 3, "add": 0.1, "text": "+{add}"})
 	edited["relics"] = edited["relics"].slice(1)
 	var steps := content.plan(tree, edited)
 	var names: Array = steps.map(func(s: Dictionary) -> String: return "%s %s %s" % [s["action"], s["id"], s["field"]])
 	names.sort()
 	t.check(content.errors.is_empty(), "a good edit has no errors: %s" % ", ".join(content.errors))
-	t.check(names == ["add test_charm ", "set  mult_same", "set briarwyn merge_skill.values", "set briarwyn unit.skills", "set echo amount", "set fireball cost"],
+	t.check(names == ["add test_charm ", "set  mult_same", "set briarwyn merge_skill.values", "set briarwyn unit.skills", "set echo window_amount", "set fireball cost"],
 		"the plan has exactly the edits: %s" % ", ".join(names))
 	var remarks := "\n".join(content.remarks)
 	t.check(remarks.contains("Make it glow") and remarks.contains("Burns the moon") and remarks.contains("left as it is"),
@@ -117,15 +117,15 @@ func _test_mistakes() -> void:
 ## The game moved on after the export: other changes stay, the same field is a conflict.
 func _test_newer_game() -> void:
 	var old := _copy(tree)
-	_find(old, "charms", "echo")["amount"] = 0.05
+	_find(old, "charms", "echo")["window_amount"] = 1.5
 	var edited := _copy(old)
-	_find(edited, "charms", "spark")["amount"] = 0.2
+	_find(edited, "charms", "spark")["add"] = 0.5
 	var steps := content.plan(old, edited)
 	t.check(steps.size() == 1 and steps[0]["id"] == "spark" and content.errors.is_empty(), "a newer change in the game stays")
 	var old_names := old.duplicate(true)
 	_find(old_names, "spells", "vine_snare")["element"] = "Nature"
 	t.check(content.plan(old_names, old_names.duplicate(true)).is_empty() and content.errors.is_empty(), "a file with the old element names imports")
-	_find(edited, "charms", "echo")["amount"] = 0.5
+	_find(edited, "charms", "echo")["window_amount"] = 2.5
 	content.plan(old, edited)
 	t.check(content.errors.size() == 1, "a field that both sides changed is a conflict")
 

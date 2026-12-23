@@ -4,8 +4,8 @@ extends Control
 ## ones stack, the player sorts and filters them; many overlap, none leaves the screen.
 ## The battle screen gives the items with `set_items`, one per card:
 ## {"key", "card" or "unit", "element", "type", "info" (CardFace), "dimmed", "time_left" (-1 for
-## deck cards), "urgency" (lower is played first), "fit" (lower fits better), "badge" [kind,
-## text], "strip" [top, bottom, color]}
+## deck cards), "urgency" (lower is played first), "fit" (lower fits better), "outcome" ("gain", "keep",
+## "break", "detonate"), "strip" [top, bottom, color]}
 
 ## A card of the deck was clicked.
 signal card_clicked(card: CardInstance)
@@ -141,8 +141,7 @@ func set_items(p_items: Array[Dictionary]) -> void:
 		view.set_count(stack.size())
 		view.set_dimmed(top.get("dimmed", false))
 		view.set_time(top.get("time_left", -1.0))
-		var badge: Array = top.get("badge", ["", ""])
-		view.set_badge(badge[0], badge[1])
+		view.set_outcome(top.get("outcome", ""))
 		var strip: Array = top.get("strip", ["", "", Color.WHITE])
 		view.set_strip(strip[0], strip[1], strip[2])
 		for item: Dictionary in stack:
@@ -224,7 +223,7 @@ func _group(view: HandCard) -> String:
 			return "%s %d" % [off, view.element]
 		"type":
 			return "%s %d" % [off, view.type]
-	return "%s %s" % [off, view.badge_kind]
+	return "%s %s" % [off, view.outcome]
 
 
 func _cards_filtered(view: HandCard) -> bool:
@@ -261,7 +260,7 @@ func _layout() -> void:
 			view.scale = Vector2.ONE * HOVER_SCALE
 			at = Vector2(clampf(x - 3.0, 330.0, 1280.0 - width * HOVER_SCALE - 4.0), HOVER_TOP)
 		view.set_state(off, chosen, up)
-		# In a crowded hand only the badge fits; the skill it sets off shows once the card is raised.
+		# In a crowded hand only the red glow fits; the skill it sets off shows once the card is raised.
 		view.face.show_strip(step >= STRIP_ROOM or i == count - 1 or up or chosen)
 		view.target = at.round()
 		if not view.has_meta(&"flying"):

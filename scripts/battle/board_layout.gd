@@ -21,6 +21,20 @@ const LAYOUTS: Dictionary = {
 		"spots": {Vector2i(3, 3): Spot.EMBER, Vector2i(5, 4): Spot.MIRE}},
 	&"frost": {"island": &"frost", "gone": [],
 		"spots": {Vector2i(2, 4): Spot.MIRE, Vector2i(4, 3): Spot.MIRE}},
+	&"storm": {"island": &"storm", "gone": [], "spots": {}},
+	&"storm_2": {"island": &"storm", "gone": [], "spots": {Vector2i(3, 3): Spot.MIRE}},
+	&"storm_3": {"island": &"storm", "gone": [], "spots": {Vector2i(2, 4): Spot.EMBER, Vector2i(4, 3): Spot.MIRE}},
+	&"light": {"island": &"light", "gone": [], "spots": {}},
+	&"light_2": {"island": &"light", "gone": [], "spots": {Vector2i(3, 3): Spot.EMBER}},
+	&"light_3": {"island": &"light", "gone": [], "spots": {Vector2i(2, 3): Spot.EMBER, Vector2i(4, 4): Spot.EMBER}},
+	&"water": {"island": &"water", "gone": [], "spots": {}},
+	&"water_2": {"island": &"water", "gone": [], "spots": {Vector2i(3, 3): Spot.MIRE}},
+	&"water_3": {"island": &"water", "gone": [], "spots": {Vector2i(2, 4): Spot.MIRE, Vector2i(4, 3): Spot.MIRE}},
+	# The arenas of the final bosses, named after the encounter: the same in every world, no spots.
+	&"moth_empress": {"island": &"moth_empress", "gone": [], "spots": {}},
+	&"worldeater": {"island": &"worldeater", "gone": [], "spots": {}},
+	&"hollow_queen": {"island": &"hollow_queen", "gone": [], "spots": {}},
+	&"first_champion": {"island": &"first_champion", "gone": [], "spots": {}},
 }
 ## Cells of the buff tiles you earn per zone, in that order. They exist on every layout.
 const TILE_CELLS: Dictionary = {
@@ -30,6 +44,14 @@ const TILE_CELLS: Dictionary = {
 }
 ## Layout ids per world; fights in a world take turns by floor.
 const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember_corner"], [&"spire", &"frost", &"spire_cross"]]
+
+## Fights whose enemies are mostly of this element have their own battlefield in every world: one
+## layout per world, with as many debuff spots as the other layouts there.
+const ELEMENT_LAYOUTS: Dictionary = {
+	CardData.Element.LIGHTNING: [&"storm", &"storm_2", &"storm_3"],
+	CardData.Element.LIGHT: [&"light", &"light_2", &"light_3"],
+	CardData.Element.WATER: [&"water", &"water_2", &"water_3"],
+}
 
 var id: StringName = &"plain"
 var island: StringName = &"verdant"
@@ -59,8 +81,15 @@ static func of(layout_id: StringName) -> BoardLayout:
 	return layout
 
 
-## The battlefield of a fight; the Eternal cycles through the worlds.
-static func for_fight(act: int, floor_number: int) -> BoardLayout:
+## The battlefield of a fight; the Eternal cycles through the worlds. `element` is what most of
+## the enemies have; `arena` is `EncounterData.arena()`, a layout that goes before everything else.
+static func for_fight(act: int, floor_number: int, element: CardData.Element = CardData.Element.NEUTRAL,
+		arena: StringName = &"") -> BoardLayout:
+	if LAYOUTS.has(arena):
+		return of(arena)
+	if ELEMENT_LAYOUTS.has(element):
+		var own: Array = ELEMENT_LAYOUTS[element]
+		return of(own[posmod(act - 1, own.size())])
 	var names: Array = WORLDS[posmod(act - 1, WORLDS.size())]
 	return of(names[posmod(floor_number - 1, names.size())])
 

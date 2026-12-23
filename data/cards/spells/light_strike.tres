@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_eff"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_card"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="e_damage"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/light_strike.png" id="art"]
+
+[sub_resource type="Resource" id="Effect_0"]
+script = ExtResource("e_damage")
+amount = 140
+per_level = 70
+
+[resource]
+script = ExtResource("2_card")
+id = &"light_strike"
+display_name = "Light Strike"
+element = 5
+art = ExtResource("art")
+effects = Array[ExtResource("1_eff")]([SubResource("Effect_0")])
+max_uses = 0
+for_class = &"mage"
+spell_group = 1
+flavor_text = "The second lesson: light bites back."

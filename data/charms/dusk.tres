@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CharmData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/charm_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/charms/dusk.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"dusk"
+display_name = "Dusk Charm"
+art = ExtResource("2")
+rarity = 4
+times = 2.0
+special = &"pain"
+special_amount = 0.03
+jump = Array[int]([4])
+text = "x{times} Mult, but you lose {special_percent}% HP. Chain jumps to Dark."

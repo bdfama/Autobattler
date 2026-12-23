@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="BossRuleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_rule_data.gd" id="1_rule"]
+
+[resource]
+script = ExtResource("1_rule")
+id = &"fair_duel"
+display_name = "Fair Duel"
+texts = Array[String](["His hits get {share}% of your Mult bonus, up to x{cap}.", "His hits get {share}% of your Mult bonus, up to x{cap}.", "His hits get {share}% of your Mult bonus, up to x{cap}. When your combo breaks, he uses his skill at once."])
+values = {
+"share": [
+10,
+20,
+30
+],
+"cap": [
+1.5,
+2,
+3
+],
+"strikes": [
+0,
+0,
+1
+]
+}
+hp_factors = Array[float]([0.17, 0.22, 0.25])
+attack_factors = Array[float]([0.45, 0.5, 0.65])

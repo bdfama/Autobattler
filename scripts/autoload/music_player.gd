@@ -8,7 +8,11 @@ signal volume_changed(value: float)
 const MUSIC_DIR := "res://audio/music/"
 const MENU_TRACK := "menu"
 ## Fights and elites whose enemies are mostly of this element have their own track in every world.
-const ELEMENT_TRACKS := {CardData.Element.DARK: "fight_shadow"}
+const ELEMENT_TRACKS := {
+	CardData.Element.DARK: "fight_shadow",
+	CardData.Element.LIGHTNING: "fight_lightning",
+	CardData.Element.LIGHT: "fight_light",
+}
 ## The files behind MENU_TRACK, in playing order.
 const MENU_SONGS: Array[String] = ["menu_1", "menu_2"]
 ## Level of a track at DEFAULT_VOLUME.
@@ -23,6 +27,9 @@ const FADE_OUT_SECONDS := 1.5
 const FADE_IN_SECONDS := 2.0
 ## The new track waits this long, so two melodies are never loud together.
 const FADE_IN_DELAY := 0.75
+## A song that stopped this close to its end does not resume there: the next time it starts over
+## (the menu goes on with its next song).
+const RESTART_SECONDS := 20.0
 ## Tracks with their own fade-in. The win track starts at once, so its opening is heard.
 const FADE_IN_OF := {"boss_1": 3.0, "final_boss": 3.0, WIN_TRACK: 0.05}
 
@@ -32,6 +39,8 @@ var _active: int = 0
 var _track: String = ""
 ## Track loaded in each player.
 var _loaded: Array[String] = ["", ""]
+## Index in MENU_SONGS of the menu song in each player.
+var _loaded_song: Array[int] = [0, 0]
 ## Song of MENU_SONGS that is on, and where it stopped, so it resumes after a fight.
 var _menu_song: int = 0
 var _menu_position: float = 0.0
@@ -166,6 +175,8 @@ func _start(index: int, track: String) -> void:
 	player.stop()
 	_loaded[index] = track
 	var menu := track == MENU_TRACK
+	if menu:
+		_loaded_song[index] = _menu_song
 	var path := path_for(MENU_SONGS[_menu_song] if menu else track)
 	if not ResourceLoader.exists(path):
 		push_warning("Missing music: %s" % path)
@@ -195,8 +206,8 @@ func _on_finished(index: int) -> void:
 		return
 	if _loaded[index] != MENU_TRACK:
 		return
-	_menu_song = (_menu_song + 1) % MENU_SONGS.size()
-	_menu_position = 0.0
+	_players[index].stop() # So _start does not remember the end of this song.
+	_next_menu_song(index)
 	if index != _active:
 		return # It ended while fading out; the next song waits for the menu music to return.
 	var volume := _players[index].volume_linear
@@ -204,14 +215,30 @@ func _on_finished(index: int) -> void:
 	_players[index].volume_linear = volume
 
 
+## The song after the one in this player, from its beginning.
+func _next_menu_song(index: int) -> void:
+	_menu_song = (_loaded_song[index] + 1) % MENU_SONGS.size()
+	_menu_position = 0.0
+
+
+## Where a song that stopped at `position` starts the next time.
+static func resume_position(position: float, length: float) -> float:
+	return 0.0 if position >= length - RESTART_SECONDS else position
+
+
 func _remember(index: int) -> void:
 	if not _players[index].playing:
 		return
 	var track := _loaded[index]
+	var stopped := _players[index].get_playback_position()
+	var resume := resume_position(stopped, _players[index].stream.get_length())
 	if track == MENU_TRACK:
-		_menu_position = _players[index].get_playback_position()
+		_menu_song = _loaded_song[index]
+		_menu_position = resume
+		if resume < stopped:
+			_next_menu_song(index)
 	elif track not in [WIN_TRACK, "defeat"]:
-		_battle_positions[track] = _players[index].get_playback_position()
+		_battle_positions[track] = resume
 
 
 func _stop_all() -> void:

@@ -12,6 +12,8 @@ const FORMAT := 1
 ## `kind`: CardData.Kind of the cards in the section. `new_folder`: where added entries go.
 const SECTIONS: Array[Dictionary] = [
 	{"name": "heroes", "folder": "res://data/cards/heroes", "type": "CardData", "kind": CardData.Kind.HERO},
+	{"name": "totems", "folder": "res://data/cards/totems", "type": "CardData", "kind": CardData.Kind.HERO},
+	{"name": "totem_units", "folder": "res://data/units/totems", "type": "UnitData"},
 	{"name": "spells", "folder": "res://data/cards/spells", "type": "CardData", "kind": CardData.Kind.SPELL, "new_folder": "res://data/cards/spells/set"},
 	{"name": "player_cards", "folder": "res://data/cards/players", "type": "CardData", "kind": CardData.Kind.PLAYER},
 	{"name": "skill_cards", "folder": "res://data/cards/skills", "type": "CardData", "kind": CardData.Kind.SKILL},
@@ -28,6 +30,7 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "player_classes", "folder": "res://data/classes", "type": "PlayerClassData"},
 	{"name": "hero_classes", "folder": "res://data/hero_classes", "type": "HeroClassData"},
 	{"name": "enemies", "folder": "res://data/units/enemies", "type": "UnitData"},
+	{"name": "boss_rules", "folder": "res://data/boss_rules", "type": "BossRuleData"},
 	{"name": "encounters", "folder": "res://data/encounters", "type": "EncounterData"},
 ]
 ## Not a list of entries but one object: data/rules.tres.
@@ -38,7 +41,7 @@ const HERO_PARTS: Array[String] = ["unit", "merge_skill", "bond_skill"]
 ## Fields that are shown even when they have the default value. They can't be left out.
 const ALWAYS := {
 	"CardData": ["display_name", "element", "rarity", "cost"],
-	"CharmData": ["display_name", "rarity", "op", "rule", "amount", "need", "text"],
+	"CharmData": ["display_name", "rarity", "charge_seconds", "text"],
 	"RelicData": ["display_name", "rarity"],
 	"PerkData": ["display_name", "for_heroes", "for_items", "for_spells"],
 	"BuffTileData": ["display_name", "zone", "tier", "text"],
@@ -63,7 +66,7 @@ const FROM_CLASS: Array[String] = ["unit_class", "preferred_zone", "max_hp", "at
 	"crit_chance", "magic_power", "armor", "magic_resist", "ability_mana"]
 ## Plain ints that stand for a name: "Class.field" -> names by value.
 static var _int_names: Dictionary = {
-	"CharmData.elements": CardData.Element, "CleanseEffect.only": BattleUnit.Status,
+	"CharmData.elements": CardData.Element, "CharmData.jump": CardData.Element, "CleanseEffect.only": BattleUnit.Status,
 }
 ## Dictionaries with a rarity as key.
 const RARITY_KEYS: Array[String] = ["relic_rarity_weights", "card_rarity_weights"]
@@ -86,7 +89,7 @@ func _init(p_lib: ContentLibrary) -> void:
 	for section in SECTIONS:
 		var found := {}
 		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
-				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters]:
+				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules]:
 			for res: Resource in pool.values():
 				if res.resource_path.begins_with(section["folder"] + "/"):
 					found[String(res.id)] = res

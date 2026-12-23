@@ -1,7 +1,7 @@
 {
   "the_game": {
     "pitch": "Fusebound is a roguelite deckbuilder autobattler. You pick a class and a deck, place heroes on a board opposite enemies you can see, and the fight plays itself while you play spells and the skill cards of your heroes. The order of your cards decides how hard your side hits.",
-    "goal_of_a_run": "Clear 3 worlds with 1, 2 and 3 bosses at the end. After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
+    "goal_of_a_run": "Clear 3 worlds with one boss at the end of each. After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
     "words": {
       "You / the Player": "The Warrior or the Mage. Stands beside the battlefield, has HP, can hold skills.",
       "Hero": "A unit that you place on the board.",
@@ -13,7 +13,7 @@
   },
   "a_run": {
     "start": "Your deck has {deck_size} cards, with at most {max_spell_copies} copies of a spell or player card and 1 of any other card. You start with all its combat cards, but only {starting_heroes} random heroes (one Nature and one Mech if the deck has both) and {starting_gear} skill card. The rest of the deck comes back as rewards. You also choose 1 of 3 Common charms.",
-    "map": "Each world is a branching map with 5 lanes and {map_floors} floors, the last one a boss; worlds 2 and 3 have extra boss floors. The first floor is a fight and the floor before the first boss is a campfire. Fight nodes show the main element of the enemies.",
+    "map": "Each world is a branching map with 5 lanes and {map_floors} floors, the last one a boss. The first floor is a fight and the floor before the first boss is a campfire. Fight nodes show the main element of the enemies.",
     "node_types": {
       "Fight": "Normal enemies.",
       "Elite": "Stronger. Its toughest enemy curses you when its curse bar is full, unless you kill it first.",
@@ -69,30 +69,21 @@
       "the opposite element (Fire and Water, Earth and Lightning, Light and Dark)": "+{mult_opposite}",
       "Bridge or Detonate": "nothing, and it breaks nothing"
     },
-    "break": "Any other element breaks the combo: all Mult won in this fight is gone, also what counting charms won. Charms with a fixed condition on the board stay.",
+    "break": "Any other element breaks the combo: all Mult won in this fight is gone, also what charms gave. The round of the charms runs on.",
     "enemy_hp": "To answer the Mult, enemies have extra HP per world: see mult_hp_per_act in rules."
   },
   "charms": {
-    "what": "Charms raise the Mult. You have {charm_seats} seats. They work from left to right after the order of your cards, so first adding and then multiplying gives more. You can move them.",
-    "op": {
-      "Add": "+amount Mult each time the rule counts.",
-      "Times": "Multiplies the Mult by amount while the condition is met.",
-      "Copy": "Does what the charm to its right does.",
-      "Keep": "Protects the combo: forgive (the first need wrong elements break nothing), soften (keeps the share amount after a break), link (the elements in elements chain with each other)."
-    },
-    "rules_of_add": {
-      "reaction": "every reaction", "crit": "every crit", "kill": "every dead enemy", "card": "every card you play",
-      "same": "a card of the same element", "opposite": "a card of the opposite element", "dusk": "a Dark or Light card",
-      "big_card": "a card of need or more energy", "skill": "every hero skill", "time": "every need seconds",
-      "heroes": "per hero on the board", "elements": "per different element among your heroes",
-      "gold": "per need gold you hold", "bosses": "per boss beaten in this run"
-    },
-    "rules_of_times": {
-      "mono": "all heroes share one element, at least need heroes", "few_heroes": "at most need heroes",
-      "front": "need or more heroes in the front rows", "merged": "need or more merged heroes",
-      "unmerged": "need or more heroes and none merged", "cards": "need cards played in this fight"
-    },
-    "note": "The rules above exist in the code, also the ones no charm uses yet. A new charm can use any of them without programming."
+    "what": "Charms are timed. You have {charm_seats} seats and can move the charms. In a fight one charm charges at a time (charge_seconds), from left to right; when it is full it goes off and the next one starts. After the last one the round starts again, but never sooner than {charm_lap_seconds} seconds after it began. The order matters: first adding and then multiplying gives more, multiplying first gives it sooner.",
+    "pace": "2 seconds is rush, 3 is build-up, 5 or more is stall.",
+    "condition": "What must be true when it goes off, else nothing happens. front, merged, unmerged, heroes, mono: at least need such heroes at the start of the fight. cards: need cards played since last time. first: only the first time in a fight.",
+    "add": "Added to the Mult. per multiplies it by a count: card (cards since last time), gold (per per_amount gold), elements (of your heroes), bosses (beaten this run), laps (how often it went off).",
+    "times": "Multiplies the Mult, once per combo: again after a break or a Detonate.",
+    "jump": "The chain jumps to this element and keeps its Mult. With several elements they take turns.",
+    "window": "For window_seconds: same / opposite (the next such card gives window_amount times its Mult), big_card (the next card of window_need energy gives window_amount extra), detonate (the next Detonate uses window_amount times the Mult), link (the two elements chain with each other).",
+    "guard": "soften: a break leaves guard_amount of the Mult. forgive: the next wrong element breaks nothing.",
+    "shield_and_heal": "For the whole team and You, as a share of max HP.",
+    "special": "reaction, crit, mana, burn, cleanse, hurry, pain, repeat: see the texts of the charms that use them.",
+    "note": "A new charm can mix all of these without programming."
   },
   "heroes": {
     "numbers": "HP, attack and other stats come from one of six hero classes (section hero_classes), with a small twist for the type and element of the hero. To make one hero stronger you change its skills; to make a kind of hero stronger you change its hero class.",

@@ -10,18 +10,24 @@
 [ext_resource type="Resource" path="res://data/cards/heroes/gravemind_unit.tres" id="7_4clds"]
 [ext_resource type="Resource" path="res://data/cards/heroes/briarwyn.tres" id="8_6eowd"]
 [ext_resource type="Resource" path="res://data/cards/spells/fireball.tres" id="9_tm5w4"]
-[ext_resource type="Resource" path="res://data/cards/spells/poison_cloud.tres" id="10_7pgy1"]
-[ext_resource type="Resource" path="res://data/cards/spells/tidal_wave.tres" id="11_dfke3"]
-[ext_resource type="Resource" path="res://data/cards/spells/life_drain.tres" id="12_3rej4"]
-[ext_resource type="Resource" path="res://data/cards/spells/mending_light.tres" id="13_2lla4"]
 [ext_resource type="Resource" path="res://data/cards/players/focus.tres" id="14_gaqei"]
-[ext_resource type="Resource" path="res://data/cards/players/barrier.tres" id="15_bcgfw"]
 
 [ext_resource type="Resource" path="res://data/cards/skills/fire_nova.tres" id="16_nova"]
-[ext_resource type="Resource" path="res://data/cards/skills/arcane_mind.tres" id="17_mind"]
 [ext_resource type="Texture2D" path="res://art/units/player_mage/east.png" id="20_figure"]
 [ext_resource type="Resource" path="res://data/player_skills/meteor.tres" id="ps_meteor"]
 [ext_resource type="Resource" path="res://data/player_skills/arcane_barrier.tres" id="ps_arcane_barrier"]
+[ext_resource type="Resource" path="res://data/player_skills/blood_magic.tres" id="ps_blood_magic"]
+[ext_resource type="Resource" path="res://data/player_skills/echo.tres" id="ps_echo"]
+[ext_resource type="Resource" path="res://data/player_skills/attunement.tres" id="ps_attunement"]
+[ext_resource type="Texture2D" path="res://art/ui/player_setup/big_mage.png" id="setup_big"]
+[ext_resource type="Texture2D" path="res://art/ui/player_setup/bg_mage.png" id="setup_bg"]
+
+[ext_resource type="Resource" path="res://data/cards/totems/stone_totem.tres" id="21_stone"]
+[ext_resource type="Resource" path="res://data/cards/spells/dark_strike.tres" id="own_dark_strike"]
+[ext_resource type="Resource" path="res://data/cards/spells/light_strike.tres" id="own_light_strike"]
+[ext_resource type="Resource" path="res://data/cards/spells/light_ray.tres" id="own_light_ray"]
+[ext_resource type="Resource" path="res://data/cards/spells/dark_energy_ball.tres" id="own_dark_energy_ball"]
+[ext_resource type="Resource" path="res://data/cards/spells/water_repel.tres" id="own_water_repel"]
 
 [sub_resource type="Resource" id="Resource_sw8na"]
 script = ExtResource("2_7i70b")
@@ -42,12 +48,19 @@ effects = Array[ExtResource("1_ntoji")]([SubResource("Resource_sw8na"), SubResou
 script = ExtResource("4_srxku")
 id = &"mage"
 display_name = "Mage"
-description = "Fights with a deck full of spells and only a few mage heroes. Less HP, more energy."
+description = "Fights alone: merges spells, borrows skills of heroes, hides behind totems."
 element = 1
 figure = ExtResource("20_figure")
 sort_order = 1
 card_look = &"crystal"
+places_heroes = false
+merges_spells = true
+unlocked_by = &"warrior"
+starting_extras = Array[ExtResource("5_wtygw")]([ExtResource("21_stone")])
 max_hp = 600
-starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("11_dfke3"), ExtResource("11_dfke3"), ExtResource("12_3rej4"), ExtResource("12_3rej4"), ExtResource("13_2lla4"), ExtResource("13_2lla4"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("15_bcgfw"), ExtResource("16_nova"), ExtResource("17_mind")])
+starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("own_light_ray"), ExtResource("own_light_ray"), ExtResource("own_dark_energy_ball"), ExtResource("own_dark_energy_ball"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("16_nova")])
 passive = SubResource("Resource_aivfd")
 skills = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_arcane_barrier")])
+big_art = ExtResource("setup_big")
+setup_background = ExtResource("setup_bg")
+skill_pool = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_blood_magic"), ExtResource("ps_arcane_barrier"), ExtResource("ps_echo"), ExtResource("ps_attunement")])

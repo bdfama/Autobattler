@@ -9,6 +9,9 @@ const EPSILON := 0.0001
 const DETONATE_FROM := 2.5
 ## Your own Detonate charges again, so it is also used when only a combo shorter than this is lost.
 const SHORT_COMBO := 3
+## Seconds a companion's card that does not raise the Mult waits for a better moment.
+const COMPANION_WAIT := 2.0
+const COMPANION_WAIT_MAX := 6.0
 
 
 ## Plays the skill cards and your own skills worth playing now; call it after every step.
@@ -17,6 +20,8 @@ static func play_skills(sim: BattleSim) -> void:
 		var next := _raising(sim)
 		if next == null:
 			next = _expiring(sim)
+		if next == null:
+			next = _waiting(sim)
 		if next == null or not sim.play_skill(next):
 			break
 	for row in sim.player_skill_cards():
@@ -51,7 +56,7 @@ static func worth(sim: BattleSim, type: int, outlook: Dictionary) -> float:
 		CardData.ComboType.BRIDGE:
 			return 0.05 if sim.mult.last_element != CardData.Element.NEUTRAL and not sim.mult.bridged else 0.0
 		CardData.ComboType.DETONATE:
-			return 1.0 if sim.mult.value() >= DETONATE_FROM else -1.0
+			return 1.0 if sim.mult.value() >= DETONATE_FROM or (sim.boss_rules != null and sim.boss_rules.wants_detonate(sim)) else -1.0
 	return outlook["gain"] + (0.1 if outlook["kind"] == &"bridge" else 0.0)
 
 
@@ -65,6 +70,18 @@ static func _raising(sim: BattleSim) -> BattleUnit:
 			best = card["unit"]
 			best_gain = gain
 	return best
+
+
+## Cards of companions never run out, but a waiting one does not charge the next: soon it is played
+## when that costs little Mult, and later in any case.
+static func _waiting(sim: BattleSim) -> BattleUnit:
+	for card in sim.ready_skills():
+		if not card["companion"] or not card["playable"] or card["waited"] < COMPANION_WAIT:
+			continue
+		if card["waited"] >= COMPANION_WAIT_MAX or sim.mult.streak < SHORT_COMBO \
+				or worth(sim, card["combo_type"], sim.outlook_skill(card["unit"])) > -EPSILON:
+			return card["unit"]
+	return null
 
 
 ## Of the cards about to run out, the one after which most of the others fit. A card that would

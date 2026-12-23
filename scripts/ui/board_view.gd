@@ -17,15 +17,27 @@ const SCREEN := Vector2(1280, 720)
 const ART_SCALE := 2.0
 ## How far the bars of a unit may move up to stay clear of its neighbours'.
 const MAX_HUD_LIFT := 44.0
-## Every island: texture and the pixel of the floor's top corner in it.
+## The lines on some floors (`glow`) slowly dim and brighten: seconds per wave, lowest and highest alpha.
+const GLOW_SECONDS := 5.0
+const GLOW_MIN := 0.3
+const GLOW_MAX := 1.0
+## Every island: texture and the pixel of the floor's top corner in it. `glow` is an optional
+## picture of the same size with only the floor lines.
 const ISLANDS: Dictionary = {
-	&"verdant": {"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37)},
+	&"verdant": {"texture": "res://art/battlefields/verdant.png", "corner": Vector2(338, 52)},
 	&"ember": {"texture": "res://art/battlefields/ember.png", "corner": Vector2(344, 25)},
 	&"spire": {"texture": "res://art/battlefields/spire.png", "corner": Vector2(345, 54)},
-	&"verdant_steps": {"texture": "res://art/battlefields/verdant_steps.png", "corner": Vector2(285, 37)},
+	&"verdant_steps": {"texture": "res://art/battlefields/verdant_steps.png", "corner": Vector2(278, 52)},
 	&"ember_corner": {"texture": "res://art/battlefields/ember_corner.png", "corner": Vector2(344, 10)},
 	&"spire_cross": {"texture": "res://art/battlefields/spire_cross.png", "corner": Vector2(315, 34)},
 	&"frost": {"texture": "res://art/battlefields/frost.png", "corner": Vector2(341, 48)},
+	&"storm": {"texture": "res://art/battlefields/storm.png", "corner": Vector2(335, 64)},
+	&"light": {"texture": "res://art/battlefields/light.png", "corner": Vector2(349, 40), "glow": "res://art/battlefields/light_glow.png"},
+	&"water": {"texture": "res://art/battlefields/water.png", "corner": Vector2(345, 42), "glow": "res://art/battlefields/water_glow.png"},
+	&"moth_empress": {"texture": "res://art/battlefields/moth_empress.png", "corner": Vector2(360, 64), "glow": "res://art/battlefields/moth_empress_glow.png"},
+	&"worldeater": {"texture": "res://art/battlefields/worldeater.png", "corner": Vector2(347, 57), "glow": "res://art/battlefields/worldeater_glow.png"},
+	&"hollow_queen": {"texture": "res://art/battlefields/hollow_queen.png", "corner": Vector2(343, 80), "glow": "res://art/battlefields/hollow_queen_glow.png"},
+	&"first_champion": {"texture": "res://art/battlefields/first_champion.png", "corner": Vector2(351, 97), "glow": "res://art/battlefields/first_champion_glow.png"},
 }
 ## Shape and spots of this fight. Set before adding to the tree.
 var layout: BoardLayout = BoardLayout.plain()
@@ -52,6 +64,8 @@ var can_drop_check: Callable
 var _cells: Dictionary = {} ## Vector2i -> BoardCell
 var _island: Texture2D
 var _island_at: Vector2
+var _glow: TextureRect ## The floor lines, or null.
+var _glow_time: float = 0.0
 
 
 static func tile_tooltip(tile: BuffTileData) -> String:
@@ -131,6 +145,17 @@ func _ready() -> void:
 	_island = load(world["texture"])
 	_island_at = ORIGIN - (world["corner"] as Vector2) * ART_SCALE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if world.has("glow"):
+		_glow = TextureRect.new()
+		_glow.texture = load(world["glow"])
+		_glow.position = _island_at
+		_glow.scale = Vector2.ONE * ART_SCALE
+		_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_glow.modulate.a = glow_alpha(0.0)
+		add_child(_glow)
+	var life := ArenaLife.create(layout.island, true)
+	if life != null:
+		add_child(life)
 	for y in BattleSim.BOARD_HEIGHT:
 		for x in BattleSim.BOARD_WIDTH:
 			if not layout.has_cell(Vector2i(x, y)):
@@ -188,7 +213,15 @@ func _draw() -> void:
 		draw_texture_rect(_island, Rect2(_island_at, _island.get_size() * ART_SCALE), false)
 
 
+## Strength of the floor lines after `time` seconds.
+static func glow_alpha(time: float) -> float:
+	return lerpf(GLOW_MIN, GLOW_MAX, 0.5 - 0.5 * cos(time * TAU / GLOW_SECONDS))
+
+
 func _process(delta: float) -> void:
+	if _glow != null:
+		_glow_time += delta
+		_glow.modulate.a = glow_alpha(_glow_time)
 	_sort_tokens()
 	_spread_huds(delta)
 

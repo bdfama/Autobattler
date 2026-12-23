@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="BossRuleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_rule_data.gd" id="1_rule"]
+
+[resource]
+script = ExtResource("1_rule")
+id = &"six_hands"
+display_name = "Six Hands"
+texts = Array[String](["{hands} closed hands each block {block}% damage. A new element or a Detonate opens one.", "{hands} closed hands each block {block}% damage. A new element or a Detonate opens one.", "{hands} closed hands each block {block}% damage. A new element or a Detonate opens one. Her skill closes the oldest, and its element is new again."])
+values = {
+"hands": [
+3,
+4,
+6
+],
+"block": [
+10,
+10,
+10
+],
+"closes": [
+0,
+0,
+1
+]
+}
+hp_factors = Array[float]([0.32, 0.36, 0.38])
+attack_factors = Array[float]([0.25, 0.32, 0.65])

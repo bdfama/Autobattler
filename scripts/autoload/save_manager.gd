@@ -2,6 +2,7 @@ extends Node
 ## Meta progression that survives between runs: gems, unlocked cards, saved deck, stats.
 
 signal gems_changed(gems: int)
+signal locks_changed
 
 const SAVE_PATH := "user://save.json"
 ## Removed cards in old saved decks -> the card that took their place.
@@ -31,6 +32,10 @@ var saved_decks: Dictionary = {}
 var card_looks: Dictionary = {}
 ## Card looks earned on top of the ones everyone has.
 var unlocked_looks: PackedStringArray = []
+## Target id -> how far its UnlockGoal is, at most `need`.
+var goal_progress: Dictionary = {}
+## Class id -> [Detonate id, Chain or Bridge id] picked in Player setup.
+var skill_choices: Dictionary = {}
 ## Class picked last time, preselected in the menus.
 var last_class: String = ""
 ## Class of the last run that was started, shown in the main menu.
@@ -55,17 +60,32 @@ var sort_minimized: bool = false
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
+## Classes (ids) that cleared all acts at least once.
+var won_classes: PackedStringArray = []
 ## Hero unit id -> campfire chat indexes ever seen.
 var seen_chats: Dictionary = {}
 ## Final boss of the last run that was started, and the ones met in this round of the cycle.
 var last_boss: StringName = &""
 var met_bosses: Array[StringName] = []
-## Debug builds treat every card as unlocked (never saved). Tests of the locks switch it off.
+## Debug builds treat everything as unlocked. set_ignore_locks() saves the choice; tests of the
+## locks just assign it.
 var ignore_locks: bool = OS.is_debug_build()
+## Headless runs (tests, balance) start unlocked, whatever the dev save says.
+var reads_lock_choice: bool = DisplayServer.get_name() != "headless"
+var _lock_choice: bool = true
 
 
 func _ready() -> void:
 	load_game()
+
+
+func set_ignore_locks(on: bool) -> void:
+	if not OS.is_debug_build():
+		return
+	_lock_choice = on
+	ignore_locks = on
+	save_game()
+	locks_changed.emit()
 
 
 func is_card_unlocked(card: CardData) -> bool:
@@ -84,9 +104,115 @@ func try_unlock(card: CardData) -> bool:
 	return true
 
 
+func is_class_unlocked(player_class: PlayerClassData) -> bool:
+	if ignore_locks and OS.is_debug_build():
+		return true
+	return player_class.unlocked_by == &"" or won_classes.has(String(player_class.unlocked_by))
+
+
+## True the first time this class wins.
+func record_class_win(class_id: StringName) -> bool:
+	if won_classes.has(String(class_id)):
+		return false
+	won_classes.append(String(class_id))
+	save_game()
+	return true
+
+
+## The class picked last, or the first unlocked one if that one is locked or gone.
+func default_class() -> PlayerClassData:
+	var last: PlayerClassData = CardDB.library.classes.get(StringName(last_class))
+	if last != null and is_class_unlocked(last):
+		return last
+	for player_class in CardDB.all_classes():
+		if is_class_unlocked(player_class):
+			return player_class
+	return null
+
+
+## Menus never start on a locked class. Called once the classes are loaded.
+func settle_last_class() -> void:
+	var fallback := default_class()
+	if fallback == null:
+		return
+	if last_class != "":
+		last_class = String(fallback.id)
+	var played: PlayerClassData = CardDB.library.classes.get(StringName(last_played))
+	if played != null and not is_class_unlocked(played):
+		last_played = String(fallback.id)
+
+
 func owns_look(id: StringName) -> bool:
 	var look: CardLook = CardDB.card_looks.get(id)
-	return look != null and (look.unlocked_by_default or unlocked_looks.has(String(id)))
+	if look == null:
+		return false
+	if ignore_locks and OS.is_debug_build():
+		return true
+	return look.unlocked_by_default or unlocked_looks.has(String(id))
+
+
+## Null when the skill or look has no goal.
+func goal_of(id: StringName) -> UnlockGoal:
+	return CardDB.unlock_goals.get(id)
+
+
+func progress_of(id: StringName) -> int:
+	return int(goal_progress.get(String(id), 0))
+
+
+## Player skills without a goal are open from the start.
+func is_skill_unlocked(card: CardData) -> bool:
+	if ignore_locks and OS.is_debug_build():
+		return true
+	var goal := goal_of(card.id)
+	return goal == null or progress_of(card.id) >= goal.need
+
+
+## Counts an event for every goal that waits for it. Returns the ids that just unlocked.
+func add_goal_event(event: StringName, amount: int = 1) -> Array[StringName]:
+	var unlocked: Array[StringName] = []
+	var counted := false
+	for id: StringName in CardDB.unlock_goals:
+		var goal: UnlockGoal = CardDB.unlock_goals[id]
+		if goal.event != event or amount <= 0 or progress_of(id) >= goal.need:
+			continue
+		counted = true
+		goal_progress[String(id)] = mini(progress_of(id) + amount, goal.need)
+		if progress_of(id) < goal.need:
+			continue
+		unlocked.append(id)
+		if CardDB.card_looks.has(id) and not unlocked_looks.has(String(id)):
+			unlocked_looks.append(String(id))
+	if counted:
+		save_game()
+	return unlocked
+
+
+## The two skills this class takes into a run: the Detonate first. A slot falls back to the class's
+## default when nothing valid is picked for it.
+func get_player_skills(player_class: PlayerClassData) -> Array[CardData]:
+	var skills: Array[CardData] = []
+	skills.assign(player_class.skills)
+	for id: Variant in skill_choices.get(String(player_class.id), []):
+		var card: CardData = CardDB.library.player_skills.get(StringName(str(id)))
+		if card != null and player_class.skill_pool.has(card) and is_skill_unlocked(card):
+			skills[_skill_slot(card)] = card
+	return skills
+
+
+## Locked skills and skills of another class are ignored.
+func set_player_skill(player_class: PlayerClassData, card: CardData) -> void:
+	if not player_class.skill_pool.has(card) or not is_skill_unlocked(card):
+		return
+	var key := String(player_class.id)
+	var picked: Array = skill_choices.get(key, ["", ""])
+	picked[_skill_slot(card)] = String(card.id)
+	skill_choices[key] = picked
+	save_game()
+
+
+func _skill_slot(card: CardData) -> int:
+	return 0 if card.combo_type == CardData.ComboType.DETONATE else 1
 
 
 ## Stored even when not owned; CardLook.current() then keeps the class's own look.
@@ -107,7 +233,7 @@ func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck: Array[CardData] = []
 	for id in saved_decks.get(String(player_class.id), PackedStringArray()):
 		var card := CardDB.get_card(StringName(REPLACED_CARDS.get(String(id), id)))
-		if card != null and not card.shelved and is_card_unlocked(card):
+		if card != null and not card.shelved and is_card_unlocked(card) and card.fits_class(player_class.id):
 			deck.append(card)
 	if CardDB.library.validate_deck(deck) != "":
 		deck = starting_deck(player_class)
@@ -235,6 +361,9 @@ func save_game() -> void:
 		"saved_decks": _decks_to_json(),
 		"card_looks": card_looks,
 		"unlocked_looks": Array(unlocked_looks),
+		"goal_progress": goal_progress,
+		"skill_choices": skill_choices,
+		"ignore_locks": _lock_choice,
 		"last_class": last_class,
 		"last_played": last_played,
 		"player_name": player_name,
@@ -249,6 +378,7 @@ func save_game() -> void:
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
+		"won_classes": Array(won_classes),
 		"seen_chats": seen_chats,
 		"last_boss": String(last_boss),
 		"met_bosses": met_bosses.map(func(id: StringName) -> String: return String(id)),
@@ -275,6 +405,19 @@ func load_game() -> void:
 		for class_id: String in looks:
 			card_looks[class_id] = String(looks[class_id])
 	unlocked_looks = PackedStringArray(data.get("unlocked_looks", []))
+	goal_progress.clear()
+	var progress: Variant = data.get("goal_progress", {})
+	if progress is Dictionary:
+		for id: String in progress:
+			goal_progress[id] = int(progress[id])
+	skill_choices.clear()
+	var choices: Variant = data.get("skill_choices", {})
+	if choices is Dictionary:
+		for class_id: String in choices:
+			if choices[class_id] is Array:
+				skill_choices[class_id] = choices[class_id]
+	_lock_choice = bool(data.get("ignore_locks", true))
+	ignore_locks = OS.is_debug_build() and (_lock_choice or not reads_lock_choice)
 	last_class = String(data.get("last_class", ""))
 	last_played = String(data.get("last_played", last_class))
 	player_name = String(data.get("player_name", ""))
@@ -295,6 +438,7 @@ func load_game() -> void:
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))
+	won_classes = PackedStringArray(data.get("won_classes", []))
 	# Ids that no longer exist are dropped; this loads before CardDB, so check the cycle list.
 	var cycle: Array[StringName] = preload("res://scripts/autoload/card_db.gd").FINAL_BOSSES
 	var saved_last := StringName(str(data.get("last_boss", "")))
