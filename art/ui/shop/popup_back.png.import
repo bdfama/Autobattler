@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pcvhwxlf70li"
-path="res://.godot/imported/reroll.png-6ce464470669f24b6262052e8fe8dd37.ctex"
+uid="uid://csr4pkodogpum"
+path="res://.godot/imported/popup_back.png-6c37eaf392c86f8e45597826e8c1a59c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/reroll.png"
-dest_files=["res://.godot/imported/reroll.png-6ce464470669f24b6262052e8fe8dd37.ctex"]
+source_file="res://art/ui/shop/popup_back.png"
+dest_files=["res://.godot/imported/popup_back.png-6c37eaf392c86f8e45597826e8c1a59c.ctex"]
 
 [params]
 
