@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CharmData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/charm_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/charms/jolt.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"jolt"
+display_name = "Jolt Charm"
+art = ExtResource("2")
+rarity = 2
+charge_seconds = 2.0
+special = &"hurry"
+special_amount = 2.0
+jump = Array[int]([6])
+text = "The next charm charges {special}x as fast. Chain jumps to Lightning."
