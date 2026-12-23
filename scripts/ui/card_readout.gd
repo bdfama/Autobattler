@@ -15,14 +15,18 @@ var _title: Label
 var _subtitle: Label
 var _body: RichTextLabel
 var _flavor: Label
+var _symbol := Control.new()
+## CardData.AimShape shown top right, -1 for none.
+var _shape: int = -1
 
 
 static func show_for(control: Control, title: String, subtitle: String, body: String, accent: Color,
-		element: CardData.Element = CardData.Element.NEUTRAL, flavor: String = "", beside: bool = false) -> void:
+		element: CardData.Element = CardData.Element.NEUTRAL, flavor: String = "", beside: bool = false, shape: int = -1) -> void:
 	if not is_instance_valid(_instance):
 		_instance = CardReadout.new()
 		control.get_tree().root.add_child(_instance)
 	_instance._beside = beside
+	_instance._shape = shape
 	_instance._show(control, title, subtitle, body, accent, element, flavor)
 
 
@@ -51,6 +55,15 @@ func _init() -> void:
 	column.add_child(_body)
 	_flavor = _make_label(16, UiKit.MUTED)
 	column.add_child(_flavor)
+	_symbol.name = "Shape"
+	_symbol.custom_minimum_size = Vector2(26, 26)
+	_symbol.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_symbol.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_symbol.draw.connect(func() -> void:
+		if _shape >= 0:
+			AimCircle.draw_symbol(_symbol, Rect2(Vector2.ZERO, _symbol.size), _shape as CardData.AimShape, Color.WHITE))
+	_panel.add_child(_symbol)
 
 
 func _make_label(font_size: int, color: Color) -> Label:
@@ -77,6 +90,8 @@ func _show(control: Control, title: String, subtitle: String, body: String, acce
 	RulesText.set_text(_body, body, element, false, true)
 	_flavor.text = flavor
 	_flavor.visible = flavor != ""
+	_symbol.visible = _shape >= 0
+	_symbol.queue_redraw()
 	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, accent, 3))
 	_panel.visible = true
 	_panel.reset_size()

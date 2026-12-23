@@ -2,9 +2,11 @@ class_name SpellAim
 extends Node
 ## Casting a card from the hand by hand: drag it onto the field, or click it and then click
 ## the field. Aimed cards show their circle, cards with a target wait for a hero or You.
+## A skill card with a shape (`skill`, the hero whose skill it is) is aimed the same way.
 ## The battle screen pauses the fight while `active()`.
 
 signal cast_requested(card: CardInstance, focus: BattleUnit, aim: Vector2)
+signal skill_requested(unit: BattleUnit, aim: Vector2)
 ## Started, moved or stopped: the hint line should be refreshed.
 signal changed
 ## Released without casting, with the reason.
@@ -19,6 +21,10 @@ const CARD_LIFT := 34.0
 var sim: BattleSim
 ## The card being aimed, or null.
 var card: CardInstance
+## The hero whose skill card is being aimed, or null.
+var skill: BattleUnit
+## True if the skill card can be played right now: func(unit) -> bool.
+var can_play_skill: Callable
 ## True if the card can be cast right now: func(card) -> bool.
 var can_play: Callable
 ## True where the UI lies over the board: func(point) -> bool.
@@ -32,6 +38,8 @@ var _circle: AimCircle
 var _dragging: bool = false
 ## Click mode: the button went down on the field, the release casts.
 var _armed: bool = false
+## The button that pressed a skill card is still down: moving away makes it a drag.
+var _pressing: bool = false
 var _press_view: CardView
 var _press_at: Vector2
 var _point: Vector2
@@ -53,7 +61,7 @@ func setup(board: BoardView, you_bar: YouBar, hand_row: Control, views: Array[Ca
 
 
 func active() -> bool:
-	return card != null
+	return card != null or skill != null
 
 
 func start(p_card: CardInstance, drag: bool) -> void:
@@ -62,12 +70,29 @@ func start(p_card: CardInstance, drag: bool) -> void:
 		return
 	card = p_card
 	_dragging = drag
-	_armed = false
-	_hand_at = _hand_row.position.y
-	_hand_row.position.y += HAND_DROP
 	var view := _view_of(card)
 	if view != null:
 		view.get_parent().modulate.a = 0.65
+	_begin()
+
+
+## `press_at` is where the mouse button went down on the skill card, INF for a number key.
+func start_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> void:
+	cancel()
+	if not can_play_skill.call(unit):
+		return
+	skill = unit
+	_dragging = false
+	_pressing = press_at != Vector2.INF
+	_press_at = press_at
+	_point = press_at if _pressing else _board.get_viewport().get_mouse_position()
+	_begin()
+
+
+func _begin() -> void:
+	_armed = false
+	_hand_at = _hand_row.position.y
+	_hand_row.position.y += HAND_DROP
 	for other in _views:
 		other.hide_readout()
 	# No tooltips over the circle.
@@ -84,14 +109,16 @@ func start(p_card: CardInstance, drag: bool) -> void:
 
 func cancel() -> void:
 	_press_view = null
-	if card == null:
+	if not active():
 		return
 	var view := _view_of(card)
 	if view != null:
 		view.get_parent().modulate.a = 1.0
 		view.position.y = 0.0
 	card = null
+	skill = null
 	_armed = false
+	_pressing = false
 	_inside.clear()
 	_hand_row.position.y = _hand_at
 	_circle.visible = false
@@ -124,9 +151,16 @@ func handle(event: InputEvent) -> void:
 		cancel()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
+		if _pressing and event.button_mask & MOUSE_BUTTON_MASK_LEFT and event.global_position.distance_to(_press_at) > DRAG_START:
+			_pressing = false
+			_dragging = true
 		_point = event.global_position
 		_update()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if _pressing:
+			_pressing = false
+			if not event.pressed:
+				return # A click on the skill card: now the field is clicked.
 		_point = event.global_position
 		_update()
 		if _dragging:
@@ -154,6 +188,7 @@ func _click(pressed: bool) -> void:
 ## Casts where the pointer is, or gives the card back.
 func _drop() -> void:
 	var dropped := card
+	var caster := skill
 	var focus: BattleUnit = null
 	var aim := BattleSim.NO_AIM
 	if _wants_target():
@@ -164,14 +199,18 @@ func _drop() -> void:
 	elif not _on_field(_point):
 		cancel()
 		return
-	elif card.data.is_aimed():
+	elif _aimed():
 		aim = _aim_at(_point)
-		if sim.aim_targets(card, aim).is_empty():
+		if _targets(aim).is_empty():
+			var words := _area_words()
 			cancel()
-			refused.emit("Nobody %s: card kept." % _area_words(dropped))
+			refused.emit("Nobody %s: card kept." % words)
 			return
 	cancel()
-	cast_requested.emit(dropped, focus, aim)
+	if caster != null:
+		skill_requested.emit(caster, aim)
+	else:
+		cast_requested.emit(dropped, focus, aim)
 
 
 ## Where an aimed card would land with the pointer where it is, NO_AIM off the field.
@@ -181,7 +220,7 @@ func aim_spot() -> Vector2:
 
 func hint() -> String:
 	var verb := "Release" if _dragging else "Click"
-	var title := card.data.display_name
+	var title: String = sim.next_cast(skill)["name"] if skill != null else card.data.display_name
 	if _wants_target():
 		if _dragging:
 			return "Release on a hero or You to cast %s (right click: cancel)." % title
@@ -189,34 +228,55 @@ func hint() -> String:
 	if not _on_field(_point):
 		if _dragging:
 			return "Drag %s onto the field. Release here to cancel." % title
+		if skill != null:
+			return "Click the field to cast %s (again: best aim, right click: cancel)." % title
 		return "Click the field to cast %s (right click: cancel)." % title
-	if not card.data.is_aimed():
+	if not _aimed():
 		return "%s to cast %s (right click: cancel)." % [verb, title]
 	if _inside.is_empty():
-		return "Nobody %s." % _area_words(card)
+		return "Nobody %s." % _area_words()
 	if _inside[0].is_commander:
 		return "%s to cast on You." % verb
-	var many := "enemies" if card.data.aims_at_enemies() else "heroes"
-	var one := "enemy" if card.data.aims_at_enemies() else "hero"
-	return "%s to cast: %d %s %s" % [verb, _inside.size(), one if _inside.size() == 1 else many, _area_words(card)]
+	var foes := skill != null or card.data.aims_at_enemies()
+	var many := "enemies" if foes else "heroes"
+	var one := "enemy" if foes else "hero"
+	return "%s to cast: %d %s %s" % [verb, _inside.size(), one if _inside.size() == 1 else many, _area_words()]
 
 
-static func _area_words(p_card: CardInstance) -> String:
-	match p_card.data.aim_shape:
+func _area_words() -> String:
+	match _area()["shape"]:
 		CardData.AimShape.ROW:
 			return "in the row"
 		CardData.AimShape.COLUMN:
 			return "in the column"
+		CardData.AimShape.CONE:
+			return "in the cone"
 	return "in the circle"
 
 
+## True if a shape follows the pointer.
+func _aimed() -> bool:
+	return skill != null or card.data.is_aimed()
+
+
+## {"shape", "radius", "element"} of what is aimed; a skill's also has "origin".
+func _area() -> Dictionary:
+	if skill != null:
+		return sim.skill_aim(skill)
+	return {"shape": card.data.aim_shape, "radius": card.data.aim_radius, "element": card.data.element}
+
+
+func _targets(aim: Vector2) -> Array[BattleUnit]:
+	return sim.skill_aim_targets(skill, aim) if skill != null else sim.aim_targets(card, aim)
+
+
 func _process(delta: float) -> void:
-	if card == null:
+	if not active():
 		return
-	if not can_play.call(card):
+	if not (can_play_skill.call(skill) if skill != null else can_play.call(card)):
 		cancel()
 		return
-	var view := _view_of(card)
+	var view := _view_of(card) if card != null else null
 	if view != null:
 		view.position.y = move_toward(view.position.y, -CARD_LIFT, delta * 700.0)
 	_update()
@@ -228,21 +288,29 @@ func _notification(what: int) -> void:
 
 
 func _update() -> void:
-	if card == null:
+	if not active():
 		return
-	if card.data.is_aimed():
-		# Off the field the circle waits in the middle of the side it is meant for.
+	if _aimed():
+		# Off the field a spell waits in the middle of the side it is meant for, a skill at
+		# the best aim: what pressing its card again would do.
 		var on_field := _on_field(_point)
 		_inside.clear()
-		var aim := _aim_at(_point) if on_field else side_middle(card.data)
-		_inside = sim.aim_targets(card, aim)
+		var area := _area()
+		var aim := _aim_at(_point)
+		if not on_field:
+			aim = sim.best_skill_aim(skill) if skill != null else side_middle(card.data)
+		if aim == BattleSim.NO_AIM:
+			aim = area["origin"]
+		_inside = _targets(aim)
 		_circle.position = BoardView.aim_to_point(aim)
-		_circle.radius = card.data.aim_radius
-		_circle.shape = card.data.aim_shape
+		_circle.radius = area["radius"]
+		_circle.shape = area["shape"]
+		_circle.origin = area.get("origin", Vector2.ZERO)
 		_circle.aim = aim
-		_circle.color = UiKit.element_color(card.data.element)
+		_circle.color = UiKit.element_color(area["element"])
 		_circle.empty = _inside.is_empty()
 		_circle.visible = true
+		_circle.queue_redraw()
 		_mark(_inside)
 	elif _wants_target():
 		var focus := _focus_at(_point)
@@ -258,7 +326,7 @@ func _mark(units: Array[BattleUnit]) -> void:
 	var ids := {}
 	for unit in units:
 		ids[unit.id] = true
-	var tint := UiKit.element_color(card.data.element)
+	var tint := UiKit.element_color(_area()["element"] if skill != null else card.data.element)
 	for id: String in _tokens:
 		(_tokens[id] as UnitToken).set_aimed(ids.has(id), tint)
 	_you_bar.set_highlight(_wants_target() or ids.has(sim.commander.id))
@@ -266,7 +334,7 @@ func _mark(units: Array[BattleUnit]) -> void:
 
 ## True if the card goes on one hero or You instead of on the field.
 func _wants_target() -> bool:
-	return card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()
+	return card != null and card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()
 
 
 func _on_field(point: Vector2) -> bool:
@@ -299,6 +367,8 @@ func _focus_at(point: Vector2) -> BattleUnit:
 
 
 func _view_of(p_card: CardInstance) -> CardView:
+	if p_card == null:
+		return null
 	for view in _views:
 		if is_instance_valid(view) and view.instance == p_card:
 			return view

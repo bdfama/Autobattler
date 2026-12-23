@@ -61,3 +61,9 @@
   Alone (24 runs): 8 / 16%, as good as unchanged by `solo_damage_factor` 0.25.
 - 2026-12-23, all 21 heroes talk, combo break in: love skills +0.03 (Sunrise Vow, Catch!, Climb On) to +0.08 (Spare Parts, Last Waltz), median +0.056;
   the test plays no hand, so Catch! counts too low. 80 runs, TALK=0 -> 70: warrior 30 -> 40%, mage 51 -> 48% (about 5 points of noise each).
+- 2026-12-23, slower fights for Davy (enemy HP up, attack down, `skill_card_seconds` 10, overtime 100 / max 300 s; 100 runs per class,
+  `TALK=70 REF=1`, seeds 60000-90000, before -> after): median normal fight mage 5/12/17 -> 12/21/28 s per act, warrior 13/16/21 -> 28/24/28 s;
+  bosses 6-23 -> 23-39 (mage), 11-26 -> 25-39 s (warrior); full clears mage 51 -> 51%, warrior 38 -> 39%; alone mage 23 -> 20%, warrior 6 -> 5%.
+- 2026-12-23, after that: act 1 of `mult_hp_per_act` 2.8 -> 1.8 (2.8 killed 30% of warrior runs on floors 1-4, now 11%, before the slower fights
+  7%) and fury (`fury_seconds` 45, +4% damage per second for both sides). 70 runs per class, seeds 100000 and 110000: median normal fight
+  mage 8/18/22 s, warrior 19/25/28 s (p90 12-55); bosses 16-35 and 19-39 s; full clears mage 54%, warrior 44%.

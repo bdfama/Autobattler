@@ -75,12 +75,12 @@ const REACH_TEXT := {
 @export var power_factor: float = 1.0
 ## Skills hurt like attacks (armor) or like magic (magic resist).
 @export var magic_damage: bool = false
-@export var attack_reach: Reach = Reach.NEAREST
-@export var area_reach: Reach = Reach.CONE
+## Shapes of the damaging skills, used in turn (HeroSkill.shape_of). The player aims them.
+@export var shapes: Array[CardData.AimShape] = [CardData.AimShape.CIRCLE]
+## Scales the radius of this class's circles.
+@export var circle_scale: float = 1.0
 @export var support_reach: Reach = Reach.SELF
 ## Part of the power each target gets; lower for skills that reach many.
-@export var attack_share: float = 1.0
-@export var area_share: float = 0.6
 @export var support_share: float = 1.0
 
 

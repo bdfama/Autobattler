@@ -102,10 +102,12 @@ func _initialize() -> void:
 	_test_skill_popups()
 	await _test_health_at_places()
 	_test_class_heroes()
+	_test_aimed_skills()
 	_test_light_root_shock()
 	_test_aimed_spells()
 	_without_mult_gain(_test_spell_effects)
 	await _test_spell_screens()
+	_test_fury()
 	await _test_map_screen()
 	await _test_team_screen()
 	await _test_player_selection()
@@ -753,6 +755,16 @@ func _test_screen_skips_lost_fight() -> void:
 
 
 ## The Destination screen: the minimap shows what is still open, the carousel picks the stop.
+## Hits grow after rules.fury_seconds, so a fight cannot drag on.
+func _test_fury() -> void:
+	var sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 5)
+	var start: int = lib.rules.fury_seconds * BattleSim.TICKS_PER_SECOND
+	sim.tick = start
+	check(is_equal_approx(sim.fury(), 1.0), "no fury before its time")
+	sim.tick = start + 10 * BattleSim.TICKS_PER_SECOND
+	check(is_equal_approx(sim.fury(), 1.0 + 10.0 * lib.rules.fury_per_second), "fury grows per second")
+
+
 func _test_map_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
@@ -1591,6 +1603,23 @@ func _test_aim_geometry() -> void:
 		var t := TAU * i / 8
 		var rim: Vector2 = view.aim_to_point(aim) + Vector2(cos(t), sin(t)) * axes
 		check(absf(view.point_to_aim(rim).distance_to(aim) - 2.0) < 0.001, "rim point %d is 2 cells out" % i)
+	# The drawn cone holds exactly the cells the sim hits.
+	var sim := _sim([], "imps")
+	var apex := Vector2(3, 6)
+	var unit := BattleUnit.new()
+	for at: Vector2 in [Vector2(3, 2), Vector2(6, 3), Vector2(1, 8), apex]:
+		var cells: PackedVector2Array = circle.cone_area(apex, at, 4.3)
+		for y in BattleSim.BOARD_HEIGHT:
+			for x in BattleSim.BOARD_WIDTH:
+				unit.cell = Vector2i(x, y)
+				var spot := Vector2(x, y)
+				var direction := at - apex if at != apex else Vector2.UP
+				# Cells on an edge are left out: rounding decides them.
+				if spot == apex or absf(spot.distance_to(apex) - 4.3) < 0.05 \
+						or absf(rad_to_deg(absf(direction.angle_to(spot - apex))) - BattleSim.CONE_HALF_ANGLE) < 1.0:
+					continue
+				var hit := not sim._in_area([unit] as Array[BattleUnit], at, 4.3, CardData.AimShape.CONE, apex).is_empty()
+				check(Geometry2D.is_point_in_polygon(spot, cells) == hit, "cone to %s: cell %s" % [at, spot])
 	var rects: Array[Rect2] = [Rect2(0, 100, 50, 12), Rect2(30, 90, 50, 30), Rect2(200, 100, 50, 12)]
 	var lifts: PackedFloat32Array = view.stack_huds(rects)
 	check(lifts[0] == 0.0 and lifts[2] == 0.0 and lifts[1] > 0.0 and lifts[1] <= view.MAX_HUD_LIFT
@@ -3528,6 +3557,75 @@ func _test_class_heroes() -> void:
 	check(first.run_to_end() == second.run_to_end() and first.tick == second.tick, "class hero fights are deterministic")
 
 
+func _test_aimed_skills() -> void:
+	for hero_card: CardData in _class_heroes():
+		var unit := hero_card.unit
+		check(HeroSkill.shape_of(unit, 0) != HeroSkill.shape_of(unit, 1), "%s has two shapes at level 1" % unit.id)
+
+	# A cone opens 40 degrees to each side of the line from its origin to the aim.
+	var sim := _sim([_hero("emberroot", Vector2i(3, 6))], "imps")
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	var cells: Array[Vector2i] = [Vector2i(3, 3), Vector2i(5, 3), Vector2i(6, 4)]
+	for i in 3:
+		foes[i].cell = cells[i]
+	var three := foes.slice(0, 3)
+	var origin := Vector2(3, 6)
+	var cone := CardData.AimShape.CONE
+	check(sim._in_area(three, Vector2(3, 5), 4.0, cone, origin) == [foes[0], foes[1]], "a cone hits in front, not to the side")
+	check(sim._in_area(three, Vector2(3, 0), 3.0, cone, origin) == [foes[0]], "the radius is the length of a cone")
+	check(sim._in_area(three, Vector2(6, 4), 4.0, cone, origin) == [foes[1], foes[2]], "the aim turns the cone")
+	check(sim._in_area(three, origin, 4.0, cone, origin) == [foes[0], foes[1]], "aimed on itself a cone points up")
+
+	# Playing the card with an aim.
+	sim = _card_sim()
+	var hero := sim.units[0]
+	check(sim.skill_aim(hero)["shape"] == HeroSkill.shape_of(hero.hero_skills[0]["unit"], hero.hero_skills[0]["index"]),
+		"the next skill has its class shape")
+	_fill(sim, hero)
+	sim.take_events()
+	var miss := Vector2(-20, 30)
+	if sim.skill_aim(hero)["shape"] == CardData.AimShape.CONE:
+		miss = Vector2(hero.cell) + Vector2.DOWN
+	var state := sim.rng.state
+	check(sim.skill_aim_targets(hero, miss).is_empty() and not sim.play_skill(hero, miss) and sim.is_holding(hero)
+		and sim.mult.value() == 1.0 and sim.take_events().is_empty(), "an aim that hits nobody is refused")
+	var best := sim.best_skill_aim(hero)
+	var picked := sim.skill_aim_targets(hero, best)
+	check(not picked.is_empty() and sim.best_skill_aim(hero) == best and sim.rng.state == state, "best_skill_aim hits without dice")
+	check(sim.play_skill(hero), "no aim plays the card")
+	var cast: Dictionary = _events_of(sim.take_events(), "skill")[0]
+	check(cast["area"]["aim"] == best and sim.command_log[-1]["aim"] == best, "no aim means best_skill_aim")
+	var ids := picked.map(func(u: BattleUnit) -> String: return u.id)
+	check(cast["targets"].size() == ids.size() and ids.all(func(id: String) -> bool: return cast["targets"].has(id)),
+		"an aimed skill hits exactly its targets")
+
+	# A chosen aim: only what is under it is hit.
+	sim = _card_sim()
+	hero = sim.units[0]
+	var all := sim.living(BattleSim.Team.ENEMY)
+	var alone := all[0]
+	for i in all.size():
+		all[i].cell = Vector2i(0, 0) if i == 0 else Vector2i(6, 4)
+		all[i].max_hp = 1000
+		all[i].hp = 1000
+	_fill(sim, hero)
+	sim.take_events()
+	var at := Vector2(alone.cell)
+	var expected := sim.skill_aim_targets(hero, at)
+	check(expected == [alone] and sim.play_skill(hero, at), "one enemy under the aim")
+	check(all.all(func(u: BattleUnit) -> bool: return (u.hp < u.max_hp) == (u == alone)), "only that enemy is hurt")
+
+	var fight := func() -> String:
+		var run := _sim([_hero("emberroot", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4)], "golem_pair", 9)
+		run.hold_skills = true
+		run.start()
+		while not run.finished:
+			run.step()
+			BattleBot.play_skills(run)
+		return str([run.tick, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.command_log])
+	check(fight.call() == fight.call(), "aimed skills are deterministic")
+
+
 func _class_heroes() -> Array[CardData]:
 	var heroes: Array[CardData] = []
 	for entry: CardData in lib.cards.values():
@@ -4875,11 +4973,96 @@ func _test_skill_strip() -> void:
 	var key := InputEventKey.new()
 	key.keycode = KEY_1
 	key.pressed = true
+	var aimer: Node = screen.get("_aim")
+	var area := sim.skill_aim(hero)
+	check(not area.is_empty() and view.shape == area["shape"] and view.info["shape"] == area["shape"],
+			"the card and its popup know the shape")
 	screen._unhandled_key_input(key)
-	check(not sim.is_holding(hero) and sim.mult.value() > 1.0 and not strip.card_of(hero).is_ready
-			and screen.get("_mult_view").value == sim.mult.value(), "key 1 plays it and the Mult rises")
+	check(aimer.active() and aimer.skill == hero and sim.is_holding(hero) and view.aiming, "key 1 aims it first")
+	_right_click(screen)
+	check(not aimer.active() and sim.is_holding(hero) and not view.aiming and sim.mult.value() == 1.0, "cancel keeps the card")
+	screen._unhandled_key_input(key)
+	var best := sim.best_skill_aim(hero)
+	screen._unhandled_key_input(key)
+	check(not aimer.active() and not sim.is_holding(hero) and sim.command_log[-1]["aim"] == best, "a second press casts at the best aim")
+	check(sim.mult.value() > 1.0 and not strip.card_of(hero).is_ready
+			and screen.get("_mult_view").value == sim.mult.value(), "and the Mult rises")
+	check(screen.find_child("SkillFlash", true, false) != null, "its area flashes")
+
+	# Click the card, then click the field.
+	_fill(sim, hero)
+	screen._apply_events(sim.take_events())
+	var at := Vector2.INF
+	var cell := Vector2i(-1, -1)
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		var point := _center(screen, foe.cell)
+		if aimer._on_field(point) and not sim.skill_aim_targets(hero, Vector2(foe.cell)).is_empty():
+			at = point
+			cell = foe.cell
+	check(at != Vector2.INF, "an enemy can be clicked")
+	view = strip.card_of(hero)
+	var on_card: Vector2 = view.get_global_rect().get_center()
+	view.pressed.emit(on_card)
+	screen._input(_button(on_card, false))
+	check(aimer.skill == hero and sim.is_holding(hero), "clicking the card starts aiming")
+	screen._input(_motion(at))
+	check(aimer.hint().begins_with("Click to cast") and sim.is_holding(hero), "the shape follows the pointer")
+	screen._input(_button(at, true))
+	screen._input(_button(at, false))
+	check(not aimer.active() and not sim.is_holding(hero)
+			and sim.command_log[-1]["aim"].distance_to(Vector2(cell)) < 0.01, "clicking the field casts there")
+
+	# Dragging the card onto the field.
+	_fill(sim, hero)
+	screen._apply_events(sim.take_events())
+	strip.card_of(hero).pressed.emit(on_card)
+	screen._input(_motion(at, MOUSE_BUTTON_MASK_LEFT))
+	screen._input(_button(at, false))
+	check(not aimer.active() and not sim.is_holding(hero), "dragging the card onto the field casts it")
+
+	# The card goes away while aiming.
+	_fill(sim, hero)
+	screen._apply_events(sim.take_events())
+	screen.play_skill(hero)
+	hero.stun_ticks = 10
+	aimer._process(0.1)
+	check(not aimer.active() and sim.is_holding(hero), "a stunned hero's aim is cancelled")
+	hero.stun_ticks = 0
+
+	# A skill without damage is played at once.
+	var entry: Dictionary = sim._hero_entry(hero, hero.next_skill)
+	for index in HeroSkill.TEMPLATES.size():
+		if not HeroSkill.TEMPLATES[index].has("damage"):
+			entry["index"] = index
+			break
+	screen._apply_events(sim.take_events())
+	check(sim.skill_aim(hero).is_empty() and screen.play_skill(hero) and not aimer.active() and not sim.is_holding(hero),
+			"a skill without a shape plays at once")
 	screen.free()
 	run.deck.clear()
+
+
+func _button(at: Vector2, pressed: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	return event
+
+
+func _motion(at: Vector2, mask: int = 0) -> InputEventMouseMotion:
+	var event := InputEventMouseMotion.new()
+	event.button_mask = mask
+	event.position = at
+	event.global_position = at
+	return event
+
+
+func _right_click(screen: Control) -> void:
+	var event := _button(Vector2.ZERO, true)
+	event.button_index = MOUSE_BUTTON_RIGHT
+	screen._input(event)
 
 
 func _test_charm_ui() -> void:
