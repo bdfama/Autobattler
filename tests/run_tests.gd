@@ -1226,7 +1226,7 @@ func _test_spells_and_relics() -> void:
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
 	var casts := 0
-	while not only_spells.finished and casts < 15:
+	while not only_spells.finished and casts < 25: # HP grew with the slower fights.
 		only_spells.play_spell(CardInstance.new(card("fireball")))
 		casts += 1
 	check(only_spells.winner == "player", "you can win with spells only (%d casts)" % casts)
