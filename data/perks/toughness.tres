@@ -7,4 +7,5 @@
 script = ExtResource("2_rhwtw")
 id = &"toughness"
 display_name = "Toughness"
+for_heroes = false
 hp_percent = 25

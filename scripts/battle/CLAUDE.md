@@ -38,6 +38,11 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack, no bonus while disarmed.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
 
+## Fusion skills and rule perks
+- A merged hero whose kept half has `data/fusion_skills/<unit id>.tres` (`FusionSkillData`, numbers in `values`, `*_power` = skill power factor) casts it first: `hero_skills[0]` = {"unit", "index": -1, "fusion"}, so check `has("fusion")` before using `index`. Rules in `FusionRules` (`sim.fusion_rules`, null without one). Damage goes through `isolated_hit`: both elements, one reaction per cast; ticks own element, no marks.
+- Events: `fusion`, `fusion_end`, `zone` (kind thorns / fire / rain, `team` = the caster's), `zone_end`; source kind `fusion`.
+- `PerkData.rule` -> `BattleUnit.perk_rules` -> `PerkRules` (`sim.perk_rules`, null without one); event `perk`, source kind `perk`. Deaths and full bars they cause resolve on the next tick, so nothing chains inside one hit.
+
 ## Relic rules (Nature + Mech set)
 - `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`
   (all numbers; the text shows them as `{key}`; names starting with `cost_` are the drawback).

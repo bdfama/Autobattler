@@ -14,5 +14,6 @@ per_level = 0
 script = ExtResource("3_amvb4")
 id = &"venom_strike"
 display_name = "Venom Strike"
+for_heroes = false
 stackable = false
 on_hit_effects = Array[ExtResource("1_mg6ll")]([SubResource("Resource_p156o")])

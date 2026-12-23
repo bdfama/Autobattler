@@ -7,4 +7,5 @@
 script = ExtResource("2_7b5hp")
 id = &"sharpened"
 display_name = "Sharpened"
+for_heroes = false
 attack_percent = 20

@@ -11,7 +11,7 @@ const ROCK := preload("res://art/battlefields/player_rock.png")
 ## The middle of the rock's top, in art pixels.
 const ROCK_STAND := Vector2(30, 8)
 ## Screen position of the feet.
-const FEET := Vector2(78, 540)
+const FEET := Vector2(69, 540)
 const FACTOR := 2.0
 const FRAMES := 8
 const FRAME_TIME := 0.06
