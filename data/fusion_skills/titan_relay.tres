@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"titan_relay"
+display_name = "Titanfall"
+description = "Jump into the biggest group of enemies for {damage} damage and knock everyone around away from the crater."
+values = {"damage_power": 2.3}

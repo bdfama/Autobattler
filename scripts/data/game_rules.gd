@@ -42,7 +42,7 @@ extends Resource
 @export var enemy_scaling_per_floor: float = 0.08
 ## Extra enemy HP and attack per act (3.0 = +300% in act 2, +600% in act 3...).
 ## Keeps acts 2 and 3 up with levelled heroes; keep it above 9 floors of per-floor scaling.
-@export var enemy_scaling_per_act: float = 3.0
+@export var enemy_scaling_per_act: float = 3.5
 ## Eternal acts multiply enemy stats again by this, per Eternal act (1.25 = +25% each).
 @export var eternal_scaling: float = 1.25
 ## Extra enemies per act after act 1 in normal and elite fights.
@@ -197,6 +197,15 @@ extends Resource
 @export var shop_gear: int = 1
 @export var shop_cards: int = 2
 @export var shop_relics: int = 2
+## Shop price to draw new offers; each reroll in the same shop costs one step more.
+@export var reroll_price: int = 20
+@export var reroll_price_step: int = 10
+## Gold held per 1 gold of interest after a won fight, and the most interest per fight.
+@export var interest_step: int = 10
+@export var interest_max: int = 10
+## Surprise pack of the shop: its price and how many cards you pick one of.
+@export var pack_price: int = 60
+@export var pack_options: int = 3
 
 
 func level_multiplier(level: int) -> float:

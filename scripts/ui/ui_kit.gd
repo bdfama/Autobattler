@@ -495,6 +495,11 @@ static func group(parent: Control, separation: int = 8, margin: int = 16) -> VBo
 	return column
 
 
+## How interest works, with the numbers of the rules.
+static func interest_rule() -> String:
+	return "Interest: 1 gold per %d saved, at most %d" % [RunState.rules.interest_step, RunState.rules.interest_max]
+
+
 ## Top bar: HP, gold, world and floor, curses, then the relics. Only icons and numbers; the
 ## tooltips explain them. `keep_free` is the width a screen needs for its own buttons at the right.
 static func run_header(parent: Control, keep_free: float = 0.0) -> HBoxContainer:
@@ -513,7 +518,8 @@ static func run_header(parent: Control, keep_free: float = 0.0) -> HBoxContainer
 	var hp := stat("heart", "%d/%d" % [RunState.hp, RunState.max_hp], 20, HP_COLOR, tip)
 	hp.name = "Hp"
 	bar.add_child(hp)
-	var gold := stat("coin", str(RunState.gold), 20, COIN_COLOR, "Gold")
+	var gold := stat("coin", str(RunState.gold), 20, COIN_COLOR,
+		"Gold\n+%d interest after your next won fight\n%s" % [RunState.interest(), interest_rule()])
 	gold.name = "Gold"
 	bar.add_child(gold)
 	var place := label("%s %d/%d" % [RunState.act_name(), RunState.floor_number(), RunState.act_floors()], 20)

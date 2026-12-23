@@ -5,6 +5,8 @@ const BondPlay := preload("res://tests/balance/bond_play.gd")
 var talk_chance := int(OS.get_environment("TALK")) # % of fitting answers; 0 = never talks
 var talk_rng := RandomNumberGenerator.new() # its own, so TALK=0 plays the same runs
 var casts := 0
+var rerolls := 0
+var packs := 0
 func _initialize(): go.call_deferred()
 func fight(stat: Dictionary) -> String:
 	var enc = run.current_encounter()
@@ -83,13 +85,36 @@ func fight(stat: Dictionary) -> String:
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
+# Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
+func shop():
+	var relics: Array[RelicData] = run.random_relics(run.rules.shop_relics)
+	var offers: Dictionary = run.shop_offers()
+	var pack: StringName = run.shop_pack() if OS.get_environment("PACK") != "0" else &""
+	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
+	while true:
+		var shown: Array[CardData] = []
+		shown.assign(offers["heroes"] + offers["gear"] + offers["cards"])
+		for c in shown:
+			if val(c) >= 2 and run.spend_gold(c.get_shop_price()): run.acquire(c)
+		if OS.get_environment("SHOPRELIC") != "0":
+			for r in relics:
+				if run.spend_gold(run.rules.relic_price): run.add_relic(r)
+		if pack != &"":
+			var picks: Array = run.open_pack(pack)
+			if picks.size():
+				picks.sort_custom(func(a, b): return val(a) > val(b))
+				run.acquire(picks[0]); packs += 1; pack = &""
+		if OS.get_environment("REROLL") == "0" or run.gold < run.reroll_price() + keep or not run.reroll_shop(): return
+		rerolls += 1
+		relics = run.random_relics(run.rules.shop_relics, relics)
+		offers = run.shop_offers(shown)
 func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
 	for kv in OS.get_environment("SET").split(",", false):
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
 	var loved := [0, 0, 0]; var talks := 0
-	var stat := {}; var reached := []; var cls := OS.get_environment("CLS")
+	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
 		run.start_run(db.get_class_data(StringName(cls)), s + 1 + int(OS.get_environment("SEED")))
 		talk_rng.seed = 31 * (s + 1 + int(OS.get_environment("SEED")))
@@ -133,18 +158,14 @@ func go():
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.well_heal()
 			elif scr == "shop":
-				var relics: Array = run.random_relics(run.rules.shop_relics)
-				var offers: Dictionary = run.shop_offers()
-				for c in offers["heroes"] + offers["gear"] + offers["cards"]:
-					if val(c) >= 2 and run.spend_gold(c.get_shop_price()): run.acquire(c)
-				if OS.get_environment("SHOPRELIC") != "0":
-					for r in relics:
-						if run.spend_gold(run.rules.relic_price): run.add_relic(r)
+				shop()
 			while run.has_pending_level_up(): run.choose_perk(0)
 			if run.pending_next_act: run.start_next_act()
-		reached.append(run.total_floor())
-	reached.sort()
+		reached.append(run.total_floor()); gold.append(run.gold)
+	reached.sort(); gold.sort()
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
+	var n := float(reached.size())
+	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n])
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
 		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n])

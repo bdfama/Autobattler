@@ -21,6 +21,8 @@ func run() -> void:
 	_test_bastion()
 	_test_siege()
 	_test_void_twin()
+	_test_nature()
+	_test_mech()
 	_test_perks()
 	_test_minimalist()
 	_test_determinism()
@@ -93,6 +95,10 @@ func _test_content() -> void:
 		t.check(data != null and data.id == unit.id, "%s has a fusion skill" % id)
 		var text := data.describe(unit, 2, -1.0)
 		t.check(text.length() > 20 and not text.contains("{"), "%s fusion text: %s" % [id, text])
+	for id: StringName in FusionNature.IDS:
+		var nature := FusionSkillData.of(t.lib.units[id])
+		t.check(nature != null and nature.id == id and not nature.describe(t.lib.units[id], 2).contains("{"),
+			"%s has a fusion skill with a full text" % id)
 	t.check(FusionSkillData.of(t.lib.units[&"hydra_drive"]) == null, "other heroes have none yet")
 	var sim := _fight(["briarwyn"], "hydra_drive")
 	t.check(sim.units[0].hero_skills[0].has("fusion") and sim.fusion_rules != null, "the fusion skill is first")
@@ -456,9 +462,11 @@ func _test_determinism() -> void:
 	rule_ids.sort()
 	var fusions := ["briarwyn", "emberroot", "solpetal", "mosswarden", "wildspark", "raincaller", "aegis_01",
 		"pyroclast", "nullwing"]
+	for id: StringName in FusionNature.IDS:
+		fusions.append(String(id))
 	var encounters: Array = t.lib.encounters.keys()
 	encounters.sort()
-	for run_index in 18:
+	for run_index in 30:
 		var logs: Array[String] = []
 		for twice in 2:
 			var heroes: Array = []
@@ -474,8 +482,491 @@ func _test_determinism() -> void:
 			while not sim.finished:
 				events.append_array(sim.step())
 			t.check(sim.tick <= t.lib.rules.max_battle_seconds * BattleSim.TICKS_PER_SECOND, "fight %d ends" % run_index)
+			var taken_cells: Dictionary = {}
+			for unit in sim.units:
+				if unit.is_alive():
+					t.check(not taken_cells.has(unit.cell), "fight %d: one unit per cell" % run_index)
+					taken_cells[unit.cell] = true
 			var summary := "%s %d %d" % [sim.winner, sim.tick, events.size()]
 			for unit in sim.units:
 				summary += " %d" % unit.hp
 			logs.append(summary)
 		t.check(logs[0] == logs[1], "fight %d is the same twice" % run_index)
+
+
+# ---------------------------------------------------------------- Nature, second batch
+
+func _test_nature() -> void:
+	_test_tide()
+	_test_strangle()
+	_test_glass_garden()
+	_test_orchid()
+	_test_turrets()
+	_test_faultline()
+	_test_ember_shell()
+	_test_thousand_eyes()
+	_test_prism_split()
+	_test_mushrooms()
+	_test_devour()
+	_test_ashes()
+	_test_moon_bond()
+	_test_rainbow()
+
+
+func _stepped(events: Array[Dictionary], name: String) -> Array:
+	return _of(events, "fusion_step").filter(func(e: Dictionary) -> bool: return e["step"] == name)
+
+
+func _test_tide() -> void:
+	var sim := _fight(["tidebloom", "briarwyn"], "hydra_drive")
+	var other := sim.units[1]
+	var home := other.cell
+	sim.lose_hp(other, 99999, "Burn")
+	var events := _cast(sim)
+	t.check(other.is_alive() and other.hp == int(round(other.max_hp * 0.3)) and _stepped(events, "revive").size() == 1,
+		"the wave brings a fallen hero back with 30%")
+	t.check(other.cell == home, "on its place")
+	other.hp = 1
+	events = _cast(sim)
+	t.check(other.hp > 1 and _stepped(events, "wave").size() == 1, "afterwards it heals")
+	sim.lose_hp(other, 99999, "Burn")
+	_cast(sim)
+	t.check(not other.is_alive(), "only one revival per fight")
+
+
+func _test_strangle() -> void:
+	var sim := _fight(["vesperthorn"], "hydra_drive")
+	var foes := _foes(sim)
+	for i in foes.size():
+		foes[i].cell = Vector2i(i, 3)
+	foes[0].cell = Vector2i(2, 0)
+	var events := _cast(sim)
+	t.check(foes[0].cell.y == 3 and sim.unit_at(foes[0].cell) == foes[0] and _stepped(events, "pull").size() == 1,
+		"the rearmost enemy is pulled to the front")
+	t.check(_lost(foes[0]) > 0 and foes[0].get_status(BattleUnit.Status.ROOT) == 3, "damaged and rooted")
+	sim = _fight(["vesperthorn"], "hydra_drive")
+	var boss := _foes(sim)[0]
+	for foe in _foes(sim):
+		foe.cell.y = 3
+	boss.cell = Vector2i(0, 0)
+	boss.is_boss = true
+	_cast(sim)
+	t.check(boss.cell == Vector2i(0, 0) and boss.get_status(BattleUnit.Status.ROOT) == 1, "no pull on a boss, 1 s root")
+
+
+func _test_glass_garden() -> void:
+	var sim := _fight(["frostfern"], "hydra_drive")
+	var foes := _foes(sim)
+	for i in foes.size():
+		foes[i].stun_ticks = 0
+		foes[i].cell = Vector2i(i, 2)
+	foes[0].is_boss = true
+	var events := _cast(sim)
+	var frozen: Array = _of(events, "fusion")[0]["targets"]
+	t.check(frozen.size() == 3, "3 enemies freeze")
+	for id: String in frozen:
+		var foe := sim.find_unit(id)
+		t.check(foe.stun_ticks == (10 if foe.is_boss else 30), "for 3 s, a boss 1 s: %d" % foe.stun_ticks)
+	var first := sim.find_unit(frozen[0])
+	sim.deal_damage(sim.units[0], first, 1)
+	events = _steps(sim, 0.1)
+	t.check(first.stun_ticks == 0 and _stepped(events, "shatter").size() >= 1 and _of(events, "damage").size() >= 1,
+		"the first hit breaks the ice, the shards hurt around it")
+	events = _steps(sim, 3.0)
+	t.check(_stepped(events, "shatter").size() <= 2 and _of(events, "fusion_end").size() == 1, "each ice breaks once")
+
+
+func _test_orchid() -> void:
+	var sim := _fight(["gloomorchid"], "hydra_drive")
+	var prey := _foes(sim)[2]
+	prey.max_hp = HIGH_HP * 2
+	prey.hp = prey.max_hp
+	var events := _cast(sim)
+	t.check(_of(events, "fusion")[0]["targets"] == [prey.id], "the strongest is marked")
+	sim.deal_damage(sim.units[0], prey, 100)
+	var before := _lost(prey)
+	events = _steps(sim, 3.9)
+	t.check(_lost(prey) == before, "nothing yet")
+	events = _steps(sim, 0.2)
+	t.check(_stepped(events, "bloom").size() == 1 and _lost(prey) - before >= before * 0.3, "40%% again: %d of %d" % [_lost(prey) - before, before])
+	sim = _fight(["gloomorchid"], "hydra_drive")
+	_cast(sim)
+	prey = sim.fusion_rules._active[0]["victim"]
+	sim.lose_hp(prey, HIGH_HP * 3, "Burn")
+	t.check(_stepped(_steps(sim, 4.1), "bloom").is_empty(), "nothing on a dead enemy")
+
+
+func _test_turrets() -> void:
+	var sim := _fight(["dawnseeder"], "hydra_drive")
+	var units := sim.units.size()
+	var events := _cast(sim)
+	var spots: Array = _of(events, "fusion")[0]["cells"]
+	t.check(spots.size() == 3 and sim.units.size() == units, "3 flowers, no units")
+	t.check(spots.all(func(c: Vector2i) -> bool: return BattleSim.is_player_cell(c) and sim.unit_at(c) == null), "on free own cells")
+	events = _steps(sim, 6.0)
+	t.check(_stepped(events, "shot").size() == 18, "each shoots every second: %d" % _stepped(events, "shot").size())
+	t.check(_of(events, "fusion_end").size() == 1 and _of(events, "zone_end").size() == 1, "they wilt after 6 s")
+
+
+func _test_faultline() -> void:
+	var sim := _fight(["rootquake"], "mosswarden")
+	var foes := _foes(sim)
+	for i in foes.size():
+		foes[i].stun_ticks = 0
+		foes[i].cell = Vector2i(2 if i < 2 else i + 1, i)
+	foes[1].is_boss = true
+	_cast(sim)
+	t.check(_lost(foes[0]) > 0 and _lost(foes[1]) > 0 and _lost(foes[2]) == 0, "one column is hit")
+	t.check(foes[0].stun_ticks == 20 and foes[1].stun_ticks == 10 and foes[2].stun_ticks == 0, "stunned 2 s, a boss 1 s")
+
+
+func _test_ember_shell() -> void:
+	var sim := _fight(["cinderbark"], "emberroot")
+	var unit := sim.units[0]
+	var foes := _foes(sim)
+	foes[0].cell = unit.cell + Vector2i(0, -1)
+	foes[1].cell = Vector2i(0, 0)
+	_cast(sim)
+	sim.deal_damage(foes[1], unit, 30)
+	t.check(unit.is_alive() and unit.max_hp - unit.hp < 30, "it takes less")
+	var events := _steps(sim, 5.0)
+	t.check(_stepped(events, "burst").size() == 1 and _lost(foes[0]) > 0 and _lost(foes[1]) == 0, "then explodes around itself")
+	_cast(sim)
+	sim.deal_damage(foes[1], unit, 50)
+	sim.lose_hp(unit, 99999, "Burn")
+	t.check(_stepped(sim.take_events(), "burst").is_empty(), "no burst from a dead hero")
+
+
+func _test_thousand_eyes() -> void:
+	var sim := _fight(["nightivy"], "hydra_drive")
+	var events := _cast(sim)
+	t.check(_stepped(events, "arrow").size() == 5, "5 arrows without kills")
+	sim = _fight(["nightivy"], "hydra_drive")
+	var foes := _foes(sim)
+	foes[2].hp = 1
+	events = _cast(sim)
+	t.check(_stepped(events, "arrow")[0]["targets"] == [foes[2].id] and _stepped(events, "arrow").size() == 6,
+		"least HP first, a kill gives one more")
+	sim = _fight(["nightivy"], "hydra_drive")
+	for foe in _foes(sim):
+		foe.hp = 1
+	events = _cast(sim)
+	t.check(sim.finished and sim.winner == "player" and _stepped(events, "arrow").size() <= 10, "stops when all are dead")
+
+
+func _test_prism_split() -> void:
+	var sim := _fight(["lumenleaf", "briarwyn"], "hydra_drive", ["echo"])
+	var other := sim.units[1]
+	_cast(sim)
+	t.check(other.flags.has("split") and not sim.units[0].flags.has("split"), "the other heroes are flagged")
+	sim.cast_all(other)
+	var events := sim.take_events()
+	var casts := _of(events, "skill")
+	t.check(casts.size() == 2 and casts[0]["name"] == casts[1]["name"] and other.next_skill == 1, "the next skill is cast twice")
+	t.check(_stepped(events, "split").size() == 1 and not other.flags.has("split"), "only once")
+	sim.cast_all(other)
+	t.check(_of(sim.take_events(), "skill").size() == 1, "then normal again")
+
+
+func _test_mushrooms() -> void:
+	var sim := _fight(["sporeveil"], "hydra_drive")
+	var foes := _foes(sim)
+	_cast(sim)
+	t.check(foes.all(func(u: BattleUnit) -> bool: return _lost(u) > 0), "the spores hurt every enemy")
+	foes[0].is_boss = true
+	sim.lose_hp(foes[0], HIGH_HP * 2, "Burn")
+	t.check(_stepped(_steps(sim, 0.1), "sprout").is_empty(), "no mushroom from a boss")
+	for i in range(1, foes.size() - 1):
+		sim.lose_hp(foes[i], HIGH_HP * 2, "Burn")
+	var events := _steps(sim, 0.1)
+	var shrooms := sim.units.filter(func(u: BattleUnit) -> bool: return u.summoned)
+	t.check(shrooms.size() == mini(foes.size() - 2, 3) and _stepped(events, "sprout").size() == shrooms.size(), "mushrooms sprout")
+	t.check(shrooms.all(func(u: BattleUnit) -> bool: return sim.unit_at(u.cell) == u), "each on its own cell")
+	t.check(sim.living(BattleSim.Team.PLAYER).size() == 1 and sim.team_stats().size() == 2, "they are no heroes")
+	var shroom: BattleUnit = shrooms[0]
+	var foe := foes[foes.size() - 1]
+	foe.cell = shroom.cell + Vector2i(0, -1)
+	shroom.target = foe
+	shroom.attack_cooldown = 0
+	var before := foe.hp
+	_steps(sim, 0.1)
+	t.check(foe.hp < before, "it fights for you")
+	sim.lose_hp(sim.units[0], 99999, "Burn")
+	foe.stun_ticks = 0
+	foe.target = null
+	foe.attack_cooldown = 0
+	before = shroom.hp
+	var you := sim.commander.hp
+	_steps(sim, 0.2)
+	t.check(shroom.hp < before and sim.commander.hp == you, "enemies attack it instead of You")
+	sim.lose_hp(shroom, 99999, "Burn")
+	t.check(not shroom.is_alive() and not sim.finished and sim.revive(BattleSim.Team.PLAYER, 30) == sim.units[0],
+		"a dead mushroom is not a fallen hero")
+	sim.lose_hp(foe, HIGH_HP * 2, "Burn")
+	t.check(sim.finished and sim.winner == "player", "the fight is won")
+
+
+func _test_devour() -> void:
+	var sim := _fight(["thornmaw"], "hydra_drive")
+	var unit := sim.units[0]
+	var foes := _foes(sim)
+	var events := _cast(sim)
+	t.check(_stepped(events, "bite").size() == 1 and unit.get_status(BattleUnit.Status.STRENGTH) == 0, "nobody low: a bite")
+	foes[2].hp = foes[2].max_hp / 10
+	unit.hp = 1
+	_cast(sim)
+	t.check(not foes[2].is_alive() and unit.hp > 1 and unit.get_status(BattleUnit.Status.STRENGTH) > 0, "eats, heals, grows")
+	foes[1].is_boss = true
+	foes[1].hp = 10
+	t.check(_stepped(_cast(sim), "devour").is_empty(), "a boss is not eaten")
+
+
+func _test_ashes() -> void:
+	var sim := _fight(["ashblossom"], "hydra_drive")
+	var unit := sim.units[0]
+	var foes := _foes(sim)
+	for i in foes.size():
+		foes[i].cell = Vector2i(i, 2)
+		foes[i].stun_ticks = 0
+		foes[i].attack_range = 20
+	foes[1].hp = 50
+	unit.stun_ticks = 0
+	unit.max_mana = 0
+	_cast(sim)
+	var hp := unit.hp
+	var you := sim.commander.hp
+	sim.deal_damage(foes[0], unit, 99)
+	sim.add_status(unit, BattleUnit.Status.BURN, 9)
+	sim.stun(unit, 50)
+	var events := _steps(sim, 1.9)
+	t.check(unit.hp == hp and unit.get_status(BattleUnit.Status.BURN) == 0 and unit.stun_ticks == 0,
+		"nothing reaches the ashes: %d/%d %d %d" % [unit.hp, hp, unit.get_status(BattleUnit.Status.BURN), unit.stun_ticks])
+	t.check(sim.commander.hp == you and _of(events, "attack").is_empty(), "enemies wait, You are not hit")
+	events = _steps(sim, 0.1)
+	t.check(_stepped(events, "return").size() == 1 and not unit.flags.has("wake"), "it returns")
+	t.check(BattleSim.cells_apart(unit.cell, foes[1].cell) == 1 and sim.unit_at(unit.cell) == unit and _lost(foes[1]) > 0,
+		"behind the weakest enemy, with an explosion")
+
+
+func _test_moon_bond() -> void:
+	var sim := _fight(["moonwillow", "briarwyn"], "hydra_drive")
+	var unit := sim.units[0]
+	var other := sim.units[1]
+	var foe := _foes(sim)[0]
+	other.hp = 5
+	_cast(sim)
+	sim.deal_damage(foe, other, 20)
+	sim.lose_hp(other, 3, "Burn")
+	t.check(other.hp == 5 and unit.hp < unit.max_hp, "the damage moves over")
+	sim.deal_damage(foe, unit, 99999)
+	t.check(not unit.is_alive(), "its own damage can still kill it")
+	sim = _fight(["moonwillow", "briarwyn"], "hydra_drive")
+	unit = sim.units[0]
+	other = sim.units[1]
+	foe = _foes(sim)[0]
+	other.hp = 5
+	_cast(sim)
+	sim.deal_damage(foe, other, 99999)
+	t.check(unit.hp == 1 and other.hp == 5, "the taken damage never kills it")
+	_steps(sim, 5.0)
+	t.check(unit.hp > 1 and other.hp > 5, "then both are healed")
+
+
+func _test_rainbow() -> void:
+	var sim := _fight(["prismroot"], "hydra_drive")
+	var events := _cast(sim)
+	var bounces := _stepped(events, "bounce")
+	t.check(bounces.size() == 5 and bounces[0]["targets"] != bounces[1]["targets"], "5 bounces")
+	var elements: Array = _of(events, "damage").map(func(e: Dictionary) -> int: return e["element"])
+	t.check(elements.has(CardData.Element.LIGHT) and elements.has(CardData.Element.WATER) and elements.has(CardData.Element.FIRE),
+		"with changing elements")
+	sim = _fight(["prismroot"], "hydra_drive")
+	var foes := _foes(sim)
+	for i in range(1, foes.size()):
+		sim.lose_hp(foes[i], HIGH_HP * 2, "Burn")
+	t.check(_stepped(_cast(sim), "bounce").size() == 5, "repeats with one enemy")
+
+
+func _test_mech() -> void:
+	for id: StringName in FusionMech.IDS:
+		var data := FusionSkillData.of(t.lib.units[id])
+		t.check(data != null and data.id == id and not data.describe(t.lib.units[id], 2).contains("{"),
+			"%s has a fusion skill with a full text" % id)
+	_test_absolute_zero()
+	_test_storm()
+	_test_swarm()
+	_test_titanfall()
+	_test_overheat()
+	_test_takeover()
+	_test_blink()
+	_test_mech_determinism()
+
+
+func _one_per_cell(sim: BattleSim) -> bool:
+	var cells: Dictionary = {}
+	for unit in sim.units:
+		if unit.is_alive():
+			if cells.has(unit.cell) or not sim.layout.has_cell(unit.cell):
+				return false
+			cells[unit.cell] = true
+	return true
+
+
+func _test_absolute_zero() -> void:
+	var sim := _fight(["cryo_frame"], "hydra_drive", [], "imp_legion", false)
+	var foes := _foes(sim)
+	foes[1].is_boss = true
+	_cast(sim)
+	t.check(foes[0].stun_ticks == 20 and foes[1].stun_ticks == 10 and _lost(foes[0]) > 0, "all frozen, bosses 1 s")
+	var events := _steps(sim, 2.0)
+	t.check(_stepped(events, "thaw").size() == 1 and _of(events, "fusion_end").size() == 1, "thaw at the end")
+
+
+func _test_storm() -> void:
+	var sim := _fight(["stormpiercer"], "hydra_drive")
+	var foes := _foes(sim)
+	for i in foes.size():
+		foes[i].cell = Vector2i([0, 6, 0, 6, 3, 1, 5][i % 7], [0, 0, 4, 4, 2, 2, 2][i % 7])
+	foes[0].is_boss = true
+	var boss := foes[0].cell
+	var before := foes[1].cell
+	var events := _cast(sim)
+	t.check(_stepped(events, "pull").size() == 1 and foes[0].cell == boss and foes[1].cell != before, "pulled, bosses stay")
+	t.check(_one_per_cell(sim) and _lost(foes[0]) > 0 and _lost(foes[1]) > 0, "one per cell, all damaged")
+
+
+func _test_swarm() -> void:
+	var sim := _fight(["bloom_engine", "briarwyn"], "hydra_drive")
+	var other := sim.units[1]
+	other.hp = other.max_hp - 1
+	var events := _cast(sim)
+	t.check(other.hp == other.max_hp and other.block > 0 and sim.wants_heal(other), "overheal becomes block")
+	t.check(_stepped(events, "overheal").size() <= sim.living(BattleSim.Team.PLAYER).size(), "one overheal step per hero")
+	other.hp = 10
+	sim.heal(other, 5, sim.units[0])
+	t.check(other.hp == 20 and _stepped(sim.take_events(), "overheal").is_empty(), "healing is doubled")
+	_steps(sim, 5.0)
+	other.hp = 10
+	sim.heal(other, 5, sim.units[0])
+	t.check(other.hp == 15, "only for 5 s")
+
+
+func _test_titanfall() -> void:
+	var sim := _fight(["titan_relay"], "hydra_drive")
+	var unit := sim.units[0]
+	var foes := _foes(sim)
+	for i in foes.size():
+		foes[i].cell = Vector2i([2, 3, 4, 3, 0, 6, 0][i % 7], [2, 2, 2, 1, 0, 0, 4][i % 7])
+	var events := _cast(sim)
+	t.check(_stepped(events, "land").is_empty() and _lost(foes[0]) == 0, "no damage while it is in the air")
+	for foe in foes:
+		foe.stun_ticks = HIGH_HP
+	events.append_array(_steps(sim, 0.7))
+	var crater: Vector2i = _stepped(events, "land")[0]["cells"][0]
+	t.check(_stepped(events, "launch").size() == 1 and unit.cell == crater, "it lands on the crater")
+	t.check(_one_per_cell(sim) and _lost(foes[0]) > 0, "one per cell, damage")
+	t.check(BattleSim.cells_apart(foes[0].cell, crater) > 1 or BattleSim.cells_apart(foes[2].cell, crater) > 1, "knocked away")
+
+
+func _test_overheat() -> void:
+	var sim := _fight(["hellcoil"], "hydra_drive")
+	var unit := sim.units[0]
+	var ticks := sim._attack_interval(unit)
+	_cast(sim)
+	t.check(sim._attack_interval(unit) == maxi(int(round(ticks / 3.0)), 1), "3x as fast")
+	unit.stun_ticks = HIGH_HP
+	var full := unit.hp
+	_steps(sim, 1.0)
+	t.check(unit.hp < full, "it burns HP")
+	var low := unit.hp
+	unit.stats["kills"] += 1
+	var events := _steps(sim, 0.1)
+	t.check(_stepped(events, "refuel").size() == 1 and unit.hp > low, "a kill heals it back")
+	unit.hp = 1
+	events = _steps(sim, 3.0)
+	t.check(unit.hp == 1 and _stepped(events, "cooldown").size() == 1, "never dies of it")
+	t.check(sim._attack_interval(unit) == ticks, "normal again")
+
+
+func _test_takeover() -> void:
+	var sim := _fight(["gravemind_unit"], "hydra_drive")
+	var unit := sim.units[0]
+	var foes := _foes(sim)
+	var prey := foes[1]
+	prey.hp = 5000
+	var events := _cast(sim)
+	t.check(_stepped(events, "takeover").size() == 1 and prey.team == BattleSim.Team.PLAYER and not _foes(sim).has(prey)
+		and not sim.living(BattleSim.Team.PLAYER).has(prey), "the weakest fights for you, not as a hero")
+	sim.gain_mana(prey, 999)
+	var damage: int = unit.stats["damage"]
+	prey.stun_ticks = 0
+	prey.attack_range = 20
+	events = _steps(sim, 2.0)
+	t.check(unit.stats["damage"] > damage and _of(events, "attack").any(
+		func(e: Dictionary) -> bool: return e["unit"] == prey.id), "its hits count for the caster")
+	var hp := prey.hp
+	var dealt: int = unit.stats["damage"]
+	sim.lose_hp(prey, 10, "Burn", unit)
+	t.check(prey.hp == hp - 10 and unit.stats["damage"] == dealt + 10, "statuses of heroes still count")
+	events = _steps(sim, 3.0)
+	t.check(_stepped(events, "release").size() == 1 and prey.team == BattleSim.Team.ENEMY and _foes(sim).has(prey)
+		and not prey.summoned and unit.target != prey, "given back")
+	# Dying while taken over.
+	sim = _fight(["gravemind_unit"], "hydra_drive")
+	unit = sim.units[0]
+	prey = _foes(sim)[1]
+	prey.hp = 5000
+	_cast(sim)
+	var kills: int = unit.stats["kills"]
+	sim.deal_damage(_foes(sim)[0], prey, HIGH_HP * 2)
+	t.check(not prey.is_alive() and prey.team == BattleSim.Team.ENEMY and unit.stats["kills"] == kills + 1
+		and sim.revive(BattleSim.Team.PLAYER, 30) == null, "a dead one is a dead enemy, the kill is the caster's")
+	# Only taken-over enemies left.
+	sim = _fight(["gravemind_unit"], "hydra_drive")
+	foes = _foes(sim)
+	foes[1].hp = 5000
+	_cast(sim)
+	for foe in _foes(sim):
+		sim.lose_hp(foe, HIGH_HP * 2, "Burn")
+	t.check(sim.finished and sim.winner == "player", "the fight is won")
+	# Only a boss.
+	sim = _fight(["gravemind_unit"], "hydra_drive")
+	foes = _foes(sim)
+	for i in range(1, foes.size()):
+		sim.lose_hp(foes[i], HIGH_HP * 2, "Burn")
+	foes[0].is_boss = true
+	foes[0].stun_ticks = 0
+	events = _cast(sim)
+	t.check(_stepped(events, "stun").size() == 1 and foes[0].team == BattleSim.Team.ENEMY and foes[0].stun_ticks == 10,
+		"a boss is stunned 1 s")
+
+
+func _test_blink() -> void:
+	var sim := _fight(["voltstrider"], "hydra_drive")
+	var unit := sim.units[0]
+	var cell := unit.cell
+	var events := _cast(sim)
+	var blinks := _stepped(events, "blink")
+	t.check(blinks.size() == mini(4, _foes(sim).size()) and blinks[0]["cells"][0] == cell, "one blink per target")
+	t.check(_stepped(events, "home").size() == 1 and unit.cell == cell and unit.block > 0 and _of(events, "move").is_empty(),
+		"back on its cell with block")
+
+
+func _test_mech_determinism() -> void:
+	for id: StringName in FusionMech.IDS:
+		var logs: Array[String] = []
+		for i in 2:
+			var sim := _fight([String(id), "briarwyn"], "hydra_drive", [], "imp_legion", false)
+			sim.units[0].max_mana = 10
+			var log: Array = []
+			log.append_array(sim.start())
+			var cast := false
+			while not sim.finished and sim.tick < 600:
+				var events := sim.step()
+				cast = cast or not _of(events, "fusion").is_empty()
+				log.append_array(events)
+				if not _one_per_cell(sim):
+					log.append("stacked")
+			t.check(cast and not log.has("stacked"), "%s casts in a real fight, one per cell" % id)
+			logs.append(str(log))
+		t.check(logs[0] == logs[1], "%s is deterministic" % id)

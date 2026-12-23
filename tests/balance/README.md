@@ -23,16 +23,24 @@
 - `for p in 0 1 2 3; do PART=$p PARTS=4 N=100 godot --headless --path . -s tests/balance/tiles.gd & done; wait` (1 min): what each buff tile adds.
   `TILE=id,id` plays only those. 2026-12-22 after evening out: Infinity +0.12, Super Toxin +0.09, Regen Core +0.09, Wooden Barricade +0.08,
   Gust +0.03, War Drum +0.02; about half of the tiles stay under +0.02.
+- 2026-12-22, 20 heroes (the others shelved), all with a fusion skill: mage 62%, warrior 57% (seeds 0 and 5000, 100 each). `enemy_scaling_per_act`
+  3.0 -> 3.5 brings that to mage 47%, warrior 42%; alone mage 10%, warrior 19%.
 - 2026-12-22, enemies made stronger for Davy (`enemy_scaling_per_act` 2.3 -> 3.0) with unlimited relics, shop 2.0 and buff tiles in;
   Lone Wolf raised with it. 200 runs per build (seeds 1-100 and `SEED=5000`): mage 75 -> 47%, warrior 69 -> 39% with heroes; alone mage 15%,
   warrior 25%. `SEED` shifts the seeds, so a tuned set can be checked on runs it was not tuned on. With the evened-out
   tiles: mage 46%, warrior 38%.
+- Shop in the bot: offers with val >= 2, relics, one surprise pack per shop, a reroll while it still has 120 for a relic after it.
+  `REROLL=0`, `PACK=0`, `SET=interest_max=0` turn parts off. 2026-12-22 (200 runs, seeds 1-100 and `SEED=5000`), off / interest /
+  reroll / pack / all, full clears: warrior 38/41/38/36/39%, mage 46/49/46/56/54%; alone off -> all: warrior 25 -> 28%, mage 16 -> 19%.
+  Gold left at the end with all on: ~200-330; per run 0.4-0.5 packs and under 0.05 rerolls. With `KEEP=40` (rerolls down to 40 gold
+  left) it is 39 / 53%, still only 0.1 reroll per run: the bot spends its gold first, so the reroll is barely measured. No enemy or price change.
 - `N=500 PART=0 PARTS=4 godot --headless --path . -s tests/balance/fusion.gd` (four parts in parallel, ~2 min): what each fusion
   skill (in the cycle of a merged hero, against the same hero without it) and each rule perk adds. `ONLY=id,id` for some.
   2026-12-22 after evening out: skills +0.025 (Void Twin) to +0.058 (Thornline), median +0.040; perks median +0.022, at most
   +0.035; Reaper +0.004 and Guardian +0.000 have no number to tune (Guardian fires in 4% of fights).
 - 2026-12-22, merge skills, 400 runs per build (seeds from 0, 5000, 10000, 15000), before the change -> after evening out:
   mage 44 -> 54%, warrior 35 -> 41%. Mage is above the target; fusion skills and rule perks both add to it.
+- 2026-12-22, shop and merge skills together (200 runs, seeds from 0 and 5000): warrior 41%, mage 67%. Mage is far above the target.
 - `for p in 0 1 2; do LOVE=1 N=300 PART=$p PARTS=3 godot --headless --path . -s tests/balance/bonds.gd & done; wait` (~1 min): what each
   love skill adds (without `LOVE=1` also Trust and Close). `TALK=70` in `runs.gd` lets the bot talk at campfires (% fitting answers).
   2026-12-23: love skills +0.04 (Climb On, 3 hits for 8 s, tuned after the whole runs) to +0.07, median +0.047; Trust +0.01 or less, Close catches a hit in ~5% of fights.

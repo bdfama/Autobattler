@@ -876,6 +876,8 @@ func _start_fight() -> void:
 		if unit.team == BattleSim.Team.PLAYER and _board.layout.tiles.has(unit.cell): # Its for the whole fight.
 			token.tooltip_text += "\n" + BoardView.tile_tooltip(_board.layout.tiles[unit.cell])
 		_tokens[unit.id] = token
+		if unit.is_boss:
+			token.set_meta(&"boss", true) # FusionFx: control on a boss ends sooner.
 		if unit.card != null:
 			token.clicked.connect(_select_unit.bind(unit))
 	_refresh_from_commander()
@@ -957,7 +959,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					token.play_walk(event["cell"], speed)
 					token.cell = event["cell"]
 					_glide(token, 0.15 / speed if jump else _step_time(event["unit"]))
-			"fusion", "fusion_end", "zone", "zone_end", "perk":
+			"fusion", "fusion_end", "fusion_step", "zone", "zone_end", "perk":
 				var line := _fusion.handle(event)
 				if line != "":
 					_write(line)
@@ -1486,7 +1488,8 @@ func _end_battle(event: Dictionary) -> void:
 		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
 			enemy_elements.append(unit.element)
 	var panel := VictoryPanel.new().setup(won, event["seconds"], RunState.roll_battle_gold() if won else 0, team,
-		sim.source_stats(), enemy_elements, CardDB.library, _chain.best(), RunState.current_encounter().kind)
+		sim.source_stats(), enemy_elements, CardDB.library, _chain.best(), RunState.current_encounter().kind,
+		RunState.interest())
 	panel.name = "VictoryPanel"
 	panel.confirmed.connect(func() -> void:
 		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),

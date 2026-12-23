@@ -40,7 +40,10 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 
 ## Fusion skills and rule perks
 - A merged hero whose kept half has `data/fusion_skills/<unit id>.tres` (`FusionSkillData`, numbers in `values`, `*_power` = skill power factor) casts it first: `hero_skills[0]` = {"unit", "index": -1, "fusion"}, so check `has("fusion")` before using `index`. Rules in `FusionRules` (`sim.fusion_rules`, null without one). Damage goes through `isolated_hit`: both elements, one reaction per cast; ticks own element, no marks.
-- Events: `fusion`, `fusion_end`, `zone` (kind thorns / fire / rain, `team` = the caster's), `zone_end`; source kind `fusion`.
+- Events: `fusion`, `fusion_end`, `zone` (kind thorns / fire / rain / flowers, `team` = the caster's), `zone_end`, `fusion_step` {unit, id, step, targets, cells} for later moments; source kind `fusion`.
+- More skills come as a `FusionSet` per batch (`FusionNature`, `FusionMech`), listed in `FusionRules._sets`. Shared helpers in `FusionRules`: `_last` (extra keys `less`, `taken`, `victim`, `friend`, `dies_with`), `hide_unit`/`reveal` (ashes), `move_near`, `summon`, `step`. Put follow-up hits off to `on_tick`, never nest them.
+- `BattleUnit.summoned` (mushrooms): in `sim.units` and `unit_at` but not in `living()`/`team_stats`; enemies still target them; `deal_damage`/`lose_hp` go to `hurt_summon` (no hero rules).
+- Taken over (Hostile Takeover, `flags["taken"]`): `team` PLAYER + `summoned` until `give_back`, so it is no living enemy (the fight can end) and gets no hero rules; its attacks and kill are the caster's, no mana. Dying gives it back first, so it counts as a dead enemy.
 - `PerkData.rule` -> `BattleUnit.perk_rules` -> `PerkRules` (`sim.perk_rules`, null without one); event `perk`, source kind `perk`. Deaths and full bars they cause resolve on the next tick, so nothing chains inside one hit.
 
 ## Hearts (bond)

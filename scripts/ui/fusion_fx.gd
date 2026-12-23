@@ -4,6 +4,7 @@ extends Node2D
 ## hero, an effect per skill id (lasting ones stay until "fusion_end"), zones on the cells until
 ## "zone_end" and a short word for a perk. Everything is drawn from one clock that the battle
 ## screen advances, so it follows the fight speed and stands still when the fight does.
+## The first skills are drawn here, the other batches in a FusionFxSet each.
 
 const CALL_TIME := 1.8
 const WORD_TIME := 1.3
@@ -28,6 +29,9 @@ var _lasting: Array[Dictionary] = []
 var _zones: Dictionary = {} ## zone id -> {"kind", "cells", "start"}
 var _calls: Array[Dictionary] = [] ## {"unit", "text", "color", "start", "life", "size", "slot"}
 var _said: Dictionary = {} ## "unit|rule" -> clock
+var _sets: Array[FusionFxSet] = [FusionFxNature.new(), FusionFxMech.new()]
+var _elements: Dictionary = {} ## "unit|id" -> [element, part element] of its last cast.
+var _queue: Dictionary = {} ## key -> clock at which the next staggered shot may start
 
 
 func setup(board: BoardView, tokens: Dictionary) -> FusionFx:
@@ -46,7 +50,14 @@ func handle(event: Dictionary) -> String:
 			for effect in _lasting:
 				if effect["unit"] == event["unit"] and effect["id"] == event["id"]:
 					_lasting.erase(effect) # The oldest: a new cast ends the previous one.
+					var made := _set_of(event["id"])
+					if made != null:
+						made.ended(self, effect)
 					break
+		"fusion_step":
+			var made := _set_of(event["id"])
+			if made != null:
+				made.step(self, event)
 		"zone":
 			_zones[event["id"]] = {"kind": event["kind"], "cells": event["cells"], "start": _clock}
 		"zone_end":
@@ -64,27 +75,41 @@ func advance(delta: float) -> void:
 	_clock += delta
 	_shots = _shots.filter(func(s: Dictionary) -> bool: return _clock - s["start"] < s["life"])
 	_calls = _calls.filter(func(c: Dictionary) -> bool: return _clock - c["start"] < c["life"])
+	for made in _sets:
+		made.advance(self)
 	_redraw()
 
 
 ## Nothing stays behind after a fight.
 func clear() -> void:
+	for made in _sets: # First: giving tokens back may start a shot.
+		made.clear(self)
 	_shots.clear()
 	_lasting.clear()
 	_zones.clear()
 	_calls.clear()
 	_said.clear()
+	_elements.clear()
+	_queue.clear()
 	_redraw()
 
 
 ## True while anything of this is still on screen.
 func busy() -> bool:
-	return not (_shots.is_empty() and _lasting.is_empty() and _zones.is_empty() and _calls.is_empty())
+	return not (_shots.is_empty() and _lasting.is_empty() and _zones.is_empty() and _calls.is_empty()) \
+			or _sets.any(func(s: FusionFxSet) -> bool: return s.busy())
+
+
+func _set_of(id: String) -> FusionFxSet:
+	for made in _sets:
+		if made.handles(id):
+			return made
+	return null
 
 
 func _redraw() -> void:
 	queue_redraw()
-	if _floor == null and _board != null and not _zones.is_empty():
+	if _floor == null and _board != null and busy():
 		_floor = Node2D.new()
 		_floor.name = "FusionZones"
 		_floor.draw.connect(_draw_floor)
@@ -98,6 +123,7 @@ func _redraw() -> void:
 func _on_fusion(event: Dictionary) -> String:
 	var effect := event.duplicate()
 	effect["start"] = _clock
+	_elements["%s|%s" % [event["unit"], event["id"]]] = [event["element"], event["part_element"]]
 	var color := UiKit.element_color(event["element"]).lightened(0.45)
 	_calls.append({"unit": event["unit"], "text": event["name"], "color": color, "start": _clock,
 		"life": CALL_TIME, "size": 32, "slot": 0})
@@ -156,6 +182,10 @@ func _on_fusion(event: Dictionary) -> String:
 			_shoot(0.6, func(t: float) -> void:
 				for id: String in event["targets"]:
 					_hexagon(_center(id), 70.0 - 30.0 * t, Color(STEEL_GLOW, 1.0 - t), 6.0))
+		_:
+			var made := _set_of(event["id"])
+			if made != null:
+				made.cast(self, effect)
 	_redraw()
 	return "[color=#c9a6ff]%s casts [b]%s[/b]![/color]" % [_name_of(event["unit"]), event["name"]]
 
@@ -195,8 +225,21 @@ func _on_attack(event: Dictionary) -> void:
 			_ring(to, 30.0 + 80.0 * (1.0 - fade), Color(1.0, 0.8, 0.4, fade), 6.0))
 
 
-func _shoot(life: float, drawer: Callable) -> void:
-	_shots.append({"start": _clock, "life": life, "draw": drawer})
+func _shoot(life: float, drawer: Callable, delay: float = 0.0) -> void:
+	_shots.append({"start": _clock + delay, "life": life, "draw": drawer})
+
+
+## How long a shot waits so that those with the same key follow each other `gap` apart.
+func _stagger(key: String, gap: float) -> float:
+	var at := maxf(float(_queue.get(key, _clock)), _clock)
+	_queue[key] = at + gap
+	return at - _clock
+
+
+## Color of a skill's element (or its other half), as its last cast had it.
+func _tint(unit: String, id: String, half: int = 0) -> Color:
+	var elements: Array = _elements.get("%s|%s" % [unit, id], [CardData.Element.NEUTRAL, CardData.Element.NEUTRAL])
+	return UiKit.element_color(elements[half]).lightened(0.35)
 
 
 # ---------------------------------------------------------------- drawing
@@ -206,8 +249,11 @@ func _draw() -> void:
 		_draw_rain()
 	for effect in _lasting:
 		_draw_lasting(effect)
+	for made in _sets:
+		made.draw(self)
 	for shot in _shots:
-		(shot["draw"] as Callable).call((_clock - shot["start"]) / shot["life"])
+		if _clock >= shot["start"]:
+			(shot["draw"] as Callable).call((_clock - shot["start"]) / shot["life"])
 	for said in _calls:
 		_draw_call(said)
 
@@ -251,6 +297,10 @@ func _draw_lasting(effect: Dictionary) -> void:
 		"nullwing": # A see-through copy on the cell next to it.
 			if shown and not (effect["cells"] as Array).is_empty():
 				_draw_twin(token, effect["cells"][0], age, beat)
+		_:
+			var made := _set_of(effect["id"])
+			if made != null:
+				made.draw_lasting(self, effect, age)
 
 
 func _draw_twin(token: UnitToken, cell: Vector2i, age: float, beat: float) -> void:
@@ -312,6 +362,8 @@ func _draw_floor() -> void:
 					_floor.draw_arc(Vector2.ZERO, 4.0 + 18.0 * ripple, 0.0, TAU, 20, Color(RAIN, 0.8 * (1.0 - ripple)), 2.0)
 					_floor.draw_set_transform(Vector2.ZERO)
 			n += 1
+	for made in _sets:
+		made.draw_floor(self, _floor)
 
 
 ## Three flickering tongues of fire standing on a cell.
