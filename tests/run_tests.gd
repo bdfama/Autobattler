@@ -5693,6 +5693,45 @@ func _test_lightning_encounters() -> void:
 		check(kinds.has(wanted), "a Lightning fight of kind %d from world %d" % wanted)
 
 
+## Every final boss has its own arena in every world, with its own sky, map picture and life in it.
+func _test_boss_arenas() -> void:
+	var life: GDScript = load("res://scripts/ui/arena_life.gd")
+	var backdrop: GDScript = load("res://scripts/ui/battle_backdrop.gd")
+	var found := 0
+	for e: EncounterData in lib.encounters.values():
+		if not e.final_boss:
+			check(e.arena() == &"", "%s has no own arena" % e.id)
+			continue
+		found += 1
+		for act in [1, 2, 3, 6]:
+			var layout := BoardLayout.for_fight(act, 1, e.main_element(), e.arena())
+			check(layout.id == e.id and layout.island == e.id and layout.spots.is_empty(), "%s: own arena without spots in world %d" % [e.id, act])
+		check(life.ARENAS.has(e.id) and backdrop.OWN_SKIES.has(e.id), "%s: own sky with life in it" % e.id)
+		for picture: String in ["sky_%s", "card_%s"]:
+			check(ResourceLoader.exists("res://art/map/%s.png" % (picture % e.id)), "%s: %s" % [e.id, picture])
+		for near: bool in [false, true]:
+			var layer: Control = life.create(e.id, near)
+			check(layer != null and layer.near == near, "%s: layer" % e.id)
+			layer.free()
+	check(found == life.ARENAS.size(), "an arena for every final boss")
+	check(life.create(&"verdant", false) == null, "other islands have no such life")
+	for i in life.BUTTERFLIES_NEAR:
+		var sat := false
+		var flew := false
+		for step in 170:
+			var rest: float = life.resting(i, step * 0.1)
+			sat = sat or is_equal_approx(rest, 1.0)
+			flew = flew or is_zero_approx(rest)
+			if is_equal_approx(rest, 1.0):
+				check(life.butterfly_at(i, step * 0.1, true).distance_to(life.FLOWERS[i]) < 1.0, "a butterfly sits on its flower")
+			check(life.butterfly_at(i, step * 0.1, true).distance_to(life.butterfly_at(i, step * 0.1 + 0.02, true)) < 12.0, "a butterfly never jumps")
+		check(sat and flew, "butterfly %d flies and rests" % i)
+	check(is_zero_approx(life.hand_alpha(0.0)) and life.hand_alpha(2.0) > 0.99 and is_zero_approx(life.hand_alpha(life.HAND_SECONDS)),
+		"the ghost hands fade in and out")
+	for i in life.HANDS:
+		check(load("res://scripts/ui/board_view.gd").point_to_cell(life.hand_at(i)) != Vector2i(-1, -1), "ghost hand %d comes out of the floor" % i)
+
+
 func _test_board_layouts() -> void:
 	for names: Array in BoardLayout.WORLDS:
 		for layout_id: StringName in names:
@@ -5704,8 +5743,7 @@ func _test_board_layouts() -> void:
 	check(BoardLayout.for_fight(2, 1, CardData.Element.LIGHT).id == &"light_2" and BoardLayout.for_fight(1, 1, CardData.Element.WATER).id == &"water",
 		"Light and Water fights have their own island")
 	check(BoardLayout.for_fight(1, 1, CardData.Element.FIRE).id == &"verdant", "other elements follow the world")
-	var champion: EncounterData = load("res://data/encounters/first_champion.tres")
-	check(champion.battlefield_element() == CardData.Element.LIGHT, "the First Champion fights in the Light Arena")
+	_test_boss_arenas()
 	# Loaded here: these scripts need the autoloads, which don't exist yet when this file compiles.
 	var board_view: GDScript = load("res://scripts/ui/board_view.gd")
 	var backdrop: GDScript = load("res://scripts/ui/battle_backdrop.gd")
@@ -5716,7 +5754,7 @@ func _test_board_layouts() -> void:
 	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		var layout := BoardLayout.of(layout_id)
-		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2, "storm": 0, "light": 0, "water": 0}[String(layout.island).get_slice("_", 0)] + {&"storm_2": 1, &"storm_3": 2, &"light_2": 1, &"light_3": 2, &"water_2": 1, &"water_3": 2}.get(layout_id, 0),
+		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2, "storm": 0, "light": 0, "water": 0}.get(String(layout.island).get_slice("_", 0), 0) + {&"storm_2": 1, &"storm_3": 2, &"light_2": 1, &"light_3": 2, &"water_2": 1, &"water_3": 2}.get(layout_id, 0),
 			"%s: number of debuff spots" % layout_id)
 		for cell: Vector2i in layout.spots:
 			check(cell.y < BattleSim.PLAYER_FIRST_ROW, "%s: only debuffs, on the enemy half" % layout_id)

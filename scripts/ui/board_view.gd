@@ -34,6 +34,10 @@ const ISLANDS: Dictionary = {
 	&"storm": {"texture": "res://art/battlefields/storm.png", "corner": Vector2(335, 64)},
 	&"light": {"texture": "res://art/battlefields/light.png", "corner": Vector2(349, 40), "glow": "res://art/battlefields/light_glow.png"},
 	&"water": {"texture": "res://art/battlefields/water.png", "corner": Vector2(345, 42), "glow": "res://art/battlefields/water_glow.png"},
+	&"moth_empress": {"texture": "res://art/battlefields/moth_empress.png", "corner": Vector2(360, 64), "glow": "res://art/battlefields/moth_empress_glow.png"},
+	&"worldeater": {"texture": "res://art/battlefields/worldeater.png", "corner": Vector2(347, 57), "glow": "res://art/battlefields/worldeater_glow.png"},
+	&"hollow_queen": {"texture": "res://art/battlefields/hollow_queen.png", "corner": Vector2(343, 80), "glow": "res://art/battlefields/hollow_queen_glow.png"},
+	&"first_champion": {"texture": "res://art/battlefields/first_champion.png", "corner": Vector2(351, 97), "glow": "res://art/battlefields/first_champion_glow.png"},
 }
 ## Shape and spots of this fight. Set before adding to the tree.
 var layout: BoardLayout = BoardLayout.plain()
@@ -149,6 +153,9 @@ func _ready() -> void:
 		_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_glow.modulate.a = glow_alpha(0.0)
 		add_child(_glow)
+	var life := ArenaLife.create(layout.island, true)
+	if life != null:
+		add_child(life)
 	for y in BattleSim.BOARD_HEIGHT:
 		for x in BattleSim.BOARD_WIDTH:
 			if not layout.has_cell(Vector2i(x, y)):
