@@ -4,7 +4,7 @@
 `SaveManager` stores gems, unlocks, saved decks per class, stats and `player_name` in `user://save.json`.
 
 ## Rules
-- New game: pick a class (`PlayerClassData`: HP, gold, starting deck, passive relic). Warrior = heroes + items, Mage = spells, +1 energy.
+- New game: pick a class (`PlayerClassData`: HP, gold, starting deck, passive relic). Warrior = heroes + items, Mage = spells.
 - `deck` holds everything you own, but only combat cards (`CardData.is_combat_card()`: spells, player cards, curses) are drawn. Heroes wait on the `bench()`, gear (items and skills, `is_gear()`) in the `bag()`.
 - Player HP is about 100 (`PlayerClassData.max_hp`); fights count points (`PlayerHp`, 7 per HP). `BattleSim` gets `to_points(hp/max_hp)`, `finish_battle` takes points. `RunSave` divides saves with `max_hp` > 200.
 - Decks: `deck_cards` combat cards + `deck_skills` + `deck_heroes` of the class, with its fixed `own_cards` in it (`validate_deck(deck, player_class)`); own cards are `CardInstance.unlimited`.
