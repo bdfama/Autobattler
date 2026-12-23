@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hellcoil"
+display_name = "Overheat"
+description = "Strike the target for {damage} damage. For {seconds}s attack {haste}x as fast but lose {cost}% HP each second (never fatal). A kill heals it back."
+values = {"seconds": 4.0, "haste": 3.0, "cost": 2.0, "damage_power": 4.0}

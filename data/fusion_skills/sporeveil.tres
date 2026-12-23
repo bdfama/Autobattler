@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sporeveil"
+display_name = "Mushroom Kin"
+description = "A puff of spores deals {damage} damage to all enemies. For {seconds}s enemies that die come back as a mushroom ({hp} HP, {bite} damage) that fights for you, at most {count} at once. No bosses."
+values = {"damage_power": 1.2, "seconds": 8.0, "hp_power": 30.0, "bite_power": 5.0, "count": 3.0}
