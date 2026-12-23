@@ -1,27 +1,22 @@
 extends Control
 ## Buy heroes, skills, items and cards (duplicates level them up), buy a relic or a surprise
 ## pack, use a service or reroll the offers.
-## Framed sections: heroes, skills & items and cards on top; relics, pack and services below.
+## A painted stall: every offer is a picture on a shelf with its price below; a click opens
+## the close-up (OfferPopup) with Buy. Remove and Upgrade open the deck picker at once.
 
-const MARGIN := 24.0
-const GAP := 8.0
-const TOP_Y := 54.0
-const TOP_HEIGHT := 386.0
-const BOTTOM_Y := TOP_Y + TOP_HEIGHT + GAP
-const BOTTOM_HEIGHT := 264.0
-## Widths of the outer and the middle top section.
-const SIDE_WIDTH := 476.0
-const MIDDLE_WIDTH := 264.0
-const RELIC_WIDTH := 320
-const RELICS_SECTION_WIDTH := RELIC_WIDTH * 2 + 56.0
-const PACK_WIDTH := 160.0
-const SERVICES_WIDTH := 1280.0 - MARGIN * 2 - RELICS_SECTION_WIDTH - PACK_WIDTH - GAP * 2
-## Section key, heading, x, width.
-const TOP_SECTIONS := [
-	["heroes", "Heroes", MARGIN, SIDE_WIDTH],
-	["gear", "Skills & items", MARGIN + SIDE_WIDTH + GAP, MIDDLE_WIDTH],
-	["cards", "Cards", MARGIN + SIDE_WIDTH + MIDDLE_WIDTH + GAP * 2, SIDE_WIDTH],
+## Section key, sign, center x, top of the sign.
+const SECTIONS := [
+	["heroes", "Heroes", 320.0, 138.0], ["gear", "Skills & items", 640.0, 138.0], ["cards", "Cards", 960.0, 138.0],
+	["relics", "Relics", 320.0, 350.0], ["pack", "Pack", 640.0, 350.0], ["services", "Services", 960.0, 350.0],
 ]
+## Distance between the centers of two tiles on a shelf.
+const SPACING := 152.0
+## From the top of the sign to the tiles, and the height of a place (tile and price).
+const SIGN_STEP := 36.0
+const SLOT_HEIGHT := 164.0
+const SIGN_FILL := Color("2a1d19")
+const PLATE_FILL := Color("13191b")
+const WOOD_TRIM := Color("86603a")
 
 var _offers: Dictionary = {}
 ## Origin of each offered hero; stays shown after it is sold.
@@ -36,10 +31,11 @@ var _pack: StringName = &""
 var _pack_sold: bool = false
 var _message: String = ""
 var _root: Control
+var _popup: OfferPopup
 
 
 func _ready() -> void:
-	ScreenBackdrop.add_to(self)
+	PlaceChoice.add_place(self, "shop")
 	_offers = RunState.shop_offers()
 	_roll_origins()
 	_relics = RunState.random_relics(RunState.rules.shop_relics)
@@ -59,19 +55,12 @@ func _build() -> void:
 		_root.queue_free()
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_add_interest(UiKit.run_header(_root))
-	for section: Array in TOP_SECTIONS:
-		var column := _section(section[0], section[1], Rect2(section[2], TOP_Y, section[3], TOP_HEIGHT))
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 40)
-		column.add_child(row)
-		for i in _offers[section[0]].size():
-			row.add_child(_card_slot(section[0], i))
-	_build_relics()
-	_build_pack()
-	_build_services()
+	for section: Array in SECTIONS:
+		_build_section(section[0], section[1], section[2], section[3])
+	_build_counter()
 
 
 ## What saving gold is worth, right beside the gold.
@@ -93,190 +82,221 @@ func _add_interest(bar: HBoxContainer) -> void:
 	bar.move_child(chip, bar.get_node("Gold").get_index() + 1)
 
 
-## A framed section with its heading; returns the column for its content.
-func _section(key: String, title: String, rect: Rect2, accent: Color = UiKit.TRIM) -> VBoxContainer:
-	var panel := PanelContainer.new()
-	panel.name = "Section_%s" % key
-	var style := UiKit.panel_style(UiKit.PANEL if accent == UiKit.TRIM else accent.darkened(0.72), accent, 2)
-	style.set_content_margin_all(12)
-	style.content_margin_left = 20
-	style.content_margin_right = 20
-	panel.add_theme_stylebox_override("panel", style)
-	panel.position = rect.position
-	panel.size = rect.size
-	_root.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 4)
-	panel.add_child(column)
-	var head := HBoxContainer.new()
-	head.name = "Head"
-	head.add_theme_constant_override("separation", 16)
-	column.add_child(head)
-	var label := UiKit.heading(title, 17, UiKit.GOLD if accent == UiKit.TRIM else accent.lightened(0.35))
-	head.add_child(label)
-	return column
+## A wooden sign with the places of its offers in a row below it.
+func _build_section(key: String, title: String, center: float, top: float) -> void:
+	var count: int = 1
+	match key:
+		"relics":
+			count = _relics.size()
+		"services":
+			count = 2
+		"pack":
+			count = 1
+		_:
+			count = _offers[key].size()
+	var width := maxf(count * SPACING - (SPACING - OfferTile.SIDE), OfferTile.SIDE)
+	var section := Control.new()
+	section.name = "Section_%s" % key
+	section.position = Vector2(center - width / 2.0, top)
+	section.size = Vector2(width, SIGN_STEP + SLOT_HEIGHT)
+	section.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(section)
+	var board := _plate(SIGN_FILL, WOOD_TRIM, 12)
+	board.name = "Sign"
+	var text := UiKit.label(title, 23, UiKit.GOLD)
+	text.add_theme_font_override("font", UiKit.title_font())
+	board.add_child(text)
+	section.add_child(board)
+	board.size = board.get_combined_minimum_size()
+	board.position = Vector2(roundf((width - board.size.x) / 2.0), 0)
+	for i in count:
+		var slot := Control.new()
+		slot.position = Vector2(i * SPACING, SIGN_STEP)
+		slot.size = Vector2(OfferTile.SIDE, SLOT_HEIGHT)
+		slot.pivot_offset = slot.size / 2.0
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		section.add_child(slot)
+		match key:
+			"relics":
+				_fill_relic(slot, i)
+			"pack":
+				_fill_pack(slot)
+			"services":
+				_fill_service(slot, i)
+			_:
+				_fill_card(slot, key, i)
 
 
-func _card_slot(key: String, index: int) -> Control:
-	var card: CardData = _offers[key][index]
-	var slot := VBoxContainer.new()
+func _fill_card(slot: Control, key: String, index: int) -> void:
 	slot.name = "Offer_%s_%d" % [key, index]
-	slot.custom_minimum_size.x = CardView.FULL_SIZE.x
-	slot.add_theme_constant_override("separation", 4)
 	if _sold.has(key + str(index)):
-		var empty := _sold_place()
-		empty.custom_minimum_size = CardView.FULL_SIZE
-		slot.add_child(empty)
-		return slot
-	var level := RunState.level_after_acquire(card)
-	var shown := mini(level, RunState.rules.max_level)
-	var price := card.get_shop_price()
-	var can_buy := RunState.gold >= price and RunState.can_acquire(card)
-	var view: CardView
-	if key == "heroes" and _origins[index] != CardInstance.Origin.NONE:
-		var offered := CardInstance.new(card, shown)
-		offered.origin = _origins[index]
-		view = CardView.new().setup_instance(offered, true) # Draws the origin badge.
-	else:
-		view = CardView.new().setup(card, shown, true)
-	view.dimmed = not can_buy
-	view.pressed.connect(_buy.bind(key, index))
-	slot.add_child(view)
-	var buy: Button
-	if not RunState.can_acquire(card):
-		buy = _plain_button("Max level", _buy.bind(key, index))
-	else:
-		buy = _price_button(price, "" if level == 1 else " → Lv%d" % level, _buy.bind(key, index))
-	buy.name = "Buy_%s_%d" % [key, index]
-	buy.disabled = not can_buy
-	buy.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	slot.add_child(buy)
-	return slot
-
-
-func _build_relics() -> void:
-	var column := _section("relics", "Relics", Rect2(MARGIN, BOTTOM_Y, RELICS_SECTION_WIDTH, BOTTOM_HEIGHT),
-		UiKit.RELIC_COLOR)
-	# The prices share the heading's line, each above its relic: long relic texts need the height.
-	var head: HBoxContainer = column.get_node("Head")
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.custom_minimum_size.y = 36
-	var title := head.get_child(0)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(row)
-	var price := RunState.rules.relic_price
-	for i in _relics.size():
-		var relic := _relics[i]
-		var above := HBoxContainer.new()
-		above.custom_minimum_size.x = RELIC_WIDTH
-		head.add_child(above)
-		if i == 0:
-			title.reparent(above, false)
-		var space := _blank(Vector2.ZERO)
-		space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		above.add_child(space)
-		var slot := VBoxContainer.new()
-		slot.name = "Offer_relics_%d" % i
-		slot.custom_minimum_size.x = RELIC_WIDTH
-		slot.add_theme_constant_override("separation", 4)
-		row.add_child(slot)
-		if _sold.has("relics%d" % i):
-			var empty := _sold_place()
-			empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			slot.add_child(empty)
-			continue
-		var buy := _price_button(price, "", _buy_relic.bind(i))
-		buy.name = "BuyRelic_%d" % i
-		buy.disabled = RunState.gold < price
-		above.add_child(buy)
-		var card := UiKit.relic_card(relic, _buy_relic.bind(i), "", RELIC_WIDTH)
-		card.name = "Relic_%d" % i
-		card.disabled = RunState.gold < price
-		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		slot.add_child(card)
-
-
-func _build_pack() -> void:
-	var x := MARGIN + RELICS_SECTION_WIDTH + GAP
-	var title: String = "Pack" if _pack_sold else PackPicker.TITLES.get(_pack, "Pack")
-	var column := _section("pack", title, Rect2(x, BOTTOM_Y, PACK_WIDTH, BOTTOM_HEIGHT))
-	(column.get_node("Head") as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
-	var slot := VBoxContainer.new()
-	slot.name = "Pack"
-	slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	slot.add_theme_constant_override("separation", 4)
-	column.add_child(slot)
-	if _pack_sold or _pack == &"":
-		var empty := _sold_place()
-		if not _pack_sold:
-			empty.name = "NoPack"
-			empty.get_child(0).free()
-		empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		slot.add_child(empty)
+		slot.add_child(_sold_place())
 		return
+	var card: CardData = _offers[key][index]
+	var level := RunState.level_after_acquire(card)
+	var origin: CardInstance.Origin = _origins[index] if key == "heroes" else CardInstance.Origin.NONE
+	var picture := PieceIcon.picture_texture(card)
+	var cover := true
+	if card.kind == CardData.Kind.HERO:
+		var portrait := UnitSprite.portrait_of(card.unit.art)
+		cover = portrait != null
+		picture = portrait if portrait != null else picture
+	elif card.art == null:
+		cover = false
+		if card.is_castable():
+			picture = OfferPopup.card_info(card, level)["picture"]
+	var graded := UiKit.has_rarity(card)
+	var tile := OfferTile.new().setup(picture, cover, card.rarity if graded else -1)
+	if picture == null:
+		tile.stand_in(PieceIcon.make_picture(card, 92))
+	tile.tooltip_text = card.display_name
+	tile.pressed.connect(_open_card.bind(key, index))
+	slot.add_child(tile)
+	if graded:
+		var gem := UiKit.rarity_gem(card.rarity, 22)
+		gem.position = Vector2(6, 6)
+		tile.add_child(gem)
+	if origin != CardInstance.Origin.NONE:
+		var badge := UiKit.origin_badge(origin)
+		badge.name = "Origin"
+		badge.scale = Vector2(2, 2)
+		badge.position = Vector2(OfferTile.SIDE - 10, OfferTile.SIDE - 10) - badge.size * 2.0
+		tile.add_child(badge)
+	if not RunState.can_acquire(card):
+		tile.dim()
+		slot.add_child(_price_plate(-1, "Max level"))
+		return
+	if level > 1:
+		var up := _plate(PLATE_FILL, UiKit.BETTER, 5)
+		up.name = "Level"
+		up.add_child(UiKit.heading("Lv %d" % level, 15, UiKit.BETTER))
+		tile.add_child(up)
+		up.size = up.get_combined_minimum_size()
+		up.position = Vector2(OfferTile.SIDE - up.size.x - 4, 4)
+	slot.add_child(_price_plate(card.get_shop_price()))
+
+
+func _fill_relic(slot: Control, index: int) -> void:
+	slot.name = "Offer_relics_%d" % index
+	if _sold.has("relics%d" % index):
+		slot.add_child(_sold_place())
+		return
+	var relic := _relics[index]
+	var graded := UiKit.has_rarity(relic)
+	var tile := OfferTile.new().setup(relic.art, false, relic.rarity if graded else -1)
+	tile.tooltip_text = relic.display_name
+	tile.pressed.connect(_open_relic.bind(index))
+	slot.add_child(tile)
+	if graded:
+		var gem := UiKit.rarity_gem(relic.rarity, 22)
+		gem.position = Vector2(6, 6)
+		tile.add_child(gem)
+	slot.add_child(_price_plate(RunState.rules.relic_price))
+
+
+func _fill_pack(slot: Control) -> void:
+	slot.name = "Pack"
+	if _pack_sold:
+		slot.add_child(_sold_place())
+		return
+	if _pack == &"":
+		slot.name = "NoPack"
+		return
+	var tile := OfferTile.new().setup(_pack_picture(), false)
+	tile.tooltip_text = "%s: %s" % [PackPicker.TITLES[_pack], _pack_tip()]
+	tile.pressed.connect(_open_pack_offer)
+	slot.add_child(tile)
+	slot.add_child(_price_plate(RunState.rules.pack_price))
+
+
+## Remove and Upgrade, each once per shop; a click opens the deck at once.
+func _fill_service(slot: Control, index: int) -> void:
 	var rules := RunState.rules
-	var what: String = {&"heroes": "heroes", &"cards": "spells", &"charms": "charms"}[_pack]
-	var tip := "Open it and take 1 of %d %s" % [rules.pack_options, what]
-	var art := PackPicker.PackArt.new().setup(_pack)
-	art.name = "Art"
-	art.tooltip_text = tip
-	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	art.pressed.connect(_buy_pack)
-	slot.add_child(art)
-	var buy := _price_button(rules.pack_price, "", _buy_pack)
-	buy.name = "BuyPack"
-	buy.tooltip_text = tip
-	buy.disabled = RunState.gold < rules.pack_price
-	buy.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	slot.add_child(buy)
+	var removing := index == 0
+	slot.name = "Service_%d" % index # Not "Offer_": a reroll leaves it.
+	var price := rules.remove_price if removing else rules.upgrade_spell_price
+	var used := _removed_here if removing else _upgraded_here
+	var nothing := RunState.deck.size() <= 1 if removing else RunState.upgradable_spells().is_empty()
+	var tile := OfferTile.new().setup(load(OfferTile.DIR + ("remove.png" if removing else "upgrade.png")), false)
+	tile.name = "Remove" if removing else "Upgrade"
+	tile.tooltip_text = ("Remove a card, hero or skill from your deck" if removing \
+		else "Upgrade a spell: all its copies gain a level") + " (once per shop)"
+	if used:
+		tile.tooltip_text += "\nAlready used in this shop."
+	elif nothing:
+		tile.tooltip_text += "\nNothing to %s." % ("remove" if removing else "upgrade")
+	tile.disabled = used or nothing or RunState.gold < price
+	if used or nothing:
+		tile.dim()
+	tile.pressed.connect(_remove if removing else _upgrade)
+	slot.add_child(tile)
+	slot.add_child(_price_plate(-1, "Used") if used else _price_plate(price))
 
 
-func _build_services() -> void:
-	var x := MARGIN + RELICS_SECTION_WIDTH + PACK_WIDTH + GAP * 2
-	var column := _section("services", "Services", Rect2(x, BOTTOM_Y, SERVICES_WIDTH, BOTTOM_HEIGHT))
-	column.add_theme_constant_override("separation", 3)
-	# The message shares the heading's line, so it never moves anything.
-	var message := UiKit.label(_message, 15, Color("9be8b4"))
+## The result message on the counter, and below it Reroll, the curses and Leave.
+func _build_counter() -> void:
+	var message := UiKit.label(_message, 17, UiKit.BETTER)
 	message.name = "Message"
-	message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	message.position = Vector2(240, 594)
+	message.size = Vector2(800, 30)
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	message.add_theme_color_override("font_outline_color", Color.BLACK)
+	message.add_theme_constant_override("outline_size", 5)
 	message.mouse_filter = Control.MOUSE_FILTER_PASS
 	message.tooltip_text = _message
-	column.get_node("Head").add_child(message)
-	var rules := RunState.rules
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", 8)
-	column.add_child(pair)
-	var remove := _service("Remove", "Remove", rules.remove_price, _remove,
-		_removed_here or RunState.deck.size() <= 1)
-	remove.tooltip_text = "Remove a card, hero or skill (once per shop)"
-	pair.add_child(remove)
-	var upgrade := _service("Upgrade", "Upgrade", rules.upgrade_spell_price, _upgrade,
-		_upgraded_here or RunState.upgradable_spells().is_empty())
-	upgrade.tooltip_text = "Upgrade a spell (once per shop)"
-	pair.add_child(upgrade)
-	for i in RunState.afflictions.size():
-		var affliction := RunState.afflictions[i]
-		var cleanse := _service("Cleanse_%d" % i, "Cleanse %s" % affliction.display_name, rules.cleanse_price,
-			_cleanse.bind(affliction), false)
-		cleanse.tooltip_text = affliction.build_description()
-		cleanse.clip_text = true
-		column.add_child(cleanse)
-	var space := _blank(Vector2.ZERO)
-	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(space)
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 8)
-	column.add_child(foot)
-	foot.add_child(_reroll_button())
+	_root.add_child(message)
+	var reroll := _reroll_button()
+	_root.add_child(reroll)
+	reroll.position = Vector2(90, 654)
+	reroll.size = Vector2(216, 50)
 	var leave := UiKit.primary_button("Leave", func() -> void: EventBus.go_to("map"), 0)
 	leave.name = "Leave"
-	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(leave)
+	_root.add_child(leave)
+	leave.position = Vector2(1080, 654)
+	leave.size = Vector2(110, 50)
+	if RunState.afflictions.is_empty():
+		return
+	var curses := HBoxContainer.new()
+	curses.name = "Curses"
+	curses.position = Vector2(320, 657)
+	curses.size = Vector2(746, 44)
+	curses.alignment = BoxContainer.ALIGNMENT_CENTER
+	curses.add_theme_constant_override("separation", 8)
+	curses.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(curses)
+	for i in RunState.afflictions.size():
+		curses.add_child(_cleanse_button(i))
+
+
+func _cleanse_button(index: int) -> Button:
+	var affliction := RunState.afflictions[index]
+	var price := RunState.rules.cleanse_price
+	var short := RunState.gold < price
+	var button := UiKit.button("", _cleanse.bind(affliction), 0)
+	button.name = "Cleanse_%d" % index
+	button.disabled = short
+	button.tooltip_text = "Cleanse %s\n%s" % [affliction.display_name, affliction.build_description()]
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(row)
+	row.add_child(UiKit.icon("curse", 16))
+	var word := UiKit.label("Cleanse %s" % affliction.display_name, 15, UiKit.DISABLED_TEXT if short else UiKit.INK)
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(word)
+	row.add_child(UiKit.icon("coin", 16))
+	var cost := UiKit.label(str(price), 15, PlaceChoice.SHORT_COLOR if short else UiKit.COIN_COLOR)
+	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(cost)
+	# Buttons don't grow with their children.
+	var fit := func() -> void: button.custom_minimum_size.x = row.get_combined_minimum_size().x + 24
+	row.minimum_size_changed.connect(fit)
+	fit.call()
+	return button
 
 
 ## Round arrow, coin and price.
@@ -286,7 +306,6 @@ func _reroll_button() -> Button:
 	var button := UiKit.button("", _reroll, 0)
 	button.name = "Reroll"
 	button.disabled = short
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.tooltip_text = "Reroll: new heroes, skills, items, cards and relics, sold places fill up again.\n" \
 		+ "Each reroll costs %d more in this shop." % RunState.rules.reroll_price_step
 	var row := HBoxContainer.new()
@@ -297,10 +316,14 @@ func _reroll_button() -> Button:
 	button.add_child(row)
 	var arrows := UiKit.icon("coin")
 	arrows.name = "Arrows"
-	arrows.texture = load("res://art/ui/reroll.png")
-	arrows.custom_minimum_size = Vector2(32, 32)
+	arrows.texture = load(OfferTile.DIR + "reroll.png")
+	arrows.custom_minimum_size = Vector2(36, 36)
 	arrows.modulate.a = 0.5 if short else 1.0
 	row.add_child(arrows)
+	var word := UiKit.label("Reroll", 20, UiKit.DISABLED_TEXT if short else UiKit.INK)
+	word.add_theme_font_override("font", UiKit.medium_font())
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(word)
 	var cost := UiKit.stat("coin", str(price), 20, PlaceChoice.SHORT_COLOR if short else UiKit.COIN_COLOR)
 	cost.name = "Price"
 	row.add_child(cost)
@@ -326,16 +349,54 @@ func _reroll() -> void:
 
 ## The new offers flip in quickly one after another; they can be clicked right away.
 func _flip_in() -> void:
-	var slots := _root.find_children("Offer_*", "VBoxContainer", true, false)
+	var slots := _root.find_children("Offer_*", "Control", true, false)
 	for i in slots.size():
 		var slot: Control = slots[i]
 		slot.modulate.a = 0.0
 		var tween := slot.create_tween()
 		tween.tween_interval(0.03 * i)
-		tween.tween_callback(func() -> void: slot.pivot_offset = slot.size / 2.0)
 		tween.tween_property(slot, "scale", Vector2.ONE, 0.2).from(Vector2(0.1, 1.0)) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween.parallel().tween_property(slot, "modulate:a", 1.0, 0.1)
+
+
+func _pack_picture() -> Texture2D:
+	return load(OfferTile.DIR + {&"heroes": "pack_heroes.png", &"cards": "pack_spells.png", &"charms": "pack_charms.png"}[_pack])
+
+
+func _pack_tip() -> String:
+	return "open it and take 1 of %d %s" % [RunState.rules.pack_options, {&"heroes": "heroes", &"cards": "spells", &"charms": "charms"}[_pack]]
+
+
+## The close-up of an offer; `on_buy` runs when Buy is pressed.
+func _show_offer(info: Dictionary, on_buy: Callable) -> void:
+	if is_instance_valid(_popup) and not _popup.is_queued_for_deletion():
+		return
+	Sfx.play("card")
+	_popup = OfferPopup.new().setup(info)
+	_popup.bought.connect(on_buy)
+	add_child(_popup)
+
+
+func _open_card(key: String, index: int) -> void:
+	var card: CardData = _offers[key][index]
+	var origin: CardInstance.Origin = _origins[index] if key == "heroes" else CardInstance.Origin.NONE
+	_show_offer(OfferPopup.card_info(card, RunState.level_after_acquire(card), origin), _buy.bind(key, index))
+
+
+func _open_relic(index: int) -> void:
+	_show_offer(OfferPopup.relic_info(_relics[index]), _buy_relic.bind(index))
+
+
+func _open_pack_offer() -> void:
+	var tip := _pack_tip()
+	_show_offer({
+		"title": PackPicker.TITLES[_pack], "kind": "Surprise pack", "picture": _pack_picture(),
+		"zoom": Vector2(256, 256), "element": CardData.Element.NEUTRAL, "rarity": -1, "level": 0,
+		"origin": CardInstance.Origin.NONE, "price": RunState.rules.pack_price, "maxed": false,
+		"strip": [["", "1 of %d" % RunState.rules.pack_options, "You keep one"]],
+		"blocks": [["", tip.left(1).to_upper() + tip.substr(1) + ".", false]],
+	}, _buy_pack)
 
 
 func _buy_pack() -> void:
@@ -375,63 +436,53 @@ func _buy_charm_pack() -> void:
 	add_child(picker)
 
 
-func _service(node_name: String, text: String, price: int, on_pressed: Callable, unavailable: bool) -> Button:
-	var b := _price_button(price, " · " + text, on_pressed)
-	b.name = node_name
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.disabled = unavailable or RunState.gold < price
-	return b
+## A small framed board for signs and prices.
+func _plate(fill: Color, trim: Color, margin: int) -> PanelContainer:
+	var plate := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = trim
+	style.set_border_width_all(2)
+	style.content_margin_left = margin
+	style.content_margin_right = margin
+	plate.add_theme_stylebox_override("panel", style)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return plate
 
 
-## A low button, so that every service fits.
-func _plain_button(text: String, on_pressed: Callable) -> Button:
-	var b := UiKit.button(text, on_pressed, 0)
-	b.custom_minimum_size.y = 36
-	var states := {
-		"normal": [UiKit.INSET, UiKit.TRIM],
-		"hover": [UiKit.INSET.lightened(0.12), UiKit.GOLD],
-		"pressed": [UiKit.INSET.darkened(0.3), UiKit.GOLD],
-		"disabled": [UiKit.DISABLED_FILL, UiKit.DISABLED_TRIM],
-	}
-	for state: String in states:
-		var style := PixelFrame.create(states[state][0], states[state][1])
-		style.set_content_margin_all(2)
-		style.content_margin_left = 9
-		style.content_margin_right = 9
-		b.add_theme_stylebox_override(state, style)
-	return b
+## Coin and number under a tile, red when you can't pay it; `word` replaces them when
+## price < 0.
+func _price_plate(price: int, word: String = "") -> PanelContainer:
+	var plate := _plate(PLATE_FILL, UiKit.TRIM, 10)
+	plate.name = "Price"
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(row)
+	if price >= 0:
+		row.add_child(UiKit.icon("coin", 16))
+	var color := UiKit.MUTED if price < 0 else (PlaceChoice.SHORT_COLOR if RunState.gold < price else UiKit.INK)
+	var value := UiKit.heading(str(price) if price >= 0 else word, 19, color)
+	value.name = "Value"
+	row.add_child(value)
+	var size_now := plate.get_combined_minimum_size()
+	plate.position = Vector2(roundf((OfferTile.SIDE - size_now.x) / 2.0), OfferTile.SIDE + 2)
+	plate.size = Vector2(size_now.x, 30)
+	return plate
 
 
-## Coin and number, reddish when you can't pay it.
-func _price_button(price: int, suffix: String, on_pressed: Callable) -> Button:
-	var b := _plain_button(str(price) + suffix, on_pressed)
-	b.icon = UiKit.icon_texture("coin")
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_constant_override("h_separation", 6)
-	b.add_theme_color_override("font_disabled_color",
-		PlaceChoice.SHORT_COLOR if RunState.gold < price else UiKit.DISABLED_TEXT)
-	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.6))
-	return b
-
-
-## The empty, sunken place of something that was bought.
+## The empty place of something that was bought, with a small plate.
 func _sold_place() -> PanelContainer:
-	var place := PanelContainer.new()
-	place.name = "Sold"
-	place.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.INSET, UiKit.TRIM_DARK, 2).sunken())
-	var label := UiKit.heading("Sold", 22, UiKit.MUTED)
+	var plate := _plate(PLATE_FILL, WOOD_TRIM, 16)
+	plate.name = "Sold"
+	var label := UiKit.heading("Sold", 19, UiKit.MUTED)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	place.add_child(label)
-	return place
-
-
-func _blank(min_size: Vector2) -> Control:
-	var blank := Control.new()
-	blank.custom_minimum_size = min_size
-	blank.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return blank
+	plate.add_child(label)
+	plate.position = Vector2(26, OfferTile.SIDE - 34)
+	plate.size = Vector2(80, 30)
+	return plate
 
 
 func _buy(key: String, index: int) -> void:

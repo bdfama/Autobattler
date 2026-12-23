@@ -1,0 +1,72 @@
+class_name OfferTile
+extends Button
+## One thing for sale as a square picture in an ornate frame. Hover or keyboard focus lifts it
+## a little. The frame is brass, or has the color of the rarity.
+
+const SIDE := 132.0
+const DIR := "res://art/ui/shop/"
+## The frames are 44 px nine-patches with a 20 px margin, drawn at 2x.
+const FRAME_SCALE := 2
+const FRAME_MARGIN := 20
+
+var _picture: TextureRect
+var _frame: NinePatchRect
+
+
+## `rarity` < 0 gives the brass frame. `cover` fills the window (portraits and paintings),
+## otherwise the picture is an icon with room around it.
+func setup(texture: Texture2D, cover: bool, rarity: int = -1) -> OfferTile:
+	custom_minimum_size = Vector2(SIDE, SIDE)
+	size = custom_minimum_size
+	pivot_offset = size / 2.0
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_frame = NinePatchRect.new()
+	_frame.name = "Frame"
+	var grade: String = "brass" if rarity < 0 else String(CardData.Rarity.keys()[rarity]).to_lower()
+	_frame.texture = load(DIR + "frame_%s.png" % grade)
+	_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		_frame.set_patch_margin(side, FRAME_MARGIN)
+	_frame.scale = Vector2.ONE * FRAME_SCALE
+	_frame.size = size / FRAME_SCALE
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_frame)
+	_picture = TextureRect.new()
+	_picture.name = "Picture"
+	_picture.texture = texture
+	# Paintings and portraits are shrunk, so smooth; pixel icons stay sharp.
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if cover else CanvasItem.TEXTURE_FILTER_NEAREST
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if cover else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var side := 106.0 if cover else 96.0
+	_picture.position = Vector2.ONE * (SIDE - side) / 2.0
+	_picture.size = Vector2.ONE * side
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_picture)
+	mouse_entered.connect(_lift.bind(true))
+	mouse_exited.connect(_lift.bind(false))
+	focus_entered.connect(func() -> void: _lift(has_focus(true))) # Not for a mouse click.
+	focus_exited.connect(_lift.bind(false))
+	return self
+
+
+## A drawn placeholder for something without a picture, in the middle of the window.
+func stand_in(placeholder: Control) -> void:
+	placeholder.position = ((size - placeholder.size) / 2.0).round()
+	add_child(placeholder)
+	move_child(placeholder, _picture.get_index() + 1)
+
+
+## Greys the picture and frame: nothing to get here now.
+func dim() -> void:
+	_picture.modulate = Color(0.45, 0.45, 0.45)
+	_frame.modulate = Color(0.6, 0.6, 0.6)
+
+
+func _lift(up: bool) -> void:
+	up = up and not disabled
+	z_index = 1 if up else 0
+	position.y = -6.0 if up else 0.0
+	scale = Vector2.ONE * (1.05 if up else 1.0)
+	modulate = Color(1.18, 1.18, 1.18) if up else Color.WHITE

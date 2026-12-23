@@ -109,6 +109,7 @@ func _initialize() -> void:
 	await _test_map_screen()
 	await _test_place_screens()
 	await _test_shop_reroll_and_pack()
+	await _test_offer_popup_texts()
 	await _test_victory_interest()
 	_test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
@@ -3920,23 +3921,35 @@ func _test_place_screens() -> void:
 	for key: String in offers:
 		var section := shop.find_child("Section_" + key, true, false)
 		check(section != null and offers[key].size() > 0 and range(offers[key].size()).all(
-				func(i: int) -> bool: return section.find_child("Buy_%s_%d" % [key, i], true, false) != null),
+				func(i: int) -> bool: return _offer_tile(shop, "Offer_%s_%d" % [key, i]) != null),
 				"shop section %s shows its offers" % key)
-	check(shop.find_child("Section_relics", true, false).find_children("Relic_*", "Button", true, false).size() == lib.rules.shop_relics, "shop shows its relics")
-	check(shop.find_child("Section_services", true, false).find_children("Cleanse_*", "Button", true, false).size() == run.afflictions.size(), "a cleanse per curse")
+	check(range(lib.rules.shop_relics).all(func(i: int) -> bool: return _offer_tile(shop, "Offer_relics_%d" % i) != null),
+			"shop shows its relics")
+	check(shop.find_child("Remove", true, false) != null and shop.find_child("Upgrade", true, false) != null, "both services")
+	check(shop.find_children("Cleanse_*", "Button", true, false).size() == run.afflictions.size(), "a cleanse per curse")
 	_check_on_screen(shop, "shop")
-	var edge := func(key: String) -> float: return (shop.find_child("Section_" + key, true, false) as Control).get_global_rect().end.x
-	check(edge.call("services") == edge.call("cards"), "shop rows line up")
-	var sections: Array = ["relics", "pack", "services"].map(
-			func(key: String) -> Rect2: return (shop.find_child("Section_" + key, true, false) as Control).get_global_rect())
-	check(not sections[0].intersects(sections[1]) and not sections[1].intersects(sections[2]),
-			"relics, pack and services do not overlap: %s" % [sections])
+	var frames := shop.find_children("*", "Button", true, false).filter(func(n: Node) -> bool: return n.get_script() == load("res://scripts/ui/offer_tile.gd"))
+	check(frames.size() > 5 and frames.all(func(t: Control) -> bool: return t.size == Vector2(132, 132)), "all offers have one size")
+	var places := shop.find_children("*", "Button", true, false).map(func(n: Control) -> Rect2: return n.get_global_rect())
+	places.append_array(shop.find_children("Price", "PanelContainer", true, false).map(func(n: Control) -> Rect2: return n.get_global_rect()))
+	var overlaps := 0
+	for i in places.size():
+		for j in range(i + 1, places.size()):
+			# Header relic icons may carry marks over their edge; they are not shop places.
+			if places[i].position.y > 60 and places[j].position.y > 60 and places[i].intersects(places[j]):
+				overlaps += 1
+	check(overlaps == 0, "tiles, prices and buttons do not overlap: %d" % overlaps)
 	var gold: int = run.gold
 	var deck: int = run.deck.size()
 	var bought: CardData = offers["cards"][0]
-	check(_press(shop, "Buy_cards_0") and run.gold == gold - bought.get_shop_price() and run.deck.size() == deck + 1, "buying a card")
+	check(_open_offer(shop, "Offer_cards_0") != null and run.gold == gold, "a click only opens the close-up")
+	check(_press(shop.get_node("OfferPopup"), "Close") and run.gold == gold and run.deck.size() == deck, "closing buys nothing")
+	await process_frame
+	check(shop.get_node_or_null("OfferPopup") == null, "the close-up closes")
+	check(_buy_offer(shop, "Offer_cards_0") and run.gold == gold - bought.get_shop_price() and run.deck.size() == deck + 1, "buying a card")
 	gold = run.gold
-	check(_press(shop, "BuyRelic_0") and run.gold == gold - lib.rules.relic_price \
+	await process_frame
+	check(_buy_offer(shop, "Offer_relics_0") and run.gold == gold - lib.rules.relic_price \
 			and run.relics.size() == 1, "buying a relic")
 	await process_frame
 	await process_frame
@@ -3973,7 +3986,9 @@ func _test_shop_reroll_and_pack() -> void:
 	await process_frame
 	var before: Dictionary = shop.get("_offers").duplicate()
 	var relics: Array = shop.get("_relics").duplicate()
-	check(_press(shop, "Buy_cards_0") and _press(shop, "BuyRelic_0"), "buy before the reroll")
+	check(_buy_offer(shop, "Offer_cards_0"), "buy a card before the reroll")
+	await process_frame
+	check(_buy_offer(shop, "Offer_relics_0"), "buy a relic before the reroll")
 	var gold: int = run.gold
 	var price: int = run.reroll_price()
 	check(_press(shop, "Reroll") and run.gold == gold - price \
@@ -3985,32 +4000,40 @@ func _test_shop_reroll_and_pack() -> void:
 	check((after["heroes"] + after["gear"] + after["cards"]).all(func(c: CardData) -> bool: return not old.has(c)) \
 			and shop.get("_relics").all(func(r: RelicData) -> bool: return not relics.has(r)), "a reroll draws new offers")
 	check(shop.get("_origins") == after["heroes"].map(func(c: CardData) -> int: return run.offered_origin(c)), "new hero origins")
-	check(shop.find_child("Sold", true, false) == null and shop.find_child("Buy_cards_0", true, false) != null \
-			and shop.find_child("BuyRelic_0", true, false) != null, "sold places are filled again")
+	check(shop.find_child("Sold", true, false) == null and _offer_tile(shop, "Offer_cards_0") != null \
+			and _offer_tile(shop, "Offer_relics_0") != null, "sold places are filled again")
 	check((shop.find_child("Interest", true, false).find_child("Value", true, false) as Label).text == "+%d" % run.interest(),
 			"the shop shows the interest")
 	_check_on_screen(shop, "shop with 3 curses")
 
-	var bottom := (shop.find_child("Section_relics", true, false) as Control).get_global_rect()
-	check(bottom.end.y <= 720 and bottom.size.y == 264, "the relic section keeps its height")
-	for relic: RelicData in root.get_node("CardDB").all_relics():
-		var view: Button = load("res://scripts/ui/ui_kit.gd").relic_card(relic, func() -> void: pass, "", 320)
-		root.add_child(view)
-		await process_frame
-		await process_frame
-		check(view.get_combined_minimum_size().y <= 200, "relic %s fits the shop: %d" % [relic.id, view.get_combined_minimum_size().y])
-		view.free()
+	run.gold = 0
+	shop._build()
+	for place: String in ["Offer_heroes_0", "Offer_gear_0", "Offer_cards_0", "Offer_relics_0", "Pack"]:
+		if shop.find_child("NoPack", true, false) != null and place == "Pack":
+			continue
+		var popup := _open_offer(shop, place)
+		check(popup != null and (popup.find_child("Buy", true, false) as Button).disabled, "%s is too expensive" % place)
+		_check_on_screen(popup, "close-up of %s" % place)
+		popup.free()
+	check((shop.find_child("Remove", true, false) as Button).disabled and (shop.find_child("Upgrade", true, false) as Button).disabled
+			and (shop.find_child("Cleanse_0", true, false) as Button).disabled, "no services when short of gold")
+	run.gold = lib.rules.cleanse_price
+	shop._build()
+	var curses: int = run.afflictions.size()
+	check(_press(shop, "Cleanse_0") and run.afflictions.size() == curses - 1 and run.gold == 0, "cleansing")
 
 	for kind: StringName in [&"heroes", &"cards"]:
 		shop.set("_pack", kind)
 		shop.set("_pack_sold", false)
 		run.gold = lib.rules.pack_price - 1
 		shop._build()
-		check((shop.find_child("BuyPack", true, false) as Button).disabled, "no %s pack when short of gold" % kind)
+		var poor := _open_offer(shop, "Pack")
+		check((poor.find_child("Buy", true, false) as Button).disabled, "no %s pack when short of gold" % kind)
+		poor.free()
 		run.gold = lib.rules.pack_price * 2
 		shop._build()
 		var deck: int = run.deck.size()
-		var buy := shop.find_child("BuyPack", true, false) as Button
+		var buy := _open_offer(shop, "Pack").find_child("Buy", true, false) as Button
 		buy.pressed.emit()
 		buy.pressed.emit()
 		await process_frame
@@ -4018,7 +4041,8 @@ func _test_shop_reroll_and_pack() -> void:
 		check(picker != null and run.gold == lib.rules.pack_price \
 				and picker.find_children("PackCard_*", "PanelContainer", true, false).size() == lib.rules.pack_options,
 				"one %s pack is opened and paid once" % kind)
-		check(shop.find_child("BuyPack", true, false) == null and shop.find_child("Sold", true, false) != null, "the pack is sold")
+		var sold_pack := shop.find_child("Pack", true, false)
+		check(_offer_tile(shop, "Pack") == null and sold_pack.find_child("Sold", true, false) != null, "the pack is sold")
 		_check_on_screen(shop, "%s pack" % kind)
 		if kind == &"heroes":
 			var view := picker.find_child("Card", true, false)
@@ -4038,6 +4062,53 @@ func _test_shop_reroll_and_pack() -> void:
 	run.shop_rerolls = 0
 	run.afflictions.clear()
 	run.deck.clear()
+
+
+## Every hero, card, gear and relic text fits the close-up without scrolling.
+func _test_offer_popup_texts() -> void:
+	await process_frame
+	var script: GDScript = load("res://scripts/ui/offer_popup.gd")
+	var infos := {}
+	for content: CardData in root.get_node("CardDB").library.cards.values():
+		if content.kind != CardData.Kind.CURSE:
+			for level: int in [1, lib.rules.max_level]:
+				infos["%s Lv%d" % [content.id, level]] = script.card_info(content, level)
+	for relic: RelicData in root.get_node("CardDB").all_relics():
+		infos[String(relic.id)] = script.relic_info(relic)
+	var long: PackedStringArray = []
+	for id: String in infos:
+		var popup: Control = script.new().setup(infos[id])
+		root.add_child(popup)
+		await process_frame
+		if not popup.fits():
+			long.append(id)
+		popup.free()
+	check(infos.size() > 200 and long.is_empty(), "texts too long for the close-up (%d of %d): %s" % [long.size(), infos.size(), ", ".join(long)])
+
+
+func _offer_tile(shop: Node, place: String) -> Button:
+	var slot := shop.find_child(place, true, false)
+	if slot != null:
+		for child in slot.get_children():
+			if child is Button:
+				return child
+	return null
+
+
+## Clicks the tile of an offer; returns the close-up.
+func _open_offer(shop: Node, place: String) -> Control:
+	var tile := _offer_tile(shop, place)
+	if tile == null or tile.disabled:
+		return null
+	tile.pressed.emit()
+	var popups := shop.find_children("*", "Control", false, false).filter(func(n: Node) -> bool:
+		return n.name.contains("OfferPopup") and not n.is_queued_for_deletion())
+	return popups.back() if not popups.is_empty() else null
+
+
+func _buy_offer(shop: Node, place: String) -> bool:
+	var popup := _open_offer(shop, place)
+	return popup != null and _press(popup, "Buy")
 
 
 func _test_victory_interest() -> void:
@@ -4062,7 +4133,7 @@ func _test_victory_interest() -> void:
 
 func _check_on_screen(screen: Control, what: String) -> void:
 	var area := Rect2(0, 0, 1280, 720)
-	var out := screen.find_children("*", "Button", true, false) + screen.find_children("Section_*", "PanelContainer", true, false)
+	var out := screen.find_children("*", "Button", true, false) + screen.find_children("Section_*", "Control", true, false)
 	out = out.filter(func(c: Node) -> bool: return (c as Control).is_visible_in_tree() and not area.encloses((c as Control).get_global_rect()))
 	check(out.is_empty(), "%s stays on screen: %s" % [what, ", ".join(out.map(func(c: Node) -> String: return "%s %s" % [c.name, (c as Control).get_global_rect()]))])
 
@@ -4461,7 +4532,7 @@ func _test_charm_ui() -> void:
 	shop.set("_pack", &"charms")
 	shop.set("_pack_sold", false)
 	shop._build()
-	check(_press(shop, "BuyPack"), "the charm pack is for sale")
+	check(_press(_open_offer(shop, "Pack"), "Buy"), "the charm pack is for sale")
 	picker = shop.get_node_or_null("CharmPicker")
 	check(picker != null and run.gold == 999 - lib.rules.pack_price and _press(picker, "Take_0") and run.charms.size() == 1,
 			"a charm pack gives one of three")

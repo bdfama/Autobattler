@@ -48,3 +48,5 @@
 - 2026-12-22, shop and merge skills together (200 runs, seeds from 0 and 5000): warrior 41%, mage 67%. Mage is far above the target.
 - 2026-12-23, enemies walk up to the Player instead of hitting from afar: alone that gave 38% (mage) and 45% (warrior), so
   `solo_damage_factor` went from 0.3 to 0.5. After it, 200 runs: alone mage 16%, warrior 19%; runs with heroes don't change.
+- 2026-12-23, Mult together with the walking enemies: alone with 0.5 only warrior 3%, mage 21% (60 runs), so `solo_damage_factor` is back
+  to 0.3: warrior 14%, mage 25% (48 runs, `SOLO=1`).

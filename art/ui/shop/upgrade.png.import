@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dt54iyaudd2ns"
-path="res://.godot/imported/pack_charms.png-8d90e43e565abcfe3dfee834c3d69fba.ctex"
+uid="uid://cpy6dfot44k81"
+path="res://.godot/imported/upgrade.png-1167e7ef18a8eb8bddd614e1a7d18e72.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/pack_charms.png"
-dest_files=["res://.godot/imported/pack_charms.png-8d90e43e565abcfe3dfee834c3d69fba.ctex"]
+source_file="res://art/ui/shop/upgrade.png"
+dest_files=["res://.godot/imported/upgrade.png-1167e7ef18a8eb8bddd614e1a7d18e72.ctex"]
 
 [params]
 
