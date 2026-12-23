@@ -2,15 +2,16 @@ class_name BattleBackdrop
 extends Control
 ## The sky behind the floating island: the painted clouds of the world, darkened, and
 ## drifting motes. Some islands have their own sky: storm with distant lightning, light with angels
-## that fly past, water. Redrawn a few times per second.
+## that fly past, water, and the arena of every final boss (`ArenaLife` moves in it). Redrawn a few times per second.
 
 const SCREEN := Vector2(1280, 720)
 const TOP := Color("0f1c1e")
 const STEP := 0.1
 const SHADE := 0.55 ## Keeps the clouds behind the island and the texts.
-const LIGHT_SHADE := 0.3 ## The Light Arena floats in bright clouds.
+const LIGHT_SHADE := 0.3 ## The Light Arena floats in bright clouds, a boss arena shows its own sky.
 ## Islands with an own sky (art/map/sky_<name>.png); the others show the sky of the world.
-const OWN_SKIES: Array[StringName] = [&"storm", &"light", &"water"]
+const OWN_SKIES: Array[StringName] = [&"storm", &"light", &"water",
+	&"moth_empress", &"worldeater", &"hollow_queen", &"first_champion"]
 
 ## A distant bolt every so many seconds, for this long. Kept faint: no bright full-screen flashes.
 const BOLT_EVERY := 6.0
@@ -45,6 +46,9 @@ func _ready() -> void:
 	rng.seed = 7
 	for i in 70:
 		_motes.append(Vector3(rng.randf() * SCREEN.x, rng.randf() * SCREEN.y, rng.randf_range(2.0, 9.0)))
+	var life := ArenaLife.create(island, false)
+	if life != null:
+		add_child(life)
 
 
 func _process(delta: float) -> void:
@@ -57,7 +61,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_texture_rect(_sky, Rect2(Vector2.ZERO, SCREEN), false)
-	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(TOP, LIGHT_SHADE if island == &"light" else SHADE))
+	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(TOP, LIGHT_SHADE if island == &"light" or ArenaLife.ARENAS.has(island) else SHADE))
 	if island == &"storm":
 		_draw_bolt()
 	if _angel != null:

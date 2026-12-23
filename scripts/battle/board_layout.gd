@@ -30,6 +30,11 @@ const LAYOUTS: Dictionary = {
 	&"water": {"island": &"water", "gone": [], "spots": {}},
 	&"water_2": {"island": &"water", "gone": [], "spots": {Vector2i(3, 3): Spot.MIRE}},
 	&"water_3": {"island": &"water", "gone": [], "spots": {Vector2i(2, 4): Spot.MIRE, Vector2i(4, 3): Spot.MIRE}},
+	# The arenas of the final bosses, named after the encounter: the same in every world, no spots.
+	&"moth_empress": {"island": &"moth_empress", "gone": [], "spots": {}},
+	&"worldeater": {"island": &"worldeater", "gone": [], "spots": {}},
+	&"hollow_queen": {"island": &"hollow_queen", "gone": [], "spots": {}},
+	&"first_champion": {"island": &"first_champion", "gone": [], "spots": {}},
 }
 ## Cells of the buff tiles you earn per zone, in that order. They exist on every layout.
 const TILE_CELLS: Dictionary = {
@@ -77,8 +82,11 @@ static func of(layout_id: StringName) -> BoardLayout:
 
 
 ## The battlefield of a fight; the Eternal cycles through the worlds. `element` is what most of
-## the enemies have.
-static func for_fight(act: int, floor_number: int, element: CardData.Element = CardData.Element.NEUTRAL) -> BoardLayout:
+## the enemies have; `arena` is `EncounterData.arena()`, a layout that goes before everything else.
+static func for_fight(act: int, floor_number: int, element: CardData.Element = CardData.Element.NEUTRAL,
+		arena: StringName = &"") -> BoardLayout:
+	if LAYOUTS.has(arena):
+		return of(arena)
 	if ELEMENT_LAYOUTS.has(element):
 		var own: Array = ELEMENT_LAYOUTS[element]
 		return of(own[posmod(act - 1, own.size())])
