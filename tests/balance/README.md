@@ -4,7 +4,7 @@
 - `python3 tests/balance/teams.py hero 2 1 6 400`: random teams of level 2 in act 1, floor 6. Shows how much
   each class (c), element (e) and hero (h) adds to the margin. `pair` does the same for merged heroes.
 - Try a rule without editing files: `SET=enemy_hp_factor=1.2 bash ...` or as the last argument of `teams.py`.
-- Targets: runs with heroes about 40%, alone 15-20% (high risk, high reward); classes within 0.05 margin.
+- Targets: runs with heroes about 40%, the mage alone 15-20% (high risk, high reward; the warrior is not meant to win without heroes, Davy 2026-12-23); classes within 0.05 margin.
 - `python3 tests/balance/relics.py 150 [relic,relic] [solo]`: every relic in the same fights with and without it, with a team
   that fits it (`solo` = You without heroes). Shows the change in margin (~75 s for all). Aim for +0.02 to +0.15; growth relics
   count at half their stacks. Not measured here: relics about cards, energy or slots.
@@ -82,3 +82,6 @@
   The bot uses its own Detonate from x2.5 or when only a short combo is lost. Rows show the median of the biggest hit per fight.
 - 2026-12-23, Lightning enemies in (27 runs, seeds from 200 and 300): act 1 fights 100% won in ~27 s (Static Swarm 26 s, Storm Nest 28 s, Coil Works 30 s),
   act 2 Storm Pack 89% in 68 s, Stormhorn 93% in 65 s (Tide Leviathan 92%, Ember Tyrant 87%), act 3 Thunder Patrol 100% in 72 s: the same as the other fights.
+- 2026-12-23, final bosses after the big numbers and longer fights (`ORDER=0.5`, 115 teams with heroes from seeds 0 and 5000, 2 fights each): the plain x10
+  gave 97% wins with 81-93 s for the queen, so she has half the HP and all four hit harder. Now warrior/mage: queen 98/90%, worldeater 98/90%,
+  champion 98/90%, moth 95/85%; old bosses 100%. Median 44 s, the queen 58-71 s. Alone (37 teams) 66%.
