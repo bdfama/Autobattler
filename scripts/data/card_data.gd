@@ -89,12 +89,24 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## Can show up as a reward or in the shop.
 @export var in_reward_pool: bool = true
 
+## Only this class (PlayerClassData.id) finds and plays the card. Empty = every class.
+@export var for_class: StringName
+
+## First world (act) it is offered in.
+@export var min_act: int = 1
+
 @export_group("Unlocking")
 @export var unlocked_by_default: bool = true
 ## Gems needed to unlock this card in the main menu.
 @export var unlock_cost_gems: int = 0
 ## Switched off: never offered, listed or dealt (ContentLibrary.active_cards), but still loads by id.
 @export var shelved: bool = false
+
+## A merged spell (merge_of): the two cards it was made of, else empty. Never saved as a file.
+var halves: Array[CardData] = []
+## Effects that come from the first half.
+var _first_effects: int = 0
+static var _merged: Dictionary = {} ## id -> merged CardData, so equal merges share one resource.
 
 const DEFAULT_PRICES := {
 	Rarity.COMMON: 40,
@@ -157,6 +169,8 @@ func build_description(level: int = 1) -> String:
 		return description
 	match kind:
 		Kind.HERO:
+			if is_totem():
+				return unit.describe_totem(level)
 			return unit.describe() if unit != null else "No unit set."
 		Kind.ITEM:
 			return _item_description(level)
@@ -179,6 +193,8 @@ func build_description(level: int = 1) -> String:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
 				return "Full mana: " + text
+			if is_merged_spell():
+				text += " " + merge_text(level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
 
@@ -287,3 +303,81 @@ static func rarity_name(value: Rarity) -> String:
 
 static func kind_name(value: Kind) -> String:
 	return Kind.keys()[value].capitalize()
+
+
+func is_totem() -> bool:
+	return kind == Kind.HERO and unit != null and unit.totem
+
+
+func fits_class(class_id: StringName) -> bool:
+	return for_class == &"" or for_class == class_id
+
+
+# ---------------------------------------------------------------- merged spells (only the Mage)
+
+func is_merged_spell() -> bool:
+	return halves.size() == 2
+
+
+## The spell that does the work of `a` and `b` for the price of the dearest. A Detonate half makes
+## it a Detonate, a Chain half a Chain. The same pair always gives the same resource.
+static func merge_of(a: CardData, b: CardData) -> CardData:
+	var merged_id := StringName("%s+%s" % [a.id, b.id])
+	if _merged.has(merged_id):
+		return _merged[merged_id]
+	var card := CardData.new()
+	card.id = merged_id
+	card.halves = [a, b]
+	card.display_name = "%s + %s" % [a.display_name, b.display_name]
+	card.kind = Kind.SPELL if Kind.SPELL in [a.kind, b.kind] else Kind.PLAYER
+	card.element = a.element if a.element != Element.NEUTRAL else b.element
+	card.combo_type = ComboType.BRIDGE
+	for type: ComboType in [ComboType.CHAIN, ComboType.DETONATE]:
+		if type in [a.combo_type, b.combo_type]:
+			card.combo_type = type
+	card.rarity = a.rarity if DEFAULT_PRICES[a.rarity] >= DEFAULT_PRICES[b.rarity] else b.rarity
+	card.cost = maxi(a.cost, b.cost)
+	card.max_uses = maxi(a.max_uses, b.max_uses)
+	card.art = a.art
+	card.effects.assign(a.effects + b.effects)
+	card._first_effects = a.effects.size()
+	# Attacks decide where a mixed spell is aimed.
+	var aimed := a
+	if not a.is_aimed() or (b.is_aimed() and b.aims_at_enemies() and not a.aims_at_enemies()):
+		aimed = b
+	card.aim_radius = aimed.aim_radius
+	card.aim_shape = aimed.aim_shape
+	card.spell_group = a.spell_group if a.spell_group != SpellGroup.NONE else b.spell_group
+	card.in_reward_pool = false
+	card.for_class = a.for_class if a.for_class != &"" else b.for_class
+	_merged[merged_id] = card
+	return card
+
+
+## Element of one of `effects`: that of the half it comes from.
+func effect_element(index: int) -> Element:
+	if not is_merged_spell():
+		return element
+	return halves[0 if index < _first_effects else 1].element
+
+
+## The skill a merged spell of two elements sets off when played; null for equal elements.
+func merge_combo() -> SkillComboData:
+	if not is_merged_spell():
+		return null
+	for combo: SkillComboData in BattleSim.combos:
+		if combo.matches(halves[0].element, halves[1].element):
+			return combo
+	return null
+
+
+## Both halves have the same element: more damage instead of a combo.
+func has_same_element_bonus() -> bool:
+	return is_merged_spell() and halves[0].element == halves[1].element
+
+
+func merge_text(level: int) -> String:
+	if has_same_element_bonus():
+		return "Same element: +%d%% damage." % GameRules.SAME_ELEMENT_MERGE_BONUS
+	var combo := merge_combo()
+	return "%s: %s" % [combo.display_name, combo.build_description(level)] if combo != null else ""

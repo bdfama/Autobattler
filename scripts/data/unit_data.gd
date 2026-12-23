@@ -62,6 +62,16 @@ static var attack_tempo: float = 1.0
 @export var skill_statuses: Array[int] = []
 @export var skill_buffs: Array[int] = []
 
+@export_group("Totem")
+## A dummy piece of the Mage: it has HP and draws attacks, but never walks, attacks or casts.
+@export var totem: bool = false
+## What it does (TotemRules); empty = it only takes hits.
+@export var totem_rule: StringName
+## Numbers of the rule at level 1; "<key>_up" is added per level.
+@export var totem_values: Dictionary = {}
+## Card text; {key} shows the number at the level.
+@export_multiline var totem_text: String = ""
+
 @export_group("Abilities")
 ## Effects applied to the target on every hit, e.g. ApplyStatus Burn 1.
 @export var on_hit_effects: Array[Effect] = []
@@ -203,3 +213,15 @@ func describe() -> String:
 		if effect != null:
 			text += "\nOn hit: " + effect.describe(0)
 	return text
+
+
+func totem_value(key: String, level: int) -> float:
+	return float(totem_values.get(key, 0)) + float(totem_values.get(key + "_up", 0)) * (level - 1)
+
+
+func describe_totem(level: int) -> String:
+	var numbers := {}
+	for key: String in totem_values:
+		if not key.ends_with("_up"):
+			numbers[key] = str(snappedf(totem_value(key, level), 0.1)).trim_suffix(".0")
+	return totem_text.format(numbers)

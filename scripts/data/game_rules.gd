@@ -237,3 +237,25 @@ func level_multiplier(level: int) -> float:
 
 func hand_size(floor_number: int) -> int:
 	return base_hand_size + floor_number / maxi(floors_per_extra_card, 1)
+
+@export_group("Mage")
+## Extra damage in percent of a merged spell whose halves have the same element.
+const SAME_ELEMENT_MERGE_BONUS := 50
+## Heroes that give their skill cards per fight in world 1; one more in every later world.
+@export var companion_slots: int = 3
+@export var companion_slots_max: int = 5
+## Seconds a companion's skill card charges, by UnitData.UnitClass.
+@export var companion_seconds: Dictionary = {
+	UnitData.UnitClass.ASSASSIN: 8.0,
+	UnitData.UnitClass.MAGE: 9.0,
+	UnitData.UnitClass.RANGER: 10.0,
+	UnitData.UnitClass.CLERIC: 11.0,
+	UnitData.UnitClass.WARRIOR: 12.0,
+	UnitData.UnitClass.SENTINEL: 13.0,
+}
+## Share of the charge that is already there when the fight starts.
+@export_range(0.0, 1.0) var companion_start: float = 0.5
+## Uses every spell gets back after a win (classes that merge spells).
+@export var spell_uses_per_win: int = 1
+## Chance that a hero offer is a totem instead (classes that place no heroes).
+@export var totem_offer_share: float = 0.4
