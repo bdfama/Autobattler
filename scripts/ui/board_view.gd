@@ -26,6 +26,7 @@ const ISLANDS: Dictionary = {
 	&"ember_corner": {"texture": "res://art/battlefields/ember_corner.png", "corner": Vector2(344, 10)},
 	&"spire_cross": {"texture": "res://art/battlefields/spire_cross.png", "corner": Vector2(315, 34)},
 	&"frost": {"texture": "res://art/battlefields/frost.png", "corner": Vector2(341, 48)},
+	&"storm": {"texture": "res://art/battlefields/storm.png", "corner": Vector2(335, 64)},
 }
 ## Shape and spots of this fight. Set before adding to the tree.
 var layout: BoardLayout = BoardLayout.plain()
