@@ -80,3 +80,5 @@
   28 runs per class on seeds that were not tuned on (from 700000): warrior 46%, mage 46% clear. First fight, median: warrior 43 s, mage 20 s
   (the warrior starts with one hero on the board, the mage with two). Alone (24 runs): warrior 4%, mage 37%, not tuned yet.
   The bot uses its own Detonate from x2.5 or when only a short combo is lost. Rows show the median of the biggest hit per fight.
+- 2026-12-23, Lightning enemies in (27 runs, seeds from 200 and 300): act 1 fights 100% won in ~27 s (Static Swarm 26 s, Storm Nest 28 s, Coil Works 30 s),
+  act 2 Storm Pack 89% in 68 s, Stormhorn 93% in 65 s (Tide Leviathan 92%, Ember Tyrant 87%), act 3 Thunder Patrol 100% in 72 s: the same as the other fights.
