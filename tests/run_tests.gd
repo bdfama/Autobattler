@@ -143,6 +143,7 @@ func _initialize() -> void:
 	await _test_skill_aiming()
 	await _test_charm_ui()
 	await preload("res://tests/charm_ui_tests.gd").new(self).run()
+	await preload("res://tests/recipe_ui_tests.gd").new(self).run()
 	await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	await _test_victory_count()
 	await _test_victory_tabs()
