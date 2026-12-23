@@ -1859,9 +1859,18 @@ func take_charm_offer(index: int, replace_index := -1) -> bool:
 	return true
 
 
-func skip_charm_offer() -> void:
+## Gold for taking none of the offered charms: only when every seat is full.
+func charm_skip_gold() -> int:
+	return rules.charm_skip_gold if charms.size() >= rules.charm_seats else 0
+
+
+## Takes none, of the offer or of an opened charm pack. Returns the gold it paid.
+func skip_charm_offer() -> int:
+	var paid := charm_skip_gold()
+	gold += paid
 	charm_offer.clear()
 	changed.emit()
+	return paid
 
 
 ## The Mult a fight would start at with the board as it is: {"value": float,

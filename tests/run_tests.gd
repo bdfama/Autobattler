@@ -2993,8 +2993,11 @@ func _test_run_charms() -> void:
 	check(run.charms[seats - 1] == order[0] and run.charms[0] == order[1], "move a charm")
 	run.charm_offer.assign([all[seats + 1]])
 	check(not run.take_charm_offer(0) and run.charm_offer.size() == 1, "a full bar keeps the offer")
-	run.skip_charm_offer()
-	check(run.charm_offer.is_empty(), "skip the offer")
+	var purse: int = run.gold
+	check(run.skip_charm_offer() == lib.rules.charm_skip_gold and run.gold == purse + lib.rules.charm_skip_gold
+			and run.charm_offer.is_empty(), "skipping with full seats pays gold")
+	run.charms.pop_back()
+	check(run.skip_charm_offer() == 0 and run.gold == purse + lib.rules.charm_skip_gold, "with a free seat it pays nothing")
 
 	run.charms.assign([db.library.charms[&"coin"], db.library.charms[&"vanguard"]])
 	run.gold = 100
@@ -4962,7 +4965,13 @@ func _test_charm_ui() -> void:
 	run.charm_offer = run.random_charms(3)
 	var before: Array = run.charms.duplicate()
 	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	check(_press(picker, "Skip") and run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
+	var skip_text := picker.find_child("Skip", true, false).find_child("Value", true, false) as Label
+	check(skip_text != null and skip_text.text == "+%d" % lib.rules.charm_skip_gold, "the Skip button names the gold")
+	var purse: int = run.gold
+	_press(picker, "Skip")
+	_press(picker, "Skip")
+	check(run.gold == purse + lib.rules.charm_skip_gold, "it pays once")
+	check(run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
 	host.free()
 
 	run.charms.clear()

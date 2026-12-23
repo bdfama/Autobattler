@@ -2,7 +2,8 @@ class_name CharmPicker
 extends Control
 ## Full-screen overlay: take 1 of the offered charms ("Choice_<i>": a click shows it up close,
 ## with "Take") or skip. With all seats full it then asks which seat to replace ("Replace_<i>").
-## "View deck" opens the team screen on top. Emits `finished` with a message ("" when
+## "View deck" opens the team screen on top. Skipping
+## with full seats pays gold. Emits `finished` with a message ("" when
 ## skipped) and frees itself.
 
 signal finished(message: String)
@@ -14,16 +15,14 @@ var _title: String
 var _charms: Array[CharmData] = []
 ## func(index: int, replace_index: int) -> bool
 var _take: Callable
-var _skip: Callable
 var _body: VBoxContainer
 var _done: bool = false
 
 
-func setup(title: String, charms: Array[CharmData], take: Callable, skip: Callable = Callable()) -> CharmPicker:
+func setup(title: String, charms: Array[CharmData], take: Callable) -> CharmPicker:
 	_title = title
 	_charms = charms.duplicate()
 	_take = take
-	_skip = skip
 	name = "CharmPicker"
 	return self
 
@@ -32,7 +31,11 @@ func setup(title: String, charms: Array[CharmData], take: Callable, skip: Callab
 static func open_offer(host: Control) -> CharmPicker:
 	if RunState.charm_offer.is_empty():
 		return null
-	var picker := CharmPicker.new().setup("Choose a charm", RunState.charm_offer, RunState.take_charm_offer, RunState.skip_charm_offer)
+	var picker := CharmPicker.new().setup("Choose a charm", RunState.charm_offer, RunState.take_charm_offer)
+	picker.finished.connect(func(_message: String) -> void:
+		var gold := host.find_child("Gold", true, false) # The header, after a paid skip.
+		if gold != null:
+			(gold.get_node("Value") as Label).text = str(RunState.gold))
 	host.add_child(picker)
 	return picker
 
@@ -82,9 +85,11 @@ func _show_choices() -> void:
 		yours.add_child(UiKit.heading("Yours", 20))
 		var bar := CharmBar.new().setup(false)
 		yours.add_child(bar)
-	var skip := UiKit.button("Skip", _finish.bind(""), 140)
+	var paid := RunState.charm_skip_gold()
+	var skip := UiKit.button("Skip", _skip, 140) if paid == 0 \
+		else UiKit.icon_button("Skip", "coin", "+%d" % paid, UiKit.COIN_COLOR, _skip, 140)
 	skip.name = "Skip"
-	skip.tooltip_text = "Take no charm"
+	skip.tooltip_text = "Take no charm" if paid == 0 else "Take no charm. Your seats are full, so you get %d gold." % paid
 	var foot := _row()
 	foot.add_child(TeamScreen.deck_button(self))
 	foot.add_child(skip)
@@ -129,11 +134,18 @@ func _replace(index: int, seat: int) -> void:
 	_finish("%s gained." % _charms[index].display_name)
 
 
+func _skip() -> void:
+	if _done:
+		return
+	var paid := RunState.skip_charm_offer()
+	if paid > 0:
+		Sfx.play("coin")
+	_finish("+%d gold" % paid if paid > 0 else "")
+
+
 func _finish(message: String) -> void:
 	if _done:
 		return
 	_done = true
-	if message == "" and _skip.is_valid():
-		_skip.call()
 	finished.emit(message)
 	queue_free()
