@@ -41,5 +41,6 @@
 - 2026-12-22, merge skills, 400 runs per build (seeds from 0, 5000, 10000, 15000), before the change -> after evening out:
   mage 44 -> 54%, warrior 35 -> 41%. Mage is above the target; fusion skills and rule perks both add to it.
 - 2026-12-22, shop and merge skills together (200 runs, seeds from 0 and 5000): warrior 41%, mage 67%. Mage is far above the target.
-- 2026-12-23, enemies walk up to the Player instead of hitting from afar: alone that gave 38% (mage) and 45% (warrior), so
-  `solo_damage_factor` went from 0.3 to 0.5. After it, 200 runs: alone mage 16%, warrior 19%; runs with heroes don't change.
+
+- 2026-12-23, enemies walk up to the Player instead of hitting from afar: `solo_damage_factor` 0.3 -> 0.4 makes up for the free
+  seconds. With the new shop and merge skills, 200 runs, before -> after: alone mage 11 -> 14%, warrior 20 -> 16%.
