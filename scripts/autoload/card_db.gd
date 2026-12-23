@@ -8,6 +8,8 @@ const FINAL_BOSSES: Array[StringName] = [&"worldeater", &"hollow_queen", &"first
 var library := ContentLibrary.new()
 ## Card designs by id (data/card_looks).
 var card_looks: Dictionary = {}
+## Target (player skill or card look) id -> UnlockGoal (data/unlock_goals).
+var unlock_goals: Dictionary = {}
 var rules: GameRules:
 	get:
 		return library.rules
@@ -20,6 +22,7 @@ func _ready() -> void:
 func reload() -> void:
 	library.load_all()
 	card_looks = ContentLibrary._load_folder("res://data/card_looks")
+	unlock_goals = ContentLibrary._load_folder("res://data/unlock_goals")
 	print("CardDB: %d cards, %d units, %d encounters, %d relics, %d classes" % [
 		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size(), library.classes.size()])
 	print("CardDB: %d perks" % library.perks.size())

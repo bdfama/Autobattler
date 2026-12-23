@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/titanium_plating.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x")
+amount = 50
+
+[resource]
+script = ExtResource("c")
+id = &"shield_wall"
+display_name = "Shield Wall"
+kind = 3
+element = 5
+combo_type = 1
+rarity = 2
+cost = 0
+art = ExtResource("a")
+flavor_text = "Shoulder to shoulder."
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 0
+charge_seconds = 16.0
+in_reward_pool = false

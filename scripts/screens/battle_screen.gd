@@ -1129,7 +1129,7 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
-	sim.use_player_skills(RunState.player_class.skills)
+	sim.use_player_skills(RunState.player_skills)
 	_marks.sim = sim
 	_charm_bar.set_fight(sim.charm_rules)
 	_board.clear_tokens()
@@ -1858,6 +1858,7 @@ func _end_battle(event: Dictionary) -> void:
 	for unit in sim.units:
 		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
 			enemy_elements.append(unit.element)
+	RunState.note_fight(sim.unlock_facts())
 	var panel := VictoryPanel.new().setup(won, event["seconds"], RunState.roll_battle_gold() if won else 0, team,
 		sim.source_stats(), enemy_elements, CardDB.library, sim.mult.best, RunState.current_encounter().kind,
 		RunState.interest(), sim.mult.rows())

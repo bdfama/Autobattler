@@ -68,7 +68,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
 	sim.use_charms(run.charms, run.charm_context())
 	sim.hold_skills = true
-	sim.use_player_skills(run.player_class.skills)
+	sim.use_player_skills(run.player_skills)
 	# ORDER = share of the choices made for the best card order: 1 (default) perfect, 0 = cards in hand order, skill cards run out.
 	var order: float = float(OS.get_environment("ORDER")) if OS.has_environment("ORDER") else 1.0
 	var dice := RandomNumberGenerator.new()
