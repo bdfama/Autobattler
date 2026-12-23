@@ -1015,7 +1015,7 @@ func place_hero(card: CardInstance, cell: Vector2i) -> bool:
 func board_layout() -> BoardLayout:
 	var encounter := current_encounter()
 	var layout := BoardLayout.for_fight(act, floor_number(),
-		encounter.main_element() if encounter != null else CardData.Element.NEUTRAL)
+		encounter.battlefield_element() if encounter != null else CardData.Element.NEUTRAL)
 	layout.add_tiles(buff_tiles)
 	return layout
 
