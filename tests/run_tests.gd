@@ -4166,6 +4166,55 @@ func _check_on_screen(screen: Control, what: String) -> void:
 	check(out.is_empty(), "%s stays on screen: %s" % [what, ", ".join(out.map(func(c: Node) -> String: return "%s %s" % [c.name, (c as Control).get_global_rect()]))])
 
 
+## The menu songs follow each other, go on between screens and resume after a fight.
+func _test_menu_songs(player: Node) -> void:
+	var save := root.get_node("SaveManager")
+	var was_on: bool = save.music_on
+	save.music_on = true
+	player._stop_all()
+	player._menu_song = 0
+	player._menu_position = 0.0
+	player._play("menu")
+	var on: AudioStreamPlayer = player._players[player._active]
+	check(on.playing and on.stream.resource_path.ends_with("menu_1.ogg") and not on.stream.loop, "the first menu song plays once")
+	player._track = "menu"
+	for screen: String in ["map", "shop", "rest", "well", "reward", "main_menu"]:
+		player._on_screen_changed(screen)
+		check(player._players[player._active] == on and on.playing, "the menu song goes on in %s" % screen)
+	on.volume_linear = 0.25
+	on.finished.emit()
+	check(on.playing and on.stream.resource_path.ends_with("menu_2.ogg"), "the second song follows the first")
+	check(is_equal_approx(on.volume_linear, 0.25), "at the same volume")
+	player._play("fight_1")
+	check(player._players[player._active].stream.loop, "fight music loops")
+	on.stop() # Faded out.
+	player._menu_position = 42.0
+	player._play("menu")
+	var back: AudioStreamPlayer = player._players[player._active]
+	check(back.stream.resource_path.ends_with("menu_2.ogg") and player._menu_position == 42.0, "the same song resumes after a fight")
+	back.finished.emit()
+	check(back.stream.resource_path.ends_with("menu_1.ogg"), "after the last song the first one plays again")
+	player._stop_all()
+	save.music_on = was_on
+
+
+## Only the last boss of the last world counts as the final boss.
+func _test_final_boss() -> void:
+	var state: Node = load("res://scripts/autoload/run_state.gd").new()
+	state.rules = root.get_node("CardDB").rules
+	for act: int in [1, 2, 3, 4]:
+		state.act = act
+		state._generate_map()
+		var finals := 0
+		for i: int in state.map.size():
+			state.current_node = i
+			if state.is_final_boss():
+				finals += 1
+				check(state.map[i].floor_index == state.act_floors() - 1, "the final boss is on the last floor")
+		check(finals == (1 if act == 3 else 0), "act %d has the right number of final bosses" % act)
+	state.free()
+
+
 func _test_music() -> void:
 	var music: GDScript = load("res://scripts/autoload/music_player.gd")
 	var screens: Dictionary = load("res://scripts/main.gd").get_script_constant_map()["SCREENS"]
@@ -4175,7 +4224,7 @@ func _test_music() -> void:
 			for type: int in [-1, MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 				for won: bool in [true, false]:
 					var track: String = music.track_for(screen, world, type, won)
-					var menu := screen in ["main_menu", "class_select", "deck_builder", "unlocks", "leaderboard"]
+					var menu := screen not in ["battle", "result"]
 					check(track != "" and (track == "menu") == menu, "%s plays the right kind of track" % screen)
 					tracks[track] = true
 	var fights := {}
@@ -4184,6 +4233,11 @@ func _test_music() -> void:
 			fights[music.track_for("battle", world, type)] = true
 	check(fights.size() == 12, "every world and fight kind sounds different")
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
+	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
+	tracks["final_boss"] = true
+	tracks.erase("menu")
+	for song: String in music.MENU_SONGS:
+		tracks[song] = true
 	check(music.world_key(3, false) == "3" and music.world_key(5, true) == "eternal", "world keys")
 	var missing: Array = tracks.keys().filter(func(t: String) -> bool: return not ResourceLoader.exists(music.path_for(t)))
 	check(missing.is_empty(), "music files missing: %s" % ", ".join(PackedStringArray(missing)))
@@ -4198,6 +4252,8 @@ func _test_music() -> void:
 	check(save.music_on != was_on, "the toggle changes the setting")
 	player.set_enabled(was_on)
 	check(save.music_on == was_on, "and back")
+	_test_menu_songs(player)
+	_test_final_boss()
 
 	var was_volume: float = save.music_volume
 	var bus := AudioServer.get_bus_index(music.BUS)

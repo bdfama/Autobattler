@@ -1,20 +1,25 @@
 extends Node
-## Looping music per screen, world and kind of fight, crossfaded on every screen change.
+## Music, faded on every change. Outside fights the menu songs play one after the other and carry
+## on through every screen; a fight has its own looping track per world and kind.
 
 signal enabled_changed(on: bool)
 signal volume_changed(value: float)
 
 const MUSIC_DIR := "res://audio/music/"
 const MENU_TRACK := "menu"
-const MENU_PATH := "res://audio/menu_theme.ogg"
+## The files behind MENU_TRACK, in playing order.
+const MENU_SONGS: Array[String] = ["menu_1", "menu_2"]
 ## Level of a track at DEFAULT_VOLUME.
 const VOLUME_DB := -9.0
 const DEFAULT_VOLUME := 0.5
 ## Carries the player's volume, so the fades on the players never overwrite it.
 const BUS := &"Music"
-const FADE_SECONDS := 0.8
+const FADE_OUT_SECONDS := 1.5
+const FADE_IN_SECONDS := 2.0
+## The new track waits this long, so two melodies are never loud together.
+const FADE_IN_DELAY := 0.75
 ## Tracks that come in slower than the normal crossfade.
-const SLOW_FADE_IN := {"boss_1": 3.0}
+const SLOW_FADE_IN := {"boss_1": 3.0, "final_boss": 3.0}
 
 var _players: Array[AudioStreamPlayer] = []
 var _active: int = 0
@@ -22,8 +27,9 @@ var _active: int = 0
 var _track: String = ""
 ## Track loaded in each player.
 var _loaded: Array[String] = ["", ""]
-## Where each map track stopped, so it resumes after a shop or fight.
-var _positions: Dictionary = {}
+## Song of MENU_SONGS that is on, and where it stopped, so it resumes after a fight.
+var _menu_song: int = 0
+var _menu_position: float = 0.0
 var _tween: Tween
 
 
@@ -32,29 +38,25 @@ static func world_key(act: int, eternal: bool) -> String:
 	return "eternal" if eternal else str(act)
 
 
-## `node_type` is a MapNode.Type (-1 = no node); `victory` only matters on the result screen.
-static func track_for(screen: String, world: String, node_type: int = -1, victory: bool = false) -> String:
+## `node_type` is a MapNode.Type (-1 = no node); `final_boss` is the last boss of the last world.
+## `victory` only matters on the result screen.
+static func track_for(screen: String, world: String, node_type: int = -1, victory: bool = false,
+		final_boss: bool = false) -> String:
 	match screen:
-		"shop", "well", "reward":
-			return screen
-		"rest":
-			return "campfire"
-		"map":
-			return "map_" + world
 		"battle":
 			match node_type:
 				MapNode.Type.ELITE:
 					return "elite_" + world
 				MapNode.Type.BOSS:
-					return "boss_" + world
+					return "final_boss" if final_boss else "boss_" + world
 			return "fight_" + world
 		"result":
 			return "victory" if victory else "defeat"
 	return MENU_TRACK
 
 
-static func path_for(track: String) -> String:
-	return MENU_PATH if track == MENU_TRACK else MUSIC_DIR + track + ".ogg"
+static func path_for(file: String) -> String:
+	return MUSIC_DIR + file + ".ogg"
 
 
 func _ready() -> void:
@@ -66,6 +68,7 @@ func _ready() -> void:
 	for i in 2:
 		var player := AudioStreamPlayer.new()
 		player.bus = BUS
+		player.finished.connect(_on_finished.bind(i))
 		add_child(player)
 		_players.append(player)
 	EventBus.screen_changed.connect(_on_screen_changed)
@@ -110,10 +113,8 @@ func _on_screen_changed(screen: String) -> void:
 	var node_type: int = RunState.map[node].type if node >= 0 and node < RunState.map.size() else -1
 	var eternal := RunState.rules != null and RunState.is_eternal() # No rules before the first run.
 	var track := track_for(screen, world_key(RunState.act, eternal), node_type,
-		RunState.last_victory and not eternal) # Same test as the title of the result screen.
-	# A new run starts its maps from the top.
-	if screen == "main_menu" or screen == "class_select":
-		_positions.clear()
+		RunState.last_victory and not eternal, # Same test as the title of the result screen.
+		RunState.rules != null and RunState.is_final_boss())
 	if track == _track:
 		return
 	_track = track
@@ -137,8 +138,9 @@ func _play(track: String) -> void:
 	if not old.playing and not new.playing:
 		return
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(new, "volume_linear", db_to_linear(VOLUME_DB), float(SLOW_FADE_IN.get(track, FADE_SECONDS)))
-	_tween.tween_property(old, "volume_linear", 0.0, FADE_SECONDS)
+	_tween.tween_property(new, "volume_linear", db_to_linear(VOLUME_DB), float(SLOW_FADE_IN.get(track, FADE_IN_SECONDS))) \
+		.set_delay(FADE_IN_DELAY if old.playing else 0.0)
+	_tween.tween_property(old, "volume_linear", 0.0, FADE_OUT_SECONDS)
 	_tween.chain().tween_callback(old.stop)
 
 
@@ -147,27 +149,40 @@ func _start(index: int, track: String) -> void:
 	_remember(index)
 	player.stop()
 	_loaded[index] = track
-	var path := path_for(track)
+	var menu := track == MENU_TRACK
+	var path := path_for(MENU_SONGS[_menu_song] if menu else track)
 	if not ResourceLoader.exists(path):
 		push_warning("Missing music: %s" % path)
 		player.stream = null
 		return
 	var stream := load(path) as AudioStreamOggVorbis
-	stream.loop = true
+	stream.loop = not menu # A menu song ends, so the next one can follow.
 	player.stream = stream
 	player.volume_linear = 0.0
-	player.play(float(_positions.get(track, 0.0)))
+	player.play(_menu_position if menu else 0.0)
+
+
+## Only a menu song ends by itself: go on with the next one at the same volume.
+func _on_finished(index: int) -> void:
+	if _loaded[index] != MENU_TRACK:
+		return
+	_menu_song = (_menu_song + 1) % MENU_SONGS.size()
+	_menu_position = 0.0
+	if index != _active:
+		return # It ended while fading out; the next song waits for the menu music to return.
+	var volume := _players[index].volume_linear
+	_start(index, MENU_TRACK)
+	_players[index].volume_linear = volume
 
 
 func _remember(index: int) -> void:
-	if _loaded[index].begins_with("map_") and _players[index].playing:
-		_positions[_loaded[index]] = _players[index].get_playback_position()
+	if _loaded[index] == MENU_TRACK and _players[index].playing:
+		_menu_position = _players[index].get_playback_position()
 
 
 func _stop_all() -> void:
 	if _tween != null:
 		_tween.kill()
-	# The fading-out player first, so the current one wins if both hold a map.
-	for index: int in [1 - _active, _active]:
+	for index in _players.size():
 		_remember(index)
 		_players[index].stop()
