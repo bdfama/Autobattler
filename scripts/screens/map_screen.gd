@@ -5,9 +5,12 @@ extends Control
 
 const ICONS := "res://art/icons/"
 const FALLBACK_PORTRAIT := "res://art/units/warrior/south.png"
-const BIG_FRAME := Rect2(90, 100, 156, 156)
-const SMALL_SIDE := 92.0
-const SMALL_SLOTS := 3
+## Team portraits, all the same size, in rows with the HP below each.
+const TEAM_AT := Vector2(30, 122)
+const TEAM_SIDE := 84.0
+const TEAM_STEP := Vector2(102, 138)
+const TEAM_COLUMNS := 3
+const TEAM_SLOTS := 6
 ## Carousel places by distance from the selected card; the outer ones are hidden.
 const SLOTS := {-2: Vector2(220, 138), -1: Vector2(388, 138), 0: Vector2(640, 104), 1: Vector2(984, 138),
 	2: Vector2(1150, 138)}
@@ -274,6 +277,16 @@ func _travel() -> void:
 	EventBus.go_to(RunState.enter_node(_options[_selected]))
 
 
+## The heroes you have played, then the wounded ones on the bench: a fallen hero waits there,
+## and it counts when you decide to go to the well.
+func _shown_heroes() -> Array[CardInstance]:
+	var shown := _team_order()
+	for hero in RunState.heroes():
+		if hero.wound > 0.0 and not RunState.is_on_board(hero):
+			shown.append(hero)
+	return shown
+
+
 ## The heroes you have played (they stay on the board), those with a portrait first.
 func _team_order() -> Array[CardInstance]:
 	var with: Array[CardInstance] = []
@@ -300,45 +313,45 @@ func _portrait_texture() -> Texture2D:
 	return load(FALLBACK_PORTRAIT)
 
 
-## The portraits of your played heroes, nothing without them; a click opens the team screen.
+## Your heroes with their HP, nothing without them; a click opens the team screen.
 func _update_team() -> void:
 	for child in _team.get_children():
 		_team.remove_child(child)
 		child.queue_free()
-	var heroes := _team_order()
-	if heroes.is_empty():
-		if _minimap != null:
-			_minimap.set_portrait(_portrait_texture())
-		return
-	var first := _hero_frame(heroes[0], BIG_FRAME.size.x)
-	first.position = BIG_FRAME.position
-	_team.add_child(first)
-	for i in mini(heroes.size() - 1, SMALL_SLOTS):
-		var frame := _hero_frame(heroes[i + 1], SMALL_SIDE)
-		frame.position = Vector2(22 + i * 100, 280)
+	if _minimap != null:
+		_minimap.set_portrait(_portrait_texture())
+	var heroes := _shown_heroes()
+	for i in mini(heroes.size(), TEAM_SLOTS):
+		var frame := _hero_frame(heroes[i])
+		frame.position = TEAM_AT + TEAM_STEP * Vector2(i % TEAM_COLUMNS, i / TEAM_COLUMNS)
 		_team.add_child(frame)
-	if heroes.size() > SMALL_SLOTS + 1:
-		var more := UiKit.label("+%d" % (heroes.size() - SMALL_SLOTS - 1), 17)
+	if heroes.size() > TEAM_SLOTS:
+		var more := UiKit.label("+%d" % (heroes.size() - TEAM_SLOTS), 17)
 		more.name = "More"
 		more.add_theme_color_override("font_outline_color", Color.BLACK)
 		more.add_theme_constant_override("outline_size", 4)
-		more.position = Vector2(286, 374)
+		more.position = TEAM_AT + Vector2(TEAM_STEP.x * TEAM_COLUMNS - 14, TEAM_STEP.y + 28)
 		_team.add_child(more)
-	if _minimap != null:
-		_minimap.set_portrait(_portrait_texture())
 
 
-func _hero_frame(hero: CardInstance, side: float) -> Button:
-	var b := UiKit.button("", _open_team, int(side))
+func _hero_frame(hero: CardInstance) -> Button:
+	var hp := PlaceChoice.health(hero)
+	var b := UiKit.button("", _open_team, int(TEAM_SIDE))
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(side, side)
-	b.size = Vector2(side, side)
+	b.custom_minimum_size = Vector2.ONE * TEAM_SIDE
+	b.size = b.custom_minimum_size
 	b.add_theme_stylebox_override("normal", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
 	b.add_theme_stylebox_override("hover", PixelFrame.create(UiKit.PANEL, UiKit.GOLD, 2))
-	b.tooltip_text = "%s, level %d" % [hero.base_name(), hero.level]
-	var picture := PlaceChoice.framed_portrait(hero, side)
+	b.tooltip_text = "%s, level %d\n%d/%d HP" % [hero.base_name(), hero.level, hp.x, hp.y]
+	if not RunState.is_on_board(hero):
+		b.tooltip_text += "\nOn the bench"
+	var picture := PlaceChoice.framed_portrait(hero, TEAM_SIDE)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(picture)
+	var meter := PlaceChoice.hp_meter(hp, TEAM_SIDE + 6)
+	meter.name = "Health"
+	meter.position = Vector2(-3, TEAM_SIDE + 6)
+	b.add_child(meter)
 	return b
 
 

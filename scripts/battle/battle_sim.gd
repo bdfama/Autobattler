@@ -15,8 +15,11 @@ const BOARD_HEIGHT := 10
 const PLAYER_FIRST_ROW := 5
 ## Ticks after a stun ends during which the unit cannot be stunned again.
 const STUN_IMMUNITY_TICKS := 20
-## `aim` of a spell that is not aimed, or that leaves the choice to best_aim().
+## `aim` of a spell or skill that is not aimed, or that leaves the choice to best_(skill_)aim().
 const NO_AIM := Vector2.INF
+## A cone opens twice this many degrees and always reaches this far past the nearest enemy.
+const CONE_HALF_ANGLE := 40.0
+const CONE_PAST := 1.5
 const AIM_EPSILON := 0.001
 ## `until` of a change that lasts the whole fight.
 const NEVER := 1 << 30
@@ -1000,8 +1003,13 @@ func _ranked(candidates: Array[BattleUnit], kind: Effect.Target) -> BattleUnit:
 	return best
 
 
-func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, shape: CardData.AimShape) -> Array[BattleUnit]:
+## A cone starts at `origin` and points at `center`; with `center` on the origin, to `forward`.
+func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, shape: CardData.AimShape,
+		origin: Vector2 = Vector2.ZERO, forward: Vector2 = Vector2.UP) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
+	var direction := center - origin
+	if direction.length() <= AIM_EPSILON:
+		direction = forward
 	for unit in candidates:
 		var cell := Vector2(unit.cell)
 		var distance: float
@@ -1010,6 +1018,11 @@ func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, sha
 				distance = absf(cell.y - center.y)
 			CardData.AimShape.COLUMN:
 				distance = absf(cell.x - center.x)
+			CardData.AimShape.CONE:
+				var to_cell := cell - origin
+				if absf(direction.angle_to(to_cell)) > deg_to_rad(CONE_HALF_ANGLE) + AIM_EPSILON:
+					continue
+				distance = to_cell.length()
 			_:
 				distance = cell.distance_to(center)
 		if distance <= radius + AIM_EPSILON:
@@ -1188,8 +1201,15 @@ func _act_you() -> void:
 		_attack(commander, commander.target)
 
 
+## Damage factor of a fight that drags on: from rules.fury_seconds on, everyone hits harder.
+func fury() -> float:
+	return 1.0 + maxf(float(tick) / TICKS_PER_SECOND - rules.fury_seconds, 0.0) * rules.fury_per_second
+
+
 ## After overtime starts, every living enemy chips the player each second.
 func _overtime() -> void:
+	if tick == rules.fury_seconds * TICKS_PER_SECOND:
+		_emit("fury", {})
 	if tick < rules.overtime_seconds * TICKS_PER_SECOND or tick % TICKS_PER_SECOND != 0:
 		return
 	if tick == rules.overtime_seconds * TICKS_PER_SECOND:
@@ -1395,27 +1415,34 @@ func skill_cards() -> Array[Dictionary]:
 	return result
 
 
-## Plays the skill card of `unit`: the order and the Mult first, then the skill.
-func play_skill(unit: BattleUnit) -> bool:
+## Plays the skill card of `unit`: the order and the Mult first, then the skill. `aim` is for
+## an aimed skill (skill_aim), NO_AIM picks best_skill_aim(); an aim that hits nobody is refused.
+func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
 	if finished or not _held.has(unit) or not _playable(unit):
 		return false
+	if skill_aim(unit).is_empty():
+		aim = NO_AIM
+	elif aim == NO_AIM:
+		aim = best_skill_aim(unit)
+	elif skill_aim_targets(unit, aim).is_empty():
+		return false
 	var element: int = next_cast(unit)["element"]
-	command_log.append({"tick": tick, "skill": unit.id})
+	command_log.append({"tick": tick, "skill": unit.id, "aim": aim})
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
 	mult.count_card(element, 0)
-	_cast_held(unit, saved)
+	_cast_held(unit, saved, aim)
 	_sync_spots()
 	return true
 
 
 ## What playing the skill card of `unit` now adds to the Mult; 0 without one. The reactions
 ## are an estimate. Changes nothing and rolls no dice.
-func mult_gain_skill(unit: BattleUnit) -> float:
+func mult_gain_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> float:
 	if finished or not _held.has(unit):
 		return 0.0
 	var card := next_cast(unit)
-	return mult.preview(card["element"], 0, _expected_skill_reactions(unit), not unit.is_commander) - mult.value()
+	return mult.preview(card["element"], 0, _expected_skill_reactions(unit, aim), not unit.is_commander) - mult.value()
 
 
 ## What cast_all() shows for `unit` next, as {"id", "name", "element"}: its next hero or
@@ -1479,7 +1506,7 @@ func _drop_card(unit: BattleUnit) -> void:
 
 
 ## `saved`: the mana it gained while the card waited, the start of the next bar.
-func _cast_held(unit: BattleUnit, saved: int) -> void:
+func _cast_held(unit: BattleUnit, saved: int, aim: Vector2 = NO_AIM) -> void:
 	unit.mana = saved
 	_emit("mana", {"unit": unit.id, "mana": saved, "max_mana": unit.max_mana})
 	if unit.target == null or not unit.target.is_alive():
@@ -1488,27 +1515,30 @@ func _cast_held(unit: BattleUnit, saved: int) -> void:
 			unit.target = null if foes.is_empty() else _closest_to_source(unit, foes)
 		else:
 			unit.target = _find_target(unit)
-	cast_all(unit)
+	cast_all(unit, {}, aim)
 
 
 ## Reactions the next skill of `unit` would set off: one for a hero skill, else one per
 ## enemy its damage effects reach that carries a fitting mark.
-func _expected_skill_reactions(unit: BattleUnit) -> int:
+func _expected_skill_reactions(unit: BattleUnit, aim: Vector2) -> int:
 	if relic_rules != null and not relic_rules.can_react(unit):
 		return 0
 	if not unit.hero_skills.is_empty():
 		var entry := _hero_entry(unit, unit.next_skill)
 		if entry.has("fusion"):
 			return 0
-		var source: UnitData = entry["unit"]
-		var skill: Dictionary = HeroSkill.TEMPLATES[entry["index"]]
-		if not skill.has("damage"):
+		var area := _skill_area(unit, entry)
+		if area.is_empty():
 			return 0
-		var reach := source.hero_class.area_reach if skill.get("area", false) else source.hero_class.attack_reach
-		for foe in reach_targets(unit, reach):
-			if _would_react(foe, source.element, skill.get("trigger", false)):
-				return 1
-		return 0
+		var source: UnitData = entry["unit"]
+		var trigger: bool = HeroSkill.TEMPLATES[entry["index"]].get("trigger", false)
+		var marked := _skill_foes(unit).filter(func(u: BattleUnit) -> bool: return _would_react(u, source.element, trigger))
+		# Only look for the best aim when something could react at all.
+		if marked.is_empty():
+			return 0
+		if aim == NO_AIM:
+			aim = _best_area_aim(unit, entry, area)
+		return int(_area_targets(unit, area, aim).any(func(u: BattleUnit) -> bool: return marked.has(u)))
 	var casts: Array = []
 	if not unit.ability_effects.is_empty():
 		casts.append([unit.ability_effects, int(unit.element)])
@@ -1534,7 +1564,8 @@ func _would_react(foe: BattleUnit, element: int, ignore_cooldown: bool) -> bool:
 
 ## Ability, merged-in ability, the next hero skill and gear skills: together one skill.
 ## `echo` is the queued repeat of a buff tile; it casts the same hero skill again.
-func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
+## `aim` is the player's aim for the hero skill; repeats pick their own.
+func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) -> void:
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		mult.count(&"skill")
 	if perk_rules != null:
@@ -1580,7 +1611,7 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
 		var split := echo.is_empty() and unit.flags.has("split") and not skill.has("fusion")
 		if split:
 			unit.flags.erase("split")
-		cast_hero_skill(unit, skill)
+		cast_hero_skill(unit, skill, 1.0, aim)
 		if split:
 			echo = {"skill": cast_index, "perk": true, "split": true}
 	for cast in unit.skill_casts:
@@ -1643,8 +1674,120 @@ func _repeat_by_twin(unit: BattleUnit, index: int) -> void:
 
 # ---------------------------------------------------------------- hero skills
 
+## The area of the next skill of `unit` when the player can aim it: {"shape", "radius",
+## "origin", "element"}; empty for skills without damage, fusion, gear and other casts.
+func skill_aim(unit: BattleUnit) -> Dictionary:
+	if unit.hero_skills.is_empty():
+		return {}
+	return _skill_area(unit, _hero_entry(unit, unit.next_skill))
+
+
+## Enemies the next skill of `unit` hits when aimed at `aim` (cell units).
+func skill_aim_targets(unit: BattleUnit, aim: Vector2) -> Array[BattleUnit]:
+	var area := skill_aim(unit)
+	if area.is_empty():
+		return [] as Array[BattleUnit]
+	return _area_targets(unit, area, aim)
+
+
+## Where to aim the next skill when nobody does; NO_AIM when it is not aimed or there is no
+## enemy. Does not use the rng.
+func best_skill_aim(unit: BattleUnit) -> Vector2:
+	var area := skill_aim(unit)
+	if area.is_empty():
+		return NO_AIM
+	return _best_area_aim(unit, _hero_entry(unit, unit.next_skill), area)
+
+
+func _skill_foes(unit: BattleUnit) -> Array[BattleUnit]:
+	return living(Team.ENEMY if unit.team == Team.PLAYER else Team.PLAYER)
+
+
+func _skill_area(unit: BattleUnit, entry: Dictionary) -> Dictionary:
+	if entry.has("fusion") or not HeroSkill.TEMPLATES[entry["index"]].has("damage"):
+		return {}
+	var source: UnitData = entry["unit"]
+	var shape := HeroSkill.shape_of(source, entry["index"])
+	var radius := HeroSkill.radius_of(source, entry["index"])
+	var origin := Vector2(unit.cell)
+	if shape == CardData.AimShape.CONE:
+		var nearest := INF
+		for foe in _skill_foes(unit):
+			nearest = minf(nearest, origin.distance_to(Vector2(foe.cell)))
+		if nearest < INF:
+			radius = maxf(radius, nearest + CONE_PAST)
+	return {"shape": shape, "radius": radius, "origin": origin, "element": int(source.element)}
+
+
+func _area_targets(unit: BattleUnit, area: Dictionary, aim: Vector2) -> Array[BattleUnit]:
+	return _in_area(_skill_foes(unit), aim, area["radius"], area["shape"], area["origin"],
+		Vector2.UP if unit.team == Team.PLAYER else Vector2.DOWN)
+
+
+## Most enemies, then (Assassins) the lowest-HP one among them, then like best_aim.
+func _best_area_aim(unit: BattleUnit, entry: Dictionary, area: Dictionary) -> Vector2:
+	var foes := _skill_foes(unit)
+	if foes.is_empty():
+		return NO_AIM
+	var shape: CardData.AimShape = area["shape"]
+	var origin: Vector2 = area["origin"]
+	var prey: BattleUnit = null
+	if (entry["unit"] as UnitData).hero_class.unit_class == UnitData.UnitClass.ASSASSIN:
+		for foe in foes:
+			if prey == null or foe.hp < prey.hp:
+				prey = foe
+	var best := NO_AIM
+	var best_score: Array = []
+	for spot in _aim_spots(foes, shape, area["radius"], origin):
+		var hit := _area_targets(unit, area, spot)
+		if hit.is_empty() or (not best_score.is_empty() and hit.size() < best_score[0]):
+			continue
+		var priority := 0
+		var spread := 0.0
+		for foe in hit:
+			priority += foe.cell.y
+			if shape == CardData.AimShape.CONE:
+				spread += pow((spot - origin).angle_to(Vector2(foe.cell) - origin), 2.0)
+			else:
+				spread += spot.distance_squared_to(Vector2(foe.cell))
+		# Compared in order, higher wins.
+		var score: Array = [hit.size(), int(hit.has(prey)), priority, -spread, spot.y, -absf(spot.x - BOARD_WIDTH / 2), -spot.x]
+		if best_score.is_empty() or score > best_score:
+			best = spot
+			best_score = score
+	return best
+
+
+## Aim points worth trying: cells near the enemies (circle), whole and half rows or columns,
+## or (cone) straight at each enemy and with that enemy on either edge.
+func _aim_spots(foes: Array[BattleUnit], shape: CardData.AimShape, radius: float, origin: Vector2) -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	match shape:
+		CardData.AimShape.ROW:
+			for row in BOARD_HEIGHT * 2 - 1:
+				spots.append(Vector2(BOARD_WIDTH / 2, row * 0.5))
+		CardData.AimShape.COLUMN:
+			for column in BOARD_WIDTH * 2 - 1:
+				spots.append(Vector2(column * 0.5, 2))
+		CardData.AimShape.CONE:
+			var edge := deg_to_rad(CONE_HALF_ANGLE)
+			for foe in foes:
+				for angle: float in [0.0, edge, -edge]:
+					spots.append(origin + (Vector2(foe.cell) - origin).rotated(angle))
+		_:
+			var low := foes[0].cell
+			var high := foes[0].cell
+			for foe in foes:
+				low = low.min(foe.cell)
+				high = high.max(foe.cell)
+			var reach := int(radius)
+			for row in range(maxi(low.y - reach, 0), mini(high.y + reach, BOARD_HEIGHT - 1) + 1):
+				for column in range(maxi(low.x - reach, 0), mini(high.x + reach, BOARD_WIDTH - 1) + 1):
+					spots.append(Vector2(column, row))
+	return spots
+
 ## Casts one HeroSkill. Its element is that of the hero it came from.
-func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0) -> void:
+func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0, aim: Vector2 = NO_AIM) -> void:
 	if entry.has("fusion"):
 		fusion_rules.cast(self, unit, entry, strength)
 		return
@@ -1656,17 +1799,28 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0)
 	var power := _merged_power(unit, entry["part"]) * strength * _timing_factor(hero_class)
 	if relic_rules != null:
 		power *= relic_rules.skill_factor()
-	var area: bool = skill.get("area", false)
-	var share := hero_class.area_share if area else hero_class.attack_share
+	var share := HeroSkill.share_of(source, index)
 	var foes: Array[BattleUnit] = []
-	if skill.has("damage"):
-		foes = reach_targets(unit, hero_class.area_reach if area else hero_class.attack_reach)
+	var area := _skill_area(unit, entry)
+	if not area.is_empty():
+		if aim == NO_AIM:
+			aim = _best_area_aim(unit, entry, area)
+		if aim != NO_AIM:
+			foes = _area_targets(unit, area, aim)
+		# The closest one first: the screen turns to it.
+		if not foes.is_empty():
+			var closest := _closest_to_source(unit, foes)
+			foes.erase(closest)
+			foes.push_front(closest)
 	var allies: Array[BattleUnit] = []
 	if skill.has("shield") or skill.has("heal") or skill.get("buff", "") == "allies":
 		allies = reach_targets(unit, hero_class.support_reach)
-	_emit("skill", {"unit": unit.id, "name": source.skill_names[index], "fx": String(CardData.Element.keys()[source.element]).to_lower(),
+	var shown := {"unit": unit.id, "name": source.skill_names[index], "fx": String(CardData.Element.keys()[source.element]).to_lower(),
 		"combo": false, "aoe": false, "allies": foes.is_empty(), "target": foes[0].id if not foes.is_empty() else "",
-		"targets": (foes if not foes.is_empty() else allies).map(func(u: BattleUnit) -> String: return u.id)})
+		"targets": (foes if not foes.is_empty() else allies).map(func(u: BattleUnit) -> String: return u.id)}
+	if not area.is_empty() and aim != NO_AIM:
+		shown["area"] = {"shape": area["shape"], "radius": area["radius"], "origin": area["origin"], "aim": aim}
+	_emit("skill", shown)
 	_caster = unit
 	_current_element = source.element
 	var previous_source := _source
@@ -2523,7 +2677,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.element)
 	if true_damage:
 		wheel = 1.0
-	damage *= resist
+	damage *= resist * fury()
 	damage = _after_armor(damage, source, target, element, options, true_damage, wheel)
 	var total := maxi(int(round(damage)), 0)
 	if fusion_rules != null:

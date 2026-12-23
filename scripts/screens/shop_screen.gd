@@ -15,7 +15,6 @@ const SPACING := 152.0
 const SIGN_STEP := 36.0
 const SLOT_HEIGHT := 164.0
 const SIGN_FILL := Color("2a1d19")
-const PLATE_FILL := Color("13191b")
 const WOOD_TRIM := Color("86603a")
 
 var _offers: Dictionary = {}
@@ -101,7 +100,7 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 	section.size = Vector2(width, SIGN_STEP + SLOT_HEIGHT)
 	section.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(section)
-	var board := _plate(SIGN_FILL, WOOD_TRIM, 12)
+	var board := OfferTile.plate(SIGN_FILL, WOOD_TRIM, 12)
 	board.name = "Sign"
 	var text := UiKit.label(title, 23, UiKit.GOLD)
 	text.add_theme_font_override("font", UiKit.title_font())
@@ -135,44 +134,13 @@ func _fill_card(slot: Control, key: String, index: int) -> void:
 	var card: CardData = _offers[key][index]
 	var level := RunState.level_after_acquire(card)
 	var origin: CardInstance.Origin = _origins[index] if key == "heroes" else CardInstance.Origin.NONE
-	var picture := PieceIcon.picture_texture(card)
-	var cover := true
-	if card.kind == CardData.Kind.HERO:
-		var portrait := UnitSprite.portrait_of(card.unit.art)
-		cover = portrait != null
-		picture = portrait if portrait != null else picture
-	elif card.art == null:
-		cover = false
-		if card.is_castable():
-			picture = OfferPopup.card_info(card, level)["picture"]
-	var graded := UiKit.has_rarity(card)
-	var tile := OfferTile.new().setup(picture, cover, card.rarity if graded else -1)
-	if picture == null:
-		tile.stand_in(PieceIcon.make_picture(card, 92))
-	tile.tooltip_text = card.display_name
+	var tile := OfferTile.for_card(card, level, origin)
 	tile.pressed.connect(_open_card.bind(key, index))
 	slot.add_child(tile)
-	if graded:
-		var gem := UiKit.rarity_gem(card.rarity, 22)
-		gem.position = Vector2(6, 6)
-		tile.add_child(gem)
-	if origin != CardInstance.Origin.NONE:
-		var badge := UiKit.origin_badge(origin)
-		badge.name = "Origin"
-		badge.scale = Vector2(2, 2)
-		badge.position = Vector2(OfferTile.SIDE - 10, OfferTile.SIDE - 10) - badge.size * 2.0
-		tile.add_child(badge)
 	if not RunState.can_acquire(card):
 		tile.dim()
 		slot.add_child(_price_plate(-1, "Max level"))
 		return
-	if level > 1:
-		var up := _plate(PLATE_FILL, UiKit.BETTER, 5)
-		up.name = "Level"
-		up.add_child(UiKit.heading("Lv %d" % level, 15, UiKit.BETTER))
-		tile.add_child(up)
-		up.size = up.get_combined_minimum_size()
-		up.position = Vector2(OfferTile.SIDE - up.size.x - 4, 4)
 	slot.add_child(_price_plate(card.get_shop_price()))
 
 
@@ -182,15 +150,9 @@ func _fill_relic(slot: Control, index: int) -> void:
 		slot.add_child(_sold_place())
 		return
 	var relic := _relics[index]
-	var graded := UiKit.has_rarity(relic)
-	var tile := OfferTile.new().setup(relic.art, false, relic.rarity if graded else -1)
-	tile.tooltip_text = relic.display_name
+	var tile := OfferTile.for_relic(relic)
 	tile.pressed.connect(_open_relic.bind(index))
 	slot.add_child(tile)
-	if graded:
-		var gem := UiKit.rarity_gem(relic.rarity, 22)
-		gem.position = Vector2(6, 6)
-		tile.add_child(gem)
 	slot.add_child(_price_plate(RunState.rules.relic_price))
 
 
@@ -436,24 +398,10 @@ func _buy_charm_pack() -> void:
 	add_child(picker)
 
 
-## A small framed board for signs and prices.
-func _plate(fill: Color, trim: Color, margin: int) -> PanelContainer:
-	var plate := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = trim
-	style.set_border_width_all(2)
-	style.content_margin_left = margin
-	style.content_margin_right = margin
-	plate.add_theme_stylebox_override("panel", style)
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return plate
-
-
 ## Coin and number under a tile, red when you can't pay it; `word` replaces them when
 ## price < 0.
 func _price_plate(price: int, word: String = "") -> PanelContainer:
-	var plate := _plate(PLATE_FILL, UiKit.TRIM, 10)
+	var plate := OfferTile.plate(OfferTile.PLATE_FILL, UiKit.TRIM, 10)
 	plate.name = "Price"
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -466,15 +414,17 @@ func _price_plate(price: int, word: String = "") -> PanelContainer:
 	var value := UiKit.heading(str(price) if price >= 0 else word, 19, color)
 	value.name = "Value"
 	row.add_child(value)
-	var size_now := plate.get_combined_minimum_size()
-	plate.position = Vector2(roundf((OfferTile.SIDE - size_now.x) / 2.0), OfferTile.SIDE + 2)
-	plate.size = Vector2(size_now.x, 30)
+	# Only in the tree the theme's font gives the real size.
+	plate.ready.connect(func() -> void:
+		var wide := plate.get_combined_minimum_size().x
+		plate.size = Vector2(wide, 30)
+		plate.position = Vector2(roundf((OfferTile.SIDE - wide) / 2.0), OfferTile.SIDE + 2))
 	return plate
 
 
 ## The empty place of something that was bought, with a small plate.
 func _sold_place() -> PanelContainer:
-	var plate := _plate(PLATE_FILL, WOOD_TRIM, 16)
+	var plate := OfferTile.plate(OfferTile.PLATE_FILL, WOOD_TRIM, 16)
 	plate.name = "Sold"
 	var label := UiKit.heading("Sold", 19, UiKit.MUTED)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

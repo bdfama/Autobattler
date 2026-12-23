@@ -1,6 +1,6 @@
 class_name OfferTile
 extends Button
-## One thing for sale as a square picture in an ornate frame. Hover or keyboard focus lifts it
+## One thing for sale, or a reward, as a square picture in an ornate frame. Hover or keyboard focus lifts it
 ## a little. The frame is brass, or has the color of the rarity.
 
 const SIDE := 132.0
@@ -8,6 +8,8 @@ const DIR := "res://art/ui/shop/"
 ## The frames are 44 px nine-patches with a 20 px margin, drawn at 2x.
 const FRAME_SCALE := 2
 const FRAME_MARGIN := 20
+const PLATE_FILL := Color("13191b")
+const SLOT_WIDTH := 164.0
 
 var _picture: TextureRect
 var _frame: NinePatchRect
@@ -49,6 +51,120 @@ func setup(texture: Texture2D, cover: bool, rarity: int = -1) -> OfferTile:
 	focus_entered.connect(func() -> void: _lift(has_focus(true))) # Not for a mouse click.
 	focus_exited.connect(_lift.bind(false))
 	return self
+
+
+## A hero, skill, item or card with its gem or origin badge, and "Lv n" above level 1.
+static func for_card(card: CardData, level: int, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> OfferTile:
+	var picture := PieceIcon.picture_texture(card)
+	var cover := true
+	if card.kind == CardData.Kind.HERO:
+		var portrait := UnitSprite.portrait_of(card.unit.art)
+		cover = portrait != null
+		picture = portrait if portrait != null else picture
+	elif card.art == null:
+		cover = false
+		if card.is_castable():
+			picture = OfferPopup.card_info(card, level)["picture"]
+	var graded := UiKit.has_rarity(card)
+	var tile := OfferTile.new().setup(picture, cover, card.rarity if graded else -1)
+	if picture == null:
+		tile.stand_in(PieceIcon.make_picture(card, 92))
+	tile.tooltip_text = card.display_name
+	if graded:
+		tile._add_gem(card.rarity)
+	if origin != CardInstance.Origin.NONE:
+		var badge := UiKit.origin_badge(origin)
+		badge.name = "Origin"
+		badge.scale = Vector2(2, 2)
+		badge.position = Vector2(SIDE - 10, SIDE - 10) - badge.size * 2.0
+		tile.add_child(badge)
+	if level > 1 and RunState.can_acquire(card):
+		var up := plate(PLATE_FILL, UiKit.BETTER, 5)
+		up.name = "Level"
+		up.add_child(UiKit.heading("Lv %d" % level, 15, UiKit.BETTER))
+		# Only in the tree the theme's font gives the real size.
+		up.ready.connect(func() -> void:
+			up.size = up.get_combined_minimum_size()
+			up.position = Vector2(SIDE - up.size.x - 4, 4))
+		tile.add_child(up)
+	return tile
+
+
+static func for_relic(relic: RelicData) -> OfferTile:
+	return for_icon(relic.art, relic.display_name, relic.rarity if UiKit.has_rarity(relic) else -1)
+
+
+## Any pixel icon (relic, charm, buff tile); `rarity` < 0 = none.
+static func for_icon(icon: Texture2D, title: String, rarity: int) -> OfferTile:
+	var tile := OfferTile.new().setup(icon, false, rarity)
+	tile.tooltip_text = title
+	if rarity >= 0:
+		tile._add_gem(rarity)
+	return tile
+
+
+## The tile (node "Tile") with its name, a word on a plate and rules text under it; `note`
+## and `text` may be empty.
+static func slot(tile: OfferTile, node_name: String, title: String, note: String = "", text: String = "",
+		width: float = SLOT_WIDTH) -> Control:
+	var place := Control.new() # The tile lifts itself, so no container may place it.
+	place.name = node_name
+	place.custom_minimum_size = Vector2(width, SIDE + (58 if note != "" else 28))
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center := Control.new()
+	center.position.x = (width - SIDE) / 2.0
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place.add_child(center)
+	tile.name = "Tile"
+	center.add_child(tile)
+	var label := UiKit.heading(title, 16, UiKit.INK)
+	label.name = "Title"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.fit_label(label, width, 11)
+	label.position = Vector2(0, SIDE + 4)
+	label.size = Vector2(width, 22)
+	place.add_child(label)
+	if note != "":
+		var word := plate(PLATE_FILL, UiKit.TRIM, 10)
+		word.name = "Note"
+		word.add_child(UiKit.label(note, 15, UiKit.SAND))
+		# Only in the tree the theme's font gives the real size.
+		word.ready.connect(func() -> void:
+			word.size = word.get_combined_minimum_size()
+			word.position = Vector2(roundf((width - word.size.x) / 2.0), SIDE + 30))
+		place.add_child(word)
+	if text != "":
+		var top := place.custom_minimum_size.y + 4
+		var rules := RulesText.create(text, CardData.Element.NEUTRAL, int(width), 16, UiKit.INK, true)
+		rules.name = "Text"
+		rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rules.position.y = top
+		rules.size.x = width
+		place.add_child(rules)
+		var fit := func() -> void: place.custom_minimum_size.y = top + rules.get_combined_minimum_size().y
+		rules.minimum_size_changed.connect(fit)
+		fit.call()
+	return place
+
+
+## A small plate for a price or a word.
+static func plate(fill: Color, trim: Color, margin: int) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = trim
+	style.set_border_width_all(2)
+	style.content_margin_left = margin
+	style.content_margin_right = margin
+	panel.add_theme_stylebox_override("panel", style)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return panel
+
+
+func _add_gem(rarity: CardData.Rarity) -> void:
+	var gem := UiKit.rarity_gem(rarity, 22)
+	gem.position = Vector2(6, 6)
+	add_child(gem)
 
 
 ## A drawn placeholder for something without a picture, in the middle of the window.

@@ -3,8 +3,8 @@ extends Control
 ## The row of SkillCards left of the hand, one per entry of BattleSim.skill_cards(), named
 ## "Skill_<unit id>". The cards shrink when there are many.
 
-## A card was clicked, or its number key pressed.
-signal played(unit: BattleUnit)
+## The mouse button went down on the card of `unit`, at this screen position.
+signal played(unit: BattleUnit, at: Vector2)
 
 const MAX_WIDTH := 380.0
 const CARD_WIDTH := 60.0
@@ -48,12 +48,13 @@ func refresh(sim: BattleSim) -> void:
 				card.queue_free()
 			card = SkillCard.new().setup(width, picture_of(unit, entry), entry["element"])
 			card.name = "Skill_%s" % unit.id
-			card.pressed.connect(func() -> void: played.emit(unit))
+			card.pressed.connect(func(at: Vector2) -> void: played.emit(unit, at))
 			add_child(card)
 			_cards[unit] = card
 		card.position = Vector2(i * (width + GAP), 0)
 		if card.info.get("title", "") != entry["name"]:
 			card.info = info_of(unit, entry)
+		card.set_shape(sim.skill_aim(unit).get("shape", -1))
 		card.set_state(entry["charge"], entry["ready"], entry["playable"], entry["time_left"],
 			entry["time_left"] * sim.rules.skill_card_seconds if entry["ready"] else 0.0,
 			i + 1 if i < 9 else 0, "Stun" if unit.stun_ticks > 0 else "Silent")

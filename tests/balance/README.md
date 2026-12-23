@@ -67,3 +67,9 @@
   2026-12-23, tuned on seeds 0-400, checked on 5000-5400 (~80 teams per class, 49 alone), warrior/mage/alone, before -> after:
   queen 94/99/100 -> 89/91/95, worldeater 99/100/100 -> 94/89/88, champion 97/97/95 -> 94/91/91, moth 99/98/100 -> 90/89/90;
   old bosses 99/100/100. Median fight 25 -> 35 s (alone 14 -> 26 s), overtime 1 -> 6%. `ORDER=1` (seeds 6000-6200): 92-98 / 86-98 / 85-98.
+- 2026-12-23, slower fights for Davy (enemy HP up, attack down, `skill_card_seconds` 10, overtime 100 / max 300 s; 100 runs per class,
+  `TALK=70 REF=1`, seeds 60000-90000, before -> after): median normal fight mage 5/12/17 -> 12/21/28 s per act, warrior 13/16/21 -> 28/24/28 s;
+  bosses 6-23 -> 23-39 (mage), 11-26 -> 25-39 s (warrior); full clears mage 51 -> 51%, warrior 38 -> 39%; alone mage 23 -> 20%, warrior 6 -> 5%.
+- 2026-12-23, after that: act 1 of `mult_hp_per_act` 2.8 -> 1.8 (2.8 killed 30% of warrior runs on floors 1-4, now 11%, before the slower fights
+  7%) and fury (`fury_seconds` 45, +4% damage per second for both sides). 70 runs per class, seeds 100000 and 110000: median normal fight
+  mage 8/18/22 s, warrior 19/25/28 s (p90 12-55); bosses 16-35 and 19-39 s; full clears mage 54%, warrior 44%.

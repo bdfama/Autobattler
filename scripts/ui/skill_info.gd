@@ -2,7 +2,8 @@ class_name SkillInfo
 extends RefCounted
 ## A hero skill wherever it shows as a name or icons: hovering opens a popup next to it with
 ## the name, the mana cost and the full colored text. `attach` works on any Control.
-## An info is {"title", "text", "element", "mana"}; mana 0 = passive.
+## An info is {"title", "text", "element", "mana"}; mana 0 = passive. A damaging hero skill
+## also has "shape" (CardData.AimShape), shown as a symbol in the popup.
 
 
 static func make(title: String, text: String, element: int, mana: int) -> Dictionary:
@@ -12,8 +13,11 @@ static func make(title: String, text: String, element: int, mana: int) -> Dictio
 ## Skill `index` of a class hero card (of its merged half with `of_part`).
 static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Dictionary:
 	var unit := card.part.unit if of_part else card.data.unit
-	return make(unit.skill_names[index], HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level)),
+	var info := make(unit.skill_names[index], HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level)),
 		unit.element, unit.hero_class.skill_mana)
+	if HeroSkill.TEMPLATES[index].has("damage"):
+		info["shape"] = HeroSkill.shape_of(unit, index)
+	return info
 
 
 ## The fusion skill of a merged hero (cast before the others), {} when there is none.
@@ -78,7 +82,7 @@ static func attach(control: Control, info: Dictionary) -> void:
 
 static func show_for(control: Control, info: Dictionary) -> void:
 	CardReadout.show_for(control, info["title"], "%d mana" % info["mana"] if info["mana"] > 0 else "Passive",
-		info["text"], UiKit.SKILL_COLOR, info["element"], "", true)
+		info["text"], UiKit.SKILL_COLOR, info["element"], "", true, info.get("shape", -1))
 
 
 ## The name of a skill on a small framed strip with the popup.

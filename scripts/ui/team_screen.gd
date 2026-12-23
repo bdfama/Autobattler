@@ -27,6 +27,16 @@ static func open(parent: Control, p_tab: Tab = Tab.HEROES) -> TeamScreen:
 	return screen
 
 
+## Opens your deck over `host`, for screens where you choose something.
+static func deck_button(host: Control) -> Button:
+	var button := UiKit.button("View deck", func() -> void: open(host, Tab.DECK), 140)
+	button.name = "ViewDeck"
+	button.tooltip_text = "Look at your cards, heroes and relics before you choose"
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return button
+
+
 ## A nine-patch from art/ui/team or the shop, drawn at `factor` times its pixels.
 static func frame(file: String, area: Vector2, margin: int, factor: int) -> NinePatchRect:
 	var rect := NinePatchRect.new()

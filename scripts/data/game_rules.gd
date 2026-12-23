@@ -95,6 +95,10 @@ extends Resource
 @export var player_damage_factor: float = 0.25
 ## The same when you start the fight without heroes.
 @export var solo_damage_factor: float = 0.3
+## Long fights speed up: after this many seconds every hit of both sides grows by
+## `fury_per_second` each second (0.04 = +4%).
+@export var fury_seconds: int = 45
+@export var fury_per_second: float = 0.04
 ## After this many seconds every enemy also chips the player each second.
 ## Above the length of an ordinary boss fight.
 @export var overtime_seconds: int = 90
@@ -140,6 +144,8 @@ extends Resource
 ## Eternal: every further act multiplies the last entry by this.
 @export var mult_hp_eternal: float = 1.25
 @export var charm_seats: int = 5
+## Gold for skipping a choice of charms while all seats are full.
+@export var charm_skip_gold: int = 30
 
 @export_group("You")
 ## Gear slots of the player in act 1; one more per act, up to the maximum.

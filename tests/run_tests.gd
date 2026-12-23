@@ -102,18 +102,21 @@ func _initialize() -> void:
 	_test_skill_popups()
 	await _test_health_at_places()
 	_test_class_heroes()
+	_test_aimed_skills()
 	_test_light_root_shock()
 	_test_aimed_spells()
 	_without_mult_gain(_test_spell_effects)
 	await _test_spell_screens()
+	_test_fury()
 	await _test_map_screen()
 	await _test_team_screen()
 	await _test_player_selection()
+	await _test_reward_offers()
 	await _test_place_screens()
 	await _test_shop_reroll_and_pack()
 	await _test_offer_popup_texts()
 	await _test_victory_interest()
-	_test_music()
+	await _test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
 	preload("res://tests/final_boss_tests.gd").new(self).run()
@@ -756,6 +759,16 @@ func _test_screen_skips_lost_fight() -> void:
 
 
 ## The Destination screen: the minimap shows what is still open, the carousel picks the stop.
+## Hits grow after rules.fury_seconds, so a fight cannot drag on.
+func _test_fury() -> void:
+	var sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 5)
+	var start: int = lib.rules.fury_seconds * BattleSim.TICKS_PER_SECOND
+	sim.tick = start
+	check(is_equal_approx(sim.fury(), 1.0), "no fury before its time")
+	sim.tick = start + 10 * BattleSim.TICKS_PER_SECOND
+	check(is_equal_approx(sim.fury(), 1.0 + 10.0 * lib.rules.fury_per_second), "fury grows per second")
+
+
 func _test_map_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
@@ -835,6 +848,19 @@ func _test_map_screen() -> void:
 		run.board[Vector2i(3, 6)] = run.heroes()[0]
 		screen._update_team()
 		check(screen._team.get_child_count() == 1, "only the played hero is on the map")
+		var played: CardInstance = run.heroes()[0]
+		var fallen := CardInstance.new(played.data)
+		played.wound = 0.25
+		fallen.wound = 0.5
+		run.deck.append(fallen)
+		screen._update_team()
+		var frames: Array = screen._team.get_children()
+		check(frames.size() == 2 and frames[0].size == frames[1].size, "a wounded hero on the bench shows too, in the same size")
+		var hp: Vector2i = load("res://scripts/ui/place_choice.gd").health(played)
+		var bar: ProgressBar = frames[0].find_child("HpBar", true, false)
+		check(hp.x < hp.y and bar.value == hp.x and bar.max_value == hp.y, "the map shows the HP of a hero")
+		run.deck.erase(fallen)
+		played.wound = 0.0
 	run.board = board_before
 	screen._update_team()
 	for file in DirAccess.get_files_at("res://data/cards/skills"):
@@ -860,6 +886,48 @@ func _test_map_screen() -> void:
 
 
 ## The Team screen on the map: four tabs that show everything you own and keep gear movable.
+## Rewards are the shop's tiles: a click shows one up close, Take gives it.
+func _test_reward_offers() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].is_battle():
+			run.current_node = id
+			break
+	run.pending_relic_choice = true
+	run.tile_offer.clear()
+	run.charm_offer.clear()
+	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	var relics := screen.find_children("Relic_*", "Control", true, false).filter(func(n: Node) -> bool: return n.find_child("Tile", true, false) != null)
+	var rewards := screen.find_children("Reward_*", "Control", true, false)
+	check(relics.size() == 3 and rewards.size() == lib.rules.reward_options, "relics and rewards are shown: %d, %d" % [relics.size(), rewards.size()])
+	_check_on_screen(screen, "reward screen")
+	var gold: int = run.gold
+	var owned: int = run.relics.size()
+	_press(relics[0], "Tile")
+	var popup: Node = screen.find_child("OfferPopup", false, false)
+	check(popup != null and popup.find_child("Buy", true, false) == null and run.relics.size() == owned, "a click only shows the relic")
+	_press(popup, "Close")
+	await process_frame
+	check(run.relics.size() == owned and screen.find_child("OfferPopup", false, false) == null, "closing takes nothing")
+	_press(relics[0], "Tile")
+	_press(screen.find_child("OfferPopup", false, false), "Take")
+	await process_frame
+	check(run.relics.size() == owned + 1 and not run.pending_relic_choice, "Take gives the relic")
+	var picked: CardData = screen._cards[0]
+	var before: int = run.level_after_acquire(picked)
+	_press(screen.find_child("Reward_%s" % picked.id, true, false), "Tile")
+	_press(screen.find_child("OfferPopup", false, false), "Take")
+	await process_frame
+	check(screen._card_done and run.gold == gold and (run.level_after_acquire(picked) > before or not run.can_acquire(picked)),
+		"Take gives the reward for free")
+	run.pending_level_ups.clear()
+	screen.free()
+
+
 func _test_player_selection() -> void:
 	var saves := root.get_node("/root/SaveManager")
 	var last: String = saves.last_class
@@ -1203,7 +1271,7 @@ func _test_spells_and_relics() -> void:
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
 	var casts := 0
-	while not only_spells.finished and casts < 15:
+	while not only_spells.finished and casts < 25: # HP grew with the slower fights.
 		only_spells.play_spell(CardInstance.new(card("fireball")))
 		casts += 1
 	check(only_spells.winner == "player", "you can win with spells only (%d casts)" % casts)
@@ -1583,6 +1651,23 @@ func _test_aim_geometry() -> void:
 		var t := TAU * i / 8
 		var rim: Vector2 = view.aim_to_point(aim) + Vector2(cos(t), sin(t)) * axes
 		check(absf(view.point_to_aim(rim).distance_to(aim) - 2.0) < 0.001, "rim point %d is 2 cells out" % i)
+	# The drawn cone holds exactly the cells the sim hits.
+	var sim := _sim([], "imps")
+	var apex := Vector2(3, 6)
+	var unit := BattleUnit.new()
+	for at: Vector2 in [Vector2(3, 2), Vector2(6, 3), Vector2(1, 8), apex]:
+		var cells: PackedVector2Array = circle.cone_area(apex, at, 4.3)
+		for y in BattleSim.BOARD_HEIGHT:
+			for x in BattleSim.BOARD_WIDTH:
+				unit.cell = Vector2i(x, y)
+				var spot := Vector2(x, y)
+				var direction := at - apex if at != apex else Vector2.UP
+				# Cells on an edge are left out: rounding decides them.
+				if spot == apex or absf(spot.distance_to(apex) - 4.3) < 0.05 \
+						or absf(rad_to_deg(absf(direction.angle_to(spot - apex))) - BattleSim.CONE_HALF_ANGLE) < 1.0:
+					continue
+				var hit := not sim._in_area([unit] as Array[BattleUnit], at, 4.3, CardData.AimShape.CONE, apex).is_empty()
+				check(Geometry2D.is_point_in_polygon(spot, cells) == hit, "cone to %s: cell %s" % [at, spot])
 	var rects: Array[Rect2] = [Rect2(0, 100, 50, 12), Rect2(30, 90, 50, 30), Rect2(200, 100, 50, 12)]
 	var lifts: PackedFloat32Array = view.stack_huds(rects)
 	check(lifts[0] == 0.0 and lifts[2] == 0.0 and lifts[1] > 0.0 and lifts[1] <= view.MAX_HUD_LIFT
@@ -2955,8 +3040,11 @@ func _test_run_charms() -> void:
 	check(run.charms[seats - 1] == order[0] and run.charms[0] == order[1], "move a charm")
 	run.charm_offer.assign([all[seats + 1]])
 	check(not run.take_charm_offer(0) and run.charm_offer.size() == 1, "a full bar keeps the offer")
-	run.skip_charm_offer()
-	check(run.charm_offer.is_empty(), "skip the offer")
+	var purse: int = run.gold
+	check(run.skip_charm_offer() == lib.rules.charm_skip_gold and run.gold == purse + lib.rules.charm_skip_gold
+			and run.charm_offer.is_empty(), "skipping with full seats pays gold")
+	run.charms.pop_back()
+	check(run.skip_charm_offer() == 0 and run.gold == purse + lib.rules.charm_skip_gold, "with a free seat it pays nothing")
 
 	run.charms.assign([db.library.charms[&"coin"], db.library.charms[&"vanguard"]])
 	run.gold = 100
@@ -3450,12 +3538,12 @@ func _test_tile_choice() -> void:
 	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
 	root.add_child(screen)
 	await process_frame
-	var buttons := screen.find_children("Tile_*", "Button", true, false)
-	check(buttons.size() == 3, "three tiles to choose from")
-	(screen.find_child("Tile_super_toxin", true, false) as Button).pressed.emit()
+	check(screen.find_children("BuffTile_*", "Control", true, false).size() == 3, "three tiles to choose from")
+	_check_on_screen(screen, "buff tile choice")
+	check(_take_offer(screen, "BuffTile_super_toxin"), "a buff tile has a close-up with Take")
 	await process_frame
-	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "pressing a tile takes it")
-	check(screen.find_children("Tile_*", "Button", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
+	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "Take gives the tile")
+	check(screen.find_children("BuffTile_*", "Control", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
 		func(l: Label) -> bool: return l.text == "Choose a relic"), "the relic step follows")
 	screen.free()
 
@@ -3518,6 +3606,75 @@ func _test_class_heroes() -> void:
 	var first := _sim(team, "golem_pair", 5)
 	var second := _sim(team, "golem_pair", 5)
 	check(first.run_to_end() == second.run_to_end() and first.tick == second.tick, "class hero fights are deterministic")
+
+
+func _test_aimed_skills() -> void:
+	for hero_card: CardData in _class_heroes():
+		var unit := hero_card.unit
+		check(HeroSkill.shape_of(unit, 0) != HeroSkill.shape_of(unit, 1), "%s has two shapes at level 1" % unit.id)
+
+	# A cone opens 40 degrees to each side of the line from its origin to the aim.
+	var sim := _sim([_hero("emberroot", Vector2i(3, 6))], "imps")
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	var cells: Array[Vector2i] = [Vector2i(3, 3), Vector2i(5, 3), Vector2i(6, 4)]
+	for i in 3:
+		foes[i].cell = cells[i]
+	var three := foes.slice(0, 3)
+	var origin := Vector2(3, 6)
+	var cone := CardData.AimShape.CONE
+	check(sim._in_area(three, Vector2(3, 5), 4.0, cone, origin) == [foes[0], foes[1]], "a cone hits in front, not to the side")
+	check(sim._in_area(three, Vector2(3, 0), 3.0, cone, origin) == [foes[0]], "the radius is the length of a cone")
+	check(sim._in_area(three, Vector2(6, 4), 4.0, cone, origin) == [foes[1], foes[2]], "the aim turns the cone")
+	check(sim._in_area(three, origin, 4.0, cone, origin) == [foes[0], foes[1]], "aimed on itself a cone points up")
+
+	# Playing the card with an aim.
+	sim = _card_sim()
+	var hero := sim.units[0]
+	check(sim.skill_aim(hero)["shape"] == HeroSkill.shape_of(hero.hero_skills[0]["unit"], hero.hero_skills[0]["index"]),
+		"the next skill has its class shape")
+	_fill(sim, hero)
+	sim.take_events()
+	var miss := Vector2(-20, 30)
+	if sim.skill_aim(hero)["shape"] == CardData.AimShape.CONE:
+		miss = Vector2(hero.cell) + Vector2.DOWN
+	var state := sim.rng.state
+	check(sim.skill_aim_targets(hero, miss).is_empty() and not sim.play_skill(hero, miss) and sim.is_holding(hero)
+		and sim.mult.value() == 1.0 and sim.take_events().is_empty(), "an aim that hits nobody is refused")
+	var best := sim.best_skill_aim(hero)
+	var picked := sim.skill_aim_targets(hero, best)
+	check(not picked.is_empty() and sim.best_skill_aim(hero) == best and sim.rng.state == state, "best_skill_aim hits without dice")
+	check(sim.play_skill(hero), "no aim plays the card")
+	var cast: Dictionary = _events_of(sim.take_events(), "skill")[0]
+	check(cast["area"]["aim"] == best and sim.command_log[-1]["aim"] == best, "no aim means best_skill_aim")
+	var ids := picked.map(func(u: BattleUnit) -> String: return u.id)
+	check(cast["targets"].size() == ids.size() and ids.all(func(id: String) -> bool: return cast["targets"].has(id)),
+		"an aimed skill hits exactly its targets")
+
+	# A chosen aim: only what is under it is hit.
+	sim = _card_sim()
+	hero = sim.units[0]
+	var all := sim.living(BattleSim.Team.ENEMY)
+	var alone := all[0]
+	for i in all.size():
+		all[i].cell = Vector2i(0, 0) if i == 0 else Vector2i(6, 4)
+		all[i].max_hp = 1000
+		all[i].hp = 1000
+	_fill(sim, hero)
+	sim.take_events()
+	var at := Vector2(alone.cell)
+	var expected := sim.skill_aim_targets(hero, at)
+	check(expected == [alone] and sim.play_skill(hero, at), "one enemy under the aim")
+	check(all.all(func(u: BattleUnit) -> bool: return (u.hp < u.max_hp) == (u == alone)), "only that enemy is hurt")
+
+	var fight := func() -> String:
+		var run := _sim([_hero("emberroot", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4)], "golem_pair", 9)
+		run.hold_skills = true
+		run.start()
+		while not run.finished:
+			run.step()
+			BattleBot.play_skills(run)
+		return str([run.tick, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.command_log])
+	check(fight.call() == fight.call(), "aimed skills are deterministic")
 
 
 func _class_heroes() -> Array[CardData]:
@@ -4327,15 +4484,13 @@ func _test_shop_reroll_and_pack() -> void:
 		await process_frame
 		var picker: Control = shop.get_node_or_null("PackPicker")
 		check(picker != null and run.gold == lib.rules.pack_price \
-				and picker.find_children("PackCard_*", "PanelContainer", true, false).size() == lib.rules.pack_options,
+				and picker.find_children("PackCard_*", "Control", true, false).size() == lib.rules.pack_options,
 				"one %s pack is opened and paid once" % kind)
 		var sold_pack := shop.find_child("Pack", true, false)
 		check(_offer_tile(shop, "Pack") == null and sold_pack.find_child("Sold", true, false) != null, "the pack is sold")
 		_check_on_screen(shop, "%s pack" % kind)
 		if kind == &"heroes":
-			var view := picker.find_child("Card", true, false)
-			view.pressed.emit()
-			view.pressed.emit()
+			check(_take_offer(picker, "PackCard_0"), "a pack card has a close-up with Take")
 			check(run.deck.size() + run.board.size() >= deck and str(shop.get("_message")) != "", "taking a card from the pack")
 		else:
 			check(_press(picker, "Skip") and run.deck.size() == deck, "skipping a pack gains nothing")
@@ -4392,6 +4547,14 @@ func _open_offer(shop: Node, place: String) -> Control:
 	var popups := shop.find_children("*", "Control", false, false).filter(func(n: Node) -> bool:
 		return n.name.contains("OfferPopup") and not n.is_queued_for_deletion())
 	return popups.back() if not popups.is_empty() else null
+
+
+## Opens the close-up of an `OfferTile.slot` and presses Take.
+func _take_offer(host: Node, place: String) -> bool:
+	if not _press(host.find_child(place, true, false), "Tile"):
+		return false
+	var popup := host.get_node_or_null("OfferPopup")
+	return popup != null and _press(popup, "Take")
 
 
 func _buy_offer(shop: Node, place: String) -> bool:
@@ -4462,10 +4625,36 @@ func _test_menu_songs(player: Node) -> void:
 	var after: AudioStreamPlayer = player._players[player._active]
 	check(after != win and after.stream.resource_path.contains("/menu_") and player._track == "menu", "then the menu songs return")
 	_test_win_music_at_the_end(player)
+	await _test_battle_music_resumes(player)
 	save.music_on = false
 	check(not player.play_win(), "no win music while music is off")
 	player._stop_all()
 	save.music_on = was_on
+
+
+## A battle track goes on where it stopped, until the next world or run starts.
+func _test_battle_music_resumes(player: Node) -> void:
+	var run := root.get_node("RunState")
+	var old_node: int = run.current_node
+	player._stop_all()
+	player._battle_positions.clear()
+	player._play("fight_shadow")
+	player._players[player._active].seek(30.0)
+	await create_timer(0.2).timeout
+	player.play_win()
+	check(player._battle_positions.get("fight_shadow", 0.0) >= 30.0, "the fight music remembers where it stopped")
+	player._players[1 - player._active].stop() # Faded out.
+	player._play("menu")
+	player._play("fight_shadow")
+	await create_timer(0.2).timeout
+	check(player._players[player._active].get_playback_position() >= 30.0, "the next fight of its kind goes on there")
+	player._stop_all()
+	check(not player._battle_positions.has("battle_won"), "the win music always starts at the beginning")
+	run.current_node = -1
+	player._track = ""
+	player._on_screen_changed("map")
+	check(player._battle_positions.is_empty(), "a new world or run starts the battle music from the top")
+	run.current_node = old_node
 
 
 ## The win music is not cut off by the reward screen of the final boss, and ends a run that beat it.
@@ -4534,6 +4723,13 @@ func _test_music() -> void:
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true
+	var dark := CardData.Element.SHADOW
+	for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE]:
+		check(music.track_for("battle", "2", type, false, false, dark) == "fight_shadow", "dark fights have their own track")
+	check(music.track_for("battle", "1", MapNode.Type.BOSS, false, false, dark) == "boss_1", "a dark boss keeps its boss track")
+	check(music.track_for("battle", "1", MapNode.Type.FIGHT, false, false, CardData.Element.WATER) == "fight_1", "other elements follow the world")
+	for track: String in music.ELEMENT_TRACKS.values():
+		tracks[track] = true
 	check(music.track_for("reward", "3", MapNode.Type.BOSS, false, true) == "battle_won", "conquering every world plays the win music")
 	check(music.track_for("result", "eternal", -1, true) == "battle_won" and music.track_for("result", "1") == "defeat", "the end of the run")
 	tracks.erase("menu")
@@ -4553,7 +4749,7 @@ func _test_music() -> void:
 	check(save.music_on != was_on, "the toggle changes the setting")
 	player.set_enabled(was_on)
 	check(save.music_on == was_on, "and back")
-	_test_menu_songs(player)
+	await _test_menu_songs(player)
 	_test_final_boss()
 
 	var was_volume: float = save.music_volume
@@ -4867,11 +5063,96 @@ func _test_skill_strip() -> void:
 	var key := InputEventKey.new()
 	key.keycode = KEY_1
 	key.pressed = true
+	var aimer: Node = screen.get("_aim")
+	var area := sim.skill_aim(hero)
+	check(not area.is_empty() and view.shape == area["shape"] and view.info["shape"] == area["shape"],
+			"the card and its popup know the shape")
 	screen._unhandled_key_input(key)
-	check(not sim.is_holding(hero) and sim.mult.value() > 1.0 and not strip.card_of(hero).is_ready
-			and screen.get("_mult_view").value == sim.mult.value(), "key 1 plays it and the Mult rises")
+	check(aimer.active() and aimer.skill == hero and sim.is_holding(hero) and view.aiming, "key 1 aims it first")
+	_right_click(screen)
+	check(not aimer.active() and sim.is_holding(hero) and not view.aiming and sim.mult.value() == 1.0, "cancel keeps the card")
+	screen._unhandled_key_input(key)
+	var best := sim.best_skill_aim(hero)
+	screen._unhandled_key_input(key)
+	check(not aimer.active() and not sim.is_holding(hero) and sim.command_log[-1]["aim"] == best, "a second press casts at the best aim")
+	check(sim.mult.value() > 1.0 and not strip.card_of(hero).is_ready
+			and screen.get("_mult_view").value == sim.mult.value(), "and the Mult rises")
+	check(screen.find_child("SkillFlash", true, false) != null, "its area flashes")
+
+	# Click the card, then click the field.
+	_fill(sim, hero)
+	screen._apply_events(sim.take_events())
+	var at := Vector2.INF
+	var cell := Vector2i(-1, -1)
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		var point := _center(screen, foe.cell)
+		if aimer._on_field(point) and not sim.skill_aim_targets(hero, Vector2(foe.cell)).is_empty():
+			at = point
+			cell = foe.cell
+	check(at != Vector2.INF, "an enemy can be clicked")
+	view = strip.card_of(hero)
+	var on_card: Vector2 = view.get_global_rect().get_center()
+	view.pressed.emit(on_card)
+	screen._input(_button(on_card, false))
+	check(aimer.skill == hero and sim.is_holding(hero), "clicking the card starts aiming")
+	screen._input(_motion(at))
+	check(aimer.hint().begins_with("Click to cast") and sim.is_holding(hero), "the shape follows the pointer")
+	screen._input(_button(at, true))
+	screen._input(_button(at, false))
+	check(not aimer.active() and not sim.is_holding(hero)
+			and sim.command_log[-1]["aim"].distance_to(Vector2(cell)) < 0.01, "clicking the field casts there")
+
+	# Dragging the card onto the field.
+	_fill(sim, hero)
+	screen._apply_events(sim.take_events())
+	strip.card_of(hero).pressed.emit(on_card)
+	screen._input(_motion(at, MOUSE_BUTTON_MASK_LEFT))
+	screen._input(_button(at, false))
+	check(not aimer.active() and not sim.is_holding(hero), "dragging the card onto the field casts it")
+
+	# The card goes away while aiming.
+	_fill(sim, hero)
+	screen._apply_events(sim.take_events())
+	screen.play_skill(hero)
+	hero.stun_ticks = 10
+	aimer._process(0.1)
+	check(not aimer.active() and sim.is_holding(hero), "a stunned hero's aim is cancelled")
+	hero.stun_ticks = 0
+
+	# A skill without damage is played at once.
+	var entry: Dictionary = sim._hero_entry(hero, hero.next_skill)
+	for index in HeroSkill.TEMPLATES.size():
+		if not HeroSkill.TEMPLATES[index].has("damage"):
+			entry["index"] = index
+			break
+	screen._apply_events(sim.take_events())
+	check(sim.skill_aim(hero).is_empty() and screen.play_skill(hero) and not aimer.active() and not sim.is_holding(hero),
+			"a skill without a shape plays at once")
 	screen.free()
 	run.deck.clear()
+
+
+func _button(at: Vector2, pressed: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	return event
+
+
+func _motion(at: Vector2, mask: int = 0) -> InputEventMouseMotion:
+	var event := InputEventMouseMotion.new()
+	event.button_mask = mask
+	event.position = at
+	event.global_position = at
+	return event
+
+
+func _right_click(screen: Control) -> void:
+	var event := _button(Vector2.ZERO, true)
+	event.button_index = MOUSE_BUTTON_RIGHT
+	screen._input(event)
 
 
 func _test_charm_ui() -> void:
@@ -4883,9 +5164,12 @@ func _test_charm_ui() -> void:
 	root.add_child(map)
 	await process_frame
 	var picker: Control = map.get_node_or_null("CharmPicker")
-	check(offered == 3 and picker != null and picker.find_children("Take_*", "Button", true, false).size() == 3,
+	check(offered == 3 and picker != null and picker.find_children("Choice_*", "Control", true, false).size() == 3,
 			"a new run offers 3 charms on the map")
-	check(_press(picker, "Take_0") and run.charms.size() == 1 and run.charm_offer.is_empty(), "taking one seats it")
+	check(_press(picker, "ViewDeck") and picker.get_node("TeamScreen").tab == 1, "your deck opens over the charm choice")
+	_check_on_screen(picker, "deck over the charm choice")
+	picker.get_node("TeamScreen").free()
+	check(run.charm_offer.size() == 3 and _take_offer(picker, "Choice_0") and run.charms.size() == 1 and run.charm_offer.is_empty(), "taking one seats it")
 	await process_frame
 	check(map.get_node_or_null("CharmPicker") == null, "the picker closes")
 	run.add_charm(lib.charms[&"alloy"])
@@ -4908,14 +5192,20 @@ func _test_charm_ui() -> void:
 	var host := Control.new()
 	root.add_child(host)
 	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	check(_press(picker, "Take_1") and run.charm_offer.size() == 3 and picker.find_child("Replace_0", true, false) != null,
+	check(_take_offer(picker, "Choice_1") and run.charm_offer.size() == 3 and picker.find_child("Replace_0", true, false) != null,
 			"with full seats it asks which to replace")
-	check(_press(picker, "Replace_2") and run.charms[2] == spare[1] and run.charms.size() == seats, "and replaces that one")
+	check(_press(picker.find_child("Replace_2", true, false), "Tile") and run.charms[2] == spare[1] and run.charms.size() == seats, "and replaces that one")
 	await process_frame
 	run.charm_offer = run.random_charms(3)
 	var before: Array = run.charms.duplicate()
 	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	check(_press(picker, "Skip") and run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
+	var skip_text := picker.find_child("Skip", true, false).find_child("Value", true, false) as Label
+	check(skip_text != null and skip_text.text == "+%d" % lib.rules.charm_skip_gold, "the Skip button names the gold")
+	var purse: int = run.gold
+	_press(picker, "Skip")
+	_press(picker, "Skip")
+	check(run.gold == purse + lib.rules.charm_skip_gold, "it pays once")
+	check(run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
 	host.free()
 
 	run.charms.clear()
@@ -4928,7 +5218,7 @@ func _test_charm_ui() -> void:
 	shop._build()
 	check(_press(_open_offer(shop, "Pack"), "Buy"), "the charm pack is for sale")
 	picker = shop.get_node_or_null("CharmPicker")
-	check(picker != null and run.gold == 999 - lib.rules.pack_price and _press(picker, "Take_0") and run.charms.size() == 1,
+	check(picker != null and run.gold == 999 - lib.rules.pack_price and _take_offer(picker, "Choice_0") and run.charms.size() == 1,
 			"a charm pack gives one of three")
 	await process_frame
 	shop.free()

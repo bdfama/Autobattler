@@ -275,10 +275,16 @@ func _build_ui() -> void:
 	_aim.covered = func(point: Vector2) -> bool:
 		return _ui_covers(point) or (_hand_row.visible and Rect2(_hand_row.position.x, HAND_AT.y, _hand_row.size.x, 720 - HAND_AT.y).has_point(point))
 	_aim.cast_requested.connect(cast)
+	_aim.can_play_skill = func(unit: BattleUnit) -> bool:
+		return phase == Phase.FIGHT and not _fx_hold and sim.skill_cards().any(func(e: Dictionary) -> bool:
+			return e["unit"] == unit and e["ready"] and e["playable"])
+	_aim.skill_requested.connect(cast_skill)
 	_aim.changed.connect(func() -> void:
 		if _aim.active():
 			_team.show_details(false) # It would lie over the field.
 		_update_hint()
+		for unit in _skills.units:
+			_skills.card_of(unit).set_aiming(_aim.skill == unit)
 		var aim := _aimed_at()
 		if aim != _chip_aim:
 			_chip_aim = aim
@@ -647,7 +653,7 @@ func _refresh_hand() -> void:
 	# Cards overlap when the hand is too wide, so every card stays in view.
 	_fit_hand()
 	_update_energy_label()
-	if _aim.active() and not hand.has(_aim.card):
+	if _aim.card != null and not hand.has(_aim.card):
 		_aim.cancel()
 	_update_hint()
 	_update_chips()
@@ -689,9 +695,9 @@ func _after_events() -> void:
 	_update_chips()
 
 
-## Where the card in the player's hand is aimed; NO_AIM when it has no circle on the field.
+## Where the card or skill being aimed points; NO_AIM when it has no shape on the field.
 func _aimed_at() -> Vector2:
-	if not _aim.active() or not _aim.card.data.is_aimed():
+	if not _aim.active() or (_aim.card != null and not _aim.card.data.is_aimed()):
 		return BattleSim.NO_AIM
 	return _aim.aim_spot()
 
@@ -709,7 +715,7 @@ func _update_chips() -> void:
 		_glow(view, gain > 0.0001 and not view.dimmed, Rect2(Vector2.ZERO, CardView.COMPACT_SIZE))
 	for unit in _skills.units:
 		var card := _skills.card_of(unit)
-		var gain := sim.mult_gain_skill(unit) if fighting and card.is_ready and card.playable else 0.0
+		var gain := sim.mult_gain_skill(unit, _aimed_at() if _aim.skill == unit else BattleSim.NO_AIM) if fighting and card.is_ready and card.playable else 0.0
 		MultView.set_chip(card, gain, Vector2(card.size.x - 36, -11))
 
 
@@ -736,9 +742,20 @@ func _glow(view: Control, on: bool, rect: Rect2) -> void:
 	glow.visible = on
 
 
-## Plays the skill card of `unit`; also from its number key.
-func play_skill(unit: BattleUnit) -> bool:
-	if phase != Phase.FIGHT or _fx_hold or not sim.play_skill(unit):
+## A press on the skill card of `unit` (at `press_at`) or its number key. A skill with a shape
+## is aimed first, a second press casts it at the best aim; others are played at once.
+func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
+	if phase != Phase.FIGHT or _fx_hold:
+		return false
+	if _aim.skill == unit or sim.skill_aim(unit).is_empty():
+		return cast_skill(unit)
+	_aim.start_skill(unit, press_at)
+	return _aim.skill == unit
+
+
+func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+	_aim.cancel()
+	if phase != Phase.FIGHT or _fx_hold or not sim.play_skill(unit, aim):
 		return false
 	Sfx.play("card")
 	_apply_events(sim.take_events())
@@ -1210,6 +1227,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"relic":
 				_sound("relic", -8.0, 250)
 				_flash_relic(event)
+			"fury":
+				_write("[color=#ffb35c]Fury! Every hit of both sides now grows stronger each second.[/color]")
 			"overtime":
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
 			"draw_request":
@@ -1476,6 +1495,9 @@ func _on_skill(event: Dictionary) -> void:
 		_you_bar.set_mana(0, 1)
 		_you_figure.cast(speed)
 		_you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
+	var by := sim.find_unit(event["unit"])
+	if event.has("area") and by != null and by.team == BattleSim.Team.PLAYER:
+		AimCircle.flash(_board, event["area"], UiKit.element_color(by.element))
 	var color := "#c9b8ff" if event["combo"] else "#5ab4ff"
 	_write("[color=%s]%s casts [b]%s[/b]%s[/color]" % [color, _name_of(event["unit"]), event["name"], "  (combo!)" if event["combo"] else ""])
 	_fx.skill(String(event["fx"]), _token_center(event["unit"]), _effect_points(event), event["combo"])

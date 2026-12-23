@@ -32,13 +32,12 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 	var skill: Dictionary = HeroSkill.TEMPLATES[index]
 	var hero_class := unit.hero_class
 	var power := unit.skill_power_at(level)
-	var area: bool = skill.get("area", false)
-	var share := hero_class.area_share if area else hero_class.attack_share
-	var reach: String = REACH[hero_class.area_reach if area else hero_class.attack_reach]
+	var share := HeroSkill.share_of(unit, index)
 	var support: String = REACH[hero_class.support_reach]
 	var status := unit.skill_statuses[index]
 	if skill.has("damage"):
-		parts.append(_part("", str(HeroSkill.amount(power, skill["damage"], share)), RulesText.ELEMENT_TEXT[unit.element], reach, unit.element))
+		parts.append(_part("", str(HeroSkill.amount(power, skill["damage"], share)), RulesText.ELEMENT_TEXT[unit.element],
+			HeroSkill.SHAPE_TEXT[HeroSkill.shape_of(unit, index)], unit.element))
 	if skill.has("status") and status != HeroSkill.NO_STATUS:
 		parts.append(_status(status, str(HeroSkill.dot_stacks(power * skill["dot"] * share * share)) if HeroSkill.is_dot(status)
 			else "%ds" % HeroSkill.control_seconds(skill["status"], share)))

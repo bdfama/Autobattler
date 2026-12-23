@@ -2,18 +2,23 @@ class_name AimCircle
 extends Node2D
 ## The area of an aimed spell, lying on the floor of the board. Its position is the aim point in
 ## board coordinates. A circle of r cells is an ellipse of (84.85r, 42.43r) on screen; a ROW or
-## COLUMN is the isometric strip from aim - r to aim + r (cell units) over the whole floor.
+## COLUMN is the isometric strip from aim - r to aim + r (cell units) over the whole floor; a CONE
+## has its apex at `origin`, points at the aim and is r long (BattleSim._in_area).
 
 ## Half width on screen of a circle of one cell; the half height is half of it.
 const CELL_RADIUS := 60.0 * sqrt(2.0)
 const EMPTY_COLOR := Color(0.62, 0.66, 0.68)
 const SPIN := 0.6 ## Radians per second.
 const MARKS := 16
+const CONE_STEPS := 24
+const FLASH_SECONDS := 0.4
 
 var radius: float = 1.0
 var shape: CardData.AimShape = CardData.AimShape.CIRCLE
 ## The aim in cell units; lines need it to know where the floor ends.
 var aim: Vector2
+## Where a cone starts, in cell units.
+var origin: Vector2
 var color: Color = Color.WHITE
 ## Nobody inside: drawn grey.
 var empty: bool = false
@@ -36,6 +41,62 @@ static func line_area(at: Vector2, cells: float, line: CardData.AimShape) -> Rec
 		low.x = maxf(at.x - cells, low.x)
 		high.x = minf(at.x + cells, high.x)
 	return Rect2(low, high - low)
+
+
+## A cone on the floor in cell units: the apex, then the arc; cut off at the edge of the floor.
+## With the aim on the apex it points up, like a player's cone in the sim.
+static func cone_area(apex: Vector2, at: Vector2, length: float) -> PackedVector2Array:
+	var direction := at - apex
+	if direction.length() <= BattleSim.AIM_EPSILON:
+		direction = Vector2.UP
+	var half := deg_to_rad(BattleSim.CONE_HALF_ANGLE)
+	var points := PackedVector2Array([apex])
+	for i in CONE_STEPS + 1:
+		points.append(apex + direction.normalized().rotated(lerpf(-half, half, float(i) / CONE_STEPS)) * length)
+	var low := Vector2(-0.5, -0.5)
+	var high := Vector2(BattleSim.BOARD_WIDTH - 0.5, BattleSim.BOARD_HEIGHT - 0.5)
+	var floor_area := PackedVector2Array([low, Vector2(high.x, low.y), high, Vector2(low.x, high.y)])
+	var cut := Geometry2D.intersect_polygons(points, floor_area)
+	return cut[0] if not cut.is_empty() else points
+
+
+## The area of an aimed hero skill, lit for a moment when it is cast; frees itself.
+static func flash(board: BoardView, area: Dictionary, tint: Color) -> void:
+	var circle := AimCircle.new()
+	circle.name = "SkillFlash"
+	circle.shape = area["shape"]
+	circle.radius = area["radius"]
+	circle.origin = area["origin"]
+	circle.aim = area["aim"]
+	circle.color = tint
+	circle.position = BoardView.aim_to_point(circle.aim)
+	board.add_floor(circle)
+	circle.modulate = Color(1.6, 1.6, 1.6)
+	var tween := circle.create_tween()
+	tween.tween_property(circle, "modulate", Color.WHITE, FLASH_SECONDS * 0.5)
+	tween.tween_property(circle, "modulate", Color(1, 1, 1, 0), FLASH_SECONDS * 0.5)
+	tween.tween_callback(circle.queue_free)
+
+
+## The tiny symbol of a shape: cone, ring, horizontal or vertical bar in `box`, on a dark chip.
+static func draw_symbol(item: CanvasItem, box: Rect2, symbol: CardData.AimShape, tint: Color) -> void:
+	item.draw_rect(box, UiKit.OUTLINE)
+	var area := box.grow(-3.0)
+	var middle := area.get_center()
+	match symbol:
+		CardData.AimShape.ROW:
+			item.draw_rect(Rect2(area.position.x, middle.y - area.size.y * 0.18, area.size.x, area.size.y * 0.36), tint)
+		CardData.AimShape.COLUMN:
+			item.draw_rect(Rect2(middle.x - area.size.x * 0.18, area.position.y, area.size.x * 0.36, area.size.y), tint)
+		CardData.AimShape.CONE:
+			var apex := Vector2(middle.x, area.end.y)
+			var points := PackedVector2Array([apex])
+			for i in 7:
+				points.append(apex + Vector2.UP.rotated(lerpf(-0.65, 0.65, i / 6.0)) * area.size.y)
+			item.draw_colored_polygon(points, tint)
+		_:
+			item.draw_arc(middle, area.size.x * 0.42, 0.0, TAU, 24, tint, 2.0, true)
+			item.draw_circle(middle, area.size.x * 0.14, tint)
 
 
 ## A short flash of the area where a spell landed; frees itself.
@@ -72,6 +133,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var tint := EMPTY_COLOR if empty else color
 	var bright := tint.lightened(0.5)
+	if shape == CardData.AimShape.CONE:
+		_draw_cone(tint, bright)
+		return
 	if shape != CardData.AimShape.CIRCLE:
 		_draw_line_area(tint, bright)
 		return
@@ -124,6 +188,42 @@ func _draw_line_area(tint: Color, bright: Color) -> void:
 			var step := (_local(spot + along * 0.09) - point)
 			var side := (_local(spot + across * 0.06) - point)
 			draw_colored_polygon(PackedVector2Array([point + step, point + side, point - step, point - side]), bright)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
+	_draw_aim_point(bright)
+
+
+## The cone of a hero skill, with the same rim, runes and middle as the circle.
+func _draw_cone(tint: Color, bright: Color) -> void:
+	var cells := cone_area(origin, aim, radius)
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	var rim := PackedVector2Array()
+	var middle := Vector2.ZERO
+	for cell in cells:
+		middle += cell / cells.size()
+	for cell in cells:
+		outer.append(_local(cell))
+		inner.append(_local(middle.lerp(cell, 0.65)))
+		rim.append(_local(cell.move_toward(middle, 0.16)))
+	draw_colored_polygon(outer, Color(tint, 0.18 if empty else 0.3))
+	draw_colored_polygon(inner, Color(tint, 0.1))
+	outer.append(outer[0])
+	draw_polyline(outer, Color(0, 0, 0, 0.65), 9.0, true)
+	draw_polyline(outer, bright, 5.0, true)
+	rim.append(rim[0])
+	draw_polyline(rim, Color(bright, 0.7), 2.0, true)
+	# Runes running from the hero along both edges.
+	var direction := aim - origin if aim.distance_to(origin) > BattleSim.AIM_EPSILON else Vector2.UP
+	for side: float in [-1.0, 1.0]:
+		var edge := direction.normalized().rotated(side * deg_to_rad(BattleSim.CONE_HALF_ANGLE))
+		var inward := edge.orthogonal() * -side * 0.09
+		var count := roundi(radius * 1.6)
+		for i in count:
+			var spot := origin + edge * fposmod(float(i) / count + _turn / TAU * 2.0, 1.0) * radius + inward
+			if not Geometry2D.is_point_in_polygon(spot, cells):
+				continue
+			draw_colored_polygon(PackedVector2Array([_local(spot + edge * 0.09), _local(spot + inward * 0.6),
+				_local(spot - edge * 0.09), _local(spot - inward * 0.6)]), bright)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
 	_draw_aim_point(bright)
 
