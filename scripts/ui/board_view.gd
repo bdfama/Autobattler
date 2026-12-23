@@ -24,10 +24,10 @@ const GLOW_MAX := 1.0
 ## Every island: texture and the pixel of the floor's top corner in it. `glow` is an optional
 ## picture of the same size with only the floor lines.
 const ISLANDS: Dictionary = {
-	&"verdant": {"texture": "res://art/battlefields/verdant.png", "corner": Vector2(345, 37)},
+	&"verdant": {"texture": "res://art/battlefields/verdant.png", "corner": Vector2(338, 52)},
 	&"ember": {"texture": "res://art/battlefields/ember.png", "corner": Vector2(344, 25)},
 	&"spire": {"texture": "res://art/battlefields/spire.png", "corner": Vector2(345, 54)},
-	&"verdant_steps": {"texture": "res://art/battlefields/verdant_steps.png", "corner": Vector2(285, 37)},
+	&"verdant_steps": {"texture": "res://art/battlefields/verdant_steps.png", "corner": Vector2(278, 52)},
 	&"ember_corner": {"texture": "res://art/battlefields/ember_corner.png", "corner": Vector2(344, 10)},
 	&"spire_cross": {"texture": "res://art/battlefields/spire_cross.png", "corner": Vector2(315, 34)},
 	&"frost": {"texture": "res://art/battlefields/frost.png", "corner": Vector2(341, 48)},

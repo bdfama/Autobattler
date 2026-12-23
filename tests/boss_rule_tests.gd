@@ -187,4 +187,4 @@ func _test_champions() -> void:
 			"%s: another enemy is the Curser" % encounter.id)
 		t.check(sim.units.filter(func(u: BattleUnit) -> bool: return u.data == encounter.enemies[0].unit).size() == 1,
 			"%s stands there once" % encounter.id)
-	t.check(found == 6, "six former bosses are elites")
+	t.check(found == 7, "six former bosses and the Ophan are elites")

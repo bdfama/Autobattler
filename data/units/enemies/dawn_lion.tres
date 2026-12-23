@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_effect"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_unit"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="3_damage"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="4_heal"]
+[ext_resource type="Texture2D" path="res://art/units/dawn_lion/south.png" id="9_art"]
+
+[sub_resource type="Resource" id="Resource_0"]
+script = ExtResource("3_damage")
+amount = 80
+per_level = 0
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("4_heal")
+amount = 80
+per_level = 0
+target = 3
+
+[resource]
+script = ExtResource("2_unit")
+id = &"dawn_lion"
+display_name = "Dawn Lion"
+element = 5
+art = ExtResource("9_art")
+unit_class = 5
+max_hp = 470
+attack = 60
+attack_interval = 1.0
+move_interval = 0.4
+ability_name = "Dawn Claw"
+ability_mana = 60
+ability_effects = Array[ExtResource("1_effect")]([SubResource("Resource_0"), SubResource("Resource_1")])
+armor = 5
