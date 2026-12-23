@@ -198,7 +198,7 @@ func _dealt_at_once(mult: float) -> int:
 	var sim := _caster(UnitData.UnitClass.MAGE, 0, Vector2i(3, 5))
 	var foes := _place_foes(sim, [Vector2i(3, 0)])
 	sim._mult_override = mult
-	sim.cast_all(sim.units[0], {}, Vector2(3, 0), true)
+	sim.cast_all(sim.units[0], {}, Vector2(3, 0))
 	return HIGH_HP - foes[0].hp
 
 

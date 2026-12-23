@@ -7,6 +7,7 @@ const SIDE := 132.0
 const DIR := "res://art/ui/shop/"
 ## The frames are 44 px nine-patches with a 20 px margin, drawn at 2x.
 const FRAME_SCALE := 2
+const WINDOW := 106.0 ## The opening of the frame.
 const FRAME_MARGIN := 20
 const PLATE_FILL := Color("13191b")
 const SLOT_WIDTH := 164.0
@@ -41,7 +42,7 @@ func setup(texture: Texture2D, cover: bool, rarity: int = -1) -> OfferTile:
 	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if cover else CanvasItem.TEXTURE_FILTER_NEAREST
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if cover else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var side := 106.0 if cover else 96.0
+	var side := WINDOW if cover else 96.0
 	_picture.position = Vector2.ONE * (SIDE - side) / 2.0
 	_picture.size = Vector2.ONE * side
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -56,18 +57,16 @@ func setup(texture: Texture2D, cover: bool, rarity: int = -1) -> OfferTile:
 ## A hero, skill, item or card with its gem or origin badge, and "Lv n" above level 1.
 static func for_card(card: CardData, level: int, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> OfferTile:
 	var picture := PieceIcon.picture_texture(card)
-	var cover := true
-	if card.kind == CardData.Kind.HERO:
-		var portrait := UnitSprite.portrait_of(card.unit.art)
-		cover = portrait != null
-		picture = portrait if portrait != null else picture
-	elif card.art == null:
-		cover = false
-		if card.is_castable():
-			picture = OfferPopup.card_info(card, level)["picture"]
+	if card.kind != CardData.Kind.HERO and card.art == null and card.is_castable():
+		picture = OfferPopup.card_info(card, level)["picture"]
+	var portrait := PortraitView.create(card.unit, Vector2.ONE * WINDOW, origin) if card.kind == CardData.Kind.HERO else null
 	var graded := UiKit.has_rarity(card)
-	var tile := OfferTile.new().setup(picture, cover, card.rarity if graded else -1)
-	if picture == null:
+	var tile := OfferTile.new().setup(null if portrait != null else picture, false, card.rarity if graded else -1)
+	if card.art != null and card.kind != CardData.Kind.HERO:
+		tile._picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # Larger than the tile.
+	if portrait != null:
+		tile.stand_in(portrait)
+	elif picture == null:
 		tile.stand_in(PieceIcon.make_picture(card, 92))
 	tile.tooltip_text = card.display_name
 	if graded:

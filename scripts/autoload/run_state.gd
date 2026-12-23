@@ -1910,13 +1910,13 @@ func skip_charm_offer() -> int:
 
 
 ## The Mult a fight would start at with the board as it is: {"value": float,
-## "active": Array[bool] per seat, whether that charm will count}.
+## "active": Array[bool] per seat, whether that charm would work at the start}.
 func start_mult() -> Dictionary:
 	var sim := _preview_sim(_board_entries(), total_floor())
 	sim.use_charms(charms, charm_context())
 	var active_seats: Array[bool] = []
 	for i in charms.size():
-		active_seats.append(sim.mult.active(i))
+		active_seats.append(sim.charm_rules.would_work(i))
 	return {"value": sim.mult.value(), "active": active_seats}
 
 

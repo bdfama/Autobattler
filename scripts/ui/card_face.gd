@@ -13,6 +13,7 @@ extends Control
 const BASE := Vector2(174, 261)
 ## From this width on the rarity gem comes with its name.
 const WIDE := 180.0
+const SMALLEST_ICON := 64.0 ## Side in card units.
 const PLATE := Color(0.063, 0.047, 0.071, 0.95) ## The dark of the frame windows.
 const COST_COLOR := Color("8fd0ff")
 const ROOT := "res://art/cards/"
@@ -177,12 +178,12 @@ func _build() -> void:
 	var side := look.element_rect.position.x + 4
 	_fill(_rect(Rect2(side, look.name_rect.position.y - 3, BASE.x - side * 2,
 		text.end.y - look.name_rect.position.y)), PLATE, "Back")
-	_build_art(_rect(art))
-	add_child(_picture(_frame, Rect2(Vector2.ZERO, size), false))
-
 	# The rules text, and how far up its plate has to grow.
 	var box := _text_box(info.get("text", ""))
 	var top: float = box["plate_top"]
+	_build_art(_rect(art), top)
+	add_child(_picture(_frame, Rect2(Vector2.ZERO, size), false))
+
 	var rarity: int = info.get("rarity", -1)
 	if rarity >= 0:
 		_build_rarity(rarity as CardData.Rarity)
@@ -209,10 +210,16 @@ func _build() -> void:
 	_build_chip(minf(look.art_rect.end.y, top if top >= 0.0 else BASE.y) - 2.0)
 
 
-func _build_art(rect: Rect2) -> void:
+## The glow behind an icon, in the color of its element.
+static func back_of(element: CardData.Element) -> Texture2D:
+	return load(ROOT + "art_bg_%s.png" % CardData.element_name(element).to_lower())
+
+
+## The icon stays whole above a grown text plate, down to a smallest size.
+func _build_art(rect: Rect2, plate_top: float) -> void:
 	var picture: Texture2D = info.get("picture")
 	var pixel: bool = info.get("pixel", false)
-	var back := _picture(load(ROOT + "art_bg_%s.png" % CardData.element_name(_element()).to_lower()), rect, true)
+	var back := _picture(back_of(_element()), rect, true)
 	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	back.name = "ArtBack"
 	add_child(back)
@@ -220,9 +227,12 @@ func _build_art(rect: Rect2) -> void:
 		var initials := _text(CardView._initials(info.get("title", "")), UiKit.heading_font(), maxi(12, roundi(34 * _k)), UiKit.INK)
 		_put(initials, rect)
 		return
-	var art := _picture(picture if pixel else smooth(picture), rect, pixel)
+	var room := rect.grow(-5.0 * _k)
+	if plate_top >= 0.0:
+		room.size.y = clampf(plate_top * _k - 2.0 * _k - room.position.y, minf(room.size.y, SMALLEST_ICON * _k), room.size.y)
+	var art := _picture(picture if pixel else smooth(picture), room, pixel)
 	art.name = "Art"
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if pixel else TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	add_child(art)
 
 
@@ -288,7 +298,8 @@ static func _fits(text: String, rect: Rect2, font_size: int) -> bool:
 	# Icons and bold numbers are wider than the plain words, so measure with SemiBold.
 	var font: Font = UiKit.heading_font()
 	var measured := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size)
-	return measured.x <= rect.size.x and measured.y <= rect.size.y + 2
+	# A wrapped line is measured with the space at its end.
+	return measured.x <= rect.size.x + font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x and measured.y <= rect.size.y + 2
 
 
 func _build_rules(box: Dictionary) -> void:

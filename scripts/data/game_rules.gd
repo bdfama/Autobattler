@@ -143,6 +143,8 @@ extends Resource
 ## Eternal: every further act multiplies the last entry by this.
 @export var mult_hp_eternal: float = 1.25
 @export var charm_seats: int = 5
+## Shortest time of one round of the charms; after the last one they rest until then.
+@export var charm_lap_seconds: float = 15.0
 ## Gold for skipping a choice of charms while all seats are full.
 @export var charm_skip_gold: int = 30
 
