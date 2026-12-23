@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"voltstrider"
+chats = Array[Dictionary]([{
+"line": "Sitting is hard. How do you do it?",
+"answers": ["Badly. Walk?", "You breathe, and then you let go.", "Practice, a lot of practice."],
+"replies": ["YES. Finally! Come on!", "I did that. Now what?", "That takes too long!"]
+}, {
+"line": "I ran around the camp. Forty times. Ask me something!",
+"answers": ["Best lap?", "Why would you ever do that?", "Are you not getting very tired?"],
+"replies": ["Lap nine! There was a hedgehog!", "Why would I not?", "What is tired?"]
+}, {
+"line": "If I stop, I start thinking. So I do not stop.",
+"answers": ["Think here. With me.", "You should really talk about that.", "Then just keep on running."],
+"replies": ["...Okay. One thought. You first.", "That sounds slow.", "Yes! See you! ...No. Wait."]
+}])
+love_line = "I run from everything. Except you. I keep running to you."
+love_answer = "Here I am. I love you."
+love_reply = "Caught! Now I can stop. For a minute."
+skill_name = "Catch!"
+description = "Dashes off and back with something for you: draw {cards} cards and get {energy} energy."
+values = {"cards": 2.0, "energy": 4.0}

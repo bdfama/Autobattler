@@ -14,12 +14,14 @@ const VOLUME_DB := -9.0
 const DEFAULT_VOLUME := 0.5
 ## Carries the player's volume, so the fades on the players never overwrite it.
 const BUS := &"Music"
+## Plays once over the victory screen of a won fight, then the menu songs come back.
+const WIN_TRACK := "battle_won"
 const FADE_OUT_SECONDS := 1.5
 const FADE_IN_SECONDS := 2.0
 ## The new track waits this long, so two melodies are never loud together.
 const FADE_IN_DELAY := 0.75
-## Tracks that come in slower than the normal crossfade.
-const SLOW_FADE_IN := {"boss_1": 3.0, "final_boss": 3.0}
+## Tracks with their own fade-in. The win track starts at once, so its opening is heard.
+const FADE_IN_OF := {"boss_1": 3.0, "final_boss": 3.0, WIN_TRACK: 0.05}
 
 var _players: Array[AudioStreamPlayer] = []
 var _active: int = 0
@@ -138,8 +140,8 @@ func _play(track: String) -> void:
 	if not old.playing and not new.playing:
 		return
 	_tween = create_tween().set_parallel()
-	_tween.tween_property(new, "volume_linear", db_to_linear(VOLUME_DB), float(SLOW_FADE_IN.get(track, FADE_IN_SECONDS))) \
-		.set_delay(FADE_IN_DELAY if old.playing else 0.0)
+	_tween.tween_property(new, "volume_linear", db_to_linear(VOLUME_DB), float(FADE_IN_OF.get(track, FADE_IN_SECONDS))) \
+		.set_delay(FADE_IN_DELAY if old.playing and track != WIN_TRACK else 0.0)
 	_tween.tween_property(old, "volume_linear", 0.0, FADE_OUT_SECONDS)
 	_tween.chain().tween_callback(old.stop)
 
@@ -156,14 +158,27 @@ func _start(index: int, track: String) -> void:
 		player.stream = null
 		return
 	var stream := load(path) as AudioStreamOggVorbis
-	stream.loop = not menu # A menu song ends, so the next one can follow.
+	stream.loop = not menu and track != WIN_TRACK # These end, so the next song can follow.
 	player.stream = stream
 	player.volume_linear = 0.0
 	player.play(_menu_position if menu else 0.0)
 
 
-## Only a menu song ends by itself: go on with the next one at the same volume.
+## For the victory screen, which is part of the battle screen. False when the music can't be heard.
+func play_win() -> bool:
+	_track = WIN_TRACK
+	if not SaveManager.music_on or SaveManager.music_volume <= 0.0:
+		return false
+	_play(WIN_TRACK)
+	return true
+
+
+## After the win track the menu songs return. A menu song goes on with the next one at the same volume.
 func _on_finished(index: int) -> void:
+	if _loaded[index] == WIN_TRACK and index == _active:
+		_track = MENU_TRACK
+		_play(MENU_TRACK)
+		return
 	if _loaded[index] != MENU_TRACK:
 		return
 	_menu_song = (_menu_song + 1) % MENU_SONGS.size()

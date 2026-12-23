@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"titan_relay"
+chats = Array[Dictionary]([{
+"line": "Soup is burnt. My fault.",
+"answers": ["Give me a bowl. A big one.", "No problem, really.", "Again?"],
+"replies": ["Hrm. Good. Eat.", "It is a problem. Taste it.", "Cook it yourself, then."]
+}, {
+"line": "This sword was my father's. Too heavy for me, he said.",
+"answers": ["He should see you now.", "It looks heavy.", "Do you miss him?"],
+"replies": ["Hrm. ...Yes. He should.", "It is.", "Hrm. Smoke in my eye."]
+}, {
+"line": "My knees hurt. Do not tell the others.",
+"answers": ["Move over. I carry your pack tomorrow.", "Maybe you need rest.", "You are getting old."],
+"replies": ["No. ...Half of it. Fine.", "I rest when we win.", "Say that again. Closer."]
+}])
+love_line = "I am no good with words. Here. The big piece of meat."
+love_answer = "That says enough. I love you."
+love_reply = "Hrm. Eat. It gets cold. ...Me too."
+skill_name = "Stand Tall"
+description = "It grows into a giant for {seconds}s: {more}% more attack, and every attack also hits all enemies around the target."
+values = {"seconds": 8.0, "more": 40.0}

@@ -81,6 +81,9 @@ var hud_lift: float = 0.0:
 			_place_hud()
 			_stem.visible = value > 6.0
 			_stem.size.y = value
+## How much taller a grown body is (set_grow): the bars move up by it.
+var _raised: float = 0.0
+var _grow: float = 1.0
 var _free_slot: Label
 var _aimed: bool = false
 var _aim_color: Color = Color.WHITE
@@ -232,6 +235,30 @@ func body_picture() -> Dictionary:
 	return {} if rect == null else {"texture": rect.texture, "rect": Rect2(rect.position, rect.size)}
 
 
+func is_enemy() -> bool:
+	return _enemy
+
+
+## A tint over the body only, apart from the token's own fading.
+func set_body_tint(color: Color) -> void:
+	_body.modulate = color
+
+
+## Draws the body and its shadow `factor` times as large, feet in place; the bars rise with
+## the head. The clickable area stays that of the normal body, so it covers no other cell.
+func set_grow(factor: float) -> void:
+	_grow = factor
+	_body.pivot_offset = foot() - _body.position
+	_body.scale = Vector2.ONE * factor
+	_raised = size.y * (factor - 1.0)
+	_hud.position.y = -hud_lift - _raised
+	queue_redraw()
+
+
+func grown() -> float:
+	return _grow
+
+
 ## The middle of the soles, in local coordinates.
 func foot() -> Vector2:
 	return Vector2(size.x / 2.0, size.y)
@@ -336,8 +363,8 @@ func _place_hud() -> void:
 	var reach := 16.0 # Height of the bars above the token; status chips reach higher.
 	if not _statuses.is_empty():
 		reach = -CHIPS_BOTTOM + mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS) * (CHIP_SIZE.y + 1)
-	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift, 0.0) if _big else 0.0
-	_hud.position.y = _hud_drop - hud_lift
+	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if _big else 0.0
+	_hud.position.y = _hud_drop - hud_lift - _raised
 
 
 func _process(_delta: float) -> void:

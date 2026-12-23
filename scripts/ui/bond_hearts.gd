@@ -20,7 +20,7 @@ const FULL := Color("ef4b5c")
 const SHINE := Color("ffb3ba")
 const EMPTY := Color("5b7377")
 const OUTLINE := Color("12262c")
-const TIP := "Trust: starts each fight with half mana\nClose: once per fight catches a heavy hit on You\nLove: a card you share, once per fight"
+const TIP := "Trust: starts each fight with half mana\nClose: once per fight catches a heavy hit on You\nLove or best friends: a card you share, once per fight"
 const GAP := 1
 
 var halves: int = 0:

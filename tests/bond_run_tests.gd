@@ -15,6 +15,7 @@ func _init(p_tests) -> void:
 
 func run() -> void:
 	_test_content()
+	_test_friendship()
 	var player_file: String = save.SAVE_PATH
 	var had_save := FileAccess.file_exists(player_file)
 	var before := FileAccess.get_file_as_bytes(player_file) if had_save else PackedByteArray()
@@ -53,6 +54,12 @@ func _test_content() -> void:
 		t.check(bond.love_reply != "" and bond.skill_name != "" and bond.description != "", "%s: no empty text" % name)
 		var text := bond.describe(20.0)
 		t.check(not text.contains("{") and not text.contains("}"), "%s: placeholders filled: %s" % [name, text])
+
+
+## Bloom Engine becomes a best friend: no love scene, the same skill.
+func _test_friendship() -> void:
+	var bond := BondData.by_id(&"bloom_engine")
+	t.check(not bond.romance and not (bond.love_line + bond.love_answer + bond.love_reply).to_lower().contains("love"), "only friends")
 
 
 func _fits(text: String, words: int) -> bool:

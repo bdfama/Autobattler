@@ -4418,6 +4418,15 @@ func _test_menu_songs(player: Node) -> void:
 	check(back.stream.resource_path.ends_with("menu_2.ogg") and player._menu_position == 42.0, "the same song resumes after a fight")
 	back.finished.emit()
 	check(back.stream.resource_path.ends_with("menu_1.ogg"), "after the last song the first one plays again")
+	player._play("fight_1")
+	check(player.play_win(), "a won fight has its own music")
+	var win: AudioStreamPlayer = player._players[player._active]
+	check(win.stream.resource_path.ends_with("battle_won.ogg") and not win.stream.loop, "the win music plays once")
+	win.finished.emit()
+	var after: AudioStreamPlayer = player._players[player._active]
+	check(after != win and after.stream.resource_path.contains("/menu_") and player._track == "menu", "then the menu songs return")
+	save.music_on = false
+	check(not player.play_win(), "no win music while music is off")
 	player._stop_all()
 	save.music_on = was_on
 
@@ -4927,6 +4936,9 @@ func _test_sound_setting() -> void:
 
 
 func _test_menu_buttons() -> void:
+	check(ProjectSettings.get_setting("application/config/name") == "Fusebound"
+			and OS.get_user_data_dir().ends_with("Godot/app_userdata/Autobattler"), "the new name keeps the old save folder")
+	root.size = Vector2i(1280, 720)
 	var saves: GDScript = load("res://scripts/autoload/run_save.gd")
 	var path: String = saves.file_path
 	saves.file_path = "user://test_menu_run.json"
@@ -4936,32 +4948,165 @@ func _test_menu_buttons() -> void:
 		root.add_child(menu)
 		return menu
 	var menu: Control = open.call()
+	await process_frame
+	var hand: Control = menu.find_child("Hand", true, false)
 	var new_game: Button = menu.find_child("NewGame", true, false)
-	check(menu.find_child("Continue", true, false) == null and new_game.theme_type_variation == &"PrimaryButton",
+	check(menu.find_child("Continue", true, false) == null and hand.main_button() == new_game and hand.selected_button() == new_game,
 		"without a saved run New game is the main button")
+	await _check_menu(menu, ["NewGame", "BuildDeck", "Unlocks", "Leaderboard", "Quit"])
 	menu.free()
 	# Looks like a save, but cannot be loaded.
 	FileAccess.open(saves.file_path, FileAccess.WRITE).store_string(JSON.stringify({"version": 1, "screen": "map",
 		"summary": {"class_name": "Warrior", "place": "Here", "floor": 3}, "state": {}, "objects": []}))
 	menu = open.call()
+	await process_frame
+	hand = menu.find_child("Hand", true, false)
 	var resume: Button = menu.find_child("Continue", true, false)
 	new_game = menu.find_child("NewGame", true, false)
-	check(resume != null and resume.theme_type_variation == &"PrimaryButton" and resume.get_index() < new_game.get_index()
-			and resume.tooltip_text == "Warrior · Here · floor 3" and new_game.theme_type_variation != &"PrimaryButton"
+	check(resume != null and hand.main_button() == resume and hand.selected_button() == resume
+			and resume.get_index() < new_game.get_index() and resume.tooltip_text == "Warrior · Here · floor 3"
 			and new_game.tooltip_text != "", "Continue is the main button on a saved run")
+	await _check_menu(menu, ["Continue", "NewGame", "BuildDeck", "Unlocks", "Leaderboard", "Quit"])
+	resume = menu.find_child("Continue", true, false)
 	resume.pressed.emit()
 	await process_frame
 	new_game = menu.find_child("NewGame", true, false)
-	check(menu.find_child("Continue", true, false) == null and new_game.theme_type_variation == &"PrimaryButton",
-		"a broken save disappears from the menu")
+	check(menu.find_child("Continue", true, false) == null and hand.main_button() == new_game
+			and hand.selected_button() == new_game and hand.cards().size() == 5, "a broken save disappears from the menu")
 	menu.free()
 	saves.clear()
 	saves.file_path = path
+	var save := root.get_node("SaveManager")
+	var was_played: String = save.last_played
+	for pair: Array in [["warrior", "player_warrior"], ["mage", "player_mage"], ["", "player_warrior"]]:
+		save.last_played = pair[0]
+		menu = open.call()
+		var scene: Control = menu.find_child("Scene", true, false)
+		check(scene.art_of(&"Player").get_file() == pair[1] and scene.art_of(&"Boss") != "",
+			"the last played class (%s) faces the final boss" % pair[0])
+		menu.free()
+	save.last_played = was_played
 	var result: Control = load("res://scenes/screens/result.tscn").instantiate()
 	root.add_child(result)
 	check(result.find_child("NewRun", true, false).theme_type_variation == &"PrimaryButton"
 			and result.find_child("MainMenu", true, false).theme_type_variation != &"PrimaryButton", "New run leads after a run")
 	result.free()
+
+
+## The hand of the main menu with the cards `names`, left to right: places, selection, hover,
+## keys, sound, sizes and the islands behind it.
+func _check_menu(menu: Control, names: Array) -> void:
+	var hand: Control = menu.find_child("Hand", true, false)
+	var cards: Array = hand.cards()
+	var count := names.size()
+	check(cards.map(func(c: Button) -> String: return String(c.name)) == names, "the hand holds %s" % [names])
+	var ordered := true
+	for i in range(1, count):
+		ordered = ordered and cards[i].position.x > cards[i - 1].position.x and cards[i].get_index() > cards[i - 1].get_index()
+	check(ordered, "the cards lie left to right")
+	var start: Button = hand.selected_button()
+	check(start == cards[0] and root.gui_get_focus_owner() == start, "the first card is selected and has focus at the start")
+	var covered: Array[String] = []
+	for i in count:
+		var letters: PackedVector2Array = cards[i].get_global_transform() * cards[i].name_polygon()
+		# Only cards to the right are drawn over this one.
+		for j in range(i + 1, count):
+			var other: PackedVector2Array = cards[j].get_global_transform() * cards[j].rest_polygon()
+			if not Geometry2D.intersect_polygons(letters, other).is_empty():
+				covered.append(String(cards[i].name))
+	check(covered.is_empty(), "no neighbor covers a name at rest: %s" % [covered])
+
+	var wash: Node = menu.find_child("Wash", true, false)
+	var washes: GDScript = load("res://scripts/ui/menu_wash.gd")
+	var scene: Control = menu.find_child("Scene", true, false)
+	var deck: Button = menu.find_child("BuildDeck", true, false)
+	deck.mouse_entered.emit()
+	check(hand.selected_button() == deck and deck.z_index > 0
+			and wash.get("_goal")[0] == Color(washes.MOODS[CardData.Element.WATER][0]), "hovering selects and changes the mood")
+	check(scene.animation_of(&"Player") == &"cast", "the Player casts for Build deck")
+	menu.find_child("NewGame", true, false).mouse_entered.emit()
+	check(scene.animation_of(&"Player") == &"attack" and scene.animation_of(&"Boss") == &"cast",
+		"the Player and the boss threaten each other for New game")
+	check(menu.find_child("Stats", true, false) == null, "no stats in the corner")
+	for card: Button in cards:
+		# Points near the top, the middle and the left of the resting card.
+		for point: Vector2 in [Vector2(96, 20), Vector2(96, 180), Vector2(40, 150)]:
+			card.grab_focus()
+			hand.advance(1.0)
+			check(card._has_point(point), "%s keeps the hovered point after it rises" % card.name)
+			for other: Button in cards:
+				if other != card:
+					var there: Vector2 = other.get_global_transform().affine_inverse() * (card.get_global_transform() * point)
+					check(not other._has_point(there), "%s does not take the pointer from %s" % [other.name, card.name])
+	for action: StringName in [&"ui_right", &"ui_left"]:
+		cards[0].grab_focus()
+		var seen := {}
+		for i in count:
+			var key := InputEventAction.new()
+			key.action = action
+			key.pressed = true
+			root.push_input(key)
+			seen[hand.selected] = true
+		check(seen.size() == count and hand.selected == 0, "%s goes round all cards" % action)
+	for action: StringName in [&"ui_up", &"ui_down"]:
+		var key := InputEventAction.new()
+		key.action = action
+		key.pressed = true
+		root.push_input(key)
+		check(root.gui_get_focus_owner() == cards[0], "%s stays in the hand" % action)
+
+	var before: Array[Vector2] = []
+	var islands: Array[StringName] = [&"Island", &"Ember", &"Spire", &"Frost"]
+	for island: StringName in islands:
+		before.append(scene.island_offset(island))
+	scene.advance(1.5)
+	var moves: Array[Vector2] = []
+	for i in islands.size():
+		var move: Vector2 = scene.island_offset(islands[i]) - before[i]
+		check(move.length() > 0.5 and moves.all(func(m: Vector2) -> bool: return not m.is_equal_approx(move)),
+			"%s moves on its own" % islands[i])
+		moves.append(move)
+
+	var sound: Button = menu.find_child("Sound", true, false)
+	var music: Control = menu.find_child("Music", true, false)
+	check(not music.visible, "the volume controls start hidden")
+	await _click(sound.get_global_rect().get_center())
+	check(music.visible, "Sound opens the volume controls")
+	await _click(music.get_global_rect().position + Vector2(4, 4))
+	check(music.visible, "a click on the volume controls keeps them open")
+	await _click(Vector2(100, 100))
+	check(not music.visible, "a click elsewhere closes them")
+	await _click(sound.get_global_rect().get_center())
+	var escape := InputEventAction.new()
+	escape.action = &"ui_cancel"
+	escape.pressed = true
+	root.push_input(escape)
+	check(not music.visible, "Esc closes the volume controls")
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1024, 768), Vector2(1920, 1080)]:
+		var frame := Control.new()
+		frame.size = window
+		root.add_child(frame)
+		menu.reparent(frame, false)
+		await process_frame
+		var texts: Array[Rect2] = [sound.get_global_rect()]
+		var clear := true
+		for text: Rect2 in texts:
+			clear = clear and Rect2(Vector2.ZERO, window).encloses(text)
+		for card: Button in cards:
+			card.grab_focus()
+			hand.advance(1.0)
+			for other: Button in cards:
+				var shape: PackedVector2Array = other.raised_polygon() if other == card else other.rest_polygon()
+				for point: Vector2 in other.get_global_transform() * shape:
+					clear = clear and point.x >= 0.0 and point.x <= window.x
+				for text: Rect2 in texts:
+					var box := PackedVector2Array([text.position, Vector2(text.end.x, text.position.y), text.end,
+						Vector2(text.position.x, text.end.y)])
+					clear = clear and Geometry2D.intersect_polygons(box, other.get_global_transform() * shape).is_empty()
+		check(clear, "cards and Sound stay apart and on the screen at %s" % window)
+		menu.reparent(root, false)
+		frame.free()
+	cards[0].grab_focus()
 
 
 func _test_player_figure() -> void:

@@ -118,7 +118,10 @@ func _add_portrait(hero: CardInstance) -> void:
 	box.add_child(TeamScreen.frame("F_hot", PORTRAIT.size, 30, 2))
 	var inside := Rect2(22, 22, 306, 336)
 	var portrait: Texture2D = null if hero.is_you else UnitSprite.portrait_of(hero.data.unit.art)
-	if portrait != null:
+	var player := TeamScreen.player_picture(inside, false) if hero.is_you else null
+	if player != null:
+		box.add_child(player)
+	elif portrait != null:
 		box.add_child(TeamScreen.picture(portrait, inside, true))
 	else:
 		var disc := PieceIcon.make_you_picture(200) if hero.is_you \

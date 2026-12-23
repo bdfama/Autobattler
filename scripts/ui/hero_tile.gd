@@ -22,7 +22,10 @@ func setup_tile(p_piece: CardInstance) -> HeroTile:
 	_picture.size = Vector2.ONE * inner
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_picture)
-	if portrait != null:
+	var player := TeamScreen.player_picture(Rect2(Vector2.ZERO, _picture.size), true) if piece.is_you else null
+	if player != null:
+		_picture.add_child(player)
+	elif portrait != null:
 		_picture.add_child(TeamScreen.picture(portrait, Rect2(Vector2.ZERO, _picture.size), true))
 	else:
 		var disc := PieceIcon.make_you_picture(80) if piece.is_you \
