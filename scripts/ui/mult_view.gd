@@ -20,12 +20,9 @@ const FLOAT_SECONDS := 1.1
 const BREAK_COLOR := Color("ff5340")
 const CELL := Vector2(44, 54)
 const TRAIL_LENGTH := 6
-<<<<<<< HEAD
 ## Trail type of a jump a charm made (no card).
 const JUMP := -1
-=======
 const LAST_SIDE := 64.0
->>>>>>> origin/main
 
 var value: float = 1.0
 
@@ -130,7 +127,6 @@ func _show_trail() -> void:
 		_trail_row.add_child(icon)
 
 
-<<<<<<< HEAD
 ## A small gold diamond in the corner of a trail icon.
 static func _jump_mark() -> Control:
 	var mark := Control.new()
@@ -144,7 +140,8 @@ static func _jump_mark() -> Control:
 			mark.draw_colored_polygon(PackedVector2Array([Vector2(6, 6 - r), Vector2(6 + r, 6),
 				Vector2(6, 6 + r), Vector2(6 - r, 6)]), part[1]))
 	return mark
-=======
+
+
 ## The round socket beside the number. It stays empty until an element is played.
 func _build_last() -> void:
 	_last.name = "Last"
@@ -190,7 +187,6 @@ func show_last(element: int, bridged: bool) -> void:
 	if changed and not empty and is_inside_tree():
 		_last.scale = Vector2.ONE * 1.35
 		_last.create_tween().tween_property(_last, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
->>>>>>> origin/main
 
 
 func set_value(p_value: float) -> void:
@@ -357,12 +353,8 @@ func _float_text(text: String, color: Color, id: StringName = &"", element: int 
 	for child in get_children():
 		if child is HBoxContainer and not child.is_queued_for_deletion():
 			waiting += 1
-<<<<<<< HEAD
-	# Right of the number and of the elements, under the combo length.
-	row.position = Vector2(maxf(width + 14.0, SIZE.x), 70 + 28 * (waiting % 4))
-=======
-	row.position = Vector2(width + LAST_SIDE + 18.0, 44 + 28 * (waiting % 4))
->>>>>>> origin/main
+	# Right of the number and the last element, under the combo length.
+	row.position = Vector2(maxf(width + LAST_SIDE + 18.0, SIZE.x), 70 + 28 * (waiting % 4))
 	row.modulate.a = 0.0
 	add_child(row, true) # Readable names: "Gain", "Gain2".
 	var tween := row.create_tween()

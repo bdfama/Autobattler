@@ -124,6 +124,7 @@ func _initialize() -> void:
 	preload("res://tests/reach_tests.gd").new(self).run()
 	await preload("res://tests/fight_screen_tests.gd").new(self).run()
 	preload("res://tests/card_look_tests.gd").new(self).run()
+	await load("res://tests/player_setup_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
 	preload("res://tests/final_boss_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
