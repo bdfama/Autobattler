@@ -82,6 +82,8 @@ enum AimShape { CIRCLE, ROW, COLUMN }
 @export var unlocked_by_default: bool = true
 ## Gems needed to unlock this card in the main menu.
 @export var unlock_cost_gems: int = 0
+## Switched off: never offered, listed or dealt (ContentLibrary.active_cards), but still loads by id.
+@export var shelved: bool = false
 
 const DEFAULT_PRICES := {
 	Rarity.COMMON: 40,

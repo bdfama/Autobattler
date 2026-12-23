@@ -25,7 +25,7 @@ func get_card(id: StringName) -> CardData:
 
 func all_cards() -> Array[CardData]:
 	var list: Array[CardData] = []
-	list.assign(library.cards.values())
+	list.assign(library.active_cards())
 	list.sort_custom(_by_kind_then_name)
 	return list
 

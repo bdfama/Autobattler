@@ -42,7 +42,7 @@ extends Resource
 @export var enemy_scaling_per_floor: float = 0.08
 ## Extra enemy HP and attack per act (3.0 = +300% in act 2, +600% in act 3...).
 ## Keeps acts 2 and 3 up with levelled heroes; keep it above 9 floors of per-floor scaling.
-@export var enemy_scaling_per_act: float = 3.0
+@export var enemy_scaling_per_act: float = 3.5
 ## Eternal acts multiply enemy stats again by this, per Eternal act (1.25 = +25% each).
 @export var eternal_scaling: float = 1.25
 ## Extra enemies per act after act 1 in normal and elite fights.
@@ -134,7 +134,7 @@ extends Resource
 ## Fight time a skill card waits before the hero casts it alone.
 @export var skill_card_seconds: float = 6.0
 ## Extra enemy HP factor per act, to answer the Mult.
-@export var mult_hp_per_act: Array[float] = [1.4, 3.2, 6.5]
+@export var mult_hp_per_act: Array[float] = [1.4, 2.8, 8.0]
 ## Eternal: every further act multiplies the last entry by this.
 @export var mult_hp_eternal: float = 1.25
 @export var charm_seats: int = 5

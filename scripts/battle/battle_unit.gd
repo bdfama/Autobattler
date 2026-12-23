@@ -35,6 +35,9 @@ var team: int = 0 ## BattleSim.Team
 var data: UnitData
 var card: CardInstance ## Hero card (heroes only).
 var is_commander: bool = false
+## A helper on the board that is not a hero (FusionRules mushrooms): no relic, perk or tile rules,
+## not in living(), only enemies can target it.
+var summoned: bool = false
 var display_name: String
 var element: CardData.Element = CardData.Element.NEUTRAL
 var level: int = 1

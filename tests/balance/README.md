@@ -23,6 +23,8 @@
 - `for p in 0 1 2 3; do PART=$p PARTS=4 N=100 godot --headless --path . -s tests/balance/tiles.gd & done; wait` (1 min): what each buff tile adds.
   `TILE=id,id` plays only those. 2026-12-22 after evening out: Infinity +0.12, Super Toxin +0.09, Regen Core +0.09, Wooden Barricade +0.08,
   Gust +0.03, War Drum +0.02; about half of the tiles stay under +0.02.
+- 2026-12-22, 20 heroes (the others shelved), all with a fusion skill: mage 62%, warrior 57% (seeds 0 and 5000, 100 each). `enemy_scaling_per_act`
+  3.0 -> 3.5 brings that to mage 47%, warrior 42%; alone mage 10%, warrior 19%.
 - 2026-12-22, enemies made stronger for Davy (`enemy_scaling_per_act` 2.3 -> 3.0) with unlimited relics, shop 2.0 and buff tiles in;
   Lone Wolf raised with it. 200 runs per build (seeds 1-100 and `SEED=5000`): mage 75 -> 47%, warrior 69 -> 39% with heroes; alone mage 15%,
   warrior 25%. `SEED` shifts the seeds, so a tuned set can be checked on runs it was not tuned on. With the evened-out
@@ -38,7 +40,8 @@
   +0.035; Reaper +0.004 and Guardian +0.000 have no number to tune (Guardian fires in 4% of fights).
 - 2026-12-22, merge skills, 400 runs per build (seeds from 0, 5000, 10000, 15000), before the change -> after evening out:
   mage 44 -> 54%, warrior 35 -> 41%. Mage is above the target; fusion skills and rule perks both add to it.
-- 2026-12-22, Mult (card order, skill cards, charms; `mult_hp_per_act` 1.4 / 3.2 / 6.5, Eternal x1.25 per act): the bot plays the order that
-  raises the Mult most (`BattleBot`), `ORDER=0` ignores it. 80 runs: warrior 48%, mage 65% clear; `ORDER=0` (48 runs) 4% / 6%; alone 14% / 33%.
-  Best Mult per fight, median: x2-3 in act 1, x6-7 in act 2, x14-16 in act 3. A person plays the order worse than the bot, so its share is
-  meant to lie above the old 40% target. `SET=hp=1.4/3.2/6.5` tries other HP factors, `MAXACT=6` plays on into Eternal.
+- 2026-12-23, Mult (card order, skill cards, charms; `mult_hp_per_act` 1.4 / 2.8 / 8, Eternal x1.25 per act; shop and 20 heroes in): the bot
+  plays the order that raises the Mult most (`BattleBot`), `ORDER=0` ignores it. 80 runs: warrior 42%, mage 67% clear. With `ORDER=0`
+  0% / 0% and alone 12% / 12% (32 runs each). Best Mult per fight, median: x2-3 in act 1, x6-7 in act 2, x16-18 in act 3.
+  A person plays the order worse than the bot, so its share may lie above the old 40% target. `SET=hp=1.4/2.8/8` tries other HP factors,
+  `MAXACT=6` plays on into Eternal.

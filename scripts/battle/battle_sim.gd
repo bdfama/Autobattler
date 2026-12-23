@@ -1054,13 +1054,16 @@ func _act(unit: BattleUnit) -> void:
 	var foe := unit.target
 	if foe == null:
 		# No heroes left: enemies hit the player directly.
-		if unit.team == Team.ENEMY and unit.attack_cooldown <= 0:
+		if unit.team == Team.ENEMY and unit.attack_cooldown <= 0 and (fusion_rules == null or not fusion_rules.any_hidden(self)):
 			unit.attack_cooldown = _attack_interval(unit)
 			_attack(unit, commander)
 		return
 	if siege or _distance(unit.cell, foe.cell) <= unit.attack_range:
 		if unit.attack_cooldown <= 0:
 			unit.attack_cooldown = _attack_interval(unit)
+			if unit.summoned:
+				fusion_rules.summon_attack(self, unit, foe)
+				return
 			if relic_rules != null:
 				if relic_rules.intercept(self, unit, foe):
 					return
@@ -1155,7 +1158,7 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_source = previous_source
 	if unit.team == Team.PLAYER and foe.is_alive():
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(self, unit, foe))
-	if foe.is_alive():
+	if foe.is_alive() and not foe.summoned:
 		gain_mana(foe, rules.mana_per_hit)
 	if unit.is_alive():
 		gain_mana(unit, rules.mana_per_attack)
@@ -1190,7 +1193,7 @@ func _count_attack(unit: BattleUnit, foe: BattleUnit, disarmed: bool) -> void:
 ## and on the player.
 func stun(target: BattleUnit, ticks: int) -> void:
 	if finished or not target.is_alive() or target.is_commander or target.stun_ticks > 0 or target.stun_immune_ticks > 0 \
-			or target.mod_of("unstoppable") > 0.0:
+			or target.mod_of("unstoppable") > 0.0 or target.flags.has("ashes"):
 		return
 	if target.is_boss:
 		ticks = int(round(ticks / 2.0))
@@ -1215,8 +1218,8 @@ func _end_stun(unit: BattleUnit) -> void:
 func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
-	if unit == null or unit.max_mana <= 0 or finished or unit.stun_ticks > 0 or unit.get_status(BattleUnit.Status.SILENCE) > 0 \
-			or _held.has(unit):
+	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 \
+			or unit.get_status(BattleUnit.Status.SILENCE) > 0 or _held.has(unit):
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)
@@ -1240,7 +1243,7 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 
 ## Straight into the bar: never casts in the middle of something else, the next bit of mana does.
 func add_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished or amount <= 0 or _held.has(unit):
+	if unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or _held.has(unit):
 		return
 	unit.mana = clampi(unit.mana + amount, 0, unit.max_mana - 1)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
@@ -1277,7 +1280,7 @@ func skill_cards() -> Array[Dictionary]:
 			ready[unit]["charge"] = 1.0
 			ready[unit]["ready"] = true
 			result.append(ready[unit])
-		elif unit.max_mana > 0 and not next_cast(unit).is_empty():
+		elif unit.max_mana > 0 and not unit.flags.has("taken") and not next_cast(unit).is_empty():
 			var card := next_cast(unit)
 			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false,
 				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0)})
@@ -1428,6 +1431,7 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
 		perk_rules.on_cast_start(unit)
 	var twin := fusion_rules != null and fusion_rules.twin_active(unit)
 	var cast_index := -1
+	var outer_split := echo.has("split")
 	var outer: Dictionary = tile_rules.begin_cast(self, unit, echo) if tile_rules != null else {}
 	if not unit.ability_effects.is_empty():
 		_emit("ability", {"unit": unit.id, "name": unit.ability_name})
@@ -1462,7 +1466,13 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
 		if echo.is_empty():
 			unit.next_skill += 1
 		cast_index = maxi(index, 0)
+		# Prism Split waits for a skill that is not a fusion skill.
+		var split := echo.is_empty() and unit.flags.has("split") and not skill.has("fusion")
+		if split:
+			unit.flags.erase("split")
 		cast_hero_skill(unit, skill)
+		if split:
+			echo = {"skill": cast_index, "perk": true, "split": true}
 	for cast in unit.skill_casts:
 		if finished:
 			break
@@ -1485,7 +1495,10 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}) -> void:
 		_repeat_by_twin(unit, cast_index)
 	if tile_rules != null:
 		tile_rules.end_cast(self, outer)
-	if perk_rules != null:
+	if echo.has("split") and not outer_split:
+		if not finished and unit.is_alive():
+			fusion_rules.split_repeat(self, unit, echo)
+	elif perk_rules != null:
 		perk_rules.after_cast(self, unit, echo, cast_index)
 	_check_end()
 
@@ -1855,7 +1868,7 @@ func _attack_interval(unit: BattleUnit) -> int:
 		ticks = int(round(ticks * (1.0 + rules.spot_mire_percent / 100.0)))
 	if perk_rules != null and perk_rules.standing(unit):
 		ticks = maxi(ticks / 2, 1)
-	return ticks
+	return ticks if fusion_rules == null else fusion_rules.hasted(unit, ticks)
 
 
 func _tick_statuses(unit: BattleUnit) -> void:
@@ -1928,7 +1941,7 @@ func _run_hp() -> int:
 func team_stats(team: Team = Team.PLAYER) -> Array[Dictionary]:
 	var side: Array[BattleUnit] = []
 	for unit in units:
-		if unit.team == team:
+		if unit.team == team and not unit.summoned:
 			side.append(unit)
 	if team == Team.PLAYER:
 		side.append(commander)
@@ -2203,6 +2216,9 @@ func _check_half_hp(target: BattleUnit) -> void:
 
 func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	_emit("died", {"unit": unit.id})
+	if unit.summoned:
+		unit.target = null
+		return
 	if unit.team == Team.ENEMY:
 		mult.count(&"kill")
 	if unit.team == Team.PLAYER and not unit.is_commander:
@@ -2243,6 +2259,8 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 	var foe_team := Team.ENEMY if source.team == Team.PLAYER else Team.PLAYER
 	var foes := living(foe_team)
 	var allies := living(source.team)
+	if fusion_rules != null and source.team == Team.ENEMY:
+		foes = fusion_rules.seen_by_enemies(self, foes)
 	# A solo player is their own ally. Decided before the area: an empty area stays empty.
 	var solo := allies.is_empty() and source.team == Team.PLAYER
 	# An aimed card only reaches its area on the side it aims at.
@@ -2292,7 +2310,8 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 	if solo and commander.is_alive() and friendly:
 		result.append(commander)
 	# Enemies with no heroes in front of them target the player.
-	if result.is_empty() and source.team == Team.ENEMY and target != Effect.Target.SELF and not friendly:
+	if result.is_empty() and source.team == Team.ENEMY and target != Effect.Target.SELF and not friendly \
+			and (fusion_rules == null or not fusion_rules.any_hidden(self)):
 		result.append(commander)
 	return result
 
@@ -2333,6 +2352,9 @@ func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> Ba
 func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_attack: bool = false,
 		options: Dictionary = {}) -> void:
 	if not target.is_alive() or target.flags.has("wake"):
+		return
+	if target.summoned:
+		fusion_rules.hurt_summon(self, source, target, maxi(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH), 0))
 		return
 	if perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target):
 		_emit("miss", {"source": source.id, "target": target.id})
@@ -2392,7 +2414,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	damage = _after_armor(damage, source, target, element, options, true_damage, wheel)
 	var total := maxi(int(round(damage)), 0)
 	if fusion_rules != null:
-		total = 0 if fusion_rules.swallows(self, source, target, total) else fusion_rules.reduced(target, total)
+		total = fusion_rules.incoming(self, source, target, total)
 	if relic_rules != null:
 		total = relic_rules.absorb(self, target, total)
 	if tile_rules != null:
@@ -2415,7 +2437,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var base_blocked := mini(blocked, unmultiplied)
 	var base_removed := mini(removed, unmultiplied - base_blocked)
 	if fusion_rules != null:
-		fusion_rules.note_taken(target, blocked + removed)
+		fusion_rules.note_taken(target, base_blocked + base_removed)
 	_cheat_death(target)
 	_record_damage(source, target, blocked + removed, damage_type(_reaction_element if _reacting else element, _magic), wheel,
 		base_blocked + base_removed)
@@ -2452,6 +2474,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		tile_rules.after_hit(self, source, target, base_removed, base_blocked, basic_attack, crit)
 	if perk_rules != null:
 		perk_rules.after_hit(self, source, target)
+	if fusion_rules != null and source.team != target.team:
+		fusion_rules.after_hit(self, source, target)
 
 
 ## Everything on the target's side of a hit, after armor or magic resist.
@@ -2669,12 +2693,17 @@ func _resist_factor(percent: int) -> float:
 func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null, multiplied: bool = true) -> void:
 	if not target.is_alive() or target.flags.has("wake"):
 		return
+	if target.summoned:
+		fusion_rules.hurt_summon(self, source, target, amount, cause)
+		return
 	if tile_rules != null and (cause == "Burn" or cause == "Poison"):
 		amount = tile_rules.incoming(self, source, target, amount)
 	elif tile_rules != null and cause != "Guard":
 		amount = tile_rules.guarded(self, target, amount)
 	if fusion_rules != null:
 		amount = fusion_rules.reduced(target, amount)
+		if cause != "Guard":
+			amount = fusion_rules.redirected(self, source, target, amount)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:
 		amount = int(round(amount * _mult_factor(source, target)))
@@ -2685,7 +2714,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 	var removed := hp_before - target.hp
 	var base_removed := mini(removed, unmultiplied)
 	if fusion_rules != null:
-		fusion_rules.note_taken(target, removed)
+		fusion_rules.note_taken(target, base_removed)
 	_cheat_death(target)
 	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
 	if relic_rules != null and (cause == "Burn" or cause == "Poison"):
@@ -2740,6 +2769,9 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 		amount = relic_rules.heal_amount(self, source, target, amount, _current_element)
 	if target.mod_of("healed") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + target.mod_of("healed") / 100.0))), 0)
+	var swarm := fusion_rules.swarm(target) if fusion_rules != null else {}
+	if not swarm.is_empty():
+		amount *= 2
 	var before := target.hp
 	target.hp = mini(target.hp + amount, target.max_hp)
 	source.stats["healing"] += target.hp - before
@@ -2747,12 +2779,16 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 		_booked(source)["healing"] += target.hp - before
 	_emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
 	var over := maxi(amount - (target.hp - before), 0)
+	if over > 0 and not swarm.is_empty():
+		fusion_rules.overheal_block(self, swarm, target, over)
+		return 0
 	return over if tile_rules == null else tile_rules.overheal(self, target, over)
 
 
 ## Whether healing this unit does anything now.
 func wants_heal(unit: BattleUnit) -> bool:
-	return unit.hp < unit.max_hp or (tile_rules != null and tile_rules.overheals(unit))
+	return unit.hp < unit.max_hp or (tile_rules != null and tile_rules.overheals(unit)) \
+		or (fusion_rules != null and not fusion_rules.swarm(unit).is_empty())
 
 
 func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
@@ -2995,6 +3031,8 @@ func _mod_change(unit: BattleUnit, stat: String, amount: float) -> int:
 
 
 func _immune(target: BattleUnit, status: BattleUnit.Status) -> bool:
+	if target.flags.has("ashes"):
+		return true
 	if tile_rules != null and tile_rules.immune(target, status):
 		return true
 	if status == BattleUnit.Status.ROOT and target.mod_of("rootproof") > 0.0:
@@ -3180,7 +3218,7 @@ func pull(targets: Array[BattleUnit]) -> void:
 func living(team: Team) -> Array[BattleUnit]:
 	var alive: Array[BattleUnit] = []
 	for unit in units:
-		if unit.team == team and unit.is_alive():
+		if unit.team == team and unit.is_alive() and not unit.summoned:
 			alive.append(unit)
 	return alive
 

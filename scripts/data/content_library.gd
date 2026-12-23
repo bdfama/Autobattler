@@ -43,6 +43,14 @@ func load_all(root: String = DATA_ROOT) -> void:
 	UnitData.attack_tempo = rules.attack_tempo
 
 
+## Every card that is in the game, so without the shelved ones. Take random or listed cards from
+## here; `cards` keeps all of them for loading by id.
+func active_cards() -> Array[CardData]:
+	var list: Array[CardData] = []
+	list.assign(cards.values().filter(func(c: CardData) -> bool: return not c.shelved))
+	return list
+
+
 ## Checks a deck against the rules. Returns "" when valid, else the problem.
 func validate_deck(deck: Array[CardData]) -> String:
 	if deck.size() != rules.deck_size:

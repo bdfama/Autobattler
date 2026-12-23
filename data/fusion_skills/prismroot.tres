@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"prismroot"
+display_name = "Rainbow Shot"
+description = "A shot that bounces along {bounces} enemies for {damage} damage each, every time with another element."
+values = {"damage_power": 1.2, "bounces": 5.0}
