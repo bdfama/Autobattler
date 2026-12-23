@@ -246,14 +246,14 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 ## Heroes that give their skill cards per fight in world 1; one more in every later world.
 @export var companion_slots: int = 3
 @export var companion_slots_max: int = 5
-## Seconds a companion's skill card charges, by UnitData.UnitClass.
+## Seconds a companion's skill card charges, by UnitData.UnitClass name in small letters.
 @export var companion_seconds: Dictionary = {
-	UnitData.UnitClass.ASSASSIN: 8.0,
-	UnitData.UnitClass.MAGE: 9.0,
-	UnitData.UnitClass.RANGER: 10.0,
-	UnitData.UnitClass.CLERIC: 11.0,
-	UnitData.UnitClass.WARRIOR: 12.0,
-	UnitData.UnitClass.SENTINEL: 13.0,
+	"assassin": 8.0,
+	"mage": 9.0,
+	"ranger": 10.0,
+	"cleric": 11.0,
+	"warrior": 12.0,
+	"sentinel": 13.0,
 }
 ## Share of the charge that is already there when the fight starts.
 @export_range(0.0, 1.0) var companion_start: float = 0.5
@@ -261,3 +261,11 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 @export var spell_uses_per_win: int = 1
 ## Chance that a hero offer is a totem instead (classes that place no heroes).
 @export var totem_offer_share: float = 0.4
+
+
+func companion_charge(unit_class: UnitData.UnitClass) -> float:
+	return float(companion_seconds.get(String(UnitData.UnitClass.keys()[unit_class]).to_lower(), 10.0))
+
+
+func companions_in(act: int) -> int:
+	return mini(companion_slots + maxi(act - 1, 0), companion_slots_max)

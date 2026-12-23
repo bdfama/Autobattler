@@ -1,0 +1,29 @@
+# The Mage's own way of playing
+
+Goal (Davy, 2026-12-22 and 23): the Mage places no heroes. Heroes in the deck give their skill cards on a timer,
+totems (dummy heroes) take the hits, and only the Mage can merge spells. A won Warrior run unlocks the Mage.
+Built on the timed charms (PR 71).
+
+## Contract between the areas (data fields are in place)
+- `PlayerClassData`: `places_heroes`, `merges_spells`, `unlocked_by`, `starting_extras`. `GameRules` group "Mage".
+- `CardData`: `for_class`, `min_act`, `is_totem()`, `fits_class(id)`, `merge_of(a, b)` (one shared resource per pair, no file),
+  `halves`, `is_merged_spell()`, `effect_element(i)`, `merge_combo()`, `has_same_element_bonus()`.
+- `UnitData`: `totem`, `totem_rule`, `totem_values` (+ `<key>_up` per level), `totem_value(key, level)`, `describe_totem(level)`.
+  A totem card is Kind.HERO with a totem unit: a copy levels it, it is placed for energy, it holds no gear.
+- `CardInstance.offstage`: a hero of a class that does not place heroes (no gear slots).
+- `BattleSim.use_companions(cards: Array[CardInstance])` before `start()`. Companions are `BattleUnit`s with `companion = true`,
+  in `sim.companions`, not in `sim.units`; their rows are in `skill_cards()` / `ready_skills()` with "companion": true and
+  "seconds" (until ready); `play_skill(unit, aim)`, `skill_aim(unit)`, `outlook_skill(unit)` and `find_unit(id)` work for them.
+- `RunState`: `heroes()` = real heroes; `totems()`; `bench()` = what can be placed and is not on the board (Mage: totems);
+  `companions()`, `companion_limit()`, `set_companion(card, on)`; `can_merge_spells(a, b)`, `merge_spells(a, b)`,
+  `spell_merge_preview(a, b)`; `SaveManager.is_class_unlocked(player_class)`.
+
+## Totems
+| id | element, rarity, cost, world | rule | text and numbers (level 1, per level) |
+|---|---|---|---|
+| stone_totem | Neutral, Common, 1, 1 | taunt | enemies attack it first; the most HP |
+| thorn_totem | Earth, Common, 1, 1 | thorns | attackers take {damage} Earth damage |
+| bomb_totem | Fire, Uncommon, 1, 1 | bomb | explodes when it falls: {damage} Fire damage within {radius} cells |
+| ember / tide / grove / storm / dawn / dusk _totem | Fire / Water / Earth / Lightning / Light / Dark, Rare, 2, 2 | attune | spells of its element hit a {area}% wider area and deal {power}% more damage |
+| echo_totem | Neutral, Epic, 2, 2 | echo | the first {count} spells of each fight are cast twice |
+| prism_totem | Light, Legendary, 2, 3 | prism | damage spells also hit with the opposite element for {power}% of the damage |
