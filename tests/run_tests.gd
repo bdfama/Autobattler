@@ -113,7 +113,7 @@ func _initialize() -> void:
 	await _test_shop_reroll_and_pack()
 	await _test_offer_popup_texts()
 	await _test_victory_interest()
-	_test_music()
+	await _test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
@@ -4458,10 +4458,36 @@ func _test_menu_songs(player: Node) -> void:
 	var after: AudioStreamPlayer = player._players[player._active]
 	check(after != win and after.stream.resource_path.contains("/menu_") and player._track == "menu", "then the menu songs return")
 	_test_win_music_at_the_end(player)
+	await _test_battle_music_resumes(player)
 	save.music_on = false
 	check(not player.play_win(), "no win music while music is off")
 	player._stop_all()
 	save.music_on = was_on
+
+
+## A battle track goes on where it stopped, until the next world or run starts.
+func _test_battle_music_resumes(player: Node) -> void:
+	var run := root.get_node("RunState")
+	var old_node: int = run.current_node
+	player._stop_all()
+	player._battle_positions.clear()
+	player._play("fight_shadow")
+	player._players[player._active].seek(30.0)
+	await create_timer(0.2).timeout
+	player.play_win()
+	check(player._battle_positions.get("fight_shadow", 0.0) >= 30.0, "the fight music remembers where it stopped")
+	player._players[1 - player._active].stop() # Faded out.
+	player._play("menu")
+	player._play("fight_shadow")
+	await create_timer(0.2).timeout
+	check(player._players[player._active].get_playback_position() >= 30.0, "the next fight of its kind goes on there")
+	player._stop_all()
+	check(not player._battle_positions.has("battle_won"), "the win music always starts at the beginning")
+	run.current_node = -1
+	player._track = ""
+	player._on_screen_changed("map")
+	check(player._battle_positions.is_empty(), "a new world or run starts the battle music from the top")
+	run.current_node = old_node
 
 
 ## The win music is not cut off by the reward screen of the final boss, and ends a run that beat it.
@@ -4530,6 +4556,13 @@ func _test_music() -> void:
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true
+	var dark := CardData.Element.SHADOW
+	for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE]:
+		check(music.track_for("battle", "2", type, false, false, dark) == "fight_shadow", "dark fights have their own track")
+	check(music.track_for("battle", "1", MapNode.Type.BOSS, false, false, dark) == "boss_1", "a dark boss keeps its boss track")
+	check(music.track_for("battle", "1", MapNode.Type.FIGHT, false, false, CardData.Element.WATER) == "fight_1", "other elements follow the world")
+	for track: String in music.ELEMENT_TRACKS.values():
+		tracks[track] = true
 	check(music.track_for("reward", "3", MapNode.Type.BOSS, false, true) == "battle_won", "conquering every world plays the win music")
 	check(music.track_for("result", "eternal", -1, true) == "battle_won" and music.track_for("result", "1") == "defeat", "the end of the run")
 	tracks.erase("menu")
@@ -4549,7 +4582,7 @@ func _test_music() -> void:
 	check(save.music_on != was_on, "the toggle changes the setting")
 	player.set_enabled(was_on)
 	check(save.music_on == was_on, "and back")
-	_test_menu_songs(player)
+	await _test_menu_songs(player)
 	_test_final_boss()
 
 	var was_volume: float = save.music_volume

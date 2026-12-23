@@ -7,6 +7,8 @@ signal volume_changed(value: float)
 
 const MUSIC_DIR := "res://audio/music/"
 const MENU_TRACK := "menu"
+## Fights and elites whose enemies are mostly of this element have their own track in every world.
+const ELEMENT_TRACKS := {CardData.Element.SHADOW: "fight_shadow"}
 ## The files behind MENU_TRACK, in playing order.
 const MENU_SONGS: Array[String] = ["menu_1", "menu_2"]
 ## Level of a track at DEFAULT_VOLUME.
@@ -33,6 +35,8 @@ var _loaded: Array[String] = ["", ""]
 ## Song of MENU_SONGS that is on, and where it stopped, so it resumes after a fight.
 var _menu_song: int = 0
 var _menu_position: float = 0.0
+## Battle track -> where it stopped. Fights are short, so the next one of its kind in the same world goes on there.
+var _battle_positions: Dictionary = {}
 var _tween: Tween
 
 
@@ -42,11 +46,13 @@ static func world_key(act: int, eternal: bool) -> String:
 
 
 ## `node_type` is a MapNode.Type (-1 = no node); `final_boss` is the last boss of the last world.
-## `victory` (every world conquered in this run) only matters on the result screen.
+## `element` is what most enemies of the fight have. `victory` (every world conquered in this run) only matters on the result screen.
 static func track_for(screen: String, world: String, node_type: int = -1, victory: bool = false,
-		final_boss: bool = false) -> String:
+		final_boss: bool = false, element: CardData.Element = CardData.Element.NEUTRAL) -> String:
 	match screen:
 		"battle":
+			if node_type != MapNode.Type.BOSS and ELEMENT_TRACKS.has(element):
+				return ELEMENT_TRACKS[element]
 			match node_type:
 				MapNode.Type.ELITE:
 					return "elite_" + world
@@ -117,10 +123,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _on_screen_changed(screen: String) -> void:
 	var node := RunState.current_node
 	var node_type: int = RunState.map[node].type if node >= 0 and node < RunState.map.size() else -1
+	var encounter: EncounterData = RunState.map[node].encounter if node_type >= 0 else null
+	if screen == "map" and node < 0:
+		_battle_positions.clear() # A new run or world.
 	var eternal := RunState.rules != null and RunState.is_eternal() # No rules before the first run.
 	var track := track_for(screen, world_key(RunState.act, eternal), node_type,
 		RunState.last_victory,
-		RunState.rules != null and RunState.is_final_boss())
+		RunState.rules != null and RunState.is_final_boss(),
+		encounter.main_element() if encounter != null else CardData.Element.NEUTRAL)
 	if track == _track:
 		return
 	_track = track
@@ -165,7 +175,7 @@ func _start(index: int, track: String) -> void:
 	stream.loop = not menu and track != WIN_TRACK # These end, so the next song can follow.
 	player.stream = stream
 	player.volume_linear = 0.0
-	player.play(_menu_position if menu else 0.0)
+	player.play(_menu_position if menu else float(_battle_positions.get(track, 0.0)))
 
 
 ## For the victory screen, which is part of the battle screen. False when the music can't be heard.
@@ -195,8 +205,13 @@ func _on_finished(index: int) -> void:
 
 
 func _remember(index: int) -> void:
-	if _loaded[index] == MENU_TRACK and _players[index].playing:
+	if not _players[index].playing:
+		return
+	var track := _loaded[index]
+	if track == MENU_TRACK:
 		_menu_position = _players[index].get_playback_position()
+	elif track not in [WIN_TRACK, "defeat"]:
+		_battle_positions[track] = _players[index].get_playback_position()
 
 
 func _stop_all() -> void:
