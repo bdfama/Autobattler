@@ -1155,21 +1155,47 @@ func _cast_pair(pair: SkillComboData, kind: StringName, level: int = 0) -> void:
 	_no_marks = previous[7]
 
 
-## Living units an aimed card would reach with its area at `aim`.
+## Living units an aimed card would hit with its area at `aim`: not everyone inside when it only
+## picks some of them (a random pick shows all it can choose from).
 func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	if not card.data.is_aimed():
 		return result
 	var enemies := card.data.aims_at_enemies()
 	var side := living(Team.ENEMY if enemies else Team.PLAYER)
-	result = _in_area(side, aim, spell_radius(card), card.data.aim_shape)
+	var inside := _in_area(side, aim, spell_radius(card), card.data.aim_shape)
+	for effect in card.data.effects:
+		if effect == null or effect.targets_enemies() != enemies:
+			continue
+		for unit in _aim_picks(effect, inside, aim):
+			if not result.has(unit):
+				result.append(unit)
 	# A player without fighters is their own ally, wherever they aim.
 	if not enemies and not _has_fighters() and commander.is_alive():
 		result.append(commander)
 	return result
 
 
-## Where to aim when nobody does (a cell; lines also try half cells): most units in the area, then most missing HP (heals)
+## The units `inside` the area that `effect` picks, like get_targets() does.
+func _aim_picks(effect: Effect, inside: Array[BattleUnit], aim: Vector2) -> Array[BattleUnit]:
+	match effect.target:
+		Effect.Target.ENEMY, Effect.Target.ALLY:
+			var rest := inside.duplicate()
+			var result: Array[BattleUnit] = []
+			while result.size() < effect.target_count and not rest.is_empty():
+				var next := _closest_to(rest, aim)
+				result.append(next)
+				rest.erase(next)
+			return result
+		Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.WEAKEST_ENEMY, \
+				Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY:
+			return _pick(inside, effect.target, effect.target_count)
+		Effect.Target.SELF:
+			return []
+	return inside
+
+
+## Where to aim when nobody does (a cell; lines and circles smaller than a cell also try half cells): most units in the area, then most missing HP (heals)
 ## or closest to your side, then the best centered. Does not use the rng.
 func best_aim(card: CardInstance) -> Vector2:
 	var enemies := card.data.aims_at_enemies()
@@ -1180,9 +1206,11 @@ func best_aim(card: CardInstance) -> Vector2:
 	var best := Vector2(BOARD_WIDTH / 2, 2 if enemies else PLAYER_FIRST_ROW + 2)
 	var best_score: Array = []
 	var radius := spell_radius(card)
-	# A line can sit between two cells to cover both.
-	var step_x := 0.5 if card.data.aim_shape == CardData.AimShape.COLUMN else 1.0
-	var step_y := 0.5 if card.data.aim_shape == CardData.AimShape.ROW else 1.0
+	# A line or a small circle that hits everyone inside can sit between cells to cover more.
+	var small := card.data.aim_shape == CardData.AimShape.CIRCLE and radius < 1.0 \
+		and card.data.effects.any(func(e: Effect) -> bool: return e != null and e.target == Effect.Target.ALL_ENEMIES)
+	var step_x := 0.5 if small or card.data.aim_shape == CardData.AimShape.COLUMN else 1.0
+	var step_y := 0.5 if small or card.data.aim_shape == CardData.AimShape.ROW else 1.0
 	for row in int((BOARD_HEIGHT - 1) / step_y) + 1:
 		for column in int((BOARD_WIDTH - 1) / step_x) + 1:
 			var spot := Vector2(column * step_x, row * step_y)
@@ -3062,9 +3090,13 @@ func _pick(candidates: Array[BattleUnit], kind: Effect.Target, count: int) -> Ar
 
 
 func _closest_to_aim(candidates: Array[BattleUnit]) -> BattleUnit:
+	return _closest_to(candidates, _aim)
+
+
+func _closest_to(candidates: Array[BattleUnit], spot: Vector2) -> BattleUnit:
 	var best := candidates[0]
 	for unit in candidates:
-		if Vector2(unit.cell).distance_squared_to(_aim) < Vector2(best.cell).distance_squared_to(_aim):
+		if Vector2(unit.cell).distance_squared_to(spot) < Vector2(best.cell).distance_squared_to(spot):
 			best = unit
 	return best
 
