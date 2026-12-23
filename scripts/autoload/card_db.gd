@@ -2,7 +2,7 @@ extends Node
 ## Knows every card, unit, encounter and relic in res://data, plus the GameRules.
 ## Drop a new .tres file in the right folder and it shows up in the game.
 
-## Encounter ids of the final bosses, in the order they rotate between runs.
+## Encounter ids of the bosses, one per world of a run. As the final boss they follow each other in the order they rotate between runs.
 const FINAL_BOSSES: Array[StringName] = [&"worldeater", &"hollow_queen", &"first_champion", &"moth_empress"]
 
 var library := ContentLibrary.new()
@@ -131,7 +131,7 @@ func all_charms() -> Array[CharmData]:
 func encounters_for(kind: EncounterData.Kind, floor_number: int, act: int = 1) -> Array[EncounterData]:
 	var list: Array[EncounterData] = []
 	for e: EncounterData in library.encounters.values():
-		if e.kind == kind and not e.final_boss and e.min_floor <= floor_number and e.min_act <= act:
+		if e.kind == kind and e.min_floor <= floor_number and e.min_act <= act:
 			list.append(e)
 	list.sort_custom(func(a: EncounterData, b: EncounterData) -> bool: return String(a.id) < String(b.id))
 	return list

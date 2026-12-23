@@ -4,7 +4,7 @@ rm -f /tmp/o_*; one warrior 0 0 & one mage 0 0 & one warrior 1 1 & one mage 1 1 
 for f in /tmp/o_*; do python3 - $f <<'P'
 import sys,re
 t=open(sys.argv[1]).read(); r=eval(re.search(r'reached (\[.*\])',t)[1]); n=len(r)
-print(sys.argv[1][7:-4],'act1 %d%% act2 %d%% all %d%%'%tuple(100*sum(x>k for x in r)/n for k in(10,21,33)),'median',r[n//2],'|',' '.join(re.sub(r'(a\d k\d) n=(\d+) win (\d+)% median (\d+)s p90 \d+s cards ([\d.]+)',r'\1:\3%,\4s,\5c',l) for l in sorted(t.splitlines()) if re.match(r'a\d k[02]',l)), ''.join(re.findall(r'^love.*',t,re.M)), 'ERR' if 'SCRIPT' in t else '')
+print(sys.argv[1][7:-4],'act1 %d%% act2 %d%% all %d%%'%tuple(100*sum(x>k for x in r)/n for k in(10,20,30)),'median',r[n//2],'|',' '.join(re.sub(r'(a\d k\d) n=(\d+) win (\d+)% median (\d+)s p90 \d+s cards ([\d.]+)',r'\1:\3%,\4s,\5c',l) for l in sorted(t.splitlines()) if re.match(r'a\d k[02]',l)), ''.join(re.findall(r'^love.*',t,re.M)), 'ERR' if 'SCRIPT' in t else '')
 print('  ',*re.findall(r'^shop .*',t,re.M))
 P
 done

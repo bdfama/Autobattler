@@ -126,6 +126,7 @@ func _initialize() -> void:
 	preload("res://tests/card_look_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
 	preload("res://tests/final_boss_tests.gd").new(self).run()
+	preload("res://tests/boss_rule_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
 	preload("res://tests/content_json_tests.gd").new(self).run()
 	preload("res://tests/charm_sequence_tests.gd").new(self).run()
@@ -479,7 +480,7 @@ func _test_spell_refill() -> void:
 
 
 func _test_acts_and_seasons() -> void:
-	check(lib.rules.bosses_per_act == [1, 2, 3], "acts have 1, 2 and 3 bosses")
+	check(lib.rules.bosses_per_act == [1, 1, 1], "every world has one boss")
 	var bosses := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.BOSS)
 	check(bosses.filter(func(e: EncounterData) -> bool: return e.min_act <= 3).size() >= 3, "enough bosses for act 3")
 	var heroes := [_hero("ember_knight", Vector2i(3, 5))]
@@ -1819,7 +1820,7 @@ func _test_hit_count_passives() -> void:
 	check(foe.cell == cell and foe.attack_cooldown == 0 and foe.stun_ticks == 0, "a stunned unit does nothing, then recovers")
 	sim.stun(foe, 15)
 	check(foe.stun_ticks == 0, "no stun right after a stun")
-	var boss := _sim([], "shade_knight").units[0]
+	var boss := _sim([], "worldeater").units[0]
 	check(boss.is_boss, "the boss is marked")
 	sim.stun(boss, 20)
 	check(boss.stun_ticks == 10, "bosses take half stun")
@@ -4686,11 +4687,36 @@ func _test_battle_music_resumes(player: Node) -> void:
 	check(player._players[player._active].get_playback_position() >= 30.0, "the next fight of its kind goes on there")
 	player._stop_all()
 	check(not player._battle_positions.has("battle_won"), "the win music always starts at the beginning")
+	await _test_music_restarts_near_the_end(player)
 	run.current_node = -1
 	player._track = ""
 	player._on_screen_changed("map")
 	check(player._battle_positions.is_empty(), "a new world or run starts the battle music from the top")
 	run.current_node = old_node
+
+
+## A song that stops in its last 20 seconds starts over the next time; the menu goes on with its next song.
+func _test_music_restarts_near_the_end(player: Node) -> void:
+	check(player.resume_position(79.0, 100.0) == 79.0 and player.resume_position(80.0, 100.0) == 0.0, "the last 20 seconds")
+	for track: String in ["fight_lightning", "fight_shadow", "fight_1", "elite_2", "boss_1", "final_boss"]:
+		player._play(track)
+		var on: AudioStreamPlayer = player._players[player._active]
+		on.seek(on.stream.get_length() - 15.0)
+		await create_timer(0.1).timeout
+		player.play_win()
+		check(player._battle_positions.get(track, -1.0) == 0.0, "%s starts over after its last 20 seconds" % track)
+		player._stop_all()
+	player._menu_song = 0
+	player._menu_position = 0.0
+	player._play("menu")
+	var menu: AudioStreamPlayer = player._players[player._active]
+	menu.seek(menu.stream.get_length() - 15.0)
+	await create_timer(0.1).timeout
+	player._play("fight_1")
+	check(player._menu_song == 1 and player._menu_position == 0.0, "the menu goes on with its next song")
+	menu.finished.emit() # It also ends while fading out.
+	check(player._menu_song == 1, "no song is skipped")
+	player._stop_all()
 
 
 ## The win music is not cut off by the reward screen of the final boss, and ends a run that beat it.
@@ -4762,6 +4788,7 @@ func _test_music() -> void:
 	var dark := CardData.Element.DARK
 	for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE]:
 		check(music.track_for("battle", "2", type, false, false, dark) == "fight_shadow", "dark fights have their own track")
+		check(music.track_for("battle", "3", type, false, false, CardData.Element.LIGHTNING) == "fight_lightning", "so do Lightning fights")
 	check(music.track_for("battle", "1", MapNode.Type.BOSS, false, false, dark) == "boss_1", "a dark boss keeps its boss track")
 	check(music.track_for("battle", "1", MapNode.Type.FIGHT, false, false, CardData.Element.WATER) == "fight_1", "other elements follow the world")
 	for track: String in music.ELEMENT_TRACKS.values():
@@ -5641,15 +5668,40 @@ func _layout_sim(layout: BoardLayout, heroes: Array, encounter_id: String, seed_
 		null, {}, layout)
 
 
+## Every world has Lightning fights, on its own island and with its own music.
+func _test_lightning_encounters() -> void:
+	var kinds := {}
+	for e: EncounterData in lib.encounters.values():
+		if e.main_element() != CardData.Element.LIGHTNING:
+			continue
+		kinds[[e.kind, e.min_act]] = true
+		for slot in e.enemies:
+			var dir := "res://art/units/%s/" % slot.unit.id
+			for file: String in ["south", "south-west", "walk", "attack", "cast"]:
+				check(ResourceLoader.exists(dir + file + ".png"), "%s has %s art" % [slot.unit.id, file])
+		var sim := _layout_sim(BoardLayout.for_fight(e.min_act, 1, e.main_element()), [_hero("ember_knight", Vector2i(3, 5))],
+			String(e.id), 1, e.min_act)
+		sim.run_to_end()
+		check(sim.finished, "%s ends" % e.id)
+	for wanted: Array in [[EncounterData.Kind.NORMAL, 1], [EncounterData.Kind.NORMAL, 2], [EncounterData.Kind.NORMAL, 3],
+			[EncounterData.Kind.ELITE, 1], [EncounterData.Kind.ELITE, 2]]:
+		check(kinds.has(wanted), "a Lightning fight of kind %d from world %d" % wanted)
+
+
 func _test_board_layouts() -> void:
 	for names: Array in BoardLayout.WORLDS:
 		for layout_id: StringName in names:
 			check(BoardLayout.LAYOUTS.has(layout_id), "world layout %s exists" % layout_id)
 	check(BoardLayout.for_fight(4, 2).id == &"verdant_steps", "the Eternal cycles through the layouts")
+	var lightning := CardData.Element.LIGHTNING
+	check(BoardLayout.for_fight(1, 2, lightning).id == &"storm" and BoardLayout.for_fight(3, 1, lightning).id == &"storm_3"
+		and BoardLayout.for_fight(5, 1, lightning).id == &"storm_2", "Lightning fights are on the storm island in every world")
+	check(BoardLayout.for_fight(1, 1, CardData.Element.FIRE).id == &"verdant", "other elements follow the world")
+	_test_lightning_encounters()
 	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		var layout := BoardLayout.of(layout_id)
-		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2}[String(layout.island).get_slice("_", 0)],
+		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2, "storm": 0}[String(layout.island).get_slice("_", 0)] + {&"storm_2": 1, &"storm_3": 2}.get(layout_id, 0),
 			"%s: number of debuff spots" % layout_id)
 		for cell: Vector2i in layout.spots:
 			check(cell.y < BattleSim.PLAYER_FIRST_ROW, "%s: only debuffs, on the enemy half" % layout_id)

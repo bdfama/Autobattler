@@ -6,7 +6,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 
 ## Rules
 - Board 7 x 10: rows 0-4 enemies, rows 5-9 player (5-6 front, 7 middle, 8-9 back). Heroes in their preferred zone get `rules.zone_bonus`.
-- Battlefields (`BoardLayout`, last `BattleSim.new` argument, null = full board): `gone` cells don't exist (walking is breadth-first only then; ranged attacks cross gaps; units placed there move to `nearest_free`). Put units on cells only through `layout.has_cell`. `for_fight(act, floor)` picks one.
+- Battlefields (`BoardLayout`, last `BattleSim.new` argument, null = full board): `gone` cells don't exist (walking is breadth-first only then; ranged attacks cross gaps; units placed there move to `nearest_free`). Put units on cells only through `layout.has_cell`. `for_fight(act, floor, element)` picks one; `ELEMENT_LAYOUTS` gives fights of an element their own island in every world (Lightning: `storm`, `storm_2`, `storm_3`).
 - Floor spots (`BoardLayout.Spot`, debuffs only, numbers `rules.spot_*_percent`) lie in `LAYOUTS` on the enemy half (world 1: none, 2: one, 3: two), work while standing on them on both teams, never on You; event `spot` {unit, spot, on}.
 - Buff tiles (`layout.tiles`, `BuffTileData`, `BuffTileRules`, `sim.tile_rules` null without one) work the whole fight for the hero that starts on them; event `tile` {unit, tile}. One `cast_all` = one skill. Mods keyed `tile*` can't be stripped.
 - Energy: `energy_per_round` at the start, +1 every `energy_regen_seconds`, max `max_energy`.
@@ -76,6 +76,11 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Hits on your side pass `incoming` (in `deal_damage`) and `loss` (in `lose_hp`): immunity, redirect, shared shield, catch. No rng. Raincaller and Nullwing use `flags["wake"]`.
 - Events: `bond_catch`, `bond`, `bond_hit`, `bond_end`, plus `zone` / `zone_end` (ids `bond_zone_*`) for Wildspark's fire; source kind `bond`.
 - Skills of the second batch are static functions in `BondMore` (bond_more.gd), state stays in `BondRules`: `entranced` (Two Minds, no acting or mana), `crits`, High Tide's `record` (only with that bond at Love). Fox Fire strikes a tick after the hit. Last Waltz hides with `flags["wake"]` (half as long with a boss).
+
+## Boss rules
+- `BossRules` (`sim.boss_rules`, null without `EncounterData.rule`): one rule per boss, in the form of the act. No rng. Hooks: `on_tick` (bite, strike), `on_card` (from `_count_card`, before the card's effects), `on_cast`, `damage_factor` (his damage; also scales the flat damage of his skill), `incoming` (damage to the boss). `status(sim)` is for the screen, event `boss_rule` {id, step, unit}.
+- The Mult side is in `TeamMult`: `chain_limit`, `break_keeps`, `broke`, `order_gain()` (Mult of the card order only, not of charms) and `eat()`.
+- Such a boss takes no harm from floor spots (`spot_of`); its company has at most the level of the world.
 
 ## Relic rules (Nature + Mech set)
 - `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`

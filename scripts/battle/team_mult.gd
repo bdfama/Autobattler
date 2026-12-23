@@ -17,6 +17,8 @@ const OPPOSITES: Array[Array] = [
 const BREAK := &"break"
 ## Id of the `mult` event after a Detonate.
 const DETONATE := &"detonate"
+## Id of the `mult` event and row of Mult a boss took.
+const EATEN := &"devour"
 
 ## Highest value of this fight.
 var best: float = 1.0
@@ -32,6 +34,13 @@ var combo: int = 0
 var windows: Array[Dictionary] = []
 ## Guards against a wrong element {kind, index, id, amount}, at most one per seat.
 var guards: Array[Dictionary] = []
+
+## A boss rule (BossRules): Chain cards past this many in one combo add nothing; 0 = no limit.
+var chain_limit: int = 0
+## A boss rule: the share of the won Mult that a break leaves at least.
+var break_keeps: float = 0.0
+## Whether the last card counted broke the combo.
+var broke: bool = false
 
 var _value: float = 1.0
 var _same: float
@@ -77,6 +86,22 @@ func add(amount: float, id: StringName, index: int = -1) -> void:
 func multiply(factor: float, id: StringName, index: int = -1) -> void:
 	_record(id, &"times", factor)
 	_set_value(_value * factor, id, index)
+
+
+## Mult the order of the cards gave in this combo and that is still there; not what charms gave.
+func order_gain() -> float:
+	var sum := 0.0
+	for row in _rows:
+		if row["id"] == &"cards" or row["id"] == EATEN:
+			sum += row["amount"]
+	return clampf(sum, 0.0, _value - 1.0)
+
+
+## A boss takes `amount` of order_gain(); the combo itself goes on. Its row in the breakdown is EATEN.
+func eat(amount: float) -> void:
+	if amount > 0.0:
+		_record(EATEN, &"add", -amount)
+		_set_value(maxf(_value - amount, 1.0), EATEN, -1)
 
 
 ## The chain continues from `element`; the Mult and the streak stay.
@@ -162,6 +187,7 @@ func link_of(element: int, type: int = CardData.ComboType.CHAIN) -> Dictionary:
 ## end_detonate() once its damage is done.
 func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -> void:
 	var plan := _plan(element, cost, type)
+	broke = plan["broken"] and plan["saver"].is_empty()
 	if type != CardData.ComboType.CHAIN:
 		_detonating = detonate_factor() if type == CardData.ComboType.DETONATE else 0.0
 		_use(plan["used"])
@@ -223,7 +249,7 @@ func _plan(element: int, cost: int, type: int) -> Dictionary:
 		plan["saver"] = _saver()
 		if plan["saver"].is_empty():
 			plan["base"] = snappedf(1.0 + (_value - 1.0) * _kept_share(), 0.0001)
-	elif type == CardData.ComboType.CHAIN:
+	elif type == CardData.ComboType.CHAIN and (chain_limit <= 0 or streak < chain_limit):
 		var gain := _order_gain(element)
 		for window in windows:
 			var same: bool = window["kind"] == &"same" and element == last_element
@@ -261,7 +287,7 @@ func _kept_share() -> float:
 	for guard in guards:
 		if guard["kind"] == &"soften":
 			lost *= 1.0 - guard["amount"]
-	return 1.0 - lost
+	return maxf(1.0 - lost, break_keeps)
 
 
 ## The guard that stops a break; empty when none does or there is nothing to lose.
@@ -282,6 +308,8 @@ func _break(left: float) -> void:
 			if guard["kind"] == &"soften":
 				_record(guard["id"], &"add", left - 1.0)
 				break
+		if _rows.is_empty():
+			_record(&"dizzying_dust", &"add", left - 1.0)
 	_set_value(left, BREAK, -1)
 
 

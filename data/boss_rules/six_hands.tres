@@ -6,7 +6,7 @@
 script = ExtResource("1_rule")
 id = &"six_hands"
 display_name = "Six Hands"
-texts = Array[String](["She has {hands} closed hands. Each blocks {block}% of all damage. An element you play for the first time opens a hand. So does a Detonate.", "She has {hands} closed hands. Each blocks {block}% of all damage. An element you play for the first time opens a hand. So does a Detonate.", "She has {hands} closed hands. Each blocks {block}% of all damage. An element you play for the first time opens a hand. So does a Detonate. Her skill closes the hand you opened first, and its element counts as new again."])
+texts = Array[String](["{hands} closed hands each block {block}% damage. A new element or a Detonate opens one.", "{hands} closed hands each block {block}% damage. A new element or a Detonate opens one.", "{hands} closed hands each block {block}% damage. A new element or a Detonate opens one. Her skill closes the oldest, and its element is new again."])
 values = {
 "hands": [
 3,
@@ -24,5 +24,5 @@ values = {
 1
 ]
 }
-hp_factors = Array[float]([0.6, 0.8, 1.0])
-attack_factors = Array[float]([0.25, 0.35, 1.0])
+hp_factors = Array[float]([0.32, 0.36, 0.38])
+attack_factors = Array[float]([0.25, 0.32, 0.65])

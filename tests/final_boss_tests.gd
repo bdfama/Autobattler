@@ -33,7 +33,8 @@ func run() -> void:
 	_test_menu_boss()
 	_test_run_saves()
 	_test_meta_save()
-	_test_only_at_the_end()
+	_test_one_boss_per_world()
+	_test_older_map()
 
 	saver.clear()
 	saver.file_path = real_path
@@ -158,7 +159,7 @@ func _test_run_saves() -> void:
 		"the boss survives a resume")
 	# An old save: no boss id, an older boss on the last node.
 	state.final_boss_id = &""
-	state.map[_final_node()].encounter = db.encounters_for(EncounterData.Kind.BOSS, 999, 999)[0]
+	state.map[_final_node()].encounter = db.library.encounters[&"void_lich"]
 	saver.checkpoint("map")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(saver.file_path))
 	data["state"].erase("final_boss_id")
@@ -185,19 +186,40 @@ func _test_meta_save() -> void:
 	t.check(save.next_boss() == db.FINAL_BOSSES[0], "a save without rotation starts at the first boss")
 
 
-func _test_only_at_the_end() -> void:
-	var offered: Array = db.encounters_for(EncounterData.Kind.BOSS, 999, 999)
-	t.check(offered.all(func(e: EncounterData) -> bool: return not e.final_boss), "never offered to other boss nodes")
-	var wrong := 0
-	var right := 0
-	for p_seed in range(1, 11):
+func _test_one_boss_per_world() -> void:
+	_reset_rotation()
+	var firsts := {}
+	for p_seed in range(1, 13):
 		state.start_run(db.all_classes()[0], p_seed)
-		for act in 6:
-			for node: MapNode in state.map:
-				if node.encounter != null and node.encounter.final_boss:
-					if act == 2 and node.index == _final_node():
-						right += 1
-					else:
-						wrong += 1
+		var met: Array[EncounterData] = []
+		for act in 3:
+			var nodes: Array = state.map.filter(func(n: MapNode) -> bool: return n.type == MapNode.Type.BOSS)
+			t.check(nodes.size() == 1 and state.boss_encounter() == nodes[0].encounter, "world %d has one boss" % (act + 1))
+			met.append(state.boss_encounter())
 			state.start_next_act()
-	t.check(wrong == 0 and right == 10, "final bosses only end the last act, Eternal included")
+		firsts[met[0]] = true
+		t.check(met.all(func(e: EncounterData) -> bool: return e.final_boss and met.count(e) == 1), "three different bosses in a run")
+		t.check(met[2].id == state.final_boss_id, "the final boss comes last")
+		var eternal: Array = state.map.filter(func(n: MapNode) -> bool: return n.type == MapNode.Type.BOSS) \
+			.map(func(n: MapNode) -> EncounterData: return n.encounter)
+		t.check(eternal.size() == state.rules.eternal_bosses
+			and eternal.all(func(e: EncounterData) -> bool: return e.final_boss and eternal.count(e) == 1), "different bosses in an Eternal act")
+	t.check(firsts.size() >= 2, "world 1 does not always have the same boss")
+
+
+## A run saved when world 3 had three bosses: longer map, a former boss on a boss node.
+func _test_older_map() -> void:
+	_new_run()
+	_to_last_act()
+	var last: MapNode = state.map[_final_node()]
+	var extra := MapNode.new()
+	extra.index = state.map.size()
+	extra.type = MapNode.Type.BOSS
+	extra.floor_index = last.floor_index + 1
+	extra.encounter = db.library.encounters[&"void_lich"]
+	state.map.append(extra)
+	state.boss_ids.clear()
+	saver.checkpoint("map")
+	t.check(saver.resume() == "map" and state.boss_ids.size() == 2 and state.act_floors() == extra.floor_index + 1,
+		"an older run keeps its longer map")
+	t.check(state.map[extra.index].encounter.id == state.final_boss_id, "and still ends with its final boss")

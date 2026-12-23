@@ -58,6 +58,10 @@ func _ready() -> void:
 	if not _options.is_empty():
 		_select((_options.size() - 1) / 2, false)
 	_add_charms()
+	var boss := BossRulePanel.create(RunState.boss_encounter(), RunState.act, 622.0)
+	if boss != null:
+		boss.position = Vector2(14, 46)
+		add_child(boss)
 	_base_children = get_child_count()
 	RunState.changed.connect(_update_team)
 	CharmPicker.open_offer(self)

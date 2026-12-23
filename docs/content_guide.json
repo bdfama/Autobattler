@@ -1,7 +1,7 @@
 {
   "the_game": {
     "pitch": "Fusebound is a roguelite deckbuilder autobattler. You pick a class and a deck, place heroes on a board opposite enemies you can see, and the fight plays itself while you play spells and the skill cards of your heroes. The order of your cards decides how hard your side hits.",
-    "goal_of_a_run": "Clear 3 worlds with 1, 2 and 3 bosses at the end. After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
+    "goal_of_a_run": "Clear 3 worlds with one boss at the end of each. After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
     "words": {
       "You / the Player": "The Warrior or the Mage. Stands beside the battlefield, has HP, can hold skills.",
       "Hero": "A unit that you place on the board.",
@@ -13,7 +13,7 @@
   },
   "a_run": {
     "start": "Your deck has {deck_size} cards, with at most {max_spell_copies} copies of a spell or player card and 1 of any other card. You start with all its combat cards, but only {starting_heroes} random heroes (one Nature and one Mech if the deck has both) and {starting_gear} skill card. The rest of the deck comes back as rewards. You also choose 1 of 3 Common charms.",
-    "map": "Each world is a branching map with 5 lanes and {map_floors} floors, the last one a boss; worlds 2 and 3 have extra boss floors. The first floor is a fight and the floor before the first boss is a campfire. Fight nodes show the main element of the enemies.",
+    "map": "Each world is a branching map with 5 lanes and {map_floors} floors, the last one a boss. The first floor is a fight and the floor before the first boss is a campfire. Fight nodes show the main element of the enemies.",
     "node_types": {
       "Fight": "Normal enemies.",
       "Elite": "Stronger. Its toughest enemy curses you when its curse bar is full, unless you kill it first.",

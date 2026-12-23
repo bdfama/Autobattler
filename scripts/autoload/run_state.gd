@@ -41,6 +41,8 @@ var charm_offer: Array[CharmData] = []
 var bosses_beaten: int = 0
 ## Encounter id of this run's final boss (&"" without content).
 var final_boss_id: StringName = &""
+## Encounter ids of the bosses of the worlds before the last one, in order.
+var boss_ids: Array[StringName] = []
 ## Heroes and skills of the previous fight ("" = no fight yet), see _fingerprint().
 var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
@@ -145,6 +147,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	cleared_all_acts = false
 	pending_next_act = false
 	final_boss_id = SaveManager.next_boss()
+	boss_ids.clear()
+	_draw_bosses()
 	_update_you_slots()
 	_generate_map()
 	_offer_start_charms()
@@ -220,8 +224,11 @@ func bosses_this_act() -> int:
 	return rules.bosses_per_act[act - 1] if act <= rules.bosses_per_act.size() else rules.eternal_bosses
 
 
-## Floors in this act: the normal floors plus one floor per extra boss.
+## Floors in this act: the normal floors plus one floor per extra boss. The map decides, because
+## one from an older save can be longer.
 func act_floors() -> int:
+	if not map.is_empty():
+		return map.back().floor_index + 1
 	return rules.map_floors + bosses_this_act() - 1
 
 
@@ -371,12 +378,15 @@ func _generate_map() -> void:
 		if node.is_battle():
 			node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
 	# After the normal picks, so the rng sequence stays the same.
-	_place_final_boss()
+	_place_boss()
 
 
-func _place_final_boss() -> void:
-	var encounter := CardDB.final_boss_encounter(final_boss_id)
-	if encounter == null or act != rules.bosses_per_act.size():
+## The last floor of a world before Eternal holds the run's boss of that world.
+func _place_boss() -> void:
+	if act > boss_ids.size() + 1:
+		return
+	var encounter := CardDB.final_boss_encounter(boss_ids[act - 1] if act <= boss_ids.size() else final_boss_id)
+	if encounter == null:
 		return
 	for node in map:
 		if node.type == MapNode.Type.BOSS and node.floor_index == act_floors() - 1:
@@ -388,14 +398,39 @@ func set_final_boss(id: StringName) -> bool:
 	if CardDB.final_boss_encounter(id) == null:
 		return false
 	final_boss_id = id
-	_place_final_boss()
+	_draw_bosses()
+	_place_boss()
 	return true
 
 
-## Picks a boss if the run has none that exists.
+## Picks bosses if the run lacks one that exists.
 func ensure_final_boss() -> void:
 	if not set_final_boss(final_boss_id):
 		set_final_boss(SaveManager.next_boss())
+
+
+## The bosses of the worlds before the last: all different, and never the final boss. Drawn
+## from the run's seed, apart from `rng`.
+func _draw_bosses() -> void:
+	var wanted := rules.bosses_per_act.size() - 1
+	var pool := CardDB.final_bosses().filter(func(id: StringName) -> bool: return id != final_boss_id)
+	if boss_ids.size() == wanted and boss_ids.all(func(id: StringName) -> bool: return id in pool):
+		return
+	boss_ids.clear()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value
+	while boss_ids.size() < wanted and not pool.is_empty():
+		boss_ids.append(pool.pop_at(dice.randi_range(0, pool.size() - 1)))
+
+
+## The boss at the end of this world, known from its start; in Eternal the next one ahead.
+## Null without content.
+func boss_encounter() -> EncounterData:
+	for node in map:
+		if node.type == MapNode.Type.BOSS and node.floor_index >= floor_number() - 1 \
+				and not (node.index == current_node and pending_next_act):
+			return node.encounter
+	return null
 
 
 ## True for a run of the real game: headless runs don't touch the boss rotation.
@@ -606,11 +641,8 @@ func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
 		kind = EncounterData.Kind.BOSS
 	var options := CardDB.encounters_for(kind, floor_no, act)
 	if kind == EncounterData.Kind.BOSS:
-		# Newest bosses first; never the same boss twice in one act.
+		# Never the same boss twice in one act.
 		var fresh := options.filter(func(e: EncounterData) -> bool: return not _used_bosses.has(e))
-		var newest := fresh.filter(func(e: EncounterData) -> bool: return e.min_act == mini(act, _max_boss_act()))
-		if not newest.is_empty():
-			fresh = newest
 		if not fresh.is_empty():
 			options.assign(fresh)
 	if options.is_empty():
@@ -619,13 +651,6 @@ func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
 	if kind == EncounterData.Kind.BOSS:
 		_used_bosses.append(picked)
 	return picked
-
-
-func _max_boss_act() -> int:
-	var best := 1
-	for e in CardDB.encounters_for(EncounterData.Kind.BOSS, 999, 999):
-		best = maxi(best, e.min_act)
-	return best
 
 
 func available_nodes() -> Array[int]:
@@ -1013,7 +1038,9 @@ func place_hero(card: CardInstance, cell: Vector2i) -> bool:
 
 ## The battlefield of the current fight.
 func board_layout() -> BoardLayout:
-	var layout := BoardLayout.for_fight(act, floor_number())
+	var encounter := current_encounter()
+	var layout := BoardLayout.for_fight(act, floor_number(),
+		encounter.main_element() if encounter != null else CardData.Element.NEUTRAL)
 	layout.add_tiles(buff_tiles)
 	return layout
 

@@ -15,7 +15,7 @@ const FORM_NAMES: Array[String] = ["Weakened", "Awakened", "Ultimate"]
 @export var texts: Array[String] = []
 ## Key -> one number per form.
 @export var values: Dictionary = {}
-## Per form, on top of the boss's own stats (which are those of the ultimate form).
+## Per form, on top of the own stats of the boss.
 @export var hp_factors: Array[float] = [1.0, 1.0, 1.0]
 ## Basic attacks and the damage of its ability.
 @export var attack_factors: Array[float] = [1.0, 1.0, 1.0]
