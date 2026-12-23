@@ -392,10 +392,10 @@ static func should_have_numbers(row: Dictionary, library: ContentLibrary) -> boo
 	var id: StringName = row["id"]
 	match row["kind"]:
 		&"spell":
-			var spell: CardData = library.cards.get(id)
+			var spell: CardData = library.card_or_player_skill(id)
 			return spell != null and intends_numbers(spell.effects)
 		&"skill":
-			var skill: CardData = library.cards.get(id)
+			var skill: CardData = library.card_or_player_skill(id)
 			if skill != null:
 				return intends_numbers(skill.effects) or intends_numbers(skill.item_on_hit_effects) or skill.nth_attack_damage > 0
 			var combo: SkillComboData = library.combos.get(id)
@@ -1032,15 +1032,16 @@ func _source_icon(data: Dictionary, library: ContentLibrary) -> Control:
 		&"perk":
 			picture = _picture(UiKit.icon_texture("level"), 22)
 		&"spell", &"skill":
-			var piece: CardData = library.cards.get(id)
+			var piece: CardData = library.card_or_player_skill(id)
 			if piece != null:
 				var art := PieceIcon.picture_texture(piece)
 				picture = _picture(art, 36) if art != null else _element_icon(piece.element, 22)
 			elif library.combos.has(id):
 				picture = _combo_icon(library.combos[id])
 		&"reaction":
-			if library.combos.has(id):
-				picture = _combo_icon(library.combos[id])
+			var pair: SkillComboData = library.combos.get(id, library.bridges.get(id))
+			if pair != null:
+				picture = _combo_icon(pair)
 		&"tile":
 			var tile: BuffTileData = library.buff_tiles.get(id)
 			if tile != null:

@@ -9,14 +9,20 @@ const EPSILON := 0.0001
 const DETONATE_FROM := 2.5
 
 
-## Plays the skill cards worth playing now; call it after every step.
+## Plays the skill cards and your own skills worth playing now; call it after every step.
 static func play_skills(sim: BattleSim) -> void:
 	while true:
 		var next := _raising(sim)
 		if next == null:
 			next = _expiring(sim)
 		if next == null or not sim.play_skill(next):
-			return
+			break
+	for row in sim.player_skill_cards():
+		if not row["ready"] or sim.finished:
+			continue
+		var outlook := sim.outlook(row["card"])
+		if worth(sim, row["combo_type"], outlook) > (EPSILON if row["combo_type"] != CardData.ComboType.BRIDGE else -EPSILON):
+			sim.play_player_skill(row["index"])
 
 
 ## The affordable card that is worth the most (ties: first); null when none is.

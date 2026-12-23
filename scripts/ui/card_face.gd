@@ -118,6 +118,11 @@ func set_strip(text_top: String, text_bottom: String, color: Color) -> void:
 
 
 ## A glow around the frame; strength 0 to 1, 0 = none.
+func show_strip(on: bool) -> void:
+	if _strip != null:
+		_strip.visible = on
+
+
 func set_glow(color: Color, strength: float) -> void:
 	_glow_color = color
 	_glow_strength = clampf(strength, 0.0, 1.0)

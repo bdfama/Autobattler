@@ -269,6 +269,8 @@ func _build_ui() -> void:
 	_board.add_floor(_range)
 	_aim = SpellAim.new().setup(_board, _you_bar, _hand_view, _tokens)
 	_aim.can_play = func(card: CardInstance) -> bool:
+		if sim != null and sim.player_skills.has(card):
+			return phase == Phase.FIGHT and not _fx_hold and sim.player_skill_cards()[sim.player_skills.find(card)]["ready"]
 		return hand.has(card) and _is_playable_now(card) and card.get_cost() <= energy and not _fx_hold
 	_aim.covered = _ui_covers
 	_aim.cast_requested.connect(cast)
@@ -723,7 +725,7 @@ func auto_place(card: CardInstance) -> bool:
 func _refresh_hand() -> void:
 	_show_cards()
 	_update_energy_label()
-	if _aim.card != null and not hand.has(_aim.card):
+	if _aim.card != null and not hand.has(_aim.card) and not (sim != null and sim.player_skills.has(_aim.card)):
 		_aim.cancel()
 	_update_hint()
 
@@ -745,9 +747,6 @@ func _show_cards() -> void:
 	var own: Array[Dictionary] = []
 	if fighting:
 		for row in sim.skill_cards():
-			if row.has("player_skill"):
-				own.append(row)
-				continue
 			charging.append(row)
 			if not row["ready"]:
 				continue
@@ -757,6 +756,13 @@ func _show_cards() -> void:
 				"urgency": row["time_left"] + (0.0 if row["playable"] else 10.0)}
 			_add_outlook(item, sim.outlook_skill(unit, _aimed_at() if _aim.skill == unit else BattleSim.NO_AIM))
 			items.append(item)
+		for row in sim.player_skill_cards():
+			var skill: CardInstance = row["card"]
+			row["type"] = int(row["combo_type"])
+			row["aiming"] = _aim.card == skill
+			if row["ready"]:
+				_add_outlook(row, sim.outlook(skill, _aimed_at() if _aim.card == skill else BattleSim.NO_AIM))
+			own.append(row)
 	_sort.refresh(items)
 	if fighting:
 		_rail.refresh(sim, charging, _sort.minimized)
@@ -832,6 +838,32 @@ func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
 	return _aim.skill == unit
 
 
+## Your own skill: an aimed one waits for a click on the field (a second press picks the best aim),
+## the others work at once.
+func play_player_skill(index: int) -> bool:
+	if phase != Phase.FIGHT or _fx_hold or index >= sim.player_skills.size() or not sim.player_skill_cards()[index]["ready"]:
+		return false
+	var card := sim.player_skills[index]
+	if not card.data.is_aimed() or _aim.card == card:
+		return cast_player_skill(index)
+	_aim.start(card, false)
+	return _aim.card == card
+
+
+func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+	_aim.cancel()
+	if phase != Phase.FIGHT or _fx_hold or index >= sim.player_skills.size():
+		return false
+	var data := sim.player_skills[index].data
+	var breaks := sim.mult.breaks(data.element, data.combo_type)
+	if not sim.play_player_skill(index, aim):
+		return false
+	_mult_view.push_trail(data.element, data.combo_type, breaks)
+	Sfx.play("card")
+	_apply_events(sim.take_events())
+	return true
+
+
 func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	_aim.cancel()
 	if phase != Phase.FIGHT or _fx_hold:
@@ -841,17 +873,6 @@ func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	if not sim.play_skill(unit, aim):
 		return false
 	_mult_view.push_trail(next["element"], next["combo_type"], breaks)
-	Sfx.play("card")
-	_apply_events(sim.take_events())
-	return true
-
-
-## Q and W. The skills themselves come with the sim (rows with "player_skill").
-func play_player_skill(index: int) -> bool:
-	if phase != Phase.FIGHT or _fx_hold or sim == null or not sim.has_method(&"play_player_skill"):
-		return false
-	if not sim.call(&"play_player_skill", index, BattleSim.NO_AIM):
-		return false
 	Sfx.play("card")
 	_apply_events(sim.take_events())
 	return true
@@ -1035,6 +1056,8 @@ func _on_you_clicked() -> void:
 ## Pays for a card and plays it. `focus` gets the effects meant for yourself (null = You),
 ## `aim` is where an aimed card lands (NO_AIM = the sim picks the best spot).
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+	if sim != null and sim.player_skills.has(card):
+		return cast_player_skill(sim.player_skills.find(card), aim)
 	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _fx_hold:
 		return false
 	energy -= card.get_cost()
@@ -1106,6 +1129,7 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
+	sim.use_player_skills(RunState.player_class.skills)
 	_marks.sim = sim
 	_charm_bar.set_fight(sim.mult)
 	_board.clear_tokens()

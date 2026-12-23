@@ -167,18 +167,27 @@ func set_count(p_count: int) -> void:
 		(_ghosts.get_child(i) as Control).position = GHOST_STEP * (_ghosts.get_child_count() - i)
 
 
+## The plate and the text color of a badge, also for the player skills on the field.
+static func badge_style(kind: String) -> StyleBoxFlat:
+	var colors := {"gain": GAIN_COLOR, "keep": BRIDGE_COLOR, "break": BREAK_COLOR, "detonate": DETONATE_COLOR}
+	return _plate(colors[kind])
+
+
+static func badge_ink(kind: String) -> Color:
+	return Color.WHITE if kind in ["break", "detonate"] else Color("1b1408")
+
+
 func set_badge(kind: String, text: String) -> void:
 	badge_kind = kind
 	badge_text = text
 	_badge.visible = kind != ""
 	if kind == "":
 		return
-	var colors := {"gain": GAIN_COLOR, "keep": BRIDGE_COLOR, "break": BREAK_COLOR, "detonate": DETONATE_COLOR}
-	_badge.add_theme_stylebox_override("panel", _plate(colors[kind]))
+	_badge.add_theme_stylebox_override("panel", badge_style(kind))
 	_badge_icon.visible = kind == "keep"
 	_badge_label.visible = text != ""
 	_badge_label.text = text
-	_badge_label.add_theme_color_override("font_color", Color.WHITE if kind in ["break", "detonate"] else Color("1b1408"))
+	_badge_label.add_theme_color_override("font_color", badge_ink(kind))
 	_badge.reset_size()
 	_badge.position = Vector2(roundf((SIZE.x - _badge.get_combined_minimum_size().x) / 2.0), -30)
 

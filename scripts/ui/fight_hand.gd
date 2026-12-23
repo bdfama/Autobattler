@@ -26,6 +26,8 @@ const FILTERED_TOP := 644.0
 const SUNK := 46.0
 const HOVER_SCALE := 1.05
 const SPACING := 127.0
+## The part of a card that must show for the strip on its art to be readable.
+const STRIP_ROOM := 84.0
 const GROUP_GAP := 12.0
 const FLY_SECONDS := 0.45
 
@@ -259,6 +261,8 @@ func _layout() -> void:
 			view.scale = Vector2.ONE * HOVER_SCALE
 			at = Vector2(clampf(x - 3.0, 330.0, 1280.0 - width * HOVER_SCALE - 4.0), HOVER_TOP)
 		view.set_state(off, chosen, up)
+		# In a crowded hand only the badge fits; the skill it sets off shows once the card is raised.
+		view.face.show_strip(step >= STRIP_ROOM or i == count - 1 or up or chosen)
 		view.target = at.round()
 		if not view.has_meta(&"flying"):
 			view.position = view.target

@@ -248,13 +248,13 @@ func _test_player_skills_and_jump() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("nullwing"))})
 	var sim: BattleSim = _screen.sim
 	var tiles = _screen._player_tiles
-	t.check(tiles.get_child_count() == 0, "no player skills, no tiles")
-	var rows: Array[Dictionary] = [{"unit": sim.commander, "id": &"x", "name": "Test", "element": CardData.Element.FIRE,
-		"combo_type": CardData.ComboType.CHAIN, "charge": 0.25, "ready": false, "player_skill": 1}]
-	tiles.refresh(rows)
+	sim._player_charge.assign([sim._charge_ticks(0), sim._charge_ticks(1) / 4])
+	_screen._after_events()
+	var ready = tiles.find_child("PlayerSkill_0", false, false)
 	var tile = tiles.find_child("PlayerSkill_1", false, false)
-	t.check(tile != null and tile.get_node("Key").text == "W" and tile.get_node("Uncharged").size.y == 69.0,
-			"a player skill fills bottom up beside the figure")
+	t.check(tile != null and tile.get_node("Key").text == "W" and absf(tile.get_node("Uncharged").size.y - 69.0) <= 2.0
+			and not tile.get_node("Badge").visible, "a player skill fills bottom up beside the figure")
+	t.check(tiles.is_ready(0) and ready.get_node("Badge").visible, "a ready one says what it does to the Mult")
 	var hero: BattleUnit = sim.units[0]
 	var prey: String = hero.flags.get("prey", "")
 	t.check(prey != "" and _screen._marks.prey_ids() == [prey], "the prey of the Assassin is marked")

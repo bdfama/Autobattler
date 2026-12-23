@@ -21,6 +21,14 @@ static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Di
 	return info
 
 
+## One of your own skills (data/player_skills).
+static func of_player(card: CardInstance) -> Dictionary:
+	var info := make(card.data.display_name, card.data.build_description(card.level), card.data.element, 0)
+	info["seconds"] = card.data.charge_seconds
+	info["combo_type"] = card.data.combo_type
+	return info
+
+
 ## The fusion skill of a merged hero (cast before the others), {} when there is none.
 static func of_fusion(card: CardInstance) -> Dictionary:
 	if card.part == null or card.data.unit == null:
@@ -89,6 +97,8 @@ static func show_for(control: Control, info: Dictionary) -> void:
 
 
 static func _kind_line(info: Dictionary) -> String:
+	if info.has("seconds"):
+		return "Charges in %ds" % roundi(info["seconds"])
 	return "%d mana" % info["mana"] if info["mana"] > 0 else "Passive"
 
 

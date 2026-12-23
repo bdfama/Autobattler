@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/oceanic_sovereign.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/gain_energy_effect.gd" id="gain_energy_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("block_effect")
+amount = 8
+per_level = 6
+target = 3
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("gain_energy_effect")
+amount = 1
+
+[resource]
+script = ExtResource("c")
+id = &"arcane_barrier"
+display_name = "Arcane Barrier"
+kind = 3
+element = 1
+combo_type = 1
+rarity = 2
+cost = 0
+art = ExtResource("a")
+flavor_text = "Spare energy, turned into a wall."
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+max_uses = 0
+charge_seconds = 14.0
+in_reward_pool = false

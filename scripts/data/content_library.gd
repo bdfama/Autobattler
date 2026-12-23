@@ -17,6 +17,7 @@ var bridges: Dictionary = {} ## StringName -> SkillComboData, what a Bridge betw
 var blessings: Dictionary = {} ## StringName -> RelicData (temporary buffs bought at wells)
 var hero_classes: Dictionary = {} ## StringName -> HeroClassData
 var buff_tiles: Dictionary = {} ## StringName -> BuffTileData
+var player_skills: Dictionary = {} ## StringName -> CardData, the skills of the classes
 var charms: Dictionary = {} ## StringName -> CharmData
 var rules: GameRules
 
@@ -35,6 +36,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	hero_classes = _load_folder(root.path_join("hero_classes"))
 	buff_tiles = _load_folder(root.path_join("buff_tiles"))
 	charms = _load_folder(root.path_join("charms"))
+	player_skills = _load_folder(root.path_join("player_skills"))
 	for unit: UnitData in units.values():
 		if unit.hero_class != null:
 			unit.use_class()
@@ -52,6 +54,10 @@ func active_cards() -> Array[CardData]:
 	var list: Array[CardData] = []
 	list.assign(cards.values().filter(func(c: CardData) -> bool: return not c.shelved))
 	return list
+
+
+func card_or_player_skill(id: StringName) -> CardData:
+	return cards.get(id, player_skills.get(id))
 
 
 ## Checks a deck against the rules. Returns "" when valid, else the problem.

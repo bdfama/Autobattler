@@ -105,6 +105,9 @@ var _events: Array[Dictionary] = []
 ## The player's gear holder; null = no You rules (no Lone Wolf, no own attacks).
 var _you: CardInstance = null
 var _you_fights: bool = false
+## Your own skills, and how many ticks each has charged (full = ready).
+var player_skills: Array[CardInstance] = []
+var _player_charge: Array[int] = []
 var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
@@ -421,6 +424,15 @@ func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 			facts["merged"] += 1
 	facts["elements"] = elements.size()
 	mult.setup(charms, facts)
+
+
+## Gives You your own skills; call before start(). They start empty and grow with the world.
+func use_player_skills(cards: Array[CardData]) -> void:
+	player_skills.clear()
+	_player_charge.clear()
+	for data in cards:
+		player_skills.append(CardInstance.new(data, clampi(_act_number, 1, rules.max_level)))
+		_player_charge.append(0)
 
 
 ## Extra enemy HP of an act that answers the Mult.
@@ -749,6 +761,11 @@ func step() -> Array[Dictionary]:
 			_tick_spot(unit)
 	if not _held.is_empty():
 		_tick_cards()
+	for i in player_skills.size():
+		if _player_charge[i] < _charge_ticks(i):
+			_player_charge[i] += 1
+			if _player_charge[i] == _charge_ticks(i):
+				_emit("player_skill_ready", {"index": i})
 	for unit in units:
 		if unit.is_alive() and not finished:
 			_act(unit)
@@ -776,7 +793,7 @@ func run_to_end() -> String:
 ## True when only waiting is left: no living heroes, You have no gear that fights
 ## and no card in `hand` can be cast, now or once enough energy has come in.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
-	if finished or _you_fights or not living(Team.PLAYER).is_empty():
+	if finished or _you_fights or not player_skills.is_empty() or not living(Team.PLAYER).is_empty():
 		return false
 	for card in hand:
 		if card.data.is_castable() and card.get_cost() <= rules.max_energy:
@@ -1566,6 +1583,34 @@ func skill_cards() -> Array[Dictionary]:
 				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0)})
 			result.append(card)
 	return result
+
+
+## Your own skills in their order: {"index", "card", "name", "element", "combo_type", "charge" 0..1,
+## "ready", "seconds" until it is}.
+func player_skill_cards() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if finished:
+		return result
+	for i in player_skills.size():
+		var data := player_skills[i].data
+		var left := _charge_ticks(i) - _player_charge[i]
+		result.append({"index": i, "card": player_skills[i], "name": data.display_name, "element": int(data.element),
+			"combo_type": data.combo_type, "charge": 1.0 - float(left) / _charge_ticks(i), "ready": left <= 0,
+			"seconds": float(left) / TICKS_PER_SECOND})
+	return result
+
+
+## Plays your own skill `index` like a card that costs nothing; it starts to charge again.
+## outlook(player_skills[index], aim) says what it does to the combo.
+func play_player_skill(index: int, aim: Vector2 = NO_AIM) -> bool:
+	if finished or index < 0 or index >= player_skills.size() or _player_charge[index] < _charge_ticks(index):
+		return false
+	_player_charge[index] = 0
+	return play_spell(player_skills[index], null, aim)
+
+
+func _charge_ticks(index: int) -> int:
+	return maxi(int(round(player_skills[index].data.charge_seconds * TICKS_PER_SECOND)), 1)
 
 
 ## Plays the skill card of `unit`: the order and the Mult first, then the skill. `aim` is for

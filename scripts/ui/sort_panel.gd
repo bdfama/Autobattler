@@ -57,7 +57,8 @@ func _init() -> void:
 		_types[type] = chip
 	var sorts := _row(column)
 	var label := UiKit.small_label("Sort", 14, UiKit.MUTED)
-	label.custom_minimum_size.x = 30
+	label.custom_minimum_size.x = 36
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sorts.add_child(label)
 	for key: String in FightHand.SORTS:
 		var chip := _chip(sorts, 26, func() -> void:

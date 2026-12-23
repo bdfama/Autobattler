@@ -19,6 +19,8 @@
 [ext_resource type="Resource" path="res://data/cards/players/spiked_armor.tres" id="17_v338d"]
 [ext_resource type="Resource" path="res://data/cards/players/barrier.tres" id="18_t6m4f"]
 [ext_resource type="Texture2D" path="res://art/units/player_warrior/east.png" id="20_figure"]
+[ext_resource type="Resource" path="res://data/player_skills/commanders_strike.tres" id="ps_commanders_strike"]
+[ext_resource type="Resource" path="res://data/player_skills/rally.tres" id="ps_rally"]
 
 [sub_resource type="Resource" id="Resource_0ciy3"]
 script = ExtResource("2_a5s2i")
@@ -44,3 +46,4 @@ card_look = &"gold"
 max_hp = 70
 starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("6_8ov8c"), ExtResource("7_fwuxe"), ExtResource("8_48voe"), ExtResource("9_8i4hq"), ExtResource("10_erjtx"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("13_3718b"), ExtResource("14_eprxc"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("17_v338d"), ExtResource("17_v338d"), ExtResource("17_v338d"), ExtResource("18_t6m4f"), ExtResource("18_t6m4f")])
 passive = SubResource("Resource_6q5rc")
+skills = Array[ExtResource("5_2ir2t")]([ExtResource("ps_commanders_strike"), ExtResource("ps_rally")])
