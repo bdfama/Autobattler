@@ -137,6 +137,8 @@ func _initialize() -> void:
 	preload("res://tests/charm_tests.gd").new(self).run()
 	await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	preload("res://tests/boss_sprite_tests.gd").new(self).run()
+	await preload("res://tests/run_end_tests.gd").new(self).run()
+	preload("res://tests/run_log_tests.gd").new(self).run()
 	await _test_mult_view()
 	await _test_skill_aiming()
 	await _test_charm_ui()

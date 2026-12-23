@@ -41,6 +41,8 @@ var chain_limit: int = 0
 var break_keeps: float = 0.0
 ## Whether the last card counted broke the combo.
 var broke: bool = false
+## Combos broken this fight (not the ones a guard saved, nor Detonates).
+var broken_combos: int = 0
 
 var _value: float = 1.0
 var _same: float
@@ -301,6 +303,7 @@ func _saver() -> Dictionary:
 
 ## The combo breaks and `left` of the value stays.
 func _break(left: float) -> void:
+	broken_combos += 1
 	combo += 1
 	_rows.clear()
 	if left > 1.0:

@@ -107,6 +107,9 @@ var winner: String = ""
 var rng := RandomNumberGenerator.new()
 ## Spells played, with their tick, so a fight can be replayed exactly.
 var command_log: Array[Dictionary] = []
+## For the run log (RunLog): the hardest hit of your side on an enemy, and the cards and skills played.
+var biggest_hit: int = 0
+var cards_played: int = 0
 
 var _events: Array[Dictionary] = []
 ## The player's gear holder; null = no You rules (no Lone Wolf, no own attacks).
@@ -971,6 +974,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 		aim = best_aim(card)
 	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level,
 		"focus": focus.id if focus != null else "", "aim": aim})
+	cards_played += 1
 	_spell_focus = focus if focus != null and focus.is_alive() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
@@ -1751,6 +1755,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
 		return false
 	var card := next_cast(unit)
 	command_log.append({"tick": tick, "skill": unit.id, "aim": aim})
+	cards_played += 1
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
 	_count_card(card["element"], 0, card["combo_type"])
@@ -2608,7 +2613,11 @@ func _tick_spot(unit: BattleUnit) -> void:
 	if not unit.is_alive() or finished or unit.flags.has("wake"):
 		return
 	if spot_of(unit) == BoardLayout.Spot.EMBER:
+		var previous_source := _source
+		if unit.team == Team.ENEMY:
+			_source = FightSources.source(&"other", &"ember", "Ember floor", commander)
 		lose_hp(unit, maxi(int(round(unit.max_hp * rules.spot_ember_percent / 100.0)), 1), "Ember")
+		_source = previous_source
 
 
 func _attack_interval(unit: BattleUnit) -> int:
@@ -3227,6 +3236,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit,
 		"effect": signi(int(signf(wheel - 1.0)))})
+	if source.team == Team.PLAYER and target.team == Team.ENEMY:
+		biggest_hit = maxi(biggest_hit, hp_loss)
 	var thorns := target.get_status(BattleUnit.Status.THORNS)
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
