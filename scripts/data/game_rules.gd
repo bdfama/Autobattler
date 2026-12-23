@@ -144,6 +144,8 @@ extends Resource
 ## Eternal: every further act multiplies the last entry by this.
 @export var mult_hp_eternal: float = 1.25
 @export var charm_seats: int = 5
+## Gold for skipping a choice of charms while all seats are full.
+@export var charm_skip_gold: int = 30
 
 @export_group("You")
 ## Gear slots of the player in act 1; one more per act, up to the maximum.

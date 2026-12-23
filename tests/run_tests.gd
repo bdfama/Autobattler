@@ -111,6 +111,7 @@ func _initialize() -> void:
 	await _test_map_screen()
 	await _test_team_screen()
 	await _test_player_selection()
+	await _test_reward_offers()
 	await _test_place_screens()
 	await _test_shop_reroll_and_pack()
 	await _test_offer_popup_texts()
@@ -883,6 +884,48 @@ func _test_map_screen() -> void:
 
 
 ## The Team screen on the map: four tabs that show everything you own and keep gear movable.
+## Rewards are the shop's tiles: a click shows one up close, Take gives it.
+func _test_reward_offers() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].is_battle():
+			run.current_node = id
+			break
+	run.pending_relic_choice = true
+	run.tile_offer.clear()
+	run.charm_offer.clear()
+	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	var relics := screen.find_children("Relic_*", "Control", true, false).filter(func(n: Node) -> bool: return n.find_child("Tile", true, false) != null)
+	var rewards := screen.find_children("Reward_*", "Control", true, false)
+	check(relics.size() == 3 and rewards.size() == lib.rules.reward_options, "relics and rewards are shown: %d, %d" % [relics.size(), rewards.size()])
+	_check_on_screen(screen, "reward screen")
+	var gold: int = run.gold
+	var owned: int = run.relics.size()
+	_press(relics[0], "Tile")
+	var popup: Node = screen.find_child("OfferPopup", false, false)
+	check(popup != null and popup.find_child("Buy", true, false) == null and run.relics.size() == owned, "a click only shows the relic")
+	_press(popup, "Close")
+	await process_frame
+	check(run.relics.size() == owned and screen.find_child("OfferPopup", false, false) == null, "closing takes nothing")
+	_press(relics[0], "Tile")
+	_press(screen.find_child("OfferPopup", false, false), "Take")
+	await process_frame
+	check(run.relics.size() == owned + 1 and not run.pending_relic_choice, "Take gives the relic")
+	var picked: CardData = screen._cards[0]
+	var before: int = run.level_after_acquire(picked)
+	_press(screen.find_child("Reward_%s" % picked.id, true, false), "Tile")
+	_press(screen.find_child("OfferPopup", false, false), "Take")
+	await process_frame
+	check(screen._card_done and run.gold == gold and (run.level_after_acquire(picked) > before or not run.can_acquire(picked)),
+		"Take gives the reward for free")
+	run.pending_level_ups.clear()
+	screen.free()
+
+
 func _test_player_selection() -> void:
 	var saves := root.get_node("/root/SaveManager")
 	var last: String = saves.last_class
@@ -2993,8 +3036,11 @@ func _test_run_charms() -> void:
 	check(run.charms[seats - 1] == order[0] and run.charms[0] == order[1], "move a charm")
 	run.charm_offer.assign([all[seats + 1]])
 	check(not run.take_charm_offer(0) and run.charm_offer.size() == 1, "a full bar keeps the offer")
-	run.skip_charm_offer()
-	check(run.charm_offer.is_empty(), "skip the offer")
+	var purse: int = run.gold
+	check(run.skip_charm_offer() == lib.rules.charm_skip_gold and run.gold == purse + lib.rules.charm_skip_gold
+			and run.charm_offer.is_empty(), "skipping with full seats pays gold")
+	run.charms.pop_back()
+	check(run.skip_charm_offer() == 0 and run.gold == purse + lib.rules.charm_skip_gold, "with a free seat it pays nothing")
 
 	run.charms.assign([db.library.charms[&"coin"], db.library.charms[&"vanguard"]])
 	run.gold = 100
@@ -3488,12 +3534,12 @@ func _test_tile_choice() -> void:
 	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
 	root.add_child(screen)
 	await process_frame
-	var buttons := screen.find_children("Tile_*", "Button", true, false)
-	check(buttons.size() == 3, "three tiles to choose from")
-	(screen.find_child("Tile_super_toxin", true, false) as Button).pressed.emit()
+	check(screen.find_children("BuffTile_*", "Control", true, false).size() == 3, "three tiles to choose from")
+	_check_on_screen(screen, "buff tile choice")
+	check(_take_offer(screen, "BuffTile_super_toxin"), "a buff tile has a close-up with Take")
 	await process_frame
-	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "pressing a tile takes it")
-	check(screen.find_children("Tile_*", "Button", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
+	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "Take gives the tile")
+	check(screen.find_children("BuffTile_*", "Control", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
 		func(l: Label) -> bool: return l.text == "Choose a relic"), "the relic step follows")
 	screen.free()
 
@@ -4434,15 +4480,13 @@ func _test_shop_reroll_and_pack() -> void:
 		await process_frame
 		var picker: Control = shop.get_node_or_null("PackPicker")
 		check(picker != null and run.gold == lib.rules.pack_price \
-				and picker.find_children("PackCard_*", "PanelContainer", true, false).size() == lib.rules.pack_options,
+				and picker.find_children("PackCard_*", "Control", true, false).size() == lib.rules.pack_options,
 				"one %s pack is opened and paid once" % kind)
 		var sold_pack := shop.find_child("Pack", true, false)
 		check(_offer_tile(shop, "Pack") == null and sold_pack.find_child("Sold", true, false) != null, "the pack is sold")
 		_check_on_screen(shop, "%s pack" % kind)
 		if kind == &"heroes":
-			var view := picker.find_child("Card", true, false)
-			view.pressed.emit()
-			view.pressed.emit()
+			check(_take_offer(picker, "PackCard_0"), "a pack card has a close-up with Take")
 			check(run.deck.size() + run.board.size() >= deck and str(shop.get("_message")) != "", "taking a card from the pack")
 		else:
 			check(_press(picker, "Skip") and run.deck.size() == deck, "skipping a pack gains nothing")
@@ -4499,6 +4543,14 @@ func _open_offer(shop: Node, place: String) -> Control:
 	var popups := shop.find_children("*", "Control", false, false).filter(func(n: Node) -> bool:
 		return n.name.contains("OfferPopup") and not n.is_queued_for_deletion())
 	return popups.back() if not popups.is_empty() else null
+
+
+## Opens the close-up of an `OfferTile.slot` and presses Take.
+func _take_offer(host: Node, place: String) -> bool:
+	if not _press(host.find_child(place, true, false), "Tile"):
+		return false
+	var popup := host.get_node_or_null("OfferPopup")
+	return popup != null and _press(popup, "Take")
 
 
 func _buy_offer(shop: Node, place: String) -> bool:
@@ -5108,9 +5160,12 @@ func _test_charm_ui() -> void:
 	root.add_child(map)
 	await process_frame
 	var picker: Control = map.get_node_or_null("CharmPicker")
-	check(offered == 3 and picker != null and picker.find_children("Take_*", "Button", true, false).size() == 3,
+	check(offered == 3 and picker != null and picker.find_children("Choice_*", "Control", true, false).size() == 3,
 			"a new run offers 3 charms on the map")
-	check(_press(picker, "Take_0") and run.charms.size() == 1 and run.charm_offer.is_empty(), "taking one seats it")
+	check(_press(picker, "ViewDeck") and picker.get_node("TeamScreen").tab == 1, "your deck opens over the charm choice")
+	_check_on_screen(picker, "deck over the charm choice")
+	picker.get_node("TeamScreen").free()
+	check(run.charm_offer.size() == 3 and _take_offer(picker, "Choice_0") and run.charms.size() == 1 and run.charm_offer.is_empty(), "taking one seats it")
 	await process_frame
 	check(map.get_node_or_null("CharmPicker") == null, "the picker closes")
 	run.add_charm(lib.charms[&"alloy"])
@@ -5133,14 +5188,20 @@ func _test_charm_ui() -> void:
 	var host := Control.new()
 	root.add_child(host)
 	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	check(_press(picker, "Take_1") and run.charm_offer.size() == 3 and picker.find_child("Replace_0", true, false) != null,
+	check(_take_offer(picker, "Choice_1") and run.charm_offer.size() == 3 and picker.find_child("Replace_0", true, false) != null,
 			"with full seats it asks which to replace")
-	check(_press(picker, "Replace_2") and run.charms[2] == spare[1] and run.charms.size() == seats, "and replaces that one")
+	check(_press(picker.find_child("Replace_2", true, false), "Tile") and run.charms[2] == spare[1] and run.charms.size() == seats, "and replaces that one")
 	await process_frame
 	run.charm_offer = run.random_charms(3)
 	var before: Array = run.charms.duplicate()
 	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	check(_press(picker, "Skip") and run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
+	var skip_text := picker.find_child("Skip", true, false).find_child("Value", true, false) as Label
+	check(skip_text != null and skip_text.text == "+%d" % lib.rules.charm_skip_gold, "the Skip button names the gold")
+	var purse: int = run.gold
+	_press(picker, "Skip")
+	_press(picker, "Skip")
+	check(run.gold == purse + lib.rules.charm_skip_gold, "it pays once")
+	check(run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
 	host.free()
 
 	run.charms.clear()
@@ -5153,7 +5214,7 @@ func _test_charm_ui() -> void:
 	shop._build()
 	check(_press(_open_offer(shop, "Pack"), "Buy"), "the charm pack is for sale")
 	picker = shop.get_node_or_null("CharmPicker")
-	check(picker != null and run.gold == 999 - lib.rules.pack_price and _press(picker, "Take_0") and run.charms.size() == 1,
+	check(picker != null and run.gold == 999 - lib.rules.pack_price and _take_offer(picker, "Choice_0") and run.charms.size() == 1,
 			"a charm pack gives one of three")
 	await process_frame
 	shop.free()
