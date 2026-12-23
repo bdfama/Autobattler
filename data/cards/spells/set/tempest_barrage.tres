@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("damage_effect")
-amount = 15
-per_level = 5
+amount = 120
+per_level = 80
 target = 1
 hits = 5
 
@@ -16,7 +16,7 @@ hits = 5
 script = ExtResource("c")
 id = &"tempest_barrage"
 display_name = "Tempest Barrage"
-element = 1
+element = 6
 rarity = 4
 cost = 2
 art = ExtResource("a")

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ck1h2hmkwohx5"
-path="res://.godot/imported/skill_icon_shadow.png-8c0ad753a915a805b04fff2fb37c9460.ctex"
+uid="uid://cbbuxvdw4pvm5"
+path="res://.godot/imported/element_earth.png-fe70498b308357f0ba71105cc506decb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/cards/skill_icon_shadow.png"
-dest_files=["res://.godot/imported/skill_icon_shadow.png-8c0ad753a915a805b04fff2fb37c9460.ctex"]
+source_file="res://art/map/element_earth.png"
+dest_files=["res://.godot/imported/element_earth.png-fe70498b308357f0ba71105cc506decb.ctex"]
 
 [params]
 

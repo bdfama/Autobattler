@@ -16,8 +16,8 @@ multiplier = 1.5
 [sub_resource type="Resource" id="Effect_2"]
 script = ExtResource("3_healx")
 target = 5
-amount = 4
-per_level = 3
+amount = 40
+per_level = 30
 
 [sub_resource type="Resource" id="Relic_3"]
 script = ExtResource("5_trigg")

@@ -16,6 +16,7 @@ script = ExtResource("c")
 id = &"heat_sync"
 display_name = "Heat Sync"
 element = 3
+combo_type = 1
 rarity = 0
 cost = 1
 art = ExtResource("a")

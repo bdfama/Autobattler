@@ -150,9 +150,10 @@ func steam_burst(at: Vector2) -> void:
 
 # ---------------------------------------------------------------- skills and combos
 
-const NATURE_GLOW := Color(0.8, 0.52, 0.25)
+const EARTH_GLOW := Color(0.8, 0.52, 0.25)
 const LIGHT_GLOW := Color(1.0, 0.85, 0.4)
-const SHADOW_GLOW := Color(0.65, 0.3, 1.0)
+const DARK_GLOW := Color(0.65, 0.3, 1.0)
+const LIGHTNING_GLOW := Color(0.35, 1.0, 0.9)
 
 ## Plays an equipped skill (fx = element name) or a combo (fx = SkillComboData.Fx name)
 ## from the caster at `from` onto `points`.
@@ -161,19 +162,46 @@ func skill(fx: String, from: Vector2, points: Array[Vector2], combo: bool) -> vo
 		"fire":
 			for p in points:
 				explosion(p, 0.6)
-		"nature":
+		"earth":
 			for p in points:
 				_rock_burst(p, 1.0)
 			shake(4.0)
 		"water":
 			for p in points:
 				splash(p, 0.7)
-		"shadow":
+		"dark":
 			for p in points:
-				_bolt(from, p, SHADOW_GLOW, func() -> void: _flash(p, SHADOW_GLOW, 1.6, 0.4))
+				_bolt(from, p, DARK_GLOW, func() -> void: _flash(p, DARK_GLOW, 1.6, 0.4))
 		"light":
 			for p in points:
 				_holy_light(p, 1.0)
+		"lightning":
+			for p in points:
+				_strike(p, 1.0, LIGHTNING_GLOW)
+		"quake":
+			for p in points:
+				_strike(p, 1.3, LIGHTNING_GLOW)
+				_rock_burst(p, 1.4)
+			shake(12.0, 0.4)
+		"plasma":
+			for p in points:
+				_strike(p, 1.4, LIGHTNING_GLOW)
+				explosion(p, 1.0)
+			shake(12.0, 0.4)
+		"surge":
+			for p in points:
+				splash(p, 0.8)
+				_strike(p, 1.2, LIGHTNING_GLOW)
+			shake(7.0)
+		"flash":
+			for p in points:
+				_strike(p, 1.0, LIGHTNING_GLOW)
+				_holy_light(p, 1.4)
+		"blackbolt":
+			for p in points:
+				_strike(p, 1.8, DARK_GLOW)
+				_flash(p, DARK_GLOW, 2.6, 0.8)
+			shake(14.0, 0.5)
 		"solar":
 			for p in points:
 				explosion(p, 0.7)
@@ -188,9 +216,9 @@ func skill(fx: String, from: Vector2, points: Array[Vector2], combo: bool) -> vo
 				_holy_light(p, 1.0)
 		"eclipse":
 			for p in points:
-				_bolt(from, p, SHADOW_GLOW, func() -> void:
+				_bolt(from, p, DARK_GLOW, func() -> void:
 					_holy_light(p, 1.6)
-					_flash(p, SHADOW_GLOW, 2.6, 0.8)
+					_flash(p, DARK_GLOW, 2.6, 0.8)
 					shake(12.0, 0.4))
 		"magma":
 			for p in points:
@@ -210,14 +238,14 @@ func skill(fx: String, from: Vector2, points: Array[Vector2], combo: bool) -> vo
 			shake(7.0)
 		"bloom":
 			for p in points:
-				_combo_sprite("bloom", p, 1.5, NATURE_GLOW)
+				_combo_sprite("bloom", p, 1.5, EARTH_GLOW)
 				_leaves(p)
-				_flash(p, NATURE_GLOW, 1.5, 0.6)
+				_flash(p, EARTH_GLOW, 1.5, 0.6)
 		"hellfire":
 			for p in points:
 				_bolt(from, p, Color(1.0, 0.25, 0.4), func() -> void:
-					_combo_sprite("hellfire", p, 1.7, SHADOW_GLOW)
-					_flash(p, SHADOW_GLOW, 2.8, 0.8)
+					_combo_sprite("hellfire", p, 1.7, DARK_GLOW)
+					_flash(p, DARK_GLOW, 2.8, 0.8)
 					_heat_haze(p, 220.0, 1.0)
 					shake(16.0, 0.5))
 		"drown":
@@ -227,12 +255,12 @@ func skill(fx: String, from: Vector2, points: Array[Vector2], combo: bool) -> vo
 			shake(8.0)
 		"plague":
 			for p in points:
-				_combo_sprite("plague", p, 1.5, NATURE_GLOW)
+				_combo_sprite("plague", p, 1.5, EARTH_GLOW)
 				var cloud := _smoke(p)
 				cloud.color_ramp = _ramp([Color(0.5, 0.9, 0.3, 0.0), Color(0.45, 0.8, 0.2, 0.75), Color(0.3, 0.5, 0.1, 0.0)])
 				cloud.amount = 16
 				cloud.emitting = true
-				_flash(p, NATURE_GLOW, 1.4, 0.7)
+				_flash(p, EARTH_GLOW, 1.4, 0.7)
 	if combo and points.size() > 0:
 		_flash(from, Color(1, 0.9, 0.7), 1.2, 0.4)
 
@@ -262,6 +290,29 @@ func _bolt(from: Vector2, to: Vector2, color: Color, on_impact: Callable) -> voi
 	tween.tween_callback(func() -> void:
 		orb.queue_free()
 		on_impact.call())
+
+
+## Lightning: a jagged bolt from the sky that flickers and fades, with sparks where it lands.
+func _strike(at: Vector2, size: float, color: Color) -> void:
+	var path: PackedVector2Array = []
+	var steps := 7
+	for i in steps + 1:
+		var part := float(i) / steps
+		var side := 0.0 if i == steps else (12.0 if i % 2 == 0 else -14.0) * size
+		path.append(at + Vector2(side * (1.2 - part), -230.0 * size * (1.0 - part)))
+	for layer: Array in [[11.0, Color(color, 0.4)], [4.0, color.lightened(0.6)]]:
+		var line := Line2D.new()
+		line.points = path
+		line.width = layer[0] * size
+		line.default_color = layer[1]
+		line.joint_mode = Line2D.LINE_JOINT_SHARP
+		add_child(line)
+		var tween := create_tween()
+		for alpha: float in [0.3, 1.0, 0.0]:
+			tween.tween_property(line, "modulate:a", alpha, 0.07 if alpha > 0.0 else 0.25)
+		tween.tween_callback(line.queue_free)
+	_motes(at, color)
+	_flash(at, color, 1.5 * size, 0.35)
 
 
 ## Earth: chunks of rock and dust bursting up from the ground.
@@ -325,11 +376,11 @@ func impact(element: CardData.Element, center: Vector2, points: Array[Vector2], 
 			splash(center, 1.3)
 			for offset: Vector2 in [Vector2(-half.x, 0), Vector2(half.x, 0), Vector2(0, -half.y), Vector2(0, half.y)]:
 				splash(center + offset * 0.6, 0.8)
-		CardData.Element.NATURE:
-			_combo_sprite("plague" if debuff else "bloom", center, size, NATURE_GLOW)
+		CardData.Element.EARTH:
+			_combo_sprite("plague" if debuff else "bloom", center, size, EARTH_GLOW)
 			for p in points:
 				if debuff:
-					_motes(p, NATURE_GLOW.darkened(0.2))
+					_motes(p, EARTH_GLOW.darkened(0.2))
 				else:
 					_rock_burst(p, 0.7)
 					_leaves(p)
@@ -337,11 +388,15 @@ func impact(element: CardData.Element, center: Vector2, points: Array[Vector2], 
 			_holy_light(center, size)
 			for p in points:
 				_holy_light(p, 0.8)
-		CardData.Element.SHADOW:
-			_combo_sprite("drown", center, size, SHADOW_GLOW)
-			_flash(center, SHADOW_GLOW, size, 0.6)
+		CardData.Element.LIGHTNING:
+			_strike(center, size * 1.2, LIGHTNING_GLOW)
 			for p in points:
-				_motes(p, SHADOW_GLOW)
+				_strike(p, 0.7, LIGHTNING_GLOW)
+		CardData.Element.DARK:
+			_combo_sprite("drown", center, size, DARK_GLOW)
+			_flash(center, DARK_GLOW, size, 0.6)
+			for p in points:
+				_motes(p, DARK_GLOW)
 		CardData.Element.FIRE:
 			# Fire without damage: it only smoulders.
 			for p in points:

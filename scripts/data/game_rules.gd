@@ -112,12 +112,9 @@ extends Resource
 @export var spot_ember_percent: int = 2
 
 @export_group("Elements")
-## Fire beats Nature, Nature beats Water, Water beats Fire.
+## Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire. Light and Dark beat each other.
 @export var element_strong: float = 1.5
 @export var element_weak: float = 0.75
-## Shadow deals and takes this much with every other element.
-@export var shadow_factor: float = 1.25
-## Light beats Shadow by element_strong and takes shadow_factor from it; the rest is neutral.
 ## Attack lost by a disarmed unit without gear (0.4 = -40%).
 @export var disarm_attack_loss: float = 0.4
 ## Attack lost by a silenced unit without a mana bar.
@@ -133,10 +130,12 @@ extends Resource
 ## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
 ## Gain of a card of the same element as the one before it, and of the first card.
 @export var mult_same: float = 0.2
-## Gain of a card that chains through Shadow or Light, or through a charm that links elements.
-@export var mult_dusk: float = 0.4
+## Gain of a Chain card of a new element after a Bridge, or through a charm that links elements.
+@export var mult_bridge: float = 0.4
 ## Gain of a card of the opposite element.
 @export var mult_opposite: float = 0.5
+## A Detonate hits with the Mult times this.
+@export var detonate_factor: float = 2.0
 ## Fight time a skill card waits before the hero casts it alone.
 @export var skill_card_seconds: float = 6.0
 ## Extra enemy HP factor per act, to answer the Mult.
@@ -148,11 +147,13 @@ extends Resource
 @export var charm_skip_gold: int = 30
 
 @export_group("You")
+## Share of the charge your own skills have at the start of a fight.
+@export_range(0.0, 1.0) var player_skill_start: float = 0.5
 ## Gear slots of the player in act 1; one more per act, up to the maximum.
 @export var you_slots: int = 2
 @export var you_max_slots: int = 5
 ## Basic attack of the player (only with at least one skill equipped), plus growth per floor.
-@export var you_attack: int = 8
+@export var you_attack: int = 80
 @export var you_attack_per_floor: float = 0.12
 @export var you_attack_interval: float = 1.0
 ## Lone Wolf: every hero fewer than this many on the board makes you stronger.

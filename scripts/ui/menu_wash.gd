@@ -15,8 +15,9 @@ const MOODS := {
 	CardData.Element.LIGHT: ["9a5a86", "d9805a", "c06a62", "4f8796", "2a8290", "17586d"],
 	CardData.Element.FIRE: ["7a2f5c", "d9603c", "c4473f", "93345a", "642a5e", "3a1c48"],
 	CardData.Element.WATER: ["9a70b8", "6f7cc4", "5f76c0", "3478bd", "1e97bd", "14698c"],
-	CardData.Element.NATURE: ["a8703f", "a08a4e", "8b7a3f", "5b7f4c", "327256", "1b4c42"],
-	CardData.Element.SHADOW: ["b0609c", "8458ae", "6d4aa6", "4b3f98", "352f80", "1e1c54"],
+	CardData.Element.LIGHTNING: ["6f78c0", "4f8fc4", "3f86b0", "2f8f9c", "1f7f86", "144a5c"],
+	CardData.Element.EARTH: ["a8703f", "a08a4e", "8b7a3f", "5b7f4c", "327256", "1b4c42"],
+	CardData.Element.DARK: ["b0609c", "8458ae", "6d4aa6", "4b3f98", "352f80", "1e1c54"],
 	CardData.Element.NEUTRAL: ["8a7f96", "74809a", "66748e", "506683", "3b5069", "24344a"],
 }
 

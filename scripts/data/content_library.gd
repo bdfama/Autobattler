@@ -13,9 +13,11 @@ var classes: Dictionary = {} ## StringName -> PlayerClassData
 var perks: Dictionary = {} ## StringName -> PerkData
 var afflictions: Dictionary = {} ## StringName -> RelicData (negative, from elites)
 var combos: Dictionary = {} ## StringName -> SkillComboData
+var bridges: Dictionary = {} ## StringName -> SkillComboData, what a Bridge between two elements does
 var blessings: Dictionary = {} ## StringName -> RelicData (temporary buffs bought at wells)
 var hero_classes: Dictionary = {} ## StringName -> HeroClassData
 var buff_tiles: Dictionary = {} ## StringName -> BuffTileData
+var player_skills: Dictionary = {} ## StringName -> CardData, the skills of the classes
 var charms: Dictionary = {} ## StringName -> CharmData
 var rules: GameRules
 
@@ -30,13 +32,16 @@ func load_all(root: String = DATA_ROOT) -> void:
 	afflictions = _load_folder(root.path_join("afflictions"))
 	blessings = _load_folder(root.path_join("blessings"))
 	combos = _load_folder(root.path_join("combos"))
+	bridges = _load_folder(root.path_join("bridges"))
 	hero_classes = _load_folder(root.path_join("hero_classes"))
 	buff_tiles = _load_folder(root.path_join("buff_tiles"))
 	charms = _load_folder(root.path_join("charms"))
+	player_skills = _load_folder(root.path_join("player_skills"))
 	for unit: UnitData in units.values():
 		if unit.hero_class != null:
 			unit.use_class()
 	BattleSim.combos.assign(combos.values())
+	BattleSim.bridges.assign(bridges.values())
 	BattleSim.relic_pool.assign(relics.values())
 	var rules_path := root.path_join("rules.tres")
 	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()
@@ -49,6 +54,10 @@ func active_cards() -> Array[CardData]:
 	var list: Array[CardData] = []
 	list.assign(cards.values().filter(func(c: CardData) -> bool: return not c.shelved))
 	return list
+
+
+func card_or_player_skill(id: StringName) -> CardData:
+	return cards.get(id, player_skills.get(id))
 
 
 ## Checks a deck against the rules. Returns "" when valid, else the problem.

@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "+{hp} max HP."
 mods = {}
 rule = &"max_hp"
-values = {"hp": 40}
+values = {"hp": 400}

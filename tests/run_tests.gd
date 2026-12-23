@@ -67,6 +67,9 @@ func _initialize() -> void:
 	_test_element_wheel()
 	_without_mult_gain(_test_reactions)
 	_test_charms()
+	_test_combo_types()
+	_test_player_skills()
+	await _test_player_skill_bar()
 	_test_mult_damage()
 	_test_mult_gain()
 	_test_skill_cards()
@@ -203,7 +206,7 @@ func _test_classes() -> void:
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
 	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
-	check(tough.units[0].max_hp == 46, "warrior passive gives every hero +15%% HP: %d" % tough.units[0].max_hp)
+	check(tough.units[0].max_hp == 460, "warrior passive gives every hero +15%% HP: %d" % tough.units[0].max_hp)
 	var energy := 0
 	for effect in mage.passive.effects:
 		energy += effect.energy_bonus()
@@ -219,7 +222,7 @@ func _test_perks() -> void:
 	archer.perks.append(lib.perks[&"spiked_hide"])
 	var sim := _sim([{"card": archer, "cell": Vector2i(3, 9)}], "slimes")
 	var unit := sim.units[0]
-	var base := int(round(40 * lib.rules.level_multiplier(2)))
+	var base := int(round(400 * lib.rules.level_multiplier(2)))
 	check(unit.max_hp == int(round(base * 1.25)), "toughness gives +25%% HP: %d" % unit.max_hp)
 	check(unit.get_status(BattleUnit.Status.THORNS) == 3, "spiked hide gives 3 thorns")
 	var sword := CardInstance.new(card("flame_edge"), 2)
@@ -233,13 +236,13 @@ func _test_curses() -> void:
 	check(lib.afflictions.size() >= 2, "afflictions load")
 	for c: CardData in curses:
 		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
-	check(card("cursed_blade").build_description() == "When drawn: Deal 6 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
+	check(card("cursed_blade").build_description() == "When drawn: Deal 60 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
 	sim.start()
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.trigger_curse(CardInstance.new(card("cursed_blade")))
-	check(sim.units[0].hp == sim.units[0].max_hp - 6 and sim.units[1].hp == sim.units[1].max_hp - 6, "cursed blade hits every hero for 6")
+	check(sim.units[0].hp == sim.units[0].max_hp - 60 and sim.units[1].hp == sim.units[1].max_hp - 60, "cursed blade hits every hero for 60")
 	check(sim.commander.hp == 50, "cursed blade does not hit the player")
 	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
 	var hurt := _sim([], "slimes", 1, wound)
@@ -305,7 +308,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 
 
 func _test_skills_and_combos() -> void:
-	check(lib.combos.size() == 10, "a combo for every pair of elements")
+	check(lib.combos.size() == 15, "a combo for every pair of elements")
 	var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
 	var archer: CardInstance = hero["card"]
 	check(archer.item_slots() == 3, "a Lv3 hero has three gear slots")
@@ -313,7 +316,7 @@ func _test_skills_and_combos() -> void:
 	archer.items.append(CardInstance.new(card("earth_spike")))
 	var sim := _sim([hero], "golem_march")
 	var unit := sim.units[0]
-	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Nature skills fuse into Magma Eruption")
+	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Earth skills fuse into Magma Eruption")
 	sim.start()
 	var cast := false
 	for i in 900:
@@ -428,7 +431,7 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
 	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
 		"Flame Edge hits with its own level and element")
-	check(card("flame_edge").build_description(1) == "Passive: +2 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
+	check(card("flame_edge").build_description(1) == "Passive: +20 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
 
 
 ## Spent spells leave the deck but come back on a refill; removed cards don't.
@@ -595,8 +598,8 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 27 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 36 damage to enemies in the circle.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 210 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 360 damage to enemies in the circle.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "Passive: +8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
 
@@ -612,7 +615,7 @@ func _test_damage_block_thorns() -> void:
 	sim.add_status(knight, BattleUnit.Status.THORNS, 3)
 	var before := goblin.hp
 	sim.deal_damage(goblin, knight, 5)
-	check(goblin.hp == before - 3, "thorns hurt the attacker")
+	check(goblin.hp == before - 3 * BattleUnit.STACK_POWER, "thorns hurt the attacker")
 
 
 func _test_units_fight_and_move() -> void:
@@ -754,6 +757,10 @@ func _test_screen_skips_lost_fight() -> void:
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.FIGHT, "the fight goes on while a card can be cast")
 	screen.hand.clear()
+	screen._process(0.1)
+	check(screen.phase == screen.Phase.FIGHT, "and while You have skills of your own")
+	screen.sim.player_skills.clear()
+	screen.get("_player_skills").clear()
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.DONE and screen.sim.winner == "enemies", "the fight ends at once when nothing can be done")
 	screen.free()
@@ -1102,7 +1109,7 @@ func _test_team_screen() -> void:
 		and screen.find_child("Tile_%s" % curse.id, true, false) != null, "40 relics, the blessing and the curse show")
 	_check_reachable(screen, "40 relics")
 
-	# Elements: every pair has its combo, Lightning only says it comes later.
+	# Elements: every pair has its combo.
 	screen.show_tab(3)
 	await process_frame
 	var view: Node = screen.find_child("Elements", true, false)
@@ -1110,11 +1117,12 @@ func _test_team_screen() -> void:
 	var example: Array = view_script.ORDER_EXAMPLE
 	var order := TeamMult.new(lib.rules, func(_kind: String, _data: Dictionary) -> void: pass)
 	for i in example.size():
-		var fits: bool = order.fits(example[i])
+		var chain: bool = example[i][1] == CardData.ComboType.CHAIN
 		var was := order.value()
-		order.count_card(example[i], 1)
+		var fits: bool = order.fits(example[i][0]) or not chain
+		order.count_card(example[i][0], 1, example[i][1])
 		var shown: String = (view.find_child("Gain_%d" % i, true, false) as Label).text
-		check(fits == (i < example.size() - 1) and is_equal_approx(shown.to_float(), snappedf(order.value() - was, 0.01)),
+		check(fits and (not chain or is_equal_approx(shown.to_float(), snappedf(order.value() - was, 0.01))),
 			"card order example, card %d: %s" % [i, shown])
 	var ring: Array = view_script.RING
 	for a: int in ring:
@@ -1125,10 +1133,7 @@ func _test_team_screen() -> void:
 			view.select(b)
 			var combo: SkillComboData = view_script.combo_of(a, b)
 			var title: Label = view.find_child("ComboName", true, false)
-			if a == view_script.LIGHTNING or b == view_script.LIGHTNING:
-				check(combo == null and title.text == "Coming with Lightning", "lightning combos come later")
-			else:
-				check(combo != null and combo.matches(a, b) and title.text == combo.display_name, "combo of %d and %d" % [a, b])
+			check(combo != null and combo.matches(a, b) and title.text == combo.display_name, "combo of %d and %d" % [a, b])
 
 	# Keys: Q and E switch tabs, M still toggles the music, Esc closes.
 	var saves := root.get_node("/root/SaveManager")
@@ -1251,7 +1256,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 27, "fireball hits a slime for 27")
+	check(slime.hp == slime.max_hp - 210, "fireball hits a slime for 210")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1264,15 +1269,15 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 54, "phoenix feather doubles fire damage: %d" % lost)
+	check(lost == 420, "phoenix feather doubles fire damage: %d" % lost)
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
-	check(banner.units[0].max_hp == 130, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
+	check(banner.units[0].max_hp == 1300, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
 	# Win with spells only.
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
 	var casts := 0
-	while not only_spells.finished and casts < 25: # HP grew with the slower fights.
+	while not only_spells.finished and casts < 60: # HP grew with the slower fights.
 		only_spells.play_spell(CardInstance.new(card("fireball")))
 		casts += 1
 	check(only_spells.winner == "player", "you can win with spells only (%d casts)" % casts)
@@ -1520,7 +1525,7 @@ func _test_unit_sprite() -> void:
 
 	# Loaded at run time: UnitToken uses UiKit, which needs the autoloads.
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
-	token.setup("Fixture", CardData.Element.NATURE, art, 1, false)
+	token.setup("Fixture", CardData.Element.EARTH, art, 1, false)
 	token.cell = from
 	var sprite: UnitSprite = token.get_child(0)
 	var foot := sprite.position
@@ -1567,7 +1572,7 @@ func _test_unit_looks() -> void:
 		check(UnitSprite.look_art(art, level, false) == (art if level == 1 else second), "look at level %d" % level)
 		check(UnitSprite.look_art(art, level, true) == load(dir + "hybrid/south.png"), "hybrid wins at level %d" % level)
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
-	token.setup("Fixture", CardData.Element.NATURE, art, 3, false)
+	token.setup("Fixture", CardData.Element.EARTH, art, 3, false)
 	var sprite: UnitSprite = token.get_child(0)
 	check(sprite.default_picture() == load(dir + "level2/north-east.png"), "the token shows the level look")
 	check(not sprite.has_sheet(&"attack") and not sprite.has_sheet(&"walk"), "no sheets of another look")
@@ -1744,7 +1749,7 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "Passive: +20% attack speed, every other attack deals +1 fire damage",
+	check(card("fire_attack").build_description(1) == "Passive: +20% attack speed, every other attack deals +10 fire damage",
 		"fire attack text: " + card("fire_attack").build_description(1))
 	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one stuns for 2.0s",
 		"concussion text: " + card("concussion").build_description(2))
@@ -1763,7 +1768,7 @@ func _test_hit_count_passives() -> void:
 	for i in range(1, 12):
 		sim._attack(knight, foe)
 		var hits := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "damage")
-		if hits.size() == 2 and hits[1]["amount"] == 2:
+		if hits.size() == 2 and hits[1]["amount"] == 20:
 			bonus.append(i)
 		check((foe.stun_ticks > 0) == (i == 11), "concussion stuns on attack 11 only (%d)" % i)
 	check(str(bonus) == "[2, 4, 6, 8, 10]", "every other attack adds fire damage: %s" % str(bonus))
@@ -2061,41 +2066,40 @@ func _test_charms() -> void:
 		check(is_equal_approx(_mult_of([_charm(rule, 0.15)], [rule, rule]), 1.3), "charm counts " + rule)
 	var fire := CardData.Element.FIRE
 	var water := CardData.Element.WATER
-	var nature := CardData.Element.NATURE
-	var shadow := CardData.Element.SHADOW
+	var earth := CardData.Element.EARTH
+	var dark := CardData.Element.DARK
 	var light := CardData.Element.LIGHT
 	var neutral := CardData.Element.NEUTRAL
 	check(is_equal_approx(_mult_of([], [neutral, &"reaction"]), 1.0), "neutral cards and reactions give nothing by themselves")
 	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.9), "same gains 0.2, opposite 0.5")
-	check(is_equal_approx(_mult_of([], [fire, shadow, water, light, shadow]), 2.8), "a card through Shadow or Light gains 0.4")
+	check(is_equal_approx(_mult_of([], [fire, dark]), 1.0) and is_equal_approx(_mult_of([], [light, dark, light]), 2.2), "Dark and Light are like the rest")
 	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.4), "neutral cards keep the order")
-	check(is_equal_approx(_mult_of([], [fire, water, nature]), 1.0)
-		and is_equal_approx(_mult_of([], [fire, water, nature, nature]), 1.2), "a wrong element breaks the combo and starts a new one")
-	check(is_equal_approx(_mult_of([], [nature, shadow, water, light, nature]), 2.8), "Shadow and Light fit all, all fits after them")
+	check(is_equal_approx(_mult_of([], [fire, water, earth]), 1.0)
+		and is_equal_approx(_mult_of([], [fire, water, earth, earth]), 1.2), "a wrong element breaks the combo and starts a new one")
 	var order := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
-	check(order.fits(nature) and not order.fits(neutral), "the first card fits, neutral never does")
+	check(order.fits(earth) and not order.fits(neutral), "the first card fits, neutral never does")
 	order.count_card(fire, 0)
-	check(order.fits(water) and order.fits(fire) and order.fits(light) and not order.fits(nature)
-		and order.last_element == fire and order.streak == 1, "same, opposite or Shadow/Light fit")
+	check(order.fits(water) and order.fits(fire) and not order.fits(light) and not order.fits(earth)
+		and order.last_element == fire and order.streak == 1, "same or opposite fit")
 	check(is_equal_approx(_mult_of([_charm(&"same", 0.1)], [fire, fire, neutral, fire]), 1.6 + 0.2), "echo counts the same element")
 	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.7 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, shadow]), 1.6 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, shadow]), 1.6), "prism counts opposites")
-	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [shadow, light, fire]), 2.0 + 0.3), "eclipse counts Shadow and Light")
-	check(is_equal_approx(_mult_of([_charm(&"crit", 0.2), _charm(&"bosses", 0.5)], [fire, &"crit", nature], {"bosses": 1}), 1.5),
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, dark]), 1.7 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, fire]), 1.4), "prism counts opposites")
+	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [dark, light, dark]), 2.2 + 0.45), "eclipse counts Dark and Light")
+	check(is_equal_approx(_mult_of([_charm(&"crit", 0.2), _charm(&"bosses", 0.5)], [fire, &"crit", earth], {"bosses": 1}), 1.5),
 		"a break takes what charms won in the fight, not the rest")
 	var keep := CharmData.Op.KEEP
 	var forgive := _charm(&"forgive", 0.0, keep, 2)
-	check(is_equal_approx(_mult_of([forgive], [fire, water, nature, fire]), 1.7)
-		and is_equal_approx(_mult_of([forgive], [fire, water, nature, fire, nature]), 1.0), "safety stops two breaks")
-	check(is_equal_approx(_mult_of([_charm(&"soften", 0.5, keep)], [fire, water, nature]), 1.35), "anchor keeps half")
+	check(is_equal_approx(_mult_of([forgive], [fire, water, earth, fire]), 1.7)
+		and is_equal_approx(_mult_of([forgive], [fire, water, earth, fire, earth]), 1.0), "safety stops two breaks")
+	check(is_equal_approx(_mult_of([_charm(&"soften", 0.5, keep)], [fire, water, earth]), 1.35), "anchor keeps half")
 	var link := _charm(&"link", 0.0, keep)
-	link.elements = [fire, nature]
-	check(is_equal_approx(_mult_of([link], [fire, nature, fire]), 2.0)
-		and is_equal_approx(_mult_of([link], [fire, water, nature]), 1.0), "a link charm lets two elements chain")
-	for cards: Array in [[], [fire, water], [fire, &"crit", shadow]]:
+	link.elements = [fire, earth]
+	check(is_equal_approx(_mult_of([link], [fire, earth, fire]), 2.0)
+		and is_equal_approx(_mult_of([link], [fire, water, earth]), 1.0), "a link charm lets two elements chain")
+	for cards: Array in [[], [fire, water], [fire, &"crit", water]]:
 		var played: Array[CharmData] = [_charm(&"crit", 0.2), _charm(&"soften", 0.5, keep)]
-		for element: int in [fire, nature, shadow, neutral]:
+		for element: int in [fire, earth, dark, neutral]:
 			var guess := _spell_sim()
 			guess.use_charms(played, {"gold": 0, "bosses": 0})
 			for entry: Variant in cards:
@@ -2135,6 +2139,9 @@ func _test_charms() -> void:
 	var sim := _spell_sim()
 	var seats: Array[CharmData] = [mirror, double, _charm(&"time", 0.1, add, 5), _charm(&"merged", 1.5, times, 2)]
 	sim.use_charms(seats, {})
+	for unit in sim.units:
+		unit.max_hp = 100000
+		unit.hp = 100000
 	check(sim.mult.active(0) and sim.mult.active(2) and not sim.mult.active(3) and not sim.mult.active(4), "active seats")
 	sim.start()
 	for i in 100:
@@ -2145,6 +2152,139 @@ func _test_charms() -> void:
 	var described := _charm(&"gold", 0.04, add, 50)
 	described.text = "+{amount} per {need} gold"
 	check(described.build_description() == "+0.04 per 50 gold", "charm text")
+
+
+## Chain, Bridge and Detonate: what they do to the Mult and which pair skill they set off.
+func _test_combo_types() -> void:
+	var fire := CardData.Element.FIRE
+	var water := CardData.Element.WATER
+	var earth := CardData.Element.EARTH
+	var bridge := CardData.ComboType.BRIDGE
+	var detonate := CardData.ComboType.DETONATE
+	var ring := CardData.ELEMENTS
+	for a: int in ring:
+		for b: int in ring:
+			var odd := a != b and not TeamMult.opposites(a, b)
+			check(lib.bridges.values().filter(func(p: SkillComboData) -> bool: return p.matches(a, b)).size() == int(odd),
+				"one Bridge effect for every pair that doesn't fit")
+	for card: CardData in lib.active_cards():
+		check(card.element != CardData.Element.NEUTRAL, "%s has an element" % card.id)
+	var mult := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
+	mult.setup([_charm(&"crit", 0.1), _charm(&"bosses", 0.5)] as Array[CharmData], {"heroes": 0, "elements": 0, "neutral": 0, "front": 0,
+		"merged": 0, "gold": 0, "bosses": 1})
+	mult.count_card(earth, 1, bridge)
+	check(not mult.bridged and mult.last_element == CardData.Element.NEUTRAL, "a Bridge without a combo starts nothing")
+	mult.count_card(fire, 1)
+	mult.count_card(water, 1, bridge)
+	check(mult.bridged and mult.last_element == fire and is_equal_approx(mult.value(), 1.7), "a Bridge keeps the Mult and adds nothing")
+	check(mult.fits(earth) and mult.link_of(earth) == {"kind": &"bridge", "from": fire, "to": earth} and mult.link_of(water).is_empty(),
+		"after a Bridge everything fits, opposites need no link")
+	mult.count_card(earth, 1)
+	check(is_equal_approx(mult.value(), 1.7 + lib.rules.mult_bridge) and not mult.bridged and mult.streak == 2, "a new element over a Bridge")
+	check(mult.link_of(fire)["kind"] == &"break" and mult.link_of(fire, detonate).is_empty(), "only a Chain card breaks")
+	mult.count(&"crit")
+	var before := mult.value()
+	mult.count_card(water, 1, detonate)
+	check(is_equal_approx(mult.hit_value(), before * lib.rules.detonate_factor), "a Detonate hits with double the Mult")
+	mult.end_detonate()
+	check(is_equal_approx(mult.value(), 1.5) and is_equal_approx(mult.hit_value(), 1.5) and mult.streak == 0
+		and mult.last_element == CardData.Element.NEUTRAL, "after it only the charms on the board are left")
+
+	# In a fight: the card announces the pair skill, and it is cast.
+	for types: Array in [[CardData.ComboType.CHAIN, &"break"], [bridge, &"bridge"], [detonate, &""]]:
+		var sim := _spell_sim()
+		for unit in sim.units:
+			unit.max_hp = 5000
+			unit.hp = 4000
+		var card := func(element: int, type: int) -> CardInstance:
+			var made := _spell_of([_make(DamageEffect.new(), {"amount": 10, "target": Effect.Target.ALL_ENEMIES})])
+			made.data.element = element
+			made.data.combo_type = type
+			return made
+		sim.play_spell(card.call(fire, CardData.ComboType.CHAIN))
+		if types[0] == bridge:
+			sim.play_spell(card.call(water, bridge))
+		var last: CardInstance = card.call(earth, detonate if types[0] == detonate else CardData.ComboType.CHAIN)
+		var outlook := sim.outlook(last)
+		sim.take_events()
+		var hp := sim.units[2].hp
+		sim.play_spell(last)
+		var cast := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "skill" and e.has("kind"))
+		check(outlook["kind"] == types[1] and cast.size() == int(types[1] != &"") and is_equal_approx(sim.mult.value(), outlook["after"]),
+			"the outlook tells what happens: %s" % types[1])
+		if not cast.is_empty():
+			check(cast[0]["name"] == outlook["skill_name"] and cast[0]["name"] == ("Magma Eruption" if types[1] == &"break" else "Molten Shell")
+				and outlook["skill_text"] != "", "Fire and Earth cast %s" % cast[0]["name"])
+		if types[1] == &"bridge":
+			check(sim.units[0].block > 0, "a Bridge effect helps your heroes")
+		else:
+			check(sim.units[2].hp < hp and outlook["breaks"] == (types[1] == &"break"), "%s hurts" % types[1])
+	check(HeroSkill.combo_type(4) == bridge and HeroSkill.combo_type(11) == detonate and HeroSkill.combo_type(0) == CardData.ComboType.CHAIN,
+		"hero skills have a type by slot")
+
+
+## Your own two skills charge during the fight, cost nothing and count in the order.
+func _test_player_skills() -> void:
+	for player_class: PlayerClassData in lib.classes.values():
+		var types := player_class.skills.map(func(c: CardData) -> int: return c.combo_type)
+		check(types.size() == 2 and types.has(CardData.ComboType.DETONATE) and types.has(CardData.ComboType.BRIDGE),
+			"%s starts with a Detonate and a Bridge" % player_class.id)
+		for data in player_class.skills:
+			check(lib.player_skills.get(data.id) == data and not lib.cards.has(data.id) and data.charge_seconds > 0.0
+				and data.element != CardData.Element.NEUTRAL and data.build_description() != "", "player skill %s is complete" % data.id)
+
+	var sim := _spell_sim()
+	check(sim.player_skill_cards().is_empty() and not sim.play_player_skill(0), "no skills without a class")
+	sim.use_player_skills((lib.classes[&"warrior"] as PlayerClassData).skills)
+	var strike := sim.player_skills[0]
+	check(not sim.play_player_skill(0) and is_equal_approx(sim.player_skill_cards()[0]["charge"], lib.rules.player_skill_start), "they start partly charged")
+	for unit in sim.units:
+		unit.max_hp = 100000
+		unit.hp = 100000
+	sim.start()
+	var ready := []
+	for i in int(strike.data.charge_seconds * BattleSim.TICKS_PER_SECOND):
+		for event in sim.step():
+			if event["type"] == "player_skill_ready":
+				ready.append(event["index"])
+	var row := sim.player_skill_cards()[0]
+	check(row["ready"] and row["charge"] == 1.0 and row["seconds"] == 0.0 and ready.count(0) == 1 and ready.has(1),
+		"both are ready once charged, and say so once")
+	sim.mult.setup([] as Array[CharmData], {"heroes": 0, "elements": 0, "neutral": 0, "front": 0, "merged": 0, "gold": 0, "bosses": 0})
+	sim.mult.count_card(CardData.Element.FIRE, 1)
+	sim.mult.count_card(CardData.Element.WATER, 1)
+	var value := sim.mult.value()
+	check(sim.outlook(sim.player_skills[1])["after"] == value and sim.play_player_skill(1) and sim.mult.value() == value and sim.mult.bridged,
+		"the Bridge keeps the Mult")
+	var hp := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> int: return u.hp)
+	check(sim.play_player_skill(0) and sim.mult.value() == 1.0, "the Detonate ends it")
+	var hurt := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> int: return u.hp)
+	var lost := 0
+	for i in hp.size():
+		lost += hp[i] - hurt[i]
+	check(lost >= int(45 * value * lib.rules.detonate_factor * 0.5), "and hits hard: %d" % lost)
+	check(not sim.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "then it charges again")
+	var later := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
+	later.use_player_skills((lib.classes[&"mage"] as PlayerClassData).skills)
+	check(later.player_skills[0].level == 3, "they grow with the world")
+
+
+func _test_player_skill_bar() -> void:
+	root.size = Vector2i(1280, 720)
+	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	screen.call("_start_fight")
+	var bar: Control = screen.get("_player_skills")
+	var sim: BattleSim = screen.get("sim")
+	check(bar.cards.size() == 2 and not bar.cards[0].is_ready and not screen.play_player_skill(0), "two own skills stand on the field, empty")
+	_check_on_screen(bar, "own skills")
+	sim._player_charge.assign([sim._charge_ticks(0), sim._charge_ticks(1)])
+	screen.call("_after_events")
+	check(bar.cards[0].is_ready and bar.cards[1].is_ready, "they fill up")
+	_key(KEY_W)
+	check(not sim.player_skill_cards()[1]["ready"] and not bar.cards[1].is_ready, "W plays the second")
+	check(screen.play_player_skill(0) and screen.get("_aim").card == sim.player_skills[0] and sim.player_skill_cards()[0]["ready"], "an aimed one waits for a click")
+	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "a second press finds the best spot")
+	screen.free()
 
 
 func _test_mult_damage() -> void:
@@ -2204,7 +2344,7 @@ func _test_mult_gain() -> void:
 	var seats: Array[CharmData] = [_charm(&"card", 0.15), _charm(&"reaction", 0.1)]
 	sim.use_charms(seats, {})
 	var bolt := _spell_of([_make(DamageEffect.new(), {"amount": 5, "target": Effect.Target.ALL_ENEMIES})])
-	bolt.data.element = CardData.Element.NATURE
+	bolt.data.element = CardData.Element.EARTH
 	check(is_equal_approx(sim.mult_gain(bolt), 0.35), "no marks: the card gain")
 	for unit in sim.living(BattleSim.Team.ENEMY):
 		unit.mark = CardData.Element.FIRE
@@ -2345,13 +2485,13 @@ func _test_skill_cards() -> void:
 
 ## Runs a test of exact damage numbers without the Mult of the card order.
 func _without_mult_gain(test: Callable) -> void:
-	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_dusk, lib.rules.mult_opposite]
+	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_bridge, lib.rules.mult_opposite]
 	lib.rules.mult_same = 0.0
-	lib.rules.mult_dusk = 0.0
+	lib.rules.mult_bridge = 0.0
 	lib.rules.mult_opposite = 0.0
 	test.call()
 	lib.rules.mult_same = before[0]
-	lib.rules.mult_dusk = before[1]
+	lib.rules.mult_bridge = before[1]
 	lib.rules.mult_opposite = before[2]
 
 
@@ -2374,22 +2514,23 @@ func _you(gear: Array) -> CardInstance:
 
 func _test_element_wheel() -> void:
 	var fire := CardData.Element.FIRE
-	var nature := CardData.Element.NATURE
+	var earth := CardData.Element.EARTH
 	var water := CardData.Element.WATER
-	var shadow := CardData.Element.SHADOW
+	var dark := CardData.Element.DARK
 	var neutral := CardData.Element.NEUTRAL
 	var rules := lib.rules
-	for pair: Array in [[fire, nature], [nature, water], [water, fire]]:
+	var bolt := CardData.Element.LIGHTNING
+	for pair: Array in [[fire, earth], [earth, bolt], [bolt, water], [water, fire]]:
 		check(BattleSim.element_factor(rules, pair[0], pair[1]) == rules.element_strong, "strong %s" % [pair])
 		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_weak, "weak %s" % [pair])
-	check(BattleSim.element_factor(rules, shadow, fire) == rules.shadow_factor
-		and BattleSim.element_factor(rules, water, shadow) == rules.shadow_factor, "shadow both ways")
-	check(BattleSim.element_factor(rules, shadow, shadow) == 1.0 and BattleSim.element_factor(rules, neutral, fire) == 1.0
+	check(BattleSim.element_factor(rules, dark, fire) == 1.0 and BattleSim.element_factor(rules, water, dark) == 1.0
+		and BattleSim.element_factor(rules, earth, water) == 1.0, "elements that are no neighbors on the wheel are even")
+	check(BattleSim.element_factor(rules, dark, dark) == 1.0 and BattleSim.element_factor(rules, neutral, fire) == 1.0
 		and BattleSim.element_factor(rules, fire, neutral) == 1.0, "same and neutral are x1")
 	var sim := _sim([], "slimes")
 	var foe := sim.units[0]
 	_clear_defenses(foe)
-	foe.element = nature
+	foe.element = earth
 	sim._current_element = fire
 	sim.deal_damage(sim.commander, foe, 10)
 	var hit: Dictionary = _events_of(sim.take_events(), "damage")[0]
@@ -2408,21 +2549,21 @@ func _test_reactions() -> void:
 	check(foe.mark == CardData.Element.FIRE and _events_of(sim.take_events(), "mark").size() == 1, "fire marks")
 	sim.deal_damage(sim.commander, foe, 10)
 	check(_events_of(sim.take_events(), "mark").is_empty(), "the same element does nothing")
-	sim._current_element = CardData.Element.NATURE
+	sim._current_element = CardData.Element.EARTH
 	var before := foe.hp
 	sim.deal_damage(sim.commander, foe, 10)
 	var events := sim.take_events()
 	var reaction := _events_of(events, "reaction")
 	check(reaction.size() == 1 and reaction[0]["name"] == "Magma Eruption" and reaction[0]["target"] == foe.id, "fire + nature reacts")
-	# Magma: 14 damage and 4 burn to all, halved.
-	check(before - foe.hp == 10 + 7 and foe.get_status(BattleUnit.Status.BURN) == 2,
+	# Magma: 140 damage and 4 burn to all, halved.
+	check(before - foe.hp == 10 + 70 and foe.get_status(BattleUnit.Status.BURN) == 2,
 		"reaction at half power: %d" % (before - foe.hp))
 	check(foe.mark == 0 and sim.units[1].mark == 0, "reaction damage does not mark")
 	sim.deal_damage(sim.commander, foe, 10)
 	check(foe.mark == 0, "no new mark during the cooldown")
 	sim.tick += int(lib.rules.reaction_cooldown * BattleSim.TICKS_PER_SECOND)
 	sim.deal_damage(sim.commander, foe, 10)
-	check(foe.mark == CardData.Element.NATURE, "marks again after the cooldown")
+	check(foe.mark == CardData.Element.EARTH, "marks again after the cooldown")
 
 
 func _test_you_fights() -> void:
@@ -2548,6 +2689,7 @@ func _test_rule_relics() -> void:
 			by_class[[card.unit.unit_class, card.unit.element]] = card
 	var encounters := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.NORMAL)
 	var count := 0
+	var plain := {} ## setup -> the fight without a relic, the same for every relic
 	for relic: RelicData in lib.relics.values():
 		if not relic.effects[0] is RuleRelicEffect:
 			continue
@@ -2557,6 +2699,9 @@ func _test_rule_relics() -> void:
 		for setup in 6:
 			var logs: Array = []
 			for with_relic in 2:
+				if with_relic == 0 and plain.has(setup):
+					logs.append(plain[setup])
+					continue
 				var team: Array = []
 				var cards: Array = by_class.values()
 				if setup == 4:
@@ -2580,6 +2725,7 @@ func _test_rule_relics() -> void:
 				sim.run_to_end()
 				check(sim.finished, "%s: the fight ends" % relic.id)
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
+			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
 		check(changed or relic.id == &"relic_forgers_anvil", "%s changes a fight" % relic.id)
 	check(count == 100, "the set has 100 relics")
@@ -2638,7 +2784,7 @@ func _test_trigger_relics() -> void:
 	foe = sim.units[2]
 	foe.hp = 9999
 	sim._attack(sim.units[0], foe)
-	check(9999 - foe.hp == sim.units[0].attack + 7, "bonus fire damage early on: %d" % (9999 - foe.hp))
+	check(9999 - foe.hp == sim.units[0].attack + 70, "bonus fire damage early on: %d" % (9999 - foe.hp))
 	sim.tick = 51
 	before = foe.hp
 	sim._attack(sim.units[0], foe)
@@ -2666,11 +2812,11 @@ func _test_trigger_relics() -> void:
 	hero = sim.units[0]
 	sim.lose_hp(hero, hero.max_hp / 2 + 1, "test")
 	sim.lose_hp(hero, 1, "test")
-	check(hero.block == 18, "iron heart gives block once: %d" % hero.block)
+	check(hero.block == 180, "iron heart gives block once: %d" % hero.block)
 	sim = _relic_sim("powder_keg")
 	var chained: int = sim.units[3].hp
 	sim.deal_damage(sim.commander, sim.units[2], 9999)
-	check(sim.units[3].hp == chained - 12, "a dying enemy explodes")
+	check(sim.units[3].hp == chained - 120, "a dying enemy explodes")
 	sim = _relic_sim("frost_bell")
 	sim._attack(sim.units[0], sim.units[2])
 	check(sim.units[2].stun_ticks > 0, "first attack stuns")
@@ -3918,7 +4064,7 @@ func _test_skill_popups() -> void:
 	chip.mouse_entered.emit()
 	var readout: Object = load("res://scripts/ui/card_readout.gd").get("_instance")
 	check(readout.get("owner_control") == chip and readout.get("_title").text == infos[0]["title"]
-		and readout.get("_subtitle").text == "%d mana" % infos[0]["mana"], "hovering a skill name explains it")
+		and readout.get("_subtitle").text == "%d mana · Chain" % infos[0]["mana"], "hovering a skill name explains it")
 	chip.mouse_exited.emit()
 	check(readout.get("owner_control") == null, "and leaving closes it")
 	chip.free()
@@ -4013,6 +4159,7 @@ func _test_aimed_spells() -> void:
 	heal.play_spell(potion, null, Vector2(near.cell))
 	check(near.hp > 10 and far.hp == 1, "a heal only reaches its circle")
 	var before := near.hp
+	heal.mult.last_element = CardData.Element.NEUTRAL # Water after Earth would set off a combo that heals.
 	heal.play_spell(CardInstance.new(card("mending_light")), null, Vector2(3, 0))
 	check(near.hp == before and far.hp == 1 and heal.commander.hp == heal.commander.max_hp, "an empty heal circle does nothing")
 
@@ -4041,8 +4188,8 @@ func _test_aimed_spells() -> void:
 
 func _test_light_root_shock() -> void:
 	var light := CardData.Element.LIGHT
-	check(BattleSim.element_factor(lib.rules, light, CardData.Element.SHADOW) == lib.rules.element_strong, "Light is strong against Shadow")
-	check(BattleSim.element_factor(lib.rules, CardData.Element.SHADOW, light) == lib.rules.shadow_factor, "Shadow hurts Light")
+	check(BattleSim.element_factor(lib.rules, light, CardData.Element.DARK) == lib.rules.element_strong, "Light is strong against Dark")
+	check(BattleSim.element_factor(lib.rules, CardData.Element.DARK, light) == lib.rules.element_strong, "Dark is strong against Light")
 	check(BattleSim.element_factor(lib.rules, light, CardData.Element.FIRE) == 1.0, "Light is neutral to Fire")
 	var sim := _sim([_hero("ember_knight", Vector2i(3, 9))], "slimes")
 	var slime := sim.units[1]
@@ -4284,7 +4431,7 @@ func _test_spell_effects() -> void:
 	hero.hp = 1000
 	sim.units[1].hp = 100
 	sim.play_spell(revive)
-	check(sim.units[1].hp == 110, "revive fallback heals")
+	check(sim.units[1].hp == 200, "revive fallback heals")
 	sim.add_mod(hero, "x", {"armor": 5.0}, 0.0)
 	sim.lose_hp(hero, 99999, "Burn")
 	sim.take_events()
@@ -4724,7 +4871,7 @@ func _test_music() -> void:
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true
-	var dark := CardData.Element.SHADOW
+	var dark := CardData.Element.DARK
 	for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE]:
 		check(music.track_for("battle", "2", type, false, false, dark) == "fight_shadow", "dark fights have their own track")
 	check(music.track_for("battle", "1", MapNode.Type.BOSS, false, false, dark) == "boss_1", "a dark boss keeps its boss track")
@@ -4902,11 +5049,16 @@ func _test_run_save() -> void:
 	check([run.random_relics(3), run.reward_cards(3)] == next, "same reward offers after resume")
 
 	var good := FileAccess.get_file_as_string(saver.file_path)
-	var broken: Array = ["", "{\"version\": 1", "\u00ff\u00fe", good.replace("\"version\":1.0", "\"version\":99").replace("\"version\":1,", "\"version\":99,")]
+	var broken: Array = ["", "{\"version\": 1", "\u00ff\u00fe", good.replace("\"version\":2.0", "\"version\":99").replace("\"version\":2,", "\"version\":99,")]
 	for text: String in broken:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(not saver.has_run() and saver.summary().is_empty(), "unusable save counts as none")
 		check(saver.resume() == "" and not run.active, "and is not loaded")
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good)
+	saver.resume()
+	var full: int = run.max_hp
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good.replace("\"version\":2.0", "\"version\":1.0").replace("\"version\":2,", "\"version\":1,"))
+	check(saver.resume() == "reward" and run.max_hp == full * 10, "a run from before the big numbers gets ten times the HP")
 	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")
@@ -4958,7 +5110,7 @@ func _test_shelved_heroes() -> void:
 	check(active.size() == 21 and off.size() == 19 and off.all(is_hero), "21 heroes active, 19 shelved")
 	for hero_class: HeroClassData in real.hero_classes.values():
 		check(active.any(func(c: CardData) -> bool: return c.unit.hero_class == hero_class), "an active %s" % hero_class.id)
-	for element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+	for element in CardData.ELEMENTS:
 		check(active.any(func(c: CardData) -> bool: return c.element == element), "an active hero of element %d" % element)
 	var ignored: bool = save.ignore_locks
 	save.ignore_locks = true
@@ -5017,18 +5169,18 @@ func _test_mult_view() -> void:
 		view.on_event(event, sim.mult)
 	await process_frame
 	check(view.value == sim.mult.value() and view.find_child("Last", true, false) != null
-			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Nature", true, false) == null,
+			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Earth", true, false) == null,
 			"the order shows the last element and what fits")
 	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Combo +0.2")
 			and view.tooltip_text.contains("Scroll Charm +0.05"), "each gain floats with its cause, the tooltip breaks it down")
-	sim.mult.count_card(CardData.Element.NATURE, 1)
+	sim.mult.count_card(CardData.Element.EARTH, 1)
 	for event in _events_of(sim.take_events(), "mult"):
 		view.on_event(event, sim.mult)
 	var texts := view.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	check(texts.has("Broken -0.25") and is_equal_approx(view.value, 1.05), "a break is shown: %s" % [texts])
 	var parent := Control.new()
 	script.set_chip(parent, -1.2, Vector2.ZERO)
-	check(parent.get_node("MultChip/Gain").text == "-1.2", "a card that breaks the combo says what it costs")
+	check(parent.get_node("MultChip/Column/Gain").text == "-1.2", "a card that breaks the combo says what it costs")
 	parent.free()
 	view.free()
 
@@ -5054,13 +5206,15 @@ func _test_skill_strip() -> void:
 	check(view.is_ready and view.charge == 1.0 and view.find_child("Counter", true, false).text.ends_with("s")
 			and view.info["title"] == sim.next_cast(hero)["name"], "a full bar makes it ready")
 	var chip := view.get_node_or_null("MultChip")
-	check(chip != null and chip.get_node("Gain").text == load("res://scripts/ui/mult_view.gd").gain_text(sim.mult_gain_skill(hero)),
+	check(chip != null and chip.get_node("Column/Gain").text == load("res://scripts/ui/mult_view.gd").gain_text(sim.mult_gain_skill(hero)),
 			"a skill that fits carries its gain")
 	var hand_row: Control = screen.get("_hand_row")
 	check(hand_row.position.x >= strip.get_global_rect().end.x, "the hand stays beside the skill cards")
 	for view_card: Control in screen.get("_hand_views"):
-		var gain: float = sim.mult_gain(view_card.instance) if view_card.instance.data.is_castable() else 0.0
-		check((view_card.get_node_or_null("MultChip") != null) == (gain > 0.0001), "hand chip only with a gain")
+		var data: CardData = view_card.instance.data
+		var gain: float = sim.mult_gain(view_card.instance) if data.is_castable() else 0.0
+		var detonates := data.is_castable() and data.combo_type == CardData.ComboType.DETONATE
+		check((view_card.get_node_or_null("MultChip") != null) == (gain > 0.0001 or detonates), "hand chip only when it does something")
 	var key := InputEventKey.new()
 	key.keycode = KEY_1
 	key.pressed = true
@@ -5810,7 +5964,7 @@ func _test_buff_tile_rules() -> void:
 
 	sim = make.call("wooden_barricade")
 	var plain := _sim([_hero("ember_knight", cell)], "golem_pair").units[0].max_hp
-	check(sim.units[0].max_hp == plain + 40 and sim.units[0].hp == plain + 40, "barricade adds max HP")
+	check(sim.units[0].max_hp == plain + 400 and sim.units[0].hp == plain + 400, "barricade adds max HP")
 	var wounded := _hero("ember_knight", cell)
 	wounded["card"].wound = 0.5
 	var layout := BoardLayout.plain()
@@ -5830,8 +5984,8 @@ func _test_buff_tile_rules() -> void:
 
 	sim = make.call("pebble_shield")
 	sim.start()
-	check(sim.units[0].block == 50, "pebble shield starts with block")
-	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 50),
+	check(sim.units[0].block == 500, "pebble shield starts with block")
+	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 500),
 		"the victory screen can show what the tile did")
 
 	sim = make.call("artillery_tower")
@@ -5982,8 +6136,8 @@ func _test_buff_tile_rules() -> void:
 	hero.max_hp = 1000
 	hero.hp = 1000
 	sim.deal_damage(foes.call(sim)[0], hero, 810)
-	check(hero.hp == 250, "heals once at 20%%: %d" % hero.hp)
-	sim.deal_damage(foes.call(sim)[0], hero, 160)
+	check(hero.hp == 790, "heals once at 20%%: %d" % hero.hp)
+	sim.deal_damage(foes.call(sim)[0], hero, 700)
 	check(hero.hp == 90, "only once")
 	sim = make.call("time_reversal")
 	hero = sim.units[0]
@@ -6046,7 +6200,7 @@ func _test_buff_tile_rules() -> void:
 	foes.call(sim)[0].cell = Vector2i(3, 5)
 	foes.call(sim)[1].cell = Vector2i(0, 0)
 	sim.tile_rules.on_second(sim)
-	check(foes.call(sim)[0].hp == 995 and foes.call(sim)[1].hp == 1000, "burn aura")
+	check(foes.call(sim)[0].hp == 950 and foes.call(sim)[1].hp == 1000, "burn aura")
 
 	# Movement.
 	sim = make.call("gust")

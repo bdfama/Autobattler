@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("damage_effect")
-amount = 190
-per_level = 60
+amount = 1480
+per_level = 1020
 target = 0
 
 [sub_resource type="Resource" id="E1"]
@@ -24,6 +24,7 @@ script = ExtResource("c")
 id = &"overgrowth_crush"
 display_name = "Overgrowth Crush"
 element = 2
+combo_type = 2
 rarity = 4
 cost = 2
 art = ExtResource("a")

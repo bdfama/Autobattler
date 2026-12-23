@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "Enemies within {radius} tile take {damage} Burn damage per second."
 mods = {}
 rule = &"burn_aura"
-values = {"radius": 1, "damage": 5}
+values = {"radius": 1, "damage": 50}

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillComboData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("block_effect")
+amount = 120
+per_level = 50
+target = 4
+
+[resource]
+script = ExtResource("c")
+id = &"sacred_ground"
+display_name = "Sacred Ground"
+element_a = 2
+element_b = 5
+effects = Array[ExtResource("e")]([SubResource("E0")])
+fx = 8

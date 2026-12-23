@@ -15,15 +15,15 @@ target = 5
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("heal_effect")
-amount = 10
-per_level = 3
+amount = 100
+per_level = 30
 target = 5
 
 [resource]
 script = ExtResource("c")
 id = &"auto_doc_drone"
 display_name = "Auto-Doc Drone"
-element = 5
+element = 6
 rarity = 2
 cost = 1
 art = ExtResource("a")

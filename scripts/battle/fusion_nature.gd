@@ -254,7 +254,7 @@ func _devour(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Battl
 		return hit
 	sim.lose_hp(prey, prey.hp, "Devour", unit)
 	if unit.is_alive():
-		sim.add_status(unit, BattleUnit.Status.STRENGTH, _amount(made, "strength_power"))
+		sim.add_status(unit, BattleUnit.Status.STRENGTH, HeroSkill.stacks(made["power"], (made["data"] as FusionSkillData).value("strength_power")))
 		sim.heal(unit, _amount(made, "heal_power"), unit)
 	return hit
 

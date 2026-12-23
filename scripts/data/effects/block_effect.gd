@@ -2,8 +2,8 @@ class_name BlockEffect
 extends Effect
 ## Gives block. Block absorbs damage and resets at the start of your turn.
 
-@export var amount: int = 5
-@export var per_level: int = 3
+@export var amount: int = 50
+@export var per_level: int = 30
 ## Extra block per point of the target's armor.
 @export var per_armor: float = 0.0
 

@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("damage_effect")
-amount = 24
-per_level = 8
+amount = 190
+per_level = 130
 target = 2
 pierce = 25
 
@@ -16,7 +16,7 @@ pierce = 25
 script = ExtResource("c")
 id = &"railgun_pierce"
 display_name = "Railgun Pierce"
-element = 5
+element = 6
 rarity = 2
 cost = 1
 art = ExtResource("a")

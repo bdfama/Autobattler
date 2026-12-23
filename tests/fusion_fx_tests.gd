@@ -164,7 +164,7 @@ func _test_spirit_token() -> void:
 	var sim: BattleSim = screen.sim
 	sim.take_events()
 	sim.fusion_rules = FusionRules.new() # Only there with a merged hero.
-	var spirit: BattleUnit = sim.fusion_rules.summon(sim, "Spirit", CardData.Element.NATURE, Vector2(3, 5), 30, 5)
+	var spirit: BattleUnit = sim.fusion_rules.summon(sim, "Spirit", CardData.Element.EARTH, Vector2(3, 5), 30, 5)
 	var id := spirit.id
 	var early: Array[Dictionary] = [{"type": "move", "unit": id, "cell": spirit.cell}, {"type": "attack", "unit": id, "target": id},
 		{"type": "damage", "source": id, "target": id, "amount": 1, "hp": 29}, {"type": "died", "unit": id}]

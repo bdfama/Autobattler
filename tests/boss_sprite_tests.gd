@@ -27,7 +27,7 @@ func _art(id: String) -> Texture2D:
 func _token(id: String, size: float = 1.5) -> Control:
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
 	token.body_scale = size
-	token.setup(id, CardData.Element.SHADOW, _art(id), 1, true)
+	token.setup(id, CardData.Element.DARK, _art(id), 1, true)
 	return token
 
 

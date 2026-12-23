@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="Resource_u5t0a"]
 script = ExtResource("2_djgmt")
-amount = 15
-per_level = 5
+amount = 150
+per_level = 50
 target = 3
 
 [resource]
@@ -17,5 +17,6 @@ id = &"barrier"
 display_name = "Barrier"
 kind = 3
 element = 1
+combo_type = 1
 effects = Array[ExtResource("1_vhjp6")]([SubResource("Resource_u5t0a")])
 art = ExtResource("art")

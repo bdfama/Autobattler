@@ -49,6 +49,11 @@ const TEMPLATES: Array[Dictionary] = [
 	{"heal": 1.6, "mana": 15, "cleanse": true},
 ]
 
+## Skill slots that are not Chain cards: shields and buffs are Bridges, the heaviest hits of
+## tier 3 and 4 are Detonates.
+const BRIDGES: Array[int] = [2, 4, 12]
+const DETONATES: Array[int] = [6, 11, 14]
+
 ## Damaging skills per shape: radius in cells and share of the power each target gets,
 ## as [normal, "area"]. Row and column: half thickness. Cone: length (BattleSim makes it
 ## longer when the nearest enemy is further). Shapes that reach more get a lower share.
@@ -71,6 +76,12 @@ static func shape_of(unit: UnitData, index: int) -> CardData.AimShape:
 		position += int(TEMPLATES[i].has("damage"))
 	var shapes := unit.hero_class.shapes
 	return shapes[position % shapes.size()]
+
+
+static func combo_type(index: int) -> CardData.ComboType:
+	if index in BRIDGES:
+		return CardData.ComboType.BRIDGE
+	return CardData.ComboType.DETONATE if index in DETONATES else CardData.ComboType.CHAIN
 
 
 static func radius_of(unit: UnitData, index: int) -> float:
@@ -110,14 +121,19 @@ static func is_dot(status: int) -> bool:
 
 
 ## Poison and Burn add up over casts, so skills that reach many (low share) give far less.
-## Stacks that together deal about `damage`: n stacks deal n + (n-1) + ... + 1.
+## Stacks that together deal about `damage`: n stacks deal n + (n-1) + ... + 1 times BattleUnit.STACK_POWER.
 static func dot_stacks(damage: float) -> int:
-	return maxi(int(round((sqrt(8.0 * damage + 1.0) - 1.0) / 2.0)), 1)
+	return maxi(int(round((sqrt(8.0 * damage / BattleUnit.STACK_POWER + 1.0) - 1.0) / 2.0)), 1)
 
 
 ## Weak, Root, Silence and the like last shorter on skills that reach many.
 static func control_seconds(seconds: int, share: float) -> int:
 	return maxi(int(round(seconds * share)), 1)
+
+
+## Stacks of a status that stays, like Strength.
+static func stacks(power: float, factor: float) -> int:
+	return maxi(int(round(power * factor / BattleUnit.STACK_POWER)), 1)
 
 
 static func amount(power: float, factor: float, share: float) -> int:

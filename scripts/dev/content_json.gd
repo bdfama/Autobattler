@@ -15,9 +15,11 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "spells", "folder": "res://data/cards/spells", "type": "CardData", "kind": CardData.Kind.SPELL, "new_folder": "res://data/cards/spells/set"},
 	{"name": "player_cards", "folder": "res://data/cards/players", "type": "CardData", "kind": CardData.Kind.PLAYER},
 	{"name": "skill_cards", "folder": "res://data/cards/skills", "type": "CardData", "kind": CardData.Kind.SKILL},
+	{"name": "player_skills", "folder": "res://data/player_skills", "type": "CardData", "kind": CardData.Kind.PLAYER},
 	{"name": "curses", "folder": "res://data/cards/curses", "type": "CardData", "kind": CardData.Kind.CURSE},
 	{"name": "charms", "folder": "res://data/charms", "type": "CharmData"},
 	{"name": "skill_combos", "folder": "res://data/combos", "type": "SkillComboData"},
+	{"name": "bridges", "folder": "res://data/bridges", "type": "SkillComboData"},
 	{"name": "perks", "folder": "res://data/perks", "type": "PerkData"},
 	{"name": "relics", "folder": "res://data/relics", "type": "RelicData"},
 	{"name": "buff_tiles", "folder": "res://data/buff_tiles", "type": "BuffTileData"},
@@ -83,7 +85,7 @@ func _init(p_lib: ContentLibrary) -> void:
 		_bases[String(entry["class"])] = String(entry["base"])
 	for section in SECTIONS:
 		var found := {}
-		for pool: Dictionary in [lib.cards, lib.charms, lib.combos, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
+		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
 				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters]:
 			for res: Resource in pool.values():
 				if res.resource_path.begins_with(section["folder"] + "/"):
@@ -400,10 +402,69 @@ static func _flat(value: Variant) -> String:
 
 # ---------------------------------------------------------------- import
 
+## Files exported before 2026-12-23 use the old names of two elements.
+const OLD_ELEMENTS := {"Nature": "Earth", "Shadow": "Dark"}
+const ELEMENT_FIELDS: Array[String] = ["element", "element_a", "element_b"]
+
+
+static func _rename_elements(value: Variant) -> void:
+	if value is Array:
+		for each: Variant in value:
+			_rename_elements(each)
+	elif value is Dictionary:
+		for key: Variant in value:
+			var inner: Variant = value[key]
+			if key in ELEMENT_FIELDS and inner is String:
+				value[key] = OLD_ELEMENTS.get(inner, inner)
+			elif key == "elements" and inner is Array:
+				value[key] = inner.map(func(each: Variant) -> Variant: return OLD_ELEMENTS.get(each, each))
+			else:
+				_rename_elements(inner)
+
+
+## Files exported before the player skills also have HP, damage, healing and block ten times as small.
+const OLD_NUMBERS := 10
+const FLAT_FIELDS: Array[String] = ["max_hp", "attack", "bonus_attack", "bonus_hp", "nth_attack_damage", "start_block", "you_attack"]
+const FLAT_EFFECTS := {
+	"DamageEffect": ["amount", "per_level"], "BlockEffect": ["amount", "per_level", "per_armor"],
+	"HealEffect": ["amount", "per_level"], "ReviveEffect": ["fallback_heal", "fallback_per_level"],
+}
+const FLAT_VALUES := {
+	"reactive_nanobloom": "block", "shifting_sands_module": "block", "static_overgrowth": "damage", "barrier_dot": "block",
+	"pebble_shield": "block", "warm_ash": "damage", "wooden_barricade": "hp", "regen_core": "heal",
+}
+
+
+static func _raise_numbers(value: Variant, id: String = "") -> void:
+	if value is Array:
+		for each: Variant in value:
+			_raise_numbers(each, id)
+	elif value is Dictionary:
+		var inside := str(value.get("id", id))
+		for key: Variant in value:
+			var inner: Variant = value[key]
+			if key == "stats" or key == "mods":
+				continue # Percentages.
+			if key == "values" and inner is Dictionary:
+				var flat: String = FLAT_VALUES.get(inside, "")
+				if inner.get(flat) is float:
+					inner[flat] *= OLD_NUMBERS
+			elif inner is float and (key in FLAT_FIELDS or key in FLAT_EFFECTS.get(value.get("type", ""), [])):
+				value[key] = inner * OLD_NUMBERS
+			else:
+				_raise_numbers(inner, inside)
+
+
 ## Compares `edited` with `base` (the export it was made from) and returns what has to change:
 ## {"section", "id", "field", "old", "new", "action": "set" / "add" / "delete", ...}.
 ## Problems land in `errors`, things for a person in `remarks`. Changes nothing.
 func plan(base: Dictionary, edited: Dictionary) -> Array[Dictionary]:
+	_rename_elements(base)
+	_rename_elements(edited)
+	if not base.has("player_skills") and not base.is_empty():
+		_raise_numbers(base)
+		_raise_numbers(edited)
+		base["player_skills"] = [] # Only once.
 	errors.clear()
 	remarks.clear()
 	var steps: Array[Dictionary] = []
@@ -576,7 +637,9 @@ func _plan_fields(section: String, id: String, part: String, res: Resource, base
 			continue
 		var is_skills := part == "unit" and field == "skills"
 		if not is_skills and not props.has(field):
-			errors.append("%s: unknown field \"%s\"" % [where, field])
+			# A field the game dropped since the export only matters when it was edited.
+			if not same(base.get(field), edited.get(field)):
+				errors.append("%s: unknown field \"%s\"" % [where, field])
 			continue
 		var fallback: Variant = null if is_skills else encode(default_of(type).get(field), props[field], type)
 		if not edited.has(field) and (section == RULES or is_skills or field in ALWAYS.get(type, []) or field == "shelved"):

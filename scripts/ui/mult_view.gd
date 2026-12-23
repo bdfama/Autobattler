@@ -5,15 +5,15 @@ extends Control
 ## when it rises, with a floating "+0.2" and its cause. Hover: what built it.
 
 const SIZE := Vector2(180, 108)
-const RULE := "Same element +%s, Shadow/Light +%s, opposite element +%s.\nA wrong element breaks the combo: all Mult won in this fight is gone."
+const RULE := "Chain: same element +%s, opposite +%s, after a Bridge +%s.\nBridge: fits everything.\nDetonate: double Mult, then start over.\nA wrong element breaks the combo."
 const FONT_MIN := 44
 const FONT_MAX := 70
 ## Value at which the number has its full size.
 const FULL_SIZE_AT := 5.0
 ## [value, color]; in between the colors blend.
 const HEAT := [[1.0, Color("f5eedd")], [1.6, Color("ffd23f")], [2.6, Color("ff9a3c")], [4.0, Color("ff5340")]]
-const ELEMENTS: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, CardData.Element.NATURE,
-	CardData.Element.SHADOW, CardData.Element.LIGHT]
+const ELEMENTS: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, CardData.Element.EARTH,
+	CardData.Element.LIGHTNING, CardData.Element.LIGHT, CardData.Element.DARK]
 const FLOAT_SECONDS := 1.1
 const BREAK_COLOR := Color("ff5340")
 
@@ -76,6 +76,12 @@ func on_event(event: Dictionary, mult: TeamMult) -> void:
 	if event["id"] == TeamMult.BREAK:
 		_show_break(event["gain"])
 		return
+	if event["id"] == TeamMult.DETONATE:
+		_show_break(event["gain"], "Detonated")
+		return
+	if event["id"] == &"bridge":
+		_float_text("Bridge: any element fits", Color("ffe38a"), event["id"])
+		return
 	if float(event["gain"]) <= 0.0:
 		_float_text("Combo saved", UiKit.INK, event["id"])
 		return
@@ -119,7 +125,7 @@ func refresh(mult: TeamMult) -> void:
 
 
 static func rule_text() -> String:
-	return RULE % [number_of(CardDB.rules.mult_same), number_of(CardDB.rules.mult_dusk), number_of(CardDB.rules.mult_opposite)]
+	return RULE % [number_of(CardDB.rules.mult_same), number_of(CardDB.rules.mult_opposite), number_of(CardDB.rules.mult_bridge)]
 
 
 static func fitting(mult: TeamMult) -> Array:
@@ -191,9 +197,10 @@ static func element_icon(element: int, side: int) -> TextureRect:
 
 ## The chip on a card that changes the Mult: gold "+0.3", or red "-1.2" when it breaks the
 ## combo; gone when `gain` is 0.
-static func set_chip(parent: Control, gain: float, at: Vector2) -> void:
+## `note` goes under the number: what else the card sets off.
+static func set_chip(parent: Control, gain: float, at: Vector2, note: String = "", detonates: bool = false) -> void:
 	var chip := parent.get_node_or_null("MultChip") as PanelContainer
-	if absf(gain) < 0.0001:
+	if absf(gain) < 0.0001 and note == "":
 		if chip != null:
 			parent.remove_child(chip)
 			chip.queue_free()
@@ -213,11 +220,35 @@ static func set_chip(parent: Control, gain: float, at: Vector2) -> void:
 		var label := UiKit.heading("", 15, UiKit.OUTLINE)
 		label.name = "Gain"
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chip.add_child(label)
+		var column := VBoxContainer.new()
+		column.name = "Column"
+		column.add_theme_constant_override("separation", -4)
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(label)
+		var line := UiKit.small_label("", 13, UiKit.OUTLINE)
+		line.name = "Note"
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(line)
+		chip.add_child(column)
 		parent.add_child(chip)
 	chip.position = at
-	(chip.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color("ffd23f") if gain > 0.0 else BREAK_COLOR
-	(chip.get_node("Gain") as Label).text = gain_text(gain)
+	(chip.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color("ff9a5c") if detonates else (Color("ffd23f") if gain > -0.0001 else BREAK_COLOR)
+	var number := chip.get_node("Column/Gain") as Label
+	number.text = gain_text(gain)
+	number.visible = absf(gain) >= 0.0001 and not detonates
+	var small := chip.get_node("Column/Note") as Label
+	small.text = note
+	small.visible = note != ""
+	chip.reset_size()
+
+
+## What a card does besides its number, from BattleSim.outlook().
+static func note_of(outlook: Dictionary, type: int) -> String:
+	if type == CardData.ComboType.DETONATE:
+		return "Hits with x%s" % number_of(outlook["mult"])
+	if outlook["kind"] == &"break":
+		return "Breaks chain:\n%s" % outlook["skill_name"]
+	return outlook["skill_name"]
 
 
 ## The element of a hand card on its top left corner: the order depends on it. None when neutral.
@@ -241,7 +272,7 @@ static func set_element(parent: Control, element: int, at: Vector2) -> void:
 
 
 ## The combo broke: the number shakes in red and what was lost floats away.
-func _show_break(gain: float) -> void:
+func _show_break(gain: float, word: String = "Broken") -> void:
 	if _tween != null:
 		_tween.kill()
 	_number.scale = Vector2.ONE
@@ -253,7 +284,7 @@ func _show_break(gain: float) -> void:
 	_tween.tween_property(_number, "position", home, 0.05)
 	_tween.tween_interval(0.35)
 	_tween.tween_callback(func() -> void: _number.add_theme_color_override("font_color", heat_color(value)))
-	_float_text("Broken %s" % gain_text(gain), BREAK_COLOR)
+	_float_text("%s %s" % [word, gain_text(gain)], BREAK_COLOR)
 
 
 ## A text with the charm or the element of the card that did it, rising beside the number.

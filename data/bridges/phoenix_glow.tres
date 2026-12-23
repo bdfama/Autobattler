@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillComboData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("heal_effect")
+amount = 250
+per_level = 90
+target = 5
+
+[resource]
+script = ExtResource("c")
+id = &"phoenix_glow"
+display_name = "Phoenix Glow"
+element_a = 3
+element_b = 5
+effects = Array[ExtResource("e")]([SubResource("E0")])
+fx = 6

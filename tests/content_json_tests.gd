@@ -21,6 +21,7 @@ func run() -> void:
 	_test_plan()
 	_test_mistakes()
 	_test_newer_game()
+	_test_old_numbers()
 	_test_guide()
 
 
@@ -121,14 +122,27 @@ func _test_newer_game() -> void:
 	_find(edited, "charms", "spark")["amount"] = 0.2
 	var steps := content.plan(old, edited)
 	t.check(steps.size() == 1 and steps[0]["id"] == "spark" and content.errors.is_empty(), "a newer change in the game stays")
+	var old_names := old.duplicate(true)
+	_find(old_names, "spells", "vine_snare")["element"] = "Nature"
+	t.check(content.plan(old_names, old_names.duplicate(true)).is_empty() and content.errors.is_empty(), "a file with the old element names imports")
 	_find(edited, "charms", "echo")["amount"] = 0.5
 	content.plan(old, edited)
 	t.check(content.errors.size() == 1, "a field that both sides changed is a conflict")
 
 
+## A file from before the big numbers: its flat numbers count for ten.
+func _test_old_numbers() -> void:
+	var base := {"spells": [{"id": "fireball", "effects": [{"type": "DamageEffect", "amount": 27.0, "target": "All Enemies"}]}],
+		"buff_tiles": [{"id": "pebble_shield", "values": {"block": 50.0}}, {"id": "mana_crystal", "values": {"start": 50.0}}],
+		"enemies": [{"id": "slime", "max_hp": 32.0, "crit_chance": 5.0}]}
+	ContentJson._raise_numbers(base)
+	t.check(base["spells"][0]["effects"][0]["amount"] == 270.0 and base["enemies"][0] == {"id": "slime", "max_hp": 320.0, "crit_chance": 5.0}
+		and base["buff_tiles"][0]["values"]["block"] == 500.0 and base["buff_tiles"][1]["values"]["start"] == 50.0, "old numbers count for ten")
+
+
 func _test_guide() -> void:
 	var guide := ContentGuide.new(content).build("test")
-	t.check(guide["mult"]["gains"]["the opposite element (Fire and Water, Shadow and Light)"] == "+" + str(content.lib.rules.mult_opposite),
+	t.check(guide["mult"]["gains"]["the opposite element (Fire and Water, Earth and Lightning, Light and Dark)"] == "+" + str(content.lib.rules.mult_opposite),
 		"the guide shows the numbers of the rules")
 	var missing: PackedStringArray = []
 	_find_types(tree, guide["fields"], missing)

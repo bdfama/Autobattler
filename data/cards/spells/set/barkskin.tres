@@ -16,6 +16,7 @@ script = ExtResource("c")
 id = &"barkskin"
 display_name = "Barkskin"
 element = 2
+combo_type = 1
 rarity = 0
 cost = 1
 art = ExtResource("a")

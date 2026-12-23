@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillComboData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
+[ext_resource type="Script" path="res://scripts/data/effects/draw_cards_effect.gd" id="draw_cards_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("draw_cards_effect")
+amount = 1
+
+[resource]
+script = ExtResource("c")
+id = &"clear_mind"
+display_name = "Clear Mind"
+element_a = 1
+element_b = 5
+effects = Array[ExtResource("e")]([SubResource("E0")])
+fx = 7

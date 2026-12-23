@@ -22,7 +22,7 @@ const DOT_ONWARD := Color("dbe9e2")
 const DOT_OTHER := Color("496566")
 const FADED := Color(0.6, 0.66, 0.68) ## Stops the selected destination doesn't lead to.
 const DRAG_START := 8.0
-const WORLD_ELEMENT := {"verdant": "nature", "ember": "fire", "spire": "shadow"}
+const WORLD_ELEMENT := {"verdant": "earth", "ember": "fire", "spire": "dark"}
 const TYPE_FILES := {
 	MapNode.Type.FIGHT: "node_fight",
 	MapNode.Type.ELITE: "node_elite",

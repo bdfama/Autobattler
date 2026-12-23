@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SkillComboData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("block_effect")
+amount = 80
+per_level = 30
+target = 4
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("apply_status_effect")
+status = 5
+stacks = 3
+per_level = 1
+target = 4
+
+[resource]
+script = ExtResource("c")
+id = &"molten_shell"
+display_name = "Molten Shell"
+element_a = 3
+element_b = 2
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+fx = 0

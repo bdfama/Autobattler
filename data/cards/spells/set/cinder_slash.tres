@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("damage_effect")
-amount = 40
-per_level = 13
+amount = 310
+per_level = 220
 target = 0
 
 [sub_resource type="Resource" id="E1"]

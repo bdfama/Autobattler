@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="Resource_fcblade"]
 script = ExtResource("3_fc2dm")
-amount = 7
+amount = 70
 hits = 6
 per_level = 0
 target = 1
@@ -29,8 +29,8 @@ art = ExtResource("5_art")
 board_scale = 1.5
 unit_class = 1
 preferred_zone = 0
-max_hp = 1500
-attack = 12
+max_hp = 14000
+attack = 200
 attack_interval = 1.2
 attack_range = 1
 ability_name = "Thousand Blades"
@@ -39,4 +39,4 @@ ability_effects = Array[ExtResource("1_fc0ef")]([SubResource("Resource_fcblade")
 magic_power = 10
 magic_resist = 15
 armor = 40
-shadow_resist = -25
+dark_resist = -25
