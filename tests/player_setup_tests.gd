@@ -185,6 +185,8 @@ func _test_screen() -> void:
 		t.check(_save.get_player_skills(player)[1] == other, "a click chooses %s" % other.id)
 		screen.show_tab(1)
 		var size: int = screen.deck.size()
+		screen.shown_card = screen.deck.filter(func(c: CardData) -> bool: return c.is_castable() and not player.own_cards.has(c))[0]
+		screen.refresh()
 		t._press(screen, "Minus")
 		t.check(screen.deck.size() == size - 1 and (screen.find_child("Start", true, false) as Button).disabled, "a deck of 19 can't start")
 		screen._set_filter(3)

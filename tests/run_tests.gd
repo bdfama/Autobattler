@@ -139,6 +139,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_tests.gd").new(self).run()
@@ -3962,8 +3963,8 @@ func _test_prep_chooser() -> void:
 	team.call("pick_up", moss)
 	check(not chooser.visible, "carrying a hero hides the chooser")
 	var glow: Dictionary = board.get("_cells")
-	check(glow[Vector2i(0, 9)].highlighted and glow[Vector2i(6, 5)].highlighted and not glow[Vector2i(3, 6)].highlighted
-		and not glow[Vector2i(3, 2)].highlighted, "every cell the hero can go to glows")
+	check(glow[Vector2i(0, 9)].highlighted and glow[Vector2i(6, 5)].highlighted and glow[Vector2i(3, 6)].highlighted
+		and not glow[Vector2i(3, 2)].highlighted, "every cell the hero can go to glows, also to swap")
 	team.call("put_down")
 	check(chooser.visible and not glow[Vector2i(0, 9)].highlighted, "cancelling brings the chooser back")
 	team.call("pick_up", moss)

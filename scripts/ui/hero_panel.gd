@@ -131,7 +131,7 @@ static func lone_wolf_text(bonus: Dictionary) -> String:
 	var list: PackedStringArray = []
 	if bonus["attack"] > 0:
 		list.append("+%d%% attack" % bonus["attack"])
-	list.append("+%d%% HP" % bonus["hp"])
+	list.append("%d%% less damage taken" % bonus["less_damage"])
 	list.append("+%d%% magic" % int(bonus["magic"]))
 	return "Lone Wolf x%d: %s" % [spots, ", ".join(list)]
 

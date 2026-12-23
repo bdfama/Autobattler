@@ -28,6 +28,8 @@ func _option_tile(option: StringName, first: bool) -> PlaceChoice:
 	match option:
 		&"remove":
 			tile.setup("remove", "Reflect", first).add_line("Remove a card").pressed.connect(_remove)
+		&"recruit":
+			tile.setup("team", "Recruit", first).add_line("Recruit a hero").pressed.connect(_recruit)
 		&"study":
 			tile.setup("study", "Study", first).add_line("Upgrade a spell").pressed.connect(_study)
 		&"meditate":
@@ -56,6 +58,12 @@ func _option_tile(option: StringName, first: bool) -> PlaceChoice:
 func _free_gems() -> void:
 	RunState.unlock_gear()
 	EventBus.go_to("map")
+
+
+## The pick itself is on the map.
+func _recruit() -> void:
+	if RunState.rest_recruit():
+		EventBus.go_to("map")
 
 
 func _rest() -> void:

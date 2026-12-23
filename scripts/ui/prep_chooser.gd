@@ -81,5 +81,10 @@ func set_step(step: int) -> void:
 		_steps[i].add_theme_color_override("font_color", UiKit.GOLD if i == step else UiKit.MUTED)
 
 
+## The title of the step, with its count.
+func set_title(text: String) -> void:
+	_title.text = text
+
+
 func _center() -> void:
 	position = (CENTER - size / 2.0).round()

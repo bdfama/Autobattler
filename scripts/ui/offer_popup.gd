@@ -394,8 +394,10 @@ func _build_buttons() -> void:
 		var press := func() -> void:
 			close()
 			bought.emit()
-		if _info["maxed"]:
-			buy = UiKit.button("Max level", press, 180)
+		var refused: String = _info.get("refused", "Max level" if _info["maxed"] else "")
+		if refused != "":
+			can = false
+			buy = UiKit.button(refused, press, 180)
 			buy.disabled = true
 		else:
 			buy = UiKit.price_button("Buy", price, press, 180, "", can, true)

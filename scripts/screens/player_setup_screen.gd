@@ -9,7 +9,8 @@ enum Tab { SKILLS, DECK, LOOKS }
 const DECK_ORDER := preload("res://scripts/screens/deck_builder_screen.gd")
 const DIR := "res://art/ui/player_setup/"
 const TAB_NAMES: Array[String] = ["Skills", "Deck", "Card design"]
-const FILTERS: Array[String] = ["In deck", "Heroes", "Skills", "Spells"]
+## After "In deck" the three groups, each with its count.
+const FILTER_GROUPS: Array = [-1, DeckGroups.Group.HEROES, DeckGroups.Group.SKILLS, DeckGroups.Group.CARDS]
 const KEYS: Array[String] = ["Q", "W"]
 const LEFT := 56.0
 const WIDTH := 640.0
@@ -117,8 +118,9 @@ func refresh() -> void:
 		Tab.LOOKS:
 			_fill_looks()
 	_fill_nav()
-	_start.disabled = CardDB.library.validate_deck(deck) != ""
-	_start.tooltip_text = CardDB.library.validate_deck(deck)
+	var problem := CardDB.library.validate_deck(deck, player_class)
+	_start.disabled = problem != ""
+	_start.tooltip_text = problem
 	var locks := get_node_or_null("DevLocks") as Button
 	if locks != null:
 		locks.text = "Dev: all open" if SaveManager.ignore_locks else "Dev: locks on"
@@ -187,7 +189,7 @@ func _fill_nav() -> void:
 		b.add_child(row)
 		for part in _nav_pictures(i):
 			row.add_child(part)
-		var words := UiKit.heading("Deck %d/%d" % [deck.size(), CardDB.rules.deck_size] if i == Tab.DECK else TAB_NAMES[i], 17, UiKit.INK)
+		var words := UiKit.heading("Deck %d/%d" % [deck.size(), _deck_size()] if i == Tab.DECK else TAB_NAMES[i], 17, UiKit.INK)
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		words.position = Vector2(4, 80)
 		words.size = Vector2(138, 26)
@@ -226,6 +228,10 @@ func _lock_count(count: Vector2i) -> Control:
 		plate.size = plate.get_combined_minimum_size()
 		plate.position = Vector2(154 - plate.size.x, -14))
 	return plate
+
+
+func _deck_size() -> int:
+	return player_class.deck_cards + player_class.deck_skills + player_class.deck_heroes
 
 
 # --- Skills ---
@@ -346,19 +352,20 @@ func _collection() -> Array:
 
 
 func _in_filter(card: CardData) -> bool:
-	match filter:
-		0:
-			return deck.has(card)
-		1:
-			return card.kind == CardData.Kind.HERO
-		2:
-			return card.is_gear()
-	return card.is_castable()
+	if filter == 0:
+		return deck.has(card)
+	return DeckGroups.group_of(card) == FILTER_GROUPS[filter]
 
 
 func _fill_deck() -> void:
-	for i in FILTERS.size():
-		var b := UiKit.button(FILTERS[i], _set_filter.bind(i), 100)
+	for i in FILTER_GROUPS.size():
+		var group: int = FILTER_GROUPS[i]
+		var words := "In deck" if group < 0 else DeckGroups.text(deck, player_class, group)
+		var b := UiKit.button(words, _set_filter.bind(i), 100)
+		if group >= 0:
+			var full := DeckGroups.count(deck, group) == DeckGroups.size_of(player_class, group)
+			for state: String in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
+				b.add_theme_color_override(state, UiKit.BETTER if full else UiKit.WORSE)
 		b.name = "Filter_%d" % i
 		b.toggle_mode = true
 		b.button_pressed = i == filter
@@ -366,9 +373,12 @@ func _fill_deck() -> void:
 		b.position = Vector2(i * 108, -2)
 		_panel.add_child(b)
 	var cards := _collection().filter(_in_filter)
-	# Open ones first, then heroes, gear, spells; by cost and name.
-	var open: Array = DECK_ORDER.sorted_cards(cards.filter(SaveManager.is_card_unlocked))
-	cards = open + DECK_ORDER.sorted_cards(cards.filter(func(c: CardData) -> bool: return not SaveManager.is_card_unlocked(c)))
+	# Your own first, then the open ones: heroes, gear, spells; by cost and name.
+	var own: Array = DECK_ORDER.sorted_cards(cards.filter(
+		func(c: CardData) -> bool: return DeckGroups.is_own(player_class, c)))
+	var others := cards.filter(func(c: CardData) -> bool: return not DeckGroups.is_own(player_class, c))
+	cards = own + DECK_ORDER.sorted_cards(others.filter(SaveManager.is_card_unlocked)) \
+		+ DECK_ORDER.sorted_cards(others.filter(func(c: CardData) -> bool: return not SaveManager.is_card_unlocked(c)))
 	if not cards.has(shown_card):
 		shown_card = cards[0] if not cards.is_empty() else null
 	var scroll := ScrollContainer.new()
@@ -394,7 +404,8 @@ func _mini(card: CardData) -> Button:
 	b.custom_minimum_size = b.size
 	b.tooltip_text = card.display_name
 	var count := deck.count(card)
-	var open := SaveManager.is_card_unlocked(card)
+	var own := DeckGroups.is_own(player_class, card)
+	var open := own or SaveManager.is_card_unlocked(card)
 	var picture := _card_picture(card, MINI - 14)
 	picture.position = Vector2(7, 7)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -413,6 +424,13 @@ func _mini(card: CardData) -> Button:
 			badge.size = badge.get_combined_minimum_size()
 			badge.position = b.size - badge.size + Vector2(3, 3))
 		b.add_child(badge)
+	if own:
+		b.tooltip_text = "%s\nYour own card. %s." % [card.display_name, DeckGroups.OWN_NOTE]
+		var mark := OfferTile.plate(Color("ffd76a"), UiKit.OUTLINE, 3)
+		mark.name = "Own"
+		mark.add_child(UiKit.heading("Own", 12, Color("1c1200")))
+		mark.position = Vector2(-3, -5)
+		b.add_child(mark)
 	b.pressed.connect(func() -> void:
 		shown_card = card
 		refresh())
@@ -425,6 +443,15 @@ func _fill_close_up() -> void:
 	view.position = Vector2(WIDTH - CardView.FULL_SIZE.x, 0)
 	_panel.add_child(view)
 	var at := Vector2(WIDTH - CardView.FULL_SIZE.x, CardView.FULL_SIZE.y + 12)
+	if DeckGroups.is_own(player_class, shown_card):
+		var note := UiKit.label("%dx · %s" % [deck.count(shown_card), DeckGroups.OWN_NOTE], 16, UiKit.GOLD)
+		note.name = "OwnNote"
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		note.position = at
+		note.size = Vector2(CardView.FULL_SIZE.x, 48)
+		_panel.add_child(note)
+		return
 	if not SaveManager.is_card_unlocked(shown_card):
 		var buy := UiKit.icon_button("Unlock", "gem", str(shown_card.unlock_cost_gems), UiKit.GLOW, _unlock, int(CardView.FULL_SIZE.x), "",
 			SaveManager.gems >= shown_card.unlock_cost_gems)
@@ -433,16 +460,16 @@ func _fill_close_up() -> void:
 		_panel.add_child(buy)
 		return
 	var count := deck.count(shown_card)
-	var limit := CardDB.rules.max_spell_copies if shown_card.is_castable() else 1
-	var full := deck.size() >= CardDB.rules.deck_size
+	var limit := DeckGroups.limit(player_class, shown_card)
+	var refused := DeckGroups.refusal(deck, player_class, shown_card)
 	var minus := UiKit.button("−", _change.bind(-1), 52)
 	minus.name = "Minus"
 	minus.disabled = count == 0
 	minus.position = at
 	var plus := UiKit.button("+", _change.bind(1), 52)
 	plus.name = "Plus"
-	plus.disabled = count >= limit or full
-	plus.tooltip_text = "The deck is full. Take a card out first." if full and count < limit else ""
+	plus.disabled = refused != ""
+	plus.tooltip_text = refused
 	plus.position = at + Vector2(CardView.FULL_SIZE.x - 52, 0)
 	var number := UiKit.heading("%d/%d" % [count, limit], 20, UiKit.INK)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -464,7 +491,7 @@ func _change(by: int) -> void:
 		deck.append(shown_card)
 	else:
 		deck.erase(shown_card)
-	if CardDB.library.validate_deck(deck) == "":
+	if CardDB.library.validate_deck(deck, player_class) == "":
 		SaveManager.set_deck(player_class, deck)
 	Sfx.play("card")
 	refresh()

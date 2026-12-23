@@ -142,13 +142,12 @@ func _build() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
-	var rules := CardDB.rules
 	for tab in _class_tabs:
 		tab.set_pressed_no_signal(tab.get_meta("class") == player_class)
 	for card: CardData in _views:
 		var view: CardView = _views[card]
 		var count := deck.count(card)
-		var limit := rules.max_spell_copies if card.is_castable() else 1
+		var limit := DeckGroups.limit(player_class, card)
 		view.dimmed = count >= limit
 		view.tooltip_text = "In deck: %d/%d. Click to add." % [count, limit]
 
@@ -157,8 +156,15 @@ func _build() -> void:
 	side.custom_minimum_size = Vector2(330, 0)
 	side.add_theme_constant_override("separation", 4)
 	_root.add_child(side)
-	var error := CardDB.library.validate_deck(deck)
-	side.add_child(UiKit.label("%s deck %d/%d" % [player_class.display_name, deck.size(), rules.deck_size], 24, UiKit.GOLD if error == "" else Color("ff8a8a")))
+	var error := CardDB.library.validate_deck(deck, player_class)
+	side.add_child(UiKit.label("%s deck" % player_class.display_name, 24, UiKit.GOLD if error == "" else Color("ff8a8a")))
+	var totals := HBoxContainer.new()
+	totals.name = "Counts"
+	totals.add_theme_constant_override("separation", 14)
+	side.add_child(totals)
+	for group: DeckGroups.Group in DeckGroups.Group.values():
+		var full := DeckGroups.count(deck, group) == DeckGroups.size_of(player_class, group)
+		totals.add_child(UiKit.label(DeckGroups.text(deck, player_class, group), 16, UiKit.BETTER if full else UiKit.WORSE))
 	var counts := {}
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1
@@ -172,16 +178,25 @@ func _build() -> void:
 	list_scroll.add_child(list)
 	var sorted: Array = counts.keys()
 	sorted.sort_custom(func(a: CardData, b: CardData) -> bool:
+		if DeckGroups.is_own(player_class, a) != DeckGroups.is_own(player_class, b):
+			return DeckGroups.is_own(player_class, a)
 		return a.kind < b.kind if a.kind != b.kind else a.display_name < b.display_name)
 	for card: CardData in sorted:
 		var row := Button.new()
-		var cost := "" if card.is_gear() else ", %d" % card.cost # Gear is free to equip.
+		# Gear and heroes cost no energy.
+		var cost := "" if card.is_gear() or (card.kind == CardData.Kind.HERO and not card.is_totem()) else ", %d" % card.cost
 		row.text = "%dx  %s  (%s%s)" % [counts[card], card.display_name, CardData.kind_name(card.kind), cost]
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.tooltip_text = "Click to remove one"
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.clip_text = true
 		row.pressed.connect(_remove.bind(card))
+		if DeckGroups.is_own(player_class, card):
+			row.text = "%dx  %s  (your own)" % [counts[card], card.display_name]
+			row.tooltip_text = DeckGroups.OWN_NOTE
+			row.name = "Own_%s" % card.id
+			list.add_child(row)
+			continue
 		var minus := UiKit.button("−", _remove.bind(card), 40)
 		minus.name = "Remove"
 		minus.custom_minimum_size.y = 0
@@ -241,18 +256,15 @@ func _shown(card: CardData) -> bool:
 
 
 func _add(card: CardData) -> void:
-	var limit := CardDB.rules.max_spell_copies if card.is_castable() else 1
-	if deck.count(card) >= limit:
-		_notice = "%s: at most %d in a deck." % [card.display_name, limit]
-	elif deck.size() >= CardDB.rules.deck_size:
-		_notice = "Deck is full. Click − to remove a card first."
-	else:
+	_notice = DeckGroups.refusal(deck, player_class, card)
+	if _notice == "":
 		deck.append(card)
-		_notice = ""
 	_build()
 
 
 func _remove(card: CardData) -> void:
+	if DeckGroups.is_own(player_class, card):
+		return
 	deck.erase(card)
 	_notice = ""
 	_build()
@@ -281,7 +293,7 @@ func _confirm_leave() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(overlay)
 	var column := UiKit.centered_column(overlay)
-	var error := CardDB.library.validate_deck(deck)
+	var error := CardDB.library.validate_deck(deck, player_class)
 	column.add_child(UiKit.title("Deck not saved"))
 	var reason := error if error != "" else "Your changes are not saved yet."
 	for text: String in [reason, "Leaving keeps your last saved deck."]:

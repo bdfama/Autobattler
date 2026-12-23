@@ -11,7 +11,6 @@ extends Resource
 @export var max_energy: int = 10
 
 @export_group("Cards")
-@export var deck_size: int = 20
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
 ## You never hold more cards than this; extra draws stay in the deck.
