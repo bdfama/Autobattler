@@ -24,6 +24,12 @@ const LAYOUTS: Dictionary = {
 	&"storm": {"island": &"storm", "gone": [], "spots": {}},
 	&"storm_2": {"island": &"storm", "gone": [], "spots": {Vector2i(3, 3): Spot.MIRE}},
 	&"storm_3": {"island": &"storm", "gone": [], "spots": {Vector2i(2, 4): Spot.EMBER, Vector2i(4, 3): Spot.MIRE}},
+	&"light": {"island": &"light", "gone": [], "spots": {}},
+	&"light_2": {"island": &"light", "gone": [], "spots": {Vector2i(3, 3): Spot.EMBER}},
+	&"light_3": {"island": &"light", "gone": [], "spots": {Vector2i(2, 3): Spot.EMBER, Vector2i(4, 4): Spot.EMBER}},
+	&"water": {"island": &"water", "gone": [], "spots": {}},
+	&"water_2": {"island": &"water", "gone": [], "spots": {Vector2i(3, 3): Spot.MIRE}},
+	&"water_3": {"island": &"water", "gone": [], "spots": {Vector2i(2, 4): Spot.MIRE, Vector2i(4, 3): Spot.MIRE}},
 }
 ## Cells of the buff tiles you earn per zone, in that order. They exist on every layout.
 const TILE_CELLS: Dictionary = {
@@ -36,7 +42,11 @@ const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember
 
 ## Fights whose enemies are mostly of this element have their own battlefield in every world: one
 ## layout per world, with as many debuff spots as the other layouts there.
-const ELEMENT_LAYOUTS: Dictionary = {CardData.Element.LIGHTNING: [&"storm", &"storm_2", &"storm_3"]}
+const ELEMENT_LAYOUTS: Dictionary = {
+	CardData.Element.LIGHTNING: [&"storm", &"storm_2", &"storm_3"],
+	CardData.Element.LIGHT: [&"light", &"light_2", &"light_3"],
+	CardData.Element.WATER: [&"water", &"water_2", &"water_3"],
+}
 
 var id: StringName = &"plain"
 var island: StringName = &"verdant"

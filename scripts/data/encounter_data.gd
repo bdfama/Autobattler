@@ -34,6 +34,14 @@ func main_element() -> CardData.Element:
 	return best
 
 
+## The element that picks the battlefield: a final boss fights on its own ground, whatever its
+## helpers are.
+func battlefield_element() -> CardData.Element:
+	if final_boss and not enemies.is_empty() and enemies[0] != null and enemies[0].unit != null:
+		return enemies[0].unit.element
+	return main_element()
+
+
 func describe() -> String:
 	var names: PackedStringArray = []
 	for slot in enemies:
