@@ -166,20 +166,8 @@ static func breakdown(total: float, rows: Array) -> String:
 		var charm: CharmData = CardDB.library.charms.get(id)
 		var title: String = "Combo" if id == &"cards" else (charm.display_name if charm != null else String(id).capitalize())
 		var count: int = row["count"]
-		var amount: float = row["amount"]
-		match row["op"]:
-			CharmData.Op.ADD:
-				if count > 0 and amount > 0.0:
-					lines.append("%s %s%s" % [title, gain_text(amount * count), " (%d times)" % count if count > 1 else ""])
-				elif id != &"cards":
-					lines.append("%s: nothing yet" % title)
-			CharmData.Op.TIMES:
-				lines.append("%s %s" % [title, text_of(amount) if count > 0 else "(not active)"])
-			CharmData.Op.KEEP:
-				if charm != null and charm.rule == &"forgive":
-					lines.append("%s: %d wrong left" % [title, count])
-				elif charm != null:
-					lines.append("%s: %s" % [title, charm.build_description()])
+		var amount: String = text_of(row["amount"]) if row["op"] == &"times" else gain_text(row["amount"])
+		lines.append("%s %s%s" % [title, amount, " (%d times)" % count if count > 1 and id != &"cards" else ""])
 	return "\n".join(lines)
 
 

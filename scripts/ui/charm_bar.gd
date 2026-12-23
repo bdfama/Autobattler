@@ -15,7 +15,6 @@ var editable: bool = false
 var large: bool = false
 ## Seat picked up by a click, -1 = none.
 var picked: int = -1
-var _mult: TeamMult ## The fight's Mult; null outside a fight.
 var _follows_run: bool = true
 
 
@@ -45,9 +44,8 @@ func setup_large() -> CharmBar:
 	return setup(true)
 
 
-## The charms are fixed from here on; `mult` says which count.
-func set_fight(mult: TeamMult) -> void:
-	_mult = mult
+## The charms are fixed from here on.
+func set_fight(_mult: TeamMult) -> void:
 	editable = false
 	picked = -1
 	_follows_run = false
@@ -55,10 +53,7 @@ func set_fight(mult: TeamMult) -> void:
 
 
 func update_fight() -> void:
-	for i in RunState.charms.size():
-		var seat := get_node_or_null("Charm_%d" % i) as Button
-		if seat != null:
-			_light(seat, _mult.active(i))
+	pass
 
 
 func refresh() -> void:
@@ -86,10 +81,7 @@ static func tooltip_of(charm: CharmData) -> String:
 
 
 func _active_in_fight() -> Array:
-	var active: Array = []
-	for i in RunState.charms.size():
-		active.append(_mult.active(i))
-	return active
+	return RunState.start_mult()["active"] if not RunState.charms.is_empty() else []
 
 
 func _build(active: Array) -> void:
