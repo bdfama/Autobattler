@@ -212,7 +212,7 @@ func _test_classes() -> void:
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
 	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
-	check(tough.units[0].max_hp == 460, "warrior passive gives every hero +15%% HP: %d" % tough.units[0].max_hp)
+	check(tough.units[0].max_hp == 420, "warrior passive gives every hero +5%% HP: %d" % tough.units[0].max_hp)
 	var energy := 0
 	for effect in mage.passive.effects:
 		energy += effect.energy_bonus()
