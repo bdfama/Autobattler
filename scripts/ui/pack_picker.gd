@@ -11,58 +11,6 @@ const POP_GAP := 0.18
 const TITLES := {&"heroes": "Hero pack", &"cards": "Spell pack"}
 
 
-## The sealed pack: its picture on a slow glow with a few twinkles. A click opens it.
-class PackArt extends Control:
-	signal pressed
-
-	const PICTURE := "res://art/ui/pack_%s.png"
-	const GLOWS := {&"heroes": Color("5fc4b0"), &"cards": Color("f0a040")}
-	## Twinkle places around the picture, each with its own moment.
-	const TWINKLES: Array[Vector3] = [Vector3(-50, -46, 0.0), Vector3(52, -18, 0.9), Vector3(-44, 40, 1.7),
-		Vector3(46, 52, 0.4), Vector3(30, -62, 1.3)]
-
-	var kind: StringName = &"heroes"
-	var _time: float = 0.0
-	var _picture: Texture2D
-
-	func setup(p_kind: StringName) -> PackArt:
-		kind = p_kind
-		_picture = load(PICTURE % kind)
-		custom_minimum_size = Vector2(120, 156)
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		return self
-
-	func _process(delta: float) -> void:
-		_time += delta
-		queue_redraw()
-
-	func _gui_input(event: InputEvent) -> void:
-		var click := event as InputEventMouseButton
-		if click != null and not click.pressed and click.button_index == MOUSE_BUTTON_LEFT \
-				and Rect2(Vector2.ZERO, size).has_point(click.position):
-			pressed.emit()
-
-	func _draw() -> void:
-		var middle := (size / 2.0).floor()
-		var pulse := 0.5 + 0.5 * sin(_time * 2.4)
-		var glow: Color = GLOWS[kind]
-		for i in 5:
-			draw_circle(middle, 74.0 - i * 9.0 + pulse * 3.0, Color(glow, 0.035 + 0.02 * pulse))
-		var drawn := _picture.get_size() * 3.0
-		var at := middle - drawn / 2.0 + Vector2(0, roundf(sin(_time * 1.7) * 3.0))
-		draw_texture_rect(_picture, Rect2(at.round(), drawn), false)
-		for twinkle: Vector3 in TWINKLES:
-			var shine := maxf(0.0, sin(_time * 2.2 + twinkle.z * 3.0))
-			if shine < 0.3:
-				continue
-			var spot := middle + Vector2(twinkle.x, twinkle.y)
-			var arm := roundf(shine * 3.0) * 2.0
-			var color := Color(UiKit.TRIM_LIGHT, shine)
-			draw_rect(Rect2(spot - Vector2(1, arm + 1), Vector2(2, arm * 2 + 2)), color)
-			draw_rect(Rect2(spot - Vector2(arm + 1, 1), Vector2(arm * 2 + 2, 2)), color)
-
-
 var _kind: StringName
 var _cards: Array[CardData] = []
 var _taken: bool = false
