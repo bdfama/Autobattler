@@ -154,7 +154,7 @@ func on_second(sim: BattleSim) -> void:
 				for foe in sim.living(BattleSim.Team.ENEMY):
 					if _poisoned_by(foe, unit):
 						var credited := _credit(sim, unit)
-						sim.lose_hp(foe, maxi(int(round(foe.max_hp * _value(unit, "percent") / 100.0)), 1), "Poison", unit)
+						sim.lose_hp(foe, maxi(int(round(foe.max_hp * _value(unit, "percent") / 100.0)), 1), "Poison", unit, false)
 						sim._source = credited
 
 

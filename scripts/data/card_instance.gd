@@ -39,6 +39,10 @@ var part: CardData
 var part_level: int = 1
 ## Gear: stuck on its holder since a fight started. Freed at some campfires and after each world.
 var locked: bool = false
+## Heroes: half hearts with you, 0 to BondData.LOVE. Only one hero per run gets above BondData.CLOSE.
+var bond: int = 0
+## Heroes: whose bond skill you share ("" = its own); a merge can bring in the love of the other half.
+var bond_unit: StringName = &""
 ## The player as a gear holder (RunState.you). Has `slots` gear slots and no unit.
 var is_you: bool = false
 var slots: int = 0
@@ -97,6 +101,13 @@ func fused_combo() -> SkillComboData:
 		if combo.matches(data.element, part.element):
 			return combo
 	return null
+
+
+## The bond skill you share with this hero, or null.
+func bond_skill() -> BondData:
+	if bond < BondData.LOVE or data == null or data.unit == null:
+		return null
+	return BondData.by_id(bond_unit if bond_unit != &"" else data.unit.id)
 
 
 func origin_name() -> String:

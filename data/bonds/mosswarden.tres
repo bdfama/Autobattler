@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mosswarden"
+chats = Array[Dictionary]([{
+"line": "Shh. A snail is crossing my boot.",
+"answers": ["We wait until it is across.", "Shall I move it?", "It is a snail."],
+"replies": ["Aye. No hurry. Good soul.", "It knows the way.", "And you are a human. So?"]
+}, {
+"line": "My shield has a crack. Fourth winter now.",
+"answers": ["Tell me about the first one.", "Buy a new one.", "It still holds."],
+"replies": ["Sit down, then. It is a long one.", "New ones have no stories.", "Aye. It does."]
+}, {
+"line": "Something is growing in my beard. A daisy, I think.",
+"answers": ["Let it grow. It suits you.", "Give it some water.", "You should wash."],
+"replies": ["I hoped you would say that.", "It gets my soup.", "I did. In spring."]
+}])
+love_line = "The daisy opened today. I want you to have it."
+love_answer = "I will keep it always. I love you."
+love_reply = "Slow things last longest. So will we."
+skill_name = "Shoulder to Shoulder"
+description = "For {seconds}s you share one shield of {shield}. {share}% of the damage it takes goes back to the attacker."
+values = {"shield_power": 4.0, "seconds": 6.0, "share": 50.0}

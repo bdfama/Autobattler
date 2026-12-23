@@ -115,6 +115,13 @@ func all_relics() -> Array[RelicData]:
 	return list
 
 
+func all_charms() -> Array[CharmData]:
+	var list: Array[CharmData] = []
+	list.assign(library.charms.values())
+	list.sort_custom(func(a: CharmData, b: CharmData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
 func encounters_for(kind: EncounterData.Kind, floor_number: int, act: int = 1) -> Array[EncounterData]:
 	var list: Array[EncounterData] = []
 	for e: EncounterData in library.encounters.values():

@@ -7,8 +7,13 @@ const LANES := 5 ## Map columns.
 const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
 const SERVICE_REACH := 3 ## A shop, rest or well is always reachable within this many floors.
 const MAX_TYPE_ROLLS := 50 ## Node type rolls per map before giving up on the guarantees.
+## Third answer of the love scene, after love_answer and "Friends for life." (BondData).
+const LOVE_FRIENDS := "Friends for life."
+const LOVE_LATER := "Not yet."
+const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than gold.", "Then I wait. The fire is not going anywhere."]
 ## Kinds of surprise pack a shop can sell; a new kind also needs a case in _pack_pool().
-const PACK_KINDS: Array[StringName] = [&"heroes", &"cards"]
+const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms"]
+const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 
 var active: bool = false
 ## This run is the one in the autosave (RunSave), so ending it clears the file. Runs that
@@ -29,6 +34,11 @@ var board: Dictionary = {}
 var relics: Array[RelicData] = []
 ## Relic id -> stacks of relics that grow during the run.
 var relic_stacks: Dictionary = {}
+## Charms in their seats, left to right (at most rules.charm_seats); they raise the Mult.
+var charms: Array[CharmData] = []
+## Charms to take one of (run start, elite, boss); empty = no choice.
+var charm_offer: Array[CharmData] = []
+var bosses_beaten: int = 0
 ## Heroes and skills of the previous fight ("" = no fight yet), see _fingerprint().
 var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
@@ -46,6 +56,15 @@ var _acquired_heroes: Dictionary = {}
 ## Campfire options of the node in `_rest_key` (act, node).
 var _rest_options: Array[StringName] = []
 var _rest_key := Vector2i(-1, -1)
+## Campfire (act, node) where a hero was talked to; one talk per campfire.
+var _talk_key := Vector2i(-1, -1)
+## Hero unit id -> chat indexes had this run, the one longest ago first.
+var _chats_had: Dictionary = {}
+## Heroes that gained half a heart in the last fight.
+var last_bond_gains: Array[CardInstance] = []
+## The bond card of this fight and what it was built from. Not saved (RunSave.SKIP).
+var _bond_card: CardInstance
+var _bond_card_key: String = ""
 ## Cards that leveled up and still wait for the player to pick a perk.
 ## Each entry: {"card": CardInstance, "options": Array[PerkData]}.
 var pending_level_ups: Array[Dictionary] = []
@@ -97,6 +116,9 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	board.clear()
 	relics.clear()
 	relic_stacks.clear()
+	charms.clear()
+	charm_offer.clear()
+	bosses_beaten = 0
 	_team_fingerprint = ""
 	afflictions.clear()
 	blessings.clear()
@@ -104,6 +126,10 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	pending_level_ups.clear()
 	_acquired_heroes.clear()
 	_rest_key = Vector2i(-1, -1)
+	_talk_key = Vector2i(-1, -1)
+	_chats_had.clear()
+	last_bond_gains.clear()
+	_bond_card = null
 	you = CardInstance.new()
 	you.is_you = true
 	_deal_starting_cards(SaveManager.get_deck(player_class))
@@ -118,6 +144,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	pending_next_act = false
 	_update_you_slots()
 	_generate_map()
+	_offer_start_charms()
 	active = true
 	changed.emit()
 
@@ -620,6 +647,8 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	var fingerprint := _fingerprint()
 	var team_changed := _team_fingerprint != "" and fingerprint != _team_fingerprint
 	_team_fingerprint = fingerprint
+	last_bond_gains.clear()
+	_bond_card = null
 	hp = player_hp
 	# Damage stays on heroes until a campfire or well heals it.
 	for hero: CardInstance in wounds:
@@ -644,9 +673,12 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	gold += last_interest + last_gold_reward
 	_grow_relics(not fallen.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
+	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
+		_grow_bonds()
 	if map[current_node].type == MapNode.Type.BOSS:
 		# Every boss gives a relic. The last boss of an act opens the next act.
 		pending_relic_choice = true
+		bosses_beaten += 1
 		# The first three also give a buff tile.
 		_offer_tiles()
 		if map[current_node].floor_index == act_floors() - 1:
@@ -654,9 +686,12 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 			if act == rules.bosses_per_act.size() and not cleared_all_acts:
 				cleared_all_acts = true
 				SaveManager.add_gems(rules.victory_gems)
+		charm_offer = random_charms(CHARM_OFFERS)
 		changed.emit()
 		return "reward"
 	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
+	if is_elite_node():
+		charm_offer = random_charms(CHARM_OFFERS)
 	changed.emit()
 	return "reward"
 
@@ -716,6 +751,135 @@ func _add_scars(wounds: Dictionary) -> void:
 	for hero: CardInstance in wounds:
 		if (1.0 - float(wounds[hero])) * 100.0 < float(veteran.values["limit"]):
 			hero.scars = mini(hero.scars + 1, int(veteran.values["max"]))
+
+
+## Half a heart for every hero still standing after a hard fight (fallen ones left the board).
+func _grow_bonds() -> void:
+	for hero: CardInstance in board.values():
+		if hero.bond < BondData.CLOSE:
+			hero.bond += 1
+			last_bond_gains.append(hero)
+
+
+# ---------------------------------------------------------------- hearts
+
+## A campfire, nobody talked at it yet, and this hero of yours has something to say.
+func can_talk(hero: CardInstance) -> bool:
+	if not active or current_node < 0 or map[current_node].type != MapNode.Type.REST:
+		return false
+	if _talk_key == Vector2i(act, current_node) or hero == null or not deck.has(hero):
+		return false
+	return hero.data.kind == CardData.Kind.HERO and BondData.of(hero.data.unit) != null
+
+
+## {"love": bool, "line": String, "answers": Array[String] in shown order}, {} if you can't talk.
+## The same on every call; the talk only counts once it is answered.
+func start_talk(hero: CardInstance) -> Dictionary:
+	if not can_talk(hero):
+		return {}
+	var bond := BondData.of(hero.data.unit)
+	if _is_love_scene(hero):
+		var answers: Array[String] = [bond.love_answer, LOVE_FRIENDS, LOVE_LATER]
+		return {"love": true, "line": bond.love_line, "answers": answers}
+	var chat: Dictionary = bond.chats[_pick_chat(bond)]
+	var shown: Array[String] = []
+	for index in _answer_order(bond):
+		shown.append(chat["answers"][index])
+	return {"love": false, "line": chat["line"], "answers": shown}
+
+
+## {"reply": String, "gain": half hearts, "love": bool}, {} if you can't talk or there is no such answer.
+func answer_talk(hero: CardInstance, shown_index: int) -> Dictionary:
+	if not can_talk(hero) or shown_index < 0 or shown_index > 2:
+		return {}
+	var bond := BondData.of(hero.data.unit)
+	var before := hero.bond
+	var reply: String
+	var love := false
+	if _is_love_scene(hero):
+		love = shown_index < 2
+		if love:
+			hero.bond = BondData.LOVE
+		reply = bond.love_reply if shown_index == 0 else LOVE_REPLIES[shown_index - 1]
+	else:
+		var chat := _pick_chat(bond)
+		var answer: int = _answer_order(bond)[shown_index]
+		if answer == 0:
+			hero.bond = maxi(hero.bond, mini(hero.bond + 2, BondData.CLOSE))
+		reply = bond.chats[chat]["replies"][answer]
+		var had: Array = _chats_had.get(bond.id, [])
+		had.erase(chat)
+		had.append(chat)
+		_chats_had[bond.id] = had
+		SaveManager.mark_chat_seen(bond.id, chat)
+	_talk_key = Vector2i(act, current_node)
+	changed.emit()
+	return {"reply": reply, "gain": hero.bond - before, "love": love}
+
+
+func _is_love_scene(hero: CardInstance) -> bool:
+	return hero.bond >= BondData.CLOSE and beloved() == null
+
+
+## The first chat not had this run, never seen ones first; else the one had longest ago.
+func _pick_chat(bond: BondData) -> int:
+	var had: Array = _chats_had.get(bond.id, [])
+	var fresh: Array = range(bond.chats.size()).filter(func(i: int) -> bool: return not had.has(i))
+	if fresh.is_empty():
+		return had[0]
+	for index: int in fresh:
+		if not SaveManager.has_seen_chat(bond.id, index):
+			return index
+	return fresh[0]
+
+
+## Shown position -> answer index in the data, fixed per node and hero.
+func _answer_order(bond: BondData) -> Array[int]:
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash("talk:%d:%d:%d:%s" % [seed_value, act, current_node, bond.id])
+	var left: Array[int] = [0, 1, 2]
+	var order: Array[int] = []
+	while not left.is_empty():
+		order.append(left.pop_at(roll.randi_range(0, left.size() - 1)))
+	return order
+
+
+## The hero you are in love with, or null.
+func beloved() -> CardInstance:
+	for card in deck:
+		if card.bond >= BondData.LOVE and card.data.kind == CardData.Kind.HERO:
+			return card
+	return null
+
+
+## The card you share with your love while that hero is on the board, else null. Built here,
+## never part of the deck; the same instance for the whole fight.
+func bond_card() -> CardInstance:
+	var hero := beloved()
+	if hero == null or not is_on_board(hero):
+		return null
+	var bond := hero.bond_skill()
+	if bond == null:
+		return null
+	var key := "%d:%s:%d:%d:%d" % [hero.uid, bond.id, hero.level, act, current_node]
+	if _bond_card == null or key != _bond_card_key:
+		var data := CardData.new()
+		data.id = StringName("bond_%s" % bond.id)
+		data.kind = CardData.Kind.PLAYER
+		data.display_name = bond.skill_name
+		data.art = UnitSprite.portrait_of(hero.data.unit.art)
+		var unit: UnitData = CardDB.library.units.get(bond.id)
+		data.element = unit.element if unit != null else hero.data.element
+		data.cost = rules.bond_card_cost
+		data.max_uses = 0
+		data.in_reward_pool = false
+		data.description = bond.describe(hero.data.unit.skill_power_at(hero.level))
+		var effect := BondEffect.new()
+		effect.bond_id = bond.id
+		data.effects = [effect]
+		_bond_card = CardInstance.new(data)
+		_bond_card_key = key
+	return _bond_card
 
 
 func end_run(victory: bool) -> void:
@@ -1174,6 +1338,8 @@ func merge_preview(keep: CardInstance, other: CardInstance, part_pick := -1) -> 
 	copy.wound = keep.wound
 	copy.scars = keep.scars
 	copy.skill_picks = keep.skill_picks.duplicate()
+	copy.bond = keep.bond
+	copy.bond_unit = keep.bond_unit
 	_blend(copy, other, part_pick)
 	return copy
 
@@ -1187,6 +1353,10 @@ func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
 	if keep.data.kind == CardData.Kind.HERO:
 		keep.origin = CardInstance.Origin.HYBRID
 		keep.scars = maxi(keep.scars, other.scars)
+		# The love of the other half comes along.
+		if other.bond >= BondData.LOVE:
+			keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
+		keep.bond = maxi(keep.bond, other.bond)
 		for level: String in other.skill_picks:
 			keep.skill_picks[level + "p"] = other.skill_picks[level].slice(-HeroSkill.PART_PICKS)
 		keep.pick_skill(part_pick, true) # Ignores -1 and skills of another level.
@@ -1439,8 +1609,10 @@ func shop_pack() -> StringName:
 
 
 ## Pays for a pack and returns its cards; the player takes one with acquire() for free.
-## Empty and nothing paid when short of gold or of cards.
+## Empty and nothing paid when short of gold or of cards. Charm packs: open_charm_pack().
 func open_pack(kind: StringName) -> Array[CardData]:
+	if kind == &"charms":
+		return []
 	var pool := _pack_pool(kind)
 	if pool.size() < rules.pack_options or not spend_gold(rules.pack_price):
 		return []
@@ -1449,7 +1621,15 @@ func open_pack(kind: StringName) -> Array[CardData]:
 	return _draw_offers(pool, rules.pack_options, _is_known_spell, rules.known_spell_share, true)
 
 
-## The acquirable cards of the reward pool that a pack of this kind draws from.
+## Pays for a charm pack and returns its charms; the player takes one with add_charm() for
+## free. Empty and nothing paid when short of gold or of charms.
+func open_charm_pack() -> Array[CharmData]:
+	if _charm_pool().size() < rules.pack_options or not spend_gold(rules.pack_price):
+		return []
+	return random_charms(rules.pack_options)
+
+
+## The charms, or the acquirable cards of the reward pool, that a pack of this kind draws from.
 func _pack_pool(kind: StringName) -> Array:
 	var pool := CardDB.reward_pool().filter(can_acquire)
 	match kind:
@@ -1457,6 +1637,8 @@ func _pack_pool(kind: StringName) -> Array:
 			return pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
 		&"cards":
 			return pool.filter(func(c: CardData) -> bool: return c.is_castable())
+		&"charms":
+			return _charm_pool()
 	return []
 
 
@@ -1476,6 +1658,12 @@ func _draw_offers(group: Array, count: int, known: Callable, share: float, by_ra
 		group.erase(card)
 		picked.append(card)
 	return picked
+
+
+## Order of the rarities from low to high; the enum has Legendary before Epic.
+func _rarity_rank(rarity: CardData.Rarity) -> int:
+	return [CardData.Rarity.COMMON, CardData.Rarity.UNCOMMON, CardData.Rarity.RARE,
+			CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY].find(rarity)
 
 
 ## Common and Uncommon are one rarity tier.
@@ -1578,6 +1766,103 @@ func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
 				return Array(alternatives).any(func(who: String) -> bool: return RelicRules.fits(hero, who))):
 			return false
 	return true
+
+
+# ---------------------------------------------------------------- charms
+
+## What the charm rules read from the run, for BattleSim.use_charms().
+func charm_context() -> Dictionary:
+	return {"gold": gold, "bosses": bosses_beaten}
+
+
+## Seats a charm, or puts it in seat `replace_index` in place of that one.
+## False if you already have it, or all seats are full and no seat is given.
+func add_charm(charm: CharmData, replace_index := -1) -> bool:
+	if charm == null or charms.has(charm):
+		return false
+	if replace_index >= 0 and replace_index < charms.size():
+		charms[replace_index] = charm
+	elif charms.size() < rules.charm_seats:
+		charms.append(charm)
+	else:
+		return false
+	changed.emit()
+	return true
+
+
+## Takes the charm out of seat `from` and inserts it at seat `to`; the others shift.
+func move_charm(from: int, to: int) -> void:
+	if from < 0 or from >= charms.size() or to < 0 or to >= charms.size() or from == to:
+		return
+	var charm: CharmData = charms.pop_at(from)
+	charms.insert(to, charm)
+	changed.emit()
+
+
+## Charms to offer: none you own, only ones for your class (and with heroes, if they need
+## them), no rarer than `max_rarity`, drawn by rarity tier like relics.
+func random_charms(count: int, max_rarity: CardData.Rarity = CardData.Rarity.LEGENDARY) -> Array[CharmData]:
+	var tiers := {} ## tier rarity -> Array[CharmData]
+	for charm in _charm_pool():
+		if _rarity_rank(charm.rarity) > _rarity_rank(max_rarity):
+			continue
+		var tier := _rarity_tier(charm.rarity)
+		if not tiers.has(tier):
+			tiers[tier] = []
+		tiers[tier].append(charm)
+	var picked: Array[CharmData] = []
+	while picked.size() < count and not tiers.is_empty():
+		var chosen := _draw_tier(tiers.keys(), rules.relic_rarity_weights)
+		var pool: Array = tiers[chosen]
+		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		if pool.is_empty():
+			tiers.erase(chosen)
+	return picked
+
+
+func _charm_pool() -> Array[CharmData]:
+	var class_id: StringName = player_class.id if player_class != null else &""
+	var has_heroes := not heroes().is_empty()
+	var list: Array[CharmData] = []
+	list.assign(CardDB.all_charms().filter(func(c: CharmData) -> bool:
+		return not charms.has(c) and (c.for_class == &"" or c.for_class == class_id) and (has_heroes or not c.needs_heroes)))
+	return list
+
+
+## The run starts with a choice of Commons, rolled from its own seed so that the other rolls
+## of a seeded run stay the same.
+func _offer_start_charms() -> void:
+	var seed_before := rng.seed
+	var state_before := rng.state
+	rng.seed = hash("%d:charms" % seed_value)
+	charm_offer = random_charms(CHARM_OFFERS, CardData.Rarity.COMMON)
+	rng.seed = seed_before
+	rng.state = state_before
+
+
+## Takes charm `index` of the offer. False (and the offer stays) if it can't be seated.
+func take_charm_offer(index: int, replace_index := -1) -> bool:
+	if index < 0 or index >= charm_offer.size() or not add_charm(charm_offer[index], replace_index):
+		return false
+	charm_offer.clear()
+	changed.emit()
+	return true
+
+
+func skip_charm_offer() -> void:
+	charm_offer.clear()
+	changed.emit()
+
+
+## The Mult a fight would start at with the board as it is: {"value": float,
+## "active": Array[bool] per seat, whether that charm will count}.
+func start_mult() -> Dictionary:
+	var sim := _preview_sim(_board_entries(), total_floor())
+	sim.use_charms(charms, charm_context())
+	var active_seats: Array[bool] = []
+	for i in charms.size():
+		active_seats.append(sim.mult.active(i))
+	return {"value": sim.mult.value(), "active": active_seats}
 
 
 # ---------------------------------------------------------------- relics

@@ -1055,9 +1055,11 @@ func mana_receiver(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 	if has(&"blood_mana"):
 		return null
 	if has(&"shared_battery"):
-		var best := unit
+		# A bar that waits as a skill card takes no more.
+		var best: BattleUnit = null if sim.is_holding(unit) else unit
 		for hero in _heroes(sim):
-			if hero.max_mana > 0 and sim.can_act(hero) and float(hero.mana) / hero.max_mana > float(best.mana) / maxi(best.max_mana, 1):
+			if hero.max_mana > 0 and sim.can_act(hero) and not sim.is_holding(hero) \
+					and (best == null or float(hero.mana) / hero.max_mana > float(best.mana) / maxi(best.max_mana, 1)):
 				best = hero
 		return best
 	return unit
