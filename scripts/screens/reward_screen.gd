@@ -8,6 +8,7 @@ const RIBBON: Texture2D = preload("res://art/ui/reward_ribbon.png")
 ## Corner and edge sizes of FRAME; the rest repeats.
 const FRAME_SIDE := 54
 const FRAME_TOP := 54
+const SLOT_WIDTH := 164.0
 const RIBBON_RISE := 34.0 ## How far the ribbon sticks out above the frame.
 
 var _card_done: bool = false
@@ -68,7 +69,8 @@ func _build() -> void:
 		relic_row.add_theme_constant_override("separation", 14)
 		relics.add_child(relic_row)
 		for relic in _relics:
-			relic_row.add_child(UiKit.relic_card(relic, _pick_relic.bind(relic), "", 340))
+			relic_row.add_child(_offer(OfferTile.for_relic(relic), "Relic_%s" % relic.id, relic.display_name, "",
+				OfferPopup.relic_info(relic), _pick_relic.bind(relic)))
 	if not _card_done:
 		var heading := "Choose a reward"
 		if RunState.is_elite_node():
@@ -80,25 +82,11 @@ func _build() -> void:
 		row.add_theme_constant_override("separation", 16)
 		rewards.add_child(row)
 		for card in _cards:
-			var slot := VBoxContainer.new()
-			var view := CardView.new().setup(card, RunState.level_after_acquire(card), true, not _relic_done) # Compact next to a relic choice.
-			view.pressed.connect(_pick_card.bind(card))
-			slot.add_child(view)
 			var level := RunState.level_after_acquire(card)
-			var note: String = ("Your deck" if RunState.reserve.has(card) else "New") if level == 1 else "→ Lv%d" % level
-			var line := HBoxContainer.new()
-			line.add_theme_constant_override("separation", 8)
-			var note_label := UiKit.label(note, 14, UiKit.SAND if level == 1 else UiKit.BETTER)
-			if level > 1 and card.is_castable():
-				note_label.mouse_filter = Control.MOUSE_FILTER_PASS
-				note_label.tooltip_text = "Upgrades all copies"
-			line.add_child(note_label)
-			line.alignment = BoxContainer.ALIGNMENT_CENTER
 			var origin := RunState.offered_origin(card)
-			if origin != CardInstance.Origin.NONE:
-				line.add_child(UiKit.label(String(CardInstance.Origin.keys()[origin]).capitalize(), 14, UiKit.origin_color(origin).lightened(0.35)))
-			slot.add_child(line)
-			row.add_child(slot)
+			var note := "" if level > 1 else ("Your deck" if RunState.reserve.has(card) else "New")
+			row.add_child(_offer(OfferTile.for_card(card, level, origin), "Reward_%s" % card.id, card.display_name, note,
+				OfferPopup.card_info(card, level, origin), _pick_card.bind(card)))
 	var done_text := "Continue" if _card_done and _relic_done else "Skip"
 	var foot := HBoxContainer.new() # The banner stands beside the button to save height.
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -116,6 +104,42 @@ func _build() -> void:
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(done)
 	outer.add_child(foot)
+
+
+## A reward as in the shop: the framed icon, its name and a word under it. A click shows it
+## up close with everything it does, and "Take".
+func _offer(tile: OfferTile, node_name: String, title: String, note: String, info: Dictionary, take: Callable) -> Control:
+	var slot := Control.new() # The tile lifts itself, so no container may place it.
+	slot.name = node_name
+	slot.custom_minimum_size = Vector2(SLOT_WIDTH, OfferTile.SIDE + (58 if note != "" else 28))
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center := Control.new()
+	center.position.x = (SLOT_WIDTH - OfferTile.SIDE) / 2.0
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(center)
+	tile.name = "Tile"
+	info["take"] = true
+	tile.pressed.connect(func() -> void:
+		var popup := OfferPopup.new().setup(info)
+		popup.bought.connect(take)
+		add_child(popup))
+	center.add_child(tile)
+	var label := UiKit.heading(title, 16, UiKit.INK)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.fit_label(label, SLOT_WIDTH, 11)
+	label.position = Vector2(0, OfferTile.SIDE + 4)
+	label.size = Vector2(SLOT_WIDTH, 22)
+	slot.add_child(label)
+	if note != "":
+		var plate := OfferTile.plate(OfferTile.PLATE_FILL, UiKit.TRIM, 10)
+		plate.name = "Note"
+		plate.add_child(UiKit.label(note, 15, UiKit.SAND))
+		# Only in the tree the theme's font gives the real size.
+		plate.ready.connect(func() -> void:
+			plate.size = plate.get_combined_minimum_size()
+			plate.position = Vector2(roundf((SLOT_WIDTH - plate.size.x) / 2.0), OfferTile.SIDE + 30))
+		slot.add_child(plate)
+	return slot
 
 
 ## The heroes who grew closer in this fight: a portrait and half a heart, left of the window.

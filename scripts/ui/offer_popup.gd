@@ -5,7 +5,7 @@ extends Control
 ## or a click beside it closes it. Fill it with `card_info`, `relic_info`, `charm_info` or an own dictionary:
 ## title, kind, picture, zoom (size of the picture), element, rarity (-1 = none), level,
 ## origin, strip ([icon, text, tooltip] entries), blocks ([heading, text, muted]), price
-## (< 0 = nothing to buy), maxed.
+## (< 0 = nothing to buy), maxed, take (a free reward: "Take" instead of "Buy").
 
 signal bought
 
@@ -364,7 +364,15 @@ func _build_buttons() -> void:
 	add_child(row)
 	var price: int = _info["price"]
 	var focus: Button
-	if price >= 0:
+	if _info.get("take", false): # A reward: free.
+		var take := UiKit.primary_button("Take", func() -> void:
+			close()
+			bought.emit(), 180)
+		take.name = "Take"
+		take.custom_minimum_size.y = 50
+		row.add_child(take)
+		focus = take
+	elif price >= 0:
 		var short := RunState.gold < price
 		var can: bool = not short and not _info["maxed"]
 		var buy: Button

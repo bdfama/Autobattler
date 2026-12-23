@@ -109,6 +109,7 @@ func _initialize() -> void:
 	await _test_map_screen()
 	await _test_team_screen()
 	await _test_player_selection()
+	await _test_reward_offers()
 	await _test_place_screens()
 	await _test_shop_reroll_and_pack()
 	await _test_offer_popup_texts()
@@ -857,6 +858,48 @@ func _test_map_screen() -> void:
 
 
 ## The Team screen on the map: four tabs that show everything you own and keep gear movable.
+## Rewards are the shop's tiles: a click shows one up close, Take gives it.
+func _test_reward_offers() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	for id: int in run.map.size():
+		if run.map[id].is_battle():
+			run.current_node = id
+			break
+	run.pending_relic_choice = true
+	run.tile_offer.clear()
+	run.charm_offer.clear()
+	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	var relics := screen.find_children("Relic_*", "Control", true, false).filter(func(n: Node) -> bool: return n.find_child("Tile", true, false) != null)
+	var rewards := screen.find_children("Reward_*", "Control", true, false)
+	check(relics.size() == 3 and rewards.size() == lib.rules.reward_options, "relics and rewards are shown: %d, %d" % [relics.size(), rewards.size()])
+	_check_on_screen(screen, "reward screen")
+	var gold: int = run.gold
+	var owned: int = run.relics.size()
+	_press(relics[0], "Tile")
+	var popup: Node = screen.find_child("OfferPopup", false, false)
+	check(popup != null and popup.find_child("Buy", true, false) == null and run.relics.size() == owned, "a click only shows the relic")
+	_press(popup, "Close")
+	await process_frame
+	check(run.relics.size() == owned and screen.find_child("OfferPopup", false, false) == null, "closing takes nothing")
+	_press(relics[0], "Tile")
+	_press(screen.find_child("OfferPopup", false, false), "Take")
+	await process_frame
+	check(run.relics.size() == owned + 1 and not run.pending_relic_choice, "Take gives the relic")
+	var picked: CardData = screen._cards[0]
+	var before: int = run.level_after_acquire(picked)
+	_press(screen.find_child("Reward_%s" % picked.id, true, false), "Tile")
+	_press(screen.find_child("OfferPopup", false, false), "Take")
+	await process_frame
+	check(screen._card_done and run.gold == gold and (run.level_after_acquire(picked) > before or not run.can_acquire(picked)),
+		"Take gives the reward for free")
+	run.pending_level_ups.clear()
+	screen.free()
+
+
 func _test_player_selection() -> void:
 	var saves := root.get_node("/root/SaveManager")
 	var last: String = saves.last_class
