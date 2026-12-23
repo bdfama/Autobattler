@@ -127,14 +127,16 @@ extends Resource
 
 @export_group("Mult")
 ## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
-## Gain of the first card that fits the one before it; every next one in a row adds a step more.
-@export var mult_step: float = 0.1
-## Most that one card gains by its order.
-@export var mult_step_max: float = 0.5
+## Gain of a card of the same element as the one before it, and of the first card.
+@export var mult_same: float = 0.2
+## Gain of a card that chains through Shadow or Light, or through a charm that links elements.
+@export var mult_dusk: float = 0.4
+## Gain of a card of the opposite element.
+@export var mult_opposite: float = 0.5
 ## Fight time a skill card waits before the hero casts it alone.
 @export var skill_card_seconds: float = 6.0
 ## Extra enemy HP factor per act, to answer the Mult.
-@export var mult_hp_per_act: Array[float] = [1.4, 2.8, 8.0]
+@export var mult_hp_per_act: Array[float] = [1.6, 3.8, 13.0]
 ## Eternal: every further act multiplies the last entry by this.
 @export var mult_hp_eternal: float = 1.25
 @export var charm_seats: int = 5

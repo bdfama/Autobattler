@@ -107,6 +107,7 @@ func _initialize() -> void:
 	_without_mult_gain(_test_spell_effects)
 	await _test_spell_screens()
 	await _test_map_screen()
+	await _test_team_screen()
 	await _test_place_screens()
 	await _test_shop_reroll_and_pack()
 	await _test_offer_popup_texts()
@@ -852,6 +853,225 @@ func _test_map_screen() -> void:
 	check(_press(popup, "Cancel") and popup.is_queued_for_deletion() and run.active, "keep playing closes the question")
 	check(_press(screen, "Travel") and run.current_node == target, "Travel enters the selected stop")
 	screen.free()
+
+
+## The Team screen on the map: four tabs that show everything you own and keep gear movable.
+func _test_team_screen() -> void:
+	await process_frame
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	var team_script: GDScript = load("res://scripts/ui/team_screen.gd")
+	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
+	root.add_child(map)
+	await process_frame
+	run.add_relic(_test_relic("ui_a", CardData.Rarity.COMMON))
+	var openers: Array = [["TeamButton", 0], ["DeckButton", 1], ["ElementsButton", 3], ["Relic_ui_a", 2]]
+	for opener: Array in openers:
+		check(_press(map, opener[0]), "%s can be pressed" % opener[0])
+		var opened := map.find_child("TeamScreen", false, false)
+		check(opened != null and opened.tab == opener[1], "%s opens its tab" % opener[0])
+		if opened != null:
+			opened.free()
+	var screen: Control = team_script.open(map)
+
+	# Heroes: one, then twenty.
+	for count: int in [1, 20]:
+		var first: CardInstance = run.heroes()[0]
+		for hero: CardInstance in run.heroes():
+			run.deck.erase(hero)
+		run.board.clear()
+		run.deck.append(first)
+		var data: Array[CardData] = _class_heroes()
+		for i in count - 1:
+			run.deck.append(CardInstance.new(data[i % data.size()]))
+		screen.show_tab(0)
+		await process_frame
+		var shown: int = run.heroes().filter(func(h: CardInstance) -> bool:
+			return screen.find_child("Hero_%d" % h.uid, true, false) != null).size()
+		check(shown == count and screen.find_child("Hero_%d" % run.you.uid, true, false) != null,
+			"%d heroes and you are listed: %d" % [count, shown])
+		_check_reachable(screen, "%d heroes" % count)
+
+	# Gear: from the bag to a hero, to you, back to the bag.
+	var gear := CardInstance.new(_plain_gear(1, 0))
+	run.deck.append(gear)
+	var tab: Control = screen.heroes_tab
+	var hero: CardInstance = run.heroes()[0]
+	tab.refresh()
+	check(tab.find_child("Gear_%d" % gear.uid, true, false) != null, "the bag lists loose gear")
+	_tap(tab, "Gear_%d" % gear.uid)
+	_tap(tab, "Hero_%d" % hero.uid)
+	check(hero.items.has(gear), "gear goes from the bag to a hero")
+	_tap(tab, "Slot_0")
+	_tap(tab, "Hero_%d" % run.you.uid)
+	check(run.you.items.has(gear) and not hero.items.has(gear), "and from a hero to you")
+	_tap(tab, "Hero_%d" % run.you.uid)
+	var slot: Object = tab.find_child("Slot_0", true, false)
+	slot.right_clicked.emit(slot)
+	check(run.you.items.is_empty() and run.bag().has(gear), "right click empties the slot")
+
+	# Merging: a Nature hero onto a Mech hero asks in a popup.
+	var other: CardInstance = run.heroes()[1]
+	hero.origin = CardInstance.Origin.NATURE
+	other.origin = CardInstance.Origin.MECH
+	tab.put_down()
+	_tap(tab, "Hero_%d" % other.uid)
+	_tap(tab, "Hero_%d" % hero.uid)
+	var popups := screen.find_children("*", "Control", false, false).filter(
+		func(c: Node) -> bool: return c.get_script() == load("res://scripts/ui/merge_popup.gd"))
+	check(popups.size() == 1, "a merge can be started")
+	for popup: Node in popups:
+		popup.free()
+
+	# Every skill text fits its box.
+	var too_long: PackedStringArray = []
+	for card_data: CardData in _class_heroes():
+		var unit := card_data.unit
+		var longest := ""
+		for level in range(1, lib.rules.max_level + 1):
+			for index in HeroSkill.choices(level):
+				var text := HeroSkill.describe(unit, index, level, unit.skill_power_at(level))
+				if text.length() > longest.length():
+					longest = text
+		var merged := FusionSkillData.of(unit) # Cast by a merged hero.
+		if merged != null and merged.describe(unit, lib.rules.max_level).length() > longest.length():
+			longest = merged.describe(unit, lib.rules.max_level)
+		tab.set_skill_text(longest, unit.element)
+		if not tab.text_fits():
+			too_long.append(String(card_data.id))
+	check(too_long.is_empty(), "the longest skill texts fit: %s" % ", ".join(too_long))
+
+	# Deck: equal copies share a tile; a big deck scrolls.
+	for data: CardData in lib.active_cards().filter(func(c: CardData) -> bool: return c.is_combat_card()):
+		run.deck.append(CardInstance.new(data))
+		run.deck.append(CardInstance.new(data))
+	screen.show_tab(1)
+	await process_frame
+	var owned: Array = run.deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card() or c.data.is_gear())
+	var missing: Array = team_script.stacks(owned).filter(func(group: Array) -> bool:
+		return screen.find_child("Card_%d" % group[0].uid, true, false) == null)
+	check(missing.is_empty() and team_script.stacks(owned).size() < owned.size(), "every card has its tile or shares one")
+	_check_reachable(screen, "a big deck")
+	_press(screen, "Card_%d" % owned[0].uid)
+	var offer := screen.find_child("OfferPopup", false, false)
+	check(offer != null and offer.find_child("Buy", true, false) == null, "a card opens without a Buy button")
+	offer.free()
+
+	# Relics: none, then many, with a blessing and a curse.
+	run.relics.clear()
+	run.blessings.clear()
+	run.afflictions.clear()
+	screen.show_tab(2)
+	await process_frame
+	check(screen.find_children("Tile_*", "Button", true, false).is_empty(), "no relics, no tiles")
+	run.charms.assign(lib.charms.values().slice(0, 3))
+	screen.show_tab(2)
+	await process_frame
+	var seats: Control = screen.find_child("Charms", true, false)
+	check(seats.find_children("Charm_*", "Button", true, false).size() == lib.rules.charm_seats, "a seat per charm on the Relics tab")
+	var first: CharmData = run.charms[0]
+	seats._drop_on(Vector2.ZERO, {"charm_seat": 0}, 2)
+	check(run.charms[2] == first, "dragging a charm moves it")
+	await process_frame
+	for i in lib.charms.size():
+		run.charms.assign([lib.charms.values()[i]])
+		seats.refresh()
+		_press(seats, "Charm_0")
+		var charm_card := screen.find_child("OfferPopup", false, false)
+		check(charm_card != null and charm_card.fits(), "charm %s opens and fits" % run.charms[0].id)
+		charm_card.free()
+	run.charms.clear()
+	_check_reachable(screen, "0 relics")
+	for i in 40:
+		run.add_relic(_test_relic("many_%d" % i, CardData.Rarity.COMMON))
+	var blessing: RelicData = lib.blessings.values()[0]
+	var curse: RelicData = load("res://data/afflictions/frailty.tres")
+	run.blessings.append({"relic": blessing, "fights": 2})
+	run.afflictions.append(curse)
+	screen.show_tab(2)
+	await process_frame
+	check(screen.find_children("Tile_*", "Button", true, false).size() == 42
+		and screen.find_child("Tile_%s" % blessing.id, true, false) != null
+		and screen.find_child("Tile_%s" % curse.id, true, false) != null, "40 relics, the blessing and the curse show")
+	_check_reachable(screen, "40 relics")
+
+	# Elements: every pair has its combo, Lightning only says it comes later.
+	screen.show_tab(3)
+	await process_frame
+	var view: Node = screen.find_child("Elements", true, false)
+	var view_script: GDScript = load("res://scripts/ui/elements_view.gd")
+	var example: Array = view_script.ORDER_EXAMPLE
+	var order := TeamMult.new(lib.rules, func(_kind: String, _data: Dictionary) -> void: pass)
+	for i in example.size():
+		var fits: bool = order.fits(example[i])
+		var was := order.value()
+		order.count_card(example[i], 1)
+		var shown: String = (view.find_child("Gain_%d" % i, true, false) as Label).text
+		check(fits == (i < example.size() - 1) and is_equal_approx(shown.to_float(), snappedf(order.value() - was, 0.01)),
+			"card order example, card %d: %s" % [i, shown])
+	var ring: Array = view_script.RING
+	for a: int in ring:
+		for b: int in ring:
+			if a == b:
+				continue
+			view.select(a)
+			view.select(b)
+			var combo: SkillComboData = view_script.combo_of(a, b)
+			var title: Label = view.find_child("ComboName", true, false)
+			if a == view_script.LIGHTNING or b == view_script.LIGHTNING:
+				check(combo == null and title.text == "Coming with Lightning", "lightning combos come later")
+			else:
+				check(combo != null and combo.matches(a, b) and title.text == combo.display_name, "combo of %d and %d" % [a, b])
+
+	# Keys: Q and E switch tabs, M still toggles the music, Esc closes.
+	var saves := root.get_node("/root/SaveManager")
+	var music: bool = saves.music_on
+	screen.show_tab(0)
+	await process_frame
+	_key(KEY_E)
+	check(screen.tab == 1, "E goes to the next tab")
+	_key(KEY_Q)
+	_key(KEY_Q)
+	check(screen.tab == 3, "Q goes back and wraps")
+	_key(KEY_M)
+	check(saves.music_on != music and screen.tab == 3, "M still toggles the music")
+	_key(KEY_M)
+	_key(KEY_ESCAPE)
+	check(screen.is_queued_for_deletion(), "Esc closes")
+	map.free()
+	run.blessings.clear()
+	run.afflictions.clear()
+
+
+func _tap(node: Node, child: String) -> void:
+	var icon: Object = node.find_child(child, true, false)
+	check(icon != null, "%s is there" % child)
+	if icon != null:
+		icon.clicked.emit(icon)
+
+
+func _key(code: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = pressed
+		root.push_input(event)
+
+
+## Every button is on the screen, or in a scroll area that is.
+func _check_reachable(screen: Control, what: String) -> void:
+	var area := Rect2(0, 0, 1280, 720)
+	var out: PackedStringArray = []
+	for node: Control in screen.find_children("*", "Control", true, false):
+		if not (node is BaseButton or node is ScrollContainer or node.has_signal("right_clicked")) or not node.is_visible_in_tree():
+			continue
+		var parent := node.get_parent()
+		while parent != screen and not parent is ScrollContainer:
+			parent = parent.get_parent()
+		if parent == screen and not area.encloses(node.get_global_rect()):
+			out.append("%s %s" % [node.name, node.get_global_rect()])
+	check(out.is_empty(), "%s stays on screen: %s" % [what, ", ".join(out)])
 
 
 func _test_spell_screens() -> void:
@@ -1720,22 +1940,44 @@ func _test_charms() -> void:
 	var light := CardData.Element.LIGHT
 	var neutral := CardData.Element.NEUTRAL
 	check(is_equal_approx(_mult_of([], [neutral, &"reaction"]), 1.0), "neutral cards and reactions give nothing by themselves")
-	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.6), "a streak gains 0.1, 0.2, 0.3")
-	check(is_equal_approx(_mult_of([], [fire, fire, fire, fire, fire, fire, fire]), 3.5), "a card gains 0.5 at most")
-	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.3), "neutral cards keep the order")
-	check(is_equal_approx(_mult_of([], [fire, fire, nature, nature, nature]), 1.6),
-		"a card that does not fit gains nothing and starts the streak over")
-	check(is_equal_approx(_mult_of([], [nature, shadow, water, light, nature]), 2.5), "Shadow and Light fit all, all fits after them")
+	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.9), "same gains 0.2, opposite 0.5")
+	check(is_equal_approx(_mult_of([], [fire, shadow, water, light, shadow]), 2.8), "a card through Shadow or Light gains 0.4")
+	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.4), "neutral cards keep the order")
+	check(is_equal_approx(_mult_of([], [fire, water, nature]), 1.0)
+		and is_equal_approx(_mult_of([], [fire, water, nature, nature]), 1.2), "a wrong element breaks the combo and starts a new one")
+	check(is_equal_approx(_mult_of([], [nature, shadow, water, light, nature]), 2.8), "Shadow and Light fit all, all fits after them")
 	var order := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
 	check(order.fits(nature) and not order.fits(neutral), "the first card fits, neutral never does")
 	order.count_card(fire, 0)
 	check(order.fits(water) and order.fits(fire) and order.fits(light) and not order.fits(nature)
 		and order.last_element == fire and order.streak == 1, "same, opposite or Shadow/Light fit")
 	check(is_equal_approx(_mult_of([_charm(&"same", 0.1)], [fire, fire, neutral, fire]), 1.6 + 0.2), "echo counts the same element")
-	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.3 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, shadow]), 1.3 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, shadow]), 1.3), "prism counts opposites")
-	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [shadow, light, fire]), 1.6 + 0.3), "eclipse counts Shadow and Light")
+	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.7 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, shadow]), 1.6 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, shadow]), 1.6), "prism counts opposites")
+	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [shadow, light, fire]), 2.0 + 0.3), "eclipse counts Shadow and Light")
+	check(is_equal_approx(_mult_of([_charm(&"crit", 0.2), _charm(&"bosses", 0.5)], [fire, &"crit", nature], {"bosses": 1}), 1.5),
+		"a break takes what charms won in the fight, not the rest")
+	var keep := CharmData.Op.KEEP
+	var forgive := _charm(&"forgive", 0.0, keep, 2)
+	check(is_equal_approx(_mult_of([forgive], [fire, water, nature, fire]), 1.7)
+		and is_equal_approx(_mult_of([forgive], [fire, water, nature, fire, nature]), 1.0), "safety stops two breaks")
+	check(is_equal_approx(_mult_of([_charm(&"soften", 0.5, keep)], [fire, water, nature]), 1.35), "anchor keeps half")
+	var link := _charm(&"link", 0.0, keep)
+	link.elements = [fire, nature]
+	check(is_equal_approx(_mult_of([link], [fire, nature, fire]), 2.0)
+		and is_equal_approx(_mult_of([link], [fire, water, nature]), 1.0), "a link charm lets two elements chain")
+	for cards: Array in [[], [fire, water], [fire, &"crit", shadow]]:
+		var played: Array[CharmData] = [_charm(&"crit", 0.2), _charm(&"soften", 0.5, keep)]
+		for element: int in [fire, nature, shadow, neutral]:
+			var guess := _spell_sim()
+			guess.use_charms(played, {"gold": 0, "bosses": 0})
+			for entry: Variant in cards:
+				if entry is int: guess.mult.count_card(entry, 1)
+				else: guess.mult.count(entry)
+			var expected := guess.mult.preview(element, 1, 0)
+			guess.mult.count_card(element, 1)
+			check(is_equal_approx(guess.mult.value(), expected), "the chip tells what the card does, breaks too")
 	check(is_equal_approx(_mult_of([_charm(&"card", 0.05)], [neutral, neutral]), 1.1), "scroll counts neutral cards")
 	check(is_equal_approx(_mult_of([_charm(&"cards", 1.6, times, 2)], [neutral, neutral]), 1.6), "storm counts neutral cards")
 	check(is_equal_approx(_mult_of([_charm(&"heroes", 0.12)]), 1.24), "crowd counts heroes")
@@ -1837,7 +2079,7 @@ func _test_mult_gain() -> void:
 	sim.use_charms(seats, {})
 	var bolt := _spell_of([_make(DamageEffect.new(), {"amount": 5, "target": Effect.Target.ALL_ENEMIES})])
 	bolt.data.element = CardData.Element.NATURE
-	check(is_equal_approx(sim.mult_gain(bolt), 0.25), "no marks: the card gain")
+	check(is_equal_approx(sim.mult_gain(bolt), 0.35), "no marks: the card gain")
 	for unit in sim.living(BattleSim.Team.ENEMY):
 		unit.mark = CardData.Element.FIRE
 	var expected := sim.mult_gain(bolt)
@@ -1850,7 +2092,7 @@ func _test_mult_gain() -> void:
 	var foes := 0
 	for unit in sim.units:
 		foes += int(unit.team == BattleSim.Team.ENEMY)
-	check(is_equal_approx(sim.mult.value() - 1.0, expected) and is_equal_approx(expected, 0.25 + 0.1 * foes),
+	check(is_equal_approx(sim.mult.value() - 1.0, expected) and is_equal_approx(expected, 0.35 + 0.1 * foes),
 		"mult_gain is what happens: %s / %s" % [expected, sim.mult.value() - 1.0])
 	var events := sim.take_events()
 	var types := events.map(func(e: Dictionary) -> String: return e["type"])
@@ -1893,17 +2135,16 @@ func _test_skill_cards() -> void:
 		and cards[0]["element"] == int(hero.element) and cards[0]["name"] == sim.next_cast(hero)["name"]
 		and _events_of(events, "skill_ready").size() == 1 and _events_of(events, "skill").is_empty()
 		and hero.next_skill == next and hero.mana == hero.max_mana, "a full bar waits as a skill card")
-	_fill(sim, hero)
 	sim.add_mana(hero, 5)
-	check(hero.mana == hero.max_mana and sim.ready_skills().size() == 1 and sim.take_events().is_empty(), "a waiting hero gains no mana")
+	check(hero.mana == hero.max_mana and sim.ready_skills().size() == 1 and sim.take_events().is_empty(), "mana of a waiting hero is saved")
 	var expected := sim.mult_gain_skill(hero)
 	var state := sim.rng.state
-	check(expected >= 0.1 and sim.mult_gain_skill(hero) == expected and sim.rng.state == state and sim.mult.value() == 1.0
+	check(expected > 0.19 and sim.mult_gain_skill(hero) == expected and sim.rng.state == state and sim.mult.value() == 1.0
 		and sim.mult_gain_skill(other) == 0.0, "mult_gain_skill changes nothing")
 	check(not sim.play_skill(other) and sim.play_skill(hero) and not sim.play_skill(hero), "play_skill plays a waiting card once")
 	events = sim.take_events()
 	var types := events.map(func(e: Dictionary) -> String: return e["type"])
-	check(sim.mult.best >= 1.1 and sim.mult.last_element == int(hero.element) and hero.mana == 0 and hero.next_skill == next + 1
+	check(sim.mult.best >= 1.1 and sim.mult.last_element == int(hero.element) and hero.mana == 5 and hero.next_skill == next + 1
 		and _events_of(events, "skill_gone")[0]["played"] and types.find("mult") < types.find("skill"),
 		"a played skill card counts before its skill")
 
@@ -1978,10 +2219,14 @@ func _test_skill_cards() -> void:
 
 ## Runs a test of exact damage numbers without the Mult of the card order.
 func _without_mult_gain(test: Callable) -> void:
-	var step := lib.rules.mult_step
-	lib.rules.mult_step = 0.0
+	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_dusk, lib.rules.mult_opposite]
+	lib.rules.mult_same = 0.0
+	lib.rules.mult_dusk = 0.0
+	lib.rules.mult_opposite = 0.0
 	test.call()
-	lib.rules.mult_step = step
+	lib.rules.mult_same = before[0]
+	lib.rules.mult_dusk = before[1]
+	lib.rules.mult_opposite = before[2]
 
 
 func _events_of(events: Array[Dictionary], type: String) -> Array:
@@ -2631,7 +2876,7 @@ func _test_run_charms() -> void:
 	var run := _fresh_run()
 	var db: Node = root.get_node("CardDB")
 	var all: Array[CharmData] = db.all_charms()
-	check(all.size() == 16 and db.library.charms[&"coin"].need == 50, "charms are loaded")
+	check(all.size() == 20 and db.library.charms[&"coin"].need == 50, "charms are loaded")
 
 	run.start_run(lib.classes[&"warrior"], 5)
 	var offer: Array[CharmData] = run.charm_offer.duplicate()
@@ -4141,6 +4386,55 @@ func _check_on_screen(screen: Control, what: String) -> void:
 	check(out.is_empty(), "%s stays on screen: %s" % [what, ", ".join(out.map(func(c: Node) -> String: return "%s %s" % [c.name, (c as Control).get_global_rect()]))])
 
 
+## The menu songs follow each other, go on between screens and resume after a fight.
+func _test_menu_songs(player: Node) -> void:
+	var save := root.get_node("SaveManager")
+	var was_on: bool = save.music_on
+	save.music_on = true
+	player._stop_all()
+	player._menu_song = 0
+	player._menu_position = 0.0
+	player._play("menu")
+	var on: AudioStreamPlayer = player._players[player._active]
+	check(on.playing and on.stream.resource_path.ends_with("menu_1.ogg") and not on.stream.loop, "the first menu song plays once")
+	player._track = "menu"
+	for screen: String in ["map", "shop", "rest", "well", "reward", "main_menu"]:
+		player._on_screen_changed(screen)
+		check(player._players[player._active] == on and on.playing, "the menu song goes on in %s" % screen)
+	on.volume_linear = 0.25
+	on.finished.emit()
+	check(on.playing and on.stream.resource_path.ends_with("menu_2.ogg"), "the second song follows the first")
+	check(is_equal_approx(on.volume_linear, 0.25), "at the same volume")
+	player._play("fight_1")
+	check(player._players[player._active].stream.loop, "fight music loops")
+	on.stop() # Faded out.
+	player._menu_position = 42.0
+	player._play("menu")
+	var back: AudioStreamPlayer = player._players[player._active]
+	check(back.stream.resource_path.ends_with("menu_2.ogg") and player._menu_position == 42.0, "the same song resumes after a fight")
+	back.finished.emit()
+	check(back.stream.resource_path.ends_with("menu_1.ogg"), "after the last song the first one plays again")
+	player._stop_all()
+	save.music_on = was_on
+
+
+## Only the last boss of the last world counts as the final boss.
+func _test_final_boss() -> void:
+	var state: Node = load("res://scripts/autoload/run_state.gd").new()
+	state.rules = root.get_node("CardDB").rules
+	for act: int in [1, 2, 3, 4]:
+		state.act = act
+		state._generate_map()
+		var finals := 0
+		for i: int in state.map.size():
+			state.current_node = i
+			if state.is_final_boss():
+				finals += 1
+				check(state.map[i].floor_index == state.act_floors() - 1, "the final boss is on the last floor")
+		check(finals == (1 if act == 3 else 0), "act %d has the right number of final bosses" % act)
+	state.free()
+
+
 func _test_music() -> void:
 	var music: GDScript = load("res://scripts/autoload/music_player.gd")
 	var screens: Dictionary = load("res://scripts/main.gd").get_script_constant_map()["SCREENS"]
@@ -4150,7 +4444,7 @@ func _test_music() -> void:
 			for type: int in [-1, MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 				for won: bool in [true, false]:
 					var track: String = music.track_for(screen, world, type, won)
-					var menu := screen in ["main_menu", "class_select", "deck_builder", "unlocks", "leaderboard"]
+					var menu := screen not in ["battle", "result"]
 					check(track != "" and (track == "menu") == menu, "%s plays the right kind of track" % screen)
 					tracks[track] = true
 	var fights := {}
@@ -4159,6 +4453,11 @@ func _test_music() -> void:
 			fights[music.track_for("battle", world, type)] = true
 	check(fights.size() == 12, "every world and fight kind sounds different")
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
+	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
+	tracks["final_boss"] = true
+	tracks.erase("menu")
+	for song: String in music.MENU_SONGS:
+		tracks[song] = true
 	check(music.world_key(3, false) == "3" and music.world_key(5, true) == "eternal", "world keys")
 	var missing: Array = tracks.keys().filter(func(t: String) -> bool: return not ResourceLoader.exists(music.path_for(t)))
 	check(missing.is_empty(), "music files missing: %s" % ", ".join(PackedStringArray(missing)))
@@ -4173,6 +4472,8 @@ func _test_music() -> void:
 	check(save.music_on != was_on, "the toggle changes the setting")
 	player.set_enabled(was_on)
 	check(save.music_on == was_on, "and back")
+	_test_menu_songs(player)
+	_test_final_boss()
 
 	var was_volume: float = save.music_volume
 	var bus := AudioServer.get_bus_index(music.BUS)
@@ -4440,8 +4741,17 @@ func _test_mult_view() -> void:
 	check(view.value == sim.mult.value() and view.find_child("Last", true, false) != null
 			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Nature", true, false) == null,
 			"the order shows the last element and what fits")
-	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Card order +0.1")
+	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Combo +0.2")
 			and view.tooltip_text.contains("Scroll Charm +0.05"), "each gain floats with its cause, the tooltip breaks it down")
+	sim.mult.count_card(CardData.Element.NATURE, 1)
+	for event in _events_of(sim.take_events(), "mult"):
+		view.on_event(event, sim.mult)
+	var texts := view.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check(texts.has("Broken -0.25") and is_equal_approx(view.value, 1.05), "a break is shown: %s" % [texts])
+	var parent := Control.new()
+	script.set_chip(parent, -1.2, Vector2.ZERO)
+	check(parent.get_node("MultChip/Gain").text == "-1.2", "a card that breaks the combo says what it costs")
+	parent.free()
 	view.free()
 
 
@@ -4573,7 +4883,7 @@ func _test_victory_count() -> void:
 	check(damage.find_child("Number", true, false).text == "120" and damage.find_child("NewBest", true, false).visible
 			and panel.find_child("ResultMult", true, false).find_child("NewBest", true, false).visible
 			and panel.find_child("ResultMult", true, false).find_child("Number", true, false).text == "x7.0"
-			and panel.find_child("ResultMult", true, false).tooltip_text.contains("Card order +6.0"), "final numbers and records")
+			and panel.find_child("ResultMult", true, false).tooltip_text.contains("Combo +6.0"), "final numbers and records")
 	check(panel.find_child("Flames", true, false).visible and damage.tooltip_text == "Overkill: won in 5.2 s", "flames on a fast win")
 	panel.confirm()
 	panel.confirm()
