@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="Resource_u5t0a"]
 script = ExtResource("2_djgmt")
-amount = 15
-per_level = 5
+amount = 150
+per_level = 50
 target = 3
 
 [resource]

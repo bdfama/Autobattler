@@ -16,10 +16,13 @@ extends Resource
 @export var sort_order: int = 0
 
 @export_group("Run start")
-@export var max_hp: int = 60
+@export var max_hp: int = 600
 @export var starting_gold: int = 50
 ## The deck this class starts with until the player saves their own.
 @export var starting_deck: Array[CardData] = []
+## Your own skills in a fight, shown beside your figure: a Detonate and a Chain or Bridge. They cost
+## no energy and charge with time. The cards are in data/player_skills.
+@export var skills: Array[CardData] = []
 ## Passive bonus for the whole run. Works like a relic, but is not in the relic pool.
 @export var passive: RelicData
 

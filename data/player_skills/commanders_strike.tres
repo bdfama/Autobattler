@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/cinder_slash.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 1200
+per_level = 300
+target = 7
+
+[resource]
+script = ExtResource("c")
+id = &"commanders_strike"
+display_name = "Commander's Strike"
+kind = 3
+element = 3
+combo_type = 2
+rarity = 2
+cost = 0
+art = ExtResource("a")
+flavor_text = "One blow with everything you have."
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 0
+aim_radius = 0.8
+charge_seconds = 18.0
+in_reward_pool = false

@@ -33,7 +33,7 @@ func describe(unit: UnitData, level: int, power: float = -1.0) -> String:
 	var filled := {}
 	for key: String in values:
 		if key.ends_with("_power"):
-			filled[key.trim_suffix("_power")] = HeroSkill.amount(power, value(key), 1.0)
+			filled[key.trim_suffix("_power")] = HeroSkill.stacks(power, value(key)) if key == "strength_power" else HeroSkill.amount(power, value(key), 1.0)
 		else:
 			filled[key] = Effect.number(value(key))
 	return description.format(filled)

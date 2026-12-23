@@ -148,13 +148,18 @@ func _fill_info(player_class: PlayerClassData) -> void:
 		for bonus: Array in _bonuses(player_class.passive):
 			numbers.add_child(UiKit.stat(bonus[0], bonus[1], 20, UiKit.BETTER, tip))
 	var deck := SaveManager.get_deck(player_class)
-	var cards := _stat_row(74, 22)
+	var cards := _stat_row(62, 22)
 	cards.name = "Deck"
 	for entry: Array in [["hero", "Heroes", [CardData.Kind.HERO]], ["magic", "Spells", SPELL_KINDS],
 			["block", "Cards for yourself", [CardData.Kind.PLAYER]], ["skill", "Skills and items", SKILL_KINDS]]:
 		var count := deck.filter(func(c: CardData) -> bool: return c.kind in entry[2]).size()
 		if count > 0:
 			cards.add_child(UiKit.stat(entry[0], str(count), 18, UiKit.INK, "%s in your deck\n%s" % [entry[1], _start_text(deck)]))
+
+	var skills := _stat_row(100, 8)
+	skills.name = "Skills"
+	for card in player_class.skills:
+		skills.add_child(SkillInfo.chip(SkillInfo.of_player(CardInstance.new(card))))
 
 	var play := UiKit.primary_button("Play", _play.bind(player_class), 190)
 	play.name = "Play"

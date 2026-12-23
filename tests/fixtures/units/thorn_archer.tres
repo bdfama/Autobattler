@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="Resource_f7f6p"]
 script = ExtResource("2_w3du8")
 hits = 3
-per_level = 2
+per_level = 20
 target = 1
 
 [resource]
@@ -17,8 +17,8 @@ display_name = "Thorn Archer"
 element = 2
 unit_class = 2
 preferred_zone = 2
-max_hp = 40
-attack = 7
+max_hp = 400
+attack = 70
 attack_interval = 1.1
 attack_range = 4
 ability_name = "Volley"

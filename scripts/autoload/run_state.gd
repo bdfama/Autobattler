@@ -39,6 +39,8 @@ var charms: Array[CharmData] = []
 ## Charms to take one of (run start, elite, boss); empty = no choice.
 var charm_offer: Array[CharmData] = []
 var bosses_beaten: int = 0
+## Encounter id of this run's final boss (&"" without content).
+var final_boss_id: StringName = &""
 ## Heroes and skills of the previous fight ("" = no fight yet), see _fingerprint().
 var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
@@ -142,6 +144,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	floor_offset = 0
 	cleared_all_acts = false
 	pending_next_act = false
+	final_boss_id = SaveManager.next_boss()
 	_update_you_slots()
 	_generate_map()
 	_offer_start_charms()
@@ -367,6 +370,37 @@ func _generate_map() -> void:
 	for node in map:
 		if node.is_battle():
 			node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
+	# After the normal picks, so the rng sequence stays the same.
+	_place_final_boss()
+
+
+func _place_final_boss() -> void:
+	var encounter := CardDB.final_boss_encounter(final_boss_id)
+	if encounter == null or act != rules.bosses_per_act.size():
+		return
+	for node in map:
+		if node.type == MapNode.Type.BOSS and node.floor_index == act_floors() - 1:
+			node.encounter = encounter
+
+
+## Gives this run another final boss (balance runs, old saves). False for an unknown id.
+func set_final_boss(id: StringName) -> bool:
+	if CardDB.final_boss_encounter(id) == null:
+		return false
+	final_boss_id = id
+	_place_final_boss()
+	return true
+
+
+## Picks a boss if the run has none that exists.
+func ensure_final_boss() -> void:
+	if not set_final_boss(final_boss_id):
+		set_final_boss(SaveManager.next_boss())
+
+
+## True for a run of the real game: headless runs don't touch the boss rotation.
+func tracks_bosses() -> bool:
+	return owns_save and RunSave.file_path == RunSave.game_path
 
 
 ## Changes node types (never paths) so that a service (shop, rest, well) is never directly
@@ -611,6 +645,8 @@ func enter_node(index: int) -> String:
 	visited.append(index)
 	last_curse_text = ""
 	shop_rerolls = 0
+	if tracks_bosses() and is_final_boss():
+		SaveManager.meet_boss(final_boss_id)
 	changed.emit()
 	match map[index].type:
 		MapNode.Type.SHOP:

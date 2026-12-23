@@ -96,6 +96,9 @@ var _events: Array[Dictionary] = []
 ## The player's gear holder; null = no You rules (no Lone Wolf, no own attacks).
 var _you: CardInstance = null
 var _you_fights: bool = false
+## Your own skills, and how many ticks each has charged (full = ready).
+var player_skills: Array[CardInstance] = []
+var _player_charge: Array[int] = []
 var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
@@ -417,6 +420,15 @@ func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 	charm_rules.setup(charms, facts, mult, rules)
 
 
+## Gives You your own skills; call before start(). They start partly charged and grow with the world.
+func use_player_skills(cards: Array[CardData]) -> void:
+	player_skills.clear()
+	_player_charge.clear()
+	for data in cards:
+		player_skills.append(CardInstance.new(data, clampi(_act_number, 1, rules.max_level)))
+		_player_charge.append(int(rules.player_skill_start * _charge_ticks(_player_charge.size())))
+
+
 ## Extra enemy HP of an act that answers the Mult.
 static func mult_hp_factor(p_rules: GameRules, act: int) -> float:
 	var steps := p_rules.mult_hp_per_act
@@ -695,6 +707,11 @@ func step() -> Array[Dictionary]:
 			_tick_spot(unit)
 	if not _held.is_empty():
 		_tick_cards()
+	for i in player_skills.size():
+		if _player_charge[i] < _charge_ticks(i):
+			_player_charge[i] += 1
+			if _player_charge[i] == _charge_ticks(i):
+				_emit("player_skill_ready", {"index": i})
 	for unit in units:
 		if unit.is_alive() and not finished:
 			_act(unit)
@@ -722,7 +739,7 @@ func run_to_end() -> String:
 ## True when only waiting is left: no living heroes, You have no gear that fights
 ## and no card in `hand` can be cast, now or once enough energy has come in.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
-	if finished or _you_fights or not living(Team.PLAYER).is_empty():
+	if finished or _you_fights or not player_skills.is_empty() or not living(Team.PLAYER).is_empty():
 		return false
 	for card in hand:
 		if card.data.is_castable() and card.get_cost() <= rules.max_energy:
@@ -1417,6 +1434,34 @@ func skill_cards() -> Array[Dictionary]:
 	return result
 
 
+## Your own skills in their order: {"index", "card", "name", "element", "combo_type", "charge" 0..1,
+## "ready", "seconds" until it is}.
+func player_skill_cards() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if finished:
+		return result
+	for i in player_skills.size():
+		var data := player_skills[i].data
+		var left := _charge_ticks(i) - _player_charge[i]
+		result.append({"index": i, "card": player_skills[i], "name": data.display_name, "element": int(data.element),
+			"combo_type": data.combo_type, "charge": 1.0 - float(left) / _charge_ticks(i), "ready": left <= 0,
+			"seconds": float(left) / TICKS_PER_SECOND})
+	return result
+
+
+## Plays your own skill `index` like a card that costs nothing; it starts to charge again.
+## outlook(player_skills[index], aim) says what it does to the combo.
+func play_player_skill(index: int, aim: Vector2 = NO_AIM) -> bool:
+	if finished or index < 0 or index >= player_skills.size() or _player_charge[index] < _charge_ticks(index):
+		return false
+	_player_charge[index] = 0
+	return play_spell(player_skills[index], null, aim)
+
+
+func _charge_ticks(index: int) -> int:
+	return maxi(int(round(player_skills[index].data.charge_seconds * TICKS_PER_SECOND)), 1)
+
+
 ## Plays the skill card of `unit`: the order and the Mult first, then the skill. `aim` is for
 ## an aimed skill (skill_aim), NO_AIM picks best_skill_aim(); an aim that hits nobody is refused.
 func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
@@ -1935,7 +1980,7 @@ func _tick_regen(unit: BattleUnit) -> void:
 	if hp_regen > 0.0:
 		unit.regen_pool += unit.max_hp * hp_regen / 100.0
 		# In small portions, so the board does not fill up with +1's.
-		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 3.0) and wants_heal(unit):
+		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 30.0) and wants_heal(unit):
 			var previous_source := _source
 			_source = {}
 			if relic_rules != null and (unit.bonus_of("regen") > 0.0 or unit.bonus_of("regenp") > 0.0):
@@ -2100,20 +2145,20 @@ func _tick_statuses(unit: BattleUnit) -> void:
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
 		_source = unit.status_rows.get(BattleUnit.Status.BURN, {})
-		lose_hp(unit, maxi(int(round(burn * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
+		lose_hp(unit, maxi(int(round(burn * BattleUnit.STACK_POWER * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
 		_source = {}
 		if unit.mod_of("endless_burn") <= 0.0:
 			unit.change_status(BattleUnit.Status.BURN, -1)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
 	if poison > 0 and unit.is_alive():
 		_source = unit.status_rows.get(BattleUnit.Status.POISON, {})
-		lose_hp(unit, maxi(int(round(poison * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
+		lose_hp(unit, maxi(int(round(poison * BattleUnit.STACK_POWER * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
 		_source = {}
 		unit.change_status(BattleUnit.Status.POISON, -1)
 	var regen := unit.get_status(BattleUnit.Status.REGEN)
 	if regen > 0 and unit.is_alive():
 		_source = unit.status_rows.get(BattleUnit.Status.REGEN, {})
-		heal(unit, regen, _status_source(unit, BattleUnit.Status.REGEN))
+		heal(unit, regen * BattleUnit.STACK_POWER, _status_source(unit, BattleUnit.Status.REGEN))
 		_source = {}
 		unit.change_status(BattleUnit.Status.REGEN, -1)
 	for timed in [BattleUnit.Status.WEAK, BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM,
@@ -2575,7 +2620,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if not target.is_alive() or target.flags.has("wake"):
 		return
 	if target.summoned:
-		fusion_rules.hurt_summon(self, source, target, maxi(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH), 0))
+		fusion_rules.hurt_summon(self, source, target, maxi(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER, 0))
 		return
 	if perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target):
 		_emit("miss", {"source": source.id, "target": target.id})
@@ -2583,7 +2628,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var element: int = _current_element if _current_element >= 0 else int(source.element)
 	if relic_rules != null:
 		element = relic_rules.hit_element(self, source, element, basic_attack)
-	var damage := float(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH))
+	var damage := float(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER)
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= 0.75
 	var crit := false
@@ -2678,7 +2723,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
 		var previous_source := _source
 		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
-		lose_hp(source, thorns, "Thorns", thorns_source if thorns_source != null else target)
+		lose_hp(source, thorns * BattleUnit.STACK_POWER, "Thorns", thorns_source if thorns_source != null else target)
 		_source = previous_source
 	var burn := int(target.mod_of("burn_attackers"))
 	if burn > 0 and source != target and not source.is_commander and source.is_alive():

@@ -614,7 +614,7 @@ func _shuffle(sim: BattleSim, team: Array[BattleUnit]) -> void:
 	cells.append(cells.pop_front())
 	for i in team.size():
 		sim.place_unit(team[i], cells[i])
-		sim.gain_block(team[i], int(val(&"shifting_sands", "block") + team[i].armor * 0.3))
+		sim.gain_block(team[i], int(val(&"shifting_sands", "block") + team[i].armor * 3.0))
 		add_timed(sim, team[i], "crit", val(&"shifting_sands", "crit"), 2.0)
 		team[i].attack_cooldown += int(val(&"shifting_sands", "cost_delay") * BattleSim.TICKS_PER_SECOND)
 	_flash(sim, &"shifting_sands")
@@ -847,7 +847,7 @@ func _hero_was_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, remov
 	if not target.is_alive() or sim.finished:
 		return
 	if has(&"nanobloom") and _ready_for(sim, "nano" + target.id, val(&"nanobloom", "every")):
-		var amount := val(&"nanobloom", "block") + target.armor * 0.3 + target.level * 2
+		var amount := val(&"nanobloom", "block") + target.armor * 3.0 + target.level * 20
 		var as_nanobloom := _as(sim, &"nanobloom")
 		sim.gain_block(target, int(amount * (1.0 if is_opening(sim) else 1.0 + val(&"nanobloom", "late") / 100.0)))
 		sim.restore_source(as_nanobloom)
@@ -1148,7 +1148,7 @@ func on_reaction(sim: BattleSim, source: BattleUnit, target: BattleUnit, combo: 
 		_flash(sim, &"steam_engine")
 	if has(&"overgrowth_static") and combo.id == &"dawn_bloom" and target.is_alive():
 		var as_overgrowth_static := _as(sim, &"overgrowth_static")
-		sim.relic_damage(source, target, int((val(&"overgrowth_static", "damage") + 5 * source.level) * (1.0 + source.magic_power / 100.0)), CardData.Element.LIGHT)
+		sim.relic_damage(source, target, int((val(&"overgrowth_static", "damage") + 50 * source.level) * (1.0 + source.magic_power / 100.0)), CardData.Element.LIGHT)
 		if target.is_alive() and not sim.finished:
 			sim.add_status(target, BattleUnit.Status.ROOT, int(val(&"overgrowth_static", "root")))
 		sim.restore_source(as_overgrowth_static)

@@ -7,6 +7,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Heroes: 40 (20 Nature, 20 Mech). Their numbers are in `data/hero_classes/*.tres` (6 classes: stats, growth, reach, `power_factor`) and `HeroSkill.TEMPLATES`; the unit only has type, element, 16 `skill_names`, `skill_statuses` (`BattleUnit.Status`, -1 = none) and `skill_buffs` (`HeroSkill.Buff`). `UnitData.use_class()` adds a small twist per type and element. Old heroes with fixed numbers live in `tests/fixtures` for the rule tests only.
 - Enemy art: set `art` to `art/units/<id>/south.png` (format: `UnitSprite` in `scripts/ui/CLAUDE.md`). Without it the board shows an initials standee.
 - Encounter: `EncounterData` in `data/encounters` (slots with unit, level, cell in rows 0-4; kind; `min_floor`, `min_act`).
+- Final bosses (last fight of world 3): `hollow_queen`, `worldeater`, `first_champion`, `moth_empress` in `data/units/enemies` and `data/encounters`; boss is the first slot, `final_boss = true`, board_scale 1.5.
 - Relic: `RelicData` + `RelicEffect`s in `data/relics`, each with its own 32x32 icon `art/relics/<id>.png` (`TriggerRelicEffect`: effects on fight start, first attack, first seconds, a time, an enemy death, half HP or a played card, +1 level per world; `YouRelicEffect`: your attack, HP, slots, solo attack, lifesteal); afflictions in `data/afflictions`; blessings in `data/blessings`.
 - Buff tile: `BuffTileData` in `data/buff_tiles/<zone>` (tier 1-3, `mods` = StatMod key -> key in `values`, `rule` in `BuffTileRules`), icon 96x96 without frame in `art/buff_tiles/`. Numbers are Davy's; tune `values` only, the text follows. Measure with `tests/balance/tiles.gd`.
 - Class: `PlayerClassData` in `data/classes`. Perk: `PerkData` in `data/perks` (`for_heroes`, `for_items` = skills, `for_spells` = spell upgrades with `cast_effects`). Combo: `SkillComboData` in `data/combos`.
@@ -30,6 +31,11 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Offers: `spell_offer_share`, `card_rarity_weights` and `known_spell_share` in `GameRules`. A low `known_spell_share` costs the Mage wins:
   spells you own then hardly level up. Measure spells with `tests/balance/spells.py`.
 
+## Final bosses
+- Art: `art/units/<id>/south-west.png` (192x192, feet at y 176) plus one-row `idle` / `attack` / `cast` / `hurt.png` (8 frames). A folder with only
+  `south-west.png` is single-facing (`UnitSprite.is_single_facing`): the eastern directions are mirrored. Art of 160 px and up is drawn at exactly 2x with
+  `board_scale` 1.5, takes clicks only on its own pixels and stands lower in its cell near the top bar (`UnitToken.stand_drop`).
+- `hurt.png` plays on a hit of 8% max HP or more. The rotation between runs is in `scripts/autoload/CLAUDE.md`.
 ## All content as JSON (Davy edits it, we import it)
 - `scripts/dev/content_json_cli.gd -- export <folder>` writes `fusebound_content.json` and `fusebound_guide.json` (rules, how to edit, every
   field; prose in `docs/content_guide.json`, `{name}` = a number of `GameRules`). Keep the original next to the file Davy gets.
@@ -40,4 +46,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 ## Elements
 - Everything has an element except relics and charms: Earth (was Nature), Lightning, Fire, Water, Light, Dark (was Shadow). The number in a `.tres` is the enum value: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning (saves and old files keep working).
 - "Nature" now only means the hero type (Nature or Mech). A JSON file with the old element names still imports (`ContentJson.OLD_ELEMENTS`).
+- Big numbers: flat HP, damage, healing and block are in tens (a hero has 400-1,000 HP, a spell does 150-400). One stack of Burn, Poison, Regen,
+  Strength or Thorns is worth `BattleUnit.STACK_POWER` (10). A JSON file from before that is raised while importing (`ContentJson.FLAT_FIELDS`).
 - `combo_type` of a card: 0 Chain, 1 Bridge (spell group Buff, War Cry, Focus, Barrier), 2 Detonate (9 heavy hits). `data/bridges/` = the extra effect of a Bridge between two elements, `data/combos/` = reactions, fused skills and the skill of a broken chain.
+- `data/player_skills/`: spells (`kind` 3, `cost` 0, `max_uses` 0, `in_reward_pool` false, `charge_seconds`) that belong to a player; the starting two are listed in `skills` of `data/classes/*.tres`: one Detonate and one Bridge. They are not in `ContentLibrary.cards`.

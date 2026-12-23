@@ -6,7 +6,9 @@ extends RefCounted
 ## {"a": Array, "t": element type}, {"d": [[key, value]]}, {"p": PackedStringArray},
 ## {"r": resource path}, {"o": index in "objects"}, {"g": rng seed and state}.
 
-const VERSION := 1
+const VERSION := 2
+## Saves of version 1 come from before all HP and damage became ten times as big.
+const OLD_HP_FACTOR := 10
 ## Screens that start from a checkpoint.
 const SCREENS: Array[String] = ["map", "battle", "shop", "rest", "well", "reward"]
 ## Script variables that are not saved: computed, static, or set again on load.
@@ -14,6 +16,8 @@ const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond
 
 ## Tests point this somewhere else.
 static var file_path: String = "user://run.json"
+## Only runs saved here count for the final boss rotation, so tests never change it.
+static var game_path: String = "user://run.json"
 ## Encoding: objects seen so far (instance -> index) and their entries.
 static var _ids: Dictionary = {}
 static var _entries: Array = []
@@ -38,6 +42,15 @@ static func summary() -> Dictionary:
 		"place": str(info.get("place", "")),
 		"floor": int(str(info.get("floor", 0))),
 	}
+
+
+## Final boss id of the saved run, &"" without a run or in an old save.
+static func saved_boss() -> StringName:
+	var data := _read()
+	if data.is_empty():
+		return &""
+	var saved: Variant = data["state"].get("final_boss_id")
+	return StringName(str(saved.get("n", ""))) if saved is Dictionary else &""
 
 
 ## Saves the run as it is right before `screen` opens.
@@ -75,6 +88,8 @@ static func checkpoint(screen: String) -> void:
 		push_error("Could not write the run save: %s" % error_string(error))
 		return
 	RunState.owns_save = true
+	if RunState.tracks_bosses():
+		SaveManager.assign_boss(RunState.final_boss_id)
 
 
 ## Loads the saved run into RunState and returns the screen to open. "" if that failed;
@@ -85,6 +100,7 @@ static func resume() -> String:
 	if not data.is_empty() and _load(data):
 		RunState.rules = CardDB.rules
 		RunState.owns_save = true
+		RunState.ensure_final_boss() # Old saves have none.
 		RunState.changed.emit()
 		return data["screen"]
 	_reset()
@@ -114,11 +130,21 @@ static func _read() -> Dictionary:
 	var data: Dictionary = json.data
 	var version: Variant = data.get("version")
 	var screen: Variant = data.get("screen")
-	if not version is float or version != VERSION or not screen is String or screen not in SCREENS:
+	if not version is float or version not in [1.0, float(VERSION)] or not screen is String or screen not in SCREENS:
 		return {}
 	if not data.get("summary") is Dictionary or not data.get("state") is Dictionary or not data.get("objects") is Array:
 		return {}
+	if version == 1.0:
+		_raise_hp(data["state"])
 	return data
+
+
+## The only HP a run keeps is yours; heroes keep theirs as a share.
+static func _raise_hp(state: Dictionary) -> void:
+	for key: String in ["hp", "max_hp"]:
+		var saved: Variant = state.get(key)
+		if saved is Dictionary and saved.get("i") is String:
+			saved["i"] = str((saved["i"] as String).to_int() * OLD_HP_FACTOR)
 
 
 static func _to_ascii(text: String) -> String:

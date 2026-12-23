@@ -10,8 +10,8 @@
 [sub_resource type="Resource" id="Effect_1"]
 script = ExtResource("2_block")
 target = 3
-amount = 16
-per_level = 14
+amount = 160
+per_level = 140
 
 [sub_resource type="Resource" id="Relic_2"]
 script = ExtResource("4_trigg")

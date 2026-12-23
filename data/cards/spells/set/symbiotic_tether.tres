@@ -15,8 +15,8 @@ target_count = 2
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("heal_effect")
-amount = 26
-per_level = 8
+amount = 260
+per_level = 80
 target = 5
 target_count = 2
 

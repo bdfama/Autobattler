@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="Resource_q603x"]
 script = ExtResource("2_oakf4")
-amount = 10
-per_level = 4
+amount = 100
+per_level = 40
 
 [sub_resource type="Resource" id="Resource_rimxn"]
 script = ExtResource("3_cc7vv")

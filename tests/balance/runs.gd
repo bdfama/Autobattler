@@ -12,9 +12,17 @@ var mults := []
 const BOARD_CONDITIONS: Array[StringName] = [&"heroes", &"front", &"merged", &"unmerged", &"mono"]
 var forced := StringName(OS.get_environment("CHARM")) # this charm from the start, never replaced
 var last_sim
+const UNUSED_SAVE := "user://balance_unused.json"
+var run_seed := 0
+var saves: GDScript # RunSave needs the autoloads, so it is loaded once they are there.
 func _initialize(): go.call_deferred()
-func fight(stat: Dictionary) -> String:
-	var enc = run.current_encounter()
+func fight(stat: Dictionary, swap: EncounterData = null) -> String:
+	var enc = run.current_encounter() if swap == null else swap
+	if swap == null and OS.has_environment("SNAP") and run.is_final_boss():
+		saves.file_path = "%s/%s_%d.json" % [OS.get_environment("SNAP"), OS.get_environment("CLS"), run_seed]
+		saves.checkpoint("battle")
+		saves.file_path = UNUSED_SAVE
+		return "snap"
 	var energy: int = run.energy_per_fight()
 	var used := {}
 	var solo := OS.get_environment("SOLO") == "1"
@@ -60,6 +68,7 @@ func fight(stat: Dictionary) -> String:
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
 	sim.use_charms(run.charms, run.charm_context())
 	sim.hold_skills = true
+	sim.use_player_skills(run.player_class.skills)
 	# ORDER = share of the choices made for the best card order: 1 (default) perfect, 0 = cards in hand order, skill cards run out.
 	var order: float = float(OS.get_environment("ORDER")) if OS.has_environment("ORDER") else 1.0
 	var dice := RandomNumberGenerator.new()
@@ -76,6 +85,7 @@ func fight(stat: Dictionary) -> String:
 	var ticks := 0.0
 	var combos := 0
 	var broken := 0
+	var biggest := 0
 	var love: CardInstance = run.bond_card() if talk_chance > 0 else null
 	while not sim.finished:
 		for e in ev:
@@ -110,10 +120,12 @@ func fight(stat: Dictionary) -> String:
 		ev = sim.step()
 		ticks += 1.0; average += sim.mult.value(); peak = maxf(peak, sim.mult.value())
 		for e in ev:
+			if e["type"] == "damage" and str(e["target"]).begins_with("enemy"): biggest = maxi(biggest, e["amount"])
 			if e["type"] == "mult":
 				if e["id"] == TeamMult.BREAK: broken += 1
 				elif e["id"] == &"cards": combos += 1
 	mults.append([run.act, sim.mult.best])
+	if swap != null: return "%d %.1f" % [int(sim.winner == "player"), sim.tick / 10.0]
 	if OS.get_environment("PARTS") == "1":
 		var added := 0.0
 		var factor := 1.0
@@ -128,10 +140,10 @@ func fight(stat: Dictionary) -> String:
 		if u.team == 0 and u.card != null:
 			if u.is_alive(): wounds[u.card] = 1.0 - float(u.hp) / u.max_hp
 			else: fallen.append(u.card)
-	var k := "a%d k%d" % [run.act, enc.kind]
-	if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0}
-	stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played
-	if sim.winner == "player": stat[k].w += 1
+	for k in ["a%d k%d" % [run.act, enc.kind]] + (["first fight"] if run.act == 1 and run.floor_number() == 1 else []):
+		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
+		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)
+		if sim.winner == "player": stat[k].w += 1
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
@@ -218,10 +230,21 @@ func go():
 			db.rules.mult_hp_per_act.assign(Array(kv.trim_prefix("hp=").split("/")).map(func(v): return float(v)))
 			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
+	saves = load("res://scripts/autoload/run_save.gd")
+	saves.file_path = UNUSED_SAVE
+	if OS.has_environment("REPLAY"):
+		replay()
+		return
 	var loved := [0, 0, 0]; var talks := 0
 	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
-		run.start_run(db.get_class_data(StringName(cls)), s + 1 + int(OS.get_environment("SEED")))
+		run_seed = s + 1 + int(OS.get_environment("SEED"))
+		if s % maxi(int(OS.get_environment("PARTS_N")), 1) != int(OS.get_environment("PART_N")): continue
+		run.start_run(db.get_class_data(StringName(cls)), run_seed)
+		if OS.has_environment("BOSS") and not run.set_final_boss(StringName(OS.get_environment("BOSS"))):
+			push_error("Unknown BOSS: " + OS.get_environment("BOSS"))
+			quit(1)
+			return
 		talk_rng.seed = 31 * (s + 1 + int(OS.get_environment("SEED")))
 		var had_love := false
 		for id in OS.get_environment("RELIC").split(",", false):
@@ -237,6 +260,7 @@ func go():
 			opts.sort_custom(func(a, b): return score(run.map[a].type, hurt) > score(run.map[b].type, hurt))
 			var scr: String = run.enter_node(opts[0])
 			if scr == "battle": scr = fight(stat)
+			if scr == "snap": break
 			take_charm() # After an elite or a boss.
 			if scr == "reward":
 				if run.map[run.current_node].is_battle():
@@ -281,9 +305,31 @@ func go():
 		if b.size(): print("best mult act %d median %.1f p90 %.1f max %.1f" % [act, b[b.size() / 2], b[int(b.size() * 0.9)], b[-1]])
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
-		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n])
+		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f biggest hit %d" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n, median(stat[k].hit)])
 	if talk_chance > 0:
 		print("love %d of %d runs, in act 1/2/3: %d/%d/%d, talks %d, bond cards %d" % [loved[0] + loved[1] + loved[2], reached.size(), loved[0], loved[1], loved[2], talks, casts])
+	quit()
+func median(list: Array) -> int:
+	list.sort()
+	return list[list.size() / 2]
+## The final fight of every saved team (SNAP=dir) against each of VS, REPS battle seeds each: "F file encounter win seconds".
+func replay():
+	var dir := OS.get_environment("REPLAY")
+	var files: Array = Array(DirAccess.get_files_at(dir)).filter(func(f): return f.ends_with(".json"))
+	files.sort()
+	var parts := maxi(int(OS.get_environment("PARTS_N")), 1)
+	var vs := OS.get_environment("VS") if OS.has_environment("VS") else "hollow_queen,worldeater,first_champion,moth_empress,shade_knight,ember_tyrant,tide_leviathan"
+	for i in range(int(OS.get_environment("PART_N")), files.size(), parts):
+		for id in vs.split(",", false):
+			for r in maxi(int(OS.get_environment("REPS")), 1):
+				saves.file_path = dir.path_join(files[i])
+				var ok: bool = saves.resume() != ""
+				saves.file_path = UNUSED_SAVE
+				if not ok:
+					push_error("Broken snapshot " + files[i])
+					continue
+				for k in r: run.next_battle_seed()
+				print("F %s %s %s" % [files[i], id, fight({}, load("res://data/encounters/%s.tres" % id))])
 	quit()
 ## Talks to the hero with the most hearts, else the strongest one; "love" in the love scene.
 func talk() -> bool:

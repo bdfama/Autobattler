@@ -61,6 +61,12 @@
   Alone (24 runs): 8 / 16%, as good as unchanged by `solo_damage_factor` 0.25.
 - 2026-12-23, all 21 heroes talk, combo break in: love skills +0.03 (Sunrise Vow, Catch!, Climb On) to +0.08 (Spare Parts, Last Waltz), median +0.056;
   the test plays no hand, so Catch! counts too low. 80 runs, TALK=0 -> 70: warrior 30 -> 40%, mage 51 -> 48% (about 5 points of noise each).
+- Final bosses: `ORDER=0.5 N=64 NSOLO=48 bash tests/balance/final_boss.sh snap /tmp/fb <seed>` saves every team that reaches the
+  last boss (~2 min; repeat with seeds 100 apart), `REPS=2 bash tests/balance/final_boss.sh play /tmp/fb` plays them against the
+  four final and three old act 3 bosses (~3 min; `VS=worldeater` for one). Aim: final bosses within ~6 points, 5-12 under the old ones.
+  2026-12-23, tuned on seeds 0-400, checked on 5000-5400 (~80 teams per class, 49 alone), warrior/mage/alone, before -> after:
+  queen 94/99/100 -> 89/91/95, worldeater 99/100/100 -> 94/89/88, champion 97/97/95 -> 94/91/91, moth 99/98/100 -> 90/89/90;
+  old bosses 99/100/100. Median fight 25 -> 35 s (alone 14 -> 26 s), overtime 1 -> 6%. `ORDER=1` (seeds 6000-6200): 92-98 / 86-98 / 85-98.
 - 2026-12-23, slower fights for Davy (enemy HP up, attack down, `skill_card_seconds` 10, overtime 100 / max 300 s; 100 runs per class,
   `TALK=70 REF=1`, seeds 60000-90000, before -> after): median normal fight mage 5/12/17 -> 12/21/28 s per act, warrior 13/16/21 -> 28/24/28 s;
   bosses 6-23 -> 23-39 (mage), 11-26 -> 25-39 s (warrior); full clears mage 51 -> 51%, warrior 38 -> 39%; alone mage 23 -> 20%, warrior 6 -> 5%.
@@ -75,3 +81,8 @@
 - 2026-12-23, timed charms evened out (40 fights per act, +/-0.015), long fights C/U/R/E/L +0.01/+0.03/+0.02/+0.05/+0.01, current
   fights +0.04/+0.06/+0.04/+0.08/+0.02. Low for the bot: echo, prism, fuse (it waits for no window), jolt (the 15 s lap eats the hurry),
   firecracker. Whole runs (60 each, current rules), all clears no charms / before / after (target 40%): warrior 3 / 6 / 11%, mage 6 / 6 / 13%.
+- 2026-12-23, longer fights with big numbers: all flat numbers x10, `mult_hp_per_act` 3.4 / 3.8 / 10, enemy attack factors 0.33 / 0.35 / 0.3, fury from
+  75 s, overtime from 140 s, the player's own skills in. Damage spells do 22% less at level 1, the same at level 2 and more after that (the mage won act 1 too fast).
+  28 runs per class on seeds that were not tuned on (from 700000): warrior 46%, mage 46% clear. First fight, median: warrior 43 s, mage 20 s
+  (the warrior starts with one hero on the board, the mage with two). Alone (24 runs): warrior 4%, mage 37%, not tuned yet.
+  The bot uses its own Detonate from x2.5 or when only a short combo is lost. Rows show the median of the biggest hit per fight.
