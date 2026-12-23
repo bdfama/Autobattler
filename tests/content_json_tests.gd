@@ -121,6 +121,9 @@ func _test_newer_game() -> void:
 	_find(edited, "charms", "spark")["amount"] = 0.2
 	var steps := content.plan(old, edited)
 	t.check(steps.size() == 1 and steps[0]["id"] == "spark" and content.errors.is_empty(), "a newer change in the game stays")
+	var old_names := old.duplicate(true)
+	_find(old_names, "spells", "vine_snare")["element"] = "Nature"
+	t.check(content.plan(old_names, old_names.duplicate(true)).is_empty() and content.errors.is_empty(), "a file with the old element names imports")
 	_find(edited, "charms", "echo")["amount"] = 0.5
 	content.plan(old, edited)
 	t.check(content.errors.size() == 1, "a field that both sides changed is a conflict")
@@ -128,7 +131,7 @@ func _test_newer_game() -> void:
 
 func _test_guide() -> void:
 	var guide := ContentGuide.new(content).build("test")
-	t.check(guide["mult"]["gains"]["the opposite element (Fire and Water, Shadow and Light)"] == "+" + str(content.lib.rules.mult_opposite),
+	t.check(guide["mult"]["gains"]["the opposite element (Fire and Water, Earth and Lightning, Light and Dark)"] == "+" + str(content.lib.rules.mult_opposite),
 		"the guide shows the numbers of the rules")
 	var missing: PackedStringArray = []
 	_find_types(tree, guide["fields"], missing)

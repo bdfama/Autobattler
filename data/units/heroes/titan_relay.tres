@@ -8,11 +8,11 @@
 script = ExtResource("1_unit")
 id = &"titan_relay"
 display_name = "Titan Relay"
-element = 2
+element = 6
 art = ExtResource("3_art")
 hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "heavy rooted chassis"
-skill_names = PackedStringArray("Ancient Bloom", "Verdant Surge", "Rootbind Nova", "Primal Harvest", "Grove Awakening", "Worldroot Strike", "Vine Lash", "Bloom Guard", "Spore Burst", "Thorn Barrage", "Wildgrowth", "Canopy Pulse", "Ancient Bloom", "Verdant Surge", "Rootbind Nova", "Primal Harvest")
+skill_names = PackedStringArray("Thunderclap", "Volt Surge", "Ion Storm", "Skybreaker", "Arc Flash", "Live Wire", "Storm Shield", "Pulse Relay", "Spark Lance", "Static Field", "Chain Arc", "Overcharge", "Thunderclap", "Volt Surge", "Ion Storm", "Skybreaker")
 skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
 skill_buffs = Array[int]([0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0])

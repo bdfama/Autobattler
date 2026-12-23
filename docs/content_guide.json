@@ -50,8 +50,8 @@
     "length": "A normal fight is meant to last 14 to 22 seconds, an elite 20 to 35 and a boss 30 to 50. After {overtime_seconds} seconds every enemy hurts You each second, after {max_battle_seconds} seconds the fight is lost."
   },
   "elements": {
-    "list": ["Neutral", "Water", "Nature", "Fire", "Shadow", "Light"],
-    "wheel": "Fire beats Nature, Nature beats Water, Water beats Fire: {element_strong} times the damage, and {element_weak} times the other way round. Shadow deals and takes {shadow_factor} times with every other element. Light beats Shadow with {element_strong}.",
+    "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],
+    "wheel": "Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire: {element_strong} times the damage, and {element_weak} times the other way round. Light and Dark deal {element_strong} times to each other.",
     "own_element": "A unit resists its own element by {own_element_resist}% extra.",
     "marks_and_reactions": "Elemental damage of your side marks an enemy. Damage of another element uses the mark up and sets off a reaction: the skill combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown} seconds per enemy.",
     "skill_combos": "Two active skill cards of different elements on the same hero, or fused into one, cast their skill combo instead."
@@ -61,12 +61,11 @@
     "order_of_cards": "Each card you play (spells and hero skills) is compared with the one before it.",
     "gains": {
       "first card, or the same element": "+{mult_same}",
-      "to or from Shadow or Light, or through a charm that links two elements": "+{mult_dusk}",
-      "the opposite element (Fire and Water, Shadow and Light)": "+{mult_opposite}",
+      "to or from Dark or Light, or through a charm that links two elements": "+{mult_dusk}",
+      "the opposite element (Fire and Water, Earth and Lightning, Light and Dark)": "+{mult_opposite}",
       "Neutral card": "nothing, and it breaks nothing"
     },
     "break": "Any other element breaks the combo: all Mult won in this fight is gone, also what counting charms won. Charms with a fixed condition on the board stay.",
-    "nature": "Nature has no opposite yet. Its opposite, Lightning, is planned.",
     "enemy_hp": "To answer the Mult, enemies have extra HP per world: see mult_hp_per_act in rules."
   },
   "charms": {
@@ -79,7 +78,7 @@
     },
     "rules_of_add": {
       "reaction": "every reaction", "crit": "every crit", "kill": "every dead enemy", "card": "every card you play",
-      "same": "a card of the same element", "opposite": "a card of the opposite element", "dusk": "a Shadow or Light card",
+      "same": "a card of the same element", "opposite": "a card of the opposite element", "dusk": "a Dark or Light card",
       "big_card": "a card of need or more energy", "skill": "every hero skill", "time": "every need seconds",
       "heroes": "per hero on the board", "elements": "per different element among your heroes",
       "gold": "per need gold you hold", "bosses": "per boss beaten in this run"
@@ -134,7 +133,7 @@
   },
   "stat_changes": {
     "what": "The names you can use in stats of a StatModEffect. The amount can be negative. Everything is in percent or points.",
-    "names": "attack, magic, armor, magic_resist, crit, crit_damage, resist (all elements), resist:N, speed, mana (mana gain), dealt (damage), dealt:N, taken (damage taken), healed (healing received), regen (% HP per second), lifesteal, dodge, miss, reaction, burn_attackers (stacks). N is an element: 1 Water, 2 Nature, 3 Fire, 4 Shadow, 5 Light.",
+    "names": "attack, magic, armor, magic_resist, crit, crit_damage, resist (all elements), resist:N, speed, mana (mana gain), dealt (damage), dealt:N, taken (damage taken), healed (healing received), regen (% HP per second), lifesteal, dodge, miss, reaction, burn_attackers (stacks). N is an element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning.",
     "on_or_off": "undying (can't drop below 1 HP), unstoppable (no stun, root, silence or disarm), rootproof, endless_burn. Use 1."
   },
   "relics": {
@@ -142,7 +141,7 @@
     "plain_effects": "Most effects have simple fields. TriggerRelicEffect runs normal effects when something happens in the fight.",
     "RuleRelicEffect": "Used by the 100 relics of the Nature and Mech set. All numbers are in values, and text shows them as {{name}}. Names that start with cost_ are the drawback. Change the numbers freely; rule switches on behaviour that is in the code.",
     "mods": "A list of plain stat changes: who gets it, when, which stat, and the name of the number in values (with - in front for less).",
-    "mods_who": "all (heroes and You), heroes, enemies, class:N, element:N, type:N, front, back, merged, pure, alone, mono, purist, led, column. Join two with &. class: 0 Warrior, 1 Sentinel, 2 Ranger, 3 Mage, 4 Assassin, 6 Cleric. element: 1 Water, 2 Nature, 3 Fire, 4 Shadow, 5 Light. type: 1 Nature, 2 Mech.",
+    "mods_who": "all (heroes and You), heroes, enemies, class:N, element:N, type:N, front, back, merged, pure, alone, mono, purist, led, column. Join two with &. class: 0 Warrior, 1 Sentinel, 2 Ranger, 3 Mage, 4 Assassin, 6 Cleric. element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning. type: 1 Nature, 2 Mech.",
     "mods_when": "always, opening (first 10 seconds), late (after that), healthy, hurt (below half HP), grow (times the stacks), stacked (at least one stack).",
     "mods_stat": "atk, mag, arm, mr, crit, res, res:N, hp, speed, dealt, dealt:N, basic, taken, taken:N, steal, heal, heal:N, healed, shield, react, status:N, regenp, mregen, regen, smana, maxmana.",
     "guideline": "Benefit and drawback per rarity: Common +15 / -8, Rare +22 / -10, Epic +30 / -15, Legendary +45 / -20."
@@ -154,7 +153,6 @@
   },
   "planned_not_built": {
     "note": "These are decided or proposed, but not in the game and not in the content file.",
-    "Lightning": "A sixth element, the opposite of Nature. Some heroes may move to it.",
     "Mage without heroes": "The Mage will not place heroes, but can use their skill cards on a timer.",
     "Totems": "Board pieces for the Mage, for example one that takes a hit.",
     "Merging spells": "Only for the Mage: two spells become one much stronger spell.",

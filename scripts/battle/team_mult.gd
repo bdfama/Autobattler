@@ -15,10 +15,11 @@ const BASE_ROWS := 1
 ## Pairs of opposite elements, in either order; a new pair is one line.
 const OPPOSITES: Array[Array] = [
 	[CardData.Element.FIRE, CardData.Element.WATER],
-	[CardData.Element.SHADOW, CardData.Element.LIGHT],
+	[CardData.Element.EARTH, CardData.Element.LIGHTNING],
+	[CardData.Element.DARK, CardData.Element.LIGHT],
 ]
 ## Elements that fit any card, and after which any card fits.
-const WILD: Array[int] = [CardData.Element.SHADOW, CardData.Element.LIGHT]
+const WILD: Array[int] = [CardData.Element.DARK, CardData.Element.LIGHT]
 
 ## Highest value of this fight.
 var best: float = 1.0

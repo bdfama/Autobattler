@@ -400,10 +400,32 @@ static func _flat(value: Variant) -> String:
 
 # ---------------------------------------------------------------- import
 
+## Files exported before 2026-12-23 use the old names of two elements.
+const OLD_ELEMENTS := {"Nature": "Earth", "Shadow": "Dark"}
+const ELEMENT_FIELDS: Array[String] = ["element", "element_a", "element_b"]
+
+
+static func _rename_elements(value: Variant) -> void:
+	if value is Array:
+		for each: Variant in value:
+			_rename_elements(each)
+	elif value is Dictionary:
+		for key: Variant in value:
+			var inner: Variant = value[key]
+			if key in ELEMENT_FIELDS and inner is String:
+				value[key] = OLD_ELEMENTS.get(inner, inner)
+			elif key == "elements" and inner is Array:
+				value[key] = inner.map(func(each: Variant) -> Variant: return OLD_ELEMENTS.get(each, each))
+			else:
+				_rename_elements(inner)
+
+
 ## Compares `edited` with `base` (the export it was made from) and returns what has to change:
 ## {"section", "id", "field", "old", "new", "action": "set" / "add" / "delete", ...}.
 ## Problems land in `errors`, things for a person in `remarks`. Changes nothing.
 func plan(base: Dictionary, edited: Dictionary) -> Array[Dictionary]:
+	_rename_elements(base)
+	_rename_elements(edited)
 	errors.clear()
 	remarks.clear()
 	var steps: Array[Dictionary] = []

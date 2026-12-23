@@ -12,8 +12,10 @@ extends Resource
 ##           combo skill (SkillComboData in data/combos).
 
 enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
-enum Element { NEUTRAL, WATER, NATURE, FIRE, SHADOW, LIGHT }
+enum Element { NEUTRAL, WATER, EARTH, FIRE, DARK, LIGHT, LIGHTNING }
 enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
+## Every element, in the order the UI lists them. Opposites: TeamMult.OPPOSITES.
+const ELEMENTS: Array[Element] = [Element.FIRE, Element.WATER, Element.EARTH, Element.LIGHTNING, Element.LIGHT, Element.DARK]
 ## Picks the bonuses a spell gets per level (BattleSim.play_spell).
 enum SpellGroup { NONE, DAMAGE, HEALING, BUFF, DEBUFF }
 

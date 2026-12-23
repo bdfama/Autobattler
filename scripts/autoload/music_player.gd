@@ -8,7 +8,7 @@ signal volume_changed(value: float)
 const MUSIC_DIR := "res://audio/music/"
 const MENU_TRACK := "menu"
 ## Fights and elites whose enemies are mostly of this element have their own track in every world.
-const ELEMENT_TRACKS := {CardData.Element.SHADOW: "fight_shadow"}
+const ELEMENT_TRACKS := {CardData.Element.DARK: "fight_shadow"}
 ## The files behind MENU_TRACK, in playing order.
 const MENU_SONGS: Array[String] = ["menu_1", "menu_2"]
 ## Level of a track at DEFAULT_VOLUME.

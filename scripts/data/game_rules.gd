@@ -112,12 +112,9 @@ extends Resource
 @export var spot_ember_percent: int = 2
 
 @export_group("Elements")
-## Fire beats Nature, Nature beats Water, Water beats Fire.
+## Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire. Light and Dark beat each other.
 @export var element_strong: float = 1.5
 @export var element_weak: float = 0.75
-## Shadow deals and takes this much with every other element.
-@export var shadow_factor: float = 1.25
-## Light beats Shadow by element_strong and takes shadow_factor from it; the rest is neutral.
 ## Attack lost by a disarmed unit without gear (0.4 = -40%).
 @export var disarm_attack_loss: float = 0.4
 ## Attack lost by a silenced unit without a mana bar.
@@ -133,7 +130,7 @@ extends Resource
 ## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
 ## Gain of a card of the same element as the one before it, and of the first card.
 @export var mult_same: float = 0.2
-## Gain of a card that chains through Shadow or Light, or through a charm that links elements.
+## Gain of a card that chains through Dark or Light, or through a charm that links elements.
 @export var mult_dusk: float = 0.4
 ## Gain of a card of the opposite element.
 @export var mult_opposite: float = 0.5

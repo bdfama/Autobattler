@@ -46,9 +46,10 @@ static var attack_tempo: float = 1.0
 ## Elemental resistances in percent (negative = weakness). Units also resist their own
 ## element by rules.own_element_resist.
 @export_range(-50, 75) var water_resist: int = 0
-@export_range(-50, 75) var nature_resist: int = 0
+@export_range(-50, 75) var earth_resist: int = 0
 @export_range(-50, 75) var fire_resist: int = 0
-@export_range(-50, 75) var shadow_resist: int = 0
+@export_range(-50, 75) var dark_resist: int = 0
+@export_range(-50, 75) var lightning_resist: int = 0
 @export_range(-50, 75) var light_resist: int = 0
 
 @export_group("Hero")
@@ -104,9 +105,9 @@ func use_class() -> void:
 			attack += 1
 		CardData.Element.WATER:
 			start_mana += 3
-		CardData.Element.NATURE:
+		CardData.Element.EARTH:
 			max_hp = int(round(max_hp * 1.02))
-		CardData.Element.SHADOW:
+		CardData.Element.DARK:
 			crit_chance += 8
 			attack += 1
 			max_hp = int(round(max_hp * 1.15))
@@ -114,6 +115,9 @@ func use_class() -> void:
 			magic_resist += 6
 			armor += 3
 			max_hp = int(round(max_hp * 1.15))
+		CardData.Element.LIGHTNING:
+			mana_regen += 0.3
+			crit_chance += 4
 
 
 func type_name() -> String:
@@ -166,14 +170,16 @@ func resist_for(against: CardData.Element, own_bonus: int) -> int:
 	match against:
 		CardData.Element.WATER:
 			value = water_resist
-		CardData.Element.NATURE:
-			value = nature_resist
+		CardData.Element.EARTH:
+			value = earth_resist
 		CardData.Element.FIRE:
 			value = fire_resist
-		CardData.Element.SHADOW:
-			value = shadow_resist
+		CardData.Element.DARK:
+			value = dark_resist
 		CardData.Element.LIGHT:
 			value = light_resist
+		CardData.Element.LIGHTNING:
+			value = lightning_resist
 		_:
 			return 0
 	if against == element:

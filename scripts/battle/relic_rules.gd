@@ -688,11 +688,10 @@ func hit_element(sim: BattleSim, source: BattleUnit, element: int, basic: bool) 
 
 func wheel(sim: BattleSim, source: BattleUnit, target: BattleUnit, element: int) -> float:
 	var factor := BattleSim.element_factor(sim.rules, element, target.element)
-	var circle: Array[int] = [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE]
-	if has(&"paradox") and element != target.element and element in circle and target.element in circle:
+	if has(&"paradox") and (BattleSim.WHEEL.get(element, -1) == target.element or BattleSim.WHEEL.get(target.element, -1) == element):
 		factor = sim.rules.element_weak if factor > 1.0 else sim.rules.element_strong
 	if source.team == BattleSim.Team.PLAYER:
-		if has(&"verdict") and element == CardData.Element.LIGHT and target.element == CardData.Element.SHADOW:
+		if has(&"verdict") and element == CardData.Element.LIGHT and target.element == CardData.Element.DARK:
 			factor = val(&"verdict", "factor")
 		if source.flags.get("mono", false) and has(&"monochrome"):
 			factor = maxf(factor, 1.0)
@@ -706,9 +705,9 @@ func damage_factor(sim: BattleSim, source: BattleUnit, target: BattleUnit, eleme
 		out += source.bonus_of("basic")
 	if source.team == BattleSim.Team.PLAYER:
 		if element == CardData.Element.LIGHT:
-			if has(&"stormglass") and target.element == CardData.Element.SHADOW:
+			if has(&"stormglass") and target.element == CardData.Element.DARK:
 				out += val(&"stormglass", "shadow")
-			if has(&"verdict") and target.mark == CardData.Element.SHADOW:
+			if has(&"verdict") and target.mark == CardData.Element.DARK:
 				out += val(&"verdict", "marked")
 			if has(&"superconductor") and target.get_status(BattleUnit.Status.BURN) > 0:
 				out += val(&"superconductor", "dealt")
@@ -774,12 +773,12 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int, blocked: int, basic: bool, element: int) -> void:
 	if not sim.is_reacting():
 		var steal := minf(source.bonus_of("steal"), MAX_STEAL)
-		if has(&"umbral_mercy") and element == CardData.Element.SHADOW:
+		if has(&"umbral_mercy") and element == CardData.Element.DARK:
 			steal += val(&"umbral_mercy", "heal")
 		if source.is_commander:
 			steal *= YOU_STEAL
 		var leech_from := _as(sim, &"umbral_mercy")
-		if not (has(&"umbral_mercy") and element == CardData.Element.SHADOW):
+		if not (has(&"umbral_mercy") and element == CardData.Element.DARK):
 			sim.use_relic(_stat_relic.get("steal"))
 		_leech(sim, source, removed * steal / 100.0)
 		sim.restore_source(leech_from)
@@ -881,9 +880,9 @@ func _nearest(sim: BattleSim, unit: BattleUnit, team: BattleSim.Team) -> BattleU
 	return best
 
 
-## Damage over time by a hero (Umbral Mercy heals from Shadow units' damage).
+## Damage over time by a hero (Umbral Mercy heals from Dark units' damage).
 func after_dot(sim: BattleSim, source: BattleUnit, removed: int) -> void:
-	if has(&"umbral_mercy") and source != null and source.team == BattleSim.Team.PLAYER and source.element == CardData.Element.SHADOW:
+	if has(&"umbral_mercy") and source != null and source.team == BattleSim.Team.PLAYER and source.element == CardData.Element.DARK:
 		var as_umbral := _as(sim, &"umbral_mercy")
 		_leech(sim, source, removed * val(&"umbral_mercy", "dot") / 100.0)
 		sim.restore_source(as_umbral)
@@ -956,7 +955,7 @@ func _hero_died(sim: BattleSim, unit: BattleUnit) -> void:
 	if has(&"overgrowth") and is_type(unit, UnitData.HeroType.NATURE):
 		var as_overgrowth := _as(sim, &"overgrowth")
 		for foe in _near(sim, unit, 2):
-			sim.relic_damage(unit, foe, int(unit.max_hp * val(&"overgrowth", "damage") / 100.0), CardData.Element.NATURE)
+			sim.relic_damage(unit, foe, int(unit.max_hp * val(&"overgrowth", "damage") / 100.0), CardData.Element.EARTH)
 			if foe.is_alive() and not sim.finished:
 				sim.add_status(foe, BattleUnit.Status.ROOT, 3)
 				sim.add_status(foe, BattleUnit.Status.POISON, int(val(&"overgrowth", "poison")))
@@ -1122,7 +1121,7 @@ func can_react(unit: BattleUnit) -> bool:
 
 func reaction_factor(source: BattleUnit, combo: SkillComboData) -> float:
 	var percent := source.bonus_of("react")
-	if has(&"eclipse_battery") and CardData.Element.SHADOW in [combo.element_a, combo.element_b]:
+	if has(&"eclipse_battery") and CardData.Element.DARK in [combo.element_a, combo.element_b]:
 		percent += val(&"eclipse_battery", "react")
 	return 1.0 + percent / 100.0
 

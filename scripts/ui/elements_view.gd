@@ -3,11 +3,9 @@ extends Control
 ## The element hexagon, the combo of the two chosen elements, who is strong against whom and
 ## how the card order builds the Mult, laid out on a 1280x720 stage. Used by the Elements tab and the ElementsHelp popup.
 
-## Lightning is not in the game yet: only a dimmed entry here, no CardData element.
-const LIGHTNING := -1
 ## Around the hexagon from the top left; opposites are three apart.
-const RING: Array[int] = [CardData.Element.FIRE, CardData.Element.NATURE, CardData.Element.SHADOW,
-	CardData.Element.WATER, LIGHTNING, CardData.Element.LIGHT]
+const RING: Array[int] = [CardData.Element.FIRE, CardData.Element.EARTH, CardData.Element.DARK,
+	CardData.Element.WATER, CardData.Element.LIGHTNING, CardData.Element.LIGHT]
 const CENTER := Vector2(320, 370)
 const RADIUS := Vector2(218, 200)
 const NODE_SIDE := 124.0
@@ -16,7 +14,7 @@ const STRENGTH_BOX := Rect2(640, 316, 592, 142)
 const ORDER_BOX := Rect2(640, 464, 592, 172)
 ## The example of the card order; the last one does not fit.
 const ORDER_EXAMPLE: Array[int] = [CardData.Element.FIRE, CardData.Element.FIRE, CardData.Element.WATER,
-	CardData.Element.SHADOW, CardData.Element.LIGHT, CardData.Element.FIRE, CardData.Element.NATURE]
+	CardData.Element.DARK, CardData.Element.LIGHT, CardData.Element.FIRE, CardData.Element.EARTH]
 const FX := "res://art/fx/%s.tres"
 
 ## The two chosen elements, the older one first.
@@ -50,17 +48,12 @@ func _ready() -> void:
 	_refresh()
 
 
-static func element_name(element: int) -> String:
-	return "Lightning" if element == LIGHTNING else CardData.element_name(element)
-
-
 static func _texture(element: int) -> Texture2D:
-	return load(TeamScreen.DIR + "e_lightning.png" if element == LIGHTNING
-		else RulesText.ICON % element_name(element).to_lower())
+	return load(RulesText.ICON % CardData.element_name(element).to_lower())
 
 
 static func _color(element: int) -> Color:
-	return Color("2a8f96") if element == LIGHTNING else UiKit.element_color(element).darkened(0.2)
+	return UiKit.element_color(element).darkened(0.2)
 
 
 static func _point(index: int) -> Vector2:
@@ -68,10 +61,8 @@ static func _point(index: int) -> Vector2:
 	return CENTER + Vector2(cos(angle), sin(angle)) * RADIUS
 
 
-## The reaction of two elements, or null (also for Lightning).
+## The reaction of two elements, or null for the same element.
 static func combo_of(a: int, b: int) -> SkillComboData:
-	if a == LIGHTNING or b == LIGHTNING:
-		return null
 	for combo: SkillComboData in BattleSim.combos:
 		if combo.matches(a, b):
 			return combo
@@ -87,21 +78,16 @@ func select(element: int) -> void:
 
 func _add_element(element: int, at: Vector2) -> void:
 	var diamond := Diamond.new().setup(NODE_SIDE, _texture(element), 54.0, _color(element))
-	diamond.name = "Element_%s" % element_name(element).to_lower()
+	diamond.name = "Element_%s" % CardData.element_name(element).to_lower()
 	diamond.position = at - diamond.size / 2.0
 	diamond.pressed.connect(select.bind(element))
 	add_child(diamond)
 	_nodes[element] = diamond
-	var label := UiKit.title(element_name(element))
+	var label := UiKit.title(CardData.element_name(element))
 	label.add_theme_font_size_override("font_size", 30)
 	label.size = Vector2(180, 34)
 	label.position = at + Vector2(-90, -NODE_SIDE / 2.0 - 34 if at.y < 300 else NODE_SIDE / 2.0 - 2)
 	add_child(label)
-	if element == LIGHTNING:
-		diamond.modulate = Color(0.6, 0.6, 0.6, 0.75)
-		diamond.tooltip_text = "Lightning comes later."
-		label.text = "Lightning · Soon"
-		label.modulate = Color(1, 1, 1, 0.65)
 
 
 func _draw_lines() -> void:
@@ -110,8 +96,6 @@ func _draw_lines() -> void:
 			var chosen := pair.has(RING[i]) and pair.has(RING[j])
 			var opposite := j - i == 3
 			var color := Color("fff0b0") if chosen else (UiKit.TRIM if opposite else Color("3d5257"))
-			if not chosen and (RING[i] == LIGHTNING or RING[j] == LIGHTNING):
-				color.a = 0.45
 			_lines.draw_line(_point(i), _point(j), color, 9.0 if chosen else (6.0 if opposite else 2.0))
 
 
@@ -134,16 +118,16 @@ func _refresh() -> void:
 		icons.add_child(icon)
 	_combo.add_child(icons)
 	var combo := combo_of(pair[0], pair[1])
-	var title := UiKit.title(combo.display_name if combo != null else "Coming with Lightning")
+	var title := UiKit.title(combo.display_name)
 	title.name = "ComboName"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.position = Vector2(42, 66)
 	title.size = Vector2(500, 46)
 	_combo.add_child(title)
-	var animated := combo != null and ResourceLoader.exists(FX % combo.id)
+	var animated := ResourceLoader.exists(FX % combo.id)
 	var width := 330.0 if animated else 510.0
-	var shown := ElementsHelp.in_fight(combo) if combo != null else null
-	var words := shown.build_description(1) if shown != null else "This combo comes later, with Lightning."
+	var shown := ElementsHelp.in_fight(combo)
+	var words := shown.build_description(1)
 	var text := RulesText.create(words.replace(". ", ".\n"), CardData.Element.NEUTRAL, width, 19)
 	text.name = "ComboText"
 	text.position = Vector2(42, 114)
@@ -189,18 +173,15 @@ func _strength_panel() -> void:
 	var rules := CardDB.rules
 	var panel := _box("Strength", STRENGTH_BOX, "Strong against")
 	var fire := CardData.Element.FIRE
-	var shadow := CardData.Element.SHADOW
+	var dark := CardData.Element.DARK
 	var strong := "x%s" % _number(rules.element_strong)
-	var shade := "x" + _number(rules.shadow_factor)
 	# Per line its parts: elements, words after them, factors, tooltip.
 	var lines: Array = [
-		[[[fire, CardData.Element.NATURE, CardData.Element.WATER, fire], "",
+		[[[fire, CardData.Element.EARTH, CardData.Element.LIGHTNING, CardData.Element.WATER, fire], "",
 			[["up", strong], ["down", "x" + _number(rules.element_weak)]],
 			"Each one is strong against the next, and weak the other way round."]],
-		[[[shadow], "all others", [["up", shade], ["down", shade]],
-			"Shadow deals more damage to every other element, and takes more from them."],
-		[[CardData.Element.LIGHT, shadow], "", [["up", strong]],
-			"Light is strong against Shadow, and normal against the rest."]],
+		[[[CardData.Element.LIGHT, dark, CardData.Element.LIGHT], "", [["up", strong]],
+			"Light and Dark are strong against each other."]],
 	]
 	for i in lines.size():
 		var line := HBoxContainer.new()
@@ -237,7 +218,7 @@ func _strong_part(part: Array) -> HBoxContainer:
 func _order_panel() -> void:
 	var panel := _box("Order", ORDER_BOX, "Card order builds your Mult")
 	var rules := CardDB.rules
-	panel.tooltip_text = ("All your damage is multiplied by the Mult.\nSame element +%s, through Shadow or Light +%s, opposite element +%s.\n"
+	panel.tooltip_text = ("All your damage is multiplied by the Mult.\nSame element +%s, through Dark or Light +%s, opposite element +%s.\n"
 		+ "A wrong element breaks the combo: the Mult you built in this fight is gone.") \
 		% [_number(rules.mult_same), _number(rules.mult_dusk), _number(rules.mult_opposite)]
 	var row := HBoxContainer.new()
@@ -272,7 +253,7 @@ func _order_panel() -> void:
 		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		step.add_child(value)
 		row.add_child(step)
-	var words := UiKit.label("Fits: the same element, its opposite, Light or Shadow. After those two\nanything fits. A wrong element breaks the combo.", 15, UiKit.MUTED)
+	var words := UiKit.label("Fits: the same element, its opposite, Light or Dark. After those two\nanything fits. A wrong element breaks the combo.", 15, UiKit.MUTED)
 	words.position = Vector2(20, 109)
 	words.size = Vector2(ORDER_BOX.size.x - 40, 40)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

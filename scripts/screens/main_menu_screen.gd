@@ -38,7 +38,7 @@ func _show_boss() -> void:
 		if boss != null and ResourceLoader.exists(dir.path_join("south-west.png")):
 			_scene.set_boss(dir, 2, UiKit.ELEMENT_COLORS[boss.element])
 			return
-	_scene.set_boss(BOSS_DIR % "void_lich", 4, UiKit.ELEMENT_COLORS[CardData.Element.SHADOW])
+	_scene.set_boss(BOSS_DIR % "void_lich", 4, UiKit.ELEMENT_COLORS[CardData.Element.DARK])
 
 
 ## The class of the last run, else the first one.
@@ -57,8 +57,8 @@ func _build_menu() -> void:
 	var items: Array[Dictionary] = [
 		new_game,
 		_item("BuildDeck", "Build deck", "deck", CardData.Element.WATER, "deck_builder"),
-		_item("Unlocks", "Unlock cards", "unlock", CardData.Element.NATURE, "unlocks"),
-		_item("Leaderboard", "Leaderboard", "board", CardData.Element.SHADOW, "leaderboard"),
+		_item("Unlocks", "Unlock cards", "unlock", CardData.Element.EARTH, "unlocks"),
+		_item("Leaderboard", "Leaderboard", "board", CardData.Element.DARK, "leaderboard"),
 		{"name": "Quit", "text": "Quit", "art": load(CARD_ART % "quit"), "mood": CardData.Element.NEUTRAL,
 			"action": func() -> void: get_tree().quit()},
 	]

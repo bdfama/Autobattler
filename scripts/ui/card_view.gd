@@ -334,7 +334,7 @@ func stat_rows() -> Array:
 		["Damage resist", "%d%%" % (u.armor + growth.armor_growth * up), UiKit.INK],
 		["Magic resist", "%d%%" % (u.magic_resist + growth.magic_resist_growth * up), UiKit.INK],
 	]
-	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+	for element: CardData.Element in CardData.ELEMENTS:
 		var value := u.resist_for(element, own) + growth.resist_growth * up
 		var color := Color("7fd69c") if value > 0 else (Color("ff6b6b") if value < 0 else UiKit.INK)
 		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color, element])

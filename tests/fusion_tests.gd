@@ -123,7 +123,7 @@ func _test_thornline() -> void:
 	var events := _cast(sim)
 	var hits := _of(events, "damage")
 	t.check(hits.map(func(e: Dictionary) -> int: return e["element"]).has(CardData.Element.WATER)
-		and hits.map(func(e: Dictionary) -> int: return e["element"]).has(CardData.Element.NATURE), "the arrow hits with both elements")
+		and hits.map(func(e: Dictionary) -> int: return e["element"]).has(CardData.Element.EARTH), "the arrow hits with both elements")
 	t.check(_of(events, "reaction").size() == 1, "one reaction per cast")
 	# The same element twice: no reaction that reaches other rows.
 	sim = _fight(["briarwyn"], "mosswarden")
@@ -302,7 +302,7 @@ func _test_void_twin() -> void:
 	t.check(casts.size() == 2 and casts[0]["name"] == casts[1]["name"], "the twin repeats the skill")
 	sim._attack(unit, foe)
 	var twin_hits := _of(sim.take_events(), "damage").map(func(e: Dictionary) -> int: return e["element"])
-	t.check(twin_hits.count(CardData.Element.SHADOW) >= 2 and twin_hits.has(CardData.Element.WATER), "and attacks, with both elements")
+	t.check(twin_hits.count(CardData.Element.DARK) >= 2 and twin_hits.has(CardData.Element.WATER), "and attacks, with both elements")
 	_steps(sim, 14.0)
 	sim.cast_all(unit)
 	t.check(_of(sim.take_events(), "skill").size() <= 1, "gone after 14 s")

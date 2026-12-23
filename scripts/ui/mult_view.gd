@@ -5,15 +5,15 @@ extends Control
 ## when it rises, with a floating "+0.2" and its cause. Hover: what built it.
 
 const SIZE := Vector2(180, 108)
-const RULE := "Same element +%s, Shadow/Light +%s, opposite element +%s.\nA wrong element breaks the combo: all Mult won in this fight is gone."
+const RULE := "Same element +%s, Dark/Light +%s, opposite element +%s.\nA wrong element breaks the combo: all Mult won in this fight is gone."
 const FONT_MIN := 44
 const FONT_MAX := 70
 ## Value at which the number has its full size.
 const FULL_SIZE_AT := 5.0
 ## [value, color]; in between the colors blend.
 const HEAT := [[1.0, Color("f5eedd")], [1.6, Color("ffd23f")], [2.6, Color("ff9a3c")], [4.0, Color("ff5340")]]
-const ELEMENTS: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, CardData.Element.NATURE,
-	CardData.Element.SHADOW, CardData.Element.LIGHT]
+const ELEMENTS: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, CardData.Element.EARTH,
+	CardData.Element.LIGHTNING, CardData.Element.LIGHT, CardData.Element.DARK]
 const FLOAT_SECONDS := 1.1
 const BREAK_COLOR := Color("ff5340")
 

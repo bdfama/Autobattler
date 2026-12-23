@@ -12,13 +12,14 @@ const VALUE := Color("f7e2a6") ## Percentages and seconds.
 const ELEMENT_TEXT := {
 	CardData.Element.NEUTRAL: Color("dbe0ea"),
 	CardData.Element.WATER: Color("95d2ff"),
-	CardData.Element.NATURE: Color("e7b580"),
+	CardData.Element.EARTH: Color("e7b580"),
 	CardData.Element.FIRE: Color("ffb287"),
-	CardData.Element.SHADOW: Color("dcbcff"),
+	CardData.Element.DARK: Color("dcbcff"),
 	CardData.Element.LIGHT: Color("ffe27a"),
+	CardData.Element.LIGHTNING: Color("8ff2e4"),
 }
 const ICON := "res://art/cards/icon_%s.png"
-const ELEMENT_WORDS := "water|nature|fire|shadow|light"
+const ELEMENT_WORDS := "water|earth|fire|dark|lightning|light"
 const STATUS_WORDS := "burn(?:ing)?|poison(?:ed)?|regen|strength|weak|thorns|silenced?|disarm(?:ed)?|stun(?:ned)?|root(?:ed)?|shock(?:ed)?"
 
 static var _regex: RegEx
@@ -130,7 +131,7 @@ static func _pattern() -> RegEx:
 			"(?<pc>[+\\-−]?\\d+(?:\\.\\d+)?(?:%|s\\b))",
 			# Capitalized status names on their own.
 			"\\b(?<sw>Burn(?:ing)?|Poison(?:ed)?|Regen|Strength|Weak|Thorns|Silenced?|Disarm(?:ed)?|Stun(?:ned)?|Root(?:ed)?|Shock(?:ed)?)\\b",
-			"\\b(?<el>Water|Nature|Fire|Shadow|Light)\\b|\\b(?<el2>%s)(?= (?:damage|resist))" % ELEMENT_WORDS,
+			"\\b(?<el>Water|Earth|Fire|Dark|Lightning|Light)\\b|\\b(?<el2>%s)(?= (?:damage|resist))" % ELEMENT_WORDS,
 			"\\b(?<kw>(?i:block|mana))\\b",
 		]
 		_regex = RegEx.create_from_string("|".join(parts))

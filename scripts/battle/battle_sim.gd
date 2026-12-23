@@ -30,13 +30,14 @@ const DEBUFF_STATUSES: Array[int] = [BattleUnit.Status.STUN, BattleUnit.Status.S
 const OPENING_SECONDS := 10
 
 ## Damage types of the damage monitor, in the order it draws them.
-const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"nature", &"shadow", &"light", &"poison", &"other"]
+const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"dark", &"light", &"lightning", &"poison", &"other"]
 const ELEMENT_TYPES := {
 	CardData.Element.WATER: &"water",
-	CardData.Element.NATURE: &"nature",
+	CardData.Element.EARTH: &"earth",
 	CardData.Element.FIRE: &"fire",
-	CardData.Element.SHADOW: &"shadow",
+	CardData.Element.DARK: &"dark",
 	CardData.Element.LIGHT: &"light",
+	CardData.Element.LIGHTNING: &"lightning",
 }
 ## HP loss that ignores block, by its cause; everything else is "other".
 const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
@@ -506,7 +507,7 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.magic_power = data.magic_power
 	unit.armor = data.armor
 	unit.magic_resist = data.magic_resist
-	for element: CardData.Element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+	for element: CardData.Element in CardData.ELEMENTS:
 		var resist := data.resist_for(element, rules.own_element_resist)
 		if resist != 0:
 			unit.resists[element] = resist
@@ -2778,21 +2779,26 @@ func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	return mult.value()
 
 
-## Element wheel: Fire > Nature > Water > Fire. Shadow is rules.shadow_factor against and
-## from every other element. Neutral and same element are 1.
+## What each element of the wheel is strong against.
+const WHEEL := {
+	CardData.Element.FIRE: CardData.Element.EARTH,
+	CardData.Element.EARTH: CardData.Element.LIGHTNING,
+	CardData.Element.LIGHTNING: CardData.Element.WATER,
+	CardData.Element.WATER: CardData.Element.FIRE,
+}
+
+
+## Element wheel: Fire > Earth > Lightning > Water > Fire. Light and Dark are strong against
+## each other. Everything else is 1.
 static func element_factor(p_rules: GameRules, attack_element: int, target_element: int) -> float:
-	var neutral := CardData.Element.NEUTRAL
-	if attack_element == neutral or target_element == neutral or attack_element == target_element:
-		return 1.0
-	if attack_element == CardData.Element.LIGHT:
-		return p_rules.element_strong if target_element == CardData.Element.SHADOW else 1.0
-	if target_element == CardData.Element.LIGHT:
-		return p_rules.shadow_factor if attack_element == CardData.Element.SHADOW else 1.0
-	if attack_element == CardData.Element.SHADOW or target_element == CardData.Element.SHADOW:
-		return p_rules.shadow_factor
-	var beats := {CardData.Element.FIRE: CardData.Element.NATURE, CardData.Element.NATURE: CardData.Element.WATER,
-		CardData.Element.WATER: CardData.Element.FIRE}
-	return p_rules.element_strong if beats[attack_element] == target_element else p_rules.element_weak
+	if WHEEL.get(attack_element, -1) == target_element:
+		return p_rules.element_strong
+	if WHEEL.get(target_element, -1) == attack_element:
+		return p_rules.element_weak
+	var pair := [attack_element, target_element]
+	if pair.has(CardData.Element.LIGHT) and pair.has(CardData.Element.DARK):
+		return p_rules.element_strong
+	return 1.0
 
 
 ## Player-side elemental damage marks an enemy; a different element on a marked enemy

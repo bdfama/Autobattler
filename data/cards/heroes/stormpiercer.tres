@@ -8,6 +8,6 @@ script = ExtResource("1_card")
 id = &"stormpiercer"
 display_name = "Stormpiercer"
 kind = 0
-element = 1
+element = 6
 cost = 2
 unit = ExtResource("2_unit")

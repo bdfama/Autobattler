@@ -303,7 +303,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 
 
 func _test_skills_and_combos() -> void:
-	check(lib.combos.size() == 10, "a combo for every pair of elements")
+	check(lib.combos.size() == 15, "a combo for every pair of elements")
 	var hero := _hero("thorn_archer", Vector2i(3, 8), 3)
 	var archer: CardInstance = hero["card"]
 	check(archer.item_slots() == 3, "a Lv3 hero has three gear slots")
@@ -311,7 +311,7 @@ func _test_skills_and_combos() -> void:
 	archer.items.append(CardInstance.new(card("earth_spike")))
 	var sim := _sim([hero], "golem_march")
 	var unit := sim.units[0]
-	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Nature skills fuse into Magma Eruption")
+	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Earth skills fuse into Magma Eruption")
 	sim.start()
 	var cast := false
 	for i in 900:
@@ -1100,7 +1100,7 @@ func _test_team_screen() -> void:
 		and screen.find_child("Tile_%s" % curse.id, true, false) != null, "40 relics, the blessing and the curse show")
 	_check_reachable(screen, "40 relics")
 
-	# Elements: every pair has its combo, Lightning only says it comes later.
+	# Elements: every pair has its combo.
 	screen.show_tab(3)
 	await process_frame
 	var view: Node = screen.find_child("Elements", true, false)
@@ -1123,10 +1123,7 @@ func _test_team_screen() -> void:
 			view.select(b)
 			var combo: SkillComboData = view_script.combo_of(a, b)
 			var title: Label = view.find_child("ComboName", true, false)
-			if a == view_script.LIGHTNING or b == view_script.LIGHTNING:
-				check(combo == null and title.text == "Coming with Lightning", "lightning combos come later")
-			else:
-				check(combo != null and combo.matches(a, b) and title.text == combo.display_name, "combo of %d and %d" % [a, b])
+			check(combo != null and combo.matches(a, b) and title.text == combo.display_name, "combo of %d and %d" % [a, b])
 
 	# Keys: Q and E switch tabs, M still toggles the music, Esc closes.
 	var saves := root.get_node("/root/SaveManager")
@@ -1518,7 +1515,7 @@ func _test_unit_sprite() -> void:
 
 	# Loaded at run time: UnitToken uses UiKit, which needs the autoloads.
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
-	token.setup("Fixture", CardData.Element.NATURE, art, 1, false)
+	token.setup("Fixture", CardData.Element.EARTH, art, 1, false)
 	token.cell = from
 	var sprite: UnitSprite = token.get_child(0)
 	var foot := sprite.position
@@ -1565,7 +1562,7 @@ func _test_unit_looks() -> void:
 		check(UnitSprite.look_art(art, level, false) == (art if level == 1 else second), "look at level %d" % level)
 		check(UnitSprite.look_art(art, level, true) == load(dir + "hybrid/south.png"), "hybrid wins at level %d" % level)
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
-	token.setup("Fixture", CardData.Element.NATURE, art, 3, false)
+	token.setup("Fixture", CardData.Element.EARTH, art, 3, false)
 	var sprite: UnitSprite = token.get_child(0)
 	check(sprite.default_picture() == load(dir + "level2/north-east.png"), "the token shows the level look")
 	check(not sprite.has_sheet(&"attack") and not sprite.has_sheet(&"walk"), "no sheets of another look")
@@ -2057,41 +2054,41 @@ func _test_charms() -> void:
 		check(is_equal_approx(_mult_of([_charm(rule, 0.15)], [rule, rule]), 1.3), "charm counts " + rule)
 	var fire := CardData.Element.FIRE
 	var water := CardData.Element.WATER
-	var nature := CardData.Element.NATURE
-	var shadow := CardData.Element.SHADOW
+	var earth := CardData.Element.EARTH
+	var dark := CardData.Element.DARK
 	var light := CardData.Element.LIGHT
 	var neutral := CardData.Element.NEUTRAL
 	check(is_equal_approx(_mult_of([], [neutral, &"reaction"]), 1.0), "neutral cards and reactions give nothing by themselves")
 	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.9), "same gains 0.2, opposite 0.5")
-	check(is_equal_approx(_mult_of([], [fire, shadow, water, light, shadow]), 2.8), "a card through Shadow or Light gains 0.4")
+	check(is_equal_approx(_mult_of([], [fire, dark, water, light, dark]), 2.8), "a card through Shadow or Light gains 0.4")
 	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.4), "neutral cards keep the order")
-	check(is_equal_approx(_mult_of([], [fire, water, nature]), 1.0)
-		and is_equal_approx(_mult_of([], [fire, water, nature, nature]), 1.2), "a wrong element breaks the combo and starts a new one")
-	check(is_equal_approx(_mult_of([], [nature, shadow, water, light, nature]), 2.8), "Shadow and Light fit all, all fits after them")
+	check(is_equal_approx(_mult_of([], [fire, water, earth]), 1.0)
+		and is_equal_approx(_mult_of([], [fire, water, earth, earth]), 1.2), "a wrong element breaks the combo and starts a new one")
+	check(is_equal_approx(_mult_of([], [earth, dark, water, light, earth]), 2.8), "Shadow and Light fit all, all fits after them")
 	var order := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
-	check(order.fits(nature) and not order.fits(neutral), "the first card fits, neutral never does")
+	check(order.fits(earth) and not order.fits(neutral), "the first card fits, neutral never does")
 	order.count_card(fire, 0)
-	check(order.fits(water) and order.fits(fire) and order.fits(light) and not order.fits(nature)
+	check(order.fits(water) and order.fits(fire) and order.fits(light) and not order.fits(earth)
 		and order.last_element == fire and order.streak == 1, "same, opposite or Shadow/Light fit")
 	check(is_equal_approx(_mult_of([_charm(&"same", 0.1)], [fire, fire, neutral, fire]), 1.6 + 0.2), "echo counts the same element")
 	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.7 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, shadow]), 1.6 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, shadow]), 1.6), "prism counts opposites")
-	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [shadow, light, fire]), 2.0 + 0.3), "eclipse counts Shadow and Light")
-	check(is_equal_approx(_mult_of([_charm(&"crit", 0.2), _charm(&"bosses", 0.5)], [fire, &"crit", nature], {"bosses": 1}), 1.5),
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, dark]), 1.6 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, dark]), 1.6), "prism counts opposites")
+	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [dark, light, fire]), 2.0 + 0.3), "eclipse counts Shadow and Light")
+	check(is_equal_approx(_mult_of([_charm(&"crit", 0.2), _charm(&"bosses", 0.5)], [fire, &"crit", earth], {"bosses": 1}), 1.5),
 		"a break takes what charms won in the fight, not the rest")
 	var keep := CharmData.Op.KEEP
 	var forgive := _charm(&"forgive", 0.0, keep, 2)
-	check(is_equal_approx(_mult_of([forgive], [fire, water, nature, fire]), 1.7)
-		and is_equal_approx(_mult_of([forgive], [fire, water, nature, fire, nature]), 1.0), "safety stops two breaks")
-	check(is_equal_approx(_mult_of([_charm(&"soften", 0.5, keep)], [fire, water, nature]), 1.35), "anchor keeps half")
+	check(is_equal_approx(_mult_of([forgive], [fire, water, earth, fire]), 1.7)
+		and is_equal_approx(_mult_of([forgive], [fire, water, earth, fire, earth]), 1.0), "safety stops two breaks")
+	check(is_equal_approx(_mult_of([_charm(&"soften", 0.5, keep)], [fire, water, earth]), 1.35), "anchor keeps half")
 	var link := _charm(&"link", 0.0, keep)
-	link.elements = [fire, nature]
-	check(is_equal_approx(_mult_of([link], [fire, nature, fire]), 2.0)
-		and is_equal_approx(_mult_of([link], [fire, water, nature]), 1.0), "a link charm lets two elements chain")
-	for cards: Array in [[], [fire, water], [fire, &"crit", shadow]]:
+	link.elements = [fire, earth]
+	check(is_equal_approx(_mult_of([link], [fire, earth, fire]), 2.0)
+		and is_equal_approx(_mult_of([link], [fire, water, earth]), 1.0), "a link charm lets two elements chain")
+	for cards: Array in [[], [fire, water], [fire, &"crit", dark]]:
 		var played: Array[CharmData] = [_charm(&"crit", 0.2), _charm(&"soften", 0.5, keep)]
-		for element: int in [fire, nature, shadow, neutral]:
+		for element: int in [fire, earth, dark, neutral]:
 			var guess := _spell_sim()
 			guess.use_charms(played, {"gold": 0, "bosses": 0})
 			for entry: Variant in cards:
@@ -2200,7 +2197,7 @@ func _test_mult_gain() -> void:
 	var seats: Array[CharmData] = [_charm(&"card", 0.15), _charm(&"reaction", 0.1)]
 	sim.use_charms(seats, {})
 	var bolt := _spell_of([_make(DamageEffect.new(), {"amount": 5, "target": Effect.Target.ALL_ENEMIES})])
-	bolt.data.element = CardData.Element.NATURE
+	bolt.data.element = CardData.Element.EARTH
 	check(is_equal_approx(sim.mult_gain(bolt), 0.35), "no marks: the card gain")
 	for unit in sim.living(BattleSim.Team.ENEMY):
 		unit.mark = CardData.Element.FIRE
@@ -2370,22 +2367,23 @@ func _you(gear: Array) -> CardInstance:
 
 func _test_element_wheel() -> void:
 	var fire := CardData.Element.FIRE
-	var nature := CardData.Element.NATURE
+	var earth := CardData.Element.EARTH
 	var water := CardData.Element.WATER
-	var shadow := CardData.Element.SHADOW
+	var dark := CardData.Element.DARK
 	var neutral := CardData.Element.NEUTRAL
 	var rules := lib.rules
-	for pair: Array in [[fire, nature], [nature, water], [water, fire]]:
+	var bolt := CardData.Element.LIGHTNING
+	for pair: Array in [[fire, earth], [earth, bolt], [bolt, water], [water, fire]]:
 		check(BattleSim.element_factor(rules, pair[0], pair[1]) == rules.element_strong, "strong %s" % [pair])
 		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_weak, "weak %s" % [pair])
-	check(BattleSim.element_factor(rules, shadow, fire) == rules.shadow_factor
-		and BattleSim.element_factor(rules, water, shadow) == rules.shadow_factor, "shadow both ways")
-	check(BattleSim.element_factor(rules, shadow, shadow) == 1.0 and BattleSim.element_factor(rules, neutral, fire) == 1.0
+	check(BattleSim.element_factor(rules, dark, fire) == 1.0 and BattleSim.element_factor(rules, water, dark) == 1.0
+		and BattleSim.element_factor(rules, earth, water) == 1.0, "elements that are no neighbors on the wheel are even")
+	check(BattleSim.element_factor(rules, dark, dark) == 1.0 and BattleSim.element_factor(rules, neutral, fire) == 1.0
 		and BattleSim.element_factor(rules, fire, neutral) == 1.0, "same and neutral are x1")
 	var sim := _sim([], "slimes")
 	var foe := sim.units[0]
 	_clear_defenses(foe)
-	foe.element = nature
+	foe.element = earth
 	sim._current_element = fire
 	sim.deal_damage(sim.commander, foe, 10)
 	var hit: Dictionary = _events_of(sim.take_events(), "damage")[0]
@@ -2404,7 +2402,7 @@ func _test_reactions() -> void:
 	check(foe.mark == CardData.Element.FIRE and _events_of(sim.take_events(), "mark").size() == 1, "fire marks")
 	sim.deal_damage(sim.commander, foe, 10)
 	check(_events_of(sim.take_events(), "mark").is_empty(), "the same element does nothing")
-	sim._current_element = CardData.Element.NATURE
+	sim._current_element = CardData.Element.EARTH
 	var before := foe.hp
 	sim.deal_damage(sim.commander, foe, 10)
 	var events := sim.take_events()
@@ -2418,7 +2416,7 @@ func _test_reactions() -> void:
 	check(foe.mark == 0, "no new mark during the cooldown")
 	sim.tick += int(lib.rules.reaction_cooldown * BattleSim.TICKS_PER_SECOND)
 	sim.deal_damage(sim.commander, foe, 10)
-	check(foe.mark == CardData.Element.NATURE, "marks again after the cooldown")
+	check(foe.mark == CardData.Element.EARTH, "marks again after the cooldown")
 
 
 func _test_you_fights() -> void:
@@ -4037,8 +4035,8 @@ func _test_aimed_spells() -> void:
 
 func _test_light_root_shock() -> void:
 	var light := CardData.Element.LIGHT
-	check(BattleSim.element_factor(lib.rules, light, CardData.Element.SHADOW) == lib.rules.element_strong, "Light is strong against Shadow")
-	check(BattleSim.element_factor(lib.rules, CardData.Element.SHADOW, light) == lib.rules.shadow_factor, "Shadow hurts Light")
+	check(BattleSim.element_factor(lib.rules, light, CardData.Element.DARK) == lib.rules.element_strong, "Light is strong against Dark")
+	check(BattleSim.element_factor(lib.rules, CardData.Element.DARK, light) == lib.rules.element_strong, "Dark is strong against Light")
 	check(BattleSim.element_factor(lib.rules, light, CardData.Element.FIRE) == 1.0, "Light is neutral to Fire")
 	var sim := _sim([_hero("ember_knight", Vector2i(3, 9))], "slimes")
 	var slime := sim.units[1]
@@ -4720,7 +4718,7 @@ func _test_music() -> void:
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true
-	var dark := CardData.Element.SHADOW
+	var dark := CardData.Element.DARK
 	for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE]:
 		check(music.track_for("battle", "2", type, false, false, dark) == "fight_shadow", "dark fights have their own track")
 	check(music.track_for("battle", "1", MapNode.Type.BOSS, false, false, dark) == "boss_1", "a dark boss keeps its boss track")
@@ -4954,7 +4952,7 @@ func _test_shelved_heroes() -> void:
 	check(active.size() == 21 and off.size() == 19 and off.all(is_hero), "21 heroes active, 19 shelved")
 	for hero_class: HeroClassData in real.hero_classes.values():
 		check(active.any(func(c: CardData) -> bool: return c.unit.hero_class == hero_class), "an active %s" % hero_class.id)
-	for element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+	for element in CardData.ELEMENTS:
 		check(active.any(func(c: CardData) -> bool: return c.element == element), "an active hero of element %d" % element)
 	var ignored: bool = save.ignore_locks
 	save.ignore_locks = true
@@ -5013,11 +5011,11 @@ func _test_mult_view() -> void:
 		view.on_event(event, sim.mult)
 	await process_frame
 	check(view.value == sim.mult.value() and view.find_child("Last", true, false) != null
-			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Nature", true, false) == null,
+			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Earth", true, false) == null,
 			"the order shows the last element and what fits")
 	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Combo +0.2")
 			and view.tooltip_text.contains("Scroll Charm +0.05"), "each gain floats with its cause, the tooltip breaks it down")
-	sim.mult.count_card(CardData.Element.NATURE, 1)
+	sim.mult.count_card(CardData.Element.EARTH, 1)
 	for event in _events_of(sim.take_events(), "mult"):
 		view.on_event(event, sim.mult)
 	var texts := view.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)

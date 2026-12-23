@@ -19,15 +19,16 @@ const TYPE_COLORS := {
 const ELEMENT_TYPES := {
 	&"fire": CardData.Element.FIRE,
 	&"water": CardData.Element.WATER,
-	&"nature": CardData.Element.NATURE,
-	&"shadow": CardData.Element.SHADOW,
+	&"earth": CardData.Element.EARTH,
+	&"dark": CardData.Element.DARK,
 	&"light": CardData.Element.LIGHT,
+	&"lightning": CardData.Element.LIGHTNING,
 }
 const CARD_ICON := "res://art/cards/icon_%s.png"
 
 
 ## One bar: a colored segment per type, `most` fills it. A light upper edge and a divider keep
-## dark colors (Shadow) visible on the dark background.
+## dark colors (Dark) visible on the dark background.
 class DamageBar extends Control:
 	var segments: Array[Dictionary] = []
 	var most: int = 1
