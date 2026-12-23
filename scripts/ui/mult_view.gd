@@ -353,8 +353,8 @@ func _float_text(text: String, color: Color, id: StringName = &"", element: int 
 	for child in get_children():
 		if child is HBoxContainer and not child.is_queued_for_deletion():
 			waiting += 1
-	# Right of the number, the last element and the elements, under the combo length.
-	row.position = Vector2(maxf(width + LAST_SIDE + 18.0, SIZE.x), 70 + 28 * (waiting % 4))
+	# Right of the last element, under the combo length.
+	row.position = Vector2(width + LAST_SIDE + 18.0, 70 + 28 * (waiting % 4))
 	row.modulate.a = 0.0
 	add_child(row, true) # Readable names: "Gain", "Gain2".
 	var tween := row.create_tween()
