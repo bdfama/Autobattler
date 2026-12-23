@@ -1,9 +1,11 @@
 extends RefCounted
-## Hearts in a fight: trust, the catch and the nine bond skills. Part of tests/run_tests.gd.
+## Hearts in a fight: trust, the catch and the bond skills. Part of tests/run_tests.gd.
 
 const HIGH_HP := 100000
 const HEROES := ["emberroot", "briarwyn", "mosswarden", "pyroclast", "raincaller", "aegis_01", "nullwing",
 	"wildspark", "solpetal"]
+const MORE := ["bloom_engine", "cryo_frame", "gloomorchid", "gravemind_unit", "hellcoil", "lumenleaf", "nightivy",
+	"sporeveil", "stormpiercer", "tidebloom", "titan_relay", "voltstrider"]
 
 var t ## The test run: check(), card() and lib.
 
@@ -25,7 +27,20 @@ func run() -> void:
 	_test_out_of_the_dark()
 	_test_dance()
 	_test_sunrise()
+	_test_spare_parts()
+	_test_cold_front()
+	_test_last_waltz()
+	_test_two_minds()
+	_test_full_throttle()
+	_test_ovation()
+	_test_one_breath()
+	_test_fox_fire()
+	_test_blind_side()
+	_test_high_tide()
+	_test_stand_tall()
+	_test_catch_card()
 	_test_determinism()
+	_test_long_fights()
 
 
 ## `bonds`: half hearts per hero. Everyone is stunned and without a mana bar, enemies very tough.
@@ -306,18 +321,319 @@ func _test_sunrise() -> void:
 	t.check(sim.units[1].hp == 1 + int(round(sim.units[1].max_hp * percent)), "else the weakest heals")
 
 
+func _ends(events: Array[Dictionary]) -> int:
+	return _of(events, "bond_end").size()
+
+
+func _test_spare_parts() -> void:
+	var sim := _fight(["bloom_engine", "briarwyn"], [BondData.LOVE, 0])
+	var hero := sim.units[1]
+	hero.hp -= 40
+	var events := _cast(sim, "bloom_engine")
+	var given := hero.block
+	t.check(given > 0 and sim.commander.block == given and sim.units[0].block == given
+		and _of(events, "bond")[0]["targets"].size() == 2, "block for every hero and You")
+	_hurt(sim, hero, 3)
+	var left := hero.block
+	var before := hero.hp
+	events = _steps(sim, _data("bloom_engine").value("seconds") + 0.1)
+	t.check(hero.block == 0 and sim.commander.block == 0 and hero.hp == mini(before + left, hero.max_hp) and _ends(events) == 1,
+		"what is left turns into health")
+	sim = _fight(["bloom_engine", "briarwyn"], [BondData.LOVE, 0])
+	_cast(sim, "bloom_engine")
+	sim.units[0].hp = 0
+	events = _steps(sim, 0.1)
+	t.check(sim.units[1].block == 0 and _ends(events) == 1, "it ends when the hero falls")
+
+
+func _test_cold_front() -> void:
+	var sim := _fight(["cryo_frame"], [BondData.LOVE])
+	var foes := _foes(sim)
+	for foe in foes:
+		foe.stun_ticks = 0
+	foes[1].is_boss = true
+	_cast(sim, "cryo_frame")
+	var freeze := int(_data("cryo_frame").value("freeze") * BattleSim.TICKS_PER_SECOND)
+	sim.deal_damage(foes[0], sim.units[0], 5)
+	sim.deal_damage(foes[1], sim.commander, 5)
+	t.check(foes[0].stun_ticks == freeze and foes[1].stun_ticks == freeze / 2
+		and _of(sim.take_events(), "bond_hit").size() == 2, "who hits freezes, bosses half")
+	foes[0].stun_ticks = 0
+	foes[0].stun_immune_ticks = 0
+	sim.deal_damage(foes[0], sim.units[0], 5)
+	t.check(foes[0].stun_ticks == 0, "once per enemy")
+	for foe in foes:
+		foe.stun_ticks = HIGH_HP
+	var events := _steps(sim, _data("cryo_frame").value("seconds") + 0.1)
+	sim.deal_damage(foes[2], sim.units[0], 5)
+	t.check(_ends(events) == 1 and _of(sim.take_events(), "bond_hit").is_empty(), "the front passes")
+	sim = _fight(["cryo_frame", "briarwyn"], [BondData.LOVE, 0])
+	_cast(sim, "cryo_frame")
+	sim.units[0].hp = 0
+	t.check(_ends(_steps(sim, 0.1)) == 1, "and ends when the hero falls")
+
+
+func _test_last_waltz() -> void:
+	var sim := _fight(["gloomorchid"], [BondData.LOVE], false)
+	var hero := sim.units[0]
+	var foes := _foes(sim)
+	for foe in foes.slice(1):
+		foe.hp = 0
+	var foe := foes[0]
+	var seconds := _data("gloomorchid").value("seconds")
+	_cast(sim, "gloomorchid")
+	_hurt(sim, hero, 50)
+	sim.deal_damage(hero, foe, 50)
+	var events := _steps(sim, seconds - 0.1)
+	t.check(hero.hp == hero.max_hp and foe.hp == HIGH_HP and _of(events, "attack").is_empty() and not sim.finished,
+		"both are out of the fight")
+	events = _steps(sim, 0.2)
+	t.check(_lost(foe) > 0 and not hero.flags.has("wake") and not foe.flags.has("wake") and _of(events, "bond_hit").size() == 1
+		and _ends(events) == 1, "then it takes the damage")
+	sim = _fight(["gloomorchid", "briarwyn"], [BondData.LOVE, 0])
+	foe = _foes(sim)[0]
+	foe.is_boss = true
+	foe.attack = 1000
+	_cast(sim, "gloomorchid")
+	events = _steps(sim, seconds / 2.0 + 0.1)
+	t.check(_lost(foe) > 0 and _ends(events) == 1, "half as long with a boss")
+	sim = _fight(["gloomorchid", "briarwyn"], [BondData.LOVE, 0])
+	_cast(sim, "gloomorchid")
+	sim.units[0].hp = 0
+	events = _steps(sim, 0.1)
+	t.check(_of(events, "bond_hit").size() == 1 and _ends(events) == 1
+		and not _foes(sim).any(func(u: BattleUnit) -> bool: return u.flags.has("wake")), "a fallen hero ends the dance")
+
+
+func _test_two_minds() -> void:
+	var sim := _fight(["gravemind_unit"], [BondData.LOVE])
+	var foes := _foes(sim)
+	foes[0].attack = 30
+	foes[1].attack = 20
+	for foe in foes:
+		foe.stun_ticks = 0
+		foe.attack_range = 20
+	var events := _cast(sim, "gravemind_unit")
+	t.check(_of(events, "bond")[0]["targets"] == [foes[0].id, foes[1].id], "the two strongest")
+	var seconds := int(_data("gravemind_unit").value("seconds"))
+	events = _steps(sim, seconds - 0.1)
+	t.check(not _of(events, "attack").any(func(e: Dictionary) -> bool: return e["unit"] in [foes[0].id, foes[1].id]),
+		"they leave you alone")
+	events.append_array(_steps(sim, 0.1))
+	t.check(_lost(foes[0]) == 20 * seconds and _lost(foes[1]) == 30 * seconds and _of(events, "bond_hit").size() == seconds
+		and _ends(events) == 1, "they hit each other each second")
+	t.check(_of(_steps(sim, 3.0), "attack").any(func(e: Dictionary) -> bool: return e["unit"] == foes[0].id), "afterwards not")
+	sim = _fight(["gravemind_unit"], [BondData.LOVE])
+	foes = _foes(sim)
+	for foe in foes.slice(1):
+		foe.hp = 0
+	foes[0].attack = 10
+	foes[0].is_boss = true
+	_cast(sim, "gravemind_unit")
+	events = _steps(sim, seconds)
+	t.check(_lost(foes[0]) == 10 * seconds / 2 and _ends(events) == 1, "a lone boss hits itself, half as long")
+	sim = _fight(["gravemind_unit", "briarwyn"], [BondData.LOVE, 0])
+	_cast(sim, "gravemind_unit")
+	sim.units[0].hp = 0
+	t.check(_ends(_steps(sim, 0.1)) == 1 and not sim.bond_rules.entranced(sim, _foes(sim)[0]), "a fallen hero frees them")
+
+
+func _test_full_throttle() -> void:
+	var sim := _fight(["hellcoil"], [BondData.LOVE])
+	var hero := sim.units[0]
+	var foe := _foes(sim)[0]
+	hero.attack_ticks = 20
+	_cast(sim, "hellcoil")
+	hero.attack_cooldown = sim._attack_interval(hero)
+	sim._attack(hero, foe)
+	var first := hero.attack_cooldown
+	hero.attack_cooldown = sim._attack_interval(hero)
+	sim._attack(hero, foe)
+	t.check(first < sim._attack_interval(hero) and hero.attack_cooldown < first, "every hit is faster")
+	var events := _steps(sim, _data("hellcoil").value("seconds") + 0.1)
+	hero.attack_cooldown = sim._attack_interval(hero)
+	sim._attack(hero, foe)
+	t.check(_ends(events) == 1 and hero.attack_cooldown == sim._attack_interval(hero), "until time is up")
+	sim = _fight(["hellcoil", "briarwyn"], [BondData.LOVE, 0])
+	_cast(sim, "hellcoil")
+	sim.units[0].hp = 0
+	t.check(_ends(_steps(sim, 0.1)) == 1, "or the hero falls")
+
+
+func _test_ovation() -> void:
+	for holding: bool in [false, true]:
+		var sim := _fight(["lumenleaf", "briarwyn", "emberroot"], [BondData.LOVE, 0, 0])
+		sim.hold_skills = holding
+		for hero in sim.living(BattleSim.Team.PLAYER):
+			hero.max_mana = 100
+			hero.mana = 0
+			hero.stun_ticks = 0
+		sim.units[2].mana = 50
+		var events := _cast(sim, "lumenleaf")
+		var mana := int(_data("lumenleaf").value("mana"))
+		t.check(sim.units[0].mana == 0 and sim.units[1].mana == mana and _of(events, "skill").is_empty()
+			and _of(events, "bond")[0]["targets"].size() == 2, "mana for the others, no cast")
+		t.check(sim.is_holding(sim.units[2]) == holding and sim.units[2].mana == (100 if holding else 99),
+			"a full bar waits as a skill card")
+
+
+func _test_one_breath() -> void:
+	var sim := _fight(["nightivy"], [BondData.LOVE])
+	var foes := _foes(sim)
+	for foe in foes:
+		foe.stun_ticks = 0
+	foes[1].is_boss = true
+	foes[2].hp -= 100
+	var data := _data("nightivy")
+	var events := _cast(sim, "nightivy")
+	var ticks := int(data.value("seconds") * BattleSim.TICKS_PER_SECOND)
+	t.check(foes[0].stun_ticks == ticks and foes[1].stun_ticks == ticks / 2, "all stand still, bosses half")
+	events = _steps(sim, data.value("seconds") + 0.1)
+	var hits := _of(events, "bond_hit")
+	t.check(hits.size() == int(data.value("arrows")) and hits.all(func(e: Dictionary) -> bool: return e["targets"] == [foes[2].id])
+		and _ends(events) == 1 and foes[0].stun_ticks == 0, "arrows at the weakest")
+	sim = _fight(["nightivy", "briarwyn"], [BondData.LOVE, 0])
+	_cast(sim, "nightivy")
+	sim.units[0].hp = 0
+	events = _steps(sim, 1.0)
+	t.check(_of(events, "bond_hit").is_empty() and _ends(events) == 1, "no arrows from a fallen hero")
+
+
+func _test_fox_fire() -> void:
+	var sim := _fight(["sporeveil"], [BondData.LOVE])
+	var foes := _foes(sim)
+	var data := _data("sporeveil")
+	_cast(sim, "sporeveil")
+	_hurt(sim, sim.commander, 2)
+	_hurt(sim, sim.units[0], 2)
+	t.check(_lost(foes[0]) == 0, "the strike waits a tick")
+	var events := _steps(sim, 0.1)
+	t.check(_lost(foes[0]) > 0 and _of(events, "bond_hit").size() == 1, "one per enemy per second")
+	for i in int(data.value("count")):
+		events.append_array(_steps(sim, 1.0))
+		_hurt(sim, sim.units[0], 1)
+	events.append_array(_steps(sim, 0.1))
+	t.check(_of(events, "bond_hit").size() == int(data.value("count")) and _ends(events) == 1, "until the charges are gone")
+	sim = _fight(["sporeveil"], [BondData.LOVE])
+	_cast(sim, "sporeveil")
+	t.check(_ends(_steps(sim, data.value("seconds") + 0.1)) == 1, "or time is up")
+	sim = _fight(["sporeveil", "briarwyn"], [BondData.LOVE, 0])
+	_cast(sim, "sporeveil")
+	sim.units[0].hp = 0
+	t.check(_ends(_steps(sim, 0.1)) == 1, "or the hero falls")
+
+
+func _test_blind_side() -> void:
+	var sim := _fight(["stormpiercer"], [BondData.LOVE])
+	var hero := sim.units[0]
+	var foes := _foes(sim)
+	hero.crit_chance = 0
+	_cast(sim, "stormpiercer")
+	sim._attack(hero, foes[0])
+	var events := sim.take_events()
+	var hits := _of(events, "damage")
+	t.check(hits.size() == 2 and hits[0]["crit"] and hits[1]["crit"] and hits[1]["target"] != foes[0].id
+		and hits[1]["amount"] < hits[0]["amount"] and _of(events, "bond_hit").size() == 1, "sure crits and a second enemy")
+	events = _steps(sim, _data("stormpiercer").value("seconds") + 0.1)
+	sim._attack(hero, foes[0])
+	hits = _of(sim.take_events(), "damage")
+	t.check(_ends(events) == 1 and hits.size() == 1 and not hits[0]["crit"], "until time is up")
+	sim = _fight(["stormpiercer", "briarwyn"], [BondData.LOVE, 0])
+	_cast(sim, "stormpiercer")
+	sim.units[0].hp = 0
+	t.check(_ends(_steps(sim, 0.1)) == 1, "or the hero falls")
+
+
+func _test_high_tide() -> void:
+	var sim := _fight(["tidebloom", "briarwyn"], [BondData.LOVE, 0])
+	var hero := sim.units[1]
+	_steps(sim, 2.0)
+	sim.lose_hp(hero, 30, "Test")
+	sim.lose_hp(sim.commander, 30, "Test")
+	_steps(sim, 2.0)
+	var events := _cast(sim, "tidebloom")
+	t.check(hero.hp == hero.max_hp and sim.commander.hp == 100 and _of(events, "bond")[0]["targets"].size() == 2,
+		"the health comes back")
+	sim = _fight(["tidebloom", "briarwyn"], [BondData.LOVE, 0])
+	sim.lose_hp(sim.units[1], 30, "Test")
+	sim.lose_hp(sim.commander, HIGH_HP / 2, "Test")
+	sim.commander.hp = 10
+	_steps(sim, _data("tidebloom").value("seconds") + 1.0)
+	var low := sim.units[1].hp
+	_cast(sim, "tidebloom")
+	t.check(sim.units[1].hp == low and sim.commander.hp == 10, "only the last seconds")
+	sim = _fight(["tidebloom", "briarwyn"], [BondData.LOVE, 0])
+	sim.lose_hp(sim.units[1], HIGH_HP, "Test")
+	_cast(sim, "tidebloom")
+	t.check(not sim.units[1].is_alive(), "never revives")
+
+
+func _test_stand_tall() -> void:
+	var sim := _fight(["titan_relay"], [BondData.LOVE])
+	var hero := sim.units[0]
+	var foes := _foes(sim)
+	sim.place_unit(foes[0], Vector2i(3, 2))
+	sim.place_unit(foes[1], Vector2i(4, 2))
+	sim.place_unit(foes[2], Vector2i(0, 0))
+	var attack := hero.attack
+	_cast(sim, "titan_relay")
+	t.check(hero.attack == attack + int(round(attack * _data("titan_relay").value("more") / 100.0)), "more attack")
+	hero.crit_chance = 0
+	sim._attack(hero, foes[0])
+	t.check(_lost(foes[1]) == _lost(foes[0]) and _lost(foes[2]) == 0 and _of(sim.take_events(), "bond_hit").size() == 1,
+		"neighbours are hit as hard")
+	var events := _steps(sim, _data("titan_relay").value("seconds") + 0.1)
+	t.check(hero.attack == attack and _ends(events) == 1, "back to normal")
+	sim = _fight(["titan_relay", "briarwyn"], [BondData.LOVE, 0])
+	attack = sim.units[0].attack
+	_cast(sim, "titan_relay")
+	sim.units[0].hp = 0
+	t.check(_ends(_steps(sim, 0.1)) == 1 and sim.units[0].attack == attack, "also when the hero falls")
+
+
+func _test_catch_card() -> void:
+	var sim := _fight(["voltstrider"], [BondData.LOVE])
+	var events := _cast(sim, "voltstrider")
+	t.check(_of(events, "draw_request")[0]["count"] == int(_data("voltstrider").value("cards"))
+		and _of(events, "energy_request")[0]["amount"] == int(_data("voltstrider").value("energy")), "cards and energy")
+
+
+## A 30 s fight for each skill of the second batch, with the card played.
+func _test_long_fights() -> void:
+	for id: String in MORE:
+		var sim := _fight([id, "briarwyn"], [BondData.LOVE, BondData.CLOSE], false)
+		sim.hold_skills = false
+		sim.commander.max_hp = 100000
+		sim.commander.hp = 100000
+		for unit in sim.living(BattleSim.Team.PLAYER):
+			unit.max_hp = 5000
+			unit.hp = 5000
+		for unit in _foes(sim):
+			unit.max_hp = 600
+			unit.hp = 600
+		var events := sim.start()
+		events.append_array(_steps(sim, 2.0))
+		events.append_array(_cast(sim, id))
+		events.append_array(_steps(sim, 28.0))
+		t.check(_of(events, "bond").size() == 1 and (sim.finished or sim.tick == 300), "%s: the fight goes on" % id)
+		if not sim.finished:
+			t.check(not sim.living(BattleSim.Team.ENEMY).any(func(u: BattleUnit) -> bool: return u.flags.has("wake")),
+				"%s: nothing stays hidden" % id)
+
+
 ## Whole fights with every bond skill: same seed, same fight.
 func _test_determinism() -> void:
-	for i in HEROES.size():
+	var all: Array = HEROES + MORE
+	for i in all.size():
 		var logs: Array[String] = []
 		for twice in 2:
-			var sim := _fight([HEROES[i], HEROES[(i + 1) % HEROES.size()]], [BondData.LOVE, BondData.CLOSE], false)
+			var sim := _fight([all[i], all[(i + 1) % all.size()]], [BondData.LOVE, BondData.CLOSE], false)
 			for unit in _foes(sim):
 				unit.max_hp = 60
 				unit.hp = 60
 			var events := sim.start()
 			events.append_array(_steps(sim, 3.0))
-			events.append_array(_cast(sim, HEROES[i]))
+			events.append_array(_cast(sim, all[i]))
 			while not sim.finished:
 				events.append_array(sim.step())
 			var summary := "%s %d %d" % [sim.winner, sim.tick, events.size()]

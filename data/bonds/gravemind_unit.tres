@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"gravemind_unit"
+chats = Array[Dictionary]([{
+"line": "We have watched you sleep. For safety.",
+"answers": ["And who watches over you?", "That is creepy.", "Did I snore?"],
+"replies": ["Nobody. We... had not noticed that.", "We will stand further away.", "41 times. We counted."]
+}, {
+"line": "We hold nine hundred memories. None are ours.",
+"answers": ["Then let us make one. Now.", "Whose are they?", "Can you delete them?"],
+"replies": ["Saving: fire, night, you. This one is ours.", "Soldiers. They say hello.", "They asked us not to."]
+}, {
+"line": "They call us Unit. What do you call us?",
+"answers": ["What name would you like?", "Unit is fine.", "Gravemind."],
+"replies": ["Nobody asked before. We need time. Good time.", "Yes. Fine.", "That is the model."]
+}])
+love_line = "We were many voices. When you speak, there is only one. Mine."
+love_answer = "I hear you. I love you."
+love_reply = "I. I like that word now. I love you."
+skill_name = "Two Minds"
+description = "The two strongest enemies turn on each other for {seconds}s: each second they hit each other for {percent}% of their attack."
+values = {"seconds": 4.0, "percent": 100.0}

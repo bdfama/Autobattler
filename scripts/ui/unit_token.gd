@@ -63,9 +63,12 @@ var hud_lift: float = 0.0:
 			return
 		hud_lift = value
 		if _hud != null:
-			_hud.position.y = -value
+			_hud.position.y = -value - _raised
 			_stem.visible = value > 6.0
 			_stem.size.y = value
+## How much taller a grown body is (set_grow): the bars move up by it.
+var _raised: float = 0.0
+var _grow: float = 1.0
 var _free_slot: Label
 var _aimed: bool = false
 var _aim_color: Color = Color.WHITE
@@ -211,6 +214,30 @@ func body_picture() -> Dictionary:
 	return {} if rect == null else {"texture": rect.texture, "rect": Rect2(rect.position, rect.size)}
 
 
+func is_enemy() -> bool:
+	return _enemy
+
+
+## A tint over the body only, apart from the token's own fading.
+func set_body_tint(color: Color) -> void:
+	_body.modulate = color
+
+
+## Draws the body and its shadow `factor` times as large, feet in place; the bars rise with
+## the head. The clickable area stays that of the normal body, so it covers no other cell.
+func set_grow(factor: float) -> void:
+	_grow = factor
+	_body.pivot_offset = foot() - _body.position
+	_body.scale = Vector2.ONE * factor
+	_raised = size.y * (factor - 1.0)
+	_hud.position.y = -hud_lift - _raised
+	queue_redraw()
+
+
+func grown() -> float:
+	return _grow
+
+
 ## The middle of the soles, in local coordinates.
 func foot() -> Vector2:
 	return Vector2(size.x / 2.0, size.y)
@@ -274,7 +301,7 @@ static func _outlined(text: String, font_size: int, color: Color) -> Label:
 
 
 func _draw() -> void:
-	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42) * body_scale)
+	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42) * body_scale * _grow)
 	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.18))
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))
 	if has_free_slot():
@@ -445,7 +472,7 @@ func hud_rect() -> Rect2:
 		top = CHIPS_BOTTOM - rows * (CHIP_SIZE.y + 1) + 1
 		left = minf(left, -30.0)
 		right = maxf(right, 30.0)
-	return Rect2(position + Vector2(size.x / 2.0 + left, top), Vector2(right - left, -3.0 - top))
+	return Rect2(position + Vector2(size.x / 2.0 + left, top - _raised), Vector2(right - left, -3.0 - top))
 
 
 ## Bright ring at the feet while a spell is aimed at this unit.

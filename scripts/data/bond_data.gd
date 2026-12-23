@@ -16,6 +16,9 @@ const LOVE := 6
 @export var chats: Array[Dictionary] = []
 
 @export_group("Love")
+## False: this hero only becomes your best friend. Same hearts and skill, but no love scene:
+## `love_answer` is the friendship answer and "Friends for life." is left out.
+@export var romance: bool = true
 @export var love_line: String = ""
 @export var love_answer: String = ""
 @export var love_reply: String = ""

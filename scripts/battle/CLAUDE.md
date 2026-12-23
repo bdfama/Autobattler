@@ -65,6 +65,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - `BondRules` (`sim.bond_rules`, null without hearts) reads `CardInstance.bond`: Trust = half mana bar, Close = one catch per hero of a heavy hit on You (12% of max HP or lethal, after block; never below 1 HP), Love = the bond card (`BondEffect`) casts the skill of `data/bonds/`; check `sim.bond_ready()` first.
 - Hits on your side pass `incoming` (in `deal_damage`) and `loss` (in `lose_hp`): immunity, redirect, shared shield, catch. No rng. Raincaller and Nullwing use `flags["wake"]`.
 - Events: `bond_catch`, `bond`, `bond_hit`, `bond_end`, plus `zone` / `zone_end` (ids `bond_zone_*`) for Wildspark's fire; source kind `bond`.
+- Skills of the second batch are static functions in `BondMore` (bond_more.gd), state stays in `BondRules`: `entranced` (Two Minds, no acting or mana), `crits`, High Tide's `record` (only with that bond at Love). Fox Fire strikes a tick after the hit. Last Waltz hides with `flags["wake"]` (half as long with a boss).
 
 ## Relic rules (Nature + Mech set)
 - `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`

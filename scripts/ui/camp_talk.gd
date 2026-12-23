@@ -100,7 +100,7 @@ func talk(hero: CardInstance, sprite: TextureRect, hearts: BondHearts) -> void:
 	var box := TalkBox.new().setup(hero)
 	box.answered.connect(func(result: Dictionary) -> void:
 		hearts.halves = hero.bond
-		if result["love"]:
+		if result["love"] and BondData.of(hero.data.unit).romance:
 			BondHearts.float_up(self, Vector2(_body(sprite).get_center().x, _body(sprite).position.y)))
 	box.closed.connect(func() -> void:
 		_row.visible = true
