@@ -3,7 +3,7 @@ shader_type canvas_item;
 // so the mood can change, each drifting at its own speed.
 
 uniform sampler2D washes : filter_linear, repeat_disable; // R far, G middle, B near.
-uniform sampler2D shapes : filter_linear, repeat_disable; // R foreground wash, G far islands, B near islands.
+uniform sampler2D shapes : filter_linear, repeat_disable; // R foreground wash, G and B far islands that bob apart.
 uniform sampler2D paper : filter_linear, repeat_enable; // Tiling grain.
 uniform vec3 sky_top;
 uniform vec3 sky_low;
@@ -25,11 +25,12 @@ void fragment() {
 	float bleed = (grain.g - 0.5) * 0.12;
 	vec3 color = mix(sky_top, sky_low, smoothstep(0.0, 0.85, UV.y + bleed));
 	color = mix(color, far_wash, texture(washes, place(UV, 0.4, 0.0)).r * 0.85);
-	vec2 island = place(UV, 0.7, 4.0) + vec2(0.0, sin(time * 0.11) * 0.004);
-	color = mix(color, mix(far_wash, middle_wash, 0.6) * 0.86, texture(shapes, island).g * 0.7);
-	color = mix(color, middle_wash, texture(washes, place(UV, 0.9, 2.0)).g * 0.95);
-	island = place(UV, 1.6, 1.0) + vec2(0.0, sin(time * 0.17 + 2.0) * 0.006);
-	color = mix(color, mix(near_wash, front_wash, 0.6) * 0.72, texture(shapes, island).b * 0.85);
+	vec3 haze = mix(far_wash, middle_wash, 0.6) * 0.8;
+	vec2 bob = vec2(sin(time * 0.21), sin(time * 0.52)) * vec2(0.004, 0.009);
+	color = mix(color, haze, texture(shapes, place(UV, 0.7, 4.0) + bob).g * 0.7);
+	color = mix(color, middle_wash, texture(washes, place(UV, 0.9, 2.0)).g * 0.8);
+	bob = vec2(sin(time * 0.17 + 1.0), sin(time * 0.43 + 2.5)) * vec2(0.005, 0.011);
+	color = mix(color, haze * 0.85, texture(shapes, place(UV, 1.0, 1.0) + bob).b * 0.7);
 	color = mix(color, near_wash, texture(washes, place(UV, 1.3, 5.0)).b * 0.95);
 	color = mix(color, front_wash, texture(shapes, place(UV, 2.0, 3.0)).r * 0.95);
 	float bloom = texture(paper, UV * vec2(1.0, 0.5625) + vec2(time * 0.002, 0.0)).b - 0.5;

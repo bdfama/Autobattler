@@ -1,14 +1,16 @@
 extends Control
-## Main menu: the menu as a solar system (MenuOrrery) over a watercolor sky (MenuWash) that
-## takes the mood of the selected item. Stats and sound sit quietly in the bottom corners.
+## Main menu: a hand of cards (MenuHand) held in front of our own floating islands
+## (MenuScene), under a watercolor sky (MenuWash) that takes the mood of the selected card.
+## Stats and sound sit quietly in the bottom corners.
 
 const DevChatScript := preload("res://scripts/dev/dev_chat.gd")
+const CARD_ART := "res://art/menu/card_%s.png"
 
 var _wash := MenuWash.new()
-var _orrery := MenuOrrery.new()
+var _scene := MenuScene.new()
+var _hand := MenuHand.new()
 var _sound: Button
 var _music: MusicControl
-var _corner_font := FontVariation.new()
 ## Resuming failed: the saved run is not offered again.
 var _broken_save: bool = false
 
@@ -17,36 +19,45 @@ func _ready() -> void:
 	TealTheme.install()
 	_wash.name = "Wash"
 	add_child(_wash)
-	_orrery.name = "Orrery"
-	_orrery.mood_chosen.connect(_wash.set_mood)
-	add_child(_orrery)
+	_scene.name = "Scene"
+	add_child(_scene)
+	_hand.name = "Hand"
+	_hand.selection_changed.connect(_on_selection)
+	add_child(_hand)
 	_build_menu()
 	_build_corners()
 
 
-## "Continue" is the main item when a run is saved, else "New game".
+## With a saved run "Continue" comes first and is selected, else "New game".
 func _build_menu() -> void:
 	var saved := not _broken_save and RunSave.has_run()
-	var new_game := {"name": "NewGame", "text": "New game", "mood": CardData.Element.FIRE,
-		"action": func() -> void: EventBus.go_to("class_select")}
-	var deck := _item("BuildDeck", "Build deck", CardData.Element.WATER, "deck_builder")
-	var unlocks := _item("Unlocks", "Unlock cards", CardData.Element.NATURE, "unlocks")
-	var board := _item("Leaderboard", "Leaderboard", CardData.Element.SHADOW, "leaderboard")
-	var quit := {"name": "Quit", "text": "Quit", "mood": CardData.Element.NEUTRAL,
-		"action": func() -> void: get_tree().quit()}
-	var items: Array[Dictionary] = [new_game, deck, board, quit, unlocks]
+	var new_game := _item("NewGame", "New game", "new", CardData.Element.FIRE, "class_select")
+	var items: Array[Dictionary] = [
+		new_game,
+		_item("BuildDeck", "Build deck", "deck", CardData.Element.WATER, "deck_builder"),
+		_item("Unlocks", "Unlock cards", "unlock", CardData.Element.NATURE, "unlocks"),
+		_item("Leaderboard", "Leaderboard", "board", CardData.Element.SHADOW, "leaderboard"),
+		{"name": "Quit", "text": "Quit", "art": load(CARD_ART % "quit"), "mood": CardData.Element.NEUTRAL,
+			"action": func() -> void: get_tree().quit()},
+	]
 	if saved:
 		new_game["tip"] = "Replaces your saved run"
 		var info := RunSave.summary()
-		var resume := {"name": "Continue", "text": "Continue", "mood": CardData.Element.LIGHT, "action": _on_continue,
-			"tip": "%s · %s · floor %d" % [info.get("class_name", ""), info.get("place", ""), int(info.get("floor", 1))]}
-		items = [resume, new_game, deck, quit, board, unlocks]
-	_orrery.set_items(items)
-	_wash.set_mood(items[0]["mood"] as CardData.Element, not is_node_ready())
+		items.push_front({"name": "Continue", "text": "Continue", "art": load(CARD_ART % "continue"),
+			"mood": CardData.Element.LIGHT, "action": _on_continue,
+			"tip": "%s · %s · floor %d" % [info.get("class_name", ""), info.get("place", ""), int(info.get("floor", 1))]})
+	_hand.set_items(items)
+	_wash.set_mood(_hand.selected_button().mood, not is_node_ready())
 
 
-func _item(node_name: String, text: String, mood: CardData.Element, screen: String) -> Dictionary:
-	return {"name": node_name, "text": text, "mood": mood, "action": func() -> void: EventBus.go_to(screen)}
+func _item(node_name: String, text: String, art: String, mood: CardData.Element, screen: String) -> Dictionary:
+	return {"name": node_name, "text": text, "art": load(CARD_ART % art), "mood": mood,
+		"action": func() -> void: EventBus.go_to(screen)}
+
+
+func _on_selection(card_name: StringName, mood: CardData.Element) -> void:
+	_wash.set_mood(mood)
+	_scene.react(card_name)
 
 
 func _on_continue() -> void:
@@ -60,23 +71,25 @@ func _on_continue() -> void:
 
 ## Stats (and the F1 hint) bottom left, "Sound" with its MusicControl bottom right.
 func _build_corners() -> void:
-	_corner_font.base_font = MenuOrrery.LABEL_FONT
-	_corner_font.spacing_glyph = 1
 	var corner := VBoxContainer.new()
 	corner.name = "Stats"
-	corner.add_theme_constant_override("separation", 4)
-	_pin(corner, Vector2(0, 1), Vector2(24, -18))
-	corner.add_child(_quiet_label("Gems %d     Runs %d     Wins %d     Best floor %d" % [
-		SaveManager.gems, SaveManager.runs_played, SaveManager.runs_won, SaveManager.best_floor]))
+	corner.add_theme_constant_override("separation", 0)
+	_pin(corner, Vector2(0, 1), Vector2(16, -12))
+	for line: Array in [["Gems", SaveManager.gems], ["Runs", SaveManager.runs_played],
+			["Wins", SaveManager.runs_won], ["Best floor", SaveManager.best_floor]]:
+		corner.add_child(_quiet_label("%s %d" % line))
 	if DevChatScript.is_enabled():
-		corner.add_child(_quiet_label("F1: talk to Claude (dev builds only)"))
+		var hint := _quiet_label("F1 Claude")
+		hint.tooltip_text = "F1: talk to Claude (dev builds only)"
+		hint.mouse_filter = Control.MOUSE_FILTER_PASS
+		corner.add_child(hint)
 
 	_sound = Button.new()
 	_sound.name = "Sound"
 	_sound.text = "Sound"
 	_sound.tooltip_text = "Music and sound volume"
 	_sound.custom_minimum_size = Vector2(88, 44)
-	_sound.add_theme_font_override("font", _corner_font)
+	_sound.add_theme_font_override("font", UiKit.medium_font())
 	_sound.add_theme_font_size_override("font_size", 17)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		_sound.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -89,9 +102,11 @@ func _build_corners() -> void:
 	_music = MusicControl.new()
 	_music.name = "Music"
 	_music.visible = false
+	# Over the raised card.
+	_music.z_index = UiKit.POPUP_Z
 	_pin(_music, Vector2(1, 1), Vector2(-16, -56))
 
-	var main := _orrery.main_button()
+	var main := _hand.main_button()
 	_sound.focus_neighbor_left = _sound.get_path_to(main)
 	_sound.focus_neighbor_top = _sound.get_path_to(main)
 
@@ -114,9 +129,13 @@ func _pin(control: Control, anchor: Vector2, offset: Vector2) -> void:
 func _quiet_label(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", _corner_font)
+	label.add_theme_font_override("font", UiKit.text_font())
 	label.add_theme_font_size_override("font_size", 15)
-	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.78))
+	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+	label.add_theme_color_override("font_shadow_color", Color(0.05, 0.02, 0.1, 0.35))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.add_theme_constant_override("shadow_outline_size", 6)
 	return label
 
 
