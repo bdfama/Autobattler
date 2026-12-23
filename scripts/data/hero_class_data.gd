@@ -29,8 +29,8 @@ const REACH_TEXT := {
 	Reach.NEAREST: "the front enemy", Reach.MARKED: "a marked enemy", Reach.REAR: "the rear enemies",
 	Reach.LOWEST_HP: "the lowest-HP enemy", Reach.ADJACENT: "adjacent enemies", Reach.LINE: "enemies in a line",
 	Reach.CONE: "enemies in a cone", Reach.WIDE: "enemies in a wide area", Reach.ALL_ENEMIES: "all enemies",
-	Reach.SELF: "itself", Reach.WEAKEST_ALLY: "the weakest hero", Reach.SELF_AND_ADJACENT: "itself and adjacent heroes",
-	Reach.ALL_ALLIES: "all heroes",
+	Reach.SELF: "itself", Reach.WEAKEST_ALLY: "the weakest hero in range", Reach.SELF_AND_ADJACENT: "itself and adjacent heroes",
+	Reach.ALL_ALLIES: "all heroes in range",
 }
 
 @export var id: StringName
@@ -68,6 +68,8 @@ const REACH_TEXT := {
 @export var resist_growth: int = 1
 
 @export_group("Skills")
+## How far from its cell a hero casts its skills, in cells (player side).
+@export var cast_range: float = 3.0
 @export var skill_mana: int = 40
 @export var timing: Timing = Timing.FLEXIBLE
 @export var scaling: Scaling = Scaling.STRENGTH

@@ -22,6 +22,8 @@ var origin: Vector2
 var color: Color = Color.WHITE
 ## Nobody inside: drawn grey.
 var empty: bool = false
+## The hero has to walk there first, or can't: only a dashed outline, in `color`.
+var dashed: bool = false
 var _turn: float = 0.0
 
 
@@ -133,6 +135,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var tint := EMPTY_COLOR if empty else color
 	var bright := tint.lightened(0.5)
+	if dashed:
+		_draw_dashed()
+		return
 	if shape == CardData.AimShape.CONE:
 		_draw_cone(tint, bright)
 		return
@@ -226,6 +231,22 @@ func _draw_cone(tint: Color, bright: Color) -> void:
 				_local(spot - edge * 0.09), _local(spot - inward * 0.6)]), bright)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
 	_draw_aim_point(bright)
+
+
+func _draw_dashed() -> void:
+	var points := PackedVector2Array()
+	if shape == CardData.AimShape.CONE:
+		for cell in cone_area(origin, aim, radius):
+			points.append(_local(cell))
+	elif shape == CardData.AimShape.CIRCLE:
+		for i in 48:
+			points.append(Vector2.from_angle(TAU * i / 48) * half_axes(radius))
+	else:
+		points = _corners(line_area(aim, radius, shape))
+	draw_colored_polygon(points, Color(color, 0.2))
+	points.append(points[0])
+	for i in points.size() - 1:
+		draw_dashed_line(points[i], points[i + 1], color, 4.0, 11.0)
 
 
 ## A point in cell units relative to this node.

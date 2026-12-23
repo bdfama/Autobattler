@@ -385,6 +385,14 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 	return b
 
 
+## A whole number with thousands separators: 12,340.
+static func number(value: int) -> String:
+	var digits := str(absi(value))
+	for at in range(digits.length() - 3, 0, -3):
+		digits = digits.insert(at, ",")
+	return "-" + digits if value < 0 else digits
+
+
 static func combo_type_color(type: CardData.ComboType) -> Color:
 	match type:
 		CardData.ComboType.BRIDGE:

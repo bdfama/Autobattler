@@ -1,10 +1,8 @@
 class_name CardView
 extends Control
-## A card drawn with the Aseprite card template (art/cards): a frame per card kind,
-## an art window with an element background, and text placed on the template slices.
-## Full size is 2x the 96x144 template; compact (hand, deck lists) is 1.5x.
-## Only combat cards get a frame. Heroes, items and skills use the same size and clicks,
-## but are drawn as a loose picture with text (_build_piece).
+## A card in hand, deck and lists. Combat cards are drawn by a CardFace in the class's CardLook;
+## full size is 192x288, compact (hand, deck lists) 144x216. Heroes, items and skills use the
+## same size and clicks, but are drawn as a loose picture with text (_build_piece).
 
 signal pressed
 
@@ -14,23 +12,12 @@ const FULL_SCALE := 2.0
 const COMPACT_SCALE := 1.5
 const FULL_SIZE := TEMPLATE_SIZE * FULL_SCALE
 const COMPACT_SIZE := TEMPLATE_SIZE * COMPACT_SCALE
-## Slice rects in template pixels (from art/cards/slices.json).
+## Places on a hero piece and on its back, in template pixels (96x144).
 const SLICES := {
 	"name": Rect2(8, 7, 59, 9),
-	"energy": Rect2(76, 6, 12, 11),
-	"tier": Rect2(39, 22, 18, 7),
-	"art": Rect2(11, 34, 74, 51),
-	"description": Rect2(10, 94, 76, 29),
 	"element": Rect2(37, 123, 22, 21),
 }
 const ROMAN := ["I", "II", "III", "IV", "V"]
-## The description never gets smaller than this; long texts grow up over the art instead.
-const MIN_TEXT := 13
-const MIN_TEXT_COMPACT := 10
-## Card names never get smaller than this; longer ones take two lines.
-const MIN_NAME := 11
-## Highest the text may reach, in template px (the art starts at 34).
-const TEXT_TOP_LIMIT := 46.0
 ## Hover this long (mouse) before the big text shows.
 const HOVER_DELAY := 0.25
 ## Hold this long (touch or mouse) to show the big text instead of clicking.
@@ -84,12 +71,6 @@ static func _texture(file: String) -> Texture2D:
 	return _textures[file]
 
 
-static func _kind_file(kind: CardData.Kind) -> String:
-	if kind == CardData.Kind.SKILL and not ResourceLoader.exists(ART_DIR + "frame_skill.png"):
-		return "relic" # Until the art thread draws a skill frame.
-	return String(CardData.Kind.keys()[kind]).to_lower()
-
-
 static func _element_file(element: CardData.Element) -> String:
 	return String(CardData.Element.keys()[element]).to_lower()
 
@@ -103,7 +84,6 @@ func _build() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive or draggable else Control.MOUSE_FILTER_PASS
 	tooltip_text = ""
 
-	var element := _element_file(card_data.element)
 	if not mouse_entered.is_connected(_hover_on):
 		mouse_entered.connect(_hover_on)
 		mouse_exited.connect(_hover_off)
@@ -113,144 +93,22 @@ func _build() -> void:
 		else:
 			_build_piece(s)
 		return
-	_add_texture(_texture("frame_%s.png" % _kind_file(card_data.kind)), Rect2(Vector2.ZERO, TEMPLATE_SIZE * s))
-	_add_texture(_texture("art_bg_%s.png" % element), _slice("art", s))
-	var art_texture := _art_texture()
-	if art_texture != null:
-		# Castable cards' own pictures fill the whole window. They are larger than it, so smooth scaling.
-		var cover := card_data.is_castable() and card_data.art != null
-		_add_texture(art_texture, _slice("art", s),
-			TextureRect.STRETCH_KEEP_ASPECT_COVERED if cover else TextureRect.STRETCH_KEEP_ASPECT_CENTERED,
-			CanvasItem.TEXTURE_FILTER_LINEAR if cover else CanvasItem.TEXTURE_FILTER_NEAREST)
-	else:
-		var initials := _label(_initials(card_data.display_name), int(14 * s), UiKit.INK)
-		_place(initials, _slice("art", s), HORIZONTAL_ALIGNMENT_CENTER)
-	_add_texture(_texture("icon_%s.png" % element), _slice("element", s))
-	if UiKit.has_rarity(card_data):
-		_add_rarity_rim(s)
-		_add_rarity_tag(s)
-	if card_data.has_combo_type():
-		_add_type_tag(s)
-
-	var name_text := card_data.display_name + (" Lv%d" % level if level > 1 else "")
-	_place_name(name_text, _slice("name", s).grow_individual(-1.5 * s, 0, -s, 0), s)
-	_place_fitted(str(_cost()), _slice("energy", s), int(8 * s), UiKit.SAND, HORIZONTAL_ALIGNMENT_CENTER, false)
-	_place_fitted(_tier_text(), _slice("tier", s).grow(s), int(6 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
-	_place_description(s)
+	var face := CardFace.make(_face_info(), size.x)
+	face.name = "Face"
+	add_child(face)
 
 
-## The name on one line, or on two lines at MIN_NAME (on its own plate, a bit taller than the
-## slice) when one line would get unreadably small.
-func _place_name(text: String, rect: Rect2, s: float) -> void:
-	var font := UiKit.text_font()
-	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, MIN_NAME).x <= rect.size.x:
-		_place_fitted(text, rect, int(8 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, false)
-		return
-	var label := _label(text, MIN_NAME, UiKit.INK)
-	label.add_theme_font_size_override("font_size", MIN_NAME)
-	# A word wider than the line gets tighter letters.
-	for word in text.split(" "):
-		if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, MIN_NAME).x > rect.size.x:
-			var tight := FontVariation.new()
-			tight.base_font = font
-			tight.spacing_glyph = -1
-			label.add_theme_font_override("font", tight)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.max_lines_visible = 2
-	label.add_theme_constant_override("line_spacing", -4)
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_add_shadow(label)
-	var plate := ColorRect.new()
-	plate.name = "NamePlate"
-	plate.color = Color(0.07, 0.09, 0.1, 0.92)
-	plate.position = Vector2(rect.position.x - 2, rect.get_center().y - 13)
-	plate.size = Vector2(rect.size.x + 3, 26)
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(plate)
-	add_child(label) # Before the size, see _place_fitted.
-	label.position = Vector2(rect.position.x, plate.position.y - 3)
-	label.size = Vector2(rect.size.x, 32)
-
-
-## A thin line in the rarity color around the art window.
-func _add_rarity_rim(s: float) -> void:
-	var rim := Panel.new()
-	rim.name = "Rarity"
-	var style := StyleBoxFlat.new()
-	style.draw_center = false
-	style.border_color = Color(UiKit.rarity_color(card_data.rarity), 0.85)
-	style.set_border_width_all(roundi(s))
-	rim.add_theme_stylebox_override("panel", style)
-	var rect := _slice("art", s).grow(s)
-	rim.position = rect.position
-	rim.size = rect.size
-	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(rim)
-
-
-## The gem, with the word on a full-size card, on a dark tag in the corner of the art window.
-## Stays above TEXT_TOP_LIMIT, so a long text never covers it.
-func _add_rarity_tag(s: float) -> void:
-	var plate := PanelContainer.new()
-	plate.name = "RarityPlate"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.09, 0.1, 0.88)
-	style.corner_radius_bottom_right = 5
-	style.content_margin_left = 2
-	style.content_margin_right = 2 if compact else 7
-	style.content_margin_top = 1
-	style.content_margin_bottom = 1
-	plate.add_theme_stylebox_override("panel", style)
-	plate.position = _slice("art", s).position
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_child(UiKit.rarity_gem(card_data.rarity, 16) if compact else UiKit.rarity_tag(card_data.rarity, 16, 13))
-	add_child(plate)
-
-
-## Chain, Bridge or Detonate, under the rarity.
-func _add_type_tag(s: float) -> void:
-	var plate := PanelContainer.new()
-	plate.name = "TypePlate"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.09, 0.1, 0.88)
-	style.corner_radius_top_right = 5
-	style.corner_radius_bottom_right = 5
-	style.content_margin_left = 4
-	style.content_margin_right = 6
-	plate.add_theme_stylebox_override("panel", style)
-	plate.position = _slice("art", s).position + Vector2(0, 22)
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var label := UiKit.small_label(CardData.combo_type_name(card_data.combo_type), 12 if compact else 13,
-		UiKit.combo_type_color(card_data.combo_type))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_child(label)
-	add_child(plate)
-
-
-## The rules text in its box. A text that would get too small there gets a taller box on a
-## dark plate over the lower part of the art.
-func _place_description(s: float) -> void:
-	var text := _body_text()
-	var rect := _slice("description", s).grow(-1.5 * s)
-	var smallest := MIN_TEXT_COMPACT if compact else MIN_TEXT
-	if not _wrap_fits(text, rect, smallest):
-		rect = _slice("description", s).grow_individual(0, 0, 0, -1.5 * s)
-		while rect.position.y > TEXT_TOP_LIMIT * s and not _wrap_fits(text, rect, smallest):
-			rect = rect.grow_individual(0, s, 0, 0)
-		var plate := ColorRect.new()
-		plate.name = "TextPlate"
-		plate.color = Color(0.07, 0.09, 0.1, 0.92)
-		var back := rect.grow_individual(s, s, s, s)
-		plate.position = back.position
-		plate.size = back.size
-		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(plate)
-	_place_fitted(text, rect, int(8 * s), UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, true)
-
-
-static func _wrap_fits(text: String, rect: Rect2, font_size: int) -> bool:
-	var measured := _measure(UiKit.heading_font(), text, rect.size.x, font_size, HORIZONTAL_ALIGNMENT_CENTER, true)
-	return measured.x <= rect.size.x and measured.y <= rect.size.y + 2
+func _face_info() -> Dictionary:
+	var picture := _art_texture()
+	return {
+		"title": card_data.display_name, "level": level, "element": card_data.element,
+		"combo_type": card_data.combo_type if card_data.has_combo_type() else -1,
+		"picture": picture,
+		# Castable cards' own pictures are painted; flasks and sprites are pixel art.
+		"pixel": not (card_data.is_castable() and card_data.art != null),
+		"text": _body_text(), "cost": str(_cost()), "chip": _tier_text(),
+		"rarity": card_data.rarity if UiKit.has_rarity(card_data) else -1,
+	}
 
 
 ## A hero, item or skill: no frame, just its picture, name, level and what it does.
@@ -382,16 +240,6 @@ func _add_texture(texture: Texture2D, rect: Rect2,
 	tex.size = rect.size
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tex)
-
-
-func _place(label: Label, rect: Rect2, align: HorizontalAlignment) -> void:
-	label.position = rect.position
-	label.size = rect.size
-	label.horizontal_alignment = align
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.clip_text = true
-	_add_shadow(label)
-	add_child(label)
 
 
 func _add_shadow(label: Label) -> void:
@@ -675,8 +523,13 @@ func _show_readout_at(control: Control) -> void:
 	if _is_hero() and interactive:
 		subtitle += " · right click: flip"
 	var body := lines[1] if lines.size() > 1 else ""
+	var typed := card_data.has_combo_type()
+	if typed:
+		subtitle = subtitle.replace(" · " + CardData.combo_type_name(card_data.combo_type), "")
 	CardReadout.show_for(control, title, subtitle, body.strip_edges(), UiKit.kind_color(card_data.kind),
 		card_data.element, card_data.flavor_text)
+	if typed:
+		SkillInfo.mark_type(card_data.combo_type)
 
 
 func hide_readout() -> void:

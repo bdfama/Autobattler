@@ -6,27 +6,23 @@ extends Control
 ## them (SpellAim).
 ## Clicking a hero on the board shows its stats and gear at any time.
 
-## Right hand column: damage monitor and log.
-const MONITOR_AT := Vector2(968, 88)
+## The damage monitor and the log, left of the charge rail.
+const MONITOR_AT := Vector2(838, 56)
 const MONITOR_WIDTH := 300.0
-## The hand may reach a bit left of the dock, so every card keeps its cost in view.
-const HAND_AT := Vector2(592, 606)
-const HAND_WIDTH := 676.0
-## How far a hovered card rises out of the dock.
-const CARD_RISE := 104.0
-
 enum Phase { DEPLOY, SKILLS, FIGHT, DONE }
 ## The chooser panel in preparation: shown while something can be placed (AUTO), asked for
 ## with its button (SHOWN) or put away by the player (HIDDEN).
 enum Wish { AUTO, SHOWN, HIDDEN }
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
-## The Mult sits in the sky above the field, left of the enemies, with the charms under it.
-const MULT_AT := Vector2(343, 92)
-const CHARMS_AT := Vector2(336, 56)
-## The skill cards stand under the field, between You and the hand.
-const SKILLS_AT := Vector2(340, 632)
-const PLAYER_SKILLS_AT := Vector2(132, 488)
+## Mult and charms, left of the field.
+const MULT_AT := Vector2(16, 108)
+const CHARMS_AT := Vector2(16, 56)
+## The leap of an Assassin.
+const JUMP_SECONDS := 0.4
+const JUMP_HEIGHT := 120.0
+## The player skill keys, left to right.
+const PLAYER_KEYS: Array[int] = [KEY_Q, KEY_W]
 
 var phase: Phase = Phase.DEPLOY
 var energy: int = 0
@@ -41,7 +37,19 @@ var _header: HBoxContainer
 var _board: BoardView
 var _tokens: Dictionary = {} ## unit id -> UnitToken
 var _glides: Dictionary = {} ## unit id -> the Tween moving its token
-var _hand_row: HBoxContainer
+## The hand: deck cards and ready hero skills.
+var _hand_view: FightHand
+var _sort: SortPanel
+var _rail: ChargeRail
+var _player_tiles: PlayerSkillTiles
+var _range: RangeArea
+var _marks: FightMarks
+## Over the field while a hero with a cast range aims: whether it has to walk.
+var _note: PanelContainer
+var _note_label: Label
+var _tag: Label
+## The hero whose rail tile the pointer is on.
+var _hover_unit: BattleUnit
 var _energy_label: Label
 var _you_bar: YouBar
 var _you_figure: PlayerFigure
@@ -51,7 +59,7 @@ var _hint: Label
 var _log: RichTextLabel
 ## Damage, tanking and healing per unit, live during the fight.
 var _stats: FightStatsPanel
-var _monitor_buttons: HBoxContainer
+var _monitor_buttons: Array[Button] = []
 ## Back to the deploy step (in the chooser).
 var _back_button: Button
 var _wish: Wish = Wish.AUTO
@@ -65,7 +73,6 @@ var _foes: Label
 var _start_button: Button
 var _speed_row: HBoxContainer
 var _accumulator: float = 0.0
-var _hand_views: Array[CardView] = []
 ## Bench, bag and hero details.
 var _team: TeamPanel
 ## Heroes that are free to place: they started on the board or were paid for this turn.
@@ -84,9 +91,7 @@ var _bond := BondFight.new() ## The card you share with your love.
 var _bond_fx: BondFx
 var _mult_view: MultView
 var _charm_bar: CharmBar
-var _skills: SkillStrip
-var _player_skills: PlayerSkillBar
-## Where the aimed card was aimed when its chip was last worked out.
+## Where the aimed card was aimed when its badge was last worked out.
 var _chip_aim: Vector2 = BattleSim.NO_AIM
 ## Sound id -> msec it was last asked for, to thin out fast fights.
 var _sounded: Dictionary = {}
@@ -137,7 +142,7 @@ func _build_ui() -> void:
 	_mult_view.position = MULT_AT
 	_mult_view.z_index = 2
 	add_child(_mult_view)
-	_charm_bar = CharmBar.new().setup(true)
+	_charm_bar = CharmBar.new().roomy().setup(true)
 	_charm_bar.position = CHARMS_AT
 	_charm_bar.z_index = 2
 	add_child(_charm_bar)
@@ -161,7 +166,7 @@ func _build_ui() -> void:
 	add_child(_energy_label)
 	_hint = _outlined_label(12, UiKit.INK)
 	_hint.position = Vector2(12, 664)
-	_hint.size = Vector2(570, 50) # Two lines hold the longest tile text.
+	_hint.size = Vector2(316, 52) # Left of the hand; three lines hold the longest tile text.
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_hint)
 
@@ -174,15 +179,6 @@ func _build_ui() -> void:
 	_foes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_foes)
 
-	_monitor_buttons = HBoxContainer.new()
-	_monitor_buttons.position = Vector2(MONITOR_AT.x, 54)
-	_monitor_buttons.size = Vector2(MONITOR_WIDTH, 30)
-	_monitor_buttons.alignment = BoxContainer.ALIGNMENT_END
-	_monitor_buttons.add_theme_constant_override("separation", 6)
-	_monitor_buttons.visible = false
-	add_child(_monitor_buttons)
-	_monitor_buttons.add_child(_small_button("Damage", func() -> void: _stats.visible = not _stats.visible))
-	_monitor_buttons.add_child(_small_button("Log", func() -> void: _log.visible = not _log.visible))
 	_stats = FightStatsPanel.new().setup(MONITOR_WIDTH)
 	_stats.position = MONITOR_AT
 	_stats.z_index = 3
@@ -191,7 +187,7 @@ func _build_ui() -> void:
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
-	_log.position = Vector2(MONITOR_AT.x, 300)
+	_log.position = Vector2(MONITOR_AT.x, 320)
 	_log.z_index = 3
 	_log.size = Vector2(MONITOR_WIDTH, 215)
 	_log.add_theme_stylebox_override("normal", UiKit.panel_style(Color(UiKit.INSET, 0.94), UiKit.TRIM, 2))
@@ -209,12 +205,32 @@ func _build_ui() -> void:
 	_team.bench_requested.connect(_bench_hero)
 
 	var top := HBoxContainer.new()
-	top.position = Vector2(1068, 8)
-	top.size = Vector2(200, 30)
+	top.name = "TopButtons"
+	top.position = Vector2(668, 8)
+	top.size = Vector2(600, 30)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.alignment = BoxContainer.ALIGNMENT_END
 	top.add_theme_constant_override("separation", 6)
 	add_child(top)
 	top.z_index = 2
+	_monitor_buttons = [_small_button("Damage", func() -> void: _stats.visible = not _stats.visible),
+		_small_button("Log", func() -> void: _log.visible = not _log.visible)]
+	_monitor_buttons[0].name = "Damage"
+	_monitor_buttons[1].custom_minimum_size.x = 50
+	for button in _monitor_buttons:
+		button.visible = false
+		top.add_child(button)
+	_speed_row = HBoxContainer.new()
+	_speed_row.add_theme_constant_override("separation", 4)
+	for s in SPEEDS:
+		var button := _small_button("%dx" % int(s), _set_speed.bind(s))
+		button.custom_minimum_size.x = 46
+		button.name = "Speed%d" % int(s)
+		button.toggle_mode = true
+		_speed_row.add_child(button)
+	_speed_row.visible = false
+	_show_speed()
+	top.add_child(_speed_row)
 	top.add_child(_small_button("Elements", func() -> void:
 		_put_everything_down()
 		ElementsHelp.open(self)))
@@ -228,16 +244,6 @@ func _build_ui() -> void:
 	controls.add_theme_constant_override("separation", 8)
 	controls.alignment = BoxContainer.ALIGNMENT_END
 	add_child(controls)
-	_speed_row = HBoxContainer.new()
-	_speed_row.add_theme_constant_override("separation", 6)
-	for s in SPEEDS:
-		var button := UiKit.button("%dx" % int(s), _set_speed.bind(s), 56)
-		button.name = "Speed%d" % int(s)
-		button.toggle_mode = true
-		_speed_row.add_child(button)
-	_speed_row.visible = false
-	_show_speed()
-	controls.add_child(_speed_row)
 	_hand_button = UiKit.button("Hand", _toggle_hand, 70)
 	_hand_button.name = "Hand"
 	_hand_button.toggle_mode = true
@@ -250,25 +256,8 @@ func _build_ui() -> void:
 	_start_button.name = "Main"
 	controls.add_child(_start_button)
 
-	_hand_row = HBoxContainer.new()
-	_hand_row.position = HAND_AT
-	_hand_row.size = Vector2(HAND_WIDTH, 720 - HAND_AT.y)
-	_hand_row.alignment = BoxContainer.ALIGNMENT_END
-	_hand_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hand_row.visible = false
 	add_child(_team)
-	add_child(_hand_row)
-	_skills = SkillStrip.new()
-	_skills.position = SKILLS_AT
-	_skills.z_index = 2
-	_skills.visible = false
-	_skills.played.connect(play_skill)
-	add_child(_skills)
-	_player_skills = PlayerSkillBar.new()
-	_player_skills.position = PLAYER_SKILLS_AT
-	_player_skills.z_index = 2
-	_player_skills.played.connect(play_player_skill)
-	add_child(_player_skills)
+	_build_hand()
 	_back_button = _team.chooser.back_button
 	_back_button.pressed.connect(_set_prep_step.bind(Phase.DEPLOY))
 	_team.chooser.main_pressed.connect(_on_main_pressed)
@@ -276,13 +265,14 @@ func _build_ui() -> void:
 		_wish = Wish.HIDDEN
 		_sync_prep_ui())
 
-	_aim = SpellAim.new().setup(_board, _you_bar, _hand_row, _hand_views, _tokens)
+	_range = RangeArea.new()
+	_board.add_floor(_range)
+	_aim = SpellAim.new().setup(_board, _you_bar, _hand_view, _tokens)
 	_aim.can_play = func(card: CardInstance) -> bool:
 		if sim != null and sim.player_skills.has(card):
 			return phase == Phase.FIGHT and not _fx_hold and sim.player_skill_cards()[sim.player_skills.find(card)]["ready"]
 		return hand.has(card) and _is_playable_now(card) and card.get_cost() <= energy and not _fx_hold
-	_aim.covered = func(point: Vector2) -> bool:
-		return _ui_covers(point) or (_hand_row.visible and Rect2(_hand_row.position.x, HAND_AT.y, _hand_row.size.x, 720 - HAND_AT.y).has_point(point))
+	_aim.covered = _ui_covers
 	_aim.cast_requested.connect(cast)
 	_aim.can_play_skill = func(unit: BattleUnit) -> bool:
 		return phase == Phase.FIGHT and not _fx_hold and sim.skill_cards().any(func(e: Dictionary) -> bool:
@@ -292,14 +282,115 @@ func _build_ui() -> void:
 		if _aim.active():
 			_team.show_details(false) # It would lie over the field.
 		_update_hint()
-		for unit in _skills.units:
-			_skills.card_of(unit).set_aiming(_aim.skill == unit)
+		_sync_range()
 		var aim := _aimed_at()
 		if aim != _chip_aim:
 			_chip_aim = aim
-			_update_chips())
+			_show_cards())
 	_aim.refused.connect(func(text: String) -> void: _hint.text = text)
 	add_child(_aim)
+
+
+func _build_hand() -> void:
+	_marks = FightMarks.new()
+	_marks.board = _board
+	_marks.z_index = 2
+	_marks.tokens = _tokens
+	add_child(_marks)
+	_player_tiles = PlayerSkillTiles.new()
+	_player_tiles.pressed.connect(func(index: int, _at: Vector2) -> void: play_player_skill(index))
+	add_child(_player_tiles)
+	_rail = ChargeRail.new()
+	_rail.visible = false
+	_rail.pressed.connect(play_skill)
+	_rail.hover_changed.connect(func(unit: BattleUnit) -> void:
+		_hover_unit = unit
+		_sync_range())
+	add_child(_rail)
+	_sort = SortPanel.new()
+	var choice := SaveManager.hand_sort.split("|")
+	if choice.size() == 3:
+		_sort.set_choice(choice[0], int(choice[1]), int(choice[2]), SaveManager.sort_minimized)
+	_sort.visible = false
+	_sort.changed.connect(_on_sort_changed)
+	add_child(_sort)
+	_hand_view = FightHand.new()
+	_hand_view.visible = false
+	_hand_view.set_sorting(_sort.sort_by, _sort.filter_element, _sort.filter_type)
+	_hand_view.fly_from = func(unit: BattleUnit) -> Vector2:
+		var tile := _rail.tile_of(unit)
+		return _rail.position + tile.position if tile != null else Vector2.INF
+	_hand_view.card_clicked.connect(_on_card_clicked)
+	_hand_view.skill_pressed.connect(play_skill)
+	_hand_view.card_input.connect(func(event: InputEvent, view: HandCard) -> void: _aim.card_input(event, view))
+	_hand_view.hover_changed.connect(func(_view: HandCard) -> void: _sync_range())
+	add_child(_hand_view)
+
+	_note = PanelContainer.new()
+	_note.name = "RangeNote"
+	_note.add_theme_stylebox_override("panel", UiKit.panel_style(Color("10242b"), UiKit.TRIM, 2))
+	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_note.visible = false
+	_note.z_index = 3
+	_note_label = UiKit.heading("", 16, UiKit.INK)
+	_note.add_child(_note_label)
+	add_child(_note)
+	_tag = HandCard._pixel_label(27)
+	_tag.name = "AimTag"
+	_tag.z_index = 3
+	_tag.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_tag.add_theme_constant_override("outline_size", 6)
+	_tag.visible = false
+	add_child(_tag)
+
+
+func _on_sort_changed() -> void:
+	SaveManager.set_hand_sorting("%s|%d|%d" % [_sort.sort_by, _sort.filter_element, _sort.filter_type], _sort.minimized)
+	_hand_view.set_sorting(_sort.sort_by, _sort.filter_element, _sort.filter_type)
+	_show_cards()
+
+
+## The range of the hero who aims, or whose card or rail tile the pointer is on.
+func _sync_range() -> void:
+	if _range == null or _aim == null:
+		return
+	var unit: BattleUnit = _aim.skill
+	if unit == null and not _aim.active():
+		var hovered := _hand_view.hovered_card()
+		unit = hovered.unit if hovered != null and hovered.unit != null else _hover_unit
+	var note: Dictionary = {}
+	var area: Dictionary = {}
+	if sim != null and phase == Phase.FIGHT and unit != null and unit.is_alive():
+		area = sim.skill_aim(unit)
+	if area.is_empty() or area.get("range", INF) == INF:
+		_range.hide_range()
+	else:
+		var destination := BattleSim.NO_AIM
+		if _aim.skill == unit:
+			note = _aim.range_note()
+			var state := _aim.cast_state()
+			if state["possible"] and not state["in_range"]:
+				destination = Vector2(state["cell"])
+		_range.show_range(unit.cell, area["range"], UiKit.element_color(area["element"]), destination, _tokens.get(unit.id))
+	_note.visible = not note.is_empty()
+	_tag.visible = not note.is_empty() and note["tag"] != ""
+	if note.is_empty():
+		return
+	_note_label.text = note["text"]
+	_note_label.add_theme_color_override("font_color", note["color"])
+	_note.reset_size()
+	_note.position = Vector2(roundf(640.0 - _note.get_combined_minimum_size().x / 2.0), 56)
+	_tag.text = note["tag"]
+	_tag.add_theme_color_override("font_color", note["color"])
+	_tag.reset_size()
+	_tag.position = (_aim.point() - Vector2(_tag.get_combined_minimum_size().x / 2.0, 76)).round()
+
+
+## Mult and charms make way for the hero summary and Details.
+func _sync_left() -> void:
+	var free := phase != Phase.DONE and not _team.summary.visible and not _team.hero_panel.visible
+	_mult_view.visible = free
+	_charm_bar.visible = free
 
 
 func _outlined_label(font_size: int, color: Color) -> Label:
@@ -398,7 +489,7 @@ func _toggle_hand() -> void:
 
 func _show_hand(on: bool) -> void:
 	_hand_button.set_pressed_no_signal(on)
-	_hand_row.visible = on
+	_hand_view.visible = on
 
 
 ## Decides what of the preparation UI is on screen. While a piece is carried the chooser
@@ -630,55 +721,84 @@ func auto_place(card: CardInstance) -> bool:
 
 # ---------------------------------------------------------------- hand
 
+## The hand and what hangs on it: cards, Mult badges, energy, hint.
 func _refresh_hand() -> void:
-	var same := _hand_views.size() == hand.size()
-	if same:
-		for i in hand.size():
-			if not is_instance_valid(_hand_views[i]) or _hand_views[i].instance != hand[i]:
-				same = false
-				break
-	if not same:
-		# Rebuild only when the cards changed, so hovering and clicking are not interrupted.
-		for child in _hand_row.get_children():
-			_hand_row.remove_child(child)
-			child.queue_free()
-		_hand_views.clear()
-		for card in hand:
-			var view := CardView.new().setup_instance(card, true, true)
-			view.pressed.connect(_on_card_clicked.bind(card))
-			view.gui_input.connect(_aim.card_input.bind(view))
-			var holder := Control.new()
-			holder.custom_minimum_size = Vector2(CardView.COMPACT_SIZE.x, 720 - HAND_AT.y)
-			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			holder.add_child(view)
-			view.mouse_entered.connect(_raise_card.bind(view, true))
-			view.mouse_exited.connect(_raise_card.bind(view, false))
-			_hand_row.add_child(holder)
-			_hand_views.append(view)
-	for view in _hand_views:
-		var card := view.instance
-		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
-	_bond.dress(_hand_views)
-	# Cards overlap when the hand is too wide, so every card stays in view.
-	_fit_hand()
+	_show_cards()
 	_update_energy_label()
-	if _aim.card != null and not hand.has(_aim.card):
+	if _aim.card != null and not hand.has(_aim.card) and not (sim != null and sim.player_skills.has(_aim.card)):
 		_aim.cancel()
 	_update_hint()
-	_update_chips()
 
 
-## The hand makes room for the skill cards; cards overlap when it is too wide, so every card
-## stays in view.
-func _fit_hand() -> void:
-	var left := HAND_AT.x
-	if _skills != null and _skills.visible:
-		left = maxf(left, SKILLS_AT.x + _skills.size.x + 10.0)
-	var width := HAND_AT.x + HAND_WIDTH - left
-	var room := width - CardView.COMPACT_SIZE.x * hand.size()
-	_hand_row.add_theme_constant_override("separation", mini(8, floori(room / maxf(hand.size() - 1, 1))))
-	_hand_row.position.x = left
-	_hand_row.size.x = width
+## Deck cards and ready hero skills as items of the hand; the rail, the sort panel and the
+## player skills with them.
+func _show_cards() -> void:
+	var fighting := sim != null and phase == Phase.FIGHT
+	var items: Array[Dictionary] = []
+	for card in hand:
+		var data := card.data
+		var item := {"key": "c:%s:%d" % [data.id, card.level], "card": card, "element": int(data.element),
+			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
+			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left)}
+		if fighting and data.is_castable():
+			_add_outlook(item, sim.outlook(card, _aimed_at() if _aim.card == card else BattleSim.NO_AIM))
+		items.append(item)
+	var charging: Array[Dictionary] = []
+	var own: Array[Dictionary] = []
+	if fighting:
+		for row in sim.skill_cards():
+			charging.append(row)
+			if not row["ready"]:
+				continue
+			var unit: BattleUnit = row["unit"]
+			var item := {"key": "s:%s" % row["id"], "unit": unit, "element": row["element"], "type": int(row["combo_type"]),
+				"info": FightCards.skill_face(unit, row), "dimmed": not row["playable"], "time_left": row["time_left"],
+				"urgency": row["time_left"] + (0.0 if row["playable"] else 10.0)}
+			_add_outlook(item, sim.outlook_skill(unit, _aimed_at() if _aim.skill == unit else BattleSim.NO_AIM))
+			items.append(item)
+		for row in sim.player_skill_cards():
+			var skill: CardInstance = row["card"]
+			row["type"] = int(row["combo_type"])
+			row["aiming"] = _aim.card == skill
+			if row["ready"]:
+				_add_outlook(row, sim.outlook(skill, _aimed_at() if _aim.card == skill else BattleSim.NO_AIM))
+			own.append(row)
+	_sort.refresh(items)
+	if fighting:
+		_rail.refresh(sim, charging, _sort.minimized)
+		_player_tiles.refresh(own)
+	_hand_view.set_items(items)
+	_bond.dress(_hand_view.cards())
+
+
+## What playing an item does to the Mult: the badge above the card, the strip on its art and
+## how well it fits.
+func _add_outlook(item: Dictionary, outlook: Dictionary) -> void:
+	var type: int = item["type"]
+	var gain: float = outlook["gain"]
+	var badge := ["", ""]
+	var fit := 4.0
+	if type == CardData.ComboType.DETONATE:
+		badge = ["detonate", MultView.text_of(outlook["mult"])]
+		fit = 3.0
+	elif type == CardData.ComboType.BRIDGE:
+		badge = ["keep", ""]
+		fit = 2.0
+	elif outlook["breaks"]:
+		badge = ["break", MultView.gain_text(gain) if absf(gain) > 0.0001 else MultView.text_of(outlook["after"])]
+		fit = 5.0
+	elif gain > 0.0001:
+		badge = ["gain", MultView.gain_text(gain)]
+		fit = 1.0 - gain
+	item["badge"] = badge
+	if outlook["breaks"]:
+		item["strip"] = ["Breaks chain", outlook["skill_name"], HandCard.STRIP_BREAK]
+	elif outlook["kind"] == &"bridge":
+		var link := sim.mult.link_of(item["element"], type)
+		item["strip"] = ["%s + %s" % [CardData.element_name(link["from"]), CardData.element_name(link["to"])],
+			outlook["skill_name"], HandCard.STRIP_BRIDGE]
+		fit = 0.0
+	item["fit"] = fit
 
 
 # ---------------------------------------------------------------- Mult and skill cards
@@ -691,18 +811,13 @@ func _show_start_mult() -> void:
 	_mult_view.set_value(RunState.start_mult()["value"])
 
 
-## After something happened in the fight: the order, the skill cards, the charms and the chips.
+## After something happened in the fight: the order, the skill cards, the charms and the hand.
 func _after_events() -> void:
 	if sim == null or phase != Phase.FIGHT:
 		return
 	_mult_view.refresh(sim.mult)
 	_charm_bar.update_fight()
-	var width := _skills.size.x
-	_skills.refresh(sim)
-	_player_skills.refresh(sim)
-	if _skills.size.x != width:
-		_fit_hand()
-	_update_chips()
+	_show_cards()
 
 
 ## Where the card or skill being aimed points; NO_AIM when it has no shape on the field.
@@ -710,60 +825,6 @@ func _aimed_at() -> Vector2:
 	if not _aim.active() or (_aim.card != null and not _aim.card.data.is_aimed()):
 		return BattleSim.NO_AIM
 	return _aim.aim_spot()
-
-
-## Cards and skills say what they do to the Mult: those that raise it light up, those that
-## break the combo get a red chip.
-func _update_chips() -> void:
-	var fighting := sim != null and phase == Phase.FIGHT
-	for view in _hand_views:
-		var gain := 0.0
-		var note := ""
-		if fighting and view.instance.data.is_castable():
-			var outlook := sim.outlook(view.instance, _aimed_at() if _aim.card == view.instance else BattleSim.NO_AIM)
-			gain = outlook["gain"]
-			note = MultView.note_of(outlook, view.instance.data.combo_type)
-		MultView.set_chip(view, gain, Vector2(38, -10), note, view.instance.data.combo_type == CardData.ComboType.DETONATE)
-		MultView.set_element(view, view.instance.data.element, Vector2(4, -14))
-		_glow(view, gain > 0.0001 and not view.dimmed, Rect2(Vector2.ZERO, CardView.COMPACT_SIZE))
-	for i in _player_skills.cards.size():
-		var own := sim.player_skills[i]
-		var card := _player_skills.cards[i]
-		card.set_aiming(_aim.card == own)
-		var gain := 0.0
-		var note := ""
-		if fighting and card.is_ready:
-			var outlook := sim.outlook(own, _aimed_at() if _aim.card == own else BattleSim.NO_AIM)
-			gain = outlook["gain"]
-			note = MultView.note_of(outlook, own.data.combo_type)
-		MultView.set_chip(card, gain, Vector2(12, -14), note, own.data.combo_type == CardData.ComboType.DETONATE)
-	for unit in _skills.units:
-		var card := _skills.card_of(unit)
-		var gain := sim.mult_gain_skill(unit, _aimed_at() if _aim.skill == unit else BattleSim.NO_AIM) if fighting and card.is_ready and card.playable else 0.0
-		MultView.set_chip(card, gain, Vector2(card.size.x - 36, -11))
-
-
-## A warm rim around a hand card that fits.
-func _glow(view: Control, on: bool, rect: Rect2) -> void:
-	var glow := view.get_node_or_null("MultGlow") as Panel
-	if glow == null:
-		if not on:
-			return
-		glow = Panel.new()
-		glow.name = "MultGlow"
-		var style := StyleBoxFlat.new()
-		style.draw_center = false
-		style.border_color = Color("ffd23f")
-		style.set_border_width_all(3)
-		style.set_corner_radius_all(6)
-		style.shadow_color = Color(1.0, 0.82, 0.25, 0.45)
-		style.shadow_size = 6
-		glow.add_theme_stylebox_override("panel", style)
-		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		glow.position = rect.position
-		glow.size = rect.size
-		view.add_child(glow)
-	glow.visible = on
 
 
 ## A press on the skill card of `unit` (at `press_at`) or its number key. A skill with a shape
@@ -791,8 +852,13 @@ func play_player_skill(index: int) -> bool:
 
 func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	_aim.cancel()
-	if phase != Phase.FIGHT or _fx_hold or not sim.play_player_skill(index, aim):
+	if phase != Phase.FIGHT or _fx_hold or index >= sim.player_skills.size():
 		return false
+	var data := sim.player_skills[index].data
+	var breaks := sim.mult.breaks(data.element, data.combo_type)
+	if not sim.play_player_skill(index, aim):
+		return false
+	_mult_view.push_trail(data.element, data.combo_type, breaks)
 	Sfx.play("card")
 	_apply_events(sim.take_events())
 	return true
@@ -800,34 +866,39 @@ func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 
 func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	_aim.cancel()
-	if phase != Phase.FIGHT or _fx_hold or not sim.play_skill(unit, aim):
+	if phase != Phase.FIGHT or _fx_hold:
 		return false
+	var next := sim.next_cast(unit)
+	var breaks: bool = not next.is_empty() and sim.mult.breaks(next["element"], next["combo_type"])
+	if not sim.play_skill(unit, aim):
+		return false
+	_mult_view.push_trail(next["element"], next["combo_type"], breaks)
 	Sfx.play("card")
 	_apply_events(sim.take_events())
 	return true
 
 
+## 1-9 play the hand left to right, Q and W the player skills, S folds the sort panel.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if phase != Phase.FIGHT or not key.pressed or key.echo:
 		return
-	var own := PlayerSkillBar.KEYS.find(key.keycode)
-	if own >= 0 and own < sim.player_skills.size():
-		play_player_skill(own)
-		get_viewport().set_input_as_handled()
+	if key.keycode >= KEY_1 and key.keycode <= KEY_9:
+		var index := key.keycode - KEY_1
+		if index >= _hand_view.cards().size():
+			return
+		var view := _hand_view.cards()[index]
+		if view.unit != null:
+			play_skill(view.unit)
+		else:
+			_on_card_clicked(view.instance)
+	elif key.keycode == KEY_S:
+		_sort.toggle()
+	elif PLAYER_KEYS.has(key.keycode):
+		play_player_skill(PLAYER_KEYS.find(key.keycode))
+	else:
 		return
-	if key.keycode < KEY_1 or key.keycode > KEY_9:
-		return
-	var index := key.keycode - KEY_1
-	if index < _skills.units.size():
-		play_skill(_skills.units[index])
-		get_viewport().set_input_as_handled()
-
-
-## Cards peek out of the dock and rise in full when hovered.
-func _raise_card(view: CardView, up: bool) -> void:
-	view.z_index = 5 if up else 0
-	view.create_tween().tween_property(view, "position:y", -CARD_RISE if up else 0.0, 0.1)
+	get_viewport().set_input_as_handled()
 
 
 func _update_hint() -> void:
@@ -944,9 +1015,9 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view, _skills, _player_skills]
-	panels.append_array(_hand_views)
-	return _team.covers(point) or panels.any(func(c: Control) -> bool:
+	var panels: Array[Control] = [_stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view]
+	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
+		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
 		return c.is_visible_in_tree() and c.get_global_rect().has_point(point))
 
 
@@ -991,6 +1062,8 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 		return false
 	energy -= card.get_cost()
 	hand.erase(card)
+	if card.data.has_combo_type():
+		_mult_view.push_trail(card.data.element, card.data.combo_type, sim.mult.breaks(card.data.element, card.data.combo_type))
 	sim.play_spell(card, focus, aim)
 	Sfx.play("card")
 	_apply_events(sim.take_events())
@@ -1039,11 +1112,13 @@ func _start_fight() -> void:
 	_team.set_fight_mode()
 	_hand_button.visible = false
 	_open_button.visible = false
-	_stats.visible = true
-	_monitor_buttons.visible = true
+	for button in _monitor_buttons:
+		button.visible = true
+	_header.size.x = 660 # The speed buttons stand in the bar now.
 	_foes.visible = false
-	_hand_row.visible = true
-	_hint.size.x = SKILLS_AT.x - _hint.position.x - 6 # The skill cards stand beside it.
+	_hand_view.visible = true
+	_rail.visible = true
+	_sort.visible = true
 	_regen_left = RunState.rules.energy_regen_seconds
 	_start_button.visible = false
 	_speed_row.visible = true
@@ -1055,9 +1130,8 @@ func _start_fight() -> void:
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_class.skills)
-	_player_skills.setup(sim)
+	_marks.sim = sim
 	_charm_bar.set_fight(sim.mult)
-	_skills.visible = true
 	_board.clear_tokens()
 	_tokens.clear()
 	_glides.clear()
@@ -1091,6 +1165,7 @@ func _start_fight() -> void:
 	_you_bar.set_mana(sim.commander.mana, sim.commander.max_mana)
 	_write("[color=#d9a531]— Fight! —[/color]")
 	_stats.show_rows(sim.team_stats())
+	_mult_view.refresh(sim.mult)
 	_bond.start(sim, hand)
 	_bond_fx.you_bar = _you_bar
 	_bond_fx.you_figure = _you_figure
@@ -1121,8 +1196,10 @@ func _process(delta: float) -> void:
 	if preparing():
 		_update_spots(_carried(), get_global_mouse_position())
 		_sync_prep_ui()
+	_sync_left()
 	if phase != Phase.FIGHT:
 		return
+	_sync_range()
 	_shown_left -= delta
 	if _shown_unit != null and _shown_left <= 0.0:
 		_select_unit(_shown_unit)
@@ -1171,7 +1248,12 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					var jump := maxi(step.x, step.y) > 1
 					token.play_walk(event["cell"], speed)
 					token.cell = event["cell"]
+					token.remove_meta(&"jumping")
 					_glide(token, 0.15 / speed if jump else _step_time(event["unit"]))
+			"jump":
+				_on_jump(event)
+			"cast_walk":
+				_float_note(event["unit"], "Walks", SpellAim.WALK_COLOR)
 			"fusion", "fusion_end", "fusion_step", "zone", "zone_end", "perk":
 				if event["type"] == "fusion_step" and event["step"] == "sprout":
 					_add_summons(event)
@@ -1522,8 +1604,31 @@ func _stop_glide(token: UnitToken) -> void:
 	token.stop_walk()
 
 
+## An Assassin leaps in an arc to its new cell and lands in a puff of dust.
+func _on_jump(event: Dictionary) -> void:
+	var token: UnitToken = _tokens.get(event["unit"])
+	if token == null:
+		return
+	_stop_glide(token)
+	var start := _board.token_position(token, event["from"])
+	var end := _board.token_position(token, event["to"])
+	var landing := _board.global_position + BoardView.cell_center(event["to"])
+	token.cell = event["to"]
+	token.position = start
+	token.set_meta(&"jumping", true)
+	var tween := token.create_tween()
+	tween.tween_method(func(share: float) -> void:
+		token.position = start.lerp(end, share) - Vector2(0, sin(share * PI) * JUMP_HEIGHT), 0.0, 1.0, JUMP_SECONDS / speed)
+	tween.tween_callback(func() -> void:
+		token.remove_meta(&"jumping")
+		_marks.puff(landing))
+	_glides[token.unit_id] = tween
+
+
 ## A unit that attacks, casts or falls while on its way covers the rest quickly.
 func _hurry_glide(token: UnitToken) -> void:
+	if token.has_meta(&"jumping"):
+		return
 	token.stop_walk()
 	var tween: Tween = _glides.get(token.unit_id)
 	if tween != null and tween.is_running() \
@@ -1686,7 +1791,7 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 	if unit_id == "player":
 		_refresh_from_commander()
 		if delta != 0:
-			_you_figure.pop("%+d%s" % [delta, suffix], color, font_size)
+			_you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size)
 		if delta < 0:
 			_you_figure.hurt(speed)
 		return
@@ -1697,7 +1802,7 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 		if delta < 0:
 			token.take_hit(-delta, unit.max_hp, speed)
 		if delta != 0:
-			token.pop_number("%+d%s" % [delta, suffix], color, font_size)
+			token.pop_number("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size)
 
 
 func _on_block(unit_id: String) -> void:
@@ -1732,9 +1837,14 @@ func _end_battle(event: Dictionary) -> void:
 	_log.visible = false
 	_mult_view.hide()
 	_charm_bar.hide()
-	_skills.clear()
-	_player_skills.clear()
-	_skills.hide()
+	_rail.clear()
+	_rail.hide()
+	_sort.hide()
+	_player_tiles.hide()
+	_range.hide_range()
+	_note.hide()
+	_tag.hide()
+	_hand_view.hide()
 	_refresh_hand()
 	var winner: String = event["winner"]
 	var won: bool = winner == "player" and event["player_hp"] > 0

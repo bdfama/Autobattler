@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardLook" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"crystal"
+display_name = "Crystal"
+description = "Grown from raw crystal."
+folder = "res://art/cards/looks/crystal"
+name_rect = Rect2(45, 24, 86, 17)
+art_rect = Rect2(26.8, 47.9, 120.4, 101.4)
+text_rect = Rect2(26.8, 163.6, 120.4, 71.9)
+element_rect = Rect2(17, 21, 25, 25)
+cost_rect = Rect2(136, 24, 19, 19)
+type_rect = Rect2(77.4, 145.8, 19.2, 20.4)
+unlocked_by_default = true

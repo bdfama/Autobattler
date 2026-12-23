@@ -14,9 +14,8 @@ signal refused(text: String)
 
 ## Pointer travel before a press on a card becomes a drag.
 const DRAG_START := 12.0
-## How far the hand sinks while aiming, and how far the aimed card sticks out of it.
-const HAND_DROP := 66.0
-const CARD_LIFT := 34.0
+const WALK_COLOR := Color("ff9a3c")
+const NOPE_COLOR := Color("ff5340")
 
 var sim: BattleSim
 ## The card being aimed, or null.
@@ -31,8 +30,7 @@ var can_play: Callable
 var covered: Callable
 var _board: BoardView
 var _you_bar: YouBar
-var _hand_row: Control
-var _views: Array[CardView]
+var _hand: FightHand
 var _tokens: Dictionary ## unit id -> UnitToken
 var _circle: AimCircle
 var _dragging: bool = false
@@ -40,19 +38,17 @@ var _dragging: bool = false
 var _armed: bool = false
 ## The button that pressed a skill card is still down: moving away makes it a drag.
 var _pressing: bool = false
-var _press_view: CardView
+var _press_view: HandCard
 var _press_at: Vector2
 var _point: Vector2
-var _hand_at: float = 0.0
 ## Units in the circle right now.
 var _inside: Array[BattleUnit] = []
 
 
-func setup(board: BoardView, you_bar: YouBar, hand_row: Control, views: Array[CardView], tokens: Dictionary) -> SpellAim:
+func setup(board: BoardView, you_bar: YouBar, hand: FightHand, tokens: Dictionary) -> SpellAim:
 	_board = board
 	_you_bar = you_bar
-	_hand_row = hand_row
-	_views = views
+	_hand = hand
 	_tokens = tokens
 	_circle = AimCircle.new()
 	_circle.visible = false
@@ -70,10 +66,8 @@ func start(p_card: CardInstance, drag: bool) -> void:
 		return
 	card = p_card
 	_dragging = drag
-	var view := _view_of(card)
-	if view != null:
-		view.get_parent().modulate.a = 0.65
-	_begin()
+	var view := _hand.card_of(card)
+	_begin(view)
 
 
 ## `press_at` is where the mouse button went down on the skill card, INF for a number key.
@@ -86,15 +80,13 @@ func start_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> void:
 	_pressing = press_at != Vector2.INF
 	_press_at = press_at
 	_point = press_at if _pressing else _board.get_viewport().get_mouse_position()
-	_begin()
+	_begin(_hand.card_for_unit(unit))
 
 
-func _begin() -> void:
+func _begin(view: HandCard) -> void:
 	_armed = false
-	_hand_at = _hand_row.position.y
-	_hand_row.position.y += HAND_DROP
-	for other in _views:
-		other.hide_readout()
+	_hand.set_sunk(true)
+	_hand.select(view.key if view != null else "")
 	# No tooltips over the circle.
 	for token: UnitToken in _tokens.values():
 		token.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,16 +103,13 @@ func cancel() -> void:
 	_press_view = null
 	if not active():
 		return
-	var view := _view_of(card)
-	if view != null:
-		view.get_parent().modulate.a = 1.0
-		view.position.y = 0.0
 	card = null
 	skill = null
 	_armed = false
 	_pressing = false
 	_inside.clear()
-	_hand_row.position.y = _hand_at
+	_hand.set_sunk(false)
+	_hand.select("")
 	_circle.visible = false
 	for token: UnitToken in _tokens.values():
 		token.set_aimed(false)
@@ -131,7 +120,7 @@ func cancel() -> void:
 
 
 ## Connected to gui_input of the cards in the hand: a press that moves becomes a drag.
-func card_input(event: InputEvent, view: CardView) -> void:
+func card_input(event: InputEvent, view: HandCard) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_press_view = view if event.pressed else null
 		_press_at = event.global_position
@@ -201,6 +190,10 @@ func _drop() -> void:
 		return
 	elif _aimed():
 		aim = _aim_at(_point)
+		if not cast_state()["possible"]:
+			cancel()
+			refused.emit("Can't reach: card kept.")
+			return
 		if _targets(aim).is_empty():
 			var words := _area_words()
 			cancel()
@@ -233,6 +226,8 @@ func hint() -> String:
 		return "Click the field to cast %s (right click: cancel)." % title
 	if not _aimed():
 		return "%s to cast %s (right click: cancel)." % [verb, title]
+	if not cast_state()["possible"]:
+		return "Can't reach."
 	if _inside.is_empty():
 		return "Nobody %s." % _area_words()
 	if _inside[0].is_commander:
@@ -270,15 +265,12 @@ func _targets(aim: Vector2) -> Array[BattleUnit]:
 	return sim.skill_aim_targets(skill, aim) if skill != null else sim.aim_targets(card, aim)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if not active():
 		return
 	if not (can_play_skill.call(skill) if skill != null else can_play.call(card)):
 		cancel()
 		return
-	var view := _view_of(card) if card != null else null
-	if view != null:
-		view.position.y = move_toward(view.position.y, -CARD_LIFT, delta * 700.0)
 	_update()
 
 
@@ -309,6 +301,12 @@ func _update() -> void:
 		_circle.aim = aim
 		_circle.color = UiKit.element_color(area["element"])
 		_circle.empty = _inside.is_empty()
+		var state := cast_state()
+		_circle.dashed = not state["in_range"]
+		if not state["in_range"]:
+			_circle.color = WALK_COLOR if state["possible"] else NOPE_COLOR
+		if state["possible"] and skill != null and area.has("origin"):
+			_circle.origin = Vector2(state["cell"])
 		_circle.visible = true
 		_circle.queue_redraw()
 		_mark(_inside)
@@ -319,6 +317,35 @@ func _update() -> void:
 			under.append(focus)
 		_mark(under)
 	changed.emit()
+
+
+## Where the aimed hero would cast from with the pointer where it is (BattleSim.cast_plan);
+## in range for cards and while the pointer is off the field.
+func cast_state() -> Dictionary:
+	if skill == null or not _on_field(_point):
+		return {"in_range": true, "possible": true, "steps": 0, "cell": skill.cell if skill != null else Vector2i(-1, -1)}
+	return sim.cast_plan(skill, _aim_at(_point))
+
+
+## The line over the field while a hero with a cast range aims: {"text", "color", "tag"}, or {}.
+func range_note() -> Dictionary:
+	if skill == null or sim.skill_aim(skill).get("range", INF) == INF:
+		return {}
+	if not _on_field(_point):
+		return {"text": "Click where it should hit", "color": UiKit.INK, "tag": ""}
+	var state := cast_state()
+	if not state["possible"]:
+		return {"text": "Can't reach", "color": NOPE_COLOR, "tag": "Can't reach"}
+	if state["in_range"]:
+		return {"text": "In range: casts at once", "color": Color("78ecd6"), "tag": "Casts now"}
+	var steps: int = state["steps"]
+	return {"text": "Too far: %s walks %d step%s first, then casts" % [skill.display_name, steps, "" if steps == 1 else "s"],
+		"color": Color("ffb45e"), "tag": "Walks %d, then casts" % steps}
+
+
+## Where the pointer is.
+func point() -> Vector2:
+	return _point
 
 
 ## Rings at the feet of these units; You lights up if the commander is one of them.
@@ -365,11 +392,3 @@ func _focus_at(point: Vector2) -> BattleUnit:
 			focus = unit
 	return focus
 
-
-func _view_of(p_card: CardInstance) -> CardView:
-	if p_card == null:
-		return null
-	for view in _views:
-		if is_instance_valid(view) and view.instance == p_card:
-			return view
-	return null

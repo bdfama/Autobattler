@@ -54,7 +54,7 @@ func setup(bar_size: Vector2) -> YouBar:
 func show_hp(hp: int, max_hp: int, block: int, statuses: String) -> void:
 	_hp.max_value = max_hp
 	_hp.value = hp
-	_label.text = "You  %d/%d%s  %s" % [hp, max_hp, "  Block %d" % block if block > 0 else "", statuses]
+	_label.text = "You  %s/%s%s  %s" % [UiKit.number(hp), UiKit.number(max_hp), "  Block %s" % UiKit.number(block) if block > 0 else "", statuses]
 
 
 func set_mana(mana: int, max_mana: int) -> void:
