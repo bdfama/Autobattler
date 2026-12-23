@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_card")
 id = &"solpetal"
-display_name = "Solpetal"
+display_name = "Sunlion"
 kind = 0
 element = 5
 cost = 2

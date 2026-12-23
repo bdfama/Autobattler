@@ -100,6 +100,5 @@ A unit that changes place uses the existing move event of the sim, so tokens fol
 Done: all 20 active heroes (rules, effects, balance). Shelved: `shelved = true` in `data/cards/heroes/<id>.tres`; remove it to bring a hero back.
 
 ## To do when shelved heroes come back
-- Rules ready, effects missing in `scripts/ui/fusion_fx_nature.gd`: Vesperthorn, Frostfern, Dawnseeder, Rootquake, Cinderbark, Sporeveil (its mushroom
-  also needs a token on the step `sprout`), Thornmaw, Ashblossom, Moonwillow, Prismroot.
+- Rules ready, effects missing in `scripts/ui/fusion_fx_nature.gd`: Vesperthorn, Frostfern, Dawnseeder, Rootquake, Cinderbark, Thornmaw, Ashblossom, Moonwillow, Prismroot.
 - Nothing built: Hydra-Drive, Railthorn, Nightforge, Sunlance, Dynamo Wisp, Magma Core MkII, Tidebreaker, Circuit Sage, Razor Dronekeeper, Verdant Gear.
