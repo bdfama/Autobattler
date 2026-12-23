@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nightivy"
+chats = Array[Dictionary]([{
+"line": "From up in the trees, I heard you hum.",
+"answers": ["That was my mother's song.", "Was it that loud?", "I never hum."],
+"replies": ["I will remember it. Hum it again someday.", "No. I listen well.", "You do. Three notes, then a pause."]
+}, {
+"line": "I keep one leaf from every place we slept.",
+"answers": ["Which one is from the first night?", "That is a lot of leaves.", "What for?"],
+"replies": ["This one. You remembered there was a first.", "Fourteen.", "So something remembers us."]
+}, {
+"line": "Tomorrow there will be rain. And eleven of them.",
+"answers": ["What did you see up there?", "How do you know?", "Then let us sleep."],
+"replies": ["Sit. I will show you with these stones.", "I looked. Few people do.", "I will wake you."]
+}])
+love_line = "I count everything that leaves. I never want to count you."
+love_answer = "I am staying. I love you."
+love_reply = "Then I will count the days together. One."
+skill_name = "One Breath"
+description = "Enemies stand still for {seconds}s (bosses half) while {arrows} arrows of {damage} damage fly."
+values = {"seconds": 2.0, "arrows": 6.0, "damage_power": 0.6}

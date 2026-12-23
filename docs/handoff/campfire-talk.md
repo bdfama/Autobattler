@@ -36,3 +36,21 @@ work on skill cards: Trust = starts half loaded, Close = loads faster, half hear
 ## Status
 Built and tested; pull request open. To do: the other 11 heroes once they have art, the detailed art (January 2027), skill cards for the Mage.
 Close catches a hit in only about 5% of fights, because enemies reach You only when no hero is left (they now walk to the Player figure first).
+
+## Second batch (12 more heroes, 2026-12-23)
+Chats and texts are in `data/bonds/`. Bloom Engine looks young, so it has `romance = false`: a friendship scene, never a love scene. Warbanner (`wildspark`)
+and Sunlion (`solpetal`) got new chats for their new look. New skills, all with the same cast/credit/event rules as the first nine:
+| Hero | Skill | Rule |
+|---|---|---|
+| bloom_engine | Spare Parts | `shield` block for every living hero and You. After `seconds`: what is left of that block (at most the amount given) is removed and heals the holder. |
+| cryo_frame | Cold Front | For `seconds`: an enemy that hits You or a hero (basic attack or skill) is stunned `freeze` s, once per enemy, bosses half. |
+| gloomorchid | Last Waltz | Hero and the strongest enemy are out of the fight for `seconds` (like Out of the Dark, `flags["wake"]`; a boss joins for half the time), then it takes `damage`. |
+| gravemind_unit | Two Minds | The two strongest enemies (one: it hits itself) don't attack your side for `seconds` (bosses half); each second each takes `percent`% of the other's attack. Credited to the caster, through the Mult once. |
+| hellcoil | Full Throttle | For `seconds`: every basic attack that hits makes the next one `step`% faster, adding up (sane cap). |
+| lumenleaf | Standing Ovation | Other living heroes gain `mana`% of their max mana (never casts by itself; the skill cards become ready). |
+| nightivy | One Breath | All enemies stunned `seconds` (bosses half); meanwhile `arrows` arrows spread over it, each at the enemy with least HP. |
+| sporeveil | Fox Fire | `count` charges for at most `seconds`: an enemy hitting You or a hero takes `damage`, one charge per hit, at most one per enemy per second. |
+| stormpiercer | Cover My Blind Side | For `seconds`: its basic attacks always crit and also hit the nearest other enemy for `share`%. |
+| tidebloom | High Tide | Each living hero and You go back to the most HP they had in the last `seconds` (keep a per-second record only in fights with this bond at Love). Heals, never revives. |
+| titan_relay | Stand Tall | For `seconds`: `more`% attack, and every basic attack also hits the enemies next to the target for the same damage. |
+| voltstrider | Catch! | Draw `cards` cards and get `energy` energy, through the existing draw and energy events. |

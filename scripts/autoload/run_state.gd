@@ -780,6 +780,8 @@ func start_talk(hero: CardInstance) -> Dictionary:
 	var bond := BondData.of(hero.data.unit)
 	if _is_love_scene(hero):
 		var answers: Array[String] = [bond.love_answer, LOVE_FRIENDS, LOVE_LATER]
+		if not bond.romance:
+			answers.erase(LOVE_FRIENDS)
 		return {"love": true, "line": bond.love_line, "answers": answers}
 	var chat: Dictionary = bond.chats[_pick_chat(bond)]
 	var shown: Array[String] = []
@@ -797,6 +799,8 @@ func answer_talk(hero: CardInstance, shown_index: int) -> Dictionary:
 	var reply: String
 	var love := false
 	if _is_love_scene(hero):
+		if not bond.romance and shown_index == 1:
+			shown_index = 2 # "Not yet." is the second answer here.
 		love = shown_index < 2
 		if love:
 			hero.bond = BondData.LOVE

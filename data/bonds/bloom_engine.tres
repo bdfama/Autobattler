@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bloom_engine"
+chats = Array[Dictionary]([{
+"line": "Look! I put a flower pot on the wagon wheel.",
+"answers": ["Does it spin while we drive?", "Why?", "That will fall off."],
+"replies": ["It does! You are the first one to ask!", "Because the wheel looked sad.", "It did. Twice. I have more pots."]
+}, {
+"line": "My wrench is missing. I looked everywhere.",
+"answers": ["Is that it, behind your ear?", "Buy a new one.", "I have not seen it."],
+"replies": ["Oh! It was there all day. Thank you!", "But this one knows my hand.", "It will turn up. It always does."]
+}, {
+"line": "Do you think machines can be happy?",
+"answers": ["Yours hums when you walk in.", "They are machines.", "I never thought about it."],
+"replies": ["It does?! I will tell it you noticed.", "So is a heart, a little.", "Think about it! Then tell me."]
+}])
+romance = false
+love_line = "I built you something! It is a tiny watering can. For our friendship."
+love_answer = "Best friends. I will water everything."
+love_reply = "Best friends! It squeaks a little. That is normal."
+skill_name = "Spare Parts"
+description = "Every hero and You get {shield} block. After {seconds}s, what is left of it turns into health."
+values = {"shield_power": 1.6, "seconds": 6.0}
