@@ -129,6 +129,7 @@ func _initialize() -> void:
 	await _test_charm_ui()
 	await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	await _test_victory_count()
+	await _test_victory_tabs()
 	_test_sound_setting()
 	await _test_menu_buttons()
 	await _test_player_figure()
@@ -5267,6 +5268,62 @@ func _test_victory_count() -> void:
 	check(save.records["mult"] == 700 and panel.find_child("Flames", true, false) == null
 			and not panel.find_child("ResultMult", true, false).find_child("NewBest", true, false).visible, "a lost fight sets no records")
 	panel.free()
+	save.records.clear()
+	save.records.merge(records)
+	save.save_game()
+
+
+func _test_victory_tabs() -> void:
+	var save := root.get_node("SaveManager")
+	var records: Dictionary = save.records.duplicate()
+	var script: GDScript = load("res://scripts/ui/victory_panel.gd")
+	var unit := _sim([_hero("ember_knight", Vector2i(3, 5))], String(lib.encounters.keys()[0])).units[0]
+	var row := func(name: String, damage: int, taken: int, blocked: int, shield: int, healing: int) -> Dictionary:
+		return {"unit": unit, "name": name, "damage": damage, "taken": taken, "healing": healing, "blocked": blocked,
+			"shield": shield, "kills": 1, "by_type": {&"physical": damage}, "alive": true}
+	var team: Array[Dictionary] = [row.call("Hitter", 90, 10, 0, 0, 0), row.call("Tank", 20, 80, 30, 12, 5)]
+	var none: Array[Dictionary] = []
+	var panel: Control = script.new().setup(true, 20.0, 12, team, none, [], lib)
+	root.add_child(panel)
+	await process_frame
+	var name_of := func(node: String) -> String: return (panel.find_child(node, true, false).find_child("Name", true, false) as Label).text
+	check(panel.tab == 0 and name_of.call("Team0") == "Hitter" and panel.find_child("Team0", true, false).find_child("Best", true, false) != null
+			and panel.find_child("Team1", true, false).find_child("Best", true, false) == null, "Damage is the first tab, the best on top")
+	var press := func(code: Key) -> void:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.pressed = true
+		root.push_input(key)
+	press.call(KEY_E)
+	check(panel.tab == 1 and panel.counting() and panel.find_child("Team0", true, false) == null, "E opens Defense, also during the count")
+	var tank: Node = panel.find_child("Defense0", true, false)
+	var values: Array = ["Taken", "Shield", "Healed"].map(func(n: String) -> String: return tank.find_child(n, true, false).find_child("Value", true, false).text)
+	check(name_of.call("Defense0") == "Tank" and values == ["80", "12", "5"] and tank.find_child("Best", true, false) != null,
+		"Defense shows taken, shielded and healed, the most on top: %s" % [values])
+	press.call(KEY_Q)
+	press.call(KEY_Q)
+	check(panel.tab == 2 and panel.find_child("Legend", true, false) != null, "Q turns round to Sources")
+	panel.free()
+	team.clear()
+	for i in BattleSim.BOARD_WIDTH * (BattleSim.BOARD_HEIGHT - BattleSim.PLAYER_FIRST_ROW) + 1:
+		team.append(row.call("Hero %d" % i, i, i, 0, 0, 0))
+	for count: int in [team.size(), 13, 2]:
+		panel = script.new().setup(true, 20.0, 12, team.slice(0, count), none, [], lib)
+		root.add_child(panel)
+		for which in 2:
+			panel.show_tab(which)
+			await process_frame
+			var window: Rect2 = (panel.find_child("Window", true, false) as Control).get_global_rect()
+			var rects: Array = []
+			for i in count:
+				rects.append((panel.find_child("%s%d" % [["Team", "Defense"][which], i], true, false) as Control).get_global_rect())
+			var clear := window.size == Vector2(1160, 464)
+			for i in count:
+				clear = clear and window.encloses(rects[i])
+				for j in i:
+					clear = clear and not rects[i].intersects(rects[j])
+			check(clear, "%d entries fit in the window on tab %d" % [count, which])
+		panel.free()
 	save.records.clear()
 	save.records.merge(records)
 	save.save_game()
