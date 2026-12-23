@@ -16,7 +16,7 @@ const STRENGTH_BOX := Rect2(640, 316, 592, 142)
 const ORDER_BOX := Rect2(640, 464, 592, 172)
 ## The example of the card order; the last one does not fit.
 const ORDER_EXAMPLE: Array[int] = [CardData.Element.FIRE, CardData.Element.FIRE, CardData.Element.WATER,
-	CardData.Element.LIGHT, CardData.Element.NATURE, CardData.Element.WATER]
+	CardData.Element.SHADOW, CardData.Element.LIGHT, CardData.Element.FIRE, CardData.Element.NATURE]
 const FX := "res://art/fx/%s.tres"
 
 ## The two chosen elements, the older one first.
@@ -236,14 +236,13 @@ func _strong_part(part: Array) -> HBoxContainer:
 ## An example of the card order, with the gains the fight itself would give.
 func _order_panel() -> void:
 	var panel := _box("Order", ORDER_BOX, "Card order builds your Mult")
-	panel.tooltip_text = "All your damage is multiplied by the Mult.\nEvery card that fits adds more, up to +%s per card.\nA card that doesn't fit adds nothing, and the next one starts at +%s again; the Mult you have stays." \
-		% [_number(CardDB.rules.mult_step_max), _number(CardDB.rules.mult_step)]
+	panel.tooltip_text = "All your damage is multiplied by the Mult.\nEvery card that fits the one before it raises it; a wrong element breaks the combo."
 	var row := HBoxContainer.new()
 	row.name = "Example"
 	row.position = Vector2(20, 46)
 	row.size = Vector2(ORDER_BOX.size.x - 40, 66)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(row)
 	var mult := TeamMult.new(CardDB.rules, func(_kind: String, _data: Dictionary) -> void: pass)
@@ -264,13 +263,13 @@ func _order_panel() -> void:
 		var chip := _chip(ORDER_EXAMPLE[i], 30, UiKit.GOLD if fits else UiKit.WORSE)
 		chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		step.add_child(chip)
-		var value := UiKit.heading("+" + _number(gain) if fits else "+0", 17, UiKit.BETTER if fits else UiKit.WORSE)
+		var value := UiKit.heading(("+" if gain >= 0.0 else "") + _number(gain) if not is_zero_approx(gain) else "+0", 17, UiKit.BETTER if fits else UiKit.WORSE)
 		value.name = "Gain_%d" % i
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		step.add_child(value)
 		row.add_child(step)
-	var words := UiKit.label("Fits: the same element, its opposite, Light or Shadow.\nAfter Light or Shadow anything fits.", 15, UiKit.MUTED)
+	var words := UiKit.label("Fits: the same element, its opposite, Light or Shadow. After those two\nanything fits. A wrong element breaks the combo.", 15, UiKit.MUTED)
 	words.position = Vector2(20, 109)
 	words.size = Vector2(ORDER_BOX.size.x - 40, 40)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

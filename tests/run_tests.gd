@@ -999,9 +999,16 @@ func _test_team_screen() -> void:
 	screen.show_tab(3)
 	await process_frame
 	var view: Node = screen.find_child("Elements", true, false)
-	var gains: Array = range(6).map(func(i: int) -> String: return (view.find_child("Gain_%d" % i, true, false) as Label).text)
-	check(gains == ["+0.1", "+0.2", "+0.3", "+0.4", "+0.5", "+0"], "the card order example follows the rules: %s" % [gains])
 	var view_script: GDScript = load("res://scripts/ui/elements_view.gd")
+	var example: Array = view_script.ORDER_EXAMPLE
+	var order := TeamMult.new(lib.rules, func(_kind: String, _data: Dictionary) -> void: pass)
+	for i in example.size():
+		var fits: bool = order.fits(example[i])
+		var was := order.value()
+		order.count_card(example[i], 1)
+		var shown: String = (view.find_child("Gain_%d" % i, true, false) as Label).text
+		check(fits == (i < example.size() - 1) and is_equal_approx(shown.to_float(), snappedf(order.value() - was, 0.01)),
+			"card order example, card %d: %s" % [i, shown])
 	var ring: Array = view_script.RING
 	for a: int in ring:
 		for b: int in ring:
