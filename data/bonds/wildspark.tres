@@ -6,21 +6,21 @@
 script = ExtResource("1")
 id = &"wildspark"
 chats = Array[Dictionary]([{
-"line": "Bet I can jump over this fire. Blindfolded.",
-"answers": ["Double or nothing: backwards.", "Please do not.", "I believe you."],
-"replies": ["HA! Now you are talking!", "Boring. But sweet.", "Believing is not betting!"]
+"line": "They follow my banner. Some days it is so heavy.",
+"answers": ["Let me carry it tonight.", "You are a great leader.", "Then put it down."],
+"replies": ["Careful, it pulls left. ...Thank you.", "That is what makes it heavy.", "If I do, who picks it up?"]
 }, {
-"line": "I got this scar from a dragon. Or a goose.",
-"answers": ["Rematch! I hold your coat.", "Which one was it?", "You should be careful."],
-"replies": ["You and me against all geese!", "It had wings. It was angry.", "Careful gives no scars."]
+"line": "A lion never looks back. Nonsense. I always count everyone.",
+"answers": ["How many are we tonight?", "Lions are brave.", "I would not worry."],
+"replies": ["All of us. I counted twice.", "So are people who count.", "That is why I do."]
 }, {
-"line": "If we win all this, what do we do first?",
-"answers": ["Something even crazier.", "Sleep for a week.", "Count the gold."],
-"replies": ["I knew I picked the right one!", "Fine. One day. Then we go.", "You count. I spend."]
+"line": "Before every charge my hands shake. Nobody knows.",
+"answers": ["Mine too. Let us shake together.", "But you look so sure!", "You will be fine."],
+"replies": ["Ha! Then at least we shake in step.", "That is what the helmet is for.", "I know. They shake anyway."]
 }])
-love_line = "My heart does this jump. Not the fighting kind."
-love_answer = "Mine jumps, too. I love you."
-love_reply = "Ha! Then we jump together!"
-skill_name = "Dance of Sparks"
-description = "Jumps between you and the enemies {jumps} times: {damage} fire damage each. Every landing leaves fire for {seconds}s."
+love_line = "I led a thousand. I would follow only one."
+love_answer = "Then we lead together. I love you."
+love_reply = "Side by side, then. That is an order. Please."
+skill_name = "Lead the Charge"
+description = "You charge through the enemies together: {jumps} strikes of {damage} fire damage. The ground behind you burns for {seconds}s."
 values = {"damage_power": 0.7, "jumps": 6.0, "burn_power": 0.15, "seconds": 4.0}

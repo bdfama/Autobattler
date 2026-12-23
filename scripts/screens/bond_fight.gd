@@ -2,7 +2,7 @@ class_name BondFight
 extends RefCounted
 ## The bond card in a fight: extra in the hand, once per fight, never in the draw or discard pile.
 
-const NOT_READY := "Only while the hero you love is standing, and once per fight."
+const NOT_READY := "Only while the hero closest to you is standing, and once per fight."
 
 var card: CardInstance ## null without one.
 var sim: BattleSim

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cryo_frame"
+chats = Array[Dictionary]([{
+"line": "I sit far from the fire. I would melt.",
+"answers": ["Then I will sit with you there.", "Sit closer, it is fine.", "Your loss."],
+"replies": ["You will be cold. ...You are staying. Noted.", "It is not. I have a chart.", "Correct."]
+}, {
+"line": "A snowflake landed on my hand. It did not melt.",
+"answers": ["Show me, before it goes.", "Snow does that.", "Lucky snowflake."],
+"replies": ["It has six arms. I have two. Look.", "Only on me.", "Yes. I am told I am good with them."]
+}, {
+"line": "Someone called me cold today.",
+"answers": ["You kept us all alive today.", "Well, you are.", "Who was it?"],
+"replies": ["That is... a warm thing to say.", "By design. It still landed.", "I will not say. You would shout."]
+}])
+love_line = "My core is set to minus forty. Near you it reads plus one."
+love_answer = "Then stay near me. I love you."
+love_reply = "Warning ignored. Staying."
+skill_name = "Cold Front"
+description = "For {seconds}s every enemy that hits You or a hero freezes for {freeze}s, once each."
+values = {"seconds": 7.0, "freeze": 2.0}

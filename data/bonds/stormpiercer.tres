@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"stormpiercer"
+chats = Array[Dictionary]([{
+"line": "Go on. Ask about the eye.",
+"answers": ["Does it come in other colors?", "I am so sorry.", "I did not want to stare."],
+"replies": ["Ha! Blue was cheaper.", "Do not be. It zooms.", "Everybody does. It is fine."]
+}, {
+"line": "I missed only one shot in my life.",
+"answers": ["And it still bothers the tree?", "What happened?", "Impressive."],
+"replies": ["That tree knows what it did.", "Wind. We do not talk about wind.", "Statistics."]
+}, {
+"line": "Good spot, this. One way in, two ways out.",
+"answers": ["You take the left. I take breakfast.", "Can you ever relax?", "I like the view."],
+"replies": ["Best plan I heard all week.", "This is me relaxing.", "What view? Oh. Trees. Yes."]
+}])
+love_line = "I only see half of the world. You are always in that half."
+love_answer = "I will watch the rest. I love you."
+love_reply = "Then nothing gets past us."
+skill_name = "Cover My Blind Side"
+description = "You call the targets for {seconds}s: every shot is a critical hit and also hits a second enemy for {share}%."
+values = {"seconds": 7.0, "share": 60.0}

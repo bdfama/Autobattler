@@ -14,9 +14,9 @@ chats = Array[Dictionary]([{
 "answers": ["And who takes care of you?", "You are very good at it.", "I have one here."],
 "replies": ["...Nobody ever asked. Sit with me.", "Thank you. It is a lot.", "Of course. Hold still."]
 }, {
-"line": "This flower only opens in the dark. Strange, no?",
-"answers": ["Maybe it waits for a friend.", "Very strange.", "Can we eat it?"],
-"replies": ["Then it found two tonight.", "I like strange things.", "Only once."]
+"line": "At night the sun disk is only metal. And I am only me.",
+"answers": ["I like only you.", "It still shines a bit.", "Is it heavy?"],
+"replies": ["Then I will take it off. Just for tonight.", "That is the fire. But thank you.", "Every day. You get used to it."]
 }])
 love_line = "The sun rises for everyone. But I wake up for you."
 love_answer = "And I for you. I love you."
