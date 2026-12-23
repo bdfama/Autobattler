@@ -1113,6 +1113,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				if event["unit"] == "player":
 					_you_figure.attack(speed)
 				_fusion.handle(event)
+				_bond_fx.handle(event)
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					token.play_attack(_cell_of(event["target"]), speed)
@@ -1158,6 +1159,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					_refresh_from_commander()
 				_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
 			"died":
+				_bond_fx.handle(event)
 				_sound("kill")
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:

@@ -1051,6 +1051,8 @@ func _act(unit: BattleUnit) -> void:
 			_end_stun(unit)
 		return
 	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
+	if bond_rules != null and bond_rules.entranced(self, unit):
+		return
 	var rooted := unit.get_status(BattleUnit.Status.ROOT) > 0
 	if not rooted or tick % 3 != 0:
 		unit.attack_cooldown -= 1
@@ -1312,7 +1314,8 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
 	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 \
-			or unit.get_status(BattleUnit.Status.SILENCE) > 0 or _held.has(unit):
+			or unit.get_status(BattleUnit.Status.SILENCE) > 0 or _held.has(unit) \
+			or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)
@@ -2474,7 +2477,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		if sure_crit > 0.0:
 			damage *= maxf(sure_crit / (crit_factor if crit else 1.0), 1.0)
 			crit = true
-	if bond_rules != null and bond_rules.sure_crit and not crit:
+	if bond_rules != null and not crit and bond_rules.crits(source, basic_attack):
 		crit = true
 		damage *= crit_factor
 	if perk_rules != null:

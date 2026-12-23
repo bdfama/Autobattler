@@ -29,6 +29,7 @@ var _lasting: Array[Dictionary] = []
 var _lifted: Dictionary = {} ## unit id -> {"start", "drop": clock or -1.0}
 var _faded: Array[String] = [] ## Hidden heroes.
 var _last: Dictionary = {} ## caster id -> where its last jump landed.
+var _more := BondFxMore.new(self) ## The second batch of skills.
 
 
 func setup(board: BoardView, tokens: Dictionary) -> BondFx:
@@ -50,6 +51,10 @@ func handle(event: Dictionary) -> String:
 			_on_end(event)
 		"bond_catch":
 			line = _on_catch(event)
+		"attack":
+			_more.attack(event)
+		"died":
+			_on_died(event["unit"])
 	queue_redraw()
 	return line
 
@@ -59,6 +64,7 @@ func advance(delta: float) -> void:
 	_shots = _shots.filter(func(s: Dictionary) -> bool: return _clock - s["start"] < s["life"])
 	for id: String in _lifted.keys():
 		_hold_up(id)
+	_more.advance()
 	queue_redraw()
 
 
@@ -68,6 +74,7 @@ func clear() -> void:
 		_put_down(id)
 	for id in _faded.duplicate():
 		_show_again(id)
+	_more.clear()
 	_shots.clear()
 	_lasting.clear()
 	_last.clear()
@@ -75,7 +82,7 @@ func clear() -> void:
 
 
 func busy() -> bool:
-	return not (_shots.is_empty() and _lasting.is_empty() and _lifted.is_empty())
+	return not (_shots.is_empty() and _lasting.is_empty() and _lifted.is_empty()) or _more.busy()
 
 
 # ---------------------------------------------------------------- events
@@ -117,7 +124,10 @@ func _on_bond(event: Dictionary) -> String:
 			_last[unit] = from
 			_burst(from, SPARK)
 		_:
-			_burst(from, color)
+			if event["id"] in BondFxMore.IDS:
+				_more.cast(effect)
+			else:
+				_burst(from, color)
 	return "[color=#ff8b93]%s and You: [b]%s[/b]![/color]" % [_name_of(unit), said]
 
 
@@ -125,6 +135,9 @@ func _on_hit(event: Dictionary) -> void:
 	var unit: String = event["unit"]
 	var from := _center(unit)
 	var targets: Array = event["targets"]
+	if event["id"] in BondFxMore.IDS:
+		_more.hit(event)
+		return
 	match event["id"]:
 		"emberroot":
 			for id: String in targets:
@@ -166,12 +179,21 @@ func _on_end(event: Dictionary) -> void:
 	for effect in _lasting.duplicate():
 		if effect["unit"] == event["unit"] and effect["id"] == event["id"]:
 			_lasting.erase(effect)
+			_more.ended(effect)
 	if event["id"] == "raincaller":
 		for id: String in _lifted.keys():
 			if _lifted[id]["drop"] < 0.0:
 				_lifted[id]["drop"] = _clock
 	elif event["id"] == "nullwing":
 		_show_again(event["unit"])
+
+
+## Whatever a fallen unit was doing or wearing goes with it.
+func _on_died(unit: String) -> void:
+	for effect in _lasting.duplicate():
+		if effect["unit"] == unit:
+			_on_end(effect)
+	_more.died(unit)
 
 
 ## The hero (or its ghost) flashes in front of You.
@@ -233,6 +255,7 @@ func _show_again(unit: String) -> void:
 # ---------------------------------------------------------------- drawing
 
 func _draw() -> void:
+	_more.draw_under()
 	for id: String in _lifted:
 		var at := _center(id) + Vector2(0, 30)
 		for i in 3:
@@ -240,7 +263,11 @@ func _draw() -> void:
 			_ellipse(at + Vector2(0, 30.0 - 55.0 * phase), Vector2(14.0 + 30.0 * phase, 5.0 + 9.0 * phase),
 				Color(WIND, 0.85 * (1.0 - phase)), 3.0)
 	for effect in _lasting:
-		_draw_lasting(effect)
+		if effect["id"] in BondFxMore.IDS:
+			_more.draw_lasting(effect)
+		else:
+			_draw_lasting(effect)
+	_more.draw_over()
 	for shot in _shots:
 		(shot["draw"] as Callable).call((_clock - shot["start"]) / shot["life"])
 
@@ -301,7 +328,7 @@ func _throw(from: Vector2, to: Vector2, color: Color, radius: float) -> void:
 			_ring(to, 12.0 + 60.0 * (t - 0.7), Color(color, 1.0 - (t - 0.7) / 0.3), 6.0))
 
 
-func _arrow(from: Vector2, to: Vector2, delay: float) -> void:
+func _arrow(from: Vector2, to: Vector2, delay: float, color: Color = LEAF) -> void:
 	var life := 0.5 + delay
 	_shoot(life, func(t: float) -> void:
 		var fly := clampf((t * life - delay) / 0.35, 0.0, 1.0)
@@ -309,9 +336,9 @@ func _arrow(from: Vector2, to: Vector2, delay: float) -> void:
 			return
 		var way := (to - from).normalized()
 		var tip := from.lerp(to, fly)
-		draw_line(tip - way * 46, tip, Color(LEAF, 0.85), 5.0)
+		draw_line(tip - way * 46, tip, Color(color, 0.85), 5.0)
 		draw_colored_polygon(PackedVector2Array([tip + way * 16, tip + way.orthogonal() * 8,
-			tip - way.orthogonal() * 8]), Color(0.95, 1.0, 0.85)))
+			tip - way.orthogonal() * 8]), color.lightened(0.75)))
 
 
 func _glow_line(a: Vector2, b: Vector2, color: Color, life: float, width: float) -> void:

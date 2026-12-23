@@ -10,6 +10,9 @@ const DANCE_SECONDS := 2.0
 
 ## True while a hit of Out of the Dark resolves.
 var sure_crit: bool = false
+## High Tide (BondMore): unit -> [[tick, hp]] once per second, `record_size` = 0 without it.
+var record: Dictionary = {}
+var record_size: int = 0
 ## Lasting effects: {"kind", "unit", "cast", "until", "next", ...}.
 var _active: Array[Dictionary] = []
 var _used: Dictionary = {} ## Bond id -> true: cast this fight.
@@ -19,13 +22,21 @@ var _zones: int = 0
 
 static func create(sim: BattleSim) -> BondRules:
 	var found := false
+	var record_size := 0
 	for unit in sim.units:
 		if unit.team != BattleSim.Team.PLAYER or unit.card == null or unit.card.bond < BondData.TRUST:
 			continue
 		found = true
+		var data := unit.card.bond_skill()
+		if data != null and data.id == &"tidebloom":
+			record_size = int(ceil(data.value("seconds"))) + 1
 		if unit.max_mana > 0:
 			unit.mana = maxi(unit.mana, mini(unit.max_mana / 2, unit.max_mana - 1))
-	return BondRules.new() if found else null
+	if not found:
+		return null
+	var rules := BondRules.new()
+	rules.record_size = record_size
+	return rules
 
 
 # ---------------------------------------------------------------- casting
@@ -81,6 +92,8 @@ func cast(sim: BattleSim, bond_id: StringName) -> void:
 			_dance(sim, made)
 		&"solpetal":
 			_sunrise(sim, made)
+		_:
+			BondMore.cast(self, sim, made)
 	_leave(sim, previous)
 
 
@@ -217,12 +230,16 @@ func _sunrise(sim: BattleSim, made: Dictionary) -> void:
 # ---------------------------------------------------------------- lasting effects
 
 func on_tick(sim: BattleSim) -> void:
+	if record_size > 0 and (sim.tick == 1 or sim.tick % BattleSim.TICKS_PER_SECOND == 0):
+		BondMore.note(self, sim)
 	for effect in _active.duplicate():
 		if sim.finished:
 			return
 		var kind: StringName = effect["kind"]
 		if kind != &"fire" and not effect["unit"].is_alive():
 			_end(sim, effect)
+		elif kind in BondMore.KINDS:
+			BondMore.tick(self, sim, effect)
 		elif kind == &"dance":
 			if sim.tick >= effect["next"] and effect["left"] > 0:
 				var previous := _enter(sim, effect["cast"])
@@ -269,6 +286,8 @@ func _end(sim: BattleSim, effect: Dictionary) -> void:
 				unit.flags.erase("wake")
 			if unit.is_alive():
 				_ambush(sim, made)
+		_:
+			BondMore.end(self, sim, effect)
 	_leave(sim, previous)
 	sim._emit("bond_end", {"unit": unit.id, "id": String(made["data"].id)})
 
@@ -354,8 +373,9 @@ func on_card_played(sim: BattleSim, card: CardInstance) -> void:
 	_leave(sim, previous)
 
 
-## Climb On: the hero hits more than once.
+## Climb On: the hero hits more than once. The other attack skills live in BondMore.
 func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: int) -> void:
+	BondMore.after_attack(self, sim, unit, foe, strength)
 	var ride := _of(&"ride")
 	if ride.is_empty() or ride["unit"] != unit:
 		return
@@ -366,9 +386,19 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 		sim.deal_damage(unit, foe, strength, true)
 
 
-## You are out of reach (Out of the Dark): enemies without a hero to attack wait.
+## A hero is away (Out of the Dark, Last Waltz): enemies without a hero to attack wait.
 func hidden() -> bool:
-	return not _of(&"hidden").is_empty()
+	return not _of(&"hidden").is_empty() or not _of(&"waltz").is_empty()
+
+
+## Two Minds: this enemy leaves your side alone.
+func entranced(sim: BattleSim, unit: BattleUnit) -> bool:
+	return BondMore.entranced(self, sim, unit)
+
+
+## Whether this attack is a sure crit: Out of the Dark, Cover My Blind Side.
+func crits(source: BattleUnit, basic_attack: bool) -> bool:
+	return sure_crit or (basic_attack and BondMore.crits(self, source))
 
 
 ## The hero of Priority: You cannot fall.
@@ -384,6 +414,8 @@ func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 	if _untouchable(target):
 		return 0
 	var from_enemy := source.team == BattleSim.Team.ENEMY
+	if from_enemy:
+		BondMore.struck(self, sim, source)
 	var guard := _of(&"guard")
 	if from_enemy and not guard.is_empty():
 		var hero: BattleUnit = guard["unit"]
@@ -415,7 +447,7 @@ func loss(sim: BattleSim, target: BattleUnit, amount: int) -> int:
 
 ## Climb On and Out of the Dark keep You safe (the hidden hero is already untouchable).
 func _untouchable(target: BattleUnit) -> bool:
-	return target.is_commander and (not _of(&"ride").is_empty() or hidden())
+	return target.is_commander and (not _of(&"ride").is_empty() or not _of(&"hidden").is_empty())
 
 
 ## Shoulder to Shoulder. `attacker` null = nothing goes back.
