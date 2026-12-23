@@ -57,6 +57,9 @@ var runs_won: int = 0
 var best_floor: int = 0
 ## Hero unit id -> campfire chat indexes ever seen.
 var seen_chats: Dictionary = {}
+## Final boss of the last run that was started, and the ones met in this round of the cycle.
+var last_boss: StringName = &""
+var met_bosses: Array[StringName] = []
 ## Debug builds treat every card as unlocked (never saved). Tests of the locks switch it off.
 var ignore_locks: bool = OS.is_debug_build()
 
@@ -160,6 +163,53 @@ func record_run(victory: bool, floor_reached: int) -> void:
 	save_game()
 
 
+## The final boss a new run gets: the next one in the cycle after the last assigned, skipping
+## the ones met in this round. Changes nothing. &"" without content.
+func next_boss() -> StringName:
+	var cycle: Array[StringName] = CardDB.FINAL_BOSSES
+	var existing := CardDB.final_bosses()
+	var start := cycle.find(last_boss)
+	var fallback: StringName = &""
+	for step in range(1, cycle.size() + 1):
+		var id := cycle[(start + step) % cycle.size()]
+		if id not in existing:
+			continue
+		if id not in met_bosses:
+			return id
+		if fallback == &"":
+			fallback = id
+	return fallback
+
+
+## A run of the game has this final boss.
+func assign_boss(id: StringName) -> void:
+	if id == last_boss or CardDB.final_boss_encounter(id) == null:
+		return
+	last_boss = id
+	save_game()
+
+
+## The player entered the fight. Once all are met, a new round starts.
+func meet_boss(id: StringName) -> void:
+	if id in met_bosses or CardDB.final_boss_encounter(id) == null:
+		return
+	met_bosses.append(id)
+	if CardDB.final_bosses().all(func(b: StringName) -> bool: return b in met_bosses):
+		met_bosses.clear()
+	save_game()
+
+
+## The boss unit for the main menu: of the saved run, otherwise of the next run. Changes
+## nothing; null without content.
+func menu_boss() -> UnitData:
+	var encounter := CardDB.final_boss_encounter(RunSave.saved_boss())
+	if encounter == null:
+		encounter = CardDB.final_boss_encounter(next_boss())
+	if encounter == null or encounter.enemies.is_empty() or encounter.enemies[0] == null:
+		return null
+	return encounter.enemies[0].unit
+
+
 func has_seen_chat(hero_id: StringName, index: int) -> bool:
 	return seen_chats.get(String(hero_id), []).has(index)
 
@@ -200,6 +250,8 @@ func save_game() -> void:
 		"runs_won": runs_won,
 		"best_floor": best_floor,
 		"seen_chats": seen_chats,
+		"last_boss": String(last_boss),
+		"met_bosses": met_bosses.map(func(id: StringName) -> String: return String(id)),
 	}, "\t"))
 
 
@@ -243,6 +295,17 @@ func load_game() -> void:
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))
+	# Ids that no longer exist are dropped; this loads before CardDB, so check the cycle list.
+	var cycle: Array[StringName] = preload("res://scripts/autoload/card_db.gd").FINAL_BOSSES
+	var saved_last := StringName(str(data.get("last_boss", "")))
+	last_boss = saved_last if saved_last in cycle else &""
+	met_bosses.clear()
+	var saved_met: Variant = data.get("met_bosses", [])
+	if saved_met is Array:
+		for id: Variant in saved_met:
+			var boss := StringName(str(id))
+			if boss in cycle and boss not in met_bosses:
+				met_bosses.append(boss)
 	seen_chats.clear()
 	var saved_chats: Variant = data.get("seen_chats", {})
 	if saved_chats is Dictionary:

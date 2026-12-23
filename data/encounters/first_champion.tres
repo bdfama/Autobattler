@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_fcs"]
+[ext_resource type="Resource" path="res://data/units/enemies/first_champion.tres" id="2_fcu"]
+[ext_resource type="Resource" path="res://data/units/enemies/skeleton.tres" id="3_fcsk"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_fce"]
+
+[sub_resource type="Resource" id="Resource_fcboss"]
+script = ExtResource("1_fcs")
+unit = ExtResource("2_fcu")
+cell = Vector2i(3, 3)
+
+[sub_resource type="Resource" id="Resource_fcsk1"]
+script = ExtResource("1_fcs")
+unit = ExtResource("3_fcsk")
+level = 3
+cell = Vector2i(1, 4)
+
+[sub_resource type="Resource" id="Resource_fcsk2"]
+script = ExtResource("1_fcs")
+unit = ExtResource("3_fcsk")
+level = 3
+cell = Vector2i(5, 4)
+
+[resource]
+script = ExtResource("4_fce")
+id = &"first_champion"
+display_name = "The First Champion"
+kind = 2
+min_act = 3
+final_boss = true
+enemies = Array[ExtResource("1_fcs")]([SubResource("Resource_fcboss"), SubResource("Resource_fcsk1"), SubResource("Resource_fcsk2")])
+gold_min = 100
+gold_max = 120

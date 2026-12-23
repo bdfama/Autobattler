@@ -2,6 +2,9 @@ extends Node
 ## Knows every card, unit, encounter and relic in res://data, plus the GameRules.
 ## Drop a new .tres file in the right folder and it shows up in the game.
 
+## Encounter ids of the final bosses, in the order they rotate between runs.
+const FINAL_BOSSES: Array[StringName] = [&"worldeater", &"hollow_queen", &"first_champion", &"moth_empress"]
+
 var library := ContentLibrary.new()
 ## Card designs by id (data/card_looks).
 var card_looks: Dictionary = {}
@@ -128,10 +131,21 @@ func all_charms() -> Array[CharmData]:
 func encounters_for(kind: EncounterData.Kind, floor_number: int, act: int = 1) -> Array[EncounterData]:
 	var list: Array[EncounterData] = []
 	for e: EncounterData in library.encounters.values():
-		if e.kind == kind and e.min_floor <= floor_number and e.min_act <= act:
+		if e.kind == kind and not e.final_boss and e.min_floor <= floor_number and e.min_act <= act:
 			list.append(e)
 	list.sort_custom(func(a: EncounterData, b: EncounterData) -> bool: return String(a.id) < String(b.id))
 	return list
+
+
+## The final bosses that exist as content, in cycle order.
+func final_bosses() -> Array[StringName]:
+	return FINAL_BOSSES.filter(func(id: StringName) -> bool: return final_boss_encounter(id) != null)
+
+
+## Null if this is not the id of a final boss.
+func final_boss_encounter(id: StringName) -> EncounterData:
+	var e: EncounterData = library.encounters.get(id)
+	return e if e != null and e.final_boss and id in FINAL_BOSSES else null
 
 
 func _by_kind_then_name(a: CardData, b: CardData) -> bool:

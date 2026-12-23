@@ -125,9 +125,11 @@ func _initialize() -> void:
 	await preload("res://tests/fight_screen_tests.gd").new(self).run()
 	preload("res://tests/card_look_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
+	preload("res://tests/final_boss_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
 	preload("res://tests/content_json_tests.gd").new(self).run()
 	await preload("res://tests/bond_ui_tests.gd").new(self).run()
+	preload("res://tests/boss_sprite_tests.gd").new(self).run()
 	await _test_mult_view()
 	await _test_skill_aiming()
 	await _test_charm_ui()
@@ -1600,7 +1602,8 @@ func _test_enemy_art() -> void:
 		if unit.art == null:
 			continue
 		var dir := unit.art.resource_path.get_base_dir()
-		for direction in UnitSprite.DIRECTIONS:
+		var single := UnitSprite.is_single_facing(dir) # Final bosses: one picture, one-row sheets.
+		for direction: String in ([UnitSprite.SINGLE_FACING] if single else UnitSprite.DIRECTIONS):
 			check(ResourceLoader.exists(dir.path_join(direction + ".png")), "%s has a %s picture" % [id, direction])
 		var sheets: Array[String] = ["attack"]
 		if unit.ability_mana > 0 and not unit.ability_effects.is_empty():
@@ -1611,7 +1614,8 @@ func _test_enemy_art() -> void:
 			if ResourceLoader.exists(path):
 				var texture: Texture2D = load(path)
 				check(texture.get_width() % UnitSprite.FRAMES == 0
-					and texture.get_width() == texture.get_height(), "%s %s sheet is 8 x 8 cells" % [id, sheet])
+					and texture.get_width() == texture.get_height() * (UnitSprite.FRAMES if single else 1),
+					"%s %s sheet has 8 square cells per row" % [id, sheet])
 		var token: Control = load("res://scripts/ui/unit_token.gd").new()
 		token.setup(unit.display_name, unit.element, unit.art, 1, true)
 		check(token.facing == "south-west" and token.has_attack_sheet(), "%s faces the heroes and can attack" % id)

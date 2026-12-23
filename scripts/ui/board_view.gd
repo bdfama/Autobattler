@@ -226,7 +226,8 @@ func _tokens() -> Array:
 
 ## Where `token` has to be so its feet are on the center of `cell`.
 func token_position(token: UnitToken, cell: Vector2i) -> Vector2:
-	return cell_center(cell) - token.foot()
+	var feet := cell_center(cell)
+	return feet - token.foot() + Vector2(0, token.stand_drop(feet.y))
 
 
 func add_token(token: UnitToken, cell: Vector2i) -> void:
@@ -257,7 +258,7 @@ func token_at(global_point: Vector2) -> UnitToken:
 	var tokens := _tokens()
 	tokens.reverse()
 	for token: UnitToken in tokens:
-		if token.modulate.a > 0.5 and token.get_global_rect().has_point(global_point):
+		if token.modulate.a > 0.5 and token.covers(get_global_transform_with_canvas().affine_inverse() * global_point):
 			return token
 	return null
 
