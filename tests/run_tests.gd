@@ -107,6 +107,7 @@ func _initialize() -> void:
 	_without_mult_gain(_test_spell_effects)
 	await _test_spell_screens()
 	await _test_map_screen()
+	await _test_team_screen()
 	await _test_place_screens()
 	await _test_shop_reroll_and_pack()
 	await _test_offer_popup_texts()
@@ -852,6 +853,225 @@ func _test_map_screen() -> void:
 	check(_press(popup, "Cancel") and popup.is_queued_for_deletion() and run.active, "keep playing closes the question")
 	check(_press(screen, "Travel") and run.current_node == target, "Travel enters the selected stop")
 	screen.free()
+
+
+## The Team screen on the map: four tabs that show everything you own and keep gear movable.
+func _test_team_screen() -> void:
+	await process_frame
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	var team_script: GDScript = load("res://scripts/ui/team_screen.gd")
+	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
+	root.add_child(map)
+	await process_frame
+	run.add_relic(_test_relic("ui_a", CardData.Rarity.COMMON))
+	var openers: Array = [["TeamButton", 0], ["DeckButton", 1], ["ElementsButton", 3], ["Relic_ui_a", 2]]
+	for opener: Array in openers:
+		check(_press(map, opener[0]), "%s can be pressed" % opener[0])
+		var opened := map.find_child("TeamScreen", false, false)
+		check(opened != null and opened.tab == opener[1], "%s opens its tab" % opener[0])
+		if opened != null:
+			opened.free()
+	var screen: Control = team_script.open(map)
+
+	# Heroes: one, then twenty.
+	for count: int in [1, 20]:
+		var first: CardInstance = run.heroes()[0]
+		for hero: CardInstance in run.heroes():
+			run.deck.erase(hero)
+		run.board.clear()
+		run.deck.append(first)
+		var data: Array[CardData] = _class_heroes()
+		for i in count - 1:
+			run.deck.append(CardInstance.new(data[i % data.size()]))
+		screen.show_tab(0)
+		await process_frame
+		var shown: int = run.heroes().filter(func(h: CardInstance) -> bool:
+			return screen.find_child("Hero_%d" % h.uid, true, false) != null).size()
+		check(shown == count and screen.find_child("Hero_%d" % run.you.uid, true, false) != null,
+			"%d heroes and you are listed: %d" % [count, shown])
+		_check_reachable(screen, "%d heroes" % count)
+
+	# Gear: from the bag to a hero, to you, back to the bag.
+	var gear := CardInstance.new(_plain_gear(1, 0))
+	run.deck.append(gear)
+	var tab: Control = screen.heroes_tab
+	var hero: CardInstance = run.heroes()[0]
+	tab.refresh()
+	check(tab.find_child("Gear_%d" % gear.uid, true, false) != null, "the bag lists loose gear")
+	_tap(tab, "Gear_%d" % gear.uid)
+	_tap(tab, "Hero_%d" % hero.uid)
+	check(hero.items.has(gear), "gear goes from the bag to a hero")
+	_tap(tab, "Slot_0")
+	_tap(tab, "Hero_%d" % run.you.uid)
+	check(run.you.items.has(gear) and not hero.items.has(gear), "and from a hero to you")
+	_tap(tab, "Hero_%d" % run.you.uid)
+	var slot: Object = tab.find_child("Slot_0", true, false)
+	slot.right_clicked.emit(slot)
+	check(run.you.items.is_empty() and run.bag().has(gear), "right click empties the slot")
+
+	# Merging: a Nature hero onto a Mech hero asks in a popup.
+	var other: CardInstance = run.heroes()[1]
+	hero.origin = CardInstance.Origin.NATURE
+	other.origin = CardInstance.Origin.MECH
+	tab.put_down()
+	_tap(tab, "Hero_%d" % other.uid)
+	_tap(tab, "Hero_%d" % hero.uid)
+	var popups := screen.find_children("*", "Control", false, false).filter(
+		func(c: Node) -> bool: return c.get_script() == load("res://scripts/ui/merge_popup.gd"))
+	check(popups.size() == 1, "a merge can be started")
+	for popup: Node in popups:
+		popup.free()
+
+	# Every skill text fits its box.
+	var too_long: PackedStringArray = []
+	for card_data: CardData in _class_heroes():
+		var unit := card_data.unit
+		var longest := ""
+		for level in range(1, lib.rules.max_level + 1):
+			for index in HeroSkill.choices(level):
+				var text := HeroSkill.describe(unit, index, level, unit.skill_power_at(level))
+				if text.length() > longest.length():
+					longest = text
+		var merged := FusionSkillData.of(unit) # Cast by a merged hero.
+		if merged != null and merged.describe(unit, lib.rules.max_level).length() > longest.length():
+			longest = merged.describe(unit, lib.rules.max_level)
+		tab.set_skill_text(longest, unit.element)
+		if not tab.text_fits():
+			too_long.append(String(card_data.id))
+	check(too_long.is_empty(), "the longest skill texts fit: %s" % ", ".join(too_long))
+
+	# Deck: equal copies share a tile; a big deck scrolls.
+	for data: CardData in lib.active_cards().filter(func(c: CardData) -> bool: return c.is_combat_card()):
+		run.deck.append(CardInstance.new(data))
+		run.deck.append(CardInstance.new(data))
+	screen.show_tab(1)
+	await process_frame
+	var owned: Array = run.deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card() or c.data.is_gear())
+	var missing: Array = team_script.stacks(owned).filter(func(group: Array) -> bool:
+		return screen.find_child("Card_%d" % group[0].uid, true, false) == null)
+	check(missing.is_empty() and team_script.stacks(owned).size() < owned.size(), "every card has its tile or shares one")
+	_check_reachable(screen, "a big deck")
+	_press(screen, "Card_%d" % owned[0].uid)
+	var offer := screen.find_child("OfferPopup", false, false)
+	check(offer != null and offer.find_child("Buy", true, false) == null, "a card opens without a Buy button")
+	offer.free()
+
+	# Relics: none, then many, with a blessing and a curse.
+	run.relics.clear()
+	run.blessings.clear()
+	run.afflictions.clear()
+	screen.show_tab(2)
+	await process_frame
+	check(screen.find_children("Tile_*", "Button", true, false).is_empty(), "no relics, no tiles")
+	run.charms.assign(lib.charms.values().slice(0, 3))
+	screen.show_tab(2)
+	await process_frame
+	var seats: Control = screen.find_child("Charms", true, false)
+	check(seats.find_children("Charm_*", "Button", true, false).size() == lib.rules.charm_seats, "a seat per charm on the Relics tab")
+	var first: CharmData = run.charms[0]
+	seats._drop_on(Vector2.ZERO, {"charm_seat": 0}, 2)
+	check(run.charms[2] == first, "dragging a charm moves it")
+	await process_frame
+	for i in lib.charms.size():
+		run.charms.assign([lib.charms.values()[i]])
+		seats.refresh()
+		_press(seats, "Charm_0")
+		var charm_card := screen.find_child("OfferPopup", false, false)
+		check(charm_card != null and charm_card.fits(), "charm %s opens and fits" % run.charms[0].id)
+		charm_card.free()
+	run.charms.clear()
+	_check_reachable(screen, "0 relics")
+	for i in 40:
+		run.add_relic(_test_relic("many_%d" % i, CardData.Rarity.COMMON))
+	var blessing: RelicData = lib.blessings.values()[0]
+	var curse: RelicData = load("res://data/afflictions/frailty.tres")
+	run.blessings.append({"relic": blessing, "fights": 2})
+	run.afflictions.append(curse)
+	screen.show_tab(2)
+	await process_frame
+	check(screen.find_children("Tile_*", "Button", true, false).size() == 42
+		and screen.find_child("Tile_%s" % blessing.id, true, false) != null
+		and screen.find_child("Tile_%s" % curse.id, true, false) != null, "40 relics, the blessing and the curse show")
+	_check_reachable(screen, "40 relics")
+
+	# Elements: every pair has its combo, Lightning only says it comes later.
+	screen.show_tab(3)
+	await process_frame
+	var view: Node = screen.find_child("Elements", true, false)
+	var view_script: GDScript = load("res://scripts/ui/elements_view.gd")
+	var example: Array = view_script.ORDER_EXAMPLE
+	var order := TeamMult.new(lib.rules, func(_kind: String, _data: Dictionary) -> void: pass)
+	for i in example.size():
+		var fits: bool = order.fits(example[i])
+		var was := order.value()
+		order.count_card(example[i], 1)
+		var shown: String = (view.find_child("Gain_%d" % i, true, false) as Label).text
+		check(fits == (i < example.size() - 1) and is_equal_approx(shown.to_float(), snappedf(order.value() - was, 0.01)),
+			"card order example, card %d: %s" % [i, shown])
+	var ring: Array = view_script.RING
+	for a: int in ring:
+		for b: int in ring:
+			if a == b:
+				continue
+			view.select(a)
+			view.select(b)
+			var combo: SkillComboData = view_script.combo_of(a, b)
+			var title: Label = view.find_child("ComboName", true, false)
+			if a == view_script.LIGHTNING or b == view_script.LIGHTNING:
+				check(combo == null and title.text == "Coming with Lightning", "lightning combos come later")
+			else:
+				check(combo != null and combo.matches(a, b) and title.text == combo.display_name, "combo of %d and %d" % [a, b])
+
+	# Keys: Q and E switch tabs, M still toggles the music, Esc closes.
+	var saves := root.get_node("/root/SaveManager")
+	var music: bool = saves.music_on
+	screen.show_tab(0)
+	await process_frame
+	_key(KEY_E)
+	check(screen.tab == 1, "E goes to the next tab")
+	_key(KEY_Q)
+	_key(KEY_Q)
+	check(screen.tab == 3, "Q goes back and wraps")
+	_key(KEY_M)
+	check(saves.music_on != music and screen.tab == 3, "M still toggles the music")
+	_key(KEY_M)
+	_key(KEY_ESCAPE)
+	check(screen.is_queued_for_deletion(), "Esc closes")
+	map.free()
+	run.blessings.clear()
+	run.afflictions.clear()
+
+
+func _tap(node: Node, child: String) -> void:
+	var icon: Object = node.find_child(child, true, false)
+	check(icon != null, "%s is there" % child)
+	if icon != null:
+		icon.clicked.emit(icon)
+
+
+func _key(code: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = pressed
+		root.push_input(event)
+
+
+## Every button is on the screen, or in a scroll area that is.
+func _check_reachable(screen: Control, what: String) -> void:
+	var area := Rect2(0, 0, 1280, 720)
+	var out: PackedStringArray = []
+	for node: Control in screen.find_children("*", "Control", true, false):
+		if not (node is BaseButton or node is ScrollContainer or node.has_signal("right_clicked")) or not node.is_visible_in_tree():
+			continue
+		var parent := node.get_parent()
+		while parent != screen and not parent is ScrollContainer:
+			parent = parent.get_parent()
+		if parent == screen and not area.encloses(node.get_global_rect()):
+			out.append("%s %s" % [node.name, node.get_global_rect()])
+	check(out.is_empty(), "%s stays on screen: %s" % [what, ", ".join(out)])
 
 
 func _test_spell_screens() -> void:
