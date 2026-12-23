@@ -139,7 +139,7 @@ func _fill_card(slot: Control, key: String, index: int) -> void:
 	slot.add_child(tile)
 	if not RunState.can_acquire(card):
 		tile.dim()
-		slot.add_child(_price_plate(-1, "Max level"))
+		slot.add_child(_price_plate(-1, "Roster full" if _roster_full(card) else "Max level"))
 		return
 	slot.add_child(_price_plate(card.get_shop_price()))
 
@@ -345,7 +345,16 @@ func _show_offer(info: Dictionary, on_buy: Callable) -> void:
 func _open_card(key: String, index: int) -> void:
 	var card: CardData = _offers[key][index]
 	var origin: CardInstance.Origin = _origins[index] if key == "heroes" else CardInstance.Origin.NONE
-	_show_offer(OfferPopup.card_info(card, RunState.level_after_acquire(card), origin), _buy.bind(key, index))
+	var info := OfferPopup.card_info(card, RunState.level_after_acquire(card), origin)
+	if _roster_full(card):
+		info["refused"] = "Roster full (%d heroes)" % RunState.roster_limit()
+	_show_offer(info, _buy.bind(key, index))
+
+
+## A new hero you have no place for.
+func _roster_full(card: CardData) -> bool:
+	return card.kind == CardData.Kind.HERO and not card.is_totem() and RunState.find_instance(card) == null \
+		and RunState.heroes().size() >= RunState.roster_limit()
 
 
 func _open_relic(index: int) -> void:

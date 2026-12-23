@@ -45,6 +45,8 @@ var bond: int = 0
 var bond_unit: StringName = &""
 ## Heroes of a class that does not place them: they only give their skill cards, and hold no gear.
 var offstage: bool = false
+## A class's own card (PlayerClassData.own_cards): no limit on uses, whatever its data says.
+var unlimited: bool = false
 ## The player as a gear holder (RunState.you). Has `slots` gear slots and no unit.
 var is_you: bool = false
 var slots: int = 0
@@ -61,7 +63,7 @@ func _init(p_data: CardData = null, p_level: int = 1) -> void:
 
 ## Uses a fully refilled copy has: base, +1 per level and perk uses. -1 = unlimited.
 func max_uses_now() -> int:
-	if data == null or not data.is_castable() or data.max_uses <= 0:
+	if unlimited or data == null or not data.is_castable() or data.max_uses <= 0:
 		return -1
 	return data.max_uses + level - 1 + perk_bonus(&"spell_uses")
 

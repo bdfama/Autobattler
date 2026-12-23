@@ -12,6 +12,8 @@ func run() -> void:
 	var state := t.root.get_node("RunState")
 	var db := t.root.get_node("CardDB")
 	state.start_run(db.get_class_data(&"mage"), 5)
+	while not state.next_pick().is_empty():
+		state.take_pick(0)
 	await _test_merge_picker(state)
 	await _test_companion_cards(state)
 	await _test_locked(db)

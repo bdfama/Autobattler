@@ -10,6 +10,7 @@ script = ExtResource("2_djgmt")
 amount = 150
 per_level = 50
 target = 3
+player_text = true
 
 [resource]
 script = ExtResource("3_g00cg")

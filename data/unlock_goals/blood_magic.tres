@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"blood_magic"
-text = "Win a fight with less than 100 HP"
+text = "Win a fight with less than 15 HP"
 event = &"win_low_hp"
 need = 1

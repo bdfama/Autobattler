@@ -131,7 +131,7 @@ static func lone_wolf_text(bonus: Dictionary) -> String:
 	var list: PackedStringArray = []
 	if bonus["attack"] > 0:
 		list.append("+%d%% attack" % bonus["attack"])
-	list.append("+%d%% HP" % bonus["hp"])
+	list.append("%d%% less damage taken" % bonus["less_damage"])
 	list.append("+%d%% magic" % int(bonus["magic"]))
 	return "Lone Wolf x%d: %s" % [spots, ", ".join(list)]
 
@@ -285,10 +285,17 @@ static func _hero_blocks(hero: CardInstance, stats: BattleUnit) -> Array:
 	return [blocks, merged]
 
 
+## "hp/max" as shown: You count in points in a fight, so yours go back to HP.
+static func hp_text(unit: BattleUnit) -> String:
+	if unit.is_commander:
+		return "%d/%d" % [PlayerHp.to_hp(unit.hp), PlayerHp.to_hp(unit.max_hp)]
+	return "%d/%d" % [unit.hp, unit.max_hp]
+
+
 ## [icon id or element, value] per stat.
 static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 	var rows: Array = [
-		["heart", "%d/%d" % [unit.hp, unit.max_hp]],
+		["heart", hp_text(unit)],
 		["sword", str(unit.attack)],
 		["speed", "%.1fs" % (float(unit.attack_ticks) / BattleSim.TICKS_PER_SECOND)],
 		["range", str(unit.attack_range)],

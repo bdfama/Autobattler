@@ -11,19 +11,17 @@ extends Resource
 @export var max_energy: int = 10
 
 @export_group("Cards")
-@export var deck_size: int = 20
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
-## You draw one extra card every this many floors (10 = one more per world).
-@export var floors_per_extra_card: int = 10
 ## You never hold more cards than this; extra draws stay in the deck.
 @export var max_hand_size: int = 10
-@export var default_deck: Array[CardData] = []
 
-## Heroes and gear (items, skills) you start a run with, picked at random from your deck.
-## The rest of your deck shows up in the rewards after a win.
-@export var starting_heroes: int = 2
-@export var starting_gear: int = 1
+## Heroes on the board at most, per world (act); the last one holds for all later worlds.
+@export var hero_places: Array[int] = [3, 4, 5, 5, 5, 5, 6]
+## Heroes you can own in a run.
+@export var roster_size: int = 7
+## This won fight of a world (elites count) brings a hero pick from your deck.
+@export var hero_pick_win: int = 3
 ## Rewards shown after a win; you take one of them.
 @export var reward_options: int = 4
 ## Elites show more rewards and let you take more of them (on top of the relic).
@@ -256,9 +254,6 @@ extends Resource
 func level_multiplier(level: int) -> float:
 	return level_multipliers[clampi(level - 1, 0, level_multipliers.size() - 1)]
 
-
-func hand_size(floor_number: int) -> int:
-	return base_hand_size + floor_number / maxi(floors_per_extra_card, 1)
 
 @export_group("Mage")
 ## Extra damage in percent of a merged spell whose halves have the same element.

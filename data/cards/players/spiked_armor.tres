@@ -17,6 +17,7 @@ target = 3
 script = ExtResource("3_4813y")
 per_level = 20
 target = 3
+player_text = true
 
 [resource]
 script = ExtResource("4_jqffg")

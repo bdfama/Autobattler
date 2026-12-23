@@ -64,15 +64,27 @@ func card_or_player_skill(id: StringName) -> CardData:
 	return cards.get(id, player_skills.get(id))
 
 
-## Checks a deck against the rules. Returns "" when valid, else the problem.
-func validate_deck(deck: Array[CardData]) -> String:
-	if deck.size() != rules.deck_size:
-		return "Deck needs exactly %d cards (now %d)." % [rules.deck_size, deck.size()]
+## Checks a deck against the rules of its class. Returns "" when valid, else the problem.
+func validate_deck(deck: Array[CardData], player_class: PlayerClassData) -> String:
+	var groups := [
+		["combat cards", player_class.deck_cards, deck.filter(func(c: CardData) -> bool: return c.is_combat_card())],
+		["skills", player_class.deck_skills, deck.filter(func(c: CardData) -> bool: return c.is_gear())],
+		["heroes", player_class.deck_heroes, deck.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)],
+	]
+	for group: Array in groups:
+		if group[2].size() != group[1]:
+			return "Deck needs exactly %d %s (now %d)." % [group[1], group[0], group[2].size()]
 	var counts := {}
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1
+	var own := {}
+	for card in player_class.own_cards:
+		own[card] = own.get(card, 0) + 1
+	for card: CardData in own:
+		if counts.get(card, 0) < own[card]:
+			return "%s decks always have %d copies of %s." % [player_class.display_name, own[card], card.display_name]
 	for card: CardData in counts:
-		var limit := rules.max_spell_copies if card.is_castable() else 1
+		var limit: int = own.get(card, rules.max_spell_copies if card.is_castable() else 1)
 		if counts[card] > limit:
 			return "Max %d copies of %s." % [limit, card.display_name]
 	return ""

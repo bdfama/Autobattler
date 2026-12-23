@@ -142,7 +142,8 @@ func _build_piece(s: float) -> void:
 		line.size = Vector2(TEMPLATE_SIZE.x * s, 9 * s)
 	var kind := "Passive" if card_data.is_passive() else CardData.kind_name(card_data.kind)
 	if _is_hero():
-		kind = "%d energy · %s%s" % [card_data.cost, "" if card_data.unit.hero_type == UnitData.HeroType.NONE else card_data.unit.type_name() + " ", UnitData.class_name_of(card_data.unit.unit_class)]
+		var price := "%d energy · " % card_data.cost if card_data.is_totem() else "" # Heroes are free.
+		kind = "%s%s%s" % [price, "" if card_data.unit.hero_type == UnitData.HeroType.NONE else card_data.unit.type_name() + " ", UnitData.class_name_of(card_data.unit.unit_class)]
 	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 86 - up) * s, Vector2(92, 8) * s), int(6.5 * s),
 		UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
 	_place_fitted(_body_text(), Rect2(Vector2(1, 96 - up) * s, Vector2(94, 47 + up) * s), int(8 * s), UiKit.INK,
@@ -514,7 +515,7 @@ func _show_readout_at(control: Control) -> void:
 	var lines := _tooltip().split("\n", true, 1)
 	var title := card_data.display_name + (" Lv%d" % level if level > 1 else "")
 	var subtitle := _kind_line()
-	if not card_data.is_gear():
+	if not card_data.is_gear() and (card_data.kind != CardData.Kind.HERO or card_data.is_totem()):
 		subtitle += " · %d energy" % _cost()
 	if card_data.is_castable():
 		subtitle += "\n%s · %s" % [CardData.rarity_name(card_data.rarity), CardData.element_name(card_data.element)]

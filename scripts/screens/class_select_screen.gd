@@ -13,6 +13,7 @@ const FADE := 0.28
 const DUST := 14
 const SPELL_KINDS: Array[CardData.Kind] = [CardData.Kind.SPELL]
 const SKILL_KINDS: Array[CardData.Kind] = [CardData.Kind.SKILL, CardData.Kind.ITEM]
+const START_TEXT := "You start with your cards and pick a hero and a skill. Win fights to get the rest."
 
 var selected: int = 0
 var _classes: Array[PlayerClassData] = []
@@ -154,7 +155,7 @@ func _fill_info(player_class: PlayerClassData) -> void:
 			["block", "Cards for yourself", [CardData.Kind.PLAYER]], ["skill", "Skills and items", SKILL_KINDS]]:
 		var count := deck.filter(func(c: CardData) -> bool: return c.kind in entry[2]).size()
 		if count > 0:
-			cards.add_child(UiKit.stat(entry[0], str(count), 18, UiKit.INK, "%s in your deck\n%s" % [entry[1], _start_text(deck)]))
+			cards.add_child(UiKit.stat(entry[0], str(count), 18, UiKit.INK, "%s in your deck\n%s" % [entry[1], START_TEXT]))
 
 	var skills := _stat_row(100, 8)
 	skills.name = "Skills"
@@ -192,19 +193,6 @@ static func _bonuses(passive: RelicData) -> Array:
 		elif effect is EnergyBonusRelicEffect:
 			result.append(["mana", "%+d" % effect.amount])
 	return result
-
-
-## Which heroes and gear of the deck a run starts with.
-static func _start_text(deck: Array[CardData]) -> String:
-	var heroes := deck.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO).size()
-	var gear := deck.filter(func(c: CardData) -> bool: return c.is_gear()).size()
-	var parts: PackedStringArray = []
-	for entry: Array in [[mini(heroes, CardDB.rules.starting_heroes), "hero", "heroes"], [mini(gear, CardDB.rules.starting_gear), "skill", "skills"]]:
-		if entry[0] > 0:
-			parts.append("%d random %s" % [entry[0], entry[1] if entry[0] == 1 else entry[2]])
-	if parts.is_empty():
-		return "You start with only your cards."
-	return "You start with %s from it. Win fights to get the rest." % " and ".join(parts)
 
 
 func _back() -> void:

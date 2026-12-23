@@ -29,10 +29,16 @@ extends Resource
 @export var unlocked_by: StringName
 
 @export_group("Run start")
-@export var max_hp: int = 600
+@export var max_hp: int = 100
 @export var starting_gold: int = 50
 ## The deck this class starts with until the player saves their own.
 @export var starting_deck: Array[CardData] = []
+## What a deck of this class holds, counted apart: combat cards, skills and heroes.
+@export var deck_cards: int = 20
+@export var deck_skills: int = 3
+@export var deck_heroes: int = 5
+## Fixed copies every deck of this class contains; they have unlimited uses.
+@export var own_cards: Array[CardData] = []
 ## Cards every run starts with, on top of the deck.
 @export var starting_extras: Array[CardData] = []
 ## Your own skills in a fight, shown beside your figure: a Detonate and a Chain or Bridge. They cost

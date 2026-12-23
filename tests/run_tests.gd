@@ -129,6 +129,7 @@ func _initialize() -> void:
 	if _mine(): await _test_music()
 	if _mine(): preload("res://tests/fusion_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/reach_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_battle_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fight_screen_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
@@ -136,7 +137,9 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_tests.gd").new(self).run()
@@ -221,17 +224,18 @@ func _test_content_loads() -> void:
 
 
 func _test_default_deck() -> void:
-	check(lib.validate_deck(lib.rules.default_deck) == "", "default deck is valid: " + lib.validate_deck(lib.rules.default_deck))
-	var too_many: Array[CardData] = []
-	too_many.assign(lib.rules.default_deck)
-	too_many[0] = too_many[1]
-	check(lib.validate_deck(too_many) != "", "two copies of a hero is rejected")
+	var warrior: PlayerClassData = lib.classes[&"warrior"]
+	var twice: Array[CardData] = []
+	twice.assign(warrior.starting_deck)
+	var heroes: Array = range(twice.size()).filter(func(i: int) -> bool: return twice[i].kind == CardData.Kind.HERO)
+	twice[heroes[0]] = twice[heroes[1]]
+	check(lib.validate_deck(twice, warrior) != "", "two copies of a hero is rejected")
 
 
 func _test_classes() -> void:
 	check(lib.classes.has(&"warrior") and lib.classes.has(&"mage"), "warrior and mage classes load")
 	for player_class: PlayerClassData in lib.classes.values():
-		var problem := lib.validate_deck(player_class.starting_deck)
+		var problem := lib.validate_deck(player_class.starting_deck, player_class)
 		check(problem == "", "%s starting deck is valid: %s" % [player_class.id, problem])
 		check(player_class.passive != null, "%s has a passive" % player_class.id)
 		check(not lib.relics.values().has(player_class.passive), "%s passive is not in the relic pool" % player_class.id)
@@ -402,24 +406,18 @@ func _test_bench_and_bag() -> void:
 	run.player_class = player_class
 	run.remove_card(knight)
 	check(run.bag().has(c[3]), "gear of a removed hero goes to the bag")
-	check(lib.rules.hand_size(9) == 5 and lib.rules.hand_size(10) == 6, "the hand grows once per world")
 	run.deck.clear()
 	run.board.clear()
 
-	# A run starts with a few random heroes and gear; the rest comes back as rewards.
-	var cards: Array[CardData] = lib.rules.default_deck
-	var first_heroes := {}
-	for s in range(1, 21):
-		run.rng.seed = s
-		run.deck.clear()
-		run._deal_starting_cards(cards)
-		first_heroes[run.heroes()[0].data.id] = true
-		check(run.heroes().size() == lib.rules.starting_heroes and run.bag().size() == lib.rules.starting_gear,
-			"seed %d starts with the right number of heroes and gear" % s)
-		check(run.deck.size() + run.reserve.size() == cards.size(), "seed %d loses no cards" % s)
-	check(first_heroes.size() > 1, "the starting heroes differ per run")
+	# A run starts with all combat cards; heroes and gear wait for the picks, gear also comes as rewards.
+	var cards: Array[CardData] = lib.classes[&"warrior"].starting_deck
+	run.rng.seed = 1
+	run.deck.clear()
+	run._deal_starting_cards(cards)
+	check(run.heroes().is_empty() and run.bag().is_empty(), "no heroes or gear at the start")
+	check(run.deck.size() + run.reserve.size() == cards.size(), "no cards are lost")
 	var offer: Array[CardData] = run.reward_cards(3)
-	check(offer.size() == 3 and run.reserve.has(offer[0]) and run.reserve.has(offer[1]), "rewards offer your own deck first")
+	check(offer.size() == 3 and run.reserve.has(offer[0]) and run.reserve.has(offer[1]), "rewards offer your own skills first")
 	run.acquire(offer[0])
 	check(not run.reserve.has(offer[0]), "a taken reward leaves the reserve")
 	run.reserve.clear()
@@ -787,6 +785,7 @@ func _test_nothing_left_to_do() -> void:
 func _test_screen_skips_lost_fight() -> void:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	for id: int in run.map.size():
 		if run.map[id].type == MapNode.Type.FIGHT:
 			run.current_node = id
@@ -825,6 +824,7 @@ func _test_map_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	var minimap: GDScript = load("res://scripts/ui/route_minimap.gd")
 	for act in [1, 2, 3]:
 		run.act = act
@@ -971,6 +971,7 @@ func _has_clear_corner(picture: Image) -> bool:
 func _test_reward_offers() -> void:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	for id: int in run.map.size():
 		if run.map[id].is_battle():
 			run.current_node = id
@@ -1047,6 +1048,7 @@ func _test_team_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	var team_script: GDScript = load("res://scripts/ui/team_screen.gd")
 	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
 	root.add_child(map)
@@ -1535,6 +1537,7 @@ func _test_victory_screen() -> void:
 	for won: bool in [true, false]:
 		var run := _fresh_run()
 		run.start_run(lib.classes[&"warrior"], 5)
+		_starters(run)
 		for id: int in run.map.size():
 			if run.map[id].type == MapNode.Type.FIGHT:
 				run.current_node = id
@@ -1943,15 +1946,6 @@ func _test_you_and_gem_lock() -> void:
 func _test_origins_and_merging() -> void:
 	var run := _fresh_run()
 	var knight_data := card("ember_knight")
-	var cards: Array[CardData] = lib.rules.default_deck
-	for s in range(1, 11):
-		run.rng.seed = s
-		run.deck.clear()
-		run._deal_starting_cards(cards)
-		var origins: Array = run.heroes().map(func(c: CardInstance) -> int: return c.origin)
-		check(origins.has(CardInstance.Origin.NATURE) and origins.has(CardInstance.Origin.MECH), "seed %d starts with one of each origin" % s)
-	run.deck.clear()
-
 	var offered: CardInstance.Origin = run.offered_origin(knight_data)
 	check(offered != CardInstance.Origin.NONE and run.offered_origin(knight_data) == offered, "the offered origin is stable")
 	check(run.offered_origin(card("fireball")) == CardInstance.Origin.NONE, "only heroes have an origin")
@@ -2096,7 +2090,7 @@ func _test_campfire_rotation() -> void:
 	for node in 40:
 		run.current_node = node
 		var options: Array[StringName] = run.rest_options()
-		check(options[0] == &"rest" and options.size() == 1 + lib.rules.rest_extra_options, "campfire %d: %s" % [node, options])
+		check(options[0] == &"rest" and options.size() == 1 + int(run.can_recruit()) + lib.rules.rest_extra_options, "campfire %d: %s" % [node, options])
 		check(run.rest_options() == options, "campfire options stay the same")
 		for option in options:
 			seen[option] = true
@@ -2503,15 +2497,15 @@ func _test_reactions() -> void:
 func _test_you_fights() -> void:
 	var plain := _solo(null)
 	check(plain.commander.max_hp == 50 and plain.commander.magic_power == 0, "no You: nothing changes")
-	var hp_factor: float = 1.0 + 4 * lib.rules.lone_wolf_hp
+	var toughness: float = 1.0 + 4 * lib.rules.lone_wolf_hp
 	var magic: int = 4 * lib.rules.lone_wolf_magic
 	var bare := _solo(_you([]))
-	check(bare.commander.max_hp == int(round(50 * hp_factor)) and bare.commander.magic_power == magic and bare.commander.attack == 0,
-		"lone wolf without gear: HP and magic only")
-	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": int(round(400 * lib.rules.lone_wolf_hp)), "magic": magic}, "bonus: %s" % bare.you_bonus())
+	check(bare.commander.max_hp == 50 and bare.commander.magic_power == magic and bare.commander.attack == 0,
+		"lone wolf without gear: toughness and magic only")
+	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 0, "less_damage": int(round((1.0 - 1.0 / toughness) * 100.0)), "magic": magic}, "bonus: %s" % bare.you_bonus())
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
-	check(you.max_hp == int(round(60 * hp_factor)) and you.hp == floori(you.max_hp * 0.6), "bonus HP keeps the same health fraction: %d/%d" % [you.hp, you.max_hp])
+	check(you.max_hp == 60 and you.hp == 36, "Lone Wolf leaves the bar alone: %d/%d" % [you.hp, you.max_hp])
 	check(you.attack == int(round((lib.rules.you_attack + 2) * (1.0 + 4 * lib.rules.lone_wolf_attack))), "you attack %d" % you.attack)
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
@@ -3251,6 +3245,7 @@ func _test_run_header() -> void:
 	var ui: GDScript = load("res://scripts/ui/ui_kit.gd")
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	run.relics.clear()
 	run.afflictions.assign([lib.afflictions[&"open_wound"]])
 	for count: int in [0, 25, 60]:
@@ -3594,6 +3589,7 @@ func _test_placement_spots() -> void:
 func _test_missing_cells_on_screen() -> void:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	for id: int in run.map.size():
 		if run.map[id].floor_index == 1:
 			run.current_node = id
@@ -3626,6 +3622,7 @@ func _test_missing_cells_on_screen() -> void:
 func _test_tile_choice() -> void:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	for id: int in run.map.size():
 		if run.map[id].floor_index == 1:
 			run.current_node = id
@@ -3968,8 +3965,8 @@ func _test_prep_chooser() -> void:
 	team.call("pick_up", moss)
 	check(not chooser.visible, "carrying a hero hides the chooser")
 	var glow: Dictionary = board.get("_cells")
-	check(glow[Vector2i(0, 9)].highlighted and glow[Vector2i(6, 5)].highlighted and not glow[Vector2i(3, 6)].highlighted
-		and not glow[Vector2i(3, 2)].highlighted, "every cell the hero can go to glows")
+	check(glow[Vector2i(0, 9)].highlighted and glow[Vector2i(6, 5)].highlighted and glow[Vector2i(3, 6)].highlighted
+		and not glow[Vector2i(3, 2)].highlighted, "every cell the hero can go to glows, also to swap")
 	team.call("put_down")
 	check(chooser.visible and not glow[Vector2i(0, 9)].highlighted, "cancelling brings the chooser back")
 	team.call("pick_up", moss)
@@ -4019,6 +4016,7 @@ func _test_skill_popups() -> void:
 func _test_health_at_places() -> void:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	run.gold = 999
 	var hero := CardInstance.new(card("mosswarden"))
 	hero.wound = 0.5
@@ -4919,10 +4917,18 @@ func _test_music() -> void:
 	player.set_volume(was_volume)
 
 
+## The team of a fresh run: two heroes and a skill, from the picks.
+func _starters(run: Node) -> void:
+	run._queue_pick(&"deck_hero")
+	while not run.next_pick().is_empty():
+		run.take_pick(0)
+
+
 ## A run part way: merged heroes, fused skill, gear, perks, relics, tiles, blessing.
 func _saved_run() -> Node:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	run.rng.seed = 9007199254740995 # Beyond 2^53.
 	var heroes: Array = run.heroes()
 	var keep: CardInstance = heroes[0]
@@ -5051,7 +5057,7 @@ func _test_run_save() -> void:
 	saver.resume()
 	var full: int = run.max_hp
 	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good.replace("\"version\":2.0", "\"version\":1.0").replace("\"version\":2,", "\"version\":1,"))
-	check(saver.resume() == "reward" and run.max_hp == full * 10, "a run from before the big numbers gets ten times the HP")
+	check(saver.resume() == "reward" and run.max_hp == PlayerHp.to_hp(full * 10), "a run from before the big numbers gets ten times the HP, then in HP")
 	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")
@@ -5098,7 +5104,7 @@ func _test_shelved_heroes() -> void:
 	var save := root.get_node("SaveManager")
 	var real: ContentLibrary = db.library
 	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO and not c.is_totem()
-	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved)
+	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved and not c.is_combat_card()) # Not the cards only a relic gives.
 	var active: Array = real.active_cards().filter(is_hero)
 	check(active.size() == 21 and off.size() == 19 and off.all(is_hero), "21 heroes active, 19 shelved")
 	for hero_class: HeroClassData in real.hero_classes.values():
@@ -5111,7 +5117,6 @@ func _test_shelved_heroes() -> void:
 	check(clean.call(db.all_cards()) and clean.call(db.unlocked_cards()) and clean.call(db.reward_pool()), "not listed, even in debug")
 	var frostfern: CardData = db.get_card(&"frostfern")
 	check(frostfern != null and frostfern.shelved and frostfern.unit != null, "a shelved hero loads by id")
-	check(clean.call(db.rules.default_deck), "default deck")
 	var run := _fresh_run()
 	for player_class: PlayerClassData in real.classes.values():
 		check(clean.call(player_class.starting_deck), "%s starting deck" % player_class.id)
@@ -5286,6 +5291,7 @@ func _test_charm_ui() -> void:
 	lib.rules.recipes_enabled = false
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	var seats := int(lib.rules.charm_seats)
 	var offered: int = run.charm_offer.size()
 	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
@@ -5948,6 +5954,7 @@ func _test_boss_tiles() -> void:
 
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
+	_starters(run)
 	for id: int in run.map.size():
 		if run.map[id].type == MapNode.Type.BOSS:
 			run.current_node = id

@@ -109,13 +109,17 @@ func _test_start() -> void:
 	run_state.start_run(mage, 5)
 	var combat: int = mage.starting_deck.filter(func(c: CardData) -> bool: return c.is_combat_card()).size()
 	t.check(run_state.draw_pile().size() == combat + 1 and run_state.totems().size() == 1, "extras come on top of the deck")
-	t.check(run_state.heroes().size() == run_state.rules.starting_heroes and run_state.heroes().all(
-		func(c: CardInstance) -> bool: return c.offstage and c.item_slots() == 0), "starting heroes stay off the board")
+	t.check(run_state.heroes().is_empty(), "heroes are picked")
+	while not run_state.next_pick().is_empty():
+		run_state.take_pick(0)
+	t.check(run_state.heroes().size() == 1 and run_state.heroes().all(
+		func(c: CardInstance) -> bool: return c.offstage and c.item_slots() == 0), "picked heroes stay off the board")
 	mage.starting_extras = [] as Array[CardData]
 	var late: CardData = t.card("inferno")
 	var foreign: CardData = t.card("judgement")
 	late.min_act = 2
 	foreign.for_class = &"warrior"
+	run_state.deck.clear()
 	run_state._deal_starting_cards([late, foreign] as Array[CardData])
 	t.check(run_state.reserve == [late] and run_state.find_instance(late) == null and run_state.find_instance(foreign) == null,
 		"cards of a later world wait, those of another class are gone")

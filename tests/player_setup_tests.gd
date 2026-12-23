@@ -52,7 +52,7 @@ func _test_content() -> void:
 		t.check(player.skills[0].combo_type == CardData.ComboType.DETONATE and player.skills[1].combo_type != CardData.ComboType.DETONATE, "%s starts with a Detonate and another" % player.id)
 		t.check(player.skills.all(_save.is_skill_unlocked), "the default pair of %s is open" % player.id)
 		t.check(player.big_art != null and player.setup_background != null, "%s has a big picture" % player.id)
-		t.check(player.starting_deck.all(_save.is_card_unlocked), "the starting deck of %s has no locked cards" % player.id)
+		t.check(_save.get_deck(player) == _save.starting_deck(player), "the starting deck of %s can be played" % player.id)
 	for id: StringName in _db.unlock_goals:
 		t.check(_db.library.player_skills.has(id) or _db.card_looks.has(id), "goal %s belongs to something" % id)
 	var locked: Array = _db.all_cards().filter(func(c: CardData) -> bool: return not _save.is_card_unlocked(c))
@@ -85,7 +85,7 @@ func _test_fight_goals() -> void:
 	_run.start_run(_db.get_class_data(&"warrior"), 7)
 	t.check(_run.player_skills == _save.get_player_skills(_run.player_class), "a run takes the chosen skills")
 	_run.new_unlocks.clear()
-	var facts := {"won": true, "heroes_placed": 3, "heroes_alive": 1, "heroes_lost": 2, "your_hp": 500, "element_rows": 2}
+	var facts := {"won": true, "heroes_placed": 3, "heroes_alive": 1, "heroes_lost": 2, "your_hp": 50, "element_rows": 2}
 	t.check(_run.note_fight(facts) == [&"last_order"] and _save.progress_of(&"attunement") == 2, "one hero left opens Last Order")
 	t.check(_run.note_fight(facts).is_empty() and _save.progress_of(&"attunement") == 2, "a fight counts once")
 	t.check(_run.take_new_unlocks() == [&"last_order"] and _run.take_new_unlocks().is_empty(), "the news is told once")
@@ -185,6 +185,8 @@ func _test_screen() -> void:
 		t.check(_save.get_player_skills(player)[1] == other, "a click chooses %s" % other.id)
 		screen.show_tab(1)
 		var size: int = screen.deck.size()
+		screen.shown_card = screen.deck.filter(func(c: CardData) -> bool: return c.is_castable() and not player.own_cards.has(c))[0]
+		screen.refresh()
 		t._press(screen, "Minus")
 		t.check(screen.deck.size() == size - 1 and (screen.find_child("Start", true, false) as Button).disabled, "a deck of 19 can't start")
 		screen._set_filter(3)

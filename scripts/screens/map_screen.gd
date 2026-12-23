@@ -67,6 +67,7 @@ func _ready() -> void:
 	RunState.changed.connect(_update_team)
 	CharmPicker.open_offer(self)
 	RecipePagePicker.open_offer(self)
+	PickScreen.open_pick(self) # On top: nothing else until the picks are made.
 
 
 func _unhandled_input(event: InputEvent) -> void:

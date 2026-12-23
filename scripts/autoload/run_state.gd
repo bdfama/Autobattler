@@ -15,6 +15,8 @@ const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than go
 const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms", &"recipes"]
 const TOTEM_OFFERS := 3
 const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
+const PICK_OPTIONS := 3 ## Heroes or skills to choose from in one pick.
+const LOW_HP_WIN := 15 ## "Win with low HP" unlock goal: fewer HP than this.
 
 var active: bool = false
 ## This run is the one in the autosave (RunSave), so ending it clears the file. Runs that
@@ -27,8 +29,14 @@ var gold: int = 0
 var deck: Array[CardInstance] = []
 ## Spells and player cards without uses left, out of the deck until the next refill.
 var spent: Array[CardInstance] = []
-## Heroes and gear from your deck that you don't have yet. Rewards offer these first.
+## Heroes and gear from your deck that you don't have yet. Hero and skill picks come from
+## here; rewards keep offering the gear.
 var reserve: Array[CardData] = []
+## Choices waiting for the player, oldest first: {"kind": &"deck_hero" | &"deck_skill" |
+## &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
+var pending_picks: Array[Dictionary] = []
+## Fights (with elites, without bosses) won in this world.
+var world_wins: int = 0
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 ## Owned relics in the order they were gained; all of them are always active.
@@ -168,9 +176,13 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	act = 1
 	you = CardInstance.new()
 	you.is_you = true
+	pending_picks.clear()
+	world_wins = 0
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
+	_queue_pick(&"deck_hero")
+	_queue_pick(&"deck_skill")
 	current_node = -1
 	gems_earned = 0
 	pending_relic_choice = false
@@ -189,9 +201,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	changed.emit()
 
 
-## You start with all combat cards, but only a few random heroes and pieces of gear from
-## your deck. The others go to the reserve and come back as rewards, and so do all cards of
-## a later world.
+## You start with all combat cards. Heroes and gear wait in the reserve for the picks, and so
+## do the cards of a later world. The class's own cards have unlimited uses.
 func _deal_starting_cards(cards: Array[CardData]) -> void:
 	reserve.clear()
 	var shuffled := cards.filter(func(c: CardData) -> bool: return c.fits_class(_class_id()))
@@ -200,30 +211,14 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 		var tmp: CardData = shuffled[i]
 		shuffled[i] = shuffled[j]
 		shuffled[j] = tmp
-	var heroes_left := rules.starting_heroes
-	var gear_left := rules.starting_gear
-	# The starting heroes are of both types if the deck has them, so they can merge.
-	var types: Array[CardInstance.Origin] = []
-	var starters: Array[CardData] = []
-	for wanted_new: bool in [true, false]:
-		for card: CardData in shuffled:
-			if card.kind != CardData.Kind.HERO or card.is_totem() or card.min_act > act or starters.size() >= heroes_left or starters.has(card):
-				continue
-			if not wanted_new or not types.has(offered_origin(card)):
-				starters.append(card)
-				types.append(offered_origin(card))
 	for card: CardData in shuffled:
-		if starters.has(card):
-			_add_or_merge(card)
-		elif card.min_act > act:
+		if not card.is_combat_card() or card.min_act > act:
 			reserve.append(card)
-		elif card.is_gear() and gear_left > 0:
-			gear_left -= 1
-			_add_or_merge(card)
-		elif card.is_combat_card():
-			_add_or_merge(card)
-		else:
-			reserve.append(card)
+			continue
+		_add_or_merge(card)
+		if player_class.own_cards.has(card):
+			deck.back().unlimited = true
+			deck.back().uses_left = -1
 
 
 ## Run saves from before Player setup have no skills.
@@ -245,7 +240,7 @@ func note_fight(facts: Dictionary) -> Array[StringName]:
 			unlocked.append_array(_goal_event(&"win_last_hero"))
 		if placed >= 1 and facts.get("heroes_lost", 0) == 0:
 			unlocked.append_array(_goal_event(&"win_no_loss"))
-		if facts.get("your_hp", max_hp) < 100:
+		if facts.get("your_hp", max_hp) < LOW_HP_WIN:
 			unlocked.append_array(_goal_event(&"win_low_hp"))
 	unlocked.append_array(_goal_event(&"element_row", facts.get("element_rows", 0)))
 	return unlocked
@@ -317,6 +312,7 @@ func start_next_act() -> void:
 	act += 1
 	pending_next_act = false
 	current_node = -1
+	world_wins = 0
 	hp = max_hp
 	refill_spells()
 	unlock_gear()
@@ -339,7 +335,7 @@ func bonuses() -> Array[RelicData]:
 
 
 func hand_size() -> int:
-	var size := rules.hand_size(total_floor() - 1) + perk_bonus(&"draw_bonus")
+	var size := rules.base_hand_size + perk_bonus(&"draw_bonus")
 	for relic in bonuses():
 		for effect in relic.effects:
 			if effect != null:
@@ -796,6 +792,7 @@ func interest() -> int:
 
 
 ## Called after a battle. Returns the next screen.
+## `player_hp`: the Player's HP at the end of the fight, in fight points (PlayerHp).
 ## `wounds`: CardInstance -> fraction of HP missing for heroes that survived.
 ## `seconds`: length of the fight, -1 if unknown.
 func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] = [], wounds: Dictionary = {},
@@ -806,7 +803,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	_team_fingerprint = fingerprint
 	last_bond_gains.clear()
 	_bond_card = null
-	hp = player_hp
+	hp = mini(PlayerHp.to_hp(player_hp), max_hp)
 	# Damage stays on heroes until a campfire or well heals it.
 	for hero: CardInstance in wounds:
 		if not hero.offstage:
@@ -834,6 +831,13 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	_recharge_spells()
 	_grow_relics(not fallen.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
+	var node_type := map[current_node].type
+	if node_type != MapNode.Type.BOSS:
+		world_wins += 1
+		if world_wins == rules.hero_pick_win:
+			_queue_pick(&"deck_hero")
+		if node_type == MapNode.Type.ELITE:
+			_queue_pick(&"recruit")
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
 		_grow_bonds()
 	if map[current_node].type == MapNode.Type.BOSS:
@@ -1129,6 +1133,99 @@ func bench() -> Array[CardInstance]:
 	return board_pieces().filter(func(c: CardInstance) -> bool: return not is_on_board(c))
 
 
+# ---------------------------------------------------------------- places and picks
+
+## Heroes that can stand on the board in this world; totems do not count.
+func board_limit() -> int:
+	return rules.hero_places[clampi(act, 1, rules.hero_places.size()) - 1]
+
+
+## Heroes you can own at once, on the board or not; totems do not count.
+func roster_limit() -> int:
+	return rules.roster_size
+
+
+## Energy it takes to put this piece on the board: heroes are free, totems are not.
+func place_cost(card: CardInstance) -> int:
+	return card.get_cost() if card.data.is_totem() else 0
+
+
+static func _is_hero(data: CardData) -> bool:
+	return data.kind == CardData.Kind.HERO and not data.is_totem()
+
+
+## True if this would be a hero you have no place for.
+func _roster_refuses(data: CardData) -> bool:
+	return _is_hero(data) and heroes().size() >= roster_limit() and find_instance(data) == null
+
+
+func _queue_pick(kind: StringName) -> void:
+	var options: Array[CardData] = []
+	pending_picks.append({"kind": kind, "options": options})
+
+
+## The pick the player has to make now, {} without one. Its options are rolled the first time;
+## picks without any option disappear.
+func next_pick() -> Dictionary:
+	while not pending_picks.is_empty():
+		var pick := pending_picks[0]
+		var options: Array[CardData] = []
+		options.assign((pick["options"] as Array).filter(can_acquire))
+		if options.is_empty():
+			options = _roll_pick(pick["kind"])
+		if not options.is_empty():
+			pick["options"] = options
+			return pick
+		pending_picks.pop_front()
+	return {}
+
+
+## Takes option `index` of next_pick(). Returns the text of acquire(), "" without such an option.
+func take_pick(index: int) -> String:
+	var pick := next_pick()
+	if pick.is_empty() or index < 0 or index >= pick["options"].size():
+		return ""
+	var data: CardData = pick["options"][index]
+	pending_picks.pop_front()
+	return acquire(data)
+
+
+## Only a recruit can be turned down.
+func skip_pick() -> bool:
+	if next_pick().get("kind") != &"recruit":
+		return false
+	pending_picks.pop_front()
+	changed.emit()
+	return true
+
+
+## deck_hero and deck_skill come from the reserve; a recruit is any other hero, often one you own.
+func _roll_pick(kind: StringName) -> Array[CardData]:
+	if kind == &"recruit":
+		return _draw_offers(_recruit_pool(), PICK_OPTIONS, _is_known_hero, rules.known_hero_share, false)
+	var pool := reserve.filter(func(c: CardData) -> bool:
+		return (_is_hero(c) if kind == &"deck_hero" else c.is_gear()) and not c.shelved and _suits(c) and can_acquire(c))
+	return _draw_offers(pool, PICK_OPTIONS, Callable(), 0.0, false)
+
+
+func _recruit_pool() -> Array:
+	return _offer_pool().filter(_is_hero)
+
+
+## Room for a new hero, or one of yours can level up.
+func can_recruit() -> bool:
+	return not _recruit_pool().is_empty()
+
+
+## Campfire "recruit", instead of resting: queues a recruit pick.
+func rest_recruit() -> bool:
+	if not can_recruit():
+		return false
+	_queue_pick(&"recruit")
+	changed.emit()
+	return true
+
+
 # ---------------------------------------------------------------- companions
 
 ## Heroes that can come along in this world; 0 for a class that places its heroes.
@@ -1228,6 +1325,9 @@ func hero_cell(card: CardInstance) -> Vector2i:
 
 func place_hero(card: CardInstance, cell: Vector2i) -> bool:
 	if not _can_stand(card) or not BattleSim.is_player_cell(cell) or board.has(cell):
+		return false
+	if not card.data.is_totem() and board.values().filter(
+			func(c: CardInstance) -> bool: return not c.data.is_totem()).size() >= board_limit():
 		return false
 	board[cell] = card
 	changed.emit()
@@ -1425,7 +1525,7 @@ func _board_entries() -> Array:
 
 
 func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
-	return BattleSim.new(rules, hp, max_hp, entries, EncounterData.new(), floor_no, bonuses(), 1, act, you, relic_stacks)
+	return BattleSim.new(rules, PlayerHp.to_points(hp), PlayerHp.to_points(max_hp), entries, EncounterData.new(), floor_no, bonuses(), 1, act, you, relic_stacks)
 
 
 ## A spell was cast. Returns true if it used its last charge and left the deck.
@@ -1477,6 +1577,8 @@ func _recharge_spells() -> void:
 ## already have upgrades all its copies instead of adding one more.
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
+	if _roster_refuses(data):
+		return "Your roster is full (%d heroes)." % roster_limit()
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
 	if data.kind == CardData.Kind.HERO:
 		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
@@ -1718,6 +1820,7 @@ func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance) -> void
 	into.level = mini(maxi(a.level, b.level) + 1, rules.max_level)
 	into.data = CardData.merge_of(a.data, b.data)
 	into.perks = perks
+	into.unlimited = a.unlimited or b.unlimited
 	into.uses_left = into.max_uses_now()
 
 
@@ -1743,7 +1846,7 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 	if card.data.is_totem():
 		return
 	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
-		if p.spell_cost < 0 and card.get_cost() == 0:
+		if p.spell_cost < 0 and card.get_cost() == 0 or p.spell_uses > 0 and card.max_uses_now() < 0:
 			return false
 		return p.stackable or not card.perks.has(p))
 	var options: Array[PerkData] = []
@@ -1826,7 +1929,7 @@ func level_after_acquire(data: CardData) -> int:
 
 
 func can_acquire(data: CardData) -> bool:
-	return level_after_acquire(data) <= rules.max_level
+	return level_after_acquire(data) <= rules.max_level and not _roster_refuses(data)
 
 
 # ---------------------------------------------------------------- curses
@@ -1890,9 +1993,10 @@ func remove_card(card: CardInstance) -> void:
 	changed.emit()
 
 
-## Unlocked cards that you can get now.
+## Unlocked cards that you can get now. Heroes waiting in the reserve only come from their picks.
 func _offer_pool() -> Array[CardData]:
-	return CardDB.reward_pool().filter(func(c: CardData) -> bool: return _suits(c) and can_acquire(c))
+	return CardDB.reward_pool().filter(func(c: CardData) -> bool:
+		return _suits(c) and can_acquire(c) and not (_is_hero(c) and reserve.has(c)))
 
 
 ## A card for your class and this world. A class without heroes on the board has no use for
@@ -1906,13 +2010,17 @@ func _suits(data: CardData) -> bool:
 ## fixed share of the offers, so a big group does not drown the others. Heroes and combat
 ## cards are often ones you already have, so levelling up stays possible. For a class that
 ## places no heroes a hero offer is a totem with chance rules.totem_offer_share.
-func random_cards(count: int) -> Array[CardData]:
+## Without `with_heroes` only totems of that share are left.
+func random_cards(count: int, with_heroes := true) -> Array[CardData]:
 	var pool := _offer_pool()
+	if not with_heroes:
+		pool = pool.filter(func(c: CardData) -> bool: return not _is_hero(c))
 	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
 	var known_spell := func(c: CardData) -> bool: return find_instance(c) != null
 	var picked: Array[CardData] = []
 	while picked.size() < count and not pool.is_empty():
-		var hero := rng.randf() < rules.hero_offer_share
+		var hero := rng.randf() < rules.hero_offer_share \
+				and pool.any(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
 		var group := pool.filter(func(c: CardData) -> bool: return (c.kind == CardData.Kind.HERO) == hero)
 		if hero and not places_heroes():
 			var totem := rng.randf() < rules.totem_offer_share
@@ -2116,18 +2224,18 @@ func _draw_by_rarity(cards: Array) -> CardData:
 
 
 ## Rewards after a win: two from your own deck (the reserve), one spell upgrade, and the
-## rest from every unlocked card.
+## rest from every unlocked card. Never heroes: those come from the picks.
 func reward_cards(count: int) -> Array[CardData]:
 	var picked: Array[CardData] = []
 	var own := reserve.duplicate()
 	while picked.size() < mini(count, 2) and not own.is_empty():
 		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
-		if not picked.has(card) and not card.shelved and _suits(card) and can_acquire(card):
+		if not _is_hero(card) and not picked.has(card) and not card.shelved and _suits(card) and can_acquire(card):
 			picked.append(card)
 	var spells := upgradable_spells()
 	if not spells.is_empty() and picked.size() < count:
 		picked.append(spells[rng.randi_range(0, spells.size() - 1)].data)
-	for card in random_cards(count * 2):
+	for card in random_cards(count * 2, false):
 		if picked.size() < count and not picked.has(card):
 			picked.append(card)
 	return picked
@@ -2180,6 +2288,8 @@ func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
 	if owned_heroes.is_empty() and relic.needs_heroes:
 		return false
 	for effect in relic.effects:
+		if effect is SwapCardRelicEffect and find_instance(effect.from) == null:
+			return false
 		var rule := effect as RuleRelicEffect
 		if rule == null or rule.needs == "":
 			continue
@@ -2382,9 +2492,29 @@ func add_relic(relic: RelicData) -> bool:
 	if relics.has(relic):
 		return false
 	relics.append(relic)
+	for effect in relic.effects:
+		if effect is SwapCardRelicEffect:
+			_swap_cards(effect.from, effect.to)
 	_update_you_slots()
 	changed.emit()
 	return true
+
+
+## Every copy of `from` becomes `to`. If you own both, all copies get the best level and its perks.
+func _swap_cards(from: CardData, to: CardData) -> void:
+	var copies := copies_of(from)
+	copies.append_array(copies_of(to))
+	if copies.is_empty():
+		return
+	var best := copies[0]
+	for card in copies:
+		if card.level > best.level:
+			best = card
+	for card in copies:
+		card.data = to
+		card.level = best.level
+		if card != best:
+			card.perks = best.perks.duplicate()
 
 
 ## The effect with this rule among the relics, or null.
@@ -2404,7 +2534,7 @@ func spend_gold(amount: int) -> bool:
 	return true
 
 
-## What this campfire offers: &"rest" plus a few random options that are useful now
+## What this campfire offers: &"rest", &"recruit" (when can_recruit()) and a few random options that are useful now
 ## (&"remove", &"study", &"meditate", &"purify", &"free_gems"). Fixed per node.
 func rest_options() -> Array[StringName]:
 	var key := Vector2i(act, current_node)
@@ -2425,7 +2555,10 @@ func rest_options() -> Array[StringName]:
 	roll.seed = hash("%d:%d:%d" % [seed_value, act, current_node])
 	_rest_key = key
 	_rest_options = [&"rest"]
-	while _rest_options.size() <= rules.rest_extra_options and not eligible.is_empty():
+	if can_recruit():
+		_rest_options.append(&"recruit")
+	var wanted := _rest_options.size() + rules.rest_extra_options
+	while _rest_options.size() < wanted and not eligible.is_empty():
 		_rest_options.append(eligible.pop_at(roll.randi_range(0, eligible.size() - 1)))
 	return _rest_options.duplicate()
 

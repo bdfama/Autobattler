@@ -11,6 +11,7 @@ script = ExtResource("e_block")
 amount = 150
 per_level = 60
 target = 3
+player_text = true
 
 [sub_resource type="Resource" id="Effect_1"]
 script = ExtResource("e_status")

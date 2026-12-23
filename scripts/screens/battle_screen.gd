@@ -272,7 +272,7 @@ func _build_ui() -> void:
 	_redraw_button.name = "NewHand"
 	_redraw_button.tooltip_text = "Throw away the rest of your hand. You draw %d new cards with %d new energy." % [deck.hand_size, deck.energy_per_hand]
 	_redraw_button.visible = false
-	_redraw_button.position = Vector2(344, 640) # Beside the energy, left of the hand.
+	_redraw_button.position = Vector2(218, 634) # Beside the energy, clear of a full hand.
 	add_child(_redraw_button)
 	_open_button = UiKit.button("Heroes", _open_chooser, 86)
 	_open_button.name = "OpenPanel"
@@ -474,7 +474,11 @@ func _update_step() -> void:
 	var text := "Next: Skills (%d)" % loose if phase == Phase.DEPLOY and loose > 0 else "Start battle"
 	_start_button.text = text
 	_team.chooser.main_button.text = text
-	_open_button.text = "Heroes" if phase == Phase.DEPLOY else "Skills"
+	var places := "Heroes"
+	if RunState.places_heroes():
+		places = "Heroes %d/%d" % [_heroes_placed(), RunState.board_limit()]
+	_open_button.text = places if phase == Phase.DEPLOY else "Skills"
+	_team.chooser.set_title(places if phase == Phase.DEPLOY else "Skills")
 
 
 # ---------------------------------------------------------------- chooser panel
@@ -571,7 +575,8 @@ func _valid_cells(carried: Dictionary) -> Array[Vector2i]:
 			var cell := Vector2i(x, y)
 			if not _can_drop(cell, carried):
 				continue
-			if card != null and _is_merge_drop(cell, card) and not RunState.can_merge_heroes(RunState.board[cell], card):
+			if card != null and _is_merge_drop(cell, card) and not RunState.can_merge_heroes(RunState.board[cell], card) \
+					and not _can_swap(cell, card):
 				continue
 			cells.append(cell)
 	return cells
@@ -609,9 +614,40 @@ func _show_prep_board() -> void:
 		_board.add_token(token, slot.cell)
 
 
-## Energy to put a hero on the board. Heroes that were already there stay free.
+## Energy to put a piece on the board: heroes are free, totems are not. What was already there stays free.
 func _hero_cost(hero: CardInstance) -> int:
-	return 0 if _free_heroes.has(hero) else hero.get_cost()
+	return 0 if _free_heroes.has(hero) else RunState.place_cost(hero)
+
+
+## True if every hero place of this world is taken (totems need none).
+func _places_full(card: CardInstance) -> bool:
+	return card.data.kind == CardData.Kind.HERO and not card.data.is_totem() and not RunState.is_on_board(card) \
+		and _heroes_placed() >= RunState.board_limit()
+
+
+func _heroes_placed() -> int:
+	return RunState.board.values().filter(func(c: CardInstance) -> bool: return not c.data.is_totem()).size()
+
+
+func _places_hint() -> String:
+	return "%d heroes at most in this world. Bench one first." % RunState.board_limit()
+
+
+## A bench hero may take the place of the hero it is dropped on, unless that would need a place too many.
+func _can_swap(cell: Vector2i, card: CardInstance) -> bool:
+	var other: CardInstance = RunState.board[cell]
+	var freed := 0 if other.data.is_totem() else 1
+	var needed := 0 if card.data.is_totem() else 1
+	return _heroes_placed() - freed + needed <= RunState.board_limit() \
+		and _hero_cost(card) <= energy + int(_paid.get(other, 0))
+
+
+## The hero on `cell` goes to the bench and `card` takes its place.
+func _swap_with_bench(cell: Vector2i, card: CardInstance) -> void:
+	if not _can_swap(cell, card):
+		return
+	_bench_hero(RunState.board[cell])
+	_on_drop(cell, {"card": card})
 
 
 func _can_drop(cell: Vector2i, data: Dictionary) -> bool:
@@ -625,7 +661,8 @@ func _can_drop(cell: Vector2i, data: Dictionary) -> bool:
 	if _is_merge_drop(cell, card):
 		return true
 	if card.data.kind == CardData.Kind.HERO:
-		return _hero_cost(card) <= energy and BattleSim.is_player_cell(cell) and not RunState.board.has(cell)
+		return _hero_cost(card) <= energy and BattleSim.is_player_cell(cell) and not RunState.board.has(cell) \
+			and not _places_full(card)
 	return card.data.is_gear() and RunState.board.has(cell) and not RunState.board[cell].items.has(card)
 
 
@@ -647,6 +684,7 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_DRAG_BEGIN:
 		_sync_prep_ui.call_deferred() # The drag may have started in the chooser.
+		_update_hint.call_deferred()
 	elif what == NOTIFICATION_DRAG_END:
 		if _wish == Wish.SHOWN:
 			_wish = Wish.AUTO
@@ -693,7 +731,13 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 	else:
 		var card: CardInstance = data["card"]
 		if _is_merge_drop(cell, card):
-			_team.request_merge(RunState.board[cell], card)
+			if RunState.can_merge_heroes(RunState.board[cell], card):
+				_team.request_merge(RunState.board[cell], card,
+					_swap_with_bench.bind(cell, card) if _can_swap(cell, card) else Callable())
+			else:
+				_team.put_down()
+				_swap_with_bench(cell, card)
+				Sfx.play("card")
 			return
 		if card.data.is_gear():
 			_team.equip(card, RunState.board[cell]) # Redraws through `changed`.
@@ -952,6 +996,8 @@ func _update_hint() -> void:
 	elif _board.layout.tiles.has(_board.landing):
 		var tile: BuffTileData = _board.layout.tiles[_board.landing]
 		_hint.text = "%s: %s" % [tile.display_name, tile.describe()]
+	elif _carried().has("card") and _places_full(_carried()["card"]) and not RunState.board.has(_board.landing):
+		_hint.text = _places_hint()
 	elif _team.held == null:
 		_hint.text = ""
 	elif _team.held.data.is_gear():
@@ -966,8 +1012,7 @@ func _update_energy_label() -> void:
 	var text := "Energy %d" % energy
 	if phase == Phase.FIGHT:
 		var waits := deck.is_new_hand_coming()
-		if waits:
-			text += "  (new hand in %ds)" % ceili(deck.seconds_left())
+		_redraw_button.text = "New in %ds" % ceili(deck.seconds_left()) if waits else "New hand"
 		_redraw_button.disabled = waits
 		_redraw_button.theme_type_variation = &"PrimaryButton" if deck.is_spent() and not waits else &""
 	if _energy_label.text != text:
@@ -1022,7 +1067,8 @@ func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
 	if cell == none or not _can_drop(cell, carried):
 		return none
 	var card: CardInstance = carried.get("card")
-	if card != null and _is_merge_drop(cell, card) and not RunState.can_merge_heroes(RunState.board[cell], card):
+	if card != null and _is_merge_drop(cell, card) and not RunState.can_merge_heroes(RunState.board[cell], card) \
+			and not _can_swap(cell, card):
 		return none
 	return cell
 
@@ -1055,6 +1101,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if _can_drop(cell, {"card": _team.held}):
 		_on_drop(cell, {"card": _team.held})
+	elif _places_full(_team.held):
+		_hint.text = _places_hint()
 	get_viewport().set_input_as_handled()
 
 
@@ -1329,7 +1377,7 @@ func _start_fight() -> void:
 	var heroes := []
 	for cell: Vector2i in RunState.board:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
-	sim = BattleSim.new(RunState.rules, RunState.hp, RunState.max_hp, heroes, RunState.current_encounter(),
+	sim = BattleSim.new(RunState.rules, PlayerHp.to_points(RunState.hp), PlayerHp.to_points(RunState.max_hp), heroes, RunState.current_encounter(),
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
@@ -1503,7 +1551,10 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"block":
 				_on_block(event["target"])
 				if event["amount"] < 0:
-					_float_note(event["target"], "Block %d" % event["amount"], Color("a9b2b5"))
+					var lost: int = -event["amount"]
+					if event["target"] == "player":
+						lost = PlayerHp.to_hp(lost)
+					_float_note(event["target"], "Block %d" % -lost, Color("a9b2b5"))
 			"revived":
 				_on_revived(event)
 				_refresh_hand()
@@ -2007,7 +2058,8 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 	if unit_id == "player":
 		_refresh_from_commander()
 		if delta != 0:
-			_you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size)
+			var shown := signi(delta) * PlayerHp.to_hp(absi(delta))
+			_you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(shown), suffix], color, font_size)
 		if delta < 0:
 			_you_figure.hurt(speed)
 		return
@@ -2028,7 +2080,7 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_you_bar.show_hp(c.hp, c.max_hp, c.block, c.status_text())
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), c.status_text())
 
 
 func _name_of(unit_id: String) -> String:

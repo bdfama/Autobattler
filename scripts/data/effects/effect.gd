@@ -16,6 +16,7 @@ enum Target {
 	FULLEST_ENEMY, ## The enemy with the most share of its mana bar filled.
 	STRONGEST_ALLY, ## The hero with the highest attack.
 	ALLY, ## The hero nearest the center of the circle.
+	YOU, ## The player, whatever the card is aimed at.
 }
 
 const ENEMY_TARGETS: Array[Target] = [Target.ENEMY, Target.RANDOM_ENEMY, Target.ALL_ENEMIES,
@@ -24,6 +25,14 @@ const ENEMY_TARGETS: Array[Target] = [Target.ENEMY, Target.RANDOM_ENEMY, Target.
 @export var target: Target = Target.ENEMY
 ## How many units the single-unit targets pick (ignored by SELF and ALL_*).
 @export var target_count: int = 1
+## A SELF effect of a player card: its text is about the Player and shows HP, not points.
+@export var player_text: bool = false
+
+
+## The amount as card text shows it.
+func shown(points: int) -> int:
+	var about_player := target == Target.YOU or (player_text and target == Target.SELF)
+	return PlayerHp.to_hp(points) if about_player else points
 
 
 ## Runs the effect in a battle. `level` is the bonus level (0 = level 1).
@@ -85,6 +94,8 @@ func noun(circle: bool) -> String:
 			if n > 1:
 				return "%s %d strongest heroes%s" % ["the" if circle else "your", n, inside]
 			return ("the strongest hero" + inside) if circle else "your strongest hero"
+		Target.YOU:
+			return "you"
 		Target.ALLY:
 			if n > 1:
 				return "%s%d heroes%s" % ["the " if circle else "", n, center]
