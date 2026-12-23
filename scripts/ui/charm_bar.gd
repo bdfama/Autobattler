@@ -6,9 +6,9 @@ extends Control
 ## charm, a drag moves it.
 ##
 ## In a fight (`set_fight`) the charms charge one at a time: the charging seat fills from the
-## bottom (`advance`, on the fight's clock), a marker points at the next, the rest after a lap
-## is a bar that runs out. A charm that goes off pops with a word on what it did; one that
-## passes shakes grey. Open windows and guards are badges on the seat that opened them.
+## bottom and shows the seconds left (`advance`, on the fight's clock), the next one is marked
+## "next", the rest after a lap is a bar that runs out. A charm that goes off pops with a word
+## on what it did, inside the bar; one that passes shakes grey. Open windows and guards are badges on the seat that opened them.
 
 signal opened(charm: CharmData)
 
@@ -92,8 +92,8 @@ func set_fight(rules: CharmRules) -> void:
 	_build(_active_in_fight())
 	_rest = Control.new()
 	_rest.name = "Rest"
-	_rest.position = Vector2(0, SEAT + 2)
-	_rest.size = Vector2(width(), 5)
+	_rest.position = Vector2(0, side + 2)
+	_rest.size = Vector2(size.x, 5)
 	_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rest.visible = false
 	_rest.draw.connect(_draw_rest)
@@ -118,11 +118,13 @@ func advance(tick_share: float) -> void:
 		var charm := RunState.charms[i]
 		var state := &"calm"
 		var fill := 0.0
+		var left_seconds := 0.0
 		if i == charging:
 			state = &"charging"
-			# Not before the first tick of a charge: a hurried one is not known yet.
-			fill = clampf(sequence.progress() + clampf(tick_share, 0.0, 1.0)
-				/ (charm.charge_seconds * BattleSim.TICKS_PER_SECOND), 0.0, 1.0)
+			# A hurried charge needs fewer ticks than the charm says, known from its first tick.
+			var ticks: float = sequence._needed if sequence.progress() > 0.0 else charm.charge_seconds * BattleSim.TICKS_PER_SECOND
+			fill = clampf(sequence.progress() + clampf(tick_share, 0.0, 1.0) / ticks, 0.0, 1.0)
+			left_seconds = (1.0 - fill) * ticks / BattleSim.TICKS_PER_SECOND
 		elif i == next and charging >= 0:
 			state = &"next"
 		var passes := state == &"charging" and not _fight.would_work(i)
@@ -131,6 +133,11 @@ func advance(tick_share: float) -> void:
 		seat.set_meta(&"passes", passes)
 		seat.modulate = Color.WHITE if state == &"charging" else CALM
 		(seat.get_node("Art") as TextureRect).material = _gray_material() if passes else null
+		var time := seat.get_node("Left") as Control
+		time.visible = state == &"charging"
+		if time.visible:
+			(time.get_node("Text") as Label).text = str(maxi(ceili(left_seconds - 0.001), 1))
+		(seat.get_node("Next") as Control).visible = state == &"next"
 		(seat.get_node("Fill") as Control).queue_redraw()
 		(seat.get_node("Over") as Control).queue_redraw()
 		_show_badge(seat, i, windows.filter(func(w: Dictionary) -> bool: return w["index"] == i))
@@ -195,8 +202,10 @@ func flash(index: int) -> void:
 	if seat == null:
 		return
 	seat.pivot_offset = seat.size / 2.0
+	# The same growth in pixels on the bigger seats: they stay clear of the header.
+	var grown := 1.0 + 0.4 * SEAT / side
 	var tween := seat.create_tween()
-	tween.tween_property(seat, "scale", Vector2(1.4, 1.4), 0.08)
+	tween.tween_property(seat, "scale", Vector2(grown, grown), 0.08)
 	tween.parallel().tween_property(seat, "self_modulate", Color(2.0, 1.8, 1.2), 0.08)
 	tween.tween_property(seat, "scale", Vector2.ONE, 0.3)
 	tween.parallel().tween_property(seat, "self_modulate", Color.WHITE, 0.3)
@@ -338,53 +347,75 @@ static func _gray_material() -> ShaderMaterial:
 func _layer(node_name: String, painter: Callable) -> Control:
 	var layer := Control.new()
 	layer.name = node_name
-	layer.size = Vector2(SEAT, SEAT)
+	layer.size = Vector2(side, side)
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.draw.connect(painter.bind(layer))
 	return layer
 
 
-## Ring of the charging seat, mark of the next one, window badge and guard shield.
+## Ring and seconds left of the charging seat, "next" on the next one, window badge and guard shield.
 func _add_fight_marks(seat: Button) -> void:
 	seat.add_child(_layer("Over", _draw_over.bind(seat)))
+	_add_corner_text(seat, "Left", "", 13, UiKit.INK)
+	_add_corner_text(seat, "Next", "next", 11, CHARGE_RIM)
 	var badge := _layer("Badge", _draw_badge)
 	badge.size = Vector2(18, 18)
-	badge.position = Vector2(SEAT - 13, SEAT - 12)
+	badge.position = Vector2(side - 13, side - 12)
 	badge.visible = false
 	seat.add_child(badge)
 	var guard := UiKit.icon("block", 16)
 	guard.name = "Guard"
-	guard.position = Vector2(SEAT - 12, -5)
+	guard.position = Vector2(side - 12, -5)
 	guard.size = Vector2(16, 16)
 	guard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	guard.visible = false
 	seat.add_child(guard)
 
 
+## A small dark plate in the bottom left corner of a seat; the window badge has the right one.
+func _add_corner_text(seat: Button, node_name: String, text: String, size_px: int, color: Color) -> void:
+	var plate := PanelContainer.new()
+	plate.name = node_name
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(UiKit.OUTLINE, 0.92)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 3
+	style.content_margin_right = 3
+	plate.add_theme_stylebox_override("panel", style)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := UiKit.small_label(text, size_px)
+	label.name = "Text"
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	plate.add_child(label)
+	plate.visible = false
+	seat.add_child(plate)
+	plate.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	plate.offset_top = seat.size.y
+	plate.offset_bottom = seat.size.y
+
+
 func _draw_fill(layer: Control, seat: Button, charm: CharmData) -> void:
-	var height := roundf((SEAT - 4) * float(seat.get_meta(&"fill", 0.0)))
+	var height := roundf((side - 4) * float(seat.get_meta(&"fill", 0.0)))
 	if height <= 0.0:
 		return
 	var color := UiKit.rarity_color(charm.rarity).lightened(0.2)
-	layer.draw_rect(Rect2(2, SEAT - 2 - height, SEAT - 4, height), Color(color, 0.6))
-	layer.draw_rect(Rect2(2, SEAT - 2 - height, SEAT - 4, 2), Color.WHITE)
+	layer.draw_rect(Rect2(2, side - 2 - height, side - 4, height), Color(color, 0.6))
+	layer.draw_rect(Rect2(2, side - 2 - height, side - 4, 2), Color.WHITE)
 
 
 ## Over the icon: the fill shows there too, faint, so it reads over a full picture.
 func _draw_over(layer: Control, seat: Button) -> void:
 	var state: StringName = seat.get_meta(&"state", &"calm")
-	if state == &"next":
-		var tip := Vector2(SEAT / 2.0, SEAT + 1)
-		layer.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(6, 7), tip + Vector2(-6, 7)]), CHARGE_RIM)
-		return
 	if state != &"charging":
 		return
 	var share: float = seat.get_meta(&"fill", 0.0)
-	var height := roundf((SEAT - 4) * share)
+	var height := roundf((side - 4) * share)
 	if height > 0.0:
-		layer.draw_rect(Rect2(2, SEAT - 2 - height, SEAT - 4, height), Color(1.0, 0.95, 0.7, 0.22))
-		layer.draw_rect(Rect2(2, SEAT - 2 - height, SEAT - 4, 2), Color.WHITE)
-	layer.draw_rect(Rect2(-1, -1, SEAT + 2, SEAT + 2), CHARGE_RIM, false, 2.0)
+		layer.draw_rect(Rect2(2, side - 2 - height, side - 4, height), Color(1.0, 0.95, 0.7, 0.22))
+		layer.draw_rect(Rect2(2, side - 2 - height, side - 4, 2), Color.WHITE)
+	layer.draw_rect(Rect2(-1, -1, side + 2, side + 2), CHARGE_RIM, false, 2.0)
 
 
 func _show_badge(seat: Button, index: int, open: Array) -> void:
@@ -449,11 +480,14 @@ func _pop(index: int, parts: Array) -> void:
 		row.z_index = 3
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 2)
+		row.draw.connect(func() -> void: # A dark backing: it lies over the seat pictures.
+			row.draw_style_box(UiKit.panel_style(Color(UiKit.OUTLINE, 0.88), UiKit.TRIM_DARK, 1), Rect2(Vector2(-3, 0), row.size + Vector2(6, 0))))
 		add_child(row, true)
 		_floats[index] = row
-		row.position.y = 4.0
+		# Over its own seat and never above the bar: the header is right over it.
+		row.position.y = side / 2.0
 		var tween := row.create_tween()
-		tween.tween_property(row, "position:y", -20.0, FLOAT_SECONDS).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tween.tween_property(row, "position:y", 0.0, FLOAT_SECONDS).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		tween.parallel().tween_property(row, "modulate:a", 0.0, FLOAT_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUART)
 		tween.tween_callback(row.queue_free)
 	for part: Array in parts:
@@ -469,13 +503,15 @@ func _pop(index: int, parts: Array) -> void:
 			label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(label)
 	row.reset_size()
-	row.position.x = roundf(index * (SEAT + GAP) + (SEAT - row.get_combined_minimum_size().x) / 2.0)
+	# Centered on the seat, but the first one stays on screen.
+	row.position.x = maxf(roundf(index * (side + gap) + (side - row.get_combined_minimum_size().x) / 2.0), -8.0)
+	row.queue_redraw()
 
 
 ## Passed without effect: a short grey shake.
 func _shake(index: int) -> void:
 	var seat := get_node("Charm_%d" % index) as Control
-	var home := index * (SEAT + GAP)
+	var home := index * (side + gap)
 	seat.self_modulate = PASSED
 	var art := seat.get_node_or_null("Art") as TextureRect
 	if art != null:

@@ -86,3 +86,7 @@
   28 runs per class on seeds that were not tuned on (from 700000): warrior 46%, mage 46% clear. First fight, median: warrior 43 s, mage 20 s
   (the warrior starts with one hero on the board, the mage with two). Alone (24 runs): warrior 4%, mage 37%, not tuned yet.
   The bot uses its own Detonate from x2.5 or when only a short combo is lost. Rows show the median of the biggest hit per fight.
+- 2026-12-23, after timed charms (60 runs, seeds 800000, `REF=1`): `mult_hp_per_act` 4.4 / 3.3 / 4.9, boss HP 2.8, attack 0.35 / 0.37 / 0.33,
+  `solo_damage_factor` 0.25, Battle Hardened +5% HP, +0% attack (was 15 / 10): clear warrior 50%, mage 41%; normal fights 24-54 s,
+  bosses 46-77 s; seeds 900000: warrior 38%, mage 46%. Without charms (30 runs) 36 / 23%; alone (30 runs) 20 / 56% (mage alone too strong). Seed sets differ by up to 20
+  points per class, so compare on two. `RAW=1` prints one line per fight (seed act kind floor won seconds hit).

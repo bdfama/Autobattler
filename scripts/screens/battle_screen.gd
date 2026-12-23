@@ -1244,6 +1244,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				_charm_bar.on_event(event)
 			"charm":
 				_charm_bar.on_event(event)
+				_mult_view.on_charm(event)
 			"move":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:

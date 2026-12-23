@@ -140,6 +140,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		if u.team == 0 and u.card != null:
 			if u.is_alive(): wounds[u.card] = 1.0 - float(u.hp) / u.max_hp
 			else: fallen.append(u.card)
+	if OS.get_environment("RAW") == "1": # one line per fight: seed act kind floor won seconds biggest hit
+		print("R %d %d %d %d %d %.1f %d" % [run_seed, run.act, enc.kind, run.floor_number(), int(sim.winner == "player"), sim.tick / 10.0, biggest])
 	for k in ["a%d k%d" % [run.act, enc.kind]] + (["first fight"] if run.act == 1 and run.floor_number() == 1 else []):
 		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
 		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)

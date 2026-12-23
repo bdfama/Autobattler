@@ -5029,8 +5029,8 @@ func _test_mult_view() -> void:
 	check(view.value == sim.mult.value() and fits.call("Fire") and not fits.call("Earth")
 			and view.find_child("Gain_Water", true, false).text.begins_with("+")
 			and view.find_child("Gain_Earth", true, false).text.begins_with("-"), "the elements show what fits and what is lost")
-	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Combo +0.2")
-			and view.tooltip_text.contains("Scroll Charm +0.05"), "each gain floats with its cause, the tooltip breaks it down")
+	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 1 and view.tooltip_text.contains("Combo +0.2")
+			and view.tooltip_text.contains("Scroll Charm +0.05"), "a card's gain floats here, a charm's at its seat; the tooltip breaks it down")
 	sim.mult.count_card(CardData.Element.EARTH, 1)
 	for event in _events_of(sim.take_events(), "mult"):
 		view.on_event(event, sim.mult)

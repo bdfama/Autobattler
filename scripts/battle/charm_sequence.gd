@@ -75,6 +75,14 @@ func progress() -> float:
 	return float(_elapsed) / _needed
 
 
+## Seconds until the charging charm goes off; 0 while resting.
+func seconds_left() -> float:
+	if _resting or _seats.is_empty():
+		return 0.0
+	var needed := _needed if _elapsed > 0 else maxi(roundi(_charge_ticks[_seats[_index]] / _hurry), 1)
+	return float(needed - _elapsed) / BattleSim.TICKS_PER_SECOND
+
+
 ## The seat that charges after the charging one (may be the same seat). While resting: the seat
 ## that charges when the rest ends. -1 without charms.
 func next_seat() -> int:

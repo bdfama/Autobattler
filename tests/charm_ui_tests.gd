@@ -62,6 +62,10 @@ func _until_charm(sim: BattleSim, bar: Control) -> Dictionary:
 	return {}
 
 
+func _seat(bar: Control, index: int) -> Control:
+	return bar.get_node("Charm_%d" % index)
+
+
 func _test_fight() -> void:
 	state.charms.assign([
 		_charm(2.0, {"add": 0.4, "window": &"link", "window_seconds": 8.0, "elements": [1, 2] as Array[int],
@@ -91,6 +95,8 @@ func _test_fight() -> void:
 	var texts := bar.find_children("Float*", "HBoxContainer", true, false)
 	t.check(event["index"] == 0 and texts.size() == 1 and texts[0].find_children("*", "Label", true, false)[0].text == "+0.4",
 			"going off floats what it gave")
+	t.check(_seat(bar, 1).get_node("Left").visible and _seat(bar, 1).get_node("Left/Text").text == "3"
+			and _seat(bar, 2).get_node("Next").visible, "seconds left on the charging seat, next on the one after")
 	var badge: Control = first.get_node("Badge")
 	t.check(badge.visible and badge.get_meta(&"left") > 0.0 and first.get_node("Guard").visible, "window badge and guard shield")
 	var second: Control = bar.get_node("Charm_1")
@@ -131,7 +137,13 @@ func _test_mult_after_jump() -> void:
 	sim.mult.multiply(2.0, t.lib.charms.keys()[0])
 	sim.mult.jump(CardData.Element.EARTH)
 	view.refresh(sim.mult)
-	t.check(view.find_child("Fits_Earth", true, false) != null and view.find_child("Fits_Fire", true, false) == null
+	t.check(view.find_child("Element_Earth", true, false).get_meta(&"fits") and not view.find_child("Element_Fire", true, false).get_meta(&"fits")
 			and view.tooltip_text.contains(t.lib.charms.values()[0].display_name + " x2.0"),
 			"after a jump the order follows, and the breakdown names the x charm")
+	view.on_charm({"worked": true, "element": CardData.Element.EARTH})
+	t.check(view.trail.back() == [CardData.Element.EARTH, view.JUMP] and view.find_child("Jump", true, false) != null,
+			"the trail marks a jump")
+	sim.mult.set_guard(&"forgive", 0, &"test")
+	view.refresh(sim.mult)
+	t.check((view.find_child("Gain_Fire", true, false) as Label).text == "+0", "a guard shows that a wrong element is safe")
 	view.free()
