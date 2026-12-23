@@ -102,6 +102,9 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## Switched off: never offered, listed or dealt (ContentLibrary.active_cards), but still loads by id.
 @export var shelved: bool = false
 
+## StatModEffect keys that only matter to a unit that attacks or casts.
+const ATTACK_STATS: Array[String] = ["attack", "magic", "crit", "crit_damage", "speed", "mana", "dealt", "reaction"]
+
 ## A merged spell (merge_of): the two cards it was made of, else empty. Never saved as a file.
 var halves: Array[CardData] = []
 ## Effects that come from the first half.
@@ -311,6 +314,20 @@ func is_totem() -> bool:
 
 func fits_class(class_id: StringName) -> bool:
 	return for_class == &"" or for_class == class_id
+
+
+## Only makes heroes on the board hit harder or cast sooner: nothing for You, no shield or healing.
+func only_buffs_hero_attacks() -> bool:
+	return is_castable() and not effects.is_empty() and effects.all(func(e: Effect) -> bool:
+		return e != null and not e.targets_enemies() and e.target != Effect.Target.SELF and _is_attack_buff(e))
+
+
+static func _is_attack_buff(effect: Effect) -> bool:
+	if effect is ApplyStatusEffect:
+		return (effect as ApplyStatusEffect).status == BattleUnit.Status.STRENGTH
+	if effect is StatModEffect:
+		return (effect as StatModEffect).stats.keys().all(func(key: String) -> bool: return key in ATTACK_STATS)
+	return effect is ManaEffect
 
 
 # ---------------------------------------------------------------- merged spells (only the Mage)

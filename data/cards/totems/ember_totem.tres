@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+[ext_resource type="Resource" path="res://data/units/totems/ember_totem.tres" id="2_unit"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"ember_totem"
+display_name = "Ember Totem"
+kind = 0
+element = 3
+rarity = 2
+cost = 2
+flavor_text = "A coal that never cools."
+unit = ExtResource("2_unit")
+for_class = &"mage"
+min_act = 2

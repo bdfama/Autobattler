@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Texture2D" path="res://art/units/stone_totem/south.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"stone_totem"
+display_name = "Stone Totem"
+art = ExtResource("2_art")
+element = 0
+preferred_zone = 0
+max_hp = 1100
+attack = 0
+totem = true
+totem_rule = &"taunt"
+totem_values = {}
+totem_text = "Enemies attack this totem first."

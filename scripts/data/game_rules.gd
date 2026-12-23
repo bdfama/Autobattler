@@ -261,6 +261,8 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 @export var spell_uses_per_win: int = 1
 ## Chance that a hero offer is a totem instead (classes that place no heroes).
 @export var totem_offer_share: float = 0.4
+## Totem HP and damage grow by this factor per world after the first.
+@export var totem_hp_per_act: float = 1.6
 
 
 func companion_charge(unit_class: UnitData.UnitClass) -> float:

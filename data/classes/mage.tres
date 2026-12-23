@@ -23,6 +23,8 @@
 [ext_resource type="Resource" path="res://data/player_skills/meteor.tres" id="ps_meteor"]
 [ext_resource type="Resource" path="res://data/player_skills/arcane_barrier.tres" id="ps_arcane_barrier"]
 
+[ext_resource type="Resource" path="res://data/cards/totems/stone_totem.tres" id="21_stone"]
+
 [sub_resource type="Resource" id="Resource_sw8na"]
 script = ExtResource("2_7i70b")
 
@@ -42,11 +44,15 @@ effects = Array[ExtResource("1_ntoji")]([SubResource("Resource_sw8na"), SubResou
 script = ExtResource("4_srxku")
 id = &"mage"
 display_name = "Mage"
-description = "Fights with a deck full of spells and only a few mage heroes. Less HP, more energy."
+description = "Fights alone with spells and can merge them. Heroes only lend their skills, and totems take the hits."
 element = 1
 figure = ExtResource("20_figure")
 sort_order = 1
 card_look = &"crystal"
+places_heroes = false
+merges_spells = true
+unlocked_by = &"warrior"
+starting_extras = Array[ExtResource("5_wtygw")]([ExtResource("21_stone")])
 max_hp = 600
 starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("11_dfke3"), ExtResource("11_dfke3"), ExtResource("12_3rej4"), ExtResource("12_3rej4"), ExtResource("13_2lla4"), ExtResource("13_2lla4"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("15_bcgfw"), ExtResource("16_nova"), ExtResource("17_mind")])
 passive = SubResource("Resource_aivfd")

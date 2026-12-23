@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Texture2D" path="res://art/units/echo_totem/south.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"echo_totem"
+display_name = "Echo Totem"
+art = ExtResource("2_art")
+element = 0
+preferred_zone = 0
+max_hp = 600
+attack = 0
+totem = true
+totem_rule = &"echo"
+totem_values = {
+"count": 1,
+"count_up": 1
+}
+totem_text = "Spells cast twice each fight: the first {count}."
