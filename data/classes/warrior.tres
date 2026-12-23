@@ -18,7 +18,7 @@
 [ext_resource type="Resource" path="res://data/cards/spells/healing_potion.tres" id="16_n6ucg"]
 [ext_resource type="Resource" path="res://data/cards/players/spiked_armor.tres" id="17_v338d"]
 [ext_resource type="Resource" path="res://data/cards/players/barrier.tres" id="18_t6m4f"]
-[ext_resource type="Texture2D" path="res://art/units/player_mage/east.png" id="20_figure"]
+[ext_resource type="Texture2D" path="res://art/units/player_warrior/east.png" id="20_figure"]
 
 [sub_resource type="Resource" id="Resource_0ciy3"]
 script = ExtResource("2_a5s2i")
