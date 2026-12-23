@@ -1,9 +1,9 @@
 extends Control
 ## Main menu: a hand of cards (MenuHand) held in front of our own floating islands
 ## (MenuScene), under a watercolor sky (MenuWash) that takes the mood of the selected card.
-## Stats and sound sit quietly in the bottom corners.
+## "Sound" sits quietly in the bottom right corner.
 
-const DevChatScript := preload("res://scripts/dev/dev_chat.gd")
+const BOSS_DIR := "res://art/units/%s"
 const CARD_ART := "res://art/menu/card_%s.png"
 
 var _wash := MenuWash.new()
@@ -20,12 +20,34 @@ func _ready() -> void:
 	_wash.name = "Wash"
 	add_child(_wash)
 	_scene.name = "Scene"
+	_scene.set_player(_last_player())
+	_show_boss()
 	add_child(_scene)
 	_hand.name = "Hand"
 	_hand.selection_changed.connect(_on_selection)
 	add_child(_hand)
 	_build_menu()
-	_build_corners()
+	_build_sound()
+
+
+## The final boss of the saved or next run (`SaveManager.menu_boss`), else the Void Lich.
+func _show_boss() -> void:
+	if SaveManager.has_method(&"menu_boss"):
+		var boss: UnitData = SaveManager.call(&"menu_boss")
+		var dir := BOSS_DIR % boss.id if boss != null else ""
+		if boss != null and ResourceLoader.exists(dir.path_join("south-west.png")):
+			_scene.set_boss(dir, 2, UiKit.ELEMENT_COLORS[boss.element])
+			return
+	_scene.set_boss(BOSS_DIR % "void_lich", 4, UiKit.ELEMENT_COLORS[CardData.Element.SHADOW])
+
+
+## The class of the last run, else the first one.
+func _last_player() -> PlayerClassData:
+	var classes := CardDB.all_classes()
+	for player_class: PlayerClassData in classes:
+		if String(player_class.id) == SaveManager.last_played:
+			return player_class
+	return classes[0]
 
 
 ## With a saved run "Continue" comes first and is selected, else "New game".
@@ -69,21 +91,8 @@ func _on_continue() -> void:
 	_build_menu()
 
 
-## Stats (and the F1 hint) bottom left, "Sound" with its MusicControl bottom right.
-func _build_corners() -> void:
-	var corner := VBoxContainer.new()
-	corner.name = "Stats"
-	corner.add_theme_constant_override("separation", 0)
-	_pin(corner, Vector2(0, 1), Vector2(16, -12))
-	for line: Array in [["Gems", SaveManager.gems], ["Runs", SaveManager.runs_played],
-			["Wins", SaveManager.runs_won], ["Best floor", SaveManager.best_floor]]:
-		corner.add_child(_quiet_label("%s %d" % line))
-	if DevChatScript.is_enabled():
-		var hint := _quiet_label("F1 Claude")
-		hint.tooltip_text = "F1: talk to Claude (dev builds only)"
-		hint.mouse_filter = Control.MOUSE_FILTER_PASS
-		corner.add_child(hint)
-
+## "Sound" with its MusicControl, bottom right.
+func _build_sound() -> void:
 	_sound = Button.new()
 	_sound.name = "Sound"
 	_sound.text = "Sound"
@@ -124,19 +133,6 @@ func _pin(control: Control, anchor: Vector2, offset: Vector2) -> void:
 	control.grow_horizontal = Control.GROW_DIRECTION_BEGIN if anchor.x > 0.0 else Control.GROW_DIRECTION_END
 	control.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(control)
-
-
-func _quiet_label(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_override("font", UiKit.text_font())
-	label.add_theme_font_size_override("font_size", 15)
-	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
-	label.add_theme_color_override("font_shadow_color", Color(0.05, 0.02, 0.1, 0.35))
-	label.add_theme_constant_override("shadow_offset_x", 1)
-	label.add_theme_constant_override("shadow_offset_y", 2)
-	label.add_theme_constant_override("shadow_outline_size", 6)
-	return label
 
 
 ## A press beside the open sound panel, or Esc, closes it.

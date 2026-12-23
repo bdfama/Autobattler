@@ -4923,6 +4923,8 @@ func _test_sound_setting() -> void:
 
 
 func _test_menu_buttons() -> void:
+	check(ProjectSettings.get_setting("application/config/name") == "Fusebound"
+			and OS.get_user_data_dir().ends_with("Godot/app_userdata/Autobattler"), "the new name keeps the old save folder")
 	root.size = Vector2i(1280, 720)
 	var saves: GDScript = load("res://scripts/autoload/run_save.gd")
 	var path: String = saves.file_path
@@ -4961,6 +4963,16 @@ func _test_menu_buttons() -> void:
 	menu.free()
 	saves.clear()
 	saves.file_path = path
+	var save := root.get_node("SaveManager")
+	var was_played: String = save.last_played
+	for pair: Array in [["warrior", "player_warrior"], ["mage", "player_mage"], ["", "player_warrior"]]:
+		save.last_played = pair[0]
+		menu = open.call()
+		var scene: Control = menu.find_child("Scene", true, false)
+		check(scene.art_of(&"Player").get_file() == pair[1] and scene.art_of(&"Boss") != "",
+			"the last played class (%s) faces the final boss" % pair[0])
+		menu.free()
+	save.last_played = was_played
 	var result: Control = load("res://scenes/screens/result.tscn").instantiate()
 	root.add_child(result)
 	check(result.find_child("NewRun", true, false).theme_type_variation == &"PrimaryButton"
@@ -4998,9 +5010,11 @@ func _check_menu(menu: Control, names: Array) -> void:
 	deck.mouse_entered.emit()
 	check(hand.selected_button() == deck and deck.z_index > 0
 			and wash.get("_goal")[0] == Color(washes.MOODS[CardData.Element.WATER][0]), "hovering selects and changes the mood")
-	check(scene.animation_of(&"Eclipse") == &"cast", "Eclipse casts for Build deck")
+	check(scene.animation_of(&"Player") == &"cast", "the Player casts for Build deck")
 	menu.find_child("NewGame", true, false).mouse_entered.emit()
-	check(scene.animation_of(&"Drakebone") == &"attack", "Drakebone attacks for New game")
+	check(scene.animation_of(&"Player") == &"attack" and scene.animation_of(&"Boss") == &"cast",
+		"the Player and the boss threaten each other for New game")
+	check(menu.find_child("Stats", true, false) == null, "no stats in the corner")
 	for card: Button in cards:
 		# Points near the top, the middle and the left of the resting card.
 		for point: Vector2 in [Vector2(96, 20), Vector2(96, 180), Vector2(40, 150)]:
@@ -5061,9 +5075,8 @@ func _check_menu(menu: Control, names: Array) -> void:
 		root.add_child(frame)
 		menu.reparent(frame, false)
 		await process_frame
-		var stats := (menu.find_child("Stats", true, false) as Control).get_global_rect()
-		var texts: Array[Rect2] = [stats, sound.get_global_rect()]
-		var clear := not stats.intersects(sound.get_global_rect())
+		var texts: Array[Rect2] = [sound.get_global_rect()]
+		var clear := true
 		for text: Rect2 in texts:
 			clear = clear and Rect2(Vector2.ZERO, window).encloses(text)
 		for card: Button in cards:
@@ -5077,7 +5090,7 @@ func _check_menu(menu: Control, names: Array) -> void:
 					var box := PackedVector2Array([text.position, Vector2(text.end.x, text.position.y), text.end,
 						Vector2(text.position.x, text.end.y)])
 					clear = clear and Geometry2D.intersect_polygons(box, other.get_global_transform() * shape).is_empty()
-		check(clear, "cards and corner texts stay apart and on the screen at %s" % window)
+		check(clear, "cards and Sound stay apart and on the screen at %s" % window)
 		menu.reparent(root, false)
 		frame.free()
 	cards[0].grab_focus()
