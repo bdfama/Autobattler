@@ -2,12 +2,15 @@ class_name RelicBar
 extends Control
 ## The relics (and well blessings) in the run header as plain icons, named "Relic_<id>" so a
 ## fight can flash them. Takes the width the header has left: icons shrink to fit, and what
-## still doesn't fit is behind "+N" ("MoreRelics"). Click opens RelicList. Follows RunState.changed.
+## still doesn't fit is behind "+N" ("MoreRelics"). Click opens RelicList
+## (or calls `on_open`, the map shows its Relics tab). Follows RunState.changed.
 
 const SIDES: Array[int] = [34, 30, 26]
 const GAP := 3
 const MORE_WIDTH := 54
 
+## Replaces the RelicList popup.
+var on_open: Callable
 var _host: Control
 var _shown: Array = []
 
@@ -98,4 +101,7 @@ func _icon(relic: RelicData, side: int, fights: int) -> Button:
 
 
 func _open() -> void:
-	RelicList.open(_host)
+	if on_open.is_valid():
+		on_open.call()
+	else:
+		RelicList.open(_host)

@@ -197,6 +197,12 @@ func is_eternal() -> bool:
 	return act > rules.bosses_per_act.size()
 
 
+## On the node of the very last boss before Eternal.
+func is_final_boss() -> bool:
+	return act == rules.bosses_per_act.size() and current_node >= 0 and current_node < map.size() \
+		and map[current_node].type == MapNode.Type.BOSS and map[current_node].floor_index == act_floors() - 1
+
+
 ## Eternal floors cleared: the leaderboard score.
 func eternal_score() -> int:
 	if not is_eternal():

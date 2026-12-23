@@ -2,7 +2,7 @@ class_name BattleBot
 extends RefCounted
 ## Plays cards like a sensible player, for headless runs. No rng.
 
-## A skill card that does not raise the Mult is played when this much fight time is left.
+## A skill card that neither raises nor lowers the Mult is played when this much fight time is left.
 const LAST_SECONDS := 1.5
 const EPSILON := 0.0001
 
@@ -22,7 +22,7 @@ static func play_skills(sim: BattleSim) -> void:
 static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = -1) -> CardInstance:
 	var budget := sim.rules.max_energy if energy < 0 else energy
 	var best: CardInstance = null
-	var best_gain := -1.0
+	var best_gain := -INF
 	for card in cards:
 		if not card.data.is_castable() or card.get_cost() > budget:
 			continue
@@ -45,13 +45,15 @@ static func _raising(sim: BattleSim) -> BattleUnit:
 	return best
 
 
-## Of the cards about to run out, the one after which most of the others fit.
+## Of the cards about to run out, the one after which most of the others fit. A card that would
+## break the combo is left to its hero, who casts it without touching the Mult.
 static func _expiring(sim: BattleSim) -> BattleUnit:
 	var waiting := sim.ready_skills()
 	var best: BattleUnit = null
 	var best_score := -1
 	for card in waiting:
-		if not card["playable"] or card["time_left"] * sim.rules.skill_card_seconds > LAST_SECONDS + EPSILON:
+		if not card["playable"] or card["time_left"] * sim.rules.skill_card_seconds > LAST_SECONDS + EPSILON \
+				or sim.mult_gain_skill(card["unit"]) < -EPSILON:
 			continue
 		var after := TeamMult.new(sim.rules, func(_type: String, _data: Dictionary) -> void: pass)
 		after.last_element = sim.mult.last_element

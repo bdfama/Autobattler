@@ -58,11 +58,21 @@ func fight(stat: Dictionary) -> String:
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
 	sim.use_charms(run.charms, run.charm_context())
 	sim.hold_skills = true
-	var smart: bool = OS.get_environment("ORDER") != "0" # 0 = cards in hand order, skill cards run out
+	# ORDER = share of the choices made for the best card order: 1 (default) perfect, 0 = cards in hand order, skill cards run out.
+	var order: float = float(OS.get_environment("ORDER")) if OS.has_environment("ORDER") else 1.0
+	var dice := RandomNumberGenerator.new()
+	dice.seed = run.floor_number() * 1000 + run.act
+	var ignored := {} # Skill cards this player misjudges: played at once, whatever the order.
 	run.lock_gear()
 	var hand: Array = run.draw_hand()
 	var ev: Array = sim.start()
 	var played := 0
+	# PARTS=1 prints per fight: act, peak and average of the combo, Mult added by charms, their factor, hand cards, combo cards, breaks, seconds.
+	var peak := 0.0
+	var average := 0.0
+	var ticks := 0.0
+	var combos := 0
+	var broken := 0
 	var love: CardInstance = run.bond_card() if talk_chance > 0 else null
 	while not sim.finished:
 		for e in ev:
@@ -73,13 +83,41 @@ func fight(stat: Dictionary) -> String:
 			keep = love.get_cost()
 			if keep <= energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
 				energy -= keep; keep = 0; sim.play_spell(love); casts += 1
-		var next: CardInstance = BattleBot.pick_card(sim, typed_hand(hand), energy - keep) if smart and (sim.tick > 20 or solo) else null
-		for c in ([next] if next != null else ([] if smart else hand.duplicate())):
+		var next: CardInstance = null
+		var smart := true
+		if sim.tick > 20 or solo:
+			next = BattleBot.pick_card(sim, typed_hand(hand), energy - keep)
+			if next != null: smart = order >= 1.0 or dice.randf() < order
+			# A good player keeps a card that breaks the combo, unless there is little to lose and the energy would go to waste.
+			if smart and next != null:
+				var gain: float = sim.mult_gain(next)
+				if gain < -0.0001 and (gain < -0.35 or energy < run.rules.max_energy - 1): next = null
+		for c in ([next] if smart and next != null else ([] if smart else hand.duplicate())):
 			if c.data.is_castable() and c.get_cost() <= energy - keep and (sim.tick > 20 or solo) and not sim.finished:
 				energy -= c.get_cost(); hand.erase(c); sim.play_spell(c); run.use_spell(c); played += 1; break
-		if smart and not sim.finished: BattleBot.play_skills(sim)
+		if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
+		elif order > 0.0 and not sim.finished:
+			for card in sim.ready_skills():
+				if not ignored.has(card["unit"]): ignored[card["unit"]] = dice.randf() >= order
+			for unit in ignored.keys():
+				if not sim.ready_skills().any(func(card): return card["unit"] == unit): ignored.erase(unit)
+			for card in sim.ready_skills():
+				if ignored.get(card["unit"], false) and card["playable"] and not sim.finished: sim.play_skill(card["unit"])
+			if not sim.finished and not ignored.values().has(true): BattleBot.play_skills(sim)
 		ev = sim.step()
+		ticks += 1.0; average += sim.mult.rows()[0]["amount"]; peak = maxf(peak, sim.mult.rows()[0]["amount"])
+		for e in ev:
+			if e["type"] == "mult":
+				if e["id"] == TeamMult.BREAK: broken += 1
+				elif e["id"] == &"cards": combos += 1
 	mults.append([run.act, sim.mult.best])
+	if OS.get_environment("PARTS") == "1":
+		var added := 0.0
+		var factor := 1.0
+		for row in sim.mult.rows().slice(1):
+			if row["op"] == CharmData.Op.ADD: added += row["amount"] * row["count"]
+			elif row["op"] == CharmData.Op.TIMES and row["count"] > 0: factor *= row["amount"]
+		print("PARTS %d %.2f %.2f %.2f %.2f %d %d %d %.1f" % [run.act, peak, average / maxf(ticks, 1.0), added, factor, played, combos, broken, sim.tick / 10.0])
 	var fallen: Array[CardInstance] = []
 	var wounds := {}
 	for u in sim.units:
@@ -106,7 +144,7 @@ func charm_score(c: CharmData) -> float:
 		var gain: float = run.start_mult()["value"] - before
 		run.charms.assign(kept)
 		return gain
-	return 0.1 * (1 + run._rarity_rank(c.rarity))
+	return (0.1 if c.op != CharmData.Op.KEEP else 0.05) * (1 + run._rarity_rank(c.rarity))
 # The best charm of `offer`: fills a free seat, else replaces the lowest rarity if it is rarer.
 # Returns {"index", "replace"}, or {} to skip.
 func pick_charm(offer: Array[CharmData]) -> Dictionary:
@@ -128,6 +166,7 @@ func order_charms():
 	var times: Array = run.charms.filter(func(c): return c.op == CharmData.Op.TIMES)
 	var last: Array = [adds.pop_back()] if times.is_empty() and not adds.is_empty() else []
 	var order: Array = adds + mirrors + last + times
+	order += run.charms.filter(func(c): return c.op == CharmData.Op.KEEP)
 	for i in order.size(): run.move_charm(run.charms.find(order[i]), i)
 func take_charm():
 	if run.charm_offer.is_empty(): return

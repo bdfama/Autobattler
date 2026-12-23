@@ -100,7 +100,9 @@ func _polygon(points: Array, color: Color) -> void:
 
 
 func _add_header() -> void:
-	UiKit.run_header(self, 186)
+	for child in UiKit.run_header(self, 186).get_children():
+		if child is RelicBar:
+			(child as RelicBar).on_open = _open_team.bind(TeamScreen.Tab.RELICS)
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
 	tools.add_child(MusicButton.new())
@@ -121,8 +123,8 @@ func _add_charms() -> void:
 func _add_buttons() -> void:
 	var buttons: Array = [
 		["team", "Team and skills", _open_team],
-		["deck", "View deck", func() -> void: add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck"))],
-		["elements", "Elements", func() -> void: ElementsHelp.open(self)],
+		["deck", "View deck", _open_team.bind(TeamScreen.Tab.DECK)],
+		["elements", "Elements", _open_team.bind(TeamScreen.Tab.ELEMENTS)],
 	]
 	for i in buttons.size():
 		var b := _icon_button(buttons[i][0], buttons[i][1], buttons[i][2], Vector2(48, 48), 1.0)
@@ -340,8 +342,8 @@ func _hero_frame(hero: CardInstance, side: float) -> Button:
 	return b
 
 
-func _open_team() -> void:
-	add_child(TeamScreen.new())
+func _open_team(tab: TeamScreen.Tab = TeamScreen.Tab.HEROES) -> void:
+	TeamScreen.open(self, tab)
 
 
 func _icon_button(icon: String, tip: String, on_pressed: Callable, side: Vector2, scale_by: float) -> Button:

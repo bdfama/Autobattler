@@ -435,7 +435,7 @@ func _sprout(core: FusionRules, sim: BattleSim, spore: Dictionary) -> void:
 		return u.summoned and u.is_alive() and u.flags["cast"]["unit"] == owner)
 	if alive.size() >= int(data.value("count")):
 		return
-	var mushroom := core.summon(sim, "Mushroom", owner.element, Vector2(spore["cell"]),
+	var mushroom := core.summon(sim, "Spirit", owner.element, Vector2(spore["cell"]),
 		_amount(made, "hp_power"), _amount(made, "bite_power"))
 	if mushroom == null:
 		return

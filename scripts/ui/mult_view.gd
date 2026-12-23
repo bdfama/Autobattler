@@ -1,21 +1,21 @@
 class_name MultView
 extends Control
 ## The Mult of a fight as a big "x1.4" near the top of the field, with the order under it (the
-## element played last, an arrow, the elements that fit now) and the streak as pips. It pops
+## element played last, an arrow, the elements that fit now) and the length of the combo. It pops
 ## when it rises, with a floating "+0.2" and its cause. Hover: what built it.
 
 const SIZE := Vector2(180, 108)
-const RULE := "Same element, its opposite, or Shadow/Light adds +0.1, +0.2, up to +0.5. Your damage is multiplied."
+const RULE := "Same element +%s, Shadow/Light +%s, opposite element +%s.\nA wrong element breaks the combo: all Mult won in this fight is gone."
 const FONT_MIN := 44
 const FONT_MAX := 70
 ## Value at which the number has its full size.
 const FULL_SIZE_AT := 5.0
-const PIPS := 5
 ## [value, color]; in between the colors blend.
 const HEAT := [[1.0, Color("f5eedd")], [1.6, Color("ffd23f")], [2.6, Color("ff9a3c")], [4.0, Color("ff5340")]]
 const ELEMENTS: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, CardData.Element.NATURE,
 	CardData.Element.SHADOW, CardData.Element.LIGHT]
 const FLOAT_SECONDS := 1.1
+const BREAK_COLOR := Color("ff5340")
 
 var value: float = 1.0
 
@@ -57,7 +57,7 @@ func _init() -> void:
 	_plate.visible = false
 	add_child(_plate)
 	set_value(1.0)
-	tooltip_text = RULE
+	tooltip_text = rule_text()
 
 
 func set_value(p_value: float) -> void:
@@ -71,20 +71,27 @@ func set_value(p_value: float) -> void:
 func on_event(event: Dictionary, mult: TeamMult) -> void:
 	set_value(event["value"])
 	refresh(mult)
-	if event["id"] == &"start" or float(event["gain"]) <= 0.0:
+	if event["id"] == &"start":
+		return
+	if event["id"] == TeamMult.BREAK:
+		_show_break(event["gain"])
+		return
+	if float(event["gain"]) <= 0.0:
+		_float_text("Combo saved", UiKit.INK, event["id"])
 		return
 	if _tween != null:
 		_tween.kill()
+	_number.position = Vector2.ZERO
 	_number.scale = Vector2.ONE * 1.45
 	_tween = create_tween()
 	_tween.tween_property(_number, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_float_gain(event, mult)
-	Sfx.play_chain(1 + mult.streak)
+	_float_text(gain_text(event["gain"]), Color("ffe38a"), event["id"], mult.last_element)
+	Sfx.play_chain(1 + mini(mult.streak, 5))
 
 
 ## Shows the order as it stands now, and the breakdown in the tooltip.
 func refresh(mult: TeamMult) -> void:
-	tooltip_text = "%s\n%s" % [breakdown(mult.value(), mult.rows()), RULE]
+	tooltip_text = "%s\n%s" % [breakdown(mult.value(), mult.rows()), rule_text()]
 	_streak = mult.streak
 	_show_streak = true
 	queue_redraw()
@@ -111,6 +118,10 @@ func refresh(mult: TeamMult) -> void:
 	_plate.position = Vector2(roundf((SIZE.x - _plate.get_combined_minimum_size().x) / 2.0), 66)
 
 
+static func rule_text() -> String:
+	return RULE % [number_of(CardDB.rules.mult_same), number_of(CardDB.rules.mult_dusk), number_of(CardDB.rules.mult_opposite)]
+
+
 static func fitting(mult: TeamMult) -> Array:
 	return ELEMENTS.filter(func(element: int) -> bool: return mult.fits(element))
 
@@ -126,8 +137,7 @@ static func text_of(amount: float) -> String:
 
 
 static func gain_text(amount: float) -> String:
-	var text := number_of(amount)
-	return "+" + text
+	return ("+" if amount >= 0.0 else "-") + number_of(absf(amount))
 
 
 static func heat_color(amount: float) -> Color:
@@ -142,13 +152,13 @@ static func font_size_for(amount: float) -> int:
 	return roundi(remap(clampf(amount, 1.0, FULL_SIZE_AT), 1.0, FULL_SIZE_AT, FONT_MIN, FONT_MAX))
 
 
-## The rows of TeamMult as lines: "Card order +0.4", "Alloy Charm x1.5".
+## The rows of TeamMult as lines: "Combo +0.4", "Alloy Charm x1.5".
 static func breakdown(total: float, rows: Array) -> String:
 	var lines: PackedStringArray = ["Mult %s" % text_of(total)]
 	for row: Dictionary in rows:
 		var id: StringName = row["id"]
 		var charm: CharmData = CardDB.library.charms.get(id)
-		var title: String = "Card order" if id == &"cards" else (charm.display_name if charm != null else String(id).capitalize())
+		var title: String = "Combo" if id == &"cards" else (charm.display_name if charm != null else String(id).capitalize())
 		var count: int = row["count"]
 		var amount: float = row["amount"]
 		match row["op"]:
@@ -159,6 +169,11 @@ static func breakdown(total: float, rows: Array) -> String:
 					lines.append("%s: nothing yet" % title)
 			CharmData.Op.TIMES:
 				lines.append("%s %s" % [title, text_of(amount) if count > 0 else "(not active)"])
+			CharmData.Op.KEEP:
+				if charm != null and charm.rule == &"forgive":
+					lines.append("%s: %d wrong left" % [title, count])
+				elif charm != null:
+					lines.append("%s: %s" % [title, charm.build_description()])
 	return "\n".join(lines)
 
 
@@ -174,10 +189,11 @@ static func element_icon(element: int, side: int) -> TextureRect:
 	return rect
 
 
-## The chip "+0.3" on a card that would raise the Mult; gone when `gain` is 0.
+## The chip on a card that changes the Mult: gold "+0.3", or red "-1.2" when it breaks the
+## combo; gone when `gain` is 0.
 static func set_chip(parent: Control, gain: float, at: Vector2) -> void:
 	var chip := parent.get_node_or_null("MultChip") as PanelContainer
-	if gain < 0.0001:
+	if absf(gain) < 0.0001:
 		if chip != null:
 			parent.remove_child(chip)
 			chip.queue_free()
@@ -186,7 +202,6 @@ static func set_chip(parent: Control, gain: float, at: Vector2) -> void:
 		chip = PanelContainer.new()
 		chip.name = "MultChip"
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("ffd23f")
 		style.border_color = UiKit.OUTLINE
 		style.set_border_width_all(2)
 		style.set_corner_radius_all(8)
@@ -201,6 +216,7 @@ static func set_chip(parent: Control, gain: float, at: Vector2) -> void:
 		chip.add_child(label)
 		parent.add_child(chip)
 	chip.position = at
+	(chip.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color("ffd23f") if gain > 0.0 else BREAK_COLOR
 	(chip.get_node("Gain") as Label).text = gain_text(gain)
 
 
@@ -224,13 +240,29 @@ static func set_element(parent: Control, element: int, at: Vector2) -> void:
 	parent.add_child(badge)
 
 
-## "+0.2" with the element of the card or the charm that did it, rising beside the number.
-func _float_gain(event: Dictionary, mult: TeamMult) -> void:
+## The combo broke: the number shakes in red and what was lost floats away.
+func _show_break(gain: float) -> void:
+	if _tween != null:
+		_tween.kill()
+	_number.scale = Vector2.ONE
+	_number.add_theme_color_override("font_color", BREAK_COLOR)
+	var home := Vector2.ZERO
+	_tween = create_tween()
+	for x: float in [9.0, -9.0, 6.0, -6.0]:
+		_tween.tween_property(_number, "position", home + Vector2(x, 0), 0.05)
+	_tween.tween_property(_number, "position", home, 0.05)
+	_tween.tween_interval(0.35)
+	_tween.tween_callback(func() -> void: _number.add_theme_color_override("font_color", heat_color(value)))
+	_float_text("Broken %s" % gain_text(gain), BREAK_COLOR)
+
+
+## A text with the charm or the element of the card that did it, rising beside the number.
+func _float_text(text: String, color: Color, id: StringName = &"", element: int = CardData.Element.NEUTRAL) -> void:
 	var row := HBoxContainer.new()
 	row.name = "Gain"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 3)
-	var charm: CharmData = CardDB.library.charms.get(event["id"])
+	var charm: CharmData = CardDB.library.charms.get(id)
 	if charm != null:
 		var icon := TextureRect.new()
 		icon.texture = charm.art
@@ -239,9 +271,9 @@ func _float_gain(event: Dictionary, mult: TeamMult) -> void:
 		icon.custom_minimum_size = Vector2(24, 24)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
-	elif mult.last_element != CardData.Element.NEUTRAL:
-		row.add_child(element_icon(mult.last_element, 22))
-	var label := UiKit.heading(gain_text(event["gain"]), 22, Color("ffe38a"))
+	elif element != CardData.Element.NEUTRAL:
+		row.add_child(element_icon(element, 22))
+	var label := UiKit.heading(text, 22, color)
 	label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
 	label.add_theme_constant_override("outline_size", 6)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -265,9 +297,9 @@ func _float_gain(event: Dictionary, mult: TeamMult) -> void:
 
 
 func _draw() -> void:
-	if not _show_streak:
+	if not _show_streak or _streak < 2:
 		return
-	for i in PIPS:
-		var at := Vector2(SIZE.x / 2.0 + (i - (PIPS - 1) / 2.0) * 13.0, 102)
-		draw_circle(at, 5.0, UiKit.OUTLINE)
-		draw_circle(at, 3.5, Color("ffd23f") if i < _streak else Color("3d5257"))
+	var font := UiKit.title_font()
+	var at := Vector2(0, 118)
+	draw_string_outline(font, at, "Combo %d" % _streak, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 20, 6, UiKit.OUTLINE)
+	draw_string(font, at, "Combo %d" % _streak, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 20, Color("ffd23f"))

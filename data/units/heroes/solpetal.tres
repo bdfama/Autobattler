@@ -2,17 +2,17 @@
 
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
 [ext_resource type="Resource" path="res://data/hero_classes/cleric.tres" id="2_class"]
-[ext_resource type="Texture2D" path="res://art/units/cleric/south-east.png" id="3_art"]
+[ext_resource type="Texture2D" path="res://art/units/solpetal/south.png" id="3_art"]
 
 [resource]
 script = ExtResource("1_unit")
 id = &"solpetal"
-display_name = "Solpetal"
+display_name = "Sunlion"
 element = 5
 art = ExtResource("3_art")
 hero_class = ExtResource("2_class")
 hero_type = 1
-theme = "radiant floral healer"
+theme = "sun disk healer"
 skill_names = PackedStringArray("Judgment Ray", "Celestial Surge", "Thunder Crown", "Solar Verdict", "Lumen Bolt", "Flash Step", "Lightburst", "Sunbeam", "Halo Pulse", "Lightning Arc", "Radiant Storm", "Prism Nova", "Judgment Ray", "Celestial Surge", "Thunder Crown", "Solar Verdict")
 skill_statuses = Array[int]([-1, 7, -1, 10, -1, -1, -1, 7, -1, 10, 7, -1, -1, 0, 10, 7])
 skill_buffs = Array[int]([0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0])
