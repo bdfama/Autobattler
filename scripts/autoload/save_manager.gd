@@ -233,16 +233,17 @@ func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck: Array[CardData] = []
 	for id in saved_decks.get(String(player_class.id), PackedStringArray()):
 		var card := CardDB.get_card(StringName(REPLACED_CARDS.get(String(id), id)))
-		if card != null and not card.shelved and is_card_unlocked(card) and card.fits_class(player_class.id):
+		if card != null and not card.shelved and card.fits_class(player_class.id) \
+				and (is_card_unlocked(card) or player_class.starting_deck.has(card)):
 			deck.append(card)
-	if CardDB.library.validate_deck(deck) != "":
+	if CardDB.library.validate_deck(deck, player_class) != "":
 		deck = starting_deck(player_class)
 	return deck
 
 
 func starting_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck: Array[CardData] = []
-	deck.assign(player_class.starting_deck if not player_class.starting_deck.is_empty() else CardDB.rules.default_deck)
+	deck.assign(player_class.starting_deck)
 	return deck
 
 

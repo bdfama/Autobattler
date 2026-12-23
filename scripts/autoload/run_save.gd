@@ -100,6 +100,7 @@ static func resume() -> String:
 	if not data.is_empty() and _load(data):
 		RunState.rules = CardDB.rules
 		RunState.owns_save = true
+		_lower_player_hp()
 		RunState.ensure_final_boss() # Old saves have none.
 		RunState.ensure_player_skills()
 		RunState.settle_class()
@@ -139,6 +140,13 @@ static func _read() -> Dictionary:
 	if version == 1.0:
 		_raise_hp(data["state"])
 	return data
+
+
+## Saves from before the Player had about 100 HP count in fight points.
+static func _lower_player_hp() -> void:
+	if RunState.max_hp > 200:
+		RunState.hp = PlayerHp.to_hp(RunState.hp)
+		RunState.max_hp = PlayerHp.to_hp(RunState.max_hp)
 
 
 ## The only HP a run keeps is yours; heroes keep theirs as a share.

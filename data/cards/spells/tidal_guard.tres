@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_eff"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_card"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/barrier.png" id="art"]
+
+[sub_resource type="Resource" id="Effect_0"]
+script = ExtResource("block_effect")
+amount = 120
+per_level = 50
+target = 4
+
+[sub_resource type="Resource" id="Effect_1"]
+script = ExtResource("block_effect")
+amount = 105
+per_level = 35
+target = 11
+
+[resource]
+script = ExtResource("2_card")
+id = &"tidal_guard"
+display_name = "Tidal Guard"
+element = 1
+art = ExtResource("art")
+effects = Array[ExtResource("1_eff")]([SubResource("Effect_0"), SubResource("Effect_1")])
+max_uses = 0
+for_class = &"warrior"
+kind = 3
+spell_group = 3
+flavor_text = "The wave stands between us and them."

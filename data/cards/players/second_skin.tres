@@ -11,6 +11,7 @@ script = ExtResource("2_8m7i4")
 amount = 120
 per_level = 40
 target = 3
+player_text = true
 
 [sub_resource type="Resource" id="Resource_lf0sv"]
 script = ExtResource("3_oo18c")

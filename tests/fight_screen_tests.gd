@@ -25,6 +25,7 @@ func run() -> void:
 	await _test_outcomes_and_strips()
 	await _test_range_states()
 	await _test_player_skills_and_jump()
+	await _test_player_hp()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -273,4 +274,28 @@ func _test_player_skills_and_jump() -> void:
 	t.check(token.position.is_equal_approx(_screen._board.token_position(token, to)), "and lands on the cell")
 	var events: Array[Dictionary] = [{"type": "cast_walk", "unit": hero.id, "cell": to, "aim": Vector2.ZERO}]
 	_screen._apply_events(events)
+	_close()
+
+
+## The Player has HP, the fight counts points; the screen shows HP.
+func _test_player_hp() -> void:
+	_screen = await t._battle_screen(0, {})
+	var run: Node = t.root.get_node("RunState")
+	_screen._start_fight()
+	_screen.set_process(false)
+	var you: BattleUnit = _screen.sim.commander
+	t.check(you.max_hp >= PlayerHp.to_points(run.max_hp) and you.hp >= PlayerHp.to_points(run.hp), "the fight counts your HP in points")
+	you.max_hp = 700
+	you.hp = 693
+	you.block = 3
+	_screen._refresh_from_commander()
+	var text: String = _screen._you_bar._label.text
+	t.check(text.begins_with("You  99/100  Block 1"), "the You bar shows HP: %s" % text)
+	_screen._on_hp_change("player", you.hp, -3, Color.WHITE)
+	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])
+	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
+	var row: Dictionary = panel.in_hp({"unit": you, "taken": 70, "blocked": 7, "shield": 70})
+	t.check(row["taken"] == 10 and row["blocked"] == 1 and row["shield"] == 70, "damage taken by You is in HP")
+	t.check(load("res://scripts/ui/hero_panel.gd").hp_text(you) == "99/100", "your stats show HP")
 	_close()

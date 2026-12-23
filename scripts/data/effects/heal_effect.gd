@@ -34,7 +34,7 @@ func describe(level: int) -> String:
 
 
 func describe_in(level: int, circle: bool) -> String:
-	var text := "Heal %d%s" % [get_amount(level), circle_suffix() if circle else target_suffix()]
+	var text := "Heal %d%s" % [shown(get_amount(level)), circle_suffix() if circle else target_suffix()]
 	var extras: PackedStringArray = []
 	if missing_percent > 0:
 		extras.append("+%d%% of missing HP" % missing_percent)

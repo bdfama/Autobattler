@@ -24,5 +24,7 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 func describe(level: int) -> String:
 	var extra := " (+%s per armor)" % number(per_armor) if per_armor > 0.0 else ""
 	if target == Target.SELF:
-		return "Gain %d block%s" % [get_amount(level), extra]
+		return "Gain %d block%s" % [shown(get_amount(level)), extra]
+	if target == Target.YOU:
+		return "You gain %d block%s" % [shown(get_amount(level)), extra]
 	return "Give %d block%s%s" % [get_amount(level), target_suffix(), extra]

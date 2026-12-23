@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_eff"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_card"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/adrenaline_surge.png" id="art"]
+
+[sub_resource type="Resource" id="Effect_0"]
+script = ExtResource("stat_mod_effect")
+stats = {"speed": 40.0}
+seconds = 6.0
+seconds_per_level = 0.0
+growth = 0.25
+target = 4
+
+[resource]
+script = ExtResource("2_card")
+id = &"berserk"
+display_name = "Berserk"
+element = 3
+art = ExtResource("art")
+effects = Array[ExtResource("1_eff")]([SubResource("Effect_0")])
+max_uses = 0
+for_class = &"warrior"
+spell_group = 3
+flavor_text = "No thinking. Only swinging."

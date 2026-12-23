@@ -47,8 +47,10 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if not run.board.has(cell) and not layout.tiles.has(from) and run.board[from].data.unit.preferred_zone == layout.tiles[cell].zone:
 				run.move_hero(from, cell)
 	if caster: energy = place_totems(energy, layout)
-	for h in ([] if solo or caster else run.bench()):
-		if h.get_cost() <= energy and run.board.size() < 12:
+	var waiting: Array = [] if solo or caster else run.bench()
+	waiting.sort_custom(func(a, b): return a.level > b.level)
+	for h in waiting:
+		if run.place_cost(h) <= energy and run.board.size() < run.board_limit():
 			var rows := {0: [5, 6], 1: [7], 2: [8, 9]}
 			var done := false
 			for cell in (layout.tiles if layout != null else {}): # a free buff tile of its zone first
@@ -59,7 +61,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				for x in [3, 2, 4, 1, 5, 0, 6]:
 					if (layout == null or layout.has_cell(Vector2i(x, y))) and run.place_hero(h, Vector2i(x, y)): done = true; break
 				if done: break
-			energy -= h.get_cost()
+			energy -= run.place_cost(h)
 	if solo or caster or OS.get_environment("YOU") == "1":
 		for g in run.bag():
 			if run.you.has_free_item_slot(): run.equip(g, run.you)
@@ -68,7 +70,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if h.has_free_item_slot(): run.equip(g, h); break
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
-	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
+	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
 	sim.use_charms(run.charms, run.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
@@ -163,6 +165,16 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
+## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
+func take_picks():
+	while not run.next_pick().is_empty():
+		var options: Array = run.next_pick()["options"]
+		var worth := func(c) -> int: return run._rarity_rank(c.rarity) + (10 if run.find_instance(c) != null else 0)
+		var best := 0
+		for i in options.size():
+			if worth.call(options[i]) > worth.call(options[best]): best = i
+		run.take_pick(best)
+		while run.has_pending_level_up(): run.choose_perk(0)
 func is_caster() -> bool:
 	return not run.player_class.places_heroes
 ## Totems on the front rows, the ones that draw attacks first. Returns the energy left.
@@ -302,6 +314,7 @@ func go():
 		if forced != &"":
 			for c in db.all_charms(): if c.id == forced: run.add_charm(c)
 		take_charm()
+		take_picks()
 		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else 3):
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0
@@ -338,12 +351,14 @@ func go():
 				var miss := 0
 				for c in run.deck + run.spent:
 					if c.uses_left >= 0: miss += c.max_uses_now() - c.uses_left
-				if OS.get_environment("REF") == "1" and hurt < 0.35 and miss >= 6 and &"meditate" in run.rest_options(): run.refill_spells() # meditate
+				if hurt <= 0.2 and &"recruit" in run.rest_options() and run.heroes().size() <= run.board_limit(): run.rest_recruit()
+				elif OS.get_environment("REF") == "1" and hurt < 0.35 and miss >= 6 and &"meditate" in run.rest_options(): run.refill_spells() # meditate
 				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.well_heal()
 			elif scr == "shop":
 				shop()
+			take_picks()
 			while run.has_pending_level_up(): run.choose_perk(0)
 			if run.pending_next_act: run.start_next_act()
 		reached.append(run.total_floor()); gold.append(run.gold)

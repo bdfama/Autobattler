@@ -107,7 +107,7 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	_gold = gold
 	_interest = interest if won else 0
 	_seconds = seconds
-	_team = team
+	_team.assign(team.map(FightStatsPanel.in_hp))
 	_sources = sources
 	_enemy_elements = enemy_elements
 	_library = library

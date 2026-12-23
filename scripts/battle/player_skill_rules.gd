@@ -92,4 +92,4 @@ func unlock_facts(sim: BattleSim) -> Dictionary:
 			if unit.is_alive() and not _risen.has(unit):
 				alive += 1
 	return {"won": sim.finished and sim.winner == "player", "heroes_placed": placed, "heroes_alive": alive,
-		"heroes_lost": placed - alive, "your_hp": sim.commander.hp, "element_rows": _rows}
+		"heroes_lost": placed - alive, "your_hp": PlayerHp.to_hp(sim.commander.hp), "element_rows": _rows}

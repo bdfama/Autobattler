@@ -137,6 +137,18 @@ func setup(width: float) -> FightStatsPanel:
 	return self
 
 
+## A team_stats() row as shown: what was done to You (taken, blocked) is in HP, not points.
+## Shield and healing are also given to heroes and stay as they are.
+static func in_hp(entry: Dictionary) -> Dictionary:
+	var unit: BattleUnit = entry.get("unit")
+	if unit == null or not unit.is_commander:
+		return entry
+	var shown := entry.duplicate()
+	shown["taken"] = PlayerHp.to_hp(entry["taken"])
+	shown["blocked"] = PlayerHp.to_hp(entry["blocked"])
+	return shown
+
+
 ## Shows the rows in the given order (highest damage first). Safe to call many times per second.
 func show_rows(stats: Array[Dictionary]) -> void:
 	while _rows.size() < stats.size():
@@ -147,7 +159,7 @@ func show_rows(stats: Array[Dictionary]) -> void:
 		most = maxi(most, entry["damage"])
 		types.merge(entry.get("by_type", {}))
 	for i in stats.size():
-		var entry := stats[i]
+		var entry := in_hp(stats[i])
 		var row := _rows[i]
 		var parts := segments(entry.get("by_type", {}))
 		var tip := "%s\nBlocked %d damage, gave %d block" % [entry["name"], entry["blocked"], entry["shield"]]

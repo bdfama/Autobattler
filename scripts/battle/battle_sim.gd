@@ -52,6 +52,8 @@ const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical
 	"Reflect": &"physical"}
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
 const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
+## HP You pay yourself: Lone Wolf does not lower it.
+const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
 const SKIP_KEEPS: Array[String] = ["skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
@@ -121,6 +123,8 @@ var _act_number: int = 1
 ## A relic already saved a hero this fight.
 var _cheated_death: bool = false
 var _run_max_hp: int = 1
+## Damage on You is divided by this (Lone Wolf); costs You pay yourself are not.
+var _you_toughness: float = 1.0
 var _lifesteal_pool: float = 0.0
 ## Target of the SELF effects of the spell being played.
 var _spell_focus: BattleUnit = null
@@ -306,8 +310,8 @@ func _setup_you(floor_number: int, act: int) -> void:
 				hp_percent += effect.you_hp_percent()
 	if _you_fights:
 		commander.attack = int(round(commander.attack * attack_factor * (1.0 + attack_percent / 100.0)))
-	var hp_factor := (1.0 + empty * rules.lone_wolf_hp) * (1.0 + hp_percent / 100.0)
-	commander.max_hp = int(round(commander.max_hp * hp_factor))
+	_you_toughness = 1.0 + empty * rules.lone_wolf_hp
+	commander.max_hp = int(round(commander.max_hp * (1.0 + hp_percent / 100.0)))
 	# The same fraction as in the run, so bonus HP never heals you between fights.
 	commander.hp = maxi(floori(commander.max_hp * health), 1)
 	commander.magic_power += empty * rules.lone_wolf_magic
@@ -318,11 +322,13 @@ func _empty_spots() -> int:
 
 
 ## Lone Wolf bonuses of this fight, for the UI: empty spots and percentages.
+## "less_damage" is the share of damage You don't take; "hp" is always 0 (the bar stays).
 func you_bonus() -> Dictionary:
 	var empty := _empty_spots() if _you != null else 0
 	return {"spots": empty,
 		"attack": int(round(empty * rules.lone_wolf_attack * 100.0)) if _you_fights else 0,
-		"hp": int(round(empty * rules.lone_wolf_hp * 100.0)),
+		"hp": 0,
+		"less_damage": int(round((1.0 - 1.0 / (1.0 + empty * rules.lone_wolf_hp)) * 100.0)),
 		"magic": empty * rules.lone_wolf_magic}
 
 
@@ -3059,6 +3065,9 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 				result.append(source)
 		Effect.Target.ALL_ALLIES:
 			result = allies
+		Effect.Target.YOU:
+			if source.team == Team.PLAYER and commander.is_alive():
+				result.append(commander)
 		Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY:
 			result = _pick(allies, target, count)
 		Effect.Target.WEAKEST_ENEMY, Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY:
@@ -3282,6 +3291,8 @@ func _after_armor(damage: float, source: BattleUnit, target: BattleUnit, element
 					damage *= effect.damage_multiplier(element)
 	if target.is_commander and source.team == Team.ENEMY:
 		damage *= _player_factor()
+	if target.is_commander and source != target:
+		damage /= _you_toughness
 	return damage
 
 
@@ -3494,6 +3505,8 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 			amount = fusion_rules.redirected(self, source, target, amount)
 	if boss_rules != null:
 		amount = boss_rules.incoming(target, amount)
+	if target.is_commander and amount > 0 and not cause in SELF_COSTS:
+		amount = maxi(int(round(amount / _you_toughness)), 1)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:
 		amount = int(round(amount * _mult_factor(source, target)))

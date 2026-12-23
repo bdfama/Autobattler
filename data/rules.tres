@@ -1,24 +1,9 @@
 [gd_resource type="Resource" script_class="GameRules" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_avw25"]
-[ext_resource type="Resource" path="res://data/cards/heroes/wildspark.tres" id="2_c15rd"]
-[ext_resource type="Resource" path="res://data/cards/heroes/cryo_frame.tres" id="3_00wxb"]
-[ext_resource type="Resource" path="res://data/cards/heroes/bloom_engine.tres" id="4_3ahds"]
-[ext_resource type="Resource" path="res://data/cards/heroes/nullwing.tres" id="5_w3ep2"]
-[ext_resource type="Resource" path="res://data/cards/heroes/briarwyn.tres" id="6_f2lht"]
-[ext_resource type="Resource" path="res://data/cards/skills/fire_attack.tres" id="7_38gux"]
-[ext_resource type="Resource" path="res://data/cards/skills/concussion.tres" id="8_0j8qp"]
-[ext_resource type="Resource" path="res://data/cards/skills/swift_strikes.tres" id="9_edu8e"]
-[ext_resource type="Resource" path="res://data/cards/skills/flame_edge.tres" id="10_worsg"]
-[ext_resource type="Resource" path="res://data/cards/spells/war_cry.tres" id="11_hx4kh"]
-[ext_resource type="Resource" path="res://data/cards/spells/healing_potion.tres" id="12_uphw8"]
-[ext_resource type="Resource" path="res://data/cards/players/spiked_armor.tres" id="13_vy3nv"]
-[ext_resource type="Resource" path="res://data/cards/players/barrier.tres" id="14_62har"]
 [ext_resource type="Script" path="res://scripts/data/game_rules.gd" id="15_p66nj"]
 
 [resource]
 script = ExtResource("15_p66nj")
-default_deck = Array[ExtResource("1_avw25")]([ExtResource("2_c15rd"), ExtResource("3_00wxb"), ExtResource("4_3ahds"), ExtResource("5_w3ep2"), ExtResource("6_f2lht"), ExtResource("7_38gux"), ExtResource("8_0j8qp"), ExtResource("9_edu8e"), ExtResource("10_worsg"), ExtResource("11_hx4kh"), ExtResource("11_hx4kh"), ExtResource("11_hx4kh"), ExtResource("12_uphw8"), ExtResource("12_uphw8"), ExtResource("12_uphw8"), ExtResource("13_vy3nv"), ExtResource("13_vy3nv"), ExtResource("13_vy3nv"), ExtResource("14_62har"), ExtResource("14_62har")])
 skill_card_seconds = 10.0
 enemy_hp_factor = 5.0
 elite_hp_factor = 4.6

@@ -11,6 +11,7 @@ script = ExtResource("block_effect")
 amount = 80
 per_level = 60
 target = 3
+player_text = true
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("gain_energy_effect")

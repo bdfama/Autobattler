@@ -28,6 +28,13 @@
 [ext_resource type="Resource" path="res://data/cards/spells/light_ray.tres" id="own_light_ray"]
 [ext_resource type="Resource" path="res://data/cards/spells/dark_energy_ball.tres" id="own_dark_energy_ball"]
 [ext_resource type="Resource" path="res://data/cards/spells/water_repel.tres" id="own_water_repel"]
+[ext_resource type="Resource" path="res://data/cards/spells/inferno.tres" id="c_inferno"]
+[ext_resource type="Resource" path="res://data/cards/spells/life_drain.tres" id="c_life_drain"]
+[ext_resource type="Resource" path="res://data/cards/spells/judgement.tres" id="c_judgement"]
+[ext_resource type="Resource" path="res://data/cards/spells/mending_light.tres" id="c_mending_light"]
+[ext_resource type="Resource" path="res://data/cards/spells/tidal_wave.tres" id="c_tidal_wave"]
+[ext_resource type="Resource" path="res://data/cards/skills/shadow_bolt.tres" id="c_shadow_bolt"]
+[ext_resource type="Resource" path="res://data/cards/skills/holy_ray.tres" id="c_holy_ray"]
 
 [sub_resource type="Resource" id="Resource_sw8na"]
 script = ExtResource("2_7i70b")
@@ -57,8 +64,12 @@ places_heroes = false
 merges_spells = true
 unlocked_by = &"warrior"
 starting_extras = Array[ExtResource("5_wtygw")]([ExtResource("21_stone")])
-max_hp = 600
-starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("own_light_ray"), ExtResource("own_light_ray"), ExtResource("own_dark_energy_ball"), ExtResource("own_dark_energy_ball"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("16_nova")])
+max_hp = 90
+starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("own_light_ray"), ExtResource("own_light_ray"), ExtResource("own_dark_energy_ball"), ExtResource("own_dark_energy_ball"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("c_inferno"), ExtResource("c_life_drain"), ExtResource("c_judgement"), ExtResource("c_mending_light"), ExtResource("c_tidal_wave"), ExtResource("16_nova"), ExtResource("c_shadow_bolt"), ExtResource("c_holy_ray"), ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd")])
+deck_cards = 25
+deck_skills = 3
+deck_heroes = 3
+own_cards = Array[ExtResource("5_wtygw")]([ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("own_light_ray"), ExtResource("own_light_ray"), ExtResource("own_dark_energy_ball"), ExtResource("own_dark_energy_ball"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("own_water_repel")])
 passive = SubResource("Resource_aivfd")
 skills = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_arcane_barrier")])
 big_art = ExtResource("setup_big")

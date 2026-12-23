@@ -1162,7 +1162,7 @@ func _start_fight() -> void:
 	var heroes := []
 	for cell: Vector2i in RunState.board:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
-	sim = BattleSim.new(RunState.rules, RunState.hp, RunState.max_hp, heroes, RunState.current_encounter(),
+	sim = BattleSim.new(RunState.rules, PlayerHp.to_points(RunState.hp), PlayerHp.to_points(RunState.max_hp), heroes, RunState.current_encounter(),
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
@@ -1335,7 +1335,10 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"block":
 				_on_block(event["target"])
 				if event["amount"] < 0:
-					_float_note(event["target"], "Block %d" % event["amount"], Color("a9b2b5"))
+					var lost: int = -event["amount"]
+					if event["target"] == "player":
+						lost = PlayerHp.to_hp(lost)
+					_float_note(event["target"], "Block %d" % -lost, Color("a9b2b5"))
 			"revived":
 				_on_revived(event)
 				_refresh_hand()
@@ -1839,7 +1842,8 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 	if unit_id == "player":
 		_refresh_from_commander()
 		if delta != 0:
-			_you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size)
+			var shown := signi(delta) * PlayerHp.to_hp(absi(delta))
+			_you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(shown), suffix], color, font_size)
 		if delta < 0:
 			_you_figure.hurt(speed)
 		return
@@ -1860,7 +1864,7 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_you_bar.show_hp(c.hp, c.max_hp, c.block, c.status_text())
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), c.status_text())
 
 
 func _name_of(unit_id: String) -> String:
