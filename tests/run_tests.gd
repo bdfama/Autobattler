@@ -831,6 +831,19 @@ func _test_map_screen() -> void:
 		run.board[Vector2i(3, 6)] = run.heroes()[0]
 		screen._update_team()
 		check(screen._team.get_child_count() == 1, "only the played hero is on the map")
+		var played: CardInstance = run.heroes()[0]
+		var fallen := CardInstance.new(played.data)
+		played.wound = 0.25
+		fallen.wound = 0.5
+		run.deck.append(fallen)
+		screen._update_team()
+		var frames: Array = screen._team.get_children()
+		check(frames.size() == 2 and frames[0].size == frames[1].size, "a wounded hero on the bench shows too, in the same size")
+		var hp: Vector2i = load("res://scripts/ui/place_choice.gd").health(played)
+		var bar: ProgressBar = frames[0].find_child("HpBar", true, false)
+		check(hp.x < hp.y and bar.value == hp.x and bar.max_value == hp.y, "the map shows the HP of a hero")
+		run.deck.erase(fallen)
+		played.wound = 0.0
 	run.board = board_before
 	screen._update_team()
 	for file in DirAccess.get_files_at("res://data/cards/skills"):

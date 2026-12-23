@@ -210,20 +210,27 @@ static func add_health_row(parent: Control) -> HBoxContainer:
 
 static func _health_portrait(hero: CardInstance) -> VBoxContainer:
 	var hp := health(hero)
+	var portrait := framed_portrait(hero, HP_PORTRAIT)
+	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	portrait.tooltip_text += "\n%d/%d HP" % [hp.x, hp.y]
+	var column := hp_meter(hp, HP_PORTRAIT + 14)
+	column.add_child(portrait)
+	column.move_child(portrait, 0)
+	return column
+
+
+## An HP bar with "hp/max" on a plate below it (`hp` as from health()); red when wounded.
+static func hp_meter(hp: Vector2i, width: float) -> VBoxContainer:
 	var hurt := hp.x < hp.y
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var portrait := framed_portrait(hero, HP_PORTRAIT)
-	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	portrait.tooltip_text += "\n%d/%d HP" % [hp.x, hp.y]
-	column.add_child(portrait)
 	var bar := ProgressBar.new()
 	bar.name = "HpBar"
 	bar.show_percentage = false
 	bar.max_value = hp.y
 	bar.value = hp.x
-	bar.custom_minimum_size = Vector2(HP_PORTRAIT + 14, 12)
+	bar.custom_minimum_size = Vector2(width, 12)
 	bar.add_theme_stylebox_override("fill", TealTheme.bar_fill(UiKit.RUST.lightened(0.15) if hurt else Color("5fae6c")))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(bar)
