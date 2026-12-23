@@ -62,3 +62,4 @@
 - Bond card: `BondFight` (scripts/screens) adds it to the hand, never to draw/discard/`use_spell`; greyed unless `sim.bond_ready()`, left out of `nothing_left_to_do` and the hand limit.
 - `BondFx` draws the `bond*` events on the fight clock (like `FusionFx`, which keeps the fire zones). Reward screen shows `last_bond_gains` left of the window.
 - Screen tests in `tests/bond_ui_tests.gd` load scripts that need autoloads with `load()`, not by class name.
+- Combo in `MultView`: "Combo 5" replaces the streak pips, a break shows a red "Broken -1.6". "MultChip" is gold for a gain and red "-1.6" on a card that breaks the combo; the gains in the texts come from `rules.mult_same` / `mult_dusk` / `mult_opposite`.

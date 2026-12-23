@@ -1720,22 +1720,44 @@ func _test_charms() -> void:
 	var light := CardData.Element.LIGHT
 	var neutral := CardData.Element.NEUTRAL
 	check(is_equal_approx(_mult_of([], [neutral, &"reaction"]), 1.0), "neutral cards and reactions give nothing by themselves")
-	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.6), "a streak gains 0.1, 0.2, 0.3")
-	check(is_equal_approx(_mult_of([], [fire, fire, fire, fire, fire, fire, fire]), 3.5), "a card gains 0.5 at most")
-	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.3), "neutral cards keep the order")
-	check(is_equal_approx(_mult_of([], [fire, fire, nature, nature, nature]), 1.6),
-		"a card that does not fit gains nothing and starts the streak over")
-	check(is_equal_approx(_mult_of([], [nature, shadow, water, light, nature]), 2.5), "Shadow and Light fit all, all fits after them")
+	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.9), "same gains 0.2, opposite 0.5")
+	check(is_equal_approx(_mult_of([], [fire, shadow, water, light, shadow]), 2.8), "a card through Shadow or Light gains 0.4")
+	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.4), "neutral cards keep the order")
+	check(is_equal_approx(_mult_of([], [fire, water, nature]), 1.0)
+		and is_equal_approx(_mult_of([], [fire, water, nature, nature]), 1.2), "a wrong element breaks the combo and starts a new one")
+	check(is_equal_approx(_mult_of([], [nature, shadow, water, light, nature]), 2.8), "Shadow and Light fit all, all fits after them")
 	var order := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
 	check(order.fits(nature) and not order.fits(neutral), "the first card fits, neutral never does")
 	order.count_card(fire, 0)
 	check(order.fits(water) and order.fits(fire) and order.fits(light) and not order.fits(nature)
 		and order.last_element == fire and order.streak == 1, "same, opposite or Shadow/Light fit")
 	check(is_equal_approx(_mult_of([_charm(&"same", 0.1)], [fire, fire, neutral, fire]), 1.6 + 0.2), "echo counts the same element")
-	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.3 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, shadow]), 1.3 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, shadow]), 1.3), "prism counts opposites")
-	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [shadow, light, fire]), 1.6 + 0.3), "eclipse counts Shadow and Light")
+	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.7 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, shadow]), 1.6 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, shadow]), 1.6), "prism counts opposites")
+	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [shadow, light, fire]), 2.0 + 0.3), "eclipse counts Shadow and Light")
+	check(is_equal_approx(_mult_of([_charm(&"crit", 0.2), _charm(&"bosses", 0.5)], [fire, &"crit", nature], {"bosses": 1}), 1.5),
+		"a break takes what charms won in the fight, not the rest")
+	var keep := CharmData.Op.KEEP
+	var forgive := _charm(&"forgive", 0.0, keep, 2)
+	check(is_equal_approx(_mult_of([forgive], [fire, water, nature, fire]), 1.7)
+		and is_equal_approx(_mult_of([forgive], [fire, water, nature, fire, nature]), 1.0), "safety stops two breaks")
+	check(is_equal_approx(_mult_of([_charm(&"soften", 0.5, keep)], [fire, water, nature]), 1.35), "anchor keeps half")
+	var link := _charm(&"link", 0.0, keep)
+	link.elements = [fire, nature]
+	check(is_equal_approx(_mult_of([link], [fire, nature, fire]), 2.0)
+		and is_equal_approx(_mult_of([link], [fire, water, nature]), 1.0), "a link charm lets two elements chain")
+	for cards: Array in [[], [fire, water], [fire, &"crit", shadow]]:
+		var played: Array[CharmData] = [_charm(&"crit", 0.2), _charm(&"soften", 0.5, keep)]
+		for element: int in [fire, nature, shadow, neutral]:
+			var guess := _spell_sim()
+			guess.use_charms(played, {"gold": 0, "bosses": 0})
+			for entry: Variant in cards:
+				if entry is int: guess.mult.count_card(entry, 1)
+				else: guess.mult.count(entry)
+			var expected := guess.mult.preview(element, 1, 0)
+			guess.mult.count_card(element, 1)
+			check(is_equal_approx(guess.mult.value(), expected), "the chip tells what the card does, breaks too")
 	check(is_equal_approx(_mult_of([_charm(&"card", 0.05)], [neutral, neutral]), 1.1), "scroll counts neutral cards")
 	check(is_equal_approx(_mult_of([_charm(&"cards", 1.6, times, 2)], [neutral, neutral]), 1.6), "storm counts neutral cards")
 	check(is_equal_approx(_mult_of([_charm(&"heroes", 0.12)]), 1.24), "crowd counts heroes")
@@ -1837,7 +1859,7 @@ func _test_mult_gain() -> void:
 	sim.use_charms(seats, {})
 	var bolt := _spell_of([_make(DamageEffect.new(), {"amount": 5, "target": Effect.Target.ALL_ENEMIES})])
 	bolt.data.element = CardData.Element.NATURE
-	check(is_equal_approx(sim.mult_gain(bolt), 0.25), "no marks: the card gain")
+	check(is_equal_approx(sim.mult_gain(bolt), 0.35), "no marks: the card gain")
 	for unit in sim.living(BattleSim.Team.ENEMY):
 		unit.mark = CardData.Element.FIRE
 	var expected := sim.mult_gain(bolt)
@@ -1850,7 +1872,7 @@ func _test_mult_gain() -> void:
 	var foes := 0
 	for unit in sim.units:
 		foes += int(unit.team == BattleSim.Team.ENEMY)
-	check(is_equal_approx(sim.mult.value() - 1.0, expected) and is_equal_approx(expected, 0.25 + 0.1 * foes),
+	check(is_equal_approx(sim.mult.value() - 1.0, expected) and is_equal_approx(expected, 0.35 + 0.1 * foes),
 		"mult_gain is what happens: %s / %s" % [expected, sim.mult.value() - 1.0])
 	var events := sim.take_events()
 	var types := events.map(func(e: Dictionary) -> String: return e["type"])
@@ -1893,17 +1915,16 @@ func _test_skill_cards() -> void:
 		and cards[0]["element"] == int(hero.element) and cards[0]["name"] == sim.next_cast(hero)["name"]
 		and _events_of(events, "skill_ready").size() == 1 and _events_of(events, "skill").is_empty()
 		and hero.next_skill == next and hero.mana == hero.max_mana, "a full bar waits as a skill card")
-	_fill(sim, hero)
 	sim.add_mana(hero, 5)
-	check(hero.mana == hero.max_mana and sim.ready_skills().size() == 1 and sim.take_events().is_empty(), "a waiting hero gains no mana")
+	check(hero.mana == hero.max_mana and sim.ready_skills().size() == 1 and sim.take_events().is_empty(), "mana of a waiting hero is saved")
 	var expected := sim.mult_gain_skill(hero)
 	var state := sim.rng.state
-	check(expected >= 0.1 and sim.mult_gain_skill(hero) == expected and sim.rng.state == state and sim.mult.value() == 1.0
+	check(expected > 0.19 and sim.mult_gain_skill(hero) == expected and sim.rng.state == state and sim.mult.value() == 1.0
 		and sim.mult_gain_skill(other) == 0.0, "mult_gain_skill changes nothing")
 	check(not sim.play_skill(other) and sim.play_skill(hero) and not sim.play_skill(hero), "play_skill plays a waiting card once")
 	events = sim.take_events()
 	var types := events.map(func(e: Dictionary) -> String: return e["type"])
-	check(sim.mult.best >= 1.1 and sim.mult.last_element == int(hero.element) and hero.mana == 0 and hero.next_skill == next + 1
+	check(sim.mult.best >= 1.1 and sim.mult.last_element == int(hero.element) and hero.mana == 5 and hero.next_skill == next + 1
 		and _events_of(events, "skill_gone")[0]["played"] and types.find("mult") < types.find("skill"),
 		"a played skill card counts before its skill")
 
@@ -1978,10 +1999,14 @@ func _test_skill_cards() -> void:
 
 ## Runs a test of exact damage numbers without the Mult of the card order.
 func _without_mult_gain(test: Callable) -> void:
-	var step := lib.rules.mult_step
-	lib.rules.mult_step = 0.0
+	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_dusk, lib.rules.mult_opposite]
+	lib.rules.mult_same = 0.0
+	lib.rules.mult_dusk = 0.0
+	lib.rules.mult_opposite = 0.0
 	test.call()
-	lib.rules.mult_step = step
+	lib.rules.mult_same = before[0]
+	lib.rules.mult_dusk = before[1]
+	lib.rules.mult_opposite = before[2]
 
 
 func _events_of(events: Array[Dictionary], type: String) -> Array:
@@ -2631,7 +2656,7 @@ func _test_run_charms() -> void:
 	var run := _fresh_run()
 	var db: Node = root.get_node("CardDB")
 	var all: Array[CharmData] = db.all_charms()
-	check(all.size() == 16 and db.library.charms[&"coin"].need == 50, "charms are loaded")
+	check(all.size() == 20 and db.library.charms[&"coin"].need == 50, "charms are loaded")
 
 	run.start_run(lib.classes[&"warrior"], 5)
 	var offer: Array[CharmData] = run.charm_offer.duplicate()
@@ -4440,8 +4465,17 @@ func _test_mult_view() -> void:
 	check(view.value == sim.mult.value() and view.find_child("Last", true, false) != null
 			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Nature", true, false) == null,
 			"the order shows the last element and what fits")
-	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Card order +0.1")
+	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Combo +0.2")
 			and view.tooltip_text.contains("Scroll Charm +0.05"), "each gain floats with its cause, the tooltip breaks it down")
+	sim.mult.count_card(CardData.Element.NATURE, 1)
+	for event in _events_of(sim.take_events(), "mult"):
+		view.on_event(event, sim.mult)
+	var texts := view.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check(texts.has("Broken -0.25") and is_equal_approx(view.value, 1.05), "a break is shown: %s" % [texts])
+	var parent := Control.new()
+	script.set_chip(parent, -1.2, Vector2.ZERO)
+	check(parent.get_node("MultChip/Gain").text == "-1.2", "a card that breaks the combo says what it costs")
+	parent.free()
 	view.free()
 
 
@@ -4573,7 +4607,7 @@ func _test_victory_count() -> void:
 	check(damage.find_child("Number", true, false).text == "120" and damage.find_child("NewBest", true, false).visible
 			and panel.find_child("ResultMult", true, false).find_child("NewBest", true, false).visible
 			and panel.find_child("ResultMult", true, false).find_child("Number", true, false).text == "x7.0"
-			and panel.find_child("ResultMult", true, false).tooltip_text.contains("Card order +6.0"), "final numbers and records")
+			and panel.find_child("ResultMult", true, false).tooltip_text.contains("Combo +6.0"), "final numbers and records")
 	check(panel.find_child("Flames", true, false).visible and damage.tooltip_text == "Overkill: won in 5.2 s", "flames on a fast win")
 	panel.confirm()
 	panel.confirm()

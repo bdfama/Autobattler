@@ -696,7 +696,8 @@ func _aimed_at() -> Vector2:
 	return _aim.aim_spot()
 
 
-## Cards and skills that would raise the Mult light up and say by how much.
+## Cards and skills say what they do to the Mult: those that raise it light up, those that
+## break the combo get a red chip.
 func _update_chips() -> void:
 	var fighting := sim != null and phase == Phase.FIGHT
 	for view in _hand_views:
