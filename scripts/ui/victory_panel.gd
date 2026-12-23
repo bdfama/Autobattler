@@ -3,6 +3,12 @@ extends Control
 ## The screen at the end of a fight, over the dimmed battlefield: the three results, a window
 ## with the tabs Damage, Defense and Sources (Q/E or click), and one button that takes the
 ## gold. Portraits, icons, bars and numbers; the words are in tooltips.
+##
+## Notes (newer than the VictoryPanel lines in scripts/ui/CLAUDE.md): results on top, one window
+## with the tabs Damage, Defense and Sources (Q/E or click; TeamScreen.tab_button / style_tab),
+## OK below. Entries size by their count (LAYOUTS, up to a full board and You, no scrolling).
+## Defense: "shield" and "healing" are what a unit gave, the bar is `blocked` + HP lost.
+## Sources: "What worked" and "What didn't" (static worked / failed / pooled).
 
 ## The player pressed OK (emitted once).
 signal confirmed
