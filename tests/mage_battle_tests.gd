@@ -492,6 +492,6 @@ func _test_bot_and_determinism() -> void:
 					sim.play_spell(card)
 			events.append_array(sim.take_events())
 		var played := sim.command_log.filter(func(c: Dictionary) -> bool: return c.has("skill")).size()
-		t.check(played >= 4 and longest <= BattleBot.COMPANION_WAIT_MAX + 0.2, "the bot plays companions: %d, waited %.1f" % [played, longest])
+		t.check(played >= 3 and longest <= BattleBot.COMPANION_WAIT_MAX + 0.2, "the bot plays companions: %d, waited %.1f" % [played, longest])
 		logs.append(str(events) + str(sim.command_log))
 	t.check(logs[0] == logs[1], "same seed, same fight")

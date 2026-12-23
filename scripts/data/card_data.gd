@@ -354,7 +354,7 @@ static func merge_of(a: CardData, b: CardData) -> CardData:
 			card.combo_type = type
 	card.rarity = a.rarity if DEFAULT_PRICES[a.rarity] >= DEFAULT_PRICES[b.rarity] else b.rarity
 	card.cost = maxi(a.cost, b.cost)
-	card.max_uses = maxi(a.max_uses, b.max_uses)
+	card.max_uses = 0 if a.max_uses == 0 or b.max_uses == 0 else maxi(a.max_uses, b.max_uses)
 	card.art = a.art
 	card.effects.assign(a.effects + b.effects)
 	card._first_effects = a.effects.size()
