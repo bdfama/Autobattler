@@ -4,8 +4,10 @@ extends Resource
 
 @export_group("Player")
 @export var energy_per_round: int = 3
-## During a fight you get +1 energy every this many seconds. 0 = off.
-@export var energy_regen_seconds: int = 5
+## During a fight you get +1 energy every this many seconds. 0 = off: energy comes with a new hand.
+@export var energy_regen_seconds: int = 0
+## Two hands are at least this many fight seconds apart (FightDeck).
+@export var hand_seconds: float = 5.0
 @export var max_energy: int = 10
 
 @export_group("Cards")

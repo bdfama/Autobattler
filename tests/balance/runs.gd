@@ -23,7 +23,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		saves.checkpoint("battle")
 		saves.file_path = UNUSED_SAVE
 		return "snap"
-	var energy: int = run.energy_per_fight()
+	var energy: int = run.energy_per_hand()
 	var used := {}
 	var solo := OS.get_environment("SOLO") == "1"
 	var caster := is_caster() # Places totems, merges spells, wears its own gear.
@@ -79,7 +79,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	dice.seed = run.floor_number() * 1000 + run.act
 	var ignored := {} # Skill cards this player misjudges: played at once, whatever the order.
 	run.lock_gear()
-	var hand: Array = run.draw_hand()
+	var deck: FightDeck = run.fight_deck()
+	var hand: Array = deck.hand
 	var ev: Array = sim.start()
 	var played := 0
 	# PARTS=1 prints per fight: act, peak and average of the combo, Mult added by charms, their factor, hand cards, combo cards, breaks, seconds.
@@ -93,25 +94,33 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var love: CardInstance = run.bond_card() if talk_chance > 0 else null
 	while not sim.finished:
 		for e in ev:
-			if e["type"] in ["energy_request", "energy_regen"]: energy = mini(energy + e["amount"], run.rules.max_energy)
-			if e["type"] == "add_curse": run.add_curse_card(db.get_card(StringName(e["card_id"])))
+			if e["type"] in ["energy_request", "energy_regen"]: deck.add_energy(e["amount"])
+			if e["type"] == "draw_request": deck.draw(e["count"])
+			if e["type"] == "add_curse": deck.shuffle_in(run.add_curse_card(db.get_card(StringName(e["card_id"]))))
+		if deck.advance(0.1):
+			for c in hand.duplicate():
+				if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
 		var keep := 0 # energy held back for the bond card
 		if love != null and sim.bond_ready():
 			keep = love.get_cost()
-			if keep <= energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
-				energy -= keep; keep = 0; sim.play_spell(love); casts += 1
+			if keep <= deck.energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
+				deck.energy -= keep; keep = 0; sim.play_spell(love); casts += 1
 		var next: CardInstance = null
 		var smart := true
 		if sim.tick > 20 or solo or caster:
-			next = BattleBot.pick_card(sim, typed_hand(hand), energy - keep)
+			next = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
 			if next != null: smart = order >= 1.0 or dice.randf() < order
-			# A good player keeps a card that breaks the combo, unless there is little to lose and the energy would go to waste.
+			# A good player asks for a new hand when only cards are left that break the combo badly.
 			if smart and next != null:
 				var gain: float = BattleBot.worth(sim, next.data.combo_type, sim.outlook(next))
-				if gain < -0.0001 and (gain < -0.35 or energy < run.rules.max_energy - 1): next = null
+				if gain < -0.35: next = null
+			if smart and next == null: deck.redraw()
 		for c in ([next] if smart and next != null else ([] if smart else hand.duplicate())):
-			if c.data.is_castable() and c.get_cost() <= energy - keep and (sim.tick > 20 or solo or caster) and not sim.finished:
-				energy -= c.get_cost(); hand.erase(c); sim.play_spell(c); run.use_spell(c); played += 1; break
+			if c.data.is_castable() and c.get_cost() <= deck.energy - keep and (sim.tick > 20 or solo or caster) and not sim.finished:
+				
+				deck.pay(c); sim.play_spell(c); played += 1
+				if not run.use_spell(c): deck.put_away(c)
+				break
 		if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
 		elif order > 0.0 and not sim.finished:
 			for card in sim.ready_skills():

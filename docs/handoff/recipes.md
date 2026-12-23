@@ -41,5 +41,9 @@ Run:
   `open_recipe_pack() -> Array[RecipeData]`, pack kind `&"recipes"`.
 UI: RecipeSlot, RecipeBrew (cards, NICE / PERFECT, wheel, sum), RecipeFx (the pictures), RecipeBookView, RecipePagePicker.
 
-## Order of work
+## Status
+Built and in the fight screen (2026-12-23). Open: 13 dummies per Player still need their own skill, balance is not measured,
+the names and numbers are not confirmed by Davy.
+
+## Order of work (done)
 1. battle + run (own files). 2. ui widgets. 3. The slot in battle_screen.gd, on top of the new hand of the run thread.

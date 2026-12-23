@@ -197,6 +197,10 @@ func _has_point(point: Vector2) -> bool:
 	return is_hovered and point.x >= 0.0 and point.x <= size.x and point.y > 0.0 and position.y + point.y * scale.y <= 720.0
 
 
+func covers_point(point: Vector2) -> bool:
+	return _has_point(get_global_transform().affine_inverse() * point)
+
+
 func _gui_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click == null or click.button_index != MOUSE_BUTTON_LEFT:

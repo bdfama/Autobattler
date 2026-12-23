@@ -124,7 +124,7 @@ func _test_bond_card() -> void:
 		screen._start_fight()
 		var card: CardInstance = state.bond_card()
 		t.check(screen.hand.has(card), "fight %d: the bond card is in the hand" % fight)
-		t.check(screen._bond.held(screen.hand) == screen.hand.size() - 1, "it takes no place in the hand")
+		t.check(screen.deck.held() == screen.hand.size() - 1, "it takes no place in the hand")
 		screen.energy = 10
 		var uses: int = card.uses_left
 		t.check(screen.cast(card), "the bond card can be played")
