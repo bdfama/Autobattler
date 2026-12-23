@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="Resource_fcblade"]
 script = ExtResource("3_fc2dm")
-amount = 9
+amount = 7
 hits = 6
 per_level = 0
 target = 1
@@ -16,7 +16,7 @@ target = 1
 [sub_resource type="Resource" id="Resource_fcstr"]
 script = ExtResource("2_fc1as")
 status = 3
-stacks = 2
+stacks = 1
 per_level = 0
 target = 3
 
@@ -29,8 +29,8 @@ art = ExtResource("5_art")
 board_scale = 1.5
 unit_class = 1
 preferred_zone = 0
-max_hp = 572
-attack = 14
+max_hp = 1500
+attack = 12
 attack_interval = 1.2
 attack_range = 1
 ability_name = "Thousand Blades"
