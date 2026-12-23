@@ -32,6 +32,7 @@ func run() -> void:
 	_test_offers()
 	_test_hp()
 	_test_saves()
+	_test_upgrades()
 	save.saved_decks = decks
 	if had_save:
 		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
@@ -209,3 +210,30 @@ func _test_saves() -> void:
 	save_script.clear()
 	save_script.file_path = file
 	run_state.owns_save = false
+
+
+func _test_upgrades() -> void:
+	run_state.start_run(warrior, 6)
+	var strike: CardData = t.card("fire_strike")
+	run_state.pending_level_ups.clear()
+	run_state.upgrade_spell(strike)
+	var copies: Array = run_state.copies_of(strike)
+	t.check(copies.size() == 4 and copies.all(func(c: CardInstance) -> bool: return c.level == 2), "an upgrade counts for every copy")
+	t.check(run_state.pending_level_ups[0]["options"].all(func(p: PerkData) -> bool: return p.spell_uses == 0),
+		"no extra uses for a card without a limit")
+	run_state.choose_perk(0)
+	var perks: Array = copies[0].perks.duplicate()
+	var grip: RelicData = db.library.relics[&"stone_grip"]
+	t.check(run_state._relic_useful(grip, run_state.heroes()), "the grip fits the Warrior")
+	t.check(not run_state._relic_useful(db.library.relics[&"dawn_prism"], run_state.heroes()), "the prism does not")
+	run_state.add_relic(grip)
+	copies = run_state.copies_of(t.card("earth_strike"))
+	t.check(run_state.copies_of(strike).is_empty() and copies.size() == 4, "a relic changes the element of a basic attack")
+	t.check(copies.all(func(c: CardInstance) -> bool: return c.level == 2 and c.perks == perks and c.max_uses_now() < 0),
+		"and it keeps its level and upgrades")
+	run_state.start_run(mage, 6)
+	run_state.upgrade_spell(t.card("dark_strike"))
+	run_state.choose_perk(0)
+	run_state.add_relic(db.library.relics[&"dawn_prism"])
+	copies = run_state.copies_of(t.card("light_strike"))
+	t.check(copies.size() == 8 and copies.all(func(c: CardInstance) -> bool: return c.level == 2), "two sorts become one, at the best level")

@@ -5104,7 +5104,7 @@ func _test_shelved_heroes() -> void:
 	var save := root.get_node("SaveManager")
 	var real: ContentLibrary = db.library
 	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO and not c.is_totem()
-	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved)
+	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved and not c.is_combat_card()) # Not the cards only a relic gives.
 	var active: Array = real.active_cards().filter(is_hero)
 	check(active.size() == 21 and off.size() == 19 and off.all(is_hero), "21 heroes active, 19 shelved")
 	for hero_class: HeroClassData in real.hero_classes.values():

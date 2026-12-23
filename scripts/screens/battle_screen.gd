@@ -272,7 +272,7 @@ func _build_ui() -> void:
 	_redraw_button.name = "NewHand"
 	_redraw_button.tooltip_text = "Throw away the rest of your hand. You draw %d new cards with %d new energy." % [deck.hand_size, deck.energy_per_hand]
 	_redraw_button.visible = false
-	_redraw_button.position = Vector2(344, 640) # Beside the energy, left of the hand.
+	_redraw_button.position = Vector2(218, 634) # Beside the energy, clear of a full hand.
 	add_child(_redraw_button)
 	_open_button = UiKit.button("Heroes", _open_chooser, 86)
 	_open_button.name = "OpenPanel"
@@ -1012,8 +1012,7 @@ func _update_energy_label() -> void:
 	var text := "Energy %d" % energy
 	if phase == Phase.FIGHT:
 		var waits := deck.is_new_hand_coming()
-		if waits:
-			text += "  (new hand in %ds)" % ceili(deck.seconds_left())
+		_redraw_button.text = "New in %ds" % ceili(deck.seconds_left()) if waits else "New hand"
 		_redraw_button.disabled = waits
 		_redraw_button.theme_type_variation = &"PrimaryButton" if deck.is_spent() and not waits else &""
 	if _energy_label.text != text:

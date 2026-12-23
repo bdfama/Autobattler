@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
+[ext_resource type="Script" path="res://scripts/data/relics/swap_card_relic_effect.gd" id="2_swap"]
+[ext_resource type="Resource" path="res://data/cards/spells/dark_strike.tres" id="3_from"]
+[ext_resource type="Resource" path="res://data/cards/spells/light_strike.tres" id="4_to"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="5_relic"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/light_strike.png" id="art"]
+
+[sub_resource type="Resource" id="Relic_1"]
+script = ExtResource("2_swap")
+from = ExtResource("3_from")
+to = ExtResource("4_to")
+
+[resource]
+script = ExtResource("5_relic")
+id = &"dawn_prism"
+display_name = "Dawn Prism"
+art = ExtResource("art")
+effects = Array[ExtResource("1_relic")]([SubResource("Relic_1")])

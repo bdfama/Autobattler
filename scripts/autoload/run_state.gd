@@ -1846,7 +1846,7 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 	if card.data.is_totem():
 		return
 	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
-		if p.spell_cost < 0 and card.get_cost() == 0:
+		if p.spell_cost < 0 and card.get_cost() == 0 or p.spell_uses > 0 and card.max_uses_now() < 0:
 			return false
 		return p.stackable or not card.perks.has(p))
 	var options: Array[PerkData] = []
@@ -2288,6 +2288,8 @@ func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
 	if owned_heroes.is_empty() and relic.needs_heroes:
 		return false
 	for effect in relic.effects:
+		if effect is SwapCardRelicEffect and find_instance(effect.from) == null:
+			return false
 		var rule := effect as RuleRelicEffect
 		if rule == null or rule.needs == "":
 			continue
@@ -2490,9 +2492,29 @@ func add_relic(relic: RelicData) -> bool:
 	if relics.has(relic):
 		return false
 	relics.append(relic)
+	for effect in relic.effects:
+		if effect is SwapCardRelicEffect:
+			_swap_cards(effect.from, effect.to)
 	_update_you_slots()
 	changed.emit()
 	return true
+
+
+## Every copy of `from` becomes `to`. If you own both, all copies get the best level and its perks.
+func _swap_cards(from: CardData, to: CardData) -> void:
+	var copies := copies_of(from)
+	copies.append_array(copies_of(to))
+	if copies.is_empty():
+		return
+	var best := copies[0]
+	for card in copies:
+		if card.level > best.level:
+			best = card
+	for card in copies:
+		card.data = to
+		card.level = best.level
+		if card != best:
+			card.perks = best.perks.duplicate()
 
 
 ## The effect with this rule among the relics, or null.
