@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/combos/plasma_burst.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_plasma_burst"
+display_name = "Plasma Burst"
+for_class = &"mage"
+order = Array[int]([3, 6, 3, 6])
+text = "Also casts Plasma Burst."
+dummy = true
+combo = ExtResource("2")
+power = 0.31

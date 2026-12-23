@@ -104,6 +104,7 @@ static func resume() -> String:
 		RunState.ensure_final_boss() # Old saves have none.
 		RunState.ensure_player_skills()
 		RunState.settle_class()
+		RunState.settle_charms()
 		RunState.changed.emit()
 		return data["screen"]
 	_reset()

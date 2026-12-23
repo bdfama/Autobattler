@@ -323,11 +323,13 @@ func _flip_in() -> void:
 
 
 func _pack_picture() -> Texture2D:
-	return load(OfferTile.DIR + {&"heroes": "pack_heroes.png", &"cards": "pack_spells.png", &"charms": "pack_charms.png"}[_pack])
+	return load(OfferTile.DIR + {&"heroes": "pack_heroes.png", &"cards": "pack_spells.png", &"charms": "pack_charms.png",
+			&"recipes": "pack_charms.png"}[_pack])
 
 
 func _pack_tip() -> String:
-	return "open it and take 1 of %d %s" % [RunState.rules.pack_options, {&"heroes": "heroes", &"cards": "spells", &"charms": "charms"}[_pack]]
+	return "open it and take 1 of %d %s" % [RunState.rules.pack_options, {&"heroes": "heroes", &"cards": "spells", &"charms": "charms",
+			&"recipes": "recipe pages"}[_pack]]
 
 
 ## The close-up of an offer; `on_buy` runs when Buy is pressed.
@@ -367,6 +369,9 @@ func _buy_pack() -> void:
 	if _pack == &"charms":
 		_buy_charm_pack()
 		return
+	if _pack == &"recipes":
+		_buy_recipe_pack()
+		return
 	var cards := RunState.open_pack(_pack)
 	if cards.is_empty():
 		return
@@ -392,6 +397,24 @@ func _buy_charm_pack() -> void:
 	_build()
 	var picker := CharmPicker.new().setup(PackPicker.TITLES[&"charms"], charms,
 		func(index: int, replace: int) -> bool: return RunState.add_charm(charms[index], replace))
+	picker.finished.connect(func(message: String) -> void:
+		_message = message
+		_build())
+	add_child(picker)
+
+
+func _buy_recipe_pack() -> void:
+	var pages := RunState.open_recipe_pack()
+	if pages.is_empty():
+		return
+	_pack_sold = true
+	Sfx.play("coin")
+	Sfx.play("relic")
+	_build()
+	var picker := RecipePagePicker.new().setup(PackPicker.TITLES[&"recipes"], pages,
+		func(index: int) -> bool:
+			RunState.apply_recipe_page(pages[index])
+			return true)
 	picker.finished.connect(func(message: String) -> void:
 		_message = message
 		_build())

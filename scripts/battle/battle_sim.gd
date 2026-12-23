@@ -82,6 +82,8 @@ static var relic_pool: Array[RelicData] = []
 var mult: TeamMult
 ## The timed charms; empty without any.
 var charm_rules := CharmRules.new()
+## The recipe slot; does nothing without use_recipes().
+var recipes: RecipeRules
 ## A full mana bar of your side becomes a free skill card instead of casting at once
 ## (the battle screen and bots set it). See ready_skills() and play_skill().
 var hold_skills: bool = false
@@ -176,6 +178,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null) -> void:
 	rules = p_rules
 	mult = TeamMult.new(rules, _emit)
+	recipes = RecipeRules.new(self)
 	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
 	rng.seed = seed_value
@@ -469,6 +472,11 @@ func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 			facts["merged"] += 1
 	facts["elements"] = elements.size()
 	charm_rules.setup(charms, facts, mult, rules)
+
+
+## The recipes of this Player and their levels (id -> level, default 1); call before start().
+func use_recipes(list: Array[RecipeData], levels: Dictionary) -> void:
+	recipes.setup(list, levels)
 
 
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
@@ -922,7 +930,7 @@ func _has_fighters() -> bool:
 ## True when only waiting is left: no living heroes, no companions, You have no gear that fights
 ## and no card in `hand` can be cast, now or once enough energy has come in.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
-	if finished or _you_fights or not player_skills.is_empty() or _has_fighters() \
+	if finished or recipes.is_waiting() or _you_fights or not player_skills.is_empty() or _has_fighters() \
 			or companions.any(func(u: BattleUnit) -> bool: return u.max_mana > 0):
 		return false
 	for card in hand:
@@ -2668,6 +2676,7 @@ func _check_end() -> void:
 func _finish(p_winner: String) -> void:
 	finished = true
 	winner = p_winner
+	recipes.drop()
 	if perk_rules != null:
 		perk_rules.on_finish(self)
 	# Break unit -> target references so the units can be freed.

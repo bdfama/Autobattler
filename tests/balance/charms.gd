@@ -8,6 +8,10 @@ func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
 	for kv in OS.get_environment("SET").split(",", false): db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
+	if not db.rules.charms_enabled:
+		print("Charms are off (rules.charms_enabled); run with SET=charms_enabled=1.")
+		quit()
+		return
 	var all: Array = db.all_charms().duplicate()
 	all.sort_custom(func(a, b): return String(a.id) < String(b.id))
 	var only := OS.get_environment("ONLY").split(",", false)

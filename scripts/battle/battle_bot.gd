@@ -16,6 +16,8 @@ const COMPANION_WAIT_MAX := 6.0
 
 ## Plays the skill cards and your own skills worth playing now; call it after every step.
 static func play_skills(sim: BattleSim) -> void:
+	if sim.recipes.is_waiting():
+		sim.recipes.brew()
 	while true:
 		var next := _raising(sim)
 		if next == null:
@@ -46,6 +48,29 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 		if gain > best_gain + EPSILON:
 			best = card
 			best_gain = gain
+	return best
+
+
+## The card to put in the recipe slot: one that keeps a recipe possible, the best order first,
+## then the highest worth; any card when none does. Null when nothing can go in.
+static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstance:
+	if not sim.recipes.can_slot():
+		return null
+	var best: CardInstance = null
+	var best_score: Array = []
+	for card in cards:
+		if not card.data.is_castable():
+			continue
+		var elements := sim.recipes.elements()
+		elements.append(int(card.data.element))
+		var right := -1
+		for recipe in sim.recipes.list():
+			if recipe.missing(elements) != null:
+				right = maxi(right, recipe.right_count(elements))
+		var score := [right, sim.recipes.card_worth(card)]
+		if best == null or score > best_score:
+			best = card
+			best_score = score
 	return best
 
 
