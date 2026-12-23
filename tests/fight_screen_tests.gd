@@ -1,5 +1,5 @@
 extends RefCounted
-## The fight screen: the hand (stacks, sorting, filters), the charge rail, badges and strips,
+## The fight screen: the hand (stacks, sorting, filters), the charge rail, strips and glows,
 ## range states, keys and jumps. Part of tests/run_tests.gd. UI scripts need the autoloads, so
 ## they are not named by class here.
 
@@ -22,7 +22,7 @@ func run() -> void:
 	t.check(kit.number(999) == "999" and kit.number(-12340) == "-12,340" and kit.number(1234567) == "1,234,567", "big numbers get separators")
 	await _test_stacks_sorting_and_keys()
 	await _test_rail_hand_rail()
-	await _test_badges_and_strips()
+	await _test_outcomes_and_strips()
 	await _test_range_states()
 	await _test_player_skills_and_jump()
 	_save.set_hand_sorting(choice, folded)
@@ -169,7 +169,7 @@ func _test_rail_hand_rail() -> void:
 	_close()
 
 
-func _test_badges_and_strips() -> void:
+func _test_outcomes_and_strips() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var sim: BattleSim = _screen.sim
 	var view = _screen._hand_view
@@ -177,19 +177,21 @@ func _test_badges_and_strips() -> void:
 	_give(["fireball", "tidal_surge", "vine_snare", "mist_step", "supernova_core"])
 	var of := func(id: String):
 		return view.cards().filter(func(c) -> bool: return c.key.get_slice(":", 1) == id)[0]
-	t.check(of.call("fireball").badge_kind == "gain" and of.call("fireball").badge_text == "+0.2", "a gain is gold")
-	t.check(of.call("mist_step").badge_kind == "keep", "a Bridge keeps")
-	t.check(of.call("supernova_core").badge_kind == "detonate"
-			and of.call("supernova_core").badge_text == "x%s" % load("res://scripts/ui/mult_view.gd").number_of(sim.outlook(
-				_screen.hand[4])["mult"]), "a Detonate says what it hits with")
+	t.check(of.call("fireball").outcome == "gain" and of.call("fireball").find_child("Badge", true, false) == null, "a gain, and nothing written above the card")
+	t.check(of.call("mist_step").outcome == "keep", "a Bridge keeps")
+	t.check(of.call("supernova_core").outcome == "detonate", "a Detonate glows")
 	for i in 3:
 		sim.mult.count_card(CardData.Element.FIRE, 1)
 	_screen._after_events()
 	var crush = of.call("vine_snare")
-	t.check(crush.badge_kind == "break" and crush.badge_text.begins_with("-") and crush.strip_top == "Breaks chain"
-			and crush.strip_bottom == sim.outlook(_screen.hand[2])["skill_name"], "a wrong element says what breaks: %s %s" % [crush.badge_text, crush.strip_top])
+	t.check(crush.outcome == "break" and crush.face._glow.visible and crush.strip_top == "Breaks chain"
+			and crush.strip_bottom == sim.outlook(_screen.hand[2])["skill_name"], "a wrong element says what breaks: %s" % crush.strip_top)
+	var mult_view = _screen._mult_view
+	t.check(mult_view._last_icon.visible and mult_view._last.tooltip_text.contains("Fire") and not mult_view._last_bridge.visible,
+			"the last element stands beside the Mult")
 	sim.mult.count_card(CardData.Element.FIRE, 1, CardData.ComboType.BRIDGE)
 	_screen._after_events()
+	t.check(mult_view._last_bridge.visible, "a Bridge on it says everything fits")
 	crush = of.call("vine_snare")
 	t.check(crush.strip_top == "Fire + Earth" and crush.strip_bottom != "", "after a Bridge: %s" % crush.strip_top)
 	var mult = _screen._mult_view
@@ -254,9 +256,8 @@ func _test_player_skills_and_jump() -> void:
 	_screen._after_events()
 	var ready = tiles.find_child("PlayerSkill_0", false, false)
 	var tile = tiles.find_child("PlayerSkill_1", false, false)
-	t.check(tile != null and tile.get_node("Key").text == "W" and absf(tile.get_node("Uncharged").size.y - 69.0) <= 2.0
-			and not tile.get_node("Badge").visible, "a player skill fills bottom up beside the figure")
-	t.check(tiles.is_ready(0) and ready.get_node("Badge").visible, "a ready one says what it does to the Mult")
+	t.check(tile != null and tile.get_node("Key").text == "W" and absf(tile.get_node("Uncharged").size.y - 69.0) <= 2.0, "a player skill fills bottom up beside the figure")
+	t.check(tiles.is_ready(0) and ready.find_child("Badge", true, false) == null, "a ready one has no number above it")
 	var hero: BattleUnit = sim.units[0]
 	var prey: String = hero.flags.get("prey", "")
 	t.check(prey != "" and _screen._marks.prey_ids() == [prey], "the prey of the Assassin is marked")

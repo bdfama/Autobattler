@@ -3,11 +3,11 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/flow_state.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x"]
+[ext_resource type="Script" path="res://scripts/data/effects/player_skill_effect.gd" id="x0"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("x")
-amount = 50
+script = ExtResource("x0")
+mode = 4
 
 [resource]
 script = ExtResource("c")

@@ -110,6 +110,7 @@ var _you_fights: bool = false
 ## Your own skills, and how many ticks each has charged (full = ready).
 var player_skills: Array[CardInstance] = []
 var _player_charge: Array[int] = []
+var skill_rules := PlayerSkillRules.new()
 var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
@@ -766,6 +767,7 @@ func step() -> Array[Dictionary]:
 			_tick_spot(unit)
 	if not _held.is_empty():
 		_tick_cards()
+	skill_rules.on_tick(self)
 	for i in player_skills.size():
 		if _player_charge[i] < _charge_ticks(i):
 			_player_charge[i] += 1
@@ -785,6 +787,11 @@ func step() -> Array[Dictionary]:
 	_check_end()
 	_sync_spots()
 	return _take_events()
+
+
+## What the unlock goals count (RunState.note_fight), once the fight is over.
+func unlock_facts() -> Dictionary:
+	return skill_rules.unlock_facts(self)
 
 
 ## Runs until the end without spells. Used by tests and balance reports.
@@ -855,6 +862,9 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_spell_focus = focus if focus != null and focus.is_alive() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
+	var from_hand := not player_skills.has(card)
+	if from_hand:
+		skill_rules.count_spell(int(card.data.element))
 	_count_card(card.data.element, card.data.cost, card.data.combo_type)
 	var previous_source := _source
 	_source = FightSources.source(&"spell", card.data.id, card.data.display_name, commander)
@@ -866,9 +876,12 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_aim_radius = radius
 	_aim_shape = card.data.aim_shape
 	_aim_enemies = card.data.aims_at_enemies()
+	if from_hand and aim != NO_AIM and skill_rules.take_wide():
+		_aim_radius = PlayerSkillRules.WHOLE_FIELD
+		_aim_shape = CardData.AimShape.CIRCLE
 	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
 		"level": card.effect_level(), "touched": [], "healed": []}
-	for _cast in 1 + card.perk_bonus(&"spell_echo"):
+	for _cast in 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0):
 		for effect in card.data.effects:
 			if effect != null:
 				effect.apply(self, commander, card.effect_level() - 1)
@@ -2974,6 +2987,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
 		lose_hp(source, thorns * BattleUnit.STACK_POWER, "Thorns", thorns_source if thorns_source != null else target)
 		_source = previous_source
+		if target == commander:
+			skill_rules.on_thorns_used(self)
 	var burn := int(target.mod_of("burn_attackers"))
 	if burn > 0 and source != target and not source.is_commander and source.is_alive():
 		var caster := _caster

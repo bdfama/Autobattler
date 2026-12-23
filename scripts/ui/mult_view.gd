@@ -1,6 +1,7 @@
 class_name MultView
 extends Control
-## The Mult of a fight, left of the field: a big "x1.4" with the length of the combo, the six
+## The Mult of a fight, left of the field: a big "x1.4", beside it the element played last (the
+## next card must fit it) and the length of the combo, the six
 ## elements in two rows with what playing each next does ("+0.2" / "-0.4", grey when it breaks
 ## the combo) and the trail of what was played, chain jumps of charms with a small diamond. It
 ## pops when it rises; a charm's gain floats at its seat (CharmBar), not here. Hover: what built it.
@@ -19,8 +20,12 @@ const FLOAT_SECONDS := 1.1
 const BREAK_COLOR := Color("ff5340")
 const CELL := Vector2(44, 54)
 const TRAIL_LENGTH := 6
+<<<<<<< HEAD
 ## Trail type of a jump a charm made (no card).
 const JUMP := -1
+=======
+const LAST_SIDE := 64.0
+>>>>>>> origin/main
 
 var value: float = 1.0
 
@@ -29,6 +34,10 @@ var trail: Array = []
 
 var _number := Label.new()
 var _combo := Label.new()
+var _last := Control.new()
+var _last_icon: TextureRect
+var _last_bridge: TextureRect
+var _last_element: int = CardData.Element.NEUTRAL
 var _icons: Dictionary = {} ## element -> [TextureRect, Label]
 var _trail_row := HBoxContainer.new()
 var _streak: int = 0
@@ -50,6 +59,7 @@ func _init() -> void:
 	_combo = _outlined(24, UiKit.TRIM_LIGHT)
 	_combo.name = "Combo"
 	add_child(_combo)
+	_build_last()
 	for i in ELEMENTS.size():
 		var element: int = ELEMENTS[i]
 		var at := Vector2((i % 3) * CELL.x, 70 + (i / 3) * CELL.y)
@@ -120,6 +130,7 @@ func _show_trail() -> void:
 		_trail_row.add_child(icon)
 
 
+<<<<<<< HEAD
 ## A small gold diamond in the corner of a trail icon.
 static func _jump_mark() -> Control:
 	var mark := Control.new()
@@ -133,6 +144,53 @@ static func _jump_mark() -> Control:
 			mark.draw_colored_polygon(PackedVector2Array([Vector2(6, 6 - r), Vector2(6 + r, 6),
 				Vector2(6, 6 + r), Vector2(6 - r, 6)]), part[1]))
 	return mark
+=======
+## The round socket beside the number. It stays empty until an element is played.
+func _build_last() -> void:
+	_last.name = "Last"
+	_last.size = Vector2(LAST_SIDE, LAST_SIDE)
+	_last.pivot_offset = _last.size / 2.0
+	_last.mouse_filter = Control.MOUSE_FILTER_PASS
+	_last.draw.connect(func() -> void:
+		var middle := _last.size / 2.0
+		var empty := _last_element == CardData.Element.NEUTRAL
+		var color := UiKit.DISABLED_TRIM if empty else UiKit.element_color(_last_element as CardData.Element)
+		_last.draw_circle(middle, LAST_SIDE / 2.0, UiKit.OUTLINE)
+		_last.draw_circle(middle, LAST_SIDE / 2.0 - 2.0, color)
+		_last.draw_circle(middle, LAST_SIDE / 2.0 - 5.0, Color("0c1418")))
+	add_child(_last)
+	_last_icon = element_icon(CardData.Element.FIRE, 52)
+	_last_icon.name = "LastIcon"
+	_last_icon.position = Vector2(6, 6)
+	_last_icon.size = Vector2(52, 52)
+	_last.add_child(_last_icon)
+	_last_bridge = CardFace.combo_icon(CardData.ComboType.BRIDGE, 28)
+	_last_bridge.name = "LastBridge"
+	_last_bridge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_last_bridge.position = Vector2(40, 38)
+	_last_bridge.size = Vector2(28, 28)
+	_last.add_child(_last_bridge)
+	show_last(CardData.Element.NEUTRAL, false)
+
+
+## The element the next card must fit; with the Bridge icon on it, everything fits.
+func show_last(element: int, bridged: bool) -> void:
+	var changed := element != _last_element
+	_last_element = element
+	var empty := element == CardData.Element.NEUTRAL
+	_last_icon.visible = not empty
+	_last_bridge.visible = bridged and not empty
+	if empty:
+		_last.tooltip_text = "No element yet: every card fits."
+	else:
+		var title := CardData.element_name(element as CardData.Element)
+		_last_icon.texture = element_icon(element, 52).texture
+		_last.tooltip_text = "Last element: %s\n%s" % [title, "After a Bridge every element fits." if bridged else "The next card must fit it."]
+	_last.queue_redraw()
+	if changed and not empty and is_inside_tree():
+		_last.scale = Vector2.ONE * 1.35
+		_last.create_tween().tween_property(_last, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+>>>>>>> origin/main
 
 
 func set_value(p_value: float) -> void:
@@ -141,7 +199,8 @@ func set_value(p_value: float) -> void:
 	_number.add_theme_font_size_override("font_size", font_size_for(value))
 	_number.size = Vector2(_number.get_minimum_size().x, 66)
 	_number.pivot_offset = Vector2(0, 33)
-	_combo.position = Vector2(_number.size.x + 10, 26)
+	_last.position = Vector2(_number.size.x + 8, 1)
+	_combo.position = Vector2(_number.size.x + LAST_SIDE + 16, 20)
 	_number.add_theme_color_override("font_color", heat_color(value))
 
 
@@ -178,6 +237,7 @@ func on_event(event: Dictionary, mult: TeamMult) -> void:
 func refresh(mult: TeamMult) -> void:
 	tooltip_text = "%s\n%s" % [breakdown(mult.value(), mult.rows()), rule_text()]
 	_streak = mult.streak
+	show_last(mult.last_element, mult.bridged)
 	_combo.text = "Combo %d" % _streak if _streak > 1 else ""
 	for element: int in ELEMENTS:
 		var fits := mult.fits(element)
@@ -297,8 +357,12 @@ func _float_text(text: String, color: Color, id: StringName = &"", element: int 
 	for child in get_children():
 		if child is HBoxContainer and not child.is_queued_for_deletion():
 			waiting += 1
+<<<<<<< HEAD
 	# Right of the number and of the elements, under the combo length.
 	row.position = Vector2(maxf(width + 14.0, SIZE.x), 70 + 28 * (waiting % 4))
+=======
+	row.position = Vector2(width + LAST_SIDE + 18.0, 44 + 28 * (waiting % 4))
+>>>>>>> origin/main
 	row.modulate.a = 0.0
 	add_child(row, true) # Readable names: "Gain", "Gain2".
 	var tween := row.create_tween()
