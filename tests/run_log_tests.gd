@@ -30,6 +30,12 @@ func _test_pack() -> void:
 		t.check(typeof(fight["act"]) == TYPE_INT and typeof(fight["seconds"]) == TYPE_FLOAT
 			and typeof(fight["mult"]) == TYPE_FLOAT and typeof(fight["units"][0]["damage"]) == TYPE_INT
 			and typeof(fight["sources"][0][7]) == TYPE_INT, "run log: whole numbers are int again")
+	var sample := RunLog.unpack(JSON.stringify(fixture[0]))
+	for i in 1000:
+		sample["seconds"] = snappedf(i * 0.1, 0.1)
+		sample["mult"] = snappedf(1.0 + i * 0.01, 0.01)
+		if RunLog.unpack(RunLog.pack(sample)) != sample:
+			t.check(false, "run log: %s s and x%s survive packing" % [sample["seconds"], sample["mult"]])
 	for broken: String in ["", "{", "[]", "{\"act\":1}"]:
 		t.check(RunLog.unpack(broken) == {}, "run log: broken text gives {} (%s)" % broken)
 

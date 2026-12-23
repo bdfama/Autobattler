@@ -36,7 +36,7 @@ static func entry(sim: BattleSim, encounter: EncounterData, act: int, floor_numb
 
 
 static func pack(fight: Dictionary) -> String:
-	return JSON.stringify(fight, "", false, true) # Full precision, so the floats come back the same.
+	return JSON.stringify(fight, "", false)
 
 
 ## {} when the text is not a whole entry.
@@ -53,6 +53,9 @@ static func unpack(text: String) -> Dictionary:
 	for source: Variant in data["sources"]:
 		if not source is Array or source.size() != SOURCE_SIZE or not source[4] is Dictionary:
 			return {}
+	# Rounded like in entry(): reading JSON can be off in the last digit.
+	data["seconds"] = snappedf(data["seconds"], 0.1)
+	data["mult"] = snappedf(data["mult"], 0.01)
 	return _whole(data)
 
 
