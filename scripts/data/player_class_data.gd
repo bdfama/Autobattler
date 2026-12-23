@@ -9,6 +9,9 @@ extends Resource
 @export var element: CardData.Element = CardData.Element.NEUTRAL
 ## Portrait or 48x48 sprite. Empty = colored placeholder.
 @export var art: Texture2D
+## The figure next to the board: a folder picture like hero art (see PlayerFigure).
+## Null = the default figure.
+@export var figure: Texture2D
 ## Lower numbers are listed first in the class select screen.
 @export var sort_order: int = 0
 

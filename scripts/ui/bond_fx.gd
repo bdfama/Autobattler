@@ -17,6 +17,7 @@ const WIND := Color(0.6, 0.85, 1.0)
 const VOID := Color(0.66, 0.4, 1.0)
 const SPARK := Color(1.0, 0.75, 0.2)
 
+var you_figure: PlayerFigure
 var you_bar: YouBar
 var _board: BoardView
 var _tokens: Dictionary ## unit id -> UnitToken, shared with the battle screen.
@@ -182,7 +183,7 @@ func _on_catch(event: Dictionary) -> String:
 	var body: Dictionary = token.body_picture() if token != null else {}
 	_shoot(1.4, func(t: float) -> void:
 		var alpha := clampf((1.0 - t) * 2.5, 0.0, 1.0)
-		var bottom := you + Vector2(0, -20)
+		var bottom := you + (Vector2(64, 46) if you_figure != null else Vector2(0, -20)) # Beside the figure, towards the enemies.
 		if not body.is_empty():
 			var size: Vector2 = body["rect"].size
 			var tint := Color(0.65, 0.85, 1.0, 0.7 * alpha) if fallen else Color(1.6, 1.4, 1.2, alpha) if t < 0.15 else Color(1, 1, 1, alpha)
@@ -220,6 +221,8 @@ func _fade(unit: String, alpha: float) -> void:
 		token.modulate.a = alpha
 	if you_bar != null:
 		you_bar.modulate.a = alpha
+	if you_figure != null:
+		you_figure.modulate.a = alpha
 
 
 func _show_again(unit: String) -> void:
@@ -378,6 +381,8 @@ func _center(unit_id: String) -> Vector2:
 
 
 func _you() -> Vector2:
+	if you_figure != null and is_inside_tree():
+		return to_local(you_figure.chest())
 	if you_bar == null or not is_inside_tree():
 		return Vector2(150, 660)
 	return to_local(you_bar.global_position + you_bar.size / 2.0)

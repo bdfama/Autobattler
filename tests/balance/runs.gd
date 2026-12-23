@@ -7,6 +7,9 @@ var talk_rng := RandomNumberGenerator.new() # its own, so TALK=0 plays the same 
 var casts := 0
 var rerolls := 0
 var packs := 0
+var mults := []
+## Charm rules whose value depends on the board or the run; the rest is judged by rarity.
+const BOARD_RULES: Array[StringName] = [&"elements", &"mono", &"front", &"merged", &"unmerged", &"gold", &"bosses"]
 func _initialize(): go.call_deferred()
 func fight(stat: Dictionary) -> String:
 	var enc = run.current_encounter()
@@ -53,6 +56,9 @@ func fight(stat: Dictionary) -> String:
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, run.hp, run.max_hp, hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout)
+	sim.use_charms(run.charms, run.charm_context())
+	sim.hold_skills = true
+	var smart: bool = OS.get_environment("ORDER") != "0" # 0 = cards in hand order, skill cards run out
 	run.lock_gear()
 	var hand: Array = run.draw_hand()
 	var ev: Array = sim.start()
@@ -67,10 +73,13 @@ func fight(stat: Dictionary) -> String:
 			keep = love.get_cost()
 			if keep <= energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
 				energy -= keep; keep = 0; sim.play_spell(love); casts += 1
-		for c in hand.duplicate():
+		var next: CardInstance = BattleBot.pick_card(sim, typed_hand(hand), energy - keep) if smart and (sim.tick > 20 or solo) else null
+		for c in ([next] if next != null else ([] if smart else hand.duplicate())):
 			if c.data.is_castable() and c.get_cost() <= energy - keep and (sim.tick > 20 or solo) and not sim.finished:
 				energy -= c.get_cost(); hand.erase(c); sim.play_spell(c); run.use_spell(c); played += 1; break
-		ev = sim.take_events() if false else sim.step()
+		if smart and not sim.finished: BattleBot.play_skills(sim)
+		ev = sim.step()
+	mults.append([run.act, sim.mult.best])
 	var fallen: Array[CardInstance] = []
 	var wounds := {}
 	for u in sim.units:
@@ -85,6 +94,46 @@ func fight(stat: Dictionary) -> String:
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
+func typed_hand(hand: Array) -> Array[CardInstance]:
+	var result: Array[CardInstance] = []
+	result.assign(hand)
+	return result
+func charm_score(c: CharmData) -> float:
+	if c.rule in BOARD_RULES:
+		var before: float = run.start_mult()["value"]
+		var kept: Array[CharmData] = run.charms.duplicate()
+		run.charms.append(c)
+		var gain: float = run.start_mult()["value"] - before
+		run.charms.assign(kept)
+		return gain
+	return 0.1 * (1 + run._rarity_rank(c.rarity))
+# The best charm of `offer`: fills a free seat, else replaces the lowest rarity if it is rarer.
+# Returns {"index", "replace"}, or {} to skip.
+func pick_charm(offer: Array[CharmData]) -> Dictionary:
+	var best := -1
+	var best_score := -1.0
+	for i in offer.size():
+		var s := charm_score(offer[i])
+		if s > best_score: best = i; best_score = s
+	if best < 0: return {}
+	if run.charms.size() < run.rules.charm_seats: return {"index": best, "replace": -1}
+	var low := 0
+	for i in run.charms.size():
+		if run._rarity_rank(run.charms[i].rarity) < run._rarity_rank(run.charms[low].rarity): low = i
+	return {"index": best, "replace": low} if run._rarity_rank(offer[best].rarity) > run._rarity_rank(run.charms[low].rarity) else {}
+# Adds first, then the mirror, then the TIMES charms; without one the mirror copies the last add.
+func order_charms():
+	var adds: Array = run.charms.filter(func(c): return c.op == CharmData.Op.ADD)
+	var mirrors: Array = run.charms.filter(func(c): return c.op == CharmData.Op.COPY)
+	var times: Array = run.charms.filter(func(c): return c.op == CharmData.Op.TIMES)
+	var last: Array = [adds.pop_back()] if times.is_empty() and not adds.is_empty() else []
+	var order: Array = adds + mirrors + last + times
+	for i in order.size(): run.move_charm(run.charms.find(order[i]), i)
+func take_charm():
+	if run.charm_offer.is_empty(): return
+	var pick := pick_charm(run.charm_offer)
+	if pick.is_empty() or not run.take_charm_offer(pick["index"], pick["replace"]): run.skip_charm_offer()
+	order_charms()
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
 func shop():
 	var relics: Array[RelicData] = run.random_relics(run.rules.shop_relics)
@@ -99,7 +148,13 @@ func shop():
 		if OS.get_environment("SHOPRELIC") != "0":
 			for r in relics:
 				if run.spend_gold(run.rules.relic_price): run.add_relic(r)
-		if pack != &"":
+		if pack == &"charms":
+			var found: Array[CharmData] = run.open_charm_pack()
+			if found.size():
+				var pick := pick_charm(found)
+				if not pick.is_empty(): run.add_charm(found[pick["index"]], pick["replace"])
+				order_charms(); packs += 1; pack = &""
+		elif pack != &"":
 			var picks: Array = run.open_pack(pack)
 			if picks.size():
 				picks.sort_custom(func(a, b): return val(a) > val(b))
@@ -112,6 +167,9 @@ func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
 	for kv in OS.get_environment("SET").split(",", false):
+		if kv.begins_with("hp="): # hp=1.2/1.6/2.0 -> mult_hp_per_act
+			db.rules.mult_hp_per_act.assign(Array(kv.trim_prefix("hp=").split("/")).map(func(v): return float(v)))
+			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
 	var loved := [0, 0, 0]; var talks := 0
 	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
@@ -121,7 +179,8 @@ func go():
 		var had_love := false
 		for id in OS.get_environment("RELIC").split(",", false):
 			for r in db.all_relics(): if String(r.id) == id: run.add_relic(r)
-		while run.active and run.act <= 3:
+		take_charm()
+		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else 3):
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0
 			for h in run.heroes(): hurt += h.wound
@@ -129,6 +188,7 @@ func go():
 			opts.sort_custom(func(a, b): return score(run.map[a].type, hurt) > score(run.map[b].type, hurt))
 			var scr: String = run.enter_node(opts[0])
 			if scr == "battle": scr = fight(stat)
+			take_charm() # After an elite or a boss.
 			if scr == "reward":
 				if run.map[run.current_node].is_battle():
 					var elite: bool = run.is_elite_node()
@@ -166,6 +226,10 @@ func go():
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
 	var n := float(reached.size())
 	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n])
+	for act in [1, 2, 3]:
+		var b: Array = mults.filter(func(m): return m[0] == act).map(func(m): return m[1])
+		b.sort()
+		if b.size(): print("best mult act %d median %.1f p90 %.1f max %.1f" % [act, b[b.size() / 2], b[int(b.size() * 0.9)], b[-1]])
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
 		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n])

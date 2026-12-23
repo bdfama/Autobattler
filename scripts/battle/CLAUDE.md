@@ -19,7 +19,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Target median fight at 1x with spells: normal 14-22 s, elite 20-35 s, boss 30-50 s; overbuilt teams win normals under 6 s. Re-measure after changing stats or these levers, over whole runs: wounds carry over, so numbers that look fine per fight can still kill a run.
 - Relic hooks (`RelicEffect.on_second/on_attack/on_enemy_died/on_half_hp/on_card_played`, `first_attack_crit`, `cheat_death_percent`) run through `_relic_hook`; a relic that did something emits a "relic" event. Relic effects go through `apply_relic_effects`, which restores the state of an effect it interrupts.
 - Wounds: heroes start with `CardInstance.wound` (fraction of HP missing), applied after relics.
-- Player HP: with no heroes left enemies hit the player (`player_damage_factor`); overtime after `overtime_seconds`.
+- Player HP: with no heroes left enemies walk to You at `PLAYER_CELL` (0, 10), off the board, and hit from attack range, or from where they stand if they cannot get closer (`player_damage_factor`); overtime after `overtime_seconds`.
 - Nothing left to do (`nothing_left_to_do(hand)`: no heroes, no gear on You, no castable card): the screen calls `skip_to_end()`, which steps to the real result at once and pauses on a card draw.
 - Effects (`scripts/data/effects/`): Damage, Block, Heal, ApplyStatus, DrawCards, GainEnergy, AddCurseCard, StatMod, Mana, Cleanse, Revive, Pull, Corrupt, HpCost. `per_level` is the bonus per level. Effects get targets through `effect_targets` (`target_count`); card text goes through `describe_in(level, circle)`.
 - Stat mods (`add_mod`, `BattleUnit.mods/mod/mod_applied`) are separate from relic `bonus`: fields change by deltas only, `speed` is applied in `attack_interval_ticks()` (never written to `attack_ticks`). Stat keys and caps: `StatModEffect`, `_refresh_mods`. Same key renews. Roll dice only when a chance is > 0.
@@ -37,6 +37,20 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - `play_spell`: SELF effects go to `focus`. With no living heroes, the player side's ALL_ALLIES / WEAKEST_ALLY mean You (curses too).
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack, no bonus while disarmed.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
+
+## Mult and charms (`TeamMult`, `sim.mult`; `CharmData`; numbers `rules` group "Mult")
+- All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Poison/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember, Giant Slayer), damage by the target's max HP (`lose_hp(..., false)`).
+- Everything derived from a hit (lifesteal, reflect, relic and tile `after_hit`/`after_dot`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
+- One base row "cards" (the order), then charm seats left to right. Every played card (spells, skill cards, neutral ones too) counts for `card`/`cards`; reactions add nothing without a charm. A card counts before its own damage; so does a hero's `cast_all` (skill charm). Crit and kill count after the hit. No rng.
+- Order: `fits()` = first card, same element, `OPPOSITES` pair, or Shadow/Light before or now. Fitting cards in a row gain `mult_step`, 2x, ... up to `mult_step_max`; a misfit gains 0 and resets `streak`; neutral changes nothing. The base row's `amount` is the total the order gave (`count` 1). `same`/`opposite` look at `last_element`, `dusk` is any Shadow/Light card.
+- `use_charms` before `start()` fixes the board conditions. Event `mult` {value, gain, id, index}, kept by `skip_to_end`.
+- `mult_gain` / `mult_gain_skill` are dry runs without crits or random targets; reactions are estimates (fusion casts count none).
+
+## Skill cards (`hold_skills`, default false = cast at once)
+- A full bar of your side (not the curse) holds: mana stays full, `gain_mana`/`add_mana` do nothing, `is_holding(unit)`. `ready_skills()` rows carry the `BattleUnit` in "unit" and `play_skill(unit)` takes it; events `skill_ready` {unit id} and `skill_gone` {unit id, played}.
+- The card's name and element come from `next_cast()`, which shares `_hero_entry` with `cast_all`.
+- `skill_card_seconds` only run while playable (not stunned, silenced, asleep); then `cast_all` without card Mult. Drained mana or death removes the card. Repeats (echo, twin) and relics calling `cast_all` never make cards. Skill cards don't fire relic `on_card_played`. `skip_to_end` casts waiting cards at once.
+- Headless player: `BattleBot.play_skills(sim)` after each step, `BattleBot.pick_card(sim, cards, energy)`.
 
 ## Fusion skills and rule perks
 - A merged hero whose kept half has `data/fusion_skills/<unit id>.tres` (`FusionSkillData`, numbers in `values`, `*_power` = skill power factor) casts it first: `hero_skills[0]` = {"unit", "index": -1, "fusion"}, so check `has("fusion")` before using `index`. Rules in `FusionRules` (`sim.fusion_rules`, null without one). Damage goes through `isolated_hit`: both elements, one reaction per cast; ticks own element, no marks.

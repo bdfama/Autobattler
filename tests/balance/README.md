@@ -40,8 +40,18 @@
   +0.035; Reaper +0.004 and Guardian +0.000 have no number to tune (Guardian fires in 4% of fights).
 - 2026-12-22, merge skills, 400 runs per build (seeds from 0, 5000, 10000, 15000), before the change -> after evening out:
   mage 44 -> 54%, warrior 35 -> 41%. Mage is above the target; fusion skills and rule perks both add to it.
+- 2026-12-23, Mult (card order, skill cards, charms; `mult_hp_per_act` 1.4 / 2.8 / 8, Eternal x1.25 per act; shop and 20 heroes in): the bot
+  plays the order that raises the Mult most (`BattleBot`), `ORDER=0` ignores it. 80 runs: warrior 42%, mage 67% clear. With `ORDER=0`
+  0% / 0% and alone 12% / 12% (32 runs each). Best Mult per fight, median: x2-3 in act 1, x6-7 in act 2, x16-18 in act 3.
+  A person plays the order worse than the bot, so its share may lie above the old 40% target. `SET=hp=1.4/2.8/8` tries other HP factors,
+  `MAXACT=6` plays on into Eternal.
 - 2026-12-22, shop and merge skills together (200 runs, seeds from 0 and 5000): warrior 41%, mage 67%. Mage is far above the target.
+- 2026-12-23, enemies walk up to the Player instead of hitting from afar: `solo_damage_factor` 0.3 -> 0.4 makes up for the free
+  seconds. With the new shop and merge skills, 200 runs, before -> after: alone mage 11 -> 14%, warrior 20 -> 16%.
+- 2026-12-23, Mult together with the walking enemies: alone with 0.5 only warrior 3%, mage 21% (60 runs), so `solo_damage_factor` is back
+  to 0.3: warrior 14%, mage 25% (48 runs, `SOLO=1`).
 - `for p in 0 1 2; do LOVE=1 N=300 PART=$p PARTS=3 godot --headless --path . -s tests/balance/bonds.gd & done; wait` (~1 min): what each
   love skill adds (without `LOVE=1` also Trust and Close). `TALK=70` in `runs.gd` lets the bot talk at campfires (% fitting answers).
   2026-12-23: love skills +0.04 (Climb On, 3 hits for 8 s, tuned after the whole runs) to +0.07, median +0.047; Trust +0.01 or less, Close catches a hit in ~5% of fights.
   201 runs per class with heroes, TALK=0 -> 70: warrior 44 -> 48%, mage 63 -> 67%; love in 63 / 70% of runs, mostly in act 2.
+- 2026-12-23, talking together with Mult, charms and walking enemies (60 runs, `TALK=70`): warrior 56%, mage 68% (Mult alone: 42 / 67%).

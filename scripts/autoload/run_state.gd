@@ -12,7 +12,8 @@ const LOVE_FRIENDS := "Friends for life."
 const LOVE_LATER := "Not yet."
 const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than gold.", "Then I wait. The fire is not going anywhere."]
 ## Kinds of surprise pack a shop can sell; a new kind also needs a case in _pack_pool().
-const PACK_KINDS: Array[StringName] = [&"heroes", &"cards"]
+const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms"]
+const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 
 var active: bool = false
 ## This run is the one in the autosave (RunSave), so ending it clears the file. Runs that
@@ -33,6 +34,11 @@ var board: Dictionary = {}
 var relics: Array[RelicData] = []
 ## Relic id -> stacks of relics that grow during the run.
 var relic_stacks: Dictionary = {}
+## Charms in their seats, left to right (at most rules.charm_seats); they raise the Mult.
+var charms: Array[CharmData] = []
+## Charms to take one of (run start, elite, boss); empty = no choice.
+var charm_offer: Array[CharmData] = []
+var bosses_beaten: int = 0
 ## Heroes and skills of the previous fight ("" = no fight yet), see _fingerprint().
 var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
@@ -110,6 +116,9 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	board.clear()
 	relics.clear()
 	relic_stacks.clear()
+	charms.clear()
+	charm_offer.clear()
+	bosses_beaten = 0
 	_team_fingerprint = ""
 	afflictions.clear()
 	blessings.clear()
@@ -135,6 +144,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	pending_next_act = false
 	_update_you_slots()
 	_generate_map()
+	_offer_start_charms()
 	active = true
 	changed.emit()
 
@@ -668,6 +678,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	if map[current_node].type == MapNode.Type.BOSS:
 		# Every boss gives a relic. The last boss of an act opens the next act.
 		pending_relic_choice = true
+		bosses_beaten += 1
 		# The first three also give a buff tile.
 		_offer_tiles()
 		if map[current_node].floor_index == act_floors() - 1:
@@ -675,9 +686,12 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 			if act == rules.bosses_per_act.size() and not cleared_all_acts:
 				cleared_all_acts = true
 				SaveManager.add_gems(rules.victory_gems)
+		charm_offer = random_charms(CHARM_OFFERS)
 		changed.emit()
 		return "reward"
 	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
+	if is_elite_node():
+		charm_offer = random_charms(CHARM_OFFERS)
 	changed.emit()
 	return "reward"
 
@@ -1595,8 +1609,10 @@ func shop_pack() -> StringName:
 
 
 ## Pays for a pack and returns its cards; the player takes one with acquire() for free.
-## Empty and nothing paid when short of gold or of cards.
+## Empty and nothing paid when short of gold or of cards. Charm packs: open_charm_pack().
 func open_pack(kind: StringName) -> Array[CardData]:
+	if kind == &"charms":
+		return []
 	var pool := _pack_pool(kind)
 	if pool.size() < rules.pack_options or not spend_gold(rules.pack_price):
 		return []
@@ -1605,7 +1621,15 @@ func open_pack(kind: StringName) -> Array[CardData]:
 	return _draw_offers(pool, rules.pack_options, _is_known_spell, rules.known_spell_share, true)
 
 
-## The acquirable cards of the reward pool that a pack of this kind draws from.
+## Pays for a charm pack and returns its charms; the player takes one with add_charm() for
+## free. Empty and nothing paid when short of gold or of charms.
+func open_charm_pack() -> Array[CharmData]:
+	if _charm_pool().size() < rules.pack_options or not spend_gold(rules.pack_price):
+		return []
+	return random_charms(rules.pack_options)
+
+
+## The charms, or the acquirable cards of the reward pool, that a pack of this kind draws from.
 func _pack_pool(kind: StringName) -> Array:
 	var pool := CardDB.reward_pool().filter(can_acquire)
 	match kind:
@@ -1613,6 +1637,8 @@ func _pack_pool(kind: StringName) -> Array:
 			return pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
 		&"cards":
 			return pool.filter(func(c: CardData) -> bool: return c.is_castable())
+		&"charms":
+			return _charm_pool()
 	return []
 
 
@@ -1632,6 +1658,12 @@ func _draw_offers(group: Array, count: int, known: Callable, share: float, by_ra
 		group.erase(card)
 		picked.append(card)
 	return picked
+
+
+## Order of the rarities from low to high; the enum has Legendary before Epic.
+func _rarity_rank(rarity: CardData.Rarity) -> int:
+	return [CardData.Rarity.COMMON, CardData.Rarity.UNCOMMON, CardData.Rarity.RARE,
+			CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY].find(rarity)
 
 
 ## Common and Uncommon are one rarity tier.
@@ -1734,6 +1766,103 @@ func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
 				return Array(alternatives).any(func(who: String) -> bool: return RelicRules.fits(hero, who))):
 			return false
 	return true
+
+
+# ---------------------------------------------------------------- charms
+
+## What the charm rules read from the run, for BattleSim.use_charms().
+func charm_context() -> Dictionary:
+	return {"gold": gold, "bosses": bosses_beaten}
+
+
+## Seats a charm, or puts it in seat `replace_index` in place of that one.
+## False if you already have it, or all seats are full and no seat is given.
+func add_charm(charm: CharmData, replace_index := -1) -> bool:
+	if charm == null or charms.has(charm):
+		return false
+	if replace_index >= 0 and replace_index < charms.size():
+		charms[replace_index] = charm
+	elif charms.size() < rules.charm_seats:
+		charms.append(charm)
+	else:
+		return false
+	changed.emit()
+	return true
+
+
+## Takes the charm out of seat `from` and inserts it at seat `to`; the others shift.
+func move_charm(from: int, to: int) -> void:
+	if from < 0 or from >= charms.size() or to < 0 or to >= charms.size() or from == to:
+		return
+	var charm: CharmData = charms.pop_at(from)
+	charms.insert(to, charm)
+	changed.emit()
+
+
+## Charms to offer: none you own, only ones for your class (and with heroes, if they need
+## them), no rarer than `max_rarity`, drawn by rarity tier like relics.
+func random_charms(count: int, max_rarity: CardData.Rarity = CardData.Rarity.LEGENDARY) -> Array[CharmData]:
+	var tiers := {} ## tier rarity -> Array[CharmData]
+	for charm in _charm_pool():
+		if _rarity_rank(charm.rarity) > _rarity_rank(max_rarity):
+			continue
+		var tier := _rarity_tier(charm.rarity)
+		if not tiers.has(tier):
+			tiers[tier] = []
+		tiers[tier].append(charm)
+	var picked: Array[CharmData] = []
+	while picked.size() < count and not tiers.is_empty():
+		var chosen := _draw_tier(tiers.keys(), rules.relic_rarity_weights)
+		var pool: Array = tiers[chosen]
+		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		if pool.is_empty():
+			tiers.erase(chosen)
+	return picked
+
+
+func _charm_pool() -> Array[CharmData]:
+	var class_id: StringName = player_class.id if player_class != null else &""
+	var has_heroes := not heroes().is_empty()
+	var list: Array[CharmData] = []
+	list.assign(CardDB.all_charms().filter(func(c: CharmData) -> bool:
+		return not charms.has(c) and (c.for_class == &"" or c.for_class == class_id) and (has_heroes or not c.needs_heroes)))
+	return list
+
+
+## The run starts with a choice of Commons, rolled from its own seed so that the other rolls
+## of a seeded run stay the same.
+func _offer_start_charms() -> void:
+	var seed_before := rng.seed
+	var state_before := rng.state
+	rng.seed = hash("%d:charms" % seed_value)
+	charm_offer = random_charms(CHARM_OFFERS, CardData.Rarity.COMMON)
+	rng.seed = seed_before
+	rng.state = state_before
+
+
+## Takes charm `index` of the offer. False (and the offer stays) if it can't be seated.
+func take_charm_offer(index: int, replace_index := -1) -> bool:
+	if index < 0 or index >= charm_offer.size() or not add_charm(charm_offer[index], replace_index):
+		return false
+	charm_offer.clear()
+	changed.emit()
+	return true
+
+
+func skip_charm_offer() -> void:
+	charm_offer.clear()
+	changed.emit()
+
+
+## The Mult a fight would start at with the board as it is: {"value": float,
+## "active": Array[bool] per seat, whether that charm will count}.
+func start_mult() -> Dictionary:
+	var sim := _preview_sim(_board_entries(), total_floor())
+	sim.use_charms(charms, charm_context())
+	var active_seats: Array[bool] = []
+	for i in charms.size():
+		active_seats.append(sim.mult.active(i))
+	return {"value": sim.mult.value(), "active": active_seats}
 
 
 # ---------------------------------------------------------------- relics

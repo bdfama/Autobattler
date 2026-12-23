@@ -125,6 +125,20 @@ extends Resource
 ## Seconds before the same enemy can be marked again after a reaction.
 @export var reaction_cooldown: float = 3.0
 
+@export_group("Mult")
+## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
+## Gain of the first card that fits the one before it; every next one in a row adds a step more.
+@export var mult_step: float = 0.1
+## Most that one card gains by its order.
+@export var mult_step_max: float = 0.5
+## Fight time a skill card waits before the hero casts it alone.
+@export var skill_card_seconds: float = 6.0
+## Extra enemy HP factor per act, to answer the Mult.
+@export var mult_hp_per_act: Array[float] = [1.4, 2.8, 8.0]
+## Eternal: every further act multiplies the last entry by this.
+@export var mult_hp_eternal: float = 1.25
+@export var charm_seats: int = 5
+
 @export_group("You")
 ## Gear slots of the player in act 1; one more per act, up to the maximum.
 @export var you_slots: int = 2

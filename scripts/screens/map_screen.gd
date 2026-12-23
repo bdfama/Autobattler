@@ -54,8 +54,10 @@ func _ready() -> void:
 	_update_team()
 	if not _options.is_empty():
 		_select((_options.size() - 1) / 2, false)
+	_add_charms()
 	_base_children = get_child_count()
 	RunState.changed.connect(_update_team)
+	CharmPicker.open_offer(self)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -107,6 +109,13 @@ func _add_header() -> void:
 	tools.add_child(give_up)
 	tools.position = Vector2(1280 - 16 - 186, 1)
 	add_child(tools)
+
+
+## The charm seats above the carousel; charms can be reordered here.
+func _add_charms() -> void:
+	var bar := CharmBar.new().setup(true)
+	bar.position = Vector2(1280 - 16 - CharmBar.width(), 56)
+	add_child(bar)
 
 
 func _add_buttons() -> void:

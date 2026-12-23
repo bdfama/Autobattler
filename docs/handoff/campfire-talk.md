@@ -35,4 +35,4 @@ work on skill cards: Trust = starts half loaded, Close = loads faster, half hear
 
 ## Status
 Built and tested; pull request open. To do: the other 11 heroes once they have art, the detailed art (January 2027), skill cards for the Mage.
-Close catches a hit in only about 5% of fights, because enemies reach You only when no hero is left; look again when enemies walk to the Player figure.
+Close catches a hit in only about 5% of fights, because enemies reach You only when no hero is left (they now walk to the Player figure first).

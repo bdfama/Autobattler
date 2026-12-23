@@ -174,6 +174,11 @@ func _drop() -> void:
 	cast_requested.emit(dropped, focus, aim)
 
 
+## Where an aimed card would land with the pointer where it is, NO_AIM off the field.
+func aim_spot() -> Vector2:
+	return _aim_at(_point) if _on_field(_point) else BattleSim.NO_AIM
+
+
 func hint() -> String:
 	var verb := "Release" if _dragging else "Click"
 	var title := card.data.display_name
@@ -280,7 +285,7 @@ func _aim_at(point: Vector2) -> Vector2:
 
 
 func _focus_at(point: Vector2) -> BattleUnit:
-	if _you_bar.get_global_rect().has_point(point):
+	if _you_bar.covers(point):
 		return sim.commander
 	if covered.call(point):
 		return null
