@@ -2,7 +2,7 @@ class_name OfferPopup
 extends Control
 ## Full-screen close-up of one thing: its picture on a tilted card with stripes in the element
 ## color, beside it the card with everything it does, and Buy and Close below. Esc, right click
-## or a click beside it closes it. Fill it with `card_info`, `relic_info` or an own dictionary:
+## or a click beside it closes it. Fill it with `card_info`, `relic_info`, `charm_info` or an own dictionary:
 ## title, kind, picture, zoom (size of the picture), element, rarity (-1 = none), level,
 ## origin, strip ([icon, text, tooltip] entries), blocks ([heading, text, muted]), price
 ## (< 0 = nothing to buy), maxed.
@@ -119,6 +119,16 @@ static func relic_info(relic: RelicData) -> Dictionary:
 		"element": CardData.Element.NEUTRAL, "rarity": relic.rarity if UiKit.has_rarity(relic) else -1,
 		"level": 0, "origin": CardInstance.Origin.NONE, "price": CardDB.rules.relic_price, "maxed": false,
 		"strip": [["", "Relic", "Always active once you have it"]], "blocks": [["", relic.build_description(), false]],
+	}
+
+
+static func charm_info(charm: CharmData) -> Dictionary:
+	return {
+		"title": charm.display_name, "kind": "Charm", "picture": charm.art, "zoom": Vector2(256, 256),
+		"element": CardData.Element.NEUTRAL, "rarity": charm.rarity, "level": 0,
+		"origin": CardInstance.Origin.NONE, "price": -1, "maxed": false,
+		"strip": [["", "Charm", "Raises your Mult; charms count from left to right"]],
+		"blocks": [["", charm.build_description(), false]],
 	}
 
 

@@ -964,6 +964,23 @@ func _test_team_screen() -> void:
 	screen.show_tab(2)
 	await process_frame
 	check(screen.find_children("Tile_*", "Button", true, false).is_empty(), "no relics, no tiles")
+	run.charms.assign(lib.charms.values().slice(0, 3))
+	screen.show_tab(2)
+	await process_frame
+	var seats: Control = screen.find_child("Charms", true, false)
+	check(seats.find_children("Charm_*", "Button", true, false).size() == lib.rules.charm_seats, "a seat per charm on the Relics tab")
+	var first: CharmData = run.charms[0]
+	seats._drop_on(Vector2.ZERO, {"charm_seat": 0}, 2)
+	check(run.charms[2] == first, "dragging a charm moves it")
+	await process_frame
+	for i in lib.charms.size():
+		run.charms.assign([lib.charms.values()[i]])
+		seats.refresh()
+		_press(seats, "Charm_0")
+		var charm_card := screen.find_child("OfferPopup", false, false)
+		check(charm_card != null and charm_card.fits(), "charm %s opens and fits" % run.charms[0].id)
+		charm_card.free()
+	run.charms.clear()
 	_check_reachable(screen, "0 relics")
 	for i in 40:
 		run.add_relic(_test_relic("many_%d" % i, CardData.Rarity.COMMON))
@@ -982,6 +999,8 @@ func _test_team_screen() -> void:
 	screen.show_tab(3)
 	await process_frame
 	var view: Node = screen.find_child("Elements", true, false)
+	var gains: Array = range(6).map(func(i: int) -> String: return (view.find_child("Gain_%d" % i, true, false) as Label).text)
+	check(gains == ["+0.1", "+0.2", "+0.3", "+0.4", "+0.5", "+0"], "the card order example follows the rules: %s" % [gains])
 	var view_script: GDScript = load("res://scripts/ui/elements_view.gd")
 	var ring: Array = view_script.RING
 	for a: int in ring:

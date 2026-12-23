@@ -290,6 +290,13 @@ func _card_entry(group: Array) -> Control:
 ## Relics, then blessings and curses. A row of seats can go above the first section.
 func _build_relics() -> void:
 	var column := _scroll_column()
+	var heading := UiKit.title("Charms")
+	heading.add_theme_font_size_override("font_size", 32)
+	column.add_child(heading)
+	var charms := CharmBar.new().setup_large()
+	charms.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	charms.opened.connect(func(charm: CharmData) -> void: add_child(OfferPopup.new().setup(OfferPopup.charm_info(charm))))
+	column.add_child(charms)
 	if RunState.relics.is_empty() and RunState.blessings.is_empty() and RunState.afflictions.is_empty():
 		var empty := UiKit.label("No relics yet", 20, UiKit.MUTED)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

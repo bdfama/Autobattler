@@ -1,7 +1,7 @@
 class_name Diamond
 extends Button
-## A square button standing on its corner: a skill on the Heroes tab, an element on the
-## Elements tab. Set the fields, then it draws itself.
+## A square button standing on its corner: a skill on the Heroes tab, a charm on the Relics
+## tab, an element on the Elements tab. Set the fields, then it draws itself.
 
 const RIM := Color("b98d52")
 const HOT := Color("ffe09a")
@@ -9,6 +9,7 @@ const HOT := Color("ffe09a")
 var fill := Color("0d1416")
 var picture: Texture2D
 var picture_side := 0.0
+var picture_tint := Color.WHITE
 ## The picture is a painting that fills the diamond instead of an icon inside it.
 var cover := false
 var rim := RIM
@@ -64,4 +65,4 @@ func _draw() -> void:
 	elif picture != null:
 		var scale_by := picture_side / maxf(picture.get_width(), picture.get_height())
 		var drawn := picture.get_size() * scale_by
-		draw_texture_rect(picture, Rect2((size - drawn) / 2.0, drawn), false)
+		draw_texture_rect(picture, Rect2((size - drawn) / 2.0, drawn), false, picture_tint)

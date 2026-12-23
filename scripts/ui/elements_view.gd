@@ -1,7 +1,7 @@
 class_name ElementsView
 extends Control
-## The element hexagon, the combo of the two chosen elements and who is strong against whom,
-## laid out on a 1280x720 stage. Used by the Elements tab and the ElementsHelp popup.
+## The element hexagon, the combo of the two chosen elements, who is strong against whom and
+## how the card order builds the Mult, laid out on a 1280x720 stage. Used by the Elements tab and the ElementsHelp popup.
 
 ## Lightning is not in the game yet: only a dimmed entry here, no CardData element.
 const LIGHTNING := -1
@@ -11,8 +11,12 @@ const RING: Array[int] = [CardData.Element.FIRE, CardData.Element.NATURE, CardDa
 const CENTER := Vector2(320, 370)
 const RADIUS := Vector2(218, 200)
 const NODE_SIDE := 124.0
-const COMBO_BOX := Rect2(640, 88, 592, 292)
-const LOWER_BOX := Rect2(640, 392, 592, 238)
+const COMBO_BOX := Rect2(640, 84, 592, 226)
+const STRENGTH_BOX := Rect2(640, 316, 592, 142)
+const ORDER_BOX := Rect2(640, 464, 592, 172)
+## The example of the card order; the last one does not fit.
+const ORDER_EXAMPLE: Array[int] = [CardData.Element.FIRE, CardData.Element.FIRE, CardData.Element.WATER,
+	CardData.Element.LIGHT, CardData.Element.NATURE, CardData.Element.WATER]
 const FX := "res://art/fx/%s.tres"
 
 ## The two chosen elements, the older one first.
@@ -37,6 +41,7 @@ func _ready() -> void:
 	_combo.size = COMBO_BOX.size
 	add_child(_combo)
 	_strength_panel()
+	_order_panel()
 	var hint := UiKit.label("Thick lines are opposites. Click two elements for their combo.", 17, UiKit.MUTED)
 	hint.position = Vector2(40, 668)
 	hint.size = Vector2(560, 24)
@@ -119,7 +124,7 @@ func _refresh() -> void:
 		child.queue_free()
 	_combo.add_child(TeamScreen.frame("F_hot", COMBO_BOX.size, 30, 2))
 	var icons := HBoxContainer.new()
-	icons.position = Vector2(40, 30)
+	icons.position = Vector2(40, 22)
 	icons.add_theme_constant_override("separation", 10)
 	for i in 2:
 		if i > 0:
@@ -132,7 +137,7 @@ func _refresh() -> void:
 	var title := UiKit.title(combo.display_name if combo != null else "Coming with Lightning")
 	title.name = "ComboName"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.position = Vector2(42, 82)
+	title.position = Vector2(42, 66)
 	title.size = Vector2(500, 46)
 	_combo.add_child(title)
 	var animated := combo != null and ResourceLoader.exists(FX % combo.id)
@@ -141,7 +146,7 @@ func _refresh() -> void:
 	var words := shown.build_description(1) if shown != null else "This combo comes later, with Lightning."
 	var text := RulesText.create(words.replace(". ", ".\n"), CardData.Element.NEUTRAL, width, 19)
 	text.name = "ComboText"
-	text.position = Vector2(42, 136)
+	text.position = Vector2(42, 114)
 	text.size.x = width
 	text.tooltip_text = "Hit a marked enemy with the other element. Numbers for a level 1 hero, before bonuses and resists."
 	text.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -155,7 +160,7 @@ func _add_animation(frames: SpriteFrames) -> void:
 	var sprite := AnimatedSprite2D.new()
 	sprite.sprite_frames = frames
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.position = Vector2(COMBO_BOX.size.x - 118, 150)
+	sprite.position = Vector2(COMBO_BOX.size.x - 118, 116)
 	sprite.scale = Vector2.ONE * 2.0
 	_combo.add_child(sprite)
 	var anim := frames.get_animation_names()[0]
@@ -163,68 +168,130 @@ func _add_animation(frames: SpriteFrames) -> void:
 	sprite.play(anim)
 
 
-## Who hits whom harder, with the factors of the rules. On its own so another lower panel
-## can take its place.
+## A framed box with a heading.
+func _box(node_name: String, area: Rect2, title_text: String) -> Control:
+	var panel := Control.new()
+	panel.name = node_name
+	panel.position = area.position
+	panel.size = area.size
+	add_child(panel)
+	panel.add_child(TeamScreen.frame("f_brass", area.size, 20, 2))
+	var heading := UiKit.title(title_text)
+	heading.add_theme_font_size_override("font_size", 28)
+	heading.position = Vector2(0, 10)
+	heading.size = Vector2(area.size.x, 32)
+	panel.add_child(heading)
+	return panel
+
+
+## Who hits whom harder, with the factors of the rules.
 func _strength_panel() -> void:
 	var rules := CardDB.rules
-	var panel := Control.new()
-	panel.name = "Strength"
-	panel.position = LOWER_BOX.position
-	panel.size = LOWER_BOX.size
-	add_child(panel)
-	panel.add_child(TeamScreen.frame("f_brass", LOWER_BOX.size, 20, 2))
-	var heading := UiKit.title("Strong against")
-	heading.add_theme_font_size_override("font_size", 30)
-	heading.position = Vector2(0, 14)
-	heading.size = Vector2(LOWER_BOX.size.x, 34)
-	panel.add_child(heading)
+	var panel := _box("Strength", STRENGTH_BOX, "Strong against")
 	var fire := CardData.Element.FIRE
 	var shadow := CardData.Element.SHADOW
 	var strong := "x%s" % _number(rules.element_strong)
-	var rows: Array = [
-		[[fire, CardData.Element.NATURE, CardData.Element.WATER, fire], "",
+	var shade := "x" + _number(rules.shadow_factor)
+	# Per line its parts: elements, words after them, factors, tooltip.
+	var lines: Array = [
+		[[[fire, CardData.Element.NATURE, CardData.Element.WATER, fire], "",
 			[["up", strong], ["down", "x" + _number(rules.element_weak)]],
-			"Each one is strong against the next, and weak the other way round."],
-		[[shadow], "all others", [["up", "x" + _number(rules.shadow_factor)], ["down", "x" + _number(rules.shadow_factor)]],
+			"Each one is strong against the next, and weak the other way round."]],
+		[[[shadow], "all others", [["up", shade], ["down", shade]],
 			"Shadow deals more damage to every other element, and takes more from them."],
 		[[CardData.Element.LIGHT, shadow], "", [["up", strong]],
-			"Light is strong against Shadow, and normal against the rest."],
+			"Light is strong against Shadow, and normal against the rest."]],
 	]
-	for i in rows.size():
-		var row := HBoxContainer.new()
-		row.name = "Strong_%d" % i
-		row.position = Vector2(34, 62 + i * 52)
-		row.size = Vector2(LOWER_BOX.size.x - 68, 44)
-		row.add_theme_constant_override("separation", 10)
-		row.tooltip_text = rows[i][3]
-		panel.add_child(row)
-		var elements: Array = rows[i][0]
-		for j in elements.size():
-			if j > 0:
-				row.add_child(_arrow())
-			var back := PanelContainer.new()
-			back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var style := StyleBoxFlat.new()
-			style.bg_color = _color(elements[j])
-			style.border_color = UiKit.TRIM
-			style.set_border_width_all(2)
-			style.set_content_margin_all(5)
-			back.add_theme_stylebox_override("panel", style)
-			var icon := TeamScreen.picture(_texture(elements[j]), Rect2(0, 0, 32, 32), false)
-			icon.custom_minimum_size = Vector2(32, 32)
-			back.add_child(icon)
-			row.add_child(back)
-		if rows[i][1] != "":
+	for i in lines.size():
+		var line := HBoxContainer.new()
+		line.position = Vector2(30, 46 + i * 42)
+		line.size = Vector2(STRENGTH_BOX.size.x - 60, 36)
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_theme_constant_override("separation", 34)
+		panel.add_child(line)
+		for part: Array in lines[i]:
+			line.add_child(_strong_part(part))
+
+
+func _strong_part(part: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Strong"
+	row.add_theme_constant_override("separation", 8)
+	row.tooltip_text = part[3]
+	var elements: Array = part[0]
+	for i in elements.size():
+		if i > 0:
 			row.add_child(_arrow())
-			var rest := UiKit.label(rows[i][1], 17, UiKit.INK)
-			rest.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			row.add_child(rest)
-		var gap := Control.new()
-		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(gap)
-		for factor: Array in rows[i][2]:
-			row.add_child(UiKit.stat(factor[0], factor[1], 18, UiKit.BETTER if factor[0] == "up" else UiKit.WORSE))
+		row.add_child(_chip(elements[i], 26, UiKit.TRIM))
+	if part[1] != "":
+		row.add_child(_arrow())
+		var rest := UiKit.label(part[1], 17, UiKit.INK)
+		rest.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(rest)
+	for factor: Array in part[2]:
+		row.add_child(UiKit.stat(factor[0], factor[1], 17, UiKit.BETTER if factor[0] == "up" else UiKit.WORSE))
+	return row
+
+
+## An example of the card order, with the gains the fight itself would give.
+func _order_panel() -> void:
+	var panel := _box("Order", ORDER_BOX, "Card order builds your Mult")
+	panel.tooltip_text = "All your damage is multiplied by the Mult.\nEvery card that fits adds more, up to +%s per card.\nA card that doesn't fit adds nothing, and the next one starts at +%s again; the Mult you have stays." \
+		% [_number(CardDB.rules.mult_step_max), _number(CardDB.rules.mult_step)]
+	var row := HBoxContainer.new()
+	row.name = "Example"
+	row.position = Vector2(20, 46)
+	row.size = Vector2(ORDER_BOX.size.x - 40, 66)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+	var mult := TeamMult.new(CardDB.rules, func(_kind: String, _data: Dictionary) -> void: pass)
+	for i in ORDER_EXAMPLE.size():
+		if i > 0:
+			var arrow := _arrow()
+			arrow.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			arrow.custom_minimum_size.y = 40
+			row.add_child(arrow)
+		var before := mult.value()
+		mult.count_card(ORDER_EXAMPLE[i], 1)
+		var gain := mult.value() - before
+		var fits := gain > 0.0
+		var step := VBoxContainer.new()
+		step.custom_minimum_size.x = 48
+		step.add_theme_constant_override("separation", 1)
+		step.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var chip := _chip(ORDER_EXAMPLE[i], 30, UiKit.GOLD if fits else UiKit.WORSE)
+		chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		step.add_child(chip)
+		var value := UiKit.heading("+" + _number(gain) if fits else "+0", 17, UiKit.BETTER if fits else UiKit.WORSE)
+		value.name = "Gain_%d" % i
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		step.add_child(value)
+		row.add_child(step)
+	var words := UiKit.label("Fits: the same element, its opposite, Light or Shadow.\nAfter Light or Shadow anything fits.", 15, UiKit.MUTED)
+	words.position = Vector2(20, 109)
+	words.size = Vector2(ORDER_BOX.size.x - 40, 40)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(words)
+
+
+## An element's icon on its own color.
+func _chip(element: int, side: float, rim: Color) -> PanelContainer:
+	var back := PanelContainer.new()
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var style := StyleBoxFlat.new()
+	style.bg_color = _color(element)
+	style.border_color = rim
+	style.set_border_width_all(2)
+	style.set_content_margin_all(4)
+	back.add_theme_stylebox_override("panel", style)
+	var icon := TeamScreen.picture(_texture(element), Rect2(0, 0, side, side), false)
+	icon.custom_minimum_size = Vector2(side, side)
+	back.add_child(icon)
+	return back
 
 
 func _arrow() -> Label:
