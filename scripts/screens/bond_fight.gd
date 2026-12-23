@@ -38,7 +38,7 @@ func held(hand: Array[CardInstance]) -> int:
 
 
 ## A small heart in place of the uses of the card, and why it can't be played.
-func dress(views: Array[CardView]) -> void:
+func dress(views: Array[HandCard]) -> void:
 	for view in views:
 		if card == null or view.instance != card:
 			continue

@@ -84,11 +84,33 @@ static func attach(control: Control, info: Dictionary) -> void:
 static func show_for(control: Control, info: Dictionary) -> void:
 	CardReadout.show_for(control, info["title"], _kind_line(info),
 		info["text"], UiKit.SKILL_COLOR, info["element"], "", true, info.get("shape", -1))
+	if info.has("combo_type"):
+		mark_type(info["combo_type"])
 
 
 static func _kind_line(info: Dictionary) -> String:
-	var line: String = "%d mana" % info["mana"] if info["mana"] > 0 else "Passive"
-	return line + " · " + CardData.combo_type_name(info["combo_type"]) if info.has("combo_type") else line
+	return "%d mana" % info["mana"] if info["mana"] > 0 else "Passive"
+
+
+## Puts the combo type icon behind the first line under the title of the open readout.
+## It leaves with that text.
+static func mark_type(type: CardData.ComboType) -> void:
+	var readout: CardReadout = CardReadout._instance
+	if not is_instance_valid(readout):
+		return
+	var line: Label = readout._subtitle
+	for old in line.get_children():
+		old.free()
+	var text := line.text
+	var icon := CardFace.combo_icon(type, 20)
+	var first := text.get_slice("\n", 0)
+	var width := line.get_theme_font("font").get_string_size(first, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		line.get_theme_font_size("font_size")).x
+	line.add_child(icon)
+	icon.position = Vector2(width + 6, 0)
+	line.draw.connect(func() -> void:
+		if is_instance_valid(icon):
+			icon.visible = line.text == text)
 
 
 ## The name of a skill on a small framed strip with the popup.

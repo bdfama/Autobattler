@@ -1,0 +1,273 @@
+extends RefCounted
+## The fight screen: the hand (stacks, sorting, filters), the charge rail, badges and strips,
+## range states, keys and jumps. Part of tests/run_tests.gd. UI scripts need the autoloads, so
+## they are not named by class here.
+
+var t ## The test run: check(), card() and the battle screen helpers.
+var _save: Node
+var _screen: Control
+
+
+func _init(p_tests) -> void:
+	t = p_tests
+
+
+func run() -> void:
+	t.root.size = Vector2i(1280, 720)
+	_save = t.root.get_node("SaveManager")
+	var choice: String = _save.hand_sort
+	var folded: bool = _save.sort_minimized
+	_save.set_hand_sorting("element|-1|-1", false)
+	await _test_stacks_sorting_and_keys()
+	await _test_rail_hand_rail()
+	await _test_badges_and_strips()
+	await _test_range_states()
+	await _test_player_skills_and_jump()
+	_save.set_hand_sorting(choice, folded)
+
+
+func _open(on_board: Dictionary) -> void:
+	_screen = await t._battle_screen(0, on_board)
+	_screen._start_fight()
+	_screen.set_process(false)
+	for unit: BattleUnit in _screen.sim.units:
+		unit.max_hp = 100000
+		unit.hp = 100000
+
+
+func _close() -> void:
+	_screen.free()
+	t.root.get_node("RunState").deck.clear()
+
+
+func _apply() -> void:
+	_screen._apply_events(_screen.sim.take_events())
+
+
+func _give(ids: Array) -> void:
+	_screen.hand.clear()
+	for id: String in ids:
+		_screen.hand.append(CardInstance.new(t.card(id)))
+	_screen._refresh_hand()
+
+
+func _key(code: int) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	_screen._unhandled_key_input(event)
+
+
+func _keys_of(cards: Array) -> Array:
+	return cards.map(func(c) -> String: return c.key.get_slice(":", 1))
+
+
+func _test_stacks_sorting_and_keys() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var view = _screen._hand_view
+	_screen.energy = 10
+	_give(["tidal_surge", "fireball", "fireball", "fireball", "supernova_core", "mist_step"])
+	var cards: Array = view.cards()
+	t.check(cards.size() == 4 and view.card_of(_screen.hand[1]).count == 3, "equal cards stack: %s" % [_keys_of(cards)])
+	var stack = view.card_of(_screen.hand[1])
+	t.check(stack.get_node("Count").visible and stack.get_node("Count").get_child(0).text == "x3", "the stack counts")
+	t.check(_keys_of(cards) == ["fireball", "supernova_core", "tidal_surge", "mist_step"], "sorted by element: %s" % [_keys_of(cards)])
+	t.check(cards.all(func(c) -> bool: return c.target.x >= 0.0 and c.target.x + c.size.x <= 1280.0), "nothing leaves the screen")
+
+	_screen._sort.find_child("SortBy_type", true, false).pressed.emit()
+	t.check(_keys_of(view.cards()) == ["fireball", "tidal_surge", "mist_step", "supernova_core"], "by type: %s" % [_keys_of(view.cards())])
+	_screen._sort.find_child("Filter_water", true, false).pressed.emit()
+	cards = view.cards()
+	t.check(_keys_of(cards).slice(0, 2) == ["tidal_surge", "mist_step"] and not cards[0].filtered and cards[3].filtered
+			and cards.size() == 4, "other elements dim and go to the back")
+	_screen._sort.find_child("Type_bridge", true, false).pressed.emit()
+	t.check(_keys_of(view.cards())[0] == "mist_step" and view.cards()[1].filtered, "element and type together")
+
+	_key(KEY_S)
+	var open: Button = _screen._sort.find_child("SortOpen", true, false)
+	t.check(open.visible and not _screen._sort.find_child("Box", true, false).visible, "S folds the panel")
+	t.check(open.find_children("*", "TextureRect", true, false).size() == 2, "the button shows both filters")
+	t.check(_save.sort_minimized and _save.hand_sort == "type|%d|%d" % [CardData.Element.WATER, CardData.ComboType.BRIDGE],
+			"choice and folded state are saved: %s" % _save.hand_sort)
+	_close()
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	view = _screen._hand_view
+	t.check(_screen._sort.minimized and view.sort_by == "type" and view.filter_element == CardData.Element.WATER,
+			"and remembered in the next fight")
+	open = _screen._sort.find_child("SortOpen", true, false)
+	open.pressed.emit()
+	for chip: String in ["Filter_water", "Type_bridge", "SortBy_element"]:
+		_screen._sort.find_child(chip, true, false).pressed.emit()
+	t.check(not _save.sort_minimized and _save.hand_sort == "element|-1|-1", "cleared again")
+
+	# Number keys follow the order on screen; a stack counts once.
+	_screen.energy = 10
+	_give(["barrier", "barrier", "fireball"])
+	_key(KEY_1)
+	var aim = _screen._aim
+	t.check(aim.card != null and aim.card.data.id == &"fireball", "key 1 is the leftmost card")
+	t.check(view.card_of(aim.card).selected and view.card_of(aim.card).target.y == 552.0, "and it stands out")
+	aim.cancel()
+	_key(KEY_3)
+	t.check(aim.card == null, "no third card")
+	# A deck card can also be dragged onto the field.
+	var card = view.card_of(_screen.hand[2])
+	var from: Vector2 = card.get_global_rect().position + Vector2(40, 30)
+	card.gui_input.emit(t._button(from, true))
+	card.gui_input.emit(t._motion(from + Vector2(0, -60), MOUSE_BUTTON_MASK_LEFT))
+	t.check(aim.card == _screen.hand[2], "a press that moves drags the card")
+	var foe: BattleUnit = _screen.sim.living(BattleSim.Team.ENEMY)[0]
+	var at: Vector2 = t._center(_screen, foe.cell)
+	_screen._input(t._motion(at, MOUSE_BUTTON_MASK_LEFT))
+	_screen._input(t._button(at, false))
+	t.check(aim.card == null and _screen.hand.size() == 2 and _screen.energy < 10, "and dropping it casts")
+	_close()
+
+
+func _test_rail_hand_rail() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"), 2), Vector2i(2, 6): CardInstance.new(t.card("aegis_01"), 2)})
+	_give([])
+	var sim: BattleSim = _screen.sim
+	var rail = _screen._rail
+	var view = _screen._hand_view
+	var first: BattleUnit = sim.units[0]
+	var second: BattleUnit = sim.units[1]
+	sim.add_mana(first, first.max_mana / 2)
+	_apply()
+	var tile = rail.tile_of(first)
+	t.check(tile != null and tile.name == "Rail_%s" % first.id and not tile.in_hand
+			and (tile.time_text().ends_with("s") or tile.time_text().ends_with("%")), "a charging tile says how long")
+	t.check(view.cards().is_empty(), "nothing in the hand yet")
+	sim.gain_mana(first, 1000)
+	_apply()
+	var card = view.card_for_unit(first)
+	t.check(card != null and tile.in_hand and tile.time_text() == "In hand", "a full skill moves to the hand")
+	t.check(card.info()["title"] == sim.next_cast(first)["name"] and card.info()["portrait"] != null
+			and card.info()["range"] > 0, "with the hero and its range")
+	t.check(card.time_left == 1.0 and card.get_node("TimeBar").visible, "and a bar that runs down")
+	sim.gain_mana(second, 1000)
+	_apply()
+	t.check(view.cards().size() == 1 and view.cards()[0].count == 2, "the same skill stacks")
+	sim.step()
+	sim._held[second]["left"] = 1
+	_screen._after_events()
+	t.check(view.cards()[0].unit == second, "the most urgent one is played")
+	t.check(not _screen.play_skill(first) or _screen._aim.skill == first, "a ready skill can be aimed")
+	_screen._aim.cancel()
+	t.check(_screen.cast_skill(second), "play it")
+	t.check(view.cards().size() == 1 and view.cards()[0].unit == first and view.cards()[0].count == 1
+			and not rail.tile_of(second).in_hand, "the tile charges again")
+	_key(KEY_1)
+	t.check(_screen._aim.skill == first, "key 1 aims the skill")
+	var best := sim.best_skill_aim(first)
+	if not sim.skill_aim(first).is_empty():
+		_key(KEY_1)
+		t.check(not sim.is_holding(first) and sim.command_log[-1]["aim"] == best, "a second press casts at the best aim")
+		t.check(view.cards().is_empty() and _screen._mult_view.value == sim.mult.value(), "and the Mult rises")
+	_close()
+
+
+func _test_badges_and_strips() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	var view = _screen._hand_view
+	_screen.energy = 10
+	_give(["fireball", "tidal_surge", "vine_snare", "mist_step", "supernova_core"])
+	var of := func(id: String):
+		return view.cards().filter(func(c) -> bool: return c.key.get_slice(":", 1) == id)[0]
+	t.check(of.call("fireball").badge_kind == "gain" and of.call("fireball").badge_text == "+0.2", "a gain is gold")
+	t.check(of.call("mist_step").badge_kind == "keep", "a Bridge keeps")
+	t.check(of.call("supernova_core").badge_kind == "detonate"
+			and of.call("supernova_core").badge_text == "x%s" % load("res://scripts/ui/mult_view.gd").number_of(sim.outlook(
+				_screen.hand[4])["mult"]), "a Detonate says what it hits with")
+	for i in 3:
+		sim.mult.count_card(CardData.Element.FIRE, 1)
+	_screen._after_events()
+	var crush = of.call("vine_snare")
+	t.check(crush.badge_kind == "break" and crush.badge_text.begins_with("-") and crush.strip_top == "Breaks chain"
+			and crush.strip_bottom == sim.outlook(_screen.hand[2])["skill_name"], "a wrong element says what breaks: %s %s" % [crush.badge_text, crush.strip_top])
+	sim.mult.count_card(CardData.Element.FIRE, 1, CardData.ComboType.BRIDGE)
+	_screen._after_events()
+	crush = of.call("vine_snare")
+	t.check(crush.strip_top == "Fire + Earth" and crush.strip_bottom != "", "after a Bridge: %s" % crush.strip_top)
+	var mult = _screen._mult_view
+	t.check(mult.find_child("Gain_Water", true, false).text == "+%s" % mult.number_of(sim.mult.preview(CardData.Element.WATER, 1, 0) - sim.mult.value()),
+			"the Mult says what each element does")
+	mult.push_trail(CardData.Element.FIRE, CardData.ComboType.CHAIN, false)
+	mult.push_trail(CardData.Element.EARTH, CardData.ComboType.CHAIN, true)
+	t.check(mult.trail.size() == 1, "a break starts the trail over")
+	mult.push_trail(CardData.Element.FIRE, CardData.ComboType.DETONATE, false)
+	t.check(mult.trail.is_empty(), "a Detonate empties it")
+	_close()
+
+
+func _test_range_states() -> void:
+	await _open({Vector2i(3, 9): CardInstance.new(t.card("aegis_01"), 2)})
+	var sim: BattleSim = _screen.sim
+	var hero: BattleUnit = sim.units[0]
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	for i in foes.size():
+		foes[i].stun_ticks = 100000
+		foes[i].cell = Vector2i(3, 8) if i == 0 else Vector2i(i, 0)
+	sim.gain_mana(hero, 1000)
+	_apply()
+	var view = _screen._hand_view
+	var range_area = _screen._range
+	view.card_for_unit(hero).hovered.emit(true)
+	t.check(range_area.visible and not _screen._note.visible, "hovering a hero card shows its range")
+	view.card_for_unit(hero).hovered.emit(false)
+	t.check(not range_area.visible, "until the pointer leaves")
+	t.check(_screen.play_skill(hero), "aim")
+	var aim = _screen._aim
+	var at := func(cell: Vector2i) -> void:
+		var motion: InputEventMouseMotion = t._motion(t._center(_screen, cell))
+		_screen._input(motion)
+		_screen._sync_range()
+	at.call(Vector2i(3, 8))
+	var note: Label = _screen._note.get_child(0)
+	t.check(range_area.visible and _screen._note.visible and note.text == "In range: casts at once", "in range: %s" % note.text)
+	t.check(range_area.destination == BattleSim.NO_AIM, "no walk")
+	at.call(Vector2i(3, 2))
+	var plan := sim.cast_plan(hero, Vector2(3, 2))
+	t.check(not plan["in_range"] and note.text.begins_with("Too far: ") and note.text.contains("walks %d step" % plan["steps"]),
+			"too far: %s" % note.text)
+	t.check(range_area.destination == Vector2(plan["cell"]) and range_area.get_node("Ghost").visible, "with a ghost where it casts from")
+	aim.cancel()
+	_screen._sync_range()
+	t.check(not range_area.visible and not _screen._note.visible, "gone after aiming")
+	# Deck cards have no range area.
+	_screen.energy = 10
+	_give(["fireball"])
+	_screen._on_card_clicked(_screen.hand[0])
+	_screen._sync_range()
+	t.check(aim.card != null and not range_area.visible and not _screen._note.visible, "no range for deck cards")
+	_close()
+
+
+func _test_player_skills_and_jump() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("nullwing"))})
+	var sim: BattleSim = _screen.sim
+	var tiles = _screen._player_tiles
+	t.check(tiles.get_child_count() == 0, "no player skills, no tiles")
+	var rows: Array[Dictionary] = [{"unit": sim.commander, "id": &"x", "name": "Test", "element": CardData.Element.FIRE,
+		"combo_type": CardData.ComboType.CHAIN, "charge": 0.25, "ready": false, "player_skill": 1}]
+	tiles.refresh(rows)
+	var tile = tiles.find_child("PlayerSkill_1", false, false)
+	t.check(tile != null and tile.get_node("Key").text == "W" and tile.get_node("Uncharged").size.y == 69.0,
+			"a player skill fills bottom up beside the figure")
+	var hero: BattleUnit = sim.units[0]
+	var prey: String = hero.flags.get("prey", "")
+	t.check(prey != "" and _screen._marks.prey_ids() == [prey], "the prey of the Assassin is marked")
+	var token = _screen._tokens[hero.id]
+	var to := Vector2i(0, 7)
+	_screen._on_jump({"unit": hero.id, "from": token.cell, "to": to})
+	t.check(token.cell == to and token.has_meta(&"jumping"), "the Assassin leaps")
+	for i in 60:
+		await t.process_frame
+		if not token.has_meta(&"jumping"):
+			break
+	await t.create_timer(0.5).timeout
+	t.check(token.position.is_equal_approx(_screen._board.token_position(token, to)), "and lands on the cell")
+	var events: Array[Dictionary] = [{"type": "cast_walk", "unit": hero.id, "cell": to, "aim": Vector2.ZERO}]
+	_screen._apply_events(events)
+	_close()

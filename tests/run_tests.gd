@@ -120,12 +120,14 @@ func _initialize() -> void:
 	await _test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
 	preload("res://tests/reach_tests.gd").new(self).run()
+	await preload("res://tests/fight_screen_tests.gd").new(self).run()
+	preload("res://tests/card_look_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
 	preload("res://tests/content_json_tests.gd").new(self).run()
 	await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	await _test_mult_view()
-	await _test_skill_strip()
+	await _test_skill_aiming()
 	await _test_charm_ui()
 	await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	await _test_victory_count()
@@ -3816,7 +3818,7 @@ func _test_battle_steps() -> void:
 	var hand_button := screen.find_child("Hand", true, false) as Button
 	hand_button.button_pressed = true
 	hand_button.pressed.emit()
-	check((screen.get("_hand_row") as Control).visible, "the hand can be looked at before the fight")
+	check((screen.get("_hand_view") as Control).visible, "the hand can be looked at before the fight")
 	main.pressed.emit()
 	token = screen.get("_board").token_on(Vector2i(3, 6))
 	check(screen.phase == screen.Phase.SKILLS and bag.visible and not bench.visible and main.text == "Start battle", "the skill step shows the bag")
@@ -3978,7 +3980,8 @@ func _test_skill_popups() -> void:
 	chip.mouse_entered.emit()
 	var readout: Object = load("res://scripts/ui/card_readout.gd").get("_instance")
 	check(readout.get("owner_control") == chip and readout.get("_title").text == infos[0]["title"]
-		and readout.get("_subtitle").text == "%d mana · Chain" % infos[0]["mana"], "hovering a skill name explains it")
+		and readout.get("_subtitle").text == "%d mana" % infos[0]["mana"] and readout.get("_subtitle").find_child("ComboIcon", false, false) != null,
+		"hovering a skill name explains it")
 	chip.mouse_exited.emit()
 	check(readout.get("owner_control") == null, "and leaving closes it")
 	chip.free()
@@ -5069,17 +5072,18 @@ func _test_mult_view() -> void:
 	var view: Control = script.new()
 	root.add_child(view)
 	view.refresh(sim.mult)
-	check(view.visible and view.get("_number").text == "x1.0" and view.find_child("Fits_Water", true, false) != null
-			and view.find_child("Last", true, false) == null, "shown at x1, anything fits at the start")
+	var fits := func(element: String) -> bool: return view.find_child("Element_" + element, true, false).get_meta(&"fits")
+	check(view.visible and view.get("_number").text == "x1.0" and fits.call("Water") and fits.call("Earth"),
+			"shown at x1, anything fits at the start")
 	sim.start()
 	sim.take_events()
 	sim.mult.count_card(CardData.Element.FIRE, 1)
 	for event in _events_of(sim.take_events(), "mult"):
 		view.on_event(event, sim.mult)
 	await process_frame
-	check(view.value == sim.mult.value() and view.find_child("Last", true, false) != null
-			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Earth", true, false) == null,
-			"the order shows the last element and what fits")
+	check(view.value == sim.mult.value() and fits.call("Fire") and not fits.call("Earth")
+			and view.find_child("Gain_Water", true, false).text.begins_with("+")
+			and view.find_child("Gain_Earth", true, false).text.begins_with("-"), "the elements show what fits and what is lost")
 	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Combo +0.2")
 			and view.tooltip_text.contains("Scroll Charm +0.05"), "each gain floats with its cause, the tooltip breaks it down")
 	sim.mult.count_card(CardData.Element.EARTH, 1)
@@ -5087,60 +5091,36 @@ func _test_mult_view() -> void:
 		view.on_event(event, sim.mult)
 	var texts := view.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	check(texts.has("Broken -0.25") and is_equal_approx(view.value, 1.05), "a break is shown: %s" % [texts])
-	var parent := Control.new()
-	script.set_chip(parent, -1.2, Vector2.ZERO)
-	check(parent.get_node("MultChip/Column/Gain").text == "-1.2", "a card that breaks the combo says what it costs")
-	parent.free()
 	view.free()
 
 
-func _test_skill_strip() -> void:
+func _test_skill_aiming() -> void:
 	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
 	var run := root.get_node("RunState")
 	screen._start_fight()
 	screen.set_process(false)
+	screen.hand.clear()
+	screen._refresh_hand()
 	var sim: BattleSim = screen.sim
-	var strip: Control = screen.get("_skills")
-	check(sim.hold_skills and strip.visible, "skills wait as cards in a fight")
+	var hand_view: Control = screen.get("_hand_view")
 	var hero := sim.units[0]
-	sim.add_mana(hero, hero.max_mana / 2)
-	screen._apply_events(sim.take_events())
-	var view: Control = strip.card_of(hero)
-	check(view != null and view.name == "Skill_%s" % hero.id and not view.is_ready
-			and view.find_child("Counter", true, false).text.ends_with("%"), "a charging card shows how far it is")
-	check(not screen.play_skill(hero), "a charging card can't be played")
 	sim.gain_mana(hero, 1000)
 	screen._apply_events(sim.take_events())
-	view = strip.card_of(hero)
-	check(view.is_ready and view.charge == 1.0 and view.find_child("Counter", true, false).text.ends_with("s")
-			and view.info["title"] == sim.next_cast(hero)["name"], "a full bar makes it ready")
-	var chip := view.get_node_or_null("MultChip")
-	check(chip != null and chip.get_node("Column/Gain").text == load("res://scripts/ui/mult_view.gd").gain_text(sim.mult_gain_skill(hero)),
-			"a skill that fits carries its gain")
-	var hand_row: Control = screen.get("_hand_row")
-	check(hand_row.position.x >= strip.get_global_rect().end.x, "the hand stays beside the skill cards")
-	for view_card: Control in screen.get("_hand_views"):
-		var data: CardData = view_card.instance.data
-		var gain: float = sim.mult_gain(view_card.instance) if data.is_castable() else 0.0
-		var detonates := data.is_castable() and data.combo_type == CardData.ComboType.DETONATE
-		check((view_card.get_node_or_null("MultChip") != null) == (gain > 0.0001 or detonates), "hand chip only when it does something")
+	var view: Control = hand_view.card_for_unit(hero)
 	var key := InputEventKey.new()
 	key.keycode = KEY_1
 	key.pressed = true
 	var aimer: Node = screen.get("_aim")
 	var area := sim.skill_aim(hero)
-	check(not area.is_empty() and view.shape == area["shape"] and view.info["shape"] == area["shape"],
-			"the card and its popup know the shape")
+	check(not area.is_empty(), "the skill has a shape")
 	screen._unhandled_key_input(key)
-	check(aimer.active() and aimer.skill == hero and sim.is_holding(hero) and view.aiming, "key 1 aims it first")
+	check(aimer.active() and aimer.skill == hero and sim.is_holding(hero) and view.selected, "key 1 aims it first")
 	_right_click(screen)
-	check(not aimer.active() and sim.is_holding(hero) and not view.aiming and sim.mult.value() == 1.0, "cancel keeps the card")
+	check(not aimer.active() and sim.is_holding(hero) and not view.selected and sim.mult.value() == 1.0, "cancel keeps the card")
 	screen._unhandled_key_input(key)
 	var best := sim.best_skill_aim(hero)
 	screen._unhandled_key_input(key)
 	check(not aimer.active() and not sim.is_holding(hero) and sim.command_log[-1]["aim"] == best, "a second press casts at the best aim")
-	check(sim.mult.value() > 1.0 and not strip.card_of(hero).is_ready
-			and screen.get("_mult_view").value == sim.mult.value(), "and the Mult rises")
 	check(screen.find_child("SkillFlash", true, false) != null, "its area flashes")
 
 	# Click the card, then click the field.
@@ -5154,9 +5134,9 @@ func _test_skill_strip() -> void:
 			at = point
 			cell = foe.cell
 	check(at != Vector2.INF, "an enemy can be clicked")
-	view = strip.card_of(hero)
+	view = hand_view.card_for_unit(hero)
 	var on_card: Vector2 = view.get_global_rect().get_center()
-	view.pressed.emit(on_card)
+	view.pressed_down.emit(on_card)
 	screen._input(_button(on_card, false))
 	check(aimer.skill == hero and sim.is_holding(hero), "clicking the card starts aiming")
 	screen._input(_motion(at))
@@ -5169,7 +5149,7 @@ func _test_skill_strip() -> void:
 	# Dragging the card onto the field.
 	_fill(sim, hero)
 	screen._apply_events(sim.take_events())
-	strip.card_of(hero).pressed.emit(on_card)
+	hand_view.card_for_unit(hero).pressed_down.emit(on_card)
 	screen._input(_motion(at, MOUSE_BUTTON_MASK_LEFT))
 	screen._input(_button(at, false))
 	check(not aimer.active() and not sim.is_holding(hero), "dragging the card onto the field casts it")

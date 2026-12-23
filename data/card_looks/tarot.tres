@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardLook" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"tarot"
+display_name = "Tarot"
+description = "Arches, stars and moons."
+folder = "res://art/cards/looks/tarot"
+name_rect = Rect2(42, 11, 92, 20)
+art_rect = Rect2(20, 30, 134, 124)
+text_rect = Rect2(16.0, 166.2, 141.9, 76.2)
+element_rect = Rect2(8.0, 7.8, 25.9, 25.2)
+cost_rect = Rect2(145.0, 10.2, 20.4, 19.8)
+type_rect = Rect2(74.0, 150.0, 25.9, 25.8)
+unlocked_by_default = false

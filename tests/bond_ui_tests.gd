@@ -143,7 +143,7 @@ func _test_bond_card() -> void:
 	for unit: BattleUnit in screen.sim.living(BattleSim.Team.PLAYER):
 		unit.hp = 0
 	screen._refresh_hand()
-	var view: Control = screen._hand_views[screen.hand.find(state.bond_card())]
+	var view: Control = screen._hand_view.card_of(state.bond_card())
 	t.check(view.get("dimmed") and view.tooltip_text == screen._bond.NOT_READY, "greyed without its hero")
 	t.check(screen._bond.castable(screen.hand).is_empty(), "nothing to wait for")
 	screen.free()

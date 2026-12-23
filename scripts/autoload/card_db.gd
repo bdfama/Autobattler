@@ -3,6 +3,8 @@ extends Node
 ## Drop a new .tres file in the right folder and it shows up in the game.
 
 var library := ContentLibrary.new()
+## Card designs by id (data/card_looks).
+var card_looks: Dictionary = {}
 var rules: GameRules:
 	get:
 		return library.rules
@@ -14,6 +16,7 @@ func _ready() -> void:
 
 func reload() -> void:
 	library.load_all()
+	card_looks = ContentLibrary._load_folder("res://data/card_looks")
 	print("CardDB: %d cards, %d units, %d encounters, %d relics, %d classes" % [
 		library.cards.size(), library.units.size(), library.encounters.size(), library.relics.size(), library.classes.size()])
 	print("CardDB: %d perks" % library.perks.size())

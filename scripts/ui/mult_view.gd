@@ -1,13 +1,13 @@
 class_name MultView
 extends Control
-## The Mult of a fight as a big "x1.4" near the top of the field, with the order under it (the
-## element played last, an arrow, the elements that fit now) and the length of the combo. It pops
-## when it rises, with a floating "+0.2" and its cause. Hover: what built it.
+## The Mult of a fight, left of the field: a big "x1.4" with the length of the combo, the six
+## elements in two rows with what playing each next does ("+0.2" / "-0.4", grey when it breaks
+## the combo) and the trail of what was played. It pops when it rises. Hover: what built it.
 
-const SIZE := Vector2(180, 108)
+const SIZE := Vector2(150, 214)
 const RULE := "Chain: same element +%s, opposite +%s, after a Bridge +%s.\nBridge: fits everything.\nDetonate: double Mult, then start over.\nA wrong element breaks the combo."
-const FONT_MIN := 44
-const FONT_MAX := 70
+const FONT_MIN := 58
+const FONT_MAX := 76
 ## Value at which the number has its full size.
 const FULL_SIZE_AT := 5.0
 ## [value, color]; in between the colors blend.
@@ -16,14 +16,19 @@ const ELEMENTS: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, Car
 	CardData.Element.LIGHTNING, CardData.Element.LIGHT, CardData.Element.DARK]
 const FLOAT_SECONDS := 1.1
 const BREAK_COLOR := Color("ff5340")
+const CELL := Vector2(44, 54)
+const TRAIL_LENGTH := 6
 
 var value: float = 1.0
 
+## Played since the combo started, oldest first: [element, CardData.ComboType].
+var trail: Array = []
+
 var _number := Label.new()
-var _order := HBoxContainer.new()
-var _plate := PanelContainer.new()
+var _combo := Label.new()
+var _icons: Dictionary = {} ## element -> [TextureRect, Label]
+var _trail_row := HBoxContainer.new()
 var _streak: int = 0
-var _show_streak: bool = false
 var _tween: Tween
 
 
@@ -32,38 +37,79 @@ func _init() -> void:
 	size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_number.name = "Value"
-	_number.size = Vector2(SIZE.x, 66)
-	_number.pivot_offset = _number.size / 2.0
-	_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_number.size = Vector2(0, 66)
 	_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_number.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_number.add_theme_font_override("font", UiKit.title_font())
 	_number.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
 	_number.add_theme_constant_override("outline_size", 10)
 	add_child(_number)
-	_plate.name = "Order"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(UiKit.INSET, 0.9)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	style.content_margin_top = 2
-	style.content_margin_bottom = 2
-	_plate.add_theme_stylebox_override("panel", style)
-	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_order.add_theme_constant_override("separation", 2)
-	_order.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_plate.add_child(_order)
-	_plate.visible = false
-	add_child(_plate)
+	_combo = _outlined(24, UiKit.TRIM_LIGHT)
+	_combo.name = "Combo"
+	add_child(_combo)
+	for i in ELEMENTS.size():
+		var element: int = ELEMENTS[i]
+		var at := Vector2((i % 3) * CELL.x, 70 + (i / 3) * CELL.y)
+		var icon := element_icon(element, 32)
+		icon.name = "Element_%s" % CardData.element_name(element as CardData.Element)
+		icon.position = at + Vector2(5, 0)
+		icon.size = Vector2(32, 32)
+		add_child(icon)
+		var gain := _outlined(19, Color("ffd23f"))
+		gain.name = "Gain_%s" % CardData.element_name(element as CardData.Element)
+		gain.position = at + Vector2(0, 30)
+		gain.size = Vector2(42, 20)
+		gain.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(gain)
+		_icons[element] = [icon, gain]
+	_trail_row.name = "Trail"
+	_trail_row.position = Vector2(0, 182)
+	_trail_row.add_theme_constant_override("separation", 1)
+	_trail_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_trail_row)
 	set_value(1.0)
 	tooltip_text = rule_text()
+
+
+static func _outlined(font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.add_theme_font_override("font", UiKit.title_font())
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	label.add_theme_constant_override("outline_size", 6)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+## Adds a played card to the trail; a break starts it over, a Detonate empties it.
+func push_trail(element: int, type: int, breaks: bool) -> void:
+	if breaks or type == CardData.ComboType.DETONATE:
+		trail.clear()
+	if type != CardData.ComboType.DETONATE:
+		trail.append([element, type])
+	if trail.size() > TRAIL_LENGTH:
+		trail.pop_front()
+	for child in _trail_row.get_children():
+		_trail_row.remove_child(child)
+		child.queue_free()
+	for entry: Array in trail:
+		var icon: TextureRect
+		if entry[1] == CardData.ComboType.BRIDGE or entry[0] == CardData.Element.NEUTRAL:
+			icon = CardFace.combo_icon(entry[1] as CardData.ComboType, 22)
+			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		else:
+			icon = element_icon(entry[0], 22)
+		_trail_row.add_child(icon)
 
 
 func set_value(p_value: float) -> void:
 	value = p_value
 	_number.text = text_of(value)
 	_number.add_theme_font_size_override("font_size", font_size_for(value))
+	_number.size = Vector2(_number.get_minimum_size().x, 66)
+	_number.pivot_offset = Vector2(0, 33)
+	_combo.position = Vector2(_number.size.x + 10, 26)
 	_number.add_theme_color_override("font_color", heat_color(value))
 
 
@@ -95,33 +141,20 @@ func on_event(event: Dictionary, mult: TeamMult) -> void:
 	Sfx.play_chain(1 + mini(mult.streak, 5))
 
 
-## Shows the order as it stands now, and the breakdown in the tooltip.
+## Shows what each element does next, the combo length and the breakdown in the tooltip.
 func refresh(mult: TeamMult) -> void:
 	tooltip_text = "%s\n%s" % [breakdown(mult.value(), mult.rows()), rule_text()]
 	_streak = mult.streak
-	_show_streak = true
-	queue_redraw()
-	var state := [mult.last_element, fitting(mult)]
-	if _plate.visible and _order.get_meta(&"state", []) == state:
-		return
-	_order.set_meta(&"state", state)
-	for child in _order.get_children():
-		_order.remove_child(child)
-		child.queue_free()
-	if mult.last_element != CardData.Element.NEUTRAL:
-		var last := element_icon(mult.last_element, 28)
-		last.name = "Last"
-		_order.add_child(last)
-	var arrow := UiKit.heading("→", 17, UiKit.INK)
-	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_order.add_child(arrow)
-	for element: int in state[1]:
-		var icon := element_icon(element, 24)
-		icon.name = "Fits_%s" % CardData.element_name(element as CardData.Element)
-		_order.add_child(icon)
-	_plate.visible = true
-	_plate.reset_size()
-	_plate.position = Vector2(roundf((SIZE.x - _plate.get_combined_minimum_size().x) / 2.0), 66)
+	_combo.text = "Combo %d" % _streak if _streak > 1 else ""
+	for element: int in ELEMENTS:
+		var fits := mult.fits(element)
+		var gain := mult.preview(element, 1, 0) - mult.value()
+		var icon: TextureRect = _icons[element][0]
+		var label: Label = _icons[element][1]
+		icon.modulate = Color.WHITE if fits else Color(0.42, 0.42, 0.45)
+		icon.set_meta(&"fits", fits)
+		label.text = gain_text(gain) if absf(gain) > 0.0001 else "x1.0" if not fits else "+0"
+		label.add_theme_color_override("font_color", Color("ffd23f") if fits else Color("ff6a4f"))
 
 
 static func rule_text() -> String:
@@ -195,82 +228,6 @@ static func element_icon(element: int, side: int) -> TextureRect:
 	return rect
 
 
-## The chip on a card that changes the Mult: gold "+0.3", or red "-1.2" when it breaks the
-## combo; gone when `gain` is 0.
-## `note` goes under the number: what else the card sets off.
-static func set_chip(parent: Control, gain: float, at: Vector2, note: String = "", detonates: bool = false) -> void:
-	var chip := parent.get_node_or_null("MultChip") as PanelContainer
-	if absf(gain) < 0.0001 and note == "":
-		if chip != null:
-			parent.remove_child(chip)
-			chip.queue_free()
-		return
-	if chip == null:
-		chip = PanelContainer.new()
-		chip.name = "MultChip"
-		var style := StyleBoxFlat.new()
-		style.border_color = UiKit.OUTLINE
-		style.set_border_width_all(2)
-		style.set_corner_radius_all(8)
-		style.content_margin_left = 5
-		style.content_margin_right = 5
-		chip.add_theme_stylebox_override("panel", style)
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chip.z_index = 2
-		var label := UiKit.heading("", 15, UiKit.OUTLINE)
-		label.name = "Gain"
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var column := VBoxContainer.new()
-		column.name = "Column"
-		column.add_theme_constant_override("separation", -4)
-		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.add_child(label)
-		var line := UiKit.small_label("", 13, UiKit.OUTLINE)
-		line.name = "Note"
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.add_child(line)
-		chip.add_child(column)
-		parent.add_child(chip)
-	chip.position = at
-	(chip.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color("ff9a5c") if detonates else (Color("ffd23f") if gain > -0.0001 else BREAK_COLOR)
-	var number := chip.get_node("Column/Gain") as Label
-	number.text = gain_text(gain)
-	number.visible = absf(gain) >= 0.0001 and not detonates
-	var small := chip.get_node("Column/Note") as Label
-	small.text = note
-	small.visible = note != ""
-	chip.reset_size()
-
-
-## What a card does besides its number, from BattleSim.outlook().
-static func note_of(outlook: Dictionary, type: int) -> String:
-	if type == CardData.ComboType.DETONATE:
-		return "Hits with x%s" % number_of(outlook["mult"])
-	if outlook["kind"] == &"break":
-		return "Breaks chain:\n%s" % outlook["skill_name"]
-	return outlook["skill_name"]
-
-
-## The element of a hand card on its top left corner: the order depends on it. None when neutral.
-static func set_element(parent: Control, element: int, at: Vector2) -> void:
-	if element == CardData.Element.NEUTRAL or parent.has_node("OrderElement"):
-		return
-	var badge := PanelContainer.new()
-	badge.name = "OrderElement"
-	var style := StyleBoxFlat.new()
-	style.bg_color = UiKit.OUTLINE
-	style.border_color = UiKit.element_color(element as CardData.Element)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(16)
-	style.set_content_margin_all(4)
-	badge.add_theme_stylebox_override("panel", style)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.z_index = 2
-	badge.position = at
-	badge.add_child(element_icon(element, 22))
-	parent.add_child(badge)
-
-
 ## The combo broke: the number shakes in red and what was lost floats away.
 func _show_break(gain: float, word: String = "Broken") -> void:
 	if _tween != null:
@@ -316,7 +273,7 @@ func _float_text(text: String, color: Color, id: StringName = &"", element: int 
 	for child in get_children():
 		if child is HBoxContainer and not child.is_queued_for_deletion():
 			waiting += 1
-	row.position = Vector2((SIZE.x + width) / 2.0 + 8.0, 22 + 28 * (waiting % 4))
+	row.position = Vector2(width + 14.0, 40 + 28 * (waiting % 4))
 	row.modulate.a = 0.0
 	add_child(row, true) # Readable names: "Gain", "Gain2".
 	var tween := row.create_tween()
@@ -326,11 +283,3 @@ func _float_text(text: String, color: Color, id: StringName = &"", element: int 
 	tween.parallel().tween_property(row, "modulate:a", 0.0, FLOAT_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 	tween.tween_callback(row.queue_free)
 
-
-func _draw() -> void:
-	if not _show_streak or _streak < 2:
-		return
-	var font := UiKit.title_font()
-	var at := Vector2(0, 118)
-	draw_string_outline(font, at, "Combo %d" % _streak, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 20, 6, UiKit.OUTLINE)
-	draw_string(font, at, "Combo %d" % _streak, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 20, Color("ffd23f"))

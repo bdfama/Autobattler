@@ -44,6 +44,7 @@ description = "Fights with a deck full of spells and only a few mage heroes. Les
 element = 1
 figure = ExtResource("20_figure")
 sort_order = 1
+card_look = &"crystal"
 max_hp = 60
 starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("11_dfke3"), ExtResource("11_dfke3"), ExtResource("12_3rej4"), ExtResource("12_3rej4"), ExtResource("13_2lla4"), ExtResource("13_2lla4"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("15_bcgfw"), ExtResource("16_nova"), ExtResource("17_mind")])
 passive = SubResource("Resource_aivfd")
