@@ -208,6 +208,7 @@ func _back() -> void:
 
 
 func _play(player_class: PlayerClassData) -> void:
+	SaveManager.last_played = String(player_class.id)
 	SaveManager.set_last_class(player_class)
 	RunState.start_run(player_class)
 	EventBus.go_to("map")
