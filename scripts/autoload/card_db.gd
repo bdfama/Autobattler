@@ -17,6 +17,7 @@ var rules: GameRules:
 
 func _ready() -> void:
 	reload()
+	SaveManager.settle_last_class()
 
 
 func reload() -> void:
@@ -28,7 +29,13 @@ func reload() -> void:
 	print("CardDB: %d perks" % library.perks.size())
 
 
+## Null for an unknown id. "a+b" is the merged spell of a and b.
 func get_card(id: StringName) -> CardData:
+	var halves := String(id).split("+")
+	if halves.size() == 2:
+		var a: CardData = library.cards.get(StringName(halves[0]))
+		var b: CardData = library.cards.get(StringName(halves[1]))
+		return CardData.merge_of(a, b) if a != null and b != null else null
 	return library.cards.get(id)
 
 
@@ -44,6 +51,12 @@ func unlocked_cards() -> Array[CardData]:
 	list.assign(all_cards().filter(func(c: CardData) -> bool:
 		return c.kind != CardData.Kind.CURSE and SaveManager.is_card_unlocked(c)))
 	return list
+
+
+## Cards this class can build a deck with, locked ones included. Totems are found in the run.
+func cards_for(player_class: PlayerClassData) -> Array[CardData]:
+	return all_cards().filter(func(c: CardData) -> bool:
+		return c.kind != CardData.Kind.CURSE and not c.is_totem() and c.fits_class(player_class.id))
 
 
 ## Cards that may appear in rewards and shops for this save.

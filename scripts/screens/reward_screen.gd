@@ -61,6 +61,10 @@ func _build() -> void:
 		_add_tile_choice(column)
 		outer.add_child(TeamScreen.deck_button(self))
 		return
+	if not RunState.totem_offer.is_empty():
+		_add_totem_choice(column)
+		outer.add_child(TeamScreen.deck_button(self))
+		return
 	if not _relic_done:
 		var relics := _section(column)
 		relics.add_child(_heading("Choose a relic"))
@@ -211,6 +215,24 @@ func _add_tile_choice(column: Control) -> void:
 	var note := UiKit.label("The hero that starts there gets it, every fight.", 15, UiKit.MUTED)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	step.add_child(note)
+
+
+## A Player that places no heroes gets a totem from a boss instead of a buff tile.
+func _add_totem_choice(column: Control) -> void:
+	var step := _section(column)
+	step.add_child(_heading("Choose a totem"))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	step.add_child(row)
+	for i in RunState.totem_offer.size():
+		var totem := RunState.totem_offer[i]
+		var level := RunState.level_after_acquire(totem)
+		row.add_child(_offer(OfferTile.for_card(totem, level), "Totem_%s" % totem.id, totem.display_name,
+			"Level %d" % level if level > 1 else "New", OfferPopup.card_info(totem, level), func() -> void:
+				RunState.take_totem_offer(i)
+				Sfx.play("card")
+				_build()))
 
 
 func _pick_tile(tile: BuffTileData) -> void:

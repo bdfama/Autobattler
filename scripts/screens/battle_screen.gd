@@ -1138,6 +1138,7 @@ func _start_fight() -> void:
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills)
+	sim.use_companions(RunState.companions())
 	_marks.sim = sim
 	_charm_bar.set_fight(sim.charm_rules)
 	_board.clear_tokens()
@@ -1315,6 +1316,9 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"boss_rule":
 				if _tokens.has(event["unit"]):
 					_tokens[event["unit"]].pop_note(BossRulePanel.note_of(event), UiKit.GOLD)
+			"totem":
+				if _tokens.has(event["unit"]):
+					_tokens[event["unit"]].pop_note(_name_of(event["unit"]), UiKit.GOLD)
 			"tile":
 				if _tokens.has(event["unit"]):
 					var tile: BuffTileData = CardDB.library.buff_tiles[StringName(event["tile"])]
@@ -1669,8 +1673,9 @@ func _on_skill(event: Dictionary) -> void:
 		_hurry_glide(caster)
 		caster.set_mana(0, 1)
 		caster.pop_number(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
-	elif event["unit"] == "player":
-		_you_bar.set_mana(0, 1)
+	elif _from_you(event["unit"]):
+		if event["unit"] == "player":
+			_you_bar.set_mana(0, 1)
 		_you_figure.cast(speed)
 		_you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 	var by := sim.find_unit(event["unit"])
@@ -1711,6 +1716,14 @@ func _effect_points(event: Dictionary) -> Array[Vector2]:
 	return points
 
 
+## You, or a companion: a hero without a token whose skill comes from your figure.
+func _from_you(unit_id: String) -> bool:
+	if unit_id == "player":
+		return true
+	var unit := sim.find_unit(unit_id) if sim != null else null
+	return unit != null and unit.companion
+
+
 ## The player's cell outside the board; (-1, -1) for units without a token.
 func _cell_of(unit_id: String) -> Vector2i:
 	if unit_id == "player":
@@ -1720,7 +1733,7 @@ func _cell_of(unit_id: String) -> Vector2i:
 
 
 func _token_center(unit_id: String) -> Vector2:
-	if unit_id == "player":
+	if _from_you(unit_id):
 		return _fx.to_local(_you_figure.chest())
 	var token: UnitToken = _tokens.get(unit_id)
 	if token == null:

@@ -258,7 +258,7 @@ func _aimed() -> bool:
 func _area() -> Dictionary:
 	if skill != null:
 		return sim.skill_aim(skill)
-	return {"shape": card.data.aim_shape, "radius": card.data.aim_radius, "element": card.data.element}
+	return {"shape": card.data.aim_shape, "radius": sim.spell_radius(card) if sim != null else card.data.aim_radius, "element": card.data.element}
 
 
 func _targets(aim: Vector2) -> Array[BattleUnit]:

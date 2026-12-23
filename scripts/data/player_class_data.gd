@@ -20,11 +20,21 @@ extends Resource
 ## Lower numbers are listed first in the class select screen.
 @export var sort_order: int = 0
 
+## False: heroes in the deck never stand on the board. Some of them (RunState.companions) give
+## their skill cards in a fight, on a timer. Their gear slots are closed.
+@export var places_heroes: bool = true
+## Spells can be merged (RunState.merge_spells). Classes that place heroes merge those instead.
+@export var merges_spells: bool = false
+## Class (id) that must have won a run before this one can be chosen. Empty = open from the start.
+@export var unlocked_by: StringName
+
 @export_group("Run start")
 @export var max_hp: int = 600
 @export var starting_gold: int = 50
 ## The deck this class starts with until the player saves their own.
 @export var starting_deck: Array[CardData] = []
+## Cards every run starts with, on top of the deck.
+@export var starting_extras: Array[CardData] = []
 ## Your own skills in a fight, shown beside your figure: a Detonate and a Chain or Bridge. They cost
 ## no energy and charge with time. The cards are in data/player_skills.
 @export var skills: Array[CardData] = []

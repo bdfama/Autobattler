@@ -24,8 +24,9 @@ func run() -> void:
 	_face = load("res://scripts/ui/card_face.gd")
 	var path: String = _save.SAVE_PATH
 	var backup := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
-	var kept := [_save.card_looks.duplicate(), _save.unlocked_looks.duplicate(), _save.last_class, _run.active, _run.player_class, _save.ignore_locks]
+	var kept := [_save.card_looks.duplicate(), _save.unlocked_looks.duplicate(), _save.last_class, _run.active, _run.player_class, _save.ignore_locks, _save.won_classes.duplicate()]
 	_save.ignore_locks = false
+	_save.won_classes = PackedStringArray(["warrior"]) # Opens the Mage.
 	_test_files()
 	_test_choice()
 	_test_save()
@@ -36,6 +37,7 @@ func run() -> void:
 	_run.active = kept[3]
 	_run.player_class = kept[4]
 	_save.ignore_locks = kept[5]
+	_save.won_classes = kept[6]
 	if backup != "":
 		_write(backup)
 	else:

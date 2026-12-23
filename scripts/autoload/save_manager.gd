@@ -60,6 +60,8 @@ var sort_minimized: bool = false
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
+## Classes (ids) that cleared all acts at least once.
+var won_classes: PackedStringArray = []
 ## Hero unit id -> campfire chat indexes ever seen.
 var seen_chats: Dictionary = {}
 ## Final boss of the last run that was started, and the ones met in this round of the cycle.
@@ -100,6 +102,44 @@ func try_unlock(card: CardData) -> bool:
 	gems_changed.emit(gems)
 	save_game()
 	return true
+
+
+func is_class_unlocked(player_class: PlayerClassData) -> bool:
+	if ignore_locks and OS.is_debug_build():
+		return true
+	return player_class.unlocked_by == &"" or won_classes.has(String(player_class.unlocked_by))
+
+
+## True the first time this class wins.
+func record_class_win(class_id: StringName) -> bool:
+	if won_classes.has(String(class_id)):
+		return false
+	won_classes.append(String(class_id))
+	save_game()
+	return true
+
+
+## The class picked last, or the first unlocked one if that one is locked or gone.
+func default_class() -> PlayerClassData:
+	var last: PlayerClassData = CardDB.library.classes.get(StringName(last_class))
+	if last != null and is_class_unlocked(last):
+		return last
+	for player_class in CardDB.all_classes():
+		if is_class_unlocked(player_class):
+			return player_class
+	return null
+
+
+## Menus never start on a locked class. Called once the classes are loaded.
+func settle_last_class() -> void:
+	var fallback := default_class()
+	if fallback == null:
+		return
+	if last_class != "":
+		last_class = String(fallback.id)
+	var played: PlayerClassData = CardDB.library.classes.get(StringName(last_played))
+	if played != null and not is_class_unlocked(played):
+		last_played = String(fallback.id)
 
 
 func owns_look(id: StringName) -> bool:
@@ -193,7 +233,7 @@ func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck: Array[CardData] = []
 	for id in saved_decks.get(String(player_class.id), PackedStringArray()):
 		var card := CardDB.get_card(StringName(REPLACED_CARDS.get(String(id), id)))
-		if card != null and not card.shelved and is_card_unlocked(card):
+		if card != null and not card.shelved and is_card_unlocked(card) and card.fits_class(player_class.id):
 			deck.append(card)
 	if CardDB.library.validate_deck(deck) != "":
 		deck = starting_deck(player_class)
@@ -338,6 +378,7 @@ func save_game() -> void:
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
+		"won_classes": Array(won_classes),
 		"seen_chats": seen_chats,
 		"last_boss": String(last_boss),
 		"met_bosses": met_bosses.map(func(id: StringName) -> String: return String(id)),
@@ -397,6 +438,7 @@ func load_game() -> void:
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))
+	won_classes = PackedStringArray(data.get("won_classes", []))
 	# Ids that no longer exist are dropped; this loads before CardDB, so check the cycle list.
 	var cycle: Array[StringName] = preload("res://scripts/autoload/card_db.gd").FINAL_BOSSES
 	var saved_last := StringName(str(data.get("last_boss", "")))

@@ -287,6 +287,13 @@ static func stacks(cards: Array) -> Array:
 
 func _build_deck() -> void:
 	var column := _scroll_column()
+	if SpellMergePicker.possible():
+		var merge := UiKit.primary_button("Merge spells", func() -> void:
+			SpellMergePicker.open(self, show_tab.bind(Tab.DECK)), 200)
+		merge.name = "MergeSpells"
+		merge.tooltip_text = "Two spells become one much stronger spell that does the work of both."
+		merge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(merge)
 	var cards: Array = RunState.draw_pile()
 	cards.append_array(RunState.spent)
 	var gear: Array = RunState.deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear())

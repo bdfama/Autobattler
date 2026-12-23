@@ -161,8 +161,12 @@ func _fill_info(player_class: PlayerClassData) -> void:
 	for card in SaveManager.get_player_skills(player_class):
 		skills.add_child(SkillInfo.chip(SkillInfo.of_player(CardInstance.new(card))))
 
-	var next := UiKit.primary_button("Choose", _choose.bind(player_class), 190)
+	var open := SaveManager.is_class_unlocked(player_class)
+	var next := UiKit.primary_button("Choose" if open else "Locked", _choose.bind(player_class), 190)
 	next.name = "Play"
+	next.disabled = not open
+	if not open:
+		words.text = "Win a run with the %s to unlock." % CardDB.get_class_data(player_class.unlocked_by).display_name
 	next.focus_mode = Control.FOCUS_NONE
 	next.position = Vector2(PANEL.size.x - 26 - 190, (PANEL.size.y - next.get_combined_minimum_size().y) / 2.0)
 	_info.add_child(next)
@@ -208,5 +212,7 @@ func _back() -> void:
 
 
 func _choose(player_class: PlayerClassData) -> void:
+	if not SaveManager.is_class_unlocked(player_class):
+		return
 	SaveManager.set_last_class(player_class)
 	EventBus.go_to("player_setup")

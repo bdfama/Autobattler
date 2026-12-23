@@ -13,6 +13,7 @@ const LOVE_LATER := "Not yet."
 const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than gold.", "Then I wait. The fire is not going anywhere."]
 ## Kinds of surprise pack a shop can sell; a new kind also needs a case in _pack_pool().
 const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms"]
+const TOTEM_OFFERS := 3
 const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 
 var active: bool = false
@@ -76,7 +77,8 @@ var last_bond_gains: Array[CardInstance] = []
 var _bond_card: CardInstance
 var _bond_card_key: String = ""
 ## Cards that leveled up and still wait for the player to pick a perk.
-## Each entry: {"card": CardInstance, "options": Array[PerkData]}.
+## Each entry: {"card": CardInstance, "options": Array[PerkData]}, for spells also "copies":
+## the Array[CardInstance] that gets the perk.
 var pending_level_ups: Array[Dictionary] = []
 var map: Array[MapNode] = []
 var current_node: int = -1
@@ -93,6 +95,12 @@ var pending_relic_choice: bool = false
 var buff_tiles: Array[BuffTileData] = []
 ## The tiles to choose from after a boss (one front, one middle, one back); empty = no choice.
 var tile_offer: Array[BuffTileData] = []
+## Totems to take one of after a boss, instead of tiles (classes that place no heroes); empty = no choice.
+var totem_offer: Array[CardData] = []
+## Heroes that lend their skill cards, for classes that place none. See companions().
+var _companions: Array[CardInstance] = []
+## Class (id) that winning this run unlocked, for the result screen; "" = none.
+var last_unlocked_class: StringName = &""
 var last_victory: bool = false
 var gems_earned: int = 0
 var seed_value: int = 0
@@ -142,15 +150,20 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_chats_had.clear()
 	last_bond_gains.clear()
 	_bond_card = null
+	_companions.clear()
+	totem_offer.clear()
+	last_unlocked_class = &""
+	act = 1
 	you = CardInstance.new()
 	you.is_you = true
 	_deal_starting_cards(SaveManager.get_deck(player_class))
+	for card in player_class.starting_extras:
+		_add_or_merge(card)
 	current_node = -1
 	gems_earned = 0
 	pending_relic_choice = false
 	buff_tiles.clear()
 	tile_offer.clear()
-	act = 1
 	floor_offset = 0
 	cleared_all_acts = false
 	pending_next_act = false
@@ -165,10 +178,11 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 
 
 ## You start with all combat cards, but only a few random heroes and pieces of gear from
-## your deck. The others go to the reserve and come back as rewards.
+## your deck. The others go to the reserve and come back as rewards, and so do all cards of
+## a later world.
 func _deal_starting_cards(cards: Array[CardData]) -> void:
 	reserve.clear()
-	var shuffled := cards.duplicate()
+	var shuffled := cards.filter(func(c: CardData) -> bool: return c.fits_class(_class_id()))
 	for i in range(shuffled.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var tmp: CardData = shuffled[i]
@@ -181,7 +195,7 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 	var starters: Array[CardData] = []
 	for wanted_new: bool in [true, false]:
 		for card: CardData in shuffled:
-			if card.kind != CardData.Kind.HERO or starters.size() >= heroes_left or starters.has(card):
+			if card.kind != CardData.Kind.HERO or card.is_totem() or card.min_act > act or starters.size() >= heroes_left or starters.has(card):
 				continue
 			if not wanted_new or not types.has(offered_origin(card)):
 				starters.append(card)
@@ -189,6 +203,8 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 	for card: CardData in shuffled:
 		if starters.has(card):
 			_add_or_merge(card)
+		elif card.min_act > act:
+			reserve.append(card)
 		elif card.is_gear() and gear_left > 0:
 			gear_left -= 1
 			_add_or_merge(card)
@@ -293,6 +309,7 @@ func start_next_act() -> void:
 	refill_spells()
 	unlock_gear()
 	_update_you_slots()
+	_fill_companions()
 	_generate_map()
 	changed.emit()
 
@@ -764,9 +781,12 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	hp = player_hp
 	# Damage stays on heroes until a campfire or well heals it.
 	for hero: CardInstance in wounds:
-		hero.wound = clampf(wounds[hero], 0.0, 0.95)
+		if not hero.offstage:
+			hero.wound = clampf(wounds[hero], 0.0, 0.95)
 	# Heroes that died leave the board and go back to the bench, keeping level and items.
 	for hero in fallen:
+		if hero.offstage:
+			continue
 		hero.wound = rules.fallen_wound
 		if is_on_board(hero):
 			board.erase(hero_cell(hero))
@@ -783,6 +803,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	# Interest counts the gold held before this fight's own gold.
 	last_interest = interest()
 	gold += last_interest + last_gold_reward
+	_recharge_spells()
 	_grow_relics(not fallen.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
@@ -791,8 +812,11 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 		# Every boss gives a relic. The last boss of an act opens the next act.
 		pending_relic_choice = true
 		bosses_beaten += 1
-		# The first three also give a buff tile.
-		_offer_tiles()
+		# The first three also give a buff tile, or a totem.
+		if places_heroes():
+			_offer_tiles()
+		else:
+			_offer_totems()
 		if map[current_node].floor_index == act_floors() - 1:
 			pending_next_act = true
 			if act == 2:
@@ -801,6 +825,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 				cleared_all_acts = true
 				SaveManager.add_gems(rules.victory_gems)
 				_goal_event(&"run_won")
+				_record_class_win()
 		charm_offer = random_charms(CHARM_OFFERS)
 		changed.emit()
 		return "reward"
@@ -811,11 +836,22 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	return "reward"
 
 
-## Sorted board heroes and the skills of those heroes and you, without position, level or items.
+## Now and not in end_run(), so a run that goes on in Eternal counts, however it ends.
+func _record_class_win() -> void:
+	if player_class == null or not SaveManager.record_class_win(player_class.id):
+		return
+	for other in CardDB.all_classes():
+		if other.unlocked_by != &"" and other.unlocked_by == player_class.id:
+			last_unlocked_class = other.id
+			return
+
+
+## Sorted board heroes (or companions) and the skills of those heroes and you, without position,
+## level or items.
 func _fingerprint() -> String:
 	var team: Array[String] = []
 	var skills: Array[String] = []
-	var holders: Array = board.values()
+	var holders: Array = board.values() + companions()
 	for hero: CardInstance in holders:
 		team.append("%s:%d:%s" % [hero.data.id, hero.origin, hero.part.id if hero.part != null else &""])
 	if you != null:
@@ -864,14 +900,17 @@ func _add_scars(wounds: Dictionary) -> void:
 	if veteran == null:
 		return
 	for hero: CardInstance in wounds:
+		if hero.offstage or hero.data.is_totem():
+			continue
 		if (1.0 - float(wounds[hero])) * 100.0 < float(veteran.values["limit"]):
 			hero.scars = mini(hero.scars + 1, int(veteran.values["max"]))
 
 
-## Half a heart for every hero still standing after a hard fight (fallen ones left the board).
+## Half a heart for every hero still standing after a hard fight (fallen ones left the board),
+## or for every companion.
 func _grow_bonds() -> void:
-	for hero: CardInstance in board.values():
-		if hero.bond < BondData.CLOSE:
+	for hero: CardInstance in board.values() if places_heroes() else companions():
+		if not hero.data.is_totem() and hero.bond < BondData.CLOSE:
 			hero.bond += 1
 			last_bond_gains.append(hero)
 
@@ -972,7 +1011,8 @@ func beloved() -> CardInstance:
 
 
 ## The card you share with your love while that hero is on the board, else null. Built here,
-## never part of the deck; the same instance for the whole fight.
+## never part of the deck; the same instance for the whole fight. None for companions:
+## BondRules only casts for heroes on the board.
 func bond_card() -> CardInstance:
 	var hero := beloved()
 	if hero == null or not is_on_board(hero):
@@ -1034,14 +1074,101 @@ func draw_hand() -> Array[CardInstance]:
 	return pile.slice(0, mini(hand_size(), pile.size()))
 
 
-## Every hero you own, on the board or on the bench.
+## Every hero you own, on the board or not. Without totems.
 func heroes() -> Array[CardInstance]:
-	return deck.filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO)
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO and not c.data.is_totem())
 
 
-## Heroes that are not on the board.
+func totems() -> Array[CardInstance]:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_totem())
+
+
+## False: the heroes of this class stay off the board and lend their skills (companions()).
+func places_heroes() -> bool:
+	return player_class == null or player_class.places_heroes
+
+
+func _class_id() -> StringName:
+	return player_class.id if player_class != null else &""
+
+
+## Everything of yours that can stand on the board: totems, and heroes if your class places them.
+func board_pieces() -> Array[CardInstance]:
+	return deck.filter(_can_stand)
+
+
+func _can_stand(card: CardInstance) -> bool:
+	return card.data.kind == CardData.Kind.HERO and (card.data.is_totem() or places_heroes())
+
+
+## Pieces that wait to be placed.
 func bench() -> Array[CardInstance]:
-	return heroes().filter(func(c: CardInstance) -> bool: return not is_on_board(c))
+	return board_pieces().filter(func(c: CardInstance) -> bool: return not is_on_board(c))
+
+
+# ---------------------------------------------------------------- companions
+
+## Heroes that can come along in this world; 0 for a class that places its heroes.
+func companion_limit() -> int:
+	return 0 if places_heroes() else rules.companions_in(act)
+
+
+## The heroes that lend their skill cards in a fight, in deck order.
+func companions() -> Array[CardInstance]:
+	return heroes().filter(func(c: CardInstance) -> bool: return _companions.has(c)).slice(0, companion_limit())
+
+
+## Takes a hero along or lets it rest. False if there is no room or it is not such a hero.
+func set_companion(card: CardInstance, on: bool) -> bool:
+	if places_heroes() or not heroes().has(card):
+		return false
+	var chosen := companions()
+	if chosen.has(card) == on:
+		return true
+	if on and chosen.size() >= companion_limit():
+		return false
+	if on:
+		_companions.append(card)
+	else:
+		_companions.erase(card)
+	changed.emit()
+	return true
+
+
+## Resting heroes take the free places, in deck order.
+func _fill_companions() -> void:
+	for hero in heroes():
+		if companions().size() >= companion_limit():
+			return
+		if not _companions.has(hero):
+			_companions.append(hero)
+
+
+## After loading a run: one from before a class stopped placing heroes takes them off the board,
+## with their gear back in the bag.
+func settle_class() -> void:
+	if places_heroes():
+		return
+	var changed_class := false
+	for hero in heroes():
+		if hero.offstage:
+			continue
+		changed_class = true
+		if is_on_board(hero):
+			board.erase(hero_cell(hero))
+		for item in hero.items:
+			item.locked = false
+		hero.items.clear()
+		hero.wound = 0.0
+		hero.offstage = true
+	if changed_class:
+		_fill_companions()
+	if not tile_offer.is_empty():
+		tile_offer.clear()
+		_offer_totems()
+
+
+# ---------------------------------------------------------------- board and gear
 
 
 ## Items and skills that nobody (hero or you) has equipped.
@@ -1077,7 +1204,7 @@ func hero_cell(card: CardInstance) -> Vector2i:
 
 
 func place_hero(card: CardInstance, cell: Vector2i) -> bool:
-	if card.data.kind != CardData.Kind.HERO or not BattleSim.is_player_cell(cell) or board.has(cell):
+	if not _can_stand(card) or not BattleSim.is_player_cell(cell) or board.has(cell):
 		return false
 	board[cell] = card
 	changed.emit()
@@ -1103,6 +1230,24 @@ func _offer_tiles() -> void:
 		var pool := CardDB.buff_tiles(tier, zone)
 		if not pool.is_empty():
 			tile_offer.append(pool[rng.randi_range(0, pool.size() - 1)])
+
+
+## Three totems you can get now, after the same bosses that give other classes a tile.
+func _offer_totems() -> void:
+	totem_offer.clear()
+	if bosses_beaten <= BuffTileData.MAX_TIER:
+		var pool := _offer_pool().filter(func(c: CardData) -> bool: return c.is_totem())
+		totem_offer = _draw_offers(pool, TOTEM_OFFERS, Callable(), 0.0, false)
+
+
+## Gives you totem `index` of the offer for free. False without such an offer.
+func take_totem_offer(index: int) -> bool:
+	if index < 0 or index >= totem_offer.size():
+		return false
+	var data := totem_offer[index]
+	totem_offer.clear()
+	acquire(data)
+	return true
 
 
 ## The buff tile you choose after one of the first bosses.
@@ -1152,7 +1297,7 @@ func bench_hero(card: CardInstance) -> bool:
 ## Gear that was in `slot` (or the first unlocked one when full) swaps places with it.
 ## Locked gear can't be moved or replaced.
 func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
-	if not gear.data.is_gear() or not (hero.is_you or hero.data.kind == CardData.Kind.HERO) or hero.items.has(gear):
+	if not gear.data.is_gear() or hero.item_slots() <= 0 or hero.items.has(gear):
 		return false
 	var from := holder_of(gear)
 	if from != null and gear.locked:
@@ -1231,7 +1376,7 @@ func _update_you_slots() -> void:
 
 
 ## The hero as it would enter a fight now, with level, gear, perks, relics and wounds applied.
-## A hero on the board fights next to the others; a bench hero is shown alone.
+## A hero on the board fights next to the others; a bench hero or companion is shown alone.
 ## For `you` it is the commander, next to the heroes on the board.
 func preview_unit(hero: CardInstance) -> BattleUnit:
 	if hero.is_you:
@@ -1292,6 +1437,18 @@ func refill_spells() -> int:
 	return count
 
 
+## Classes that merge spells get some uses back after every won fight, on spent cards too.
+func _recharge_spells() -> void:
+	if player_class == null or not player_class.merges_spells or rules.spell_uses_per_win <= 0:
+		return
+	for card in deck + spent:
+		var full := card.max_uses_now()
+		if full > card.uses_left:
+			card.uses_left = mini(card.uses_left + rules.spell_uses_per_win, full)
+	deck.append_array(spent.filter(func(c: CardInstance) -> bool: return c.uses_left > 0))
+	spent = spent.filter(func(c: CardInstance) -> bool: return c.uses_left <= 0)
+
+
 ## Adds a card. Heroes and gear with the same name merge into a higher level; a spell you
 ## already have upgrades all its copies instead of adding one more.
 ## Returns a short text for the UI.
@@ -1319,18 +1476,19 @@ func upgradable_spells() -> Array[CardInstance]:
 
 
 ## Levels up every copy of a spell, gives each copy +1 use and lets the player pick a perk.
+## Copies of a merged spell can differ in level; those at the maximum are left alone.
 func upgrade_spell(data: CardData) -> String:
-	var copies := copies_of(data)
-	if copies.is_empty() or copies[0].level >= rules.max_level:
+	var copies := copies_of(data).filter(func(c: CardInstance) -> bool: return c.level < rules.max_level)
+	if copies.is_empty():
 		return "%s is already max level." % data.display_name
 	for card in copies:
 		card.level += 1
 		# Spent copies stay empty; a refill gives them the new maximum.
 		if card.uses_left > 0:
 			card.uses_left += 1
-	_queue_level_up(copies[0])
+	_queue_level_up(copies[0], copies)
 	changed.emit()
-	return "%s reached level %d%s" % [data.display_name, copies[0].level, " (all %d copies)!" % copies.size() if copies.size() > 1 else "!"]
+	return "%s reached level %d%s" % [data.display_name, copies.map(func(c: CardInstance) -> int: return c.level).min(), " (all %d copies)!" % copies.size() if copies.size() > 1 else "!"]
 
 
 func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> String:
@@ -1353,6 +1511,12 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 	var card := CardInstance.new(data)
 	card.origin = origin
 	deck.append(card)
+	if data.kind == CardData.Kind.HERO and not _can_stand(card):
+		card.offstage = true
+		if companions().size() >= companion_limit():
+			return "%s waits for a free place." % data.display_name
+		_companions.append(card)
+		return "%s comes along." % data.display_name
 	match data.kind:
 		CardData.Kind.HERO:
 			return "%s joins your bench." % data.display_name
@@ -1364,8 +1528,9 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 # ---------------------------------------------------------------- origins and merging
 
 ## Nature or Mech: fixed per hero. Heroes without a type roll it, the same until you acquire them.
+## Totems have none.
 func offered_origin(data: CardData) -> CardInstance.Origin:
-	if data.kind != CardData.Kind.HERO:
+	if data.kind != CardData.Kind.HERO or data.is_totem():
 		return CardInstance.Origin.NONE
 	match data.unit.hero_type:
 		UnitData.HeroType.NATURE:
@@ -1400,8 +1565,9 @@ func _matching_hero(data: CardData, origin: CardInstance.Origin) -> CardInstance
 func can_merge_heroes(keep: CardInstance, other: CardInstance) -> bool:
 	if keep == other or keep.is_you or other.is_you:
 		return false
-	if keep.data.kind != CardData.Kind.HERO or other.data.kind != CardData.Kind.HERO:
-		return false
+	for hero: CardInstance in [keep, other]:
+		if hero.data.kind != CardData.Kind.HERO or hero.data.is_totem() or hero.offstage:
+			return false
 	var origins := [keep.origin, other.origin]
 	return origins.has(CardInstance.Origin.NATURE) and origins.has(CardInstance.Origin.MECH)
 
@@ -1485,11 +1651,62 @@ func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
 
+## Two spells of the deck with uses left, neither merged yet, for a class that merges them.
+func can_merge_spells(a: CardInstance, b: CardInstance) -> bool:
+	if player_class == null or not player_class.merges_spells or a == b:
+		return false
+	for card: CardInstance in [a, b]:
+		if card == null or card.data == null or not card.data.is_castable() or card.data.is_merged_spell() \
+				or card.uses_left == 0 or not deck.has(card):
+			return false
+	return true
+
+
+## `a` becomes the merged spell, one level above the highest and with all its uses; `b` leaves the run.
+func merge_spells(a: CardInstance, b: CardInstance) -> String:
+	if not can_merge_spells(a, b):
+		return "These spells can't be merged."
+	var highest := maxi(a.level, b.level)
+	var names := [a.data.display_name, b.data.display_name]
+	_blend_spells(a, a, b)
+	_move_level_ups(b, a)
+	if a.level > highest:
+		_queue_level_up(a, [a])
+	remove_card(b)
+	return "%s and %s merged into one spell!" % names
+
+
+## A throwaway copy showing the result of merge_spells(), or null. Changes nothing.
+func spell_merge_preview(a: CardInstance, b: CardInstance) -> CardInstance:
+	if not can_merge_spells(a, b):
+		return null
+	var copy := CardInstance.new()
+	_blend_spells(copy, a, b)
+	return copy
+
+
+## Makes `into` the merged spell of `a` (which may be the same card) and `b`.
+func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance) -> void:
+	var perks := a.perks.duplicate()
+	for perk in b.perks:
+		if perk.stackable or not perks.has(perk):
+			perks.append(perk)
+	into.level = mini(maxi(a.level, b.level) + 1, rules.max_level)
+	into.data = CardData.merge_of(a.data, b.data)
+	into.perks = perks
+	into.uses_left = into.max_uses_now()
+
+
 ## Perks still to be picked for a merged-away card go to the card that stays.
 func _move_level_ups(from: CardInstance, to: CardInstance) -> void:
 	for entry in pending_level_ups:
 		if entry["card"] == from:
 			entry["card"] = to
+		var copies: Array = entry.get("copies", [])
+		if copies.has(from):
+			copies.erase(from)
+			if not copies.has(to):
+				copies.append(to)
 
 
 # ---------------------------------------------------------------- level-up perks
@@ -1497,7 +1714,10 @@ func _move_level_ups(from: CardInstance, to: CardInstance) -> void:
 const PERK_CHOICES := 3
 
 
-func _queue_level_up(card: CardInstance) -> void:
+## `copies`: for spells, every card that gets the perk. Totems level without one.
+func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> void:
+	if card.data.is_totem():
+		return
 	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
 		if p.spell_cost < 0 and card.get_cost() == 0:
 			return false
@@ -1506,7 +1726,10 @@ func _queue_level_up(card: CardInstance) -> void:
 	while options.size() < PERK_CHOICES and not pool.is_empty():
 		options.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 	if not options.is_empty():
-		pending_level_ups.append({"card": card, "options": options})
+		var entry := {"card": card, "options": options}
+		if not copies.is_empty():
+			entry["copies"] = copies
+		pending_level_ups.append(entry)
 
 
 func has_pending_level_up() -> bool:
@@ -1522,7 +1745,9 @@ func choose_perk(index: int) -> PerkData:
 	var perk := options[clampi(index, 0, options.size() - 1)]
 	var leveled: CardInstance = entry["card"]
 	var copies: Array[CardInstance] = [leveled]
-	if leveled.data.is_castable():
+	if entry.has("copies"):
+		copies = entry["copies"]
+	elif leveled.data.is_castable():
 		copies = copies_of(leveled.data)
 	for card in copies:
 		card.perks.append(perk)
@@ -1552,13 +1777,16 @@ func perk_bonus(field: StringName) -> int:
 
 
 ## The card a new copy would level up, or null. Heroes: by the offered origin. Otherwise
-## the first copy you own, deck before spent, or a fused skill holding it.
+## the lowest copy you own, deck before spent, or a fused skill holding it.
 func find_instance(data: CardData) -> CardInstance:
 	if data.kind == CardData.Kind.HERO:
 		return _matching_hero(data, offered_origin(data))
+	var found: CardInstance = null
 	for card in deck + spent:
-		if card.data == data:
-			return card
+		if card.data == data and (found == null or card.level < found.level):
+			found = card
+	if found != null:
+		return found
 	for card in deck:
 		if card.part == data and data.kind == CardData.Kind.SKILL:
 			return card
@@ -1633,21 +1861,39 @@ func remove_card(card: CardInstance) -> void:
 	for holder in _holders():
 		holder.items.erase(card)
 	card.locked = false
+	_companions.erase(card)
 	deck.erase(card)
 	changed.emit()
 
 
+## Unlocked cards that you can get now.
+func _offer_pool() -> Array[CardData]:
+	return CardDB.reward_pool().filter(func(c: CardData) -> bool: return _suits(c) and can_acquire(c))
+
+
+## A card for your class and this world. A class without heroes on the board has no use for
+## spells that only make them hit harder.
+func _suits(data: CardData) -> bool:
+	return data.fits_class(_class_id()) and data.min_act <= act \
+			and (places_heroes() or not data.only_buffs_hero_attacks())
+
+
 ## Random unlocked cards. Heroes, combat cards (spells and player cards) and gear each get a
 ## fixed share of the offers, so a big group does not drown the others. Heroes and combat
-## cards are often ones you already have, so levelling up stays possible.
+## cards are often ones you already have, so levelling up stays possible. For a class that
+## places no heroes a hero offer is a totem with chance rules.totem_offer_share.
 func random_cards(count: int) -> Array[CardData]:
-	var pool := CardDB.reward_pool().filter(can_acquire)
+	var pool := _offer_pool()
 	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
 	var known_spell := func(c: CardData) -> bool: return find_instance(c) != null
 	var picked: Array[CardData] = []
 	while picked.size() < count and not pool.is_empty():
 		var hero := rng.randf() < rules.hero_offer_share
 		var group := pool.filter(func(c: CardData) -> bool: return (c.kind == CardData.Kind.HERO) == hero)
+		if hero and not places_heroes():
+			var totem := rng.randf() < rules.totem_offer_share
+			var kind := group.filter(func(c: CardData) -> bool: return c.is_totem() == totem)
+			group = group if kind.is_empty() else kind
 		if hero and rng.randf() < rules.known_hero_share and group.any(known):
 			group = group.filter(known)
 		var combat := false
@@ -1679,15 +1925,40 @@ func random_cards(count: int) -> Array[CardData]:
 ## Cards in `shown` (the offers before a reroll) only come back to fill a section up.
 ## Relics are offered separately (random_relics, rules.shop_relics).
 func shop_offers(shown: Array[CardData] = []) -> Dictionary:
-	var pool := CardDB.reward_pool().filter(can_acquire)
+	var pool := _offer_pool()
 	return {
-		"heroes": _shop_section(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
-				rules.shop_heroes, _is_known_hero, rules.known_hero_share, false, shown),
+		"heroes": _hero_offers(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
+				rules.shop_heroes, true, shown),
 		"gear": _shop_section(pool.filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.HERO and not c.is_castable()),
 				rules.shop_gear, Callable(), 0.0, false, shown),
 		"cards": _shop_section(pool.filter(func(c: CardData) -> bool: return c.is_castable()),
 				rules.shop_cards, _is_known_spell, rules.known_spell_share, true, shown),
 	}
+
+
+## Hero offers. For a class that places none each is a totem with chance rules.totem_offer_share;
+## with `both` there is at least one of either kind.
+func _hero_offers(group: Array, count: int, both: bool, shown: Array[CardData] = []) -> Array[CardData]:
+	if places_heroes():
+		return _shop_section(group, count, _is_known_hero, rules.known_hero_share, false, shown)
+	var kinds: Array[Array] = [group.filter(func(c: CardData) -> bool: return not c.is_totem()),
+			group.filter(func(c: CardData) -> bool: return c.is_totem())]
+	var wanted: Array[int] = [0, 0]
+	for i in count:
+		wanted[int(rng.randf() < rules.totem_offer_share)] += 1
+	for kind in 2:
+		if both and count >= 2 and wanted[kind] == 0:
+			wanted[kind] = 1
+			wanted[1 - kind] -= 1
+	# A kind that runs out leaves its places to the other.
+	for kind in 2:
+		var missing := maxi(wanted[kind] - kinds[kind].size(), 0)
+		wanted[kind] -= missing
+		wanted[1 - kind] += missing
+	var picked: Array[CardData] = []
+	for kind in 2:
+		picked.append_array(_shop_section(kinds[kind], wanted[kind], _is_known_hero, rules.known_hero_share, false, shown))
+	return picked
 
 
 ## One shop section: cards not in `shown` first, filled up from `shown` if that is too few.
@@ -1738,7 +2009,7 @@ func open_pack(kind: StringName) -> Array[CardData]:
 	if pool.size() < rules.pack_options or not spend_gold(rules.pack_price):
 		return []
 	if kind == &"heroes":
-		return _draw_offers(pool, rules.pack_options, _is_known_hero, rules.known_hero_share, false)
+		return _hero_offers(pool, rules.pack_options, false)
 	return _draw_offers(pool, rules.pack_options, _is_known_spell, rules.known_spell_share, true)
 
 
@@ -1752,7 +2023,7 @@ func open_charm_pack() -> Array[CharmData]:
 
 ## The charms, or the acquirable cards of the reward pool, that a pack of this kind draws from.
 func _pack_pool(kind: StringName) -> Array:
-	var pool := CardDB.reward_pool().filter(can_acquire)
+	var pool := _offer_pool()
 	match kind:
 		&"heroes":
 			return pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
@@ -1824,7 +2095,7 @@ func reward_cards(count: int) -> Array[CardData]:
 	var own := reserve.duplicate()
 	while picked.size() < mini(count, 2) and not own.is_empty():
 		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
-		if not picked.has(card) and not card.shelved and can_acquire(card):
+		if not picked.has(card) and not card.shelved and _suits(card) and can_acquire(card):
 			picked.append(card)
 	var spells := upgradable_spells()
 	if not spells.is_empty() and picked.size() < count:
@@ -1839,10 +2110,13 @@ func is_elite_node() -> bool:
 	return current_node >= 0 and map[current_node].type == MapNode.Type.ELITE
 
 
-## Relics to offer: none you own, only ones your heroes can use, drawn by rarity tier.
+## Relics to offer: none you own, only ones your heroes can use (none if they stay off the
+## board), drawn by rarity tier.
 ## Relics in `shown` (the offers before a reroll) only come back if there are too few others.
 func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]:
-	var owned_heroes := heroes()
+	var owned_heroes: Array[CardInstance] = []
+	if places_heroes():
+		owned_heroes = heroes()
 	var fresh: Array[RelicData] = []
 	var old: Array[RelicData] = []
 	for relic in CardDB.all_relics():
@@ -1942,8 +2216,8 @@ func random_charms(count: int, max_rarity: CardData.Rarity = CardData.Rarity.LEG
 
 
 func _charm_pool() -> Array[CharmData]:
-	var class_id: StringName = player_class.id if player_class != null else &""
-	var has_heroes := not heroes().is_empty()
+	var class_id := _class_id()
+	var has_heroes := places_heroes() and not heroes().is_empty()
 	var list: Array[CharmData] = []
 	list.assign(CardDB.all_charms().filter(func(c: CharmData) -> bool:
 		return not charms.has(c) and (c.for_class == &"" or c.for_class == class_id) and (has_heroes or not c.needs_heroes)))
@@ -2057,7 +2331,7 @@ func rest_heal() -> void:
 	changed.emit()
 
 
-## Heals every hero card by `fraction` of its max HP.
+## Heals every hero and totem by `fraction` of its max HP.
 func heal_heroes(fraction: float) -> void:
 	for card in deck:
 		card.wound = maxf(card.wound - fraction, 0.0)
@@ -2139,6 +2413,7 @@ func summary() -> Dictionary:
 		"encounter": String(encounter.id) if encounter else "",
 		"deck": cards,
 		"board": board_text,
+		"companions": companions().map(_summary_name),
 		"you": you_gear,
 		"relics": relic_names,
 		"relic_stacks": relic_stacks.duplicate(),

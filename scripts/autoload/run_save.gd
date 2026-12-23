@@ -4,7 +4,7 @@ extends RefCounted
 ## Every script variable of RunState (and of the script objects it holds) is saved by reflection.
 ## Values are tagged, so types survive JSON: {"i": int}, {"n": StringName}, {"v": Vector2i},
 ## {"a": Array, "t": element type}, {"d": [[key, value]]}, {"p": PackedStringArray},
-## {"r": resource path}, {"o": index in "objects"}, {"g": rng seed and state}.
+## {"r": resource path}, {"m": paths of the two halves of a merged spell}, {"o": index in "objects"}, {"g": rng seed and state}.
 
 const VERSION := 2
 ## Saves of version 1 come from before all HP and damage became ten times as big.
@@ -102,6 +102,7 @@ static func resume() -> String:
 		RunState.owns_save = true
 		RunState.ensure_final_boss() # Old saves have none.
 		RunState.ensure_player_skills()
+		RunState.settle_class()
 		RunState.changed.emit()
 		return data["screen"]
 	_reset()
@@ -230,6 +231,8 @@ static func _encode_object(object: Object) -> Variant:
 		return {"g": [str(object.seed), str(object.state)]}
 	if object is Resource and object.resource_path != "":
 		return {"r": object.resource_path}
+	if object is CardData and object.is_merged_spell():
+		return {"m": object.halves.map(func(half: CardData) -> String: return half.resource_path)}
 	var script := object.get_script() as Script
 	if script == null or not object is RefCounted or object is Resource:
 		push_error("RunSave can't save this object: %s" % object)
@@ -322,6 +325,10 @@ static func _decode(value: Variant) -> Variant:
 		var path: String = tagged["r"]
 		if path.begins_with("res://") and ResourceLoader.exists(path):
 			return load(path)
+	if _is_pair(tagged.get("m")):
+		var halves: Array = tagged["m"].map(func(path: Variant) -> CardData: return _decode({"r": path}) as CardData)
+		if not halves.has(null):
+			return CardData.merge_of(halves[0], halves[1])
 	if _is_pair(tagged.get("g")) and tagged["g"][0] is String and tagged["g"][1] is String:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = (tagged["g"][0] as String).to_int()

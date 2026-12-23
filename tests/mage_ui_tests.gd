@@ -1,0 +1,63 @@
+extends RefCounted
+## Screens for a Player that places no heroes: the merge picker, the totem choice and the lock.
+
+var t: SceneTree
+
+
+func _init(p_tree: SceneTree) -> void:
+	t = p_tree
+
+
+func run() -> void:
+	var state := t.root.get_node("RunState")
+	var db := t.root.get_node("CardDB")
+	state.start_run(db.get_class_data(&"mage"), 5)
+	await _test_merge_picker(state)
+	await _test_companion_cards(state)
+	await _test_locked(db)
+	state.active = false
+
+
+func _test_merge_picker(state: Node) -> void:
+	var host := Control.new()
+	t.root.add_child(host)
+	var picker: Control = load("res://scripts/ui/spell_merge_picker.gd").open(host)
+	await t.process_frame
+	var spells: Array = state.draw_pile().filter(func(c: CardInstance) -> bool: return c.data.is_castable())
+	var count: int = state.deck.size()
+	picker.pick(spells[0])
+	t.check(picker.find_child("Confirm", true, false) == null, "one spell is not enough to merge")
+	picker.pick(spells[1])
+	t.check(picker.find_child("Confirm", true, false) != null, "two spells show the result and Merge")
+	picker.confirm()
+	t.check(state.deck.size() == count - 1 and spells[0].data.is_merged_spell(), "the picker merges them")
+	host.queue_free()
+	await t.process_frame
+
+
+func _test_companion_cards(state: Node) -> void:
+	var sim := BattleSim.new(state.rules, 500, 500, [], t.lib.encounters[&"slimes"], 1, [] as Array[RelicData], 3)
+	sim.use_companions(state.companions())
+	sim.hold_skills = true
+	sim.start()
+	var row: Dictionary = sim.skill_cards()[0]
+	t.check(row["companion"] and row["seconds"] > 0.0, "a companion's card counts down")
+	t.check(load("res://scripts/ui/fight_cards.gd").skill_face(row["unit"], row)["range"] == 0, "it has no range to walk")
+
+
+func _test_locked(db: Node) -> void:
+	var save := t.root.get_node("SaveManager")
+	var before: PackedStringArray = save.won_classes
+	save.ignore_locks = false
+	save.won_classes = PackedStringArray()
+	for won: bool in [false, true]:
+		if won:
+			save.won_classes = PackedStringArray(["warrior"])
+		var screen: Control = load("res://scripts/screens/class_select_screen.gd").new()
+		t.root.add_child(screen)
+		screen.select(1)
+		await t.process_frame
+		t.check(screen.find_child("Play", true, false).disabled != won, "the Mage opens after a Warrior win: %s" % won)
+		screen.queue_free()
+	save.won_classes = before
+	save.ignore_locks = OS.is_debug_build()

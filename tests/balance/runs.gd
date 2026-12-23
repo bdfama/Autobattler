@@ -26,7 +26,9 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var energy: int = run.energy_per_fight()
 	var used := {}
 	var solo := OS.get_environment("SOLO") == "1"
-	if not solo and OS.get_environment("MERGE") != "0":
+	var caster := is_caster() # Places totems, merges spells, wears its own gear.
+	if caster and OS.get_environment("MERGE") != "0": merge_spells()
+	if not caster and not solo and OS.get_environment("MERGE") != "0":
 		var again := true
 		while again and run.heroes().size() > 3:
 			again = false
@@ -44,7 +46,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		for from in run.board.keys():
 			if not run.board.has(cell) and not layout.tiles.has(from) and run.board[from].data.unit.preferred_zone == layout.tiles[cell].zone:
 				run.move_hero(from, cell)
-	for h in ([] if solo else run.bench()):
+	if caster: energy = place_totems(energy, layout)
+	for h in ([] if solo or caster else run.bench()):
 		if h.get_cost() <= energy and run.board.size() < 12:
 			var rows := {0: [5, 6], 1: [7], 2: [8, 9]}
 			var done := false
@@ -57,7 +60,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 					if (layout == null or layout.has_cell(Vector2i(x, y))) and run.place_hero(h, Vector2i(x, y)): done = true; break
 				if done: break
 			energy -= h.get_cost()
-	if solo or OS.get_environment("YOU") == "1":
+	if solo or caster or OS.get_environment("YOU") == "1":
 		for g in run.bag():
 			if run.you.has_free_item_slot(): run.equip(g, run.you)
 	for g in run.bag():
@@ -69,6 +72,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	sim.use_charms(run.charms, run.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
+	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
 	# ORDER = share of the choices made for the best card order: 1 (default) perfect, 0 = cards in hand order, skill cards run out.
 	var order: float = float(OS.get_environment("ORDER")) if OS.has_environment("ORDER") else 1.0
 	var dice := RandomNumberGenerator.new()
@@ -98,7 +102,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				energy -= keep; keep = 0; sim.play_spell(love); casts += 1
 		var next: CardInstance = null
 		var smart := true
-		if sim.tick > 20 or solo:
+		if sim.tick > 20 or solo or caster:
 			next = BattleBot.pick_card(sim, typed_hand(hand), energy - keep)
 			if next != null: smart = order >= 1.0 or dice.randf() < order
 			# A good player keeps a card that breaks the combo, unless there is little to lose and the energy would go to waste.
@@ -106,7 +110,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				var gain: float = BattleBot.worth(sim, next.data.combo_type, sim.outlook(next))
 				if gain < -0.0001 and (gain < -0.35 or energy < run.rules.max_energy - 1): next = null
 		for c in ([next] if smart and next != null else ([] if smart else hand.duplicate())):
-			if c.data.is_castable() and c.get_cost() <= energy - keep and (sim.tick > 20 or solo) and not sim.finished:
+			if c.data.is_castable() and c.get_cost() <= energy - keep and (sim.tick > 20 or solo or caster) and not sim.finished:
 				energy -= c.get_cost(); hand.erase(c); sim.play_spell(c); run.use_spell(c); played += 1; break
 		if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
 		elif order > 0.0 and not sim.finished:
@@ -150,6 +154,41 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
+func is_caster() -> bool:
+	return not run.player_class.places_heroes
+## Totems on the front rows, the ones that draw attacks first. Returns the energy left.
+func place_totems(energy: int, layout) -> int:
+	var waiting: Array = run.bench()
+	waiting.sort_custom(func(a, b): return int(a.data.unit.totem_rule == &"taunt") * 10 + a.level > int(b.data.unit.totem_rule == &"taunt") * 10 + b.level)
+	for totem in waiting:
+		if totem.get_cost() > energy: continue
+		var done := false
+		for y in [5, 6, 7, 8, 9]:
+			for x in [3, 2, 4, 1, 5, 0, 6]:
+				if not done and (layout == null or layout.has_cell(Vector2i(x, y))): done = run.place_hero(totem, Vector2i(x, y))
+		if done: energy -= totem.get_cost()
+	return energy
+## Merges damage spells of level 2 and up, or duplicates, while at least 6 combat cards stay.
+func merge_spells():
+	while run.draw_pile().size() > 6:
+		var best := []
+		var hits: Array = run.deck.filter(func(c): return c.data.is_castable() and c.data.effects.any(func(e): return e is DamageEffect))
+		for i in hits.size():
+			for j in range(i + 1, hits.size()):
+				var a = hits[i]; var b = hits[j]
+				if (a.data == b.data or mini(a.level, b.level) >= 2) and run.can_merge_spells(a, b) \
+						and (best.is_empty() or a.level + b.level > best[0].level + best[1].level): best = [a, b]
+		if best.is_empty(): return
+		run.merge_spells(best[0], best[1])
+		while run.has_pending_level_up(): run.choose_perk(0)
+## A totem you own (a level up), else the rarest.
+func take_totem():
+	if run.totem_offer.is_empty(): return
+	var best := 0
+	for i in run.totem_offer.size():
+		var worth := func(c) -> int: return run._rarity_rank(c.rarity) + (10 if run.find_instance(c) != null else 0)
+		if worth.call(run.totem_offer[i]) > worth.call(run.totem_offer[best]): best = i
+	run.take_totem_offer(best)
 func typed_hand(hand: Array) -> Array[CardInstance]:
 	var result: Array[CardInstance] = []
 	result.assign(hand)
@@ -259,6 +298,7 @@ func go():
 			var hurt := 0.0
 			for h in run.heroes(): hurt += h.wound
 			hurt /= maxf(run.heroes().size(), 1)
+			if is_caster(): hurt = 1.0 - float(run.hp) / run.max_hp
 			opts.sort_custom(func(a, b): return score(run.map[a].type, hurt) > score(run.map[b].type, hurt))
 			var scr: String = run.enter_node(opts[0])
 			if scr == "battle": scr = fight(stat)
@@ -276,6 +316,7 @@ func go():
 					for t in run.tile_offer:
 						if in_zone.call(t) > in_zone.call(most): most = t
 					run.add_buff_tile(most)
+				take_totem()
 				if run.pending_relic_choice:
 					var r: Array = run.random_relics(1)
 					if r.size(): run.add_relic(r[0])
@@ -358,6 +399,12 @@ func score(t, hurt):
 	return 2.0
 func val(c): 
 	if OS.get_environment("SOLO") == "1": return 0 if c.kind == 0 else (4 if c.is_gear() else (3 if run.find_instance(c) else 2))
+	if is_caster(): # c.kind 0 = totem or companion
+		var known: bool = run.find_instance(c) != null
+		if c.is_totem(): return 4 if known or run.totems().size() < 4 else 1
+		if c.kind == 0: return 4 if known or run.heroes().size() < run.companion_limit() else 1
+		if c.is_gear(): return 3 if known or run.you.has_free_item_slot() else 1
+		return 3 if known else 2
 	if c.kind == 0: return 4 if run.heroes().size() < 6 or run.find_instance(c) else 1
 	if c.is_gear(): return 3
 	return 2 if run.find_instance(c) else 0

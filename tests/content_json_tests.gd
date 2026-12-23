@@ -39,7 +39,7 @@ func _find(from: Dictionary, section: String, id: String) -> Dictionary:
 
 func _test_complete(lib: ContentLibrary) -> void:
 	var cards := 0
-	for section: String in ["heroes", "spells", "player_cards", "skill_cards", "curses"]:
+	for section: String in ["heroes", "totems", "spells", "player_cards", "skill_cards", "curses"]:
 		cards += tree[section].size()
 	t.check(cards == lib.cards.size(), "export holds every card")
 	for pair: Array in [["charms", lib.charms], ["relics", lib.relics], ["perks", lib.perks], ["buff_tiles", lib.buff_tiles],
