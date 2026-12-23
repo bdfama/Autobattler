@@ -236,7 +236,10 @@ func _strong_part(part: Array) -> HBoxContainer:
 ## An example of the card order, with the gains the fight itself would give.
 func _order_panel() -> void:
 	var panel := _box("Order", ORDER_BOX, "Card order builds your Mult")
-	panel.tooltip_text = "All your damage is multiplied by the Mult.\nEvery card that fits the one before it raises it; a wrong element breaks the combo."
+	var rules := CardDB.rules
+	panel.tooltip_text = ("All your damage is multiplied by the Mult.\nSame element +%s, through Shadow or Light +%s, opposite element +%s.\n"
+		+ "A wrong element breaks the combo: the Mult you built in this fight is gone.") \
+		% [_number(rules.mult_same), _number(rules.mult_dusk), _number(rules.mult_opposite)]
 	var row := HBoxContainer.new()
 	row.name = "Example"
 	row.position = Vector2(20, 46)
@@ -245,7 +248,7 @@ func _order_panel() -> void:
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(row)
-	var mult := TeamMult.new(CardDB.rules, func(_kind: String, _data: Dictionary) -> void: pass)
+	var mult := TeamMult.new(rules, func(_kind: String, _data: Dictionary) -> void: pass)
 	for i in ORDER_EXAMPLE.size():
 		if i > 0:
 			var arrow := _arrow()
