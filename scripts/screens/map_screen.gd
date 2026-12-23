@@ -57,7 +57,8 @@ func _ready() -> void:
 	_update_team()
 	if not _options.is_empty():
 		_select((_options.size() - 1) / 2, false)
-	_add_charms()
+	if RunState.rules.charms_enabled:
+		_add_charms()
 	var boss := BossRulePanel.create(RunState.boss_encounter(), RunState.act, 622.0)
 	if boss != null:
 		boss.position = Vector2(14, 46)
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_base_children = get_child_count()
 	RunState.changed.connect(_update_team)
 	CharmPicker.open_offer(self)
+	RecipePagePicker.open_offer(self)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -107,7 +109,7 @@ func _polygon(points: Array, color: Color) -> void:
 
 
 func _add_header() -> void:
-	for child in UiKit.run_header(self, 186).get_children():
+	for child in UiKit.run_header(self, 186, false).get_children():
 		if child is RelicBar:
 			(child as RelicBar).on_open = _open_team.bind(TeamScreen.Tab.RELICS)
 	var tools := HBoxContainer.new()
@@ -138,6 +140,11 @@ func _add_buttons() -> void:
 		b.name = "%sButton" % String(buttons[i][0]).capitalize()
 		b.position = Vector2(90 + i * 56, 430)
 		add_child(b)
+	var recipes := RecipeBookButton.new()
+	recipes.host = self
+	recipes.position = Vector2(90 + buttons.size() * 56, 430)
+	recipes.custom_minimum_size = Vector2(96, 48)
+	add_child(recipes)
 
 
 func _add_carousel() -> void:

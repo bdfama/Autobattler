@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_four_seals"
+display_name = "Four Seals"
+for_class = &"mage"
+order = Array[int]([4, 5, 3, 1])
+text = "Your next Mult starts at x2.0."
+fx = &"four"
+power = 0.37
+next_mult = 2.0

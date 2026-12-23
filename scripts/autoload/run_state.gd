@@ -12,7 +12,7 @@ const LOVE_FRIENDS := "Friends for life."
 const LOVE_LATER := "Not yet."
 const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than gold.", "Then I wait. The fire is not going anywhere."]
 ## Kinds of surprise pack a shop can sell; a new kind also needs a case in _pack_pool().
-const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms"]
+const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms", &"recipes"]
 const TOTEM_OFFERS := 3
 const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 
@@ -39,6 +39,12 @@ var relic_stacks: Dictionary = {}
 var charms: Array[CharmData] = []
 ## Charms to take one of (run start, elite, boss); empty = no choice.
 var charm_offer: Array[CharmData] = []
+## Charms of a save from before they were switched off, out of play (settle_charms()).
+var shelved_charms: Array[CharmData] = []
+## Recipe id -> level in this run (missing = 1); what is known is in SaveManager.recipe_book().
+var recipe_levels: Dictionary = {}
+## Recipe pages to take one of (elite, boss); empty = no choice.
+var recipe_offer: Array[RecipeData] = []
 var bosses_beaten: int = 0
 ## Encounter id of this run's final boss (&"" without content).
 var final_boss_id: StringName = &""
@@ -141,6 +147,9 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	fight_log.clear()
 	charms.clear()
 	charm_offer.clear()
+	shelved_charms.clear()
+	recipe_levels.clear()
+	recipe_offer.clear()
 	bosses_beaten = 0
 	_team_fingerprint = ""
 	afflictions.clear()
@@ -338,7 +347,8 @@ func hand_size() -> int:
 	return mini(size, rules.max_hand_size)
 
 
-func energy_per_fight() -> int:
+## Energy that comes with every hand.
+func energy_per_hand() -> int:
 	var energy := rules.energy_per_round + perk_bonus(&"energy_bonus")
 	for relic in bonuses():
 		for effect in relic.effects:
@@ -844,12 +854,12 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 				SaveManager.add_gems(rules.victory_gems)
 				_goal_event(&"run_won")
 				_record_class_win()
-		charm_offer = random_charms(CHARM_OFFERS)
+		_offer_after_fight()
 		changed.emit()
 		return "reward"
 	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
 	if is_elite_node():
-		charm_offer = random_charms(CHARM_OFFERS)
+		_offer_after_fight()
 	changed.emit()
 	return "reward"
 
@@ -1082,14 +1092,9 @@ func draw_pile() -> Array[CardInstance]:
 	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card())
 
 
-func draw_hand() -> Array[CardInstance]:
-	var pile := draw_pile()
-	for i in range(pile.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp := pile[i]
-		pile[i] = pile[j]
-		pile[j] = tmp
-	return pile.slice(0, mini(hand_size(), pile.size()))
+## The hands, pile and energy of the fight that starts now.
+func fight_deck() -> FightDeck:
+	return FightDeck.new(rules, draw_pile(), hand_size(), energy_per_hand(), rng)
 
 
 ## Every hero you own, on the board or not. Without totems.
@@ -2020,9 +2025,10 @@ func shop_pack() -> StringName:
 
 
 ## Pays for a pack and returns its cards; the player takes one with acquire() for free.
-## Empty and nothing paid when short of gold or of cards. Charm packs: open_charm_pack().
+## Empty and nothing paid when short of gold or of cards. Charm and recipe packs:
+## open_charm_pack(), open_recipe_pack().
 func open_pack(kind: StringName) -> Array[CardData]:
-	if kind == &"charms":
+	if kind == &"charms" or kind == &"recipes":
 		return []
 	var pool := _pack_pool(kind)
 	if pool.size() < rules.pack_options or not spend_gold(rules.pack_price):
@@ -2050,6 +2056,8 @@ func _pack_pool(kind: StringName) -> Array:
 			return pool.filter(func(c: CardData) -> bool: return c.is_castable())
 		&"charms":
 			return _charm_pool()
+		&"recipes":
+			return recipes() if rules.recipes_enabled else []
 	return []
 
 
@@ -2192,7 +2200,7 @@ func charm_context() -> Dictionary:
 ## Seats a charm, or puts it in seat `replace_index` in place of that one.
 ## False if you already have it, or all seats are full and no seat is given.
 func add_charm(charm: CharmData, replace_index := -1) -> bool:
-	if charm == null or charms.has(charm):
+	if not rules.charms_enabled or charm == null or charms.has(charm):
 		return false
 	if replace_index >= 0 and replace_index < charms.size():
 		charms[replace_index] = charm
@@ -2235,6 +2243,8 @@ func random_charms(count: int, max_rarity: CardData.Rarity = CardData.Rarity.LEG
 
 
 func _charm_pool() -> Array[CharmData]:
+	if not rules.charms_enabled:
+		return []
 	var class_id := _class_id()
 	var has_heroes := places_heroes() and not heroes().is_empty()
 	var list: Array[CharmData] = []
@@ -2286,6 +2296,83 @@ func start_mult() -> Dictionary:
 	for i in charms.size():
 		active_seats.append(sim.charm_rules.would_work(i))
 	return {"value": sim.mult.value(), "active": active_seats}
+
+
+# ---------------------------------------------------------------- recipes
+
+## Puts the charms of a saved run aside while they are switched off, and back when they are on.
+func settle_charms() -> void:
+	if not rules.charms_enabled:
+		if not charms.is_empty():
+			shelved_charms.assign(charms)
+			charms.clear()
+		charm_offer.clear()
+	elif charms.is_empty():
+		charms.assign(shelved_charms)
+		shelved_charms.clear()
+
+
+## What an elite or a boss leaves to choose from, besides its relic.
+func _offer_after_fight() -> void:
+	charm_offer = random_charms(CHARM_OFFERS)
+	recipe_offer = random_recipes(rules.pack_options)
+
+
+## The secret recipes of this Player.
+func recipes() -> Array[RecipeData]:
+	return CardDB.recipes_of(_class_id())
+
+
+## Up to `count` recipe pages: at most 2 unknown ones, the rest known ones to upgrade. More
+## unknown ones only when too few are known.
+func random_recipes(count: int) -> Array[RecipeData]:
+	var picked: Array[RecipeData] = []
+	if not rules.recipes_enabled:
+		return picked
+	var book := SaveManager.recipe_book(_class_id())
+	var unknown := recipes().filter(func(r: RecipeData) -> bool: return not book.known(r.id))
+	var known := recipes().filter(func(r: RecipeData) -> bool: return book.known(r.id))
+	_move_random(unknown, picked, mini(count, 2))
+	_move_random(known, picked, count - picked.size())
+	_move_random(unknown, picked, count - picked.size())
+	return picked
+
+
+func _move_random(from: Array, to: Array[RecipeData], count: int) -> void:
+	for i in mini(count, from.size()):
+		to.append(from.pop_at(rng.randi_range(0, from.size() - 1)))
+
+
+## A page is taken: an unknown recipe is learned, a known one gets a level for this run.
+func apply_recipe_page(recipe: RecipeData) -> void:
+	var book := SaveManager.recipe_book(_class_id())
+	if book.known(recipe.id):
+		recipe_levels[recipe.id] = int(recipe_levels.get(recipe.id, 1)) + 1
+	else:
+		book.learn(recipe.id)
+	changed.emit()
+
+
+func take_recipe_offer(index: int) -> bool:
+	if index < 0 or index >= recipe_offer.size():
+		return false
+	var recipe := recipe_offer[index]
+	recipe_offer.clear()
+	apply_recipe_page(recipe)
+	return true
+
+
+func skip_recipe_offer() -> void:
+	recipe_offer.clear()
+	changed.emit()
+
+
+## Pays for a recipe pack and returns its pages; the player takes one with apply_recipe_page()
+## for free. Empty and nothing paid when short of gold or recipes are off.
+func open_recipe_pack() -> Array[RecipeData]:
+	if _pack_pool(&"recipes").size() < rules.pack_options or not spend_gold(rules.pack_price):
+		return []
+	return random_recipes(rules.pack_options)
 
 
 # ---------------------------------------------------------------- relics

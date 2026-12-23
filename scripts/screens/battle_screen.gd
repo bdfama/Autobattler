@@ -18,6 +18,7 @@ const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 ## Mult and charms, left of the field.
 const MULT_AT := Vector2(16, 108)
 const CHARMS_AT := Vector2(16, 56)
+const SLOT_AT := Vector2(934, 430)
 ## The leap of an Assassin.
 const JUMP_SECONDS := 0.4
 const JUMP_HEIGHT := 120.0
@@ -25,11 +26,17 @@ const JUMP_HEIGHT := 120.0
 const PLAYER_KEYS: Array[int] = [KEY_Q, KEY_W]
 
 var phase: Phase = Phase.DEPLOY
-var energy: int = 0
-var hand: Array[CardInstance] = []
-var pile: Array[CardInstance] = []
-## Spells cast this fight that still have uses; shuffled back in when the pile runs out.
-var discard: Array[CardInstance] = []
+## Hand, pile and energy of this fight. The four below are its fields.
+var deck: FightDeck
+var energy: int:
+	get: return deck.energy if deck != null else 0
+	set(value): deck.energy = value
+var hand: Array[CardInstance]:
+	get: return deck.hand
+var pile: Array[CardInstance]:
+	get: return deck.pile
+var discard: Array[CardInstance]:
+	get: return deck.discard
 var sim: BattleSim
 var speed: float = 1.0
 
@@ -84,14 +91,22 @@ var _paid: Dictionary = {} ## CardInstance -> int
 var _shown_unit: BattleUnit
 var _shown_left: float = 0.0
 var _stats_left: float = 0.0
-## Seconds until the next +1 energy during the fight.
-var _regen_left: float = 0.0
+## Throws the rest of the hand away for a new one.
+var _redraw_button: Button
 var _fx: BattleFx
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _bond := BondFight.new() ## The card you share with your love.
 var _bond_fx: BondFx
 var _mult_view: MultView
 var _charm_bar: CharmBar
+## The recipe slot (null while preparing or without recipes) and the deck cards in it.
+var _slot: RecipeSlot
+var _slotted: Array[CardInstance] = []
+## A leftover card that is being dragged to the slot, and its picture under the pointer.
+var _slot_drag: CardInstance
+var _slot_ghost: TextureRect
+## The fight waits while four cards become a recipe.
+var _brewing: bool = false
 ## Where the aimed card was aimed when its strip was last worked out.
 var _chip_aim: Vector2 = BattleSim.NO_AIM
 ## Sound id -> msec it was last asked for, to thin out fast fights.
@@ -104,11 +119,7 @@ var _time_scale: float = 1.0
 
 func _ready() -> void:
 	RunState.settle_board()
-	var drawn := RunState.draw_hand()
-	hand = drawn
-	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
-	_shuffle(pile)
-	energy = RunState.energy_per_fight()
+	deck = RunState.fight_deck()
 	speed = SaveManager.battle_speed
 	_free_heroes.assign(RunState.board.values())
 	_build_ui()
@@ -151,7 +162,7 @@ func _build_ui() -> void:
 	_you_figure = PlayerFigure.new() # Set up with the bar; here it stays behind the panels.
 	add_child(_you_figure)
 
-	_header = UiKit.run_header(self, 200)
+	_header = UiKit.run_header(self, 200, false)
 	_header.z_index = 2 # The island runs under the header.
 
 	_you_bar = YouBar.new().setup(Vector2(318, 52))
@@ -257,6 +268,12 @@ func _build_ui() -> void:
 	_hand_button.toggle_mode = true
 	_hand_button.tooltip_text = "Look at your cards"
 	controls.add_child(_hand_button)
+	_redraw_button = UiKit.button("New hand", redraw, 110)
+	_redraw_button.name = "NewHand"
+	_redraw_button.tooltip_text = "Throw away the rest of your hand. You draw %d new cards with %d new energy." % [deck.hand_size, deck.energy_per_hand]
+	_redraw_button.visible = false
+	_redraw_button.position = Vector2(344, 640) # Beside the energy, left of the hand.
+	add_child(_redraw_button)
 	_open_button = UiKit.button("Heroes", _open_chooser, 86)
 	_open_button.name = "OpenPanel"
 	controls.add_child(_open_button)
@@ -278,12 +295,12 @@ func _build_ui() -> void:
 	_aim = SpellAim.new().setup(_board, _you_bar, _hand_view, _tokens)
 	_aim.can_play = func(card: CardInstance) -> bool:
 		if sim != null and sim.player_skills.has(card):
-			return phase == Phase.FIGHT and not _fx_hold and sim.player_skill_cards()[sim.player_skills.find(card)]["ready"]
-		return hand.has(card) and _is_playable_now(card) and card.get_cost() <= energy and not _fx_hold
+			return phase == Phase.FIGHT and not _busy() and sim.player_skill_cards()[sim.player_skills.find(card)]["ready"]
+		return hand.has(card) and _is_playable_now(card) and card.get_cost() <= energy and not _busy()
 	_aim.covered = _ui_covers
 	_aim.cast_requested.connect(cast)
 	_aim.can_play_skill = func(unit: BattleUnit) -> bool:
-		return phase == Phase.FIGHT and not _fx_hold and sim.skill_cards().any(func(e: Dictionary) -> bool:
+		return phase == Phase.FIGHT and not _busy() and sim.skill_cards().any(func(e: Dictionary) -> bool:
 			return e["unit"] == unit and e["ready"] and e["playable"])
 	_aim.skill_requested.connect(cast_skill)
 	_aim.changed.connect(func() -> void:
@@ -317,7 +334,7 @@ func _build_hand() -> void:
 	add_child(_rail)
 	_sort = SortPanel.new()
 	var choice := SaveManager.hand_sort.split("|")
-	if choice.size() == 3:
+	if choice.size() == 3 and not RunState.rules.recipes_enabled: # Without the panel nothing may stay filtered.
 		_sort.set_choice(choice[0], int(choice[1]), int(choice[2]), SaveManager.sort_minimized)
 	_sort.visible = false
 	_sort.changed.connect(_on_sort_changed)
@@ -330,7 +347,11 @@ func _build_hand() -> void:
 		return _rail.position + tile.position if tile != null else Vector2.INF
 	_hand_view.card_clicked.connect(_on_card_clicked)
 	_hand_view.skill_pressed.connect(play_skill)
-	_hand_view.card_input.connect(func(event: InputEvent, view: HandCard) -> void: _aim.card_input(event, view))
+	_hand_view.card_input.connect(func(event: InputEvent, view: HandCard) -> void:
+		var press := event as InputEventMouseButton
+		if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT and _wants_slot(view.instance):
+			_slot_drag = view.instance
+		_aim.card_input(event, view))
 	_hand_view.hover_changed.connect(func(_view: HandCard) -> void: _sync_range())
 	add_child(_hand_view)
 
@@ -396,9 +417,11 @@ func _sync_range() -> void:
 
 ## Mult and charms make way for the hero summary and Details.
 func _sync_left() -> void:
+	if _slot != null:
+		_slot.visible = phase == Phase.FIGHT
 	var free := phase != Phase.DONE and not _team.summary.visible and not _team.hero_panel.visible
 	_mult_view.visible = free
-	_charm_bar.visible = free
+	_charm_bar.visible = free and RunState.rules.charms_enabled
 
 
 func _outlined_label(font_size: int, color: Color) -> Label:
@@ -749,7 +772,10 @@ func _show_cards() -> void:
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
 			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left)}
 		if fighting and data.is_castable():
-			_add_outlook(item, sim.outlook(card, _aimed_at() if _aim.card == card else BattleSim.NO_AIM))
+			if _wants_slot(card):
+				_add_slot_look(item)
+			else:
+				_add_outlook(item, sim.outlook(card, _aimed_at() if _aim.card == card else BattleSim.NO_AIM))
 		items.append(item)
 	var charging: Array[Dictionary] = []
 	var own: Array[Dictionary] = []
@@ -772,8 +798,10 @@ func _show_cards() -> void:
 				_add_outlook(row, sim.outlook(skill, _aimed_at() if _aim.card == skill else BattleSim.NO_AIM))
 			own.append(row)
 	_sort.refresh(items)
+	if _slot != null:
+		_slot.refresh(_slot_open())
 	if fighting:
-		_rail.refresh(sim, charging, _sort.minimized)
+		_rail.refresh(sim, charging, _sort.minimized and _slot == null)
 		_player_tiles.refresh(own)
 	_hand_view.set_items(items)
 	_bond.dress(_hand_view.cards())
@@ -838,7 +866,7 @@ func _aimed_at() -> Vector2:
 ## A press on the skill card of `unit` (at `press_at`) or its number key. A skill with a shape
 ## is aimed first, a second press casts it at the best aim; others are played at once.
 func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
-	if phase != Phase.FIGHT or _fx_hold:
+	if phase != Phase.FIGHT or _busy():
 		return false
 	if _aim.skill == unit or sim.skill_aim(unit).is_empty():
 		return cast_skill(unit)
@@ -849,7 +877,7 @@ func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
 ## Your own skill: an aimed one waits for a click on the field (a second press picks the best aim),
 ## the others work at once.
 func play_player_skill(index: int) -> bool:
-	if phase != Phase.FIGHT or _fx_hold or index >= sim.player_skills.size() or not sim.player_skill_cards()[index]["ready"]:
+	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size() or not sim.player_skill_cards()[index]["ready"]:
 		return false
 	var card := sim.player_skills[index]
 	if not card.data.is_aimed() or _aim.card == card:
@@ -860,7 +888,7 @@ func play_player_skill(index: int) -> bool:
 
 func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	_aim.cancel()
-	if phase != Phase.FIGHT or _fx_hold or index >= sim.player_skills.size():
+	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size():
 		return false
 	var data := sim.player_skills[index].data
 	var breaks := sim.mult.breaks(data.element, data.combo_type)
@@ -874,7 +902,7 @@ func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 
 func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	_aim.cancel()
-	if phase != Phase.FIGHT or _fx_hold:
+	if phase != Phase.FIGHT or _busy():
 		return false
 	var next := sim.next_cast(unit)
 	var breaks: bool = not next.is_empty() and sim.mult.breaks(next["element"], next["combo_type"])
@@ -889,7 +917,7 @@ func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 ## 1-9 play the hand left to right, Q and W the player skills, S folds the sort panel.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if phase != Phase.FIGHT or not key.pressed or key.echo:
+	if phase != Phase.FIGHT or _brewing or not key.pressed or key.echo:
 		return
 	if key.keycode >= KEY_1 and key.keycode <= KEY_9:
 		var index := key.keycode - KEY_1
@@ -900,7 +928,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			play_skill(view.unit)
 		else:
 			_on_card_clicked(view.instance)
-	elif key.keycode == KEY_S:
+	elif key.keycode == KEY_S and _sort.visible:
 		_sort.toggle()
 	elif PLAYER_KEYS.has(key.keycode):
 		play_player_skill(PLAYER_KEYS.find(key.keycode))
@@ -914,6 +942,8 @@ func _update_hint() -> void:
 		_hint.text = _aim.hint()
 	elif phase == Phase.FIGHT:
 		_hint.text = "Drag a card onto the field."
+		if _slot_open() and hand.any(_wants_slot):
+			_hint.text = "Energy spent: click a card for the recipe slot, or draw a new hand."
 	elif phase == Phase.DONE:
 		_hint.text = ""
 	elif _board.layout.spots.has(_board.landing):
@@ -934,8 +964,12 @@ func _update_hint() -> void:
 
 func _update_energy_label() -> void:
 	var text := "Energy %d" % energy
-	if phase == Phase.FIGHT and energy < RunState.rules.max_energy:
-		text += "  (+1 in %ds)" % ceili(maxf(_regen_left, 0.0))
+	if phase == Phase.FIGHT:
+		var waits := deck.is_new_hand_coming()
+		if waits:
+			text += "  (new hand in %ds)" % ceili(deck.seconds_left())
+		_redraw_button.disabled = waits
+		_redraw_button.theme_type_variation = &"PrimaryButton" if deck.is_spent() and not waits else &""
 	if _energy_label.text != text:
 		_energy_label.text = text
 
@@ -996,6 +1030,9 @@ func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
 func _input(event: InputEvent) -> void:
 	if phase == Phase.DONE:
 		return # The victory screen is on top.
+	if _slot != null and _slot_input(event as InputEventMouse):
+		get_viewport().set_input_as_handled()
+		return
 	if _aim.active():
 		_aim.handle(event)
 		return
@@ -1023,7 +1060,7 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_boss_rule, _stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view]
+	var panels: Array[Control] = [_boss_rule, _stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view, _slot]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -1040,6 +1077,8 @@ func _on_card_clicked(card: CardInstance) -> void:
 		_hint.text = "Cards are played during the fight."
 	elif _aim.card == card:
 		_aim.cancel()
+	elif _wants_slot(card):
+		slot_card(card)
 	elif card.get_cost() > energy:
 		_hint.text = "%d energy needed." % card.get_cost()
 	elif phase == Phase.FIGHT:
@@ -1066,10 +1105,9 @@ func _on_you_clicked() -> void:
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	if sim != null and sim.player_skills.has(card):
 		return cast_player_skill(sim.player_skills.find(card), aim)
-	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _fx_hold:
+	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _busy():
 		return false
-	energy -= card.get_cost()
-	hand.erase(card)
+	deck.pay(card)
 	if card.data.has_combo_type():
 		_mult_view.push_trail(card.data.element, card.data.combo_type, sim.mult.breaks(card.data.element, card.data.combo_type))
 	sim.play_spell(card, focus, aim)
@@ -1080,9 +1118,166 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	elif RunState.use_spell(card):
 		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
 	else:
-		discard.append(card)
+		deck.put_away(card)
 	_refresh_hand()
 	return true
+
+
+# ---------------------------------------------------------------- recipe slot
+
+func _busy() -> bool:
+	return _fx_hold or _brewing
+
+
+func _add_slot() -> void:
+	if not RunState.rules.recipes_enabled:
+		return
+	sim.use_recipes(RunState.recipes(), RunState.recipe_levels)
+	_slot = RecipeSlot.new().setup(sim.recipes, RecipeKit.book())
+	_slot.name = "RecipeSlot"
+	_slot.position = SLOT_AT
+	add_child(_slot)
+	move_child(_slot, _hand_view.get_index()) # The hand lies over it.
+
+
+## The slot takes cards once the energy of this hand is spent.
+func _slot_open() -> bool:
+	return _slot != null and phase == Phase.FIGHT and not _busy() and deck.is_spent() and sim.recipes.can_slot()
+
+
+## A deck card you can no longer pay: a click puts it in the slot.
+func _wants_slot(card: CardInstance) -> bool:
+	return card != null and _slot_open() and card.data.is_castable() and not deck.kept.has(card) and card.get_cost() > energy
+
+
+## The glow of a card that keeps a known recipe possible, and the name of the one it completes.
+func _add_slot_look(item: Dictionary) -> void:
+	var recipes := _slot.fits(item["element"])
+	item["dimmed"] = false
+	item["outcome"] = "" if recipes.is_empty() else "keep"
+	item["fit"] = 1.0 if recipes.is_empty() else 0.0
+	if not recipes.is_empty() and sim.recipes.elements().size() == 3:
+		item["strip"] = ["Completes", recipes[0].display_name, HandCard.STRIP_BRIDGE]
+
+
+func slot_card(card: CardInstance) -> bool:
+	if not _wants_slot(card) or not sim.recipes.slot_card(card):
+		return false
+	deck.take(card)
+	_slotted.append(card)
+	_after_slot()
+	return true
+
+
+## A ready skill card of a hero goes in the slot instead of being cast.
+func slot_skill(unit: BattleUnit) -> bool:
+	if not _slot_open() or not sim.recipes.slot_skill(unit):
+		return false
+	_after_slot()
+	return true
+
+
+func _after_slot() -> void:
+	_aim.cancel()
+	Sfx.play("recipe_put")
+	_slot.flash()
+	_apply_events(sim.take_events())
+	_refresh_hand()
+	if sim.recipes.is_waiting():
+		_brew()
+
+
+## True when the event was for the slot: a card dropped on it, the skill being aimed put in with
+## a click, or a right click on a card in the hand.
+func _slot_input(event: InputEventMouse) -> bool:
+	if event == null or _brewing:
+		return false
+	if _slot_drag != null and event is InputEventMouseMotion and _slot_ghost == null:
+		var view := _hand_view.card_of(_slot_drag)
+		if view != null and not view.covers_point(event.global_position):
+			_slot_ghost = TextureRect.new()
+			_slot_ghost.texture = _slot_drag.data.art
+			_slot_ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_slot_ghost.size = Vector2(56, 56)
+			_slot_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_slot_ghost.z_index = 4
+			add_child(_slot_ghost)
+	if _slot_ghost != null:
+		_slot_ghost.global_position = event.global_position - _slot_ghost.size / 2.0
+	var click := event as InputEventMouseButton
+	if click == null:
+		return false
+	var on_slot := _slot.takes(click.global_position)
+	if not click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		var card := _slot_drag
+		_slot_drag = null
+		if _slot_ghost != null:
+			_slot_ghost.queue_free()
+			_slot_ghost = null
+		if card != null and on_slot:
+			return slot_card(card)
+		return on_slot and _aim.skill != null and slot_skill(_aim.skill)
+	if click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		return on_slot and _aim.skill != null and slot_skill(_aim.skill)
+	if click.pressed and click.button_index == MOUSE_BUTTON_RIGHT and not _aim.active():
+		var hovered := _hand_view.hovered_card()
+		if hovered != null and hovered.unit != null:
+			return slot_skill(hovered.unit)
+		return hovered != null and slot_card(hovered.instance)
+	return false
+
+
+## Four cards are in: the show, the picture on the field, then the sim does the damage.
+func _brew() -> void:
+	_brewing = true
+	var recipes := sim.recipes
+	var plan := recipes.pending()
+	var recipe: RecipeData = plan["recipe"]
+	var note := RecipeKit.book().note_brew(plan["elements"])
+	var brew := RecipeBrew.new()
+	brew.speed = speed
+	brew.z_index = 20
+	add_child(brew)
+	brew.play(plan, note, recipes.slot.duplicate())
+	await brew.finished
+	if recipe != null:
+		var points: Array[Vector2] = []
+		var foes := sim.living(BattleSim.Team.ENEMY)
+		if not recipe.hits_all:
+			foes.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool: return a.hp > b.hp)
+			foes.resize(mini(foes.size(), 1))
+		for unit in foes:
+			points.append(_token_center(unit.id))
+		var fx := RecipeFx.new()
+		fx.speed = speed
+		fx.z_index = 5
+		add_child(fx)
+		fx.play(recipe, plan["elements"], points)
+		await fx.hit
+	recipes.brew()
+	for card in _slotted:
+		deck.put_away(card)
+	_slotted.clear()
+	_brewing = false
+	_apply_events(sim.take_events())
+	_refresh_hand()
+
+
+## "New hand": throws away what is left; the next hand comes with new energy.
+func redraw() -> void:
+	if phase != Phase.FIGHT or _busy():
+		return
+	deck.redraw()
+	_aim.cancel()
+	_refresh_hand()
+
+
+## A new hand has come: its curses strike.
+func _on_new_hand() -> void:
+	Sfx.play("card")
+	for card in hand.duplicate():
+		_trigger_if_curse.call_deferred(card)
+	_refresh_hand()
 
 
 ## The fight speed stays for the next fights, also after a restart.
@@ -1126,8 +1321,9 @@ func _start_fight() -> void:
 	_foes.visible = false
 	_hand_view.visible = true
 	_rail.visible = true
-	_sort.visible = true
-	_regen_left = RunState.rules.energy_regen_seconds
+	_sort.visible = not RunState.rules.recipes_enabled # The slot has its place.
+	deck.start()
+	_redraw_button.visible = true
 	_start_button.visible = false
 	_speed_row.visible = true
 	var heroes := []
@@ -1139,6 +1335,7 @@ func _start_fight() -> void:
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills)
 	sim.use_companions(RunState.companions())
+	_add_slot()
 	_marks.sim = sim
 	_charm_bar.set_fight(sim.charm_rules)
 	_board.clear_tokens()
@@ -1176,6 +1373,8 @@ func _start_fight() -> void:
 	_stats.show_rows(sim.team_stats())
 	_mult_view.refresh(sim.mult)
 	_bond.start(sim, hand)
+	if _bond.card != null:
+		deck.kept.append(_bond.card)
 	_bond_fx.you_bar = _you_bar
 	_bond_fx.you_figure = _you_figure
 	_apply_events(sim.start())
@@ -1222,17 +1421,18 @@ func _process(delta: float) -> void:
 		if not _fx_hold:
 			for unit in sim.units:
 				_show_statuses(unit.id)
-	if _fx_hold or _aim.active():
+	if _busy() or _aim.active():
 		return
 	_fusion.advance(delta * speed * _time_scale)
 	_bond_fx.advance(delta * speed * _time_scale)
 	_accumulator += delta * speed * _time_scale
-	_regen_left -= delta * speed * _time_scale
+	if deck.advance(delta * speed * _time_scale):
+		_on_new_hand()
 	_update_energy_label()
 	var step_time := 1.0 / BattleSim.TICKS_PER_SECOND
 	while _accumulator >= step_time and phase == Phase.FIGHT:
 		_accumulator -= step_time
-		if sim.nothing_left_to_do(_bond.castable(hand)):
+		if _slotted.is_empty() and sim.nothing_left_to_do(_bond.castable(deck.all_cards())):
 			_accumulator = 0.0
 			_apply_events(sim.skip_to_end())
 		else:
@@ -1391,27 +1591,20 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"overtime":
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
 			"draw_request":
-				for _draw in event["count"]:
-					if pile.is_empty() and not discard.is_empty():
-						pile.append_array(discard)
-						discard.clear()
-						_shuffle(pile)
-						_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
-					if not pile.is_empty() and _bond.held(hand) < RunState.rules.max_hand_size:
-						var drawn_card: CardInstance = pile.pop_back()
-						hand.append(drawn_card)
-						_trigger_if_curse.call_deferred(drawn_card)
+				var drawn := deck.draw(event["count"])
+				if deck.reshuffled:
+					_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
+				for drawn_card in drawn:
+					_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
 			"energy_request", "energy_regen":
-				if event["type"] == "energy_regen":
-					_regen_left = RunState.rules.energy_regen_seconds
-				energy = mini(energy + event["amount"], RunState.rules.max_energy)
+				deck.add_energy(event["amount"])
 				_refresh_hand()
 			"add_curse":
 				var curse_data := CardDB.get_card(StringName(event["card_id"]))
 				if curse_data != null:
 					var curse_card := RunState.add_curse_card(curse_data)
-					pile.insert(RunState.rng.randi_range(0, pile.size()), curse_card)
+					deck.shuffle_in(curse_card)
 				_write("[color=#e08ab4]%s is shuffled into your deck. It stays until you remove it.[/color]" % event["name"])
 			"battle_end":
 				_end_battle(event)
@@ -1684,7 +1877,7 @@ func _on_skill(event: Dictionary) -> void:
 	var color := "#c9b8ff" if event["combo"] else "#5ab4ff"
 	_write("[color=%s]%s casts [b]%s[/b]%s[/color]" % [color, _name_of(event["unit"]), event["name"], "  (%s!)" % event.get("kind", "combo") if event["combo"] else ""])
 	_fx.skill(String(event["fx"]), _token_center(event["unit"]), _effect_points(event), event["combo"])
-	if event["combo"] and not _fx_hold:
+	if event["combo"] and not _busy():
 		_hit_stop()
 
 
@@ -1770,13 +1963,6 @@ func _unit_by_id(unit_id: String) -> BattleUnit:
 			return unit
 	return null
 
-
-func _shuffle(cards: Array[CardInstance]) -> void:
-	for i in range(cards.size() - 1, 0, -1):
-		var j := RunState.rng.randi_range(0, i)
-		var tmp := cards[i]
-		cards[i] = cards[j]
-		cards[j] = tmp
 
 
 ## Surviving heroes keep their damage: CardInstance -> fraction of HP missing.
@@ -1867,6 +2053,8 @@ func _end_battle(event: Dictionary) -> void:
 	_log.visible = false
 	_mult_view.hide()
 	_charm_bar.hide()
+	if _slot != null:
+		_slot.hide()
 	_rail.clear()
 	_rail.hide()
 	_sort.hide()

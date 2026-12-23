@@ -64,6 +64,9 @@ var best_floor: int = 0
 var won_classes: PackedStringArray = []
 ## Hero unit id -> campfire chat indexes ever seen.
 var seen_chats: Dictionary = {}
+## Class id -> RecipeBook.to_json(), and the books made from it so far (recipe_book()).
+var _recipe_data: Dictionary = {}
+var _recipe_books: Dictionary = {}
 ## Final boss of the last run that was started, and the ones met in this round of the cycle.
 var last_boss: StringName = &""
 var met_bosses: Array[StringName] = []
@@ -349,7 +352,18 @@ func mark_chat_seen(hero_id: StringName, index: int) -> void:
 	save_game()
 
 
+## The secret recipes this class has found, across runs.
+func recipe_book(class_id: StringName) -> RecipeBook:
+	var key := String(class_id)
+	if not _recipe_books.has(key):
+		var data: Variant = _recipe_data.get(key, {})
+		_recipe_books[key] = RecipeBook.new(CardDB.recipes_of(class_id), data if data is Dictionary else {}, save_game)
+	return _recipe_books[key]
+
+
 func save_game() -> void:
+	for key: String in _recipe_books:
+		_recipe_data[key] = (_recipe_books[key] as RecipeBook).to_json()
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		push_error("Could not write save file: %s" % error_string(FileAccess.get_open_error()))
@@ -380,6 +394,7 @@ func save_game() -> void:
 		"best_floor": best_floor,
 		"won_classes": Array(won_classes),
 		"seen_chats": seen_chats,
+		"recipe_books": _recipe_data,
 		"last_boss": String(last_boss),
 		"met_bosses": met_bosses.map(func(id: StringName) -> String: return String(id)),
 	}, "\t"))
@@ -450,6 +465,9 @@ func load_game() -> void:
 			var boss := StringName(str(id))
 			if boss in cycle and boss not in met_bosses:
 				met_bosses.append(boss)
+	_recipe_books.clear()
+	var books: Variant = data.get("recipe_books", {})
+	_recipe_data = books if books is Dictionary else {}
 	seen_chats.clear()
 	var saved_chats: Variant = data.get("seen_chats", {})
 	if saved_chats is Dictionary:

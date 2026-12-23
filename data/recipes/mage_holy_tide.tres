@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_holy_tide"
+display_name = "Holy Tide"
+for_class = &"mage"
+order = Array[int]([5, 1, 5, 1])
+text = "Your own skills are ready at once."
+fx = &"wave"
+power = 0.31
+charge_own_skills = true

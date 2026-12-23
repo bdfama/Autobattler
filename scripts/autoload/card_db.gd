@@ -137,6 +137,13 @@ func all_relics() -> Array[RelicData]:
 	return list
 
 
+## The secret recipes of a Player, in the order of their files.
+func recipes_of(class_id: StringName) -> Array[RecipeData]:
+	var list: Array[RecipeData] = []
+	list.assign(library.recipes.values().filter(func(r: RecipeData) -> bool: return r.for_class == class_id))
+	return list
+
+
 func all_charms() -> Array[CharmData]:
 	var list: Array[CharmData] = []
 	list.assign(library.charms.values())

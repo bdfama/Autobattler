@@ -233,6 +233,14 @@ func end_detonate() -> void:
 	_emit.call("mult", {"value": _value, "gain": gain, "id": DETONATE, "index": -1})
 
 
+## A recipe was brewed: it ends the combo like a Detonate, the next one starts at `next`.
+func end_brew(next: float = 1.0) -> void:
+	_detonating = 1.0
+	end_detonate()
+	if next > 1.0:
+		add(next - 1.0, &"recipe")
+
+
 ## The value this card hits with; changes nothing. For a Detonate that is before the combo
 ## ends, without its factor.
 func preview(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -> float:

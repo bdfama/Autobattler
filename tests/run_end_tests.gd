@@ -82,16 +82,21 @@ func _test_filters() -> void:
 	t.check(stats.type_totals()[&"physical"] == physical, "run end: a switched off type keeps its total")
 	stats.reset()
 	t.check(stats.is_default() and stats.overview()["damage"] == all["damage"], "run end: reset")
-	t.check(not stats.has_eternal() and not stats.has_group(&"super"), "run end: no Eternal and no super skills in the fixture")
+	t.check(not stats.has_eternal() and not stats.has_group(&"recipe"), "run end: no Eternal and no recipes in the fixture")
 	var eternal: Array = fixture.duplicate(true)
 	eternal[0]["act"] = 5
-	eternal[0]["sources"].append(["you", "super", "x", "Secret", {"fire": 10}, 0, 0, 1])
+	eternal[0]["sources"].append(["you", "recipe", "x", "Secret", {"fire": 10}, 0, 0, 1])
 	eternal[0]["sources"].append(["you", "newkind", "y", "Strange", {"fire": 10}, 0, 0, 1])
 	var more := RunStats.new(eternal)
 	more.world = RunStats.ETERNAL
 	t.check(more.has_eternal() and more.shown().size() == 1, "run end: Eternal world")
 	more.group = &"other"
-	t.check(more.has_group(&"super") and more.source_rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"newkind"), "run end: an unknown kind is Other")
+	t.check(more.has_group(&"recipe") and more.source_rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"newkind"), "run end: an unknown kind is Other")
+	for id: StringName in t.lib.recipes:
+		var icon := SourceIcon.find(&"recipe", id, t.lib)
+		t.check(icon != null, "run end: recipe %s has an icon" % id)
+		if icon != null:
+			icon.free()
 
 
 func _test_sorting_and_owner() -> void:

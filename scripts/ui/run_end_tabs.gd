@@ -269,7 +269,7 @@ func heroes() -> void:
 func cards() -> void:
 	var at := Vector2(0, 0)
 	for group in RunStats.GROUPS:
-		if group == &"super" and not stats.has_group(group):
+		if group == &"recipe" and not stats.has_group(group):
 			continue
 		at.x = _chip(area, "Group_%s" % (group if group != &"" else &"all"), RunStats.GROUP_NAMES[group], at, 36, stats.group == group, func() -> void:
 			stats.group = group

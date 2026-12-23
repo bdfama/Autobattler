@@ -40,6 +40,13 @@ static func find(kind: StringName, id: StringName, library: ContentLibrary, elem
 			var combo: SkillComboData = library.combos.get(id, library.bridges.get(id))
 			if combo != null:
 				return _combo_icon(combo, icon_side)
+		&"recipe":
+			var recipe: RecipeData = library.recipes.get(id)
+			if recipe != null and not recipe.order.is_empty(): # Its first elements; four do not fit.
+				var row := _pair()
+				for each: int in recipe.order.slice(0, 2):
+					row.add_child(element_icon(each, icon_side))
+				return row
 		&"tile":
 			var tile: BuffTileData = library.buff_tiles.get(id)
 			if tile != null:

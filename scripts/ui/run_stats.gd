@@ -9,8 +9,8 @@ const ETERNAL := WORLDS + 1 ## `world` value for every act after the last world.
 const TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"light",
 	&"dark", &"lightning", &"poison", &"other"]
 ## Source groups in chip order; "" is everything. A kind that is not listed counts as Other.
-const GROUPS: Array[StringName] = [&"", &"spell", &"hero_skill", &"super", &"attack", &"reaction", &"skill", &"relic", &"other"]
-const GROUP_NAMES := {&"": "All", &"spell": "Cards", &"hero_skill": "Hero skills", &"super": "Super skills",
+const GROUPS: Array[StringName] = [&"", &"spell", &"hero_skill", &"recipe", &"attack", &"reaction", &"skill", &"relic", &"other"]
+const GROUP_NAMES := {&"": "All", &"spell": "Cards", &"hero_skill": "Hero skills", &"recipe": "Recipes",
 	&"attack": "Attacks", &"reaction": "Combos", &"skill": "Gear", &"relic": "Relics", &"other": "Other"}
 
 var fights: Array = []

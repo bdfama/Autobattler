@@ -58,6 +58,11 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Events: `charm` {index, id, worked, repeats, element}, `mult` {value, gain, id, index}; source kind `charm`. For the UI: `charm_rules.sequence`, `would_work(i)`, `windows()`, `guards()`.
 - `mult_gain` / `mult_gain_skill` are dry runs.
 
+## Secret recipes (`RecipeRules` = `sim.recipes`, off until `use_recipes`; spec `docs/handoff/recipes.md`)
+- `slot_card` / `slot_skill` fill 4 places; the 4th fixes `pending()` (only rng: the wheel part). `brew()` carries it out; a waiting brew is dropped when the fight ends.
+- A recipe hits through `deal_damage` with the pre-Mult amount and `_mult_override` (Mult + order bonus), element = most common of its order, `_no_marks`; then `mult.end_brew(next_mult)`, then help for your side, `charge_heroes` last.
+- A miss hits the enemy with most HP and keeps Mult and combo. Events `recipe`; source kind `recipe`. The bot brews in `BattleBot.play_skills`; `pick_slot` chooses cards.
+
 ## Skill cards (`hold_skills`, default false = cast at once)
 - A full bar of your side (not the curse) holds: mana stays full, `gain_mana`/`add_mana` save up for the next bar (`_save_mana`, less than a full one), `is_holding(unit)`. `ready_skills()` rows carry the `BattleUnit` in "unit" and `play_skill(unit)` takes it; events `skill_ready` {unit id} and `skill_gone` {unit id, played}.
 - The card's name and element come from `next_cast()`, which shares `_hero_entry` with `cast_all`.
@@ -92,3 +97,4 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - The opening is the first `OPENING_SECONDS` (10). Rush classes get `rules.timing_bonus` skill power in it, Stall classes after it.
 - You get a third (`YOU_STEAL`) of lifesteal from these relics: alone you deal so much damage that full lifesteal decides a run.
 - Player skills that wait or raise (`PlayerSkillEffect`, state in `PlayerSkillRules`, `sim.skill_rules`): Last Order, Iron Thorns, Shield Wall, Echo, Attunement. `sim.unlock_facts()` gives the facts of a fight to `RunState.note_fight` for the unlock goals.
+- `FightDeck`: hand, pile, discard and energy of a fight, shared by the battle screen and the bot. A hand comes with its energy (`rules.energy_per_round` + bonuses, no regen); unpaid cards wait until `redraw()` ("New hand") or `take()` (recipe slot); hands are at least `hand_seconds` apart. `kept` = cards outside the deck (bond card).

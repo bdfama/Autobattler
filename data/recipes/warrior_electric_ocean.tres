@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"warrior_electric_ocean"
+display_name = "Electric Ocean"
+for_class = &"warrior"
+order = Array[int]([1, 6, 6, 1])
+text = "All hero skills are charged at once."
+fx = &"wave"
+power = 0.37
+charge_heroes = true

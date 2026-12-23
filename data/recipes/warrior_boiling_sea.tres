@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"warrior_boiling_sea"
+display_name = "Boiling Sea"
+for_class = &"warrior"
+order = Array[int]([3, 1, 3, 1])
+text = "Stuns enemies for 3 s. Heroes attack faster."
+fx = &"wave"
+power = 0.37
+stun_seconds = 3.0
+haste_seconds = 6.0

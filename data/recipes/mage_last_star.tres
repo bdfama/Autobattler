@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_last_star"
+display_name = "Last Star"
+for_class = &"mage"
+order = Array[int]([4, 4, 4, 5])
+text = "One star in the dark. Hits one enemy hard."
+fx = &"pillar"
+hits_all = false
+power = 1.05
