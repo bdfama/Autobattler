@@ -124,10 +124,12 @@ static func add_place(parent: Control, place: String) -> void:
 
 
 ## Up to four of your heroes with unit art, feet on the ground, facing the middle.
-## `spots` are [x, direction] pairs, filled in order.
-static func add_heroes(parent: Control, spots: Array, feet_y: float = 602.0) -> void:
+## `spots` are [x, direction] pairs, filled in order (`heroes` empty = all of yours).
+## Returns hero -> its TextureRect.
+static func add_heroes(parent: Control, spots: Array, feet_y: float = 602.0, heroes: Array[CardInstance] = []) -> Dictionary:
 	var placed := 0
-	for hero in RunState.heroes():
+	var seated := {}
+	for hero in heroes if not heroes.is_empty() else RunState.heroes():
 		var art: Texture2D = hero.data.unit.art if hero.data.unit != null else null
 		if placed >= mini(MAX_HEROES, spots.size()) or not UnitSprite.has_directions(art):
 			continue
@@ -146,7 +148,9 @@ static func add_heroes(parent: Control, spots: Array, feet_y: float = 602.0) -> 
 			feet_y - used.end.y * 2.0).snapped(Vector2(2, 2))
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parent.add_child(rect)
+		seated[hero] = rect
 		placed += 1
+	return seated
 
 
 ## The portrait of a hero in the frame of the tiles: brass trim with a diamond on each corner.

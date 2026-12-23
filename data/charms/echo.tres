@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CharmData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/charm_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/charms/echo.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"echo"
+display_name = "Echo Charm"
+art = ExtResource("2")
+rule = &"same"
+amount = 0.1
+text = "+{amount} Mult for a card of the same element as the one before it."

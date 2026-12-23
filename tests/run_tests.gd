@@ -36,7 +36,7 @@ func _initialize() -> void:
 	_test_nothing_left_to_do()
 	await _test_screen_skips_lost_fight()
 	_test_energy_regen()
-	_test_spells_and_relics()
+	_without_mult_gain(_test_spells_and_relics)
 	_test_combat_stats()
 	_test_deterministic()
 	_test_fight_stats()
@@ -65,7 +65,11 @@ func _initialize() -> void:
 	_test_boss_tiles()
 	_test_buff_tile_rules()
 	_test_element_wheel()
-	_test_reactions()
+	_without_mult_gain(_test_reactions)
+	_test_charms()
+	_test_mult_damage()
+	_test_mult_gain()
+	_test_skill_cards()
 	_test_you_fights()
 	_test_hybrids_and_fused_skills()
 	_test_prepared_cards()
@@ -78,6 +82,7 @@ func _initialize() -> void:
 	_test_relic_offers()
 	_test_spell_offers()
 	_test_shop_services()
+	_test_run_charms()
 	await _test_relic_screen()
 	await _test_run_header()
 	_test_merge_popup()
@@ -86,7 +91,7 @@ func _initialize() -> void:
 	await _test_merge_morph()
 	_test_effect_icons()
 	_test_rarity_marks()
-	_test_reaction_numbers()
+	_without_mult_gain(_test_reaction_numbers)
 	await _test_placement_spots()
 	await _test_missing_cells_on_screen()
 	await _test_tile_choice()
@@ -99,7 +104,7 @@ func _initialize() -> void:
 	_test_class_heroes()
 	_test_light_root_shock()
 	_test_aimed_spells()
-	_test_spell_effects()
+	_without_mult_gain(_test_spell_effects)
 	await _test_spell_screens()
 	await _test_map_screen()
 	await _test_place_screens()
@@ -108,9 +113,13 @@ func _initialize() -> void:
 	await _test_victory_interest()
 	_test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
+	preload("res://tests/bond_run_tests.gd").new(self).run()
+	preload("res://tests/bond_tests.gd").new(self).run()
+	await preload("res://tests/bond_ui_tests.gd").new(self).run()
+	await _test_mult_view()
+	await _test_skill_strip()
+	await _test_charm_ui()
 	await preload("res://tests/fusion_fx_tests.gd").new(self).run()
-	_test_chain_rules()
-	await _test_chain_across_spell()
 	await _test_victory_count()
 	_test_sound_setting()
 	await _test_menu_buttons()
@@ -1456,6 +1465,9 @@ func _fresh_run() -> Node:
 	run.board.clear()
 	run.relics.clear()
 	run.relic_stacks.clear()
+	run.charms.clear()
+	run.charm_offer.clear()
+	run.bosses_beaten = 0
 	run._team_fingerprint = ""
 	run.afflictions.clear()
 	run.blessings.clear()
@@ -1666,6 +1678,310 @@ func _test_campfire_rotation() -> void:
 	run.current_node = -1
 	run.deck.clear()
 	run.board.clear()
+
+
+func _charm(rule: StringName, amount: float, op: int = CharmData.Op.ADD, need: int = 0) -> CharmData:
+	var charm := CharmData.new()
+	charm.id = rule
+	charm.rule = rule
+	charm.amount = amount
+	charm.op = op as CharmData.Op
+	charm.need = need
+	return charm
+
+
+## Value of a fresh two-hero fight with these charms after `rules` happened once each.
+func _mult_of(charms: Array, counted: Array = [], context: Dictionary = {}, merged: int = 0) -> float:
+	var sim := _spell_sim()
+	for i in merged:
+		sim.units[i].merged = true
+	var seats: Array[CharmData] = []
+	seats.assign(charms)
+	sim.use_charms(seats, context)
+	# An int plays a card of that element, a name counts that rule once.
+	for entry: Variant in counted:
+		if entry is int:
+			sim.mult.count_card(entry, 1)
+		else:
+			sim.mult.count(entry)
+	return sim.mult.value()
+
+
+func _test_charms() -> void:
+	var add := CharmData.Op.ADD
+	var times := CharmData.Op.TIMES
+	var copy := CharmData.Op.COPY
+	for rule: StringName in [&"reaction", &"crit", &"kill", &"card", &"skill"]:
+		check(is_equal_approx(_mult_of([_charm(rule, 0.15)], [rule, rule]), 1.3), "charm counts " + rule)
+	var fire := CardData.Element.FIRE
+	var water := CardData.Element.WATER
+	var nature := CardData.Element.NATURE
+	var shadow := CardData.Element.SHADOW
+	var light := CardData.Element.LIGHT
+	var neutral := CardData.Element.NEUTRAL
+	check(is_equal_approx(_mult_of([], [neutral, &"reaction"]), 1.0), "neutral cards and reactions give nothing by themselves")
+	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.6), "a streak gains 0.1, 0.2, 0.3")
+	check(is_equal_approx(_mult_of([], [fire, fire, fire, fire, fire, fire, fire]), 3.5), "a card gains 0.5 at most")
+	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.3), "neutral cards keep the order")
+	check(is_equal_approx(_mult_of([], [fire, fire, nature, nature, nature]), 1.6),
+		"a card that does not fit gains nothing and starts the streak over")
+	check(is_equal_approx(_mult_of([], [nature, shadow, water, light, nature]), 2.5), "Shadow and Light fit all, all fits after them")
+	var order := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
+	check(order.fits(nature) and not order.fits(neutral), "the first card fits, neutral never does")
+	order.count_card(fire, 0)
+	check(order.fits(water) and order.fits(fire) and order.fits(light) and not order.fits(nature)
+		and order.last_element == fire and order.streak == 1, "same, opposite or Shadow/Light fit")
+	check(is_equal_approx(_mult_of([_charm(&"same", 0.1)], [fire, fire, neutral, fire]), 1.6 + 0.2), "echo counts the same element")
+	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.3 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, shadow]), 1.3 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, shadow]), 1.3), "prism counts opposites")
+	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [shadow, light, fire]), 1.6 + 0.3), "eclipse counts Shadow and Light")
+	check(is_equal_approx(_mult_of([_charm(&"card", 0.05)], [neutral, neutral]), 1.1), "scroll counts neutral cards")
+	check(is_equal_approx(_mult_of([_charm(&"cards", 1.6, times, 2)], [neutral, neutral]), 1.6), "storm counts neutral cards")
+	check(is_equal_approx(_mult_of([_charm(&"heroes", 0.12)]), 1.24), "crowd counts heroes")
+	# Ember Knight (front, Fire) and Thorn Archer (back).
+	var elements := {}
+	for unit in _spell_sim().units.slice(0, 2):
+		if unit.element != CardData.Element.NEUTRAL:
+			elements[unit.element] = true
+	check(is_equal_approx(_mult_of([_charm(&"elements", 0.2)]), 1.0 + 0.2 * elements.size()), "rainbow counts elements")
+	check(is_equal_approx(_mult_of([_charm(&"gold", 0.1, add, 50)], [], {"gold": 149}), 1.2), "greedy counts per 50 gold")
+	check(is_equal_approx(_mult_of([_charm(&"bosses", 0.3)], [], {"bosses": 4}), 2.2), "trophy counts bosses")
+	check(is_equal_approx(_mult_of([_charm(&"mono", 1.6, times, 2)]), 1.6 if elements.size() == 1 else 1.0), "purity")
+	check(is_equal_approx(_mult_of([_charm(&"few_heroes", 1.6, times, 2)]), 1.6), "lone charm")
+	check(is_equal_approx(_mult_of([_charm(&"front", 1.4, times, 1)]), 1.4)
+		and is_equal_approx(_mult_of([_charm(&"front", 1.4, times, 3)]), 1.0), "vanguard needs heroes in front")
+	check(is_equal_approx(_mult_of([_charm(&"merged", 1.5, times, 2)], [], {}, 2), 1.5)
+		and is_equal_approx(_mult_of([_charm(&"merged", 1.5, times, 2)], [], {}, 1), 1.0), "alloy")
+	check(is_equal_approx(_mult_of([_charm(&"unmerged", 1.8, times, 2)]), 1.8)
+		and is_equal_approx(_mult_of([_charm(&"unmerged", 1.8, times, 2)], [], {}, 1), 1.0), "purebred")
+	var plus := _charm(&"bosses", 0.5)
+	var double := _charm(&"few_heroes", 2.0, times, 2)
+	var mirror := _charm(&"mirror", 0.0, copy)
+	check(is_equal_approx(_mult_of([plus, double], [], {"bosses": 1}), 3.0)
+		and is_equal_approx(_mult_of([double, plus], [], {"bosses": 1}), 2.5), "charms apply left to right")
+	check(is_equal_approx(_mult_of([mirror, double]), 4.0), "mirror copies the charm to its right")
+	check(is_equal_approx(_mult_of([double, mirror]), 2.0), "a mirror at the end does nothing")
+	check(is_equal_approx(_mult_of([mirror, mirror, double]), 8.0), "mirrors chain")
+	check(is_equal_approx(_mult_of([mirror, _charm(&"kill", 0.15)], [&"kill"]), 1.3), "mirror copies a live counter")
+	var sim := _spell_sim()
+	var seats: Array[CharmData] = [mirror, double, _charm(&"time", 0.1, add, 5), _charm(&"merged", 1.5, times, 2)]
+	sim.use_charms(seats, {})
+	check(sim.mult.active(0) and sim.mult.active(2) and not sim.mult.active(3) and not sim.mult.active(4), "active seats")
+	sim.start()
+	for i in 100:
+		sim.step()
+	check(is_equal_approx(sim.mult.value(), 4.2) and sim.mult.rows()[3]["count"] == 2, "hourglass every 5 seconds")
+	sim.units[0].hp = 0
+	check(is_equal_approx(sim.mult.value(), 4.2) and sim.mult.best >= sim.mult.value(), "a fallen hero changes nothing")
+	var described := _charm(&"gold", 0.04, add, 50)
+	described.text = "+{amount} per {need} gold"
+	check(described.build_description() == "+0.04 per 50 gold", "charm text")
+
+
+func _test_mult_damage() -> void:
+	var sim := _spell_sim()
+	var foe := sim.units[2]
+	for unit in sim.units:
+		unit.max_hp = 1000
+		unit.hp = 1000
+	var seats: Array[CharmData] = [_charm(&"few_heroes", 2.0, CharmData.Op.TIMES, 2)]
+	sim.use_charms(seats, {})
+	sim.take_events()
+	sim._current_element = CardData.Element.NEUTRAL
+	foe.block = 6
+	sim.deal_damage(sim.commander, foe, 10)
+	check(foe.hp == 1000 - 14 and foe.block == 0, "a hit is multiplied once, before block")
+	for cause: String in ["Burn", "Poison", "Thorns", "Overcharge"]:
+		foe.hp = 1000
+		sim.lose_hp(foe, 10, cause)
+		check(foe.hp == 980, cause + " on enemies is multiplied")
+	for cause: String in ["Ember", "Execute"]:
+		foe.hp = 1000
+		sim.lose_hp(foe, 10, cause)
+		check(foe.hp == 990, cause + " is not multiplied")
+	foe.hp = 1000
+	sim.lose_hp(foe, 10, "Poison", null, false)
+	check(foe.hp == 990, "percent of max HP is not multiplied")
+	var hero := sim.units[0]
+	sim.lose_hp(hero, 10, "Burn")
+	check(hero.hp == 990, "your side takes no Mult")
+	sim.heal(hero, 4)
+	sim.gain_block(hero, 5)
+	check(hero.hp == 994 and hero.block == 5, "healing and block are not multiplied")
+	# Lifesteal works with the amount before the Mult.
+	sim.add_mod(hero, "test", {"lifesteal": 50.0}, 60.0)
+	hero.hp = 900
+	foe.hp = 1000
+	foe.block = 0
+	_clear_defenses(foe)
+	sim.deal_damage(hero, foe, 20)
+	var dealt := 1000 - foe.hp
+	check(hero.hp - 900 == dealt / 4, "lifesteal ignores the Mult: %d of %d" % [hero.hp - 900, dealt])
+	var steps := lib.rules.mult_hp_per_act
+	check(is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 2), steps[1])
+			and is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 5), steps[2] * pow(lib.rules.mult_hp_eternal, 2)),
+			"enemy HP answers the Mult per act and goes on in Eternal")
+	var rules: GameRules = lib.rules.duplicate()
+	rules.mult_hp_per_act.assign([1.0, 2.0, 3.0])
+	rules.mult_hp_eternal = 1.5
+	check(BattleSim.mult_hp_factor(rules, 2) == 2.0 and BattleSim.mult_hp_factor(rules, 5) == 6.75, "enemy HP per act")
+
+
+func _test_mult_gain() -> void:
+	var sim := _spell_sim()
+	for unit in sim.units:
+		unit.max_hp = 1000
+		unit.hp = 1000
+	var seats: Array[CharmData] = [_charm(&"card", 0.15), _charm(&"reaction", 0.1)]
+	sim.use_charms(seats, {})
+	var bolt := _spell_of([_make(DamageEffect.new(), {"amount": 5, "target": Effect.Target.ALL_ENEMIES})])
+	bolt.data.element = CardData.Element.NATURE
+	check(is_equal_approx(sim.mult_gain(bolt), 0.25), "no marks: the card gain")
+	for unit in sim.living(BattleSim.Team.ENEMY):
+		unit.mark = CardData.Element.FIRE
+	var expected := sim.mult_gain(bolt)
+	var state := sim.rng.state
+	var hp := sim.units[2].hp
+	check(is_equal_approx(sim.mult_gain(bolt), expected) and sim.rng.state == state and sim.units[2].hp == hp
+		and sim.units[2].mark == CardData.Element.FIRE and sim.mult.value() == 1.0, "mult_gain changes nothing")
+	sim.take_events()
+	sim.play_spell(bolt)
+	var foes := 0
+	for unit in sim.units:
+		foes += int(unit.team == BattleSim.Team.ENEMY)
+	check(is_equal_approx(sim.mult.value() - 1.0, expected) and is_equal_approx(expected, 0.25 + 0.1 * foes),
+		"mult_gain is what happens: %s / %s" % [expected, sim.mult.value() - 1.0])
+	var events := sim.take_events()
+	var types := events.map(func(e: Dictionary) -> String: return e["type"])
+	check(types.find("mult") < types.find("damage"), "a card counts before its effects")
+	var runs: Array = []
+	for i in 2:
+		var fight := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(2, 9))], "slimes", 5)
+		fight.use_charms(seats, {})
+		fight.run_to_end()
+		runs.append([fight.tick, fight.winner, fight.mult.value(), fight.mult.best])
+	check(runs[0] == runs[1], "the Mult is deterministic")
+
+
+## Two level 2 class heroes that cast when their bar is filled by hand; skill cards on.
+func _card_sim() -> BattleSim:
+	var heroes := _class_heroes()
+	var sim := _sim([{"card": CardInstance.new(heroes[0], 2), "cell": Vector2i(2, 5)},
+		{"card": CardInstance.new(heroes[1], 2), "cell": Vector2i(4, 5)}], "slimes", 3)
+	for unit in sim.units:
+		unit.max_hp = 1000
+		unit.hp = 1000
+	sim.start()
+	sim.hold_skills = true
+	return sim
+
+
+func _fill(sim: BattleSim, unit: BattleUnit) -> void:
+	sim.gain_mana(unit, unit.max_mana * 2)
+
+
+func _test_skill_cards() -> void:
+	var sim := _card_sim()
+	var hero := sim.units[0]
+	var other := sim.units[1]
+	var next := hero.next_skill
+	_fill(sim, hero)
+	var events := sim.take_events()
+	var cards := sim.ready_skills()
+	check(cards.size() == 1 and cards[0]["unit"] == hero and cards[0]["playable"] and cards[0]["time_left"] == 1.0
+		and cards[0]["element"] == int(hero.element) and cards[0]["name"] == sim.next_cast(hero)["name"]
+		and _events_of(events, "skill_ready").size() == 1 and _events_of(events, "skill").is_empty()
+		and hero.next_skill == next and hero.mana == hero.max_mana, "a full bar waits as a skill card")
+	_fill(sim, hero)
+	sim.add_mana(hero, 5)
+	check(hero.mana == hero.max_mana and sim.ready_skills().size() == 1 and sim.take_events().is_empty(), "a waiting hero gains no mana")
+	var expected := sim.mult_gain_skill(hero)
+	var state := sim.rng.state
+	check(expected >= 0.1 and sim.mult_gain_skill(hero) == expected and sim.rng.state == state and sim.mult.value() == 1.0
+		and sim.mult_gain_skill(other) == 0.0, "mult_gain_skill changes nothing")
+	check(not sim.play_skill(other) and sim.play_skill(hero) and not sim.play_skill(hero), "play_skill plays a waiting card once")
+	events = sim.take_events()
+	var types := events.map(func(e: Dictionary) -> String: return e["type"])
+	check(sim.mult.best >= 1.1 and sim.mult.last_element == int(hero.element) and hero.mana == 0 and hero.next_skill == next + 1
+		and _events_of(events, "skill_gone")[0]["played"] and types.find("mult") < types.find("skill"),
+		"a played skill card counts before its skill")
+
+	# Not played: it casts alone, without Mult and without touching the order.
+	sim = _card_sim()
+	hero = sim.units[0]
+	_fill(sim, hero)
+	hero.stun_ticks = 30
+	for i in 30:
+		sim.step()
+	check(sim.ready_skills().size() == 1 and sim.ready_skills()[0]["time_left"] == 1.0, "a stunned hero's card waits")
+	sim.add_status(hero, BattleUnit.Status.SILENCE, 2)
+	check(not sim.ready_skills()[0]["playable"] and not sim.play_skill(hero), "a silenced hero can't be played")
+	hero.statuses.clear()
+	var ticks := int(lib.rules.skill_card_seconds * BattleSim.TICKS_PER_SECOND)
+	for i in ticks - 1:
+		sim.step()
+	check(sim.is_holding(hero), "a card lasts skill_card_seconds")
+	events = sim.step()
+	check(not sim.is_holding(hero) and hero.next_skill == 1 and sim.mult.value() == 1.0 and sim.mult.streak == 0
+		and not _events_of(events, "skill_gone")[0]["played"] and not _events_of(events, "skill").is_empty(),
+		"an unplayed skill casts alone without Mult")
+
+	sim = _card_sim()
+	hero = sim.units[0]
+	_fill(sim, hero)
+	sim.drain_mana(hero, 1)
+	check(sim.ready_skills().is_empty() and hero.next_skill == 0
+		and not _events_of(sim.take_events(), "skill_gone")[0]["played"], "drained mana takes the card away")
+	_fill(sim, hero)
+	sim.lose_hp(hero, 100000, "Burn")
+	check(sim.ready_skills().is_empty() and hero.mana == 0 and hero.next_skill == 0, "a dead hero loses the card")
+
+	# Repeats cast directly and never become cards.
+	sim = _card_sim()
+	hero = sim.units[0]
+	sim.cast_all(hero, {"skill": 0, "perk": true})
+	check(sim.ready_skills().is_empty(), "a repeat cast is no card")
+
+	sim = _card_sim()
+	hero = sim.units[0]
+	_fill(sim, hero)
+	sim.skip_to_end()
+	check(hero.next_skill == 1 and sim.ready_skills().is_empty() and sim.hold_skills, "skip_to_end casts waiting skills at once")
+
+	# The bot: deterministic, plays cards and raises the Mult.
+	var runs: Array = []
+	for i in 2:
+		var heroes := _class_heroes()
+		var fight := _sim([{"card": CardInstance.new(heroes[0], 2), "cell": Vector2i(2, 5)},
+			{"card": CardInstance.new(heroes[0], 2), "cell": Vector2i(4, 5)}], "slimes", 7, [], 8)
+		for unit in fight.units:
+			if unit.team == BattleSim.Team.ENEMY:
+				unit.max_hp *= 10
+				unit.hp = unit.max_hp
+		fight.hold_skills = true
+		fight.start()
+		var played := 0
+		while not fight.finished:
+			fight.step()
+			BattleBot.play_skills(fight)
+		played = fight.command_log.size()
+		runs.append([fight.tick, fight.winner, fight.mult.value(), played])
+	check(runs[0] == runs[1] and runs[0][3] > 1 and runs[0][2] > 1.0, "the bot plays skill cards: %s" % [runs])
+	var dud := _spell_of([_make(DamageEffect.new(), {"amount": 1})])
+	var lit := _spell_of([_make(DamageEffect.new(), {"amount": 1})])
+	lit.data.element = CardData.Element.LIGHT
+	var hand: Array[CardInstance] = [dud, lit]
+	check(BattleBot.pick_card(_spell_sim(), hand) == lit and BattleBot.pick_card(_spell_sim(), hand, -1) == lit,
+		"the bot picks the card with the highest gain")
+
+
+## Runs a test of exact damage numbers without the Mult of the card order.
+func _without_mult_gain(test: Callable) -> void:
+	var step := lib.rules.mult_step
+	lib.rules.mult_step = 0.0
+	test.call()
+	lib.rules.mult_step = step
 
 
 func _events_of(events: Array[Dictionary], type: String) -> Array:
@@ -2304,10 +2620,120 @@ func _test_shop_services() -> void:
 	var kinds := {}
 	for i in 50:
 		kinds[run.shop_pack()] = true
-	check(kinds.size() == 2 and kinds.has(&"heroes") and kinds.has(&"cards"), "shops sell both packs")
+	check(kinds.size() == 3 and kinds.has(&"heroes") and kinds.has(&"cards") and kinds.has(&"charms"), "shops sell all packs")
 	run.map.clear()
 	run.current_node = -1
 	run.gold = 0
+
+
+## Charms in the run: offers, seats, shop pack, start Mult and the autosave.
+func _test_run_charms() -> void:
+	var run := _fresh_run()
+	var db: Node = root.get_node("CardDB")
+	var all: Array[CharmData] = db.all_charms()
+	check(all.size() == 16 and db.library.charms[&"coin"].need == 50, "charms are loaded")
+
+	run.start_run(lib.classes[&"warrior"], 5)
+	var offer: Array[CharmData] = run.charm_offer.duplicate()
+	check(offer.size() == 3 and offer.all(func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.COMMON \
+			and offer.count(c) == 1 and c.for_class in [&"", &"warrior"]), "a run starts with 3 Commons to choose from")
+	var rolls: int = run.rng.state
+	run.start_run(lib.classes[&"warrior"], 5)
+	check(run.charm_offer == offer and run.rng.state == rolls, "the start offer follows the seed")
+	run._offer_start_charms()
+	check(run.rng.state == rolls and run.rng.seed == 5, "and leaves the run rng alone")
+	check(not run.take_charm_offer(3) and run.take_charm_offer(1) and run.charms == [offer[1]] and run.charm_offer.is_empty(), "take one")
+
+	run = _fresh_run()
+	run.player_class = lib.classes[&"mage"]
+	var mage: Array[CharmData] = run.random_charms(all.size())
+	check(mage.any(func(c: CharmData) -> bool: return c.for_class == &"mage")
+			and mage.all(func(c: CharmData) -> bool: return c.for_class != &"warrior" and not c.needs_heroes), "mage charms")
+	run.player_class = lib.classes[&"warrior"]
+	check(not run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.needs_heroes), "without heroes none that need them")
+	var knight := CardInstance.new(card("ember_knight"))
+	run.deck.assign([knight])
+	check(run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.needs_heroes), "with heroes they are offered")
+
+	check(run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.EPIC)
+			and not run.random_charms(all.size(), CardData.Rarity.EPIC).any(
+					func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.LEGENDARY), "Epic ranks below Legendary")
+
+	var seats: int = lib.rules.charm_seats
+	for i in seats:
+		check(run.add_charm(all[i]), "a free seat takes a charm")
+	check(not run.add_charm(all[seats]) and not run.add_charm(all[0], 1) and run.charms.size() == seats, "full, and no doubles")
+	check(run.add_charm(all[seats], 2) and run.charms[2] == all[seats] and run.charms.size() == seats, "replace a seat")
+	check(not run.random_charms(all.size()).any(func(c: CharmData) -> bool: return run.charms.has(c)), "owned charms are not offered")
+	var order: Array[CharmData] = run.charms.duplicate()
+	run.move_charm(0, seats - 1)
+	check(run.charms[seats - 1] == order[0] and run.charms[0] == order[1], "move a charm")
+	run.charm_offer.assign([all[seats + 1]])
+	check(not run.take_charm_offer(0) and run.charm_offer.size() == 1, "a full bar keeps the offer")
+	run.skip_charm_offer()
+	check(run.charm_offer.is_empty(), "skip the offer")
+
+	run.charms.assign([db.library.charms[&"coin"], db.library.charms[&"vanguard"]])
+	run.gold = 100
+	var mult: Dictionary = run.start_mult()
+	check(is_equal_approx(mult["value"], 1.2) and mult["active"] == [true, false], "start Mult of an empty board")
+	for x in 3:
+		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
+		if x > 0:
+			run.deck.append(hero)
+		run.place_hero(hero, Vector2i(x + 2, BattleSim.PLAYER_FIRST_ROW))
+	mult = run.start_mult()
+	check(is_equal_approx(mult["value"], 1.68) and mult["active"] == [true, true], "start Mult follows the board")
+
+	var node := MapNode.new()
+	node.type = MapNode.Type.FIGHT
+	node.encounter = lib.encounters[&"slimes"]
+	run.map.assign([node])
+	run.current_node = 0
+	for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+		node.type = type
+		run.charm_offer.clear()
+		run.finish_battle("player", 50)
+		check(run.charm_offer.size() == (0 if type == MapNode.Type.FIGHT else 3), "charm offer after node type %d" % type)
+	check(run.bosses_beaten == 1 and run.charm_context() == {"gold": run.gold, "bosses": 1}, "bosses are counted")
+
+	run.charms.clear()
+	run.gold = lib.rules.pack_price
+	check(run.open_pack(&"charms").is_empty() and run.gold == lib.rules.pack_price, "open_pack leaves charm packs alone")
+	var pack: Array[CharmData] = run.open_charm_pack()
+	check(run.gold == 0 and pack.size() == lib.rules.pack_options, "the charm pack is paid")
+	check(run.open_charm_pack().is_empty(), "no charm pack without the gold")
+	run.charms.assign(run.random_charms(all.size()).slice(2))
+	run.gold = lib.rules.pack_price
+	check(run.open_charm_pack().is_empty() and run.gold == lib.rules.pack_price, "no charm pack when too few are left")
+	for i in 30:
+		check(run.shop_pack() != &"charms", "and the shop does not sell one")
+
+	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
+	var real_path: String = saver.file_path
+	saver.file_path = "user://test_charms.json"
+	run.start_run(lib.classes[&"warrior"], 5)
+	run.add_charm(db.library.charms[&"spark"])
+	run.add_charm(db.library.charms[&"coin"])
+	run.bosses_beaten = 2
+	var saved: Array = [run.charms.duplicate(), run.charm_offer.duplicate()]
+	saver.checkpoint("map")
+	run.charms.clear()
+	run.charm_offer.clear()
+	run.bosses_beaten = 0
+	check(saver.resume() == "map" and [run.charms, run.charm_offer] == saved and run.bosses_beaten == 2, "charms are saved")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(saver.file_path))
+	for key: String in ["charms", "charm_offer", "bosses_beaten"]:
+		data["state"].erase(key)
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(JSON.stringify(data))
+	check(saver.resume() == "map" and run.charms.is_empty() and run.charm_offer.is_empty() and run.bosses_beaten == 0, "old saves load")
+	saver.clear()
+	saver.file_path = real_path
+	run.end_run(false)
+	run.deck.clear()
+	run.board.clear()
+	run.charms.clear()
+	run.charm_offer.clear()
 
 
 ## The UI scripts use the autoloads, so they are loaded at run time.
@@ -3991,58 +4417,139 @@ func _test_shelved_heroes() -> void:
 	run.end_run(false)
 
 
-func _test_chain_rules() -> void:
-	var chain := ChainCounter.new(func(id: String) -> bool: return id in ["h", "player"])
-	var crit := func(tick: int, source: String, target: String) -> Dictionary:
-		return {"type": "damage", "tick": tick, "source": source, "target": target, "crit": true}
-	check(not chain.feed(crit.call(0, "e", "h")) and chain.count == 0, "enemy crits are not counted")
-	chain.feed(crit.call(0, "h", "e"))
-	chain.feed({"type": "died", "tick": 20, "unit": "e"})
-	check(chain.count == 2 and not chain.advance(40) and chain.time_left(30) == 0.5, "a link within 2 seconds goes on")
-	check(chain.advance(41) and chain.count == 0 and chain.best == 2, "the chain breaks after the window")
-	var view_script: GDScript = load("res://scripts/ui/chain_view.gd")
-	var view: Control = view_script.new().setup(func(id: String) -> bool: return id == "h")
-	view.feed(crit.call(0, "h", "e"))
-	check(not view.visible, "one link shows nothing")
-	view.feed(crit.call(1, "h", "e"))
-	check(view.visible and view.mouse_filter == Control.MOUSE_FILTER_IGNORE, "from two links the counter shows")
-	check(view_script.font_size_for(3) < view_script.font_size_for(25) and view_script.font_size_for(45) == view_script.FONT_MAX, "it grows, capped")
+func _test_mult_view() -> void:
+	var script: GDScript = load("res://scripts/ui/mult_view.gd")
+	check(script.text_of(1.0) == "x1.0" and script.text_of(1.4) == "x1.4" and script.text_of(2.35) == "x2.35"
+			and script.gain_text(0.2) == "+0.2", "Mult numbers")
+	check(script.RULE.split(" ", false).size() <= 25, "the rule is short")
+	check(script.font_size_for(1.2) < script.font_size_for(3.0) and script.font_size_for(40.0) == script.FONT_MAX, "it grows, capped")
+	var sim := _spell_sim()
+	var seats: Array[CharmData] = [lib.charms[&"scroll"]]
+	sim.use_charms(seats, {})
+	var view: Control = script.new()
+	root.add_child(view)
+	view.refresh(sim.mult)
+	check(view.visible and view.get("_number").text == "x1.0" and view.find_child("Fits_Water", true, false) != null
+			and view.find_child("Last", true, false) == null, "shown at x1, anything fits at the start")
+	sim.start()
+	sim.take_events()
+	sim.mult.count_card(CardData.Element.FIRE, 1)
+	for event in _events_of(sim.take_events(), "mult"):
+		view.on_event(event, sim.mult)
+	await process_frame
+	check(view.value == sim.mult.value() and view.find_child("Last", true, false) != null
+			and view.find_child("Fits_Fire", true, false) != null and view.find_child("Fits_Nature", true, false) == null,
+			"the order shows the last element and what fits")
+	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 2 and view.tooltip_text.contains("Card order +0.1")
+			and view.tooltip_text.contains("Scroll Charm +0.05"), "each gain floats with its cause, the tooltip breaks it down")
 	view.free()
 
 
-## Events that wait for a flying fireball are counted once, when it lands.
-func _test_chain_across_spell() -> void:
+func _test_skill_strip() -> void:
 	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	var run := root.get_node("RunState")
 	screen._start_fight()
 	screen.set_process(false)
-	var spell: CardData = null
-	for data: CardData in lib.cards.values():
-		if data.kind == CardData.Kind.SPELL and data.element == CardData.Element.FIRE \
-				and load("res://scripts/ui/ui_kit.gd").spell_group_of(data) == CardData.SpellGroup.DAMAGE:
-			spell = data
-			break
-	var enemy: BattleUnit = screen.sim.living(BattleSim.Team.ENEMY)[0]
-	var chain: Control = screen.get("_chain")
-	var events: Array[Dictionary] = [{"type": "spell", "tick": 0, "card_id": String(spell.id), "name": spell.display_name}]
-	for i in 3:
-		events.append({"type": "damage", "tick": 0, "source": "player", "target": enemy.id, "amount": 1, "hp": enemy.hp, "crit": true})
-	var before: int = chain.counter.count
-	screen._apply_events(events)
-	check(screen.get("_fx_hold") and chain.counter.count == before, "nothing is counted while the fireball flies")
-	for i in 600:
-		if chain.counter.count != before:
-			break
-		await process_frame
-	await create_timer(0.3).timeout
-	check(chain.counter.count == before + 3, "the deferred events count once: %d" % (chain.counter.count - before))
+	var sim: BattleSim = screen.sim
+	var strip: Control = screen.get("_skills")
+	check(sim.hold_skills and strip.visible, "skills wait as cards in a fight")
+	var hero := sim.units[0]
+	sim.add_mana(hero, hero.max_mana / 2)
+	screen._apply_events(sim.take_events())
+	var view: Control = strip.card_of(hero)
+	check(view != null and view.name == "Skill_%s" % hero.id and not view.is_ready
+			and view.find_child("Counter", true, false).text.ends_with("%"), "a charging card shows how far it is")
+	check(not screen.play_skill(hero), "a charging card can't be played")
+	sim.gain_mana(hero, 1000)
+	screen._apply_events(sim.take_events())
+	view = strip.card_of(hero)
+	check(view.is_ready and view.charge == 1.0 and view.find_child("Counter", true, false).text.ends_with("s")
+			and view.info["title"] == sim.next_cast(hero)["name"], "a full bar makes it ready")
+	var chip := view.get_node_or_null("MultChip")
+	check(chip != null and chip.get_node("Gain").text == load("res://scripts/ui/mult_view.gd").gain_text(sim.mult_gain_skill(hero)),
+			"a skill that fits carries its gain")
+	var hand_row: Control = screen.get("_hand_row")
+	check(hand_row.position.x >= strip.get_global_rect().end.x, "the hand stays beside the skill cards")
+	for view_card: Control in screen.get("_hand_views"):
+		var gain: float = sim.mult_gain(view_card.instance) if view_card.instance.data.is_castable() else 0.0
+		check((view_card.get_node_or_null("MultChip") != null) == (gain > 0.0001), "hand chip only with a gain")
+	var key := InputEventKey.new()
+	key.keycode = KEY_1
+	key.pressed = true
+	screen._unhandled_key_input(key)
+	check(not sim.is_holding(hero) and sim.mult.value() > 1.0 and not strip.card_of(hero).is_ready
+			and screen.get("_mult_view").value == sim.mult.value(), "key 1 plays it and the Mult rises")
 	screen.free()
+	run.deck.clear()
+
+
+func _test_charm_ui() -> void:
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 5)
+	var seats := int(lib.rules.charm_seats)
+	var offered: int = run.charm_offer.size()
+	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
+	root.add_child(map)
+	await process_frame
+	var picker: Control = map.get_node_or_null("CharmPicker")
+	check(offered == 3 and picker != null and picker.find_children("Take_*", "Button", true, false).size() == 3,
+			"a new run offers 3 charms on the map")
+	check(_press(picker, "Take_0") and run.charms.size() == 1 and run.charm_offer.is_empty(), "taking one seats it")
+	await process_frame
+	check(map.get_node_or_null("CharmPicker") == null, "the picker closes")
+	run.add_charm(lib.charms[&"alloy"])
+	var bar: Control = map.find_child("Charms", true, false)
+	check(bar.get_child_count() == seats and bar.find_child("Charm_1", true, false).tooltip_text.contains("Alloy Charm")
+			and not bar.find_child("Charm_1", true, false).get_meta(&"lit"), "five seats, unmet charms are dim")
+	var first: CharmData = run.charms[0]
+	check(_press(bar, "Charm_0") and _press(bar, "Charm_1") and run.charms[1] == first, "click two seats to reorder")
+	bar._drop_on(Vector2.ZERO, {"charm_seat": 1}, 0)
+	check(run.charms[0] == first, "or drag")
+	bar.set_fight(_spell_sim().mult)
+	check(not _press(bar, "Charm_0") or bar.picked < 0, "no reordering in a fight")
+	map.free()
+
+	for id: StringName in lib.charms:
+		if run.charms.size() < seats:
+			run.add_charm(lib.charms[id])
+	var spare: Array[CharmData] = run.random_charms(3)
+	run.charm_offer = spare.duplicate()
+	var host := Control.new()
+	root.add_child(host)
+	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
+	check(_press(picker, "Take_1") and run.charm_offer.size() == 3 and picker.find_child("Replace_0", true, false) != null,
+			"with full seats it asks which to replace")
+	check(_press(picker, "Replace_2") and run.charms[2] == spare[1] and run.charms.size() == seats, "and replaces that one")
+	await process_frame
+	run.charm_offer = run.random_charms(3)
+	var before: Array = run.charms.duplicate()
+	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
+	check(_press(picker, "Skip") and run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
+	host.free()
+
+	run.charms.clear()
+	run.gold = 999
+	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
+	root.add_child(shop)
+	await process_frame
+	shop.set("_pack", &"charms")
+	shop.set("_pack_sold", false)
+	shop._build()
+	check(_press(_open_offer(shop, "Pack"), "Buy"), "the charm pack is for sale")
+	picker = shop.get_node_or_null("CharmPicker")
+	check(picker != null and run.gold == 999 - lib.rules.pack_price and _press(picker, "Take_0") and run.charms.size() == 1,
+			"a charm pack gives one of three")
+	await process_frame
+	shop.free()
+	run.charms.clear()
+	run.deck.clear()
 
 
 func _test_victory_count() -> void:
 	var save := root.get_node("SaveManager")
 	var records: Dictionary = save.records.duplicate()
 	save.records.clear()
-	save.records.merge({"damage": 10, "chain": 99, "gold": 5})
+	save.records.merge({"damage": 10, "mult": 250, "gold": 5})
 	var script: GDScript = load("res://scripts/ui/victory_panel.gd")
 	check(script.is_overkill(true, 7.0, EncounterData.Kind.NORMAL) and not script.is_overkill(true, 7.1, EncounterData.Kind.NORMAL)
 			and script.is_overkill(true, 11.0, EncounterData.Kind.ELITE) and script.is_overkill(true, 14.0, EncounterData.Kind.BOSS)
@@ -4052,30 +4559,32 @@ func _test_victory_count() -> void:
 		"kills": 0, "by_type": {}, "alive": true}
 	var team: Array[Dictionary] = [row]
 	var none: Array[Dictionary] = []
-	var panel: Control = script.new().setup(true, 5.2, 12, team, none, [], lib, 7, EncounterData.Kind.NORMAL)
+	var panel: Control = script.new().setup(true, 5.2, 12, team, none, [], lib, 7.0, EncounterData.Kind.NORMAL, 0,
+		[{"id": &"cards", "op": CharmData.Op.ADD, "amount": 6.0, "count": 1}])
 	var paid := [0]
 	panel.confirmed.connect(func() -> void: paid[0] += 1)
 	root.add_child(panel)
 	await process_frame
-	check(panel.counting() and save.records["damage"] == 120 and save.records["chain"] == 99 and save.records["gold"] == 12,
+	check(panel.counting() and save.records["damage"] == 120 and save.records["mult"] == 700 and save.records["gold"] == 12,
 		"the records are stored once, when the screen opens")
 	panel.confirm()
 	check(not panel.counting() and paid[0] == 0 and not panel.get("_collecting"), "a press during the count only finishes it")
 	var damage := panel.find_child("ResultDamage", true, false)
 	check(damage.find_child("Number", true, false).text == "120" and damage.find_child("NewBest", true, false).visible
-			and not panel.find_child("ResultChain", true, false).find_child("NewBest", true, false).visible
-			and panel.find_child("ResultChain", true, false).find_child("Number", true, false).text == "x7", "final numbers and records")
+			and panel.find_child("ResultMult", true, false).find_child("NewBest", true, false).visible
+			and panel.find_child("ResultMult", true, false).find_child("Number", true, false).text == "x7.0"
+			and panel.find_child("ResultMult", true, false).tooltip_text.contains("Card order +6.0"), "final numbers and records")
 	check(panel.find_child("Flames", true, false).visible and damage.tooltip_text == "Overkill: won in 5.2 s", "flames on a fast win")
 	panel.confirm()
 	panel.confirm()
 	check(paid[0] == 1, "then OK takes the gold")
 	panel.free()
-	panel = script.new().setup(false, 5.0, 0, team, none, [], lib, 200)
+	panel = script.new().setup(false, 5.0, 0, team, none, [], lib, 9.0)
 	root.add_child(panel)
 	await process_frame
 	panel.finish_count()
-	check(save.records["chain"] == 99 and panel.find_child("Flames", true, false) == null
-			and not panel.find_child("ResultChain", true, false).find_child("NewBest", true, false).visible, "a lost fight sets no records")
+	check(save.records["mult"] == 700 and panel.find_child("Flames", true, false) == null
+			and not panel.find_child("ResultMult", true, false).find_child("NewBest", true, false).visible, "a lost fight sets no records")
 	panel.free()
 	save.records.clear()
 	save.records.merge(records)

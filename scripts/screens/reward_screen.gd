@@ -34,6 +34,7 @@ func _ready() -> void:
 		_relics = RunState.random_relics(3)
 		_relic_done = _relics.is_empty()
 	_build()
+	CharmPicker.open_offer(self)
 
 
 func _build() -> void:
@@ -43,6 +44,7 @@ func _build() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	UiKit.run_header(_root)
+	_add_bond_gains(_root)
 	var outer := UiKit.centered_column(_root, 8)
 	UiKit.below_header(outer)
 	var column := _add_frame(outer, ("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure")
@@ -114,6 +116,28 @@ func _build() -> void:
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(done)
 	outer.add_child(foot)
+
+
+## The heroes who grew closer in this fight: a portrait and half a heart, left of the window.
+func _add_bond_gains(parent: Control) -> void:
+	if RunState.last_bond_gains.is_empty():
+		return
+	var column := VBoxContainer.new()
+	column.name = "BondGains"
+	column.position = Vector2(10, 96)
+	column.add_theme_constant_override("separation", 8)
+	parent.add_child(column)
+	for hero in RunState.last_bond_gains:
+		var entry := VBoxContainer.new()
+		entry.add_theme_constant_override("separation", 2)
+		entry.name = "Gain_%d" % hero.uid
+		var portrait := PlaceChoice.framed_portrait(hero, 56)
+		portrait.tooltip_text = "%s grew closer to you: +½ heart" % hero.data.display_name
+		entry.add_child(portrait)
+		var heart := BondHearts.create(1, 2, 1)
+		heart.tooltip_text = portrait.tooltip_text
+		entry.add_child(heart)
+		column.add_child(entry)
 
 
 ## The carved window with the ribbon over its top edge; returns the column inside.

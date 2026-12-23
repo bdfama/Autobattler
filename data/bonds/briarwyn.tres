@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"briarwyn"
+chats = Array[Dictionary]([{
+"line": "I missed a shot today. Did you see it?",
+"answers": ["Yes. It nearly hit me.", "No, I saw nothing.", "Everyone misses."],
+"replies": ["Ha! Honest. I like that.", "You are a bad liar.", "I do not. Usually."]
+}, {
+"line": "Why do you keep picking me to fight?",
+"answers": ["I feel safe with you there.", "You have the best bow.", "You looked bored."],
+"replies": ["Oh. I... will aim better, then.", "So it is the bow.", "I was. Do not tell anyone."]
+}, {
+"line": "Everyone I guarded walked away in the end.",
+"answers": ["I might be scared, but I stay.", "Their loss.", "I would never leave."],
+"replies": ["That is the first promise I believe.", "Maybe.", "They all said never."]
+}])
+love_line = "No jokes now. I look for you first, after every fight."
+love_answer = "I look for you, too. I love you."
+love_reply = "Good. Stay where I can see you."
+skill_name = "Two Arrows, One Heart"
+description = "You both shoot the strongest enemy for {damage} damage each. If it falls, the arrows fly on to {jumps} others."
+values = {"damage_power": 3.0, "jumps": 2.0}

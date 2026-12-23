@@ -8,7 +8,7 @@ signal finished(message: String)
 
 ## Seconds between two cards popping up.
 const POP_GAP := 0.18
-const TITLES := {&"heroes": "Hero pack", &"cards": "Spell pack"}
+const TITLES := {&"heroes": "Hero pack", &"cards": "Spell pack", &"charms": "Charm pack"}
 
 
 var _kind: StringName

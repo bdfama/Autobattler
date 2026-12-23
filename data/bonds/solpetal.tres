@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BondData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/bond_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"solpetal"
+chats = Array[Dictionary]([{
+"line": "I healed an enemy today. Are you angry?",
+"answers": ["No. It was kind.", "A little.", "Which one?"],
+"replies": ["Kindness is never wasted. Thank you.", "I understand. I would do it again.", "The small one. It was crying."]
+}, {
+"line": "Everyone brings me their wounds. It is what I am for.",
+"answers": ["And who takes care of you?", "You are very good at it.", "I have one here."],
+"replies": ["...Nobody ever asked. Sit with me.", "Thank you. It is a lot.", "Of course. Hold still."]
+}, {
+"line": "This flower only opens in the dark. Strange, no?",
+"answers": ["Maybe it waits for a friend.", "Very strange.", "Can we eat it?"],
+"replies": ["Then it found two tonight.", "I like strange things.", "Only once."]
+}])
+love_line = "The sun rises for everyone. But I wake up for you."
+love_answer = "And I for you. I love you."
+love_reply = "Then every morning is ours."
+skill_name = "Sunrise Vow"
+description = "A fallen hero gets back up with {revive}% HP. If nobody fell, your weakest hero heals {revive}%. Light deals {damage} damage to all enemies."
+values = {"revive": 50.0, "damage_power": 0.7}

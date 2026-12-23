@@ -1,13 +1,15 @@
 extends Control
 ## Campfire: rest or one of the other options this campfire offers (free, pick one).
 
+## The painted place behind the screen.
+const PLACE := "campfire"
 ## Where your heroes sit: on the logs first.
 const SPOTS := [[490.0, "south-east"], [796.0, "south-west"], [930.0, "west"], [350.0, "east"]]
 
 
 func _ready() -> void:
-	PlaceChoice.add_place(self, "campfire")
-	PlaceChoice.add_heroes(self, SPOTS)
+	PlaceChoice.add_place(self, PLACE)
+	var seated := PlaceChoice.add_heroes(self, SPOTS, 602.0, CampTalk.ordered(RunState.heroes()))
 	PlaceChoice.add_flicker(self, Vector2(640, 560), Color(1.0, 0.5, 0.15, 0.3))
 	PlaceChoice.add_health_row(self)
 	UiKit.run_header(self)
@@ -17,6 +19,7 @@ func _ready() -> void:
 		var tile := _option_tile(options[i], i == 0)
 		tile.name = "Option_%s" % options[i]
 		row.add_child(tile)
+	add_child(CampTalk.new().setup(seated, row))
 	(row.get_child(0) as Control).grab_focus.call_deferred()
 
 
