@@ -91,3 +91,4 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - The opening is the first `OPENING_SECONDS` (10). Rush classes get `rules.timing_bonus` skill power in it, Stall classes after it.
 - You get a third (`YOU_STEAL`) of lifesteal from these relics: alone you deal so much damage that full lifesteal decides a run.
 - Player skills that wait or raise (`PlayerSkillEffect`, state in `PlayerSkillRules`, `sim.skill_rules`): Last Order, Iron Thorns, Shield Wall, Echo, Attunement. `sim.unlock_facts()` gives the facts of a fight to `RunState.note_fight` for the unlock goals.
+- `FightDeck`: hand, pile, discard and energy of a fight, shared by the battle screen and the bot. A hand comes with its energy (`rules.energy_per_round` + bonuses, no regen); unpaid cards wait until `redraw()` ("New hand") or `take()` (recipe slot); hands are at least `hand_seconds` apart. `kept` = cards outside the deck (bond card).

@@ -335,7 +335,8 @@ func hand_size() -> int:
 	return mini(size, rules.max_hand_size)
 
 
-func energy_per_fight() -> int:
+## Energy that comes with every hand.
+func energy_per_hand() -> int:
 	var energy := rules.energy_per_round + perk_bonus(&"energy_bonus")
 	for relic in bonuses():
 		for effect in relic.effects:
@@ -1064,14 +1065,9 @@ func draw_pile() -> Array[CardInstance]:
 	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card())
 
 
-func draw_hand() -> Array[CardInstance]:
-	var pile := draw_pile()
-	for i in range(pile.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp := pile[i]
-		pile[i] = pile[j]
-		pile[j] = tmp
-	return pile.slice(0, mini(hand_size(), pile.size()))
+## The hands, pile and energy of the fight that starts now.
+func fight_deck() -> FightDeck:
+	return FightDeck.new(rules, draw_pile(), hand_size(), energy_per_hand(), rng)
 
 
 ## Every hero you own, on the board or not. Without totems.

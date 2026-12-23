@@ -25,11 +25,17 @@ const JUMP_HEIGHT := 120.0
 const PLAYER_KEYS: Array[int] = [KEY_Q, KEY_W]
 
 var phase: Phase = Phase.DEPLOY
-var energy: int = 0
-var hand: Array[CardInstance] = []
-var pile: Array[CardInstance] = []
-## Spells cast this fight that still have uses; shuffled back in when the pile runs out.
-var discard: Array[CardInstance] = []
+## Hand, pile and energy of this fight. The four below are its fields.
+var deck: FightDeck
+var energy: int:
+	get: return deck.energy if deck != null else 0
+	set(value): deck.energy = value
+var hand: Array[CardInstance]:
+	get: return deck.hand
+var pile: Array[CardInstance]:
+	get: return deck.pile
+var discard: Array[CardInstance]:
+	get: return deck.discard
 var sim: BattleSim
 var speed: float = 1.0
 
@@ -84,8 +90,8 @@ var _paid: Dictionary = {} ## CardInstance -> int
 var _shown_unit: BattleUnit
 var _shown_left: float = 0.0
 var _stats_left: float = 0.0
-## Seconds until the next +1 energy during the fight.
-var _regen_left: float = 0.0
+## Throws the rest of the hand away for a new one.
+var _redraw_button: Button
 var _fx: BattleFx
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _bond := BondFight.new() ## The card you share with your love.
@@ -104,11 +110,7 @@ var _time_scale: float = 1.0
 
 func _ready() -> void:
 	RunState.settle_board()
-	var drawn := RunState.draw_hand()
-	hand = drawn
-	pile.assign(RunState.draw_pile().filter(func(c: CardInstance) -> bool: return not drawn.has(c)))
-	_shuffle(pile)
-	energy = RunState.energy_per_fight()
+	deck = RunState.fight_deck()
 	speed = SaveManager.battle_speed
 	_free_heroes.assign(RunState.board.values())
 	_build_ui()
@@ -257,6 +259,12 @@ func _build_ui() -> void:
 	_hand_button.toggle_mode = true
 	_hand_button.tooltip_text = "Look at your cards"
 	controls.add_child(_hand_button)
+	_redraw_button = UiKit.button("New hand", redraw, 110)
+	_redraw_button.name = "NewHand"
+	_redraw_button.tooltip_text = "Throw away the rest of your hand. You draw %d new cards with %d new energy." % [deck.hand_size, deck.energy_per_hand]
+	_redraw_button.visible = false
+	_redraw_button.position = Vector2(344, 640) # Beside the energy, left of the hand.
+	add_child(_redraw_button)
 	_open_button = UiKit.button("Heroes", _open_chooser, 86)
 	_open_button.name = "OpenPanel"
 	controls.add_child(_open_button)
@@ -934,8 +942,12 @@ func _update_hint() -> void:
 
 func _update_energy_label() -> void:
 	var text := "Energy %d" % energy
-	if phase == Phase.FIGHT and energy < RunState.rules.max_energy:
-		text += "  (+1 in %ds)" % ceili(maxf(_regen_left, 0.0))
+	if phase == Phase.FIGHT:
+		var waits := deck.is_new_hand_coming()
+		if waits:
+			text += "  (new hand in %ds)" % ceili(deck.seconds_left())
+		_redraw_button.disabled = waits
+		_redraw_button.theme_type_variation = &"PrimaryButton" if deck.is_spent() and not waits else &""
 	if _energy_label.text != text:
 		_energy_label.text = text
 
@@ -1068,8 +1080,7 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 		return cast_player_skill(sim.player_skills.find(card), aim)
 	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _fx_hold:
 		return false
-	energy -= card.get_cost()
-	hand.erase(card)
+	deck.pay(card)
 	if card.data.has_combo_type():
 		_mult_view.push_trail(card.data.element, card.data.combo_type, sim.mult.breaks(card.data.element, card.data.combo_type))
 	sim.play_spell(card, focus, aim)
@@ -1080,9 +1091,26 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	elif RunState.use_spell(card):
 		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
 	else:
-		discard.append(card)
+		deck.put_away(card)
 	_refresh_hand()
 	return true
+
+
+## "New hand": throws away what is left; the next hand comes with new energy.
+func redraw() -> void:
+	if phase != Phase.FIGHT or _fx_hold:
+		return
+	deck.redraw()
+	_aim.cancel()
+	_refresh_hand()
+
+
+## A new hand has come: its curses strike.
+func _on_new_hand() -> void:
+	Sfx.play("card")
+	for card in hand.duplicate():
+		_trigger_if_curse.call_deferred(card)
+	_refresh_hand()
 
 
 ## The fight speed stays for the next fights, also after a restart.
@@ -1127,7 +1155,8 @@ func _start_fight() -> void:
 	_hand_view.visible = true
 	_rail.visible = true
 	_sort.visible = true
-	_regen_left = RunState.rules.energy_regen_seconds
+	deck.start()
+	_redraw_button.visible = true
 	_start_button.visible = false
 	_speed_row.visible = true
 	var heroes := []
@@ -1176,6 +1205,8 @@ func _start_fight() -> void:
 	_stats.show_rows(sim.team_stats())
 	_mult_view.refresh(sim.mult)
 	_bond.start(sim, hand)
+	if _bond.card != null:
+		deck.kept.append(_bond.card)
 	_bond_fx.you_bar = _you_bar
 	_bond_fx.you_figure = _you_figure
 	_apply_events(sim.start())
@@ -1227,12 +1258,13 @@ func _process(delta: float) -> void:
 	_fusion.advance(delta * speed * _time_scale)
 	_bond_fx.advance(delta * speed * _time_scale)
 	_accumulator += delta * speed * _time_scale
-	_regen_left -= delta * speed * _time_scale
+	if deck.advance(delta * speed * _time_scale):
+		_on_new_hand()
 	_update_energy_label()
 	var step_time := 1.0 / BattleSim.TICKS_PER_SECOND
 	while _accumulator >= step_time and phase == Phase.FIGHT:
 		_accumulator -= step_time
-		if sim.nothing_left_to_do(_bond.castable(hand)):
+		if sim.nothing_left_to_do(_bond.castable(deck.all_cards())):
 			_accumulator = 0.0
 			_apply_events(sim.skip_to_end())
 		else:
@@ -1391,27 +1423,20 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"overtime":
 				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
 			"draw_request":
-				for _draw in event["count"]:
-					if pile.is_empty() and not discard.is_empty():
-						pile.append_array(discard)
-						discard.clear()
-						_shuffle(pile)
-						_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
-					if not pile.is_empty() and _bond.held(hand) < RunState.rules.max_hand_size:
-						var drawn_card: CardInstance = pile.pop_back()
-						hand.append(drawn_card)
-						_trigger_if_curse.call_deferred(drawn_card)
+				var drawn := deck.draw(event["count"])
+				if deck.reshuffled:
+					_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
+				for drawn_card in drawn:
+					_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
 			"energy_request", "energy_regen":
-				if event["type"] == "energy_regen":
-					_regen_left = RunState.rules.energy_regen_seconds
-				energy = mini(energy + event["amount"], RunState.rules.max_energy)
+				deck.add_energy(event["amount"])
 				_refresh_hand()
 			"add_curse":
 				var curse_data := CardDB.get_card(StringName(event["card_id"]))
 				if curse_data != null:
 					var curse_card := RunState.add_curse_card(curse_data)
-					pile.insert(RunState.rng.randi_range(0, pile.size()), curse_card)
+					deck.shuffle_in(curse_card)
 				_write("[color=#e08ab4]%s is shuffled into your deck. It stays until you remove it.[/color]" % event["name"])
 			"battle_end":
 				_end_battle(event)
@@ -1770,13 +1795,6 @@ func _unit_by_id(unit_id: String) -> BattleUnit:
 			return unit
 	return null
 
-
-func _shuffle(cards: Array[CardInstance]) -> void:
-	for i in range(cards.size() - 1, 0, -1):
-		var j := RunState.rng.randi_range(0, i)
-		var tmp := cards[i]
-		cards[i] = cards[j]
-		cards[j] = tmp
 
 
 ## Surviving heroes keep their damage: CardInstance -> fraction of HP missing.
