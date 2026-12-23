@@ -7,6 +7,8 @@ const LAST_SECONDS := 1.5
 const EPSILON := 0.0001
 ## A Detonate is worth it from this Mult on, unless nothing else is left to raise it with.
 const DETONATE_FROM := 2.5
+## Your own Detonate charges again, so it is also used when only a combo shorter than this is lost.
+const SHORT_COMBO := 3
 
 
 ## Plays the skill cards and your own skills worth playing now; call it after every step.
@@ -21,7 +23,8 @@ static func play_skills(sim: BattleSim) -> void:
 		if not row["ready"] or sim.finished:
 			continue
 		var outlook := sim.outlook(row["card"])
-		if worth(sim, row["combo_type"], outlook) > (EPSILON if row["combo_type"] != CardData.ComboType.BRIDGE else -EPSILON):
+		var cheap: bool = row["combo_type"] == CardData.ComboType.DETONATE and sim.mult.streak < SHORT_COMBO
+		if cheap or worth(sim, row["combo_type"], outlook) > (EPSILON if row["combo_type"] != CardData.ComboType.BRIDGE else -EPSILON):
 			sim.play_player_skill(row["index"])
 
 

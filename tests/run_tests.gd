@@ -207,7 +207,7 @@ func _test_classes() -> void:
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
 	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
-	check(tough.units[0].max_hp == 46, "warrior passive gives every hero +15%% HP: %d" % tough.units[0].max_hp)
+	check(tough.units[0].max_hp == 460, "warrior passive gives every hero +15%% HP: %d" % tough.units[0].max_hp)
 	var energy := 0
 	for effect in mage.passive.effects:
 		energy += effect.energy_bonus()
@@ -223,7 +223,7 @@ func _test_perks() -> void:
 	archer.perks.append(lib.perks[&"spiked_hide"])
 	var sim := _sim([{"card": archer, "cell": Vector2i(3, 9)}], "slimes")
 	var unit := sim.units[0]
-	var base := int(round(40 * lib.rules.level_multiplier(2)))
+	var base := int(round(400 * lib.rules.level_multiplier(2)))
 	check(unit.max_hp == int(round(base * 1.25)), "toughness gives +25%% HP: %d" % unit.max_hp)
 	check(unit.get_status(BattleUnit.Status.THORNS) == 3, "spiked hide gives 3 thorns")
 	var sword := CardInstance.new(card("flame_edge"), 2)
@@ -237,13 +237,13 @@ func _test_curses() -> void:
 	check(lib.afflictions.size() >= 2, "afflictions load")
 	for c: CardData in curses:
 		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
-	check(card("cursed_blade").build_description() == "When drawn: Deal 6 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
+	check(card("cursed_blade").build_description() == "When drawn: Deal 60 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
 	sim.start()
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.trigger_curse(CardInstance.new(card("cursed_blade")))
-	check(sim.units[0].hp == sim.units[0].max_hp - 6 and sim.units[1].hp == sim.units[1].max_hp - 6, "cursed blade hits every hero for 6")
+	check(sim.units[0].hp == sim.units[0].max_hp - 60 and sim.units[1].hp == sim.units[1].max_hp - 60, "cursed blade hits every hero for 60")
 	check(sim.commander.hp == 50, "cursed blade does not hit the player")
 	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
 	var hurt := _sim([], "slimes", 1, wound)
@@ -432,7 +432,7 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
 	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
 		"Flame Edge hits with its own level and element")
-	check(card("flame_edge").build_description(1) == "Passive: +2 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
+	check(card("flame_edge").build_description(1) == "Passive: +20 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
 
 
 ## Spent spells leave the deck but come back on a refill; removed cards don't.
@@ -599,8 +599,8 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 27 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 36 damage to enemies in the circle.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 210 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 360 damage to enemies in the circle.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "Passive: +8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
 
@@ -616,7 +616,7 @@ func _test_damage_block_thorns() -> void:
 	sim.add_status(knight, BattleUnit.Status.THORNS, 3)
 	var before := goblin.hp
 	sim.deal_damage(goblin, knight, 5)
-	check(goblin.hp == before - 3, "thorns hurt the attacker")
+	check(goblin.hp == before - 3 * BattleUnit.STACK_POWER, "thorns hurt the attacker")
 
 
 func _test_units_fight_and_move() -> void:
@@ -1256,7 +1256,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 27, "fireball hits a slime for 27")
+	check(slime.hp == slime.max_hp - 210, "fireball hits a slime for 210")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1269,15 +1269,15 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 54, "phoenix feather doubles fire damage: %d" % lost)
+	check(lost == 420, "phoenix feather doubles fire damage: %d" % lost)
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
-	check(banner.units[0].max_hp == 130, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
+	check(banner.units[0].max_hp == 1300, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
 	# Win with spells only.
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
 	var casts := 0
-	while not only_spells.finished and casts < 25: # HP grew with the slower fights.
+	while not only_spells.finished and casts < 60: # HP grew with the slower fights.
 		only_spells.play_spell(CardInstance.new(card("fireball")))
 		casts += 1
 	check(only_spells.winner == "player", "you can win with spells only (%d casts)" % casts)
@@ -1747,7 +1747,7 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "Passive: +20% attack speed, every other attack deals +1 fire damage",
+	check(card("fire_attack").build_description(1) == "Passive: +20% attack speed, every other attack deals +10 fire damage",
 		"fire attack text: " + card("fire_attack").build_description(1))
 	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one stuns for 2.0s",
 		"concussion text: " + card("concussion").build_description(2))
@@ -1766,7 +1766,7 @@ func _test_hit_count_passives() -> void:
 	for i in range(1, 12):
 		sim._attack(knight, foe)
 		var hits := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "damage")
-		if hits.size() == 2 and hits[1]["amount"] == 2:
+		if hits.size() == 2 and hits[1]["amount"] == 20:
 			bonus.append(i)
 		check((foe.stun_ticks > 0) == (i == 11), "concussion stuns on attack 11 only (%d)" % i)
 	check(str(bonus) == "[2, 4, 6, 8, 10]", "every other attack adds fire damage: %s" % str(bonus))
@@ -2137,6 +2137,9 @@ func _test_charms() -> void:
 	var sim := _spell_sim()
 	var seats: Array[CharmData] = [mirror, double, _charm(&"time", 0.1, add, 5), _charm(&"merged", 1.5, times, 2)]
 	sim.use_charms(seats, {})
+	for unit in sim.units:
+		unit.max_hp = 100000
+		unit.hp = 100000
 	check(sim.mult.active(0) and sim.mult.active(2) and not sim.mult.active(3) and not sim.mult.active(4), "active seats")
 	sim.start()
 	for i in 100:
@@ -2232,7 +2235,7 @@ func _test_player_skills() -> void:
 	check(sim.player_skill_cards().is_empty() and not sim.play_player_skill(0), "no skills without a class")
 	sim.use_player_skills((lib.classes[&"warrior"] as PlayerClassData).skills)
 	var strike := sim.player_skills[0]
-	check(not sim.play_player_skill(0) and sim.player_skill_cards()[0]["charge"] == 0.0, "they start empty")
+	check(not sim.play_player_skill(0) and is_equal_approx(sim.player_skill_cards()[0]["charge"], lib.rules.player_skill_start), "they start partly charged")
 	for unit in sim.units:
 		unit.max_hp = 100000
 		unit.hp = 100000
@@ -2550,8 +2553,8 @@ func _test_reactions() -> void:
 	var events := sim.take_events()
 	var reaction := _events_of(events, "reaction")
 	check(reaction.size() == 1 and reaction[0]["name"] == "Magma Eruption" and reaction[0]["target"] == foe.id, "fire + nature reacts")
-	# Magma: 14 damage and 4 burn to all, halved.
-	check(before - foe.hp == 10 + 7 and foe.get_status(BattleUnit.Status.BURN) == 2,
+	# Magma: 140 damage and 4 burn to all, halved.
+	check(before - foe.hp == 10 + 70 and foe.get_status(BattleUnit.Status.BURN) == 2,
 		"reaction at half power: %d" % (before - foe.hp))
 	check(foe.mark == 0 and sim.units[1].mark == 0, "reaction damage does not mark")
 	sim.deal_damage(sim.commander, foe, 10)
@@ -2779,7 +2782,7 @@ func _test_trigger_relics() -> void:
 	foe = sim.units[2]
 	foe.hp = 9999
 	sim._attack(sim.units[0], foe)
-	check(9999 - foe.hp == sim.units[0].attack + 7, "bonus fire damage early on: %d" % (9999 - foe.hp))
+	check(9999 - foe.hp == sim.units[0].attack + 70, "bonus fire damage early on: %d" % (9999 - foe.hp))
 	sim.tick = 51
 	before = foe.hp
 	sim._attack(sim.units[0], foe)
@@ -2807,11 +2810,11 @@ func _test_trigger_relics() -> void:
 	hero = sim.units[0]
 	sim.lose_hp(hero, hero.max_hp / 2 + 1, "test")
 	sim.lose_hp(hero, 1, "test")
-	check(hero.block == 18, "iron heart gives block once: %d" % hero.block)
+	check(hero.block == 180, "iron heart gives block once: %d" % hero.block)
 	sim = _relic_sim("powder_keg")
 	var chained: int = sim.units[3].hp
 	sim.deal_damage(sim.commander, sim.units[2], 9999)
-	check(sim.units[3].hp == chained - 12, "a dying enemy explodes")
+	check(sim.units[3].hp == chained - 120, "a dying enemy explodes")
 	sim = _relic_sim("frost_bell")
 	sim._attack(sim.units[0], sim.units[2])
 	check(sim.units[2].stun_ticks > 0, "first attack stuns")
@@ -4422,7 +4425,7 @@ func _test_spell_effects() -> void:
 	hero.hp = 1000
 	sim.units[1].hp = 100
 	sim.play_spell(revive)
-	check(sim.units[1].hp == 110, "revive fallback heals")
+	check(sim.units[1].hp == 200, "revive fallback heals")
 	sim.add_mod(hero, "x", {"armor": 5.0}, 0.0)
 	sim.lose_hp(hero, 99999, "Burn")
 	sim.take_events()
@@ -5040,11 +5043,16 @@ func _test_run_save() -> void:
 	check([run.random_relics(3), run.reward_cards(3)] == next, "same reward offers after resume")
 
 	var good := FileAccess.get_file_as_string(saver.file_path)
-	var broken: Array = ["", "{\"version\": 1", "\u00ff\u00fe", good.replace("\"version\":1.0", "\"version\":99").replace("\"version\":1,", "\"version\":99,")]
+	var broken: Array = ["", "{\"version\": 1", "\u00ff\u00fe", good.replace("\"version\":2.0", "\"version\":99").replace("\"version\":2,", "\"version\":99,")]
 	for text: String in broken:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(not saver.has_run() and saver.summary().is_empty(), "unusable save counts as none")
 		check(saver.resume() == "" and not run.active, "and is not loaded")
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good)
+	saver.resume()
+	var full: int = run.max_hp
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good.replace("\"version\":2.0", "\"version\":1.0").replace("\"version\":2,", "\"version\":1,"))
+	check(saver.resume() == "reward" and run.max_hp == full * 10, "a run from before the big numbers gets ten times the HP")
 	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")
@@ -5927,7 +5935,7 @@ func _test_buff_tile_rules() -> void:
 
 	sim = make.call("wooden_barricade")
 	var plain := _sim([_hero("ember_knight", cell)], "golem_pair").units[0].max_hp
-	check(sim.units[0].max_hp == plain + 40 and sim.units[0].hp == plain + 40, "barricade adds max HP")
+	check(sim.units[0].max_hp == plain + 400 and sim.units[0].hp == plain + 400, "barricade adds max HP")
 	var wounded := _hero("ember_knight", cell)
 	wounded["card"].wound = 0.5
 	var layout := BoardLayout.plain()
@@ -5947,8 +5955,8 @@ func _test_buff_tile_rules() -> void:
 
 	sim = make.call("pebble_shield")
 	sim.start()
-	check(sim.units[0].block == 50, "pebble shield starts with block")
-	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 50),
+	check(sim.units[0].block == 500, "pebble shield starts with block")
+	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 500),
 		"the victory screen can show what the tile did")
 
 	sim = make.call("artillery_tower")
@@ -6099,8 +6107,8 @@ func _test_buff_tile_rules() -> void:
 	hero.max_hp = 1000
 	hero.hp = 1000
 	sim.deal_damage(foes.call(sim)[0], hero, 810)
-	check(hero.hp == 250, "heals once at 20%%: %d" % hero.hp)
-	sim.deal_damage(foes.call(sim)[0], hero, 160)
+	check(hero.hp == 790, "heals once at 20%%: %d" % hero.hp)
+	sim.deal_damage(foes.call(sim)[0], hero, 700)
 	check(hero.hp == 90, "only once")
 	sim = make.call("time_reversal")
 	hero = sim.units[0]
@@ -6163,7 +6171,7 @@ func _test_buff_tile_rules() -> void:
 	foes.call(sim)[0].cell = Vector2i(3, 5)
 	foes.call(sim)[1].cell = Vector2i(0, 0)
 	sim.tile_rules.on_second(sim)
-	check(foes.call(sim)[0].hp == 995 and foes.call(sim)[1].hp == 1000, "burn aura")
+	check(foes.call(sim)[0].hp == 950 and foes.call(sim)[1].hp == 1000, "burn aura")
 
 	# Movement.
 	sim = make.call("gust")

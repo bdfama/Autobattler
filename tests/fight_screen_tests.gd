@@ -18,6 +18,8 @@ func run() -> void:
 	var choice: String = _save.hand_sort
 	var folded: bool = _save.sort_minimized
 	_save.set_hand_sorting("element|-1|-1", false)
+	var kit = load("res://scripts/ui/ui_kit.gd")
+	t.check(kit.number(999) == "999" and kit.number(-12340) == "-12,340" and kit.number(1234567) == "1,234,567", "big numbers get separators")
 	await _test_stacks_sorting_and_keys()
 	await _test_rail_hand_rail()
 	await _test_badges_and_strips()

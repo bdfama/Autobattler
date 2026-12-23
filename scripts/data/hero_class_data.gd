@@ -39,8 +39,8 @@ const REACH_TEXT := {
 @export_multiline var role: String = ""
 
 @export_group("Level 1 stats")
-@export var max_hp: int = 70
-@export var attack: int = 7
+@export var max_hp: int = 700
+@export var attack: int = 70
 @export var attack_interval: float = 1.0
 @export var attack_range: int = 1
 @export var crit_chance: int = 5
@@ -94,9 +94,9 @@ func skill_power(p_attack: float, crit: int, magic: int, p_armor: int, hp: float
 		Scaling.STRENGTH_CRIT:
 			value = p_attack * (1.0 + crit / 100.0)
 		Scaling.MAGIC:
-			value = 7.0 * (1.0 + 0.7 * (level - 1)) * (1.0 + magic / 100.0)
+			value = 70.0 * (1.0 + 0.7 * (level - 1)) * (1.0 + magic / 100.0)
 		Scaling.MAGIC_DEFENSE:
-			value = 6.0 * (1.0 + 0.7 * (level - 1)) * (1.0 + (magic + p_armor) / 100.0)
+			value = 60.0 * (1.0 + 0.7 * (level - 1)) * (1.0 + (magic + p_armor) / 100.0)
 		Scaling.DEFENSE_HP:
 			value = 0.06 * hp * (1.0 + p_armor / 100.0)
 	return value * power_factor

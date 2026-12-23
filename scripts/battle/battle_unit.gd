@@ -3,12 +3,12 @@ extends RefCounted
 ## Runtime state of one unit in a BattleSim: a hero, an enemy, or the player (commander).
 
 enum Status {
-	BURN, ## Lose HP equal to stacks every second, then -1 stack.
-	POISON, ## Lose HP equal to stacks every second, then -1 stack.
-	REGEN, ## Heal HP equal to stacks every second, then -1 stack.
-	STRENGTH, ## +1 damage per stack on every hit. Lasts the whole fight.
+	BURN, ## Lose STACK_POWER HP per stack every second, then -1 stack.
+	POISON, ## Lose STACK_POWER HP per stack every second, then -1 stack.
+	REGEN, ## Heal STACK_POWER HP per stack every second, then -1 stack.
+	STRENGTH, ## +STACK_POWER damage per stack on every hit. Lasts the whole fight.
 	WEAK, ## Deal 25% less damage. -1 stack every second.
-	THORNS, ## When hit, deal damage equal to stacks back to the attacker.
+	THORNS, ## When hit, deal STACK_POWER damage per stack back to the attacker.
 	SILENCE, ## Gains no mana; units without a mana bar lose rules.silence_attack_loss. -1 stack every second.
 	DISARM, ## Items do nothing; units without items lose rules.disarm_attack_loss. -1 stack every second.
 	STUN, ## Cannot move, attack or gain mana. Timed in ticks (stun_ticks); stacks = seconds rounded up.
@@ -16,6 +16,8 @@ enum Status {
 	SHOCK, ## Takes rules.shock_factor damage. -1 stack every second.
 }
 
+## HP or damage of one stack of Burn, Poison, Regen, Strength and Thorns.
+const STACK_POWER := 10
 const STATUS_NAMES := {
 	Status.BURN: "Burn",
 	Status.POISON: "Poison",

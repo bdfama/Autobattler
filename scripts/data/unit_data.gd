@@ -25,8 +25,8 @@ static var attack_tempo: float = 1.0
 @export_range(1.0, 2.0, 0.5) var board_scale: float = 1.0
 
 @export_group("Stats")
-@export var max_hp: int = 50
-@export var attack: int = 5
+@export var max_hp: int = 500
+@export var attack: int = 50
 ## Seconds between attacks.
 @export_range(0.2, 5.0, 0.1) var attack_interval: float = 1.0
 ## 1 = melee (next cell). Range counts cells in any direction, diagonals included.

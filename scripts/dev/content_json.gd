@@ -422,12 +422,49 @@ static func _rename_elements(value: Variant) -> void:
 				_rename_elements(inner)
 
 
+## Files exported before the player skills also have HP, damage, healing and block ten times as small.
+const OLD_NUMBERS := 10
+const FLAT_FIELDS: Array[String] = ["max_hp", "attack", "bonus_attack", "bonus_hp", "nth_attack_damage", "start_block", "you_attack"]
+const FLAT_EFFECTS := {
+	"DamageEffect": ["amount", "per_level"], "BlockEffect": ["amount", "per_level", "per_armor"],
+	"HealEffect": ["amount", "per_level"], "ReviveEffect": ["fallback_heal", "fallback_per_level"],
+}
+const FLAT_VALUES := {
+	"reactive_nanobloom": "block", "shifting_sands_module": "block", "static_overgrowth": "damage", "barrier_dot": "block",
+	"pebble_shield": "block", "warm_ash": "damage", "wooden_barricade": "hp", "regen_core": "heal",
+}
+
+
+static func _raise_numbers(value: Variant, id: String = "") -> void:
+	if value is Array:
+		for each: Variant in value:
+			_raise_numbers(each, id)
+	elif value is Dictionary:
+		var inside := str(value.get("id", id))
+		for key: Variant in value:
+			var inner: Variant = value[key]
+			if key == "stats" or key == "mods":
+				continue # Percentages.
+			if key == "values" and inner is Dictionary:
+				var flat: String = FLAT_VALUES.get(inside, "")
+				if inner.get(flat) is float:
+					inner[flat] *= OLD_NUMBERS
+			elif inner is float and (key in FLAT_FIELDS or key in FLAT_EFFECTS.get(value.get("type", ""), [])):
+				value[key] = inner * OLD_NUMBERS
+			else:
+				_raise_numbers(inner, inside)
+
+
 ## Compares `edited` with `base` (the export it was made from) and returns what has to change:
 ## {"section", "id", "field", "old", "new", "action": "set" / "add" / "delete", ...}.
 ## Problems land in `errors`, things for a person in `remarks`. Changes nothing.
 func plan(base: Dictionary, edited: Dictionary) -> Array[Dictionary]:
 	_rename_elements(base)
 	_rename_elements(edited)
+	if not base.has("player_skills") and not base.is_empty():
+		_raise_numbers(base)
+		_raise_numbers(edited)
+		base["player_skills"] = [] # Only once.
 	errors.clear()
 	remarks.clear()
 	var steps: Array[Dictionary] = []
@@ -600,7 +637,9 @@ func _plan_fields(section: String, id: String, part: String, res: Resource, base
 			continue
 		var is_skills := part == "unit" and field == "skills"
 		if not is_skills and not props.has(field):
-			errors.append("%s: unknown field \"%s\"" % [where, field])
+			# A field the game dropped since the export only matters when it was edited.
+			if not same(base.get(field), edited.get(field)):
+				errors.append("%s: unknown field \"%s\"" % [where, field])
 			continue
 		var fallback: Variant = null if is_skills else encode(default_of(type).get(field), props[field], type)
 		if not edited.has(field) and (section == RULES or is_skills or field in ALWAYS.get(type, []) or field == "shelved"):

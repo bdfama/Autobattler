@@ -6,7 +6,9 @@ extends RefCounted
 ## {"a": Array, "t": element type}, {"d": [[key, value]]}, {"p": PackedStringArray},
 ## {"r": resource path}, {"o": index in "objects"}, {"g": rng seed and state}.
 
-const VERSION := 1
+const VERSION := 2
+## Saves of version 1 come from before all HP and damage became ten times as big.
+const OLD_HP_FACTOR := 10
 ## Screens that start from a checkpoint.
 const SCREENS: Array[String] = ["map", "battle", "shop", "rest", "well", "reward"]
 ## Script variables that are not saved: computed, static, or set again on load.
@@ -114,11 +116,21 @@ static func _read() -> Dictionary:
 	var data: Dictionary = json.data
 	var version: Variant = data.get("version")
 	var screen: Variant = data.get("screen")
-	if not version is float or version != VERSION or not screen is String or screen not in SCREENS:
+	if not version is float or version not in [1.0, float(VERSION)] or not screen is String or screen not in SCREENS:
 		return {}
 	if not data.get("summary") is Dictionary or not data.get("state") is Dictionary or not data.get("objects") is Array:
 		return {}
+	if version == 1.0:
+		_raise_hp(data["state"])
 	return data
+
+
+## The only HP a run keeps is yours; heroes keep theirs as a share.
+static func _raise_hp(state: Dictionary) -> void:
+	for key: String in ["hp", "max_hp"]:
+		var saved: Variant = state.get(key)
+		if saved is Dictionary and saved.get("i") is String:
+			saved["i"] = str((saved["i"] as String).to_int() * OLD_HP_FACTOR)
 
 
 static func _to_ascii(text: String) -> String:

@@ -1791,7 +1791,7 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 	if unit_id == "player":
 		_refresh_from_commander()
 		if delta != 0:
-			_you_figure.pop("%+d%s" % [delta, suffix], color, font_size)
+			_you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size)
 		if delta < 0:
 			_you_figure.hurt(speed)
 		return
@@ -1800,7 +1800,7 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 	if token != null and unit != null:
 		token.set_hp(hp, unit.max_hp)
 		if delta != 0:
-			token.pop_number("%+d%s" % [delta, suffix], color, font_size)
+			token.pop_number("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size)
 
 
 func _on_block(unit_id: String) -> void:

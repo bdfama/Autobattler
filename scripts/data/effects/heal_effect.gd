@@ -5,8 +5,8 @@ extends Effect
 ## `low_bonus` works below this share of max HP, in percent.
 const LOW_HP := 40
 
-@export var amount: int = 4
-@export var per_level: int = 2
+@export var amount: int = 40
+@export var per_level: int = 20
 ## Also heals this percent of the HP each target misses.
 @export var missing_percent: int = 0
 ## Percent extra on targets below LOW_HP.

@@ -147,11 +147,13 @@ extends Resource
 @export var charm_skip_gold: int = 30
 
 @export_group("You")
+## Share of the charge your own skills have at the start of a fight.
+@export_range(0.0, 1.0) var player_skill_start: float = 0.5
 ## Gear slots of the player in act 1; one more per act, up to the maximum.
 @export var you_slots: int = 2
 @export var you_max_slots: int = 5
 ## Basic attack of the player (only with at least one skill equipped), plus growth per floor.
-@export var you_attack: int = 8
+@export var you_attack: int = 80
 @export var you_attack_per_floor: float = 0.12
 @export var you_attack_interval: float = 1.0
 ## Lone Wolf: every hero fewer than this many on the board makes you stronger.

@@ -1114,7 +1114,7 @@ func _name_label(text: String, color: Color, size: int) -> Label:
 
 
 func _number(value: int, size: int) -> Label:
-	var label := UiKit.label(str(value), size, UiKit.INK)
+	var label := UiKit.label(UiKit.number(value), size, UiKit.INK)
 	label.name = "Number"
 	label.add_theme_font_override("font", UiKit.title_font() if size >= 26 else UiKit.heading_font())
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

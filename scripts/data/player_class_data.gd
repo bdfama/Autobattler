@@ -18,7 +18,7 @@ extends Resource
 @export var sort_order: int = 0
 
 @export_group("Run start")
-@export var max_hp: int = 60
+@export var max_hp: int = 600
 @export var starting_gold: int = 50
 ## The deck this class starts with until the player saves their own.
 @export var starting_deck: Array[CardData] = []

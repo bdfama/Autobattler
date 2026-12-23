@@ -61,7 +61,7 @@
     "order_of_cards": "Each Chain card you play (spells and hero skills) is compared with the one before it.",
     "combo_type": "Every spell, player card, active skill and hero skill is one of three. Chain: raises the Mult after the same or the opposite element. Bridge: always fits, adds nothing, and the next Chain card may have any element. Detonate: hits with {detonate_factor} times the Mult, then the combo and the Mult won in the fight are gone. For hero skills the slot decides: shields and buffs are Bridges, the heaviest hits of tier 3 and 4 are Detonates.",
     "bridges": "When a Bridge links two elements that are not opposites, that pair has its own extra effect for your side (section bridges).",
-    "player_skills": "The player has two own skills, listed per class (section player_skills): one Detonate and one Bridge. They charge by themselves during the fight (charge_seconds), cost no energy, have no limited uses, and their level is the number of the world.",
+    "player_skills": "The player has two own skills, listed per class (section player_skills): one Detonate and one Bridge. They start a fight partly charged ({player_skill_start} of it) and charge by themselves (charge_seconds), cost no energy, have no limited uses, and their level is the number of the world.",
     "break_skill": "A wrong element breaks the combo, but casts the skill combo of the two elements (section skill_combos) once.",
     "gains": {
       "first card, or the same element": "+{mult_same}",
@@ -123,12 +123,12 @@
     "guideline": "Common and Rare cost 1 energy (3 and 2 uses), Epic 2 (2 uses), Legendary 3 (2 uses)."
   },
   "statuses": {
-    "Burn": "Loses HP equal to its stacks every second, then 1 stack less.",
+    "Burn": "Loses 10 HP per stack every second, then 1 stack less.",
     "Poison": "The same as Burn, without counting as Fire.",
-    "Regen": "Heals HP equal to its stacks every second, then 1 stack less.",
-    "Strength": "+1 damage per stack on every hit, for the whole fight.",
+    "Regen": "Heals 10 HP per stack every second, then 1 stack less.",
+    "Strength": "+10 damage per stack on every hit, for the whole fight.",
     "Weak": "Deals 25% less damage. The stacks are seconds.",
-    "Thorns": "Whoever hits it takes damage equal to the stacks.",
+    "Thorns": "Whoever hits it takes 10 damage per stack.",
     "Silence": "Gains no mana. The stacks are seconds.",
     "Disarm": "Skill cards do nothing on attacks, or less attack without them. The stacks are seconds.",
     "Stun": "Can't move, attack or gain mana. The stacks are seconds, half on bosses.",

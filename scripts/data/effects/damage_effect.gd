@@ -2,10 +2,10 @@ class_name DamageEffect
 extends Effect
 ## Deals damage. Block absorbs damage first.
 
-@export var amount: int = 6
+@export var amount: int = 60
 @export_range(1, 10) var hits: int = 1
 ## Extra damage per upgrade level.
-@export var per_level: int = 3
+@export var per_level: int = 30
 ## Percent of armor, magic resist and element resist that is ignored.
 @export var pierce: int = 0
 ## Ignores resists, armor and the element wheel.
