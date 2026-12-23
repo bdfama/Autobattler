@@ -97,3 +97,5 @@
   champion 98/90%, moth 95/85%; old bosses 100%. Median 44 s, the queen 58-71 s. Alone (37 teams) 66%.
 - 2026-12-23, one boss per world with rules (20 runs per class, seeds 9000, rough, before Davy's new run setup): clear warrior 20%, mage 15%.
   Bosses won in world 1 / 2 / 3: warrior 88 / 100 / 57%, mage 63 / 63 / 100% (3 fights); 45-60 s, 60-84 s and about 110 s. Tune once the new run setup is in.
+- 2026-12-23, Light enemies in (90 warrior runs, seeds from 0, 400 and 800, rough): act 1 Halo Choir 100% in 33 s, Dawn Watch 94% in 27 s, Marble Gate 100% in 36 s;
+  act 2 Sun Pride 90% in 50 s (Storm Pack 85%, 63 s); act 3 Radiant Host 86% in 99 s (Thunder Patrol 80%, 93 s). The Ophan was met 7 times only: 133 s in act 2, with heal 120 -> 60 still 116 s (Stormhorn 93 s), so HP went from 3500 to 3000 (not measured again).

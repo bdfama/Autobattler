@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_slot"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="2_data"]
+[ext_resource type="Resource" path="res://data/units/enemies/dawn_lion.tres" id="3_dawn_lion"]
+[ext_resource type="Resource" path="res://data/units/enemies/halowisp.tres" id="4_halowisp"]
+[ext_resource type="Resource" path="res://data/units/enemies/seraph_archer.tres" id="5_seraph_archer"]
+
+[sub_resource type="Resource" id="Resource_0"]
+script = ExtResource("1_slot")
+unit = ExtResource("3_dawn_lion")
+cell = Vector2i(2, 4)
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("1_slot")
+unit = ExtResource("4_halowisp")
+cell = Vector2i(4, 4)
+
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("1_slot")
+unit = ExtResource("5_seraph_archer")
+cell = Vector2i(3, 1)
+
+[resource]
+script = ExtResource("2_data")
+id = &"dawn_watch"
+display_name = "Dawn Watch"
+min_floor = 3
+enemies = Array[ExtResource("1_slot")]([SubResource("Resource_0"), SubResource("Resource_1"), SubResource("Resource_2")])
+gold_min = 18
+gold_max = 28
