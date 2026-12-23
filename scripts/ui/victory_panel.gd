@@ -146,7 +146,10 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 
 func _ready() -> void:
 	get_viewport().gui_release_focus() # So Enter and Space reach this screen.
-	Sfx.play("win" if _won else "lose")
+	if not _won:
+		Sfx.play("lose")
+	elif not MusicPlayer.play_win():
+		Sfx.play("win") # Music is off, so the short sound takes over.
 	_count = create_tween()
 	for i in RESULTS.size():
 		_count.tween_method(_show_value.bind(i), 0.0, 1.0, COUNT_SECONDS)
