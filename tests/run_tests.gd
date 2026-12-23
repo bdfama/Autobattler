@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_test_damage_block_thorns()
 	_test_units_fight_and_move()
 	_test_no_heroes_hits_player()
+	_test_enemies_walk_to_player()
 	_test_nothing_left_to_do()
 	await _test_screen_skips_lost_fight()
 	_test_energy_regen()
@@ -104,6 +105,7 @@ func _initialize() -> void:
 	await _test_victory_count()
 	_test_sound_setting()
 	await _test_menu_buttons()
+	await _test_player_figure()
 	_test_run_save()
 	_test_card_locks()
 	_balance_report()
@@ -613,9 +615,56 @@ func _test_energy_regen() -> void:
 func _test_no_heroes_hits_player() -> void:
 	var sim := _sim([], "goblins")
 	sim.start()
-	for i in 20:
+	for i in 150:
 		sim.step()
 	check(sim.commander.hp < 50, "enemies hit the player when there are no heroes")
+
+
+## Steps until the fight ends or `ticks` pass; returns enemy id -> distance to the player at its first hit.
+func _hits_on_player(sim: BattleSim, ticks: int) -> Dictionary:
+	var hits: Dictionary = {}
+	for i in ticks:
+		for event in sim.step():
+			if event["type"] == "attack" and event["target"] == "player" and not hits.has(event["unit"]):
+				hits[event["unit"]] = BattleSim.cells_apart(sim.find_unit(event["unit"]).cell, BattleSim.PLAYER_CELL)
+	return hits
+
+
+## A fight without heroes against `count` copies of one enemy of the slimes fight.
+func _lone_player(count: int, attack_range: int, layout: BoardLayout = null) -> BattleSim:
+	var encounter := EncounterData.new()
+	var slot: Variant = lib.encounters[&"slimes"].enemies[0]
+	for i in count:
+		var copy: Variant = slot.duplicate()
+		copy.cell = Vector2i(i, 0)
+		encounter.enemies.append(copy)
+	var sim := BattleSim.new(lib.rules, 5000, 5000, [], encounter, 1, [] as Array[RelicData], 3, 1, null, {}, layout)
+	sim.start()
+	for enemy in sim.living(BattleSim.Team.ENEMY):
+		enemy.attack_range = attack_range
+	return sim
+
+
+func _test_enemies_walk_to_player() -> void:
+	check(not BattleSim.is_on_board(BattleSim.PLAYER_CELL) and not BattleSim.is_player_cell(BattleSim.PLAYER_CELL),
+		"the player's cell is off the board")
+	for attack_range: int in [1, 4]:
+		var one := _lone_player(1, attack_range)
+		var hits := _hits_on_player(one, 300)
+		check(hits.values() == [attack_range], "range %d walks up and hits from there (%s)" % [attack_range, hits])
+
+	var crowd := _lone_player(7, 1)
+	check(_hits_on_player(crowd, 250).size() == 7, "a crowd of 7 melee enemies all reach damage on the player")
+
+	for layout_id: StringName in BoardLayout.LAYOUTS:
+		for attack_range: int in [1, 3]:
+			var sim := _lone_player(7, attack_range, BoardLayout.of(layout_id))
+			var hits := _hits_on_player(sim, sim.rules.overtime_seconds * BattleSim.TICKS_PER_SECOND - 1)
+			check(hits.size() == 7, "%s, range %d: everyone hits before overtime (%d)" % [layout_id, attack_range, hits.size()])
+
+	var rooted := _lone_player(1, 1)
+	rooted.add_status(rooted.living(BattleSim.Team.ENEMY)[0], BattleUnit.Status.ROOT, 1000)
+	check(_hits_on_player(rooted, 100).is_empty() and rooted.commander.hp == 5000, "a rooted far enemy does not hit")
 
 
 func _test_nothing_left_to_do() -> void:
@@ -647,6 +696,8 @@ func _test_nothing_left_to_do() -> void:
 		while not watched.finished:
 			watched.step()
 		var events := skipped.skip_to_end()
+		for i in watched.units.size():
+			check(watched.units[i].cell == skipped.units[i].cell, "skipping leaves everyone on the same cell")
 		check(skipped.finished and skipped.winner == ("player" if burn > 0 else "enemies"), "skipping ends the fight with the right winner")
 		check(skipped.winner == watched.winner and skipped.tick == watched.tick and skipped.commander.hp == watched.commander.hp,
 			"skipping matches watching the fight")
@@ -3699,6 +3750,70 @@ func _test_menu_buttons() -> void:
 	check(result.find_child("NewRun", true, false).theme_type_variation == &"PrimaryButton"
 			and result.find_child("MainMenu", true, false).theme_type_variation != &"PrimaryButton", "New run leads after a run")
 	result.free()
+
+
+func _test_player_figure() -> void:
+	root.size = Vector2i(1280, 720)
+	var run: Node = root.get_node("RunState")
+	for id: StringName in [&"warrior", &"mage"]:
+		var screen := await _battle_screen(0)
+		if id == &"mage":
+			screen.free()
+			run.player_class = lib.classes[id]
+			screen = load("res://scenes/screens/battle.tscn").instantiate()
+			root.add_child(screen)
+			await process_frame
+		check(lib.classes[id].figure != null, "%s has a figure picture" % id)
+		var figure: Control = screen.get("_you_figure")
+		var area := figure.get_global_rect()
+		check(Rect2(0, 360, 150, 220).encloses(area), "%s figure stays left of the island, above the You bar: %s" % [id, area])
+		var rect := PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)])
+		var covered := 0
+		for y in BattleSim.BOARD_HEIGHT:
+			for x in BattleSim.BOARD_WIDTH:
+				var top: Vector2 = load("res://scripts/ui/board_view.gd").cell_top(Vector2i(x, y))
+				var diamond := PackedVector2Array([top, top + Vector2(60, 30), top + Vector2(0, 60), top + Vector2(-60, 30)])
+				covered += Geometry2D.intersect_polygons(rect, diamond).size()
+		check(covered == 0, "%s figure covers no board cell" % id)
+		await _click(area.get_center())
+		check((screen.get("_team").get("summary") as Control).visible, "a click on the figure selects You (%s)" % id)
+		screen.call("_deselect")
+		screen.call("_start_fight")
+		figure.animation = &""
+		figure.advance(1.0)
+		screen.call("_apply_events", [{"type": "attack", "unit": "player", "target": ""}] as Array[Dictionary])
+		check(figure.animation == &"attack", "the figure attacks")
+		figure.hurt()
+		check(figure.animation == &"attack", "a hit does not cut off the attack")
+		figure.cast()
+		figure.attack()
+		check(figure.animation == &"cast", "an attack does not cut off a cast")
+		figure.advance(1.0)
+		screen.call("_apply_events", [{"type": "lose_hp", "target": "player", "hp": 1, "amount": 1}] as Array[Dictionary])
+		check(figure.animation == &"hurt", "damage to the player hurts the figure")
+		figure.advance(0.31)
+		figure.hurt()
+		check(figure.animation == &"", "hurt is not restarted right away")
+		var chest: Vector2 = screen.get("_fx").to_global(screen.call("_token_center", "player"))
+		check(area.has_point(chest), "projectiles aim at the figure")
+		check(screen.call("_cell_of", "player") == BattleSim.PLAYER_CELL, "enemies turn to the player's cell")
+		figure.die()
+		figure.advance(1.0)
+		figure.cast()
+		check(figure.dead and figure.animation == &"", "a fallen player stays down")
+		screen.free()
+	# Without sheets everything above already ran; a one-row sheet is used when there is one.
+	var bar: Control = load("res://scripts/ui/you_bar.gd").new().setup(Vector2(318, 52))
+	var figure: Control = load("res://scripts/ui/player_figure.gd").new().setup(null, bar)
+	root.add_child(bar)
+	root.add_child(figure)
+	figure.set("_sheets", {&"cast": ImageTexture.create_from_image(Image.create(8 * 64, 64, false, Image.FORMAT_RGBA8))})
+	figure.cast(2.0)
+	figure.advance(0.1)
+	var body: TextureRect = figure.get("_body")
+	check((body.texture as AtlasTexture).region == Rect2(3 * 64, 0, 64, 64), "the sheet plays at the battle speed")
+	figure.free()
+	bar.free()
 
 
 func _balance_report() -> void:
