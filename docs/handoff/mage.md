@@ -27,3 +27,13 @@ Built on the timed charms (PR 71).
 | ember / tide / grove / storm / dawn / dusk _totem | Fire / Water / Earth / Lightning / Light / Dark, Rare, 2, 2 | attune | spells of its element hit a {area}% wider area and deal {power}% more damage |
 | echo_totem | Neutral, Epic, 2, 2 | echo | the first {count} spells of each fight are cast twice |
 | prism_totem | Light, Legendary, 2, 3 | prism | damage spells also hit with the opposite element for {power}% of the damage |
+
+## Status 2026-12-23 18:00 UTC
+Built and tested: fight, run flow, unlock, totems with art, spell merging, screens, and Davy's own Mage cards (Dark Strike, Light Strike,
+Light Ray, Dark Energy Ball, Water Repel; Chain, 1 energy, no use limit) in the starting deck.
+To do:
+- Balance, after the new run rules (thread "Opbouw van een run vernieuwen": Player HP 90, new hands of 5): a smoke test won 6 of 6 runs.
+- A half of a merged spell keeps its element in the fight, but its text is colored like the first half.
+- No unique text yet on the result screen when the Mage is unlocked (`RunState.last_unlocked_class`).
+- `bond_card()` does not work for the Mage; totems are not listed on the Heroes tab.
+- Merged spells: one level above the highest, both effects, the dearest cost, the pair's combo at once, same element +50% (not confirmed by Davy).
