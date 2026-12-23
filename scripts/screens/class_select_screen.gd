@@ -1,79 +1,193 @@
 extends Control
-## Pick who you play as before a run: each class has its own HP, passive and deck.
+## Pick who you play as before a run: a dark hall where the light falls on the chosen player
+## and the other one is a shadow. Click a figure or use left and right; Enter plays, Esc goes back.
+
+const DIR := "res://art/ui/player_select/"
+## The two places in the hall: the middle of the plinth's top, and its light and beam.
+const PLACES: Array[Dictionary] = [
+	{"feet": Vector2(380, 526), "side": "left"},
+	{"feet": Vector2(900, 526), "side": "right"},
+]
+const PANEL := Rect2(156, 566, 1000, 136)
+const FADE := 0.28
+const DUST := 14
+const SPELL_KINDS: Array[CardData.Kind] = [CardData.Kind.SPELL]
+const SKILL_KINDS: Array[CardData.Kind] = [CardData.Kind.SKILL, CardData.Kind.ITEM]
+
+var selected: int = 0
+var _classes: Array[PlayerClassData] = []
+var _figures: Array[SelectFigure] = []
+var _lights: Array[Array] = [] ## Per place: the lit hall and the beam.
+var _dust: Control
+var _info: Panel
+var _time: float = 0.0
 
 
 func _ready() -> void:
-	ScreenBackdrop.add_to(self)
-	var column := UiKit.centered_column(self, 14)
-	var heading := UiKit.title("Choose your hero")
-	column.add_child(heading)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 32)
-	column.add_child(row)
-	for player_class in CardDB.all_classes():
-		row.add_child(_class_panel(player_class))
-	var back := UiKit.button("Back", func() -> void: EventBus.go_to("main_menu"), 200)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(back)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_classes.assign(CardDB.all_classes().slice(0, PLACES.size()))
+	_layer("hall")
+	for i in _classes.size():
+		_lights.append([_layer("light_" + PLACES[i]["side"])])
+	for i in _classes.size():
+		# Both look at the middle of the hall.
+		var figure := SelectFigure.new().setup(_classes[i], PLACES[i]["feet"], i == 1)
+		figure.name = "Player_%s" % _classes[i].id
+		figure.pressed.connect(select.bind(i))
+		add_child(figure)
+		_figures.append(figure)
+	for i in _classes.size():
+		_lights[i].append(_layer("beam_" + PLACES[i]["side"]))
+	_dust = Control.new()
+	_dust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dust.draw.connect(_draw_dust)
+	add_child(_dust)
+	var heading := UiKit.title("Choose your player")
+	heading.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	heading.add_theme_constant_override("outline_size", 10)
+	heading.position = Vector2(0, 8)
+	heading.size = Vector2(1280, 48)
+	add_child(heading)
+	_info = Panel.new()
+	_info.name = "Info"
+	_info.position = PANEL.position
+	_info.size = PANEL.size
+	_info.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL, UiKit.TRIM, 2))
+	add_child(_info)
+	var back := UiKit.button("Back", _back, 112)
+	back.name = "Back"
+	back.focus_mode = Control.FOCUS_NONE
+	back.position = Vector2(24, PANEL.end.y - 44)
+	add_child(back)
+	var last := 0
+	for i in _classes.size():
+		if String(_classes[i].id) == SaveManager.last_class:
+			last = i
+	_show(last, false)
 
 
-func _class_panel(player_class: PlayerClassData) -> PanelContainer:
-	var color := UiKit.element_color(player_class.element)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(400, 0)
-	var selected := String(player_class.id) == SaveManager.last_class
-	panel.add_theme_stylebox_override("panel", UiKit.big_panel_style(UiKit.BLUE, UiKit.GOLD) if selected
-		else UiKit.panel_style(UiKit.BLUE_DARK, color).roomy())
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	panel.add_child(box)
+func _process(delta: float) -> void:
+	_time += delta
+	_dust.queue_redraw()
 
-	var portrait := TextureRect.new() if player_class.art != null else null
-	if portrait != null:
-		portrait.texture = player_class.art
-		portrait.custom_minimum_size = Vector2(0, 120)
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		box.add_child(portrait)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_left"):
+		select(maxi(selected - 1, 0))
+	elif event.is_action_pressed("ui_right"):
+		select(mini(selected + 1, _classes.size() - 1))
+	elif event.is_action_pressed("ui_accept"):
+		_play(_classes[selected])
+	elif event.is_action_pressed("ui_cancel"):
+		_back()
 	else:
-		var placeholder := Panel.new()
-		placeholder.custom_minimum_size = Vector2(0, 120)
-		placeholder.add_theme_stylebox_override("panel", UiKit.panel_style(color.darkened(0.3), color, 2))
-		var initial := UiKit.label(player_class.display_name.left(1), 64, UiKit.INK)
-		initial.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		placeholder.add_child(initial)
-		box.add_child(placeholder)
+		return
+	accept_event()
 
-	var name_label := UiKit.label(player_class.display_name, 30, UiKit.SAND)
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(name_label)
-	var description := RulesText.create(player_class.description, CardData.Element.NEUTRAL, 360, 16)
-	box.add_child(description)
-	var numbers := HBoxContainer.new()
-	numbers.alignment = BoxContainer.ALIGNMENT_CENTER
-	numbers.add_theme_constant_override("separation", 28)
-	numbers.add_child(UiKit.stat("heart", str(player_class.max_hp), 20, UiKit.HP_COLOR, "Your HP"))
-	numbers.add_child(UiKit.stat("coin", str(player_class.starting_gold), 20, UiKit.COIN_COLOR, "Starting gold"))
-	box.add_child(numbers)
+
+func select(index: int) -> void:
+	if index != selected:
+		Sfx.play("card")
+		_show(index, true)
+
+
+func _show(index: int, moving: bool) -> void:
+	selected = index
+	for i in _classes.size():
+		var on := i == index
+		_figures[i].set_lit(on, moving)
+		for light: TextureRect in _lights[i]:
+			if moving:
+				light.create_tween().tween_property(light, "modulate:a", 1.0 if on else 0.0, FADE)
+			else:
+				light.modulate.a = 1.0 if on else 0.0
+	_fill_info(_classes[index])
+
+
+func _layer(file: String) -> TextureRect:
+	var layer := TextureRect.new()
+	layer.texture = load(DIR + file + ".png")
+	layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	layer.size = Vector2(1280, 720)
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(layer)
+	return layer
+
+
+## Specks that sink through the light.
+func _draw_dust() -> void:
+	var middle: float = PLACES[selected]["feet"].x
+	for i in DUST:
+		var way := fposmod(_time / 6.0 + i * 0.137, 1.0)
+		var at := Vector2(middle - 70 + (i * 53) % 140, 90 + (i * 97) % 300 + way * 130)
+		_dust.draw_rect(Rect2(at.snapped(Vector2(2, 2)), Vector2(4, 4)), Color(1.0, 0.91, 0.69, sin(way * PI) * 0.7))
+
+
+func _fill_info(player_class: PlayerClassData) -> void:
+	for child in _info.get_children():
+		_info.remove_child(child)
+		child.queue_free()
+	var title := UiKit.title(player_class.display_name)
+	title.name = "Name"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.position = Vector2(26, 8)
+	title.size = Vector2(300, 46)
+	_info.add_child(title)
+	var words := UiKit.label(player_class.description, 15, UiKit.MUTED)
+	words.name = "Description"
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.position = Vector2(26, 54)
+	words.size = Vector2(320, 70)
+	_info.add_child(words)
+
+	var numbers := _stat_row(26, 24)
+	numbers.add_child(UiKit.stat("heart", str(player_class.max_hp), 20, UiKit.INK, "Your HP"))
+	numbers.add_child(UiKit.stat("coin", str(player_class.starting_gold), 20, UiKit.INK, "Starting gold"))
 	if player_class.passive != null:
-		var passive := UiKit.label("%s: %s" % [player_class.passive.display_name, player_class.passive_text()], 16, UiKit.ORANGE)
-		passive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		passive.custom_minimum_size = Vector2(360, 0)
-		box.add_child(passive)
-	var deck := UiKit.label("Deck: " + _deck_summary(SaveManager.get_deck(player_class)), 16, UiKit.MUTED)
-	deck.mouse_filter = Control.MOUSE_FILTER_PASS
-	deck.tooltip_text = _start_text(SaveManager.get_deck(player_class))
-	box.add_child(deck)
+		var tip := "%s: %s" % [player_class.passive.display_name, player_class.passive_text()]
+		for bonus: Array in _bonuses(player_class.passive):
+			numbers.add_child(UiKit.stat(bonus[0], bonus[1], 20, UiKit.BETTER, tip))
+	var deck := SaveManager.get_deck(player_class)
+	var cards := _stat_row(74, 22)
+	cards.name = "Deck"
+	for entry: Array in [["hero", "Heroes", [CardData.Kind.HERO]], ["magic", "Spells", SPELL_KINDS],
+			["block", "Cards for yourself", [CardData.Kind.PLAYER]], ["skill", "Skills and items", SKILL_KINDS]]:
+		var count := deck.filter(func(c: CardData) -> bool: return c.kind in entry[2]).size()
+		if count > 0:
+			cards.add_child(UiKit.stat(entry[0], str(count), 18, UiKit.INK, "%s in your deck\n%s" % [entry[1], _start_text(deck)]))
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(spacer)
-	box.add_child(UiKit.primary_button("Play as %s" % player_class.display_name, _play.bind(player_class), 360))
-	box.add_child(UiKit.button("Edit deck", _edit_deck.bind(player_class), 360))
-	return panel
+	var play := UiKit.primary_button("Play", _play.bind(player_class), 190)
+	play.name = "Play"
+	var edit := UiKit.button("Edit deck", _edit_deck.bind(player_class), 190)
+	edit.name = "EditDeck"
+	var y := 18.0
+	for button: Button in [play, edit]:
+		button.focus_mode = Control.FOCUS_NONE
+		button.position = Vector2(PANEL.size.x - 26 - 190, y)
+		_info.add_child(button)
+		y += button.get_combined_minimum_size().y + 10
+
+
+func _stat_row(y: float, gap: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.position = Vector2(374, y)
+	row.add_theme_constant_override("separation", gap)
+	_info.add_child(row)
+	return row
+
+
+## The passive as icon and number; what has no icon is only in the tooltip.
+static func _bonuses(passive: RelicData) -> Array:
+	var result: Array = []
+	for effect in passive.effects:
+		if effect is ClassStatRelicEffect:
+			if effect.hp_percent != 0:
+				result.append(["heart", "%+d%%" % effect.hp_percent])
+			if effect.attack_percent != 0:
+				result.append(["sword", "%+d%%" % effect.attack_percent])
+		elif effect is EnergyBonusRelicEffect:
+			result.append(["mana", "%+d" % effect.amount])
+	return result
 
 
 ## Which heroes and gear of the deck a run starts with.
@@ -89,18 +203,8 @@ static func _start_text(deck: Array[CardData]) -> String:
 	return "You start with %s from it. Win fights to get the rest." % " and ".join(parts)
 
 
-static func _deck_summary(deck: Array[CardData]) -> String:
-	var counts := {}
-	for card in deck:
-		counts[card.kind] = counts.get(card.kind, 0) + 1
-	var parts: PackedStringArray = []
-	for kind: CardData.Kind in [CardData.Kind.HERO, CardData.Kind.ITEM, CardData.Kind.SPELL, CardData.Kind.PLAYER]:
-		if counts.has(kind):
-			var word := CardData.kind_name(kind).to_lower()
-			if counts[kind] > 1:
-				word += "es" if word == "hero" else "s"
-			parts.append("%d %s" % [counts[kind], word])
-	return ", ".join(parts)
+func _back() -> void:
+	EventBus.go_to("main_menu")
 
 
 func _play(player_class: PlayerClassData) -> void:
