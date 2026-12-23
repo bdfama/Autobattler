@@ -3541,7 +3541,7 @@ func _test_missing_cells_on_screen() -> void:
 		if run.map[id].floor_index == 1:
 			run.current_node = id
 			break
-	run.map[run.current_node].encounter = lib.encounters[&"slimes"]
+	run.map[run.current_node].encounter = lib.encounters[&"goblins"]
 	run.buff_tiles.assign([lib.buff_tiles[&"gust"]])
 	var hero := CardInstance.new(card("mosswarden"))
 	run.deck.append(hero)
@@ -4698,7 +4698,7 @@ func _test_battle_music_resumes(player: Node) -> void:
 ## A song that stops in its last 20 seconds starts over the next time; the menu goes on with its next song.
 func _test_music_restarts_near_the_end(player: Node) -> void:
 	check(player.resume_position(79.0, 100.0) == 79.0 and player.resume_position(80.0, 100.0) == 0.0, "the last 20 seconds")
-	for track: String in ["fight_lightning", "fight_shadow", "fight_1", "elite_2", "boss_1", "final_boss"]:
+	for track: String in ["fight_lightning", "fight_light", "fight_shadow", "fight_1", "elite_2", "boss_1", "final_boss"]:
 		player._play(track)
 		var on: AudioStreamPlayer = player._players[player._active]
 		on.seek(on.stream.get_length() - 15.0)
@@ -4789,6 +4789,7 @@ func _test_music() -> void:
 	for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE]:
 		check(music.track_for("battle", "2", type, false, false, dark) == "fight_shadow", "dark fights have their own track")
 		check(music.track_for("battle", "3", type, false, false, CardData.Element.LIGHTNING) == "fight_lightning", "so do Lightning fights")
+		check(music.track_for("battle", "2", type, false, false, CardData.Element.LIGHT) == "fight_light", "so do Light fights")
 	check(music.track_for("battle", "1", MapNode.Type.BOSS, false, false, dark) == "boss_1", "a dark boss keeps its boss track")
 	check(music.track_for("battle", "1", MapNode.Type.FIGHT, false, false, CardData.Element.WATER) == "fight_1", "other elements follow the world")
 	for track: String in music.ELEMENT_TRACKS.values():
@@ -5696,12 +5697,22 @@ func _test_board_layouts() -> void:
 	var lightning := CardData.Element.LIGHTNING
 	check(BoardLayout.for_fight(1, 2, lightning).id == &"storm" and BoardLayout.for_fight(3, 1, lightning).id == &"storm_3"
 		and BoardLayout.for_fight(5, 1, lightning).id == &"storm_2", "Lightning fights are on the storm island in every world")
+	check(BoardLayout.for_fight(2, 1, CardData.Element.LIGHT).id == &"light_2" and BoardLayout.for_fight(1, 1, CardData.Element.WATER).id == &"water",
+		"Light and Water fights have their own island")
 	check(BoardLayout.for_fight(1, 1, CardData.Element.FIRE).id == &"verdant", "other elements follow the world")
+	var champion: EncounterData = load("res://data/encounters/first_champion.tres")
+	check(champion.battlefield_element() == CardData.Element.LIGHT, "the First Champion fights in the Light Arena")
+	# Loaded here: these scripts need the autoloads, which don't exist yet when this file compiles.
+	var board_view: GDScript = load("res://scripts/ui/board_view.gd")
+	var backdrop: GDScript = load("res://scripts/ui/battle_backdrop.gd")
+	check(is_equal_approx(board_view.glow_alpha(0.0), board_view.GLOW_MIN)
+		and is_equal_approx(board_view.glow_alpha(board_view.GLOW_SECONDS / 2.0), board_view.GLOW_MAX), "the floor lines dim and brighten")
+	check(backdrop.angel_at(0.0) == Vector2.INF and backdrop.angel_at(10.0) != Vector2.INF, "an angel flies past now and then")
 	_test_lightning_encounters()
 	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		var layout := BoardLayout.of(layout_id)
-		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2, "storm": 0}[String(layout.island).get_slice("_", 0)] + {&"storm_2": 1, &"storm_3": 2}.get(layout_id, 0),
+		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2, "storm": 0, "light": 0, "water": 0}[String(layout.island).get_slice("_", 0)] + {&"storm_2": 1, &"storm_3": 2, &"light_2": 1, &"light_3": 2, &"water_2": 1, &"water_3": 2}.get(layout_id, 0),
 			"%s: number of debuff spots" % layout_id)
 		for cell: Vector2i in layout.spots:
 			check(cell.y < BattleSim.PLAYER_FIRST_ROW, "%s: only debuffs, on the enemy half" % layout_id)

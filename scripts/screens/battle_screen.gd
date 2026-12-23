@@ -129,7 +129,7 @@ func _build_ui() -> void:
 	_board.show_spots = true
 	_board.show_zones = true
 	var sky := BattleBackdrop.new()
-	sky.stormy = _board.layout.island == &"storm"
+	sky.island = _board.layout.island
 	add_child(sky)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)

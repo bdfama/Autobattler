@@ -75,7 +75,7 @@ func _add_picture() -> void:
 	var element := String(RouteMinimap.WORLD_ELEMENT[RouteMinimap.world_of(RunState.act)])
 	if node.encounter != null:
 		element = RouteMinimap.element_name_of(node.encounter.main_element())
-	var world: String = {"fire": "ember", "dark": "spire", "lightning": "storm"}.get(element, "verdant")
+	var world: String = {"fire": "ember", "dark": "spire", "lightning": "storm", "light": "light", "water": "water"}.get(element, "verdant")
 	_picture(window, load(RouteMinimap.ART + "sky_%s.png" % world), Vector2(-520, -300), 2.0)
 	var island: Texture2D = load(RouteMinimap.ART + "card_%s.png" % element)
 	_picture(window, island, (middle + Vector2(0, 14) - island.get_size()).snappedf(2.0), 2.0)
