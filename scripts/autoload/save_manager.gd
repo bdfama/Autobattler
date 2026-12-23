@@ -27,6 +27,10 @@ var gems: int = 0
 var unlocked_cards: PackedStringArray = []
 ## Class id -> card ids of the deck built in "Build deck". Missing = the class's starting deck.
 var saved_decks: Dictionary = {}
+## Class id -> card look id picked for that class.
+var card_looks: Dictionary = {}
+## Card looks earned on top of the ones everyone has.
+var unlocked_looks: PackedStringArray = []
 ## Class picked last time, preselected in the menus.
 var last_class: String = ""
 ## Class of the last run that was started, shown in the main menu.
@@ -45,6 +49,9 @@ var sfx_volume: float = 0.7
 var records: Dictionary = {}
 ## Fight speed picked last (1, 2 or 4).
 var battle_speed: float = 1.0
+## Sorting and filters of the hand in a fight ("sort|element|type", -1 = no filter).
+var hand_sort: String = "element|-1|-1"
+var sort_minimized: bool = false
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
@@ -75,6 +82,17 @@ func try_unlock(card: CardData) -> bool:
 	gems_changed.emit(gems)
 	save_game()
 	return true
+
+
+func owns_look(id: StringName) -> bool:
+	var look: CardLook = CardDB.card_looks.get(id)
+	return look != null and (look.unlocked_by_default or unlocked_looks.has(String(id)))
+
+
+## Stored even when not owned; CardLook.current() then keeps the class's own look.
+func set_card_look(class_id: StringName, look_id: StringName) -> void:
+	card_looks[String(class_id)] = String(look_id)
+	save_game()
 
 
 func add_gems(amount: int) -> void:
@@ -117,6 +135,12 @@ func set_last_class(player_class: PlayerClassData) -> void:
 
 func set_battle_speed(speed: float) -> void:
 	battle_speed = speed
+	save_game()
+
+
+func set_hand_sorting(choice: String, minimized: bool) -> void:
+	hand_sort = choice
+	sort_minimized = minimized
 	save_game()
 
 
@@ -209,6 +233,8 @@ func save_game() -> void:
 		"gems": gems,
 		"unlocked_cards": Array(unlocked_cards),
 		"saved_decks": _decks_to_json(),
+		"card_looks": card_looks,
+		"unlocked_looks": Array(unlocked_looks),
 		"last_class": last_class,
 		"last_played": last_played,
 		"player_name": player_name,
@@ -218,6 +244,8 @@ func save_game() -> void:
 		"sfx_volume": sfx_volume,
 		"records": records,
 		"battle_speed": battle_speed,
+		"hand_sort": hand_sort,
+		"sort_minimized": sort_minimized,
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
@@ -241,6 +269,12 @@ func load_game() -> void:
 	if decks is Dictionary:
 		for class_id: String in decks:
 			saved_decks[class_id] = PackedStringArray(decks[class_id])
+	card_looks.clear()
+	var looks: Variant = data.get("card_looks", {})
+	if looks is Dictionary:
+		for class_id: String in looks:
+			card_looks[class_id] = String(looks[class_id])
+	unlocked_looks = PackedStringArray(data.get("unlocked_looks", []))
 	last_class = String(data.get("last_class", ""))
 	last_played = String(data.get("last_played", last_class))
 	player_name = String(data.get("player_name", ""))
@@ -256,6 +290,8 @@ func load_game() -> void:
 	battle_speed = float(data.get("battle_speed", 1.0))
 	if battle_speed not in [1.0, 2.0, 4.0]:
 		battle_speed = 1.0
+	hand_sort = String(data.get("hand_sort", "element|-1|-1"))
+	sort_minimized = bool(data.get("sort_minimized", false))
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))

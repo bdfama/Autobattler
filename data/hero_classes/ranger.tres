@@ -29,6 +29,7 @@ start_mana_growth = 3
 mana_regen_growth = 0.15
 hp_regen_growth = 0.05
 resist_growth = 1
+cast_range = 6.0
 skill_mana = 60
 timing = 1
 scaling = 1

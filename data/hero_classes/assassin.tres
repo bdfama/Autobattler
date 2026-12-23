@@ -6,7 +6,7 @@
 script = ExtResource("1_class")
 id = &"assassin"
 unit_class = 4
-role = "Mobile damage dealer; jumps to the back when positioned in the middle row."
+role = "Mobile damage dealer; jumps to the lowest-HP enemy and hunts from there."
 preferred_zone = 1
 max_hp = 450
 attack = 60
@@ -28,6 +28,7 @@ start_mana_growth = 2
 mana_regen_growth = 0.15
 hp_regen_growth = 0.05
 resist_growth = 1
+cast_range = 2.0
 skill_mana = 60
 timing = 1
 scaling = 1

@@ -29,6 +29,9 @@ static var _gray: ShaderMaterial
 
 var editable: bool = false
 var large: bool = false
+## Side of a seat and the space between two.
+var side: float = SEAT
+var gap: float = GAP
 ## Seat picked up by a click, -1 = none.
 var picked: int = -1
 var _follows_run: bool = true
@@ -57,6 +60,15 @@ func setup(p_editable: bool) -> CharmBar:
 	editable = p_editable
 	RunState.changed.connect(refresh)
 	refresh()
+	return self
+
+
+## The bigger seats of the fight screen.
+func roomy() -> CharmBar:
+	side = 46.0
+	gap = 8.0
+	size = Vector2(RunState.rules.charm_seats * (side + gap) - gap, side)
+	custom_minimum_size = size
 	return self
 
 
@@ -239,8 +251,8 @@ func _build(active: Array) -> void:
 			continue
 		var seat := Button.new()
 		seat.name = "Charm_%d" % i
-		seat.position = Vector2(i * (SEAT + GAP), 0)
-		seat.size = Vector2(SEAT, SEAT)
+		seat.position = Vector2(i * (side + gap), 0)
+		seat.size = Vector2(side, side)
 		seat.focus_mode = Control.FOCUS_NONE
 		var rim := UiKit.TRIM_DARK
 		var fill := Color(UiKit.INSET, 0.92)
@@ -262,7 +274,7 @@ func _build(active: Array) -> void:
 			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.position = Vector2(2, 2)
-			icon.size = Vector2(SEAT - 4, SEAT - 4)
+			icon.size = Vector2(side - 4, side - 4)
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			seat.add_child(icon)
 			_light(seat, _fight != null or (i < active.size() and active[i]))

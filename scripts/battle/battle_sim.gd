@@ -21,6 +21,14 @@ const NO_AIM := Vector2.INF
 const CONE_HALF_ANGLE := 40.0
 const CONE_PAST := 1.5
 const AIM_EPSILON := 0.001
+## Assassins: from the death of their prey to the next jump.
+const JUMP_DELAY_TICKS := 4
+## Player heroes: tolerance on cast_range, half length of their ROW / COLUMN strips, walking
+## pace per cell to get in range and the longest a cast waits for that.
+const CAST_TOLERANCE := 0.15
+const STRIP_HALF := 2.5
+const CAST_WALK_TICKS := 2.5
+const CAST_WALK_MAX_TICKS := 40
 ## `until` of a change that lasts the whole fight.
 const NEVER := 1 << 30
 ## Statuses a cleanse removes, in this order.
@@ -83,6 +91,9 @@ var tile_rules: BuffTileRules = null
 var fusion_rules: FusionRules = null
 var perk_rules: PerkRules = null
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
+## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
+var _casting: Dictionary = {}
+var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
 var tick: int = 0
@@ -646,9 +657,17 @@ func start() -> Array[Dictionary]:
 			if effect != null:
 				_start_relic(relic, effect)
 	for unit in units:
-		if unit.team == Team.PLAYER and _zone_of(unit.cell) == UnitData.Zone.MIDDLE and unit.data.hero_class != null \
-				and (relic_rules.jumps(unit) if relic_rules != null else unit.data.unit_class == UnitData.UnitClass.ASSASSIN):
-			_jump_behind(unit)
+		if unit.team != Team.PLAYER or unit.data.hero_class == null:
+			continue
+		var assassin := unit.data.unit_class == UnitData.UnitClass.ASSASSIN
+		if (assassin or _zone_of(unit.cell) == UnitData.Zone.MIDDLE) \
+				and (relic_rules.jumps(unit) if relic_rules != null else assassin):
+			# Assassins hunt all fight long; others (relics) only jump here.
+			if assassin:
+				unit.flags["jump_at"] = tick
+				unit.flags["prey"] = ""
+			if can_act(unit):
+				_jump(unit)
 	if relic_rules != null:
 		relic_rules.on_start(self)
 	if tile_rules != null:
@@ -657,17 +676,54 @@ func start() -> Array[Dictionary]:
 	return _take_events()
 
 
-## Assassins in the middle row jump behind the enemy that stands furthest back.
-func _jump_behind(unit: BattleUnit) -> void:
-	var foes := living(Team.ENEMY)
-	if foes.is_empty():
-		return
-	var prey := foes[0]
-	for foe in foes:
-		if foe.cell.y < prey.cell.y:
-			prey = foe
-	if place_behind(unit, prey) and relic_rules != null:
-		relic_rules.after_jump(self, unit)
+## The living enemy with the lowest HP; ties: the nearest, then the first.
+func _lowest_hp_foe(unit: BattleUnit) -> BattleUnit:
+	var best: BattleUnit = null
+	for foe in living(Team.ENEMY):
+		if foe.flags.has("wake"):
+			continue
+		if best == null or foe.hp < best.hp \
+				or (foe.hp == best.hp and _distance_sq(unit.cell, foe.cell) < _distance_sq(unit.cell, best.cell)):
+			best = foe
+	return best
+
+
+## Jumps next to the lowest-HP enemy and takes it as prey; false when it could not yet.
+func _jump(unit: BattleUnit) -> bool:
+	var prey := _lowest_hp_foe(unit)
+	if prey == null:
+		return false
+	var first := not unit.flags.has("jumped")
+	unit.target = prey
+	if unit.flags.has("prey"):
+		unit.flags["prey"] = prey.id
+	if first or _distance(unit.cell, prey.cell) > 1:
+		var from := unit.cell
+		if not place_behind(unit, prey):
+			return false
+		_emit("jump", {"unit": unit.id, "from": from, "to": unit.cell, "target": prey.id})
+		unit.flags["jumped"] = true
+		if first and relic_rules != null:
+			relic_rules.after_jump(self, unit)
+	unit.flags.erase("jump_at")
+	return true
+
+
+## Keeps an assassin on its prey and jumps to the next one. True when that used up the tick.
+func _hunt(unit: BattleUnit, rooted: bool) -> bool:
+	var prey := find_unit(unit.flags["prey"])
+	if prey == null or not prey.is_alive():
+		if not unit.flags.has("jump_at"):
+			unit.flags["jump_at"] = tick + JUMP_DELAY_TICKS
+	elif not unit.flags.has("jump_at"):
+		if not prey.flags.has("wake"):
+			unit.target = prey
+		return false
+	if rooted or (tile_rules != null and tile_rules.stands_still(unit)) or living(Team.ENEMY).is_empty():
+		return false
+	if tick < unit.flags["jump_at"]:
+		return true
+	return _jump(unit)
 
 
 ## Puts `unit` on a free cell behind `prey` and makes it the target; false when there is none.
@@ -677,6 +733,9 @@ func place_behind(unit: BattleUnit, prey: BattleUnit) -> bool:
 		if layout.has_cell(cell) and unit_at(cell) == null:
 			place_unit(unit, cell)
 			unit.target = prey
+			# A teleport of a relic, perk or tile hands an assassin a new prey.
+			if unit.flags.has("prey"):
+				unit.flags["prey"] = prey.id
 			return true
 	return false
 
@@ -1024,7 +1083,7 @@ func _ranked(candidates: Array[BattleUnit], kind: Effect.Target) -> BattleUnit:
 
 ## A cone starts at `origin` and points at `center`; with `center` on the origin, to `forward`.
 func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, shape: CardData.AimShape,
-		origin: Vector2 = Vector2.ZERO, forward: Vector2 = Vector2.UP) -> Array[BattleUnit]:
+		origin: Vector2 = Vector2.ZERO, forward: Vector2 = Vector2.UP, half_length: float = INF) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	var direction := center - origin
 	if direction.length() <= AIM_EPSILON:
@@ -1034,8 +1093,12 @@ func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, sha
 		var distance: float
 		match shape:
 			CardData.AimShape.ROW:
+				if absf(cell.x - center.x) > half_length + AIM_EPSILON:
+					continue
 				distance = absf(cell.y - center.y)
 			CardData.AimShape.COLUMN:
+				if absf(cell.y - center.y) > half_length + AIM_EPSILON:
+					continue
 				distance = absf(cell.x - center.x)
 			CardData.AimShape.CONE:
 				var to_cell := cell - origin
@@ -1089,6 +1152,11 @@ func _act(unit: BattleUnit) -> void:
 	if not rooted or tick % 3 != 0:
 		unit.attack_cooldown -= 1
 	unit.move_cooldown -= 1
+	if _casting.has(unit):
+		_walk_to_cast(unit, rooted)
+		return
+	if unit.flags.has("prey") and _hunt(unit, rooted):
+		return
 	if unit.target == null or not unit.target.is_alive() or unit.target.flags.has("wake"):
 		unit.target = _find_target(unit)
 	# A hero that cannot walk does not wait for a target out of reach.
@@ -1352,7 +1420,7 @@ func _end_stun(unit: BattleUnit) -> void:
 func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
-	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 \
+	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or _casting.has(unit) \
 			or unit.get_status(BattleUnit.Status.SILENCE) > 0 or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	if unit.mod_of("mana") != 0.0:
@@ -1375,12 +1443,12 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		unit.max_mana = 0
 		_emit("elite_curse", {"unit": unit.id, "name": unit.display_name})
 		return
-	cast_all(unit)
+	_cast_or_walk(unit, NO_AIM, 0)
 
 
 ## Straight into the bar: never casts in the middle of something else, the next bit of mana does.
 func add_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken"):
+	if unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or _casting.has(unit):
 		return
 	if _held.has(unit):
 		_save_mana(unit, amount)
@@ -1428,7 +1496,7 @@ func skill_cards() -> Array[Dictionary]:
 			result.append(ready[unit])
 		elif unit.max_mana > 0 and not unit.flags.has("taken") and not next_cast(unit).is_empty():
 			var card := next_cast(unit)
-			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false,
+			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false, "walking": _casting.has(unit),
 				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0)})
 			result.append(card)
 	return result
@@ -1565,7 +1633,122 @@ func _cast_held(unit: BattleUnit, saved: int, aim: Vector2 = NO_AIM) -> void:
 			unit.target = null if foes.is_empty() else _closest_to_source(unit, foes)
 		else:
 			unit.target = _find_target(unit)
+	_cast_or_walk(unit, aim, saved)
+
+
+# ---------------------------------------------------------------- cast range
+
+## Casts now, or, when the aim is out of reach, first walks there. `saved`: mana for the next
+## bar, which only starts filling after the cast.
+func _cast_or_walk(unit: BattleUnit, aim: Vector2, saved: int) -> void:
+	if _cast_range(unit) < INF and not skill_aim(unit).is_empty():
+		var wanted := best_skill_aim(unit) if aim == NO_AIM else aim
+		if wanted != NO_AIM:
+			var plan := cast_plan(unit, wanted)
+			if not plan["in_range"] and plan["possible"]:
+				# Counted now, as if it was cast: the delayed cast keeps this Mult.
+				_casting[unit] = {"aim": wanted, "factor": mult.hit_value(), "saved": saved, "until": tick + CAST_WALK_MAX_TICKS,
+					"next": float(tick)}
+				unit.mana = 0
+				_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
+				_emit("cast_walk", {"unit": unit.id, "cell": plan["cell"], "aim": wanted})
+				return
+			if not plan["in_range"]:
+				aim = NO_AIM
 	cast_all(unit, {}, aim)
+
+
+func is_walking_to_cast(unit: BattleUnit) -> bool:
+	return _casting.has(unit)
+
+
+func _walk_to_cast(unit: BattleUnit, rooted: bool) -> void:
+	var entry: Dictionary = _casting[unit]
+	if tick < entry["until"]:
+		if tick < entry["next"]:
+			return
+		var plan := cast_plan(unit, entry["aim"])
+		if not plan["in_range"] and plan["possible"]:
+			if not rooted:
+				var step_to := _path_step(unit, plan["cell"], true)
+				if step_to != unit.cell:
+					entry["next"] = maxf(entry["next"] + CAST_WALK_TICKS, tick + 1.0)
+					place_unit(unit, step_to)
+			return
+	_casting.erase(unit)
+	var aim: Vector2 = entry["aim"]
+	# Out of reach (time is up) or nobody there any more: the best aim from here, or nothing.
+	if not _in_reach(unit.cell, aim, _cast_range(unit)) or skill_aim_targets(unit, aim).is_empty():
+		aim = NO_AIM
+	_mult_override = entry["factor"]
+	cast_all(unit, {}, aim)
+	_mult_override = -1.0
+	if unit.is_alive() and unit.max_mana > 0 and entry["saved"] > 0:
+		add_mana(unit, entry["saved"])
+
+
+## How far a hero skill reaches from the caster's cell; INF for enemies and You.
+func _cast_range(unit: BattleUnit) -> float:
+	if unit.team != Team.PLAYER or unit.is_commander or unit.data.hero_class == null:
+		return INF
+	return unit.data.hero_class.cast_range
+
+
+func _in_reach(from: Vector2i, point: Vector2, reach: float) -> bool:
+	return Vector2(from).distance_to(point) <= reach + CAST_TOLERANCE
+
+
+## Where `unit` casts a skill aimed at `aim`: {"in_range", "cell" (its own when in range),
+## "steps", "possible"}. Else the free cell the fewest steps away that reaches the aim, around
+## other units if it can. No rng.
+func cast_plan(unit: BattleUnit, aim: Vector2) -> Dictionary:
+	var reach := _cast_range(unit)
+	if reach == INF or _in_reach(unit.cell, aim, reach):
+		return {"in_range": true, "cell": unit.cell, "steps": 0, "possible": true}
+	return _plan_walk(unit, aim, reach, _walk_maps(unit))
+
+
+## The floor cells by walking distance, around the units and through them.
+func _walk_maps(unit: BattleUnit) -> Array:
+	if tile_rules != null and tile_rules.stands_still(unit):
+		return []
+	var maps: Array = []
+	for through_units: bool in [false, true]:
+		var seen: Dictionary = {unit.cell: true}
+		var frontier: Array[Vector2i] = [unit.cell]
+		var layers: Array = []
+		while not frontier.is_empty():
+			var next: Array[Vector2i] = []
+			for from in frontier:
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						var cell := from + Vector2i(dx, dy)
+						if seen.has(cell) or not layout.has_cell(cell) or (not through_units and unit_at(cell) != null):
+							continue
+						seen[cell] = true
+						next.append(cell)
+			layers.append(next)
+			frontier = next
+		maps.append(layers)
+	return maps
+
+
+## Among cells equally far: nearest the aim, then the lowest row on screen, then the left one.
+func _plan_walk(unit: BattleUnit, aim: Vector2, reach: float, maps: Array) -> Dictionary:
+	for layers: Array in maps:
+		for i in layers.size():
+			var best := NOWHERE
+			var best_score: Array = []
+			for cell: Vector2i in layers[i]:
+				if not _in_reach(cell, aim, reach) or unit_at(cell) != null:
+					continue
+				var score: Array = [-Vector2(cell).distance_squared_to(aim), cell.y, -cell.x]
+				if best_score.is_empty() or score > best_score:
+					best = cell
+					best_score = score
+			if best != NOWHERE:
+				return {"in_range": false, "cell": best, "steps": i + 1, "possible": true}
+	return {"in_range": false, "cell": unit.cell, "steps": 0, "possible": false}
 
 
 ## Ability, merged-in ability, the next hero skill and gear skills: together one skill.
@@ -1679,28 +1862,34 @@ func _repeat_by_twin(unit: BattleUnit, index: int) -> void:
 # ---------------------------------------------------------------- hero skills
 
 ## The area of the next skill of `unit` when the player can aim it: {"shape", "radius",
-## "origin", "element"}; empty for skills without damage, fusion, gear and other casts.
+## "origin", "element", "range" (cast range), "half_length" (of a ROW / COLUMN strip)}; empty
+## for skills without damage, fusion, gear and other casts.
 func skill_aim(unit: BattleUnit) -> Dictionary:
 	if unit.hero_skills.is_empty():
 		return {}
 	return _skill_area(unit, _hero_entry(unit, unit.next_skill))
 
 
-## Enemies the next skill of `unit` hits when aimed at `aim` (cell units).
+## Enemies the next skill of `unit` hits when aimed at `aim` (cell units), cast from the cell
+## of cast_plan().
 func skill_aim_targets(unit: BattleUnit, aim: Vector2) -> Array[BattleUnit]:
 	var area := skill_aim(unit)
 	if area.is_empty():
 		return [] as Array[BattleUnit]
+	var plan := cast_plan(unit, aim)
+	if not plan["possible"]:
+		return [] as Array[BattleUnit]
+	area["origin"] = Vector2(plan["cell"])
 	return _area_targets(unit, area, aim)
 
 
-## Where to aim the next skill when nobody does; NO_AIM when it is not aimed or there is no
-## enemy. Does not use the rng.
+## Where to aim the next skill when nobody does: in range if that hits anyone, else where the
+## hero has to walk for. NO_AIM when it is not aimed or there is no enemy. Does not use the rng.
 func best_skill_aim(unit: BattleUnit) -> Vector2:
 	var area := skill_aim(unit)
 	if area.is_empty():
 		return NO_AIM
-	return _best_area_aim(unit, _hero_entry(unit, unit.next_skill), area)
+	return _best_area_aim(unit, _hero_entry(unit, unit.next_skill), area, true)
 
 
 func _skill_foes(unit: BattleUnit) -> Array[BattleUnit]:
@@ -1714,36 +1903,67 @@ func _skill_area(unit: BattleUnit, entry: Dictionary) -> Dictionary:
 	var shape := HeroSkill.shape_of(source, entry["index"])
 	var radius := HeroSkill.radius_of(source, entry["index"])
 	var origin := Vector2(unit.cell)
+	var reach := _cast_range(unit)
 	if shape == CardData.AimShape.CONE:
-		var nearest := INF
-		for foe in _skill_foes(unit):
-			nearest = minf(nearest, origin.distance_to(Vector2(foe.cell)))
-		if nearest < INF:
-			radius = maxf(radius, nearest + CONE_PAST)
-	return {"shape": shape, "radius": radius, "origin": origin, "element": int(source.element)}
+		if reach < INF:
+			radius = minf(radius, reach + 1.0)
+		else:
+			var nearest := INF
+			for foe in _skill_foes(unit):
+				nearest = minf(nearest, origin.distance_to(Vector2(foe.cell)))
+			if nearest < INF:
+				radius = maxf(radius, nearest + CONE_PAST)
+	return {"shape": shape, "radius": radius, "origin": origin, "element": int(source.element), "range": reach,
+		"half_length": STRIP_HALF if reach < INF else INF}
 
 
 func _area_targets(unit: BattleUnit, area: Dictionary, aim: Vector2) -> Array[BattleUnit]:
 	return _in_area(_skill_foes(unit), aim, area["radius"], area["shape"], area["origin"],
-		Vector2.UP if unit.team == Team.PLAYER else Vector2.DOWN)
+		Vector2.UP if unit.team == Team.PLAYER else Vector2.DOWN, area["half_length"])
 
 
-## Most enemies, then (Assassins) the lowest-HP one among them, then like best_aim.
-func _best_area_aim(unit: BattleUnit, entry: Dictionary, area: Dictionary) -> Vector2:
+## Most enemies, then (Assassins) the lowest-HP one among them, then like best_aim. Only aims
+## in range; with `may_walk` also the others when none of those hits.
+func _best_area_aim(unit: BattleUnit, entry: Dictionary, area: Dictionary, may_walk: bool = false) -> Vector2:
 	var foes := _skill_foes(unit)
 	if foes.is_empty():
 		return NO_AIM
-	var shape: CardData.AimShape = area["shape"]
-	var origin: Vector2 = area["origin"]
 	var prey: BattleUnit = null
 	if (entry["unit"] as UnitData).hero_class.unit_class == UnitData.UnitClass.ASSASSIN:
 		for foe in foes:
 			if prey == null or foe.hp < prey.hp:
 				prey = foe
+	var reach: float = area["range"]
+	var spots := _aim_spots(foes, area["shape"], area["radius"], area["origin"], reach)
+	var best := _pick_aim(unit, area, foes, prey, spots, [])
+	if best == NO_AIM and may_walk and reach < INF:
+		var maps := _walk_maps(unit)
+		if not maps.is_empty():
+			best = _pick_aim(unit, area, foes, prey, spots, maps)
+	return best
+
+
+## The best of `spots`: those in range when `maps` is empty, else those to walk for.
+func _pick_aim(unit: BattleUnit, area: Dictionary, foes: Array[BattleUnit], prey: BattleUnit, spots: Array[Vector2],
+		maps: Array) -> Vector2:
+	var shape: CardData.AimShape = area["shape"]
+	var reach: float = area["range"]
 	var best := NO_AIM
 	var best_score: Array = []
-	for spot in _aim_spots(foes, shape, area["radius"], origin):
-		var hit := _area_targets(unit, area, spot)
+	for spot in spots:
+		var origin := Vector2(unit.cell)
+		var steps := 0
+		if reach < INF and _in_reach(unit.cell, spot, reach) != maps.is_empty():
+			continue
+		var there := area
+		if not maps.is_empty():
+			var plan := _plan_walk(unit, spot, reach, maps)
+			if not plan["possible"]:
+				continue
+			origin = Vector2(plan["cell"])
+			steps = plan["steps"]
+			there = area.merged({"origin": origin}, true)
+		var hit := _area_targets(unit, there, spot)
 		if hit.is_empty() or (not best_score.is_empty() and hit.size() < best_score[0]):
 			continue
 		var priority := 0
@@ -1755,7 +1975,7 @@ func _best_area_aim(unit: BattleUnit, entry: Dictionary, area: Dictionary) -> Ve
 			else:
 				spread += spot.distance_squared_to(Vector2(foe.cell))
 		# Compared in order, higher wins.
-		var score: Array = [hit.size(), int(hit.has(prey)), priority, -spread, spot.y, -absf(spot.x - BOARD_WIDTH / 2), -spot.x]
+		var score: Array = [hit.size(), int(hit.has(prey)), -steps, priority, -spread, spot.y, -absf(spot.x - BOARD_WIDTH / 2), -spot.x]
 		if best_score.is_empty() or score > best_score:
 			best = spot
 			best_score = score
@@ -1763,30 +1983,43 @@ func _best_area_aim(unit: BattleUnit, entry: Dictionary, area: Dictionary) -> Ve
 
 
 ## Aim points worth trying: cells near the enemies (circle), whole and half rows or columns,
-## or (cone) straight at each enemy and with that enemy on either edge.
-func _aim_spots(foes: Array[BattleUnit], shape: CardData.AimShape, radius: float, origin: Vector2) -> Array[Vector2]:
+## or (cone) straight at each enemy and with that enemy on either edge. With a cast range the
+## strips are tried along their length too, and cones also aim as far as the hero reaches.
+func _aim_spots(foes: Array[BattleUnit], shape: CardData.AimShape, radius: float, origin: Vector2,
+		reach: float = INF) -> Array[Vector2]:
 	var spots: Array[Vector2] = []
 	match shape:
 		CardData.AimShape.ROW:
 			for row in BOARD_HEIGHT * 2 - 1:
-				spots.append(Vector2(BOARD_WIDTH / 2, row * 0.5))
+				if reach == INF:
+					spots.append(Vector2(BOARD_WIDTH / 2, row * 0.5))
+					continue
+				for column in BOARD_WIDTH:
+					spots.append(Vector2(column, row * 0.5))
 		CardData.AimShape.COLUMN:
 			for column in BOARD_WIDTH * 2 - 1:
-				spots.append(Vector2(column * 0.5, 2))
+				if reach == INF:
+					spots.append(Vector2(column * 0.5, 2))
+					continue
+				for row in BOARD_HEIGHT:
+					spots.append(Vector2(column * 0.5, row))
 		CardData.AimShape.CONE:
 			var edge := deg_to_rad(CONE_HALF_ANGLE)
 			for foe in foes:
 				for angle: float in [0.0, edge, -edge]:
-					spots.append(origin + (Vector2(foe.cell) - origin).rotated(angle))
+					var toward := (Vector2(foe.cell) - origin).rotated(angle)
+					spots.append(origin + (toward if reach == INF else toward.limit_length(reach)))
+				if reach < INF:
+					spots.append(Vector2(foe.cell))
 		_:
 			var low := foes[0].cell
 			var high := foes[0].cell
 			for foe in foes:
 				low = low.min(foe.cell)
 				high = high.max(foe.cell)
-			var reach := int(radius)
-			for row in range(maxi(low.y - reach, 0), mini(high.y + reach, BOARD_HEIGHT - 1) + 1):
-				for column in range(maxi(low.x - reach, 0), mini(high.x + reach, BOARD_WIDTH - 1) + 1):
+			var around := int(radius)
+			for row in range(maxi(low.y - around, 0), mini(high.y + around, BOARD_HEIGHT - 1) + 1):
+				for column in range(maxi(low.x - around, 0), mini(high.x + around, BOARD_WIDTH - 1) + 1):
 					spots.append(Vector2(column, row))
 	return spots
 
@@ -1818,12 +2051,13 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 			foes.push_front(closest)
 	var allies: Array[BattleUnit] = []
 	if skill.has("shield") or skill.has("heal") or skill.get("buff", "") == "allies":
-		allies = reach_targets(unit, hero_class.support_reach)
+		allies = reach_targets(unit, hero_class.support_reach, _cast_range(unit))
 	var shown := {"unit": unit.id, "name": source.skill_names[index], "fx": String(CardData.Element.keys()[source.element]).to_lower(),
 		"combo": false, "aoe": false, "allies": foes.is_empty(), "target": foes[0].id if not foes.is_empty() else "",
 		"targets": (foes if not foes.is_empty() else allies).map(func(u: BattleUnit) -> String: return u.id)}
 	if not area.is_empty() and aim != NO_AIM:
-		shown["area"] = {"shape": area["shape"], "radius": area["radius"], "origin": area["origin"], "aim": aim}
+		shown["area"] = {"shape": area["shape"], "radius": area["radius"], "origin": area["origin"], "aim": aim,
+			"half_length": area["half_length"]}
 	_emit("skill", shown)
 	_caster = unit
 	_current_element = source.element
@@ -1860,6 +2094,8 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 			add_buff(target, buff, HeroSkill.buff_amount(buff, unit.level))
 	if skill.has("cleanse") and status != HeroSkill.NO_STATUS:
 		for ally in living(unit.team):
+			if not _in_reach(unit.cell, Vector2(ally.cell), _cast_range(unit)):
+				continue
 			var stacks := ally.get_status(status)
 			if stacks > 0:
 				add_status(ally, status, -stacks)
@@ -1900,8 +2136,9 @@ func _deal_skill_damage(source: BattleUnit, target: BattleUnit, amount: int, mag
 	source.magic_power = magic_power
 
 
-## Units a hero skill reaches (HeroClassData.Reach).
-func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach) -> Array[BattleUnit]:
+## Units a hero skill reaches (HeroClassData.Reach). Allies only within `cast_range` of the
+## caster; You always counts.
+func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach, cast_range: float = INF) -> Array[BattleUnit]:
 	var foes := living(Team.ENEMY if unit.team == Team.PLAYER else Team.PLAYER)
 	var result: Array[BattleUnit] = []
 	match reach:
@@ -1909,12 +2146,19 @@ func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach) -> Array[Battle
 			result.append(unit)
 			return result
 		HeroClassData.Reach.ALL_ALLIES:
-			return living(unit.team)
+			result.assign(living(unit.team).filter(func(u: BattleUnit) -> bool: return _in_reach(unit.cell, Vector2(u.cell), cast_range)))
+			return result
 		HeroClassData.Reach.SELF_AND_ADJACENT:
 			result.assign(living(unit.team).filter(func(u: BattleUnit) -> bool: return _distance(u.cell, unit.cell) <= 1))
 			return result
 		HeroClassData.Reach.WEAKEST_ALLY:
-			return get_targets(unit, Effect.Target.WEAKEST_ALLY)
+			var all := get_targets(unit, Effect.Target.WEAKEST_ALLY)
+			if cast_range == INF or all.all(func(u: BattleUnit) -> bool: return u.is_commander or _in_reach(unit.cell, Vector2(u.cell), cast_range)):
+				return all
+			var near := living(unit.team).filter(func(u: BattleUnit) -> bool: return _in_reach(unit.cell, Vector2(u.cell), cast_range))
+			result.assign(_pick(near, Effect.Target.WEAKEST_ALLY, 1))
+			result.append_array(all.filter(func(u: BattleUnit) -> bool: return u.is_commander))
+			return result
 	if foes.is_empty():
 		return result
 	var front := unit.target if unit.target != null and unit.target.is_alive() else _closest_to_source(unit, foes)
@@ -2055,16 +2299,16 @@ func _move_towards(unit: BattleUnit, goal: Vector2i) -> void:
 
 ## First step of a shortest walk to a cell in range of `goal`: around other units, or,
 ## when they close every way, along the shape of the floor if that step is free.
-func _path_step(unit: BattleUnit, goal: Vector2i) -> Vector2i:
-	var next := _search_step(unit, goal, false)
+func _path_step(unit: BattleUnit, goal: Vector2i, exact: bool = false) -> Vector2i:
+	var next := _search_step(unit, goal, false, exact)
 	if next == unit.cell:
-		next = _search_step(unit, goal, true)
+		next = _search_step(unit, goal, true, exact)
 	return next if next == unit.cell or unit_at(next) == null else unit.cell
 
 
 ## Breadth-first; of the cells equally many steps away the one nearest `goal` wins.
-func _search_step(unit: BattleUnit, goal: Vector2i, through_units: bool) -> Vector2i:
-	var reach := maxi(unit.attack_range, 1)
+func _search_step(unit: BattleUnit, goal: Vector2i, through_units: bool, exact: bool = false) -> Vector2i:
+	var reach := 0 if exact else maxi(unit.attack_range, 1)
 	var first: Dictionary = {unit.cell: unit.cell} ## Cell -> first step towards it.
 	var frontier: Array[Vector2i] = [unit.cell]
 	while not frontier.is_empty():
@@ -2507,6 +2751,11 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	# Last, so relics that pass on a fallen hero's mana still see it.
 	if _held.has(unit) and not unit.is_alive():
 		_drop_card(unit)
+	if not unit.is_alive():
+		_casting.erase(unit) # The cast is lost.
+	for hunter in units:
+		if hunter.flags.get("prey", "") == unit.id and not hunter.flags.has("jump_at"):
+			hunter.flags["jump_at"] = tick + JUMP_DELAY_TICKS
 
 
 # ---------------------------------------------------------------- API for effects
@@ -2778,7 +3027,7 @@ func _after_armor(damage: float, source: BattleUnit, target: BattleUnit, element
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return mult.hit_value()
+	return mult.hit_value() if _mult_override < 0.0 else _mult_override
 
 
 ## What each element of the wheel is strong against.

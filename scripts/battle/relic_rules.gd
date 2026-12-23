@@ -481,7 +481,7 @@ func on_start(sim: BattleSim) -> void:
 				_flash(sim, &"bio_overclock")
 
 
-## Which heroes jump behind the enemies at the start.
+## Which heroes jump at the start (assassins keep jumping, see BattleSim._hunt).
 func jumps(unit: BattleUnit) -> bool:
 	if has(&"flanking") and unit.data.unit_class == UnitData.UnitClass.WARRIOR:
 		unit.flags["flank"] = true

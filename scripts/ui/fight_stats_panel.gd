@@ -162,7 +162,7 @@ func show_rows(stats: Array[Dictionary]) -> void:
 		bar.most = most
 		bar.segments = parts
 		bar.queue_redraw()
-		(row["damage"] as Label).text = str(entry["damage"])
+		(row["damage"] as Label).text = UiKit.number(entry["damage"])
 	_show_legend(segments(types).map(func(part: Dictionary) -> StringName: return part["type"]))
 
 
