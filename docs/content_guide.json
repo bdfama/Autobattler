@@ -58,12 +58,15 @@
   },
   "mult": {
     "what": "All damage of your side to enemies is multiplied by the Mult. Every fight starts at x1. Healing and block are not multiplied.",
-    "order_of_cards": "Each card you play (spells and hero skills) is compared with the one before it.",
+    "order_of_cards": "Each Chain card you play (spells and hero skills) is compared with the one before it.",
+    "combo_type": "Every spell, player card, active skill and hero skill is one of three. Chain: raises the Mult after the same or the opposite element. Bridge: always fits, adds nothing, and the next Chain card may have any element. Detonate: hits with {detonate_factor} times the Mult, then the combo and the Mult won in the fight are gone. For hero skills the slot decides: shields and buffs are Bridges, the heaviest hits of tier 3 and 4 are Detonates.",
+    "bridges": "When a Bridge links two elements that are not opposites, that pair has its own extra effect for your side (section bridges).",
+    "break_skill": "A wrong element breaks the combo, but casts the skill combo of the two elements (section skill_combos) once.",
     "gains": {
       "first card, or the same element": "+{mult_same}",
-      "to or from Dark or Light, or through a charm that links two elements": "+{mult_dusk}",
+      "a new element after a Bridge, or through a charm that links two elements": "+{mult_bridge}",
       "the opposite element (Fire and Water, Earth and Lightning, Light and Dark)": "+{mult_opposite}",
-      "Neutral card": "nothing, and it breaks nothing"
+      "Bridge or Detonate": "nothing, and it breaks nothing"
     },
     "break": "Any other element breaks the combo: all Mult won in this fight is gone, also what counting charms won. Charms with a fixed condition on the board stay.",
     "enemy_hp": "To answer the Mult, enemies have extra HP per world: see mult_hp_per_act in rules."

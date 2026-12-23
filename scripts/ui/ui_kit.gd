@@ -385,6 +385,15 @@ static func relic_card(relic: RelicData, on_pressed: Callable, note: String = ""
 	return b
 
 
+static func combo_type_color(type: CardData.ComboType) -> Color:
+	match type:
+		CardData.ComboType.BRIDGE:
+			return Color("9fd8ff")
+		CardData.ComboType.DETONATE:
+			return Color("ff9a5c")
+	return Color("ffe38a")
+
+
 static func element_color(element: CardData.Element) -> Color:
 	return ELEMENT_COLORS.get(element, Color.GRAY)
 

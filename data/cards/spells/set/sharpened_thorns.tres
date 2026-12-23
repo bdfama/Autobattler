@@ -17,6 +17,7 @@ script = ExtResource("c")
 id = &"sharpened_thorns"
 display_name = "Sharpened Thorns"
 element = 2
+combo_type = 1
 rarity = 0
 cost = 1
 art = ExtResource("a")

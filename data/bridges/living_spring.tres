@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SkillComboData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("heal_effect")
+amount = 6
+per_level = 3
+target = 4
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("apply_status_effect")
+status = 2
+stacks = 2
+per_level = 1
+target = 4
+
+[resource]
+script = ExtResource("c")
+id = &"living_spring"
+display_name = "Living Spring"
+element_a = 1
+element_b = 2
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+fx = 2

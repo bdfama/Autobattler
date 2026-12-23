@@ -24,6 +24,7 @@ script = ExtResource("c")
 id = &"void_reaper"
 display_name = "Void Reaper"
 element = 4
+combo_type = 2
 rarity = 4
 cost = 2
 art = ExtResource("a")

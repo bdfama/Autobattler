@@ -15,6 +15,7 @@ static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Di
 	var unit := card.part.unit if of_part else card.data.unit
 	var info := make(unit.skill_names[index], HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level)),
 		unit.element, unit.hero_class.skill_mana)
+	info["combo_type"] = HeroSkill.combo_type(index)
 	if HeroSkill.TEMPLATES[index].has("damage"):
 		info["shape"] = HeroSkill.shape_of(unit, index)
 	return info
@@ -81,8 +82,13 @@ static func attach(control: Control, info: Dictionary) -> void:
 
 
 static func show_for(control: Control, info: Dictionary) -> void:
-	CardReadout.show_for(control, info["title"], "%d mana" % info["mana"] if info["mana"] > 0 else "Passive",
+	CardReadout.show_for(control, info["title"], _kind_line(info),
 		info["text"], UiKit.SKILL_COLOR, info["element"], "", true, info.get("shape", -1))
+
+
+static func _kind_line(info: Dictionary) -> String:
+	var line: String = "%d mana" % info["mana"] if info["mana"] > 0 else "Passive"
+	return line + " · " + CardData.combo_type_name(info["combo_type"]) if info.has("combo_type") else line
 
 
 ## The name of a skill on a small framed strip with the popup.

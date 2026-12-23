@@ -29,5 +29,5 @@ boss_attack_factor = 0.34
 solo_damage_factor = 0.18
 overtime_seconds = 100
 max_battle_seconds = 300
-mult_hp_per_act = Array[float]([1.8, 4.4, 13.0])
+mult_hp_per_act = Array[float]([1.8, 2.8, 7.0])
 lone_wolf_attack = 1.3

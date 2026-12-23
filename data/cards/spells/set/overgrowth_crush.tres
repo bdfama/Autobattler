@@ -24,6 +24,7 @@ script = ExtResource("c")
 id = &"overgrowth_crush"
 display_name = "Overgrowth Crush"
 element = 2
+combo_type = 2
 rarity = 4
 cost = 2
 art = ExtResource("a")

@@ -67,6 +67,7 @@ func _initialize() -> void:
 	_test_element_wheel()
 	_without_mult_gain(_test_reactions)
 	_test_charms()
+	_test_combo_types()
 	_test_mult_damage()
 	_test_mult_gain()
 	_test_skill_cards()
@@ -1108,11 +1109,12 @@ func _test_team_screen() -> void:
 	var example: Array = view_script.ORDER_EXAMPLE
 	var order := TeamMult.new(lib.rules, func(_kind: String, _data: Dictionary) -> void: pass)
 	for i in example.size():
-		var fits: bool = order.fits(example[i])
+		var chain: bool = example[i][1] == CardData.ComboType.CHAIN
 		var was := order.value()
-		order.count_card(example[i], 1)
+		var fits: bool = order.fits(example[i][0]) or not chain
+		order.count_card(example[i][0], 1, example[i][1])
 		var shown: String = (view.find_child("Gain_%d" % i, true, false) as Label).text
-		check(fits == (i < example.size() - 1) and is_equal_approx(shown.to_float(), snappedf(order.value() - was, 0.01)),
+		check(fits and (not chain or is_equal_approx(shown.to_float(), snappedf(order.value() - was, 0.01))),
 			"card order example, card %d: %s" % [i, shown])
 	var ring: Array = view_script.RING
 	for a: int in ring:
@@ -2060,21 +2062,20 @@ func _test_charms() -> void:
 	var neutral := CardData.Element.NEUTRAL
 	check(is_equal_approx(_mult_of([], [neutral, &"reaction"]), 1.0), "neutral cards and reactions give nothing by themselves")
 	check(is_equal_approx(_mult_of([], [fire, fire, water]), 1.9), "same gains 0.2, opposite 0.5")
-	check(is_equal_approx(_mult_of([], [fire, dark, water, light, dark]), 2.8), "a card through Shadow or Light gains 0.4")
+	check(is_equal_approx(_mult_of([], [fire, dark]), 1.0) and is_equal_approx(_mult_of([], [light, dark, light]), 2.2), "Dark and Light are like the rest")
 	check(is_equal_approx(_mult_of([], [fire, neutral, fire]), 1.4), "neutral cards keep the order")
 	check(is_equal_approx(_mult_of([], [fire, water, earth]), 1.0)
 		and is_equal_approx(_mult_of([], [fire, water, earth, earth]), 1.2), "a wrong element breaks the combo and starts a new one")
-	check(is_equal_approx(_mult_of([], [earth, dark, water, light, earth]), 2.8), "Shadow and Light fit all, all fits after them")
 	var order := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
 	check(order.fits(earth) and not order.fits(neutral), "the first card fits, neutral never does")
 	order.count_card(fire, 0)
-	check(order.fits(water) and order.fits(fire) and order.fits(light) and not order.fits(earth)
-		and order.last_element == fire and order.streak == 1, "same, opposite or Shadow/Light fit")
+	check(order.fits(water) and order.fits(fire) and not order.fits(light) and not order.fits(earth)
+		and order.last_element == fire and order.streak == 1, "same or opposite fit")
 	check(is_equal_approx(_mult_of([_charm(&"same", 0.1)], [fire, fire, neutral, fire]), 1.6 + 0.2), "echo counts the same element")
 	check(is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, water]), 1.7 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, dark]), 1.6 + 0.15)
-		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, dark]), 1.6), "prism counts opposites")
-	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [dark, light, fire]), 2.0 + 0.3), "eclipse counts Shadow and Light")
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [light, dark]), 1.7 + 0.15)
+		and is_equal_approx(_mult_of([_charm(&"opposite", 0.15)], [fire, fire]), 1.4), "prism counts opposites")
+	check(is_equal_approx(_mult_of([_charm(&"dusk", 0.15)], [dark, light, dark]), 2.2 + 0.45), "eclipse counts Dark and Light")
 	check(is_equal_approx(_mult_of([_charm(&"crit", 0.2), _charm(&"bosses", 0.5)], [fire, &"crit", earth], {"bosses": 1}), 1.5),
 		"a break takes what charms won in the fight, not the rest")
 	var keep := CharmData.Op.KEEP
@@ -2086,7 +2087,7 @@ func _test_charms() -> void:
 	link.elements = [fire, earth]
 	check(is_equal_approx(_mult_of([link], [fire, earth, fire]), 2.0)
 		and is_equal_approx(_mult_of([link], [fire, water, earth]), 1.0), "a link charm lets two elements chain")
-	for cards: Array in [[], [fire, water], [fire, &"crit", dark]]:
+	for cards: Array in [[], [fire, water], [fire, &"crit", water]]:
 		var played: Array[CharmData] = [_charm(&"crit", 0.2), _charm(&"soften", 0.5, keep)]
 		for element: int in [fire, earth, dark, neutral]:
 			var guess := _spell_sim()
@@ -2138,6 +2139,75 @@ func _test_charms() -> void:
 	var described := _charm(&"gold", 0.04, add, 50)
 	described.text = "+{amount} per {need} gold"
 	check(described.build_description() == "+0.04 per 50 gold", "charm text")
+
+
+## Chain, Bridge and Detonate: what they do to the Mult and which pair skill they set off.
+func _test_combo_types() -> void:
+	var fire := CardData.Element.FIRE
+	var water := CardData.Element.WATER
+	var earth := CardData.Element.EARTH
+	var bridge := CardData.ComboType.BRIDGE
+	var detonate := CardData.ComboType.DETONATE
+	var ring := CardData.ELEMENTS
+	for a: int in ring:
+		for b: int in ring:
+			var odd := a != b and not TeamMult.opposites(a, b)
+			check(lib.bridges.values().filter(func(p: SkillComboData) -> bool: return p.matches(a, b)).size() == int(odd),
+				"one Bridge effect for every pair that doesn't fit")
+	for card: CardData in lib.active_cards():
+		check(card.element != CardData.Element.NEUTRAL, "%s has an element" % card.id)
+	var mult := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
+	mult.setup([_charm(&"crit", 0.1), _charm(&"bosses", 0.5)] as Array[CharmData], {"heroes": 0, "elements": 0, "neutral": 0, "front": 0,
+		"merged": 0, "gold": 0, "bosses": 1})
+	mult.count_card(earth, 1, bridge)
+	check(not mult.bridged and mult.last_element == CardData.Element.NEUTRAL, "a Bridge without a combo starts nothing")
+	mult.count_card(fire, 1)
+	mult.count_card(water, 1, bridge)
+	check(mult.bridged and mult.last_element == fire and is_equal_approx(mult.value(), 1.7), "a Bridge keeps the Mult and adds nothing")
+	check(mult.fits(earth) and mult.link_of(earth) == {"kind": &"bridge", "from": fire, "to": earth} and mult.link_of(water).is_empty(),
+		"after a Bridge everything fits, opposites need no link")
+	mult.count_card(earth, 1)
+	check(is_equal_approx(mult.value(), 1.7 + lib.rules.mult_bridge) and not mult.bridged and mult.streak == 2, "a new element over a Bridge")
+	check(mult.link_of(fire)["kind"] == &"break" and mult.link_of(fire, detonate).is_empty(), "only a Chain card breaks")
+	mult.count(&"crit")
+	var before := mult.value()
+	mult.count_card(water, 1, detonate)
+	check(is_equal_approx(mult.hit_value(), before * lib.rules.detonate_factor), "a Detonate hits with double the Mult")
+	mult.end_detonate()
+	check(is_equal_approx(mult.value(), 1.5) and is_equal_approx(mult.hit_value(), 1.5) and mult.streak == 0
+		and mult.last_element == CardData.Element.NEUTRAL, "after it only the charms on the board are left")
+
+	# In a fight: the card announces the pair skill, and it is cast.
+	for types: Array in [[CardData.ComboType.CHAIN, &"break"], [bridge, &"bridge"], [detonate, &""]]:
+		var sim := _spell_sim()
+		for unit in sim.units:
+			unit.max_hp = 5000
+			unit.hp = 4000
+		var card := func(element: int, type: int) -> CardInstance:
+			var made := _spell_of([_make(DamageEffect.new(), {"amount": 10, "target": Effect.Target.ALL_ENEMIES})])
+			made.data.element = element
+			made.data.combo_type = type
+			return made
+		sim.play_spell(card.call(fire, CardData.ComboType.CHAIN))
+		if types[0] == bridge:
+			sim.play_spell(card.call(water, bridge))
+		var last: CardInstance = card.call(earth, detonate if types[0] == detonate else CardData.ComboType.CHAIN)
+		var outlook := sim.outlook(last)
+		sim.take_events()
+		var hp := sim.units[2].hp
+		sim.play_spell(last)
+		var cast := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "skill" and e.has("kind"))
+		check(outlook["kind"] == types[1] and cast.size() == int(types[1] != &"") and is_equal_approx(sim.mult.value(), outlook["after"]),
+			"the outlook tells what happens: %s" % types[1])
+		if not cast.is_empty():
+			check(cast[0]["name"] == outlook["skill_name"] and cast[0]["name"] == ("Magma Eruption" if types[1] == &"break" else "Molten Shell")
+				and outlook["skill_text"] != "", "Fire and Earth cast %s" % cast[0]["name"])
+		if types[1] == &"bridge":
+			check(sim.units[0].block > 0, "a Bridge effect helps your heroes")
+		else:
+			check(sim.units[2].hp < hp and outlook["breaks"] == (types[1] == &"break"), "%s hurts" % types[1])
+	check(HeroSkill.combo_type(4) == bridge and HeroSkill.combo_type(11) == detonate and HeroSkill.combo_type(0) == CardData.ComboType.CHAIN,
+		"hero skills have a type by slot")
 
 
 func _test_mult_damage() -> void:
@@ -2338,13 +2408,13 @@ func _test_skill_cards() -> void:
 
 ## Runs a test of exact damage numbers without the Mult of the card order.
 func _without_mult_gain(test: Callable) -> void:
-	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_dusk, lib.rules.mult_opposite]
+	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_bridge, lib.rules.mult_opposite]
 	lib.rules.mult_same = 0.0
-	lib.rules.mult_dusk = 0.0
+	lib.rules.mult_bridge = 0.0
 	lib.rules.mult_opposite = 0.0
 	test.call()
 	lib.rules.mult_same = before[0]
-	lib.rules.mult_dusk = before[1]
+	lib.rules.mult_bridge = before[1]
 	lib.rules.mult_opposite = before[2]
 
 
@@ -3912,7 +3982,7 @@ func _test_skill_popups() -> void:
 	chip.mouse_entered.emit()
 	var readout: Object = load("res://scripts/ui/card_readout.gd").get("_instance")
 	check(readout.get("owner_control") == chip and readout.get("_title").text == infos[0]["title"]
-		and readout.get("_subtitle").text == "%d mana" % infos[0]["mana"], "hovering a skill name explains it")
+		and readout.get("_subtitle").text == "%d mana · Chain" % infos[0]["mana"], "hovering a skill name explains it")
 	chip.mouse_exited.emit()
 	check(readout.get("owner_control") == null, "and leaving closes it")
 	chip.free()
@@ -4007,6 +4077,7 @@ func _test_aimed_spells() -> void:
 	heal.play_spell(potion, null, Vector2(near.cell))
 	check(near.hp > 10 and far.hp == 1, "a heal only reaches its circle")
 	var before := near.hp
+	heal.mult.last_element = CardData.Element.NEUTRAL # Water after Earth would set off a combo that heals.
 	heal.play_spell(CardInstance.new(card("mending_light")), null, Vector2(3, 0))
 	check(near.hp == before and far.hp == 1 and heal.commander.hp == heal.commander.max_hp, "an empty heal circle does nothing")
 
@@ -5022,7 +5093,7 @@ func _test_mult_view() -> void:
 	check(texts.has("Broken -0.25") and is_equal_approx(view.value, 1.05), "a break is shown: %s" % [texts])
 	var parent := Control.new()
 	script.set_chip(parent, -1.2, Vector2.ZERO)
-	check(parent.get_node("MultChip/Gain").text == "-1.2", "a card that breaks the combo says what it costs")
+	check(parent.get_node("MultChip/Column/Gain").text == "-1.2", "a card that breaks the combo says what it costs")
 	parent.free()
 	view.free()
 
@@ -5048,13 +5119,15 @@ func _test_skill_strip() -> void:
 	check(view.is_ready and view.charge == 1.0 and view.find_child("Counter", true, false).text.ends_with("s")
 			and view.info["title"] == sim.next_cast(hero)["name"], "a full bar makes it ready")
 	var chip := view.get_node_or_null("MultChip")
-	check(chip != null and chip.get_node("Gain").text == load("res://scripts/ui/mult_view.gd").gain_text(sim.mult_gain_skill(hero)),
+	check(chip != null and chip.get_node("Column/Gain").text == load("res://scripts/ui/mult_view.gd").gain_text(sim.mult_gain_skill(hero)),
 			"a skill that fits carries its gain")
 	var hand_row: Control = screen.get("_hand_row")
 	check(hand_row.position.x >= strip.get_global_rect().end.x, "the hand stays beside the skill cards")
 	for view_card: Control in screen.get("_hand_views"):
-		var gain: float = sim.mult_gain(view_card.instance) if view_card.instance.data.is_castable() else 0.0
-		check((view_card.get_node_or_null("MultChip") != null) == (gain > 0.0001), "hand chip only with a gain")
+		var data: CardData = view_card.instance.data
+		var gain: float = sim.mult_gain(view_card.instance) if data.is_castable() else 0.0
+		var detonates := data.is_castable() and data.combo_type == CardData.ComboType.DETONATE
+		check((view_card.get_node_or_null("MultChip") != null) == (gain > 0.0001 or detonates), "hand chip only when it does something")
 	var key := InputEventKey.new()
 	key.keycode = KEY_1
 	key.pressed = true

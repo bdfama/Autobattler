@@ -16,6 +16,7 @@ script = ExtResource("c")
 id = &"quantum_haste"
 display_name = "Quantum Haste"
 element = 6
+combo_type = 1
 rarity = 4
 cost = 2
 art = ExtResource("a")

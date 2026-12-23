@@ -16,6 +16,7 @@ script = ExtResource("c")
 id = &"dark_focus"
 display_name = "Dark Focus"
 element = 4
+combo_type = 1
 rarity = 2
 cost = 1
 art = ExtResource("a")

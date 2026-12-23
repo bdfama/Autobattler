@@ -67,3 +67,5 @@
 - 2026-12-23, after that: act 1 of `mult_hp_per_act` 2.8 -> 1.8 (2.8 killed 30% of warrior runs on floors 1-4, now 11%, before the slower fights
   7%) and fury (`fury_seconds` 45, +4% damage per second for both sides). 70 runs per class, seeds 100000 and 110000: median normal fight
   mage 8/18/22 s, warrior 19/25/28 s (p90 12-55); bosses 16-35 and 19-39 s; full clears mage 54%, warrior 44%.
+- 2026-12-23, Chain / Bridge / Detonate: Dark and Light no longer fit everything, so the Mult grows slower (best per fight, median 2.6 / 4 / 8) and
+  `mult_hp_per_act` went 1.8 / 4.4 / 13 -> 1.8 / 2.8 / 7. The bot plays a Bridge when nothing fits and a Detonate from x2.5 (`BattleBot.worth`).

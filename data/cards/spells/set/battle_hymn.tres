@@ -23,6 +23,7 @@ script = ExtResource("c")
 id = &"battle_hymn"
 display_name = "Battle Hymn"
 element = 5
+combo_type = 1
 rarity = 2
 cost = 1
 art = ExtResource("a")

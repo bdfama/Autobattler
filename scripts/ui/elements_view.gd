@@ -12,9 +12,13 @@ const NODE_SIDE := 124.0
 const COMBO_BOX := Rect2(640, 84, 592, 226)
 const STRENGTH_BOX := Rect2(640, 316, 592, 142)
 const ORDER_BOX := Rect2(640, 464, 592, 172)
-## The example of the card order; the last one does not fit.
-const ORDER_EXAMPLE: Array[int] = [CardData.Element.FIRE, CardData.Element.FIRE, CardData.Element.WATER,
-	CardData.Element.DARK, CardData.Element.LIGHT, CardData.Element.FIRE, CardData.Element.EARTH]
+## The example of the card order: [element, type].
+const ORDER_EXAMPLE: Array[Array] = [
+	[CardData.Element.FIRE, CardData.ComboType.CHAIN], [CardData.Element.FIRE, CardData.ComboType.CHAIN],
+	[CardData.Element.WATER, CardData.ComboType.CHAIN], [CardData.Element.LIGHT, CardData.ComboType.BRIDGE],
+	[CardData.Element.EARTH, CardData.ComboType.CHAIN], [CardData.Element.LIGHTNING, CardData.ComboType.CHAIN],
+	[CardData.Element.DARK, CardData.ComboType.DETONATE],
+]
 const FX := "res://art/fx/%s.tres"
 
 ## The two chosen elements, the older one first.
@@ -121,8 +125,8 @@ func _refresh() -> void:
 	var title := UiKit.title(combo.display_name)
 	title.name = "ComboName"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.position = Vector2(42, 66)
-	title.size = Vector2(500, 46)
+	title.position = Vector2(170, 20)
+	title.size = Vector2(380, 46)
 	_combo.add_child(title)
 	var animated := ResourceLoader.exists(FX % combo.id)
 	var width := 330.0 if animated else 510.0
@@ -130,11 +134,19 @@ func _refresh() -> void:
 	var words := shown.build_description(1)
 	var text := RulesText.create(words.replace(". ", ".\n"), CardData.Element.NEUTRAL, width, 19)
 	text.name = "ComboText"
-	text.position = Vector2(42, 114)
+	text.position = Vector2(42, 72)
 	text.size.x = width
 	text.tooltip_text = "Hit a marked enemy with the other element. Numbers for a level 1 hero, before bonuses and resists."
 	text.mouse_filter = Control.MOUSE_FILTER_PASS
 	_combo.add_child(text)
+	for bridge: SkillComboData in BattleSim.bridges:
+		if bridge.matches(pair[0], pair[1]):
+			var extra := RulesText.create("Over a Bridge, %s: %s" % [bridge.display_name, bridge.build_description(1)],
+				CardData.Element.NEUTRAL, COMBO_BOX.size.x - 84, 15)
+			extra.name = "BridgeText"
+			extra.position = Vector2(42, 156)
+			extra.size.x = COMBO_BOX.size.x - 84
+			_combo.add_child(extra)
 	if animated:
 		_add_animation(load(FX % combo.id))
 
@@ -218,9 +230,11 @@ func _strong_part(part: Array) -> HBoxContainer:
 func _order_panel() -> void:
 	var panel := _box("Order", ORDER_BOX, "Card order builds your Mult")
 	var rules := CardDB.rules
-	panel.tooltip_text = ("All your damage is multiplied by the Mult.\nSame element +%s, through Dark or Light +%s, opposite element +%s.\n"
-		+ "A wrong element breaks the combo: the Mult you built in this fight is gone.") \
-		% [_number(rules.mult_same), _number(rules.mult_dusk), _number(rules.mult_opposite)]
+	panel.tooltip_text = ("All your damage is multiplied by the Mult.\nChain: same element +%s, opposite element +%s, a new element after a Bridge +%s.\n"
+		+ "Bridge: always fits and keeps the Mult. Two elements it links have an extra effect of their own.\n"
+		+ "Detonate: hits with x%s of the Mult, then the combo starts over.\n"
+		+ "A wrong element breaks the combo: the Mult you built is gone, but the combo of the two elements goes off once.") \
+		% [_number(rules.mult_same), _number(rules.mult_opposite), _number(rules.mult_bridge), _number(rules.detonate_factor)]
 	var row := HBoxContainer.new()
 	row.name = "Example"
 	row.position = Vector2(20, 46)
@@ -237,23 +251,27 @@ func _order_panel() -> void:
 			arrow.custom_minimum_size.y = 40
 			row.add_child(arrow)
 		var before := mult.value()
-		mult.count_card(ORDER_EXAMPLE[i], 1)
+		var element: int = ORDER_EXAMPLE[i][0]
+		var type: CardData.ComboType = ORDER_EXAMPLE[i][1]
+		mult.count_card(element, 1, type)
 		var gain := mult.value() - before
-		var fits := gain > 0.0
+		var shown := "+" + _number(gain)
+		if type != CardData.ComboType.CHAIN:
+			shown = "Bridge" if type == CardData.ComboType.BRIDGE else "x%s!" % _number(mult.hit_value())
 		var step := VBoxContainer.new()
 		step.custom_minimum_size.x = 48
 		step.add_theme_constant_override("separation", 1)
 		step.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var chip := _chip(ORDER_EXAMPLE[i], 30, UiKit.GOLD if fits else UiKit.WORSE)
+		var chip := _chip(element, 30, UiKit.GOLD)
 		chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		step.add_child(chip)
-		var value := UiKit.heading(("+" if gain >= 0.0 else "") + _number(gain) if not is_zero_approx(gain) else "+0", 17, UiKit.BETTER if fits else UiKit.WORSE)
+		var value := UiKit.heading(shown, 17, UiKit.BETTER if type == CardData.ComboType.CHAIN else UiKit.GOLD)
 		value.name = "Gain_%d" % i
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		step.add_child(value)
 		row.add_child(step)
-	var words := UiKit.label("Fits: the same element, its opposite, Light or Dark. After those two\nanything fits. A wrong element breaks the combo.", 15, UiKit.MUTED)
+	var words := UiKit.label("A Chain needs the same or the opposite element. After a Bridge anything\nfits. A Detonate hits with double the Mult and ends the combo.", 15, UiKit.MUTED)
 	words.position = Vector2(20, 109)
 	words.size = Vector2(ORDER_BOX.size.x - 40, 40)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

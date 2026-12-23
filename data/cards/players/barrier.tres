@@ -17,5 +17,6 @@ id = &"barrier"
 display_name = "Barrier"
 kind = 3
 element = 1
+combo_type = 1
 effects = Array[ExtResource("1_vhjp6")]([SubResource("Resource_u5t0a")])
 art = ExtResource("art")

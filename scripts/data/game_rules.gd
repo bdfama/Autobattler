@@ -130,10 +130,12 @@ extends Resource
 ## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
 ## Gain of a card of the same element as the one before it, and of the first card.
 @export var mult_same: float = 0.2
-## Gain of a card that chains through Dark or Light, or through a charm that links elements.
-@export var mult_dusk: float = 0.4
+## Gain of a Chain card of a new element after a Bridge, or through a charm that links elements.
+@export var mult_bridge: float = 0.4
 ## Gain of a card of the opposite element.
 @export var mult_opposite: float = 0.5
+## A Detonate hits with the Mult times this.
+@export var detonate_factor: float = 2.0
 ## Fight time a skill card waits before the hero casts it alone.
 @export var skill_card_seconds: float = 6.0
 ## Extra enemy HP factor per act, to answer the Mult.

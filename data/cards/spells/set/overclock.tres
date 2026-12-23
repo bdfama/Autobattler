@@ -16,6 +16,7 @@ script = ExtResource("c")
 id = &"overclock"
 display_name = "Overclock"
 element = 6
+combo_type = 1
 rarity = 0
 cost = 1
 art = ExtResource("a")

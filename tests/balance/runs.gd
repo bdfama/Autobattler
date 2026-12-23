@@ -90,7 +90,7 @@ func fight(stat: Dictionary) -> String:
 			if next != null: smart = order >= 1.0 or dice.randf() < order
 			# A good player keeps a card that breaks the combo, unless there is little to lose and the energy would go to waste.
 			if smart and next != null:
-				var gain: float = sim.mult_gain(next)
+				var gain: float = BattleBot.worth(sim, next.data.combo_type, sim.outlook(next))
 				if gain < -0.0001 and (gain < -0.35 or energy < run.rules.max_energy - 1): next = null
 		for c in ([next] if smart and next != null else ([] if smart else hand.duplicate())):
 			if c.data.is_castable() and c.get_cost() <= energy - keep and (sim.tick > 20 or solo) and not sim.finished:

@@ -13,6 +13,10 @@ extends Resource
 
 enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
 enum Element { NEUTRAL, WATER, EARTH, FIRE, DARK, LIGHT, LIGHTNING }
+## How a card acts on the combo (TeamMult). CHAIN: fits after the same or the opposite element and
+## raises the Mult. BRIDGE: always fits, adds nothing, and lets the next Chain card have any
+## element. DETONATE: hits with double the Mult and ends the combo.
+enum ComboType { CHAIN, BRIDGE, DETONATE }
 enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }
 ## Every element, in the order the UI lists them. Opposites: TeamMult.OPPOSITES.
 const ELEMENTS: Array[Element] = [Element.FIRE, Element.WATER, Element.EARTH, Element.LIGHTNING, Element.LIGHT, Element.DARK]
@@ -27,6 +31,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var display_name: String = "New Card"
 @export var kind: Kind = Kind.SPELL
 @export var element: Element = Element.NEUTRAL
+@export var combo_type: ComboType = ComboType.CHAIN
 @export var rarity: Rarity = Rarity.COMMON
 ## Energy to play it.
 @export_range(0, 9) var cost: int = 1
@@ -252,6 +257,24 @@ static func _ordinal(n: int) -> String:
 
 static func element_name(value: Element) -> String:
 	return Element.keys()[value].capitalize()
+
+
+static func combo_type_name(value: ComboType) -> String:
+	return String(ComboType.find_key(value)).capitalize()
+
+
+static func combo_type_text(value: ComboType) -> String:
+	match value:
+		ComboType.BRIDGE:
+			return "Always fits. Keeps the Mult, and the next card may have any element."
+		ComboType.DETONATE:
+			return "Hits with double the Mult, then the combo starts over."
+	return "Raises the Mult after the same or the opposite element. A wrong element breaks the combo."
+
+
+## Whether the card is played in a fight, so whether its combo type matters.
+func has_combo_type() -> bool:
+	return kind in [Kind.SPELL, Kind.PLAYER] or (kind == Kind.SKILL and not is_passive())
 
 
 static func rarity_name(value: Rarity) -> String:

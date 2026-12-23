@@ -5,6 +5,8 @@ extends RefCounted
 ## A skill card that neither raises nor lowers the Mult is played when this much fight time is left.
 const LAST_SECONDS := 1.5
 const EPSILON := 0.0001
+## A Detonate is worth it from this Mult on, unless nothing else is left to raise it with.
+const DETONATE_FROM := 2.5
 
 
 ## Plays the skill cards worth playing now; call it after every step.
@@ -17,7 +19,7 @@ static func play_skills(sim: BattleSim) -> void:
 			return
 
 
-## The affordable card that adds the most to the Mult (ties: first); null when none is.
+## The affordable card that is worth the most (ties: first); null when none is.
 ## `energy` below 0 means the maximum.
 static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = -1) -> CardInstance:
 	var budget := sim.rules.max_energy if energy < 0 else energy
@@ -26,11 +28,22 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 	for card in cards:
 		if not card.data.is_castable() or card.get_cost() > budget:
 			continue
-		var gain := sim.mult_gain(card)
+		var gain := worth(sim, card.data.combo_type, sim.outlook(card))
 		if gain > best_gain + EPSILON:
 			best = card
 			best_gain = gain
 	return best
+
+
+## A Chain card is worth what it adds to the Mult, with a bit for the effect of a Bridge; a
+## Bridge a little, when none is open yet; a Detonate nothing until the Mult is high.
+static func worth(sim: BattleSim, type: int, outlook: Dictionary) -> float:
+	match type:
+		CardData.ComboType.BRIDGE:
+			return 0.05 if sim.mult.last_element != CardData.Element.NEUTRAL and not sim.mult.bridged else 0.0
+		CardData.ComboType.DETONATE:
+			return 1.0 if sim.mult.value() >= DETONATE_FROM else -1.0
+	return outlook["gain"] + (0.1 if outlook["kind"] == &"bridge" else 0.0)
 
 
 ## The playable skill card with the highest gain, if any gains.
@@ -38,7 +51,7 @@ static func _raising(sim: BattleSim) -> BattleUnit:
 	var best: BattleUnit = null
 	var best_gain := EPSILON
 	for card in sim.ready_skills():
-		var gain := sim.mult_gain_skill(card["unit"]) if card["playable"] else 0.0
+		var gain := worth(sim, card["combo_type"], sim.outlook_skill(card["unit"])) if card["playable"] else 0.0
 		if gain > best_gain:
 			best = card["unit"]
 			best_gain = gain
@@ -53,11 +66,12 @@ static func _expiring(sim: BattleSim) -> BattleUnit:
 	var best_score := -1
 	for card in waiting:
 		if not card["playable"] or card["time_left"] * sim.rules.skill_card_seconds > LAST_SECONDS + EPSILON \
-				or sim.mult_gain_skill(card["unit"]) < -EPSILON:
+				or worth(sim, card["combo_type"], sim.outlook_skill(card["unit"])) < -EPSILON:
 			continue
 		var after := TeamMult.new(sim.rules, func(_type: String, _data: Dictionary) -> void: pass)
 		after.last_element = sim.mult.last_element
-		after.count_card(card["element"], 0)
+		after.bridged = sim.mult.bridged
+		after.count_card(card["element"], 0, card["combo_type"])
 		var score := 0
 		for other in waiting:
 			score += int(other["unit"] != card["unit"] and after.fits(other["element"]))

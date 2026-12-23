@@ -16,6 +16,7 @@ script = ExtResource("c")
 id = &"night_veil"
 display_name = "Night Veil"
 element = 4
+combo_type = 1
 rarity = 0
 cost = 1
 art = ExtResource("a")
