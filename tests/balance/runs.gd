@@ -74,6 +74,7 @@ func fight(stat: Dictionary) -> String:
 	var ticks := 0.0
 	var combos := 0
 	var broken := 0
+	var biggest := 0
 	var love: CardInstance = run.bond_card() if talk_chance > 0 else null
 	while not sim.finished:
 		for e in ev:
@@ -108,6 +109,7 @@ func fight(stat: Dictionary) -> String:
 		ev = sim.step()
 		ticks += 1.0; average += sim.mult.rows()[0]["amount"]; peak = maxf(peak, sim.mult.rows()[0]["amount"])
 		for e in ev:
+			if e["type"] == "damage" and str(e["target"]).begins_with("enemy"): biggest = maxi(biggest, e["amount"])
 			if e["type"] == "mult":
 				if e["id"] == TeamMult.BREAK: broken += 1
 				elif e["id"] == &"cards": combos += 1
@@ -125,10 +127,10 @@ func fight(stat: Dictionary) -> String:
 		if u.team == 0 and u.card != null:
 			if u.is_alive(): wounds[u.card] = 1.0 - float(u.hp) / u.max_hp
 			else: fallen.append(u.card)
-	var k := "a%d k%d" % [run.act, enc.kind]
-	if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0}
-	stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played
-	if sim.winner == "player": stat[k].w += 1
+	for k in ["a%d k%d" % [run.act, enc.kind]] + (["first fight"] if run.act == 1 and run.floor_number() == 1 else []):
+		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
+		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)
+		if sim.winner == "player": stat[k].w += 1
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
@@ -272,10 +274,13 @@ func go():
 		if b.size(): print("best mult act %d median %.1f p90 %.1f max %.1f" % [act, b[b.size() / 2], b[int(b.size() * 0.9)], b[-1]])
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
-		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n])
+		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f biggest hit %d" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n, median(stat[k].hit)])
 	if talk_chance > 0:
 		print("love %d of %d runs, in act 1/2/3: %d/%d/%d, talks %d, bond cards %d" % [loved[0] + loved[1] + loved[2], reached.size(), loved[0], loved[1], loved[2], talks, casts])
 	quit()
+func median(list: Array) -> int:
+	list.sort()
+	return list[list.size() / 2]
 ## Talks to the hero with the most hearts, else the strongest one; "love" in the love scene.
 func talk() -> bool:
 	var best: CardInstance = null

@@ -4,8 +4,8 @@ extends Effect
 
 @export var hp_percent: int = 30
 @export var per_level: int = 10
-@export var fallback_heal: int = 10
-@export var fallback_per_level: int = 4
+@export var fallback_heal: int = 100
+@export var fallback_per_level: int = 40
 
 
 func _init() -> void:

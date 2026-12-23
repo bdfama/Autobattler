@@ -14,5 +14,5 @@ rarity = 1
 max_uses = 0
 bonus_attack_speed = 20
 every_n_attacks = 2
-nth_attack_damage = 1
+nth_attack_damage = 10
 art = ExtResource("art")

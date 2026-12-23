@@ -415,13 +415,13 @@ func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 	mult.setup(charms, facts)
 
 
-## Gives You your own skills; call before start(). They start empty and grow with the world.
+## Gives You your own skills; call before start(). They start partly charged and grow with the world.
 func use_player_skills(cards: Array[CardData]) -> void:
 	player_skills.clear()
 	_player_charge.clear()
 	for data in cards:
 		player_skills.append(CardInstance.new(data, clampi(_act_number, 1, rules.max_level)))
-		_player_charge.append(0)
+		_player_charge.append(int(rules.player_skill_start * _charge_ticks(_player_charge.size())))
 
 
 ## Extra enemy HP of an act that answers the Mult.
@@ -990,7 +990,7 @@ func _expect_hits(effect: DamageEffect, level: int, card: CardData, hit: Diction
 
 ## A hit of your card without crits, as deal_damage() would work it out.
 func _expected_damage(target: BattleUnit, amount: int, element: int, options: Dictionary) -> float:
-	var damage := float(_scaled(amount) + commander.get_status(BattleUnit.Status.STRENGTH))
+	var damage := float(_scaled(amount) + commander.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER)
 	if commander.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= 0.75
 	if tile_rules != null:
@@ -2109,7 +2109,7 @@ func _tick_regen(unit: BattleUnit) -> void:
 	if hp_regen > 0.0:
 		unit.regen_pool += unit.max_hp * hp_regen / 100.0
 		# In small portions, so the board does not fill up with +1's.
-		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 3.0) and wants_heal(unit):
+		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 30.0) and wants_heal(unit):
 			var previous_source := _source
 			_source = {}
 			if relic_rules != null and (unit.bonus_of("regen") > 0.0 or unit.bonus_of("regenp") > 0.0):
@@ -2274,20 +2274,20 @@ func _tick_statuses(unit: BattleUnit) -> void:
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
 		_source = unit.status_rows.get(BattleUnit.Status.BURN, {})
-		lose_hp(unit, maxi(int(round(burn * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
+		lose_hp(unit, maxi(int(round(burn * BattleUnit.STACK_POWER * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
 		_source = {}
 		if unit.mod_of("endless_burn") <= 0.0:
 			unit.change_status(BattleUnit.Status.BURN, -1)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
 	if poison > 0 and unit.is_alive():
 		_source = unit.status_rows.get(BattleUnit.Status.POISON, {})
-		lose_hp(unit, maxi(int(round(poison * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
+		lose_hp(unit, maxi(int(round(poison * BattleUnit.STACK_POWER * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
 		_source = {}
 		unit.change_status(BattleUnit.Status.POISON, -1)
 	var regen := unit.get_status(BattleUnit.Status.REGEN)
 	if regen > 0 and unit.is_alive():
 		_source = unit.status_rows.get(BattleUnit.Status.REGEN, {})
-		heal(unit, regen, _status_source(unit, BattleUnit.Status.REGEN))
+		heal(unit, regen * BattleUnit.STACK_POWER, _status_source(unit, BattleUnit.Status.REGEN))
 		_source = {}
 		unit.change_status(BattleUnit.Status.REGEN, -1)
 	for timed in [BattleUnit.Status.WEAK, BattleUnit.Status.SILENCE, BattleUnit.Status.DISARM,
@@ -2751,7 +2751,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	if not target.is_alive() or target.flags.has("wake"):
 		return
 	if target.summoned:
-		fusion_rules.hurt_summon(self, source, target, maxi(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH), 0))
+		fusion_rules.hurt_summon(self, source, target, maxi(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER, 0))
 		return
 	if perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target):
 		_emit("miss", {"source": source.id, "target": target.id})
@@ -2759,7 +2759,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var element: int = _current_element if _current_element >= 0 else int(source.element)
 	if relic_rules != null:
 		element = relic_rules.hit_element(self, source, element, basic_attack)
-	var damage := float(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH))
+	var damage := float(_scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER)
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= 0.75
 	var crit := false
@@ -2853,7 +2853,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
 		var previous_source := _source
 		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
-		lose_hp(source, thorns, "Thorns", thorns_source if thorns_source != null else target)
+		lose_hp(source, thorns * BattleUnit.STACK_POWER, "Thorns", thorns_source if thorns_source != null else target)
 		_source = previous_source
 	var burn := int(target.mod_of("burn_attackers"))
 	if burn > 0 and source != target and not source.is_commander and source.is_alive():

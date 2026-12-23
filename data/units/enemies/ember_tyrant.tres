@@ -16,7 +16,7 @@ target = 2
 
 [sub_resource type="Resource" id="Resource_rkqd4"]
 script = ExtResource("3_kcs8o")
-amount = 8
+amount = 80
 per_level = 0
 target = 2
 
@@ -36,8 +36,8 @@ display_name = "Ember Tyrant"
 element = 3
 art = ExtResource("9_art")
 board_scale = 1.5
-max_hp = 400
-attack = 12
+max_hp = 4000
+attack = 120
 attack_interval = 1.1
 on_hit_effects = Array[ExtResource("1_tqb8u")]([SubResource("Resource_bgmgh")])
 ability_name = "Firestorm"

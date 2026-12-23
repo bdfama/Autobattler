@@ -121,14 +121,19 @@ static func is_dot(status: int) -> bool:
 
 
 ## Poison and Burn add up over casts, so skills that reach many (low share) give far less.
-## Stacks that together deal about `damage`: n stacks deal n + (n-1) + ... + 1.
+## Stacks that together deal about `damage`: n stacks deal n + (n-1) + ... + 1 times BattleUnit.STACK_POWER.
 static func dot_stacks(damage: float) -> int:
-	return maxi(int(round((sqrt(8.0 * damage + 1.0) - 1.0) / 2.0)), 1)
+	return maxi(int(round((sqrt(8.0 * damage / BattleUnit.STACK_POWER + 1.0) - 1.0) / 2.0)), 1)
 
 
 ## Weak, Root, Silence and the like last shorter on skills that reach many.
 static func control_seconds(seconds: int, share: float) -> int:
 	return maxi(int(round(seconds * share)), 1)
+
+
+## Stacks of a status that stays, like Strength.
+static func stacks(power: float, factor: float) -> int:
+	return maxi(int(round(power * factor / BattleUnit.STACK_POWER)), 1)
 
 
 static func amount(power: float, factor: float, share: float) -> int:

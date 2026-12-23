@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "At {below}% HP, heals {heal} HP. Once per fight."
 mods = {}
 rule = &"emergency_heal"
-values = {"below": 20, "heal": 60}
+values = {"below": 20, "heal": 600}

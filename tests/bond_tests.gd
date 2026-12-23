@@ -186,7 +186,7 @@ func _test_shared_flame() -> void:
 func _test_two_arrows() -> void:
 	var sim := _fight(["briarwyn"], [BondData.LOVE])
 	var foes := _foes(sim)
-	foes[2].attack += 5
+	foes[2].attack += 50
 	var events := _cast(sim, "briarwyn")
 	t.check(_of(events, "damage").size() == 2 and _lost(foes[2]) > 0 and _lost(foes[0]) == 0
 		and _of(events, "bond_hit").is_empty(), "two arrows at the strongest, no jump while it stands")
@@ -408,8 +408,8 @@ func _test_last_waltz() -> void:
 func _test_two_minds() -> void:
 	var sim := _fight(["gravemind_unit"], [BondData.LOVE])
 	var foes := _foes(sim)
-	foes[0].attack = 30
-	foes[1].attack = 20
+	foes[0].attack = 300
+	foes[1].attack = 200
 	for foe in foes:
 		foe.stun_ticks = 0
 		foe.attack_range = 20
@@ -420,7 +420,7 @@ func _test_two_minds() -> void:
 	t.check(not _of(events, "attack").any(func(e: Dictionary) -> bool: return e["unit"] in [foes[0].id, foes[1].id]),
 		"they leave you alone")
 	events.append_array(_steps(sim, 0.1))
-	t.check(_lost(foes[0]) == 20 * seconds and _lost(foes[1]) == 30 * seconds and _of(events, "bond_hit").size() == seconds
+	t.check(_lost(foes[0]) == 200 * seconds and _lost(foes[1]) == 300 * seconds and _of(events, "bond_hit").size() == seconds
 		and _ends(events) == 1, "they hit each other each second")
 	t.check(_of(_steps(sim, 3.0), "attack").any(func(e: Dictionary) -> bool: return e["unit"] == foes[0].id), "afterwards not")
 	sim = _fight(["gravemind_unit"], [BondData.LOVE])
