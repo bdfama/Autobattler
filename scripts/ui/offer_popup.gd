@@ -1,6 +1,6 @@
 class_name OfferPopup
 extends Control
-## Full-screen close-up of one thing: its picture on a tilted card with stripes in the element
+## Full-screen close-up of one thing: its picture on a tilted card with a glow in the element
 ## color, beside it the card with everything it does, and Buy and Close below. Esc, right click
 ## or a click beside it closes it. Fill it with `card_info`, `relic_info`, `charm_info`,
 ## `buff_tile_info` or an own dictionary:
@@ -55,8 +55,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 	var picture := PieceIcon.picture_texture(card)
 	if card.kind == CardData.Kind.HERO:
 		var unit := card.unit
-		var portrait := UnitSprite.portrait_of(unit.art)
-		picture = portrait if portrait != null else picture
+		info["portrait"] = unit # Drawn large before its background, if it has one.
 		info["zoom"] = Vector2(256, 256)
 		info["kind"] = "%s · %s" % [UnitData.class_name_of(unit.unit_class), UnitData.zone_name(unit.preferred_zone)]
 		var mult := rules.level_multiplier(shown)
@@ -97,8 +96,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 			info["strip"] = [["slot", "Item", "Takes a slot of a hero"]]
 		if card.flavor_text != "":
 			info["blocks"].append(["", card.flavor_text, true])
-		var wide := picture != null and picture.get_width() > picture.get_height()
-		info["zoom"] = Vector2(306, 264) if wide else Vector2(288, 288)
+		info["zoom"] = Vector2(288, 288)
 	info["picture"] = picture
 	info["card"] = card # For the placeholder when there is no picture.
 	return info
@@ -227,19 +225,16 @@ func _card(rect: Rect2, node_name: String) -> Control:
 
 func _build_picture() -> Control:
 	var card := _card(PICTURE_CARD, "PictureCard")
-	var color := Color(UiKit.element_color(_info["element"]), 0.7)
-	# Three slanted stripes: left and right edge at the top, then at the bottom.
 	var inner := Rect2(Vector2(16, 16), PICTURE_CARD.size - Vector2(32, 32))
-	for stripe: Array in [[0.0, 0.16, 0.0, 0.3], [0.44, 0.58, 0.42, 0.54], [0.78, 1.0, 0.74, 1.0]]:
-		var polygon := Polygon2D.new()
-		polygon.color = color
-		polygon.polygon = PackedVector2Array([
-			inner.position + Vector2(inner.size.x * stripe[0], 0), inner.position + Vector2(inner.size.x * stripe[1], 0),
-			inner.position + Vector2(inner.size.x * stripe[3], inner.size.y),
-			inner.position + Vector2(inner.size.x * stripe[2], inner.size.y)])
-		card.add_child(polygon)
+	var back := TeamScreen.picture(CardFace.back_of(_info["element"]), inner, true)
+	back.name = "Back"
+	card.add_child(back)
 	var texture: Texture2D = _info["picture"]
-	if texture != null:
+	var portrait := PortraitView.create(_info.get("portrait"), inner.size, _info["origin"])
+	if portrait != null:
+		portrait.position = inner.position
+		card.add_child(portrait)
+	elif texture != null:
 		var zoom: Vector2 = _info["zoom"]
 		var fit := minf(zoom.x / texture.get_width(), zoom.y / texture.get_height())
 		var drawn := texture.get_size() * fit

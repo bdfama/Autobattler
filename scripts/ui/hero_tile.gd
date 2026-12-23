@@ -15,18 +15,18 @@ func setup_tile(p_piece: CardInstance) -> HeroTile:
 	_frame = TeamScreen.frame("f_dim", size, 20, 2)
 	add_child(_frame)
 	var inner := SIDE - 18.0
-	var portrait: Texture2D = null if piece.is_you else UnitSprite.portrait_of(piece.data.unit.art)
 	_picture = Panel.new()
 	_picture.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_picture.position = Vector2.ONE * 9.0
 	_picture.size = Vector2.ONE * inner
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_picture)
+	var portrait := null if piece.is_you else PortraitView.create(piece.data.unit, _picture.size, piece.origin)
 	var player := TeamScreen.player_picture(Rect2(Vector2.ZERO, _picture.size), true) if piece.is_you else null
 	if player != null:
 		_picture.add_child(player)
 	elif portrait != null:
-		_picture.add_child(TeamScreen.picture(portrait, Rect2(Vector2.ZERO, _picture.size), true))
+		_picture.add_child(portrait)
 	else:
 		var disc := PieceIcon.make_you_picture(80) if piece.is_you \
 			else PieceIcon.make_picture(piece.data, 80, PieceIcon.is_hybrid(piece), piece.level)

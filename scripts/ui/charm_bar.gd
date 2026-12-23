@@ -121,10 +121,9 @@ func advance(tick_share: float) -> void:
 		var left_seconds := 0.0
 		if i == charging:
 			state = &"charging"
-			# A hurried charge needs fewer ticks than the charm says, known from its first tick.
-			var ticks: float = sequence._needed if sequence.progress() > 0.0 else charm.charge_seconds * BattleSim.TICKS_PER_SECOND
-			fill = clampf(sequence.progress() + clampf(tick_share, 0.0, 1.0) / ticks, 0.0, 1.0)
-			left_seconds = (1.0 - fill) * ticks / BattleSim.TICKS_PER_SECOND
+			left_seconds = maxf(sequence.seconds_left() - clampf(tick_share, 0.0, 1.0) / BattleSim.TICKS_PER_SECOND, 0.0)
+			var open := 1.0 - sequence.progress()
+			fill = 1.0 - (open * left_seconds / sequence.seconds_left() if sequence.seconds_left() > 0.0 else 0.0)
 		elif i == next and charging >= 0:
 			state = &"next"
 		var passes := state == &"charging" and not _fight.would_work(i)

@@ -117,12 +117,13 @@ func _add_portrait(hero: CardInstance) -> void:
 	_detail.add_child(box)
 	box.add_child(TeamScreen.frame("F_hot", PORTRAIT.size, 30, 2))
 	var inside := Rect2(22, 22, 306, 336)
-	var portrait: Texture2D = null if hero.is_you else UnitSprite.portrait_of(hero.data.unit.art)
+	var portrait := null if hero.is_you else PortraitView.create(hero.data.unit, inside.size, hero.origin)
 	var player := TeamScreen.player_picture(inside, false) if hero.is_you else null
 	if player != null:
 		box.add_child(player)
 	elif portrait != null:
-		box.add_child(TeamScreen.picture(portrait, inside, true))
+		portrait.position = inside.position
+		box.add_child(portrait)
 	else:
 		var disc := PieceIcon.make_you_picture(200) if hero.is_you \
 			else PieceIcon.make_picture(hero.data, 200, PieceIcon.is_hybrid(hero), hero.level)
