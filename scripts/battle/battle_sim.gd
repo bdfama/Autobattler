@@ -1062,7 +1062,7 @@ func _act(unit: BattleUnit) -> void:
 	var siege := fusion_rules != null and fusion_rules.sieging(unit)
 	var foe := unit.target
 	if foe == null:
-		# No heroes left: enemies walk up to the player and hit.
+		# No heroes left: enemies walk up to the player and hit. They wait while one is only hidden.
 		if unit.team == Team.ENEMY and (fusion_rules == null or not fusion_rules.any_hidden(self)):
 			_advance_on_player(unit, rooted)
 		return

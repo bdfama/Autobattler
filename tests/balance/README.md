@@ -46,7 +46,7 @@
   A person plays the order worse than the bot, so its share may lie above the old 40% target. `SET=hp=1.4/2.8/8` tries other HP factors,
   `MAXACT=6` plays on into Eternal.
 - 2026-12-22, shop and merge skills together (200 runs, seeds from 0 and 5000): warrior 41%, mage 67%. Mage is far above the target.
-- 2026-12-23, enemies walk up to the Player instead of hitting from afar: alone that gave 38% (mage) and 45% (warrior), so
-  `solo_damage_factor` went from 0.3 to 0.5. After it, 200 runs: alone mage 16%, warrior 19%; runs with heroes don't change.
+- 2026-12-23, enemies walk up to the Player instead of hitting from afar: `solo_damage_factor` 0.3 -> 0.4 makes up for the free
+  seconds. With the new shop and merge skills, 200 runs, before -> after: alone mage 11 -> 14%, warrior 20 -> 16%.
 - 2026-12-23, Mult together with the walking enemies: alone with 0.5 only warrior 3%, mage 21% (60 runs), so `solo_damage_factor` is back
   to 0.3: warrior 14%, mage 25% (48 runs, `SOLO=1`).
