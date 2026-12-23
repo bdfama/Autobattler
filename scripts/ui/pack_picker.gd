@@ -1,7 +1,7 @@
 class_name PackPicker
 extends Control
-## Full-screen overlay: an opened surprise pack. Its cards pop up one after another; click
-## one to take it, or skip. Emits `finished` with what was gained ("" when skipped), then
+## Full-screen overlay: an opened surprise pack. Its cards pop up one after another; a
+## click shows one up close with "Take", or skip. Emits `finished` with what was gained ("" when skipped), then
 ## frees itself.
 
 signal finished(message: String)
@@ -46,48 +46,22 @@ func _ready() -> void:
 	var skip := UiKit.button("Skip", _finish.bind(""), 140)
 	skip.name = "Skip"
 	skip.tooltip_text = "Take nothing"
-	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(skip)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 20)
+	foot.add_child(TeamScreen.deck_button(self))
+	foot.add_child(skip)
+	column.add_child(foot)
 
 
 func _card_slot(index: int) -> Control:
 	var card := _cards[index]
 	var level := RunState.level_after_acquire(card)
-	var shown := mini(level, RunState.rules.max_level)
-	var graded := UiKit.has_rarity(card)
-	var rim := UiKit.rarity_color(card.rarity) if graded else UiKit.TRIM
-	var slot := PanelContainer.new()
-	slot.name = "PackCard_%d" % index
-	var style := UiKit.panel_style(UiKit.PANEL, rim, 3)
-	style.set_content_margin_all(16)
-	slot.add_theme_stylebox_override("panel", style)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	slot.add_child(column)
-	var view: CardView
 	var origin := RunState.offered_origin(card)
-	if origin != CardInstance.Origin.NONE:
-		var offered := CardInstance.new(card, shown)
-		offered.origin = origin
-		view = CardView.new().setup_instance(offered, true) # Draws the origin badge.
-	else:
-		view = CardView.new().setup(card, shown, true)
-	view.name = "Card"
-	view.pressed.connect(_take.bind(index))
-	column.add_child(view)
-	var foot := HBoxContainer.new()
-	foot.name = "Foot"
-	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	foot.custom_minimum_size.y = 24
-	foot.add_theme_constant_override("separation", 16)
-	column.add_child(foot)
-	if graded:
-		foot.add_child(UiKit.rarity_tag(card.rarity, 16, 16))
-	if level > 1:
-		var up := UiKit.heading("→ Lv %d" % shown, 17, UiKit.BETTER)
-		up.name = "LevelUp"
-		foot.add_child(up)
-	return slot
+	var tile := OfferTile.for_card(card, level, origin)
+	tile.pressed.connect(func() -> void:
+		OfferPopup.open_reward(self, OfferPopup.card_info(card, level, origin), _take.bind(index)))
+	return OfferTile.slot(tile, "PackCard_%d" % index, card.display_name)
 
 
 ## The card appears with a small bounce. Only looks: it can be clicked right away.

@@ -2,13 +2,12 @@ extends Control
 ## After a won fight (the gold is paid on the victory screen): a reward of your choice, mostly from your own deck.
 ## Elites let you take two and also offer a relic, like relic nodes.
 
-const TILE_CARD_WIDTH := 290
+const BUFF_TILE_WIDTH := 220.0
 const FRAME: Texture2D = preload("res://art/ui/reward_frame.png")
 const RIBBON: Texture2D = preload("res://art/ui/reward_ribbon.png")
 ## Corner and edge sizes of FRAME; the rest repeats.
 const FRAME_SIDE := 54
 const FRAME_TOP := 54
-const SLOT_WIDTH := 164.0
 const RIBBON_RISE := 34.0 ## How far the ribbon sticks out above the frame.
 
 var _card_done: bool = false
@@ -60,6 +59,7 @@ func _build() -> void:
 		column.add_child(msg)
 	if not RunState.tile_offer.is_empty(): # A step of its own, before the relic and the cards.
 		_add_tile_choice(column)
+		outer.add_child(TeamScreen.deck_button(self))
 		return
 	if not _relic_done:
 		var relics := _section(column)
@@ -102,44 +102,16 @@ func _build() -> void:
 		done_text = "Onward to %s" % next_name
 	var done := UiKit.button(done_text, _finish) if done_text == "Skip" else UiKit.primary_button(done_text, _finish)
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if done_text == "Skip":
+		foot.add_child(TeamScreen.deck_button(self))
 	foot.add_child(done)
 	outer.add_child(foot)
 
 
-## A reward as in the shop: the framed icon, its name and a word under it. A click shows it
-## up close with everything it does, and "Take".
+## A reward as in the shop: a click shows it up close with everything it does, and "Take".
 func _offer(tile: OfferTile, node_name: String, title: String, note: String, info: Dictionary, take: Callable) -> Control:
-	var slot := Control.new() # The tile lifts itself, so no container may place it.
-	slot.name = node_name
-	slot.custom_minimum_size = Vector2(SLOT_WIDTH, OfferTile.SIDE + (58 if note != "" else 28))
-	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var center := Control.new()
-	center.position.x = (SLOT_WIDTH - OfferTile.SIDE) / 2.0
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.add_child(center)
-	tile.name = "Tile"
-	info["take"] = true
-	tile.pressed.connect(func() -> void:
-		var popup := OfferPopup.new().setup(info)
-		popup.bought.connect(take)
-		add_child(popup))
-	center.add_child(tile)
-	var label := UiKit.heading(title, 16, UiKit.INK)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.fit_label(label, SLOT_WIDTH, 11)
-	label.position = Vector2(0, OfferTile.SIDE + 4)
-	label.size = Vector2(SLOT_WIDTH, 22)
-	slot.add_child(label)
-	if note != "":
-		var plate := OfferTile.plate(OfferTile.PLATE_FILL, UiKit.TRIM, 10)
-		plate.name = "Note"
-		plate.add_child(UiKit.label(note, 15, UiKit.SAND))
-		# Only in the tree the theme's font gives the real size.
-		plate.ready.connect(func() -> void:
-			plate.size = plate.get_combined_minimum_size()
-			plate.position = Vector2(roundf((SLOT_WIDTH - plate.size.x) / 2.0), OfferTile.SIDE + 30))
-		slot.add_child(plate)
-	return slot
+	tile.pressed.connect(func() -> void: OfferPopup.open_reward(self, info, take))
+	return OfferTile.slot(tile, node_name, title, note)
 
 
 ## The heroes who grew closer in this fight: a portrait and half a heart, left of the window.
@@ -231,72 +203,14 @@ func _add_tile_choice(column: Control) -> void:
 	row.add_theme_constant_override("separation", 16)
 	step.add_child(row)
 	for tile in RunState.tile_offer:
-		row.add_child(_tile_card(tile))
+		var icon := OfferTile.for_icon(tile.icon, tile.display_name, tile.rarity())
+		icon.pressed.connect(func() -> void:
+			OfferPopup.open_reward(self, OfferPopup.buff_tile_info(tile), _pick_tile.bind(tile)))
+		row.add_child(OfferTile.slot(icon, "BuffTile_%s" % tile.id, tile.display_name, UnitData.zone_name(tile.zone),
+			tile.describe(), BUFF_TILE_WIDTH))
 	var note := UiKit.label("The hero that starts there gets it, every fight.", 15, UiKit.MUTED)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	step.add_child(note)
-
-
-## Icon in a frame of its rarity with the gem, name, zone and what it does; all one button.
-func _tile_card(tile: BuffTileData) -> Button:
-	var color := UiKit.rarity_color(tile.rarity())
-	var button := UiKit.button("", _pick_tile.bind(tile), TILE_CARD_WIDTH)
-	button.name = "Tile_%s" % tile.id
-	button.add_theme_stylebox_override("normal", UiKit.panel_style(UiKit.BLUE_DARK, color, 3))
-	button.add_theme_stylebox_override("hover", UiKit.panel_style(UiKit.BLUE, color, 4))
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
-	box.add_theme_constant_override("separation", 8)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(box)
-
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UiKit.panel_style(color.darkened(0.6), color, 4))
-	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(frame)
-	var icon := TextureRect.new()
-	icon.name = "TileIcon"
-	icon.texture = tile.icon
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.custom_minimum_size = Vector2(192, 192) # The 96 px picture at 2x.
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(icon)
-	var corner := Control.new() # Keeps the gem at its own size in the frame's corner.
-	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(corner)
-	var gem := UiKit.rarity_gem(tile.rarity(), 22)
-	gem.position = Vector2(-4, -4)
-	corner.add_child(gem)
-
-	var title := UiKit.heading(tile.display_name, 20, color)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiKit.fit_label(title, TILE_CARD_WIDTH - 28, 15)
-	box.add_child(title)
-
-	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.GOLD.darkened(0.7), UiKit.GOLD, 2))
-	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(chip)
-	var zone := UiKit.heading(UnitData.zone_name(tile.zone), 18, UiKit.INK)
-	zone.name = "TileZone"
-	zone.custom_minimum_size.x = 90
-	zone.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_child(zone)
-
-	var text := RulesText.create(tile.describe(), CardData.Element.NEUTRAL, TILE_CARD_WIDTH - 36, 16, UiKit.INK, true)
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(text)
-	button.tooltip_text = tile.describe()
-	# Buttons don't grow with their children, so follow the content's height.
-	var fit := func() -> void: button.custom_minimum_size.y = box.get_combined_minimum_size().y + 28
-	box.minimum_size_changed.connect(fit)
-	fit.call()
-	return button
 
 
 func _pick_tile(tile: BuffTileData) -> void:

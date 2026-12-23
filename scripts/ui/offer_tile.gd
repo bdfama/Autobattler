@@ -9,6 +9,7 @@ const DIR := "res://art/ui/shop/"
 const FRAME_SCALE := 2
 const FRAME_MARGIN := 20
 const PLATE_FILL := Color("13191b")
+const SLOT_WIDTH := 164.0
 
 var _picture: TextureRect
 var _frame: NinePatchRect
@@ -90,12 +91,60 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 
 
 static func for_relic(relic: RelicData) -> OfferTile:
-	var graded := UiKit.has_rarity(relic)
-	var tile := OfferTile.new().setup(relic.art, false, relic.rarity if graded else -1)
-	tile.tooltip_text = relic.display_name
-	if graded:
-		tile._add_gem(relic.rarity)
+	return for_icon(relic.art, relic.display_name, relic.rarity if UiKit.has_rarity(relic) else -1)
+
+
+## Any pixel icon (relic, charm, buff tile); `rarity` < 0 = none.
+static func for_icon(icon: Texture2D, title: String, rarity: int) -> OfferTile:
+	var tile := OfferTile.new().setup(icon, false, rarity)
+	tile.tooltip_text = title
+	if rarity >= 0:
+		tile._add_gem(rarity)
 	return tile
+
+
+## The tile (node "Tile") with its name, a word on a plate and rules text under it; `note`
+## and `text` may be empty.
+static func slot(tile: OfferTile, node_name: String, title: String, note: String = "", text: String = "",
+		width: float = SLOT_WIDTH) -> Control:
+	var place := Control.new() # The tile lifts itself, so no container may place it.
+	place.name = node_name
+	place.custom_minimum_size = Vector2(width, SIDE + (58 if note != "" else 28))
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center := Control.new()
+	center.position.x = (width - SIDE) / 2.0
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place.add_child(center)
+	tile.name = "Tile"
+	center.add_child(tile)
+	var label := UiKit.heading(title, 16, UiKit.INK)
+	label.name = "Title"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.fit_label(label, width, 11)
+	label.position = Vector2(0, SIDE + 4)
+	label.size = Vector2(width, 22)
+	place.add_child(label)
+	if note != "":
+		var word := plate(PLATE_FILL, UiKit.TRIM, 10)
+		word.name = "Note"
+		word.add_child(UiKit.label(note, 15, UiKit.SAND))
+		# Only in the tree the theme's font gives the real size.
+		word.ready.connect(func() -> void:
+			word.size = word.get_combined_minimum_size()
+			word.position = Vector2(roundf((width - word.size.x) / 2.0), SIDE + 30))
+		place.add_child(word)
+	if text != "":
+		var top := place.custom_minimum_size.y + 4
+		var rules := RulesText.create(text, CardData.Element.NEUTRAL, int(width), 16, UiKit.INK, true)
+		rules.name = "Text"
+		rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rules.position.y = top
+		rules.size.x = width
+		place.add_child(rules)
+		var fit := func() -> void: place.custom_minimum_size.y = top + rules.get_combined_minimum_size().y
+		rules.minimum_size_changed.connect(fit)
+		fit.call()
+	return place
 
 
 ## A small plate for a price or a word.

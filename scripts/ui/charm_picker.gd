@@ -1,12 +1,14 @@
 class_name CharmPicker
 extends Control
-## Full-screen overlay: take 1 of the offered charms ("Take_<i>") or skip. With all seats full
-## it then asks which seat to replace ("Replace_<i>"). Emits `finished` with a message ("" when
+## Full-screen overlay: take 1 of the offered charms ("Choice_<i>": a click shows it up close,
+## with "Take") or skip. With all seats full it then asks which seat to replace ("Replace_<i>").
+## "View deck" opens the team screen on top. Emits `finished` with a message ("" when
 ## skipped) and frees itself.
 
 signal finished(message: String)
 
-const CHOICE_WIDTH := 270
+const CHOICE_WIDTH := 230.0
+const SEAT_WIDTH := 190.0
 
 var _title: String
 var _charms: Array[CharmData] = []
@@ -73,12 +75,8 @@ func _show_choices() -> void:
 	_heading(_title)
 	var row := _row()
 	for i in _charms.size():
-		var panel := _charm_panel(_charms[i], "CharmChoice_%d" % i, 128)
-		var take := UiKit.primary_button("Take", _pick.bind(i), 140)
-		take.name = "Take_%d" % i
-		take.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		(panel.get_child(0) as VBoxContainer).add_child(take)
-		row.add_child(panel)
+		row.add_child(_charm_slot(_charms[i], "Choice_%d" % i, CHOICE_WIDTH, func() -> void:
+			OfferPopup.open_reward(self, OfferPopup.charm_info(_charms[i]), _pick.bind(i))))
 	if not RunState.charms.is_empty():
 		var yours := _row()
 		yours.add_child(UiKit.heading("Yours", 20))
@@ -87,72 +85,32 @@ func _show_choices() -> void:
 	var skip := UiKit.button("Skip", _finish.bind(""), 140)
 	skip.name = "Skip"
 	skip.tooltip_text = "Take no charm"
-	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_body.add_child(skip)
+	var foot := _row()
+	foot.add_child(TeamScreen.deck_button(self))
+	foot.add_child(skip)
 
 
 func _show_seats(index: int) -> void:
 	_clear()
 	var chosen := _charms[index]
 	_heading("Replace which charm?")
-	_row().add_child(_charm_panel(chosen, "Chosen", 64))
+	_row().add_child(_charm_slot(chosen, "Chosen", CHOICE_WIDTH, Callable()))
+	_row().add_child(UiKit.heading("Yours", 20))
 	var row := _row()
-	row.add_theme_constant_override("separation", 10)
 	for seat in RunState.charms.size():
-		var button := UiKit.button("", _replace.bind(index, seat), 150)
-		button.name = "Replace_%d" % seat
-		button.custom_minimum_size = Vector2(160, 124)
-		button.tooltip_text = CharmBar.tooltip_of(RunState.charms[seat])
-		var column := VBoxContainer.new()
-		column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		column.alignment = BoxContainer.ALIGNMENT_CENTER
-		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.add_child(_art(RunState.charms[seat], 64))
-		var label := UiKit.label(RunState.charms[seat].display_name, 16)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.add_child(label)
-		button.add_child(column)
-		row.add_child(button)
+		row.add_child(_charm_slot(RunState.charms[seat], "Replace_%d" % seat, SEAT_WIDTH, _replace.bind(index, seat)))
 	var back := UiKit.button("Back", _show_choices, 140)
 	back.name = "Back"
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_body.add_child(back)
 
 
-func _art(charm: CharmData, side: int) -> TextureRect:
-	var icon := TextureRect.new()
-	icon.texture = charm.art
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.custom_minimum_size = Vector2(side, side)
-	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return icon
-
-
-func _charm_panel(charm: CharmData, node_name: String, side: int) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.name = node_name
-	var style := UiKit.panel_style(UiKit.PANEL, UiKit.rarity_color(charm.rarity), 3)
-	style.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", style)
-	panel.tooltip_text = CharmBar.tooltip_of(charm)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	panel.add_child(column)
-	column.add_child(_art(charm, side))
-	var title := UiKit.heading(charm.display_name, 22)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
-	var tag := UiKit.rarity_tag(charm.rarity, 16, 16)
-	tag.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_child(tag)
-	var text := RulesText.create(charm.build_description(), CardData.Element.NEUTRAL, CHOICE_WIDTH - 40, 17)
-	text.name = "Text"
-	text.custom_minimum_size = Vector2(CHOICE_WIDTH - 40, 66)
-	column.add_child(text)
-	return panel
+## The shop's tile with the name and what the charm does under it.
+func _charm_slot(charm: CharmData, node_name: String, width: float, on_pressed: Callable) -> Control:
+	var tile := OfferTile.for_icon(charm.art, CharmBar.tooltip_of(charm), charm.rarity)
+	if on_pressed.is_valid():
+		tile.pressed.connect(on_pressed)
+	return OfferTile.slot(tile, node_name, charm.display_name, "", charm.build_description(), width)
 
 
 func _pick(index: int) -> void:
