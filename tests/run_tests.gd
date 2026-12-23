@@ -4017,6 +4017,26 @@ func _test_aimed_spells() -> void:
 	check(sim.units[0].hp == sim.units[0].max_hp and sim.units[1].hp < sim.units[1].max_hp
 		and sim.units[2].hp < sim.units[2].max_hp, "inside is hit, outside is not")
 
+	# What lights up while aiming is what gets hit: Commander's Strike takes both, a single hit one.
+	for data: CardData in [load("res://data/player_skills/commanders_strike.tres"), card("orbital_strike"), card("abyssal_spike")]:
+		var blow := CardInstance.new(data)
+		var pair := _sim([], "imps")
+		pair.start()
+		for i in pair.units.size():
+			_clear_defenses(pair.units[i])
+			pair.units[i].max_hp = 100000
+			pair.units[i].hp = 100000 if i < 3 else 0
+			pair.units[i].cell = cells[i % 3]
+		var between := Vector2(4.5, 2)
+		var lit := pair.aim_targets(blow, between)
+		var both := data.id == &"commanders_strike"
+		check(lit.size() == (2 if both else 1), "%s lights up %d" % [data.id, lit.size()])
+		if both:
+			check(pair.aim_targets(blow, pair.best_aim(blow)).size() == 2, "best_aim takes both")
+		pair.play_spell(blow, null, between)
+		for unit in pair.units.slice(0, 3):
+			check((unit.hp < unit.max_hp) == lit.has(unit), "%s hits exactly what lit up" % data.id)
+
 	# Lines: full width or length, `aim_radius` is half the thickness.
 	for shape: CardData.AimShape in [CardData.AimShape.ROW, CardData.AimShape.COLUMN]:
 		var row := shape == CardData.AimShape.ROW
