@@ -8,7 +8,7 @@ func _initialize():
 	var pair := OS.get_environment("MODE") == "pair"
 	var rng := RandomNumberGenerator.new(); rng.seed = int(OS.get_environment("SEED")) * 7919 + lv
 	var heroes := []; var encs := []
-	for c in lib.cards.values(): if c.kind == 0: heroes.append(c)
+	for c in lib.active_cards(): if c.kind == 0: heroes.append(c)
 	heroes.sort_custom(func(a, b): return String(a.id) < String(b.id))
 	for e in lib.encounters.values(): if e.kind == 0: encs.append(e)
 	var CI = load("res://scripts/data/card_instance.gd"); var BS = load("res://scripts/battle/battle_sim.gd")

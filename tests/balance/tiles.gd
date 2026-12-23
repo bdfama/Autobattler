@@ -6,7 +6,7 @@ func _initialize():
 	lib = load("res://scripts/data/content_library.gd").new(); lib.load_all()
 	var part := int(OS.get_environment("PART")); var parts := maxi(int(OS.get_environment("PARTS")), 1)
 	var heroes := []; var encs := []
-	for c in lib.cards.values(): if c.kind == 0: heroes.append(c)
+	for c in lib.active_cards(): if c.kind == 0: heroes.append(c)
 	heroes.sort_custom(func(a, b): return String(a.id) < String(b.id))
 	for e in lib.encounters.values(): if e.kind != 0: encs.append(e)
 	encs.sort_custom(func(a, b): return String(a.id) < String(b.id))

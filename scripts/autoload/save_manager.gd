@@ -82,7 +82,7 @@ func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck: Array[CardData] = []
 	for id in saved_decks.get(String(player_class.id), PackedStringArray()):
 		var card := CardDB.get_card(StringName(REPLACED_CARDS.get(String(id), id)))
-		if card != null and is_card_unlocked(card):
+		if card != null and not card.shelved and is_card_unlocked(card):
 			deck.append(card)
 	if CardDB.library.validate_deck(deck) != "":
 		deck = starting_deck(player_class)

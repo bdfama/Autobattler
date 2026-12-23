@@ -77,6 +77,7 @@ func _initialize() -> void:
 	_test_relic_growth()
 	_test_relic_offers()
 	_test_spell_offers()
+	_test_shop_services()
 	await _test_relic_screen()
 	await _test_run_header()
 	_test_merge_popup()
@@ -102,8 +103,11 @@ func _initialize() -> void:
 	await _test_spell_screens()
 	await _test_map_screen()
 	await _test_place_screens()
+	await _test_shop_reroll_and_pack()
+	await _test_victory_interest()
 	_test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
+	await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	_test_chain_rules()
 	await _test_chain_across_spell()
 	await _test_victory_count()
@@ -112,6 +116,7 @@ func _initialize() -> void:
 	await _test_player_figure()
 	_test_run_save()
 	_test_card_locks()
+	_test_shelved_heroes()
 	_balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -1129,7 +1134,7 @@ func _test_victory_screen() -> void:
 		var panel: Control = screen.get_node_or_null("VictoryPanel")
 		check(panel != null, "the victory screen opens after a %s fight" % ("won" if won else "lost"))
 		check(run.gold == gold_before and seen.is_empty(), "nothing is paid before OK")
-		var reward: int = run.roll_battle_gold() if won else 0
+		var reward: int = run.roll_battle_gold() + run.interest() if won else 0
 		panel.confirm()
 		panel.confirm()
 		panel.confirm()
@@ -2057,7 +2062,8 @@ func _test_relic_growth() -> void:
 	check(stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 0 and stacks.call(RuleRelicEffect.Growth.CHANGED) == 0, "unknown time and first fight give nothing")
 	var gold_before: int = run.gold
 	win.call(false, 10.0)
-	check(stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 1 and run.gold - gold_before == run.last_gold_reward, "a fast win stacks")
+	check(stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 1 and run.gold - gold_before == run.last_gold_reward + run.last_interest,
+			"a fast win stacks")
 	check(run.last_gold_reward >= map_node.encounter.gold_min + 7, "a fast win pays gold")
 	for i in 3:
 		win.call(false, 10.0)
@@ -2230,6 +2236,77 @@ func _test_spell_offers() -> void:
 	for id in fakes:
 		db_lib.cards.erase(id)
 	run.deck.clear()
+
+
+## Reroll, interest and surprise pack.
+func _test_shop_services() -> void:
+	var run := _fresh_run()
+	var shop_node := MapNode.new()
+	shop_node.type = MapNode.Type.SHOP
+	var fight_node := MapNode.new()
+	fight_node.index = 1
+	fight_node.type = MapNode.Type.FIGHT
+	fight_node.encounter = lib.encounters[&"slimes"]
+	run.map.assign([shop_node, fight_node])
+	run.shop_rerolls = 0
+	run.enter_node(0)
+	var base: int = lib.rules.reroll_price
+	var step: int = lib.rules.reroll_price_step
+	run.gold = base * 2 + step
+	check(run.reroll_price() == base and run.reroll_shop() and run.reroll_price() == base + step, "a reroll raises the price")
+	check(run.reroll_shop() and run.gold == 0 and run.shop_rerolls == 2, "each reroll is paid")
+	run.gold = run.reroll_price() - 1
+	check(not run.reroll_shop() and run.shop_rerolls == 2 and run.gold == run.reroll_price() - 1, "no reroll without the gold")
+	run.enter_node(0)
+	check(run.reroll_price() == base, "the reroll price resets at the next node")
+
+	run.rng.seed = 41
+	var shop: Dictionary = run.shop_offers()
+	var relics: Array[RelicData] = run.random_relics(lib.rules.shop_relics)
+	var repeats := 0
+	var short := 0
+	for i in 100:
+		var shown: Array[CardData] = []
+		shown.assign(shop["heroes"] + shop["gear"] + shop["cards"])
+		shop = run.shop_offers(shown)
+		var next_relics: Array[RelicData] = run.random_relics(lib.rules.shop_relics, relics)
+		repeats += int((shop["heroes"] + shop["gear"] + shop["cards"]).any(func(c: CardData) -> bool: return shown.has(c)))
+		repeats += int(next_relics.any(func(r: RelicData) -> bool: return relics.has(r)))
+		short += int(shop["heroes"].size() != lib.rules.shop_heroes or shop["gear"].size() != lib.rules.shop_gear
+				or shop["cards"].size() != lib.rules.shop_cards or next_relics.size() != lib.rules.shop_relics)
+		relics = next_relics
+	check(repeats == 0 and short == 0, "a reroll shows new offers (%d repeats, %d short)" % [repeats, short])
+	var everything: Array[CardData] = []
+	everything.assign(root.get_node("CardDB").reward_pool())
+	shop = run.shop_offers(everything)
+	check(shop["heroes"].size() == lib.rules.shop_heroes and shop["cards"].size() == lib.rules.shop_cards,
+			"shown cards fill a short section")
+	var all_relics: Array[RelicData] = run.random_relics(lib.relics.size())
+	check(run.random_relics(lib.relics.size(), all_relics.slice(1)).size() == all_relics.size(), "shown relics fill up")
+
+	for pair: Array in [[0, 0], [9, 0], [10, 1], [99, 9], [100, 10], [500, 10]]:
+		run.gold = pair[0]
+		check(run.interest() == pair[1], "interest on %d gold" % pair[0])
+	run.current_node = 1
+	run.gold = 99
+	run.finish_battle("player", 50)
+	check(run.last_interest == 9 and run.gold == 99 + 9 + run.last_gold_reward, "interest on the gold before the reward")
+
+	for kind: StringName in [&"heroes", &"cards"]:
+		run.gold = lib.rules.pack_price
+		var pack: Array[CardData] = run.open_pack(kind)
+		check(run.gold == 0 and pack.size() == lib.rules.pack_options, "the %s pack is paid" % kind)
+		check(pack.all(func(c: CardData) -> bool: return pack.count(c) == 1 and run.can_acquire(c) \
+				and (c.kind == CardData.Kind.HERO if kind == &"heroes" else c.is_castable())), "the %s pack holds its kind" % kind)
+		run.gold = lib.rules.pack_price - 1
+		check(run.open_pack(kind).is_empty() and run.gold == lib.rules.pack_price - 1, "no %s pack without the gold" % kind)
+	var kinds := {}
+	for i in 50:
+		kinds[run.shop_pack()] = true
+	check(kinds.size() == 2 and kinds.has(&"heroes") and kinds.has(&"cards"), "shops sell both packs")
+	run.map.clear()
+	run.current_node = -1
+	run.gold = 0
 
 
 ## The UI scripts use the autoloads, so they are loaded at run time.
@@ -3426,7 +3503,11 @@ func _test_place_screens() -> void:
 	check(shop.find_child("Section_services", true, false).find_children("Cleanse_*", "Button", true, false).size() == run.afflictions.size(), "a cleanse per curse")
 	_check_on_screen(shop, "shop")
 	var edge := func(key: String) -> float: return (shop.find_child("Section_" + key, true, false) as Control).get_global_rect().end.x
-	check(edge.call("relics") == edge.call("gear") and edge.call("services") == edge.call("cards"), "shop rows line up")
+	check(edge.call("services") == edge.call("cards"), "shop rows line up")
+	var sections: Array = ["relics", "pack", "services"].map(
+			func(key: String) -> Rect2: return (shop.find_child("Section_" + key, true, false) as Control).get_global_rect())
+	check(not sections[0].intersects(sections[1]) and not sections[1].intersects(sections[2]),
+			"relics, pack and services do not overlap: %s" % [sections])
 	var gold: int = run.gold
 	var deck: int = run.deck.size()
 	var bought: CardData = offers["cards"][0]
@@ -3453,6 +3534,107 @@ func _test_place_screens() -> void:
 		screen.free()
 	run.afflictions.clear()
 	run.deck.clear()
+
+
+## The reroll button, the surprise pack and the interest chip of the shop.
+func _test_shop_reroll_and_pack() -> void:
+	await process_frame
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 11)
+	run.shop_rerolls = 0
+	for affliction: RelicData in root.get_node("CardDB").all_afflictions().slice(0, 3):
+		run.afflictions.append(affliction)
+	run.gold = 999
+	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
+	root.add_child(shop)
+	await process_frame
+	var before: Dictionary = shop.get("_offers").duplicate()
+	var relics: Array = shop.get("_relics").duplicate()
+	check(_press(shop, "Buy_cards_0") and _press(shop, "BuyRelic_0"), "buy before the reroll")
+	var gold: int = run.gold
+	var price: int = run.reroll_price()
+	check(_press(shop, "Reroll") and run.gold == gold - price \
+			and run.reroll_price() == price + lib.rules.reroll_price_step, "the reroll button pays and raises the price")
+	await process_frame
+	await process_frame
+	var after: Dictionary = shop.get("_offers")
+	var old: Array = before["heroes"] + before["gear"] + before["cards"]
+	check((after["heroes"] + after["gear"] + after["cards"]).all(func(c: CardData) -> bool: return not old.has(c)) \
+			and shop.get("_relics").all(func(r: RelicData) -> bool: return not relics.has(r)), "a reroll draws new offers")
+	check(shop.get("_origins") == after["heroes"].map(func(c: CardData) -> int: return run.offered_origin(c)), "new hero origins")
+	check(shop.find_child("Sold", true, false) == null and shop.find_child("Buy_cards_0", true, false) != null \
+			and shop.find_child("BuyRelic_0", true, false) != null, "sold places are filled again")
+	check((shop.find_child("Interest", true, false).find_child("Value", true, false) as Label).text == "+%d" % run.interest(),
+			"the shop shows the interest")
+	_check_on_screen(shop, "shop with 3 curses")
+
+	var bottom := (shop.find_child("Section_relics", true, false) as Control).get_global_rect()
+	check(bottom.end.y <= 720 and bottom.size.y == 264, "the relic section keeps its height")
+	for relic: RelicData in root.get_node("CardDB").all_relics():
+		var view: Button = load("res://scripts/ui/ui_kit.gd").relic_card(relic, func() -> void: pass, "", 320)
+		root.add_child(view)
+		await process_frame
+		await process_frame
+		check(view.get_combined_minimum_size().y <= 200, "relic %s fits the shop: %d" % [relic.id, view.get_combined_minimum_size().y])
+		view.free()
+
+	for kind: StringName in [&"heroes", &"cards"]:
+		shop.set("_pack", kind)
+		shop.set("_pack_sold", false)
+		run.gold = lib.rules.pack_price - 1
+		shop._build()
+		check((shop.find_child("BuyPack", true, false) as Button).disabled, "no %s pack when short of gold" % kind)
+		run.gold = lib.rules.pack_price * 2
+		shop._build()
+		var deck: int = run.deck.size()
+		var buy := shop.find_child("BuyPack", true, false) as Button
+		buy.pressed.emit()
+		buy.pressed.emit()
+		await process_frame
+		var picker: Control = shop.get_node_or_null("PackPicker")
+		check(picker != null and run.gold == lib.rules.pack_price \
+				and picker.find_children("PackCard_*", "PanelContainer", true, false).size() == lib.rules.pack_options,
+				"one %s pack is opened and paid once" % kind)
+		check(shop.find_child("BuyPack", true, false) == null and shop.find_child("Sold", true, false) != null, "the pack is sold")
+		_check_on_screen(shop, "%s pack" % kind)
+		if kind == &"heroes":
+			var view := picker.find_child("Card", true, false)
+			view.pressed.emit()
+			view.pressed.emit()
+			check(run.deck.size() + run.board.size() >= deck and str(shop.get("_message")) != "", "taking a card from the pack")
+		else:
+			check(_press(picker, "Skip") and run.deck.size() == deck, "skipping a pack gains nothing")
+		await process_frame
+		run.pending_level_ups.clear()
+		check(shop.get_node_or_null("PackPicker") == null, "the pack picker closes")
+
+	run.gold = run.reroll_price() - 1
+	shop._build()
+	check((shop.find_child("Reroll", true, false) as Button).disabled, "no reroll when short of gold")
+	shop.free()
+	run.shop_rerolls = 0
+	run.afflictions.clear()
+	run.deck.clear()
+
+
+func _test_victory_interest() -> void:
+	var script: GDScript = load("res://scripts/ui/victory_panel.gd")
+	var save := root.get_node("SaveManager")
+	var records: Dictionary = save.records.duplicate()
+	var team: Array[Dictionary] = []
+	var none: Array[Dictionary] = []
+	for interest: int in [7, 0]:
+		var panel: Control = script.new().setup(true, 20.0, 12, team, none, [], lib, 0, EncounterData.Kind.NORMAL, interest)
+		root.add_child(panel)
+		await process_frame
+		panel.finish_count()
+		var mark := panel.find_child("Interest", true, false)
+		check((mark != null) == (interest > 0) and (panel.find_child("Ok", true, false) as Button).text.strip_edges() \
+				.begins_with("+%d" % (12 + interest)), "victory total with %d interest" % interest)
+		check(panel.find_child("ResultGold", true, false).find_child("Number", true, false).text == "12", "gold won stays fight gold")
+		panel.free()
+	save.records.clear()
+	save.records.merge(records)
 
 
 func _check_on_screen(screen: Control, what: String) -> void:
@@ -3687,6 +3869,55 @@ func _test_card_locks() -> void:
 	check(not save.is_card_unlocked(locked), "with the flag off the lock holds")
 	save.gems = gems
 	save.ignore_locks = OS.is_debug_build()
+
+
+## Shelved heroes are off everywhere, also with the debug unlock, but still load by id.
+func _test_shelved_heroes() -> void:
+	var db := root.get_node("CardDB")
+	var save := root.get_node("SaveManager")
+	var real: ContentLibrary = db.library
+	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO
+	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved)
+	var active: Array = real.active_cards().filter(is_hero)
+	check(active.size() == 20 and off.size() == 20 and off.all(is_hero), "20 heroes active, 20 shelved")
+	for hero_class: HeroClassData in real.hero_classes.values():
+		check(active.any(func(c: CardData) -> bool: return c.unit.hero_class == hero_class), "an active %s" % hero_class.id)
+	for element in [CardData.Element.WATER, CardData.Element.NATURE, CardData.Element.FIRE, CardData.Element.SHADOW, CardData.Element.LIGHT]:
+		check(active.any(func(c: CardData) -> bool: return c.element == element), "an active hero of element %d" % element)
+	var ignored: bool = save.ignore_locks
+	save.ignore_locks = true
+	var clean := func(cards: Array) -> bool: return not cards.any(func(c: CardData) -> bool: return c.shelved)
+	check(clean.call(db.all_cards()) and clean.call(db.unlocked_cards()) and clean.call(db.reward_pool()), "not listed, even in debug")
+	var frostfern: CardData = db.get_card(&"frostfern")
+	check(frostfern != null and frostfern.shelved and frostfern.unit != null, "a shelved hero loads by id")
+	check(clean.call(db.rules.default_deck), "default deck")
+	var run := _fresh_run()
+	for player_class: PlayerClassData in real.classes.values():
+		check(clean.call(player_class.starting_deck), "%s starting deck" % player_class.id)
+		var saved: Variant = save.saved_decks.get(String(player_class.id))
+		var ids := PackedStringArray()
+		for data: CardData in player_class.starting_deck:
+			ids.append(String(data.id))
+		ids[0] = "frostfern"
+		save.saved_decks[String(player_class.id)] = ids
+		check(clean.call(save.get_deck(player_class)), "a saved deck with a shelved hero is not dealt")
+		save.saved_decks.erase(String(player_class.id))
+		for seed_value in 60:
+			run.start_run(player_class, seed_value)
+			var seen: Array = run.deck.map(func(c: CardInstance) -> CardData: return c.data)
+			seen.append_array(run.reserve)
+			seen.append_array(run.random_cards(8))
+			seen.append_array(run.reward_cards(3))
+			var shop: Dictionary = run.shop_offers()
+			check(shop["heroes"].size() == run.rules.shop_heroes, "the shop still has its heroes")
+			seen.append_array(shop["heroes"])
+			check(clean.call(seen), "%s seed %d offers no shelved hero" % [player_class.id, seed_value])
+		if saved != null:
+			save.saved_decks[String(player_class.id)] = saved
+	run.reserve.assign([frostfern]) # A run saved before the hero was shelved.
+	check(clean.call(run.reward_cards(3)), "not rewarded from an old reserve")
+	save.ignore_locks = ignored
+	run.end_run(false)
 
 
 func _test_chain_rules() -> void:

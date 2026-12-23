@@ -54,6 +54,7 @@ class Cross extends Control:
 
 var _won: bool = false
 var _gold: int = 0
+var _interest: int = 0
 var _button: Button
 var _collecting: bool = false
 var _done: bool = false
@@ -71,12 +72,14 @@ var _compact: bool = false
 
 
 ## `gold` is what the fight pays, 0 for a lost one. `enemy_elements` is used to show what
-## resisted a source, `chain` is the longest one, `kind` sets what counts as overkill.
+## resisted a source, `chain` is the longest one, `kind` sets what counts as overkill,
+## `interest` is paid on top of `gold` and shown apart.
 func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], sources: Array[Dictionary],
 		enemy_elements: Array, library: ContentLibrary, chain: int = 0,
-		kind: EncounterData.Kind = EncounterData.Kind.NORMAL) -> VictoryPanel:
+		kind: EncounterData.Kind = EncounterData.Kind.NORMAL, interest: int = 0) -> VictoryPanel:
 	_won = won
 	_gold = gold
+	_interest = interest if won else 0
 	_seconds = seconds
 	_compact = team.size() > ROOMY_ROWS
 	var damage := 0
@@ -125,7 +128,7 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	var right := _panel(panels, 500)
 	_build_sources(right, sources, enemy_elements, library)
 
-	_button = UiKit.primary_button("  +%d      OK  " % gold if won else "OK", confirm, 0 if won else 260)
+	_button = UiKit.primary_button("  +%d      OK  " % (gold + _interest) if won else "OK", confirm, 0 if won else 260)
 	_button.name = "Ok"
 	_button.custom_minimum_size.y = 60
 	_button.add_theme_font_size_override("font_size", 26)
@@ -214,7 +217,7 @@ func confirm() -> void:
 	if counting():
 		finish_count() # This press does not take the gold yet.
 		return
-	if _collecting or not _won or _gold <= 0:
+	if _collecting or not _won or _gold + _interest <= 0:
 		_finish()
 		return
 	_collecting = true
@@ -426,6 +429,8 @@ func _build_results() -> HBoxContainer:
 		number.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
 		number.add_theme_constant_override("outline_size", 10 if i == 0 else 6)
 		line.add_child(number)
+		if RESULTS[i][1] == "gold" and _interest > 0:
+			line.add_child(_interest_mark())
 		var tag := UiKit.heading("New best!", 15)
 		tag.name = "NewBest"
 		tag.add_theme_color_override("font_color", UiKit.GLOW)
@@ -437,6 +442,20 @@ func _build_results() -> HBoxContainer:
 		_numbers.append(number)
 		_tags.append(tag)
 	return row
+
+
+## The interest beside the won gold: "+n" and a coin.
+func _interest_mark() -> HBoxContainer:
+	var mark := _row(UiKit.interest_rule())
+	mark.name = "Interest"
+	mark.add_theme_constant_override("separation", 3)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var value := UiKit.heading("+%d" % _interest, 20, UiKit.BETTER)
+	value.name = "Value"
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.add_child(value)
+	mark.add_child(UiKit.icon("coin", 16))
+	return mark
 
 
 ## Fire behind the damage number; it lights up when the number has counted.

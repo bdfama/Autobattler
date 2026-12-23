@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"thornmaw"
+display_name = "Devour"
+description = "Eat an enemy below {below}% HP (no bosses): heal {heal} and gain {strength} Strength for the fight. Nobody that low: bite for {bite} damage."
+values = {"below": 20.0, "heal_power": 4.0, "strength_power": 0.5, "bite_power": 8.0}

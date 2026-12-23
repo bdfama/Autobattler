@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rootquake"
+display_name = "Faultline"
+description = "Split the ground in a column: every enemy on it takes {damage} damage and is stunned for {stun}s."
+values = {"damage_power": 2.3, "stun": 2.0}

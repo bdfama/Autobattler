@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FusionSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/fusion_skill_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cryo_frame"
+display_name = "Absolute Zero"
+description = "Freeze all enemies for {freeze}s (bosses half) and deal {damage} damage to them."
+values = {"freeze": 2.0, "damage_power": 0.55}
