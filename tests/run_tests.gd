@@ -119,6 +119,7 @@ func _initialize() -> void:
 	await _test_victory_interest()
 	await _test_music()
 	preload("res://tests/fusion_tests.gd").new(self).run()
+	preload("res://tests/reach_tests.gd").new(self).run()
 	preload("res://tests/bond_run_tests.gd").new(self).run()
 	preload("res://tests/bond_tests.gd").new(self).run()
 	preload("res://tests/content_json_tests.gd").new(self).run()
@@ -3661,11 +3662,6 @@ func _test_class_heroes() -> void:
 	sim.tick += HeroSkill.BUFF_SECONDS * BattleSim.TICKS_PER_SECOND
 	sim._tick_regen(mage)
 	check(mage.magic_power == magic, "a buff wears off")
-	# An assassin in the middle row starts behind the enemies.
-	var jump := _sim([_hero("nullwing", Vector2i(3, 7)), _hero("vesperthorn", Vector2i(2, 5))], "goblins")
-	jump.start()
-	check(jump.units[0].cell.y < BattleSim.PLAYER_FIRST_ROW, "a middle row assassin jumps")
-	check(jump.units[1].cell == Vector2i(2, 5), "a front row assassin stays")
 	# The same fight twice gives the same result.
 	var team: Array = [_hero("solpetal", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4), _hero("gravemind_unit", Vector2i(2, 9), 4)]
 	var first := _sim(team, "golem_pair", 5)
@@ -3721,7 +3717,7 @@ func _test_aimed_skills() -> void:
 	var all := sim.living(BattleSim.Team.ENEMY)
 	var alone := all[0]
 	for i in all.size():
-		all[i].cell = Vector2i(0, 0) if i == 0 else Vector2i(6, 4)
+		all[i].cell = Vector2i(1, 4) if i == 0 else Vector2i(6, 0)
 		all[i].max_hp = 1000
 		all[i].hp = 1000
 	_fill(sim, hero)
