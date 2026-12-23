@@ -75,6 +75,12 @@
   mage 8/18/22 s, warrior 19/25/28 s (p90 12-55); bosses 16-35 and 19-39 s; full clears mage 54%, warrior 44%.
 - 2026-12-23, Chain / Bridge / Detonate: Dark and Light no longer fit everything, so the Mult grows slower (best per fight, median 2.6 / 4 / 8) and
   `mult_hp_per_act` went 1.8 / 4.4 / 13 -> 1.8 / 2.8 / 7. The bot plays a Bridge when nothing fits and a Detonate from x2.5 (`BattleBot.worth`).
+- `python3 tests/balance/charms.py [FIGHTS] [charm,charm] [long]`: every timed charm in the same bot fights (with cards) with and
+  without it, acts 1-3, next to two plain +0.2 charms (~1.5 min at 8 fights; tune with 40, ~8 min). `long` = first fight about 40 s
+  (enemy HP x2.6, lower attack). `runs.gd` takes `CHARMS=0` (no charms) and `CHARM=<id>` (starts with it).
+- 2026-12-23, timed charms evened out (40 fights per act, +/-0.015), long fights C/U/R/E/L +0.01/+0.03/+0.02/+0.05/+0.01, current
+  fights +0.04/+0.06/+0.04/+0.08/+0.02. Low for the bot: echo, prism, fuse (it waits for no window), jolt (the 15 s lap eats the hurry),
+  firecracker. Whole runs (60 each, current rules), all clears no charms / before / after (target 40%): warrior 3 / 6 / 11%, mage 6 / 6 / 13%.
 - 2026-12-23, longer fights with big numbers: all flat numbers x10, `mult_hp_per_act` 3.4 / 3.8 / 10, enemy attack factors 0.33 / 0.35 / 0.3, fury from
   75 s, overtime from 140 s, the player's own skills in. Damage spells do 22% less at level 1, the same at level 2 and more after that (the mage won act 1 too fast).
   28 runs per class on seeds that were not tuned on (from 700000): warrior 46%, mage 46% clear. First fight, median: warrior 43 s, mage 20 s
@@ -82,6 +88,10 @@
   The bot uses its own Detonate from x2.5 or when only a short combo is lost. Rows show the median of the biggest hit per fight.
 - 2026-12-23, Lightning enemies in (27 runs, seeds from 200 and 300): act 1 fights 100% won in ~27 s (Static Swarm 26 s, Storm Nest 28 s, Coil Works 30 s),
   act 2 Storm Pack 89% in 68 s, Stormhorn 93% in 65 s (Tide Leviathan 92%, Ember Tyrant 87%), act 3 Thunder Patrol 100% in 72 s: the same as the other fights.
+- 2026-12-23, after timed charms (60 runs, seeds 800000, `REF=1`): `mult_hp_per_act` 4.4 / 3.3 / 4.9, boss HP 2.8, attack 0.35 / 0.37 / 0.33,
+  `solo_damage_factor` 0.25, Battle Hardened +5% HP, +0% attack (was 15 / 10): clear warrior 50%, mage 41%; normal fights 24-54 s,
+  bosses 46-77 s; seeds 900000: warrior 38%, mage 46%. Without charms (30 runs) 36 / 23%; alone (30 runs) 20 / 56% (mage alone too strong). Seed sets differ by up to 20
+  points per class, so compare on two. `RAW=1` prints one line per fight (seed act kind floor won seconds hit).
 - 2026-12-23, final bosses after the big numbers and longer fights (`ORDER=0.5`, 115 teams with heroes from seeds 0 and 5000, 2 fights each): the plain x10
   gave 97% wins with 81-93 s for the queen, so she has half the HP and all four hit harder. Now warrior/mage: queen 98/90%, worldeater 98/90%,
   champion 98/90%, moth 95/85%; old bosses 100%. Median 44 s, the queen 58-71 s. Alone (37 teams) 66%.

@@ -113,6 +113,9 @@ func _show_seats(index: int) -> void:
 ## The shop's tile with the name and what the charm does under it.
 func _charm_slot(charm: CharmData, node_name: String, width: float, on_pressed: Callable) -> Control:
 	var tile := OfferTile.for_icon(charm.art, CharmBar.tooltip_of(charm), charm.rarity)
+	var plate := CharmBar.time_plate(charm, 15)
+	tile.add_child(plate)
+	CharmBar.in_corner(plate, Vector2(OfferTile.SIDE, OfferTile.SIDE) - Vector2(8, 8))
 	if on_pressed.is_valid():
 		tile.pressed.connect(on_pressed)
 	return OfferTile.slot(tile, node_name, charm.display_name, "", charm.build_description(), width)
