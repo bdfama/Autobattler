@@ -41,6 +41,24 @@ static func frame(file: String, area: Vector2, margin: int, factor: int) -> Nine
 	return rect
 
 
+## The player's own figure in `rect`, in whole pixels: all of it, or only the upper part.
+## Null when the class has none.
+static func player_picture(rect: Rect2, bust: bool) -> TextureRect:
+	var figure: Texture2D = RunState.player_class.figure if RunState.player_class != null else null
+	if figure == null:
+		return null
+	var part := AtlasTexture.new()
+	part.atlas = figure
+	part.region = figure.get_image().get_used_rect()
+	if bust:
+		part.region.size.y = minf(part.region.size.x, part.region.size.y)
+		var upper := figure.get_image().get_region(part.region).get_used_rect() # Without the air beside it.
+		part.region = Rect2(part.region.position + Vector2(upper.position), upper.size)
+	var factor := maxf(floorf(minf(rect.size.x / part.region.size.x, rect.size.y / part.region.size.y)), 1.0)
+	var drawn := part.region.size * factor
+	return picture(part, Rect2((rect.position + (rect.size - drawn) / 2.0).round(), drawn), false)
+
+
 ## `cover` fills the rect (portraits, smooth), else the whole picture shows (pixel icons).
 static func picture(texture: Texture2D, rect: Rect2, cover: bool) -> TextureRect:
 	var art := TextureRect.new()

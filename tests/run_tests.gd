@@ -4414,6 +4414,15 @@ func _test_menu_songs(player: Node) -> void:
 	check(back.stream.resource_path.ends_with("menu_2.ogg") and player._menu_position == 42.0, "the same song resumes after a fight")
 	back.finished.emit()
 	check(back.stream.resource_path.ends_with("menu_1.ogg"), "after the last song the first one plays again")
+	player._play("fight_1")
+	check(player.play_win(), "a won fight has its own music")
+	var win: AudioStreamPlayer = player._players[player._active]
+	check(win.stream.resource_path.ends_with("battle_won.ogg") and not win.stream.loop, "the win music plays once")
+	win.finished.emit()
+	var after: AudioStreamPlayer = player._players[player._active]
+	check(after != win and after.stream.resource_path.contains("/menu_") and player._track == "menu", "then the menu songs return")
+	save.music_on = false
+	check(not player.play_win(), "no win music while music is off")
 	player._stop_all()
 	save.music_on = was_on
 
