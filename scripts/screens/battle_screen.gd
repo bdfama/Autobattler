@@ -91,7 +91,7 @@ var _bond := BondFight.new() ## The card you share with your love.
 var _bond_fx: BondFx
 var _mult_view: MultView
 var _charm_bar: CharmBar
-## Where the aimed card was aimed when its badge was last worked out.
+## Where the aimed card was aimed when its strip was last worked out.
 var _chip_aim: Vector2 = BattleSim.NO_AIM
 ## Sound id -> msec it was last asked for, to thin out fast fights.
 var _sounded: Dictionary = {}
@@ -128,6 +128,7 @@ func _build_ui() -> void:
 	_board.show_spots = true
 	_board.show_zones = true
 	var sky := BattleBackdrop.new()
+	sky.stormy = _board.layout.island == &"storm"
 	add_child(sky)
 	_board.can_drop_check = _can_drop
 	_board.dropped.connect(_on_drop)
@@ -721,7 +722,7 @@ func auto_place(card: CardInstance) -> bool:
 
 # ---------------------------------------------------------------- hand
 
-## The hand and what hangs on it: cards, Mult badges, energy, hint.
+## The hand and what hangs on it: cards, energy, hint.
 func _refresh_hand() -> void:
 	_show_cards()
 	_update_energy_label()
@@ -771,26 +772,26 @@ func _show_cards() -> void:
 	_bond.dress(_hand_view.cards())
 
 
-## What playing an item does to the Mult: the badge above the card, the strip on its art and
+## What playing an item does to the Mult: its outcome (the glow), the strip on its art and
 ## how well it fits.
 func _add_outlook(item: Dictionary, outlook: Dictionary) -> void:
 	var type: int = item["type"]
 	var gain: float = outlook["gain"]
-	var badge := ["", ""]
+	var outcome := ""
 	var fit := 4.0
 	if type == CardData.ComboType.DETONATE:
-		badge = ["detonate", MultView.text_of(outlook["mult"])]
+		outcome = "detonate"
 		fit = 3.0
 	elif type == CardData.ComboType.BRIDGE:
-		badge = ["keep", ""]
+		outcome = "keep"
 		fit = 2.0
 	elif outlook["breaks"]:
-		badge = ["break", MultView.gain_text(gain) if absf(gain) > 0.0001 else MultView.text_of(outlook["after"])]
+		outcome = "break"
 		fit = 5.0
 	elif gain > 0.0001:
-		badge = ["gain", MultView.gain_text(gain)]
+		outcome = "gain"
 		fit = 1.0 - gain
-	item["badge"] = badge
+	item["outcome"] = outcome
 	if outlook["breaks"]:
 		item["strip"] = ["Breaks chain", outlook["skill_name"], HandCard.STRIP_BREAK]
 	elif outlook["kind"] == &"bridge":
