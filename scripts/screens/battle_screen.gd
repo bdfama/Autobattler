@@ -1003,7 +1003,7 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout)
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
-	_charm_bar.set_fight(sim.mult)
+	_charm_bar.set_fight(sim.charm_rules)
 	_skills.visible = true
 	_board.clear_tokens()
 	_tokens.clear()
@@ -1096,6 +1096,8 @@ func _process(delta: float) -> void:
 			_apply_events(sim.skip_to_end())
 		else:
 			_apply_events(sim.step())
+	if phase == Phase.FIGHT:
+		_charm_bar.advance(_accumulator * BattleSim.TICKS_PER_SECOND)
 
 
 func _apply_events(events: Array[Dictionary]) -> void:
@@ -1109,8 +1111,9 @@ func _apply_events(events: Array[Dictionary]) -> void:
 		match event["type"]:
 			"mult": # After the return above, so it rises when the spell lands.
 				_mult_view.on_event(event, sim.mult)
-				if event["index"] >= 0:
-					_charm_bar.flash(event["index"])
+				_charm_bar.on_event(event)
+			"charm":
+				_charm_bar.on_event(event)
 			"move":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:

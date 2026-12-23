@@ -127,6 +127,7 @@ func _initialize() -> void:
 	await _test_mult_view()
 	await _test_skill_strip()
 	await _test_charm_ui()
+	await preload("res://tests/charm_ui_tests.gd").new(self).run()
 	await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	await _test_victory_count()
 	await _test_victory_tabs()
@@ -5110,7 +5111,7 @@ func _test_charm_ui() -> void:
 	check(_press(bar, "Charm_0") and _press(bar, "Charm_1") and run.charms[1] == first, "click two seats to reorder")
 	bar._drop_on(Vector2.ZERO, {"charm_seat": 1}, 0)
 	check(run.charms[0] == first, "or drag")
-	bar.set_fight(_spell_sim().mult)
+	bar.set_fight(_spell_sim().charm_rules)
 	check(not _press(bar, "Charm_0") or bar.picked < 0, "no reordering in a fight")
 	map.free()
 

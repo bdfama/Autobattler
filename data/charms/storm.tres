@@ -12,6 +12,6 @@ rarity = 4
 charge_seconds = 5.0
 condition = &"cards"
 need = 3
-times = 2.0
+times = 2.5
 for_class = &"mage"
 text = "x{times} Mult if you played {need} or more cards since last time."

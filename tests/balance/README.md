@@ -69,3 +69,9 @@
   mage 8/18/22 s, warrior 19/25/28 s (p90 12-55); bosses 16-35 and 19-39 s; full clears mage 54%, warrior 44%.
 - 2026-12-23, Chain / Bridge / Detonate: Dark and Light no longer fit everything, so the Mult grows slower (best per fight, median 2.6 / 4 / 8) and
   `mult_hp_per_act` went 1.8 / 4.4 / 13 -> 1.8 / 2.8 / 7. The bot plays a Bridge when nothing fits and a Detonate from x2.5 (`BattleBot.worth`).
+- `python3 tests/balance/charms.py [FIGHTS] [charm,charm] [long]`: every timed charm in the same bot fights (with cards) with and
+  without it, acts 1-3, next to two plain +0.2 charms (~1.5 min at 8 fights; tune with 40, ~8 min). `long` = first fight about 40 s
+  (enemy HP x2.6, lower attack). `runs.gd` takes `CHARMS=0` (no charms) and `CHARM=<id>` (starts with it).
+- 2026-12-23, timed charms evened out (40 fights per act, +/-0.015), long fights C/U/R/E/L +0.01/+0.03/+0.02/+0.05/+0.01, current
+  fights +0.04/+0.06/+0.04/+0.08/+0.02. Low for the bot: echo, prism, fuse (it waits for no window), jolt (the 15 s lap eats the hurry),
+  firecracker. Whole runs (60 each, current rules), all clears no charms / before / after (target 40%): warrior 3 / 6 / 11%, mage 6 / 6 / 13%.
