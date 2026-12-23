@@ -108,9 +108,10 @@ static func make_picture(data: CardData, side: float, hybrid: bool = false, leve
 ## usual picture of side `plain`. `corner` > 0 puts the sprite of the look over a corner.
 static func make_hero_picture(data: CardData, side: float, plain: float, hybrid: bool, level: int,
 		corner: float = 0.0) -> Panel:
-	var portrait: Texture2D = null
-	if data.kind == CardData.Kind.HERO and data.unit != null:
-		portrait = UnitSprite.portrait_of(data.unit.art)
+	var portrait: PortraitView = null
+	if data.kind == CardData.Kind.HERO:
+		portrait = PortraitView.create(data.unit, Vector2(side, side),
+			CardInstance.Origin.HYBRID if hybrid else CardInstance.Origin.NONE)
 	if portrait == null:
 		return make_picture(data, plain, hybrid, level)
 	var color := UiKit.element_color(data.element)
@@ -129,14 +130,7 @@ static func make_hero_picture(data: CardData, side: float, plain: float, hybrid:
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(face)
-	var tex := TextureRect.new()
-	tex.texture = portrait
-	tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.add_child(tex)
+	face.add_child(portrait)
 	var border := Panel.new() # Its own node, so it lies over the portrait.
 	var line := back.duplicate() as StyleBoxFlat
 	line.draw_center = false

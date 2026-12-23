@@ -811,16 +811,15 @@ func _portrait(unit: BattleUnit, side: int, best: bool, fallen: bool, badges: bo
 	inner.clip_contents = true
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(inner)
-	var area := Rect2(Vector2.ZERO, inner.size)
-	var art: Texture2D = null if unit.is_commander else unit.data.art
-	var portrait := UnitSprite.portrait_of(art)
+	var portrait := null if unit.is_commander else PortraitView.create(unit.data, inner.size,
+		unit.card.origin if unit.card != null else CardInstance.Origin.NONE)
 	# Your figure is small pixel art: it may run off the bottom, so it is drawn a size up.
 	var player := TeamScreen.player_picture(Rect2(Vector2.ZERO, inner.size * (1.5 if side < 112 else 1.3)), true) if unit.is_commander else null
 	if player != null:
 		player.position = Vector2((inner.size.x - player.size.x) / 2.0, maxf((inner.size.y - player.size.y) / 2.0, 0.0)).round()
 		inner.add_child(player)
 	elif portrait != null:
-		inner.add_child(TeamScreen.picture(portrait, area, true))
+		inner.add_child(portrait)
 	else:
 		var disc: Control = PieceIcon.make_you_picture(inner.size.x) if unit.is_commander \
 			else PieceIcon.make_picture(unit.card.data if unit.card != null else null, inner.size.x,

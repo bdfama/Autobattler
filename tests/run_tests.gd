@@ -114,6 +114,7 @@ func _initialize() -> void:
 	await _test_map_screen()
 	await _test_team_screen()
 	await _test_player_selection()
+	_test_loose_icons()
 	await _test_reward_offers()
 	await _test_place_screens()
 	await _test_shop_reroll_and_pack()
@@ -897,6 +898,35 @@ func _test_map_screen() -> void:
 
 ## The Team screen on the map: four tabs that show everything you own and keep gear movable.
 ## Rewards are the shop's tiles: a click shows one up close, Take gives it.
+func _test_loose_icons() -> void:
+	for folder: String in ["res://art/cards/spells/", "res://art/skills/", "res://art/relics/set/"]:
+		var solid: PackedStringArray = []
+		for file in DirAccess.get_files_at(folder):
+			if file.ends_with(".png"):
+				var picture := (load(folder + file) as Texture2D).get_image()
+				if picture.get_width() != picture.get_height() or not _has_clear_corner(picture):
+					solid.append(file)
+		check(solid.is_empty(), "square icons without a background in %s: %s" % [folder, ", ".join(solid)])
+	var view: GDScript = load("res://scripts/ui/portrait_view.gd")
+	for card: CardData in lib.cards.values():
+		if card.kind != CardData.Kind.HERO or UnitSprite.portrait_of(card.unit.art) == null:
+			continue
+		for area: Vector2 in [Vector2(50, 50), Vector2(340, 532)]:
+			var rect: Rect2 = view.hero_rect(UnitSprite.portrait_of(card.unit.art), area)
+			var shown: Control = view.create(card.unit, area)
+			check(rect.position.x < area.x / 2.0 and shown.get_node("Hero").position.y + shown.get_node("Hero").size.y >= area.y - 1.0,
+				"%s stands on the bottom edge" % card.id)
+			shown.free()
+	check(view.back_of(lib.cards.values().filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)[0].unit,
+		CardInstance.Origin.MECH, false).resource_path.ends_with("mech.png"), "a Mech hero stands in the machine hall")
+
+
+func _has_clear_corner(picture: Image) -> bool:
+	var last := picture.get_size() - Vector2i.ONE
+	return [Vector2i.ZERO, Vector2i(last.x, 0), Vector2i(0, last.y), last].any(func(at: Vector2i) -> bool:
+		return picture.get_pixelv(at).a < 0.1)
+
+
 func _test_reward_offers() -> void:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)

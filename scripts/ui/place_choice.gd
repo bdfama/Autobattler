@@ -164,19 +164,13 @@ static func framed_portrait(hero: CardInstance, side: float) -> Panel:
 	frame.tooltip_text = "%s, level %d" % [hero.base_name(), hero.level]
 	frame.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2, true))
 	var inside := side - 2.0 * FRAME_EDGE
-	var portrait := UnitSprite.portrait_of(hero.data.unit.art)
-	if portrait == null:
+	var picture := PortraitView.create(hero.data.unit, Vector2(inside, inside), hero.origin)
+	if picture == null:
 		var disc := PieceIcon.make_picture(hero.data, inside - 8.0, PieceIcon.is_hybrid(hero), hero.level)
 		disc.position = ((frame.size - disc.size) / 2.0).round()
 		frame.add_child(disc)
 		return frame
-	var picture := TextureRect.new()
-	picture.texture = portrait
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.position = Vector2(FRAME_EDGE, FRAME_EDGE)
-	picture.size = Vector2(inside, inside)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(picture)
 	return frame
 
