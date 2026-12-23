@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_fallen_angel"
+display_name = "Fallen Angel"
+for_class = &"mage"
+order = Array[int]([5, 5, 5, 4])
+text = "Spears of light. Stuns enemies for 2 s."
+fx = &"storm"
+power = 0.37
+stun_seconds = 2.0

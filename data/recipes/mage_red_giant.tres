@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_red_giant"
+display_name = "Red Giant"
+for_class = &"mage"
+order = Array[int]([3, 3, 3, 3])
+text = "A dying star falls on one enemy and burns it."
+fx = &"sun"
+hits_all = false
+power = 0.67
+burn = 12

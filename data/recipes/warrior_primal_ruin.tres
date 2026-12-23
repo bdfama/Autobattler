@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"warrior_primal_ruin"
+display_name = "Primal Ruin"
+for_class = &"warrior"
+order = Array[int]([2, 4, 3, 1])
+text = "Burns, poisons and stuns every enemy."
+fx = &"four"
+power = 0.5
+burn = 6
+poison = 6
+stun_seconds = 2.0

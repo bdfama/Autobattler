@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/combos/solar_flare.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"warrior_solar_flare"
+display_name = "Solar Flare"
+for_class = &"warrior"
+order = Array[int]([3, 3, 3, 5])
+text = "Also casts Solar Flare."
+dummy = true
+combo = ExtResource("2")
+power = 0.31

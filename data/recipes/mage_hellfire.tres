@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/combos/hellfire.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_hellfire"
+display_name = "Hellfire"
+for_class = &"mage"
+order = Array[int]([4, 3, 4, 4])
+text = "Also casts Hellfire."
+dummy = true
+combo = ExtResource("2")
+power = 0.31

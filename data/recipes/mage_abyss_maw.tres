@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_abyss_maw"
+display_name = "Abyss Maw"
+for_class = &"mage"
+order = Array[int]([1, 4, 4, 1])
+text = "Bites one enemy. Heals your team."
+fx = &"hole"
+hits_all = false
+power = 0.93
+heal = 0.4

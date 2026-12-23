@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage_black_hole"
+display_name = "Black Hole"
+for_class = &"mage"
+order = Array[int]([4, 4, 4, 4])
+text = "Pulls every enemy to the middle."
+fx = &"hole"
+power = 0.28
+pull_together = true
