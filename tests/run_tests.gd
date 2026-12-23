@@ -4716,6 +4716,16 @@ func _test_player_figure() -> void:
 	check((body.texture as AtlasTexture).region == Rect2(3 * 64, 0, 64, 64), "the sheet plays at the battle speed")
 	figure.free()
 	bar.free()
+	# A sword held out to one side does not push the body off the rock.
+	bar = load("res://scripts/ui/you_bar.gd").new().setup(Vector2(318, 52))
+	var image := Image.create(80, 80, false, Image.FORMAT_RGBA8)
+	image.fill_rect(Rect2i(10, 10, 20, 70), Color.WHITE) # Body, feet around x = 20.
+	image.fill_rect(Rect2i(30, 50, 40, 6), Color.WHITE) # Sword.
+	figure = load("res://scripts/ui/player_figure.gd").new().setup(ImageTexture.create_from_image(image), bar)
+	body = figure.get("_body")
+	check(is_equal_approx(body.position.x + 20.0 * 2.0, figure.feet().x), "the feet stand on the rock, not the middle of the sword")
+	figure.free()
+	bar.free()
 
 
 func _balance_report() -> void:

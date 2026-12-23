@@ -11,8 +11,10 @@ const ROCK := preload("res://art/battlefields/player_rock.png")
 ## The middle of the rock's top, in art pixels.
 const ROCK_STAND := Vector2(30, 8)
 ## Screen position of the feet.
-const FEET := Vector2(69, 540)
+const FEET := Vector2(60, 540)
 const FACTOR := 2.0
+## Art rows from the bottom that count as the feet.
+const SOLE_ROWS := 4
 const FRAMES := 8
 const FRAME_TIME := 0.06
 const IDLE_FRAME_TIME := 0.16
@@ -55,18 +57,22 @@ func setup(art: Texture2D, bar: YouBar) -> PlayerFigure:
 	bar.highlight_changed.connect(set_highlight)
 	tooltip_text = bar.tooltip_text
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# The visible pixels decide the size; the feet are their bottom middle.
-	var used := Rect2(_still.get_image().get_used_rect())
+	# The visible pixels decide the size. The feet are the middle of the lowest rows, so a
+	# sword held out does not push the body off the rock.
+	var image := _still.get_image()
+	var used := Rect2(image.get_used_rect())
+	var soles := Rect2(0, used.end.y - SOLE_ROWS, image.get_width(), SOLE_ROWS)
+	var stand := soles.position.x + Rect2(image.get_region(Rect2i(soles)).get_used_rect()).get_center().x
 	var body_size := used.size * FACTOR
 	var rock := Rect2(-ROCK_STAND * FACTOR, ROCK.get_size() * FACTOR)
-	var area := Rect2(-Vector2(body_size.x / 2.0, body_size.y), body_size).merge(rock)
+	var area := Rect2(Vector2((used.position.x - stand) * FACTOR, -body_size.y), body_size).merge(rock)
 	position = FEET + area.position
 	size = area.size
 	_body = TextureRect.new()
 	_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_body.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_body.set_meta(&"home", feet() - Vector2(used.get_center().x, used.end.y) * FACTOR)
+	_body.set_meta(&"home", feet() - Vector2(stand, used.end.y) * FACTOR)
 	add_child(_body)
 	_refresh()
 	return self
