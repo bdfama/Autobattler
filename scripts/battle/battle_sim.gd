@@ -42,6 +42,10 @@ const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical
 const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
 const SKIP_KEEPS: Array[String] = ["skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
+## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
+## it is not on the board and commander.cell is not set to it.
+const PLAYER_CELL := Vector2i(0, 10)
+const NOWHERE := Vector2i(-1, -1)
 
 var rules: GameRules
 var units: Array[BattleUnit] = [] ## Heroes and enemies on the board.
@@ -712,11 +716,13 @@ func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
 
 ## Runs the rest of the fight at once, with the same result as watching it. Pauses when
 ## a card is drawn or a hero returns, because then the player may have something to do again.
-## Returns only the events that still matter, plus one HP change per unit.
+## Returns only the events that still matter, plus one HP change and one move per unit.
 func skip_to_end() -> Array[Dictionary]:
 	var hp_before: Dictionary = {}
+	var cell_before: Dictionary = {}
 	for unit in everyone():
 		hp_before[unit] = unit.hp
+		cell_before[unit] = unit.cell
 	var kept: Array[Dictionary] = []
 	var paused := false
 	# Nobody is there to play skill cards: waiting ones are cast now, new ones at once.
@@ -734,6 +740,9 @@ func skip_to_end() -> Array[Dictionary]:
 	for unit: BattleUnit in hp_before:
 		if unit.hp != hp_before[unit]:
 			report_hp(unit, "Skipped", unit.hp - hp_before[unit])
+	for unit: BattleUnit in cell_before:
+		if unit.is_alive() and unit.cell != cell_before[unit]:
+			_emit("move", {"unit": unit.id, "cell": unit.cell})
 	var out := _take_events()
 	out.append_array(kept)
 	return out
@@ -1053,11 +1062,11 @@ func _act(unit: BattleUnit) -> void:
 	var siege := fusion_rules != null and fusion_rules.sieging(unit)
 	var foe := unit.target
 	if foe == null:
-		# No heroes left: enemies hit the player directly.
-		if unit.team == Team.ENEMY and unit.attack_cooldown <= 0 and (fusion_rules == null or not fusion_rules.any_hidden(self)):
-			unit.attack_cooldown = _attack_interval(unit)
-			_attack(unit, commander)
+		# No heroes left: enemies walk up to the player and hit.
+		if unit.team == Team.ENEMY and (fusion_rules == null or not fusion_rules.any_hidden(self)):
+			_advance_on_player(unit, rooted)
 		return
+	unit.flags.erase("at_player")
 	if siege or _distance(unit.cell, foe.cell) <= unit.attack_range:
 		if unit.attack_cooldown <= 0:
 			unit.attack_cooldown = _attack_interval(unit)
@@ -1076,6 +1085,81 @@ func _act(unit: BattleUnit) -> void:
 		if perk_rules != null and perk_rules.standing(unit):
 			unit.move_cooldown /= 2
 		_move_towards(unit, foe.cell)
+
+
+## Walks into attack range of PLAYER_CELL. An enemy that cannot get any closer, because the
+## cells are taken or missing, hits from where it stands, so a fight never hangs.
+func _advance_on_player(unit: BattleUnit, rooted: bool) -> void:
+	if _distance(unit.cell, PLAYER_CELL) <= unit.attack_range:
+		unit.flags["at_player"] = true
+	elif rooted:
+		return
+	elif unit.move_cooldown <= 0:
+		var step_to := _step_to_player(unit)
+		if step_to != unit.cell:
+			unit.flags.erase("at_player")
+			# NOWHERE or a taken cell: a comrade is in the way for a moment.
+			if step_to != NOWHERE and unit_at(step_to) == null:
+				unit.move_cooldown = unit.move_ticks if tile_rules == null else tile_rules.move_delay(self, unit)
+				place_unit(unit, step_to)
+			return
+		# Stuck: look for a way again after a step's time.
+		unit.move_cooldown = unit.move_ticks
+		unit.flags["at_player"] = true
+	elif not unit.flags.has("at_player"):
+		return
+	if unit.attack_cooldown <= 0:
+		unit.attack_cooldown = _attack_interval(unit)
+		_attack(unit, commander)
+
+
+## The first step towards a cell from which `unit` is closer to being in range of the player:
+## unit.cell when there is none, NOWHERE or a taken cell when it has to wait.
+func _step_to_player(unit: BattleUnit) -> Vector2i:
+	var free := _search_player(unit, false)
+	if free["short"] <= 0:
+		return free["step"]
+	var waiting := _search_player(unit, true)
+	if waiting["short"] < free["short"]:
+		return waiting["step"] if unit_at(waiting["step"]) == null else NOWHERE
+	return free["step"]
+
+
+## Breadth-first over the floor: the reachable cell that leaves the fewest cells between
+## `unit` and attack range, then the fewest steps. With `past_walkers` it also goes through
+## comrades closer to the player that are still on their way (so two never wait on each other).
+func _search_player(unit: BattleUnit, past_walkers: bool) -> Dictionary:
+	var best := {"step": unit.cell, "short": _distance(unit.cell, PLAYER_CELL) - unit.attack_range}
+	var own := _distance(unit.cell, PLAYER_CELL)
+	var first: Dictionary = {unit.cell: unit.cell} ## Cell -> first step towards it.
+	var frontier: Array[Vector2i] = [unit.cell]
+	while not frontier.is_empty():
+		var next: Array[Vector2i] = []
+		var found_distance := 1 << 30
+		for from in frontier:
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					var cell := from + Vector2i(dx, dy)
+					if first.has(cell) or not layout.has_cell(cell):
+						continue
+					var other := unit_at(cell)
+					if other != null and not (past_walkers and _is_walking(other) and _distance(cell, PLAYER_CELL) < own):
+						continue
+					first[cell] = cell if from == unit.cell else first[from]
+					next.append(cell)
+					var short := maxi(_distance(cell, PLAYER_CELL) - unit.attack_range, 0)
+					var distance := _distance_sq(cell, PLAYER_CELL)
+					# Fewer cells short wins; among equals the fewest steps, then the nearest.
+					if short < best["short"] or (short == best["short"] and distance < found_distance and found_distance < (1 << 30)):
+						best = {"step": first[cell], "short": short}
+						found_distance = distance
+		frontier = next
+	return best
+
+
+## Whether a comrade in the way is expected to move on.
+func _is_walking(unit: BattleUnit) -> bool:
+	return can_act(unit) and not unit.flags.has("at_player") and unit.get_status(BattleUnit.Status.ROOT) == 0
 
 
 ## The player's own basic attack, at the enemy closest to your side.

@@ -94,7 +94,7 @@ extends Resource
 ## Enemies hitting you directly deal this part of their attack (0.25 = 25%).
 @export var player_damage_factor: float = 0.25
 ## The same when you start the fight without heroes.
-@export var solo_damage_factor: float = 0.3
+@export var solo_damage_factor: float = 0.5
 ## After this many seconds every enemy also chips the player each second.
 ## Above the length of an ordinary boss fight.
 @export var overtime_seconds: int = 90

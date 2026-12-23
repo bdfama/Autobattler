@@ -4,10 +4,13 @@ extends Panel
 ## gear; gear can be dropped on it; it can be the target of a card.
 
 signal clicked
+signal highlight_changed(on: bool)
 
 ## Returns true if dragged `data` may be dropped here: func(data) -> bool.
 var can_drop_check: Callable
 var on_drop: Callable
+## Counts as the bar for pointing and dropping (the PlayerFigure).
+var twin: Control
 var _label: Label
 var _hp: ProgressBar
 var _mana_back: ColorRect
@@ -59,7 +62,13 @@ func set_mana(mana: int, max_mana: int) -> void:
 	_mana.size.x = _mana_back.size.x * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
 
 
+## True on the bar or its twin.
+func covers(point: Vector2) -> bool:
+	return get_global_rect().has_point(point) or (twin != null and twin.get_global_rect().has_point(point))
+
+
 func set_highlight(on: bool) -> void:
+	highlight_changed.emit(on)
 	_set_border(Color("ffe08a") if on else UiKit.TRIM, 4 if on else 1)
 
 

@@ -285,7 +285,7 @@ func _aim_at(point: Vector2) -> Vector2:
 
 
 func _focus_at(point: Vector2) -> BattleUnit:
-	if _you_bar.get_global_rect().has_point(point):
+	if _you_bar.covers(point):
 		return sim.commander
 	if covered.call(point):
 		return null

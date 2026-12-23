@@ -18,6 +18,7 @@
 [ext_resource type="Resource" path="res://data/cards/spells/healing_potion.tres" id="16_n6ucg"]
 [ext_resource type="Resource" path="res://data/cards/players/spiked_armor.tres" id="17_v338d"]
 [ext_resource type="Resource" path="res://data/cards/players/barrier.tres" id="18_t6m4f"]
+[ext_resource type="Texture2D" path="res://art/units/player_mage/east.png" id="20_figure"]
 
 [sub_resource type="Resource" id="Resource_0ciy3"]
 script = ExtResource("2_a5s2i")
@@ -38,6 +39,7 @@ id = &"warrior"
 display_name = "Warrior"
 description = "Leads a strong team of heroes into battle and trains them with skills. Few spells, but tough heroes."
 element = 3
+figure = ExtResource("20_figure")
 max_hp = 70
 starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("6_8ov8c"), ExtResource("7_fwuxe"), ExtResource("8_48voe"), ExtResource("9_8i4hq"), ExtResource("10_erjtx"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("13_3718b"), ExtResource("14_eprxc"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("17_v338d"), ExtResource("17_v338d"), ExtResource("17_v338d"), ExtResource("18_t6m4f"), ExtResource("18_t6m4f")])
 passive = SubResource("Resource_6q5rc")

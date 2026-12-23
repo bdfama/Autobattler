@@ -43,6 +43,7 @@ var _glides: Dictionary = {} ## unit id -> the Tween moving its token
 var _hand_row: HBoxContainer
 var _energy_label: Label
 var _you_bar: YouBar
+var _you_figure: PlayerFigure
 ## Aiming a card from the hand. The fight stands still meanwhile.
 var _aim: SpellAim
 var _hint: Label
@@ -134,6 +135,8 @@ func _build_ui() -> void:
 	_charm_bar.position = CHARMS_AT
 	_charm_bar.z_index = 2
 	add_child(_charm_bar)
+	_you_figure = PlayerFigure.new() # Set up with the bar; here it stays behind the panels.
+	add_child(_you_figure)
 
 	_header = UiKit.run_header(self, 200)
 	_header.z_index = 2 # The island runs under the header.
@@ -146,6 +149,7 @@ func _build_ui() -> void:
 		return preparing() and card != null and card.data.is_gear() and not RunState.you.items.has(card)
 	_you_bar.on_drop = func(data: Dictionary) -> void: _team.equip(data["card"], RunState.you)
 	add_child(_you_bar)
+	_you_figure.setup(RunState.player_class.figure, _you_bar)
 	_energy_label = _outlined_label(24, UiKit.GOLD)
 	_energy_label.position = Vector2(12, 628)
 	add_child(_energy_label)
@@ -865,7 +869,7 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_stats, _log, _start_button, _open_button, _hand_button, _you_bar, _charm_bar, _mult_view, _skills]
+	var panels: Array[Control] = [_stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view, _skills]
 	panels.append_array(_hand_views)
 	return _team.covers(point) or panels.any(func(c: Control) -> bool:
 		return c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -1065,6 +1069,8 @@ func _process(delta: float) -> void:
 func _apply_events(events: Array[Dictionary]) -> void:
 	for index in events.size():
 		var event := events[index]
+		if event["type"] == "spell":
+			_you_figure.cast(speed)
 		if event["type"] == "spell" and _spell_fx(event, events.slice(index + 1)):
 			_after_events()
 			return # The rest is applied when the spell lands.
@@ -1086,6 +1092,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				if line != "":
 					_write(line)
 			"attack":
+				if event["unit"] == "player":
+					_you_figure.attack(speed)
 				_fusion.handle(event)
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -1155,6 +1163,9 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"skill":
 				_on_skill(event)
 			"ability":
+				if event["unit"] == "player":
+					_you_figure.cast(speed)
+					_you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					token.play_cast(Vector2i(-1, -1), speed)
@@ -1223,7 +1234,7 @@ func _sound(id: String, volume_db: float = 0.0, gap_msec: int = 0) -> void:
 ## A short word over a unit or the You bar.
 func _float_note(unit_id: String, text: String, color: Color) -> void:
 	if unit_id == "player":
-		_you_bar.pop(text.replace("\n", ", "), color, 14)
+		_you_figure.pop_note(text.replace("\n", ", "), color)
 		return
 	var token: UnitToken = _tokens.get(unit_id)
 	if token != null:
@@ -1317,7 +1328,7 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 		return false
 	_write("You cast [b]%s[/b]" % event["name"])
 	_fx_hold = true
-	var origin := _fx.to_local(_board.global_position + BoardView.cell_center(Vector2i(3, BattleSim.BOARD_HEIGHT - 1)) + Vector2(-20, 30))
+	var origin := _token_center("player")
 	var on_water := func(target: String) -> bool:
 		var unit := _unit_by_id(target)
 		return unit != null and unit.element == CardData.Element.WATER
@@ -1424,7 +1435,8 @@ func _on_skill(event: Dictionary) -> void:
 		caster.pop_number(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 	elif event["unit"] == "player":
 		_you_bar.set_mana(0, 1)
-		_you_bar.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
+		_you_figure.cast(speed)
+		_you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 	var color := "#c9b8ff" if event["combo"] else "#5ab4ff"
 	_write("[color=%s]%s casts [b]%s[/b]%s[/color]" % [color, _name_of(event["unit"]), event["name"], "  (combo!)" if event["combo"] else ""])
 	_fx.skill(String(event["fx"]), _token_center(event["unit"]), _effect_points(event), event["combo"])
@@ -1460,15 +1472,17 @@ func _effect_points(event: Dictionary) -> Array[Vector2]:
 	return points
 
 
-## (-1, -1) for units without a token (the player, nobody).
+## The player's cell outside the board; (-1, -1) for units without a token.
 func _cell_of(unit_id: String) -> Vector2i:
+	if unit_id == "player":
+		return BattleSim.PLAYER_CELL
 	var token: UnitToken = _tokens.get(unit_id)
 	return token.cell if token != null else Vector2i(-1, -1)
 
 
 func _token_center(unit_id: String) -> Vector2:
 	if unit_id == "player":
-		return _fx.to_local(_you_bar.global_position + _you_bar.size / 2.0)
+		return _fx.to_local(_you_figure.chest())
 	var token: UnitToken = _tokens.get(unit_id)
 	if token == null:
 		return Vector2.ZERO
@@ -1555,7 +1569,9 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 	if unit_id == "player":
 		_refresh_from_commander()
 		if delta != 0:
-			_you_bar.pop("%+d%s" % [delta, suffix], color, font_size)
+			_you_figure.pop("%+d%s" % [delta, suffix], color, font_size)
+		if delta < 0:
+			_you_figure.hurt(speed)
 		return
 	var token: UnitToken = _tokens.get(unit_id)
 	var unit := sim.find_unit(unit_id)
@@ -1587,6 +1603,8 @@ func _write(line: String) -> void:
 func _end_battle(event: Dictionary) -> void:
 	phase = Phase.DONE
 	_aim.cancel()
+	if event["player_hp"] <= 0:
+		_you_figure.die(speed)
 	_fusion.clear()
 	var team := sim.team_stats()
 	_stats.show_rows(team)
