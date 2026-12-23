@@ -56,3 +56,7 @@
 - `ChainView` (battle, `CHAIN_AT`): "x5" from 2 links, fed every event in `_apply_events` after the spell-effect return (deferred events count once); bar and break run on sim ticks.
 - `VictoryPanel` first counts damage, chain and gold (a press only finishes it), "New best!" via `SaveManager.beat_record` (won fights), `PixelFlames` under `OVERKILL_SECONDS`; over `ROOMY_ROWS` team rows are lower.
 - Main menu: "Continue" (`RunSave`) is primary when a run is saved; result screen leads with "New run".
+- Hearts: `BondHearts` (pixel art in code, `float_up` for drifting hearts). Campfire: `CampTalk` (hearts, "..." bubbles, click areas) opens `TalkBox` over the hidden tiles; art swaps in `TalkBox.frame_style` / `portrait_texture` and `rest_screen.PLACE`.
+- Bond card: `BondFight` (scripts/screens) adds it to the hand, never to draw/discard/`use_spell`; greyed unless `sim.bond_ready()`, left out of `nothing_left_to_do` and the hand limit.
+- `BondFx` draws the `bond*` events on the fight clock (like `FusionFx`, which keeps the fire zones). Reward screen shows `last_bond_gains` left of the window.
+- Screen tests in `tests/bond_ui_tests.gd` load scripts that need autoloads with `load()`, not by class name.

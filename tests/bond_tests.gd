@@ -171,8 +171,7 @@ func _test_shared_flame() -> void:
 func _test_two_arrows() -> void:
 	var sim := _fight(["briarwyn"], [BondData.LOVE])
 	var foes := _foes(sim)
-	foes[2].hp += 5
-	foes[2].max_hp += 5
+	foes[2].attack += 5
 	var events := _cast(sim, "briarwyn")
 	t.check(_of(events, "damage").size() == 2 and _lost(foes[2]) > 0 and _lost(foes[0]) == 0
 		and _of(events, "bond_hit").is_empty(), "two arrows at the strongest, no jump while it stands")
@@ -180,7 +179,6 @@ func _test_two_arrows() -> void:
 	foes = _foes(sim)
 	for foe in foes:
 		foe.hp = 2
-	foes[0].hp = 3
 	events = _cast(sim, "briarwyn")
 	t.check(_of(events, "bond_hit").size() == 1 and _of(events, "died").size() == 1 + int(_data("briarwyn").value("jumps")),
 		"the arrows fly on when it falls")
@@ -209,7 +207,7 @@ func _test_climb_on() -> void:
 	_hurt(sim, sim.commander, 50)
 	t.check(sim.commander.hp == 100, "nothing hits You")
 	sim._attack(hero, foe)
-	t.check(_of(sim.take_events(), "attack").size() == 2, "it attacks for two")
+	t.check(_of(sim.take_events(), "attack").size() == int(_data("pyroclast").value("attacks")), "its attacks hit more often")
 	_steps(sim, _data("pyroclast").value("seconds") + 0.5)
 	_hurt(sim, sim.commander, 5)
 	t.check(sim.commander.hp < 100, "until it ends")

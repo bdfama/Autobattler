@@ -76,6 +76,8 @@ var _regen_left: float = 0.0
 var _fx: BattleFx
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _chain: ChainView
+var _bond := BondFight.new() ## The card you share with your love.
+var _bond_fx: BondFx
 ## Sound id -> msec it was last asked for, to thin out fast fights.
 var _sounded: Dictionary = {}
 ## While true the sim waits (a spell is flying, or hit-stop).
@@ -117,6 +119,8 @@ func _build_ui() -> void:
 	add_child(_board)
 	_fusion = FusionFx.new().setup(_board, _tokens)
 	add_child(_fusion)
+	_bond_fx = BondFx.new().setup(_board, _tokens)
+	add_child(_bond_fx)
 
 	_chain = ChainView.new().setup(_is_player_unit)
 	_chain.position = CHAIN_AT
@@ -612,6 +616,7 @@ func _refresh_hand() -> void:
 	for view in _hand_views:
 		var card := view.instance
 		view.dimmed = not (card.get_cost() <= energy and _is_playable_now(card))
+	_bond.dress(_hand_views)
 	# Cards overlap when the hand is too wide, so every card stays in view.
 	var room := HAND_WIDTH - CardView.COMPACT_SIZE.x * hand.size()
 	_hand_row.add_theme_constant_override("separation", mini(8, floori(room / maxf(hand.size() - 1, 1))))
@@ -748,7 +753,7 @@ func _ui_covers(point: Vector2) -> bool:
 
 
 func _is_playable_now(card: CardInstance) -> bool:
-	return phase == Phase.FIGHT and card.data.is_castable()
+	return phase == Phase.FIGHT and card.data.is_castable() and _bond.allows(card)
 
 
 func _on_card_clicked(card: CardInstance) -> void:
@@ -782,14 +787,16 @@ func _on_you_clicked() -> void:
 ## Pays for a card and plays it. `focus` gets the effects meant for yourself (null = You),
 ## `aim` is where an aimed card lands (NO_AIM = the sim picks the best spot).
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
-	if phase != Phase.FIGHT or card.get_cost() > energy or not card.data.is_castable() or _fx_hold:
+	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _fx_hold:
 		return false
 	energy -= card.get_cost()
 	hand.erase(card)
 	sim.play_spell(card, focus, aim)
 	Sfx.play("card")
 	_apply_events(sim.take_events())
-	if RunState.use_spell(card):
+	if BondFight.is_bond(card):
+		pass # Gone for this fight: never used up or discarded.
+	elif RunState.use_spell(card):
 		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
 	else:
 		discard.append(card)
@@ -875,6 +882,8 @@ func _start_fight() -> void:
 	_you_bar.set_mana(sim.commander.mana, sim.commander.max_mana)
 	_write("[color=#d9a531]— Fight! —[/color]")
 	_stats.show_rows(sim.team_stats())
+	_bond.start(sim, hand)
+	_bond_fx.you_bar = _you_bar
 	_apply_events(sim.start())
 	for card in hand.duplicate():
 		_trigger_if_curse(card)
@@ -918,13 +927,14 @@ func _process(delta: float) -> void:
 	if _fx_hold or _aim.active():
 		return
 	_fusion.advance(delta * speed * _time_scale)
+	_bond_fx.advance(delta * speed * _time_scale)
 	_accumulator += delta * speed * _time_scale
 	_regen_left -= delta * speed * _time_scale
 	_update_energy_label()
 	var step_time := 1.0 / BattleSim.TICKS_PER_SECOND
 	while _accumulator >= step_time and phase == Phase.FIGHT:
 		_accumulator -= step_time
-		if sim.nothing_left_to_do(hand):
+		if sim.nothing_left_to_do(_bond.castable(hand)):
 			_accumulator = 0.0
 			_apply_events(sim.skip_to_end())
 		else:
@@ -951,6 +961,11 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				var line := _fusion.handle(event)
 				if line != "":
 					_write(line)
+			"bond", "bond_hit", "bond_end", "bond_catch":
+				var line := _bond_fx.handle(event)
+				if line != "":
+					_write(line)
+				_refresh_hand()
 			"attack":
 				_fusion.handle(event)
 				var token: UnitToken = _tokens.get(event["unit"])
@@ -974,6 +989,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					_float_note(event["target"], "Block %d" % event["amount"], Color("a9b2b5"))
 			"revived":
 				_on_revived(event)
+				_refresh_hand()
 			"miss":
 				_float_note(event["target"], "Miss", Color("dfe6e8"))
 			"spot":
@@ -1002,6 +1018,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 				if token != null:
 					_hurry_glide(token)
 					token.fade_out()
+				_refresh_hand()
 				_write("[color=#ff6b6b]%s is defeated[/color]" % _name_of(event["unit"]))
 			"spell":
 				_write("You cast [b]%s[/b]" % event["name"])
@@ -1048,7 +1065,7 @@ func _apply_events(events: Array[Dictionary]) -> void:
 						discard.clear()
 						_shuffle(pile)
 						_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
-					if not pile.is_empty() and hand.size() < RunState.rules.max_hand_size:
+					if not pile.is_empty() and _bond.held(hand) < RunState.rules.max_hand_size:
 						var drawn_card: CardInstance = pile.pop_back()
 						hand.append(drawn_card)
 						_trigger_if_curse.call_deferred(drawn_card)
@@ -1453,6 +1470,7 @@ func _end_battle(event: Dictionary) -> void:
 	phase = Phase.DONE
 	_aim.cancel()
 	_fusion.clear()
+	_bond_fx.clear()
 	var team := sim.team_stats()
 	_stats.show_rows(team)
 	_stats.visible = false

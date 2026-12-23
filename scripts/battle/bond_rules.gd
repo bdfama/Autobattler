@@ -517,15 +517,12 @@ func _open_foes(sim: BattleSim) -> Array[BattleUnit]:
 	return foes
 
 
-## The enemies with most HP left, first one first.
+## The enemies with the highest attack ("strongest" on every card), first one first.
 func _strongest(sim: BattleSim, count: int) -> Array[BattleUnit]:
 	var rest := _open_foes(sim)
 	var result: Array[BattleUnit] = []
 	while result.size() < count and not rest.is_empty():
-		var best := rest[0]
-		for foe in rest:
-			if foe.hp > best.hp:
-				best = foe
+		var best := sim._ranked(rest, Effect.Target.STRONGEST_ENEMY)
 		result.append(best)
 		rest.erase(best)
 	return result

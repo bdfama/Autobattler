@@ -23,4 +23,4 @@ love_answer = "I look for you, too. I love you."
 love_reply = "Good. Stay where I can see you."
 skill_name = "Two Arrows, One Heart"
 description = "You both shoot the strongest enemy for {damage} damage each. If it falls, the arrows fly on to {jumps} others."
-values = {"damage_power": 2.2, "jumps": 2.0}
+values = {"damage_power": 3.0, "jumps": 2.0}

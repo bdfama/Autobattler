@@ -1,6 +1,10 @@
 extends SceneTree
 var run: Node
 var db: Node
+const BondPlay := preload("res://tests/balance/bond_play.gd")
+var talk_chance := int(OS.get_environment("TALK")) # % of fitting answers; 0 = never talks
+var talk_rng := RandomNumberGenerator.new() # its own, so TALK=0 plays the same runs
+var casts := 0
 func _initialize(): go.call_deferred()
 func fight(stat: Dictionary) -> String:
 	var enc = run.current_encounter()
@@ -51,12 +55,18 @@ func fight(stat: Dictionary) -> String:
 	var hand: Array = run.draw_hand()
 	var ev: Array = sim.start()
 	var played := 0
+	var love: CardInstance = run.bond_card() if talk_chance > 0 else null
 	while not sim.finished:
 		for e in ev:
 			if e["type"] in ["energy_request", "energy_regen"]: energy = mini(energy + e["amount"], run.rules.max_energy)
 			if e["type"] == "add_curse": run.add_curse_card(db.get_card(StringName(e["card_id"])))
+		var keep := 0 # energy held back for the bond card
+		if love != null and sim.bond_ready():
+			keep = love.get_cost()
+			if keep <= energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
+				energy -= keep; keep = 0; sim.play_spell(love); casts += 1
 		for c in hand.duplicate():
-			if c.data.is_castable() and c.get_cost() <= energy and (sim.tick > 20 or solo) and not sim.finished:
+			if c.data.is_castable() and c.get_cost() <= energy - keep and (sim.tick > 20 or solo) and not sim.finished:
 				energy -= c.get_cost(); hand.erase(c); sim.play_spell(c); run.use_spell(c); played += 1; break
 		ev = sim.take_events() if false else sim.step()
 	var fallen: Array[CardInstance] = []
@@ -69,15 +79,21 @@ func fight(stat: Dictionary) -> String:
 	if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0}
 	stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played
 	if sim.winner == "player": stat[k].w += 1
-	return run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
+	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
+	if talk_chance == 0: # the old game: no hearts from hard fights either
+		for c in run.deck: c.bond = 0
+	return next
 func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
 	for kv in OS.get_environment("SET").split(",", false):
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
+	var loved := [0, 0, 0]; var talks := 0
 	var stat := {}; var reached := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
 		run.start_run(db.get_class_data(StringName(cls)), s + 1 + int(OS.get_environment("SEED")))
+		talk_rng.seed = 31 * (s + 1 + int(OS.get_environment("SEED")))
+		var had_love := false
 		for id in OS.get_environment("RELIC").split(",", false):
 			for r in db.all_relics(): if String(r.id) == id: run.add_relic(r)
 		while run.active and run.act <= 3:
@@ -105,6 +121,10 @@ func go():
 					if r.size(): run.add_relic(r[0])
 					run.pending_relic_choice = false
 			elif scr == "rest":
+				if talk_chance > 0 and talk():
+					talks += 1
+					if not had_love and run.beloved() != null:
+						had_love = true; loved[run.act - 1] += 1
 				var miss := 0
 				for c in run.deck + run.spent:
 					if c.uses_left >= 0: miss += c.max_uses_now() - c.uses_left
@@ -128,7 +148,24 @@ func go():
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
 		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n])
+	if talk_chance > 0:
+		print("love %d of %d runs, in act 1/2/3: %d/%d/%d, talks %d, bond cards %d" % [loved[0] + loved[1] + loved[2], reached.size(), loved[0], loved[1], loved[2], talks, casts])
 	quit()
+## Talks to the hero with the most hearts, else the strongest one; "love" in the love scene.
+func talk() -> bool:
+	var best: CardInstance = null
+	for h in run.heroes():
+		if run.can_talk(h) and (best == null or [h.bond, h.level, h.get_cost()] > [best.bond, best.level, best.get_cost()]):
+			best = h
+	if best == null: return false
+	var shown: Dictionary = run.start_talk(best)
+	var pick := 0
+	if not shown["love"]:
+		var fitting := -1
+		for chat in BondData.of(best.data.unit).chats:
+			if chat["line"] == shown["line"]: fitting = shown["answers"].find(chat["answers"][0])
+		pick = fitting if talk_rng.randi() % 100 < talk_chance else (fitting + 1 + talk_rng.randi() % 2) % 3
+	return not run.answer_talk(best, pick).is_empty()
 func score(t, hurt):
 	match t:
 		3: return 5.0 if hurt > 0.25 else 1.5 # rest

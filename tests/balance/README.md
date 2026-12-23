@@ -33,3 +33,7 @@
   +0.035; Reaper +0.004 and Guardian +0.000 have no number to tune (Guardian fires in 4% of fights).
 - 2026-12-22, merge skills, 400 runs per build (seeds from 0, 5000, 10000, 15000), before the change -> after evening out:
   mage 44 -> 54%, warrior 35 -> 41%. Mage is above the target; fusion skills and rule perks both add to it.
+- `for p in 0 1 2; do LOVE=1 N=300 PART=$p PARTS=3 godot --headless --path . -s tests/balance/bonds.gd & done; wait` (~1 min): what each
+  love skill adds (without `LOVE=1` also Trust and Close). `TALK=70` in `runs.gd` lets the bot talk at campfires (% fitting answers).
+  2026-12-23: love skills +0.04 (Climb On, 3 hits for 8 s, tuned after the whole runs) to +0.07, median +0.047; Trust +0.01 or less, Close catches a hit in ~5% of fights.
+  201 runs per class with heroes, TALK=0 -> 70: warrior 44 -> 48%, mage 63 -> 67%; love in 63 / 70% of runs, mostly in act 2.

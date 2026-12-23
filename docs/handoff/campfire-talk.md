@@ -32,3 +32,7 @@ https://claude.ai/artifact/C3yBzZb4zMP4XLxD7SP2YV
 ## Known limit
 The Mage still places heroes in the current game, so the rules are the same for both classes. When the Mage plays without heroes, hearts must
 work on skill cards: Trust = starts half loaded, Close = loads faster, half heart = that card was played in the elite or boss fight.
+
+## Status
+Built and tested; pull request open. To do: the other 11 heroes once they have art, the detailed art (January 2027), skill cards for the Mage.
+Close catches a hit in only about 5% of fights, because enemies reach You only when no hero is left; look again when enemies walk to the Player figure.
