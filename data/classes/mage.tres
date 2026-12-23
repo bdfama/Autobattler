@@ -22,6 +22,11 @@
 [ext_resource type="Texture2D" path="res://art/units/player_mage/east.png" id="20_figure"]
 [ext_resource type="Resource" path="res://data/player_skills/meteor.tres" id="ps_meteor"]
 [ext_resource type="Resource" path="res://data/player_skills/arcane_barrier.tres" id="ps_arcane_barrier"]
+[ext_resource type="Resource" path="res://data/player_skills/blood_magic.tres" id="ps_blood_magic"]
+[ext_resource type="Resource" path="res://data/player_skills/echo.tres" id="ps_echo"]
+[ext_resource type="Resource" path="res://data/player_skills/attunement.tres" id="ps_attunement"]
+[ext_resource type="Texture2D" path="res://art/ui/player_setup/big_mage.png" id="setup_big"]
+[ext_resource type="Texture2D" path="res://art/ui/player_setup/bg_mage.png" id="setup_bg"]
 
 [sub_resource type="Resource" id="Resource_sw8na"]
 script = ExtResource("2_7i70b")
@@ -51,3 +56,6 @@ max_hp = 600
 starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("10_7pgy1"), ExtResource("11_dfke3"), ExtResource("11_dfke3"), ExtResource("12_3rej4"), ExtResource("12_3rej4"), ExtResource("13_2lla4"), ExtResource("13_2lla4"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("15_bcgfw"), ExtResource("16_nova"), ExtResource("17_mind")])
 passive = SubResource("Resource_aivfd")
 skills = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_arcane_barrier")])
+big_art = ExtResource("setup_big")
+setup_background = ExtResource("setup_bg")
+skill_pool = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_blood_magic"), ExtResource("ps_arcane_barrier"), ExtResource("ps_echo"), ExtResource("ps_attunement")])

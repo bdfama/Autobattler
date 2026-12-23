@@ -53,6 +53,12 @@ var blessings: Array[Dictionary] = []
 var last_curse_text: String = ""
 ## The character the player chose for this run ("you").
 var player_class: PlayerClassData
+## The two skills of "you" for the whole run: the Detonate first.
+var player_skills: Array[CardData] = []
+## Skills and looks opened by a goal, until the UI takes them. Not saved (RunSave.SKIP).
+var new_unlocks: Array[StringName] = []
+## (act, node) of the last fight counted for goals.
+var _noted_fight := Vector2i(-1, -1)
 ## The player as a gear holder (is_you, `slots` gear slots, no unit).
 var you: CardInstance
 ## Hero card id -> times acquired, so the next offer rolls a new origin.
@@ -107,6 +113,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	rules = CardDB.rules
 	owns_save = false
 	player_class = p_class
+	player_skills = SaveManager.get_player_skills(player_class)
+	_noted_fight = Vector2i(-1, -1)
 	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system())
 	rng.seed = seed_value
 	max_hp = player_class.max_hp
@@ -188,6 +196,43 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 			_add_or_merge(card)
 		else:
 			reserve.append(card)
+
+
+## Run saves from before Player setup have no skills.
+func ensure_player_skills() -> void:
+	if player_skills.is_empty() and player_class != null:
+		player_skills.assign(player_class.skills)
+
+
+## Counts a finished fight (BattleSim.unlock_facts()) for the unlock goals, once per node.
+func note_fight(facts: Dictionary) -> Array[StringName]:
+	var unlocked: Array[StringName] = []
+	var fight := Vector2i(act, current_node)
+	if fight == _noted_fight:
+		return unlocked
+	_noted_fight = fight
+	if facts.get("won", false):
+		var placed: int = facts.get("heroes_placed", 0)
+		if facts.get("heroes_alive", 0) == 1 and placed >= 2:
+			unlocked.append_array(_goal_event(&"win_last_hero"))
+		if placed >= 1 and facts.get("heroes_lost", 0) == 0:
+			unlocked.append_array(_goal_event(&"win_no_loss"))
+		if facts.get("your_hp", max_hp) < 100:
+			unlocked.append_array(_goal_event(&"win_low_hp"))
+	unlocked.append_array(_goal_event(&"element_row", facts.get("element_rows", 0)))
+	return unlocked
+
+
+func take_new_unlocks() -> Array[StringName]:
+	var taken := new_unlocks.duplicate()
+	new_unlocks.clear()
+	return taken
+
+
+func _goal_event(event: StringName, amount: int = 1) -> Array[StringName]:
+	var unlocked := SaveManager.add_goal_event(event, amount)
+	new_unlocks.append_array(unlocked)
+	return unlocked
 
 
 ## 1-based floor in the current act (or the one about to be entered).
@@ -750,9 +795,12 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 		_offer_tiles()
 		if map[current_node].floor_index == act_floors() - 1:
 			pending_next_act = true
+			if act == 2:
+				_goal_event(&"boss_world_2")
 			if act == rules.bosses_per_act.size() and not cleared_all_acts:
 				cleared_all_acts = true
 				SaveManager.add_gems(rules.victory_gems)
+				_goal_event(&"run_won")
 		charm_offer = random_charms(CHARM_OFFERS)
 		changed.emit()
 		return "reward"
