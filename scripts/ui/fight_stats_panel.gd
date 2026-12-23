@@ -13,6 +13,8 @@ const TYPE_COLORS := {
 	## Not damage types: the other parts of a source's bar on the victory screen.
 	&"heal": Color("8ff0b0"),
 	&"block": Color("cfe8ef"),
+	## Damage that cost HP, beside the blocked part on the victory screen's Defense tab.
+	&"hp": Color("d9534a"),
 }
 const ELEMENT_TYPES := {
 	&"fire": CardData.Element.FIRE,

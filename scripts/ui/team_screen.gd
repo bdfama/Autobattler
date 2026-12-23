@@ -51,6 +51,34 @@ static func frame(file: String, area: Vector2, margin: int, factor: int) -> Nine
 	return rect
 
 
+## A tab named "Tab_<name>" in the title font; place and color it with style_tab(). Shared with
+## VictoryPanel.
+static func tab_button(text: String) -> Button:
+	var b := Button.new()
+	b.name = "Tab_%s" % text
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", UiKit.title_font())
+	b.add_theme_font_size_override("font_size", 28)
+	return b
+
+
+## Puts a tab at `x`, standing on the rule or window edge at `rule_y`; the chosen one is taller.
+static func style_tab(b: Button, x: float, rule_y: float, on: bool) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("2f2418") if on else Color("171412")
+	style.border_color = Color("f0cf8e") if on else Color("5d4a31")
+	style.set_border_width_all(3)
+	style.border_width_bottom = 0
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		b.add_theme_stylebox_override(state, style)
+	for state: String in ["font_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(state, Color("fff0cc") if on else Color("b6a27c"))
+	b.add_theme_color_override("font_hover_color", Color("fff0cc"))
+	b.position = Vector2(x, rule_y - (60.0 if on else 50.0))
+	b.size = Vector2(220, 63 if on else 50)
+
+
 ## The player's own figure in `rect`, in whole pixels: all of it, or only the upper part.
 ## Null when the class has none.
 static func player_picture(rect: Rect2, bust: bool) -> TextureRect:
@@ -98,12 +126,7 @@ func _ready() -> void:
 	rule.size = Vector2(1200, 3)
 	add_child(rule)
 	for i in NAMES.size():
-		var b := Button.new()
-		b.name = "Tab_%s" % NAMES[i]
-		b.text = NAMES[i]
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", UiKit.title_font())
-		b.add_theme_font_size_override("font_size", 28)
+		var b := tab_button(NAMES[i])
 		b.pressed.connect(show_tab.bind(i))
 		add_child(b)
 		_tabs.append(b)
@@ -137,7 +160,7 @@ func show_tab(which: Tab) -> void:
 		_body.remove_child(child)
 		child.queue_free()
 	for i in _tabs.size():
-		_style_tab(_tabs[i], i, i == tab)
+		style_tab(_tabs[i], 190.0 + i * 228.0, 64.0, i == tab)
 	match tab:
 		Tab.HEROES:
 			heroes_tab = HeroesTab.new()
@@ -152,21 +175,6 @@ func show_tab(which: Tab) -> void:
 			var view := ElementsView.new()
 			view.name = "Elements"
 			_body.add_child(view)
-
-
-func _style_tab(b: Button, index: int, on: bool) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("2f2418") if on else Color("171412")
-	style.border_color = Color("f0cf8e") if on else Color("5d4a31")
-	style.set_border_width_all(3)
-	style.border_width_bottom = 0
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		b.add_theme_stylebox_override(state, style)
-	for state: String in ["font_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(state, Color("fff0cc") if on else Color("b6a27c"))
-	b.add_theme_color_override("font_hover_color", Color("fff0cc"))
-	b.position = Vector2(190 + index * 228, 4 if on else 14)
-	b.size = Vector2(220, 63 if on else 50)
 
 
 func _input(event: InputEvent) -> void:
