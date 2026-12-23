@@ -195,6 +195,15 @@ extends Resource
 @export var shop_gear: int = 1
 @export var shop_cards: int = 2
 @export var shop_relics: int = 2
+## Shop price to draw new offers; each reroll in the same shop costs one step more.
+@export var reroll_price: int = 20
+@export var reroll_price_step: int = 10
+## Gold held per 1 gold of interest after a won fight, and the most interest per fight.
+@export var interest_step: int = 10
+@export var interest_max: int = 10
+## Surprise pack of the shop: its price and how many cards you pick one of.
+@export var pack_price: int = 60
+@export var pack_options: int = 3
 
 
 func level_multiplier(level: int) -> float:
