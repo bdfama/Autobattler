@@ -41,7 +41,7 @@
 - 2026-12-22, merge skills, 400 runs per build (seeds from 0, 5000, 10000, 15000), before the change -> after evening out:
   mage 44 -> 54%, warrior 35 -> 41%. Mage is above the target; fusion skills and rule perks both add to it.
 - 2026-12-23, Mult (card order, skill cards, charms; `mult_hp_per_act` 1.4 / 2.8 / 8, Eternal x1.25 per act; shop and 20 heroes in): the bot
-  plays the order that raises the Mult most (`BattleBot`), `ORDER=0` ignores it. 80 runs: warrior 42%, mage 67% clear. With `ORDER=0`
+  plays the order that raises the Mult most (`BattleBot`), `ORDER=0` ignores it and never plays a skill card. 80 runs: warrior 42%, mage 67% clear. With `ORDER=0`
   0% / 0% and alone 12% / 12% (32 runs each). Best Mult per fight, median: x2-3 in act 1, x6-7 in act 2, x16-18 in act 3.
   A person plays the order worse than the bot, so its share may lie above the old 40% target. `SET=hp=1.4/2.8/8` tries other HP factors,
   `MAXACT=6` plays on into Eternal.
@@ -55,3 +55,7 @@
   2026-12-23: love skills +0.04 (Climb On, 3 hits for 8 s, tuned after the whole runs) to +0.07, median +0.047; Trust +0.01 or less, Close catches a hit in ~5% of fights.
   201 runs per class with heroes, TALK=0 -> 70: warrior 44 -> 48%, mage 63 -> 67%; love in 63 / 70% of runs, mostly in act 2.
 - 2026-12-23, talking together with Mult, charms and walking enemies (60 runs, `TALK=70`): warrior 56%, mage 68% (Mult alone: 42 / 67%).
+- 2026-12-23, a wrong element breaks the combo; same +0.2, Shadow/Light +0.4, opposite +0.5; `mult_hp_per_act` 1.6 / 3.8 / 13 (60 runs,
+  `TALK=70`): perfect order (`ORDER=1`) warrior 45%, mage 46%; half right (`ORDER=0.5`) 20 / 35%; everything played at once without
+  looking (`ORDER=0.001`) 13 / 35%. Before the break rule all three were the same (48-50 / 60-70%). `PARTS=1` prints what built the Mult.
+  Alone (24 runs): 8 / 16%, as good as unchanged by `solo_damage_factor` 0.25.

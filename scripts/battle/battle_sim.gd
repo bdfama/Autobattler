@@ -1312,17 +1312,20 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
 	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 \
-			or unit.get_status(BattleUnit.Status.SILENCE) > 0 or _held.has(unit):
+			or unit.get_status(BattleUnit.Status.SILENCE) > 0:
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)
+	if _held.has(unit):
+		_save_mana(unit, amount)
+		return
 	unit.mana = mini(unit.mana + amount, unit.max_mana)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
 	if unit.mana < unit.max_mana:
 		return
 	if hold_skills and unit.team == Team.PLAYER and not next_cast(unit).is_empty():
 		var ticks := maxi(int(round(rules.skill_card_seconds * TICKS_PER_SECOND)), 1)
-		_held[unit] = {"left": ticks, "total": ticks}
+		_held[unit] = {"left": ticks, "total": ticks, "saved": 0}
 		_emit("skill_ready", {"unit": unit.id})
 		return
 	unit.mana = 0
@@ -1336,10 +1339,19 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 
 ## Straight into the bar: never casts in the middle of something else, the next bit of mana does.
 func add_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or _held.has(unit):
+	if unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken"):
+		return
+	if _held.has(unit):
+		_save_mana(unit, amount)
 		return
 	unit.mana = clampi(unit.mana + amount, 0, unit.max_mana - 1)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
+
+
+## Mana that comes in while the skill card waits goes to the next bar, so waiting for the
+## right moment in the order costs nothing.
+func _save_mana(unit: BattleUnit, amount: int) -> void:
+	_held[unit]["saved"] = mini(_held[unit]["saved"] + maxi(amount, 0), unit.max_mana - 1)
 
 
 # ---------------------------------------------------------------- skill cards
@@ -1387,9 +1399,10 @@ func play_skill(unit: BattleUnit) -> bool:
 		return false
 	var element: int = next_cast(unit)["element"]
 	command_log.append({"tick": tick, "skill": unit.id})
+	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
 	mult.count_card(element, 0)
-	_cast_held(unit)
+	_cast_held(unit, saved)
 	_sync_spots()
 	return true
 
@@ -1446,8 +1459,9 @@ func _tick_cards() -> void:
 		elif _playable(unit):
 			_held[unit]["left"] -= 1
 			if _held[unit]["left"] <= 0:
+				var saved: int = _held[unit]["saved"]
 				_remove_card(unit, false)
-				_cast_held(unit)
+				_cast_held(unit, saved)
 
 
 func _remove_card(unit: BattleUnit, played: bool) -> void:
@@ -1462,9 +1476,10 @@ func _drop_card(unit: BattleUnit) -> void:
 	_remove_card(unit, false)
 
 
-func _cast_held(unit: BattleUnit) -> void:
-	unit.mana = 0
-	_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
+## `saved`: the mana it gained while the card waited, the start of the next bar.
+func _cast_held(unit: BattleUnit, saved: int) -> void:
+	unit.mana = saved
+	_emit("mana", {"unit": unit.id, "mana": saved, "max_mana": unit.max_mana})
 	if unit.target == null or not unit.target.is_alive():
 		var foes := living(Team.ENEMY)
 		if unit.is_commander:
