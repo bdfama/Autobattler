@@ -87,7 +87,7 @@ func _make(index: int) -> Button:
 	var picture := TextureRect.new()
 	picture.name = "Picture"
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.position = Vector2(2, 2)
 	picture.size = TILE - Vector2(4, 4)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE

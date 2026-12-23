@@ -37,9 +37,7 @@ func _init() -> void:
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(rect)
 	_art.name = "Picture"
-	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_art.clip_contents = true
-	_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	# The part still to charge is darkened by a cover, so no shader is needed for it.
 	_shade.name = "Uncharged"
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -75,6 +73,8 @@ func fit(height: float) -> void:
 	var side := minf(PORTRAIT, height - 4.0)
 	_portrait.position = Vector2(2, 2)
 	_portrait.size = Vector2(side, side)
+	_art.position = Vector2(side + 2, 2)
+	_art.size = Vector2(SIZE.x - side - 4, height - 4)
 	var icon := clampf(height - 30.0, 14.0, 22.0)
 	_icons.position = Vector2(side + 5, 2)
 	for child: Control in _icons.get_children():
