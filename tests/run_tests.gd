@@ -140,6 +140,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/fusion_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/reach_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
+	if _mine(): await preload("res://tests/pick_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_battle_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fight_screen_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
@@ -4219,7 +4220,7 @@ func _test_aimed_spells() -> void:
 		return str([run.tick, run.commander.hp, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.command_log])
 	check(fight.call() == fight.call(), "same seed and aims give the same fight")
 
-	check(card("mending_light").build_description(1).contains("to the weakest hero in the circle"), "weakest text")
+	check(card("mending_light").build_description(1).contains("to the chosen or weakest hero in the circle"), "weakest text")
 	var drain := card("life_drain").build_description(1)
 	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to your weakest hero"), "drain text: " + drain)
 

@@ -22,6 +22,9 @@ enum Target {
 const ENEMY_TARGETS: Array[Target] = [Target.ENEMY, Target.RANDOM_ENEMY, Target.ALL_ENEMIES,
 	Target.WEAKEST_ENEMY, Target.STRONGEST_ENEMY, Target.FULLEST_ENEMY]
 
+## Targets that are one or a few enemies the player can choose from.
+const PICKED_ENEMIES: Array[Target] = [Target.ENEMY, Target.WEAKEST_ENEMY, Target.STRONGEST_ENEMY, Target.FULLEST_ENEMY]
+
 @export var target: Target = Target.ENEMY
 ## How many units the single-unit targets pick (ignored by SELF and ALL_*).
 @export var target_count: int = 1
@@ -48,6 +51,10 @@ func describe(_level: int) -> String:
 
 func targets_enemies() -> bool:
 	return target in ENEMY_TARGETS
+
+
+static func any_picks_enemy(effects: Array) -> bool:
+	return effects.any(func(e: Effect) -> bool: return e != null and e.target in PICKED_ENEMIES)
 
 
 ## describe() on a card; `circle` when this effect only reaches the aimed circle.
@@ -83,17 +90,17 @@ func noun(circle: bool) -> String:
 		Target.WEAKEST_ALLY:
 			if n > 1:
 				return "%s %d weakest heroes%s" % ["the" if circle else "your", n, inside]
-			return ("the weakest hero" + inside) if circle else "your weakest hero"
+			return ("the chosen or weakest hero" + inside) if circle else "your weakest hero"
 		Target.WEAKEST_ENEMY:
-			return ("the %d weakest enemies" % n if n > 1 else "the weakest enemy") + inside
+			return ("the %d weakest enemies" % n if n > 1 else "the %sweakest enemy" % ("chosen or " if circle else "")) + inside
 		Target.STRONGEST_ENEMY:
-			return ("the %d strongest enemies" % n if n > 1 else "the strongest enemy") + inside
+			return ("the %d strongest enemies" % n if n > 1 else "the %sstrongest enemy" % ("chosen or " if circle else "")) + inside
 		Target.FULLEST_ENEMY:
-			return ("the %d enemies with the most charge" % n if n > 1 else "the enemy with the most charge") + inside
+			return ("the %d enemies with the most charge" % n if n > 1 else ("the chosen enemy or the one with the most charge" if circle else "the enemy with the most charge")) + inside
 		Target.STRONGEST_ALLY:
 			if n > 1:
 				return "%s %d strongest heroes%s" % ["the" if circle else "your", n, inside]
-			return ("the strongest hero" + inside) if circle else "your strongest hero"
+			return ("the chosen or strongest hero" + inside) if circle else "your strongest hero"
 		Target.YOU:
 			return "you"
 		Target.ALLY:

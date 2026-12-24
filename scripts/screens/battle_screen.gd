@@ -1014,31 +1014,36 @@ func _aimed_at() -> Vector2:
 func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
 	if phase != Phase.FIGHT or _busy():
 		return false
-	if _aim.skill == unit or sim.skill_aim(unit).is_empty():
+	if _aim.skill == unit or not _needs_pointing(unit):
 		return cast_skill(unit)
 	_aim.start_skill(unit, press_at)
 	return _aim.skill == unit
 
 
-## Your own skill: an aimed one waits for a click on the field (a second press picks the best aim),
+## True if a skill card waits for a click on the field or on a unit.
+func _needs_pointing(unit: BattleUnit) -> bool:
+	return not sim.skill_aim(unit).is_empty() or not sim.skill_picks(unit).is_empty()
+
+
+## Your own skill: one that is aimed or hits one enemy waits for a click (a second press picks for you),
 ## the others work at once.
 func play_player_skill(index: int) -> bool:
 	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size() or not sim.player_skill_cards()[index]["ready"]:
 		return false
 	var card := sim.player_skills[index]
-	if not card.data.is_aimed() or _aim.card == card:
+	if _aim.card == card or (not card.data.is_aimed() and sim.card_picks(card).is_empty()):
 		return cast_player_skill(index)
 	_aim.start(card, false)
 	return _aim.card == card
 
 
-func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null) -> bool:
 	_aim.cancel()
 	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size():
 		return false
 	var data := sim.player_skills[index].data
 	var breaks := sim.mult.breaks(data.element, data.combo_type)
-	if not sim.play_player_skill(index, aim):
+	if not sim.play_player_skill(index, aim, focus):
 		return false
 	_mult_view.push_trail(data.element, data.combo_type, breaks)
 	Sfx.play("card")
@@ -1046,13 +1051,13 @@ func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	return true
 
 
-func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null) -> bool:
 	_aim.cancel()
 	if phase != Phase.FIGHT or _busy():
 		return false
 	var next := sim.next_cast(unit)
 	var breaks: bool = not next.is_empty() and sim.mult.breaks(next["element"], next["combo_type"])
-	if not sim.play_skill(unit, aim):
+	if not sim.play_skill(unit, aim, focus):
 		return false
 	_mult_view.push_trail(next["element"], next["combo_type"], breaks)
 	Sfx.play("card")
@@ -1254,7 +1259,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 		_deny(card)
 	elif phase == Phase.FIGHT:
 		_aim.cancel()
-		if card.data.is_aimed() or (card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()):
+		if card.data.is_aimed() or not sim.card_picks(card).is_empty():
 			_aim.start(card, false)
 		else:
 			cast(card)
@@ -1271,11 +1276,12 @@ func _on_you_clicked() -> void:
 		_select_unit(sim.commander)
 
 
-## Pays for a card and plays it. `focus` gets the effects meant for yourself (null = You),
+## Pays for a card and plays it. `focus` is the clicked unit: it gets the effects meant for yourself
+## (null = You) or is the enemy that is hit (null = the card picks),
 ## `aim` is where an aimed card lands (NO_AIM = the sim picks the best spot).
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	if sim != null and sim.player_skills.has(card):
-		return cast_player_skill(sim.player_skills.find(card), aim)
+		return cast_player_skill(sim.player_skills.find(card), aim, focus)
 	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _busy():
 		return false
 	deck.pay(card)
@@ -1399,7 +1405,7 @@ func _after_slot() -> void:
 func _on_skill_card_pressed(unit: BattleUnit, at: Vector2) -> void:
 	if _slot_open():
 		_skill_drag = unit
-		if sim.skill_aim(unit).is_empty():
+		if not _needs_pointing(unit):
 			return
 	play_skill(unit, at)
 
@@ -1450,7 +1456,7 @@ func _slot_input(event: InputEventMouse) -> bool:
 			return false
 		if on_slot:
 			return slot_skill(unit)
-		if not _aim.active() and sim.skill_aim(unit).is_empty():
+		if not _aim.active() and not _needs_pointing(unit):
 			var held := _hand_view.card_for_unit(unit)
 			if (held != null and held.covers_point(click.global_position)) or not _ui_covers(click.global_position):
 				cast_skill(unit)
@@ -2490,11 +2496,13 @@ func _sync_preview() -> void:
 	var card: CardInstance = null
 	var unit: BattleUnit = null
 	var aim := BattleSim.NO_AIM
+	var focus: BattleUnit = null
 	if sim.planning and not _busy() and _info == null:
 		if _aim.active():
 			card = _aim.card
 			unit = _aim.skill
 			aim = _aimed_at()
+			focus = _aim.focus()
 		else:
 			var hovered := _hand_view.hovered_card()
 			if hovered != null and hovered.unit != null:
@@ -2505,15 +2513,15 @@ func _sync_preview() -> void:
 				unit = _hover_unit
 			elif _player_tiles.hovered_index() >= 0:
 				card = sim.player_skills[_player_tiles.hovered_index()]
-	var key: Array = [card, unit, aim, sim.tick, sim.command_log.size()]
+	var key: Array = [card, unit, aim, focus, sim.tick, sim.command_log.size()]
 	if key == _preview_key:
 		return
 	_preview_key = key
 	var entries := {}
 	if unit != null:
-		entries = DamagePreview.skill(sim, unit, aim)
+		entries = DamagePreview.skill(sim, unit, aim, focus)
 	elif card != null:
-		entries = DamagePreview.card(sim, card, aim)
+		entries = DamagePreview.card(sim, card, aim, focus)
 	for other in sim.units:
 		if other.team == BattleSim.Team.ENEMY and _tokens.has(other.id):
 			_tokens[other.id].set_preview(entries.get(other.id, {}), other.hp, other.max_hp)

@@ -192,6 +192,9 @@ func build_description(level: int = 1) -> String:
 			# Effects word their area as a circle; lines rename it.
 			if is_aimed() and aim_shape != AimShape.CIRCLE:
 				text = text.replace("in the circle", "in the row" if aim_shape == AimShape.ROW else "in the column")
+			elif is_castable():
+				# One enemy without an area: the player clicks it (BattleSim.card_picks).
+				text = text.replace("the strongest enemy", "the chosen enemy").replace("the weakest enemy", "the chosen enemy")
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:

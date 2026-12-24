@@ -140,6 +140,9 @@ var _you_toughness: float = 1.0
 var _lifesteal_pool: float = 0.0
 ## Target of the SELF effects of the spell being played.
 var _spell_focus: BattleUnit = null
+## The unit the player clicked for the card or skill being played, or null: single-target effects
+## that can reach it take it first.
+var _chosen: BattleUnit = null
 ## Circle of the aimed card whose own effects are resolving; NO_AIM = no limit.
 var _aim: Vector2 = NO_AIM
 var _aim_radius: float = 0.0
@@ -1116,6 +1119,7 @@ func skip_to_end() -> Array[Dictionary]:
 
 ## Plays a spell card now. Returns false while the turn runs or when the battle is over.
 ## `aim` is the center of an aimed card's area in cell units; NO_AIM picks best_aim().
+## `focus` is the clicked unit: a hero or You for SELF effects, else who a single-target effect hits.
 func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_AIM) -> bool:
 	if finished or not planning:
 		return false
@@ -1123,11 +1127,12 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	if not card.data.is_aimed():
 		aim = NO_AIM
 	elif aim == NO_AIM:
-		aim = best_aim(card)
+		aim = best_aim(card) if focus == null else Vector2(focus.cell)
 	command_log.append({"tick": tick, "turn": turn, "card": String(card.data.id), "level": card.level,
 		"focus": focus.id if focus != null else "", "aim": aim})
 	cards_played += 1
-	_spell_focus = focus if focus != null and focus.is_alive() else null
+	_chosen = focus if focus != null and focus.is_alive() else null
+	_spell_focus = _chosen if _chosen != null and _chosen.team == Team.PLAYER and not card.data.is_aimed() else null
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
 	var from_hand := not player_skills.has(card)
@@ -1174,6 +1179,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 				add_mana(unit, GameRules.charge_share(10))
 	_spell = {}
 	_aim = NO_AIM
+	_chosen = null
 	for perk in card.perks:
 		for effect in perk.cast_effects:
 			if effect != null:
@@ -1284,11 +1290,13 @@ func _cast_pair(pair: SkillComboData, kind: StringName, level: int = 0) -> void:
 	var foes := living(Team.ENEMY)
 	var target: BattleUnit = null
 	if not foes.is_empty():
-		target = _closest_to_aim(foes) if _aim != NO_AIM and _aim_enemies else _closest_to_source(commander, foes)
+		target = chosen_foe()
+		if target == null:
+			target = _closest_to_aim(foes) if _aim != NO_AIM and _aim_enemies else _closest_to_source(commander, foes)
 	var shape := _effect_shape(pair.effects)
 	_emit("skill", {"unit": commander.id, "name": pair.display_name, "fx": _combo_fx(pair), "combo": true, "kind": kind,
 		"aoe": shape["aoe"], "allies": shape["allies"], "target": target.id if target != null else ""})
-	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source, _no_marks]
+	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source, _no_marks, _chosen]
 	_source = FightSources.source(&"reaction", pair.id, pair.display_name, commander)
 	_row(_source)["uses"] += 1
 	_spell = {}
@@ -1297,6 +1305,7 @@ func _cast_pair(pair: SkillComboData, kind: StringName, level: int = 0) -> void:
 	_caster = commander
 	_spell_focus = null
 	_aim = NO_AIM
+	_chosen = null
 	_no_marks = true
 	for effect in pair.effects:
 		if effect != null:
@@ -1309,11 +1318,12 @@ func _cast_pair(pair: SkillComboData, kind: StringName, level: int = 0) -> void:
 	_spell = previous[5]
 	_source = previous[6]
 	_no_marks = previous[7]
+	_chosen = previous[8]
 
 
 ## Living units an aimed card would hit with its area at `aim`: not everyone inside when it only
-## picks some of them (a random pick shows all it can choose from).
-func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
+## picks some of them (a random pick shows all it can choose from). `chosen` is the clicked unit.
+func aim_targets(card: CardInstance, aim: Vector2, chosen: BattleUnit = null) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	if not card.data.is_aimed():
 		return result
@@ -1323,7 +1333,7 @@ func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
 	for effect in card.data.effects:
 		if effect == null or effect.targets_enemies() != enemies:
 			continue
-		for unit in _aim_picks(effect, inside, aim):
+		for unit in _aim_picks(effect, inside, aim, chosen):
 			if not result.has(unit):
 				result.append(unit)
 	# A player without fighters is their own ally, wherever they aim.
@@ -1333,22 +1343,72 @@ func aim_targets(card: CardInstance, aim: Vector2) -> Array[BattleUnit]:
 
 
 ## The units `inside` the area that `effect` picks, like get_targets() does.
-func _aim_picks(effect: Effect, inside: Array[BattleUnit], aim: Vector2) -> Array[BattleUnit]:
+func _aim_picks(effect: Effect, inside: Array[BattleUnit], aim: Vector2, chosen: BattleUnit) -> Array[BattleUnit]:
 	match effect.target:
 		Effect.Target.ENEMY, Effect.Target.ALLY:
 			var rest := inside.duplicate()
 			var result: Array[BattleUnit] = []
 			while result.size() < effect.target_count and not rest.is_empty():
-				var next := _closest_to(rest, aim)
+				var next := chosen if rest.has(chosen) else _closest_to(rest, aim)
 				result.append(next)
 				rest.erase(next)
 			return result
 		Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.WEAKEST_ENEMY, \
 				Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY:
-			return _pick(inside, effect.target, effect.target_count)
+			return _pick(inside, effect.target, effect.target_count, chosen)
 		Effect.Target.SELF:
 			return []
 	return inside
+
+
+## The enemy the player clicked for what is being played, or null.
+func chosen_foe() -> BattleUnit:
+	return _chosen if _chosen != null and _chosen.is_alive() and _chosen.team == Team.ENEMY else null
+
+
+## Units to click one of when playing `card`, which has no area to aim: enemies for a card that hits
+## one of them, heroes and You for one that goes on a chosen hero. Empty = it is played at once.
+func card_picks(card: CardInstance) -> Array[BattleUnit]:
+	var result: Array[BattleUnit] = []
+	if card.data.is_aimed() or not card.data.is_castable():
+		return result
+	if Effect.any_picks_enemy(card.data.effects):
+		result.append_array(living(Team.ENEMY))
+	# Skills of the Player are about the Player.
+	if card.data.needs_target() and not player_skills.has(card) and not living(Team.PLAYER).is_empty():
+		result.append_array(living(Team.PLAYER))
+		result.append(commander)
+	return result
+
+
+## The same for the next skill of `unit` when it has no shape to aim: enemies when a fusion or gear
+## skill or an ability hits one of them, heroes in reach when it helps the weakest one.
+func skill_picks(unit: BattleUnit) -> Array[BattleUnit]:
+	var result: Array[BattleUnit] = []
+	if not skill_aim(unit).is_empty():
+		return result
+	var at_enemy := Effect.any_picks_enemy(unit.ability_effects) \
+		or (not unit.part_ability.is_empty() and Effect.any_picks_enemy(unit.part_ability["effects"])) \
+		or unit.skill_casts.any(func(cast: Dictionary) -> bool: return Effect.any_picks_enemy(cast["effects"]))
+	if not unit.hero_skills.is_empty():
+		var entry := _hero_entry(unit, unit.next_skill)
+		if entry.has("fusion"):
+			at_enemy = at_enemy or FusionRules.PICKS.has(entry["fusion"].id)
+		else:
+			var skill: Dictionary = HeroSkill.TEMPLATES[entry["index"]]
+			if (skill.has("shield") or skill.has("heal") or skill.get("buff", "") == "allies") and not unit.companion \
+					and (entry["unit"] as UnitData).hero_class.support_reach == HeroClassData.Reach.WEAKEST_ALLY:
+				result.append_array(_support_picks(unit))
+	if at_enemy:
+		result.append_array(living(Team.ENEMY))
+	return result
+
+
+## Heroes within the cast range of `unit`.
+func _support_picks(unit: BattleUnit) -> Array[BattleUnit]:
+	var result: Array[BattleUnit] = []
+	result.assign(living(unit.team).filter(func(u: BattleUnit) -> bool: return _in_reach(unit.cell, Vector2(u.cell), _cast_range(unit))))
+	return result
 
 
 ## Where to aim when nobody does (a cell; lines and circles smaller than a cell also try half cells): most units in the area, then most missing HP (heals)
@@ -1890,17 +1950,18 @@ func player_skill_cards() -> Array[Dictionary]:
 
 ## Plays your own skill `index` like a card that costs nothing; it starts to charge again.
 ## outlook(player_skills[index], aim) says what it does to the combo.
-func play_player_skill(index: int, aim: Vector2 = NO_AIM) -> bool:
+func play_player_skill(index: int, aim: Vector2 = NO_AIM, focus: BattleUnit = null) -> bool:
 	if finished or not planning or index < 0 or index >= player_skills.size() \
 			or _player_charge[index] < player_skills[index].data.player_charge_turns():
 		return false
 	_player_charge[index] = 0
-	return play_spell(player_skills[index], null, aim)
+	return play_spell(player_skills[index], focus, aim)
 
 
 ## Plays the skill card of `unit`: the order and the Mult first, then the skill. `aim` is for
 ## an aimed skill (skill_aim), NO_AIM picks best_skill_aim(); an aim that hits nobody is refused.
-func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
+## `focus` is the clicked unit (skill_picks), null leaves the choice to the skill.
+func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = null) -> bool:
 	if finished or not planning or not _held.has(unit) or not _playable(unit):
 		return false
 	if skill_aim(unit).is_empty():
@@ -1910,12 +1971,15 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
 	elif skill_aim_targets(unit, aim).is_empty():
 		return false
 	var card := next_cast(unit)
-	command_log.append({"tick": tick, "turn": turn, "skill": unit.id, "aim": aim})
+	command_log.append({"tick": tick, "turn": turn, "skill": unit.id, "aim": aim,
+		"focus": focus.id if focus != null else ""})
 	cards_played += 1
+	_chosen = focus if focus != null and focus.is_alive() else null
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
 	_count_card(card["element"], 0, card["combo_type"])
 	_cast_held(unit, saved, aim)
+	_chosen = null
 	mult.end_detonate()
 	_sync_spots()
 	return true
@@ -2000,7 +2064,7 @@ func _cast_or_walk(unit: BattleUnit, aim: Vector2, saved: int) -> void:
 			if not plan["in_range"] and plan["possible"]:
 				# Counted now, as if it was cast: the delayed cast keeps this Mult.
 				_casting[unit] = {"aim": wanted, "factor": mult.hit_value(), "saved": saved, "until": tick + CAST_WALK_MAX_TICKS,
-					"next": float(tick)}
+					"next": float(tick), "chosen": _chosen}
 				unit.mana = 0
 				_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
 				_emit("cast_walk", {"unit": unit.id, "cell": plan["cell"], "aim": wanted})
@@ -2033,7 +2097,9 @@ func _walk_to_cast(unit: BattleUnit, rooted: bool) -> void:
 	if not _in_reach(unit.cell, aim, _cast_range(unit)) or skill_aim_targets(unit, aim).is_empty():
 		aim = NO_AIM
 	_mult_override = entry["factor"]
+	_chosen = entry["chosen"]
 	cast_all(unit, {}, aim)
+	_chosen = null
 	_mult_override = -1.0
 	if unit.is_alive() and unit.max_mana > 0 and entry["saved"] > 0:
 		add_mana(unit, entry["saved"])
@@ -2121,7 +2187,7 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 		_source = _cast_source(unit, &"hero_skill", &"ability", unit.ability_name)
 		for effect in unit.ability_effects:
 			if effect != null:
-				effect.apply(self, unit, unit.level - 1, unit.target)
+				effect.apply(self, unit, unit.level - 1, _cast_focus(unit))
 		_source = previous_source
 		_caster = null
 		_magic = false
@@ -2137,7 +2203,7 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 		_source = _cast_source(unit, &"hero_skill", &"part_ability", part["name"])
 		for effect: Effect in part["effects"]:
 			if effect != null:
-				effect.apply(self, unit, part["level"] - 1, unit.target)
+				effect.apply(self, unit, part["level"] - 1, _cast_focus(unit))
 		_source = previous_source
 		_caster = null
 		_magic = false
@@ -2160,7 +2226,7 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 			break
 		var shape := _effect_shape(cast["effects"])
 		_emit("skill", {"unit": unit.id, "name": cast["name"], "fx": cast["fx"], "combo": cast["combo"], "aoe": shape["aoe"],
-			"allies": shape["allies"], "target": unit.target.id if unit.target != null else ""})
+			"allies": shape["allies"], "target": _cast_focus(unit).id if _cast_focus(unit) != null else ""})
 		_current_element = cast["element"]
 		_magic = true
 		_caster = unit
@@ -2168,7 +2234,7 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 		_source = _cast_source(unit, &"skill", cast["id"], cast["name"])
 		for effect: Effect in cast["effects"]:
 			if effect != null:
-				effect.apply(self, unit, cast["level"] - 1, unit.target)
+				effect.apply(self, unit, cast["level"] - 1, _cast_focus(unit))
 		_source = previous_source
 		_caster = null
 		_magic = false
@@ -2185,6 +2251,12 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 	if echo.is_empty():
 		set_bar(unit)
 	_check_end()
+
+
+## Who the ability and the gear skills of `unit` hit: the clicked enemy, else its own target.
+func _cast_focus(unit: BattleUnit) -> BattleUnit:
+	var foe := chosen_foe()
+	return foe if foe != null and unit.team == Team.PLAYER else unit.target
 
 
 ## The Void Twin casts the same skills again, weaker; not the fusion skill itself.
@@ -2207,7 +2279,7 @@ func _repeat_by_twin(unit: BattleUnit, index: int) -> void:
 		_repeat_factor = share
 		for effect: Effect in cast["effects"]:
 			if effect != null:
-				effect.apply(self, unit, cast["level"] - 1, unit.target)
+				effect.apply(self, unit, cast["level"] - 1, _cast_focus(unit))
 		_repeat_factor = 1.0
 		_current_element = previous[0]
 		_magic = previous[1]
@@ -2534,6 +2606,10 @@ func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach, cast_range: flo
 			return result
 		HeroClassData.Reach.WEAKEST_ALLY:
 			var all := get_targets(unit, Effect.Target.WEAKEST_ALLY)
+			if _chosen != null and _support_picks(unit).has(_chosen):
+				result.append(_chosen)
+				result.append_array(all.filter(func(u: BattleUnit) -> bool: return u.is_commander))
+				return result
 			if cast_range == INF or all.all(func(u: BattleUnit) -> bool: return u.is_commander or _in_reach(unit.cell, Vector2(u.cell), cast_range)):
 				return all
 			var near := living(unit.team).filter(func(u: BattleUnit) -> bool: return _in_reach(unit.cell, Vector2(u.cell), cast_range))
@@ -3047,13 +3123,14 @@ func _relic_hook(hook: Callable) -> void:
 func apply_relic_effects(effects: Array[Effect], source: BattleUnit, element: CardData.Element, focus: BattleUnit = null) -> bool:
 	if finished:
 		return false
-	var previous := [_current_element, _magic, _caster, _spell_focus, _reacting, _aim, _spell, _source]
+	var previous := [_current_element, _magic, _caster, _spell_focus, _reacting, _aim, _spell, _source, _chosen]
 	_spell = {}
 	_current_element = element
 	_magic = true
 	_caster = source
 	_spell_focus = null
 	_aim = NO_AIM
+	_chosen = null
 	_reacting = false
 	for effect in effects:
 		if effect != null:
@@ -3066,6 +3143,7 @@ func apply_relic_effects(effects: Array[Effect], source: BattleUnit, element: Ca
 	_aim = previous[5]
 	_spell = previous[6]
 	_source = previous[7]
+	_chosen = previous[8]
 	return true
 
 
@@ -3149,7 +3227,7 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 
 ## Targets of an effect, remembered for the level bonuses of a spell.
 func effect_targets(source: BattleUnit, effect: Effect, focus: BattleUnit = null) -> Array[BattleUnit]:
-	var result := get_targets(source, effect.target, focus, effect.target_count)
+	var result := get_targets(source, effect.target, focus, effect.target_count, _chosen)
 	if not _spell.is_empty():
 		for unit in result:
 			if not _spell["touched"].has(unit):
@@ -3157,7 +3235,9 @@ func effect_targets(source: BattleUnit, effect: Effect, focus: BattleUnit = null
 	return result
 
 
-func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = null, count: int = 1) -> Array[BattleUnit]:
+## `focus` is the unit being hit; `chosen` the one the player clicked, taken first when it can be reached.
+func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = null, count: int = 1,
+		chosen: BattleUnit = null) -> Array[BattleUnit]:
 	var foe_team := Team.ENEMY if source.team == Team.PLAYER else Team.PLAYER
 	var foes := living(foe_team)
 	var allies := living(source.team)
@@ -3180,6 +3260,9 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 			if focus != null and focus.is_alive():
 				result.append(focus)
 				rest.erase(focus)
+			elif rest.has(chosen) and count > 0 and not _reacting:
+				result.append(chosen)
+				rest.erase(chosen)
 			while result.size() < count and not rest.is_empty() and not _reacting:
 				var next := _closest_to_aim(rest) if aimed and _aim_enemies else _closest_to_source(source, rest)
 				result.append(next)
@@ -3207,13 +3290,15 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 			if source.team == Team.PLAYER and commander.is_alive():
 				result.append(commander)
 		Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY:
-			result = _pick(allies, target, count)
+			result = _pick(allies, target, count, chosen)
 		Effect.Target.WEAKEST_ENEMY, Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY:
-			result = _pick(foes, target, count)
+			result = _pick(foes, target, count, chosen)
 		Effect.Target.ALLY:
 			var rest := allies.duplicate()
 			while result.size() < count and not rest.is_empty():
-				var next := _closest_to_aim(rest) if aimed and not _aim_enemies else _closest_to_source(source, rest)
+				var next: BattleUnit = chosen
+				if not rest.has(chosen):
+					next = _closest_to_aim(rest) if aimed and not _aim_enemies else _closest_to_source(source, rest)
 				result.append(next)
 				rest.erase(next)
 	var friendly := target in [Effect.Target.ALL_ALLIES, Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]
@@ -3226,11 +3311,11 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 	return result
 
 
-func _pick(candidates: Array[BattleUnit], kind: Effect.Target, count: int) -> Array[BattleUnit]:
+func _pick(candidates: Array[BattleUnit], kind: Effect.Target, count: int, chosen: BattleUnit = null) -> Array[BattleUnit]:
 	var rest := candidates.duplicate()
 	var result: Array[BattleUnit] = []
 	while result.size() < count and not rest.is_empty():
-		var next := _ranked(rest, kind)
+		var next := chosen if rest.has(chosen) else _ranked(rest, kind)
 		result.append(next)
 		rest.erase(next)
 	return result
@@ -3501,7 +3586,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_emit("reaction", {"unit": source.id, "target": target.id, "name": combo.display_name, "fx": _combo_fx(combo),
 		"aoe": shape["aoe"], "allies": shape["allies"]})
 	charm_rules.on_reaction(tick)
-	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source]
+	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source, _chosen]
 	_source = _unit_source(source, &"reaction", combo.id, combo.display_name)
 	if not _source.is_empty():
 		_row(_source)["uses"] += 1
@@ -3511,6 +3596,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_caster = source
 	_spell_focus = null
 	_aim = NO_AIM
+	_chosen = null
 	_reacting = true
 	_reaction_name = combo.display_name
 	_reaction_element = element
@@ -3531,6 +3617,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_aim = previous[4]
 	_spell = previous[5]
 	_source = previous[6]
+	_chosen = previous[7]
 	if relic_rules != null:
 		relic_rules.on_reaction(self, source, target, combo, old_mark)
 
