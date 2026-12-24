@@ -391,7 +391,7 @@ func _hero_button(hero: CardInstance, picture_size: float) -> Button:
 	box.add_theme_constant_override("separation", 2 if stays else 8)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
-	var picture := PieceIcon.make_hero_picture(hero.data, picture_size, picture_size, PieceIcon.is_hybrid(hero), hero.level)
+	var picture := PieceIcon.make_hero_picture(hero.data, picture_size, picture_size, UnitSprite.merged_look(hero), hero.level)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -598,7 +598,7 @@ func _portrait(piece: CardInstance, result: bool) -> Control:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 1)
 	frame.add_child(box)
-	var picture := PieceIcon.make_picture(piece.data, PORTRAIT, false, piece.level)
+	var picture := PieceIcon.make_picture(piece.data, PORTRAIT, "", piece.level)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(picture)
 	if result and piece.part != null:
