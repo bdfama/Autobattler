@@ -10,7 +10,7 @@
 script = ExtResource("2_1nyqt")
 target = 2
 
-[sub_resource type="Resource" id="Resource_fimm2"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_vcwpt")
 target = 2
 
@@ -21,6 +21,6 @@ display_name = "Fire Nova"
 kind = 5
 element = 3
 rarity = 1
-effects = Array[ExtResource("1_2bshw")]([SubResource("Resource_0fhlb"), SubResource("Resource_fimm2")])
+effects = Array[ExtResource("1_2bshw")]([SubResource("Resource_0fhlb"), SubResource("Terms_1")])
 max_uses = 0
 art = ExtResource("art")

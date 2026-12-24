@@ -12,7 +12,7 @@ amount = 100
 per_level = 50
 target = 2
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 0
 stacks = 3
@@ -30,7 +30,7 @@ rarity = 2
 cost = 0
 art = ExtResource("a")
 flavor_text = "The sky answers."
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 max_uses = 0
 charge_seconds = 22.0
 in_reward_pool = false

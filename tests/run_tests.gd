@@ -110,6 +110,7 @@ func _initialize() -> void:
 	if _mine(): _test_fusion_fx()
 	if _mine(): await _test_merge_morph()
 	if _mine(): _test_effect_icons()
+	if _mine(): _test_term_list()
 	if _mine(): _test_rarity_marks()
 	if _mine(): _without_mult_gain(_test_reaction_numbers)
 	if _mine(): await _test_placement_spots()
@@ -161,6 +162,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/charm_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/terms_tests.gd").new(self).run() # terms
 	if _mine(): await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
@@ -1316,7 +1318,7 @@ func _test_spell_screens() -> void:
 	check(not shown.is_empty() and shown.all(fits), "spell sub-filters")
 	builder.free()
 	var token: GDScript = load("res://scripts/ui/unit_token.gd")
-	check(token.short_note("+12% attack, +12% magic damage, +5 armor") == "+12% attack\n+12% magic +1", "short buff notes")
+	check(token.short_note("+12 Strength, +10% damage taken, +15% Crit") == "+12 Strength\n+10% taken +1", "short buff notes")
 
 
 func _clear_defenses(unit: BattleUnit) -> void:
@@ -2658,7 +2660,7 @@ func _test_you_fights() -> void:
 	var bare := _solo(_you([]))
 	check(bare.commander.max_hp == 50 and bare.commander.strength == strength and bare.commander.attack == 0,
 		"lone wolf without gear: toughness and Strength only")
-	check(bare.you_bonus() == {"spots": 4, "attack": 0, "hp": 0, "less_damage": int(round((1.0 - 1.0 / toughness) * 100.0)), "strength": strength, "magic": strength}, "bonus: %s" % bare.you_bonus())
+	check(bare.you_bonus() == {"spots": 4, "hp": 0, "less_damage": int(round((1.0 - 1.0 / toughness) * 100.0)), "strength": strength}, "bonus: %s" % bare.you_bonus())
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
 	check(you.max_hp == 60 and you.hp == 36, "Lone Wolf leaves the bar alone: %d/%d" % [you.hp, you.max_hp])
@@ -3513,7 +3515,7 @@ func _test_merge_popup() -> void:
 		var gained: Array = popup.gains(keep, other)
 		check(rows["heart"]["old"] == str(before.max_hp) and rows["sword"]["old"] == str(before.attack), "old stats are those of the hero panel")
 		check(rows["level"]["new"] == str(preview.level) and rows["slot"]["new"] == str(preview.item_slots()), "level and slots from the preview")
-		for id: String in ["level", "heart", "sword", "magic", "skill", "slot"]:
+		for id: String in ["level", "heart", "sword", "block", "skill", "slot"]:
 			check(rows.has(id) and not rows[id]["minor"], "%s always has a row" % id)
 		var kinds: Array = lost.map(func(i: Dictionary) -> String: return i["kind"])
 		check(kinds.has("hero") and kinds.has("board"), "the other hero and its place are lost")
@@ -3525,9 +3527,10 @@ func _test_merge_popup() -> void:
 			run.pending_level_ups.clear()
 			var after: BattleUnit = run.preview_unit(keep)
 			check(rows["heart"]["new"] == str(after.max_hp) and rows["sword"]["new"] == str(after.attack), "the merge gives the promised stats")
-			for id: String in ["crit", "magic", "armor", "resist"]:
-				var stat: String = {"crit": "crit_chance", "magic": "magic_power", "armor": "armor", "resist": "magic_resist"}[id]
-				check(int(signf(after.get(stat) - before.get(stat))) == (rows[id]["better"] if rows.has(id) else 0), "%s gets better or worse as shown" % id)
+			var numbers := func(u: BattleUnit) -> Dictionary: return {"crit": u.crit_chance, "up": u.strength_total(),
+				"block": roundi(u.max_hp * u.block_percent / 100.0)}
+			for id: String in ["crit", "up", "block"]:
+				check(int(signf(numbers.call(after)[id] - numbers.call(before)[id])) == (rows[id]["better"] if rows.has(id) else 0), "%s gets better or worse as shown" % id)
 			keep.part = null
 			keep.origin = CardInstance.Origin.NATURE
 			keep.perks.clear()
@@ -3645,6 +3648,17 @@ func _test_effect_icons() -> void:
 	for skill: CardData in lib.cards.values():
 		if skill.kind == CardData.Kind.SKILL:
 			check(not icons.of_skill_card(skill, 1).is_empty(), "%s in icons" % skill.id)
+
+
+## Every term is explained from Terms, with an icon that exists.
+func _test_term_list() -> void:
+	var terms: GDScript = load("res://scripts/ui/term_list.gd")
+	check(terms.found("Gain 20 Strength, then Weak and stunned.") == ["Strength", "Weak", "Stun"], "terms in a text")
+	check(terms.found("More power and multiple hits").is_empty(), "plain words are no terms")
+	var box: VBoxContainer = terms.box(Terms.TEXT.keys(), 500.0)
+	check(box.get_child_count() == Terms.TEXT.size() and box.get_children().all(func(r: Node) -> bool: return r.get_child(0).texture != null),
+		"a row with an icon per term")
+	box.free()
 
 
 ## Every grade has its own gem on cards, heroes, gear and relics.
@@ -5624,7 +5638,7 @@ func _test_victory_tabs() -> void:
 	press.call(KEY_E)
 	check(panel.tab == 1 and panel.counting() and panel.find_child("Team0", true, false) == null, "E opens Defense, also during the count")
 	var tank: Node = panel.find_child("Defense0", true, false)
-	var values: Array = ["Taken", "Shield", "Healed"].map(func(n: String) -> String: return tank.find_child(n, true, false).find_child("Value", true, false).text)
+	var values: Array = ["Taken", "Block", "Healed"].map(func(n: String) -> String: return tank.find_child(n, true, false).find_child("Value", true, false).text)
 	check(name_of.call("Defense0") == "Tank" and values == ["80", "12", "5"] and tank.find_child("Best", true, false) != null,
 		"Defense shows taken, shielded and healed, the most on top: %s" % [values])
 	press.call(KEY_Q)

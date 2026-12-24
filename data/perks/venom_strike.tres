@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_6rewq"]
 [ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="3_amvb4"]
 
-[sub_resource type="Resource" id="Resource_p156o"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_6rewq")
 status = 1
 stacks = 1
@@ -16,4 +16,4 @@ id = &"venom_strike"
 display_name = "Venom Strike"
 for_heroes = false
 stackable = false
-on_hit_effects = Array[ExtResource("1_mg6ll")]([SubResource("Resource_p156o")])
+on_hit_effects = Array[ExtResource("1_mg6ll")]([SubResource("Terms_1")])

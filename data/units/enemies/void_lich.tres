@@ -9,31 +9,31 @@
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="6_yoqov"]
 [ext_resource type="Texture2D" path="res://art/units/void_lich/south.png" id="9_art"]
 
-[sub_resource type="Resource" id="Resource_afv4d"]
-script = ExtResource("2_yb8pq")
-amount = 200
-per_level = 0
-target = 2
-
 [sub_resource type="Resource" id="Resource_yoqov"]
 script = ExtResource("3_hqhlv")
 amount = 300
 per_level = 0
 target = 3
 
-[sub_resource type="Resource" id="Resource_yijxn"]
-script = ExtResource("2_2tn4h")
-status = 6
-stacks = 3
-per_level = 0
-target = 2
-
 [sub_resource type="Resource" id="Resource_a5opr"]
 script = ExtResource("6_yoqov")
 curse = ExtResource("5_afv4d")
 copies = 2
 
-[sub_resource type="Resource" id="Resource_hqhlv"]
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("2_yb8pq")
+amount = 240
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("2_2tn4h")
+status = 4
+stacks = 3
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Terms_3"]
 script = ExtResource("2_2tn4h")
 status = 4
 stacks = 1
@@ -44,6 +44,7 @@ script = ExtResource("3_yb8pq")
 id = &"void_lich"
 display_name = "Void Lich"
 element = 4
+block_percent = 43
 art = ExtResource("9_art")
 board_scale = 1.5
 unit_class = 3
@@ -52,9 +53,7 @@ max_hp = 1900
 attack = 130
 attack_interval = 1.5
 attack_range = 4
-on_hit_effects = Array[ExtResource("1_0dwp3")]([SubResource("Resource_hqhlv")])
+on_hit_effects = Array[ExtResource("1_0dwp3")]([SubResource("Terms_3")])
 ability_name = "Soul Drain"
 ability_mana = 60
-ability_effects = Array[ExtResource("1_0dwp3")]([SubResource("Resource_afv4d"), SubResource("Resource_yoqov"), SubResource("Resource_yijxn"), SubResource("Resource_a5opr")])
-magic_power = 20
-magic_resist = 30
+ability_effects = Array[ExtResource("1_0dwp3")]([SubResource("Terms_1"), SubResource("Resource_yoqov"), SubResource("Terms_2"), SubResource("Resource_a5opr")])

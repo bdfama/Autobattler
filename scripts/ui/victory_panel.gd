@@ -652,7 +652,7 @@ func _build_defense() -> void:
 		column.add_child(_name_of(entry, null, side, column.size.x))
 		var line := _line(16 if side >= BIG else 6)
 		column.add_child(line)
-		var values: Array = [["Taken", "heart", entry["taken"]], ["Shield", "block", entry["shield"]],
+		var values: Array = [["Taken", "heart", entry["taken"]], ["Block", "block", entry["shield"]],
 			["Healed", "heal", entry["healing"]]]
 		for v in values.size():
 			var stat := UiKit.stat(values[v][1], str(values[v][2]), _value_size(side), UiKit.INK, tips[v])
@@ -1012,8 +1012,8 @@ func _add_resisted(row: HBoxContainer, data: Dictionary, enemy_elements: Array, 
 	var marks := HBoxContainer.new()
 	marks.name = "Resisted"
 	marks.add_theme_constant_override("separation", 0)
-	marks.tooltip_text = "%d of %d damage was resisted%s" % [data["weak"], data["damage"],
-		" by %s enemies" % CardData.element_name(against) if against != CardData.Element.NEUTRAL else ""]
+	marks.tooltip_text = "%d of %d damage was weak hits%s" % [data["weak"], data["damage"],
+		" against %s enemies" % CardData.element_name(against) if against != CardData.Element.NEUTRAL else ""]
 	marks.mouse_filter = Control.MOUSE_FILTER_PASS
 	marks.add_child(SourceIcon.element_icon(element, 22))
 	marks.add_child(UiKit.icon("down", 16))

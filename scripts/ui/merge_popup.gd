@@ -62,15 +62,14 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 	var after: BattleUnit = units[1]
 	rows.append(_change("heart", "Max HP", before.max_hp, after.max_hp))
 	rows.append(_change("sword", "Attack", before.attack, after.attack))
-	rows.append(_change("magic", "Magic damage", before.magic_power, after.magic_power, "%"))
+	rows.append(_change("block", "Block at the start", UnitToken.start_block(before), UnitToken.start_block(after)))
 	rows.append(_change("skill", "Skills it casts", _skill_count(p_keep), _skill_count(result)))
 	rows.append(_change("slot", "Slots for loose skills", p_keep.item_slots(), result.item_slots()))
 	for row: Dictionary in [
-			_change("speed", "Hits per turn", snappedf(before.hits_per_turn(), 0.1), snappedf(after.hits_per_turn(), 0.1)),
+			_change("speed", "Attacks per turn", snappedf(before.hits_per_turn(), 0.1), snappedf(after.hits_per_turn(), 0.1)),
 			_change("range", "Attack range", before.attack_range, after.attack_range),
 			_change("crit", "Crit chance", before.crit_chance, after.crit_chance, "%"),
-			_change("armor", "Damage resist", before.armor, after.armor, "%"),
-			_change("resist", "Magic resist", before.magic_resist, after.magic_resist, "%")]:
+			_change("up", "Strength", before.strength_total(), after.strength_total())]:
 		if row["better"] != 0:
 			row["minor"] = true
 			rows.append(row)

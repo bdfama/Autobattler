@@ -66,9 +66,6 @@ const REACH_TEXT := {
 @export var start_mana_growth: int = 3
 @export var mana_regen_growth: float = 0.2
 @export var hp_regen_growth: float = 0.1
-## UI bridge: retired numbers that screens still read; no rule uses them.
-var magic_resist_growth: int = 0
-var resist_growth: int = 0
 
 @export_group("Skills")
 ## How far from its cell a hero casts its skills, in cells (player side).

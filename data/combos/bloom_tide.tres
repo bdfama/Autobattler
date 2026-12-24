@@ -12,23 +12,23 @@ amount = 140
 per_level = 60
 target = 4
 
-[sub_resource type="Resource" id="Resource_h2iw2"]
-script = ExtResource("3_k4ja0")
-status = 2
-stacks = 4
-per_level = 2
-target = 4
-
 [sub_resource type="Resource" id="Resource_67rax"]
 script = ExtResource("4_tebfv")
 amount = 20
 per_level = 10
 target = 2
 
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("3_k4ja0")
+status = 2
+stacks = 4
+per_level = 2
+target = 4
+
 [resource]
 script = ExtResource("5_ye20h")
 id = &"bloom_tide"
 display_name = "Bloom Tide"
 element_a = 1
-effects = Array[ExtResource("1_dvhvq")]([SubResource("Resource_6lmke"), SubResource("Resource_h2iw2"), SubResource("Resource_67rax")])
+effects = Array[ExtResource("1_dvhvq")]([SubResource("Resource_6lmke"), SubResource("Terms_1"), SubResource("Resource_67rax")])
 fx = 2

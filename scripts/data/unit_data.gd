@@ -84,8 +84,6 @@ func hits_per_turn(turn_seconds: float = GameRules.TURN_SECONDS) -> int:
 ## Hidden inputs of a hero's skill power (from the class, see use_class); no combat stats.
 var magic_power: int = 0
 var armor: int = 0
-## UI bridge: a retired stat that screens still read; no rule uses it.
-var magic_resist: int = 0
 ## Mana per second and percent of HP healed per second (heroes only).
 var start_mana: int = 0
 var mana_regen: float = 0.0
@@ -176,11 +174,6 @@ func ability_text(level: int = 1) -> String:
 		if effect != null:
 			parts.append(effect.describe(level - 1))
 	return "%s: %s." % [ability_name, ". ".join(parts)]
-
-
-## UI bridge: element resists are gone (same element is in the element wheel).
-func resist_for(_against: CardData.Element, _own_bonus: int) -> int:
-	return 0
 
 
 static func class_name_of(value: UnitClass) -> String:

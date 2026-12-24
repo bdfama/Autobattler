@@ -59,9 +59,10 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		info["zoom"] = Vector2(256, 256)
 		info["kind"] = "%s · %s" % [UnitData.class_name_of(unit.unit_class), UnitData.zone_name(unit.preferred_zone)]
 		var mult := rules.level_multiplier(shown)
-		var armor := unit.armor + (unit.hero_class.armor_growth * (shown - 1) if unit.hero_class != null else 0)
+		var percent := unit.block_percent + (unit.hero_class.block_growth * (shown - 1) if unit.hero_class != null else 0)
+		var block := roundi(roundi(unit.hp_at(shown, mult)) * percent / 100.0)
 		info["strip"] = [["heart", str(roundi(unit.hp_at(shown, mult))), "HP"],
-			["sword", str(roundi(unit.attack_at(shown, mult))), "Attack"], ["armor", "%d%%" % armor, "Damage resist"]]
+			["sword", str(roundi(unit.attack_at(shown, mult))), "Attack"], ["block", str(block), "Block at the start"]]
 		if unit.hero_class != null:
 			for index in HeroSkill.default_picks(shown):
 				info["blocks"].append([unit.skill_names[index],
@@ -135,7 +136,7 @@ static func charm_info(charm: CharmData) -> Dictionary:
 		"title": charm.display_name, "kind": "Charm", "picture": charm.art, "zoom": Vector2(256, 256),
 		"element": CardData.Element.NEUTRAL, "rarity": charm.rarity, "level": 0,
 		"origin": CardInstance.Origin.NONE, "price": -1, "maxed": false,
-		"strip": [["speed", CharmBar.time_text(charm), "Charge time"], ["", CharmBar.pace_of(charm), CharmBar.ORDER_TEXT]],
+		"strip": [["speed", CharmBar.time_text(charm), "Time to fill"], ["", CharmBar.pace_of(charm), CharmBar.ORDER_TEXT]],
 		"blocks": [["", charm.build_description(), false], ["", CharmBar.ORDER_TEXT, true]],
 	}
 
@@ -365,6 +366,9 @@ func _fit_text() -> void:
 			box.add_child(text)
 			text.size.x = TEXT_WIDTH - 8
 			height += text.get_content_height() + 10
+		var terms := TermList.found("\n".join(_info["blocks"].map(func(b: Array) -> String: return b[1])))
+		if not terms.is_empty():
+			height += TermList.append(_blocks, terms, TEXT_WIDTH - 8, text_size - 2) + 10
 		if height - 10 <= TEXT_BOTTOM - TEXT_TOP:
 			return
 

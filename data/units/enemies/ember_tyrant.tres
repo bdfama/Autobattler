@@ -8,12 +8,6 @@
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="5_rkqd4"]
 [ext_resource type="Texture2D" path="res://art/units/ember_tyrant/south.png" id="9_art"]
 
-[sub_resource type="Resource" id="Resource_tirmo"]
-script = ExtResource("2_kcs8o")
-stacks = 3
-per_level = 0
-target = 2
-
 [sub_resource type="Resource" id="Resource_rkqd4"]
 script = ExtResource("3_kcs8o")
 amount = 80
@@ -24,7 +18,13 @@ target = 2
 script = ExtResource("5_rkqd4")
 curse = ExtResource("4_bgmgh")
 
-[sub_resource type="Resource" id="Resource_bgmgh"]
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("2_kcs8o")
+stacks = 3
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("2_kcs8o")
 stacks = 1
 per_level = 0
@@ -34,14 +34,13 @@ script = ExtResource("3_tirmo")
 id = &"ember_tyrant"
 display_name = "Ember Tyrant"
 element = 3
+block_percent = 21
 art = ExtResource("9_art")
 board_scale = 1.5
 max_hp = 2400
 attack = 120
 attack_interval = 1.1
-on_hit_effects = Array[ExtResource("1_tqb8u")]([SubResource("Resource_bgmgh")])
+on_hit_effects = Array[ExtResource("1_tqb8u")]([SubResource("Terms_2")])
 ability_name = "Firestorm"
 ability_mana = 50
-ability_effects = Array[ExtResource("1_tqb8u")]([SubResource("Resource_tirmo"), SubResource("Resource_rkqd4"), SubResource("Resource_77npv")])
-armor = 20
-magic_resist = 15
+ability_effects = Array[ExtResource("1_tqb8u")]([SubResource("Terms_1"), SubResource("Resource_rkqd4"), SubResource("Resource_77npv")])

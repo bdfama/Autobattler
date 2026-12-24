@@ -205,8 +205,6 @@ const CHARGE_PER_MANA := 2
 @export var lone_wolf_hp: float = 0.55
 ## Strength of You per empty spot.
 @export var lone_wolf_strength: int = 50
-## UI bridge: a retired rule that screens still read.
-var own_element_resist: int = 0
 
 @export_group("Relics")
 ## Chance per rarity tier of an offered relic. Common and Uncommon are one tier (the Common entry).

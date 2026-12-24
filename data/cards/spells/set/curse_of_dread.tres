@@ -6,16 +6,10 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
-script = ExtResource("stat_mod_effect")
-stats = {"attack": -19.0, "magic": -19.0}
-seconds = 5.0
-target = 7
-
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Spec_1"]
 script = ExtResource("apply_status_effect")
 status = 4
-stacks = 5
+stacks = 6
 per_level = 1
 target = 7
 
@@ -29,6 +23,6 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Heavy Weak debuff for 1 turn."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("Spec_1")])
 max_uses = 2
 aim_radius = 2.6

@@ -22,5 +22,5 @@ love_line = "I am no good with words. Here. The big piece of meat."
 love_answer = "That says enough. I love you."
 love_reply = "Hrm. Eat. It gets cold. ...Me too."
 skill_name = "Stand Tall"
-description = "It grows into a giant for 2 turns: {more}% more attack, and every attack also hits all enemies around the target."
+description = "It grows into a giant for 2 turns: +{more} Strength, and every attack also hits all enemies around the target."
 values = {"seconds": 10.0, "more": 40.0}

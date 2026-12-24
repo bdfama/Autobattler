@@ -349,11 +349,9 @@ func _empty_spots() -> int:
 ## "less_damage" is the share of damage You don't take; "hp" is always 0 (the bar stays).
 func you_bonus() -> Dictionary:
 	var empty := _empty_spots() if _you != null else 0
-	# "attack" and "magic" are the old names, still read by screens.
 	return {"spots": empty, "strength": empty * rules.lone_wolf_strength,
 		"hp": 0,
-		"less_damage": int(round((1.0 - 1.0 / (1.0 + empty * rules.lone_wolf_hp)) * 100.0)),
-		"attack": 0, "magic": empty * rules.lone_wolf_strength}
+		"less_damage": int(round((1.0 - 1.0 / (1.0 + empty * rules.lone_wolf_hp)) * 100.0))}
 
 
 ## Hybrid heroes: a share of the merged-in hero's stats, plus its on-hit effects and ability.
@@ -1832,7 +1830,7 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
 	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or _casting.has(unit) \
-			or unit.get_status(BattleUnit.Status.SILENCE) > 0 or (bond_rules != null and bond_rules.entranced(self, unit)):
+			or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)

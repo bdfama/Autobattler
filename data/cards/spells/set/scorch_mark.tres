@@ -6,17 +6,18 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 0
 stacks = 8
 per_level = 1
 target = 0
 
-[sub_resource type="Resource" id="E1"]
-script = ExtResource("stat_mod_effect")
-stats = {"resist:3": -50.0}
-seconds = 7.0
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("apply_status_effect")
+status = 10
+stacks = 7.0
+per_level = 1
 target = 0
 
 [resource]
@@ -27,8 +28,8 @@ element = 3
 rarity = 2
 cost = 1
 art = ExtResource("a")
-flavor_text = "Applies Burn and reduces Fire resist."
+flavor_text = "Applies Burn and makes enemies take more damage."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
 max_uses = 2
 aim_radius = 0.8

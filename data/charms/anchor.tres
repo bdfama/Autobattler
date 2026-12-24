@@ -13,4 +13,4 @@ charge_seconds = 5.0
 shield = 0.08
 guard = &"soften"
 guard_amount = 0.5
-text = "{shield}% team shield. Until next time, a break leaves {guard}% of your Mult."
+text = "{shield}% team Block. Until next time, a break leaves {guard}% of your Mult."

@@ -6,14 +6,14 @@
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="4_fc3ud"]
 [ext_resource type="Texture2D" path="res://art/units/first_champion/south-west.png" id="5_art"]
 
-[sub_resource type="Resource" id="Resource_fcblade"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_fc2dm")
-amount = 70
+amount = 77
 hits = 6
 per_level = 0
 target = 1
 
-[sub_resource type="Resource" id="Resource_fcstr"]
+[sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("2_fc1as")
 status = 3
 stacks = 1
@@ -25,6 +25,7 @@ script = ExtResource("4_fc3ud")
 id = &"first_champion"
 display_name = "First Champion"
 element = 5
+block_percent = 38
 art = ExtResource("5_art")
 board_scale = 1.5
 unit_class = 1
@@ -35,8 +36,4 @@ attack_interval = 1.2
 attack_range = 1
 ability_name = "Thousand Blades"
 ability_mana = 60
-ability_effects = Array[ExtResource("1_fc0ef")]([SubResource("Resource_fcblade"), SubResource("Resource_fcstr")])
-magic_power = 10
-magic_resist = 15
-armor = 40
-dark_resist = -25
+ability_effects = Array[ExtResource("1_fc0ef")]([SubResource("Terms_1"), SubResource("Terms_2")])

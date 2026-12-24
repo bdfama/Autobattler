@@ -68,3 +68,7 @@ Battle side (done):
 ## Tests that fail until then
 - Content: reaction "stacks shown" (abyssal_drown, black_thunder, starflash, steam_blast, thunderquake), pick_tests emp_zap/vine_snare, content_json round trip, exported values and mistake 7.
 - UI: `_test_effect_icons` (226 checks) and the script errors in effect_icons.gd / content_json.gd that follow from the above.
+
+## Split of the last step
+- content agent: `data/` except relics, buff tiles, classes, hero_classes, rules.tres; `scripts/data/perk_data.gd` (+ its use in battle code), `scripts/dev/content_json.gd`, `scripts/dev/content_guide.gd`, `docs/content_guide.json`, `docs/ai_balance_*`, `tests/balance/ai_*.py`, content tests.
+- ui agent: `scripts/ui/`, `scripts/screens/`, `scenes/`, removal of every "UI bridge" member, UI tests.

@@ -4,9 +4,9 @@
 [ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
-stats = {"attack": 20.0, "magic": 20.0}
+stats = {"strength": 20.0}
 seconds = 6.0
 target = 4
 
@@ -16,5 +16,5 @@ id = &"black_flame"
 display_name = "Black Flame"
 element_a = 3
 element_b = 4
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1")])
 fx = 3

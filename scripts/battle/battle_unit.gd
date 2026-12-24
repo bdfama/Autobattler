@@ -15,8 +15,6 @@ enum Status {
 	THORNS = 5, ## When hit, deal STACK_POWER damage per point back to the attacker.
 	STUN = 8, ## Cannot move, attack or gain skill charge. Timed in ticks (stun_ticks); stacks = seconds rounded up.
 	SHOCK = 10, ## Takes rules.shock_factor damage. -1 every second.
-	## UI bridge: retired statuses that screens still name. Nothing sets them.
-	SILENCE = 100, DISARM = 101, ROOT = 102,
 }
 
 ## HP or damage of one point of Burn, Poison, Regen and Thorns.
@@ -72,11 +70,6 @@ var block_percent: int = 0
 ## Hidden inputs of the skill power (HeroClassData.skill_power); not combat stats.
 var skill_magic: int = 0
 var skill_armor: int = 0
-## UI bridge: retired stats that screens still read. Always empty, no rule uses them.
-var magic_power: int = 0
-var armor: int = 0
-var magic_resist: int = 0
-var resists: Dictionary = {}
 var item_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
 var statuses: Dictionary = {} ## Status -> stacks
 ## Skill charge, filled at the end of each turn (BattleSim.charge_turns turns of 100 points);

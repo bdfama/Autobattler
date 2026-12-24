@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"vesperthorn"
 display_name = "Strangler's Shadow"
-description = "Pull the rearmost enemy to the front of the enemies, deal {damage} damage and root it for a short time."
+description = "Pull the rearmost enemy to the front of the enemies, deal {damage} damage and Stun it for a short time."
 values = {"damage_power": 8.0, "root": 3.0}

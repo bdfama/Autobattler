@@ -11,7 +11,7 @@ amount = 75
 per_level = 30
 target = 0
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("s")
 stacks = 3
 per_level = 0
@@ -24,5 +24,5 @@ id = &"eclipse"
 display_name = "Eclipse"
 element_a = 5
 element_b = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 fx = 9

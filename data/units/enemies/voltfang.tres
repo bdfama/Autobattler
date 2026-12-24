@@ -11,7 +11,7 @@ script = ExtResource("3_damage")
 amount = 80
 per_level = 0
 
-[sub_resource type="Resource" id="Resource_1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("4_status")
 status = 8
 stacks = 1
@@ -22,6 +22,7 @@ script = ExtResource("2_unit")
 id = &"voltfang"
 display_name = "Voltfang"
 element = 6
+block_percent = 5
 art = ExtResource("9_art")
 unit_class = 5
 max_hp = 470
@@ -30,5 +31,4 @@ attack_interval = 1.0
 move_interval = 0.4
 ability_name = "Thunder Bite"
 ability_mana = 60
-ability_effects = Array[ExtResource("1_effect")]([SubResource("Resource_0"), SubResource("Resource_1")])
-armor = 5
+ability_effects = Array[ExtResource("1_effect")]([SubResource("Resource_0"), SubResource("Terms_1")])

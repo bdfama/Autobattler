@@ -6,8 +6,6 @@ extends RefCounted
 
 enum Buff {
 	STRENGTH = 0, REGEN = 1, BLOCK = 2, THORNS = 3, CRIT = 4,
-	## UI bridge: retired buffs that screens still name. No skill uses them.
-	MAGIC = 100, MAGIC_RESIST = 101, ELEMENT_RESIST = 102, ARMOR = 103,
 }
 
 const BUFF_NAMES := {

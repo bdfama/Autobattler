@@ -11,13 +11,13 @@ amount = 30
 per_level = 10
 target = 2
 
-[sub_resource type="Resource" id="Resource_jcmhl"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_hcdqu")
-status = 7
+status = 4
 stacks = 3
 target = 2
 
-[sub_resource type="Resource" id="Resource_ppboq"]
+[sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("3_hcdqu")
 status = 4
 stacks = 3
@@ -28,5 +28,5 @@ script = ExtResource("4_njsr8")
 id = &"steam_blast"
 display_name = "Steam Blast"
 element_b = 1
-effects = Array[ExtResource("1_qruup")]([SubResource("Resource_m4kdg"), SubResource("Resource_jcmhl"), SubResource("Resource_ppboq")])
+effects = Array[ExtResource("1_qruup")]([SubResource("Resource_m4kdg"), SubResource("Terms_1"), SubResource("Terms_2")])
 fx = 1

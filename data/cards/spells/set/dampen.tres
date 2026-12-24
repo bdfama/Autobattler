@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/dampen.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"mana": -40.0}
 seconds = 5.0
@@ -22,6 +22,6 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Enemy skills take longer to get ready."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1")])
 max_uses = 2
 aim_radius = 1.6

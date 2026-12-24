@@ -82,7 +82,7 @@ static func type_icon(type: StringName) -> Texture2D:
 
 
 static func type_name(type: StringName) -> String:
-	return String(type).capitalize()
+	return "Skills" if type == &"magic" else String(type).capitalize()
 
 
 ## Icon and color swatch per type; the name is the tooltip.

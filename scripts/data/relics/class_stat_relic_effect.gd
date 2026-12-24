@@ -7,10 +7,6 @@ extends RelicEffect
 @export var all_classes: bool = false
 @export var hp_percent: int = 30
 @export var strength: int = 0
-## UI bridge: the old name, still read by screens.
-var attack_percent: int:
-	get:
-		return strength
 
 
 func apply_to_hero(unit: BattleUnit) -> void:

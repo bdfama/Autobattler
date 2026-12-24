@@ -53,11 +53,12 @@ func _open(on_board: Dictionary) -> void:
 func _test_status_icons() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("nullwing"))})
 	var token = _screen._tokens.values()[0]
+	token.set_block(0, 1) # Block has a chip of its own.
 	for status: int in BattleUnit.STATUS_NAMES:
 		token.set_statuses({status: 12})
 		var icon: TextureRect = token._chips.get_child(0).get_child(0)
 		var number: Label = token._chips.get_child(0).get_child(1)
-		t.check(icon.texture != null and number.text == "12", "%s shows an icon and its stacks" % BattleUnit.STATUS_NAMES[status])
+		t.check(icon.texture != null and number.text == str(token.status_amount(status, 12)), "%s shows an icon and its stacks" % BattleUnit.STATUS_NAMES[status])
 	var all := {}
 	for status: int in BattleUnit.STATUS_NAMES:
 		all[status] = 1

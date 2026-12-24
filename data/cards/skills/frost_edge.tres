@@ -6,16 +6,16 @@
 [ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="4"]
 [ext_resource type="Texture2D" path="res://art/skills/frost_edge.png" id="art"]
 
-[sub_resource type="Resource" id="E0"]
-script = ExtResource("3")
-status = 4
-stacks = 1
-per_level = 0
-
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("4")
 amount = 10
 per_level = 10
+
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("3")
+status = 4
+stacks = 1
+per_level = 0
 
 [resource]
 script = ExtResource("2")
@@ -25,5 +25,5 @@ kind = 5
 element = 1
 rarity = 1
 max_uses = 0
-item_on_hit_effects = Array[ExtResource("1")]([SubResource("E0"), SubResource("E1")])
+item_on_hit_effects = Array[ExtResource("1")]([SubResource("Terms_1"), SubResource("E1")])
 art = ExtResource("art")

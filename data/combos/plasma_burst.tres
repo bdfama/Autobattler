@@ -10,7 +10,7 @@ script = ExtResource("d")
 amount = 65
 per_level = 30
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("s")
 status = 0
 stacks = 4
@@ -22,5 +22,5 @@ id = &"plasma_burst"
 display_name = "Plasma Burst"
 element_a = 6
 element_b = 3
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 fx = 11

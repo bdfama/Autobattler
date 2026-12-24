@@ -12,4 +12,4 @@ rarity = 2
 charge_seconds = 5.0
 shield = 0.1
 guard = &"forgive"
-text = "{shield}% team shield. The next wrong element breaks nothing."
+text = "{shield}% team Block. The next wrong element breaks nothing."

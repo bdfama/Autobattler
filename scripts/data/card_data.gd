@@ -73,8 +73,6 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_crit: int = 0
 ## Points of Strength.
 @export var bonus_strength: int = 0
-## UI bridge: the old name, still read by screens; no rule uses it.
-var bonus_magic: int = 0
 ## Effects applied on every hit by the hero holding it, in the element of this card.
 @export var item_on_hit_effects: Array[Effect] = []
 ## Hit-count passive: every Nth basic attack of the holder gets the bonus below. 0 = off.
