@@ -196,7 +196,11 @@
 "totem/storm_totem": {"name":"Storm Totem","status":"dummy","look":"none","made":"nothing","priority":2,"cost":3,"need":"small bolts"},
 "totem/thorn_totem": {"name":"Thorn Totem","status":"dummy","look":"none","made":"nothing","priority":2,"cost":3,"need":"thorns around it"},
 "totem/tide_totem": {"name":"Tide Totem","status":"dummy","look":"none","made":"nothing","priority":2,"cost":3,"need":"water ring"},
+"zone/dark": {"name":"Dark cells","status":"dummy","look":"plain","made":"code","priority":2,"cost":6,"need":"dark smoke with purple sparks over a floor cell"},
 "zone/fire": {"name":"Burning cells","status":"dummy","look":"plain","made":"code","priority":2,"cost":6,"need":"flames that lick over a floor cell"},
+"zone/light": {"name":"Sunlit cells","status":"dummy","look":"plain","made":"code","priority":2,"cost":6,"need":"warm light rays on a floor cell"},
+"zone/poison": {"name":"Poisoned cells","status":"dummy","look":"plain","made":"code","priority":2,"cost":6,"need":"green gas with bubbles over a floor cell"},
 "zone/rain": {"name":"Rain","status":"dummy","look":"ugly","made":"code","priority":2,"cost":5,"need":"rain with puddles"},
+"zone/storm": {"name":"Stormy cells","status":"dummy","look":"plain","made":"code","priority":2,"cost":6,"need":"small lightning strikes on a floor cell"},
 "zone/thorns": {"name":"Thorny cells","status":"dummy","look":"ugly","made":"code","priority":2,"cost":5,"need":"thorn vines over a floor cell"}
 }

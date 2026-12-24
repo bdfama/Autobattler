@@ -126,3 +126,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - `python3 tests/balance/ai_workbook.py /tmp/meas out.xlsx "<version>"`: all content, rules, formulas and results. Recalculate the file afterwards.
 - The words are in `docs/ai_balance_text.json`: change them together with the rules. `docs/content_guide.json` is older than the turns, so it is not used here.
 - `spells.py` and `relics.py` are left out: their fights have no Power and no other cards, so with the enemy HP of now every fight is lost.
+- 2026-12-24, hand that stays, steps cost attacks, spells that stay (96 runs, `MAXHAND`): old rules warrior 73%, mage 63%; maximum hand 6: 80 / 64%,
+  7: 81 / 68%, 8: 85 / 75%, 9: 82 / 81%. Below 8 the hand gets stuck on cards that don't fit and mage bosses take 1-3 turns more, above it little
+  is gained. Chosen: 8. Last bosses take 1-2 turns more than before because walking costs attacks.
