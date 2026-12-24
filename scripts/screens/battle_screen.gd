@@ -884,6 +884,9 @@ func _show_cards() -> void:
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
 			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left),
 			"short": _energy_short(card)}
+		if fighting and _burnable(card):
+			item["dimmed"] = false
+			item["outcome"] = "burn"
 		if fighting and data.is_castable():
 			_add_outlook(item, sim.outlook(card, _aimed_at() if _aim.card == card else BattleSim.NO_AIM))
 		items.append(item)
@@ -1258,7 +1261,7 @@ func _is_playable_now(card: CardInstance) -> bool:
 
 func _on_card_clicked(card: CardInstance) -> void:
 	if card.data.kind == CardData.Kind.CURSE:
-		_hint.text = "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
+		_hint.text = _curse_hint(card)
 	elif preparing():
 		_hint.text = "Cards are played during the fight."
 	elif _aim.card == card:
@@ -1373,7 +1376,22 @@ func _slot_changeable() -> bool:
 
 ## A deck card that may go in the slot. It only does so by a drag onto the slot.
 func _can_slot_card(card: CardInstance) -> bool:
-	return card != null and _slot_open() and hand.has(card) and card.data.is_castable() and not deck.kept.has(card)
+	return card != null and _slot_open() and hand.has(card) and not deck.kept.has(card) \
+			and (card.data.is_castable() or sim.recipes.can_burn(card))
+
+
+## A curse in the hand that the slot takes now: it glows.
+func _burnable(card: CardInstance) -> bool:
+	return _slot != null and sim.planning and sim.recipes.can_slot() and sim.recipes.can_burn(card) and hand.has(card)
+
+
+func _curse_hint(card: CardInstance) -> String:
+	var rules := RunState.rules
+	if not rules.recipes_enabled:
+		return "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
+	if sim != null and sim.recipes.can_burn(card):
+		return "Drag it into the recipe slot to burn it for good."
+	return "At Mult %s you can burn it in the recipe slot." % RecipeKit.factor_text(rules.recipe_burn_mult)
 
 
 func slot_card(card: CardInstance) -> bool:
@@ -1524,7 +1542,7 @@ func _brew(then_end: bool = false) -> void:
 	var recipes := sim.recipes
 	var plan := recipes.pending()
 	var recipe: RecipeData = plan["recipe"]
-	var note := RecipeKit.book().note_brew(plan["elements"])
+	var note := RecipeKit.book().note_brew(plan["elements"], plan["partial"])
 	var brew := RecipeBrew.new()
 	brew.speed = speed
 	brew.z_index = 20
@@ -1549,9 +1567,12 @@ func _brew(then_end: bool = false) -> void:
 		# An unknown recipe keeps its name to itself.
 		fx.play(shape, plan["elements"], points, recipe != null or RecipeKit.book().known(shape.id))
 		await fx.hit
-	recipes.brew()
+	var brewed := recipes.brew()
 	for card in _slotted:
-		deck.put_away(card)
+		if card.data.kind != CardData.Kind.CURSE:
+			deck.put_away(card)
+		elif brewed:
+			RunState.remove_card(card) # Burned: it leaves the run.
 	_slotted.clear()
 	_brewing = false
 	_apply_events(sim.take_events())

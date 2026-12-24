@@ -11,5 +11,5 @@ order = Array[int]([3, 3, 3, 3])
 text = "A dying star falls on one enemy and burns it."
 fx = &"sun"
 hits_all = false
-power = 0.67
+power = 0.5
 burn = 12

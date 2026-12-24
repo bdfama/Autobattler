@@ -12,4 +12,4 @@ order = Array[int]([4, 3, 4, 4])
 text = "Also casts Hellfire."
 dummy = true
 combo = ExtResource("2")
-power = 0.31
+power = 0.23

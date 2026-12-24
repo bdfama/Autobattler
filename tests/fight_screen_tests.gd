@@ -271,8 +271,36 @@ func _test_recipe_slot() -> void:
 		await t.process_frame
 	t.check(_screen.sim.finished or not _screen.sim.planning or _screen.sim.turn > turn, "then the turn ends")
 	await _close()
+	await _test_burn()
 	_save._recipe_data = data
 	_save._recipe_books.clear()
+
+
+## A curse is burned in the slot from Mult x2 on and leaves the run.
+func _test_burn() -> void:
+	var state: Node = t.root.get_node("RunState")
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_screen.speed = 4.0
+	_give(["hex", "mist_step", "mist_step", "mist_step"])
+	var cards: Array = _screen.hand.duplicate()
+	var hex: CardInstance = cards[0]
+	state.deck.append(hex)
+	_screen._on_card_clicked(hex)
+	t.check(_screen._hint.text.contains("At Mult x2") and not _screen.slot_card(hex)
+			and _screen._hand_view.card_of(hex).outcome != "burn", "below x2 a curse stays out")
+	_screen.sim.mult.add(state.rules.recipe_burn_mult, &"cards")
+	_screen._refresh_hand()
+	var view = _screen._hand_view.card_of(hex)
+	_screen._on_card_clicked(hex)
+	t.check(view.outcome == "burn" and not view.dimmed and _screen._hint.text.begins_with("Drag it into"), "from x2 it glows")
+	t.check(_screen.slot_card(hex) and _screen.take_back(0) and _screen.hand.has(hex) and state.deck.has(hex), "taken back")
+	for card: CardInstance in cards:
+		_screen.slot_card(card)
+	t.check(_screen.brew_slot(), "brewed with a curse")
+	await _finish_brew()
+	t.check(not state.deck.has(hex) and not _screen.deck.all_cards().has(hex)
+			and _screen.deck.all_cards().has(cards[1]), "the curse is burned, the others come back")
+	await _close()
 
 
 func _test_rail_hand_rail() -> void:

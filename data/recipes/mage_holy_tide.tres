@@ -10,5 +10,5 @@ for_class = &"mage"
 order = Array[int]([5, 1, 5, 1])
 text = "Your own skills are ready at once."
 fx = &"wave"
-power = 0.31
+power = 0.23
 charge_own_skills = true
