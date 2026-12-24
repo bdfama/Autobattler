@@ -13,6 +13,8 @@ const RELIC_ICON := "res://art/map/node_treasure.png"
 
 static func text(choice: Dictionary) -> String:
 	if choice["id"] == &"reward":
+		if choice.get("chest", false):
+			return "Cards from the chest" # How many depends on its class.
 		var count: int = choice.get("count", 1)
 		return "1 skill or card" if count == 1 else "%d skills or cards" % count
 	return TEXTS[choice["id"]]
@@ -31,6 +33,13 @@ static func ordinal(number: int) -> String:
 	if number % 100 < 11 or number % 100 > 13:
 		suffix = ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][number % 10]
 	return "%d%s" % [number, suffix]
+
+
+## The choices of a stop as they are said: a boss's cards come out of its chest.
+static func of_node(node: MapNode, choices: Array) -> Array:
+	if node.type != MapNode.Type.BOSS:
+		return choices
+	return choices.map(func(c: Dictionary) -> Dictionary: return c.merged({"chest": true}))
 
 
 ## One sentence that says when and what you choose.

@@ -86,7 +86,7 @@ static func place_text(type: MapNode.Type) -> String:
 
 
 static func tooltip(node: MapNode) -> String:
-	return _place_tooltip(node) + ChoiceKit.tooltip_lines(RunState.choices_ahead(node.index).get(node.index, []))
+	return _place_tooltip(node) + ChoiceKit.tooltip_lines(ChoiceKit.of_node(node, RunState.choices_ahead(node.index).get(node.index, [])))
 
 
 static func _place_tooltip(node: MapNode) -> String:
@@ -95,6 +95,8 @@ static func _place_tooltip(node: MapNode) -> String:
 			CardData.element_name(node.encounter.main_element())]
 		if node.type == MapNode.Type.ELITE:
 			text += "\nReward: a relic and 2 rewards of your choice. Risk: the elite curses you."
+		elif node.type == MapNode.Type.BOSS:
+			text += "\nReward: a treasure chest. Fewer turns and less time give a higher class."
 		return text
 	return "%s: %s" % [node.label(), place_text(node.type)]
 
@@ -208,7 +210,7 @@ func _show_choices(choices: Dictionary) -> void:
 	for index: int in _buttons:
 		var node := RunState.map[index]
 		var list: Array = [] if RunState.visited.has(index) else choices.get(index, [])
-		_buttons[index].tooltip_text = _place_tooltip(node) + ChoiceKit.tooltip_lines(list)
+		_buttons[index].tooltip_text = _place_tooltip(node) + ChoiceKit.tooltip_lines(ChoiceKit.of_node(node, list))
 		var said := ChoiceKit.tag(list)
 		if not said.is_empty():
 			var tag := _tag(said["text"], said["sure"])
