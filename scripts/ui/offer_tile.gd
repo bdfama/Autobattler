@@ -79,10 +79,10 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 
 ## A dead hero as it was: its portrait (merged ones too), level and origin, tagged "Fallen".
 static func for_fallen(hero: CardInstance) -> OfferTile:
-	var portrait := PortraitView.create(hero.data.unit, Vector2.ONE * WINDOW, hero.origin)
+	var portrait := PortraitView.create(hero.data.unit, Vector2.ONE * WINDOW, hero.origin, UnitSprite.merged_look(hero))
 	var tile := OfferTile.new().setup(null, false)
 	tile.stand_in(portrait if portrait != null \
-			else PieceIcon.make_picture(hero.data, 92, PieceIcon.is_hybrid(hero), hero.level))
+			else PieceIcon.make_picture(hero.data, 92, UnitSprite.merged_look(hero), hero.level))
 	tile.tooltip_text = "%s fell in battle" % hero.get_display_name()
 	tile._add_origin(hero.origin)
 	if hero.level > 1:

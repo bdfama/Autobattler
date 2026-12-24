@@ -3,7 +3,8 @@ extends Control
 ## The body picture of a unit with art in art/units/<name>/: one picture per direction
 ## (<direction>.png) and optional attack.png / cast.png / walk.png sheets (a row per direction in
 ## the order of DIRECTIONS, FRAMES columns, cells centered on the picture). The same set in
-## level2/ - level4/ (higher levels) or hybrid/ (merged) is another look. Any file may be missing.
+## level2/ - level4/ (higher levels), hybrid/ (merged) or hybrid/<hero id>/ (merged with that hero)
+## is another look. Any file may be missing.
 ## A folder whose only direction picture is south-west.png is single-facing: that picture and its
 ## one-row sheets serve every direction, mirrored for the eastern ones. An idle.png loops while
 ## nothing else plays; hurt.png plays on a heavy hit (hurt()).
@@ -65,11 +66,23 @@ static func direction_for(from: Vector2i, to: Vector2i) -> String:
 	return DIRECTIONS[posmod(2 - octant, 8)]
 
 
-## The folder of a unit's look: hybrid/ for a hybrid that has one, else the highest levelN/
-## up to its level, else the unit's own folder.
-static func look_dir(base_dir: String, level: int, hybrid: bool) -> String:
-	if hybrid and _has_pictures(base_dir.path_join(HYBRID_DIR)):
-		return base_dir.path_join(HYBRID_DIR)
+## The merged look of a hero, for the functions below: "" when not merged, else "hybrid/<unit id of
+## the hero it merged with>" (or "hybrid"). Units without that folder show hybrid/ itself.
+static func merged_look(hero: CardInstance) -> String:
+	if hero == null or hero.origin != CardInstance.Origin.HYBRID:
+		return ""
+	if hero.part == null or hero.part.unit == null:
+		return HYBRID_DIR
+	return HYBRID_DIR.path_join(hero.part.unit.id)
+
+
+## The folder of a unit's look: the one of `merged` (see merged_look()) or hybrid/ for a hybrid that
+## has one, else the highest levelN/ up to its level, else the unit's own folder.
+static func look_dir(base_dir: String, level: int, merged: String) -> String:
+	if merged != "":
+		for dir: String in [base_dir.path_join(merged), base_dir.path_join(HYBRID_DIR)]:
+			if _has_pictures(dir):
+				return dir
 	for n in range(level, 1, -1):
 		if _has_pictures(base_dir.path_join(LEVEL_DIR % n)):
 			return base_dir.path_join(LEVEL_DIR % n)
@@ -77,20 +90,22 @@ static func look_dir(base_dir: String, level: int, hybrid: bool) -> String:
 
 
 ## The version of a still picture in the unit's look, else the picture itself.
-static func look_art(art: Texture2D, level: int, hybrid: bool) -> Texture2D:
+static func look_art(art: Texture2D, level: int, merged: String) -> Texture2D:
 	if art == null or art.resource_path == "":
 		return art
-	return _in_dir(look_dir(art.resource_path.get_base_dir(), level, hybrid), art)
+	return _in_dir(look_dir(art.resource_path.get_base_dir(), level, merged), art)
 
 
-## portrait.png next to the unit's art (a hybrid's own one in hybrid/ first), or null.
-static func portrait_of(art: Texture2D, hybrid: bool = false) -> Texture2D:
+## portrait.png next to the unit's art (a merged hero's own one first), or null.
+static func portrait_of(art: Texture2D, merged: String = "") -> Texture2D:
 	if art == null or art.resource_path == "":
 		return null
 	var dir := art.resource_path.get_base_dir()
-	var merged := dir.path_join(HYBRID_DIR).path_join(PORTRAIT_FILE)
-	if hybrid and ResourceLoader.exists(merged):
-		return load(merged)
+	if merged != "":
+		for look: String in [merged, HYBRID_DIR]:
+			var own := dir.path_join(look).path_join(PORTRAIT_FILE)
+			if ResourceLoader.exists(own):
+				return load(own)
 	var path := dir.path_join(PORTRAIT_FILE)
 	return load(path) if ResourceLoader.exists(path) else null
 
@@ -126,8 +141,8 @@ func setup(art: Texture2D, default_direction: String) -> UnitSprite:
 
 
 ## Switches to the look of this level, or the merged look.
-func set_look(level: int, hybrid: bool) -> void:
-	_dir = look_dir(_base_dir, level, hybrid)
+func set_look(level: int, merged: String) -> void:
+	_dir = look_dir(_base_dir, level, merged)
 	_walk_next = false
 	_stop()
 

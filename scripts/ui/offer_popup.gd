@@ -116,6 +116,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 ## A card you own, with its level, uses left, perks and fusion. Nothing to buy.
 static func instance_info(card: CardInstance) -> Dictionary:
 	var info := card_info(card.data, card.level, card.origin)
+	info["merged"] = UnitSprite.merged_look(card)
 	info["title"] = card.get_display_name()
 	info["level"] = 0
 	info["maxed"] = false
@@ -252,7 +253,7 @@ func _build_picture() -> Control:
 	back.name = "Back"
 	card.add_child(back)
 	var texture: Texture2D = _info["picture"]
-	var portrait := PortraitView.create(_info.get("portrait"), inner.size, _info["origin"])
+	var portrait := PortraitView.create(_info.get("portrait"), inner.size, _info["origin"], _info.get("merged", ""))
 	if portrait != null:
 		portrait.position = inner.position
 		card.add_child(portrait)

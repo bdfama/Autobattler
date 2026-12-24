@@ -118,7 +118,7 @@ func _add_portrait(hero: CardInstance) -> void:
 	box.add_child(TeamScreen.frame("F_hot", PORTRAIT.size, 30, 2))
 	var inside := Rect2(22, 22, 306, 336)
 	var portrait := PortraitView.create_player(inside.size) if hero.is_you \
-		else PortraitView.create(hero.data.unit, inside.size, hero.origin)
+		else PortraitView.create(hero.data.unit, inside.size, hero.origin, UnitSprite.merged_look(hero))
 	var player := TeamScreen.player_picture(inside, false) if hero.is_you and portrait == null else null
 	if player != null:
 		box.add_child(player)
@@ -127,7 +127,7 @@ func _add_portrait(hero: CardInstance) -> void:
 		box.add_child(portrait)
 	else:
 		var disc := PieceIcon.make_you_picture(200) if hero.is_you \
-			else PieceIcon.make_picture(hero.data, 200, PieceIcon.is_hybrid(hero), hero.level)
+			else PieceIcon.make_picture(hero.data, 200, UnitSprite.merged_look(hero), hero.level)
 		disc.position = (inside.get_center() - disc.size / 2.0).round()
 		box.add_child(disc)
 	var name_text := PlayerClassData.you_name() if hero.is_you else hero.data.display_name
