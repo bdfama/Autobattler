@@ -45,14 +45,14 @@
     "energy_and_hand": "You start with {energy_per_round} energy (Mage +1) and get 1 every {energy_regen_seconds} seconds, up to {max_energy}. Placing a hero costs energy too. You draw {base_hand_size} cards, 1 more every {floors_per_extra_card} floors, and never hold more than {max_hand_size}.",
     "uses": "Spells and player cards have a number of uses for the run (max_uses), then they leave the deck. Every new world, and Meditate at a campfire, refills them.",
     "mana": "A unit gains {mana_per_attack} mana per attack and {mana_per_hit} when it is hit; heroes also gain some each second. A full bar gives you the hero's next skill as a card that costs no energy. Play it within {skill_card_seconds} seconds, or the hero casts it alone, without Mult for that card.",
-    "damage": "Attacks are lowered by armor, skills and spells by magic resist, and both by the resist to their element. Block absorbs damage first. A crit does {crit_multiplier} times the damage. No resist gets above {max_resist}%.",
+    "damage": "Every point of Strength adds 1% to every hit (attacks, skills and spells). Block absorbs damage first; heroes and enemies start a fight with block_percent of their max HP as Block. A Crit does {crit_multiplier} times the damage.",
     "no_heroes": "With no heroes left the enemies walk to You and hit You. You can win without heroes: every hero fewer than {lone_wolf_spots} makes You stronger (Lone Wolf), and You attack when You hold at least one skill.",
     "length": "A normal fight is meant to last 14 to 22 seconds, an elite 20 to 35 and a boss 30 to 50. After {overtime_seconds} seconds every enemy hurts You each second, after {max_battle_seconds} seconds the fight is lost."
   },
   "elements": {
     "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],
     "wheel": "Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire: {element_strong} times the damage, and {element_weak} times the other way round. Light and Dark deal {element_strong} times to each other.",
-    "own_element": "A unit resists its own element by {own_element_resist}% extra.",
+    "own_element": "Damage of the same element as the target counts {element_same} times.",
     "marks_and_reactions": "Elemental damage of your side marks an enemy. Damage of another element uses the mark up and sets off a reaction: the skill combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown} seconds per enemy.",
     "skill_combos": "Two active skill cards of different elements on the same hero, or fused into one, cast their skill combo instead."
   },
@@ -120,16 +120,13 @@
     "Strength": "+5 damage per stack on every hit, for the whole fight.",
     "Weak": "Deals 25% less damage. The stacks are seconds.",
     "Thorns": "Whoever hits it takes 5 damage per stack.",
-    "Silence": "Gains no mana. The stacks are seconds.",
-    "Disarm": "Skill cards do nothing on attacks, or less attack without them. The stacks are seconds.",
     "Stun": "Can't move, attack or gain mana. The stacks are seconds, half on bosses.",
-    "Root": "Can't walk and gets -1 attack every 2 turns. The stacks are seconds.",
     "Shock": "Takes {shock_factor} times the damage. The stacks are seconds."
   },
   "stat_changes": {
     "what": "The names you can use in stats of a StatModEffect. The amount can be negative. Everything is in percent or points.",
-    "names": "attack, magic, armor, magic_resist, crit, crit_damage, resist (all elements), resist:N, speed (attacks per turn, steps of 0.25), mana (mana gain), dealt (damage), dealt:N, taken (damage taken), healed (healing received), regen (% HP per second), lifesteal, dodge, miss, reaction, burn_attackers (stacks). N is an element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning.",
-    "on_or_off": "undying (can't drop below 1 HP), unstoppable (no stun, root, silence or disarm), rootproof, endless_burn. Use 1."
+    "names": "strength (points, 1 = 1% on every hit), crit, crit_damage, speed (attacks per turn, steps of 0.25), mana (mana gain), dealt:N (damage of one element), taken (damage taken), healed (healing received), regen (% HP per second), lifesteal, dodge, miss, reaction, burn_attackers (stacks). N is an element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning.",
+    "on_or_off": "undying (can't drop below 1 HP), unstoppable (cannot be Stunned), endless_burn. Use 1."
   },
   "relics": {
     "what": "Relics work for the whole team for the rest of the run. There is no limit to how many you hold.",

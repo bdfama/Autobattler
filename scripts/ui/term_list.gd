@@ -4,7 +4,7 @@ extends RefCounted
 ## them (pause menu). The meanings come from Terms.TEXT only.
 
 const ICONS := {
-	"Mult": "gem", "Power": "level", "Strength": "up", "Crit": "crit", "Block": "block", "Regen": "heal",
+	"Mult": "gem", "Power": "magic", "Strength": "up", "Crit": "crit", "Block": "block", "Regen": "heal",
 	"Thorns": "status/thorns", "Burn": "status/fire", "Poison": "status/poison", "Weak": "status/weak",
 	"Shock": "status/lightning", "Stun": "status/stun",
 }

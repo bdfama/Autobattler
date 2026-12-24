@@ -25,6 +25,7 @@ func _fight() -> BattleSim:
 	for unit in sim.units:
 		unit.max_hp = HIGH_HP
 		unit.hp = HIGH_HP
+		unit.block_percent = 0
 	sim.start()
 	return sim
 

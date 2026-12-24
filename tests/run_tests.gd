@@ -1323,6 +1323,7 @@ func _test_spell_screens() -> void:
 
 func _clear_defenses(unit: BattleUnit) -> void:
 	unit.block = 0
+	unit.block_percent = 0
 	unit.element = CardData.Element.NEUTRAL
 
 
@@ -2285,6 +2286,7 @@ func _test_player_skills() -> void:
 	for unit in sim.units:
 		unit.max_hp = 100000
 		unit.hp = 100000
+		unit.block_percent = 0
 	sim.start()
 	var ready := []
 	for i in strike.data.player_charge_turns() - lib.rules.player_skill_start_turns:
@@ -2443,6 +2445,7 @@ func _card_sim() -> BattleSim:
 	for unit in sim.units:
 		unit.max_hp = 1000
 		unit.hp = 1000
+		unit.block_percent = 0
 	sim.start()
 	sim.hold_skills = true
 	return sim
@@ -4652,7 +4655,7 @@ func _test_spell_effects() -> void:
 	check(heirs.size() == 1 and heirs[0].mod_of("healed") == -20.0 and heirs[0].spread.is_empty(), "debuffs jump once")
 
 	var texts := _spell_of([_make(DamageEffect.new(), {})], damage_group)
-	check(not texts.data.build_description(1).contains("Bonus") and texts.data.build_description(4).contains("20% crit"), "bonus text")
+	check(not texts.data.build_description(1).contains("Bonus") and texts.data.build_description(4).contains("20% Crit"), "bonus text")
 
 	# A fight with an expired mod ends like one without.
 	var fight := func(with_mod: bool) -> String:

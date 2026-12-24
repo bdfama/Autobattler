@@ -214,15 +214,15 @@ func level_bonus_text(level: int) -> String:
 		SpellGroup.DAMAGE:
 			parts.append("marks react +%d%%" % (30 if level >= 4 else 15))
 			if level >= 3:
-				parts.append("+15 pierce")
+				parts.append("+15% ignores Block")
 			if level >= 4:
-				parts.append("20% crit")
+				parts.append("20% Crit")
 		SpellGroup.HEALING:
 			parts.append("+10% below half HP")
 			if level >= 3:
-				parts.append("5% HP regen per turn for 1 turn")
+				parts.append("heals 5% of max HP over 1 turn")
 			if level >= 4:
-				parts.append("cleanses 1, overheal becomes block")
+				parts.append("cleanses 1, overheal becomes Block")
 		SpellGroup.BUFF:
 			if level >= 3:
 				parts.append("next skill %s sooner" % GameRules.charge_text(GameRules.charge_share(10)))

@@ -947,7 +947,7 @@ func _test_takeover() -> void:
 	foes[0].stun_ticks = 0
 	events = _cast(sim)
 	t.check(_stepped(events, "stun").size() == 1 and foes[0].team == BattleSim.Team.ENEMY and foes[0].stun_ticks == 10,
-		"a boss is stunned 1 s")
+		"a boss is stunned 1 s: %d" % foes[0].stun_ticks)
 
 
 func _test_blink() -> void:

@@ -17,7 +17,7 @@ const BUFF_AMOUNTS := {Buff.STRENGTH: 24, Buff.REGEN: 0, Buff.BLOCK: 0, Buff.THO
 ## Regen and Block: share of the skill power that the buff is worth.
 const BUFF_POWER := 0.5
 ## Skill power per point of Thorns.
-const THORNS_POWER := 60.0
+const THORNS_POWER := 25.0
 const BUFF_SECONDS := 10
 ## Stun from a hero skill always lasts this long, whatever the template says.
 const STUN_SECONDS := 1

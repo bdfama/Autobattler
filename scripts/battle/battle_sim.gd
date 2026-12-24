@@ -3919,7 +3919,7 @@ func _spell_level(group: CardData.SpellGroup) -> int:
 ## DamageEffect fields plus the level bonuses of a damage spell.
 func hit_options(effect: DamageEffect) -> Dictionary:
 	var level := _spell_level(CardData.SpellGroup.DAMAGE)
-	return {"pierce": mini(effect.pierce + (15 if level >= 3 else 0), 100), "true": effect.true_damage,
+	return {"pierce": 100 if effect.true_damage else mini(effect.pierce + (15 if level >= 3 else 0), 100), "true": effect.true_damage,
 		"strip_block": effect.strip_block, "execute_below": effect.execute_below, "execute_bonus": effect.execute_bonus,
 		"crit": 20 if level >= 4 else 0}
 

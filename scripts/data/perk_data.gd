@@ -79,7 +79,7 @@ func build_description() -> String:
 	if attacks_per_turn != 0.0:
 		parts.append(GameRules.attacks_text(attacks_per_turn))
 	if start_block > 0:
-		parts.append("Start each fight with %d block" % start_block)
+		parts.append("Start each fight with %d Block" % start_block)
 	if start_status_stacks > 0:
 		parts.append("Start each fight with %d %s" % [start_status_stacks, BattleUnit.STATUS_NAMES[start_status]])
 	for effect in on_hit_effects:
@@ -101,5 +101,6 @@ func build_description() -> String:
 		parts.append("Casts one more time")
 	for effect in cast_effects:
 		if effect != null:
-			parts.append("When cast: " + effect.describe(0).to_lower())
+			var text := effect.describe(0)
+			parts.append("When cast: " + text[0].to_lower() + text.substr(1))
 	return ". ".join(parts) + "."

@@ -32,12 +32,14 @@ func describe(level: int) -> String:
 
 
 func describe_in(level: int, circle: bool) -> String:
-	var text := "Deal %d %sdamage" % [get_amount(level), "true " if true_damage else ""]
+	var text := "Deal %d damage" % get_amount(level)
 	if hits > 1:
 		text += " %d times" % hits
 	text += circle_suffix() if circle else target_suffix()
 	var extras: PackedStringArray = []
-	if pierce > 0:
+	if true_damage:
+		extras.append("ignores Block and elements")
+	elif pierce > 0:
 		extras.append("ignores Block" if pierce >= 100 else "%d%% ignores Block" % pierce)
 	if strip_block:
 		extras.append("removes Block first")

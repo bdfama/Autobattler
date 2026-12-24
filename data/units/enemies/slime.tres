@@ -8,12 +8,7 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_phv12")
 status = 4
-stacks = 3
-
-[sub_resource type="Resource" id="Terms_2"]
-script = ExtResource("2_phv12")
-status = 4
-per_level = 0
+stacks = 5
 
 [resource]
 script = ExtResource("2_1hde8")
@@ -28,4 +23,4 @@ attack = 40
 attack_interval = 1.2
 ability_name = "Sticky Goo"
 ability_mana = 50
-ability_effects = Array[ExtResource("1_6aad1")]([SubResource("Terms_1"), SubResource("Terms_2")])
+ability_effects = Array[ExtResource("1_6aad1")]([SubResource("Terms_1")])

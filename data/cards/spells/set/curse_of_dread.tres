@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="Spec_1"]
 script = ExtResource("apply_status_effect")
 status = 4
-stacks = 6
+stacks = 10
 per_level = 1
 target = 7
 
