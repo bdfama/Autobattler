@@ -24,6 +24,7 @@ const TURN_AT := Vector2(1128, 600)
 ## How long the fight effects keep moving after something happened while the sim stands still.
 const FX_WINDOW := 2.0
 ## What a projectile brings along: these events of its target and shooter wait until it lands.
+const GOLD_TIP := "Earned in this fight. You get it when you win."
 const SHOT_EVENTS: Array[String] = ["damage", "miss", "lose_hp", "heal", "status", "mark", "reaction", "buff"]
 ## The leap of an Assassin.
 const JUMP_SECONDS := 0.4
@@ -53,6 +54,10 @@ var sim: BattleSim
 var speed: float = 1.0
 
 var _header: HBoxContainer
+var _earned_stat: HBoxContainer
+## Gold shown as earned so far; kills by a projectile count when it lands.
+var _earned: int = 0
+var _gold_pops: Array[Control] = []
 var _board: BoardView
 var _tokens: Dictionary = {} ## unit id -> UnitToken
 var _glides: Dictionary = {} ## unit id -> the Tween moving its token
@@ -210,6 +215,7 @@ func _build_ui() -> void:
 
 	_header = UiKit.run_header(self, 200, false)
 	_header.z_index = 2 # The island runs under the header.
+	_add_earned_stat()
 
 	_you_bar = YouBar.new().setup(Vector2(318, 52))
 	_you_bar.position = Vector2(12, 580)
@@ -1407,6 +1413,8 @@ func _add_slot() -> void:
 	if not RunState.rules.recipes_enabled:
 		return
 	sim.use_recipes(RunState.recipes(), RunState.recipe_levels, RunState.recipe_elements)
+	if RunState.player_class != null:
+		sim.use_gold(RunState.player_class.recipe_gold, RunState.player_class.recipe_gold_per_right)
 	_slot = RecipeSlot.new().setup(sim.recipes, RecipeKit.book())
 	_slot.name = "RecipeSlot"
 	_slot.position = SLOT_AT
@@ -1934,6 +1942,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 						_sound("detonate", 1.0, 200)
 						_fx.shake(7.0, 0.25)
 				_heat_hand()
+			"gold":
+				_on_gold(event)
 			"charm":
 				_charm_bar.on_event(event)
 				_mult_view.on_charm(event)
@@ -2180,6 +2190,17 @@ func _wait_for_shot(event: Dictionary, shot: Dictionary) -> bool:
 				held.append({"type": "died", "unit": event["unit"], "target": event["unit"]})
 				return true
 		return false
+	if event["type"] == "gold":
+		# A kill is paid when the projectile that made it arrives.
+		var at: String = event["at"]
+		for index in range(_shots.size() - 1, -1, -1):
+			var held: Array[Dictionary] = _shots[index]["events"]
+			if at != "" and held.any(func(e: Dictionary) -> bool: return e["target"] == at):
+				var later := event.duplicate()
+				later["target"] = at
+				held.append(later)
+				return true
+		return false
 	if shot.is_empty() or not event["type"] in SHOT_EVENTS \
 			or not event.get("target", "") in [shot["target"], shot["unit"]]:
 		return false
@@ -2237,6 +2258,68 @@ func _sound(id: String, volume_db: float = 0.0, gap_msec: int = 0) -> void:
 		return
 	_sounded[id] = now
 	Sfx.play(id, randf_range(0.95, 1.05), volume_db - (speed - 1.0))
+
+
+## The gold of this fight beside the gold in the header; hidden until something is earned.
+func _add_earned_stat() -> void:
+	_earned_stat = UiKit.stat("coin", "+0", 20, UiKit.COIN_COLOR, GOLD_TIP)
+	_earned_stat.name = "Earned"
+	_earned_stat.visible = false
+	_header.add_child(_earned_stat)
+	_header.move_child(_earned_stat, _header.get_node("Gold").get_index() + 1)
+
+
+func _show_earned(amount: int) -> void:
+	_earned = amount
+	(_earned_stat.get_node("Value") as Label).text = "+%s" % UiKit.number(amount)
+	_earned_stat.visible = amount > 0
+
+
+## A coin and "+n" over the enemy it came from, else the hero, else the recipe slot or You.
+func _on_gold(event: Dictionary) -> void:
+	_show_earned(_earned + int(event["amount"]))
+	var pop := UiKit.stat("coin", "+%s" % UiKit.number(event["amount"]), 20, UiKit.COIN_COLOR)
+	pop.name = "GoldPop"
+	pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(pop.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var value := pop.get_node("Value") as Label
+	value.add_theme_font_override("font", UiKit.heading_font())
+	value.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	value.add_theme_constant_override("outline_size", 6)
+	pop.z_index = 30
+	add_child(pop)
+	pop.size = pop.get_combined_minimum_size()
+	pop.position = _free_pop_place(_gold_origin(event) - Vector2(pop.size.x / 2.0, pop.size.y), pop.size)
+	_gold_pops.append(pop)
+	UiKit.float_away(pop)
+	_number_left = maxf(_number_left, 1.1)
+	_sound("coin", -6.0, 120)
+
+
+## Above the damage numbers of a unit.
+func _gold_origin(event: Dictionary) -> Vector2:
+	for id: String in [event["at"], event["unit"]]:
+		var token: UnitToken = _tokens.get(id)
+		if token != null:
+			return token.head() + Vector2(0, -28)
+	if event["kind"] == GoldRules.RECIPE and _slot != null and _slot.visible:
+		return _slot.global_position + Vector2(_slot.size.x / 2.0, 0)
+	return _you_figure.chest() + Vector2(0, -70)
+
+
+## The nearest place at or above `from` where no other coin is, under the header.
+func _free_pop_place(from: Vector2, area: Vector2) -> Vector2:
+	_gold_pops = _gold_pops.filter(func(p: Variant) -> bool: return is_instance_valid(p) and not p.is_queued_for_deletion())
+	var top := UiKit.HEADER_HEIGHT + 6.0
+	var first := Vector2(clampf(from.x, 4.0, size.x - area.x - 4.0), maxf(from.y, top))
+	for column: int in [0, 1, -1, 2, -2, 3, -3]:
+		for row in 4:
+			var at := first + Vector2(column * (area.x + 8.0), -row * (area.y + 2.0))
+			var rect := Rect2(at, area)
+			if at.y >= top and at.x >= 0.0 and at.x + area.x <= size.x \
+					and not _gold_pops.any(func(p: Control) -> bool: return rect.intersects(Rect2(p.position, p.size))):
+				return at
+	return first
 
 
 ## A short word over a unit or the You bar.
@@ -2766,8 +2849,9 @@ func _end_battle(event: Dictionary) -> void:
 	for unit in sim.units:
 		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
 			enemy_elements.append(unit.element)
+	_show_earned(sim.gold_earned())
 	RunState.note_fight(sim.unlock_facts())
-	var gold := RunState.roll_battle_gold() if won else 0
+	var gold := RunState.roll_battle_gold(sim.gold_earned()) if won else 0
 	RunState.log_fight(sim, won, gold)
 	RunEndView.lost_cause = "Out of time: fights end after turn %d" % sim.rules.max_turns if sim.timed_out else ""
 	var mult_best := sim.mult.best
@@ -2776,6 +2860,8 @@ func _end_battle(event: Dictionary) -> void:
 		var panel := VictoryPanel.new().setup(won, event["seconds"], gold, team,
 			sources, enemy_elements, CardDB.library, mult_best, RunState.current_encounter().kind,
 			RunState.interest(), sim.mult.rows())
+		if won:
+			panel.show_gold_parts(sim.gold_rows())
 		panel.name = "VictoryPanel"
 		panel.confirmed.connect(func() -> void:
 			EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),

@@ -269,6 +269,12 @@ const LATE_CONTENT_FLOOR := 6
 ## Crit chance of heroes stops here.
 @export var max_crit: int = 75
 
+@export_group("Fight gold")
+## Bounty for a boss or elite champion is this many times the normal one.
+@export var gold_boss_factor: int = 3
+## Plunder payouts per hero per fight, so that stalling never farms gold.
+@export var gold_attack_payouts: int = 5
+
 @export_group("Services")
 ## Options at a campfire besides resting, picked at random.
 @export var rest_extra_options: int = 2

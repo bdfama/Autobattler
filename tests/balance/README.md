@@ -142,3 +142,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - 2026-12-24, Power removed (Davy). Enemy HP went down by what Power gave on that floor (`mult_hp_per_act` 2.7 / 4.2 / 7 -> 2.7 / 1.93 / 1.5, `enemy_hp_per_floor`
   0.12 -> 0.067, `mult_hp_eternal` 2 -> 1), so fights stay as long. 60 good runs per class, seeds from 3400000, last boss won before -> after: warrior 80 -> 85%,
   mage 95 -> 96%; the same median turns. The biggest hit of the last boss fight is about 3.5x lower (57k -> 16k, 91k -> 27k).
+- `GOLD=1` prints a line per fight: seed, act, kind, won, reward, interest, gold earned in the fight; `CARDS=id,id` starts a run with those
+  cards. 2026-12-24 (32 to 48 runs, two worlds), reward + interest per cleared world: before fight gold about 290 / 340 for both Players; with it
+  Warrior 335 / 525, Mage 400 / 435, Mage with four gold cards 395 / 520 (the bot does not aim for gold).

@@ -172,6 +172,36 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	return self
 
 
+## The tooltip of the gold result: what the won gold is made of. `rows` = BattleSim.gold_rows().
+func show_gold_parts(rows: Array[Dictionary]) -> void:
+	var earned := 0
+	var heroes: PackedStringArray = []
+	var shared := {GoldRules.RECIPE: 0, GoldRules.CARD: 0}
+	for row in rows:
+		var kind: StringName = row["kind"]
+		var amount: int = row["amount"]
+		earned += amount
+		if shared.has(kind):
+			shared[kind] += amount
+		else:
+			heroes.append("%s (%s): %d" % ["Bounty" if kind == GoldRules.KILL else "Plunder", _hero_name(row["unit"]), amount])
+	var lines: PackedStringArray = [String(RESULTS[2][2]), "Fight reward: %d" % (_gold - earned)]
+	lines.append_array(heroes)
+	for part: Array in [[GoldRules.RECIPE, "Recipes"], [GoldRules.CARD, "Cards"]]:
+		if shared[part[0]] > 0:
+			lines.append("%s: %d" % [part[1], shared[part[0]]])
+	if _interest > 0:
+		lines.append("Interest: %d" % _interest)
+	_boxes[2].tooltip_text = "\n".join(lines)
+
+
+func _hero_name(unit_id: String) -> String:
+	for entry in _team:
+		if (entry["unit"] as BattleUnit).id == unit_id:
+			return entry["name"]
+	return "Hero"
+
+
 ## A centered line across the stage.
 func _band(stage: Control, y: float, height: float, separation: int) -> HBoxContainer:
 	var line := HBoxContainer.new()
