@@ -196,20 +196,11 @@ func _test_gear_level() -> void:
 func _test_wins() -> void:
 	run_state.start_run(warrior, 8)
 	run_state.pending_picks.clear()
-	t.check(run_state.power == 1.0, "a run starts at Power x1")
 	_win()
 	_win()
-	var rules: GameRules = run_state.rules
-	t.check(is_equal_approx(run_state.power, pow(rules.power_per_win, 2)), "every win adds Power")
 	t.check(_kinds().is_empty(), "nothing on the second place, however many wins")
 	_win(MapNode.Type.BOSS)
 	t.check(_kinds().is_empty(), "nor after a boss there")
-	t.check(is_equal_approx(run_state.power, pow(rules.power_per_win, 2) * rules.power_per_boss), "a boss more")
-	run_state.power = 0.0
-	run_state.act = 3
-	run_state.settle_power()
-	t.check(run_state.power > 1.5, "a save from before the Power gets it: %s" % run_state.power)
-	run_state.act = 1
 	_win(MapNode.Type.ELITE, 2)
 	t.check(_kinds() == [&"deck_hero", &"recruit"], "the third place and the elite: %s" % [_kinds()])
 	_win(MapNode.Type.FIGHT, 3)

@@ -173,14 +173,8 @@ const LATE_CONTENT_FLOOR := 6
 ## Gold for skipping a choice of charms while all seats are full.
 @export var charm_skip_gold: int = 30
 
-@export_group("Power")
-## Power multiplies all damage of your side to enemies, on top of the Mult. It starts a run at x1 and
-## every won fight multiplies it, so a run starts low and ends very strong.
-@export var power_per_win: float = 1.1
-@export var power_per_elite: float = 1.25
-@export var power_per_boss: float = 1.5
-## Enemy HP grows by this part per floor of a world on top of enemy_scaling, to answer the Power won
-## there; the step to the next world is in mult_hp_per_act.
+@export_group("Growth")
+## Enemy HP grows by this part per floor of a world on top of enemy_scaling; the step to the next world is in mult_hp_per_act.
 @export var enemy_hp_per_floor: float = 0.0
 ## Share of their HP that enemies have on the first floors of world 1 (floor 1 first), so the first
 ## cards take a visible bite and a Detonate kills. Full HP on the floors after the list.

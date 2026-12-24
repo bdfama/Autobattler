@@ -165,7 +165,7 @@ def add_content(out, data):
               + [f"hp_lv{i}" for i in range(1, 5)] + [f"attack_lv{i}" for i in range(1, 5)] + ["merge_skill", "merge_skill_text"], rows)
     rows = [[h["id"], h["element"], h["unit"]["hero_class"], s["_slot"], s["_level"], slot_type(s["_slot"]), 2 if s["_slot"] in (6, 10, 11, 14) else 1, s["name"], s["_text"]]
             for h in active for s in h["unit"]["skills"]]
-    out.sheet("HERO_SKILLS", "The 16 skills of each hero. A hero uses 3 of the skills of its current level. Amounts are without Mult and Power.",
+    out.sheet("HERO_SKILLS", "The 16 skills of each hero. A hero uses 3 of the skills of its current level. Amounts are without Mult.",
               ["hero", "element", "class", "slot", "hero_level", "card_type", "charge_turns", "name", "text"], rows)
     plain(out, "HERO_CLASSES", "The six classes the hero numbers come from. Changing a class changes all its heroes.", data["hero_classes"])
     rows = []
@@ -286,7 +286,7 @@ def add_results(out, folder, tiers):
         groups[(PLAYERS.index(fight["player"]), fight["world"], fight["floor"], fight["kind"])].append(fight)
     out.sheet("RESULTS_FLOORS", "The fights per floor. big_hit_share = biggest hit / HP of an average enemy in that fight. hp_lost is player HP. 0 turns = won with cards before the first End turn.",
               ["player", "world", "floor", "kind", "fights", "win_rate", "turns_median", "turns_p90", "enemies_total_hp_median", "biggest_hit_median",
-               "big_hit_share_median", "best_mult_median", "power_median", "player_hp_lost_mean", "heroes_lost_mean", "one_turn_fights_share"],
+               "big_hit_share_median", "best_mult_median", "player_hp_lost_mean", "heroes_lost_mean", "one_turn_fights_share"],
               [[PLAYERS[p], world, floor, KINDS[kind], len(g)] + fight_stats(g) for (p, world, floor, kind), g in sorted(groups.items())])
 
     groups = defaultdict(list)
@@ -294,20 +294,20 @@ def add_results(out, folder, tiers):
         groups[(fight["kind"], fight["encounter"], fight["world"], fight["player"])].append(fight)
     out.sheet("RESULTS_ENCOUNTERS", "The same per encounter: which enemies are too hard or too easy. Few fights = little certainty.",
               ["kind", "encounter", "world", "player", "fights", "win_rate", "turns_median", "turns_p90", "enemies_total_hp_median", "biggest_hit_median",
-               "big_hit_share_median", "best_mult_median", "power_median", "player_hp_lost_mean", "heroes_lost_mean", "one_turn_fights_share"],
+               "big_hit_share_median", "best_mult_median", "player_hp_lost_mean", "heroes_lost_mean", "one_turn_fights_share"],
               [[KINDS[key[0]], *key[1:], len(g)] + fight_stats(g) for key, g in sorted(groups.items())])
 
     add_damage(out, fights)
     add_items(out, runs, tiers)
     add_tests(out, folder, runs, fights)
     out.sheet("RUNS", "Every run of the bot, with what it had at the end (id:level).",
-              ["player", "seed", "cleared", "world", "floors", "power", "gold", "heroes", "spells", "skill_cards", "relics", "buff_tiles"],
-              [[r["player"], r["seed"], r["cleared"], r["world"], r["floors"], r["power"], r["gold"]] + [", ".join(f"{k}:{v}" for k, v in r[key].items())
+              ["player", "seed", "cleared", "world", "floors", "gold", "heroes", "spells", "skill_cards", "relics", "buff_tiles"],
+              [[r["player"], r["seed"], r["cleared"], r["world"], r["floors"], r["gold"]] + [", ".join(f"{k}:{v}" for k, v in r[key].items())
                for key in ("heroes", "spells", "skill_cards")] + [", ".join(r["relics"]), ", ".join(r["buff_tiles"])] for r in runs])
-    keys = ["player", "seed", "world", "floor", "kind", "encounter", "won", "turns", "power", "best_mult", "biggest_hit", "enemies", "enemy_hp",
+    keys = ["player", "seed", "world", "floor", "kind", "encounter", "won", "turns", "best_mult", "biggest_hit", "enemies", "enemy_hp",
             "hp_before", "hp_after", "heroes", "hero_levels", "heroes_lost", "cards_played", "recipes"]
     kinds = sorted({kind for f in fights for kind in f["damage"]})
-    out.sheet("FIGHTS", "Every fight of the bot. damage_* = damage to enemies per kind of source, Mult and Power included.", keys + ["damage_" + k for k in kinds],
+    out.sheet("FIGHTS", "Every fight of the bot. damage_* = damage to enemies per kind of source, Mult included.", keys + ["damage_" + k for k in kinds],
               [[KINDS[f[k]] if k == "kind" else f[k] for k in keys] + [f["damage"].get(k, 0) for k in kinds] for f in fights])
     return fights, runs
 
@@ -317,7 +317,7 @@ def fight_stats(group):
     return [sum(f["won"] for f in group) / len(group), middle(f["turns"] for f in group), quartile([f["turns"] for f in group], 0.9),
             middle(f["enemy_hp"] for f in group), middle(f["biggest_hit"] for f in group),
             round(middle(f["biggest_hit"] / (f["enemy_hp"] / f["enemies"]) for f in group), 3), round(middle(f["best_mult"] for f in group), 2),
-            round(middle(f["power"] for f in group), 2), round(statistics.mean(f["hp_before"] - f["hp_after"] for f in group), 1),
+            round(statistics.mean(f["hp_before"] - f["hp_after"] for f in group), 1),
             round(statistics.mean(f["heroes_lost"] for f in group), 2), sum(f["turns"] <= 1 for f in group) / len(group)]
 
 

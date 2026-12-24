@@ -51,8 +51,8 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
 
-## Power
-- `sim.power` (`RunState.power`, set before `start()`) multiplies the same damage as the Mult, in `_mult_factor`. It starts a run at x1 and grows per won fight (`rules` group "Power"), so a run starts low and ends strong. `early_hp` lowers enemy HP on the first floors of world 1: Davy wants the first card to take 10-20% of an enemy and an early Detonate to kill. Enemy HP answers it with `enemy_hp_per_floor` and `mult_hp_per_act`; enemy attack grows with `enemy_attack_per_act` and `enemy_attack_per_floor`, so every world starts gently and ends dangerous (a level 4 hero must survive the start of world 2); `mult_gain_per_act` makes cards add more Mult in later worlds.
+## Growth
+- Your damage grows through levels, merges, relics, `card_power_per_act` and the Mult; there is no other factor for the run. `early_hp` lowers enemy HP on the first floors of world 1: Davy wants the first card to take 10-20% of an enemy and an early Detonate to kill. Enemy HP grows with `enemy_hp_per_floor` and `mult_hp_per_act`; enemy attack grows with `enemy_attack_per_act` and `enemy_attack_per_floor`, so every world starts gently and ends dangerous (a level 4 hero must survive the start of world 2); `mult_gain_per_act` makes cards add more Mult in later worlds.
 - `effect.get_amount(level)` counts from 0: `amount` is level 1, `per_level` comes on top per upgrade. Card damage doubles at level 2, so upgrades matter.
 
 ## Mult and charms (`TeamMult` = `sim.mult`, `CharmRules` = `sim.charm_rules`; numbers `rules` group "Mult")

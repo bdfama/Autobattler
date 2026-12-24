@@ -106,8 +106,6 @@ var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, or walking there.
 var _queue_ready: int = 0 ## First tick the next queued skill may cast.
 var linger_rules := LingerRules.new()
-## Power of the run (RunState.power): multiplies the same damage as the Mult. Set it before start().
-var power: float = 1.0
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
@@ -3650,11 +3648,11 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 	return damage
 
 
-## The Mult and the Power on a hit: only your side's damage to enemies (uncredited damage counts as yours).
+## The Mult on a hit: only your side's damage to enemies (uncredited damage counts as yours).
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return power * (mult.hit_value() if _mult_override < 0.0 else _mult_override)
+	return mult.hit_value() if _mult_override < 0.0 else _mult_override
 
 
 ## What each element of the wheel is strong against.

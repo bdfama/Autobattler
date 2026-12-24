@@ -139,3 +139,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   mage's enemies in world 3 attack 1.3 -> 1.15. The newer merges (PR 109-112) lifted both classes above the 50% target.
 - 2026-12-24, cards without a number of uses (60 good and 50 weak runs per class, seeds from 3200000 and 3300000, against main with the same seeds): no real
   change. Last boss won, before -> after: good warrior 71 -> 66%, mage 91 -> 90%; weak 65 -> 52%, 31 -> 29%.
+- 2026-12-24, Power removed (Davy). Enemy HP went down by what Power gave on that floor (`mult_hp_per_act` 2.7 / 4.2 / 7 -> 2.7 / 1.93 / 1.5, `enemy_hp_per_floor`
+  0.12 -> 0.067, `mult_hp_eternal` 2 -> 1), so fights stay as long. 60 good runs per class, seeds from 3400000, last boss won before -> after: warrior 80 -> 85%,
+  mage 95 -> 96%; the same median turns. The biggest hit of the last boss fight is about 3.5x lower (57k -> 16k, 91k -> 27k).
