@@ -11,4 +11,4 @@ func first_attack_crit() -> float:
 
 
 func describe() -> String:
-	return "Everyone's first attack always crits for %d%% damage" % damage_percent
+	return "Everyone's first attack is always a Crit for %d%% damage" % damage_percent

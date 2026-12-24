@@ -1,11 +1,11 @@
 class_name BlockEffect
 extends Effect
-## Gives block. Block absorbs damage and resets at the start of your turn.
+## Gives Block. Block takes damage before HP does and stays until it is used up.
 
 @export var amount: int = 50
 @export var per_level: int = 30
-## Extra block per point of the target's armor.
-@export var per_armor: float = 0.0
+## Extra Block, percent of the target's max HP.
+@export var max_hp_percent: float = 0.0
 
 
 func _init() -> void:
@@ -18,13 +18,13 @@ func get_amount(level: int) -> int:
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	for t in sim.effect_targets(source, self, focus):
-		sim.gain_block(t, get_amount(level) + int(round(maxi(t.armor, 0) * per_armor)))
+		sim.gain_block(t, get_amount(level) + int(round(t.max_hp * max_hp_percent / 100.0)))
 
 
 func describe(level: int) -> String:
-	var extra := " (+%s per armor)" % number(per_armor) if per_armor > 0.0 else ""
+	var extra := " (+%s%% of max HP)" % number(max_hp_percent) if max_hp_percent > 0.0 else ""
 	if target == Target.SELF:
-		return "Gain %d block%s" % [shown(get_amount(level)), extra]
+		return "Gain %d Block%s" % [shown(get_amount(level)), extra]
 	if target == Target.YOU:
-		return "You gain %d block%s" % [shown(get_amount(level)), extra]
-	return "Give %d block%s%s" % [get_amount(level), target_suffix(), extra]
+		return "You gain %d Block%s" % [shown(get_amount(level)), extra]
+	return "Give %d Block%s%s" % [get_amount(level), target_suffix(), extra]

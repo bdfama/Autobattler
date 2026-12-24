@@ -14,5 +14,5 @@ hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "thermal siege chassis"
 skill_names = PackedStringArray("Blaze Volley", "Heatwave", "Magma Bloom", "Solar Flare", "Pyre Cascade", "Ashen Nova", "Cinder Bolt", "Flame Trap", "Scorching Arc", "Burning Edge", "Ember Ward", "Inferno Pulse", "Blaze Volley", "Heatwave", "Magma Bloom", "Solar Flare")
-skill_statuses = Array[int]([-1, 4, -1, 0, -1, -1, -1, 4, -1, 0, 4, -1, -1, 7, 0, 4])
-skill_buffs = Array[int]([0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0])
+skill_statuses = Array[int]([-1, 4, -1, 0, -1, -1, -1, 4, -1, 0, 4, -1, -1, 4, 0, 4])
+skill_buffs = Array[int]([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0])

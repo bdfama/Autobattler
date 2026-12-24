@@ -12,14 +12,14 @@
 script = ExtResource("2_class")
 unit_class = 0
 hp_percent = 0
-attack_percent = 25
+strength = 25
 
 [sub_resource type="Resource" id="Effect_2"]
 script = ExtResource("3_apply")
 target = 3
 status = 3
-stacks = 1
-per_level = 1
+stacks = 5
+per_level = 5
 
 [sub_resource type="Resource" id="Relic_3"]
 script = ExtResource("5_trigg")

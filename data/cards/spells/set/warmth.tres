@@ -5,9 +5,9 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/warmth.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Spec_1"]
 script = ExtResource("stat_mod_effect")
-stats = {"resist:3": 20.0, "mana": 15.0}
+stats = {"mana": 15.0, "strength": 10.0}
 seconds = 5.0
 target = 4
 
@@ -20,8 +20,8 @@ combo_type = 1
 rarity = 0
 cost = 1
 art = ExtResource("a")
-flavor_text = "Increases Fire resist and makes skills a little faster."
+flavor_text = "Gives Strength and makes skills a little faster."
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("Spec_1")])
 max_uses = 3
 aim_radius = 3.7

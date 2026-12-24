@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"magic": 20.0, "mana": 15.0, "cost_attack": 20.0}
-mods = Array[Dictionary]([{"who": "class:3", "when": "always", "stat": "mag", "value": "magic"}, {"who": "class:3", "when": "always", "stat": "smana", "value": "mana"}, {"who": "class:3", "when": "always", "stat": "atk", "value": "-cost_attack"}])
-text = "Mages: +{magic}% magic damage and their first skill comes 0.3 turns sooner, but -{cost_attack}% attack."
+values = {"strength": 14.0, "mana": 15.0, "cost_taken": 8.0}
+mods = Array[Dictionary]([{"who": "class:3", "when": "always", "stat": "str", "value": "strength"}, {"who": "class:3", "when": "always", "stat": "smana", "value": "mana"}, {"who": "class:3", "when": "always", "stat": "taken", "value": "cost_taken"}])
+text = "Mages: +{strength} Strength and their first skill comes 0.3 turns sooner, but they take {cost_taken}% more damage."
 growth = 0
 max_stacks = 0
 needs = "class:3"

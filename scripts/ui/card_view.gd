@@ -159,31 +159,29 @@ func _is_hero() -> bool:
 func stat_rows() -> Array:
 	var u := card_data.unit
 	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
-	var own := CardDB.rules.own_element_resist if CardDB.rules != null else 0
 	var hp := int(round(u.hp_at(level, mult)))
 	var attack := int(round(u.attack_at(level, mult)))
 	var hits := float(u.hits_per_turn())
+	var strength := 0
 	if instance != null:
 		for item in instance.items:
 			hp += item.data.bonus_hp * item.level
 			attack += item.data.bonus_attack * item.level
 			hits = clampf(hits + item.data.bonus_attacks * item.level, BattleUnit.MIN_HITS, BattleUnit.MAX_HITS)
+			strength += item.data.bonus_strength * item.level
 	var growth := u.hero_class if u.hero_class != null else HeroClassData.new()
 	var up := level - 1 if u.hero_class != null else 0
+	var block := roundi(hp * (u.block_percent + growth.block_growth * up) / 100.0)
 	var rows: Array = [
 		["HP", str(hp), UiKit.INK],
+		["Block at the start", str(block), UiKit.INK],
 		["Attack", str(attack), UiKit.INK],
-		["Hits per turn:", HeroPanel.hits_text(hits), UiKit.INK],
+		["Attacks per turn:", HeroPanel.hits_text(hits), UiKit.INK],
 		["Range", str(u.attack_range), UiKit.INK],
 		["Crit chance", "%d%%" % (u.crit_chance + growth.crit_growth * up), UiKit.INK],
-		["Magic damage", "+%d%%" % (u.magic_power + growth.magic_growth * up), UiKit.INK],
-		["Damage resist", "%d%%" % (u.armor + growth.armor_growth * up), UiKit.INK],
-		["Magic resist", "%d%%" % (u.magic_resist + growth.magic_resist_growth * up), UiKit.INK],
 	]
-	for element: CardData.Element in CardData.ELEMENTS:
-		var value := u.resist_for(element, own) + growth.resist_growth * up
-		var color := Color("7fd69c") if value > 0 else (Color("ff6b6b") if value < 0 else UiKit.INK)
-		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color, element])
+	if strength != 0:
+		rows.append(["Strength", str(strength), UiKit.INK])
 	return rows
 
 

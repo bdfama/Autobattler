@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/thorn_prick.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 1
 stacks = 7
@@ -22,6 +22,6 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Minor Poison for 1 turn."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1")])
 max_uses = 3
 aim_radius = 0.8

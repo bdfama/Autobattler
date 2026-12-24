@@ -11,7 +11,7 @@ script = ExtResource("2_gr2v3")
 amount = 160
 per_level = 60
 
-[sub_resource type="Resource" id="Resource_bq7xi"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_wvw2e")
 status = 4
 
@@ -22,7 +22,7 @@ display_name = "Earth Spike"
 kind = 5
 element = 2
 rarity = 1
-effects = Array[ExtResource("1_3m14j")]([SubResource("Resource_ofhho"), SubResource("Resource_bq7xi")])
+effects = Array[ExtResource("1_3m14j")]([SubResource("Resource_ofhho"), SubResource("Terms_1")])
 max_uses = 0
 skill_mana = 50
 art = ExtResource("art")

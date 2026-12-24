@@ -14,5 +14,5 @@ hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "shadow AI chassis"
 skill_names = PackedStringArray("Nightmare Bloom", "Eclipse Nova", "Void Requiem", "Oblivion Strike", "Umbral Dart", "Shade Step", "Dark Pulse", "Void Ambush", "Shadowfall", "Abyssal Claw", "Blackout", "Phantom Swarm", "Nightmare Bloom", "Eclipse Nova", "Void Requiem", "Oblivion Strike")
-skill_statuses = Array[int]([-1, 1, -1, 6, -1, -1, -1, 1, -1, 6, 1, -1, -1, 4, 6, 1])
-skill_buffs = Array[int]([0, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0])
+skill_statuses = Array[int]([-1, 1, -1, 4, -1, -1, -1, 1, -1, 4, 1, -1, -1, 4, 4, 1])
+skill_buffs = Array[int]([0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0])

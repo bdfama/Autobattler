@@ -10,10 +10,17 @@
 script = ExtResource("pull_effect")
 target = 2
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
-status = 9
-stacks = 4
+status = 8
+stacks = 1
+per_level = 1
+target = 2
+
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("apply_status_effect")
+status = 4
+stacks = 4.0
 per_level = 1
 target = 2
 
@@ -27,8 +34,8 @@ unlocked_by_default = false
 unlock_cost_gems = 50
 cost = 2
 art = ExtResource("a")
-flavor_text = "Pulls enemies together and applies Root."
+flavor_text = "Pulls enemies together and Stuns them."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1"), SubResource("Terms_2")])
 max_uses = 2
 aim_radius = 3.7

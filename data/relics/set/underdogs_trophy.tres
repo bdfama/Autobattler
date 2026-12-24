@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"hp": 4.0, "armor": 2.0}
-mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "hp", "value": "hp"}, {"who": "all", "when": "grow", "stat": "arm", "value": "armor"}])
-text = "Winning a fight in which a hero fell gives your side +{hp}% HP and +{armor}% damage resist."
+values = {"hp": 4.0, "block": 2.0}
+mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "hp", "value": "hp"}, {"who": "all", "when": "grow", "stat": "block", "value": "block"}])
+text = "Winning a fight in which a hero fell gives your side +{hp}% HP and Block equal to {block}% of max HP at the start."
 growth = 4
 max_stacks = 8
 needs = ""

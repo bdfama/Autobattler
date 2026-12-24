@@ -71,8 +71,8 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_attacks: float = 0.0
 ## Percent points of extra critical hit chance.
 @export var bonus_crit: int = 0
-## Percent more damage from abilities and skills.
-@export var bonus_magic: int = 0
+## Points of Strength.
+@export var bonus_strength: int = 0
 ## Effects applied on every hit by the hero holding it, in the element of this card.
 @export var item_on_hit_effects: Array[Effect] = []
 ## Hit-count passive: every Nth basic attack of the holder gets the bonus below. 0 = off.
@@ -103,7 +103,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var shelved: bool = false
 
 ## StatModEffect keys that only matter to a unit that attacks or casts.
-const ATTACK_STATS: Array[String] = ["attack", "magic", "crit", "crit_damage", "speed", "mana", "dealt", "reaction"]
+const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "dealt", "reaction"]
 
 ## A merged spell (merge_of): the two cards it was made of, else empty. Never saved as a file.
 var halves: Array[CardData] = []
@@ -214,15 +214,15 @@ func level_bonus_text(level: int) -> String:
 		SpellGroup.DAMAGE:
 			parts.append("marks react +%d%%" % (30 if level >= 4 else 15))
 			if level >= 3:
-				parts.append("+15 pierce")
+				parts.append("+15% ignores Block")
 			if level >= 4:
-				parts.append("20% crit")
+				parts.append("20% Crit")
 		SpellGroup.HEALING:
 			parts.append("+10% below half HP")
 			if level >= 3:
-				parts.append("5% HP regen per turn for 1 turn")
+				parts.append("heals 5% of max HP over 1 turn")
 			if level >= 4:
-				parts.append("cleanses 1, overheal becomes block")
+				parts.append("cleanses 1, overheal becomes Block")
 		SpellGroup.BUFF:
 			if level >= 3:
 				parts.append("next skill %s sooner" % GameRules.charge_text(GameRules.charge_share(10)))
@@ -256,21 +256,21 @@ func _item_description(level: int) -> String:
 	if bonus_attacks != 0.0:
 		parts.append(GameRules.attacks_text(bonus_attacks * level))
 	if bonus_crit != 0:
-		parts.append("+%d%% crit chance" % (bonus_crit * level))
-	if bonus_magic != 0:
-		parts.append("+%d%% magic damage" % (bonus_magic * level))
+		parts.append("+%d%% Crit" % (bonus_crit * level))
+	if bonus_strength != 0:
+		parts.append("+%d Strength" % (bonus_strength * level))
 	for effect in item_on_hit_effects:
 		if effect is DamageEffect:
 			var damage := effect as DamageEffect
 			parts.append("+%d %s damage on attack" % [damage.get_amount(level - 1), element_name(element).to_lower()])
 		elif effect != null:
-			parts.append("on attack: " + effect.describe(level - 1).to_lower())
+			parts.append("on attack: " + effect.describe(level - 1))
 	if every_n_attacks > 0 and nth_attack_damage != 0:
 		var which := "other" if every_n_attacks == 2 else _ordinal(every_n_attacks)
 		parts.append("every %s attack deals +%d %s damage" % [which, nth_attack_damage * level, element_name(element).to_lower()])
 	if every_n_attacks > 0 and nth_attack_stun > 0.0:
 		var seconds := nth_attack_stun + nth_attack_stun_per_level * (level - 1)
-		parts.append("after every %d attacks, the next one stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(seconds)])
+		parts.append("after every %d attacks, the next one Stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(seconds)])
 	return ", ".join(parts)
 
 

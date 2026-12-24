@@ -12,7 +12,7 @@ amount = 10
 per_level = 10
 target = 2
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"speed": -0.5}
 seconds = 4.0
@@ -28,6 +28,6 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Releases a chilling pulse that damages and slows."
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 max_uses = 2
 aim_radius = 3.7

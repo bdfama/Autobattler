@@ -63,7 +63,7 @@ func on_tick(sim: BattleSim) -> void:
 	for unit in _reaped.duplicate():
 		if not unit.is_alive():
 			_reaped.erase(unit)
-		elif not sim.finished and sim.can_act(unit) and unit.get_status(BattleUnit.Status.SILENCE) <= 0:
+		elif not sim.finished and sim.can_act(unit):
 			_reaped.erase(unit)
 			sim.gain_mana(unit, unit.max_mana)
 

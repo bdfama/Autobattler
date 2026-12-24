@@ -5,10 +5,11 @@
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_2j3vk"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/battle_hymn.png" id="art"]
 
-[sub_resource type="Resource" id="Resource_qcsg1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_twwqt")
 status = 3
-stacks = 3
+stacks = 15
+per_level = 5
 target = 4
 
 [resource]
@@ -18,5 +19,5 @@ display_name = "War Cry"
 element = 3
 combo_type = 1
 aim_radius = 2.2
-effects = Array[ExtResource("1_hpdi5")]([SubResource("Resource_qcsg1")])
+effects = Array[ExtResource("1_hpdi5")]([SubResource("Terms_1")])
 art = ExtResource("art")

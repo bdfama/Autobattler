@@ -126,3 +126,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - `python3 tests/balance/ai_workbook.py /tmp/meas out.xlsx "<version>"`: all content, rules, formulas and results. Recalculate the file afterwards.
 - The words are in `docs/ai_balance_text.json`: change them together with the rules. `docs/content_guide.json` is older than the turns, so it is not used here.
 - `spells.py` and `relics.py` are left out: their fights have no Power and no other cards, so with the enemy HP of now every fight is lost.
+- 2026-12-24, twelve terms (`docs/twelve-terms.md`), 60 runs per class (seeds from 990000 and 1100000), on top of PR 112: clear warrior 70%, mage 70%
+  (main before it, 30 runs: 80 / 63%). Alone, the terms cost about 20-40 points, because Weak was weaker than the old Disarm and Silence: Weak is 35% now and the
+  mage's enemies in world 3 attack 1.3 -> 1.15. The newer merges (PR 109-112) lifted both classes above the 50% target.

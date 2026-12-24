@@ -675,9 +675,13 @@ func _show_prep_board() -> void:
 		token.set_free_slot(phase == Phase.SKILLS and card.items.size() < card.item_slots())
 		token.clicked.connect(_team.select.bind(card))
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
+		var shown := RunState.preview_unit(card)
+		token.set_statuses(UnitToken.badges_of(shown))
+		token.set_block(UnitToken.start_block(shown), shown.max_hp)
 		if _board.layout.tiles.has(cell):
 			token.tooltip_text = BoardView.tile_tooltip(_board.layout.tiles[cell])
 		_board.add_token(token, cell)
+	var look := _enemy_look()
 	for slot in RunState.current_encounter().enemies:
 		if slot == null or slot.unit == null:
 			continue
@@ -688,6 +692,9 @@ func _show_prep_board() -> void:
 		token.tooltip_text = "%s Lv%d\n%s" % [slot.unit.display_name, slot.level, slot.unit.describe()]
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		_board.add_token(token, slot.cell)
+		for unit in look.units:
+			if unit.team == BattleSim.Team.ENEMY and unit.cell == slot.cell:
+				token.set_block(UnitToken.start_block(unit), unit.max_hp)
 		token.clicked.connect(_show_waiting_enemy.bind(token))
 
 
@@ -1730,6 +1737,8 @@ func _start_fight() -> void:
 	_bond_fx.you_bar = _you_bar
 	_bond_fx.you_figure = _you_figure
 	_apply_events(sim.start())
+	for unit in sim.units: # Block and Strength are there from the first moment.
+		_show_statuses(unit.id)
 	for card in hand.duplicate():
 		_trigger_if_curse(card)
 	_refresh_hand()
@@ -1907,6 +1916,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"damage":
 				_on_damage(event, with_shots)
 				_show_blocked(event["target"], event.get("blocked", 0))
+				_show_statuses(event["target"])
 				var hit_token: UnitToken = _tokens.get(event["target"])
 				if hit_token != null:
 					hit_token.play_hit()
@@ -1916,6 +1926,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_on_hp_change(event["target"], event["hp"], event["amount"], Color("7fd69c"))
 			"block":
 				_on_block(event["target"])
+				_show_statuses(event["target"])
 				if event["amount"] < 0:
 					var lost: int = -event["amount"]
 					if event["target"] == "player":
@@ -1946,6 +1957,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_float_note(event["target"], "Cleansed", Color("aee8ff"))
 				_show_statuses(event["target"])
 			"buff":
+				_show_statuses(event["target"])
 				var bad := is_bad_note(event["text"])
 				_float_note(event["target"], UnitToken.short_note(event["text"]), Color("d9a6ff") if bad else Color("ffe38a"))
 			"status":
@@ -1953,7 +1965,12 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_show_statuses(event["target"])
 				elif event["target"] == "player":
 					_refresh_from_commander()
-				_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
+				var found: Variant = BattleUnit.STATUS_NAMES.find_key(event["status"])
+				if found != null and UnitToken.TIMED.has(found):
+					_write("  %s: %s %s%s" % [_name_of(event["target"]), event["status"],
+						"ends" if event["stacks"] < 0 else "for ", "" if event["stacks"] < 0 else GameRules.duration_text(event["stacks"])])
+				else:
+					_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
 			"died":
 				_bond_fx.handle(event)
 				_sound("kill")
@@ -2374,7 +2391,7 @@ func _show_statuses(unit_id: String) -> void:
 	var token: UnitToken = _tokens.get(unit_id)
 	var unit := _unit_by_id(unit_id)
 	if token != null and unit != null:
-		token.set_statuses(unit.statuses)
+		token.show_unit(unit)
 
 
 ## A hero casts an equipped skill or a fused combo: play its effect on the targets.
@@ -2591,7 +2608,16 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), c.status_text())
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), _status_line(c))
+
+
+## "Strength 20  Weak 1 turn" for the You bar.
+static func _status_line(unit: BattleUnit) -> String:
+	var badges := UnitToken.badges_of(unit)
+	var parts: PackedStringArray = []
+	for status: int in badges:
+		parts.append(UnitToken.status_label(status, badges[status]))
+	return "  ".join(parts)
 
 
 func _name_of(unit_id: String) -> String:
@@ -2706,13 +2732,17 @@ func show_enemy(unit_id: String) -> void:
 
 
 ## Before the fight there is no sim yet: one without your side gives the same enemy numbers.
-func _show_waiting_enemy(token: UnitToken) -> void:
-	if not preparing() or _team.held != null:
-		return
-	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
+func _enemy_look() -> BattleSim:
+	return BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
 		RunState.act, null, {}, _board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
+
+
+func _show_waiting_enemy(token: UnitToken) -> void:
+	if not preparing() or _team.held != null:
+		return
+	var look := _enemy_look()
 	for unit in look.units:
 		if unit.team == BattleSim.Team.ENEMY and unit.cell == token.cell:
 			_team.select(null)
@@ -2747,7 +2777,7 @@ func _show_cast_marks() -> void:
 		if token == null or unit.team != BattleSim.Team.ENEMY:
 			continue
 		var soon := unit.is_alive() and unit.max_mana > 0 and unit.stun_ticks <= 0 \
-			and unit.get_status(BattleUnit.Status.SILENCE) <= 0 and FightCards.turns_left(sim, unit) <= 1
+			and FightCards.turns_left(sim, unit) <= 1
 		token.set_cast_mark("%s fires at the end of this turn" % EnemyInfo.ability_of(unit)["name"] if soon else "")
 
 

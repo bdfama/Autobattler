@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"attack": 45.0, "crit": 15.0, "cost_armor": 5.0}
-mods = Array[Dictionary]([{"who": "class:0", "when": "healthy", "stat": "atk", "value": "attack"}, {"who": "class:0", "when": "healthy", "stat": "crit", "value": "crit"}, {"who": "class:0", "when": "hurt", "stat": "arm", "value": "-cost_armor"}])
-text = "Warriors above half HP: +{attack}% attack and +{crit}% crit chance. Below half HP: -{cost_armor}% damage resist."
+values = {"strength": 45.0, "crit": 15.0, "cost_taken": 5.0}
+mods = Array[Dictionary]([{"who": "class:0", "when": "healthy", "stat": "str", "value": "strength"}, {"who": "class:0", "when": "healthy", "stat": "crit", "value": "crit"}, {"who": "class:0", "when": "hurt", "stat": "taken", "value": "cost_taken"}])
+text = "Warriors above half HP: +{strength} Strength and +{crit}% Crit. Below half HP they take {cost_taken}% more damage."
 growth = 0
 max_stacks = 0
 needs = "class:0"
