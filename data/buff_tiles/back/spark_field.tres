@@ -10,7 +10,11 @@ display_name = "Spark Field"
 zone = 2
 tier = 1
 icon = ExtResource("2")
-text = "+{magic}% magic power."
-mods = {"magic": "magic"}
+text = "+{strength} Strength."
+mods = {
+"strength": "strength"
+}
 rule = &""
-values = {"magic": 10}
+values = {
+"strength": 7
+}

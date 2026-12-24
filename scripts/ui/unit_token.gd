@@ -26,6 +26,17 @@ const HEAVY_HIT := 0.08
 const BAR_WIDTH := 48.0
 ## Seconds a damage number stays at 1x.
 const NUMBER_TIME := 1.2
+## The number of a mega hit (pop_mega): font size, depth and how much longer it stays.
+const MEGA_FONT := 60
+const MEGA_Z := 45
+const MEGA_EXTRA := 0.5
+const MEGA_SHADER := "shader_type canvas_item;
+uniform float height = 60.0;
+varying float down;
+void vertex() { down = VERTEX.y / height; }
+void fragment() { COLOR.rgb = mix(vec3(1.0, 0.91, 0.36), vec3(1.0, 0.45, 0.08), smoothstep(0.3, 0.8, down)); }"
+
+static var _mega_shader: Shader
 ## Body movement of units without an animation sheet, in pixels.
 const LUNGE := 14.0
 const HOP := 10.0
@@ -41,18 +52,20 @@ const STATUS_ICON := "res://art/ui/status/%s.png"
 const STATUS_ICONS := {
 	BattleUnit.Status.BURN: "fire", BattleUnit.Status.POISON: "poison",
 	BattleUnit.Status.WEAK: "weak", BattleUnit.Status.THORNS: "thorns",
-	BattleUnit.Status.SILENCE: "silence", BattleUnit.Status.DISARM: "disarm",
-	BattleUnit.Status.STUN: "stun", BattleUnit.Status.ROOT: "root",
+	BattleUnit.Status.STUN: "stun",
 	BattleUnit.Status.SHOCK: "lightning",
 }
 const STATUS_COLORS := {
 	BattleUnit.Status.BURN: Color("d9581f"), BattleUnit.Status.POISON: Color("5f8f22"),
 	BattleUnit.Status.REGEN: Color("1f9466"), BattleUnit.Status.STRENGTH: Color("b63a3a"),
 	BattleUnit.Status.WEAK: Color("776a8c"), BattleUnit.Status.THORNS: Color("8a6b3d"),
-	BattleUnit.Status.SILENCE: Color("4a5cc0"), BattleUnit.Status.DISARM: Color("68767c"),
-	BattleUnit.Status.STUN: Color("a87f0c"), BattleUnit.Status.ROOT: Color("3f6a2c"),
+	BattleUnit.Status.STUN: Color("a87f0c"),
 	BattleUnit.Status.SHOCK: Color("1f85b0"),
 }
+
+## Statuses that count time: their number is the turns left.
+const TIMED: Array[int] = [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.STUN]
+const BLOCK_STRIP := Color("e8f1ff")
 
 static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 
@@ -84,6 +97,8 @@ var _body: Control
 var _hp_bar: ColorRect
 var _chips: Control
 var _statuses: Dictionary = {}
+var _block: int = 0
+var _block_bar: ColorRect
 var _base_tooltip: String = ""
 var _stem: ColorRect
 ## How far the bars have moved up to stay clear of a neighbour (set by the board).
@@ -154,6 +169,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_stem.visible = false
 	_bar_rect(Color(0, 0, 0, 0.8), Rect2(-_bar_width / 2.0 - 1, -15, _bar_width + 2, 7))
 	_hp_bar = _bar_rect(Color("ff6b6b") if is_enemy else Color("7fd69c"), Rect2(-_bar_width / 2.0, -14, _bar_width, 5))
+	_block_bar = _bar_rect(BLOCK_STRIP, Rect2(-_bar_width / 2.0, -14, 0, 2))
 	_mana_back = _bar_rect(Color(0, 0, 0, 0.8), Rect2(-_bar_width / 2.0 - 1, -8, _bar_width + 2, 5))
 	_mana_back.visible = false
 	_mana_bar = _bar_rect(Color("5ab4ff"), Rect2(-_bar_width / 2.0, -7, 0, 3))
@@ -385,7 +401,7 @@ func stand_drop(feet_y: float) -> float:
 ## The bars sit above the head, lifted clear of neighbours, never under the top bar.
 func _place_hud() -> void:
 	var reach := 16.0 # Height of the bars above the token; status chips reach higher.
-	if not _statuses.is_empty():
+	if _chip_count() > 0:
 		reach = -_chips_top()
 	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if _big else 0.0
 	_hud.position.y = _hud_drop - hud_lift - _raised
@@ -585,29 +601,92 @@ func pop_blocked(text: String) -> void:
 	UiKit.float_away(note)
 
 
-## BattleUnit.statuses as icons with their stacks; their names go in the tooltip.
+## The statuses of a live unit, with all its Strength (status and buffs) as one number.
+static func badges_of(unit: BattleUnit) -> Dictionary:
+	var shown := unit.statuses.duplicate()
+	var strength := unit.strength_total()
+	if strength == 0:
+		shown.erase(BattleUnit.Status.STRENGTH)
+	else:
+		shown[BattleUnit.Status.STRENGTH] = strength
+	return shown
+
+
+## Block a unit of a fight that has not started will have.
+static func start_block(unit: BattleUnit) -> int:
+	return maxi(unit.block, roundi(unit.max_hp * unit.block_percent / 100.0))
+
+
+## The number on a status: turns left for the timed ones, else the points.
+static func status_amount(status: int, stacks: int) -> int:
+	return maxi(ceili(stacks / GameRules.TURN_SECONDS), 1) if TIMED.has(status) else stacks
+
+
+## "Weak 1 turn", "Burn 3".
+static func status_label(status: int, stacks: int) -> String:
+	var amount := status_amount(status, stacks)
+	var unit := (" turn" if amount == 1 else " turns") if TIMED.has(status) else ""
+	return "%s %d%s" % [BattleUnit.STATUS_NAMES[status], amount, unit]
+
+
+func show_unit(unit: BattleUnit) -> void:
+	set_statuses(badges_of(unit))
+	set_block(unit.block, unit.max_hp)
+
+
+## Block as a strip over the HP bar and the first chip.
+func set_block(block: int, max_hp: int) -> void:
+	_block_bar.size.x = _bar_width * clampf(float(block) / maxf(max_hp, 1), 0.0, 1.0)
+	if block == _block:
+		return
+	_remember_tooltip()
+	_block = block
+	_rebuild_chips()
+
+
+func block_shown() -> int:
+	return _block
+
+
+## BattleUnit.statuses as icons with their numbers; their names go in the tooltip.
 func set_statuses(statuses: Dictionary) -> void:
 	if statuses == _statuses:
 		return
-	if _statuses.is_empty():
-		_base_tooltip = tooltip_text
+	_remember_tooltip()
 	_statuses = statuses.duplicate()
+	_rebuild_chips()
+
+
+func _remember_tooltip() -> void:
+	if _chip_count() == 0:
+		_base_tooltip = tooltip_text
+
+
+func _chip_count() -> int:
+	return _statuses.size() + (1 if _block > 0 else 0)
+
+
+func _rebuild_chips() -> void:
 	for child in _chips.get_children():
 		_chips.remove_child(child)
 		child.queue_free()
 	var names: PackedStringArray = []
+	var entries: Array = []
+	if _block > 0:
+		names.append("Block %d" % _block)
+		entries.append([-1, _block])
 	for status in _statuses:
-		names.append("%s %d" % [BattleUnit.STATUS_NAMES[status], _statuses[status]])
+		names.append(status_label(status, _statuses[status]))
+		entries.append([status, _statuses[status]])
 	tooltip_text = _base_tooltip if names.is_empty() else _base_tooltip + "\n" + ", ".join(names)
-	var shown := mini(_statuses.size(), CHIPS_PER_ROW * CHIP_ROWS)
-	var keys := _statuses.keys()
+	var shown := mini(entries.size(), CHIPS_PER_ROW * CHIP_ROWS)
 	for row in ceili(shown / float(CHIPS_PER_ROW)):
 		var chips: Array[Control] = []
 		var width := 0.0
 		for i in range(row * CHIPS_PER_ROW, mini((row + 1) * CHIPS_PER_ROW, shown)):
 			# More than fit: the last chip says so.
-			var more := i == shown - 1 and _statuses.size() > shown
-			var chip := _more_chip() if more else _status_chip(keys[i], _statuses[keys[i]])
+			var more := i == shown - 1 and entries.size() > shown
+			var chip := _more_chip() if more else _status_chip(entries[i][0], entries[i][1])
 			chips.append(chip)
 			width += chip.size.x
 		var left := -width / 2.0
@@ -617,17 +696,23 @@ func set_statuses(statuses: Dictionary) -> void:
 			_chips.add_child(chip)
 
 
+## `status` -1 is Block.
 static func _status_chip(status: int, stacks: int) -> Control:
 	var texture: Texture2D
-	if status == BattleUnit.Status.REGEN:
-		texture = UiKit.icon_texture("heal", CHIP_ICON)
-	elif status == BattleUnit.Status.STRENGTH:
-		texture = UiKit.icon_texture("sword", CHIP_ICON)
+	var base := RulesText.BLOCK
+	if status < 0:
+		texture = UiKit.icon_texture("block", CHIP_ICON)
 	else:
-		texture = load(STATUS_ICON % STATUS_ICONS[status])
-	var base: Color = STATUS_COLORS[status]
+		base = STATUS_COLORS[status]
+		match status:
+			BattleUnit.Status.REGEN:
+				texture = UiKit.icon_texture("heal", CHIP_ICON)
+			BattleUnit.Status.STRENGTH:
+				texture = UiKit.icon_texture("up", CHIP_ICON)
+			_:
+				texture = load(STATUS_ICON % STATUS_ICONS[status])
 	var bright := Color.from_hsv(base.h, minf(base.s, 0.7), 1.0)
-	var chip := _number_chip(str(stacks), bright, CHIP_ICON - 2.0)
+	var chip := _number_chip(str(stacks if status < 0 else status_amount(status, stacks)), bright, CHIP_ICON - 2.0)
 	chip.add_child(_status_icon(texture))
 	chip.move_child(chip.get_child(-1), 0) # The number lies over the edge of the icon.
 	return chip
@@ -651,13 +736,13 @@ static func _number_chip(text: String, color: Color, left: float) -> Control:
 
 ## Top of the highest chip row, relative to the bars.
 func _chips_top() -> float:
-	return CHIPS_BOTTOM - mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS) * CHIP_HEIGHT
+	return CHIPS_BOTTOM - mini(ceili(_chip_count() / float(CHIPS_PER_ROW)), CHIP_ROWS) * CHIP_HEIGHT
 
 
 ## Where something above the head (an arrow) can point without covering the status icons.
 func clear_top() -> float:
 	var top := global_position.y
-	return top if _statuses.is_empty() else minf(top, _hud.global_position.y + _chips_top() + 22.0)
+	return top if _chip_count() == 0 else minf(top, _hud.global_position.y + _chips_top() + 22.0)
 
 
 ## The area of the bars, marks and chips in board coordinates, before any lift.
@@ -671,7 +756,7 @@ func hud_rect() -> Rect2:
 		left = minf(left, child.position.x)
 		right = maxf(right, child.position.x + child.size.x)
 		top = minf(top, maxf(child.position.y, -29.0))
-	if not _statuses.is_empty():
+	if _chip_count() > 0:
 		top = _chips_top() + 1
 		for chip: Control in _chips.get_children():
 			left = minf(left, chip.position.x)
@@ -702,6 +787,60 @@ func pop_number(text: String, color: Color, font_size: int = 18, seconds: float 
 	tween.tween_interval(seconds * 0.4)
 	tween.tween_property(number, "modulate:a", 0.0, seconds * 0.25)
 	tween.tween_callback(number.queue_free)
+
+
+## A mega hit: large pixel digits from gold to orange that punch in, above every other
+## number, kept under the header and inside the screen.
+func pop_mega(text: String, seconds: float) -> void:
+	var number := Control.new()
+	number.name = "Mega"
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	number.top_level = true
+	number.z_as_relative = false
+	number.z_index = MEGA_Z
+	var font := UiKit.title_font()
+	var area := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, MEGA_FONT)
+	number.size = area
+	number.pivot_offset = area / 2.0
+	# The dark outline below, the colored digits (no outline, so the shader keeps it dark) on top.
+	for top: bool in [false, true]:
+		var label := Label.new()
+		label.name = "Digits" if top else "Outline"
+		label.text = text
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_font_override("font", font)
+		label.add_theme_font_size_override("font_size", MEGA_FONT)
+		label.add_theme_color_override("font_color", Color.WHITE if top else UiKit.OUTLINE)
+		label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+		label.add_theme_constant_override("outline_size", 0 if top else 14)
+		if top:
+			if _mega_shader == null:
+				_mega_shader = Shader.new()
+				_mega_shader.code = MEGA_SHADER
+			var shaded := ShaderMaterial.new()
+			shaded.shader = _mega_shader
+			shaded.set_shader_parameter("height", area.y)
+			label.material = shaded
+		number.add_child(label)
+	add_child(number)
+	var from := get_global_transform() * Vector2(size.x / 2.0, _pop_top())
+	from = mega_place(from - Vector2(area.x / 2.0, area.y * 0.6), area)
+	number.position = from
+	number.scale = Vector2.ONE * 2.0
+	var tween := number.create_tween()
+	tween.tween_property(number, "scale", Vector2.ONE * 0.9, 0.12).set_ease(Tween.EASE_IN)
+	tween.tween_property(number, "scale", Vector2.ONE, 0.1)
+	tween.tween_property(number, "position:y", mega_place(from - Vector2(0, 24), area).y, seconds * 0.35).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(seconds * 0.4)
+	tween.tween_property(number, "modulate:a", 0.0, seconds * 0.25)
+	tween.tween_callback(number.queue_free)
+
+
+## `at` moved so a mega number of this size, also while it punches in, stays on the screen
+## and clear of the header.
+static func mega_place(at: Vector2, area: Vector2) -> Vector2:
+	var margin := Vector2(area.x * 0.2 + 8.0, area.y * 0.2 + 4.0)
+	return at.clamp(Vector2(margin.x, UiKit.HEADER_HEIGHT + margin.y), Vector2(1280, 720) - area - margin)
 
 
 ## Shows what a card or skill would do (a DamagePreview entry); {} takes it away.
@@ -741,7 +880,7 @@ func set_preview(entry: Dictionary, hp: int = 0, max_hp: int = 1) -> void:
 	_hud.add_child(_preview)
 	_preview.reset_size()
 	var top := -18.0
-	if not _statuses.is_empty():
+	if _chip_count() > 0:
 		top = _chips_top()
 	_preview.position = Vector2(-_preview.size.x / 2.0, top - _preview.size.y).round()
 	if _preview_cut == null:
@@ -808,10 +947,9 @@ func pop_note(text: String, color: Color) -> void:
 
 ## The "buff" event's text, short enough to float over a unit: at most two lines.
 static func short_note(text: String) -> String:
-	for pair: Array in [["immune to stun, root, silence and disarm", "unstoppable"], ["immune to root", "rootproof"],
+	for pair: Array in [["immune to Stun", "unstoppable"],
 			["can't drop below 1 HP", "undying"], ["Burn that does not wear off", "endless Burn"],
-			["Burn on whoever hits", "Burn thorns"], ["HP regen per turn", "regen"], ["magic damage", "magic"],
-			["magic resist", "M.resist"], ["miss chance", "miss"],
+			["Burn on whoever hits", "Burn thorns"], ["of max HP healed per turn", "healed/turn"], ["miss chance", "miss"],
 			["damage taken", "taken"], ["reaction damage", "reaction"], ["healing received", "healing"],
 			[" per turn", "/turn"]]:
 		text = text.replace(pair[0], pair[1])

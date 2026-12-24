@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"last_stand"
-values = {"limit": 40.0, "resist": 30.0, "regen": 5.0, "seconds": 5.0, "cost_attacks": 0.5}
+values = {"limit": 40.0, "block": 25.0, "regen": 5.0, "seconds": 5.0, "cost_attacks": 0.5}
 mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "speed", "value": "-cost_attacks"}])
-text = "The first hero to drop below {limit}% HP gains +{resist}% damage and magic resist and heals {regen}% of max HP five times per turn for 1 turn. First 2 turns: {-cost_attacks}."
+text = "The first hero to drop below {limit}% HP gains Block equal to {block}% of max HP and heals {regen}% of max HP five times per turn for 1 turn. First 2 turns: {-cost_attacks}."
 growth = 0
 max_stacks = 0
 needs = ""

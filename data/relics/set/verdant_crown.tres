@@ -9,8 +9,8 @@
 script = ExtResource("2")
 rule = &""
 values = {"heal": 30.0, "regen": 50.0, "status": 50.0, "cost_dealt": 15.0}
-mods = Array[Dictionary]([{"who": "element:2", "when": "always", "stat": "heal", "value": "heal"}, {"who": "element:2", "when": "always", "stat": "regenp", "value": "regen"}, {"who": "element:2", "when": "always", "stat": "status:2", "value": "status"}, {"who": "element:2", "when": "always", "stat": "dealt", "value": "-cost_dealt"}])
-text = "Earth heroes: +{heal}% healing, +{regen}% HP regen, +{status}% Root and Poison. They deal -{cost_dealt}% damage."
+mods = Array[Dictionary]([{"who": "element:2", "when": "always", "stat": "heal", "value": "heal"}, {"who": "element:2", "when": "always", "stat": "regenp", "value": "regen"}, {"who": "element:2", "when": "always", "stat": "status:2", "value": "status"}, {"who": "element:2", "when": "always", "stat": "str", "value": "-cost_dealt"}])
+text = "Earth heroes: +{heal}% healing, +{regen}% healing over time, +{status}% stronger Poison and Stun. They have -{cost_dealt} Strength."
 growth = 0
 max_stacks = 0
 needs = "element:2"

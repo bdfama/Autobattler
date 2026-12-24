@@ -100,10 +100,6 @@ const CHARGE_PER_MANA := 2
 @export var elite_curse_turns: int = 4
 ## Damage factor of a critical hit.
 @export var crit_multiplier: float = 1.5
-## Every unit resists damage of its own element by this many percent.
-@export var own_element_resist: int = 20
-## Resistances are capped at this many percent.
-@export var max_resist: int = 75
 ## Enemies hitting you directly deal this part of their attack (0.25 = 25%).
 @export var player_damage_factor: float = 0.25
 ## The same when you start the fight without heroes.
@@ -128,10 +124,10 @@ const CHARGE_PER_MANA := 2
 ## Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire. Light and Dark beat each other.
 @export var element_strong: float = 1.5
 @export var element_weak: float = 0.75
-## Attack lost by a disarmed unit without gear (0.4 = -40%).
-@export var disarm_attack_loss: float = 0.4
-## Attack lost by a silenced unit without a mana bar.
-@export var silence_attack_loss: float = 0.25
+## An element against its own element.
+@export var element_same: float = 0.8
+## Damage a Weak unit still deals.
+@export var weak_factor: float = 0.65
 ## Extra damage a shocked unit takes.
 @export var shock_factor: float = 1.25
 ## Part of a combo's effects that a reaction on a marked enemy deals.
@@ -217,10 +213,9 @@ const CHARGE_PER_MANA := 2
 @export var you_attack_interval: float = 1.0
 ## Lone Wolf: every hero fewer than this many on the board makes you stronger.
 @export var lone_wolf_spots: int = 4
-@export var lone_wolf_attack: float = 1.05
 @export var lone_wolf_hp: float = 0.55
-## Percent points of magic damage (spells and skills) per empty spot.
-@export var lone_wolf_magic: int = 50
+## Strength of You per empty spot.
+@export var lone_wolf_strength: int = 50
 
 @export_group("Relics")
 ## Chance per rarity tier of an offered relic. Common and Uncommon are one tier (the Common entry).

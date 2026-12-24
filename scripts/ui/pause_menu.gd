@@ -10,6 +10,7 @@ const FIGHT_NOTE := "This fight starts again when you come back."
 const STOP_NOTE := "This stop starts again when you come back."
 
 var _overlay: Control
+var _terms: Control
 ## Something in the fight is selected, which Esc closes first. Read before the key arrives,
 ## because the battle screen clears it without marking the key handled.
 var _selected: bool = false
@@ -42,7 +43,9 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel") or event.is_echo():
 		return
-	if is_open():
+	if _terms != null:
+		_close_terms()
+	elif is_open():
 		close()
 	elif can_open() and not _selected:
 		open()
@@ -67,6 +70,9 @@ func open() -> void:
 	var volume := MusicControl.new()
 	volume.name = "Volume"
 	column.add_child(volume)
+	var terms := UiKit.button("Terms", _show_terms)
+	terms.name = "TermsButton"
+	column.add_child(terms)
 	var menu := UiKit.button("Main menu", _to_menu)
 	menu.name = "MainMenu"
 	column.add_child(menu)
@@ -86,10 +92,39 @@ func open() -> void:
 func close() -> void:
 	if not is_open():
 		return
+	_close_terms()
 	remove_child(_overlay)
 	_overlay.queue_free()
 	_overlay = null
 	get_tree().paused = false
+
+
+## All the game words, over the menu; Back or Esc returns to it.
+func _show_terms() -> void:
+	_terms = Control.new()
+	_terms.name = "TermsList"
+	_terms.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.visible = false
+	add_child(_terms)
+	var column := UiKit.popup_column(_terms, 8)
+	var heading := UiKit.title("Terms")
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	TermList.append(column, Terms.TEXT.keys(), 700.0, 16)
+	var back := UiKit.button("Back", _close_terms)
+	back.name = "Back"
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(back)
+	back.grab_focus()
+
+
+func _close_terms() -> void:
+	if _terms == null:
+		return
+	remove_child(_terms)
+	_terms.queue_free()
+	_terms = null
+	_overlay.visible = true
 
 
 ## The autosave was written when this screen opened. On the map everything done since is kept

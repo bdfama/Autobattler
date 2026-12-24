@@ -6,26 +6,26 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/mana_effect.gd" id="mana_effect"]
 
-[sub_resource type="Resource" id="E0"]
-script = ExtResource("apply_status_effect")
-status = 6
-stacks = 2
-per_level = 1
-target = 2
-
-[sub_resource type="Resource" id="E1"]
-script = ExtResource("apply_status_effect")
-status = 7
-stacks = 2
-per_level = 1
-target = 2
-
 [sub_resource type="Resource" id="E2"]
 script = ExtResource("mana_effect")
 amount = 0
 per_level = 0
 target = 2
 empty = true
+
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("apply_status_effect")
+status = 8
+stacks = 2
+per_level = 1
+target = 2
+
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("apply_status_effect")
+status = 4
+stacks = 2
+per_level = 1
+target = 2
 
 [resource]
 script = ExtResource("c")
@@ -37,8 +37,8 @@ unlocked_by_default = false
 unlock_cost_gems = 70
 cost = 3
 art = ExtResource("a")
-flavor_text = "Silences, Disarms, and resets enemy skill bars."
+flavor_text = "Stuns, weakens, and resets enemy skill bars."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("E2")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2"), SubResource("E2")])
 max_uses = 2
 aim_radius = 3.7

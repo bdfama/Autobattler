@@ -218,6 +218,8 @@ const WORSE := Color("ff8a8a")
 
 
 static func icon_texture(id: String, side: int = 22) -> Texture2D:
+	if id.begins_with("status/"): # The status icons are one size.
+		return load("res://art/ui/%s.png" % id)
 	return load(ICON % ["small" if side < 22 else "icon", id])
 
 

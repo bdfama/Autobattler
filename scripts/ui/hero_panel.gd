@@ -7,13 +7,12 @@ const SIZE := Vector2(860, 308)
 const HYBRID_SIZE := Vector2(1180, 308)
 ## Stats and gear, right of the skill texts.
 const SIDE_WIDTH := 4 * 70.0 + 8.0
-const ELEMENTS: Array[CardData.Element] = CardData.ELEMENTS
 
 ## Shown wherever attacks per turn are.
 const STEP_TIP := "A step costs one attack"
 const STAT_NAMES := {
-	"heart": "HP", "sword": "Attack", "speed": "Hits per turn. " + STEP_TIP, "range": "Attack range", "crit": "Crit chance",
-	"magic": "Magic damage", "armor": "Damage resist", "resist": "Magic resist", "mana": "Turns until a skill is ready",
+	"heart": "HP", "block": "Block at the start", "sword": "Attack", "speed": "Attacks per turn. " + STEP_TIP, "range": "Attack range",
+	"crit": "Crit chance", "up": "Strength", "mana": "Turns until a skill is ready",
 }
 
 ## "Skills" was clicked.
@@ -131,10 +130,9 @@ static func lone_wolf_text(bonus: Dictionary) -> String:
 	if spots <= 0:
 		return "Lone Wolf: no bonus with this many heroes."
 	var list: PackedStringArray = []
-	if bonus["attack"] > 0:
-		list.append("+%d%% attack" % bonus["attack"])
+	if bonus["strength"] > 0:
+		list.append("+%d Strength" % bonus["strength"])
 	list.append("%d%% less damage taken" % bonus["less_damage"])
-	list.append("+%d%% magic" % int(bonus["magic"]))
 	return "Lone Wolf x%d: %s" % [spots, ", ".join(list)]
 
 
@@ -299,26 +297,24 @@ static func hits_text(hits: float) -> String:
 	return str(snappedf(hits, 0.1)).trim_suffix(".0")
 
 
-## [icon id or element, value] per stat.
+## [icon id, value] per stat.
 static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 	var rows: Array = [
 		["heart", hp_text(unit)],
+		["block", str(PlayerHp.to_hp(UnitToken.start_block(unit)) if unit.is_commander else UnitToken.start_block(unit))],
 		["sword", str(unit.attack)],
 		["speed", hits_text(unit.hits_per_turn())],
 		["range", str(unit.attack_range)],
 		["crit", "%d%%" % unit.crit_chance],
-		["magic", "+%d%%" % unit.magic_power],
-		["armor", "%d%%" % unit.armor],
-		["resist", "%d%%" % unit.magic_resist],
 	]
+	if unit.strength_total() != 0:
+		rows.append(["up", str(unit.strength_total())])
 	if you:
 		# Without gear you don't attack; with it you reach the whole board.
 		var fights := unit.attack > 0
-		rows[1][1] = str(unit.attack) if fights else "-"
-		rows[2][1] = rows[2][1] if fights else "-"
-		rows[3][1] = "all" if fights else "-"
-	for element in ELEMENTS:
-		rows.append([element, "%d%%" % unit.resists.get(element, 0)])
+		rows[2][1] = str(unit.attack) if fights else "-"
+		rows[3][1] = rows[3][1] if fights else "-"
+		rows[4][1] = "all" if fights else "-"
 	if rows.size() % 2 == 1:
 		rows.append(["mana", str(maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1)) if unit.max_mana > 0 else "-"])
 	return rows
@@ -334,18 +330,11 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 	var half := rows.size() / 2
 	for i in half:
 		for entry: Array in [rows[i], rows[i + half]]:
-			if entry[0] is String:
-				var key := UiKit.icon(entry[0], 16)
-				key.tooltip_text = STAT_NAMES[entry[0]]
-				key.mouse_filter = Control.MOUSE_FILTER_PASS
-				key.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-				grid.add_child(key)
-			else:
-				var icon := element_icon(entry[0], 18)
-				icon.tooltip_text = "%s resistance" % CardData.element_name(entry[0])
-				icon.mouse_filter = Control.MOUSE_FILTER_PASS
-				icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-				grid.add_child(icon)
+			var key := UiKit.icon(entry[0], 16)
+			key.tooltip_text = STAT_NAMES[entry[0]]
+			key.mouse_filter = Control.MOUSE_FILTER_PASS
+			key.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			grid.add_child(key)
 			var value := UiKit.label(entry[1], 15, UiKit.INK)
 			value.custom_minimum_size = Vector2(76, 0)
 			value.tooltip_text = STAT_NAMES.get(entry[0], "")

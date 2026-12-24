@@ -208,10 +208,10 @@ def add_content(out, data):
     for enemy in data["enemies"]:
         mana = enemy.get("ability_mana", 0)
         rows.append([enemy["id"], enemy["display_name"], enemy["element"], enemy["max_hp"], enemy["attack"], enemy["attack_interval"], enemy["attack_range"],
-                     enemy.get("crit_chance", 0), enemy.get("armor", 0), enemy.get("magic_resist", 0), enemy.get("magic_power", 0),
+                     enemy.get("crit_chance", 0), enemy.get("block_percent", 0),
                      (2 if mana >= data["rules"]["heavy_ability_mana"] else 1) if mana else None, enemy.get("_ability_text", ""), enemy.get("on_hit_effects", [])])
     out.sheet("ENEMIES", "Base stats of the enemies. Multiply with ENEMY_CURVE and level_multipliers for a real fight.",
-              ["id", "name", "element", "max_hp", "attack", "attack_interval", "attack_range", "crit", "armor", "magic_resist", "magic_power",
+              ["id", "name", "element", "max_hp", "attack", "attack_interval", "attack_range", "crit", "start_block_percent_of_max_hp",
                "ability_turns", "ability", "on_hit_json"], rows)
     rows = []
     for fight in data["encounters"]:

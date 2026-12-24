@@ -12,7 +12,7 @@ amount = 41
 per_level = 11
 target = 4
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 2
 stacks = 3
@@ -35,7 +35,7 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Heals the entire squad with regenerating pollen."
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 max_uses = 2
 aim_radius = 3.7
 linger_turns = 1

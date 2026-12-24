@@ -5,9 +5,9 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/dark_focus.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
-stats = {"magic": 100.0, "dealt": 30.0}
+stats = {"strength": 100.0}
 seconds = 10.0
 target = 10
 
@@ -20,8 +20,8 @@ combo_type = 1
 rarity = 2
 cost = 1
 art = ExtResource("a")
-flavor_text = "Increases Magic stat and spell pierce."
+flavor_text = "Gives one ally Strength."
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1")])
 max_uses = 2
 aim_radius = 0.8

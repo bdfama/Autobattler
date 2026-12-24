@@ -5,10 +5,17 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/emp_zap.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
-status = 6
-stacks = 3
+status = 8
+stacks = 1
+per_level = 1
+target = 0
+
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("apply_status_effect")
+status = 4
+stacks = 3.0
 per_level = 1
 target = 0
 
@@ -20,8 +27,8 @@ element = 6
 rarity = 0
 cost = 1
 art = ExtResource("a")
-flavor_text = "Applies Silence briefly to stop casting."
+flavor_text = "Stuns briefly to stop casting."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
 max_uses = 3
 aim_radius = 0.8

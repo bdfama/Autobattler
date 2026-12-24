@@ -12,7 +12,7 @@ amount = 120
 per_level = 50
 target = 1
 
-[sub_resource type="Resource" id="Resource_l5bl1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_qibkv")
 status = 1
 stacks = 3
@@ -26,7 +26,7 @@ display_name = "Shadow Bolt"
 kind = 5
 element = 4
 rarity = 1
-effects = Array[ExtResource("1_gxi8b")]([SubResource("Resource_w75ug"), SubResource("Resource_l5bl1")])
+effects = Array[ExtResource("1_gxi8b")]([SubResource("Resource_w75ug"), SubResource("Terms_1")])
 max_uses = 0
 skill_mana = 50
 art = ExtResource("art")

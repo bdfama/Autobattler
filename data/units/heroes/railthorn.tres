@@ -12,5 +12,5 @@ hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "thorn railgun chassis"
 skill_names = PackedStringArray("Skybreaker", "Arc Flash", "Live Wire", "Storm Shield", "Pulse Relay", "Spark Lance", "Static Field", "Chain Arc", "Overcharge", "Thunderclap", "Volt Surge", "Ion Storm", "Skybreaker", "Arc Flash", "Live Wire", "Storm Shield")
-skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
+skill_statuses = Array[int]([-1, 1, -1, 8, -1, -1, -1, 1, -1, 8, 1, -1, -1, 4, 8, 1])
 skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

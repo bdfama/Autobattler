@@ -17,4 +17,4 @@ shield = 0.08
 shield_front_only = true
 for_class = &"warrior"
 needs_heroes = true
-text = "x{times} Mult with {need} or more heroes in front, and they get a {shield}% shield."
+text = "x{times} Mult with {need} or more heroes in front, and they get a {shield}% Block."

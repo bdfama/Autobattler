@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"rearguard"
-values = {"magic": 12.0, "crit": 5.0, "cost_regen": 25.0}
+values = {"strength": 8.0, "crit": 5.0, "cost_regen": 25.0}
 mods = Array[Dictionary]([{"who": "front", "when": "always", "stat": "regenp", "value": "-cost_regen"}])
-text = "For every empty tile in your first row, back heroes get +{magic}% magic damage and +{crit}% crit chance. Front heroes have -{cost_regen}% HP regen."
+text = "For every empty tile in your first row, back heroes get +{strength} Strength and +{crit}% Crit. Front heroes heal {cost_regen}% less over time."
 growth = 0
 max_stacks = 0
 needs = ""

@@ -193,7 +193,7 @@ func _test_companion_support() -> void:
 		t.cast_skill(sim, unit)
 		t.check(totem.block > 0 and (sim.commander.block > 0) != single, "%s: the weakest pick takes the lowest share" % hero.data.id)
 	# Every kind of buff raises the companion, and You only where it works.
-	for buff: HeroSkill.Buff in HeroSkill.Buff.values():
+	for buff: HeroSkill.Buff in HeroSkill.BUFF_NAMES:
 		var sim := _fight([_hero_of(UnitData.UnitClass.MAGE)], {Vector2i(3, 6): _totem("taunt")})
 		var unit := sim.companions[0]
 		unit.data = unit.data.duplicate()
@@ -201,8 +201,17 @@ func _test_companion_support() -> void:
 		unit.hero_skills[0]["unit"] = unit.data
 		_make_ready(sim, unit, 2)
 		t.cast_skill(sim, unit)
-		var works: bool = not buff in [HeroSkill.Buff.STRENGTH, HeroSkill.Buff.CRIT]
-		t.check(unit.buffs.size() == 1 and sim.commander.buffs.size() == int(works), "buff %d" % buff)
+		match buff:
+			HeroSkill.Buff.STRENGTH:
+				t.check(unit.buffs.size() == 1 and sim.commander.buffs.size() == 1, "buff %d" % buff)
+			HeroSkill.Buff.CRIT:
+				t.check(unit.buffs.size() == 1 and sim.commander.buffs.is_empty(), "buff %d" % buff)
+			HeroSkill.Buff.BLOCK:
+				t.check(sim.commander.block > 0 and unit.block == 0, "buff %d" % buff)
+			HeroSkill.Buff.REGEN:
+				t.check(sim.commander.get_status(BattleUnit.Status.REGEN) > 0, "buff %d" % buff)
+			HeroSkill.Buff.THORNS:
+				t.check(sim.commander.get_status(BattleUnit.Status.THORNS) > 0, "buff %d" % buff)
 		_steps(sim, (HeroSkill.BUFF_SECONDS + 1) * TPS)
 		t.check(unit.buffs.is_empty() and sim.commander.buffs.is_empty(), "buff %d wears off" % buff)
 
@@ -233,7 +242,7 @@ func _test_companion_safety() -> void:
 	_make_ready(sim, unit, 0)
 	t.cast_skill(sim, unit)
 	sim.stun(unit, 50)
-	sim.add_status(unit, BattleUnit.Status.SILENCE, 5)
+	sim.add_status(unit, BattleUnit.Status.WEAK, 5)
 	t.check(unit.hp == unit.max_hp and unit.statuses.is_empty() and unit.stun_ticks == 0, "nothing touches a companion")
 	# Perks: each rule on a companion, a whole fight.
 	for perk: PerkData in t.lib.perks.values():
@@ -250,13 +259,13 @@ func _test_companion_safety() -> void:
 func _test_companion_relics() -> void:
 	var stat := ClassStatRelicEffect.new()
 	stat.all_classes = true
-	stat.attack_percent = 50
+	stat.strength = 50
 	var relic := RelicData.new()
 	relic.id = &"test_stat"
 	relic.effects = [stat]
 	var plain := _fight([_hero_of(UnitData.UnitClass.WARRIOR)]).companions[0]
 	var strong := _fight([_hero_of(UnitData.UnitClass.WARRIOR)], {}, [], [relic] as Array[RelicData]).companions[0]
-	t.check(strong.attack == int(round(plain.attack * 1.5)), "hero relics work on companions")
+	t.check(strong.strength == plain.strength + 50, "hero relics work on companions")
 	# Every relic with companions and totems in one fight.
 	for id: StringName in t.lib.relics:
 		var sim := BattleSim.new(t.lib.rules, 2000, 2000, [{"card": _totem("thorns", {"damage": 50}), "cell": Vector2i(3, 5)},
@@ -443,13 +452,13 @@ func _test_merged_spells() -> void:
 		t.check(foes[0].hp < HIGH_HP and sim.commander.hp >= 150 and sim.units[0].hp >= 150, "the healing half reaches your side")
 	# Buffs of two equal halves add up.
 	var buff := StatModEffect.new()
-	buff.stats = {"magic": 20.0}
+	buff.stats = {"strength": 20.0}
 	buff.target = Effect.Target.SELF
 	var focus := _spell("m_focus", CardData.Element.LIGHT, [buff], 0.0)
 	sim = _fight([])
-	var magic := sim.commander.magic_power
+	var strength := sim.commander.strength
 	sim.play_spell(CardInstance.new(CardData.merge_of(focus, focus)))
-	t.check(sim.commander.magic_power == magic + 40, "both copies of a merged buff count")
+	t.check(sim.commander.strength == strength + 40, "both copies of a merged buff count")
 
 
 func _test_merged_combo_element() -> void:

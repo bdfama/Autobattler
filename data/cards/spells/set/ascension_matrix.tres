@@ -1,14 +1,21 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="terms_block_effect"]
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/ascension_matrix.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Spec_1"]
 script = ExtResource("stat_mod_effect")
-stats = {"attack": 35.0, "magic": 35.0, "armor": 25.0, "magic_resist": 25.0}
+stats = {"strength": 35.0, "regen": 1.0}
 seconds = 9.0
+target = 4
+
+[sub_resource type="Resource" id="Spec_2"]
+script = ExtResource("terms_block_effect")
+amount = 225
+per_level = 60
 target = 4
 
 [resource]
@@ -22,8 +29,8 @@ unlocked_by_default = false
 unlock_cost_gems = 70
 cost = 3
 art = ExtResource("a")
-flavor_text = "Boosts all primary stats (attack, magic, armor, magic resist) significantly."
+flavor_text = "Boosts Strength and Regen, and grants a large Block."
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("Spec_2")])
 max_uses = 2
 aim_radius = 3.7

@@ -60,7 +60,7 @@ func describe(level: int) -> String:
 		Mode.THORNS:
 			return "Gain %d Thorns until you are hit" % get_amount(level)
 		Mode.SHIELD_WALL:
-			return "Give your front row %d block" % get_amount(level)
+			return "Give your front row %d Block" % get_amount(level)
 		Mode.ECHO:
 			return "Your next spell goes off twice"
 	return "Your next spell hits the whole field"

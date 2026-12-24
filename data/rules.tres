@@ -18,7 +18,6 @@ fury_seconds = 75
 overtime_seconds = 140
 max_battle_seconds = 360
 mult_hp_per_act = Array[float]([2.2, 2.1, 3.7])
-lone_wolf_attack = 1.3
 enemy_hp_per_floor = 0.12
 early_hp = Array[float]([0.33, 0.46, 0.62, 0.72, 0.8, 0.88, 0.94, 1.0, 1.0])
 mult_gain_per_act = Array[float]([1.0, 1.25, 1.5])

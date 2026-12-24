@@ -104,8 +104,8 @@ func _test_attack_speed() -> void:
 	sim.add_mod(hero, "a", {"speed": 0.25}, 0.0)
 	t.check(is_equal_approx(hero.hits_per_turn(), base + 1.75), "base, gear, relic and spell add up")
 	t.check(is_equal_approx(hero.attack_interval_ticks(), sim.turn_ticks() / (base + 1.75)), "the interval follows")
-	sim.add_status(hero, BattleUnit.Status.ROOT, 3)
-	t.check(is_equal_approx(hero.hits_per_turn(), base + 1.25), "Root takes half an attack")
+	sim.add_mod(hero, "slow", {"speed": -0.5}, 0.0)
+	t.check(is_equal_approx(hero.hits_per_turn(), base + 1.25), "a slow takes half an attack")
 	sim.add_mod(hero, "b", {"speed": -50.0}, 0.0)
 	t.check(hero.hits_per_turn() == BattleUnit.MIN_HITS, "never below one hit in two turns")
 	sim.add_mod(hero, "b", {"speed": 50.0}, 0.0)
@@ -181,10 +181,10 @@ func _test_charge() -> void:
 	stunned.hold_skills = true
 	stunned.start()
 	stunned.units[0].stun_ticks = 1000
-	stunned.units[1].statuses[BattleUnit.Status.SILENCE] = 20
+	stunned.units[1].stun_ticks = 1000
 	var had := [stunned.units[0].mana, stunned.units[1].mana]
 	stunned.run_turn()
-	t.check(stunned.units[0].mana == had[0] and stunned.units[1].mana == had[1], "stunned or silenced at the turn end: no charge")
+	t.check(stunned.units[0].mana == had[0] and stunned.units[1].mana == had[1], "stunned at the turn end: no charge")
 	# Without cards the skill casts once the turn runs, not while planning.
 	var auto := _sim()
 	auto.start()

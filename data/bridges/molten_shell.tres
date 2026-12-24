@@ -11,7 +11,7 @@ amount = 80
 per_level = 30
 target = 4
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 5
 stacks = 3
@@ -24,5 +24,5 @@ id = &"molten_shell"
 display_name = "Molten Shell"
 element_a = 3
 element_b = 2
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 fx = 0

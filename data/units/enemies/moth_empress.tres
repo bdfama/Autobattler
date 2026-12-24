@@ -7,33 +7,34 @@
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="5_me4ud"]
 [ext_resource type="Texture2D" path="res://art/units/moth_empress/south-west.png" id="6_art"]
 
-[sub_resource type="Resource" id="Resource_mehit"]
-script = ExtResource("2_me1as")
-status = 1
-stacks = 1
-per_level = 0
-target = 0
-
-[sub_resource type="Resource" id="Resource_mepois"]
-script = ExtResource("2_me1as")
-status = 1
-stacks = 4
-per_level = 0
-target = 2
-
-[sub_resource type="Resource" id="Resource_medebuff"]
-script = ExtResource("3_me2sm")
-stats = {"attack": -20.0}
-seconds = 8.0
-target = 2
-
 [sub_resource type="Resource" id="Resource_meheal"]
 script = ExtResource("4_me3hl")
 amount = 250
 per_level = 0
 target = 4
 
-[sub_resource type="Resource" id="Resource_meregen"]
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("2_me1as")
+status = 1
+stacks = 1
+per_level = 0
+target = 0
+
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("2_me1as")
+status = 1
+stacks = 4
+per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Terms_3"]
+script = ExtResource("2_me1as")
+status = 4
+stacks = 8.0
+per_level = 1
+target = 2
+
+[sub_resource type="Resource" id="Terms_4"]
 script = ExtResource("2_me1as")
 status = 2
 stacks = 3
@@ -45,6 +46,7 @@ script = ExtResource("5_me4ud")
 id = &"moth_empress"
 display_name = "Moth Empress"
 element = 2
+block_percent = 14
 art = ExtResource("6_art")
 board_scale = 1.5
 unit_class = 4
@@ -53,11 +55,7 @@ max_hp = 18000
 attack = 140
 attack_interval = 0.6
 attack_range = 1
-on_hit_effects = Array[ExtResource("1_me0ef")]([SubResource("Resource_mehit")])
+on_hit_effects = Array[ExtResource("1_me0ef")]([SubResource("Terms_1")])
 ability_name = "Prism Dust"
 ability_mana = 50
-ability_effects = Array[ExtResource("1_me0ef")]([SubResource("Resource_mepois"), SubResource("Resource_medebuff"), SubResource("Resource_meheal"), SubResource("Resource_meregen")])
-magic_power = 10
-magic_resist = 20
-armor = 5
-fire_resist = -25
+ability_effects = Array[ExtResource("1_me0ef")]([SubResource("Terms_2"), SubResource("Terms_3"), SubResource("Resource_meheal"), SubResource("Terms_4")])

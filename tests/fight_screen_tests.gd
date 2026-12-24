@@ -41,6 +41,8 @@ func run() -> void:
 	await _test_status_icons()
 	await _test_outro()
 	await _test_projectiles()
+	await _test_big_hits()
+	await _test_detonate_shows()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -56,16 +58,17 @@ func _open(on_board: Dictionary) -> void:
 func _test_status_icons() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("nullwing"))})
 	var token = _screen._tokens.values()[0]
+	token.set_block(0, 1) # Block has a chip of its own.
 	for status: int in BattleUnit.STATUS_NAMES:
 		token.set_statuses({status: 12})
 		var icon: TextureRect = token._chips.get_child(0).get_child(0)
 		var number: Label = token._chips.get_child(0).get_child(1)
-		t.check(icon.texture != null and number.text == "12", "%s shows an icon and its stacks" % BattleUnit.STATUS_NAMES[status])
+		t.check(icon.texture != null and number.text == str(token.status_amount(status, 12)), "%s shows an icon and its stacks" % BattleUnit.STATUS_NAMES[status])
 	var all := {}
 	for status: int in BattleUnit.STATUS_NAMES:
 		all[status] = 1
 	token.set_statuses(all)
-	t.check(token._chips.get_child_count() == token.CHIPS_PER_ROW * token.CHIP_ROWS, "too many statuses end in a plus")
+	t.check(token._chips.get_child_count() == mini(all.size(), token.CHIPS_PER_ROW * token.CHIP_ROWS), "one chip per status, up to what fits")
 	for element: CardData.Element in CardData.ELEMENTS:
 		token.set_mark(element)
 		t.check(token._mark.visible and token._mark.texture != null, "the %s mark is an icon" % CardData.element_name(element))
@@ -903,3 +906,58 @@ func _test_projectiles() -> void:
 	flying.call()[0].advance(5.0)
 	t.check(token._fade != null and _screen._shots.is_empty(), "then it falls")
 	_close()
+
+
+## Big and mega damage numbers: by the share of the enemy's max HP, never for resisted hits
+## or your own side.
+func _test_big_hits() -> void:
+	var sizes = load("res://scripts/ui/hit_size.gd")
+	t.check(sizes.grade(100, 1000) == sizes.Size.NORMAL and sizes.grade(150, 1000) == sizes.Size.BIG
+			and sizes.grade(300, 1000) == sizes.Size.MEGA, "a hit is graded by its share of max HP")
+	t.check(sizes.grade(60, 1000, true) == sizes.Size.BIG and sizes.grade(100, 1000, true) == sizes.Size.MEGA, "a boss needs less")
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
+	foe.max_hp = 1000
+	hero.max_hp = 1000
+	var hit := {"type": "damage", "source": hero.id, "target": foe.id, "amount": 900, "hp": 100, "crit": false, "effect": 0}
+	t.check(_screen.hit_grade(hit) == sizes.Size.MEGA, "your big hit on an enemy")
+	t.check(_screen.hit_grade(hit.merged({"effect": -1}, true)) == sizes.Size.NORMAL, "a resisted hit is never big")
+	t.check(_screen.hit_grade(hit.merged({"target": hero.id}, true)) == sizes.Size.NORMAL, "nor is damage on your side")
+	_screen._on_damage(hit)
+	var token = _screen._tokens[foe.id]
+	var mega = token.get_node_or_null("Mega")
+	t.check(mega != null and mega.get_node("Digits").text == "-900" and mega.z_index > 20, "a mega number above the others")
+	var place: Vector2 = token.mega_place(Vector2(1275, -40), Vector2(160, 60))
+	t.check(place.y >= 46.0 and place.x + 160.0 <= 1280.0, "it stays under the header and on screen")
+	_close()
+
+
+## The Detonate icon, and the hot glow from Mult 5 on.
+func _test_detonate_shows() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	_screen.energy = 10
+	_give(["supernova_core", "fireball"])
+	var view = _screen._hand_view
+	var of := func(id: String):
+		return view.cards().filter(func(c) -> bool: return c.key.get_slice(":", 1) == id)[0]
+	var bomb = of.call("supernova_core")
+	t.check(not bomb.lit() and bomb.face.modulate == Color.WHITE, "under x5 a Detonate only glows")
+	t.check(bomb.face.find_child("ComboIcon", true, false).size.x > of.call("fireball").face.find_child("ComboIcon", true, false).size.x * 1.3,
+			"the bomb is larger than the other icons")
+	sim.mult.add(5.0, &"cards")
+	_screen._after_events()
+	t.check(bomb.lit() and not of.call("fireball").lit() and bomb.face.modulate != Color.WHITE, "from x5 the Detonate lights up")
+	sim.mult.count_card(CardData.Element.FIRE, 1, CardData.ComboType.DETONATE)
+	sim.mult.end_detonate()
+	_apply()
+	t.check(not bomb.hot, "and it stops after the Detonate")
+	_close()
+	var tiles = load("res://scripts/ui/offer_tile.gd")
+	var reward: Control = tiles.for_card(t.card("supernova_core"), 1)
+	var plain: Control = tiles.for_card(t.card("fireball"), 1)
+	t.check(reward.get_node_or_null("Detonate") != null and plain.get_node_or_null("Detonate") == null, "a Detonate offer has the bomb badge")
+	reward.free()
+	plain.free()

@@ -142,6 +142,7 @@ func _test_skills_in_fights() -> void:
 		for enemy in foes:
 			enemy.max_hp = 100000
 			enemy.hp = 100000
+			enemy.block = 0
 		if skill != &"":
 			sim.play_player_skill(1)
 		sim.play_spell(CardInstance.new(t.card("fireball")), null, Vector2(foes[0].cell) + Vector2(0.0, 0.0))

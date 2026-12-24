@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3"]
 [ext_resource type="Texture2D" path="res://art/skills/venom_edge.png" id="art"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3")
 status = 1
 stacks = 1
@@ -18,5 +18,5 @@ kind = 5
 element = 4
 rarity = 1
 max_uses = 0
-item_on_hit_effects = Array[ExtResource("1")]([SubResource("E0")])
+item_on_hit_effects = Array[ExtResource("1")]([SubResource("Terms_1")])
 art = ExtResource("art")

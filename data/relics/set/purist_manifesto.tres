@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"power": 20.0, "armor": 10.0}
-mods = Array[Dictionary]([{"who": "purist", "when": "always", "stat": "atk", "value": "power"}, {"who": "purist", "when": "always", "stat": "mag", "value": "power"}, {"who": "purist", "when": "always", "stat": "arm", "value": "armor"}])
-text = "If you field no merged heroes: +{power}% attack and magic damage and +{armor}% damage resist."
+values = {"power": 20.0, "block": 25.0}
+mods = Array[Dictionary]([{"who": "purist", "when": "always", "stat": "str", "value": "power"}, {"who": "purist", "when": "always", "stat": "block", "value": "block"}])
+text = "If you field no merged heroes: +{power} Strength and Block equal to {block}% of max HP at the start."
 growth = 0
 max_stacks = 0
 needs = ""

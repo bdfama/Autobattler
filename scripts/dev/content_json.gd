@@ -63,7 +63,7 @@ const HIDDEN := {
 }
 ## Heroes take these from their class (UnitData.use_class), so their own files must not hold them.
 const FROM_CLASS: Array[String] = ["unit_class", "preferred_zone", "max_hp", "attack", "attack_interval", "attack_range",
-	"crit_chance", "magic_power", "armor", "magic_resist", "ability_mana"]
+	"crit_chance", "block_percent", "ability_mana"]
 ## Plain ints that stand for a name: "Class.field" -> names by value.
 static var _int_names: Dictionary = {
 	"CharmData.elements": CardData.Element, "CharmData.jump": CardData.Element, "CleanseEffect.only": BattleUnit.Status,

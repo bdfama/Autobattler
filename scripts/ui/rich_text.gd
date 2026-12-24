@@ -1,7 +1,7 @@
 class_name RulesText
 extends RefCounted
 ## Turns a plain English description into BBCode: element names become their icon, damage
-## is a number in the element's color, heal, block, mana, statuses, percentages and
+## is a number in the element's color, heal, block, the terms of Terms, percentages and
 ## seconds get their own color. The plain text stays available for tooltips.
 
 const HEAL := Color("86f5ac")
@@ -20,7 +20,7 @@ const ELEMENT_TEXT := {
 }
 const ICON := "res://art/cards/icon_%s.png"
 const ELEMENT_WORDS := "water|earth|fire|dark|lightning|light"
-const STATUS_WORDS := "burn(?:ing)?|poison(?:ed)?|regen|strength|weak|thorns|silenced?|disarm(?:ed)?|stun(?:ned)?|root(?:ed)?|shock(?:ed)?"
+const STATUS_WORDS := "burn(?:ing)?|poison(?:ed)?|regen|strength|weak|thorns|stun(?:ned)?|shock(?:ed)?"
 
 static var _regex: RegEx
 
@@ -119,6 +119,17 @@ static func _status_color(word: String) -> Color:
 	return UiKit.INK
 
 
+static func _term_color(word: String) -> Color:
+	match word:
+		"Mult", "Power":
+			return UiKit.GOLD
+		"Crit":
+			return VALUE
+		"Block":
+			return BLOCK
+	return _status_color(word)
+
+
 static func _pattern() -> RegEx:
 	if _regex == null:
 		var parts: PackedStringArray = [
@@ -129,9 +140,9 @@ static func _pattern() -> RegEx:
 			"(?<sn>\\+?\\d+%?) (?<st>(?i:" + STATUS_WORDS + "))\\b",
 			"(?<pn>\\+?\\d+)(?= damage\\b)",
 			"(?<pc>[+\\-−]?\\d+(?:\\.\\d+)?(?:%|s\\b))",
-			# Capitalized status names on their own.
-			"\\b(?<sw>Burn(?:ing)?|Poison(?:ed)?|Regen|Strength|Weak|Thorns|Silenced?|Disarm(?:ed)?|Stun(?:ned)?|Root(?:ed)?|Shock(?:ed)?)\\b",
-			"\\b(?<el>Water|Earth|Fire|Dark|Lightning|Light)\\b|\\b(?<el2>%s)(?= (?:damage|resist))" % ELEMENT_WORDS,
+			# The terms, capitalized, on their own.
+			"\\b(?<sw>Mult|Power|Strength|Crit|Block|Regen|Thorns|Burn(?:ing)?|Poison(?:ed)?|Weak|Shock(?:ed)?|Stun(?:ned)?)\\b",
+			"\\b(?<el>Water|Earth|Fire|Dark|Lightning|Light)\\b|\\b(?<el2>%s)(?= damage)" % ELEMENT_WORDS,
 			"\\b(?<kw>(?i:block|mana))\\b",
 		]
 		_regex = RegEx.create_from_string("|".join(parts))
@@ -163,7 +174,7 @@ static func _markup(line: String, element: CardData.Element, size: int) -> Strin
 		elif found.get_start("pc") >= 0:
 			out += _paint(found.get_string("pc"), VALUE)
 		elif found.get_start("sw") >= 0:
-			out += _paint(found.get_string("sw"), _status_color(found.get_string("sw")))
+			out += _paint(found.get_string("sw"), _term_color(found.get_string("sw")))
 		elif found.get_start("el") >= 0:
 			out += element_icon(_element_of(found.get_string("el")), size)
 		elif found.get_start("el2") >= 0:

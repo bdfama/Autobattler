@@ -14,5 +14,5 @@ hero_class = ExtResource("2_class")
 hero_type = 1
 theme = "thorn archer"
 skill_names = PackedStringArray("Briar Shot", "Root Snare", "Seed Volley", "Vine Lash", "Bloom Guard", "Spore Burst", "Verdant Surge", "Rootbind Nova", "Primal Harvest", "Grove Awakening", "Worldroot Strike", "Living Canopy", "Briar Shot", "Root Snare", "Seed Volley", "Vine Lash")
-skill_statuses = Array[int]([-1, 1, -1, 9, -1, -1, -1, 1, -1, 9, 1, -1, -1, 4, 9, 1])
+skill_statuses = Array[int]([-1, 1, -1, 8, -1, -1, -1, 1, -1, 8, 1, -1, -1, 4, 8, 1])
 skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

@@ -17,6 +17,7 @@ enum Wish { AUTO, SHOWN, HIDDEN }
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 ## Mult and charms, left of the field.
 const MULT_AT := Vector2(16, 108)
+const BIG_HIT_FONT := 36
 const CHARMS_AT := Vector2(16, 56)
 const SLOT_AT := Vector2(934, 414)
 const TURN_AT := Vector2(1128, 600)
@@ -133,6 +134,8 @@ var _slot_ghost: TextureRect
 var _over_slot: bool = false
 ## The fight waits while four cards become a recipe.
 var _brewing: bool = false
+## The events of a brewed recipe are being applied: its end of the combo is no Detonate.
+var _brew_events: bool = false
 ## Where the aimed card was aimed when its strip was last worked out.
 var _chip_aim: Vector2 = BattleSim.NO_AIM
 ## Sound id -> msec it was last asked for, to thin out fast fights.
@@ -149,6 +152,8 @@ var _outro_quiet: float = 0.0
 var _outro_block: Control
 ## Seconds the newest damage number still shows.
 var _number_left: float = 0.0
+## The events being applied hold a Detonate, so a mega hit among them sounds softer.
+var _detonating: bool = false
 var _recipe_fx: RecipeFx
 ## The open enemy panel, or null. The fight waits meanwhile.
 var _info: EnemyInfo
@@ -231,9 +236,9 @@ func _build_ui() -> void:
 
 	var encounter := RunState.current_encounter()
 	_foes = _outlined_label(14, UiKit.INK)
+	_foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # Before the text, or it widens the label.
 	_foes.text = "%s: %s" % [encounter.display_name, encounter.describe()]
 	_foes.position = Vector2(962, 56)
-	_foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_foes.size = Vector2(306, 60)
 	_foes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_foes)
@@ -680,9 +685,13 @@ func _show_prep_board() -> void:
 		token.set_free_slot(phase == Phase.SKILLS and card.items.size() < card.item_slots())
 		token.clicked.connect(_team.select.bind(card))
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
+		var shown := RunState.preview_unit(card)
+		token.set_statuses(UnitToken.badges_of(shown))
+		token.set_block(UnitToken.start_block(shown), shown.max_hp)
 		if _board.layout.tiles.has(cell):
 			token.tooltip_text = BoardView.tile_tooltip(_board.layout.tiles[cell])
 		_board.add_token(token, cell)
+	var look := _enemy_look()
 	for slot in RunState.current_encounter().enemies:
 		if slot == null or slot.unit == null:
 			continue
@@ -693,6 +702,9 @@ func _show_prep_board() -> void:
 		token.tooltip_text = "%s Lv%d\n%s" % [slot.unit.display_name, slot.level, slot.unit.describe()]
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		_board.add_token(token, slot.cell)
+		for unit in look.units:
+			if unit.team == BattleSim.Team.ENEMY and unit.cell == slot.cell:
+				token.set_block(UnitToken.start_block(unit), unit.max_hp)
 		token.clicked.connect(_show_waiting_enemy.bind(token))
 
 
@@ -945,6 +957,15 @@ func _show_cards() -> void:
 	_hand_view.set_items(items)
 	_bond.dress(_hand_view.cards())
 	_show_turn()
+	_heat_hand()
+
+
+## From HandCard.HOT_MULT on, the Detonates that can be played now light up.
+func _heat_hand() -> void:
+	var hot := sim != null and phase == Phase.FIGHT and sim.planning and sim.mult.value() >= HandCard.HOT_MULT - 0.001
+	for view in _hand_view.cards():
+		view.set_hot(hot)
+	_player_tiles.set_hot(hot)
 
 
 ## Your turn or the fight: the button, and what can't be played is dimmed.
@@ -1609,7 +1630,9 @@ func _brew(then_end: bool = false) -> void:
 			RunState.remove_card(card) # Burned: it leaves the run.
 	_slotted.clear()
 	_brewing = false
+	_brew_events = true
 	_apply_events(sim.take_events())
+	_brew_events = false
 	_refresh_hand()
 	if then_end:
 		while _fx_hold:
@@ -1782,6 +1805,8 @@ func _start_fight() -> void:
 	_bond_fx.you_bar = _you_bar
 	_bond_fx.you_figure = _you_figure
 	_apply_events(sim.start())
+	for unit in sim.units: # Block and Strength are there from the first moment.
+		_show_statuses(unit.id)
 	for card in hand.duplicate():
 		_trigger_if_curse(card)
 	_refresh_hand()
@@ -1883,6 +1908,7 @@ func _nothing_left() -> bool:
 func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 	if not events.is_empty():
 		_fx_left = FX_WINDOW
+		_detonating = events.any(func(e: Dictionary) -> bool: return _is_detonate(e))
 	var shot := {} # The projectile of the attack these events belong to.
 	for index in events.size():
 		var event := events[index]
@@ -1905,6 +1931,11 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"mult": # After the return above, so it rises when the spell lands.
 				_mult_view.on_event(event, sim.mult)
 				_charm_bar.on_event(event)
+				if _is_detonate(event):
+					if with_shots:
+						_sound("detonate", 1.0, 200)
+						_fx.shake(7.0, 0.25)
+				_heat_hand()
 			"charm":
 				_charm_bar.on_event(event)
 				_mult_view.on_charm(event)
@@ -1951,8 +1982,9 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					if shot.is_empty(): # A blow from close by.
 						_boss_basic(event["unit"], event["target"])
 			"damage":
-				_on_damage(event)
+				_on_damage(event, with_shots)
 				_show_blocked(event["target"], event.get("blocked", 0))
+				_show_statuses(event["target"])
 				var hit_token: UnitToken = _tokens.get(event["target"])
 				if hit_token != null:
 					hit_token.play_hit()
@@ -1962,6 +1994,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_on_hp_change(event["target"], event["hp"], event["amount"], Color("7fd69c"))
 			"block":
 				_on_block(event["target"])
+				_show_statuses(event["target"])
 				if event["amount"] < 0:
 					var lost: int = -event["amount"]
 					if event["target"] == "player":
@@ -1992,6 +2025,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_float_note(event["target"], "Cleansed", Color("aee8ff"))
 				_show_statuses(event["target"])
 			"buff":
+				_show_statuses(event["target"])
 				var bad := is_bad_note(event["text"])
 				_float_note(event["target"], UnitToken.short_note(event["text"]), Color("d9a6ff") if bad else Color("ffe38a"))
 			"status":
@@ -1999,7 +2033,12 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_show_statuses(event["target"])
 				elif event["target"] == "player":
 					_refresh_from_commander()
-				_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
+				var found: Variant = BattleUnit.STATUS_NAMES.find_key(event["status"])
+				if found != null and UnitToken.TIMED.has(found):
+					_write("  %s: %s %s%s" % [_name_of(event["target"]), event["status"],
+						"ends" if event["stacks"] < 0 else "for ", "" if event["stacks"] < 0 else GameRules.duration_text(event["stacks"])])
+				else:
+					_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
 			"died":
 				_bond_fx.handle(event)
 				_sound("kill")
@@ -2421,7 +2460,7 @@ func _show_statuses(unit_id: String) -> void:
 	var token: UnitToken = _tokens.get(unit_id)
 	var unit := _unit_by_id(unit_id)
 	if token != null and unit != null:
-		token.set_statuses(unit.statuses)
+		token.show_unit(unit)
 
 
 ## A hero casts an equipped skill or a fused combo: play its effect on the targets.
@@ -2553,8 +2592,14 @@ func _fallen_heroes() -> Array[CardInstance]:
 	return fallen
 
 
-## Strong element hits are bigger with "!", weak ones small and grey, crits gold.
-func _on_damage(event: Dictionary) -> void:
+## A Detonate went off; a brewed recipe sends the same event but has its own boom.
+func _is_detonate(event: Dictionary) -> bool:
+	return event["type"] == "mult" and event["id"] == TeamMult.DETONATE and not _brew_events
+
+
+## Strong element hits are bigger with "!", weak ones small and grey, crits gold. A hit of
+## your side that takes a large part of an enemy gets a big or a mega number (HitSize).
+func _on_damage(event: Dictionary, loud: bool = true) -> void:
 	var color := Color("ffd23f") if event.get("crit", false) else Color("ff6b6b")
 	var effect: int = event.get("effect", 0)
 	var font_size := 22
@@ -2563,14 +2608,31 @@ func _on_damage(event: Dictionary) -> void:
 	elif effect < 0:
 		font_size = 17
 		color = Color("a9b2b5")
-	if event.get("crit", false):
+	var grade := hit_grade(event)
+	if grade == HitSize.Size.BIG:
+		font_size = BIG_HIT_FONT
+	if grade == HitSize.Size.MEGA:
+		_sound("mega", -6.0 if _detonating else 0.0, 150)
+		if loud:
+			_fx.shake(4.0, 0.2)
+	elif event.get("crit", false):
 		_sound("crit", -2.0)
 	else:
 		_sound("hit", -13.0 if effect < 0 else -7.0, 30)
-	_on_hp_change(event["target"], event["hp"], -event["amount"], color, font_size, "!" if effect > 0 else "")
+	_on_hp_change(event["target"], event["hp"], -event["amount"], color, font_size, "!" if effect > 0 else "",
+		grade == HitSize.Size.MEGA)
 
 
-func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size: int = 18, suffix: String = "") -> void:
+## Only hits on enemies that are not resisted count as big.
+func hit_grade(event: Dictionary) -> HitSize.Size:
+	var unit := sim.find_unit(event["target"])
+	if unit == null or unit.team != BattleSim.Team.ENEMY or int(event.get("effect", 0)) < 0:
+		return HitSize.Size.NORMAL
+	return HitSize.grade(event["amount"], unit.max_hp, unit.is_boss)
+
+
+func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size: int = 18, suffix: String = "",
+		mega: bool = false) -> void:
 	if unit_id == "player":
 		_refresh_from_commander()
 		if delta != 0:
@@ -2589,7 +2651,12 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 			# Long while you play your cards, shorter in a fast turn.
 			var seconds := UnitToken.NUMBER_TIME if sim.planning else maxf(UnitToken.NUMBER_TIME / speed, 0.6)
 			_number_left = maxf(_number_left, seconds)
-			token.pop_number("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size, seconds)
+			var text := "%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix]
+			if mega:
+				_number_left = maxf(_number_left, seconds + UnitToken.MEGA_EXTRA)
+				token.pop_mega(text, seconds + UnitToken.MEGA_EXTRA)
+			else:
+				token.pop_number(text, color, font_size, seconds)
 
 
 ## Block that took (part of) a hit floats as its own number with a shield.
@@ -2610,7 +2677,16 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), c.status_text())
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), _status_line(c))
+
+
+## "Strength 20  Weak 1 turn" for the You bar.
+static func _status_line(unit: BattleUnit) -> String:
+	var badges := UnitToken.badges_of(unit)
+	var parts: PackedStringArray = []
+	for status: int in badges:
+		parts.append(UnitToken.status_label(status, badges[status]))
+	return "  ".join(parts)
 
 
 func _name_of(unit_id: String) -> String:
@@ -2727,13 +2803,17 @@ func show_enemy(unit_id: String) -> void:
 
 
 ## Before the fight there is no sim yet: one without your side gives the same enemy numbers.
-func _show_waiting_enemy(token: UnitToken) -> void:
-	if not preparing() or _team.held != null:
-		return
-	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
+func _enemy_look() -> BattleSim:
+	return BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
 		RunState.act, null, {}, _board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
+
+
+func _show_waiting_enemy(token: UnitToken) -> void:
+	if not preparing() or _team.held != null:
+		return
+	var look := _enemy_look()
 	for unit in look.units:
 		if unit.team == BattleSim.Team.ENEMY and unit.cell == token.cell:
 			_team.select(null)
@@ -2768,7 +2848,7 @@ func _show_cast_marks() -> void:
 		if token == null or unit.team != BattleSim.Team.ENEMY:
 			continue
 		var soon := unit.is_alive() and unit.max_mana > 0 and unit.stun_ticks <= 0 \
-			and unit.get_status(BattleUnit.Status.SILENCE) <= 0 and FightCards.turns_left(sim, unit) <= 1
+			and FightCards.turns_left(sim, unit) <= 1
 		token.set_cast_mark("%s fires at the end of this turn" % EnemyInfo.ability_of(unit)["name"] if soon else "")
 
 

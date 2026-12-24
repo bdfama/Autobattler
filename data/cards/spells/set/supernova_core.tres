@@ -12,7 +12,7 @@ amount = 250
 per_level = 250
 target = 2
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 0
 stacks = 6
@@ -32,6 +32,6 @@ cost = 3
 art = ExtResource("a")
 flavor_text = "Detonates a miniature star, dealing massive AoE Fire damage."
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 max_uses = 2
 aim_radius = 3.7

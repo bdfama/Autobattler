@@ -312,7 +312,7 @@ func show_skill(index: int) -> void:
 
 ## The biggest size at which the text fits its box; the smallest one scrolls if it must.
 func set_skill_text(text: String, element: CardData.Element) -> void:
-	_text.tooltip_text = text
+	_text.tooltip_text = TermList.explained(text)
 	for text_size in range(20, 14, -1):
 		RulesText.set_size(_text, text_size)
 		RulesText.set_text(_text, text, element)
@@ -365,17 +365,12 @@ func _add_stats(unit: BattleUnit, you: bool) -> void:
 		var item := HBoxContainer.new()
 		item.add_theme_constant_override("separation", 4)
 		item.mouse_filter = Control.MOUSE_FILTER_PASS
-		var key: TextureRect
-		if entry[0] is String:
-			key = UiKit.icon(entry[0])
-			item.tooltip_text = HeroPanel.STAT_NAMES[entry[0]]
-		else:
-			key = HeroPanel.element_icon(entry[0], 20)
-			item.tooltip_text = "%s resistance" % CardData.element_name(entry[0])
+		var key := UiKit.icon(entry[0])
+		item.tooltip_text = HeroPanel.STAT_NAMES[entry[0]]
 		item.add_child(key)
 		var value: String = entry[1]
 		var color := UiKit.INK
-		if value == "-" or value == "0%" or value == "+0%":
+		if value == "-" or value == "0%" or value == "0":
 			color = UiKit.MUTED
 		elif value.begins_with("-"):
 			color = UiKit.WORSE

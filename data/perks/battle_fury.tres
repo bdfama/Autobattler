@@ -9,4 +9,4 @@ id = &"battle_fury"
 display_name = "Battle Fury"
 for_heroes = false
 start_status = 3
-start_status_stacks = 2
+start_status_stacks = 10

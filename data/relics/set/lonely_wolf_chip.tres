@@ -9,8 +9,8 @@
 script = ExtResource("2")
 rule = &"lonely_wolf"
 values = {"power": 20.0, "steal": 8.0, "cost_no_heal": 1.0}
-mods = Array[Dictionary]([{"who": "alone", "when": "always", "stat": "hp", "value": "power"}, {"who": "alone", "when": "always", "stat": "atk", "value": "power"}, {"who": "alone", "when": "always", "stat": "mag", "value": "power"}, {"who": "alone", "when": "always", "stat": "steal", "value": "steal"}])
-text = "A hero with no hero next to it at the start: +{power}% HP, attack and magic damage and {steal}% lifesteal. Clerics can't heal or shield it."
+mods = Array[Dictionary]([{"who": "alone", "when": "always", "stat": "hp", "value": "power"}, {"who": "alone", "when": "always", "stat": "str", "value": "power"}, {"who": "alone", "when": "always", "stat": "steal", "value": "steal"}])
+text = "A hero with no hero next to it at the start: +{power}% HP, +{power} Strength and {steal}% lifesteal. Clerics can't heal it or give it Block."
 growth = 0
 max_stacks = 0
 needs = ""

@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-204 effects: 45 final, 159 dummy (about 1278 PixelLab generations).
+203 effects: 45 final, 158 dummy (about 1273 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -12,7 +12,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
 | Bond skills | 0 | 21 | 0 | 12 | 168 |
-| Enemy skills | 0 | 20 | 20 | 0 | 121 |
+| Enemy skills | 0 | 19 | 19 | 0 | 116 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 5 | 0 | 0 | 25 |
@@ -48,7 +48,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (7 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 
-## Priority 2: often (96, about 754 generations)
+## Priority 2: often (95, about 749 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -58,7 +58,6 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `ability/elder_treant` | Strangling Roots (Elder Treant) | none | nothing | 8 | roots that strangle |
 | `ability/ember_tyrant` | Firestorm (Ember Tyrant) | none | nothing | 8 | rain of fire |
 | `ability/goblin` | Dirty Trick (Goblin) | none | nothing | 5 | sand in the eyes |
-| `ability/halowisp` | Blinding Flash (Halowisp) | none | nothing | 5 | blinding flash |
 | `ability/lava_golem` | Magma Slam (Lava Golem) | none | nothing | 5 | burning fist and lava crack |
 | `ability/marble_sentinel` | Aegis of the Sun (Marble Sentinel) | none | nothing | 5 | sun shield |
 | `ability/ophan` | Gaze of the Heavens (The Ophan) | none | nothing | 8 | gaze of burning eyes |

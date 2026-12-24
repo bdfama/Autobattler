@@ -166,6 +166,7 @@ func _burning(id: String) -> BattleSim:
 	for unit in sim.living(BattleSim.Team.ENEMY):
 		unit.max_hp = 100000
 		unit.hp = 100000
+		unit.block = 0
 		unit.stun_ticks = 100000
 	sim.commander.max_hp = 100000
 	sim.commander.hp = 100000

@@ -10,7 +10,11 @@ display_name = "Speed Crystal"
 zone = 1
 tier = 1
 icon = ExtResource("2")
-text = "+{move}% movement speed. +{attack}% attack for every {step}% bonus movement speed."
+text = "+{move}% movement speed. +{strength} Strength for every {step}% bonus movement speed."
 mods = {}
 rule = &"move_to_attack"
-values = {"move": 10, "attack": 5, "step": 10}
+values = {
+"move": 10,
+"strength": 5,
+"step": 10
+}

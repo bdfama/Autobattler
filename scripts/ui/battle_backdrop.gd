@@ -1,8 +1,8 @@
 class_name BattleBackdrop
 extends Control
 ## The sky behind the floating island: the painted clouds of the world, darkened, and
-## drifting motes. Some islands have their own sky: storm with distant lightning, light with angels
-## that fly past, water, and the arena of every final boss (`ArenaLife` moves in it). Redrawn a few times per second.
+## drifting motes. Some islands have their own sky: storm with distant lightning, light with HaloWisp
+## floating around, water, and the arena of every final boss (`ArenaLife` moves in it). Redrawn a few times per second.
 
 const SCREEN := Vector2(1280, 720)
 const TOP := Color("0f1c1e")
@@ -18,19 +18,23 @@ const BOLT_EVERY := 6.0
 const BOLT_SECONDS := 0.4
 const BOLT := Color("8ff2e4")
 
-## An angel crosses the sky every so many seconds, from the left and the right in turn.
-const ANGEL_EVERY := 16.0
-const ANGEL_FIRST := 3.0 ## Seconds before the first one.
-const ANGEL_SPEED := 95.0
-const ANGEL_FRAMES := 8
-const ANGEL_FPS := 9.0
-const ANGEL_STEP := 0.04 ## Redraws more often, so the flight is smooth.
+## HaloWisp, the mascot, floats around the Light sky: a walk sheet of 8 directions (rows,
+## UnitSprite.DIRECTIONS) x 8 frames, drawn at 2x.
+const WISP_SHEET := "res://art/units/halowisp/walk.png"
+const WISP_FRAMES := 8
+const WISP_FPS := 8.0
+const WISP_STEP := 0.04 ## Redraws more often, so it floats smoothly.
+## Seconds of its wide swing over the sky, and of the smaller turns on top.
+const WISP_SWING := 47.0
+const WISP_SWAY := 19.0
+const WISP_RISE := 23.0
+const WISP_BOB := 2.6
 
 ## Set before adding to the tree: the island of the fight.
 var island: StringName = &""
 var _time: float = 0.0
 var _sky: Texture2D ## Kept here: a texture only used in _draw would be freed.
-var _angel: Texture2D ## Flies to the right; ANGEL_FRAMES frames side by side.
+var _wisp: Texture2D
 var _wait: float = 0.0
 var _motes: Array[Vector3] = [] ## x, y, speed
 
@@ -38,7 +42,7 @@ var _motes: Array[Vector3] = [] ## x, y, speed
 func _ready() -> void:
 	_sky = load(RouteMinimap.ART + "sky_%s.png" % sky_name(island, RunState.act if RunState.active else 1))
 	if island == &"light":
-		_angel = load("res://art/battlefields/angel.png")
+		_wisp = load(WISP_SHEET)
 	size = SCREEN
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -64,7 +68,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_wait -= delta
 	if _wait <= 0.0:
-		_wait = STEP if _angel == null else ANGEL_STEP
+		_wait = STEP if _wisp == null else WISP_STEP
 		queue_redraw()
 
 
@@ -73,8 +77,8 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(TOP, LIGHT_SHADE if island == &"light" or ArenaLife.ARENAS.has(island) else SHADE))
 	if island == &"storm":
 		_draw_bolt()
-	if _angel != null:
-		_draw_angel()
+	if _wisp != null:
+		_draw_wisp()
 	for i in _motes.size():
 		var mote := _motes[i]
 		var at := Vector2(mote.x, fposmod(mote.y - _time * mote.z, SCREEN.y)).snapped(Vector2(2, 2))
@@ -83,30 +87,31 @@ func _draw() -> void:
 		draw_rect(Rect2(at, Vector2(2, 2)), color)
 
 
-## Where the angel is after `time` seconds, or Vector2.INF while none is in sight.
-static func angel_at(time: float) -> Vector2:
-	if time < ANGEL_FIRST:
-		return Vector2.INF
-	var since := fposmod(time - ANGEL_FIRST, ANGEL_EVERY)
-	var turn := int((time - ANGEL_FIRST) / ANGEL_EVERY)
-	var way := -100.0 + since * ANGEL_SPEED
-	if way > SCREEN.x + 100.0:
-		return Vector2.INF
-	var height: float = [120.0, 210.0, 70.0, 160.0][turn % 4]
-	return Vector2(way if turn % 2 == 0 else SCREEN.x - way, height + 18.0 * sin(since * 1.1))
+## Where the middle of HaloWisp is after `time` seconds: a calm swing over the sky above the
+## island, between the Mult view and the right hand corner, rising over the island's far tip.
+static func wisp_at(time: float) -> Vector2:
+	var x := 630.0 - 340.0 * cos(time * TAU / WISP_SWING) + 45.0 * sin(time * TAU / WISP_SWAY)
+	var over_tip := exp(-pow((x - BoardView.cell_top(Vector2i.ZERO).x) / 230.0, 2.0))
+	var y := 162.0 + 12.0 * sin(time * TAU / WISP_RISE) + 5.0 * sin(time * TAU / WISP_BOB) - 60.0 * over_tip
+	return Vector2(x, y)
+
+
+## The sheet row for the way it goes (it looks at you when it hardly moves).
+static func wisp_facing(time: float) -> String:
+	var way := wisp_at(time + 0.3) - wisp_at(time - 0.3)
+	if way.length() < 6.0:
+		return "south"
+	# Bobbing does not turn it up or down: the sideways flight counts most.
+	var angle := Vector2(way.x, way.y * 0.4).angle()
+	return UnitSprite.DIRECTIONS[posmod(roundi((PI / 2.0 - angle) / (PI / 4.0)), 8)]
 
 
 ## Behind the island, so it never hides a fighter.
-func _draw_angel() -> void:
-	var at := angel_at(_time)
-	if at == Vector2.INF:
-		return
-	var frame := Vector2(_angel.get_width() / float(ANGEL_FRAMES), _angel.get_height())
-	var to_left := int((_time - ANGEL_FIRST) / ANGEL_EVERY) % 2 == 1
-	var target := Rect2((at - frame).snapped(Vector2(2, 2)), frame * 2.0)
-	if to_left:
-		target.size.x = -target.size.x # A negative size mirrors the picture.
-	draw_texture_rect_region(_angel, target, Rect2(Vector2(frame.x * (int(_time * ANGEL_FPS) % ANGEL_FRAMES), 0), frame))
+func _draw_wisp() -> void:
+	var frame := Vector2(_wisp.get_width() / float(WISP_FRAMES), _wisp.get_height() / float(UnitSprite.DIRECTIONS.size()))
+	var row := UnitSprite.DIRECTIONS.find(wisp_facing(_time))
+	var region := Rect2(Vector2(int(_time * WISP_FPS) % WISP_FRAMES, row) * frame, frame)
+	draw_texture_rect_region(_wisp, Rect2((wisp_at(_time) - frame).snapped(Vector2(2, 2)), frame * 2.0), region)
 
 
 ## One forked bolt beside the island, left and right in turn, that fades out.
