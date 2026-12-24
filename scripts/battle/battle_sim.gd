@@ -2071,6 +2071,9 @@ func _cast_held(unit: BattleUnit, saved: int, aim: Vector2 = NO_AIM) -> void:
 ## bar, which only starts filling after the cast.
 func _cast_or_walk(unit: BattleUnit, aim: Vector2, saved: int) -> void:
 	if _cast_range(unit) < INF and not skill_aim(unit).is_empty():
+		# Counting the card can kill or move the one it was aimed at: then aim again.
+		if aim != NO_AIM and skill_aim_targets(unit, aim).is_empty():
+			aim = NO_AIM
 		var wanted := best_skill_aim(unit) if aim == NO_AIM else aim
 		if wanted != NO_AIM:
 			var plan := cast_plan(unit, wanted)
@@ -2096,6 +2099,11 @@ func _walk_to_cast(unit: BattleUnit, rooted: bool) -> void:
 	if tick < entry["until"]:
 		if tick < entry["next"]:
 			return
+		# The enemies walked away from the aim: follow them instead of hitting nobody.
+		if skill_aim_targets(unit, entry["aim"]).is_empty():
+			var again := _follow_aim(unit, entry["chosen"])
+			if again != NO_AIM:
+				entry["aim"] = again
 		var plan := cast_plan(unit, entry["aim"])
 		if not plan["in_range"] and plan["possible"]:
 			if not rooted:
@@ -2107,7 +2115,7 @@ func _walk_to_cast(unit: BattleUnit, rooted: bool) -> void:
 	_casting.erase(unit)
 	var aim: Vector2 = entry["aim"]
 	# Out of reach (time is up) or nobody there any more: the best aim from here, or nothing.
-	if not _in_reach(unit.cell, aim, _cast_range(unit)) or skill_aim_targets(unit, aim).is_empty():
+	if not _in_reach(unit.cell, aim, _aim_range(unit)) or skill_aim_targets(unit, aim).is_empty():
 		aim = NO_AIM
 	_mult_override = entry["factor"]
 	_chosen = entry["chosen"]
@@ -2117,11 +2125,23 @@ func _walk_to_cast(unit: BattleUnit, rooted: bool) -> void:
 	_start_bar(unit, entry["saved"])
 
 
+## The new aim of a walking hero: at the enemy the player picked while it lives, else the best one.
+func _follow_aim(unit: BattleUnit, chosen: BattleUnit) -> Vector2:
+	if chosen != null and chosen.is_alive() and skill_aim_targets(unit, Vector2(chosen.cell)).has(chosen):
+		return Vector2(chosen.cell)
+	return best_skill_aim(unit)
+
+
 ## How far a hero skill reaches from the caster's cell; INF for enemies, companions and You.
 func _cast_range(unit: BattleUnit) -> float:
 	if unit.team != Team.PLAYER or unit.is_commander or unit.companion or unit.data.hero_class == null:
 		return INF
 	return unit.data.hero_class.cast_range
+
+
+## How far the next skill of `unit` can be aimed: its cast range, less for a short cone.
+func _aim_range(unit: BattleUnit) -> float:
+	return skill_aim(unit).get("range", _cast_range(unit))
 
 
 func _in_reach(from: Vector2i, point: Vector2, reach: float) -> bool:
@@ -2132,7 +2152,7 @@ func _in_reach(from: Vector2i, point: Vector2, reach: float) -> bool:
 ## "steps", "possible"}. Else the free cell the fewest steps away that reaches the aim, around
 ## other units if it can. No rng.
 func cast_plan(unit: BattleUnit, aim: Vector2) -> Dictionary:
-	var reach := _cast_range(unit)
+	var reach := _aim_range(unit)
 	if reach == INF or _in_reach(unit.cell, aim, reach):
 		return {"in_range": true, "cell": unit.cell, "steps": 0, "possible": true}
 	return _plan_walk(unit, aim, reach, _walk_maps(unit))
@@ -2347,6 +2367,8 @@ func _skill_area(unit: BattleUnit, entry: Dictionary) -> Dictionary:
 	if shape == CardData.AimShape.CONE:
 		if reach < INF:
 			radius = minf(radius, reach + 1.0)
+			# A cone shorter than the cast range only hits up close: the hero has to walk for it.
+			reach = minf(reach, radius - CAST_TOLERANCE)
 		else:
 			var nearest := INF
 			for foe in _skill_foes(unit):

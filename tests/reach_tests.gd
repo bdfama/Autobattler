@@ -16,6 +16,8 @@ func run() -> void:
 	_test_anchor_vine()
 	_test_in_range()
 	_test_walk_to_cast()
+	_test_short_cone()
+	_test_follows()
 	_test_auto_and_lost()
 	_test_strips_and_cone()
 	_test_support_reach()
@@ -191,6 +193,44 @@ func _test_walk_to_cast() -> void:
 	sim.units[1].cell = plan["cell"]
 	cast = _until_cast(sim, hero)
 	t.check(not cast.is_empty() and hero.cell != plan["cell"] and foes[0].hp < HIGH_HP, "replans when the cell is taken")
+
+
+## A Ranger reaches 6 cells but its cones are shorter: it walks up instead of hitting nobody.
+func _test_short_cone() -> void:
+	for index in HeroSkill.TEMPLATES.size():
+		if not HeroSkill.TEMPLATES[index].has("damage"):
+			continue
+		for cell: Vector2i in [Vector2i(3, 0), Vector2i(1, 3), Vector2i(3, 4)]:
+			for auto: bool in [false, true]:
+				var sim := _caster(UnitData.UnitClass.RANGER, index, Vector2i(3, 9))
+				var hero := sim.units[0]
+				var foe := _place_foes(sim, [cell])[0]
+				if auto:
+					t.check(sim.skill_aim_targets(hero, sim.best_skill_aim(hero)).has(foe), "ranger skill %d finds %s" % [index, cell])
+					sim.hold_skills = false
+				t._fill(sim, hero)
+				if not auto:
+					t.check(sim.play_skill(hero, Vector2(cell)), "ranger skill %d can be aimed at %s" % [index, cell])
+				var events := sim.take_events()
+				var cast: Array = t._events_of(events, "skill")
+				var shown: Dictionary = cast[0] if not cast.is_empty() else _until_cast(sim, hero)
+				t.check(shown.get("target", "") == foe.id, "ranger skill %d hits %s" % [index, cell])
+
+
+func _test_follows() -> void:
+	# The aimed enemy walks off while the hero is on its way.
+	for picked: bool in [false, true]:
+		var sim := _caster(UnitData.UnitClass.MAGE, 0, Vector2i(3, 9))
+		var hero := sim.units[0]
+		var foes := _place_foes(sim, [Vector2i(3, 0), Vector2i(0, 0)])
+		t._fill(sim, hero)
+		sim.play_skill(hero, Vector2(3, 0), foes[0] if picked else null)
+		t.check(sim.is_walking_to_cast(hero), "walks to its aim")
+		foes[0].cell = Vector2i(6, 1)
+		if not picked:
+			foes[1].cell = Vector2i(-40, -40)
+		t.check(_until_cast(sim, hero).get("target", "") == foes[0].id and foes[0].hp < HIGH_HP,
+			"follows an enemy that walked off (picked: %s)" % picked)
 
 
 ## Damage of the walking test's skill when it is cast at once from the cast cell with `mult`.
