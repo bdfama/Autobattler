@@ -2,7 +2,7 @@ extends Node
 ## Knows every card, unit, encounter and relic in res://data, plus the GameRules.
 ## Drop a new .tres file in the right folder and it shows up in the game.
 
-## Encounter ids of the bosses, one per world of a run. As the final boss they follow each other in the order they rotate between runs.
+## Encounter ids of the bosses, at most one per world of a run. As the final boss they follow each other in the order they rotate between runs.
 const FINAL_BOSSES: Array[StringName] = [&"worldeater", &"hollow_queen", &"first_champion", &"moth_empress"]
 
 var library := ContentLibrary.new()
@@ -22,6 +22,7 @@ func _ready() -> void:
 
 func reload() -> void:
 	library.load_all()
+	BossRuleData.worlds = rules.worlds_per_run
 	card_looks = ContentLibrary._load_folder("res://data/card_looks")
 	unlock_goals = ContentLibrary._load_folder("res://data/unlock_goals")
 	print("CardDB: %d cards, %d units, %d encounters, %d relics, %d classes" % [

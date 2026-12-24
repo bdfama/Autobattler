@@ -552,7 +552,7 @@ func _test_map_services() -> void:
 	var run: Node = root.get_node("RunState")
 	run.rules = lib.rules
 	var seeds := 250
-	for act in range(1, lib.rules.bosses_per_act.size() + 2):
+	for act in range(1, lib.rules.worlds_per_run + 2):
 		run.act = act
 		var bad := {} ## problem -> seeds that show it
 		for s in range(1, seeds + 1):
@@ -751,7 +751,7 @@ func _test_enemies_walk_to_player() -> void:
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		for attack_range: int in [1, 3]:
 			var sim := _lone_player(7, attack_range, BoardLayout.of(layout_id))
-			var hits := _hits_on_player(sim, sim.rules.overtime_seconds * BattleSim.TICKS_PER_SECOND - 1)
+			var hits := _hits_on_player(sim, (sim.rules.overtime_turn - 1) * sim.turn_ticks())
 			check(hits.size() == 7, "%s, range %d: everyone hits before overtime (%d)" % [layout_id, attack_range, hits.size()])
 
 	var rooted := _lone_player(1, 1)
@@ -4930,7 +4930,7 @@ func _test_win_music_at_the_end(player: Node) -> void:
 	var run := root.get_node("RunState")
 	var old := [run.rules, run.act, run.map, run.current_node, run.last_victory]
 	run.rules = root.get_node("CardDB").rules
-	run.act = 3
+	run.act = run.rules.worlds_per_run
 	run._generate_map()
 	for i: int in run.map.size():
 		if run.map[i].floor_index == run.act_floors() - 1:
@@ -4939,7 +4939,7 @@ func _test_win_music_at_the_end(player: Node) -> void:
 	var win: AudioStreamPlayer = player._players[player._active]
 	player._on_screen_changed("reward")
 	check(player._players[player._active] == win and win.playing, "the win music goes on after the final boss")
-	run.act = 4
+	run.act = run.rules.worlds_per_run + 1
 	run.current_node = -1
 	player._on_screen_changed("map")
 	check(player._track == "menu", "Eternal starts with the menu songs")
@@ -4967,7 +4967,7 @@ func _test_final_boss() -> void:
 			if state.is_final_boss():
 				finals += 1
 				check(state.map[i].floor_index == state.act_floors() - 1, "the final boss is on the last floor")
-		check(finals == (1 if act == 3 else 0), "act %d has the right number of final bosses" % act)
+		check(finals == (1 if act == state.rules.worlds_per_run else 0), "act %d has the right number of final bosses" % act)
 	state.free()
 
 

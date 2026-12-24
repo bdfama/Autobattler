@@ -439,7 +439,7 @@ func _test_unlock() -> void:
 		_fresh([], warrior)
 		_win(MapNode.Type.BOSS, true)
 		t.check(not run_state.cleared_all_acts and run_state.last_unlocked_class == &"", "act 1 is no win")
-		run_state.act = run_state.rules.bosses_per_act.size()
+		run_state.act = run_state.rules.worlds_per_run
 		_win(MapNode.Type.BOSS, true)
 		t.check(run_state.cleared_all_acts and run_state.active and save.is_class_unlocked(mage)
 			and run_state.last_unlocked_class == (&"mage" if win == 0 else &""), "win %d" % (win + 1))

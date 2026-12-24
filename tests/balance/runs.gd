@@ -369,7 +369,7 @@ func go():
 			for c in db.all_charms(): if c.id == forced: run.add_charm(c)
 		take_charm()
 		take_picks()
-		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else 3):
+		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else run.rules.worlds_per_run):
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0
 			for h in run.heroes(): hurt += h.wound
@@ -465,7 +465,7 @@ func print_run() -> void:
 		return best
 	var gear := []
 	for card in run.deck + [run.you]: gear += card.items
-	print("RUN ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "cleared": int(run.act > 3), "world": run.act,
+	print("RUN ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "cleared": int(run.act > run.rules.worlds_per_run), "world": run.act,
 		"floors": run.total_floor(), "power": snappedf(run.power, 0.001), "gold": run.gold, "heroes": levels.call(run.heroes()),
 		"spells": levels.call((run.deck + run.spent).filter(func(c): return c.data.is_castable())), "skill_cards": levels.call(gear + run.bag()),
 		"relics": run.relics.map(func(r): return String(r.id)), "buff_tiles": run.buff_tiles.map(func(t): return String(t.id))}))

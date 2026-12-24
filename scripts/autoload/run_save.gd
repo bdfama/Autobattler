@@ -101,11 +101,14 @@ static func resume() -> String:
 		RunState.rules = CardDB.rules
 		RunState.owns_save = true
 		_lower_player_hp()
+		var won_now := RunState.settle_worlds() # Before the boss is placed.
 		RunState.ensure_final_boss() # Old saves have none.
 		RunState.ensure_player_skills()
 		RunState.settle_class()
 		RunState.settle_charms()
 		RunState.settle_power()
+		if won_now:
+			checkpoint(data["screen"]) # At once, so the win is paid only once.
 		RunState.changed.emit()
 		return data["screen"]
 	_reset()

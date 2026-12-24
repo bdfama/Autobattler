@@ -56,7 +56,7 @@ const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## HP You pay yourself: Lone Wolf does not lower it.
 const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "overtime", "time_up", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -134,6 +134,8 @@ var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
 var _cheated_death: bool = false
+## The turn limit ran out (GameRules.max_turns): the fight is lost whatever Your HP.
+var timed_out: bool = false
 var _run_max_hp: int = 1
 ## Damage on You is divided by this (Lone Wolf); costs You pay yourself are not.
 var _you_toughness: float = 1.0
@@ -577,7 +579,7 @@ static func attack_growth(p_rules: GameRules, act: int, floors_done: int) -> flo
 static func enemy_scaling(p_rules: GameRules, floor_number: int, act: int) -> float:
 	var scaling := 1.0 + p_rules.enemy_scaling_per_floor * maxi(floor_number - 1, 0) \
 		+ p_rules.enemy_scaling_per_act * maxi(act - 1, 0)
-	var eternal_acts := act - p_rules.bosses_per_act.size()
+	var eternal_acts := act - p_rules.worlds_per_run
 	if eternal_acts > 0:
 		scaling *= pow(p_rules.eternal_scaling, eternal_acts)
 	return scaling
@@ -942,7 +944,8 @@ func step() -> Array[Dictionary]:
 	if tick % TICKS_PER_SECOND == 0 and not finished:
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_second(self, tick / TICKS_PER_SECOND))
 	if not finished:
-		_overtime()
+		if tick == rules.fury_seconds * TICKS_PER_SECOND:
+			_emit("fury", {})
 		if rules.energy_regen_seconds > 0 and tick % (rules.energy_regen_seconds * TICKS_PER_SECOND) == 0:
 			_emit("energy_regen", {"amount": 1})
 	_check_end()
@@ -952,8 +955,11 @@ func step() -> Array[Dictionary]:
 	return _take_events()
 
 
-## The turn is over: skills charge and the player plays again.
+## The turn is over: overtime and the turn limit, then skills charge and the player plays again.
 func _next_turn() -> void:
+	_end_overtime()
+	if finished:
+		return
 	_emit("turn_end", {"turn": turn})
 	planning = true
 	_charge_turn()
@@ -1720,16 +1726,28 @@ func fury() -> float:
 	return 1.0 + maxf(float(tick) / TICKS_PER_SECOND - rules.fury_seconds, 0.0) * rules.fury_per_second
 
 
-## After overtime starts, every living enemy chips the player each second.
-func _overtime() -> void:
-	if tick == rules.fury_seconds * TICKS_PER_SECOND:
-		_emit("fury", {})
-	if tick < rules.overtime_seconds * TICKS_PER_SECOND or tick % TICKS_PER_SECOND != 0:
-		return
-	if tick == rules.overtime_seconds * TICKS_PER_SECOND:
-		_emit("overtime", {})
-	for unit in living(Team.ENEMY):
-		lose_hp(commander, maxi(unit.attack / 3, 1), "Overtime", unit)
+## First turn at whose end You lose HP to overtime.
+func overtime_start() -> int:
+	return rules.boss_overtime_turn if _encounter_kind == EncounterData.Kind.BOSS else rules.overtime_turn
+
+
+## Percent of max HP You lose at the end of `p_turn`; 0 before overtime.
+func overtime_hp(p_turn: int) -> int:
+	return maxi(roundi(rules.overtime_loss * (p_turn - overtime_start() + 1)), 0)
+
+
+## End of a turn with the fight still open: overtime costs You HP (no block, whatever the enemies
+## are), and after rules.max_turns the fight is lost, which nothing can prevent.
+func _end_overtime() -> void:
+	var percent := overtime_hp(turn)
+	if percent > 0:
+		_emit("overtime", {"turn": turn, "percent": percent})
+		lose_hp(commander, maxi(roundi(commander.max_hp * percent / 100.0), 1), "Overtime", null, false)
+	if turn >= rules.max_turns:
+		timed_out = true
+		commander.hp = 0
+		_emit("time_up", {})
+	_check_end()
 
 
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
@@ -2915,8 +2933,6 @@ func _check_end() -> void:
 		_finish("enemies")
 	elif living(Team.ENEMY).is_empty():
 		_finish("player")
-	elif tick >= rules.max_battle_seconds * TICKS_PER_SECOND:
-		_finish("enemies")
 
 
 func _finish(p_winner: String) -> void:
@@ -3773,7 +3789,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 			amount = fusion_rules.redirected(self, source, target, amount)
 	if boss_rules != null:
 		amount = boss_rules.incoming(target, amount)
-	if target.is_commander and amount > 0 and not cause in SELF_COSTS:
+	if target.is_commander and amount > 0 and not cause in SELF_COSTS and cause != "Overtime": # A share of the whole bar.
 		amount = maxi(int(round(amount / _you_toughness)), 1)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:
