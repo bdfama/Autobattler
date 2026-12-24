@@ -600,7 +600,7 @@ func _sync_prep_ui() -> void:
 	_team.chooser.visible = open
 	_team.show_stash(zone)
 	_start_button.visible = not open
-	var listed := RunState.bench() if phase == Phase.DEPLOY else RunState.bag()
+	var listed := RunState.board_pieces() if phase == Phase.DEPLOY else RunState.bag()
 	_open_button.visible = not open and not listed.is_empty()
 
 
