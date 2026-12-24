@@ -7,10 +7,16 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("damage_effect")
-amount = 30
-per_level = 30
+amount = 15
+per_level = 15
 target = 1
 hits = 5
+
+[sub_resource type="Resource" id="Linger"]
+script = ExtResource("damage_effect")
+amount = 12
+per_level = 12
+target = 2
 
 [resource]
 script = ExtResource("c")
@@ -27,3 +33,5 @@ spell_group = 1
 effects = Array[ExtResource("e")]([SubResource("E0")])
 max_uses = 2
 aim_radius = 2.6
+linger_turns = 2
+linger_effects = Array[ExtResource("e")]([SubResource("Linger")])

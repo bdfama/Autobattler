@@ -189,8 +189,8 @@ func stands_still(unit: BattleUnit) -> bool:
 	return unit.tile != null and _value(unit, "still") > 0.0
 
 
-## Ticks until the next step. Fractions are carried over, so small bonuses count.
-func move_delay(sim: BattleSim, unit: BattleUnit) -> int:
+## Factor on the time of a step, asked once per step: below 1 = walks faster.
+func step_factor(sim: BattleSim, unit: BattleUnit) -> float:
 	var percent := 0.0
 	if unit.tile != null:
 		match unit.tile.rule:
@@ -203,12 +203,7 @@ func move_delay(sim: BattleSim, unit: BattleUnit) -> int:
 			&"low_hp_mods":
 				if _below(unit, _value(unit, "below")):
 					percent = _value(unit, "move")
-	if percent <= 0.0:
-		return unit.move_ticks
-	var exact: float = unit.move_ticks / (1.0 + percent / 100.0) + unit.flags.get("t_step", 0.0)
-	var ticks := maxi(int(exact + 0.0001), 1)
-	unit.flags["t_step"] = maxf(exact - ticks, 0.0)
-	return ticks
+	return 1.0 / (1.0 + maxf(percent, 0.0) / 100.0)
 
 
 # ---------------------------------------------------------------- skills

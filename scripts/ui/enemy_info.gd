@@ -50,8 +50,9 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	stats.add_child(UiKit.stat("sword", UiKit.number(unit.attack), 17, UiKit.INK, "Attack"))
 	if unit.strength_total() != 0:
 		stats.add_child(UiKit.stat("up", str(unit.strength_total()), 17, UiKit.INK, "Strength"))
-	stats.add_child(UiKit.stat("speed", "%s / turn" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "Attacks per turn"))
+	stats.add_child(UiKit.stat("speed", "%s / turn" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "Attacks per turn. " + HeroPanel.STEP_TIP))
 	stats.add_child(UiKit.stat("range", str(unit.attack_range), 17, UiKit.INK, "Range"))
+	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
 	_elements(column, "Strong against", strong_against(sim.rules, unit.element))
 	_elements(column, "Weak to", weak_to(sim.rules, unit.element))

@@ -2,9 +2,9 @@ class_name FightDeck
 extends RefCounted
 ## Hand, draw pile and energy of one fight. Pure rules without a screen: the battle screen and
 ## the balance bot use the same ones.
-## One hand per turn, drawn together with `energy_per_hand` energy. During the planning cards are
-## played with pay() or put in the recipe slot with take(), for free. end_turn() throws the rest
-## away, new_hand() at the next turn start deals again. An empty hand waits for the next turn.
+## The hand stays. During the planning cards are played with pay() or put in the recipe slot with
+## take(), for free. end_turn() only throws away the curses (they struck when drawn), new_hand() at
+## the next turn start draws `hand_size` more, up to `rules.max_hand_size`.
 
 var rules: GameRules
 var rng: RandomNumberGenerator
@@ -22,8 +22,10 @@ var hand_size: int = 0
 var hands: int = 0
 ## The pile was refilled from the discard by the last draw.
 var reshuffled: bool = false
+## What the last new_hand() drew (the first hand too): only these curses strike now.
+var last_drawn: Array[CardInstance] = []
 
-## end_turn() was called; what is drawn or gained since stays for the next hand.
+## end_turn() was called; the energy gained since stays for the next turn.
 var _ended: bool = false
 
 
@@ -37,17 +39,17 @@ func _init(p_rules: GameRules, cards: Array[CardInstance], p_hand_size: int, p_e
 	_deal()
 
 
-## The turn ends: the rest of the hand goes to the discard, kept cards stay, energy is gone.
+## The turn ends: curses go to the discard, the other cards stay, energy is gone.
 func end_turn() -> void:
-	_discard_hand()
+	_discard_curses()
 	energy = 0
 	_ended = true
 
 
-## The hand of a new turn.
+## The draw of a new turn.
 func new_hand() -> void:
 	if not _ended:
-		_discard_hand()
+		_discard_curses()
 		energy = 0
 	_deal()
 
@@ -147,12 +149,12 @@ func _deal() -> void:
 	hands += 1
 	energy = mini(energy_per_hand + energy, rules.max_energy)
 	_ended = false
-	draw(hand_size)
+	last_drawn = draw(hand_size)
 
 
-func _discard_hand() -> void:
+func _discard_curses() -> void:
 	for card in hand.duplicate():
-		if not kept.has(card):
+		if not kept.has(card) and not card.data.is_castable():
 			hand.erase(card)
 			discard.append(card)
 

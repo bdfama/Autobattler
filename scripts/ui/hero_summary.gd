@@ -46,7 +46,7 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	var fights := not hero.is_you or unit.attack > 0
 	info.add_child(UiKit.stat("heart", HeroPanel.hp_text(unit), 15, UiKit.INK, "HP"))
 	info.add_child(UiKit.stat("sword", str(unit.attack) if fights else "-", 15, UiKit.INK, "Attack"))
-	info.add_child(UiKit.stat("speed", HeroPanel.hits_text(unit.hits_per_turn()) if fights else "-", 15, UiKit.INK, "Hits per turn"))
+	info.add_child(UiKit.stat("speed", HeroPanel.hits_text(unit.hits_per_turn()) if fights else "-", 15, UiKit.INK, "Hits per turn. " + HeroPanel.STEP_TIP))
 
 	var details := UiKit.button("Details", details_requested.emit, 68)
 	details.name = "Details"

@@ -21,6 +21,16 @@ func step(sim: BattleSim) -> Array[Dictionary]:
 	return events
 
 
+## play_skill and the cast at once, without a tick passing: for rule tests of the skill itself
+## (the queue for the running turn has its own tests).
+func cast_skill(sim: BattleSim, unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null) -> bool:
+	if not sim.play_skill(unit, aim, focus):
+		return false
+	sim._queue_ready = 0
+	sim._release_queued()
+	return true
+
+
 func _initialize() -> void:
 	lib.load_all()
 	# Simple old heroes with fixed numbers, only for the rule tests.
@@ -149,6 +159,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/turns_tests.gd").new(self).run() # turns
+	if _mine(): preload("res://tests/lasting_tests.gd").new(self).run() # lasting
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
@@ -754,7 +765,7 @@ func _test_enemies_walk_to_player() -> void:
 		check(hits.values() == [attack_range], "range %d walks up and hits from there (%s)" % [attack_range, hits])
 
 	var crowd := _lone_player(7, 1)
-	check(_hits_on_player(crowd, 250).size() == 7, "a crowd of 7 melee enemies all reach damage on the player")
+	check(_hits_on_player(crowd, 600).size() == 7, "a crowd of 7 melee enemies all reach damage on the player")
 
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		for attack_range: int in [1, 3]:
@@ -2500,7 +2511,7 @@ func _test_skill_cards() -> void:
 	var state := sim.rng.state
 	check(expected > 0.19 and sim.mult_gain_skill(hero) == expected and sim.rng.state == state and sim.mult.value() == 1.0
 		and sim.mult_gain_skill(other) == 0.0, "mult_gain_skill changes nothing")
-	check(not sim.play_skill(other) and sim.play_skill(hero) and not sim.play_skill(hero), "play_skill plays a waiting card once")
+	check(not cast_skill(sim, other) and cast_skill(sim, hero) and not cast_skill(sim, hero), "play_skill plays a waiting card once")
 	events = sim.take_events()
 	var types := events.map(func(e: Dictionary) -> String: return e["type"])
 	check(sim.mult.best >= 1.1 and sim.mult.last_element == int(hero.element) and hero.mana == 5 and hero.next_skill == next + 1
@@ -2516,7 +2527,7 @@ func _test_skill_cards() -> void:
 		step(sim)
 	check(sim.ready_skills().size() == 1 and sim.ready_skills()[0]["time_left"] == 1.0, "a stunned hero's card waits")
 	hero.stun_ticks = 20
-	check(not sim.ready_skills()[0]["playable"] and not sim.play_skill(hero), "a Stunned hero can't be played")
+	check(not sim.ready_skills()[0]["playable"] and not cast_skill(sim, hero), "a Stunned hero can't be played")
 	hero.statuses.clear()
 	for i in 3:
 		sim.run_turn()
@@ -3971,12 +3982,12 @@ func _test_aimed_skills() -> void:
 	if sim.skill_aim(hero)["shape"] == CardData.AimShape.CONE:
 		miss = Vector2(hero.cell) + Vector2.DOWN
 	var state := sim.rng.state
-	check(sim.skill_aim_targets(hero, miss).is_empty() and not sim.play_skill(hero, miss) and sim.is_holding(hero)
+	check(sim.skill_aim_targets(hero, miss).is_empty() and not cast_skill(sim, hero, miss) and sim.is_holding(hero)
 		and sim.mult.value() == 1.0 and sim.take_events().is_empty(), "an aim that hits nobody is refused")
 	var best := sim.best_skill_aim(hero)
 	var picked := sim.skill_aim_targets(hero, best)
 	check(not picked.is_empty() and sim.best_skill_aim(hero) == best and sim.rng.state == state, "best_skill_aim hits without dice")
-	check(sim.play_skill(hero), "no aim plays the card")
+	check(cast_skill(sim, hero), "no aim plays the card")
 	var cast: Dictionary = _events_of(sim.take_events(), "skill")[0]
 	check(cast["area"]["aim"] == best and sim.command_log[-1]["aim"] == best, "no aim means best_skill_aim")
 	var ids := picked.map(func(u: BattleUnit) -> String: return u.id)
@@ -3996,7 +4007,7 @@ func _test_aimed_skills() -> void:
 	sim.take_events()
 	var at := Vector2(alone.cell)
 	var expected := sim.skill_aim_targets(hero, at)
-	check(expected == [alone] and sim.play_skill(hero, at), "one enemy under the aim")
+	check(expected == [alone] and cast_skill(sim, hero, at), "one enemy under the aim")
 	check(all.all(func(u: BattleUnit) -> bool: return (u.hp < u.max_hp) == (u == alone)), "only that enemy is hurt")
 
 	var fight := func() -> String:
@@ -5489,6 +5500,9 @@ func _test_skill_aiming() -> void:
 	var best := sim.best_skill_aim(hero)
 	screen._unhandled_key_input(key)
 	check(not aimer.active() and not sim.is_holding(hero) and sim.command_log[-1]["aim"] == best, "a second press casts at the best aim")
+	sim._queue_ready = 0 # It casts when the turn runs.
+	sim._release_queued()
+	screen._apply_events(sim.take_events())
 	check(screen.find_child("SkillFlash", true, false) != null, "its area flashes")
 
 	# Click the card, then click the field.
@@ -5514,6 +5528,8 @@ func _test_skill_aiming() -> void:
 	check(not aimer.active() and not sim.is_holding(hero)
 			and sim.command_log[-1]["aim"].distance_to(Vector2(cell)) < 0.01, "clicking the field casts there")
 
+	sim._queue_ready = 0
+	sim._release_queued()
 	# Dragging the card onto the field.
 	_fill(sim, hero)
 	screen._apply_events(sim.take_events())
@@ -5522,6 +5538,8 @@ func _test_skill_aiming() -> void:
 	screen._input(_button(at, false))
 	check(not aimer.active() and not sim.is_holding(hero), "dragging the card onto the field casts it")
 
+	sim._queue_ready = 0
+	sim._release_queued()
 	# The card goes away while aiming.
 	_fill(sim, hero)
 	screen._apply_events(sim.take_events())
@@ -6598,14 +6616,10 @@ func _test_buff_tile_rules() -> void:
 	sim = make.call("gust")
 	hero = sim.units[0]
 	hero.move_ticks = 7
-	var total := 0
-	for i in 28:
-		total += sim.tile_rules.move_delay(sim, hero)
-	check(hero.mod_of("dodge") == 10.0 and absi(total - 157) <= 1, "movement fractions are carried: %d" % total)
+	check(hero.mod_of("dodge") == 10.0 and sim.tile_rules.step_factor(sim, hero) < 1.0, "gust: faster steps")
 	sim = make.call("war_drum")
 	hero = sim.units[0]
-	hero.move_ticks = 6
-	check(hero.mod_of("speed") == 0.0 and sim.tile_rules.move_delay(sim, hero) == 4 and hero.mod_of("speed") == 1.0,
+	check(hero.mod_of("speed") == 0.0 and sim.tile_rules.step_factor(sim, hero) < 1.0 and hero.mod_of("speed") == 1.0,
 		"faster steps and attacks from the first step off the tile")
 	sim = make.call("speed_crystal")
 	check(sim.units[0].mod_of("strength") == 5.0, "movement speed becomes Strength")

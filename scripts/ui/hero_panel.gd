@@ -8,8 +8,10 @@ const HYBRID_SIZE := Vector2(1180, 308)
 ## Stats and gear, right of the skill texts.
 const SIDE_WIDTH := 4 * 70.0 + 8.0
 
+## Shown wherever attacks per turn are.
+const STEP_TIP := "A step costs one attack"
 const STAT_NAMES := {
-	"heart": "HP", "block": "Block at the start", "sword": "Attack", "speed": "Attacks per turn", "range": "Attack range",
+	"heart": "HP", "block": "Block at the start", "sword": "Attack", "speed": "Attacks per turn. " + STEP_TIP, "range": "Attack range",
 	"crit": "Crit chance", "up": "Strength", "mana": "Turns until a skill is ready",
 }
 
