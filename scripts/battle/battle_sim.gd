@@ -1819,9 +1819,9 @@ func add_mana(unit: BattleUnit, amount: int) -> void:
 
 
 ## Mana that comes in while the skill card waits goes to the next bar, so waiting for the
-## right moment in the order costs nothing.
+## right moment in the order costs nothing. _start_bar() hands it out.
 func _save_mana(unit: BattleUnit, amount: int) -> void:
-	_held[unit]["saved"] = mini(_held[unit]["saved"] + maxi(amount, 0), unit.max_mana - 1)
+	_held[unit]["saved"] += maxi(amount, 0)
 
 
 # ---------------------------------------------------------------- skill cards
@@ -1975,10 +1975,21 @@ func _drop_card(unit: BattleUnit) -> void:
 	_remove_card(unit, false)
 
 
+## Fills the bar after a used card with the mana saved while it waited, as if it came in now: a
+## full bar is ready again at once. Call it when the bar has the size of the next skill.
+func _start_bar(unit: BattleUnit, saved: int) -> void:
+	if saved <= 0 or finished or not unit.is_alive() or unit.max_mana <= 0:
+		return
+	if unit.companion:
+		_fill(unit, saved)
+	else:
+		add_mana(unit, saved)
+
+
 ## `saved`: the mana it gained while the card waited, the start of the next bar.
 func _cast_held(unit: BattleUnit, saved: int, aim: Vector2 = NO_AIM) -> void:
-	unit.mana = saved
-	_emit("mana", {"unit": unit.id, "mana": saved, "max_mana": unit.max_mana})
+	unit.mana = 0
+	_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
 	if unit.target == null or not unit.target.is_alive():
 		var foes := living(Team.ENEMY)
 		if unit.is_commander or unit.companion:
@@ -1986,6 +1997,8 @@ func _cast_held(unit: BattleUnit, saved: int, aim: Vector2 = NO_AIM) -> void:
 		else:
 			unit.target = _find_target(unit)
 	_cast_or_walk(unit, aim, saved)
+	if not _casting.has(unit): # Else the walk hands it out after the cast.
+		_start_bar(unit, saved)
 
 
 # ---------------------------------------------------------------- cast range
@@ -2035,8 +2048,7 @@ func _walk_to_cast(unit: BattleUnit, rooted: bool) -> void:
 	_mult_override = entry["factor"]
 	cast_all(unit, {}, aim)
 	_mult_override = -1.0
-	if unit.is_alive() and unit.max_mana > 0 and entry["saved"] > 0:
-		add_mana(unit, entry["saved"])
+	_start_bar(unit, entry["saved"])
 
 
 ## How far a hero skill reaches from the caster's cell; INF for enemies, companions and You.

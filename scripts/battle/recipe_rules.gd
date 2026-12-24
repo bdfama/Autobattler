@@ -84,13 +84,15 @@ func slot_skill(unit: BattleUnit) -> bool:
 	var worth := skill_worth(unit)
 	var art := _skill_art(unit, next["id"])
 	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "slot_skill": unit.id})
-	unit.mana = sim._held[unit]["saved"]
+	var saved: int = sim._held[unit]["saved"]
+	unit.mana = 0
 	sim._remove_card(unit, true)
 	sim._emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
 	# The skill is used up: the next bar brings the next one.
 	if not unit.hero_skills.is_empty():
 		unit.next_skill += 1
 		sim.set_bar(unit)
+	sim._start_bar(unit, saved)
 	_add(next["name"], int(next["element"]), worth, art)
 	return true
 
