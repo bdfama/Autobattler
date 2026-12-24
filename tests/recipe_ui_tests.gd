@@ -50,6 +50,17 @@ func _fill(sim: BattleSim, elements: Array) -> void:
 		sim.recipes._add("Card", element, 200, null)
 
 
+## Four elements that are no recipe and no partial one.
+func _no_recipe() -> Array:
+	for a in range(1, 7):
+		for b in range(1, 7):
+			var found: Array = [a, b, a, b]
+			if state.recipes().all(func(r: RecipeData) -> bool:
+					return r.right_count(found) < 2 and r.key() != RecipeData.key_of(found)):
+				return found
+	return []
+
+
 func _sim() -> BattleSim:
 	var sim: BattleSim = t._spell_sim()
 	sim.use_recipes(state.recipes(), {})
@@ -90,12 +101,30 @@ func _test_slot() -> void:
 	await t.process_frame
 	t.check(slot.get_node_or_null("Content/Cell_2/Ghost") == null, "no ghost beyond the order known")
 	t.check(slot.get_node("RecipesButton").visible, "the book button shows once something is known")
+	t.check(_texts(slot).has("Drag to reorder.") and not slot.get_node("Brew").visible, "two cards can be reordered")
+	_fill(sim, [CardData.Element.DARK, CardData.Element.DARK])
+	slot.refresh(true)
+	await t.process_frame
+	t.check(slot.get_node("Brew").visible and _texts(slot).has(recipe.display_name) and _texts(slot).has("2 of 4 right, +2 Mult"),
+			"a full slot says what a known partial does")
+	sim.recipes.slot.clear()
+	_fill(sim, recipe.order)
+	slot.refresh(true)
+	await t.process_frame
+	t.check(_texts(slot).has("+4 Mult"), "and a known recipe")
+	sim.recipes.slot.clear()
+	var secret := _recipe(&"warrior_frozen_flame")
+	_fill(sim, secret.order)
+	slot.refresh(true)
+	await t.process_frame
+	t.check(_texts(slot).has("No recipe you know. Try it!") and not _texts(slot).has(secret.display_name), "an unknown one stays secret")
 	slot.free()
 
 
 func _brew(elements: Array, note: Dictionary) -> Control:
 	var sim := _sim()
 	_fill(sim, elements)
+	sim.recipes.seal()
 	var brew: Control = load("res://scripts/ui/recipe_brew.gd").new()
 	t.root.add_child(brew)
 	brew.play(sim.recipes.pending(), note, sim.recipes.slot.duplicate())
@@ -118,7 +147,19 @@ func _test_brew() -> void:
 	brew.skip()
 	t.check(done[0] == 1, "the next click ends it, once")
 	await t.process_frame
-	brew = _brew([1, 1, 1, 2], {"recipe": null, "near": recipe, "near_elements": [1, 1, 1]})
+	var wrong: Array = recipe.order.duplicate()
+	wrong.reverse()
+	var partial: Array = [recipe.order[0], recipe.order[1]]
+	for element: int in [CardData.Element.DARK, CardData.Element.DARK]:
+		partial.append(element)
+	brew = _brew(partial, {"recipe": null, "near": null})
+	brew.advance(0.6)
+	brew.skip()
+	t.check(_texts(brew).has("GOOD!") and brew.find_child("Total", true, false) != null and brew.get_node_or_null("Wheel") == null
+			and _texts(brew).any(func(s: String) -> bool: return s.ends_with("Your Mult stays.")), "a partial: GOOD, a total and no wheel")
+	brew.skip()
+	await t.process_frame
+	brew = _brew(_no_recipe(), {"recipe": null, "near": recipe, "near_elements": [1, 1, 1]})
 	brew.advance(0.6)
 	t.check(_texts(brew).has("No recipe") and _texts(brew).has("Half damage, no effect. Your Mult stays.")
 			and _texts(brew).has("Almost! 3 of 4 are right:") and brew.get_node_or_null("Wheel") == null, "a miss, almost")
@@ -187,7 +228,7 @@ func _test_pages() -> void:
 	var script: GDScript = load("res://scripts/ui/recipe_page_picker.gd")
 	var picker: Control = script.open_offer(host)
 	await t.process_frame
-	t.check(picker != null and _texts(picker).has("Choose a page") and _texts(picker).has("Lv 1 to Lv 2: +25% damage")
+	t.check(picker != null and _texts(picker).has("Choose a page") and _texts(picker).has("Lv 2: double damage")
 			and _texts(picker).has("New recipe"), "pages to learn or upgrade")
 	picker.find_child("Page_1", true, false).pressed.emit()
 	t.check(kit.book().known(new_one.id) and state.recipe_offer.is_empty(), "taking a page learns it")
@@ -198,6 +239,19 @@ func _test_pages() -> void:
 	picker.find_child("Skip", true, false).pressed.emit()
 	t.check(state.recipe_offer.is_empty() and not state.recipe_levels.has(known.id), "skipping takes none")
 	await t.process_frame
+	var page: RecipeData = t.root.get_node("CardDB").recipe_boosts()[0]
+	state.recipe_elements[int(page.boost)] = 1
+	state.recipe_offer.assign([page])
+	picker = script.open_offer(host)
+	await t.process_frame
+	t.check(_texts(picker).has("+50% damage") and _texts(picker).has("Now +50%") and _texts(picker).has("Upgrade your recipes for this run.")
+			and picker.find_child("BigElement", true, false) != null, "an element page")
+	var messages: Array = []
+	picker.finished.connect(func(message: String) -> void: messages.append(message))
+	picker.find_child("Page_0", true, false).pressed.emit()
+	t.check(messages == ["Upgraded: %s." % page.display_name] and state.recipe_elements[int(page.boost)] == 2, "and taking it")
+	await t.process_frame
+	state.recipe_elements.clear()
 	host.free()
 
 

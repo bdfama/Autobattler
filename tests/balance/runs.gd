@@ -71,10 +71,10 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if h.has_free_item_slot(): run.equip(g, h); break
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
-	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act))
+	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act), run.player_class.enemy_attack_factor(run.act))
 	sim.use_charms(run.charms, run.charm_context())
 	sim.power = run.power
-	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels)
+	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels, run.recipe_elements)
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
@@ -197,8 +197,8 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 		if not sim.recipes.slot_card(card): return 0
 		deck.take(card)
 		deck.put_away(card)
-		if sim.recipes.is_waiting():
-			sim.recipes.brew()
+		if sim.recipes.is_full():
+			BattleBot.brew_slot(sim)
 			return 1
 	return 0
 ## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
@@ -286,12 +286,9 @@ func order_charms():
 		if target == null or rank(c) > rank(target): target = c
 	for m in mirrors: order.insert(order.find(target) + 1 if target != null else order.size(), m)
 	for i in order.size(): run.move_charm(run.charms.find(order[i]), i)
-## A recipe page of an elite or a boss: this bot knows the book, so it is always a level (not saved).
+## A recipe page of an elite or a boss: always the first one.
 func take_recipe():
-	if run.recipe_offer.is_empty(): return
-	var id: StringName = run.recipe_offer[0].id
-	run.recipe_levels[id] = int(run.recipe_levels.get(id, 1)) + 1
-	run.recipe_offer.clear()
+	if not run.recipe_offer.is_empty(): run.take_recipe_offer(0)
 func take_charm():
 	if run.charm_offer.is_empty(): return
 	var pick := pick_charm(run.charm_offer)
@@ -338,6 +335,12 @@ func go():
 			continue
 		if kv.begins_with("early="): # early=0.3/0.3/0.4 -> early_hp
 			db.rules.early_hp.assign(Array(kv.trim_prefix("early=").split("/")).map(func(v): return float(v)))
+			continue
+		if kv.begins_with("attack="): # attack=1/0.8/1 -> enemy_attack_per_act
+			db.rules.enemy_attack_per_act.assign(Array(kv.trim_prefix("attack=").split("/")).map(func(v): return float(v)))
+			continue
+		if kv.begins_with("class_attack="): # class_attack=1/1.5/2 -> enemy_attack_per_act of the class played
+			db.get_class_data(StringName(OS.get_environment("CLS"))).enemy_attack_per_act.assign(Array(kv.trim_prefix("class_attack=").split("/")).map(func(v): return float(v)))
 			continue
 		if kv.begins_with("gain="): # gain=1/1.5/2 -> mult_gain_per_act
 			db.rules.mult_gain_per_act.assign(Array(kv.trim_prefix("gain=").split("/")).map(func(v): return float(v)))
@@ -445,7 +448,13 @@ func print_fight(sim, enc: EncounterData, played: int, recipes: int, biggest: in
 		"best_mult": snappedf(sim.mult.best, 0.01), "biggest_hit": biggest, "enemies": foes.size(),
 		"enemy_hp": foes.reduce(func(sum, u): return sum + u.max_hp, 0), "hp_before": run.hp, "hp_after": PlayerHp.to_hp(sim.commander.hp),
 		"heroes": run.board.size(), "hero_levels": run.board.values().reduce(func(sum, h): return sum + h.level, 0), "heroes_lost": fallen.size(),
+		"levels_lost": fallen.map(func(c): return c.level), "best_level": run.board.values().reduce(func(top, h): return maxi(top, h.level), 0),
+		"wounds": snappedf(_wounds(sim), 0.01),
 		"cards_played": played, "recipes": recipes, "damage": by_kind, "sources": sources}))
+## Share of all hero HP that is gone at the end of the fight.
+func _wounds(sim) -> float:
+	var team: Array = sim.units.filter(func(u): return u.team == 0 and u.card != null)
+	return team.reduce(func(sum, u): return sum + 1.0 - float(maxi(u.hp, 0)) / u.max_hp, 0.0) / maxf(team.size(), 1.0)
 ## RUNLOG=1: one JSON line per run with what it ended with.
 func print_run() -> void:
 	var levels := func(cards: Array) -> Dictionary:

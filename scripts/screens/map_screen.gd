@@ -316,7 +316,7 @@ func _team_order() -> Array[CardInstance]:
 func _portrait_texture() -> Texture2D:
 	var heroes := _team_order()
 	if not heroes.is_empty() and heroes[0].data.unit != null:
-		var portrait := UnitSprite.portrait_of(heroes[0].data.unit.art)
+		var portrait := UnitSprite.portrait_of(heroes[0].data.unit.art, PieceIcon.is_hybrid(heroes[0]))
 		if portrait != null:
 			return portrait
 		var art := PieceIcon.picture_texture(heroes[0].data)

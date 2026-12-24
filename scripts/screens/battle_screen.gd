@@ -108,6 +108,7 @@ var _turn: TurnControl
 var _fx_left: float = 0.0
 var _shots: Array[Dictionary] = [] ## Projectiles in the air: {"unit", "target", "events"}.
 var _fx: BattleFx
+var _boss_fx: BossFx ## The attacks of the final bosses.
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _bond := BondFight.new() ## The card you share with your love.
 var _bond_fx: BondFx
@@ -157,6 +158,8 @@ func _ready() -> void:
 	_fx = BattleFx.new()
 	_fx.shake_target = self
 	add_child(_fx)
+	_boss_fx = BossFx.new().setup(_board, _tokens, _you_figure, _mult_view, _fx)
+	add_child(_boss_fx)
 	_show_prep_board()
 	_refresh_hand()
 	_show_start_mult()
@@ -906,7 +909,7 @@ func _show_cards() -> void:
 			own.append(row)
 	_sort.refresh(items)
 	if _slot != null:
-		_slot.refresh(_slot_open())
+		_slot.refresh(_slot_changeable())
 	if fighting:
 		_rail.refresh(sim, charging, _sort.minimized and _slot == null)
 		_player_tiles.refresh(own)
@@ -929,15 +932,19 @@ func _show_turn() -> void:
 
 ## True while a card or skill can still be played this turn.
 func _has_play() -> bool:
-	return hand.any(func(c: CardInstance) -> bool: return _is_playable_now(c) and c.get_cost() <= energy) \
+	return sim.recipes.is_full() \
+		or hand.any(func(c: CardInstance) -> bool: return _is_playable_now(c) and c.get_cost() <= energy) \
 		or sim.skill_cards().any(func(row: Dictionary) -> bool: return row["ready"] and row["playable"]) \
 		or sim.player_skill_cards().any(func(row: Dictionary) -> bool: return row["ready"])
 
 
-## The rest of the hand is thrown away and everyone fights for one turn.
+## The rest of the hand is thrown away and everyone fights for one turn. A full recipe slot is
+## brewed first.
 func end_turn() -> bool:
 	if phase != Phase.FIGHT or _busy() or not sim.planning or sim.finished:
 		return false
+	if _slot != null and sim.recipes.is_full():
+		return brew_slot(true)
 	_aim.cancel()
 	close_enemy()
 	_drop_slot_drag()
@@ -1337,17 +1344,19 @@ func _deny(card: CardInstance) -> void:
 # ---------------------------------------------------------------- recipe slot
 
 func _busy() -> bool:
-	return _fx_hold or _brewing
+	return _fx_hold or _brewing or (_boss_fx != null and _boss_fx.holding())
 
 
 func _add_slot() -> void:
 	if not RunState.rules.recipes_enabled:
 		return
-	sim.use_recipes(RunState.recipes(), RunState.recipe_levels)
+	sim.use_recipes(RunState.recipes(), RunState.recipe_levels, RunState.recipe_elements)
 	_slot = RecipeSlot.new().setup(sim.recipes, RecipeKit.book())
 	_slot.name = "RecipeSlot"
 	_slot.position = SLOT_AT
 	_slot.take_requested.connect(take_back)
+	_slot.move_requested.connect(move_slot)
+	_slot.brew_requested.connect(brew_slot)
 	add_child(_slot)
 	move_child(_slot, _hand_view.get_index()) # The hand lies over it.
 
@@ -1355,6 +1364,11 @@ func _add_slot() -> void:
 ## The slot takes cards during your whole turn.
 func _slot_open() -> bool:
 	return _slot != null and phase == Phase.FIGHT and not _busy() and sim.recipes.can_slot()
+
+
+## In your turn, until the brew: reorder, take out, Brew. Also when it is full.
+func _slot_changeable() -> bool:
+	return _slot != null and phase == Phase.FIGHT and not _busy() and sim.recipes.can_change()
 
 
 ## A deck card that may go in the slot. It only does so by a drag onto the slot.
@@ -1386,7 +1400,7 @@ func slot_skill(unit: BattleUnit) -> bool:
 
 ## A click on a filled place gives the card back to the hand.
 func take_back(index: int) -> bool:
-	if not _slot_open():
+	if not _slot_changeable():
 		return false
 	var card := sim.recipes.take_back(index)
 	if card == null:
@@ -1398,14 +1412,35 @@ func take_back(index: int) -> bool:
 	return true
 
 
+func move_slot(from: int, to: int) -> bool:
+	if not _slot_changeable() or not sim.recipes.move(from, to):
+		return false
+	Sfx.play("recipe_put")
+	_apply_events(sim.take_events())
+	_refresh_hand()
+	return true
+
+
+## The Brew button: the full slot is sealed and becomes its super skill. `then_end` ends the turn
+## after it, unless the fight is over.
+func brew_slot(then_end: bool = false) -> bool:
+	if not _slot_changeable() or not sim.recipes.is_full():
+		return false
+	_aim.cancel()
+	close_enemy()
+	_drop_slot_drag()
+	if not sim.recipes.seal():
+		return false
+	_brew(then_end)
+	return true
+
+
 func _after_slot() -> void:
 	_aim.cancel()
 	Sfx.play("recipe_put")
 	_slot.flash()
 	_apply_events(sim.take_events())
 	_refresh_hand()
-	if sim.recipes.is_waiting():
-		_brew()
 
 
 ## A skill with a shape is aimed at once. One without is cast when the button is let go, so
@@ -1422,6 +1457,8 @@ func _drop_slot_drag() -> void:
 	_slot_drag = null
 	_skill_drag = null
 	_over_slot = false
+	if _slot != null:
+		_slot.cancel_drag()
 	if _slot_ghost != null:
 		_slot_ghost.queue_free()
 		_slot_ghost = null
@@ -1458,12 +1495,13 @@ func _slot_input(event: InputEventMouse) -> bool:
 		var card := _slot_drag
 		var unit := _skill_drag
 		_drop_slot_drag()
+		var place := _slot.cell_at(click.global_position)
 		if card != null and on_slot:
-			return slot_card(card)
+			return _insert(slot_card(card), place)
 		if unit == null:
 			return false
 		if on_slot:
-			return slot_skill(unit)
+			return _insert(slot_skill(unit), place)
 		if not _aim.active() and not _needs_pointing(unit):
 			var held := _hand_view.card_for_unit(unit)
 			if (held != null and held.covers_point(click.global_position)) or not _ui_covers(click.global_position):
@@ -1472,9 +1510,17 @@ func _slot_input(event: InputEventMouse) -> bool:
 	return false
 
 
+## A card dropped on a filled place goes in there, the others shift.
+func _insert(slotted: bool, place: int) -> bool:
+	if slotted and place >= 0:
+		move_slot(sim.recipes.slot.size() - 1, place)
+	return slotted
+
+
 ## Four cards are in: the show, the picture on the field, then the sim does the damage.
-func _brew() -> void:
+func _brew(then_end: bool = false) -> void:
 	_brewing = true
+	_refresh_hand()
 	var recipes := sim.recipes
 	var plan := recipes.pending()
 	var recipe: RecipeData = plan["recipe"]
@@ -1485,10 +1531,12 @@ func _brew() -> void:
 	add_child(brew)
 	brew.play(plan, note, recipes.slot.duplicate())
 	await brew.finished
-	if recipe != null:
+	# A partial recipe shows the picture of its hit too.
+	var shape: RecipeData = recipe if recipe != null else plan["partial"]
+	if shape != null:
 		var points: Array[Vector2] = []
 		var foes := sim.living(BattleSim.Team.ENEMY)
-		if not recipe.hits_all:
+		if not shape.hits_all:
 			foes.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool: return a.hp > b.hp)
 			foes.resize(mini(foes.size(), 1))
 		for unit in foes:
@@ -1498,7 +1546,8 @@ func _brew() -> void:
 		fx.speed = speed
 		fx.z_index = 5
 		add_child(fx)
-		fx.play(recipe, plan["elements"], points)
+		# An unknown recipe keeps its name to itself.
+		fx.play(shape, plan["elements"], points, recipe != null or RecipeKit.book().known(shape.id))
 		await fx.hit
 	recipes.brew()
 	for card in _slotted:
@@ -1507,6 +1556,10 @@ func _brew() -> void:
 	_brewing = false
 	_apply_events(sim.take_events())
 	_refresh_hand()
+	if then_end:
+		while _fx_hold:
+			await get_tree().process_frame
+		end_turn() # Does nothing when the fight is over.
 
 
 ## A new hand has come: its curses strike.
@@ -1569,7 +1622,8 @@ func _start_fight() -> void:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
 	sim = BattleSim.new(RunState.rules, PlayerHp.to_points(RunState.hp), PlayerHp.to_points(RunState.max_hp), heroes, RunState.current_encounter(),
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout,
-		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0)
+		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
+		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
 	sim.power = RunState.power
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
@@ -1661,6 +1715,9 @@ func _process(delta: float) -> void:
 		_sync_prep_ui()
 	_sync_left()
 	_number_left = maxf(_number_left - delta, 0.0)
+	_boss_fx.visible = _info == null # The enemy panel stops the show.
+	if _info == null and not preparing():
+		_boss_fx.advance(delta * speed)
 	if _outro.is_valid():
 		_advance_outro(delta)
 	if phase != Phase.FIGHT:
@@ -1676,7 +1733,7 @@ func _process(delta: float) -> void:
 		_stats_left = 0.25
 		_stats.show_rows(sim.team_stats())
 		# Statuses also wear off without an event.
-		if not _fx_hold:
+		if not _fx_hold and not _boss_fx.holding():
 			for unit in sim.units:
 				_show_statuses(unit.id)
 		_show_cast_marks()
@@ -1785,6 +1842,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 						token.flash()
 				if with_shots:
 					shot = _fire_shot(event)
+					if shot.is_empty(): # A blow from close by.
+						_boss_basic(event["unit"], event["target"])
 			"damage":
 				_on_damage(event)
 				_show_blocked(event["target"], event.get("blocked", 0))
@@ -1814,6 +1873,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"boss_rule":
 				if _tokens.has(event["unit"]):
 					_tokens[event["unit"]].pop_note(BossRulePanel.note_of(event), UiKit.GOLD)
+					if with_shots:
+						_boss_fx.rule(event)
 			"totem":
 				if _tokens.has(event["unit"]):
 					_tokens[event["unit"]].pop_note(_name_of(event["unit"]), UiKit.GOLD)
@@ -1864,6 +1925,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"skill":
 				_on_skill(event)
 			"ability":
+				var cinematic := with_shots and BossFx.is_boss(_unit_by_id(event["unit"])) and _tokens.has(event["unit"])
 				if event["unit"] == "player":
 					_you_figure.cast(speed)
 					_you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
@@ -1873,8 +1935,13 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_hurry_glide(token)
 					var by := _unit_by_id(event["unit"])
 					token.set_mana(0, by.max_mana if by != null else 1)
-					token.pop_number(event["name"], Color("5ab4ff"))
+					if not cinematic: # A boss has its name across the field.
+						token.pop_number(event["name"], Color("5ab4ff"))
 				_write("[color=#5ab4ff]%s uses [b]%s[/b]![/color]" % [_name_of(event["unit"]), event["name"]])
+				if cinematic:
+					_boss_cast(event, events.slice(index + 1))
+					_after_events()
+					return # The rest is applied at the impact.
 			"elite_curse":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -1969,18 +2036,38 @@ func _wait_for_shot(event: Dictionary, shot: Dictionary) -> bool:
 
 
 ## A projectile arrives: its hits show with the HP of this moment, which others may have changed.
-func _land_shot(shot: Dictionary) -> void:
+## `current` is off for a shot cut short by a boss skill: the HP already counts that skill.
+func _land_shot(shot: Dictionary, current: bool = true) -> void:
+	if not _shots.has(shot):
+		return # Already shown.
 	_shots.erase(shot)
+	_boss_basic(shot["unit"], shot["target"])
 	var landed: Array[Dictionary] = []
 	for event: Dictionary in shot["events"]:
 		var unit := sim.find_unit(event["target"])
 		if event["type"] == "died" and unit != null and unit.is_alive():
 			continue # Stood up again in the meantime.
-		if event.has("hp") and unit != null:
+		if current and event.has("hp") and unit != null:
 			event = event.duplicate()
 			event["hp"] = unit.hp
 		landed.append(event)
 	_apply_events(landed, false)
+
+
+## The skill of a final boss: the events after it wait for the impact. What still flies lands first.
+func _boss_cast(event: Dictionary, rest: Array[Dictionary]) -> void:
+	for shot in _shots.duplicate():
+		_land_shot(shot, false)
+	Sfx.play("flames", 0.6) # A low roar while it builds up.
+	_boss_fx.cast(_unit_by_id(event["unit"]), event["name"], func() -> void:
+		Sfx.play("recipe_boom", 0.8)
+		_apply_events(rest))
+
+
+func _boss_basic(unit_id: String, target: String) -> void:
+	var unit := sim.find_unit(unit_id) if sim != null else null
+	if BossFx.is_boss(unit) and phase == Phase.FIGHT:
+		_boss_fx.basic(unit, target)
 
 
 func _is_player_unit(unit_id: String) -> bool:
@@ -2498,7 +2585,7 @@ func _advance_outro(delta: float) -> void:
 	_fusion.advance(delta * speed)
 	_bond_fx.advance(delta * speed)
 	var playing := _fx_hold or _number_left > 0.0 or _fx.get_child_count() > 0 or is_instance_valid(_recipe_fx) \
-		or _fusion.playing() or _bond_fx.playing()
+		or _fusion.playing() or _bond_fx.playing() or _boss_fx.playing()
 	_outro_quiet = 0.0 if playing else _outro_quiet + delta
 	if (_outro_quiet >= OUTRO_HOLD and _outro_time >= OUTRO_MIN) or _outro_time >= OUTRO_MAX:
 		skip_outro()
@@ -2513,6 +2600,7 @@ func skip_outro() -> void:
 	_outro_block.queue_free()
 	_fusion.clear()
 	_bond_fx.clear()
+	_boss_fx.clear()
 	show_panel.call()
 
 
@@ -2535,7 +2623,8 @@ func _show_waiting_enemy(token: UnitToken) -> void:
 		return
 	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
 		RunState.act, null, {}, _board.layout,
-		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0)
+		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
+		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
 	for unit in look.units:
 		if unit.team == BattleSim.Team.ENEMY and unit.cell == token.cell:
 			_team.select(null)

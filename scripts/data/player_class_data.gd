@@ -37,6 +37,8 @@ extends Resource
 ## Enemies have this many times their HP against this class, per world (the last one holds after
 ## that), so that a class that hits harder still gets long fights. Empty = x1.
 @export var enemy_hp_per_act: Array[float] = []
+## The same for the attack of enemies.
+@export var enemy_attack_per_act: Array[float] = []
 @export var starting_gold: int = 50
 ## The deck this class starts with until the player saves their own.
 @export var starting_deck: Array[CardData] = []
@@ -76,7 +78,11 @@ static func you_portrait() -> Texture2D:
 
 
 func enemy_hp_factor(act: int) -> float:
-	return 1.0 if enemy_hp_per_act.is_empty() else enemy_hp_per_act[clampi(act - 1, 0, enemy_hp_per_act.size() - 1)]
+	return GameRules.per_act(enemy_hp_per_act, act)
+
+
+func enemy_attack_factor(act: int) -> float:
+	return GameRules.per_act(enemy_attack_per_act, act)
 
 
 func passive_text() -> String:

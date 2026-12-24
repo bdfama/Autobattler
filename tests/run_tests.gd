@@ -163,6 +163,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
+	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
@@ -270,6 +271,9 @@ func _test_classes() -> void:
 	check(warrior.enemy_hp_factor(1) == 1.0 and mage.enemy_hp_factor(9) == mage.enemy_hp_per_act[-1], "enemy HP per class, the last world holds")
 	var mage_sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 10, [], 1, 1, null, {}, null, 2.0)
 	check(absi(mage_sim.units[0].max_hp - 2 * _sim([], "slimes", 1, [], 10).units[0].max_hp) <= 1, "the class factor raises enemy HP")
+	var fierce := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 10, [], 1, 1, null, {}, null, 1.0, 2.0)
+	check(absi(fierce.units[0].attack - 2 * _sim([], "slimes", 1, [], 10).units[0].attack) <= 1, "the class factor raises enemy attack")
+	check(warrior.enemy_attack_factor(1) == 1.0 and mage.enemy_attack_factor(9) == mage.enemy_attack_per_act[-1], "enemy attack per class")
 
 
 func _test_perks() -> void:
@@ -1748,6 +1752,9 @@ func _test_unit_looks() -> void:
 	var bare: Texture2D = load("res://art/fx/slime_idle_sheet.png")
 	check(UnitSprite.look_art(bare, 4, false) == bare, "no folders, no other look")
 	check(UnitSprite.portrait_of(art) == load(dir + "portrait.png"), "portrait next to the art")
+	check(UnitSprite.portrait_of(art, true) == load(dir + "portrait.png"), "a hybrid without its own portrait keeps the normal one")
+	var bloom := "res://art/units/bloom_engine/"
+	check(UnitSprite.portrait_of(load(bloom + "south.png"), true) == load(bloom + "hybrid/portrait.png"), "merged Bloom Engine has her mech portrait")
 	check(UnitSprite.portrait_of(bare) == null and UnitSprite.portrait_of(null) == null, "no portrait")
 
 
@@ -2375,11 +2382,33 @@ func _test_mult_damage() -> void:
 	check(BattleSim.early_hp_factor(rules, 1, 0) == 0.2 and BattleSim.early_hp_factor(rules, 1, 1) == 0.5
 			and BattleSim.early_hp_factor(rules, 1, 2) == 1.0 and BattleSim.early_hp_factor(rules, 2, 0) == 1.0,
 			"enemies have less HP only on the first floors of world 1")
+	rules.enemy_attack_per_act = [2.0, 1.0] as Array[float]
+	rules.enemy_attack_per_floor = 0.5
+	check(BattleSim.attack_growth(rules, 1, 0) == 2.0 and BattleSim.attack_growth(rules, 1, 2) == 4.5
+			and BattleSim.attack_growth(rules, 7, 0) == 1.0, "enemy attack grows per floor and starts again in a world")
+	# Davy, 2026-12-24: no wall at the start of world 2.
+	var last := _sim([], "slimes", 1, [], 9).units[0].max_hp
+	var next_world := _world_two([], "slimes").units[0].max_hp
+	check(next_world > last and next_world < last * 2, "enemy HP grows gently into world 2: %d -> %d" % [last, next_world])
+	# Davy, 2026-12-24: a level 4 hero does not die at the start of world 2, even when no card is played.
+	for id: String in ["swamp", "goblins", "graveyard"]:
+		var fight := _world_two([_hero("bloom_engine", Vector2i(3, 5), 4)], id)
+		fight.start()
+		while not fight.finished and fight.turn <= 3:
+			if fight.planning:
+				fight.end_turn()
+			fight.step()
+		check(fight.units[0].is_alive(), "a level 4 hero stands after 3 turns of %s in world 2" % id)
 	# Davy, 2026-12-24: the first card takes 10 to 20% of an enemy.
 	var first := _sim([], "goblins")
 	var strike: DamageEffect = card("fire_strike").effects[0]
 	var bite := 100.0 * strike.get_amount(0) / first.units[0].max_hp
 	check(bite >= 10.0 and bite <= 20.0, "the first Flame Strike takes %.1f%% of a goblin" % bite)
+
+
+## The first fight of world 2.
+func _world_two(heroes: Array, encounter_id: String) -> BattleSim:
+	return BattleSim.new(lib.rules, 700, 700, heroes, lib.encounters[StringName(encounter_id)], 1, [], 1, 2)
 
 
 func _test_mult_gain() -> void:
@@ -5318,8 +5347,9 @@ func _test_mult_view() -> void:
 	var view: Control = script.new()
 	root.add_child(view)
 	view.refresh(sim.mult)
-	var fits := func(element: String) -> bool: return view.find_child("Element_" + element, true, false).get_meta(&"fits")
-	check(view.visible and view.get("_number").text == "x1.0" and fits.call("Water") and fits.call("Earth"),
+	var fits := func(element: int) -> bool: return script.fitting(sim.mult).has(element)
+	check(view.visible and view.get("_number").text == "x1.0" and fits.call(CardData.Element.WATER) and fits.call(CardData.Element.EARTH)
+			and view.find_child("Element_Water", true, false) == null,
 			"shown at x1, anything fits at the start")
 	sim.start()
 	sim.take_events()
@@ -5328,9 +5358,9 @@ func _test_mult_view() -> void:
 	for event in _events_of(sim.take_events(), "mult"):
 		view.on_event(event, sim.mult)
 	await process_frame
-	check(view.value == sim.mult.value() and fits.call("Fire") and not fits.call("Earth")
-			and view.find_child("Gain_Water", true, false).text.begins_with("+")
-			and view.find_child("Gain_Earth", true, false).text.begins_with("-"), "the elements show what fits and what is lost")
+	check(view.value == sim.mult.value() and fits.call(CardData.Element.FIRE) and not fits.call(CardData.Element.EARTH)
+			and view.tooltip_text.contains("Next Water: +") and view.tooltip_text.contains("Next Earth: -"),
+			"the tooltip shows what each element does")
 	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 1 and view.tooltip_text.contains("Combo +0.2")
 			and view.tooltip_text.contains("Scroll Charm +0.05"), "a card's gain floats here, a charm's at its seat; the tooltip breaks it down")
 	sim.mult.count_card(CardData.Element.EARTH, 1)

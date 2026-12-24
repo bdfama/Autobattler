@@ -181,19 +181,22 @@ var _reaction_damage: float = 0.0
 ## Kind of the encounter being fought; picks the enemy HP factor.
 var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 var _class_hp: float = 1.0
+var _class_attack: float = 1.0
 ## Floors of this world before this fight.
 var _floors_done: int = 0
 
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
 ## relic_stacks: relic id -> stacks of relics that grow during the run.
-## p_class_hp: extra enemy HP factor of the chosen Player (PlayerClassData.enemy_hp_factor()).
+## p_class_hp: extra enemy HP factor of the chosen Player (PlayerClassData.enemy_hp_factor()); p_class_attack: the same for attack.
 ## Heroes and enemies placed on a missing cell of `p_layout` move to the nearest free one.
 func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array, encounter: EncounterData,
 		floor_number: int, p_relics: Array[RelicData], seed_value: int, act: int = 1,
-		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null, p_class_hp: float = 1.0) -> void:
+		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null, p_class_hp: float = 1.0,
+		p_class_attack: float = 1.0) -> void:
 	rules = p_rules
 	_class_hp = p_class_hp
+	_class_attack = p_class_attack
 	mult = TeamMult.new(rules, _emit)
 	mult.scale_gains(rules.mult_gain_factor(act))
 	recipes = RecipeRules.new(self)
@@ -492,9 +495,10 @@ func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 	charm_rules.setup(charms, facts, mult, rules)
 
 
-## The recipes of this Player and their levels (id -> level, default 1); call before start().
-func use_recipes(list: Array[RecipeData], levels: Dictionary) -> void:
-	recipes.setup(list, levels)
+## The recipes of this Player, their levels (id -> level, default 1) and the element upgrades
+## (element -> times taken); call before start().
+func use_recipes(list: Array[RecipeData], levels: Dictionary, element_boosts: Dictionary = {}) -> void:
+	recipes.setup(list, levels, element_boosts)
 
 
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
@@ -558,6 +562,11 @@ static func mult_hp_factor(p_rules: GameRules, act: int) -> float:
 ## Share of enemy HP on a floor of world 1 (GameRules.early_hp).
 static func early_hp_factor(p_rules: GameRules, act: int, floors_done: int) -> float:
 	return p_rules.early_hp[floors_done] if act == 1 and floors_done < p_rules.early_hp.size() else 1.0
+
+
+## Enemy attack per world and floor (GameRules.enemy_attack_per_act and enemy_attack_per_floor).
+static func attack_growth(p_rules: GameRules, act: int, floors_done: int) -> float:
+	return GameRules.per_act(p_rules.enemy_attack_per_act, act) * pow(1.0 + p_rules.enemy_attack_per_floor, floors_done)
 
 
 ## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)
@@ -637,10 +646,8 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	var attack_mult := stat_mult
 	if team == Team.ENEMY:
 		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number) * pow(1.0 + rules.enemy_hp_per_floor, _floors_done)
-		# The extra HP of a Player class comes in together with the full HP.
-		var early := early_hp_factor(rules, _act_number, _floors_done)
-		hp_mult *= early * lerpf(1.0, _class_hp, early)
-		attack_mult *= _enemy_attack_factor()
+		hp_mult *= early_hp_factor(rules, _act_number, _floors_done) * _class_hp
+		attack_mult *= _enemy_attack_factor() * attack_growth(rules, _act_number, _floors_done) * _class_attack
 	if data.hero_class != null and team == Team.PLAYER:
 		hp_mult = data.hp_at(level, 1.0) / data.max_hp
 		attack_mult = data.attack_at(level, 1.0) / data.attack
@@ -1068,7 +1075,7 @@ func _has_fighters() -> bool:
 ## True when only waiting is left: no living heroes, no companions, You have no gear that fights
 ## and no card in `hand` can be cast, now or once enough energy has come in.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
-	if finished or recipes.is_waiting() or _you_fights or not player_skills.is_empty() or _has_fighters() \
+	if finished or recipes.is_full() or recipes.is_waiting() or _you_fights or not player_skills.is_empty() or _has_fighters() \
 			or companions.any(func(u: BattleUnit) -> bool: return u.max_mana > 0):
 		return false
 	for card in hand:
@@ -2056,6 +2063,9 @@ func _cast_held(unit: BattleUnit, saved: int, aim: Vector2 = NO_AIM) -> void:
 ## bar, which only starts filling after the cast.
 func _cast_or_walk(unit: BattleUnit, aim: Vector2, saved: int) -> void:
 	if _cast_range(unit) < INF and not skill_aim(unit).is_empty():
+		# Counting the card can kill or move the one it was aimed at: then aim again.
+		if aim != NO_AIM and skill_aim_targets(unit, aim).is_empty():
+			aim = NO_AIM
 		var wanted := best_skill_aim(unit) if aim == NO_AIM else aim
 		if wanted != NO_AIM:
 			var plan := cast_plan(unit, wanted)
@@ -2081,6 +2091,11 @@ func _walk_to_cast(unit: BattleUnit) -> void:
 	if tick < entry["until"]:
 		if tick < entry["next"]:
 			return
+		# The enemies walked away from the aim: follow them instead of hitting nobody.
+		if skill_aim_targets(unit, entry["aim"]).is_empty():
+			var again := _follow_aim(unit, entry["chosen"])
+			if again != NO_AIM:
+				entry["aim"] = again
 		var plan := cast_plan(unit, entry["aim"])
 		if not plan["in_range"] and plan["possible"]:
 			var step_to := _path_step(unit, plan["cell"], true)
@@ -2091,7 +2106,7 @@ func _walk_to_cast(unit: BattleUnit) -> void:
 	_casting.erase(unit)
 	var aim: Vector2 = entry["aim"]
 	# Out of reach (time is up) or nobody there any more: the best aim from here, or nothing.
-	if not _in_reach(unit.cell, aim, _cast_range(unit)) or skill_aim_targets(unit, aim).is_empty():
+	if not _in_reach(unit.cell, aim, _aim_range(unit)) or skill_aim_targets(unit, aim).is_empty():
 		aim = NO_AIM
 	_mult_override = entry["factor"]
 	_chosen = entry["chosen"]
@@ -2101,11 +2116,23 @@ func _walk_to_cast(unit: BattleUnit) -> void:
 	_start_bar(unit, entry["saved"])
 
 
+## The new aim of a walking hero: at the enemy the player picked while it lives, else the best one.
+func _follow_aim(unit: BattleUnit, chosen: BattleUnit) -> Vector2:
+	if chosen != null and chosen.is_alive() and skill_aim_targets(unit, Vector2(chosen.cell)).has(chosen):
+		return Vector2(chosen.cell)
+	return best_skill_aim(unit)
+
+
 ## How far a hero skill reaches from the caster's cell; INF for enemies, companions and You.
 func _cast_range(unit: BattleUnit) -> float:
 	if unit.team != Team.PLAYER or unit.is_commander or unit.companion or unit.data.hero_class == null:
 		return INF
 	return unit.data.hero_class.cast_range
+
+
+## How far the next skill of `unit` can be aimed: its cast range, less for a short cone.
+func _aim_range(unit: BattleUnit) -> float:
+	return skill_aim(unit).get("range", _cast_range(unit))
 
 
 func _in_reach(from: Vector2i, point: Vector2, reach: float) -> bool:
@@ -2116,7 +2143,7 @@ func _in_reach(from: Vector2i, point: Vector2, reach: float) -> bool:
 ## "steps", "possible"}. Else the free cell the fewest steps away that reaches the aim, around
 ## other units if it can. No rng.
 func cast_plan(unit: BattleUnit, aim: Vector2) -> Dictionary:
-	var reach := _cast_range(unit)
+	var reach := _aim_range(unit)
 	if reach == INF or _in_reach(unit.cell, aim, reach):
 		return {"in_range": true, "cell": unit.cell, "steps": 0, "possible": true}
 	return _plan_walk(unit, aim, reach, _walk_maps(unit))
@@ -2331,6 +2358,8 @@ func _skill_area(unit: BattleUnit, entry: Dictionary) -> Dictionary:
 	if shape == CardData.AimShape.CONE:
 		if reach < INF:
 			radius = minf(radius, reach + 1.0)
+			# A cone shorter than the cast range only hits up close: the hero has to walk for it.
+			reach = minf(reach, radius - CAST_TOLERANCE)
 		else:
 			var nearest := INF
 			for foe in _skill_foes(unit):

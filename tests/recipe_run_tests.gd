@@ -40,6 +40,7 @@ func run() -> void:
 	run_state.board.clear()
 	run_state.recipe_offer.clear()
 	run_state.recipe_levels.clear()
+	run_state.recipe_elements.clear()
 
 
 func _recipe(id: String, order: Array[int]) -> RecipeData:
@@ -128,30 +129,57 @@ func _test_pages() -> void:
 	var book: RecipeBook = save_manager.recipe_book(&"warrior")
 	var unknown := func(r: RecipeData) -> bool: return not book.known(r.id)
 
+	var boosts: Array[RecipeData] = t.root.get_node("CardDB").recipe_boosts()
+	t.check(boosts.size() == 6 and _different(boosts) and boosts.all(func(r: RecipeData) -> bool: return r.is_boost()), "six element pages")
+	var boost := func(r: RecipeData) -> bool: return r.is_boost()
+	var max_level: int = t.lib.rules.recipe_max_level
+
 	var pages: Array[RecipeData] = run_state.random_recipes(3)
-	t.check(pages.size() == 3 and pages.all(unknown) and _different(pages), "three new ones when nothing is known")
+	t.check(pages.size() == 3 and pages.filter(unknown).size() == 3 and pages.filter(boost).size() == 1
+			and _different(pages), "two new ones and an element page when nothing is known")
+	pages = run_state.recipe_upgrades(3)
+	t.check(pages.size() == 3 and pages.all(boost) and _different(pages), "only element pages without a known recipe")
 	book.learn(all[0].id)
 	pages = run_state.random_recipes(3)
-	t.check(pages.size() == 3 and pages.filter(unknown).size() == 2 and pages.has(all[0]), "two new ones and an upgrade")
-	for i in 5:
-		book.learn(all[i].id)
+	t.check(pages.size() == 3 and pages[2] == all[0] and not pages.any(boost), "two new ones and an upgrade")
 	for i in 20:
-		pages = run_state.random_recipes(3)
-		t.check(pages.size() == 3 and pages.filter(unknown).size() == 2 and _different(pages), "never more than two new ones")
+		pages = run_state.recipe_upgrades(3)
+		t.check(pages.size() == 3 and pages[0] == all[0] and pages.slice(1).all(boost) and _different(pages)
+				and pages.slice(1).all(func(r: RecipeData) -> bool: return all[0].order.has(int(r.boost)) or _elements(all[0]) < 2),
+				"the upgrade first, then elements of known recipes")
 	for recipe in all:
 		book.learn(recipe.id)
 	pages = run_state.random_recipes(3)
-	t.check(pages.size() == 3 and _different(pages), "only upgrades when all are known")
+	t.check(pages.size() == 3 and not pages.any(boost) and _different(pages), "only upgrades when all are known")
+	pages = run_state.recipe_upgrades(3)
+	t.check(pages.size() == 3 and pages.filter(boost).size() == 2 and not pages[0].is_boost(), "one recipe upgrade at most")
+	for recipe in all:
+		run_state.recipe_levels[recipe.id] = max_level
+	for pack: Array[RecipeData] in [run_state.random_recipes(3), run_state.recipe_upgrades(3)]:
+		t.check(pack.size() == 3 and pack.all(boost) and _different(pack), "maxed recipes are not offered")
 
 	_forget()
+	run_state.recipe_levels.clear()
 	book = save_manager.recipe_book(&"warrior")
 	run_state.apply_recipe_page(all[0])
 	t.check(book.order_known(all[0].id) == 4 and run_state.recipe_levels.is_empty(), "a new page is learned")
-	run_state.apply_recipe_page(all[0])
-	run_state.apply_recipe_page(all[0])
-	t.check(run_state.recipe_levels == {all[0].id: 3}, "a known one gets a level")
+	for i in max_level + 1:
+		run_state.apply_recipe_page(all[0])
+	t.check(run_state.recipe_levels == {all[0].id: max_level}, "a known one gets levels up to the maximum")
+	run_state.apply_recipe_page(boosts[0])
+	run_state.apply_recipe_page(boosts[0])
+	t.check(run_state.recipe_elements == {int(boosts[0].boost): 2} and not book.known(boosts[0].id), "element pages count")
 	run_state.start_run(t.lib.classes[&"warrior"], 5)
-	t.check(run_state.recipe_levels.is_empty() and book.known(all[0].id), "levels are of one run, the book stays")
+	t.check(run_state.recipe_levels.is_empty() and run_state.recipe_elements.is_empty()
+			and book.known(all[0].id), "upgrades are of one run, the book stays")
+
+
+## How many different elements a recipe has.
+func _elements(recipe: RecipeData) -> int:
+	var found := {}
+	for element in recipe.order:
+		found[element] = true
+	return found.size()
 
 
 func _different(pages: Array[RecipeData]) -> bool:
@@ -172,8 +200,9 @@ func _test_offers_and_shop() -> void:
 		t.check(run_state.recipe_offer.size() == (0 if type == MapNode.Type.FIGHT else 3)
 				and run_state.charm_offer.is_empty(), "pages after node type %d" % type)
 	var chosen: RecipeData = run_state.recipe_offer[1]
+	t.check(run_state.recipe_offer.all(func(r: RecipeData) -> bool: return r.is_boost()), "no new recipes after a fight")
 	t.check(not run_state.take_recipe_offer(3) and run_state.take_recipe_offer(1) and run_state.recipe_offer.is_empty(), "take one page")
-	t.check(save_manager.recipe_book(&"warrior").known(chosen.id), "and it is learned")
+	t.check(run_state.recipe_elements == {int(chosen.boost): 1}, "and it counts")
 	run_state.recipe_offer = run_state.random_recipes(3)
 	run_state.skip_recipe_offer()
 	t.check(run_state.recipe_offer.is_empty(), "skip the offer")
@@ -224,20 +253,25 @@ func _test_run_save() -> void:
 	run_state.start_run(t.lib.classes[&"warrior"], 5)
 	var all: Array[RecipeData] = run_state.recipes()
 	run_state.recipe_levels = {all[0].id: 2}
-	run_state.recipe_offer.assign([all[1], all[2]])
+	var page: RecipeData = t.root.get_node("CardDB").recipe_boosts()[0]
+	run_state.recipe_elements = {int(page.boost): 2}
+	run_state.recipe_offer.assign([all[1], page])
 	t.lib.rules.charms_enabled = true
 	run_state.add_charm(t.lib.charms[&"coin"])
 	t.lib.rules.charms_enabled = false
 	saver.checkpoint("map")
 	run_state.recipe_levels = {}
+	run_state.recipe_elements = {}
 	run_state.recipe_offer.clear()
 	t.check(saver.resume() == "map" and run_state.recipe_levels == {all[0].id: 2}
-			and run_state.recipe_offer == [all[1], all[2]], "levels and offer are saved")
+			and run_state.recipe_elements == {int(page.boost): 2}
+			and run_state.recipe_offer == [all[1], page], "levels, elements and offer are saved")
 	t.check(run_state.charms.is_empty() and run_state.shelved_charms.size() == 1, "a resumed run plays without its charms")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	for key: String in ["recipe_levels", "recipe_offer", "shelved_charms"]:
+	for key: String in ["recipe_levels", "recipe_elements", "recipe_offer", "shelved_charms"]:
 		data["state"].erase(key)
 	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(data))
-	t.check(saver.resume() == "map" and run_state.recipe_levels.is_empty() and run_state.recipe_offer.is_empty(), "old runs load")
+	t.check(saver.resume() == "map" and run_state.recipe_levels.is_empty()
+			and run_state.recipe_elements.is_empty() and run_state.recipe_offer.is_empty(), "old runs load")
 	saver.clear()
 	saver.file_path = real_path

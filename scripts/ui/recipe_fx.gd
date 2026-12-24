@@ -37,7 +37,7 @@ var _hit_done := false
 var _over := false
 
 
-func play(recipe: RecipeData, elements: Array, target_points: Array[Vector2]) -> void:
+func play(recipe: RecipeData, elements: Array, target_points: Array[Vector2], named: bool = true) -> void:
 	_recipe = recipe
 	_elements = elements.duplicate() if not elements.is_empty() else recipe.order.duplicate()
 	for i in 4:
@@ -79,6 +79,7 @@ func play(recipe: RecipeData, elements: Array, target_points: Array[Vector2]) ->
 	_title.position = Vector2(0, 90)
 	_title.size = Vector2(1280, 70)
 	_title.z_index = 1
+	_title.visible = named
 	add_child(_title)
 
 

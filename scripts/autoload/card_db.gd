@@ -144,6 +144,14 @@ func recipes_of(class_id: StringName) -> Array[RecipeData]:
 	return list
 
 
+## The upgrade pages of all Players, one per element (RecipeData.is_boost), sorted by id.
+func recipe_boosts() -> Array[RecipeData]:
+	var list: Array[RecipeData] = []
+	list.assign(library.recipes.values().filter(func(r: RecipeData) -> bool: return r.is_boost()))
+	list.sort_custom(func(a: RecipeData, b: RecipeData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
 func all_charms() -> Array[CharmData]:
 	var list: Array[CharmData] = []
 	list.assign(library.charms.values())

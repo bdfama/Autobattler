@@ -82,6 +82,10 @@ const CHARGE_PER_MANA := 2
 @export var enemy_attack_factor: float = 0.55
 @export var elite_attack_factor: float = 0.6
 @export var boss_attack_factor: float = 0.55
+## Enemy attack factor per world (the last one holds in Eternal), on top of the scaling per floor and act.
+@export var enemy_attack_per_act: Array[float] = []
+## Enemy attack also grows by this part per floor of a world, so a world starts gently and ends dangerous.
+@export var enemy_attack_per_floor: float = 0.0
 ## A fight goes in turns: the player plays while the clock stands still, then it runs this long.
 @export var turn_seconds: float = TURN_SECONDS
 ## An enemy ability (UnitData.ability_mana) from this much on is heavy: 2 turns instead of 1.
@@ -171,7 +175,14 @@ const CHARGE_PER_MANA := 2
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
 @export var recipe_miss_share: float = 0.5
 ## Extra damage of a recipe per level it was upgraded this run.
-@export var recipe_level_bonus: float = 0.25
+@export var recipe_level_bonus: float = 1.0
+## Upgrades of one recipe stop here.
+@export var recipe_max_level: int = 2
+## Extra damage of a recipe per upgrade page of an element that is in it.
+@export var recipe_element_bonus: float = 0.5
+## Four elements that are no recipe but start with 2 / 3 cards of one in the right order do this
+## share of its damage, each right card still gives +1 Mult.
+@export var recipe_partial_shares: Array[float] = [0.5, 0.75]
 ## The wheel per Mult: from `recipe_wheel_mults[i]` on, the eight parts of `recipe_wheels[i]`.
 @export var recipe_wheel_mults: Array[float] = [1.0, 2.0, 3.5]
 @export var recipe_wheels: Array[PackedFloat32Array] = [
@@ -288,6 +299,11 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 @export var totem_offer_share: float = 0.4
 ## Totem HP and damage grow by this factor per world after the first.
 @export var totem_hp_per_act: float = 1.6
+
+
+## Entry of a list per world (act counts from 1); the last one holds after that, an empty list is x1.
+static func per_act(list: Array[float], act: int) -> float:
+	return 1.0 if list.is_empty() else list[clampi(act - 1, 0, list.size() - 1)]
 
 
 ## Attack speed is counted in attacks per turn, in steps of a quarter: "+1 attack every 2 turns".
