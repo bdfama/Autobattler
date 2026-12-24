@@ -1414,6 +1414,9 @@ func _add_slot() -> void:
 	if not RunState.rules.recipes_enabled:
 		return
 	sim.use_recipes(RunState.recipes(), RunState.recipe_levels, RunState.recipe_elements)
+	for recipe in RunState.recipes(): # What a boss can tear out of your book.
+		if RecipeKit.book().known(recipe.id):
+			sim.recipes.known.append(recipe.id)
 	if RunState.player_class != null:
 		sim.use_gold(RunState.player_class.recipe_gold, RunState.player_class.recipe_gold_per_right)
 	_slot = RecipeSlot.new().setup(sim.recipes, RecipeKit.book())
@@ -1863,6 +1866,9 @@ func _process(delta: float) -> void:
 	_sync_range()
 	if _boss_rule != null and sim.boss_rules != null:
 		_boss_rule.show_status(sim.boss_rules.status(sim))
+		_boss_rule.show_next(sim)
+	if not _boss_fx.holding(): # A seal shows at the impact and goes when the sim lifts it.
+		_mult_view.show_sealed(sim.mult.sealed_element)
 	_shown_left -= delta
 	if _shown_unit != null and _shown_left <= 0.0:
 		_select_unit(_shown_unit)
@@ -1921,7 +1927,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 		var event := events[index]
 		if with_shots and _wait_for_shot(event, shot):
 			continue
-		if event["type"] in ["attack", "spell", "skill", "ability"]:
+		if event["type"] in ["attack", "spell", "skill", "ability", "boss_skill"]:
 			shot = {}
 		if event["type"] == "spell":
 			_you_figure.cast(speed)
@@ -2092,10 +2098,29 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					if not cinematic: # A boss has its name across the field.
 						token.pop_number(event["name"], Color("5ab4ff"))
 				_write("[color=#5ab4ff]%s uses [b]%s[/b]![/color]" % [_name_of(event["unit"]), event["name"]])
+				if BossFx.is_boss(_unit_by_id(event["unit"])):
+					SaveManager.mark_boss_skill_seen(StringName("%s_signature" % _unit_by_id(event["unit"]).data.id))
 				if cinematic:
 					_boss_cast(event, events.slice(index + 1))
 					_after_events()
 					return # The rest is applied at the impact.
+			"boss_skill":
+				SaveManager.mark_boss_skill_seen(event["id"])
+				_write(BossFx.log_line(event, _name_of(event["unit"])))
+				var token: UnitToken = _tokens.get(event["unit"])
+				if token != null:
+					token.play_cast(Vector2i(-1, -1), speed)
+					_hurry_glide(token)
+					if with_shots and BossFx.is_boss(_unit_by_id(event["unit"])):
+						_boss_cast(event, events.slice(index + 1))
+						_after_events()
+						return # The rest is applied at the impact.
+			"recipes_back":
+				var names := ", ".join(PackedStringArray(event["names"]))
+				for unit in sim.units:
+					if BossFx.is_boss(unit):
+						_float_note(unit.id, "Spits out %s" % names, UiKit.GOLD)
+				_write("[color=#d9a531]He spits out %s.[/color]" % names)
 			"elite_curse":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -2228,14 +2253,24 @@ func _land_shot(shot: Dictionary, current: bool = true) -> void:
 	_apply_events(landed, false)
 
 
-## The skill of a final boss: the events after it wait for the impact. What still flies lands first.
+## A skill of a final boss (signature or extra): the events after it wait for the impact. What still flies lands first.
 func _boss_cast(event: Dictionary, rest: Array[Dictionary]) -> void:
 	for shot in _shots.duplicate():
 		_land_shot(shot, false)
-	Sfx.play("flames", 0.6) # A low roar while it builds up.
-	_boss_fx.cast(_unit_by_id(event["unit"]), event["name"], func() -> void:
-		Sfx.play("recipe_boom", 0.8)
-		_apply_events(rest))
+	if event["type"] == "ability":
+		Sfx.play("flames", 0.6) # A low roar while it builds up.
+		_boss_fx.cast(_unit_by_id(event["unit"]), event["name"], func() -> void:
+			Sfx.play("recipe_boom", 0.8)
+			_apply_events(rest))
+		return
+	Sfx.play("flames", 0.7, -6.0)
+	_boss_fx.page_from = _slot.get_global_rect().get_center() if _slot != null else Vector2(640, 640)
+	_boss_fx.closed_hands = sim.boss_rules.closed_hands() if sim.boss_rules != null else 0
+	_boss_fx.skill(_unit_by_id(event["unit"]), event, func() -> void:
+		Sfx.play("recipe_boom", 0.9, -5.0)
+		_apply_events(rest)
+		if BossFx.note_of(event) != "":
+			_float_note(event["unit"], BossFx.note_of(event), UiKit.GOLD))
 
 
 func _boss_basic(unit_id: String, target: String) -> void:

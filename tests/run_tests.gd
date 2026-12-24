@@ -168,6 +168,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
@@ -2004,6 +2005,7 @@ func _fresh_run() -> Node:
 	run.hp = 50
 	run.max_hp = 50
 	run.act = 1
+	run.world_picks = 1 # Two hero slots.
 	run.current_node = -1
 	run.seed_value = 7
 	run.deck.clear()
@@ -3310,11 +3312,13 @@ func _test_run_charms() -> void:
 	run.gold = 100
 	var mult: Dictionary = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, false], "start Mult of an empty board")
+	run.act = 2 # Three hero slots.
 	for x in 3:
 		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
 		if x > 0:
 			run.deck.append(hero)
 		run.place_hero(hero, Vector2i(x + 2, BattleSim.PLAYER_FIRST_ROW))
+	run.act = 1
 	mult = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, true], "start Mult follows the board")
 
@@ -4003,6 +4007,7 @@ func _battle_screen(gear: int, on_board: Dictionary = {}) -> Control:
 		if run.map[id].type == MapNode.Type.FIGHT:
 			run.current_node = id
 			break
+	run.world_picks = 1 # Two hero slots.
 	run.board.clear()
 	for owned: CardInstance in run.deck.duplicate():
 		if owned.data.is_gear() or owned.data.kind == CardData.Kind.HERO:
@@ -5104,7 +5109,8 @@ func _test_music() -> void:
 	for world: String in ["1", "2", "3", "eternal"]:
 		for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 			fights[music.track_for("battle", world, type)] = true
-	check(fights.size() == 12, "every world and fight kind sounds different")
+	check(fights.size() == 10, "every world and fight kind sounds different, later bosses share the old intro")
+	check(music.track_for("battle", "2", MapNode.Type.BOSS) == "final_boss", "the boss of world 2 plays the old intro")
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true

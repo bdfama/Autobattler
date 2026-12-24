@@ -28,10 +28,18 @@ func run() -> void:
 	await _test_small_effects()
 	await _test_shot_in_flight()
 	await _test_screen_closes()
+	var seen: Array[StringName] = save.seen_boss_skills.duplicate()
+	for id in BOSSES:
+		await _test_extra_skills(id, true)
+		await _test_extra_skills(id, false)
+	await _test_extra_skipped()
+	await _test_seen_texts()
+	await _test_seal_and_recipes()
+	save.seen_boss_skills.assign(seen)
 	save.battle_speed = speed
 
 
-func _open(boss_id: String, with_heroes: bool = true) -> void:
+func _open(boss_id: String, with_heroes: bool = true, act: int = 1) -> void:
 	var run: Node = t._fresh_run()
 	run.start_run(t.lib.classes[&"warrior"], 5)
 	for id: int in run.map.size():
@@ -40,6 +48,7 @@ func _open(boss_id: String, with_heroes: bool = true) -> void:
 			break
 	run.map[run.current_node].encounter = t.lib.encounters[StringName(boss_id)]
 	run.board.clear()
+	run.act = act
 	if with_heroes:
 		for i in HEROES.size():
 			var card := CardInstance.new(t.card(HEROES[i]))
@@ -196,3 +205,123 @@ func _test_screen_closes() -> void:
 	t.check(not fx.holding() and not fx.playing(), "leaving the screen lets go of the hold")
 	_screen.add_child(fx)
 	_close()
+
+
+func _skill_event(skill: BossSkillData, result: StringName = &"") -> Dictionary:
+	return {"type": "boss_skill", "unit": _boss.id, "id": skill.id, "name": skill.display_name, "targets": [] as Array[String],
+		"result": result, "recipe": &"", "recipe_name": "Bloom Tide", "element": CardData.Element.WATER}
+
+
+func _test_extra_skills(boss_id: String, with_heroes: bool) -> void:
+	await _open(boss_id, with_heroes, 3)
+	var fx = _screen._boss_fx
+	var save: Node = t.root.get_node("SaveManager")
+	var skills := BossSkills.of(StringName(boss_id), 3)
+	t.check(skills.size() == 3, "%s has three extra skills in the last form" % boss_id)
+	var z: int = _screen._mult_view.z_index
+	for skill: BossSkillData in skills:
+		for result: StringName in [&"", &"stumble" if skill.id == &"shatter_chain" else &"none"]:
+			save.seen_boss_skills.erase(skill.id)
+			_screen._log.clear()
+			_screen._apply_events([_marker("A"), _skill_event(skill, result), _marker("B"),
+				{"type": "boss_skill_end", "unit": _boss.id}, _marker("C")] as Array[Dictionary])
+			t.check(fx.holding() and _screen._busy() and _seen() == ["A"], "%s holds what follows: %s" % [skill.id, _seen()])
+			t.check(save.has_seen_boss_skill(skill.id), "%s is marked as seen" % skill.id)
+			_frames(10)
+			t.check(_seen() == ["A"], "%s: nothing before the impact" % skill.id)
+			_frames(50)
+			t.check(_seen() == ["A", "B", "C"], "%s: released once and in order: %s" % [skill.id, _seen()])
+			t.check(not fx.holding() and not fx.playing() and fx.get_node_or_null("SkillName") == null, "%s ends" % skill.id)
+			t.check(_screen._mult_view.z_index == z, "%s puts the Mult back" % skill.id)
+	# The sim's own events.
+	_screen.sim.take_events()
+	for skill: BossSkillData in _screen.sim.boss_skills.list():
+		_screen.sim.boss_skills._cast(_screen.sim, skill)
+		_screen._apply_events(_screen.sim.take_events())
+		_frames(60)
+		t.check(not fx.holding() and not fx.playing(), "%s: a real one ends too" % skill.id)
+	_close()
+
+
+func _test_extra_skipped() -> void:
+	await _open("first_champion", true, 3)
+	var skill := BossSkills.of(&"first_champion", 3)[0]
+	_screen._apply_events([_skill_event(skill), _marker("A")] as Array[Dictionary], false)
+	t.check(_seen() == ["A"] and not _screen._boss_fx.playing(), "a skipped fight shows no extra skill and holds nothing")
+	_close()
+
+
+func _test_seen_texts() -> void:
+	var save: Node = t.root.get_node("SaveManager")
+	save.seen_boss_skills.clear()
+	await _open("first_champion", true, 3)
+	var skills := BossSkills.of(&"first_champion", 3)
+	save.mark_boss_skill_seen(skills[0].id)
+	_screen.show_enemy(_boss.id)
+	await t.process_frame
+	await t.process_frame
+	var info: Control = _screen._info
+	var box := func(id: StringName) -> String:
+		var texts := PackedStringArray()
+		for node: Node in info.find_child("Skill_%s" % id, true, false).get_children():
+			texts.append(node.get_parsed_text() if node is RichTextLabel else node.text)
+		return "|".join(texts)
+	t.check(box.call(skills[0].id).begins_with(skills[0].display_name), "a seen skill has its name: %s" % box.call(skills[0].id))
+	t.check(box.call(skills[1].id) == "?|Not seen yet", "an unseen one is a ?: %s" % box.call(skills[1].id))
+	t.check(box.call(&"first_champion_signature").begins_with("?|Not seen yet"), "so is an unseen signature")
+	t.check(info.get_global_rect().end.y <= 720.0, "the panel fits: %s" % info.get_global_rect())
+	_screen.close_enemy()
+	# Everything seen: still on the screen.
+	for skill in skills:
+		save.mark_boss_skill_seen(skill.id)
+	save.mark_boss_skill_seen(&"first_champion_signature")
+	_screen.show_enemy(_boss.id)
+	await t.process_frame
+	await t.process_frame
+	t.check(_screen._info.get_global_rect().end.y <= 720.0, "the full panel fits: %s" % _screen._info.get_global_rect())
+	_screen.close_enemy()
+
+	# The line in the planning.
+	var panel: Control = _screen._boss_rule
+	var line: Label = panel.find_child("Next", true, false)
+	save.seen_boss_skills.clear()
+	_screen._process(0.05)
+	var next: BossSkillData = _screen.sim.boss_skills.next()
+	t.check(next != null and line.visible and line.text == "This turn: ?", "an unseen skill is announced as ?: %s" % line.text)
+	save.mark_boss_skill_seen(next.id)
+	_screen._process(0.05)
+	t.check(line.text == "This turn: %s" % next.display_name and line.tooltip_text == BossSkills.text(next), "a seen one by name")
+	await t.process_frame
+	t.check(panel.get_global_rect().end.x < _screen._rail.global_position.x, "the panel stays left of the hero tiles")
+	_screen.sim.boss_skills._done_turn = _screen.sim.turn
+	_screen._process(0.05)
+	t.check(not line.visible, "nothing when no skill comes")
+	_close()
+
+
+func _test_seal_and_recipes() -> void:
+	await _open("hollow_queen", true, 3)
+	var mult: Control = _screen._mult_view
+	_screen.sim.mult.sealed_element = CardData.Element.FIRE
+	_screen._process(0.05)
+	t.check(mult.get_node_or_null("Sealed") != null, "the sealed element shows at the Mult")
+	mult.refresh(_screen.sim.mult)
+	t.check(mult.tooltip_text.contains("Next Fire: +0 (sealed)"), "its preview adds nothing: %s" % mult.tooltip_text)
+	_screen.sim.mult.sealed_element = CardData.Element.NEUTRAL
+	_screen._process(0.05)
+	t.check(mult.get_node_or_null("Sealed") == null, "and goes again")
+	var run: Node = t.root.get_node("RunState")
+	var recipe: RecipeData = run.recipes()[0]
+	load("res://scripts/ui/recipe_kit.gd").book().learn(recipe.id)
+	_screen.sim.recipes.eaten.append(recipe.id)
+	var view: Control = load("res://scripts/ui/recipe_book_view.gd").open(_screen)
+	t.check(view.find_child("Eaten", true, false) != null, "an eaten recipe is crossed out")
+	view.free()
+	t.paused = false
+	_screen._apply_events([{"type": "recipes_back", "names": [recipe.display_name]}] as Array[Dictionary])
+	t.check(_screen._log.get_parsed_text().contains("spits out %s" % recipe.display_name), "he spits it back")
+	_close()
+	# The next tests start with an empty book.
+	var save: Node = t.root.get_node("SaveManager")
+	save._recipe_books.erase("warrior")
+	save._recipe_data.erase("warrior")

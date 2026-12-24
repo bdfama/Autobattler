@@ -22,6 +22,13 @@ const FUSION_HITS: Array[String] = ["damage_power", "blast_power", "hit_power", 
 ## "card": CardInstance or null for a hero skill}.
 var slot: Array[Dictionary] = []
 
+## The recipes you found, set by the battle screen (the bot: all of them).
+var known: Array[StringName] = []
+## Torn out by a boss: they count as no recipe until he spits them back.
+var eaten: Array[StringName] = []
+
+var _last_brewed: StringName = &""
+
 ## Weak, so that the sim and its slot don't keep each other alive.
 var _sim_ref: WeakRef
 var _list: Array[RecipeData] = []
@@ -46,6 +53,24 @@ func setup(list: Array[RecipeData], levels: Dictionary, element_boosts: Dictiona
 ## The recipes of this fight.
 func list() -> Array[RecipeData]:
 	return _list.duplicate()
+
+
+func name_of(id: StringName) -> String:
+	for recipe in _list:
+		if recipe.id == id:
+			return recipe.display_name
+	return ""
+
+
+## A boss eats the last brewed recipe, else the first known one; &"" when there is none left.
+func tear_out() -> StringName:
+	var candidates: Array[StringName] = [_last_brewed]
+	candidates.append_array(known)
+	for id in candidates:
+		if id != &"" and not eaten.has(id) and name_of(id) != "":
+			eaten.append(id)
+			return id
+	return &""
 
 
 func elements() -> Array[int]:
@@ -228,6 +253,8 @@ func brew() -> bool:
 	drop()
 	sim.command_log.append({"tick": sim.tick, "brew": true})
 	var recipe: RecipeData = plan["recipe"]
+	if recipe != null:
+		_last_brewed = recipe.id
 	# A partial recipe takes its hit, targets and element, nothing else.
 	var shape: RecipeData = recipe if recipe != null else plan["partial"]
 	var targets := _targets(sim, shape)
@@ -284,7 +311,7 @@ func _make_plan() -> Dictionary:
 		worth += entry["worth"]
 	var recipe: RecipeData = null
 	for candidate in _list:
-		if candidate.key() == RecipeData.key_of(found):
+		if candidate.key() == RecipeData.key_of(found) and not eaten.has(candidate.id):
 			recipe = candidate
 			break
 	var plan := {"recipe": recipe, "partial": null, "elements": found, "worth": worth, "right": 0, "mult": sim.mult.value(),
@@ -315,7 +342,7 @@ func _add_partial(plan: Dictionary) -> void:
 	var best_base := 0
 	for candidate in _list:
 		var right := candidate.right_count(plan["elements"])
-		if right < 2 or right < best_right:
+		if right < 2 or right < best_right or eaten.has(candidate.id):
 			continue
 		var base := maxi(roundi(plan["worth"] * sim.mult.detonate_factor() * candidate.power
 				* upgrade_factor(candidate) * _act_power() * shares[mini(right - 2, shares.size() - 1)]), plan["base"])

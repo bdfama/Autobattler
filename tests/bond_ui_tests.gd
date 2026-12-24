@@ -47,6 +47,7 @@ func _camp(ids: Array = ["aegis_01", "pyroclast"]) -> Array[CardInstance]:
 	if t.root.get_node("CardDB").library.encounters.is_empty():
 		t.root.get_node("CardDB").reload()
 	state.start_run(t.lib.classes[&"warrior"], 7)
+	state.world_picks = 1 # Two hero slots.
 	state.board.clear()
 	state.deck.clear()
 	var heroes: Array[CardInstance] = []
