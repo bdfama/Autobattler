@@ -181,7 +181,7 @@ func ability_text(level: int = 1) -> String:
 	for effect in ability_effects:
 		if effect != null:
 			parts.append(effect.describe(level - 1))
-	return "%s (%d mana): %s." % [ability_name, ability_mana, ". ".join(parts)]
+	return "%s: %s." % [ability_name, ". ".join(parts)]
 
 
 ## Resistance in percent against `against` (an element), including the own-element bonus.

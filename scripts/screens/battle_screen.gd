@@ -161,6 +161,7 @@ func _build_ui() -> void:
 
 	_mult_view = MultView.new()
 	_mult_view.position = MULT_AT
+	_mult_view.set_power(RunState.power)
 	_mult_view.z_index = 2
 	add_child(_mult_view)
 	_charm_bar = CharmBar.new().roomy().setup(true)
@@ -1467,6 +1468,7 @@ func _start_fight() -> void:
 	sim = BattleSim.new(RunState.rules, PlayerHp.to_points(RunState.hp), PlayerHp.to_points(RunState.max_hp), heroes, RunState.current_encounter(),
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0)
+	sim.power = RunState.power
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills)
@@ -2271,6 +2273,8 @@ func _end_battle(event: Dictionary) -> void:
 	var panel := VictoryPanel.new().setup(won, event["seconds"], gold, team,
 		sim.source_stats(), enemy_elements, CardDB.library, sim.mult.best, RunState.current_encounter().kind,
 		RunState.interest(), sim.mult.rows())
+	if won:
+		panel.show_power(RunState.power, RunState.power_after_win())
 	panel.name = "VictoryPanel"
 	panel.confirmed.connect(func() -> void:
 		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),

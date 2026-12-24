@@ -1,6 +1,6 @@
 {
   "the_game": {
-    "pitch": "Fusebound is a roguelite deckbuilder autobattler. You pick a class and a deck, place heroes on a board opposite enemies you can see, and the fight plays itself while you play spells and the skill cards of your heroes. The order of your cards decides how hard your side hits.",
+    "pitch": "WispHalo is a roguelite deckbuilder autobattler. You pick a class and a deck, place heroes on a board opposite enemies you can see, and the fight plays itself while you play spells and the skill cards of your heroes. The order of your cards decides how hard your side hits.",
     "goal_of_a_run": "Clear 3 worlds with one boss at the end of each. After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
     "words": {
       "You / the Player": "The Warrior or the Mage. Stands beside the battlefield, has HP, can hold skills.",
@@ -114,12 +114,12 @@
     "guideline": "Common and Rare cost 1 energy (3 and 2 uses), Epic 2 (2 uses), Legendary 3 (2 uses)."
   },
   "statuses": {
-    "Burn": "Loses 10 HP per stack every second, then 1 stack less.",
+    "Burn": "Loses 5 HP per stack every second, then 1 stack less.",
     "Poison": "The same as Burn, without counting as Fire.",
-    "Regen": "Heals 10 HP per stack every second, then 1 stack less.",
-    "Strength": "+10 damage per stack on every hit, for the whole fight.",
+    "Regen": "Heals 5 HP per stack every second, then 1 stack less.",
+    "Strength": "+5 damage per stack on every hit, for the whole fight.",
     "Weak": "Deals 25% less damage. The stacks are seconds.",
-    "Thorns": "Whoever hits it takes 10 damage per stack.",
+    "Thorns": "Whoever hits it takes 5 damage per stack.",
     "Silence": "Gains no mana. The stacks are seconds.",
     "Disarm": "Skill cards do nothing on attacks, or less attack without them. The stacks are seconds.",
     "Stun": "Can't move, attack or gain mana. The stacks are seconds, half on bosses.",

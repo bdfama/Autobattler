@@ -139,7 +139,7 @@ func _test_thornline() -> void:
 	t.check(_of(events, "fusion").size() == 1 and _of(events, "zone")[0]["kind"] == "thorns", "events of the thorns")
 	var before := _lost(foes[0])
 	events = _steps(sim, 6.0)
-	t.check(_of(events, "damage").size() >= 12 and _lost(foes[0]) > before and _lost(foes[2]) == 0, "thorns hurt each second")
+	t.check(_of(events, "damage").size() >= 10 and _lost(foes[0]) > before and _lost(foes[2]) == 0, "thorns hurt each second")
 	t.check(foes[0].get_status(BattleUnit.Status.ROOT) == 0, "rooted only once")
 	t.check(_of(events, "zone_end").size() == 1 and _of(events, "fusion_end").size() == 1, "the thorns end")
 	t.check(_of(_steps(sim, 2.0), "damage").is_empty(), "and stop hurting")
@@ -175,7 +175,7 @@ func _test_second_dawn() -> void:
 	sim.lose_hp(hero, 99999, "Burn")
 	sim.lose_hp(sim.commander, 5, "Burn")
 	t.check(hero.hp == 1 and sim.commander.hp == HIGH_HP - 5, "heroes stay at 1 HP, You not")
-	_steps(sim, 4.0)
+	_steps(sim, 5.0)
 	t.check(hero.hp > 1, "everyone is healed at the end")
 	sim.lose_hp(hero, 99999, "Burn")
 	t.check(not hero.is_alive(), "afterwards they can die again")
@@ -246,8 +246,8 @@ func _test_monsoon() -> void:
 	sim.set_mark(foe, CardData.Element.WATER)
 	sim._skill_reacted = false
 	sim.mark_enemy(sim.units[0], foe, CardData.Element.FIRE)
-	t.check(_of(sim.take_events(), "reaction").size() == 1, "at most one reaction per 3 s")
-	sim.tick += 30
+	t.check(_of(sim.take_events(), "reaction").size() == 1, "at most one reaction per turn")
+	sim.tick += 50
 	sim.set_mark(foe, CardData.Element.WATER)
 	sim._skill_reacted = false
 	sim.mark_enemy(sim.units[0], foe, CardData.Element.FIRE)
@@ -266,10 +266,10 @@ func _test_bastion() -> void:
 	sim.deal_damage(foe, hero, 5)
 	t.check(hero.hp < hero.max_hp, "the 6th hits")
 	_cast(sim)
-	_steps(sim, 8.0)
+	_steps(sim, 10.0)
 	var before := hero.hp
 	sim.deal_damage(foe, hero, 5)
-	t.check(hero.hp < before, "it ends after 8 s")
+	t.check(hero.hp < before, "it ends after 2 turns")
 
 
 func _test_siege() -> void:
@@ -287,7 +287,7 @@ func _test_siege() -> void:
 	var events := _steps(sim, 0.1)
 	t.check(unit.cell == Vector2i(3, 7) and _of(events, "attack").size() == 1, "it stands still and shoots far")
 	t.check(_lost(foes[1]) > 0 and _lost(foes[2]) == 0 and _lost(foes[0]) > _lost(foes[1]), "a mortar shot hits 3x3")
-	_steps(sim, 8.0)
+	_steps(sim, 10.0)
 	t.check(unit.cell != Vector2i(3, 7), "afterwards it walks again")
 
 
@@ -303,9 +303,9 @@ func _test_void_twin() -> void:
 	sim._attack(unit, foe)
 	var twin_hits := _of(sim.take_events(), "damage").map(func(e: Dictionary) -> int: return e["element"])
 	t.check(twin_hits.count(CardData.Element.DARK) >= 2 and twin_hits.has(CardData.Element.WATER), "and attacks, with both elements")
-	_steps(sim, 14.0)
+	_steps(sim, 15.0)
 	sim.cast_all(unit)
-	t.check(_of(sim.take_events(), "skill").size() <= 1, "gone after 14 s")
+	t.check(_of(sim.take_events(), "skill").size() <= 1, "gone after 3 turns")
 
 
 func _perk_fight(perk: String, ids: Array = ["briarwyn"], encounter: String = "imp_legion") -> BattleSim:
@@ -406,11 +406,11 @@ func _test_perks() -> void:
 	sim._attack(foe, unit)
 	t.check(unit.hp == unit.max_hp and sim.cells_apart(unit.cell, foe.cell) == 1, "dodges and steps behind")
 	sim.deal_damage(foe, unit, 5)
-	t.check(unit.hp < unit.max_hp, "not again within 9 s")
-	sim.tick += 90
+	t.check(unit.hp < unit.max_hp, "not again within 2 turns")
+	sim.tick += 100
 	before = unit.hp
 	sim.deal_damage(foe, unit, 5)
-	t.check(unit.hp == before, "again after 9 s")
+	t.check(unit.hp == before, "again after 2 turns")
 	# Guardian
 	sim = _perk_fight("guardian", ["briarwyn", "hydra_drive"])
 	unit = sim.units[0]
@@ -585,7 +585,7 @@ func _test_orchid() -> void:
 	t.check(_of(events, "fusion")[0]["targets"] == [prey.id], "the strongest is marked")
 	sim.deal_damage(sim.units[0], prey, 100)
 	var before := _lost(prey)
-	events = _steps(sim, 3.9)
+	events = _steps(sim, 4.9)
 	t.check(_lost(prey) == before, "nothing yet")
 	events = _steps(sim, 0.2)
 	t.check(_stepped(events, "bloom").size() == 1 and _lost(prey) - before >= before * 0.3, "40%% again: %d of %d" % [_lost(prey) - before, before])
@@ -593,7 +593,7 @@ func _test_orchid() -> void:
 	_cast(sim)
 	prey = sim.fusion_rules._active[0]["victim"]
 	sim.lose_hp(prey, HIGH_HP * 3, "Burn")
-	t.check(_stepped(_steps(sim, 4.1), "bloom").is_empty(), "nothing on a dead enemy")
+	t.check(_stepped(_steps(sim, 5.1), "bloom").is_empty(), "nothing on a dead enemy")
 
 
 func _test_turrets() -> void:
@@ -604,7 +604,7 @@ func _test_turrets() -> void:
 	t.check(spots.size() == 3 and sim.units.size() == units, "3 flowers, no units")
 	t.check(spots.all(func(c: Vector2i) -> bool: return BattleSim.is_player_cell(c) and sim.unit_at(c) == null), "on free own cells")
 	events = _steps(sim, 6.0)
-	t.check(_stepped(events, "shot").size() == 18, "each shoots every second: %d" % _stepped(events, "shot").size())
+	t.check(_stepped(events, "shot").size() == 15, "each shoots every second: %d" % _stepped(events, "shot").size())
 	t.check(_of(events, "fusion_end").size() == 1 and _of(events, "zone_end").size() == 1, "they wilt after 6 s")
 
 
@@ -883,7 +883,7 @@ func _test_overheat() -> void:
 	var events := _steps(sim, 0.1)
 	t.check(_stepped(events, "refuel").size() == 1 and unit.hp > low, "a kill heals it back")
 	unit.hp = 1
-	events = _steps(sim, 3.0)
+	events = _steps(sim, 4.0)
 	t.check(unit.hp == 1 and _stepped(events, "cooldown").size() == 1, "never dies of it")
 	t.check(sim._attack_interval(unit) == ticks, "normal again")
 

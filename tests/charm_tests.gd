@@ -115,7 +115,7 @@ func _test_each_charm() -> void:
 
 	sim = _fight(["echo"])
 	_wait(sim, 2.0)
-	t.check(sim.charm_rules.windows()[0]["kind"] == &"same" and sim.charm_rules.windows()[0]["seconds_left"] == 3.0, "echo opens")
+	t.check(sim.charm_rules.windows()[0]["kind"] == &"same" and sim.charm_rules.windows()[0]["seconds_left"] == 5.0, "echo opens")
 
 	sim = _fight(["eclipse"])
 	_wait(sim, 3.0)
@@ -326,18 +326,18 @@ func _test_windows() -> void:
 		"same window: triple, once, as previewed")
 	sim = _fight(["echo"])
 	_play(sim, FIRE)
-	_wait(sim, 5.0)
+	_wait(sim, 7.0)
 	_play(sim, FIRE)
 	t.check(_is(sim, 1.0 + 2 * same), "an expired window does nothing")
 	sim = _fight(["echo"])
 	_play(sim, FIRE)
-	_wait(sim, 4.9)
+	_wait(sim, 6.9)
 	_play(sim, FIRE)
 	t.check(_is(sim, 1.0 + 4 * same), "still open just before the end")
 
 	sim = _fight(["prism", "candle"])
 	_play(sim, FIRE)
-	_wait(sim, 5.0)
+	_wait(sim, 7.0)
 	t.check(sim.charm_rules.windows().size() == 1 and sim.charm_rules.windows()[0]["kind"] == &"big_card", "prism expired")
 	sim = _fight(["prism", "candle"])
 	_play(sim, FIRE)
@@ -356,7 +356,7 @@ func _test_windows() -> void:
 	var outlook := sim.outlook(card)
 	t.check(is_equal_approx(outlook["mult"], 4.0 * (1.0 + same)) and outlook["after"] == 1.0
 		and sim.charm_rules.windows().size() == 1, "the outlook shows the x4 Detonate")
-	_wait(sim, 4.0)
+	_wait(sim, 5.0)
 	t.check(is_equal_approx(sim.outlook(card)["mult"], 2.0 * (1.0 + same)), "expired")
 
 	sim = _fight(["lily"])

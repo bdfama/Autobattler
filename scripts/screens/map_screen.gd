@@ -289,8 +289,8 @@ func _travel() -> void:
 	EventBus.go_to(RunState.enter_node(_options[_selected]))
 
 
-## The heroes you have played, then the wounded ones on the bench: a fallen hero waits there,
-## and it counts when you decide to go to the well.
+## The heroes you have played, then the wounded ones on the bench,
+## because they count when you decide to go to the well.
 func _shown_heroes() -> Array[CardInstance]:
 	var shown := _team_order()
 	for hero in RunState.heroes():

@@ -431,7 +431,7 @@ func _test_two_minds() -> void:
 	foes[0].is_boss = true
 	_cast(sim, "gravemind_unit")
 	events = _steps(sim, seconds)
-	t.check(_lost(foes[0]) == 10 * seconds / 2 and _ends(events) == 1, "a lone boss hits itself, half as long")
+	t.check(_lost(foes[0]) == 10 * (seconds / 2) and _ends(events) == 1, "a lone boss hits itself, half as long: %d %d %s" % [_lost(foes[0]), _ends(events), seconds])
 	sim = _fight(["gravemind_unit", "briarwyn"], [BondData.LOVE, 0])
 	_cast(sim, "gravemind_unit")
 	sim.units[0].hp = 0

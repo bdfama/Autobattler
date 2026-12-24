@@ -65,6 +65,13 @@ func _init(rules: GameRules, emit: Callable) -> void:
 	_detonate_factor = rules.detonate_factor
 
 
+## Makes the cards of a later world add more (GameRules.mult_gain_per_act).
+func scale_gains(factor: float) -> void:
+	_same *= factor
+	_bridge *= factor
+	_opposite *= factor
+
+
 func value() -> float:
 	return _value
 

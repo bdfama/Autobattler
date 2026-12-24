@@ -14,7 +14,7 @@ const BUFF_NAMES := {
 const BUFF_AMOUNTS := {
 	Buff.MAGIC: 30, Buff.MAGIC_RESIST: 16, Buff.ELEMENT_RESIST: 16, Buff.STRENGTH: 24, Buff.ARMOR: 14, Buff.CRIT: 20,
 }
-const BUFF_SECONDS := 8
+const BUFF_SECONDS := 10
 const NO_STATUS := -1
 
 ## Skills per level: 3, 3, 5, 5. A hero uses PICKS of those of its current level.
@@ -157,7 +157,7 @@ static func describe_short(unit: UnitData, index: int, level: int, power: float)
 	if skill.has("damage"):
 		parts.append("%d damage in a %s" % [amount(power, skill["damage"], share), SHAPE_TEXT[shape_of(unit, index)]])
 	if skill.has("status") and status != NO_STATUS:
-		parts.append("%s %s" % [str(dot_stacks(power * skill["dot"] * share * share)) if is_dot(status) else "%ds" % control_seconds(skill["status"], share), BattleUnit.STATUS_NAMES[status]])
+		parts.append("%d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]] if is_dot(status) else "%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(control_seconds(skill["status"], share))])
 	if skill.has("shield"):
 		parts.append("%d block" % amount(power, skill["shield"], hero_class.support_share))
 	if skill.has("heal"):
@@ -181,9 +181,9 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		if is_dot(status):
 			parts.append("Apply %d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]])
 		else:
-			parts.append("%s for %ds" % [BattleUnit.STATUS_NAMES[status], control_seconds(skill["status"], share)])
+			parts.append("%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(control_seconds(skill["status"], share))])
 	if skill.has("sap"):
-		parts.append("It loses %d%% attack for %ds" % [skill["sap"], BUFF_SECONDS])
+		parts.append("It loses %d%% attack for %s" % [skill["sap"], GameRules.duration_text(BUFF_SECONDS)])
 	if skill.get("amplify", false):
 		parts.append("Sets off its mark at full strength")
 	elif skill.get("trigger", false):
@@ -197,8 +197,8 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		parts.append("+%d%% charge for the others" % GameRules.charge_share(skill["mana"]))
 	if skill.has("buff"):
 		var buff: Buff = unit.skill_buffs[index]
-		parts.append("%s +%d%% %s for %ds" % ["Gain" if skill["buff"] == "self" else "They get",
-			buff_amount(buff, level), BUFF_NAMES[buff], BUFF_SECONDS])
+		parts.append("%s +%d%% %s for %s" % ["Gain" if skill["buff"] == "self" else "They get",
+			buff_amount(buff, level), BUFF_NAMES[buff], GameRules.duration_text(BUFF_SECONDS)])
 	if skill.has("cleanse") and status != NO_STATUS:
 		parts.append("Cleanses %s" % BattleUnit.STATUS_NAMES[status])
 	return ". ".join(parts) + "."

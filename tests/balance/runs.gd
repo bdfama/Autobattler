@@ -73,6 +73,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act))
 	sim.use_charms(run.charms, run.charm_context())
+	sim.power = run.power
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels)
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
@@ -167,6 +168,13 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			else: fallen.append(u.card)
 	if OS.get_environment("RAW") == "1": # one line per fight: seed act kind floor won seconds biggest hit encounter
 		print("R %d %d %d %d %d %.1f %d %s" % [run_seed, run.act, enc.kind, run.floor_number(), int(sim.winner == "player"), sim.tick / 10.0, biggest, enc.id])
+	if OS.get_environment("DMG") == "1": # act floor kind won seconds, damage of You / heroes / all enemy HP, biggest hit, best Mult, hero levels, fallen
+		var you := 0; var team := 0; var pool := 0
+		for row in sim.team_stats(0):
+			if row["unit"] == sim.commander: you += row["damage"]
+			else: team += row["damage"]
+		for u in sim.units: if u.team == 1: pool += u.max_hp
+		print("D %d %d %d %d %.1f %d %d %d %d %.1f %d %d" % [run.act, run.floor_number(), enc.kind, int(sim.winner == "player"), sim.tick / 10.0, you, team, pool, biggest, sim.mult.best, run.board.values().reduce(func(a, h): return a + h.level, 0), fallen.size()])
 	for k in ["a%d k%d" % [run.act, enc.kind]] + (["first fight"] if run.act == 1 and run.floor_number() == 1 else []):
 		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
 		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)
@@ -325,6 +333,9 @@ func go():
 			continue
 		if kv.begins_with("class="): # class=4/3/2.3 -> enemy_hp_per_act of the class played
 			db.get_class_data(StringName(OS.get_environment("CLS"))).enemy_hp_per_act.assign(Array(kv.trim_prefix("class=").split("/")).map(func(v): return float(v)))
+			continue
+		if kv.begins_with("gain="): # gain=1/1.5/2 -> mult_gain_per_act
+			db.rules.mult_gain_per_act.assign(Array(kv.trim_prefix("gain=").split("/")).map(func(v): return float(v)))
 			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
 	saves = load("res://scripts/autoload/run_save.gd")

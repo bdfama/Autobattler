@@ -56,7 +56,7 @@ func _front_row(sim: BattleSim) -> Array[BattleUnit]:
 func describe(level: int) -> String:
 	match mode:
 		Mode.LAST_ORDER:
-			return "A fallen hero rises with %d%% HP and fights on for %s seconds" % [get_amount(level), number(seconds)]
+			return "A fallen hero rises with %d%% HP and fights on for %s" % [get_amount(level), GameRules.duration_text(seconds)]
 		Mode.THORNS:
 			return "Gain %d Thorns until you are hit" % get_amount(level)
 		Mode.SHIELD_WALL:

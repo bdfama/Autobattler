@@ -94,7 +94,7 @@ func _focus(tile: OfferTile) -> void:
 
 
 func _add_column(index: int, card: CardData, at: Vector2) -> OfferTile:
-	var level := RunState.level_after_acquire(card)
+	var level := RunState.pick_level(card)
 	var origin: CardInstance.Origin = RunState.offered_origin(card) if card.kind == CardData.Kind.HERO \
 		else CardInstance.Origin.NONE
 	var info := OfferPopup.card_info(card, level, origin)
@@ -125,7 +125,7 @@ func _add_column(index: int, card: CardData, at: Vector2) -> OfferTile:
 	title.size = Vector2(COLUMN_WIDTH - 24, 28)
 	var note: PackedStringArray = [info["kind"]]
 	if level > 1:
-		note.append("Level up to %d" % level)
+		note.append(("Level up to %d" if RunState.find_instance(card) != null else "Level %d") % level)
 	var kind := UiKit.label(" · ".join(note), 16, UiKit.BETTER if level > 1 else UiKit.MUTED)
 	kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kind.position = Vector2(12, 252)

@@ -92,11 +92,11 @@ func _when() -> String:
 		Trigger.FIRST_ATTACK:
 			return "Everyone's first attack"
 		Trigger.EARLY_ATTACK:
-			return "Every attack in the first %d seconds" % seconds
+			return "Every attack in the first %s" % GameRules.turns_text(seconds)
 		Trigger.AT_TIME:
-			return "After %d seconds%s" % [seconds, who]
+			return "After %s%s" % [GameRules.turns_text(seconds), who]
 		Trigger.EVERY:
-			return "Every %d seconds%s" % [seconds, who]
+			return "Every %s%s" % [GameRules.turns_text(seconds), who]
 		Trigger.ENEMY_DIED:
 			return "When an enemy dies" + who
 		Trigger.HALF_HP:

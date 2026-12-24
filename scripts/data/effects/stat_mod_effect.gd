@@ -13,7 +13,7 @@ const BAD_WHEN_POSITIVE: Array[String] = ["taken", "miss", "endless_burn"]
 const WORDS := {
 	"attack": "%s%% attack", "magic": "%s%% magic damage", "armor": "%s armor", "magic_resist": "%s magic resist",
 	"crit": "%s%% crit chance", "resist": "%s elemental resist", "speed": "%s%% attack speed",
-	"mana": "%s%% mana gain", "dealt": "%s%% damage", "taken": "%s%% damage taken",
+	"mana": "%s%% charge", "dealt": "%s%% damage", "taken": "%s%% damage taken",
 	"crit_damage": "%s%% crit damage", "healed": "%s%% healing received", "lifesteal": "%s%% lifesteal",
 	"dodge": "%s%% dodge", "miss": "%s%% miss chance", "reaction": "%s%% reaction damage",
 }
@@ -74,7 +74,7 @@ static func _stat_word(stat: String, value: float) -> String:
 		"burn_attackers":
 			return "%s Burn on whoever hits" % number(value)
 		"regen":
-			return "%s%% HP regen per second" % number(value)
+			return "%s%% HP regen per turn" % number(value * GameRules.TURN_SECONDS)
 	var signed := ("+" if value > 0.0 else "") + number(value)
 	if stat.begins_with("resist:"):
 		return "%s %s resist" % [signed, CardData.element_name(int(stat.get_slice(":", 1)))]
@@ -111,13 +111,13 @@ func describe_in(level: int, circle: bool) -> String:
 	clauses.append_array(states)
 	var text := sentence(noun(circle)) + " " + _join(clauses)
 	if seconds > 0.0:
-		text += " for %ss" % number(get_seconds(level))
+		text += " for %s" % GameRules.duration_text(get_seconds(level))
 	else:
 		text += " for the fight"
 	if when == When.OPENING:
-		text += " (first %ds only)" % BattleSim.OPENING_SECONDS
+		text += " (first %s only)" % GameRules.turns_text(BattleSim.OPENING_SECONDS)
 	elif when == When.LATE:
-		text += " (after %ds)" % BattleSim.OPENING_SECONDS
+		text += " (after %s)" % GameRules.turns_text(BattleSim.OPENING_SECONDS)
 	return text
 
 

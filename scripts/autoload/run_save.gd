@@ -105,6 +105,7 @@ static func resume() -> String:
 		RunState.ensure_player_skills()
 		RunState.settle_class()
 		RunState.settle_charms()
+		RunState.settle_power()
 		RunState.changed.emit()
 		return data["screen"]
 	_reset()

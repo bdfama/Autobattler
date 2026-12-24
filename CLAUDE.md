@@ -1,4 +1,4 @@
-# Fusebound (repo and folders: Autobattler)
+# WispHalo (repo and folders: Autobattler)
 
 Roguelite deckbuilder autobattler (Godot 4.7.2, GDScript only). Build a deck, place heroes on a
 TFT-style board, auto-battle, play spells during the fight, walk a branching map through 3 acts,
@@ -45,7 +45,7 @@ Every agent adds tests for its own area in `tests/`. The main session runs the w
 - Static typing everywhere. One `class_name` per script; data classes extend `Resource`.
 - Prefer signals over direct node references across scenes.
 - Gameplay logic never depends on frame timing; keep it in pure scripts (`BattleSim`, `RunState`) so it runs headless.
-- The game is called Fusebound, but the custom user dir stays `Godot/app_userdata/Autobattler`: changing it loses the saves.
+- The game is called WispHalo, but the custom user dir stays `Godot/app_userdata/Autobattler`: changing it loses the saves.
 - Never commit API keys; local secrets go in `*.local.cfg` (git-ignored). Talo lives in git-ignored `addons/talo/`.
 
 ## Testing

@@ -82,6 +82,7 @@ func _initialize() -> void:
 	if _mine(): _test_buff_tile_rules()
 	if _mine(): _test_element_wheel()
 	if _mine(): _without_mult_gain(_test_reactions)
+	if _mine(): _without_mult_gain(_test_power)
 	if _mine(): _test_combo_types()
 	if _mine(): _test_player_skills()
 	if _mine(): await _test_player_skill_bar()
@@ -650,8 +651,8 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 210 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 360 damage to enemies in the circle.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 50 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 100 damage to enemies in the circle.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "Passive: +8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
 
@@ -1014,6 +1015,9 @@ func _test_reward_offers() -> void:
 	check(run.relics.size() == owned + 1 and not run.pending_relic_choice, "Take gives the relic")
 	var picked: CardData = screen._cards[0]
 	var before: int = run.level_after_acquire(picked)
+	var note: Node = screen.find_child("Reward_%s" % picked.id, true, false).find_child("Note", true, false)
+	check((note.get_child(0) as Label).text == ("Lv %d > %d" % [before - 1, before] if before > 1 else "New"),
+		"a reward says what taking it does")
 	_press(screen.find_child("Reward_%s" % picked.id, true, false), "Tile")
 	_press(screen.find_child("OfferPopup", false, false), "Take")
 	await process_frame
@@ -1113,9 +1117,11 @@ func _test_team_screen() -> void:
 	check(run.you.items.is_empty() and run.bag().has(gear), "right click empties the slot")
 
 	# Merging: a Nature hero onto a Mech hero asks in a popup.
+	run.merges_left = 1 # A new run has none before its first fight.
 	var other: CardInstance = run.heroes()[1]
 	hero.origin = CardInstance.Origin.NATURE
 	other.origin = CardInstance.Origin.MECH
+	run.merges_left = 9
 	tab.put_down()
 	run.merges_left = 1 # None before the first fight.
 	_tap(tab, "Hero_%d" % other.uid)
@@ -1348,7 +1354,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 210, "fireball hits a slime for 210")
+	check(slime.hp == slime.max_hp - 50, "fireball hits a slime for 50")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1361,7 +1367,7 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 420, "phoenix feather doubles fire damage: %d" % lost)
+	check(lost == 100, "phoenix feather doubles fire damage: %d" % lost)
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
 	check(banner.units[0].max_hp == 1300, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
@@ -1844,7 +1850,7 @@ func _test_rules_text() -> void:
 func _test_hit_count_passives() -> void:
 	check(card("fire_attack").build_description(1) == "Passive: +20% attack speed, every other attack deals +10 fire damage",
 		"fire attack text: " + card("fire_attack").build_description(1))
-	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one stuns for 2.0s",
+	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one stuns for half a turn",
 		"concussion text: " + card("concussion").build_description(2))
 	var hero := _hero("ember_knight", Vector2i(3, 5))
 	hero["card"].items.append(CardInstance.new(card("fire_attack"), 2))
@@ -2243,8 +2249,12 @@ func _test_player_skill_bar() -> void:
 	check(bar.is_ready(0) and bar.is_ready(1), "they fill up")
 	_key(KEY_W)
 	check(not sim.player_skill_cards()[1]["ready"] and not bar.is_ready(1), "W plays the second")
-	check(screen.play_player_skill(0) and screen.get("_aim").card == sim.player_skills[0] and sim.player_skill_cards()[0]["ready"], "an aimed one waits for a click")
-	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "a second press finds the best spot")
+	for foe: BattleUnit in sim.living(BattleSim.Team.ENEMY):
+		foe.max_hp = 100000
+		foe.hp = 100000
+	sim.living(BattleSim.Team.ENEMY)[0].cell = Vector2i(0, 8)
+	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "the Detonate goes off at once, without aiming")
+	check(sim.living(BattleSim.Team.ENEMY).all(func(u: BattleUnit) -> bool: return u.hp < u.max_hp), "and hits the whole field, your half too")
 	screen.free()
 
 
@@ -2485,6 +2495,27 @@ func _test_element_wheel() -> void:
 	check(hit["amount"] == 15 and hit["effect"] == 1, "a strong hit: %s" % hit)
 
 
+func _test_power() -> void:
+	var losses: Array[int] = []
+	for power: float in [1.0, 4.0]:
+		var sim := _sim([], "golem_pair")
+		sim.power = power
+		var foe := sim.units[0]
+		_clear_defenses(foe)
+		foe.max_hp = 100000
+		foe.hp = 100000
+		sim.deal_damage(sim.commander, foe, 10)
+		sim.lose_hp(foe, 10, "Poison", sim.commander)
+		losses.append(foe.max_hp - foe.hp)
+		var hp := sim.commander.hp
+		sim.lose_hp(sim.commander, 10, "Poison", foe)
+		losses.append(hp - sim.commander.hp)
+	check(losses[2] == losses[0] * 4 and losses[0] > 0, "Power multiplies your damage: %s" % [losses])
+	check(losses[1] == losses[3], "not the damage you take")
+	check(lib.rules.power_per_win > 1.0 and lib.rules.power_per_elite > lib.rules.power_per_win
+		and lib.rules.power_per_boss > lib.rules.power_per_elite, "harder fights give more Power")
+
+
 func _test_reactions() -> void:
 	var sim := _sim([], "golem_pair")
 	var foe := sim.units[0]
@@ -2503,8 +2534,8 @@ func _test_reactions() -> void:
 	var events := sim.take_events()
 	var reaction := _events_of(events, "reaction")
 	check(reaction.size() == 1 and reaction[0]["name"] == "Magma Eruption" and reaction[0]["target"] == foe.id, "fire + nature reacts")
-	# Magma: 140 damage and 4 burn to all, halved.
-	check(before - foe.hp == 10 + 70 and foe.get_status(BattleUnit.Status.BURN) == 2,
+	# Magma: 35 damage and 4 burn to all, halved.
+	check(before - foe.hp == 10 + 18 and foe.get_status(BattleUnit.Status.BURN) == 2,
 		"reaction at half power: %d" % (before - foe.hp))
 	check(foe.mark == 0 and sim.units[1].mark == 0, "reaction damage does not mark")
 	sim.deal_damage(sim.commander, foe, 10)
@@ -2668,7 +2699,8 @@ func _test_rule_relics() -> void:
 				var active: Array[RelicData] = []
 				if with_relic == 1:
 					active.append(relic)
-				var sim := BattleSim.new(lib.rules, 50, 50, team, encounters[setup % encounters.size()], 6, active, 7 + setup, 2, null, {relic.id: 3})
+				var sim := BattleSim.new(lib.rules, 50, 50, team, encounters[setup % encounters.size()], 6, active, 20 + setup, 2, null, {relic.id: 3})
+				sim.power = 3.0 # What a run has there, or nobody dies.
 				sim.run_to_end()
 				check(sim.finished, "%s: the fight ends" % relic.id)
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
@@ -3493,7 +3525,7 @@ func _test_effect_icons() -> void:
 		for index in HeroSkill.TEMPLATES.size():
 			var unit := hero_card.unit
 			var short := " ".join(icons.of_hero_skill(unit, index, 2).map(func(p: Dictionary) -> String: return p["text"]))
-			var full := HeroSkill.describe(unit, index, 2, unit.skill_power_at(2)).replace(" for %ds" % HeroSkill.BUFF_SECONDS, "")
+			var full := HeroSkill.describe(unit, index, 2, unit.skill_power_at(2)).replace(" for %s" % GameRules.duration_text(HeroSkill.BUFF_SECONDS), "")
 			for found in RegEx.create_from_string("\\d+").search_all(full):
 				check(short.contains(found.get_string()), "%s skill %d: %s | %s" % [unit.id, index, short, full])
 	for combo: SkillComboData in lib.combos.values() if lib.combos is Dictionary else lib.combos:
@@ -4092,8 +4124,9 @@ func _test_aimed_spells() -> void:
 	check(sim.units[0].hp == sim.units[0].max_hp and sim.units[1].hp < sim.units[1].max_hp
 		and sim.units[2].hp < sim.units[2].max_hp, "inside is hit, outside is not")
 
-	# What lights up while aiming is what gets hit: Commander's Strike takes both, a single hit one.
-	for data: CardData in [load("res://data/player_skills/commanders_strike.tres"), card("orbital_strike"), card("abyssal_spike")]:
+	# What lights up while aiming is what gets hit: a small circle takes both, a single hit one.
+	var sweep := _spell_of([_make(DamageEffect.new(), {"target": Effect.Target.ALL_ENEMIES, "amount": 5})], 0, 1, 0.8)
+	for data: CardData in [sweep.data, card("orbital_strike"), card("abyssal_spike")]:
 		var blow := CardInstance.new(data)
 		var pair := _sim([], "imps")
 		pair.start()
@@ -4104,7 +4137,7 @@ func _test_aimed_spells() -> void:
 			pair.units[i].cell = cells[i % 3]
 		var between := Vector2(4.5, 2)
 		var lit := pair.aim_targets(blow, between)
-		var both := data.id == &"commanders_strike"
+		var both := data == sweep.data
 		check(lit.size() == (2 if both else 1), "%s lights up %d" % [data.id, lit.size()])
 		if both:
 			check(pair.aim_targets(blow, pair.best_aim(blow)).size() == 2, "best_aim takes both")
@@ -4285,7 +4318,7 @@ func _test_spell_effects() -> void:
 
 	var grown: StatModEffect = _make(StatModEffect.new(), {"stats": {"attack": 10.0, "undying": 1.0}, "seconds": 4.0})
 	check(grown.get_stats(2) == {"attack": 15.0, "undying": 1.0} and grown.get_seconds(2) == 6.0, "growth per level")
-	check(grown.describe_in(0, true).contains("can't drop below 1 HP") and grown.describe_in(0, true).ends_with("for 4s"), "mod text")
+	check(grown.describe_in(0, true).contains("can't drop below 1 HP") and grown.describe_in(0, true).ends_with("for 1 turn"), "mod text")
 	var weakest: Effect = _make(HealEffect.new(), {"target": t.WEAKEST_ALLY, "target_count": 3})
 	check(weakest.describe_in(0, true).contains("to the 3 weakest heroes in the circle"), "count text")
 
@@ -5511,7 +5544,7 @@ func _test_sound_setting() -> void:
 
 
 func _test_menu_buttons() -> void:
-	check(ProjectSettings.get_setting("application/config/name") == "Fusebound"
+	check(ProjectSettings.get_setting("application/config/name") == "WispHalo"
 			and OS.get_user_data_dir().ends_with("Godot/app_userdata/Autobattler"), "the new name keeps the old save folder")
 	root.size = Vector2i(1280, 720)
 	var saves: GDScript = load("res://scripts/autoload/run_save.gd")

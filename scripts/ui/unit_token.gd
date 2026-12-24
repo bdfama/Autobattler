@@ -646,7 +646,7 @@ func pop_note(text: String, color: Color) -> void:
 static func short_note(text: String) -> String:
 	for pair: Array in [["immune to stun, root, silence and disarm", "unstoppable"], ["immune to root", "rootproof"],
 			["can't drop below 1 HP", "undying"], ["Burn that does not wear off", "endless Burn"],
-			["Burn on whoever hits", "Burn thorns"], ["HP regen per second", "regen"], ["magic damage", "magic"],
+			["Burn on whoever hits", "Burn thorns"], ["HP regen per turn", "regen"], ["magic damage", "magic"],
 			["magic resist", "M.resist"], ["attack speed", "speed"], ["miss chance", "miss"],
 			["damage taken", "taken"], ["reaction damage", "reaction"], ["healing received", "healing"]]:
 		text = text.replace(pair[0], pair[1])
