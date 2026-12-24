@@ -124,7 +124,7 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 		BattleUnit.Status.STRENGTH:
 			return "every hit deals %d%% %s damage." % [absi(stacks), "more" if stacks >= 0 else "less"]
 		BattleUnit.Status.WEAK:
-			return "deals 25% less damage."
+			return "deals 35% less damage."
 		BattleUnit.Status.THORNS:
 			return "every hit on it deals %d damage back." % power
 		BattleUnit.Status.STUN:

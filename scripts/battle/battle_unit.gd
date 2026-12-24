@@ -11,7 +11,7 @@ enum Status {
 	POISON = 1, ## Lose STACK_POWER HP per point every second, then -1 point.
 	REGEN = 2, ## Heal STACK_POWER HP per point every second, then -1 point.
 	STRENGTH = 3, ## Points of Strength (see strength_factor). Lasts the whole fight.
-	WEAK = 4, ## Deal 25% less damage. -1 every second.
+	WEAK = 4, ## Deal 35% less damage. -1 every second.
 	THORNS = 5, ## When hit, deal STACK_POWER damage per point back to the attacker.
 	STUN = 8, ## Cannot move, attack or gain skill charge. Timed in ticks (stun_ticks); stacks = seconds rounded up.
 	SHOCK = 10, ## Takes rules.shock_factor damage. -1 every second.

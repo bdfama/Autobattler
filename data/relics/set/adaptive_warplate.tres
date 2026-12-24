@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"block": 2.0, "cost_attacks": 0.5}
+values = {"block": 6.0, "cost_attacks": 0.5}
 mods = Array[Dictionary]([{"who": "class:1", "when": "grow", "stat": "block", "value": "block"}, {"who": "class:1", "when": "always", "stat": "speed", "value": "-cost_attacks"}])
 text = "Sentinels start each fight with Block equal to {block}% of max HP for every fight you win. They get {-cost_attacks}."
 growth = 1

@@ -178,7 +178,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 		element = sim.relic_rules.hit_element(sim, source, element, false)
 	var damage := sim._scaled(amount) * source.strength_factor()
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
-		damage *= 0.75
+		damage *= sim.rules.weak_factor
 	if not sim._spell.is_empty() and source.is_commander:
 		damage *= sim._spell["factor"]
 	if PerkRules._has(source, &"slow_burn"):

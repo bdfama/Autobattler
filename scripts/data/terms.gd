@@ -14,7 +14,7 @@ const TEXT := {
 	"Thorns": "Every hit on this unit deals 5 damage per point back to the attacker.",
 	"Burn": "Loses 5 HP per point, five times a turn. One point less each time.",
 	"Poison": "Loses 5 HP per point, five times a turn. One point less each time.",
-	"Weak": "Deals 25% less damage.",
+	"Weak": "Deals 35% less damage.",
 	"Shock": "Takes 25% more damage.",
 	"Stun": "Skips its attacks, walking and skill for as long as it lasts.",
 }

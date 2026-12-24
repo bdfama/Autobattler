@@ -433,7 +433,7 @@ func _special_stats(sim: BattleSim, unit: BattleUnit, total: Dictionary, opening
 	if has(&"sunset") and not opening and not unit.is_commander:
 		var crit := unit.crit_chance - int(unit.bonus_applied.get("crit", 0)) + float(total.get("crit", 0.0))
 		_sum(total, "crit", -crit)
-		_sum(total, "block", crit * val(&"sunset", "convert") / 100.0)
+		_sum(total, "block", crit * val(&"sunset", "convert") / 10.0)
 
 
 func add_timed(sim: BattleSim, unit: BattleUnit, stat: String, amount: float, seconds: float) -> void:
@@ -814,9 +814,9 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			var as_superconductor := _as(sim, &"superconductor")
 			sim.add_status(target, BattleUnit.Status.BURN, 1)
 			sim.restore_source(as_superconductor)
-		if has(&"overcharge") and not basic and target.block + blocked > 0:
+		if has(&"overcharge") and not basic and blocked > 0:
 			var as_overcharge := _as(sim, &"overcharge")
-			sim.lose_hp(target, int((target.block + blocked) * val(&"overcharge", "shield") / 100.0), "Overcharge", source)
+			sim.lose_hp(target, int(blocked * val(&"overcharge", "shield") / 100.0), "Overcharge", source)
 			sim.restore_source(as_overcharge)
 	if has(&"cryo") and element == CardData.Element.WATER and target.is_alive() and _ready_for(sim, "cryo" + target.id, 1.0):
 		var stacks := int(target.flags.get("cryo", 0)) + 1

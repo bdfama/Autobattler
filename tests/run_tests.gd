@@ -1354,7 +1354,7 @@ func _test_twelve_terms() -> void:
 	sim.lose_hp(foe, 10, "Burn", hero)
 	check(foe.hp == 100000 - 260, "but not on Burn")
 	sim.add_status(hero, BattleUnit.Status.WEAK, 2)
-	check(hit.call(true) == 94, "Weak deals 25% less")
+	check(hit.call(true) == 81, "Weak deals 35% less")
 	hero.statuses.clear()
 	hero.strength = 0
 	sim.add_status(foe, BattleUnit.Status.SHOCK, 2)

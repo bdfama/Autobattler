@@ -123,6 +123,8 @@ const CHARGE_PER_MANA := 2
 @export var element_weak: float = 0.75
 ## An element against its own element.
 @export var element_same: float = 0.8
+## Damage a Weak unit still deals.
+@export var weak_factor: float = 0.65
 ## Extra damage a shocked unit takes.
 @export var shock_factor: float = 1.25
 ## Part of a combo's effects that a reaction on a marked enemy deals.

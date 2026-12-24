@@ -3388,7 +3388,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		element = relic_rules.hit_element(self, source, element, basic_attack)
 	var damage := _scaled(amount) * source.strength_factor()
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
-		damage *= 0.75
+		damage *= rules.weak_factor
 	# A direct hit of the spell itself: not of a reaction, a relic or a pair skill on the way.
 	if not _spell.is_empty() and source.is_commander and target.team == Team.ENEMY and not _reacting and not _no_marks:
 		damage *= _spell["factor"]

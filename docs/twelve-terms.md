@@ -1,4 +1,4 @@
-# Twelve terms (Davy, 2026-12-24)
+# Twelve terms (Davy, 2026-12-24): how the old rules were converted
 
 Goal: every text AND rule uses only 12 terms, one meaning, one way of counting: `scripts/data/terms.gd` (spec of the words).
 Remove Armor, Magic resist, all element resists, Magic damage, Silence, Disarm, Root. Never the word "charge" (say turns).
@@ -13,7 +13,7 @@ Not ours: enemy HP and attack factors in `data/rules.tres` / `GameRules` and ene
 - Hero `magic_power`, `armor` in `HeroClassData.skill_power`: keep the class numbers and growth as hidden inputs of the skill power of the level
   (not a unit stat, never shown), so skill numbers without buffs stay as they are. Attack buffs no longer change `attack`, so no double count.
   Enemy `magic_power`: fold into the amounts of its ability. Gear `bonus_magic` -> `bonus_strength`.
-- **Weak / Shock / Stun**: counted in time, shown in turns ("Weak for 1 turn"), never "Apply 5 Weak". Weak -25% dealt, Shock +25% taken.
+- **Weak / Shock / Stun**: counted in time, shown in turns ("Weak for 1 turn"), never "Apply 5 Weak". Weak -35% dealt, Shock +25% taken.
   Any "-X% attack / magic / damage" on enemies -> Weak with a duration of about the same strength. "-X armor / resist" on enemies, "+X% damage taken" on enemies -> Shock likewise.
   On your own side a cost in stats is "-X Strength" or "take X% more damage" (plain words).
 - **Silence, Root -> Stun, short**. Statuses keep their numbers in data: STUN = 8, SHOCK = 10; 6, 7, 9 disappear. `unstoppable` = can't be Stunned; `rootproof` goes.
@@ -48,27 +48,6 @@ Battle side (done):
 - Veteran's Scar: +4% Block per scar. Arcane Reservoir: +14 Strength, take 8% more damage (the -20% attack would cancel the Strength).
 - Flanking: take 25% more for 1 turn. Last Stand: Block 25%. Karma: Weak 5 s (was Weak + Disarm 3 s). Tethered Souls: Weak 3 s.
 - Tiles: Triple Shot = 50% of skill damage ignores Block; Iron Tile = Block 15% of max HP; Void Blade = attacks ignore Block and elements.
-
-## Keys for content
-- `StatModEffect.stats`: `strength`, `crit`, `taken`, `dealt:N`, `speed`, `crit_damage`, `healed`, `lifesteal`, `dodge`, `miss`, `reaction`, `mana`, `regen`, `burn_attackers`, `undying`, `unstoppable`, `endless_burn`. Gone: attack, magic, armor, magic_resist, resist, resist:N, dealt, rootproof.
-- Status numbers: BURN 0, POISON 1, REGEN 2, STRENGTH 3 (stacks = points, multiply old by 5), WEAK 4 (seconds), THORNS 5, STUN 8 (seconds), SHOCK 10 (seconds). 6, 7, 9 do nothing.
-- `UnitData.block_percent` (% of max HP; enemies). Gone: `magic_power`, `armor`, `magic_resist`, `*_resist` (fold enemy magic power into ability amounts).
-- `HeroSkill.Buff` (`skill_buffs`): STRENGTH 0, REGEN 1, BLOCK 2, THORNS 3, CRIT 4 (old 0->0, 1->1, 2->2, 3->0, 4->3, 5->4). `skill_statuses`: Disarm -> 4, Earth/Water Root/Silence -> 8, Dark Silence -> 4.
-- `CardData.bonus_magic` -> `bonus_strength`. `BlockEffect.per_armor` -> `max_hp_percent` (percent of the target's max HP). `DamageEffect.pierce` = percent that ignores Block.
-- `ClassStatRelicEffect.strength`, `YouRelicEffect.strength` / `solo_strength` (were `*attack_percent`).
-- `data/bonds` titan_relay `more` is now Strength points. Bond/fusion texts: no "root", "attack %".
-- `data/rules.tres`: `lone_wolf_strength`, `element_same`; gone: lone_wolf_attack, lone_wolf_magic, own_element_resist, max_resist, disarm_attack_loss, silence_attack_loss.
-- Not done here (other owners): `PerkData.attack_percent` (scripts/data/perk_data.gd, data/perks) should become Strength.
-
-## For the UI step
-- Breaks now: `effect_icons.gd` has no icons for buffs REGEN/BLOCK/THORNS and does not pass skill power to `buff_amount(buff, level, power, share)`; old status numbers 6/7/9 in content crash it too.
-- Remove the "UI bridge" members afterwards: BattleUnit magic_power/armor/magic_resist/resists and Status SILENCE/DISARM/ROOT; HeroSkill.Buff MAGIC/MAGIC_RESIST/ELEMENT_RESIST/ARMOR; UnitData.magic_resist/resist_for; HeroClassData magic_resist_growth/resist_growth; GameRules.own_element_resist; CardData.bonus_magic; ClassStatRelicEffect.attack_percent; you_bonus() "attack"/"magic".
-- Screens still show "Magic damage", "Damage resist", "Magic resist"; show `strength` and `block_percent` instead.
-
-## Tests that fail until then
-- Content: reaction "stacks shown" (abyssal_drown, black_thunder, starflash, steam_blast, thunderquake), pick_tests emp_zap/vine_snare, content_json round trip, exported values and mistake 7.
-- UI: `_test_effect_icons` (226 checks) and the script errors in effect_icons.gd / content_json.gd that follow from the above.
-
-## Split of the last step
-- content agent: `data/` except relics, buff tiles, classes, hero_classes, rules.tres; `scripts/data/perk_data.gd` (+ its use in battle code), `scripts/dev/content_json.gd`, `scripts/dev/content_guide.gd`, `docs/content_guide.json`, `docs/ai_balance_*`, `tests/balance/ai_*.py`, content tests.
-- ui agent: `scripts/ui/`, `scripts/screens/`, `scenes/`, removal of every "UI bridge" member, UI tests.
+- Weak is 35% less damage (`weak_factor`, was 25%): Disarm took 40% and Silence held back boss skills, both are Weak now. World 3 enemy attack 1.0 -> 0.8.
+- Solar Flare: extra damage counts only what Block stops of that hit. Block relics were raised after measuring (Bastion 40%, Second Wind 45%, Monochrome 40%, Purist 25%, Singularity 100%, Adaptive 6% per win, Sunset 30% per 10% Crit).
+- 60 bot runs per Player with the terms: see tests/balance/README.md.

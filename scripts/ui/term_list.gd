@@ -29,7 +29,7 @@ static func found(text: String) -> Array[String]:
 	return result
 
 
-## "Weak: Deals 25% less damage." per term in `text`, "" when there is none.
+## "Weak: Deals 35% less damage." per term in `text`, "" when there is none.
 static func plain(text: String) -> String:
 	return "\n".join(found(text).map(func(t: String) -> String: return "%s: %s" % [t, Terms.text_of(t)]))
 
