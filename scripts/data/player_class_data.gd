@@ -42,6 +42,8 @@ extends Resource
 ## Damage of this class's cards and own skills per world, so that a card still takes a visible bite
 ## out of the bigger health bars of later worlds. Empty = x1.
 @export var card_power_per_act: Array[float] = []
+## Part of the damage of an enemy hit that reaches You (0.25 = 25%).
+@export var damage_taken: float = 0.25
 @export var starting_gold: int = 50
 ## A whole recipe brewed in a fight pays recipe_gold + recipe_gold_per_right per right card.
 @export var recipe_gold: int = 0

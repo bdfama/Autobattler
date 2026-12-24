@@ -158,6 +158,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/turns_tests.gd").new(self).run() # turns
+	if _mine(): preload("res://tests/formula_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/lasting_tests.gd").new(self).run() # lasting
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
@@ -1620,7 +1621,7 @@ func _test_victory_judging() -> void:
 	var pool: Array = panel.pooled([row.call(&"attack", &"", 20), rows[4], row.call(&"attack", &"", 5), rows[4]] as Array[Dictionary])
 	check(pool.size() == 2 and pool[0]["damage"] == 25 and pool[0]["by_type"][&"fire"] == 25 and pool[1]["damage"] == 80,
 		"basic attacks share one row, and so does each reaction")
-	check(panel.resisting(rows[4], [CardData.Element.WATER], lib.rules) == CardData.Element.WATER, "water resists fire")
+	check(panel.resisting(rows[4], [CardData.Element.FIRE], lib.rules) == CardData.Element.FIRE, "fire resists fire")
 
 
 ## The screen opens after every fight; OK pays the gold once and goes on.
@@ -1945,7 +1946,7 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "Passive: +1 attack per turn, every other attack deals +10 fire damage",
+	check(card("fire_attack").build_description(1) == "Passive: +1 APT, every other attack deals +10 fire damage",
 		"fire attack text: " + card("fire_attack").build_description(1))
 	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one Stuns for half a turn",
 		"concussion text: " + card("concussion").build_description(2))
@@ -2607,17 +2608,18 @@ func _test_element_wheel() -> void:
 	var neutral := CardData.Element.NEUTRAL
 	var rules := lib.rules
 	var bolt := CardData.Element.LIGHTNING
-	for pair: Array in [[fire, earth], [earth, bolt], [bolt, water], [water, fire]]:
+	for pair: Array in [[fire, water], [earth, bolt], [dark, CardData.Element.LIGHT]]:
 		check(BattleSim.element_factor(rules, pair[0], pair[1]) == rules.element_strong, "strong %s" % [pair])
-		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_weak, "weak %s" % [pair])
+		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_strong, "strong both ways %s" % [pair])
 	check(BattleSim.element_factor(rules, dark, fire) == 1.0 and BattleSim.element_factor(rules, water, dark) == 1.0
-		and BattleSim.element_factor(rules, earth, water) == 1.0, "elements that are no neighbors on the wheel are even")
+		and BattleSim.element_factor(rules, fire, earth) == 1.0 and BattleSim.element_factor(rules, earth, fire) == 1.0,
+			"elements that are no opposites are even")
 	check(BattleSim.element_factor(rules, dark, dark) == rules.element_same and BattleSim.element_factor(rules, neutral, neutral) == 1.0
 		and BattleSim.element_factor(rules, neutral, fire) == 1.0 and BattleSim.element_factor(rules, fire, neutral) == 1.0, "same element x0.8, neutral x1")
 	var sim := _sim([], "slimes")
 	var foe := sim.units[0]
 	_clear_defenses(foe)
-	foe.element = earth
+	foe.element = water
 	sim._current_element = fire
 	sim.deal_damage(sim.commander, foe, 10)
 	var hit: Dictionary = _events_of(sim.take_events(), "damage")[0]
@@ -2656,16 +2658,13 @@ func _test_reactions() -> void:
 func _test_you_fights() -> void:
 	var plain := _solo(null)
 	check(plain.commander.max_hp == 50 and plain.commander.strength == 0, "no You: nothing changes")
-	var toughness: float = 1.0 + 4 * lib.rules.lone_wolf_hp
-	var strength: int = 4 * lib.rules.lone_wolf_strength
 	var bare := _solo(_you([]))
-	check(bare.commander.max_hp == 50 and bare.commander.strength == strength and bare.commander.attack == 0,
-		"lone wolf without gear: toughness and Strength only")
-	check(bare.you_bonus() == {"spots": 4, "hp": 0, "less_damage": int(round((1.0 - 1.0 / toughness) * 100.0)), "strength": strength}, "bonus: %s" % bare.you_bonus())
+	check(bare.commander.max_hp == 50 and bare.commander.strength == 0 and bare.commander.attack == 0,
+		"no heroes and no gear: no bonus by itself")
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
-	check(you.max_hp == 60 and you.hp == 36, "Lone Wolf leaves the bar alone: %d/%d" % [you.hp, you.max_hp])
-	check(you.attack == lib.rules.you_attack + 2 and you.strength == strength, "you attack %d, Strength %d" % [you.attack, you.strength])
+	check(you.max_hp == 60 and you.hp == 36, "gear HP keeps the same share of the bar: %d/%d" % [you.hp, you.max_hp])
+	check(you.attack == lib.rules.you_attack + 2 and you.strength == 0, "you attack %d, Strength %d" % [you.attack, you.strength])
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
 		u.hp = 100000

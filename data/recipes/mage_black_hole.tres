@@ -10,5 +10,5 @@ for_class = &"mage"
 order = Array[int]([4, 4, 4, 4])
 text = "Pulls every enemy to the middle."
 fx = &"hole"
-power = 0.21
+power = 0.53
 pull_together = true

@@ -86,6 +86,8 @@ const REACH_TEXT := {
 @export var power_factor: float = 1.0
 ## Kind of damage of the skills in the damage monitor (attacks or magic).
 @export var magic_damage: bool = false
+## Multiplies the Block of the skills, for classes that protect.
+@export var defense_factor: float = 1.0
 ## Shapes of the damaging skills, used in turn (HeroSkill.shape_of). The player aims them.
 @export var shapes: Array[CardData.AimShape] = [CardData.AimShape.CIRCLE]
 ## Scales the radius of this class's circles.
@@ -93,6 +95,18 @@ const REACH_TEXT := {
 @export var support_reach: Reach = Reach.SELF
 ## Part of the power each target gets; lower for skills that reach many.
 @export var support_share: float = 1.0
+
+
+## Where the skill power comes from, in words.
+func power_source() -> String:
+	match scaling:
+		Scaling.STRENGTH:
+			return "%d%% of its attack." % roundi(power_factor * 100.0)
+		Scaling.STRENGTH_CRIT:
+			return "%d%% of its attack, and more with Crit." % roundi(power_factor * 100.0)
+		Scaling.DEFENSE_HP:
+			return "It grows with max HP."
+	return "It grows with its level; attack does not count."
 
 
 ## Skill power of a unit with these stats: 1.0 power in HeroSkill.TEMPLATES is this much

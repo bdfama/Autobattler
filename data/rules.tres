@@ -12,7 +12,6 @@ elite_attack_factor = 0.31
 boss_attack_factor = 0.3
 enemy_attack_per_act = Array[float]([1.8, 0.85, 1.3])
 enemy_attack_per_floor = 0.2
-solo_damage_factor = 1.8
 bosses_per_act = Array[int]([1, 1, 1])
 fury_seconds = 40
 mult_hp_per_act = Array[float]([2.7, 1.93, 1.5])

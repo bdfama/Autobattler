@@ -200,12 +200,12 @@ func refresh(open: bool) -> void:
 	_content.add_child(how)
 	if have.size() == RecipeRules.SIZE:
 		var exact := not fitting.is_empty()
-		var shown: RecipeData = fitting[0] if exact else _known_partial(have)
+		var shown: RecipeData = fitting[0] if exact else null
 		if shown != null:
 			right = shown.right_count(have)
 		for i in RecipeRules.SIZE:
 			_add_cell(i, shown, right, have.size())
-		_add_full_status(shown, right, exact)
+		_add_full_status(shown, right)
 	else:
 		for i in RecipeRules.SIZE:
 			_add_cell(i, best, right, have.size())
@@ -248,31 +248,15 @@ func _fitting(have: Array[int]) -> Array[RecipeData]:
 	return result
 
 
-## The known recipe whose first two or three cards are in the right order. None when the four
-## make any recipe: that would promise less than happens, and nothing secret is told.
-func _known_partial(have: Array[int]) -> RecipeData:
-	var key := RecipeData.key_of(have)
-	var best: RecipeData = null
-	for recipe in _rules.list():
-		if recipe.key() == key:
-			return null
-		if _book.known(recipe.id) and recipe.right_count(have) >= maxi(2, best.right_count(have) if best != null else 2):
-			best = recipe
-	return best
-
-
 ## What a brew of the full slot does.
-func _add_full_status(recipe: RecipeData, right: int, exact: bool) -> void:
+func _add_full_status(recipe: RecipeData, right: int) -> void:
 	if recipe == null:
 		var note := RecipeKit.text_label("No recipe you know. Try it!", 15, UiKit.INK if _open else UiKit.MUTED)
 		note.name = "Note"
 		note.position = Vector2(13, 116)
 		_content.add_child(note)
 		return
-	var gain := "+%d Mult" % right if right > 0 else ""
-	if not exact:
-		gain = "%d of 4 right, %s" % [right, gain]
-	_add_row(0, recipe, [], gain, 116)
+	_add_row(0, recipe, [], "Right order!" if right == RecipeRules.SIZE else "Wrong order: half damage", 116)
 
 
 func _add_cell(index: int, best: RecipeData, right: int, filled: int) -> void:
@@ -337,7 +321,7 @@ func _add_status(have: Array[int], fitting: Array[RecipeData]) -> void:
 	for i in mini(2, fitting.size()):
 		var recipe := fitting[i]
 		var bonus := recipe.right_count(have)
-		_add_row(i, recipe, recipe.missing(have), "+%d Mult" % bonus if bonus > 0 else "", 119 + i * 23)
+		_add_row(i, recipe, recipe.missing(have), "%d in order" % bonus if bonus > 0 else "", 119 + i * 23)
 
 
 func _add_row(index: int, recipe: RecipeData, missing: Array, gain_words: String, top: float) -> void:
@@ -354,7 +338,7 @@ func _add_row(index: int, recipe: RecipeData, missing: Array, gain_words: String
 	for element: int in missing:
 		row.add_child(RecipeKit.icon(element, 18))
 	if gain_words != "":
-		var gain := RecipeKit.text_label(gain_words, 20 if gain_words.begins_with("+") else 16, UiKit.GOLD, UiKit.title_font())
+		var gain := RecipeKit.text_label(gain_words, 16, UiKit.GOLD, UiKit.title_font())
 		gain.name = "Gain"
 		gain.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 		row.add_child(gain)

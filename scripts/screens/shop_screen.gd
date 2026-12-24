@@ -219,13 +219,13 @@ func _fill_service(slot: Control, index: int) -> void:
 	var rules := RunState.rules
 	var removing := index == 0
 	slot.name = "Service_%d" % index # Not "Offer_": a reroll leaves it.
-	var price := rules.remove_price if removing else rules.upgrade_spell_price
+	var price := rules.remove_price if removing else RunState.cheapest_upgrade()
 	var used := _removed_here if removing else _upgraded_here
 	var nothing := RunState.deck.size() <= 1 if removing else RunState.upgradable_spells().is_empty()
 	var tile := OfferTile.new().setup(load(OfferTile.DIR + ("remove.png" if removing else "upgrade.png")), false)
 	tile.name = "Remove" if removing else "Upgrade"
 	tile.tooltip_text = ("Remove a card, hero or skill from your deck" if removing \
-		else "Upgrade a spell: all its copies gain a level") + " (once per shop)"
+		else "Upgrade a spell: all its copies gain a level. The price goes up with its level: %s" % ", ".join(rules.upgrade_spell_prices)) + " (once per shop)"
 	if used:
 		tile.tooltip_text += "\nAlready used in this shop."
 	elif nothing:
@@ -537,9 +537,11 @@ func _buy_relic(index: int) -> void:
 
 
 func _upgrade() -> void:
-	var picker := DeckPicker.new().setup(DeckPicker.Mode.UPGRADE, "Upgrade which spell?")
+	var picker := DeckPicker.new()
+	picker.price_of = func(card: CardInstance) -> int: return RunState.upgrade_price(card.data)
+	picker.setup(DeckPicker.Mode.UPGRADE, "Upgrade which spell?")
 	picker.picked.connect(func(card: CardInstance) -> void:
-		if RunState.spend_gold(RunState.rules.upgrade_spell_price):
+		if RunState.spend_gold(RunState.upgrade_price(card.data)):
 			_message = RunState.upgrade_spell(card.data)
 			Sfx.play("coin")
 			_upgraded_here = true

@@ -33,7 +33,7 @@ Not ours: enemy HP and attack factors in `data/rules.tres` / `GameRules` and ene
 
 ## Choices
 Battle side (done):
-- Lone Wolf: +50 Strength per empty spot (`lone_wolf_strength`); the +30% attack per spot (`lone_wolf_attack`) is gone.
+- Lone Wolf: no automatic bonus any more, two skills of the Mage (Dark: Strength, Light: less damage).
 - A Strength status point is 1 Strength (old stack x5). Recipes now get Strength like every hit.
 - Hero skills: Stun always 1 s; "sap" = Weak for 10 s; Block buff = 0.5 x skill power, Regen = stacks worth the same, Thorns = power / 60 (timed, 2 turns).
 - True damage now only ignores the element wheel (armor is gone); Block still takes it.
