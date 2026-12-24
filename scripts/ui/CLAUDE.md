@@ -91,3 +91,7 @@
 - Final boss attacks (`ui/fx/boss_fx.gd`, `BossFx`, looks only): a skill is a cinematic (`BossSkillAct`, one file per boss); `BattleScreen._boss_cast` holds the rest of the event batch until `IMPACT` (`holding()` is part of `_busy()`), after landing the shots in the air. Basic attacks and `boss_rule` steps are `BossSmallAct` and hold nothing.
 - Everything there is drawn from the clock `BattleScreen._process` advances (times fight speed): no tweens or particle nodes, at most `MAX_PARTS`, its own rng. Skipped fights (`with_shots` off) show nothing.
 - Pictures `art/fx/boss/` (sizes are read from the textures). Tests: `tests/boss_fx_tests.gd`.
+- List of all fight effects (`data/effects.json`, `FxList`): `status` dummy / final, `look` now (none / ugly / plain / good), `made` with, `priority` 1-4,
+  `cost` in PixelLab generations, `need`. Real art done: set `status` final, `made` pixellab, `look` good, `cost` 0 and run
+  `scripts/dev/fx_list_cli.gd`. Effects that no content names (`other/`, `zone/`) are added by hand. A merge conflict in
+  `docs/effects.md`: run the CLI again. Pictures of the effects, for before and after: `scripts/dev/fx_film.gd`.
