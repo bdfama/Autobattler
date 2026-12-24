@@ -71,6 +71,8 @@ func expected() -> Dictionary:
 			ids["boss/%s" % unit.id] = unit.ability_name
 		elif unit.resource_path.contains("/enemies/") and not unit.ability_effects.is_empty():
 			ids["ability/%s" % unit.id] = "%s (%s)" % [unit.ability_name, unit.display_name]
+	for skill: BossSkillData in _lib.boss_skills.values():
+		ids["boss/%s" % skill.id] = skill.display_name
 	for kind: StringName in load("res://scripts/ui/fx/boss_small_act.gd").LENGTHS:
 		var basic: bool = kind in bosses.BOSSES
 		ids["boss/%s%s" % [kind, "_attack" if basic else ""]] = String(kind).capitalize() + (" attack" if basic else "")

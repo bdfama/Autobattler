@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BossSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"kaleidoscope"
+boss = &"moth_empress"
+display_name = "Kaleidoscope"
+text = "Your combo turns into the next element. Your Mult stays."
+values = {}
+order = 1

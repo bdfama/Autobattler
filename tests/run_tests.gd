@@ -168,6 +168,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
@@ -5104,7 +5105,8 @@ func _test_music() -> void:
 	for world: String in ["1", "2", "3", "eternal"]:
 		for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 			fights[music.track_for("battle", world, type)] = true
-	check(fights.size() == 12, "every world and fight kind sounds different")
+	check(fights.size() == 10, "every world and fight kind sounds different, later bosses share the old intro")
+	check(music.track_for("battle", "2", MapNode.Type.BOSS) == "final_boss", "the boss of world 2 plays the old intro")
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true

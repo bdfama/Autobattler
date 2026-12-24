@@ -102,6 +102,7 @@ var fusion_rules: FusionRules = null
 var perk_rules: PerkRules = null
 ## The rule of the boss (EncounterData.rule); null without one.
 var boss_rules: BossRules
+var boss_skills: BossSkills ## Null without a boss with extra skills.
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
@@ -270,6 +271,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 	boss_rules = BossRules.create(self, encounter, act)
+	boss_skills = BossSkills.create(self, encounter, act)
 	_register_sources()
 	if relic_rules != null:
 		relic_rules.setup(self)
@@ -946,6 +948,8 @@ func step() -> Array[Dictionary]:
 		bond_rules.on_tick(self)
 	if boss_rules != null:
 		boss_rules.on_tick(self)
+	if boss_skills != null:
+		boss_skills.on_tick(self)
 	if totem_rules != null:
 		totem_rules.on_tick(self)
 	if tick % TICKS_PER_SECOND == 0:
@@ -1316,6 +1320,8 @@ func _count_card(element: int, cost: int, type: int) -> void:
 	charm_rules.on_card()
 	if boss_rules != null:
 		boss_rules.on_card(self, element, type)
+	if boss_skills != null:
+		boss_skills.on_card(element)
 	if pair != null:
 		_cast_pair(pair, link["kind"])
 
