@@ -3894,6 +3894,17 @@ func _click(at: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
 	await process_frame
 
 
+func _drag(from: Vector2, to: Vector2) -> void:
+	_mouse(from, true)
+	_mouse(from + Vector2(20, 14), null, MOUSE_BUTTON_LEFT, from)
+	await process_frame
+	await process_frame
+	_mouse(to, null, MOUSE_BUTTON_LEFT, from + Vector2(20, 14))
+	_mouse(to, false)
+	await process_frame
+	await process_frame
+
+
 func _test_battle_steps() -> void:
 	root.size = Vector2i(1280, 720)
 	var screen := await _battle_screen(0)
@@ -4035,6 +4046,21 @@ func _test_prep_chooser() -> void:
 	open.pressed.emit()
 
 	var moss: CardInstance = run.bench()[0]
+	var waiting := chooser.find_child("Hero_%d" % moss.uid, true, false)
+	var there := chooser.find_child("Hero_%d" % on_board.uid, true, false)
+	check(waiting != null and there != null and waiting.get_index() < there.get_index(),
+		"the chooser lists every hero, who waits first")
+	check(there.find_child("Placed", true, false) != null and waiting.find_child("Placed", true, false) == null,
+		"only the hero on the field is marked")
+	there.emit_signal("clicked", there)
+	check(team.get("held") == null and team.get("selected") == on_board and chooser.visible,
+		"a click on a placed hero only selects it")
+	await _drag(there.get_global_rect().get_center(), _center(screen, Vector2i(5, 8)))
+	check(run.board.get(Vector2i(5, 8)) == on_board and not run.board.has(Vector2i(3, 6)),
+		"a placed hero moves when dragged out of the chooser")
+	run.move_hero(Vector2i(5, 8), Vector2i(3, 6))
+	screen.call("_refresh_team")
+	team.call("select", null)
 	var energy: int = screen.energy
 	team.call("pick_up", moss)
 	check(not chooser.visible, "carrying a hero hides the chooser")
@@ -4047,6 +4073,7 @@ func _test_prep_chooser() -> void:
 	await _click(_center(screen, Vector2i(1, 7)))
 	check(run.board.get(Vector2i(1, 7)) == moss and not chooser.visible and corner.visible,
 		"nothing left to place: the chooser stays away")
+	check(open.visible, "the heroes can still be opened when all of them are placed")
 
 	# Dragging it off the field onto the drop zone refunds the energy.
 	team.call("select", null)
