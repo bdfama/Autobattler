@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/magma_eruption.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 60
+per_level = 60
+target = 2
+
+[resource]
+script = ExtResource("c")
+id = &"midas_flame"
+display_name = "Midas Flame"
+element = 3
+combo_type = 2
+rarity = 1
+cost = 1
+art = ExtResource("a")
+flavor_text = "A gilded blaze that pays out for every foe it burns down."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 3
+aim_radius = 1.6
+for_class = &"mage"
+gold_on_kill = 8
+gold_on_kill_per_level = 4

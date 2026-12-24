@@ -104,6 +104,13 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## First world (act) it is offered in.
 @export var min_act: int = 1
 
+## Gold for each enemy the card's own damage kills, and for being in a brewed recipe (half for a
+## partial one); per level above 1 comes on top.
+@export var gold_on_kill: int = 0
+@export var gold_on_kill_per_level: int = 0
+@export var gold_in_recipe: int = 0
+@export var gold_in_recipe_per_level: int = 0
+
 @export_group("Unlocking")
 @export var unlocked_by_default: bool = true
 ## Gems needed to unlock this card in the main menu.
@@ -179,7 +186,7 @@ func is_combat_card() -> bool:
 
 func build_description(level: int = 1) -> String:
 	if description != "":
-		return description
+		return _with_gold(description, level)
 	match kind:
 		Kind.HERO:
 			if is_totem():
@@ -213,8 +220,25 @@ func build_description(level: int = 1) -> String:
 				text += " " + linger_text(level)
 			if is_merged_spell():
 				text += " " + merge_text(level)
+			text = _with_gold(text, level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
+
+
+func gold_text(level: int = 1) -> String:
+	var parts: PackedStringArray = []
+	if gold_on_kill > 0:
+		parts.append("Kill: +%d gold." % (gold_on_kill + gold_on_kill_per_level * (level - 1)))
+	if gold_in_recipe > 0:
+		parts.append("In a recipe: +%d gold." % (gold_in_recipe + gold_in_recipe_per_level * (level - 1)))
+	return " ".join(parts)
+
+
+func _with_gold(text: String, level: int) -> String:
+	var gold := gold_text(level)
+	if gold == "":
+		return text
+	return gold if text == "" else text + " " + gold
 
 
 ## "Stays 2 turns: 20 damage per second to enemies in it."; empty when it does not stay.
@@ -422,6 +446,10 @@ static func merge_of(a: CardData, b: CardData, detonate := false) -> CardData:
 	card.aim_radius = aimed.aim_radius
 	card.aim_shape = aimed.aim_shape
 	card.spell_group = a.spell_group if a.spell_group != SpellGroup.NONE else b.spell_group
+	card.gold_on_kill = maxi(a.gold_on_kill, b.gold_on_kill)
+	card.gold_on_kill_per_level = maxi(a.gold_on_kill_per_level, b.gold_on_kill_per_level)
+	card.gold_in_recipe = maxi(a.gold_in_recipe, b.gold_in_recipe)
+	card.gold_in_recipe_per_level = maxi(a.gold_in_recipe_per_level, b.gold_in_recipe_per_level)
 	card.in_reward_pool = false
 	card.for_class = a.for_class if a.for_class != &"" else b.for_class
 	_merged[merged_id] = card

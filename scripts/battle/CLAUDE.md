@@ -116,3 +116,8 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - You get a third (`YOU_STEAL`) of lifesteal from these relics: alone you deal so much damage that full lifesteal decides a run.
 - Player skills that wait or raise (`PlayerSkillEffect`, state in `PlayerSkillRules`, `sim.skill_rules`): Last Order, Iron Thorns, Shield Wall, Echo, Attunement. `sim.unlock_facts()` gives the facts of a fight to `RunState.note_fight` for the unlock goals.
 - `FightDeck`: hand, pile, discard and energy of a fight, shared by the battle screen and the bot. The hand stays: `end_turn()` only discards curses, `new_hand()` at `turn_start` draws `hand_size` more up to `rules.max_hand_size` deck cards; `last_drawn` = its new cards (only those curses strike). Cards leave for the recipe slot with `take()` at any time in planning, for free; `give_back` always fits. `kept` = cards outside the deck (bond card). The bot plays poor cards when the next draw would not fit.
+
+## Fight gold (`GoldRules` = `sim.gold_rules`, always there; no rng, never changes a fight)
+- Bounty / Plunder numbers in `HeroClassData` (`gold_text`), a merged hero has both classes; boss and champion kills x`gold_boss_factor`, Plunder at most `gold_attack_payouts` per hero. Summoned and taken-over units neither pay nor earn.
+- `use_gold(recipe_gold, per_right)` (PlayerClassData) pays whole recipes; `CardData.gold_in_recipe` pays in the slot (half, rounded up, for a partial), `gold_on_kill` for kills by the card's own effects (not zones or DoT).
+- Event `gold` {unit, at, amount, kind: kill / attacks / recipe / card}; `gold_earned()`, `gold_rows()`, `unlock_facts()["gold"]`. The run does not add it to its gold here.

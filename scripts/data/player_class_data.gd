@@ -40,6 +40,9 @@ extends Resource
 ## The same for the attack of enemies.
 @export var enemy_attack_per_act: Array[float] = []
 @export var starting_gold: int = 50
+## A whole recipe brewed in a fight pays recipe_gold + recipe_gold_per_right per right card.
+@export var recipe_gold: int = 0
+@export var recipe_gold_per_right: int = 0
 ## The deck this class starts with until the player saves their own.
 @export var starting_deck: Array[CardData] = []
 ## What a deck of this class holds, counted apart: combat cards, skills and heroes.

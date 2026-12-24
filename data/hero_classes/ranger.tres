@@ -36,3 +36,6 @@ power_factor = 0.51
 shapes = Array[int]([2, 3])
 support_reach = 10
 support_share = 1.0
+attacks_per_gold = 5
+attack_gold = 3
+attack_gold_per_level = 1

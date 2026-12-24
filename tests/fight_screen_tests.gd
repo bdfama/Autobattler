@@ -43,6 +43,7 @@ func run() -> void:
 	await _test_projectiles()
 	await _test_big_hits()
 	await _test_detonate_shows()
+	await _test_gold()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -961,3 +962,61 @@ func _test_detonate_shows() -> void:
 	t.check(reward.get_node_or_null("Detonate") != null and plain.get_node_or_null("Detonate") == null, "a Detonate offer has the bomb badge")
 	reward.free()
 	plain.free()
+
+
+## Gold earned in a fight: coins over the field, the counter, the parts on the victory screen and
+## the gold trait of a hero.
+func _test_gold() -> void:
+	var data: Resource
+	for id: StringName in t.lib.cards:
+		var card: Resource = t.lib.cards[id]
+		if card.unit != null and card.unit.hero_class != null and card.unit.hero_class.kill_gold > 0 and not card.shelved:
+			data = card
+			break
+	var hero := CardInstance.new(data)
+	await _open({Vector2i(3, 6): hero})
+	var earned: Control = _screen._header.get_node("Earned")
+	t.check(not earned.visible and earned.tooltip_text.contains("when you win"), "no gold counter before something is earned")
+	var sim: BattleSim = _screen.sim
+	var unit: BattleUnit = sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER and not u.is_commander)[0]
+	var foe: BattleUnit = sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY)[0]
+	var events: Array[Dictionary] = []
+	for i in 3:
+		events.append({"type": "gold", "unit": unit.id, "at": foe.id, "amount": 5, "kind": &"kill"})
+	events.append({"type": "gold", "unit": sim.commander.id, "at": "", "amount": 2, "kind": &"recipe"})
+	_screen._apply_events(events)
+	await t.process_frame
+	var pops: Array = _screen._gold_pops
+	t.check(pops.size() == 4 and pops[0].get_node("Value").text == "+5", "a coin per payment")
+	var apart := true
+	for i in pops.size():
+		for j in range(i + 1, pops.size()):
+			apart = apart and not pops[i].get_global_rect().intersects(pops[j].get_global_rect())
+	t.check(apart, "coins do not cover each other")
+	t.check(earned.visible and earned.get_node("Value").text == "+17", "the counter adds them up: " + earned.get_node("Value").text)
+
+	var shot := {"unit": unit.id, "target": foe.id, "events": [{"type": "damage", "target": foe.id}] as Array[Dictionary]}
+	_screen._shots.append(shot)
+	t.check(_screen._wait_for_shot({"type": "gold", "unit": unit.id, "at": foe.id, "amount": 5, "kind": &"kill"}, {})
+		and shot["events"].size() == 2, "a kill by a projectile pays when it lands")
+	_screen._shots.clear()
+
+	var kit = load("res://scripts/ui/victory_panel.gd")
+	var panel = kit.new().setup(true, 3.0, 40, sim.team_stats(), sim.source_stats(), [], t.lib, 1.0,
+		EncounterData.Kind.NORMAL, 3)
+	panel.show_gold_parts([{"kind": &"kill", "unit": unit.id, "amount": 10}, {"kind": &"card", "unit": sim.commander.id, "amount": 4},
+		{"kind": &"recipe", "unit": sim.commander.id, "amount": 6}] as Array[Dictionary])
+	_screen.add_child(panel)
+	var tip: String = panel._boxes[2].tooltip_text
+	t.check(tip.contains("Fight reward: 20") and tip.contains("Bounty (%s): 10" % data.display_name)
+		and tip.contains("Recipes: 6\nCards: 4\nInterest: 3"), "the gold tooltip lists the parts: " + tip)
+
+	var heroes = load("res://scripts/ui/hero_panel.gd")
+	var details = heroes.new()
+	_screen.add_child(details)
+	details.show_hero(hero, unit)
+	var row: Node = details.find_child("GoldTrait", true, false)
+	t.check(row != null and row.get_node("Words").tooltip_text == data.unit.hero_class.gold_text(1), "the hero panel names the gold trait")
+	_screen.queue_free()
+	await t.process_frame
+

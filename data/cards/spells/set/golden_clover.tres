@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/herbal_poultice.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("heal_effect")
+amount = 90
+per_level = 30
+target = 10
+
+[resource]
+script = ExtResource("c")
+id = &"golden_clover"
+display_name = "Golden Clover"
+element = 2
+rarity = 0
+cost = 1
+art = ExtResource("a")
+flavor_text = "A lucky four-leaf sprig that heals an ally and pays out in every recipe."
+spell_group = 2
+effects = Array[ExtResource("e")]([SubResource("E0")])
+max_uses = 3
+aim_radius = 0.8
+for_class = &"mage"
+gold_in_recipe = 10
+gold_in_recipe_per_level = 4

@@ -75,6 +75,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	sim.use_charms(run.charms, run.charm_context())
 	sim.power = run.power
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels, run.recipe_elements)
+	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
@@ -184,7 +185,12 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
 		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)
 		if sim.winner == "player": stat[k].w += 1
+	var last_act: int = run.act
+	var earned: int = sim.gold_earned() if sim.has_method(&"gold_earned") else 0
+	if sim.winner == "player": run.roll_battle_gold(earned)
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
+	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards
+		print("G %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned])
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
