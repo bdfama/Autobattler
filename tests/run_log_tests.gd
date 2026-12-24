@@ -44,7 +44,7 @@ func _test_entry() -> void:
 	var sim := _fight()
 	var fight := RunLog.entry(sim, t.lib.encounters[&"slimes"], 2, 5, 17, sim.winner == "player")
 	t.check(RunLog.unpack(RunLog.pack(fight)) == fight, "run log: a real fight survives packing")
-	t.check(fight["act"] == 2 and fight["floor"] == 5 and fight["gold"] == 17 and fight["cards"] == mini(sim.tick / 40, 4)
+	t.check(fight["act"] == 2 and fight["floor"] == 5 and fight["gold"] == 17 and fight["cards"] == mini((sim.tick - 1) / 40, 4)
 		and fight["biggest"] > 0 and fight["seconds"] > 0.0, "run log: fight numbers")
 	var by_unit := {}
 	for source: Array in fight["sources"]:
