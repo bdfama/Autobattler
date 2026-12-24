@@ -2,7 +2,7 @@
 
 All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRules`). Edit `.tres` files directly.
 
-- Card: `CardData` in `data/cards/<kind>` (kind HERO / SPELL / ITEM / PLAYER / CURSE / SKILL; cost, element, rarity). Hero: set `unit`. Spell: effects + `max_uses`. Skill: active = effects + `skill_mana`; passive = no effects, only the bonuses (attack, HP, speed, crit, magic, on-hit in the card's element). The old ITEM kind still works but has no content. Curse: `in_reward_pool` off, effects with ALL_ALLIES / SELF targets.
+- Card: `CardData` in `data/cards/<kind>` (kind HERO / SPELL / ITEM / PLAYER / CURSE / SKILL; cost, element, rarity). Hero: set `unit`. Spell: effects. Skill: active = effects + `skill_mana`; passive = no effects, only the bonuses (`bonus_*`: attack, HP, APT, Crit, Strength, Block, Thorns, `bonus_stats`; on-hit in the card's element). Attack skills and defense skills are not labelled: the stats say whom they suit. The old ITEM kind still works but has no content. Curse: `in_reward_pool` off, effects with ALL_ALLIES / SELF targets.
 - Unit: `UnitData` in `data/units/heroes` or `data/units/enemies` (stats, combat stats, range, zone, on-hit effects, ability name/mana/effects, optional `sprite_frames`).
 - Totem (Mage): `UnitData` with `totem` in `data/units/totems` plus a HERO card with `for_class = &"mage"` in `data/cards/totems` (`min_act` = first world). Tune `totem_values`, the text follows.
 - Heroes: 40 (20 Nature, 20 Mech). Their numbers are in `data/hero_classes/*.tres` (6 classes: stats, growth, reach, `power_factor`) and `HeroSkill.TEMPLATES`; the unit only has type, element, 16 `skill_names`, `skill_statuses` (`BattleUnit.Status`, -1 = none) and `skill_buffs` (`HeroSkill.Buff`). `UnitData.use_class()` adds a small twist per type and element. Old heroes with fixed numbers live in `tests/fixtures` for the rule tests only.
@@ -21,6 +21,10 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 
 - Fusion skill: `FusionSkillData` in `data/fusion_skills/<hero unit id>.tres` (tune `values`, the text follows). Hero perks are the 12 with a `rule` (fight code in `PerkRules`) plus spark, tactician and treasure_hunter; the plain stat perks are for skills only.
 
+## Enemy strength and World End
+- Enemy HP and attack: one start and end factor per world in `rules.tres` (`enemy_hp_start/_end`, `enemy_attack_start/_end`), a straight line over the floors; `eternal_hp_growth` / `eternal_attack_growth` per floor after the last world. Attack never drops from a world into the next.
+- World End: `world_end_turn`, `world_end_steps`. Boss rules: `hp_factors`, `attack_factors` (attack stat), `skill_factors` (flat skill damage) per form.
+
 ## Relics
 - `data/relics/` = 22 older relics (mostly for You), `data/relics/set/` = the 100 of the Nature + Mech set (`RuleRelicEffect`, see
   `scripts/battle/CLAUDE.md`). Icons in `art/relics/` and `art/relics/set/` (64x64, only the icon on a transparent background: the game draws the rest).
@@ -30,7 +34,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 ## Spells
 - `data/cards/spells/` = 9 older spells, `data/cards/spells/set/` = the 100 of the Nature + Mech set, icons in `art/cards/spells/` (square, only the icon on a transparent background; `CardFace.back_of(element)` draws the glow behind it).
 - The card text is generated from the effects; `flavor_text` is Davy's sentence (hover text). `spell_group` gives the bonuses of levels 2-4.
-- Common / Rare cost 1 energy (3 / 2 uses), Epic 2, Legendary 3 (2 uses). `aim_shape` circle, row or column; radius: one unit 0.8,
+- Common / Rare cost 1 energy, Epic 2, Legendary 3. Cards have no number of uses. `aim_shape` circle, row or column; radius: one unit 0.8,
   3x3 1.6, "all" 3.7 (a whole side when aimed at its middle), row or column 0.9 = two lines.
 - Offers: `spell_offer_share`, `card_rarity_weights` and `known_spell_share` in `GameRules`. A low `known_spell_share` costs the Mage wins:
   spells you own then hardly level up. Measure spells with `tests/balance/spells.py`.
@@ -53,5 +57,5 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Big numbers: flat HP, damage, healing and block are in tens (a hero has 400-1,000 HP, a spell does 150-400). One stack of Burn, Poison, Regen,
   Strength or Thorns is worth `BattleUnit.STACK_POWER` (5). A JSON file from before that is raised while importing (`ContentJson.FLAT_FIELDS`).
 - `combo_type` of a card: 0 Chain, 1 Bridge (spell group Buff, War Cry, Focus, Barrier), 2 Detonate (9 heavy hits). `data/bridges/` = the extra effect of a Bridge between two elements, `data/combos/` = reactions, fused skills and the skill of a broken chain.
-- `data/player_skills/`: spells (`kind` 3, `cost` 0, `max_uses` 0, `in_reward_pool` false, `charge_seconds`) that belong to a player; the starting two are listed in `skills` of `data/classes/*.tres`: one Detonate and one Bridge. They are not in `ContentLibrary.cards`.
-- Own cards of a Player (`PlayerClassData.own_cards`): basic attacks and signature cards, 1 energy, `max_uses = 0`. A relic with `SwapCardRelicEffect` turns one basic attack into another element; cards that only exist that way are `shelved` (`earth_strike`, `thunder_strike`).
+- `data/player_skills/`: spells (`kind` 3, `cost` 0, `in_reward_pool` false, `charge_seconds`) that belong to a player; the starting two are listed in `skills` of `data/classes/*.tres`: one Detonate and one Bridge. They are not in `ContentLibrary.cards`.
+- Own cards of a Player (`PlayerClassData.own_cards`): basic attacks and signature cards, 1 energy. A relic with `SwapCardRelicEffect` turns one basic attack into another element; cards that only exist that way are `shelved` (`earth_strike`, `thunder_strike`).

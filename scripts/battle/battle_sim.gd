@@ -54,10 +54,8 @@ const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical
 	"Reflect": &"physical"}
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
 const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
-## HP You pay yourself: Lone Wolf does not lower it.
-const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "zone_end", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -84,6 +82,8 @@ static var relic_pool: Array[RelicData] = []
 var mult: TeamMult
 ## The timed charms; empty without any.
 var charm_rules := CharmRules.new()
+## Gold earned in the fight (heroes, cards, recipes).
+var gold_rules: GoldRules
 ## The recipe slot; does nothing without use_recipes().
 var recipes: RecipeRules
 ## A full charge bar of your side becomes a free skill card instead of casting when the turn runs
@@ -100,14 +100,13 @@ var fusion_rules: FusionRules = null
 var perk_rules: PerkRules = null
 ## The rule of the boss (EncounterData.rule); null without one.
 var boss_rules: BossRules
+var boss_skills: BossSkills ## Null without a boss with extra skills.
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
 var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, or walking there.
 var _queue_ready: int = 0 ## First tick the next queued skill may cast.
 var linger_rules := LingerRules.new()
-## Power of the run (RunState.power): multiplies the same damage as the Mult. Set it before start().
-var power: float = 1.0
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
@@ -126,7 +125,7 @@ var biggest_hit: int = 0
 var cards_played: int = 0
 
 var _events: Array[Dictionary] = []
-## The player's gear holder; null = no You rules (no Lone Wolf, no own attacks).
+## The player's gear holder; null = no You rules (no own attacks).
 var _you: CardInstance = null
 var _you_fights: bool = false
 ## Your own skills, and how many turns each has charged (full = ready).
@@ -137,9 +136,12 @@ var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
 var _cheated_death: bool = false
+## World End decided the fight against You.
+var lost_to_world_end: bool = false
+## World End is taking its toll: the result is decided after all of it, and at its last step nobody
+## comes back.
+var _world_ending: int = 0 ## The percent of the step being resolved; 0 = none.
 var _run_max_hp: int = 1
-## Damage on You is divided by this (Lone Wolf); costs You pay yourself are not.
-var _you_toughness: float = 1.0
 var _lifesteal_pool: float = 0.0
 ## Target of the SELF effects of the spell being played.
 var _spell_focus: BattleUnit = null
@@ -178,6 +180,10 @@ var _magic: bool = false
 ## The spell whose own effects are resolving, for its level bonuses; empty for everything else
 ## (reactions, relic effects, perks).
 var _spell: Dictionary = {}
+## Factor on the damage of cards in this world (PlayerClassData.card_power()); set before start().
+var card_power: float = 1.0
+## Part of a hit that You take (PlayerClassData.damage_taken); set before start().
+var damage_taken: float = 0.25
 ## Heroes that fell this fight, first one first.
 var _fallen: Array[BattleUnit] = []
 ## Extra percent damage of the reaction that is resolving ("reaction" stat).
@@ -187,7 +193,7 @@ var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 var _class_hp: float = 1.0
 var _class_attack: float = 1.0
 ## Floors of this world before this fight.
-var _floors_done: int = 0
+var _floor_number: int = 1
 
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
@@ -204,6 +210,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	mult = TeamMult.new(rules, _emit)
 	mult.scale_gains(rules.mult_gain_factor(act))
 	recipes = RecipeRules.new(self)
+	gold_rules = GoldRules.new(self, encounter)
 	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
 	rng.seed = seed_value
@@ -221,7 +228,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	_hero_count = heroes.filter(func(entry: Dictionary) -> bool: return not entry["card"].data.is_totem()).size()
 	_run_max_hp = player_max_hp
 	_act_number = act
-	_floors_done = maxi(floor_number - 1, 0)
+	_floor_number = floor_number
 	_setup_you(floor_number, act)
 	var hero_cells: Dictionary = {}
 	for entry in heroes:
@@ -229,7 +236,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			hero_cells[entry["cell"]] = true
 	for entry in heroes:
 		var card: CardInstance = entry.get("build", entry["card"])
-		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, _start_cell(entry["cell"], hero_cells, PLAYER_FIRST_ROW, BOARD_HEIGHT - 1), 1.0)
+		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, _start_cell(entry["cell"], hero_cells, PLAYER_FIRST_ROW, BOARD_HEIGHT - 1))
 		unit.card = entry["card"]
 		_equip(unit, card)
 		if unit.is_totem():
@@ -243,7 +250,6 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		# Damage taken in earlier fights stays until a campfire or well heals it.
 		unit.hp = maxi(int(round(unit.max_hp * (1.0 - card.wound))), 1)
 		units.append(unit)
-	var scaling := enemy_scaling(rules, floor_number, act)
 	_encounter_kind = encounter.kind
 	var taken: Dictionary = {}
 	for slot in encounter.enemies:
@@ -254,8 +260,8 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			var cell := _start_cell(slot.cell, taken, 0, PLAYER_FIRST_ROW - 1)
 			# Beside a boss with a rule the others grow with the worlds too.
 			var level := slot.level if encounter.rule == null else mini(slot.level, act)
-			units.append(_make_unit(slot.unit, level, Team.ENEMY, cell, scaling))
-	_add_reinforcements(encounter, act, scaling, taken)
+			units.append(_make_unit(slot.unit, level, Team.ENEMY, cell))
+	_add_reinforcements(encounter, act, taken)
 	for unit in units + ([commander] as Array[BattleUnit]):
 		set_bar(unit)
 	if encounter.kind == EncounterData.Kind.ELITE:
@@ -265,6 +271,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 	boss_rules = BossRules.create(self, encounter, act)
+	boss_skills = BossSkills.create(self, encounter, act)
 	_register_sources()
 	if relic_rules != null:
 		relic_rules.setup(self)
@@ -312,7 +319,7 @@ func _start_cell(cell: Vector2i, taken: Dictionary, rows_from: int, rows_to: int
 	return free
 
 
-## The player as a fighter (with gear) and the Lone Wolf bonus (whenever `you` is given).
+## The player as a fighter (with gear) and what relics give You (whenever `you` is given).
 func _setup_you(floor_number: int, act: int) -> void:
 	if _you == null:
 		return
@@ -330,8 +337,7 @@ func _setup_you(floor_number: int, act: int) -> void:
 			for perk in item.perks:
 				perk.apply_to_unit(commander)
 		_add_skills(commander, _you)
-	var empty := _empty_spots()
-	var strength := empty * rules.lone_wolf_strength
+	var strength := 0
 	var hp_percent := 0
 	for relic in relics:
 		for effect in relic.effects:
@@ -339,23 +345,9 @@ func _setup_you(floor_number: int, act: int) -> void:
 				strength += effect.you_strength(_hero_count)
 				hp_percent += effect.you_hp_percent()
 	commander.strength += strength
-	_you_toughness = 1.0 + empty * rules.lone_wolf_hp
 	commander.max_hp = int(round(commander.max_hp * (1.0 + hp_percent / 100.0)))
 	# The same fraction as in the run, so bonus HP never heals you between fights.
 	commander.hp = maxi(floori(commander.max_hp * health), 1)
-
-
-func _empty_spots() -> int:
-	return maxi(rules.lone_wolf_spots - _hero_count, 0)
-
-
-## Lone Wolf bonuses of this fight, for the UI: empty spots and percentages.
-## "less_damage" is the share of damage You don't take; "hp" is always 0 (the bar stays).
-func you_bonus() -> Dictionary:
-	var empty := _empty_spots() if _you != null else 0
-	return {"spots": empty, "strength": empty * rules.lone_wolf_strength,
-		"hp": 0,
-		"less_damage": int(round((1.0 - 1.0 / (1.0 + empty * rules.lone_wolf_hp)) * 100.0))}
 
 
 ## Hybrid heroes: a share of the merged-in hero's stats, plus its on-hit effects and ability.
@@ -503,6 +495,20 @@ func use_recipes(list: Array[RecipeData], levels: Dictionary, element_boosts: Di
 	recipes.setup(list, levels, element_boosts)
 
 
+## The recipe gold of this Player (PlayerClassData); call before start().
+func use_gold(recipe_gold: int, recipe_gold_per_right: int) -> void:
+	gold_rules.use_gold(recipe_gold, recipe_gold_per_right)
+
+
+## Gold earned in this fight, and per kind and unit: {"kind", "unit", "amount"}.
+func gold_earned() -> int:
+	return gold_rules.earned()
+
+
+func gold_rows() -> Array[Dictionary]:
+	return gold_rules.rows()
+
+
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
 func use_player_skills(cards: Array[CardData]) -> void:
 	player_skills.clear()
@@ -518,7 +524,7 @@ func use_player_skills(cards: Array[CardData]) -> void:
 ## on the board, so they leave those out.
 func use_companions(cards: Array[CardInstance]) -> void:
 	for card in cards:
-		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, PLAYER_CELL, 1.0)
+		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, PLAYER_CELL)
 		unit.companion = true
 		unit.id = "companion_%d" % companions.size()
 		unit.card = card
@@ -554,37 +560,33 @@ func _companion_team() -> Array[BattleUnit]:
 	return team
 
 
-static func mult_hp_factor(p_rules: GameRules, act: int) -> float:
-	var steps := p_rules.mult_hp_per_act
-	if steps.is_empty():
-		return 1.0
-	return steps[clampi(act - 1, 0, steps.size() - 1)] * pow(p_rules.mult_hp_eternal, maxi(act - steps.size(), 0))
+## Enemy HP factor of a floor (GameRules.enemy_hp_start / enemy_hp_end, Eternal eternal_hp_growth).
+static func enemy_hp_curve(p_rules: GameRules, floor_number: int, act: int) -> float:
+	return _enemy_curve(p_rules, p_rules.enemy_hp_start, p_rules.enemy_hp_end, p_rules.eternal_hp_growth, floor_number, act)
 
 
-## Share of enemy HP on a floor of world 1 (GameRules.early_hp).
-static func early_hp_factor(p_rules: GameRules, act: int, floors_done: int) -> float:
-	return p_rules.early_hp[floors_done] if act == 1 and floors_done < p_rules.early_hp.size() else 1.0
+static func enemy_attack_curve(p_rules: GameRules, floor_number: int, act: int) -> float:
+	return _enemy_curve(p_rules, p_rules.enemy_attack_start, p_rules.enemy_attack_end, p_rules.eternal_attack_growth,
+		floor_number, act)
 
 
-## Enemy attack per world and floor (GameRules.enemy_attack_per_act and enemy_attack_per_floor).
-static func attack_growth(p_rules: GameRules, act: int, floors_done: int) -> float:
-	return GameRules.per_act(p_rules.enemy_attack_per_act, act) * pow(1.0 + p_rules.enemy_attack_per_floor, floors_done)
-
-
-## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)
-## every act multiplies it again, so the endless mode keeps getting harder.
-static func enemy_scaling(p_rules: GameRules, floor_number: int, act: int) -> float:
-	var scaling := 1.0 + p_rules.enemy_scaling_per_floor * maxi(floor_number - 1, 0) \
-		+ p_rules.enemy_scaling_per_act * maxi(act - 1, 0)
-	var eternal_acts := act - p_rules.bosses_per_act.size()
-	if eternal_acts > 0:
-		scaling *= pow(p_rules.eternal_scaling, eternal_acts)
-	return scaling
+## A straight line from the start of a world to its boss floor; after the last world of the run it goes on
+## from that world's end, per floor.
+static func _enemy_curve(p_rules: GameRules, starts: Array[float], ends: Array[float], growth: float,
+		floor_number: int, act: int) -> float:
+	var floors_done := maxi(floor_number - 1, 0)
+	var world := clampi(mini(act, p_rules.worlds_per_run), 1, starts.size())
+	if act > p_rules.worlds_per_run:
+		var per_act := p_rules.map_floors + p_rules.eternal_bosses - 1
+		return ends[world - 1] * pow(growth, (act - p_rules.worlds_per_run - 1) * per_act + floors_done + 1)
+	var bosses: int = p_rules.bosses_per_act[clampi(act - 1, 0, p_rules.bosses_per_act.size() - 1)]
+	var share := clampf(float(floors_done) / maxi(p_rules.map_floors + bosses - 2, 1), 0.0, 1.0)
+	return lerpf(starts[world - 1], ends[world - 1], share)
 
 
 ## From act 2 on, normal and elite fights bring extra enemies (copies of the encounter's
 ## units) so the board fills up as the run goes on.
-func _add_reinforcements(encounter: EncounterData, act: int, scaling: float, taken: Dictionary) -> void:
+func _add_reinforcements(encounter: EncounterData, act: int, taken: Dictionary) -> void:
 	if encounter.kind == EncounterData.Kind.BOSS or act <= 1:
 		return
 	var pool: Array[EncounterSlot] = []
@@ -605,7 +607,7 @@ func _add_reinforcements(encounter: EncounterData, act: int, scaling: float, tak
 		if cell == Vector2i(-1, -1):
 			return
 		taken[cell] = true
-		units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, cell, scaling))
+		units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, cell))
 
 
 ## The toughest enemy of an elite fight curses the player when its mana is full.
@@ -635,7 +637,7 @@ func _mark_bosses() -> void:
 		unit.is_boss = unit.team == Team.ENEMY and unit.data == toughest
 
 
-func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling: float) -> BattleUnit:
+func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i) -> BattleUnit:
 	var unit := BattleUnit.new()
 	unit.data = data
 	unit.team = team
@@ -643,13 +645,11 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.element = data.element
 	unit.level = level
 	unit.cell = cell
-	var stat_mult := rules.level_multiplier(level) * scaling
-	var hp_mult := stat_mult
-	var attack_mult := stat_mult
+	var hp_mult := rules.level_multiplier(level)
+	var attack_mult := hp_mult
 	if team == Team.ENEMY:
-		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number) * pow(1.0 + rules.enemy_hp_per_floor, _floors_done)
-		hp_mult *= early_hp_factor(rules, _act_number, _floors_done) * _class_hp
-		attack_mult *= _enemy_attack_factor() * attack_growth(rules, _act_number, _floors_done) * _class_attack
+		hp_mult *= _enemy_hp_factor() * enemy_hp_curve(rules, _floor_number, _act_number) * _class_hp
+		attack_mult *= _enemy_attack_factor() * enemy_attack_curve(rules, _floor_number, _act_number) * _class_attack
 	if data.hero_class != null and team == Team.PLAYER:
 		hp_mult = data.hp_at(level, 1.0) / data.max_hp
 		attack_mult = data.attack_at(level, 1.0) / data.attack
@@ -750,6 +750,15 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 	unit.attack += data.bonus_attack * level
 	unit.max_hp += data.bonus_hp * level
 	unit.hp += data.bonus_hp * level
+	if data.bonus_hp_percent != 0:
+		var more := roundi(unit.max_hp * data.bonus_hp_percent * level / 100.0)
+		unit.max_hp += more
+		unit.hp += more
+	unit.block_percent += data.bonus_block_percent * level
+	if data.bonus_thorns != 0:
+		unit.change_status(BattleUnit.Status.THORNS, data.bonus_thorns * level)
+	if not data.bonus_stats.is_empty():
+		add_mod(unit, "gear:%s" % data.id, data.gear_stats(level), 0.0)
 	unit.crit_chance += data.bonus_crit * level
 	unit.bonus_hits += data.bonus_attacks * level
 	unit.strength += data.bonus_strength * level
@@ -786,7 +795,7 @@ func start() -> Array[Dictionary]:
 	_emit("turn_start", {"turn": turn})
 	_emit("mult", {"value": mult.value(), "gain": mult.value() - 1.0, "id": &"start", "index": -1})
 	# Set directly: it is what the unit brings, not Block that somebody gave.
-	for unit in units:
+	for unit: BattleUnit in units + ([commander] as Array[BattleUnit]):
 		unit.block += int(round(unit.max_hp * unit.block_percent / 100.0))
 	for relic in relics:
 		for effect in relic.effects:
@@ -927,6 +936,8 @@ func step() -> Array[Dictionary]:
 		bond_rules.on_tick(self)
 	if boss_rules != null:
 		boss_rules.on_tick(self)
+	if boss_skills != null:
+		boss_skills.on_tick(self)
 	if totem_rules != null:
 		totem_rules.on_tick(self)
 	if tick % TICKS_PER_SECOND == 0:
@@ -948,7 +959,6 @@ func step() -> Array[Dictionary]:
 	if tick % TICKS_PER_SECOND == 0 and not finished:
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_second(self, tick / TICKS_PER_SECOND))
 	if not finished:
-		_overtime()
 		if rules.energy_regen_seconds > 0 and tick % (rules.energy_regen_seconds * TICKS_PER_SECOND) == 0:
 			_emit("energy_regen", {"amount": 1})
 	_check_end()
@@ -958,8 +968,11 @@ func step() -> Array[Dictionary]:
 	return _take_events()
 
 
-## The turn is over: skills charge and the player plays again.
+## The turn is over: World End, then skills charge and the player plays again.
 func _next_turn() -> void:
+	_world_end()
+	if finished:
+		return
 	_emit("turn_end", {"turn": turn})
 	planning = true
 	_charge_turn()
@@ -1170,6 +1183,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
 	if totem_rules != null:
 		casts += totem_rules.on_spell(self, card.data)
+	gold_rules.casting = card
 	for _cast in casts:
 		for i in card.data.effects.size():
 			if card.data.effects[i] == null:
@@ -1181,6 +1195,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 				_spell["index"] = i
 			card.data.effects[i].apply(self, commander, card.effect_level() - 1)
 	_current_element = card.data.element
+	gold_rules.casting = null
 	if totem_rules != null:
 		totem_rules.after_spell(self, _spell["hits"])
 	if card.data.linger_turns > 0 and _aim != NO_AIM:
@@ -1223,7 +1238,7 @@ func spell_radius(card: CardInstance) -> float:
 ## Factor on the damage of a spell's effects of `element`.
 func _spell_factor(data: CardData, element: int) -> float:
 	var factor := 1.0 + GameRules.SAME_ELEMENT_MERGE_BONUS / 100.0 if data.has_same_element_bonus() else 1.0
-	return factor * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
+	return factor * card_power * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
 
 
 ## The element a card counts as in the combo: of a merged spell the half that fits, the first
@@ -1291,6 +1306,8 @@ func _count_card(element: int, cost: int, type: int) -> void:
 	charm_rules.on_card()
 	if boss_rules != null:
 		boss_rules.on_card(self, element, type)
+	if boss_skills != null:
+		boss_skills.on_card(element)
 	if pair != null:
 		_cast_pair(pair, link["kind"])
 
@@ -1732,21 +1749,77 @@ func _restart_cooldown(unit: BattleUnit, interval: float) -> void:
 	unit.attack_cooldown = interval + (unit.attack_cooldown if unit.attack_cooldown > -1.0 + COOLDOWN_EPSILON else 0.0)
 
 
-## Damage factor of a fight that drags on: from rules.fury_seconds on, everyone hits harder.
-func fury() -> float:
-	return 1.0 + maxf(float(tick) / TICKS_PER_SECOND - rules.fury_seconds, 0.0) * rules.fury_per_second
+## The turn at whose end World End first strikes.
+func world_end_start() -> int:
+	return rules.world_end_turn - int(_doomsday("early"))
 
 
-## After overtime starts, every living enemy chips the player each second.
-func _overtime() -> void:
-	if tick == rules.fury_seconds * TICKS_PER_SECOND:
-		_emit("fury", {})
-	if tick < rules.overtime_seconds * TICKS_PER_SECOND or tick % TICKS_PER_SECOND != 0:
+## Percent of max HP everyone loses at the end of `p_turn`; 0 before World End.
+func world_end_percent(p_turn: int) -> int:
+	var step_index := p_turn - world_end_start()
+	if step_index < 0 or rules.world_end_steps.is_empty():
+		return 0
+	return roundi(rules.world_end_steps[mini(step_index, rules.world_end_steps.size() - 1)] * 100.0)
+
+
+## Whether World End at the end of `p_turn` passes You and your side by (Doomsday Clock).
+func world_end_spares(p_turn: int) -> bool:
+	var step_index := p_turn - world_end_start()
+	return step_index >= 0 and step_index < int(_doomsday("spared"))
+
+
+## Turns that still run in full before World End strikes; 0 = it strikes when this turn ends.
+func turns_until_world_end() -> int:
+	return maxi(world_end_start() - turn, 0)
+
+
+func _doomsday(key: String) -> float:
+	return relic_rules.val(&"doomsday", key) if relic_rules != null and relic_rules.has(&"doomsday") else 0.0
+
+
+## Everyone loses the same share of max HP at the same moment: no Block, resists, Mult, thorns or
+## reflect. Below 100% saves still work; the last step nothing survives. The win is checked first.
+func _world_end() -> void:
+	var percent := world_end_percent(turn)
+	if percent <= 0:
 		return
-	if tick == rules.overtime_seconds * TICKS_PER_SECOND:
-		_emit("overtime", {})
-	for unit in living(Team.ENEMY):
-		lose_hp(commander, maxi(unit.attack / 3, 1), "Overtime", unit)
+	var spared := world_end_spares(turn)
+	var last := percent >= 100
+	_emit("world_end", {"turn": turn, "percent": percent, "spared": spared})
+	var hit: Array[BattleUnit] = []
+	var lost: Dictionary = {}
+	for unit in _all_living():
+		# A taken-over enemy is still an enemy here.
+		if spared and unit.team == Team.PLAYER and not unit.flags.has("taken"):
+			continue
+		var before := unit.hp
+		unit.hp = 0 if last else maxi(before - maxi(roundi(unit.max_hp * percent / 100.0), 1), _hp_floor(unit))
+		if not last:
+			_cheat_death(unit)
+		hit.append(unit)
+		lost[unit] = maxi(before - unit.hp, 0)
+		unit.stats["taken"] += lost[unit]
+	_world_ending = percent
+	if living(Team.ENEMY).is_empty():
+		commander.hp = maxi(commander.hp, 1)
+	for unit in hit:
+		_emit("lose_hp", {"target": unit.id, "amount": lost[unit], "cause": "World End", "hp": unit.hp})
+	for unit in hit:
+		if unit.is_alive():
+			_check_half_hp(unit)
+			continue
+		unit.flags.erase("wake")
+		if unit.flags.has("taken"):
+			fusion_rules.give_back(self, unit)
+		_on_died(unit)
+	_world_ending = 0
+	if living(Team.ENEMY).is_empty():
+		commander.hp = maxi(commander.hp, 1)
+		_finish("player")
+	elif last or not commander.is_alive():
+		commander.hp = 0
+		lost_to_world_end = true
+		_finish("enemies")
 
 
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
@@ -1759,6 +1832,7 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 			or (perk_rules != null and perk_rules.dodges(self, unit, foe)):
 		_emit("miss", {"source": unit.id, "target": foe.id})
 		return
+	gold_rules.on_attack(unit) # Before the damage: the last hit of a fight still pays.
 	var strength := unit.attack
 	var previous_source := _source
 	_source = attack_source
@@ -2599,7 +2673,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 	for foe in foes:
 		_trigger_mark = skill.get("trigger", false)
 		_amplify_mark = skill.get("amplify", false)
-		_deal_skill_damage(unit, foe, HeroSkill.amount(power, skill["damage"], share), hero_class.magic_damage)
+		_deal_skill_damage(unit, foe, HeroSkill.damage(power, skill["damage"], share), hero_class.magic_damage)
 		_trigger_mark = false
 		_amplify_mark = false
 		if finished or not foe.is_alive():
@@ -2613,7 +2687,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 		if finished:
 			break
 		if skill.has("shield"):
-			gain_block(ally, HeroSkill.amount(power, skill["shield"], hero_class.support_share))
+			gain_block(ally, HeroSkill.shield_amount(hero_class, power, skill["shield"]))
 		if skill.has("heal"):
 			heal(ally, HeroSkill.amount(power, skill["heal"], hero_class.support_share))
 		if skill.has("mana") and ally != unit:
@@ -2672,11 +2746,7 @@ func _timing_factor(hero_class: HeroClassData) -> float:
 
 ## Power of the own or merged-in skills, including what the other half adds (capped).
 func _merged_power(unit: BattleUnit, of_part: bool) -> float:
-	var power := unit.skill_power(of_part)
-	if unit.part_power <= 0.0:
-		return power
-	var total := (power + unit.skill_power(not of_part) * rules.merge_power_share) * (1.0 + unit.merge_bonus)
-	return minf(total, power * rules.merge_power_cap)
+	return unit.total_skill_power(rules, of_part)
 
 
 func _deal_skill_damage(source: BattleUnit, target: BattleUnit, amount: int, magic: bool) -> void:
@@ -2948,7 +3018,7 @@ func _attack_interval(unit: BattleUnit, extra: float = 0.0) -> float:
 
 func _tick_statuses(unit: BattleUnit) -> void:
 	# The player is hit softer than heroes, also by damage over time.
-	var factor := _player_factor() if unit.is_commander else 1.0
+	var factor := damage_taken if unit.is_commander else 1.0
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
 		_source = unit.status_rows.get(BattleUnit.Status.BURN, {})
@@ -2974,14 +3044,12 @@ func _tick_statuses(unit: BattleUnit) -> void:
 
 
 func _check_end() -> void:
-	if finished:
+	if finished or _world_ending > 0:
 		return
 	if not commander.is_alive():
 		_finish("enemies")
 	elif living(Team.ENEMY).is_empty():
 		_finish("player")
-	elif tick >= rules.max_battle_seconds * TICKS_PER_SECOND:
-		_finish("enemies")
 
 
 func _finish(p_winner: String) -> void:
@@ -2996,11 +3064,6 @@ func _finish(p_winner: String) -> void:
 		unit.target = null
 	commander.target = null
 	_emit("battle_end", {"winner": winner, "player_hp": _run_hp(), "seconds": tick / float(TICKS_PER_SECOND)})
-
-
-## Without heroes from the start You are the target all fight long: high risk, high reward.
-func _player_factor() -> float:
-	return rules.solo_damage_factor if _you != null and _hero_count == 0 else rules.player_damage_factor
 
 
 ## The player's HP on the run's scale: the same fraction of the run's max, rounded up.
@@ -3303,6 +3366,7 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 		return
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
+	gold_rules.on_died(unit, killer) # Before _check_end(): the last kill pays.
 	if fusion_rules != null:
 		fusion_rules.on_died(self, unit)
 	if perk_rules != null:
@@ -3520,7 +3584,6 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.element)
 	if true_damage:
 		wheel = 1.0
-	damage *= fury()
 	damage = _target_side(damage, source, target, element, options, wheel)
 	var total := maxi(int(round(damage)), 0)
 	if fusion_rules != null:
@@ -3626,40 +3689,24 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 				if effect != null:
 					damage *= effect.damage_multiplier(element)
 	if target.is_commander and source.team == Team.ENEMY:
-		damage *= _player_factor()
-	if target.is_commander and source != target:
-		damage /= _you_toughness
+		damage *= damage_taken
 	return damage
 
 
-## The Mult and the Power on a hit: only your side's damage to enemies (uncredited damage counts as yours).
+## The Mult on a hit: only your side's damage to enemies (uncredited damage counts as yours).
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return power * (mult.hit_value() if _mult_override < 0.0 else _mult_override)
+	return mult.hit_value() if _mult_override < 0.0 else _mult_override
 
 
-## What each element of the wheel is strong against.
-const WHEEL := {
-	CardData.Element.FIRE: CardData.Element.EARTH,
-	CardData.Element.EARTH: CardData.Element.LIGHTNING,
-	CardData.Element.LIGHTNING: CardData.Element.WATER,
-	CardData.Element.WATER: CardData.Element.FIRE,
-}
-
-
-## Element wheel: Fire > Earth > Lightning > Water > Fire. Light and Dark are strong against
-## each other. An element hits its own for element_same. Everything else is 1.
+## Opposite elements (TeamMult.OPPOSITES) are strong against each other, both ways. An element
+## hits its own for element_same. Everything else is 1.
 static func element_factor(p_rules: GameRules, attack_element: int, target_element: int) -> float:
+	if TeamMult.opposites(attack_element, target_element):
+		return p_rules.element_strong
 	if attack_element == target_element and attack_element != CardData.Element.NEUTRAL:
 		return p_rules.element_same
-	if WHEEL.get(attack_element, -1) == target_element:
-		return p_rules.element_strong
-	if WHEEL.get(target_element, -1) == attack_element:
-		return p_rules.element_weak
-	var pair := [attack_element, target_element]
-	if pair.has(CardData.Element.LIGHT) and pair.has(CardData.Element.DARK):
-		return p_rules.element_strong
 	return 1.0
 
 
@@ -3841,8 +3888,6 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 			amount = fusion_rules.redirected(self, source, target, amount)
 	if boss_rules != null:
 		amount = boss_rules.incoming(target, amount)
-	if target.is_commander and amount > 0 and not cause in SELF_COSTS:
-		amount = maxi(int(round(amount / _you_toughness)), 1)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:
 		amount = int(round(amount * _mult_factor(source, target)))
@@ -4279,7 +4324,7 @@ func corrupt(target: BattleUnit, weak_seconds: int) -> void:
 
 ## Brings back the first fallen hero; null when there is none.
 func revive(team: int, hp_percent: int) -> BattleUnit:
-	if team != Team.PLAYER or finished:
+	if team != Team.PLAYER or finished or _world_ending >= 100:
 		return null
 	while not _fallen.is_empty():
 		var unit: BattleUnit = _fallen.pop_front()

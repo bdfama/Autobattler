@@ -11,8 +11,8 @@ const SIDE_WIDTH := 4 * 70.0 + 8.0
 ## Shown wherever attacks per turn are.
 const STEP_TIP := "A step costs one attack"
 const STAT_NAMES := {
-	"heart": "HP", "block": "Block at the start", "sword": "Attack", "speed": "Attacks per turn. " + STEP_TIP, "range": "Attack range",
-	"crit": "Crit chance", "up": "Strength", "mana": "Turns until a skill is ready",
+	"heart": "HP", "block": "Block at the start", "sword": "Attack", "speed": "APT: attacks per turn. " + STEP_TIP, "range": "Attack range",
+	"crit": "Crit chance", "up": "Strength", "magic": "Skill power", "mana": "Turns until a skill is ready",
 }
 
 ## "Skills" was clicked.
@@ -45,14 +45,18 @@ static func size_for(hero: CardInstance) -> Vector2:
 
 
 ## `unit` holds the stats to show: a live unit during a fight, else RunState.preview_unit().
-func show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary = {}) -> void:
+func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	_clear()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	add_child(row)
 	row.add_child(_identity(hero))
-	var blocks := blocks_of(hero, unit, bonus)
-	row.add_child(_text_box(blocks[0], blocks[1]))
+	var blocks := blocks_of(hero, unit)
+	var texts := _text_box(blocks[0], blocks[1])
+	var gold := gold_lines(hero)
+	if not gold.is_empty(): # Under the first column of skills.
+		texts.get_child(0).get_child(0).add_child(gold_row(gold))
+	row.add_child(texts)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
 	side.add_theme_constant_override("separation", 8)
@@ -109,31 +113,50 @@ func _identity(hero: CardInstance) -> Control:
 	return column
 
 
-## You: the Lone Wolf bonus, then what your gear does.
 ## The named texts of a hero or you: [own blocks, blocks of the merged-in half].
 ## A block is {"name", "text", "element"} with "title", "info" and "fusion" where they apply.
-static func blocks_of(hero: CardInstance, stats: BattleUnit, bonus: Dictionary = {}) -> Array:
-	return [_you_blocks(hero, stats, bonus), []] if hero.is_you else _hero_blocks(hero, stats)
+static func blocks_of(hero: CardInstance, stats: BattleUnit) -> Array:
+	return [_you_blocks(hero, stats), []] if hero.is_you else _hero_blocks(hero, stats)
 
 
-static func _you_blocks(you: CardInstance, stats: BattleUnit, bonus: Dictionary) -> Array:
-	var blocks: Array = [_block(lone_wolf_text(bonus), CardData.Element.NEUTRAL)]
-	blocks.append_array(_cast_blocks(stats))
+static func _you_blocks(you: CardInstance, stats: BattleUnit) -> Array:
+	var blocks := _cast_blocks(stats)
 	blocks.append_array(_passive_blocks(you))
 	if you.items.is_empty():
 		blocks.append(_block("Give yourself a skill to fight along.", CardData.Element.NEUTRAL))
 	return blocks
 
 
-static func lone_wolf_text(bonus: Dictionary) -> String:
-	var spots: int = bonus.get("spots", 0)
-	if spots <= 0:
-		return "Lone Wolf: no bonus with this many heroes."
-	var list: PackedStringArray = []
-	if bonus["strength"] > 0:
-		list.append("+%d Strength" % bonus["strength"])
-	list.append("%d%% less damage taken" % bonus["less_damage"])
-	return "Lone Wolf x%d: %s" % [spots, ", ".join(list)]
+## The gold traits of a hero's classes at its level (both halves of a merged one, each once).
+static func gold_lines(hero: CardInstance) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if hero.is_you:
+		return lines
+	for data: CardData in [hero.data, hero.part]:
+		if data == null or data.unit == null or data.unit.hero_class == null:
+			continue
+		var text := data.unit.hero_class.gold_text(hero.level, RunState.rules)
+		if text != "" and not lines.has(text):
+			lines.append(text)
+	return lines
+
+
+## A coin with the gold traits beside it.
+static func gold_row(lines: PackedStringArray) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "GoldTrait"
+	row.add_theme_constant_override("separation", 6)
+	var coin := UiKit.icon("coin", 16)
+	coin.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(coin)
+	var text := "\n".join(lines)
+	var words := RulesText.create(text, CardData.Element.NEUTRAL, 0.0, 15)
+	words.name = "Words"
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.tooltip_text = text
+	words.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(words)
+	return row
 
 
 ## One block of the text column: the name on its own line, its effect below.
@@ -297,6 +320,13 @@ static func hits_text(hits: float) -> String:
 	return str(snappedf(hits, 0.1)).trim_suffix(".0")
 
 
+## What a stat is; for the skill power also where it comes from.
+static func stat_tip(id: String, unit: BattleUnit) -> String:
+	if id != "magic":
+		return STAT_NAMES.get(id, "")
+	return "Skill power: how hard its skills hit, heal and Block. " + unit.data.hero_class.power_source()
+
+
 ## [icon id, value] per stat.
 static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 	var rows: Array = [
@@ -315,6 +345,8 @@ static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 		rows[2][1] = str(unit.attack) if fights else "-"
 		rows[3][1] = rows[3][1] if fights else "-"
 		rows[4][1] = "all" if fights else "-"
+	if unit.data != null and unit.data.hero_class != null:
+		rows.append(["magic", str(roundi(unit.total_skill_power(RunState.rules)))])
 	if rows.size() % 2 == 1:
 		rows.append(["mana", str(maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1)) if unit.max_mana > 0 else "-"])
 	return rows
@@ -331,13 +363,13 @@ func _stats(unit: BattleUnit, you: bool) -> Control:
 	for i in half:
 		for entry: Array in [rows[i], rows[i + half]]:
 			var key := UiKit.icon(entry[0], 16)
-			key.tooltip_text = STAT_NAMES[entry[0]]
+			key.tooltip_text = stat_tip(entry[0], unit)
 			key.mouse_filter = Control.MOUSE_FILTER_PASS
 			key.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			grid.add_child(key)
 			var value := UiKit.label(entry[1], 15, UiKit.INK)
 			value.custom_minimum_size = Vector2(76, 0)
-			value.tooltip_text = STAT_NAMES.get(entry[0], "")
+			value.tooltip_text = stat_tip(entry[0], unit)
 			value.mouse_filter = Control.MOUSE_FILTER_PASS
 			if entry[1].begins_with("-"):
 				value.add_theme_color_override("font_color", Color("ff6b6b"))

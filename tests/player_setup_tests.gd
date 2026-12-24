@@ -48,7 +48,7 @@ func run() -> void:
 func _test_content() -> void:
 	for player: PlayerClassData in _db.all_classes():
 		var pool := player.skill_pool
-		t.check(pool.size() == 5 and pool.has(player.skills[0]) and pool.has(player.skills[1]), "%s has five skills, the default pair too" % player.id)
+		t.check(pool.size() == (7 if player.id == &"mage" else 5) and pool.has(player.skills[0]) and pool.has(player.skills[1]), "%s: its skills, the default pair too" % player.id)
 		t.check(player.skills[0].combo_type == CardData.ComboType.DETONATE and player.skills[1].combo_type != CardData.ComboType.DETONATE, "%s starts with a Detonate and another" % player.id)
 		t.check(player.skills.all(_save.is_skill_unlocked), "the default pair of %s is open" % player.id)
 		t.check(player.big_art != null and player.setup_background != null, "%s has a big picture" % player.id)

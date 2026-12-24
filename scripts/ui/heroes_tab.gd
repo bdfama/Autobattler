@@ -9,6 +9,8 @@ const PORTRAIT := Rect2(356, 92, 350, 470)
 const DIAMONDS := Rect2(744, 92, 480, 164)
 const TEXT_BOX := Rect2(744, 262, 480, 164)
 const SLOTS_AT := Vector2(744, 434)
+## The gold trait lies over the foot of the portrait picture (in the portrait's space).
+const GOLD_AREA := Rect2(28, 0, 294, 356)
 const SLOT_SIDE := 108.0
 const BAG := Rect2(744, 550, 480, 88)
 const STATS := Rect2(40, 648, 1056, 60)
@@ -87,7 +89,7 @@ func refresh() -> void:
 		select(RunState.heroes()[0])
 
 
-func _show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary) -> void:
+func _show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	for tile in _bench.grid.get_children():
 		if tile is HeroTile and not tile.is_queued_for_deletion():
 			tile.set_selected(tile.piece == hero)
@@ -103,7 +105,7 @@ func _show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary) -> void
 		skill_index = 0
 	_detail.set_meta(&"uid", hero.uid)
 	_add_portrait(hero)
-	_add_skills(hero, unit, bonus)
+	_add_skills(hero, unit)
 	_add_slots(hero)
 	_add_stats(unit, hero.is_you)
 
@@ -130,6 +132,9 @@ func _add_portrait(hero: CardInstance) -> void:
 			else PieceIcon.make_picture(hero.data, 200, UnitSprite.merged_look(hero), hero.level)
 		disc.position = (inside.get_center() - disc.size / 2.0).round()
 		box.add_child(disc)
+	var gold := HeroPanel.gold_lines(hero)
+	if not gold.is_empty():
+		_add_gold(box, gold)
 	var name_text := PlayerClassData.you_name() if hero.is_you else hero.data.display_name
 	var name_label := UiKit.title(name_text)
 	name_label.add_theme_font_override("font", UiKit.title_font())
@@ -183,6 +188,25 @@ func _add_portrait(hero: CardInstance) -> void:
 		box.add_child(choose)
 
 
+## A dark plate that grows upwards from the foot of the picture with the text.
+func _add_gold(box: Control, lines: PackedStringArray) -> void:
+	var plate := PanelContainer.new()
+	plate.name = "Gold"
+	var style := UiKit.panel_style(Color(UiKit.PANEL, 0.94))
+	style.set_content_margin_all(6)
+	plate.add_theme_stylebox_override("panel", style)
+	plate.add_child(HeroPanel.gold_row(lines))
+	plate.position = Vector2(GOLD_AREA.position.x, GOLD_AREA.end.y)
+	plate.size = Vector2(GOLD_AREA.size.x, 0)
+	plate.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.add_child(plate)
+	var settle := func() -> void:
+		plate.size.y = plate.get_combined_minimum_size().y
+		plate.position.y = GOLD_AREA.end.y - plate.size.y
+	plate.minimum_size_changed.connect(settle)
+	settle.call_deferred()
+
+
 func _place(parent: Control, label: Label, rect: Rect2) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.position = rect.position
@@ -191,8 +215,8 @@ func _place(parent: Control, label: Label, rect: Rect2) -> void:
 
 
 ## The skills as diamonds; the selected one is explained below them.
-func _add_skills(hero: CardInstance, unit: BattleUnit, bonus: Dictionary) -> void:
-	var halves := HeroPanel.blocks_of(hero, unit, bonus)
+func _add_skills(hero: CardInstance, unit: BattleUnit) -> void:
+	var halves := HeroPanel.blocks_of(hero, unit)
 	_blocks = halves[0] + halves[1]
 	var count := _blocks.size()
 	var few := count <= 3

@@ -33,5 +33,6 @@ timing = 2
 scaling = 4
 power_factor = 0.66
 shapes = Array[int]([3, 0])
+defense_factor = 1.4
 support_reach = 11
 support_share = 0.52

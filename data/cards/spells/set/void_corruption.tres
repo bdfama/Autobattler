@@ -31,5 +31,4 @@ art = ExtResource("a")
 flavor_text = "Turns enemy buffs into debuffs and applies Weak."
 spell_group = 4
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-max_uses = 2
 aim_radius = 3.7

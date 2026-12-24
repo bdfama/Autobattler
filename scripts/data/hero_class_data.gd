@@ -67,6 +67,15 @@ const REACH_TEXT := {
 @export var mana_regen_growth: float = 0.2
 @export var hp_regen_growth: float = 0.1
 
+@export_group("Gold")
+## Gold for a kill by a hero of this class, and what each level above 1 adds.
+@export var kill_gold: int = 0
+@export var kill_gold_per_level: int = 0
+## Every Nth basic attack pays attack_gold (0 = never), at most rules.gold_attack_payouts times a fight.
+@export var attacks_per_gold: int = 0
+@export var attack_gold: int = 0
+@export var attack_gold_per_level: int = 0
+
 @export_group("Skills")
 ## How far from its cell a hero casts its skills, in cells (player side).
 @export var cast_range: float = 3.0
@@ -77,6 +86,8 @@ const REACH_TEXT := {
 @export var power_factor: float = 1.0
 ## Kind of damage of the skills in the damage monitor (attacks or magic).
 @export var magic_damage: bool = false
+## Multiplies the Block of the skills, for classes that protect.
+@export var defense_factor: float = 1.0
 ## Shapes of the damaging skills, used in turn (HeroSkill.shape_of). The player aims them.
 @export var shapes: Array[CardData.AimShape] = [CardData.AimShape.CIRCLE]
 ## Scales the radius of this class's circles.
@@ -84,6 +95,18 @@ const REACH_TEXT := {
 @export var support_reach: Reach = Reach.SELF
 ## Part of the power each target gets; lower for skills that reach many.
 @export var support_share: float = 1.0
+
+
+## Where the skill power comes from, in words.
+func power_source() -> String:
+	match scaling:
+		Scaling.STRENGTH:
+			return "%d%% of its attack." % roundi(power_factor * 100.0)
+		Scaling.STRENGTH_CRIT:
+			return "%d%% of its attack, and more with Crit." % roundi(power_factor * 100.0)
+		Scaling.DEFENSE_HP:
+			return "It grows with max HP."
+	return "It grows with its level; attack does not count."
 
 
 ## Skill power of a unit with these stats: 1.0 power in HeroSkill.TEMPLATES is this much
@@ -100,3 +123,18 @@ func skill_power(p_attack: float, crit: int, magic: int, p_armor: int, hp: float
 		Scaling.DEFENSE_HP:
 			value = 0.06 * hp * (1.0 + p_armor / 100.0)
 	return value * power_factor
+
+
+## The gold trait of the class at this level; empty without one.
+func gold_text(level: int, rules: GameRules = null) -> String:
+	var parts: PackedStringArray = []
+	if kill_gold > 0:
+		parts.append("Bounty: each kill pays %d gold." % (kill_gold + kill_gold_per_level * (level - 1)))
+	if attacks_per_gold > 0:
+		var payouts := (rules if rules != null else GameRules.new()).gold_attack_payouts
+		var suffix := "th"
+		if attacks_per_gold % 100 < 11 or attacks_per_gold % 100 > 13:
+			suffix = ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][attacks_per_gold % 10]
+		parts.append("Plunder: every %d%s attack pays %d gold, at most %d times per fight." % [attacks_per_gold, suffix,
+				attack_gold + attack_gold_per_level * (level - 1), payouts])
+	return " ".join(parts)

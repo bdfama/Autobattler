@@ -52,7 +52,7 @@ func _initialize() -> void:
 	if _mine(): _test_skills_and_combos()
 	if _mine(): _test_bench_and_bag()
 	if _mine(): _test_spell_upgrades_and_passives()
-	if _mine(): _test_spell_refill()
+	if _mine(): _test_deck_comes_back()
 	if _mine(): _test_descriptions()
 	if _mine(): _test_notes()
 	if _mine(): _test_damage_block_thorns()
@@ -93,7 +93,6 @@ func _initialize() -> void:
 	if _mine(): _test_buff_tile_rules()
 	if _mine(): _test_element_wheel()
 	if _mine(): _without_mult_gain(_test_reactions)
-	if _mine(): _without_mult_gain(_test_power)
 	if _mine(): _test_combo_types()
 	if _mine(): _test_player_skills()
 	if _mine(): await _test_player_skill_bar()
@@ -138,7 +137,6 @@ func _initialize() -> void:
 	if _mine(): _test_aimed_spells()
 	if _mine(): _without_mult_gain(_test_spell_effects)
 	if _mine(): await _test_spell_screens()
-	if _mine(): _test_fury()
 	if _mine(): await _test_map_screen()
 	if _mine(): await _test_team_screen()
 	if _mine(): await _test_player_selection()
@@ -161,6 +159,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/turns_tests.gd").new(self).run() # turns
+	if _mine(): preload("res://tests/formula_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/lasting_tests.gd").new(self).run() # lasting
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
@@ -171,6 +170,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
@@ -179,11 +179,14 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/recipe_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/terms_tests.gd").new(self).run() # terms
+	if _mine(): preload("res://tests/gold_tests.gd").new(self).run() # gold
 	if _mine(): await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
+	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
 	if _mine(): await _test_mult_view()
 	if _mine(): await _test_skill_aiming()
@@ -366,7 +369,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 	var act1 := _sim([], "slimes")
 	var act3 := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
 	check(act3.units.size() > act1.units.size(), "later acts bring extra enemies")
-	check(BattleSim.enemy_scaling(lib.rules, 1, 5) > BattleSim.enemy_scaling(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
+	check(BattleSim.enemy_hp_curve(lib.rules, 1, 5) > BattleSim.enemy_hp_curve(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
 	# Goblins put a curse card in your deck with Dirty Trick.
 	var goblins := _sim([_hero("tide_guardian", Vector2i(3, 5))], "goblins")
 	goblins.start()
@@ -476,12 +479,12 @@ func _test_spell_upgrades_and_passives() -> void:
 	for i in 3:
 		run.deck.append(CardInstance.new(card("fireball")))
 	run.acquire(card("fireball"))
-	check(run.deck.size() == 3 and run.deck.all(func(c: CardInstance) -> bool: return c.level == 2 and c.uses_left == 4),
-		"a new copy upgrades all copies and gives +1 use")
+	check(run.deck.size() == 3 and run.deck.all(func(c: CardInstance) -> bool: return c.level == 2),
+		"a new copy upgrades all copies")
 	check(run.pending_level_ups.size() == 1 and run.pending_level_ups[0]["options"].size() == 3, "a spell upgrade offers 3 perks")
-	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_deep_reserves"]
+	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_insight"]
 	run.choose_perk(0)
-	check(run.deck.all(func(c: CardInstance) -> bool: return c.uses_left == 7 and c.perks.size() == 1), "a spell perk works on every copy")
+	check(run.deck.all(func(c: CardInstance) -> bool: return c.perks.size() == 1), "a spell perk works on every copy")
 	run.deck.clear()
 
 	var damage := func(perk_ids: Array) -> int:
@@ -514,42 +517,26 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(card("flame_edge").build_description(1) == "Passive: +20 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
 
 
-## Spent spells leave the deck but come back on a refill; removed cards don't.
-func _test_spell_refill() -> void:
+## Cards never run out: what you play goes to the discard and is dealt again, the whole fight.
+func _test_deck_comes_back() -> void:
 	var run: Node = root.get_node("RunState")
 	run.rules = lib.rules
 	run.deck.clear()
-	run.spent.clear()
-	run.board.clear()
-	run.pending_level_ups.clear()
-	for i in 3:
+	for i in 6:
 		run.deck.append(CardInstance.new(card("fireball")))
-	check(not run.can_refill_spells() and run.refill_spells() == 0, "full spells need no refill")
-	var first: CardInstance = run.deck[0]
-	var removed: CardInstance = run.deck[2]
-	for i in 3:
-		run.use_spell(first)
-	run.use_spell(run.deck[0])
-	check(run.deck.size() == 2 and run.spent == [first], "a used up spell moves to spent")
-	run.remove_card(removed)
-	run.acquire(card("fireball"))
-	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_deep_reserves"]
-	run.choose_perk(0)
-	check(first.level == 2 and first.perks.size() == 1 and first.uses_left == 0, "spent copies level up but stay empty")
-	check(run.can_refill_spells() and run.refill_spells() == 2, "refill counts used and spent cards")
-	check(run.deck.size() == 2 and run.spent.is_empty() and not run.deck.has(removed), "spent cards return, removed ones don't")
-	check(run.deck.all(func(c: CardInstance) -> bool: return c.uses_left == 7 and c.max_uses_now() == 7), "refilled copies are equal")
-	# All copies spent: taking the spell again still upgrades them.
-	for c: CardInstance in run.deck.duplicate():
-		for i in 7:
-			run.use_spell(c)
-	check(run.deck.is_empty() and run.level_after_acquire(card("fireball")) == 3, "a spent spell is still owned")
-	run.acquire(card("fireball"))
-	check(run.deck.is_empty() and run.spent.all(func(c: CardInstance) -> bool: return c.level == 3), "it levels up while spent")
-	run.refill_spells()
-	check(run.deck.size() == 2 and run.deck[0].uses_left == 8, "and comes back at the new level")
+	var owned: Array = run.deck.duplicate()
+	var fight: FightDeck = run.fight_deck()
+	var played: Dictionary = {}
+	for turn in 12:
+		for c: CardInstance in fight.hand.duplicate():
+			if fight.pay(c):
+				fight.put_away(c)
+				played[c] = int(played.get(c, 0)) + 1
+		fight.end_turn()
+		fight.new_hand()
+	check(played.size() == 6 and played.values().min() >= 4, "every card comes back several times: %s" % [played.values()])
+	check(fight.all_cards().size() == 6 and run.deck == owned, "and none leaves the deck")
 	run.deck.clear()
-	run.pending_level_ups.clear()
 
 
 func _test_acts_and_seasons() -> void:
@@ -573,7 +560,7 @@ func _test_map_services() -> void:
 	var run: Node = root.get_node("RunState")
 	run.rules = lib.rules
 	var seeds := 250
-	for act in range(1, lib.rules.bosses_per_act.size() + 2):
+	for act in range(1, lib.rules.worlds_per_run + 2):
 		run.act = act
 		var bad := {} ## problem -> seeds that show it
 		for s in range(1, seeds + 1):
@@ -645,7 +632,6 @@ func _plain_gear(attack: int, hp: int) -> CardData:
 	var data := CardData.new()
 	data.id = &"plain_gear"
 	data.kind = CardData.Kind.SKILL
-	data.max_uses = 0
 	data.bonus_attack = attack
 	data.bonus_hp = hp
 	return data
@@ -772,8 +758,8 @@ func _test_enemies_walk_to_player() -> void:
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		for attack_range: int in [1, 3]:
 			var sim := _lone_player(7, attack_range, BoardLayout.of(layout_id))
-			var hits := _hits_on_player(sim, sim.rules.overtime_seconds * BattleSim.TICKS_PER_SECOND - 1)
-			check(hits.size() == 7, "%s, range %d: everyone hits before overtime (%d)" % [layout_id, attack_range, hits.size()])
+			var hits := _hits_on_player(sim, 10 * sim.turn_ticks() - 1) # World End comes a turn later.
+			check(hits.size() == 7, "%s, range %d: everyone reaches you in 10 turns (%d)" % [layout_id, attack_range, hits.size()])
 
 	var rooted := _lone_player(1, 1)
 	rooted.add_status(rooted.living(BattleSim.Team.ENEMY)[0], BattleUnit.Status.STUN, 1000)
@@ -851,16 +837,6 @@ func _test_screen_skips_lost_fight() -> void:
 
 
 ## The Destination screen: the minimap shows what is still open, the carousel picks the stop.
-## Hits grow after rules.fury_seconds, so a fight cannot drag on.
-func _test_fury() -> void:
-	var sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 5)
-	var start: int = lib.rules.fury_seconds * BattleSim.TICKS_PER_SECOND
-	sim.tick = start
-	check(is_equal_approx(sim.fury(), 1.0), "no fury before its time")
-	sim.tick = start + 10 * BattleSim.TICKS_PER_SECOND
-	check(is_equal_approx(sim.fury(), 1.0 + 10.0 * lib.rules.fury_per_second), "fury grows per second")
-
-
 func _test_map_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
@@ -1492,6 +1468,7 @@ func _test_fight_stats() -> void:
 		for unit in sim.units:
 			left[unit.id] = unit.hp
 		var lost := 0
+		var world_ended := 0
 		var spells := 0
 		while not sim.finished:
 			var events := step(sim)
@@ -1504,7 +1481,9 @@ func _test_fight_stats() -> void:
 					var target: String = event["target"]
 					if not target.begins_with("enemy"):
 						continue
-					if event["type"] != "heal":
+					if event.get("cause", "") == "World End": # Nobody's damage, nobody's kill.
+						world_ended += int(event["hp"] == 0)
+					elif event["type"] != "heal":
 						lost += left[target] - event["hp"] + event.get("blocked", 0)
 					left[target] = event["hp"]
 		var rows := sim.team_stats()
@@ -1521,7 +1500,7 @@ func _test_fight_stats() -> void:
 			check(i == 0 or rows[i - 1]["damage"] >= rows[i]["damage"], "%s: stats sorted by damage" % id)
 		var dead := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and not u.is_alive()).size()
 		check(total == lost and total > 0, "%s: damage stats %d match enemy losses %d" % [id, total, lost])
-		check(kills == dead, "%s: kills %d match dead enemies %d" % [id, kills, dead])
+		check(kills == dead - world_ended, "%s: kills %d match dead enemies %d" % [id, kills, dead])
 		check(rows.size() == 3, "stats cover both heroes and You")
 
 	# Damage over time goes to whoever applied it, with no overkill.
@@ -1638,7 +1617,7 @@ func _test_victory_judging() -> void:
 	var pool: Array = panel.pooled([row.call(&"attack", &"", 20), rows[4], row.call(&"attack", &"", 5), rows[4]] as Array[Dictionary])
 	check(pool.size() == 2 and pool[0]["damage"] == 25 and pool[0]["by_type"][&"fire"] == 25 and pool[1]["damage"] == 80,
 		"basic attacks share one row, and so does each reaction")
-	check(panel.resisting(rows[4], [CardData.Element.WATER], lib.rules) == CardData.Element.WATER, "water resists fire")
+	check(panel.resisting(rows[4], [CardData.Element.FIRE], lib.rules) == CardData.Element.FIRE, "fire resists fire")
 
 
 ## The screen opens after every fight; OK pays the gold once and goes on.
@@ -1963,7 +1942,7 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "Passive: +1 attack per turn, every other attack deals +10 fire damage",
+	check(card("fire_attack").build_description(1) == "Passive: +1 APT, every other attack deals +10 fire damage",
 		"fire attack text: " + card("fire_attack").build_description(1))
 	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one Stuns for half a turn",
 		"concussion text: " + card("concussion").build_description(2))
@@ -2023,10 +2002,10 @@ func _fresh_run() -> Node:
 	run.hp = 50
 	run.max_hp = 50
 	run.act = 1
+	run.world_picks = 1 # Two hero slots.
 	run.current_node = -1
 	run.seed_value = 7
 	run.deck.clear()
-	run.spent.clear()
 	run.board.clear()
 	run.relics.clear()
 	run.relic_stacks.clear()
@@ -2234,7 +2213,7 @@ func _test_campfire_rotation() -> void:
 		for option in options:
 			seen[option] = true
 	check(seen.has(&"free_gems") and seen.has(&"study") and seen.has(&"remove"), "options rotate: %s" % [seen.keys()])
-	check(not seen.has(&"purify") and not seen.has(&"meditate"), "useless options are not offered")
+	check(not seen.has(&"purify"), "useless options are not offered")
 	run.current_node = -1
 	run.deck.clear()
 	run.board.clear()
@@ -2374,6 +2353,32 @@ func _test_player_skill_bar() -> void:
 	screen.free()
 
 
+## One list per world for enemy HP and attack (GameRules.enemy_hp_start and on).
+func _test_enemy_lists() -> void:
+	var rules: GameRules = lib.rules
+	for worlds: int in [2, 3]:
+		var three: GameRules = rules.duplicate()
+		three.worlds_per_run = worlds
+		for curve: Callable in [BattleSim.enemy_hp_curve, BattleSim.enemy_attack_curve]:
+			var last := 0.0
+			var rising := true
+			for act in range(1, worlds + 3):
+				var floors: int = three.map_floors + (three.eternal_bosses if act > worlds else three.bosses_per_act[act - 1]) - 1
+				for floor_no in range(1, floors + 1):
+					var value: float = curve.call(three, floor_no, act)
+					rising = rising and value >= last - 0.0001
+					last = value
+			check(rising, "enemy numbers only go up with %d worlds (%s)" % [worlds, curve.get_method()])
+	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, 1), rules.enemy_hp_start[0])
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 10, 1), rules.enemy_hp_end[0])
+		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 1, 2), rules.enemy_attack_start[1])
+		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 10, 2), rules.enemy_attack_end[1]), "a world runs from its start to its end")
+	check(BattleSim.enemy_attack_curve(rules, 1, 2) >= BattleSim.enemy_attack_curve(rules, 10, 1) - 0.0001, "attack does not drop into world 2")
+	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 2, 3), rules.enemy_hp_end[1] * pow(rules.eternal_hp_growth, 2))
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, 4), rules.enemy_hp_end[1] * pow(rules.eternal_hp_growth, 13)),
+		"Eternal grows per floor from the end of the last world")
+
+
 func _test_mult_damage() -> void:
 	var sim := _spell_sim()
 	var foe := sim.units[2]
@@ -2412,22 +2417,7 @@ func _test_mult_damage() -> void:
 	sim.deal_damage(hero, foe, 20)
 	var dealt := 1000 - foe.hp
 	check(hero.hp - 900 == dealt / 4, "lifesteal ignores the Mult: %d of %d" % [hero.hp - 900, dealt])
-	var steps := lib.rules.mult_hp_per_act
-	check(is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 2), steps[1])
-			and is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 5), steps[2] * pow(lib.rules.mult_hp_eternal, 2)),
-			"enemy HP answers the Mult per act and goes on in Eternal")
-	var rules: GameRules = lib.rules.duplicate()
-	rules.mult_hp_per_act = [1.0, 2.0, 3.0] as Array[float]
-	rules.mult_hp_eternal = 1.5
-	check(BattleSim.mult_hp_factor(rules, 2) == 2.0 and BattleSim.mult_hp_factor(rules, 5) == 6.75, "enemy HP per act")
-	rules.early_hp = [0.2, 0.5] as Array[float]
-	check(BattleSim.early_hp_factor(rules, 1, 0) == 0.2 and BattleSim.early_hp_factor(rules, 1, 1) == 0.5
-			and BattleSim.early_hp_factor(rules, 1, 2) == 1.0 and BattleSim.early_hp_factor(rules, 2, 0) == 1.0,
-			"enemies have less HP only on the first floors of world 1")
-	rules.enemy_attack_per_act = [2.0, 1.0] as Array[float]
-	rules.enemy_attack_per_floor = 0.5
-	check(BattleSim.attack_growth(rules, 1, 0) == 2.0 and BattleSim.attack_growth(rules, 1, 2) == 4.5
-			and BattleSim.attack_growth(rules, 7, 0) == 1.0, "enemy attack grows per floor and starts again in a world")
+	_test_enemy_lists()
 	# Davy, 2026-12-24: no wall at the start of world 2.
 	var last := _sim([], "slimes", 1, [], 9).units[0].max_hp
 	var next_world := _world_two([], "slimes").units[0].max_hp
@@ -2444,7 +2434,7 @@ func _test_mult_damage() -> void:
 	# Davy, 2026-12-24: the first card takes 10 to 20% of an enemy.
 	var first := _sim([], "goblins")
 	var strike: DamageEffect = card("fire_strike").effects[0]
-	var bite := 100.0 * strike.get_amount(0) / first.units[0].max_hp
+	var bite: float = 100.0 * strike.get_amount(0) * (lib.classes[&"warrior"] as PlayerClassData).card_power(1) / first.units[0].max_hp
 	check(bite >= 10.0 and bite <= 20.0, "the first Flame Strike takes %.1f%% of a goblin" % bite)
 
 
@@ -2626,42 +2616,22 @@ func _test_element_wheel() -> void:
 	var neutral := CardData.Element.NEUTRAL
 	var rules := lib.rules
 	var bolt := CardData.Element.LIGHTNING
-	for pair: Array in [[fire, earth], [earth, bolt], [bolt, water], [water, fire]]:
+	for pair: Array in [[fire, water], [earth, bolt], [dark, CardData.Element.LIGHT]]:
 		check(BattleSim.element_factor(rules, pair[0], pair[1]) == rules.element_strong, "strong %s" % [pair])
-		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_weak, "weak %s" % [pair])
+		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_strong, "strong both ways %s" % [pair])
 	check(BattleSim.element_factor(rules, dark, fire) == 1.0 and BattleSim.element_factor(rules, water, dark) == 1.0
-		and BattleSim.element_factor(rules, earth, water) == 1.0, "elements that are no neighbors on the wheel are even")
+		and BattleSim.element_factor(rules, fire, earth) == 1.0 and BattleSim.element_factor(rules, earth, fire) == 1.0,
+			"elements that are no opposites are even")
 	check(BattleSim.element_factor(rules, dark, dark) == rules.element_same and BattleSim.element_factor(rules, neutral, neutral) == 1.0
 		and BattleSim.element_factor(rules, neutral, fire) == 1.0 and BattleSim.element_factor(rules, fire, neutral) == 1.0, "same element x0.8, neutral x1")
 	var sim := _sim([], "slimes")
 	var foe := sim.units[0]
 	_clear_defenses(foe)
-	foe.element = earth
+	foe.element = water
 	sim._current_element = fire
 	sim.deal_damage(sim.commander, foe, 10)
 	var hit: Dictionary = _events_of(sim.take_events(), "damage")[0]
 	check(hit["amount"] == 15 and hit["effect"] == 1, "a strong hit: %s" % hit)
-
-
-func _test_power() -> void:
-	var losses: Array[int] = []
-	for power: float in [1.0, 4.0]:
-		var sim := _sim([], "golem_pair")
-		sim.power = power
-		var foe := sim.units[0]
-		_clear_defenses(foe)
-		foe.max_hp = 100000
-		foe.hp = 100000
-		sim.deal_damage(sim.commander, foe, 10)
-		sim.lose_hp(foe, 10, "Poison", sim.commander)
-		losses.append(foe.max_hp - foe.hp)
-		var hp := sim.commander.hp
-		sim.lose_hp(sim.commander, 10, "Poison", foe)
-		losses.append(hp - sim.commander.hp)
-	check(losses[2] == losses[0] * 4 and losses[0] > 0, "Power multiplies your damage: %s" % [losses])
-	check(losses[1] == losses[3], "not the damage you take")
-	check(lib.rules.power_per_win > 1.0 and lib.rules.power_per_elite > lib.rules.power_per_win
-		and lib.rules.power_per_boss > lib.rules.power_per_elite, "harder fights give more Power")
 
 
 func _test_reactions() -> void:
@@ -2696,19 +2666,17 @@ func _test_reactions() -> void:
 func _test_you_fights() -> void:
 	var plain := _solo(null)
 	check(plain.commander.max_hp == 50 and plain.commander.strength == 0, "no You: nothing changes")
-	var toughness: float = 1.0 + 4 * lib.rules.lone_wolf_hp
-	var strength: int = 4 * lib.rules.lone_wolf_strength
 	var bare := _solo(_you([]))
-	check(bare.commander.max_hp == 50 and bare.commander.strength == strength and bare.commander.attack == 0,
-		"lone wolf without gear: toughness and Strength only")
-	check(bare.you_bonus() == {"spots": 4, "hp": 0, "less_damage": int(round((1.0 - 1.0 / toughness) * 100.0)), "strength": strength}, "bonus: %s" % bare.you_bonus())
+	check(bare.commander.max_hp == 50 and bare.commander.strength == 0 and bare.commander.attack == 0,
+		"no heroes and no gear: no bonus by itself")
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
-	check(you.max_hp == 60 and you.hp == 36, "Lone Wolf leaves the bar alone: %d/%d" % [you.hp, you.max_hp])
-	check(you.attack == lib.rules.you_attack + 2 and you.strength == strength, "you attack %d, Strength %d" % [you.attack, you.strength])
+	check(you.max_hp == 60 and you.hp == 36, "gear HP keeps the same share of the bar: %d/%d" % [you.hp, you.max_hp])
+	check(you.attack == lib.rules.you_attack + 2 and you.strength == 0, "you attack %d, Strength %d" % [you.attack, you.strength])
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
 		u.hp = 100000
+		u.attack = mini(u.attack, 1) # You must live to act; a hit of world 1 kills 60 points at once.
 	sim.start()
 	var seen := {}
 	for i in 600:
@@ -2820,7 +2788,7 @@ func _test_rule_relics() -> void:
 	for relic: RelicData in lib.relics.values():
 		if not relic.effects[0] is RuleRelicEffect:
 			continue
-		count += 1
+		count += int(relic.resource_path.contains("/set/"))
 		check(not relic.build_description().contains("{"), "%s fills in its numbers" % relic.id)
 		var changed := false
 		for setup in 12:
@@ -2854,7 +2822,11 @@ func _test_rule_relics() -> void:
 				if with_relic == 1:
 					active.append(relic)
 				var sim := BattleSim.new(lib.rules, 50, 50, team, encounters[setup % encounters.size()], 6, active, 20 + setup, 2, null, {relic.id: 3})
-				sim.power = 3.0 # What a run has there, or nobody dies.
+				for unit in sim.units:
+					if unit.team == BattleSim.Team.ENEMY:
+						unit.max_hp = maxi(unit.max_hp / 3, 1) # This team plays no cards, and somebody must die.
+						unit.hp = unit.max_hp
+						unit.attack = int(unit.attack * 0.35) # The same reason: skills need a few turns to show a relic.
 				sim.run_to_end()
 				check(sim.finished, "%s: the fight ends" % relic.id)
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
@@ -3346,11 +3318,13 @@ func _test_run_charms() -> void:
 	run.gold = 100
 	var mult: Dictionary = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, false], "start Mult of an empty board")
+	run.act = 2 # Three hero slots.
 	for x in 3:
 		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
 		if x > 0:
 			run.deck.append(hero)
 		run.place_hero(hero, Vector2i(x + 2, BattleSim.PLAYER_FIRST_ROW))
+	run.act = 1
 	mult = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, true], "start Mult follows the board")
 
@@ -4039,6 +4013,7 @@ func _battle_screen(gear: int, on_board: Dictionary = {}) -> Control:
 		if run.map[id].type == MapNode.Type.FIGHT:
 			run.current_node = id
 			break
+	run.world_picks = 1 # Two hero slots.
 	run.board.clear()
 	for owned: CardInstance in run.deck.duplicate():
 		if owned.data.is_gear() or owned.data.kind == CardData.Kind.HERO:
@@ -5071,7 +5046,7 @@ func _test_win_music_at_the_end(player: Node) -> void:
 	var run := root.get_node("RunState")
 	var old := [run.rules, run.act, run.map, run.current_node, run.last_victory]
 	run.rules = root.get_node("CardDB").rules
-	run.act = 3
+	run.act = run.rules.worlds_per_run
 	run._generate_map()
 	for i: int in run.map.size():
 		if run.map[i].floor_index == run.act_floors() - 1:
@@ -5080,7 +5055,7 @@ func _test_win_music_at_the_end(player: Node) -> void:
 	var win: AudioStreamPlayer = player._players[player._active]
 	player._on_screen_changed("reward")
 	check(player._players[player._active] == win and win.playing, "the win music goes on after the final boss")
-	run.act = 4
+	run.act = run.rules.worlds_per_run + 1
 	run.current_node = -1
 	player._on_screen_changed("map")
 	check(player._track == "menu", "Eternal starts with the menu songs")
@@ -5108,7 +5083,7 @@ func _test_final_boss() -> void:
 			if state.is_final_boss():
 				finals += 1
 				check(state.map[i].floor_index == state.act_floors() - 1, "the final boss is on the last floor")
-		check(finals == (1 if act == 3 else 0), "act %d has the right number of final bosses" % act)
+		check(finals == (1 if act == state.rules.worlds_per_run else 0), "act %d has the right number of final bosses" % act)
 	state.free()
 
 
@@ -5128,7 +5103,8 @@ func _test_music() -> void:
 	for world: String in ["1", "2", "3", "eternal"]:
 		for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 			fights[music.track_for("battle", world, type)] = true
-	check(fights.size() == 12, "every world and fight kind sounds different")
+	check(fights.size() == 10, "every world and fight kind sounds different, later bosses share the old intro")
+	check(music.track_for("battle", "2", MapNode.Type.BOSS) == "final_boss", "the boss of world 2 plays the old intro")
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true

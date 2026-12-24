@@ -40,5 +40,4 @@ art = ExtResource("a")
 flavor_text = "Crushes the target inside rapidly expanding iron vines."
 spell_group = 1
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1"), SubResource("Terms_2")])
-max_uses = 2
 aim_radius = 0.8

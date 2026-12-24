@@ -1,6 +1,6 @@
 extends RefCounted
 ## The run of a class that places no heroes and merges spells (the Mage): totems, companions,
-## offers, spell merging, uses, saves and the class unlock. Part of tests/run_tests.gd.
+## offers, spell merging, saves and the class unlock. Part of tests/run_tests.gd.
 
 const TOTEMS: Array[StringName] = [&"test_totem_a", &"test_totem_b", &"test_totem_c", &"test_totem_late"]
 const FLAGS: Array[String] = ["places_heroes", "merges_spells", "unlocked_by", "starting_extras", "starting_deck"]
@@ -52,7 +52,6 @@ func run() -> void:
 	_test_merge_limit()
 	_test_merge()
 	_test_merged_upgrades()
-	_test_uses()
 	_test_saves()
 	_test_old_save()
 	_test_unlock()
@@ -266,11 +265,8 @@ func _test_merge_rules() -> void:
 	var curse: CardInstance = run_state.add_curse_card(db.curse_cards()[0])
 	t.check(not run_state.can_merge_spells(fire, curse) and not run_state.can_merge_spells(fire, CardInstance.new(t.card("fireball"))),
 		"no curse, only cards of the deck")
-	cards[2].uses_left = 1
-	run_state.use_spell(cards[2])
-	t.check(not run_state.can_merge_spells(fire, cards[2]), "no spent card")
 	var own := _add("light_ray")
-	own.unlimited = true
+	own.own_card = true
 	t.check(not run_state.are_mergeable_spells(fire, own) and not run_state.are_mergeable_spells(own, fire), "not the Player's own cards")
 	run_state.merge_spells(fire, cards[1])
 	run_state.merges_left = 1
@@ -318,10 +314,9 @@ func _test_merge() -> void:
 	var cards := _fresh(["fireball", "tidal_wave", "tidal_wave"])
 	var a := cards[0]
 	var b := cards[1]
-	var deep: PerkData = t.lib.perks[&"spell_deep_reserves"]
+	var deep: PerkData = t.lib.perks[&"spell_insight"]
 	b.level = 2
 	b.perks.append(deep)
-	b.uses_left = 1
 	run_state._queue_level_up(b, [b, cards[2]] as Array[CardInstance])
 	var preview: CardInstance = run_state.spell_merge_preview(a, b)
 	var perks: Array[PerkData] = run_state.spell_merge_perks(a, b)
@@ -332,7 +327,7 @@ func _test_merge() -> void:
 	preview = run_state.spell_merge_preview(a, b, 1)
 	run_state.merge_spells(a, b, 1)
 	t.check(a.data == CardData.merge_of(t.card("fireball"), t.card("tidal_wave")) and a.level == 3 and a.perks == [deep, perks[1]]
-		and a.uses_left == a.max_uses_now() and a.uses_left == preview.uses_left and run_state.deck == [a, cards[2]], "one card with both")
+		and run_state.deck == [a, cards[2]], "one card with both")
 	var pending: Array[Dictionary] = run_state.pending_level_ups
 	t.check(pending.size() == 1 and pending[0]["card"] == a, "a waiting level-up moves along, the merge adds none")
 	pending[0]["options"][0] = deep
@@ -376,17 +371,6 @@ func _test_merged_upgrades() -> void:
 	t.check(db.get_card(merged.id) == merged and db.get_card(&"fireball+nothing") == null, "found by id")
 
 
-func _test_uses() -> void:
-	for player_class: PlayerClassData in [mage, warrior]:
-		var cards := _fresh(["fireball", "tidal_wave", "focus"], player_class)
-		var back: int = run_state.rules.spell_uses_per_win if player_class == mage else 0
-		cards[0].uses_left = 1
-		run_state.use_spell(cards[0])
-		_win()
-		t.check(cards[0].uses_left == back and run_state.deck.has(cards[0]) == (back > 0) and run_state.spent.has(cards[0]) == (back == 0)
-			and cards[1].uses_left == cards[1].max_uses_now(), "uses back after a win: %s" % player_class.id)
-
-
 func _with_save(action: Callable) -> void:
 	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
 	var real_path: String = saver.file_path
@@ -404,12 +388,11 @@ func _test_saves() -> void:
 	run_state.set_companion(cards[2], false)
 	run_state.last_unlocked_class = &"mage"
 	var merged := cards[0].data
-	var uses := cards[0].uses_left
 	_with_save(func(saver: GDScript) -> void:
 		saver.checkpoint("map")
 		t.check(saver.resume() == "map", "the run resumes"))
 	var deck: Array[CardInstance] = run_state.deck
-	t.check(deck.size() == 5 and deck[0].data == merged and deck[0].level == 2 and deck[0].uses_left == uses, "a merged spell survives")
+	t.check(deck.size() == 5 and deck[0].data == merged and deck[0].level == 2, "a merged spell survives")
 	t.check(run_state.companions() == [deck[2], deck[3]] and deck[1].offstage and run_state.last_unlocked_class == &"mage", "companions survive")
 	var pending: Array[Dictionary] = run_state.pending_level_ups
 	t.check(pending.size() == 1 and pending[0]["card"] == deck[0] and pending[0]["copies"] == [deck[0]], "so does its level-up")
@@ -451,7 +434,7 @@ func _test_unlock() -> void:
 		_fresh([], warrior)
 		_win(MapNode.Type.BOSS, true)
 		t.check(not run_state.cleared_all_acts and run_state.last_unlocked_class == &"", "act 1 is no win")
-		run_state.act = run_state.rules.bosses_per_act.size()
+		run_state.act = run_state.rules.worlds_per_run
 		_win(MapNode.Type.BOSS, true)
 		t.check(run_state.cleared_all_acts and run_state.active and save.is_class_unlocked(mage)
 			and run_state.last_unlocked_class == (&"mage" if win == 0 else &""), "win %d" % (win + 1))

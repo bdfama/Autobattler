@@ -488,7 +488,7 @@ func _test_determinism() -> void:
 			var events := sim.start()
 			while not sim.finished:
 				events.append_array(t.step(sim))
-			t.check(sim.tick <= t.lib.rules.max_battle_seconds * BattleSim.TICKS_PER_SECOND, "fight %d ends" % run_index)
+			t.check(sim.turn <= t.lib.rules.world_end_turn + t.lib.rules.world_end_steps.size() - 1, "fight %d ends" % run_index)
 			var taken_cells: Dictionary = {}
 			for unit in sim.units:
 				if unit.is_alive():

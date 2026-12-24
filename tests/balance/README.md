@@ -119,6 +119,11 @@
   mage 3 / 4 / 5; world 2: 4 / 6 / 8 and 4 / 5 / 7; world 3: 5 / 6 / 8 and 5 / 5 / 7. World 1 bosses are short on purpose (Davy found his too long).
   The first fight stays 1-2 turns: the first card must take 10-20% of an enemy. `SET=attack=1.7/0.4/1` and `SET=class_attack=0.9/1.3/1.3` try other attacks;
   attack in world 3 is the knob for the win rate (0.1 is about 10 points). `RUNLOG=1` also gives the wounds, the levels of the heroes lost and the best level.
+- 2026-12-24, two worlds, limit of 14 turns, overtime from turn 6 (boss 8), with recipes, spell merges and full hero merges of main in. Measured with two
+  players: good (`ORDER=1`) and weak (`MERGE=0 ORDER=0.6`; it needed 13 turns for the last boss where Davy needed 14). Before: a card of the Warrior took 1% of an
+  enemy in world 2, a hero skill 2%, HP loss of the Player 0. After, 40 runs each (seeds from 2800000), warrior / mage: clear good 75 / 90%, weak 32 / 10%. Median turns
+  good / weak: normal 2-3 / 3-4, last boss 6-7 / 6-8, longest fight 13; HP lost in the last boss fight 6-18 / 48-77%. Aim: the middle of good and weak about 50%.
+  `RUNLOG=1` has `bites` (share of an enemy bar per card). New `SET` keys: `cards=1.3/6`, `bosshp=1/0.85`, `bossattack=`.
 
 # Spreadsheet for other AI models
 Davy lets several AI models test the balance. They get one spreadsheet and `docs/ai_balance_prompt.md`, and each writes a report with a csv of changes.
@@ -132,3 +137,20 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - 2026-12-24, twelve terms (`docs/twelve-terms.md`), 60 runs per class (seeds from 990000 and 1100000), on top of PR 112: clear warrior 70%, mage 70%
   (main before it, 30 runs: 80 / 63%). Alone, the terms cost about 20-40 points, because Weak was weaker than the old Disarm and Silence: Weak is 35% now and the
   mage's enemies in world 3 attack 1.3 -> 1.15. The newer merges (PR 109-112) lifted both classes above the 50% target.
+- 2026-12-24, cards without a number of uses (60 good and 50 weak runs per class, seeds from 3200000 and 3300000, against main with the same seeds): no real
+  change. Last boss won, before -> after: good warrior 71 -> 66%, mage 91 -> 90%; weak 65 -> 52%, 31 -> 29%.
+- 2026-12-24, Power removed (Davy). Enemy HP went down by what Power gave on that floor (`mult_hp_per_act` 2.7 / 4.2 / 7 -> 2.7 / 1.93 / 1.5, `enemy_hp_per_floor`
+  0.12 -> 0.067, `mult_hp_eternal` 2 -> 1), so fights stay as long. 60 good runs per class, seeds from 3400000, last boss won before -> after: warrior 80 -> 85%,
+  mage 95 -> 96%; the same median turns. The biggest hit of the last boss fight is about 3.5x lower (57k -> 16k, 91k -> 27k).
+- `GOLD=1` prints a line per fight: seed, act, kind, won, reward, interest, gold earned in the fight; `CARDS=id,id` starts a run with those
+  cards. 2026-12-24 (32 to 48 runs, two worlds), reward + interest per cleared world: before fight gold about 290 / 340 for both Players; with it
+  Warrior 335 / 525, Mage 400 / 435, Mage with four gold cards 395 / 520 (the bot does not aim for gold).
+- 2026-12-24, Davy's choices on the formulas (opposite elements x1.5, Lone Wolf as a skill, 4 / 3 / 2 attacks per turn, wrong order = half damage, no partial
+  recipes), good bot (`ORDER=1`), same seeds before -> after on two worlds: 16 runs from 3400000 warrior 87 -> 100%, mage 100 -> 100%; mage without heroes
+  (`SOLO=1`, 24 runs from 3500000 and 3600000) 75 -> 67%. Bosses of world 1 take about one turn more. Earlier, before cards without uses, 24 runs from 3100000:
+  warrior 75 -> 62%, mage 91 -> 95%. Gold of the mage per cleared world stays about 500. Too easy for a good player: tune last, after World End and the division by 5.
+- 2026-12-24, World End (from turn 10, 25/50/75/100% of max HP) replaced fury, overtime and the turn limit; one enemy HP and attack
+  list per world (`enemy_hp_start/_end`, `enemy_attack_start/_end`, `eternal_hp_growth`, `eternal_attack_growth`) replaced all per-floor
+  and per-act knobs, so `SET=hp=`, `early=` and `attack=` above are gone: use `SET=hp_start=0.9/18.9`, `hp_end=`, `attack_start=`, `attack_end=`
+  (and `SET=world_end_turn=12`, `eternal_hp_growth=`). World 1 enemy attack now ends where world 2 starts (much lower than before), bosses
+  keep their numbers through `data/boss_rules`. Linear from start to end within a world.

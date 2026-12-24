@@ -31,5 +31,4 @@ art = ExtResource("a")
 flavor_text = "Applies Burn and makes enemies take more damage."
 spell_group = 4
 effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
-max_uses = 2
 aim_radius = 0.8

@@ -1,14 +1,14 @@
 class_name RecipeBrew
 extends Control
-## The full-screen show of a full slot: the cards, NICE or PERFECT, the order bonus card by
-## card, the sum, the wheel. A partial recipe (first 2 or 3 right) is GOOD or GREAT, without wheel. Runs on its own clock in _process, so it plays while the fight
-## stands still. A click jumps to the wheel's result, the next one ends it.
+## The full-screen show of a full slot: the cards, NICE or PERFECT, which cards are in order, the
+## sum (half damage in the wrong order), the wheel. Runs on its own clock in _process, so it plays
+## while the fight stands still. A click jumps to the wheel's result, the next one ends it.
 ## play(RecipeRules.pending(), RecipeBook.note_brew(), slot): pass a copy of `recipes.slot`,
 ## taken before brew(), for the card pictures.
 
 signal finished
 
-## Seconds: the word, the order bonus, the wheel starts, it stops, done.
+## Seconds: the word, the order, the wheel starts, it stops, done.
 const WORD := 0.55
 const ORDER := 0.85
 const ORDER_GAP := 0.22
@@ -17,11 +17,7 @@ const STOP := 3.95
 const END := 5.0
 const MISS_END := 1.9
 const NEAR_END := 3.0
-const PARTIAL_TOTAL := 2.4
-const PARTIAL_END := 4.2
 const CARD := Vector2(102, 134)
-## Edge of a card that is in the near recipe but not placed right.
-const NEAR_COLOR := Color("8fe3dc")
 
 ## Battle speed of the fight; above 1 it all goes faster.
 var speed := 1.0
@@ -29,7 +25,6 @@ var time := 0.0
 var _plan: Dictionary = {}
 var _note: Dictionary = {}
 var _recipe: RecipeData
-var _partial: RecipeData
 var _column: Control
 var _wheel: RecipeWheel
 var _word: Label
@@ -47,7 +42,6 @@ func play(plan: Dictionary, note: Dictionary, cards: Array[Dictionary] = []) -> 
 	_plan = plan
 	_note = note
 	_recipe = plan["recipe"]
-	_partial = plan.get("partial")
 	name = "RecipeBrew"
 	z_index = 140
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -87,7 +81,7 @@ func advance(delta: float) -> void:
 	time += delta * maxf(1.0, speed * 0.75)
 	if _reached(&"word", WORD):
 		_show_word()
-	if _recipe == null and _partial == null:
+	if _recipe == null:
 		if time >= (NEAR_END if _note.get("near") != null else MISS_END):
 			_finish()
 		return
@@ -96,12 +90,6 @@ func advance(delta: float) -> void:
 			_mark_card(i)
 	if _reached(&"order", ORDER + 0.95):
 		_show_order()
-	if _partial != null:
-		if _reached(&"total", PARTIAL_TOTAL):
-			_show_total()
-		if time >= PARTIAL_END:
-			_finish()
-		return
 	if time >= SPIN:
 		_spin()
 	if _reached(&"stop", STOP):
@@ -114,11 +102,11 @@ func advance(delta: float) -> void:
 func skip() -> void:
 	if _over:
 		return
-	var last: StringName = &"stop" if _recipe != null else (&"total" if _partial != null else &"word")
+	var last: StringName = &"stop" if _recipe != null else &"word"
 	if _done_steps.has(last):
 		_finish()
 		return
-	time = STOP if _recipe != null else (PARTIAL_TOTAL if _partial != null else WORD)
+	time = STOP if _recipe != null else WORD
 	advance(0.0)
 
 
@@ -219,13 +207,6 @@ func _show_word() -> void:
 			var fresh := _centered("New", 30, UiKit.GLOW, Rect2(40, 420, 560, 32), _column)
 			fresh.text = "New recipe!"
 		_add_sum(RecipeKit.factor_text(2.0), "Detonate", true)
-	elif _partial != null:
-		_word.text = "GREAT!" if _plan["right"] >= 3 else "GOOD!"
-		Sfx.play("recipe_nice")
-		var known := RecipeKit.book().known(_partial.id)
-		title.text = "%s. Your Mult stays." % (_partial.display_name if known else "An unknown recipe")
-		title.add_theme_font_size_override("font_size", 34)
-		_add_sum(UiKit.number(_plan["worth"]), "4 cards")
 	else:
 		_word.text = "No recipe"
 		_word.add_theme_color_override("font_color", Color("a9b8b6"))
@@ -242,50 +223,22 @@ func _show_word() -> void:
 	_pop(_word, 2.0)
 
 
-## One recipe only. A miss: the three cards of the near one are marked. A partial: only when
-## the near recipe is the partial itself, else just that the book has a new hint.
+## The first three cards are in the order of a recipe, only the last is wrong.
 func _show_near() -> void:
-	var near: RecipeData = _note["near"]
-	var same: bool = _partial != null and _note.get("same", false)
-	# A partial has its total in the result row; the line goes below.
-	var row := _result if _partial == null else _row("NearRow", Rect2(40, 652, 560, 50), 10)
-	if _partial != null and not same:
-		if _note.get("new_hint", false):
-			var hint := RecipeKit.big_label("New hint in your recipe book.", 26, UiKit.MUTED)
-			hint.name = "Hint"
-			row.add_child(hint)
-		return
-	var words := RecipeKit.big_label("3 of 4 elements are right:" if same else "Almost! 3 of 4 are right:",
-			36, UiKit.TRIM_LIGHT)
+	var words := RecipeKit.big_label("Almost! Only the last one is wrong:", 32, UiKit.TRIM_LIGHT)
 	words.name = "Near"
-	row.add_child(words)
+	_result.add_child(words)
 	for element: int in _note.get("near_elements", []):
-		row.add_child(RecipeKit.icon(element, 38))
+		_result.add_child(RecipeKit.icon(element, 38))
 	var mark := RecipeKit.unknown(38)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(mark)
-	var matches := near.matches(_plan["elements"])
+	_result.add_child(mark)
 	for i in _cards.size():
-		if same and matches[i] == 1:
-			_mark_near(i, true)
-		elif not same:
-			if matches[i] > 0:
-				_mark_near(i, false)
-			else:
-				_cards[i].modulate = Color(0.6, 0.6, 0.6)
-
-
-## A silver edge; `misplaced` also says why it gives no "+1".
-func _mark_near(index: int, misplaced: bool) -> void:
-	var card := _cards[index]
-	card.add_theme_stylebox_override("panel", _card_style(NEAR_COLOR))
-	card.set_meta(&"near", true)
-	card.modulate = Color.WHITE
-	if misplaced:
-		var note := card.get_node("Plus") as Label
-		note.add_theme_font_size_override("font_size", 18)
-		note.add_theme_color_override("font_color", NEAR_COLOR)
-		note.text = "Wrong place"
+		if i < _note.get("near_elements", []).size():
+			_cards[i].add_theme_stylebox_override("panel", _card_style(UiKit.TRIM_LIGHT))
+			_cards[i].set_meta(&"near", true)
+		else:
+			_cards[i].modulate = Color(0.6, 0.6, 0.6)
 
 
 ## The sum so far: the four cards, then one factor per step.
@@ -311,7 +264,6 @@ func _mark_card(index: int) -> void:
 	card.add_theme_stylebox_override("panel", _card_style(UiKit.TRIM_LIGHT if good else UiKit.DISABLED_TRIM))
 	card.set_meta(&"right", good)
 	if good:
-		(card.get_node("Plus") as Label).text = "+1"
 		_pop(card, 1.3)
 		Sfx.play("recipe_right_%d" % (index + 1))
 	else:
@@ -328,9 +280,9 @@ func _show_order() -> void:
 		_word.add_theme_font_size_override("font_size", 120)
 		Sfx.play("recipe_perfect")
 		_pop(_word, 2.0)
-	# The Mult with the order bonus; the caption says how much of it the order gave.
-	var caption := "Mult" if right == 0 else "Mult (order +%d)" % right
-	_add_sum("x%.1f" % _plan["mult"], caption)
+	_add_sum("x%.1f" % _plan["mult"], "Mult (recipe +%d)" % roundi(CardDB.rules.recipe_mult))
+	if right < RecipeRules.SIZE:
+		_add_sum(RecipeKit.factor_text(_plan["order"]), "Wrong order")
 
 
 func _spin() -> void:
@@ -351,9 +303,7 @@ func _show_total() -> void:
 	var total := RecipeKit.big_label(UiKit.number(_plan["damage"]), 68, UiKit.GOLD)
 	total.name = "Total"
 	_result.add_child(total)
-	var to := RecipeKit.big_label("to every enemy" if (_recipe if _recipe != null else _partial).hits_all else "to one enemy", 32, UiKit.TRIM_LIGHT)
+	var to := RecipeKit.big_label("to every enemy" if _recipe.hits_all else "to one enemy", 32, UiKit.TRIM_LIGHT)
 	to.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_result.add_child(to)
 	_pop(_result, 1.4)
-	if _partial != null and _note.get("near") != null:
-		_show_near()

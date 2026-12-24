@@ -7,11 +7,21 @@ signal pressed
 
 const SIZE := Vector2(144, 112)
 const GLOW := Color("ffe08a")
+const LATE := Color("ff9d3b")
+const LAST := Color("ff6b6b")
+## Where "Turn n" and the World End lines stand: between the recipe slot above and the button,
+## right of the hand. Three lines at most.
+const WORDS := Rect2(-4, -14, 152, 52)
+## This many turns ahead the countdown shows.
+const COUNTDOWN := 3
 
 var button: Button
 var _label: Label
 var _bar_fill: ColorRect
 var _bar: ColorRect
+## The World End words that replace "Turn n"; "" = none.
+var _words := ""
+var _hero_mult: Label
 var _glow := false
 var _time := 0.0
 
@@ -22,19 +32,34 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label = UiKit.heading("", 17, UiKit.INK)
 	_label.name = "Whose"
-	_label.size = Vector2(SIZE.x, 24)
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label.position = WORDS.position
+	_label.size = WORDS.size
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.add_theme_constant_override("line_spacing", -2)
 	_label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
 	_label.add_theme_constant_override("outline_size", 5)
 	add_child(_label)
 	button = UiKit.primary_button("End turn", func() -> void: pressed.emit(), int(SIZE.x))
 	button.name = "EndTurn"
-	button.position = Vector2(0, 28)
-	button.size = Vector2(SIZE.x, 62)
+	button.position = Vector2(0, 40)
+	button.size = Vector2(SIZE.x, 52)
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 22)
-	button.tooltip_text = "Space or Enter. The rest of your hand is discarded and everyone fights for one turn."
+	button.tooltip_text = "Space or Enter. Your hand stays and everyone fights for one turn."
 	add_child(button)
+	_hero_mult = UiKit.heading("", 15, UiKit.GLOW) # Below the button, where the bar runs later.
+	_hero_mult.name = "HeroMult"
+	_hero_mult.position = Vector2(0, 96)
+	_hero_mult.size = Vector2(SIZE.x, 20)
+	_hero_mult.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hero_mult.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_hero_mult.add_theme_constant_override("outline_size", 5)
+	_hero_mult.mouse_filter = Control.MOUSE_FILTER_PASS
+	_hero_mult.tooltip_text = "Attacks of your heroes are multiplied by the Mult too. A Detonate before End turn uses it up."
+	add_child(_hero_mult)
 	_bar = ColorRect.new()
 	_bar.name = "Progress"
 	_bar.color = UiKit.OUTLINE
@@ -51,7 +76,7 @@ func _init() -> void:
 
 
 func show_turn(turn: int, running: bool, progress: float, nothing_left: bool) -> void:
-	var text := "%s · Turn %d" % ["Fight!" if running else "Your turn", turn]
+	var text := _words if _words != "" else "Turn %d" % turn
 	if _label.text != text:
 		_label.text = text
 	button.disabled = running
@@ -60,6 +85,34 @@ func show_turn(turn: int, running: bool, progress: float, nothing_left: bool) ->
 	if _glow != nothing_left:
 		_glow = nothing_left
 		queue_redraw()
+
+
+## The Mult your heroes will hit with after End turn; 0 = nothing to say (no heroes, or the turn runs).
+func show_hero_mult(value: float) -> void:
+	_hero_mult.visible = value > 0.0
+	_hero_mult.text = "Heroes hit at x%.1f" % value
+
+
+## World End: `percent` of max HP is lost at the end of this turn (0 before turn `end_from`);
+## `spared`: not by your side. Call before `show_turn`.
+func show_limit(turn: int, end_from: int, percent: int, spared: bool) -> void:
+	_words = ""
+	var color := UiKit.INK
+	var font_size := 17
+	var until := end_from - turn
+	if percent > 0:
+		_words = "World End: enemies lose %d%%. Your side is spared" % percent if spared \
+			else "World End: everyone loses %d%% when this turn ends" % percent
+		color = LAST
+		font_size = 13
+	elif until <= COUNTDOWN:
+		_words = "World End in %d turn%s" % [until, "" if until == 1 else "s"]
+		color = LATE
+		font_size = 14
+	_label.add_theme_color_override("font_color", color)
+	_label.add_theme_font_size_override("font_size", font_size)
+	button.tooltip_text = "Space or Enter. Your hand stays and everyone fights for one turn.\n" \
+		+ "This is turn %d. " % turn + "World End: from the end of turn %d everyone loses 25%%, then 50%%, 75%% and 100%% of max HP." % end_from
 
 
 func is_glowing() -> bool:

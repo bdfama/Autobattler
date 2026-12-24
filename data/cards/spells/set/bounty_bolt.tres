@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/railgun_pierce.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 90
+per_level = 90
+target = 2
+
+[resource]
+script = ExtResource("c")
+id = &"bounty_bolt"
+display_name = "Bounty Bolt"
+element = 6
+combo_type = 2
+rarity = 2
+cost = 1
+art = ExtResource("a")
+flavor_text = "A lightning lance down a column, paying a bounty for every kill."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])
+aim_radius = 0.9
+aim_shape = 2
+for_class = &"mage"
+gold_on_kill = 15
+gold_on_kill_per_level = 5

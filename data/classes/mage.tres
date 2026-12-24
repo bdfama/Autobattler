@@ -18,6 +18,8 @@
 [ext_resource type="Resource" path="res://data/player_skills/blood_magic.tres" id="ps_blood_magic"]
 [ext_resource type="Resource" path="res://data/player_skills/echo.tres" id="ps_echo"]
 [ext_resource type="Resource" path="res://data/player_skills/attunement.tres" id="ps_attunement"]
+[ext_resource type="Resource" path="res://data/player_skills/lone_wolf_dark.tres" id="ps_lone_wolf_dark"]
+[ext_resource type="Resource" path="res://data/player_skills/lone_wolf_light.tres" id="ps_lone_wolf_light"]
 [ext_resource type="Texture2D" path="res://art/ui/player_setup/big_mage.png" id="setup_big"]
 [ext_resource type="Texture2D" path="res://art/ui/player_setup/bg_mage.png" id="setup_bg"]
 
@@ -64,8 +66,12 @@ merges_spells = true
 unlocked_by = &"warrior"
 starting_extras = Array[ExtResource("5_wtygw")]([ExtResource("21_stone")])
 max_hp = 90
-enemy_hp_per_act = Array[float]([2.0, 1.9, 2.0])
-enemy_attack_per_act = Array[float]([0.9, 1.35, 1.15])
+damage_taken = 0.56
+recipe_gold = 10
+recipe_gold_per_right = 4
+card_power_per_act = Array[float]([3.3, 7.6, 10.2])
+enemy_hp_per_act = Array[float]([1.55, 1.18, 1.35])
+enemy_attack_per_act = Array[float]([0.75, 1.0, 1.0])
 starting_deck = Array[ExtResource("5_wtygw")]([ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_dark_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("own_light_strike"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("9_tm5w4"), ExtResource("own_light_ray"), ExtResource("own_light_ray"), ExtResource("own_dark_energy_ball"), ExtResource("own_dark_energy_ball"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("own_water_repel"), ExtResource("14_gaqei"), ExtResource("14_gaqei"), ExtResource("c_inferno"), ExtResource("c_life_drain"), ExtResource("c_judgement"), ExtResource("c_mending_light"), ExtResource("c_tidal_wave"), ExtResource("16_nova"), ExtResource("c_shadow_bolt"), ExtResource("c_holy_ray"), ExtResource("6_ttxsn"), ExtResource("7_4clds"), ExtResource("8_6eowd")])
 deck_cards = 25
 deck_skills = 3
@@ -75,4 +81,4 @@ passive = SubResource("Resource_aivfd")
 skills = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_arcane_barrier")])
 big_art = ExtResource("setup_big")
 setup_background = ExtResource("setup_bg")
-skill_pool = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_blood_magic"), ExtResource("ps_arcane_barrier"), ExtResource("ps_echo"), ExtResource("ps_attunement")])
+skill_pool = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_blood_magic"), ExtResource("ps_arcane_barrier"), ExtResource("ps_echo"), ExtResource("ps_attunement"), ExtResource("ps_lone_wolf_dark"), ExtResource("ps_lone_wolf_light")])

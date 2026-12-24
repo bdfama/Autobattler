@@ -86,7 +86,7 @@ static func place_text(type: MapNode.Type) -> String:
 
 
 static func tooltip(node: MapNode) -> String:
-	return _place_tooltip(node) + ChoiceKit.tooltip_lines(RunState.choices_ahead(node.index).get(node.index, []))
+	return _place_tooltip(node) + ChoiceKit.tooltip_lines(ChoiceKit.of_node(node, RunState.choices_ahead(node.index).get(node.index, [])))
 
 
 static func _place_tooltip(node: MapNode) -> String:
@@ -95,6 +95,8 @@ static func _place_tooltip(node: MapNode) -> String:
 			CardData.element_name(node.encounter.main_element())]
 		if node.type == MapNode.Type.ELITE:
 			text += "\nReward: a relic and 2 rewards of your choice. Risk: the elite curses you."
+		elif node.type == MapNode.Type.BOSS:
+			text += "\nReward: a treasure chest. Fewer turns and less time give a higher class."
 		return text
 	return "%s: %s" % [node.label(), place_text(node.type)]
 
@@ -148,8 +150,7 @@ func build(portrait: Texture2D) -> void:
 	add_child(_world)
 	var last := 0.0
 	for index: int in _positions:
-		var tag_room := 0.0 if ChoiceKit.tag(_ahead.get(index, [])).is_empty() else FLOOR_GAP - END_MARGIN
-		last = maxf(last, _positions[index].x + tag_room)
+		last = maxf(last, _positions[index].x)
 	var home := 0.0
 	if RunState.current_node >= 0:
 		home = maxf(_positions[RunState.current_node].x - HOME_X, 0.0)
@@ -200,7 +201,7 @@ func select(index: int) -> void:
 	_marks.queue_redraw()
 
 
-## The tags beside the stops and the choice lines of their tooltips.
+## The tags beside the stops (below a boss) and the choice lines of their tooltips.
 func _show_choices(choices: Dictionary) -> void:
 	for child in _tags.get_children():
 		_tags.remove_child(child)
@@ -208,21 +209,23 @@ func _show_choices(choices: Dictionary) -> void:
 	for index: int in _buttons:
 		var node := RunState.map[index]
 		var list: Array = [] if RunState.visited.has(index) else choices.get(index, [])
-		_buttons[index].tooltip_text = _place_tooltip(node) + ChoiceKit.tooltip_lines(list)
+		_buttons[index].tooltip_text = _place_tooltip(node) + ChoiceKit.tooltip_lines(ChoiceKit.of_node(node, list))
 		var said := ChoiceKit.tag(list)
 		if not said.is_empty():
-			var tag := _tag(said["text"], said["sure"])
+			var tag := _tag(said)
 			tag.name = "Tag_%d" % index
-			var clear := 26.0 if node.type == MapNode.Type.BOSS else 20.0
-			tag.position = (_positions[index] + Vector2(clear, -TAG_HEIGHT / 2.0)).round()
+			var offset := Vector2(20.0, -TAG_HEIGHT / 2.0)
+			if node.type == MapNode.Type.BOSS: # The last floor: below the skull, so it stays in view.
+				offset = Vector2(-tag.get_combined_minimum_size().x / 2.0, 30.0)
+			tag.position = (_positions[index] + offset).round()
 			tag.modulate = _buttons[index].modulate
 			_tags.add_child(tag)
 
 
-func _tag(text: String, sure: bool) -> PanelContainer:
+func _tag(text: String) -> PanelContainer:
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(UiKit.OUTLINE, 0.94)
-	plate.border_color = UiKit.GOLD if sure else UiKit.TRIM_DARK
+	plate.border_color = UiKit.GOLD
 	plate.set_border_width_all(1)
 	plate.set_corner_radius_all(3)
 	plate.content_margin_left = 4
@@ -230,7 +233,7 @@ func _tag(text: String, sure: bool) -> PanelContainer:
 	var tag := PanelContainer.new()
 	tag.add_theme_stylebox_override("panel", plate)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var words := UiKit.small_label(text, 12, UiKit.GOLD if sure else UiKit.MUTED)
+	var words := UiKit.small_label(text, 12, UiKit.GOLD)
 	words.add_theme_font_override("font", UiKit.heading_font())
 	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -19,6 +19,8 @@ var _cards: Array[CardData] = []
 var _relics: Array[RelicData] = []
 var _message: String = ""
 var _is_battle: bool = false
+## RunState.boss_chest after a boss, else empty.
+var _chest: Dictionary = {}
 
 
 func _ready() -> void:
@@ -26,18 +28,53 @@ func _ready() -> void:
 	_is_battle = RunState.map[RunState.current_node].is_battle()
 	_card_done = not _is_battle
 	_relic_done = not RunState.pending_relic_choice
+	if RunState.map[RunState.current_node].type == MapNode.Type.BOSS:
+		_chest = RunState.boss_chest
 	if _is_battle:
 		var rules := RunState.rules
 		var elite := RunState.is_elite_node()
 		_picks_left = rules.elite_reward_picks if elite else 1
+		var options := rules.elite_reward_options if elite else rules.reward_options
+		if not _chest.is_empty():
+			_picks_left = int(_chest["card_picks"])
+			options = int(_chest["card_options"])
+		_cards = RunState.reward_cards(options)
+		_picks_left = mini(_picks_left, maxi(_cards.size(), 1))
 		_picks_total = _picks_left
-		_cards = RunState.reward_cards(rules.elite_reward_options if elite else rules.reward_options)
 	if not _relic_done:
-		_relics = RunState.random_relics(3)
+		_relics = RunState.random_relics(3) if _chest.is_empty() else RunState.chest_relics()
 		_relic_done = _relics.is_empty()
+	if _chest.is_empty():
+		_show_choices()
+	else:
+		_show_chest()
+
+
+## The choices, with the popups of a charm or recipe page on top.
+func _show_choices() -> void:
 	_build()
 	CharmPicker.open_offer(self)
 	RecipePagePicker.open_offer(self)
+
+
+## After a boss the chest comes first: why this class and what is in it.
+func _show_chest() -> void:
+	var sure := 0
+	for relic in _relics:
+		if UiKit.RARITY_GRADE[relic.rarity] >= UiKit.RARITY_GRADE[CardData.Rarity.RARE]:
+			sure += 1
+	var extra := ""
+	if not RunState.tile_offer.is_empty():
+		extra = "A buff tile to choose"
+	elif not RunState.totem_offer.is_empty():
+		extra = "A totem to choose"
+	var view := ChestView.new().setup(_chest, {"relics": _relics.size(), "cards": _cards.size(), "picks": _picks_total,
+		"sure_relics": mini(sure, int(_chest["sure_relics"])), "extra": extra})
+	view.finished.connect(func() -> void:
+		remove_child(view)
+		view.queue_free()
+		_show_choices())
+	add_child(view)
 
 
 func _build() -> void:
@@ -50,7 +87,10 @@ func _build() -> void:
 	_add_bond_gains(_root)
 	var outer := UiKit.centered_column(_root, 4)
 	UiKit.below_header(outer)
-	var column := _add_frame(outer, ("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure")
+	var title := ("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure"
+	if not _chest.is_empty():
+		title = "%s class chest" % ChestRating.letter(_chest["grade"] as ChestRating.Grade)
+	var column := _add_frame(outer, title)
 	_add_status(column)
 	if not RunState.tile_offer.is_empty(): # A step of its own, before the relic and the cards.
 		_add_tile_choice(column)
@@ -81,9 +121,9 @@ func _build() -> void:
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_theme_constant_override("separation", 20)
 	if RunState.pending_next_act:
-		var next_name := "Eternal" if RunState.act >= RunState.rules.bosses_per_act.size() else RunState.rules.act_names[RunState.act]
+		var next_name := "Eternal" if RunState.act >= RunState.rules.worlds_per_run else RunState.rules.act_names[RunState.act]
 		var banner := UiKit.label("%s cleared! You heal to full." % RunState.act_name(), 18, UiKit.ORANGE)
-		if RunState.act == RunState.rules.bosses_per_act.size():
+		if RunState.act == RunState.rules.worlds_per_run:
 			banner.text = "Every world conquered! The Eternal: endless floors."
 		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -118,13 +158,15 @@ func _source() -> String:
 		MapNode.Type.ELITE:
 			return "Elite reward"
 		MapNode.Type.BOSS:
-			return "Boss reward"
+			return "Boss reward" if _chest.is_empty() else "From your chest"
 		MapNode.Type.TREASURE:
 			return "Treasure"
 	return "Reward"
 
 
 func _reward_heading() -> String:
+	if not _chest.is_empty():
+		return "From your chest: choose %d%s" % [_picks_left, " more" if _picks_left < _picks_total else ""]
 	if _picks_left < _picks_total:
 		return "Choose %d more" % _picks_left
 	return "%s: choose %d" % ["Elite reward" if RunState.is_elite_node() else "You won", _picks_left]
@@ -288,7 +330,7 @@ func _section(parent: Control) -> VBoxContainer:
 ## The buff tile of a boss: on your side of every battlefield for the rest of the run.
 func _add_tile_choice(column: Control) -> void:
 	var step := _section(column)
-	step.add_child(_heading("Boss reward: choose a buff tile"))
+	step.add_child(_heading("%s: choose a buff tile" % _source()))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -307,7 +349,7 @@ func _add_tile_choice(column: Control) -> void:
 ## A Player that places no heroes gets a totem from a boss instead of a buff tile.
 func _add_totem_choice(column: Control) -> void:
 	var step := _section(column)
-	step.add_child(_heading("Boss reward: choose a totem"))
+	step.add_child(_heading("%s: choose a totem" % _source()))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)

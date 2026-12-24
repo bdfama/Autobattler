@@ -23,5 +23,4 @@ art = ExtResource("a")
 flavor_text = "Gives Strength and makes skills a little faster."
 spell_group = 3
 effects = Array[ExtResource("e")]([SubResource("Spec_1")])
-max_uses = 3
 aim_radius = 3.7

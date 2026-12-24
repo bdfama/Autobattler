@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BossSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"toxic_bloom"
+boss = &"moth_empress"
+display_name = "Toxic Bloom"
+text = "All Poison on your side bursts and is gone: {power}% of her attack per stack, up to {stacks} stacks."
+values = {
+"power": 30,
+"stacks": 5
+}
+order = 2

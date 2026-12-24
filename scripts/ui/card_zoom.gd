@@ -193,9 +193,6 @@ func _build_card(info: Dictionary) -> void:
 		_add_line(box, CardData.combo_type_text(type), UiKit.INK)
 	if info.get("cost", "") != "":
 		_add_line(box, "Energy to play: %s" % info["cost"], UiKit.INK, UiKit.icon("mana"))
-	if card != null and card.data.is_castable() and info.get("portrait") == null:
-		_add_line(box, "Uses left: %d/%d" % [card.uses_left, card.max_uses_now()] if card.uses_left >= 0
-			else "Uses: unlimited", UiKit.INK)
 	var turns: int = info.get("turns", 0)
 	if turns > 0:
 		_add_line(box, GameRules.ready_every_text(turns), UiKit.INK)

@@ -90,10 +90,12 @@ func _test_reasons() -> void:
 	var host := Control.new()
 	t.root.add_child(host)
 	var picks: GDScript = load("res://scripts/ui/pick_screen.gd")
-	var wins := "You won %d fights in this world: a new hero joins" % state.rules.hero_pick_win
+	var places := "Place 3 reached: a new slot, and a new hero joins"
 	for case: Array in [[&"deck_hero", &"start", "Select hero", "Your first hero"],
 			[&"deck_skill", &"start", "Select skill", "Your first skill: it goes in a hero's slot"],
-			[&"deck_hero", &"wins", "Select hero", wins],
+			[&"deck_hero", &"places", "Select hero", places],
+			[&"deck_hero", &"boss", "Select hero", "World 1 cleared: a new slot, and a new hero joins"],
+			[&"deck_spell", &"places", "Select spell", "Place 3 reached: extra spells for your deck"],
 			[&"deck_hero", &"fallen", "Select hero", "Bo fell: choose who takes the place"],
 			[&"recruit", &"elite", "Recruit hero", "Elite defeated: a hero wants to join you"],
 			[&"recruit", &"campfire", "Recruit hero", "Around the campfire: a hero wants to join you"],
@@ -104,6 +106,7 @@ func _test_reasons() -> void:
 		var screen: Control = picks.open_pick(host)
 		t.check(screen != null and _text(screen, "Title") == case[2] and _text(screen, "Why") == case[3], "pick: %s" % case[3])
 		t.check((screen.find_child("BuyBack", true, false) != null) == (case[1] == &"fallen"), "buying back is only said after a death")
+		t.check((screen.find_child("SkipPick", true, false) != null) == (case[0] in [&"recruit", &"deck_spell"]), "what can be skipped")
 		t.check(screen.find_child("Count", true, false) == null, "one choice needs no count")
 		screen.free()
 	state._queue_pick(&"recruit", &"elite")

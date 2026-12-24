@@ -190,7 +190,7 @@ func set_shade(on: bool) -> void:
 
 ## The line in the tray: why something did not work, or what happened.
 func say(text: String) -> void:
-	_notice.text = text if text != "" else HINT
+	_notice.text = text if text != "" or RunState.bag().is_empty() else HINT
 	UiKit.fit_label(_notice, _notice.size.x, 11)
 
 
@@ -231,7 +231,7 @@ func _rebuild_cards() -> void:
 	_holder.custom_minimum_size = Vector2(HEROES.size.x, rows * height + (rows - 1) * GAP)
 	for i in listed.size():
 		var hero := listed[i]
-		var unit: BattleUnit = team.preview_you().commander if hero.is_you else RunState.preview_unit(hero)
+		var unit: BattleUnit = RunState.preview_unit(hero)
 		var card := EquipCard.new().setup_card(hero, unit, Vector2(width, height), tall)
 		card.name = "Hero_%d" % hero.uid
 		@warning_ignore("integer_division")

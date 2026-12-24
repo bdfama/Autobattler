@@ -126,9 +126,10 @@ func _stats(unit: BattleUnit) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fights := not piece.is_you or unit.attack > 0
-	for entry: Array in [["sword", UiKit.number(unit.attack) if fights else "-", "Attack"],
-			["speed", HeroPanel.hits_text(unit.hits_per_turn()) if fights else "-", "Hits per turn. " + HeroPanel.STEP_TIP]]:
+	if piece.is_you and unit.attack <= 0:
+		return row # You don't attack yourself.
+	for entry: Array in [["sword", UiKit.number(unit.attack), "Attack"],
+			["speed", HeroPanel.hits_text(unit.hits_per_turn()), "APT: attacks per turn. " + HeroPanel.STEP_TIP]]:
 		var stat := UiKit.stat(entry[0], entry[1], 17, UiKit.INK, entry[2])
 		stat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(stat)

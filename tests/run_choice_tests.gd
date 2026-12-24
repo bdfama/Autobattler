@@ -38,7 +38,7 @@ func _map(nodes: Array) -> void:
 		state.map.append(node)
 	state.current_node = -1
 	for i in state.map.size():
-		state.map[i].floor_index = 0 if i < 2 else 1 + i
+		state.map[i].floor_index = maxi(i - 1, 0)
 
 
 func _ids(choices: Dictionary, node: int) -> Array:
@@ -47,23 +47,31 @@ func _ids(choices: Dictionary, node: int) -> Array:
 
 func _test_choices() -> void:
 	_start()
-	var pick_win: int = state.rules.hero_pick_win
 	# Two starts, a fight and a shop, both lead to a fight, an elite and the boss.
 	_map([[MapNode.Type.FIGHT, [2]], [MapNode.Type.SHOP, [2]], [MapNode.Type.FIGHT, [3]],
 			[MapNode.Type.ELITE, [4]], [MapNode.Type.BOSS, []]])
-	state.world_wins = pick_win - 2
 	var rng_state: int = state.rng.state
 	var choices: Dictionary = state.choices_ahead()
-	t.check(choices[2][0] == {"id": &"hero", "sure": false}, "the pick depends on the path: %s" % [choices.get(2)])
-	t.check(choices[3][0] == {"id": &"hero", "sure": false} and _ids(choices, 3).slice(1, 3) == [&"recruit", &"relic"], "or one fight later")
-	t.check(not _ids(choices, 4).has(&"hero") and _ids(choices, 4).has(&"tile") and _ids(choices, 4).has(&"relic"), "no hero pick at a boss")
-	t.check(choices[3].back() == {"id": &"reward", "sure": true, "count": state.rules.elite_reward_picks}
+	t.check(choices[3][0] == {"id": &"hero"} and not _ids(choices, 0).has(&"hero") and not _ids(choices, 2).has(&"hero"), "the third place, whatever it is")
+	t.check(_ids(choices, 3).slice(0, 3) == [&"hero", &"recruit", &"relic"], "an elite")
+	t.check(_ids(choices, 4).has(&"tile") and _ids(choices, 4).has(&"relic"), "a boss")
+	t.check(choices[3].back() == {"id": &"reward", "count": state.rules.elite_reward_picks}
 		and choices[0].back()["count"] == 1 and not choices.has(1), "rewards, and no choice at a shop")
-	t.check(state.choices_ahead(0)[2][0] == {"id": &"hero", "sure": true} and not state.choices_ahead(0).has(1), "from one start: sure")
+	t.check(not state.choices_ahead(0).has(1), "from one start")
 	t.check(state.choices_ahead(3) == choices, "a node that isn't available is ignored")
-	t.check(state.wins_to_hero_pick() == 2, "two wins to go")
-	state.world_wins = pick_win
-	t.check(state.wins_to_hero_pick() == 0 and not _ids(state.choices_ahead(), 2).has(&"hero"), "already given")
+	t.check(state.places_to_hero_pick() == 3, "three places to go")
+	state.map[4].floor_index = state.act_floors() - 1
+	t.check(_ids(state.choices_ahead(), 4)[0] == &"hero", "world 1's boss gives a slot and a hero")
+	state.act = 2
+	t.check(not _ids(state.choices_ahead(), 4).has(&"hero") and _ids(state.choices_ahead(), 3).has(&"hero"), "world 2's boss does not")
+	state.act = 4
+	t.check(not _ids(state.choices_ahead(), 3).has(&"hero") and state.places_to_hero_pick() == 0, "nothing after world 3")
+	state.act = 1
+	state.current_node = 3
+	state.world_picks = 1
+	t.check(state.places_to_hero_pick() == state.act_floors() - 3, "then the boss")
+	state.current_node = -1
+	state.world_picks = 0
 	var hero := CardInstance.new(t.card("aegis_01"))
 	state.fallen.append(hero)
 	t.check(_ids(state.choices_ahead(), 1) == [&"fallen"], "a shop sells the fallen back")

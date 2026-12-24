@@ -12,4 +12,4 @@ order = Array[int]([5, 3, 5, 5])
 text = "Also casts Solar Flare."
 dummy = true
 combo = ExtResource("2")
-power = 0.23
+power = 0.58

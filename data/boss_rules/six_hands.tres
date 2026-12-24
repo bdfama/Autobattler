@@ -24,5 +24,6 @@ values = {
 1
 ]
 }
-hp_factors = Array[float]([0.192, 0.36, 0.38])
-attack_factors = Array[float]([0.225, 0.32, 0.65])
+hp_factors = Array[float]([0.1904, 0.36, 0.4])
+attack_factors = Array[float]([0.94, 0.32, 0.68])
+skill_factors = Array[float]([0.225, 0.32, 0.68])

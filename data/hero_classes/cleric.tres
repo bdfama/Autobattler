@@ -34,5 +34,6 @@ scaling = 3
 power_factor = 0.66
 magic_damage = true
 shapes = Array[int]([1, 0])
+defense_factor = 1.4
 support_reach = 12
 support_share = 0.37

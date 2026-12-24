@@ -24,6 +24,8 @@ const TURN_AT := Vector2(1128, 600)
 ## How long the fight effects keep moving after something happened while the sim stands still.
 const FX_WINDOW := 2.0
 ## What a projectile brings along: these events of its target and shooter wait until it lands.
+const WorldEndFx := preload("res://scripts/ui/fx/world_end_fx.gd")
+const GOLD_TIP := "Earned in this fight. You get it when you win."
 const SHOT_EVENTS: Array[String] = ["damage", "miss", "lose_hp", "heal", "status", "mark", "reaction", "buff"]
 ## The leap of an Assassin.
 const JUMP_SECONDS := 0.4
@@ -36,6 +38,8 @@ const OUTRO_HOLD := 0.8
 const OUTRO_MIN := 1.2
 const OUTRO_MAX := 6.0
 const ENEMY_INFO_AT := Vector2(12, 56)
+## Real seconds of one turn that count for the boss chest at most (a break doesn't ruin it).
+const MAX_TIMED_TURN_SECONDS := 90.0
 
 var phase: Phase = Phase.EQUIP
 ## Hand, pile and energy of this fight. The four below are its fields.
@@ -51,8 +55,16 @@ var discard: Array[CardInstance]:
 	get: return deck.discard
 var sim: BattleSim
 var speed: float = 1.0
+## Real play time of this fight for RunState.note_pace(), and of the turn being timed.
+var _play_seconds: float = 0.0
+var _turn_seconds: float = 0.0
+var _timed_turn: int = 0
 
 var _header: HBoxContainer
+var _earned_stat: HBoxContainer
+## Gold shown as earned so far; kills by a projectile count when it lands.
+var _earned: int = 0
+var _gold_pops: Array[Control] = []
 var _board: BoardView
 var _tokens: Dictionary = {} ## unit id -> UnitToken
 var _glides: Dictionary = {} ## unit id -> the Tween moving its token
@@ -202,7 +214,6 @@ func _build_ui() -> void:
 
 	_mult_view = MultView.new()
 	_mult_view.position = MULT_AT
-	_mult_view.set_power(RunState.power)
 	_mult_view.z_index = 2
 	add_child(_mult_view)
 	_charm_bar = CharmBar.new().roomy().setup(true)
@@ -214,6 +225,7 @@ func _build_ui() -> void:
 
 	_header = UiKit.run_header(self, 200, false)
 	_header.z_index = 2 # The island runs under the header.
+	_add_earned_stat()
 
 	_you_bar = YouBar.new().setup(Vector2(318, 52))
 	_you_bar.position = Vector2(12, 580)
@@ -751,7 +763,8 @@ func _heroes_placed() -> int:
 
 
 func _places_hint() -> String:
-	return "%d heroes at most in this world. Bench one first." % RunState.board_limit()
+	return "All %d hero slots are taken. Bench one first." % RunState.board_limit() if RunState.board_limit() > 1 \
+		else "You have 1 hero slot. Bench your hero first."
 
 
 ## A bench hero may take the place of the hero it is dropped on, unless that would need a place too many.
@@ -945,7 +958,7 @@ func _show_cards() -> void:
 		var data := card.data
 		var item := {"key": "c:%s:%d" % [data.id, card.level], "card": card, "element": int(data.element),
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
-			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left),
+			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)),
 			"short": _energy_short(card)}
 		if fighting and _burnable(card):
 			item["dimmed"] = false
@@ -1119,8 +1132,11 @@ func _show_turn() -> void:
 	var shade := Color(0.55, 0.55, 0.6) if running else Color.WHITE
 	_hand_view.modulate = shade
 	_player_tiles.modulate = shade
+	_turn.show_limit(sim.turn, sim.world_end_start(), sim.world_end_percent(sim.turn),
+		sim.world_end_spares(sim.turn))
 	_turn.show_turn(sim.turn, running, 1.0 - float(sim.turn_ticks_left()) / sim.turn_ticks() if running else 0.0,
 		not running and not _busy() and not _has_play())
+	_turn.show_hero_mult(0.0 if running or sim.living(BattleSim.Team.PLAYER).is_empty() else sim.mult.value())
 
 
 ## True while a card or skill can still be played this turn.
@@ -1515,9 +1531,7 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	Sfx.play("card")
 	_apply_events(sim.take_events())
 	if BondFight.is_bond(card):
-		pass # Gone for this fight: never used up or discarded.
-	elif RunState.use_spell(card):
-		_write("[color=#aab6d6]%s was used for the last time and left your deck.[/color]" % card.data.display_name)
+		pass # Gone for this fight: never discarded.
 	else:
 		deck.put_away(card)
 	_refresh_hand()
@@ -1565,6 +1579,11 @@ func _add_slot() -> void:
 	if not RunState.rules.recipes_enabled:
 		return
 	sim.use_recipes(RunState.recipes(), RunState.recipe_levels, RunState.recipe_elements)
+	for recipe in RunState.recipes(): # What a boss can tear out of your book.
+		if RecipeKit.book().known(recipe.id):
+			sim.recipes.known.append(recipe.id)
+	if RunState.player_class != null:
+		sim.use_gold(RunState.player_class.recipe_gold, RunState.player_class.recipe_gold_per_right)
 	_slot = RecipeSlot.new().setup(sim.recipes, RecipeKit.book())
 	_slot.name = "RecipeSlot"
 	_slot.position = SLOT_AT
@@ -1753,19 +1772,17 @@ func _brew(then_end: bool = false) -> void:
 	var recipes := sim.recipes
 	var plan := recipes.pending()
 	var recipe: RecipeData = plan["recipe"]
-	var note := RecipeKit.book().note_brew(plan["elements"], plan["partial"])
+	var note := RecipeKit.book().note_brew(plan["elements"])
 	var brew := RecipeBrew.new()
 	brew.speed = speed
 	brew.z_index = 20
 	add_child(brew)
 	brew.play(plan, note, recipes.slot.duplicate())
 	await brew.finished
-	# A partial recipe shows the picture of its hit too.
-	var shape: RecipeData = recipe if recipe != null else plan["partial"]
-	if shape != null:
+	if recipe != null:
 		var points: Array[Vector2] = []
 		var foes := sim.living(BattleSim.Team.ENEMY)
-		if not shape.hits_all:
+		if not recipe.hits_all:
 			foes.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool: return a.hp > b.hp)
 			foes.resize(mini(foes.size(), 1))
 		for unit in foes:
@@ -1775,8 +1792,7 @@ func _brew(then_end: bool = false) -> void:
 		fx.speed = speed
 		fx.z_index = 5
 		add_child(fx)
-		# An unknown recipe keeps its name to itself.
-		fx.play(shape, plan["elements"], points, recipe != null or RecipeKit.book().known(shape.id))
+		fx.play(recipe, plan["elements"], points, true)
 		await fx.hit
 	var brewed := recipes.brew()
 	for card in _slotted:
@@ -1908,7 +1924,9 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
-	sim.power = RunState.power
+	if RunState.player_class != null:
+		sim.card_power = RunState.player_class.card_power(RunState.act)
+		sim.damage_taken = RunState.player_class.damage_taken
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills)
@@ -1968,7 +1986,7 @@ func _select_unit(unit: BattleUnit) -> void:
 	_shown_unit = unit
 	_shown_left = 0.5
 	if unit.is_commander:
-		_team.select(RunState.you, unit, sim.you_bonus())
+		_team.select(RunState.you, unit)
 	else:
 		_team.select(unit.card, unit)
 
@@ -1994,10 +2012,14 @@ func _process(delta: float) -> void:
 		_advance_outro(delta)
 	if phase != Phase.FIGHT:
 		return
+	_time_play(delta)
 	_sync_range()
 	if _boss_rule != null and sim.boss_rules != null:
 		_boss_rule.show_status(sim.boss_rules.status(sim))
+		_boss_rule.show_next(sim)
 	_place_side_panels()
+	if not _boss_fx.holding(): # A seal shows at the impact and goes when the sim lifts it.
+		_mult_view.show_sealed(sim.mult.sealed_element)
 	_shown_left -= delta
 	if _shown_unit != null and _shown_left <= 0.0:
 		_select_unit(_shown_unit)
@@ -2043,6 +2065,18 @@ func _process(delta: float) -> void:
 		_charm_bar.advance(0.0 if sim.planning else _accumulator * BattleSim.TICKS_PER_SECOND)
 
 
+## Real time, not scaled by the speed setting; the pause menu stops it.
+func _time_play(delta: float) -> void:
+	if get_tree().paused:
+		return
+	if sim.turn != _timed_turn:
+		_timed_turn = sim.turn
+		_turn_seconds = 0.0
+	var counted := minf(delta, MAX_TIMED_TURN_SECONDS - _turn_seconds)
+	_turn_seconds += counted
+	_play_seconds += counted
+
+
 func _nothing_left() -> bool:
 	return _slotted.is_empty() and sim.nothing_left_to_do(_bond.castable(deck.all_cards()))
 
@@ -2057,7 +2091,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 		var event := events[index]
 		if with_shots and _wait_for_shot(event, shot):
 			continue
-		if event["type"] in ["attack", "spell", "skill", "ability"]:
+		if event["type"] in ["attack", "spell", "skill", "ability", "boss_skill"]:
 			shot = {}
 		if event["type"] == "spell":
 			_you_figure.cast(speed)
@@ -2079,6 +2113,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 						_sound("detonate", 1.0, 200)
 						_fx.shake(7.0, 0.25)
 				_heat_hand()
+			"gold":
+				_on_gold(event)
 			"charm":
 				_charm_bar.on_event(event)
 				_mult_view.on_charm(event)
@@ -2225,10 +2261,29 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					if not cinematic: # A boss has its name across the field.
 						token.pop_number(event["name"], Color("5ab4ff"))
 				_write("[color=#5ab4ff]%s uses [b]%s[/b]![/color]" % [_name_of(event["unit"]), event["name"]])
+				if BossFx.is_boss(_unit_by_id(event["unit"])):
+					SaveManager.mark_boss_skill_seen(StringName("%s_signature" % _unit_by_id(event["unit"]).data.id))
 				if cinematic:
 					_boss_cast(event, events.slice(index + 1))
 					_after_events()
 					return # The rest is applied at the impact.
+			"boss_skill":
+				SaveManager.mark_boss_skill_seen(event["id"])
+				_write(BossFx.log_line(event, _name_of(event["unit"])))
+				var token: UnitToken = _tokens.get(event["unit"])
+				if token != null:
+					token.play_cast(Vector2i(-1, -1), speed)
+					_hurry_glide(token)
+					if with_shots and BossFx.is_boss(_unit_by_id(event["unit"])):
+						_boss_cast(event, events.slice(index + 1))
+						_after_events()
+						return # The rest is applied at the impact.
+			"recipes_back":
+				var names := ", ".join(PackedStringArray(event["names"]))
+				for unit in sim.units:
+					if BossFx.is_boss(unit):
+						_float_note(unit.id, "Spits out %s" % names, UiKit.GOLD)
+				_write("[color=#d9a531]He spits out %s.[/color]" % names)
 			"elite_curse":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -2240,14 +2295,14 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"relic":
 				_sound("relic", -8.0, 250)
 				_flash_relic(event)
-			"fury":
-				_write("[color=#ffb35c]Fury! Every hit of both sides now grows stronger each second.[/color]")
-			"overtime":
-				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
+			"world_end":
+				_write("[color=#ff9d3b]World End: everyone loses %d%% of max HP.%s[/color]"
+					% [event["percent"], " Your side is spared." if event["spared"] else ""])
+				_show_world_end(event["percent"], event["spared"])
 			"draw_request":
 				var drawn := deck.draw(event["count"])
 				if deck.reshuffled:
-					_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
+					_write("[color=#aab6d6]Your played cards are shuffled back into your deck.[/color]")
 				for drawn_card in drawn:
 					_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
@@ -2316,6 +2371,17 @@ func _wait_for_shot(event: Dictionary, shot: Dictionary) -> bool:
 				held.append({"type": "died", "unit": event["unit"], "target": event["unit"]})
 				return true
 		return false
+	if event["type"] == "gold":
+		# A kill is paid when the projectile that made it arrives.
+		var at: String = event["at"]
+		for index in range(_shots.size() - 1, -1, -1):
+			var held: Array[Dictionary] = _shots[index]["events"]
+			if at != "" and held.any(func(e: Dictionary) -> bool: return e["target"] == at):
+				var later := event.duplicate()
+				later["target"] = at
+				held.append(later)
+				return true
+		return false
 	if shot.is_empty() or not event["type"] in SHOT_EVENTS \
 			or not event.get("target", "") in [shot["target"], shot["unit"]]:
 		return false
@@ -2342,14 +2408,24 @@ func _land_shot(shot: Dictionary, current: bool = true) -> void:
 	_apply_events(landed, false)
 
 
-## The skill of a final boss: the events after it wait for the impact. What still flies lands first.
+## A skill of a final boss (signature or extra): the events after it wait for the impact. What still flies lands first.
 func _boss_cast(event: Dictionary, rest: Array[Dictionary]) -> void:
 	for shot in _shots.duplicate():
 		_land_shot(shot, false)
-	Sfx.play("flames", 0.6) # A low roar while it builds up.
-	_boss_fx.cast(_unit_by_id(event["unit"]), event["name"], func() -> void:
-		Sfx.play("recipe_boom", 0.8)
-		_apply_events(rest))
+	if event["type"] == "ability":
+		Sfx.play("flames", 0.6) # A low roar while it builds up.
+		_boss_fx.cast(_unit_by_id(event["unit"]), event["name"], func() -> void:
+			Sfx.play("recipe_boom", 0.8)
+			_apply_events(rest))
+		return
+	Sfx.play("flames", 0.7, -6.0)
+	_boss_fx.page_from = _slot.get_global_rect().get_center() if _slot != null else Vector2(640, 640)
+	_boss_fx.closed_hands = sim.boss_rules.closed_hands() if sim.boss_rules != null else 0
+	_boss_fx.skill(_unit_by_id(event["unit"]), event, func() -> void:
+		Sfx.play("recipe_boom", 0.9, -5.0)
+		_apply_events(rest)
+		if BossFx.note_of(event) != "":
+			_float_note(event["unit"], BossFx.note_of(event), UiKit.GOLD))
 
 
 func _boss_basic(unit_id: String, target: String) -> void:
@@ -2373,6 +2449,68 @@ func _sound(id: String, volume_db: float = 0.0, gap_msec: int = 0) -> void:
 		return
 	_sounded[id] = now
 	Sfx.play(id, randf_range(0.95, 1.05), volume_db - (speed - 1.0))
+
+
+## The gold of this fight beside the gold in the header; hidden until something is earned.
+func _add_earned_stat() -> void:
+	_earned_stat = UiKit.stat("coin", "+0", 20, UiKit.COIN_COLOR, GOLD_TIP)
+	_earned_stat.name = "Earned"
+	_earned_stat.visible = false
+	_header.add_child(_earned_stat)
+	_header.move_child(_earned_stat, _header.get_node("Gold").get_index() + 1)
+
+
+func _show_earned(amount: int) -> void:
+	_earned = amount
+	(_earned_stat.get_node("Value") as Label).text = "+%s" % UiKit.number(amount)
+	_earned_stat.visible = amount > 0
+
+
+## A coin and "+n" over the enemy it came from, else the hero, else the recipe slot or You.
+func _on_gold(event: Dictionary) -> void:
+	_show_earned(_earned + int(event["amount"]))
+	var pop := UiKit.stat("coin", "+%s" % UiKit.number(event["amount"]), 20, UiKit.COIN_COLOR)
+	pop.name = "GoldPop"
+	pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(pop.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var value := pop.get_node("Value") as Label
+	value.add_theme_font_override("font", UiKit.heading_font())
+	value.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	value.add_theme_constant_override("outline_size", 6)
+	pop.z_index = 30
+	add_child(pop)
+	pop.size = pop.get_combined_minimum_size()
+	pop.position = _free_pop_place(_gold_origin(event) - Vector2(pop.size.x / 2.0, pop.size.y), pop.size)
+	_gold_pops.append(pop)
+	UiKit.float_away(pop)
+	_number_left = maxf(_number_left, 1.1)
+	_sound("coin", -6.0, 120)
+
+
+## Above the damage numbers of a unit.
+func _gold_origin(event: Dictionary) -> Vector2:
+	for id: String in [event["at"], event["unit"]]:
+		var token: UnitToken = _tokens.get(id)
+		if token != null:
+			return token.head() + Vector2(0, -28)
+	if event["kind"] == GoldRules.RECIPE and _slot != null and _slot.visible:
+		return _slot.global_position + Vector2(_slot.size.x / 2.0, 0)
+	return _you_figure.chest() + Vector2(0, -70)
+
+
+## The nearest place at or above `from` where no other coin is, under the header.
+func _free_pop_place(from: Vector2, area: Vector2) -> Vector2:
+	_gold_pops = _gold_pops.filter(func(p: Variant) -> bool: return is_instance_valid(p) and not p.is_queued_for_deletion())
+	var top := UiKit.HEADER_HEIGHT + 6.0
+	var first := Vector2(clampf(from.x, 4.0, size.x - area.x - 4.0), maxf(from.y, top))
+	for column: int in [0, 1, -1, 2, -2, 3, -3]:
+		for row in 4:
+			var at := first + Vector2(column * (area.x + 8.0), -row * (area.y + 2.0))
+			var rect := Rect2(at, area)
+			if at.y >= top and at.x >= 0.0 and at.x + area.x <= size.x \
+					and not _gold_pops.any(func(p: Control) -> bool: return rect.intersects(Rect2(p.position, p.size))):
+				return at
+	return first
 
 
 ## A short word over a unit or the You bar.
@@ -2836,6 +2974,45 @@ func _name_of(unit_id: String) -> String:
 	return unit.display_name if unit != null else unit_id
 
 
+## Big words over the field that fade by themselves.
+## The big moment: banner, red sky and shockwave, shake. The numbers come from its lose_hp events.
+func _show_world_end(percent: int, spared: bool) -> void:
+	_fx.shake(12.0, 0.6)
+	add_child(WorldEndFx.new(BoardView.cell_center(Vector2i(3, 5))))
+	_banner("WORLD END", TurnControl.LAST)
+	var line := UiKit.heading("%s loses %d%% of max HP" % ["Every enemy" if spared else "Everyone", percent], 24, UiKit.INK)
+	line.name = "Line"
+	line.position = Vector2(0, 80)
+	line.size = Vector2(1280, 32)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	line.add_theme_constant_override("outline_size", 8)
+	get_node("Banner").add_child(line)
+
+
+func _banner(words: String, color: Color) -> void:
+	var old := get_node_or_null("Banner")
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	var banner := UiKit.title(words)
+	banner.name = "Banner"
+	banner.z_index = 70
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.position = Vector2(0, 150)
+	banner.size = Vector2(1280, 80)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_font_size_override("font_size", 66)
+	banner.add_theme_color_override("font_color", color)
+	banner.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	banner.add_theme_constant_override("outline_size", 16)
+	add_child(banner)
+	var tween := banner.create_tween()
+	tween.tween_interval(1.2)
+	tween.tween_property(banner, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(banner.queue_free)
+
+
 func _write(line: String) -> void:
 	_log.append_text(line + "\n")
 
@@ -2878,9 +3055,18 @@ func _end_battle(event: Dictionary) -> void:
 	for unit in sim.units:
 		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
 			enemy_elements.append(unit.element)
+	_show_earned(sim.gold_earned())
 	RunState.note_fight(sim.unlock_facts())
-	var gold := RunState.roll_battle_gold() if won else 0
+	var gold := RunState.roll_battle_gold(sim.gold_earned()) if won else 0
 	RunState.log_fight(sim, won, gold)
+	RunEndView.lost_cause = "Lost to World End" if sim.lost_to_world_end else ""
+	if sim.lost_to_world_end:
+		_write("[color=#ff6b6b]World End took you.[/color]")
+	elif won and sim.world_end_percent(sim.turn) > 0 and sim.living(BattleSim.Team.PLAYER).is_empty():
+		_write("[color=#ffd36b]Both sides fell: you win.[/color]")
+		var line := get_node_or_null("Banner/Line") as Label
+		if line != null:
+			line.text = "Both sides fell: you win"
 	var mult_best := sim.mult.best
 	var sources := sim.source_stats()
 	_outro = func() -> void:
@@ -2888,9 +3074,11 @@ func _end_battle(event: Dictionary) -> void:
 			sources, enemy_elements, CardDB.library, mult_best, RunState.current_encounter().kind,
 			RunState.interest(), sim.mult.rows())
 		if won:
-			panel.show_power(RunState.power, RunState.power_after_win())
+			panel.show_gold_parts(sim.gold_rows())
 		panel.name = "VictoryPanel"
 		panel.confirmed.connect(func() -> void:
+			if won:
+				RunState.note_pace(sim.turn, _play_seconds)
 			EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
 				sim.tick / float(BattleSim.TICKS_PER_SECOND))))
 		add_child(panel)
@@ -2925,6 +3113,9 @@ func skip_outro() -> void:
 	var show_panel := _outro
 	_outro = Callable()
 	_outro_block.queue_free()
+	var banner := get_node_or_null("Banner")
+	if banner != null: # Not over the Victory screen.
+		banner.queue_free()
 	_fusion.clear()
 	_bond_fx.clear()
 	_boss_fx.clear()

@@ -73,7 +73,7 @@ func _build_view() -> void:
 
 
 ## Shows the selected hero off the battle screen (null = nothing selected).
-func _show_hero(_hero: CardInstance, _unit: BattleUnit, _bonus: Dictionary) -> void:
+func _show_hero(_hero: CardInstance, _unit: BattleUnit) -> void:
 	pass
 
 
@@ -216,8 +216,8 @@ func set_fight_mode() -> void:
 		_bag.visible = false
 
 
-## `unit` is the live unit during a fight; `bonus` is then BattleSim.you_bonus().
-func select(hero: CardInstance, unit: BattleUnit = null, bonus: Dictionary = {}) -> void:
+## `unit` is the live unit during a fight.
+func select(hero: CardInstance, unit: BattleUnit = null) -> void:
 	selected = hero
 	if hero == null:
 		if docked:
@@ -225,22 +225,18 @@ func select(hero: CardInstance, unit: BattleUnit = null, bonus: Dictionary = {})
 			summary.visible = false
 			show_details(false)
 		else:
-			_show_hero(null, null, {})
+			_show_hero(null, null)
 		return
-	if hero.is_you and unit == null:
-		var preview := preview_you()
-		unit = preview.commander
-		bonus = preview.you_bonus()
 	var shown := unit if unit != null else RunState.preview_unit(hero)
 	if not docked:
-		_show_hero(hero, shown, bonus)
+		_show_hero(hero, shown)
 		return
 	# Before show_hero, which fits the panel to it.
 	hero_panel.custom_minimum_size = HeroPanel.size_for(hero)
 	hero_panel.size = hero_panel.custom_minimum_size
 	if hero_panel.visible:
 		show_details(true)
-	hero_panel.show_hero(hero, shown, bonus)
+	hero_panel.show_hero(hero, shown)
 	_wire_slots(hero_panel.slots)
 	summary.visible = not equipping()
 	summary.show_hero(hero, shown)
@@ -262,15 +258,6 @@ func _wire_slots(slots: Array[PieceIcon]) -> void:
 		icon.can_drop_check = func(i: PieceIcon, data: Dictionary) -> bool:
 			return _is_gear(data.get("card")) and data["card"] != i.piece
 		icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void: equip(data["card"], selected, i.slot))
-
-
-## Like RunState.preview_unit(you), but keeps the sim for its Lone Wolf numbers.
-func preview_you() -> BattleSim:
-	var entries: Array = []
-	for cell: Vector2i in RunState.board:
-		entries.append({"card": RunState.board[cell], "cell": cell})
-	return BattleSim.new(RunState.rules, PlayerHp.to_points(RunState.hp), PlayerHp.to_points(RunState.max_hp), entries, EncounterData.new(),
-		RunState.total_floor(), RunState.bonuses(), 1, RunState.act, RunState.you, RunState.relic_stacks)
 
 
 func refresh() -> void:

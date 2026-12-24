@@ -115,7 +115,7 @@ static func _hero_skill(sim: BattleSim, unit: BattleUnit, entry: Dictionary, aim
 	var power := sim._merged_power(unit, entry["part"]) * sim._timing_factor(hero_class)
 	if sim.relic_rules != null:
 		power *= sim.relic_rules.skill_factor()
-	var amount := HeroSkill.amount(power, HeroSkill.TEMPLATES[index]["damage"], HeroSkill.share_of(source, index))
+	var amount := HeroSkill.damage(power, HeroSkill.TEMPLATES[index]["damage"], HeroSkill.share_of(source, index))
 	sim._magic = hero_class.magic_damage
 	sim._current_element = source.element
 	for foe in sim.skill_aim_targets(unit, aim):
@@ -195,7 +195,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 		else BattleSim.element_factor(sim.rules, element, target.element)
 	if true_damage:
 		wheel = 1.0
-	damage = sim._target_side(damage * sim.fury(), source, target, element, options, wheel)
+	damage = sim._target_side(damage, source, target, element, options, wheel)
 	var total := maxi(int(round(damage)), 0)
 	if target.flags.get("drone", false):
 		total = 0

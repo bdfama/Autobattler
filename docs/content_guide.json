@@ -1,7 +1,7 @@
 {
   "the_game": {
     "pitch": "WispHalo is a roguelite deckbuilder autobattler. You pick a class and a deck, place heroes on a board opposite enemies you can see, and the fight plays itself while you play spells and the skill cards of your heroes. The order of your cards decides how hard your side hits.",
-    "goal_of_a_run": "Clear 3 worlds with one boss at the end of each. After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
+    "goal_of_a_run": "Clear 2 worlds with one boss at the end of each (rules: worlds_per_run). After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
     "words": {
       "You / the Player": "The Warrior or the Mage. Stands beside the battlefield, has HP, can hold skills.",
       "Hero": "A unit that you place on the board.",
@@ -29,29 +29,28 @@
       "boss": "Gold, a card, 1 of 3 relics and 1 of 3 charms. The first three bosses also give a buff tile: tier 1, 2 and 3, and you choose the one for front, middle or back.",
       "interest": "After a won fight you get 1 extra gold for every {interest_step} gold you held, at most {interest_max}."
     },
-    "shop": "{shop_heroes} heroes, {shop_gear} skill card, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, cleansing an affliction {cleanse_price}, upgrading a spell {upgrade_spell_price}. Card prices follow the rarity unless shop_price is set: Common 40, Uncommon 60, Rare 85, Epic 100, Legendary 120.",
+    "shop": "{shop_heroes} heroes, {shop_gear} skill card, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, cleansing an affliction {cleanse_price}, upgrading a spell from level 1, 2 or 3 {upgrade_spell_prices}. Card prices follow the rarity unless shop_price is set: Common 40, Uncommon 60, Rare 85, Epic 100, Legendary 120.",
     "campfire_options": {
       "Rest": "Heals You {rest_heal_percent}% and every hero fully.",
       "Remove": "Take a card out of the deck.",
       "Study": "Upgrade a spell.",
-      "Meditate": "Refill the uses of all spells.",
       "Purify": "Remove curses.",
       "Free gems": "Unlock the skills that are stuck in their slots."
     },
     "damage_stays": "Heroes keep their damage between fights. A hero that falls comes back on the bench missing {fallen_wound} of its HP (0.5 = half). There is no retreat: when You reach 0 HP the run is over."
   },
   "a_fight": {
-    "board": "7 columns wide and 10 rows deep: 5 rows for the enemies, 5 for you (2 front, 1 middle, 2 back). A hero in the zone of its class deals {zone_bonus} more damage (0.2 = +20%). Some battlefields miss cells, and worlds 2 and 3 have bad spots on the enemy half.",
+    "board": "7 columns wide and 10 rows deep: 5 rows for the enemies, 5 for you (2 front, 1 middle, 2 back). A hero in the zone of its class deals {zone_bonus} more damage (0.2 = +20%). Some battlefields miss cells, and worlds after the first have bad spots on the enemy half.",
     "energy_and_hand": "You start with {energy_per_round} energy (Mage +1) and get 1 every {energy_regen_seconds} seconds, up to {max_energy}. Placing a hero costs energy too. You draw {base_hand_size} cards, 1 more every {floors_per_extra_card} floors, and never hold more than {max_hand_size}.",
-    "uses": "Spells and player cards have a number of uses for the run (max_uses), then they leave the deck. Every new world, and Meditate at a campfire, refills them.",
+    "deck": "Cards never run out. A played card goes to the discard pile; when the draw pile is empty the discard is shuffled and dealt again.",
     "mana": "A unit gains {mana_per_attack} mana per attack and {mana_per_hit} when it is hit; heroes also gain some each second. A full bar gives you the hero's next skill as a card that costs no energy. Play it within {skill_card_seconds} seconds, or the hero casts it alone, without Mult for that card.",
     "damage": "Every point of Strength adds 1% to every hit (attacks, skills and spells). Block absorbs damage first; heroes and enemies start a fight with block_percent of their max HP as Block. A Crit does {crit_multiplier} times the damage.",
-    "no_heroes": "With no heroes left the enemies walk to You and hit You. You can win without heroes: every hero fewer than {lone_wolf_spots} makes You stronger (Lone Wolf), and You attack when You hold at least one skill.",
-    "length": "A normal fight is meant to last 14 to 22 seconds, an elite 20 to 35 and a boss 30 to 50. After {overtime_seconds} seconds every enemy hurts You each second, after {max_battle_seconds} seconds the fight is lost."
+    "no_heroes": "With no heroes left the enemies walk to You and hit You. A fixed share of each hit reaches You (damage_taken of the player). You can win without heroes, and You attack when You hold at least one skill.",
+    "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, a boss 6 to 9. When turn {world_end_turn} ends the World End begins: everyone on both sides and You lose 25% of max HP, then 50%, 75% and 100% after each later turn. Block does not help. If all enemies fall with You, You win with 1 HP."
   },
   "elements": {
     "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],
-    "wheel": "Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire: {element_strong} times the damage, and {element_weak} times the other way round. Light and Dark deal {element_strong} times to each other.",
+    "wheel": "Opposites are strong against each other, both ways: Fire and Water, Earth and Lightning, Light and Dark deal {element_strong} times the damage.",
     "own_element": "Damage of the same element as the target counts {element_same} times.",
     "marks_and_reactions": "Elemental damage of your side marks an enemy. Damage of another element uses the mark up and sets off a reaction: the skill combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown} seconds per enemy.",
     "skill_combos": "Two active skill cards of different elements on the same hero, or fused into one, cast their skill combo instead."
@@ -70,7 +69,7 @@
       "Bridge or Detonate": "nothing, and it breaks nothing"
     },
     "break": "Any other element breaks the combo: all Mult won in this fight is gone, also what charms gave. The round of the charms runs on.",
-    "enemy_hp": "To answer the Mult, enemies have extra HP per world: see mult_hp_per_act in rules."
+    "enemy_hp": "To answer the Mult, enemies have extra HP per world: see enemy_hp_start and enemy_hp_end in rules."
   },
   "charms": {
     "what": "Charms are timed. You have {charm_seats} seats and can move the charms. In a fight one charm charges at a time (charge_seconds), from left to right; when it is full it goes off and the next one starts. After the last one the round starts again, but never sooner than {charm_lap_seconds} seconds after it began. The order matters: first adding and then multiplying gives more, multiplying first gives it sooner.",
@@ -111,7 +110,7 @@
       "Debuff": "Level 3: -20% healing. Level 4: jumps once when the target dies."
     },
     "aim": "aim_radius 0 = not aimed. Otherwise the size in cells: 0.8 = one unit, 1.6 = 3x3, 3.7 = a whole side. With aim_shape Row or Column it is half the thickness of the line (0.9 = two lines).",
-    "guideline": "Common and Rare cost 1 energy (3 and 2 uses), Epic 2 (2 uses), Legendary 3 (2 uses)."
+    "guideline": "Common and Rare cost 1 energy, Epic 2, Legendary 3."
   },
   "statuses": {
     "Burn": "Loses 5 HP per stack every second, then 1 stack less.",

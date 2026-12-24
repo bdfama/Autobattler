@@ -8,6 +8,8 @@ enum Buff {
 	STRENGTH = 0, REGEN = 1, BLOCK = 2, THORNS = 3, CRIT = 4,
 }
 
+const DAMAGE_FACTOR := 3.0
+
 const BUFF_NAMES := {
 	Buff.STRENGTH: "Strength", Buff.REGEN: "Regen", Buff.BLOCK: "Block", Buff.THORNS: "Thorns", Buff.CRIT: "Crit",
 }
@@ -194,6 +196,17 @@ static func stacks(power: float, factor: float) -> int:
 	return maxi(int(round(power * factor / BattleUnit.STACK_POWER)), 1)
 
 
+## Damage of a hero skill on each enemy it reaches. A skill comes once a turn or less, so it must
+## take a visible part of a health bar, well above a basic attack.
+static func damage(power: float, factor: float, share: float) -> int:
+	return amount(power, factor * DAMAGE_FACTOR, share)
+
+
+## Block that a skill gives each unit it reaches.
+static func shield_amount(hero_class: HeroClassData, power: float, factor: float) -> int:
+	return amount(power, factor * hero_class.defense_factor, hero_class.support_share)
+
+
 static func amount(power: float, factor: float, share: float) -> int:
 	return maxi(int(round(power * factor * share)), 1)
 
@@ -206,11 +219,11 @@ static func describe_short(unit: UnitData, index: int, level: int, power: float)
 	var status := status_of(unit, index)
 	var parts: PackedStringArray = []
 	if skill.has("damage"):
-		parts.append("%d damage in a %s" % [amount(power, skill["damage"], share), SHAPE_TEXT[shape_of(unit, index)]])
+		parts.append("%d damage in a %s" % [damage(power, skill["damage"], share), SHAPE_TEXT[shape_of(unit, index)]])
 	if skill.has("status") and status != NO_STATUS:
 		parts.append("%d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]] if is_dot(status) else "%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_seconds(status, skill["status"], share))])
 	if skill.has("shield"):
-		parts.append("%d Block" % amount(power, skill["shield"], hero_class.support_share))
+		parts.append("%d Block" % shield_amount(hero_class, power, skill["shield"]))
 	if skill.has("heal"):
 		parts.append("heal %d" % amount(power, skill["heal"], hero_class.support_share))
 	if skill.has("buff"):
@@ -227,7 +240,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 	var share := share_of(unit, index)
 	var status := status_of(unit, index)
 	if skill.has("damage"):
-		parts.append("Deal %d %s damage to enemies in a %s" % [amount(power, skill["damage"], share), CardData.element_name(unit.element), SHAPE_TEXT[shape_of(unit, index)]])
+		parts.append("Deal %d %s damage to enemies in a %s" % [damage(power, skill["damage"], share), CardData.element_name(unit.element), SHAPE_TEXT[shape_of(unit, index)]])
 	if skill.has("status") and status != NO_STATUS:
 		if is_dot(status):
 			parts.append("Apply %d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]])
@@ -241,7 +254,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		parts.append("Always sets off its mark")
 	var support: String = HeroClassData.REACH_TEXT[hero_class.support_reach]
 	if skill.has("shield"):
-		parts.append("Give %d Block to %s" % [amount(power, skill["shield"], hero_class.support_share), support])
+		parts.append("Give %d Block to %s" % [shield_amount(hero_class, power, skill["shield"]), support])
 	if skill.has("heal"):
 		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
 	if skill.has("mana"):

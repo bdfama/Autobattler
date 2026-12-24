@@ -74,11 +74,11 @@ func _test_book() -> void:
 	book.note_brew([1, 1, 5, 2])
 	t.check(book.count() == 0 and book.hint(&"b") == [1, 1, 5] and book.is_open() and book.unseen, "three of four give a hint")
 	book.unseen = false
-	var near := book.note_brew([5, 1, 3, 1])
+	var near := book.note_brew([1, 1, 5, 3])
 	t.check(near["recipe"] == null and near["near"].id == &"b" and near["near_elements"] == [1, 1, 5] and not book.unseen,
 			"the same hint again is said but not new")
-	var nothing := book.note_brew([1, 5, 3, 3])
-	t.check(nothing["recipe"] == null and nothing["near"] == null and nothing["near_elements"].is_empty(), "two of four give nothing")
+	var nothing := book.note_brew([5, 1, 3, 1])
+	t.check(nothing["recipe"] == null and nothing["near"] == null and nothing["near_elements"].is_empty(), "three of four in another order give nothing")
 	book.note_brew([1, 1, 5, 6])
 	t.check(book.hint(&"b").is_empty() and book.known(&"b"), "a found recipe needs no hint")
 	t.check(book.note_brew([1, 1, 5, 2])["near"] == null, "known recipes give no hint")

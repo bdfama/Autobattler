@@ -111,7 +111,7 @@ def rule_rows(rules):
             comment = []
     rows = []
     for key, value in rules.items():
-        if key.startswith("_") or key.startswith("charm") or key in ("act_names", "eternal_bosses", "victory_gems", "mult_hp_eternal", "eternal_scaling"):
+        if key.startswith("_") or key.startswith("charm") or key in ("act_names", "eternal_bosses", "victory_gems", "eternal_hp_growth", "eternal_attack_growth"):
             continue
         if isinstance(value, list) and value and not isinstance(value[0], (list, dict)):
             for i, entry in enumerate(value):
@@ -126,20 +126,22 @@ def add_curve(out, rows, classes):
     at = {row[0]: f"RULES!$B${i + 2}" for i, row in enumerate(rows)}
     mage = next(c for c in classes if c["id"] == "mage")
     mage_hp, mage_attack = mage["enemy_hp_per_act"], mage["enemy_attack_per_act"]
-    header = ["world", "floor", "enemy_scaling", "early_hp", "hp_x_normal_warrior", "hp_x_elite_warrior", "hp_x_boss_warrior",
+    header = ["world", "floor", "enemy_hp", "enemy_attack", "hp_x_normal_warrior", "hp_x_elite_warrior", "hp_x_boss_warrior",
               "hp_x_normal_mage", "hp_x_elite_mage", "hp_x_boss_mage", "attack_x_normal_warrior", "attack_x_elite_warrior", "attack_x_boss_warrior",
               "attack_x_normal_mage", "attack_x_elite_mage", "attack_x_boss_mage"]
     lines = []
     for world in (1, 2, 3):
         for floor in range(1, 11):
             row = len(lines) + 2
-            early = at.get(f"early_hp[{floor}]", "1") if world == 1 else "1"
-            hp = (f"$C{row}*{at[f'mult_hp_per_act[{world}]']}*(1+{at['enemy_hp_per_floor']})^($B{row}-1)*$D{row}")
-            line = [world, floor, f"=1+{at['enemy_scaling_per_floor']}*(B{row}-1)+{at['enemy_scaling_per_act']}*(A{row}-1)", f"={early}"]
+            line = [world, floor]
+            for stat in ("hp", "attack"):
+                start, end = at[f"enemy_{stat}_start[{world}]"], at[f"enemy_{stat}_end[{world}]"]
+                line.append(f"={start}*({end}/{start})^((B{row}-1)/9)")
+            hp = f"$C{row}"
             kinds = [at["enemy_hp_factor"], at["elite_hp_factor"], at["boss_hp_factor"]]
             line += [f"={hp}*{kind}" for kind in kinds]
             line += [f"={hp}*{kind}*{mage_hp[world - 1]}" for kind in kinds]
-            attack = f"$C{row}*{at[f'enemy_attack_per_act[{world}]']}*(1+{at['enemy_attack_per_floor']})^($B{row}-1)"
+            attack = f"$D{row}"
             kinds = [at["enemy_attack_factor"], at["elite_attack_factor"], at["boss_attack_factor"]]
             line += [f"={attack}*{kind}" for kind in kinds]
             line += [f"={attack}*{kind}*{mage_attack[world - 1]}" for kind in kinds]
@@ -165,7 +167,7 @@ def add_content(out, data):
               + [f"hp_lv{i}" for i in range(1, 5)] + [f"attack_lv{i}" for i in range(1, 5)] + ["merge_skill", "merge_skill_text"], rows)
     rows = [[h["id"], h["element"], h["unit"]["hero_class"], s["_slot"], s["_level"], slot_type(s["_slot"]), 2 if s["_slot"] in (6, 10, 11, 14) else 1, s["name"], s["_text"]]
             for h in active for s in h["unit"]["skills"]]
-    out.sheet("HERO_SKILLS", "The 16 skills of each hero. A hero uses 3 of the skills of its current level. Amounts are without Mult and Power.",
+    out.sheet("HERO_SKILLS", "The 16 skills of each hero. A hero uses 3 of the skills of its current level. Amounts are without Mult.",
               ["hero", "element", "class", "slot", "hero_level", "card_type", "charge_turns", "name", "text"], rows)
     plain(out, "HERO_CLASSES", "The six classes the hero numbers come from. Changing a class changes all its heroes.", data["hero_classes"])
     rows = []
@@ -174,10 +176,10 @@ def add_content(out, data):
             continue
         texts = card["_text_per_level"]
         rows.append([card["id"], card["display_name"], card.get("for_class", "both"), card["rarity"], card["element"], card.get("combo_type", "Chain"),
-                     card.get("spell_group", ""), card["cost"], card["max_uses"], card.get("aim_shape", "Circle") if card.get("aim_radius") else "",
+                     card.get("spell_group", ""), card["cost"], card.get("aim_shape", "Circle") if card.get("aim_radius") else "",
                      card.get("aim_radius", 0)] + texts + [card["effects"]])
-    out.sheet("SPELLS", "All cards you can draw. max_uses 0 = no limit. aim_radius in cells: 0 = not aimed, 0.8 = one unit, 1.6 = 3x3, 3.7 = the whole side.",
-              ["id", "name", "player", "rarity", "element", "card_type", "group", "energy", "max_uses", "aim_shape", "aim_radius",
+    out.sheet("SPELLS", "All cards you can draw. aim_radius in cells: 0 = not aimed, 0.8 = one unit, 1.6 = 3x3, 3.7 = the whole side.",
+              ["id", "name", "player", "rarity", "element", "card_type", "group", "energy", "aim_shape", "aim_radius",
                "text_lv1", "text_lv2", "text_lv3", "text_lv4", "effects_json"], rows)
     rows = [[c["id"], c["display_name"], c["rarity"], c["element"], "active" if c.get("effects") else "passive"] + c["_text_per_level"] for c in data["skill_cards"]]
     out.sheet("SKILL_CARDS", "Skills that go into the slots of a hero or of the player. They cost no energy.",
@@ -286,7 +288,7 @@ def add_results(out, folder, tiers):
         groups[(PLAYERS.index(fight["player"]), fight["world"], fight["floor"], fight["kind"])].append(fight)
     out.sheet("RESULTS_FLOORS", "The fights per floor. big_hit_share = biggest hit / HP of an average enemy in that fight. hp_lost is player HP. 0 turns = won with cards before the first End turn.",
               ["player", "world", "floor", "kind", "fights", "win_rate", "turns_median", "turns_p90", "enemies_total_hp_median", "biggest_hit_median",
-               "big_hit_share_median", "best_mult_median", "power_median", "player_hp_lost_mean", "heroes_lost_mean", "one_turn_fights_share"],
+               "big_hit_share_median", "best_mult_median", "player_hp_lost_mean", "heroes_lost_mean", "one_turn_fights_share"],
               [[PLAYERS[p], world, floor, KINDS[kind], len(g)] + fight_stats(g) for (p, world, floor, kind), g in sorted(groups.items())])
 
     groups = defaultdict(list)
@@ -294,20 +296,20 @@ def add_results(out, folder, tiers):
         groups[(fight["kind"], fight["encounter"], fight["world"], fight["player"])].append(fight)
     out.sheet("RESULTS_ENCOUNTERS", "The same per encounter: which enemies are too hard or too easy. Few fights = little certainty.",
               ["kind", "encounter", "world", "player", "fights", "win_rate", "turns_median", "turns_p90", "enemies_total_hp_median", "biggest_hit_median",
-               "big_hit_share_median", "best_mult_median", "power_median", "player_hp_lost_mean", "heroes_lost_mean", "one_turn_fights_share"],
+               "big_hit_share_median", "best_mult_median", "player_hp_lost_mean", "heroes_lost_mean", "one_turn_fights_share"],
               [[KINDS[key[0]], *key[1:], len(g)] + fight_stats(g) for key, g in sorted(groups.items())])
 
     add_damage(out, fights)
     add_items(out, runs, tiers)
     add_tests(out, folder, runs, fights)
     out.sheet("RUNS", "Every run of the bot, with what it had at the end (id:level).",
-              ["player", "seed", "cleared", "world", "floors", "power", "gold", "heroes", "spells", "skill_cards", "relics", "buff_tiles"],
-              [[r["player"], r["seed"], r["cleared"], r["world"], r["floors"], r["power"], r["gold"]] + [", ".join(f"{k}:{v}" for k, v in r[key].items())
+              ["player", "seed", "cleared", "world", "floors", "gold", "heroes", "spells", "skill_cards", "relics", "buff_tiles"],
+              [[r["player"], r["seed"], r["cleared"], r["world"], r["floors"], r["gold"]] + [", ".join(f"{k}:{v}" for k, v in r[key].items())
                for key in ("heroes", "spells", "skill_cards")] + [", ".join(r["relics"]), ", ".join(r["buff_tiles"])] for r in runs])
-    keys = ["player", "seed", "world", "floor", "kind", "encounter", "won", "turns", "power", "best_mult", "biggest_hit", "enemies", "enemy_hp",
+    keys = ["player", "seed", "world", "floor", "kind", "encounter", "won", "turns", "best_mult", "biggest_hit", "enemies", "enemy_hp",
             "hp_before", "hp_after", "heroes", "hero_levels", "heroes_lost", "cards_played", "recipes"]
     kinds = sorted({kind for f in fights for kind in f["damage"]})
-    out.sheet("FIGHTS", "Every fight of the bot. damage_* = damage to enemies per kind of source, Mult and Power included.", keys + ["damage_" + k for k in kinds],
+    out.sheet("FIGHTS", "Every fight of the bot. damage_* = damage to enemies per kind of source, Mult included.", keys + ["damage_" + k for k in kinds],
               [[KINDS[f[k]] if k == "kind" else f[k] for k in keys] + [f["damage"].get(k, 0) for k in kinds] for f in fights])
     return fights, runs
 
@@ -317,7 +319,7 @@ def fight_stats(group):
     return [sum(f["won"] for f in group) / len(group), middle(f["turns"] for f in group), quartile([f["turns"] for f in group], 0.9),
             middle(f["enemy_hp"] for f in group), middle(f["biggest_hit"] for f in group),
             round(middle(f["biggest_hit"] / (f["enemy_hp"] / f["enemies"]) for f in group), 3), round(middle(f["best_mult"] for f in group), 2),
-            round(middle(f["power"] for f in group), 2), round(statistics.mean(f["hp_before"] - f["hp_after"] for f in group), 1),
+            round(statistics.mean(f["hp_before"] - f["hp_after"] for f in group), 1),
             round(statistics.mean(f["heroes_lost"] for f in group), 2), sum(f["turns"] <= 1 for f in group) / len(group)]
 
 

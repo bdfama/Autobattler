@@ -76,7 +76,7 @@ func _add_hp(area: Rect2) -> void:
 func _line(text: String, area: Rect2, color: Color,
 		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var label := UiKit.label(text, 15, color)
-	UiKit.fit_label(label, area.size.x, 11)
+	UiKit.fit_label(label, area.size.x - 6, 11)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 3)
 	label.position = area.position

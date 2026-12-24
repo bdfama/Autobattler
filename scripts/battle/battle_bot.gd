@@ -109,7 +109,7 @@ static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstanc
 		elements.append(int(card.data.element))
 		var right := -1
 		for recipe in sim.recipes.list():
-			if recipe.missing(elements) != null:
+			if recipe.missing(elements) != null and not sim.recipes.eaten.has(recipe.id):
 				right = maxi(right, recipe.right_count(elements))
 		var score := [right, int(curse), sim.recipes.card_worth(card)]
 		if best == null or score > best_score:
@@ -125,7 +125,9 @@ static func worth(sim: BattleSim, type: int, outlook: Dictionary) -> float:
 		CardData.ComboType.BRIDGE:
 			return 0.05 if sim.mult.last_element != CardData.Element.NEUTRAL and not sim.mult.bridged else 0.0
 		CardData.ComboType.DETONATE:
-			return 1.0 if sim.mult.value() >= DETONATE_FROM or (sim.boss_rules != null and sim.boss_rules.wants_detonate(sim)) else -1.0
+			var answers: bool = (sim.boss_rules != null and sim.boss_rules.wants_detonate(sim)) \
+				or (sim.boss_skills != null and sim.boss_skills.wants_detonate(sim))
+			return 1.0 if sim.mult.value() >= DETONATE_FROM or answers else -1.0
 	return outlook["gain"] + (0.1 if outlook["kind"] == &"bridge" else 0.0)
 
 
