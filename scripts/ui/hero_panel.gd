@@ -78,7 +78,7 @@ func _identity(hero: CardInstance) -> Control:
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(picture)
 	if hero.is_you:
-		column.add_child(_centered("You", 16, UiKit.GOLD))
+		column.add_child(_centered(PlayerClassData.you_name(), 16, UiKit.GOLD))
 		if RunState.player_class != null:
 			column.add_child(_centered(RunState.player_class.display_name, 13, UiKit.INK))
 		return column

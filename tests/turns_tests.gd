@@ -12,6 +12,8 @@ func run() -> void:
 	print("Turns")
 	_test_planning_stands_still()
 	_test_hits_per_turn()
+	_test_attack_speed()
+	_test_attack_texts()
 	_test_charge()
 	_test_cards_never_expire()
 	_test_hand_and_slot()
@@ -89,6 +91,60 @@ func _test_hits_per_turn() -> void:
 	sim.run_turn()
 	sim.run_turn()
 	t.check(hero.attacks_made - made == hits * 2 + 1, "half a hit a turn adds up to one every two turns")
+
+
+func _test_attack_speed() -> void:
+	var sim := _sim()
+	sim.start()
+	var hero := sim.units[0]
+	var base := hero.hits_per_turn()
+	hero.bonus_hits = 1.0
+	hero.bonus["speed"] = 0.5
+	sim.add_mod(hero, "a", {"speed": 0.25}, 0.0)
+	t.check(is_equal_approx(hero.hits_per_turn(), base + 1.75), "base, gear, relic and spell add up")
+	t.check(is_equal_approx(hero.attack_interval_ticks(), sim.turn_ticks() / (base + 1.75)), "the interval follows")
+	sim.add_status(hero, BattleUnit.Status.ROOT, 3)
+	t.check(is_equal_approx(hero.hits_per_turn(), base + 1.25), "Root takes half an attack")
+	sim.add_mod(hero, "b", {"speed": -50.0}, 0.0)
+	t.check(hero.hits_per_turn() == BattleUnit.MIN_HITS, "never below one hit in two turns")
+	sim.add_mod(hero, "b", {"speed": 50.0}, 0.0)
+	t.check(hero.hits_per_turn() == BattleUnit.MAX_HITS, "never above ten")
+	var mod := StatModEffect.new()
+	mod.stats = {"speed": -0.5}
+	mod.growth = -0.3
+	t.check(mod.get_stats(3)["speed"] == -0.5, "a grown amount never reaches 0")
+
+
+func _test_attack_texts() -> void:
+	var wanted := {1.0: "+1 attack per turn", 2.0: "+2 attacks per turn", 0.5: "+1 attack every 2 turns",
+		1.5: "+3 attacks every 2 turns", 0.25: "+1 attack every 4 turns", -0.5: "-1 attack every 2 turns", -2.0: "-2 attacks per turn"}
+	for amount: float in wanted:
+		t.check(GameRules.attacks_text(amount) == wanted[amount], "%s reads %s" % [amount, GameRules.attacks_text(amount)])
+	var texts: PackedStringArray = []
+	for card: CardData in t.lib.cards.values():
+		texts.append(card.build_description(2))
+	for perk: PerkData in t.lib.perks.values():
+		texts.append(perk.build_description())
+	var folders: Array[String] = ["res://data"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(sub))
+		for file in DirAccess.get_files_at(folder):
+			if not file.ends_with(".tres"):
+				continue
+			var found := load(folder.path_join(file))
+			if found is BuffTileData:
+				texts.append(found.describe())
+			elif found is BondData:
+				texts.append(found.describe(10.0))
+			elif found is RelicData:
+				for effect in found.effects:
+					if effect is RuleRelicEffect:
+						texts.append(effect.describe())
+	var percent := RegEx.create_from_string("%[^.]*attack speed|attack speed[^.]*%|% (faster|slower)|\\{-?[a-z_]*(speed|attacks)\\}")
+	for text in texts:
+		t.check(percent.search(text) == null, "no attack speed in percent: " + text)
 
 
 func _test_charge() -> void:

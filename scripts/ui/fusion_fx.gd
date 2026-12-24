@@ -94,6 +94,11 @@ func clear() -> void:
 	_redraw()
 
 
+## True while a short effect or call-out plays (lasting ones and zones do not count).
+func playing() -> bool:
+	return not (_shots.is_empty() and _calls.is_empty())
+
+
 ## True while anything of this is still on screen.
 func busy() -> bool:
 	return not (_shots.is_empty() and _lasting.is_empty() and _zones.is_empty() and _calls.is_empty()) \

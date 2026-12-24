@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"phoenix_chip"
-values = {"hp": 60.0, "speed": 40.0, "cost_drain": 5.0}
+values = {"hp": 60.0, "attacks": 1.0, "cost_drain": 5.0}
 mods = Array[Dictionary]([])
-text = "The first hero to fall returns after a short time with {hp}% HP, +{speed}% attack speed and immunity to debuffs. It loses {cost_drain}% of max HP five times per turn."
+text = "The first hero to fall returns after a short time with {hp}% HP, {attacks} and immunity to debuffs. It loses {cost_drain}% of max HP five times per turn."
 growth = 0
 max_stacks = 0
 needs = ""

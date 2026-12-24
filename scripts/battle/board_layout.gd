@@ -132,5 +132,5 @@ static func spot_text(spot: Spot, rules: GameRules = null) -> String:
 		rules = GameRules.new()
 	match spot:
 		Spot.MIRE:
-			return "Attacks %d%% slower." % rules.spot_mire_percent
+			return "%s." % GameRules.attacks_text(-rules.spot_mire_attacks)
 	return "Loses %d%% of max HP per second." % rules.spot_ember_percent

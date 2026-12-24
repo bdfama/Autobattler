@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("stat_mod_effect")
-stats = {"attack": 60.0, "magic": 60.0, "armor": 30.0, "speed": 25.0, "lifesteal": 25.0}
+stats = {"attack": 60.0, "magic": 60.0, "armor": 30.0, "speed": 1.0, "lifesteal": 25.0}
 seconds = 10.0
 target = 9
 

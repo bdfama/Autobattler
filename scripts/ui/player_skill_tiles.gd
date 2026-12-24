@@ -144,3 +144,11 @@ func _make(index: int) -> Button:
 func covers(point: Vector2) -> bool:
 	return is_visible_in_tree() and _tiles.values().any(
 		func(t: Button) -> bool: return t.get_global_rect().has_point(point))
+
+
+## The tile under the pointer, -1 = none.
+func hovered_index() -> int:
+	for index: int in _tiles:
+		if is_visible_in_tree() and (_tiles[index] as Button).is_hovered():
+			return index
+	return -1

@@ -21,7 +21,7 @@ const MAX_TIER := 3
 
 
 func describe() -> String:
-	return text.format(values)
+	return text.format(GameRules.attack_placeholders(values.duplicate(), values))
 
 
 func rarity() -> CardData.Rarity:

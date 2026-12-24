@@ -67,8 +67,8 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## Bonuses at item level 1. Each level adds the same amount again.
 @export var bonus_attack: int = 0
 @export var bonus_hp: int = 0
-## Percent faster attacks, e.g. 15 = 15% shorter attack interval.
-@export var bonus_attack_speed: int = 0
+## Extra attacks per turn (steps of 0.25).
+@export var bonus_attacks: float = 0.0
 ## Percent points of extra critical hit chance.
 @export var bonus_crit: int = 0
 ## Percent more damage from abilities and skills.
@@ -250,8 +250,8 @@ func _item_description(level: int) -> String:
 		parts.append("+%d attack" % (bonus_attack * level))
 	if bonus_hp != 0:
 		parts.append("+%d HP" % (bonus_hp * level))
-	if bonus_attack_speed != 0:
-		parts.append("+%d%% attack speed" % (bonus_attack_speed * level))
+	if bonus_attacks != 0.0:
+		parts.append(GameRules.attacks_text(bonus_attacks * level))
 	if bonus_crit != 0:
 		parts.append("+%d%% crit chance" % (bonus_crit * level))
 	if bonus_magic != 0:

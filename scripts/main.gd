@@ -27,6 +27,7 @@ func _ready() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 	EventBus.screen_requested.connect(_show_screen)
+	add_child(PauseMenu.new())
 	_show_screen("main_menu")
 
 

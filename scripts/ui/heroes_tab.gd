@@ -117,8 +117,9 @@ func _add_portrait(hero: CardInstance) -> void:
 	_detail.add_child(box)
 	box.add_child(TeamScreen.frame("F_hot", PORTRAIT.size, 30, 2))
 	var inside := Rect2(22, 22, 306, 336)
-	var portrait := null if hero.is_you else PortraitView.create(hero.data.unit, inside.size, hero.origin)
-	var player := TeamScreen.player_picture(inside, false) if hero.is_you else null
+	var portrait := PortraitView.create_player(inside.size) if hero.is_you \
+		else PortraitView.create(hero.data.unit, inside.size, hero.origin)
+	var player := TeamScreen.player_picture(inside, false) if hero.is_you and portrait == null else null
 	if player != null:
 		box.add_child(player)
 	elif portrait != null:
@@ -129,7 +130,7 @@ func _add_portrait(hero: CardInstance) -> void:
 			else PieceIcon.make_picture(hero.data, 200, PieceIcon.is_hybrid(hero), hero.level)
 		disc.position = (inside.get_center() - disc.size / 2.0).round()
 		box.add_child(disc)
-	var name_text := "You" if hero.is_you else hero.data.display_name
+	var name_text := PlayerClassData.you_name() if hero.is_you else hero.data.display_name
 	var name_label := UiKit.title(name_text)
 	name_label.add_theme_font_override("font", UiKit.title_font())
 	UiKit.fit_label(name_label, 300, 24)
@@ -292,7 +293,7 @@ func show_skill(index: int) -> void:
 	if block.has("title"):
 		title = String(block["title"])
 	if title == "":
-		title = "You" if selected != null and selected.is_you else "Ability"
+		title = PlayerClassData.you_name() if selected != null and selected.is_you else "Ability"
 	var text := String(block["text"])
 	var element: CardData.Element = block["element"]
 	var mana := ""

@@ -1,0 +1,157 @@
+class_name EnemyInfo
+extends PanelContainer
+## What an enemy is and does, left of the field: stats, element strengths, ability and statuses.
+## The fight waits while it is open.
+
+const WIDTH := 320.0
+const TEXT := WIDTH - 24.0
+
+var unit_id: String = ""
+
+
+## `sim` is only read. `picture` may be null.
+func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool) -> EnemyInfo:
+	name = "EnemyInfo"
+	unit_id = unit.id
+	add_theme_stylebox_override("panel", UiKit.big_panel_style())
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	custom_minimum_size.x = WIDTH
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	add_child(column)
+
+	var top := _row(column, 10)
+	var portrait: Control = PortraitView.create(unit.data, Vector2(96, 96))
+	if portrait == null and picture != null:
+		var rect := TextureRect.new()
+		rect.texture = picture
+		rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		rect.custom_minimum_size = Vector2(96, 96)
+		portrait = rect
+	if portrait != null:
+		top.add_child(portrait)
+	var head := VBoxContainer.new()
+	top.add_child(head)
+	var title := UiKit.heading(unit.display_name, 19, UiKit.GOLD)
+	UiKit.fit_label(title, TEXT - 106.0, 15)
+	head.add_child(title)
+	var kind := _row(head, 6)
+	kind.add_child(HeroPanel.element_icon(unit.element, 22))
+	kind.add_child(UiKit.label("%s · Lv %d" % [CardData.element_name(unit.element), unit.level], 15))
+	head.add_child(UiKit.stat("heart", "%s/%s" % [UiKit.number(unit.hp), UiKit.number(unit.max_hp)], 17, UiKit.INK, "HP"))
+	if unit.block > 0:
+		head.add_child(UiKit.stat("block", UiKit.number(unit.block), 15, UiKit.INK, "Block"))
+
+	var stats := _row(column, 18)
+	var damage := unit.attack + unit.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER
+	stats.add_child(UiKit.stat("sword", UiKit.number(damage), 17, UiKit.INK, "Attack"))
+	stats.add_child(UiKit.stat("speed", "%s / turn" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "Attacks per turn"))
+	stats.add_child(UiKit.stat("range", str(unit.attack_range), 17, UiKit.INK, "Range"))
+
+	_elements(column, "Strong against", strong_against(sim.rules, unit.element))
+	_elements(column, "Weak to", weak_to(sim.rules, unit.element))
+
+	column.add_child(HSeparator.new())
+	var ability := ability_of(unit)
+	column.add_child(UiKit.heading(ability["name"], 16, UiKit.SKILL_COLOR.lightened(0.3)))
+	column.add_child(RulesText.create(ability["text"], unit.element, TEXT, 15))
+	if unit.max_mana > 0:
+		var turns := FightCards.turns_left(sim, unit) if fighting else ceili(float(unit.max_mana) / GameRules.CHARGE_PER_TURN)
+		column.add_child(UiKit.label(ready_text(turns, fighting), 15, UiKit.GOLD))
+	for effect in unit.data.on_hit_effects:
+		if effect != null:
+			column.add_child(RulesText.create("On hit: %s." % effect.describe(0), unit.element, TEXT, 15))
+
+	if not unit.statuses.is_empty():
+		column.add_child(HSeparator.new())
+		for status: BattleUnit.Status in unit.statuses:
+			var line := RulesText.create("%s %d: %s" % [BattleUnit.STATUS_NAMES[status], unit.statuses[status],
+				status_text(sim.rules, status, unit.statuses[status])], CardData.Element.NEUTRAL, TEXT, 15)
+			line.name = "Status%d" % status
+			column.add_child(line)
+	return self
+
+
+static func strong_against(rules: GameRules, element: int) -> Array[int]:
+	var result: Array[int] = []
+	for other in range(1, CardData.Element.size()):
+		if BattleSim.element_factor(rules, element, other) > 1.0:
+			result.append(other)
+	return result
+
+
+## Elements whose hits are strong on this one.
+static func weak_to(rules: GameRules, element: int) -> Array[int]:
+	var result: Array[int] = []
+	for other in range(1, CardData.Element.size()):
+		if BattleSim.element_factor(rules, other, element) > 1.0:
+			result.append(other)
+	return result
+
+
+## {"name", "text"} of what a full bar does.
+static func ability_of(unit: BattleUnit) -> Dictionary:
+	if unit.casts_curse:
+		return {"name": "Curse", "text": "Curses you when its bar is full, once. Kill it first!"}
+	if not unit.ability_effects.is_empty():
+		var parts: PackedStringArray = []
+		for effect in unit.ability_effects:
+			if effect != null:
+				parts.append(effect.describe(unit.level - 1))
+		return {"name": unit.ability_name, "text": "%s." % ". ".join(parts)}
+	return {"name": "No ability", "text": "Basic attacks only."}
+
+
+static func ready_text(turns: int, fighting: bool) -> String:
+	if not fighting:
+		return "Ready after %d turn%s" % [turns, "" if turns == 1 else "s"]
+	return "Casts at the end of this turn" if turns <= 1 else "Ready in %d turns" % turns
+
+
+static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int) -> String:
+	var power := stacks * BattleUnit.STACK_POWER
+	match status:
+		BattleUnit.Status.BURN, BattleUnit.Status.POISON:
+			return "loses %d HP five times a turn, one stack less each time." % power
+		BattleUnit.Status.REGEN:
+			return "heals %d HP five times a turn, one stack less each time." % power
+		BattleUnit.Status.STRENGTH:
+			return "+%d damage on every hit." % power
+		BattleUnit.Status.WEAK:
+			return "deals 25% less damage."
+		BattleUnit.Status.THORNS:
+			return "attackers take %d damage." % power
+		BattleUnit.Status.SILENCE:
+			return "gains no charge."
+		BattleUnit.Status.DISARM:
+			return "attacks are weaker."
+		BattleUnit.Status.STUN:
+			return "cannot move or attack."
+		BattleUnit.Status.ROOT:
+			return "cannot walk and attacks less."
+		BattleUnit.Status.SHOCK:
+			return "takes %d%% more damage." % roundi((rules.shock_factor - 1.0) * 100.0)
+	return ""
+
+
+func _row(parent: Control, separation: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", separation)
+	parent.add_child(row)
+	return row
+
+
+func _elements(parent: Control, text: String, elements: Array[int]) -> void:
+	var row := _row(parent, 6)
+	row.name = text.replace(" ", "")
+	var label := UiKit.label(text, 15)
+	label.custom_minimum_size.x = 120
+	row.add_child(label)
+	for element in elements:
+		var icon := HeroPanel.element_icon(element, 22)
+		icon.tooltip_text = CardData.element_name(element)
+		row.add_child(icon)
+	if elements.is_empty():
+		row.add_child(UiKit.label("Nothing", 15))

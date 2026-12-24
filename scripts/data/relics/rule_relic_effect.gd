@@ -33,7 +33,7 @@ func describe() -> String:
 	for key: String in values:
 		var value: float = values[key]
 		shown[key] = str(int(value)) if value == floorf(value) else str(snappedf(value, 0.01))
-	var line := text.format(shown)
+	var line := text.format(GameRules.attack_placeholders(shown, values))
 	if growth != Growth.NONE:
 		line += " (max %d stacks)" % max_stacks
 	return line

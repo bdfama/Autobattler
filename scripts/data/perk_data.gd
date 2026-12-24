@@ -18,7 +18,7 @@ extends Resource
 @export_group("Unit stats")
 @export var hp_percent: int = 0
 @export var attack_percent: int = 0
-@export var attack_speed_percent: int = 0
+@export var attacks_per_turn: float = 0.0 ## Extra attacks per turn.
 @export var start_block: int = 0
 ## Status the unit starts each fight with (Thorns, Regen, Strength...).
 @export var start_status: BattleUnit.Status = BattleUnit.Status.THORNS
@@ -58,8 +58,7 @@ func apply_to_unit(unit: BattleUnit) -> void:
 		unit.hp = unit.max_hp
 	if attack_percent != 0:
 		unit.attack = maxi(int(round(unit.attack * (1.0 + attack_percent / 100.0))), 1)
-	if attack_speed_percent != 0:
-		unit.attack_ticks = maxf(unit.attack_ticks * maxf(1.0 - attack_speed_percent / 100.0, 0.2), 1.0)
+	unit.bonus_hits += attacks_per_turn
 	if start_block > 0:
 		unit.block += start_block
 	if start_status_stacks > 0:
@@ -77,8 +76,8 @@ func build_description() -> String:
 		parts.append("+%d%% HP" % hp_percent)
 	if attack_percent != 0:
 		parts.append("+%d%% attack" % attack_percent)
-	if attack_speed_percent != 0:
-		parts.append("+%d%% attack speed" % attack_speed_percent)
+	if attacks_per_turn != 0.0:
+		parts.append(GameRules.attacks_text(attacks_per_turn))
 	if start_block > 0:
 		parts.append("Start each fight with %d block" % start_block)
 	if start_status_stacks > 0:

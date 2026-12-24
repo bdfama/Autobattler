@@ -79,7 +79,7 @@ func effect_level() -> int:
 
 func get_display_name() -> String:
 	if is_you:
-		return "You"
+		return PlayerClassData.you_name()
 	# A combo is as strong as its weakest half.
 	var shown_level := mini(level, part_level) if fused_combo() != null else level
 	return base_name() + (" Lv%d" % shown_level if shown_level > 1 else "")

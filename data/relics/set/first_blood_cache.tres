@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"first_blood"
-values = {"speed": 30.0, "seconds": 5.0, "mana": 20.0}
+values = {"attacks": 1.0, "seconds": 5.0, "mana": 20.0}
 mods = Array[Dictionary]([])
-text = "The first enemy that dies gives every hero +{speed}% attack speed for 1 turn and 40% of a skill bar."
+text = "The first enemy that dies gives every hero {attacks} for 1 turn and 40% of a skill bar."
 growth = 0
 max_stacks = 0
 needs = ""

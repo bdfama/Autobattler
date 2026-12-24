@@ -412,6 +412,7 @@ func _confirm_give_up() -> void:
 	no.grab_focus()
 	overlay.gui_input.connect(func(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"):
+			overlay.accept_event()
 			overlay.queue_free())
 	no.gui_input.connect(overlay.gui_input.emit)
 	yes.gui_input.connect(overlay.gui_input.emit)

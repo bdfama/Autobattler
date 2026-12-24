@@ -112,9 +112,9 @@ const CHARGE_PER_MANA := 2
 @export var max_battle_seconds: int = 180
 
 @export_group("Floor spots")
-## Numbers of the BoardLayout spots, in percent: slower attacks and
-## HP lost per second (of max HP).
-@export var spot_mire_percent: int = 25
+## Numbers of the BoardLayout spots: attacks per turn lost in Mire,
+## and HP lost per second in percent of max HP.
+@export var spot_mire_attacks: float = 0.5
 @export var spot_ember_percent: int = 2
 
 @export_group("Elements")
@@ -290,6 +290,26 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 @export var totem_offer_share: float = 0.4
 ## Totem HP and damage grow by this factor per world after the first.
 @export var totem_hp_per_act: float = 1.6
+
+
+## Attack speed is counted in attacks per turn, in steps of a quarter: "+1 attack every 2 turns".
+static func attacks_text(amount: float) -> String:
+	var quarters := roundi(absf(amount) * 4.0)
+	var turns := 1 if quarters % 4 == 0 else (2 if quarters % 2 == 0 else 4)
+	@warning_ignore("integer_division")
+	var count := quarters / (4 / turns)
+	return "%s%d attack%s %s" % ["-" if amount < 0.0 and quarters > 0 else "+", count, "" if count == 1 else "s",
+		"per turn" if turns == 1 else "every %d turns" % turns]
+
+
+## Fills `shown` for data texts: every key of `values` with "attacks" in it reads as {key} and,
+## for a drawback, as {-key}.
+static func attack_placeholders(shown: Dictionary, values: Dictionary) -> Dictionary:
+	for key: String in values:
+		if key.contains("attacks"):
+			shown[key] = attacks_text(float(values[key]))
+			shown["-" + key] = attacks_text(-float(values[key]))
+	return shown
 
 
 ## Old mana numbers (effects, relics) as charge points.

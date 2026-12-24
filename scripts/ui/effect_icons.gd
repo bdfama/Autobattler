@@ -91,10 +91,10 @@ static func of_skill_card(data: CardData, level: int) -> Array[Dictionary]:
 	if not data.is_passive():
 		return of_effects(data.effects, level, data.element)
 	var parts: Array[Dictionary] = []
-	for entry: Array in [["sword", data.bonus_attack, ""], ["heart", data.bonus_hp, ""], ["speed", data.bonus_attack_speed, "%"],
+	for entry: Array in [["sword", data.bonus_attack, ""], ["heart", data.bonus_hp, ""], ["speed", data.bonus_attacks, ""],
 			["crit", data.bonus_crit, "%"], ["magic", data.bonus_magic, "%"]]:
 		if entry[1] != 0:
-			parts.append(_part(entry[0], "+%d%s" % [entry[1] * level, entry[2]], RulesText.VALUE))
+			parts.append(_part(entry[0], "+%s%s" % [Effect.number(entry[1] * level), entry[2]], RulesText.VALUE))
 	for part in of_effects(data.item_on_hit_effects, level, data.element):
 		part["who"] = "per hit"
 		parts.append(part)
