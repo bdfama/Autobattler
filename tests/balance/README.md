@@ -137,3 +137,5 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - 2026-12-24, twelve terms (`docs/twelve-terms.md`), 60 runs per class (seeds from 990000 and 1100000), on top of PR 112: clear warrior 70%, mage 70%
   (main before it, 30 runs: 80 / 63%). Alone, the terms cost about 20-40 points, because Weak was weaker than the old Disarm and Silence: Weak is 35% now and the
   mage's enemies in world 3 attack 1.3 -> 1.15. The newer merges (PR 109-112) lifted both classes above the 50% target.
+- 2026-12-24, cards without a number of uses (60 good and 50 weak runs per class, seeds from 3200000 and 3300000, against main with the same seeds): no real
+  change. Last boss won, before -> after: good warrior 71 -> 66%, mage 91 -> 90%; weak 65 -> 52%, 31 -> 29%.
