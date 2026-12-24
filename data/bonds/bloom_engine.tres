@@ -23,5 +23,5 @@ love_line = "I built you something! It is a tiny watering can. For our friendshi
 love_answer = "Best friends. I will water everything."
 love_reply = "Best friends! It squeaks a little. That is normal."
 skill_name = "Spare Parts"
-description = "Every hero and You get {shield} block. After 1 turn, what is left of it turns into health."
+description = "Every hero and You get {shield} Block. After 1 turn, what is left of it turns into health."
 values = {"shield_power": 1.6, "seconds": 5.0}

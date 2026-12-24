@@ -116,13 +116,10 @@ static func _hero_skill(sim: BattleSim, unit: BattleUnit, entry: Dictionary, aim
 	if sim.relic_rules != null:
 		power *= sim.relic_rules.skill_factor()
 	var amount := HeroSkill.damage(power, HeroSkill.TEMPLATES[index]["damage"], HeroSkill.share_of(source, index))
-	var magic_power := unit.magic_power
-	unit.magic_power = 0 # As in BattleSim._deal_skill_damage.
 	sim._magic = hero_class.magic_damage
 	sim._current_element = source.element
 	for foe in sim.skill_aim_targets(unit, aim):
 		_hit(sim, unit, foe, amount, {}, hits)
-	unit.magic_power = magic_power
 
 
 static func _pair(sim: BattleSim, pair: SkillComboData, aim: Vector2, at_enemies: bool, level: int, hits: Dictionary) -> bool:
@@ -179,9 +176,9 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	var element: int = sim._current_element if sim._current_element >= 0 else int(source.element)
 	if sim.relic_rules != null:
 		element = sim.relic_rules.hit_element(sim, source, element, false)
-	var damage := float(sim._scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER)
+	var damage := sim._scaled(amount) * source.strength_factor()
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
-		damage *= 0.75
+		damage *= sim.rules.weak_factor
 	if not sim._spell.is_empty() and source.is_commander:
 		damage *= sim._spell["factor"]
 	if PerkRules._has(source, &"slow_burn"):
@@ -193,19 +190,12 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	if sim.boss_rules != null:
 		damage *= sim.boss_rules.damage_factor(sim, source, false)
 	var true_damage: bool = options.get("true", false) or (sim.tile_rules != null and sim.tile_rules.is_true(source, sim._magic))
-	var guard := target.armor
-	if sim._magic:
-		damage *= 1.0 + source.magic_power / 100.0
-		guard = sim.relic_rules.magic_resist_of(source, target, element) if sim.relic_rules != null else target.magic_resist
-	if sim.tile_rules != null:
-		guard = sim._pierced(guard, sim.tile_rules.skill_pierce(source))
+	var pierce := sim.block_pierce(source, element, options.get("pierce", 0))
 	var wheel := sim.relic_rules.wheel(sim, source, target, element) if sim.relic_rules != null \
 		else BattleSim.element_factor(sim.rules, element, target.element)
 	if true_damage:
 		wheel = 1.0
-	else:
-		damage *= sim._resist_factor(sim._pierced(guard, options.get("pierce", 0)))
-	damage = sim._after_armor(damage * sim.fury(), source, target, element, options, true_damage, wheel)
+	damage = sim._target_side(damage * sim.fury(), source, target, element, options, wheel)
 	var total := maxi(int(round(damage)), 0)
 	if target.flags.get("drone", false):
 		total = 0
@@ -215,7 +205,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	var hit: Dictionary = hits.get(target.id, {"unit": target, "hp": target.hp, "damage": 0, "effect": 0})
 	if options.get("strip_block", false):
 		target.block = 0
-	var blocked := mini(target.block, total)
+	var blocked := BattleSim.blocked_part(target.block, total, pierce)
 	target.block -= blocked
 	target.hp = maxi(target.hp - (total - blocked), sim._hp_floor(target))
 	hit["damage"] += total

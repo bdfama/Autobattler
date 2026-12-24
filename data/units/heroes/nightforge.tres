@@ -12,5 +12,5 @@ hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "dark alloy melee chassis"
 skill_names = PackedStringArray("Soul Mist", "Dark Pulse", "Void Ambush", "Shadowfall", "Abyssal Claw", "Blackout", "Oblivion Strike", "Umbral Dart", "Shade Step", "Dusk Mark", "Night Rend", "Eclipse Guard", "Soul Mist", "Dark Pulse", "Void Ambush", "Shadowfall")
-skill_statuses = Array[int]([-1, 1, -1, 6, -1, -1, -1, 1, -1, 6, 1, -1, -1, 4, 6, 1])
-skill_buffs = Array[int]([0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0])
+skill_statuses = Array[int]([-1, 1, -1, 4, -1, -1, -1, 1, -1, 4, 1, -1, -1, 4, 4, 1])
+skill_buffs = Array[int]([0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0])

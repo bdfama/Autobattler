@@ -18,7 +18,7 @@ target = 2
 script = ExtResource("4_31h12")
 curse = ExtResource("3_bjmal")
 
-[sub_resource type="Resource" id="Resource_bjmal"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_o43dg")
 status = 4
 stacks = 1
@@ -29,14 +29,13 @@ script = ExtResource("3_sk4rx")
 id = &"shade_knight"
 display_name = "Shade Knight"
 element = 4
+block_percent = 25
 art = ExtResource("9_art")
 board_scale = 1.5
 max_hp = 1050
 attack = 100
 attack_interval = 1.2
-on_hit_effects = Array[ExtResource("1_mm7ln")]([SubResource("Resource_bjmal")])
+on_hit_effects = Array[ExtResource("1_mm7ln")]([SubResource("Terms_1")])
 ability_name = "Shadow Cleave"
 ability_mana = 40
 ability_effects = Array[ExtResource("1_mm7ln")]([SubResource("Resource_31h12"), SubResource("Resource_ss7m0")])
-armor = 20
-magic_resist = 20

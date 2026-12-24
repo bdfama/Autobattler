@@ -25,6 +25,7 @@ func _fight() -> BattleSim:
 	for unit in sim.units:
 		unit.max_hp = HIGH_HP
 		unit.hp = HIGH_HP
+		unit.block_percent = 0
 	sim.start()
 	return sim
 
@@ -93,8 +94,8 @@ func _test_lone_wolf() -> void:
 
 
 func _test_texts() -> void:
-	t.check(t.card("barrier").build_description().contains("Gain %d block" % PlayerHp.to_hp(150)), "Barrier shows HP")
+	t.check(t.card("barrier").build_description().contains("Gain %d Block" % PlayerHp.to_hp(150)), "Barrier shows HP")
 	var guard: String = t.card("tidal_guard").build_description()
-	t.check(guard.contains("120 block") and guard.contains("You gain 15 block"), "Tidal Guard text: " + guard)
+	t.check(guard.contains("120 Block") and guard.contains("You gain 15 Block"), "Tidal Guard text: " + guard)
 	var block := BlockEffect.new()
-	t.check(block.describe(0) == "Gain 50 block", "a hero's own block stays in points")
+	t.check(block.describe(0) == "Gain 50 Block", "a hero's own block stays in points")

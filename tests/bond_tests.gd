@@ -578,20 +578,20 @@ func _test_stand_tall() -> void:
 	sim.place_unit(foes[0], Vector2i(3, 2))
 	sim.place_unit(foes[1], Vector2i(4, 2))
 	sim.place_unit(foes[2], Vector2i(0, 0))
-	var attack := hero.attack
+	var strength := hero.strength
 	_cast(sim, "titan_relay")
-	t.check(hero.attack == attack + int(round(attack * _data("titan_relay").value("more") / 100.0)), "more attack")
+	t.check(hero.strength == strength + int(_data("titan_relay").value("more")), "more Strength")
 	hero.crit_chance = 0
 	sim._attack(hero, foes[0])
 	t.check(_lost(foes[1]) == _lost(foes[0]) and _lost(foes[2]) == 0 and _of(sim.take_events(), "bond_hit").size() == 1,
 		"neighbours are hit as hard")
 	var events := _steps(sim, _data("titan_relay").value("seconds") + 0.1)
-	t.check(hero.attack == attack and _ends(events) == 1, "back to normal")
+	t.check(hero.strength == strength and _ends(events) == 1, "back to normal")
 	sim = _fight(["titan_relay", "briarwyn"], [BondData.LOVE, 0])
-	attack = sim.units[0].attack
+	strength = sim.units[0].strength
 	_cast(sim, "titan_relay")
 	sim.units[0].hp = 0
-	t.check(_ends(_steps(sim, 0.1)) == 1 and sim.units[0].attack == attack, "also when the hero falls")
+	t.check(_ends(_steps(sim, 0.1)) == 1 and sim.units[0].strength == strength, "also when the hero falls")
 
 
 func _test_catch_card() -> void:

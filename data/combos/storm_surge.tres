@@ -11,7 +11,7 @@ amount = 25
 per_level = 10
 target = 2
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("s")
 status = 10
 stacks = 2
@@ -24,5 +24,5 @@ id = &"storm_surge"
 display_name = "Storm Surge"
 element_a = 6
 element_b = 1
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 fx = 12

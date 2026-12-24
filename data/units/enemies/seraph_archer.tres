@@ -5,9 +5,9 @@
 [ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="3_damage"]
 [ext_resource type="Texture2D" path="res://art/units/seraph_archer/south.png" id="9_art"]
 
-[sub_resource type="Resource" id="Resource_0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_damage")
-amount = 110
+amount = 121
 per_level = 0
 target = 6
 
@@ -16,6 +16,7 @@ script = ExtResource("2_unit")
 id = &"seraph_archer"
 display_name = "Seraph Archer"
 element = 5
+block_percent = 18
 art = ExtResource("9_art")
 unit_class = 2
 preferred_zone = 2
@@ -25,6 +26,4 @@ attack_interval = 1.4
 attack_range = 4
 ability_name = "Sunpiercer"
 ability_mana = 55
-ability_effects = Array[ExtResource("1_effect")]([SubResource("Resource_0")])
-magic_power = 10
-magic_resist = 15
+ability_effects = Array[ExtResource("1_effect")]([SubResource("Terms_1")])

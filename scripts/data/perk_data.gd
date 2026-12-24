@@ -17,7 +17,7 @@ extends Resource
 
 @export_group("Unit stats")
 @export var hp_percent: int = 0
-@export var attack_percent: int = 0
+@export var strength: int = 0 ## Strength points for the unit (1 point = +1% on every hit).
 @export var attacks_per_turn: float = 0.0 ## Extra attacks per turn.
 @export var start_block: int = 0
 ## Status the unit starts each fight with (Thorns, Regen, Strength...).
@@ -56,8 +56,8 @@ func apply_to_unit(unit: BattleUnit) -> void:
 	if hp_percent != 0:
 		unit.max_hp = int(round(unit.max_hp * (1.0 + hp_percent / 100.0)))
 		unit.hp = unit.max_hp
-	if attack_percent != 0:
-		unit.attack = maxi(int(round(unit.attack * (1.0 + attack_percent / 100.0))), 1)
+	if strength != 0:
+		unit.strength += strength
 	unit.bonus_hits += attacks_per_turn
 	if start_block > 0:
 		unit.block += start_block
@@ -74,12 +74,12 @@ func build_description() -> String:
 	var parts: PackedStringArray = []
 	if hp_percent != 0:
 		parts.append("+%d%% HP" % hp_percent)
-	if attack_percent != 0:
-		parts.append("+%d%% attack" % attack_percent)
+	if strength != 0:
+		parts.append("+%d Strength" % strength)
 	if attacks_per_turn != 0.0:
 		parts.append(GameRules.attacks_text(attacks_per_turn))
 	if start_block > 0:
-		parts.append("Start each fight with %d block" % start_block)
+		parts.append("Start each fight with %d Block" % start_block)
 	if start_status_stacks > 0:
 		parts.append("Start each fight with %d %s" % [start_status_stacks, BattleUnit.STATUS_NAMES[start_status]])
 	for effect in on_hit_effects:
@@ -101,5 +101,6 @@ func build_description() -> String:
 		parts.append("Casts one more time")
 	for effect in cast_effects:
 		if effect != null:
-			parts.append("When cast: " + effect.describe(0).to_lower())
+			var text := effect.describe(0)
+			parts.append("When cast: " + text[0].to_lower() + text.substr(1))
 	return ". ".join(parts) + "."

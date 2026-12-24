@@ -12,7 +12,7 @@ amount = -40
 per_level = 5
 target = 8
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"mana": -30.0}
 seconds = 5.0
@@ -28,6 +28,6 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Drains a skill bar and slows it down."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 max_uses = 2
 aim_radius = 2.6

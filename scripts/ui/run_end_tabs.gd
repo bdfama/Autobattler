@@ -7,8 +7,8 @@ const HERO_COLORS: Array[Color] = [Color("e8a33c"), Color("8f63d6"), Color("4fb0
 const BEST := Color("8fe08a")
 const ZERO := Color("6d7d7a")
 const HERO_COLUMNS: Array = [[&"damage", "Damage", "sword"], [&"per_second", "Per second", "speed"],
-	[&"taken", "Taken", "heart"], [&"shield", "Shield", "block"], [&"healing", "Healing", "heal"], [&"kills", "Kills", "crit"]]
-const SOURCE_COLUMNS: Array = [[&"damage", "Damage"], [&"uses", "Uses"], [&"per_use", "Per use"], [&"healing", "Healing"], [&"shield", "Shield"]]
+	[&"taken", "Taken", "heart"], [&"shield", "Block", "block"], [&"healing", "Healing", "heal"], [&"kills", "Kills", "crit"]]
+const SOURCE_COLUMNS: Array = [[&"damage", "Damage"], [&"uses", "Uses"], [&"per_use", "Per use"], [&"healing", "Healing"], [&"shield", "Block"]]
 const TOP_SOURCES := 7
 const CHART := Rect2(18, 94, 984, 264)
 const COLUMN_MIN := 30.0 ## Narrower columns make the fight chart scroll.

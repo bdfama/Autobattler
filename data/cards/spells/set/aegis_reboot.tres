@@ -6,18 +6,18 @@
 [ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Spec_1"]
 script = ExtResource("heal_effect")
 amount = 140
 per_level = 40
 target = 4
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Spec_2"]
 script = ExtResource("block_effect")
 amount = 80
 per_level = 30
+max_hp_percent = 10.0
 target = 4
-per_armor = 5.0
 
 [resource]
 script = ExtResource("c")
@@ -29,8 +29,8 @@ unlocked_by_default = false
 unlock_cost_gems = 50
 cost = 2
 art = ExtResource("a")
-flavor_text = "Restores HP and grants shields based on caster armor."
+flavor_text = "Restores HP and grants Block."
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("Spec_2")])
 max_uses = 2
 aim_radius = 3.7

@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"predator"
-values = {"dealt": 35.0, "mana": 50.0, "cost_regen": 50.0}
-mods = Array[Dictionary]([{"who": "class:4", "when": "opening", "stat": "dealt", "value": "dealt"}, {"who": "class:4", "when": "always", "stat": "regenp", "value": "-cost_regen"}])
-text = "Assassins deal +{dealt}% damage in the first 2 turns, and a kill fills {mana}% of their skill bar. -{cost_regen}% HP regen."
+values = {"strength": 35.0, "mana": 50.0, "cost_regen": 50.0}
+mods = Array[Dictionary]([{"who": "class:4", "when": "opening", "stat": "str", "value": "strength"}, {"who": "class:4", "when": "always", "stat": "regenp", "value": "-cost_regen"}])
+text = "Assassins have +{strength} Strength in the first 2 turns, and a kill fills {mana}% of their skill bar. They heal {cost_regen}% less over time."
 growth = 0
 max_stacks = 0
 needs = "class:4"

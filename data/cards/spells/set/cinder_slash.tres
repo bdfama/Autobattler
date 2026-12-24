@@ -12,7 +12,7 @@ amount = 120
 per_level = 90
 target = 0
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 0
 stacks = 3
@@ -29,6 +29,6 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Slashes with a blazing vine-blade."
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 max_uses = 2
 aim_radius = 0.8

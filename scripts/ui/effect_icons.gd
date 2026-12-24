@@ -12,10 +12,9 @@ const REACH := {
 	HeroClassData.Reach.SELF_AND_ADJACENT: "near", HeroClassData.Reach.ALL_ALLIES: "all",
 }
 const BUFF_ICONS := {
-	HeroSkill.Buff.MAGIC: "magic", HeroSkill.Buff.MAGIC_RESIST: "resist", HeroSkill.Buff.ELEMENT_RESIST: "resist",
-	HeroSkill.Buff.STRENGTH: "sword", HeroSkill.Buff.ARMOR: "armor", HeroSkill.Buff.CRIT: "crit",
+	HeroSkill.Buff.STRENGTH: "up", HeroSkill.Buff.REGEN: "heal", HeroSkill.Buff.BLOCK: "block",
+	HeroSkill.Buff.THORNS: "status/thorns", HeroSkill.Buff.CRIT: "crit",
 }
-
 
 static func _part(icon: String, text: String, color: Color, who: String = "", element: int = -1) -> Dictionary:
 	return {"icon": icon, "text": text, "color": color, "who": who, "element": element}
@@ -34,7 +33,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 	var power := unit.skill_power_at(level)
 	var share := HeroSkill.share_of(unit, index)
 	var support: String = REACH[hero_class.support_reach]
-	var status := unit.skill_statuses[index]
+	var status := HeroSkill.status_of(unit, index)
 	if skill.has("damage"):
 		parts.append(_part("", str(HeroSkill.damage(power, skill["damage"], share)), RulesText.ELEMENT_TEXT[unit.element],
 			HeroSkill.SHAPE_TEXT[HeroSkill.shape_of(unit, index)], unit.element))
@@ -42,7 +41,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 		parts.append(_status(status, str(HeroSkill.dot_stacks(power * skill["dot"] * share * share)) if HeroSkill.is_dot(status)
 			else GameRules.duration_text(HeroSkill.control_seconds(skill["status"], share))))
 	if skill.has("sap"):
-		parts.append(_part("sword", "-%d%%" % skill["sap"], RulesText.VALUE))
+		parts.append(_status(BattleUnit.Status.WEAK, GameRules.duration_text(skill["sap"])))
 	if skill.get("amplify", false) or skill.get("trigger", false):
 		parts.append(_part("", "reaction" + ("+" if skill.get("amplify", false) else ""), RulesText.VALUE))
 	if skill.has("shield"):
@@ -52,9 +51,12 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 	if skill.has("mana"):
 		parts.append(_part("mana", GameRules.charge_text(GameRules.charge_share(skill["mana"])) + " sooner", RulesText.MANA))
 	if skill.has("buff"):
-		var buff: HeroSkill.Buff = unit.skill_buffs[index] as HeroSkill.Buff
-		parts.append(_part(BUFF_ICONS[buff], "+%d%%" % HeroSkill.buff_amount(buff, level), RulesText.VALUE,
-			"" if skill["buff"] == "self" else support))
+		var buff := HeroSkill.buff_of(unit, index)
+		var own: bool = skill["buff"] == "self"
+		var amount := HeroSkill.buff_amount(buff, level, power, 1.0 if own else hero_class.support_share)
+		var text := "+%d%%" % amount if buff == HeroSkill.Buff.CRIT else "+%d" % amount
+		parts.append(_part(BUFF_ICONS[buff], text, RulesText.BLOCK if buff == HeroSkill.Buff.BLOCK else RulesText.VALUE,
+			"" if own else support))
 	if skill.has("cleanse") and status != HeroSkill.NO_STATUS:
 		parts.append(_part("", "no %s" % BattleUnit.STATUS_NAMES[status], RulesText.HEAL))
 	return parts
@@ -79,8 +81,9 @@ static func of_effects(effects: Array, level: int, element: int) -> Array[Dictio
 		elif effect is BlockEffect:
 			parts.append(_part("block", str(effect.get_amount(level - 1)), RulesText.BLOCK, who))
 		elif effect is ApplyStatusEffect:
-			var stacks := str(effect.get_stacks(level - 1))
-			parts.append(_status(effect.status, stacks + "s" if effect.status == BattleUnit.Status.STUN else stacks, who))
+			var stacks: int = effect.get_stacks(level - 1)
+			parts.append(_status(effect.status, GameRules.duration_text(stacks) if UnitToken.TIMED.has(effect.status)
+				else str(stacks), who))
 		else:
 			parts.append(_part("", effect.describe(level - 1), UiKit.INK))
 	return parts
@@ -92,7 +95,7 @@ static func of_skill_card(data: CardData, level: int) -> Array[Dictionary]:
 		return of_effects(data.effects, level, data.element)
 	var parts: Array[Dictionary] = []
 	for entry: Array in [["sword", data.bonus_attack, ""], ["heart", data.bonus_hp, ""], ["speed", data.bonus_attacks, ""],
-			["crit", data.bonus_crit, "%"], ["magic", data.bonus_magic, "%"]]:
+			["crit", data.bonus_crit, "%"], ["up", data.bonus_strength, ""]]:
 		if entry[1] != 0:
 			parts.append(_part(entry[0], "+%s%s" % [Effect.number(entry[1] * level), entry[2]], RulesText.VALUE))
 	for part in of_effects(data.item_on_hit_effects, level, data.element):
@@ -103,8 +106,8 @@ static func of_skill_card(data: CardData, level: int) -> Array[Dictionary]:
 			parts.append(_part("", "+%d" % (data.nth_attack_damage * level), RulesText.ELEMENT_TEXT[data.element],
 				"every %d hits" % data.every_n_attacks, data.element))
 		if data.nth_attack_stun > 0.0:
-			parts.append(_status(BattleUnit.Status.STUN, "%ss" % str(snappedf(data.nth_attack_stun
-				+ data.nth_attack_stun_per_level * (level - 1), 0.1)), "every %d hits" % data.every_n_attacks))
+			parts.append(_status(BattleUnit.Status.STUN, GameRules.duration_text(data.nth_attack_stun
+				+ data.nth_attack_stun_per_level * (level - 1)), "every %d hits" % data.every_n_attacks))
 	return parts
 
 

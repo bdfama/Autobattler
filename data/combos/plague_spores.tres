@@ -4,14 +4,14 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_ig5ck"]
 [ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="3_s7lj1"]
 
-[sub_resource type="Resource" id="Resource_85sl6"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_ig5ck")
 status = 1
 stacks = 7
 per_level = 3
 target = 2
 
-[sub_resource type="Resource" id="Resource_ipesp"]
+[sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("2_ig5ck")
 status = 4
 stacks = 3
@@ -22,5 +22,5 @@ script = ExtResource("3_s7lj1")
 id = &"plague_spores"
 display_name = "Plague Spores"
 element_a = 4
-effects = Array[ExtResource("1_0kjr2")]([SubResource("Resource_85sl6"), SubResource("Resource_ipesp")])
+effects = Array[ExtResource("1_0kjr2")]([SubResource("Terms_1"), SubResource("Terms_2")])
 fx = 5

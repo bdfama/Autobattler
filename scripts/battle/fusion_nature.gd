@@ -96,7 +96,7 @@ func _strangle(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 			core.step(sim, made, "pull", hit, [from, cell])
 	core._hit(sim, made, hit, "damage_power")
 	if prey.is_alive() and not sim.finished:
-		sim.add_status(prey, BattleUnit.Status.ROOT, 1 if prey.is_boss else int(data.value("root")))
+		sim.add_status(prey, BattleUnit.Status.STUN, HeroSkill.STUN_SECONDS)
 	return hit
 
 
@@ -257,7 +257,8 @@ func _devour(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Battl
 		return hit
 	sim.lose_hp(prey, prey.hp, "Devour", unit)
 	if unit.is_alive():
-		sim.add_status(unit, BattleUnit.Status.STRENGTH, HeroSkill.stacks(made["power"], (made["data"] as FusionSkillData).value("strength_power")))
+		# Strength in points; one step of STACK_POWER points per STACK_POWER of skill power.
+		sim.add_status(unit, BattleUnit.Status.STRENGTH, HeroSkill.stacks(made["power"], (made["data"] as FusionSkillData).value("strength_power")) * BattleUnit.STACK_POWER)
 		sim.heal(unit, _amount(made, "heal_power"), unit)
 	return hit
 

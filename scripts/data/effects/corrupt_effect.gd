@@ -1,6 +1,6 @@
 class_name CorruptEffect
 extends Effect
-## Strips Strength, Regen, Thorns, block and positive changes; each removed kind gives Weak.
+## Strips Strength, Regen, Thorns, Block and positive changes; each removed kind gives Weak.
 
 @export var weak_seconds: int = 2
 
@@ -15,4 +15,4 @@ func describe(level: int) -> String:
 
 
 func describe_in(_level: int, circle: bool) -> String:
-	return "Strip buffs and block from %s, Weak for %s per kind" % [noun(circle), GameRules.duration_text(weak_seconds)]
+	return "Remove buffs and Block from %s, Weak for %s per kind" % [noun(circle), GameRules.duration_text(weak_seconds)]

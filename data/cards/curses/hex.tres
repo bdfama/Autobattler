@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_2y7fn"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/extinction_blight.png" id="art"]
 
-[sub_resource type="Resource" id="Resource_ofwn5"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_q4dqq")
 status = 1
 stacks = 3
@@ -19,6 +19,6 @@ display_name = "Hex"
 kind = 4
 element = 4
 cost = 0
-effects = Array[ExtResource("1_n6vgx")]([SubResource("Resource_ofwn5")])
+effects = Array[ExtResource("1_n6vgx")]([SubResource("Terms_1")])
 in_reward_pool = false
 art = ExtResource("art")

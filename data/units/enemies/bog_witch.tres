@@ -7,18 +7,18 @@
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="4_oirsh"]
 [ext_resource type="Texture2D" path="res://art/units/bog_witch/south.png" id="9_art"]
 
-[sub_resource type="Resource" id="Resource_enaei"]
+[sub_resource type="Resource" id="Resource_1qcg4"]
+script = ExtResource("4_oirsh")
+curse = ExtResource("3_y5nn6")
+
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_xja5p")
 status = 1
 stacks = 1
 per_level = 0
 target = 2
 
-[sub_resource type="Resource" id="Resource_1qcg4"]
-script = ExtResource("4_oirsh")
-curse = ExtResource("3_y5nn6")
-
-[sub_resource type="Resource" id="Resource_y5nn6"]
+[sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("2_xja5p")
 status = 1
 stacks = 1
@@ -29,6 +29,7 @@ script = ExtResource("3_vxlin")
 id = &"bog_witch"
 display_name = "Bog Witch"
 element = 2
+block_percent = 18
 art = ExtResource("9_art")
 unit_class = 3
 preferred_zone = 2
@@ -36,9 +37,7 @@ max_hp = 300
 attack = 40
 attack_interval = 1.5
 attack_range = 4
-on_hit_effects = Array[ExtResource("1_enaei")]([SubResource("Resource_y5nn6")])
+on_hit_effects = Array[ExtResource("1_enaei")]([SubResource("Terms_2")])
 ability_name = "Hex Bolt"
 ability_mana = 50
-ability_effects = Array[ExtResource("1_enaei")]([SubResource("Resource_enaei"), SubResource("Resource_1qcg4")])
-magic_power = 15
-magic_resist = 15
+ability_effects = Array[ExtResource("1_enaei")]([SubResource("Terms_1"), SubResource("Resource_1qcg4")])

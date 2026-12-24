@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"overcharge"
-values = {"ignore": 60.0, "shield": 80.0, "cost_mana": 5.0, "light": 25.0}
+values = {"ignore": 60.0, "shield": 50.0, "cost_mana": 5.0, "light": 25.0}
 mods = Array[Dictionary]([{"who": "element:5", "when": "always", "stat": "maxmana", "value": "cost_mana"}, {"who": "all", "when": "always", "stat": "dealt:5", "value": "light"}])
-text = "Light damage is {light}% higher and ignores {ignore}% of magic resist, and Light skills deal extra damage equal to {shield}% of the enemy's block. Light heroes' skills are ready {cost_mana}% later."
+text = "Light damage is {light}% higher and {ignore}% of it ignores Block, and Light skills deal extra damage equal to {shield}% of what its Block stops. Light heroes' skills are ready {cost_mana}% later."
 growth = 0
 max_stacks = 0
 needs = "element:5"

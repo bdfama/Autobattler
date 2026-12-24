@@ -6,13 +6,14 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
-script = ExtResource("stat_mod_effect")
-stats = {"armor": -45.0, "magic_resist": -45.0}
-seconds = 6.0
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("apply_status_effect")
+status = 10
+stacks = 6.0
+per_level = 1
 target = 2
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("apply_status_effect")
 status = 0
 stacks = 7
@@ -29,9 +30,9 @@ unlocked_by_default = false
 unlock_cost_gems = 50
 cost = 2
 art = ExtResource("a")
-flavor_text = "Shreds armor and magic resist while applying Burn."
+flavor_text = "Makes enemies take more damage while applying Burn."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
 max_uses = 2
 aim_radius = 0.9
 aim_shape = 1

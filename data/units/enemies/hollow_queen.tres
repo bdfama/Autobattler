@@ -20,23 +20,24 @@ amount = -40
 per_level = 0
 target = 2
 
-[sub_resource type="Resource" id="Resource_hqweak"]
+[sub_resource type="Resource" id="Resource_hqcurse"]
+script = ExtResource("5_hq4cc")
+curse = ExtResource("6_hq5dr")
+copies = 1
+
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_hq1as")
 status = 4
 stacks = 3
 per_level = 0
 target = 2
 
-[sub_resource type="Resource" id="Resource_hqcurse"]
-script = ExtResource("5_hq4cc")
-curse = ExtResource("6_hq5dr")
-copies = 1
-
 [resource]
 script = ExtResource("4_hq3ud")
 id = &"hollow_queen"
 display_name = "Hollow Queen"
 element = 4
+block_percent = 25
 art = ExtResource("7_art")
 board_scale = 1.5
 unit_class = 2
@@ -48,8 +49,4 @@ attack_range = 5
 on_hit_effects = Array[ExtResource("1_hq0ef")]([SubResource("Resource_hqmana")])
 ability_name = "Six Hands"
 ability_mana = 70
-ability_effects = Array[ExtResource("1_hq0ef")]([SubResource("Resource_hqdrain"), SubResource("Resource_hqweak"), SubResource("Resource_hqcurse")])
-magic_power = 20
-magic_resist = 30
-armor = 10
-light_resist = -25
+ability_effects = Array[ExtResource("1_hq0ef")]([SubResource("Resource_hqdrain"), SubResource("Terms_1"), SubResource("Resource_hqcurse")])

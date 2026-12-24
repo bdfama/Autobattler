@@ -6,17 +6,17 @@
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
-script = ExtResource("stat_mod_effect")
-stats = {"healed": 20.0, "lifesteal": 13.0}
-seconds = 7.0
-target = 5
-target_count = 2
-
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("heal_effect")
 amount = 260
 per_level = 80
+target = 5
+target_count = 2
+
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("stat_mod_effect")
+stats = {"healed": 20.0, "lifesteal": 13.0}
+seconds = 7.0
 target = 5
 target_count = 2
 
@@ -32,6 +32,6 @@ cost = 2
 art = ExtResource("a")
 flavor_text = "Links two allies to share healing and sustain."
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("E1")])
 max_uses = 2
 aim_radius = 2.6

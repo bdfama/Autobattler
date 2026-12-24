@@ -13,20 +13,27 @@ amount = 15
 per_level = 15
 target = 2
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"speed": -1.0}
 seconds = 4.0
 target = 2
 
-[sub_resource type="Resource" id="E2"]
+[sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("apply_status_effect")
-status = 6
-stacks = 2
+status = 8
+stacks = 1
 per_level = 1
 target = 2
 
-[sub_resource type="Resource" id="E3"]
+[sub_resource type="Resource" id="Terms_3"]
+script = ExtResource("apply_status_effect")
+status = 4
+stacks = 2.0
+per_level = 1
+target = 2
+
+[sub_resource type="Resource" id="Terms_4"]
 script = ExtResource("apply_status_effect")
 status = 1
 stacks = 4
@@ -43,8 +50,8 @@ unlocked_by_default = false
 unlock_cost_gems = 50
 cost = 2
 art = ExtResource("a")
-flavor_text = "Heavy slow, Silence, and Water/Shadow DoT."
+flavor_text = "Heavy slow, Stun, and Water/Shadow DoT."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("E2"), SubResource("E3")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1"), SubResource("Terms_2"), SubResource("Terms_3"), SubResource("Terms_4")])
 max_uses = 2
 aim_radius = 1.6

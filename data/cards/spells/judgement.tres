@@ -12,7 +12,7 @@ amount = 20
 per_level = 20
 target = 2
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("s")
 stacks = 2
 per_level = 1
@@ -26,5 +26,5 @@ display_name = "Judgement"
 element = 5
 rarity = 1
 aim_radius = 2.0
-effects = Array[ExtResource("1")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("1")]([SubResource("E0"), SubResource("Terms_1")])
 art = ExtResource("art")

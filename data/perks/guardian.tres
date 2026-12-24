@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"guardian"
 display_name = "Guardian"
-description = "Once per fight it takes the killing blow for another hero, then gains block worth 40% of its max HP."
+description = "Once per fight it takes the killing blow for another hero, then gains Block worth 40% of its max HP."
 for_items = false
 stackable = false
 rule = &"guardian"
