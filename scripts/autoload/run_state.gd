@@ -1374,7 +1374,7 @@ func take_pick(index: int) -> String:
 	pending_picks.pop_front()
 	var owned := deck.size()
 	var text := acquire(data)
-	# A replacement starts higher than level 1, with a perk for every level.
+	# Replacements and heroes of later worlds start above level 1, with a perk for every level.
 	if deck.size() > owned and data.kind == CardData.Kind.HERO:
 		var card: CardInstance = deck.back()
 		while card.level < level:
@@ -1388,7 +1388,10 @@ func take_pick(index: int) -> String:
 func pick_level(data: CardData) -> int:
 	if find_instance(data) != null:
 		return level_after_acquire(data)
-	return int(next_pick().get("level", 1))
+	var level := int(next_pick().get("level", 1))
+	if data.kind == CardData.Kind.HERO and not data.is_totem():
+		return maxi(level, rules.hero_join_levels[clampi(act, 1, rules.hero_join_levels.size()) - 1])
+	return level
 
 
 ## Only a recruit can be turned down.

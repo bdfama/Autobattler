@@ -1664,6 +1664,7 @@ func _start_fight() -> void:
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
 	sim.power = RunState.power
+	sim.card_power = RunState.player_class.card_power(RunState.act) if RunState.player_class != null else 1.0
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills)

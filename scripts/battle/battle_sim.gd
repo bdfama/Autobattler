@@ -177,6 +177,8 @@ var _magic: bool = false
 ## The spell whose own effects are resolving, for its level bonuses; empty for everything else
 ## (reactions, relic effects, perks).
 var _spell: Dictionary = {}
+## Factor on the damage of cards in this world (PlayerClassData.card_power()); set before start().
+var card_power: float = 1.0
 ## Heroes that fell this fight, first one first.
 var _fallen: Array[BattleUnit] = []
 ## Extra percent damage of the reaction that is resolving ("reaction" stat).
@@ -1221,7 +1223,7 @@ func spell_radius(card: CardInstance) -> float:
 ## Factor on the damage of a spell's effects of `element`.
 func _spell_factor(data: CardData, element: int) -> float:
 	var factor := 1.0 + GameRules.SAME_ELEMENT_MERGE_BONUS / 100.0 if data.has_same_element_bonus() else 1.0
-	return factor * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
+	return factor * card_power * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
 
 
 ## The element a card counts as in the combo: of a merged spell the half that fits, the first
@@ -2555,7 +2557,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 	for foe in foes:
 		_trigger_mark = skill.get("trigger", false)
 		_amplify_mark = skill.get("amplify", false)
-		_deal_skill_damage(unit, foe, HeroSkill.amount(power, skill["damage"], share), hero_class.magic_damage)
+		_deal_skill_damage(unit, foe, HeroSkill.damage(power, skill["damage"], share), hero_class.magic_damage)
 		_trigger_mark = false
 		_amplify_mark = false
 		if finished or not foe.is_alive():

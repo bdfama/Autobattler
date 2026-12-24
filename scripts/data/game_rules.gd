@@ -30,6 +30,8 @@ const LATE_CONTENT_FLOOR := 6
 ## From this floor of the last world on, one more hero may stand on the board: a run of two worlds
 ## still ends with 5. 0 = never.
 @export var last_world_place_floor: int = 6
+## Level of a hero you pick or recruit, per world: a level 1 hero does nothing against world 2.
+@export var hero_join_levels: Array[int] = [1, 2, 2]
 ## Heroes you can own in a run.
 @export var roster_size: int = 7
 ## These won fights of a world (elites count) bring a hero pick from your deck.

@@ -36,7 +36,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 	var support: String = REACH[hero_class.support_reach]
 	var status := unit.skill_statuses[index]
 	if skill.has("damage"):
-		parts.append(_part("", str(HeroSkill.amount(power, skill["damage"], share)), RulesText.ELEMENT_TEXT[unit.element],
+		parts.append(_part("", str(HeroSkill.damage(power, skill["damage"], share)), RulesText.ELEMENT_TEXT[unit.element],
 			HeroSkill.SHAPE_TEXT[HeroSkill.shape_of(unit, index)], unit.element))
 	if skill.has("status") and status != HeroSkill.NO_STATUS:
 		parts.append(_status(status, str(HeroSkill.dot_stacks(power * skill["dot"] * share * share)) if HeroSkill.is_dot(status)

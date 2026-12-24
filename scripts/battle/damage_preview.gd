@@ -115,7 +115,7 @@ static func _hero_skill(sim: BattleSim, unit: BattleUnit, entry: Dictionary, aim
 	var power := sim._merged_power(unit, entry["part"]) * sim._timing_factor(hero_class)
 	if sim.relic_rules != null:
 		power *= sim.relic_rules.skill_factor()
-	var amount := HeroSkill.amount(power, HeroSkill.TEMPLATES[index]["damage"], HeroSkill.share_of(source, index))
+	var amount := HeroSkill.damage(power, HeroSkill.TEMPLATES[index]["damage"], HeroSkill.share_of(source, index))
 	var magic_power := unit.magic_power
 	unit.magic_power = 0 # As in BattleSim._deal_skill_damage.
 	sim._magic = hero_class.magic_damage
