@@ -154,7 +154,7 @@ func _test_companion_hold_and_auto() -> void:
 	t.check(row["time_left"] == 1.0 and row["seconds"] == 0.0 and row["playable"], "a companion's card does not expire")
 	var before: float = sim.mult.value()
 	var second: Dictionary = sim._hero_entry(unit, 1)
-	t.check(sim.play_skill(unit) and sim.mult.value() > before, "its card raises the Mult")
+	t.check(t.cast_skill(sim, unit) and sim.mult.value() > before, "its card raises the Mult")
 	t.check(unit.mana == 0 and not sim.is_holding(unit) and unit.stats["damage"] > 0, "it hits and charges from 0")
 	t.check(sim.next_cast(unit)["id"] == sim._skill_id(second["unit"], second["index"]), "the next card is its next skill")
 	t.check(sim.team_stats().any(func(r: Dictionary) -> bool: return r["unit"] == unit and r["damage"] > 0)
@@ -182,7 +182,7 @@ func _test_companion_support() -> void:
 		var unit := sim.companions[0]
 		var totem := sim.units[0]
 		_make_ready(sim, unit, 4) # Shield.
-		sim.play_skill(unit)
+		t.cast_skill(sim, unit)
 		var single: bool = hero.data.unit.hero_class.support_reach == HeroClassData.Reach.WEAKEST_ALLY
 		t.check(sim.commander.block > 0 and (totem.block > 0) != single, "%s: shields You and the totems" % hero.data.id)
 		t.check(unit.stats["shield"] > 0 and unit.block == 0, "%s: booked on the companion" % hero.data.id)
@@ -190,7 +190,7 @@ func _test_companion_support() -> void:
 		totem.block = 0
 		totem.hp = 1
 		_make_ready(sim, unit, 4)
-		sim.play_skill(unit)
+		t.cast_skill(sim, unit)
 		t.check(totem.block > 0 and (sim.commander.block > 0) != single, "%s: the weakest pick takes the lowest share" % hero.data.id)
 	# Every kind of buff raises the companion, and You only where it works.
 	for buff: HeroSkill.Buff in HeroSkill.Buff.values():
@@ -200,7 +200,7 @@ func _test_companion_support() -> void:
 		unit.data.skill_buffs[2] = buff
 		unit.hero_skills[0]["unit"] = unit.data
 		_make_ready(sim, unit, 2)
-		sim.play_skill(unit)
+		t.cast_skill(sim, unit)
 		var works: bool = not buff in [HeroSkill.Buff.STRENGTH, HeroSkill.Buff.CRIT]
 		t.check(unit.buffs.size() == 1 and sim.commander.buffs.size() == int(works), "buff %d" % buff)
 		_steps(sim, (HeroSkill.BUFF_SECONDS + 1) * TPS)
@@ -219,7 +219,7 @@ func _test_companion_reach() -> void:
 			var sim := _fight([hero], {}, [Vector2i(6, 0)])
 			var unit := sim.companions[0]
 			_make_ready(sim, unit, index)
-			t.check(sim.skill_aim_targets(unit, sim.best_skill_aim(unit)).size() == 1 and sim.play_skill(unit)
+			t.check(sim.skill_aim_targets(unit, sim.best_skill_aim(unit)).size() == 1 and t.cast_skill(sim, unit)
 				and unit.stats["damage"] > 0, "%s skill %d reaches the far corner" % [hero.data.id, index])
 
 
@@ -231,7 +231,7 @@ func _test_companion_safety() -> void:
 		sim.add_status(foe, BattleUnit.Status.THORNS, 50)
 		sim.add_mod(foe, "test", {"burn_attackers": 3.0}, 0.0)
 	_make_ready(sim, unit, 0)
-	sim.play_skill(unit)
+	t.cast_skill(sim, unit)
 	sim.stun(unit, 50)
 	sim.add_status(unit, BattleUnit.Status.SILENCE, 5)
 	t.check(unit.hp == unit.max_hp and unit.statuses.is_empty() and unit.stun_ticks == 0, "nothing touches a companion")

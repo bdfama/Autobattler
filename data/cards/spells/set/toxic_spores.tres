@@ -4,12 +4,19 @@
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/toxic_spores.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="linger_damage"]
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("apply_status_effect")
 status = 1
-stacks = 6
+stacks = 4
 per_level = 1
+target = 2
+
+[sub_resource type="Resource" id="Linger"]
+script = ExtResource("linger_damage")
+amount = 9
+per_level = 2
 target = 2
 
 [resource]
@@ -25,3 +32,5 @@ spell_group = 4
 effects = Array[ExtResource("e")]([SubResource("E0")])
 max_uses = 2
 aim_radius = 1.6
+linger_turns = 2
+linger_effects = Array[ExtResource("e")]([SubResource("Linger")])

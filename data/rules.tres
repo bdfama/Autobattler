@@ -27,3 +27,5 @@ power_per_elite = 1.1
 power_per_boss = 1.2
 recipe_card_worth = 35
 mult_hp_eternal = 2.0
+max_hand_size = 8
+min_steps_per_turn = 2.0

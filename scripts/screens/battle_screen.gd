@@ -87,6 +87,12 @@ var _carry_hid: bool = false
 ## Brings the chooser back after it was put away.
 var _open_button: Button
 var _hand_button: Button
+## The player put the hand away with the Hand button; holds for this preparation.
+var _hand_off: bool = false
+## Small "Hand 6/8" under the energy.
+var _hand_count: Label
+## Played hero skills that have not cast yet: BattleUnit -> {"area": AimCircle or null}.
+var _queued: Dictionary = {}
 ## Enemy names, shown in preparation.
 var _foes: Label
 var _start_button: Button
@@ -212,6 +218,10 @@ func _build_ui() -> void:
 	_energy_label = _outlined_label(24, UiKit.GOLD)
 	_energy_label.position = Vector2(12, 628)
 	add_child(_energy_label)
+	_hand_count = _outlined_label(16, UiKit.INK)
+	_hand_count.name = "HandCount"
+	_hand_count.position = Vector2(140, 634)
+	add_child(_hand_count)
 	_hint = _outlined_label(12, UiKit.INK)
 	_hint.position = Vector2(12, 664)
 	_hint.size = Vector2(316, 52) # Left of the hand; three lines hold the longest tile text.
@@ -301,7 +311,7 @@ func _build_ui() -> void:
 	_hand_button = UiKit.button("Hand", _toggle_hand, 70)
 	_hand_button.name = "Hand"
 	_hand_button.toggle_mode = true
-	_hand_button.tooltip_text = "Look at your cards"
+	_hand_button.tooltip_text = "Show or hide your cards"
 	controls.add_child(_hand_button)
 	_turn = TurnControl.new()
 	_turn.position = TURN_AT
@@ -495,7 +505,6 @@ func _set_prep_step(step: Phase) -> void:
 	_deselect()
 	phase = step
 	_wish = Wish.AUTO
-	_show_hand(false)
 	_board.show_spots = step == Phase.DEPLOY
 	_team.set_step(TeamPanel.Tab.HEROES if step == Phase.DEPLOY else TeamPanel.Tab.GEAR)
 	_show_prep_board()
@@ -551,7 +560,6 @@ func _has_placeable() -> bool:
 func _open_chooser() -> void:
 	_put_everything_down()
 	_deselect()
-	_show_hand(false)
 	_wish = Wish.SHOWN
 	_sync_prep_ui()
 
@@ -569,16 +577,15 @@ func _gui_input(event: InputEvent) -> void: # The sky around the island.
 		_on_field_clicked()
 
 
+## The hand lies there from the start; the button puts it away for this preparation. Asking
+## for it closes the chooser.
 func _toggle_hand() -> void:
-	_show_hand(_hand_button.button_pressed)
-	if _hand_button.button_pressed:
+	_hand_off = not _hand_button.button_pressed
+	if not _hand_off:
+		_put_everything_down()
 		_wish = Wish.HIDDEN
+		_team.show_details(false)
 	_sync_prep_ui()
-
-
-func _show_hand(on: bool) -> void:
-	_hand_button.set_pressed_no_signal(on)
-	_hand_view.visible = on
 
 
 ## Decides what of the preparation UI is on screen. While a piece is carried the chooser
@@ -605,6 +612,9 @@ func _sync_prep_ui() -> void:
 		open = stays
 	_team.chooser.visible = open
 	_team.show_stash(zone)
+	# The hand steps aside for the chooser, Details and a carried piece, and comes back by itself.
+	_hand_view.visible = not (_hand_off or open or _team.hero_panel.visible or not carried.is_empty())
+	_hand_button.set_pressed_no_signal(_hand_view.visible)
 	_start_button.visible = not open
 	var listed := RunState.board_pieces() if phase == Phase.DEPLOY else RunState.bag()
 	_open_button.visible = not open and not listed.is_empty()
@@ -922,6 +932,8 @@ func _show_cards() -> void:
 func _show_turn() -> void:
 	if sim == null or phase != Phase.FIGHT:
 		return
+	_sync_queued()
+	_fusion.hide_spell_zones(sim.planning)
 	var running := not sim.planning
 	var shade := Color(0.55, 0.55, 0.6) if running else Color.WHITE
 	_hand_view.modulate = shade
@@ -938,8 +950,8 @@ func _has_play() -> bool:
 		or sim.player_skill_cards().any(func(row: Dictionary) -> bool: return row["ready"])
 
 
-## The rest of the hand is thrown away and everyone fights for one turn. A full recipe slot is
-## brewed first.
+## Everyone fights for one turn. The hand stays; only its curses are thrown away. A full recipe
+## slot is brewed first.
 func end_turn() -> bool:
 	if phase != Phase.FIGHT or _busy() or not sim.planning or sim.finished:
 		return false
@@ -948,7 +960,7 @@ func end_turn() -> bool:
 	_aim.cancel()
 	close_enemy()
 	_drop_slot_drag()
-	_hand_view.toss(deck.hand.filter(func(c: CardInstance) -> bool: return not deck.kept.has(c)))
+	_hand_view.toss(deck.hand.filter(func(c: CardInstance) -> bool: return not deck.kept.has(c) and not c.data.is_castable()))
 	deck.end_turn()
 	sim.end_turn()
 	_accumulator = 0.0
@@ -1119,6 +1131,8 @@ func _update_hint() -> void:
 			_hint.text = "Fight!"
 		elif hovered != null and hovered.instance != null and _energy_short(hovered.instance) != "":
 			_hint.text = _short_hint(hovered.instance)
+		elif hovered != null and hovered.unit != null:
+			_hint.text = "This skill goes off after End turn."
 		elif _slot_open():
 			_hint.text = "Click or drag a card to play it. Right click: read it large."
 		else:
@@ -1147,6 +1161,10 @@ func _update_energy_label() -> void:
 	var text := "Energy %d" % energy
 	if _energy_label.text != text:
 		_energy_label.text = text
+	var full := deck.held() >= RunState.rules.max_hand_size
+	_hand_count.text = "Hand %d/%d" % [deck.held(), RunState.rules.max_hand_size]
+	_hand_count.add_theme_color_override("font_color", Color("ff8a5c") if full else UiKit.INK)
+	_hand_count.visible = phase != Phase.DONE
 
 
 # ---------------------------------------------------------------- pick up and place
@@ -1562,12 +1580,62 @@ func _brew(then_end: bool = false) -> void:
 		end_turn() # Does nothing when the fight is over.
 
 
-## A new hand has come: its curses strike.
+## New cards have come into the hand: they slide in, and the curses among them strike.
 func _on_new_hand() -> void:
 	Sfx.play("card")
-	for card in hand.duplicate():
+	var drawn := deck.last_drawn.duplicate()
+	for card: CardInstance in drawn:
 		_trigger_if_curse.call_deferred(card)
 	_refresh_hand()
+	_hand_view.deal(drawn)
+
+
+## A mark on every hero whose played skill still has to cast, and the area it is aimed at,
+## softly on the floor while you plan.
+func _sync_queued() -> void:
+	for unit: BattleUnit in sim.everyone() + sim.companions:
+		if sim.is_queued(unit) and not _queued.has(unit):
+			_queued[unit] = {"area": _queued_area(unit)}
+	for unit: BattleUnit in _queued.keys():
+		var waits := not sim.finished and (sim.is_queued(unit) or sim.is_walking_to_cast(unit))
+		var token: UnitToken = _tokens.get(unit.id)
+		var area: AimCircle = _queued[unit]["area"]
+		if token != null:
+			token.set_queued(waits, UiKit.element_color(unit.element))
+		if area != null:
+			area.visible = waits and sim.planning
+		if not waits:
+			if area != null:
+				area.queue_free()
+			_queued.erase(unit)
+
+
+func _clear_queued() -> void:
+	for unit: BattleUnit in _queued:
+		var area: AimCircle = _queued[unit]["area"]
+		if area != null:
+			area.queue_free()
+		if _tokens.has(unit.id):
+			_tokens[unit.id].set_queued(false)
+	_queued.clear()
+
+
+func _queued_area(unit: BattleUnit) -> AimCircle:
+	var aim := sim.queued_aim(unit)
+	var shape := sim.skill_aim(unit)
+	if aim == BattleSim.NO_AIM or shape.is_empty():
+		return null
+	var area := AimCircle.new()
+	area.name = "QueuedArea"
+	area.shape = shape["shape"]
+	area.radius = shape["radius"]
+	area.origin = Vector2(sim.cast_plan(unit, aim)["cell"])
+	area.aim = aim
+	area.color = UiKit.element_color(shape["element"])
+	area.position = BoardView.aim_to_point(aim)
+	area.modulate.a = 0.45
+	_board.add_floor(area)
+	return area
 
 
 ## The fight speed stays for the next fights, also after a restart.
@@ -1964,6 +2032,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				for drawn_card in drawn:
 					_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
+				_hand_view.deal(drawn)
 			"energy_request", "energy_regen":
 				deck.add_energy(event["amount"])
 				_refresh_hand()
@@ -2520,6 +2589,8 @@ func _end_battle(event: Dictionary) -> void:
 	_aim.cancel()
 	close_enemy()
 	_clear_preview()
+	_clear_queued()
+	_hand_count.visible = false
 	for token: UnitToken in _tokens.values():
 		token.set_cast_mark("")
 	if event["player_hp"] <= 0:

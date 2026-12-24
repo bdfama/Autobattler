@@ -4,11 +4,18 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_rh7xt"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_bh3nj"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/weakening_mist.png" id="art"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="linger_damage"]
 
 [sub_resource type="Resource" id="Resource_p2jht"]
 script = ExtResource("2_rh7xt")
 status = 1
-stacks = 5
+stacks = 3
+target = 2
+
+[sub_resource type="Resource" id="Linger"]
+script = ExtResource("linger_damage")
+amount = 7
+per_level = 2
 target = 2
 
 [resource]
@@ -19,3 +26,6 @@ element = 4
 aim_radius = 2.0
 effects = Array[ExtResource("1_yoflc")]([SubResource("Resource_p2jht")])
 art = ExtResource("art")
+linger_turns = 2
+linger_effects = Array[ExtResource("1_yoflc")]([SubResource("Linger")])
+linger_kind = &"poison"

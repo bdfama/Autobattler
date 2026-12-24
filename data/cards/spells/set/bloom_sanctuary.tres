@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("heal_effect")
-amount = 70
-per_level = 20
+amount = 41
+per_level = 11
 target = 4
 
 [sub_resource type="Resource" id="E1"]
@@ -17,6 +17,12 @@ script = ExtResource("apply_status_effect")
 status = 2
 stacks = 3
 per_level = 1
+target = 4
+
+[sub_resource type="Resource" id="Linger"]
+script = ExtResource("heal_effect")
+amount = 10
+per_level = 3
 target = 4
 
 [resource]
@@ -32,3 +38,6 @@ spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
 max_uses = 2
 aim_radius = 3.7
+linger_turns = 1
+linger_effects = Array[ExtResource("e")]([SubResource("Linger")])
+linger_kind = &"light"

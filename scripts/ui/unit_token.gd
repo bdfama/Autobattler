@@ -79,6 +79,7 @@ var _enemy: bool = false
 var _curser: bool = false
 ## Bars and marks, drawn above every body.
 var _hud: Control
+var _queued_mark: Control
 var _body: Control
 var _hp_bar: ColorRect
 var _chips: Control
@@ -414,12 +415,45 @@ func _draw() -> void:
 	if has_free_slot():
 		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, Color.BLACK, 9.0, true)
 		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, UiKit.GOLD, 5.0, true)
+	if is_marked_queued():
+		var ring: Color = _queued_mark.get_meta(&"color")
+		draw_arc(Vector2.ZERO, 37.0, 0.0, TAU, 40, Color.BLACK, 8.0, true)
+		for i in 8:
+			draw_arc(Vector2.ZERO, 37.0, TAU * i / 8.0, TAU * (i + 0.65) / 8.0, 8, ring.lightened(0.3), 4.5, true)
 	if _curser:
 		draw_arc(Vector2.ZERO, 38.0, 0.0, TAU, 32, UiKit.CURSE_COLOR.lightened(0.45), 5.0)
 	if _aimed:
 		draw_circle(Vector2.ZERO, 31.0, Color(_aim_color.lightened(0.3), 0.55))
 		draw_arc(Vector2.ZERO, 33.0, 0.0, TAU, 40, Color.BLACK, 8.0, true)
 		draw_arc(Vector2.ZERO, 33.0, 0.0, TAU, 40, Color(1, 1, 0.9), 4.5, true)
+
+
+## Ring at the feet and a "play later" badge beside the bars: its skill casts after End turn.
+func set_queued(on: bool, color: Color = Color.WHITE) -> void:
+	if _queued_mark == null:
+		if not on:
+			return
+		_queued_mark = Control.new()
+		_queued_mark.name = "QueuedMark"
+		_queued_mark.position = Vector2(_bar_width / 2.0 + 14, -30)
+		_queued_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_queued_mark.draw.connect(func() -> void:
+			var tint: Color = _queued_mark.get_meta(&"color")
+			_queued_mark.draw_circle(Vector2.ZERO, 12.0, UiKit.OUTLINE)
+			_queued_mark.draw_arc(Vector2.ZERO, 10.0, 0.0, TAU, 28, tint.lightened(0.25), 3.0, true)
+			for x: float in [-5.0, 1.0]:
+				_queued_mark.draw_polyline(PackedVector2Array([Vector2(x, -5), Vector2(x + 5, 0), Vector2(x, 5)]), Color.WHITE, 2.5, true))
+		_hud.add_child(_queued_mark)
+	if _queued_mark.visible == on and _queued_mark.get_meta(&"color", Color.BLACK) == color:
+		return
+	_queued_mark.visible = on
+	_queued_mark.set_meta(&"color", color)
+	_queued_mark.queue_redraw()
+	queue_redraw()
+
+
+func is_marked_queued() -> bool:
+	return _queued_mark != null and _queued_mark.visible
 
 
 ## Gold ring at the feet and a "+" above the head: this hero can take another skill.

@@ -23,6 +23,8 @@ const CONE_PAST := 1.5
 const AIM_EPSILON := 0.001
 ## Assassins: from the death of their prey to the next jump.
 const JUMP_DELAY_TICKS := 4
+## Ticks between two queued skill casts, so each can be seen.
+const QUEUE_GAP_TICKS := 3
 ## Player heroes: tolerance on cast_range, half length of their ROW / COLUMN strips, walking
 ## pace per cell to get in range and the longest a cast waits for that.
 const CAST_TOLERANCE := 0.15
@@ -56,7 +58,7 @@ const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## HP You pay yourself: Lone Wolf does not lower it.
 const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "zone_end", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -102,7 +104,9 @@ var boss_rules: BossRules
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
-var _casting: Dictionary = {}
+var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, or walking there.
+var _queue_ready: int = 0 ## First tick the next queued skill may cast.
+var linger_rules := LingerRules.new()
 ## Power of the run (RunState.power): multiplies the same damage as the Mult. Set it before start().
 var power: float = 1.0
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
@@ -802,12 +806,11 @@ func start() -> Array[Dictionary]:
 		var assassin := unit.data.unit_class == UnitData.UnitClass.ASSASSIN
 		if (assassin or _zone_of(unit.cell) == UnitData.Zone.MIDDLE) \
 				and (relic_rules.jumps(unit) if relic_rules != null else assassin):
-			# Assassins hunt all fight long; others (relics) only jump here.
+			# They jump when the first turn runs. Assassins hunt all fight long; others (relics) jump once.
+			unit.flags["opening_jump"] = true
 			if assassin:
 				unit.flags["jump_at"] = tick
 				unit.flags["prey"] = ""
-			if can_act(unit):
-				_jump(unit)
 	if relic_rules != null:
 		relic_rules.on_start(self)
 	if tile_rules != null:
@@ -847,6 +850,13 @@ func _jump(unit: BattleUnit) -> bool:
 			relic_rules.after_jump(self, unit)
 	unit.flags.erase("jump_at")
 	return true
+
+
+## The first running tick: everyone who jumps does so before anyone acts.
+func _opening_jumps() -> void:
+	for unit in units:
+		if unit.flags.erase("opening_jump") and can_act(unit):
+			_jump(unit)
 
 
 ## Keeps an assassin on its prey and jumps to the next one. True when that used up the tick.
@@ -907,6 +917,8 @@ func step() -> Array[Dictionary]:
 	if planning:
 		return _take_events()
 	tick += 1
+	if tick == 1:
+		_opening_jumps()
 	charm_rules.on_tick(self)
 	_tick_mods()
 	if relic_rules != null:
@@ -932,6 +944,8 @@ func step() -> Array[Dictionary]:
 			_tick_statuses(unit)
 			_tick_regen(unit)
 			_tick_spot(unit)
+	_release_queued()
+	linger_rules.on_tick(self)
 	_tick_bars()
 	skill_rules.on_tick(self)
 	for unit in units:
@@ -965,7 +979,7 @@ func _next_turn() -> void:
 ## stun, Silence and relics stop it as they stop all charge.
 func _charge_turn() -> void:
 	for unit in units + ([commander] as Array[BattleUnit]) + companions:
-		if unit.max_mana <= 0 or not unit.is_alive() or _held.has(unit):
+		if unit.max_mana <= 0 or not unit.is_alive() or _held.has(unit) or _casting.has(unit):
 			continue
 		var amount := _turn_charge(unit)
 		if unit.companion:
@@ -1177,6 +1191,8 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_current_element = card.data.element
 	if totem_rules != null:
 		totem_rules.after_spell(self, _spell["hits"])
+	if card.data.linger_turns > 0 and _aim != NO_AIM:
+		linger_rules.add(self, card, casts)
 	var merge_combo := card.data.merge_combo()
 	if merge_combo != null:
 		_cast_pair(merge_combo, &"merge", card.effect_level())
@@ -1572,7 +1588,7 @@ func _act(unit: BattleUnit) -> void:
 	var rooted := unit.get_status(BattleUnit.Status.ROOT) > 0
 	unit.attack_cooldown -= 1
 	unit.move_cooldown -= 1
-	if _casting.has(unit):
+	if is_walking_to_cast(unit):
 		_walk_to_cast(unit, rooted)
 		return
 	if unit.flags.has("prey") and _hunt(unit, rooted):
@@ -1608,13 +1624,25 @@ func _act(unit: BattleUnit) -> void:
 					return
 				foe = relic_rules.attack_target(self, unit, foe)
 			_attack(unit, foe)
-	elif unit.move_cooldown <= 0 and not rooted:
+	elif unit.attack_cooldown <= COOLDOWN_EPSILON and unit.move_cooldown <= 0 and not rooted:
 		if tile_rules != null and tile_rules.stands_still(unit):
 			return
-		unit.move_cooldown = unit.move_ticks if tile_rules == null else tile_rules.move_delay(self, unit)
-		if perk_rules != null and perk_rules.standing(unit):
-			unit.move_cooldown /= 2
+		var from := unit.cell
 		_move_towards(unit, foe.cell)
+		if unit.cell != from:
+			_pay_step(unit)
+		else:
+			unit.move_cooldown = unit.move_ticks # Blocked: look again in a moment.
+
+
+## A step of one cell uses up one attack: walking and hitting share one clock. Slow units never
+## take longer than a turn / rules.min_steps_per_turn; walking bonuses keep their ratio.
+func _pay_step(unit: BattleUnit) -> void:
+	var factor := 1.0 if tile_rules == null else tile_rules.step_factor(self, unit)
+	if perk_rules != null and perk_rules.standing(unit):
+		factor *= 0.5
+	var longest := turn_ticks() / maxf(rules.min_steps_per_turn, 0.01)
+	_restart_cooldown(unit, minf(_attack_interval(unit), longest) * factor)
 
 
 ## Walks into attack range of PLAYER_CELL. An enemy that cannot get any closer, because the
@@ -1624,14 +1652,14 @@ func _advance_on_player(unit: BattleUnit, rooted: bool) -> void:
 		unit.flags["at_player"] = true
 	elif rooted:
 		return
-	elif unit.move_cooldown <= 0:
+	elif unit.attack_cooldown <= COOLDOWN_EPSILON and unit.move_cooldown <= 0:
 		var step_to := _step_to_player(unit)
 		if step_to != unit.cell:
 			unit.flags.erase("at_player")
 			# NOWHERE or a taken cell: a comrade is in the way for a moment.
 			if step_to != NOWHERE and unit_at(step_to) == null:
-				unit.move_cooldown = unit.move_ticks if tile_rules == null else tile_rules.move_delay(self, unit)
 				place_unit(unit, step_to)
+				_pay_step(unit)
 			return
 		# Stuck: look for a way again after a step's time.
 		unit.move_cooldown = unit.move_ticks
@@ -1846,12 +1874,12 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		return # Only turns charge it.
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
-	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or _casting.has(unit) \
+	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or is_walking_to_cast(unit) \
 			or unit.get_status(BattleUnit.Status.SILENCE) > 0 or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)
-	if _held.has(unit):
+	if _held.has(unit) or is_queued(unit):
 		_save_mana(unit, amount)
 		return
 	_fill(unit, amount)
@@ -1873,9 +1901,9 @@ func _fill(unit: BattleUnit, amount: int) -> void:
 ## Charge from a card or relic effect: it never casts in the middle of something else. A bar it
 ## fills becomes a skill card; without cards it stops just short and the next charge casts.
 func add_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or _casting.has(unit):
+	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or is_walking_to_cast(unit):
 		return
-	if _held.has(unit):
+	if _held.has(unit) or is_queued(unit):
 		_save_mana(unit, amount)
 		return
 	if unit.mana + amount >= unit.max_mana and _holds(unit) and _playable(unit):
@@ -1888,7 +1916,14 @@ func add_mana(unit: BattleUnit, amount: int) -> void:
 ## Mana that comes in while the skill card waits goes to the next bar, so waiting for the
 ## right moment in the order costs nothing. _start_bar() hands it out.
 func _save_mana(unit: BattleUnit, amount: int) -> void:
-	_held[unit]["saved"] += maxi(amount, 0)
+	var entry: Dictionary = _held[unit] if _held.has(unit) else _casting[unit]
+	entry["saved"] += maxi(amount, 0)
+
+
+## The areas spells left on the board: {"id", "card_id", "name", "kind", "cells", "turns",
+## "turns_left", "element", "aim", "radius", "shape"}.
+func lingering() -> Array[Dictionary]:
+	return linger_rules.list(self)
 
 
 # ---------------------------------------------------------------- skill cards
@@ -1910,13 +1945,14 @@ func ready_skills() -> Array[Dictionary]:
 		card["turns"] = 0
 		card["charge_turns"] = charge_turns(unit)
 		card["waited"] = turn - int(_held[unit]["since"])
+		card["queued"] = false
 		result.append(card)
 	return result
 
 
 ## A card for every living unit with a skill, in a fixed order, also while it still charges:
-## the entry of ready_skills() plus "charge" 0..1 and "ready"; "turns" is how many turn ends it
-## still needs.
+## the entry of ready_skills() plus "charge" 0..1, "ready" and "queued" (played, casts when the
+## turn runs); "turns" is how many turn ends it still needs.
 func skill_cards() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if finished:
@@ -1932,7 +1968,8 @@ func skill_cards() -> Array[Dictionary]:
 		elif unit.max_mana > 0 and not unit.flags.has("taken") and not next_cast(unit).is_empty():
 			var card := next_cast(unit)
 			var turns := ceili(float(unit.max_mana - unit.mana) / maxi(_turn_charge(unit), 1))
-			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false, "walking": _casting.has(unit),
+			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false, "walking": is_walking_to_cast(unit),
+				"queued": is_queued(unit),
 				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0), "companion": unit.companion, "waited": 0,
 				"turns": turns, "charge_turns": charge_turns(unit), "seconds": turns * rules.turn_seconds})
 			result.append(card)
@@ -1965,9 +2002,10 @@ func play_player_skill(index: int, aim: Vector2 = NO_AIM, focus: BattleUnit = nu
 	return play_spell(player_skills[index], focus, aim)
 
 
-## Plays the skill card of `unit`: the order and the Mult first, then the skill. `aim` is for
-## an aimed skill (skill_aim), NO_AIM picks best_skill_aim(); an aim that hits nobody is refused.
-## `focus` is the clicked unit (skill_picks), null leaves the choice to the skill.
+## Plays the skill card of `unit`: the order and the Mult count now, the skill casts when the turn
+## runs (_release_queued). `aim` is for an aimed skill (skill_aim), NO_AIM picks best_skill_aim(); an
+## aim that hits nobody is refused. `focus` is the clicked unit (skill_picks), null leaves the choice
+## to the skill.
 func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = null) -> bool:
 	if finished or not planning or not _held.has(unit) or not _playable(unit):
 		return false
@@ -1985,11 +2023,53 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
 	_count_card(card["element"], 0, card["combo_type"])
-	_cast_held(unit, saved, aim)
+	if unit.is_alive() and not finished:
+		# A Detonate keeps the Mult it hits with; the combo itself starts over now.
+		_casting[unit] = {"queued": true, "aim": aim, "factor": mult.hit_value(), "saved": saved, "chosen": _chosen}
+		unit.mana = 0
+		_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
+		_emit("skill_queued", {"unit": unit.id, "aim": aim})
 	_chosen = null
 	mult.end_detonate()
+	_check_end()
 	_sync_spots()
 	return true
+
+
+## A played skill that has not cast yet.
+func is_queued(unit: BattleUnit) -> bool:
+	return _casting.has(unit) and _casting[unit].has("queued")
+
+
+## Where the queued skill of `unit` is aimed; NO_AIM without one.
+func queued_aim(unit: BattleUnit) -> Vector2:
+	return _casting[unit]["aim"] if is_queued(unit) else NO_AIM
+
+
+## One queued skill in the order they were played, every QUEUE_GAP_TICKS. A stunned caster waits
+## and the others go first; a fallen one has lost it (_on_died).
+func _release_queued() -> void:
+	if tick < _queue_ready or finished:
+		return
+	for unit: BattleUnit in _casting.keys():
+		if not is_queued(unit) or not can_act(unit) or (bond_rules != null and bond_rules.entranced(self, unit)):
+			continue
+		var entry: Dictionary = _casting[unit]
+		_casting.erase(unit)
+		_queue_ready = tick + QUEUE_GAP_TICKS
+		var chosen: BattleUnit = entry["chosen"]
+		var lost := chosen != null and not chosen.is_alive()
+		if lost:
+			chosen = null
+		var aim: Vector2 = entry["aim"]
+		if aim != NO_AIM and (lost or skill_aim_targets(unit, aim).is_empty()):
+			aim = _follow_aim(unit, chosen)
+		_mult_override = entry["factor"]
+		_chosen = chosen
+		_cast_held(unit, entry["saved"], aim)
+		_chosen = null
+		_mult_override = -1.0
+		return
 
 
 ## What playing the skill card of `unit` now adds to the Mult; 0 without one.
@@ -2086,7 +2166,7 @@ func _cast_or_walk(unit: BattleUnit, aim: Vector2, saved: int) -> void:
 			var plan := cast_plan(unit, wanted)
 			if not plan["in_range"] and plan["possible"]:
 				# Counted now, as if it was cast: the delayed cast keeps this Mult.
-				_casting[unit] = {"aim": wanted, "factor": mult.hit_value(), "saved": saved, "until": tick + CAST_WALK_MAX_TICKS,
+				_casting[unit] = {"aim": wanted, "factor": mult.hit_value() if _mult_override < 0.0 else _mult_override, "saved": saved, "until": tick + CAST_WALK_MAX_TICKS,
 					"next": float(tick), "chosen": _chosen}
 				unit.mana = 0
 				_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
@@ -2098,7 +2178,7 @@ func _cast_or_walk(unit: BattleUnit, aim: Vector2, saved: int) -> void:
 
 
 func is_walking_to_cast(unit: BattleUnit) -> bool:
-	return _casting.has(unit)
+	return _casting.has(unit) and not _casting[unit].has("queued")
 
 
 func _walk_to_cast(unit: BattleUnit, rooted: bool) -> void:
@@ -2920,6 +3000,7 @@ func _check_end() -> void:
 
 
 func _finish(p_winner: String) -> void:
+	linger_rules.clear(self)
 	finished = true
 	winner = p_winner
 	recipes.drop()

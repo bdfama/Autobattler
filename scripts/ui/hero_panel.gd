@@ -9,8 +9,10 @@ const HYBRID_SIZE := Vector2(1180, 308)
 const SIDE_WIDTH := 4 * 70.0 + 8.0
 const ELEMENTS: Array[CardData.Element] = CardData.ELEMENTS
 
+## Shown wherever attacks per turn are.
+const STEP_TIP := "A step costs one attack"
 const STAT_NAMES := {
-	"heart": "HP", "sword": "Attack", "speed": "Hits per turn", "range": "Attack range", "crit": "Crit chance",
+	"heart": "HP", "sword": "Attack", "speed": "Hits per turn. " + STEP_TIP, "range": "Attack range", "crit": "Crit chance",
 	"magic": "Magic damage", "armor": "Damage resist", "resist": "Magic resist", "mana": "Turns until a skill is ready",
 }
 

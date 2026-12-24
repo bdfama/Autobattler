@@ -102,13 +102,15 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	while not sim.finished:
 		for e in ev:
 			if e["type"] in ["energy_request", "energy_regen"]: deck.add_energy(e["amount"])
-			if e["type"] == "draw_request": deck.draw(e["count"])
+			if e["type"] == "draw_request":
+				for c in deck.draw(e["count"]):
+					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
 			if e["type"] == "add_curse": deck.shuffle_in(run.add_curse_card(db.get_card(StringName(e["card_id"]))))
 		if sim.planning:
 			if sim.turn > planned:
 				planned = sim.turn
 				if planned > 1: deck.new_hand()
-				for c in hand.duplicate():
+				for c in deck.last_drawn:
 					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
 			var keep := 0 # energy held back for the bond card
 			if love != null and sim.bond_ready():
@@ -120,8 +122,9 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			while not sim.finished:
 				var next: CardInstance = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
 				var smart := next == null or order >= 1.0 or dice.randf() < order
-				# A good player leaves a card that breaks the combo badly.
-				if smart and next != null and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
+				# A good player leaves a card that breaks the combo badly, unless the next draw would not fit.
+				var crowded: bool = deck.held() + deck.hand_size > run.rules.max_hand_size
+				if smart and not crowded and next != null and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
 				if not smart:
 					next = null
 					for c in hand:
@@ -346,6 +349,7 @@ func go():
 			db.rules.mult_gain_per_act.assign(Array(kv.trim_prefix("gain=").split("/")).map(func(v): return float(v)))
 			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
+	if OS.has_environment("MAXHAND"): db.rules.max_hand_size = int(OS.get_environment("MAXHAND"))
 	saves = load("res://scripts/autoload/run_save.gd")
 	saves.file_path = UNUSED_SAVE
 	if OS.has_environment("REPLAY"):

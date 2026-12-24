@@ -47,8 +47,9 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	var stats := _row(column, 18)
 	var damage := unit.attack + unit.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER
 	stats.add_child(UiKit.stat("sword", UiKit.number(damage), 17, UiKit.INK, "Attack"))
-	stats.add_child(UiKit.stat("speed", "%s / turn" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "Attacks per turn"))
+	stats.add_child(UiKit.stat("speed", "%s / turn" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "Attacks per turn. " + HeroPanel.STEP_TIP))
 	stats.add_child(UiKit.stat("range", str(unit.attack_range), 17, UiKit.INK, "Range"))
+	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
 	_elements(column, "Strong against", strong_against(sim.rules, unit.element))
 	_elements(column, "Weak to", weak_to(sim.rules, unit.element))

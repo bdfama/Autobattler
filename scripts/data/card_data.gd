@@ -55,6 +55,15 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var aim_shape: AimShape = AimShape.CIRCLE
 @export var spell_group: SpellGroup = SpellGroup.NONE
 
+@export_group("Stays on the board")
+## Turns an aimed spell stays on the cells it hit; 0 = it does not stay.
+@export_range(0, 2) var linger_turns: int = 0
+## What it does once per second to the units standing in it then: damage (enemies), heal or block
+## (heroes). `amount` is per second.
+@export var linger_effects: Array[Effect] = []
+## fire / poison / rain / storm / light / dark; empty = by element.
+@export var linger_kind: StringName
+
 @export_group("Player skill")
 ## Seconds a skill of the Player charges before it can be played (again).
 @export var charge_seconds: float = 20.0
@@ -109,6 +118,7 @@ const ATTACK_STATS: Array[String] = ["attack", "magic", "crit", "crit_damage", "
 var halves: Array[CardData] = []
 ## Effects that come from the first half.
 var _first_effects: int = 0
+var _first_linger: int = 0
 static var _merged: Dictionary = {} ## id -> merged CardData, so equal merges share one resource.
 
 const DEFAULT_PRICES := {
@@ -199,10 +209,34 @@ func build_description(level: int = 1) -> String:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
 				return GameRules.after_text(skill_turns()) + ": " + text
+			if linger_turns > 0:
+				text += " " + linger_text(level)
 			if is_merged_spell():
 				text += " " + merge_text(level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
+
+
+## "Stays 2 turns: 20 damage per second to enemies in it."; empty when it does not stay.
+func linger_text(level: int = 1) -> String:
+	if linger_turns <= 0:
+		return ""
+	var parts: PackedStringArray = []
+	for effect in linger_effects:
+		if effect is DamageEffect:
+			parts.append("%d damage per second to enemies in it" % (effect as DamageEffect).get_amount(level - 1))
+		elif effect is HealEffect:
+			parts.append("%d healing per second to heroes in it" % (effect as HealEffect).get_amount(level - 1))
+		elif effect is BlockEffect:
+			parts.append("%d block per second to heroes in it" % (effect as BlockEffect).get_amount(level - 1))
+	return "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
+
+
+func lingering_kind() -> StringName:
+	if linger_kind != &"":
+		return linger_kind
+	return {Element.FIRE: &"fire", Element.WATER: &"rain", Element.EARTH: &"poison", Element.LIGHTNING: &"storm",
+		Element.LIGHT: &"light", Element.DARK: &"dark"}.get(element, &"light")
 
 
 ## The bonus a castable card has at `level` because of its spell_group; "" = none.
@@ -373,6 +407,10 @@ static func merge_of(a: CardData, b: CardData) -> CardData:
 	card.art = a.art
 	card.effects.assign(a.effects + b.effects)
 	card._first_effects = a.effects.size()
+	card.linger_turns = maxi(a.linger_turns, b.linger_turns)
+	card.linger_effects.assign(a.linger_effects + b.linger_effects)
+	card._first_linger = a.linger_effects.size()
+	card.linger_kind = a.linger_kind if a.linger_turns > 0 else b.linger_kind
 	# Attacks decide where a mixed spell is aimed.
 	var aimed := a
 	if not a.is_aimed() or (b.is_aimed() and b.aims_at_enemies() and not a.aims_at_enemies()):
@@ -391,6 +429,13 @@ func effect_element(index: int) -> Element:
 	if not is_merged_spell():
 		return element
 	return halves[0 if index < _first_effects else 1].element
+
+
+## Element of one of `linger_effects`, like effect_element().
+func linger_element(index: int) -> Element:
+	if not is_merged_spell():
+		return element
+	return halves[0 if index < _first_linger else 1].element
 
 
 ## The skill a merged spell of two elements sets off when played; null for equal elements.
