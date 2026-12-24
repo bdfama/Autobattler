@@ -108,6 +108,7 @@ static func resume() -> String:
 		if not RunState.rules.hearts_enabled:
 			RunState.last_bond_gains.clear()
 		RunState.settle_power()
+		RunState.settle_place_pick()
 		RunState.changed.emit()
 		return data["screen"]
 	_reset()

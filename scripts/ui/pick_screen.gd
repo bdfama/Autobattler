@@ -123,8 +123,8 @@ static func why_text(pick: Dictionary) -> String:
 	match pick.get("why", &""):
 		&"start":
 			return "Your first hero" if pick["kind"] == &"deck_hero" else "Your first skill: it goes in a hero's slot"
-		&"wins":
-			return "You won %d fights in this world: a new hero joins" % RunState.rules.hero_pick_win
+		&"places", &"wins": # "wins" in saves from before places counted.
+			return "%d places visited in this world: a new hero joins" % RunState.rules.hero_pick_place
 		&"fallen":
 			return "%s fell: choose who takes the place" % pick.get("fallen", "A hero")
 		&"elite":

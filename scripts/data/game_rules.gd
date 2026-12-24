@@ -25,8 +25,8 @@ const CHARGE_PER_MANA := 2
 @export var hero_places: Array[int] = [3, 4, 5, 5, 5, 5, 6]
 ## Heroes you can own in a run.
 @export var roster_size: int = 7
-## This won fight of a world (elites count) brings a hero pick from your deck.
-@export var hero_pick_win: int = 3
+## After this many places of a world (fights, shops, anything) you pick a hero from your deck.
+@export var hero_pick_place: int = 3
 ## Rewards shown after a win; you take one of them.
 @export var reward_options: int = 4
 ## Elites show more rewards and let you take more of them (on top of the relic).

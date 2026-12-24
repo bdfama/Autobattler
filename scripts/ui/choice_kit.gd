@@ -38,9 +38,7 @@ static func sentence(choice: Dictionary) -> String:
 	var said := ""
 	match choice["id"]:
 		&"hero":
-			said = "after your %s win in this world you choose a new hero." % ordinal(CardDB.rules.hero_pick_win)
-			if not choice.get("sure", true):
-				said += " Whether that is here depends on the route."
+			said = "after your %s place in this world, whatever it is, you choose a new hero." % ordinal(CardDB.rules.hero_pick_place)
 		&"recruit":
 			said = "a new hero wants to join after you beat the elite."
 		&"tile":
@@ -62,16 +60,14 @@ static func headlines(choices: Array) -> Array:
 	return choices.filter(func(c: Dictionary) -> bool: return HEADLINE.has(c["id"]))
 
 
-## The short tag of a stop on the map: {"text", "sure"}, or {} without a headline choice.
-static func tag(choices: Array) -> Dictionary:
+## The short tag of a stop on the map: "" without a headline choice.
+static func tag(choices: Array) -> String:
 	var found := headlines(choices)
 	if found.is_empty():
-		return {}
-	var sure := found.all(func(c: Dictionary) -> bool: return c.get("sure", true))
-	var said := "2 heroes"
-	if found.size() == 1:
-		said = "Buy back" if found[0]["id"] == &"fallen" else text(found[0])
-	return {"text": said if sure else said + "?", "sure": sure}
+		return ""
+	if found.size() > 1:
+		return "2 heroes"
+	return "Buy back" if found[0]["id"] == &"fallen" else text(found[0])
 
 
 ## Lines for a stop's tooltip: everything you choose there, then the headline choices explained.
@@ -80,7 +76,7 @@ static func tooltip_lines(choices: Array) -> String:
 		return ""
 	var names: PackedStringArray = []
 	for choice: Dictionary in choices:
-		names.append(text(choice) + ("" if choice.get("sure", true) else "?"))
+		names.append(text(choice))
 	var result := "\nYou choose: " + ", ".join(names)
 	for choice: Dictionary in headlines(choices):
 		result += "\n" + sentence(choice)
