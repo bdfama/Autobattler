@@ -26,6 +26,8 @@ var level: int = 1
 var uses_left: int = -1
 var interactive: bool = true
 var compact: bool = false
+## No rules text, so the picture gets the room. Set before setup.
+var textless: bool = false
 ## When set, the card can be dragged onto the board.
 var draggable: bool = false
 ## Grayed out (e.g. not enough energy). Hover keeps it gray.
@@ -96,7 +98,7 @@ func _face_info() -> Dictionary:
 		"picture": picture,
 		# Castable cards' own pictures are painted; flasks and sprites are pixel art.
 		"pixel": not (card_data.is_castable() and card_data.art != null),
-		"text": _body_text(), "cost": str(_cost()), "chip": _tier_text(),
+		"text": "" if textless else _body_text(), "cost": str(_cost()), "chip": _tier_text(),
 		"rarity": card_data.rarity if UiKit.has_rarity(card_data) else -1,
 	}
 

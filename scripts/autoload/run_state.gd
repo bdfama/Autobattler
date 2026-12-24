@@ -1893,7 +1893,8 @@ func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
 
-## Two spells of the deck with uses left, neither merged yet, while a merge is left.
+## Two spells of the deck with uses left, neither merged yet, while a merge is left. The class's own
+## cards (CardInstance.unlimited) never merge.
 func can_merge_spells(a: CardInstance, b: CardInstance) -> bool:
 	return merges_left > 0 and are_mergeable_spells(a, b)
 
@@ -1904,45 +1905,64 @@ func are_mergeable_spells(a: CardInstance, b: CardInstance) -> bool:
 		return false
 	for card: CardInstance in [a, b]:
 		if card == null or card.data == null or not card.data.is_castable() or card.data.is_merged_spell() \
-				or card.uses_left == 0 or not deck.has(card):
+				or card.unlimited or card.uses_left == 0 or not deck.has(card):
 			return false
 	return true
 
 
 ## `a` becomes the merged spell, one level above the highest and with all its uses; `b` leaves the run.
-func merge_spells(a: CardInstance, b: CardInstance) -> String:
+## `perk_pick`: which of spell_merge_perks() it gets.
+func merge_spells(a: CardInstance, b: CardInstance, perk_pick := 0) -> String:
 	if not can_merge_spells(a, b):
 		return "These spells can't be merged."
-	var highest := maxi(a.level, b.level)
 	var names := [a.data.display_name, b.data.display_name]
+	var perk := _merge_perk(a, b, perk_pick)
 	merges_left -= 1
-	_blend_spells(a, a, b)
+	_blend_spells(a, a, b, perk)
 	_move_level_ups(b, a)
-	if a.level > highest:
-		_queue_level_up(a, [a])
 	remove_card(b)
 	return "%s and %s merged into one spell!" % names
 
 
 ## A throwaway copy showing the result of merge_spells(), or null. Changes nothing.
-func spell_merge_preview(a: CardInstance, b: CardInstance) -> CardInstance:
+func spell_merge_preview(a: CardInstance, b: CardInstance, perk_pick := 0) -> CardInstance:
 	if not can_merge_spells(a, b):
 		return null
 	var copy := CardInstance.new()
-	_blend_spells(copy, a, b)
+	_blend_spells(copy, a, b, _merge_perk(a, b, perk_pick))
 	return copy
 
 
+## The perks to choose from when these spells merge. The same pair keeps the same ones, whichever
+## leads and however often you look, and looking doesn't touch the run's dice.
+func spell_merge_perks(a: CardInstance, b: CardInstance) -> Array[PerkData]:
+	if not can_merge_spells(a, b):
+		return []
+	var merged := CardInstance.new()
+	_blend_spells(merged, a, b)
+	var ids := ["%s%d" % [a.data.id, a.level], "%s%d" % [b.data.id, b.level]]
+	ids.sort()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([rng.seed, ids])
+	return _perk_options(merged, dice)
+
+
+func _merge_perk(a: CardInstance, b: CardInstance, index: int) -> PerkData:
+	var options := spell_merge_perks(a, b)
+	return null if options.is_empty() else options[clampi(index, 0, options.size() - 1)]
+
+
 ## Makes `into` the merged spell of `a` (which may be the same card) and `b`.
-func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance) -> void:
+func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance, extra: PerkData = null) -> void:
 	var perks := a.perks.duplicate()
 	for perk in b.perks:
 		if perk.stackable or not perks.has(perk):
 			perks.append(perk)
+	if extra != null:
+		perks.append(extra)
 	into.level = mini(maxi(a.level, b.level) + 1, rules.max_level)
 	into.data = CardData.merge_of(a.data, b.data)
 	into.perks = perks
-	into.unlimited = a.unlimited or b.unlimited
 	into.uses_left = into.max_uses_now()
 
 
@@ -1967,18 +1987,24 @@ const PERK_CHOICES := 3
 func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> void:
 	if card.data.is_totem():
 		return
+	var options := _perk_options(card, rng)
+	if not options.is_empty():
+		var entry := {"card": card, "options": options}
+		if not copies.is_empty():
+			entry["copies"] = copies
+		pending_level_ups.append(entry)
+
+
+## Up to PERK_CHOICES perks this card can still use.
+func _perk_options(card: CardInstance, dice: RandomNumberGenerator) -> Array[PerkData]:
 	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
 		if p.spell_cost < 0 and card.get_cost() == 0 or p.spell_uses > 0 and card.max_uses_now() < 0:
 			return false
 		return p.stackable or not card.perks.has(p))
 	var options: Array[PerkData] = []
 	while options.size() < PERK_CHOICES and not pool.is_empty():
-		options.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	if not options.is_empty():
-		var entry := {"card": card, "options": options}
-		if not copies.is_empty():
-			entry["copies"] = copies
-		pending_level_ups.append(entry)
+		options.append(pool.pop_at(dice.randi_range(0, pool.size() - 1)))
+	return options
 
 
 func has_pending_level_up() -> bool:

@@ -225,7 +225,7 @@ func place_totems(energy: int, layout) -> int:
 				if not done and (layout == null or layout.has_cell(Vector2i(x, y))): done = run.place_hero(totem, Vector2i(x, y))
 		if done: energy -= totem.get_cost()
 	return energy
-## Merges damage spells of level 2 and up, or duplicates, while at least 6 combat cards stay.
+## Merges the two highest damage spells (never the Player's own cards) while at least 6 combat cards stay.
 func merge_spells():
 	while run.draw_pile().size() > 6:
 		var best := []
@@ -233,7 +233,7 @@ func merge_spells():
 		for i in hits.size():
 			for j in range(i + 1, hits.size()):
 				var a = hits[i]; var b = hits[j]
-				if (a.data == b.data or mini(a.level, b.level) >= 2) and run.can_merge_spells(a, b) \
+				if run.can_merge_spells(a, b) \
 						and (best.is_empty() or a.level + b.level > best[0].level + best[1].level): best = [a, b]
 		if best.is_empty(): return
 		run.merge_spells(best[0], best[1])

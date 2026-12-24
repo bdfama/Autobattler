@@ -266,6 +266,9 @@ func _test_merge_rules() -> void:
 	cards[2].uses_left = 1
 	run_state.use_spell(cards[2])
 	t.check(not run_state.can_merge_spells(fire, cards[2]), "no spent card")
+	var own := _add("light_ray")
+	own.unlimited = true
+	t.check(not run_state.are_mergeable_spells(fire, own) and not run_state.are_mergeable_spells(own, fire), "not the Player's own cards")
 	run_state.merge_spells(fire, cards[1])
 	run_state.merges_left = 1
 	t.check(not run_state.can_merge_spells(fire, _add("inferno")), "a merged spell doesn't merge again")
@@ -318,23 +321,25 @@ func _test_merge() -> void:
 	b.uses_left = 1
 	run_state._queue_level_up(b, [b, cards[2]] as Array[CardInstance])
 	var preview: CardInstance = run_state.spell_merge_preview(a, b)
-	t.check(preview.level == 3 and preview.data.is_merged_spell() and preview.perks == [deep] and a.level == 1
+	var perks: Array[PerkData] = run_state.spell_merge_perks(a, b)
+	var dice: int = run_state.rng.state
+	t.check(perks.size() == 3 and run_state.spell_merge_perks(b, a) == perks and run_state.rng.state == dice, "the same perks every time you look")
+	t.check(preview.level == 3 and preview.data.is_merged_spell() and preview.perks == [deep, perks[0]] and a.level == 1
 		and a.data == t.card("fireball") and run_state.deck.size() == 3 and run_state.pending_level_ups.size() == 1, "the preview changes nothing")
-	run_state.merge_spells(a, b)
-	t.check(a.data == CardData.merge_of(t.card("fireball"), t.card("tidal_wave")) and a.level == 3 and a.perks == [deep]
+	preview = run_state.spell_merge_preview(a, b, 1)
+	run_state.merge_spells(a, b, 1)
+	t.check(a.data == CardData.merge_of(t.card("fireball"), t.card("tidal_wave")) and a.level == 3 and a.perks == [deep, perks[1]]
 		and a.uses_left == a.max_uses_now() and a.uses_left == preview.uses_left and run_state.deck == [a, cards[2]], "one card with both")
 	var pending: Array[Dictionary] = run_state.pending_level_ups
-	t.check(pending.size() == 2 and pending[0]["card"] == a and pending[1]["card"] == a, "level-ups move along")
+	t.check(pending.size() == 1 and pending[0]["card"] == a, "a waiting level-up moves along, the merge adds none")
 	pending[0]["options"][0] = deep
 	run_state.choose_perk(0)
-	t.check(a.perks.size() == 2 and cards[2].perks == [deep], "the old level-up still counts for the other copy")
-	run_state.choose_perk(0)
-	t.check(a.perks.size() == 3 and cards[2].perks.size() == 1, "the merge perk is only for the merged card")
+	t.check(a.perks.size() == 3 and cards[2].perks == [deep], "the old level-up still counts for the other copy")
 
 	cards = _fresh(["fireball", "tidal_wave"])
 	cards[1].level = run_state.rules.max_level
 	run_state.merge_spells(cards[0], cards[1])
-	t.check(cards[0].level == run_state.rules.max_level and run_state.pending_level_ups.is_empty(), "no level, no perk")
+	t.check(cards[0].level == run_state.rules.max_level and cards[0].perks.size() == 1, "at the highest level still a perk")
 
 
 func _test_merged_upgrades() -> void:
@@ -352,7 +357,7 @@ func _test_merged_upgrades() -> void:
 	run_state.acquire(merged)
 	t.check(cards[0].level == 3 and cards[2].level == 4 and cards[4].level == 1 and run_state.deck.size() == 3, "upgraded on its own")
 	run_state.choose_perk(0)
-	t.check(cards[0].perks.size() == 1 and cards[2].perks.is_empty(), "a copy at the maximum gets no perk")
+	t.check(cards[0].perks.size() == 2 and cards[2].perks.size() == 1, "a copy at the maximum gets no perk")
 	run_state.acquire(t.card("fireball"))
 	t.check(cards[4].level == 2 and cards[0].level == 3, "its half levels alone")
 	run_state.acquire(merged)
@@ -389,6 +394,7 @@ func _test_saves() -> void:
 	# Totems built in code have no file, so none in this deck.
 	var cards := _fresh(["fireball", "tidal_wave", "pyroclast", "briarwyn", "aegis_01", "emberroot"])
 	run_state.merge_spells(cards[0], cards[1])
+	run_state._queue_level_up(cards[0], [cards[0]] as Array[CardInstance])
 	run_state.set_companion(cards[2], false)
 	run_state.last_unlocked_class = &"mage"
 	var merged := cards[0].data
@@ -402,7 +408,7 @@ func _test_saves() -> void:
 	var pending: Array[Dictionary] = run_state.pending_level_ups
 	t.check(pending.size() == 1 and pending[0]["card"] == deck[0] and pending[0]["copies"] == [deck[0]], "so does its level-up")
 	run_state.choose_perk(0)
-	t.check(deck[0].perks.size() == 1, "and it can be picked")
+	t.check(deck[0].perks.size() == 2, "and it can be picked")
 
 
 ## A run from when the Mage still placed heroes.

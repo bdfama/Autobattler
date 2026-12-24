@@ -16,7 +16,7 @@ Built on the timed charms (PR 71).
   "seconds" (until ready); `play_skill(unit, aim)`, `skill_aim(unit)`, `outlook_skill(unit)` and `find_unit(id)` work for them.
 - `RunState`: `heroes()` = real heroes; `totems()`; `bench()` = what can be placed and is not on the board (Mage: totems);
   `companions()`, `companion_limit()`, `set_companion(card, on)`; `can_merge_spells(a, b)`, `merge_spells(a, b)`,
-  `spell_merge_preview(a, b)`; `SaveManager.is_class_unlocked(player_class)`.
+  `spell_merge_preview(a, b)`, `spell_merge_perks(a, b)`; `SaveManager.is_class_unlocked(player_class)`.
 
 ## Totems
 | id | element, rarity, cost, world | rule | text and numbers (level 1, per level) |
@@ -35,4 +35,5 @@ To do:
 - A half of a merged spell keeps its element in the fight, but its text is colored like the first half.
 - No unique text yet on the result screen when the Mage is unlocked (`RunState.last_unlocked_class`).
 - `bond_card()` does not work for the Mage; totems are not listed on the Heroes tab.
-- Merged spells: one level above the highest, both effects, the dearest cost, the pair's combo at once, same element +50% (not confirmed by Davy). One merge per fight, none before the first (Davy 2026-12-24).
+- Merged spells: one level above the highest, both effects, the dearest cost, the pair's combo at once, same element +50% (not confirmed by Davy). One merge per fight, none before the first; her own cards (`CardInstance.unlimited`) never merge (Davy 2026-12-24).
+- Merging works like heroes since 2026-12-24: `MergePopup` with who leads and 1 of 3 perks, also in the fight preparation.

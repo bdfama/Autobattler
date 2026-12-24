@@ -1,11 +1,13 @@
 class_name MergePopup
 extends Control
-## Confirm merging two heroes or fusing two skills. Two heroes: the one that stays with its own
+## Confirm merging two heroes, merging two spells or fusing two skills. Two heroes: the one that stays with its own
 ## skills at the left, the fusion skill and the choice of one skill of the other at the right,
 ## below the stats and what is lost. Click a portrait to choose the hero that stays. Two skill
 ## cards: A + B = result, the stats and every skill as old -> new.
 ## The popup of two heroes stays narrow, MergeMorph plays at both sides of it.
-## All numbers come from RunState.merge_preview and a simulated team before and after
+## Two spells: like two heroes, with the spell that leads (its element and name come first) at the
+## left, what both do, the skill they set off together and the choice of a perk at the right.
+## All numbers come from RunState.merge_preview / spell_merge_preview and a simulated team before and after
 ## (`stat_changes`, `skill_changes`, `gains`, `losses`). Changes nothing itself; emits `confirmed`.
 
 signal confirmed(keep: CardInstance, other: CardInstance, part_pick: int)
@@ -20,11 +22,12 @@ var keep: CardInstance
 var other: CardInstance
 ## Set for two heroes on the board: swaps their places instead of merging.
 var on_swap: Callable
-## The HeroSkill index kept from `other`, -1 = the default.
+## The HeroSkill index kept from `other`, for spells the perk (RunState.spell_merge_perks); -1 = the default.
 var part_pick: int = -1
 ## The animation behind the panel; it lives as long as the popup.
 var _morph: MergeMorph
-var _options: Dictionary = {} ## HeroSkill index -> Button
+var _options: Dictionary = {} ## HeroSkill or perk index -> Button
+var _spell_stats: HFlowContainer
 
 
 func setup(p_keep: CardInstance, p_other: CardInstance) -> MergePopup:
@@ -39,6 +42,16 @@ func _ready() -> void:
 
 static func _is_hero(card: CardInstance) -> bool:
 	return card.data.kind == CardData.Kind.HERO
+
+
+static func _is_spell(card: CardInstance) -> bool:
+	return card.data.is_castable()
+
+
+static func _preview(p_keep: CardInstance, p_other: CardInstance, pick: int = -1) -> CardInstance:
+	if _is_spell(p_keep):
+		return RunState.spell_merge_preview(p_keep, p_other, maxi(pick, 0))
+	return RunState.merge_preview(p_keep, p_other, pick)
 
 
 # ---------------------------------------------------------------- what changes
@@ -200,8 +213,8 @@ func _build() -> void:
 		remove_child(child)
 		child.queue_free()
 	_options.clear()
-	var column := UiKit.popup_column(self, 6 if _is_hero(keep) else 12)
-	var result := RunState.merge_preview(keep, other, part_pick)
+	var column := UiKit.popup_column(self, 12 if keep.data.kind == CardData.Kind.SKILL else 6)
+	var result := _preview(keep, other, part_pick)
 	# A fixed order, so choosing the other hero does not move them.
 	var first := keep if keep.uid < other.uid else other
 	var second := other if first == keep else keep
@@ -212,6 +225,8 @@ func _build() -> void:
 	_morph.setup(first, second, result)
 	if _is_hero(keep):
 		_build_heroes(column, result)
+	elif _is_spell(keep):
+		_build_spells(column, result)
 	else:
 		_build_skills(column, first, second, result)
 
@@ -249,6 +264,90 @@ func _build_heroes(column: VBoxContainer, result: CardInstance) -> void:
 	_add_buttons(column, "Merge", 150)
 
 
+func _build_spells(column: VBoxContainer, result: CardInstance) -> void:
+	var heading := UiKit.title("%s: level %d!" % [result.base_name(), result.level])
+	heading.add_theme_font_override("font", UiKit.title_font()) # So fit_label measures with it.
+	heading.add_theme_font_size_override("font_size", 30)
+	UiKit.fit_label(heading, LEFT_WIDTH + RIGHT_WIDTH, 18)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	column.add_child(body)
+	var side := VBoxContainer.new()
+	side.name = "Kept"
+	side.custom_minimum_size.x = LEFT_WIDTH
+	side.add_theme_constant_override("separation", 6)
+	body.add_child(side)
+	side.add_child(_hero_button(keep, 112.0))
+	var leads := UiKit.label("Leads: its element counts for the combo.", 15, UiKit.MUTED)
+	leads.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	leads.custom_minimum_size.x = LEFT_WIDTH
+	leads.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	side.add_child(leads)
+	var space := Control.new()
+	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(space)
+	side.add_child(_hero_button(other, 44.0))
+
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = RIGHT_WIDTH
+	right.add_theme_constant_override("separation", 4)
+	body.add_child(right)
+	right.add_child(UiKit.heading("Does both", 18))
+	var halves := HBoxContainer.new()
+	halves.name = "Halves"
+	halves.add_theme_constant_override("separation", 6)
+	right.add_child(halves)
+	var width := (RIGHT_WIDTH - 6) / 2.0
+	for half in result.data.halves:
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size.x = width
+		panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.INSET, UiKit.TEAL, 1).roomy())
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 2)
+		panel.add_child(box)
+		var title := UiKit.heading(half.display_name, 16, UiKit.INK)
+		UiKit.fit_label(title, width - 28, 12)
+		box.add_child(title)
+		box.add_child(RulesText.create(half.build_description(result.effect_level()), half.element, width - 28, 14))
+		halves.add_child(panel)
+	var extra := SkillInfo.of_spell_merge(result)
+	if not extra.is_empty():
+		right.add_child(UiKit.heading("New skill", 18))
+		right.add_child(SkillInfo.fusion_box(extra, RIGHT_WIDTH))
+	var options: Array[Dictionary] = []
+	var perks := RunState.spell_merge_perks(keep, other)
+	for i in perks.size():
+		options.append({"index": i, "title": perks[i].display_name, "element": result.data.element, "text": perks[i].build_description()})
+	if not options.is_empty():
+		_add_options(right, options, maxi(part_pick, 0))
+
+	_spell_stats = HFlowContainer.new()
+	_spell_stats.name = "Stats"
+	_spell_stats.alignment = FlowContainer.ALIGNMENT_CENTER
+	_spell_stats.add_theme_constant_override("h_separation", 18)
+	column.add_child(_spell_stats)
+	_show_spell_stats(result)
+	_add_buttons(column, "Merge", 150)
+
+
+## Level, energy and uses; the chosen perk can change them.
+func _show_spell_stats(result: CardInstance) -> void:
+	for child in _spell_stats.get_children():
+		_spell_stats.remove_child(child)
+		child.queue_free()
+	_add_stat_line(_spell_stats, spell_stat_changes(keep, result))
+
+
+static func spell_stat_changes(p_keep: CardInstance, result: CardInstance) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = [_change("level", "Level", p_keep.level, result.level),
+		_change("mana", "Energy", p_keep.get_cost(), result.get_cost(), "", true)]
+	if p_keep.uses_left >= 0 and result.uses_left >= 0:
+		rows.append(_change("skill", "Uses left", p_keep.uses_left, result.uses_left))
+	return rows
+
+
 ## The kept hero and the skills it has after the merge; the other hero below, to keep instead.
 func _kept_side(result: CardInstance) -> Control:
 	var side := VBoxContainer.new()
@@ -279,7 +378,8 @@ func _hero_button(hero: CardInstance, picture_size: float) -> Button:
 	button.name = "Keep%d" % hero.uid
 	button.custom_minimum_size = Vector2(LEFT_WIDTH, picture_size + (52 if stays else 14))
 	button.focus_mode = Control.FOCUS_NONE
-	button.tooltip_text = "%s stays" % hero.data.display_name if stays else "Keep %s instead" % hero.data.display_name
+	button.tooltip_text = ("%s leads" if _is_spell(hero) else "%s stays") % hero.data.display_name if stays \
+		else ("Let %s lead" if _is_spell(hero) else "Keep %s instead") % hero.data.display_name
 	button.pressed.connect(_keep.bind(hero))
 	var normal := UiKit.panel_style(UiKit.DEEP_TEAL if stays else UiKit.INSET, UiKit.GOLD if stays else UiKit.TEAL, 3 if stays else 1)
 	for state: String in ["normal", "pressed", "disabled"]:
@@ -313,7 +413,7 @@ func _hero_button(hero: CardInstance, picture_size: float) -> Button:
 		words.add_theme_constant_override("separation", 0)
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.add_child(title)
-		words.add_child(UiKit.label("Keep instead?", 15, UiKit.MUTED))
+		words.add_child(UiKit.label("Lead instead?" if _is_spell(hero) else "Keep instead?", 15, UiKit.MUTED))
 		box.add_child(words)
 	return button
 
@@ -330,16 +430,25 @@ func _add_choice(parent: Control, result: CardInstance) -> void:
 			for info: Dictionary in gets:
 				parent.add_child(SkillInfo.chip(info))
 		return
+	var options: Array[Dictionary] = []
+	for index in HeroSkill.choices(result.level):
+		options.append({"index": index, "title": unit.skill_names[index], "element": unit.element,
+			"text": HeroSkill.describe(unit, index, result.level, unit.skill_power_at(result.level))})
+	_add_options(parent, options, picked[0])
+
+
+## Buttons with a title and full text; `picked` is on.
+func _add_options(parent: Control, options: Array[Dictionary], picked: int) -> void:
 	parent.add_child(UiKit.heading("Choose 1", 18))
-	var choices := HeroSkill.choices(result.level)
 	var grid := GridContainer.new()
 	grid.name = "Choices"
-	grid.columns = 3 if choices.size() <= 3 else 2
+	grid.columns = 3 if options.size() <= 3 else 2
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	parent.add_child(grid)
 	var width := floorf((RIGHT_WIDTH - 6 * (grid.columns - 1)) / grid.columns)
-	for index in choices:
+	for option in options:
+		var index: int = option["index"]
 		var button := Button.new()
 		button.name = "Option%d" % index
 		button.custom_minimum_size = Vector2(width, 0)
@@ -353,13 +462,12 @@ func _add_choice(parent: Control, result: CardInstance) -> void:
 		box.add_theme_constant_override("separation", 2)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(box)
-		var title := UiKit.heading(unit.skill_names[index], 16, UiKit.INK)
+		var title := UiKit.heading(option["title"], 16, UiKit.INK)
 		UiKit.fit_label(title, width - 22, 12)
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(title)
-		var description := HeroSkill.describe(unit, index, result.level, unit.skill_power_at(result.level))
-		button.tooltip_text = description
-		box.add_child(RulesText.create(description, unit.element, width - 22, 15 if grid.columns == 3 else 14))
+		button.tooltip_text = option["text"]
+		box.add_child(RulesText.create(option["text"], option["element"], width - 22, 15 if grid.columns == 3 else 14))
 		# Buttons don't grow with their children, so follow the text's height.
 		var fit := func() -> void: button.custom_minimum_size.y = box.get_combined_minimum_size().y + 17
 		box.minimum_size_changed.connect(fit)
@@ -367,12 +475,14 @@ func _add_choice(parent: Control, result: CardInstance) -> void:
 		button.pressed.connect(_choose.bind(index))
 		grid.add_child(button)
 		_options[index] = button
-	_show_choice(picked[0])
+	_show_choice(picked)
 
 
 func _choose(index: int) -> void:
 	part_pick = index
 	_show_choice(index)
+	if _is_spell(keep):
+		_show_spell_stats(_preview(keep, other, index))
 
 
 func _show_choice(picked: int) -> void:

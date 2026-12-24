@@ -53,6 +53,18 @@ static func of_fusion(card: CardInstance) -> Dictionary:
 	return info
 
 
+## What the two elements of a merged spell add on top of both halves, {} when nothing.
+static func of_spell_merge(card: CardInstance) -> Dictionary:
+	if not card.data.is_merged_spell():
+		return {}
+	var combo := card.data.merge_combo()
+	if combo != null:
+		return make(combo.display_name, combo.build_description(card.effect_level()), card.data.element, 0)
+	if card.data.has_same_element_bonus():
+		return make("Pure %s" % CardData.element_name(card.data.element), card.data.merge_text(card.effect_level()), card.data.element, 0)
+	return {}
+
+
 ## The fusion skill with its full text, set apart from the other skills.
 static func fusion_box(info: Dictionary, width: float) -> PanelContainer:
 	var panel := PanelContainer.new()
