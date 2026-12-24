@@ -17,9 +17,7 @@ static func ability_turns(mana: int) -> int:
 
 ## Turns a skill card on a hero or You charges; 0 for a passive.
 static func card_turns(data: CardData) -> int:
-	if data.is_passive():
-		return 0
-	return 2 if data.combo_type == CardData.ComboType.DETONATE else 1
+	return data.skill_turns()
 
 
 ## Skill `index` of a class hero card (of its merged half with `of_part`).

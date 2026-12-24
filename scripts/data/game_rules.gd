@@ -344,6 +344,11 @@ static func charge_text(points: int) -> String:
 	return "%s turn%s" % [String.num(turns, 1).trim_suffix(".0"), "" if is_equal_approx(turns, 1.0) else "s"]
 
 
+## "After 2 turns"
+static func after_text(turns: int) -> String:
+	return "After %d turn%s" % [turns, "" if turns == 1 else "s"]
+
+
 ## "Ready every 2 turns": how often a skill comes back.
 static func ready_every_text(turns: int) -> String:
 	return "Ready every turn" if turns == 1 else "Ready every %d turns" % turns

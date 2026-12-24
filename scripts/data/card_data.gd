@@ -195,7 +195,7 @@ func build_description(level: int = 1) -> String:
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
-				return "When ready: " + text
+				return GameRules.after_text(skill_turns()) + ": " + text
 			if is_merged_spell():
 				text += " " + merge_text(level)
 			var bonus := level_bonus_text(level)
@@ -280,6 +280,13 @@ static func _ordinal(n: int) -> String:
 
 static func element_name(value: Element) -> String:
 	return Element.keys()[value].capitalize()
+
+
+## Turns a skill card on a hero or You needs; 0 for a passive.
+func skill_turns() -> int:
+	if is_passive():
+		return 0
+	return 2 if combo_type == ComboType.DETONATE else 1
 
 
 ## Turns a skill of your own (Kind.PLAYER) needs to charge.
