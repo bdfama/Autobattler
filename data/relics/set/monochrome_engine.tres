@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"monochrome"
-values = {"stats": 30.0, "resist": 20.0, "cost_no_react": 1.0}
-mods = Array[Dictionary]([{"who": "mono", "when": "always", "stat": "hp", "value": "stats"}, {"who": "mono", "when": "always", "stat": "atk", "value": "stats"}, {"who": "mono", "when": "always", "stat": "mag", "value": "stats"}, {"who": "mono", "when": "always", "stat": "res", "value": "resist"}])
-text = "If all your heroes share one element: +{stats}% HP, attack and magic damage, +{resist}% elemental resist, and they are never weak against an element. They set off no reactions."
+values = {"stats": 30.0, "block": 20.0, "cost_no_react": 1.0}
+mods = Array[Dictionary]([{"who": "mono", "when": "always", "stat": "hp", "value": "stats"}, {"who": "mono", "when": "always", "stat": "str", "value": "stats"}, {"who": "mono", "when": "always", "stat": "block", "value": "block"}])
+text = "If all your heroes share one element: +{stats}% HP, +{stats} Strength, Block equal to {block}% of max HP at the start, and no element cuts their damage. They set off no reactions."
 growth = 0
 max_stacks = 0
 needs = ""

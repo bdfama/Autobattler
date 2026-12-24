@@ -133,14 +133,21 @@ func _test_thornline() -> void:
 	foes[2].cell = Vector2i(3, 0)
 	foes[3].cell = Vector2i(5, 0)
 	foes[1].is_boss = true
+	# The fight helper parks the enemies with a long Stun.
+	foes[0].stun_ticks = 0
+	foes[1].stun_ticks = 0
 	events = _cast(sim)
 	t.check(_lost(foes[0]) > 0 and _lost(foes[1]) > 0 and _lost(foes[2]) == 0, "the arrow hits one whole row")
-	t.check(foes[0].get_status(BattleUnit.Status.ROOT) == 2 and foes[1].get_status(BattleUnit.Status.ROOT) == 1, "root, bosses 1 s")
+	t.check(foes[0].stun_ticks > foes[1].stun_ticks and foes[1].stun_ticks > 0, "Stun, shorter on bosses")
+	for foe in [foes[0], foes[1]]:
+		# Keep them in the thorns after the Stun.
+		foe.move_cooldown = 100000
+		foe.attack_cooldown = 100000.0
 	t.check(_of(events, "fusion").size() == 1 and _of(events, "zone")[0]["kind"] == "thorns", "events of the thorns")
 	var before := _lost(foes[0])
 	events = _steps(sim, 6.0)
 	t.check(_of(events, "damage").size() >= 10 and _lost(foes[0]) > before and _lost(foes[2]) == 0, "thorns hurt each second")
-	t.check(foes[0].get_status(BattleUnit.Status.ROOT) == 0, "rooted only once")
+	t.check(foes[0].stun_ticks == 0, "Stunned only once")
 	t.check(_of(events, "zone_end").size() == 1 and _of(events, "fusion_end").size() == 1, "the thorns end")
 	t.check(_of(_steps(sim, 2.0), "damage").is_empty(), "and stop hurting")
 
@@ -540,18 +547,20 @@ func _test_strangle() -> void:
 	for i in foes.size():
 		foes[i].cell = Vector2i(i, 3)
 	foes[0].cell = Vector2i(2, 0)
+	foes[0].stun_ticks = 0
 	var events := _cast(sim)
 	t.check(foes[0].cell.y == 3 and sim.unit_at(foes[0].cell) == foes[0] and _stepped(events, "pull").size() == 1,
 		"the rearmost enemy is pulled to the front")
-	t.check(_lost(foes[0]) > 0 and foes[0].get_status(BattleUnit.Status.ROOT) == 3, "damaged and rooted")
+	t.check(_lost(foes[0]) > 0 and foes[0].stun_ticks > 0, "damaged and Stunned")
 	sim = _fight(["vesperthorn"], "hydra_drive")
 	var boss := _foes(sim)[0]
 	for foe in _foes(sim):
 		foe.cell.y = 3
 	boss.cell = Vector2i(0, 0)
 	boss.is_boss = true
+	boss.stun_ticks = 0
 	_cast(sim)
-	t.check(boss.cell == Vector2i(0, 0) and boss.get_status(BattleUnit.Status.ROOT) == 1, "no pull on a boss, 1 s root")
+	t.check(boss.cell == Vector2i(0, 0) and boss.stun_ticks > 0 and boss.stun_ticks <= BattleSim.TICKS_PER_SECOND / 2, "no pull on a boss, half a Stun")
 
 
 func _test_glass_garden() -> void:

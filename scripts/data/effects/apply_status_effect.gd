@@ -1,6 +1,6 @@
 class_name ApplyStatusEffect
 extends Effect
-## Adds stacks of a status (Burn, Poison, Regen, Strength, Weak, Thorns).
+## Adds stacks of a status (Burn, Poison, Regen, Strength, Weak, Thorns, Shock, Stun).
 ## Set target to SELF for buffs like Strength or Regen.
 
 @export var status: BattleUnit.Status = BattleUnit.Status.BURN
@@ -18,18 +18,28 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 		sim.note_status(t, status, get_stacks(level))
 
 
+## Weak, Shock and Stun are counted in time: stacks = seconds, shown in turns.
+func is_timed() -> bool:
+	return status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.STUN]
+
+
+func _verb() -> bool:
+	return status == BattleUnit.Status.STUN or status == BattleUnit.Status.SHOCK
+
+
 func describe_in(level: int, circle: bool) -> String:
-	if status == BattleUnit.Status.STUN and (circle or target != Target.ENEMY or target_count > 1):
-		return "Stun %s for %s" % [noun(circle), GameRules.duration_text(get_stacks(level))]
+	if _verb() and (circle or target != Target.ENEMY or target_count > 1) and target != Target.SELF:
+		return "%s %s for %s" % [BattleUnit.STATUS_NAMES[status], noun(circle), GameRules.duration_text(get_stacks(level))]
 	return super(level, circle)
 
 
 func describe(level: int) -> String:
-	if status == BattleUnit.Status.STUN:
-		if target != Target.ENEMY or target_count > 1:
+	var status_name: String = BattleUnit.STATUS_NAMES.get(status, "")
+	if is_timed():
+		if _verb() and target != Target.SELF and (target != Target.ENEMY or target_count > 1):
 			return describe_in(level, false)
-		return "Stun for %s" % GameRules.duration_text(get_stacks(level))
-	var status_name: String = BattleUnit.STATUS_NAMES[status]
+		var timed := "%s for %s" % [status_name, GameRules.duration_text(get_stacks(level))]
+		return "Gain " + timed if target == Target.SELF else timed + target_suffix()
 	if target == Target.SELF:
 		return "Gain %d %s" % [get_stacks(level), status_name]
 	return "Apply %d %s%s" % [get_stacks(level), status_name, target_suffix()]

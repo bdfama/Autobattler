@@ -37,20 +37,8 @@ static var attack_tempo: float = 1.0
 @export_group("Combat stats")
 ## Chance in percent that a basic attack is a critical hit (rules.crit_multiplier damage).
 @export_range(0, 100) var crit_chance: int = 5
-## Bonus in percent to damage from abilities and skills.
-@export_range(0, 200) var magic_power: int = 0
-## Damage resistance in percent against basic attacks and on-hit damage.
-@export_range(-50, 75) var armor: int = 0
-## Magic resistance in percent against abilities, skills and spells.
-@export_range(-50, 75) var magic_resist: int = 0
-## Elemental resistances in percent (negative = weakness). Units also resist their own
-## element by rules.own_element_resist.
-@export_range(-50, 75) var water_resist: int = 0
-@export_range(-50, 75) var earth_resist: int = 0
-@export_range(-50, 75) var fire_resist: int = 0
-@export_range(-50, 75) var dark_resist: int = 0
-@export_range(-50, 75) var lightning_resist: int = 0
-@export_range(-50, 75) var light_resist: int = 0
+## Block at the start of the fight, percent of max HP.
+@export_range(0, 200) var block_percent: int = 0
 
 @export_group("Hero")
 ## Set for heroes: stats, growth and skills come from the class (see use_class).
@@ -93,6 +81,11 @@ func hits_per_turn(turn_seconds: float = GameRules.TURN_SECONDS) -> int:
 	return hits_in_turn(attack_interval, turn_seconds)
 
 
+## Hidden inputs of a hero's skill power (from the class, see use_class); no combat stats.
+var magic_power: int = 0
+var armor: int = 0
+## UI bridge: a retired stat that screens still read; no rule uses it.
+var magic_resist: int = 0
 ## Mana per second and percent of HP healed per second (heroes only).
 var start_mana: int = 0
 var mana_regen: float = 0.0
@@ -111,7 +104,7 @@ func use_class() -> void:
 	crit_chance = hero_class.crit_chance
 	magic_power = hero_class.magic_power
 	armor = hero_class.armor
-	magic_resist = hero_class.magic_resist
+	block_percent = hero_class.block_percent
 	start_mana = hero_class.start_mana
 	mana_regen = hero_class.mana_regen
 	hp_regen = hero_class.hp_regen
@@ -120,6 +113,7 @@ func use_class() -> void:
 		hp_regen += 0.3
 	elif hero_type == HeroType.MECH:
 		armor += 4
+		block_percent += 2
 	match element:
 		CardData.Element.FIRE:
 			attack += 1
@@ -132,8 +126,8 @@ func use_class() -> void:
 			attack += 1
 			max_hp = int(round(max_hp * 1.15))
 		CardData.Element.LIGHT:
-			magic_resist += 6
 			armor += 3
+			block_percent += 5
 			max_hp = int(round(max_hp * 1.15))
 		CardData.Element.LIGHTNING:
 			mana_regen += 0.3
@@ -184,27 +178,9 @@ func ability_text(level: int = 1) -> String:
 	return "%s: %s." % [ability_name, ". ".join(parts)]
 
 
-## Resistance in percent against `against` (an element), including the own-element bonus.
-func resist_for(against: CardData.Element, own_bonus: int) -> int:
-	var value := 0
-	match against:
-		CardData.Element.WATER:
-			value = water_resist
-		CardData.Element.EARTH:
-			value = earth_resist
-		CardData.Element.FIRE:
-			value = fire_resist
-		CardData.Element.DARK:
-			value = dark_resist
-		CardData.Element.LIGHT:
-			value = light_resist
-		CardData.Element.LIGHTNING:
-			value = lightning_resist
-		_:
-			return 0
-	if against == element:
-		value += own_bonus
-	return value
+## UI bridge: element resists are gone (same element is in the element wheel).
+func resist_for(_against: CardData.Element, _own_bonus: int) -> int:
+	return 0
 
 
 static func class_name_of(value: UnitClass) -> String:

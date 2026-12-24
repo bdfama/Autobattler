@@ -1,16 +1,16 @@
 class_name DamageEffect
 extends Effect
-## Deals damage. Block absorbs damage first.
+## Deals damage. Block takes it first.
 
 @export var amount: int = 60
 @export_range(1, 10) var hits: int = 1
 ## Extra damage per upgrade level.
 @export var per_level: int = 30
-## Percent of armor, magic resist and element resist that is ignored.
+## Share of the hit in percent that ignores Block.
 @export var pierce: int = 0
-## Ignores resists, armor and the element wheel.
+## Ignores the element wheel.
 @export var true_damage: bool = false
-## Removes the target's block first.
+## Removes the target's Block first.
 @export var strip_block: bool = false
 ## Percent of max HP below which the hit does `execute_bonus` percent more.
 @export var execute_below: int = 0
@@ -38,9 +38,9 @@ func describe_in(level: int, circle: bool) -> String:
 	text += circle_suffix() if circle else target_suffix()
 	var extras: PackedStringArray = []
 	if pierce > 0:
-		extras.append("ignores %d%% of defenses" % pierce)
+		extras.append("ignores Block" if pierce >= 100 else "%d%% ignores Block" % pierce)
 	if strip_block:
-		extras.append("removes block first")
+		extras.append("removes Block first")
 	if execute_bonus > 0:
 		extras.append("+%d%% below %d%% HP" % [execute_bonus, execute_below])
 	return text + (" (%s)" % ", ".join(extras) if not extras.is_empty() else "")

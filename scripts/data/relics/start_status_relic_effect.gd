@@ -17,4 +17,7 @@ func on_battle_start(sim: BattleSim) -> void:
 
 
 func describe() -> String:
+	if status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.STUN]:
+		return "%s each fight %s for %s" % ["Every hero starts" if to_heroes else "Start",
+			BattleUnit.STATUS_NAMES[status], GameRules.duration_text(stacks)]
 	return "Start each fight with %d %s%s" % [stacks, BattleUnit.STATUS_NAMES[status], " on every hero" if to_heroes else ""]

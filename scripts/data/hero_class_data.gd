@@ -44,9 +44,11 @@ const REACH_TEXT := {
 @export var attack_interval: float = 1.0
 @export var attack_range: int = 1
 @export var crit_chance: int = 5
+## Hidden inputs of the skill power (skill_power); never a stat of the unit, never shown.
 @export var magic_power: int = 0
 @export var armor: int = 0
-@export var magic_resist: int = 0
+## Block at the start of the fight, percent of max HP.
+@export var block_percent: int = 0
 @export var start_mana: int = 0
 ## Mana per second.
 @export var mana_regen: float = 1.0
@@ -60,12 +62,13 @@ const REACH_TEXT := {
 @export var crit_growth: int = 1
 @export var magic_growth: int = 2
 @export var armor_growth: int = 1
-@export var magic_resist_growth: int = 1
+@export var block_growth: int = 0
 @export var start_mana_growth: int = 3
 @export var mana_regen_growth: float = 0.2
 @export var hp_regen_growth: float = 0.1
-## All elemental resistances.
-@export var resist_growth: int = 1
+## UI bridge: retired numbers that screens still read; no rule uses them.
+var magic_resist_growth: int = 0
+var resist_growth: int = 0
 
 @export_group("Skills")
 ## How far from its cell a hero casts its skills, in cells (player side).
@@ -75,7 +78,7 @@ const REACH_TEXT := {
 @export var scaling: Scaling = Scaling.STRENGTH
 ## Multiplies the power that the scaling stats give; the main balance knob of a class.
 @export var power_factor: float = 1.0
-## Skills hurt like attacks (armor) or like magic (magic resist).
+## Kind of damage of the skills in the damage monitor (attacks or magic).
 @export var magic_damage: bool = false
 ## Shapes of the damaging skills, used in turn (HeroSkill.shape_of). The player aims them.
 @export var shapes: Array[CardData.AimShape] = [CardData.AimShape.CIRCLE]

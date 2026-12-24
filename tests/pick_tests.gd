@@ -116,6 +116,8 @@ func _test_support() -> void:
 	mage.next_skill = 0
 	sim.units[1].hp = 100
 	t._fill(sim, mage)
+	sim.units[1].block = 0
+	sim.units[2].block = 0
 	var picks := sim.skill_picks(mage)
 	t.check(picks.has(sim.units[1]) and picks.has(sim.units[2]) and not picks.any(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY),
 		"a shield waits for a click on a hero")

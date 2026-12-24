@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"singularity"
-values = {"attacks": 1.0, "convert": 40.0, "cost_armor": 8.0}
-mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "speed", "value": "attacks"}, {"who": "all", "when": "opening", "stat": "arm", "value": "-cost_armor"}])
-text = "First 2 turns: {attacks}, -{cost_armor}% damage resist. After 2 turns all attacks per turn from relics that worked in the opening turns into damage resist and faster skills."
+values = {"attacks": 1.0, "convert": 40.0, "cost_taken": 8.0}
+mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "speed", "value": "attacks"}, {"who": "all", "when": "opening", "stat": "taken", "value": "cost_taken"}])
+text = "First 2 turns: {attacks}, but your side takes {cost_taken}% more damage. After 2 turns all attacks per turn from relics that worked in the opening turn into Block ({convert}% of max HP each) and faster skills."
 growth = 0
 max_stacks = 0
 needs = ""

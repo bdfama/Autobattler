@@ -9,8 +9,8 @@
 script = ExtResource("2")
 rule = &"thorn_converter"
 values = {"reflect": 120.0, "cost_attack": 10.0}
-mods = Array[Dictionary]([{"who": "class:1", "when": "always", "stat": "atk", "value": "-cost_attack"}])
-text = "Sentinels reflect {reflect}% of the damage their damage resist stops. They have -{cost_attack}% attack."
+mods = Array[Dictionary]([{"who": "class:1", "when": "always", "stat": "str", "value": "-cost_attack"}])
+text = "Sentinels return {reflect}% of the damage their Block stops. They have -{cost_attack} Strength."
 growth = 0
 max_stacks = 0
 needs = "class:1"

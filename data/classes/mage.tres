@@ -40,7 +40,7 @@
 script = ExtResource("1_stats")
 all_classes = true
 hp_percent = 30
-attack_percent = 30
+strength = 30
 
 [sub_resource type="Resource" id="Resource_aivfd"]
 script = ExtResource("3_b4jg5")

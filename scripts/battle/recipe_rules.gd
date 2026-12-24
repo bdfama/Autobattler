@@ -169,7 +169,7 @@ func brew() -> bool:
 	sim._emit("recipe", {"id": id if recipe != null else &"", "right": plan["right"], "damage": plan["damage"],
 		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "elements": plan["elements"]})
 	var you := sim.commander
-	var previous := [sim._current_element, sim._magic, sim._caster, sim._source, sim._no_marks, sim._mult_override, you.magic_power]
+	var previous := [sim._current_element, sim._magic, sim._caster, sim._source, sim._no_marks, sim._mult_override]
 	sim._source = FightSources.source(&"recipe", id, recipe.display_name if recipe != null else "Failed Recipe", you)
 	sim._row(sim._source)["uses"] += 1
 	# One element for the whole hit, and no marks: four elements never start reactions.
@@ -177,7 +177,6 @@ func brew() -> bool:
 	sim._magic = true
 	sim._caster = you
 	sim._no_marks = true
-	you.magic_power = 0
 	# The hit gets the amount before the Mult, so healing and reflects from it stay without it.
 	sim._mult_override = plan["mult"]
 	for foe in targets:
@@ -190,7 +189,6 @@ func brew() -> bool:
 	sim._caster = previous[2]
 	sim._source = previous[3]
 	sim._no_marks = previous[4]
-	you.magic_power = previous[6]
 	if recipe != null:
 		if recipe.dummy and recipe.combo != null:
 			sim._cast_pair(recipe.combo, &"recipe")

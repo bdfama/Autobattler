@@ -62,7 +62,7 @@ func _test_status_icons() -> void:
 	for status: int in BattleUnit.STATUS_NAMES:
 		all[status] = 1
 	token.set_statuses(all)
-	t.check(token._chips.get_child_count() == token.CHIPS_PER_ROW * token.CHIP_ROWS, "too many statuses end in a plus")
+	t.check(token._chips.get_child_count() == mini(all.size(), token.CHIPS_PER_ROW * token.CHIP_ROWS), "one chip per status, up to what fits")
 	for element: CardData.Element in CardData.ELEMENTS:
 		token.set_mark(element)
 		t.check(token._mark.visible and token._mark.texture != null, "the %s mark is an icon" % CardData.element_name(element))

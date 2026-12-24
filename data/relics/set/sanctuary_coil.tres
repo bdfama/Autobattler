@@ -9,8 +9,8 @@
 script = ExtResource("2")
 rule = &"sanctuary"
 values = {"heal": 25.0, "every": 5.0, "cost_dealt": 25.0}
-mods = Array[Dictionary]([{"who": "class:6", "when": "always", "stat": "heal", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "shield", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "dealt", "value": "-cost_dealt"}])
-text = "Clerics: +{heal}% healing and block, -{cost_dealt}% damage. After 2 turns they remove one debuff from every hero each turn."
+mods = Array[Dictionary]([{"who": "class:6", "when": "always", "stat": "heal", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "shield", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "str", "value": "-cost_dealt"}])
+text = "Clerics: +{heal}% healing and Block, -{cost_dealt} Strength. After 2 turns they remove one debuff from every hero each turn."
 growth = 0
 max_stacks = 0
 needs = "class:6"
