@@ -63,6 +63,16 @@ static func open_face(anchor: Node, info: Dictionary) -> CardZoom:
 	return zoom
 
 
+## A hero, item or skill as a big picture with its numbers.
+static func open_piece(anchor: Node, card: CardInstance) -> CardZoom:
+	if is_open() or anchor.get_viewport().gui_is_dragging():
+		return null
+	var zoom := CardZoom.new()
+	zoom._open(anchor)
+	zoom._build_piece(card)
+	return zoom
+
+
 static func open_view(view: CardView) -> CardZoom:
 	var card := view.instance
 	if card == null:

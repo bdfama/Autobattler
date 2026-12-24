@@ -49,6 +49,7 @@ const CHIPS_PER_ROW := 3
 const CHIP_ROWS := 3
 ## Bottom of the lowest chip row, above the bars and marks.
 const CHIPS_BOTTOM := -30.0
+const TOOLTIP_WIDTH := 280.0
 ## Icons of statuses and of elements without their dark disc, 16 px.
 const STATUS_ICON := "res://art/ui/status/%s.png"
 const STATUS_ICONS := {
@@ -116,7 +117,6 @@ var hud_lift: float = 0.0:
 ## How much taller a grown body is (set_grow): the bars move up by it.
 var _raised: float = 0.0
 var _grow: float = 1.0
-var _free_slot: Label
 var _aimed: bool = false
 var _aim_color: Color = Color.WHITE
 var _blocks: ChargeBlocks
@@ -433,9 +433,6 @@ func _draw() -> void:
 	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42) * spread)
 	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.18))
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))
-	if has_free_slot():
-		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, Color.BLACK, 9.0, true)
-		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, UiKit.GOLD, 5.0, true)
 	if is_marked_queued():
 		var ring: Color = _queued_mark.get_meta(&"color")
 		draw_arc(Vector2.ZERO, 37.0, 0.0, TAU, 40, Color.BLACK, 8.0, true)
@@ -475,21 +472,6 @@ func set_queued(on: bool, color: Color = Color.WHITE) -> void:
 
 func is_marked_queued() -> bool:
 	return _queued_mark != null and _queued_mark.visible
-
-
-## Gold ring at the feet and a "+" above the head: this hero can take another skill.
-func set_free_slot(on: bool) -> void:
-	if on and _free_slot == null:
-		_free_slot = _outlined("+ Skill", 15, UiKit.GOLD)
-		_free_slot.position = Vector2(-24, -36)
-		_hud.add_child(_free_slot)
-	if _free_slot != null:
-		_free_slot.visible = on
-	queue_redraw()
-
-
-func has_free_slot() -> bool:
-	return _free_slot != null and _free_slot.visible
 
 
 ## Nature / Mech badge of a hero (`badge` off keeps only the hybrid look).
@@ -721,6 +703,18 @@ func _rebuild_chips() -> void:
 			chip.position = Vector2(left, CHIPS_BOTTOM - (row + 1) * CHIP_HEIGHT).floor()
 			left += chip.size.x
 			_chips.add_child(chip)
+
+
+## The hover text wraps, so it never covers half the field.
+func _make_custom_tooltip(for_text: String) -> Object:
+	var label := UiKit.label(for_text, 15, UiKit.INK)
+	var font := UiKit.text_font()
+	var widest := 0.0
+	for line in for_text.split("\n"):
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = minf(ceilf(widest) + 2.0, TOOLTIP_WIDTH)
+	return label
 
 
 ## `status` -1 is Block.

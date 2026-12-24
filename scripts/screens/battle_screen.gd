@@ -1,7 +1,7 @@
 extends Control
 ## Preparation and fight on the board, in three steps.
-## Deploy: click a hero on the bench and click a cell to place it (or drag it).
-## Skills: hand out skills from the bag (TeamPanel); skipped when the bag is empty.
+## Equip: the EquipScreen over the whole field, one panel per hero and the loose skills.
+## Place: the heroes as cards below the field (HeroRow), dragged or clicked onto it.
 ## Fight: in turns. The fight stands still while you play cards (drag them onto the field, SpellAim);
 ## End turn lets everyone fight for one turn, 10 BattleSim ticks per second.
 ## Clicking a hero on the board shows its stats and gear at any time.
@@ -9,10 +9,10 @@ extends Control
 ## The damage monitor and the log, left of the charge rail.
 const MONITOR_AT := Vector2(838, 56)
 const MONITOR_WIDTH := 300.0
-enum Phase { DEPLOY, SKILLS, FIGHT, DONE }
-## The chooser panel in preparation: shown while something can be placed (AUTO), asked for
-## with its button (SHOWN) or put away by the player (HIDDEN).
-enum Wish { AUTO, SHOWN, HIDDEN }
+enum Phase { EQUIP, PLACE, FIGHT, DONE }
+## What lies below the field while placing: the heroes while one can still be placed and else
+## the hand (AUTO), or what the player asked for.
+enum Lies { AUTO, HEROES, HAND }
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 ## Mult and charms, left of the field.
@@ -37,7 +37,7 @@ const OUTRO_MIN := 1.2
 const OUTRO_MAX := 6.0
 const ENEMY_INFO_AT := Vector2(12, 56)
 
-var phase: Phase = Phase.DEPLOY
+var phase: Phase = Phase.EQUIP
 ## Hand, pile and energy of this fight. The four below are its fields.
 var deck: FightDeck
 var energy: int:
@@ -86,16 +86,13 @@ var _log: RichTextLabel
 ## Damage, tanking and healing per unit, live during the fight.
 var _stats: FightStatsPanel
 var _monitor_buttons: Array[Button] = []
-## Back to the deploy step (in the chooser).
-var _back_button: Button
-var _wish: Wish = Wish.AUTO
-## True once the chooser stepped aside for what is being carried.
-var _carry_hid: bool = false
-## Brings the chooser back after it was put away.
-var _open_button: Button
+## Holds for this preparation.
+var _lies: Lies = Lies.AUTO
+## "Heroes 2/3" and "Hand" switch what lies below the field.
+var _heroes_button: Button
 var _hand_button: Button
-## The player put the hand away with the Hand button; holds for this preparation.
-var _hand_off: bool = false
+## Back to the equip screen.
+var _equip_button: Button
 ## Small "Hand 6/8" under the energy.
 var _hand_count: Label
 ## Played hero skills that have not cast yet: BattleUnit -> {"area": AimCircle or null}.
@@ -183,7 +180,8 @@ func _ready() -> void:
 	_show_start_mult()
 	_you_bar.show_hp(RunState.hp, RunState.max_hp, 0)
 	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
-	_set_prep_step(Phase.DEPLOY)
+	_team.equip_screen.show_foes(RunState.current_encounter(), RunState.act)
+	open_equip()
 
 
 func _build_ui() -> void:
@@ -313,41 +311,38 @@ func _build_ui() -> void:
 		_put_everything_down()
 		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck"))))
 
-	var controls := HBoxContainer.new()
-	controls.position = Vector2(868, 525)
-	controls.size = Vector2(400, 44)
-	controls.add_theme_constant_override("separation", 8)
-	controls.alignment = BoxContainer.ALIGNMENT_END
-	add_child(controls)
-	_hand_button = UiKit.button("Hand", _toggle_hand, 70)
+	var switches := _control_row(462)
+	_heroes_button = UiKit.button("Heroes", show_heroes, 100)
+	_heroes_button.name = "HeroesView"
+	_hand_button = UiKit.button("Hand", show_hand, 70)
 	_hand_button.name = "Hand"
-	_hand_button.toggle_mode = true
-	_hand_button.tooltip_text = "Show or hide your cards"
-	controls.add_child(_hand_button)
+	for button: Button in [_heroes_button, _hand_button]:
+		button.toggle_mode = true
+		switches.add_child(button)
 	_merge_button = UiKit.button("Merge", _open_spell_merge, 86)
 	_merge_button.name = "MergeSpells"
 	_merge_button.tooltip_text = "Two spells become one much stronger spell. You get one merge after each fight."
-	controls.add_child(_merge_button)
+	switches.add_child(_merge_button)
 	_turn = TurnControl.new()
 	_turn.position = TURN_AT
 	_turn.visible = false
 	_turn.pressed.connect(end_turn)
 	add_child(_turn)
-	_open_button = UiKit.button("Heroes", _open_chooser, 86)
-	_open_button.name = "OpenPanel"
-	controls.add_child(_open_button)
-	_start_button = UiKit.primary_button("Start battle", _on_main_pressed, 200)
+	var actions := _control_row(510)
+	_equip_button = UiKit.button("Equip", open_equip, 90)
+	_equip_button.name = "Equip"
+	actions.add_child(_equip_button)
+	_start_button = UiKit.primary_button("Start battle", _start_fight, 200)
 	_start_button.name = "Main"
-	controls.add_child(_start_button)
+	actions.add_child(_start_button)
+	for button: Button in [_heroes_button, _hand_button, _merge_button, _equip_button, _start_button]:
+		button.focus_mode = Control.FOCUS_NONE # Space and Enter press the main button.
 
 	add_child(_team)
 	_build_hand()
-	_back_button = _team.chooser.back_button
-	_back_button.pressed.connect(_set_prep_step.bind(Phase.DEPLOY))
-	_team.chooser.main_pressed.connect(_on_main_pressed)
-	_team.chooser.hide_pressed.connect(func() -> void:
-		_wish = Wish.HIDDEN
-		_sync_prep_ui())
+	_team.equip_screen.place_pressed.connect(open_place)
+	_team.equip_screen.start_pressed.connect(_start_fight)
+	_team.equip_screen.merge_pressed.connect(_open_spell_merge)
 
 	_range = RangeArea.new()
 	_board.add_floor(_range)
@@ -376,6 +371,18 @@ func _build_ui() -> void:
 			_show_cards())
 	_aim.refused.connect(func(text: String) -> void: _hint.text = text)
 	add_child(_aim)
+
+
+## Buttons right of the field, right aligned.
+func _control_row(y: float) -> HBoxContainer:
+	var controls := HBoxContainer.new()
+	controls.position = Vector2(868, y)
+	controls.size = Vector2(400, 44)
+	controls.add_theme_constant_override("separation", 8)
+	controls.alignment = BoxContainer.ALIGNMENT_END
+	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(controls)
+	return controls
 
 
 func _build_hand() -> void:
@@ -509,31 +516,41 @@ func _small_button(text: String, on_pressed: Callable) -> Button:
 
 # ---------------------------------------------------------------- preparation
 
-## True in the deploy and the skill step.
+## True on the equip screen and while placing.
 func preparing() -> bool:
-	return phase == Phase.DEPLOY or phase == Phase.SKILLS
+	return phase == Phase.EQUIP or phase == Phase.PLACE
 
 
-## Switches between the deploy and the skill step.
-func _set_prep_step(step: Phase) -> void:
-	if not preparing() or (step != Phase.DEPLOY and step != Phase.SKILLS):
+## The first step: hand out skills.
+func open_equip() -> void:
+	_open_step(Phase.EQUIP)
+
+
+## The second step: put the heroes on the field.
+func open_place() -> void:
+	_open_step(Phase.PLACE)
+	_pick_up_only_hero()
+
+
+func _open_step(step: Phase) -> void:
+	if not preparing():
 		return
 	_put_everything_down()
 	_deselect()
 	phase = step
-	_wish = Wish.AUTO
-	_board.show_spots = step == Phase.DEPLOY
-	_team.set_step(TeamPanel.Tab.HEROES if step == Phase.DEPLOY else TeamPanel.Tab.GEAR)
+	_board.show_spots = step == Phase.PLACE
+	_board.show_zones = false
+	_board.highlight_cells([] as Array[Vector2i])
+	_team.show_equip(step == Phase.EQUIP)
 	_show_prep_board()
 	_update_step()
 	_update_hint()
 	_sync_prep_ui()
-	_pick_up_only_hero()
 
 
 ## Empty board and just one hero that can be placed (the first fight): it is in the hand already.
 func _pick_up_only_hero() -> void:
-	if phase != Phase.DEPLOY or not RunState.board.is_empty() or not RunState.places_heroes():
+	if phase != Phase.PLACE or not RunState.board.is_empty() or not RunState.places_heroes():
 		return
 	var ready := RunState.bench().filter(func(c: CardInstance) -> bool:
 		return c.data.kind == CardData.Kind.HERO and not c.data.is_totem() and _hero_cost(c) <= energy)
@@ -551,50 +568,52 @@ func _open_spell_merge() -> void:
 		_sync_prep_ui())
 
 
-## The main button: on to the skills if any are loose, else into the fight.
-func _on_main_pressed() -> void:
-	if phase == Phase.DEPLOY and not RunState.bag().is_empty():
-		_set_prep_step(Phase.SKILLS)
-	else:
-		_start_fight()
-
-
+## The title of the row and its button, with the count of places.
 func _update_step() -> void:
-	var loose := RunState.bag().size()
-	var text := "Next: Skills (%d)" % loose if phase == Phase.DEPLOY and loose > 0 else "Start battle"
-	_start_button.text = text
-	_team.chooser.main_button.text = text
-	var places := "Heroes"
+	var places := "Totems"
 	if RunState.places_heroes():
 		places = "Heroes %d/%d" % [_heroes_placed(), RunState.board_limit()]
-	_open_button.text = places if phase == Phase.DEPLOY else "Skills"
-	_team.chooser.set_title(places if phase == Phase.DEPLOY else "Skills")
+	_heroes_button.text = places
+	_team.row.set_title(places)
 
 
-# ---------------------------------------------------------------- chooser panel
+# ---------------------------------------------------------------- what is on screen
 
-## True if something in the chooser of this step can be put somewhere.
+## True if a bench hero (or totem) can be put on the field or merged.
 func _has_placeable() -> bool:
-	if phase == Phase.DEPLOY:
-		return RunState.bench().any(func(hero: CardInstance) -> bool:
-			return _team.has_partner(hero) or _valid_cells({"card": hero}).size() > 0)
-	var holders: Array = RunState.board.values()
-	holders.append(RunState.you)
-	var free := holders.any(func(h: CardInstance) -> bool: return h.items.size() < h.item_slots())
-	return RunState.bag().any(func(gear: CardInstance) -> bool: return free or _team.has_partner(gear))
+	return RunState.bench().any(func(hero: CardInstance) -> bool:
+		return _team.has_partner(hero) or _valid_cells({"card": hero}).size() > 0)
 
 
-func _open_chooser() -> void:
+## True while placing is the obvious next step: someone can be placed, or nobody stands there.
+func _wants_placing() -> bool:
+	return _has_placeable() or (RunState.places_heroes() and _heroes_placed() == 0 and not RunState.heroes().is_empty())
+
+
+## Heroes (else the hand) below the field.
+func _shows_heroes() -> bool:
+	if RunState.board_pieces().is_empty():
+		return false
+	return _lies == Lies.HEROES or (_lies == Lies.AUTO and _has_placeable())
+
+
+func show_heroes() -> void:
+	_show_below(Lies.HEROES)
+
+
+func show_hand() -> void:
+	_show_below(Lies.HAND)
+
+
+func _show_below(what: Lies) -> void:
 	_put_everything_down()
-	_deselect()
-	_wish = Wish.SHOWN
+	_lies = what
+	_team.show_details(false)
 	_sync_prep_ui()
 
 
-## A click beside the panel puts it away; it also closes the summary.
+## A click beside everything closes the summary.
 func _on_field_clicked() -> void:
-	if preparing() and _team.chooser.visible:
-		_wish = Wish.HIDDEN
 	_deselect()
 	_sync_prep_ui()
 
@@ -604,48 +623,41 @@ func _gui_input(event: InputEvent) -> void: # The sky around the island.
 		_on_field_clicked()
 
 
-## The hand lies there from the start; the button puts it away for this preparation. Asking
-## for it closes the chooser.
-func _toggle_hand() -> void:
-	_hand_off = not _hand_button.button_pressed
-	if not _hand_off:
-		_put_everything_down()
-		_wish = Wish.HIDDEN
-		_team.show_details(false)
-	_sync_prep_ui()
-
-
-## Decides what of the preparation UI is on screen. While a piece is carried the chooser
-## steps aside (with a merge partner in it: only once the pointer leaves it).
+## Decides what of the preparation UI is on screen.
 func _sync_prep_ui() -> void:
 	if not preparing():
 		return
 	var carried := _carried()
-	var open := _wish == Wish.SHOWN or (_wish == Wish.AUTO and _has_placeable())
-	open = open and not _team.hero_panel.visible
+	var merge := RunState.merges_left > 0 and SpellMergePicker.possible()
+	var placing := phase == Phase.PLACE
+	_heroes_button.visible = placing and not RunState.board_pieces().is_empty()
+	_hand_button.visible = placing
+	_merge_button.visible = placing and merge
+	_equip_button.visible = placing
+	_start_button.visible = placing
+	if not placing:
+		_hand_view.visible = false
+		_team.row.visible = false
+		_team.show_stash("")
+		_team.equip_screen.merge_button.visible = merge
+		_team.equip_screen.set_actions(_wants_placing(), "Place heroes" if RunState.places_heroes() else "To the field")
+		_team.equip_screen.show_carry(carried.get("card"))
+		return
 	var zone := ""
-	if carried.is_empty():
-		_carry_hid = false
-	else:
-		var card: CardInstance = carried.get("card")
-		if carried.has("hero_cell"):
-			var paid: int = _paid.get(RunState.board.get(carried["hero_cell"]), 0)
-			zone = "Back to bench" + ("\n+%d energy" % paid if paid > 0 else "")
-		elif card != null and RunState.holder_of(card) != null:
-			zone = "Unequip"
-		var stays := open and not _carry_hid and card != null and _team.has_partner(card) \
-			and _team.chooser.visible and _team.chooser.get_global_rect().has_point(get_global_mouse_position())
-		_carry_hid = not stays
-		open = stays
-	_team.chooser.visible = open
+	var card: CardInstance = carried.get("card")
+	if carried.has("hero_cell"):
+		var paid: int = _paid.get(RunState.board.get(carried["hero_cell"]), 0)
+		zone = "Back to bench" + (" (+%d energy)" % paid if paid > 0 else "")
+	elif card != null and RunState.holder_of(card) != null:
+		zone = "Unequip"
 	_team.show_stash(zone)
-	# The hand steps aside for the chooser, Details and a carried piece, and comes back by itself.
-	_hand_view.visible = not (_hand_off or open or _team.hero_panel.visible or not carried.is_empty())
-	_hand_button.set_pressed_no_signal(_hand_view.visible)
-	_start_button.visible = not open
-	_merge_button.visible = RunState.merges_left > 0 and SpellMergePicker.possible()
-	var listed := RunState.board_pieces() if phase == Phase.DEPLOY else RunState.bag()
-	_open_button.visible = not open and not listed.is_empty()
+	var heroes := _shows_heroes()
+	_heroes_button.set_pressed_no_signal(heroes)
+	_hand_button.set_pressed_no_signal(not heroes)
+	_team.row.visible = heroes or carried.has("hero_cell")
+	_team.row.set_carry(carried)
+	# The hand steps aside for Details and a carried piece, and comes back by itself.
+	_hand_view.visible = not (heroes or _team.hero_panel.visible or not carried.is_empty())
 
 
 ## Drop data of what is being held or dragged, or {}.
@@ -689,14 +701,12 @@ func _show_prep_board() -> void:
 			card.level, false, card.items.size())
 		token.set_origin(card.origin, true, UnitSprite.merged_look(card))
 		token.draggable = true
-		token.set_free_slot(phase == Phase.SKILLS and card.items.size() < card.item_slots())
 		token.clicked.connect(_team.select.bind(card))
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
 		var shown := RunState.preview_unit(card)
 		token.set_statuses(UnitToken.badges_of(shown))
 		token.set_block(UnitToken.start_block(shown), shown.max_hp)
-		if _board.layout.tiles.has(cell):
-			token.tooltip_text = BoardView.tile_tooltip(_board.layout.tiles[cell])
+		token.tooltip_text = _unit_tip(card.data.unit.display_name, card.level, cell)
 		_board.add_token(token, cell)
 	var look := _enemy_look()
 	for slot in RunState.current_encounter().enemies:
@@ -706,13 +716,23 @@ func _show_prep_board() -> void:
 		token.body_scale = slot.unit.board_scale
 		token.setup(slot.unit.display_name, slot.unit.element, slot.unit.art, slot.level, true)
 		token.set_animation(slot.unit.sprite_frames)
-		token.tooltip_text = "%s Lv%d\n%s" % [slot.unit.display_name, slot.level, slot.unit.describe()]
+		token.tooltip_text = _unit_tip(slot.unit.display_name, slot.level)
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		_board.add_token(token, slot.cell)
 		for unit in look.units:
 			if unit.team == BattleSim.Team.ENEMY and unit.cell == slot.cell:
 				token.set_block(UnitToken.start_block(unit), unit.max_hp)
 		token.clicked.connect(_show_waiting_enemy.bind(token))
+
+
+## The short hover text of a unit: name, level and the buff tile it starts on; the token adds its
+## statuses. Everything else is in the panel a click opens.
+func _unit_tip(unit_name: String, level: int, cell: Vector2i = Vector2i(-1, -1)) -> String:
+	var text := "%s Lv%d" % [unit_name, level]
+	if _board.layout.tiles.has(cell):
+		var tile: BuffTileData = _board.layout.tiles[cell]
+		text += "\n%s: %s" % [tile.display_name, tile.describe()]
+	return text
 
 
 ## Energy to put a piece on the board: heroes are free, totems are not. What was already there stays free.
@@ -779,16 +799,14 @@ func _is_board_merge(from: Vector2i, to: Vector2i) -> bool:
 		and RunState.can_merge_heroes(RunState.board[to], RunState.board[from])
 
 
-## A drag starts or ends: the chooser steps aside or comes back.
+## A drag starts or ends: the row and the hand make room or come back.
 func _notification(what: int) -> void:
 	if _board == null or not preparing():
 		return
 	if what == NOTIFICATION_DRAG_BEGIN:
-		_sync_prep_ui.call_deferred() # The drag may have started in the chooser.
+		_sync_prep_ui.call_deferred() # The drag may have started on something that hides.
 		_update_hint.call_deferred()
 	elif what == NOTIFICATION_DRAG_END:
-		if _wish == Wish.SHOWN:
-			_wish = Wish.AUTO
 		_after_drag.call_deferred()
 
 
@@ -1252,13 +1270,21 @@ func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM, focus: Battle
 
 ## A window over the fight (deck, elements) keeps Space and Enter.
 func _popup_open() -> bool:
-	return get_children().any(func(c: Node) -> bool: return c is DeckPicker or c is ElementsHelp)
+	return CardZoom.is_open() or get_children().any(func(c: Node) -> bool:
+		return c is DeckPicker or c is ElementsHelp or c is MergePopup or c is SkillPicker or c is SpellMergePicker \
+			or c is LevelUpPicker)
 
 
+## In the preparation Space and Enter press the main button. In the fight
 ## 1-9 play the hand left to right, Q and W the player skills, S folds the sort panel, Space and
 ## Enter end the turn.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
+	if preparing() and key.pressed and not key.echo and key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if not _popup_open() and _info == null and not (_team.equipping() and _team.hero_panel.visible):
+			press_main()
+			get_viewport().set_input_as_handled()
+		return
 	if phase != Phase.FIGHT or _brewing or not key.pressed or key.echo:
 		return
 	if key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
@@ -1281,6 +1307,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## The orange button of the preparation step on screen.
+func press_main() -> void:
+	if phase == Phase.EQUIP:
+		_team.equip_screen.main_button().pressed.emit()
+	elif phase == Phase.PLACE:
+		_start_fight()
 
 
 func _update_hint() -> void:
@@ -1311,7 +1345,7 @@ func _update_hint() -> void:
 	elif _carried().has("card") and _places_full(_carried()["card"]) and not RunState.board.has(_board.landing):
 		_hint.text = _places_hint()
 	elif _team.held == null:
-		_hint.text = ""
+		_hint.text = "Drag a hero card onto the field." if phase == Phase.PLACE and _has_placeable() else ""
 	elif _team.held.data.is_gear():
 		_hint.text = "Click a hero, You or a skill to fuse."
 	elif _hero_cost(_team.held) > energy:
@@ -1349,8 +1383,6 @@ func _flash_relic(event: Dictionary) -> void:
 
 func _on_held_changed(piece: CardInstance) -> void:
 	_you_bar.set_highlight(piece != null and piece.data.is_gear())
-	if piece == null and _wish == Wish.SHOWN:
-		_wish = Wish.AUTO
 	_update_spots(_carried(), get_global_mouse_position())
 	_update_hint()
 	_sync_prep_ui()
@@ -1361,7 +1393,7 @@ func _on_held_changed(piece: CardInstance) -> void:
 func _update_spots(carried: Dictionary, point: Vector2) -> void:
 	var card: CardInstance = carried.get("card")
 	var hero := carried.has("hero_cell") or (card != null and card.data.kind == CardData.Kind.HERO)
-	_board.show_spots = phase == Phase.DEPLOY or hero
+	_board.show_spots = phase == Phase.PLACE or hero
 	_board.show_zones = hero and preparing()
 	_board.highlight_cells(_valid_cells(carried))
 	var landing := _landing_cell(carried, point)
@@ -1428,7 +1460,7 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_info, _boss_rule, _stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
+	var panels: Array[Control] = [_info, _boss_rule, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -1856,9 +1888,8 @@ func _start_fight() -> void:
 	_board.landing = Vector2i(-1, -1)
 	RunState.lock_gear()
 	_team.set_fight_mode()
-	_hand_button.visible = false
-	_merge_button.visible = false
-	_open_button.visible = false
+	for button: Button in [_heroes_button, _hand_button, _merge_button, _equip_button]:
+		button.visible = false
 	for button in _monitor_buttons:
 		button.visible = true
 	_header.size.x = 660 # The speed buttons stand in the bar now.
@@ -1898,7 +1929,8 @@ func _start_fight() -> void:
 		if unit.card != null:
 			token.set_origin(unit.card.origin, false, UnitSprite.merged_look(unit.card)) # The badge only helps with merging.
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
-		token.tooltip_text = unit.display_name
+		token.tooltip_text = _unit_tip(unit.display_name, unit.level,
+			unit.cell if unit.team == BattleSim.Team.PLAYER else Vector2i(-1, -1))
 		token.unit_id = unit.id
 		token.set_animation(unit.data.sprite_frames)
 		_board.add_token(token, unit.cell)
@@ -1906,13 +1938,7 @@ func _start_fight() -> void:
 		token.set_mana(unit.mana, unit.max_mana, unit.casts_curse)
 		if unit.casts_curse:
 			token.mark_curser()
-		if unit.max_mana > 0:
-			token.tooltip_text += "\n" + ("Curses you when its bar is full. Kill it first!" if unit.casts_curse else "\n".join(HeroPanel.hero_lines(unit.card)) if unit.card != null else unit.data.ability_text(unit.level))
-		if unit.team == BattleSim.Team.PLAYER and _board.layout.tiles.has(unit.cell): # Its for the whole fight.
-			token.tooltip_text += "\n" + BoardView.tile_tooltip(_board.layout.tiles[unit.cell])
 		_tokens[unit.id] = token
-		token.set_meta(&"tip", token.tooltip_text)
-		_show_charge_tip(unit)
 		if unit.is_boss:
 			token.set_meta(&"boss", true) # FusionFx: control on a boss ends sooner.
 		if unit.card != null:
@@ -1935,17 +1961,6 @@ func _start_fight() -> void:
 	for card in hand.duplicate():
 		_trigger_if_curse(card)
 	_refresh_hand()
-
-
-## The tooltip of a token ends with when its skill is ready.
-func _show_charge_tip(unit: BattleUnit) -> void:
-	var token: UnitToken = _tokens.get(unit.id) if unit != null else null
-	if token == null or not token.has_meta(&"tip"):
-		return
-	var tip: String = token.get_meta(&"tip")
-	if unit.max_mana > 0:
-		tip += "\n" + FightCards.ready_text(FightCards.turns_left(sim, unit))
-	token.tooltip_text = tip
 
 
 ## Shows a hero with its live stats; refreshed twice per second during the fight.
@@ -2194,7 +2209,6 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				if token != null:
 					var caster := _unit_by_id(event["unit"])
 					token.set_mana(event["mana"], event["max_mana"], caster != null and caster.casts_curse)
-					_show_charge_tip(caster)
 			"skill":
 				_on_skill(event)
 			"ability":

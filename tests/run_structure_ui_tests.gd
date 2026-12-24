@@ -85,6 +85,7 @@ func _test_places(state: Node) -> void:
 	state.board.clear()
 	var screen := await _open("res://scenes/screens/battle.tscn")
 	var energy: int = screen.energy
+	screen.open_place()
 	var bench: Array = state.bench()
 	for i in state.board_limit():
 		screen.auto_place(bench[i])
@@ -92,7 +93,7 @@ func _test_places(state: Node) -> void:
 	t.check(state.board.size() == state.board_limit() and not screen.auto_place(extra), "no hero beyond the limit")
 	t.check(screen.energy == energy, "heroes are free")
 	var title := "Heroes %d/%d" % [state.board_limit(), state.board_limit()]
-	t.check(screen._open_button.text == title, "the places are counted: %s" % screen._open_button.text)
+	t.check(screen._heroes_button.text == title, "the places are counted: %s" % screen._heroes_button.text)
 	var cell: Vector2i = state.board.keys()[0]
 	var other: CardInstance = state.board[cell]
 	if not state.can_merge_heroes(other, extra):
