@@ -2363,7 +2363,7 @@ func _test_mult_damage() -> void:
 	# Davy, 2026-12-24: the first card takes 10 to 20% of an enemy.
 	var first := _sim([], "goblins")
 	var strike: DamageEffect = card("fire_strike").effects[0]
-	var bite := 100.0 * strike.get_amount(0) / first.units[0].max_hp
+	var bite: float = 100.0 * strike.get_amount(0) * (lib.classes[&"warrior"] as PlayerClassData).card_power(1) / first.units[0].max_hp
 	check(bite >= 10.0 and bite <= 20.0, "the first Flame Strike takes %.1f%% of a goblin" % bite)
 
 
@@ -2627,6 +2627,7 @@ func _test_you_fights() -> void:
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
 		u.hp = 100000
+		u.attack = mini(u.attack, 1) # You must live to act; a hit of world 1 kills 60 points at once.
 	sim.start()
 	var seen := {}
 	for i in 600:
@@ -2772,7 +2773,7 @@ func _test_rule_relics() -> void:
 				if with_relic == 1:
 					active.append(relic)
 				var sim := BattleSim.new(lib.rules, 50, 50, team, encounters[setup % encounters.size()], 6, active, 20 + setup, 2, null, {relic.id: 3})
-				sim.power = 3.0 # What a run has there, or nobody dies.
+				sim.power = 6.0 # Twice what a run has there: this team plays no cards, and somebody must die.
 				sim.run_to_end()
 				check(sim.finished, "%s: the fight ends" % relic.id)
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
