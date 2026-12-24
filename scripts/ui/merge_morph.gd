@@ -134,7 +134,7 @@ func _body(card: CardInstance, height: float, facing: String, merged: bool = fal
 	if UnitSprite.has_directions(art):
 		var sprite := UnitSprite.new().setup(art, facing)
 		sprite.factor = 1.0
-		sprite.set_look(card.level, PieceIcon.is_hybrid(card))
+		sprite.set_look(card.level, UnitSprite.merged_look(card))
 		var still := sprite.picture()
 		var used := Rect2(Vector2.ZERO, still.get_size())
 		var image := still.get_image()
@@ -146,7 +146,7 @@ func _body(card: CardInstance, height: float, facing: String, merged: bool = fal
 		holder.add_child(sprite)
 	else:
 		var side := height * (0.8 if hero else 0.7)
-		var picture := PieceIcon.make_picture(data, side, PieceIcon.is_hybrid(card), card.level)
+		var picture := PieceIcon.make_picture(data, side, UnitSprite.merged_look(card), card.level)
 		picture.position = Vector2(-side, -side) / 2.0
 		for label: Label in picture.find_children("*", "Label", true, false):
 			label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))

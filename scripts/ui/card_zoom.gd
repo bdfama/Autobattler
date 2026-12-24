@@ -268,7 +268,7 @@ func _add_picture(card: CardInstance, info: Dictionary) -> void:
 	frame.add_child(area)
 	var size := area.custom_minimum_size
 	area.add_child(TeamScreen.picture(CardFace.back_of(card.data.element), Rect2(Vector2.ZERO, size), true))
-	var portrait := PortraitView.create(info.get("portrait"), size, info["origin"])
+	var portrait := PortraitView.create(info.get("portrait"), size, info["origin"], info.get("merged", ""))
 	var texture: Texture2D = info["picture"]
 	if portrait != null:
 		area.add_child(portrait)

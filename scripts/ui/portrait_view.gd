@@ -17,9 +17,10 @@ const TALL := 0.8
 static var _used: Dictionary = {} ## Texture2D -> its drawn part (Rect2)
 
 
-## Null when the hero has no portrait. `origin` NONE = the type the hero is printed with.
-static func create(unit: UnitData, area: Vector2, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> PortraitView:
-	var portrait := UnitSprite.portrait_of(unit.art, origin == CardInstance.Origin.HYBRID) if unit != null else null
+## Null when the hero has no portrait. `merged` = UnitSprite.merged_look(). `origin` NONE = the type the hero is printed with.
+static func create(unit: UnitData, area: Vector2, origin: CardInstance.Origin = CardInstance.Origin.NONE,
+		merged: String = "") -> PortraitView:
+	var portrait := UnitSprite.portrait_of(unit.art, merged) if unit != null else null
 	if portrait == null:
 		return null
 	return _compose(portrait, back_of(unit, origin, area.x < area.y * TALL), area)

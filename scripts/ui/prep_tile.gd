@@ -17,8 +17,8 @@ func setup_large(p_piece: CardInstance, cost: int = 0, affordable: bool = true) 
 	custom_minimum_size = HERO_SIZE if hero else GEAR_SIZE
 	size = custom_minimum_size
 	var side := 92.0 if hero else 72.0
-	_picture = make_hero_picture(piece.data, side, 80.0, is_hybrid(piece), piece.level) if hero \
-		else make_picture(piece.data, side, false, piece.level)
+	_picture = make_hero_picture(piece.data, side, 80.0, UnitSprite.merged_look(piece), piece.level) if hero \
+		else make_picture(piece.data, side, "", piece.level)
 	_picture.position = Vector2((size.x - _picture.size.x) / 2.0, 2 + (side - _picture.size.y) / 2.0)
 	add_child(_picture)
 	var left := (size.x - side) / 2.0

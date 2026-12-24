@@ -104,7 +104,7 @@ func _face_info() -> Dictionary:
 ## A hero, item or skill: no frame, just its picture, name, level and what it does.
 func _build_piece(s: float) -> void:
 	var side := (64.0 if _is_hero() else 48.0) * s
-	var picture := PieceIcon.make_hero_picture(card_data, 63.0 * s, side, PieceIcon.is_hybrid(instance), level)
+	var picture := PieceIcon.make_hero_picture(card_data, 63.0 * s, side, UnitSprite.merged_look(instance), level)
 	side = picture.size.x
 	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, (33.5 if _is_hero() else 36.0) * s - side / 2.0)
 	add_child(picture)

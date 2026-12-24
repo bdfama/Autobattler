@@ -649,7 +649,7 @@ func _show_prep_board() -> void:
 		var card: CardInstance = RunState.board[cell]
 		var token := UnitToken.new().setup(card.data.unit.display_name, card.data.unit.element, card.data.unit.art,
 			card.level, false, card.items.size())
-		token.set_origin(card.origin)
+		token.set_origin(card.origin, true, UnitSprite.merged_look(card))
 		token.draggable = true
 		token.set_free_slot(phase == Phase.SKILLS and card.items.size() < card.item_slots())
 		token.clicked.connect(_team.select.bind(card))
@@ -1663,7 +1663,7 @@ func _start_fight() -> void:
 		token.setup(unit.display_name, unit.element, unit.data.art, unit.level,
 			unit.team == BattleSim.Team.ENEMY, unit.card.items.size() if unit.card else 0)
 		if unit.card != null:
-			token.set_origin(unit.card.origin, false) # The badge only helps with merging.
+			token.set_origin(unit.card.origin, false, UnitSprite.merged_look(unit.card)) # The badge only helps with merging.
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		token.tooltip_text = unit.display_name
 		token.unit_id = unit.id

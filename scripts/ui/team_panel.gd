@@ -391,7 +391,7 @@ func pick_up(piece: CardInstance) -> void:
 	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ghost.top_level = true
 	_ghost.z_index = 100
-	var picture := PieceIcon.make_picture(piece.data, PieceIcon.PICTURE, PieceIcon.is_hybrid(piece), piece.level)
+	var picture := PieceIcon.make_picture(piece.data, PieceIcon.PICTURE, UnitSprite.merged_look(piece), piece.level)
 	picture.position = -picture.size / 2.0
 	picture.modulate = Color(1, 1, 1, 0.85)
 	_ghost.add_child(picture)
