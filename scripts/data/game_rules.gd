@@ -336,5 +336,23 @@ static func duration_text(seconds: float) -> String:
 	return "%s turn%s" % [str(halves / 2.0).trim_suffix(".0"), "" if halves == 2 else "s"]
 
 
+## Charge points as turns: "half a turn", "0.3 turns", "1 turn".
+static func charge_text(points: int) -> String:
+	var turns := snappedf(points / float(CHARGE_PER_TURN), 0.1)
+	if is_equal_approx(turns, 0.5):
+		return "half a turn"
+	return "%s turn%s" % [String.num(turns, 1).trim_suffix(".0"), "" if is_equal_approx(turns, 1.0) else "s"]
+
+
+## "After 2 turns"
+static func after_text(turns: int) -> String:
+	return "After %d turn%s" % [turns, "" if turns == 1 else "s"]
+
+
+## "Ready every 2 turns": how often a skill comes back.
+static func ready_every_text(turns: int) -> String:
+	return "Ready every turn" if turns == 1 else "Ready every %d turns" % turns
+
+
 func companions_in(act: int) -> int:
 	return mini(companion_slots + maxi(act - 1, 0), companion_slots_max)

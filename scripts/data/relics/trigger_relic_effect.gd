@@ -80,7 +80,7 @@ func describe() -> String:
 			text += " (+%d per world)" % growth
 		parts.append(text)
 	if mana > 0:
-		parts.append("Everyone gains %d%% charge" % GameRules.charge_share(mana))
+		parts.append("Everyone is %s closer to their next skill" % GameRules.charge_text(GameRules.charge_share(mana)))
 	return "%s: %s" % [_when(), ", ".join(parts)]
 
 

@@ -194,7 +194,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 	if skill.has("heal"):
 		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
 	if skill.has("mana"):
-		parts.append("+%d%% charge for the others" % GameRules.charge_share(skill["mana"]))
+		parts.append("The others are %s closer to their next skill" % GameRules.charge_text(GameRules.charge_share(skill["mana"])))
 	if skill.has("buff"):
 		var buff: Buff = unit.skill_buffs[index]
 		parts.append("%s +%d%% %s for %s" % ["Gain" if skill["buff"] == "self" else "They get",

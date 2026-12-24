@@ -40,7 +40,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 			HeroSkill.SHAPE_TEXT[HeroSkill.shape_of(unit, index)], unit.element))
 	if skill.has("status") and status != HeroSkill.NO_STATUS:
 		parts.append(_status(status, str(HeroSkill.dot_stacks(power * skill["dot"] * share * share)) if HeroSkill.is_dot(status)
-			else "%ds" % HeroSkill.control_seconds(skill["status"], share)))
+			else GameRules.duration_text(HeroSkill.control_seconds(skill["status"], share))))
 	if skill.has("sap"):
 		parts.append(_part("sword", "-%d%%" % skill["sap"], RulesText.VALUE))
 	if skill.get("amplify", false) or skill.get("trigger", false):
@@ -50,7 +50,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 	if skill.has("heal"):
 		parts.append(_part("heal", str(HeroSkill.amount(power, skill["heal"], hero_class.support_share)), RulesText.HEAL, support))
 	if skill.has("mana"):
-		parts.append(_part("mana", "+%d%%" % GameRules.charge_share(skill["mana"]), RulesText.MANA))
+		parts.append(_part("mana", GameRules.charge_text(GameRules.charge_share(skill["mana"])) + " sooner", RulesText.MANA))
 	if skill.has("buff"):
 		var buff: HeroSkill.Buff = unit.skill_buffs[index] as HeroSkill.Buff
 		parts.append(_part(BUFF_ICONS[buff], "+%d%%" % HeroSkill.buff_amount(buff, level), RulesText.VALUE,

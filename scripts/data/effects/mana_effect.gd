@@ -28,8 +28,10 @@ func describe(level: int) -> String:
 
 
 func describe_in(level: int, circle: bool) -> String:
+	var who := sentence(noun(circle)) + (" are " if is_plural() else " is ")
+	var next := " %s next skill" % ("their" if is_plural() else "its")
 	if empty:
-		return "Empty the charge of " + noun(circle)
+		return who + "back at the start for" + next
 	if get_amount(level) < 0:
-		return "Drain %d%% charge from %s" % [-GameRules.charge_share(get_amount(level)), noun(circle)]
-	return "Give %d%% charge to %s" % [GameRules.charge_share(get_amount(level)), noun(circle)]
+		return who + GameRules.charge_text(-GameRules.charge_share(get_amount(level))) + " further from" + next
+	return who + GameRules.charge_text(GameRules.charge_share(get_amount(level))) + " closer to" + next

@@ -55,7 +55,7 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 		var combo := result.fused_combo()
 		if combo != null:
 			var old_turns: int = casts.map(func(c: CardData) -> int: return SkillInfo.card_turns(c)).min()
-			rows.append(_change("mana", "Turns for You to charge it (heroes use their own bar)", old_turns, 1, "", true))
+			rows.append(_change("mana", "Turns until it is ready for You (heroes use their own bar)", old_turns, 1, "", true))
 		return rows.filter(func(r: Dictionary) -> bool: return r["id"] != "mana" or r["better"] != 0)
 	var units := _units(p_keep, p_other, result)
 	var before: BattleUnit = units[0]
