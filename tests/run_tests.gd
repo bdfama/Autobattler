@@ -5892,6 +5892,29 @@ func _test_boss_arenas() -> void:
 		check(load("res://scripts/ui/board_view.gd").point_to_cell(life.hand_at(i)) != Vector2i(-1, -1), "ghost hand %d comes out of the floor" % i)
 
 
+## Every fight is on the battlefield of its element, under a sky that fits, in every world.
+func _test_element_battlefields() -> void:
+	var islands := {CardData.Element.EARTH: ["verdant"], CardData.Element.FIRE: ["ember"], CardData.Element.DARK: ["spire"],
+		CardData.Element.LIGHTNING: ["storm"], CardData.Element.LIGHT: ["light"], CardData.Element.WATER: ["water", "frost"]}
+	var backdrop: GDScript = load("res://scripts/ui/battle_backdrop.gd")
+	for e: EncounterData in lib.encounters.values():
+		var element := e.main_element()
+		check(islands.has(element), "%s has an element with a battlefield" % e.id)
+		if e.final_boss or not islands.has(element):
+			continue
+		for act in [1, 2, 3, 4, 6]:
+			for floor_number in range(1, 5):
+				var layout := BoardLayout.for_fight(act, floor_number, element, e.arena())
+				var family := String(layout.island).get_slice("_", 0)
+				check(islands[element].has(family), "%s is on %s in world %d" % [e.id, layout.id, act])
+				check(layout.spots.size() == (act - 1) % 3, "%s: number of debuff spots in world %d" % [layout.id, act])
+				if family != "frost":
+					check(backdrop.sky_name(layout.island, act) == family, "%s: sky of its island" % layout.id)
+	var graveyard: EncounterData = lib.encounters[&"graveyard"]
+	check(BoardLayout.for_fight(1, 4, graveyard.main_element()).id == &"spire_cross_1", "the Graveyard is on the Dark battlefield in world 1")
+	check(backdrop.sky_name(&"frost", 3) == "spire", "the ice island has the sky of the world")
+
+
 func _test_board_layouts() -> void:
 	for names: Array in BoardLayout.WORLDS:
 		for layout_id: StringName in names:
@@ -5902,7 +5925,7 @@ func _test_board_layouts() -> void:
 		and BoardLayout.for_fight(5, 1, lightning).id == &"storm_2", "Lightning fights are on the storm island in every world")
 	check(BoardLayout.for_fight(2, 1, CardData.Element.LIGHT).id == &"light_2" and BoardLayout.for_fight(1, 1, CardData.Element.WATER).id == &"water",
 		"Light and Water fights have their own island")
-	check(BoardLayout.for_fight(1, 1, CardData.Element.FIRE).id == &"verdant", "other elements follow the world")
+	_test_element_battlefields()
 	_test_boss_arenas()
 	# Loaded here: these scripts need the autoloads, which don't exist yet when this file compiles.
 	var board_view: GDScript = load("res://scripts/ui/board_view.gd")
@@ -5914,7 +5937,7 @@ func _test_board_layouts() -> void:
 	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		var layout := BoardLayout.of(layout_id)
-		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2, "storm": 0, "light": 0, "water": 0}.get(String(layout.island).get_slice("_", 0), 0) + {&"storm_2": 1, &"storm_3": 2, &"light_2": 1, &"light_3": 2, &"water_2": 1, &"water_3": 2}.get(layout_id, 0),
+		check(layout.spots.size() <= 2,
 			"%s: number of debuff spots" % layout_id)
 		for cell: Vector2i in layout.spots:
 			check(cell.y < BattleSim.PLAYER_FIRST_ROW, "%s: only debuffs, on the enemy half" % layout_id)
