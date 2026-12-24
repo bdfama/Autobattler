@@ -150,6 +150,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
+	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
@@ -171,6 +173,7 @@ func _initialize() -> void:
 	if _mine(): await _test_charm_ui()
 	if _mine(): await preload("res://tests/charm_ui_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/map_choice_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
@@ -3730,6 +3733,7 @@ func _test_tile_choice() -> void:
 		if run.map[id].floor_index == 1:
 			run.current_node = id
 			break
+	run.map[run.current_node].type = MapNode.Type.BOSS
 	run.pending_relic_choice = true
 	run.tile_offer.assign([lib.buff_tiles[&"altar_of_the_martyr"], lib.buff_tiles[&"super_toxin"], lib.buff_tiles[&"death_ray"]])
 	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
@@ -3741,7 +3745,7 @@ func _test_tile_choice() -> void:
 	await process_frame
 	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "Take gives the tile")
 	check(screen.find_children("BuffTile_*", "Control", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
-		func(l: Label) -> bool: return l.text == "Choose a relic"), "the relic step follows")
+		func(l: Label) -> bool: return l.text == "Boss reward: choose a relic"), "the relic step follows")
 	screen.free()
 
 
@@ -4607,6 +4611,8 @@ func _test_place_screens() -> void:
 	await process_frame
 	var offers: Dictionary = shop.get("_offers")
 	for key: String in offers:
+		if key == "fallen" and offers[key].is_empty():
+			continue # Only shown once a hero has died.
 		var section := shop.find_child("Section_" + key, true, false)
 		check(section != null and offers[key].size() > 0 and range(offers[key].size()).all(
 				func(i: int) -> bool: return _offer_tile(shop, "Offer_%s_%d" % [key, i]) != null),

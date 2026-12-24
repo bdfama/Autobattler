@@ -52,7 +52,7 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	details.name = "Details"
 	details.custom_minimum_size.y = 28
 	details.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	if hero.bond > 0:
+	if hero.bond > 0 and RunState.rules.hearts_enabled:
 		var side := VBoxContainer.new()
 		side.add_theme_constant_override("separation", 8)
 		side.add_child(details)

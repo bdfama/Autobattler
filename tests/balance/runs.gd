@@ -301,6 +301,7 @@ func shop():
 	var pack: StringName = run.shop_pack() if OS.get_environment("PACK") != "0" else &""
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
 	while true:
+		for h: CardInstance in offers["fallen"]: run.buy_back(h) # First: buy_back refuses what it can't pay.
 		var shown: Array[CardData] = []
 		shown.assign(offers["heroes"] + offers["gear"] + offers["cards"])
 		for c in shown:

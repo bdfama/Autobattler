@@ -261,6 +261,9 @@ const CHARGE_PER_MANA := 2
 @export var rest_extra_options: int = 2
 ## Energy of the card you share with your love (RunState.bond_card).
 @export var bond_card_cost: int = 1
+## Hearts, love and bond skills are off for now (too much work); true brings them back. Saves keep
+## their hearts either way.
+@export var hearts_enabled: bool = false
 @export var remove_price: int = 50
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60
@@ -270,6 +273,8 @@ const CHARGE_PER_MANA := 2
 @export var relic_price: int = 120
 ## Offers per shop section.
 @export var shop_heroes: int = 2
+## A fallen hero costs its card price plus this per level above 1 (RunState.buy_back).
+@export var buy_back_level_price: int = 20
 @export var shop_gear: int = 1
 @export var shop_cards: int = 2
 @export var shop_relics: int = 2

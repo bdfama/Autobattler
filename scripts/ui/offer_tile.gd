@@ -71,22 +71,49 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 	tile.tooltip_text = card.display_name
 	if graded:
 		tile._add_gem(card.rarity)
-	if origin != CardInstance.Origin.NONE:
-		var badge := UiKit.origin_badge(origin)
-		badge.name = "Origin"
-		badge.scale = Vector2(2, 2)
-		badge.position = Vector2(SIDE - 10, SIDE - 10) - badge.size * 2.0
-		tile.add_child(badge)
+	tile._add_origin(origin)
 	if level > 1 and RunState.can_acquire(card):
-		var up := plate(PLATE_FILL, UiKit.BETTER, 5)
-		up.name = "Level"
-		up.add_child(UiKit.heading("Lv %d" % level, 15, UiKit.BETTER))
-		# Only in the tree the theme's font gives the real size.
-		up.ready.connect(func() -> void:
-			up.size = up.get_combined_minimum_size()
-			up.position = Vector2(SIDE - up.size.x - 4, 4))
-		tile.add_child(up)
+		tile._add_level(level)
 	return tile
+
+
+## A dead hero as it was: its portrait (merged ones too), level and origin, tagged "Fallen".
+static func for_fallen(hero: CardInstance) -> OfferTile:
+	var portrait := PortraitView.create(hero.data.unit, Vector2.ONE * WINDOW, hero.origin)
+	var tile := OfferTile.new().setup(null, false)
+	tile.stand_in(portrait if portrait != null \
+			else PieceIcon.make_picture(hero.data, 92, PieceIcon.is_hybrid(hero), hero.level))
+	tile.tooltip_text = "%s fell in battle" % hero.get_display_name()
+	tile._add_origin(hero.origin)
+	if hero.level > 1:
+		tile._add_level(hero.level)
+	var tag := plate(PLATE_FILL, UiKit.WORSE, 5)
+	tag.name = "Fallen"
+	tag.add_child(UiKit.heading("Fallen", 15, UiKit.WORSE))
+	tag.position = Vector2(4, 4)
+	tile.add_child(tag)
+	return tile
+
+
+func _add_origin(origin: CardInstance.Origin) -> void:
+	if origin == CardInstance.Origin.NONE:
+		return
+	var badge := UiKit.origin_badge(origin)
+	badge.name = "Origin"
+	badge.scale = Vector2(2, 2)
+	badge.position = Vector2(SIDE - 10, SIDE - 10) - badge.size * 2.0
+	add_child(badge)
+
+
+func _add_level(level: int) -> void:
+	var up := plate(PLATE_FILL, UiKit.BETTER, 5)
+	up.name = "Level"
+	up.add_child(UiKit.heading("Lv %d" % level, 15, UiKit.BETTER))
+	# Only in the tree the theme's font gives the real size.
+	up.ready.connect(func() -> void:
+		up.size = up.get_combined_minimum_size()
+		up.position = Vector2(SIDE - up.size.x - 4, 4))
+	add_child(up)
 
 
 static func for_relic(relic: RelicData) -> OfferTile:

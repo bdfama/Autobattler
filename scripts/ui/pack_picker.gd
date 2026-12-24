@@ -61,7 +61,7 @@ func _card_slot(index: int) -> Control:
 	var tile := OfferTile.for_card(card, level, origin)
 	tile.pressed.connect(func() -> void:
 		OfferPopup.open_reward(self, OfferPopup.card_info(card, level, origin), _take.bind(index)))
-	return OfferTile.slot(tile, "PackCard_%d" % index, card.display_name)
+	return OfferTile.slot(tile, "PackCard_%d" % index, card.display_name, OfferPopup.kind_word(card))
 
 
 ## The card appears with a small bounce. Only looks: it can be clicked right away.
