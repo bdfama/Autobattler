@@ -1569,7 +1569,8 @@ func _start_fight() -> void:
 		heroes.append({"card": RunState.board[cell], "cell": cell})
 	sim = BattleSim.new(RunState.rules, PlayerHp.to_points(RunState.hp), PlayerHp.to_points(RunState.max_hp), heroes, RunState.current_encounter(),
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout,
-		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0)
+		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
+		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
 	sim.power = RunState.power
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
@@ -2535,7 +2536,8 @@ func _show_waiting_enemy(token: UnitToken) -> void:
 		return
 	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
 		RunState.act, null, {}, _board.layout,
-		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0)
+		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
+		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
 	for unit in look.units:
 		if unit.team == BattleSim.Team.ENEMY and unit.cell == token.cell:
 			_team.select(null)

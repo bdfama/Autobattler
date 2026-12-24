@@ -113,6 +113,12 @@
   basic strikes 35 -> 110 (+60 per level), Commander's Strike 140 -> 230, a third goblin and slime, `solo_damage_factor` 1.1 -> 1.8 against a
   Mage that got too strong. With flat attacks per turn, 48 runs per class (seeds from 950000): clear warrior 60%, mage 52%. The first four
   fights take the bot 1-2 turns, world 1 bosses 5. `SET=early=0.3/0.25/...` tries other shares.
+- 2026-12-24, fight length in turns for Davy (normal 3-5, elite 5-7, boss 7-10, no HP jump into world 2): `mult_hp_per_act` 2.2 / 5 / 8.5 -> 2.2 / 2.1 / 3.7,
+  higher `early_hp`, new `enemy_attack_per_act` and `enemy_attack_per_floor`, HP and attack per class, former bosses 30-55% less HP, Bog Witch poison 3 -> 1.
+  96 runs per class (seeds from 970000 and 1010000): clear warrior 54%, mage 47%. Median turns normal / elite / boss, world 1: warrior 3 / 5 / 6,
+  mage 3 / 4 / 5; world 2: 4 / 6 / 8 and 4 / 5 / 7; world 3: 5 / 6 / 8 and 5 / 5 / 7. World 1 bosses are short on purpose (Davy found his too long).
+  The first fight stays 1-2 turns: the first card must take 10-20% of an enemy. `SET=attack=1.7/0.4/1` and `SET=class_attack=0.9/1.3/1.3` try other attacks;
+  attack in world 3 is the knob for the win rate (0.1 is about 10 points). `RUNLOG=1` also gives the wounds, the levels of the heroes lost and the best level.
 
 # Spreadsheet for other AI models
 Davy lets several AI models test the balance. They get one spreadsheet and `docs/ai_balance_prompt.md`, and each writes a report with a csv of changes.

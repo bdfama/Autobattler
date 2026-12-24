@@ -182,19 +182,22 @@ var _reaction_damage: float = 0.0
 ## Kind of the encounter being fought; picks the enemy HP factor.
 var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 var _class_hp: float = 1.0
+var _class_attack: float = 1.0
 ## Floors of this world before this fight.
 var _floors_done: int = 0
 
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
 ## relic_stacks: relic id -> stacks of relics that grow during the run.
-## p_class_hp: extra enemy HP factor of the chosen Player (PlayerClassData.enemy_hp_factor()).
+## p_class_hp: extra enemy HP factor of the chosen Player (PlayerClassData.enemy_hp_factor()); p_class_attack: the same for attack.
 ## Heroes and enemies placed on a missing cell of `p_layout` move to the nearest free one.
 func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array, encounter: EncounterData,
 		floor_number: int, p_relics: Array[RelicData], seed_value: int, act: int = 1,
-		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null, p_class_hp: float = 1.0) -> void:
+		you: CardInstance = null, relic_stacks: Dictionary = {}, p_layout: BoardLayout = null, p_class_hp: float = 1.0,
+		p_class_attack: float = 1.0) -> void:
 	rules = p_rules
 	_class_hp = p_class_hp
+	_class_attack = p_class_attack
 	mult = TeamMult.new(rules, _emit)
 	mult.scale_gains(rules.mult_gain_factor(act))
 	recipes = RecipeRules.new(self)
@@ -563,6 +566,11 @@ static func early_hp_factor(p_rules: GameRules, act: int, floors_done: int) -> f
 	return p_rules.early_hp[floors_done] if act == 1 and floors_done < p_rules.early_hp.size() else 1.0
 
 
+## Enemy attack per world and floor (GameRules.enemy_attack_per_act and enemy_attack_per_floor).
+static func attack_growth(p_rules: GameRules, act: int, floors_done: int) -> float:
+	return GameRules.per_act(p_rules.enemy_attack_per_act, act) * pow(1.0 + p_rules.enemy_attack_per_floor, floors_done)
+
+
 ## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)
 ## every act multiplies it again, so the endless mode keeps getting harder.
 static func enemy_scaling(p_rules: GameRules, floor_number: int, act: int) -> float:
@@ -640,10 +648,8 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	var attack_mult := stat_mult
 	if team == Team.ENEMY:
 		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number) * pow(1.0 + rules.enemy_hp_per_floor, _floors_done)
-		# The extra HP of a Player class comes in together with the full HP.
-		var early := early_hp_factor(rules, _act_number, _floors_done)
-		hp_mult *= early * lerpf(1.0, _class_hp, early)
-		attack_mult *= _enemy_attack_factor()
+		hp_mult *= early_hp_factor(rules, _act_number, _floors_done) * _class_hp
+		attack_mult *= _enemy_attack_factor() * attack_growth(rules, _act_number, _floors_done) * _class_attack
 	if data.hero_class != null and team == Team.PLAYER:
 		hp_mult = data.hp_at(level, 1.0) / data.max_hp
 		attack_mult = data.attack_at(level, 1.0) / data.attack

@@ -269,6 +269,9 @@ func _test_classes() -> void:
 	check(warrior.enemy_hp_factor(1) == 1.0 and mage.enemy_hp_factor(9) == mage.enemy_hp_per_act[-1], "enemy HP per class, the last world holds")
 	var mage_sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 10, [], 1, 1, null, {}, null, 2.0)
 	check(absi(mage_sim.units[0].max_hp - 2 * _sim([], "slimes", 1, [], 10).units[0].max_hp) <= 1, "the class factor raises enemy HP")
+	var fierce := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 10, [], 1, 1, null, {}, null, 1.0, 2.0)
+	check(absi(fierce.units[0].attack - 2 * _sim([], "slimes", 1, [], 10).units[0].attack) <= 1, "the class factor raises enemy attack")
+	check(warrior.enemy_attack_factor(1) == 1.0 and mage.enemy_attack_factor(9) == mage.enemy_attack_per_act[-1], "enemy attack per class")
 
 
 func _test_perks() -> void:
@@ -2311,11 +2314,32 @@ func _test_mult_damage() -> void:
 	check(BattleSim.early_hp_factor(rules, 1, 0) == 0.2 and BattleSim.early_hp_factor(rules, 1, 1) == 0.5
 			and BattleSim.early_hp_factor(rules, 1, 2) == 1.0 and BattleSim.early_hp_factor(rules, 2, 0) == 1.0,
 			"enemies have less HP only on the first floors of world 1")
+	rules.enemy_attack_per_act = [2.0, 1.0] as Array[float]
+	rules.enemy_attack_per_floor = 0.5
+	check(BattleSim.attack_growth(rules, 1, 0) == 2.0 and BattleSim.attack_growth(rules, 1, 2) == 4.5
+			and BattleSim.attack_growth(rules, 7, 0) == 1.0, "enemy attack grows per floor and starts again in a world")
+	# Davy, 2026-12-24: no wall at the start of world 2.
+	var last := _sim([], "slimes", 1, [], 9).units[0].max_hp
+	var next_world := _sim([], "slimes", 2, [], 1).units[0].max_hp
+	check(next_world > last and next_world < last * 2, "enemy HP grows gently into world 2: %d -> %d" % [last, next_world])
+	# Davy, 2026-12-24: a level 4 hero does not die at the start of world 2, even when no card is played.
+	for id: String in ["swamp", "goblins", "graveyard"]:
+		var fight := _sim([_level_four(&"bloom_engine", Vector2i(3, 5))], id, 2, [], 1)
+		fight.start()
+		while not fight.finished and fight.turn <= 3:
+			if fight.planning:
+				fight.end_turn()
+			fight.step()
+		check(fight.units[0].is_alive(), "a level 4 hero stands after 3 turns of %s in world 2" % id)
 	# Davy, 2026-12-24: the first card takes 10 to 20% of an enemy.
 	var first := _sim([], "goblins")
 	var strike: DamageEffect = card("fire_strike").effects[0]
 	var bite := 100.0 * strike.get_amount(0) / first.units[0].max_hp
 	check(bite >= 10.0 and bite <= 20.0, "the first Flame Strike takes %.1f%% of a goblin" % bite)
+
+
+func _level_four(id: StringName, cell: Vector2i) -> Dictionary:
+	return {"card": CardInstance.new(lib.cards[id], 4), "cell": cell}
 
 
 func _test_mult_gain() -> void:
