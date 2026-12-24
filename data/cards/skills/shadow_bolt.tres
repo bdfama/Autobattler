@@ -27,6 +27,5 @@ kind = 5
 element = 4
 rarity = 1
 effects = Array[ExtResource("1_gxi8b")]([SubResource("Resource_w75ug"), SubResource("Terms_1")])
-max_uses = 0
 skill_mana = 50
 art = ExtResource("art")

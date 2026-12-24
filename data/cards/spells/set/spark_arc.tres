@@ -23,5 +23,4 @@ art = ExtResource("a")
 flavor_text = "Zaps two nearby foes with electrical discharge."
 spell_group = 1
 effects = Array[ExtResource("e")]([SubResource("E0")])
-max_uses = 3
 aim_radius = 1.2

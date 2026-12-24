@@ -920,7 +920,7 @@ func _show_cards() -> void:
 		var data := card.data
 		var item := {"key": "c:%s:%d" % [data.id, card.level], "card": card, "element": int(data.element),
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
-			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left),
+			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)),
 			"short": _energy_short(card)}
 		if fighting and _burnable(card):
 			item["dimmed"] = false
@@ -1359,9 +1359,7 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	Sfx.play("card")
 	_apply_events(sim.take_events())
 	if BondFight.is_bond(card):
-		pass # Gone for this fight: never used up or discarded.
-	elif RunState.use_spell(card):
-		_write("[color=#aab6d6]%s was used for the last time and left your deck.[/color]" % card.data.display_name)
+		pass # Gone for this fight: never discarded.
 	else:
 		deck.put_away(card)
 	_refresh_hand()
@@ -2105,7 +2103,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"draw_request":
 				var drawn := deck.draw(event["count"])
 				if deck.reshuffled:
-					_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
+					_write("[color=#aab6d6]Your played cards are shuffled back into your deck.[/color]")
 				for drawn_card in drawn:
 					_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()

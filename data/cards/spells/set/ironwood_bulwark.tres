@@ -32,5 +32,4 @@ art = ExtResource("a")
 flavor_text = "Grants Block and immunity to Stun."
 spell_group = 3
 effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
-max_uses = 2
 aim_radius = 3.7

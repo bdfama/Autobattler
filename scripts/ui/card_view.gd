@@ -23,7 +23,6 @@ static var _textures: Dictionary = {}
 var card_data: CardData
 var instance: CardInstance
 var level: int = 1
-var uses_left: int = -1
 var interactive: bool = true
 var compact: bool = false
 ## No rules text, so the picture gets the room. Set before setup.
@@ -46,7 +45,6 @@ func setup(p_card: CardData, p_level: int = 1, p_interactive: bool = true, p_com
 	level = p_level
 	interactive = p_interactive
 	compact = p_compact
-	uses_left = p_card.max_uses if p_card.is_castable() and p_card.max_uses > 0 else -1
 	_build()
 	return self
 
@@ -54,7 +52,6 @@ func setup(p_card: CardData, p_level: int = 1, p_interactive: bool = true, p_com
 func setup_instance(p_instance: CardInstance, p_interactive: bool = true, p_compact: bool = false) -> CardView:
 	instance = p_instance
 	setup(p_instance.data, p_instance.level, p_interactive, p_compact)
-	uses_left = p_instance.uses_left
 	_build()
 	return self
 
@@ -263,12 +260,10 @@ func _art_texture() -> Texture2D:
 	return null
 
 
-## Tier box: level for heroes and items, uses left for spells, "!" for curses.
+## Tier box: level for heroes, items and spells, "!" for curses.
 func _tier_text() -> String:
 	if card_data.kind == CardData.Kind.CURSE:
 		return "!"
-	if card_data.is_castable():
-		return "%dx" % uses_left if uses_left >= 0 else "∞"
 	return ROMAN[clampi(level - 1, 0, ROMAN.size() - 1)]
 
 
@@ -338,7 +333,7 @@ func _kind_line() -> String:
 		CardData.Kind.CURSE:
 			return "Curse · remove at shop, rest or burn"
 		_:
-			return "%s · %s · %s" % [CardData.kind_name(card_data.kind), CardData.combo_type_name(card_data.combo_type), ("%d uses left" % uses_left) if uses_left >= 0 else "unlimited"]
+			return "%s · %s" % [CardData.kind_name(card_data.kind), CardData.combo_type_name(card_data.combo_type)]
 
 
 func _body_text() -> String:

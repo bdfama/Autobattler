@@ -29,5 +29,4 @@ art = ExtResource("a")
 flavor_text = "Burns away Poison/Bleed and restores HP."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
-max_uses = 2
 aim_radius = 0.8

@@ -32,7 +32,6 @@ rarity = 2
 cost = 2
 aim_radius = 2.2
 effects = Array[ExtResource("1_wyews")]([SubResource("Resource_ufugh"), SubResource("Terms_1")])
-max_uses = 2
 unlocked_by_default = false
 unlock_cost_gems = 40
 art = ExtResource("art")

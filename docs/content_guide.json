@@ -34,7 +34,6 @@
       "Rest": "Heals You {rest_heal_percent}% and every hero fully.",
       "Remove": "Take a card out of the deck.",
       "Study": "Upgrade a spell.",
-      "Meditate": "Refill the uses of all spells.",
       "Purify": "Remove curses.",
       "Free gems": "Unlock the skills that are stuck in their slots."
     },
@@ -43,7 +42,7 @@
   "a_fight": {
     "board": "7 columns wide and 10 rows deep: 5 rows for the enemies, 5 for you (2 front, 1 middle, 2 back). A hero in the zone of its class deals {zone_bonus} more damage (0.2 = +20%). Some battlefields miss cells, and worlds 2 and 3 have bad spots on the enemy half.",
     "energy_and_hand": "You start with {energy_per_round} energy (Mage +1) and get 1 every {energy_regen_seconds} seconds, up to {max_energy}. Placing a hero costs energy too. You draw {base_hand_size} cards, 1 more every {floors_per_extra_card} floors, and never hold more than {max_hand_size}.",
-    "uses": "Spells and player cards have a number of uses for the run (max_uses), then they leave the deck. Every new world, and Meditate at a campfire, refills them.",
+    "deck": "Cards never run out. A played card goes to the discard pile; when the draw pile is empty the discard is shuffled and dealt again.",
     "mana": "A unit gains {mana_per_attack} mana per attack and {mana_per_hit} when it is hit; heroes also gain some each second. A full bar gives you the hero's next skill as a card that costs no energy. Play it within {skill_card_seconds} seconds, or the hero casts it alone, without Mult for that card.",
     "damage": "Every point of Strength adds 1% to every hit (attacks, skills and spells). Block absorbs damage first; heroes and enemies start a fight with block_percent of their max HP as Block. A Crit does {crit_multiplier} times the damage.",
     "no_heroes": "With no heroes left the enemies walk to You and hit You. You can win without heroes: every hero fewer than {lone_wolf_spots} makes You stronger (Lone Wolf), and You attack when You hold at least one skill.",
@@ -111,7 +110,7 @@
       "Debuff": "Level 3: -20% healing. Level 4: jumps once when the target dies."
     },
     "aim": "aim_radius 0 = not aimed. Otherwise the size in cells: 0.8 = one unit, 1.6 = 3x3, 3.7 = a whole side. With aim_shape Row or Column it is half the thickness of the line (0.9 = two lines).",
-    "guideline": "Common and Rare cost 1 energy (3 and 2 uses), Epic 2 (2 uses), Legendary 3 (2 uses)."
+    "guideline": "Common and Rare cost 1 energy, Epic 2, Legendary 3."
   },
   "statuses": {
     "Burn": "Loses 5 HP per stack every second, then 1 stack less.",

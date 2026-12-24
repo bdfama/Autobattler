@@ -46,7 +46,7 @@ extends Resource
 @export var deck_cards: int = 20
 @export var deck_skills: int = 3
 @export var deck_heroes: int = 5
-## Fixed copies every deck of this class contains; they have unlimited uses.
+## Fixed copies every deck of this class contains.
 @export var own_cards: Array[CardData] = []
 ## Cards every run starts with, on top of the deck.
 @export var starting_extras: Array[CardData] = []

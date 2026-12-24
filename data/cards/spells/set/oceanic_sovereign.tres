@@ -33,5 +33,4 @@ art = ExtResource("a")
 flavor_text = "Grants massive Block and Thorns."
 spell_group = 3
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-max_uses = 2
 aim_radius = 3.7

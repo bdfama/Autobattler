@@ -54,7 +54,7 @@ const ALWAYS := {
 }
 ## Not shown while they have the default value, although that value does something.
 const QUIET: Array[String] = ["target_count", "hits", "aim_shape", "spell_group", "start_status", "in_reward_pool", "unlocked_by_default",
-	"stackable", "board_scale", "on_dice", "when", "skill_mana", "max_uses", "romance", "unit_class"]
+	"stackable", "board_scale", "on_dice", "when", "skill_mana", "romance", "unit_class"]
 ## Left out of the tree: set by the section, or lines of dialogue instead of numbers.
 const HIDDEN := {
 	"CardData": ["id", "kind", "unit"],
@@ -118,10 +118,6 @@ func _entry(section: Dictionary, res: Resource) -> Dictionary:
 		entry["shelved"] = res.shelved
 	entry.merge(_texts(res))
 	if res is CardData:
-		if res.is_castable():
-			entry["max_uses"] = res.max_uses
-		else:
-			fields.erase("max_uses")
 		if res.kind == CardData.Kind.SKILL:
 			fields.erase("cost") # Skill cards are put in a slot for free.
 			if not res.is_passive():

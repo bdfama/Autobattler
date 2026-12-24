@@ -307,8 +307,6 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 ## Heroes that give their skill cards per fight in world 1; one more in every later world.
 @export var companion_slots: int = 3
 @export var companion_slots_max: int = 5
-## Uses every spell gets back after a win (classes that merge spells).
-@export var spell_uses_per_win: int = 1
 ## Chance that a hero offer is a totem instead (classes that place no heroes).
 @export var totem_offer_share: float = 0.4
 ## Totem HP and damage grow by this factor per world after the first.

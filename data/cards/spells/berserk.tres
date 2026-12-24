@@ -20,7 +20,6 @@ display_name = "Berserk"
 element = 3
 art = ExtResource("art")
 effects = Array[ExtResource("1_eff")]([SubResource("Terms_1")])
-max_uses = 0
 for_class = &"warrior"
 spell_group = 3
 flavor_text = "No thinking. Only swinging."
