@@ -14,8 +14,13 @@ script = ExtResource("1_j8nq8")
 unit = ExtResource("2_v1xas")
 cell = Vector2i(4, 3)
 
+[sub_resource type="Resource" id="Resource_third"]
+script = ExtResource("1_j8nq8")
+unit = ExtResource("2_v1xas")
+cell = Vector2i(3, 1)
+
 [resource]
 script = ExtResource("3_bvmom")
 id = &"slimes"
 display_name = "Slime Puddle"
-enemies = Array[ExtResource("1_j8nq8")]([SubResource("Resource_e8u33"), SubResource("Resource_sxfas")])
+enemies = Array[ExtResource("1_j8nq8")]([SubResource("Resource_e8u33"), SubResource("Resource_sxfas"), SubResource("Resource_third")])

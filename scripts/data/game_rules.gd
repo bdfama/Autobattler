@@ -164,6 +164,9 @@ const CHARGE_PER_MANA := 2
 ## Enemy HP grows by this part per floor of a world on top of enemy_scaling, to answer the Power won
 ## there; the step to the next world is in mult_hp_per_act.
 @export var enemy_hp_per_floor: float = 0.0
+## Share of their HP that enemies have on the first floors of world 1 (floor 1 first), so the first
+## cards take a visible bite and a Detonate kills. Full HP on the floors after the list.
+@export var early_hp: Array[float] = []
 ## The Mult that cards add, per world: 1.5 = half more.
 @export var mult_gain_per_act: Array[float] = [1.0]
 

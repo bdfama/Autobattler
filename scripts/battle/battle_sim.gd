@@ -555,6 +555,11 @@ static func mult_hp_factor(p_rules: GameRules, act: int) -> float:
 	return steps[clampi(act - 1, 0, steps.size() - 1)] * pow(p_rules.mult_hp_eternal, maxi(act - steps.size(), 0))
 
 
+## Share of enemy HP on a floor of world 1 (GameRules.early_hp).
+static func early_hp_factor(p_rules: GameRules, act: int, floors_done: int) -> float:
+	return p_rules.early_hp[floors_done] if act == 1 and floors_done < p_rules.early_hp.size() else 1.0
+
+
 ## Enemy stat multiplier: grows per floor and per act; in the Eternal (after the last act)
 ## every act multiplies it again, so the endless mode keeps getting harder.
 static func enemy_scaling(p_rules: GameRules, floor_number: int, act: int) -> float:
@@ -631,7 +636,10 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	var hp_mult := stat_mult
 	var attack_mult := stat_mult
 	if team == Team.ENEMY:
-		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number) * _class_hp * pow(1.0 + rules.enemy_hp_per_floor, _floors_done)
+		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number) * pow(1.0 + rules.enemy_hp_per_floor, _floors_done)
+		# The extra HP of a Player class comes in together with the full HP.
+		var early := early_hp_factor(rules, _act_number, _floors_done)
+		hp_mult *= early * lerpf(1.0, _class_hp, early)
 		attack_mult *= _enemy_attack_factor()
 	if data.hero_class != null and team == Team.PLAYER:
 		hp_mult = data.hp_at(level, 1.0) / data.max_hp

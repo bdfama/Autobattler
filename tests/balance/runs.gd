@@ -334,6 +334,9 @@ func go():
 		if kv.begins_with("class="): # class=4/3/2.3 -> enemy_hp_per_act of the class played
 			db.get_class_data(StringName(OS.get_environment("CLS"))).enemy_hp_per_act.assign(Array(kv.trim_prefix("class=").split("/")).map(func(v): return float(v)))
 			continue
+		if kv.begins_with("early="): # early=0.3/0.3/0.4 -> early_hp
+			db.rules.early_hp.assign(Array(kv.trim_prefix("early=").split("/")).map(func(v): return float(v)))
+			continue
 		if kv.begins_with("gain="): # gain=1/1.5/2 -> mult_gain_per_act
 			db.rules.mult_gain_per_act.assign(Array(kv.trim_prefix("gain=").split("/")).map(func(v): return float(v)))
 			continue

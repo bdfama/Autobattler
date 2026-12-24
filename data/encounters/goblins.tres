@@ -14,8 +14,13 @@ script = ExtResource("1_y4hft")
 unit = ExtResource("2_y4toi")
 cell = Vector2i(1, 3)
 
+[sub_resource type="Resource" id="Resource_third"]
+script = ExtResource("1_y4hft")
+unit = ExtResource("2_y4toi")
+cell = Vector2i(5, 4)
+
 [resource]
 script = ExtResource("3_hbism")
 id = &"goblins"
 display_name = "Goblin Patrol"
-enemies = Array[ExtResource("1_y4hft")]([SubResource("Resource_1jtck"), SubResource("Resource_qoarr")])
+enemies = Array[ExtResource("1_y4hft")]([SubResource("Resource_1jtck"), SubResource("Resource_qoarr"), SubResource("Resource_third")])

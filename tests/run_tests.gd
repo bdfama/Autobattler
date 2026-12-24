@@ -266,8 +266,8 @@ func _test_classes() -> void:
 		energy += effect.energy_bonus()
 	check(energy == 0, "every class gets the same energy per hand")
 	check(warrior.enemy_hp_factor(1) == 1.0 and mage.enemy_hp_factor(9) == mage.enemy_hp_per_act[-1], "enemy HP per class, the last world holds")
-	var mage_sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 1, [], 1, 1, null, {}, null, 2.0)
-	check(absi(mage_sim.units[0].max_hp - 2 * _sim([], "slimes").units[0].max_hp) <= 1, "the class factor raises enemy HP")
+	var mage_sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 10, [], 1, 1, null, {}, null, 2.0)
+	check(absi(mage_sim.units[0].max_hp - 2 * _sim([], "slimes", 1, [], 10).units[0].max_hp) <= 1, "the class factor raises enemy HP")
 
 
 func _test_perks() -> void:
@@ -652,8 +652,8 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 50 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 100 damage to enemies in the circle.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 130 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 200 damage to enemies in the circle.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "Passive: +8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
 
@@ -1355,7 +1355,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 50, "fireball hits a slime for 50")
+	check(slime.hp == slime.max_hp - 130, "fireball hits a slime for 130")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1368,7 +1368,7 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 100, "phoenix feather doubles fire damage: %d" % lost)
+	check(lost == 260, "phoenix feather doubles fire damage: %d" % lost)
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
 	check(banner.units[0].max_hp == 1300, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
@@ -2303,9 +2303,18 @@ func _test_mult_damage() -> void:
 			and is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 5), steps[2] * pow(lib.rules.mult_hp_eternal, 2)),
 			"enemy HP answers the Mult per act and goes on in Eternal")
 	var rules: GameRules = lib.rules.duplicate()
-	rules.mult_hp_per_act.assign([1.0, 2.0, 3.0])
+	rules.mult_hp_per_act = [1.0, 2.0, 3.0] as Array[float]
 	rules.mult_hp_eternal = 1.5
 	check(BattleSim.mult_hp_factor(rules, 2) == 2.0 and BattleSim.mult_hp_factor(rules, 5) == 6.75, "enemy HP per act")
+	rules.early_hp = [0.2, 0.5] as Array[float]
+	check(BattleSim.early_hp_factor(rules, 1, 0) == 0.2 and BattleSim.early_hp_factor(rules, 1, 1) == 0.5
+			and BattleSim.early_hp_factor(rules, 1, 2) == 1.0 and BattleSim.early_hp_factor(rules, 2, 0) == 1.0,
+			"enemies have less HP only on the first floors of world 1")
+	# Davy, 2026-12-24: the first card takes 10 to 20% of an enemy.
+	var first := _sim([], "goblins")
+	var strike: DamageEffect = card("fire_strike").effects[0]
+	var bite := 100.0 * strike.get_amount(0) / first.units[0].max_hp
+	check(bite >= 10.0 and bite <= 20.0, "the first Flame Strike takes %.1f%% of a goblin" % bite)
 
 
 func _test_mult_gain() -> void:
@@ -2566,6 +2575,7 @@ func _test_you_fights() -> void:
 	sim.start()
 	var seen := {}
 	for i in 600:
+		you.hp = you.max_hp
 		for e in step(sim):
 			if e.get("unit", "") == "player":
 				seen[e["type"]] = true
