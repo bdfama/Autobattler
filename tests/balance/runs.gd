@@ -75,6 +75,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	sim.use_charms(run.charms, run.charm_context())
 	sim.power = run.power
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels, run.recipe_elements)
+	sim.recipes.known.assign(sim.recipes.list().map(func(r): return r.id))
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
@@ -193,7 +194,7 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 		if card == null: return 0
 		var elements: Array[int] = sim.recipes.elements()
 		elements.append(int(card.data.element))
-		if not sim.recipes.list().any(func(r): return r.missing(elements) != null): return 0
+		if not sim.recipes.list().any(func(r): return r.missing(elements) != null and not sim.recipes.eaten.has(r.id)): return 0
 		if not sim.recipes.slot_card(card): return 0
 		deck.take(card)
 		deck.put_away(card)

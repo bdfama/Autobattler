@@ -108,3 +108,9 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - You get a third (`YOU_STEAL`) of lifesteal from these relics: alone you deal so much damage that full lifesteal decides a run.
 - Player skills that wait or raise (`PlayerSkillEffect`, state in `PlayerSkillRules`, `sim.skill_rules`): Last Order, Iron Thorns, Shield Wall, Echo, Attunement. `sim.unlock_facts()` gives the facts of a fight to `RunState.note_fight` for the unlock goals.
 - `FightDeck`: hand, pile, discard and energy of a fight, shared by the battle screen and the bot. One hand per turn: `end_turn()` discards the rest, `new_hand()` at `turn_start`; what is drawn or gained in between stays. An empty hand waits for the next turn. Cards leave for the recipe slot with `take()` at any time in planning, for free. `kept` = cards outside the deck (bond card).
+
+## Boss skills (`BossSkills` = `sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`, spec `docs/handoff/boss-skills.md`)
+- 1/2/3 extra skills by form, one per odd turn (form 1 from turn 3), 1 s into the fighting, fixed rotation, no rng; a boss that cannot act loses it. `next()` is announced while planning. Each skill is a function `_<id>`; numbers in its `values`.
+- Damage is `power`% of `boss.attack` through `deal_damage`; `casting` keeps `BossRules.damage_factor` from applying the form's attack factor twice. Events `boss_skill` (before its effects) and `boss_skill_end`.
+- They touch the player's tools: `TeamMult.shatter()` / `sealed_element`, `RecipeRules.known` (set by the screen) / `eaten` (back on the worldeater's choke, `recipes_back`).
+- Balance (2026-12-24, 2 x 48 runs): the fights before the final boss barely change the win rate; the final boss is where skill damage costs runs.

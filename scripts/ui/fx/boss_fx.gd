@@ -13,6 +13,8 @@ const LIFE := "res://art/battlefields/life/"
 const MAX_PARTS := 150
 const HIT_STOP := 0.08
 const FLASH_SECONDS := 0.16
+## The skills that play at the Mult: it stands above the dark for them.
+const AT_MULT: Array[StringName] = [&"shatter_chain", &"seal_element", &"kaleidoscope"]
 const SCREEN := Rect2(-40, -40, 1360, 800) ## A bit larger, so a shake shows no edge.
 ## Draw layers, back to front: [name, z_index, additive].
 const LAYERS := [[&"dim", 20, false], [&"floor", 24, false], [&"floor_glow", 25, true], [&"back", 26, false],
@@ -29,6 +31,10 @@ var tokens: Dictionary = {} ## unit id -> UnitToken (the screen's own).
 var figure: PlayerFigure
 var mult: MultView
 var fx: BattleFx
+## Set by the screen before an extra skill: the recipe slot and the closed hands of the queen.
+var page_from: Vector2 = Vector2(640, 640)
+var closed_hands: int = 0
+var _mult_z: int = -1 ## Its own z_index while it is raised.
 
 var acts: Array[BossAct] = []
 var parts: Array[Dictionary] = []
@@ -97,6 +103,64 @@ func cast(unit: BattleUnit, skill_name: String, on_impact: Callable) -> void:
 	_add(act)
 	_show_title(skill_name, act.color, center(unit.id).x)
 	_apply_stage()
+
+
+## An extra skill: a "boss_skill" event. `on_impact` is called once when it hits.
+func skill(unit: BattleUnit, event: Dictionary, on_impact: Callable) -> void:
+	var id: StringName = event["id"]
+	var act := BossExtraAct.create_for(unit.data.id)
+	act.kind = id
+	act.event = event
+	act.on_impact = on_impact
+	act.held = true
+	act.unit_id = unit.id
+	act.color = UiKit.element_color(unit.element)
+	act.rate = REPEAT_RATE if _shown.has(id) else 1.0
+	_shown[id] = true
+	if act is BossWorldeaterExtra:
+		(act as BossWorldeaterExtra).page_from = to_local(page_from)
+	elif act is BossQueenExtra:
+		(act as BossQueenExtra).closed_hands = closed_hands
+		(act as BossQueenExtra).seal_to = mult_point() + Vector2(14, 66)
+	_add(act)
+	if id in AT_MULT and mult != null and _mult_z < 0:
+		_mult_z = mult.z_index
+		mult.z_index = HERO_Z
+	_show_title(event["name"], act.color, center(unit.id).x)
+	_apply_stage()
+
+
+## The word that pops over the boss when a skill hits; "" for none.
+static func note_of(event: Dictionary) -> String:
+	if event.get("result", &"") == &"stumble":
+		return "Stumbles!"
+	return ""
+
+
+## The line of an extra skill in the fight log.
+static func log_line(event: Dictionary, boss_name: String) -> String:
+	var line := "[color=#5ab4ff]%s uses [b]%s[/b]![/color]" % [boss_name, event["name"]]
+	var result: StringName = event.get("result", &"")
+	var element: int = event.get("element", CardData.Element.NEUTRAL)
+	var more := ""
+	match event["id"]:
+		&"shatter_chain":
+			more = "He stumbles." if result == &"stumble" else "Your combo breaks."
+		&"eat_recipe":
+			more = "Every hero is hit." if result == &"none" else "%s is eaten." % event.get("recipe_name", "A recipe")
+		&"seal_element":
+			if element != CardData.Element.NEUTRAL:
+				more = "%s is sealed." % CardData.element_name(element as CardData.Element)
+		&"kaleidoscope":
+			if element != CardData.Element.NEUTRAL and result != &"none":
+				more = "Your combo turns into %s." % CardData.element_name(element as CardData.Element)
+		&"last_toll":
+			if result == &"none":
+				more = "All hands are open: nothing happens."
+		&"toxic_bloom":
+			if result == &"none":
+				more = "No Poison to burst."
+	return line if more == "" else "%s %s" % [line, more]
 
 
 ## A basic attack of boss `unit` reaches `target` (a unit id or "player").
@@ -270,6 +334,9 @@ func _apply_stage() -> void:
 			boss_ids.append(act.unit_id)
 			waiting = waiting or act.held
 	if boss_ids.is_empty():
+		if _mult_z >= 0 and is_instance_valid(mult):
+			mult.z_index = _mult_z
+		_mult_z = -1
 		for item: Variant in _raised:
 			if is_instance_valid(item):
 				item.z_index = 0

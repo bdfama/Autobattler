@@ -91,3 +91,5 @@
 - Final boss attacks (`ui/fx/boss_fx.gd`, `BossFx`, looks only): a skill is a cinematic (`BossSkillAct`, one file per boss); `BattleScreen._boss_cast` holds the rest of the event batch until `IMPACT` (`holding()` is part of `_busy()`), after landing the shots in the air. Basic attacks and `boss_rule` steps are `BossSmallAct` and hold nothing.
 - Everything there is drawn from the clock `BattleScreen._process` advances (times fight speed): no tweens or particle nodes, at most `MAX_PARTS`, its own rng. Skipped fights (`with_shots` off) show nothing.
 - Pictures `art/fx/boss/` (sizes are read from the textures). Tests: `tests/boss_fx_tests.gd`.
+- Extra boss skills (event `boss_skill`, rules `BossSkills`): `BossFx.skill` plays a `BossExtraAct` (`boss_<boss>_extra.gd`, impact 1.0 s + 0.5 s) with the signature's dressing and hold; `log_line` / `note_of` give the words. Seen ids go to `SaveManager` when performed; `EnemyInfo` and `BossRulePanel.show_next` show "?" until then.
+- Sealed element: `MultView.show_sealed`; `RecipeBookView` crosses out `sim.recipes.eaten` (read from its host's `sim`). Tests: `tests/boss_fx_tests.gd`.

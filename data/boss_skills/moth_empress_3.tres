@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BossSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"metamorphosis"
+boss = &"moth_empress"
+display_name = "Metamorphosis"
+text = "She gets {attacks} more attack per turn and takes {taken}% more damage for the fight. Once per fight."
+values = {
+"attacks": 0.5,
+"taken": 40
+}
+order = 3

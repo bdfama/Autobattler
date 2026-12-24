@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BossSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"burning_wings"
+boss = &"first_champion"
+display_name = "Burning Wings"
+text = "He burns {burn}% of his max HP, never dying of it, and gets {attack}% more attack for the fight."
+values = {
+"burn": 6,
+"attack": 20
+}
+order = 3
