@@ -42,6 +42,9 @@ func _check_screen(kit: GDScript) -> void:
 			t.check((tag == null) == (want == ""), "tag follows the data at stop %d" % other)
 			if tag != null and want != "":
 				t.check(tag.get_child(0).text == want, "tag text at stop %d" % other)
+				t.check(tag.position.x + tag.get_combined_minimum_size().x <= minimap._positions[other].x + 128.0 - 18.0
+						and (state.map[other].type != MapNode.Type.BOSS
+						or tag.position.x + tag.get_combined_minimum_size().x <= minimap._positions[other].x + 44.0), "tag stays in view")
 				t.check(tag.get_combined_minimum_size().x <= 92.0, "tag fits between floors: %s" % want)
 			var button: Button = minimap.find_child("Node_%d" % other, true, false)
 			t.check(button.tooltip_text.contains("You choose: ") == not list.is_empty(), "tooltip line at stop %d" % other)
@@ -64,5 +67,5 @@ func _check_screen(kit: GDScript) -> void:
 	t.check(countdown.visible == (places > 0), "countdown shows while a pick is coming")
 	if places > 1:
 		var words: Label = countdown.find_child("Value", true, false)
-		t.check(words.text == "New hero in %d places" % places, "countdown text")
+		t.check(words.text == "New slot + hero in %d places" % places, "countdown text")
 	screen.free()

@@ -148,8 +148,7 @@ func build(portrait: Texture2D) -> void:
 	add_child(_world)
 	var last := 0.0
 	for index: int in _positions:
-		var tag_room := 0.0 if ChoiceKit.tag(_ahead.get(index, [])).is_empty() else FLOOR_GAP - END_MARGIN
-		last = maxf(last, _positions[index].x + tag_room)
+		last = maxf(last, _positions[index].x)
 	var home := 0.0
 	if RunState.current_node >= 0:
 		home = maxf(_positions[RunState.current_node].x - HOME_X, 0.0)
@@ -200,7 +199,7 @@ func select(index: int) -> void:
 	_marks.queue_redraw()
 
 
-## The tags beside the stops and the choice lines of their tooltips.
+## The tags beside the stops (below a boss) and the choice lines of their tooltips.
 func _show_choices(choices: Dictionary) -> void:
 	for child in _tags.get_children():
 		_tags.remove_child(child)
@@ -213,8 +212,10 @@ func _show_choices(choices: Dictionary) -> void:
 		if not said.is_empty():
 			var tag := _tag(said)
 			tag.name = "Tag_%d" % index
-			var clear := 26.0 if node.type == MapNode.Type.BOSS else 20.0
-			tag.position = (_positions[index] + Vector2(clear, -TAG_HEIGHT / 2.0)).round()
+			var offset := Vector2(20.0, -TAG_HEIGHT / 2.0)
+			if node.type == MapNode.Type.BOSS: # The last floor: below the skull, so it stays in view.
+				offset = Vector2(-tag.get_combined_minimum_size().x / 2.0, 30.0)
+			tag.position = (_positions[index] + offset).round()
 			tag.modulate = _buttons[index].modulate
 			_tags.add_child(tag)
 

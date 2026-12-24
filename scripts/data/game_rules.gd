@@ -25,17 +25,20 @@ const LATE_CONTENT_FLOOR := 6
 ## You never hold more cards than this; extra draws stay in the deck.
 @export var max_hand_size: int = 8
 
-## Heroes on the board at most, per world (act); the last one holds for all later worlds.
-@export var hero_places: Array[int] = [3, 4, 5, 5, 5, 5, 6]
-## From this floor of the last world on, one more hero may stand on the board: a run of two worlds
-## still ends with 5. 0 = never.
-@export var last_world_place_floor: int = 6
+## Hero slots on the board. A run starts with one. In worlds 1 to `slot_worlds` place number
+## `slot_place` gives one more with a hero to pick (a class that places no heroes: `place_spells`
+## spells), and so does beating the boss of the worlds in `slot_bosses` (such a class: a totem).
+@export var start_slots: int = 1
+@export var slot_place: int = 3
+@export var slot_worlds: int = 3
+@export var slot_bosses: Array[int] = [1, 3]
+@export var place_spells: int = 2
+## Different totems you can own.
+@export var max_totems: int = 3
 ## Level of a hero you pick or recruit, per world: a level 1 hero does nothing against world 2.
 @export var hero_join_levels: Array[int] = [1, 2, 2]
 ## Heroes you can own in a run.
 @export var roster_size: int = 7
-## Every this many places of a world (fights, shops, anything) you pick a hero from your deck.
-@export var hero_pick_places: int = 3
 ## Rewards shown after a win; you take one of them.
 @export var reward_options: int = 4
 ## Elites show more rewards and let you take more of them (on top of the relic).
