@@ -364,6 +364,18 @@ func _leaves(at: Vector2) -> void:
 	motes.emitting = true
 
 
+# ---------------------------------------------------------------- basic attacks
+
+## The small burst where a projectile lands.
+func shot_hit(at: Vector2, color: Color) -> void:
+	var sparks := _embers(self, 12, 0.35, true)
+	sparks.position = at
+	sparks.initial_velocity_min = 70.0
+	sparks.initial_velocity_max = 170.0
+	sparks.color_ramp = _ramp([Color.WHITE, color.lightened(0.3), Color(color, 0.0)])
+	sparks.emitting = true
+
+
 # ---------------------------------------------------------------- aimed spells
 
 ## An aimed attack or debuff lands: one effect of its element in the middle of the circle

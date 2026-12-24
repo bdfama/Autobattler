@@ -35,6 +35,7 @@ func run() -> void:
 	await _test_damage_preview()
 	await _test_enemy_info()
 	await _test_outro()
+	await _test_projectiles()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -572,4 +573,51 @@ func _test_outro() -> void:
 	_screen._end_battle({"winner": "player", "player_hp": run.hp, "seconds": 3.0})
 	_screen.get_node("OutroBlock").gui_input.emit(t._button(Vector2(600, 300), true))
 	t.check(_screen.get_node_or_null("VictoryPanel") != null, "a click skips the wait")
+	_close()
+
+
+## Ranged basic attacks fly to their target; the hit shows when they land.
+func _test_projectiles() -> void:
+	var shots: GDScript = load("res://scripts/ui/fx/shot_fx.gd")
+	var missing: Array[String] = []
+	for file in DirAccess.get_files_at("res://data/units/enemies") + DirAccess.get_files_at("res://data/units/heroes"):
+		var folder := "enemies/" if FileAccess.file_exists("res://data/units/enemies/" + file) else "heroes/"
+		var data: UnitData = load("res://data/units/" + folder + file)
+		for element: int in CardData.Element.values():
+			if not ResourceLoader.exists(shots.DIR + shots.picture_of(data, element) + ".png"):
+				missing.append("%s %d" % [file, element])
+	t.check(missing.is_empty(), "every unit has a projectile: %s" % [missing])
+
+	await _open({Vector2i(3, 9): CardInstance.new(t.card("stormpiercer")), Vector2i(1, 6): CardInstance.new(t.card("aegis_01"))})
+	var units: Array = _screen.sim.units
+	var archer: BattleUnit = units.filter(func(u: BattleUnit) -> bool: return u.data.id == &"stormpiercer")[0]
+	var fighter: BattleUnit = units.filter(func(u: BattleUnit) -> bool: return u.data.id == &"aegis_01")[0]
+	var foe: BattleUnit = units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY)[0]
+	var token: Control = _screen._tokens[foe.id]
+	var flying := func() -> Array:
+		return _screen._fx.get_children().filter(func(n: Node) -> bool: return n.get_script() == shots and not n._landed)
+	var full: float = token._hp_bar.size.x
+	var hit := func(by: BattleUnit) -> Array[Dictionary]:
+		foe.hp -= 10
+		return [{"type": "attack", "unit": by.id, "target": foe.id},
+			{"type": "damage", "source": by.id, "target": foe.id, "amount": 10, "blocked": 0, "hp": foe.hp}] as Array[Dictionary]
+	_screen._apply_events(hit.call(archer))
+	t.check(flying.call().size() == 1 and token._hp_bar.size.x == full, "a ranged hit waits for its projectile")
+	flying.call()[0].advance(5.0)
+	t.check(flying.call().is_empty() and token._hp_bar.size.x < full, "and shows when it lands")
+	fighter.cell = foe.cell + Vector2i(0, 1)
+	_screen._tokens[fighter.id].cell = fighter.cell
+	var before: float = token._hp_bar.size.x
+	_screen._apply_events(hit.call(fighter))
+	t.check(flying.call().is_empty() and token._hp_bar.size.x < before, "a blow from close by hits at once")
+	_screen._apply_events(hit.call(archer), false)
+	t.check(flying.call().is_empty(), "a skipped fight fires nothing")
+
+	var last: Array[Dictionary] = hit.call(archer)
+	foe.hp = 0
+	last.append({"type": "died", "unit": foe.id})
+	_screen._apply_events(last)
+	t.check(token._fade == null, "a target stands until the deadly shot lands")
+	flying.call()[0].advance(5.0)
+	t.check(token._fade != null and _screen._shots.is_empty(), "then it falls")
 	_close()

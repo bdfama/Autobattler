@@ -208,9 +208,14 @@ func _on_perk(unit: String, rule: StringName) -> void:
 		"life": WORD_TIME, "size": 15, "slot": slot})
 
 
+## In Siege Mode the attacks of this unit have their own shot.
+func fires_mortar(unit_id: String) -> bool:
+	return _lasting.any(func(e: Dictionary) -> bool: return e["id"] == "pyroclast" and e["unit"] == unit_id)
+
+
 ## Siege Mode turns attacks into mortar shots that hit a 3x3 area.
 func _on_attack(event: Dictionary) -> void:
-	if not _lasting.any(func(e: Dictionary) -> bool: return e["id"] == "pyroclast" and e["unit"] == event["unit"]):
+	if not fires_mortar(event["unit"]):
 		return
 	var token: UnitToken = _tokens.get(event["target"])
 	if token == null:
