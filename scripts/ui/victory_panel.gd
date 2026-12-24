@@ -821,7 +821,7 @@ func _portrait(unit: BattleUnit, side: int, best: bool, fallen: bool, badges: bo
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(inner)
 	var portrait := PortraitView.create_player(inner.size) if unit.is_commander else PortraitView.create(unit.data, inner.size,
-		unit.card.origin if unit.card != null else CardInstance.Origin.NONE)
+		unit.card.origin if unit.card != null else CardInstance.Origin.NONE, UnitSprite.merged_look(unit.card))
 	# Your figure is small pixel art: it may run off the bottom, so it is drawn a size up.
 	var player := TeamScreen.player_picture(Rect2(Vector2.ZERO, inner.size * (1.5 if side < 112 else 1.3)), true) if unit.is_commander and portrait == null else null
 	if player != null:
@@ -832,7 +832,7 @@ func _portrait(unit: BattleUnit, side: int, best: bool, fallen: bool, badges: bo
 	else:
 		var disc: Control = PieceIcon.make_you_picture(inner.size.x) if unit.is_commander \
 			else PieceIcon.make_picture(unit.card.data if unit.card != null else null, inner.size.x,
-				PieceIcon.is_hybrid(unit.card), unit.level)
+				UnitSprite.merged_look(unit.card), unit.level)
 		inner.add_child(disc)
 	if fallen:
 		face.modulate = Color(0.4, 0.4, 0.42)

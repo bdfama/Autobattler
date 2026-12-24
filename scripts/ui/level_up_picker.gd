@@ -60,7 +60,7 @@ func _hero_column(card: CardInstance) -> Control:
 	column.name = "Hero"
 	column.custom_minimum_size.x = 190
 	column.add_theme_constant_override("separation", 3)
-	var picture := PieceIcon.make_hero_picture(card.data, 112, 96, PieceIcon.is_hybrid(card), card.level)
+	var picture := PieceIcon.make_hero_picture(card.data, 112, 96, UnitSprite.merged_look(card), card.level)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(picture)
 	var title := UiKit.heading(card.base_name(), 18)

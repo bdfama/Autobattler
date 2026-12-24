@@ -30,7 +30,7 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	top.add_theme_constant_override("separation", 8)
 	column.add_child(top)
 	var picture := PieceIcon.make_you_picture(64) if hero.is_you else PieceIcon.make_hero_picture(hero.data, 72, 64,
-		PieceIcon.is_hybrid(hero), hero.level, 32)
+		UnitSprite.merged_look(hero), hero.level, 32)
 	top.add_child(picture)
 
 	var info := VBoxContainer.new()
