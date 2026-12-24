@@ -27,6 +27,12 @@ const JUMP_SECONDS := 0.4
 const JUMP_HEIGHT := 120.0
 ## The player skill keys, left to right.
 const PLAYER_KEYS: Array[int] = [KEY_Q, KEY_W]
+## The end of a fight: how long it stays quiet before the Victory screen, the shortest and the
+## longest wait in all.
+const OUTRO_HOLD := 0.8
+const OUTRO_MIN := 1.2
+const OUTRO_MAX := 6.0
+const ENEMY_INFO_AT := Vector2(12, 56)
 
 var phase: Phase = Phase.DEPLOY
 ## Hand, pile and energy of this fight. The four below are its fields.
@@ -124,6 +130,19 @@ var _sounded: Dictionary = {}
 var _fx_hold: bool = false
 ## Slow motion after big hits (1.0 = normal).
 var _time_scale: float = 1.0
+## Builds the Victory screen once the last effects have played; invalid outside that wait.
+var _outro: Callable
+var _outro_time: float = 0.0
+var _outro_quiet: float = 0.0
+## Takes every click while waiting; one skips the wait.
+var _outro_block: Control
+## Seconds the newest damage number still shows.
+var _number_left: float = 0.0
+var _recipe_fx: RecipeFx
+## The open enemy panel, or null. The fight waits meanwhile.
+var _info: EnemyInfo
+## What the damage preview was last worked out for.
+var _preview_key: Array = []
 
 
 func _ready() -> void:
@@ -314,6 +333,7 @@ func _build_ui() -> void:
 	_aim.skill_requested.connect(cast_skill)
 	_aim.changed.connect(func() -> void:
 		if _aim.active():
+			close_enemy()
 			_team.show_details(false) # It would lie over the field.
 		_update_hint()
 		_sync_range()
@@ -435,7 +455,7 @@ func _sync_range() -> void:
 func _sync_left() -> void:
 	if _slot != null:
 		_slot.visible = phase == Phase.FIGHT
-	var free := phase != Phase.DONE and not _team.summary.visible and not _team.hero_panel.visible
+	var free := phase != Phase.DONE and _info == null and not _team.summary.visible and not _team.hero_panel.visible
 	_mult_view.visible = free
 	_charm_bar.visible = free and RunState.rules.charms_enabled
 
@@ -612,6 +632,7 @@ func _valid_cells(carried: Dictionary) -> Array[Vector2i]:
 
 ## Closes the hero summary and Details.
 func _deselect() -> void:
+	close_enemy()
 	_shown_unit = null
 	_team.select(null)
 
@@ -640,6 +661,7 @@ func _show_prep_board() -> void:
 		token.tooltip_text = "%s Lv%d\n%s" % [slot.unit.display_name, slot.level, slot.unit.describe()]
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		_board.add_token(token, slot.cell)
+		token.clicked.connect(_show_waiting_enemy.bind(token))
 
 
 ## Energy to put a piece on the board: heroes are free, totems are not. What was already there stays free.
@@ -914,6 +936,7 @@ func end_turn() -> bool:
 	if phase != Phase.FIGHT or _busy() or not sim.planning or sim.finished:
 		return false
 	_aim.cancel()
+	close_enemy()
 	_drop_slot_drag()
 	_hand_view.toss(deck.hand.filter(func(c: CardInstance) -> bool: return not deck.kept.has(c)))
 	deck.end_turn()
@@ -971,6 +994,12 @@ func _after_events() -> void:
 	_mult_view.refresh(sim.mult)
 	_charm_bar.update_fight()
 	_show_cards()
+	_show_cast_marks()
+	_preview_key.clear()
+	if _info != null:
+		var shown := _unit_by_id(_info.unit_id)
+		if shown == null or not shown.is_alive():
+			close_enemy()
 
 
 ## Where the card or skill being aimed points; NO_AIM when it has no shape on the field.
@@ -1162,6 +1191,14 @@ func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
 func _input(event: InputEvent) -> void:
 	if phase == Phase.DONE:
 		return # The victory screen is on top.
+	if _info != null:
+		var press := event as InputEventMouseButton
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			close_enemy()
+			get_viewport().set_input_as_handled()
+			return
+		if press != null and press.pressed and not _info.get_global_rect().has_point(press.global_position):
+			close_enemy() # The click still does what it does.
 	if _slot != null and _slot_input(event as InputEventMouse):
 		get_viewport().set_input_as_handled()
 		return
@@ -1194,7 +1231,7 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_boss_rule, _stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
+	var panels: Array[Control] = [_info, _boss_rule, _stats, _log, _start_button, _open_button, _hand_button, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -1448,6 +1485,7 @@ func _brew() -> void:
 		for unit in foes:
 			points.append(_token_center(unit.id))
 		var fx := RecipeFx.new()
+		_recipe_fx = fx
 		fx.speed = speed
 		fx.z_index = 5
 		add_child(fx)
@@ -1496,6 +1534,7 @@ func _start_fight() -> void:
 		return
 	_put_everything_down()
 	_deselect()
+	close_enemy()
 	phase = Phase.FIGHT
 	_board.show_zones = false
 	_board.highlight_cells([] as Array[Vector2i])
@@ -1561,6 +1600,8 @@ func _start_fight() -> void:
 			token.set_meta(&"boss", true) # FusionFx: control on a boss ends sooner.
 		if unit.card != null:
 			token.clicked.connect(_select_unit.bind(unit))
+		elif unit.team == BattleSim.Team.ENEMY:
+			token.clicked.connect(show_enemy.bind(unit.id))
 	_refresh_from_commander()
 	_you_bar.set_mana(sim.commander.mana, sim.commander.max_mana)
 	_write("[color=#d9a531]— Fight! —[/color]")
@@ -1610,6 +1651,9 @@ func _process(delta: float) -> void:
 		_update_spots(_carried(), get_global_mouse_position())
 		_sync_prep_ui()
 	_sync_left()
+	_number_left = maxf(_number_left - delta, 0.0)
+	if _outro.is_valid():
+		_advance_outro(delta)
 	if phase != Phase.FIGHT:
 		return
 	_sync_range()
@@ -1626,7 +1670,9 @@ func _process(delta: float) -> void:
 		if not _fx_hold:
 			for unit in sim.units:
 				_show_statuses(unit.id)
+		_show_cast_marks()
 	_show_turn()
+	_sync_preview()
 	if _busy():
 		return
 	var scaled := delta * speed * _time_scale
@@ -1634,7 +1680,7 @@ func _process(delta: float) -> void:
 	if not sim.planning or _fx_left > 0.0:
 		_fusion.advance(scaled)
 		_bond_fx.advance(scaled)
-	if _aim.active():
+	if _aim.active() or _info != null:
 		return
 	if _nothing_left():
 		_accumulator = 0.0
@@ -1713,6 +1759,9 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					_you_figure.attack(speed)
 				_fusion.handle(event)
 				_bond_fx.handle(event)
+				var sound := _attack_sound(event["unit"])
+				if sound != "":
+					_sound(sound, -8.0, 90)
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
 					token.play_attack(_cell_of(event["target"]), speed)
@@ -2225,11 +2274,11 @@ func _fallen_heroes() -> Array[CardInstance]:
 func _on_damage(event: Dictionary) -> void:
 	var color := Color("ffd23f") if event.get("crit", false) else Color("ff6b6b")
 	var effect: int = event.get("effect", 0)
-	var font_size := 18
+	var font_size := 22
 	if effect > 0:
-		font_size = 25
+		font_size = 29
 	elif effect < 0:
-		font_size = 13
+		font_size = 17
 		color = Color("a9b2b5")
 	if event.get("crit", false):
 		_sound("crit", -2.0)
@@ -2254,7 +2303,10 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 		if delta < 0:
 			token.take_hit(-delta, unit.max_hp, speed)
 		if delta != 0:
-			token.pop_number("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size)
+			# Long while you play your cards, shorter in a fast turn.
+			var seconds := UnitToken.NUMBER_TIME if sim.planning else maxf(UnitToken.NUMBER_TIME / speed, 0.6)
+			_number_left = maxf(_number_left, seconds)
+			token.pop_number("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size, seconds)
 
 
 ## Block that took (part of) a hit floats as its own number with a shield.
@@ -2290,10 +2342,12 @@ func _write(line: String) -> void:
 func _end_battle(event: Dictionary) -> void:
 	phase = Phase.DONE
 	_aim.cancel()
+	close_enemy()
+	_clear_preview()
+	for token: UnitToken in _tokens.values():
+		token.set_cast_mark("")
 	if event["player_hp"] <= 0:
 		_you_figure.die(speed)
-	_fusion.clear()
-	_bond_fx.clear()
 	var team := sim.team_stats()
 	_stats.show_rows(team)
 	_stats.visible = false
@@ -2324,13 +2378,160 @@ func _end_battle(event: Dictionary) -> void:
 	RunState.note_fight(sim.unlock_facts())
 	var gold := RunState.roll_battle_gold() if won else 0
 	RunState.log_fight(sim, won, gold)
-	var panel := VictoryPanel.new().setup(won, event["seconds"], gold, team,
-		sim.source_stats(), enemy_elements, CardDB.library, sim.mult.best, RunState.current_encounter().kind,
-		RunState.interest(), sim.mult.rows())
-	if won:
-		panel.show_power(RunState.power, RunState.power_after_win())
-	panel.name = "VictoryPanel"
-	panel.confirmed.connect(func() -> void:
-		EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
-			sim.tick / float(BattleSim.TICKS_PER_SECOND))))
-	add_child(panel)
+	var mult_best := sim.mult.best
+	var sources := sim.source_stats()
+	_outro = func() -> void:
+		var panel := VictoryPanel.new().setup(won, event["seconds"], gold, team,
+			sources, enemy_elements, CardDB.library, mult_best, RunState.current_encounter().kind,
+			RunState.interest(), sim.mult.rows())
+		if won:
+			panel.show_power(RunState.power, RunState.power_after_win())
+		panel.name = "VictoryPanel"
+		panel.confirmed.connect(func() -> void:
+			EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
+				sim.tick / float(BattleSim.TICKS_PER_SECOND))))
+		add_child(panel)
+	_outro_time = 0.0
+	_outro_quiet = 0.0
+	_outro_block = Control.new()
+	_outro_block.name = "OutroBlock"
+	_outro_block.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_outro_block.z_index = 100
+	_outro_block.gui_input.connect(func(input: InputEvent) -> void:
+		if input is InputEventMouseButton and input.pressed and input.button_index == MOUSE_BUTTON_LEFT:
+			skip_outro())
+	add_child(_outro_block)
+
+
+## The effects of the last blow play out before the Victory screen.
+func _advance_outro(delta: float) -> void:
+	_outro_time += delta
+	_fusion.advance(delta * speed)
+	_bond_fx.advance(delta * speed)
+	var playing := _fx_hold or _number_left > 0.0 or _fx.get_child_count() > 0 or is_instance_valid(_recipe_fx) \
+		or _fusion.playing() or _bond_fx.playing()
+	_outro_quiet = 0.0 if playing else _outro_quiet + delta
+	if (_outro_quiet >= OUTRO_HOLD and _outro_time >= OUTRO_MIN) or _outro_time >= OUTRO_MAX:
+		skip_outro()
+
+
+## Ends the wait after a fight and shows the Victory screen.
+func skip_outro() -> void:
+	if not _outro.is_valid():
+		return
+	var show_panel := _outro
+	_outro = Callable()
+	_outro_block.queue_free()
+	_fusion.clear()
+	_bond_fx.clear()
+	show_panel.call()
+
+
+# ---------------------------------------------------------------- enemies and previews
+
+## Opens the panel of an enemy in the fight.
+func show_enemy(unit_id: String) -> void:
+	if phase != Phase.FIGHT or _aim.active() or _busy():
+		return
+	var unit := _unit_by_id(unit_id)
+	if unit == null or not unit.is_alive():
+		return
+	var token: UnitToken = _tokens.get(unit_id)
+	_open_info(sim, unit, token, true)
+
+
+## Before the fight there is no sim yet: one without your side gives the same enemy numbers.
+func _show_waiting_enemy(token: UnitToken) -> void:
+	if not preparing() or _team.held != null:
+		return
+	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
+		RunState.act, null, {}, _board.layout,
+		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0)
+	for unit in look.units:
+		if unit.team == BattleSim.Team.ENEMY and unit.cell == token.cell:
+			_team.select(null)
+			_open_info(look, unit, token, false)
+			return
+
+
+func _open_info(from: BattleSim, unit: BattleUnit, token: UnitToken, fighting: bool) -> void:
+	close_enemy()
+	var picture: Texture2D = token.body_picture().get("texture") if token != null else null
+	_info = EnemyInfo.new().setup(from, unit, picture, fighting)
+	_info.position = ENEMY_INFO_AT
+	_info.z_index = 4
+	add_child(_info)
+	_sync_left()
+
+
+func close_enemy() -> void:
+	if _info == null:
+		return
+	remove_child(_info)
+	_info.queue_free()
+	_info = null
+
+
+## Marks the enemies whose ability fires when this turn ends.
+func _show_cast_marks() -> void:
+	if sim == null or phase != Phase.FIGHT:
+		return
+	for unit in sim.units:
+		var token: UnitToken = _tokens.get(unit.id)
+		if token == null or unit.team != BattleSim.Team.ENEMY:
+			continue
+		var soon := unit.is_alive() and unit.max_mana > 0 and unit.stun_ticks <= 0 \
+			and unit.get_status(BattleUnit.Status.SILENCE) <= 0 and FightCards.turns_left(sim, unit) <= 1
+		token.set_cast_mark("%s fires at the end of this turn" % EnemyInfo.ability_of(unit)["name"] if soon else "")
+
+
+## Expected damage over the enemies for the card or skill being aimed or hovered.
+func _sync_preview() -> void:
+	var card: CardInstance = null
+	var unit: BattleUnit = null
+	var aim := BattleSim.NO_AIM
+	if sim.planning and not _busy() and _info == null:
+		if _aim.active():
+			card = _aim.card
+			unit = _aim.skill
+			aim = _aimed_at()
+		else:
+			var hovered := _hand_view.hovered_card()
+			if hovered != null and hovered.unit != null:
+				unit = hovered.unit
+			elif hovered != null:
+				card = hovered.instance
+			elif _hover_unit != null and sim.is_holding(_hover_unit):
+				unit = _hover_unit
+			elif _player_tiles.hovered_index() >= 0:
+				card = sim.player_skills[_player_tiles.hovered_index()]
+	var key: Array = [card, unit, aim, sim.tick, sim.command_log.size()]
+	if key == _preview_key:
+		return
+	_preview_key = key
+	var entries := {}
+	if unit != null:
+		entries = DamagePreview.skill(sim, unit, aim)
+	elif card != null:
+		entries = DamagePreview.card(sim, card, aim)
+	for other in sim.units:
+		if other.team == BattleSim.Team.ENEMY and _tokens.has(other.id):
+			_tokens[other.id].set_preview(entries.get(other.id, {}), other.hp, other.max_hp)
+
+
+func _clear_preview() -> void:
+	_preview_key.clear()
+	for token: UnitToken in _tokens.values():
+		token.set_preview({})
+
+
+## The sound of a basic attack of a hero or of a Player who fights; "" for everyone else.
+func _attack_sound(unit_id: String) -> String:
+	if unit_id == "player":
+		var class_id := String(RunState.player_class.id) if RunState.player_class != null else ""
+		return "attack_" + class_id if Sfx.VARIANTS.has("attack_" + class_id) else ""
+	var unit := _unit_by_id(unit_id)
+	if unit == null or unit.team != BattleSim.Team.PLAYER or unit.card == null:
+		return ""
+	var id := "attack_" + String(UnitData.UnitClass.keys()[unit.data.unit_class]).to_lower()
+	return id if Sfx.VARIANTS.has(id) else ""

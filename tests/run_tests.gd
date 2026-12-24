@@ -163,6 +163,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
 	if _mine(): await _test_mult_view()
 	if _mine(): await _test_skill_aiming()
 	if _mine(): await _test_charm_ui()
@@ -1572,6 +1573,7 @@ func _test_victory_screen() -> void:
 		bus.screen_requested.connect(listen)
 		var gold_before: int = run.gold
 		screen._end_battle({"winner": "player" if won else "enemies", "player_hp": run.hp if won else 0, "seconds": 3.0})
+		screen.skip_outro()
 		var panel: Control = screen.get_node_or_null("VictoryPanel")
 		check(panel != null, "the victory screen opens after a %s fight" % ("won" if won else "lost"))
 		check(run.gold == gold_before and seen.is_empty(), "nothing is paid before OK")

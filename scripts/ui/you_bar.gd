@@ -20,26 +20,33 @@ var _mana: ColorRect
 func setup(bar_size: Vector2) -> YouBar:
 	size = bar_size
 	custom_minimum_size = bar_size
-	tooltip_text = "You: click for your stats and gear."
+	var shown := PlayerClassData.you_name()
+	tooltip_text = "%s: click for your stats and gear." % shown
+	var left := 0.0 # Room taken by the portrait.
+	var face := PortraitView.create_player(Vector2.ONE * (bar_size.y - 6.0))
+	if face != null:
+		face.position = Vector2(3, 3)
+		add_child(face)
+		left = bar_size.y - 2.0
 	_set_border(UiKit.TRIM, 1)
 	_label = UiKit.label("", 15, UiKit.INK)
-	_label.position = Vector2(8, 3)
+	_label.position = Vector2(8 + left, 3)
 	_label.clip_text = true
-	_label.size = Vector2(bar_size.x - 16, 22)
+	_label.size = Vector2(bar_size.x - 16 - left, 22)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
 	_hp = ProgressBar.new()
 	_hp.show_percentage = false
-	_hp.position = Vector2(6, 25)
+	_hp.position = Vector2(6 + left, 25)
 	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fill := TealTheme.bar_fill(Color("d23b3b"))
 	_hp.add_theme_stylebox_override("fill", fill)
 	add_child(_hp)
-	_hp.size = Vector2(bar_size.x - 12, 16)
+	_hp.size = Vector2(bar_size.x - 12 - left, 16)
 	_mana_back = ColorRect.new()
 	_mana_back.color = Color(0, 0, 0, 0.7)
-	_mana_back.position = Vector2(6, 42)
-	_mana_back.size = Vector2(bar_size.x - 12, 5)
+	_mana_back.position = Vector2(6 + left, 42)
+	_mana_back.size = Vector2(bar_size.x - 12 - left, 5)
 	_mana_back.visible = false
 	_mana_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_mana_back)
@@ -54,7 +61,7 @@ func setup(bar_size: Vector2) -> YouBar:
 func show_hp(hp: int, max_hp: int, block: int, statuses: String) -> void:
 	_hp.max_value = max_hp
 	_hp.value = hp
-	_label.text = "You  %s/%s%s  %s" % [UiKit.number(hp), UiKit.number(max_hp), "  Block %s" % UiKit.number(block) if block > 0 else "", statuses]
+	_label.text = "%s  %s/%s%s  %s" % [PlayerClassData.you_name(), UiKit.number(hp), UiKit.number(max_hp), "  Block %s" % UiKit.number(block) if block > 0 else "", statuses]
 
 
 func set_mana(mana: int, max_mana: int) -> void:

@@ -117,7 +117,7 @@ static func instance_info(card: CardInstance) -> Dictionary:
 		info["blocks"] = [["", card.get_description(), false]] + flavor
 	var holder := RunState.holder_of(card) if card.data.is_gear() else null
 	if holder != null:
-		info["blocks"].append(["", "Held by %s" % ("you" if holder.is_you else holder.base_name()), true])
+		info["blocks"].append(["", "Held by %s" % (PlayerClassData.you_name() if holder.is_you and PlayerClassData.you_name() != "You" else "you" if holder.is_you else holder.base_name()), true])
 	return info
 
 

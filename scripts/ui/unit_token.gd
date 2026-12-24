@@ -22,6 +22,8 @@ const MAX_STAND_DROP := 52.0
 ## A hit of this share of max HP or more makes the unit flinch (hurt.png).
 const HEAVY_HIT := 0.08
 const BAR_WIDTH := 48.0
+## Seconds a damage number stays at 1x.
+const NUMBER_TIME := 1.2
 ## Body movement of units without an animation sheet, in pixels.
 const LUNGE := 14.0
 const HOP := 10.0
@@ -94,6 +96,10 @@ var _anim: AnimatedSprite2D
 var _mark: Panel
 var _pressing: bool = false
 var _fade: Tween
+## The expected damage of the card or skill at hand, and the part of the HP bar it takes.
+var _preview: VBoxContainer
+var _preview_cut: ColorRect
+var _cast_mark: Label
 ## Notes waiting or showing: the next one waits its turn, so they never overlap.
 var _notes: int = 0
 
@@ -571,7 +577,7 @@ func hud_rect() -> Rect2:
 	var right := _bar_width / 2.0 + 1
 	var top := -15.0
 	for child: Control in _hud.get_children():
-		if child == _stem or child == _chips or not child.visible:
+		if child == _stem or child == _chips or child == _preview or not child.visible:
 			continue
 		left = minf(left, child.position.x)
 		right = maxf(right, child.position.x + child.size.x)
@@ -593,15 +599,84 @@ func set_aimed(on: bool, color: Color = Color.WHITE) -> void:
 	queue_redraw()
 
 
-func pop_number(text: String, color: Color, font_size: int = 18) -> void:
+func pop_number(text: String, color: Color, font_size: int = 18, seconds: float = NUMBER_TIME) -> void:
 	var number := _outlined(text, font_size, color)
-	number.position = Vector2(size.x / 2.0 - 16, _pop_top() + 4.0)
+	number.add_theme_constant_override("outline_size", 5)
 	number.z_index = 20
+	# Not faded or moved with the token: the number of the last hit stays readable.
+	number.top_level = true
 	add_child(number)
-	var tween := create_tween()
-	tween.tween_property(number, "position:y", _pop_top() - 34.0, 0.5)
-	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.5)
+	var from := get_global_transform() * Vector2(size.x / 2.0 - 16 + randf_range(-8.0, 8.0), _pop_top() + 4.0)
+	number.position = from
+	var tween := number.create_tween()
+	tween.tween_property(number, "position:y", from.y - 36.0, seconds * 0.35).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(seconds * 0.4)
+	tween.tween_property(number, "modulate:a", 0.0, seconds * 0.25)
 	tween.tween_callback(number.queue_free)
+
+
+## Shows what a card or skill would do (a DamagePreview entry); {} takes it away.
+func set_preview(entry: Dictionary, hp: int = 0, max_hp: int = 1) -> void:
+	if _preview != null:
+		_hud.remove_child(_preview)
+		_preview.queue_free()
+		_preview = null
+		_preview_cut.visible = false
+	if entry.is_empty():
+		return
+	var effect: int = entry["effect"]
+	var color := UiKit.BETTER if effect > 0 else (Color("a9b2b5") if effect < 0 else UiKit.INK)
+	_preview = VBoxContainer.new()
+	_preview.name = "Preview"
+	_preview.add_theme_constant_override("separation", -5)
+	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview.z_index = 15
+	if entry["kills"]:
+		var kills := _outlined("Kills", 17, Color("ff8a5c"))
+		kills.name = "Kills"
+		kills.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_preview.add_child(kills)
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var number := _outlined(UiKit.number(entry["damage"]), 22, color)
+	number.name = "Damage"
+	number.add_theme_constant_override("outline_size", 6)
+	line.add_child(number)
+	if effect != 0:
+		var word := _outlined("Strong" if effect > 0 else "Weak", 15, color)
+		word.name = "Word"
+		word.add_theme_constant_override("outline_size", 5)
+		line.add_child(word)
+	_preview.add_child(line)
+	_hud.add_child(_preview)
+	_preview.reset_size()
+	var top := -18.0
+	if not _statuses.is_empty():
+		top = CHIPS_BOTTOM - mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS) * (CHIP_SIZE.y + 1)
+	_preview.position = Vector2(-_preview.size.x / 2.0, top - _preview.size.y).round()
+	if _preview_cut == null:
+		_preview_cut = _bar_rect(Color("ffe38a"), Rect2())
+		_preview_cut.name = "PreviewCut"
+	var left := _bar_width * clampf(float(hp - entry["lost"]) / maxf(max_hp, 1), 0.0, 1.0)
+	_preview_cut.position = Vector2(-_bar_width / 2.0 + left, -14)
+	_preview_cut.size = Vector2(_bar_width * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0) - left, 5)
+	_preview_cut.visible = true
+
+
+## A "!" beside the bars: its ability fires when this turn ends. "" hides it.
+func set_cast_mark(tip: String) -> void:
+	if tip == "" and _cast_mark == null:
+		return
+	if _cast_mark == null:
+		_cast_mark = _outlined("!", 22, UiKit.GOLD)
+		_cast_mark.name = "CastMark"
+		_cast_mark.add_theme_constant_override("outline_size", 7)
+		_cast_mark.mouse_filter = Control.MOUSE_FILTER_PASS
+		_cast_mark.position = Vector2(_bar_width / 2.0 + 5, -28)
+		_hud.add_child(_cast_mark)
+	_cast_mark.visible = tip != ""
+	_cast_mark.tooltip_text = tip
 
 
 ## The body fades away (the token stays, a revive brings it back).

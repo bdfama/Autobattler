@@ -30,6 +30,7 @@
 [ext_resource type="Resource" path="res://data/cards/spells/water_strike.tres" id="c_water_strike"]
 [ext_resource type="Resource" path="res://data/cards/spells/berserk.tres" id="c_berserk"]
 [ext_resource type="Resource" path="res://data/cards/spells/tidal_guard.tres" id="c_tidal_guard"]
+[ext_resource type="Texture2D" path="res://art/units/player_warrior/portrait.png" id="30_portrait"]
 
 [sub_resource type="Resource" id="Resource_0ciy3"]
 script = ExtResource("2_a5s2i")
@@ -49,6 +50,8 @@ script = ExtResource("4_jwgmo")
 id = &"warrior"
 display_name = "Warrior"
 description = "Leads a strong team of heroes into battle and trains them with skills."
+player_name = "David"
+portrait = ExtResource("30_portrait")
 element = 3
 figure = ExtResource("20_figure")
 card_look = &"gold"

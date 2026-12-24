@@ -203,7 +203,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		heroes = relic_rules.fuse(heroes)
 	commander = BattleUnit.new()
 	commander.id = "player"
-	commander.display_name = "You"
+	commander.display_name = you.get_display_name() if you != null and you.is_you else "You"
 	commander.is_commander = true
 	commander.team = Team.PLAYER
 	commander.max_hp = player_max_hp

@@ -22,12 +22,25 @@ static func create(unit: UnitData, area: Vector2, origin: CardInstance.Origin = 
 	var portrait := UnitSprite.portrait_of(unit.art) if unit != null else null
 	if portrait == null:
 		return null
+	return _compose(portrait, back_of(unit, origin, area.x < area.y * TALL), area)
+
+
+## The Player's face, framed like a hero's; null when the class has no portrait.
+static func create_player(area: Vector2) -> PortraitView:
+	var portrait := PlayerClassData.you_portrait()
+	if portrait == null:
+		return null
+	var tall := "_tall" if area.x < area.y * TALL else ""
+	return _compose(portrait, load(DIR + FILES[CardInstance.Origin.NONE] + tall + ".png"), area)
+
+
+static func _compose(portrait: Texture2D, behind: Texture2D, area: Vector2) -> PortraitView:
 	var view := PortraitView.new()
 	view.name = "PortraitView"
 	view.size = area
 	view.custom_minimum_size = area
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back := view._picture(back_of(unit, origin, area.x < area.y * TALL), Rect2(Vector2.ZERO, area))
+	var back := view._picture(behind, Rect2(Vector2.ZERO, area))
 	back.name = "Back"
 	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	# Only the part inside the view is drawn: clipping does not follow a tilted card.

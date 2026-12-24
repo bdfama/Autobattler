@@ -46,12 +46,21 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 		_add_section(sections, "Heroes", RunState.heroes())
 		_add_section(sections, "Skills", gear)
 
-	var close := UiKit.button("Close" if mode == Mode.VIEW else "Cancel", func() -> void:
-		cancelled.emit()
-		queue_free())
+	var close := UiKit.button("Close" if mode == Mode.VIEW else "Cancel", close_picker)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)
 	return self
+
+
+func close_picker() -> void:
+	cancelled.emit()
+	queue_free()
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close_picker()
 
 
 func _add_section(parent: Control, title_text: String, cards: Array) -> void:

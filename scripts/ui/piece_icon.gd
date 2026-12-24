@@ -44,7 +44,7 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 			_add_hp_bar()
 	var text := caption
 	if you:
-		text = "You"
+		text = PlayerClassData.you_name()
 	elif piece != null:
 		text = piece.base_name()
 	var name_label := UiKit.small_label(text, 13, UiKit.MUTED if piece == null else UiKit.INK)
@@ -114,7 +114,16 @@ static func make_hero_picture(data: CardData, side: float, plain: float, hybrid:
 			CardInstance.Origin.HYBRID if hybrid else CardInstance.Origin.NONE)
 	if portrait == null:
 		return make_picture(data, plain, hybrid, level)
-	var color := UiKit.element_color(data.element)
+	var panel := _framed(portrait, side, UiKit.element_color(data.element))
+	if corner > 0.0:
+		var sprite := make_picture(data, corner, hybrid, level)
+		sprite.position = Vector2(side - corner, side - corner)
+		panel.add_child(sprite)
+	return panel
+
+
+## A portrait in a rounded frame of `color`.
+static func _framed(portrait: PortraitView, side: float, color: Color) -> Panel:
 	var panel := Panel.new()
 	panel.name = "Portrait"
 	panel.size = Vector2(side, side)
@@ -140,15 +149,14 @@ static func make_hero_picture(data: CardData, side: float, plain: float, hybrid:
 	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(border)
-	if corner > 0.0:
-		var sprite := make_picture(data, corner, hybrid, level)
-		sprite.position = Vector2(side - corner, side - corner)
-		panel.add_child(sprite)
 	return panel
 
 
-## Placeholder picture for the player.
+## The Player's picture: the portrait of the class, else a disc with the name.
 static func make_you_picture(side: float) -> Panel:
+	var portrait := PortraitView.create_player(Vector2(side, side))
+	if portrait != null:
+		return _framed(portrait, side, UiKit.SAND)
 	var panel := Panel.new()
 	panel.size = Vector2(side, side)
 	panel.custom_minimum_size = panel.size
@@ -159,7 +167,7 @@ static func make_you_picture(side: float) -> Panel:
 	style.border_color = UiKit.SAND
 	style.set_border_width_all(maxi(int(side / 24.0), 1))
 	panel.add_theme_stylebox_override("panel", style)
-	var text := UiKit.label("YOU", int(side * 0.3), UiKit.INK)
+	var text := UiKit.label(PlayerClassData.you_name().to_upper(), int(side * 0.24), UiKit.INK)
 	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
