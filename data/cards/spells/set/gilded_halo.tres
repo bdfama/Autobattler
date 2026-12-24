@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/solar_beam.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("damage_effect")
+amount = 90
+per_level = 60
+target = 0
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("heal_effect")
+amount = 40
+per_level = 20
+target = 11
+
+[resource]
+script = ExtResource("c")
+id = &"gilded_halo"
+display_name = "Gilded Halo"
+element = 5
+rarity = 1
+cost = 1
+art = ExtResource("a")
+flavor_text = "A radiant ring that strikes a foe and warms its bearer, and pays out in every recipe."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+aim_radius = 0.8
+for_class = &"mage"
+gold_in_recipe = 15
+gold_in_recipe_per_level = 5

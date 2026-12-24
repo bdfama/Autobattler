@@ -224,6 +224,7 @@ func brew() -> bool:
 	if _plan.is_empty():
 		return false
 	var plan := _plan
+	var brewed := slot.duplicate()
 	drop()
 	sim.command_log.append({"tick": sim.tick, "brew": true})
 	var recipe: RecipeData = plan["recipe"]
@@ -234,6 +235,7 @@ func brew() -> bool:
 	sim._emit("recipe", {"id": shape.id if shape != null else &"", "partial": plan["partial"] != null,
 		"right": plan["right"], "damage": plan["damage"], "burned": plan["burned"],
 		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "elements": plan["elements"]})
+	sim.gold_rules.on_brew(plan, brewed)
 	var you := sim.commander
 	var previous := [sim._current_element, sim._magic, sim._caster, sim._source, sim._no_marks, sim._mult_override]
 	sim._source = FightSources.source(&"recipe", id, shape.display_name if shape != null else "Failed Recipe", you)

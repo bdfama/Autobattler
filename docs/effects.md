@@ -26,7 +26,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `player_skill/commanders_strike` | Commander's Strike | none | nothing | 8 | huge burning sword sweep over the whole field |
 | `player_skill/last_order` | Last Order | none | nothing | 8 | burning banner that slams down |
 | `player_skill/meteor` | Meteor | none | nothing | 8 | meteor that falls and leaves a crater |
-| `spell/dark_strike` | Dark Strike (1 cards) | none | nothing | 6 | dark claw slash on one enemy |
+| `spell/dark_strike` | Dark Strike (2 cards) | none | nothing | 6 | dark claw slash on one enemy |
 | `spell/light_strike` | Light Strike (1 cards) | none | nothing | 6 | golden blade of light on one enemy |
 | `recipe/beam` | Pattern beam | ugly | code | 12 | huge beam of light with an impact |
 | `recipe/four` | Pattern four | ugly | code | 12 | four seals that spin and merge |
@@ -41,8 +41,8 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
 | `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
 | `spell/buff` | Buff (32 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
-| `spell/heal` | Heal (28 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
-| `spell/light` | Light (5 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
+| `spell/heal` | Heal (29 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
+| `spell/light` | Light (6 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
 | `recipe/hole` | Pattern hole | plain | code | 12 | black hole that sucks everything in |
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
@@ -116,7 +116,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/quake` | Thunderquake | ugly | code | 8 | cracked floor with lightning out of the cracks |
 | `spell/earth` | Earth (4 cards) | ugly | borrowed | 8 | rock spikes and roots that break out of the floor; now the rings of Bloom Tide |
 | `spell/fire_debuff` | Fire Debuff (4 cards) | ugly | code | 6 | smouldering floor with a melting armor mark |
-| `spell/lightning` | Lightning (4 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
+| `spell/lightning` | Lightning (5 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
 | `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
 | `zone/rain` | Rain | ugly | code | 5 | rain with puddles |
 | `zone/thorns` | Thorny cells | ugly | code | 5 | thorn vines over a floor cell |

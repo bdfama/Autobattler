@@ -57,7 +57,7 @@ const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## HP You pay yourself: Lone Wolf does not lower it.
 const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "overtime", "time_up", "zone_end", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "overtime", "time_up", "zone_end", "gold", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -84,6 +84,8 @@ static var relic_pool: Array[RelicData] = []
 var mult: TeamMult
 ## The timed charms; empty without any.
 var charm_rules := CharmRules.new()
+## Gold earned in the fight (heroes, cards, recipes).
+var gold_rules: GoldRules
 ## The recipe slot; does nothing without use_recipes().
 var recipes: RecipeRules
 ## A full charge bar of your side becomes a free skill card instead of casting when the turn runs
@@ -208,6 +210,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	mult = TeamMult.new(rules, _emit)
 	mult.scale_gains(rules.mult_gain_factor(act))
 	recipes = RecipeRules.new(self)
+	gold_rules = GoldRules.new(self, encounter)
 	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
 	rng.seed = seed_value
@@ -505,6 +508,20 @@ func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 ## (element -> times taken); call before start().
 func use_recipes(list: Array[RecipeData], levels: Dictionary, element_boosts: Dictionary = {}) -> void:
 	recipes.setup(list, levels, element_boosts)
+
+
+## The recipe gold of this Player (PlayerClassData); call before start().
+func use_gold(recipe_gold: int, recipe_gold_per_right: int) -> void:
+	gold_rules.use_gold(recipe_gold, recipe_gold_per_right)
+
+
+## Gold earned in this fight, and per kind and unit: {"kind", "unit", "amount"}.
+func gold_earned() -> int:
+	return gold_rules.earned()
+
+
+func gold_rows() -> Array[Dictionary]:
+	return gold_rules.rows()
 
 
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
@@ -1178,6 +1195,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
 	if totem_rules != null:
 		casts += totem_rules.on_spell(self, card.data)
+	gold_rules.casting = card
 	for _cast in casts:
 		for i in card.data.effects.size():
 			if card.data.effects[i] == null:
@@ -1189,6 +1207,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 				_spell["index"] = i
 			card.data.effects[i].apply(self, commander, card.effect_level() - 1)
 	_current_element = card.data.element
+	gold_rules.casting = null
 	if totem_rules != null:
 		totem_rules.after_spell(self, _spell["hits"])
 	if card.data.linger_turns > 0 and _aim != NO_AIM:
@@ -1779,6 +1798,7 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 			or (perk_rules != null and perk_rules.dodges(self, unit, foe)):
 		_emit("miss", {"source": unit.id, "target": foe.id})
 		return
+	gold_rules.on_attack(unit) # Before the damage: the last hit of a fight still pays.
 	var strength := unit.attack
 	var previous_source := _source
 	_source = attack_source
@@ -3321,6 +3341,7 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 		return
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
+	gold_rules.on_died(unit, killer) # Before _check_end(): the last kill pays.
 	if fusion_rules != null:
 		fusion_rules.on_died(self, unit)
 	if perk_rules != null:

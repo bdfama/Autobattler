@@ -852,10 +852,11 @@ func current_encounter() -> EncounterData:
 
 
 ## Gold for winning the current fight. The victory screen shows it before finish_battle() pays it out.
-func roll_battle_gold() -> int:
+## `earned`: what heroes and cards earned during the fight (BattleSim.gold_earned), counted by the first call.
+func roll_battle_gold(earned: int = 0) -> int:
 	if _rolled_gold < 0:
 		var encounter := current_encounter()
-		_rolled_gold = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
+		_rolled_gold = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win") + earned
 	return _rolled_gold
 
 
