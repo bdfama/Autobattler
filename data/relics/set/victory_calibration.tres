@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"speed": 6.0}
-mods = Array[Dictionary]([{"who": "class:2", "when": "grow", "stat": "speed", "value": "speed"}])
-text = "Rangers gain +{speed}% attack speed for every fight you win. Lose one stack when a hero falls."
+values = {"attacks": 0.25}
+mods = Array[Dictionary]([{"who": "class:2", "when": "grow", "stat": "speed", "value": "attacks"}])
+text = "Rangers gain {attacks} for every fight you win. Lose one stack when a hero falls."
 growth = 2
 max_stacks = 8
 needs = "class:2"

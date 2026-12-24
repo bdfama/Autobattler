@@ -53,4 +53,4 @@ func describe(power: float) -> String:
 			filled[key.trim_suffix("_power")] = HeroSkill.amount(power, value(key), 1.0)
 		else:
 			filled[key] = Effect.number(value(key))
-	return description.format(filled)
+	return description.format(GameRules.attack_placeholders(filled, values))

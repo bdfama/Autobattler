@@ -30,6 +30,8 @@ func run() -> void:
 	await _test_player_skills_and_jump()
 	await _test_player_hp()
 	await _test_turns()
+	await _test_first_placement()
+	await _test_no_energy()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -403,4 +405,53 @@ func _test_turns() -> void:
 	hit[0]["blocked"] = 70
 	_screen._apply_events(hit)
 	t.check(words.call(_screen._you_figure).has("Blocked 10"), "and over You, in HP")
+	_close()
+
+
+func _test_first_placement() -> void:
+	var screen: Control = await t._battle_screen(0)
+	var team: Node = screen._team
+	var run: Node = t.root.get_node("RunState")
+	var hero: CardInstance = run.bench()[0]
+	t.check(team.held == hero and not team.chooser.visible, "the only hero is picked up when the first fight opens")
+	t.check(screen._hint.text == "Click a yellow cell to place %s." % hero.data.display_name, "the hint names it: %s" % screen._hint.text)
+	t.check(screen._board.cell_at(Vector2(-1, -1)) == Vector2i(-1, -1) and not screen._valid_cells({"card": hero}).is_empty(), "cells to go to")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	t.root.push_input(escape)
+	await t.process_frame
+	t.check(team.held == null and team.chooser.visible, "Escape puts it down again")
+	screen.free()
+	screen = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	t.check(screen._team.held == null, "with a hero on the board nothing is picked up")
+	screen.free()
+	run.deck.clear()
+
+
+func _test_no_energy() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var view = _screen._hand_view
+	_screen.energy = 0
+	_give(["fireball"])
+	var card: CardInstance = _screen.hand[0]
+	var shown = view.card_of(card)
+	var banner: Control = shown.find_child("NoEnergy", true, false)
+	t.check(shown.short == "No energy" and not banner.is_visible_in_tree(), "no banner until touched")
+	shown.hovered.emit(true)
+	t.check(banner.is_visible_in_tree() and shown.find_child("RedGem", true, false).is_visible_in_tree()
+			and shown.face.modulate.r < 1.0, "hover: banner, red gem, dimmed")
+	t.check(_screen._hint.text.begins_with("No energy.") and _screen._hint.text.contains("recipe slot"), "the hint: %s" % _screen._hint.text)
+	shown.clicked.emit()
+	t.check(shown.shaking() and _screen.hand.has(card)
+			and _screen._energy_label.get_theme_color("font_color") == shown.SHORT_COLOR, "a click denies it")
+	shown.hovered.emit(false)
+	t.check(not banner.is_visible_in_tree(), "the banner leaves with the pointer")
+	if card.get_cost() > 1:
+		_screen.energy = 1
+		_screen._refresh_hand()
+		t.check(shown.short == "Needs %d energy" % card.get_cost(), "some energy: %s" % shown.short)
+	_screen.energy = 10
+	_screen._refresh_hand()
+	t.check(shown.short == "", "enough energy, no banner")
 	_close()

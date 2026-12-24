@@ -4,7 +4,7 @@ extends RefCounted
 ## in the BondRules that is passed in (lasting effects in `_active`, High Tide's `record`).
 
 const KINDS: Array[StringName] = [&"spare", &"cold", &"waltz", &"minds", &"throttle", &"breath", &"fox", &"blind", &"tall"]
-const THROTTLE_CAP := 150.0
+const THROTTLE_CAP := 3.0 ## Attacks per turn.
 const FOX_GAP := BattleSim.TICKS_PER_SECOND
 
 
@@ -301,9 +301,9 @@ static func after_attack(bonds: BondRules, sim: BattleSim, unit: BattleUnit, foe
 	var throttle := bonds._of(&"throttle")
 	if not throttle.is_empty() and throttle["unit"] == unit:
 		throttle["stacks"] += 1
-		var faster := minf(throttle["stacks"] * throttle["cast"]["data"].value("step"), THROTTLE_CAP)
+		var faster := minf(throttle["stacks"] * throttle["cast"]["data"].value("attacks"), THROTTLE_CAP)
 		unit.attack_cooldown = minf(unit.attack_cooldown,
-			maxf(sim._attack_interval(unit) / (1.0 + faster / 100.0), 1.0))
+			sim._attack_interval(unit, faster))
 	var blind := bonds._of(&"blind")
 	if not blind.is_empty() and blind["unit"] == unit:
 		var other: BattleUnit = null

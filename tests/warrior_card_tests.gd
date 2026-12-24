@@ -55,8 +55,8 @@ func _test_strikes() -> void:
 
 func _test_berserk() -> void:
 	var effect := t.card("berserk").effects[0] as StatModEffect
-	t.check(effect.get_stats(0)["speed"] == 40.0 and effect.get_stats(1)["speed"] == 50.0
-		and effect.get_seconds(1) == 6.0, "Berserk: 40%% then 50%% for 6 s")
+	t.check(effect.get_stats(0)["speed"] == 1.0 and effect.get_stats(1)["speed"] == 1.5
+		and effect.get_seconds(1) == 6.0, "Berserk: 1 then 1.5 attacks a turn for 6 s")
 	var sim := _fight()
 	var hero := sim.units[0]
 	var before := hero.attack_interval_ticks()

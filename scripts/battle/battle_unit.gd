@@ -2,6 +2,10 @@ class_name BattleUnit
 extends RefCounted
 ## Runtime state of one unit in a BattleSim: a hero, an enemy, or the player (commander).
 
+const MIN_HITS := 0.5
+const MAX_HITS := 10.0
+const ROOT_ATTACKS := 0.5
+
 enum Status {
 	BURN, ## Lose STACK_POWER HP per stack every second, then -1 stack.
 	POISON, ## Lose STACK_POWER HP per stack every second, then -1 stack.
@@ -12,7 +16,7 @@ enum Status {
 	SILENCE, ## Gains no mana; units without a mana bar lose rules.silence_attack_loss. -1 stack every second.
 	DISARM, ## Items do nothing; units without items lose rules.disarm_attack_loss. -1 stack every second.
 	STUN, ## Cannot move, attack or gain mana. Timed in ticks (stun_ticks); stacks = seconds rounded up.
-	ROOT, ## Cannot walk and attacks a third slower. -1 stack every second.
+	ROOT, ## Cannot walk and loses ROOT_ATTACKS. -1 stack every second.
 	SHOCK, ## Takes rules.shock_factor damage. -1 stack every second.
 }
 
@@ -58,7 +62,8 @@ var hp: int = 1
 var block: int = 0
 var attack: int = 0
 ## Ticks between basic attacks; a fraction, so a turn holds a whole number of hits.
-var attack_ticks: float = 10.0
+var attack_ticks: float = 10.0 ## Interval of the base hits, without any bonus.
+var bonus_hits: float = 0.0 ## Attacks per turn from gear and perks.
 var turn_ticks: float = 50.0 ## Ticks of one turn.
 var move_ticks: int = 5
 var attack_range: int = 1
@@ -162,15 +167,18 @@ func mod_of(stat: String) -> float:
 	return mod.get(stat, 0.0)
 
 
-## Ticks between basic attacks, with the speed changes of spells.
-func attack_interval_ticks() -> float:
-	var speed := mod_of("speed")
-	return attack_ticks if speed == 0.0 else maxf(attack_ticks / (1.0 + speed / 100.0), 1.0)
+## Ticks between basic attacks. `extra` is attacks per turn from where the unit stands.
+func attack_interval_ticks(extra: float = 0.0) -> float:
+	return maxf(turn_ticks / hits_per_turn(extra), 1.0)
 
 
-## Basic attacks in one turn; a fraction carries over to the next one.
-func hits_per_turn() -> float:
-	return turn_ticks / attack_interval_ticks()
+## Basic attacks in one turn: base hits plus every bonus; a fraction carries over to the next one.
+## The one place where attack speed is added up.
+func hits_per_turn(extra: float = 0.0) -> float:
+	var hits := turn_ticks / attack_ticks + bonus_hits + bonus_of("speed") + mod_of("speed") + extra
+	if get_status(Status.ROOT) > 0:
+		hits -= ROOT_ATTACKS
+	return clampf(hits, MIN_HITS, MAX_HITS)
 
 
 func is_alive() -> bool:

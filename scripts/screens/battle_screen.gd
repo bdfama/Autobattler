@@ -61,6 +61,7 @@ var _tag: Label
 ## The hero whose rail tile the pointer is on.
 var _hover_unit: BattleUnit
 var _energy_label: Label
+var _energy_flash: Tween
 var _you_bar: YouBar
 var _you_figure: PlayerFigure
 ## Aiming a card from the hand. The fight stands still meanwhile.
@@ -359,8 +360,15 @@ func _build_hand() -> void:
 		var press := event as InputEventMouseButton
 		if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT and _can_slot_card(view.instance):
 			_slot_drag = view.instance
+		# A card you can't pay, let go on the field.
+		if press != null and not press.pressed and press.button_index == MOUSE_BUTTON_LEFT \
+				and _energy_short(view.instance) != "" and not view.covers_point(press.global_position) \
+				and _board.cell_at(press.global_position) != Vector2i(-1, -1) and not _ui_covers(press.global_position):
+			_deny(view.instance)
 		_aim.card_input(event, view))
-	_hand_view.hover_changed.connect(func(_view: HandCard) -> void: _sync_range())
+	_hand_view.hover_changed.connect(func(_view: HandCard) -> void:
+		_sync_range()
+		_update_hint())
 	add_child(_hand_view)
 
 	_note = PanelContainer.new()
@@ -468,6 +476,17 @@ func _set_prep_step(step: Phase) -> void:
 	_update_step()
 	_update_hint()
 	_sync_prep_ui()
+	_pick_up_only_hero()
+
+
+## Empty board and just one hero that can be placed (the first fight): it is in the hand already.
+func _pick_up_only_hero() -> void:
+	if phase != Phase.DEPLOY or not RunState.board.is_empty() or not RunState.places_heroes():
+		return
+	var ready := RunState.bench().filter(func(c: CardInstance) -> bool:
+		return c.data.kind == CardData.Kind.HERO and not c.data.is_totem() and _hero_cost(c) <= energy)
+	if ready.size() == 1:
+		_team.pick_up(ready[0])
 
 
 ## The main button: on to the skills if any are loose, else into the fight.
@@ -835,7 +854,8 @@ func _show_cards() -> void:
 		var data := card.data
 		var item := {"key": "c:%s:%d" % [data.id, card.level], "card": card, "element": int(data.element),
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
-			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left)}
+			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left),
+			"short": _energy_short(card)}
 		if fighting and data.is_castable():
 			_add_outlook(item, sim.outlook(card, _aimed_at() if _aim.card == card else BattleSim.NO_AIM))
 		items.append(item)
@@ -1050,8 +1070,11 @@ func _update_hint() -> void:
 	elif _aim.active():
 		_hint.text = _aim.hint()
 	elif phase == Phase.FIGHT:
+		var hovered := _hand_view.hovered_card()
 		if not sim.planning:
 			_hint.text = "Fight!"
+		elif hovered != null and hovered.instance != null and _energy_short(hovered.instance) != "":
+			_hint.text = _short_hint(hovered.instance)
 		elif _slot_open():
 			_hint.text = "Click or drag a card to play it. Right click: into the recipe slot."
 		else:
@@ -1073,7 +1096,7 @@ func _update_hint() -> void:
 	elif _hero_cost(_team.held) > energy:
 		_hint.text = "%d energy needed." % _hero_cost(_team.held)
 	else:
-		_hint.text = "Click a yellow cell."
+		_hint.text = "Click a yellow cell to place %s." % _team.held.data.display_name
 
 
 func _update_energy_label() -> void:
@@ -1191,7 +1214,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 	elif phase == Phase.FIGHT and not sim.planning:
 		_hint.text = "Wait for your turn."
 	elif card.get_cost() > energy:
-		_hint.text = "%d energy needed." % card.get_cost()
+		_deny(card)
 	elif phase == Phase.FIGHT:
 		_aim.cancel()
 		if card.data.is_aimed() or (card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()):
@@ -1232,6 +1255,37 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 		deck.put_away(card)
 	_refresh_hand()
 	return true
+
+
+## "No energy" / "Needs 2 energy" for a hand card you can't pay in your turn, else "".
+func _energy_short(card: CardInstance) -> String:
+	if phase != Phase.FIGHT or sim == null or not sim.planning or not card.data.is_castable() or card.get_cost() <= energy:
+		return ""
+	return "No energy" if energy <= 0 else "Needs %d energy" % card.get_cost()
+
+
+func _short_hint(card: CardInstance) -> String:
+	var text := "%s." % _energy_short(card)
+	return text + " Right click or drag: into the recipe slot for free." if _can_slot_card(card) else text
+
+
+## The card shakes, the energy flashes red.
+func _deny(card: CardInstance) -> void:
+	_hint.text = _short_hint(card)
+	var view := _hand_view.card_of(card)
+	if view != null:
+		view.shake()
+	Sfx.play("recipe_wrong")
+	if _energy_flash != null:
+		_energy_flash.kill()
+	_energy_label.reset_size()
+	_energy_label.pivot_offset = _energy_label.size / 2.0
+	_energy_label.add_theme_color_override("font_color", HandCard.SHORT_COLOR)
+	_energy_flash = create_tween()
+	for i in 2:
+		_energy_flash.tween_property(_energy_label, "scale", Vector2.ONE * 1.35, 0.1)
+		_energy_flash.tween_property(_energy_label, "scale", Vector2.ONE, 0.15)
+	_energy_flash.tween_callback(_energy_label.add_theme_color_override.bind("font_color", UiKit.GOLD))
 
 
 # ---------------------------------------------------------------- recipe slot

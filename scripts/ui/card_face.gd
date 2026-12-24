@@ -133,6 +133,11 @@ func set_glow(color: Color, strength: float) -> void:
 	_glow.queue_redraw()
 
 
+## Where the cost gem sits.
+func cost_center() -> Vector2:
+	return look.cost_rect.get_center() * _k
+
+
 func set_dimmed(on: bool) -> void:
 	modulate = Color(0.55, 0.55, 0.55) if on else Color.WHITE
 

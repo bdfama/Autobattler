@@ -15,6 +15,7 @@ const DETONATE_COLOR := Color("ff7a2d")
 const GAIN_COLOR := Color("ffd23c")
 const STRIP_BREAK := Color("b3301c")
 const STRIP_BRIDGE := Color("0f6b5d")
+const SHORT_COLOR := Color("ff3b30")
 
 ## "c:<card>:<level>" or "s:<skill>".
 var key: String = ""
@@ -37,6 +38,13 @@ var strip_bottom: String = ""
 ## Where the hand put it.
 var target: Vector2
 var face: CardFace
+## "No energy" or "Needs 2 energy" when the card costs more than you have, else "".
+var short: String = ""
+## Over the face, so dimming does not darken it: the banner and the red cost gem.
+var _short := Control.new()
+var _banner := PanelContainer.new()
+var _gem := Panel.new()
+var _shake: Tween
 var _face_info: Dictionary = {}
 var _ghosts := Control.new()
 var _count := PanelContainer.new()
@@ -61,6 +69,7 @@ func _init() -> void:
 	_count.visible = false
 
 	add_child(_count)
+	_build_short()
 	mouse_entered.connect(func() -> void: hovered.emit(true))
 	mouse_exited.connect(func() -> void: hovered.emit(false))
 
@@ -81,6 +90,64 @@ static func _pixel_label(font_size: int) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
+
+
+func _build_short() -> void:
+	_short.name = "Short"
+	_short.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_short.visible = false
+	add_child(_short)
+	var style := _plate(Color("c8140c"))
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	_banner.name = "NoEnergy"
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_theme_stylebox_override("panel", style)
+	var text := _pixel_label(20)
+	text.name = "Text"
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_child(text)
+	_banner.position = Vector2(6, 46)
+	_banner.custom_minimum_size.x = SIZE.x - 12
+	_short.add_child(_banner)
+	var disc := _plate(Color("c8140c"))
+	disc.set_corner_radius_all(20)
+	_gem.name = "RedGem"
+	_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gem.add_theme_stylebox_override("panel", disc)
+	var cost := _pixel_label(20)
+	cost.name = "Cost"
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cost.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_gem.add_child(cost)
+	_short.add_child(_gem)
+
+
+func set_short(text: String) -> void:
+	short = text
+	(_banner.get_node("Text") as Label).text = text
+	_banner.reset_size()
+	if face != null:
+		var side := 26.0
+		_gem.size = Vector2.ONE * side
+		_gem.position = face.cost_center() - _gem.size / 2.0
+		(_gem.get_node("Cost") as Label).text = str(_face_info.get("cost", ""))
+	_apply()
+
+
+## A short sideways shake: this card can't be played.
+func shake() -> void:
+	if _shake != null:
+		_shake.kill()
+	_shake = create_tween()
+	for x: float in [-9.0, 8.0, -6.0, 4.0, 0.0]:
+		_shake.tween_property(face, "position:x", x, 0.05)
+		_shake.parallel().tween_property(_short, "position:x", x, 0.05)
+
+
+func shaking() -> bool:
+	return _shake != null and _shake.is_running()
 
 
 ## The card shown; redrawn only when something on it changed.
@@ -157,7 +224,10 @@ func set_state(p_filtered: bool, p_selected: bool, p_hovered: bool) -> void:
 func _apply() -> void:
 	if face == null:
 		return
-	face.set_dimmed(dimmed and not is_hovered)
+	face.set_dimmed(dimmed and (not is_hovered or short != ""))
+	_short.visible = short != "" and is_hovered
+	if _short.visible:
+		face.show_strip(false)
 	if selected:
 		face.set_glow(Color.WHITE, 1.0)
 	elif outcome == "break":

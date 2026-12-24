@@ -201,8 +201,7 @@ func stat_rows() -> Array:
 		for item in instance.items:
 			hp += item.data.bonus_hp * item.level
 			attack += item.data.bonus_attack * item.level
-			if item.data.bonus_attack_speed != 0:
-				hits /= maxf(1.0 - item.data.bonus_attack_speed * item.level / 100.0, 0.2)
+			hits = clampf(hits + item.data.bonus_attacks * item.level, BattleUnit.MIN_HITS, BattleUnit.MAX_HITS)
 	var growth := u.hero_class if u.hero_class != null else HeroClassData.new()
 	var up := level - 1 if u.hero_class != null else 0
 	var rows: Array = [

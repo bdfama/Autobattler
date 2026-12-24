@@ -171,8 +171,9 @@ func sync(sim: BattleSim) -> void:
 		if on:
 			var stats := {}
 			for stat: String in ["speed", "regen", "lifesteal"]:
-				if unit.tile.values.has(stat):
-					stats[stat] = _value(unit, stat)
+				var key := "attacks" if stat == "speed" else stat
+				if unit.tile.values.has(key):
+					stats[stat] = _value(unit, key)
 			var credited := _credit(sim, unit)
 			sim.add_mod(unit, "tile:low", stats, 0.0)
 			sim._source = credited
@@ -198,7 +199,7 @@ func move_delay(sim: BattleSim, unit: BattleUnit) -> int:
 				percent = _value(unit, "move")
 				if unit.tile.rule == &"move_after_leaving":
 					# The same key again only renews it.
-					sim.add_mod(unit, "tile:left", {"speed": _value(unit, "speed")}, 0.0)
+					sim.add_mod(unit, "tile:left", {"speed": _value(unit, "attacks")}, 0.0)
 			&"low_hp_mods":
 				if _below(unit, _value(unit, "below")):
 					percent = _value(unit, "move")
@@ -452,7 +453,7 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 		return
 	match unit.tile.rule:
 		&"slow_hit":
-			sim.add_mod(foe, SLOW_KEY, {"speed": -_value(unit, "slow")}, _value(unit, "seconds"))
+			sim.add_mod(foe, SLOW_KEY, {"speed": -_value(unit, "slow_attacks")}, _value(unit, "seconds"))
 		&"super_toxin":
 			var caster := sim._caster
 			sim._caster = unit
@@ -553,7 +554,7 @@ func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 func _ally_bonus(sim: BattleSim, unit: BattleUnit) -> void:
 	var deaths := int(unit.flags.get("t_deaths", 0))
 	if deaths > 0:
-		sim.add_mod(unit, "tile:ally", {"magic": _value(unit, "magic") * deaths, "speed": _value(unit, "speed") * deaths}, 0.0)
+		sim.add_mod(unit, "tile:ally", {"magic": _value(unit, "magic") * deaths, "speed": _value(unit, "attacks") * deaths}, 0.0)
 
 
 func _teleport_behind_weakest(sim: BattleSim, unit: BattleUnit) -> void:

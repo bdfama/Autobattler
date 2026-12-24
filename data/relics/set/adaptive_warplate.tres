@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"armor": 2.0, "cost_speed": 12.0}
-mods = Array[Dictionary]([{"who": "class:1", "when": "grow", "stat": "arm", "value": "armor"}, {"who": "class:1", "when": "always", "stat": "speed", "value": "-cost_speed"}])
-text = "Sentinels gain +{armor}% damage resist for every fight you win. They have -{cost_speed}% attack speed."
+values = {"armor": 2.0, "cost_attacks": 0.5}
+mods = Array[Dictionary]([{"who": "class:1", "when": "grow", "stat": "arm", "value": "armor"}, {"who": "class:1", "when": "always", "stat": "speed", "value": "-cost_attacks"}])
+text = "Sentinels gain +{armor}% damage resist for every fight you win. They get {-cost_attacks}."
 growth = 1
 max_stacks = 8
 needs = "class:1"

@@ -12,7 +12,7 @@ const FLAGS: Array[String] = ["undying", "unstoppable", "rootproof", "endless_bu
 const BAD_WHEN_POSITIVE: Array[String] = ["taken", "miss", "endless_burn"]
 const WORDS := {
 	"attack": "%s%% attack", "magic": "%s%% magic damage", "armor": "%s armor", "magic_resist": "%s magic resist",
-	"crit": "%s%% crit chance", "resist": "%s elemental resist", "speed": "%s%% attack speed",
+	"crit": "%s%% crit chance", "resist": "%s elemental resist",
 	"mana": "%s%% charge", "dealt": "%s%% damage", "taken": "%s%% damage taken",
 	"crit_damage": "%s%% crit damage", "healed": "%s%% healing received", "lifesteal": "%s%% lifesteal",
 	"dodge": "%s%% dodge", "miss": "%s%% miss chance", "reaction": "%s%% reaction damage",
@@ -39,9 +39,21 @@ func get_stats(level: int) -> Dictionary:
 		var value := float(stats[key])
 		if not stat in FLAGS:
 			value *= 1.0 + growth * level
-			value = snappedf(value, 0.1) if stat == "regen" else roundf(value)
+			match stat:
+				"speed":
+					value = _attacks_step(float(stats[key]), value)
+				"regen":
+					value = snappedf(value, 0.1)
+				_:
+					value = roundf(value)
 		out[stat] = value
 	return out
+
+
+## Attacks per turn grow in halves (quarters for small amounts) and never reach 0.
+static func _attacks_step(base: float, grown: float) -> float:
+	var step := 0.5 if absf(base) >= 0.5 else 0.25
+	return signf(base) * maxf(absf(snappedf(grown, step)), step)
 
 
 func get_seconds(level: int) -> float:
@@ -71,6 +83,8 @@ static func _stat_word(stat: String, value: float) -> String:
 			return "immune to root"
 		"endless_burn":
 			return "Burn that does not wear off"
+		"speed":
+			return GameRules.attacks_text(value)
 		"burn_attackers":
 			return "%s Burn on whoever hits" % number(value)
 		"regen":

@@ -6,8 +6,8 @@ extends RefCounted
 ## when the slot fills. Off until BattleSim.use_recipes().
 
 const SIZE := 4
-## Attack speed of the heroes while a recipe's haste lasts.
-const HASTE_PERCENT := 30.0
+## Attacks per turn the heroes get while a recipe's haste lasts.
+const HASTE_ATTACKS := 1.0
 const HASTE_KEY := "recipe:haste"
 ## Source id of a brew that is no recipe.
 const MISS := &"miss"
@@ -293,7 +293,7 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 			sim.heal(unit, roundi(unit.max_hp * recipe.heal), sim.commander)
 	if recipe.haste_seconds > 0.0:
 		for unit in heroes:
-			sim.add_mod(unit, HASTE_KEY, {"speed": HASTE_PERCENT}, recipe.haste_seconds)
+			sim.add_mod(unit, HASTE_KEY, {"speed": HASTE_ATTACKS}, recipe.haste_seconds)
 	if recipe.charge_own_skills:
 		for i in sim.player_skills.size():
 			var full := sim.player_skills[i].data.player_charge_turns()

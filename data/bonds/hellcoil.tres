@@ -22,5 +22,5 @@ love_line = "I hate losing. And I lost my heart. To you. Ugh."
 love_answer = "Call it a draw. I love you."
 love_reply = "A draw?! ...Fine. Best draw ever."
 skill_name = "Full Throttle"
-description = "For 2 turns every hit makes its next attack {step}% faster."
-values = {"seconds": 10.0, "step": 15.0}
+description = "For 2 turns every hit stacks {attacks} on its next attack."
+values = {"seconds": 10.0, "attacks": 0.5}

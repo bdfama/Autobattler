@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"bounty"
-values = {"execute": 18.0, "speed": 20.0, "cost_healthy": 10.0}
+values = {"execute": 18.0, "attacks": 1.0, "cost_healthy": 10.0}
 mods = Array[Dictionary]([])
-text = "Assassins finish off enemies below {execute}% HP (bosses: half of that) and get +{speed}% attack speed for a short time. They deal {cost_healthy}% less to enemies above 70% HP."
+text = "Assassins finish off enemies below {execute}% HP (bosses: half of that) and get {attacks} for a short time. They deal {cost_healthy}% less to enemies above 70% HP."
 growth = 0
 max_stacks = 0
 needs = "class:4"

@@ -647,8 +647,9 @@ static func short_note(text: String) -> String:
 	for pair: Array in [["immune to stun, root, silence and disarm", "unstoppable"], ["immune to root", "rootproof"],
 			["can't drop below 1 HP", "undying"], ["Burn that does not wear off", "endless Burn"],
 			["Burn on whoever hits", "Burn thorns"], ["HP regen per turn", "regen"], ["magic damage", "magic"],
-			["magic resist", "M.resist"], ["attack speed", "speed"], ["miss chance", "miss"],
-			["damage taken", "taken"], ["reaction damage", "reaction"], ["healing received", "healing"]]:
+			["magic resist", "M.resist"], ["miss chance", "miss"],
+			["damage taken", "taken"], ["reaction damage", "reaction"], ["healing received", "healing"],
+			[" per turn", "/turn"]]:
 		text = text.replace(pair[0], pair[1])
 	var parts := text.split(", ", false)
 	if parts.size() <= 2:

@@ -729,14 +729,9 @@ func turn_ticks_left() -> int:
 
 ## A gear piece; a fused skill (`part`) does the work of both, with their bonuses added up.
 func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
-	var speed := item.data.bonus_attack_speed * item.level
 	_apply_gear(unit, item.data, item.level)
 	if item.part != null:
-		speed += item.part.bonus_attack_speed * item.part_level
 		_apply_gear(unit, item.part, item.part_level)
-	if speed != 0:
-		var factor := maxf(1.0 - speed / 100.0, 0.2)
-		unit.attack_ticks = maxf(unit.attack_ticks * factor, 1.0)
 
 
 func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
@@ -745,6 +740,7 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 	unit.max_hp += data.bonus_hp * level
 	unit.hp += data.bonus_hp * level
 	unit.crit_chance += data.bonus_crit * level
+	unit.bonus_hits += data.bonus_attacks * level
 	unit.magic_power += data.bonus_magic * level
 	var skill := {"id": data.id, "name": data.display_name} if data.kind == CardData.Kind.SKILL else {}
 	if data.every_n_attacks > 0:
@@ -1499,8 +1495,7 @@ func _act(unit: BattleUnit) -> void:
 	if unit.is_totem() or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	var rooted := unit.get_status(BattleUnit.Status.ROOT) > 0
-	if not rooted or tick % 3 != 0:
-		unit.attack_cooldown -= 1
+	unit.attack_cooldown -= 1
 	unit.move_cooldown -= 1
 	if _casting.has(unit):
 		_walk_to_cast(unit, rooted)
@@ -2751,10 +2746,10 @@ func _tick_spot(unit: BattleUnit) -> void:
 		_source = previous_source
 
 
-func _attack_interval(unit: BattleUnit) -> float:
-	var ticks := unit.attack_interval_ticks()
+func _attack_interval(unit: BattleUnit, extra: float = 0.0) -> float:
 	if spot_of(unit) == BoardLayout.Spot.MIRE:
-		ticks *= 1.0 + rules.spot_mire_percent / 100.0
+		extra -= rules.spot_mire_attacks
+	var ticks := unit.attack_interval_ticks(extra)
 	if perk_rules != null and perk_rules.standing(unit):
 		ticks = maxf(ticks / 2.0, 1.0)
 	return ticks if fusion_rules == null else fusion_rules.hasted(unit, ticks)
@@ -3957,8 +3952,6 @@ func _refresh_mods(unit: BattleUnit) -> void:
 	for stat: String in ["dodge", "miss", "lifesteal"]:
 		if total.has(stat):
 			total[stat] = clampf(total[stat], 0.0, 60.0)
-	if total.has("speed"):
-		total["speed"] = clampf(total["speed"], -60.0, 60.0)
 	if total.has("taken"):
 		total["taken"] = maxf(total["taken"], -60.0)
 	unit.mod = total

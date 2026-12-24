@@ -480,7 +480,7 @@ func _test_spell_upgrades_and_passives() -> void:
 	skilled["card"].items.append(CardInstance.new(card("swift_strikes")))
 	skilled["card"].items.append(CardInstance.new(card("flame_edge"), 2))
 	var unit := _sim([skilled], "slimes").units[0]
-	check(unit.attack_ticks < plain.attack_ticks, "Swift Strikes makes the hero attack faster")
+	check(unit.hits_per_turn() > plain.hits_per_turn(), "Swift Strikes makes the hero attack faster")
 	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
 	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
 		"Flame Edge hits with its own level and element")
@@ -1848,7 +1848,7 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "Passive: +20% attack speed, every other attack deals +10 fire damage",
+	check(card("fire_attack").build_description(1) == "Passive: +1 attack per turn, every other attack deals +10 fire damage",
 		"fire attack text: " + card("fire_attack").build_description(1))
 	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one stuns for half a turn",
 		"concussion text: " + card("concussion").build_description(2))
@@ -2607,8 +2607,8 @@ func _test_hybrids_and_fused_skills() -> void:
 		return _sim([entry], "slimes").units[0]
 	var plain := _sim([_hero("thorn_archer", Vector2i(3, 9), 2)], "slimes").units[0]
 	var double: BattleUnit = fused.call("swift_strikes", "fire_attack")
-	var speed := card("swift_strikes").bonus_attack_speed + card("fire_attack").bonus_attack_speed
-	check(double.attack_ticks == int(round(plain.attack_ticks * (1.0 - speed / 100.0))), "fused speed adds up")
+	var more := card("swift_strikes").bonus_attacks + card("fire_attack").bonus_attacks
+	check(is_equal_approx(double.hits_per_turn(), plain.hits_per_turn() + more), "fused speed adds up")
 	check(double.nth_attacks.size() == 1, "fused keeps the hit-count passive")
 	var mixed: BattleUnit = fused.call("fire_nova", "earth_spike")
 	check(mixed.skill_casts.size() == 2 and mixed.skill_casts.any(func(c: Dictionary) -> bool: return c["name"] == "Magma Eruption"),
@@ -2674,7 +2674,10 @@ func _test_rule_relics() -> void:
 		count += 1
 		check(not relic.build_description().contains("{"), "%s fills in its numbers" % relic.id)
 		var changed := false
-		for setup in 6:
+		for setup in 12:
+			# A rare trigger (Steam Blast) gets six more teams, of Water and Fire heroes.
+			if setup >= 6 and changed:
+				break
 			var logs: Array = []
 			for with_relic in 2:
 				if with_relic == 0 and plain.has(setup):
@@ -2686,6 +2689,8 @@ func _test_rule_relics() -> void:
 					cards = cards.filter(func(c: CardData) -> bool: return c.unit.unit_class == UnitData.UnitClass.WARRIOR)
 				if setup == 5:
 					cards = cards.filter(func(c: CardData) -> bool: return c.element == CardData.Element.FIRE)
+				if setup >= 6:
+					cards = cards.filter(func(c: CardData) -> bool: return c.element in [CardData.Element.WATER, CardData.Element.FIRE])
 				for i in 5:
 					var card: CardData = cards[(setup * 5 + i * 3) % cards.size()]
 					var hero := CardInstance.new(card, 2 + setup % 2)
@@ -3708,7 +3713,7 @@ func _test_class_heroes() -> void:
 		for index in HeroSkill.TEMPLATES.size():
 			var template := HeroSkill.TEMPLATES[index]
 			check(not template.has("status") or unit.skill_statuses[index] != HeroSkill.NO_STATUS, "%s skill %d has a status" % [unit.id, index])
-	check(types[UnitData.HeroType.NATURE] == 20 and types[UnitData.HeroType.MECH] == 20, "20 Nature and 20 Mech heroes")
+	check(types[UnitData.HeroType.NATURE] == 21 and types[UnitData.HeroType.MECH] == 19, "21 Nature and 19 Mech heroes")
 	check(lib.hero_classes.size() == 6, "six hero classes")
 	# Picking skills: 3 of 5 from level 3, nothing to pick before.
 	var hero := CardInstance.new(card("emberroot"), 3)
@@ -4346,8 +4351,8 @@ func _test_spell_effects() -> void:
 	sim.add_mod(foe, "b", {"taken": -90.0}, 0.0)
 	check(hit.call(100) == 60, "taken is capped")
 	foe.mods.clear()
-	sim.add_mod(foe, "d", {"dodge": 100.0, "speed": -90.0, "healed": -50.0}, 0.0)
-	check(foe.mod_of("dodge") == 60.0 and is_equal_approx(foe.attack_interval_ticks(), foe.attack_ticks / 0.4), "caps and speed")
+	sim.add_mod(foe, "d", {"dodge": 100.0, "speed": -9.0, "healed": -50.0}, 0.0)
+	check(foe.mod_of("dodge") == 60.0 and is_equal_approx(foe.hits_per_turn(), BattleUnit.MIN_HITS), "caps and speed floor")
 	sim.add_mod(hero, "m", {"miss": 60.0}, 0.0)
 	sim.take_events()
 	for i in 30:
@@ -5988,7 +5993,7 @@ func _test_floor_spots() -> void:
 	check(sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "spot" and not e["on"]), "stepping off is reported")
 	var interval := sim._attack_interval(hero)
 	sim.place_unit(hero, Vector2i(3, 9))
-	check(is_equal_approx(sim._attack_interval(hero), interval * 1.25), "Mire: slower attacks")
+	check(is_equal_approx(sim.turn_ticks() / sim._attack_interval(hero), sim.turn_ticks() / interval - 0.5), "Mire: slower attacks")
 	check(sim.spot_of(sim.commander) == -1, "You stand on no spot")
 	var enemy: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
 	enemy.cell = Vector2i(4, 9)
@@ -6197,7 +6202,7 @@ func _test_buff_tile_rules() -> void:
 	foe = foes.call(sim)[0]
 	sim._attack(sim.units[0], foe)
 	sim._attack(sim.units[0], foe)
-	check(foe.mod_of("speed") == -25.0, "attacks slow, without stacking")
+	check(foe.mod_of("speed") == -0.5, "attacks slow, without stacking")
 	sim = make.call("super_toxin")
 	hero = sim.units[0]
 	foe = foes.call(sim)[0]
@@ -6289,7 +6294,7 @@ func _test_buff_tile_rules() -> void:
 	check(1000 - foe.hp == int(round(hero.max_hp * 0.25)) and foes.call(sim)[1].hp == 1000, "explodes on death")
 	sim = make.call("ascension", "golem_pair", true)
 	sim.lose_hp(sim.units[1], 100000, "Burn")
-	check(sim.units[0].magic_power == 10 and sim.units[0].mod_of("speed") == 10.0, "grows when an ally dies")
+	check(sim.units[0].magic_power == 10 and sim.units[0].mod_of("speed") == 0.5, "grows when an ally dies")
 	sim = make.call("execution_mark")
 	foe = foes.call(sim)[0]
 	foe.hp = 200
@@ -6325,7 +6330,7 @@ func _test_buff_tile_rules() -> void:
 	sim = make.call("war_drum")
 	hero = sim.units[0]
 	hero.move_ticks = 6
-	check(hero.mod_of("speed") == 0.0 and sim.tile_rules.move_delay(sim, hero) == 4 and hero.mod_of("speed") == 20.0,
+	check(hero.mod_of("speed") == 0.0 and sim.tile_rules.move_delay(sim, hero) == 4 and hero.mod_of("speed") == 1.0,
 		"faster steps and attacks from the first step off the tile")
 	sim = make.call("speed_crystal")
 	check(sim.units[0].mod_of("attack") == 5.0, "movement speed becomes attack")
@@ -6333,7 +6338,7 @@ func _test_buff_tile_rules() -> void:
 	hero = sim.units[0]
 	hero.hp = 1
 	sim._sync_spots()
-	check(hero.mod_of("speed") == 15.0 and hero.mod_of("lifesteal") == 20.0, "night hunt wakes up when low")
+	check(hero.mod_of("speed") == 0.5 and hero.mod_of("lifesteal") == 20.0, "night hunt wakes up when low")
 
 	# Every tile on a hero in act 3; starting elsewhere changes nothing.
 	var heroes := _class_heroes()

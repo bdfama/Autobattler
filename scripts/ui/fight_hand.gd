@@ -140,6 +140,7 @@ func set_items(p_items: Array[Dictionary]) -> void:
 		view.set_face(top["info"])
 		view.set_count(stack.size())
 		view.set_dimmed(top.get("dimmed", false))
+		view.set_short(top.get("short", ""))
 		view.set_outcome(top.get("outcome", ""))
 		var strip: Array = top.get("strip", ["", "", Color.WHITE])
 		view.set_strip(strip[0], strip[1], strip[2])
@@ -277,7 +278,7 @@ func _layout() -> void:
 			at = Vector2(clampf(x - 3.0, 330.0, 1280.0 - width * HOVER_SCALE - 4.0), HOVER_TOP)
 		view.set_state(off, chosen, up)
 		# In a crowded hand only the red glow fits; the skill it sets off shows once the card is raised.
-		view.face.show_strip(step >= STRIP_ROOM or i == count - 1 or up or chosen)
+		view.face.show_strip((step >= STRIP_ROOM or i == count - 1 or up or chosen) and not (up and view.short != ""))
 		view.target = at.round()
 		if not view.has_meta(&"flying"):
 			view.position = view.target

@@ -13,7 +13,6 @@ extends RefCounted
 ##       regen (% HP per second) | smana (points) | maxmana (%).
 
 const NEVER := 1 << 30
-const MAX_SPEED := 60.0
 const MAX_STEAL := 30.0
 const YOU_STEAL := 1.0 / 3.0 ## You deal so much alone that full lifesteal can't be beaten.
 const MAX_REDUCTION := -50.0
@@ -193,7 +192,6 @@ func setup(sim: BattleSim) -> void:
 		_setup_hero(sim, unit)
 	for unit in sim.units + ([sim.commander] as Array[BattleUnit]):
 		unit.flags["base_attack"] = unit.attack
-		unit.flags["base_ticks"] = unit.attack_ticks
 	if has(&"rearguard"):
 		var empty := 0
 		for x in BattleSim.BOARD_WIDTH:
@@ -230,7 +228,6 @@ func setup_companions(sim: BattleSim) -> void:
 		unit.flags.merge({"zone": -1, "alone": false, "led": false, "column": false, "mono": mono, "purist": not merged})
 		_setup_hero(sim, unit)
 		unit.flags["base_attack"] = unit.attack
-		unit.flags["base_ticks"] = unit.attack_ticks
 		_refresh_unit(sim, unit)
 		# Some classes draw their skill power from HP.
 		unit.max_hp = maxi(int(round(unit.max_hp * maxf(1.0 + unit.bonus_of("hp") / 100.0, 0.4))), 1)
@@ -408,8 +405,6 @@ func _refresh_unit(sim: BattleSim, unit: BattleUnit) -> void:
 		var value := int(total.get("res", 0.0) + total.get(key, 0.0))
 		unit.resists[element] = unit.resists.get(element, 0) + value - int(unit.bonus_applied.get(key, 0))
 		unit.bonus_applied[key] = value
-	var speed := clampf(total.get("speed", 0.0), -MAX_SPEED, MAX_SPEED)
-	unit.attack_ticks = maxf(float(unit.flags.get("base_ticks", unit.attack_ticks)) / (1.0 + speed / 100.0), 1.0)
 
 
 func _sum(total: Dictionary, stat: String, amount: float) -> void:
@@ -418,8 +413,8 @@ func _sum(total: Dictionary, stat: String, amount: float) -> void:
 
 func _special_stats(sim: BattleSim, unit: BattleUnit, total: Dictionary, opening: bool, opening_speed: float) -> void:
 	if has(&"singularity") and not opening:
-		_sum(total, "arm", opening_speed * val(&"singularity", "convert") / 100.0)
-		_sum(total, "mregen", opening_speed * val(&"singularity", "convert") / 100.0)
+		_sum(total, "arm", opening_speed * val(&"singularity", "convert"))
+		_sum(total, "mregen", opening_speed * val(&"singularity", "convert"))
 	if has(&"metronome"):
 		if (sim.tick / BattleSim.TICKS_PER_SECOND) % 2 == 0:
 			_sum(total, "dealt", val(&"metronome", "dealt"))
@@ -577,7 +572,7 @@ func _bunker(sim: BattleSim, team: Array[BattleUnit]) -> void:
 			_move_next_to(sim, unit, tank)
 		add_timed(sim, unit, "arm", tank.armor * val(&"bunker", "share") / 100.0, -1.0)
 		add_timed(sim, unit, "mr", tank.magic_resist * val(&"bunker", "share") / 100.0, -1.0)
-		add_timed(sim, unit, "speed", -val(&"bunker", "cost_speed"), -1.0)
+		add_timed(sim, unit, "speed", -val(&"bunker", "cost_attacks"), -1.0)
 
 
 func _on_second(sim: BattleSim, second: int, opening: bool) -> void:
@@ -666,7 +661,7 @@ func _wake(sim: BattleSim, unit: BattleUnit) -> void:
 		unit.flags["hologram"] = true
 		unit.hp = maxi(int(unit.max_hp * val(&"phoenix_chip", "hp") / 100.0), 1)
 		sim.report_hp(unit, "Phoenix", unit.hp)
-		add_timed(sim, unit, "speed", val(&"phoenix_chip", "speed"), -1.0)
+		add_timed(sim, unit, "speed", val(&"phoenix_chip", "attacks"), -1.0)
 	elif unit.flags.has("pod"):
 		unit.flags.erase("pod")
 		var as_stasis_pod := _as(sim, &"stasis_pod")
@@ -815,7 +810,7 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			and target.hp < target.max_hp * val(&"bounty", "execute") / (200.0 if target.is_boss else 100.0):
 		var as_bounty := _as(sim, &"bounty")
 		sim.lose_hp(target, target.hp, "Execute", source)
-		add_timed(sim, source, "speed", val(&"bounty", "speed"), 3.0)
+		add_timed(sim, source, "speed", val(&"bounty", "attacks"), 3.0)
 		sim.restore_source(as_bounty)
 		_flash(sim, &"bounty")
 		return
@@ -932,13 +927,13 @@ func _enemy_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 		_flash(sim, &"predator")
 	if has(&"first_blood") and _ready_for(sim, "first_blood", -1.0):
 		for hero in _heroes(sim):
-			add_timed(sim, hero, "speed", val(&"first_blood", "speed"), val(&"first_blood", "seconds"))
+			add_timed(sim, hero, "speed", val(&"first_blood", "attacks"), val(&"first_blood", "seconds"))
 			sim.add_mana(hero, GameRules.charge_share(int(val(&"first_blood", "mana"))))
 		_flash(sim, &"first_blood")
 	if has(&"adrenaline") and is_opening(sim):
 		if not _once.has("opening_kill"):
 			for hero in _heroes(sim):
-				add_timed(sim, hero, "speed", val(&"adrenaline", "speed"), -1.0)
+				add_timed(sim, hero, "speed", val(&"adrenaline", "attacks"), -1.0)
 		_once["opening_kill"] = NEVER
 		var limit := (BattleSim.OPENING_SECONDS + int(val(&"adrenaline", "max"))) * BattleSim.TICKS_PER_SECOND
 		opening_end = mini(opening_end + int(val(&"adrenaline", "seconds") * BattleSim.TICKS_PER_SECOND), limit)
@@ -1021,7 +1016,7 @@ func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 					or sim.cells_apart(hero.cell, source.cell) < sim.cells_apart(friend.cell, source.cell)):
 				friend = hero
 		if friend != null:
-			add_timed(sim, friend, "speed", val(&"symbiotic", "speed"), 4.0)
+			add_timed(sim, friend, "speed", val(&"symbiotic", "attacks"), 4.0)
 			_cleanse(sim, friend)
 			_flash(sim, &"symbiotic")
 	return result
