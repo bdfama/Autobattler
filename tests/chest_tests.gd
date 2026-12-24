@@ -28,23 +28,23 @@ func _test_rating() -> void:
 	var par := 10
 	t.check(ChestRating.turn_grade(rules, 8, par) == ChestRating.Grade.S
 			and ChestRating.turn_grade(rules, 9, par) == ChestRating.Grade.A
-			and ChestRating.turn_grade(rules, 11, par) == ChestRating.Grade.A
+			and ChestRating.turn_grade(rules, 10, par) == ChestRating.Grade.B
 			and ChestRating.turn_grade(rules, 12, par) == ChestRating.Grade.B
-			and ChestRating.turn_grade(rules, 15, par) == ChestRating.Grade.B
-			and ChestRating.turn_grade(rules, 16, par) == ChestRating.Grade.C, "chest: turn limits")
-	t.check(ChestRating.time_grade(rules, 320.0, par) == ChestRating.Grade.S
-			and ChestRating.time_grade(rules, 321.0, par) == ChestRating.Grade.A
-			and ChestRating.time_grade(rules, 601.0, par) == ChestRating.Grade.C, "chest: time limits")
+			and ChestRating.turn_grade(rules, 13, par) == ChestRating.Grade.B
+			and ChestRating.turn_grade(rules, 14, par) == ChestRating.Grade.C, "chest: turn limits")
+	t.check(ChestRating.time_grade(rules, 280.0, par) == ChestRating.Grade.S
+			and ChestRating.time_grade(rules, 281.0, par) == ChestRating.Grade.A
+			and ChestRating.time_grade(rules, 456.0, par) == ChestRating.Grade.C, "chest: time limits")
 	t.check(ChestRating.max_turns(rules, ChestRating.Grade.S, par) == 8
-			and ChestRating.max_turns(rules, ChestRating.Grade.A, par) == 11
+			and ChestRating.max_turns(rules, ChestRating.Grade.A, par) == 9
 			and ChestRating.max_turns(rules, ChestRating.Grade.C, par) == -1
-			and is_equal_approx(ChestRating.max_seconds(rules, ChestRating.Grade.B, par), 600.0), "chest: limits for the screen")
+			and is_equal_approx(ChestRating.max_seconds(rules, ChestRating.Grade.B, par), 455.0), "chest: limits for the screen")
 	t.check(ChestRating.combined(ChestRating.Grade.S, ChestRating.Grade.A) == ChestRating.Grade.A
 			and ChestRating.combined(ChestRating.Grade.S, ChestRating.Grade.S) == ChestRating.Grade.S
-			and ChestRating.combined(ChestRating.Grade.A, ChestRating.Grade.B) == ChestRating.Grade.A
-			and ChestRating.combined(ChestRating.Grade.B, ChestRating.Grade.C) == ChestRating.Grade.B
+			and ChestRating.combined(ChestRating.Grade.A, ChestRating.Grade.B) == ChestRating.Grade.B
+			and ChestRating.combined(ChestRating.Grade.B, ChestRating.Grade.C) == ChestRating.Grade.C
 			and ChestRating.combined(ChestRating.Grade.S, ChestRating.Grade.C) == ChestRating.Grade.B
-			and ChestRating.letter(ChestRating.Grade.S) == "S", "chest: S needs both, else a half rounds up")
+			and ChestRating.letter(ChestRating.Grade.S) == "S", "chest: S needs both, a half rounds down")
 	t.check(rules.chest_card_options[0] == rules.reward_options and rules.chest_card_picks[0] == 1
 			and rules.chest_relic_options[0] == 3 and rules.chest_sure_relics[0] == 0 and rules.chest_gold[0] == 0,
 			"chest: class C is a plain boss reward")

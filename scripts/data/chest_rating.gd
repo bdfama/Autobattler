@@ -26,11 +26,9 @@ static func time_grade(rules: GameRules, seconds: float, par: int) -> Grade:
 	return _grade(rules, seconds, par * rules.chest_par_seconds_per_turn)
 
 
-## S only when both are S; else the average, a half rounded up (S + A = A, A + B = A, S + C = B, B + C = B).
+## Average of the two, a half rounded down, so S needs both (S + A = A, S + B = A, A + B = B).
 static func combined(a: Grade, b: Grade) -> Grade:
-	if a != b and Grade.S in [a, b]:
-		return (Grade.B if Grade.C in [a, b] else Grade.A) as Grade
-	return ((int(a) + int(b) + 1) >> 1) as Grade
+	return ((int(a) + int(b)) >> 1) as Grade
 
 
 ## The most turns that still give `grade` for turns; -1 = no limit (C).

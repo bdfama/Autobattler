@@ -1,7 +1,7 @@
 # WispHalo (repo and folders: Autobattler)
 
 Roguelite deckbuilder autobattler (Godot 4.7.2, GDScript only). Build a deck, place heroes on a
-TFT-style board, auto-battle, play spells during the fight, walk a branching map through 3 acts,
+TFT-style board, auto-battle, play spells during the fight, walk a branching map through 2 worlds (`rules.worlds_per_run`),
 then endless Eternal mode with a 2-week leaderboard.
 
 ## Language rule

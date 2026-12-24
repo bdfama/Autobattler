@@ -31,6 +31,7 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "hero_classes", "folder": "res://data/hero_classes", "type": "HeroClassData"},
 	{"name": "enemies", "folder": "res://data/units/enemies", "type": "UnitData"},
 	{"name": "boss_rules", "folder": "res://data/boss_rules", "type": "BossRuleData"},
+	{"name": "boss_skills", "folder": "res://data/boss_skills", "type": "BossSkillData"},
 	{"name": "encounters", "folder": "res://data/encounters", "type": "EncounterData"},
 ]
 ## Not a list of entries but one object: data/rules.tres.
@@ -54,7 +55,7 @@ const ALWAYS := {
 }
 ## Not shown while they have the default value, although that value does something.
 const QUIET: Array[String] = ["target_count", "hits", "aim_shape", "spell_group", "start_status", "in_reward_pool", "unlocked_by_default",
-	"stackable", "board_scale", "on_dice", "when", "skill_mana", "max_uses", "romance", "unit_class"]
+	"stackable", "board_scale", "on_dice", "when", "skill_mana", "romance", "unit_class"]
 ## Left out of the tree: set by the section, or lines of dialogue instead of numbers.
 const HIDDEN := {
 	"CardData": ["id", "kind", "unit"],
@@ -89,7 +90,8 @@ func _init(p_lib: ContentLibrary) -> void:
 	for section in SECTIONS:
 		var found := {}
 		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
-				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules]:
+				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules,
+				lib.boss_skills]:
 			for res: Resource in pool.values():
 				if res.resource_path.begins_with(section["folder"] + "/"):
 					found[String(res.id)] = res
@@ -118,10 +120,6 @@ func _entry(section: Dictionary, res: Resource) -> Dictionary:
 		entry["shelved"] = res.shelved
 	entry.merge(_texts(res))
 	if res is CardData:
-		if res.is_castable():
-			entry["max_uses"] = res.max_uses
-		else:
-			fields.erase("max_uses")
 		if res.kind == CardData.Kind.SKILL:
 			fields.erase("cost") # Skill cards are put in a slot for free.
 			if not res.is_passive():

@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-203 effects: 45 final, 158 dummy (about 1273 PixelLab generations).
+215 effects: 45 final, 170 dummy (about 1333 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -15,7 +15,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Enemy skills | 0 | 19 | 19 | 0 | 116 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
-| Final bosses | 9 | 5 | 0 | 0 | 25 |
+| Final bosses | 9 | 17 | 0 | 0 | 85 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
 | Other | 0 | 5 | 0 | 1 | 33 |
 
@@ -26,7 +26,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `player_skill/commanders_strike` | Commander's Strike | none | nothing | 8 | huge burning sword sweep over the whole field |
 | `player_skill/last_order` | Last Order | none | nothing | 8 | burning banner that slams down |
 | `player_skill/meteor` | Meteor | none | nothing | 8 | meteor that falls and leaves a crater |
-| `spell/dark_strike` | Dark Strike (1 cards) | none | nothing | 6 | dark claw slash on one enemy |
+| `spell/dark_strike` | Dark Strike (2 cards) | none | nothing | 6 | dark claw slash on one enemy |
 | `spell/light_strike` | Light Strike (1 cards) | none | nothing | 6 | golden blade of light on one enemy |
 | `recipe/beam` | Pattern beam | ugly | code | 12 | huge beam of light with an impact |
 | `recipe/four` | Pattern four | ugly | code | 12 | four seals that spin and merge |
@@ -41,14 +41,14 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
 | `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
 | `spell/buff` | Buff (32 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
-| `spell/heal` | Heal (28 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
-| `spell/light` | Light (5 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
+| `spell/heal` | Heal (29 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
+| `spell/light` | Light (6 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
 | `recipe/hole` | Pattern hole | plain | code | 12 | black hole that sucks everything in |
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (7 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 
-## Priority 2: often (95, about 749 generations)
+## Priority 2: often (107, about 809 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -116,10 +116,22 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/quake` | Thunderquake | ugly | code | 8 | cracked floor with lightning out of the cracks |
 | `spell/earth` | Earth (4 cards) | ugly | borrowed | 8 | rock spikes and roots that break out of the floor; now the rings of Bloom Tide |
 | `spell/fire_debuff` | Fire Debuff (4 cards) | ugly | code | 6 | smouldering floor with a melting armor mark |
-| `spell/lightning` | Lightning (4 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
+| `spell/lightning` | Lightning (5 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
 | `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
 | `zone/rain` | Rain | ugly | code | 5 | rain with puddles |
 | `zone/thorns` | Thorny cells | ugly | code | 5 | thorn vines over a floor cell |
+| `boss/burning_wings` | Burning Wings | plain | code | 5 | white fire along the wings |
+| `boss/cold_grip` | Cold Grip | plain | code | 5 | ice crystals |
+| `boss/duel` | Challenge | plain | code | 5 | spotlight and three big red slashes |
+| `boss/eat_recipe` | Tear Out a Page | plain | code | 5 | torn recipe page |
+| `boss/kaleidoscope` | Kaleidoscope | plain | code | 5 | turning prism shards |
+| `boss/last_toll` | Last Toll | plain | code | 5 | shock when a fist lands |
+| `boss/magma_breath` | Magma Breath | plain | code | 5 | stream of magma |
+| `boss/metamorphosis` | Metamorphosis | plain | code | 5 | cocoon that bursts open |
+| `boss/molten_shell` | Molten Shell | plain | code | 5 | cracking shell with lava chunks |
+| `boss/seal_element` | Silent Bell | plain | code | 5 | violet chains and padlock |
+| `boss/shatter_chain` | Shatter Chain | plain | code | 5 | cracks and shards for the Mult number |
+| `boss/toxic_bloom` | Toxic Bloom | plain | code | 5 | poison flower that bursts |
 | `fusion/bloom_engine` | Repair Swarm | plain | code | 10 | swarm of repair drones |
 | `fusion/cryo_frame` | Absolute Zero | plain | code | 10 | cold front and ice blocks |
 | `fusion/gloomorchid` | Orchid's Kiss | plain | code | 10 | dark orchid that closes on an enemy |

@@ -225,7 +225,8 @@ func _add_list() -> void:
 		var icon := UiKit.icon("skill")
 		icon.texture = load(ChoiceKit.RELIC_ICON)
 		var sure := int(_contents.get("sure_relics", 0))
-		_add_line("Relics", icon, "Choose 1 of %d relics%s" % [relics, ", %d Rare or better" % sure if sure > 0 else ""])
+		_add_line("Relics", icon, "Choose 1 of %d relics%s" % [relics,
+				", all Rare or better" if sure >= relics else (", %d Rare or better" % sure if sure > 0 else "")])
 	var cards := int(_contents.get("cards", 0))
 	if cards > 0:
 		var icon := UiKit.icon("skill")

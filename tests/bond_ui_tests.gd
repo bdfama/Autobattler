@@ -133,10 +133,9 @@ func _test_bond_card() -> void:
 		t.check(screen.hand.has(card), "fight %d: the bond card is in the hand" % fight)
 		t.check(screen.deck.held() == screen.hand.size() - 1, "it takes no place in the hand")
 		screen.energy = 10
-		var uses: int = card.uses_left
 		t.check(screen.cast(card), "the bond card can be played")
 		t.check(not screen.hand.has(card) and not screen.discard.has(card) and not screen.pile.has(card)
-			and not state.deck.has(card) and card.uses_left == uses, "never in the deck or discard")
+			and not state.deck.has(card), "never in the deck or discard")
 		t.check(not screen.sim.bond_ready(), "once per fight")
 		for i in 40:
 			screen._process(0.1)

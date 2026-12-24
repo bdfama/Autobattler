@@ -57,7 +57,7 @@ const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## HP You pay yourself: Lone Wolf does not lower it.
 const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "zone_end", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "overtime", "time_up", "zone_end", "gold", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -84,6 +84,8 @@ static var relic_pool: Array[RelicData] = []
 var mult: TeamMult
 ## The timed charms; empty without any.
 var charm_rules := CharmRules.new()
+## Gold earned in the fight (heroes, cards, recipes).
+var gold_rules: GoldRules
 ## The recipe slot; does nothing without use_recipes().
 var recipes: RecipeRules
 ## A full charge bar of your side becomes a free skill card instead of casting when the turn runs
@@ -100,14 +102,13 @@ var fusion_rules: FusionRules = null
 var perk_rules: PerkRules = null
 ## The rule of the boss (EncounterData.rule); null without one.
 var boss_rules: BossRules
+var boss_skills: BossSkills ## Null without a boss with extra skills.
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
 var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, or walking there.
 var _queue_ready: int = 0 ## First tick the next queued skill may cast.
 var linger_rules := LingerRules.new()
-## Power of the run (RunState.power): multiplies the same damage as the Mult. Set it before start().
-var power: float = 1.0
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
@@ -137,6 +138,8 @@ var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
 var _cheated_death: bool = false
+## The turn limit ran out (GameRules.max_turns): the fight is lost whatever Your HP.
+var timed_out: bool = false
 var _run_max_hp: int = 1
 ## Damage on You is divided by this (Lone Wolf); costs You pay yourself are not.
 var _you_toughness: float = 1.0
@@ -178,6 +181,8 @@ var _magic: bool = false
 ## The spell whose own effects are resolving, for its level bonuses; empty for everything else
 ## (reactions, relic effects, perks).
 var _spell: Dictionary = {}
+## Factor on the damage of cards in this world (PlayerClassData.card_power()); set before start().
+var card_power: float = 1.0
 ## Heroes that fell this fight, first one first.
 var _fallen: Array[BattleUnit] = []
 ## Extra percent damage of the reaction that is resolving ("reaction" stat).
@@ -204,6 +209,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	mult = TeamMult.new(rules, _emit)
 	mult.scale_gains(rules.mult_gain_factor(act))
 	recipes = RecipeRules.new(self)
+	gold_rules = GoldRules.new(self, encounter)
 	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
 	rng.seed = seed_value
@@ -265,6 +271,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 	boss_rules = BossRules.create(self, encounter, act)
+	boss_skills = BossSkills.create(self, encounter, act)
 	_register_sources()
 	if relic_rules != null:
 		relic_rules.setup(self)
@@ -503,6 +510,20 @@ func use_recipes(list: Array[RecipeData], levels: Dictionary, element_boosts: Di
 	recipes.setup(list, levels, element_boosts)
 
 
+## The recipe gold of this Player (PlayerClassData); call before start().
+func use_gold(recipe_gold: int, recipe_gold_per_right: int) -> void:
+	gold_rules.use_gold(recipe_gold, recipe_gold_per_right)
+
+
+## Gold earned in this fight, and per kind and unit: {"kind", "unit", "amount"}.
+func gold_earned() -> int:
+	return gold_rules.earned()
+
+
+func gold_rows() -> Array[Dictionary]:
+	return gold_rules.rows()
+
+
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
 func use_player_skills(cards: Array[CardData]) -> void:
 	player_skills.clear()
@@ -576,7 +597,7 @@ static func attack_growth(p_rules: GameRules, act: int, floors_done: int) -> flo
 static func enemy_scaling(p_rules: GameRules, floor_number: int, act: int) -> float:
 	var scaling := 1.0 + p_rules.enemy_scaling_per_floor * maxi(floor_number - 1, 0) \
 		+ p_rules.enemy_scaling_per_act * maxi(act - 1, 0)
-	var eternal_acts := act - p_rules.bosses_per_act.size()
+	var eternal_acts := act - p_rules.worlds_per_run
 	if eternal_acts > 0:
 		scaling *= pow(p_rules.eternal_scaling, eternal_acts)
 	return scaling
@@ -927,6 +948,8 @@ func step() -> Array[Dictionary]:
 		bond_rules.on_tick(self)
 	if boss_rules != null:
 		boss_rules.on_tick(self)
+	if boss_skills != null:
+		boss_skills.on_tick(self)
 	if totem_rules != null:
 		totem_rules.on_tick(self)
 	if tick % TICKS_PER_SECOND == 0:
@@ -948,7 +971,8 @@ func step() -> Array[Dictionary]:
 	if tick % TICKS_PER_SECOND == 0 and not finished:
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_second(self, tick / TICKS_PER_SECOND))
 	if not finished:
-		_overtime()
+		if tick == rules.fury_seconds * TICKS_PER_SECOND:
+			_emit("fury", {})
 		if rules.energy_regen_seconds > 0 and tick % (rules.energy_regen_seconds * TICKS_PER_SECOND) == 0:
 			_emit("energy_regen", {"amount": 1})
 	_check_end()
@@ -958,8 +982,11 @@ func step() -> Array[Dictionary]:
 	return _take_events()
 
 
-## The turn is over: skills charge and the player plays again.
+## The turn is over: overtime and the turn limit, then skills charge and the player plays again.
 func _next_turn() -> void:
+	_end_overtime()
+	if finished:
+		return
 	_emit("turn_end", {"turn": turn})
 	planning = true
 	_charge_turn()
@@ -1170,6 +1197,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
 	if totem_rules != null:
 		casts += totem_rules.on_spell(self, card.data)
+	gold_rules.casting = card
 	for _cast in casts:
 		for i in card.data.effects.size():
 			if card.data.effects[i] == null:
@@ -1181,6 +1209,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 				_spell["index"] = i
 			card.data.effects[i].apply(self, commander, card.effect_level() - 1)
 	_current_element = card.data.element
+	gold_rules.casting = null
 	if totem_rules != null:
 		totem_rules.after_spell(self, _spell["hits"])
 	if card.data.linger_turns > 0 and _aim != NO_AIM:
@@ -1223,7 +1252,7 @@ func spell_radius(card: CardInstance) -> float:
 ## Factor on the damage of a spell's effects of `element`.
 func _spell_factor(data: CardData, element: int) -> float:
 	var factor := 1.0 + GameRules.SAME_ELEMENT_MERGE_BONUS / 100.0 if data.has_same_element_bonus() else 1.0
-	return factor * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
+	return factor * card_power * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
 
 
 ## The element a card counts as in the combo: of a merged spell the half that fits, the first
@@ -1291,6 +1320,8 @@ func _count_card(element: int, cost: int, type: int) -> void:
 	charm_rules.on_card()
 	if boss_rules != null:
 		boss_rules.on_card(self, element, type)
+	if boss_skills != null:
+		boss_skills.on_card(element)
 	if pair != null:
 		_cast_pair(pair, link["kind"])
 
@@ -1737,16 +1768,28 @@ func fury() -> float:
 	return 1.0 + maxf(float(tick) / TICKS_PER_SECOND - rules.fury_seconds, 0.0) * rules.fury_per_second
 
 
-## After overtime starts, every living enemy chips the player each second.
-func _overtime() -> void:
-	if tick == rules.fury_seconds * TICKS_PER_SECOND:
-		_emit("fury", {})
-	if tick < rules.overtime_seconds * TICKS_PER_SECOND or tick % TICKS_PER_SECOND != 0:
-		return
-	if tick == rules.overtime_seconds * TICKS_PER_SECOND:
-		_emit("overtime", {})
-	for unit in living(Team.ENEMY):
-		lose_hp(commander, maxi(unit.attack / 3, 1), "Overtime", unit)
+## First turn at whose end You lose HP to overtime.
+func overtime_start() -> int:
+	return rules.boss_overtime_turn if _encounter_kind == EncounterData.Kind.BOSS else rules.overtime_turn
+
+
+## Percent of max HP You lose at the end of `p_turn`; 0 before overtime.
+func overtime_hp(p_turn: int) -> int:
+	return maxi(roundi(rules.overtime_loss * (p_turn - overtime_start() + 1)), 0)
+
+
+## End of a turn with the fight still open: overtime costs You HP (no block, whatever the enemies
+## are), and after rules.max_turns the fight is lost, which nothing can prevent.
+func _end_overtime() -> void:
+	var percent := overtime_hp(turn)
+	if percent > 0:
+		_emit("overtime", {"turn": turn, "percent": percent})
+		lose_hp(commander, maxi(roundi(commander.max_hp * percent / 100.0), 1), "Overtime", null, false)
+	if turn >= rules.max_turns:
+		timed_out = true
+		commander.hp = 0
+		_emit("time_up", {})
+	_check_end()
 
 
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
@@ -1759,6 +1802,7 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 			or (perk_rules != null and perk_rules.dodges(self, unit, foe)):
 		_emit("miss", {"source": unit.id, "target": foe.id})
 		return
+	gold_rules.on_attack(unit) # Before the damage: the last hit of a fight still pays.
 	var strength := unit.attack
 	var previous_source := _source
 	_source = attack_source
@@ -2599,7 +2643,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 	for foe in foes:
 		_trigger_mark = skill.get("trigger", false)
 		_amplify_mark = skill.get("amplify", false)
-		_deal_skill_damage(unit, foe, HeroSkill.amount(power, skill["damage"], share), hero_class.magic_damage)
+		_deal_skill_damage(unit, foe, HeroSkill.damage(power, skill["damage"], share), hero_class.magic_damage)
 		_trigger_mark = false
 		_amplify_mark = false
 		if finished or not foe.is_alive():
@@ -2980,8 +3024,6 @@ func _check_end() -> void:
 		_finish("enemies")
 	elif living(Team.ENEMY).is_empty():
 		_finish("player")
-	elif tick >= rules.max_battle_seconds * TICKS_PER_SECOND:
-		_finish("enemies")
 
 
 func _finish(p_winner: String) -> void:
@@ -3303,6 +3345,7 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 		return
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
+	gold_rules.on_died(unit, killer) # Before _check_end(): the last kill pays.
 	if fusion_rules != null:
 		fusion_rules.on_died(self, unit)
 	if perk_rules != null:
@@ -3632,11 +3675,11 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 	return damage
 
 
-## The Mult and the Power on a hit: only your side's damage to enemies (uncredited damage counts as yours).
+## The Mult on a hit: only your side's damage to enemies (uncredited damage counts as yours).
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return power * (mult.hit_value() if _mult_override < 0.0 else _mult_override)
+	return mult.hit_value() if _mult_override < 0.0 else _mult_override
 
 
 ## What each element of the wheel is strong against.
@@ -3841,7 +3884,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 			amount = fusion_rules.redirected(self, source, target, amount)
 	if boss_rules != null:
 		amount = boss_rules.incoming(target, amount)
-	if target.is_commander and amount > 0 and not cause in SELF_COSTS:
+	if target.is_commander and amount > 0 and not cause in SELF_COSTS and cause != "Overtime": # A share of the whole bar.
 		amount = maxi(int(round(amount / _you_toughness)), 1)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:

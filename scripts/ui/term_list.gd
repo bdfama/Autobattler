@@ -4,13 +4,13 @@ extends RefCounted
 ## them (pause menu). The meanings come from Terms.TEXT only.
 
 const ICONS := {
-	"Mult": "gem", "Power": "magic", "Strength": "up", "Crit": "crit", "Block": "block", "Regen": "heal",
+	"Mult": "gem", "Strength": "up", "Crit": "crit", "Block": "block", "Regen": "heal",
 	"Thorns": "status/thorns", "Burn": "status/fire", "Poison": "status/poison", "Weak": "status/weak",
 	"Shock": "status/lightning", "Stun": "status/stun",
 }
-## Other forms of a term in a text. Mult and Power only count written with a capital.
+## Other forms of a term in a text. Mult only counts written with a capital.
 const PATTERNS := {
-	"Mult": "\\bMult\\b", "Power": "\\bPower\\b", "Burn": "(?i)\\bburn(?:s|ing)?\\b",
+	"Mult": "\\bMult\\b", "Burn": "(?i)\\bburn(?:s|ing)?\\b",
 	"Poison": "(?i)\\bpoison(?:ed)?\\b", "Shock": "(?i)\\bshock(?:ed)?\\b", "Stun": "(?i)\\bstun(?:s|ned)?\\b",
 }
 const STATUS_OF := {

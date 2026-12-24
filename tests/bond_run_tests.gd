@@ -236,7 +236,7 @@ func _test_bond_card() -> void:
 	var bond := BondData.of(hero.data.unit)
 	var card: CardInstance = state.bond_card()
 	t.check(card != null and state.bond_card() == card, "one card per fight")
-	t.check(card.data.id == &"bond_pyroclast" and card.data.kind == CardData.Kind.PLAYER and card.uses_left == -1
+	t.check(card.data.id == &"bond_pyroclast" and card.data.kind == CardData.Kind.PLAYER
 		and card.get_cost() == state.rules.bond_card_cost and card.get_display_name() == bond.skill_name, "card basics")
 	t.check(card.data.element == hero.data.unit.element and card.data.art == UnitSprite.portrait_of(hero.data.unit.art), "element and portrait")
 	t.check(card.get_description() == bond.describe(hero.data.unit.skill_power_at(1)), "card text")

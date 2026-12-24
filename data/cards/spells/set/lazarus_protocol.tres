@@ -26,5 +26,4 @@ art = ExtResource("a")
 flavor_text = "Revives the first fallen ally or massively heals the lowest HP ally."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("E0")])
-max_uses = 2
 aim_radius = 3.7

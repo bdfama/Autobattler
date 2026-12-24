@@ -66,7 +66,8 @@ static func track_for(screen: String, world: String, node_type: int = -1, victor
 				MapNode.Type.ELITE:
 					return "elite_" + world
 				MapNode.Type.BOSS:
-					return "final_boss" if final_boss else "boss_" + world
+					# Davy's own songs: "bossfights" in world 1, his old intro for every later boss.
+					return "boss_1" if world == "1" and not final_boss else "final_boss"
 			return "fight_" + world
 		"result":
 			return WIN_TRACK if victory else "defeat"

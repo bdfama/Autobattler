@@ -91,7 +91,7 @@ func _test_s_chest() -> void:
 		_click(view)
 		var take := view.find_child("TakeRewards", true, false) as Button
 		t.check(view.state == ChestView.State.OPEN and take.visible, "chest view: a click skips the opening")
-		t.check(_text(view, "Line_Relics") == "Choose 1 of 4 relics, 4 Rare or better" and _text(view, "Line_Cards") == "Choose 2 of 5 cards"
+		t.check(_text(view, "Line_Relics") == "Choose 1 of 4 relics, all Rare or better" and _text(view, "Line_Cards") == "Choose 2 of 5 cards"
 				and view.find_child("NextClass", true, false) == null, "chest view: the S contents, nothing above S")
 		take.pressed.emit()
 		await t.process_frame

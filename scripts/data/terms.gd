@@ -6,7 +6,6 @@ extends RefCounted
 
 const TEXT := {
 	"Mult": "Multiplies all damage of your side. Grows with every fitting card, back to x1 after a break or a Detonate.",
-	"Power": "Multiplies all damage of your side for the whole run. Grows with every fight you win.",
 	"Strength": "Every hit deals 1% more damage per point of Strength.",
 	"Crit": "Chance in % that an attack deals 50% more damage.",
 	"Block": "Takes damage before HP does. Stays until it is used up.",

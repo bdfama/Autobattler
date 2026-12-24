@@ -52,7 +52,11 @@ func show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary = {}) -> 
 	add_child(row)
 	row.add_child(_identity(hero))
 	var blocks := blocks_of(hero, unit, bonus)
-	row.add_child(_text_box(blocks[0], blocks[1]))
+	var texts := _text_box(blocks[0], blocks[1])
+	var gold := gold_lines(hero)
+	if not gold.is_empty(): # Under the first column of skills.
+		texts.get_child(0).get_child(0).add_child(gold_row(gold))
+	row.add_child(texts)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
 	side.add_theme_constant_override("separation", 8)
@@ -134,6 +138,38 @@ static func lone_wolf_text(bonus: Dictionary) -> String:
 		list.append("+%d Strength" % bonus["strength"])
 	list.append("%d%% less damage taken" % bonus["less_damage"])
 	return "Lone Wolf x%d: %s" % [spots, ", ".join(list)]
+
+
+## The gold traits of a hero's classes at its level (both halves of a merged one, each once).
+static func gold_lines(hero: CardInstance) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if hero.is_you:
+		return lines
+	for data: CardData in [hero.data, hero.part]:
+		if data == null or data.unit == null or data.unit.hero_class == null:
+			continue
+		var text := data.unit.hero_class.gold_text(hero.level, RunState.rules)
+		if text != "" and not lines.has(text):
+			lines.append(text)
+	return lines
+
+
+## A coin with the gold traits beside it.
+static func gold_row(lines: PackedStringArray) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "GoldTrait"
+	row.add_theme_constant_override("separation", 6)
+	var coin := UiKit.icon("coin", 16)
+	coin.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(coin)
+	var text := "\n".join(lines)
+	var words := RulesText.create(text, CardData.Element.NEUTRAL, 0.0, 15)
+	words.name = "Words"
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.tooltip_text = text
+	words.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(words)
+	return row
 
 
 ## One block of the text column: the name on its own line, its effect below.

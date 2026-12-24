@@ -21,7 +21,7 @@ https://claude.ai/artifact/C3yBzZb4zMP4XLxD7SP2YV
 - RunState: `can_talk(hero) -> bool`; `start_talk(hero) -> Dictionary` {love: bool, line, answers: Array[String] in shown order};
   `answer_talk(hero, shown_index) -> Dictionary` {reply, gain: half hearts, love: bool}; `beloved() -> CardInstance`;
   `bond_card() -> CardInstance` (null unless the beloved is on the board): a castable card built in code, kind PLAYER, id `bond_<unit>`,
-  cost `rules.bond_card_cost`, `max_uses` 0, never in the deck or any pool, one `BondEffect`.
+  cost `rules.bond_card_cost`, never in the deck or any pool, one `BondEffect`.
 - `BondEffect` (scripts/data/effects/bond_effect.gd): `bond_id: StringName`; `apply` calls `sim.bond_rules.cast(sim, bond_id)`.
 - Fight: `scripts/battle/bond_rules.gd` (`BondRules`, one per sim, null without hearts, like `FusionRules`), created from `unit.card.bond`.
   `sim.bond_ready() -> bool` = the bond card may be played now.

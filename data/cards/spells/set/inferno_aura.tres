@@ -25,6 +25,5 @@ art = ExtResource("a")
 flavor_text = "Allies ignite attackers with Burn on hit."
 spell_group = 3
 effects = Array[ExtResource("e")]([SubResource("Terms_1")])
-max_uses = 2
 aim_radius = 0.9
 aim_shape = 1

@@ -33,5 +33,4 @@ art = ExtResource("a")
 flavor_text = "Unleashes a hurricane of nanobots and toxic spores."
 spell_group = 1
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-max_uses = 2
 aim_radius = 3.7

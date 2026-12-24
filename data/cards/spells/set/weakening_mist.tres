@@ -24,5 +24,4 @@ art = ExtResource("a")
 flavor_text = "Applies Weak to all enemies."
 spell_group = 4
 effects = Array[ExtResource("e")]([SubResource("Spec_1")])
-max_uses = 3
 aim_radius = 0.8

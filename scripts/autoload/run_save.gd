@@ -101,13 +101,16 @@ static func resume() -> String:
 		RunState.rules = CardDB.rules
 		RunState.owns_save = true
 		_lower_player_hp()
+		var won_now := RunState.settle_worlds() # Before the boss is placed.
 		RunState.ensure_final_boss() # Old saves have none.
 		RunState.ensure_player_skills()
 		RunState.settle_class()
 		RunState.settle_charms()
 		if not RunState.rules.hearts_enabled:
 			RunState.last_bond_gains.clear()
-		RunState.settle_power()
+		RunState.settle_place_picks()
+		if won_now:
+			checkpoint(data["screen"]) # At once, so the win is paid only once.
 		RunState.changed.emit()
 		return data["screen"]
 	_reset()
@@ -277,8 +280,13 @@ static func _load(data: Dictionary) -> bool:
 			return false
 		_objects.append(object)
 	for i in entries.size():
-		_decode_fields(_objects[i], entries[i]["f"])
+		var fields: Dictionary = entries[i]["f"]
+		if fields.has("unlimited"): # The name before cards lost their number of uses.
+			fields["own_card"] = fields["unlimited"]
+		_decode_fields(_objects[i], fields)
 	_decode_fields(RunState, data["state"])
+	if data["state"].has("spent"): # Cards without uses left; they belong to the deck again.
+		RunState.deck.append_array(_decode(data["state"]["spent"]))
 	var highest := 0
 	for object: Object in _objects:
 		if object is CardInstance:
@@ -355,8 +363,14 @@ static func _is_pair(value: Variant) -> bool:
 	return value is Array and value.size() == 2
 
 
+## False for a perk that was taken out of the game; the card just loses it.
+static func _still_exists(item: Variant) -> bool:
+	var path := str(item.get("r", "")) if item is Dictionary else ""
+	return not path.begins_with("res://data/perks/") or ResourceLoader.exists(path)
+
+
 static func _decode_array(items: Array, type: Variant) -> Array:
-	var values: Array = items.map(_decode)
+	var values: Array = items.filter(_still_exists).map(_decode)
 	if type == null:
 		return values
 	if not type is Array or type.size() != 3 or not type[0] is float or not type[1] is String or not type[2] is String:

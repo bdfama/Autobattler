@@ -82,13 +82,14 @@ func _test_filters() -> void:
 	t.check(stats.type_totals()[&"physical"] == physical, "run end: a switched off type keeps its total")
 	stats.reset()
 	t.check(stats.is_default() and stats.overview()["damage"] == all["damage"], "run end: reset")
-	t.check(not stats.has_eternal() and not stats.has_group(&"recipe"), "run end: no Eternal and no recipes in the fixture")
-	var eternal: Array = fixture.duplicate(true)
+	# The fixture is a run of three worlds: what is past the last world counts as Eternal.
+	t.check(stats.has_eternal() == (RunStats.worlds() < 3) and not stats.has_group(&"recipe"), "run end: no recipes in the fixture")
+	var eternal: Array = fixture.filter(func(f: Dictionary) -> bool: return int(f["act"]) <= RunStats.worlds()).duplicate(true)
 	eternal[0]["act"] = 5
 	eternal[0]["sources"].append(["you", "recipe", "x", "Secret", {"fire": 10}, 0, 0, 1])
 	eternal[0]["sources"].append(["you", "newkind", "y", "Strange", {"fire": 10}, 0, 0, 1])
 	var more := RunStats.new(eternal)
-	more.world = RunStats.ETERNAL
+	more.world = RunStats.eternal()
 	t.check(more.has_eternal() and more.shown().size() == 1, "run end: Eternal world")
 	more.group = &"other"
 	t.check(more.has_group(&"recipe") and more.source_rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"newkind"), "run end: an unknown kind is Other")
@@ -172,6 +173,16 @@ func _test_screen() -> void:
 		screen.turn(1)
 		t.check(screen.find_child("Nothing", true, false) != null, "run end: tab %d with nothing shown" % screen.tab)
 	screen.free()
+
+	var view_cause := view_script.lost_cause as String
+	view_script.lost_cause = "Out of time"
+	var lost: Array = fixture.slice(0, 2).duplicate(true)
+	lost[1]["won"] = false
+	var out: Control = view_script.new().setup(lost)
+	t.root.add_child(out)
+	t.check(out.find_child("Cause", true, false) != null, "run end: a timed out run names the cause")
+	out.free()
+	view_script.lost_cause = view_cause
 
 	# Unknown ids get a neutral picture; no fights gives a short line without tabs.
 	var odd: Array = fixture.slice(0, 2).duplicate(true)

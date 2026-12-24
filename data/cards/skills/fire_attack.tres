@@ -11,7 +11,6 @@ display_name = "Fire Attack"
 kind = 5
 element = 3
 rarity = 1
-max_uses = 0
 bonus_attacks = 1.0
 every_n_attacks = 2
 nth_attack_damage = 10

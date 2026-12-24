@@ -74,7 +74,6 @@ var _won: bool = false
 var _gold: int = 0
 var _interest: int = 0
 var _button: Button
-var _power := UiKit.label("", 16, UiKit.COIN_COLOR)
 var _collecting: bool = false
 var _done: bool = false
 var _values: Array[int] = [0, 0, 0]
@@ -145,10 +144,6 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	var time := UiKit.label("%.1f s" % seconds, 16, UiKit.MUTED)
 	time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(time)
-	_power.name = "Power"
-	_power.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_power.mouse_filter = Control.MOUSE_FILTER_PASS
-	top.add_child(_power)
 
 	var results := _build_results()
 	results.position = Vector2(0, 54)
@@ -177,11 +172,34 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	return self
 
 
-## What this win does to the Power of the run.
-func show_power(before: float, after: float) -> void:
-	_power.text = "Power x%s" % MultView.number_of(after)
-	_power.tooltip_text = "This win raised your Power from x%s to x%s.\nAll damage of your team is multiplied by it." \
-		% [MultView.number_of(before), MultView.number_of(after)]
+## The tooltip of the gold result: what the won gold is made of. `rows` = BattleSim.gold_rows().
+func show_gold_parts(rows: Array[Dictionary]) -> void:
+	var earned := 0
+	var heroes: PackedStringArray = []
+	var shared := {GoldRules.RECIPE: 0, GoldRules.CARD: 0}
+	for row in rows:
+		var kind: StringName = row["kind"]
+		var amount: int = row["amount"]
+		earned += amount
+		if shared.has(kind):
+			shared[kind] += amount
+		else:
+			heroes.append("%s (%s): %d" % ["Bounty" if kind == GoldRules.KILL else "Plunder", _hero_name(row["unit"]), amount])
+	var lines: PackedStringArray = [String(RESULTS[2][2]), "Fight reward: %d" % (_gold - earned)]
+	lines.append_array(heroes)
+	for part: Array in [[GoldRules.RECIPE, "Recipes"], [GoldRules.CARD, "Cards"]]:
+		if shared[part[0]] > 0:
+			lines.append("%s: %d" % [part[1], shared[part[0]]])
+	if _interest > 0:
+		lines.append("Interest: %d" % _interest)
+	_boxes[2].tooltip_text = "\n".join(lines)
+
+
+func _hero_name(unit_id: String) -> String:
+	for entry in _team:
+		if (entry["unit"] as BattleUnit).id == unit_id:
+			return entry["name"]
+	return "Hero"
 
 
 ## A centered line across the stage.

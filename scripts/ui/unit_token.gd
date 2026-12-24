@@ -413,6 +413,11 @@ func _process(_delta: float) -> void:
 
 
 ## Height at which numbers pop up: over the head, on the chest of a towering unit.
+## Screen point over the head, where numbers start.
+func head() -> Vector2:
+	return get_global_transform() * Vector2(size.x / 2.0, _pop_top())
+
+
 func _pop_top() -> float:
 	return size.y * 0.35 if _big else 0.0
 

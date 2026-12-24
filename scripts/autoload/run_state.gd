@@ -28,8 +28,6 @@ var hp: int = 0
 var max_hp: int = 0
 var gold: int = 0
 var deck: Array[CardInstance] = []
-## Spells and player cards without uses left, out of the deck until the next refill.
-var spent: Array[CardInstance] = []
 ## Heroes and gear from your deck that you don't have yet. Hero and skill picks come from
 ## here; rewards keep offering the gear.
 var reserve: Array[CardData] = []
@@ -39,11 +37,8 @@ var fallen: Array[CardInstance] = []
 ## &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
 ## The deck_hero pick that replaces a fallen hero also has "level": int and "exclude": Array[CardData].
 var pending_picks: Array[Dictionary] = []
-## Fights (with elites, without bosses) won in this world.
-var world_wins: int = 0
-## Multiplies all damage of your side; grows with every won fight (GameRules, group "Power").
-## 0 only in a save from before it existed, see settle_power().
-var power: float = 0.0
+## Hero picks given for visited places of this world (rules.hero_pick_places).
+var world_picks: int = 0
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 ## Owned relics in the order they were gained; all of them are always active.
@@ -140,11 +135,11 @@ var last_unlocked_class: StringName = &""
 var last_victory: bool = false
 var gems_earned: int = 0
 var seed_value: int = 0
-## Current act (world): 1-3, then Eternal (4, 5, ...).
+## Current act (world): 1 to rules.worlds_per_run, then Eternal.
 var act: int = 1
 ## Floors cleared in earlier acts. total_floor() adds the floor in this act.
 var floor_offset: int = 0
-## True once all normal acts are cleared (the run counts as a win).
+## True once all worlds of a run are cleared (the run counts as a win).
 var cleared_all_acts: bool = false
 ## A boss that ended the act was beaten: the reward screen continues to the next act.
 var pending_next_act: bool = false
@@ -155,6 +150,7 @@ var rng := RandomNumberGenerator.new()
 
 func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	rules = CardDB.rules
+	BossRuleData.worlds = rules.worlds_per_run
 	owns_save = false
 	player_class = p_class
 	player_skills = SaveManager.get_player_skills(player_class)
@@ -165,7 +161,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	hp = max_hp
 	gold = player_class.starting_gold
 	deck.clear()
-	spent.clear()
 	fallen.clear()
 	_rolled_gold = -1
 	last_interest = 0
@@ -204,8 +199,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	you = CardInstance.new()
 	you.is_you = true
 	pending_picks.clear()
-	world_wins = 0
-	power = 1.0
+	world_picks = 0
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
@@ -230,7 +224,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 
 
 ## You start with all combat cards. Heroes and gear wait in the reserve for the picks, and so
-## do the cards of a later world. The class's own cards have unlimited uses.
+## do the cards of a later world.
 func _deal_starting_cards(cards: Array[CardData]) -> void:
 	reserve.clear()
 	var shuffled := cards.filter(func(c: CardData) -> bool: return c.fits_class(_class_id()))
@@ -245,8 +239,7 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 			continue
 		_add_or_merge(card)
 		if player_class.own_cards.has(card):
-			deck.back().unlimited = true
-			deck.back().uses_left = -1
+			deck.back().own_card = true
 
 
 ## Run saves from before Player setup have no skills.
@@ -288,7 +281,7 @@ func _goal_event(event: StringName, amount: int = 1) -> Array[StringName]:
 
 ## 1-based floor in the current act (or the one about to be entered).
 func floor_number() -> int:
-	return 1 if current_node < 0 else map[current_node].floor_index + 1
+	return 1 if current_node < 0 or current_node >= map.size() else map[current_node].floor_index + 1
 
 
 ## 1-based floor counted over the whole run (all acts).
@@ -297,12 +290,12 @@ func total_floor() -> int:
 
 
 func is_eternal() -> bool:
-	return act > rules.bosses_per_act.size()
+	return act > rules.worlds_per_run
 
 
 ## On the node of the very last boss before Eternal.
 func is_final_boss() -> bool:
-	return act == rules.bosses_per_act.size() and current_node >= 0 and current_node < map.size() \
+	return act == rules.worlds_per_run and current_node >= 0 and current_node < map.size() \
 		and map[current_node].type == MapNode.Type.BOSS and map[current_node].floor_index == act_floors() - 1
 
 
@@ -311,13 +304,13 @@ func eternal_score() -> int:
 	if not is_eternal():
 		return 0
 	var normal_floors := 0
-	for bosses in rules.bosses_per_act:
-		normal_floors += rules.map_floors + bosses - 1
+	for world in rules.worlds_per_run:
+		normal_floors += rules.map_floors + rules.bosses_per_act[world] - 1
 	return maxi(total_floor() - normal_floors - 1, 0)
 
 
 func bosses_this_act() -> int:
-	return rules.bosses_per_act[act - 1] if act <= rules.bosses_per_act.size() else rules.eternal_bosses
+	return rules.eternal_bosses if is_eternal() else rules.bosses_per_act[act - 1]
 
 
 ## Floors in this act: the normal floors plus one floor per extra boss. The map decides, because
@@ -330,19 +323,18 @@ func act_floors() -> int:
 
 func act_name() -> String:
 	if is_eternal():
-		return "Eternal %d" % (act - rules.bosses_per_act.size())
+		return "Eternal %d" % (act - rules.worlds_per_run)
 	return rules.act_names[act - 1] if act <= rules.act_names.size() else "Act %d" % act
 
 
-## Starts the next act: new map, full heal, all spells refilled. After the last normal act the run goes Eternal.
+## Starts the next act: new map, full heal. After the last world the run goes Eternal.
 func start_next_act() -> void:
 	floor_offset += act_floors()
 	act += 1
 	pending_next_act = false
 	current_node = -1
-	world_wins = 0
+	world_picks = 0
 	hp = max_hp
-	refill_spells()
 	unlock_gear()
 	_update_you_slots()
 	_fill_companions()
@@ -482,9 +474,9 @@ func _generate_map() -> void:
 
 ## The last floor of a world before Eternal holds the run's boss of that world.
 func _place_boss() -> void:
-	if act > boss_ids.size() + 1:
+	if is_eternal() or (act < rules.worlds_per_run and act > boss_ids.size()):
 		return
-	var encounter := CardDB.final_boss_encounter(boss_ids[act - 1] if act <= boss_ids.size() else final_boss_id)
+	var encounter := CardDB.final_boss_encounter(final_boss_id if act == rules.worlds_per_run else boss_ids[act - 1])
 	if encounter == null:
 		return
 	for node in map:
@@ -511,7 +503,7 @@ func ensure_final_boss() -> void:
 ## The bosses of the worlds before the last: all different, and never the final boss. Drawn
 ## from the run's seed, apart from `rng`.
 func _draw_bosses() -> void:
-	var wanted := rules.bosses_per_act.size() - 1
+	var wanted := rules.worlds_per_run - 1
 	var pool := CardDB.final_bosses().filter(func(id: StringName) -> bool: return id != final_boss_id)
 	if boss_ids.size() == wanted and boss_ids.all(func(id: StringName) -> bool: return id in pool):
 		return
@@ -738,14 +730,15 @@ func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
 		kind = EncounterData.Kind.ELITE
 	elif type == MapNode.Type.BOSS:
 		kind = EncounterData.Kind.BOSS
-	var options := CardDB.encounters_for(kind, floor_no, act)
+	var world := rules.content_world(act, floor_no - floor_offset)
+	var options := CardDB.encounters_for(kind, floor_no, world)
 	if kind == EncounterData.Kind.BOSS:
 		# Never the same boss twice in one act.
 		var fresh := options.filter(func(e: EncounterData) -> bool: return not _used_bosses.has(e))
 		if not fresh.is_empty():
 			options.assign(fresh)
 	if options.is_empty():
-		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, act)
+		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, world)
 	var picked := options[rng.randi_range(0, options.size() - 1)]
 	if kind == EncounterData.Kind.BOSS:
 		_used_bosses.append(picked)
@@ -764,29 +757,31 @@ func available_nodes() -> Array[int]:
 
 
 ## The choices the map still holds, so it can announce them: node index -> Array of
-## {"id": StringName, "sure": bool} for every node still reachable (from `from` if that is one of
+## {"id": StringName} for every node still reachable (from `from` if that is one of
 ## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero", &"recruit",
 ## &"tile" or &"totem", &"relic", &"recipe", &"reward" (also "count": picks), &"fallen".
-## Only the hero pick can be unsure: it depends on the path. Changes nothing, no rng.
+## Changes nothing, no rng.
 func choices_ahead(from: int = -1) -> Dictionary:
 	var result := {}
 	var start := available_nodes()
 	if start.has(from):
 		start = [from]
-	var wins := {} ## Node index -> {won fights of this world before it: true}, over all paths.
+	var hero_place := _places_done() + places_to_hero_pick() ## The next one; then every so many places.
+	var open := {} ## Node index -> true: can still be reached.
 	for index in start:
-		wins[index] = {world_wins: true}
+		open[index] = true
 	var bosses := 0 ## Boss floors passed; each has one node.
 	for node in map: # In floor order.
-		if not wins.has(node.index):
+		if not open.has(node.index):
 			continue
-		var before: Dictionary = wins[node.index]
 		var elite := node.type == MapNode.Type.ELITE
 		var boss := node.type == MapNode.Type.BOSS
 		var list: Array[Dictionary] = []
-		var add := func(id: StringName, sure: bool = true) -> void: list.append({"id": id, "sure": sure})
-		if node.is_battle() and not boss and before.has(rules.hero_pick_win - 1):
-			add.call(&"hero", before.size() == 1)
+		var add := func(id: StringName) -> void: list.append({"id": id})
+		var place := node.floor_index + 1
+		if place == hero_place or (place > hero_place and place % rules.hero_pick_places == 0):
+			add.call(&"hero")
+			list.back()["place"] = place
 		if elite:
 			add.call(&"recruit")
 		if boss:
@@ -808,18 +803,32 @@ func choices_ahead(from: int = -1) -> Dictionary:
 		if not list.is_empty():
 			result[node.index] = list
 		for next in node.next:
-			var counts: Dictionary = wins.get_or_add(next, {})
-			for count: int in before:
-				counts[count + int(node.is_battle() and not boss)] = true
+			open[next] = true
 	return result
 
 
-## Won fights still needed in this world for the hero pick; 0 = already given or not coming.
-func wins_to_hero_pick() -> int:
-	for list: Array in choices_ahead().values():
-		if list.any(func(choice: Dictionary) -> bool: return choice["id"] == &"hero"):
-			return rules.hero_pick_win - world_wins
-	return 0
+## Places of this world you have been to, the current one included. Every floor is one place.
+func _places_done() -> int:
+	return map[current_node].floor_index + 1 if current_node >= 0 else 0
+
+
+## Places still to visit, of any kind, for the next hero pick of this world.
+func places_to_hero_pick() -> int:
+	return maxi((world_picks + 1) * rules.hero_pick_places - _places_done(), 1)
+
+
+## Every rules.hero_pick_places places bring a hero pick: a fight counts when it is won, any other
+## place on arrival. The map shows the pick when you get back there.
+func _give_place_pick() -> void:
+	if _places_done() >= (world_picks + 1) * rules.hero_pick_places:
+		world_picks += 1
+		_queue_pick(&"deck_hero", &"places")
+		pending_picks.back()["places"] = _places_done()
+
+
+## A save from when won fights gave the hero picks: the places before this one count as paid.
+func settle_place_picks() -> void:
+	world_picks = maxi(world_picks, (_places_done() - 1) / rules.hero_pick_places)
 
 
 ## Moves to a map node. Returns the screen to open.
@@ -830,6 +839,8 @@ func enter_node(index: int) -> String:
 	shop_rerolls = 0
 	if tracks_bosses() and is_final_boss():
 		SaveManager.meet_boss(final_boss_id)
+	if not map[index].is_battle():
+		_give_place_pick()
 	changed.emit()
 	match map[index].type:
 		MapNode.Type.SHOP:
@@ -849,10 +860,11 @@ func current_encounter() -> EncounterData:
 
 
 ## Gold for winning the current fight. The victory screen shows it before finish_battle() pays it out.
-func roll_battle_gold() -> int:
+## `earned`: what heroes and cards earned during the fight (BattleSim.gold_earned), counted by the first call.
+func roll_battle_gold(earned: int = 0) -> int:
 	if _rolled_gold < 0:
 		var encounter := current_encounter()
-		_rolled_gold = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win")
+		_rolled_gold = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win") + earned
 	return _rolled_gold
 
 
@@ -958,17 +970,12 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	# Interest counts the gold held before this fight's own gold.
 	last_interest = interest()
 	gold += last_interest + last_gold_reward
-	_recharge_spells()
 	_grow_relics(not downed.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	var node_type := map[current_node].type
-	power = power_after_win()
-	if node_type != MapNode.Type.BOSS:
-		world_wins += 1
-		if world_wins == rules.hero_pick_win:
-			_queue_pick(&"deck_hero", &"wins")
-		if node_type == MapNode.Type.ELITE:
-			_queue_pick(&"recruit", &"elite")
+	_give_place_pick()
+	if node_type == MapNode.Type.ELITE:
+		_queue_pick(&"recruit", &"elite")
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
 		_grow_bonds()
 	if map[current_node].type == MapNode.Type.BOSS:
@@ -985,11 +992,8 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			pending_next_act = true
 			if act == 2:
 				_goal_event(&"boss_world_2")
-			if act == rules.bosses_per_act.size() and not cleared_all_acts:
-				cleared_all_acts = true
-				SaveManager.add_gems(rules.victory_gems)
-				_goal_event(&"run_won")
-				_record_class_win()
+			if act == rules.worlds_per_run and not cleared_all_acts:
+				_clear_all_acts()
 		_offer_after_fight()
 		changed.emit()
 		return "reward"
@@ -998,32 +1002,6 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		_offer_after_fight()
 	changed.emit()
 	return "reward"
-
-
-## What a won fight of this kind multiplies the Power by.
-func power_gain(node_type: MapNode.Type) -> float:
-	match node_type:
-		MapNode.Type.BOSS:
-			return rules.power_per_boss
-		MapNode.Type.ELITE:
-			return rules.power_per_elite
-	return rules.power_per_win
-
-
-## The Power once the current fight is won.
-func power_after_win() -> float:
-	return power * power_gain(map[current_node].type)
-
-
-## A save from before the Power gets what its won fights would have given.
-func settle_power() -> void:
-	if power > 0.0:
-		return
-	power = 1.0
-	for key in visited:
-		if map[key].is_battle() and key != current_node:
-			power *= power_gain(map[key].type)
-	power *= pow(rules.power_per_win, 6 * (act - 1)) * pow(rules.power_per_elite * rules.power_per_boss, act - 1)
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
@@ -1254,7 +1232,6 @@ func bond_card() -> CardInstance:
 		var unit: UnitData = CardDB.library.units.get(bond.id)
 		data.element = unit.element if unit != null else hero.data.element
 		data.cost = rules.bond_card_cost
-		data.max_uses = 0
 		data.in_reward_pool = false
 		data.description = bond.describe(hero.data.unit.skill_power_at(hero.level))
 		var effect := BondEffect.new()
@@ -1263,6 +1240,28 @@ func bond_card() -> CardInstance:
 		_bond_card = CardInstance.new(data)
 		_bond_card_key = key
 	return _bond_card
+
+
+## The run is won: once per run.
+func _clear_all_acts() -> void:
+	cleared_all_acts = true
+	SaveManager.add_gems(rules.victory_gems)
+	_goal_event(&"run_won")
+	_record_class_win()
+
+
+## A save of a run with more worlds than a run has now. It keeps the boss it shows for the last
+## world, and a run that is past that world is won and goes on as Eternal. True if it is won by this.
+func settle_worlds() -> bool:
+	var worlds := rules.worlds_per_run
+	if boss_ids.size() >= worlds:
+		if act == worlds:
+			final_boss_id = boss_ids[worlds - 1]
+		boss_ids.resize(worlds - 1)
+	if cleared_all_acts or not (is_eternal() or (act == worlds and pending_next_act)):
+		return false
+	_clear_all_acts()
+	return true
 
 
 func end_run(victory: bool) -> void:
@@ -1327,9 +1326,18 @@ func bench() -> Array[CardInstance]:
 
 # ---------------------------------------------------------------- places and picks
 
-## Heroes that can stand on the board in this world; totems do not count.
+## Heroes that can stand on the board now; totems do not count. A run with fewer worlds gets one
+## more place late in its last world and keeps it, up to what world 3 gives.
 func board_limit() -> int:
-	return rules.hero_places[clampi(act, 1, rules.hero_places.size()) - 1]
+	var limit := _places_in(act)
+	var from := rules.last_world_place_floor
+	if from > 0 and (is_eternal() or (act == rules.worlds_per_run and floor_number() >= from)):
+		limit = maxi(limit, mini(_places_in(rules.worlds_per_run) + 1, _places_in(GameRules.MAX_WORLDS)))
+	return mini(limit, roster_limit())
+
+
+func _places_in(world: int) -> int:
+	return rules.hero_places[clampi(world, 1, rules.hero_places.size()) - 1]
 
 
 ## Heroes you can own at once, on the board or not; totems do not count.
@@ -1351,7 +1359,7 @@ func _roster_refuses(data: CardData) -> bool:
 	return _is_hero(data) and heroes().size() >= roster_limit() and find_instance(data) == null
 
 
-## `why` tells the screens where the pick comes from: &"start", &"wins", &"fallen" (the pick also
+## `why` tells the screens where the pick comes from: &"start", &"places", &"fallen" (the pick also
 ## gets "fallen": the name of who died), &"elite" or &"campfire". Old saves have none.
 func _queue_pick(kind: StringName, why: StringName = &"") -> void:
 	var options: Array[CardData] = []
@@ -1386,7 +1394,7 @@ func take_pick(index: int) -> String:
 	pending_picks.pop_front()
 	var owned := deck.size()
 	var text := acquire(data)
-	# A replacement starts higher than level 1, with a perk for every level.
+	# Replacements and heroes of later worlds start above level 1, with a perk for every level.
 	if deck.size() > owned and data.kind == CardData.Kind.HERO:
 		var card: CardInstance = deck.back()
 		while card.level < level:
@@ -1400,7 +1408,10 @@ func take_pick(index: int) -> String:
 func pick_level(data: CardData) -> int:
 	if find_instance(data) != null:
 		return level_after_acquire(data)
-	return int(next_pick().get("level", 1))
+	var level := int(next_pick().get("level", 1))
+	if data.kind == CardData.Kind.HERO and not data.is_totem():
+		return maxi(level, rules.hero_join_levels[clampi(act, 1, rules.hero_join_levels.size()) - 1])
+	return level
 
 
 ## Only a recruit can be turned down.
@@ -1423,7 +1434,8 @@ func _roll_pick(kind: StringName) -> Array[CardData]:
 
 ## A hero pick always has PICK_OPTIONS choices while there are enough: your own heroes from the
 ## reserve first, then (not for a replacement) those of the class's starting deck, then any
-## hero you could recruit. Never one you own: the pick has to bring an extra hero.
+## hero you could recruit. Never one you own, the pick has to bring an extra hero; only with a
+## full roster it levels one of yours up instead.
 func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 	var groups: Array = [reserve]
 	if exclude.is_empty():
@@ -1437,6 +1449,12 @@ func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 				pool.append(c)
 		if options.size() < PICK_OPTIONS and not pool.is_empty():
 			options.append_array(_draw_offers(pool, PICK_OPTIONS - options.size(), Callable(), 0.0, false))
+	if options.is_empty() and heroes().size() >= roster_limit():
+		var own: Array = []
+		for hero in heroes():
+			if not own.has(hero.data) and can_acquire(hero.data):
+				own.append(hero.data)
+		options.append_array(_draw_offers(own, PICK_OPTIONS, Callable(), 0.0, false))
 
 
 func _recruit_pool() -> Array:
@@ -1765,51 +1783,6 @@ func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
 	return BattleSim.new(rules, PlayerHp.to_points(hp), PlayerHp.to_points(max_hp), entries, EncounterData.new(), floor_no, bonuses(), 1, act, you, relic_stacks)
 
 
-## A spell was cast. Returns true if it used its last charge and left the deck.
-func use_spell(card: CardInstance) -> bool:
-	if card.uses_left < 0:
-		return false
-	card.uses_left -= 1
-	if card.uses_left <= 0:
-		deck.erase(card)
-		spent.append(card)
-		changed.emit()
-		return true
-	return false
-
-
-func can_refill_spells() -> bool:
-	return not spent.is_empty() or deck.any(func(c: CardInstance) -> bool: return c.uses_left >= 0 and c.uses_left < c.max_uses_now())
-
-
-## Gives every spell and player card its uses back and returns spent ones to the deck.
-## Returns how many cards were refilled. Removed cards stay gone.
-func refill_spells() -> int:
-	var count := 0
-	for card in deck + spent:
-		var full := card.max_uses_now()
-		if full >= 0 and card.uses_left < full:
-			card.uses_left = full
-			count += 1
-	deck.append_array(spent)
-	spent.clear()
-	if count > 0:
-		changed.emit()
-	return count
-
-
-## Classes that merge spells get some uses back after every won fight, on spent cards too.
-func _recharge_spells() -> void:
-	if player_class == null or not player_class.merges_spells or rules.spell_uses_per_win <= 0:
-		return
-	for card in deck + spent:
-		var full := card.max_uses_now()
-		if full > card.uses_left:
-			card.uses_left = mini(card.uses_left + rules.spell_uses_per_win, full)
-	deck.append_array(spent.filter(func(c: CardInstance) -> bool: return c.uses_left > 0))
-	spent = spent.filter(func(c: CardInstance) -> bool: return c.uses_left <= 0)
-
-
 ## Adds a card. Heroes and gear with the same name merge into a higher level; a spell you
 ## already have upgrades all its copies instead of adding one more.
 ## Returns a short text for the UI.
@@ -1824,9 +1797,9 @@ func acquire(data: CardData) -> String:
 	return text
 
 
-## Every copy of a card you own: in the deck or spent.
+## Every copy of a card you own.
 func copies_of(data: CardData) -> Array[CardInstance]:
-	return (deck + spent).filter(func(c: CardInstance) -> bool: return c.data == data)
+	return deck.filter(func(c: CardInstance) -> bool: return c.data == data)
 
 
 ## Spells and player cards that can still level up, one per card.
@@ -1838,7 +1811,7 @@ func upgradable_spells() -> Array[CardInstance]:
 	return list
 
 
-## Levels up every copy of a spell, gives each copy +1 use and lets the player pick a perk.
+## Levels up every copy of a spell and lets the player pick a perk.
 ## Copies of a merged spell can differ in level; those at the maximum are left alone.
 func upgrade_spell(data: CardData) -> String:
 	var copies := copies_of(data).filter(func(c: CardInstance) -> bool: return c.level < rules.max_level)
@@ -1846,9 +1819,6 @@ func upgrade_spell(data: CardData) -> String:
 		return "%s is already max level." % data.display_name
 	for card in copies:
 		card.level += 1
-		# Spent copies stay empty; a refill gives them the new maximum.
-		if card.uses_left > 0:
-			card.uses_left += 1
 	_queue_level_up(copies[0], copies)
 	changed.emit()
 	return "%s reached level %d%s" % [data.display_name, copies.map(func(c: CardInstance) -> int: return c.level).min(), " (all %d copies)!" % copies.size() if copies.size() > 1 else "!"]
@@ -2025,8 +1995,8 @@ func _blend(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], d
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
 
-## Two spells of the deck with uses left, neither merged yet, while a merge is left. The class's own
-## cards (CardInstance.unlimited) never merge.
+## Two spells of the deck, neither merged yet, while a merge is left. The class's own
+## cards (CardInstance.own_card) never merge.
 func can_merge_spells(a: CardInstance, b: CardInstance) -> bool:
 	return merges_left > 0 and are_mergeable_spells(a, b)
 
@@ -2037,12 +2007,12 @@ func are_mergeable_spells(a: CardInstance, b: CardInstance) -> bool:
 		return false
 	for card: CardInstance in [a, b]:
 		if card == null or card.data == null or not card.data.is_castable() or card.data.is_merged_spell() \
-				or card.unlimited or card.uses_left == 0 or not deck.has(card):
+				or card.own_card or not deck.has(card):
 			return false
 	return true
 
 
-## `a` becomes the merged spell, one level above the highest and with all its uses; `b` leaves the run.
+## `a` becomes the merged spell, one level above the highest; `b` leaves the run.
 ## `perk_pick`: which of spell_merge_perks() it gets.
 ## `detonate`: it becomes a Detonate, if it deals damage.
 func merge_spells(a: CardInstance, b: CardInstance, perk_pick := 0, detonate := false) -> String:
@@ -2096,7 +2066,6 @@ func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance, extra: 
 	into.level = mini(maxi(a.level, b.level) + 1, rules.max_level)
 	into.data = CardData.merge_of(a.data, b.data, detonate)
 	into.perks = perks
-	into.uses_left = into.max_uses_now()
 
 
 ## Perks still to be picked for a merged-away card go to the card that stays.
@@ -2134,7 +2103,7 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 ## Up to PERK_CHOICES perks this card can still use.
 func _perk_options(card: CardInstance, dice: RandomNumberGenerator) -> Array[PerkData]:
 	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
-		if p.spell_cost < 0 and card.get_cost() == 0 or p.spell_uses > 0 and card.max_uses_now() < 0:
+		if p.spell_cost < 0 and card.get_cost() == 0:
 			return false
 		return p.stackable or not card.perks.has(p))
 	var options: Array[PerkData] = []
@@ -2168,8 +2137,6 @@ func choose_perk(index: int) -> PerkData:
 		copies = copies_of(leveled.data)
 	for card in copies:
 		card.perks.append(perk)
-		if card.uses_left > 0:
-			card.uses_left += perk.spell_uses
 	changed.emit()
 	return perk
 
@@ -2194,12 +2161,12 @@ func perk_bonus(field: StringName) -> int:
 
 
 ## The card a new copy would level up, or null. Heroes: by the offered origin. Otherwise
-## the lowest copy you own, deck before spent, or a fused skill holding it.
+## the lowest copy you own, or a fused skill holding it.
 func find_instance(data: CardData) -> CardInstance:
 	if data.kind == CardData.Kind.HERO:
 		return _matching_hero(data, offered_origin(data))
 	var found: CardInstance = null
-	for card in deck + spent:
+	for card in deck:
 		if card.data == data and (found == null or card.level < found.level):
 			found = card
 	if found != null:
@@ -2331,7 +2298,7 @@ func _offer_pool() -> Array[CardData]:
 ## A card for your class and this world. A class without heroes on the board has no use for
 ## spells that only make them hit harder.
 func _suits(data: CardData) -> bool:
-	return data.fits_class(_class_id()) and data.min_act <= act \
+	return data.fits_class(_class_id()) and data.min_act <= rules.content_world(act, floor_number()) \
 			and (places_heroes() or not data.only_buffs_hero_attacks())
 
 
@@ -2941,7 +2908,7 @@ func spend_gold(amount: int) -> bool:
 
 
 ## What this campfire offers: &"rest", &"recruit" (when can_recruit()) and a few random options that are useful now
-## (&"remove", &"study", &"meditate", &"purify", &"free_gems"). Fixed per node.
+## (&"remove", &"study", &"purify", &"free_gems"). Fixed per node.
 func rest_options() -> Array[StringName]:
 	var key := Vector2i(act, current_node)
 	if key == _rest_key:
@@ -2951,8 +2918,6 @@ func rest_options() -> Array[StringName]:
 		eligible.append(&"remove")
 	if not upgradable_spells().is_empty():
 		eligible.append(&"study")
-	if can_refill_spells():
-		eligible.append(&"meditate")
 	if has_curses():
 		eligible.append(&"purify")
 	if has_locked_gear():
@@ -3030,7 +2995,7 @@ func summary() -> Dictionary:
 		return {"active": false}
 	var cards: PackedStringArray = []
 	for card in deck:
-		cards.append(_summary_name(card) + (" (%d uses)" % card.uses_left if card.uses_left >= 0 else ""))
+		cards.append(_summary_name(card))
 	var board_text: PackedStringArray = []
 	for cell in board:
 		var gear: PackedStringArray = []

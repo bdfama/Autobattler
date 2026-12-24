@@ -9,6 +9,7 @@ const SOON_TURNS := 1
 var _text: RichTextLabel
 var _state: HBoxContainer
 var _shown: String = "" ## What _state shows now, so it is only rebuilt when that changes.
+var _next: Label ## The extra skill of this turn's fighting.
 
 
 ## Null for an encounter without a rule. `width` in pixels, `act` picks the form.
@@ -27,6 +28,12 @@ func _build(encounter: EncounterData, act: int, width: float) -> void:
 	custom_minimum_size.x = width
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	tooltip_text = "%s (%s)\n%s: %s" % [unit.display_name, BossRuleData.form_name(act), rule.display_name, rule.text(act)]
+	var extra := BossSkills.of(unit.id, act)
+	if not extra.is_empty():
+		var names := PackedStringArray([unit.ability_name if SaveManager.has_seen_boss_skill(StringName("%s_signature" % unit.id)) else "?"])
+		for skill in extra:
+			names.append(skill.display_name if SaveManager.has_seen_boss_skill(skill.id) else "?")
+		tooltip_text += "\nSkills: %s" % ", ".join(names)
 	var style := UiKit.panel_style(Color(UiKit.INSET, 0.94), UiKit.TRIM, 2)
 	style.content_margin_left = 12
 	style.content_margin_right = 12
@@ -56,6 +63,24 @@ func _build(encounter: EncounterData, act: int, width: float) -> void:
 	_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_state.visible = false
 	column.add_child(_state)
+	_next = UiKit.label("", 16, DANGER)
+	_next.name = "Next"
+	_next.mouse_filter = Control.MOUSE_FILTER_PASS
+	_next.visible = false
+	column.add_child(_next)
+
+
+## In the planning: which extra skill comes in the fighting of this turn, "?" until you saw it.
+func show_next(sim: BattleSim) -> void:
+	var skill: BossSkillData = sim.boss_skills.next() if sim.planning and sim.boss_skills != null else null
+	var seen := skill != null and SaveManager.has_seen_boss_skill(skill.id)
+	var text := "" if skill == null else "This turn: %s" % (skill.display_name if seen else "?")
+	if text == _next.text and _next.visible == (skill != null):
+		return
+	_next.text = text
+	_next.visible = skill != null
+	_next.tooltip_text = "" if skill == null else BossSkills.text(skill) if seen else "Not seen yet"
+	reset_size()
 
 
 ## In the fight: the state instead of the text, which stays in the tooltip.
@@ -63,6 +88,9 @@ func show_status(status: Dictionary) -> void:
 	if _text.visible:
 		_text.visible = false
 		_state.visible = true
+		# Narrow, so it stays left of the hero tiles; the name is in the tooltip.
+		(find_child("Who", true, false) as Control).visible = false
+		custom_minimum_size.x = 0
 		reset_size()
 	var line := _line_of(status)
 	var key := str(line) + str(status.get("elements", []))

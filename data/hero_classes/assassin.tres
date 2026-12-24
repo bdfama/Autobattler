@@ -36,3 +36,5 @@ shapes = Array[int]([2, 0])
 circle_scale = 0.7
 support_reach = 9
 support_share = 1.0
+kill_gold = 5
+kill_gold_per_level = 2

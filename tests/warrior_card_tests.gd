@@ -37,7 +37,7 @@ func _play(sim: BattleSim, id: String, focus: BattleUnit = null, level: int = 1)
 func _test_cards() -> void:
 	for id in ["fire_strike", "water_strike", "berserk", "tidal_guard"]:
 		var data: CardData = t.card(id)
-		t.check(data.cost == 1 and data.max_uses == 0 and data.for_class == &"warrior"
+		t.check(data.cost == 1 and data.for_class == &"warrior"
 			and data.combo_type == CardData.ComboType.CHAIN and data.art != null, "warrior card %s" % id)
 		t.check(not data.needs_target(), "%s asks for no unit" % id)
 

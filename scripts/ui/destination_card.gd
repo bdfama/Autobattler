@@ -78,7 +78,7 @@ func _choices_strip(window: Vector2) -> Control:
 	var row: HBoxContainer = null
 	var used := 0.0
 	for choice: Dictionary in choices:
-		var said := ChoiceKit.text(choice) + ("" if choice.get("sure", true) else "?")
+		var said := ChoiceKit.text(choice)
 		var wide := 20.0 + UiKit.TEXT_FONT.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		if row == null or used + 12.0 + wide > window.x - STRIP_PAD * 2.0:
 			row = HBoxContainer.new()

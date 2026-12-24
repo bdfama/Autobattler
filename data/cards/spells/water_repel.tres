@@ -27,7 +27,6 @@ display_name = "Water Repel"
 element = 1
 art = ExtResource("art")
 effects = Array[ExtResource("1_eff")]([SubResource("Effect_0"), SubResource("Terms_1")])
-max_uses = 0
 for_class = &"mage"
 kind = 3
 spell_group = 3

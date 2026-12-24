@@ -21,6 +21,7 @@ var player_skills: Dictionary = {} ## StringName -> CardData, the skills of the 
 var charms: Dictionary = {} ## StringName -> CharmData
 var recipes: Dictionary = {} ## StringName -> RecipeData
 var boss_rules: Dictionary = {} ## StringName -> BossRuleData
+var boss_skills: Dictionary = {} ## StringName -> BossSkillData
 var rules: GameRules
 
 
@@ -40,6 +41,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	charms = _load_folder(root.path_join("charms"))
 	recipes = _load_folder(root.path_join("recipes"))
 	boss_rules = _load_folder(root.path_join("boss_rules"))
+	boss_skills = _load_folder(root.path_join("boss_skills"))
 	player_skills = _load_folder(root.path_join("player_skills"))
 	for unit: UnitData in units.values():
 		if unit.hero_class != null:
