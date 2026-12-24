@@ -22,6 +22,7 @@ func run() -> void:
 	t.check(kit.number(999) == "999" and kit.number(-12340) == "-12,340" and kit.number(1234567) == "1,234,567", "big numbers get separators")
 	t.lib.rules.recipes_enabled = false # The sort panel stands where the recipe slot is.
 	await _test_stacks_sorting_and_keys()
+	await _test_hovered_card_leaves()
 	t.lib.rules.recipes_enabled = true
 	await _test_recipe_slot()
 	await _test_card_zoom()
@@ -165,6 +166,34 @@ func _test_stacks_sorting_and_keys() -> void:
 	_screen._input(t._button(at, false))
 	t.check(aim.card == null and _screen.hand.size() == 2 and _screen.energy < 10, "and dropping it casts")
 	_close()
+
+
+## A card under the pointer that is played, or closed with the screen, tells the hand while the tree is busy.
+func _test_hovered_card_leaves() -> void:
+	var errors = load("res://tests/error_counter.gd").new("Parent node is busy")
+	OS.add_logger(errors)
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var view = _screen._hand_view
+	_screen.energy = 10
+	_give(["barrier", "fireball", "tidal_surge"])
+	var card = view.card_of(_screen.hand[1])
+	t.root.push_input(t._motion(card.get_global_rect().position + Vector2(40, 30)), true)
+	await t.process_frame
+	t.check(view.hovered_card() == card and card.is_hovered, "the card under the pointer is raised")
+	_screen.hand.remove_at(1)
+	_screen._refresh_hand()
+	t.check(errors.found.is_empty(), "a hovered card leaves without an error: %s" % [errors.found])
+	await t.process_frame
+	t.check(view.cards().size() == 2 and view.cards().all(func(c) -> bool: return c.position == c.target), "the others close the gap")
+	errors.found.clear()
+	card = view.cards()[0]
+	t.root.push_input(t._motion(card.get_global_rect().position + Vector2(40, 30)), true)
+	await t.process_frame
+	t.check(view.hovered_card() == card, "the next card is raised")
+	_close()
+	await t.process_frame
+	t.check(errors.found.is_empty(), "nor when the screen closes: %s" % [errors.found])
+	OS.remove_logger(errors)
 
 
 ## Drags the filled place `from` of the recipe slot onto place `to`, or to `point`.
@@ -665,6 +694,7 @@ func _test_no_energy() -> void:
 	var banner: Control = shown.find_child("NoEnergy", true, false)
 	t.check(shown.short == "No energy" and not banner.is_visible_in_tree(), "no banner until touched")
 	shown.hovered.emit(true)
+	await t.process_frame # The hand raises the card once the tree is free.
 	t.check(banner.is_visible_in_tree() and shown.find_child("RedGem", true, false).is_visible_in_tree()
 			and shown.face.modulate.r < 1.0, "hover: banner, red gem, dimmed")
 	t.check(_screen._hint.text.begins_with("No energy.") and _screen._hint.text.contains("recipe slot"), "the hint: %s" % _screen._hint.text)
@@ -672,6 +702,7 @@ func _test_no_energy() -> void:
 	t.check(shown.shaking() and _screen.hand.has(card)
 			and _screen._energy_label.get_theme_color("font_color") == shown.SHORT_COLOR, "a click denies it")
 	shown.hovered.emit(false)
+	await t.process_frame
 	t.check(not banner.is_visible_in_tree(), "the banner leaves with the pointer")
 	if card.get_cost() > 1:
 		_screen.energy = 1
