@@ -30,7 +30,7 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 	custom_minimum_size = SIZE
 	size = SIZE
 	var you := piece != null and piece.is_you
-	_picture = make_you_picture(PICTURE) if you else make_picture(piece.data if piece != null else null, PICTURE, is_hybrid(piece),
+	_picture = make_you_picture(PICTURE) if you else make_picture(piece.data if piece != null else null, PICTURE, UnitSprite.merged_look(piece),
 		piece.level if piece != null else 1)
 	_picture.position = Vector2((SIZE.x - PICTURE) / 2.0, 2)
 	add_child(_picture)
@@ -63,7 +63,7 @@ func setup(p_piece: CardInstance, caption: String = "", cost: int = 0) -> PieceI
 
 ## The picture of a hero (on a disc in its element color), item or skill (with a rim in its
 ## rarity color). null = an empty slot.
-static func make_picture(data: CardData, side: float, hybrid: bool = false, level: int = 1) -> Panel:
+static func make_picture(data: CardData, side: float, merged: String = "", level: int = 1) -> Panel:
 	var panel := Panel.new()
 	panel.size = Vector2(side, side)
 	panel.custom_minimum_size = panel.size
@@ -75,7 +75,7 @@ static func make_picture(data: CardData, side: float, hybrid: bool = false, leve
 	else:
 		art = picture_texture(data)
 		if data.kind == CardData.Kind.HERO:
-			art = UnitSprite.look_art(art, level, hybrid)
+			art = UnitSprite.look_art(art, level, merged)
 		var color := UiKit.element_color(data.element)
 		if data.kind == CardData.Kind.HERO:
 			var disc := StyleBoxFlat.new()
@@ -106,17 +106,17 @@ static func make_picture(data: CardData, side: float, hybrid: bool = false, leve
 
 ## The portrait of a hero in a rounded square with the element color; without portrait.png the
 ## usual picture of side `plain`. `corner` > 0 puts the sprite of the look over a corner.
-static func make_hero_picture(data: CardData, side: float, plain: float, hybrid: bool, level: int,
+static func make_hero_picture(data: CardData, side: float, plain: float, merged: String, level: int,
 		corner: float = 0.0) -> Panel:
 	var portrait: PortraitView = null
 	if data.kind == CardData.Kind.HERO:
 		portrait = PortraitView.create(data.unit, Vector2(side, side),
-			CardInstance.Origin.HYBRID if hybrid else CardInstance.Origin.NONE)
+			CardInstance.Origin.HYBRID if merged != "" else CardInstance.Origin.NONE, merged)
 	if portrait == null:
-		return make_picture(data, plain, hybrid, level)
+		return make_picture(data, plain, merged, level)
 	var panel := _framed(portrait, side, UiKit.element_color(data.element))
 	if corner > 0.0:
-		var sprite := make_picture(data, corner, hybrid, level)
+		var sprite := make_picture(data, corner, merged, level)
 		sprite.position = Vector2(side - corner, side - corner)
 		panel.add_child(sprite)
 	return panel
@@ -197,11 +197,6 @@ func _add_marks() -> void:
 		lock.position = Vector2(left - 6, PICTURE - 14)
 		add_child(lock)
 		tooltip_text = UiKit.LOCK_REASON
-
-
-## A merged hero with both origins has its own look.
-static func is_hybrid(hero: CardInstance) -> bool:
-	return hero != null and hero.origin == CardInstance.Origin.HYBRID
 
 
 static func picture_texture(data: CardData) -> Texture2D:
@@ -287,7 +282,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not draggable or piece == null or piece.is_you:
 		return null
 	var preview := Control.new()
-	var picture := make_picture(piece.data, PICTURE, is_hybrid(piece), piece.level)
+	var picture := make_picture(piece.data, PICTURE, UnitSprite.merged_look(piece), piece.level)
 	picture.position = -picture.size / 2.0
 	preview.add_child(picture)
 	set_drag_preview(preview)

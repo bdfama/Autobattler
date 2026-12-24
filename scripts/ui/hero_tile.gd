@@ -22,7 +22,7 @@ func setup_tile(p_piece: CardInstance) -> HeroTile:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_picture)
 	var portrait := PortraitView.create_player(_picture.size) if piece.is_you \
-		else PortraitView.create(piece.data.unit, _picture.size, piece.origin)
+		else PortraitView.create(piece.data.unit, _picture.size, piece.origin, UnitSprite.merged_look(piece))
 	var player := TeamScreen.player_picture(Rect2(Vector2.ZERO, _picture.size), true) if piece.is_you and portrait == null else null
 	if player != null:
 		_picture.add_child(player)
@@ -30,7 +30,7 @@ func setup_tile(p_piece: CardInstance) -> HeroTile:
 		_picture.add_child(portrait)
 	else:
 		var disc := PieceIcon.make_you_picture(80) if piece.is_you \
-			else PieceIcon.make_picture(piece.data, 80, PieceIcon.is_hybrid(piece), piece.level)
+			else PieceIcon.make_picture(piece.data, 80, UnitSprite.merged_look(piece), piece.level)
 		disc.position = ((_picture.size - disc.size) / 2.0).round()
 		_picture.add_child(disc)
 	tooltip_text = PlayerClassData.you_name() if piece.is_you else "%s, level %d" % [piece.base_name(), piece.level]

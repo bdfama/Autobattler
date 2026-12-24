@@ -23,7 +23,7 @@ func setup_slot(p_piece: CardInstance, caption: String, side: float) -> GearSlot
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(text)
 	else:
-		_picture = make_picture(piece.data, inner, false, piece.level)
+		_picture = make_picture(piece.data, inner, "", piece.level)
 		_picture.position = (size - _picture.size) / 2.0
 		add_child(_picture)
 		if UiKit.has_rarity(piece.data):
