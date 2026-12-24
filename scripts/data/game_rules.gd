@@ -8,6 +8,10 @@ const TURN_SECONDS := 5.0
 const CHARGE_PER_TURN := 100
 ## Charge per point of the old mana numbers in data: a full bar of about 50 is worth one turn.
 const CHARGE_PER_MANA := 2
+## Worlds of the longest run; cards and enemies go up to this `min_act`.
+const MAX_WORLDS := 3
+## In a shorter run the content of the missing worlds joins from this floor of the last world.
+const LATE_CONTENT_FLOOR := 6
 
 @export_group("Player")
 @export var energy_per_round: int = 3
@@ -23,10 +27,15 @@ const CHARGE_PER_MANA := 2
 
 ## Heroes on the board at most, per world (act); the last one holds for all later worlds.
 @export var hero_places: Array[int] = [3, 4, 5, 5, 5, 5, 6]
+## From this floor of the last world on, one more hero may stand on the board: a run of two worlds
+## still ends with 5. 0 = never.
+@export var last_world_place_floor: int = 6
+## Level of a hero you pick or recruit, per world: a level 1 hero does nothing against world 2.
+@export var hero_join_levels: Array[int] = [1, 2, 2]
 ## Heroes you can own in a run.
 @export var roster_size: int = 7
-## After this many places of a world (fights, shops, anything) you pick a hero from your deck.
-@export var hero_pick_place: int = 3
+## Every this many places of a world (fights, shops, anything) you pick a hero from your deck.
+@export var hero_pick_places: int = 3
 ## Rewards shown after a win; you take one of them.
 @export var reward_options: int = 4
 ## Elites show more rewards and let you take more of them (on top of the relic).
@@ -60,7 +69,11 @@ const CHARGE_PER_MANA := 2
 ## Well: a blessing (temporary buff) for gold, lasting this many fights.
 @export var well_blessing_price: int = 60
 @export var well_blessing_fights: int = 3
-## Boss fights at the end of each act. After the last entry the run goes Eternal.
+## Worlds in a run; after the boss of the last one the run is won and goes on as Eternal.
+## 2 since Davy found 3 too long (2026-12-24). 3 brings back the third world; its numbers in the
+## per-world lists are then due for a new balance round.
+@export_range(1, MAX_WORLDS) var worlds_per_run: int = 2
+## Boss fights at the end of each world.
 @export var bosses_per_act: Array[int] = [1, 2, 3]
 ## Boss fights per Eternal act (endless, scaling keeps growing).
 @export var eternal_bosses: int = 3
@@ -108,11 +121,13 @@ const CHARGE_PER_MANA := 2
 ## `fury_per_second` each second (0.04 = +4%).
 @export var fury_seconds: int = 45
 @export var fury_per_second: float = 0.04
-## After this many seconds every enemy also chips the player each second.
-## Above the length of an ordinary boss fight.
-@export var overtime_seconds: int = 90
-## After this many seconds the fight is lost.
-@export var max_battle_seconds: int = 180
+## Overtime: from this turn on the player loses HP at the end of every turn, so a slow (tank) team
+## pays for it. In percent of max HP: `overtime_loss` the first time and that much more every turn.
+@export var overtime_turn: int = 6
+@export var boss_overtime_turn: int = 8
+@export var overtime_loss: float = 3.0
+## The fight is lost when this turn ends and an enemy still stands.
+@export var max_turns: int = 14
 
 @export_group("Floor spots")
 ## Numbers of the BoardLayout spots: attacks per turn lost in Mire,
@@ -292,6 +307,11 @@ const CHARGE_PER_MANA := 2
 @export var pack_price: int = 60
 @export var pack_options: int = 3
 
+
+## The `min_act` that cards and encounters may have on this floor of this world.
+func content_world(act: int, floor_in_world: int) -> int:
+	var late := act > worlds_per_run or (act == worlds_per_run and floor_in_world >= LATE_CONTENT_FLOOR)
+	return maxi(act, MAX_WORLDS) if worlds_per_run < MAX_WORLDS and late else act
 
 func mult_gain_factor(act: int) -> float:
 	return 1.0 if mult_gain_per_act.is_empty() else mult_gain_per_act[clampi(act - 1, 0, mult_gain_per_act.size() - 1)]

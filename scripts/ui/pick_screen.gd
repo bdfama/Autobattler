@@ -123,8 +123,11 @@ static func why_text(pick: Dictionary) -> String:
 	match pick.get("why", &""):
 		&"start":
 			return "Your first hero" if pick["kind"] == &"deck_hero" else "Your first skill: it goes in a hero's slot"
-		&"places", &"wins": # "wins" in saves from before places counted.
-			return "%d places visited in this world: a new hero joins" % RunState.rules.hero_pick_place
+		&"places":
+			var full: bool = not (pick["options"] as Array).is_empty() \
+					and RunState.find_instance(pick["options"][0]) != null
+			return "%d places visited: %s" % [pick.get("places", RunState.rules.hero_pick_places),
+					"your team is full, so a hero levels up" if full else "a new hero joins"]
 		&"fallen":
 			return "%s fell: choose who takes the place" % pick.get("fallen", "A hero")
 		&"elite":

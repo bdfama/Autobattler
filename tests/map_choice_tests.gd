@@ -17,7 +17,6 @@ func run() -> void:
 	t.check(kit.tag([{"id": &"relic"}]) == "", "no tag without a headline choice")
 	t.check(kit.tag([{"id": &"hero"}, {"id": &"recruit"}]) == "2 heroes", "two heroes")
 	t.check(kit.text({"id": &"reward", "count": 2}) == "2 skills or cards", "reward text")
-	t.check(kit.ordinal(3) == "3rd" and kit.ordinal(11) == "11th", "ordinals")
 	for seed_value in [5, 11, 23]:
 		state.start_run(t.lib.classes[&"warrior"], seed_value)
 		while not state.next_pick().is_empty():

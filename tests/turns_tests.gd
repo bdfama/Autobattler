@@ -19,6 +19,95 @@ func run() -> void:
 	_test_saved_charge()
 	_test_hand_and_slot()
 	_test_replay()
+	_test_overtime()
+	_test_turn_limit()
+
+
+## A fight nobody can end: no damage gets through on either side but overtime.
+func _endless(encounter_id: String = "slimes", relics: Array[RelicData] = []) -> BattleSim:
+	var heroes: Array = t._class_heroes()
+	var sim: BattleSim = t._sim([{"card": CardInstance.new(heroes[0], 2), "cell": Vector2i(2, 5)}], encounter_id, 3, relics)
+	sim.start()
+	for unit in sim.units:
+		unit.max_hp = 100000000
+		unit.hp = 100000000
+		if unit.team == BattleSim.Team.ENEMY:
+			unit.attack = 0
+	sim.commander.max_hp = 100000
+	sim.commander.hp = 100000
+	return sim
+
+
+## Runs one turn without any enemy hurting You: they are taken out of the fight's way.
+## `heal` first fills Your bar, as overtime alone would end a long fight before the turn limit.
+func _quiet_turn(sim: BattleSim, heal: bool = false) -> Array[Dictionary]:
+	if heal:
+		sim.commander.hp = sim.commander.max_hp
+	for unit in sim.living(BattleSim.Team.ENEMY):
+		unit.stun_ticks = 1000
+	return sim.run_turn()
+
+
+func _test_overtime() -> void:
+	var boss_id := ""
+	for id: StringName in t.lib.encounters:
+		var encounter: EncounterData = t.lib.encounters[id]
+		if encounter.kind == EncounterData.Kind.BOSS and encounter.rule == null and boss_id == "":
+			boss_id = String(id)
+	if boss_id == "":
+		boss_id = "slimes"
+	for boss in [false, true]:
+		var sim := _endless()
+		if boss:
+			sim._encounter_kind = EncounterData.Kind.BOSS
+		var start: int = sim.rules.boss_overtime_turn if boss else sim.rules.overtime_turn
+		t.check(sim.overtime_start() == start and sim.overtime_hp(start - 1) == 0
+			and sim.overtime_hp(start) == roundi(sim.rules.overtime_loss)
+			and sim.overtime_hp(start + 2) == roundi(sim.rules.overtime_loss * 3), "overtime grows from turn %d" % start)
+		for turn in range(1, start + 3):
+			var before := sim.commander.hp
+			var events := _quiet_turn(sim)
+			var lost := before - sim.commander.hp
+			var percent := sim.overtime_hp(turn)
+			t.check(lost == roundi(sim.commander.max_hp * percent / 100.0) and _of(events, "overtime").size() == int(percent > 0),
+				"boss %s, turn %d: You lose %d%% (%d)" % [boss, turn, percent, lost])
+	var weak := _endless()
+	weak.commander.hp = 1
+	while not weak.finished and weak.turn <= weak.rules.max_turns:
+		_quiet_turn(weak)
+	t.check(weak.winner == "enemies" and weak.turn == weak.rules.overtime_turn and not weak.timed_out, "overtime can kill")
+
+
+func _test_turn_limit() -> void:
+	var panic: Array[RelicData] = []
+	for relic: RelicData in t.lib.relics.values():
+		if relic.effects.any(func(e: RelicEffect) -> bool: return e != null and e.cheat_death_percent() > 0):
+			panic.append(relic)
+	var tough: GameRules = t.lib.rules.duplicate()
+	tough.overtime_loss = 0.0 # Only the limit can end it, also while skipping.
+	for skip in [false, true]:
+		var sim := _endless("slimes", panic)
+		sim.rules = tough
+		for _i in 100:
+			if sim.finished:
+				break
+			if skip:
+				sim.skip_to_end()
+			else:
+				_quiet_turn(sim)
+		t.check(sim.winner == "enemies" and sim.timed_out and sim.commander.hp == 0 and sim.turn == sim.rules.max_turns
+			and sim.tick == sim.rules.max_turns * sim.turn_ticks(), "the fight is lost after turn %d (skip %s, turn %d)" % [sim.rules.max_turns, skip, sim.turn])
+	var won := _endless()
+	while not won.finished and won.turn < won.rules.max_turns:
+		_quiet_turn(won, true)
+	won.commander.hp = 1 # Whatever is left of You.
+	won.end_turn()
+	won.step()
+	for unit in won.living(BattleSim.Team.ENEMY):
+		won.lose_hp(unit, unit.hp * 10, "Poison")
+	won.step()
+	t.check(won.finished and won.winner == "player" and not won.timed_out and won.turn == won.rules.max_turns,
+		"a win during the last turn counts")
 
 
 func _sim(seed_value: int = 3, level: int = 2) -> BattleSim:

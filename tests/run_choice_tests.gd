@@ -52,7 +52,7 @@ func _test_choices() -> void:
 			[MapNode.Type.ELITE, [4]], [MapNode.Type.BOSS, []]])
 	var rng_state: int = state.rng.state
 	var choices: Dictionary = state.choices_ahead()
-	t.check(choices[3][0] == {"id": &"hero"} and choices.keys().filter(func(i: int) -> bool: return _ids(choices, i).has(&"hero")) == [3], "the third place, whatever it is")
+	t.check(choices[3][0] == {"id": &"hero", "place": 3} and choices.keys().filter(func(i: int) -> bool: return _ids(choices, i).has(&"hero")) == [3], "the third place, whatever it is")
 	t.check(_ids(choices, 3).slice(0, 3) == [&"hero", &"recruit", &"relic"], "an elite")
 	t.check(not _ids(choices, 4).has(&"hero") and _ids(choices, 4).has(&"tile") and _ids(choices, 4).has(&"relic"), "a boss")
 	t.check(choices[3].back() == {"id": &"reward", "count": state.rules.elite_reward_picks}
@@ -60,8 +60,13 @@ func _test_choices() -> void:
 	t.check(not state.choices_ahead(0).has(1), "from one start")
 	t.check(state.choices_ahead(3) == choices, "a node that isn't available is ignored")
 	t.check(state.places_to_hero_pick() == 3, "three places to go")
-	state.world_pick_given = true
-	t.check(state.places_to_hero_pick() == 0 and not _ids(state.choices_ahead(), 3).has(&"hero"), "already given")
+	state.map[4].floor_index = 5
+	t.check(_ids(state.choices_ahead(), 3).has(&"hero") and _ids(state.choices_ahead(), 4).has(&"hero"), "and the sixth")
+	state.current_node = 3
+	state.world_picks = 1
+	t.check(state.places_to_hero_pick() == 3, "again three more places")
+	state.current_node = -1
+	state.world_picks = 0
 	var hero := CardInstance.new(t.card("aegis_01"))
 	state.fallen.append(hero)
 	t.check(_ids(state.choices_ahead(), 1) == [&"fallen"], "a shop sells the fallen back")

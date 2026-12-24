@@ -489,7 +489,7 @@ func _details(index: int, part: Dictionary) -> void:
 	head.name = "Name"
 	UiKit.fit_label(head, 270, 18)
 	var act := int(fight["act"])
-	var world := "World %s" % RunEndView.ROMAN[act] if act <= RunStats.WORLDS else "Eternal %d" % (act - RunStats.WORLDS)
+	var world := "World %s" % RunEndView.ROMAN[act] if act <= RunStats.worlds() else "Eternal %d" % (act - RunStats.worlds())
 	RunEndView.text(panel, "%s, floor %d" % [world, int(fight["floor"])], Rect2(19, 48, 270, 22), 16, RunEndView.MUTED)
 	RunEndView.picture(panel, load("res://art/icons/node_%s.png" % RunEndView.KIND_ICONS[RunStats.kind_of(fight)]), Rect2(19, 82, 28, 28))
 	var won: bool = fight["won"]

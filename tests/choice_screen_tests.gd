@@ -90,7 +90,7 @@ func _test_reasons() -> void:
 	var host := Control.new()
 	t.root.add_child(host)
 	var picks: GDScript = load("res://scripts/ui/pick_screen.gd")
-	var places := "%d places visited in this world: a new hero joins" % state.rules.hero_pick_place
+	var places := "3 places visited: a new hero joins"
 	for case: Array in [[&"deck_hero", &"start", "Select hero", "Your first hero"],
 			[&"deck_skill", &"start", "Select skill", "Your first skill: it goes in a hero's slot"],
 			[&"deck_hero", &"places", "Select hero", places],

@@ -26,19 +26,12 @@ static func icon(id: StringName, side: int = 16) -> TextureRect:
 	return rect
 
 
-static func ordinal(number: int) -> String:
-	var suffix := "th"
-	if number % 100 < 11 or number % 100 > 13:
-		suffix = ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][number % 10]
-	return "%d%s" % [number, suffix]
-
-
 ## One sentence that says when and what you choose.
 static func sentence(choice: Dictionary) -> String:
 	var said := ""
 	match choice["id"]:
 		&"hero":
-			said = "after your %s place in this world, whatever it is, you choose a new hero." % ordinal(CardDB.rules.hero_pick_place)
+			said = "every %d places, of any kind, you choose a new hero." % CardDB.rules.hero_pick_places
 		&"recruit":
 			said = "a new hero wants to join after you beat the elite."
 		&"tile":
