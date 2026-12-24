@@ -57,3 +57,24 @@ func run() -> void:
 	deck.end_turn()
 	deck.new_hand()
 	t.check(deck.hand.has(bond) and deck.held() == 1 and not deck.discard.has(bond), "a bond card stays and takes no place")
+	_test_merge(rules, rng)
+
+
+## A merge just before the fight: the hand stays full and the merged card is in it once.
+func _test_merge(rules: GameRules, rng: RandomNumberGenerator) -> void:
+	var cards: Array[CardInstance] = []
+	for i in 12:
+		cards.append(CardInstance.new(CardData.new()))
+	var deck := FightDeck.new(rules, cards, 5, 3, rng)
+	var kept := deck.hand[0]
+	var gone := deck.hand[1]
+	deck.merge(kept, gone)
+	t.check(deck.hand.size() == 5 and deck.hand.has(kept) and not deck.all_cards().has(gone), "both in the hand: a new card comes in")
+	var waiting := deck.pile[0]
+	gone = deck.hand[1]
+	deck.merge(waiting, gone)
+	t.check(deck.hand.size() == 5 and deck.hand[1] == waiting and not deck.pile.has(waiting) and not deck.all_cards().has(gone),
+		"it takes the place of the other")
+	gone = deck.pile[0]
+	deck.merge(waiting, gone)
+	t.check(deck.hand.size() == 5 and deck.all_cards().size() == 9, "one from the pile just leaves")

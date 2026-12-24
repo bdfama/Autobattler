@@ -11,5 +11,5 @@ order = Array[int]([5, 5, 5, 5])
 text = "Heals you for the four cards."
 fx = &"beam"
 hits_all = false
-power = 0.71
+power = 0.53
 heal = 0.4

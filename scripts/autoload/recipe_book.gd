@@ -65,10 +65,13 @@ func learn(id: StringName) -> void:
 	_find(id, 4)
 
 
-## Four elements were brewed. Returns {recipe, is_new, near, near_elements}: the recipe they
-## make, or else an unknown one that shares exactly three of them (its new hint).
-func note_brew(elements: Array) -> Dictionary:
-	var result := {"recipe": null, "is_new": false, "near": null, "near_elements": []}
+## Four elements were brewed. Returns {recipe, is_new, near, near_elements, same, new_hint}: the
+## recipe they make, or else an unknown one that shares exactly three of them (its hint). `partial`
+## is the partial recipe of the brew and goes first, so one recipe is shown, not two. `same`: near
+## is the partial. `new_hint`: a hint was stored that was not there before.
+func note_brew(elements: Array, partial: RecipeData = null) -> Dictionary:
+	var result := {"recipe": null, "is_new": false, "near": null, "near_elements": [],
+		"same": partial == null, "new_hint": false}
 	var key := RecipeData.key_of(elements)
 	for recipe in _recipes:
 		if recipe.key() == key:
@@ -76,7 +79,11 @@ func note_brew(elements: Array) -> Dictionary:
 			result["recipe"] = recipe
 			result["is_new"] = not known(recipe.id)
 			_find(recipe.id, 4 if right >= 3 else right) # With three right the fourth is certain.
+			result["same"] = partial == null # `near` stays empty here.
 			return result
+	if partial != null and not known(partial.id) and _shared(partial, key).size() == 3:
+		_note_near(partial, _shared(partial, key), result, partial)
+		return result
 	# A recipe without a hint goes first, so every near miss can show something new.
 	for hinted: bool in [false, true]:
 		for recipe in _recipes:
@@ -85,13 +92,20 @@ func note_brew(elements: Array) -> Dictionary:
 			var shared := _shared(recipe, key)
 			if shared.size() != 3:
 				continue
-			result["near"] = recipe
-			result["near_elements"] = shared
-			if hint(recipe.id) != shared:
-				_hints[String(recipe.id)] = shared.duplicate()
-				_mark_new()
+			_note_near(recipe, shared, result, partial)
 			return result
 	return result
+
+
+## Puts `recipe` in `result` as the near one and stores its hint.
+func _note_near(recipe: RecipeData, shared: Array, result: Dictionary, partial: RecipeData) -> void:
+	result["near"] = recipe
+	result["near_elements"] = shared
+	result["same"] = recipe == partial
+	if hint(recipe.id) != shared:
+		_hints[String(recipe.id)] = shared.duplicate()
+		result["new_hint"] = true
+		_mark_new()
 
 
 ## The elements of `key` that the recipe needs too, each as often as both have it.

@@ -14,6 +14,9 @@ https://claude.ai/artifact/7237WeqpQv1PxDHuhGEPbg
 - No recipe, but the first 2 or 3 in the right order of one: 50% / 75% of its damage, +2 / +3 Mult, no effect, no wheel, the Mult stays.
 - No recipe: half of the cards together x Mult, on one enemy, no effect, no wheel, and a dull sound. The Mult
   stays (Claude's choice).
+- Damage grows per world (`recipe_act_power`: x1 / x1.5 / x1.8); a card without damage counts as a basic strike of its level.
+- Curses (Hex and others) may go in at Mult x2 or more; brewing burns them out of the deck for good.
+- The result speaks about one recipe: gold = right place, teal = right element in the wrong place.
 - Wheel: only extra damage, never less than x1; which wheel depends on the Mult (`rules.recipe_wheels`).
 - 25 recipes per Player (`data/recipes`, `RecipeData`): 12 with their own skill, 13 dummies that borrow a combo.
 - Book: starts empty; the tab appears after the first find or hint; kept across runs. With 3 of 4 elements right for

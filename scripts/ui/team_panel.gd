@@ -354,9 +354,9 @@ func request_merge(target: CardInstance, moved: CardInstance, on_swap: Callable 
 	(popup_host if popup_host != null else self).add_child(popup)
 
 
-func _merge(keep: CardInstance, other: CardInstance, part_pick: int = -1) -> void:
+func _merge(keep: CardInstance, other: CardInstance, choice: Dictionary = {}) -> void:
 	var heroes := _is_hero(keep)
-	var message := RunState.merge_heroes(keep, other, part_pick) if heroes else RunState.fuse_skills(keep, other)
+	var message := RunState.merge_heroes(keep, other, choice.get("dropped", [] as Array[int]), choice.get("pick", -1)) if heroes else RunState.fuse_skills(keep, other)
 	if heroes:
 		selected = keep
 	refresh()
@@ -391,7 +391,7 @@ func pick_up(piece: CardInstance) -> void:
 	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ghost.top_level = true
 	_ghost.z_index = 100
-	var picture := PieceIcon.make_picture(piece.data, PieceIcon.PICTURE, PieceIcon.is_hybrid(piece), piece.level)
+	var picture := PieceIcon.make_picture(piece.data, PieceIcon.PICTURE, UnitSprite.merged_look(piece), piece.level)
 	picture.position = -picture.size / 2.0
 	picture.modulate = Color(1, 1, 1, 0.85)
 	_ghost.add_child(picture)

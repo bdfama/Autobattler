@@ -1,6 +1,6 @@
 # Merge skills
 
-Davy approved this on 2026-12-22 ("build it, choose 1 skill"). Proposal: https://claude.ai/artifact/8fXaFfrZMAvVZuzEUTGA2h
+Davy approved this on 2026-12-22 ("build it, choose 1 skill"). Since 2026-12-24 (his F1 notes) you get all skills of the other hero and click away what you don't want, plus a Detonate of choice (1 of 3) at every merge and at level 3. Proposal: https://claude.ai/artifact/8fXaFfrZMAvVZuzEUTGA2h
 
 ## Rules
 - A merged hero has 5 skills instead of 6: its own 3, 1 of the 3 (Lv3+: 5) of the other hero, picked by the player, and
@@ -15,8 +15,8 @@ Davy approved this on 2026-12-22 ("build it, choose 1 skill"). Proposal: https:/
   filled by `describe(unit: UnitData, level: int, power: float) -> String`. Files: `data/fusion_skills/<hero unit id>.tres`.
   `CardDB.fusion_of(unit: UnitData) -> FusionSkillData` (null when not built yet).
 - Rules: `scripts/battle/fusion_rules.gd` (`FusionRules`, one per sim, null without fusion heroes; same idea as `BuffTileRules`).
-- `CardInstance.active_skills(true)` returns ONE index for class heroes (`HeroSkill.PART_PICKS = 1`), picked per level with `pick_skill(index, true)`.
-- `RunState.merge_heroes(keep, other, part_pick := -1)`: `part_pick` is a HeroSkill index of the new level, -1 = the default.
+- `CardInstance.active_skills(true)` returns all skills of the level for class heroes; `pick_skill(index, true)` turns one off or on.
+- `RunState.merge_heroes(keep, other, dropped := [], detonate := -1)`: HeroSkill indexes of the new level, -1 = the default.
 - Sim events for the UI: `fusion` {unit, id, name, element, part_element, targets: [ids], cells: [Vector2i], seconds},
   `fusion_end` {unit, id}, `zone` {id, kind, cells, seconds, team}, `zone_end` {id}. Damage, heal, block and status use the existing events.
 - Perks with a fight rule: `PerkData.rule: StringName`, handled in `scripts/battle/perk_rules.gd` (`PerkRules`); event `perk` {unit, rule}.

@@ -12,6 +12,7 @@ const RIBBON_RISE := 34.0 ## How far the ribbon sticks out above the frame.
 
 var _card_done: bool = false
 var _picks_left: int = 1
+var _picks_total: int = 1
 var _relic_done: bool = false
 var _root: Control
 var _cards: Array[CardData] = []
@@ -29,6 +30,7 @@ func _ready() -> void:
 		var rules := RunState.rules
 		var elite := RunState.is_elite_node()
 		_picks_left = rules.elite_reward_picks if elite else 1
+		_picks_total = _picks_left
 		_cards = RunState.reward_cards(rules.elite_reward_options if elite else rules.reward_options)
 	if not _relic_done:
 		_relics = RunState.random_relics(3)
@@ -46,18 +48,10 @@ func _build() -> void:
 	add_child(_root)
 	UiKit.run_header(_root)
 	_add_bond_gains(_root)
-	var outer := UiKit.centered_column(_root, 8)
+	var outer := UiKit.centered_column(_root, 4)
 	UiKit.below_header(outer)
 	var column := _add_frame(outer, ("Elite defeated!" if RunState.is_elite_node() else "Victory!") if _is_battle else "Treasure")
-	if RunState.last_curse_text != "":
-		var curse := UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: "),
-			18, UiKit.CURSE_TEXT, "The elite cursed you. Remove it at a shop or campfire.")
-		curse.alignment = BoxContainer.ALIGNMENT_CENTER
-		column.add_child(curse)
-	if _message != "":
-		var msg := UiKit.label(_message, 18, Color("7fd69c"))
-		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(msg)
+	_add_status(column)
 	if not RunState.tile_offer.is_empty(): # A step of its own, before the relic and the cards.
 		_add_tile_choice(column)
 		outer.add_child(TeamScreen.deck_button(self))
@@ -68,7 +62,7 @@ func _build() -> void:
 		return
 	if not _relic_done:
 		var relics := _section(column)
-		relics.add_child(_heading("Choose a relic"))
+		relics.add_child(_heading("%s: choose a relic" % _source()))
 		var relic_row := HBoxContainer.new()
 		relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		relic_row.add_theme_constant_override("separation", 14)
@@ -77,21 +71,11 @@ func _build() -> void:
 			relic_row.add_child(_offer(OfferTile.for_relic(relic), "Relic_%s" % relic.id, relic.display_name, "",
 				OfferPopup.relic_info(relic), _pick_relic.bind(relic)))
 	if not _card_done:
-		var heading := "Choose a reward"
-		if RunState.is_elite_node():
-			heading = "Choose %d rewards" % _picks_left if _picks_left > 1 else "Choose 1 more"
 		var rewards := _section(column)
-		rewards.add_child(_heading(heading))
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 16)
-		rewards.add_child(row)
-		for card in _cards:
-			var level := RunState.level_after_acquire(card)
-			var origin := RunState.offered_origin(card)
-			var note := "Lv %d > %d" % [level - 1, level] if level > 1 else "New"
-			row.add_child(_offer(OfferTile.for_card(card, level, origin), "Reward_%s" % card.id, card.display_name, note,
-				OfferPopup.card_info(card, level, origin), _pick_card.bind(card)))
+		var heading := _heading(_reward_heading())
+		heading.name = "RewardHeading"
+		rewards.add_child(heading)
+		_add_groups(rewards)
 	var done_text := "Continue" if _card_done and _relic_done else "Skip"
 	var foot := HBoxContainer.new() # The banner stands beside the button to save height.
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -113,6 +97,108 @@ func _build() -> void:
 	outer.add_child(foot)
 
 
+## The elite's curse and what you just took share one line, to save height.
+func _add_status(column: Control) -> void:
+	if RunState.last_curse_text == "" and _message == "":
+		return
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 24)
+	column.add_child(line)
+	if RunState.last_curse_text != "":
+		line.add_child(UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: "),
+			18, UiKit.CURSE_TEXT, "The elite cursed you. Remove it at a shop or campfire."))
+	if _message != "":
+		line.add_child(UiKit.label(_message, 18, Color("7fd69c")))
+
+
+## Where a boss, elite or treasure gift comes from.
+func _source() -> String:
+	match RunState.map[RunState.current_node].type:
+		MapNode.Type.ELITE:
+			return "Elite reward"
+		MapNode.Type.BOSS:
+			return "Boss reward"
+		MapNode.Type.TREASURE:
+			return "Treasure"
+	return "Reward"
+
+
+func _reward_heading() -> String:
+	if _picks_left < _picks_total:
+		return "Choose %d more" % _picks_left
+	return "%s: choose %d" % ["Elite reward" if RunState.is_elite_node() else "You won", _picks_left]
+
+
+## The offered cards by what they are, side by side: hero skills (and items), deck cards, totems.
+func _add_groups(parent: Control) -> void:
+	var gear := _cards.filter(func(c: CardData) -> bool: return c.is_gear())
+	var totems := _cards.filter(func(c: CardData) -> bool: return c.is_totem())
+	var deck := _cards.filter(func(c: CardData) -> bool: return not c.is_gear() and not c.is_totem())
+	var items := gear.any(func(c: CardData) -> bool: return c.kind == CardData.Kind.ITEM)
+	var groups := [
+		["skills", "Hero skills & items" if items else "Hero skills", "goes in a hero's slot",
+			UiKit.icon("skill"), UiKit.SKILL_COLOR, gear],
+		["cards", "Deck cards", "you draw it in fights", UiKit.icon("skill"), UiKit.SAND, deck],
+		["totems", "Totems", "", UiKit.icon("hero"), UiKit.TEAL, totems],
+	]
+	(groups[1][3] as TextureRect).texture = load("res://art/icons/deck.png")
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	for group: Array in groups:
+		if (group[5] as Array).is_empty():
+			continue
+		if row.get_child_count() > 0:
+			var divider := ColorRect.new()
+			divider.name = "Divider"
+			divider.color = Color(UiKit.TRIM, 0.7)
+			divider.custom_minimum_size.x = 2
+			row.add_child(divider)
+		row.add_child(_group(group[0], group[1], group[2], group[3], group[4], group[5]))
+
+
+func _group(key: String, title: String, hint: String, icon: TextureRect, tint: Color, cards: Array) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "Group_%s" % key
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(tint, 0.13)
+	style.border_color = Color(tint, 0.55)
+	style.set_border_width_all(1)
+	style.set_content_margin_all(5)
+	panel.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	panel.add_child(box)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 6)
+	box.add_child(head)
+	head.add_child(icon)
+	var sign_text := UiKit.heading(title, 17, UiKit.INK)
+	sign_text.name = "Sign"
+	head.add_child(sign_text)
+	var line := UiKit.label(hint if hint != "" else " ", 15, UiKit.MUTED)
+	line.name = "Hint"
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(line)
+	var gap := Control.new() # Room for a tile that lifts.
+	gap.custom_minimum_size.y = 4
+	box.add_child(gap)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	for card: CardData in cards:
+		var level := RunState.level_after_acquire(card)
+		var origin := RunState.offered_origin(card)
+		var note := "Lv %d > %d" % [level - 1, level] if level > 1 else "New"
+		row.add_child(_offer(OfferTile.for_card(card, level, origin), "Reward_%s" % card.id, card.display_name, note,
+			OfferPopup.card_info(card, level, origin), _pick_card.bind(card)))
+	return panel
+
+
 ## A reward as in the shop: a click shows it up close with everything it does, and "Take".
 func _offer(tile: OfferTile, node_name: String, title: String, note: String, info: Dictionary, take: Callable) -> Control:
 	tile.pressed.connect(func() -> void: OfferPopup.open_reward(self, info, take))
@@ -121,7 +207,7 @@ func _offer(tile: OfferTile, node_name: String, title: String, note: String, inf
 
 ## The heroes who grew closer in this fight: a portrait and half a heart, left of the window.
 func _add_bond_gains(parent: Control) -> void:
-	if RunState.last_bond_gains.is_empty():
+	if not RunState.rules.hearts_enabled or RunState.last_bond_gains.is_empty():
 		return
 	var column := VBoxContainer.new()
 	column.name = "BondGains"
@@ -166,7 +252,7 @@ func _add_frame(parent: Control, title: String) -> VBoxContainer:
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	space.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 4)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	panel.add_child(column)
 
@@ -194,7 +280,7 @@ func _add_frame(parent: Control, title: String) -> VBoxContainer:
 
 func _section(parent: Control) -> VBoxContainer:
 	var section := VBoxContainer.new()
-	section.add_theme_constant_override("separation", 8)
+	section.add_theme_constant_override("separation", 4)
 	parent.add_child(section)
 	return section
 
@@ -202,7 +288,7 @@ func _section(parent: Control) -> VBoxContainer:
 ## The buff tile of a boss: on your side of every battlefield for the rest of the run.
 func _add_tile_choice(column: Control) -> void:
 	var step := _section(column)
-	step.add_child(_heading("Choose a buff tile"))
+	step.add_child(_heading("Boss reward: choose a buff tile"))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -221,7 +307,7 @@ func _add_tile_choice(column: Control) -> void:
 ## A Player that places no heroes gets a totem from a boss instead of a buff tile.
 func _add_totem_choice(column: Control) -> void:
 	var step := _section(column)
-	step.add_child(_heading("Choose a totem"))
+	step.add_child(_heading("Boss reward: choose a totem"))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)

@@ -48,6 +48,13 @@ Every agent adds tests for its own area in `tests/`. The main session runs the w
 - The game is called WispHalo, but the custom user dir stays `Godot/app_userdata/Autobattler`: changing it loses the saves.
 - Never commit API keys; local secrets go in `*.local.cfg` (git-ignored). Talo lives in git-ignored `addons/talo/`.
 
+## Effects start as a dummy
+Every new or changed fight effect (spell, skill, merge, recipe, enemy skill, totem...) is drawn simply in code and
+counts as a **dummy** until it gets real pixel art. Don't make PixelLab art for effects along the way: Davy says when
+a batch may be made. After adding content or an effect run `godot --headless --path . -s scripts/dev/fx_list_cli.gd`:
+it puts new effects as a dummy in `data/effects.json` and writes the overview `docs/effects.md`. Fill in `need` (what
+the picture should show) and `priority` there. The tests fail while an effect is not on the list.
+
 ## Testing
 - All tests: `bash tests/run_parallel.sh` (4 at a time, under 2 minutes; exit code 0 = pass). One group: `ONLY=fusion godot --headless --path . -s tests/run_tests.gd`.
 - After adding a `class_name` or assets: `godot --headless --path . --import`.

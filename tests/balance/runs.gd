@@ -199,9 +199,12 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 		if not sim.recipes.list().any(func(r): return r.missing(elements) != null): return 0
 		if not sim.recipes.slot_card(card): return 0
 		deck.take(card)
-		deck.put_away(card)
+		# A curse burns in the slot: it leaves the run with the brew, not into the discard.
+		if card.data.kind != CardData.Kind.CURSE: deck.put_away(card)
 		if sim.recipes.is_full():
+			var curses: Array = sim.recipes.slot.filter(func(e): return e["card"] != null and e["card"].data.kind == CardData.Kind.CURSE)
 			BattleBot.brew_slot(sim)
+			for entry in curses: run.remove_card(entry["card"])
 			return 1
 	return 0
 ## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
@@ -228,7 +231,7 @@ func place_totems(energy: int, layout) -> int:
 				if not done and (layout == null or layout.has_cell(Vector2i(x, y))): done = run.place_hero(totem, Vector2i(x, y))
 		if done: energy -= totem.get_cost()
 	return energy
-## Merges damage spells of level 2 and up, or duplicates, while at least 6 combat cards stay.
+## Merges the two highest damage spells (never the Player's own cards) while at least 6 combat cards stay.
 func merge_spells():
 	while run.draw_pile().size() > 6:
 		var best := []
@@ -236,7 +239,7 @@ func merge_spells():
 		for i in hits.size():
 			for j in range(i + 1, hits.size()):
 				var a = hits[i]; var b = hits[j]
-				if (a.data == b.data or mini(a.level, b.level) >= 2) and run.can_merge_spells(a, b) \
+				if run.can_merge_spells(a, b) \
 						and (best.is_empty() or a.level + b.level > best[0].level + best[1].level): best = [a, b]
 		if best.is_empty(): return
 		run.merge_spells(best[0], best[1])
@@ -304,6 +307,7 @@ func shop():
 	var pack: StringName = run.shop_pack() if OS.get_environment("PACK") != "0" else &""
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
 	while true:
+		for h: CardInstance in offers["fallen"]: run.buy_back(h) # First: buy_back refuses what it can't pay.
 		var shown: Array[CardData] = []
 		shown.assign(offers["heroes"] + offers["gear"] + offers["cards"])
 		for c in shown:

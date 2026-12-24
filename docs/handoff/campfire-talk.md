@@ -34,6 +34,7 @@ The Mage still places heroes in the current game, so the rules are the same for 
 work on skill cards: Trust = starts half loaded, Close = loads faster, half heart = that card was played in the elite or boss fight.
 
 ## Status
+Switched off (`GameRules.hearts_enabled` = false, too much work for now); true brings everything back.
 First nine in main (PR 47); all 21 active heroes built and tested after that. To do: the detailed art (January 2027), skill cards for the Mage.
 Close catches a hit in only about 5% of fights, because enemies reach You only when no hero is left (they now walk to the Player figure first).
 

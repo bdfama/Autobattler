@@ -128,6 +128,19 @@ func held() -> int:
 	return hand.filter(func(c: CardInstance) -> bool: return not kept.has(c)).size()
 
 
+## `gone` was merged into `kept_card` before the fight. The merged card takes a place in the hand if
+## either was there; a place that opens up is filled from the pile.
+func merge(kept_card: CardInstance, gone: CardInstance) -> void:
+	if hand.has(gone) and pile.has(kept_card):
+		hand[hand.find(gone)] = kept_card
+		pile.erase(kept_card)
+	elif hand.has(gone):
+		hand.erase(gone)
+		draw(1)
+	else:
+		pile.erase(gone)
+
+
 func shuffle_in(card: CardInstance) -> void:
 	pile.insert(rng.randi_range(0, pile.size()), card)
 
