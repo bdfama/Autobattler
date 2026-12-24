@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"cryo_frame"
 display_name = "Absolute Zero"
-description = "Freeze all enemies for {freeze}s (bosses half) and deal {damage} damage to them."
+description = "Freeze all enemies for less than half a turn (bosses half) and deal {damage} damage to them."
 values = {"freeze": 2.0, "damage_power": 0.55}

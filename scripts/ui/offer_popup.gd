@@ -84,7 +84,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		elif card.kind == CardData.Kind.SKILL:
 			info["strip"] = [["skill", "Passive" if card.is_passive() else "Skill", "Takes a skill slot of a hero"]]
 			if not card.is_passive():
-				info["strip"].append(["mana", str(SkillInfo.card_turns(card)), "Turns to charge"])
+				info["strip"].append(["mana", str(SkillInfo.card_turns(card)), "Turns until it is ready"])
 				var fusions: PackedStringArray = []
 				for combo in BattleSim.combos:
 					if combo.element_a == card.element or combo.element_b == card.element:

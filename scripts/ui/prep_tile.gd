@@ -1,10 +1,13 @@
 class_name PrepTile
 extends PieceIcon
 ## A large bench hero or loose skill in the preparation chooser. Behaves like a PieceIcon
-## (click, drag, drop, readout).
+## (click, drag, drop, readout). A hero that is on the field already is marked and drags as one
+## from the field.
 
 const HERO_SIZE := Vector2(108, 138)
 const GEAR_SIZE := Vector2(108, 108)
+
+var placed: bool = false
 
 
 ## `cost` > 0 shows the energy it takes to place; `affordable` false dims it.
@@ -63,6 +66,23 @@ func setup_large(p_piece: CardInstance, cost: int = 0, affordable: bool = true) 
 	mouse_entered.connect(_hover_on)
 	mouse_exited.connect(_hover_off)
 	return self
+
+
+## Marks a hero that is on the field: darker picture and "On field" below the name.
+func mark_placed() -> void:
+	placed = true
+	_picture.self_modulate = Color(1, 1, 1, 0.55)
+	for child in _picture.get_children():
+		(child as CanvasItem).modulate = Color(1, 1, 1, 0.55)
+	_line("On field", HERO_SIZE.y - 23, 15, UiKit.BETTER).name = "Placed"
+	tooltip_text = "On the field already. Drag to move it."
+
+
+func _get_drag_data(at_position: Vector2) -> Variant:
+	var data: Variant = super(at_position)
+	if data == null or not placed:
+		return data
+	return {"hero_cell": RunState.hero_cell(piece)}
 
 
 func _line(text: String, y: float, font_size: int, color: Color) -> Label:

@@ -97,6 +97,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var broken := 0
 	var biggest := 0
 	var love: CardInstance = run.bond_card() if talk_chance > 0 else null
+	var brewed_before := brewed
 	var planned := 0 # the last turn whose cards were played
 	while not sim.finished:
 		for e in ev:
@@ -175,6 +176,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			else: team += row["damage"]
 		for u in sim.units: if u.team == 1: pool += u.max_hp
 		print("D %d %d %d %d %.1f %d %d %d %d %.1f %d %d" % [run.act, run.floor_number(), enc.kind, int(sim.winner == "player"), sim.tick / 10.0, you, team, pool, biggest, sim.mult.best, run.board.values().reduce(func(a, h): return a + h.level, 0), fallen.size()])
+	if OS.get_environment("RUNLOG") == "1": print_fight(sim, enc, played, brewed - brewed_before, biggest, fallen)
 	for k in ["a%d k%d" % [run.act, enc.kind]] + (["first fight"] if run.act == 1 and run.floor_number() == 1 else []):
 		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
 		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)
@@ -412,6 +414,7 @@ func go():
 			while run.has_pending_level_up(): run.choose_perk(0)
 			if run.pending_next_act: run.start_next_act()
 		reached.append(run.total_floor()); gold.append(run.gold)
+		if OS.get_environment("RUNLOG") == "1": print_run()
 	reached.sort(); gold.sort()
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
 	var n := float(reached.size())
@@ -427,6 +430,36 @@ func go():
 	if talk_chance > 0:
 		print("love %d of %d runs, in act 1/2/3: %d/%d/%d, talks %d, bond cards %d" % [loved[0] + loved[1] + loved[2], reached.size(), loved[0], loved[1], loved[2], talks, casts])
 	quit()
+## RUNLOG=1 (for tests/balance/ai_workbook.py): one JSON line per fight, before its result is booked.
+func print_fight(sim, enc: EncounterData, played: int, recipes: int, biggest: int, fallen: Array) -> void:
+	var foes: Array = sim.units.filter(func(u): return u.team == 1)
+	var by_kind := {}; var sources := []
+	for row in sim.source_stats():
+		by_kind[row["kind"]] = by_kind.get(row["kind"], 0) + row["damage"]
+		if row["damage"] + row["healing"] + row["shield"] + row["uses"] == 0: continue
+		var id := String(row["id"])
+		if id == "": id = "player" if row["unit"].data == null else String(row["unit"].data.id) # basic attacks
+		sources.append([row["kind"], id, row["damage"], row["healing"], row["shield"], row["uses"]])
+	print("FIGHT ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "world": run.act, "floor": run.floor_number(), "kind": enc.kind,
+		"encounter": enc.id, "won": int(sim.winner == "player"), "turns": ceili(sim.tick / float(sim.turn_ticks())), "power": snappedf(run.power, 0.001),
+		"best_mult": snappedf(sim.mult.best, 0.01), "biggest_hit": biggest, "enemies": foes.size(),
+		"enemy_hp": foes.reduce(func(sum, u): return sum + u.max_hp, 0), "hp_before": run.hp, "hp_after": PlayerHp.to_hp(sim.commander.hp),
+		"heroes": run.board.size(), "hero_levels": run.board.values().reduce(func(sum, h): return sum + h.level, 0), "heroes_lost": fallen.size(),
+		"cards_played": played, "recipes": recipes, "damage": by_kind, "sources": sources}))
+## RUNLOG=1: one JSON line per run with what it ended with.
+func print_run() -> void:
+	var levels := func(cards: Array) -> Dictionary:
+		var best := {}
+		for c in cards:
+			for data in [c.data] + ([c.part] if c.part != null else []):
+				for id in String(data.id).split("+"): best[id] = maxi(best.get(id, 0), c.level)
+		return best
+	var gear := []
+	for card in run.deck + [run.you]: gear += card.items
+	print("RUN ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "cleared": int(run.act > 3), "world": run.act,
+		"floors": run.total_floor(), "power": snappedf(run.power, 0.001), "gold": run.gold, "heroes": levels.call(run.heroes()),
+		"spells": levels.call((run.deck + run.spent).filter(func(c): return c.data.is_castable())), "skill_cards": levels.call(gear + run.bag()),
+		"relics": run.relics.map(func(r): return String(r.id)), "buff_tiles": run.buff_tiles.map(func(t): return String(t.id))}))
 func median(list: Array) -> int:
 	list.sort()
 	return list[list.size() / 2]

@@ -249,6 +249,10 @@ func covers_point(point: Vector2) -> bool:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if CardZoom.wants(event):
+		accept_event()
+		CardZoom.open_face(get_parent(), _face_info)
+		return
 	var click := event as InputEventMouseButton
 	if click == null or click.button_index != MOUSE_BUTTON_LEFT:
 		return

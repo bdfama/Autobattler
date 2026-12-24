@@ -287,11 +287,12 @@ func token_on(cell: Vector2i) -> UnitToken:
 
 
 ## Front-most unit whose body is under a global position, or null.
-func token_at(global_point: Vector2) -> UnitToken:
+## The front-most unit at a point; with `only` (unit ids) the others are looked through.
+func token_at(global_point: Vector2, only: Array = []) -> UnitToken:
 	var tokens := _tokens()
 	tokens.reverse()
 	for token: UnitToken in tokens:
-		if token.modulate.a > 0.5 and token.covers(get_global_transform_with_canvas().affine_inverse() * global_point):
+		if token.modulate.a > 0.5 and (only.is_empty() or only.has(token.unit_id)) and token.covers(get_global_transform_with_canvas().affine_inverse() * global_point):
 			return token
 	return null
 

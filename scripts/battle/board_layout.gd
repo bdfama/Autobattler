@@ -11,10 +11,28 @@ const LAYOUTS: Dictionary = {
 	&"verdant": {"island": &"verdant", "gone": [], "spots": {}},
 	&"verdant_steps": {"island": &"verdant_steps", "gone": [Rect2i(0, 8, 2, 2), Rect2i(6, 0, 1, 3)],
 		"spots": {}},
+	&"verdant_2": {"island": &"verdant", "gone": [], "spots": {Vector2i(3, 3): Spot.MIRE}},
+	&"verdant_steps_2": {"island": &"verdant_steps", "gone": [Rect2i(0, 8, 2, 2), Rect2i(6, 0, 1, 3)],
+		"spots": {Vector2i(2, 4): Spot.MIRE}},
+	&"verdant_3": {"island": &"verdant", "gone": [], "spots": {Vector2i(2, 3): Spot.MIRE, Vector2i(4, 4): Spot.EMBER}},
+	&"verdant_steps_3": {"island": &"verdant_steps", "gone": [Rect2i(0, 8, 2, 2), Rect2i(6, 0, 1, 3)],
+		"spots": {Vector2i(2, 4): Spot.EMBER, Vector2i(4, 3): Spot.MIRE}},
+	&"ember_1": {"island": &"ember", "gone": [], "spots": {}},
+	&"ember_corner_1": {"island": &"ember_corner", "gone": [Rect2i(5, 8, 2, 2), Rect2i(0, 0, 1, 3)], "spots": {}},
 	&"ember": {"island": &"ember", "gone": [],
 		"spots": {Vector2i(3, 3): Spot.EMBER}},
 	&"ember_corner": {"island": &"ember_corner", "gone": [Rect2i(5, 8, 2, 2), Rect2i(0, 0, 1, 3)],
 		"spots": {Vector2i(2, 4): Spot.EMBER}},
+	&"ember_3": {"island": &"ember", "gone": [], "spots": {Vector2i(2, 4): Spot.EMBER, Vector2i(4, 3): Spot.EMBER}},
+	&"ember_corner_3": {"island": &"ember_corner", "gone": [Rect2i(5, 8, 2, 2), Rect2i(0, 0, 1, 3)],
+		"spots": {Vector2i(2, 3): Spot.EMBER, Vector2i(4, 4): Spot.EMBER}},
+	&"spire_1": {"island": &"spire", "gone": [], "spots": {}},
+	&"spire_cross_1": {"island": &"spire_cross",
+		"gone": [Rect2i(0, 0, 1, 3), Rect2i(6, 0, 1, 3), Rect2i(0, 8, 1, 2), Rect2i(6, 8, 1, 2)], "spots": {}},
+	&"spire_2": {"island": &"spire", "gone": [], "spots": {Vector2i(3, 3): Spot.MIRE}},
+	&"spire_cross_2": {"island": &"spire_cross",
+		"gone": [Rect2i(0, 0, 1, 3), Rect2i(6, 0, 1, 3), Rect2i(0, 8, 1, 2), Rect2i(6, 8, 1, 2)],
+		"spots": {Vector2i(3, 3): Spot.EMBER}},
 	&"spire": {"island": &"spire", "gone": [], "spots": {Vector2i(2, 3): Spot.MIRE, Vector2i(4, 4): Spot.EMBER}},
 	&"spire_cross": {"island": &"spire_cross",
 		"gone": [Rect2i(0, 0, 1, 3), Rect2i(6, 0, 1, 3), Rect2i(0, 8, 1, 2), Rect2i(6, 8, 1, 2)],
@@ -42,15 +60,18 @@ const TILE_CELLS: Dictionary = {
 	UnitData.Zone.MIDDLE: [Vector2i(3, 7), Vector2i(1, 7), Vector2i(5, 7)],
 	UnitData.Zone.BACK: [Vector2i(3, 8), Vector2i(2, 9), Vector2i(4, 9)],
 }
-## Layout ids per world; fights in a world take turns by floor.
+## Layout ids per world for a fight without an element; fights take turns by floor.
 const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember_corner"], [&"spire", &"frost", &"spire_cross"]]
 
-## Fights whose enemies are mostly of this element have their own battlefield in every world: one
-## layout per world, with as many debuff spots as the other layouts there.
+## A fight is on the battlefield of the element most of its enemies have, in every world. Per
+## element the layout ids of world 1, 2 and 3 (0, 1 and 2 debuff spots); fights take turns by floor.
 const ELEMENT_LAYOUTS: Dictionary = {
-	CardData.Element.LIGHTNING: [&"storm", &"storm_2", &"storm_3"],
-	CardData.Element.LIGHT: [&"light", &"light_2", &"light_3"],
-	CardData.Element.WATER: [&"water", &"water_2", &"water_3"],
+	CardData.Element.EARTH: [[&"verdant", &"verdant_steps"], [&"verdant_2", &"verdant_steps_2"], [&"verdant_3", &"verdant_steps_3"]],
+	CardData.Element.FIRE: [[&"ember_1", &"ember_corner_1"], [&"ember", &"ember_corner"], [&"ember_3", &"ember_corner_3"]],
+	CardData.Element.DARK: [[&"spire_1", &"spire_cross_1"], [&"spire_2", &"spire_cross_2"], [&"spire", &"spire_cross"]],
+	CardData.Element.LIGHTNING: [[&"storm"], [&"storm_2"], [&"storm_3"]],
+	CardData.Element.LIGHT: [[&"light"], [&"light_2"], [&"light_3"]],
+	CardData.Element.WATER: [[&"water"], [&"water_2"], [&"water_3", &"frost"]],
 }
 
 var id: StringName = &"plain"
@@ -87,10 +108,8 @@ static func for_fight(act: int, floor_number: int, element: CardData.Element = C
 		arena: StringName = &"") -> BoardLayout:
 	if LAYOUTS.has(arena):
 		return of(arena)
-	if ELEMENT_LAYOUTS.has(element):
-		var own: Array = ELEMENT_LAYOUTS[element]
-		return of(own[posmod(act - 1, own.size())])
-	var names: Array = WORLDS[posmod(act - 1, WORLDS.size())]
+	var worlds: Array = ELEMENT_LAYOUTS.get(element, WORLDS)
+	var names: Array = worlds[posmod(act - 1, worlds.size())]
 	return of(names[posmod(floor_number - 1, names.size())])
 
 

@@ -22,6 +22,8 @@ const SLOT_AT := Vector2(934, 414)
 const TURN_AT := Vector2(1128, 600)
 ## How long the fight effects keep moving after something happened while the sim stands still.
 const FX_WINDOW := 2.0
+## What a projectile brings along: these events of its target and shooter wait until it lands.
+const SHOT_EVENTS: Array[String] = ["damage", "miss", "lose_hp", "heal", "status", "mark", "reaction", "buff"]
 ## The leap of an Assassin.
 const JUMP_SECONDS := 0.4
 const JUMP_HEIGHT := 120.0
@@ -104,6 +106,7 @@ var _stats_left: float = 0.0
 ## End turn, whose turn it is and how far the running one is.
 var _turn: TurnControl
 var _fx_left: float = 0.0
+var _shots: Array[Dictionary] = [] ## Projectiles in the air: {"unit", "target", "events"}.
 var _fx: BattleFx
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _bond := BondFight.new() ## The card you share with your love.
@@ -600,7 +603,7 @@ func _sync_prep_ui() -> void:
 	_team.chooser.visible = open
 	_team.show_stash(zone)
 	_start_button.visible = not open
-	var listed := RunState.bench() if phase == Phase.DEPLOY else RunState.bag()
+	var listed := RunState.board_pieces() if phase == Phase.DEPLOY else RunState.bag()
 	_open_button.visible = not open and not listed.is_empty()
 
 
@@ -1014,31 +1017,36 @@ func _aimed_at() -> Vector2:
 func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
 	if phase != Phase.FIGHT or _busy():
 		return false
-	if _aim.skill == unit or sim.skill_aim(unit).is_empty():
+	if _aim.skill == unit or not _needs_pointing(unit):
 		return cast_skill(unit)
 	_aim.start_skill(unit, press_at)
 	return _aim.skill == unit
 
 
-## Your own skill: an aimed one waits for a click on the field (a second press picks the best aim),
+## True if a skill card waits for a click on the field or on a unit.
+func _needs_pointing(unit: BattleUnit) -> bool:
+	return not sim.skill_aim(unit).is_empty() or not sim.skill_picks(unit).is_empty()
+
+
+## Your own skill: one that is aimed or hits one enemy waits for a click (a second press picks for you),
 ## the others work at once.
 func play_player_skill(index: int) -> bool:
 	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size() or not sim.player_skill_cards()[index]["ready"]:
 		return false
 	var card := sim.player_skills[index]
-	if not card.data.is_aimed() or _aim.card == card:
+	if _aim.card == card or (not card.data.is_aimed() and sim.card_picks(card).is_empty()):
 		return cast_player_skill(index)
 	_aim.start(card, false)
 	return _aim.card == card
 
 
-func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null) -> bool:
 	_aim.cancel()
 	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size():
 		return false
 	var data := sim.player_skills[index].data
 	var breaks := sim.mult.breaks(data.element, data.combo_type)
-	if not sim.play_player_skill(index, aim):
+	if not sim.play_player_skill(index, aim, focus):
 		return false
 	_mult_view.push_trail(data.element, data.combo_type, breaks)
 	Sfx.play("card")
@@ -1046,13 +1054,13 @@ func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	return true
 
 
-func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> bool:
+func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null) -> bool:
 	_aim.cancel()
 	if phase != Phase.FIGHT or _busy():
 		return false
 	var next := sim.next_cast(unit)
 	var breaks: bool = not next.is_empty() and sim.mult.breaks(next["element"], next["combo_type"])
-	if not sim.play_skill(unit, aim):
+	if not sim.play_skill(unit, aim, focus):
 		return false
 	_mult_view.push_trail(next["element"], next["combo_type"], breaks)
 	Sfx.play("card")
@@ -1105,7 +1113,7 @@ func _update_hint() -> void:
 		elif hovered != null and hovered.instance != null and _energy_short(hovered.instance) != "":
 			_hint.text = _short_hint(hovered.instance)
 		elif _slot_open():
-			_hint.text = "Click or drag a card to play it. Right click: into the recipe slot."
+			_hint.text = "Click or drag a card to play it. Right click: read it large."
 		else:
 			_hint.text = "Drag a card onto the field, then End turn."
 	elif phase == Phase.DONE:
@@ -1254,7 +1262,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 		_deny(card)
 	elif phase == Phase.FIGHT:
 		_aim.cancel()
-		if card.data.is_aimed() or (card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()):
+		if card.data.is_aimed() or not sim.card_picks(card).is_empty():
 			_aim.start(card, false)
 		else:
 			cast(card)
@@ -1271,11 +1279,12 @@ func _on_you_clicked() -> void:
 		_select_unit(sim.commander)
 
 
-## Pays for a card and plays it. `focus` gets the effects meant for yourself (null = You),
+## Pays for a card and plays it. `focus` is the clicked unit: it gets the effects meant for yourself
+## (null = You) or is the enemy that is hit (null = the card picks),
 ## `aim` is where an aimed card lands (NO_AIM = the sim picks the best spot).
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	if sim != null and sim.player_skills.has(card):
-		return cast_player_skill(sim.player_skills.find(card), aim)
+		return cast_player_skill(sim.player_skills.find(card), aim, focus)
 	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _busy():
 		return false
 	deck.pay(card)
@@ -1287,7 +1296,7 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	if BondFight.is_bond(card):
 		pass # Gone for this fight: never used up or discarded.
 	elif RunState.use_spell(card):
-		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
+		_write("[color=#aab6d6]%s was used for the last time and left your deck.[/color]" % card.data.display_name)
 	else:
 		deck.put_away(card)
 	_refresh_hand()
@@ -1303,7 +1312,7 @@ func _energy_short(card: CardInstance) -> String:
 
 func _short_hint(card: CardInstance) -> String:
 	var text := "%s." % _energy_short(card)
-	return text + " Right click or drag: into the recipe slot for free." if _can_slot_card(card) else text
+	return text + " Drag it into the recipe slot for free." if _can_slot_card(card) else text
 
 
 ## The card shakes, the energy flashes red.
@@ -1348,7 +1357,7 @@ func _slot_open() -> bool:
 	return _slot != null and phase == Phase.FIGHT and not _busy() and sim.recipes.can_slot()
 
 
-## A deck card that may go in the slot. It only does so by a drag onto the slot or a right click.
+## A deck card that may go in the slot. It only does so by a drag onto the slot.
 func _can_slot_card(card: CardInstance) -> bool:
 	return card != null and _slot_open() and hand.has(card) and card.data.is_castable() and not deck.kept.has(card)
 
@@ -1364,8 +1373,13 @@ func slot_card(card: CardInstance) -> bool:
 
 ## A ready skill card of a hero goes in the slot instead of being cast.
 func slot_skill(unit: BattleUnit) -> bool:
+	var faces := {}
+	for row: Dictionary in sim.skill_cards():
+		if row["unit"] == unit:
+			faces[row["name"]] = FightCards.skill_face(unit, row)
 	if not _slot_open() or not sim.recipes.slot_skill(unit):
 		return false
+	_slot.skill_faces.merge(faces, true)
 	_after_slot()
 	return true
 
@@ -1399,7 +1413,7 @@ func _after_slot() -> void:
 func _on_skill_card_pressed(unit: BattleUnit, at: Vector2) -> void:
 	if _slot_open():
 		_skill_drag = unit
-		if sim.skill_aim(unit).is_empty():
+		if not _needs_pointing(unit):
 			return
 	play_skill(unit, at)
 
@@ -1415,7 +1429,7 @@ func _drop_slot_drag() -> void:
 		_slot.set_dragging(false)
 
 
-## True when the event was for the slot: a card dropped on it or a right click on a card in the hand.
+## True when the event was for the slot: a card dropped on it.
 func _slot_input(event: InputEventMouse) -> bool:
 	if event == null or _brewing:
 		return false
@@ -1450,16 +1464,11 @@ func _slot_input(event: InputEventMouse) -> bool:
 			return false
 		if on_slot:
 			return slot_skill(unit)
-		if not _aim.active() and sim.skill_aim(unit).is_empty():
+		if not _aim.active() and not _needs_pointing(unit):
 			var held := _hand_view.card_for_unit(unit)
 			if (held != null and held.covers_point(click.global_position)) or not _ui_covers(click.global_position):
 				cast_skill(unit)
 		return false
-	if click.pressed and click.button_index == MOUSE_BUTTON_RIGHT and not _aim.active():
-		var hovered := _hand_view.hovered_card()
-		if hovered != null and hovered.unit != null:
-			return slot_skill(hovered.unit)
-		return hovered != null and slot_card(hovered.instance)
 	return false
 
 
@@ -1684,7 +1693,7 @@ func _process(delta: float) -> void:
 		return
 	if _nothing_left():
 		_accumulator = 0.0
-		_apply_events(sim.skip_to_end())
+		_apply_events(sim.skip_to_end(), false)
 		return
 	if sim.planning:
 		_accumulator = 0.0
@@ -1696,7 +1705,7 @@ func _process(delta: float) -> void:
 		_accumulator -= step_time
 		if _nothing_left():
 			_accumulator = 0.0
-			_apply_events(sim.skip_to_end())
+			_apply_events(sim.skip_to_end(), false)
 		else:
 			_apply_events(sim.step())
 	if phase == Phase.FIGHT:
@@ -1707,11 +1716,17 @@ func _nothing_left() -> bool:
 	return _slotted.is_empty() and sim.nothing_left_to_do(_bond.castable(deck.all_cards()))
 
 
-func _apply_events(events: Array[Dictionary]) -> void:
+## With `with_shots` ranged attacks fire a projectile and what they do shows when it lands.
+func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 	if not events.is_empty():
 		_fx_left = FX_WINDOW
+	var shot := {} # The projectile of the attack these events belong to.
 	for index in events.size():
 		var event := events[index]
+		if with_shots and _wait_for_shot(event, shot):
+			continue
+		if event["type"] in ["attack", "spell", "skill", "ability"]:
+			shot = {}
 		if event["type"] == "spell":
 			_you_figure.cast(speed)
 		if event["type"] == "spell" and _spell_fx(event, events.slice(index + 1)):
@@ -1768,6 +1783,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					_hurry_glide(token)
 					if not token.has_attack_sheet():
 						token.flash()
+				if with_shots:
+					shot = _fire_shot(event)
 			"damage":
 				_on_damage(event)
 				_show_blocked(event["target"], event.get("blocked", 0))
@@ -1892,6 +1909,78 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"battle_end":
 				_end_battle(event)
 	_after_events()
+
+
+## Sends off the projectile of a ranged basic attack; {} for a blow from close by.
+func _fire_shot(event: Dictionary) -> Dictionary:
+	var unit := sim.find_unit(event["unit"])
+	var target: String = event["target"]
+	if unit == null or not (_tokens.has(target) or target == "player") or _fusion.fires_mortar(unit.id):
+		return {}
+	var picture := ""
+	var size := 1.0
+	var delay := 0.0
+	var from := _token_center(unit.id)
+	if unit.id == "player":
+		if RunState.player_class != null:
+			picture = ShotFx.PLAYER_SHOTS.get(RunState.player_class.id, "")
+	elif _tokens.has(unit.id) and unit.data != null and _shoots(unit, target):
+		picture = ShotFx.picture_of(unit.data, unit.element)
+		size = unit.data.board_scale
+		from.y += ShotFx.CHEST * size
+	if picture == "":
+		return {}
+	if unit.id == "player" or _tokens[unit.id].has_attack_sheet():
+		delay = UnitSprite.WIND_UP_FRAMES * UnitSprite.WIND_UP_TIME
+	var shot := {"unit": unit.id, "target": target, "events": [] as Array[Dictionary]}
+	_shots.append(shot)
+	var fly := ShotFx.new()
+	_fx.add_child(fly)
+	fly.setup(picture, UiKit.element_color(unit.element), from,
+		_token_center.bind(target), _land_shot.bind(shot), size, delay, speed)
+	return shot
+
+
+## Ranged units always shoot; others only when something lets them hit further than the next cell.
+func _shoots(unit: BattleUnit, target: String) -> bool:
+	if unit.data.attack_range > 1:
+		return true
+	if target == "player": # A blocked enemy strikes from where it stands.
+		return false
+	var apart := (_cell_of(target) - _cell_of(unit.id)).abs()
+	return maxi(apart.x, apart.y) > 1
+
+
+## True when the event has to wait for a projectile: the hits of the attack that fired `shot`, and
+## a death that such a hit causes.
+func _wait_for_shot(event: Dictionary, shot: Dictionary) -> bool:
+	if event["type"] == "died":
+		for index in range(_shots.size() - 1, -1, -1):
+			var held: Array[Dictionary] = _shots[index]["events"]
+			if held.any(func(e: Dictionary) -> bool: return e["target"] == event["unit"]):
+				held.append({"type": "died", "unit": event["unit"], "target": event["unit"]})
+				return true
+		return false
+	if shot.is_empty() or not event["type"] in SHOT_EVENTS \
+			or not event.get("target", "") in [shot["target"], shot["unit"]]:
+		return false
+	shot["events"].append(event)
+	return true
+
+
+## A projectile arrives: its hits show with the HP of this moment, which others may have changed.
+func _land_shot(shot: Dictionary) -> void:
+	_shots.erase(shot)
+	var landed: Array[Dictionary] = []
+	for event: Dictionary in shot["events"]:
+		var unit := sim.find_unit(event["target"])
+		if event["type"] == "died" and unit != null and unit.is_alive():
+			continue # Stood up again in the meantime.
+		if event.has("hp") and unit != null:
+			event = event.duplicate()
+			event["hp"] = unit.hp
+		landed.append(event)
+	_apply_events(landed, false)
 
 
 func _is_player_unit(unit_id: String) -> bool:
@@ -2490,11 +2579,13 @@ func _sync_preview() -> void:
 	var card: CardInstance = null
 	var unit: BattleUnit = null
 	var aim := BattleSim.NO_AIM
+	var focus: BattleUnit = null
 	if sim.planning and not _busy() and _info == null:
 		if _aim.active():
 			card = _aim.card
 			unit = _aim.skill
 			aim = _aimed_at()
+			focus = _aim.focus()
 		else:
 			var hovered := _hand_view.hovered_card()
 			if hovered != null and hovered.unit != null:
@@ -2505,15 +2596,15 @@ func _sync_preview() -> void:
 				unit = _hover_unit
 			elif _player_tiles.hovered_index() >= 0:
 				card = sim.player_skills[_player_tiles.hovered_index()]
-	var key: Array = [card, unit, aim, sim.tick, sim.command_log.size()]
+	var key: Array = [card, unit, aim, focus, sim.tick, sim.command_log.size()]
 	if key == _preview_key:
 		return
 	_preview_key = key
 	var entries := {}
 	if unit != null:
-		entries = DamagePreview.skill(sim, unit, aim)
+		entries = DamagePreview.skill(sim, unit, aim, focus)
 	elif card != null:
-		entries = DamagePreview.card(sim, card, aim)
+		entries = DamagePreview.card(sim, card, aim, focus)
 	for other in sim.units:
 		if other.team == BattleSim.Team.ENEMY and _tokens.has(other.id):
 			_tokens[other.id].set_preview(entries.get(other.id, {}), other.hp, other.max_hp)

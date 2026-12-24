@@ -140,6 +140,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/fusion_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/reach_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
+	if _mine(): await preload("res://tests/pick_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_battle_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fight_screen_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
@@ -3893,6 +3894,17 @@ func _click(at: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
 	await process_frame
 
 
+func _drag(from: Vector2, to: Vector2) -> void:
+	_mouse(from, true)
+	_mouse(from + Vector2(20, 14), null, MOUSE_BUTTON_LEFT, from)
+	await process_frame
+	await process_frame
+	_mouse(to, null, MOUSE_BUTTON_LEFT, from + Vector2(20, 14))
+	_mouse(to, false)
+	await process_frame
+	await process_frame
+
+
 func _test_battle_steps() -> void:
 	root.size = Vector2i(1280, 720)
 	var screen := await _battle_screen(0)
@@ -4034,6 +4046,21 @@ func _test_prep_chooser() -> void:
 	open.pressed.emit()
 
 	var moss: CardInstance = run.bench()[0]
+	var waiting := chooser.find_child("Hero_%d" % moss.uid, true, false)
+	var there := chooser.find_child("Hero_%d" % on_board.uid, true, false)
+	check(waiting != null and there != null and waiting.get_index() < there.get_index(),
+		"the chooser lists every hero, who waits first")
+	check(there.find_child("Placed", true, false) != null and waiting.find_child("Placed", true, false) == null,
+		"only the hero on the field is marked")
+	there.emit_signal("clicked", there)
+	check(team.get("held") == null and team.get("selected") == on_board and chooser.visible,
+		"a click on a placed hero only selects it")
+	await _drag(there.get_global_rect().get_center(), _center(screen, Vector2i(5, 8)))
+	check(run.board.get(Vector2i(5, 8)) == on_board and not run.board.has(Vector2i(3, 6)),
+		"a placed hero moves when dragged out of the chooser")
+	run.move_hero(Vector2i(5, 8), Vector2i(3, 6))
+	screen.call("_refresh_team")
+	team.call("select", null)
 	var energy: int = screen.energy
 	team.call("pick_up", moss)
 	check(not chooser.visible, "carrying a hero hides the chooser")
@@ -4046,6 +4073,7 @@ func _test_prep_chooser() -> void:
 	await _click(_center(screen, Vector2i(1, 7)))
 	check(run.board.get(Vector2i(1, 7)) == moss and not chooser.visible and corner.visible,
 		"nothing left to place: the chooser stays away")
+	check(open.visible, "the heroes can still be opened when all of them are placed")
 
 	# Dragging it off the field onto the drop zone refunds the energy.
 	team.call("select", null)
@@ -4079,7 +4107,7 @@ func _test_skill_popups() -> void:
 	chip.mouse_entered.emit()
 	var readout: Object = load("res://scripts/ui/card_readout.gd").get("_instance")
 	check(readout.get("owner_control") == chip and readout.get("_title").text == infos[0]["title"]
-		and readout.get("_subtitle").text == "Charges in %d turn%s" % [infos[0]["turns"], "" if infos[0]["turns"] == 1 else "s"] and readout.get("_subtitle").find_child("ComboIcon", false, false) != null,
+		and readout.get("_subtitle").text == GameRules.ready_every_text(infos[0]["turns"]) and readout.get("_subtitle").find_child("ComboIcon", false, false) != null,
 		"hovering a skill name explains it")
 	chip.mouse_exited.emit()
 	check(readout.get("owner_control") == null, "and leaving closes it")
@@ -4219,7 +4247,7 @@ func _test_aimed_spells() -> void:
 		return str([run.tick, run.commander.hp, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.command_log])
 	check(fight.call() == fight.call(), "same seed and aims give the same fight")
 
-	check(card("mending_light").build_description(1).contains("to the weakest hero in the circle"), "weakest text")
+	check(card("mending_light").build_description(1).contains("to the chosen or weakest hero in the circle"), "weakest text")
 	var drain := card("life_drain").build_description(1)
 	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to your weakest hero"), "drain text: " + drain)
 
@@ -5892,6 +5920,29 @@ func _test_boss_arenas() -> void:
 		check(load("res://scripts/ui/board_view.gd").point_to_cell(life.hand_at(i)) != Vector2i(-1, -1), "ghost hand %d comes out of the floor" % i)
 
 
+## Every fight is on the battlefield of its element, under a sky that fits, in every world.
+func _test_element_battlefields() -> void:
+	var islands := {CardData.Element.EARTH: ["verdant"], CardData.Element.FIRE: ["ember"], CardData.Element.DARK: ["spire"],
+		CardData.Element.LIGHTNING: ["storm"], CardData.Element.LIGHT: ["light"], CardData.Element.WATER: ["water", "frost"]}
+	var backdrop: GDScript = load("res://scripts/ui/battle_backdrop.gd")
+	for e: EncounterData in lib.encounters.values():
+		var element := e.main_element()
+		check(islands.has(element), "%s has an element with a battlefield" % e.id)
+		if e.final_boss or not islands.has(element):
+			continue
+		for act in [1, 2, 3, 4, 6]:
+			for floor_number in range(1, 5):
+				var layout := BoardLayout.for_fight(act, floor_number, element, e.arena())
+				var family := String(layout.island).get_slice("_", 0)
+				check(islands[element].has(family), "%s is on %s in world %d" % [e.id, layout.id, act])
+				check(layout.spots.size() == (act - 1) % 3, "%s: number of debuff spots in world %d" % [layout.id, act])
+				if family != "frost":
+					check(backdrop.sky_name(layout.island, act) == family, "%s: sky of its island" % layout.id)
+	var graveyard: EncounterData = lib.encounters[&"graveyard"]
+	check(BoardLayout.for_fight(1, 4, graveyard.main_element()).id == &"spire_cross_1", "the Graveyard is on the Dark battlefield in world 1")
+	check(backdrop.sky_name(&"frost", 3) == "spire", "the ice island has the sky of the world")
+
+
 func _test_board_layouts() -> void:
 	for names: Array in BoardLayout.WORLDS:
 		for layout_id: StringName in names:
@@ -5902,7 +5953,7 @@ func _test_board_layouts() -> void:
 		and BoardLayout.for_fight(5, 1, lightning).id == &"storm_2", "Lightning fights are on the storm island in every world")
 	check(BoardLayout.for_fight(2, 1, CardData.Element.LIGHT).id == &"light_2" and BoardLayout.for_fight(1, 1, CardData.Element.WATER).id == &"water",
 		"Light and Water fights have their own island")
-	check(BoardLayout.for_fight(1, 1, CardData.Element.FIRE).id == &"verdant", "other elements follow the world")
+	_test_element_battlefields()
 	_test_boss_arenas()
 	# Loaded here: these scripts need the autoloads, which don't exist yet when this file compiles.
 	var board_view: GDScript = load("res://scripts/ui/board_view.gd")
@@ -5914,7 +5965,7 @@ func _test_board_layouts() -> void:
 	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		var layout := BoardLayout.of(layout_id)
-		check(layout.spots.size() == {"verdant": 0, "ember": 1, "spire": 2, "frost": 2, "storm": 0, "light": 0, "water": 0}.get(String(layout.island).get_slice("_", 0), 0) + {&"storm_2": 1, &"storm_3": 2, &"light_2": 1, &"light_3": 2, &"water_2": 1, &"water_3": 2}.get(layout_id, 0),
+		check(layout.spots.size() <= 2,
 			"%s: number of debuff spots" % layout_id)
 		for cell: Vector2i in layout.spots:
 			check(cell.y < BattleSim.PLAYER_FIRST_ROW, "%s: only debuffs, on the enemy half" % layout_id)

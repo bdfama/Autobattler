@@ -16,6 +16,7 @@ func run() -> void:
 	_test_attack_texts()
 	_test_charge()
 	_test_cards_never_expire()
+	_test_saved_charge()
 	_test_hand_and_slot()
 	_test_replay()
 
@@ -123,6 +124,8 @@ func _test_attack_texts() -> void:
 	var texts: PackedStringArray = []
 	for card: CardData in t.lib.cards.values():
 		texts.append(card.build_description(2))
+	for card: CardData in t.lib.player_skills.values():
+		texts.append(card.build_description(1))
 	for perk: PerkData in t.lib.perks.values():
 		texts.append(perk.build_description())
 	var folders: Array[String] = ["res://data"]
@@ -143,8 +146,13 @@ func _test_attack_texts() -> void:
 					if effect is RuleRelicEffect:
 						texts.append(effect.describe())
 	var percent := RegEx.create_from_string("%[^.]*attack speed|attack speed[^.]*%|% (faster|slower)|\\{-?[a-z_]*(speed|attacks)\\}")
+	# Skills may be faster or slower in percent, attacks not.
+	var skill_speed := RegEx.create_from_string("[Ss]kills (that )?are (ready )?[^ ]+% (faster|slower)|[^ ]+% (faster|slower) skills|fill [^ ]+% faster")
+	var charge := RegEx.create_from_string("% ([a-z]+ )*charge\\b|[Ww]hen (charged|ready)")
 	for text in texts:
-		t.check(percent.search(text) == null, "no attack speed in percent: " + text)
+		t.check(percent.search(skill_speed.sub(text, "", true)) == null, "no attack speed in percent: " + text)
+		t.check(charge.search(text) == null, "skill progress reads in turns, not charge: " + text)
+	t.check(t.lib.player_skills[&"rally"].build_description(1) == "All heroes are half a turn closer to their next skill.", "Rally in turns")
 
 
 func _test_charge() -> void:
@@ -204,6 +212,34 @@ func _test_cards_never_expire() -> void:
 		sim.run_turn()
 	t.check(sim.is_holding(hero) and hero.next_skill == 0 and hero.mana == hero.max_mana, "a ready card waits for ever")
 	t.check(sim.ready_skills()[0]["waited"] >= 6, "and counts its turns")
+
+
+## Charge from a card (Rally) counts the same before and after playing the ready skill.
+func _test_saved_charge() -> void:
+	var results: Array = []
+	for rally_first: bool in [true, false]:
+		for slotted: bool in [false, true]:
+			var sim := _sim()
+			sim.hold_skills = true
+			sim.use_recipes([t.lib.recipes.values()[0]] as Array[RecipeData], {})
+			sim.start()
+			var hero := sim.units[0]
+			hero.mana = 0
+			hero.charge_carry = 0
+			var extra := 0
+			sim.gain_mana(hero, hero.max_mana)
+			for i in 2:
+				if rally_first:
+					sim.add_mana(hero, 100)
+				t.check(sim.recipes.slot_skill(hero) if slotted else sim.play_skill(hero), "the ready skill is used")
+				if not rally_first:
+					sim.add_mana(hero, 100)
+				while sim.is_holding(hero) and extra < 5:
+					extra += 1
+					sim.play_skill(hero)
+				sim.gain_mana(hero, hero.max_mana - hero.mana)
+			results.append([extra, hero.mana, hero.max_mana, hero.next_skill])
+	t.check(results[0] == results[2] and results[1] == results[3] and results[0][0] >= 1, "the order of Rally and a ready skill does not matter: %s" % [results])
 
 
 func _test_hand_and_slot() -> void:

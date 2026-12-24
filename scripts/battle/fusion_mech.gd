@@ -95,7 +95,7 @@ func _titanfall(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var foes := sim.living(BattleSim.Team.ENEMY)
 	if foes.is_empty():
 		return
-	# The cell with most enemies on and around it; ties: the nearest jump.
+	# The clicked enemy, else the cell with most enemies on and around it; ties: the nearest jump.
 	var crater := foes[0].cell
 	var most := 0
 	for y in BattleSim.BOARD_HEIGHT:
@@ -107,6 +107,8 @@ func _titanfall(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 			if count > most or (count == most and BattleSim.cells_apart(cell, unit.cell) < BattleSim.cells_apart(crater, unit.cell)):
 				crater = cell
 				most = count
+	if sim.chosen_foe() != null:
+		crater = sim.chosen_foe().cell
 	core._announce(sim, made, _around(foes, crater), [crater], AIR_SECONDS)
 	core.step(sim, made, "launch", [unit], [crater])
 	core._last(sim, made, &"titan", AIR_SECONDS, [], {"crater": crater})
@@ -160,8 +162,7 @@ func _overheat(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 	var hit: Array[BattleUnit] = []
 	var foes := sim.living(BattleSim.Team.ENEMY)
 	if not foes.is_empty():
-		hit.append(unit.target if unit.target != null and unit.target.is_alive() and unit.target.team == BattleSim.Team.ENEMY \
-			else sim._closest_to_source(unit, foes))
+		hit.append(FusionRules.front_foe(sim, unit, foes))
 		core._hit(sim, made, hit, "damage_power")
 	return hit
 
@@ -176,9 +177,11 @@ func _takeover(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 	for foe in foes:
 		if not foe.is_boss and (prey == null or foe.hp < prey.hp):
 			prey = foe
-	var boss := prey == null
-	if boss:
+	if sim.chosen_foe() != null:
+		prey = sim.chosen_foe()
+	elif prey == null:
 		prey = foes[0]
+	var boss := prey.is_boss
 	var hit: Array[BattleUnit] = [prey]
 	core._announce(sim, made, hit, [prey.cell], 0.0 if boss else data.value("seconds"))
 	core._hit(sim, made, hit, "damage_power")
@@ -208,6 +211,8 @@ func _chain_blink(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[
 		for foe in rest:
 			if BattleSim.cells_apart(foe.cell, from) < BattleSim.cells_apart(next.cell, from):
 				next = foe
+		if hit.is_empty() and rest.has(sim.chosen_foe()):
+			next = sim.chosen_foe()
 		rest.erase(next)
 		if not next.is_alive():
 			continue

@@ -15,6 +15,8 @@ const CELL := Vector2(72, 54)
 const CELLS_AT := Vector2(13, 60)
 const CELL_GAP := 80.0
 
+## Skill name -> CardFace info of a hero skill that went in, for the right click.
+var skill_faces: Dictionary = {}
 var _rules: RecipeRules
 var _book: RecipeBook
 var _open := false
@@ -80,7 +82,7 @@ func refresh(open: bool) -> void:
 	range_label.add_theme_font_size_override("font_size", 13)
 	range_label.position = Vector2(160, 13)
 	_content.add_child(range_label)
-	var how := RecipeKit.text_label("Drag a card here, or right click it.", 14, UiKit.INK if _open else UiKit.MUTED)
+	var how := RecipeKit.text_label("Drag a card here.", 14, UiKit.INK if _open else UiKit.MUTED)
 	how.name = "How"
 	how.position = Vector2(13, 36)
 	_content.add_child(how)
@@ -152,6 +154,11 @@ func _add_cell(index: int, best: RecipeData, right: int, filled: int) -> void:
 		mark.position = CELL - Vector2(side + 2, side + 2) if art != null else (CELL - Vector2(side, side)) / 2.0
 		cell.add_child(mark)
 		var back: bool = entry["card"] != null
+		var face: Dictionary = FightCards.card_face(entry["card"]) if back else skill_faces.get(entry["name"], {})
+		cell.gui_input.connect(func(event: InputEvent) -> void:
+			if not face.is_empty() and CardZoom.wants(event):
+				cell.accept_event()
+				CardZoom.open_face(self, face))
 		cell.tooltip_text = "%s\n%s" % [entry["name"], "Click to take it back" if back else "A hero skill stays in"]
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP if back else Control.MOUSE_FILTER_PASS
 		if back:
