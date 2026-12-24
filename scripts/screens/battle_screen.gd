@@ -909,7 +909,7 @@ func _show_cards() -> void:
 			own.append(row)
 	_sort.refresh(items)
 	if _slot != null:
-		_slot.refresh(_slot_open())
+		_slot.refresh(_slot_changeable())
 	if fighting:
 		_rail.refresh(sim, charging, _sort.minimized and _slot == null)
 		_player_tiles.refresh(own)
@@ -932,15 +932,19 @@ func _show_turn() -> void:
 
 ## True while a card or skill can still be played this turn.
 func _has_play() -> bool:
-	return hand.any(func(c: CardInstance) -> bool: return _is_playable_now(c) and c.get_cost() <= energy) \
+	return sim.recipes.is_full() \
+		or hand.any(func(c: CardInstance) -> bool: return _is_playable_now(c) and c.get_cost() <= energy) \
 		or sim.skill_cards().any(func(row: Dictionary) -> bool: return row["ready"] and row["playable"]) \
 		or sim.player_skill_cards().any(func(row: Dictionary) -> bool: return row["ready"])
 
 
-## The rest of the hand is thrown away and everyone fights for one turn.
+## The rest of the hand is thrown away and everyone fights for one turn. A full recipe slot is
+## brewed first.
 func end_turn() -> bool:
 	if phase != Phase.FIGHT or _busy() or not sim.planning or sim.finished:
 		return false
+	if _slot != null and sim.recipes.is_full():
+		return brew_slot(true)
 	_aim.cancel()
 	close_enemy()
 	_drop_slot_drag()
@@ -1346,11 +1350,13 @@ func _busy() -> bool:
 func _add_slot() -> void:
 	if not RunState.rules.recipes_enabled:
 		return
-	sim.use_recipes(RunState.recipes(), RunState.recipe_levels)
+	sim.use_recipes(RunState.recipes(), RunState.recipe_levels, RunState.recipe_elements)
 	_slot = RecipeSlot.new().setup(sim.recipes, RecipeKit.book())
 	_slot.name = "RecipeSlot"
 	_slot.position = SLOT_AT
 	_slot.take_requested.connect(take_back)
+	_slot.move_requested.connect(move_slot)
+	_slot.brew_requested.connect(brew_slot)
 	add_child(_slot)
 	move_child(_slot, _hand_view.get_index()) # The hand lies over it.
 
@@ -1358,6 +1364,11 @@ func _add_slot() -> void:
 ## The slot takes cards during your whole turn.
 func _slot_open() -> bool:
 	return _slot != null and phase == Phase.FIGHT and not _busy() and sim.recipes.can_slot()
+
+
+## In your turn, until the brew: reorder, take out, Brew. Also when it is full.
+func _slot_changeable() -> bool:
+	return _slot != null and phase == Phase.FIGHT and not _busy() and sim.recipes.can_change()
 
 
 ## A deck card that may go in the slot. It only does so by a drag onto the slot.
@@ -1389,7 +1400,7 @@ func slot_skill(unit: BattleUnit) -> bool:
 
 ## A click on a filled place gives the card back to the hand.
 func take_back(index: int) -> bool:
-	if not _slot_open():
+	if not _slot_changeable():
 		return false
 	var card := sim.recipes.take_back(index)
 	if card == null:
@@ -1401,14 +1412,35 @@ func take_back(index: int) -> bool:
 	return true
 
 
+func move_slot(from: int, to: int) -> bool:
+	if not _slot_changeable() or not sim.recipes.move(from, to):
+		return false
+	Sfx.play("recipe_put")
+	_apply_events(sim.take_events())
+	_refresh_hand()
+	return true
+
+
+## The Brew button: the full slot is sealed and becomes its super skill. `then_end` ends the turn
+## after it, unless the fight is over.
+func brew_slot(then_end: bool = false) -> bool:
+	if not _slot_changeable() or not sim.recipes.is_full():
+		return false
+	_aim.cancel()
+	close_enemy()
+	_drop_slot_drag()
+	if not sim.recipes.seal():
+		return false
+	_brew(then_end)
+	return true
+
+
 func _after_slot() -> void:
 	_aim.cancel()
 	Sfx.play("recipe_put")
 	_slot.flash()
 	_apply_events(sim.take_events())
 	_refresh_hand()
-	if sim.recipes.is_waiting():
-		_brew()
 
 
 ## A skill with a shape is aimed at once. One without is cast when the button is let go, so
@@ -1425,6 +1457,8 @@ func _drop_slot_drag() -> void:
 	_slot_drag = null
 	_skill_drag = null
 	_over_slot = false
+	if _slot != null:
+		_slot.cancel_drag()
 	if _slot_ghost != null:
 		_slot_ghost.queue_free()
 		_slot_ghost = null
@@ -1461,12 +1495,13 @@ func _slot_input(event: InputEventMouse) -> bool:
 		var card := _slot_drag
 		var unit := _skill_drag
 		_drop_slot_drag()
+		var place := _slot.cell_at(click.global_position)
 		if card != null and on_slot:
-			return slot_card(card)
+			return _insert(slot_card(card), place)
 		if unit == null:
 			return false
 		if on_slot:
-			return slot_skill(unit)
+			return _insert(slot_skill(unit), place)
 		if not _aim.active() and not _needs_pointing(unit):
 			var held := _hand_view.card_for_unit(unit)
 			if (held != null and held.covers_point(click.global_position)) or not _ui_covers(click.global_position):
@@ -1475,9 +1510,17 @@ func _slot_input(event: InputEventMouse) -> bool:
 	return false
 
 
+## A card dropped on a filled place goes in there, the others shift.
+func _insert(slotted: bool, place: int) -> bool:
+	if slotted and place >= 0:
+		move_slot(sim.recipes.slot.size() - 1, place)
+	return slotted
+
+
 ## Four cards are in: the show, the picture on the field, then the sim does the damage.
-func _brew() -> void:
+func _brew(then_end: bool = false) -> void:
 	_brewing = true
+	_refresh_hand()
 	var recipes := sim.recipes
 	var plan := recipes.pending()
 	var recipe: RecipeData = plan["recipe"]
@@ -1488,10 +1531,12 @@ func _brew() -> void:
 	add_child(brew)
 	brew.play(plan, note, recipes.slot.duplicate())
 	await brew.finished
-	if recipe != null:
+	# A partial recipe shows the picture of its hit too.
+	var shape: RecipeData = recipe if recipe != null else plan["partial"]
+	if shape != null:
 		var points: Array[Vector2] = []
 		var foes := sim.living(BattleSim.Team.ENEMY)
-		if not recipe.hits_all:
+		if not shape.hits_all:
 			foes.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool: return a.hp > b.hp)
 			foes.resize(mini(foes.size(), 1))
 		for unit in foes:
@@ -1501,7 +1546,8 @@ func _brew() -> void:
 		fx.speed = speed
 		fx.z_index = 5
 		add_child(fx)
-		fx.play(recipe, plan["elements"], points)
+		# An unknown recipe keeps its name to itself.
+		fx.play(shape, plan["elements"], points, recipe != null or RecipeKit.book().known(shape.id))
 		await fx.hit
 	recipes.brew()
 	for card in _slotted:
@@ -1510,6 +1556,10 @@ func _brew() -> void:
 	_brewing = false
 	_apply_events(sim.take_events())
 	_refresh_hand()
+	if then_end:
+		while _fx_hold:
+			await get_tree().process_frame
+		end_turn() # Does nothing when the fight is over.
 
 
 ## A new hand has come: its curses strike.

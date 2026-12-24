@@ -74,7 +74,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act), run.player_class.enemy_attack_factor(run.act))
 	sim.use_charms(run.charms, run.charm_context())
 	sim.power = run.power
-	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels)
+	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels, run.recipe_elements)
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
@@ -197,8 +197,8 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 		if not sim.recipes.slot_card(card): return 0
 		deck.take(card)
 		deck.put_away(card)
-		if sim.recipes.is_waiting():
-			sim.recipes.brew()
+		if sim.recipes.is_full():
+			BattleBot.brew_slot(sim)
 			return 1
 	return 0
 ## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
@@ -286,12 +286,9 @@ func order_charms():
 		if target == null or rank(c) > rank(target): target = c
 	for m in mirrors: order.insert(order.find(target) + 1 if target != null else order.size(), m)
 	for i in order.size(): run.move_charm(run.charms.find(order[i]), i)
-## A recipe page of an elite or a boss: this bot knows the book, so it is always a level (not saved).
+## A recipe page of an elite or a boss: always the first one.
 func take_recipe():
-	if run.recipe_offer.is_empty(): return
-	var id: StringName = run.recipe_offer[0].id
-	run.recipe_levels[id] = int(run.recipe_levels.get(id, 1)) + 1
-	run.recipe_offer.clear()
+	if not run.recipe_offer.is_empty(): run.take_recipe_offer(0)
 func take_charm():
 	if run.charm_offer.is_empty(): return
 	var pick := pick_charm(run.charm_offer)

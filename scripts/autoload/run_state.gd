@@ -55,6 +55,8 @@ var charm_offer: Array[CharmData] = []
 var shelved_charms: Array[CharmData] = []
 ## Recipe id -> level in this run (missing = 1); what is known is in SaveManager.recipe_book().
 var recipe_levels: Dictionary = {}
+## Element (int) -> upgrade pages of it taken in this run.
+var recipe_elements: Dictionary = {}
 ## Recipe pages to take one of (elite, boss); empty = no choice.
 var recipe_offer: Array[RecipeData] = []
 var bosses_beaten: int = 0
@@ -164,6 +166,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	charm_offer.clear()
 	shelved_charms.clear()
 	recipe_levels.clear()
+	recipe_elements.clear()
 	recipe_offer.clear()
 	bosses_beaten = 0
 	_team_fingerprint = ""
@@ -2284,7 +2287,7 @@ func _pack_pool(kind: StringName) -> Array:
 		&"charms":
 			return _charm_pool()
 		&"recipes":
-			return recipes() if rules.recipes_enabled else []
+			return _recipe_pack_pool()
 	return []
 
 
@@ -2544,7 +2547,7 @@ func settle_charms() -> void:
 ## What an elite or a boss leaves to choose from, besides its relic.
 func _offer_after_fight() -> void:
 	charm_offer = random_charms(CHARM_OFFERS)
-	recipe_offer = random_recipes(rules.pack_options)
+	recipe_offer = recipe_upgrades(rules.pack_options)
 
 
 ## The secret recipes of this Player.
@@ -2552,19 +2555,66 @@ func recipes() -> Array[RecipeData]:
 	return CardDB.recipes_of(_class_id())
 
 
-## Up to `count` recipe pages: at most 2 unknown ones, the rest known ones to upgrade. More
-## unknown ones only when too few are known.
+## Up to `count` pages of the shop pack: at most 2 unknown recipes, then known ones to upgrade,
+## then element pages.
 func random_recipes(count: int) -> Array[RecipeData]:
 	var picked: Array[RecipeData] = []
 	if not rules.recipes_enabled:
 		return picked
-	var book := SaveManager.recipe_book(_class_id())
-	var unknown := recipes().filter(func(r: RecipeData) -> bool: return not book.known(r.id))
-	var known := recipes().filter(func(r: RecipeData) -> bool: return book.known(r.id))
-	_move_random(unknown, picked, mini(count, 2))
-	_move_random(known, picked, count - picked.size())
-	_move_random(unknown, picked, count - picked.size())
+	_move_random(_unknown_recipes(), picked, mini(count, 2))
+	_move_random(_upgradable_recipes(), picked, count - picked.size())
+	_add_boosts(picked, count)
 	return picked
+
+
+## Up to `count` upgrades and no new recipes (elite, boss): at most one known recipe, first,
+## then element pages.
+func recipe_upgrades(count: int) -> Array[RecipeData]:
+	var picked: Array[RecipeData] = []
+	if not rules.recipes_enabled:
+		return picked
+	_move_random(_upgradable_recipes(), picked, mini(count, 1))
+	_add_boosts(picked, count)
+	return picked
+
+
+func _unknown_recipes() -> Array[RecipeData]:
+	var book := SaveManager.recipe_book(_class_id())
+	return recipes().filter(func(r: RecipeData) -> bool: return not book.known(r.id))
+
+
+## Known recipes that can still go up a level in this run.
+func _upgradable_recipes() -> Array[RecipeData]:
+	var book := SaveManager.recipe_book(_class_id())
+	return recipes().filter(func(r: RecipeData) -> bool:
+		return book.known(r.id) and int(recipe_levels.get(r.id, 1)) < rules.recipe_max_level)
+
+
+## Fills up with element pages: elements of known recipes first, each group in random order.
+func _add_boosts(picked: Array[RecipeData], count: int) -> void:
+	var book := SaveManager.recipe_book(_class_id())
+	var elements := {}
+	for recipe in recipes():
+		if book.known(recipe.id):
+			for element in recipe.order:
+				elements[element] = true
+	var used: Array[RecipeData] = []
+	var others: Array[RecipeData] = []
+	for page in CardDB.recipe_boosts():
+		(used if elements.has(int(page.boost)) else others).append(page)
+	_move_random(used, picked, count - picked.size())
+	_move_random(others, picked, count - picked.size())
+
+
+## Every page random_recipes() can draw.
+func _recipe_pack_pool() -> Array[RecipeData]:
+	var pool: Array[RecipeData] = []
+	if not rules.recipes_enabled:
+		return pool
+	pool.append_array(_unknown_recipes().slice(0, 2))
+	pool.append_array(_upgradable_recipes())
+	pool.append_array(CardDB.recipe_boosts())
+	return pool
 
 
 func _move_random(from: Array, to: Array[RecipeData], count: int) -> void:
@@ -2572,13 +2622,19 @@ func _move_random(from: Array, to: Array[RecipeData], count: int) -> void:
 		to.append(from.pop_at(rng.randi_range(0, from.size() - 1)))
 
 
-## A page is taken: an unknown recipe is learned, a known one gets a level for this run.
+## A page is taken: an element page counts for its element, an unknown recipe is learned, a
+## known one gets a level for this run (up to rules.recipe_max_level).
 func apply_recipe_page(recipe: RecipeData) -> void:
 	var book := SaveManager.recipe_book(_class_id())
-	if book.known(recipe.id):
-		recipe_levels[recipe.id] = int(recipe_levels.get(recipe.id, 1)) + 1
-	else:
+	if recipe.is_boost():
+		var element := int(recipe.boost)
+		recipe_elements[element] = int(recipe_elements.get(element, 0)) + 1
+	elif not book.known(recipe.id):
 		book.learn(recipe.id)
+	else:
+		var level := int(recipe_levels.get(recipe.id, 1))
+		if level < rules.recipe_max_level:
+			recipe_levels[recipe.id] = level + 1
 	changed.emit()
 
 

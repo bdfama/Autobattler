@@ -1,12 +1,11 @@
 class_name MultView
 extends Control
 ## The Mult of a fight, left of the field: a big "x1.4", beside it the element played last (the
-## next card must fit it) and the length of the combo, the six
-## elements in two rows with what playing each next does ("+0.2" / "-0.4", grey when it breaks
-## the combo) and the trail of what was played, chain jumps of charms with a small diamond. It
-## pops when it rises; a charm's gain floats at its seat (CharmBar), not here. Hover: what built it.
+## next card must fit it) and the length of the combo, and under the number the trail of what was
+## played, chain jumps of charms with a small diamond. It pops when it rises; a charm's gain floats
+## at its seat (CharmBar), not here. Hover: what built it and what each element does next.
 
-const SIZE := Vector2(150, 214)
+const SIZE := Vector2(150, 94)
 const RULE := "Chain: same element +%s, opposite +%s, after a Bridge +%s.\nBridge: fits everything.\nDetonate: double Mult, then start over.\nA wrong element breaks the combo."
 const FONT_MIN := 58
 const FONT_MAX := 76
@@ -18,7 +17,6 @@ const ELEMENTS: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, Car
 	CardData.Element.LIGHTNING, CardData.Element.LIGHT, CardData.Element.DARK]
 const FLOAT_SECONDS := 1.1
 const BREAK_COLOR := Color("ff5340")
-const CELL := Vector2(44, 54)
 const TRAIL_LENGTH := 6
 ## Trail type of a jump a charm made (no card).
 const JUMP := -1
@@ -36,7 +34,6 @@ var _last := Control.new()
 var _last_icon: TextureRect
 var _last_bridge: TextureRect
 var _last_element: int = CardData.Element.NEUTRAL
-var _icons: Dictionary = {} ## element -> [TextureRect, Label]
 var _trail_row := HBoxContainer.new()
 var _streak: int = 0
 var _tween: Tween
@@ -64,23 +61,8 @@ func _init() -> void:
 	_power.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_power)
 	_build_last()
-	for i in ELEMENTS.size():
-		var element: int = ELEMENTS[i]
-		var at := Vector2((i % 3) * CELL.x, 70 + (i / 3) * CELL.y)
-		var icon := element_icon(element, 32)
-		icon.name = "Element_%s" % CardData.element_name(element as CardData.Element)
-		icon.position = at + Vector2(5, 0)
-		icon.size = Vector2(32, 32)
-		add_child(icon)
-		var gain := _outlined(19, Color("ffd23f"))
-		gain.name = "Gain_%s" % CardData.element_name(element as CardData.Element)
-		gain.position = at + Vector2(0, 30)
-		gain.size = Vector2(42, 20)
-		gain.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		add_child(gain)
-		_icons[element] = [icon, gain]
 	_trail_row.name = "Trail"
-	_trail_row.position = Vector2(0, 182)
+	_trail_row.position = Vector2(0, 70)
 	_trail_row.add_theme_constant_override("separation", 1)
 	_trail_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_trail_row)
@@ -236,24 +218,26 @@ func on_event(event: Dictionary, mult: TeamMult) -> void:
 	Sfx.play_chain(1 + mini(mult.streak, 5))
 
 
-## Shows what each element does next, the combo length and the breakdown in the tooltip.
+## Shows the combo length and, in the tooltip, the breakdown and what each element does next.
 func refresh(mult: TeamMult) -> void:
-	tooltip_text = "%s\n%s" % [breakdown(mult.value(), mult.rows()), rule_text()]
+	tooltip_text = "%s\n%s\n%s" % [breakdown(mult.value(), mult.rows()), "\n".join(next_lines(mult)), rule_text()]
 	_streak = mult.streak
 	show_last(mult.last_element, mult.bridged)
 	_combo.text = "Combo %d" % _streak if _streak > 1 else ""
+
+
+## One line per element: "Next Fire: +0.2", with "(breaks)" when it does not fit.
+static func next_lines(mult: TeamMult) -> PackedStringArray:
+	var lines: PackedStringArray = []
 	for element: int in ELEMENTS:
 		var fits := mult.fits(element)
-		var after := mult.preview(element, 1, CardData.ComboType.CHAIN)
-		var gain := after - mult.value()
+		var gain := mult.preview(element, 1, CardData.ComboType.CHAIN) - mult.value()
 		# A wrong element that costs nothing: at x1, or a guard of a charm stops the break.
 		var saved := not fits and absf(gain) <= 0.0001 and mult.value() > 1.0
-		var icon: TextureRect = _icons[element][0]
-		var label: Label = _icons[element][1]
-		icon.modulate = Color.WHITE if fits else Color(0.42, 0.42, 0.45)
-		icon.set_meta(&"fits", fits)
-		label.text = gain_text(gain) if absf(gain) > 0.0001 else "+0" if fits or saved else "x1.0"
-		label.add_theme_color_override("font_color", Color("ffd23f") if fits else UiKit.INK if saved else Color("ff6a4f"))
+		var text := gain_text(gain) if absf(gain) > 0.0001 else "+0" if fits or saved else "x1.0"
+		lines.append("Next %s: %s%s" % [CardData.element_name(element as CardData.Element), text,
+				"" if fits or saved else " (breaks)"])
+	return lines
 
 
 ## The Power of the run (RunState.power), above the Mult.
@@ -368,7 +352,7 @@ func _float_text(text: String, color: Color, id: StringName = &"", element: int 
 		if child is HBoxContainer and not child.is_queued_for_deletion():
 			waiting += 1
 	# Right of the last element, under the combo length.
-	row.position = Vector2(width + LAST_SIDE + 18.0, 70 + 28 * (waiting % 4))
+	row.position = Vector2(width + LAST_SIDE + 18.0, 66 + 28 * (waiting % 4))
 	row.modulate.a = 0.0
 	add_child(row, true) # Readable names: "Gain", "Gain2".
 	var tween := row.create_tween()

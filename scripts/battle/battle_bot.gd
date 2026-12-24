@@ -14,8 +14,7 @@ const PATIENCE := 1
 
 ## Plays the skill cards and your own skills worth playing now; call it while planning.
 static func play_skills(sim: BattleSim) -> void:
-	if sim.recipes.is_waiting():
-		sim.recipes.brew()
+	brew_slot(sim)
 	var refused := {}
 	while not sim.finished and sim.planning:
 		var next := _next_skill(sim, refused)
@@ -30,6 +29,20 @@ static func play_skills(sim: BattleSim) -> void:
 		var cheap: bool = row["combo_type"] == CardData.ComboType.DETONATE and sim.mult.streak < SHORT_COMBO
 		if cheap or worth(sim, row["combo_type"], outlook) > (EPSILON if row["combo_type"] != CardData.ComboType.BRIDGE else -EPSILON):
 			sim.play_player_skill(row["index"])
+
+
+## Brews a full or sealed slot; a full one is first put in the order of the recipe its elements
+## make, if there is one.
+static func brew_slot(sim: BattleSim) -> void:
+	if sim.recipes.is_full() and sim.recipes.can_change():
+		var key := RecipeData.key_of(sim.recipes.elements())
+		for recipe in sim.recipes.list():
+			if recipe.key() == key:
+				for i in RecipeRules.SIZE:
+					sim.recipes.move(sim.recipes.elements().find(recipe.order[i], i), i)
+				break
+	if sim.recipes.is_full() or sim.recipes.is_waiting():
+		sim.recipes.brew()
 
 
 ## One whole planning phase and End turn: skill cards, own skills, affordable cards of `deck`,

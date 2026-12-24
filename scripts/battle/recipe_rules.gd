@@ -1,9 +1,10 @@
 class_name RecipeRules
 extends RefCounted
-## The recipe slot of a fight (`BattleSim.recipes`): four cards go in, the fourth fixes the plan
-## and brew() carries it out. Four elements of a recipe (RecipeData, any order) make its super
-## skill, always a Detonate; anything else is a small hit. The only rng is the wheel, rolled once
-## when the slot fills. Off until BattleSim.use_recipes().
+## The recipe slot of a fight (`BattleSim.recipes`): four cards go in and can be reordered or taken
+## out until seal() fixes the plan; brew() carries it out. Four elements of a recipe (RecipeData,
+## any order) make its super skill, always a Detonate. Else the first two or three cards in the
+## order of a recipe give a part of its hit, anything else is a small hit. The only rng is the
+## wheel, rolled once in seal(). Off until BattleSim.use_recipes().
 
 const SIZE := 4
 ## Attacks per turn the heroes get while a recipe's haste lasts.
@@ -24,6 +25,8 @@ var slot: Array[Dictionary] = []
 var _sim_ref: WeakRef
 var _list: Array[RecipeData] = []
 var _levels: Dictionary = {}
+## Element -> upgrade pages of it taken this run.
+var _element_boosts: Dictionary = {}
 var _active: bool = false
 var _plan: Dictionary = {}
 
@@ -32,9 +35,10 @@ func _init(sim: BattleSim) -> void:
 	_sim_ref = weakref(sim)
 
 
-func setup(list: Array[RecipeData], levels: Dictionary) -> void:
+func setup(list: Array[RecipeData], levels: Dictionary, element_boosts: Dictionary = {}) -> void:
 	_list = list.duplicate()
 	_levels = levels.duplicate()
+	_element_boosts = element_boosts.duplicate()
 	_active = _sim().rules.recipes_enabled
 
 
@@ -50,8 +54,31 @@ func elements() -> Array[int]:
 	return result
 
 
+## What the upgrades of this run do to the damage of `recipe`: its level and the pages of the
+## elements in it, each element counted once.
+func upgrade_factor(recipe: RecipeData) -> float:
+	var rules := _sim().rules
+	var times := 0
+	var seen: Array[int] = []
+	for element: int in recipe.order:
+		if not seen.has(element):
+			seen.append(element)
+			times += int(_element_boosts.get(element, 0))
+	return 1.0 + rules.recipe_level_bonus * (int(_levels.get(recipe.id, 1)) - 1) + rules.recipe_element_bonus * times
+
+
+## Four cards, not sealed yet.
+func is_full() -> bool:
+	return slot.size() == SIZE and _plan.is_empty()
+
+
+## Cards can be put in, taken out or moved: planning and not sealed.
+func can_change() -> bool:
+	return _active and _plan.is_empty() and not _sim().finished and _sim().planning
+
+
 func can_slot() -> bool:
-	return _active and slot.size() < SIZE and _plan.is_empty() and not _sim().finished and _sim().planning
+	return can_change() and slot.size() < SIZE
 
 
 ## Puts a card in the slot; the caller takes it out of the hand. No use is spent.
@@ -64,14 +91,33 @@ func slot_card(card: CardInstance) -> bool:
 
 
 ## Takes the card at `index` out again and returns it; null for a hero skill (it is used up)
-## or when the slot can't change (turn running, slot full).
+## or when the slot can't change (turn running, sealed).
 func take_back(index: int) -> CardInstance:
-	if not can_slot() or index < 0 or index >= slot.size() or slot[index]["card"] == null:
+	if not can_change() or index < 0 or index >= slot.size() or slot[index]["card"] == null:
 		return null
 	var card: CardInstance = slot[index]["card"]
 	slot.remove_at(index)
 	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "take_back": index})
 	return card
+
+
+## Takes the entry at `from` out and puts it back at `to`, the others shift.
+func move(from: int, to: int) -> bool:
+	if not can_change() or from == to or from < 0 or from >= slot.size() or to < 0 or to >= slot.size():
+		return false
+	var entry: Dictionary = slot.pop_at(from)
+	slot.insert(to, entry)
+	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "move": [from, to]})
+	return true
+
+
+## Fixes the plan of a full slot (the wheel is rolled here); nothing can change after it.
+func seal() -> bool:
+	if not is_full() or not can_change():
+		return false
+	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "seal": true})
+	_plan = _make_plan()
+	return true
 
 
 ## Puts the ready skill of `unit` in the slot: it is not cast, its bar starts over and nothing
@@ -125,9 +171,9 @@ func skill_worth(unit: BattleUnit) -> int:
 	return _or_default(total)
 
 
-## The plan of a full slot, fixed when it filled; empty before that and after the fight.
-## {"recipe": RecipeData or null, "elements", "worth", "right", "mult", "wheel", "part",
-## "factor", "damage" (one target, before resists), "level"}.
+## The plan of a sealed slot; empty before seal() and after the fight.
+## {"recipe": RecipeData or null, "partial": RecipeData or null (only without a recipe), "elements",
+## "worth", "right", "mult", "wheel", "part", "factor", "damage" (one target, before resists), "level"}.
 func pending() -> Dictionary:
 	return {} if _sim().finished else _plan.duplicate()
 
@@ -152,28 +198,32 @@ func drop() -> void:
 	_plan = {}
 
 
-## Carries out the pending plan; false without one or when the fight is over.
+## Carries out the plan, sealing a full slot first; false without one or when the fight is over.
 func brew() -> bool:
 	var sim := _sim()
 	if sim.finished or sim.living(BattleSim.Team.ENEMY).is_empty():
 		drop()
 		return false
+	seal()
 	if _plan.is_empty():
 		return false
 	var plan := _plan
 	drop()
 	sim.command_log.append({"tick": sim.tick, "brew": true})
 	var recipe: RecipeData = plan["recipe"]
-	var targets := _targets(sim, recipe)
-	var id: StringName = recipe.id if recipe != null else MISS
-	sim._emit("recipe", {"id": id if recipe != null else &"", "right": plan["right"], "damage": plan["damage"],
+	# A partial recipe takes its hit, targets and element, nothing else.
+	var shape: RecipeData = recipe if recipe != null else plan["partial"]
+	var targets := _targets(sim, shape)
+	var id: StringName = shape.id if shape != null else MISS
+	sim._emit("recipe", {"id": shape.id if shape != null else &"", "partial": plan["partial"] != null,
+		"right": plan["right"], "damage": plan["damage"],
 		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "elements": plan["elements"]})
 	var you := sim.commander
 	var previous := [sim._current_element, sim._magic, sim._caster, sim._source, sim._no_marks, sim._mult_override, you.magic_power]
-	sim._source = FightSources.source(&"recipe", id, recipe.display_name if recipe != null else "Failed Recipe", you)
+	sim._source = FightSources.source(&"recipe", id, shape.display_name if shape != null else "Failed Recipe", you)
 	sim._row(sim._source)["uses"] += 1
 	# One element for the whole hit, and no marks: four elements never start reactions.
-	sim._current_element = _main_element(recipe.order if recipe != null else plan["elements"])
+	sim._current_element = _main_element(shape.order if shape != null else plan["elements"])
 	sim._magic = true
 	sim._caster = you
 	sim._no_marks = true
@@ -208,8 +258,6 @@ func _sim() -> BattleSim:
 
 func _add(display_name: String, element: int, worth: int, art: Texture2D, card: CardInstance = null) -> void:
 	slot.append({"name": display_name, "element": element, "worth": worth, "art": art, "card": card})
-	if slot.size() == SIZE:
-		_plan = _make_plan()
 
 
 func _make_plan() -> Dictionary:
@@ -223,7 +271,7 @@ func _make_plan() -> Dictionary:
 		if candidate.key() == RecipeData.key_of(found):
 			recipe = candidate
 			break
-	var plan := {"recipe": recipe, "elements": found, "worth": worth, "right": 0, "mult": sim.mult.value(),
+	var plan := {"recipe": recipe, "partial": null, "elements": found, "worth": worth, "right": 0, "mult": sim.mult.value(),
 		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "level": 1,
 		"base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:
@@ -234,10 +282,38 @@ func _make_plan() -> Dictionary:
 		plan["part"] = sim.rng.randi_range(0, wheel.size() - 1)
 		plan["factor"] = snappedf(wheel[plan["part"]], 0.0001)
 		plan["level"] = int(_levels.get(recipe.id, 1))
-		var level_factor: float = 1.0 + sim.rules.recipe_level_bonus * (plan["level"] - 1)
-		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * level_factor)
+		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * upgrade_factor(recipe))
+	else:
+		_add_partial(plan)
 	plan["damage"] = roundi(plan["base"] * plan["mult"] * sim.power)
 	return plan
+
+
+## The recipe with the most cards right from the first (at least 2), then the hardest hit; it
+## never does less than a miss.
+func _add_partial(plan: Dictionary) -> void:
+	var sim := _sim()
+	var shares := sim.rules.recipe_partial_shares
+	var best: RecipeData = null
+	var best_right := 0
+	var best_base := 0
+	for candidate in _list:
+		var right := candidate.right_count(plan["elements"])
+		if right < 2 or right < best_right:
+			continue
+		var base := maxi(roundi(plan["worth"] * sim.mult.detonate_factor() * candidate.power
+				* upgrade_factor(candidate) * shares[mini(right - 2, shares.size() - 1)]), plan["base"])
+		if right > best_right or base > best_base:
+			best = candidate
+			best_right = right
+			best_base = base
+	if best == null:
+		return
+	plan["partial"] = best
+	plan["right"] = best_right
+	plan["mult"] = sim.mult.value() + best_right
+	plan["level"] = int(_levels.get(best.id, 1))
+	plan["base"] = best_base
 
 
 ## Every enemy for a recipe that hits all, else the one with the most HP (first of equals).
