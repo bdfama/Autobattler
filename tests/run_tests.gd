@@ -1683,6 +1683,9 @@ func _test_unit_looks() -> void:
 	var bare: Texture2D = load("res://art/fx/slime_idle_sheet.png")
 	check(UnitSprite.look_art(bare, 4, false) == bare, "no folders, no other look")
 	check(UnitSprite.portrait_of(art) == load(dir + "portrait.png"), "portrait next to the art")
+	check(UnitSprite.portrait_of(art, true) == load(dir + "portrait.png"), "a hybrid without its own portrait keeps the normal one")
+	var bloom := "res://art/units/bloom_engine/"
+	check(UnitSprite.portrait_of(load(bloom + "south.png"), true) == load(bloom + "hybrid/portrait.png"), "merged Bloom Engine has her mech portrait")
 	check(UnitSprite.portrait_of(bare) == null and UnitSprite.portrait_of(null) == null, "no portrait")
 
 
