@@ -135,6 +135,10 @@ func _make(index: int) -> Button:
 	tile.mouse_entered.connect(func() -> void: SkillInfo.show_for(tile, SkillInfo.of_player(tile.get_meta(&"skill"))))
 	tile.mouse_exited.connect(func() -> void: CardReadout.hide_for(tile))
 	tile.tree_exiting.connect(func() -> void: CardReadout.hide_for(tile))
+	tile.gui_input.connect(func(event: InputEvent) -> void:
+		if CardZoom.wants(event):
+			tile.accept_event()
+			CardZoom.open_face(self, FightCards.own_face(tile.get_meta(&"skill"))))
 	tile.button_down.connect(func() -> void: pressed.emit(index, tile.get_global_mouse_position()))
 	add_child(tile)
 	_tiles[index] = tile

@@ -24,6 +24,7 @@ func run() -> void:
 	await _test_stacks_sorting_and_keys()
 	t.lib.rules.recipes_enabled = true
 	await _test_recipe_slot()
+	await _test_card_zoom()
 	await _test_rail_hand_rail()
 	await _test_outcomes_and_strips()
 	await _test_range_states()
@@ -175,11 +176,18 @@ func _test_recipe_slot() -> void:
 	t.check(_screen.take_back(0) and _screen.sim.recipes.slot.is_empty() and _screen.hand.has(cards[0]), "a place gives its card back")
 	var view = _screen._hand_view.card_of(cards[0])
 	view.hovered.emit(true)
-	var right: InputEventMouseButton = t._button(view.get_global_rect().get_center(), true)
-	right.button_index = MOUSE_BUTTON_RIGHT
-	_screen._input(right)
-	t.check(_screen.sim.recipes.slot.size() == 1, "a right click puts a card in")
-	_screen.take_back(0)
+	var zoom = _right(view)
+	t.check(zoom != null and _screen.sim.recipes.slot.is_empty() and _screen.hand.has(cards[0]), "a right click opens the card large, nothing is slotted")
+	t.check(not t.paused, "in your turn nothing needs to stand still")
+	_shut(zoom, MOUSE_BUTTON_RIGHT)
+	t.check(not load("res://scripts/ui/card_zoom.gd").is_open(), "a second right click closes it")
+	zoom = _right(view)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	zoom._input(esc)
+	t.check(not load("res://scripts/ui/card_zoom.gd").is_open() and _screen._aim.card == null, "Esc closes it too")
 	view = _screen._hand_view.card_of(cards[0])
 	var from: Vector2 = view.get_global_rect().position + Vector2(40, 30)
 	var on_slot: Vector2 = _screen._slot.get_global_rect().get_center()
@@ -595,3 +603,87 @@ func _test_outro() -> void:
 	_screen.get_node("OutroBlock").gui_input.emit(t._button(Vector2(600, 300), true))
 	t.check(_screen.get_node_or_null("VictoryPanel") != null, "a click skips the wait")
 	_close()
+
+
+## A real right press on a card; the zoom it opened.
+func _right(card: Control) -> CanvasLayer:
+	var press: InputEventMouseButton = t._button(card.get_global_rect().get_center(), true)
+	press.button_index = MOUSE_BUTTON_RIGHT
+	card._gui_input(press)
+	return load("res://scripts/ui/card_zoom.gd").current()
+
+
+func _shut(zoom: CanvasLayer, button: int) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventMouseButton = t._button(Vector2(20, 20), pressed)
+		event.button_index = button
+		zoom._input(event)
+
+
+func _rules_fit(zoom: CanvasLayer) -> bool:
+	var rules: RichTextLabel = zoom.find_child("Face", true, false).get_node("Rules")
+	return rules.get_theme_font_size("normal_font_size") >= 20 and rules.get_content_height() <= rules.size.y + 2
+
+
+func _test_card_zoom() -> void:
+	var zooms = load("res://scripts/ui/card_zoom.gd")
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_screen.energy = 10
+	_give(["fireball"])
+	var sim: BattleSim = _screen.sim
+	var unit: BattleUnit = sim.units[0]
+	sim.gain_mana(unit, 1000)
+	_apply()
+	var zoom = _right(_screen._hand_view.card_for_unit(unit))
+	t.check(zoom != null and _rules_fit(zoom) and _text_of(zoom).contains("Cast by %s" % unit.display_name)
+			and _text_of(zoom).contains("Charges in"), "a skill card large, with caster and turns: %s" % _text_of(zoom))
+	_shut(zoom, MOUSE_BUTTON_LEFT)
+	t.check(not zooms.is_open(), "a click closes it")
+	var rail_tile = _screen._rail.tile_of(unit)
+	var press: InputEventMouseButton = t._button(rail_tile.get_global_rect().get_center(), true)
+	press.button_index = MOUSE_BUTTON_RIGHT
+	for tile: Control in [rail_tile, _screen._player_tiles.get_node("PlayerSkill_0")]:
+		tile.gui_input.emit(press)
+		t.check(zooms.is_open() and zooms.current().find_child("Face", true, false) != null, "%s opens large too" % tile.name)
+		if zooms.is_open():
+			zooms.current().close()
+	_screen.slot_card(_screen.hand[0])
+	var cell: Control = _screen._slot.find_child("Cell_0", true, false)
+	cell.gui_input.emit(press)
+	t.check(zooms.is_open() and _screen.sim.recipes.slot.size() == 1, "a filled recipe place opens large")
+	if zooms.is_open():
+		zooms.current().close()
+	_screen.take_back(0)
+	sim.end_turn()
+	zoom = _right(_screen._hand_view.card_of(_screen.hand[0]))
+	t.check(zoom != null and t.paused, "a running fight stands still")
+	t.check(_right(_screen._hand_view.card_for_unit(unit)) == zoom, "only one at a time")
+	_shut(zoom, MOUSE_BUTTON_LEFT)
+	t.check(not t.paused, "and goes on after closing")
+
+	var view: Control = load("res://scripts/ui/card_view.gd").new().setup_instance(CardInstance.new(t.card("aegis_01"), 3), false)
+	_screen.add_child(view)
+	zoom = _right(view)
+	var stats: Node = zoom.find_child("Stats", true, false)
+	t.check(stats != null and stats.get_child_count() == view.stat_rows().size(), "a hero shows all its combat stats")
+	t.check(zoom.find_child("Picture", true, false) != null and zoom.find_child("Face", true, false) == null, "heroes have no card frame")
+	_shut(zoom, MOUSE_BUTTON_RIGHT)
+
+	var small: Array[String] = []
+	for data: CardData in t.lib.cards.values():
+		if not data.is_combat_card():
+			continue
+		var one: Control = load("res://scripts/ui/card_view.gd").new().setup(data, 3, false)
+		_screen.add_child(one)
+		zoom = _right(one)
+		if not _rules_fit(zoom):
+			var r: RichTextLabel = zoom.find_child("Face", true, false).get_node("Rules")
+			small.append("%s %d %d/%d %s" % [data.id, r.get_theme_font_size("normal_font_size"), r.get_content_height(), r.size.y, r.get_parsed_text()])
+		zoom.close()
+		one.free()
+	t.check(small.is_empty(), "every card text is readable large: %s" % [small])
+	_close()
+
+
+func _text_of(zoom: Node) -> String:
+	return " | ".join(zoom.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
