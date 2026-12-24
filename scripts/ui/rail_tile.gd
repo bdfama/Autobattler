@@ -8,7 +8,11 @@ signal pressed_down(at: Vector2)
 const SIZE := Vector2(124, 56)
 const PORTRAIT := 52.0
 const IN_HAND := Color("ffd23c")
+const AIM_GLOW := Color("7dffc0")
+const DIMMED := Color(0.42, 0.42, 0.46)
 
+## The hero of the tile.
+var unit: BattleUnit
 var skill_name: String = ""
 var info: Dictionary = {}
 var charge: float = 0.0
@@ -19,6 +23,12 @@ var queued: bool = false
 ## Turns a whole bar takes: the charge is shown in that many blocks.
 var blocks: int = 1
 var element: int = CardData.Element.NEUTRAL
+## While something is aimed: 1 = a target (glows), -1 = not one (dim), 0 = nothing aimed.
+var aim_state: int = 0
+## Only a portrait: a hero without a skill to show, here as a target.
+var plain: bool = false
+var _glow := Panel.new()
+var _hover := Panel.new()
 var _art := TextureRect.new()
 var _shade := Control.new()
 var _portrait := TextureRect.new()
@@ -71,24 +81,47 @@ func _init() -> void:
 	_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_frame)
+	for part: Array in [[_glow, "Glow", AIM_GLOW, 3, 9], [_hover, "Hover", HoverOutline.COLOR, 3, 0]]:
+		var panel: Panel = part[0]
+		panel.name = part[1]
+		panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style := StyleBoxFlat.new()
+		style.draw_center = false
+		style.border_color = part[2]
+		style.set_border_width_all(part[3])
+		style.set_expand_margin_all(3)
+		style.shadow_color = Color(part[2], 0.55)
+		style.shadow_size = part[4]
+		panel.add_theme_stylebox_override("panel", style)
+		panel.visible = false
+		add_child(panel)
 
 
-func fit(height: float) -> void:
-	if is_equal_approx(size.y, height) and _portrait.size.y > 0.0:
+func fit(height: float, width: float = SIZE.x) -> void:
+	if size.is_equal_approx(Vector2(width, height)) and _portrait.size.y > 0.0:
 		return
-	size = Vector2(SIZE.x, height)
+	size = Vector2(width, height)
+	var narrow := width < SIZE.x
 	var side := minf(PORTRAIT, height - 4.0)
+	if narrow:
+		side = minf(side, floorf(width * 0.5))
 	_portrait.position = Vector2(2, 2)
-	_portrait.size = Vector2(side, side)
+	_portrait.size = Vector2(side, side if not narrow else height - 4.0)
 	_art.position = Vector2(side + 2, 2)
-	_art.size = Vector2(SIZE.x - side - 4, height - 4)
-	var icon := clampf(height - 30.0, 14.0, 22.0)
-	_icons.position = Vector2(side + 5, 2)
+	_art.size = Vector2(width - side - 4, height - 4)
+	var icon := _icon_side()
+	_icons.position = Vector2(side + (2 if narrow else 5), 2)
 	for child: Control in _icons.get_children():
 		child.custom_minimum_size = Vector2(icon, icon)
-	_text.position = Vector2(side, 0)
-	_text.size = Vector2(SIZE.x - side - 5, height)
+	# On a narrow tile the words run under the portrait too.
+	_text.position = Vector2(0 if narrow else side, 0)
+	_text.size = Vector2(width - _text.position.x - 4, height)
 	_text_size()
+
+
+func _icon_side() -> float:
+	return clampf(size.y - 30.0, 14.0, 17.0 if size.x < SIZE.x else 22.0)
 
 
 func _text_size() -> void:
@@ -105,12 +138,43 @@ func set_skill(p_name: String, picture: Texture2D, portrait: Texture2D, p_elemen
 	for child in _icons.get_children():
 		_icons.remove_child(child)
 		child.queue_free()
-	var side := clampf(size.y - 30.0, 14.0, 22.0)
+	plain = false
+	var side := _icon_side()
 	if element != CardData.Element.NEUTRAL:
 		_icons.add_child(MultView.element_icon(element, int(side)))
 	var icon := CardFace.combo_icon(type as CardData.ComboType, side)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_icons.add_child(icon)
+
+
+## A hero without a skill row: portrait in its element's rim.
+func set_plain(portrait: Texture2D, p_element: int) -> void:
+	plain = true
+	element = p_element
+	charge = 1.0
+	in_hand = false
+	_portrait.texture = portrait
+	_art.texture = null
+	_text.text = ""
+	_shade.visible = false
+	_set_rim(UiKit.element_color(element as CardData.Element))
+
+
+## 1 = a target of what is aimed, -1 = not one, 0 = nothing aimed.
+func set_aim(state: int) -> void:
+	aim_state = state
+	_glow.visible = state > 0
+	modulate = DIMMED if state < 0 else Color.WHITE
+
+
+## A click here would do something: bright rim and the pointing hand.
+func set_hover(on: bool) -> void:
+	_hover.visible = on
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
+
+
+func is_hovered() -> bool:
+	return _hover.visible
 
 
 func time_text() -> String:
@@ -141,8 +205,12 @@ func set_state(p_charge: float, ready: bool, p_walking: bool, blocked: String, t
 		_text.add_theme_font_size_override("font_size", clampi(int(size.y) / 3, 11, 16))
 	_text.add_theme_constant_override("line_spacing", -4 if queued else 0)
 	_art.modulate = Color(0.4, 0.4, 0.4) if ready else Color(0.85, 0.85, 0.85)
+	_shade.visible = true
 	_shade.queue_redraw()
-	var rim := IN_HAND if ready or queued else UiKit.element_color(element as CardData.Element)
+	_set_rim(IN_HAND if ready or queued else UiKit.element_color(element as CardData.Element))
+
+
+func _set_rim(rim: Color) -> void:
 	if _frame.get_meta(&"rim", Color.BLACK) == rim:
 		return
 	_frame.set_meta(&"rim", rim)

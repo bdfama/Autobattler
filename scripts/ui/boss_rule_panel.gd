@@ -76,6 +76,12 @@ func show_status(status: Dictionary) -> void:
 		if element != CardData.Element.NEUTRAL:
 			_state.add_child(MultView.element_icon(element, 20))
 	_state.add_child(UiKit.label(line[0], 16, DANGER if line[1] else UiKit.INK))
+	reset_size() # Also shrinks again: what lies below follows bottom().
+
+
+## Where the panel ends on screen, with the text it has now.
+func bottom() -> float:
+	return position.y + get_combined_minimum_size().y
 
 
 ## [text, whether it is a warning]

@@ -474,8 +474,9 @@ func _test_player_hp() -> void:
 	you.hp = 693
 	you.block = 3
 	_screen._refresh_from_commander()
-	var text: String = _screen._you_bar._label.text
-	t.check(text.begins_with("David  99/100  Block 1"), "the You bar shows HP: %s" % text)
+	var text: String = _screen._you_bar._label.text + " " + _screen._you_bar._hp_text.text
+	var chip: Control = _screen._you_bar._chips.get_child(0)
+	t.check(text == "David 99/100" and chip.tooltip_text == "Block 1", "the You bar shows HP: %s" % text)
 	_screen._on_hp_change("player", you.hp, -3, Color.WHITE)
 	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])

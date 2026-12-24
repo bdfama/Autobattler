@@ -155,6 +155,7 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/pick_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_battle_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fight_screen_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/field_notes_tests.gd").new(self).run() # field notes
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
@@ -4217,7 +4218,7 @@ func _test_prep_chooser() -> void:
 	await process_frame
 	check(chooser.visible and not corner.visible and not open.visible, "preparation opens with the centered chooser")
 	check(absf(chooser.get_global_rect().get_center().x - 640.0) < 2.0, "the chooser is centered")
-	check(board.show_zones, "the middle zone is striped in preparation")
+	check(not board.show_zones, "no zone stripes with nothing carried")
 	(chooser.find_child("HidePanel", true, false) as Button).pressed.emit()
 	check(not chooser.visible and corner.visible and open.visible, "Hide puts it away, the main button stays")
 	open.pressed.emit()

@@ -60,6 +60,12 @@ var _glides: Dictionary = {} ## unit id -> the Tween moving its token
 var _hand_view: FightHand
 var _sort: SortPanel
 var _rail: ChargeRail
+## The rows of the rail as last shown, and whether it also has the tiles for aiming.
+var _rail_rows: Array[Dictionary] = []
+var _rail_aiming: bool = false
+## What is outlined under the pointer (hover_target) and the control with the pointing hand.
+var _lit: Array[Node] = []
+var _hand_cursor: Control
 var _player_tiles: PlayerSkillTiles
 var _range: RangeArea
 var _marks: FightMarks
@@ -175,7 +181,7 @@ func _ready() -> void:
 	_show_prep_board()
 	_refresh_hand()
 	_show_start_mult()
-	_you_bar.show_hp(RunState.hp, RunState.max_hp, 0, "")
+	_you_bar.show_hp(RunState.hp, RunState.max_hp, 0)
 	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
 	_set_prep_step(Phase.DEPLOY)
 
@@ -184,7 +190,6 @@ func _build_ui() -> void:
 	_board = BoardView.new()
 	_board.layout = RunState.board_layout()
 	_board.show_spots = true
-	_board.show_zones = true
 	var sky := BattleBackdrop.new()
 	sky.island = _board.layout.island
 	add_child(sky)
@@ -357,10 +362,12 @@ func _build_ui() -> void:
 		return phase == Phase.FIGHT and not _busy() and sim.skill_cards().any(func(e: Dictionary) -> bool:
 			return e["unit"] == unit and e["ready"] and e["playable"])
 	_aim.skill_requested.connect(cast_skill)
+	_aim.rail = _rail
 	_aim.changed.connect(func() -> void:
 		if _aim.active():
 			close_enemy()
 			_team.show_details(false) # It would lie over the field.
+		_sync_aim_tiles()
 		_update_hint()
 		_sync_range()
 		var aim := _aimed_at()
@@ -952,12 +959,128 @@ func _show_cards() -> void:
 	if _slot != null:
 		_slot.refresh(_slot_changeable())
 	if fighting:
-		_rail.refresh(sim, charging, _sort.minimized and _slot == null)
+		_rail_rows = charging
+		_refresh_rail()
 		_player_tiles.refresh(own)
 	_hand_view.set_items(items)
 	_bond.dress(_hand_view.cards())
 	_show_turn()
 	_heat_hand()
+
+
+## The rail: the charging skills and, while something is aimed, every other living hero.
+func _refresh_rail() -> void:
+	_rail_aiming = _aim.active()
+	var others: Array[BattleUnit] = []
+	if _rail_aiming:
+		for unit in sim.living(BattleSim.Team.PLAYER):
+			if not _rail_rows.any(func(row: Dictionary) -> bool: return row["unit"] == unit):
+				others.append(unit)
+	_rail.quiet = _rail_aiming
+	_rail.refresh(sim, _rail_rows, _sort.minimized and _slot == null, others)
+	_mark_tiles()
+
+
+## While aiming, tiles that are a target glow and the others dim.
+func _sync_aim_tiles() -> void:
+	if sim == null or phase != Phase.FIGHT:
+		return
+	if _aim.active() != _rail_aiming:
+		_refresh_rail()
+	else:
+		_mark_tiles()
+
+
+func _mark_tiles() -> void:
+	for unit in _rail.units:
+		_rail.tile_of(unit).set_aim((1 if _aim.tile_valid(unit) else -1) if _aim.active() else 0)
+
+
+## The rail and the damage monitor keep clear of the boss rule panel and of each other.
+func _place_side_panels() -> void:
+	var top := _boss_rule.bottom() + 6.0 if _boss_rule != null else MONITOR_AT.y
+	_rail.set_top(maxf(top, ChargeRail.TOP))
+	_stats.position = Vector2(minf(MONITOR_AT.x, _rail.position.x - 6.0 - MONITOR_WIDTH), top)
+
+
+# ---------------------------------------------------------------- hover
+
+## The one unit a click would go to with the pointer on `control`: {"token": UnitToken},
+## {"you": true} or {"unit": BattleUnit}; {} when a click there does nothing for a unit.
+## While aiming it is the target under the pointer instead.
+func hover_target(control: Control) -> Dictionary:
+	if phase == Phase.DONE or _slot_drag != null or _skill_drag != null:
+		return {}
+	if _aim.active():
+		var focus := _aim.focus()
+		if focus == null:
+			return {}
+		return {"you": true} if focus.is_commander else {"unit": focus}
+	if preparing() and not _carried().is_empty():
+		return {}
+	var node: Node = control
+	while node != null and node != self:
+		if node is BoardCell:
+			var standing := (node as BoardCell).board.token_on((node as BoardCell).cell)
+			return _clickable_token(standing) if standing != null else {}
+		if node is UnitToken:
+			return _clickable_token(node)
+		if node == _you_bar or node == _you_figure:
+			return {"you": true}
+		if node is RailTile:
+			var tile := node as RailTile
+			var ready: bool = tile.in_hand and sim.planning and _aim.can_play_skill.call(tile.unit)
+			return {"unit": tile.unit} if ready else {}
+		node = node.get_parent()
+	return {}
+
+
+func _clickable_token(token: UnitToken) -> Dictionary:
+	if token.modulate.a <= 0.5 or token.clicked.get_connections().is_empty():
+		return {}
+	if phase == Phase.FIGHT and token.is_enemy():
+		var unit := _unit_by_id(token.unit_id)
+		if _busy() or unit == null or not unit.is_alive():
+			return {}
+	return {"token": token}
+
+
+## Lights up what hover_target() names: the token and its rail tile together, or You.
+func light(target: Dictionary) -> void:
+	var nodes: Array[Node] = []
+	if target.get("you", false):
+		nodes.append(_you_bar)
+	var unit: BattleUnit = target.get("unit")
+	var token: UnitToken = target.get("token")
+	if token != null and sim != null and phase == Phase.FIGHT:
+		unit = _unit_by_id(token.unit_id)
+	if unit != null:
+		token = _tokens.get(unit.id)
+		if _rail.visible and _rail.tile_of(unit) != null:
+			nodes.append(_rail.tile_of(unit))
+	if token != null:
+		nodes.append(token)
+	for old in _lit:
+		if is_instance_valid(old) and not nodes.has(old):
+			old.call(&"set_hover", false)
+	for node in nodes:
+		node.call(&"set_hover", true)
+	_lit = nodes
+
+
+func _sync_hover() -> void:
+	var control := get_viewport().gui_get_hovered_control()
+	var target := hover_target(control)
+	light(target)
+	var pointing := control if not target.is_empty() else null
+	if pointing == _hand_cursor:
+		return
+	if is_instance_valid(_hand_cursor) and not _hand_cursor is RailTile:
+		_hand_cursor.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	_hand_cursor = pointing
+	if pointing != null:
+		pointing.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	get_viewport().update_mouse_cursor_state()
 
 
 ## From HandCard.HOT_MULT on, the Detonates that can be played now light up.
@@ -1239,6 +1362,7 @@ func _update_spots(carried: Dictionary, point: Vector2) -> void:
 	var card: CardInstance = carried.get("card")
 	var hero := carried.has("hero_cell") or (card != null and card.data.kind == CardData.Kind.HERO)
 	_board.show_spots = phase == Phase.DEPLOY or hero
+	_board.show_zones = hero and preparing()
 	_board.highlight_cells(_valid_cells(carried))
 	var landing := _landing_cell(carried, point)
 	if landing != _board.landing:
@@ -1759,6 +1883,7 @@ func _start_fight() -> void:
 	sim.use_player_skills(RunState.player_skills)
 	sim.use_companions(RunState.companions())
 	_add_slot()
+	_place_side_panels()
 	_marks.sim = sim
 	_charm_bar.set_fight(sim.charm_rules)
 	_board.clear_tokens()
@@ -1845,6 +1970,7 @@ func _process(delta: float) -> void:
 		_update_spots(_carried(), get_global_mouse_position())
 		_sync_prep_ui()
 	_sync_left()
+	_sync_hover()
 	_number_left = maxf(_number_left - delta, 0.0)
 	_boss_fx.visible = _info == null # The enemy panel stops the show.
 	if _info == null and not preparing():
@@ -1856,6 +1982,7 @@ func _process(delta: float) -> void:
 	_sync_range()
 	if _boss_rule != null and sim.boss_rules != null:
 		_boss_rule.show_status(sim.boss_rules.status(sim))
+	_place_side_panels()
 	_shown_left -= delta
 	if _shown_unit != null and _shown_left <= 0.0:
 		_select_unit(_shown_unit)
@@ -1867,6 +1994,7 @@ func _process(delta: float) -> void:
 		if not _fx_hold and not _boss_fx.holding():
 			for unit in sim.units:
 				_show_statuses(unit.id)
+			_refresh_from_commander()
 		_show_cast_marks()
 	_show_turn()
 	_sync_preview()
@@ -1999,7 +2127,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					var lost: int = -event["amount"]
 					if event["target"] == "player":
 						lost = PlayerHp.to_hp(lost)
-					_float_note(event["target"], "Block %d" % -lost, Color("a9b2b5"))
+					_float_block_lost(event["target"], lost)
 			"revived":
 				_on_revived(event)
 				_refresh_hand()
@@ -2241,6 +2369,15 @@ func _float_note(unit_id: String, text: String, color: Color) -> void:
 	var token: UnitToken = _tokens.get(unit_id)
 	if token != null:
 		token.pop_note(text, color)
+
+
+## Block that was taken away: a shield with a minus number, no words.
+func _float_block_lost(unit_id: String, lost: int) -> void:
+	var text := "-%s" % UiKit.number(lost)
+	if unit_id == "player":
+		_you_figure.pop_blocked(text)
+	elif _tokens.has(unit_id):
+		_tokens[unit_id].pop_blocked(text)
 
 
 ## True if the text of a "buff" event is bad for who gets it.
@@ -2677,16 +2814,7 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), _status_line(c))
-
-
-## "Strength 20  Weak 1 turn" for the You bar.
-static func _status_line(unit: BattleUnit) -> String:
-	var badges := UnitToken.badges_of(unit)
-	var parts: PackedStringArray = []
-	for status: int in badges:
-		parts.append(UnitToken.status_label(status, badges[status]))
-	return "  ".join(parts)
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), UnitToken.badges_of(c))
 
 
 func _name_of(unit_id: String) -> String:
