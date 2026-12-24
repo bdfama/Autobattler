@@ -7,11 +7,15 @@ signal pressed
 
 const SIZE := Vector2(144, 112)
 const GLOW := Color("ffe08a")
+const LATE := Color("ff9d3b")
+const LAST := Color("ff6b6b")
 
 var button: Button
 var _label: Label
 var _bar_fill: ColorRect
 var _bar: ColorRect
+var _warning: Label
+var _max_turns := 0
 var _glow := false
 var _time := 0.0
 
@@ -27,6 +31,14 @@ func _init() -> void:
 	_label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
 	_label.add_theme_constant_override("outline_size", 5)
 	add_child(_label)
+	_warning = UiKit.heading("", 15, LATE) # Above "Turn n", only near a limit.
+	_warning.name = "Warning"
+	_warning.position = Vector2(0, -20)
+	_warning.size = Vector2(SIZE.x, 20)
+	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_warning.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_warning.add_theme_constant_override("outline_size", 5)
+	add_child(_warning)
 	button = UiKit.primary_button("End turn", func() -> void: pressed.emit(), int(SIZE.x))
 	button.name = "EndTurn"
 	button.position = Vector2(0, 28)
@@ -51,7 +63,7 @@ func _init() -> void:
 
 
 func show_turn(turn: int, running: bool, progress: float, nothing_left: bool) -> void:
-	var text := "%s · Turn %d" % ["Fight!" if running else "Your turn", turn]
+	var text := "Turn %d / %d" % [turn, _max_turns]
 	if _label.text != text:
 		_label.text = text
 	button.disabled = running
@@ -60,6 +72,28 @@ func show_turn(turn: int, running: bool, progress: float, nothing_left: bool) ->
 	if _glow != nothing_left:
 		_glow = nothing_left
 		queue_redraw()
+
+
+## The turn limit and overtime: `percent` of max HP is lost at the end of this turn (0 before
+## turn `overtime_from`). Call before `show_turn`.
+func show_limit(turn: int, max_turns: int, overtime_from: int, percent: int) -> void:
+	_max_turns = max_turns
+	var words := ""
+	var color := LATE
+	if turn >= max_turns - 1:
+		words = "Last turn!" if turn >= max_turns else "Fight lost after turn %d!" % max_turns
+		color = LAST
+	elif percent > 0:
+		words = "End of turn: -%d%% HP" % percent
+	elif turn == overtime_from - 1:
+		words = "Overtime from next turn"
+	if _warning.text != words:
+		_warning.text = words
+		_warning.add_theme_font_size_override("font_size", 15)
+		UiKit.fit_label(_warning, SIZE.x - 6, 11)
+	_warning.add_theme_color_override("font_color", color)
+	button.tooltip_text = "Space or Enter. The rest of your hand is discarded and everyone fights for one turn.\n" \
+		+ "From turn %d you lose HP after every turn, more each time, and the fight is lost when turn %d ends." % [overtime_from, max_turns]
 
 
 func is_glowing() -> bool:

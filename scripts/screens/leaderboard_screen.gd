@@ -32,7 +32,7 @@ func _ready() -> void:
 	column.add_child(UiKit.label("Your runs on this PC:", 16, UiKit.MUTED))
 	var entries := Leaderboard.top_local()
 	if entries.is_empty():
-		var empty := UiKit.label("No Eternal runs yet this season. Clear all three worlds to enter the Eternal.", 18)
+		var empty := UiKit.label("No Eternal runs yet this season. Clear every world to enter the Eternal.", 18)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(empty)
 	var grid := GridContainer.new()

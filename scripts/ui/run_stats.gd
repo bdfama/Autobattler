@@ -4,8 +4,6 @@ extends RefCounted
 ## filtered and summed for RunEndView. Pure: no nodes and no autoloads.
 ## The damage type filter changes damage only.
 
-const WORLDS := 3
-const ETERNAL := WORLDS + 1 ## `world` value for every act after the last world.
 const TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"light",
 	&"dark", &"lightning", &"poison", &"other"]
 ## Source groups in chip order; "" is everything. A kind that is not listed counts as Other.
@@ -14,7 +12,7 @@ const GROUP_NAMES := {&"": "All", &"spell": "Cards", &"hero_skill": "Hero skills
 	&"attack": "Attacks", &"reaction": "Combos", &"skill": "Gear", &"relic": "Relics", &"other": "Other"}
 
 var fights: Array = []
-var world: int = 0 ## 0 = all, 1-3, or ETERNAL.
+var world: int = 0 ## 0 = all, 1 to worlds(), or eternal().
 var kinds: Dictionary = {} ## Fight kind (0 normal, 1 elite, 2 boss) -> true
 var types: Dictionary = {} ## Damage type -> true
 var owner: StringName = &"" ## Only the sources of this hero.
@@ -24,6 +22,16 @@ var group: StringName = &"" ## Only the sources of this group.
 func _init(p_fights: Array = []) -> void:
 	fights = p_fights
 	reset()
+
+
+## Worlds in a run (GameRules.worlds_per_run).
+static func worlds() -> int:
+	return BossRuleData.worlds
+
+
+## `world` value for every act after the last world.
+static func eternal() -> int:
+	return worlds() + 1
 
 
 ## The filters on the left.
@@ -50,7 +58,7 @@ func toggle_type(type: StringName) -> void:
 
 
 static func world_of(fight: Dictionary) -> int:
-	return mini(int(fight["act"]), ETERNAL)
+	return mini(int(fight["act"]), eternal())
 
 
 static func kind_of(fight: Dictionary) -> int:
@@ -58,7 +66,7 @@ static func kind_of(fight: Dictionary) -> int:
 
 
 func has_eternal() -> bool:
-	return fights.any(func(f: Dictionary) -> bool: return world_of(f) == ETERNAL)
+	return fights.any(func(f: Dictionary) -> bool: return world_of(f) == eternal())
 
 
 ## Indices of the fights that pass the world and kind filters.

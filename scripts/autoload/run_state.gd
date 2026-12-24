@@ -132,11 +132,11 @@ var last_unlocked_class: StringName = &""
 var last_victory: bool = false
 var gems_earned: int = 0
 var seed_value: int = 0
-## Current act (world): 1-3, then Eternal (4, 5, ...).
+## Current act (world): 1 to rules.worlds_per_run, then Eternal.
 var act: int = 1
 ## Floors cleared in earlier acts. total_floor() adds the floor in this act.
 var floor_offset: int = 0
-## True once all normal acts are cleared (the run counts as a win).
+## True once all worlds of a run are cleared (the run counts as a win).
 var cleared_all_acts: bool = false
 ## A boss that ended the act was beaten: the reward screen continues to the next act.
 var pending_next_act: bool = false
@@ -147,6 +147,7 @@ var rng := RandomNumberGenerator.new()
 
 func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	rules = CardDB.rules
+	BossRuleData.worlds = rules.worlds_per_run
 	owns_save = false
 	player_class = p_class
 	player_skills = SaveManager.get_player_skills(player_class)
@@ -276,7 +277,7 @@ func _goal_event(event: StringName, amount: int = 1) -> Array[StringName]:
 
 ## 1-based floor in the current act (or the one about to be entered).
 func floor_number() -> int:
-	return 1 if current_node < 0 else map[current_node].floor_index + 1
+	return 1 if current_node < 0 or current_node >= map.size() else map[current_node].floor_index + 1
 
 
 ## 1-based floor counted over the whole run (all acts).
@@ -285,12 +286,12 @@ func total_floor() -> int:
 
 
 func is_eternal() -> bool:
-	return act > rules.bosses_per_act.size()
+	return act > rules.worlds_per_run
 
 
 ## On the node of the very last boss before Eternal.
 func is_final_boss() -> bool:
-	return act == rules.bosses_per_act.size() and current_node >= 0 and current_node < map.size() \
+	return act == rules.worlds_per_run and current_node >= 0 and current_node < map.size() \
 		and map[current_node].type == MapNode.Type.BOSS and map[current_node].floor_index == act_floors() - 1
 
 
@@ -299,13 +300,13 @@ func eternal_score() -> int:
 	if not is_eternal():
 		return 0
 	var normal_floors := 0
-	for bosses in rules.bosses_per_act:
-		normal_floors += rules.map_floors + bosses - 1
+	for world in rules.worlds_per_run:
+		normal_floors += rules.map_floors + rules.bosses_per_act[world] - 1
 	return maxi(total_floor() - normal_floors - 1, 0)
 
 
 func bosses_this_act() -> int:
-	return rules.bosses_per_act[act - 1] if act <= rules.bosses_per_act.size() else rules.eternal_bosses
+	return rules.eternal_bosses if is_eternal() else rules.bosses_per_act[act - 1]
 
 
 ## Floors in this act: the normal floors plus one floor per extra boss. The map decides, because
@@ -318,11 +319,11 @@ func act_floors() -> int:
 
 func act_name() -> String:
 	if is_eternal():
-		return "Eternal %d" % (act - rules.bosses_per_act.size())
+		return "Eternal %d" % (act - rules.worlds_per_run)
 	return rules.act_names[act - 1] if act <= rules.act_names.size() else "Act %d" % act
 
 
-## Starts the next act: new map, full heal, all spells refilled. After the last normal act the run goes Eternal.
+## Starts the next act: new map, full heal, all spells refilled. After the last world the run goes Eternal.
 func start_next_act() -> void:
 	floor_offset += act_floors()
 	act += 1
@@ -470,9 +471,9 @@ func _generate_map() -> void:
 
 ## The last floor of a world before Eternal holds the run's boss of that world.
 func _place_boss() -> void:
-	if act > boss_ids.size() + 1:
+	if is_eternal() or (act < rules.worlds_per_run and act > boss_ids.size()):
 		return
-	var encounter := CardDB.final_boss_encounter(boss_ids[act - 1] if act <= boss_ids.size() else final_boss_id)
+	var encounter := CardDB.final_boss_encounter(final_boss_id if act == rules.worlds_per_run else boss_ids[act - 1])
 	if encounter == null:
 		return
 	for node in map:
@@ -499,7 +500,7 @@ func ensure_final_boss() -> void:
 ## The bosses of the worlds before the last: all different, and never the final boss. Drawn
 ## from the run's seed, apart from `rng`.
 func _draw_bosses() -> void:
-	var wanted := rules.bosses_per_act.size() - 1
+	var wanted := rules.worlds_per_run - 1
 	var pool := CardDB.final_bosses().filter(func(id: StringName) -> bool: return id != final_boss_id)
 	if boss_ids.size() == wanted and boss_ids.all(func(id: StringName) -> bool: return id in pool):
 		return
@@ -726,14 +727,15 @@ func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
 		kind = EncounterData.Kind.ELITE
 	elif type == MapNode.Type.BOSS:
 		kind = EncounterData.Kind.BOSS
-	var options := CardDB.encounters_for(kind, floor_no, act)
+	var world := rules.content_world(act, floor_no - floor_offset)
+	var options := CardDB.encounters_for(kind, floor_no, world)
 	if kind == EncounterData.Kind.BOSS:
 		# Never the same boss twice in one act.
 		var fresh := options.filter(func(e: EncounterData) -> bool: return not _used_bosses.has(e))
 		if not fresh.is_empty():
 			options.assign(fresh)
 	if options.is_empty():
-		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, act)
+		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, world)
 	var picked := options[rng.randi_range(0, options.size() - 1)]
 	if kind == EncounterData.Kind.BOSS:
 		_used_bosses.append(picked)
@@ -773,8 +775,12 @@ func choices_ahead(from: int = -1) -> Dictionary:
 		var boss := node.type == MapNode.Type.BOSS
 		var list: Array[Dictionary] = []
 		var add := func(id: StringName, sure: bool = true) -> void: list.append({"id": id, "sure": sure})
-		if node.is_battle() and not boss and before.has(rules.hero_pick_win - 1):
-			add.call(&"hero", before.size() == 1)
+		if node.is_battle() and not boss:
+			for win in rules.hero_pick_wins:
+				if before.has(win - 1):
+					add.call(&"hero", before.size() == 1)
+					list.back()["win"] = win
+					break
 		if elite:
 			add.call(&"recruit")
 		if boss:
@@ -806,7 +812,9 @@ func choices_ahead(from: int = -1) -> Dictionary:
 func wins_to_hero_pick() -> int:
 	for list: Array in choices_ahead().values():
 		if list.any(func(choice: Dictionary) -> bool: return choice["id"] == &"hero"):
-			return rules.hero_pick_win - world_wins
+			for win in rules.hero_pick_wins:
+				if win > world_wins:
+					return win - world_wins
 	return 0
 
 
@@ -917,8 +925,9 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	power = power_after_win()
 	if node_type != MapNode.Type.BOSS:
 		world_wins += 1
-		if world_wins == rules.hero_pick_win:
+		if rules.hero_pick_wins.has(world_wins):
 			_queue_pick(&"deck_hero", &"wins")
+			pending_picks.back()["wins"] = world_wins
 		if node_type == MapNode.Type.ELITE:
 			_queue_pick(&"recruit", &"elite")
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
@@ -936,11 +945,8 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			pending_next_act = true
 			if act == 2:
 				_goal_event(&"boss_world_2")
-			if act == rules.bosses_per_act.size() and not cleared_all_acts:
-				cleared_all_acts = true
-				SaveManager.add_gems(rules.victory_gems)
-				_goal_event(&"run_won")
-				_record_class_win()
+			if act == rules.worlds_per_run and not cleared_all_acts:
+				_clear_all_acts()
 		_offer_after_fight()
 		changed.emit()
 		return "reward"
@@ -1216,6 +1222,28 @@ func bond_card() -> CardInstance:
 	return _bond_card
 
 
+## The run is won: once per run.
+func _clear_all_acts() -> void:
+	cleared_all_acts = true
+	SaveManager.add_gems(rules.victory_gems)
+	_goal_event(&"run_won")
+	_record_class_win()
+
+
+## A save of a run with more worlds than a run has now. It keeps the boss it shows for the last
+## world, and a run that is past that world is won and goes on as Eternal. True if it is won by this.
+func settle_worlds() -> bool:
+	var worlds := rules.worlds_per_run
+	if boss_ids.size() >= worlds:
+		if act == worlds:
+			final_boss_id = boss_ids[worlds - 1]
+		boss_ids.resize(worlds - 1)
+	if cleared_all_acts or not (is_eternal() or (act == worlds and pending_next_act)):
+		return false
+	_clear_all_acts()
+	return true
+
+
 func end_run(victory: bool) -> void:
 	victory = victory or cleared_all_acts
 	last_victory = victory
@@ -1278,9 +1306,18 @@ func bench() -> Array[CardInstance]:
 
 # ---------------------------------------------------------------- places and picks
 
-## Heroes that can stand on the board in this world; totems do not count.
+## Heroes that can stand on the board now; totems do not count. A run with fewer worlds gets one
+## more place late in its last world and keeps it, up to what world 3 gives.
 func board_limit() -> int:
-	return rules.hero_places[clampi(act, 1, rules.hero_places.size()) - 1]
+	var limit := _places_in(act)
+	var from := rules.last_world_place_floor
+	if from > 0 and (is_eternal() or (act == rules.worlds_per_run and floor_number() >= from)):
+		limit = maxi(limit, mini(_places_in(rules.worlds_per_run) + 1, _places_in(GameRules.MAX_WORLDS)))
+	return mini(limit, roster_limit())
+
+
+func _places_in(world: int) -> int:
+	return rules.hero_places[clampi(world, 1, rules.hero_places.size()) - 1]
 
 
 ## Heroes you can own at once, on the board or not; totems do not count.
@@ -1337,7 +1374,7 @@ func take_pick(index: int) -> String:
 	pending_picks.pop_front()
 	var owned := deck.size()
 	var text := acquire(data)
-	# A replacement starts higher than level 1, with a perk for every level.
+	# Replacements and heroes of later worlds start above level 1, with a perk for every level.
 	if deck.size() > owned and data.kind == CardData.Kind.HERO:
 		var card: CardInstance = deck.back()
 		while card.level < level:
@@ -1351,7 +1388,10 @@ func take_pick(index: int) -> String:
 func pick_level(data: CardData) -> int:
 	if find_instance(data) != null:
 		return level_after_acquire(data)
-	return int(next_pick().get("level", 1))
+	var level := int(next_pick().get("level", 1))
+	if data.kind == CardData.Kind.HERO and not data.is_totem():
+		return maxi(level, rules.hero_join_levels[clampi(act, 1, rules.hero_join_levels.size()) - 1])
+	return level
 
 
 ## Only a recruit can be turned down.
@@ -2282,7 +2322,7 @@ func _offer_pool() -> Array[CardData]:
 ## A card for your class and this world. A class without heroes on the board has no use for
 ## spells that only make them hit harder.
 func _suits(data: CardData) -> bool:
-	return data.fits_class(_class_id()) and data.min_act <= act \
+	return data.fits_class(_class_id()) and data.min_act <= rules.content_world(act, floor_number()) \
 			and (places_heroes() or not data.only_buffs_hero_attacks())
 
 
