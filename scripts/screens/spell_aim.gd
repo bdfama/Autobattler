@@ -30,6 +30,8 @@ var can_play_skill: Callable
 var can_play: Callable
 ## True where the UI lies over the board: func(point) -> bool.
 var covered: Callable
+## Its tiles count as the hero itself while aiming.
+var rail: ChargeRail
 var _board: BoardView
 var _you_bar: YouBar
 var _hand: FightHand
@@ -167,6 +169,11 @@ func handle(event: InputEvent) -> void:
 
 
 func _click(pressed: bool) -> void:
+	var tile := rail.unit_at(_point) if rail != null else null
+	# A tile that is no target takes the click; the aimed skill's own tile casts it (play_skill).
+	if pressed and tile != null and tile != skill and not tile_valid(tile):
+		get_viewport().set_input_as_handled()
+		return
 	var usable := _focus_at(_point) != null if _wants_target() else _on_field(_point)
 	if pressed:
 		if usable:
@@ -396,14 +403,37 @@ func _picks() -> Array[BattleUnit]:
 	return sim.skill_picks(skill) if skill != null else sim.card_picks(card)
 
 
+## Whether the card or skill being aimed can be cast through the rail tile of `unit`.
+func tile_valid(unit: BattleUnit) -> bool:
+	if not active() or unit == null or not sim.living(BattleSim.Team.PLAYER).has(unit):
+		return false
+	if _wants_target():
+		return _picks().has(unit)
+	if not _aimed() or skill != null or card.data.aims_at_enemies():
+		return false
+	return not _targets(Vector2(unit.cell), unit).is_empty()
+
+
+## The hero whose tile at `point` is a target, or null.
+func _tile_target(point: Vector2) -> BattleUnit:
+	var unit := rail.unit_at(point) if rail != null else null
+	return unit if unit != null and tile_valid(unit) else null
+
+
 ## A body that sticks out over the edge of the board counts as the field too.
 func _on_field(point: Vector2) -> bool:
+	if _tile_target(point) != null and _aimed():
+		return true
 	return not covered.call(point) and (_board.cell_at(point) != Vector2i(-1, -1) or (_aimed() and _pointed(point) != null))
 
 
 ## The unit under the pointer that the area is meant for, or null.
 func _pointed(point: Vector2 = _point) -> BattleUnit:
-	if not _aimed() or covered.call(point):
+	if not _aimed():
+		return null
+	if _tile_target(point) != null:
+		return _tile_target(point)
+	if covered.call(point):
 		return null
 	var enemies := skill != null or card.data.aims_at_enemies()
 	return _unit_at(point, sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER))
@@ -431,7 +461,7 @@ func _aim_now() -> Vector2:
 	_aim_key = key
 	_aim_spot = _aim_at(_point)
 	var unit := _pointed()
-	if unit != null and ((card != null and _takes_some()) or not _targets(_aim_spot).has(unit)):
+	if unit != null and (_tile_target(_point) == unit or (card != null and _takes_some()) or not _targets(_aim_spot).has(unit)):
 		_aim_spot = Vector2(unit.cell)
 	return _aim_spot
 
@@ -451,6 +481,9 @@ func _focus_at(point: Vector2) -> BattleUnit:
 	var picks := _picks()
 	if _you_bar.covers(point):
 		return sim.commander if picks.has(sim.commander) else null
+	var tile := rail.unit_at(point) if rail != null else null
+	if tile != null:
+		return tile if picks.has(tile) else null
 	if covered.call(point):
 		return null
 	var foes: Array[BattleUnit] = []

@@ -24,6 +24,8 @@ const MAX_STAND_DROP := 52.0
 ## A hit of this share of max HP or more makes the unit flinch (hurt.png).
 const HEAVY_HIT := 0.08
 const BAR_WIDTH := 48.0
+## How far HP bar and marks move up to make room for the charge blocks under them.
+const BLOCKS_UP := 5.0
 ## Seconds a damage number stays at 1x.
 const NUMBER_TIME := 1.2
 ## The number of a mega hit (pop_mega): font size, depth and how much longer it stays.
@@ -47,6 +49,7 @@ const CHIPS_PER_ROW := 3
 const CHIP_ROWS := 3
 ## Bottom of the lowest chip row, above the bars and marks.
 const CHIPS_BOTTOM := -30.0
+const TOOLTIP_WIDTH := 280.0
 ## Icons of statuses and of elements without their dark disc, 16 px.
 const STATUS_ICON := "res://art/ui/status/%s.png"
 const STATUS_ICONS := {
@@ -114,12 +117,10 @@ var hud_lift: float = 0.0:
 ## How much taller a grown body is (set_grow): the bars move up by it.
 var _raised: float = 0.0
 var _grow: float = 1.0
-var _free_slot: Label
 var _aimed: bool = false
 var _aim_color: Color = Color.WHITE
-var _mana_bar: ColorRect
-var _mana_back: ColorRect
-var _cuts: Array[ColorRect] = []
+var _blocks: ChargeBlocks
+var _outline: HoverOutline
 var _anim: AnimatedSprite2D
 var _mark: TextureRect
 var _pressing: bool = false
@@ -170,10 +171,12 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_bar_rect(Color(0, 0, 0, 0.8), Rect2(-_bar_width / 2.0 - 1, -15, _bar_width + 2, 7))
 	_hp_bar = _bar_rect(Color("ff6b6b") if is_enemy else Color("7fd69c"), Rect2(-_bar_width / 2.0, -14, _bar_width, 5))
 	_block_bar = _bar_rect(BLOCK_STRIP, Rect2(-_bar_width / 2.0, -14, 0, 2))
-	_mana_back = _bar_rect(Color(0, 0, 0, 0.8), Rect2(-_bar_width / 2.0 - 1, -8, _bar_width + 2, 5))
-	_mana_back.visible = false
-	_mana_bar = _bar_rect(Color("5ab4ff"), Rect2(-_bar_width / 2.0, -7, 0, 3))
-	_mana_bar.visible = false
+	_blocks = ChargeBlocks.new()
+	_blocks.name = "Charge"
+	_blocks.position = Vector2(-_bar_width / 2.0 - 1, -8)
+	_blocks.size = Vector2(_bar_width + 2, ChargeBlocks.HEIGHT)
+	_blocks.visible = false
+	_hud.add_child(_blocks)
 	if level > 1:
 		var lv := _outlined("%d" % level, 13, UiKit.SAND)
 		lv.position = Vector2(-_bar_width / 2.0 - 12, -21)
@@ -184,7 +187,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_chips = Control.new()
 	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_chips)
-	_hud.position = Vector2(size.x / 2.0, 0)
+	_place_hud()
 	return self
 
 
@@ -291,7 +294,7 @@ func set_grow(factor: float) -> void:
 	_body.pivot_offset = foot() - _body.position
 	_body.scale = Vector2.ONE * factor
 	_raised = size.y * (factor - 1.0)
-	_hud.position.y = -hud_lift - _raised
+	_place_hud()
 	queue_redraw()
 
 
@@ -403,8 +406,10 @@ func _place_hud() -> void:
 	var reach := 16.0 # Height of the bars above the token; status chips reach higher.
 	if _chip_count() > 0:
 		reach = -_chips_top()
+	reach += _bars_up()
 	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if _big else 0.0
-	_hud.position.y = _hud_drop - hud_lift - _raised
+	_hud.position = Vector2(size.x / 2.0, _hud_drop - hud_lift - _raised - _bars_up())
+	_stem.position.y = -3.0 + _bars_up()
 
 
 func _process(_delta: float) -> void:
@@ -433,9 +438,6 @@ func _draw() -> void:
 	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42) * spread)
 	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.18))
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))
-	if has_free_slot():
-		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, Color.BLACK, 9.0, true)
-		draw_arc(Vector2.ZERO, 36.0, 0.0, TAU, 40, UiKit.GOLD, 5.0, true)
 	if is_marked_queued():
 		var ring: Color = _queued_mark.get_meta(&"color")
 		draw_arc(Vector2.ZERO, 37.0, 0.0, TAU, 40, Color.BLACK, 8.0, true)
@@ -477,21 +479,6 @@ func is_marked_queued() -> bool:
 	return _queued_mark != null and _queued_mark.visible
 
 
-## Gold ring at the feet and a "+" above the head: this hero can take another skill.
-func set_free_slot(on: bool) -> void:
-	if on and _free_slot == null:
-		_free_slot = _outlined("+ Skill", 15, UiKit.GOLD)
-		_free_slot.position = Vector2(-24, -36)
-		_hud.add_child(_free_slot)
-	if _free_slot != null:
-		_free_slot.visible = on
-	queue_redraw()
-
-
-func has_free_slot() -> bool:
-	return _free_slot != null and _free_slot.visible
-
-
 ## Nature / Mech badge of a hero (`badge` off keeps only the hybrid look).
 ## `merged`: which hybrid look (UnitSprite.merged_look()).
 func set_origin(origin: CardInstance.Origin, badge: bool = true, merged: String = UnitSprite.HYBRID_DIR) -> void:
@@ -500,7 +487,7 @@ func set_origin(origin: CardInstance.Origin, badge: bool = true, merged: String 
 	if origin == CardInstance.Origin.HYBRID and _sprite != null:
 		_sprite.set_look(_level, merged)
 		_place_sprite()
-		_hud.position = Vector2(size.x / 2.0, 0)
+		_place_hud()
 	if not badge:
 		return
 	var mark := UiKit.origin_badge(origin)
@@ -547,7 +534,7 @@ func set_animation(frames: SpriteFrames) -> void:
 	_anim.centered = false
 	_anim.scale = Vector2.ONE * factor
 	_anim.position = _place_body(_used_rect(first), factor)
-	_hud.position = Vector2(size.x / 2.0, -hud_lift)
+	_place_hud()
 	add_child(_anim)
 	move_child(_anim, 0)
 	_anim.play(&"idle")
@@ -574,28 +561,50 @@ func mark_curser() -> void:
 	queue_redraw()
 
 
-## Shows the mana bar (hidden when max_mana is 0). Curse mana is purple.
+## The charge blocks under the HP bar (hidden when max_mana is 0), one per turn. Curse mana
+## is purple.
 func set_mana(mana: int, max_mana: int, is_curse: bool = false) -> void:
-	_mana_back.visible = max_mana > 0
-	_mana_bar.visible = max_mana > 0
-	_mana_bar.color = Color("c77dff") if is_curse else Color("5ab4ff")
-	_mana_bar.size.x = _bar_width * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
-	_set_blocks(maxi(roundi(float(max_mana) / GameRules.CHARGE_PER_TURN), 1) if max_mana > 0 else 0)
-
-
-## The bar is cut into one block per turn it takes.
-func _set_blocks(count: int) -> void:
-	if _cuts.size() == maxi(count - 1, 0):
-		return
-	for cut in _cuts:
-		cut.queue_free()
-	_cuts.clear()
-	for i in range(1, count):
-		_cuts.append(_bar_rect(Color.BLACK, Rect2(roundf(-_bar_width / 2.0 + _bar_width * i / count) - 1, -8, 2, 5)))
+	_blocks.visible = max_mana > 0
+	if max_mana > 0:
+		_blocks.set_charge(maxi(roundi(float(max_mana) / GameRules.CHARGE_PER_TURN), 1),
+			float(mana) / max_mana, ChargeBlocks.CURSE_FILL if is_curse else ChargeBlocks.FILL)
+	_place_hud()
 
 
 func blocks() -> int:
-	return _cuts.size() + 1 if _mana_back.visible else 0
+	return _blocks.count if _blocks.visible else 0
+
+
+func _bars_up() -> float:
+	return BLOCKS_UP if _blocks != null and _blocks.visible else 0.0
+
+
+## The outline of the sprite while a click would go to this unit.
+func set_hover(on: bool) -> void:
+	if _outline == null:
+		if not on:
+			return
+		_outline = HoverOutline.new()
+		_outline.source = outline_picture
+		add_child(_outline)
+	if on:
+		move_child(_outline, 0) # Behind the body.
+		_outline.pivot_offset = foot()
+		_outline.scale = Vector2.ONE * _grow
+	_outline.set_on(on)
+
+
+func is_hovered() -> bool:
+	return _outline != null and _outline.visible
+
+
+## body_picture(), also for an animated unit and for one without art (its whole box).
+func outline_picture() -> Dictionary:
+	if _anim != null:
+		var frame := _anim.sprite_frames.get_frame_texture(_anim.animation, _anim.frame)
+		return {"texture": frame, "rect": Rect2(_anim.position, frame.get_size() * _anim.scale)}
+	var picture := body_picture()
+	return picture if not picture.is_empty() else {"texture": null, "rect": Rect2(_body.position, _body.size)}
 
 
 ## Damage that block took: a number with a shield, above the damage number.
@@ -701,6 +710,18 @@ func _rebuild_chips() -> void:
 			_chips.add_child(chip)
 
 
+## The hover text wraps, so it never covers half the field.
+func _make_custom_tooltip(for_text: String) -> Object:
+	var label := UiKit.label(for_text, 15, UiKit.INK)
+	var font := UiKit.text_font()
+	var widest := 0.0
+	for line in for_text.split("\n"):
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = minf(ceilf(widest) + 2.0, TOOLTIP_WIDTH)
+	return label
+
+
 ## `status` -1 is Block.
 static func _status_chip(status: int, stacks: int) -> Control:
 	var texture: Texture2D
@@ -766,7 +787,8 @@ func hud_rect() -> Rect2:
 		for chip: Control in _chips.get_children():
 			left = minf(left, chip.position.x)
 			right = maxf(right, chip.position.x + chip.size.x)
-	return Rect2(position + Vector2(size.x / 2.0 + left, top + _hud_drop), Vector2(right - left, -3.0 - top))
+	var bottom := ChargeBlocks.HEIGHT - 8.0 if _bars_up() > 0.0 else -3.0
+	return Rect2(position + Vector2(size.x / 2.0 + left, top + _hud_drop - _bars_up()), Vector2(right - left, bottom - top))
 
 
 ## Bright ring at the feet while a spell is aimed at this unit.
