@@ -1105,7 +1105,7 @@ func _update_hint() -> void:
 		elif hovered != null and hovered.instance != null and _energy_short(hovered.instance) != "":
 			_hint.text = _short_hint(hovered.instance)
 		elif _slot_open():
-			_hint.text = "Click or drag a card to play it. Right click: into the recipe slot."
+			_hint.text = "Click or drag a card to play it. Right click: read it large."
 		else:
 			_hint.text = "Drag a card onto the field, then End turn."
 	elif phase == Phase.DONE:
@@ -1303,7 +1303,7 @@ func _energy_short(card: CardInstance) -> String:
 
 func _short_hint(card: CardInstance) -> String:
 	var text := "%s." % _energy_short(card)
-	return text + " Right click or drag: into the recipe slot for free." if _can_slot_card(card) else text
+	return text + " Drag it into the recipe slot for free." if _can_slot_card(card) else text
 
 
 ## The card shakes, the energy flashes red.
@@ -1348,7 +1348,7 @@ func _slot_open() -> bool:
 	return _slot != null and phase == Phase.FIGHT and not _busy() and sim.recipes.can_slot()
 
 
-## A deck card that may go in the slot. It only does so by a drag onto the slot or a right click.
+## A deck card that may go in the slot. It only does so by a drag onto the slot.
 func _can_slot_card(card: CardInstance) -> bool:
 	return card != null and _slot_open() and hand.has(card) and card.data.is_castable() and not deck.kept.has(card)
 
@@ -1364,8 +1364,13 @@ func slot_card(card: CardInstance) -> bool:
 
 ## A ready skill card of a hero goes in the slot instead of being cast.
 func slot_skill(unit: BattleUnit) -> bool:
+	var faces := {}
+	for row: Dictionary in sim.skill_cards():
+		if row["unit"] == unit:
+			faces[row["name"]] = FightCards.skill_face(unit, row)
 	if not _slot_open() or not sim.recipes.slot_skill(unit):
 		return false
+	_slot.skill_faces.merge(faces, true)
 	_after_slot()
 	return true
 
@@ -1415,7 +1420,7 @@ func _drop_slot_drag() -> void:
 		_slot.set_dragging(false)
 
 
-## True when the event was for the slot: a card dropped on it or a right click on a card in the hand.
+## True when the event was for the slot: a card dropped on it.
 func _slot_input(event: InputEventMouse) -> bool:
 	if event == null or _brewing:
 		return false
@@ -1455,11 +1460,6 @@ func _slot_input(event: InputEventMouse) -> bool:
 			if (held != null and held.covers_point(click.global_position)) or not _ui_covers(click.global_position):
 				cast_skill(unit)
 		return false
-	if click.pressed and click.button_index == MOUSE_BUTTON_RIGHT and not _aim.active():
-		var hovered := _hand_view.hovered_card()
-		if hovered != null and hovered.unit != null:
-			return slot_skill(hovered.unit)
-		return hovered != null and slot_card(hovered.instance)
 	return false
 
 

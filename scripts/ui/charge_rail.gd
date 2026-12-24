@@ -56,8 +56,13 @@ func refresh(sim: BattleSim, rows: Array[Dictionary], folded: bool) -> void:
 			tile.mouse_exited.connect(func() -> void:
 				CardReadout.hide_for(tile)
 				hover_changed.emit(null))
+			tile.gui_input.connect(func(event: InputEvent) -> void:
+				if CardZoom.wants(event):
+					tile.accept_event()
+					CardZoom.open_face(self, FightCards.skill_face(unit, tile.get_meta(&"row"))))
 			add_child(tile)
 			_tiles[unit] = tile
+		tile.set_meta(&"row", row)
 		tile.position = Vector2(0, i * step)
 		tile.fit(height)
 		if tile.skill_name != row["name"]:

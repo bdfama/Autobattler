@@ -83,6 +83,8 @@ func _process(_delta: float) -> void:
 
 func _show(control: Control, title: String, subtitle: String, body: String, accent: Color,
 		element: CardData.Element, flavor: String) -> void:
+	if CardZoom.is_open():
+		return
 	owner_control = control
 	_title.text = title
 	_subtitle.text = subtitle
