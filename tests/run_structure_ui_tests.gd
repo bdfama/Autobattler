@@ -98,4 +98,14 @@ func _test_places(state: Node) -> void:
 	if not state.can_merge_heroes(other, extra):
 		screen._on_drop(cell, {"card": extra})
 		t.check(state.board.get(cell) == extra and not state.is_on_board(other), "a bench hero swaps with one on the board")
+	# No merge before the first fight: a pair that could merge only swaps, and the screen says why.
+	extra = state.bench()[0]
+	other = state.board[cell]
+	extra.origin = CardInstance.Origin.NATURE
+	other.origin = CardInstance.Origin.MECH
+	state.merges_left = 0
+	screen._on_drop(cell, {"card": extra})
+	await t.process_frame
+	await t.process_frame
+	t.check(state.board.get(cell) == extra and extra.part == null and screen._hint.text == state.NO_MERGE_LEFT, "no merge left: %s" % screen._hint.text)
 	await _close(screen)

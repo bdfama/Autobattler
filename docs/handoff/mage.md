@@ -32,8 +32,7 @@ Built on the timed charms (PR 71).
 Built and tested: fight, run flow, unlock, totems with art, spell merging, screens, and Davy's own Mage cards (Dark Strike, Light Strike,
 Light Ray, Dark Energy Ball, Water Repel; Chain, 1 energy, no use limit) in the starting deck.
 To do:
-- Balance, after the new run rules (thread "Opbouw van een run vernieuwen": Player HP 90, new hands of 5): a smoke test won 6 of 6 runs.
 - A half of a merged spell keeps its element in the fight, but its text is colored like the first half.
 - No unique text yet on the result screen when the Mage is unlocked (`RunState.last_unlocked_class`).
 - `bond_card()` does not work for the Mage; totems are not listed on the Heroes tab.
-- Merged spells: one level above the highest, both effects, the dearest cost, the pair's combo at once, same element +50% (not confirmed by Davy).
+- Merged spells: one level above the highest, both effects, the dearest cost, the pair's combo at once, same element +50% (not confirmed by Davy). One merge per fight, none before the first (Davy 2026-12-24).

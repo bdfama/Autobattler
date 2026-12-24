@@ -115,6 +115,9 @@ var tile_offer: Array[BuffTileData] = []
 var totem_offer: Array[CardData] = []
 ## Heroes that lend their skill cards, for classes that place none. See companions().
 var _companions: Array[CardInstance] = []
+const NO_MERGE_LEFT := "No merge left: you get one after each fight."
+## Merges of heroes or spells still free before the next fight (GameRules.merges_per_fight).
+var merges_left: int = 1
 ## Class (id) that winning this run unlocked, for the result screen; "" = none.
 var last_unlocked_class: StringName = &""
 var last_victory: bool = false
@@ -173,6 +176,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_companions.clear()
 	totem_offer.clear()
 	last_unlocked_class = &""
+	merges_left = 0 # The first merge comes after the first fight.
 	act = 1
 	you = CardInstance.new()
 	you.is_you = true
@@ -803,6 +807,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	_team_fingerprint = fingerprint
 	last_bond_gains.clear()
 	_bond_card = null
+	merges_left = rules.merges_per_fight
 	hp = mini(PlayerHp.to_hp(player_hp), max_hp)
 	# Damage stays on heroes until a campfire or well heals it.
 	for hero: CardInstance in wounds:
@@ -1687,8 +1692,13 @@ func _matching_hero(data: CardData, origin: CardInstance.Origin) -> CardInstance
 	return found[0] if not found.is_empty() else null
 
 
-## Two different hero instances, one Nature and one Mech.
+## Two different hero instances, one Nature and one Mech, while a merge is left.
 func can_merge_heroes(keep: CardInstance, other: CardInstance) -> bool:
+	return merges_left > 0 and are_mergeable_heroes(keep, other)
+
+
+## Like can_merge_heroes(), whether or not a merge is left.
+func are_mergeable_heroes(keep: CardInstance, other: CardInstance) -> bool:
 	if keep == other or keep.is_you or other.is_you:
 		return false
 	for hero: CardInstance in [keep, other]:
@@ -1705,6 +1715,7 @@ func merge_heroes(keep: CardInstance, other: CardInstance, part_pick := -1) -> S
 	if not can_merge_heroes(keep, other):
 		return "These heroes can't be merged."
 	var highest := maxi(keep.level, other.level)
+	merges_left -= 1
 	_blend(keep, other, part_pick)
 	_move_level_ups(other, keep)
 	# A fusion skill replaces the perk pick of the merge.
@@ -1777,8 +1788,13 @@ func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
 
-## Two spells of the deck with uses left, neither merged yet, for a class that merges them.
+## Two spells of the deck with uses left, neither merged yet, while a merge is left.
 func can_merge_spells(a: CardInstance, b: CardInstance) -> bool:
+	return merges_left > 0 and are_mergeable_spells(a, b)
+
+
+## Like can_merge_spells(), whether or not a merge is left.
+func are_mergeable_spells(a: CardInstance, b: CardInstance) -> bool:
 	if player_class == null or not player_class.merges_spells or a == b:
 		return false
 	for card: CardInstance in [a, b]:
@@ -1794,6 +1810,7 @@ func merge_spells(a: CardInstance, b: CardInstance) -> String:
 		return "These spells can't be merged."
 	var highest := maxi(a.level, b.level)
 	var names := [a.data.display_name, b.data.display_name]
+	merges_left -= 1
 	_blend_spells(a, a, b)
 	_move_level_ups(b, a)
 	if a.level > highest:

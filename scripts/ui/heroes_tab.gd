@@ -13,7 +13,7 @@ const SLOT_SIDE := 108.0
 const BAG := Rect2(744, 550, 480, 88)
 const STATS := Rect2(40, 648, 1056, 60)
 const NOTICE := Rect2(348, 570, 372, 66)
-const HELP := "Nature + Mech hero = merge     Skill + skill = fuse"
+const HELP := "Nature + Mech hero = merge (one per fight)     Skill + skill = fuse"
 
 ## The gear slot icons of the shown hero.
 var slots: Array[PieceIcon] = []

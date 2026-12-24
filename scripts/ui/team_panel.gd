@@ -294,7 +294,7 @@ func refresh() -> void:
 		icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void:
 			if data.has("hero_cell"):
 				var placed: CardInstance = RunState.board[data["hero_cell"]]
-				if RunState.can_merge_heroes(i.piece, placed):
+				if RunState.are_mergeable_heroes(i.piece, placed):
 					request_merge(i.piece, placed)
 				else:
 					bench_requested.emit(placed)
@@ -330,7 +330,9 @@ func request_merge(target: CardInstance, moved: CardInstance, on_swap: Callable 
 	var heroes := _is_hero(target)
 	var possible := RunState.can_merge_heroes(target, moved) if heroes else RunState.can_fuse_skills(target, moved)
 	if not possible:
-		if heroes:
+		if heroes and RunState.are_mergeable_heroes(target, moved):
+			notice.emit(RunState.NO_MERGE_LEFT)
+		elif heroes:
 			notice.emit("Merging needs one Nature and one Mech hero.")
 		else:
 			notice.emit("These can't be fused: a fused skill holds two skills already.")
@@ -449,7 +451,8 @@ func _on_hero_clicked(icon: PieceIcon) -> void:
 		if RunState.can_merge_heroes(icon.piece, moved):
 			request_merge(icon.piece, moved)
 			return
-		notice.emit("Merging needs one Nature and one Mech hero.")
+		notice.emit(RunState.NO_MERGE_LEFT if RunState.are_mergeable_heroes(icon.piece, moved)
+			else "Merging needs one Nature and one Mech hero.")
 	var was_held := held == icon.piece
 	select(icon.piece)
 	if was_held or icon.piece.is_you:

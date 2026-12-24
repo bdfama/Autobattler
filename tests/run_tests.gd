@@ -1979,6 +1979,7 @@ func _test_origins_and_merging() -> void:
 	keep.wound = 0.3
 	run.place_hero(other, Vector2i(3, 5))
 	run.lock_gear()
+	run.merges_left = 9
 	check(run.can_merge_heroes(keep, other) and not run.can_merge_heroes(keep, keep), "Nature and Mech can merge")
 	var preview: CardInstance = run.merge_preview(keep, other)
 	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 4 and keep.part == null and run.heroes().size() == 2,
@@ -2009,6 +2010,7 @@ func _test_merge_takes_board_spot() -> void:
 	placed.origin = CardInstance.Origin.MECH
 	run.deck.assign([bench, placed])
 	run.place_hero(placed, Vector2i(2, 6))
+	run.merges_left = 9
 	run.merge_heroes(bench, placed)
 	check(run.board == {Vector2i(2, 6): bench}, "a kept bench hero takes the board spot")
 	run.deck.clear()
@@ -2025,6 +2027,7 @@ func _test_merge_part_pick() -> void:
 	other.pick_skill(7, true) # Not a skill of level 2.
 	other.skill_picks = {"2": [3, 4, 5], "3": [6, 7, 8]} # A level 3 pick waits for the merge.
 	run.deck.assign([keep, other])
+	run.merges_left = 9
 	var preview: CardInstance = run.merge_preview(keep, other)
 	check(preview.level == 3 and preview.active_skills(true) == [8], "carried picks are cut to the newest one")
 	check(run.merge_preview(keep, other, 9).active_skills(true) == [9] and keep.skill_picks.is_empty(), "a preview shows the pick")
@@ -2059,6 +2062,7 @@ func _test_skill_fusing() -> void:
 	run.equip(spike, run.you)
 	check(not run.can_fuse_skills(nova, spike), "only skills in the bag fuse")
 	run.unequip(spike)
+	run.merges_left = 9
 	check(run.merge_preview(nova, spike).part == spike.data and nova.part == null, "fuse preview changes nothing")
 	run.fuse_skills(nova, spike)
 	check(nova.part == spike.data and nova.level == 3 and nova.part_level == 3 and run.bag() == [nova],
@@ -2869,6 +2873,7 @@ func _test_relic_growth() -> void:
 	check(knight.scars == 5, "scars are capped")
 	knight.origin = CardInstance.Origin.NATURE
 	archer.origin = CardInstance.Origin.MECH
+	run.merges_left = 9
 	check(run.merge_preview(archer, knight).scars == 5, "the preview keeps the most scars")
 	run.merge_heroes(archer, knight)
 	check(archer.scars == 5, "a merge keeps the most scars")
@@ -3298,6 +3303,7 @@ func _test_merge_morph() -> void:
 			keep.origin = CardInstance.Origin.NATURE
 			other.origin = CardInstance.Origin.MECH
 		run.deck.assign([keep, other])
+		run.merges_left = 9
 		check(run.merge_preview(keep, other) != null, "%s can be merged" % pair[0])
 		var popup: Control = popup_script.new().setup(keep, other)
 		root.add_child(popup)
@@ -3342,6 +3348,7 @@ func _test_merge_popup() -> void:
 		keep.level = levels[0]
 		other.level = levels[1]
 		var before: BattleUnit = run.preview_unit(keep)
+		run.merges_left = 9
 		var preview: CardInstance = run.merge_preview(keep, other)
 		var rows := {}
 		for row: Dictionary in popup.stat_changes(keep, other):
@@ -3406,6 +3413,7 @@ func _test_merge_choice() -> void:
 	var team_script: GDScript = load("res://scripts/ui/team_panel.gd")
 	var run := _fresh_run()
 	run.you = _you([])
+	run.merges_left = 9
 	# A fusion skill and three choices, five choices at level 3, and a hero without one.
 	for case: Array in [["mosswarden", "aegis_01", 1], ["raincaller", "hydra_drive", 2], ["frostfern", "voltstrider", 3]]:
 		var keep := CardInstance.new(card(case[0]), case[2])
@@ -3424,6 +3432,7 @@ func _test_merge_choice() -> void:
 		check(panel.size.x <= popup_script.MAX_WIDTH and panel.size.y <= 720.0 and absf(panel.get_global_rect().get_center().x - 640.0) < 2.0,
 			"%s: the popup is narrow and centered (%s)" % [case[0], panel.size])
 		check((popup.find_child("Fusion", true, false) != null) == (fusion != null), "%s: the new skill only when there is one" % case[0])
+		run.merges_left = 9
 		var level: int = run.merge_preview(keep, other).level
 		var options: Array = popup.find_children("Option*", "Button", true, false)
 		check(options.size() == HeroSkill.choices(level).size(), "%s: every skill of level %d can be chosen" % [case[0], level])
@@ -4939,6 +4948,7 @@ func _saved_run() -> Node:
 	keep.origin = CardInstance.Origin.NATURE
 	other.origin = CardInstance.Origin.MECH
 	run.place_hero(other, Vector2i(3, 6))
+	run.merges_left = 9
 	run.merge_heroes(keep, other)
 	var skills: Array[CardInstance] = []
 	for data: CardData in lib.cards.values():

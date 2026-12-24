@@ -226,6 +226,7 @@ func _test_merge() -> void:
 		var other := heroes[1]
 		keep.bond = BondData.LOVE if keep_loved else 1
 		other.bond = 3 if keep_loved else BondData.LOVE
+		state.merges_left = 9
 		var preview: CardInstance = state.merge_preview(keep, other)
 		var expected := &"" if keep_loved else &"briarwyn"
 		t.check(preview != null and preview.bond == BondData.LOVE and preview.bond_unit == expected, "merge preview keeps the love")

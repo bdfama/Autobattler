@@ -719,12 +719,23 @@ func _on_team_changed() -> void:
 	_sync_prep_ui()
 
 
+## Two heroes that would merge if this fight's merge weren't used only swap places.
+func _note_no_merge(a: CardInstance, b: CardInstance) -> void:
+	if RunState.merges_left > 0 or not RunState.are_mergeable_heroes(a, b):
+		return
+	await get_tree().process_frame # The end of the drag clears the hint.
+	if is_inside_tree() and preparing():
+		_team.notice.emit(RunState.NO_MERGE_LEFT)
+
+
 func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 	if data.has("hero_cell"):
 		var from: Vector2i = data["hero_cell"]
 		if _is_board_merge(from, cell):
 			_team.request_merge(RunState.board[cell], RunState.board[from], _swap_heroes.bind(from, cell))
 			return
+		if RunState.board.has(from) and RunState.board.has(cell):
+			_note_no_merge(RunState.board[from], RunState.board[cell])
 		_swap_heroes(from, cell)
 		Sfx.play("card")
 		return
@@ -736,6 +747,7 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 					_swap_with_bench.bind(cell, card) if _can_swap(cell, card) else Callable())
 			else:
 				_team.put_down()
+				_note_no_merge(RunState.board[cell], card)
 				_swap_with_bench(cell, card)
 				Sfx.play("card")
 			return

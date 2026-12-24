@@ -46,6 +46,7 @@ func run() -> void:
 	_test_useless_offers()
 	_test_totem_offer()
 	_test_merge_rules()
+	_test_merge_limit()
 	_test_merge()
 	_test_merged_upgrades()
 	_test_uses()
@@ -82,6 +83,7 @@ func _totem(id: StringName) -> CardData:
 
 func _fresh(ids: Array = [], player_class: PlayerClassData = mage) -> Array[CardInstance]:
 	run_state.start_run(player_class, 11)
+	run_state.merges_left = 1
 	run_state.deck.clear()
 	run_state.reserve.clear()
 	run_state._companions.clear()
@@ -265,11 +267,40 @@ func _test_merge_rules() -> void:
 	run_state.use_spell(cards[2])
 	t.check(not run_state.can_merge_spells(fire, cards[2]), "no spent card")
 	run_state.merge_spells(fire, cards[1])
+	run_state.merges_left = 1
 	t.check(not run_state.can_merge_spells(fire, _add("inferno")), "a merged spell doesn't merge again")
 	cards = _fresh(["fireball", "fireball"], warrior)
 	t.check(not run_state.can_merge_spells(cards[0], cards[1]) and run_state.spell_merge_preview(cards[0], cards[1]) == null, "only some classes")
 	var text: String = run_state.merge_spells(cards[0], cards[1])
 	t.check(run_state.deck.size() == 2 and text != "", "refused")
+
+
+func _test_merge_limit() -> void:
+	var cards := _fresh(["fireball", "tidal_wave", "inferno", "judgement"])
+	run_state.merge_spells(cards[0], cards[1])
+	t.check(run_state.merges_left == 0 and not run_state.can_merge_spells(cards[2], cards[3])
+		and run_state.are_mergeable_spells(cards[2], cards[3]), "only one before each fight")
+	run_state.merge_spells(cards[2], cards[3])
+	t.check(run_state.deck.size() == 3, "the second merge is refused")
+	_with_save(func(saver: GDScript) -> void:
+		saver.checkpoint("map")
+		saver.resume())
+	t.check(run_state.merges_left == 0, "loading a run gives no extra merge")
+	_win()
+	_win()
+	t.check(run_state.merges_left == 1, "a new one after a fight, unused ones don't add up")
+	for player_class: PlayerClassData in [mage, warrior]:
+		run_state.start_run(player_class, 11)
+		t.check(run_state.merges_left == 0, "no merge before the first fight")
+	run_state._add_or_merge(t.card("aegis_01"))
+	var mech: CardInstance = run_state.deck.back()
+	run_state._add_or_merge(t.card("briarwyn"))
+	var nature: CardInstance = run_state.deck.back()
+	t.check(run_state.are_mergeable_heroes(nature, mech) and not run_state.can_merge_heroes(nature, mech), "nor for heroes")
+	_win()
+	t.check(run_state.can_merge_heroes(nature, mech), "after it the heroes can merge")
+	run_state.merge_heroes(nature, mech)
+	t.check(run_state.merges_left == 0, "one merge of heroes per fight")
 
 
 func _add(id: String) -> CardInstance:
@@ -310,6 +341,7 @@ func _test_merged_upgrades() -> void:
 	var cards := _fresh(["fireball", "tidal_wave", "fireball", "tidal_wave", "fireball"])
 	run_state.merge_spells(cards[0], cards[1])
 	cards[2].level = 3
+	run_state.merges_left = 1
 	run_state.merge_spells(cards[2], cards[3])
 	run_state.pending_level_ups.clear()
 	var merged := cards[0].data
