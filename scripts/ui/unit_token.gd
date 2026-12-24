@@ -261,6 +261,10 @@ func set_body_tint(color: Color) -> void:
 	_body.modulate = color
 
 
+func body_tint() -> Color:
+	return _body.modulate
+
+
 ## Draws the body and its shadow `factor` times as large, feet in place; the bars rise with
 ## the head. The clickable area stays that of the normal body, so it covers no other cell.
 func set_grow(factor: float) -> void:
