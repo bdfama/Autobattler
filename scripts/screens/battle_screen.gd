@@ -22,6 +22,8 @@ const SLOT_AT := Vector2(934, 414)
 const TURN_AT := Vector2(1128, 600)
 ## How long the fight effects keep moving after something happened while the sim stands still.
 const FX_WINDOW := 2.0
+## What a projectile brings along: these events of its target and shooter wait until it lands.
+const SHOT_EVENTS: Array[String] = ["damage", "miss", "lose_hp", "heal", "status", "mark", "reaction", "buff"]
 ## The leap of an Assassin.
 const JUMP_SECONDS := 0.4
 const JUMP_HEIGHT := 120.0
@@ -104,6 +106,7 @@ var _stats_left: float = 0.0
 ## End turn, whose turn it is and how far the running one is.
 var _turn: TurnControl
 var _fx_left: float = 0.0
+var _shots: Array[Dictionary] = [] ## Projectiles in the air: {"unit", "target", "events"}.
 var _fx: BattleFx
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _bond := BondFight.new() ## The card you share with your love.
@@ -1690,7 +1693,7 @@ func _process(delta: float) -> void:
 		return
 	if _nothing_left():
 		_accumulator = 0.0
-		_apply_events(sim.skip_to_end())
+		_apply_events(sim.skip_to_end(), false)
 		return
 	if sim.planning:
 		_accumulator = 0.0
@@ -1702,7 +1705,7 @@ func _process(delta: float) -> void:
 		_accumulator -= step_time
 		if _nothing_left():
 			_accumulator = 0.0
-			_apply_events(sim.skip_to_end())
+			_apply_events(sim.skip_to_end(), false)
 		else:
 			_apply_events(sim.step())
 	if phase == Phase.FIGHT:
@@ -1713,11 +1716,17 @@ func _nothing_left() -> bool:
 	return _slotted.is_empty() and sim.nothing_left_to_do(_bond.castable(deck.all_cards()))
 
 
-func _apply_events(events: Array[Dictionary]) -> void:
+## With `with_shots` ranged attacks fire a projectile and what they do shows when it lands.
+func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 	if not events.is_empty():
 		_fx_left = FX_WINDOW
+	var shot := {} # The projectile of the attack these events belong to.
 	for index in events.size():
 		var event := events[index]
+		if with_shots and _wait_for_shot(event, shot):
+			continue
+		if event["type"] in ["attack", "spell", "skill", "ability"]:
+			shot = {}
 		if event["type"] == "spell":
 			_you_figure.cast(speed)
 		if event["type"] == "spell" and _spell_fx(event, events.slice(index + 1)):
@@ -1774,6 +1783,8 @@ func _apply_events(events: Array[Dictionary]) -> void:
 					_hurry_glide(token)
 					if not token.has_attack_sheet():
 						token.flash()
+				if with_shots:
+					shot = _fire_shot(event)
 			"damage":
 				_on_damage(event)
 				_show_blocked(event["target"], event.get("blocked", 0))
@@ -1898,6 +1909,78 @@ func _apply_events(events: Array[Dictionary]) -> void:
 			"battle_end":
 				_end_battle(event)
 	_after_events()
+
+
+## Sends off the projectile of a ranged basic attack; {} for a blow from close by.
+func _fire_shot(event: Dictionary) -> Dictionary:
+	var unit := sim.find_unit(event["unit"])
+	var target: String = event["target"]
+	if unit == null or not (_tokens.has(target) or target == "player") or _fusion.fires_mortar(unit.id):
+		return {}
+	var picture := ""
+	var size := 1.0
+	var delay := 0.0
+	var from := _token_center(unit.id)
+	if unit.id == "player":
+		if RunState.player_class != null:
+			picture = ShotFx.PLAYER_SHOTS.get(RunState.player_class.id, "")
+	elif _tokens.has(unit.id) and unit.data != null and _shoots(unit, target):
+		picture = ShotFx.picture_of(unit.data, unit.element)
+		size = unit.data.board_scale
+		from.y += ShotFx.CHEST * size
+	if picture == "":
+		return {}
+	if unit.id == "player" or _tokens[unit.id].has_attack_sheet():
+		delay = UnitSprite.WIND_UP_FRAMES * UnitSprite.WIND_UP_TIME
+	var shot := {"unit": unit.id, "target": target, "events": [] as Array[Dictionary]}
+	_shots.append(shot)
+	var fly := ShotFx.new()
+	_fx.add_child(fly)
+	fly.setup(picture, UiKit.element_color(unit.element), from,
+		_token_center.bind(target), _land_shot.bind(shot), size, delay, speed)
+	return shot
+
+
+## Ranged units always shoot; others only when something lets them hit further than the next cell.
+func _shoots(unit: BattleUnit, target: String) -> bool:
+	if unit.data.attack_range > 1:
+		return true
+	if target == "player": # A blocked enemy strikes from where it stands.
+		return false
+	var apart := (_cell_of(target) - _cell_of(unit.id)).abs()
+	return maxi(apart.x, apart.y) > 1
+
+
+## True when the event has to wait for a projectile: the hits of the attack that fired `shot`, and
+## a death that such a hit causes.
+func _wait_for_shot(event: Dictionary, shot: Dictionary) -> bool:
+	if event["type"] == "died":
+		for index in range(_shots.size() - 1, -1, -1):
+			var held: Array[Dictionary] = _shots[index]["events"]
+			if held.any(func(e: Dictionary) -> bool: return e["target"] == event["unit"]):
+				held.append({"type": "died", "unit": event["unit"], "target": event["unit"]})
+				return true
+		return false
+	if shot.is_empty() or not event["type"] in SHOT_EVENTS \
+			or not event.get("target", "") in [shot["target"], shot["unit"]]:
+		return false
+	shot["events"].append(event)
+	return true
+
+
+## A projectile arrives: its hits show with the HP of this moment, which others may have changed.
+func _land_shot(shot: Dictionary) -> void:
+	_shots.erase(shot)
+	var landed: Array[Dictionary] = []
+	for event: Dictionary in shot["events"]:
+		var unit := sim.find_unit(event["target"])
+		if event["type"] == "died" and unit != null and unit.is_alive():
+			continue # Stood up again in the meantime.
+		if event.has("hp") and unit != null:
+			event = event.duplicate()
+			event["hp"] = unit.hp
+		landed.append(event)
+	_apply_events(landed, false)
 
 
 func _is_player_unit(unit_id: String) -> bool:
