@@ -1103,6 +1103,7 @@ func _test_team_screen() -> void:
 	check(run.you.items.is_empty() and run.bag().has(gear), "right click empties the slot")
 
 	# Merging: a Nature hero onto a Mech hero asks in a popup.
+	run.merges_left = 1 # A new run has none before its first fight.
 	var other: CardInstance = run.heroes()[1]
 	hero.origin = CardInstance.Origin.NATURE
 	other.origin = CardInstance.Origin.MECH
@@ -5499,7 +5500,7 @@ func _test_sound_setting() -> void:
 
 
 func _test_menu_buttons() -> void:
-	check(ProjectSettings.get_setting("application/config/name") == "Fusebound"
+	check(ProjectSettings.get_setting("application/config/name") == "WispHalo"
 			and OS.get_user_data_dir().ends_with("Godot/app_userdata/Autobattler"), "the new name keeps the old save folder")
 	root.size = Vector2i(1280, 720)
 	var saves: GDScript = load("res://scripts/autoload/run_save.gd")

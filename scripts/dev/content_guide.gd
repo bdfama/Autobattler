@@ -15,7 +15,7 @@ func _init(content: ContentJson) -> void:
 
 
 func build(commit: String) -> Dictionary:
-	var guide := {"_about": {"game": "Fusebound", "what": "Explains the game and the fields of fusebound_content.json.", "commit": commit},
+	var guide := {"_about": {"game": "WispHalo", "what": "Explains the game and the fields of wisphalo_content.json.", "commit": commit},
 		"how_to_edit": _how_to_edit()}
 	var texts: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEXTS))
 	guide.merge(_fill(texts, _numbers()))
@@ -48,7 +48,7 @@ static func _fill(value: Variant, numbers: Dictionary) -> Variant:
 
 func _how_to_edit() -> Dictionary:
 	return {
-		"change": "Change the value of a field in fusebound_content.json. Keep the ids: they tell which entry it is. The fields and their allowed values are under \"fields\" below.",
+		"change": "Change the value of a field in wisphalo_content.json. Keep the ids: they tell which entry it is. The fields and their allowed values are under \"fields\" below.",
 		"free_to_edit": "Names, texts, all numbers, rarity, element, cost, uses, effects, statuses, buffs, decks, encounters and everything under rules.",
 		"needs_code": "What a hero skill slot does, a new \"rule\" name, a new kind of effect, a merge_skill or bond_skill for a hero without one, and what an existing rule does. Write it as a \"note\".",
 		"note": "Add \"note\": \"what you want\" to any entry (or at the top of the file) for wishes in your own words. Notes are read by Claude and are not put in the game.",
