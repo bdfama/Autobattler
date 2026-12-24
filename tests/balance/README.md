@@ -139,3 +139,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   mage's enemies in world 3 attack 1.3 -> 1.15. The newer merges (PR 109-112) lifted both classes above the 50% target.
 - 2026-12-24, cards without a number of uses (60 good and 50 weak runs per class, seeds from 3200000 and 3300000, against main with the same seeds): no real
   change. Last boss won, before -> after: good warrior 71 -> 66%, mage 91 -> 90%; weak 65 -> 52%, 31 -> 29%.
+- `GOLD=1` prints a line per fight: seed, act, kind, won, reward, interest, gold earned in the fight; `CARDS=id,id` starts a run with those
+  cards. 2026-12-24 (32 to 48 runs, two worlds), reward + interest per cleared world: before fight gold about 290 / 340 for both Players; with it
+  Warrior 335 / 525, Mage 400 / 435, Mage with four gold cards 395 / 520 (the bot does not aim for gold).

@@ -124,3 +124,8 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Damage is `power`% of `boss.attack` through `deal_damage`; `casting` keeps `BossRules.damage_factor` from applying the form's attack factor twice. Events `boss_skill` (before its effects) and `boss_skill_end`.
 - They touch the player's tools: `TeamMult.shatter()` / `sealed_element`, `RecipeRules.known` (set by the screen) / `eaten` (back on the worldeater's choke, `recipes_back`).
 - Balance (2026-12-24, 2 x 48 runs): the fights before the final boss barely change the win rate; the final boss is where skill damage costs runs.
+
+## Fight gold (`GoldRules` = `sim.gold_rules`, always there; no rng, never changes a fight)
+- Bounty / Plunder numbers in `HeroClassData` (`gold_text`), a merged hero has both classes; boss and champion kills x`gold_boss_factor`, Plunder at most `gold_attack_payouts` per hero. Summoned and taken-over units neither pay nor earn.
+- `use_gold(recipe_gold, per_right)` (PlayerClassData) pays whole recipes; `CardData.gold_in_recipe` pays in the slot (half, rounded up, for a partial), `gold_on_kill` for kills by the card's own effects (not zones or DoT).
+- Event `gold` {unit, at, amount, kind: kill / attacks / recipe / card}; `gold_earned()`, `gold_rows()`, `unlock_facts()["gold"]`. The run does not add it to its gold here.
