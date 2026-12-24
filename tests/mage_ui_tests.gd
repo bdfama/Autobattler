@@ -25,15 +25,40 @@ func _test_merge_picker(state: Node) -> void:
 	t.root.add_child(host)
 	var picker: Control = load("res://scripts/ui/spell_merge_picker.gd").open(host)
 	await t.process_frame
-	var spells: Array = state.draw_pile().filter(func(c: CardInstance) -> bool: return c.data.is_castable())
-	var count: int = state.deck.size()
 	state.merges_left = 1
-	picker.pick(spells[0])
-	t.check(picker.find_child("Confirm", true, false) == null, "one spell is not enough to merge")
-	picker.pick(spells[1])
-	t.check(picker.find_child("Confirm", true, false) != null, "two spells show the result and Merge")
-	picker.confirm()
-	t.check(state.deck.size() == count - 1 and spells[0].data.is_merged_spell(), "the picker merges them")
+	picker._refresh()
+	var all: Array = state.draw_pile().filter(func(c: CardInstance) -> bool: return c.data.is_castable())
+	var spells: Array = all.filter(func(c: CardInstance) -> bool: return not c.unlimited)
+	var own: CardInstance = all.filter(func(c: CardInstance) -> bool: return c.unlimited)[0]
+	t.check(picker.find_child("Spell_%d" % own.uid, true, false) == null, "your own cards are not in the merge picker")
+	var a: CardInstance = spells[0]
+	var b: CardInstance = spells[1]
+	var count: int = state.deck.size()
+	picker.pick(a)
+	t.check(picker.popup == null, "one spell is not enough to merge")
+	picker.pick(b)
+	var popup: Control = picker.popup
+	t.check(popup != null and popup.find_child("Confirm", true, false) != null and popup.find_child("Option2", true, false) != null
+		and popup._morph != null, "two spells open the merge screen with a choice and the animation")
+	popup._keep(b)
+	await t.process_frame
+	popup._choose(1)
+	var perk: PerkData = state.spell_merge_perks(b, a)[1]
+	popup.find_child("Confirm", true, false).pressed.emit()
+	await t.process_frame
+	t.check(state.deck.size() == count - 1 and b.data.is_merged_spell() and b.data.element == b.data.halves[0].element
+		and b.perks.has(perk) and not state.deck.has(a), "the one that leads stays, with the chosen perk")
+	var view: Control = load("res://scripts/ui/card_view.gd").new().setup_instance(b)
+	host.add_child(view)
+	var full: String = b.data.build_description(b.effect_level())
+	t.check(view._face_info()["text"].length() < full.length(), "a short text on the front of the merged card")
+	var zoom: Node = load("res://scripts/ui/card_zoom.gd").open_view(view)
+	await t.process_frame
+	if OS.has_environment("ZOOM_SHOT"):
+		await t.process_frame
+		await RenderingServer.frame_post_draw
+		t.root.get_texture().get_image().save_png(OS.get_environment("ZOOM_SHOT"))
+	zoom.queue_free()
 	host.queue_free()
 	await t.process_frame
 

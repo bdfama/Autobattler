@@ -370,7 +370,7 @@ static func merge_of(a: CardData, b: CardData) -> CardData:
 	card.rarity = a.rarity if DEFAULT_PRICES[a.rarity] >= DEFAULT_PRICES[b.rarity] else b.rarity
 	card.cost = maxi(a.cost, b.cost)
 	card.max_uses = 0 if a.max_uses == 0 or b.max_uses == 0 else maxi(a.max_uses, b.max_uses)
-	card.art = a.art
+	card.art = _merged_art(a.art, b.art)
 	card.effects.assign(a.effects + b.effects)
 	card._first_effects = a.effects.size()
 	# Attacks decide where a mixed spell is aimed.
@@ -384,6 +384,31 @@ static func merge_of(a: CardData, b: CardData) -> CardData:
 	card.for_class = a.for_class if a.for_class != &"" else b.for_class
 	_merged[merged_id] = card
 	return card
+
+
+## Both pictures in one, split by a bright diagonal seam: `a` top left, `b` bottom right.
+static func _merged_art(a: Texture2D, b: Texture2D) -> Texture2D:
+	if a == null or b == null or a == b:
+		return a if a != null else b
+	var image := a.get_image()
+	var other := b.get_image()
+	if image == null or other == null:
+		return a
+	for picture: Image in [image, other]:
+		if picture.is_compressed():
+			picture.decompress()
+		picture.convert(Image.FORMAT_RGBA8)
+	var width := image.get_width()
+	var height := image.get_height()
+	other.resize(width, height, Image.INTERPOLATE_LANCZOS)
+	var seam := maxi(width / 40, 2)
+	for y in height:
+		# Steeper than the diagonal, so both subjects keep their middle.
+		var x := clampi(roundi(width * lerpf(0.72, 0.28, y / float(height))), 0, width)
+		image.blit_rect(other, Rect2i(x, y, width - x, 1), Vector2i(x, y))
+		image.fill_rect(Rect2i(x - seam, y, seam * 2, 1), Color(1.0, 0.86, 0.5))
+		image.fill_rect(Rect2i(x - seam / 2, y, seam, 1), Color(1.0, 0.98, 0.9))
+	return ImageTexture.create_from_image(image)
 
 
 ## Element of one of `effects`: that of the half it comes from.
@@ -406,6 +431,12 @@ func merge_combo() -> SkillComboData:
 ## Both halves have the same element: more damage instead of a combo.
 func has_same_element_bonus() -> bool:
 	return is_merged_spell() and halves[0].element == halves[1].element
+
+
+## Short text for the front of the card, so its picture keeps its room.
+func merge_face_text(level: int) -> String:
+	var combo := merge_combo()
+	return "Casts both, then %s." % combo.display_name if combo != null else ("Casts both. " + merge_text(level)).strip_edges()
 
 
 func merge_text(level: int) -> String:

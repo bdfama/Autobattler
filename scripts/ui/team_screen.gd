@@ -295,10 +295,10 @@ func _build_deck() -> void:
 	if SpellMergePicker.possible():
 		var left := RunState.merges_left
 		var merge := UiKit.primary_button("Merge spells (%d left)" % left, func() -> void:
-			SpellMergePicker.open(self, show_tab.bind(Tab.DECK)), 240)
+			SpellMergePicker.open(self, func(_kept: CardInstance, _gone: CardInstance) -> void: show_tab(Tab.DECK)), 240)
 		merge.disabled = left == 0
 		merge.name = "MergeSpells"
-		merge.tooltip_text = "Two spells become one much stronger spell that does the work of both.\nYou get one merge after each fight." if left > 0 \
+		merge.tooltip_text = "Two spells become one much stronger spell that does the work of both.\nYour own cards can't merge. You get one merge after each fight." if left > 0 \
 			else "You can merge again after the next fight."
 		merge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(merge)

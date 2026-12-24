@@ -86,7 +86,8 @@ static func card_face(card: CardInstance) -> Dictionary:
 		picture = PieceIcon.picture_texture(data)
 		pixel = true
 	return {"title": data.display_name, "element": data.element, "combo_type": data.combo_type,
-		"picture": picture, "pixel": pixel, "text": data.build_description(card.level), "cost": str(card.get_cost()),
+		"picture": picture, "pixel": pixel,
+		"text": data.merge_face_text(card.effect_level()) if data.is_merged_spell() else data.build_description(card.level), "cost": str(card.get_cost()),
 		"portrait": null, "rarity": data.rarity if UiKit.has_rarity(data) else -1,
 		"chip": "%dx" % card.uses_left if card.uses_left > 0 else "", "range": 0, "level": card.level, "card": card}
 

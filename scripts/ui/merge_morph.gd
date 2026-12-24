@@ -144,6 +144,16 @@ func _body(card: CardInstance, height: float, facing: String, merged: bool = fal
 		sprite.scale = Vector2(zoom, zoom)
 		sprite.position = -used.get_center() * zoom
 		holder.add_child(sprite)
+	elif data.is_castable():
+		# A spell is the whole card, so two cards become one.
+		var view := CardView.new()
+		view.textless = true # Too blurred to read.
+		view.setup_instance(card, false)
+		view.position = -CardView.FULL_SIZE / 2.0
+		var frame := Node2D.new()
+		frame.scale = Vector2.ONE * height * 1.1 / CardView.FULL_SIZE.y
+		frame.add_child(view)
+		holder.add_child(frame)
 	else:
 		var side := height * (0.8 if hero else 0.7)
 		var picture := PieceIcon.make_picture(data, side, UnitSprite.merged_look(card), card.level)
