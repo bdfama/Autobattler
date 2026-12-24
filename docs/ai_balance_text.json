@@ -1,6 +1,6 @@
 {
   "rules_text": [
-    ["goal", "WispHalo is a roguelite deckbuilder autobattler for one player. A run is 3 worlds of 10 floors each, one boss on floor 10 of every world. Clearing the third boss is a won run (an endless mode follows, ignore it)."],
+    ["goal", "WispHalo is a roguelite deckbuilder autobattler for one player. A run is 2 worlds of 10 floors each, one boss on floor 10 of every world. Clearing the second boss is a won run (an endless mode follows, ignore it)."],
     ["players", "The Warrior (sheet PLAYERS) puts heroes on a board. The Mage places no heroes: the Mage fights alone with spells, merges spells, places totems and gets the skill cards of companions (heroes beside the board)."],
     ["player_hp", "Warrior 100 HP, Mage 90 HP, kept between fights. In a fight 1 HP counts as 7 points: an enemy hit of 70 points costs 10 HP. At 0 HP the run is over. HP is back to full at the start of a new world."],
     ["amounts_for_the_player", "Texts about the player show HP (Barrier: 22 block), the effects_json of the same card shows points (150). Heroes and enemies always count in points."],
@@ -11,22 +11,22 @@
     ["attacks_per_turn", "A unit makes a whole number of basic attacks per turn. Bonuses are flat: +1 attack per turn, or +1 every 2 turns."],
     ["mult", "All damage of your side to enemies is multiplied by the Mult. It starts every fight at x1 and grows with the ORDER of the elements you play. The gain of a card counts for that card itself."],
     ["card_types", "Chain: raises the Mult if it is the first card, the same element as the last one (+mult_same) or the opposite one (+mult_opposite). Another element breaks the combo: the Mult goes back to x1, and the sheet COMBOS entry of the two elements is cast. Bridge: never breaks, adds nothing, and the next Chain card may have any element (+mult_bridge). Detonate: hits with Mult x detonate_factor, then the Mult goes back to x1."],
-    ["mult_per_world", "The gains are multiplied by mult_gain_per_act: x1 in world 1, x1.25 in world 2, x1.5 in world 3."],
+    ["mult_per_world", "The gains are multiplied by mult_gain_per_act: x1 in world 1, x1.25 in world 2."],
     ["opposites", "Fire and Water, Earth and Lightning, Light and Dark."],
     ["element_wheel", "Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire: damage x element_strong; the other way round x element_weak. Light and Dark both do x element_strong to each other. A unit resists its own element by own_element_resist percent."],
     ["reactions", "Elemental damage marks an enemy. A hit of another element uses up the mark and sets off the COMBOS entry of the two elements at reaction_power (half) strength, at most once per reaction_cooldown seconds per enemy."],
     ["power", "Power multiplies the same damage as the Mult. It is x1 at the start of a run and is multiplied by power_per_win, power_per_elite or power_per_boss after every won fight."],
     ["recipes", "Four cards (any cards in hand, they cost no energy there) in the recipe slot make a super skill if their four elements match a recipe (sheet RECIPES), in any order. The cards in the slot lose no use. Every card in the right place, counted from the first until the first wrong one, adds +1 to the Mult of that hit. No recipe: half damage on one enemy."],
     ["death", "A hero that dies is gone for the rest of the run. The Warrior then picks a new hero (1 of 3)."],
-    ["heroes_on_board", "3 heroes on the board in world 1, 4 in world 2, 5 in world 3. At most 7 owned. A run starts with 1 hero (1 of 3) and 1 skill card (1 of 3); another hero after the 3rd won fight of a world, more from elites, shops and campfires."],
+    ["heroes_on_board", "3 heroes on the board in world 1, 4 in world 2, 5 from floor 6 of world 2. At most 7 owned. A run starts with 1 hero (1 of 3) and 1 skill card (1 of 3); another hero after the 3rd and 6th won fight of a world, more from elites, shops and campfires."],
     ["levels", "Getting a card you already own raises its level (1 to 4) for all copies. Heroes and spells level the same way. A level of a hero also gives a perk (1 of 3) and one more slot for a skill card."],
     ["merging", "Before each fight except the first: one free merge. Two heroes (one Nature, one Mech) become one hero, one level higher than the best of the two, with hybrid_stat_share of the stats of the other. The Mage merges two spells into one card that does both."],
-    ["enemy_growth", "Enemies grow per floor and per world, see FORMULAS and ENEMY_CURVE. From world 2 on normal and elite fights have extra enemies: 1 in world 2, 2 in world 3."],
-    ["bosses", "Each world ends with one of four bosses, each with its own rule (sheet BOSSES). The same boss can be met in world 1, 2 or 3 and gets stronger forms."],
+    ["enemy_growth", "Enemies grow per floor and per world, see FORMULAS and ENEMY_CURVE. From world 2 on normal and elite fights have extra enemies: 1 in world 2. From floor 6 of world 2 also the enemies and cards of min_act 3."],
+    ["bosses", "Each world ends with one of four bosses, each with its own rule (sheet BOSSES). The same boss can be met in world 1 (weakest form) or world 2 (ultimate form)."],
     ["elites", "A strong fight with better rewards (a relic, 2 of 5 cards, a recipe page, a new hero for the Warrior). One enemy curses you after elite_curse_turns turns, unless it dies first."],
     ["rewards", "Normal fight: gold and 1 of 4 cards. Elite: see elites. Boss: a relic, a recipe page and a buff tile (Warrior) or a totem (Mage). Interest: 1 gold per 10 gold held, at most 10 per fight."],
     ["relics", "Relics work for the whole run and there is no limit to how many you own."],
-    ["long_fights", "From fury_seconds on, every hit of both sides grows by fury_per_second per second. From overtime_seconds on, every enemy also hurts the player each second. After max_battle_seconds the fight is lost."]
+    ["long_fights", "From fury_seconds on, every hit of both sides grows by fury_per_second per second. Overtime: from turn overtime_turn (boss_overtime_turn in a boss fight) on, the player loses HP at the end of every turn: overtime_loss percent of max HP the first time and that much more every turn. When turn max_turns ends and an enemy still stands, the fight is lost."]
   ],
   "formulas": [
     ["enemy_scaling", "1 + enemy_scaling_per_floor x (floor - 1) + enemy_scaling_per_act x (world - 1)", "World 2, floor 1: 1 + 0 + 3.5 = 4.5"],

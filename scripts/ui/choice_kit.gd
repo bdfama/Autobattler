@@ -38,7 +38,7 @@ static func sentence(choice: Dictionary) -> String:
 	var said := ""
 	match choice["id"]:
 		&"hero":
-			said = "after your %s win in this world you choose a new hero." % ordinal(CardDB.rules.hero_pick_win)
+			said = "after your %s win in this world you choose a new hero." % ordinal(choice.get("win", CardDB.rules.hero_pick_wins[0]))
 			if not choice.get("sure", true):
 				said += " Whether that is here depends on the route."
 		&"recruit":

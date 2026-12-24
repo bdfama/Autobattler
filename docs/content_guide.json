@@ -1,7 +1,7 @@
 {
   "the_game": {
     "pitch": "WispHalo is a roguelite deckbuilder autobattler. You pick a class and a deck, place heroes on a board opposite enemies you can see, and the fight plays itself while you play spells and the skill cards of your heroes. The order of your cards decides how hard your side hits.",
-    "goal_of_a_run": "Clear 3 worlds with one boss at the end of each. After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
+    "goal_of_a_run": "Clear 2 worlds with one boss at the end of each (rules: worlds_per_run). After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
     "words": {
       "You / the Player": "The Warrior or the Mage. Stands beside the battlefield, has HP, can hold skills.",
       "Hero": "A unit that you place on the board.",
@@ -40,13 +40,13 @@
     "damage_stays": "Heroes keep their damage between fights. A hero that falls comes back on the bench missing {fallen_wound} of its HP (0.5 = half). There is no retreat: when You reach 0 HP the run is over."
   },
   "a_fight": {
-    "board": "7 columns wide and 10 rows deep: 5 rows for the enemies, 5 for you (2 front, 1 middle, 2 back). A hero in the zone of its class deals {zone_bonus} more damage (0.2 = +20%). Some battlefields miss cells, and worlds 2 and 3 have bad spots on the enemy half.",
+    "board": "7 columns wide and 10 rows deep: 5 rows for the enemies, 5 for you (2 front, 1 middle, 2 back). A hero in the zone of its class deals {zone_bonus} more damage (0.2 = +20%). Some battlefields miss cells, and worlds after the first have bad spots on the enemy half.",
     "energy_and_hand": "You start with {energy_per_round} energy (Mage +1) and get 1 every {energy_regen_seconds} seconds, up to {max_energy}. Placing a hero costs energy too. You draw {base_hand_size} cards, 1 more every {floors_per_extra_card} floors, and never hold more than {max_hand_size}.",
     "deck": "Cards never run out. A played card goes to the discard pile; when the draw pile is empty the discard is shuffled and dealt again.",
     "mana": "A unit gains {mana_per_attack} mana per attack and {mana_per_hit} when it is hit; heroes also gain some each second. A full bar gives you the hero's next skill as a card that costs no energy. Play it within {skill_card_seconds} seconds, or the hero casts it alone, without Mult for that card.",
     "damage": "Every point of Strength adds 1% to every hit (attacks, skills and spells). Block absorbs damage first; heroes and enemies start a fight with block_percent of their max HP as Block. A Crit does {crit_multiplier} times the damage.",
     "no_heroes": "With no heroes left the enemies walk to You and hit You. You can win without heroes: every hero fewer than {lone_wolf_spots} makes You stronger (Lone Wolf), and You attack when You hold at least one skill.",
-    "length": "A normal fight is meant to last 14 to 22 seconds, an elite 20 to 35 and a boss 30 to 50. After {overtime_seconds} seconds every enemy hurts You each second, after {max_battle_seconds} seconds the fight is lost."
+    "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, a boss 6 to 9. From turn {overtime_turn} (boss {boss_overtime_turn}) on You lose HP at the end of every turn, more each time. After turn {max_turns} the fight is lost."
   },
   "elements": {
     "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],

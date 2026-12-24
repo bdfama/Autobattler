@@ -55,6 +55,7 @@ element = 3
 figure = ExtResource("20_figure")
 card_look = &"gold"
 max_hp = 100
+card_power_per_act = Array[float]([1.3, 6.0, 10.0])
 starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_berserk"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("c_tidal_guard"), ExtResource("c_tidal_guard"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("17_v338d"), ExtResource("18_t6m4f"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("14_eprxc"), ExtResource("6_8ov8c"), ExtResource("7_fwuxe"), ExtResource("8_48voe"), ExtResource("9_8i4hq"), ExtResource("10_erjtx")])
 deck_cards = 20
 deck_skills = 3

@@ -1,12 +1,15 @@
 class_name BossRuleData
 extends Resource
-## The one rule of a boss. It has a form per world: weakest in world 1, ultimate in world 3
-## (and in Eternal). BossRules does the work in a fight; the player reads it from the start of the
+## The one rule of a boss. It has a form per world: weakest in world 1, ultimate in the last
+## world of a run (and in Eternal). BossRules does the work in a fight; the player reads it from the start of the
 ## world, so a build can prepare for it.
 
 const FORMS := 3
 ## What a form is called on screen.
 const FORM_NAMES: Array[String] = ["Weakened", "Awakened", "Ultimate"]
+
+## Worlds in a run (GameRules.worlds_per_run), set when the rules load.
+static var worlds: int = 2
 
 ## Also what BossRules matches on.
 @export var id: StringName
@@ -24,7 +27,7 @@ const FORM_NAMES: Array[String] = ["Weakened", "Awakened", "Ultimate"]
 
 ## Form in this act, from 0 to 2.
 static func form_of(act: int) -> int:
-	return clampi(act, 1, FORMS) - 1
+	return FORMS - 1 if act >= worlds else clampi(act, 1, FORMS) - 1
 
 
 static func form_name(act: int) -> String:
