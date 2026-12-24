@@ -21,6 +21,7 @@ var _bar_fill: ColorRect
 var _bar: ColorRect
 ## The World End words that replace "Turn n"; "" = none.
 var _words := ""
+var _hero_mult: Label
 var _glow := false
 var _time := 0.0
 
@@ -47,8 +48,18 @@ func _init() -> void:
 	button.size = Vector2(SIZE.x, 52)
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 22)
-	button.tooltip_text = "Space or Enter. The rest of your hand is discarded and everyone fights for one turn."
+	button.tooltip_text = "Space or Enter. Your hand stays and everyone fights for one turn."
 	add_child(button)
+	_hero_mult = UiKit.heading("", 15, UiKit.GLOW) # Below the button, where the bar runs later.
+	_hero_mult.name = "HeroMult"
+	_hero_mult.position = Vector2(0, 96)
+	_hero_mult.size = Vector2(SIZE.x, 20)
+	_hero_mult.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hero_mult.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_hero_mult.add_theme_constant_override("outline_size", 5)
+	_hero_mult.mouse_filter = Control.MOUSE_FILTER_PASS
+	_hero_mult.tooltip_text = "Attacks of your heroes are multiplied by the Mult too. A Detonate before End turn uses it up."
+	add_child(_hero_mult)
 	_bar = ColorRect.new()
 	_bar.name = "Progress"
 	_bar.color = UiKit.OUTLINE
@@ -76,6 +87,12 @@ func show_turn(turn: int, running: bool, progress: float, nothing_left: bool) ->
 		queue_redraw()
 
 
+## The Mult your heroes will hit with after End turn; 0 = nothing to say (no heroes, or the turn runs).
+func show_hero_mult(value: float) -> void:
+	_hero_mult.visible = value > 0.0
+	_hero_mult.text = "Heroes hit at x%.1f" % value
+
+
 ## World End: `percent` of max HP is lost at the end of this turn (0 before turn `end_from`);
 ## `spared`: not by your side. Call before `show_turn`.
 func show_limit(turn: int, end_from: int, percent: int, spared: bool) -> void:
@@ -94,7 +111,7 @@ func show_limit(turn: int, end_from: int, percent: int, spared: bool) -> void:
 		font_size = 14
 	_label.add_theme_color_override("font_color", color)
 	_label.add_theme_font_size_override("font_size", font_size)
-	button.tooltip_text = "Space or Enter. The rest of your hand is discarded and everyone fights for one turn.\n" \
+	button.tooltip_text = "Space or Enter. Your hand stays and everyone fights for one turn.\n" \
 		+ "This is turn %d. " % turn + "World End: from the end of turn %d everyone loses 25%%, then 50%%, 75%% and 100%% of max HP." % end_from
 
 

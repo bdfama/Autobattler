@@ -34,10 +34,10 @@ var reserve: Array[CardData] = []
 ## Heroes that died this run, as they were; shops sell them back (buy_back).
 var fallen: Array[CardInstance] = []
 ## Choices waiting for the player, oldest first: {"kind": &"deck_hero" | &"deck_skill" |
-## &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
+## &"deck_spell" | &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
 ## The deck_hero pick that replaces a fallen hero also has "level": int and "exclude": Array[CardData].
 var pending_picks: Array[Dictionary] = []
-## Hero picks given for visited places of this world (rules.hero_pick_places).
+## Above 0 once place rules.slot_place of this world has given its slot and pick.
 var world_picks: int = 0
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
@@ -746,7 +746,7 @@ func available_nodes() -> Array[int]:
 
 ## The choices the map still holds, so it can announce them: node index -> Array of
 ## {"id": StringName} for every node still reachable (from `from` if that is one of
-## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero", &"recruit",
+## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero" (with a slot) or &"spells", &"recruit",
 ## &"tile" or &"totem", &"relic", &"recipe", &"reward" (also "count": picks), &"fallen".
 ## Changes nothing, no rng.
 func choices_ahead(from: int = -1) -> Dictionary:
@@ -754,7 +754,6 @@ func choices_ahead(from: int = -1) -> Dictionary:
 	var start := available_nodes()
 	if start.has(from):
 		start = [from]
-	var hero_place := _places_done() + places_to_hero_pick() ## The next one; then every so many places.
 	var open := {} ## Node index -> true: can still be reached.
 	for index in start:
 		open[index] = true
@@ -766,10 +765,10 @@ func choices_ahead(from: int = -1) -> Dictionary:
 		var boss := node.type == MapNode.Type.BOSS
 		var list: Array[Dictionary] = []
 		var add := func(id: StringName) -> void: list.append({"id": id})
-		var place := node.floor_index + 1
-		if place == hero_place or (place > hero_place and place % rules.hero_pick_places == 0):
+		if _place_pays() and node.floor_index + 1 == rules.slot_place:
+			add.call(&"hero" if places_heroes() else &"spells")
+		if _boss_pays() and node.floor_index == act_floors() - 1:
 			add.call(&"hero")
-			list.back()["place"] = place
 		if elite:
 			add.call(&"recruit")
 		if boss:
@@ -800,23 +799,45 @@ func _places_done() -> int:
 	return map[current_node].floor_index + 1 if current_node >= 0 else 0
 
 
-## Places still to visit, of any kind, for the next hero pick of this world.
+## Place rules.slot_place of this world still has to give its slot and pick.
+func _place_pays() -> bool:
+	return world_picks == 0 and act <= rules.slot_worlds
+
+
+## The boss of this world will give a slot and a hero.
+func _boss_pays() -> bool:
+	return places_heroes() and rules.slot_bosses.has(act) and not pending_next_act
+
+
+## Places still to do, of any kind, for the next slot and hero (or spells); 0 = none in this world.
 func places_to_hero_pick() -> int:
-	return maxi((world_picks + 1) * rules.hero_pick_places - _places_done(), 1)
+	if _place_pays():
+		return maxi(rules.slot_place - _places_done(), 1)
+	return maxi(act_floors() - _places_done(), 0) if _boss_pays() else 0
 
 
-## Every rules.hero_pick_places places bring a hero pick: a fight counts when it is won, any other
-## place on arrival. The map shows the pick when you get back there.
+## Gives the pick (and with it the slot, see board_limit) once place rules.slot_place is done:
+## a fight when it is won, any other place on arrival. The map shows it when you get back there.
 func _give_place_pick() -> void:
-	if _places_done() >= (world_picks + 1) * rules.hero_pick_places:
-		world_picks += 1
+	if not _place_pays() or _places_done() < rules.slot_place:
+		return
+	world_picks = 1
+	if places_heroes():
 		_queue_pick(&"deck_hero", &"places")
-		pending_picks.back()["places"] = _places_done()
+	else:
+		for i in rules.place_spells:
+			_queue_pick(&"deck_spell", &"places")
 
 
-## A save from when won fights gave the hero picks: the places before this one count as paid.
-func settle_place_picks() -> void:
-	world_picks = maxi(world_picks, (_places_done() - 1) / rules.hero_pick_places)
+## A save from older rules: a place already passed counts as paid, and heroes without a slot go
+## to the bench, the lowest levels first.
+func settle_slots() -> void:
+	if _places_done() > rules.slot_place:
+		world_picks = maxi(world_picks, 1)
+	var placed: Array = board.values().filter(func(c: CardInstance) -> bool: return not c.data.is_totem())
+	placed.sort_custom(func(a: CardInstance, b: CardInstance) -> bool: return a.level > b.level)
+	for hero: CardInstance in placed.slice(board_limit()):
+		bench_hero(hero)
 
 
 ## Moves to a map node. Returns the screen to open.
@@ -940,6 +961,9 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		else:
 			_offer_totems()
 		if map[current_node].floor_index == act_floors() - 1:
+			if _boss_pays():
+				_queue_pick(&"deck_hero", &"boss")
+				pending_picks.back()["world"] = act
 			pending_next_act = true
 			if act == 2:
 				_goal_event(&"boss_world_2")
@@ -1277,18 +1301,15 @@ func bench() -> Array[CardInstance]:
 
 # ---------------------------------------------------------------- places and picks
 
-## Heroes that can stand on the board now; totems do not count. A run with fewer worlds gets one
-## more place late in its last world and keeps it, up to what world 3 gives.
+## Heroes that can stand on the board now (the slots, see GameRules); totems do not count.
 func board_limit() -> int:
-	var limit := _places_in(act)
-	var from := rules.last_world_place_floor
-	if from > 0 and (is_eternal() or (act == rules.worlds_per_run and floor_number() >= from)):
-		limit = maxi(limit, mini(_places_in(rules.worlds_per_run) + 1, _places_in(GameRules.MAX_WORLDS)))
-	return mini(limit, roster_limit())
-
-
-func _places_in(world: int) -> int:
-	return rules.hero_places[clampi(world, 1, rules.hero_places.size()) - 1]
+	var slots := rules.start_slots + mini(act - 1, rules.slot_worlds)
+	if act <= rules.slot_worlds and world_picks > 0:
+		slots += 1
+	for world in rules.slot_bosses:
+		if world < act or (world == act and pending_next_act):
+			slots += 1
+	return mini(slots, roster_limit())
 
 
 ## Heroes you can own at once, on the board or not; totems do not count.
@@ -1305,12 +1326,14 @@ static func _is_hero(data: CardData) -> bool:
 	return data.kind == CardData.Kind.HERO and not data.is_totem()
 
 
-## True if this would be a hero you have no place for.
+## True if this would be a hero or totem you have no place for.
 func _roster_refuses(data: CardData) -> bool:
+	if data.is_totem():
+		return totems().size() >= rules.max_totems and find_instance(data) == null
 	return _is_hero(data) and heroes().size() >= roster_limit() and find_instance(data) == null
 
 
-## `why` tells the screens where the pick comes from: &"start", &"places", &"fallen" (the pick also
+## `why` tells the screens where the pick comes from: &"start", &"places", &"boss" (with "world"), &"fallen" (the pick also
 ## gets "fallen": the name of who died), &"elite" or &"campfire". Old saves have none.
 func _queue_pick(kind: StringName, why: StringName = &"") -> void:
 	var options: Array[CardData] = []
@@ -1365,19 +1388,28 @@ func pick_level(data: CardData) -> int:
 	return level
 
 
-## Only a recruit can be turned down.
+## Only a recruit or a spell can be turned down.
 func skip_pick() -> bool:
-	if next_pick().get("kind") != &"recruit":
+	if next_pick().get("kind") not in [&"recruit", &"deck_spell"]:
 		return false
 	pending_picks.pop_front()
 	changed.emit()
 	return true
 
 
-## deck_skill comes from the reserve; a recruit is any other hero, often one you own.
+## deck_skill comes from the reserve; a deck_spell is any spell, often one you own (it levels up);
+## a recruit is any other hero, often one you own. A class that places no heroes gets no hero
+## picks after the start, so its recruits can also be the heroes left in its deck.
 func _roll_pick(kind: StringName) -> Array[CardData]:
+	if kind == &"deck_spell":
+		return _draw_offers(_offer_pool().filter(func(c: CardData) -> bool: return c.is_castable()),
+				PICK_OPTIONS, _is_known_spell, rules.known_spell_share, true)
 	if kind == &"recruit":
-		return _draw_offers(_recruit_pool(), PICK_OPTIONS, _is_known_hero, rules.known_hero_share, false)
+		var pool := _recruit_pool()
+		if not places_heroes():
+			pool.append_array(reserve.filter(func(c: CardData) -> bool:
+				return _is_hero(c) and not c.shelved and _suits(c) and can_acquire(c)))
+		return _draw_offers(pool, PICK_OPTIONS, _is_known_hero, rules.known_hero_share, false)
 	var pool := reserve.filter(func(c: CardData) -> bool:
 		return c.is_gear() and not c.shelved and _suits(c) and can_acquire(c))
 	return _draw_offers(pool, PICK_OPTIONS, Callable(), 0.0, false)
@@ -1739,7 +1771,8 @@ func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
 	if _roster_refuses(data):
-		return "Your roster is full (%d heroes)." % roster_limit()
+		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
+				else "Your roster is full (%d heroes)." % roster_limit()
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
 	if data.kind == CardData.Kind.HERO:
 		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
@@ -1760,6 +1793,18 @@ func upgradable_spells() -> Array[CardInstance]:
 		if card.data.is_castable() and card.level < rules.max_level and find_instance(card.data) == card:
 			list.append(card)
 	return list
+
+
+## Shop price of the next level of a spell: that of its lowest copy.
+func upgrade_price(data: CardData) -> int:
+	var level: int = copies_of(data).map(func(c: CardInstance) -> int: return c.level).min()
+	return rules.upgrade_spell_prices[clampi(level, 1, rules.upgrade_spell_prices.size()) - 1]
+
+
+## 0 when there is nothing to upgrade.
+func cheapest_upgrade() -> int:
+	var prices := upgradable_spells().map(func(c: CardInstance) -> int: return upgrade_price(c.data))
+	return 0 if prices.is_empty() else prices.min()
 
 
 ## Levels up every copy of a spell and lets the player pick a perk.

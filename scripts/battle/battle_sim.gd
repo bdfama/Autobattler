@@ -54,8 +54,6 @@ const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical
 	"Reflect": &"physical"}
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
 const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
-## HP You pay yourself: Lone Wolf does not lower it.
-const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
 const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
@@ -127,7 +125,7 @@ var biggest_hit: int = 0
 var cards_played: int = 0
 
 var _events: Array[Dictionary] = []
-## The player's gear holder; null = no You rules (no Lone Wolf, no own attacks).
+## The player's gear holder; null = no You rules (no own attacks).
 var _you: CardInstance = null
 var _you_fights: bool = false
 ## Your own skills, and how many turns each has charged (full = ready).
@@ -144,8 +142,6 @@ var lost_to_world_end: bool = false
 ## comes back.
 var _world_ending: int = 0 ## The percent of the step being resolved; 0 = none.
 var _run_max_hp: int = 1
-## Damage on You is divided by this (Lone Wolf); costs You pay yourself are not.
-var _you_toughness: float = 1.0
 var _lifesteal_pool: float = 0.0
 ## Target of the SELF effects of the spell being played.
 var _spell_focus: BattleUnit = null
@@ -186,6 +182,8 @@ var _magic: bool = false
 var _spell: Dictionary = {}
 ## Factor on the damage of cards in this world (PlayerClassData.card_power()); set before start().
 var card_power: float = 1.0
+## Part of a hit that You take (PlayerClassData.damage_taken); set before start().
+var damage_taken: float = 0.25
 ## Heroes that fell this fight, first one first.
 var _fallen: Array[BattleUnit] = []
 ## Extra percent damage of the reaction that is resolving ("reaction" stat).
@@ -321,7 +319,7 @@ func _start_cell(cell: Vector2i, taken: Dictionary, rows_from: int, rows_to: int
 	return free
 
 
-## The player as a fighter (with gear) and the Lone Wolf bonus (whenever `you` is given).
+## The player as a fighter (with gear) and what relics give You (whenever `you` is given).
 func _setup_you(floor_number: int, act: int) -> void:
 	if _you == null:
 		return
@@ -339,8 +337,7 @@ func _setup_you(floor_number: int, act: int) -> void:
 			for perk in item.perks:
 				perk.apply_to_unit(commander)
 		_add_skills(commander, _you)
-	var empty := _empty_spots()
-	var strength := empty * rules.lone_wolf_strength
+	var strength := 0
 	var hp_percent := 0
 	for relic in relics:
 		for effect in relic.effects:
@@ -348,23 +345,9 @@ func _setup_you(floor_number: int, act: int) -> void:
 				strength += effect.you_strength(_hero_count)
 				hp_percent += effect.you_hp_percent()
 	commander.strength += strength
-	_you_toughness = 1.0 + empty * rules.lone_wolf_hp
 	commander.max_hp = int(round(commander.max_hp * (1.0 + hp_percent / 100.0)))
 	# The same fraction as in the run, so bonus HP never heals you between fights.
 	commander.hp = maxi(floori(commander.max_hp * health), 1)
-
-
-func _empty_spots() -> int:
-	return maxi(rules.lone_wolf_spots - _hero_count, 0)
-
-
-## Lone Wolf bonuses of this fight, for the UI: empty spots and percentages.
-## "less_damage" is the share of damage You don't take; "hp" is always 0 (the bar stays).
-func you_bonus() -> Dictionary:
-	var empty := _empty_spots() if _you != null else 0
-	return {"spots": empty, "strength": empty * rules.lone_wolf_strength,
-		"hp": 0,
-		"less_damage": int(round((1.0 - 1.0 / (1.0 + empty * rules.lone_wolf_hp)) * 100.0))}
 
 
 ## Hybrid heroes: a share of the merged-in hero's stats, plus its on-hit effects and ability.
@@ -767,6 +750,15 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 	unit.attack += data.bonus_attack * level
 	unit.max_hp += data.bonus_hp * level
 	unit.hp += data.bonus_hp * level
+	if data.bonus_hp_percent != 0:
+		var more := roundi(unit.max_hp * data.bonus_hp_percent * level / 100.0)
+		unit.max_hp += more
+		unit.hp += more
+	unit.block_percent += data.bonus_block_percent * level
+	if data.bonus_thorns != 0:
+		unit.change_status(BattleUnit.Status.THORNS, data.bonus_thorns * level)
+	if not data.bonus_stats.is_empty():
+		add_mod(unit, "gear:%s" % data.id, data.gear_stats(level), 0.0)
 	unit.crit_chance += data.bonus_crit * level
 	unit.bonus_hits += data.bonus_attacks * level
 	unit.strength += data.bonus_strength * level
@@ -803,7 +795,7 @@ func start() -> Array[Dictionary]:
 	_emit("turn_start", {"turn": turn})
 	_emit("mult", {"value": mult.value(), "gain": mult.value() - 1.0, "id": &"start", "index": -1})
 	# Set directly: it is what the unit brings, not Block that somebody gave.
-	for unit in units:
+	for unit: BattleUnit in units + ([commander] as Array[BattleUnit]):
 		unit.block += int(round(unit.max_hp * unit.block_percent / 100.0))
 	for relic in relics:
 		for effect in relic.effects:
@@ -2695,7 +2687,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 		if finished:
 			break
 		if skill.has("shield"):
-			gain_block(ally, HeroSkill.amount(power, skill["shield"], hero_class.support_share))
+			gain_block(ally, HeroSkill.shield_amount(hero_class, power, skill["shield"]))
 		if skill.has("heal"):
 			heal(ally, HeroSkill.amount(power, skill["heal"], hero_class.support_share))
 		if skill.has("mana") and ally != unit:
@@ -2754,11 +2746,7 @@ func _timing_factor(hero_class: HeroClassData) -> float:
 
 ## Power of the own or merged-in skills, including what the other half adds (capped).
 func _merged_power(unit: BattleUnit, of_part: bool) -> float:
-	var power := unit.skill_power(of_part)
-	if unit.part_power <= 0.0:
-		return power
-	var total := (power + unit.skill_power(not of_part) * rules.merge_power_share) * (1.0 + unit.merge_bonus)
-	return minf(total, power * rules.merge_power_cap)
+	return unit.total_skill_power(rules, of_part)
 
 
 func _deal_skill_damage(source: BattleUnit, target: BattleUnit, amount: int, magic: bool) -> void:
@@ -3030,7 +3018,7 @@ func _attack_interval(unit: BattleUnit, extra: float = 0.0) -> float:
 
 func _tick_statuses(unit: BattleUnit) -> void:
 	# The player is hit softer than heroes, also by damage over time.
-	var factor := _player_factor() if unit.is_commander else 1.0
+	var factor := damage_taken if unit.is_commander else 1.0
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
 		_source = unit.status_rows.get(BattleUnit.Status.BURN, {})
@@ -3076,11 +3064,6 @@ func _finish(p_winner: String) -> void:
 		unit.target = null
 	commander.target = null
 	_emit("battle_end", {"winner": winner, "player_hp": _run_hp(), "seconds": tick / float(TICKS_PER_SECOND)})
-
-
-## Without heroes from the start You are the target all fight long: high risk, high reward.
-func _player_factor() -> float:
-	return rules.solo_damage_factor if _you != null and _hero_count == 0 else rules.player_damage_factor
 
 
 ## The player's HP on the run's scale: the same fraction of the run's max, rounded up.
@@ -3706,9 +3689,7 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 				if effect != null:
 					damage *= effect.damage_multiplier(element)
 	if target.is_commander and source.team == Team.ENEMY:
-		damage *= _player_factor()
-	if target.is_commander and source != target:
-		damage /= _you_toughness
+		damage *= damage_taken
 	return damage
 
 
@@ -3719,27 +3700,13 @@ func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	return mult.hit_value() if _mult_override < 0.0 else _mult_override
 
 
-## What each element of the wheel is strong against.
-const WHEEL := {
-	CardData.Element.FIRE: CardData.Element.EARTH,
-	CardData.Element.EARTH: CardData.Element.LIGHTNING,
-	CardData.Element.LIGHTNING: CardData.Element.WATER,
-	CardData.Element.WATER: CardData.Element.FIRE,
-}
-
-
-## Element wheel: Fire > Earth > Lightning > Water > Fire. Light and Dark are strong against
-## each other. An element hits its own for element_same. Everything else is 1.
+## Opposite elements (TeamMult.OPPOSITES) are strong against each other, both ways. An element
+## hits its own for element_same. Everything else is 1.
 static func element_factor(p_rules: GameRules, attack_element: int, target_element: int) -> float:
+	if TeamMult.opposites(attack_element, target_element):
+		return p_rules.element_strong
 	if attack_element == target_element and attack_element != CardData.Element.NEUTRAL:
 		return p_rules.element_same
-	if WHEEL.get(attack_element, -1) == target_element:
-		return p_rules.element_strong
-	if WHEEL.get(target_element, -1) == attack_element:
-		return p_rules.element_weak
-	var pair := [attack_element, target_element]
-	if pair.has(CardData.Element.LIGHT) and pair.has(CardData.Element.DARK):
-		return p_rules.element_strong
 	return 1.0
 
 
@@ -3921,8 +3888,6 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 			amount = fusion_rules.redirected(self, source, target, amount)
 	if boss_rules != null:
 		amount = boss_rules.incoming(target, amount)
-	if target.is_commander and amount > 0 and not cause in SELF_COSTS: # A share of the whole bar.
-		amount = maxi(int(round(amount / _you_toughness)), 1)
 	var unmultiplied := amount
 	if multiplied and not cause in NO_MULT_CAUSES:
 		amount = int(round(amount * _mult_factor(source, target)))

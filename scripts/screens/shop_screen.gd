@@ -149,7 +149,8 @@ func _fill_card(slot: Control, key: String, index: int) -> void:
 	slot.add_child(tile)
 	if not RunState.can_acquire(card):
 		tile.dim()
-		slot.add_child(_price_plate(-1, "Roster full" if _roster_full(card) else "Max level"))
+		var full := "%d totems max" % RunState.rules.max_totems if card.is_totem() else "Roster full"
+		slot.add_child(_price_plate(-1, full if _roster_full(card) else "Max level"))
 		return
 	slot.add_child(_price_plate(card.get_shop_price()))
 
@@ -219,13 +220,13 @@ func _fill_service(slot: Control, index: int) -> void:
 	var rules := RunState.rules
 	var removing := index == 0
 	slot.name = "Service_%d" % index # Not "Offer_": a reroll leaves it.
-	var price := rules.remove_price if removing else rules.upgrade_spell_price
+	var price := rules.remove_price if removing else RunState.cheapest_upgrade()
 	var used := _removed_here if removing else _upgraded_here
 	var nothing := RunState.deck.size() <= 1 if removing else RunState.upgradable_spells().is_empty()
 	var tile := OfferTile.new().setup(load(OfferTile.DIR + ("remove.png" if removing else "upgrade.png")), false)
 	tile.name = "Remove" if removing else "Upgrade"
 	tile.tooltip_text = ("Remove a card, hero or skill from your deck" if removing \
-		else "Upgrade a spell: all its copies gain a level") + " (once per shop)"
+		else "Upgrade a spell: all its copies gain a level. The price goes up with its level: %s" % ", ".join(rules.upgrade_spell_prices)) + " (once per shop)"
 	if used:
 		tile.tooltip_text += "\nAlready used in this shop."
 	elif nothing:
@@ -391,14 +392,18 @@ func _open_card(key: String, index: int) -> void:
 	var origin: CardInstance.Origin = _origins[index] if key == "heroes" else CardInstance.Origin.NONE
 	var info := OfferPopup.card_info(card, RunState.level_after_acquire(card), origin)
 	if _roster_full(card):
-		info["refused"] = "Roster full (%d heroes)" % RunState.roster_limit()
+		info["refused"] = "%d totems is the most" % RunState.rules.max_totems if card.is_totem() \
+				else "Roster full (%d heroes)" % RunState.roster_limit()
 	_show_offer(info, _buy.bind(key, index))
 
 
-## A new hero you have no place for.
+## A new hero or totem you have no place for.
 func _roster_full(card: CardData) -> bool:
-	return card.kind == CardData.Kind.HERO and not card.is_totem() and RunState.find_instance(card) == null \
-		and RunState.heroes().size() >= RunState.roster_limit()
+	if card.kind != CardData.Kind.HERO or RunState.find_instance(card) != null:
+		return false
+	if card.is_totem():
+		return RunState.totems().size() >= RunState.rules.max_totems
+	return RunState.heroes().size() >= RunState.roster_limit()
 
 
 func _open_relic(index: int) -> void:
@@ -537,9 +542,11 @@ func _buy_relic(index: int) -> void:
 
 
 func _upgrade() -> void:
-	var picker := DeckPicker.new().setup(DeckPicker.Mode.UPGRADE, "Upgrade which spell?")
+	var picker := DeckPicker.new()
+	picker.price_of = func(card: CardInstance) -> int: return RunState.upgrade_price(card.data)
+	picker.setup(DeckPicker.Mode.UPGRADE, "Upgrade which spell?")
 	picker.picked.connect(func(card: CardInstance) -> void:
-		if RunState.spend_gold(RunState.rules.upgrade_spell_price):
+		if RunState.spend_gold(RunState.upgrade_price(card.data)):
 			_message = RunState.upgrade_spell(card.data)
 			Sfx.play("coin")
 			_upgraded_here = true

@@ -8,6 +8,8 @@ signal cancelled
 enum Mode { VIEW, REMOVE, UPGRADE }
 
 var mode: Mode = Mode.VIEW
+## CardInstance -> gold, set before setup(): the price goes under each card.
+var price_of: Callable
 
 
 func setup(p_mode: Mode, title_text: String) -> DeckPicker:
@@ -74,8 +76,21 @@ func _add_section(parent: Control, title_text: String, cards: Array) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	parent.add_child(grid)
 	for card: CardInstance in cards:
-		var view := CardView.new().setup_instance(card, mode != Mode.VIEW)
+		var price: int = price_of.call(card) if price_of.is_valid() else 0
+		var affordable := price <= RunState.gold
+		var view := CardView.new().setup_instance(card, mode != Mode.VIEW and affordable)
 		view.pressed.connect(func() -> void:
 			picked.emit(card)
 			queue_free())
-		grid.add_child(view)
+		if not price_of.is_valid():
+			grid.add_child(view)
+			continue
+		if not affordable:
+			view.modulate = Color(0.55, 0.55, 0.55)
+		var column := VBoxContainer.new()
+		column.add_child(view)
+		var tag := UiKit.stat("coin", str(price), 20, UiKit.GOLD if affordable else UiKit.WORSE)
+		tag.name = "Price"
+		tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(tag)
+		grid.add_child(column)

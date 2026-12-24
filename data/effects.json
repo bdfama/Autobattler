@@ -108,6 +108,8 @@
 "player_skill/echo": {"name":"Echo","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"two sound rings of lightning around You"},
 "player_skill/iron_thorns": {"name":"Iron Thorns","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"iron thorns that grow around You"},
 "player_skill/last_order": {"name":"Last Order","status":"dummy","look":"none","made":"nothing","priority":1,"cost":8,"need":"burning banner that slams down"},
+"player_skill/lone_wolf_dark": {"name":"Lone Wolf: Hunt","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"dark wolf spirit that howls and circles You"},
+"player_skill/lone_wolf_light": {"name":"Lone Wolf: Guard","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"white wolf spirit that lies down in front of You"},
 "player_skill/meteor": {"name":"Meteor","status":"dummy","look":"none","made":"nothing","priority":1,"cost":8,"need":"meteor that falls and leaves a crater"},
 "player_skill/rally": {"name":"Rally","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"war horn with lightning waves over the heroes"},
 "player_skill/shield_wall": {"name":"Shield Wall","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"row of golden shields in front of the heroes"},

@@ -29,7 +29,7 @@
       "boss": "Gold, a card, 1 of 3 relics and 1 of 3 charms. The first three bosses also give a buff tile: tier 1, 2 and 3, and you choose the one for front, middle or back.",
       "interest": "After a won fight you get 1 extra gold for every {interest_step} gold you held, at most {interest_max}."
     },
-    "shop": "{shop_heroes} heroes, {shop_gear} skill card, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, cleansing an affliction {cleanse_price}, upgrading a spell {upgrade_spell_price}. Card prices follow the rarity unless shop_price is set: Common 40, Uncommon 60, Rare 85, Epic 100, Legendary 120.",
+    "shop": "{shop_heroes} heroes, {shop_gear} skill card, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, cleansing an affliction {cleanse_price}, upgrading a spell from level 1, 2 or 3 {upgrade_spell_prices}. Card prices follow the rarity unless shop_price is set: Common 40, Uncommon 60, Rare 85, Epic 100, Legendary 120.",
     "campfire_options": {
       "Rest": "Heals You {rest_heal_percent}% and every hero fully.",
       "Remove": "Take a card out of the deck.",
@@ -45,12 +45,12 @@
     "deck": "Cards never run out. A played card goes to the discard pile; when the draw pile is empty the discard is shuffled and dealt again.",
     "mana": "A unit gains {mana_per_attack} mana per attack and {mana_per_hit} when it is hit; heroes also gain some each second. A full bar gives you the hero's next skill as a card that costs no energy. Play it within {skill_card_seconds} seconds, or the hero casts it alone, without Mult for that card.",
     "damage": "Every point of Strength adds 1% to every hit (attacks, skills and spells). Block absorbs damage first; heroes and enemies start a fight with block_percent of their max HP as Block. A Crit does {crit_multiplier} times the damage.",
-    "no_heroes": "With no heroes left the enemies walk to You and hit You. You can win without heroes: every hero fewer than {lone_wolf_spots} makes You stronger (Lone Wolf), and You attack when You hold at least one skill.",
+    "no_heroes": "With no heroes left the enemies walk to You and hit You. A fixed share of each hit reaches You (damage_taken of the player). You can win without heroes, and You attack when You hold at least one skill.",
     "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, a boss 6 to 9. When turn {world_end_turn} ends the World End begins: everyone on both sides and You lose 25% of max HP, then 50%, 75% and 100% after each later turn. Block does not help. If all enemies fall with You, You win with 1 HP."
   },
   "elements": {
     "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],
-    "wheel": "Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire: {element_strong} times the damage, and {element_weak} times the other way round. Light and Dark deal {element_strong} times to each other.",
+    "wheel": "Opposites are strong against each other, both ways: Fire and Water, Earth and Lightning, Light and Dark deal {element_strong} times the damage.",
     "own_element": "Damage of the same element as the target counts {element_same} times.",
     "marks_and_reactions": "Elemental damage of your side marks an enemy. Damage of another element uses the mark up and sets off a reaction: the skill combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown} seconds per enemy.",
     "skill_combos": "Two active skill cards of different elements on the same hero, or fused into one, cast their skill combo instead."

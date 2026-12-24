@@ -202,6 +202,11 @@ static func damage(power: float, factor: float, share: float) -> int:
 	return amount(power, factor * DAMAGE_FACTOR, share)
 
 
+## Block that a skill gives each unit it reaches.
+static func shield_amount(hero_class: HeroClassData, power: float, factor: float) -> int:
+	return amount(power, factor * hero_class.defense_factor, hero_class.support_share)
+
+
 static func amount(power: float, factor: float, share: float) -> int:
 	return maxi(int(round(power * factor * share)), 1)
 
@@ -218,7 +223,7 @@ static func describe_short(unit: UnitData, index: int, level: int, power: float)
 	if skill.has("status") and status != NO_STATUS:
 		parts.append("%d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]] if is_dot(status) else "%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_seconds(status, skill["status"], share))])
 	if skill.has("shield"):
-		parts.append("%d Block" % amount(power, skill["shield"], hero_class.support_share))
+		parts.append("%d Block" % shield_amount(hero_class, power, skill["shield"]))
 	if skill.has("heal"):
 		parts.append("heal %d" % amount(power, skill["heal"], hero_class.support_share))
 	if skill.has("buff"):
@@ -249,7 +254,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		parts.append("Always sets off its mark")
 	var support: String = HeroClassData.REACH_TEXT[hero_class.support_reach]
 	if skill.has("shield"):
-		parts.append("Give %d Block to %s" % [amount(power, skill["shield"], hero_class.support_share), support])
+		parts.append("Give %d Block to %s" % [shield_amount(hero_class, power, skill["shield"]), support])
 	if skill.has("heal"):
 		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
 	if skill.has("mana"):
