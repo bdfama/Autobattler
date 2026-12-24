@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_wygho"]
 [ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="3_7oxa2"]
 
-[sub_resource type="Resource" id="Resource_ogfwe"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_wygho")
 stacks = 1
 per_level = 0
@@ -15,4 +15,4 @@ id = &"flame_strike"
 display_name = "Flame Strike"
 for_heroes = false
 stackable = false
-on_hit_effects = Array[ExtResource("1_dlr1c")]([SubResource("Resource_ogfwe")])
+on_hit_effects = Array[ExtResource("1_dlr1c")]([SubResource("Terms_1")])

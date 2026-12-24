@@ -14,5 +14,5 @@ hero_class = ExtResource("2_class")
 hero_type = 1
 theme = "lion banner war commander"
 skill_names = PackedStringArray("Scorching Arc", "Burning Edge", "Ember Ward", "Inferno Pulse", "Blaze Volley", "Heatwave", "Hellfire Crown", "Phoenix Surge", "Cataclysm Core", "Eruption Protocol", "Cinder Bolt", "Flame Trap", "Scorching Arc", "Burning Edge", "Ember Ward", "Inferno Pulse")
-skill_statuses = Array[int]([-1, 4, -1, 0, -1, -1, -1, 4, -1, 0, 4, -1, -1, 7, 0, 4])
+skill_statuses = Array[int]([-1, 4, -1, 0, -1, -1, -1, 4, -1, 0, 4, -1, -1, 4, 0, 4])
 skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0])

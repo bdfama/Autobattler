@@ -18,8 +18,8 @@ func damage_multiplier(_element: CardData.Element) -> float:
 	return 1.0
 
 
-## Percent more attack for You.
-func you_attack_percent(_hero_count: int) -> int:
+## Strength for You.
+func you_strength(_hero_count: int) -> int:
 	return 0
 
 

@@ -7,15 +7,24 @@
 
 [sub_resource type="Resource" id="Resource_4n4cj"]
 script = ExtResource("2_0we4o")
-amount = 150
-per_level = 50
+amount = 95
+per_level = 35
+target = 4
+
+[sub_resource type="Resource" id="Linger"]
+script = ExtResource("2_0we4o")
+amount = 20
+per_level = 6
 target = 4
 
 [resource]
 script = ExtResource("3_weur8")
 id = &"healing_potion"
 display_name = "Healing Potion"
-element = 2
+element = 1
 aim_radius = 2.2
 effects = Array[ExtResource("1_8r5q6")]([SubResource("Resource_4n4cj")])
 art = ExtResource("art")
+linger_turns = 1
+linger_effects = Array[ExtResource("1_8r5q6")]([SubResource("Linger")])
+linger_kind = &"rain"

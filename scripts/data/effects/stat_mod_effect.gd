@@ -7,14 +7,12 @@ extends Effect
 enum When { ALWAYS, OPENING, LATE }
 
 ## On/off keys: the amount does not grow with level.
-const FLAGS: Array[String] = ["undying", "unstoppable", "rootproof", "endless_burn"]
+const FLAGS: Array[String] = ["undying", "unstoppable", "endless_burn"]
 ## Keys where a positive amount is bad for the unit.
 const BAD_WHEN_POSITIVE: Array[String] = ["taken", "miss", "endless_burn"]
 const WORDS := {
-	"attack": "%s%% attack", "magic": "%s%% magic damage", "armor": "%s armor", "magic_resist": "%s magic resist",
-	"crit": "%s%% crit chance", "resist": "%s elemental resist",
-	"dealt": "%s%% damage", "taken": "%s%% damage taken",
-	"crit_damage": "%s%% crit damage", "healed": "%s%% healing received", "lifesteal": "%s%% lifesteal",
+	"strength": "%s Strength", "crit": "%s%% Crit", "taken": "%s%% damage taken",
+	"crit_damage": "%s%% Crit damage", "healed": "%s%% healing received", "lifesteal": "%s%% lifesteal",
 	"dodge": "%s%% dodge", "miss": "%s%% miss chance", "reaction": "%s%% reaction damage",
 }
 
@@ -78,9 +76,7 @@ static func _stat_word(stat: String, value: float) -> String:
 		"undying":
 			return "can't drop below 1 HP"
 		"unstoppable":
-			return "immune to stun, root, silence and disarm"
-		"rootproof":
-			return "immune to root"
+			return "immune to Stun"
 		"endless_burn":
 			return "Burn that does not wear off"
 		"speed":
@@ -90,10 +86,8 @@ static func _stat_word(stat: String, value: float) -> String:
 		"mana":
 			return "%s%% %s skills" % [number(absf(value)), "faster" if value > 0.0 else "slower"]
 		"regen":
-			return "%s%% HP regen per turn" % number(value * GameRules.TURN_SECONDS)
+			return "%s%% of max HP healed per turn" % number(value * GameRules.TURN_SECONDS)
 	var signed := ("+" if value > 0.0 else "") + number(value)
-	if stat.begins_with("resist:"):
-		return "%s %s resist" % [signed, CardData.element_name(int(stat.get_slice(":", 1)))]
 	if stat.begins_with("dealt:"):
 		return "%s%% %s damage" % [signed, CardData.element_name(int(stat.get_slice(":", 1)))]
 	var word: String = WORDS.get(stat, "%s " + stat)
@@ -114,9 +108,7 @@ func describe_in(level: int, circle: bool) -> String:
 			"undying":
 				states.append("can't drop below 1 HP")
 			"unstoppable":
-				states.append("can't be stunned, rooted, silenced or disarmed")
-			"rootproof":
-				states.append("can't be rooted")
+				states.append("can't be Stunned")
 			"endless_burn":
 				states.append("%s Burn" % ("keeps its" if one else "keep their"))
 			_:

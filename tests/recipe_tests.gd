@@ -21,6 +21,9 @@ func run() -> void:
 	_test_move()
 	_test_partial()
 	_test_upgrades()
+	_test_levels_and_acts()
+	_test_curses()
+	_test_matches_and_hints()
 	_test_extras()
 	_test_skill()
 	_test_your_skill()
@@ -333,6 +336,92 @@ func _test_upgrades() -> void:
 	sim.recipes.seal()
 	var plan := sim.recipes.pending()
 	t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * factor), "upgrades in the damage")
+
+
+func _curse() -> CardInstance:
+	var card := _card(DARK, 500)
+	card.data.kind = CardData.Kind.CURSE
+	return card
+
+
+func _test_levels_and_acts() -> void:
+	var rules: GameRules = t.lib.rules
+	var sim := _fight(_recipe())
+	var plain := _card(FIRE, 0)
+	plain.level = 3
+	t.check(sim.recipes.card_worth(plain) == rules.recipe_card_worth + 2 * rules.recipe_card_worth_per_level, "flat worth grows per level")
+	t.check(sim.recipes.card_worth(_curse()) == rules.recipe_card_worth, "a curse has the flat worth")
+	var powers := rules.recipe_act_power
+	for act: int in [1, 2, 3, 5]:
+		var power: float = powers[mini(act, powers.size()) - 1]
+		sim = _fight(_recipe())
+		sim._act_number = act
+		_fill(sim, [DARK, DARK, LIGHT, LIGHT])
+		sim.recipes.seal()
+		var plan := sim.recipes.pending()
+		t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * power), "recipe power of world %d" % act)
+		sim = _fight(_recipe())
+		sim._act_number = act
+		_fill(sim, [DARK, DARK, WATER, WATER])
+		sim.recipes.seal()
+		t.check(sim.recipes.pending()["base"] == roundi(400 * 2.0 * 0.5 * rules.recipe_partial_shares[0] * power), "partial power of world %d" % act)
+		sim = _fight(_recipe())
+		sim._act_number = act
+		_fill(sim, [FIRE, FIRE, WATER, WATER])
+		sim.recipes.seal()
+		t.check(sim.recipes.pending()["base"] == roundi(400 * rules.recipe_miss_share), "a miss ignores the world")
+
+
+func _test_curses() -> void:
+	var sim := _fight(_recipe())
+	var curse := _curse()
+	t.check(not sim.recipes.can_burn(curse) and not sim.recipes.slot_card(curse), "no curse at a low Mult")
+	var hand: Array[CardInstance] = [curse]
+	t.check(BattleBot.pick_slot(sim, hand) == null, "the bot leaves it")
+	sim.mult.add(t.lib.rules.recipe_burn_mult - 1.0, &"cards")
+	t.check(sim.recipes.can_burn(curse) and not sim.recipes.can_burn(_card(DARK)), "only curses burn")
+	t.check(BattleBot.pick_slot(sim, [_card(DARK), curse] as Array[CardInstance]) == curse, "the bot prefers a curse")
+	t.check(sim.recipes.slot_card(curse) and sim.recipes.take_back(0) == curse, "it comes back out")
+	sim.recipes.slot_card(curse)
+	_fill(sim, [DARK, LIGHT, LIGHT])
+	sim.recipes.seal()
+	t.check(sim.recipes.pending()["burned"] == 1, "the plan counts curses")
+	sim.take_events()
+	sim.recipes.brew()
+	t.check(sim.take_events()[0]["burned"] == 1, "the event too")
+	sim = _fight(_recipe())
+	sim.mult.add(5.0, &"cards")
+	var cards: Array[CardInstance] = [_curse(), _card(DARK), _card(LIGHT), _card(LIGHT)]
+	var deck := FightDeck.new(t.lib.rules, cards, 4, 0, sim.rng)
+	deck.new_hand()
+	BattleBot.play_turn(sim, deck)
+	t.check(deck.all_cards().size() == 3 and not deck.all_cards().has(cards[0]), "a burned curse leaves the deck")
+
+
+func _test_matches_and_hints() -> void:
+	var recipe := _recipe()
+	recipe.order.assign([WATER, WATER, DARK, DARK])
+	t.check(recipe.matches([WATER, WATER, WATER, WATER]) == [2, 2, 0, 0], "matches: the rest is not needed")
+	recipe.order.assign([DARK, WATER, WATER, WATER])
+	t.check(recipe.matches([WATER, WATER, WATER, WATER]) == [1, 1, 1, 0], "matches: not in place")
+	t.check(recipe.matches([DARK, FIRE, WATER]) == [2, 0, 1], "matches: a part of a slot")
+	var first := _recipe()
+	first.id = &"first"
+	first.order.assign([FIRE, FIRE, FIRE, DARK])
+	var second := _recipe()
+	second.id = &"second"
+	second.order.assign([FIRE, FIRE, FIRE, LIGHT])
+	var list: Array[RecipeData] = [first, second]
+	var book := RecipeBook.new(list)
+	var found := book.note_brew([FIRE, FIRE, FIRE, FIRE], second)
+	t.check(found["near"] == second and found["same"] and found["new_hint"], "the partial is the near one")
+	found = book.note_brew([FIRE, FIRE, FIRE, FIRE], second)
+	t.check(found["near"] == second and not found["new_hint"] and book.hint(&"first").is_empty(), "no second hint")
+	found = book.note_brew([FIRE, FIRE, FIRE, FIRE])
+	t.check(found["near"] == first and found["new_hint"], "without a partial: the unhinted one")
+	book.learn(&"second")
+	found = book.note_brew([FIRE, FIRE, FIRE, FIRE], second)
+	t.check(found["near"] == first and not found["same"], "a known partial gives way")
 
 
 ## Every recipe of the data brews without trouble.

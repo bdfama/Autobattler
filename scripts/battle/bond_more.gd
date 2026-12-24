@@ -144,9 +144,9 @@ static func _stand_tall(bonds: BondRules, sim: BattleSim, made: Dictionary) -> v
 	var more: float = made["data"].value("more")
 	bonds._announce(sim, made, [unit], [unit.cell], seconds)
 	var effect := bonds._last(sim, made, &"tall", seconds)
-	effect["added"] = int(round(unit.attack * more / 100.0))
-	unit.attack += int(effect["added"])
-	sim._emit("buff", {"target": unit.id, "text": "+%d%% Attack" % int(more)})
+	effect["added"] = int(round(more))
+	unit.strength += int(effect["added"])
+	sim._emit("buff", {"target": unit.id, "text": "+%d Strength" % int(more)})
 
 
 ## High Tide: the HP of your side once per second.
@@ -263,7 +263,7 @@ static func end(bonds: BondRules, sim: BattleSim, effect: Dictionary) -> void:
 				bonds._strike(sim, made, [foe], [foe.cell])
 				bonds._hit(sim, made, [foe], bonds._amount(made, "damage_power"))
 		&"tall":
-			unit.attack -= int(effect["added"])
+			unit.strength -= int(effect["added"])
 
 
 ## Whether Two Minds keeps this enemy busy: it does not move, attack your side or gain mana.

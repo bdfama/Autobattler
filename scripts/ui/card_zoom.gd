@@ -55,6 +55,10 @@ static func open_face(anchor: Node, info: Dictionary) -> CardZoom:
 		return null
 	var zoom := CardZoom.new()
 	zoom._open(anchor)
+	var card: CardInstance = info.get("card")
+	if card != null and card.data.is_merged_spell(): # Its front only says that it casts both.
+		info = info.duplicate()
+		info["text"] = card.data.build_description(card.effect_level())
 	zoom._build_card(info)
 	return zoom
 
@@ -202,6 +206,13 @@ func _build_card(info: Dictionary) -> void:
 			_add_rules(box, card.perk_text().strip_edges(), element, PANEL_WIDTH, BIGGEST_TEXT - 2)
 		if card.data.flavor_text != "":
 			_add_line(box, card.data.flavor_text, UiKit.MUTED)
+	var texts: PackedStringArray = [info.get("text", ""), card.perk_text() if card != null else ""]
+	if combo >= 0:
+		texts.append(CardData.combo_type_text(combo as CardData.ComboType))
+	var terms := TermList.found("\n".join(texts))
+	if not terms.is_empty():
+		box.add_child(HSeparator.new())
+		TermList.append(box, terms, PANEL_WIDTH - PADDING * 2)
 
 
 # ---------------------------------------------------------------- hero, item or skill
@@ -218,8 +229,9 @@ func _build_piece(card: CardInstance) -> void:
 	var kind := view._kind_line()
 	var rows: Array = view.stat_rows() if hero else []
 	view.free()
+	var column: VBoxContainer = null
 	if hero:
-		_add_stats(rows)
+		column = _add_stats(rows)
 
 	var width := HERO_TEXT_WIDTH if hero else PANEL_WIDTH + 80.0
 	var box := _panel(width)
@@ -251,7 +263,16 @@ func _build_piece(card: CardInstance) -> void:
 			var tip: String = entry[2]
 			_add_line(box, tip if entry[0] in ["skill", "slot"] else "%s: %s" % [tip, entry[1]], UiKit.INK,
 				UiKit.icon(entry[0]) if entry[0] != "" else null, width)
+	var terms := TermList.found("\n".join(blocks.map(func(b: Array) -> String: return b[1])))
+	if not terms.is_empty():
+		# A hero has room under its stats, anything else under its text.
+		if column != null:
+			column.add_child(HSeparator.new())
+			TermList.append(column, terms, STATS_WIDTH - PADDING * 2, 14)
 	_add_blocks(box, blocks, data.element, width)
+	if not terms.is_empty() and column == null:
+		box.add_child(HSeparator.new())
+		TermList.append(box, terms, width - PADDING * 2)
 
 
 func _add_picture(card: CardInstance, info: Dictionary) -> void:
@@ -268,7 +289,7 @@ func _add_picture(card: CardInstance, info: Dictionary) -> void:
 	frame.add_child(area)
 	var size := area.custom_minimum_size
 	area.add_child(TeamScreen.picture(CardFace.back_of(card.data.element), Rect2(Vector2.ZERO, size), true))
-	var portrait := PortraitView.create(info.get("portrait"), size, info["origin"])
+	var portrait := PortraitView.create(info.get("portrait"), size, info["origin"], info.get("merged", ""))
 	var texture: Texture2D = info["picture"]
 	if portrait != null:
 		area.add_child(portrait)
@@ -287,10 +308,12 @@ func _add_picture(card: CardInstance, info: Dictionary) -> void:
 
 
 ## All combat stats of a hero, directly beside the picture.
-func _add_stats(rows: Array) -> void:
-	var box := _panel(STATS_WIDTH)
+func _add_stats(rows: Array) -> VBoxContainer:
+	var outer := _panel(STATS_WIDTH)
+	var box := VBoxContainer.new()
 	box.name = "Stats"
 	box.add_theme_constant_override("separation", 0)
+	outer.add_child(box)
 	for row: Array in rows:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 6)
@@ -302,6 +325,7 @@ func _add_stats(rows: Array) -> void:
 		line.add_child(title)
 		line.add_child(UiKit.label(row[1], 18, row[2]))
 		box.add_child(line)
+	return outer
 
 
 # ---------------------------------------------------------------- parts

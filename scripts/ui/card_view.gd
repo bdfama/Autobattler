@@ -26,6 +26,8 @@ var level: int = 1
 var uses_left: int = -1
 var interactive: bool = true
 var compact: bool = false
+## No rules text, so the picture gets the room. Set before setup.
+var textless: bool = false
 ## When set, the card can be dragged onto the board.
 var draggable: bool = false
 ## Grayed out (e.g. not enough energy). Hover keeps it gray.
@@ -96,7 +98,7 @@ func _face_info() -> Dictionary:
 		"picture": picture,
 		# Castable cards' own pictures are painted; flasks and sprites are pixel art.
 		"pixel": not (card_data.is_castable() and card_data.art != null),
-		"text": _body_text(), "cost": str(_cost()), "chip": _tier_text(),
+		"text": "" if textless else _body_text(), "cost": str(_cost()), "chip": _tier_text(),
 		"rarity": card_data.rarity if UiKit.has_rarity(card_data) else -1,
 	}
 
@@ -104,7 +106,7 @@ func _face_info() -> Dictionary:
 ## A hero, item or skill: no frame, just its picture, name, level and what it does.
 func _build_piece(s: float) -> void:
 	var side := (64.0 if _is_hero() else 48.0) * s
-	var picture := PieceIcon.make_hero_picture(card_data, 63.0 * s, side, PieceIcon.is_hybrid(instance), level)
+	var picture := PieceIcon.make_hero_picture(card_data, 63.0 * s, side, UnitSprite.merged_look(instance), level)
 	side = picture.size.x
 	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, (33.5 if _is_hero() else 36.0) * s - side / 2.0)
 	add_child(picture)
@@ -157,31 +159,29 @@ func _is_hero() -> bool:
 func stat_rows() -> Array:
 	var u := card_data.unit
 	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
-	var own := CardDB.rules.own_element_resist if CardDB.rules != null else 0
 	var hp := int(round(u.hp_at(level, mult)))
 	var attack := int(round(u.attack_at(level, mult)))
 	var hits := float(u.hits_per_turn())
+	var strength := 0
 	if instance != null:
 		for item in instance.items:
 			hp += item.data.bonus_hp * item.level
 			attack += item.data.bonus_attack * item.level
 			hits = clampf(hits + item.data.bonus_attacks * item.level, BattleUnit.MIN_HITS, BattleUnit.MAX_HITS)
+			strength += item.data.bonus_strength * item.level
 	var growth := u.hero_class if u.hero_class != null else HeroClassData.new()
 	var up := level - 1 if u.hero_class != null else 0
+	var block := roundi(hp * (u.block_percent + growth.block_growth * up) / 100.0)
 	var rows: Array = [
 		["HP", str(hp), UiKit.INK],
+		["Block at the start", str(block), UiKit.INK],
 		["Attack", str(attack), UiKit.INK],
-		["Hits per turn:", HeroPanel.hits_text(hits), UiKit.INK],
+		["Attacks per turn:", HeroPanel.hits_text(hits), UiKit.INK],
 		["Range", str(u.attack_range), UiKit.INK],
 		["Crit chance", "%d%%" % (u.crit_chance + growth.crit_growth * up), UiKit.INK],
-		["Magic damage", "+%d%%" % (u.magic_power + growth.magic_growth * up), UiKit.INK],
-		["Damage resist", "%d%%" % (u.armor + growth.armor_growth * up), UiKit.INK],
-		["Magic resist", "%d%%" % (u.magic_resist + growth.magic_resist_growth * up), UiKit.INK],
 	]
-	for element: CardData.Element in CardData.ELEMENTS:
-		var value := u.resist_for(element, own) + growth.resist_growth * up
-		var color := Color("7fd69c") if value > 0 else (Color("ff6b6b") if value < 0 else UiKit.INK)
-		rows.append(["%s resist" % CardData.element_name(element), "%d%%" % value, color, element])
+	if strength != 0:
+		rows.append(["Strength", str(strength), UiKit.INK])
 	return rows
 
 
@@ -336,7 +336,7 @@ func _kind_line() -> String:
 		CardData.Kind.SKILL:
 			return "Passive skill" if card_data.is_passive() else "Active skill · " + CardData.combo_type_name(card_data.combo_type)
 		CardData.Kind.CURSE:
-			return "Curse · remove at shop or rest"
+			return "Curse · remove at shop, rest or burn"
 		_:
 			return "%s · %s · %s" % [CardData.kind_name(card_data.kind), CardData.combo_type_name(card_data.combo_type), ("%d uses left" % uses_left) if uses_left >= 0 else "unlimited"]
 
@@ -365,6 +365,8 @@ func _base_body_text() -> String:
 				return "\n".join(lines)
 			return "\n".join(HeroPanel.hero_lines(instance))
 		return instance.get_description().trim_suffix(instance.perk_text())
+	if card_data.is_merged_spell(): # The title names both; the full text is in the readout and the zoom.
+		return card_data.merge_face_text(_effect_level())
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
 		return _hero_front_text()
 	return card_data.build_description(_effect_level())

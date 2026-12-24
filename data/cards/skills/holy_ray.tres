@@ -12,7 +12,7 @@ amount = 120
 per_level = 50
 target = 0
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("s")
 stacks = 2
 per_level = 1
@@ -25,7 +25,7 @@ id = &"holy_ray"
 display_name = "Holy Ray"
 element = 5
 rarity = 1
-effects = Array[ExtResource("1")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("1")]([SubResource("E0"), SubResource("Terms_1")])
 kind = 5
 max_uses = 0
 skill_mana = 50

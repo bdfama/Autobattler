@@ -113,9 +113,9 @@ func _thornline(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 	_announce(sim, made, hit, cells, data.value("seconds"))
 	_hit(sim, made, hit, "damage_power")
 	var effect := _last(sim, made, &"thorns", data.value("seconds"), cells)
-	effect["rooted"] = {}
+	effect["stunned"] = {}
 	for foe in hit:
-		_root(sim, effect, foe)
+		_stun(sim, effect, foe)
 	return hit
 
 
@@ -277,7 +277,7 @@ func _second(sim: BattleSim, effect: Dictionary) -> void:
 			for foe: BattleUnit in there:
 				_tick_damage(sim, made, foe, "thorns_power" if effect["kind"] == &"thorns" else "burn_power")
 				if effect["kind"] == &"thorns":
-					_root(sim, effect, foe)
+					_stun(sim, effect, foe)
 		&"rain":
 			var foes := sim.living(BattleSim.Team.ENEMY)
 			_wet(sim, foes)
@@ -372,15 +372,15 @@ func _tick_damage(sim: BattleSim, made: Dictionary, foe: BattleUnit, key: String
 
 
 ## Once per enemy and cast of the thorns; bosses at most 1 s.
-func _root(sim: BattleSim, effect: Dictionary, foe: BattleUnit) -> void:
-	if not foe.is_alive() or sim.finished or effect["rooted"].has(foe.id):
+func _stun(sim: BattleSim, effect: Dictionary, foe: BattleUnit) -> void:
+	if not foe.is_alive() or sim.finished or effect["stunned"].has(foe.id):
 		return
-	effect["rooted"][foe.id] = true
+	effect["stunned"][foe.id] = true
 	var data: FusionSkillData = effect["cast"]["data"]
 	var previous := [sim._caster, sim._source]
 	sim._caster = effect["unit"]
 	sim._source = effect["cast"]["source"]
-	sim.add_status(foe, BattleUnit.Status.ROOT, 1 if foe.is_boss else int(data.value("root")))
+	sim.add_status(foe, BattleUnit.Status.STUN, HeroSkill.STUN_SECONDS)
 	sim._caster = previous[0]
 	sim._source = previous[1]
 

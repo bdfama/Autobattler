@@ -30,7 +30,7 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	top.add_theme_constant_override("separation", 8)
 	column.add_child(top)
 	var picture := PieceIcon.make_you_picture(64) if hero.is_you else PieceIcon.make_hero_picture(hero.data, 72, 64,
-		PieceIcon.is_hybrid(hero), hero.level, 32)
+		UnitSprite.merged_look(hero), hero.level, 32)
 	top.add_child(picture)
 
 	var info := VBoxContainer.new()
@@ -46,13 +46,13 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	var fights := not hero.is_you or unit.attack > 0
 	info.add_child(UiKit.stat("heart", HeroPanel.hp_text(unit), 15, UiKit.INK, "HP"))
 	info.add_child(UiKit.stat("sword", str(unit.attack) if fights else "-", 15, UiKit.INK, "Attack"))
-	info.add_child(UiKit.stat("speed", HeroPanel.hits_text(unit.hits_per_turn()) if fights else "-", 15, UiKit.INK, "Hits per turn"))
+	info.add_child(UiKit.stat("speed", HeroPanel.hits_text(unit.hits_per_turn()) if fights else "-", 15, UiKit.INK, "Hits per turn. " + HeroPanel.STEP_TIP))
 
 	var details := UiKit.button("Details", details_requested.emit, 68)
 	details.name = "Details"
 	details.custom_minimum_size.y = 28
 	details.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	if hero.bond > 0:
+	if hero.bond > 0 and RunState.rules.hearts_enabled:
 		var side := VBoxContainer.new()
 		side.add_theme_constant_override("separation", 8)
 		side.add_child(details)

@@ -4,23 +4,20 @@ extends RefCounted
 
 const MIN_HITS := 0.5
 const MAX_HITS := 10.0
-const ROOT_ATTACKS := 0.5
 
+## Numbers are stored in data, so they never change.
 enum Status {
-	BURN, ## Lose STACK_POWER HP per stack every second, then -1 stack.
-	POISON, ## Lose STACK_POWER HP per stack every second, then -1 stack.
-	REGEN, ## Heal STACK_POWER HP per stack every second, then -1 stack.
-	STRENGTH, ## +STACK_POWER damage per stack on every hit. Lasts the whole fight.
-	WEAK, ## Deal 25% less damage. -1 stack every second.
-	THORNS, ## When hit, deal STACK_POWER damage per stack back to the attacker.
-	SILENCE, ## Gains no mana; units without a mana bar lose rules.silence_attack_loss. -1 stack every second.
-	DISARM, ## Items do nothing; units without items lose rules.disarm_attack_loss. -1 stack every second.
-	STUN, ## Cannot move, attack or gain mana. Timed in ticks (stun_ticks); stacks = seconds rounded up.
-	ROOT, ## Cannot walk and loses ROOT_ATTACKS. -1 stack every second.
-	SHOCK, ## Takes rules.shock_factor damage. -1 stack every second.
+	BURN = 0, ## Lose STACK_POWER HP per point every second, then -1 point.
+	POISON = 1, ## Lose STACK_POWER HP per point every second, then -1 point.
+	REGEN = 2, ## Heal STACK_POWER HP per point every second, then -1 point.
+	STRENGTH = 3, ## Points of Strength (see strength_factor). Lasts the whole fight.
+	WEAK = 4, ## Deal 35% less damage. -1 every second.
+	THORNS = 5, ## When hit, deal STACK_POWER damage per point back to the attacker.
+	STUN = 8, ## Cannot move, attack or gain skill charge. Timed in ticks (stun_ticks); stacks = seconds rounded up.
+	SHOCK = 10, ## Takes rules.shock_factor damage. -1 every second.
 }
 
-## HP or damage of one stack of Burn, Poison, Regen, Strength and Thorns.
+## HP or damage of one point of Burn, Poison, Regen and Thorns.
 const STACK_POWER := 5
 const STATUS_NAMES := {
 	Status.BURN: "Burn",
@@ -29,10 +26,7 @@ const STATUS_NAMES := {
 	Status.STRENGTH: "Strength",
 	Status.WEAK: "Weak",
 	Status.THORNS: "Thorns",
-	Status.SILENCE: "Silence",
-	Status.DISARM: "Disarm",
 	Status.STUN: "Stun",
-	Status.ROOT: "Root",
 	Status.SHOCK: "Shock",
 }
 
@@ -69,12 +63,13 @@ var move_ticks: int = 5
 var attack_range: int = 1
 var on_hit_effects: Array[Effect] = []
 var crit_chance: int = 0 ## Percent.
-var magic_power: int = 0 ## Percent bonus to ability, skill and spell damage.
-var armor: int = 0 ## Percent less damage from attacks.
-var magic_resist: int = 0 ## Percent less damage from abilities, skills and spells.
-var resists: Dictionary = {} ## CardData.Element -> percent less damage of that element.
-## Attack and on-hit effects that come from items (switched off by Disarm).
-var item_attack: int = 0
+## Every hit deals 1% more damage per point (may be below 0), on top of the Strength status.
+var strength: int = 0
+## Block at the start of the fight, percent of max HP.
+var block_percent: int = 0
+## Hidden inputs of the skill power (HeroClassData.skill_power); not combat stats.
+var skill_magic: int = 0
+var skill_armor: int = 0
 var item_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
 var statuses: Dictionary = {} ## Status -> stacks
 ## Skill charge, filled at the end of each turn (BattleSim.charge_turns turns of 100 points);
@@ -176,8 +171,6 @@ func attack_interval_ticks(extra: float = 0.0) -> float:
 ## The one place where attack speed is added up.
 func hits_per_turn(extra: float = 0.0) -> float:
 	var hits := turn_ticks / attack_ticks + bonus_hits + bonus_of("speed") + mod_of("speed") + extra
-	if get_status(Status.ROOT) > 0:
-		hits -= ROOT_ATTACKS
 	return clampf(hits, MIN_HITS, MAX_HITS)
 
 
@@ -197,27 +190,30 @@ func change_status(status: Status, amount: int) -> void:
 		statuses[status] = value
 
 
-## Adds (or with a negative amount removes) one of the HeroSkill.Buff stats.
+## All Strength right now, in points.
+func strength_total() -> int:
+	return strength + get_status(Status.STRENGTH)
+
+
+## Factor on every hit of this unit; never below 0.
+func strength_factor() -> float:
+	return maxf(1.0 + strength_total() / 100.0, 0.0)
+
+
+## Adds (or with a negative amount removes) one of the timed HeroSkill.Buff stats.
 func change_stat(stat: HeroSkill.Buff, amount: int) -> void:
 	match stat:
-		HeroSkill.Buff.MAGIC:
-			magic_power += amount
-		HeroSkill.Buff.MAGIC_RESIST:
-			magic_resist += amount
 		HeroSkill.Buff.STRENGTH:
-			attack += amount
-		HeroSkill.Buff.ARMOR:
-			armor += amount
+			strength += amount
 		HeroSkill.Buff.CRIT:
 			crit_chance += amount
-		HeroSkill.Buff.ELEMENT_RESIST:
-			for value in range(CardData.Element.WATER, CardData.Element.size()):
-				resists[value] = resists.get(value, 0) + amount
+		HeroSkill.Buff.THORNS:
+			change_status(Status.THORNS, amount)
 
 
 ## The merged-in and own skill power right now.
 func skill_power(of_part: bool) -> float:
-	var own := data.hero_class.skill_power(attack, mini(crit_chance, 75), magic_power, armor, max_hp, level) if data.hero_class != null else 0.0
+	var own := data.hero_class.skill_power(attack, mini(crit_chance, 75), skill_magic, skill_armor, max_hp, level) if data.hero_class != null else 0.0
 	if part_power <= 0.0:
 		return own
 	var growth := own / base_power if base_power > 0.0 else 1.0

@@ -13,7 +13,7 @@ per_level = 60
 target = 3
 player_text = true
 
-[sub_resource type="Resource" id="Effect_1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("e_status")
 status = 5
 stacks = 4
@@ -26,7 +26,7 @@ id = &"water_repel"
 display_name = "Water Repel"
 element = 1
 art = ExtResource("art")
-effects = Array[ExtResource("1_eff")]([SubResource("Effect_0"), SubResource("Effect_1")])
+effects = Array[ExtResource("1_eff")]([SubResource("Effect_0"), SubResource("Terms_1")])
 max_uses = 0
 for_class = &"mage"
 kind = 3

@@ -47,7 +47,7 @@ func ready(c, sim) -> bool:
 		if e is DamageEffect and e.execute_bonus > 0 and t < 150: return sim.living(1).any(func(u): return u.hp * 100 < e.execute_below * u.max_hp)
 	for e in c.effects:
 		if e is ReviveEffect: revive = true
-		if (e is ManaEffect and (e.amount < 0 or e.empty)) or (e is ApplyStatusEffect and e.status == BattleUnit.Status.SILENCE): drain = true
+		if (e is ManaEffect and (e.amount < 0 or e.empty)) or (e is ApplyStatusEffect and e.status == BattleUnit.Status.STUN): drain = true
 	var side: Array = sim.units.filter(func(u): return u.team == 0 and not u.is_commander)
 	if revive:
 		if side.any(func(u): return not u.is_alive()): return true

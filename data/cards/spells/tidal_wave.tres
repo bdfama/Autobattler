@@ -8,14 +8,20 @@
 
 [sub_resource type="Resource" id="Resource_uoigj"]
 script = ExtResource("2_l0twv")
-amount = 30
-per_level = 30
+amount = 14
+per_level = 14
 target = 2
 
-[sub_resource type="Resource" id="Resource_h11ng"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_c3siw")
 status = 4
 per_level = 0
+target = 2
+
+[sub_resource type="Resource" id="Linger"]
+script = ExtResource("2_l0twv")
+amount = 5
+per_level = 5
 target = 2
 
 [resource]
@@ -27,5 +33,7 @@ rarity = 1
 cost = 2
 aim_radius = 1.4
 aim_shape = 1
-effects = Array[ExtResource("1_k64yx")]([SubResource("Resource_uoigj"), SubResource("Resource_h11ng")])
+effects = Array[ExtResource("1_k64yx")]([SubResource("Resource_uoigj"), SubResource("Terms_1")])
 art = ExtResource("art")
+linger_turns = 1
+linger_effects = Array[ExtResource("1_k64yx")]([SubResource("Linger")])

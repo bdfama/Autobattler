@@ -9,8 +9,8 @@
 script = ExtResource("2")
 rule = &""
 values = {"stats": 5.0}
-mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "hp", "value": "stats"}, {"who": "all", "when": "grow", "stat": "atk", "value": "stats"}, {"who": "all", "when": "grow", "stat": "mag", "value": "stats"}])
-text = "Fight with other heroes or skills than last time and win: +{stats}% HP, attack and magic damage. The same team gives nothing."
+mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "hp", "value": "stats"}, {"who": "all", "when": "grow", "stat": "str", "value": "stats"}])
+text = "Fight with other heroes or skills than last time and win: +{stats}% HP and +{stats} Strength. The same team gives nothing."
 growth = 6
 max_stacks = 5
 needs = ""

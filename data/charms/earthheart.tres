@@ -13,4 +13,4 @@ charge_seconds = 5.0
 times = 2.0
 shield = 0.1
 jump = Array[int]([2])
-text = "x{times} Mult. {shield}% team shield. Chain jumps to Earth."
+text = "x{times} Mult. {shield}% team Block. Chain jumps to Earth."

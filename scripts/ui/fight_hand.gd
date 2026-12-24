@@ -30,6 +30,9 @@ const SPACING := 127.0
 const STRIP_ROOM := 84.0
 const GROUP_GAP := 12.0
 const FLY_SECONDS := 0.45
+## Where new cards start below their place, and the pause between two.
+const DEAL_DROP := 140.0
+const DEAL_GAP := 0.08
 
 const SORTS: Array[String] = ["element", "type", "fit"]
 const ELEMENT_ORDER: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, CardData.Element.EARTH,
@@ -161,6 +164,25 @@ func set_items(p_items: Array[Dictionary]) -> void:
 		_fly_in(view)
 
 
+## New deck cards slide up into the hand, one after the other.
+func deal(cards: Array) -> void:
+	var views: Array[HandCard] = []
+	for card: CardInstance in cards:
+		var view := card_of(card)
+		if view != null and not views.has(view):
+			views.append(view)
+	for i in views.size():
+		var view := views[i]
+		view.set_meta(&"flying", true)
+		view.position = view.target + Vector2(0, DEAL_DROP)
+		var tween := view.create_tween()
+		tween.tween_interval(DEAL_GAP * i)
+		tween.tween_property(view, "position", view.target, FLY_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_callback(func() -> void:
+			view.remove_meta(&"flying")
+			view.position = view.target)
+
+
 ## The turn ends: these deck cards drop out of the hand, so it shows that they are thrown away.
 func toss(cards: Array) -> void:
 	for key: String in _cards.keys():
@@ -202,7 +224,10 @@ func _on_hovered(on: bool, view: HandCard) -> void:
 	if not on and _hovered != view.key:
 		return
 	_hovered = key
-	_layout()
+	if is_visible_in_tree():
+		_layout()
+	else: # The hand is being hidden under the pointer: the tree is busy.
+		_layout.call_deferred()
 	hover_changed.emit(view if on else null)
 
 

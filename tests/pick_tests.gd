@@ -37,7 +37,7 @@ func _calm(sim: BattleSim) -> Array[BattleUnit]:
 
 
 func _state(unit: BattleUnit) -> String:
-	return str([unit.hp, unit.statuses, unit.mods, unit.mana, unit.attack, unit.armor, unit.cell])
+	return str([unit.hp, unit.statuses, unit.mods, unit.mana, unit.attack, unit.block, unit.cell])
 
 
 func _test_every_card() -> void:
@@ -95,7 +95,7 @@ func _test_fusion_and_gear() -> void:
 		unit.next_skill = 0
 		t._fill(sim, unit)
 		t.check(sim.skill_aim(unit).is_empty() and sim.skill_picks(unit).has(foes[i]), "a gear skill waits for a click")
-		t.check(sim.play_skill(unit, BattleSim.NO_AIM, foes[i]) and foes[i].hp < HIGH_HP, "a gear skill hits the clicked enemy %d" % i)
+		t.check(t.cast_skill(sim, unit, BattleSim.NO_AIM, foes[i]) and foes[i].hp < HIGH_HP, "a gear skill hits the clicked enemy %d" % i)
 		t.check(sim.command_log[-1]["focus"] == foes[i].id, "the log knows the click")
 
 
@@ -116,10 +116,12 @@ func _test_support() -> void:
 	mage.next_skill = 0
 	sim.units[1].hp = 100
 	t._fill(sim, mage)
+	sim.units[1].block = 0
+	sim.units[2].block = 0
 	var picks := sim.skill_picks(mage)
 	t.check(picks.has(sim.units[1]) and picks.has(sim.units[2]) and not picks.any(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY),
 		"a shield waits for a click on a hero")
-	t.check(sim.play_skill(mage, BattleSim.NO_AIM, sim.units[2]) and sim.units[2].block > 0 and sim.units[1].block == 0,
+	t.check(t.cast_skill(sim, mage, BattleSim.NO_AIM, sim.units[2]) and sim.units[2].block > 0 and sim.units[1].block == 0,
 		"the clicked hero gets it, not the weakest")
 
 

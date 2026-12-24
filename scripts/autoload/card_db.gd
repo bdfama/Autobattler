@@ -29,13 +29,13 @@ func reload() -> void:
 	print("CardDB: %d perks" % library.perks.size())
 
 
-## Null for an unknown id. "a+b" is the merged spell of a and b.
+## Null for an unknown id. "a+b" is the merged spell of a and b, "a+b!" the same as a Detonate.
 func get_card(id: StringName) -> CardData:
 	var halves := String(id).split("+")
 	if halves.size() == 2:
 		var a: CardData = library.cards.get(StringName(halves[0]))
-		var b: CardData = library.cards.get(StringName(halves[1]))
-		return CardData.merge_of(a, b) if a != null and b != null else null
+		var b: CardData = library.cards.get(StringName(halves[1].trim_suffix("!")))
+		return CardData.merge_of(a, b, halves[1].ends_with("!")) if a != null and b != null else null
 	return library.cards.get(id)
 
 

@@ -19,7 +19,8 @@ func _ready() -> void:
 		var tile := _option_tile(options[i], i == 0)
 		tile.name = "Option_%s" % options[i]
 		row.add_child(tile)
-	add_child(CampTalk.new().setup(seated, row))
+	if RunState.rules.hearts_enabled:
+		add_child(CampTalk.new().setup(seated, row))
 	(row.get_child(0) as Control).grab_focus.call_deferred()
 
 

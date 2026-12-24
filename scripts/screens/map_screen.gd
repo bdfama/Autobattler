@@ -57,8 +57,10 @@ func _ready() -> void:
 	_update_team()
 	if not _options.is_empty():
 		_select((_options.size() - 1) / 2, false)
+	var countdown_y := 56.0
 	if RunState.rules.charms_enabled:
-		_add_charms()
+		countdown_y += _add_charms().size.y + 6.0
+	_add_countdown(countdown_y)
 	var boss := BossRulePanel.create(RunState.boss_encounter(), RunState.act, 622.0)
 	if boss != null:
 		boss.position = Vector2(14, 46)
@@ -124,10 +126,32 @@ func _add_header() -> void:
 
 
 ## The charm seats above the carousel; charms can be reordered here.
-func _add_charms() -> void:
+func _add_charms() -> CharmBar:
 	var bar := CharmBar.new().setup(true)
 	bar.position = Vector2(1280 - 16 - CharmBar.width(), 56)
 	add_child(bar)
+	return bar
+
+
+## How many wins until the hero pick, at the right under the header; hidden when none is coming.
+func _add_countdown(y: float) -> void:
+	var wins := RunState.wins_to_hero_pick()
+	var row := HBoxContainer.new()
+	row.name = "HeroCountdown"
+	row.visible = wins > 0
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.position = Vector2(980, y)
+	row.size = Vector2(284, 34)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	var plate := PanelContainer.new()
+	plate.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
+	plate.tooltip_text = ChoiceKit.sentence({"id": &"hero"})
+	row.add_child(plate)
+	var line := UiKit.stat("hero", "New hero after your next win" if wins == 1 else "New hero in %d wins" % wins,
+		15, UiKit.GOLD)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(line)
 
 
 func _add_buttons() -> void:
@@ -316,7 +340,7 @@ func _team_order() -> Array[CardInstance]:
 func _portrait_texture() -> Texture2D:
 	var heroes := _team_order()
 	if not heroes.is_empty() and heroes[0].data.unit != null:
-		var portrait := UnitSprite.portrait_of(heroes[0].data.unit.art, PieceIcon.is_hybrid(heroes[0]))
+		var portrait := UnitSprite.portrait_of(heroes[0].data.unit.art, UnitSprite.merged_look(heroes[0]))
 		if portrait != null:
 			return portrait
 		var art := PieceIcon.picture_texture(heroes[0].data)

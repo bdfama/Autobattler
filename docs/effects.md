@@ -1,0 +1,202 @@
+# Fight effects: what still needs real art
+
+Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
+
+203 effects: 45 final, 158 dummy (about 1273 PixelLab generations).
+
+| Group | Final | Dummy | Shows nothing | Ugly | Cost |
+|---|---|---|---|---|---|
+| Spell cards | 5 | 13 | 2 | 8 | 86 |
+| Player skills | 0 | 10 | 10 | 0 | 80 |
+| Hero skills, combos and Bridges | 8 | 13 | 0 | 9 | 104 |
+| Secret recipes | 0 | 24 | 0 | 16 | 288 |
+| Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
+| Bond skills | 0 | 21 | 0 | 12 | 168 |
+| Enemy skills | 0 | 19 | 19 | 0 | 116 |
+| Totems | 0 | 11 | 11 | 0 | 33 |
+| Projectiles | 23 | 0 | 0 | 0 | 0 |
+| Final bosses | 9 | 5 | 0 | 0 | 25 |
+| Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
+| Other | 0 | 5 | 0 | 1 | 33 |
+
+## Priority 1: in almost every fight (24, about 220 generations)
+
+| Effect | Name | Now | Made with | Cost | To draw |
+|---|---|---|---|---|---|
+| `player_skill/commanders_strike` | Commander's Strike | none | nothing | 8 | huge burning sword sweep over the whole field |
+| `player_skill/last_order` | Last Order | none | nothing | 8 | burning banner that slams down |
+| `player_skill/meteor` | Meteor | none | nothing | 8 | meteor that falls and leaves a crater |
+| `spell/dark_strike` | Dark Strike (1 cards) | none | nothing | 6 | dark claw slash on one enemy |
+| `spell/light_strike` | Light Strike (1 cards) | none | nothing | 6 | golden blade of light on one enemy |
+| `recipe/beam` | Pattern beam | ugly | code | 12 | huge beam of light with an impact |
+| `recipe/four` | Pattern four | ugly | code | 12 | four seals that spin and merge |
+| `recipe/ice` | Pattern ice | ugly | code | 12 | ice crystals out of the floor |
+| `recipe/pillar` | Pattern pillar | ugly | code | 12 | column of elements with a white core |
+| `recipe/ring` | Pattern ring | ugly | code | 12 | shock rings with debris |
+| `recipe/spikes` | Pattern spikes | ugly | code | 12 | rock spikes out of the floor |
+| `recipe/sun` | Pattern sun | ugly | code | 12 | painted sun that crashes down |
+| `recipe/wave` | Pattern wave | ugly | code | 12 | tidal wave across the whole field |
+| `skill/dark` | Dark skill | ugly | borrowed | 8 | dark bolt with a purple trail and burst; now a white blob (recolored fireball) |
+| `skill/earth` | Earth skill | ugly | code | 8 | rocks and roots that burst out of the floor |
+| `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
+| `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
+| `spell/buff` | Buff (32 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
+| `spell/heal` | Heal (28 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
+| `spell/light` | Light (5 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
+| `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
+| `recipe/hole` | Pattern hole | plain | code | 12 | black hole that sucks everything in |
+| `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
+| `spell/dark` | Dark (7 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
+
+## Priority 2: often (95, about 749 generations)
+
+| Effect | Name | Now | Made with | Cost | To draw |
+|---|---|---|---|---|---|
+| `ability/bog_witch` | Hex Bolt (Bog Witch) | none | nothing | 5 | green hex bolt |
+| `ability/coil_golem` | Overload (Coil Golem) | none | nothing | 5 | electric discharge ring |
+| `ability/dawn_lion` | Dawn Claw (Dawn Lion) | none | nothing | 5 | golden claw slash |
+| `ability/elder_treant` | Strangling Roots (Elder Treant) | none | nothing | 8 | roots that strangle |
+| `ability/ember_tyrant` | Firestorm (Ember Tyrant) | none | nothing | 8 | rain of fire |
+| `ability/goblin` | Dirty Trick (Goblin) | none | nothing | 5 | sand in the eyes |
+| `ability/lava_golem` | Magma Slam (Lava Golem) | none | nothing | 5 | burning fist and lava crack |
+| `ability/marble_sentinel` | Aegis of the Sun (Marble Sentinel) | none | nothing | 5 | sun shield |
+| `ability/ophan` | Gaze of the Heavens (The Ophan) | none | nothing | 8 | gaze of burning eyes |
+| `ability/seraph_archer` | Sunpiercer (Seraph Archer) | none | nothing | 5 | sun arrow |
+| `ability/shade_knight` | Shadow Cleave (Shade Knight) | none | nothing | 8 | shadow slash |
+| `ability/skeleton` | Rusting Grip (Skeleton) | none | nothing | 5 | rusty hand that grabs |
+| `ability/slime` | Sticky Goo (Slime) | none | nothing | 5 | goo splash |
+| `ability/sparkmite` | Static Nip (Sparkmite) | none | nothing | 5 | small shock |
+| `ability/storm_harpy` | Chain Lightning (Storm Harpy) | none | nothing | 5 | chain of lightning |
+| `ability/stormhorn` | Thunder Stomp (Stormhorn) | none | nothing | 8 | thunder stomp |
+| `ability/tide_leviathan` | Crushing Wave (Tide Leviathan) | none | nothing | 8 | crushing wave |
+| `ability/void_lich` | Soul Drain (Void Lich) | none | nothing | 8 | stolen soul |
+| `ability/voltfang` | Thunder Bite (Voltfang) | none | nothing | 5 | lightning bite |
+| `player_skill/arcane_barrier` | Arcane Barrier | none | nothing | 8 | dome of water runes around You |
+| `player_skill/attunement` | Attunement | none | nothing | 8 | ring of six element gems that lights up |
+| `player_skill/blood_magic` | Blood Magic | none | nothing | 8 | drops of blood that turn into a dark blade |
+| `player_skill/echo` | Echo | none | nothing | 8 | two sound rings of lightning around You |
+| `player_skill/iron_thorns` | Iron Thorns | none | nothing | 8 | iron thorns that grow around You |
+| `player_skill/rally` | Rally | none | nothing | 8 | war horn with lightning waves over the heroes |
+| `player_skill/shield_wall` | Shield Wall | none | nothing | 8 | row of golden shields in front of the heroes |
+| `totem/bomb_totem` | Bomb Totem | none | nothing | 3 | fuse and explosion |
+| `totem/dawn_totem` | Dawn Totem | none | nothing | 3 | rays of light |
+| `totem/dusk_totem` | Dusk Totem | none | nothing | 3 | dark pulse |
+| `totem/echo_totem` | Echo Totem | none | nothing | 3 | sound ring |
+| `totem/ember_totem` | Ember Totem | none | nothing | 3 | sparks and heat |
+| `totem/grove_totem` | Grove Totem | none | nothing | 3 | healing leaves |
+| `totem/prism_totem` | Prism Totem | none | nothing | 3 | rainbow glint |
+| `totem/stone_totem` | Stone Totem | none | nothing | 3 | stone shield |
+| `totem/storm_totem` | Storm Totem | none | nothing | 3 | small bolts |
+| `totem/thorn_totem` | Thorn Totem | none | nothing | 3 | thorns around it |
+| `totem/tide_totem` | Tide Totem | none | nothing | 3 | water ring |
+| `fusion/aegis_01` | Bastion Protocol | ugly | code | 10 | walls of light around every hero |
+| `fusion/briarwyn` | Thornline | ugly | code | 10 | thorn arrow through a row |
+| `fusion/emberroot` | Wildfire Seed | ugly | code | 10 | burning seed and its explosion |
+| `fusion/gravemind_unit` | Hostile Takeover | ugly | code | 10 | puppet strings and mind control mark |
+| `fusion/hellcoil` | Overheat | ugly | code | 10 | overheating coils with steam and flames |
+| `fusion/mosswarden` | Living Fortress | ugly | code | 10 | bark fortress around the hero |
+| `fusion/nightivy` | Thousand Eyes | ugly | code | 10 | eyes in the dark and black arrows |
+| `fusion/pyroclast` | Siege Mode | ugly | code | 10 | mortar shot and crater |
+| `fusion/raincaller` | Monsoon | ugly | code | 10 | monsoon clouds and heavy rain |
+| `fusion/solpetal` | Second Dawn | ugly | code | 10 | sunrise with halos |
+| `fusion/tidebloom` | Tide of Life | ugly | code | 10 | big wave of life |
+| `fusion/wildspark` | Phoenix Rush | ugly | code | 10 | phoenix that charges in a line |
+| `recipe/black_thunder` | Black Thunder | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
+| `recipe/dawn_bloom` | Dawn Bloom | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
+| `recipe/plasma_burst` | Plasma Burst | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
+| `recipe/prism_mist` | Prism Mist | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
+| `recipe/solar_flare` | Solar Flare | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
+| `recipe/starflash` | Starflash | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
+| `recipe/storm_surge` | Storm Surge | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
+| `recipe/thunderquake` | Thunderquake | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
+| `skill/blackbolt` | Black Thunder | ugly | code | 8 | black bolt with a purple edge |
+| `skill/dawn` | Dawn Bloom | ugly | code | 8 | flower of light that opens |
+| `skill/eclipse` | Eclipse | ugly | borrowed | 8 | black sun with a burning rim |
+| `skill/flash` | Starflash | ugly | code | 8 | star that flashes with bolts |
+| `skill/quake` | Thunderquake | ugly | code | 8 | cracked floor with lightning out of the cracks |
+| `spell/earth` | Earth (4 cards) | ugly | borrowed | 8 | rock spikes and roots that break out of the floor; now the rings of Bloom Tide |
+| `spell/fire_debuff` | Fire Debuff (4 cards) | ugly | code | 6 | smouldering floor with a melting armor mark |
+| `spell/lightning` | Lightning (4 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
+| `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
+| `zone/rain` | Rain | ugly | code | 5 | rain with puddles |
+| `zone/thorns` | Thorny cells | ugly | code | 5 | thorn vines over a floor cell |
+| `fusion/bloom_engine` | Repair Swarm | plain | code | 10 | swarm of repair drones |
+| `fusion/cryo_frame` | Absolute Zero | plain | code | 10 | cold front and ice blocks |
+| `fusion/gloomorchid` | Orchid's Kiss | plain | code | 10 | dark orchid that closes on an enemy |
+| `fusion/lumenleaf` | Prism Split | plain | code | 10 | prism that splits a ray |
+| `fusion/nullwing` | Void Twin | plain | code | 10 | portal of the shadow copy |
+| `fusion/sporeveil` | Spirit Kin | plain | code | 10 | wave of fox spirits |
+| `fusion/stormpiercer` | Eye of the Storm | plain | code | 10 | whirlpool with a storm eye |
+| `fusion/titan_relay` | Titanfall | plain | code | 10 | landing crater with dust |
+| `fusion/voltstrider` | Chain Blink | plain | code | 10 | blink trail of lightning |
+| `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
+| `recipe/abyssal_drown` | Abyssal Drown | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
+| `recipe/bloom_tide` | Bloom Tide | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
+| `recipe/hellfire` | Hellfire | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
+| `recipe/magma_eruption` | Magma Eruption | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
+| `recipe/plague_spores` | Plague Spores | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
+| `recipe/steam_blast` | Steam Blast | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
+| `skill/plasma` | Plasma Burst | plain | borrowed | 8 | blue and orange plasma ball that bursts |
+| `skill/prism` | Prism Mist | plain | borrowed | 8 | water prism that throws rainbow rays |
+| `skill/solar` | Solar Flare | plain | borrowed | 8 | sun disc that explodes |
+| `skill/surge` | Storm Surge | plain | borrowed | 8 | wave with lightning running through it |
+| `spell/dark_debuff` | Dark Debuff (6 cards) | plain | borrowed | 6 | purple curse mist with a skull |
+| `spell/water_debuff` | Water Debuff (5 cards) | plain | borrowed | 6 | frost that creeps up from the floor; now the same splash as damage |
+| `zone/dark` | Dark cells | plain | code | 6 | dark smoke with purple sparks over a floor cell |
+| `zone/fire` | Burning cells | plain | code | 6 | flames that lick over a floor cell |
+| `zone/light` | Sunlit cells | plain | code | 6 | warm light rays on a floor cell |
+| `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
+| `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
+
+## Priority 3: now and then (30, about 214 generations)
+
+| Effect | Name | Now | Made with | Cost | To draw |
+|---|---|---|---|---|---|
+| `bond/briarwyn` | Two Arrows, One Heart | ugly | code | 8 | two crossing arrows |
+| `bond/emberroot` | Shared Flame | ugly | code | 8 | shared fireball |
+| `bond/hellcoil` | Full Throttle | ugly | code | 8 | flames out of the exhausts |
+| `bond/lumenleaf` | Standing Ovation | ugly | code | 8 | music notes and spotlights |
+| `bond/mosswarden` | Shoulder to Shoulder | ugly | code | 8 | shared leaf shield |
+| `bond/pyroclast` | Climb On | ugly | code | 8 | You on its shoulders |
+| `bond/raincaller` | Dance in the Rain | ugly | code | 8 | whirlwind |
+| `bond/stormpiercer` | Cover My Blind Side | ugly | code | 8 | crosshair and shot trail |
+| `bond/tidebloom` | High Tide | ugly | code | 8 | tide that rolls back |
+| `bond/titan_relay` | Stand Tall | ugly | code | 8 | giant with a ground shock |
+| `bond/voltstrider` | Catch! | ugly | code | 8 | lightning dash |
+| `bond/wildspark` | Lead the Charge | ugly | code | 8 | burning charge |
+| `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
+| `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
+| `bond/aegis_01` | Priority: You | plain | code | 8 | energy beam with an impact |
+| `bond/bloom_engine` | Spare Parts | plain | code | 8 | flying gears that become a shield |
+| `bond/cryo_frame` | Cold Front | plain | code | 8 | frost ring and ice block |
+| `bond/gloomorchid` | Last Waltz | plain | code | 8 | dance of petals |
+| `bond/gravemind_unit` | Two Minds | plain | code | 8 | mind threads between two enemies |
+| `bond/nightivy` | One Breath | plain | code | 8 | dark arrows |
+| `bond/nullwing` | Out of the Dark | plain | code | 8 | smoke and a double slash |
+| `bond/solpetal` | Sunrise Vow | plain | code | 8 | pillar of sunrise |
+| `bond/sporeveil` | Fox Fire | plain | code | 8 | fox fires |
+| `boss/choke` | Choke | plain | code | 5 | cough of grey smoke |
+| `boss/dizzy` | Dizzy | plain | code | 5 | ring of dizzy stars and butterflies |
+| `boss/first_champion_attack` | First Champion attack | plain | code | 5 | white and red sword crescent |
+| `boss/moth_empress_attack` | Moth Empress attack | plain | code | 5 | burst of rainbow dust |
+| `boss/strike` | Strike | plain | code | 5 | red cross slash |
+| `other/spirit` | Spirit of Spirit Kin | plain | code | 8 | small fox spirit with a mask, idle animation |
+| `other/steam_burst` | Fireball on a Water enemy | plain | code | 5 | hissing cloud of steam |
+
+## Priority 4: not in the game now (9, about 90 generations)
+
+| Effect | Name | Now | Made with | Cost | To draw |
+|---|---|---|---|---|---|
+| `fusion/ashblossom` | Ash Rebirth | none | nothing | 10 | ash cloud and rebirth in fire |
+| `fusion/cinderbark` | Ember Shell | none | nothing | 10 | ember shell that explodes |
+| `fusion/dawnseeder` | Sunseed Turrets | none | nothing | 10 | light flowers that shoot |
+| `fusion/frostfern` | Glass Garden | none | nothing | 10 | ice glass that shatters |
+| `fusion/moonwillow` | Moon Bond | none | nothing | 10 | moon ray between two heroes |
+| `fusion/prismroot` | Rainbow Shot | none | nothing | 10 | rainbow shot that bounces |
+| `fusion/rootquake` | Faultline | none | nothing | 10 | crack in the floor along a column |
+| `fusion/thornmaw` | Devour | none | nothing | 10 | plant maw that bites |
+| `fusion/vesperthorn` | Strangler's Shadow | none | nothing | 10 | shadow vines that drag an enemy |
+
+## Final (45)
+
+`boss/bite`, `boss/first_champion`, `boss/hand_close`, `boss/hand_open`, `boss/hollow_queen`, `boss/hollow_queen_attack`, `boss/moth_empress`, `boss/worldeater`, `boss/worldeater_attack`, `shot/dark_arrow`, `shot/dark_crescent`, `shot/dark_orb`, `shot/drone_disc`, `shot/earth_arrow`, `shot/earth_orb`, `shot/fire_arrow`, `shot/fire_orb`, `shot/light_arrow`, `shot/light_orb`, `shot/lightning_arrow`, `shot/lightning_orb`, `shot/meteor`, `shot/poison_glob`, `shot/prism`, `shot/skull`, `shot/steel_bolt`, `shot/storm_feather`, `shot/sun_beam`, `shot/thorn_seed`, `shot/water_arrow`, `shot/water_drill`, `shot/water_orb`, `skill/bloom`, `skill/drown`, `skill/fire`, `skill/hellfire`, `skill/magma`, `skill/plague`, `skill/steam`, `skill/water`, `spell/earth_debuff`, `spell/fire`, `spell/fire_strike`, `spell/water`, `spell/water_strike`

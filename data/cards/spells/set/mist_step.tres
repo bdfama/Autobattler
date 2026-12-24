@@ -11,7 +11,7 @@ script = ExtResource("cleanse_effect")
 count = 1
 target = 10
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"speed": 1.0}
 seconds = 6.0
@@ -28,6 +28,6 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Boosts attack speed and clears slow."
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
 max_uses = 2
 aim_radius = 0.8

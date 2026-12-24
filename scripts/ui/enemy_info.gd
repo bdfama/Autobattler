@@ -41,14 +41,18 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	kind.add_child(HeroPanel.element_icon(unit.element, 22))
 	kind.add_child(UiKit.label("%s · Lv %d" % [CardData.element_name(unit.element), unit.level], 15))
 	head.add_child(UiKit.stat("heart", "%s/%s" % [UiKit.number(unit.hp), UiKit.number(unit.max_hp)], 17, UiKit.INK, "HP"))
-	if unit.block > 0:
-		head.add_child(UiKit.stat("block", UiKit.number(unit.block), 15, UiKit.INK, "Block"))
+	var block := unit.block if fighting else UnitToken.start_block(unit)
+	if block > 0:
+		head.add_child(UiKit.stat("block", UiKit.number(block), 15, UiKit.INK,
+			"Block" if fighting else "Block at the start"))
 
 	var stats := _row(column, 18)
-	var damage := unit.attack + unit.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER
-	stats.add_child(UiKit.stat("sword", UiKit.number(damage), 17, UiKit.INK, "Attack"))
-	stats.add_child(UiKit.stat("speed", "%s / turn" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "Attacks per turn"))
+	stats.add_child(UiKit.stat("sword", UiKit.number(unit.attack), 17, UiKit.INK, "Attack"))
+	if unit.strength_total() != 0:
+		stats.add_child(UiKit.stat("up", str(unit.strength_total()), 17, UiKit.INK, "Strength"))
+	stats.add_child(UiKit.stat("speed", "%s / turn" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "Attacks per turn. " + HeroPanel.STEP_TIP))
 	stats.add_child(UiKit.stat("range", str(unit.attack_range), 17, UiKit.INK, "Range"))
+	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
 	_elements(column, "Strong against", strong_against(sim.rules, unit.element))
 	_elements(column, "Weak to", weak_to(sim.rules, unit.element))
@@ -71,11 +75,12 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 		if effect != null:
 			column.add_child(RulesText.create("On hit: %s." % effect.describe(0), unit.element, TEXT, 15))
 
-	if not unit.statuses.is_empty():
+	var badges := UnitToken.badges_of(unit)
+	if not badges.is_empty():
 		column.add_child(HSeparator.new())
-		for status: BattleUnit.Status in unit.statuses:
-			var line := RulesText.create("%s %d: %s" % [BattleUnit.STATUS_NAMES[status], unit.statuses[status],
-				status_text(sim.rules, status, unit.statuses[status])], CardData.Element.NEUTRAL, TEXT, 15)
+		for status: int in badges:
+			var line := RulesText.create("%s: %s" % [UnitToken.status_label(status, badges[status]),
+				status_text(sim.rules, status, badges[status])], CardData.Element.NEUTRAL, TEXT, 15)
 			line.name = "Status%d" % status
 			column.add_child(line)
 	return self
@@ -174,19 +179,13 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 		BattleUnit.Status.REGEN:
 			return "heals %d HP five times a turn, one stack less each time." % power
 		BattleUnit.Status.STRENGTH:
-			return "+%d damage on every hit." % power
+			return "every hit deals %d%% %s damage." % [absi(stacks), "more" if stacks >= 0 else "less"]
 		BattleUnit.Status.WEAK:
-			return "deals 25% less damage."
+			return "deals 35% less damage."
 		BattleUnit.Status.THORNS:
-			return "attackers take %d damage." % power
-		BattleUnit.Status.SILENCE:
-			return "its skill does not get ready."
-		BattleUnit.Status.DISARM:
-			return "attacks are weaker."
+			return "every hit on it deals %d damage back." % power
 		BattleUnit.Status.STUN:
-			return "cannot move or attack."
-		BattleUnit.Status.ROOT:
-			return "cannot walk and attacks less."
+			return "skips its attacks, walking and skill."
 		BattleUnit.Status.SHOCK:
 			return "takes %d%% more damage." % roundi((rules.shock_factor - 1.0) * 100.0)
 	return ""

@@ -12,6 +12,7 @@ const CELLS := {0: [Vector2i(3, 6), Vector2i(2, 6), Vector2i(4, 6), Vector2i(1, 
 const SETUPS := [[2, 1, 8], [3, 2, 14], [3, 2, 20]] # level, act, floor
 func _initialize():
 	lib = load("res://scripts/data/content_library.gd").new(); lib.load_all()
+	lib.rules.hearts_enabled = true
 	var part := int(OS.get_environment("PART")); var parts := maxi(int(OS.get_environment("PARTS")), 1)
 	var heroes := []; var encs := []
 	for c in lib.cards.values(): if c.kind == 0: heroes.append(c)

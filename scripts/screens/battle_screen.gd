@@ -17,6 +17,7 @@ enum Wish { AUTO, SHOWN, HIDDEN }
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 ## Mult and charms, left of the field.
 const MULT_AT := Vector2(16, 108)
+const BIG_HIT_FONT := 36
 const CHARMS_AT := Vector2(16, 56)
 const SLOT_AT := Vector2(934, 414)
 const TURN_AT := Vector2(1128, 600)
@@ -87,6 +88,13 @@ var _carry_hid: bool = false
 ## Brings the chooser back after it was put away.
 var _open_button: Button
 var _hand_button: Button
+## The player put the hand away with the Hand button; holds for this preparation.
+var _hand_off: bool = false
+## Small "Hand 6/8" under the energy.
+var _hand_count: Label
+## Played hero skills that have not cast yet: BattleUnit -> {"area": AimCircle or null}.
+var _queued: Dictionary = {}
+var _merge_button: Button
 ## Enemy names, shown in preparation.
 var _foes: Label
 var _start_button: Button
@@ -126,6 +134,8 @@ var _slot_ghost: TextureRect
 var _over_slot: bool = false
 ## The fight waits while four cards become a recipe.
 var _brewing: bool = false
+## The events of a brewed recipe are being applied: its end of the combo is no Detonate.
+var _brew_events: bool = false
 ## Where the aimed card was aimed when its strip was last worked out.
 var _chip_aim: Vector2 = BattleSim.NO_AIM
 ## Sound id -> msec it was last asked for, to thin out fast fights.
@@ -142,6 +152,8 @@ var _outro_quiet: float = 0.0
 var _outro_block: Control
 ## Seconds the newest damage number still shows.
 var _number_left: float = 0.0
+## The events being applied hold a Detonate, so a mega hit among them sounds softer.
+var _detonating: bool = false
 var _recipe_fx: RecipeFx
 ## The open enemy panel, or null. The fight waits meanwhile.
 var _info: EnemyInfo
@@ -212,6 +224,10 @@ func _build_ui() -> void:
 	_energy_label = _outlined_label(24, UiKit.GOLD)
 	_energy_label.position = Vector2(12, 628)
 	add_child(_energy_label)
+	_hand_count = _outlined_label(16, UiKit.INK)
+	_hand_count.name = "HandCount"
+	_hand_count.position = Vector2(140, 634)
+	add_child(_hand_count)
 	_hint = _outlined_label(12, UiKit.INK)
 	_hint.position = Vector2(12, 664)
 	_hint.size = Vector2(316, 52) # Left of the hand; three lines hold the longest tile text.
@@ -220,9 +236,9 @@ func _build_ui() -> void:
 
 	var encounter := RunState.current_encounter()
 	_foes = _outlined_label(14, UiKit.INK)
+	_foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # Before the text, or it widens the label.
 	_foes.text = "%s: %s" % [encounter.display_name, encounter.describe()]
 	_foes.position = Vector2(962, 56)
-	_foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_foes.size = Vector2(306, 60)
 	_foes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_foes)
@@ -301,8 +317,12 @@ func _build_ui() -> void:
 	_hand_button = UiKit.button("Hand", _toggle_hand, 70)
 	_hand_button.name = "Hand"
 	_hand_button.toggle_mode = true
-	_hand_button.tooltip_text = "Look at your cards"
+	_hand_button.tooltip_text = "Show or hide your cards"
 	controls.add_child(_hand_button)
+	_merge_button = UiKit.button("Merge", _open_spell_merge, 86)
+	_merge_button.name = "MergeSpells"
+	_merge_button.tooltip_text = "Two spells become one much stronger spell. You get one merge after each fight."
+	controls.add_child(_merge_button)
 	_turn = TurnControl.new()
 	_turn.position = TURN_AT
 	_turn.visible = false
@@ -495,7 +515,6 @@ func _set_prep_step(step: Phase) -> void:
 	_deselect()
 	phase = step
 	_wish = Wish.AUTO
-	_show_hand(false)
 	_board.show_spots = step == Phase.DEPLOY
 	_team.set_step(TeamPanel.Tab.HEROES if step == Phase.DEPLOY else TeamPanel.Tab.GEAR)
 	_show_prep_board()
@@ -513,6 +532,16 @@ func _pick_up_only_hero() -> void:
 		return c.data.kind == CardData.Kind.HERO and not c.data.is_totem() and _hero_cost(c) <= energy)
 	if ready.size() == 1:
 		_team.pick_up(ready[0])
+
+
+## Merging spells just before the fight, like heroes on the board.
+func _open_spell_merge() -> void:
+	_put_everything_down()
+	_deselect()
+	SpellMergePicker.open(self, func(kept: CardInstance, gone: CardInstance) -> void:
+		deck.merge(kept, gone)
+		_refresh_hand()
+		_sync_prep_ui())
 
 
 ## The main button: on to the skills if any are loose, else into the fight.
@@ -551,7 +580,6 @@ func _has_placeable() -> bool:
 func _open_chooser() -> void:
 	_put_everything_down()
 	_deselect()
-	_show_hand(false)
 	_wish = Wish.SHOWN
 	_sync_prep_ui()
 
@@ -569,16 +597,15 @@ func _gui_input(event: InputEvent) -> void: # The sky around the island.
 		_on_field_clicked()
 
 
+## The hand lies there from the start; the button puts it away for this preparation. Asking
+## for it closes the chooser.
 func _toggle_hand() -> void:
-	_show_hand(_hand_button.button_pressed)
-	if _hand_button.button_pressed:
+	_hand_off = not _hand_button.button_pressed
+	if not _hand_off:
+		_put_everything_down()
 		_wish = Wish.HIDDEN
+		_team.show_details(false)
 	_sync_prep_ui()
-
-
-func _show_hand(on: bool) -> void:
-	_hand_button.set_pressed_no_signal(on)
-	_hand_view.visible = on
 
 
 ## Decides what of the preparation UI is on screen. While a piece is carried the chooser
@@ -605,7 +632,11 @@ func _sync_prep_ui() -> void:
 		open = stays
 	_team.chooser.visible = open
 	_team.show_stash(zone)
+	# The hand steps aside for the chooser, Details and a carried piece, and comes back by itself.
+	_hand_view.visible = not (_hand_off or open or _team.hero_panel.visible or not carried.is_empty())
+	_hand_button.set_pressed_no_signal(_hand_view.visible)
 	_start_button.visible = not open
+	_merge_button.visible = RunState.merges_left > 0 and SpellMergePicker.possible()
 	var listed := RunState.board_pieces() if phase == Phase.DEPLOY else RunState.bag()
 	_open_button.visible = not open and not listed.is_empty()
 
@@ -649,14 +680,18 @@ func _show_prep_board() -> void:
 		var card: CardInstance = RunState.board[cell]
 		var token := UnitToken.new().setup(card.data.unit.display_name, card.data.unit.element, card.data.unit.art,
 			card.level, false, card.items.size())
-		token.set_origin(card.origin)
+		token.set_origin(card.origin, true, UnitSprite.merged_look(card))
 		token.draggable = true
 		token.set_free_slot(phase == Phase.SKILLS and card.items.size() < card.item_slots())
 		token.clicked.connect(_team.select.bind(card))
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
+		var shown := RunState.preview_unit(card)
+		token.set_statuses(UnitToken.badges_of(shown))
+		token.set_block(UnitToken.start_block(shown), shown.max_hp)
 		if _board.layout.tiles.has(cell):
 			token.tooltip_text = BoardView.tile_tooltip(_board.layout.tiles[cell])
 		_board.add_token(token, cell)
+	var look := _enemy_look()
 	for slot in RunState.current_encounter().enemies:
 		if slot == null or slot.unit == null:
 			continue
@@ -667,6 +702,9 @@ func _show_prep_board() -> void:
 		token.tooltip_text = "%s Lv%d\n%s" % [slot.unit.display_name, slot.level, slot.unit.describe()]
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		_board.add_token(token, slot.cell)
+		for unit in look.units:
+			if unit.team == BattleSim.Team.ENEMY and unit.cell == slot.cell:
+				token.set_block(UnitToken.start_block(unit), unit.max_hp)
 		token.clicked.connect(_show_waiting_enemy.bind(token))
 
 
@@ -884,6 +922,9 @@ func _show_cards() -> void:
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
 			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left),
 			"short": _energy_short(card)}
+		if fighting and _burnable(card):
+			item["dimmed"] = false
+			item["outcome"] = "burn"
 		if fighting and data.is_castable():
 			_add_outlook(item, sim.outlook(card, _aimed_at() if _aim.card == card else BattleSim.NO_AIM))
 		items.append(item)
@@ -916,12 +957,23 @@ func _show_cards() -> void:
 	_hand_view.set_items(items)
 	_bond.dress(_hand_view.cards())
 	_show_turn()
+	_heat_hand()
+
+
+## From HandCard.HOT_MULT on, the Detonates that can be played now light up.
+func _heat_hand() -> void:
+	var hot := sim != null and phase == Phase.FIGHT and sim.planning and sim.mult.value() >= HandCard.HOT_MULT - 0.001
+	for view in _hand_view.cards():
+		view.set_hot(hot)
+	_player_tiles.set_hot(hot)
 
 
 ## Your turn or the fight: the button, and what can't be played is dimmed.
 func _show_turn() -> void:
 	if sim == null or phase != Phase.FIGHT:
 		return
+	_sync_queued()
+	_fusion.hide_spell_zones(sim.planning)
 	var running := not sim.planning
 	var shade := Color(0.55, 0.55, 0.6) if running else Color.WHITE
 	_hand_view.modulate = shade
@@ -938,8 +990,8 @@ func _has_play() -> bool:
 		or sim.player_skill_cards().any(func(row: Dictionary) -> bool: return row["ready"])
 
 
-## The rest of the hand is thrown away and everyone fights for one turn. A full recipe slot is
-## brewed first.
+## Everyone fights for one turn. The hand stays; only its curses are thrown away. A full recipe
+## slot is brewed first.
 func end_turn() -> bool:
 	if phase != Phase.FIGHT or _busy() or not sim.planning or sim.finished:
 		return false
@@ -948,7 +1000,7 @@ func end_turn() -> bool:
 	_aim.cancel()
 	close_enemy()
 	_drop_slot_drag()
-	_hand_view.toss(deck.hand.filter(func(c: CardInstance) -> bool: return not deck.kept.has(c)))
+	_hand_view.toss(deck.hand.filter(func(c: CardInstance) -> bool: return not deck.kept.has(c) and not c.data.is_castable()))
 	deck.end_turn()
 	sim.end_turn()
 	_accumulator = 0.0
@@ -1119,6 +1171,8 @@ func _update_hint() -> void:
 			_hint.text = "Fight!"
 		elif hovered != null and hovered.instance != null and _energy_short(hovered.instance) != "":
 			_hint.text = _short_hint(hovered.instance)
+		elif hovered != null and hovered.unit != null:
+			_hint.text = "This skill goes off after End turn."
 		elif _slot_open():
 			_hint.text = "Click or drag a card to play it. Right click: read it large."
 		else:
@@ -1147,6 +1201,10 @@ func _update_energy_label() -> void:
 	var text := "Energy %d" % energy
 	if _energy_label.text != text:
 		_energy_label.text = text
+	var full := deck.held() >= RunState.rules.max_hand_size
+	_hand_count.text = "Hand %d/%d" % [deck.held(), RunState.rules.max_hand_size]
+	_hand_count.add_theme_color_override("font_color", Color("ff8a5c") if full else UiKit.INK)
+	_hand_count.visible = phase != Phase.DONE
 
 
 # ---------------------------------------------------------------- pick up and place
@@ -1258,7 +1316,7 @@ func _is_playable_now(card: CardInstance) -> bool:
 
 func _on_card_clicked(card: CardInstance) -> void:
 	if card.data.kind == CardData.Kind.CURSE:
-		_hint.text = "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
+		_hint.text = _curse_hint(card)
 	elif preparing():
 		_hint.text = "Cards are played during the fight."
 	elif _aim.card == card:
@@ -1376,7 +1434,22 @@ func _slot_changeable() -> bool:
 
 ## A deck card that may go in the slot. It only does so by a drag onto the slot.
 func _can_slot_card(card: CardInstance) -> bool:
-	return card != null and _slot_open() and hand.has(card) and card.data.is_castable() and not deck.kept.has(card)
+	return card != null and _slot_open() and hand.has(card) and not deck.kept.has(card) \
+			and (card.data.is_castable() or sim.recipes.can_burn(card))
+
+
+## A curse in the hand that the slot takes now: it glows.
+func _burnable(card: CardInstance) -> bool:
+	return _slot != null and sim.planning and sim.recipes.can_slot() and sim.recipes.can_burn(card) and hand.has(card)
+
+
+func _curse_hint(card: CardInstance) -> String:
+	var rules := RunState.rules
+	if not rules.recipes_enabled:
+		return "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
+	if sim != null and sim.recipes.can_burn(card):
+		return "Drag it into the recipe slot to burn it for good."
+	return "At Mult %s you can burn it in the recipe slot." % RecipeKit.factor_text(rules.recipe_burn_mult)
 
 
 func slot_card(card: CardInstance) -> bool:
@@ -1527,7 +1600,7 @@ func _brew(then_end: bool = false) -> void:
 	var recipes := sim.recipes
 	var plan := recipes.pending()
 	var recipe: RecipeData = plan["recipe"]
-	var note := RecipeKit.book().note_brew(plan["elements"])
+	var note := RecipeKit.book().note_brew(plan["elements"], plan["partial"])
 	var brew := RecipeBrew.new()
 	brew.speed = speed
 	brew.z_index = 20
@@ -1552,12 +1625,17 @@ func _brew(then_end: bool = false) -> void:
 		# An unknown recipe keeps its name to itself.
 		fx.play(shape, plan["elements"], points, recipe != null or RecipeKit.book().known(shape.id))
 		await fx.hit
-	recipes.brew()
+	var brewed := recipes.brew()
 	for card in _slotted:
-		deck.put_away(card)
+		if card.data.kind != CardData.Kind.CURSE:
+			deck.put_away(card)
+		elif brewed:
+			RunState.remove_card(card) # Burned: it leaves the run.
 	_slotted.clear()
 	_brewing = false
+	_brew_events = true
 	_apply_events(sim.take_events())
+	_brew_events = false
 	_refresh_hand()
 	if then_end:
 		while _fx_hold:
@@ -1565,12 +1643,62 @@ func _brew(then_end: bool = false) -> void:
 		end_turn() # Does nothing when the fight is over.
 
 
-## A new hand has come: its curses strike.
+## New cards have come into the hand: they slide in, and the curses among them strike.
 func _on_new_hand() -> void:
 	Sfx.play("card")
-	for card in hand.duplicate():
+	var drawn := deck.last_drawn.duplicate()
+	for card: CardInstance in drawn:
 		_trigger_if_curse.call_deferred(card)
 	_refresh_hand()
+	_hand_view.deal(drawn)
+
+
+## A mark on every hero whose played skill still has to cast, and the area it is aimed at,
+## softly on the floor while you plan.
+func _sync_queued() -> void:
+	for unit: BattleUnit in sim.everyone() + sim.companions:
+		if sim.is_queued(unit) and not _queued.has(unit):
+			_queued[unit] = {"area": _queued_area(unit)}
+	for unit: BattleUnit in _queued.keys():
+		var waits := not sim.finished and (sim.is_queued(unit) or sim.is_walking_to_cast(unit))
+		var token: UnitToken = _tokens.get(unit.id)
+		var area: AimCircle = _queued[unit]["area"]
+		if token != null:
+			token.set_queued(waits, UiKit.element_color(unit.element))
+		if area != null:
+			area.visible = waits and sim.planning
+		if not waits:
+			if area != null:
+				area.queue_free()
+			_queued.erase(unit)
+
+
+func _clear_queued() -> void:
+	for unit: BattleUnit in _queued:
+		var area: AimCircle = _queued[unit]["area"]
+		if area != null:
+			area.queue_free()
+		if _tokens.has(unit.id):
+			_tokens[unit.id].set_queued(false)
+	_queued.clear()
+
+
+func _queued_area(unit: BattleUnit) -> AimCircle:
+	var aim := sim.queued_aim(unit)
+	var shape := sim.skill_aim(unit)
+	if aim == BattleSim.NO_AIM or shape.is_empty():
+		return null
+	var area := AimCircle.new()
+	area.name = "QueuedArea"
+	area.shape = shape["shape"]
+	area.radius = shape["radius"]
+	area.origin = Vector2(sim.cast_plan(unit, aim)["cell"])
+	area.aim = aim
+	area.color = UiKit.element_color(shape["element"])
+	area.position = BoardView.aim_to_point(aim)
+	area.modulate.a = 0.45
+	_board.add_floor(area)
+	return area
 
 
 ## The fight speed stays for the next fights, also after a restart.
@@ -1608,6 +1736,7 @@ func _start_fight() -> void:
 	RunState.lock_gear()
 	_team.set_fight_mode()
 	_hand_button.visible = false
+	_merge_button.visible = false
 	_open_button.visible = false
 	for button in _monitor_buttons:
 		button.visible = true
@@ -1645,7 +1774,7 @@ func _start_fight() -> void:
 		token.setup(unit.display_name, unit.element, unit.data.art, unit.level,
 			unit.team == BattleSim.Team.ENEMY, unit.card.items.size() if unit.card else 0)
 		if unit.card != null:
-			token.set_origin(unit.card.origin, false) # The badge only helps with merging.
+			token.set_origin(unit.card.origin, false, UnitSprite.merged_look(unit.card)) # The badge only helps with merging.
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		token.tooltip_text = unit.display_name
 		token.unit_id = unit.id
@@ -1679,6 +1808,8 @@ func _start_fight() -> void:
 	_bond_fx.you_bar = _you_bar
 	_bond_fx.you_figure = _you_figure
 	_apply_events(sim.start())
+	for unit in sim.units: # Block and Strength are there from the first moment.
+		_show_statuses(unit.id)
 	for card in hand.duplicate():
 		_trigger_if_curse(card)
 	_refresh_hand()
@@ -1783,6 +1914,7 @@ func _nothing_left() -> bool:
 func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 	if not events.is_empty():
 		_fx_left = FX_WINDOW
+		_detonating = events.any(func(e: Dictionary) -> bool: return _is_detonate(e))
 	var shot := {} # The projectile of the attack these events belong to.
 	for index in events.size():
 		var event := events[index]
@@ -1805,6 +1937,11 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"mult": # After the return above, so it rises when the spell lands.
 				_mult_view.on_event(event, sim.mult)
 				_charm_bar.on_event(event)
+				if _is_detonate(event):
+					if with_shots:
+						_sound("detonate", 1.0, 200)
+						_fx.shake(7.0, 0.25)
+				_heat_hand()
 			"charm":
 				_charm_bar.on_event(event)
 				_mult_view.on_charm(event)
@@ -1851,8 +1988,9 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					if shot.is_empty(): # A blow from close by.
 						_boss_basic(event["unit"], event["target"])
 			"damage":
-				_on_damage(event)
+				_on_damage(event, with_shots)
 				_show_blocked(event["target"], event.get("blocked", 0))
+				_show_statuses(event["target"])
 				var hit_token: UnitToken = _tokens.get(event["target"])
 				if hit_token != null:
 					hit_token.play_hit()
@@ -1862,6 +2000,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_on_hp_change(event["target"], event["hp"], event["amount"], Color("7fd69c"))
 			"block":
 				_on_block(event["target"])
+				_show_statuses(event["target"])
 				if event["amount"] < 0:
 					var lost: int = -event["amount"]
 					if event["target"] == "player":
@@ -1892,6 +2031,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_float_note(event["target"], "Cleansed", Color("aee8ff"))
 				_show_statuses(event["target"])
 			"buff":
+				_show_statuses(event["target"])
 				var bad := is_bad_note(event["text"])
 				_float_note(event["target"], UnitToken.short_note(event["text"]), Color("d9a6ff") if bad else Color("ffe38a"))
 			"status":
@@ -1899,7 +2039,12 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_show_statuses(event["target"])
 				elif event["target"] == "player":
 					_refresh_from_commander()
-				_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
+				var found: Variant = BattleUnit.STATUS_NAMES.find_key(event["status"])
+				if found != null and UnitToken.TIMED.has(found):
+					_write("  %s: %s %s%s" % [_name_of(event["target"]), event["status"],
+						"ends" if event["stacks"] < 0 else "for ", "" if event["stacks"] < 0 else GameRules.duration_text(event["stacks"])])
+				else:
+					_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
 			"died":
 				_bond_fx.handle(event)
 				_sound("kill")
@@ -1989,6 +2134,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				for drawn_card in drawn:
 					_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
+				_hand_view.deal(drawn)
 			"energy_request", "energy_regen":
 				deck.add_energy(event["amount"])
 				_refresh_hand()
@@ -2349,7 +2495,7 @@ func _show_statuses(unit_id: String) -> void:
 	var token: UnitToken = _tokens.get(unit_id)
 	var unit := _unit_by_id(unit_id)
 	if token != null and unit != null:
-		token.set_statuses(unit.statuses)
+		token.show_unit(unit)
 
 
 ## A hero casts an equipped skill or a fused combo: play its effect on the targets.
@@ -2481,8 +2627,14 @@ func _fallen_heroes() -> Array[CardInstance]:
 	return fallen
 
 
-## Strong element hits are bigger with "!", weak ones small and grey, crits gold.
-func _on_damage(event: Dictionary) -> void:
+## A Detonate went off; a brewed recipe sends the same event but has its own boom.
+func _is_detonate(event: Dictionary) -> bool:
+	return event["type"] == "mult" and event["id"] == TeamMult.DETONATE and not _brew_events
+
+
+## Strong element hits are bigger with "!", weak ones small and grey, crits gold. A hit of
+## your side that takes a large part of an enemy gets a big or a mega number (HitSize).
+func _on_damage(event: Dictionary, loud: bool = true) -> void:
 	var color := Color("ffd23f") if event.get("crit", false) else Color("ff6b6b")
 	var effect: int = event.get("effect", 0)
 	var font_size := 22
@@ -2491,14 +2643,31 @@ func _on_damage(event: Dictionary) -> void:
 	elif effect < 0:
 		font_size = 17
 		color = Color("a9b2b5")
-	if event.get("crit", false):
+	var grade := hit_grade(event)
+	if grade == HitSize.Size.BIG:
+		font_size = BIG_HIT_FONT
+	if grade == HitSize.Size.MEGA:
+		_sound("mega", -6.0 if _detonating else 0.0, 150)
+		if loud:
+			_fx.shake(4.0, 0.2)
+	elif event.get("crit", false):
 		_sound("crit", -2.0)
 	else:
 		_sound("hit", -13.0 if effect < 0 else -7.0, 30)
-	_on_hp_change(event["target"], event["hp"], -event["amount"], color, font_size, "!" if effect > 0 else "")
+	_on_hp_change(event["target"], event["hp"], -event["amount"], color, font_size, "!" if effect > 0 else "",
+		grade == HitSize.Size.MEGA)
 
 
-func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size: int = 18, suffix: String = "") -> void:
+## Only hits on enemies that are not resisted count as big.
+func hit_grade(event: Dictionary) -> HitSize.Size:
+	var unit := sim.find_unit(event["target"])
+	if unit == null or unit.team != BattleSim.Team.ENEMY or int(event.get("effect", 0)) < 0:
+		return HitSize.Size.NORMAL
+	return HitSize.grade(event["amount"], unit.max_hp, unit.is_boss)
+
+
+func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size: int = 18, suffix: String = "",
+		mega: bool = false) -> void:
 	if unit_id == "player":
 		_refresh_from_commander()
 		if delta != 0:
@@ -2517,7 +2686,12 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 			# Long while you play your cards, shorter in a fast turn.
 			var seconds := UnitToken.NUMBER_TIME if sim.planning else maxf(UnitToken.NUMBER_TIME / speed, 0.6)
 			_number_left = maxf(_number_left, seconds)
-			token.pop_number("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix], color, font_size, seconds)
+			var text := "%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix]
+			if mega:
+				_number_left = maxf(_number_left, seconds + UnitToken.MEGA_EXTRA)
+				token.pop_mega(text, seconds + UnitToken.MEGA_EXTRA)
+			else:
+				token.pop_number(text, color, font_size, seconds)
 
 
 ## Block that took (part of) a hit floats as its own number with a shield.
@@ -2538,7 +2712,16 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), c.status_text())
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), _status_line(c))
+
+
+## "Strength 20  Weak 1 turn" for the You bar.
+static func _status_line(unit: BattleUnit) -> String:
+	var badges := UnitToken.badges_of(unit)
+	var parts: PackedStringArray = []
+	for status: int in badges:
+		parts.append(UnitToken.status_label(status, badges[status]))
+	return "  ".join(parts)
 
 
 func _name_of(unit_id: String) -> String:
@@ -2555,6 +2738,8 @@ func _end_battle(event: Dictionary) -> void:
 	_aim.cancel()
 	close_enemy()
 	_clear_preview()
+	_clear_queued()
+	_hand_count.visible = false
 	for token: UnitToken in _tokens.values():
 		token.set_cast_mark("")
 	if event["player_hp"] <= 0:
@@ -2653,13 +2838,17 @@ func show_enemy(unit_id: String) -> void:
 
 
 ## Before the fight there is no sim yet: one without your side gives the same enemy numbers.
-func _show_waiting_enemy(token: UnitToken) -> void:
-	if not preparing() or _team.held != null:
-		return
-	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
+func _enemy_look() -> BattleSim:
+	return BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
 		RunState.act, null, {}, _board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
+
+
+func _show_waiting_enemy(token: UnitToken) -> void:
+	if not preparing() or _team.held != null:
+		return
+	var look := _enemy_look()
 	for unit in look.units:
 		if unit.team == BattleSim.Team.ENEMY and unit.cell == token.cell:
 			_team.select(null)
@@ -2694,7 +2883,7 @@ func _show_cast_marks() -> void:
 		if token == null or unit.team != BattleSim.Team.ENEMY:
 			continue
 		var soon := unit.is_alive() and unit.max_mana > 0 and unit.stun_ticks <= 0 \
-			and unit.get_status(BattleUnit.Status.SILENCE) <= 0 and FightCards.turns_left(sim, unit) <= 1
+			and FightCards.turns_left(sim, unit) <= 1
 		token.set_cast_mark("%s fires at the end of this turn" % EnemyInfo.ability_of(unit)["name"] if soon else "")
 
 

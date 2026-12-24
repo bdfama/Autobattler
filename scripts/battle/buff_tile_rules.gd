@@ -94,11 +94,11 @@ func _apply_mods(sim: BattleSim, unit: BattleUnit) -> void:
 		var credited := _credit(sim, unit)
 		sim.add_mod(unit, "tile", stats, 0.0)
 		sim._source = credited
-	# Bonus movement speed of the tile itself turns into attack.
+	# Bonus movement speed of the tile itself turns into Strength.
 	if unit.tile.rule == &"move_to_attack":
-		var attack := floorf(_value(unit, "move") / _value(unit, "step")) * _value(unit, "attack")
+		var attack := floorf(_value(unit, "move") / _value(unit, "step")) * _value(unit, "strength")
 		if attack > 0.0:
-			sim.add_mod(unit, "tile:move", {"attack": attack}, 0.0)
+			sim.add_mod(unit, "tile:move", {"strength": attack}, 0.0)
 
 
 func on_start(sim: BattleSim) -> void:
@@ -108,7 +108,7 @@ func on_start(sim: BattleSim) -> void:
 		_report(sim, unit)
 		if unit.tile.rule == &"start_block":
 			var credited := _credit(sim, unit)
-			sim.gain_block(unit, int(_value(unit, "block")))
+			sim.gain_block(unit, int(_value(unit, "block") + unit.max_hp * _value(unit, "block_percent") / 100.0))
 			sim._source = credited
 
 
@@ -189,8 +189,8 @@ func stands_still(unit: BattleUnit) -> bool:
 	return unit.tile != null and _value(unit, "still") > 0.0
 
 
-## Ticks until the next step. Fractions are carried over, so small bonuses count.
-func move_delay(sim: BattleSim, unit: BattleUnit) -> int:
+## Factor on the time of a step, asked once per step: below 1 = walks faster.
+func step_factor(sim: BattleSim, unit: BattleUnit) -> float:
 	var percent := 0.0
 	if unit.tile != null:
 		match unit.tile.rule:
@@ -203,12 +203,7 @@ func move_delay(sim: BattleSim, unit: BattleUnit) -> int:
 			&"low_hp_mods":
 				if _below(unit, _value(unit, "below")):
 					percent = _value(unit, "move")
-	if percent <= 0.0:
-		return unit.move_ticks
-	var exact: float = unit.move_ticks / (1.0 + percent / 100.0) + unit.flags.get("t_step", 0.0)
-	var ticks := maxi(int(exact + 0.0001), 1)
-	unit.flags["t_step"] = maxf(exact - ticks, 0.0)
-	return ticks
+	return 1.0 / (1.0 + maxf(percent, 0.0) / 100.0)
 
 
 # ---------------------------------------------------------------- skills
@@ -299,8 +294,11 @@ func _chain(sim: BattleSim, cast: Dictionary) -> void:
 
 # ---------------------------------------------------------------- damage
 
-## Percent of armor and magic resist a skill of this hero ignores.
+## Percent of a skill of this hero that ignores Block.
+## Also the basic attacks of a "true_physical" hero.
 func skill_pierce(source: BattleUnit) -> int:
+	if not _casting(source) and _has(source, &"true_physical"):
+		return 100
 	return int(_of(source, &"skill_pierce", "pierce")) if _casting(source) else 0
 
 
@@ -554,7 +552,7 @@ func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 func _ally_bonus(sim: BattleSim, unit: BattleUnit) -> void:
 	var deaths := int(unit.flags.get("t_deaths", 0))
 	if deaths > 0:
-		sim.add_mod(unit, "tile:ally", {"magic": _value(unit, "magic") * deaths, "speed": _value(unit, "attacks") * deaths}, 0.0)
+		sim.add_mod(unit, "tile:ally", {"strength": _value(unit, "strength") * deaths, "speed": _value(unit, "attacks") * deaths}, 0.0)
 
 
 func _teleport_behind_weakest(sim: BattleSim, unit: BattleUnit) -> void:

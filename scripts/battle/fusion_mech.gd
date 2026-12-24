@@ -184,13 +184,14 @@ func _takeover(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 	var boss := prey.is_boss
 	var hit: Array[BattleUnit] = [prey]
 	core._announce(sim, made, hit, [prey.cell], 0.0 if boss else data.value("seconds"))
+	if boss:
+		# Bosses halve a stun: 1 s. Before the hit, or a reaction with a shorter Stun takes its place.
+		sim.stun(prey, int(round(data.value("stun") * BattleSim.TICKS_PER_SECOND)))
 	core._hit(sim, made, hit, "damage_power")
 	if sim.finished or not prey.is_alive():
 		return hit
 	if boss:
 		core.step(sim, made, "stun", hit, [prey.cell])
-		# Bosses halve a stun: 1 s.
-		sim.stun(prey, int(round(data.value("stun") * BattleSim.TICKS_PER_SECOND)))
 		return hit
 	core._last(sim, made, &"takeover", data.value("seconds"), [], {"victim_unit": prey})
 	core.take_over(sim, made, prey, data.value("percent") / 100.0)

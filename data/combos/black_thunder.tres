@@ -10,10 +10,16 @@ script = ExtResource("d")
 amount = 60
 per_level = 30
 
-[sub_resource type="Resource" id="E1"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("s")
-status = 6
-stacks = 4
+status = 8
+stacks = 1
+per_level = 2
+
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("s")
+status = 4
+stacks = 4.0
 per_level = 2
 
 [resource]
@@ -22,5 +28,5 @@ id = &"black_thunder"
 display_name = "Black Thunder"
 element_a = 6
 element_b = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1"), SubResource("Terms_2")])
 fx = 14

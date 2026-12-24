@@ -21,11 +21,18 @@ func run() -> void:
 	var run_file: String = saver.file_path
 	saver.file_path = "user://test_bond_run.json"
 	save.seen_chats.clear()
+	var rules: GameRules = t.root.get_node("CardDB").rules
+	var hearts := rules.hearts_enabled
+	var lib_hearts: bool = t.lib.rules.hearts_enabled
+	rules.hearts_enabled = true
+	t.lib.rules.hearts_enabled = true
 	await _test_talk()
 	await _test_love()
 	await _test_bond_card()
 	await _test_reward_gains()
 	await _test_skill_fx()
+	rules.hearts_enabled = hearts
+	t.lib.rules.hearts_enabled = lib_hearts
 	saver.clear()
 	saver.file_path = run_file
 	if had_save:

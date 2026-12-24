@@ -133,7 +133,7 @@ static func add_heroes(parent: Control, spots: Array, feet_y: float = 602.0, her
 		var art: Texture2D = hero.data.unit.art if hero.data.unit != null else null
 		if placed >= mini(MAX_HEROES, spots.size()) or not UnitSprite.has_directions(art):
 			continue
-		art = UnitSprite.look_art(art, hero.level, PieceIcon.is_hybrid(hero))
+		art = UnitSprite.look_art(art, hero.level, UnitSprite.merged_look(hero))
 		var path := art.resource_path.get_base_dir().path_join("%s.png" % spots[placed][1])
 		var texture: Texture2D = load(path) if ResourceLoader.exists(path) else art
 		var image := texture.get_image()
@@ -164,9 +164,9 @@ static func framed_portrait(hero: CardInstance, side: float) -> Panel:
 	frame.tooltip_text = "%s, level %d" % [hero.base_name(), hero.level]
 	frame.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2, true))
 	var inside := side - 2.0 * FRAME_EDGE
-	var picture := PortraitView.create(hero.data.unit, Vector2(inside, inside), hero.origin)
+	var picture := PortraitView.create(hero.data.unit, Vector2(inside, inside), hero.origin, UnitSprite.merged_look(hero))
 	if picture == null:
-		var disc := PieceIcon.make_picture(hero.data, inside - 8.0, PieceIcon.is_hybrid(hero), hero.level)
+		var disc := PieceIcon.make_picture(hero.data, inside - 8.0, UnitSprite.merged_look(hero), hero.level)
 		disc.position = ((frame.size - disc.size) / 2.0).round()
 		frame.add_child(disc)
 		return frame

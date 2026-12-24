@@ -652,7 +652,7 @@ func _build_defense() -> void:
 		column.add_child(_name_of(entry, null, side, column.size.x))
 		var line := _line(16 if side >= BIG else 6)
 		column.add_child(line)
-		var values: Array = [["Taken", "heart", entry["taken"]], ["Shield", "block", entry["shield"]],
+		var values: Array = [["Taken", "heart", entry["taken"]], ["Block", "block", entry["shield"]],
 			["Healed", "heal", entry["healing"]]]
 		for v in values.size():
 			var stat := UiKit.stat(values[v][1], str(values[v][2]), _value_size(side), UiKit.INK, tips[v])
@@ -729,7 +729,7 @@ static func _value_size(side: int) -> int:
 static func _bar_height(side: int) -> float:
 	if side >= 140:
 		return 22.0
-	return 14.0 if side >= BIG else (8.0 if side >= 58 else 5.0)
+	return 18.0 if side >= BIG else (8.0 if side >= 58 else 5.0)
 
 
 ## One hero or You: a panel with the framed portrait; returns the column beside it.
@@ -821,7 +821,7 @@ func _portrait(unit: BattleUnit, side: int, best: bool, fallen: bool, badges: bo
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(inner)
 	var portrait := PortraitView.create_player(inner.size) if unit.is_commander else PortraitView.create(unit.data, inner.size,
-		unit.card.origin if unit.card != null else CardInstance.Origin.NONE)
+		unit.card.origin if unit.card != null else CardInstance.Origin.NONE, UnitSprite.merged_look(unit.card))
 	# Your figure is small pixel art: it may run off the bottom, so it is drawn a size up.
 	var player := TeamScreen.player_picture(Rect2(Vector2.ZERO, inner.size * (1.5 if side < 112 else 1.3)), true) if unit.is_commander and portrait == null else null
 	if player != null:
@@ -832,7 +832,7 @@ func _portrait(unit: BattleUnit, side: int, best: bool, fallen: bool, badges: bo
 	else:
 		var disc: Control = PieceIcon.make_you_picture(inner.size.x) if unit.is_commander \
 			else PieceIcon.make_picture(unit.card.data if unit.card != null else null, inner.size.x,
-				PieceIcon.is_hybrid(unit.card), unit.level)
+				UnitSprite.merged_look(unit.card), unit.level)
 		inner.add_child(disc)
 	if fallen:
 		face.modulate = Color(0.4, 0.4, 0.42)
@@ -989,7 +989,7 @@ func _source_row(data: Dictionary, most: int, index: int, library: ContentLibrar
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(middle)
 	middle.add_child(_name_label(data["name"], UiKit.INK, 17))
-	middle.add_child(_bar(parts, most, 14, index))
+	middle.add_child(_bar(parts, most, 18, index))
 	var number := _number(total(data), 26)
 	number.custom_minimum_size.x = 64
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1012,8 +1012,8 @@ func _add_resisted(row: HBoxContainer, data: Dictionary, enemy_elements: Array, 
 	var marks := HBoxContainer.new()
 	marks.name = "Resisted"
 	marks.add_theme_constant_override("separation", 0)
-	marks.tooltip_text = "%d of %d damage was resisted%s" % [data["weak"], data["damage"],
-		" by %s enemies" % CardData.element_name(against) if against != CardData.Element.NEUTRAL else ""]
+	marks.tooltip_text = "%d of %d damage was weak hits%s" % [data["weak"], data["damage"],
+		" against %s enemies" % CardData.element_name(against) if against != CardData.Element.NEUTRAL else ""]
 	marks.mouse_filter = Control.MOUSE_FILTER_PASS
 	marks.add_child(SourceIcon.element_icon(element, 22))
 	marks.add_child(UiKit.icon("down", 16))
@@ -1084,7 +1084,8 @@ func _bar(parts: Array[Dictionary], most: int, height: float, index: int) -> Fig
 	bar.segments = parts
 	bar.most = most
 	bar.reveal = 0.0
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS # Hovering a part names it.
+	bar.show_numbers = true
 	var seconds := 0.25 if _switched else 0.45
 	var delay := (0.01 if _switched else 0.05) * index
 	bar.ready.connect(func() -> void:

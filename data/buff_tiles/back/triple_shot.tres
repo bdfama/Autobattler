@@ -10,7 +10,9 @@ display_name = "Triple Shot"
 zone = 2
 tier = 2
 icon = ExtResource("2")
-text = "Skills ignore {pierce}% of armor and magic resist."
+text = "{pierce}% of this hero's skill damage ignores Block."
 mods = {}
 rule = &"skill_pierce"
-values = {"pierce": 30}
+values = {
+"pierce": 50
+}

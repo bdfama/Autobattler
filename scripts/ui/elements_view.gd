@@ -136,7 +136,7 @@ func _refresh() -> void:
 	text.name = "ComboText"
 	text.position = Vector2(42, 72)
 	text.size.x = width
-	text.tooltip_text = "Hit a marked enemy with the other element. Numbers for a level 1 hero, before bonuses and resists."
+	text.tooltip_text = "Hit a marked enemy with the other element. Numbers for a level 1 hero, before bonuses."
 	text.mouse_filter = Control.MOUSE_FILTER_PASS
 	_combo.add_child(text)
 	for bridge: SkillComboData in BattleSim.bridges:

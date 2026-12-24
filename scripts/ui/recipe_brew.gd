@@ -20,6 +20,8 @@ const NEAR_END := 3.0
 const PARTIAL_TOTAL := 2.4
 const PARTIAL_END := 4.2
 const CARD := Vector2(102, 134)
+## Edge of a card that is in the near recipe but not placed right.
+const NEAR_COLOR := Color("8fe3dc")
 
 ## Battle speed of the fight; above 1 it all goes faster.
 var speed := 1.0
@@ -32,6 +34,8 @@ var _column: Control
 var _wheel: RecipeWheel
 var _word: Label
 var _cards: Array[Panel] = []
+## The slot entries of the curses this brew burns.
+var _burned: Array[Dictionary] = []
 var _sums: HBoxContainer
 var _result: HBoxContainer
 var _done_steps: Dictionary = {}
@@ -61,6 +65,8 @@ func play(plan: Dictionary, note: Dictionary, cards: Array[Dictionary] = []) -> 
 	var elements: Array = plan["elements"]
 	for i in elements.size():
 		_add_card(i, elements[i], cards[i] if i < cards.size() else {})
+	_burned = cards.filter(func(entry: Dictionary) -> bool:
+		return entry.get("card") != null and entry["card"].data.kind == CardData.Kind.CURSE)
 	_sums = _row("Sums", Rect2(40, 474, 560, 70), 26)
 	_result = _row("Result", Rect2(40, 570, 560, 74), 10)
 	if _recipe != null:
@@ -229,20 +235,57 @@ func _show_word() -> void:
 		title.add_theme_font_size_override("font_size", 34)
 		if _note.get("near") != null:
 			_show_near()
+	if not _burned.is_empty():
+		var words := "%s burned!" % _burned[0]["name"] if _burned.size() == 1 else "%d curses burned!" % _burned.size()
+		var burn := _centered("Burned", 34, UiKit.element_color(CardData.Element.FIRE), Rect2(0, 6, 1280, 40), self)
+		burn.text = words
 	_pop(_word, 2.0)
 
 
+## One recipe only. A miss: the three cards of the near one are marked. A partial: only when
+## the near recipe is the partial itself, else just that the book has a new hint.
 func _show_near() -> void:
-	var words := RecipeKit.big_label("Almost! 3 of 4 are right:", 36, UiKit.TRIM_LIGHT)
-	words.name = "Near"
-	# A partial has its total in the result row; the hint goes below.
+	var near: RecipeData = _note["near"]
+	var same: bool = _partial != null and _note.get("same", false)
+	# A partial has its total in the result row; the line goes below.
 	var row := _result if _partial == null else _row("NearRow", Rect2(40, 652, 560, 50), 10)
+	if _partial != null and not same:
+		if _note.get("new_hint", false):
+			var hint := RecipeKit.big_label("New hint in your recipe book.", 26, UiKit.MUTED)
+			hint.name = "Hint"
+			row.add_child(hint)
+		return
+	var words := RecipeKit.big_label("3 of 4 elements are right:" if same else "Almost! 3 of 4 are right:",
+			36, UiKit.TRIM_LIGHT)
+	words.name = "Near"
 	row.add_child(words)
 	for element: int in _note.get("near_elements", []):
 		row.add_child(RecipeKit.icon(element, 38))
 	var mark := RecipeKit.unknown(38)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(mark)
+	var matches := near.matches(_plan["elements"])
+	for i in _cards.size():
+		if same and matches[i] == 1:
+			_mark_near(i, true)
+		elif not same:
+			if matches[i] > 0:
+				_mark_near(i, false)
+			else:
+				_cards[i].modulate = Color(0.6, 0.6, 0.6)
+
+
+## A silver edge; `misplaced` also says why it gives no "+1".
+func _mark_near(index: int, misplaced: bool) -> void:
+	var card := _cards[index]
+	card.add_theme_stylebox_override("panel", _card_style(NEAR_COLOR))
+	card.set_meta(&"near", true)
+	card.modulate = Color.WHITE
+	if misplaced:
+		var note := card.get_node("Plus") as Label
+		note.add_theme_font_size_override("font_size", 18)
+		note.add_theme_color_override("font_color", NEAR_COLOR)
+		note.text = "Wrong place"
 
 
 ## The sum so far: the four cards, then one factor per step.

@@ -9,6 +9,8 @@ var _bubbles: Array[Control] = []
 
 ## Heroes with something to talk about come first at the fire.
 static func ordered(heroes: Array[CardInstance]) -> Array[CardInstance]:
+	if not RunState.rules.hearts_enabled:
+		return heroes
 	var result: Array[CardInstance] = []
 	for talks: bool in [true, false]:
 		for hero in heroes:

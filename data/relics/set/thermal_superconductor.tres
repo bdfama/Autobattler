@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"superconductor"
-values = {"dealt": 30.0, "cost_resist": 10.0}
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "res:1", "value": "-cost_resist"}])
-text = "Light damage to Burning enemies +{dealt}%, and it makes the Burn last longer. Your side has -{cost_resist}% Water resist."
+values = {"dealt": 30.0, "cost_taken": 10.0}
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "taken:1", "value": "cost_taken"}])
+text = "Light damage to Burning enemies +{dealt}%, and it makes the Burn last longer. Your side takes +{cost_taken}% Water damage."
 growth = 0
 max_stacks = 0
 needs = "element:3|element:5"

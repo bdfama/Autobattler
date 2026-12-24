@@ -42,6 +42,17 @@ static func open_reward(host: Control, info: Dictionary, take: Callable) -> Offe
 	return popup
 
 
+## The word for what a card is, the same on every screen.
+static func kind_word(card: CardData) -> String:
+	if card.is_totem():
+		return "Totem"
+	if card.kind == CardData.Kind.SKILL:
+		return "Hero skill"
+	if card.is_castable():
+		return "Deck card"
+	return CardData.kind_name(card.kind)
+
+
 ## A hero, skill, item or card at the level it would have.
 static func card_info(card: CardData, level: int, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> Dictionary:
 	var rules := CardDB.rules
@@ -59,9 +70,10 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		info["zoom"] = Vector2(256, 256)
 		info["kind"] = "%s · %s" % [UnitData.class_name_of(unit.unit_class), UnitData.zone_name(unit.preferred_zone)]
 		var mult := rules.level_multiplier(shown)
-		var armor := unit.armor + (unit.hero_class.armor_growth * (shown - 1) if unit.hero_class != null else 0)
+		var percent := unit.block_percent + (unit.hero_class.block_growth * (shown - 1) if unit.hero_class != null else 0)
+		var block := roundi(roundi(unit.hp_at(shown, mult)) * percent / 100.0)
 		info["strip"] = [["heart", str(roundi(unit.hp_at(shown, mult))), "HP"],
-			["sword", str(roundi(unit.attack_at(shown, mult))), "Attack"], ["armor", "%d%%" % armor, "Damage resist"]]
+			["sword", str(roundi(unit.attack_at(shown, mult))), "Attack"], ["block", str(block), "Block at the start"]]
 		if unit.hero_class != null:
 			for index in HeroSkill.default_picks(shown):
 				info["blocks"].append([unit.skill_names[index],
@@ -72,7 +84,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 			if effect != null:
 				info["blocks"].append(["Passive", "On hit, %s." % effect.describe(shown - 1).to_lower(), false])
 	else:
-		info["kind"] = CardData.kind_name(card.kind)
+		info["kind"] = kind_word(card)
 		info["blocks"].append(["", card.build_description(shown), false])
 		if card.is_castable():
 			if picture == null:
@@ -105,6 +117,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 ## A card you own, with its level, uses left, perks and fusion. Nothing to buy.
 static func instance_info(card: CardInstance) -> Dictionary:
 	var info := card_info(card.data, card.level, card.origin)
+	info["merged"] = UnitSprite.merged_look(card)
 	info["title"] = card.get_display_name()
 	info["level"] = 0
 	info["maxed"] = false
@@ -118,6 +131,17 @@ static func instance_info(card: CardInstance) -> Dictionary:
 	var holder := RunState.holder_of(card) if card.data.is_gear() else null
 	if holder != null:
 		info["blocks"].append(["", "Held by %s" % (PlayerClassData.you_name() if holder.is_you and PlayerClassData.you_name() != "You" else "you" if holder.is_you else holder.base_name()), true])
+	return info
+
+
+## A fallen hero, as it was, for the price of buying it back.
+static func fallen_info(hero: CardInstance) -> Dictionary:
+	var info := instance_info(hero)
+	info["kind"] = "Level %d · %s" % [hero.level, info["kind"]]
+	info["price"] = RunState.buy_back_price(hero)
+	info["buy"] = "Buy back"
+	if not RunState.can_buy_back(hero):
+		info["refused"] = "Roster full (%d heroes)" % RunState.roster_limit()
 	return info
 
 
@@ -135,7 +159,7 @@ static func charm_info(charm: CharmData) -> Dictionary:
 		"title": charm.display_name, "kind": "Charm", "picture": charm.art, "zoom": Vector2(256, 256),
 		"element": CardData.Element.NEUTRAL, "rarity": charm.rarity, "level": 0,
 		"origin": CardInstance.Origin.NONE, "price": -1, "maxed": false,
-		"strip": [["speed", CharmBar.time_text(charm), "Charge time"], ["", CharmBar.pace_of(charm), CharmBar.ORDER_TEXT]],
+		"strip": [["speed", CharmBar.time_text(charm), "Time to fill"], ["", CharmBar.pace_of(charm), CharmBar.ORDER_TEXT]],
 		"blocks": [["", charm.build_description(), false], ["", CharmBar.ORDER_TEXT, true]],
 	}
 
@@ -230,7 +254,7 @@ func _build_picture() -> Control:
 	back.name = "Back"
 	card.add_child(back)
 	var texture: Texture2D = _info["picture"]
-	var portrait := PortraitView.create(_info.get("portrait"), inner.size, _info["origin"])
+	var portrait := PortraitView.create(_info.get("portrait"), inner.size, _info["origin"], _info.get("merged", ""))
 	if portrait != null:
 		portrait.position = inner.position
 		card.add_child(portrait)
@@ -365,6 +389,9 @@ func _fit_text() -> void:
 			box.add_child(text)
 			text.size.x = TEXT_WIDTH - 8
 			height += text.get_content_height() + 10
+		var terms := TermList.found("\n".join(_info["blocks"].map(func(b: Array) -> String: return b[1])))
+		if not terms.is_empty():
+			height += TermList.append(_blocks, terms, TEXT_WIDTH - 8, text_size - 2) + 10
 		if height - 10 <= TEXT_BOTTOM - TEXT_TOP:
 			return
 
@@ -400,7 +427,7 @@ func _build_buttons() -> void:
 			buy = UiKit.button(refused, press, 180)
 			buy.disabled = true
 		else:
-			buy = UiKit.price_button("Buy", price, press, 180, "", can, true)
+			buy = UiKit.price_button(_info.get("buy", "Buy"), price, press, 180, "", can, true)
 			if short:
 				(buy.find_child("Value", true, false) as Label).add_theme_color_override("font_color", PlaceChoice.SHORT_COLOR)
 		buy.name = "Buy"

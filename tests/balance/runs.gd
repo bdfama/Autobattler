@@ -103,13 +103,15 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	while not sim.finished:
 		for e in ev:
 			if e["type"] in ["energy_request", "energy_regen"]: deck.add_energy(e["amount"])
-			if e["type"] == "draw_request": deck.draw(e["count"])
+			if e["type"] == "draw_request":
+				for c in deck.draw(e["count"]):
+					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
 			if e["type"] == "add_curse": deck.shuffle_in(run.add_curse_card(db.get_card(StringName(e["card_id"]))))
 		if sim.planning:
 			if sim.turn > planned:
 				planned = sim.turn
 				if planned > 1: deck.new_hand()
-				for c in hand.duplicate():
+				for c in deck.last_drawn:
 					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
 			var keep := 0 # energy held back for the bond card
 			if love != null and sim.bond_ready():
@@ -121,8 +123,9 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			while not sim.finished:
 				var next: CardInstance = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
 				var smart := next == null or order >= 1.0 or dice.randf() < order
-				# A good player leaves a card that breaks the combo badly.
-				if smart and next != null and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
+				# A good player leaves a card that breaks the combo badly, unless the next draw would not fit.
+				var crowded: bool = deck.held() + deck.hand_size > run.rules.max_hand_size
+				if smart and not crowded and next != null and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
 				if not smart:
 					next = null
 					for c in hand:
@@ -197,9 +200,12 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 		if not sim.recipes.list().any(func(r): return r.missing(elements) != null and not sim.recipes.eaten.has(r.id)): return 0
 		if not sim.recipes.slot_card(card): return 0
 		deck.take(card)
-		deck.put_away(card)
+		# A curse burns in the slot: it leaves the run with the brew, not into the discard.
+		if card.data.kind != CardData.Kind.CURSE: deck.put_away(card)
 		if sim.recipes.is_full():
+			var curses: Array = sim.recipes.slot.filter(func(e): return e["card"] != null and e["card"].data.kind == CardData.Kind.CURSE)
 			BattleBot.brew_slot(sim)
+			for entry in curses: run.remove_card(entry["card"])
 			return 1
 	return 0
 ## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
@@ -226,7 +232,7 @@ func place_totems(energy: int, layout) -> int:
 				if not done and (layout == null or layout.has_cell(Vector2i(x, y))): done = run.place_hero(totem, Vector2i(x, y))
 		if done: energy -= totem.get_cost()
 	return energy
-## Merges damage spells of level 2 and up, or duplicates, while at least 6 combat cards stay.
+## Merges the two highest damage spells (never the Player's own cards) while at least 6 combat cards stay.
 func merge_spells():
 	while run.draw_pile().size() > 6:
 		var best := []
@@ -234,7 +240,7 @@ func merge_spells():
 		for i in hits.size():
 			for j in range(i + 1, hits.size()):
 				var a = hits[i]; var b = hits[j]
-				if (a.data == b.data or mini(a.level, b.level) >= 2) and run.can_merge_spells(a, b) \
+				if run.can_merge_spells(a, b) \
 						and (best.is_empty() or a.level + b.level > best[0].level + best[1].level): best = [a, b]
 		if best.is_empty(): return
 		run.merge_spells(best[0], best[1])
@@ -302,6 +308,7 @@ func shop():
 	var pack: StringName = run.shop_pack() if OS.get_environment("PACK") != "0" else &""
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
 	while true:
+		for h: CardInstance in offers["fallen"]: run.buy_back(h) # First: buy_back refuses what it can't pay.
 		var shown: Array[CardData] = []
 		shown.assign(offers["heroes"] + offers["gear"] + offers["cards"])
 		for c in shown:
@@ -347,6 +354,7 @@ func go():
 			db.rules.mult_gain_per_act.assign(Array(kv.trim_prefix("gain=").split("/")).map(func(v): return float(v)))
 			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
+	if OS.has_environment("MAXHAND"): db.rules.max_hand_size = int(OS.get_environment("MAXHAND"))
 	saves = load("res://scripts/autoload/run_save.gd")
 	saves.file_path = UNUSED_SAVE
 	if OS.has_environment("REPLAY"):

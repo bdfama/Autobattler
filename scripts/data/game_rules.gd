@@ -19,7 +19,7 @@ const CHARGE_PER_MANA := 2
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
 ## You never hold more cards than this; extra draws stay in the deck.
-@export var max_hand_size: int = 10
+@export var max_hand_size: int = 8
 
 ## Heroes on the board at most, per world (act); the last one holds for all later worlds.
 @export var hero_places: Array[int] = [3, 4, 5, 5, 5, 5, 6]
@@ -73,6 +73,9 @@ const CHARGE_PER_MANA := 2
 @export var attack_tempo: float = 2.2
 ## Same for the time per step when walking.
 @export var move_tempo: float = 1.4
+## Walking shares the clock of the attacks: one step costs one attack, but never more than a turn
+## divided by this, so slow units still arrive.
+@export var min_steps_per_turn: float = 2.0
 ## Enemy HP multiplier per encounter kind, on top of the floor/act scaling (longer fights).
 @export var enemy_hp_factor: float = 3.2
 @export var elite_hp_factor: float = 2.7
@@ -97,10 +100,6 @@ const CHARGE_PER_MANA := 2
 @export var elite_curse_turns: int = 4
 ## Damage factor of a critical hit.
 @export var crit_multiplier: float = 1.5
-## Every unit resists damage of its own element by this many percent.
-@export var own_element_resist: int = 20
-## Resistances are capped at this many percent.
-@export var max_resist: int = 75
 ## Enemies hitting you directly deal this part of their attack (0.25 = 25%).
 @export var player_damage_factor: float = 0.25
 ## The same when you start the fight without heroes.
@@ -125,10 +124,10 @@ const CHARGE_PER_MANA := 2
 ## Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire. Light and Dark beat each other.
 @export var element_strong: float = 1.5
 @export var element_weak: float = 0.75
-## Attack lost by a disarmed unit without gear (0.4 = -40%).
-@export var disarm_attack_loss: float = 0.4
-## Attack lost by a silenced unit without a mana bar.
-@export var silence_attack_loss: float = 0.25
+## An element against its own element.
+@export var element_same: float = 0.8
+## Damage a Weak unit still deals.
+@export var weak_factor: float = 0.65
 ## Extra damage a shocked unit takes.
 @export var shock_factor: float = 1.25
 ## Part of a combo's effects that a reaction on a marked enemy deals.
@@ -176,8 +175,14 @@ const CHARGE_PER_MANA := 2
 
 @export_group("Recipes")
 @export var recipes_enabled: bool = true
-## What a card without damage (shield, buff) is worth in the recipe slot.
-@export var recipe_card_worth: int = 200
+## What a card without damage (shield, buff, curse) is worth in the recipe slot, and more per level:
+## as much as a basic strike.
+@export var recipe_card_worth: int = 110
+@export var recipe_card_worth_per_level: int = 60
+## Damage of recipes (also partial ones) per world; the last value goes for all later worlds.
+@export var recipe_act_power: Array[float] = [1.0, 1.5, 1.8]
+## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
+@export var recipe_burn_mult: float = 2.0
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
 @export var recipe_miss_share: float = 0.5
 ## Extra damage of a recipe per level it was upgraded this run.
@@ -208,10 +213,9 @@ const CHARGE_PER_MANA := 2
 @export var you_attack_interval: float = 1.0
 ## Lone Wolf: every hero fewer than this many on the board makes you stronger.
 @export var lone_wolf_spots: int = 4
-@export var lone_wolf_attack: float = 1.05
 @export var lone_wolf_hp: float = 0.55
-## Percent points of magic damage (spells and skills) per empty spot.
-@export var lone_wolf_magic: int = 50
+## Strength of You per empty spot.
+@export var lone_wolf_strength: int = 50
 
 @export_group("Relics")
 ## Chance per rarity tier of an offered relic. Common and Uncommon are one tier (the Common entry).
@@ -261,6 +265,9 @@ const CHARGE_PER_MANA := 2
 @export var rest_extra_options: int = 2
 ## Energy of the card you share with your love (RunState.bond_card).
 @export var bond_card_cost: int = 1
+## Hearts, love and bond skills are off for now (too much work); true brings them back. Saves keep
+## their hearts either way.
+@export var hearts_enabled: bool = false
 @export var remove_price: int = 50
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60
@@ -270,6 +277,8 @@ const CHARGE_PER_MANA := 2
 @export var relic_price: int = 120
 ## Offers per shop section.
 @export var shop_heroes: int = 2
+## A fallen hero costs its card price plus this per level above 1 (RunState.buy_back).
+@export var buy_back_level_price: int = 20
 @export var shop_gear: int = 1
 @export var shop_cards: int = 2
 @export var shop_relics: int = 2

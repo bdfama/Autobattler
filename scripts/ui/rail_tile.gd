@@ -14,6 +14,8 @@ var info: Dictionary = {}
 var charge: float = 0.0
 var in_hand: bool = false
 var walking: bool = false
+## Played: it casts after End turn.
+var queued: bool = false
 ## Turns a whole bar takes: the charge is shown in that many blocks.
 var blocks: int = 1
 var element: int = CardData.Element.NEUTRAL
@@ -116,12 +118,16 @@ func time_text() -> String:
 
 
 func set_state(p_charge: float, ready: bool, p_walking: bool, blocked: String, turns: int,
-		p_blocks: int = 1) -> void:
+		p_blocks: int = 1, p_queued: bool = false) -> void:
 	blocks = p_blocks
-	charge = 1.0 if ready else clampf(p_charge, 0.0, 1.0)
+	queued = p_queued
+	charge = 1.0 if ready or queued else clampf(p_charge, 0.0, 1.0)
 	in_hand = ready
 	walking = p_walking
-	if blocked != "":
+	_icons.visible = not queued # The words need the room.
+	if queued:
+		_text.text = "After\nEnd turn"
+	elif blocked != "":
 		_text.text = blocked
 	elif walking:
 		_text.text = "Walks"
@@ -129,11 +135,14 @@ func set_state(p_charge: float, ready: bool, p_walking: bool, blocked: String, t
 		_text.text = "In hand"
 	else:
 		_text.text = "%d turn%s" % [turns, "" if turns == 1 else "s"] if turns > 0 else "Ready"
-	_text.add_theme_color_override("font_color", UiKit.WORSE if blocked != "" else (IN_HAND if ready else UiKit.INK))
+	_text.add_theme_color_override("font_color", UiKit.WORSE if blocked != "" else (IN_HAND if ready or queued else UiKit.INK))
 	_text_size()
+	if queued: # Two lines, so smaller.
+		_text.add_theme_font_size_override("font_size", clampi(int(size.y) / 3, 11, 16))
+	_text.add_theme_constant_override("line_spacing", -4 if queued else 0)
 	_art.modulate = Color(0.4, 0.4, 0.4) if ready else Color(0.85, 0.85, 0.85)
 	_shade.queue_redraw()
-	var rim := IN_HAND if ready else UiKit.element_color(element as CardData.Element)
+	var rim := IN_HAND if ready or queued else UiKit.element_color(element as CardData.Element)
 	if _frame.get_meta(&"rim", Color.BLACK) == rim:
 		return
 	_frame.set_meta(&"rim", rim)

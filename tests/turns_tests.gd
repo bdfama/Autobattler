@@ -104,8 +104,8 @@ func _test_attack_speed() -> void:
 	sim.add_mod(hero, "a", {"speed": 0.25}, 0.0)
 	t.check(is_equal_approx(hero.hits_per_turn(), base + 1.75), "base, gear, relic and spell add up")
 	t.check(is_equal_approx(hero.attack_interval_ticks(), sim.turn_ticks() / (base + 1.75)), "the interval follows")
-	sim.add_status(hero, BattleUnit.Status.ROOT, 3)
-	t.check(is_equal_approx(hero.hits_per_turn(), base + 1.25), "Root takes half an attack")
+	sim.add_mod(hero, "slow", {"speed": -0.5}, 0.0)
+	t.check(is_equal_approx(hero.hits_per_turn(), base + 1.25), "a slow takes half an attack")
 	sim.add_mod(hero, "b", {"speed": -50.0}, 0.0)
 	t.check(hero.hits_per_turn() == BattleUnit.MIN_HITS, "never below one hit in two turns")
 	sim.add_mod(hero, "b", {"speed": 50.0}, 0.0)
@@ -171,7 +171,7 @@ func _test_charge() -> void:
 	t.check(one.max_mana == 100 and two.max_mana == 200 and sim.ready_skills().is_empty(), "bars of one and two turns")
 	sim.run_turn()
 	t.check(sim.is_holding(one) and not sim.is_holding(two), "one turn: ready in turn 2")
-	t.check(sim.play_skill(one) and one.next_skill == 1 and one.max_mana == sim.charge_turns(one) * 100, "the bar follows the next skill")
+	t.check(t.cast_skill(sim, one) and one.next_skill == 1 and one.max_mana == sim.charge_turns(one) * 100, "the bar follows the next skill")
 	sim.run_turn()
 	t.check(sim.is_holding(two), "two turns: ready in turn 3")
 	var fresh := _sim()
@@ -181,10 +181,10 @@ func _test_charge() -> void:
 	stunned.hold_skills = true
 	stunned.start()
 	stunned.units[0].stun_ticks = 1000
-	stunned.units[1].statuses[BattleUnit.Status.SILENCE] = 20
+	stunned.units[1].stun_ticks = 1000
 	var had := [stunned.units[0].mana, stunned.units[1].mana]
 	stunned.run_turn()
-	t.check(stunned.units[0].mana == had[0] and stunned.units[1].mana == had[1], "stunned or silenced at the turn end: no charge")
+	t.check(stunned.units[0].mana == had[0] and stunned.units[1].mana == had[1], "stunned at the turn end: no charge")
 	# Without cards the skill casts once the turn runs, not while planning.
 	var auto := _sim()
 	auto.start()
@@ -231,12 +231,12 @@ func _test_saved_charge() -> void:
 			for i in 2:
 				if rally_first:
 					sim.add_mana(hero, 100)
-				t.check(sim.recipes.slot_skill(hero) if slotted else sim.play_skill(hero), "the ready skill is used")
+				t.check(sim.recipes.slot_skill(hero) if slotted else t.cast_skill(sim, hero), "the ready skill is used")
 				if not rally_first:
 					sim.add_mana(hero, 100)
 				while sim.is_holding(hero) and extra < 5:
 					extra += 1
-					sim.play_skill(hero)
+					t.cast_skill(sim, hero)
 				sim.gain_mana(hero, hero.max_mana - hero.mana)
 			results.append([extra, hero.mana, hero.max_mana, hero.next_skill])
 	t.check(results[0] == results[2] and results[1] == results[3] and results[0][0] >= 1, "the order of Rally and a ready skill does not matter: %s" % [results])
@@ -263,7 +263,7 @@ func _test_hand_and_slot() -> void:
 	t.check(sim.recipes.slot.size() == 1, "and it stays in the slot")
 	deck.end_turn()
 	deck.new_hand()
-	t.check(deck.hand.size() == 5 and deck.energy == 3, "a hand per turn")
+	t.check(deck.hand.size() == 8 and deck.energy == 3, "the hand stays and 5 more are drawn, up to the maximum")
 
 
 func _test_replay() -> void:

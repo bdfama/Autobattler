@@ -55,6 +55,15 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var aim_shape: AimShape = AimShape.CIRCLE
 @export var spell_group: SpellGroup = SpellGroup.NONE
 
+@export_group("Stays on the board")
+## Turns an aimed spell stays on the cells it hit; 0 = it does not stay.
+@export_range(0, 2) var linger_turns: int = 0
+## What it does once per second to the units standing in it then: damage (enemies), heal or block
+## (heroes). `amount` is per second.
+@export var linger_effects: Array[Effect] = []
+## fire / poison / rain / storm / light / dark; empty = by element.
+@export var linger_kind: StringName
+
 @export_group("Player skill")
 ## Seconds a skill of the Player charges before it can be played (again).
 @export var charge_seconds: float = 20.0
@@ -71,8 +80,8 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_attacks: float = 0.0
 ## Percent points of extra critical hit chance.
 @export var bonus_crit: int = 0
-## Percent more damage from abilities and skills.
-@export var bonus_magic: int = 0
+## Points of Strength.
+@export var bonus_strength: int = 0
 ## Effects applied on every hit by the hero holding it, in the element of this card.
 @export var item_on_hit_effects: Array[Effect] = []
 ## Hit-count passive: every Nth basic attack of the holder gets the bonus below. 0 = off.
@@ -103,12 +112,13 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var shelved: bool = false
 
 ## StatModEffect keys that only matter to a unit that attacks or casts.
-const ATTACK_STATS: Array[String] = ["attack", "magic", "crit", "crit_damage", "speed", "mana", "dealt", "reaction"]
+const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "dealt", "reaction"]
 
 ## A merged spell (merge_of): the two cards it was made of, else empty. Never saved as a file.
 var halves: Array[CardData] = []
 ## Effects that come from the first half.
 var _first_effects: int = 0
+var _first_linger: int = 0
 static var _merged: Dictionary = {} ## id -> merged CardData, so equal merges share one resource.
 
 const DEFAULT_PRICES := {
@@ -199,10 +209,34 @@ func build_description(level: int = 1) -> String:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
 				return GameRules.after_text(skill_turns()) + ": " + text
+			if linger_turns > 0:
+				text += " " + linger_text(level)
 			if is_merged_spell():
 				text += " " + merge_text(level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
+
+
+## "Stays 2 turns: 20 damage per second to enemies in it."; empty when it does not stay.
+func linger_text(level: int = 1) -> String:
+	if linger_turns <= 0:
+		return ""
+	var parts: PackedStringArray = []
+	for effect in linger_effects:
+		if effect is DamageEffect:
+			parts.append("%d damage per second to enemies in it" % (effect as DamageEffect).get_amount(level - 1))
+		elif effect is HealEffect:
+			parts.append("%d healing per second to heroes in it" % (effect as HealEffect).get_amount(level - 1))
+		elif effect is BlockEffect:
+			parts.append("%d block per second to heroes in it" % (effect as BlockEffect).get_amount(level - 1))
+	return "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
+
+
+func lingering_kind() -> StringName:
+	if linger_kind != &"":
+		return linger_kind
+	return {Element.FIRE: &"fire", Element.WATER: &"rain", Element.EARTH: &"poison", Element.LIGHTNING: &"storm",
+		Element.LIGHT: &"light", Element.DARK: &"dark"}.get(element, &"light")
 
 
 ## The bonus a castable card has at `level` because of its spell_group; "" = none.
@@ -214,15 +248,15 @@ func level_bonus_text(level: int) -> String:
 		SpellGroup.DAMAGE:
 			parts.append("marks react +%d%%" % (30 if level >= 4 else 15))
 			if level >= 3:
-				parts.append("+15 pierce")
+				parts.append("+15% ignores Block")
 			if level >= 4:
-				parts.append("20% crit")
+				parts.append("20% Crit")
 		SpellGroup.HEALING:
 			parts.append("+10% below half HP")
 			if level >= 3:
-				parts.append("5% HP regen per turn for 1 turn")
+				parts.append("heals 5% of max HP over 1 turn")
 			if level >= 4:
-				parts.append("cleanses 1, overheal becomes block")
+				parts.append("cleanses 1, overheal becomes Block")
 		SpellGroup.BUFF:
 			if level >= 3:
 				parts.append("next skill %s sooner" % GameRules.charge_text(GameRules.charge_share(10)))
@@ -256,21 +290,21 @@ func _item_description(level: int) -> String:
 	if bonus_attacks != 0.0:
 		parts.append(GameRules.attacks_text(bonus_attacks * level))
 	if bonus_crit != 0:
-		parts.append("+%d%% crit chance" % (bonus_crit * level))
-	if bonus_magic != 0:
-		parts.append("+%d%% magic damage" % (bonus_magic * level))
+		parts.append("+%d%% Crit" % (bonus_crit * level))
+	if bonus_strength != 0:
+		parts.append("+%d Strength" % (bonus_strength * level))
 	for effect in item_on_hit_effects:
 		if effect is DamageEffect:
 			var damage := effect as DamageEffect
 			parts.append("+%d %s damage on attack" % [damage.get_amount(level - 1), element_name(element).to_lower()])
 		elif effect != null:
-			parts.append("on attack: " + effect.describe(level - 1).to_lower())
+			parts.append("on attack: " + effect.describe(level - 1))
 	if every_n_attacks > 0 and nth_attack_damage != 0:
 		var which := "other" if every_n_attacks == 2 else _ordinal(every_n_attacks)
 		parts.append("every %s attack deals +%d %s damage" % [which, nth_attack_damage * level, element_name(element).to_lower()])
 	if every_n_attacks > 0 and nth_attack_stun > 0.0:
 		var seconds := nth_attack_stun + nth_attack_stun_per_level * (level - 1)
-		parts.append("after every %d attacks, the next one stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(seconds)])
+		parts.append("after every %d attacks, the next one Stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(seconds)])
 	return ", ".join(parts)
 
 
@@ -353,8 +387,10 @@ func is_merged_spell() -> bool:
 
 ## The spell that does the work of `a` and `b` for the price of the dearest. A Detonate half makes
 ## it a Detonate, a Chain half a Chain. The same pair always gives the same resource.
-static func merge_of(a: CardData, b: CardData) -> CardData:
-	var merged_id := StringName("%s+%s" % [a.id, b.id])
+## `detonate` makes a damaging pair a Detonate anyway; its id ends in "!".
+static func merge_of(a: CardData, b: CardData, detonate := false) -> CardData:
+	detonate = detonate and can_become_detonate(a, b)
+	var merged_id := StringName("%s+%s%s" % [a.id, b.id, "!" if detonate else ""])
 	if _merged.has(merged_id):
 		return _merged[merged_id]
 	var card := CardData.new()
@@ -367,12 +403,18 @@ static func merge_of(a: CardData, b: CardData) -> CardData:
 	for type: ComboType in [ComboType.CHAIN, ComboType.DETONATE]:
 		if type in [a.combo_type, b.combo_type]:
 			card.combo_type = type
+	if detonate:
+		card.combo_type = ComboType.DETONATE
 	card.rarity = a.rarity if DEFAULT_PRICES[a.rarity] >= DEFAULT_PRICES[b.rarity] else b.rarity
 	card.cost = maxi(a.cost, b.cost)
 	card.max_uses = 0 if a.max_uses == 0 or b.max_uses == 0 else maxi(a.max_uses, b.max_uses)
-	card.art = a.art
+	card.art = _merged_art(a.art, b.art)
 	card.effects.assign(a.effects + b.effects)
 	card._first_effects = a.effects.size()
+	card.linger_turns = maxi(a.linger_turns, b.linger_turns)
+	card.linger_effects.assign(a.linger_effects + b.linger_effects)
+	card._first_linger = a.linger_effects.size()
+	card.linger_kind = a.linger_kind if a.linger_turns > 0 else b.linger_kind
 	# Attacks decide where a mixed spell is aimed.
 	var aimed := a
 	if not a.is_aimed() or (b.is_aimed() and b.aims_at_enemies() and not a.aims_at_enemies()):
@@ -386,11 +428,49 @@ static func merge_of(a: CardData, b: CardData) -> CardData:
 	return card
 
 
+## A merge of these two can be made a Detonate: it deals damage and isn't one by itself.
+static func can_become_detonate(a: CardData, b: CardData) -> bool:
+	return not ComboType.DETONATE in [a.combo_type, b.combo_type] \
+		and (a.effects + b.effects).any(func(e: Effect) -> bool: return e is DamageEffect)
+
+
+## Both pictures in one, split by a bright diagonal seam: `a` top left, `b` bottom right.
+static func _merged_art(a: Texture2D, b: Texture2D) -> Texture2D:
+	if a == null or b == null or a == b:
+		return a if a != null else b
+	var image := a.get_image()
+	var other := b.get_image()
+	if image == null or other == null:
+		return a
+	for picture: Image in [image, other]:
+		if picture.is_compressed():
+			picture.decompress()
+		picture.convert(Image.FORMAT_RGBA8)
+	var width := image.get_width()
+	var height := image.get_height()
+	other.resize(width, height, Image.INTERPOLATE_LANCZOS)
+	var seam := maxi(width / 40, 2)
+	for y in height:
+		# Steeper than the diagonal, so both subjects keep their middle.
+		var x := clampi(roundi(width * lerpf(0.72, 0.28, y / float(height))), 0, width)
+		image.blit_rect(other, Rect2i(x, y, width - x, 1), Vector2i(x, y))
+		image.fill_rect(Rect2i(x - seam, y, seam * 2, 1), Color(1.0, 0.86, 0.5))
+		image.fill_rect(Rect2i(x - seam / 2, y, seam, 1), Color(1.0, 0.98, 0.9))
+	return ImageTexture.create_from_image(image)
+
+
 ## Element of one of `effects`: that of the half it comes from.
 func effect_element(index: int) -> Element:
 	if not is_merged_spell():
 		return element
 	return halves[0 if index < _first_effects else 1].element
+
+
+## Element of one of `linger_effects`, like effect_element().
+func linger_element(index: int) -> Element:
+	if not is_merged_spell():
+		return element
+	return halves[0 if index < _first_linger else 1].element
 
 
 ## The skill a merged spell of two elements sets off when played; null for equal elements.
@@ -406,6 +486,12 @@ func merge_combo() -> SkillComboData:
 ## Both halves have the same element: more damage instead of a combo.
 func has_same_element_bonus() -> bool:
 	return is_merged_spell() and halves[0].element == halves[1].element
+
+
+## Short text for the front of the card, so its picture keeps its room.
+func merge_face_text(level: int) -> String:
+	var combo := merge_combo()
+	return "Casts both, then %s." % combo.display_name if combo != null else ("Casts both. " + merge_text(level)).strip_edges()
 
 
 func merge_text(level: int) -> String:

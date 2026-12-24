@@ -26,7 +26,9 @@ var _clock: float = 0.0
 var _shots: Array[Dictionary] = []
 ## Running fusion skills: the data of their "fusion" event plus "start".
 var _lasting: Array[Dictionary] = []
-var _zones: Dictionary = {} ## zone id -> {"kind", "cells", "start"}
+var _zones: Dictionary = {} ## zone id -> {"kind", "cells", "start", "spell"}
+## Spells that stay are not drawn while you plan, so cards can be aimed calmly.
+var _spells_hidden: bool = false
 var _calls: Array[Dictionary] = [] ## {"unit", "text", "color", "start", "life", "size", "slot"}
 var _said: Dictionary = {} ## "unit|rule" -> clock
 var _sets: Array[FusionFxSet] = [FusionFxNature.new(), FusionFxMech.new()]
@@ -59,7 +61,8 @@ func handle(event: Dictionary) -> String:
 			if made != null:
 				made.step(self, event)
 		"zone":
-			_zones[event["id"]] = {"kind": event["kind"], "cells": event["cells"], "start": _clock}
+			_zones[event["id"]] = {"kind": event["kind"], "cells": event["cells"], "start": _clock,
+				"spell": String(event["id"]).begins_with("spell_zone_")}
 		"zone_end":
 			_zones.erase(event["id"])
 		"perk":
@@ -68,6 +71,18 @@ func handle(event: Dictionary) -> String:
 			_on_attack(event)
 	_redraw()
 	return ""
+
+
+func hide_spell_zones(hidden: bool) -> void:
+	if hidden == _spells_hidden:
+		return
+	_spells_hidden = hidden
+	_redraw()
+
+
+## The zones on screen now.
+func shown_zones() -> Array:
+	return _zones.values().filter(func(z: Dictionary) -> bool: return not (_spells_hidden and z["spell"]))
 
 
 ## Moves the effects on by `delta` seconds of fight.
@@ -255,7 +270,7 @@ func _tint(unit: String, id: String, half: int = 0) -> Color:
 # ---------------------------------------------------------------- drawing
 
 func _draw() -> void:
-	if _zones.values().any(func(z: Dictionary) -> bool: return z["kind"] == "rain"):
+	if shown_zones().any(func(z: Dictionary) -> bool: return z["kind"] == "rain"):
 		_draw_rain()
 	for effect in _lasting:
 		_draw_lasting(effect)
@@ -327,7 +342,7 @@ func _draw_twin(token: UnitToken, cell: Vector2i, age: float, beat: float) -> vo
 
 
 func _draw_rain() -> void:
-	for zone: Dictionary in _zones.values():
+	for zone: Dictionary in shown_zones():
 		if zone["kind"] != "rain":
 			continue
 		var i := 0
@@ -342,7 +357,7 @@ func _draw_rain() -> void:
 
 ## On the floor, under the units.
 func _draw_floor() -> void:
-	for zone: Dictionary in _zones.values():
+	for zone: Dictionary in shown_zones():
 		var grow := clampf((_clock - zone["start"]) * 3.0, 0.0, 1.0)
 		var n := 0
 		for cell: Vector2i in zone["cells"]:
@@ -371,9 +386,45 @@ func _draw_floor() -> void:
 					_floor.draw_set_transform(at + Vector2((n % 3 - 1) * 16, 0), 0.0, Vector2(1.0, 0.5))
 					_floor.draw_arc(Vector2.ZERO, 4.0 + 18.0 * ripple, 0.0, TAU, 20, Color(RAIN, 0.8 * (1.0 - ripple)), 2.0)
 					_floor.draw_set_transform(Vector2.ZERO)
+				# DUMMY effect: replace with PixelLab art
+				"poison":
+					_fill(diamond, Color(0.3, 0.55, 0.1), Color(0.62, 0.9, 0.3), grow)
+					for i in 3: # Bubbles that rise and pop.
+						var rise := fposmod(_clock * 0.8 + n * 0.27 + i * 0.33, 1.0)
+						var spot := at + Vector2((i - 1) * 20, 6 - 16.0 * rise + (i % 2) * 6)
+						_floor.draw_arc(spot, (2.0 + 4.0 * rise) * grow, 0.0, TAU, 12, Color(0.75, 1.0, 0.4, 0.9 * (1.0 - rise)), 2.0)
+				# DUMMY effect: replace with PixelLab art
+				"storm":
+					_fill(diamond, Color(0.3, 0.25, 0.55), Color(0.75, 0.7, 1.0), grow)
+					if fposmod(_clock * 1.6 + n * 0.381, 1.0) < 0.35: # A spark now and then.
+						var from := at + Vector2((n % 3 - 1) * 14, -12)
+						_floor.draw_polyline(PackedVector2Array([from, from + Vector2(-7, 10), from + Vector2(5, 12),
+							from + Vector2(-3, 24)]), Color(0.95, 0.95, 0.6, 0.9 * grow), 2.0)
+				# DUMMY effect: replace with PixelLab art
+				"light":
+					_fill(diamond, Color(0.95, 0.8, 0.35), Color(1.0, 0.95, 0.65), grow * 0.8)
+					var twinkle := 0.5 + 0.5 * sin(_clock * 3.0 + n * 1.7)
+					var star := at + Vector2((n % 3 - 1) * 18, -4)
+					for arm: Vector2 in [Vector2(9, 0), Vector2(0, 7)]:
+						_floor.draw_line(star - arm * twinkle, star + arm * twinkle, Color(1, 1, 0.85, grow), 2.0)
+				# DUMMY effect: replace with PixelLab art
+				"dark":
+					_fill(diamond, Color(0.16, 0.05, 0.28), VOID, grow)
+					var turn := _clock * 1.4 + n
+					_floor.draw_set_transform(at, 0.0, Vector2(1.0, 0.5))
+					for i in 2:
+						_floor.draw_arc(Vector2.ZERO, 10.0 + 9.0 * i, turn + PI * i, turn + PI * i + 3.6, 16, Color(VOID, 0.85 * grow), 2.0)
+					_floor.draw_set_transform(Vector2.ZERO)
 			n += 1
 	for made in _sets:
 		made.draw_floor(self, _floor)
+
+
+## The tinted cell with its rim.
+func _fill(diamond: PackedVector2Array, inside: Color, rim: Color, grow: float) -> void:
+	_floor.draw_colored_polygon(diamond, Color(inside, 0.45 * grow))
+	diamond.append(diamond[0])
+	_floor.draw_polyline(diamond, Color(rim, 0.75 * grow), 2.0)
 
 
 ## Three flickering tongues of fire standing on a cell.

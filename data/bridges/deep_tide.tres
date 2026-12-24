@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"lifesteal": 15.0}
 seconds = 6.0
@@ -16,5 +16,5 @@ id = &"deep_tide"
 display_name = "Deep Tide"
 element_a = 1
 element_b = 4
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1")])
 fx = 4

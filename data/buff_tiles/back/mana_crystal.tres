@@ -10,7 +10,12 @@ display_name = "Charge Crystal"
 zone = 2
 tier = 2
 icon = ExtResource("2")
-text = "Starts with {start}% of a skill bar. +{magic}% magic power."
-mods = {"magic": "magic"}
+text = "Starts with {start}% of a skill bar. +{strength} Strength."
+mods = {
+"strength": "strength"
+}
 rule = &"start_mana"
-values = {"start": 50, "magic": 20}
+values = {
+"start": 50,
+"strength": 14
+}

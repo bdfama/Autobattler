@@ -15,6 +15,7 @@ var _title: Label
 var _subtitle: Label
 var _body: RichTextLabel
 var _flavor: Label
+var _column: VBoxContainer
 var _symbol := Control.new()
 ## CardData.AimShape shown top right, -1 for none.
 var _shape: int = -1
@@ -47,6 +48,7 @@ func _init() -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 4)
 	_panel.add_child(column)
+	_column = column
 	_title = _make_label(22, UiKit.GOLD)
 	_subtitle = _make_label(15, UiKit.MUTED)
 	_body = RulesText.create("", CardData.Element.NEUTRAL, WIDTH - 24, 17)
@@ -92,6 +94,14 @@ func _show(control: Control, title: String, subtitle: String, body: String, acce
 	RulesText.set_text(_body, body, element, false, true)
 	_flavor.text = flavor
 	_flavor.visible = flavor != ""
+	var old := _column.get_node_or_null("Terms")
+	if old != null:
+		_column.remove_child(old)
+		old.queue_free()
+	var terms := TermList.found(body)
+	if not terms.is_empty():
+		TermList.append(_column, terms, WIDTH - 24, 14)
+		_column.move_child(_column.get_node("Terms"), _body.get_index() + 1)
 	_symbol.visible = _shape >= 0
 	_symbol.queue_redraw()
 	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, accent, 3))

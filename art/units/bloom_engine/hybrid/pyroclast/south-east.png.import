@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpihx0eq2byf5"
-path="res://.godot/imported/angel.png-495dee8f7ce00530b12a0ae46b9fb44c.ctex"
+uid="uid://cymt3243fcqri"
+path="res://.godot/imported/south-east.png-b941c3f040a2481f2dafdb647be4b3a2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/battlefields/angel.png"
-dest_files=["res://.godot/imported/angel.png-495dee8f7ce00530b12a0ae46b9fb44c.ctex"]
+source_file="res://art/units/bloom_engine/hybrid/pyroclast/south-east.png"
+dest_files=["res://.godot/imported/south-east.png-b941c3f040a2481f2dafdb647be4b3a2.ctex"]
 
 [params]
 

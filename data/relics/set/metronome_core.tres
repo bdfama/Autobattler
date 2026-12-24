@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"metronome"
-values = {"dealt": 20.0, "taken": 20.0}
+values = {"strength": 20.0, "taken": 20.0}
 mods = Array[Dictionary]([])
-text = "Even turns: your side deals +{dealt}% damage. Odd turns: it takes {taken}% less."
+text = "Even turns: your side has +{strength} Strength. Odd turns: it takes {taken}% less damage."
 growth = 0
 max_stacks = 0
 needs = ""

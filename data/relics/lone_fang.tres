@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="Relic_1"]
 script = ExtResource("2_youxr")
-attack_percent = 30
+strength = 20
 
 [resource]
 script = ExtResource("3_relic")

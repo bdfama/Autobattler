@@ -12,6 +12,12 @@ const SIZE := Vector2(120, 180)
 const GHOST_STEP := Vector2(6, -6)
 const BREAK_COLOR := Color("e5281e")
 const DETONATE_COLOR := Color("ff7a2d")
+## From this Mult on a Detonate that can be played lights up gold and pulses.
+const HOT_MULT := 5.0
+const HOT_COLOR := Color("ffb627")
+const HOT_FACE := Color(1.22, 1.16, 1.04)
+const HOT_SECONDS := 1.1 ## One pulse.
+const CALM_GLOW := 0.45 ## A Detonate under HOT_MULT.
 const GAIN_COLOR := Color("ffd23c")
 const STRIP_BREAK := Color("b3301c")
 const STRIP_BRIDGE := Color("0f6b5d")
@@ -30,6 +36,8 @@ var dimmed: bool = false
 ## Filtered out: at the back and darker.
 var filtered: bool = false
 var selected: bool = false
+## The Mult is at HOT_MULT or higher.
+var hot: bool = false
 var is_hovered: bool = false
 ## "gain", "keep", "break", "detonate" or "".
 var outcome: String = ""
@@ -47,6 +55,8 @@ var _gem := Panel.new()
 var _shake: Tween
 var _face_info: Dictionary = {}
 var _ghosts := Control.new()
+## The golden light around a hot Detonate, behind the card.
+var _halo := Panel.new()
 var _count := PanelContainer.new()
 var _count_label: Label
 var _holding: bool = false
@@ -58,6 +68,18 @@ func _init() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_ghosts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ghosts)
+	var light := StyleBoxFlat.new()
+	light.bg_color = HOT_COLOR
+	light.set_corner_radius_all(8)
+	light.set_expand_margin_all(3)
+	light.shadow_color = Color(HOT_COLOR, 0.8)
+	light.shadow_size = 18
+	_halo.name = "Halo"
+	_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_halo.add_theme_stylebox_override("panel", light)
+	_halo.size = SIZE
+	_halo.visible = false
+	add_child(_halo)
 
 	_count.name = "Count"
 	_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,6 +94,7 @@ func _init() -> void:
 	_build_short()
 	mouse_entered.connect(func() -> void: hovered.emit(true))
 	mouse_exited.connect(func() -> void: hovered.emit(false))
+	set_process(false)
 
 
 static func _plate(color: Color) -> StyleBoxFlat:
@@ -161,7 +184,7 @@ func set_face(info: Dictionary) -> void:
 	face = CardFace.make(info, SIZE.x)
 	face.name = "Face"
 	add_child(face)
-	move_child(face, 1)
+	move_child(face, _halo.get_index() + 1)
 	_pass_mouse(face)
 	_apply()
 
@@ -221,6 +244,34 @@ func set_state(p_filtered: bool, p_selected: bool, p_hovered: bool) -> void:
 	_apply()
 
 
+func set_hot(on: bool) -> void:
+	if on == hot:
+		return
+	hot = on
+	_apply()
+
+
+## A Detonate that is hot and can be played.
+func lit() -> bool:
+	return hot and type == CardData.ComboType.DETONATE and not dimmed and short == "" and not filtered
+
+
+## 0 to 1 and back, the same for everything that is hot.
+static func pulse() -> float:
+	return 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU / HOT_SECONDS)
+
+
+func _process(_delta: float) -> void:
+	_shine()
+
+
+func _shine() -> void:
+	var beat := pulse()
+	face.set_glow(HOT_COLOR, lerpf(0.75, 1.0, beat), lerpf(1.4, 2.2, beat))
+	_halo.modulate.a = lerpf(0.45, 1.0, beat)
+	_halo.position = face.position # It shakes with the card.
+
+
 func _apply() -> void:
 	if face == null:
 		return
@@ -228,12 +279,21 @@ func _apply() -> void:
 	_short.visible = short != "" and is_hovered
 	if _short.visible:
 		face.show_strip(false)
-	if selected:
+	var shining := lit() and not selected and outcome != "burn"
+	set_process(shining)
+	_halo.visible = shining
+	if lit():
+		face.modulate = HOT_FACE
+	if shining:
+		_shine()
+	elif selected:
 		face.set_glow(Color.WHITE, 1.0)
+	elif outcome == "burn":
+		face.set_glow(UiKit.element_color(CardData.Element.FIRE), 1.0)
 	elif outcome == "break":
 		face.set_glow(BREAK_COLOR, 0.7)
 	else:
-		face.set_glow(DETONATE_COLOR, 1.0 if type == CardData.ComboType.DETONATE else 0.0)
+		face.set_glow(DETONATE_COLOR, CALM_GLOW if type == CardData.ComboType.DETONATE else 0.0)
 	modulate = Color(0.45, 0.45, 0.5) if filtered and not is_hovered else Color.WHITE
 
 

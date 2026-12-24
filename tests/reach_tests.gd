@@ -84,6 +84,8 @@ func _test_jump() -> void:
 		foes[1].hp = 10
 		var events := sim.start()
 		var hero := sim.units[0]
+		t.check(hero.cell == Vector2i(3, row), "an assassin waits for the first turn")
+		events = t.step(sim)
 		t.check(hero.target == foes[1] and _next_to(hero, foes[1]) and t._events_of(events, "jump").size() == 1,
 			"an assassin in row %d jumps to the lowest HP enemy" % row)
 	# Equal HP: the nearest.
@@ -94,6 +96,7 @@ func _test_jump() -> void:
 		foes[i].cell = Vector2i(i % 7, 0 if i < 7 else 1)
 	foes[1].cell = Vector2i(6, 4)
 	tie.start()
+	t.step(tie)
 	t.check(tie.units[0].target == foes[1], "equal HP: the nearest enemy")
 
 
@@ -104,6 +107,7 @@ func _test_rejump() -> void:
 	foes[1].hp = 20
 	sim.start()
 	var hero := sim.units[0]
+	t.step(sim)
 	# The prey is kept, also when another enemy gets lower.
 	foes[2].hp = 1
 	t.step(sim)
@@ -148,7 +152,7 @@ func _test_in_range() -> void:
 	t.check(sim.skill_aim(hero)["range"] == 5.0 and plan["in_range"] and plan["cell"] == hero.cell and plan["steps"] == 0,
 		"in range: cast from its own cell")
 	sim.take_events()
-	t.check(sim.play_skill(hero, Vector2(3, 3)), "plays")
+	t.check(t.cast_skill(sim, hero, Vector2(3, 3)), "plays")
 	var events := sim.take_events()
 	t.check(t._events_of(events, "cast_walk").is_empty() and t._events_of(events, "skill").size() == 1 and foes[0].hp < HIGH_HP,
 		"an aim in range is cast at once")
@@ -166,7 +170,7 @@ func _test_walk_to_cast() -> void:
 	t.check(sim.skill_aim_targets(hero, aim) == [foes[0]] and sim.best_skill_aim(hero) != BattleSim.NO_AIM,
 		"the preview counts from the cast cell")
 	sim.take_events()
-	t.check(sim.play_skill(hero, aim), "an aim out of range is played")
+	t.check(t.cast_skill(sim, hero, aim), "an aim out of range is played")
 	var events := sim.take_events()
 	var mult := sim.mult.value()
 	var walk: Array = t._events_of(events, "cast_walk")
@@ -189,7 +193,7 @@ func _test_walk_to_cast() -> void:
 	foes = _place_foes(sim, [Vector2i(3, 0)])
 	sim.units[1].stun_ticks = HIGH_HP
 	t._fill(sim, hero)
-	sim.play_skill(hero, Vector2(3, 0))
+	t.cast_skill(sim, hero, Vector2(3, 0))
 	sim.units[1].cell = plan["cell"]
 	cast = _until_cast(sim, hero)
 	t.check(not cast.is_empty() and hero.cell != plan["cell"] and foes[0].hp < HIGH_HP, "replans when the cell is taken")
@@ -210,7 +214,7 @@ func _test_short_cone() -> void:
 					sim.hold_skills = false
 				t._fill(sim, hero)
 				if not auto:
-					t.check(sim.play_skill(hero, Vector2(cell)), "ranger skill %d can be aimed at %s" % [index, cell])
+					t.check(t.cast_skill(sim, hero, Vector2(cell)), "ranger skill %d can be aimed at %s" % [index, cell])
 				var events := sim.take_events()
 				var cast: Array = t._events_of(events, "skill")
 				var shown: Dictionary = cast[0] if not cast.is_empty() else _until_cast(sim, hero)
@@ -224,7 +228,7 @@ func _test_follows() -> void:
 		var hero := sim.units[0]
 		var foes := _place_foes(sim, [Vector2i(3, 0), Vector2i(0, 0)])
 		t._fill(sim, hero)
-		sim.play_skill(hero, Vector2(3, 0), foes[0] if picked else null)
+		t.cast_skill(sim, hero, Vector2(3, 0), foes[0] if picked else null)
 		t.check(sim.is_walking_to_cast(hero), "walks to its aim")
 		foes[0].cell = Vector2i(6, 1)
 		if not picked:
@@ -257,25 +261,27 @@ func _test_auto_and_lost() -> void:
 	hero = sim.units[0]
 	_place_foes(sim, [Vector2i(3, 0)])
 	t._fill(sim, hero)
-	sim.play_skill(hero, Vector2(3, 0))
+	t.cast_skill(sim, hero, Vector2(3, 0))
 	hero.stun_ticks = 60
 	t.check(_until_cast(sim, hero, 59).is_empty() and hero.cell == Vector2i(3, 9), "waits while stunned")
 	t.check(not _until_cast(sim, hero, 5).is_empty() and not sim.is_walking_to_cast(hero), "never stuck")
-	# Rooted: casts after the time limit.
-	sim = _caster(UnitData.UnitClass.MAGE, 0, Vector2i(3, 9))
+	# Boxed in by its own side: casts after the time limit.
+	var around: Array = [Vector2i(2, 9), Vector2i(4, 9), Vector2i(2, 8), Vector2i(3, 8), Vector2i(4, 8)]
+	sim = _caster(UnitData.UnitClass.MAGE, 0, Vector2i(3, 9), around.map(func(c: Vector2i) -> Dictionary: return t._hero("aegis_01", c)))
 	hero = sim.units[0]
 	_place_foes(sim, [Vector2i(3, 0)])
 	t._fill(sim, hero)
-	sim.play_skill(hero, Vector2(3, 0))
-	sim.add_status(hero, BattleUnit.Status.ROOT, 20)
+	t.cast_skill(sim, hero, Vector2(3, 0))
+	for ally in sim.units.slice(1):
+		ally.move_cooldown = 100000
 	t.check(not _until_cast(sim, hero, BattleSim.CAST_WALK_MAX_TICKS + 2).is_empty() and hero.cell == Vector2i(3, 9),
-		"a rooted hero casts when the time is up")
+		"a boxed in hero casts when the time is up")
 	# Dying loses the cast.
 	sim = _caster(UnitData.UnitClass.MAGE, 0, Vector2i(3, 9), [t._hero("aegis_01", Vector2i(0, 9))])
 	hero = sim.units[0]
 	_place_foes(sim, [Vector2i(3, 0)])
 	t._fill(sim, hero)
-	sim.play_skill(hero, Vector2(3, 0))
+	t.cast_skill(sim, hero, Vector2(3, 0))
 	sim.lose_hp(hero, HIGH_HP * 100, "Test")
 	t.check(not sim.is_walking_to_cast(hero) and _until_cast(sim, hero, 50).is_empty(), "a dead hero loses the cast")
 
@@ -304,7 +310,9 @@ func _test_support_reach() -> void:
 		[t._hero("aegis_01", Vector2i(1, 8)), t._hero("aegis_01", Vector2i(6, 5))])
 	var hero := sim.units[0]
 	t._fill(sim, hero)
-	sim.play_skill(hero)
+	for unit in sim.units:
+		unit.block = 0
+	t.cast_skill(sim, hero)
 	t.check(sim.units[1].block > 0 and hero.block > 0 and sim.units[2].block == 0, "support only reaches allies in range")
 	sim = _caster(UnitData.UnitClass.MAGE, 5, Vector2i(0, 9), [t._hero("aegis_01", Vector2i(6, 0))])
 	hero = sim.units[0]
