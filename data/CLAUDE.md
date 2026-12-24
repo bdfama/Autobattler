@@ -41,7 +41,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
   `board_scale` 1.5, takes clicks only on its own pixels and stands lower in its cell near the top bar (`UnitToken.stand_drop`).
 - `hurt.png` plays on a hit of 8% max HP or more. The rotation between runs is in `scripts/autoload/CLAUDE.md`.
 ## All content as JSON (Davy edits it, we import it)
-- `scripts/dev/content_json_cli.gd -- export <folder>` writes `fusebound_content.json` and `fusebound_guide.json` (rules, how to edit, every
+- `scripts/dev/content_json_cli.gd -- export <folder>` writes `wisphalo_content.json` and `wisphalo_guide.json` (rules, how to edit, every
   field; prose in `docs/content_guide.json`, `{name}` = a number of `GameRules`). Keep the original next to the file Davy gets.
 - `... -- import <edited> --base=<original>` lists the changes, his notes and mistakes; add `--apply` to write the `.tres` files. Do the notes
   and changed `_text` fields (the lines with `!`) by hand. Afterwards: tests, and look at tests that count entries.

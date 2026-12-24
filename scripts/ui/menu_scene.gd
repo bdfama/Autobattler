@@ -15,7 +15,9 @@ const MAIN_AT := Vector2(320, 181)
 ## Feet of the Player, from the main island's top left.
 const PLAYER_FEET := Vector2(290, 172)
 const HAZE := Color(0.84, 0.78, 0.92, 0.96)
-const LOGO_AT := Vector2(640, 92)
+const LOGO_AT := Vector2(640, 111)
+## The winged O makes the logo tall: a bit smaller, it stays above the tree and the Player.
+const LOGO_SCALE := 0.68
 const FRAMES := 8
 const FRAME_TIME := 0.06
 const IDLE_FRAME_TIME := 0.16
@@ -71,6 +73,7 @@ func _init() -> void:
 	_logo = _sprite(load(ART % "logo"))
 	_logo.name = "Logo"
 	_logo.centered = true
+	_logo.scale = Vector2.ONE * LOGO_SCALE
 	_stage.add_child(_logo)
 
 
