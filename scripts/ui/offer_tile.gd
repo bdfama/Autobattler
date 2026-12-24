@@ -11,6 +11,7 @@ const WINDOW := 106.0 ## The opening of the frame.
 const FRAME_MARGIN := 20
 const PLATE_FILL := Color("13191b")
 const SLOT_WIDTH := 164.0
+const DETONATE_SIDE := 34.0
 
 var _picture: TextureRect
 var _frame: NinePatchRect
@@ -72,6 +73,8 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 	if graded:
 		tile._add_gem(card.rarity)
 	tile._add_origin(origin)
+	if card.is_castable() and card.has_combo_type() and card.combo_type == CardData.ComboType.DETONATE:
+		tile._add_detonate()
 	if level > 1 and RunState.can_acquire(card):
 		tile._add_level(level)
 	return tile
@@ -103,6 +106,14 @@ func _add_origin(origin: CardInstance.Origin) -> void:
 	badge.scale = Vector2(2, 2)
 	badge.position = Vector2(SIDE - 10, SIDE - 10) - badge.size * 2.0
 	add_child(badge)
+
+
+## The bomb in the free corner, bottom left.
+func _add_detonate() -> void:
+	var bomb := CardFace.combo_icon(CardData.ComboType.DETONATE, DETONATE_SIDE)
+	bomb.name = "Detonate"
+	bomb.position = Vector2(3, SIDE - DETONATE_SIDE - 3)
+	add_child(bomb)
 
 
 func _add_level(level: int) -> void:

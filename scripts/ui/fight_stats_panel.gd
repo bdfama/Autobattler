@@ -30,6 +30,11 @@ const CARD_ICON := "res://art/cards/icon_%s.png"
 ## One bar: a colored segment per type, `most` fills it. A light upper edge and a divider keep
 ## dark colors (Dark) visible on the dark background.
 class DamageBar extends Control:
+	## From this height on a segment that has room shows its number, once the bar is filled.
+	const NUMBER_HEIGHT := 18.0
+	const NUMBER_FONT := 14
+	const NUMBER_MARGIN := 4.0
+	var show_numbers: bool = false
 	var segments: Array[Dictionary] = []
 	var most: int = 1
 	## Share of the bar that is drawn, for the fill animation.
@@ -52,6 +57,43 @@ class DamageBar extends Control:
 			draw_rect(Rect2(from, 0, width, 2), color.lightened(0.45))
 			if from > 0.0:
 				draw_rect(Rect2(from, 0, 1, size.y), Color(1, 1, 1, 0.55))
+		for part in numbers():
+			var font := UiKit.heading_font()
+			var rect: Rect2 = part["rect"]
+			var base := Vector2(rect.position.x, roundf((size.y + font.get_ascent(NUMBER_FONT) - font.get_descent(NUMBER_FONT)) / 2.0))
+			draw_string_outline(font, base, part["text"], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, NUMBER_FONT, 4, UiKit.OUTLINE)
+			draw_string(font, base, part["text"], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, NUMBER_FONT, Color.WHITE)
+
+	## Where each segment lies in the filled bar.
+	func rects() -> Array[Rect2]:
+		var out: Array[Rect2] = []
+		var total := 0
+		for segment in segments:
+			var from := roundf(size.x * total / most)
+			total += int(segment["value"])
+			out.append(Rect2(from, 0, roundf(size.x * total / most) - from, size.y))
+		return out
+
+	## The numbers drawn now: [{"text", "rect"}]; a segment that is too narrow has none.
+	func numbers() -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		if not show_numbers or reveal < 0.999 or size.y < NUMBER_HEIGHT:
+			return out
+		var places := rects()
+		for i in segments.size():
+			var text := UiKit.number(int(segments[i]["value"]))
+			var wide := UiKit.heading_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NUMBER_FONT).x
+			if wide + NUMBER_MARGIN * 2.0 <= places[i].size.x:
+				out.append({"text": text, "rect": places[i]})
+		return out
+
+	## Over a segment its type and number, else the bar's own text ("" = that of the card around it).
+	func _get_tooltip(at_position: Vector2) -> String:
+		var places := rects()
+		for i in segments.size():
+			if places[i].has_point(at_position):
+				return "%s: %s" % [FightStatsPanel.type_name(segments[i]["type"]), UiKit.number(int(segments[i]["value"]))]
+		return tooltip_text
 
 
 var _grid: GridContainer
@@ -82,6 +124,8 @@ static func type_icon(type: StringName) -> Texture2D:
 
 
 static func type_name(type: StringName) -> String:
+	if type == &"hp":
+		return "HP lost"
 	return "Skills" if type == &"magic" else String(type).capitalize()
 
 
