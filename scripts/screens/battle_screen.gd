@@ -87,6 +87,7 @@ var _carry_hid: bool = false
 ## Brings the chooser back after it was put away.
 var _open_button: Button
 var _hand_button: Button
+var _merge_button: Button
 ## Enemy names, shown in preparation.
 var _foes: Label
 var _start_button: Button
@@ -303,6 +304,10 @@ func _build_ui() -> void:
 	_hand_button.toggle_mode = true
 	_hand_button.tooltip_text = "Look at your cards"
 	controls.add_child(_hand_button)
+	_merge_button = UiKit.button("Merge", _open_spell_merge, 86)
+	_merge_button.name = "MergeSpells"
+	_merge_button.tooltip_text = "Two spells become one much stronger spell. You get one merge after each fight."
+	controls.add_child(_merge_button)
 	_turn = TurnControl.new()
 	_turn.position = TURN_AT
 	_turn.visible = false
@@ -515,6 +520,16 @@ func _pick_up_only_hero() -> void:
 		_team.pick_up(ready[0])
 
 
+## Merging spells just before the fight, like heroes on the board.
+func _open_spell_merge() -> void:
+	_put_everything_down()
+	_deselect()
+	SpellMergePicker.open(self, func(kept: CardInstance, gone: CardInstance) -> void:
+		deck.merge(kept, gone)
+		_refresh_hand()
+		_sync_prep_ui())
+
+
 ## The main button: on to the skills if any are loose, else into the fight.
 func _on_main_pressed() -> void:
 	if phase == Phase.DEPLOY and not RunState.bag().is_empty():
@@ -606,6 +621,7 @@ func _sync_prep_ui() -> void:
 	_team.chooser.visible = open
 	_team.show_stash(zone)
 	_start_button.visible = not open
+	_merge_button.visible = RunState.merges_left > 0 and SpellMergePicker.possible()
 	var listed := RunState.board_pieces() if phase == Phase.DEPLOY else RunState.bag()
 	_open_button.visible = not open and not listed.is_empty()
 
@@ -649,7 +665,7 @@ func _show_prep_board() -> void:
 		var card: CardInstance = RunState.board[cell]
 		var token := UnitToken.new().setup(card.data.unit.display_name, card.data.unit.element, card.data.unit.art,
 			card.level, false, card.items.size())
-		token.set_origin(card.origin)
+		token.set_origin(card.origin, true, UnitSprite.merged_look(card))
 		token.draggable = true
 		token.set_free_slot(phase == Phase.SKILLS and card.items.size() < card.item_slots())
 		token.clicked.connect(_team.select.bind(card))
@@ -891,6 +907,9 @@ func _show_cards() -> void:
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
 			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left),
 			"short": _energy_short(card)}
+		if fighting and _burnable(card):
+			item["dimmed"] = false
+			item["outcome"] = "burn"
 		if fighting and data.is_castable():
 			_add_outlook(item, sim.outlook(card, _aimed_at() if _aim.card == card else BattleSim.NO_AIM))
 		items.append(item)
@@ -1265,7 +1284,7 @@ func _is_playable_now(card: CardInstance) -> bool:
 
 func _on_card_clicked(card: CardInstance) -> void:
 	if card.data.kind == CardData.Kind.CURSE:
-		_hint.text = "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
+		_hint.text = _curse_hint(card)
 	elif preparing():
 		_hint.text = "Cards are played during the fight."
 	elif _aim.card == card:
@@ -1380,7 +1399,22 @@ func _slot_changeable() -> bool:
 
 ## A deck card that may go in the slot. It only does so by a drag onto the slot.
 func _can_slot_card(card: CardInstance) -> bool:
-	return card != null and _slot_open() and hand.has(card) and card.data.is_castable() and not deck.kept.has(card)
+	return card != null and _slot_open() and hand.has(card) and not deck.kept.has(card) \
+			and (card.data.is_castable() or sim.recipes.can_burn(card))
+
+
+## A curse in the hand that the slot takes now: it glows.
+func _burnable(card: CardInstance) -> bool:
+	return _slot != null and sim.planning and sim.recipes.can_slot() and sim.recipes.can_burn(card) and hand.has(card)
+
+
+func _curse_hint(card: CardInstance) -> String:
+	var rules := RunState.rules
+	if not rules.recipes_enabled:
+		return "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
+	if sim != null and sim.recipes.can_burn(card):
+		return "Drag it into the recipe slot to burn it for good."
+	return "At Mult %s you can burn it in the recipe slot." % RecipeKit.factor_text(rules.recipe_burn_mult)
 
 
 func slot_card(card: CardInstance) -> bool:
@@ -1531,7 +1565,7 @@ func _brew(then_end: bool = false) -> void:
 	var recipes := sim.recipes
 	var plan := recipes.pending()
 	var recipe: RecipeData = plan["recipe"]
-	var note := RecipeKit.book().note_brew(plan["elements"])
+	var note := RecipeKit.book().note_brew(plan["elements"], plan["partial"])
 	var brew := RecipeBrew.new()
 	brew.speed = speed
 	brew.z_index = 20
@@ -1556,9 +1590,12 @@ func _brew(then_end: bool = false) -> void:
 		# An unknown recipe keeps its name to itself.
 		fx.play(shape, plan["elements"], points, recipe != null or RecipeKit.book().known(shape.id))
 		await fx.hit
-	recipes.brew()
+	var brewed := recipes.brew()
 	for card in _slotted:
-		deck.put_away(card)
+		if card.data.kind != CardData.Kind.CURSE:
+			deck.put_away(card)
+		elif brewed:
+			RunState.remove_card(card) # Burned: it leaves the run.
 	_slotted.clear()
 	_brewing = false
 	_apply_events(sim.take_events())
@@ -1612,6 +1649,7 @@ func _start_fight() -> void:
 	RunState.lock_gear()
 	_team.set_fight_mode()
 	_hand_button.visible = false
+	_merge_button.visible = false
 	_open_button.visible = false
 	for button in _monitor_buttons:
 		button.visible = true
@@ -1649,7 +1687,7 @@ func _start_fight() -> void:
 		token.setup(unit.display_name, unit.element, unit.data.art, unit.level,
 			unit.team == BattleSim.Team.ENEMY, unit.card.items.size() if unit.card else 0)
 		if unit.card != null:
-			token.set_origin(unit.card.origin, false) # The badge only helps with merging.
+			token.set_origin(unit.card.origin, false, UnitSprite.merged_look(unit.card)) # The badge only helps with merging.
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
 		token.tooltip_text = unit.display_name
 		token.unit_id = unit.id

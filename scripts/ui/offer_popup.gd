@@ -42,6 +42,17 @@ static func open_reward(host: Control, info: Dictionary, take: Callable) -> Offe
 	return popup
 
 
+## The word for what a card is, the same on every screen.
+static func kind_word(card: CardData) -> String:
+	if card.is_totem():
+		return "Totem"
+	if card.kind == CardData.Kind.SKILL:
+		return "Hero skill"
+	if card.is_castable():
+		return "Deck card"
+	return CardData.kind_name(card.kind)
+
+
 ## A hero, skill, item or card at the level it would have.
 static func card_info(card: CardData, level: int, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> Dictionary:
 	var rules := CardDB.rules
@@ -73,7 +84,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 			if effect != null:
 				info["blocks"].append(["Passive", "On hit, %s." % effect.describe(shown - 1).to_lower(), false])
 	else:
-		info["kind"] = CardData.kind_name(card.kind)
+		info["kind"] = kind_word(card)
 		info["blocks"].append(["", card.build_description(shown), false])
 		if card.is_castable():
 			if picture == null:
@@ -106,6 +117,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 ## A card you own, with its level, uses left, perks and fusion. Nothing to buy.
 static func instance_info(card: CardInstance) -> Dictionary:
 	var info := card_info(card.data, card.level, card.origin)
+	info["merged"] = UnitSprite.merged_look(card)
 	info["title"] = card.get_display_name()
 	info["level"] = 0
 	info["maxed"] = false
@@ -119,6 +131,17 @@ static func instance_info(card: CardInstance) -> Dictionary:
 	var holder := RunState.holder_of(card) if card.data.is_gear() else null
 	if holder != null:
 		info["blocks"].append(["", "Held by %s" % (PlayerClassData.you_name() if holder.is_you and PlayerClassData.you_name() != "You" else "you" if holder.is_you else holder.base_name()), true])
+	return info
+
+
+## A fallen hero, as it was, for the price of buying it back.
+static func fallen_info(hero: CardInstance) -> Dictionary:
+	var info := instance_info(hero)
+	info["kind"] = "Level %d · %s" % [hero.level, info["kind"]]
+	info["price"] = RunState.buy_back_price(hero)
+	info["buy"] = "Buy back"
+	if not RunState.can_buy_back(hero):
+		info["refused"] = "Roster full (%d heroes)" % RunState.roster_limit()
 	return info
 
 
@@ -231,7 +254,7 @@ func _build_picture() -> Control:
 	back.name = "Back"
 	card.add_child(back)
 	var texture: Texture2D = _info["picture"]
-	var portrait := PortraitView.create(_info.get("portrait"), inner.size, _info["origin"])
+	var portrait := PortraitView.create(_info.get("portrait"), inner.size, _info["origin"], _info.get("merged", ""))
 	if portrait != null:
 		portrait.position = inner.position
 		card.add_child(portrait)
@@ -404,7 +427,7 @@ func _build_buttons() -> void:
 			buy = UiKit.button(refused, press, 180)
 			buy.disabled = true
 		else:
-			buy = UiKit.price_button("Buy", price, press, 180, "", can, true)
+			buy = UiKit.price_button(_info.get("buy", "Buy"), price, press, 180, "", can, true)
 			if short:
 				(buy.find_child("Value", true, false) as Label).add_theme_color_override("font_color", PlaceChoice.SHORT_COLOR)
 		buy.name = "Buy"

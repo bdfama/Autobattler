@@ -25,8 +25,9 @@ const NO_STATUS := -1
 
 ## Skills per level: 3, 3, 5, 5. A hero uses PICKS of those of its current level.
 const PICKS := 3
-## A merged hero gets this many of the other half's skills.
-const PART_PICKS := 1
+## From this level on, and in every merged hero, one of the skills is a Detonate of your choice
+## (DETONATES, also those of other levels).
+const DETONATE_LEVEL := 3
 const FIRST_INDEX: Array[int] = [0, 3, 6, 11]
 const COUNTS: Array[int] = [3, 3, 5, 5]
 const DEFAULT_PICKS: Array = [[0, 1, 2], [3, 4, 5], [6, 9, 10], [11, 12, 14]]
@@ -127,6 +128,11 @@ static func default_picks(level: int) -> Array[int]:
 	var list: Array[int] = []
 	list.assign(DEFAULT_PICKS[clampi(level, 1, DEFAULT_PICKS.size()) - 1])
 	return list
+
+
+## The Detonate a hero has when you chose none.
+static func default_detonate(level: int) -> int:
+	return DETONATES[1] if level >= 4 else DETONATES[0]
 
 
 ## Points (Crit: percent) of a buff. `share` is the part of the power each target gets.

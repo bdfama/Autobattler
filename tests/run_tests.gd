@@ -152,12 +152,15 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
+	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/charm_sequence_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/charm_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_run_tests.gd").new(self).run()
@@ -174,6 +177,7 @@ func _initialize() -> void:
 	if _mine(): await _test_charm_ui()
 	if _mine(): await preload("res://tests/charm_ui_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/map_choice_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
@@ -1692,9 +1696,9 @@ func _test_unit_sprite() -> void:
 	var dir := "res://tests/fixtures/unit_art/"
 	var art: Texture2D = load(dir + "south.png")
 	var merged: Texture2D = load(dir + "hybrid/south.png")
-	check(UnitSprite.look_art(art, 1, true) == merged, "hybrid picture of a unit that has one")
+	check(UnitSprite.look_art(art, 1, "hybrid/other") == merged, "hybrid picture of a unit that has one")
 	var plain: Texture2D = load("res://art/fx/slime_idle_sheet.png")
-	check(UnitSprite.look_art(plain, 4, true) == plain and UnitSprite.look_art(null, 4, true) == null, "hybrid picture falls back")
+	check(UnitSprite.look_art(plain, 4, "hybrid/other") == plain and UnitSprite.look_art(null, 4, "hybrid/other") == null, "hybrid picture falls back")
 
 	# Loaded at run time: UnitToken uses UiKit, which needs the autoloads.
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
@@ -1742,8 +1746,8 @@ func _test_unit_looks() -> void:
 	var art: Texture2D = load(dir + "south.png")
 	var second: Texture2D = load(dir + "level2/south.png")
 	for level in range(1, 5):
-		check(UnitSprite.look_art(art, level, false) == (art if level == 1 else second), "look at level %d" % level)
-		check(UnitSprite.look_art(art, level, true) == load(dir + "hybrid/south.png"), "hybrid wins at level %d" % level)
+		check(UnitSprite.look_art(art, level, "") == (art if level == 1 else second), "look at level %d" % level)
+		check(UnitSprite.look_art(art, level, "hybrid/other") == load(dir + "hybrid/south.png"), "hybrid wins at level %d" % level)
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
 	token.setup("Fixture", CardData.Element.EARTH, art, 3, false)
 	var sprite: UnitSprite = token.get_child(0)
@@ -1753,12 +1757,33 @@ func _test_unit_looks() -> void:
 	check(sprite.default_picture() == load(dir + "hybrid/north-east.png"), "a merged level 3 hero looks hybrid")
 	token.free()
 	var bare: Texture2D = load("res://art/fx/slime_idle_sheet.png")
-	check(UnitSprite.look_art(bare, 4, false) == bare, "no folders, no other look")
+	check(UnitSprite.look_art(bare, 4, "") == bare, "no folders, no other look")
 	check(UnitSprite.portrait_of(art) == load(dir + "portrait.png"), "portrait next to the art")
-	check(UnitSprite.portrait_of(art, true) == load(dir + "portrait.png"), "a hybrid without its own portrait keeps the normal one")
+	check(UnitSprite.portrait_of(art, "hybrid") == load(dir + "portrait.png"), "a hybrid without its own portrait keeps the normal one")
 	var bloom := "res://art/units/bloom_engine/"
-	check(UnitSprite.portrait_of(load(bloom + "south.png"), true) == load(bloom + "hybrid/portrait.png"), "merged Bloom Engine has her mech portrait")
+	check(UnitSprite.portrait_of(load(bloom + "south.png"), "hybrid") == load(bloom + "hybrid/portrait.png"), "merged Bloom Engine has her mech portrait")
+	_check_merged_colors(bloom)
 	check(UnitSprite.portrait_of(bare) == null and UnitSprite.portrait_of(null) == null, "no portrait")
+
+
+## Merged Bloom Engine takes the colours of every Mech in play; Titan Relay and unknown ones keep hybrid/.
+func _check_merged_colors(bloom: String) -> void:
+	var art: Texture2D = load(bloom + "south.png")
+	var hero := CardInstance.new(lib.cards[&"bloom_engine"])
+	check(UnitSprite.merged_look(hero) == "" and UnitSprite.merged_look(null) == "", "no merged look before the merge")
+	hero.origin = CardInstance.Origin.HYBRID
+	check(UnitSprite.merged_look(hero) == "hybrid", "a merged hero without its other half shows hybrid/")
+	for card: CardData in lib.cards.values():
+		if card.kind != CardData.Kind.HERO or card.shelved or card.unit == null or card.unit.hero_type != UnitData.HeroType.MECH:
+			continue
+		hero.part = card
+		var merged := UnitSprite.merged_look(hero)
+		var folder := bloom + ("hybrid/" if card.id == &"titan_relay" else "hybrid/%s/" % card.unit.id)
+		check(UnitSprite.look_art(art, 2, merged) == load(folder + "south.png"), "mech colours of %s" % card.id)
+		check(UnitSprite.portrait_of(art, merged) == load(folder + "portrait.png"), "mech portrait of %s" % card.id)
+		for sheet: String in ["walk", "attack", "cast"]:
+			check(ResourceLoader.exists(folder + sheet + ".png"), "%s sheet of %s" % [sheet, card.id])
+	check(UnitSprite.look_art(art, 2, "hybrid/unknown") == load(bloom + "hybrid/south.png"), "an unknown other half keeps hybrid/")
 
 
 ## Column and row of the sheet cell on screen.
@@ -2118,31 +2143,31 @@ func _test_merge_part_pick() -> void:
 	keep.origin = CardInstance.Origin.NATURE
 	var other := CardInstance.new(card("hydra_drive"), 2)
 	other.origin = CardInstance.Origin.MECH
-	other.pick_skill(7, true) # Not a skill of level 2.
-	other.skill_picks = {"2": [3, 4, 5], "3": [6, 7, 8]} # A level 3 pick waits for the merge.
+	other.skill_picks = {"2": [3, 4, 5]}
 	run.deck.assign([keep, other])
 	run.merges_left = 9
 	var preview: CardInstance = run.merge_preview(keep, other)
-	check(preview.level == 3 and preview.active_skills(true) == [8], "carried picks are cut to the newest one")
-	check(run.merge_preview(keep, other, 9).active_skills(true) == [9] and keep.skill_picks.is_empty(), "a preview shows the pick")
-	check(run.merge_preview(keep, other, 1).active_skills(true) == [8], "a pick of another level falls back to the default")
+	check(preview.level == 3 and preview.active_skills(true) == HeroSkill.choices(3), "a merge gives every skill of the other hero")
+	check(run.merge_preview(keep, other, [7, 9] as Array[int]).active_skills(true) == [6, 8, 10] and keep.skill_picks.is_empty(),
+		"without what you click away, and a preview changes nothing")
+	check(run.merge_preview(keep, other, [1] as Array[int]).active_skills(true).size() == 5, "a skill of another level can't be dropped")
+	check(run.merge_preview(keep, other, HeroSkill.choices(3)).active_skills(true).is_empty(), "all of them can go")
 	var lines: PackedStringArray = preview.skill_lines()
 	var fusion: FusionSkillData = root.get_node("CardDB").fusion_of(keep.data.unit)
-	check(lines.size() == HeroSkill.PICKS + HeroSkill.PART_PICKS + 2 and lines[0].begins_with(fusion.display_name + ": ")
+	check(lines.size() == HeroSkill.PICKS + 5 + 2 and lines[0].begins_with(fusion.display_name + ": ")
 		and lines[4].begins_with("Merged with") and preview.get_description().contains("Merged with"), "hybrid text: " + preview.get_description())
-	run.pending_level_ups.assign([{"card": other, "options": []}])
-	run.merge_heroes(keep, other, 10)
-	check(run.pending_level_ups.size() == 1 and run.pending_level_ups[0]["card"] == keep,
-		"no perk pick for a fusion skill; a pending one moves along")
-	check(keep.active_skills(true) == [10] and keep.active_skills(false) == HeroSkill.default_picks(3), "the merge takes the pick")
+	run.pending_level_ups.assign([{"card": other, "options": []}, {"card": keep, "detonates": [6, 11, 14]}])
+	run.merge_heroes(keep, other, [6] as Array[int], 11)
+	check(run.pending_level_ups.size() == 1 and run.pending_level_ups[0]["card"] == keep and run.pending_level_ups[0].has("options"),
+		"no perk pick for a fusion skill; a pending one moves along, the Detonate is chosen")
+	check(keep.active_skills(true) == [7, 8, 9, 10] and keep.active_skills(false) == [11, 9, 10], "the merge takes the choices")
 	keep.pick_skill(6, true)
-	check(keep.active_skills(true) == [6], "a new pick replaces the only one")
+	keep.pick_skill(7, true)
+	check(keep.active_skills(true) == [6, 8, 9, 10], "they go on and off later too")
 	keep.level = 4
-	check(keep.active_skills(true) == [HeroSkill.default_picks(4)[0]], "without a pick the first default of the level")
-	keep.skill_picks["4p"] = [11, 13, 15] # An old save with three.
-	check(keep.active_skills(true) == [15], "three stored picks load as one")
-	keep.pick_skill(12, true)
-	check(keep.skill_picks["4p"] == [12], "and are stored as one")
+	check(keep.active_skills(true) == HeroSkill.choices(4) and keep.active_skills(false) == [11, 12, 14], "a new level brings all of the new skills")
+	keep.skill_picks["4p"] = [12] # An old save with one.
+	check(keep.active_skills(true) == [12], "an old save keeps its one")
 	run.deck.clear()
 	run.pending_level_ups.clear()
 
@@ -3597,12 +3622,16 @@ func _test_merge_choice() -> void:
 		run.merges_left = 9
 		var level: int = run.merge_preview(keep, other).level
 		var options: Array = popup.find_children("Option*", "Button", true, false)
-		check(options.size() == HeroSkill.choices(level).size(), "%s: every skill of level %d can be chosen" % [case[0], level])
-		check(options.filter(func(b: Button) -> bool: return b.get_meta(&"picked")).size() == 1, "one is preselected")
+		check(options.size() == HeroSkill.choices(level).size() and options.all(func(b: Button) -> bool: return b.get_meta(&"picked")),
+			"%s: gets every skill of level %d" % [case[0], level])
+		check(popup.find_children("Detonate*", "Button", true, false).size() == 3, "three Detonates to choose from")
 		var wanted: int = HeroSkill.choices(level)[-1]
 		(popup.find_child("Option%d" % wanted, true, false) as Button).pressed.emit()
+		(popup.find_child("Detonate14", true, false) as Button).pressed.emit()
+		await process_frame
 		(popup.find_child("Confirm", true, false) as Button).pressed.emit()
-		check(keep.part == other.data and keep.active_skills(true) == [wanted], "%s: the chosen skill reaches the hero" % case[0])
+		check(keep.part == other.data and not keep.active_skills(true).has(wanted) and keep.active_skills(true).size() == options.size() - 1
+			and keep.active_skills(false)[0] == 14, "%s: the choices reach the hero" % case[0])
 		run.pending_level_ups.clear()
 		for child in team.get_children():
 			if child.get_script().resource_path.ends_with("level_up_picker.gd"):
@@ -3810,6 +3839,7 @@ func _test_tile_choice() -> void:
 		if run.map[id].floor_index == 1:
 			run.current_node = id
 			break
+	run.map[run.current_node].type = MapNode.Type.BOSS
 	run.pending_relic_choice = true
 	run.tile_offer.assign([lib.buff_tiles[&"altar_of_the_martyr"], lib.buff_tiles[&"super_toxin"], lib.buff_tiles[&"death_ray"]])
 	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
@@ -3821,7 +3851,7 @@ func _test_tile_choice() -> void:
 	await process_frame
 	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "Take gives the tile")
 	check(screen.find_children("BuffTile_*", "Control", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
-		func(l: Label) -> bool: return l.text == "Choose a relic"), "the relic step follows")
+		func(l: Label) -> bool: return l.text == "Boss reward: choose a relic"), "the relic step follows")
 	screen.free()
 
 
@@ -3846,6 +3876,37 @@ func _test_class_heroes() -> void:
 	check(not hero.active_skills(false).has(0), "skills of another level can't be picked")
 	hero.level = 4
 	check(hero.active_skills(false) == HeroSkill.default_picks(4), "a new level brings new skills")
+	# From level 3 one of them is a Detonate of your choice, which stays.
+	for level: int in [1, 2, 3, 4]:
+		hero.level = level
+		var detonates := hero.active_skills(false).filter(func(i: int) -> bool: return i in HeroSkill.DETONATES)
+		check(hero.active_skills(false).size() == 3 and detonates.is_empty() == (level < 3), "a Detonate from level 3 (level %d)" % level)
+	hero.level = 3
+	hero.pick_detonate(14)
+	hero.pick_detonate(9)
+	check(hero.active_skills(false)[0] == 14 and hero.active_skills(false).size() == 3, "the chosen Detonate, no other skill")
+	hero.level = 4
+	check(hero.active_skills(false) == [14, 11, 12], "it stays at the next level")
+	var run := _fresh_run()
+	run.pending_level_ups.clear()
+	var riser := CardInstance.new(card("emberroot"), 2)
+	run.deck.assign([riser])
+	run._queue_level_up(riser)
+	check(run.pending_level_ups.size() == 1, "nothing to choose at level 2 but a perk")
+	riser.level = 3
+	run.pending_level_ups.clear()
+	run._queue_level_up(riser)
+	check(run.pending_level_ups.size() == 2 and run.pending_level_ups[0]["detonates"].size() == 3, "level 3 lets you choose a Detonate")
+	var asks: Control = load("res://scripts/ui/level_up_picker.gd").new()
+	root.add_child(asks)
+	asks._pick(1)
+	check(riser.detonate_skill() == 11 and run.pending_level_ups.size() == 1, "the picker asks it before the perk")
+	asks.free()
+	run.pending_level_ups.clear()
+	run._queue_level_up(riser)
+	check(run.pending_level_ups.size() == 1, "and only once")
+	run.pending_level_ups.clear()
+	run.deck.clear()
 	# A merged hero casts the skills of both halves in turns, each in its own element.
 	hero.level = 2
 	hero.part = card("hydra_drive")
@@ -3854,8 +3915,8 @@ func _test_class_heroes() -> void:
 	var sim := _sim([{"card": hero, "cell": Vector2i(3, 9)}], "slimes")
 	var mage := sim.units[0]
 	var halves: Array = mage.hero_skills.map(func(s: Dictionary) -> bool: return s.get("part", false))
-	check(halves.count(true) == HeroSkill.PART_PICKS and halves.count(false) == HeroSkill.PICKS + 1 and mage.hero_skills[0].has("fusion") and mage.part_power > 0.0,
-		"a merged hero has its fusion skill, its own skills and one of the other half")
+	check(halves.count(true) == 3 and halves.count(false) == HeroSkill.PICKS + 2 and mage.hero_skills[0].has("fusion") and mage.part_power > 0.0,
+		"a merged hero has its fusion skill, a Detonate, its own skills and those of the other half")
 	var names: Array = []
 	sim.start()
 	for i in 2:
@@ -4683,6 +4744,8 @@ func _test_place_screens() -> void:
 	await process_frame
 	var offers: Dictionary = shop.get("_offers")
 	for key: String in offers:
+		if key == "fallen" and offers[key].is_empty():
+			continue # Only shown once a hero has died.
 		var section := shop.find_child("Section_" + key, true, false)
 		check(section != null and offers[key].size() > 0 and range(offers[key].size()).all(
 				func(i: int) -> bool: return _offer_tile(shop, "Offer_%s_%d" % [key, i]) != null),
@@ -5269,6 +5332,16 @@ func _test_run_save() -> void:
 	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")
+
+	run = _saved_run()
+	var merged := CardInstance.new(card("bloom_engine"))
+	merged.origin = CardInstance.Origin.HYBRID
+	merged.part = card("cryo_frame")
+	run.deck.append(merged)
+	saver.checkpoint("map")
+	run.deck.clear()
+	saver.resume()
+	check(UnitSprite.merged_look(run.deck.back()) == "hybrid/cryo_frame", "a saved run remembers which Mech she merged with")
 
 	run = _saved_run()
 	saver.checkpoint("battle")

@@ -127,7 +127,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	facing = "south-west" if is_enemy else "north-east"
 	if UnitSprite.has_directions(art):
 		_sprite = UnitSprite.new().setup(art, facing)
-		_sprite.set_look(level, false)
+		_sprite.set_look(level, "")
 		_big = _is_big(_sprite.default_picture())
 		if _big:
 			_bar_width = BIG_BAR_WIDTH
@@ -443,11 +443,12 @@ func has_free_slot() -> bool:
 
 
 ## Nature / Mech badge of a hero (`badge` off keeps only the hybrid look).
-func set_origin(origin: CardInstance.Origin, badge: bool = true) -> void:
+## `merged`: which hybrid look (UnitSprite.merged_look()).
+func set_origin(origin: CardInstance.Origin, badge: bool = true, merged: String = UnitSprite.HYBRID_DIR) -> void:
 	if origin == CardInstance.Origin.NONE:
 		return
 	if origin == CardInstance.Origin.HYBRID and _sprite != null:
-		_sprite.set_look(_level, true)
+		_sprite.set_look(_level, merged)
 		_place_sprite()
 		_hud.position = Vector2(size.x / 2.0, 0)
 	if not badge:

@@ -1,7 +1,8 @@
 class_name SkillPicker
 extends Control
-## Popup with every skill a hero can use at its level. From level 3 it picks 3 of 5; a merged
-## hero also picks 1 of the other half and shows its fusion skill on top.
+## Popup with every skill a hero can use at its level. From level 3 one is a Detonate
+## you choose, next to 2 others; a merged hero always has one. It also has all skills of the other half,
+## which go on and off, and shows its fusion skill on top.
 
 signal changed
 
@@ -31,13 +32,15 @@ func _build() -> void:
 	column.add_child(heading)
 	var merged := hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null
 	heading.mouse_filter = Control.MOUSE_FILTER_PASS
-	heading.tooltip_text = "Every full skill bar casts the next skill. From level 3 you choose 3 of 5."
+	heading.tooltip_text = "Every full skill bar casts the next skill. From level 3 you choose a Detonate and 2 others."
 	var fusion := SkillInfo.of_fusion(hero)
 	if not fusion.is_empty():
 		var box := SkillInfo.fusion_box(fusion, 660.0)
 		box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.tooltip_text = "Cast first in every fight."
 		column.add_child(box)
+	if hero.has_detonate():
+		column.add_child(_detonates())
 	var halves := HBoxContainer.new()
 	halves.add_theme_constant_override("separation", 14)
 	column.add_child(halves)
@@ -61,8 +64,8 @@ func _build() -> void:
 
 
 func _half(of_part: bool) -> Control:
-	var picks := HeroSkill.PART_PICKS if of_part else HeroSkill.PICKS
-	var choosing := HeroSkill.choices(hero.level).size() > picks
+	var picks := hero.own_picks()
+	var choosing := of_part or hero.skill_choices(false).size() > picks
 	var unit := hero.part.unit if of_part else hero.data.unit
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 5)
@@ -71,11 +74,11 @@ func _half(of_part: bool) -> Control:
 	title.add_child(HeroPanel.element_icon(unit.element, 20))
 	title.add_child(UiKit.heading(unit.display_name, 18, RulesText.ELEMENT_TEXT[unit.element]))
 	if choosing and not _read_only:
-		title.add_child(UiKit.label("Pick %d" % picks, 15, UiKit.MUTED))
+		title.add_child(UiKit.label("Click on or off" if of_part else "Pick %d" % picks, 15, UiKit.MUTED))
 	column.add_child(title)
 	var active := hero.active_skills(of_part)
 	var width := 590.0 if hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null else 660.0
-	for index in HeroSkill.choices(hero.level):
+	for index in hero.skill_choices(of_part):
 		var used := active.has(index)
 		var button := Button.new()
 		button.name = "Skill%d%s" % [index, "p" if of_part else ""]
@@ -104,6 +107,34 @@ func _half(of_part: bool) -> Control:
 		button.pressed.connect(_pick.bind(index, of_part))
 		column.add_child(button)
 	return column
+
+
+## The Detonate to choose, in a row.
+func _detonates() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "Detonates"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	var unit := hero.data.unit
+	for index in HeroSkill.DETONATES:
+		var info := SkillInfo.make(unit.skill_names[index], HeroSkill.describe(unit, index, hero.level,
+			unit.skill_power_at(hero.level)), unit.element, HeroSkill.charge_turns(index))
+		info["combo_type"] = CardData.ComboType.DETONATE
+		var used := hero.detonate_skill() == index
+		var button := UiKit.button(unit.skill_names[index], func() -> void:
+			hero.pick_detonate(index)
+			changed.emit()
+			_build.call_deferred(), 210)
+		button.name = "Detonate%d" % index
+		button.disabled = _read_only
+		var style := UiKit.panel_style(UiKit.DEEP_TEAL if used else UiKit.BLUE_DARK, UiKit.GOLD if used else UiKit.TEAL, 2)
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			button.add_theme_stylebox_override(state, style)
+		SkillInfo.attach(button, info)
+		row.add_child(button)
+	row.add_child(CardFace.combo_icon(CardData.ComboType.DETONATE, 24))
+	row.move_child(row.get_child(-1), 0)
+	return row
 
 
 func _pick(index: int, of_part: bool) -> void:

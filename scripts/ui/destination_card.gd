@@ -7,6 +7,8 @@ const BIG := Vector2(320, 346)
 const SMALL := Vector2(228, 286)
 const EDGE := 14.0
 const FOOTER := 60.0
+const ROW := 22.0 ## One line of the choices strip.
+const STRIP_PAD := 8.0
 const DIM := Color(0.52, 0.64, 0.66)
 const LIGHT_FILL := Color("fff0cc")
 const DARK_INK := Color("2b1a10")
@@ -57,6 +59,58 @@ func gold_text() -> String:
 	return "%d-%d" % [node.encounter.gold_min + bonus, node.encounter.gold_max + bonus]
 
 
+## What you get to choose at this stop, along the bottom of the picture; the small card only
+## names the headline choices. Null without any.
+func _choices_strip(window: Vector2) -> Control:
+	var choices: Array = RunState.choices_ahead(node.index).get(node.index, [])
+	if not big:
+		choices = ChoiceKit.headlines(choices)
+	if choices.is_empty():
+		return null
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 0)
+	rows.add_child(_strip_label("You choose", UiKit.MUTED, true))
+	var row: HBoxContainer = null
+	var used := 0.0
+	for choice: Dictionary in choices:
+		var said := ChoiceKit.text(choice) + ("" if choice.get("sure", true) else "?")
+		var wide := 20.0 + UiKit.TEXT_FONT.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		if row == null or used + 12.0 + wide > window.x - STRIP_PAD * 2.0:
+			row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			row.custom_minimum_size.y = ROW
+			rows.add_child(row)
+			used = wide
+		else:
+			used += 12.0 + wide
+		var entry := HBoxContainer.new()
+		entry.name = "Choice_%s" % choice["id"]
+		entry.add_theme_constant_override("separation", 4)
+		entry.add_child(ChoiceKit.icon(choice["id"]))
+		entry.add_child(_strip_label(said, UiKit.GOLD if ChoiceKit.HEADLINE.has(choice["id"]) else UiKit.INK))
+		row.add_child(entry)
+	var plate := ColorRect.new()
+	plate.name = "Choices"
+	plate.color = Color(UiKit.OUTLINE, 0.82)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.size = Vector2(window.x, rows.get_child_count() * ROW + 6.0)
+	plate.position = Vector2(0, window.y - plate.size.y)
+	rows.position = Vector2(STRIP_PAD, 3)
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for box in rows.find_children("*", "Control", true, false):
+		(box as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(rows)
+	return plate
+
+
+func _strip_label(text: String, color: Color, is_heading: bool = false) -> Label:
+	var l := UiKit.heading(text, 15, color) if is_heading else UiKit.label(text, 15, color)
+	l.custom_minimum_size.y = ROW
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
 func _add_picture() -> void:
 	var window := Control.new()
 	window.name = "Picture"
@@ -66,11 +120,14 @@ func _add_picture() -> void:
 	window.size = size - Vector2(EDGE * 2.0, EDGE + FOOTER)
 	window.modulate = Color.WHITE if big else DIM
 	_content.add_child(window)
-	var middle := (window.size * Vector2(0.5, 0.58)).snappedf(2.0)
+	var strip := _choices_strip(window.size)
+	var free := window.size.y if strip == null else strip.position.y
+	var middle := Vector2(window.size.x * 0.5, minf(window.size.y * 0.58, free - 48.0)).snappedf(2.0)
 	if PLACES.has(node.type):
 		var art: Texture2D = load(PLACES[node.type][0])
 		var focus: Vector2 = PLACES[node.type][1]
 		_picture(window, art, (window.size / 2.0 - focus * 2.0).snappedf(2.0), 2.0)
+		_add_strip(window, strip)
 		return
 	var element := String(RouteMinimap.WORLD_ELEMENT[RouteMinimap.world_of(RunState.act)])
 	if node.encounter != null:
@@ -86,11 +143,17 @@ func _add_picture() -> void:
 		var icon := RouteMinimap.big_icon_of(node)
 		var times := 2.0
 		_picture(window, icon, (middle - Vector2(0, 12) - icon.get_size() * times / 2.0).snappedf(2.0), times)
-		return
-	_add_enemies(window, middle)
+	else:
+		_add_enemies(window, middle, free)
+	_add_strip(window, strip)
 
 
-func _add_enemies(window: Control, middle: Vector2) -> void:
+func _add_strip(window: Control, strip: Control) -> void:
+	if strip != null:
+		window.add_child(strip)
+
+
+func _add_enemies(window: Control, middle: Vector2, free: float) -> void:
 	var slots: Array = node.encounter.enemies.filter(func(s: EncounterSlot) -> bool: return s != null and s.unit != null)
 	var scale_by := 2.0
 	if node.type == MapNode.Type.BOSS:
@@ -114,7 +177,7 @@ func _add_enemies(window: Control, middle: Vector2) -> void:
 		var times := scale_by
 		if maxf(art.get_width(), art.get_height()) >= UnitToken.BIG_ART:
 			times = 1.0 # Already fills the window.
-			feet.y = maxf(feet.y, minf(used.size.y + 4.0, window.size.y - 4.0))
+			feet.y = maxf(feet.y, minf(used.size.y + 4.0, free - 4.0))
 		_picture(window, art, (feet - Vector2(used.get_center().x, used.end.y) * times).snappedf(2.0), times)
 
 

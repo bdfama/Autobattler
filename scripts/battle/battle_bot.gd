@@ -65,7 +65,9 @@ static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 			if card == null or not sim.recipes.slot_card(card):
 				break
 			deck.take(card)
-			deck.put_away(card)
+			# A curse burns in the slot: it does not go back into the deck.
+			if card.data.kind != CardData.Kind.CURSE:
+				deck.put_away(card)
 			play_skills(sim)
 		deck.end_turn()
 	sim.end_turn()
@@ -88,14 +90,16 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 
 
 ## The card to put in the recipe slot: one that keeps a recipe possible, the best order first,
-## then the highest worth; any card when none does. Null when nothing can go in.
+## then a curse that can burn, then the highest worth; any card when none does. Null when nothing
+## can go in.
 static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstance:
 	if not sim.recipes.can_slot():
 		return null
 	var best: CardInstance = null
 	var best_score: Array = []
 	for card in cards:
-		if not card.data.is_castable():
+		var curse := sim.recipes.can_burn(card)
+		if not (card.data.is_castable() or curse):
 			continue
 		var elements := sim.recipes.elements()
 		elements.append(int(card.data.element))
@@ -103,7 +107,7 @@ static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstanc
 		for recipe in sim.recipes.list():
 			if recipe.missing(elements) != null:
 				right = maxi(right, recipe.right_count(elements))
-		var score := [right, sim.recipes.card_worth(card)]
+		var score := [right, int(curse), sim.recipes.card_worth(card)]
 		if best == null or score > best_score:
 			best = card
 			best_score = score

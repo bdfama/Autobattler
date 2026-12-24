@@ -15,6 +15,8 @@ func _init(p_tests) -> void:
 
 
 func run() -> void:
+	var hearts: bool = t.lib.rules.hearts_enabled
+	t.lib.rules.hearts_enabled = true
 	_test_trust()
 	_test_catch()
 	_test_ready()
@@ -41,6 +43,7 @@ func run() -> void:
 	_test_catch_card()
 	_test_determinism()
 	_test_long_fights()
+	t.lib.rules.hearts_enabled = hearts
 
 
 ## `bonds`: half hearts per hero. Everyone is stunned and without a mana bar, enemies very tough.

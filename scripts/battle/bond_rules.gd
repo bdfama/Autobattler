@@ -21,6 +21,8 @@ var _zones: int = 0
 
 
 static func create(sim: BattleSim) -> BondRules:
+	if not sim.rules.hearts_enabled:
+		return null
 	var found := false
 	var record_size := 0
 	for unit in sim.units:

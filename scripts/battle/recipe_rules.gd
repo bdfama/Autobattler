@@ -4,7 +4,8 @@ extends RefCounted
 ## out until seal() fixes the plan; brew() carries it out. Four elements of a recipe (RecipeData,
 ## any order) make its super skill, always a Detonate. Else the first two or three cards in the
 ## order of a recipe give a part of its hit, anything else is a small hit. The only rng is the
-## wheel, rolled once in seal(). Off until BattleSim.use_recipes().
+## wheel, rolled once in seal(). A curse can go in while the Mult is high (can_burn) and is burned by
+## the brew. Off until BattleSim.use_recipes().
 
 const SIZE := 4
 ## Attacks per turn the heroes get while a recipe's haste lasts.
@@ -81,9 +82,21 @@ func can_slot() -> bool:
 	return can_change() and slot.size() < SIZE
 
 
+## A curse can be burned in the slot from `rules.recipe_burn_mult` on.
+func can_burn(card: CardInstance) -> bool:
+	return card != null and card.data.kind == CardData.Kind.CURSE \
+			and _sim().mult.value() >= _sim().rules.recipe_burn_mult - BattleSim.AIM_EPSILON
+
+
+## Curses in the slot; brew() burns them and the caller removes them from the run.
+func burned() -> int:
+	return slot.filter(func(entry: Dictionary) -> bool:
+		return entry["card"] != null and entry["card"].data.kind == CardData.Kind.CURSE).size()
+
+
 ## Puts a card in the slot; the caller takes it out of the hand. No use is spent.
 func slot_card(card: CardInstance) -> bool:
-	if not can_slot() or card == null or not card.data.is_castable():
+	if not can_slot() or card == null or not (card.data.is_castable() or can_burn(card)):
 		return false
 	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "slot": String(card.data.id), "level": card.level})
 	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art, card)
@@ -153,9 +166,11 @@ func _skill_art(unit: BattleUnit, id: StringName) -> Texture2D:
 	return null
 
 
-## What a card is worth in the slot: the damage it does to one target, before the Mult.
+## What a card is worth in the slot: the damage it does to one target, before the Mult. A curse
+## has the flat worth, its damage is aimed at you.
 func card_worth(card: CardInstance) -> int:
-	return _or_default(_damage_of(card.data.effects, card.effect_level()))
+	var damage := 0 if card.data.kind == CardData.Kind.CURSE else _damage_of(card.data.effects, card.effect_level())
+	return _or_default(damage, card.effect_level())
 
 
 ## The same for the next skill of `unit`.
@@ -168,12 +183,13 @@ func skill_worth(unit: BattleUnit) -> int:
 		total += _hero_hit(sim, unit, sim._hero_entry(unit, unit.next_skill))
 	for cast in unit.skill_casts:
 		total += _damage_of(cast["effects"], cast["level"])
-	return _or_default(total)
+	return _or_default(total, unit.level)
 
 
 ## The plan of a sealed slot; empty before seal() and after the fight.
 ## {"recipe": RecipeData or null, "partial": RecipeData or null (only without a recipe), "elements",
-## "worth", "right", "mult", "wheel", "part", "factor", "damage" (one target, before Block), "level"}.
+## "worth", "right", "mult", "wheel", "part", "factor", "damage" (one target, before Block), "level",
+## "burned" (curses in the slot)}.
 func pending() -> Dictionary:
 	return {} if _sim().finished else _plan.duplicate()
 
@@ -216,7 +232,7 @@ func brew() -> bool:
 	var targets := _targets(sim, shape)
 	var id: StringName = shape.id if shape != null else MISS
 	sim._emit("recipe", {"id": shape.id if shape != null else &"", "partial": plan["partial"] != null,
-		"right": plan["right"], "damage": plan["damage"],
+		"right": plan["right"], "damage": plan["damage"], "burned": plan["burned"],
 		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "elements": plan["elements"]})
 	var you := sim.commander
 	var previous := [sim._current_element, sim._magic, sim._caster, sim._source, sim._no_marks, sim._mult_override]
@@ -270,7 +286,7 @@ func _make_plan() -> Dictionary:
 			recipe = candidate
 			break
 	var plan := {"recipe": recipe, "partial": null, "elements": found, "worth": worth, "right": 0, "mult": sim.mult.value(),
-		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "level": 1,
+		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "level": 1, "burned": burned(),
 		"base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:
 		var wheel := wheel_now()
@@ -280,7 +296,7 @@ func _make_plan() -> Dictionary:
 		plan["part"] = sim.rng.randi_range(0, wheel.size() - 1)
 		plan["factor"] = snappedf(wheel[plan["part"]], 0.0001)
 		plan["level"] = int(_levels.get(recipe.id, 1))
-		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * upgrade_factor(recipe))
+		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * upgrade_factor(recipe) * _act_power())
 	else:
 		_add_partial(plan)
 	plan["damage"] = roundi(plan["base"] * plan["mult"] * sim.power)
@@ -300,7 +316,7 @@ func _add_partial(plan: Dictionary) -> void:
 		if right < 2 or right < best_right:
 			continue
 		var base := maxi(roundi(plan["worth"] * sim.mult.detonate_factor() * candidate.power
-				* upgrade_factor(candidate) * shares[mini(right - 2, shares.size() - 1)]), plan["base"])
+				* upgrade_factor(candidate) * _act_power() * shares[mini(right - 2, shares.size() - 1)]), plan["base"])
 		if right > best_right or base > best_base:
 			best = candidate
 			best_right = right
@@ -430,5 +446,13 @@ func _hero_hit(sim: BattleSim, unit: BattleUnit, entry: Dictionary) -> int:
 	return HeroSkill.amount(power, template["damage"], HeroSkill.share_of(source, entry["index"]))
 
 
-func _or_default(damage: int) -> int:
-	return damage if damage > 0 else _sim().rules.recipe_card_worth
+## A card or skill without damage is worth the flat number of its level.
+func _or_default(damage: int, level: int) -> int:
+	var rules := _sim().rules
+	return damage if damage > 0 else rules.recipe_card_worth + rules.recipe_card_worth_per_level * (level - 1)
+
+
+## Recipes and partials hit harder in later worlds; a miss does not.
+func _act_power() -> float:
+	var steps := _sim().rules.recipe_act_power
+	return 1.0 if steps.is_empty() else steps[clampi(_sim()._act_number - 1, 0, steps.size() - 1)]

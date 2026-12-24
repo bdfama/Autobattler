@@ -55,6 +55,10 @@ static func open_face(anchor: Node, info: Dictionary) -> CardZoom:
 		return null
 	var zoom := CardZoom.new()
 	zoom._open(anchor)
+	var card: CardInstance = info.get("card")
+	if card != null and card.data.is_merged_spell(): # Its front only says that it casts both.
+		info = info.duplicate()
+		info["text"] = card.data.build_description(card.effect_level())
 	zoom._build_card(info)
 	return zoom
 
@@ -285,7 +289,7 @@ func _add_picture(card: CardInstance, info: Dictionary) -> void:
 	frame.add_child(area)
 	var size := area.custom_minimum_size
 	area.add_child(TeamScreen.picture(CardFace.back_of(card.data.element), Rect2(Vector2.ZERO, size), true))
-	var portrait := PortraitView.create(info.get("portrait"), size, info["origin"])
+	var portrait := PortraitView.create(info.get("portrait"), size, info["origin"], info.get("merged", ""))
 	var texture: Texture2D = info["picture"]
 	if portrait != null:
 		area.add_child(portrait)

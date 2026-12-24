@@ -68,6 +68,9 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 
 ## Secret recipes (`RecipeRules` = `sim.recipes`, off until `use_recipes`; spec `docs/handoff/recipes.md`)
 - `slot_card` / `slot_skill` fill 4 places. While `can_change()` (planning, no plan) `take_back` and `move(from, to)` work, also when `is_full()`. `seal()` fixes `pending()` (only rng: the wheel part); `brew()` seals first and carries it out. A waiting brew is dropped when the fight ends.
+- A card or skill without damage (and every curse) is worth `recipe_card_worth` + `recipe_card_worth_per_level` per level above 1. Recipe and partial hits times `recipe_act_power` of the act (last value later), a miss not.
+- Curses go in only while `can_burn` (Mult >= `recipe_burn_mult`); plan and `recipe` event carry `burned`, the caller removes those cards from the run (`RunState.remove_card`) instead of `put_away`. Unbrewed ones stay.
+- `RecipeData.matches(elements)` per card: 2 right place, 1 in the recipe, 0 not. `RecipeBook.note_brew(elements, plan["partial"])` hints the partial first (`same`, `new_hint`).
 - A recipe hits through `deal_damage` with the pre-Mult amount and `_mult_override` (Mult + order bonus), element = most common of its order, `_no_marks`; then `mult.end_brew(next_mult)`, then help for your side, `charge_heroes` last.
 - Partial: no recipe, but the first 2 or 3 cards are in the order of one (most right, then hardest hit): `plan["partial"]`, Mult + right, `recipe_partial_shares` of its hit (at least the miss), its targets and element; no wheel, extras or `end_brew`. The `recipe` event has its id and `partial`; only a miss has id "".
 - Upgrades (`upgrade_factor`): level bonus plus `recipe_element_bonus` per element page, once per distinct element of the order.

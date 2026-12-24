@@ -14,6 +14,11 @@ func _init(p_tests) -> void:
 
 
 func run() -> void:
+	var rules: GameRules = t.root.get_node("CardDB").rules
+	var hearts := rules.hearts_enabled
+	var lib_hearts: bool = t.lib.rules.hearts_enabled
+	rules.hearts_enabled = true
+	t.lib.rules.hearts_enabled = true
 	_test_content()
 	_test_friendship()
 	var player_file: String = save.SAVE_PATH
@@ -26,11 +31,34 @@ func run() -> void:
 	_test_bond_card()
 	_test_merge()
 	_test_saves()
+	_test_switched_off()
+	rules.hearts_enabled = hearts
+	t.lib.rules.hearts_enabled = lib_hearts
 	if had_save:
 		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
 	else:
 		DirAccess.remove_absolute(player_file)
 	save.load_game()
+
+
+## The flag off: nothing of the hearts works, the saved values stay.
+func _test_switched_off() -> void:
+	var heroes := _camp()
+	heroes[0].bond = BondData.CLOSE
+	heroes[1].bond = BondData.LOVE
+	state.place_hero(heroes[1], Vector2i(3, 8))
+	state.rules.hearts_enabled = false
+	t.lib.rules.hearts_enabled = false
+	t.check(not state.can_talk(heroes[0]) and state.start_talk(heroes[0]).is_empty() and state.answer_talk(heroes[0], 0).is_empty(), "off: no talk")
+	t.check(state.beloved() == null and state.bond_card() == null, "off: no love, no card")
+	state._grow_bonds()
+	t.check(state.last_bond_gains.is_empty() and heroes[0].bond == BondData.CLOSE and heroes[1].bond == BondData.LOVE, "off: hearts stay as they are")
+	var sim: BattleSim = t._sim([{"card": heroes[1], "cell": Vector2i(3, 7)}], "imp_legion")
+	var plain: BattleSim = t._sim([{"card": CardInstance.new(heroes[1].data), "cell": Vector2i(3, 7)}], "imp_legion")
+	t.check(sim.bond_rules == null and not sim.bond_ready() and sim.units[0].mana == plain.units[0].mana, "off: nothing in a fight")
+	state.rules.hearts_enabled = true
+	t.lib.rules.hearts_enabled = true
+	t.check(state.beloved() == heroes[1], "on again: the love is back")
 
 
 func _test_content() -> void:
