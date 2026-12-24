@@ -1,7 +1,7 @@
 class_name RecipeBrew
 extends Control
 ## The full-screen show of a full slot: the cards, NICE or PERFECT, the order bonus card by
-## card, the sum, the wheel. Runs on its own clock in _process, so it plays while the fight
+## card, the sum, the wheel. A partial recipe (first 2 or 3 right) is GOOD or GREAT, without wheel. Runs on its own clock in _process, so it plays while the fight
 ## stands still. A click jumps to the wheel's result, the next one ends it.
 ## play(RecipeRules.pending(), RecipeBook.note_brew(), slot): pass a copy of `recipes.slot`,
 ## taken before brew(), for the card pictures.
@@ -17,6 +17,8 @@ const STOP := 3.95
 const END := 5.0
 const MISS_END := 1.9
 const NEAR_END := 3.0
+const PARTIAL_TOTAL := 2.4
+const PARTIAL_END := 4.2
 const CARD := Vector2(102, 134)
 
 ## Battle speed of the fight; above 1 it all goes faster.
@@ -25,6 +27,7 @@ var time := 0.0
 var _plan: Dictionary = {}
 var _note: Dictionary = {}
 var _recipe: RecipeData
+var _partial: RecipeData
 var _column: Control
 var _wheel: RecipeWheel
 var _word: Label
@@ -40,6 +43,7 @@ func play(plan: Dictionary, note: Dictionary, cards: Array[Dictionary] = []) -> 
 	_plan = plan
 	_note = note
 	_recipe = plan["recipe"]
+	_partial = plan.get("partial")
 	name = "RecipeBrew"
 	z_index = 140
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -77,7 +81,7 @@ func advance(delta: float) -> void:
 	time += delta * maxf(1.0, speed * 0.75)
 	if _reached(&"word", WORD):
 		_show_word()
-	if _recipe == null:
+	if _recipe == null and _partial == null:
 		if time >= (NEAR_END if _note.get("near") != null else MISS_END):
 			_finish()
 		return
@@ -86,6 +90,12 @@ func advance(delta: float) -> void:
 			_mark_card(i)
 	if _reached(&"order", ORDER + 0.95):
 		_show_order()
+	if _partial != null:
+		if _reached(&"total", PARTIAL_TOTAL):
+			_show_total()
+		if time >= PARTIAL_END:
+			_finish()
+		return
 	if time >= SPIN:
 		_spin()
 	if _reached(&"stop", STOP):
@@ -98,11 +108,11 @@ func advance(delta: float) -> void:
 func skip() -> void:
 	if _over:
 		return
-	var last: StringName = &"stop" if _recipe != null else &"word"
+	var last: StringName = &"stop" if _recipe != null else (&"total" if _partial != null else &"word")
 	if _done_steps.has(last):
 		_finish()
 		return
-	time = STOP if _recipe != null else WORD
+	time = STOP if _recipe != null else (PARTIAL_TOTAL if _partial != null else WORD)
 	advance(0.0)
 
 
@@ -203,6 +213,13 @@ func _show_word() -> void:
 			var fresh := _centered("New", 30, UiKit.GLOW, Rect2(40, 420, 560, 32), _column)
 			fresh.text = "New recipe!"
 		_add_sum(RecipeKit.factor_text(2.0), "Detonate", true)
+	elif _partial != null:
+		_word.text = "GREAT!" if _plan["right"] >= 3 else "GOOD!"
+		Sfx.play("recipe_nice")
+		var known := RecipeKit.book().known(_partial.id)
+		title.text = "%s. Your Mult stays." % (_partial.display_name if known else "An unknown recipe")
+		title.add_theme_font_size_override("font_size", 34)
+		_add_sum(UiKit.number(_plan["worth"]), "4 cards")
 	else:
 		_word.text = "No recipe"
 		_word.add_theme_color_override("font_color", Color("a9b8b6"))
@@ -218,12 +235,14 @@ func _show_word() -> void:
 func _show_near() -> void:
 	var words := RecipeKit.big_label("Almost! 3 of 4 are right:", 36, UiKit.TRIM_LIGHT)
 	words.name = "Near"
-	_result.add_child(words)
+	# A partial has its total in the result row; the hint goes below.
+	var row := _result if _partial == null else _row("NearRow", Rect2(40, 652, 560, 50), 10)
+	row.add_child(words)
 	for element: int in _note.get("near_elements", []):
-		_result.add_child(RecipeKit.icon(element, 38))
+		row.add_child(RecipeKit.icon(element, 38))
 	var mark := RecipeKit.unknown(38)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_result.add_child(mark)
+	row.add_child(mark)
 
 
 ## The sum so far: the four cards, then one factor per step.
@@ -284,11 +303,14 @@ func _spin() -> void:
 
 func _show_total() -> void:
 	Sfx.play("recipe_stop")
-	_add_sum(RecipeKit.factor_text(snappedf(_plan["factor"], 0.01)), "Wheel")
+	if _recipe != null:
+		_add_sum(RecipeKit.factor_text(snappedf(_plan["factor"], 0.01)), "Wheel")
 	var total := RecipeKit.big_label(UiKit.number(_plan["damage"]), 68, UiKit.GOLD)
 	total.name = "Total"
 	_result.add_child(total)
-	var to := RecipeKit.big_label("to every enemy" if _recipe.hits_all else "to one enemy", 32, UiKit.TRIM_LIGHT)
+	var to := RecipeKit.big_label("to every enemy" if (_recipe if _recipe != null else _partial).hits_all else "to one enemy", 32, UiKit.TRIM_LIGHT)
 	to.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_result.add_child(to)
 	_pop(_result, 1.4)
+	if _partial != null and _note.get("near") != null:
+		_show_near()

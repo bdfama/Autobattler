@@ -67,8 +67,10 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - `mult_gain` / `mult_gain_skill` are dry runs.
 
 ## Secret recipes (`RecipeRules` = `sim.recipes`, off until `use_recipes`; spec `docs/handoff/recipes.md`)
-- `slot_card` / `slot_skill` fill 4 places; the 4th fixes `pending()` (only rng: the wheel part). `brew()` carries it out; a waiting brew is dropped when the fight ends.
+- `slot_card` / `slot_skill` fill 4 places. While `can_change()` (planning, no plan) `take_back` and `move(from, to)` work, also when `is_full()`. `seal()` fixes `pending()` (only rng: the wheel part); `brew()` seals first and carries it out. A waiting brew is dropped when the fight ends.
 - A recipe hits through `deal_damage` with the pre-Mult amount and `_mult_override` (Mult + order bonus), element = most common of its order, `_no_marks`; then `mult.end_brew(next_mult)`, then help for your side, `charge_heroes` last.
+- Partial: no recipe, but the first 2 or 3 cards are in the order of one (most right, then hardest hit): `plan["partial"]`, Mult + right, `recipe_partial_shares` of its hit (at least the miss), its targets and element; no wheel, extras or `end_brew`. The `recipe` event has its id and `partial`; only a miss has id "".
+- Upgrades (`upgrade_factor`): level bonus plus `recipe_element_bonus` per element page, once per distinct element of the order.
 - A miss hits the enemy with most HP and keeps Mult and combo. Events `recipe`; source kind `recipe`. The bot brews in `BattleBot.play_skills`; `pick_slot` chooses cards.
 
 ## Skill cards (`hold_skills`, default false = cast at once)

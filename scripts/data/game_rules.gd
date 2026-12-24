@@ -177,7 +177,14 @@ const CHARGE_PER_MANA := 2
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
 @export var recipe_miss_share: float = 0.5
 ## Extra damage of a recipe per level it was upgraded this run.
-@export var recipe_level_bonus: float = 0.25
+@export var recipe_level_bonus: float = 1.0
+## Upgrades of one recipe stop here.
+@export var recipe_max_level: int = 2
+## Extra damage of a recipe per upgrade page of an element that is in it.
+@export var recipe_element_bonus: float = 0.5
+## Four elements that are no recipe but start with 2 / 3 cards of one in the right order do this
+## share of its damage, each right card still gives +1 Mult.
+@export var recipe_partial_shares: Array[float] = [0.5, 0.75]
 ## The wheel per Mult: from `recipe_wheel_mults[i]` on, the eight parts of `recipe_wheels[i]`.
 @export var recipe_wheel_mults: Array[float] = [1.0, 2.0, 3.5]
 @export var recipe_wheels: Array[PackedFloat32Array] = [

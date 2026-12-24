@@ -495,9 +495,10 @@ func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 	charm_rules.setup(charms, facts, mult, rules)
 
 
-## The recipes of this Player and their levels (id -> level, default 1); call before start().
-func use_recipes(list: Array[RecipeData], levels: Dictionary) -> void:
-	recipes.setup(list, levels)
+## The recipes of this Player, their levels (id -> level, default 1) and the element upgrades
+## (element -> times taken); call before start().
+func use_recipes(list: Array[RecipeData], levels: Dictionary, element_boosts: Dictionary = {}) -> void:
+	recipes.setup(list, levels, element_boosts)
 
 
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
@@ -1074,7 +1075,7 @@ func _has_fighters() -> bool:
 ## True when only waiting is left: no living heroes, no companions, You have no gear that fights
 ## and no card in `hand` can be cast, now or once enough energy has come in.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
-	if finished or recipes.is_waiting() or _you_fights or not player_skills.is_empty() or _has_fighters() \
+	if finished or recipes.is_full() or recipes.is_waiting() or _you_fights or not player_skills.is_empty() or _has_fighters() \
 			or companions.any(func(u: BattleUnit) -> bool: return u.max_mana > 0):
 		return false
 	for card in hand:

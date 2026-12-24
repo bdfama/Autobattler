@@ -93,6 +93,8 @@ func _test_filters() -> void:
 	more.group = &"other"
 	t.check(more.has_group(&"recipe") and more.source_rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"newkind"), "run end: an unknown kind is Other")
 	for id: StringName in t.lib.recipes:
+		if (t.lib.recipes[id] as RecipeData).is_boost():
+			continue # An upgrade page never brews.
 		var icon := SourceIcon.find(&"recipe", id, t.lib)
 		t.check(icon != null, "run end: recipe %s has an icon" % id)
 		if icon != null:

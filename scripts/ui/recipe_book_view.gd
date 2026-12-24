@@ -106,11 +106,18 @@ func _entry(recipe: RecipeData, book: RecipeBook) -> Control:
 	UiKit.fit_label(name_label, 170, 11)
 	row.add_child(name_label)
 	var level := int(RunState.recipe_levels.get(recipe.id, 1))
-	name_label.position = Vector2(118, 5 if known and level > 1 else 13)
+	var percent := RecipeKit.upgrade_percent(recipe) if known else 0
+	var upgraded := known and (level > 1 or percent > 0)
+	name_label.position = Vector2(118, 5 if upgraded else 13)
 	if not known:
 		return row
-	if level > 1:
-		var level_label := RecipeKit.text_label("Lv %d" % level, 14, UiKit.BETTER)
+	if upgraded:
+		var words_up := PackedStringArray()
+		if level > 1:
+			words_up.append("Lv %d" % level)
+		if percent > 0:
+			words_up.append("+%d%% damage" % percent)
+		var level_label := RecipeKit.text_label("  ".join(words_up), 14, UiKit.BETTER)
 		level_label.name = "Level"
 		level_label.position = Vector2(118, 26)
 		row.add_child(level_label)

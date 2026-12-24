@@ -140,7 +140,8 @@ func _test_mult_after_jump() -> void:
 	sim.mult.multiply(2.0, t.lib.charms.keys()[0])
 	sim.mult.jump(CardData.Element.EARTH)
 	view.refresh(sim.mult)
-	t.check(view.find_child("Element_Earth", true, false).get_meta(&"fits") and not view.find_child("Element_Fire", true, false).get_meta(&"fits")
+	var fitting: Array = view.fitting(sim.mult)
+	t.check(fitting.has(CardData.Element.EARTH) and not fitting.has(CardData.Element.FIRE)
 			and view.tooltip_text.contains(t.lib.charms.values()[0].display_name + " x2.0"),
 			"after a jump the order follows, and the breakdown names the x charm")
 	view.on_charm({"worked": true, "element": CardData.Element.EARTH})
@@ -148,5 +149,5 @@ func _test_mult_after_jump() -> void:
 			"the trail marks a jump")
 	sim.mult.set_guard(&"forgive", 0, &"test")
 	view.refresh(sim.mult)
-	t.check((view.find_child("Gain_Fire", true, false) as Label).text == "+0", "a guard shows that a wrong element is safe")
+	t.check(view.tooltip_text.contains("Next Fire: +0\n"), "a guard shows that a wrong element is safe")
 	view.free()

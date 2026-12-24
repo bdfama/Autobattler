@@ -1,12 +1,16 @@
 class_name RecipeSlot
 extends Control
 ## The recipe slot of the fight screen (338x170): four cells, the wheel at this Mult and the
-## known recipes that still fit. The screen calls setup() and then refresh(open) after every
+## known recipes that still fit; a full slot has the "Brew" button. Filled places can be dragged
+## to reorder, or out of the slot. The screen calls setup() and then refresh(open) after every
 ## change; `takes(point)` says whether a dropped card may go in.
 
 signal clicked
-## A filled place with a card was clicked: give it back.
+## A filled place with a card was clicked or dragged out: give it back.
 signal take_requested(index: int)
+## A filled place was dragged onto another one.
+signal move_requested(from: int, to: int)
+signal brew_requested
 ## The book was opened from the slot's "Recipes" button.
 signal book_opened(view: RecipeBookView)
 
@@ -14,6 +18,9 @@ const SIZE := Vector2(338, 170)
 const CELL := Vector2(72, 54)
 const CELLS_AT := Vector2(13, 60)
 const CELL_GAP := 80.0
+const BREW_AT := Rect2(13, 141, 312, 24)
+## The pointer moves this far before a press on a place becomes a drag.
+const DRAG_FROM := 8.0
 
 ## Skill name -> CardFace info of a hero skill that went in, for the right click.
 var skill_faces: Dictionary = {}
@@ -24,6 +31,11 @@ var _dragging := false
 var _content: Control
 var _time := 0.0
 var _flash: Tween
+var _brew_button: Button
+## The filled place under a held left button (-1 = none) and, once dragged, its picture.
+var _held := -1
+var _held_at := Vector2.ZERO
+var _ghost: Control
 
 
 func setup(rules: RecipeRules, book: RecipeBook) -> RecipeSlot:
@@ -43,12 +55,41 @@ func setup(rules: RecipeRules, book: RecipeBook) -> RecipeSlot:
 	button.size = button.custom_minimum_size
 	button.opened.connect(func(view: RecipeBookView) -> void: book_opened.emit(view))
 	add_child(button)
+	_brew_button = _make_brew_button()
+	add_child(_brew_button)
 	refresh(false)
 	return self
 
 
 func _ready() -> void:
 	(get_node("RecipesButton") as RecipeBookButton).host = get_parent() as Control
+
+
+func _make_brew_button() -> Button:
+	var button := Button.new()
+	button.name = "Brew"
+	button.position = BREW_AT.position
+	button.size = BREW_AT.size
+	button.focus_mode = Control.FOCUS_NONE # Space and Enter end the turn.
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.tooltip_text = "Make your super skill. The order counts."
+	# The word is a label: a text of its own would make the button higher than the room there is.
+	var word := RecipeKit.text_label("Brew", 20, UiKit.OUTLINE, UiKit.title_font())
+	word.name = "Word"
+	word.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(word)
+	for look: Array in [["normal", Color("ffd23f")], ["hover", Color("ffe38a")], ["pressed", UiKit.TRIM],
+			["hover_pressed", UiKit.TRIM], ["disabled", UiKit.TRIM], ["focus", Color(0, 0, 0, 0)]]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = look[1]
+		style.border_color = UiKit.OUTLINE
+		style.set_border_width_all(2)
+		button.add_theme_stylebox_override(look[0], style)
+	button.pressed.connect(func() -> void: brew_requested.emit())
+	return button
 
 
 ## A card from the hand is being dragged: the slot lights up.
@@ -58,12 +99,80 @@ func set_dragging(on: bool) -> void:
 
 
 func is_highlighted() -> bool:
-	return _dragging and _open
+	return _dragging and _open and _rules.can_slot()
+
+
+## The filled place at `point` (global), -1 = none.
+func cell_at(point: Vector2) -> int:
+	for i in _rules.slot.size():
+		if Rect2(get_global_rect().position + CELLS_AT + Vector2(i * CELL_GAP, 0), CELL).has_point(point):
+			return i
+	return -1
+
+
+## Lets go of a place that is being held or dragged.
+func cancel_drag() -> void:
+	_held = -1
+	if _ghost != null:
+		_ghost.queue_free()
+		_ghost = null
+
+
+func is_dragging_place() -> bool:
+	return _ghost != null
+
+
+func _input(event: InputEvent) -> void:
+	var mouse := event as InputEventMouse
+	if _held < 0 or mouse == null:
+		return
+	if not _open or _held >= _rules.slot.size() or not is_visible_in_tree():
+		cancel_drag()
+		return
+	var point := mouse.global_position
+	if mouse is InputEventMouseMotion:
+		if _ghost == null and point.distance_to(_held_at) >= DRAG_FROM:
+			_start_ghost(_held)
+		if _ghost != null:
+			_ghost.global_position = point - _ghost.size / 2.0
+		return
+	var click := mouse as InputEventMouseButton
+	if click == null or click.button_index != MOUSE_BUTTON_LEFT or click.pressed:
+		return
+	var from := _held
+	var dragged := _ghost != null
+	cancel_drag()
+	var gives_back: bool = _rules.slot[from]["card"] != null
+	if not dragged:
+		if gives_back and cell_at(point) == from:
+			take_requested.emit(from)
+	elif get_global_rect().has_point(point):
+		var column := floori((point.x - get_global_rect().position.x - CELLS_AT.x + (CELL_GAP - CELL.x) / 2.0) / CELL_GAP)
+		var to := clampi(column, 0, _rules.slot.size() - 1)
+		if to != from:
+			move_requested.emit(from, to)
+	elif gives_back:
+		take_requested.emit(from)
+
+
+func _start_ghost(index: int) -> void:
+	var entry := _rules.slot[index]
+	var art: Texture2D = entry["art"]
+	_ghost = TeamScreen.picture(art, Rect2(Vector2.ZERO, Vector2(56, 56)), true) if art != null \
+			else RecipeKit.icon(entry["element"], 48)
+	_ghost.name = "PlaceGhost"
+	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ghost.top_level = true
+	_ghost.z_index = 6
+	add_child(_ghost)
 
 
 ## Draws the slot again; `open` = it is your turn, so cards may go in.
 func refresh(open: bool) -> void:
 	_open = open
+	if not open:
+		cancel_drag()
+	_brew_button.visible = open and _rules.is_full()
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
@@ -80,15 +189,27 @@ func refresh(open: bool) -> void:
 			RecipeKit.wheel_colors(wheel)[2])
 	range_label.name = "Wheel"
 	range_label.add_theme_font_size_override("font_size", 13)
-	range_label.position = Vector2(160, 13)
+	# Under the book button, right of the hint.
+	range_label.position = Vector2(160, 38)
+	range_label.size = Vector2(SIZE.x - 173, 18)
+	range_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_content.add_child(range_label)
-	var how := RecipeKit.text_label("Drag a card here.", 14, UiKit.INK if _open else UiKit.MUTED)
+	var how := RecipeKit.text_label("Drag to reorder." if _open and have.size() >= 2 else "Drag a card here.", 14, UiKit.INK if _open else UiKit.MUTED)
 	how.name = "How"
 	how.position = Vector2(13, 36)
 	_content.add_child(how)
-	for i in RecipeRules.SIZE:
-		_add_cell(i, best, right, have.size())
-	_add_status(have, fitting)
+	if have.size() == RecipeRules.SIZE:
+		var exact := not fitting.is_empty()
+		var shown: RecipeData = fitting[0] if exact else _known_partial(have)
+		if shown != null:
+			right = shown.right_count(have)
+		for i in RecipeRules.SIZE:
+			_add_cell(i, shown, right, have.size())
+		_add_full_status(shown, right, exact)
+	else:
+		for i in RecipeRules.SIZE:
+			_add_cell(i, best, right, have.size())
+		_add_status(have, fitting)
 	queue_redraw()
 
 
@@ -127,6 +248,33 @@ func _fitting(have: Array[int]) -> Array[RecipeData]:
 	return result
 
 
+## The known recipe whose first two or three cards are in the right order. None when the four
+## make any recipe: that would promise less than happens, and nothing secret is told.
+func _known_partial(have: Array[int]) -> RecipeData:
+	var key := RecipeData.key_of(have)
+	var best: RecipeData = null
+	for recipe in _rules.list():
+		if recipe.key() == key:
+			return null
+		if _book.known(recipe.id) and recipe.right_count(have) >= maxi(2, best.right_count(have) if best != null else 2):
+			best = recipe
+	return best
+
+
+## What a brew of the full slot does.
+func _add_full_status(recipe: RecipeData, right: int, exact: bool) -> void:
+	if recipe == null:
+		var note := RecipeKit.text_label("No recipe you know. Try it!", 15, UiKit.INK if _open else UiKit.MUTED)
+		note.name = "Note"
+		note.position = Vector2(13, 116)
+		_content.add_child(note)
+		return
+	var gain := "+%d Mult" % right if right > 0 else ""
+	if not exact:
+		gain = "%d of 4 right, %s" % [right, gain]
+	_add_row(0, recipe, [], gain, 116)
+
+
 func _add_cell(index: int, best: RecipeData, right: int, filled: int) -> void:
 	var cell := Panel.new()
 	cell.name = "Cell_%d" % index
@@ -159,15 +307,16 @@ func _add_cell(index: int, best: RecipeData, right: int, filled: int) -> void:
 			if not face.is_empty() and CardZoom.wants(event):
 				cell.accept_event()
 				CardZoom.open_face(self, face))
-		cell.tooltip_text = "%s\n%s" % [entry["name"], "Click to take it back" if back else "A hero skill stays in"]
-		cell.mouse_filter = Control.MOUSE_FILTER_STOP if back else Control.MOUSE_FILTER_PASS
-		if back:
-			cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			cell.gui_input.connect(func(event: InputEvent) -> void:
-				var click := event as InputEventMouseButton
-				if click != null and click.button_index == MOUSE_BUTTON_LEFT and not click.pressed:
-					cell.accept_event()
-					take_requested.emit(index))
+		cell.tooltip_text = "%s\n%s" % [entry["name"], "Click to take it back. Drag to reorder." if back
+				else "A hero skill stays in. Drag to reorder."]
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		cell.gui_input.connect(func(event: InputEvent) -> void:
+			var click := event as InputEventMouseButton
+			if click != null and click.button_index == MOUSE_BUTTON_LEFT and click.pressed and _open:
+				cell.accept_event()
+				_held = index
+				_held_at = click.global_position)
 	elif best != null and index == filled and right == filled and index < _book.order_known(best.id):
 		var ghost := RecipeKit.icon(best.order[index], 32, 0.38)
 		ghost.name = "Ghost"
@@ -187,25 +336,29 @@ func _add_status(have: Array[int], fitting: Array[RecipeData]) -> void:
 		return
 	for i in mini(2, fitting.size()):
 		var recipe := fitting[i]
-		var row := HBoxContainer.new()
-		row.name = "Fit_%d" % i
-		row.position = Vector2(13, 119 + i * 23)
-		row.size = Vector2(SIZE.x - 26, 20)
-		row.add_theme_constant_override("separation", 4)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var title := RecipeKit.text_label(recipe.display_name, 15, UiKit.INK, UiKit.heading_font())
-		title.name = "Title"
-		UiKit.fit_label(title, 160, 11)
-		row.add_child(title)
-		for element: int in recipe.missing(have):
-			row.add_child(RecipeKit.icon(element, 18))
 		var bonus := recipe.right_count(have)
-		if bonus > 0:
-			var gain := RecipeKit.text_label("+%d Mult" % bonus, 20, UiKit.GOLD, UiKit.title_font())
-			gain.name = "Gain"
-			gain.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-			row.add_child(gain)
-		_content.add_child(row)
+		_add_row(i, recipe, recipe.missing(have), "+%d Mult" % bonus if bonus > 0 else "", 119 + i * 23)
+
+
+func _add_row(index: int, recipe: RecipeData, missing: Array, gain_words: String, top: float) -> void:
+	var row := HBoxContainer.new()
+	row.name = "Fit_%d" % index
+	row.position = Vector2(13, top)
+	row.size = Vector2(SIZE.x - 26, 20)
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := RecipeKit.text_label(recipe.display_name, 15, UiKit.INK, UiKit.heading_font())
+	title.name = "Title"
+	UiKit.fit_label(title, 160, 11)
+	row.add_child(title)
+	for element: int in missing:
+		row.add_child(RecipeKit.icon(element, 18))
+	if gain_words != "":
+		var gain := RecipeKit.text_label(gain_words, 20 if gain_words.begins_with("+") else 16, UiKit.GOLD, UiKit.title_font())
+		gain.name = "Gain"
+		gain.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+		row.add_child(gain)
+	_content.add_child(row)
 
 
 func _process(delta: float) -> void:

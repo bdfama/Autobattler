@@ -5259,8 +5259,9 @@ func _test_mult_view() -> void:
 	var view: Control = script.new()
 	root.add_child(view)
 	view.refresh(sim.mult)
-	var fits := func(element: String) -> bool: return view.find_child("Element_" + element, true, false).get_meta(&"fits")
-	check(view.visible and view.get("_number").text == "x1.0" and fits.call("Water") and fits.call("Earth"),
+	var fits := func(element: int) -> bool: return script.fitting(sim.mult).has(element)
+	check(view.visible and view.get("_number").text == "x1.0" and fits.call(CardData.Element.WATER) and fits.call(CardData.Element.EARTH)
+			and view.find_child("Element_Water", true, false) == null,
 			"shown at x1, anything fits at the start")
 	sim.start()
 	sim.take_events()
@@ -5269,9 +5270,9 @@ func _test_mult_view() -> void:
 	for event in _events_of(sim.take_events(), "mult"):
 		view.on_event(event, sim.mult)
 	await process_frame
-	check(view.value == sim.mult.value() and fits.call("Fire") and not fits.call("Earth")
-			and view.find_child("Gain_Water", true, false).text.begins_with("+")
-			and view.find_child("Gain_Earth", true, false).text.begins_with("-"), "the elements show what fits and what is lost")
+	check(view.value == sim.mult.value() and fits.call(CardData.Element.FIRE) and not fits.call(CardData.Element.EARTH)
+			and view.tooltip_text.contains("Next Water: +") and view.tooltip_text.contains("Next Earth: -"),
+			"the tooltip shows what each element does")
 	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 1 and view.tooltip_text.contains("Combo +0.2")
 			and view.tooltip_text.contains("Scroll Charm +0.05"), "a card's gain floats here, a charm's at its seat; the tooltip breaks it down")
 	sim.mult.count_card(CardData.Element.EARTH, 1)

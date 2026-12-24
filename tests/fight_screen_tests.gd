@@ -160,6 +160,27 @@ func _test_stacks_sorting_and_keys() -> void:
 	_close()
 
 
+## Drags the filled place `from` of the recipe slot onto place `to`, or to `point`.
+func _drag_place(from: int, to: int, point: Vector2 = Vector2.ZERO) -> void:
+	var cell: Control = _screen._slot.find_child("Cell_%d" % from, true, false)
+	var at: Vector2 = cell.get_global_rect().get_center()
+	var goal: Vector2 = point if to < 0 else _screen._slot.find_child("Cell_%d" % to, true, false).get_global_rect().get_center()
+	cell.gui_input.emit(t._button(at, true))
+	_screen._slot._input(t._motion(goal, MOUSE_BUTTON_MASK_LEFT))
+	_screen._slot._input(t._button(goal, false))
+	await t.process_frame
+
+
+func _finish_brew() -> void:
+	for i in 900:
+		if not _screen._brewing:
+			break
+		var brew = _screen.get_children().filter(func(c: Node) -> bool: return c is Control and c.has_signal(&"finished") and c.has_method(&"play"))
+		if not brew.is_empty():
+			brew[0].advance(0.1)
+		await t.process_frame
+
+
 func _test_recipe_slot() -> void:
 	var data: Dictionary = _save._recipe_data.duplicate(true)
 	_save._recipe_data.clear()
@@ -208,18 +229,47 @@ func _test_recipe_slot() -> void:
 		_screen.slot_card(card)
 	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.size() == 1 and _screen.energy == 0 and before > 0, "cards go in, free")
 	var plain: float = _screen.sim.mult.value()
+	var button: Button = _screen._slot.get_node("Brew")
+	t.check(not button.visible and not _screen.brew_slot(), "no Brew button before the slot is full")
 	_screen.slot_card(cards[3])
-	t.check(_screen._brewing and _screen.sim.recipes.pending()["right"] == 4 and not _screen.slot_card(cards[3]), "the fourth card starts the brew: perfect order")
-	for i in 900:
-		if not _screen._brewing:
-			break
-		var brew = _screen.get_children().filter(func(c: Node) -> bool: return c is Control and c.has_signal(&"finished") and c.has_method(&"play"))
-		if not brew.is_empty():
-			brew[0].advance(0.1)
-		await t.process_frame
+	t.check(not _screen._brewing and button.visible and _screen.sim.recipes.slot.size() == 4, "a full slot waits for Brew")
+	t.check(_screen._slot.get_global_rect().encloses(button.get_global_rect()), "the button is inside the slot: %s" % [button.get_rect()])
+	await _drag_place(3, 0)
+	t.check(_screen.sim.recipes.slot[0]["card"] == cards[3] and _screen.sim.recipes.slot[1]["card"] == cards[0], "a place dragged onto another moves, the others shift")
+	await _drag_place(0, 3)
+	var outside: Vector2 = _screen._slot.get_global_rect().position + Vector2(100, -80)
+	await _drag_place(3, -1, outside)
+	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.has(cards[3]) and not button.visible, "dragged out of the slot it goes back to the hand")
+	var view2 = _screen._hand_view.card_of(cards[3])
+	var first: Vector2 = _screen._slot.find_child("Cell_0", true, false).get_global_rect().get_center()
+	view2.gui_input.emit(t._button(view2.get_global_rect().position + Vector2(40, 30), true))
+	_screen._input(t._motion(first, MOUSE_BUTTON_MASK_LEFT))
+	_screen._input(t._button(first, false))
+	t.check(_screen.sim.recipes.slot.size() == 4 and _screen.sim.recipes.slot[0]["card"] == cards[3], "a card dropped on a filled place goes in there")
+	await _drag_place(0, 3)
+	button = _screen._slot.get_node("Brew")
+	button.pressed.emit()
+	button.pressed.emit()
+	t.check(_screen._brewing and not button.visible and _screen.sim.recipes.pending()["right"] == 4 and not _screen.brew_slot()
+			and not _screen.end_turn(), "Brew starts it once: perfect order")
+	await _finish_brew()
+	t.check(_screen.sim.planning, "Brew keeps your turn")
 	t.check(not _screen._brewing and _screen.sim.recipes.slot.is_empty() and _screen._slotted.is_empty() and plain >= 1.0, "the brew ends and empties the slot")
 	t.check(cards.all(func(c: CardInstance) -> bool: return _screen.deck.all_cards().has(c)), "the cards come back in a later hand")
 	t.check(_save.recipe_book(&"warrior").known(&"warrior_boiling_sea") or _save.recipe_book(&"mage").count() > 0, "the book has the new recipe")
+	await _close()
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_screen.speed = 4.0
+	_give(["mist_step", "mist_step", "mist_step", "mist_step"])
+	for card: CardInstance in _screen.hand.duplicate():
+		_screen.slot_card(card)
+	var turn: int = _screen.sim.turn
+	t.check(_screen.end_turn() and _screen._brewing and _screen.sim.planning, "End turn with a full slot brews first")
+	t.check(not _screen.end_turn(), "and not twice")
+	await _finish_brew()
+	for i in 10:
+		await t.process_frame
+	t.check(_screen.sim.finished or not _screen.sim.planning or _screen.sim.turn > turn, "then the turn ends")
 	await _close()
 	_save._recipe_data = data
 	_save._recipe_books.clear()
@@ -292,7 +342,7 @@ func _test_outcomes_and_strips() -> void:
 	crush = of.call("vine_snare")
 	t.check(crush.strip_top == "Fire + Earth" and crush.strip_bottom != "", "after a Bridge: %s" % crush.strip_top)
 	var mult = _screen._mult_view
-	t.check(mult.find_child("Gain_Water", true, false).text == "+%s" % mult.number_of(sim.mult.preview(CardData.Element.WATER, 1, 0) - sim.mult.value()),
+	t.check(mult.tooltip_text.contains("Next Water: +%s" % mult.number_of(sim.mult.preview(CardData.Element.WATER, 1, 0) - sim.mult.value())),
 			"the Mult says what each element does")
 	mult.push_trail(CardData.Element.FIRE, CardData.ComboType.CHAIN, false)
 	mult.push_trail(CardData.Element.EARTH, CardData.ComboType.CHAIN, true)
