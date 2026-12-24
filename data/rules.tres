@@ -5,20 +5,22 @@
 [resource]
 script = ExtResource("15_p66nj")
 enemy_hp_factor = 5.0
-elite_hp_factor = 4.6
+elite_hp_factor = 3.6
 boss_hp_factor = 2.8
 enemy_attack_factor = 0.35
-elite_attack_factor = 0.37
+elite_attack_factor = 0.31
 boss_attack_factor = 0.3
+enemy_attack_per_act = Array[float]([1.7, 0.4, 1.0])
+enemy_attack_per_floor = 0.12
 solo_damage_factor = 1.8
 bosses_per_act = Array[int]([1, 1, 1])
 fury_seconds = 75
 overtime_seconds = 140
 max_battle_seconds = 360
-mult_hp_per_act = Array[float]([2.2, 5.0, 8.5])
+mult_hp_per_act = Array[float]([2.2, 2.1, 3.7])
 lone_wolf_attack = 1.3
 enemy_hp_per_floor = 0.12
-early_hp = Array[float]([0.3, 0.25, 0.22, 0.19, 0.22, 0.3, 0.42, 0.6, 0.8])
+early_hp = Array[float]([0.33, 0.46, 0.62, 0.72, 0.8, 0.88, 0.94, 1.0, 1.0])
 mult_gain_per_act = Array[float]([1.0, 1.25, 1.5])
 power_per_win = 1.05
 power_per_elite = 1.1

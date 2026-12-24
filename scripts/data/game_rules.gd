@@ -82,6 +82,10 @@ const CHARGE_PER_MANA := 2
 @export var enemy_attack_factor: float = 0.55
 @export var elite_attack_factor: float = 0.6
 @export var boss_attack_factor: float = 0.55
+## Enemy attack factor per world (the last one holds in Eternal), on top of the scaling per floor and act.
+@export var enemy_attack_per_act: Array[float] = []
+## Enemy attack also grows by this part per floor of a world, so a world starts gently and ends dangerous.
+@export var enemy_attack_per_floor: float = 0.0
 ## A fight goes in turns: the player plays while the clock stands still, then it runs this long.
 @export var turn_seconds: float = TURN_SECONDS
 ## An enemy ability (UnitData.ability_mana) from this much on is heavy: 2 turns instead of 1.
@@ -293,6 +297,11 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 @export var totem_offer_share: float = 0.4
 ## Totem HP and damage grow by this factor per world after the first.
 @export var totem_hp_per_act: float = 1.6
+
+
+## Entry of a list per world (act counts from 1); the last one holds after that, an empty list is x1.
+static func per_act(list: Array[float], act: int) -> float:
+	return 1.0 if list.is_empty() else list[clampi(act - 1, 0, list.size() - 1)]
 
 
 ## Attack speed is counted in attacks per turn, in steps of a quarter: "+1 attack every 2 turns".

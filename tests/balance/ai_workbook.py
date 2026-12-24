@@ -124,9 +124,11 @@ def rule_rows(rules):
 def add_curve(out, rows, classes):
     """Enemy growth per world and floor as live formulas on RULES."""
     at = {row[0]: f"RULES!$B${i + 2}" for i, row in enumerate(rows)}
-    mage = next(c for c in classes if c["id"] == "mage")["enemy_hp_per_act"]
+    mage = next(c for c in classes if c["id"] == "mage")
+    mage_hp, mage_attack = mage["enemy_hp_per_act"], mage["enemy_attack_per_act"]
     header = ["world", "floor", "enemy_scaling", "early_hp", "hp_x_normal_warrior", "hp_x_elite_warrior", "hp_x_boss_warrior",
-              "hp_x_normal_mage", "hp_x_elite_mage", "hp_x_boss_mage", "attack_x_normal", "attack_x_elite", "attack_x_boss"]
+              "hp_x_normal_mage", "hp_x_elite_mage", "hp_x_boss_mage", "attack_x_normal_warrior", "attack_x_elite_warrior", "attack_x_boss_warrior",
+              "attack_x_normal_mage", "attack_x_elite_mage", "attack_x_boss_mage"]
     lines = []
     for world in (1, 2, 3):
         for floor in range(1, 11):
@@ -136,8 +138,11 @@ def add_curve(out, rows, classes):
             line = [world, floor, f"=1+{at['enemy_scaling_per_floor']}*(B{row}-1)+{at['enemy_scaling_per_act']}*(A{row}-1)", f"={early}"]
             kinds = [at["enemy_hp_factor"], at["elite_hp_factor"], at["boss_hp_factor"]]
             line += [f"={hp}*{kind}" for kind in kinds]
-            line += [f"={hp}*{kind}*(1+({mage[world - 1]}-1)*$D{row})" for kind in kinds]
-            line += [f"=$C{row}*{at[key]}" for key in ("enemy_attack_factor", "elite_attack_factor", "boss_attack_factor")]
+            line += [f"={hp}*{kind}*{mage_hp[world - 1]}" for kind in kinds]
+            attack = f"$C{row}*{at[f'enemy_attack_per_act[{world}]']}*(1+{at['enemy_attack_per_floor']})^($B{row}-1)"
+            kinds = [at["enemy_attack_factor"], at["elite_attack_factor"], at["boss_attack_factor"]]
+            line += [f"={attack}*{kind}" for kind in kinds]
+            line += [f"={attack}*{kind}*{mage_attack[world - 1]}" for kind in kinds]
             lines.append(line)
     sheet = out.sheet("ENEMY_CURVE", "What the base HP and attack of an enemy (ENEMIES) is multiplied by per world and floor, before its level (level_multipliers). "
                       "Live formulas: change a number in RULES and this follows. Bosses also x their hp_factor / attack_factor in BOSSES.", header, lines)

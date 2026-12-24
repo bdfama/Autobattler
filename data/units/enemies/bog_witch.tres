@@ -10,7 +10,7 @@
 [sub_resource type="Resource" id="Resource_enaei"]
 script = ExtResource("2_xja5p")
 status = 1
-stacks = 3
+stacks = 1
 per_level = 0
 target = 2
 

@@ -36,7 +36,7 @@ static func picture_of(unit: BattleUnit, row: Dictionary) -> Texture2D:
 static func portrait_of(unit: BattleUnit) -> Texture2D:
 	if unit.is_commander:
 		return RunState.player_class.figure if RunState.player_class.figure != null else UiKit.icon_texture("hero")
-	var portrait := UnitSprite.portrait_of(unit.data.art)
+	var portrait := UnitSprite.portrait_of(unit.data.art, PieceIcon.is_hybrid(unit.card))
 	if portrait != null:
 		return portrait
 	return unit.data.art if unit.data.art != null else UiKit.icon_texture("hero")
@@ -66,6 +66,10 @@ static func skill_face(unit: BattleUnit, row: Dictionary) -> Dictionary:
 	if not unit.is_commander and not unit.companion and unit.data.hero_class != null:
 		reach = int(unit.data.hero_class.cast_range)
 	var shape: int = skill_info(unit, row).get("shape", -1)
+	if reach > 0 and shape == CardData.AimShape.CONE and not unit.hero_skills.is_empty():
+		var entry: Dictionary = unit.hero_skills[maxi(unit.next_skill, 0) % unit.hero_skills.size()]
+		if not entry.has("fusion"):
+			reach = mini(reach, int(HeroSkill.radius_of(entry["unit"], entry["index"]))) # A short cone: the hero walks closer.
 	return {"kind": "Your skill" if unit.is_commander else "Hero skill", "turns": _turns_of(unit, row),
 		"caster": PlayerClassData.you_name() if unit.is_commander else unit.display_name, "shape": shape,
 		"title": row["name"], "element": row["element"], "combo_type": row["combo_type"],

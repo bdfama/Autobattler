@@ -10,6 +10,8 @@ signal clicked
 const STANDEE_SIZE := Vector2(64, 80)
 ## Sprites up to this size are shown at exactly 2x.
 const SPRITE_MAX := 64.0
+## Art up to this size still gets exactly 2 screen pixels per art pixel (the merged Bloom Engine, 66).
+const SHARP_MAX := 66.0
 const MIN_BODY := 48.0
 ## Art at least this big (the final bosses, 192) is drawn at 2x at BIG_BOARD_SCALE.
 const BIG_ART := 160.0
@@ -289,7 +291,7 @@ static func _sprite_scale(texture: Texture2D) -> float:
 	var longest := maxf(texture.get_width(), texture.get_height())
 	if _is_big(texture): # Times board_scale 1.5 this is exactly 2 screen pixels per art pixel.
 		return 2.0 / BIG_BOARD_SCALE
-	return 2.0 if longest <= SPRITE_MAX else SPRITE_MAX * 2.0 / longest
+	return 2.0 if longest <= SHARP_MAX else SPRITE_MAX * 2.0 / longest
 
 
 static func _is_big(texture: Texture2D) -> bool:

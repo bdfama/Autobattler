@@ -19,7 +19,7 @@ static var _used: Dictionary = {} ## Texture2D -> its drawn part (Rect2)
 
 ## Null when the hero has no portrait. `origin` NONE = the type the hero is printed with.
 static func create(unit: UnitData, area: Vector2, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> PortraitView:
-	var portrait := UnitSprite.portrait_of(unit.art) if unit != null else null
+	var portrait := UnitSprite.portrait_of(unit.art, origin == CardInstance.Origin.HYBRID) if unit != null else null
 	if portrait == null:
 		return null
 	return _compose(portrait, back_of(unit, origin, area.x < area.y * TALL), area)
