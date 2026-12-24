@@ -15,9 +15,9 @@ PROCESSES = 4
 BOSSES = ["hollow_queen", "worldeater", "first_champion", "moth_empress"]
 ## name -> SET of runs.gd. Values are for the numbers of 2026-12-24; look at them again after a big rule change.
 TESTS = {
-    "enemy_hp_up_25": "enemy_hp_factor=6.25,elite_hp_factor=5.75,boss_hp_factor=3.5",
-    "enemy_attack_up_25": "enemy_attack_factor=0.4375,elite_attack_factor=0.4625,boss_attack_factor=0.375",
-    "less_hp_worlds_2_3": "hp=2.2/4/6",
+    "enemy_hp_up_25": "enemy_hp_factor=6.25,elite_hp_factor=4.5,boss_hp_factor=3.5",
+    "enemy_attack_up_25": "enemy_attack_factor=0.4375,elite_attack_factor=0.3875,boss_attack_factor=0.375",
+    "less_hp_worlds_2_3": "hp=2.2/1.7/2.8",
     "mult_gains_up_50": "mult_same=0.3,mult_opposite=0.75,mult_bridge=0.6",
     "power_per_win_1.08": "power_per_win=1.08",
     "detonate_factor_3": "detonate_factor=3",

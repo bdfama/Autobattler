@@ -83,11 +83,15 @@ static func look_art(art: Texture2D, level: int, hybrid: bool) -> Texture2D:
 	return _in_dir(look_dir(art.resource_path.get_base_dir(), level, hybrid), art)
 
 
-## portrait.png next to the unit's art, or null.
-static func portrait_of(art: Texture2D) -> Texture2D:
+## portrait.png next to the unit's art (a hybrid's own one in hybrid/ first), or null.
+static func portrait_of(art: Texture2D, hybrid: bool = false) -> Texture2D:
 	if art == null or art.resource_path == "":
 		return null
-	var path := art.resource_path.get_base_dir().path_join(PORTRAIT_FILE)
+	var dir := art.resource_path.get_base_dir()
+	var merged := dir.path_join(HYBRID_DIR).path_join(PORTRAIT_FILE)
+	if hybrid and ResourceLoader.exists(merged):
+		return load(merged)
+	var path := dir.path_join(PORTRAIT_FILE)
 	return load(path) if ResourceLoader.exists(path) else null
 
 
