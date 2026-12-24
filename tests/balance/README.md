@@ -113,3 +113,10 @@
   basic strikes 35 -> 110 (+60 per level), Commander's Strike 140 -> 230, a third goblin and slime, `solo_damage_factor` 1.1 -> 1.8 against a
   Mage that got too strong. With flat attacks per turn, 48 runs per class (seeds from 950000): clear warrior 60%, mage 52%. The first four
   fights take the bot 1-2 turns, world 1 bosses 5. `SET=early=0.3/0.25/...` tries other shares.
+
+# Spreadsheet for other AI models
+Davy lets several AI models test the balance. They get one spreadsheet and `docs/ai_balance_prompt.md`, and each writes a report with a csv of changes.
+- `python3 tests/balance/ai_measure.py /tmp/meas 120 40` (~10 min): whole runs with `RUNLOG=1`, plus the same seeds with one group of rules changed (`TESTS`).
+- `python3 tests/balance/ai_workbook.py /tmp/meas out.xlsx "<version>"`: all content, rules, formulas and results. Recalculate the file afterwards.
+- The words are in `docs/ai_balance_text.json`: change them together with the rules. `docs/content_guide.json` is older than the turns, so it is not used here.
+- `spells.py` and `relics.py` are left out: their fights have no Power and no other cards, so with the enemy HP of now every fight is lost.
