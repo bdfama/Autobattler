@@ -97,7 +97,7 @@
 - Pictures `art/fx/boss/` (sizes are read from the textures). Tests: `tests/boss_fx_tests.gd`.
 - Extra boss skills (event `boss_skill`, rules `BossSkills`): `BossFx.skill` plays a `BossExtraAct` (`boss_<boss>_extra.gd`, impact 1.0 s + 0.5 s) with the signature's dressing and hold; `log_line` / `note_of` give the words. Seen ids go to `SaveManager` when performed; `EnemyInfo` and `BossRulePanel.show_next` show "?" until then.
 - Sealed element: `MultView.show_sealed`; `RecipeBookView` crosses out `sim.recipes.eaten` (read from its host's `sim`). Tests: `tests/boss_fx_tests.gd`.
-- Choices ahead (`ChoiceKit`, data `RunState.choices_ahead` / `places_to_hero_pick`): hero tags beside minimap stops (follow the selected route), `Choices` strip on `DestinationCard`, `HeroCountdown` on the map. Same words on the map and the choice screens.
+- Choices ahead (`ChoiceKit`, data `RunState.choices_ahead` / `places_to_hero_pick`): hero and spell tags beside minimap stops (follow the selected route), `Choices` strip on `DestinationCard`, `HeroCountdown` on the map. Same words on the map and the choice screens.
 - Choice screens say why (`PickScreen` "Why", reward headings). Kind words come from `OfferPopup.kind_word` (Hero skill / Item / Deck card / Totem); rewards are grouped `Group_skills|cards|totems`; shop `Offer_fallen_<i>` = buy back; heart UI only with `rules.hearts_enabled`.
 - List of all fight effects (`data/effects.json`, `FxList`): `status` dummy / final, `look` now (none / ugly / plain / good), `made` with, `priority` 1-4,
   `cost` in PixelLab generations, `need`. Real art done: set `status` final, `made` pixellab, `look` good, `cost` 0 and run

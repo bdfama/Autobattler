@@ -729,7 +729,8 @@ func _heroes_placed() -> int:
 
 
 func _places_hint() -> String:
-	return "%d heroes at most in this world. Bench one first." % RunState.board_limit()
+	return "All %d hero slots are taken. Bench one first." % RunState.board_limit() if RunState.board_limit() > 1 \
+		else "You have 1 hero slot. Bench your hero first."
 
 
 ## A bench hero may take the place of the hero it is dropped on, unless that would need a place too many.

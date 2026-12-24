@@ -133,7 +133,7 @@ func _add_charms() -> CharmBar:
 	return bar
 
 
-## How many places until the hero pick, at the right under the header; hidden when none is coming.
+## How many places until the next slot and hero (or spells), at the right under the header; hidden when none is coming.
 func _add_countdown(y: float) -> void:
 	var places := RunState.places_to_hero_pick()
 	var row := HBoxContainer.new()
@@ -146,9 +146,11 @@ func _add_countdown(y: float) -> void:
 	add_child(row)
 	var plate := PanelContainer.new()
 	plate.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
-	plate.tooltip_text = ChoiceKit.sentence({"id": &"hero"})
+	plate.tooltip_text = ChoiceKit.sentence({"id": &"hero" if RunState.places_heroes() else &"spells"})
 	row.add_child(plate)
-	var line := UiKit.stat("hero", "New hero after the next place" if places == 1 else "New hero in %d places" % places,
+	var what := "New slot + hero" if RunState.places_heroes() else "Extra spells"
+	var line := UiKit.stat("hero" if RunState.places_heroes() else "skill",
+		what + (" after the next place" if places == 1 else " in %d places" % places),
 		15, UiKit.GOLD)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(line)

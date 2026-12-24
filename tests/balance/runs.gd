@@ -52,7 +52,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var waiting: Array = [] if solo or caster else run.bench()
 	waiting.sort_custom(func(a, b): return a.level > b.level)
 	for h in waiting:
-		if run.place_cost(h) <= energy and run.board.size() < run.board_limit():
+		if run.place_cost(h) <= energy and run.board.values().filter(func(c): return not c.data.is_totem()).size() < run.board_limit():
 			var rows := {0: [5, 6], 1: [7], 2: [8, 9]}
 			var done := false
 			for cell in (layout.tiles if layout != null else {}): # a free buff tile of its zone first
@@ -548,7 +548,7 @@ func val(c):
 	if OS.get_environment("SOLO") == "1": return 0 if c.kind == 0 else (4 if c.is_gear() else (3 if run.find_instance(c) else 2))
 	if is_caster(): # c.kind 0 = totem or companion
 		var known: bool = run.find_instance(c) != null
-		if c.is_totem(): return 4 if known or run.totems().size() < 4 else 1
+		if c.is_totem(): return 4 if known or run.totems().size() < run.rules.max_totems else 1
 		if c.kind == 0: return 4 if known or run.heroes().size() < run.companion_limit() else 1
 		if c.is_gear(): return 3 if known or run.you.has_free_item_slot() else 1
 		return 3 if known else 2

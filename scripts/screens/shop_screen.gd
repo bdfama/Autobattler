@@ -149,7 +149,8 @@ func _fill_card(slot: Control, key: String, index: int) -> void:
 	slot.add_child(tile)
 	if not RunState.can_acquire(card):
 		tile.dim()
-		slot.add_child(_price_plate(-1, "Roster full" if _roster_full(card) else "Max level"))
+		var full := "%d totems max" % RunState.rules.max_totems if card.is_totem() else "Roster full"
+		slot.add_child(_price_plate(-1, full if _roster_full(card) else "Max level"))
 		return
 	slot.add_child(_price_plate(card.get_shop_price()))
 
@@ -391,14 +392,18 @@ func _open_card(key: String, index: int) -> void:
 	var origin: CardInstance.Origin = _origins[index] if key == "heroes" else CardInstance.Origin.NONE
 	var info := OfferPopup.card_info(card, RunState.level_after_acquire(card), origin)
 	if _roster_full(card):
-		info["refused"] = "Roster full (%d heroes)" % RunState.roster_limit()
+		info["refused"] = "%d totems is the most" % RunState.rules.max_totems if card.is_totem() \
+				else "Roster full (%d heroes)" % RunState.roster_limit()
 	_show_offer(info, _buy.bind(key, index))
 
 
-## A new hero you have no place for.
+## A new hero or totem you have no place for.
 func _roster_full(card: CardData) -> bool:
-	return card.kind == CardData.Kind.HERO and not card.is_totem() and RunState.find_instance(card) == null \
-		and RunState.heroes().size() >= RunState.roster_limit()
+	if card.kind != CardData.Kind.HERO or RunState.find_instance(card) != null:
+		return false
+	if card.is_totem():
+		return RunState.totems().size() >= RunState.rules.max_totems
+	return RunState.heroes().size() >= RunState.roster_limit()
 
 
 func _open_relic(index: int) -> void:

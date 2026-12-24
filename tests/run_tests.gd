@@ -2006,6 +2006,7 @@ func _fresh_run() -> Node:
 	run.hp = 50
 	run.max_hp = 50
 	run.act = 1
+	run.world_picks = 1 # Two hero slots.
 	run.current_node = -1
 	run.seed_value = 7
 	run.deck.clear()
@@ -3310,11 +3311,13 @@ func _test_run_charms() -> void:
 	run.gold = 100
 	var mult: Dictionary = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, false], "start Mult of an empty board")
+	run.act = 2 # Three hero slots.
 	for x in 3:
 		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
 		if x > 0:
 			run.deck.append(hero)
 		run.place_hero(hero, Vector2i(x + 2, BattleSim.PLAYER_FIRST_ROW))
+	run.act = 1
 	mult = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, true], "start Mult follows the board")
 
@@ -4003,6 +4006,7 @@ func _battle_screen(gear: int, on_board: Dictionary = {}) -> Control:
 		if run.map[id].type == MapNode.Type.FIGHT:
 			run.current_node = id
 			break
+	run.world_picks = 1 # Two hero slots.
 	run.board.clear()
 	for owned: CardInstance in run.deck.duplicate():
 		if owned.data.is_gear() or owned.data.kind == CardData.Kind.HERO:
