@@ -52,6 +52,9 @@ var is_you: bool = false
 var slots: int = 0
 
 
+const DETONATE_KEY := "d" ## In skill_picks.
+
+
 func _init(p_data: CardData = null, p_level: int = 1) -> void:
 	uid = _next_uid
 	_next_uid += 1
@@ -176,23 +179,57 @@ func _picks_key(of_part: bool) -> String:
 	return "%d%s" % [level, "p" if of_part else ""]
 
 
-## HeroSkill indexes this hero uses at its level: its own (PICKS) or those of the merged-in hero
-## (PART_PICKS), which count as the same level.
+## Whether one of its skills is a Detonate you choose: from HeroSkill.DETONATE_LEVEL and when merged.
+func has_detonate() -> bool:
+	if data == null or data.unit == null or data.unit.hero_class == null:
+		return false
+	return level >= HeroSkill.DETONATE_LEVEL or (part != null and part.unit != null)
+
+
+## HeroSkill index of the Detonate. The choice stays when the hero levels up.
+func detonate_skill() -> int:
+	var stored: Array = skill_picks.get(DETONATE_KEY, [])
+	return int(stored[0]) if not stored.is_empty() and int(stored[0]) in HeroSkill.DETONATES else HeroSkill.default_detonate(level)
+
+
+func pick_detonate(index: int) -> void:
+	if index in HeroSkill.DETONATES:
+		skill_picks[DETONATE_KEY] = [index] as Array[int]
+
+
+## The skills to choose from next to the Detonate: own ones, or those of the merged-in hero.
+func skill_choices(of_part: bool) -> Array[int]:
+	var list := HeroSkill.choices(level)
+	if not of_part and has_detonate():
+		list.erase(detonate_skill())
+	return list
+
+
+## Own skills next to the Detonate. It takes one of the places from level 3; below that a merged
+## hero gets it on top.
+func own_picks() -> int:
+	return HeroSkill.PICKS - (1 if level >= HeroSkill.DETONATE_LEVEL else 0)
+
+
+## HeroSkill indexes this hero uses at its level: its own (the Detonate first) or those of the
+## merged-in hero, which count as the same level: all of them, without those you clicked away.
 func active_skills(of_part: bool) -> Array[int]:
 	var source := part if of_part else data
 	var list: Array[int] = []
 	if source == null or source.unit == null or source.unit.hero_class == null:
 		return list
-	if not of_part:
-		list.assign(skill_picks.get(_picks_key(false), HeroSkill.default_picks(level)))
+	var choices := skill_choices(of_part)
+	var stored: Array = skill_picks.get(_picks_key(of_part), choices if of_part else HeroSkill.default_picks(level))
+	list.assign(stored.filter(func(i: int) -> bool: return choices.has(i)))
+	if of_part:
 		return list
-	# The newest picks that fit the level; old saves may hold more than PART_PICKS.
-	var choices := HeroSkill.choices(level)
-	list.assign(skill_picks.get(_picks_key(true), []).filter(func(i: int) -> bool: return choices.has(i)))
-	if list.is_empty():
-		list = HeroSkill.default_picks(level)
-		return list.slice(0, HeroSkill.PART_PICKS)
-	return list.slice(-HeroSkill.PART_PICKS)
+	list = list.slice(-own_picks())
+	for index in choices: # A place the Detonate left.
+		if list.size() < own_picks() and not list.has(index):
+			list.append(index)
+	if has_detonate():
+		list.push_front(detonate_skill())
+	return list
 
 
 ## The active skills of a class hero and those from the hero merged into it, after the fusion
@@ -209,14 +246,25 @@ func skill_lines() -> PackedStringArray:
 	return lines
 
 
-## Swaps a skill in; the oldest pick makes room. Used skills can't be switched off.
+## Own skills: swaps one in, the oldest pick makes room; used ones can't be switched off. Skills of
+## the merged-in hero go on and off.
 func pick_skill(index: int, of_part: bool) -> void:
-	var list := active_skills(of_part)
-	if list.has(index) or not HeroSkill.choices(level).has(index):
+	if not skill_choices(of_part).has(index):
 		return
-	list.append(index)
-	if list.size() > (HeroSkill.PART_PICKS if of_part else HeroSkill.PICKS):
-		list.pop_front()
+	var list := active_skills(of_part)
+	if of_part:
+		if list.has(index):
+			list.erase(index)
+		else:
+			list.append(index)
+			list.sort()
+	else:
+		if list.has(index):
+			return
+		if has_detonate():
+			list.pop_front()
+		list.append(index)
+		list = list.slice(-own_picks())
 	skill_picks[_picks_key(of_part)] = list
 
 

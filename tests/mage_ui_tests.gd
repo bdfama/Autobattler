@@ -43,11 +43,13 @@ func _test_merge_picker(state: Node) -> void:
 	popup._keep(b)
 	await t.process_frame
 	popup._choose(1)
+	popup.find_child("Type1", true, false).pressed.emit()
+	await t.process_frame
 	var perk: PerkData = state.spell_merge_perks(b, a)[1]
 	popup.find_child("Confirm", true, false).pressed.emit()
 	await t.process_frame
 	t.check(state.deck.size() == count - 1 and b.data.is_merged_spell() and b.data.element == b.data.halves[0].element
-		and b.perks.has(perk) and not state.deck.has(a), "the one that leads stays, with the chosen perk")
+		and b.data.combo_type == CardData.ComboType.DETONATE and b.perks.has(perk) and not state.deck.has(a), "the one that leads stays, with the chosen perk")
 	var view: Control = load("res://scripts/ui/card_view.gd").new().setup_instance(b)
 	host.add_child(view)
 	var full: String = b.data.build_description(b.effect_level())
