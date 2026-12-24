@@ -36,7 +36,7 @@ static func picture_of(unit: BattleUnit, row: Dictionary) -> Texture2D:
 static func portrait_of(unit: BattleUnit) -> Texture2D:
 	if unit.is_commander:
 		return RunState.player_class.figure if RunState.player_class.figure != null else UiKit.icon_texture("hero")
-	var portrait := UnitSprite.portrait_of(unit.data.art)
+	var portrait := UnitSprite.portrait_of(unit.data.art, PieceIcon.is_hybrid(unit.card))
 	if portrait != null:
 		return portrait
 	return unit.data.art if unit.data.art != null else UiKit.icon_texture("hero")
