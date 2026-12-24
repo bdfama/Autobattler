@@ -44,8 +44,8 @@ func run() -> void:
 		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
 
 
-func _win(type := MapNode.Type.FIGHT) -> void:
-	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 1)[0].index
+func _win(type := MapNode.Type.FIGHT, floor_index := 1) -> void:
+	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == floor_index)[0].index
 	var node: MapNode = run_state.map[run_state.current_node]
 	node.type = type
 	node.encounter = db.library.encounters[&"golem_pair"]
@@ -201,26 +201,47 @@ func _test_wins() -> void:
 	_win()
 	var rules: GameRules = run_state.rules
 	t.check(is_equal_approx(run_state.power, pow(rules.power_per_win, 2)), "every win adds Power")
-	t.check(_kinds().is_empty(), "nothing after two wins")
+	t.check(_kinds().is_empty(), "nothing on the second place, however many wins")
 	_win(MapNode.Type.BOSS)
-	t.check(_kinds().is_empty(), "bosses don't count")
+	t.check(_kinds().is_empty(), "nor after a boss there")
 	t.check(is_equal_approx(run_state.power, pow(rules.power_per_win, 2) * rules.power_per_boss), "a boss more")
 	run_state.power = 0.0
 	run_state.act = 3
 	run_state.settle_power()
 	t.check(run_state.power > 1.5, "a save from before the Power gets it: %s" % run_state.power)
 	run_state.act = 1
-	_win(MapNode.Type.ELITE)
-	t.check(_kinds() == [&"deck_hero", &"recruit"], "the third win and the elite: %s" % [_kinds()])
-	_win()
-	_win()
-	t.check(_kinds().size() == 2, "nothing after wins 4 and 5")
-	_win()
-	t.check(_kinds() == [&"deck_hero", &"recruit", &"deck_hero"], "the sixth win: %s" % [_kinds()])
-	_win()
-	t.check(_kinds().size() == 3, "no more in this world")
+	_win(MapNode.Type.ELITE, 2)
+	t.check(_kinds() == [&"deck_hero", &"recruit"], "the third place and the elite: %s" % [_kinds()])
+	_win(MapNode.Type.FIGHT, 3)
+	_win(MapNode.Type.FIGHT, 4)
+	t.check(_kinds().size() == 2, "nothing on places 4 and 5")
+	_win(MapNode.Type.FIGHT, 5)
+	t.check(_kinds() == [&"deck_hero", &"recruit", &"deck_hero"], "the sixth place: %s" % [_kinds()])
 	run_state.start_next_act()
-	t.check(run_state.world_wins == 0, "counted per world")
+	run_state.pending_picks.clear()
+	# Any kind of place counts: a shop as the third gives it on arrival, a fight only when won.
+	for type: MapNode.Type in [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL, MapNode.Type.TREASURE, MapNode.Type.FIGHT]:
+		run_state.world_picks = 0
+		run_state.pending_picks.clear()
+		var third: MapNode = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 2)[0]
+		third.type = type
+		run_state.enter_node(third.index)
+		t.check(_kinds() == ([] if type == MapNode.Type.FIGHT else [&"deck_hero"]), "third place, type %d" % type)
+	run_state.pending_picks.clear()
+	# A save from the old rule never gets the picks of places it already passed.
+	run_state.world_picks = 0
+	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 3)[0].index
+	run_state.settle_place_picks()
+	t.check(run_state.world_picks == 1 and run_state.places_to_hero_pick() == 2, "place 4: the next one comes at 6")
+	# A full roster: the pick levels one of yours up.
+	run_state.pending_picks.clear()
+	run_state.acquire(db.library.cards[&"briarwyn"])
+	var limit: int = run_state.rules.roster_size
+	run_state.rules.roster_size = run_state.heroes().size()
+	run_state._queue_pick(&"deck_hero", &"places")
+	var own: Array = run_state.heroes().map(func(h: CardInstance) -> CardData: return h.data)
+	t.check(not own.is_empty() and run_state.next_pick()["options"].all(func(c: CardData) -> bool: return own.has(c)), "full roster")
+	run_state.rules.roster_size = limit
 	run_state.pending_picks.clear()
 	run_state._queue_pick(&"recruit")
 	var options: Array[CardData] = run_state.next_pick()["options"]
@@ -417,13 +438,13 @@ func _test_saves() -> void:
 	save_script.file_path = "user://run_structure_test.json"
 	run_state.start_run(warrior, 12)
 	var options: Array[CardData] = run_state.next_pick()["options"]
-	run_state.world_wins = 2
+	run_state.world_picks = 2
 	save_script.checkpoint("map")
 	run_state.pending_picks.clear()
-	run_state.world_wins = 0
+	run_state.world_picks = 0
 	t.check(save_script.resume() == "map", "resumes")
 	t.check(_kinds() == [&"deck_hero", &"deck_skill"] and run_state.next_pick()["options"] == options
-		and run_state.world_wins == 2 and run_state.draw_pile().any(func(c: CardInstance) -> bool: return c.own_card), "picks are saved")
+		and run_state.world_picks == 2 and run_state.draw_pile().any(func(c: CardInstance) -> bool: return c.own_card), "picks are saved")
 	# A save from when cards had uses: a spent card returns, a perk that no longer exists is dropped.
 	run_state.start_run(warrior, 12)
 	var size: int = run_state.deck.size()
