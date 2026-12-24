@@ -571,7 +571,7 @@ func _test_map_services() -> void:
 	var run: Node = root.get_node("RunState")
 	run.rules = lib.rules
 	var seeds := 250
-	for act in range(1, lib.rules.bosses_per_act.size() + 2):
+	for act in range(1, lib.rules.worlds_per_run + 2):
 		run.act = act
 		var bad := {} ## problem -> seeds that show it
 		for s in range(1, seeds + 1):
@@ -770,8 +770,8 @@ func _test_enemies_walk_to_player() -> void:
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		for attack_range: int in [1, 3]:
 			var sim := _lone_player(7, attack_range, BoardLayout.of(layout_id))
-			var hits := _hits_on_player(sim, sim.rules.overtime_seconds * BattleSim.TICKS_PER_SECOND - 1)
-			check(hits.size() == 7, "%s, range %d: everyone hits before overtime (%d)" % [layout_id, attack_range, hits.size()])
+			var hits := _hits_on_player(sim, 11 * sim.turn_ticks()) # Overtime alone would end the fight a turn later.
+			check(hits.size() == 7, "%s, range %d: everyone reaches you in 11 turns (%d)" % [layout_id, attack_range, hits.size()])
 
 	var rooted := _lone_player(1, 1)
 	rooted.add_status(rooted.living(BattleSim.Team.ENEMY)[0], BattleUnit.Status.STUN, 1000)
@@ -2442,7 +2442,7 @@ func _test_mult_damage() -> void:
 	# Davy, 2026-12-24: the first card takes 10 to 20% of an enemy.
 	var first := _sim([], "goblins")
 	var strike: DamageEffect = card("fire_strike").effects[0]
-	var bite := 100.0 * strike.get_amount(0) / first.units[0].max_hp
+	var bite: float = 100.0 * strike.get_amount(0) * (lib.classes[&"warrior"] as PlayerClassData).card_power(1) / first.units[0].max_hp
 	check(bite >= 10.0 and bite <= 20.0, "the first Flame Strike takes %.1f%% of a goblin" % bite)
 
 
@@ -2707,6 +2707,7 @@ func _test_you_fights() -> void:
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
 		u.hp = 100000
+		u.attack = mini(u.attack, 1) # You must live to act; a hit of world 1 kills 60 points at once.
 	sim.start()
 	var seen := {}
 	for i in 600:
@@ -2852,7 +2853,10 @@ func _test_rule_relics() -> void:
 				if with_relic == 1:
 					active.append(relic)
 				var sim := BattleSim.new(lib.rules, 50, 50, team, encounters[setup % encounters.size()], 6, active, 20 + setup, 2, null, {relic.id: 3})
-				sim.power = 3.0 # What a run has there, or nobody dies.
+				sim.power = 6.0 # Twice what a run has there: this team plays no cards, and somebody must die.
+				for unit in sim.units:
+					if unit.team == BattleSim.Team.ENEMY:
+						unit.attack = int(unit.attack * 0.35) # The same reason: skills need a few turns to show a relic.
 				sim.run_to_end()
 				check(sim.finished, "%s: the fight ends" % relic.id)
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
@@ -5081,7 +5085,7 @@ func _test_win_music_at_the_end(player: Node) -> void:
 	var run := root.get_node("RunState")
 	var old := [run.rules, run.act, run.map, run.current_node, run.last_victory]
 	run.rules = root.get_node("CardDB").rules
-	run.act = 3
+	run.act = run.rules.worlds_per_run
 	run._generate_map()
 	for i: int in run.map.size():
 		if run.map[i].floor_index == run.act_floors() - 1:
@@ -5090,7 +5094,7 @@ func _test_win_music_at_the_end(player: Node) -> void:
 	var win: AudioStreamPlayer = player._players[player._active]
 	player._on_screen_changed("reward")
 	check(player._players[player._active] == win and win.playing, "the win music goes on after the final boss")
-	run.act = 4
+	run.act = run.rules.worlds_per_run + 1
 	run.current_node = -1
 	player._on_screen_changed("map")
 	check(player._track == "menu", "Eternal starts with the menu songs")
@@ -5118,7 +5122,7 @@ func _test_final_boss() -> void:
 			if state.is_final_boss():
 				finals += 1
 				check(state.map[i].floor_index == state.act_floors() - 1, "the final boss is on the last floor")
-		check(finals == (1 if act == 3 else 0), "act %d has the right number of final bosses" % act)
+		check(finals == (1 if act == state.rules.worlds_per_run else 0), "act %d has the right number of final bosses" % act)
 	state.free()
 
 

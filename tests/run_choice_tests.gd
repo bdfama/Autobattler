@@ -47,22 +47,22 @@ func _ids(choices: Dictionary, node: int) -> Array:
 
 func _test_choices() -> void:
 	_start()
-	var pick_win: int = state.rules.hero_pick_win
+	var pick_win: int = state.rules.hero_pick_wins[0]
 	# Two starts, a fight and a shop, both lead to a fight, an elite and the boss.
 	_map([[MapNode.Type.FIGHT, [2]], [MapNode.Type.SHOP, [2]], [MapNode.Type.FIGHT, [3]],
 			[MapNode.Type.ELITE, [4]], [MapNode.Type.BOSS, []]])
 	state.world_wins = pick_win - 2
 	var rng_state: int = state.rng.state
 	var choices: Dictionary = state.choices_ahead()
-	t.check(choices[2][0] == {"id": &"hero", "sure": false}, "the pick depends on the path: %s" % [choices.get(2)])
-	t.check(choices[3][0] == {"id": &"hero", "sure": false} and _ids(choices, 3).slice(1, 3) == [&"recruit", &"relic"], "or one fight later")
+	t.check(choices[2][0] == {"id": &"hero", "sure": false, "win": pick_win}, "the pick depends on the path: %s" % [choices.get(2)])
+	t.check(choices[3][0] == {"id": &"hero", "sure": false, "win": pick_win} and _ids(choices, 3).slice(1, 3) == [&"recruit", &"relic"], "or one fight later")
 	t.check(not _ids(choices, 4).has(&"hero") and _ids(choices, 4).has(&"tile") and _ids(choices, 4).has(&"relic"), "no hero pick at a boss")
 	t.check(choices[3].back() == {"id": &"reward", "sure": true, "count": state.rules.elite_reward_picks}
 		and choices[0].back()["count"] == 1 and not choices.has(1), "rewards, and no choice at a shop")
-	t.check(state.choices_ahead(0)[2][0] == {"id": &"hero", "sure": true} and not state.choices_ahead(0).has(1), "from one start: sure")
+	t.check(state.choices_ahead(0)[2][0] == {"id": &"hero", "sure": true, "win": pick_win} and not state.choices_ahead(0).has(1), "from one start: sure")
 	t.check(state.choices_ahead(3) == choices, "a node that isn't available is ignored")
 	t.check(state.wins_to_hero_pick() == 2, "two wins to go")
-	state.world_wins = pick_win
+	state.world_wins = state.rules.hero_pick_wins.back()
 	t.check(state.wins_to_hero_pick() == 0 and not _ids(state.choices_ahead(), 2).has(&"hero"), "already given")
 	var hero := CardInstance.new(t.card("aegis_01"))
 	state.fallen.append(hero)
