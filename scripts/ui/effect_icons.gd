@@ -50,7 +50,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 	if skill.has("heal"):
 		parts.append(_part("heal", str(HeroSkill.amount(power, skill["heal"], hero_class.support_share)), RulesText.HEAL, support))
 	if skill.has("mana"):
-		parts.append(_part("mana", "+%d" % skill["mana"], RulesText.MANA))
+		parts.append(_part("mana", "+%d%%" % GameRules.charge_share(skill["mana"]), RulesText.MANA))
 	if skill.has("buff"):
 		var buff: HeroSkill.Buff = unit.skill_buffs[index] as HeroSkill.Buff
 		parts.append(_part(BUFF_ICONS[buff], "+%d%%" % HeroSkill.buff_amount(buff, level), RulesText.VALUE,

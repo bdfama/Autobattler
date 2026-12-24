@@ -13,4 +13,4 @@ add = 0.4
 window = &"link"
 window_seconds = 5.0
 elements = Array[int]([3, 2])
-text = "+{add} Mult. Fire and Earth chain with each other for {seconds}s."
+text = "+{add} Mult. Fire and Earth chain with each other for 1 turn."

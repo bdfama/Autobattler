@@ -13,4 +13,4 @@ window = &"link"
 window_seconds = 5.0
 elements = Array[int]([1, 2])
 heal = 0.08
-text = "Heals your team for {heal}%. Water and Earth chain with each other for {seconds}s."
+text = "Heals your team for {heal}%. Water and Earth chain with each other for 1 turn."

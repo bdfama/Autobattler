@@ -1,0 +1,199 @@
+extends RefCounted
+## Fights in turns: planning, End turn, charge per turn, hits per turn, a hand per turn.
+
+var t ## The test run: check(), lib.
+
+
+func _init(tests) -> void:
+	t = tests
+
+
+func run() -> void:
+	print("Turns")
+	_test_planning_stands_still()
+	_test_hits_per_turn()
+	_test_charge()
+	_test_cards_never_expire()
+	_test_hand_and_slot()
+	_test_replay()
+
+
+func _sim(seed_value: int = 3, level: int = 2) -> BattleSim:
+	var heroes: Array = t._class_heroes()
+	var sim: BattleSim = t._sim([{"card": CardInstance.new(heroes[0], level), "cell": Vector2i(2, 5)},
+		{"card": CardInstance.new(heroes[1], level), "cell": Vector2i(4, 5)}], "slimes", seed_value)
+	for unit in sim.units:
+		unit.max_hp = 100000
+		unit.hp = 100000
+	return sim
+
+
+func _of(events: Array[Dictionary], type: String) -> Array:
+	return events.filter(func(e: Dictionary) -> bool: return e["type"] == type)
+
+
+func _state(sim: BattleSim) -> String:
+	var rows: PackedStringArray = []
+	for unit in sim.units:
+		rows.append("%s %d %d %d %s" % [unit.id, unit.hp, unit.mana, unit.next_skill, unit.cell])
+	return "%d %d %s\n%s" % [sim.tick, sim.turn, sim.winner, "\n".join(rows)]
+
+
+func _test_planning_stands_still() -> void:
+	var sim := _sim()
+	var events := sim.start()
+	t.check(sim.turn == 1 and sim.planning and _of(events, "turn_start")[0]["turn"] == 1, "a fight starts planning turn 1")
+	var before := _state(sim)
+	for i in 100:
+		sim.step()
+	t.check(_state(sim) == before and sim.tick == 0, "nothing moves while planning")
+	t.check(sim.end_turn() and not sim.end_turn() and not sim.planning, "End turn once")
+	events = []
+	for i in 49:
+		events.append_array(sim.step())
+	t.check(sim.tick == 49 and not sim.planning and _of(events, "turn_end").is_empty(), "49 ticks in, still running")
+	var card := CardInstance.new(t.lib.cards[&"ember_knight"])
+	t.check(not sim.play_spell(card) and not sim.play_player_skill(0), "no commands while it runs")
+	events = sim.step()
+	t.check(sim.tick == 50 and sim.planning and sim.turn == 2 and _of(events, "turn_end")[0]["turn"] == 1
+		and _of(events, "turn_start")[0]["turn"] == 2, "exactly 50 ticks, then planning turn 2")
+	sim.run_turn()
+	t.check(sim.tick == 100 and sim.turn == 3, "run_turn runs one turn")
+
+
+func _test_hits_per_turn() -> void:
+	var data := UnitData.new()
+	var tempo := UnitData.attack_tempo
+	UnitData.attack_tempo = 1.0
+	data.attack_interval = 1.6
+	t.check(data.hits_per_turn() == 3 and UnitData.hits_in_turn(9.0) == 1 and UnitData.hits_in_turn(1.0) == 5, "whole hits, at least one")
+	UnitData.attack_tempo = tempo
+	var sim := _sim()
+	sim.start()
+	var hero := sim.units[0]
+	var foe := sim.living(BattleSim.Team.ENEMY)[0]
+	var hits := UnitData.hits_in_turn(hero.data.attack_interval, sim.rules.turn_seconds, sim.rules.attack_tempo)
+	t.check(is_equal_approx(hero.hits_per_turn(), hits), "a unit hits %d times a turn" % hits)
+	# Next to each other and nobody else moving.
+	for unit in sim.units:
+		if unit != hero:
+			unit.stun_ticks = 100000
+	sim.place_unit(foe, hero.cell + Vector2i(0, -1))
+	hero.target = foe
+	for turn in 3:
+		var made := hero.attacks_made
+		sim.run_turn()
+		t.check(hero.attacks_made - made == hits, "%d hits in turn %d, not %d" % [hits, turn + 1, hero.attacks_made - made])
+	hero.attack_ticks /= 1.0 + 0.5 / hits
+	var made := hero.attacks_made
+	sim.run_turn()
+	sim.run_turn()
+	t.check(hero.attacks_made - made == hits * 2 + 1, "half a hit a turn adds up to one every two turns")
+
+
+func _test_charge() -> void:
+	t.check(HeroSkill.charge_turns(0) == 1 and HeroSkill.charge_turns(6) == 2 and HeroSkill.charge_turns(10) == 2,
+		"Detonates and heavy skills take two turns")
+	var sim := _sim()
+	sim.hold_skills = true
+	sim.start()
+	var one := sim.units[0]
+	var two := sim.units[1]
+	one.hero_skills[0]["index"] = 0
+	two.hero_skills[0]["index"] = 6
+	for unit in [one, two]:
+		sim.set_bar(unit)
+		unit.mana = 30
+	t.check(one.max_mana == 100 and two.max_mana == 200 and sim.ready_skills().is_empty(), "bars of one and two turns")
+	sim.run_turn()
+	t.check(sim.is_holding(one) and not sim.is_holding(two), "one turn: ready in turn 2")
+	t.check(sim.play_skill(one) and one.next_skill == 1 and one.max_mana == sim.charge_turns(one) * 100, "the bar follows the next skill")
+	sim.run_turn()
+	t.check(sim.is_holding(two), "two turns: ready in turn 3")
+	var fresh := _sim()
+	fresh.start()
+	t.check(fresh.units.all(func(u: BattleUnit) -> bool: return u.max_mana <= 0 or u.mana < 100), "no skill is ready in turn 1")
+	var stunned := _sim()
+	stunned.hold_skills = true
+	stunned.start()
+	stunned.units[0].stun_ticks = 1000
+	stunned.units[1].statuses[BattleUnit.Status.SILENCE] = 20
+	var had := [stunned.units[0].mana, stunned.units[1].mana]
+	stunned.run_turn()
+	t.check(stunned.units[0].mana == had[0] and stunned.units[1].mana == had[1], "stunned or silenced at the turn end: no charge")
+	# Without cards the skill casts once the turn runs, not while planning.
+	var auto := _sim()
+	auto.start()
+	auto.run_turn()
+	var hero := auto.units[0]
+	hero.mana = hero.max_mana
+	for i in 20:
+		auto.step()
+	t.check(hero.next_skill == 0, "nothing casts while planning")
+	auto.end_turn()
+	auto.step()
+	t.check(hero.next_skill == 1 and hero.mana < hero.max_mana, "it casts as the turn starts")
+
+
+func _test_cards_never_expire() -> void:
+	var sim := _sim()
+	sim.hold_skills = true
+	sim.start()
+	sim.run_turn()
+	sim.run_turn()
+	var waiting := sim.ready_skills()
+	t.check(not waiting.is_empty(), "cards after two turns")
+	var hero: BattleUnit = waiting[0]["unit"]
+	for i in 6:
+		sim.run_turn()
+	t.check(sim.is_holding(hero) and hero.next_skill == 0 and hero.mana == hero.max_mana, "a ready card waits for ever")
+	t.check(sim.ready_skills()[0]["waited"] >= 6, "and counts its turns")
+
+
+func _test_hand_and_slot() -> void:
+	var sim := _sim()
+	var recipe := RecipeData.new()
+	recipe.id = &"test"
+	recipe.order.assign([CardData.Element.FIRE, CardData.Element.FIRE, CardData.Element.DARK, CardData.Element.DARK])
+	sim.use_recipes([recipe] as Array[RecipeData], {})
+	sim.start()
+	var cards: Array[CardInstance] = []
+	for i in 12:
+		cards.append(CardInstance.new(t.lib.cards[&"fireball"]))
+	var deck := FightDeck.new(sim.rules, cards, 5, 3, sim.rng)
+	t.check(not deck.is_spent() and sim.recipes.slot_card(deck.hand[0]), "the slot takes a card while energy is left")
+	deck.take(deck.hand[0])
+	t.check(deck.energy == 3 and deck.hand.size() == 4, "for free")
+	sim.end_turn()
+	t.check(not sim.recipes.slot_card(deck.hand[0]), "not while the turn runs")
+	while not sim.planning:
+		sim.step()
+	t.check(sim.recipes.slot.size() == 1, "and it stays in the slot")
+	deck.end_turn()
+	deck.new_hand()
+	t.check(deck.hand.size() == 5 and deck.energy == 3, "a hand per turn")
+
+
+func _test_replay() -> void:
+	var first := _sim(11)
+	var card := CardInstance.new(t.lib.cards[&"fireball"])
+	first.hold_skills = true
+	first.start()
+	for turn in 6:
+		BattleBot.play_skills(first)
+		if turn % 2 == 0:
+			first.play_spell(card)
+		first.run_turn()
+	var again := _sim(11)
+	again.hold_skills = true
+	again.start()
+	for command in first.command_log:
+		t.check(command["turn"] == again.turn, "a command carries its turn")
+		if command.has("end_turn"):
+			again.run_turn()
+		elif command.has("card"):
+			again.play_spell(card, null, command["aim"])
+		elif command.has("skill"):
+			again.play_skill(again.find_unit(command["skill"]), command["aim"])
+	t.check(_state(again) == _state(first), "same seed and commands, same fight")
+	t.check(again.command_log == first.command_log, "with the same log")

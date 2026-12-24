@@ -15,7 +15,7 @@ target = 4
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("stat_mod_effect")
 stats = {"regen": 2.5}
-seconds = 9.0
+seconds = 10.0
 target = 4
 when = 2
 
@@ -29,7 +29,7 @@ unlocked_by_default = false
 unlock_cost_gems = 50
 cost = 2
 art = ExtResource("a")
-flavor_text = "Large AoE heal that boosts HP regen after 10s."
+flavor_text = "Large AoE heal that boosts HP regen after 2 turns."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
 max_uses = 2

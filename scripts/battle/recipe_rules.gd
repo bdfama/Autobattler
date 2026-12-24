@@ -16,7 +16,8 @@ const MIDDLE := Vector2((BattleSim.BOARD_WIDTH - 1) / 2.0, (BattleSim.PLAYER_FIR
 ## Values of a FusionSkillData that are its hit, the first one found counts.
 const FUSION_HITS: Array[String] = ["damage_power", "blast_power", "hit_power", "shot_power", "shard_power", "arrow_power"]
 
-## The cards in the slot: {"name", "element", "worth", "art": Texture2D or null}.
+## The cards in the slot: {"name", "element", "worth", "art": Texture2D or null,
+## "card": CardInstance or null for a hero skill}.
 var slot: Array[Dictionary] = []
 
 ## Weak, so that the sim and its slot don't keep each other alive.
@@ -50,16 +51,27 @@ func elements() -> Array[int]:
 
 
 func can_slot() -> bool:
-	return _active and slot.size() < SIZE and _plan.is_empty() and not _sim().finished
+	return _active and slot.size() < SIZE and _plan.is_empty() and not _sim().finished and _sim().planning
 
 
 ## Puts a card in the slot; the caller takes it out of the hand. No use is spent.
 func slot_card(card: CardInstance) -> bool:
 	if not can_slot() or card == null or not card.data.is_castable():
 		return false
-	_sim().command_log.append({"tick": _sim().tick, "slot": String(card.data.id), "level": card.level})
-	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art)
+	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "slot": String(card.data.id), "level": card.level})
+	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art, card)
 	return true
+
+
+## Takes the card at `index` out again and returns it; null for a hero skill (it is used up)
+## or when the slot can't change (turn running, slot full).
+func take_back(index: int) -> CardInstance:
+	if not can_slot() or index < 0 or index >= slot.size() or slot[index]["card"] == null:
+		return null
+	var card: CardInstance = slot[index]["card"]
+	slot.remove_at(index)
+	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "take_back": index})
+	return card
 
 
 ## Puts the ready skill of `unit` in the slot: it is not cast, its bar starts over and nothing
@@ -70,13 +82,14 @@ func slot_skill(unit: BattleUnit) -> bool:
 		return false
 	var next := sim.next_cast(unit)
 	var worth := skill_worth(unit)
-	sim.command_log.append({"tick": sim.tick, "slot_skill": unit.id})
+	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "slot_skill": unit.id})
 	unit.mana = sim._held[unit]["saved"]
 	sim._remove_card(unit, true)
 	sim._emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
 	# The skill is used up: the next bar brings the next one.
 	if not unit.hero_skills.is_empty():
 		unit.next_skill += 1
+		sim.set_bar(unit)
 	_add(next["name"], int(next["element"]), worth, unit.data.art)
 	return true
 
@@ -180,8 +193,8 @@ func _sim() -> BattleSim:
 	return _sim_ref.get_ref()
 
 
-func _add(display_name: String, element: int, worth: int, art: Texture2D) -> void:
-	slot.append({"name": display_name, "element": element, "worth": worth, "art": art})
+func _add(display_name: String, element: int, worth: int, art: Texture2D, card: CardInstance = null) -> void:
+	slot.append({"name": display_name, "element": element, "worth": worth, "art": art, "card": card})
 	if slot.size() == SIZE:
 		_plan = _make_plan()
 
@@ -283,8 +296,9 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 			sim.add_mod(unit, HASTE_KEY, {"speed": HASTE_PERCENT}, recipe.haste_seconds)
 	if recipe.charge_own_skills:
 		for i in sim.player_skills.size():
-			if sim._player_charge[i] < sim._charge_ticks(i):
-				sim._player_charge[i] = sim._charge_ticks(i)
+			var full := sim.player_skills[i].data.player_charge_turns()
+			if sim._player_charge[i] < full:
+				sim._player_charge[i] = full
 				sim._emit("player_skill_ready", {"index": i})
 	sim._caster = previous[0]
 	sim._source = previous[1]

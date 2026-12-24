@@ -22,5 +22,5 @@ love_line = "I led a thousand. I would follow only one."
 love_answer = "Then we lead together. I love you."
 love_reply = "Side by side, then. That is an order. Please."
 skill_name = "Lead the Charge"
-description = "You charge through the enemies together: {jumps} strikes of {damage} fire damage. The ground behind you burns for {seconds}s."
-values = {"damage_power": 0.7, "jumps": 6.0, "burn_power": 0.15, "seconds": 4.0}
+description = "You charge through the enemies together: {jumps} strikes of {damage} fire damage. The ground behind you burns for 1 turn."
+values = {"damage_power": 0.7, "jumps": 6.0, "burn_power": 0.15, "seconds": 5.0}

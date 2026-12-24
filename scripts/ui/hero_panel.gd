@@ -10,8 +10,8 @@ const SIDE_WIDTH := 4 * 70.0 + 8.0
 const ELEMENTS: Array[CardData.Element] = CardData.ELEMENTS
 
 const STAT_NAMES := {
-	"heart": "HP", "sword": "Attack", "speed": "Time per attack", "range": "Attack range", "crit": "Crit chance",
-	"magic": "Magic damage", "armor": "Damage resist", "resist": "Magic resist", "mana": "Mana",
+	"heart": "HP", "sword": "Attack", "speed": "Hits per turn", "range": "Attack range", "crit": "Crit chance",
+	"magic": "Magic damage", "armor": "Damage resist", "resist": "Magic resist", "mana": "Turns to charge",
 }
 
 ## "Skills" was clicked.
@@ -164,11 +164,11 @@ static func _cast_info(holder: CardInstance, title: String) -> Dictionary:
 		var combo := gear.fused_combo()
 		if combo != null and combo.display_name == title:
 			var level := mini(gear.level, gear.part_level)
-			return SkillInfo.make(title, combo.build_description(level), combo.element_a, combo.mana)
+			return SkillInfo.make(title, combo.build_description(level), combo.element_a, 1)
 		for half: Array in [[gear.data, gear.level], [gear.part, gear.part_level]]:
 			var data: CardData = half[0]
 			if data != null and data.display_name == title:
-				return SkillInfo.make(title, data.build_description(half[1]), data.element, data.skill_mana)
+				return SkillInfo.make(title, data.build_description(half[1]), data.element, SkillInfo.card_turns(data))
 	return {}
 
 
@@ -292,12 +292,17 @@ static func hp_text(unit: BattleUnit) -> String:
 	return "%d/%d" % [unit.hp, unit.max_hp]
 
 
+## Hits per turn: "2", or with one decimal for a fraction ("2.4").
+static func hits_text(hits: float) -> String:
+	return str(snappedf(hits, 0.1)).trim_suffix(".0")
+
+
 ## [icon id or element, value] per stat.
 static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 	var rows: Array = [
 		["heart", hp_text(unit)],
 		["sword", str(unit.attack)],
-		["speed", "%.1fs" % (float(unit.attack_ticks) / BattleSim.TICKS_PER_SECOND)],
+		["speed", hits_text(unit.hits_per_turn())],
 		["range", str(unit.attack_range)],
 		["crit", "%d%%" % unit.crit_chance],
 		["magic", "+%d%%" % unit.magic_power],
@@ -313,7 +318,7 @@ static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 	for element in ELEMENTS:
 		rows.append([element, "%d%%" % unit.resists.get(element, 0)])
 	if rows.size() % 2 == 1:
-		rows.append(["mana", "%d/%d" % [unit.mana, unit.max_mana]])
+		rows.append(["mana", str(maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1)) if unit.max_mana > 0 else "-"])
 	return rows
 
 

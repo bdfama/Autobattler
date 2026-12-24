@@ -22,5 +22,5 @@ love_line = "My core is set to minus forty. Near you it reads plus one."
 love_answer = "Then stay near me. I love you."
 love_reply = "Warning ignored. Staying."
 skill_name = "Cold Front"
-description = "For {seconds}s every enemy that hits You or a hero freezes for {freeze}s, once each."
-values = {"seconds": 7.0, "freeze": 2.0}
+description = "For 1 turn every enemy that hits You or a hero freezes for half a turn, once each."
+values = {"seconds": 5.0, "freeze": 2.0}

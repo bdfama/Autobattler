@@ -2,10 +2,9 @@ class_name FightDeck
 extends RefCounted
 ## Hand, draw pile and energy of one fight. Pure rules without a screen: the battle screen and
 ## the balance bot use the same ones.
-## A hand is drawn together with `energy_per_hand` energy, and nothing else fills it up. Cards you
-## cannot pay stay until you choose: throw them away with redraw(), or put them in the recipe slot
-## with take(). The next hand comes when the hand is empty or given up, at least
-## `rules.hand_seconds` after the last one.
+## One hand per turn, drawn together with `energy_per_hand` energy. During the planning cards are
+## played with pay() or put in the recipe slot with take(), for free. end_turn() throws the rest
+## away, new_hand() at the next turn start deals again. An empty hand waits for the next turn.
 
 var rules: GameRules
 var rng: RandomNumberGenerator
@@ -24,8 +23,8 @@ var hands: int = 0
 ## The pile was refilled from the discard by the last draw.
 var reshuffled: bool = false
 
-var _age: float = 0.0 ## Fight seconds since this hand came.
-var _redraw: bool = false
+## end_turn() was called; what is drawn or gained since stays for the next hand.
+var _ended: bool = false
 
 
 func _init(p_rules: GameRules, cards: Array[CardInstance], p_hand_size: int, p_energy: int, p_rng: RandomNumberGenerator) -> void:
@@ -38,47 +37,29 @@ func _init(p_rules: GameRules, cards: Array[CardInstance], p_hand_size: int, p_e
 	_deal()
 
 
-## Moves the fight clock; true when a new hand has just come.
-func advance(seconds: float) -> bool:
-	_age += seconds
-	if not is_new_hand_coming() or seconds_left() > 0.0:
-		return false
-	new_hand()
-	return true
+## The turn ends: the rest of the hand goes to the discard, kept cards stay, energy is gone.
+func end_turn() -> void:
+	_discard_hand()
+	energy = 0
+	_ended = true
 
 
-## No energy for any card that is left: time to throw them away or slot them.
+## The hand of a new turn.
+func new_hand() -> void:
+	if not _ended:
+		_discard_hand()
+		energy = 0
+	_deal()
+
+
+## No energy for any card that is left.
 func is_spent() -> bool:
 	return hand.all(func(c: CardInstance) -> bool: return kept.has(c) or not c.data.is_castable() or c.get_cost() > energy)
 
 
-## True once this hand is over and only the pause between two hands is left.
-func is_new_hand_coming() -> bool:
-	return _redraw or not hand.any(func(c: CardInstance) -> bool: return c.data.is_castable() and not kept.has(c))
-
-
-## The rest of the pause between two hands, in fight seconds.
-func seconds_left() -> float:
-	return maxf(rules.hand_seconds - _age, 0.0)
-
-
-## The player gives up the rest of this hand and its energy; the next one comes after the pause.
-func redraw() -> void:
-	_redraw = true
-
-
-func new_hand() -> void:
-	for card in hand.duplicate():
-		if not kept.has(card):
-			hand.erase(card)
-			discard.append(card)
-	_deal()
-
-
-## The fight starts: energy spent in the preparation comes back and the pause starts counting.
+## The fight starts: energy spent in the preparation comes back.
 func start() -> void:
 	energy = mini(energy_per_hand, rules.max_energy)
-	_age = 0.0
 
 
 ## Every card you can still get this fight.
@@ -102,6 +83,11 @@ func take(card: CardInstance) -> bool:
 		return false
 	hand.erase(card)
 	return true
+
+
+## A card taken out for the recipe slot comes back.
+func give_back(card: CardInstance) -> void:
+	hand.append(card)
 
 
 func put_away(card: CardInstance) -> void:
@@ -146,10 +132,16 @@ func shuffle_in(card: CardInstance) -> void:
 
 func _deal() -> void:
 	hands += 1
-	energy = mini(energy_per_hand, rules.max_energy)
-	_age = 0.0
-	_redraw = false
+	energy = mini(energy_per_hand + energy, rules.max_energy)
+	_ended = false
 	draw(hand_size)
+
+
+func _discard_hand() -> void:
+	for card in hand.duplicate():
+		if not kept.has(card):
+			hand.erase(card)
+			discard.append(card)
 
 
 func _shuffle(cards: Array[CardInstance]) -> void:

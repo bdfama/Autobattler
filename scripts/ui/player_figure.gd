@@ -138,6 +138,14 @@ func pop(text: String, color: Color, font_size: int = 18) -> void:
 	tween.tween_callback(number.queue_free)
 
 
+## Damage that block took: a number with a shield, above the damage number.
+func pop_blocked(text: String) -> void:
+	var note := UiKit.blocked_note(text)
+	note.position = Vector2(maxf(feet().x - 40.0, 4.0 - position.x), _head() - 52.0)
+	add_child(note)
+	UiKit.float_away(note)
+
+
 ## A word over the head, one after the other.
 func pop_note(text: String, color: Color) -> void:
 	var note := _words(text, color, 14)

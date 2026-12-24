@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"bloom_engine"
 display_name = "Repair Swarm"
-description = "Heal all heroes for {heal}. For {seconds}s healing on the team is doubled and what goes above max HP becomes block."
+description = "Heal all heroes for {heal}. For 1 turn healing on the team is doubled and what goes above max HP becomes block."
 values = {"heal_power": 0.7, "seconds": 5.0}

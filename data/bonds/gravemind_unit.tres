@@ -22,5 +22,5 @@ love_line = "We were many voices. When you speak, there is only one. Mine."
 love_answer = "I hear you. I love you."
 love_reply = "I. I like that word now. I love you."
 skill_name = "Two Minds"
-description = "The two strongest enemies turn on each other for {seconds}s: each second they hit each other for {percent}% of their attack."
-values = {"seconds": 4.0, "percent": 100.0}
+description = "The two strongest enemies turn on each other for 1 turn: five times per turn they hit each other for {percent}% of their attack."
+values = {"seconds": 5.0, "percent": 100.0}

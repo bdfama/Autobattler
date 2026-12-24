@@ -5,9 +5,6 @@ extends RefCounted
 ## TeamMult. Event `boss_rule` {id, step, unit, ...}: bite {healed, eaten}, choke,
 ## hand_open / hand_close {element}, strike, dizzy.
 
-## The bot detonates when a bite is this close.
-const SOON_SECONDS := 2.0
-
 var data: BossRuleData
 ## The unit the rule belongs to.
 var boss: BattleUnit
@@ -115,7 +112,8 @@ func incoming(target: BattleUnit, amount: int) -> int:
 func wants_detonate(sim: BattleSim) -> bool:
 	match data.id:
 		&"devour":
-			return not _would_choke(sim) and _ticks_left(sim) <= SOON_SECONDS * BattleSim.TICKS_PER_SECOND
+			# The bite comes at the end of this turn.
+			return not _would_choke(sim) and _ticks_left(sim) <= sim.turn_ticks()
 		&"dizzying_dust":
 			return sim.mult.streak >= int(value("cards"))
 	return false
@@ -128,6 +126,7 @@ func status(sim: BattleSim) -> Dictionary:
 		&"devour":
 			row["seconds_left"] = _ticks_left(sim) / float(BattleSim.TICKS_PER_SECOND)
 			row["seconds"] = value("seconds")
+			row["turns_left"] = ceili(_ticks_left(sim) / float(sim.turn_ticks()))
 			row["would_choke"] = _would_choke(sim)
 		&"six_hands":
 			row["hands"] = int(value("hands"))

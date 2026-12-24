@@ -6,7 +6,7 @@
 script = ExtResource("1_rule")
 id = &"devour"
 display_name = "Devour"
-texts = Array[String](["Every {seconds} seconds he eats half of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for {stun} seconds.", "Every {seconds} seconds he eats all of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for {stun} seconds.", "Every {seconds} seconds he eats all of your combo's Mult, heals {heal}% and grows {strength}% stronger. If your combo is below x{floor}, he chokes: stunned for {stun} seconds."])
+texts = Array[String](["Every 6 turns he eats half of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for 1 turn.", "Every 5 turns he eats all of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for 1 turn.", "Every 4 turns he eats all of your combo's Mult, heals {heal}% and grows {strength}% stronger. If your combo is below x{floor}, he chokes: stunned for 1 turn."])
 values = {
 "seconds": [
 30,
@@ -34,9 +34,9 @@ values = {
 1.5
 ],
 "stun": [
-3,
-3,
-3
+5,
+5,
+5
 ]
 }
 hp_factors = Array[float]([0.112, 0.21, 0.23])

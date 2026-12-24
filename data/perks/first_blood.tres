@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"first_blood"
 display_name = "First Blood"
-description = "Its first attack always crits and stuns for 2s."
+description = "Its first attack always crits and gives a short stun."
 for_items = false
 stackable = false
 rule = &"first_blood"

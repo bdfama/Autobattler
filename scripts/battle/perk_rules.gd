@@ -10,7 +10,7 @@ const RICOCHET_SHARE := 0.5
 const GIANT_SHARE := 0.015
 const BURN_PER_SECOND := 0.03
 const FIRST_STUN_SECONDS := 2
-const PHASE_SECONDS := 9
+const PHASE_SECONDS := 10
 const THIEF_MANA := 6
 const CORE_SHARE := 0.7
 const REAPER_HEAL := 0.2
@@ -142,7 +142,7 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 		_fire(sim, unit, &"first_blood")
 		sim.stun(foe, FIRST_STUN_SECONDS * BattleSim.TICKS_PER_SECOND)
 	if _has(unit, &"mana_thief") and foe.is_alive() and foe.mana > 0 and unit.max_mana > 0:
-		var stolen := mini(foe.mana, THIEF_MANA)
+		var stolen := mini(foe.mana, GameRules.charge_share(THIEF_MANA))
 		_fire(sim, unit, &"mana_thief")
 		sim.drain_mana(foe, stolen)
 		sim.add_mana(unit, stolen)

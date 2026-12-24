@@ -95,7 +95,9 @@ func fight(r: RelicData, k: int, on: bool, solo: bool) -> float:
 	var foes = sim.units.filter(func(u): return u.team == 1); var fhp := 0.0
 	for f in foes: fhp += f.max_hp
 	sim.start()
-	while not sim.finished and (solo or sim.living(0).size() > 0): sim.step()
+	while not sim.finished and (solo or sim.living(0).size() > 0):
+		sim.end_turn()
+		sim.step()
 	if sim.winner == "player":
 		if solo: return float(sim.commander.hp) / sim.commander.max_hp
 		var left := 0.0

@@ -1,7 +1,7 @@
 class_name HandCard
 extends Control
 ## One place in the hand: the top card of a stack of equal cards, with the stack behind it, the
-## strip on the art (the skill it sets off), a red glow when it breaks the combo and, for a hero skill, the bar that runs down until it casts by itself.
+## strip on the art (the skill it sets off), a red glow when it breaks the combo.
 
 signal clicked
 ## The left button went down on the card, at this screen position.
@@ -34,8 +34,6 @@ var is_hovered: bool = false
 var outcome: String = ""
 var strip_top: String = ""
 var strip_bottom: String = ""
-## Share of the time left before the skill casts by itself; -1 for deck cards.
-var time_left: float = -1.0
 ## Where the hand put it.
 var target: Vector2
 var face: CardFace
@@ -43,8 +41,6 @@ var _face_info: Dictionary = {}
 var _ghosts := Control.new()
 var _count := PanelContainer.new()
 var _count_label: Label
-var _bar := ColorRect.new()
-var _bar_fill := ColorRect.new()
 var _holding: bool = false
 
 
@@ -55,18 +51,6 @@ func _init() -> void:
 	_ghosts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ghosts)
 
-	_bar.name = "TimeBar"
-	_bar.color = UiKit.OUTLINE
-	_bar.position = Vector2(6, -6)
-	_bar.size = Vector2(SIZE.x - 12, 5)
-	_bar.visible = false
-	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar_fill.color = GAIN_COLOR
-	_bar_fill.position = Vector2(1, 1)
-	_bar_fill.size = Vector2(0, 3)
-	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.add_child(_bar_fill)
-
 	_count.name = "Count"
 	_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_count.add_theme_stylebox_override("panel", _plate(Color("fff6df")))
@@ -76,7 +60,6 @@ func _init() -> void:
 	_count.position = Vector2(-6, 80)
 	_count.visible = false
 
-	add_child(_bar)
 	add_child(_count)
 	mouse_entered.connect(func() -> void: hovered.emit(true))
 	mouse_exited.connect(func() -> void: hovered.emit(false))
@@ -157,12 +140,6 @@ func set_strip(top: String, bottom: String, color: Color) -> void:
 	strip_top = top
 	strip_bottom = bottom
 	face.set_strip(top, bottom, color)
-
-
-func set_time(share: float) -> void:
-	time_left = share
-	_bar.visible = share >= 0.0
-	_bar_fill.size.x = roundf((_bar.size.x - 2) * clampf(share, 0.0, 1.0))
 
 
 func set_dimmed(on: bool) -> void:

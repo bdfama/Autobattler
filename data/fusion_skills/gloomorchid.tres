@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"gloomorchid"
 display_name = "Orchid's Kiss"
-description = "Kiss the strongest enemy for {damage} damage. After {seconds}s it takes {percent}% of all damage it took in that time again."
-values = {"damage_power": 5.0, "seconds": 4.0, "percent": 40.0}
+description = "Kiss the strongest enemy for {damage} damage. After 1 turn it takes {percent}% of all damage it took in that time again."
+values = {"damage_power": 5.0, "seconds": 5.0, "percent": 40.0}

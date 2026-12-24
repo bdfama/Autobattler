@@ -210,8 +210,9 @@ func setup(sim: BattleSim) -> void:
 			unit.max_hp = maxi(int(round(unit.max_hp * factor)), 1)
 			unit.hp = clampi(int(round(unit.max_hp * share)), 1, unit.max_hp)
 		if unit.max_mana > 0:
-			unit.max_mana = maxi(int(round(unit.max_mana * (1.0 + unit.bonus_of("maxmana") / 100.0))), 10)
-			unit.mana = clampi(unit.mana + int(unit.bonus_of("smana")), 0, unit.max_mana - 1)
+			unit.charge_factor *= maxf(1.0 + unit.bonus_of("maxmana") / 100.0, 0.1)
+			sim.set_bar(unit)
+			unit.mana = clampi(unit.mana + GameRules.charge_share(int(unit.bonus_of("smana"))), 0, unit.max_mana - 1)
 	if has(&"domino"):
 		for unit in team:
 			if unit.flags["led"] and unit.max_mana > 0:
@@ -408,7 +409,7 @@ func _refresh_unit(sim: BattleSim, unit: BattleUnit) -> void:
 		unit.resists[element] = unit.resists.get(element, 0) + value - int(unit.bonus_applied.get(key, 0))
 		unit.bonus_applied[key] = value
 	var speed := clampf(total.get("speed", 0.0), -MAX_SPEED, MAX_SPEED)
-	unit.attack_ticks = maxi(int(round(int(unit.flags.get("base_ticks", unit.attack_ticks)) / (1.0 + speed / 100.0))), 1)
+	unit.attack_ticks = maxf(float(unit.flags.get("base_ticks", unit.attack_ticks)) / (1.0 + speed / 100.0), 1.0)
 
 
 func _sum(total: Dictionary, stat: String, amount: float) -> void:
@@ -805,7 +806,7 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 		_leech(sim, source, removed * steal / 100.0)
 		sim.restore_source(leech_from)
 		if has(&"mana_vampire") and basic and source.max_mana > 0:
-			var drained := mini(target.mana, int(val(&"mana_vampire", "drain")))
+			var drained := mini(target.mana, GameRules.charge_share(int(val(&"mana_vampire", "drain"))))
 			target.mana -= drained
 			sim.add_mana(source, maxi(int(drained * 0.5), 1))
 	if not target.is_alive() or sim.finished:
@@ -932,7 +933,7 @@ func _enemy_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 	if has(&"first_blood") and _ready_for(sim, "first_blood", -1.0):
 		for hero in _heroes(sim):
 			add_timed(sim, hero, "speed", val(&"first_blood", "speed"), val(&"first_blood", "seconds"))
-			sim.add_mana(hero, int(val(&"first_blood", "mana")))
+			sim.add_mana(hero, GameRules.charge_share(int(val(&"first_blood", "mana"))))
 		_flash(sim, &"first_blood")
 	if has(&"adrenaline") and is_opening(sim):
 		if not _once.has("opening_kill"):

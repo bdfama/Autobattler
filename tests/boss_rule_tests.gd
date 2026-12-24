@@ -96,7 +96,7 @@ func _test_devour() -> void:
 	_play(sim, FIRE)
 	sim._take_events()
 	_to_tick(sim, 400)
-	t.check(_steps(sim, &"choke").size() == 1 and boss.stun_ticks == 30, "with nothing to eat he chokes for 3 seconds")
+	t.check(_steps(sim, &"choke").size() == 1 and boss.stun_ticks == 50, "with nothing to eat he chokes for a turn")
 
 
 func _test_six_hands() -> void:

@@ -195,7 +195,7 @@ func build_description(level: int = 1) -> String:
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
-				return "Full mana: " + text
+				return "When charged: " + text
 			if is_merged_spell():
 				text += " " + merge_text(level)
 			var bonus := level_bonus_text(level)
@@ -222,7 +222,7 @@ func level_bonus_text(level: int) -> String:
 				parts.append("cleanses 1, overheal becomes block")
 		SpellGroup.BUFF:
 			if level >= 3:
-				parts.append("+10 mana")
+				parts.append("+%d%% charge" % GameRules.charge_share(10))
 			if level >= 4:
 				parts.append("kills renew it")
 		SpellGroup.DEBUFF:
@@ -267,7 +267,7 @@ func _item_description(level: int) -> String:
 		parts.append("every %s attack deals +%d %s damage" % [which, nth_attack_damage * level, element_name(element).to_lower()])
 	if every_n_attacks > 0 and nth_attack_stun > 0.0:
 		var seconds := nth_attack_stun + nth_attack_stun_per_level * (level - 1)
-		parts.append("after every %d attacks, the next one stuns for %ss" % [every_n_attacks - 1, str(snappedf(seconds, 0.1))])
+		parts.append("after every %d attacks, the next one stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(seconds)])
 	return ", ".join(parts)
 
 
@@ -280,6 +280,11 @@ static func _ordinal(n: int) -> String:
 
 static func element_name(value: Element) -> String:
 	return Element.keys()[value].capitalize()
+
+
+## Turns a skill of your own (Kind.PLAYER) needs to charge.
+func player_charge_turns() -> int:
+	return 3 if combo_type == ComboType.DETONATE else 2
 
 
 static func combo_type_name(value: ComboType) -> String:

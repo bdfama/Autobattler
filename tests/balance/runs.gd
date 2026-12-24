@@ -97,46 +97,52 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var broken := 0
 	var biggest := 0
 	var love: CardInstance = run.bond_card() if talk_chance > 0 else null
+	var planned := 0 # the last turn whose cards were played
 	while not sim.finished:
 		for e in ev:
 			if e["type"] in ["energy_request", "energy_regen"]: deck.add_energy(e["amount"])
 			if e["type"] == "draw_request": deck.draw(e["count"])
 			if e["type"] == "add_curse": deck.shuffle_in(run.add_curse_card(db.get_card(StringName(e["card_id"]))))
-		if deck.advance(0.1):
-			for c in hand.duplicate():
-				if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
-		var keep := 0 # energy held back for the bond card
-		if love != null and sim.bond_ready():
-			keep = love.get_cost()
-			if keep <= deck.energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
-				deck.energy -= keep; keep = 0; sim.play_spell(love); casts += 1
-		var next: CardInstance = null
-		var smart := true
-		if sim.tick > 20 or solo or caster:
-			next = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
-			if next != null: smart = order >= 1.0 or dice.randf() < order
-			# A good player asks for a new hand when only cards are left that break the combo badly.
-			if smart and next != null:
-				var gain: float = BattleBot.worth(sim, next.data.combo_type, sim.outlook(next))
-				if gain < -0.35: next = null
-			if smart and next == null:
-				if deck.is_spent(): brewed += slot_leftovers(sim, deck)
-				deck.redraw()
-		for c in ([next] if smart and next != null else ([] if smart else hand.duplicate())):
-			if c.data.is_castable() and c.get_cost() <= deck.energy - keep and (sim.tick > 20 or solo or caster) and not sim.finished:
-				
-				deck.pay(c); sim.play_spell(c); played += 1
-				if not run.use_spell(c): deck.put_away(c)
-				break
-		if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
-		elif order > 0.0 and not sim.finished:
-			for card in sim.ready_skills():
-				if not ignored.has(card["unit"]): ignored[card["unit"]] = dice.randf() >= order
-			for unit in ignored.keys():
-				if not sim.ready_skills().any(func(card): return card["unit"] == unit): ignored.erase(unit)
-			for card in sim.ready_skills():
-				if ignored.get(card["unit"], false) and card["playable"] and not sim.finished: sim.play_skill(card["unit"])
-			if not sim.finished and not ignored.values().has(true): BattleBot.play_skills(sim)
+		if sim.planning:
+			if sim.turn > planned:
+				planned = sim.turn
+				if planned > 1: deck.new_hand()
+				for c in hand.duplicate():
+					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
+			var keep := 0 # energy held back for the bond card
+			if love != null and sim.bond_ready():
+				keep = love.get_cost()
+				if keep <= deck.energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
+					deck.energy -= keep; keep = 0; sim.play_spell(love); casts += 1
+			# The player's commands of this turn: cards while they are worth it, skills in between.
+			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
+			while not sim.finished:
+				var next: CardInstance = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
+				var smart := next == null or order >= 1.0 or dice.randf() < order
+				# A good player leaves a card that breaks the combo badly.
+				if smart and next != null and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
+				if not smart:
+					next = null
+					for c in hand:
+						if c.data.is_castable() and c.get_cost() <= deck.energy - keep:
+							next = c
+							break
+				if next == null or not deck.pay(next): break
+				sim.play_spell(next); played += 1
+				if not run.use_spell(next): deck.put_away(next)
+				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
+			if not sim.finished: brewed += slot_leftovers(sim, deck)
+			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
+			elif order > 0.0 and not sim.finished:
+				for card in sim.ready_skills():
+					if not ignored.has(card["unit"]): ignored[card["unit"]] = dice.randf() >= order
+				for unit in ignored.keys():
+					if not sim.ready_skills().any(func(card): return card["unit"] == unit): ignored.erase(unit)
+				for card in sim.ready_skills():
+					if ignored.get(card["unit"], false) and card["playable"] and not sim.finished: sim.play_skill(card["unit"])
+				if not sim.finished and not ignored.values().has(true): BattleBot.play_skills(sim)
+			deck.end_turn()
+			sim.end_turn()
 		ev = sim.step()
 		ticks += 1.0; average += sim.mult.value(); peak = maxf(peak, sim.mult.value())
 		for e in ev:
@@ -177,10 +183,10 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
-## The cards you cannot pay go in the recipe slot while they keep a recipe possible (RECIPES=0: never).
+## The cards left in the hand go in the recipe slot while they keep a recipe possible (RECIPES=0: never).
 ## This player knows the whole book, so a new one is weaker. Returns the recipes set off.
 func slot_leftovers(sim, deck: FightDeck) -> int:
-	while not deck.is_new_hand_coming():
+	while true:
 		var card := BattleBot.pick_slot(sim, typed_hand(deck.hand))
 		if card == null: return 0
 		var elements: Array[int] = sim.recipes.elements()

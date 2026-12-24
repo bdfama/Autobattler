@@ -15,4 +15,4 @@ func describe(level: int) -> String:
 
 
 func describe_in(_level: int, circle: bool) -> String:
-	return "Strip buffs and block from %s, %ds Weak per kind" % [noun(circle), weak_seconds]
+	return "Strip buffs and block from %s, Weak for %s per kind" % [noun(circle), GameRules.duration_text(weak_seconds)]

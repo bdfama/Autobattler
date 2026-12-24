@@ -1,21 +1,24 @@
 class_name RecipeSlot
 extends Control
-## The recipe slot of the fight screen (338x146): four cells, the wheel at this Mult and the
+## The recipe slot of the fight screen (338x170): four cells, the wheel at this Mult and the
 ## known recipes that still fit. The screen calls setup() and then refresh(open) after every
 ## change; `takes(point)` says whether a dropped card may go in.
 
 signal clicked
+## A filled place with a card was clicked: give it back.
+signal take_requested(index: int)
 ## The book was opened from the slot's "Recipes" button.
 signal book_opened(view: RecipeBookView)
 
-const SIZE := Vector2(338, 146)
+const SIZE := Vector2(338, 170)
 const CELL := Vector2(72, 54)
-const CELLS_AT := Vector2(13, 38)
+const CELLS_AT := Vector2(13, 60)
 const CELL_GAP := 80.0
 
 var _rules: RecipeRules
 var _book: RecipeBook
 var _open := false
+var _dragging := false
 var _content: Control
 var _time := 0.0
 var _flash: Tween
@@ -46,7 +49,17 @@ func _ready() -> void:
 	(get_node("RecipesButton") as RecipeBookButton).host = get_parent() as Control
 
 
-## Draws the slot again; `open` = the energy is spent, so cards may go in.
+## A card from the hand is being dragged: the slot lights up.
+func set_dragging(on: bool) -> void:
+	_dragging = on
+	queue_redraw()
+
+
+func is_highlighted() -> bool:
+	return _dragging and _open
+
+
+## Draws the slot again; `open` = it is your turn, so cards may go in.
 func refresh(open: bool) -> void:
 	_open = open
 	for child in _content.get_children():
@@ -56,15 +69,21 @@ func refresh(open: bool) -> void:
 	var fitting := _fitting(have)
 	var best: RecipeData = fitting[0] if not have.is_empty() and not fitting.is_empty() else null
 	var right := best.right_count(have) if best != null else 0
-	var heading := RecipeKit.text_label("Recipe", 24, UiKit.GOLD, UiKit.title_font())
-	heading.position = Vector2(13, 6)
+	var heading := RecipeKit.text_label("Recipe slot, free", 22, UiKit.GOLD, UiKit.title_font())
+	heading.name = "Heading"
+	heading.position = Vector2(13, 7)
 	_content.add_child(heading)
 	var wheel := _rules.wheel_now()
 	var range_label := RecipeKit.text_label("Wheel " + RecipeKit.wheel_range(wheel), 15,
 			RecipeKit.wheel_colors(wheel)[2])
 	range_label.name = "Wheel"
-	range_label.position = Vector2(88, 11)
+	range_label.add_theme_font_size_override("font_size", 13)
+	range_label.position = Vector2(160, 13)
 	_content.add_child(range_label)
+	var how := RecipeKit.text_label("Drag a card here, or right click it.", 14, UiKit.INK if _open else UiKit.MUTED)
+	how.name = "How"
+	how.position = Vector2(13, 36)
+	_content.add_child(how)
 	for i in RecipeRules.SIZE:
 		_add_cell(i, best, right, have.size())
 	_add_status(have, fitting)
@@ -132,8 +151,16 @@ func _add_cell(index: int, best: RecipeData, right: int, filled: int) -> void:
 		var mark := RecipeKit.icon(entry["element"], side)
 		mark.position = CELL - Vector2(side + 2, side + 2) if art != null else (CELL - Vector2(side, side)) / 2.0
 		cell.add_child(mark)
-		cell.tooltip_text = entry["name"]
-		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		var back: bool = entry["card"] != null
+		cell.tooltip_text = "%s\n%s" % [entry["name"], "Click to take it back" if back else "A hero skill stays in"]
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP if back else Control.MOUSE_FILTER_PASS
+		if back:
+			cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			cell.gui_input.connect(func(event: InputEvent) -> void:
+				var click := event as InputEventMouseButton
+				if click != null and click.button_index == MOUSE_BUTTON_LEFT and not click.pressed:
+					cell.accept_event()
+					take_requested.emit(index))
 	elif best != null and index == filled and right == filled and index < _book.order_known(best.id):
 		var ghost := RecipeKit.icon(best.order[index], 32, 0.38)
 		ghost.name = "Ghost"
@@ -145,17 +172,17 @@ func _add_status(have: Array[int], fitting: Array[RecipeData]) -> void:
 	if have.is_empty() or fitting.is_empty():
 		var words := "No recipe you know. Try something new?"
 		if have.is_empty():
-			words = "Put 4 elements in for a super skill." if _open else "Opens when your energy is spent."
+			words = "4 elements make a super skill." if _open else "Wait for your turn."
 		var note := RecipeKit.text_label(words, 15, UiKit.INK if _open else UiKit.MUTED)
 		note.name = "Note"
-		note.position = Vector2(13, 101)
+		note.position = Vector2(13, 123)
 		_content.add_child(note)
 		return
 	for i in mini(2, fitting.size()):
 		var recipe := fitting[i]
 		var row := HBoxContainer.new()
 		row.name = "Fit_%d" % i
-		row.position = Vector2(13, 97 + i * 21)
+		row.position = Vector2(13, 119 + i * 23)
 		row.size = Vector2(SIZE.x - 26, 20)
 		row.add_theme_constant_override("separation", 4)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -175,18 +202,19 @@ func _add_status(have: Array[int], fitting: Array[RecipeData]) -> void:
 
 
 func _process(delta: float) -> void:
-	if _open:
+	if _dragging:
 		_time += delta
 		queue_redraw()
 
 
 func _draw() -> void:
 	var full := _rules.slot.size() >= RecipeRules.SIZE
-	var border := UiKit.TRIM_LIGHT if full else (UiKit.GLOW if _open else Color("55605f"))
+	var lit := is_highlighted()
+	var border := UiKit.TRIM_LIGHT if full or lit else (UiKit.GLOW if _open else Color("55605f"))
 	draw_style_box(UiKit.panel_style(UiKit.INSET, border), Rect2(Vector2.ZERO, SIZE))
-	if _open and not full:
-		var pulse := 0.5 + 0.5 * sin(_time * 5.0)
-		draw_rect(Rect2(Vector2(-2, -2), SIZE + Vector2(4, 4)), Color(UiKit.GLOW, 0.25 + 0.5 * pulse), false, 3.0)
+	if lit:
+		var pulse := 0.5 + 0.5 * sin(_time * 7.0)
+		draw_rect(Rect2(Vector2(-4, -4), SIZE + Vector2(8, 8)), Color(UiKit.GLOW, 0.5 + 0.5 * pulse), false, 5.0)
 
 
 func _gui_input(event: InputEvent) -> void:

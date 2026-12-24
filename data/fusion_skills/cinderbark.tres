@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"cinderbark"
 display_name = "Ember Shell"
-description = "For {seconds}s take {less}% less damage. Then explode on adjacent enemies for {share}% of what this hero took."
+description = "For 1 turn take {less}% less damage. Then explode on adjacent enemies for {share}% of what this hero took."
 values = {"seconds": 5.0, "less": 40.0, "share": 50.0}

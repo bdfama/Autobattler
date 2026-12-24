@@ -1,6 +1,6 @@
 class_name ManaEffect
 extends Effect
-## Gives (positive) or drains (negative) mana. A given bar casts with the next mana, not at once.
+## Gives (positive) or drains (negative) mana. Amounts are old mana points (GameRules.charge_share).
 
 @export var amount: int = 20
 @export var per_level: int = 0
@@ -18,9 +18,9 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 		if empty:
 			sim.drain_mana(t, t.mana)
 		elif get_amount(level) < 0:
-			sim.drain_mana(t, -get_amount(level))
+			sim.drain_mana(t, -GameRules.charge_share(get_amount(level)))
 		else:
-			sim.add_mana(t, get_amount(level))
+			sim.add_mana(t, GameRules.charge_share(get_amount(level)))
 
 
 func describe(level: int) -> String:
@@ -29,7 +29,7 @@ func describe(level: int) -> String:
 
 func describe_in(level: int, circle: bool) -> String:
 	if empty:
-		return "Empty the mana of " + noun(circle)
+		return "Empty the charge of " + noun(circle)
 	if get_amount(level) < 0:
-		return "Drain %d mana from %s" % [-get_amount(level), noun(circle)]
-	return "Give %d mana to %s" % [get_amount(level), noun(circle)]
+		return "Drain %d%% charge from %s" % [-GameRules.charge_share(get_amount(level)), noun(circle)]
+	return "Give %d%% charge to %s" % [GameRules.charge_share(get_amount(level)), noun(circle)]

@@ -54,8 +54,8 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 		var casts: Array = [p_keep.data, p_other.data].filter(func(c: CardData) -> bool: return not c.is_passive())
 		var combo := result.fused_combo()
 		if combo != null:
-			var old_mana: int = casts.map(func(c: CardData) -> int: return c.skill_mana).min()
-			rows.append(_change("mana", "Mana for You to cast it (heroes use their own mana bar)", old_mana, combo.mana, "", true))
+			var old_turns: int = casts.map(func(c: CardData) -> int: return SkillInfo.card_turns(c)).min()
+			rows.append(_change("mana", "Turns for You to charge it (heroes use their own bar)", old_turns, 1, "", true))
 		return rows.filter(func(r: Dictionary) -> bool: return r["id"] != "mana" or r["better"] != 0)
 	var units := _units(p_keep, p_other, result)
 	var before: BattleUnit = units[0]
@@ -65,9 +65,8 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 	rows.append(_change("magic", "Magic damage", before.magic_power, after.magic_power, "%"))
 	rows.append(_change("skill", "Skills it casts", _skill_count(p_keep), _skill_count(result)))
 	rows.append(_change("slot", "Slots for loose skills", p_keep.item_slots(), result.item_slots()))
-	var ticks := float(BattleSim.TICKS_PER_SECOND)
 	for row: Dictionary in [
-			_change("speed", "Seconds per attack", snappedf(before.attack_ticks / ticks, 0.1), snappedf(after.attack_ticks / ticks, 0.1), "s", true),
+			_change("speed", "Hits per turn", snappedf(before.hits_per_turn(), 0.1), snappedf(after.hits_per_turn(), 0.1)),
 			_change("range", "Attack range", before.attack_range, after.attack_range),
 			_change("crit", "Crit chance", before.crit_chance, after.crit_chance, "%"),
 			_change("armor", "Damage resist", before.armor, after.armor, "%"),
@@ -121,7 +120,7 @@ static func _skills_of(card: CardInstance) -> Array[Dictionary]:
 	if combo != null:
 		var level := mini(card.level, card.part_level)
 		return [_skill(combo.display_name, EffectIcons.of_effects(combo.effects, level, combo.element_a), combo.build_description(level),
-			combo.element_a, combo.mana)]
+			combo.element_a, 1)]
 	return _half_skills(card, false) + _half_skills(card, true)
 
 
@@ -131,11 +130,11 @@ static func _half_skills(card: CardInstance, of_part: bool) -> Array[Dictionary]
 		return []
 	var level := card.part_level if of_part else card.level
 	return [_skill(source.display_name, EffectIcons.of_skill_card(source, level), source.build_description(level),
-		source.element, 0 if source.is_passive() else source.skill_mana)]
+		source.element, SkillInfo.card_turns(source))]
 
 
-static func _skill(title: String, parts: Array[Dictionary], text: String, element: int, mana: int) -> Dictionary:
-	return {"kind": "skill", "parts": parts, "text": "%s\n%s" % [title, text], "info": SkillInfo.make(title, text, element, mana)}
+static func _skill(title: String, parts: Array[Dictionary], text: String, element: int, turns: int) -> Dictionary:
+	return {"kind": "skill", "parts": parts, "text": "%s\n%s" % [title, text], "info": SkillInfo.make(title, text, element, turns)}
 
 
 ## Fusing two skill cards, per skill what happens: {"from": the card it belongs to, "state",

@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"thief"
-values = {"dealt": 100.0, "seconds": 6.0, "cost_resist": 5.0}
+values = {"dealt": 100.0, "seconds": 5.0, "cost_resist": 5.0}
 mods = Array[Dictionary]([])
-text = "After setting off a reaction, a hero's attacks take that enemy's element and deal +{dealt}% damage to it for {seconds}s. The hero has -{cost_resist}% resist to its own element meanwhile."
+text = "After setting off a reaction, a hero's attacks take that enemy's element and deal +{dealt}% damage to it for 1 turn. The hero has -{cost_resist}% resist to its own element meanwhile."
 growth = 0
 max_stacks = 0
 needs = ""

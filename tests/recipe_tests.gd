@@ -219,7 +219,7 @@ func _test_end_and_bot() -> void:
 	_fill(sim, [DARK, DARK, LIGHT, LIGHT])
 	for foe in sim.living(BattleSim.Team.ENEMY):
 		foe.hp = 0
-	sim.step()
+	t.step(sim)
 	t.check(sim.finished and sim.recipes.pending().is_empty() and not sim.recipes.brew() and not sim.recipes.can_slot(),
 		"a waiting brew is dropped when the fight ends")
 	sim = _fight(_recipe(100.0))

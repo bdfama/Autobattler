@@ -1,7 +1,7 @@
 class_name RailTile
 extends Control
 ## One charging skill: the hero's portrait, the skill picture turning from grey to color left to
-## right, element and combo type, and how long it takes.
+## right, element and combo type, and how many turns it needs.
 
 signal pressed_down(at: Vector2)
 
@@ -14,6 +14,8 @@ var info: Dictionary = {}
 var charge: float = 0.0
 var in_hand: bool = false
 var walking: bool = false
+## Turns a whole bar takes: the charge is shown in that many blocks.
+var blocks: int = 1
 var element: int = CardData.Element.NEUTRAL
 var _art := TextureRect.new()
 var _shade := Control.new()
@@ -43,7 +45,10 @@ func _init() -> void:
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shade.draw.connect(func() -> void:
 		var left := roundf(size.x * (charge if not in_hand else 0.0))
-		_shade.draw_rect(Rect2(left, 0, size.x - left, size.y), Color(0.05, 0.07, 0.09, 0.72)))
+		_shade.draw_rect(Rect2(left, 0, size.x - left, size.y), Color(0.05, 0.07, 0.09, 0.72))
+		if not in_hand:
+			for i in range(1, blocks):
+				_shade.draw_rect(Rect2(roundf(size.x * i / blocks) - 1, 0, 3, size.y), UiKit.INK))
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_shade)
 	move_child(_shade, 2)
@@ -85,7 +90,7 @@ func fit(height: float) -> void:
 
 
 func _text_size() -> void:
-	var full := 19 if in_hand else 24
+	var full := 19
 	_text.add_theme_font_size_override("font_size", mini(full, maxi(14, int(size.y) - 12)))
 
 
@@ -110,7 +115,9 @@ func time_text() -> String:
 	return _text.text
 
 
-func set_state(p_charge: float, ready: bool, p_walking: bool, blocked: String, seconds: int) -> void:
+func set_state(p_charge: float, ready: bool, p_walking: bool, blocked: String, turns: int,
+		p_blocks: int = 1) -> void:
+	blocks = p_blocks
 	charge = 1.0 if ready else clampf(p_charge, 0.0, 1.0)
 	in_hand = ready
 	walking = p_walking
@@ -121,7 +128,7 @@ func set_state(p_charge: float, ready: bool, p_walking: bool, blocked: String, s
 	elif ready:
 		_text.text = "In hand"
 	else:
-		_text.text = "%ds" % seconds if seconds > 0 else "%d%%" % floori(charge * 100.0)
+		_text.text = "%d turn%s" % [turns, "" if turns == 1 else "s"] if turns > 0 else "Ready"
 	_text.add_theme_color_override("font_color", UiKit.WORSE if blocked != "" else (IN_HAND if ready else UiKit.INK))
 	_text_size()
 	_art.modulate = Color(0.4, 0.4, 0.4) if ready else Color(0.85, 0.85, 0.85)

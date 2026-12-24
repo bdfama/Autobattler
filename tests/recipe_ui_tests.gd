@@ -68,7 +68,7 @@ func _test_slot() -> void:
 	var slot: Control = load("res://scripts/ui/recipe_slot.gd").new().setup(sim.recipes, book)
 	t.root.add_child(slot)
 	await t.process_frame
-	t.check(_texts(slot).has("Opens when your energy is spent.") and not slot.get_node("RecipesButton").visible,
+	t.check(_texts(slot).has("Wait for your turn.") and _texts(slot).has("Recipe slot, free") and not slot.get_node("RecipesButton").visible,
 			"closed slot says when it opens, no book button yet")
 	t.check(not slot.takes(slot.get_global_rect().get_center()), "a closed slot takes nothing")
 	slot.refresh(true)

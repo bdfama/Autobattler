@@ -19,7 +19,7 @@ on_dice = false
 [resource]
 script = ExtResource("3")
 id = &"zero_mana_juggernaut"
-display_name = "Zero-Mana Juggernaut"
+display_name = "Zero-Charge Juggernaut"
 art = ExtResource("art")
 rarity = 4
 needs_heroes = true

@@ -83,13 +83,14 @@ func fight(card, k: int, level: int) -> Array:
 	sim.start()
 	var cast := false
 	while not sim.finished and sim.living(0).size() > 0:
-		if card != null and not cast and ready(card, sim):
+		if card != null and not cast and sim.planning and ready(card, sim):
 			var focus = null # player cards go on the front hero
 			if card.kind == 3:
 				for u in sim.living(0):
 					if not u.is_commander and (focus == null or u.cell.y < focus.cell.y): focus = u
 			sim.play_spell(CI.new(card, level), focus); cast = true
 			if sim.finished: break
+		sim.end_turn()
 		sim.step()
 	if sim.winner == "player":
 		var left := 0.0

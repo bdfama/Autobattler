@@ -60,6 +60,16 @@ func show_hp(hp: int, max_hp: int, block: int, statuses: String) -> void:
 func set_mana(mana: int, max_mana: int) -> void:
 	_mana_back.visible = max_mana > 0
 	_mana.size.x = _mana_back.size.x * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
+	var count := maxi(roundi(float(max_mana) / GameRules.CHARGE_PER_TURN), 1)
+	for cut in _mana_back.get_children().filter(func(c: Node) -> bool: return c != _mana):
+		cut.free()
+	for i in range(1, count):
+		var cut := ColorRect.new()
+		cut.color = Color.BLACK
+		cut.position = Vector2(roundf(_mana_back.size.x * i / count) - 1, 0)
+		cut.size = Vector2(3, 5)
+		cut.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mana_back.add_child(cut)
 
 
 ## True on the bar or its twin.

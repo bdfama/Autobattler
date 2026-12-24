@@ -11,7 +11,8 @@ const FORM_NAMES: Array[String] = ["Weakened", "Awakened", "Ultimate"]
 ## Also what BossRules matches on.
 @export var id: StringName
 @export var display_name: String = ""
-## Full text per form; `{key}` is replaced by that form's entry of `values`.
+## Full text per form; `{key}` is replaced by that form's entry of `values`, "seconds" and "stun"
+## as whole turns ("6 turns").
 @export var texts: Array[String] = []
 ## Key -> one number per form.
 @export var values: Dictionary = {}
@@ -40,5 +41,8 @@ func text(act: int) -> String:
 	var numbers := {}
 	for key: String in values:
 		var number := value(key, act)
-		numbers[key] = str(int(number)) if is_equal_approx(number, roundf(number)) else str(number)
+		if key in ["seconds", "stun"]:
+			numbers[key] = GameRules.turns_text(number)
+		else:
+			numbers[key] = str(int(number)) if is_equal_approx(number, roundf(number)) else str(number)
 	return texts[mini(form_of(act), texts.size() - 1)].format(numbers)

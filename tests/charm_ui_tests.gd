@@ -52,7 +52,7 @@ func _test_texts() -> void:
 ## Steps the fight until `type` happens and hands the charm and mult events to the bar.
 func _until_charm(sim: BattleSim, bar: Control) -> Dictionary:
 	for i in 200:
-		var events := sim.step()
+		var events: Array[Dictionary] = t.step(sim)
 		var found := {}
 		for event in events:
 			if event["type"] in ["charm", "mult"]:
@@ -88,7 +88,7 @@ func _test_fight() -> void:
 			and bar.get_node("Charm_2").get_meta(&"state") == &"calm" and first.find_child("Time", true, false) == null,
 			"the first seat charges, the second is next")
 	for i in 5:
-		sim.step()
+		t.step(sim)
 	bar.advance(0.0)
 	var fill: float = first.get_meta(&"fill")
 	bar.advance(0.5)
@@ -113,7 +113,7 @@ func _test_fight() -> void:
 	t.check(bar.get_node("Rest").visible and first.get_meta(&"state") == &"calm", "the rest shows after the lap")
 	var share: float = bar.get_node("Rest").get_meta(&"share")
 	for i in 10:
-		sim.step()
+		t.step(sim)
 	bar.advance(0.0)
 	t.check(bar.get_node("Rest").get_meta(&"share") < share, "and runs out")
 	await t.process_frame

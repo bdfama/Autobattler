@@ -97,7 +97,7 @@ func _cast(sim: BattleSim, id: String) -> Array[Dictionary]:
 func _steps(sim: BattleSim, seconds: float) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for i in int(round(seconds * BattleSim.TICKS_PER_SECOND)):
-		events.append_array(sim.step())
+		events.append_array(t.step(sim))
 	return events
 
 
@@ -431,7 +431,7 @@ func _test_two_minds() -> void:
 	foes[0].is_boss = true
 	_cast(sim, "gravemind_unit")
 	events = _steps(sim, seconds)
-	t.check(_lost(foes[0]) == 10 * seconds / 2 and _ends(events) == 1, "a lone boss hits itself, half as long")
+	t.check(_lost(foes[0]) == 10 * (seconds / 2) and _ends(events) == 1, "a lone boss hits itself, half as long: %d %d %s" % [_lost(foes[0]), _ends(events), seconds])
 	sim = _fight(["gravemind_unit", "briarwyn"], [BondData.LOVE, 0])
 	_cast(sim, "gravemind_unit")
 	sim.units[0].hp = 0
@@ -635,7 +635,7 @@ func _test_determinism() -> void:
 			events.append_array(_steps(sim, 3.0))
 			events.append_array(_cast(sim, all[i]))
 			while not sim.finished:
-				events.append_array(sim.step())
+				events.append_array(t.step(sim))
 			var summary := "%s %d %d" % [sim.winner, sim.tick, events.size()]
 			for unit in sim.units:
 				summary += " %d" % unit.hp

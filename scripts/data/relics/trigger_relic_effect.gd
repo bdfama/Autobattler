@@ -63,7 +63,7 @@ func _run(sim: BattleSim) -> bool:
 		sim.apply_relic_effects(effects, source, element)
 	if mana > 0:
 		for unit in sim.everyone():
-			sim.gain_mana(unit, mana)
+			sim.gain_mana(unit, GameRules.charge_share(mana))
 	return true
 
 
@@ -80,7 +80,7 @@ func describe() -> String:
 			text += " (+%d per world)" % growth
 		parts.append(text)
 	if mana > 0:
-		parts.append("Everyone gains %d mana" % mana)
+		parts.append("Everyone gains %d%% charge" % GameRules.charge_share(mana))
 	return "%s: %s" % [_when(), ", ".join(parts)]
 
 
@@ -92,11 +92,11 @@ func _when() -> String:
 		Trigger.FIRST_ATTACK:
 			return "Everyone's first attack"
 		Trigger.EARLY_ATTACK:
-			return "Every attack in the first %d seconds" % seconds
+			return "Every attack in the first %s" % GameRules.turns_text(seconds)
 		Trigger.AT_TIME:
-			return "After %d seconds%s" % [seconds, who]
+			return "After %s%s" % [GameRules.turns_text(seconds), who]
 		Trigger.EVERY:
-			return "Every %d seconds%s" % [seconds, who]
+			return "Every %s%s" % [GameRules.turns_text(seconds), who]
 		Trigger.ENEMY_DIED:
 			return "When an enemy dies" + who
 		Trigger.HALF_HP:

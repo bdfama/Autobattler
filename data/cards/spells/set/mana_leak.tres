@@ -21,12 +21,12 @@ target = 8
 [resource]
 script = ExtResource("c")
 id = &"mana_leak"
-display_name = "Mana Leak"
+display_name = "Charge Leak"
 element = 4
 rarity = 2
 cost = 1
 art = ExtResource("a")
-flavor_text = "Drains Mana and slows mana gain."
+flavor_text = "Drains charge and slows charge gain."
 spell_group = 4
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
 max_uses = 2

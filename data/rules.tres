@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("15_p66nj")
-skill_card_seconds = 10.0
 enemy_hp_factor = 5.0
 elite_hp_factor = 4.6
 boss_hp_factor = 2.8

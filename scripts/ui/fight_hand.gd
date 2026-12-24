@@ -3,8 +3,8 @@ extends Control
 ## The hand of the fight screen: deck cards and the ready hero skills as the same cards. Equal
 ## ones stack, the player sorts and filters them; many overlap, none leaves the screen.
 ## The battle screen gives the items with `set_items`, one per card:
-## {"key", "card" or "unit", "element", "type", "info" (CardFace), "dimmed", "time_left" (-1 for
-## deck cards), "urgency" (lower is played first), "fit" (lower fits better), "outcome" ("gain", "keep",
+## {"key", "card" or "unit", "element", "type", "info" (CardFace), "dimmed",
+## "urgency" (lower is played first), "fit" (lower fits better), "outcome" ("gain", "keep",
 ## "break", "detonate"), "strip" [top, bottom, color]}
 
 ## A card of the deck was clicked.
@@ -17,7 +17,7 @@ signal card_input(event: InputEvent, view: HandCard)
 signal hover_changed(view: HandCard)
 
 const LEFT := 340.0
-const WIDTH := 912.0
+const WIDTH := 780.0 # End turn stands right of it.
 const TOP := 590.0
 const HOVER_TOP := 442.0
 const SELECTED_TOP := 552.0
@@ -140,7 +140,6 @@ func set_items(p_items: Array[Dictionary]) -> void:
 		view.set_face(top["info"])
 		view.set_count(stack.size())
 		view.set_dimmed(top.get("dimmed", false))
-		view.set_time(top.get("time_left", -1.0))
 		view.set_outcome(top.get("outcome", ""))
 		var strip: Array = top.get("strip", ["", "", Color.WHITE])
 		view.set_strip(strip[0], strip[1], strip[2])
@@ -159,6 +158,23 @@ func set_items(p_items: Array[Dictionary]) -> void:
 	_layout()
 	for view in fresh:
 		_fly_in(view)
+
+
+## The turn ends: these deck cards drop out of the hand, so it shows that they are thrown away.
+func toss(cards: Array) -> void:
+	for key: String in _cards.keys():
+		var view: HandCard = _cards[key]
+		if view.instance == null or not cards.has(view.instance):
+			continue
+		_cards.erase(key)
+		_order.erase(view)
+		view.name = "Tossed"
+		view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tween := view.create_tween().set_parallel()
+		tween.tween_property(view, "position:y", view.position.y + 130.0, 0.35).set_ease(Tween.EASE_IN)
+		tween.tween_property(view, "modulate:a", 0.0, 0.35)
+		tween.chain().tween_callback(view.queue_free)
+	_hovered = ""
 
 
 func _make(key: String) -> HandCard:

@@ -22,5 +22,5 @@ love_line = "New order, written by myself: protect you. Not the team. You."
 love_answer = "I never ordered that. I love you."
 love_reply = "Correct. That is why it counts."
 skill_name = "Priority: You"
-description = "For {seconds}s it takes every hit on your side for {less}% less. Then it fires that damage back as one beam."
-values = {"seconds": 4.0, "less": 40.0, "share": 100.0, "minimum_power": 1.0}
+description = "For 1 turn it takes every hit on your side for {less}% less. Then it fires that damage back as one beam."
+values = {"seconds": 5.0, "less": 40.0, "share": 100.0, "minimum_power": 1.0}

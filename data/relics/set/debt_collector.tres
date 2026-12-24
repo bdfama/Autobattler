@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"debt"
-values = {"mana": 30.0, "cost_mana": 50.0, "cost_seconds": 8.0}
+values = {"mana": 30.0, "cost_mana": 50.0, "cost_seconds": 10.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "smana", "value": "mana"}])
-text = "Heroes start with +{mana} mana. After its first skill a hero has -{cost_mana}% mana regen for {cost_seconds}s."
+text = "Heroes start with +60% charge. After its first skill a hero has -{cost_mana}% charge speed for 2 turns."
 growth = 0
 max_stacks = 0
 needs = ""

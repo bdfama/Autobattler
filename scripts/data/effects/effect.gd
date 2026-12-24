@@ -89,7 +89,7 @@ func noun(circle: bool) -> String:
 		Target.STRONGEST_ENEMY:
 			return ("the %d strongest enemies" % n if n > 1 else "the strongest enemy") + inside
 		Target.FULLEST_ENEMY:
-			return ("the %d enemies with the most mana" % n if n > 1 else "the enemy with the most mana") + inside
+			return ("the %d enemies with the most charge" % n if n > 1 else "the enemy with the most charge") + inside
 		Target.STRONGEST_ALLY:
 			if n > 1:
 				return "%s %d strongest heroes%s" % ["the" if circle else "your", n, inside]

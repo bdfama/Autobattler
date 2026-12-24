@@ -22,5 +22,5 @@ love_line = "I count everything that leaves. I never want to count you."
 love_answer = "I am staying. I love you."
 love_reply = "Then I will count the days together. One."
 skill_name = "One Breath"
-description = "Enemies stand still for {seconds}s (bosses half) while {arrows} arrows of {damage} damage fly."
+description = "Enemies get a short stun (bosses half) while {arrows} arrows of {damage} damage fly."
 values = {"seconds": 2.0, "arrows": 6.0, "damage_power": 0.6}

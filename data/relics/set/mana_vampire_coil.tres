@@ -10,7 +10,7 @@ script = ExtResource("2")
 rule = &"mana_vampire"
 values = {"drain": 4.0, "cost_dealt": 10.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "dealt", "value": "-cost_dealt"}])
-text = "Hero attacks drain {drain} mana and keep half of it. Heroes deal -{cost_dealt}% damage."
+text = "Hero attacks drain 8% of a skill bar and keep half of it. Heroes deal -{cost_dealt}% damage."
 growth = 0
 max_stacks = 0
 needs = ""
@@ -19,7 +19,7 @@ on_dice = true
 [resource]
 script = ExtResource("3")
 id = &"mana_vampire_coil"
-display_name = "Mana Vampire Coil"
+display_name = "Charge Vampire Coil"
 art = ExtResource("art")
 rarity = 2
 needs_heroes = true
