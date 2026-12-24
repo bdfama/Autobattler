@@ -11,4 +11,4 @@ order = Array[int]([4, 4, 4, 5])
 text = "One star in the dark. Hits one enemy hard."
 fx = &"pillar"
 hits_all = false
-power = 0.79
+power = 1.98

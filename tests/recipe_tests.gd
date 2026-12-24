@@ -19,7 +19,7 @@ func run() -> void:
 	_test_brew()
 	_test_miss()
 	_test_move()
-	_test_partial()
+	_test_wrong_order()
 	_test_upgrades()
 	_test_levels_and_acts()
 	_test_curses()
@@ -154,7 +154,7 @@ func _test_miss() -> void:
 	_fill(sim, [FIRE, FIRE, WATER, WATER])
 	sim.recipes.seal()
 	var plan := sim.recipes.pending()
-	t.check(plan["recipe"] == null and plan["partial"] == null and plan["part"] == -1 and plan["damage"] == roundi(200 * mult) and sim.rng.state == state,
+	t.check(plan["recipe"] == null and plan["part"] == -1 and plan["damage"] == roundi(200 * mult) and sim.rng.state == state,
 		"miss: half x Mult, no wheel")
 	var foes := sim.living(BattleSim.Team.ENEMY)
 	for foe in foes:
@@ -290,40 +290,29 @@ func _test_move() -> void:
 	t.check(not sim.recipes.move(1, 1) and not sim.recipes.move(-1, 0) and not sim.recipes.move(0, 3), "bad moves")
 
 
-func _test_partial() -> void:
-	var recipe := _recipe(1.0)
-	recipe.burn = 3
-	recipe.next_mult = 3.0
-	var weak := _recipe(0.1)
-	weak.id = &"weak"
-	for right: int in [2, 3]:
+## Davy: the right elements in the wrong order do half the damage, anything else is wrong.
+func _test_wrong_order() -> void:
+	var rules: GameRules = t.lib.rules
+	for order: Array in [[DARK, DARK, LIGHT, LIGHT], [LIGHT, LIGHT, DARK, DARK], [DARK, LIGHT, DARK, LIGHT]]:
+		var recipe := _recipe(1.0)
+		recipe.burn = 3
 		var sim := _fight(recipe)
-		sim.use_recipes([weak, recipe] as Array[RecipeData], {})
-		sim.mult.count_card(FIRE, 1)
 		var mult := sim.mult.value()
-		var state := sim.rng.state
-		_fill(sim, [DARK, DARK, WATER, WATER] if right == 2 else [DARK, DARK, LIGHT, WATER])
+		_fill(sim, order)
 		sim.recipes.seal()
 		var plan := sim.recipes.pending()
-		var share: float = t.lib.rules.recipe_partial_shares[right - 2]
-		t.check(plan["recipe"] == null and plan["partial"] == recipe and plan["right"] == right and plan["mult"] == mult + right,
-			"partial of %d, the harder hit" % right)
-		t.check(plan["damage"] == roundi(roundi(400 * 2.0 * share) * (mult + right)) and plan["part"] == -1
-			and plan["factor"] == 1.0 and sim.rng.state == state, "partial damage, no wheel")
+		var share := 1.0 if order == Array(recipe.order) else rules.recipe_wrong_order
+		t.check(plan["recipe"] == recipe and plan["order"] == share and plan["mult"] == mult + rules.recipe_mult, "order %s" % [order])
+		t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * share), "half damage in the wrong order")
 		var foes := sim.living(BattleSim.Team.ENEMY)
-		for foe in foes:
-			foe.element = CardData.Element.NEUTRAL
-		sim.take_events()
 		sim.recipes.brew()
-		var event: Dictionary = sim.take_events()[0]
-		t.check(event["id"] == &"test" and event["partial"], "partial event")
-		t.check(_lost(foes).all(func(n: int) -> bool: return n == plan["damage"])
-			and foes[0].get_status(BattleUnit.Status.BURN) == 0, "hits its targets, no extras")
-		t.check(sim.mult.value() == mult and sim.mult.streak == 1, "a partial keeps the combo")
-	var low := _fight(_recipe(0.001))
-	_fill(low, [DARK, DARK, WATER, WATER])
-	low.recipes.seal()
-	t.check(low.recipes.pending()["base"] == roundi(400 * t.lib.rules.recipe_miss_share), "never less than a miss")
+		t.check(foes[0].get_status(BattleUnit.Status.BURN) > 0, "the effects stay")
+	for wrong: Array in [[DARK, DARK, WATER, WATER], [DARK, DARK, LIGHT, WATER]]:
+		var sim := _fight(_recipe(1.0))
+		_fill(sim, wrong)
+		sim.recipes.seal()
+		var plan := sim.recipes.pending()
+		t.check(plan["recipe"] == null and plan["base"] == roundi(400 * rules.recipe_miss_share) and plan["right"] == 0, "wrong is wrong: %s" % [wrong])
 
 
 func _test_upgrades() -> void:
@@ -360,11 +349,6 @@ func _test_levels_and_acts() -> void:
 		sim.recipes.seal()
 		var plan := sim.recipes.pending()
 		t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * power), "recipe power of world %d" % act)
-		sim = _fight(_recipe())
-		sim._act_number = act
-		_fill(sim, [DARK, DARK, WATER, WATER])
-		sim.recipes.seal()
-		t.check(sim.recipes.pending()["base"] == roundi(400 * 2.0 * 0.5 * rules.recipe_partial_shares[0] * power), "partial power of world %d" % act)
 		sim = _fight(_recipe())
 		sim._act_number = act
 		_fill(sim, [FIRE, FIRE, WATER, WATER])
@@ -413,15 +397,14 @@ func _test_matches_and_hints() -> void:
 	second.order.assign([FIRE, FIRE, FIRE, LIGHT])
 	var list: Array[RecipeData] = [first, second]
 	var book := RecipeBook.new(list)
-	var found := book.note_brew([FIRE, FIRE, FIRE, FIRE], second)
-	t.check(found["near"] == second and found["same"] and found["new_hint"], "the partial is the near one")
-	found = book.note_brew([FIRE, FIRE, FIRE, FIRE], second)
-	t.check(found["near"] == second and not found["new_hint"] and book.hint(&"first").is_empty(), "no second hint")
+	var found := book.note_brew([FIRE, FIRE, FIRE, FIRE])
+	t.check(found["near"] == first and found["new_hint"] and book.hint(&"first") == [FIRE, FIRE, FIRE], "only the last is wrong: a hint")
 	found = book.note_brew([FIRE, FIRE, FIRE, FIRE])
-	t.check(found["near"] == first and found["new_hint"], "without a partial: the unhinted one")
-	book.learn(&"second")
-	found = book.note_brew([FIRE, FIRE, FIRE, FIRE], second)
-	t.check(found["near"] == first and not found["same"], "a known partial gives way")
+	t.check(found["near"] == second and found["new_hint"], "the one without a hint goes first")
+	found = book.note_brew([FIRE, FIRE, FIRE, FIRE])
+	t.check(found["near"] == first and not found["new_hint"], "the same hint again is not new")
+	found = book.note_brew([WATER, FIRE, FIRE, FIRE])
+	t.check(found["near"] == null, "three right elements that are not the first three: no hint")
 
 
 ## Every recipe of the data brews without trouble.

@@ -75,6 +75,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act), run.player_class.enemy_attack_factor(run.act))
 	sim.use_charms(run.charms, run.charm_context())
 	sim.card_power = run.player_class.card_power(run.act)
+	if "damage_taken" in sim: sim.damage_taken = run.player_class.damage_taken
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels, run.recipe_elements)
 	sim.recipes.known.assign(sim.recipes.list().map(func(r): return r.id))
 	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)

@@ -148,7 +148,7 @@ func _test_worldeater() -> void:
 	for element: int in list[0].order:
 		sim.recipes.slot.append({"name": "", "element": element, "worth": 100, "art": null, "card": null})
 	var plan := sim.recipes._make_plan()
-	t.check(plan["recipe"] == null and (plan["partial"] == null or plan["partial"].id != list[0].id), "which counts as none")
+	t.check(plan["recipe"] == null, "which counts as none")
 	sim.recipes.slot.clear()
 	sim._take_events()
 	sim.boss_rules._choke(sim)

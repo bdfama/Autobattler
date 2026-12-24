@@ -161,8 +161,10 @@ func _test_recipes() -> void:
 	var light := CardData.Element.LIGHT
 	var whole := _brew([dark, dark, light, light])
 	t.check(whole.gold_earned() == 6 + 2 * 4 + 11, "a whole recipe pays class and card (%d)" % whole.gold_earned())
-	var partial := _brew([dark, dark, dark, dark])
-	t.check(partial.gold_earned() == 6, "a partial pays half the card, rounded up (%d)" % partial.gold_earned())
+	var mixed := _brew([light, light, dark, dark])
+	t.check(mixed.gold_earned() == 6 + 11, "the wrong order still pays the card (%d)" % mixed.gold_earned())
+	var half := _brew([dark, dark, dark, dark])
+	t.check(half.gold_earned() == 0, "two right elements are no recipe (%d)" % half.gold_earned())
 	var miss := _brew([light, light, light, light])
 	t.check(miss.gold_earned() == 0, "a miss pays nothing (%d)" % miss.gold_earned())
 	var mage: PlayerClassData = load("res://data/classes/mage.tres")

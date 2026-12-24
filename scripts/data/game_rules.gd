@@ -113,10 +113,6 @@ const LATE_CONTENT_FLOOR := 6
 @export var elite_curse_turns: int = 4
 ## Damage factor of a critical hit.
 @export var crit_multiplier: float = 1.5
-## Enemies hitting you directly deal this part of their attack (0.25 = 25%).
-@export var player_damage_factor: float = 0.25
-## The same when you start the fight without heroes.
-@export var solo_damage_factor: float = 0.3
 ## Long fights speed up: after this many seconds every hit of both sides grows by
 ## `fury_per_second` each second (0.04 = +4%).
 @export var fury_seconds: int = 45
@@ -136,9 +132,8 @@ const LATE_CONTENT_FLOOR := 6
 @export var spot_ember_percent: int = 2
 
 @export_group("Elements")
-## Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire. Light and Dark beat each other.
+## Opposites (TeamMult.OPPOSITES: Fire and Water, Earth and Lightning, Light and Dark) against each other, both ways.
 @export var element_strong: float = 1.5
-@export var element_weak: float = 0.75
 ## An element against its own element.
 @export var element_same: float = 0.8
 ## Damage a Weak unit still deals.
@@ -188,7 +183,7 @@ const LATE_CONTENT_FLOOR := 6
 ## as much as a basic strike.
 @export var recipe_card_worth: int = 110
 @export var recipe_card_worth_per_level: int = 60
-## Damage of recipes (also partial ones) per world; the last value goes for all later worlds.
+## Damage of recipes per world; the last value goes for all later worlds.
 @export var recipe_act_power: Array[float] = [1.0, 1.5, 1.8]
 ## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
 @export var recipe_burn_mult: float = 2.0
@@ -200,9 +195,10 @@ const LATE_CONTENT_FLOOR := 6
 @export var recipe_max_level: int = 2
 ## Extra damage of a recipe per upgrade page of an element that is in it.
 @export var recipe_element_bonus: float = 0.5
-## Four elements that are no recipe but start with 2 / 3 cards of one in the right order do this
-## share of its damage, each right card still gives +1 Mult.
-@export var recipe_partial_shares: Array[float] = [0.5, 0.75]
+## Mult that a recipe adds for its own hit.
+@export var recipe_mult: float = 4.0
+## Damage that is left of a recipe with the right elements in the wrong order.
+@export var recipe_wrong_order: float = 0.5
 ## The wheel per Mult: from `recipe_wheel_mults[i]` on, the eight parts of `recipe_wheels[i]`.
 @export var recipe_wheel_mults: Array[float] = [1.0, 2.0, 3.5]
 @export var recipe_wheels: Array[PackedFloat32Array] = [
@@ -220,11 +216,6 @@ const LATE_CONTENT_FLOOR := 6
 @export var you_attack: int = 80
 @export var you_attack_per_floor: float = 0.12
 @export var you_attack_interval: float = 1.0
-## Lone Wolf: every hero fewer than this many on the board makes you stronger.
-@export var lone_wolf_spots: int = 4
-@export var lone_wolf_hp: float = 0.55
-## Strength of You per empty spot.
-@export var lone_wolf_strength: int = 50
 
 @export_group("Relics")
 ## Chance per rarity tier of an offered relic. Common and Uncommon are one tier (the Common entry).
@@ -286,8 +277,8 @@ const LATE_CONTENT_FLOOR := 6
 @export var remove_price: int = 50
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60
-## Shop price to upgrade one spell (all copies).
-@export var upgrade_spell_price: int = 70
+## Shop price to upgrade one spell (all copies) from level 1, 2, 3; the last one goes for all later levels.
+@export var upgrade_spell_prices: Array[int] = [50, 70, 90]
 @export var rest_heal_percent: int = 30
 @export var relic_price: int = 120
 ## Offers per shop section.
@@ -338,14 +329,9 @@ static func per_act(list: Array[float], act: int) -> float:
 	return 1.0 if list.is_empty() else list[clampi(act - 1, 0, list.size() - 1)]
 
 
-## Attack speed is counted in attacks per turn, in steps of a quarter: "+1 attack every 2 turns".
+## Attack speed is counted in APT, attacks per turn, in steps of a quarter: "+0.5 APT".
 static func attacks_text(amount: float) -> String:
-	var quarters := roundi(absf(amount) * 4.0)
-	var turns := 1 if quarters % 4 == 0 else (2 if quarters % 2 == 0 else 4)
-	@warning_ignore("integer_division")
-	var count := quarters / (4 / turns)
-	return "%s%d attack%s %s" % ["-" if amount < 0.0 and quarters > 0 else "+", count, "" if count == 1 else "s",
-		"per turn" if turns == 1 else "every %d turns" % turns]
+	return ("%+.2f" % (roundf(amount * 4.0) / 4.0)).rstrip("0").trim_suffix(".") + " APT"
 
 
 ## Fills `shown` for data texts: every key of `values` with "attacks" in it reads as {key} and,

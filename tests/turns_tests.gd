@@ -206,8 +206,7 @@ func _test_attack_speed() -> void:
 
 
 func _test_attack_texts() -> void:
-	var wanted := {1.0: "+1 attack per turn", 2.0: "+2 attacks per turn", 0.5: "+1 attack every 2 turns",
-		1.5: "+3 attacks every 2 turns", 0.25: "+1 attack every 4 turns", -0.5: "-1 attack every 2 turns", -2.0: "-2 attacks per turn"}
+	var wanted := {1.0: "+1 APT", 2.0: "+2 APT", 0.5: "+0.5 APT", 1.5: "+1.5 APT", 0.25: "+0.25 APT", -0.5: "-0.5 APT", -2.0: "-2 APT"}
 	for amount: float in wanted:
 		t.check(GameRules.attacks_text(amount) == wanted[amount], "%s reads %s" % [amount, GameRules.attacks_text(amount)])
 	var texts: PackedStringArray = []

@@ -183,17 +183,14 @@ func _box(node_name: String, area: Rect2, title_text: String) -> Control:
 ## Who hits whom harder, with the factors of the rules.
 func _strength_panel() -> void:
 	var rules := CardDB.rules
-	var panel := _box("Strength", STRENGTH_BOX, "Strong against")
-	var fire := CardData.Element.FIRE
-	var dark := CardData.Element.DARK
+	var panel := _box("Strength", STRENGTH_BOX, "Strong against each other")
 	var strong := "x%s" % _number(rules.element_strong)
+	var opposites: Array = TeamMult.OPPOSITES.map(func(pair: Array) -> Array:
+		return [pair, "", [["up", strong]], "%s and %s are strong against each other." % pair.map(CardData.element_name)])
 	# Per line its parts: elements, words after them, factors, tooltip.
 	var lines: Array = [
-		[[[fire, CardData.Element.EARTH, CardData.Element.LIGHTNING, CardData.Element.WATER, fire], "",
-			[["up", strong], ["down", "x" + _number(rules.element_weak)]],
-			"Each one is strong against the next, and weak the other way round."]],
-		[[[CardData.Element.LIGHT, dark, CardData.Element.LIGHT], "", [["up", strong]],
-			"Light and Dark are strong against each other."]],
+		opposites,
+		[[[], "Same element", [["down", "x" + _number(rules.element_same)]], "An element hits its own kind less hard."]],
 	]
 	for i in lines.size():
 		var line := HBoxContainer.new()
@@ -213,11 +210,8 @@ func _strong_part(part: Array) -> HBoxContainer:
 	row.tooltip_text = part[3]
 	var elements: Array = part[0]
 	for i in elements.size():
-		if i > 0:
-			row.add_child(_arrow())
 		row.add_child(_chip(elements[i], 26, UiKit.TRIM))
 	if part[1] != "":
-		row.add_child(_arrow())
 		var rest := UiKit.label(part[1], 17, UiKit.INK)
 		rest.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(rest)

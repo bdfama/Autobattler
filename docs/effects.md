@@ -2,12 +2,12 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-215 effects: 45 final, 170 dummy (about 1333 PixelLab generations).
+217 effects: 45 final, 172 dummy (about 1349 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
 | Spell cards | 5 | 13 | 2 | 8 | 86 |
-| Player skills | 0 | 10 | 10 | 0 | 80 |
+| Player skills | 0 | 12 | 12 | 0 | 96 |
 | Hero skills, combos and Bridges | 8 | 13 | 0 | 9 | 104 |
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
@@ -48,7 +48,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (7 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 
-## Priority 2: often (107, about 809 generations)
+## Priority 2: often (109, about 825 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -76,6 +76,8 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `player_skill/blood_magic` | Blood Magic | none | nothing | 8 | drops of blood that turn into a dark blade |
 | `player_skill/echo` | Echo | none | nothing | 8 | two sound rings of lightning around You |
 | `player_skill/iron_thorns` | Iron Thorns | none | nothing | 8 | iron thorns that grow around You |
+| `player_skill/lone_wolf_dark` | Lone Wolf: Hunt | none | nothing | 8 | dark wolf spirit that howls and circles You |
+| `player_skill/lone_wolf_light` | Lone Wolf: Guard | none | nothing | 8 | white wolf spirit that lies down in front of You |
 | `player_skill/rally` | Rally | none | nothing | 8 | war horn with lightning waves over the heroes |
 | `player_skill/shield_wall` | Shield Wall | none | nothing | 8 | row of golden shields in front of the heroes |
 | `totem/bomb_totem` | Bomb Totem | none | nothing | 3 | fuse and explosion |

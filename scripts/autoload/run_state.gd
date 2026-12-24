@@ -1762,6 +1762,18 @@ func upgradable_spells() -> Array[CardInstance]:
 	return list
 
 
+## Shop price of the next level of a spell: that of its lowest copy.
+func upgrade_price(data: CardData) -> int:
+	var level: int = copies_of(data).map(func(c: CardInstance) -> int: return c.level).min()
+	return rules.upgrade_spell_prices[clampi(level, 1, rules.upgrade_spell_prices.size()) - 1]
+
+
+## 0 when there is nothing to upgrade.
+func cheapest_upgrade() -> int:
+	var prices := upgradable_spells().map(func(c: CardInstance) -> int: return upgrade_price(c.data))
+	return 0 if prices.is_empty() else prices.min()
+
+
 ## Levels up every copy of a spell and lets the player pick a perk.
 ## Copies of a merged spell can differ in level; those at the maximum are left alone.
 func upgrade_spell(data: CardData) -> String:

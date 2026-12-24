@@ -700,8 +700,8 @@ func hit_element(sim: BattleSim, source: BattleUnit, element: int, basic: bool) 
 
 func wheel(sim: BattleSim, source: BattleUnit, target: BattleUnit, element: int) -> float:
 	var factor := BattleSim.element_factor(sim.rules, element, target.element)
-	if has(&"paradox") and (BattleSim.WHEEL.get(element, -1) == target.element or BattleSim.WHEEL.get(target.element, -1) == element):
-		factor = sim.rules.element_weak if factor > 1.0 else sim.rules.element_strong
+	if has(&"paradox") and factor != 1.0:
+		factor = sim.rules.element_same if factor > 1.0 else sim.rules.element_strong
 	if source.team == BattleSim.Team.PLAYER:
 		if has(&"verdict") and element == CardData.Element.LIGHT and target.element == CardData.Element.DARK:
 			factor = val(&"verdict", "factor")

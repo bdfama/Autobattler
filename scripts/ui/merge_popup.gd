@@ -85,7 +85,7 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 	rows.append(_change("skill", "Skills it casts", _skill_count(p_keep), _skill_count(result)))
 	rows.append(_change("slot", "Slots for loose skills", p_keep.item_slots(), result.item_slots()))
 	for row: Dictionary in [
-			_change("speed", "Attacks per turn", snappedf(before.hits_per_turn(), 0.1), snappedf(after.hits_per_turn(), 0.1)),
+			_change("speed", "APT", snappedf(before.hits_per_turn(), 0.1), snappedf(after.hits_per_turn(), 0.1)),
 			_change("range", "Attack range", before.attack_range, after.attack_range),
 			_change("crit", "Crit chance", before.crit_chance, after.crit_chance, "%"),
 			_change("up", "Strength", before.strength_total(), after.strength_total())]:
@@ -247,7 +247,7 @@ func _build_heroes(column: VBoxContainer, result: CardInstance) -> void:
 	body.add_child(_kept_side(result))
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = RIGHT_WIDTH
-	right.add_theme_constant_override("separation", 4)
+	right.add_theme_constant_override("separation", 2)
 	body.add_child(right)
 	var fusion := SkillInfo.of_fusion(result)
 	if not fusion.is_empty():
@@ -469,7 +469,7 @@ func _grid_of(parent: Control, title: String, columns: int) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("v_separation", 4)
 	parent.add_child(grid)
 	return grid
 

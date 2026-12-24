@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/titanium_plating.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"iron_body"
+display_name = "Iron Body"
+kind = 5
+element = 6
+rarity = 0
+max_uses = 0
+bonus_hp_percent = 15
+flavor_text = "Built to last."
+art = ExtResource("art")
