@@ -37,6 +37,8 @@ const OUTRO_HOLD := 0.8
 const OUTRO_MIN := 1.2
 const OUTRO_MAX := 6.0
 const ENEMY_INFO_AT := Vector2(12, 56)
+## Real seconds of one turn that count for the boss chest at most (a break doesn't ruin it).
+const MAX_TIMED_TURN_SECONDS := 90.0
 
 var phase: Phase = Phase.DEPLOY
 ## Hand, pile and energy of this fight. The four below are its fields.
@@ -52,6 +54,10 @@ var discard: Array[CardInstance]:
 	get: return deck.discard
 var sim: BattleSim
 var speed: float = 1.0
+## Real play time of this fight for RunState.note_pace(), and of the turn being timed.
+var _play_seconds: float = 0.0
+var _turn_seconds: float = 0.0
+var _timed_turn: int = 0
 
 var _header: HBoxContainer
 var _earned_stat: HBoxContainer
@@ -1863,6 +1869,7 @@ func _process(delta: float) -> void:
 		_advance_outro(delta)
 	if phase != Phase.FIGHT:
 		return
+	_time_play(delta)
 	_sync_range()
 	if _boss_rule != null and sim.boss_rules != null:
 		_boss_rule.show_status(sim.boss_rules.status(sim))
@@ -1911,6 +1918,18 @@ func _process(delta: float) -> void:
 			_apply_events(sim.step())
 	if phase == Phase.FIGHT:
 		_charm_bar.advance(0.0 if sim.planning else _accumulator * BattleSim.TICKS_PER_SECOND)
+
+
+## Real time, not scaled by the speed setting; the pause menu stops it.
+func _time_play(delta: float) -> void:
+	if get_tree().paused:
+		return
+	if sim.turn != _timed_turn:
+		_timed_turn = sim.turn
+		_turn_seconds = 0.0
+	var counted := minf(delta, MAX_TIMED_TURN_SECONDS - _turn_seconds)
+	_turn_seconds += counted
+	_play_seconds += counted
 
 
 func _nothing_left() -> bool:
@@ -2900,6 +2919,8 @@ func _end_battle(event: Dictionary) -> void:
 			panel.show_gold_parts(sim.gold_rows())
 		panel.name = "VictoryPanel"
 		panel.confirmed.connect(func() -> void:
+			if won:
+				RunState.note_pace(sim.turn, _play_seconds)
 			EventBus.go_to(RunState.finish_battle(winner, event["player_hp"], _fallen_heroes(), _hero_wounds(),
 				sim.tick / float(BattleSim.TICKS_PER_SECOND))))
 		add_child(panel)

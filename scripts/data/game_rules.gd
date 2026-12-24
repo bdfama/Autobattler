@@ -230,6 +230,25 @@ const LATE_CONTENT_FLOOR := 6
 	CardData.Rarity.LEGENDARY: 5,
 }
 
+@export_group("Boss chest")
+## Every won boss gives a treasure chest of class C, B, A or S (ChestRating), from the turns and
+## the real play time of the won fights since the previous chest.
+## Par turns a fight adds, by EncounterData.Kind: normal, elite, boss.
+@export var chest_par_turns: Array[int] = [3, 5, 7]
+## Real seconds of play per par turn (not scaled by the speed setting).
+@export var chest_par_seconds_per_turn: float = 35.0
+## Most turns (or seconds) as a share of par that still give B, A and S.
+@export var chest_limits: Array[float] = [1.3, 0.95, 0.8]
+## The lists below are per class: C, B, A, S. Class C is a plain boss reward, so nobody gets less.
+@export var chest_gold: Array[int] = [0, 20, 40, 75]
+## Relics offered (you take one).
+@export var chest_relic_options: Array[int] = [3, 3, 4, 4]
+## How many of the offered relics are Rare or better.
+@export var chest_sure_relics: Array[int] = [0, 1, 2, 4]
+## Card rewards offered (C matches reward_options) and how many you take.
+@export var chest_card_options: Array[int] = [4, 4, 5, 5]
+@export var chest_card_picks: Array[int] = [1, 1, 1, 2]
+
 @export_group("Merging")
 ## Merges of two heroes or two spells after every won fight, unused ones are not kept; none before
 ## the first fight of a run.

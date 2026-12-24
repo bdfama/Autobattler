@@ -13,6 +13,8 @@ const RELIC_ICON := "res://art/map/node_treasure.png"
 
 static func text(choice: Dictionary) -> String:
 	if choice["id"] == &"reward":
+		if choice.get("chest", false):
+			return "Cards from the chest" # How many depends on its class.
 		var count: int = choice.get("count", 1)
 		return "1 skill or card" if count == 1 else "%d skills or cards" % count
 	return TEXTS[choice["id"]]
@@ -24,6 +26,13 @@ static func icon(id: StringName, side: int = 16) -> TextureRect:
 	var rect := UiKit.icon("skill", side)
 	rect.texture = load(RELIC_ICON)
 	return rect
+
+
+## The choices of a stop as they are said: a boss's cards come out of its chest.
+static func of_node(node: MapNode, choices: Array) -> Array:
+	if node.type != MapNode.Type.BOSS:
+		return choices
+	return choices.map(func(c: Dictionary) -> Dictionary: return c.merged({"chest": true}))
 
 
 ## One sentence that says when and what you choose.

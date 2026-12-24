@@ -58,6 +58,14 @@ var recipe_elements: Dictionary = {}
 ## Recipe pages to take one of (elite, boss); empty = no choice.
 var recipe_offer: Array[RecipeData] = []
 var bosses_beaten: int = 0
+## Turns, real play seconds and par turns of the won fights since the last chest (note_pace).
+var chest_turns: int = 0
+var chest_seconds: float = 0.0
+var chest_par_turns: int = 0
+## The treasure chest of the boss just beaten, for the reward screen: chest_progress() plus
+## gold (already paid), relic_options, sure_relics, card_options, card_picks and act (name).
+## Empty after any other won fight.
+var boss_chest: Dictionary = {}
 ## Encounter id of this run's final boss (&"" without content).
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
@@ -168,6 +176,10 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	recipe_elements.clear()
 	recipe_offer.clear()
 	bosses_beaten = 0
+	chest_turns = 0
+	chest_seconds = 0.0
+	chest_par_turns = 0
+	boss_chest = {}
 	_team_fingerprint = ""
 	afflictions.clear()
 	blessings.clear()
@@ -892,6 +904,41 @@ func fights() -> Array[Dictionary]:
 	return list
 
 
+## Call once for a won fight, before finish_battle(): the turns played and the real seconds
+## they took count toward the next boss chest.
+func note_pace(turns: int, play_seconds: float) -> void:
+	chest_turns += turns
+	chest_seconds += play_seconds
+	chest_par_turns += ChestRating.par_turns(rules, current_encounter().kind)
+
+
+## The chest class so far (ChestRating.rate), {} when no fight was noted since the last chest.
+func chest_progress() -> Dictionary:
+	if chest_par_turns <= 0:
+		return {}
+	return ChestRating.rate(rules, chest_turns, chest_seconds, chest_par_turns)
+
+
+## Fills boss_chest, pays its gold and starts counting anew. Class C without noted pace.
+func _open_chest() -> void:
+	var chest := chest_progress()
+	if chest.is_empty():
+		chest = {"turns": 0, "seconds": 0.0, "par_turns": 0, "turn_grade": ChestRating.Grade.C,
+				"time_grade": ChestRating.Grade.C, "grade": ChestRating.Grade.C}
+	var grade: int = chest["grade"]
+	chest["gold"] = rules.chest_gold[grade]
+	chest["relic_options"] = rules.chest_relic_options[grade]
+	chest["sure_relics"] = rules.chest_sure_relics[grade]
+	chest["card_options"] = rules.chest_card_options[grade]
+	chest["card_picks"] = rules.chest_card_picks[grade]
+	chest["act"] = act_name()
+	gold += rules.chest_gold[grade]
+	boss_chest = chest
+	chest_turns = 0
+	chest_seconds = 0.0
+	chest_par_turns = 0
+
+
 ## Gold the gold you hold now earns when you win a fight.
 func interest() -> int:
 	if rules.interest_step <= 0:
@@ -936,6 +983,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	if hp <= 0 or winner != "player":
 		end_run(false)
 		return "result"
+	boss_chest = {}
 	_bury(dead)
 	var encounter := current_encounter()
 	last_gold_reward = roll_battle_gold()
@@ -955,6 +1003,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		# Every boss gives a relic. The last boss of an act opens the next act.
 		pending_relic_choice = true
 		bosses_beaten += 1
+		_open_chest()
 		# The first three also give a buff tile, or a totem.
 		if places_heroes():
 			_offer_tiles()
@@ -2544,14 +2593,9 @@ func is_elite_node() -> bool:
 ## board), drawn by rarity tier.
 ## Relics in `shown` (the offers before a reroll) only come back if there are too few others.
 func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]:
-	var owned_heroes: Array[CardInstance] = []
-	if places_heroes():
-		owned_heroes = heroes()
 	var fresh: Array[RelicData] = []
 	var old: Array[RelicData] = []
-	for relic in CardDB.all_relics():
-		if relics.has(relic) or not _relic_useful(relic, owned_heroes):
-			continue
+	for relic in _relic_pool():
 		if shown.has(relic):
 			old.append(relic)
 		else:
@@ -2559,6 +2603,32 @@ func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]
 	var picked := _draw_relics(fresh, count)
 	picked.append_array(_draw_relics(old, count - picked.size()))
 	return picked
+
+
+## The relics to choose from in the chest of the boss just beaten (boss_chest): first the sure
+## Rare or better ones, then any tier. Without a chest a plain offer of 3.
+func chest_relics() -> Array[RelicData]:
+	if boss_chest.is_empty():
+		return random_relics(3)
+	var pool := _relic_pool()
+	var rare := pool.filter(func(r: RelicData) -> bool:
+			return _rarity_rank(r.rarity) >= _rarity_rank(CardData.Rarity.RARE))
+	var picked := _draw_relics(rare, int(boss_chest["sure_relics"]))
+	var rest := pool.filter(func(r: RelicData) -> bool: return not picked.has(r))
+	picked.append_array(_draw_relics(rest, int(boss_chest["relic_options"]) - picked.size()))
+	return picked
+
+
+## Relics you don't own and can use.
+func _relic_pool() -> Array[RelicData]:
+	var owned_heroes: Array[CardInstance] = []
+	if places_heroes():
+		owned_heroes = heroes()
+	var pool: Array[RelicData] = []
+	for relic in CardDB.all_relics():
+		if not relics.has(relic) and _relic_useful(relic, owned_heroes):
+			pool.append(relic)
+	return pool
 
 
 func _draw_relics(from: Array[RelicData], count: int) -> Array[RelicData]:
