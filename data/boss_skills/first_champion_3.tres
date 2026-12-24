@@ -7,9 +7,9 @@ script = ExtResource("1_skill")
 id = &"burning_wings"
 boss = &"first_champion"
 display_name = "Burning Wings"
-text = "He burns {burn}% of his max HP, never dying of it, and gets {attack}% more attack for the fight."
+text = "He burns {burn}% of his max HP, never dying of it, and gets {strength} Strength for the fight."
 values = {
 "burn": 6,
-"attack": 20
+"strength": 20
 }
 order = 3

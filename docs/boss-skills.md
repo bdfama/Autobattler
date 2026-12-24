@@ -3,6 +3,8 @@
 Goal (Davy, F1 notes): the four bosses are boring with one skill. They need several, also ones that touch
 the player's tools (break the Mult, take a recipe). More exciting, not longer.
 
+The numbers in the table are the first idea; `data/boss_skills/` has the real ones.
+
 ## Rules
 - The signature (ability of the unit, full bar) stays as it is.
 - Extra skills: form 1 has 1, form 2 has 2, form 3 has 3 (`BossRuleData.form_of(act)`), so 2/3/4 skills with the signature.
@@ -16,7 +18,7 @@ the player's tools (break the Mult, take a recipe). More exciting, not longer.
 | Boss | id | Name | Does |
 |---|---|---|---|
 | first_champion | shatter_chain | Shatter Chain | Breaks your combo: the Mult goes to x1. At x1.5 or lower he stumbles instead: +30% damage taken for 1 turn. |
-| | duel | Challenge | Hits your strongest hero for 250% attack and disarms it for 1 turn. |
+| | duel | Challenge | Hits your strongest hero for 250% attack and makes it Weak for 1 turn. |
 | | burning_wings | Burning Wings | He burns 6% of his max HP (never dies of it) and gets +20% attack for the fight. |
 | worldeater | eat_recipe | Tear Out a Page | Eats a recipe of your book for this fight: the last brewed one, else the first known one. When he chokes he spits all back. Without known recipes: 100% attack to every hero. |
 | | magma_breath | Magma Breath | 120% attack and Burn 2 on every hero in the front row that is nearest to him. |

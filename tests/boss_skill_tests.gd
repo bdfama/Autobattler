@@ -123,11 +123,11 @@ func _test_champion() -> void:
 	var strong: BattleUnit = _heroes(sim)[1]
 	_cast(sim, &"duel")
 	t.check(_hurt(strong) > 0 and _hurt(_heroes(sim)[0]) == 0, "Challenge hits the strongest hero")
-	t.check(strong.get_status(BattleUnit.Status.DISARM) == 5, "and disarms it for a turn")
+	t.check(strong.get_status(BattleUnit.Status.WEAK) == 5, "and leaves it Weak for a turn")
 	var hp := boss.hp
-	var attack := boss.attack
+	var strength := boss.strength_total()
 	_cast(sim, &"burning_wings")
-	t.check(boss.hp == hp - roundi(boss.max_hp * 0.06) and boss.attack > attack, "Burning Wings: HP for attack")
+	t.check(boss.hp == hp - roundi(boss.max_hp * 0.06) and boss.strength_total() > strength, "Burning Wings: HP for attack")
 	boss.hp = 2
 	_cast(sim, &"burning_wings")
 	t.check(boss.hp == 1, "he never dies of it")

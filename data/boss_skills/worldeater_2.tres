@@ -9,7 +9,7 @@ boss = &"worldeater"
 display_name = "Magma Breath"
 text = "Hits your heroes in the row nearest to him for {power}% of his attack and gives them {burn} Burn."
 values = {
-"power": 15,
+"power": 50,
 "burn": 1
 }
 order = 2

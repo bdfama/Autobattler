@@ -7,7 +7,7 @@ script = ExtResource("1_skill")
 id = &"duel"
 boss = &"first_champion"
 display_name = "Challenge"
-text = "Hits your strongest hero for {power}% of his attack and disarms it for {turns}."
+text = "Hits your strongest hero for {power}% of his attack and makes it Weak for {turns}."
 values = {
 "power": 150,
 "turns": 1

@@ -13,6 +13,8 @@ const LIFE := "res://art/battlefields/life/"
 const MAX_PARTS := 150
 const HIT_STOP := 0.08
 const FLASH_SECONDS := 0.16
+const SKILL_FLASH := 0.7
+const EXTRA_FLASH := 0.25 ## The extra skills come every other turn, so softer.
 ## The skills that play at the Mult: it stands above the dark for them.
 const AT_MULT: Array[StringName] = [&"shatter_chain", &"seal_element", &"kaleidoscope"]
 const SCREEN := Rect2(-40, -40, 1360, 800) ## A bit larger, so a shake shows no edge.
@@ -44,6 +46,7 @@ var _art: Dictionary = {} ## name -> Texture2D
 var _title: Label
 var _stop: float = 0.0
 var _flash: float = 0.0
+var _flash_light: float = SKILL_FLASH ## How white the running flash is.
 var _raised: Dictionary = {} ## CanvasItem -> true
 var _tinted: Dictionary = {} ## UnitToken -> Color before
 
@@ -243,6 +246,7 @@ func _land(act: BossAct) -> void:
 	act.held = false
 	act.t = act.impact
 	_flash = FLASH_SECONDS
+	_flash_light = EXTRA_FLASH if act is BossExtraAct else SKILL_FLASH
 	_stop = HIT_STOP
 	act.hit()
 	var apply := act.on_impact
@@ -466,7 +470,7 @@ func _draw_layer(id: StringName, c: CanvasItem) -> void:
 			color.a *= minf(left * 2.0, 1.0)
 			block(c, part["p"], part["s"], color)
 	if id == &"flash" and _flash > 0.0:
-		c.draw_rect(SCREEN, Color(1, 1, 1, 0.7 * _flash / FLASH_SECONDS))
+		c.draw_rect(SCREEN, Color(1, 1, 1, _flash_light * _flash / FLASH_SECONDS))
 
 
 static func block(c: CanvasItem, at: Vector2, side: float, color: Color) -> void:

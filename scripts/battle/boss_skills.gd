@@ -159,7 +159,7 @@ func _duel(sim: BattleSim, skill: BossSkillData) -> void:
 	_begin(sim, skill, [target])
 	_hit(sim, skill, target)
 	if not target.is_commander:
-		sim.add_status(target, BattleUnit.Status.DISARM, roundi(_seconds(sim, skill)))
+		sim.add_status(target, BattleUnit.Status.WEAK, roundi(_seconds(sim, skill)))
 
 
 func _burning_wings(sim: BattleSim, skill: BossSkillData) -> void:
@@ -168,7 +168,7 @@ func _burning_wings(sim: BattleSim, skill: BossSkillData) -> void:
 	if burnt > 0:
 		boss.hp -= burnt
 		sim.report_hp(boss, skill.display_name, -burnt)
-	sim.add_mod(boss, "boss_skill:wings:%d" % _casts, {"attack": skill.value("attack")}, 0.0)
+	sim.add_mod(boss, "boss_skill:wings:%d" % _casts, {"strength": skill.value("strength")}, 0.0)
 
 
 func _eat_recipe(sim: BattleSim, skill: BossSkillData) -> void:

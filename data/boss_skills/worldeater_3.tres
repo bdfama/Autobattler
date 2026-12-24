@@ -9,7 +9,7 @@ boss = &"worldeater"
 display_name = "Molten Shell"
 text = "Hits every hero for {power}% of his attack. He takes {taken}% more damage for {turns}."
 values = {
-"power": 10,
+"power": 40,
 "taken": 60,
 "turns": 2
 }

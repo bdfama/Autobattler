@@ -117,7 +117,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Player skills that wait or raise (`PlayerSkillEffect`, state in `PlayerSkillRules`, `sim.skill_rules`): Last Order, Iron Thorns, Shield Wall, Echo, Attunement. `sim.unlock_facts()` gives the facts of a fight to `RunState.note_fight` for the unlock goals.
 - `FightDeck`: hand, pile, discard and energy of a fight, shared by the battle screen and the bot. The hand stays: `end_turn()` only discards curses, `new_hand()` at `turn_start` draws `hand_size` more up to `rules.max_hand_size` deck cards; `last_drawn` = its new cards (only those curses strike). Cards leave for the recipe slot with `take()` at any time in planning, for free; `give_back` always fits. `kept` = cards outside the deck (bond card). The bot plays poor cards when the next draw would not fit.
 
-## Boss skills (`BossSkills` = `sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`, spec `docs/handoff/boss-skills.md`)
+## Boss skills (`BossSkills` = `sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`, spec `docs/boss-skills.md`)
 - 1/2/3 extra skills by form, one per odd turn (form 1 from turn 3), 1 s into the fighting, fixed rotation, no rng; a boss that cannot act loses it. `next()` is announced while planning. Each skill is a function `_<id>`; numbers in its `values`.
 - Damage is `power`% of `boss.attack` through `deal_damage`; `casting` keeps `BossRules.damage_factor` from applying the form's attack factor twice. Events `boss_skill` (before its effects) and `boss_skill_end`.
 - They touch the player's tools: `TeamMult.shatter()` / `sealed_element`, `RecipeRules.known` (set by the screen) / `eaten` (back on the worldeater's choke, `recipes_back`).
