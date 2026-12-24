@@ -162,6 +162,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
+	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause

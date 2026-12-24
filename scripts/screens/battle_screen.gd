@@ -108,6 +108,7 @@ var _turn: TurnControl
 var _fx_left: float = 0.0
 var _shots: Array[Dictionary] = [] ## Projectiles in the air: {"unit", "target", "events"}.
 var _fx: BattleFx
+var _boss_fx: BossFx ## The attacks of the final bosses.
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _bond := BondFight.new() ## The card you share with your love.
 var _bond_fx: BondFx
@@ -157,6 +158,8 @@ func _ready() -> void:
 	_fx = BattleFx.new()
 	_fx.shake_target = self
 	add_child(_fx)
+	_boss_fx = BossFx.new().setup(_board, _tokens, _you_figure, _mult_view, _fx)
+	add_child(_boss_fx)
 	_show_prep_board()
 	_refresh_hand()
 	_show_start_mult()
@@ -1337,7 +1340,7 @@ func _deny(card: CardInstance) -> void:
 # ---------------------------------------------------------------- recipe slot
 
 func _busy() -> bool:
-	return _fx_hold or _brewing
+	return _fx_hold or _brewing or (_boss_fx != null and _boss_fx.holding())
 
 
 func _add_slot() -> void:
@@ -1662,6 +1665,9 @@ func _process(delta: float) -> void:
 		_sync_prep_ui()
 	_sync_left()
 	_number_left = maxf(_number_left - delta, 0.0)
+	_boss_fx.visible = _info == null # The enemy panel stops the show.
+	if _info == null and not preparing():
+		_boss_fx.advance(delta * speed)
 	if _outro.is_valid():
 		_advance_outro(delta)
 	if phase != Phase.FIGHT:
@@ -1677,7 +1683,7 @@ func _process(delta: float) -> void:
 		_stats_left = 0.25
 		_stats.show_rows(sim.team_stats())
 		# Statuses also wear off without an event.
-		if not _fx_hold:
+		if not _fx_hold and not _boss_fx.holding():
 			for unit in sim.units:
 				_show_statuses(unit.id)
 		_show_cast_marks()
@@ -1786,6 +1792,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 						token.flash()
 				if with_shots:
 					shot = _fire_shot(event)
+					if shot.is_empty(): # A blow from close by.
+						_boss_basic(event["unit"], event["target"])
 			"damage":
 				_on_damage(event)
 				_show_blocked(event["target"], event.get("blocked", 0))
@@ -1815,6 +1823,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"boss_rule":
 				if _tokens.has(event["unit"]):
 					_tokens[event["unit"]].pop_note(BossRulePanel.note_of(event), UiKit.GOLD)
+					if with_shots:
+						_boss_fx.rule(event)
 			"totem":
 				if _tokens.has(event["unit"]):
 					_tokens[event["unit"]].pop_note(_name_of(event["unit"]), UiKit.GOLD)
@@ -1865,6 +1875,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"skill":
 				_on_skill(event)
 			"ability":
+				var cinematic := with_shots and BossFx.is_boss(_unit_by_id(event["unit"])) and _tokens.has(event["unit"])
 				if event["unit"] == "player":
 					_you_figure.cast(speed)
 					_you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
@@ -1874,8 +1885,13 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_hurry_glide(token)
 					var by := _unit_by_id(event["unit"])
 					token.set_mana(0, by.max_mana if by != null else 1)
-					token.pop_number(event["name"], Color("5ab4ff"))
+					if not cinematic: # A boss has its name across the field.
+						token.pop_number(event["name"], Color("5ab4ff"))
 				_write("[color=#5ab4ff]%s uses [b]%s[/b]![/color]" % [_name_of(event["unit"]), event["name"]])
+				if cinematic:
+					_boss_cast(event, events.slice(index + 1))
+					_after_events()
+					return # The rest is applied at the impact.
 			"elite_curse":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -1970,18 +1986,38 @@ func _wait_for_shot(event: Dictionary, shot: Dictionary) -> bool:
 
 
 ## A projectile arrives: its hits show with the HP of this moment, which others may have changed.
-func _land_shot(shot: Dictionary) -> void:
+## `current` is off for a shot cut short by a boss skill: the HP already counts that skill.
+func _land_shot(shot: Dictionary, current: bool = true) -> void:
+	if not _shots.has(shot):
+		return # Already shown.
 	_shots.erase(shot)
+	_boss_basic(shot["unit"], shot["target"])
 	var landed: Array[Dictionary] = []
 	for event: Dictionary in shot["events"]:
 		var unit := sim.find_unit(event["target"])
 		if event["type"] == "died" and unit != null and unit.is_alive():
 			continue # Stood up again in the meantime.
-		if event.has("hp") and unit != null:
+		if current and event.has("hp") and unit != null:
 			event = event.duplicate()
 			event["hp"] = unit.hp
 		landed.append(event)
 	_apply_events(landed, false)
+
+
+## The skill of a final boss: the events after it wait for the impact. What still flies lands first.
+func _boss_cast(event: Dictionary, rest: Array[Dictionary]) -> void:
+	for shot in _shots.duplicate():
+		_land_shot(shot, false)
+	Sfx.play("flames", 0.6) # A low roar while it builds up.
+	_boss_fx.cast(_unit_by_id(event["unit"]), event["name"], func() -> void:
+		Sfx.play("recipe_boom", 0.8)
+		_apply_events(rest))
+
+
+func _boss_basic(unit_id: String, target: String) -> void:
+	var unit := sim.find_unit(unit_id) if sim != null else null
+	if BossFx.is_boss(unit) and phase == Phase.FIGHT:
+		_boss_fx.basic(unit, target)
 
 
 func _is_player_unit(unit_id: String) -> bool:
@@ -2499,7 +2535,7 @@ func _advance_outro(delta: float) -> void:
 	_fusion.advance(delta * speed)
 	_bond_fx.advance(delta * speed)
 	var playing := _fx_hold or _number_left > 0.0 or _fx.get_child_count() > 0 or is_instance_valid(_recipe_fx) \
-		or _fusion.playing() or _bond_fx.playing()
+		or _fusion.playing() or _bond_fx.playing() or _boss_fx.playing()
 	_outro_quiet = 0.0 if playing else _outro_quiet + delta
 	if (_outro_quiet >= OUTRO_HOLD and _outro_time >= OUTRO_MIN) or _outro_time >= OUTRO_MAX:
 		skip_outro()
@@ -2514,6 +2550,7 @@ func skip_outro() -> void:
 	_outro_block.queue_free()
 	_fusion.clear()
 	_bond_fx.clear()
+	_boss_fx.clear()
 	show_panel.call()
 
 
