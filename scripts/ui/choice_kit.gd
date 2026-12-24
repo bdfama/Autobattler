@@ -3,10 +3,10 @@ extends RefCounted
 ## Words and icons for the choices the map announces (RunState.choices_ahead).
 
 ## The choices named on the map itself and shown in gold.
-const HEADLINE: Array[StringName] = [&"hero", &"recruit", &"fallen"]
-const TEXTS := {&"hero": "Select hero", &"recruit": "Recruit hero", &"tile": "Buff tile", &"totem": "Totem",
+const HEADLINE: Array[StringName] = [&"hero", &"spells", &"recruit", &"fallen"]
+const TEXTS := {&"hero": "Select hero + slot", &"spells": "Extra spells", &"recruit": "Recruit hero", &"tile": "Buff tile", &"totem": "Totem",
 	&"relic": "Relic", &"recipe": "Recipe page", &"fallen": "Buy back hero"}
-const ICONS := {&"hero": "hero", &"recruit": "hero", &"tile": "slot", &"totem": "magic", &"recipe": "level",
+const ICONS := {&"hero": "hero", &"spells": "skill", &"recruit": "hero", &"tile": "slot", &"totem": "magic", &"recipe": "level",
 	&"reward": "skill", &"fallen": "heart"}
 const RELIC_ICON := "res://art/map/node_treasure.png"
 
@@ -40,7 +40,9 @@ static func sentence(choice: Dictionary) -> String:
 	var said := ""
 	match choice["id"]:
 		&"hero":
-			said = "every %d places, of any kind, you choose a new hero." % CardDB.rules.hero_pick_places
+			said = "you get one more hero slot on the board and choose a new hero."
+		&"spells":
+			said = "you choose %d spells: new ones for your deck, or a level for one you have." % CardDB.rules.place_spells
 		&"recruit":
 			said = "a new hero wants to join after you beat the elite."
 		&"tile":
@@ -68,8 +70,13 @@ static func tag(choices: Array) -> String:
 	if found.is_empty():
 		return ""
 	if found.size() > 1:
-		return "2 heroes"
-	return "Buy back" if found[0]["id"] == &"fallen" else text(found[0])
+		return "Spells + hero" if found[0]["id"] == &"spells" else "2 heroes"
+	match found[0]["id"]:
+		&"hero":
+			return "Select hero" # The slot is on the card and in the tooltip.
+		&"fallen":
+			return "Buy back"
+	return text(found[0])
 
 
 ## Lines for a stop's tooltip: everything you choose there, then the headline choices explained.

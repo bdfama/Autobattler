@@ -163,6 +163,7 @@ func stat_rows() -> Array:
 	if instance != null:
 		for item in instance.items:
 			hp += item.data.bonus_hp * item.level
+			hp += roundi(hp * item.data.bonus_hp_percent * item.level / 100.0)
 			attack += item.data.bonus_attack * item.level
 			hits = clampf(hits + item.data.bonus_attacks * item.level, BattleUnit.MIN_HITS, BattleUnit.MAX_HITS)
 			strength += item.data.bonus_strength * item.level
@@ -173,7 +174,7 @@ func stat_rows() -> Array:
 		["HP", str(hp), UiKit.INK],
 		["Block at the start", str(block), UiKit.INK],
 		["Attack", str(attack), UiKit.INK],
-		["Attacks per turn:", HeroPanel.hits_text(hits), UiKit.INK],
+		["APT", HeroPanel.hits_text(hits), UiKit.INK],
 		["Range", str(u.attack_range), UiKit.INK],
 		["Crit chance", "%d%%" % (u.crit_chance + growth.crit_growth * up), UiKit.INK],
 	]

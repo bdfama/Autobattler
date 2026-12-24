@@ -735,7 +735,8 @@ func _heroes_placed() -> int:
 
 
 func _places_hint() -> String:
-	return "%d heroes at most in this world. Bench one first." % RunState.board_limit()
+	return "All %d hero slots are taken. Bench one first." % RunState.board_limit() if RunState.board_limit() > 1 \
+		else "You have 1 hero slot. Bench your hero first."
 
 
 ## A bench hero may take the place of the hero it is dropped on, unless that would need a place too many.
@@ -992,6 +993,7 @@ func _show_turn() -> void:
 	_turn.show_limit(sim.turn, sim.rules.max_turns, sim.overtime_start(), sim.overtime_hp(sim.turn))
 	_turn.show_turn(sim.turn, running, 1.0 - float(sim.turn_ticks_left()) / sim.turn_ticks() if running else 0.0,
 		not running and not _busy() and not _has_play())
+	_turn.show_hero_mult(0.0 if running or sim.living(BattleSim.Team.PLAYER).is_empty() else sim.mult.value())
 
 
 ## True while a card or skill can still be played this turn.
@@ -1612,19 +1614,17 @@ func _brew(then_end: bool = false) -> void:
 	var recipes := sim.recipes
 	var plan := recipes.pending()
 	var recipe: RecipeData = plan["recipe"]
-	var note := RecipeKit.book().note_brew(plan["elements"], plan["partial"])
+	var note := RecipeKit.book().note_brew(plan["elements"])
 	var brew := RecipeBrew.new()
 	brew.speed = speed
 	brew.z_index = 20
 	add_child(brew)
 	brew.play(plan, note, recipes.slot.duplicate())
 	await brew.finished
-	# A partial recipe shows the picture of its hit too.
-	var shape: RecipeData = recipe if recipe != null else plan["partial"]
-	if shape != null:
+	if recipe != null:
 		var points: Array[Vector2] = []
 		var foes := sim.living(BattleSim.Team.ENEMY)
-		if not shape.hits_all:
+		if not recipe.hits_all:
 			foes.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool: return a.hp > b.hp)
 			foes.resize(mini(foes.size(), 1))
 		for unit in foes:
@@ -1634,8 +1634,7 @@ func _brew(then_end: bool = false) -> void:
 		fx.speed = speed
 		fx.z_index = 5
 		add_child(fx)
-		# An unknown recipe keeps its name to itself.
-		fx.play(shape, plan["elements"], points, recipe != null or RecipeKit.book().known(shape.id))
+		fx.play(recipe, plan["elements"], points, true)
 		await fx.hit
 	var brewed := recipes.brew()
 	for card in _slotted:
@@ -1768,7 +1767,9 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
-	sim.card_power = RunState.player_class.card_power(RunState.act) if RunState.player_class != null else 1.0
+	if RunState.player_class != null:
+		sim.card_power = RunState.player_class.card_power(RunState.act)
+		sim.damage_taken = RunState.player_class.damage_taken
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills)
@@ -1843,7 +1844,7 @@ func _select_unit(unit: BattleUnit) -> void:
 	_shown_unit = unit
 	_shown_left = 0.5
 	if unit.is_commander:
-		_team.select(RunState.you, unit, sim.you_bonus())
+		_team.select(RunState.you, unit)
 	else:
 		_team.select(unit.card, unit)
 

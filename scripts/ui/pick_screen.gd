@@ -2,9 +2,9 @@ class_name PickScreen
 extends Control
 ## The picks of a run (RunState.next_pick()): your first hero and skill, and recruits. A full
 ## choice over the map until none is left. A click on a tile ("Pick_<i>") shows it up close with
-## "Take"; a recruit can also be skipped ("SkipPick").
+## "Take"; a recruit or a spell can also be skipped ("SkipPick").
 
-const TITLES := {&"deck_hero": "Select hero", &"deck_skill": "Select skill", &"recruit": "Recruit hero"}
+const TITLES := {&"deck_hero": "Select hero", &"deck_skill": "Select skill", &"deck_spell": "Select spell", &"recruit": "Recruit hero"}
 const COLUMN_WIDTH := 372.0
 const COLUMN_GAP := 24.0
 const TOP := 102.0
@@ -82,7 +82,7 @@ func _show() -> void:
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(foot)
 	foot.add_child(TeamScreen.deck_button(self))
-	if pick["kind"] == &"recruit":
+	if pick["kind"] in [&"recruit", &"deck_spell"]:
 		var skip_button := UiKit.button("Skip", skip, 140)
 		skip_button.name = "SkipPick"
 		foot.add_child(skip_button)
@@ -118,16 +118,24 @@ func _add_why(pick: Dictionary) -> void:
 		line.add_child(back)
 
 
+## With a full roster a hero pick levels up one of yours.
+static func _hero_words(pick: Dictionary) -> String:
+	var options: Array = pick["options"]
+	var full: bool = not options.is_empty() and RunState.find_instance(options[0]) != null
+	return "your team is full, so a hero levels up" if full else "a new hero joins"
+
+
 ## "" for a pick from an old save.
 static func why_text(pick: Dictionary) -> String:
 	match pick.get("why", &""):
 		&"start":
 			return "Your first hero" if pick["kind"] == &"deck_hero" else "Your first skill: it goes in a hero's slot"
 		&"places":
-			var full: bool = not (pick["options"] as Array).is_empty() \
-					and RunState.find_instance(pick["options"][0]) != null
-			return "%d places visited: %s" % [pick.get("places", RunState.rules.hero_pick_places),
-					"your team is full, so a hero levels up" if full else "a new hero joins"]
+			if pick["kind"] == &"deck_spell":
+				return "Place %d reached: extra spells for your deck" % RunState.rules.slot_place
+			return "Place %d reached: a new slot, and %s" % [RunState.rules.slot_place, _hero_words(pick)]
+		&"boss":
+			return "World %d cleared: a new slot, and %s" % [pick.get("world", 1), _hero_words(pick)]
 		&"fallen":
 			return "%s fell: choose who takes the place" % pick.get("fallen", "A hero")
 		&"elite":

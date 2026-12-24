@@ -52,19 +52,24 @@ func _test_choices() -> void:
 			[MapNode.Type.ELITE, [4]], [MapNode.Type.BOSS, []]])
 	var rng_state: int = state.rng.state
 	var choices: Dictionary = state.choices_ahead()
-	t.check(choices[3][0] == {"id": &"hero", "place": 3} and choices.keys().filter(func(i: int) -> bool: return _ids(choices, i).has(&"hero")) == [3], "the third place, whatever it is")
+	t.check(choices[3][0] == {"id": &"hero"} and not _ids(choices, 0).has(&"hero") and not _ids(choices, 2).has(&"hero"), "the third place, whatever it is")
 	t.check(_ids(choices, 3).slice(0, 3) == [&"hero", &"recruit", &"relic"], "an elite")
-	t.check(not _ids(choices, 4).has(&"hero") and _ids(choices, 4).has(&"tile") and _ids(choices, 4).has(&"relic"), "a boss")
+	t.check(_ids(choices, 4).has(&"tile") and _ids(choices, 4).has(&"relic"), "a boss")
 	t.check(choices[3].back() == {"id": &"reward", "count": state.rules.elite_reward_picks}
 		and choices[0].back()["count"] == 1 and not choices.has(1), "rewards, and no choice at a shop")
 	t.check(not state.choices_ahead(0).has(1), "from one start")
 	t.check(state.choices_ahead(3) == choices, "a node that isn't available is ignored")
 	t.check(state.places_to_hero_pick() == 3, "three places to go")
-	state.map[4].floor_index = 5
-	t.check(_ids(state.choices_ahead(), 3).has(&"hero") and _ids(state.choices_ahead(), 4).has(&"hero"), "and the sixth")
+	state.map[4].floor_index = state.act_floors() - 1
+	t.check(_ids(state.choices_ahead(), 4)[0] == &"hero", "world 1's boss gives a slot and a hero")
+	state.act = 2
+	t.check(not _ids(state.choices_ahead(), 4).has(&"hero") and _ids(state.choices_ahead(), 3).has(&"hero"), "world 2's boss does not")
+	state.act = 4
+	t.check(not _ids(state.choices_ahead(), 3).has(&"hero") and state.places_to_hero_pick() == 0, "nothing after world 3")
+	state.act = 1
 	state.current_node = 3
 	state.world_picks = 1
-	t.check(state.places_to_hero_pick() == 3, "again three more places")
+	t.check(state.places_to_hero_pick() == state.act_floors() - 3, "then the boss")
 	state.current_node = -1
 	state.world_picks = 0
 	var hero := CardInstance.new(t.card("aegis_01"))

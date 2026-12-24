@@ -211,6 +211,15 @@ func change_stat(stat: HeroSkill.Buff, amount: int) -> void:
 			change_status(Status.THORNS, amount)
 
 
+## Power of the own or merged-in skills, including what the other half adds (capped).
+func total_skill_power(rules: GameRules, of_part: bool = false) -> float:
+	var power := skill_power(of_part)
+	if part_power <= 0.0:
+		return power
+	var total := (power + skill_power(not of_part) * rules.merge_power_share) * (1.0 + merge_bonus)
+	return minf(total, power * rules.merge_power_cap)
+
+
 ## The merged-in and own skill power right now.
 func skill_power(of_part: bool) -> float:
 	var own := data.hero_class.skill_power(attack, mini(crit_chance, 75), skill_magic, skill_armor, max_hp, level) if data.hero_class != null else 0.0

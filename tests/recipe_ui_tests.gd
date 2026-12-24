@@ -50,7 +50,7 @@ func _fill(sim: BattleSim, elements: Array) -> void:
 		sim.recipes._add("Card", element, 200, null)
 
 
-## Four elements that are no recipe and no partial one.
+## Four elements that are no recipe.
 func _no_recipe() -> Array:
 	for a in range(1, 7):
 		for b in range(1, 7):
@@ -91,7 +91,7 @@ func _test_slot() -> void:
 	slot.refresh(true)
 	await t.process_frame
 	await t.process_frame
-	t.check(_texts(slot).has(recipe.display_name) and _texts(slot).has("+1 Mult")
+	t.check(_texts(slot).has(recipe.display_name) and _texts(slot).has("1 in order")
 			and slot.get_node("Content/Cell_0").get_meta(&"gold") and slot.get_node("Content/Cell_1/Ghost") != null
 			and slot.get_node("Content/Cell_1/Ghost").tooltip_text == CardData.element_name(recipe.order[1]),
 			"a known recipe shows its gain, a gold edge and the next element")
@@ -105,13 +105,12 @@ func _test_slot() -> void:
 	_fill(sim, [CardData.Element.DARK, CardData.Element.DARK])
 	slot.refresh(true)
 	await t.process_frame
-	t.check(slot.get_node("Brew").visible and _texts(slot).has(recipe.display_name) and _texts(slot).has("2 of 4 right, +2 Mult"),
-			"a full slot says what a known partial does")
+	t.check(slot.get_node("Brew").visible and _texts(slot).has("No recipe you know. Try it!"), "two right cards are no recipe")
 	sim.recipes.slot.clear()
 	_fill(sim, recipe.order)
 	slot.refresh(true)
 	await t.process_frame
-	t.check(_texts(slot).has("+4 Mult"), "and a known recipe")
+	t.check(_texts(slot).has("Right order!"), "a known recipe in order")
 	sim.recipes.slot.clear()
 	var secret := _recipe(&"warrior_frozen_flame")
 	_fill(sim, secret.order)
@@ -149,20 +148,16 @@ func _test_brew() -> void:
 	await t.process_frame
 	var wrong: Array = recipe.order.duplicate()
 	wrong.reverse()
-	var partial: Array = [recipe.order[0], recipe.order[1]]
-	for element: int in [CardData.Element.DARK, CardData.Element.DARK]:
-		partial.append(element)
-	brew = _brew(partial, {"recipe": null, "near": null})
+	brew = _brew(wrong, {"recipe": recipe, "is_new": false, "near": null})
 	brew.advance(0.6)
 	brew.skip()
-	t.check(_texts(brew).has("GOOD!") and brew.find_child("Total", true, false) != null and brew.get_node_or_null("Wheel") == null
-			and _texts(brew).any(func(s: String) -> bool: return s.ends_with("Your Mult stays.")), "a partial: GOOD, a total and no wheel")
-	brew.skip()
-	await t.process_frame
+	t.check(_texts(brew).has("NICE!") and not _texts(brew).has("PERFECT!") and _texts(brew).has("Wrong order"),
+			"the wrong order: half damage in the sum")
+	brew.free()
 	brew = _brew(_no_recipe(), {"recipe": null, "near": recipe, "near_elements": [1, 1, 1]})
 	brew.advance(0.6)
 	t.check(_texts(brew).has("No recipe") and _texts(brew).has("Half damage, no effect. Your Mult stays.")
-			and _texts(brew).has("Almost! 3 of 4 are right:") and brew.get_node_or_null("Wheel") == null, "a miss, almost")
+			and _texts(brew).has("Almost! Only the last one is wrong:") and brew.get_node_or_null("Wheel") == null, "a miss, almost")
 	brew.speed = 4.0
 	brew.advance(1.0)
 	await t.process_frame
@@ -170,36 +165,12 @@ func _test_brew() -> void:
 	await _test_marks()
 
 
-## Davy: "3 of 4" with only two cards lit. One recipe at a time, and the number is what is marked.
+## The three cards of a near recipe are marked, the wrong last one is not.
 func _test_marks() -> void:
 	var recipe := _recipe(&"warrior_elemental_crown")
-	var order: Array = recipe.order
-	var other: int = CardData.ELEMENTS.filter(func(e: int) -> bool: return not order.has(e))[0]
-	# Two in place, the third recipe element in the wrong one.
-	var found: Array = [order[0], order[1], other, order[2]]
-	var near := {"recipe": null, "near": recipe, "near_elements": [1, 1, 1], "same": true, "new_hint": true}
-	var brew := _brew(found, near)
-	var partial: RecipeData = brew._partial
-	near["near"] = partial
+	var brew := _brew(_no_recipe(), {"recipe": null, "near": recipe, "near_elements": recipe.order.slice(0, 3)})
 	brew.advance(0.6)
-	brew.skip()
-	var matches: Array[int] = partial.matches(found)
-	t.check(_marked(brew, &"right") == matches.count(2) and _marked(brew, &"near") == matches.count(1)
-			and _texts(brew).count("Wrong place") == matches.count(1), "a partial marks its own cards only")
-	t.check(_texts(brew).has("3 of 4 elements are right:") == true, "and says how many")
-	brew.free()
-	near["same"] = false
-	brew = _brew(found, near)
-	brew.advance(0.6)
-	brew.skip()
-	t.check(_marked(brew, &"near") == 0 and not _texts(brew).has("3 of 4 elements are right:")
-			and _texts(brew).has("New hint in your recipe book."), "another near recipe: only the new hint")
-	brew.free()
-	var miss: Array = _no_recipe()
-	brew = _brew(miss, {"recipe": null, "near": recipe, "near_elements": [], "same": false})
-	brew.advance(0.6)
-	t.check(_marked(brew, &"near") == recipe.matches(miss).filter(func(m: int) -> bool: return m > 0).size(),
-			"a miss marks the cards of the near recipe")
+	t.check(_marked(brew, &"near") == 3 and brew.get_node_or_null("Wheel") == null, "a near miss marks three cards")
 	brew.free()
 
 

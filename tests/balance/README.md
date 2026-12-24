@@ -145,3 +145,7 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - `GOLD=1` prints a line per fight: seed, act, kind, won, reward, interest, gold earned in the fight; `CARDS=id,id` starts a run with those
   cards. 2026-12-24 (32 to 48 runs, two worlds), reward + interest per cleared world: before fight gold about 290 / 340 for both Players; with it
   Warrior 335 / 525, Mage 400 / 435, Mage with four gold cards 395 / 520 (the bot does not aim for gold).
+- 2026-12-24, Davy's choices on the formulas (opposite elements x1.5, Lone Wolf as a skill, 4 / 3 / 2 attacks per turn, wrong order = half damage, no partial
+  recipes), good bot (`ORDER=1`), same seeds before -> after on two worlds: 16 runs from 3400000 warrior 87 -> 100%, mage 100 -> 100%; mage without heroes
+  (`SOLO=1`, 24 runs from 3500000 and 3600000) 75 -> 67%. Bosses of world 1 take about one turn more. Earlier, before cards without uses, 24 runs from 3100000:
+  warrior 75 -> 62%, mage 91 -> 95%. Gold of the mage per cleared world stays about 500. Too easy for a good player: tune last, after World End and the division by 5.

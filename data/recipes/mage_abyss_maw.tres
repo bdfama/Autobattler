@@ -11,5 +11,5 @@ order = Array[int]([1, 4, 4, 1])
 text = "Bites one enemy. Heals your team."
 fx = &"hole"
 hits_all = false
-power = 0.7
+power = 1.75
 heal = 0.4
