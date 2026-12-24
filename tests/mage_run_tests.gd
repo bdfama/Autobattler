@@ -41,7 +41,10 @@ func run() -> void:
 	_test_start()
 	_test_totems()
 	_test_companions()
+	var hearts: bool = db.rules.hearts_enabled
+	db.rules.hearts_enabled = true
 	_test_hearts()
+	db.rules.hearts_enabled = hearts
 	_test_offers()
 	_test_useless_offers()
 	_test_totem_offer()

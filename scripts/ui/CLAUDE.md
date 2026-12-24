@@ -91,6 +91,8 @@
 - Final boss attacks (`ui/fx/boss_fx.gd`, `BossFx`, looks only): a skill is a cinematic (`BossSkillAct`, one file per boss); `BattleScreen._boss_cast` holds the rest of the event batch until `IMPACT` (`holding()` is part of `_busy()`), after landing the shots in the air. Basic attacks and `boss_rule` steps are `BossSmallAct` and hold nothing.
 - Everything there is drawn from the clock `BattleScreen._process` advances (times fight speed): no tweens or particle nodes, at most `MAX_PARTS`, its own rng. Skipped fights (`with_shots` off) show nothing.
 - Pictures `art/fx/boss/` (sizes are read from the textures). Tests: `tests/boss_fx_tests.gd`.
+- Choices ahead (`ChoiceKit`, data `RunState.choices_ahead` / `wins_to_hero_pick`): hero tags beside minimap stops (follow the selected route), `Choices` strip on `DestinationCard`, `HeroCountdown` on the map. Same words on the map and the choice screens.
+- Choice screens say why (`PickScreen` "Why", reward headings). Kind words come from `OfferPopup.kind_word` (Hero skill / Item / Deck card / Totem); rewards are grouped `Group_skills|cards|totems`; shop `Offer_fallen_<i>` = buy back; heart UI only with `rules.hearts_enabled`.
 - List of all fight effects (`data/effects.json`, `FxList`): `status` dummy / final, `look` now (none / ugly / plain / good), `made` with, `priority` 1-4,
   `cost` in PixelLab generations, `need`. Real art done: set `status` final, `made` pixellab, `look` good, `cost` 0 and run
   `scripts/dev/fx_list_cli.gd`. Effects that no content names (`other/`, `zone/`) are added by hand. A merge conflict in
