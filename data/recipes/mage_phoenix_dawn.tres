@@ -10,6 +10,6 @@ for_class = &"mage"
 order = Array[int]([3, 5, 5, 3])
 text = "Heals your team fully. Burns enemies."
 fx = &"sun"
-power = 0.31
+power = 0.23
 heal = 1.0
 burn = 6

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>WispHalo merges</title>
+<meta name="claude:search" content="Klikbaar overzicht van alle merges in de game WispHalo: heroes en spells. Kies twee heroes of twee spells en zie het resultaat, met pixel-art animaties, merge-skills, een matrix van element-combinaties en een lijst van art die nog gemaakt moet worden. Donker groenblauw, in de stijl van de game.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Fira+Sans:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0f1c1e;--panel:#1f3f45;--inset:#13272b;--trim:#b98d52;--gold:#f0cf8e;--ink:#f5eedd;--muted:#a9c2bd;--glow:#5fc4b0;--hot:#a84f28;--bad:#ffab8a;
+--fire:#e0592b;--water:#3b8fe0;--earth:#9c6838;--lightning:#1f9c92;--light:#e0bd45;--dark:#8a5cc8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Fira Sans",sans-serif;overflow-x:clip}
+h1,h2,h3,nav button{font-family:"Jersey 15","Fira Sans",sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,6vw,52px);color:var(--gold)}h2{font-size:34px;color:var(--gold)}h3{font-size:25px}
+p{margin:0;max-width:70ch}small,.muted{color:var(--muted);font-size:14px}
+header,section{padding:26px max(16px,calc((100vw - 1200px)/2))}
+header{padding-bottom:0}header p{margin-top:8px}
+nav{display:flex;gap:6px;margin-top:20px;flex-wrap:wrap}
+button,select,input{font:inherit;color:var(--ink);background:var(--inset);border:2px solid #64472a;min-height:44px;padding:6px 14px;cursor:pointer}
+nav button{font-size:24px;border-bottom:0;background:var(--inset)}nav button[aria-selected=true]{background:var(--panel);color:var(--gold);border-color:var(--trim)}
+button:hover{border-color:var(--trim)}:focus-visible{outline:3px solid var(--glow);outline-offset:1px}
+button[aria-pressed=true]{background:var(--hot);border-color:var(--gold)}
+.stage{background:var(--panel);border-block:3px solid var(--trim)}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:18px}.pick select{width:100%}.pick label{display:grid;gap:4px}
+.show{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;align-items:center}
+.ring{background:var(--inset);border:2px solid var(--trim);padding:14px;display:grid;gap:10px;justify-items:center}
+.eq{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}.eq b{font:34px "Jersey 15"}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{image-rendering:pixelated;background-repeat:no-repeat;width:calc(var(--c)*var(--z)*1px);height:calc(var(--c)*var(--z)*1px);background-size:calc(var(--c)*var(--z)*8px) auto;background-position:calc(var(--x)*var(--c)*var(--z)*-1px) calc(var(--r)*var(--c)*var(--z)*-1px);--x:0;--r:0;--z:2}
+.sp.go{animation:sp .75s steps(8) infinite}@keyframes sp{from{background-position-x:0}to{background-position-x:calc(var(--c)*var(--z)*-8px)}}
+.film{aspect-ratio:140/150;width:100%;background-size:1200% 100%;animation:film 1.5s steps(12,jump-none) infinite}@keyframes film{from{background-position-x:0}to{background-position-x:100%}}
+@media(prefers-reduced-motion:reduce){.sp.go{animation:none}.film{animation:none;background-position-x:27.27%}}
+ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:9px}li b{color:var(--gold)}.new{background:#3a2660;border:2px solid #c9a6ff;padding:10px 12px}.new b{color:#e6d6ff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:12px;margin-top:18px}
+.card{background:var(--inset);border:2px solid #64472a;padding:12px;text-align:left;display:grid;gap:8px;align-content:start;width:100%}.card h3{display:flex;gap:8px;align-items:center}
+.pair{display:flex;align-items:end;justify-content:space-around;min-height:112px}
+.need{color:var(--bad);font-size:14px}.ok{color:var(--glow);font-size:14px}
+img.el{width:22px;height:22px;image-rendering:pixelated}img.face{width:84px;height:84px;image-rendering:pixelated;border:2px solid var(--trim);background:var(--bg)}
+.pic{width:96px;height:96px;background-image:var(--spells);flex:none}
+.mx{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-top:18px}.mx button{padding:0 0 8px;display:grid;align-content:start;background:#16292e;text-align:left}.mx span{padding:6px 10px 0}
+.mx .same{display:grid;place-items:center;aspect-ratio:140/150;font:44px "Jersey 15";color:var(--gold);padding:0}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin-top:14px}.list button{display:flex;gap:10px;text-align:left;padding:8px;align-items:start;line-height:1.35}.list .pic{zoom:.6}
+.todo{display:grid;grid-template-columns:minmax(0,1fr) 90px 110px;gap:4px 18px;padding:16px 0;border-top:2px solid #64472a}.todo>p,.todo>details{grid-column:1/-1}.todo .n{font:30px/1 "Jersey 15";text-align:right;color:var(--gold)}.todo .n small{display:block;font:14px "Fira Sans"}
+.sum{border-color:var(--gold)}summary{cursor:pointer;min-height:44px;padding-top:10px;color:var(--glow)}
+@media(max-width:760px){.show{grid-template-columns:minmax(0,1fr)}.todo{grid-template-columns:minmax(0,1fr) 62px 84px;gap:4px 8px}}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1>Alle merges in WispHalo</h1><p id="lead"></p>
+<nav role="tablist"><button role="tab" id="tab-heroes">Heroes (David)</button><button role="tab" id="tab-spells">Spells (Gwyn)</button><button role="tab" id="tab-todo">Nog te maken</button></nav></header>
+<main>
+<div id="p-heroes">
+<section class="stage"><div class="pick"><label>Deze hero blijft<select id="keep"></select></label><label>Deze gaat erin op<select id="other"></select></label></div>
+<div class="show"><div class="ring"><div class="eq" id="eq"></div><div class="row" id="moves"></div><small id="lookNote"></small></div><div id="result"></div></div></section>
+<section><h2>Elke hero, voor en na de merge</h2><p class="muted" id="heroNote"></p><div class="row" id="heroFilter" style="margin-top:14px"></div><div class="grid" id="heroGrid"></div></section>
+</div>
+<div id="p-spells" hidden>
+<section class="stage"><div class="pick"><label>Eerste spell<select id="sa"></select></label><label>Tweede spell<select id="sb"></select></label></div>
+<div class="show"><div class="ring" id="spellFx"></div><div id="spellResult"></div></div></section>
+<section><h2>Wat de elementen samen doen</h2><p class="muted">Bij een merge telt het paar elementen. Dit zijn alle 21 mogelijkheden, gefilmd zoals de game ze nu tekent. Klik om er een voorbeeld van te zien.</p><div class="mx" id="mx"></div></section>
+<section><h2>Alle spells die kunnen mergen</h2><p class="muted" id="ownNote"></p><div class="row" style="margin-top:14px"><input id="q" type="search" placeholder="Zoek een spell" aria-label="Zoek een spell"><span class="row" id="elFilter"></span></div><p class="muted" id="count" style="margin-top:10px">Klik op een spell om hem als eerste te kiezen.</p><div class="list" id="list"></div></section>
+</div>
+<div id="p-todo" hidden><section><h2>Wat nog met PixelLab moet</h2><p id="todoLead" style="margin:8px 0 20px"></p><div id="todoRows"></div></section></div>
+</main>
+<section><small id="made"></small></section>
+<script>/*DATA*/</script>
+<script>
+{
+document.documentElement.style.setProperty('--spells',`url(${ART.spells})`);
+const $=i=>document.getElementById(i),D=DATA,EL=['fire','water','earth','lightning','light','dark'],cap=s=>s[0].toUpperCase()+s.slice(1);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`),icon=e=>EL.includes(e)?`<img class="el" src="${ART['icon_'+e]}" alt="${cap(e)}" title="${cap(e)}">`:'';
+const H=D.heroes,S=D.spells,hero=i=>H.find(h=>h.id===i),TYPE={nature:'Nature',mech:'Mech'};
+const nature=H.filter(h=>h.type==='nature'),mech=H.filter(h=>h.type==='mech');
+const combo=(a,b)=>D.combos.find(c=>(c.a===a&&c.b===b)||(c.a===b&&c.b===a));
+// ---- costs in PixelLab generations: measured on earlier art, or an estimate (est)
+const COST={portrait:20,fx:5,card:3,look:54};
+const sprite=(h,o={})=>{const own=o.part&&h.looks[o.part];return `<div class="sp ${o.r?'go':''}" style="--c:${own||h.cell};--z:${o.z||2};--x:${o.x||0};--r:${o.r||0};background-image:url(${ART[h.id+(own?'__'+o.part:'')]})" role="img" aria-label="${esc(h.name)}"></div>`};
+const missing=h=>[!h.have.look&&'merge-look',!h.have.walk&&'lopen',!h.have.attack&&'aanval',!h.have.cast&&'skill-animatie',!h.have.portrait&&'eigen portret',!h.have.fx&&'effect van de merge-skill'].filter(Boolean);
+
+// ---- heroes
+let keep=hero('bloom_engine')||H[0],other=mech.find(h=>h!==keep)||mech[0],move=2,part=0,only='all';
+const MOVES=[['Lopen',1],['Aanval',2],['Skill',3]];
+function fillOther(){const list=keep.type==='nature'?mech:nature;if(!list.includes(other))other=list[0];$('other').innerHTML=list.map(h=>`<option value="${h.id}">${esc(h.name)} (${TYPE[h.type]})</option>`).join('');$('other').value=other.id}
+$('keep').innerHTML=[['Nature',nature],['Mech',mech]].map(([n,l])=>`<optgroup label="${n}">${l.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('')}</optgroup>`).join('');
+function drawHero(){
+ $('keep').value=keep.id;fillOther();
+ $('eq').innerHTML=`${sprite(keep)}<b>+</b>${sprite(other)}<b>=</b>${sprite(keep,{r:move,z:3,part:other.id})}`;
+ $('moves').innerHTML=MOVES.map(([n,r])=>`<button data-move="${r}" aria-pressed="${r===move}">${n}</button>`).join('');
+ $('lookNote').textContent=keep.looks[other.id]?`Eigen kleur voor de merge met ${other.name}.`:`${keep.name} krijgt met elke ${keep.type==='nature'?'Mech':'Nature-hero'} dezelfde look.`;
+ const line=s=>`<li><b>${esc(s[0])}</b><br>${esc(s[1])}</li>`;
+ $('result').innerHTML=`<div class="row"><img class="face" src="${ART[keep.id+(keep.have.portrait?'_merged':'_face')]}" alt=""><div><h3>${esc(keep.name)}, gemerged</h3><small>${icon(keep.element)} ${esc(keep.class)}, level ${D.level}, plus ${Math.round(D.stat_share*100)}% van de stats van ${esc(other.name)}</small></div></div>
+ <ul>${keep.fusion?`<li class="new"><b>${esc(keep.fusion[0])}</b> (nieuw door de merge)<br>${esc(keep.fusion[1])}</li>`:''}${keep.skills.map(line).join('')}
+ <li><small>Kies 1 skill van ${esc(other.name)}:</small><div class="row" style="margin:6px 0">${other.skills.map((s,i)=>`<button data-part="${i}" aria-pressed="${i===part}">${esc(s[0])}</button>`).join('')}</div>${esc(other.skills[part][1])}</li></ul>`;
+}
+$('keep').onchange=e=>{keep=hero(e.target.value);part=0;drawHero()};$('other').onchange=e=>{other=hero(e.target.value);part=0;drawHero()};
+$('moves').onclick=e=>{const b=e.target.closest('button');if(b){move=+b.dataset.move;drawHero()}};
+$('result').onclick=e=>{const b=e.target.closest('[data-part]');if(b){part=+b.dataset.part;drawHero()}};
+const weak=H.filter(h=>h.weak);
+const FILTER={all:['Alle',()=>1],nature:['Nature',h=>h.type==='nature'],mech:['Mech',h=>h.type==='mech'],weak:['Lijkt te veel op normaal',h=>h.weak]};
+function drawGrid(){
+ $('heroFilter').innerHTML=Object.entries(FILTER).map(([k,[n,f]])=>`<button data-f="${k}" aria-pressed="${k===only}">${n} (${H.filter(f).length})</button>`).join('');
+ $('heroGrid').innerHTML=H.filter(FILTER[only][1]).map(h=>`<button class="card" data-hero="${h.id}"><h3>${icon(h.element)}${esc(h.name)}</h3><div class="pair">${sprite(h)}${sprite(h,{x:1})}</div>
+ <span><b style="color:#e6d6ff">${esc(h.fusion?h.fusion[0]:'Nog geen merge-skill')}</b><br><small>${esc(h.fusion?h.fusion[1]:'')}</small></span>
+ ${h.weak?`<span class="need">Merge-look valt niet op: ${Math.round(h.alike*100)}% van de pixels is hetzelfde</span>`:''}<span class="need">Mist: ${missing(h).join(', ')||'niets'}</span></button>`).join('');
+}
+$('heroFilter').onclick=e=>{const b=e.target.closest('button');if(b){only=b.dataset.f;drawGrid()}};
+$('heroGrid').onclick=e=>{const b=e.target.closest('[data-hero]');if(b){keep=hero(b.dataset.hero);part=0;drawHero();$('p-heroes').scrollIntoView()}};
+$('heroNote').textContent=`Een Nature-hero merget met een Mech. De hero die blijft bepaalt de look en de merge-skill. Links normaal, rechts gemerged. ${weak.length} van de ${H.length} looks lijken nu bijna gelijk aan de normale hero.`;
+
+// ---- spells
+let a=S.find(s=>s.element==='fire'),b=S.find(s=>s.element==='dark'),el='all';
+const pos=s=>{const i=S.indexOf(s);return `background-position:${-(i%12)*96}px ${-Math.floor(i/12)*96}px`},pic=s=>`<div class="pic" style="${pos(s)}"></div>`;
+const groups=EL.concat([...new Set(S.map(s=>s.element))].filter(e=>!EL.includes(e))).map(e=>`<optgroup label="${cap(e)}">${S.filter(s=>s.element===e).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
+$('sa').innerHTML=$('sb').innerHTML=groups;
+const film=c=>`<div class="film" style="background-image:url(${ART['fx_'+c.fx]})" role="img" aria-label="Effect van ${esc(c.name)}"></div>`;
+function drawSpell(){
+ $('sa').value=a.id;$('sb').value=b.id;const same=a.element===b.element,c=combo(a.element,b.element);
+ const type=[a.type,b.type].includes('Detonate')?'Detonate':[a.type,b.type].includes('Chain')?'Chain':'Bridge',uses=a.uses&&b.uses?Math.max(a.uses,b.uses)+' keer per run':'onbeperkt te spelen';
+ $('spellFx').innerHTML=`<div class="eq">${pic(a)}<b>+</b>${pic(b)}</div>${c?`<div style="width:min(230px,100%)">${film(c)}</div><h3>${icon(a.element)} ${icon(b.element)} ${esc(c.name)}</h3>`:`<h3>${same?icon(a.element)+' Zelfde element: +'+D.same_bonus+'% damage':'Geen combinatie'}</h3><small>Heeft nog geen eigen effect.</small>`}`;
+ $('spellResult').innerHTML=`<h3>${esc(a.name)} + ${esc(b.name)}</h3><small>Level ${D.level}, ${Math.max(a.cost,b.cost)} energy, ${type}, ${uses}. Telt als ${cap(a.element)}.</small>
+ <ul><li><b>${esc(a.name)}</b><br>${esc(a.text)}</li><li><b>${esc(b.name)}</b><br>${esc(b.text)}</li><li class="new"><b>${c?esc(c.name):same?'Zelfde element':'Geen combinatie'}</b> (nieuw door de merge)<br>${c?esc(c.text):same?`+${D.same_bonus}% damage.`:''}</li></ul>`;
+}
+$('sa').onchange=e=>{a=S.find(s=>s.id===e.target.value);drawSpell()};$('sb').onchange=e=>{b=S.find(s=>s.id===e.target.value);drawSpell()};
+const PAIRS=EL.flatMap((x,i)=>EL.slice(i).map(y=>[x,y])).sort((p,q)=>(p[0]===p[1])-(q[0]===q[1]));
+$('mx').innerHTML=PAIRS.map(([x,y])=>{const c=combo(x,y);return `<button data-x="${x}" data-y="${y}">${c?film(c):`<span class="same">+${D.same_bonus}%</span>`}<span><b>${icon(x)} ${icon(y)} ${c?esc(c.name):'2x '+cap(x)}</b><br><small>${c?esc(c.text):'Meer damage, geen eigen effect'}</small></span></button>`}).join('');
+$('mx').onclick=e=>{const t=e.target.closest('button');if(t){a=S.find(s=>s.element===t.dataset.x);b=S.find(s=>s.element===t.dataset.y&&s!==a);drawSpell();$('p-spells').scrollIntoView()}};
+function drawList(){
+ $('elFilter').innerHTML=['all',...EL].map(e=>`<button data-el="${e}" aria-pressed="${e===el}" aria-label="${e==='all'?'Alle':cap(e)}">${e==='all'?'Alle':icon(e)}</button>`).join('');
+ const q=$('q').value.toLowerCase(),l=S.filter(s=>(el==='all'||s.element===el)&&(s.name+' '+s.text).toLowerCase().includes(q));
+ $('count').textContent=`${l.length} spells. Klik op een spell om hem als eerste te kiezen.`;
+ $('list').innerHTML=l.map(s=>`<button data-s="${s.id}">${pic(s)}<span><b>${icon(s.element)} ${esc(s.name)}</b><br><small>${esc(s.text)}</small></span></button>`).join('');
+}
+$('q').oninput=drawList;$('elFilter').onclick=e=>{const t=e.target.closest('button');if(t){el=t.dataset.el;drawList()}};
+$('list').onclick=e=>{const t=e.target.closest('button');if(t){a=S.find(s=>s.id===t.dataset.s);drawSpell();$('p-spells').scrollIntoView()}};
+$('ownNote').textContent=`Gwyns persoonlijke kaarten mergen niet: ${D.own.join(', ')}.`;
+
+// ---- to do
+const names=l=>l.map(h=>h.name),fxDone=k=>D.fx_done.includes(k),nice=n=>n.toLocaleString('nl-NL');
+const R=[
+ ['Effect per element-paar','Gebruikt door gemergede spells, samengevoegde skills en reacties, dus dit zie je het vaakst. Nu 6 oude Aseprite-animaties, de rest is vonken en flitsen uit code.',D.combos.filter(c=>!fxDone(c.fx)).map(c=>c.name+(c.sheet?' (Aseprite)':' (code)')),COST.fx],
+ ['Effect voor twee dezelfde elementen','Nu alleen +'+D.same_bonus+'% damage, je ziet er niets van.',EL.filter(e=>!fxDone(e)).map(e=>'2x '+cap(e)),COST.fx],
+ ['Effect per merge-skill van een hero','Nu allemaal met lijnen en vormen uit code getekend.',names(H.filter(h=>h.fusion&&!h.have.fx)).map((n,i)=>n+': '+H.filter(h=>h.fusion&&!h.have.fx)[i].fusion[0]),COST.fx],
+ ['Kaartplaatje per element-paar','Een gemergede spell toont nu het plaatje van de eerste spell. Een plaatje voor elke losse combinatie is te veel ('+nice(S.length*(S.length-1)/2)+' paren), per element-paar kan wel.',PAIRS.filter(p=>!D.cards_done.includes(p.join('+'))).map(p=>p.map(cap).join(' + ')),COST.card],
+ ['Portret van de gemergede hero','Nu zie je het gewone portret, ook na de merge.',names(H.filter(h=>!h.have.portrait)),COST.portrait],
+];
+const X=['Duidelijkere merge-look','Mijn voorstel, niet verplicht. Deze looks bestaan en zijn compleet geanimeerd, maar verschillen nauwelijks van de normale hero. Een nieuw ontwerp zoals de bloesem-mech van Bloom Engine, met lopen, aanval en skill.',names(weak),COST.look];
+const row=([t,d,l,c])=>`<div class="todo"><h3>${t}</h3><div class="n">${l.length}<small>stuks</small></div><div class="n">${nice(l.length*c)}<small>${c} per stuk</small></div><p class="muted">${d}</p><details><summary>Toon de lijst</summary><p>${l.map(esc).join(', ')}</p></details></div>`;
+const need=R.reduce((n,r)=>n+r[2].length*r[3],0);
+$('todoRows').innerHTML=R.map(row).join('')+`<div class="todo sum"><h3>Samen</h3><div class="n">${R.reduce((n,r)=>n+r[2].length,0)}<small>stuks</small></div><div class="n">${nice(need)}<small>generations</small></div></div>`+row(X);
+$('todoLead').textContent=`De prijzen zijn schattingen in PixelLab-generations, inclusief een tweede poging. De merge-look (54) is gemeten bij Bloom Engine. Lopen, aanval en skill-animatie zijn er voor ${H.filter(h=>h.have.look&&h.have.walk&&h.have.attack&&h.have.cast).length} van de ${H.length} gemergede heroes.`;
+$('lead').textContent=`${H.length} heroes geven ${nice(nature.length*mech.length*2)} hero-merges, ${S.length} spells geven ${nice(S.length*(S.length-1)/2)} spell-merges in ${PAIRS.length} element-paren. Na elk gewonnen gevecht heb je ${D.merges_per_fight} gratis merge.`;
+$('made').textContent=`Gemaakt uit de game op ${D.made}. Getallen zijn van level ${D.level}, zonder relics, perks of de extra kracht van de andere helft. ${D.shelved.length} heroes staan uit en tellen niet mee.`;
+
+// ---- tabs
+const TABS=['heroes','spells','todo'];
+function show(t){if(!TABS.includes(t))t='heroes';for(const x of TABS){$('p-'+x).hidden=x!==t;$('tab-'+x).setAttribute('aria-selected',x===t)}}
+for(const t of TABS)$('tab-'+t).onclick=()=>{show(t);try{history.replaceState(null,'','#'+t)}catch{}};
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+drawHero();drawGrid();drawSpell();drawList();show(location.hash.slice(1));
+}
+</script></body></html>

@@ -176,8 +176,14 @@ const CHARGE_PER_MANA := 2
 
 @export_group("Recipes")
 @export var recipes_enabled: bool = true
-## What a card without damage (shield, buff) is worth in the recipe slot.
-@export var recipe_card_worth: int = 200
+## What a card without damage (shield, buff, curse) is worth in the recipe slot, and more per level:
+## as much as a basic strike.
+@export var recipe_card_worth: int = 110
+@export var recipe_card_worth_per_level: int = 60
+## Damage of recipes (also partial ones) per world; the last value goes for all later worlds.
+@export var recipe_act_power: Array[float] = [1.0, 1.5, 1.8]
+## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
+@export var recipe_burn_mult: float = 2.0
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
 @export var recipe_miss_share: float = 0.5
 ## Extra damage of a recipe per level it was upgraded this run.

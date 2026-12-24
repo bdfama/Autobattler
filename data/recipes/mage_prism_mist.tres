@@ -12,4 +12,4 @@ order = Array[int]([5, 1, 5, 5])
 text = "Also casts Prism Mist."
 dummy = true
 combo = ExtResource("2")
-power = 0.31
+power = 0.23

@@ -336,7 +336,7 @@ func _kind_line() -> String:
 		CardData.Kind.SKILL:
 			return "Passive skill" if card_data.is_passive() else "Active skill · " + CardData.combo_type_name(card_data.combo_type)
 		CardData.Kind.CURSE:
-			return "Curse · remove at shop or rest"
+			return "Curse · remove at shop, rest or burn"
 		_:
 			return "%s · %s · %s" % [CardData.kind_name(card_data.kind), CardData.combo_type_name(card_data.combo_type), ("%d uses left" % uses_left) if uses_left >= 0 else "unlimited"]
 

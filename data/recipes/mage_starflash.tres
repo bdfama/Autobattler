@@ -12,4 +12,4 @@ order = Array[int]([6, 5, 6, 5])
 text = "Also casts Starflash."
 dummy = true
 combo = ExtResource("2")
-power = 0.31
+power = 0.23
