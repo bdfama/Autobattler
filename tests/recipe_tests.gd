@@ -20,6 +20,7 @@ func run() -> void:
 	_test_miss()
 	_test_extras()
 	_test_skill()
+	_test_your_skill()
 	_test_end_and_bot()
 	_test_every_recipe()
 
@@ -212,6 +213,20 @@ func _test_skill() -> void:
 	t.check(sim.mult.value() == mult and _lost(foes).max() == 0 and sim.recipes.slot.size() == 1, "no cast, no Mult")
 	t.check(hero.hero_skills.is_empty() or hero.next_skill == next + 1, "the next skill is up")
 	t.check(sim.recipes.slot[0]["worth"] > 0 and not sim.recipes.slot_skill(hero), "worth; not without a ready skill")
+
+
+## The skill of gear on You: You have no UnitData (this crashed in a real run).
+func _test_your_skill() -> void:
+	var you: CardInstance = t._you(["fire_nova"])
+	var gear: CardInstance = you.items[0]
+	var sim: BattleSim = t._solo(you)
+	sim.use_recipes([_recipe()] as Array[RecipeData], {})
+	sim.hold_skills = true
+	sim.start()
+	sim.gain_mana(sim.commander, sim.commander.max_mana)
+	t.check(sim.commander.data == null and sim.is_holding(sim.commander), "your gear skill waits")
+	t.check(sim.recipes.slot_skill(sim.commander) and sim.recipes.slot.size() == 1 and not sim.is_holding(sim.commander), "it goes in the slot")
+	t.check(sim.recipes.slot[0]["art"] == gear.data.art and sim.recipes.slot[0]["worth"] > 0, "with the picture and worth of the gear")
 
 
 func _test_end_and_bot() -> void:
