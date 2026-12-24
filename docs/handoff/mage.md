@@ -36,4 +36,4 @@ To do:
 - No unique text yet on the result screen when the Mage is unlocked (`RunState.last_unlocked_class`).
 - `bond_card()` does not work for the Mage; totems are not listed on the Heroes tab.
 - Merged spells: one level above the highest, both effects, the dearest cost, the pair's combo at once, same element +50% (not confirmed by Davy). One merge per fight, none before the first; her own cards (`CardInstance.unlimited`) never merge (Davy 2026-12-24).
-- Merging works like heroes since 2026-12-24: `MergePopup` with who leads and 1 of 3 perks, also in the fight preparation.
+- Merging works like heroes since 2026-12-24: `MergePopup` with who leads, 1 of 3 perks and Chain or Detonate (`merge_of(a, b, true)`, id ends in "!"), also in the fight preparation.

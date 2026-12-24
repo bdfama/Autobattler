@@ -2076,31 +2076,31 @@ func _test_merge_part_pick() -> void:
 	keep.origin = CardInstance.Origin.NATURE
 	var other := CardInstance.new(card("hydra_drive"), 2)
 	other.origin = CardInstance.Origin.MECH
-	other.pick_skill(7, true) # Not a skill of level 2.
-	other.skill_picks = {"2": [3, 4, 5], "3": [6, 7, 8]} # A level 3 pick waits for the merge.
+	other.skill_picks = {"2": [3, 4, 5]}
 	run.deck.assign([keep, other])
 	run.merges_left = 9
 	var preview: CardInstance = run.merge_preview(keep, other)
-	check(preview.level == 3 and preview.active_skills(true) == [8], "carried picks are cut to the newest one")
-	check(run.merge_preview(keep, other, 9).active_skills(true) == [9] and keep.skill_picks.is_empty(), "a preview shows the pick")
-	check(run.merge_preview(keep, other, 1).active_skills(true) == [8], "a pick of another level falls back to the default")
+	check(preview.level == 3 and preview.active_skills(true) == HeroSkill.choices(3), "a merge gives every skill of the other hero")
+	check(run.merge_preview(keep, other, [7, 9] as Array[int]).active_skills(true) == [6, 8, 10] and keep.skill_picks.is_empty(),
+		"without what you click away, and a preview changes nothing")
+	check(run.merge_preview(keep, other, [1] as Array[int]).active_skills(true).size() == 5, "a skill of another level can't be dropped")
+	check(run.merge_preview(keep, other, HeroSkill.choices(3)).active_skills(true).is_empty(), "all of them can go")
 	var lines: PackedStringArray = preview.skill_lines()
 	var fusion: FusionSkillData = root.get_node("CardDB").fusion_of(keep.data.unit)
-	check(lines.size() == HeroSkill.PICKS + HeroSkill.PART_PICKS + 2 and lines[0].begins_with(fusion.display_name + ": ")
+	check(lines.size() == HeroSkill.PICKS + 5 + 2 and lines[0].begins_with(fusion.display_name + ": ")
 		and lines[4].begins_with("Merged with") and preview.get_description().contains("Merged with"), "hybrid text: " + preview.get_description())
-	run.pending_level_ups.assign([{"card": other, "options": []}])
-	run.merge_heroes(keep, other, 10)
-	check(run.pending_level_ups.size() == 1 and run.pending_level_ups[0]["card"] == keep,
-		"no perk pick for a fusion skill; a pending one moves along")
-	check(keep.active_skills(true) == [10] and keep.active_skills(false) == HeroSkill.default_picks(3), "the merge takes the pick")
+	run.pending_level_ups.assign([{"card": other, "options": []}, {"card": keep, "detonates": [6, 11, 14]}])
+	run.merge_heroes(keep, other, [6] as Array[int], 11)
+	check(run.pending_level_ups.size() == 1 and run.pending_level_ups[0]["card"] == keep and run.pending_level_ups[0].has("options"),
+		"no perk pick for a fusion skill; a pending one moves along, the Detonate is chosen")
+	check(keep.active_skills(true) == [7, 8, 9, 10] and keep.active_skills(false) == [11, 9, 10], "the merge takes the choices")
 	keep.pick_skill(6, true)
-	check(keep.active_skills(true) == [6], "a new pick replaces the only one")
+	keep.pick_skill(7, true)
+	check(keep.active_skills(true) == [6, 8, 9, 10], "they go on and off later too")
 	keep.level = 4
-	check(keep.active_skills(true) == [HeroSkill.default_picks(4)[0]], "without a pick the first default of the level")
-	keep.skill_picks["4p"] = [11, 13, 15] # An old save with three.
-	check(keep.active_skills(true) == [15], "three stored picks load as one")
-	keep.pick_skill(12, true)
-	check(keep.skill_picks["4p"] == [12], "and are stored as one")
+	check(keep.active_skills(true) == HeroSkill.choices(4) and keep.active_skills(false) == [11, 12, 14], "a new level brings all of the new skills")
+	keep.skill_picks["4p"] = [12] # An old save with one.
+	check(keep.active_skills(true) == [12], "an old save keeps its one")
 	run.deck.clear()
 	run.pending_level_ups.clear()
 
@@ -3551,12 +3551,16 @@ func _test_merge_choice() -> void:
 		run.merges_left = 9
 		var level: int = run.merge_preview(keep, other).level
 		var options: Array = popup.find_children("Option*", "Button", true, false)
-		check(options.size() == HeroSkill.choices(level).size(), "%s: every skill of level %d can be chosen" % [case[0], level])
-		check(options.filter(func(b: Button) -> bool: return b.get_meta(&"picked")).size() == 1, "one is preselected")
+		check(options.size() == HeroSkill.choices(level).size() and options.all(func(b: Button) -> bool: return b.get_meta(&"picked")),
+			"%s: gets every skill of level %d" % [case[0], level])
+		check(popup.find_children("Detonate*", "Button", true, false).size() == 3, "three Detonates to choose from")
 		var wanted: int = HeroSkill.choices(level)[-1]
 		(popup.find_child("Option%d" % wanted, true, false) as Button).pressed.emit()
+		(popup.find_child("Detonate14", true, false) as Button).pressed.emit()
+		await process_frame
 		(popup.find_child("Confirm", true, false) as Button).pressed.emit()
-		check(keep.part == other.data and keep.active_skills(true) == [wanted], "%s: the chosen skill reaches the hero" % case[0])
+		check(keep.part == other.data and not keep.active_skills(true).has(wanted) and keep.active_skills(true).size() == options.size() - 1
+			and keep.active_skills(false)[0] == 14, "%s: the choices reach the hero" % case[0])
 		run.pending_level_ups.clear()
 		for child in team.get_children():
 			if child.get_script().resource_path.ends_with("level_up_picker.gd"):
@@ -3792,6 +3796,37 @@ func _test_class_heroes() -> void:
 	check(not hero.active_skills(false).has(0), "skills of another level can't be picked")
 	hero.level = 4
 	check(hero.active_skills(false) == HeroSkill.default_picks(4), "a new level brings new skills")
+	# From level 3 one of them is a Detonate of your choice, which stays.
+	for level: int in [1, 2, 3, 4]:
+		hero.level = level
+		var detonates := hero.active_skills(false).filter(func(i: int) -> bool: return i in HeroSkill.DETONATES)
+		check(hero.active_skills(false).size() == 3 and detonates.is_empty() == (level < 3), "a Detonate from level 3 (level %d)" % level)
+	hero.level = 3
+	hero.pick_detonate(14)
+	hero.pick_detonate(9)
+	check(hero.active_skills(false)[0] == 14 and hero.active_skills(false).size() == 3, "the chosen Detonate, no other skill")
+	hero.level = 4
+	check(hero.active_skills(false) == [14, 11, 12], "it stays at the next level")
+	var run := _fresh_run()
+	run.pending_level_ups.clear()
+	var riser := CardInstance.new(card("emberroot"), 2)
+	run.deck.assign([riser])
+	run._queue_level_up(riser)
+	check(run.pending_level_ups.size() == 1, "nothing to choose at level 2 but a perk")
+	riser.level = 3
+	run.pending_level_ups.clear()
+	run._queue_level_up(riser)
+	check(run.pending_level_ups.size() == 2 and run.pending_level_ups[0]["detonates"].size() == 3, "level 3 lets you choose a Detonate")
+	var asks: Control = load("res://scripts/ui/level_up_picker.gd").new()
+	root.add_child(asks)
+	asks._pick(1)
+	check(riser.detonate_skill() == 11 and run.pending_level_ups.size() == 1, "the picker asks it before the perk")
+	asks.free()
+	run.pending_level_ups.clear()
+	run._queue_level_up(riser)
+	check(run.pending_level_ups.size() == 1, "and only once")
+	run.pending_level_ups.clear()
+	run.deck.clear()
 	# A merged hero casts the skills of both halves in turns, each in its own element.
 	hero.level = 2
 	hero.part = card("hydra_drive")
@@ -3800,8 +3835,8 @@ func _test_class_heroes() -> void:
 	var sim := _sim([{"card": hero, "cell": Vector2i(3, 9)}], "slimes")
 	var mage := sim.units[0]
 	var halves: Array = mage.hero_skills.map(func(s: Dictionary) -> bool: return s.get("part", false))
-	check(halves.count(true) == HeroSkill.PART_PICKS and halves.count(false) == HeroSkill.PICKS + 1 and mage.hero_skills[0].has("fusion") and mage.part_power > 0.0,
-		"a merged hero has its fusion skill, its own skills and one of the other half")
+	check(halves.count(true) == 3 and halves.count(false) == HeroSkill.PICKS + 2 and mage.hero_skills[0].has("fusion") and mage.part_power > 0.0,
+		"a merged hero has its fusion skill, a Detonate, its own skills and those of the other half")
 	var names: Array = []
 	sim.start()
 	for i in 2:
@@ -5606,6 +5641,20 @@ func _test_victory_tabs() -> void:
 	var values: Array = ["Taken", "Shield", "Healed"].map(func(n: String) -> String: return tank.find_child(n, true, false).find_child("Value", true, false).text)
 	check(name_of.call("Defense0") == "Tank" and values == ["80", "12", "5"] and tank.find_child("Best", true, false) != null,
 		"Defense shows taken, shielded and healed, the most on top: %s" % [values])
+	var parts: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
+	var bar = parts.DamageBar.new()
+	bar.size = Vector2(200, 18)
+	bar.most = 30000
+	bar.segments.assign([{"type": &"fire", "value": 28400}, {"type": &"water", "value": 100}])
+	check(bar._get_tooltip(Vector2(10, 5)) == "Fire: 28,400" and bar.numbers().is_empty(), "a bar part names itself; no numbers in the monitor")
+	bar.show_numbers = true
+	bar.reveal = 0.5
+	check(bar.numbers().is_empty(), "no numbers while the bar fills")
+	bar.reveal = 1.0
+	check(bar.numbers().size() == 1 and bar.numbers()[0]["text"] == "28,400", "a number where it fits")
+	bar.size.y = 14
+	check(bar.numbers().is_empty(), "none in a low bar")
+	bar.free()
 	press.call(KEY_Q)
 	press.call(KEY_Q)
 	check(panel.tab == 2 and panel.find_child("Legend", true, false) != null, "Q turns round to Sources")
@@ -6011,6 +6060,22 @@ func _test_element_battlefields() -> void:
 	check(backdrop.sky_name(&"frost", 3) == "spire", "the ice island has the sky of the world")
 
 
+## HaloWisp floats around the Light sky: always in sight, never jumping, clear of the corners.
+func _test_light_wisp(backdrop: GDScript) -> void:
+	var inside := true
+	var smooth := true
+	var facings := {}
+	var sky := Rect2(220, 80, 840, 130)
+	for i in 6000:
+		var at: Vector2 = backdrop.wisp_at(i * 0.1)
+		inside = inside and sky.has_point(at)
+		smooth = smooth and at.distance_to(backdrop.wisp_at((i + 1) * 0.1)) < 12.0
+		facings[backdrop.wisp_facing(i * 0.1)] = true
+	check(inside, "HaloWisp stays in the sky")
+	check(smooth, "HaloWisp floats without jumps")
+	check(facings.has("east") and facings.has("west"), "HaloWisp faces the way it goes")
+
+
 func _test_board_layouts() -> void:
 	for names: Array in BoardLayout.WORLDS:
 		for layout_id: StringName in names:
@@ -6028,7 +6093,7 @@ func _test_board_layouts() -> void:
 	var backdrop: GDScript = load("res://scripts/ui/battle_backdrop.gd")
 	check(is_equal_approx(board_view.glow_alpha(0.0), board_view.GLOW_MIN)
 		and is_equal_approx(board_view.glow_alpha(board_view.GLOW_SECONDS / 2.0), board_view.GLOW_MAX), "the floor lines dim and brighten")
-	check(backdrop.angel_at(0.0) == Vector2.INF and backdrop.angel_at(10.0) != Vector2.INF, "an angel flies past now and then")
+	_test_light_wisp(backdrop)
 	_test_lightning_encounters()
 	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
 	for layout_id: StringName in BoardLayout.LAYOUTS:

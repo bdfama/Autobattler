@@ -1,7 +1,8 @@
 class_name MergePopup
 extends Control
 ## Confirm merging two heroes, merging two spells or fusing two skills. Two heroes: the one that stays with its own
-## skills at the left, the fusion skill and the choice of one skill of the other at the right,
+## skills at the left; at the right the fusion skill, every skill of the other (click one away) and
+## the choice of a Detonate,
 ## below the stats and what is lost. Click a portrait to choose the hero that stays. Two skill
 ## cards: A + B = result, the stats and every skill as old -> new.
 ## The popup of two heroes stays narrow, MergeMorph plays at both sides of it.
@@ -10,7 +11,9 @@ extends Control
 ## All numbers come from RunState.merge_preview / spell_merge_preview and a simulated team before and after
 ## (`stat_changes`, `skill_changes`, `gains`, `losses`). Changes nothing itself; emits `confirmed`.
 
-signal confirmed(keep: CardInstance, other: CardInstance, part_pick: int)
+## `choice`: "pick" (heroes: HeroSkill index of the Detonate, spells: the perk; -1 = the default),
+## "dropped" (skills of the other hero clicked away), "detonate" (spells).
+signal confirmed(keep: CardInstance, other: CardInstance, choice: Dictionary)
 
 const PORTRAIT := 72.0
 ## Widest the popup of two heroes gets.
@@ -22,12 +25,14 @@ var keep: CardInstance
 var other: CardInstance
 ## Set for two heroes on the board: swaps their places instead of merging.
 var on_swap: Callable
-## The HeroSkill index kept from `other`, for spells the perk (RunState.spell_merge_perks); -1 = the default.
-var part_pick: int = -1
+## Heroes: HeroSkill index of the Detonate; spells: the perk (RunState.spell_merge_perks); -1 = the default.
+var pick: int = -1
+## Skills of `other` that were clicked away.
+var dropped: Array[int] = []
+## The merged spell becomes a Detonate.
+var detonate: bool = false
 ## The animation behind the panel; it lives as long as the popup.
 var _morph: MergeMorph
-var _options: Dictionary = {} ## HeroSkill or perk index -> Button
-var _spell_stats: HFlowContainer
 
 
 func setup(p_keep: CardInstance, p_other: CardInstance) -> MergePopup:
@@ -48,10 +53,11 @@ static func _is_spell(card: CardInstance) -> bool:
 	return card.data.is_castable()
 
 
-static func _preview(p_keep: CardInstance, p_other: CardInstance, pick: int = -1) -> CardInstance:
-	if _is_spell(p_keep):
-		return RunState.spell_merge_preview(p_keep, p_other, maxi(pick, 0))
-	return RunState.merge_preview(p_keep, p_other, pick)
+## The result with the choices made so far.
+func _preview() -> CardInstance:
+	if _is_spell(keep):
+		return RunState.spell_merge_preview(keep, other, maxi(pick, 0), detonate)
+	return RunState.merge_preview(keep, other, dropped, pick)
 
 
 # ---------------------------------------------------------------- what changes
@@ -212,9 +218,8 @@ func _build() -> void:
 			continue
 		remove_child(child)
 		child.queue_free()
-	_options.clear()
 	var column := UiKit.popup_column(self, 12 if keep.data.kind == CardData.Kind.SKILL else 6)
-	var result := _preview(keep, other, part_pick)
+	var result := _preview()
 	# A fixed order, so choosing the other hero does not move them.
 	var first := keep if keep.uid < other.uid else other
 	var second := other if first == keep else keep
@@ -258,7 +263,11 @@ func _build_heroes(column: VBoxContainer, result: CardInstance) -> void:
 	stats.alignment = FlowContainer.ALIGNMENT_CENTER
 	stats.add_theme_constant_override("h_separation", 14)
 	stats.add_theme_constant_override("v_separation", 2)
-	_add_stat_line(stats, stat_changes(keep, other))
+	var rows := stat_changes(keep, other)
+	for i in rows.size():
+		if rows[i]["id"] == "skill": # With the choices made here.
+			rows[i] = _change("skill", rows[i]["name"], _skill_count(keep), _skill_count(result))
+	_add_stat_line(stats, rows)
 	column.add_child(stats)
 	_add_extra(column)
 	_add_buttons(column, "Merge", 150)
@@ -320,19 +329,28 @@ func _build_spells(column: VBoxContainer, result: CardInstance) -> void:
 	if not extra.is_empty():
 		right.add_child(UiKit.heading("New skill", 18))
 		right.add_child(SkillInfo.fusion_box(extra, RIGHT_WIDTH))
+	if CardData.can_become_detonate(keep.data, other.data):
+		var types := _grid_of(right, "Play it as", 2)
+		for on: bool in [false, true]:
+			var type := CardData.ComboType.DETONATE if on else CardData.merge_of(keep.data, other.data).combo_type
+			_option_button(types, "Type%d" % int(on), {"title": CardData.combo_type_name(type), "element": result.data.element,
+				"type": type, "short": "Double Mult, then the combo restarts." if on else "Keeps the combo going.",
+				"text": CardData.combo_type_text(type)}, detonate == on, func() -> void: _set_detonate(on))
 	var options: Array[Dictionary] = []
 	var perks := RunState.spell_merge_perks(keep, other)
 	for i in perks.size():
 		options.append({"index": i, "title": perks[i].display_name, "element": result.data.element, "text": perks[i].build_description()})
 	if not options.is_empty():
-		_add_options(right, options, maxi(part_pick, 0))
+		var grid := _grid_of(right, "Choose 1", 3)
+		for option in options:
+			_option_button(grid, "Option%d" % option["index"], option, option["index"] == maxi(pick, 0), _choose.bind(option["index"]))
 
-	_spell_stats = HFlowContainer.new()
-	_spell_stats.name = "Stats"
-	_spell_stats.alignment = FlowContainer.ALIGNMENT_CENTER
-	_spell_stats.add_theme_constant_override("h_separation", 18)
-	column.add_child(_spell_stats)
-	_show_spell_stats(result)
+	var stats := HFlowContainer.new()
+	stats.name = "Stats"
+	stats.alignment = FlowContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("h_separation", 18)
+	_add_stat_line(stats, spell_stat_changes(keep, result))
+	column.add_child(stats)
 	_add_buttons(column, "Merge", 150)
 
 
@@ -340,14 +358,7 @@ static func _area_word(data: CardData) -> int:
 	return 1 if data.aim_shape == CardData.AimShape.ROW else (2 if data.aim_shape == CardData.AimShape.COLUMN else 0)
 
 
-## Level, energy and uses; the chosen perk can change them.
-func _show_spell_stats(result: CardInstance) -> void:
-	for child in _spell_stats.get_children():
-		_spell_stats.remove_child(child)
-		child.queue_free()
-	_add_stat_line(_spell_stats, spell_stat_changes(keep, result))
-
-
+## Level, energy and uses.
 static func spell_stat_changes(p_keep: CardInstance, result: CardInstance) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = [_change("level", "Level", p_keep.level, result.level),
 		_change("mana", "Energy", p_keep.get_cost(), result.get_cost(), "", true)]
@@ -426,82 +437,106 @@ func _hero_button(hero: CardInstance, picture_size: float) -> Button:
 	return button
 
 
-## "Choose 1": the other hero's skills of the new level as cards with their full text. A hero
-## without a class only brings its ability, which needs no choice.
+## All skills of the other hero at the new level, each a button that puts it away or back, and the
+## Detonate to choose. A hero without a class only brings its ability.
 func _add_choice(parent: Control, result: CardInstance) -> void:
 	var unit := result.part.unit
-	var picked := result.active_skills(true)
-	if picked.is_empty():
+	var choices := result.skill_choices(true)
+	if unit.hero_class == null:
 		var gets := SkillInfo.of_card(result, true)
 		if not gets.is_empty():
 			parent.add_child(UiKit.heading("Gets", 18))
 			for info: Dictionary in gets:
 				parent.add_child(SkillInfo.chip(info))
-		return
-	var options: Array[Dictionary] = []
-	for index in HeroSkill.choices(result.level):
-		options.append({"index": index, "title": unit.skill_names[index], "element": unit.element,
-			"text": HeroSkill.describe(unit, index, result.level, unit.skill_power_at(result.level))})
-	_add_options(parent, options, picked[0])
+	else:
+		var grid := _grid_of(parent, "Gets all. Click away what you don't want.", 3)
+		for index in choices:
+			_option_button(grid, "Option%d" % index, _skill_option(unit, index, result.level), not dropped.has(index), _toggle.bind(index))
+	if result.has_detonate():
+		var grid := _grid_of(parent, "Choose a Detonate", 3)
+		for index in HeroSkill.DETONATES:
+			_option_button(grid, "Detonate%d" % index, _skill_option(result.data.unit, index, result.level),
+				result.detonate_skill() == index, _choose.bind(index))
 
 
-## Buttons with a title and full text; `picked` is on.
-func _add_options(parent: Control, options: Array[Dictionary], picked: int) -> void:
-	parent.add_child(UiKit.heading("Choose 1", 18))
+static func _skill_option(unit: UnitData, index: int, level: int) -> Dictionary:
+	var short := HeroSkill.describe_short(unit, index, level, unit.skill_power_at(level))
+	if HeroSkill.TEMPLATES[index].has("trigger"):
+		short += ", sets off a strong mark" if HeroSkill.TEMPLATES[index].has("amplify") else ", sets off its mark"
+	return {"title": unit.skill_names[index], "element": unit.element, "type": HeroSkill.combo_type(index), "short": short,
+		"text": HeroSkill.describe(unit, index, level, unit.skill_power_at(level))}
+
+
+func _grid_of(parent: Control, title: String, columns: int) -> GridContainer:
+	parent.add_child(UiKit.heading(title, 18))
 	var grid := GridContainer.new()
-	grid.name = "Choices"
-	grid.columns = 3 if options.size() <= 3 else 2
+	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	parent.add_child(grid)
+	return grid
+
+
+## `option`: "title", "text", "element" and optional "short" (shown instead of the text, which is
+## then in the tooltip) and "type" (a CardData.ComboType: its icon behind the title).
+func _option_button(grid: GridContainer, id: String, option: Dictionary, on: bool, pressed: Callable) -> void:
 	var width := floorf((RIGHT_WIDTH - 6 * (grid.columns - 1)) / grid.columns)
-	for option in options:
-		var index: int = option["index"]
-		var button := Button.new()
-		button.name = "Option%d" % index
-		button.custom_minimum_size = Vector2(width, 0)
-		button.focus_mode = Control.FOCUS_NONE
-		button.size_flags_vertical = Control.SIZE_FILL
-		var box := VBoxContainer.new()
-		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		box.offset_left = 11
-		box.offset_right = -11
-		box.offset_top = 8
-		box.add_theme_constant_override("separation", 2)
-		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(box)
-		var title := UiKit.heading(option["title"], 16, UiKit.INK)
-		UiKit.fit_label(title, width - 22, 12)
-		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(title)
-		button.tooltip_text = option["text"]
-		box.add_child(RulesText.create(option["text"], option["element"], width - 22, 15 if grid.columns == 3 else 14))
-		# Buttons don't grow with their children, so follow the text's height.
-		var fit := func() -> void: button.custom_minimum_size.y = box.get_combined_minimum_size().y + 17
-		box.minimum_size_changed.connect(fit)
-		fit.call()
-		button.pressed.connect(_choose.bind(index))
-		grid.add_child(button)
-		_options[index] = button
-	_show_choice(picked)
+	var button := Button.new()
+	button.name = id
+	button.set_meta(&"picked", on)
+	button.custom_minimum_size = Vector2(width, 0)
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_vertical = Control.SIZE_FILL
+	button.tooltip_text = option["text"]
+	var style := UiKit.panel_style(UiKit.DEEP_TEAL if on else UiKit.INSET, UiKit.GOLD if on else UiKit.TEAL, 3 if on else 1)
+	for state: String in ["normal", "pressed", "disabled"]:
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_stylebox_override("hover", UiKit.panel_style(UiKit.DEEP_TEAL, UiKit.SAND, 2))
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 11
+	box.offset_right = -11
+	box.offset_top = 6
+	box.add_theme_constant_override("separation", 2)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not on:
+		box.modulate.a = 0.55
+	button.add_child(box)
+	var typed := option.has("type")
+	var title := UiKit.heading(option["title"], 16, UiKit.INK)
+	UiKit.fit_label(title, width - (44 if typed else 22), 11)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(title)
+	if typed:
+		var icon := CardFace.combo_icon(option["type"], 18)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.position = Vector2(width - 28, 9)
+		button.add_child(icon)
+	box.add_child(RulesText.create(option.get("short", option["text"]), option["element"], width - 22, 14))
+	# Buttons don't grow with their children, so follow the text's height.
+	var fit := func() -> void: button.custom_minimum_size.y = box.get_combined_minimum_size().y + 13
+	box.minimum_size_changed.connect(fit)
+	fit.call()
+	button.pressed.connect(pressed)
+	grid.add_child(button)
 
 
 func _choose(index: int) -> void:
-	part_pick = index
-	_show_choice(index)
-	if _is_spell(keep):
-		_show_spell_stats(_preview(keep, other, index))
+	pick = index
+	_build.call_deferred()
 
 
-func _show_choice(picked: int) -> void:
-	for index: int in _options:
-		var button: Button = _options[index]
-		var on := index == picked
-		button.set_meta(&"picked", on)
-		var style := UiKit.panel_style(UiKit.DEEP_TEAL if on else UiKit.INSET, UiKit.GOLD if on else UiKit.TEAL, 3 if on else 1)
-		for state: String in ["normal", "pressed", "disabled"]:
-			button.add_theme_stylebox_override(state, style)
-		button.add_theme_stylebox_override("hover", style if on else UiKit.panel_style(UiKit.DEEP_TEAL, UiKit.SAND, 2))
+func _toggle(index: int) -> void:
+	if dropped.has(index):
+		dropped.erase(index)
+	else:
+		dropped.append(index)
+	_build.call_deferred()
+
+
+func _set_detonate(on: bool) -> void:
+	detonate = on
+	_build.call_deferred()
 
 
 ## The main stats on one line, each icon old -> new; the rest is in the tooltip.
@@ -548,7 +583,7 @@ func _add_buttons(column: Control, verb: String, width: int) -> void:
 	column.add_child(buttons)
 	var merge := UiKit.primary_button(verb, func() -> void:
 		queue_free()
-		confirmed.emit(keep, other, part_pick), width)
+		confirmed.emit(keep, other, {"pick": pick, "dropped": dropped, "detonate": detonate}), width)
 	merge.name = "Confirm"
 	buttons.add_child(merge)
 	if on_swap.is_valid():
@@ -592,7 +627,8 @@ func _keep(hero: CardInstance) -> void:
 		return
 	other = keep
 	keep = hero
-	part_pick = -1
+	pick = -1
+	dropped.clear()
 	_build.call_deferred()
 
 

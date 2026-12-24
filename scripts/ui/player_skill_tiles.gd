@@ -12,6 +12,8 @@ const GAP := 9.0
 const KEYS: Array[String] = ["Q", "W"]
 
 var _tiles: Dictionary = {} ## index -> Button
+## The Mult is at HandCard.HOT_MULT or higher.
+var hot: bool = false
 
 
 func _init() -> void:
@@ -19,6 +21,27 @@ func _init() -> void:
 	position = AT
 	size = Vector2(TILE.x * 2 + GAP, TILE.y)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_process(false)
+
+
+## Ready Detonates light up like the hot cards in the hand.
+func set_hot(on: bool) -> void:
+	hot = on
+	var any := false
+	for tile: Button in _tiles.values():
+		var card: CardInstance = tile.get_meta(&"skill")
+		var lit: bool = on and tile.get_meta(&"ready", false) and card.data.combo_type == CardData.ComboType.DETONATE
+		(tile.get_node("Heat") as Panel).visible = lit
+		(tile.get_node("Picture") as TextureRect).self_modulate = HandCard.HOT_FACE if lit else Color.WHITE
+		any = any or lit
+	set_process(any)
+	_process(0.0)
+
+
+func _process(_delta: float) -> void:
+	var beat := HandCard.pulse()
+	for tile: Button in _tiles.values():
+		(tile.get_node("Heat") as Panel).modulate.a = lerpf(0.55, 1.0, beat)
 
 
 func refresh(rows: Array[Dictionary]) -> void:
@@ -80,6 +103,19 @@ func _make(index: int) -> Button:
 	tile.position = Vector2(index * (TILE.x + GAP), 0)
 	tile.size = TILE
 	tile.focus_mode = Control.FOCUS_NONE
+	var heat := Panel.new()
+	heat.name = "Heat"
+	heat.show_behind_parent = true
+	heat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heat.size = TILE
+	var halo := StyleBoxFlat.new()
+	halo.bg_color = HandCard.HOT_COLOR
+	halo.set_expand_margin_all(3)
+	halo.shadow_color = Color(HandCard.HOT_COLOR, 0.75)
+	halo.shadow_size = 14
+	heat.add_theme_stylebox_override("panel", halo)
+	heat.visible = false
+	tile.add_child(heat)
 	var picture := TextureRect.new()
 	picture.name = "Picture"
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
