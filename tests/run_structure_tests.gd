@@ -27,6 +27,9 @@ func run() -> void:
 	_test_decks()
 	_test_start()
 	_test_picks()
+	_test_full_pick()
+	_test_death()
+	_test_gear_level()
 	_test_wins()
 	_test_places()
 	_test_offers()
@@ -107,18 +110,103 @@ func _test_picks() -> void:
 	run_state.take_pick(0)
 	t.check(run_state.next_pick().is_empty() and run_state.bag().size() == 1, "done")
 	run_state.reserve.clear()
-	run_state._queue_pick(&"deck_hero")
+	run_state._queue_pick(&"deck_skill")
 	t.check(run_state.next_pick().is_empty() and run_state.pending_picks.is_empty(), "a pick without options disappears")
+
+
+## A hero pick shows three, however few heroes the reserve (or an old saved pick) holds.
+func _test_full_pick() -> void:
+	run_state.start_run(warrior, 1798097718)
+	var own: CardData = _heroes_of(run_state.reserve)[0]
+	run_state.reserve.assign([own])
+	var options: Array = run_state.next_pick()["options"]
+	t.check(options.size() == 3 and options[0] == own and options.all(
+		func(c: CardData) -> bool: return warrior.starting_deck.has(c)), "filled up from the class deck")
+	run_state.pending_picks[0]["options"] = [own] as Array[CardData]
+	t.check(run_state.next_pick()["options"].size() == 3, "a saved short pick too")
+
+
+func _test_death() -> void:
+	run_state.start_run(warrior, 13)
+	run_state.pending_picks.clear()
+	var cards: Array = _heroes_of(run_state.reserve)
+	for i in 3:
+		run_state.acquire(cards[i])
+	var heroes: Array = run_state.heroes()
+	var dead: CardInstance = heroes[0]
+	var revived: CardInstance = heroes[1]
+	var alive: CardInstance = heroes[2]
+	dead.level = 4
+	dead.bond = BondData.LOVE
+	dead.part = cards[3]
+	revived.level = 3
+	alive.level = 2
+	run_state.pending_level_ups.clear()
+	run_state.pending_level_ups.append({"card": dead, "options": []})
+	var skill := CardInstance.new(db.library.cards[&"fire_attack"])
+	run_state.deck.append(skill)
+	run_state.equip(skill, dead)
+	skill.locked = true
+	run_state.place_hero(dead, Vector2i(0, 6))
+	run_state.place_hero(revived, Vector2i(1, 6))
+	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 1)[0].index
+	run_state.map[run_state.current_node].type = MapNode.Type.FIGHT
+	run_state.map[run_state.current_node].encounter = db.library.encounters[&"golem_pair"]
+	var fallen: Array[CardInstance] = [dead, revived]
+	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp), fallen, {revived: 0.5})
+	t.check(not run_state.deck.has(dead) and not run_state.board.values().has(dead) and run_state.beloved() == null
+		and run_state.pending_level_ups.is_empty(), "a fallen hero is gone, with its love")
+	t.check(run_state.bag().has(skill) and not skill.locked, "its gear is back in the bag")
+	t.check(run_state.is_on_board(revived) and revived.wound == 0.5, "a revived hero stays")
+	t.check(_kinds() == [&"deck_hero"], "one pick for one death: %s" % [_kinds()])
+	var options: Array = run_state.next_pick()["options"]
+	t.check(options.size() == 3 and not options.has(dead.data) and not options.has(cards[3]), "three others")
+	var fresh: Array = options.filter(func(c: CardData) -> bool: return run_state.find_instance(c) == null)
+	var picked: CardData = fresh[0]
+	t.check(run_state.pick_level(picked) == 2, "at the level of your weakest")
+	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = save_script.file_path
+	save_script.file_path = "user://run_structure_test.json"
+	save_script.checkpoint("map")
+	run_state.pending_picks.clear()
+	t.check(save_script.resume() == "map" and run_state.pick_level(picked) == 2
+		and run_state.next_pick()["exclude"].size() == 2, "the replacement is saved")
+	save_script.clear()
+	save_script.file_path = file
+	run_state.owns_save = false
+	run_state.take_pick(run_state.next_pick()["options"].find(picked))
+	t.check(run_state.heroes().back().level == 2 and run_state.pending_level_ups.size() == 1, "with its perk")
+	t.check(run_state.replacement_level(0, 3) == 1 and run_state.replacement_level(4, 3) == 2
+		and run_state.replacement_level(2, 1) == 1, "replacement levels")
+
+
+func _test_gear_level() -> void:
+	run_state.start_run(warrior, 14)
+	var skill: CardData = db.library.cards[&"fire_attack"]
+	t.check(run_state.level_after_acquire(skill) == 1, "new while it waits in the reserve")
+	run_state.acquire(skill)
+	t.check(run_state.level_after_acquire(skill) == 2, "then a level up")
+	run_state.acquire(skill)
+	t.check(run_state.bag().size() == 1 and run_state.bag()[0].level == 2, "one skill, level 2")
 
 
 func _test_wins() -> void:
 	run_state.start_run(warrior, 8)
 	run_state.pending_picks.clear()
+	t.check(run_state.power == 1.0, "a run starts at Power x1")
 	_win()
 	_win()
+	var rules: GameRules = run_state.rules
+	t.check(is_equal_approx(run_state.power, pow(rules.power_per_win, 2)), "every win adds Power")
 	t.check(_kinds().is_empty(), "nothing after two wins")
 	_win(MapNode.Type.BOSS)
 	t.check(_kinds().is_empty(), "bosses don't count")
+	t.check(is_equal_approx(run_state.power, pow(rules.power_per_win, 2) * rules.power_per_boss), "a boss more")
+	run_state.power = 0.0
+	run_state.act = 3
+	run_state.settle_power()
+	t.check(run_state.power > 1.5, "a save from before the Power gets it: %s" % run_state.power)
+	run_state.act = 1
 	_win(MapNode.Type.ELITE)
 	t.check(_kinds() == [&"deck_hero", &"recruit"], "the third win and the elite: %s" % [_kinds()])
 	_win()

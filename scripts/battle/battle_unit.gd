@@ -17,7 +17,7 @@ enum Status {
 }
 
 ## HP or damage of one stack of Burn, Poison, Regen, Strength and Thorns.
-const STACK_POWER := 10
+const STACK_POWER := 5
 const STATUS_NAMES := {
 	Status.BURN: "Burn",
 	Status.POISON: "Poison",

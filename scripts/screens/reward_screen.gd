@@ -89,7 +89,7 @@ func _build() -> void:
 		for card in _cards:
 			var level := RunState.level_after_acquire(card)
 			var origin := RunState.offered_origin(card)
-			var note := "" if level > 1 else ("Your deck" if RunState.reserve.has(card) else "New")
+			var note := "Lv %d > %d" % [level - 1, level] if level > 1 else "New"
 			row.add_child(_offer(OfferTile.for_card(card, level, origin), "Reward_%s" % card.id, card.display_name, note,
 				OfferPopup.card_info(card, level, origin), _pick_card.bind(card)))
 	var done_text := "Continue" if _card_done and _relic_done else "Skip"

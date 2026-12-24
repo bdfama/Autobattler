@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="Resource_m4kdg"]
 script = ExtResource("2_b2dgp")
-amount = 120
-per_level = 50
+amount = 30
+per_level = 10
 target = 2
 
 [sub_resource type="Resource" id="Resource_jcmhl"]

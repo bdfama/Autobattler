@@ -45,6 +45,10 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack, no bonus while disarmed.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
 
+## Power
+- `sim.power` (`RunState.power`, set before `start()`) multiplies the same damage as the Mult, in `_mult_factor`. It starts a run at x1 and grows per won fight (`rules` group "Power"), so a run starts low and ends strong. Enemy HP answers it with `enemy_hp_per_floor` and `mult_hp_per_act`; `mult_gain_per_act` makes cards add more Mult in later worlds.
+- `effect.get_amount(level)` counts from 0: `amount` is level 1, `per_level` comes on top per upgrade. Card damage doubles at level 2, so upgrades matter.
+
 ## Mult and charms (`TeamMult` = `sim.mult`, `CharmRules` = `sim.charm_rules`; numbers `rules` group "Mult")
 - All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Poison/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember, Giant Slayer), damage by the target's max HP (`lose_hp(..., false)`).
 - Everything derived from a hit (lifesteal, reflect, relic and tile `after_hit`/`after_dot`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
