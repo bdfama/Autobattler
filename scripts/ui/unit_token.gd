@@ -26,6 +26,17 @@ const HEAVY_HIT := 0.08
 const BAR_WIDTH := 48.0
 ## Seconds a damage number stays at 1x.
 const NUMBER_TIME := 1.2
+## The number of a mega hit (pop_mega): font size, depth and how much longer it stays.
+const MEGA_FONT := 60
+const MEGA_Z := 45
+const MEGA_EXTRA := 0.5
+const MEGA_SHADER := "shader_type canvas_item;
+uniform float height = 60.0;
+varying float down;
+void vertex() { down = VERTEX.y / height; }
+void fragment() { COLOR.rgb = mix(vec3(1.0, 0.91, 0.36), vec3(1.0, 0.45, 0.08), smoothstep(0.3, 0.8, down)); }"
+
+static var _mega_shader: Shader
 ## Body movement of units without an animation sheet, in pixels.
 const LUNGE := 14.0
 const HOP := 10.0
@@ -668,6 +679,60 @@ func pop_number(text: String, color: Color, font_size: int = 18, seconds: float 
 	tween.tween_interval(seconds * 0.4)
 	tween.tween_property(number, "modulate:a", 0.0, seconds * 0.25)
 	tween.tween_callback(number.queue_free)
+
+
+## A mega hit: large pixel digits from gold to orange that punch in, above every other
+## number, kept under the header and inside the screen.
+func pop_mega(text: String, seconds: float) -> void:
+	var number := Control.new()
+	number.name = "Mega"
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	number.top_level = true
+	number.z_as_relative = false
+	number.z_index = MEGA_Z
+	var font := UiKit.title_font()
+	var area := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, MEGA_FONT)
+	number.size = area
+	number.pivot_offset = area / 2.0
+	# The dark outline below, the colored digits (no outline, so the shader keeps it dark) on top.
+	for top: bool in [false, true]:
+		var label := Label.new()
+		label.name = "Digits" if top else "Outline"
+		label.text = text
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_font_override("font", font)
+		label.add_theme_font_size_override("font_size", MEGA_FONT)
+		label.add_theme_color_override("font_color", Color.WHITE if top else UiKit.OUTLINE)
+		label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+		label.add_theme_constant_override("outline_size", 0 if top else 14)
+		if top:
+			if _mega_shader == null:
+				_mega_shader = Shader.new()
+				_mega_shader.code = MEGA_SHADER
+			var shaded := ShaderMaterial.new()
+			shaded.shader = _mega_shader
+			shaded.set_shader_parameter("height", area.y)
+			label.material = shaded
+		number.add_child(label)
+	add_child(number)
+	var from := get_global_transform() * Vector2(size.x / 2.0, _pop_top())
+	from = mega_place(from - Vector2(area.x / 2.0, area.y * 0.6), area)
+	number.position = from
+	number.scale = Vector2.ONE * 2.0
+	var tween := number.create_tween()
+	tween.tween_property(number, "scale", Vector2.ONE * 0.9, 0.12).set_ease(Tween.EASE_IN)
+	tween.tween_property(number, "scale", Vector2.ONE, 0.1)
+	tween.tween_property(number, "position:y", mega_place(from - Vector2(0, 24), area).y, seconds * 0.35).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(seconds * 0.4)
+	tween.tween_property(number, "modulate:a", 0.0, seconds * 0.25)
+	tween.tween_callback(number.queue_free)
+
+
+## `at` moved so a mega number of this size, also while it punches in, stays on the screen
+## and clear of the header.
+static func mega_place(at: Vector2, area: Vector2) -> Vector2:
+	var margin := Vector2(area.x * 0.2 + 8.0, area.y * 0.2 + 4.0)
+	return at.clamp(Vector2(margin.x, UiKit.HEADER_HEIGHT + margin.y), Vector2(1280, 720) - area - margin)
 
 
 ## Shows what a card or skill would do (a DamagePreview entry); {} takes it away.

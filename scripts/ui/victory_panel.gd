@@ -729,7 +729,7 @@ static func _value_size(side: int) -> int:
 static func _bar_height(side: int) -> float:
 	if side >= 140:
 		return 22.0
-	return 14.0 if side >= BIG else (8.0 if side >= 58 else 5.0)
+	return 18.0 if side >= BIG else (8.0 if side >= 58 else 5.0)
 
 
 ## One hero or You: a panel with the framed portrait; returns the column beside it.
@@ -989,7 +989,7 @@ func _source_row(data: Dictionary, most: int, index: int, library: ContentLibrar
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(middle)
 	middle.add_child(_name_label(data["name"], UiKit.INK, 17))
-	middle.add_child(_bar(parts, most, 14, index))
+	middle.add_child(_bar(parts, most, 18, index))
 	var number := _number(total(data), 26)
 	number.custom_minimum_size.x = 64
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1084,7 +1084,8 @@ func _bar(parts: Array[Dictionary], most: int, height: float, index: int) -> Fig
 	bar.segments = parts
 	bar.most = most
 	bar.reveal = 0.0
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS # Hovering a part names it.
+	bar.show_numbers = true
 	var seconds := 0.25 if _switched else 0.45
 	var delay := (0.01 if _switched else 0.05) * index
 	bar.ready.connect(func() -> void:

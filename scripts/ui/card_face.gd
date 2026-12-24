@@ -14,6 +14,8 @@ const BASE := Vector2(174, 261)
 ## From this width on the rarity gem comes with its name.
 const WIDE := 180.0
 const SMALLEST_ICON := 64.0 ## Side in card units.
+const ICON_SIDE := 36.0 ## The combo icon, card units; the bomb of a Detonate is larger.
+const DETONATE_ICON_SIDE := 50.0
 const PLATE := Color(0.063, 0.047, 0.071, 0.95) ## The dark of the frame windows.
 const COST_COLOR := Color("8fd0ff")
 const ROOT := "res://art/cards/"
@@ -38,6 +40,7 @@ var _frame: Texture2D
 var _glow: Control
 var _glow_color := Color.WHITE
 var _glow_strength: float = 0.0
+var _glow_spread: float = 1.0
 var _strip: PanelContainer
 
 
@@ -118,13 +121,14 @@ func set_strip(text_top: String, text_bottom: String, color: Color) -> void:
 	_strip.size.x = width
 
 
-## A glow around the frame; strength 0 to 1, 0 = none.
 func show_strip(on: bool) -> void:
 	if _strip != null:
 		_strip.visible = on
 
 
-func set_glow(color: Color, strength: float) -> void:
+## A glow around the frame; strength 0 to 1, 0 = none. `spread` widens it.
+func set_glow(color: Color, strength: float, spread: float = 1.0) -> void:
+	_glow_spread = spread
 	_glow_color = color
 	_glow_strength = clampf(strength, 0.0, 1.0)
 	var shaded := _glow.material as ShaderMaterial
@@ -174,7 +178,7 @@ func _build() -> void:
 		for spread: float in [2.5, 5.0, 8.0]:
 			for i in 8:
 				var at := Vector2.from_angle(TAU * i / 8.0) * spread * maxf(_k, 0.8)
-				_glow.draw_texture_rect(_frame, Rect2(at, size), false))
+				_glow.draw_texture_rect(_frame, Rect2(at * _glow_spread, size), false))
 	add_child(_glow)
 
 	var art := look.art_rect.grow(3)
@@ -196,7 +200,7 @@ func _build() -> void:
 		_fill(_rect(Rect2(text.position.x - 1, top, text.size.x + 2, text.end.y - top + 1)), PLATE, "TextPlate")
 	_build_rules(box)
 	if combo >= 0:
-		var icon := combo_icon(combo as CardData.ComboType, 36.0 * _k)
+		var icon := combo_icon(combo as CardData.ComboType, _icon_side() * _k)
 		var center := look.type_rect.get_center()
 		if top >= 0.0:
 			center.y = top # It rides on the grown plate, clear of the text.
@@ -213,6 +217,10 @@ func _build() -> void:
 	element_icon.name = "ElementIcon"
 	add_child(element_icon)
 	_build_chip(minf(look.art_rect.end.y, top if top >= 0.0 else BASE.y) - 2.0)
+
+
+func _icon_side() -> float:
+	return DETONATE_ICON_SIDE if info.get("combo_type", -1) == CardData.ComboType.DETONATE else ICON_SIDE
 
 
 ## The glow behind an icon, in the color of its element.
@@ -284,8 +292,9 @@ func _build_rarity(rarity: CardData.Rarity) -> void:
 ## readable size, the top (card units) of a plate growing up over the art.
 func _text_box(text: String) -> Dictionary:
 	var window := look.text_rect.grow(2)
-	# Below the combo icon in the middle socket.
-	var top := maxf(window.position.y, look.type_rect.get_center().y + 14.0)
+	# Below the combo icon in the middle socket; `under` = what a larger icon takes on top of that.
+	var under := (_icon_side() - ICON_SIDE) / 2.0
+	var top := maxf(window.position.y, look.type_rect.get_center().y + 14.0 + under)
 	window = Rect2(window.position.x, top, window.size.x, window.end.y - top)
 	var largest := clampi(roundi(14 * _k), 9, 17)
 	var smallest := clampi(roundi(12 * _k), 8, 13)
@@ -299,7 +308,7 @@ func _text_box(text: String) -> Dictionary:
 	if not _fits(text, Rect2(_rect(window).position, _rect(window).size * Vector2(slack, 1)), smallest):
 		plate_top = window.position.y - 16.0
 		var limit := look.art_rect.position.y + (20.0 if big > 0 else 40.0)
-		window = Rect2(window.position.x, plate_top + 17.0, window.size.x, window.end.y - plate_top - 17.0)
+		window = Rect2(window.position.x, plate_top + 17.0 + under, window.size.x, window.end.y - plate_top - 17.0 - under)
 		while plate_top > limit and not _fits(text, Rect2(_rect(window).position, _rect(window).size * Vector2(slack, 1)), smallest):
 			plate_top -= 2.0
 			window = window.grow_individual(0, 2, 0, 0)

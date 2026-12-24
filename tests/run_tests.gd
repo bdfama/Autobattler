@@ -5641,6 +5641,20 @@ func _test_victory_tabs() -> void:
 	var values: Array = ["Taken", "Shield", "Healed"].map(func(n: String) -> String: return tank.find_child(n, true, false).find_child("Value", true, false).text)
 	check(name_of.call("Defense0") == "Tank" and values == ["80", "12", "5"] and tank.find_child("Best", true, false) != null,
 		"Defense shows taken, shielded and healed, the most on top: %s" % [values])
+	var parts: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
+	var bar = parts.DamageBar.new()
+	bar.size = Vector2(200, 18)
+	bar.most = 30000
+	bar.segments.assign([{"type": &"fire", "value": 28400}, {"type": &"water", "value": 100}])
+	check(bar._get_tooltip(Vector2(10, 5)) == "Fire: 28,400" and bar.numbers().is_empty(), "a bar part names itself; no numbers in the monitor")
+	bar.show_numbers = true
+	bar.reveal = 0.5
+	check(bar.numbers().is_empty(), "no numbers while the bar fills")
+	bar.reveal = 1.0
+	check(bar.numbers().size() == 1 and bar.numbers()[0]["text"] == "28,400", "a number where it fits")
+	bar.size.y = 14
+	check(bar.numbers().is_empty(), "none in a low bar")
+	bar.free()
 	press.call(KEY_Q)
 	press.call(KEY_Q)
 	check(panel.tab == 2 and panel.find_child("Legend", true, false) != null, "Q turns round to Sources")
@@ -6046,6 +6060,22 @@ func _test_element_battlefields() -> void:
 	check(backdrop.sky_name(&"frost", 3) == "spire", "the ice island has the sky of the world")
 
 
+## HaloWisp floats around the Light sky: always in sight, never jumping, clear of the corners.
+func _test_light_wisp(backdrop: GDScript) -> void:
+	var inside := true
+	var smooth := true
+	var facings := {}
+	var sky := Rect2(220, 80, 840, 130)
+	for i in 6000:
+		var at: Vector2 = backdrop.wisp_at(i * 0.1)
+		inside = inside and sky.has_point(at)
+		smooth = smooth and at.distance_to(backdrop.wisp_at((i + 1) * 0.1)) < 12.0
+		facings[backdrop.wisp_facing(i * 0.1)] = true
+	check(inside, "HaloWisp stays in the sky")
+	check(smooth, "HaloWisp floats without jumps")
+	check(facings.has("east") and facings.has("west"), "HaloWisp faces the way it goes")
+
+
 func _test_board_layouts() -> void:
 	for names: Array in BoardLayout.WORLDS:
 		for layout_id: StringName in names:
@@ -6063,7 +6093,7 @@ func _test_board_layouts() -> void:
 	var backdrop: GDScript = load("res://scripts/ui/battle_backdrop.gd")
 	check(is_equal_approx(board_view.glow_alpha(0.0), board_view.GLOW_MIN)
 		and is_equal_approx(board_view.glow_alpha(board_view.GLOW_SECONDS / 2.0), board_view.GLOW_MAX), "the floor lines dim and brighten")
-	check(backdrop.angel_at(0.0) == Vector2.INF and backdrop.angel_at(10.0) != Vector2.INF, "an angel flies past now and then")
+	_test_light_wisp(backdrop)
 	_test_lightning_encounters()
 	var full := BattleSim.BOARD_WIDTH * BattleSim.BOARD_HEIGHT
 	for layout_id: StringName in BoardLayout.LAYOUTS:
