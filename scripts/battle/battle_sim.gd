@@ -57,7 +57,7 @@ const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## HP You pay yourself: Lone Wolf does not lower it.
 const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -84,6 +84,8 @@ static var relic_pool: Array[RelicData] = []
 var mult: TeamMult
 ## The timed charms; empty without any.
 var charm_rules := CharmRules.new()
+## Gold earned in the fight (heroes, cards, recipes).
+var gold_rules: GoldRules
 ## The recipe slot; does nothing without use_recipes().
 var recipes: RecipeRules
 ## A full charge bar of your side becomes a free skill card instead of casting when the turn runs
@@ -100,14 +102,13 @@ var fusion_rules: FusionRules = null
 var perk_rules: PerkRules = null
 ## The rule of the boss (EncounterData.rule); null without one.
 var boss_rules: BossRules
+var boss_skills: BossSkills ## Null without a boss with extra skills.
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
 var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, or walking there.
 var _queue_ready: int = 0 ## First tick the next queued skill may cast.
 var linger_rules := LingerRules.new()
-## Power of the run (RunState.power): multiplies the same damage as the Mult. Set it before start().
-var power: float = 1.0
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
@@ -211,6 +212,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	mult = TeamMult.new(rules, _emit)
 	mult.scale_gains(rules.mult_gain_factor(act))
 	recipes = RecipeRules.new(self)
+	gold_rules = GoldRules.new(self, encounter)
 	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
 	rng.seed = seed_value
@@ -271,6 +273,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 	boss_rules = BossRules.create(self, encounter, act)
+	boss_skills = BossSkills.create(self, encounter, act)
 	_register_sources()
 	if relic_rules != null:
 		relic_rules.setup(self)
@@ -509,6 +512,20 @@ func use_recipes(list: Array[RecipeData], levels: Dictionary, element_boosts: Di
 	recipes.setup(list, levels, element_boosts)
 
 
+## The recipe gold of this Player (PlayerClassData); call before start().
+func use_gold(recipe_gold: int, recipe_gold_per_right: int) -> void:
+	gold_rules.use_gold(recipe_gold, recipe_gold_per_right)
+
+
+## Gold earned in this fight, and per kind and unit: {"kind", "unit", "amount"}.
+func gold_earned() -> int:
+	return gold_rules.earned()
+
+
+func gold_rows() -> Array[Dictionary]:
+	return gold_rules.rows()
+
+
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
 func use_player_skills(cards: Array[CardData]) -> void:
 	player_skills.clear()
@@ -570,7 +587,7 @@ static func enemy_attack_curve(p_rules: GameRules, floor_number: int, act: int) 
 		floor_number, act)
 
 
-## Geometric from the start of a world to its boss floor; after the last world of the run it goes on
+## A straight line from the start of a world to its boss floor; after the last world of the run it goes on
 ## from that world's end, per floor.
 static func _enemy_curve(p_rules: GameRules, starts: Array[float], ends: Array[float], growth: float,
 		floor_number: int, act: int) -> float:
@@ -581,7 +598,7 @@ static func _enemy_curve(p_rules: GameRules, starts: Array[float], ends: Array[f
 		return ends[world - 1] * pow(growth, (act - p_rules.worlds_per_run - 1) * per_act + floors_done + 1)
 	var bosses: int = p_rules.bosses_per_act[clampi(act - 1, 0, p_rules.bosses_per_act.size() - 1)]
 	var share := clampf(float(floors_done) / maxi(p_rules.map_floors + bosses - 2, 1), 0.0, 1.0)
-	return starts[world - 1] * pow(ends[world - 1] / starts[world - 1], share)
+	return lerpf(starts[world - 1], ends[world - 1], share)
 
 
 ## From act 2 on, normal and elite fights bring extra enemies (copies of the encounter's
@@ -927,6 +944,8 @@ func step() -> Array[Dictionary]:
 		bond_rules.on_tick(self)
 	if boss_rules != null:
 		boss_rules.on_tick(self)
+	if boss_skills != null:
+		boss_skills.on_tick(self)
 	if totem_rules != null:
 		totem_rules.on_tick(self)
 	if tick % TICKS_PER_SECOND == 0:
@@ -1172,6 +1191,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
 	if totem_rules != null:
 		casts += totem_rules.on_spell(self, card.data)
+	gold_rules.casting = card
 	for _cast in casts:
 		for i in card.data.effects.size():
 			if card.data.effects[i] == null:
@@ -1183,6 +1203,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 				_spell["index"] = i
 			card.data.effects[i].apply(self, commander, card.effect_level() - 1)
 	_current_element = card.data.element
+	gold_rules.casting = null
 	if totem_rules != null:
 		totem_rules.after_spell(self, _spell["hits"])
 	if card.data.linger_turns > 0 and _aim != NO_AIM:
@@ -1293,6 +1314,8 @@ func _count_card(element: int, cost: int, type: int) -> void:
 	charm_rules.on_card()
 	if boss_rules != null:
 		boss_rules.on_card(self, element, type)
+	if boss_skills != null:
+		boss_skills.on_card(element)
 	if pair != null:
 		_cast_pair(pair, link["kind"])
 
@@ -1817,6 +1840,7 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 			or (perk_rules != null and perk_rules.dodges(self, unit, foe)):
 		_emit("miss", {"source": unit.id, "target": foe.id})
 		return
+	gold_rules.on_attack(unit) # Before the damage: the last hit of a fight still pays.
 	var strength := unit.attack
 	var previous_source := _source
 	_source = attack_source
@@ -3359,6 +3383,7 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 		return
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
+	gold_rules.on_died(unit, killer) # Before _check_end(): the last kill pays.
 	if fusion_rules != null:
 		fusion_rules.on_died(self, unit)
 	if perk_rules != null:
@@ -3687,11 +3712,11 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 	return damage
 
 
-## The Mult and the Power on a hit: only your side's damage to enemies (uncredited damage counts as yours).
+## The Mult on a hit: only your side's damage to enemies (uncredited damage counts as yours).
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return power * (mult.hit_value() if _mult_override < 0.0 else _mult_override)
+	return mult.hit_value() if _mult_override < 0.0 else _mult_override
 
 
 ## What each element of the wheel is strong against.

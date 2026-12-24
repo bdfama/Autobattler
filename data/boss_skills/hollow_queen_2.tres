@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BossSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"cold_grip"
+boss = &"hollow_queen"
+display_name = "Cold Grip"
+text = "Stuns your strongest hero for {turns} and hits it for {power}% of her attack."
+values = {
+"power": 60,
+"turns": 1
+}
+order = 2

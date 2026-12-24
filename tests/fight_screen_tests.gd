@@ -22,6 +22,7 @@ func run() -> void:
 	t.check(kit.number(999) == "999" and kit.number(-12340) == "-12,340" and kit.number(1234567) == "1,234,567", "big numbers get separators")
 	t.lib.rules.recipes_enabled = false # The sort panel stands where the recipe slot is.
 	await _test_stacks_sorting_and_keys()
+	await _test_hovered_card_leaves()
 	t.lib.rules.recipes_enabled = true
 	await _test_recipe_slot()
 	await _test_card_zoom()
@@ -44,6 +45,7 @@ func run() -> void:
 	await _test_projectiles()
 	await _test_big_hits()
 	await _test_detonate_shows()
+	await _test_gold()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -165,6 +167,34 @@ func _test_stacks_sorting_and_keys() -> void:
 	_screen._input(t._button(at, false))
 	t.check(aim.card == null and _screen.hand.size() == 2 and _screen.energy < 10, "and dropping it casts")
 	_close()
+
+
+## A card under the pointer that is played, or closed with the screen, tells the hand while the tree is busy.
+func _test_hovered_card_leaves() -> void:
+	var errors = load("res://tests/error_counter.gd").new("Parent node is busy")
+	OS.add_logger(errors)
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var view = _screen._hand_view
+	_screen.energy = 10
+	_give(["barrier", "fireball", "tidal_surge"])
+	var card = view.card_of(_screen.hand[1])
+	t.root.push_input(t._motion(card.get_global_rect().position + Vector2(40, 30)), true)
+	await t.process_frame
+	t.check(view.hovered_card() == card and card.is_hovered, "the card under the pointer is raised")
+	_screen.hand.remove_at(1)
+	_screen._refresh_hand()
+	t.check(errors.found.is_empty(), "a hovered card leaves without an error: %s" % [errors.found])
+	await t.process_frame
+	t.check(view.cards().size() == 2 and view.cards().all(func(c) -> bool: return c.position == c.target), "the others close the gap")
+	errors.found.clear()
+	card = view.cards()[0]
+	t.root.push_input(t._motion(card.get_global_rect().position + Vector2(40, 30)), true)
+	await t.process_frame
+	t.check(view.hovered_card() == card, "the next card is raised")
+	_close()
+	await t.process_frame
+	t.check(errors.found.is_empty(), "nor when the screen closes: %s" % [errors.found])
+	OS.remove_logger(errors)
 
 
 ## Drags the filled place `from` of the recipe slot onto place `to`, or to `point`.
@@ -491,18 +521,25 @@ func _test_player_hp() -> void:
 func _test_world_end() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var sim: BattleSim = _screen.sim
-	var warning: Label = _screen._turn.get_node("Warning")
+	var words: Label = _screen._turn.get_node("Whose")
 	var from := sim.world_end_start()
-	var last := from + sim.rules.world_end_steps.size() - 1
-	var texts := {1: "", from - 1: "World End from next turn", from: "End of turn: -%d%% HP" % sim.world_end_percent(from),
-		last: "End of turn: -100% HP"}
+	var hits := "World End: everyone loses %d%% when this turn ends"
+	var texts := {1: "Turn 1", from - 4: "Turn %d" % (from - 4), from - 3: "World End in 3 turns", from - 1: "World End in 1 turn",
+		from: hits % sim.world_end_percent(from), from + sim.rules.world_end_steps.size() - 1: hits % 100}
 	for turn: int in texts:
 		sim.turn = turn
 		_screen._show_turn()
-		t.check(warning.text == texts[turn], "turn %d warns \"%s\": %s" % [turn, texts[turn], warning.text])
-		t.check(warning.get_minimum_size().x <= _screen._turn.size.x, "the warning of turn %d fits" % turn)
+		await t.process_frame
+		t.check(words.text == texts[turn], "turn %d reads \"%s\": %s" % [turn, texts[turn], words.text])
+		t.check(words.get_line_count() <= 3 and words.position.y + words.size.y <= _screen._turn.button.position.y,
+			"the words of turn %d stay above the button" % turn)
+	_screen._turn.show_limit(from, from, 100, true)
+	_screen._turn.show_turn(from, false, 0.0, false)
+	await t.process_frame
+	t.check(words.text.ends_with("Your side is spared") and words.get_line_count() <= 3, "a spared side is told")
 	_screen._apply_events([{"type": "world_end", "turn": from, "percent": 25, "spared": false}] as Array[Dictionary])
-	t.check(_screen.get_node("Banner").text == "World End!" and _screen._log.get_parsed_text().contains("25% of max HP"), "World End is announced")
+	t.check(_screen.get_node("Banner").text == "WORLD END" and _screen.get_node("Banner/Line").text == "Everyone loses 25% of max HP"
+		and _screen.has_node("WorldEndFx") and _screen._log.get_parsed_text().contains("25% of max HP"), "World End is announced")
 	_close()
 
 
@@ -512,7 +549,7 @@ func _test_turns() -> void:
 	var turn = _screen._turn
 	_screen.energy = 10
 	_give(["fireball", "fireball"])
-	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Turn 1 / %d" % (sim.rules.world_end_turn + 3) and not turn.is_glowing(), "your turn")
+	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Turn 1" and not turn.is_glowing(), "your turn")
 	for i in 5:
 		_screen._process(0.5)
 	t.check(sim.tick == 0, "the fight stands still while you plan")
@@ -524,7 +561,7 @@ func _test_turns() -> void:
 			and _screen._hand_view.cards().size() == 1 and _screen._hand_view.cards()[0].count == 2, "Space ends the turn, the hand stays")
 	_screen.speed = 4.0
 	_screen._process(0.5)
-	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Turn 1 / %d" % (sim.rules.world_end_turn + 3) \
+	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Turn 1" \
 			and _screen._hand_view.modulate != Color.WHITE and turn.get_node("Progress").visible, "everyone fights, the hand is dimmed")
 	t.check(not _screen.cast(_screen.hand[0]) and _screen.hand.size() == 2 and not _screen.end_turn(), "nothing is played meanwhile")
 	for i in 40:
@@ -663,6 +700,7 @@ func _test_no_energy() -> void:
 	var banner: Control = shown.find_child("NoEnergy", true, false)
 	t.check(shown.short == "No energy" and not banner.is_visible_in_tree(), "no banner until touched")
 	shown.hovered.emit(true)
+	await t.process_frame # The hand raises the card once the tree is free.
 	t.check(banner.is_visible_in_tree() and shown.find_child("RedGem", true, false).is_visible_in_tree()
 			and shown.face.modulate.r < 1.0, "hover: banner, red gem, dimmed")
 	t.check(_screen._hint.text.begins_with("No energy.") and _screen._hint.text.contains("recipe slot"), "the hint: %s" % _screen._hint.text)
@@ -670,6 +708,7 @@ func _test_no_energy() -> void:
 	t.check(shown.shaking() and _screen.hand.has(card)
 			and _screen._energy_label.get_theme_color("font_color") == shown.SHORT_COLOR, "a click denies it")
 	shown.hovered.emit(false)
+	await t.process_frame
 	t.check(not banner.is_visible_in_tree(), "the banner leaves with the pointer")
 	if card.get_cost() > 1:
 		_screen.energy = 1
@@ -980,3 +1019,61 @@ func _test_detonate_shows() -> void:
 	t.check(reward.get_node_or_null("Detonate") != null and plain.get_node_or_null("Detonate") == null, "a Detonate offer has the bomb badge")
 	reward.free()
 	plain.free()
+
+
+## Gold earned in a fight: coins over the field, the counter, the parts on the victory screen and
+## the gold trait of a hero.
+func _test_gold() -> void:
+	var data: Resource
+	for id: StringName in t.lib.cards:
+		var card: Resource = t.lib.cards[id]
+		if card.unit != null and card.unit.hero_class != null and card.unit.hero_class.kill_gold > 0 and not card.shelved:
+			data = card
+			break
+	var hero := CardInstance.new(data)
+	await _open({Vector2i(3, 6): hero})
+	var earned: Control = _screen._header.get_node("Earned")
+	t.check(not earned.visible and earned.tooltip_text.contains("when you win"), "no gold counter before something is earned")
+	var sim: BattleSim = _screen.sim
+	var unit: BattleUnit = sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER and not u.is_commander)[0]
+	var foe: BattleUnit = sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY)[0]
+	var events: Array[Dictionary] = []
+	for i in 3:
+		events.append({"type": "gold", "unit": unit.id, "at": foe.id, "amount": 5, "kind": &"kill"})
+	events.append({"type": "gold", "unit": sim.commander.id, "at": "", "amount": 2, "kind": &"recipe"})
+	_screen._apply_events(events)
+	await t.process_frame
+	var pops: Array = _screen._gold_pops
+	t.check(pops.size() == 4 and pops[0].get_node("Value").text == "+5", "a coin per payment")
+	var apart := true
+	for i in pops.size():
+		for j in range(i + 1, pops.size()):
+			apart = apart and not pops[i].get_global_rect().intersects(pops[j].get_global_rect())
+	t.check(apart, "coins do not cover each other")
+	t.check(earned.visible and earned.get_node("Value").text == "+17", "the counter adds them up: " + earned.get_node("Value").text)
+
+	var shot := {"unit": unit.id, "target": foe.id, "events": [{"type": "damage", "target": foe.id}] as Array[Dictionary]}
+	_screen._shots.append(shot)
+	t.check(_screen._wait_for_shot({"type": "gold", "unit": unit.id, "at": foe.id, "amount": 5, "kind": &"kill"}, {})
+		and shot["events"].size() == 2, "a kill by a projectile pays when it lands")
+	_screen._shots.clear()
+
+	var kit = load("res://scripts/ui/victory_panel.gd")
+	var panel = kit.new().setup(true, 3.0, 40, sim.team_stats(), sim.source_stats(), [], t.lib, 1.0,
+		EncounterData.Kind.NORMAL, 3)
+	panel.show_gold_parts([{"kind": &"kill", "unit": unit.id, "amount": 10}, {"kind": &"card", "unit": sim.commander.id, "amount": 4},
+		{"kind": &"recipe", "unit": sim.commander.id, "amount": 6}] as Array[Dictionary])
+	_screen.add_child(panel)
+	var tip: String = panel._boxes[2].tooltip_text
+	t.check(tip.contains("Fight reward: 20") and tip.contains("Bounty (%s): 10" % data.display_name)
+		and tip.contains("Recipes: 6\nCards: 4\nInterest: 3"), "the gold tooltip lists the parts: " + tip)
+
+	var heroes = load("res://scripts/ui/hero_panel.gd")
+	var details = heroes.new()
+	_screen.add_child(details)
+	details.show_hero(hero, unit)
+	var row: Node = details.find_child("GoldTrait", true, false)
+	t.check(row != null and row.get_node("Words").tooltip_text == data.unit.hero_class.gold_text(1), "the hero panel names the gold trait")
+	_screen.queue_free()
+	await t.process_frame
+

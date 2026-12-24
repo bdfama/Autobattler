@@ -1,6 +1,6 @@
 class_name CardInstance
 extends RefCounted
-## A card owned during a run: the card data plus its level, uses left and attached items.
+## A card owned during a run: the card data plus its level and attached items.
 
 ## Every hero is Nature or Mech. Merging one of each makes a Hybrid.
 enum Origin { NONE, NATURE, MECH, HYBRID }
@@ -10,8 +10,6 @@ static var _next_uid: int = 1
 var uid: int
 var data: CardData
 var level: int = 1
-## For spells: uses left this run. -1 = unlimited.
-var uses_left: int = -1
 ## For heroes: equipped gear (items and skills share the same slots, see item_slots()).
 var items: Array[CardInstance] = []
 ## The equipped gear that is a skill (read only, equip through `items`).
@@ -45,8 +43,8 @@ var bond: int = 0
 var bond_unit: StringName = &""
 ## Heroes of a class that does not place them: they only give their skill cards, and hold no gear.
 var offstage: bool = false
-## A class's own card (PlayerClassData.own_cards): no limit on uses, whatever its data says.
-var unlimited: bool = false
+## A class's own card (PlayerClassData.own_cards): it never merges.
+var own_card: bool = false
 ## The player as a gear holder (RunState.you). Has `slots` gear slots and no unit.
 var is_you: bool = false
 var slots: int = 0
@@ -60,15 +58,6 @@ func _init(p_data: CardData = null, p_level: int = 1) -> void:
 	_next_uid += 1
 	data = p_data
 	level = p_level
-	if data != null and data.is_castable() and data.max_uses > 0:
-		uses_left = data.max_uses
-
-
-## Uses a fully refilled copy has: base, +1 per level and perk uses. -1 = unlimited.
-func max_uses_now() -> int:
-	if unlimited or data == null or not data.is_castable() or data.max_uses <= 0:
-		return -1
-	return data.max_uses + level - 1 + perk_bonus(&"spell_uses")
 
 
 func get_cost() -> int:
@@ -167,7 +156,7 @@ func perk_text() -> String:
 	return text
 
 
-## Sum of a run bonus field (gold_per_win, draw_bonus, energy_bonus, spell_uses) over the perks.
+## Sum of a run bonus field (gold_per_win, draw_bonus, energy_bonus) over the perks.
 func perk_bonus(field: StringName) -> int:
 	var total := 0
 	for perk in perks:

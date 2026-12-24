@@ -33,8 +33,6 @@ func _option_tile(option: StringName, first: bool) -> PlaceChoice:
 			tile.setup("team", "Recruit", first).add_line("Recruit a hero").pressed.connect(_recruit)
 		&"study":
 			tile.setup("study", "Study", first).add_line("Upgrade a spell").pressed.connect(_study)
-		&"meditate":
-			tile.setup("refill", "Meditate", first).add_line("Refill all spells").pressed.connect(_meditate)
 		&"purify":
 			tile.setup("purify", "Purify", first).add_line("Remove all curses").pressed.connect(_purify)
 			var names: PackedStringArray = []
@@ -69,11 +67,6 @@ func _recruit() -> void:
 
 func _rest() -> void:
 	RunState.rest_heal()
-	EventBus.go_to("map")
-
-
-func _meditate() -> void:
-	RunState.refill_spells()
 	EventBus.go_to("map")
 
 

@@ -31,7 +31,6 @@ art = ExtResource("a")
 flavor_text = "Summons localized lightning-rain strikes."
 spell_group = 1
 effects = Array[ExtResource("e")]([SubResource("E0")])
-max_uses = 2
 aim_radius = 2.6
 linger_turns = 2
 linger_effects = Array[ExtResource("e")]([SubResource("Linger")])

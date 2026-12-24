@@ -32,5 +32,4 @@ art = ExtResource("a")
 flavor_text = "Restores HP and grants Block."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("Spec_2")])
-max_uses = 2
 aim_radius = 3.7

@@ -88,7 +88,8 @@ func on_cast(sim: BattleSim, unit: BattleUnit) -> void:
 func damage_factor(sim: BattleSim, source: BattleUnit, basic_attack: bool) -> float:
 	if source != boss:
 		return 1.0
-	var factor := 1.0 if basic_attack else data.skill_factors[BossRuleData.form_of(_act)]
+	var own_skill := sim.boss_skills != null and sim.boss_skills.casting
+	var factor := 1.0 if basic_attack or own_skill else data.skill_factors[BossRuleData.form_of(_act)]
 	match data.id:
 		&"devour":
 			factor *= 1.0 + _bites * value("strength") / 100.0
@@ -106,6 +107,10 @@ func incoming(target: BattleUnit, amount: int) -> int:
 	if target != boss or _closed <= 0 or amount <= 0:
 		return amount
 	return maxi(int(round(amount * (1.0 - _closed * value("block") / 100.0))), 1)
+
+
+func closed_hands() -> int:
+	return _closed
 
 
 ## Whether a Detonate now answers the rule, however low the Mult is.
@@ -173,6 +178,8 @@ func _choke(sim: BattleSim) -> void:
 	sim._emit("status", {"target": boss.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.STUN],
 		"stacks": seconds, "text": boss.status_text()})
 	_emit(sim, &"choke")
+	if sim.boss_skills != null:
+		sim.boss_skills.spit_back(sim)
 
 
 ## One hand per card: for an element no open hand holds, or for a Detonate.

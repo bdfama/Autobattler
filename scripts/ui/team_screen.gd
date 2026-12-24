@@ -273,7 +273,7 @@ func _tile(info: Dictionary) -> OfferTile:
 
 ## Cards that are really equal share a tile.
 static func _stack_key(card: CardInstance) -> Array:
-	return [card.data.id, card.level, card.uses_left, card.perks.map(func(p: PerkData) -> StringName: return p.id),
+	return [card.data.id, card.level, card.perks.map(func(p: PerkData) -> StringName: return p.id),
 		card.part.id if card.part != null else &"", card.part_level, card.locked, RunState.holder_of(card)]
 
 
@@ -303,7 +303,6 @@ func _build_deck() -> void:
 		merge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(merge)
 	var cards: Array = RunState.draw_pile()
-	cards.append_array(RunState.spent)
 	var gear: Array = RunState.deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear())
 	for section: Array in [["", cards], ["Skills", gear]]:
 		if section[1].is_empty():
@@ -322,10 +321,6 @@ func _card_entry(group: Array) -> Control:
 	tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if card.data.kind == CardData.Kind.CURSE:
 		_tint(tile, CURSE_TINT)
-	if card.data.is_castable():
-		_badge(tile, "%dx" % card.uses_left if card.uses_left >= 0 else "∞", Vector2(92, 4), UiKit.BUTTON)
-		if card.uses_left == 0:
-			tile.dim()
 	if group.size() > 1:
 		_badge(tile, "×%d" % group.size(), Vector2(4, 100), UiKit.DEEP_TEAL)
 	box.add_child(tile)

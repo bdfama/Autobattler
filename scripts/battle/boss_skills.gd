@@ -1,0 +1,304 @@
+class_name BossSkills
+extends RefCounted
+## The extra skills of a boss (BossSkillData, data/boss_skills): the first 1, 2 or 3 of its list by
+## the form of the act. One on every odd turn (from turn 3 in form 1, else from turn 1), in a fixed
+## rotation, 1 second into the fighting; lost when the boss cannot act that turn. No rng.
+## Events `boss_skill` {unit, id, name, targets, result, ...} before and `boss_skill_end` {unit}
+## after the events of its effects, and `recipes_back` {names}.
+
+const FOLDER := "res://data/boss_skills"
+const STUMBLE := &"stumble"
+const NONE := &"none"
+
+## The boss they belong to.
+var boss: BattleUnit
+## Set while a skill deals its damage: `power` counts from the attack stat, which already has the
+## factor of the form (BossRules.damage_factor).
+var casting: bool = false
+
+## Weak, so that the sim and its boss don't keep each other alive.
+var _sim_ref: WeakRef
+var _list: Array[BossSkillData] = []
+## The rotation; a skill that works once leaves it.
+var _queue: Array[BossSkillData] = []
+var _next: int = 0
+var _first_turn: int = 1
+## Last turn whose skill was used or lost.
+var _done_turn: int = 0
+var _casts: int = 0
+var _sealed_turn: int = 0
+## Element -> cards of it you played, in the order they first came.
+var _played: Dictionary = {}
+
+static var _library: Array[BossSkillData] = []
+
+
+## The extra skills of a boss in this act, in the order of the rotation.
+static func of(boss_id: StringName, act: int) -> Array[BossSkillData]:
+	if _library.is_empty():
+		_library.assign(ContentLibrary._load_folder(FOLDER).values())
+		_library.sort_custom(func(a: BossSkillData, b: BossSkillData) -> bool: return a.order < b.order)
+	var found: Array[BossSkillData] = []
+	found.assign(_library.filter(func(s: BossSkillData) -> bool: return s.boss == boss_id))
+	return found.slice(0, BossRuleData.form_of(act) + 1)
+
+
+static func text(skill: BossSkillData) -> String:
+	return skill.description()
+
+
+static func create(sim: BattleSim, encounter: EncounterData, act: int) -> BossSkills:
+	if encounter.kind != EncounterData.Kind.BOSS or encounter.enemies.is_empty() or encounter.enemies[0] == null:
+		return null
+	var data: UnitData = encounter.enemies[0].unit
+	var found := of(data.id, act) if data != null else ([] as Array[BossSkillData])
+	if found.is_empty():
+		return null
+	for unit in sim.units:
+		if unit.team == BattleSim.Team.ENEMY and unit.data == data:
+			var skills := BossSkills.new()
+			skills.boss = unit
+			skills._sim_ref = weakref(sim)
+			skills._list = found
+			skills._queue = found.duplicate()
+			skills._first_turn = 3 if BossRuleData.form_of(act) == 0 else 1
+			return skills
+	return null
+
+
+func list() -> Array[BossSkillData]:
+	return _list.duplicate()
+
+
+## The one coming in the fighting of this turn; null when none is (or it was used).
+func next() -> BossSkillData:
+	var sim: BattleSim = _sim_ref.get_ref()
+	if sim == null or sim.finished or not boss.is_alive() or _queue.is_empty() or not _due(sim.turn):
+		return null
+	return _queue[_next % _queue.size()]
+
+
+func _due(turn: int) -> bool:
+	return turn != _done_turn and turn >= _first_turn and turn % 2 == 1
+
+
+func on_tick(sim: BattleSim) -> void:
+	if sim.mult.sealed_element != CardData.Element.NEUTRAL and sim.turn > _sealed_turn:
+		sim.mult.sealed_element = CardData.Element.NEUTRAL
+	var skill := next()
+	if skill == null:
+		return
+	var in_turn := (sim.tick - 1) % sim.turn_ticks() + 1
+	if in_turn > BattleSim.TICKS_PER_SECOND and sim.can_act(boss):
+		_cast(sim, skill)
+	elif in_turn == sim.turn_ticks():
+		_done_turn = sim.turn
+		_next += 1
+
+
+## You played a card.
+func on_card(element: int) -> void:
+	if element != CardData.Element.NEUTRAL:
+		_played[element] = int(_played.get(element, 0)) + 1
+
+
+## A Detonate now would save the Mult from a Shatter Chain.
+func wants_detonate(sim: BattleSim) -> bool:
+	var skill := next()
+	return skill != null and skill.id == &"shatter_chain" and sim.mult.value() > skill.value("floor")
+
+
+## The worldeater chokes: every eaten recipe comes back.
+func spit_back(sim: BattleSim) -> void:
+	if sim.recipes.eaten.is_empty():
+		return
+	var names: Array[String] = []
+	for id in sim.recipes.eaten:
+		names.append(sim.recipes.name_of(id))
+	sim.recipes.eaten.clear()
+	sim._emit("recipes_back", {"names": names})
+
+
+func _cast(sim: BattleSim, skill: BossSkillData) -> void:
+	_done_turn = sim.turn
+	_casts += 1
+	if skill.id == &"metamorphosis":
+		_queue.erase(skill)
+		_next %= maxi(_queue.size(), 1)
+	else:
+		_next += 1
+	var previous := [sim._current_element, sim._magic, sim._caster, sim._source]
+	sim._current_element = -1
+	sim._magic = true
+	sim._caster = boss
+	sim._source = sim._cast_source(boss, &"hero_skill", skill.id, skill.display_name)
+	casting = true
+	call("_" + String(skill.id), sim, skill)
+	casting = false
+	sim._current_element = previous[0]
+	sim._magic = previous[1]
+	sim._caster = previous[2]
+	sim._source = previous[3]
+	sim._emit("boss_skill_end", {"unit": boss.id})
+	sim._check_end()
+
+
+# ---------------------------------------------------------------- the skills, `_<id>`
+
+func _shatter_chain(sim: BattleSim, skill: BossSkillData) -> void:
+	if sim.mult.value() <= skill.value("floor") + BattleSim.AIM_EPSILON:
+		_begin(sim, skill, [boss], STUMBLE)
+		sim.add_mod(boss, "boss_skill:stumble", {"taken": skill.value("taken")}, _seconds(sim, skill))
+		return
+	_begin(sim, skill, [])
+	sim.mult.shatter()
+
+
+func _duel(sim: BattleSim, skill: BossSkillData) -> void:
+	var target := _strongest(sim)
+	_begin(sim, skill, [target])
+	_hit(sim, skill, target)
+	if not target.is_commander:
+		sim.add_status(target, BattleUnit.Status.WEAK, roundi(_seconds(sim, skill)))
+
+
+func _burning_wings(sim: BattleSim, skill: BossSkillData) -> void:
+	_begin(sim, skill, [boss])
+	var burnt := mini(roundi(boss.max_hp * skill.value("burn") / 100.0), boss.hp - 1)
+	if burnt > 0:
+		boss.hp -= burnt
+		sim.report_hp(boss, skill.display_name, -burnt)
+	sim.add_mod(boss, "boss_skill:wings:%d" % _casts, {"strength": skill.value("strength")}, 0.0)
+
+
+func _eat_recipe(sim: BattleSim, skill: BossSkillData) -> void:
+	var id := sim.recipes.tear_out()
+	if id == &"":
+		var targets := _heroes(sim)
+		_begin(sim, skill, targets, NONE)
+		for target in targets:
+			_hit(sim, skill, target)
+		return
+	_begin(sim, skill, [], &"", {"recipe": id, "recipe_name": sim.recipes.name_of(id)})
+
+
+func _magma_breath(sim: BattleSim, skill: BossSkillData) -> void:
+	var targets := _heroes(sim)
+	var row := 1000
+	for unit in targets:
+		if not unit.is_commander:
+			row = mini(row, absi(unit.cell.y - boss.cell.y))
+	targets.assign(targets.filter(func(u: BattleUnit) -> bool: return u.is_commander or absi(u.cell.y - boss.cell.y) == row))
+	_begin(sim, skill, targets)
+	for target in targets:
+		_hit(sim, skill, target)
+		if not target.is_commander and target.is_alive():
+			sim.add_status(target, BattleUnit.Status.BURN, int(skill.value("burn")))
+
+
+func _molten_shell(sim: BattleSim, skill: BossSkillData) -> void:
+	var targets := _heroes(sim)
+	_begin(sim, skill, targets)
+	for target in targets:
+		_hit(sim, skill, target)
+	sim.add_mod(boss, "boss_skill:shell", {"taken": skill.value("taken")}, _seconds(sim, skill))
+
+
+## Holds through the next planning; ties: the element played first.
+func _seal_element(sim: BattleSim, skill: BossSkillData) -> void:
+	var most := CardData.Element.NEUTRAL as int
+	for element: int in _played:
+		if most == CardData.Element.NEUTRAL or _played[element] > _played[most]:
+			most = element
+	if most == CardData.Element.NEUTRAL:
+		_begin(sim, skill, [], NONE)
+		return
+	_begin(sim, skill, [], &"", {"element": most})
+	sim.mult.sealed_element = most
+	# Cards are played while planning, so it counts from the next planning on.
+	_sealed_turn = sim.turn + int(skill.value("turns")) - 1
+
+
+func _cold_grip(sim: BattleSim, skill: BossSkillData) -> void:
+	var target := _strongest(sim)
+	_begin(sim, skill, [target])
+	_hit(sim, skill, target)
+	if not target.is_commander:
+		sim.stun(target, int(skill.value("turns")) * sim.turn_ticks())
+
+
+func _last_toll(sim: BattleSim, skill: BossSkillData) -> void:
+	var closed := sim.boss_rules.closed_hands() if sim.boss_rules != null else 0
+	if closed <= 0:
+		_begin(sim, skill, [], NONE)
+		return
+	var targets := _heroes(sim)
+	_begin(sim, skill, targets)
+	for target in targets:
+		_hit(sim, skill, target, closed)
+
+
+func _kaleidoscope(sim: BattleSim, skill: BossSkillData) -> void:
+	var at := CardData.ELEMENTS.find(sim.mult.last_element)
+	if at < 0:
+		_begin(sim, skill, [], NONE)
+		return
+	var element: int = CardData.ELEMENTS[(at + 1) % CardData.ELEMENTS.size()]
+	_begin(sim, skill, [], &"", {"element": element})
+	sim.mult.last_element = element
+
+
+func _toxic_bloom(sim: BattleSim, skill: BossSkillData) -> void:
+	var targets: Array[BattleUnit] = []
+	for unit in sim.living(BattleSim.Team.PLAYER) + ([sim.commander] as Array[BattleUnit]):
+		if unit.get_status(BattleUnit.Status.POISON) > 0:
+			targets.append(unit)
+	_begin(sim, skill, targets, NONE if targets.is_empty() else &"")
+	for target in targets:
+		var stacks := target.get_status(BattleUnit.Status.POISON)
+		target.change_status(BattleUnit.Status.POISON, -stacks)
+		sim._emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.POISON],
+			"stacks": -stacks, "text": target.status_text()})
+		_hit(sim, skill, target, mini(stacks, int(skill.value("stacks"))))
+
+
+func _metamorphosis(sim: BattleSim, skill: BossSkillData) -> void:
+	_begin(sim, skill, [boss])
+	sim.add_mod(boss, "boss_skill:metamorphosis", {"speed": skill.value("attacks"), "taken": skill.value("taken")}, 0.0)
+
+
+# ---------------------------------------------------------------- helpers
+
+func _begin(sim: BattleSim, skill: BossSkillData, targets: Array, result: StringName = &"",
+		extra: Dictionary = {}) -> void:
+	var ids: Array[String] = []
+	for unit: BattleUnit in targets:
+		ids.append(unit.id)
+	var event := {"unit": boss.id, "id": skill.id, "name": skill.display_name, "targets": ids, "result": result}
+	event.merge(extra)
+	sim._emit("boss_skill", event)
+
+
+func _hit(sim: BattleSim, skill: BossSkillData, target: BattleUnit, times: int = 1) -> void:
+	sim.deal_damage(boss, target, roundi(boss.attack * skill.value("power") / 100.0) * times)
+
+
+func _seconds(sim: BattleSim, skill: BossSkillData) -> float:
+	return skill.value("turns") * sim.turn_ticks() / BattleSim.TICKS_PER_SECOND
+
+
+## Every hero; You when there is none.
+func _heroes(sim: BattleSim) -> Array[BattleUnit]:
+	var heroes := sim.living(BattleSim.Team.PLAYER)
+	if heroes.is_empty():
+		heroes = [sim.commander]
+	return heroes
+
+
+## The highest attack, the first of equals.
+func _strongest(sim: BattleSim) -> BattleUnit:
+	var best: BattleUnit = null
+	for unit in _heroes(sim):
+		if best == null or unit.attack > best.attack:
+			best = unit
+	return best

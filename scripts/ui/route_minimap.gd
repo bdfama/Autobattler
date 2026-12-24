@@ -211,7 +211,7 @@ func _show_choices(choices: Dictionary) -> void:
 		_buttons[index].tooltip_text = _place_tooltip(node) + ChoiceKit.tooltip_lines(list)
 		var said := ChoiceKit.tag(list)
 		if not said.is_empty():
-			var tag := _tag(said["text"], said["sure"])
+			var tag := _tag(said)
 			tag.name = "Tag_%d" % index
 			var clear := 26.0 if node.type == MapNode.Type.BOSS else 20.0
 			tag.position = (_positions[index] + Vector2(clear, -TAG_HEIGHT / 2.0)).round()
@@ -219,10 +219,10 @@ func _show_choices(choices: Dictionary) -> void:
 			_tags.add_child(tag)
 
 
-func _tag(text: String, sure: bool) -> PanelContainer:
+func _tag(text: String) -> PanelContainer:
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(UiKit.OUTLINE, 0.94)
-	plate.border_color = UiKit.GOLD if sure else UiKit.TRIM_DARK
+	plate.border_color = UiKit.GOLD
 	plate.set_border_width_all(1)
 	plate.set_corner_radius_all(3)
 	plate.content_margin_left = 4
@@ -230,7 +230,7 @@ func _tag(text: String, sure: bool) -> PanelContainer:
 	var tag := PanelContainer.new()
 	tag.add_theme_stylebox_override("panel", plate)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var words := UiKit.small_label(text, 12, UiKit.GOLD if sure else UiKit.MUTED)
+	var words := UiKit.small_label(text, 12, UiKit.GOLD)
 	words.add_theme_font_override("font", UiKit.heading_font())
 	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE

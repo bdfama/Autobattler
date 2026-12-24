@@ -23,13 +23,15 @@ const JUMP := -1
 const LAST_SIDE := 64.0
 
 var value: float = 1.0
+## The element whose cards add no Mult (a boss sealed it); NEUTRAL = none.
+var sealed: int = CardData.Element.NEUTRAL
+var _seal: Control
 
 ## Played since the combo started, oldest first: [element, CardData.ComboType or JUMP].
 var trail: Array = []
 
 var _number := Label.new()
 var _combo := Label.new()
-var _power := Label.new()
 var _last := Control.new()
 var _last_icon: TextureRect
 var _last_bridge: TextureRect
@@ -54,12 +56,6 @@ func _init() -> void:
 	_combo = _outlined(24, UiKit.TRIM_LIGHT)
 	_combo.name = "Combo"
 	add_child(_combo)
-	_power = _outlined(20, UiKit.COIN_COLOR)
-	_power.name = "Power"
-	_power.position = Vector2(0, -26)
-	_power.tooltip_text = "Power multiplies all damage of your team. Every won fight adds to it: elites more, bosses most."
-	_power.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(_power)
 	_build_last()
 	_trail_row.name = "Trail"
 	_trail_row.position = Vector2(0, 70)
@@ -235,14 +231,45 @@ static func next_lines(mult: TeamMult) -> PackedStringArray:
 		# A wrong element that costs nothing: at x1, or a guard of a charm stops the break.
 		var saved := not fits and absf(gain) <= 0.0001 and mult.value() > 1.0
 		var text := gain_text(gain) if absf(gain) > 0.0001 else "+0" if fits or saved else "x1.0"
-		lines.append("Next %s: %s%s" % [CardData.element_name(element as CardData.Element), text,
-				"" if fits or saved else " (breaks)"])
+		var note := "" if fits or saved else " (breaks)"
+		if element == mult.sealed_element:
+			text = "+0" if fits or saved else text
+			note += " (sealed)"
+		lines.append("Next %s: %s%s" % [CardData.element_name(element as CardData.Element), text, note])
 	return lines
 
 
-## The Power of the run (RunState.power), above the Mult.
-func set_power(power: float) -> void:
-	_power.text = "Power x%s" % number_of(power)
+## A sealed element, greyed with a padlock, under the trail.
+func show_sealed(element: int) -> void:
+	if element == sealed:
+		return
+	sealed = element
+	if _seal != null:
+		remove_child(_seal)
+		_seal.queue_free()
+		_seal = null
+	if element == CardData.Element.NEUTRAL:
+		return
+	_seal = HBoxContainer.new()
+	_seal.name = "Sealed"
+	_seal.position = Vector2(0, 98)
+	_seal.mouse_filter = Control.MOUSE_FILTER_PASS
+	_seal.tooltip_text = "%s is sealed: its cards add no Mult." % CardData.element_name(element as CardData.Element)
+	_seal.add_theme_constant_override("separation", 6)
+	var icon := element_icon(element, 34)
+	icon.modulate = Color(0.55, 0.55, 0.6)
+	_seal.add_child(icon)
+	var lock := Control.new()
+	lock.name = "Lock"
+	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lock.position = Vector2(12, 4)
+	lock.draw.connect(func() -> void: BossQueenExtra._draw_lock(lock, Vector2(10, 14), 20.0, 1.0))
+	icon.add_child(lock)
+	var label := UiKit.heading("Sealed", 16, BossQueenExtra.VIOLET.lightened(0.35))
+	label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	label.add_theme_constant_override("outline_size", 6)
+	_seal.add_child(label)
+	add_child(_seal)
 
 
 static func rule_text() -> String:

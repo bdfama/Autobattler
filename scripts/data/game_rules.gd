@@ -34,8 +34,8 @@ const LATE_CONTENT_FLOOR := 6
 @export var hero_join_levels: Array[int] = [1, 2, 2]
 ## Heroes you can own in a run.
 @export var roster_size: int = 7
-## These won fights of a world (elites count) bring a hero pick from your deck.
-@export var hero_pick_wins: Array[int] = [3, 6]
+## Every this many places of a world (fights, shops, anything) you pick a hero from your deck.
+@export var hero_pick_places: int = 3
 ## Rewards shown after a win; you take one of them.
 @export var reward_options: int = 4
 ## Elites show more rewards and let you take more of them (on top of the relic).
@@ -52,7 +52,7 @@ const LATE_CONTENT_FLOOR := 6
 @export_group("Map")
 ## Floors per act before the boss floors (the last of these is the boss floor in act 1).
 @export var map_floors: int = 10
-## Enemy HP factor per world: on its first and on its boss floor, geometric in between. On top of the
+## Enemy HP factor per world: on its first and on its boss floor, a straight line in between. On top of the
 ## factor per encounter kind, of the class and of the level.
 @export var enemy_hp_start: Array[float] = [1.0]
 @export var enemy_hp_end: Array[float] = [1.0]
@@ -161,12 +161,7 @@ const LATE_CONTENT_FLOOR := 6
 ## Gold for skipping a choice of charms while all seats are full.
 @export var charm_skip_gold: int = 30
 
-@export_group("Power")
-## Power multiplies all damage of your side to enemies, on top of the Mult. It starts a run at x1 and
-## every won fight multiplies it, so a run starts low and ends very strong.
-@export var power_per_win: float = 1.1
-@export var power_per_elite: float = 1.25
-@export var power_per_boss: float = 1.5
+@export_group("Growth")
 ## The Mult that cards add, per world: 1.5 = half more.
 @export var mult_gain_per_act: Array[float] = [1.0]
 
@@ -257,6 +252,12 @@ const LATE_CONTENT_FLOOR := 6
 ## Crit chance of heroes stops here.
 @export var max_crit: int = 75
 
+@export_group("Fight gold")
+## Bounty for a boss or elite champion is this many times the normal one.
+@export var gold_boss_factor: int = 3
+## Plunder payouts per hero per fight, so that stalling never farms gold.
+@export var gold_attack_payouts: int = 5
+
 @export_group("Services")
 ## Options at a campfire besides resting, picked at random.
 @export var rest_extra_options: int = 2
@@ -309,8 +310,6 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 ## Heroes that give their skill cards per fight in world 1; one more in every later world.
 @export var companion_slots: int = 3
 @export var companion_slots_max: int = 5
-## Uses every spell gets back after a win (classes that merge spells).
-@export var spell_uses_per_win: int = 1
 ## Chance that a hero offer is a totem instead (classes that place no heroes).
 @export var totem_offer_share: float = 0.4
 ## Totem HP and damage grow by this factor per world after the first.

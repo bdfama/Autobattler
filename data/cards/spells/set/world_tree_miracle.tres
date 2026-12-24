@@ -38,5 +38,4 @@ art = ExtResource("a")
 flavor_text = "Massive team heal, cleanse, and strong healing each turn."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("Terms_1")])
-max_uses = 2
 aim_radius = 3.7

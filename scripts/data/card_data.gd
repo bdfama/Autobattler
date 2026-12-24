@@ -3,7 +3,7 @@ extends Resource
 ## One card. Create a new card in the FileSystem dock:
 ## right click data/cards > Create New > Resource > CardData, then pick its kind.
 ##   HERO  - places a unit on the board. Fill in "Hero".
-##   SPELL - played during a fight, limited uses per run. Fill in "Spell".
+##   SPELL - played during a fight, comes back with the deck. Fill in "Spell".
 ##   ITEM  - attached to a hero on the board. Fill in "Item".
 ##   PLAYER - like a spell, but it powers up you, the player (block, thorns...). Fill in "Spell".
 ##   SKILL - takes a gear slot on a hero. Active: has "Spell" > effects, cast when the
@@ -47,8 +47,6 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export_group("Spell")
 ## What the spell does, in order.
 @export var effects: Array[Effect] = []
-## Uses per run. After the last use the card leaves the deck. 0 = unlimited.
-@export_range(0, 20) var max_uses: int = 3
 ## Radius in board cells of the circle the spell is aimed at; for ROW and COLUMN half the thickness
 ## of the line. 0 = not aimed.
 @export var aim_radius: float = 0.0
@@ -104,6 +102,13 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## First world (act) it is offered in.
 @export var min_act: int = 1
 
+## Gold for each enemy the card's own damage kills, and for being in a brewed recipe (half for a
+## partial one); per level above 1 comes on top.
+@export var gold_on_kill: int = 0
+@export var gold_on_kill_per_level: int = 0
+@export var gold_in_recipe: int = 0
+@export var gold_in_recipe_per_level: int = 0
+
 @export_group("Unlocking")
 @export var unlocked_by_default: bool = true
 ## Gems needed to unlock this card in the main menu.
@@ -140,7 +145,7 @@ func merges() -> bool:
 	return kind == Kind.HERO or kind == Kind.ITEM or kind == Kind.SKILL
 
 
-## Spells and player cards are cast during the fight and have limited uses.
+## Spells and player cards are cast during the fight.
 func is_castable() -> bool:
 	return kind == Kind.SPELL or kind == Kind.PLAYER
 
@@ -179,7 +184,7 @@ func is_combat_card() -> bool:
 
 func build_description(level: int = 1) -> String:
 	if description != "":
-		return description
+		return _with_gold(description, level)
 	match kind:
 		Kind.HERO:
 			if is_totem():
@@ -213,8 +218,25 @@ func build_description(level: int = 1) -> String:
 				text += " " + linger_text(level)
 			if is_merged_spell():
 				text += " " + merge_text(level)
+			text = _with_gold(text, level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
+
+
+func gold_text(level: int = 1) -> String:
+	var parts: PackedStringArray = []
+	if gold_on_kill > 0:
+		parts.append("Kill: +%d gold." % (gold_on_kill + gold_on_kill_per_level * (level - 1)))
+	if gold_in_recipe > 0:
+		parts.append("In a recipe: +%d gold." % (gold_in_recipe + gold_in_recipe_per_level * (level - 1)))
+	return " ".join(parts)
+
+
+func _with_gold(text: String, level: int) -> String:
+	var gold := gold_text(level)
+	if gold == "":
+		return text
+	return gold if text == "" else text + " " + gold
 
 
 ## "Stays 2 turns: 20 damage per second to enemies in it."; empty when it does not stay.
@@ -407,7 +429,6 @@ static func merge_of(a: CardData, b: CardData, detonate := false) -> CardData:
 		card.combo_type = ComboType.DETONATE
 	card.rarity = a.rarity if DEFAULT_PRICES[a.rarity] >= DEFAULT_PRICES[b.rarity] else b.rarity
 	card.cost = maxi(a.cost, b.cost)
-	card.max_uses = 0 if a.max_uses == 0 or b.max_uses == 0 else maxi(a.max_uses, b.max_uses)
 	card.art = _merged_art(a.art, b.art)
 	card.effects.assign(a.effects + b.effects)
 	card._first_effects = a.effects.size()
@@ -422,6 +443,10 @@ static func merge_of(a: CardData, b: CardData, detonate := false) -> CardData:
 	card.aim_radius = aimed.aim_radius
 	card.aim_shape = aimed.aim_shape
 	card.spell_group = a.spell_group if a.spell_group != SpellGroup.NONE else b.spell_group
+	card.gold_on_kill = maxi(a.gold_on_kill, b.gold_on_kill)
+	card.gold_on_kill_per_level = maxi(a.gold_on_kill_per_level, b.gold_on_kill_per_level)
+	card.gold_in_recipe = maxi(a.gold_in_recipe, b.gold_in_recipe)
+	card.gold_in_recipe_per_level = maxi(a.gold_in_recipe_per_level, b.gold_in_recipe_per_level)
 	card.in_reward_pool = false
 	card.for_class = a.for_class if a.for_class != &"" else b.for_class
 	_merged[merged_id] = card

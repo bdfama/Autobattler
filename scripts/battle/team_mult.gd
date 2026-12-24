@@ -39,6 +39,8 @@ var guards: Array[Dictionary] = []
 var chain_limit: int = 0
 ## A boss rule: the share of the won Mult that a break leaves at least.
 var break_keeps: float = 0.0
+## A boss skill: Chain cards of this element add nothing and never break; NEUTRAL = none.
+var sealed_element: int = CardData.Element.NEUTRAL
 ## Whether the last card counted broke the combo.
 var broke: bool = false
 ## Combos broken this fight (not the ones a guard saved, nor Detonates).
@@ -175,7 +177,8 @@ func _linked(a: int, b: int) -> bool:
 
 ## Whether a card would break the order (a guard can still save the combo). Only Chain cards can.
 func breaks(element: int, type: int = CardData.ComboType.CHAIN) -> bool:
-	return type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL and not fits(element)
+	return type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL and element != sealed_element \
+		and not fits(element)
 
 
 ## Which pair of elements this card links, or {}: {"kind": &"bridge" / &"break", "from", "to"}.
@@ -208,9 +211,10 @@ func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -
 		var saver: Dictionary = plan["saver"]
 		if broken:
 			streak = streak + 1 if not saver.is_empty() else 1
-		elif element != CardData.Element.NEUTRAL:
+		elif element != CardData.Element.NEUTRAL and (element != sealed_element or fits(element)):
 			streak += 1
-		if element != CardData.Element.NEUTRAL:
+		# A sealed card that does not fit leaves the chain where it is.
+		if element != CardData.Element.NEUTRAL and (element != sealed_element or fits(element)):
 			last_element = element
 			bridged = false
 		_use(plan["used"])
@@ -240,6 +244,14 @@ func end_detonate() -> void:
 	_emit.call("mult", {"value": _value, "gain": gain, "id": DETONATE, "index": -1})
 
 
+## A boss skill breaks the combo with no card: back to x1, guards don't help.
+func shatter() -> void:
+	last_element = CardData.Element.NEUTRAL
+	bridged = false
+	streak = 0
+	_break(1.0)
+
+
 ## A recipe was brewed: it ends the combo like a Detonate, the next one starts at `next`.
 func end_brew(next: float = 1.0) -> void:
 	_detonating = 1.0
@@ -266,7 +278,7 @@ func _plan(element: int, cost: int, type: int) -> Dictionary:
 		plan["saver"] = _saver()
 		if plan["saver"].is_empty():
 			plan["base"] = snappedf(1.0 + (_value - 1.0) * _kept_share(), 0.0001)
-	elif type == CardData.ComboType.CHAIN and (chain_limit <= 0 or streak < chain_limit):
+	elif type == CardData.ComboType.CHAIN and element != sealed_element and (chain_limit <= 0 or streak < chain_limit):
 		var gain := _order_gain(element)
 		for window in windows:
 			var same: bool = window["kind"] == &"same" and element == last_element

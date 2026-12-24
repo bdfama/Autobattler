@@ -74,9 +74,10 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act), run.player_class.enemy_attack_factor(run.act))
 	sim.use_charms(run.charms, run.charm_context())
-	sim.power = run.power
 	sim.card_power = run.player_class.card_power(run.act)
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels, run.recipe_elements)
+	sim.recipes.known.assign(sim.recipes.list().map(func(r): return r.id))
+	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
@@ -141,7 +142,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				var bite := 0.0 # the biggest part of an enemy's bar that this card took
 				for u in before: bite = maxf(bite, float(before[u] - maxi(u.hp, 0)) / u.max_hp)
 				if bite > 0.0: bites.append(snappedf(bite, 0.001))
-				if not run.use_spell(next): deck.put_away(next)
+				deck.put_away(next)
 				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
 			if not sim.finished: brewed += slot_leftovers(sim, deck)
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
@@ -192,7 +193,12 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
 		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)
 		if sim.winner == "player": stat[k].w += 1
+	var last_act: int = run.act
+	var earned: int = sim.gold_earned() if sim.has_method(&"gold_earned") else 0
+	if sim.winner == "player": run.roll_battle_gold(earned)
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
+	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards
+		print("G %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned])
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
@@ -204,7 +210,7 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 		if card == null: return 0
 		var elements: Array[int] = sim.recipes.elements()
 		elements.append(int(card.data.element))
-		if not sim.recipes.list().any(func(r): return r.missing(elements) != null): return 0
+		if not sim.recipes.list().any(func(r): return r.missing(elements) != null and not sim.recipes.eaten.has(r.id)): return 0
 		if not sim.recipes.slot_card(card): return 0
 		deck.take(card)
 		# A curse burns in the slot: it leaves the run with the brew, not into the discard.
@@ -387,6 +393,7 @@ func go():
 		var had_love := false
 		for id in OS.get_environment("RELIC").split(",", false):
 			for r in db.all_relics(): if String(r.id) == id: run.add_relic(r)
+		for id in OS.get_environment("CARDS").split(",", false): run.acquire(db.get_card(StringName(id)))
 		if forced != &"":
 			for c in db.all_charms(): if c.id == forced: run.add_charm(c)
 		take_charm()
@@ -425,11 +432,7 @@ func go():
 					talks += 1
 					if not had_love and run.beloved() != null:
 						had_love = true; loved[run.act - 1] += 1
-				var miss := 0
-				for c in run.deck + run.spent:
-					if c.uses_left >= 0: miss += c.max_uses_now() - c.uses_left
 				if hurt <= 0.2 and &"recruit" in run.rest_options() and run.heroes().size() <= run.board_limit(): run.rest_recruit()
-				elif OS.get_environment("REF") == "1" and hurt < 0.35 and miss >= 6 and &"meditate" in run.rest_options(): run.refill_spells() # meditate
 				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.well_heal()
@@ -466,7 +469,7 @@ func print_fight(sim, enc: EncounterData, played: int, recipes: int, biggest: in
 		if id == "": id = "player" if row["unit"].data == null else String(row["unit"].data.id) # basic attacks
 		sources.append([row["kind"], id, row["damage"], row["healing"], row["shield"], row["uses"]])
 	print("FIGHT ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "world": run.act, "floor": run.floor_number(), "kind": enc.kind,
-		"encounter": enc.id, "won": int(sim.winner == "player"), "turns": ceili(sim.tick / float(sim.turn_ticks())), "power": snappedf(run.power, 0.001),
+		"encounter": enc.id, "won": int(sim.winner == "player"), "turns": ceili(sim.tick / float(sim.turn_ticks())),
 		"best_mult": snappedf(sim.mult.best, 0.01), "biggest_hit": biggest, "enemies": foes.size(),
 		"enemy_hp": foes.reduce(func(sum, u): return sum + u.max_hp, 0), "hp_before": run.hp, "hp_after": PlayerHp.to_hp(sim.commander.hp),
 		"heroes": run.board.size(), "hero_levels": run.board.values().reduce(func(sum, h): return sum + h.level, 0), "heroes_lost": fallen.size(),
@@ -488,8 +491,8 @@ func print_run() -> void:
 	var gear := []
 	for card in run.deck + [run.you]: gear += card.items
 	print("RUN ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "cleared": int(run.act > run.rules.worlds_per_run), "world": run.act,
-		"floors": run.total_floor(), "power": snappedf(run.power, 0.001), "gold": run.gold, "heroes": levels.call(run.heroes()),
-		"spells": levels.call((run.deck + run.spent).filter(func(c): return c.data.is_castable())), "skill_cards": levels.call(gear + run.bag()),
+		"floors": run.total_floor(), "gold": run.gold, "heroes": levels.call(run.heroes()),
+		"spells": levels.call(run.deck.filter(func(c): return c.data.is_castable())), "skill_cards": levels.call(gear + run.bag()),
 		"relics": run.relics.map(func(r): return String(r.id)), "buff_tiles": run.buff_tiles.map(func(t): return String(t.id))}))
 func median(list: Array) -> int:
 	list.sort()
