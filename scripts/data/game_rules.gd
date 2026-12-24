@@ -23,7 +23,7 @@ const LATE_CONTENT_FLOOR := 6
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
 ## You never hold more cards than this; extra draws stay in the deck.
-@export var max_hand_size: int = 10
+@export var max_hand_size: int = 8
 
 ## Heroes on the board at most, per world (act); the last one holds for all later worlds.
 @export var hero_places: Array[int] = [3, 4, 5, 5, 5, 5, 6]
@@ -86,6 +86,9 @@ const LATE_CONTENT_FLOOR := 6
 @export var attack_tempo: float = 2.2
 ## Same for the time per step when walking.
 @export var move_tempo: float = 1.4
+## Walking shares the clock of the attacks: one step costs one attack, but never more than a turn
+## divided by this, so slow units still arrive.
+@export var min_steps_per_turn: float = 2.0
 ## Enemy HP multiplier per encounter kind, on top of the floor/act scaling (longer fights).
 @export var enemy_hp_factor: float = 3.2
 @export var elite_hp_factor: float = 2.7

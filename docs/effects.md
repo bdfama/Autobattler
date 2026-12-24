@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-199 effects: 45 final, 154 dummy (about 1249 PixelLab generations).
+203 effects: 45 final, 158 dummy (about 1273 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 5 | 0 | 0 | 25 |
-| Burning, thorny and wet cells | 0 | 3 | 0 | 2 | 16 |
+| Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
 | Other | 0 | 5 | 0 | 1 | 33 |
 
 ## Priority 1: in almost every fight (24, about 220 generations)
@@ -48,7 +48,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (7 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 
-## Priority 2: often (91, about 725 generations)
+## Priority 2: often (95, about 749 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -142,7 +142,11 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/surge` | Storm Surge | plain | borrowed | 8 | wave with lightning running through it |
 | `spell/dark_debuff` | Dark Debuff (6 cards) | plain | borrowed | 6 | purple curse mist with a skull |
 | `spell/water_debuff` | Water Debuff (5 cards) | plain | borrowed | 6 | frost that creeps up from the floor; now the same splash as damage |
+| `zone/dark` | Dark cells | plain | code | 6 | dark smoke with purple sparks over a floor cell |
 | `zone/fire` | Burning cells | plain | code | 6 | flames that lick over a floor cell |
+| `zone/light` | Sunlit cells | plain | code | 6 | warm light rays on a floor cell |
+| `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
+| `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
 ## Priority 3: now and then (30, about 214 generations)
 

@@ -72,7 +72,8 @@ func refresh(sim: BattleSim, rows: Array[Dictionary], folded: bool) -> void:
 		if row["ready"] and not row["playable"]:
 			blocked = "Stun" if unit.stun_ticks > 0 else "Silent"
 		tile.set_state(row["charge"], row["ready"], row.get("walking", false), blocked,
-			0 if row["ready"] else row["turns"], maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1))
+			0 if row["ready"] else row["turns"], maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1),
+			row.get("queued", false))
 
 
 func tile_of(unit: BattleUnit) -> RailTile:

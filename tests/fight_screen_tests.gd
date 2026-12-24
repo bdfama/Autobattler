@@ -32,6 +32,9 @@ func run() -> void:
 	await _test_player_hp()
 	await _test_turns()
 	await _test_turn_limit()
+	await _test_prep_hand()
+	await _test_queued_skill()
+	await _test_lingering()
 	await _test_first_placement()
 	await _test_no_energy()
 	await _test_damage_preview()
@@ -438,9 +441,14 @@ func _test_player_skills_and_jump() -> void:
 	t.check(tile != null and tile.get_node("Key").text == "W" and absf(tile.get_node("Uncharged").size.y - 92.0 * (1.0 - 1.0 / sim.player_skills[1].data.player_charge_turns())) <= 2.0, "a player skill fills bottom up beside the figure")
 	t.check(tiles.is_ready(0) and ready.find_child("Badge", true, false) == null, "a ready one has no number above it")
 	var hero: BattleUnit = sim.units[0]
+	var token = _screen._tokens[hero.id]
+	var start: Vector2i = hero.cell
+	t.check(_screen._marks.prey_ids().is_empty() and token.cell == start, "no jump and no prey mark while you plan")
+	_screen.end_turn()
+	_screen._process(0.1)
 	var prey: String = hero.flags.get("prey", "")
 	t.check(prey != "" and _screen._marks.prey_ids() == [prey], "the prey of the Assassin is marked")
-	var token = _screen._tokens[hero.id]
+	t.check(hero.cell != start and token.cell == hero.cell and token.has_meta(&"jumping"), "it jumps when the fight runs")
 	var to := Vector2i(0, 7)
 	_screen._on_jump({"unit": hero.id, "from": token.cell, "to": to})
 	t.check(token.cell == to and token.has_meta(&"jumping"), "the Assassin leaps")
@@ -505,7 +513,7 @@ func _test_turns() -> void:
 	var sim: BattleSim = _screen.sim
 	var turn = _screen._turn
 	_screen.energy = 10
-	_give(["fireball"])
+	_give(["fireball", "fireball"])
 	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Turn 1 / %d" % sim.rules.max_turns and not turn.is_glowing(), "your turn")
 	for i in 5:
 		_screen._process(0.5)
@@ -514,19 +522,27 @@ func _test_turns() -> void:
 	_screen._refresh_hand()
 	t.check(turn.is_glowing(), "End turn glows when nothing is left to play")
 	_key(KEY_SPACE)
-	t.check(not sim.planning and turn.button.disabled and _screen.hand.is_empty(), "Space ends the turn, the hand is thrown away")
+	t.check(not sim.planning and turn.button.disabled and _screen.hand.size() == 2 and _screen._hand_view.visible
+			and _screen._hand_view.cards().size() == 1 and _screen._hand_view.cards()[0].count == 2, "Space ends the turn, the hand stays")
 	_screen.speed = 4.0
 	_screen._process(0.5)
 	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Turn 1 / %d" % sim.rules.max_turns \
 			and _screen._hand_view.modulate != Color.WHITE and turn.get_node("Progress").visible, "everyone fights, the hand is dimmed")
-	_give(["fireball"])
-	t.check(not _screen.cast(_screen.hand[0]) and _screen.hand.size() == 1 and not _screen.end_turn(), "nothing is played meanwhile")
+	t.check(not _screen.cast(_screen.hand[0]) and _screen.hand.size() == 2 and not _screen.end_turn(), "nothing is played meanwhile")
 	for i in 40:
 		if sim.planning or _screen.phase != _screen.Phase.FIGHT:
 			break
 		_screen._process(0.1)
 	t.check(sim.planning and sim.turn == 2 and sim.tick == sim.turn_ticks() and not turn.button.disabled
-			and _screen.hand.size() > 0 and _screen.energy > 0 and _screen._hand_view.modulate == Color.WHITE, "then it is your turn again, with a new hand")
+			and _screen.hand.size() > 2 and _screen.energy > 0 and _screen._hand_view.modulate == Color.WHITE, "then it is your turn again, with new cards")
+	var count: Label = _screen._hand_count
+	t.check(count.visible and count.text == "Hand %d/%d" % [_screen.deck.held(), t.lib.rules.max_hand_size], "the hand count: %s" % count.text)
+	var drawn: CardInstance = _screen.deck.last_drawn[0]
+	t.check(_screen._hand_view.card_of(drawn).has_meta(&"flying"), "new cards come in")
+	while _screen.deck.held() < t.lib.rules.max_hand_size:
+		_screen.hand.append(CardInstance.new(t.card("fireball")))
+	_screen._refresh_hand()
+	t.check(count.get_theme_color("font_color") != load("res://scripts/ui/ui_kit.gd").INK, "a full hand is highlighted")
 	var token = _screen._tokens[sim.units[0].id]
 	t.check(token.blocks() == sim.charge_turns(sim.units[0]) or sim.is_holding(sim.units[0]), "one block per turn of charge")
 	t.check(token.tooltip_text.contains("Ready"), "the tooltip says when the skill is ready: %s" % token.tooltip_text)
@@ -541,6 +557,80 @@ func _test_turns() -> void:
 	hit[0]["blocked"] = 70
 	_screen._apply_events(hit)
 	t.check(words.call(_screen._you_figure).has("Blocked 10"), "and over You, in HP")
+	_close()
+
+
+## In the preparation the hand is there from the start and steps aside by itself.
+func _test_prep_hand() -> void:
+	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var view = screen._hand_view
+	screen._wish = screen.Wish.HIDDEN
+	screen._sync_prep_ui()
+	t.check(view.visible and not view.cards().is_empty() and screen._hand_button.button_pressed, "the hand shows in the preparation")
+	screen._open_chooser()
+	var chooser: Control = screen._team.chooser
+	t.check(chooser.visible != view.visible, "the hand steps aside for the chooser")
+	screen._wish = screen.Wish.HIDDEN
+	screen._sync_prep_ui()
+	t.check(view.visible, "and comes back when it closes")
+	screen._set_prep_step(screen.Phase.SKILLS)
+	t.check(view.visible != chooser.visible, "also in the next step")
+	screen._hand_button.button_pressed = false
+	screen._toggle_hand()
+	screen._set_prep_step(screen.Phase.DEPLOY)
+	screen._wish = screen.Wish.HIDDEN
+	screen._sync_prep_ui()
+	t.check(not view.visible and not screen._hand_button.button_pressed, "put away by the button, it stays away")
+	screen.free()
+	t.root.get_node("RunState").deck.clear()
+
+
+func _test_queued_skill() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"), 2)})
+	_give([])
+	var sim: BattleSim = _screen.sim
+	var hero: BattleUnit = sim.units[0]
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	foes[0].cell = Vector2i(3, 5)
+	for foe in foes:
+		foe.stun_ticks = 100000
+	sim.gain_mana(hero, 1000)
+	_apply()
+	t.check(_screen.cast_skill(hero), "play the skill")
+	_screen._show_turn()
+	var token = _screen._tokens[hero.id]
+	var tile = _screen._rail.tile_of(hero)
+	var area: Node = _screen._board.find_child("QueuedArea", true, false)
+	t.check(sim.is_queued(hero) and token.is_marked_queued() and tile.queued and tile.time_text() == "After\nEnd turn", "a played skill is marked on the hero and the rail")
+	t.check(sim.skill_aim(hero).is_empty() or (area != null and area.visible), "its area stays softly visible")
+	_screen.end_turn()
+	for i in 30:
+		_screen._process(0.1)
+		if not sim.is_queued(hero):
+			break
+	_screen._show_turn()
+	t.check(not sim.is_queued(hero) and not token.is_marked_queued() and not tile.queued
+			and (area == null or not is_instance_valid(area) or area.is_queued_for_deletion()), "all gone when it casts")
+	_close()
+
+
+## A spell that stays: not drawn while you plan, back when the fight runs.
+func _test_lingering() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	var fusion = _screen._fusion
+	for kind: String in ["poison", "storm", "light", "dark"]:
+		var events: Array[Dictionary] = [{"type": "zone", "id": "spell_zone_%s" % kind, "kind": kind,
+			"cells": [Vector2i(3, 2)] as Array[Vector2i], "turns": 1, "seconds": 5, "team": 0}]
+		_screen._apply_events(events)
+	_screen._show_turn()
+	t.check(fusion.shown_zones().is_empty(), "lingering areas are hidden while you plan")
+	_screen.end_turn()
+	t.check(fusion.shown_zones().size() == 4, "and drawn while the fight runs")
+	for kind: String in ["poison", "storm", "light", "dark"]:
+		var events: Array[Dictionary] = [{"type": "zone_end", "id": "spell_zone_%s" % kind}]
+		_screen._apply_events(events)
+	t.check(fusion.shown_zones().is_empty(), "until they end")
 	_close()
 
 
