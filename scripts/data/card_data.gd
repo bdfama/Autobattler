@@ -433,6 +433,12 @@ func has_same_element_bonus() -> bool:
 	return is_merged_spell() and halves[0].element == halves[1].element
 
 
+## Short text for the front of the card, so its picture keeps its room.
+func merge_face_text(level: int) -> String:
+	var combo := merge_combo()
+	return "Casts both, then %s." % combo.display_name if combo != null else ("Casts both. " + merge_text(level)).strip_edges()
+
+
 func merge_text(level: int) -> String:
 	if has_same_element_bonus():
 		return "Same element: +%d%% damage." % GameRules.SAME_ELEMENT_MERGE_BONUS

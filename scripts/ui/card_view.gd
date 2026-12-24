@@ -367,6 +367,8 @@ func _base_body_text() -> String:
 				return "\n".join(lines)
 			return "\n".join(HeroPanel.hero_lines(instance))
 		return instance.get_description().trim_suffix(instance.perk_text())
+	if card_data.is_merged_spell(): # The title names both; the full text is in the readout and the zoom.
+		return card_data.merge_face_text(_effect_level())
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null and card_data.description == "":
 		return _hero_front_text()
 	return card_data.build_description(_effect_level())
