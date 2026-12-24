@@ -230,6 +230,8 @@ func _apply() -> void:
 		face.show_strip(false)
 	if selected:
 		face.set_glow(Color.WHITE, 1.0)
+	elif outcome == "burn":
+		face.set_glow(UiKit.element_color(CardData.Element.FIRE), 1.0)
 	elif outcome == "break":
 		face.set_glow(BREAK_COLOR, 0.7)
 	else:

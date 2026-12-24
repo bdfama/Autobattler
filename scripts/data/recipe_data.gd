@@ -71,6 +71,23 @@ func right_count(elements: Array) -> int:
 	return count
 
 
+## Per element of a slot: 2 = right in its place, counted like right_count; 1 = in the recipe but
+## not placed right (each element of the recipe counts once); 0 = not in it.
+func matches(elements: Array) -> Array[int]:
+	var right := right_count(elements)
+	var left: Array = order.slice(right)
+	var result: Array[int] = []
+	for i in elements.size():
+		if i < right:
+			result.append(2)
+			continue
+		var at := left.find(int(elements[i]))
+		result.append(1 if at >= 0 else 0)
+		if at >= 0:
+			left.remove_at(at)
+	return result
+
+
 ## The elements still missing after these, sorted; null when they don't fit this recipe.
 func missing(elements: Array) -> Variant:
 	var left := key()
