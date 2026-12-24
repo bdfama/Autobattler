@@ -13,7 +13,8 @@ const PLAYERS := 16
 ## The same sound again within this time is skipped, so a big fight does not turn into noise.
 const MIN_GAP_MSEC := 45
 ## Sounds with several recordings: "hit" plays hit_1, hit_2 or hit_3.
-const VARIANTS := {"hit": 3}
+const VARIANTS := {"hit": 3, "attack_warrior": 2, "attack_sentinel": 2, "attack_assassin": 2,
+	"attack_ranger": 2, "attack_mage": 2, "attack_cleric": 2}
 ## Semitones of a major pentatonic scale, so every step of a chain sounds in tune.
 const CHAIN_SCALE: Array[int] = [0, 2, 4, 7, 9]
 ## Steps after which the chain stays on its highest tone.

@@ -1,0 +1,246 @@
+class_name DamagePreview
+extends RefCounted
+## What a card or skill would do to the enemies if it were played now: a dry run of
+## BattleSim.deal_damage without crits, reactions or what relics add afterwards. Uses no rng and
+## leaves the sim as it found it. Result: unit id -> {"damage" (before block), "lost" (HP),
+## "kills", "effect" (1 strong, -1 weak, 0)}; empty when there is nothing to show, or the targets
+## are random.
+
+const _SAVED: Array[String] = ["_current_element", "_magic", "_caster", "_spell_focus", "_reacting",
+	"_aim", "_aim_radius", "_aim_shape", "_aim_enemies", "_spell", "_mult_override"]
+
+
+static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = BattleSim.NO_AIM) -> Dictionary:
+	var data := card_instance.data
+	if sim == null or sim.finished or not data.is_castable():
+		return {}
+	var saved := _save(sim)
+	if not data.is_aimed():
+		aim = BattleSim.NO_AIM
+	elif aim == BattleSim.NO_AIM:
+		aim = sim.best_aim(card_instance)
+	var hits := {}
+	var from_hand := not sim.player_skills.has(card_instance)
+	sim._mult_override = sim.outlook(card_instance, aim)["mult"]
+	sim._reacting = false
+	sim._spell_focus = null
+	var sure := true
+	# The skill of a break or a Bridge goes off first.
+	var pair := sim._pair_of(sim.mult.link_of(sim._combo_element(data), data.combo_type))
+	if pair != null:
+		sure = _pair(sim, pair, BattleSim.NO_AIM, false, sim._pair_level(), hits) # Before the card is aimed.
+	sim._current_element = data.element
+	sim._magic = true
+	sim._caster = sim.commander
+	sim._aim = aim
+	sim._aim_radius = sim.spell_radius(card_instance)
+	sim._aim_shape = data.aim_shape
+	sim._aim_enemies = data.aims_at_enemies()
+	if from_hand and aim != BattleSim.NO_AIM and sim.skill_rules._wide:
+		sim._aim_radius = PlayerSkillRules.WHOLE_FIELD
+		sim._aim_shape = CardData.AimShape.CIRCLE
+	sim._spell = {"card": String(data.id), "effects": data.effects, "group": data.spell_group,
+		"level": card_instance.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": []}
+	var casts := 1 + card_instance.perk_bonus(&"spell_echo") + (1 if from_hand and sim.skill_rules._echo else 0)
+	for _cast in casts:
+		for i in data.effects.size():
+			var effect := data.effects[i]
+			if effect == null or not sure:
+				continue
+			sim._current_element = data.effect_element(i)
+			sim._spell["factor"] = sim._spell_factor(data, sim._current_element)
+			if effect is DamageEffect:
+				sure = _effect(sim, sim.commander, effect, card_instance.effect_level() - 1, null, hits)
+			_shock(sim, sim.commander, effect, null)
+	var merged := data.merge_combo()
+	if sure and merged != null:
+		sure = _pair(sim, merged, aim, data.aims_at_enemies(), card_instance.effect_level(), hits)
+	var result := _result(hits) if sure else {}
+	_restore(sim, saved)
+	return result
+
+
+## The next skill of a hero: its hero skill and what is cast along with it.
+static func skill(sim: BattleSim, unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> Dictionary:
+	if sim == null or sim.finished or not unit.is_alive():
+		return {}
+	var entry: Dictionary = {} if unit.hero_skills.is_empty() else sim._hero_entry(unit, unit.next_skill)
+	if entry.has("fusion"):
+		return {}
+	var saved := _save(sim)
+	var hits := {}
+	sim._mult_override = sim.outlook_skill(unit, aim)["mult"]
+	sim._reacting = false
+	sim._spell_focus = null
+	sim._spell = {}
+	sim._aim = BattleSim.NO_AIM
+	var focus := unit.target
+	if focus == null or not focus.is_alive():
+		var foes := sim.living(BattleSim.Team.ENEMY)
+		focus = null if foes.is_empty() else sim._closest_to_source(unit, foes)
+	sim._magic = true
+	sim._caster = unit
+	var sure := true
+	sim._current_element = -1
+	sure = _effects(sim, unit, unit.ability_effects, unit.level - 1, focus, hits)
+	if sure and not unit.part_ability.is_empty():
+		sim._current_element = unit.part_ability["element"]
+		sure = _effects(sim, unit, unit.part_ability["effects"], unit.part_ability["level"] - 1, focus, hits)
+	if sure and not entry.is_empty() and not sim.skill_aim(unit).is_empty():
+		_hero_skill(sim, unit, entry, aim, hits)
+	for cast in unit.skill_casts:
+		if not sure:
+			break
+		sim._current_element = cast["element"]
+		sim._magic = true
+		sim._caster = unit
+		sure = _effects(sim, unit, cast["effects"], cast["level"] - 1, focus, hits)
+	var result := _result(hits) if sure else {}
+	_restore(sim, saved)
+	return result
+
+
+static func _hero_skill(sim: BattleSim, unit: BattleUnit, entry: Dictionary, aim: Vector2, hits: Dictionary) -> void:
+	var source: UnitData = entry["unit"]
+	var hero_class := source.hero_class
+	var index: int = entry["index"]
+	if aim == BattleSim.NO_AIM:
+		aim = sim.best_skill_aim(unit)
+	if aim == BattleSim.NO_AIM:
+		return
+	var power := sim._merged_power(unit, entry["part"]) * sim._timing_factor(hero_class)
+	if sim.relic_rules != null:
+		power *= sim.relic_rules.skill_factor()
+	var amount := HeroSkill.amount(power, HeroSkill.TEMPLATES[index]["damage"], HeroSkill.share_of(source, index))
+	var magic_power := unit.magic_power
+	unit.magic_power = 0 # As in BattleSim._deal_skill_damage.
+	sim._magic = hero_class.magic_damage
+	sim._current_element = source.element
+	for foe in sim.skill_aim_targets(unit, aim):
+		_hit(sim, unit, foe, amount, {}, hits)
+	unit.magic_power = magic_power
+
+
+static func _pair(sim: BattleSim, pair: SkillComboData, aim: Vector2, at_enemies: bool, level: int, hits: Dictionary) -> bool:
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	if foes.is_empty():
+		return true
+	var target: BattleUnit = sim._closest_to(foes, aim) if aim != BattleSim.NO_AIM and at_enemies \
+		else sim._closest_to_source(sim.commander, foes)
+	sim._spell = {}
+	sim._current_element = pair.element_a
+	sim._magic = true
+	sim._caster = sim.commander
+	sim._aim = BattleSim.NO_AIM
+	return _effects(sim, sim.commander, pair.effects, level - 1, target, hits)
+
+
+static func _effects(sim: BattleSim, source: BattleUnit, effects: Array, level: int, focus: BattleUnit, hits: Dictionary) -> bool:
+	for effect: Effect in effects:
+		if effect is DamageEffect and not _effect(sim, source, effect, level, focus, hits):
+			return false
+		_shock(sim, source, effect, focus)
+	return true
+
+
+static func _shock(sim: BattleSim, source: BattleUnit, effect: Effect, focus: BattleUnit) -> void:
+	var status := effect as ApplyStatusEffect
+	if status == null or status.status != BattleUnit.Status.SHOCK or not status.targets_enemies() \
+			or status.target == Effect.Target.RANDOM_ENEMY:
+		return
+	for target in sim.get_targets(source, status.target, focus, status.target_count):
+		if target.team == BattleSim.Team.ENEMY:
+			target.statuses[BattleUnit.Status.SHOCK] = maxi(target.get_status(BattleUnit.Status.SHOCK), 1)
+
+
+## False when the targets are random.
+static func _effect(sim: BattleSim, source: BattleUnit, effect: DamageEffect, level: int, focus: BattleUnit,
+		hits: Dictionary) -> bool:
+	if not effect.targets_enemies():
+		return true
+	if effect.target == Effect.Target.RANDOM_ENEMY:
+		return false
+	for i in effect.hits:
+		for target in sim.get_targets(source, effect.target, focus, effect.target_count):
+			_hit(sim, source, target, effect.get_amount(level), sim.hit_options(effect), hits)
+	return true
+
+
+static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, options: Dictionary,
+		hits: Dictionary) -> void:
+	if target.team != BattleSim.Team.ENEMY or not target.is_alive() or target.summoned or target.flags.has("wake"):
+		return
+	var element: int = sim._current_element if sim._current_element >= 0 else int(source.element)
+	if sim.relic_rules != null:
+		element = sim.relic_rules.hit_element(sim, source, element, false)
+	var damage := float(sim._scaled(amount) + source.get_status(BattleUnit.Status.STRENGTH) * BattleUnit.STACK_POWER)
+	if source.get_status(BattleUnit.Status.WEAK) > 0:
+		damage *= 0.75
+	if not sim._spell.is_empty() and source.is_commander:
+		damage *= sim._spell["factor"]
+	if PerkRules._has(source, &"slow_burn"):
+		damage *= 1.0 + PerkRules.BURN_PER_SECOND * (sim.tick / BattleSim.TICKS_PER_SECOND)
+	if sim.tile_rules != null:
+		damage *= sim.tile_rules.damage_factor(sim, source, target, false)
+	if sim.relic_rules != null:
+		damage *= sim.relic_rules.damage_factor(sim, source, target, element, false)
+	if sim.boss_rules != null:
+		damage *= sim.boss_rules.damage_factor(sim, source, false)
+	var true_damage: bool = options.get("true", false) or (sim.tile_rules != null and sim.tile_rules.is_true(source, sim._magic))
+	var guard := target.armor
+	if sim._magic:
+		damage *= 1.0 + source.magic_power / 100.0
+		guard = sim.relic_rules.magic_resist_of(source, target, element) if sim.relic_rules != null else target.magic_resist
+	if sim.tile_rules != null:
+		guard = sim._pierced(guard, sim.tile_rules.skill_pierce(source))
+	var wheel := sim.relic_rules.wheel(sim, source, target, element) if sim.relic_rules != null \
+		else BattleSim.element_factor(sim.rules, element, target.element)
+	if true_damage:
+		wheel = 1.0
+	else:
+		damage *= sim._resist_factor(sim._pierced(guard, options.get("pierce", 0)))
+	damage = sim._after_armor(damage * sim.fury(), source, target, element, options, true_damage, wheel)
+	var total := maxi(int(round(damage)), 0)
+	if target.flags.get("drone", false):
+		total = 0
+	if sim.boss_rules != null:
+		total = sim.boss_rules.incoming(target, total)
+	total = int(round(total * sim._mult_factor(source, target)))
+	var hit: Dictionary = hits.get(target.id, {"unit": target, "hp": target.hp, "damage": 0, "effect": 0})
+	if options.get("strip_block", false):
+		target.block = 0
+	var blocked := mini(target.block, total)
+	target.block -= blocked
+	target.hp = maxi(target.hp - (total - blocked), sim._hp_floor(target))
+	hit["damage"] += total
+	hit["effect"] = signi(int(signf(wheel - 1.0)))
+	hits[target.id] = hit
+
+
+static func _result(hits: Dictionary) -> Dictionary:
+	var result := {}
+	for id: String in hits:
+		var hit: Dictionary = hits[id]
+		var unit: BattleUnit = hit["unit"]
+		result[id] = {"damage": hit["damage"], "lost": hit["hp"] - unit.hp, "kills": unit.hp <= 0,
+			"effect": hit["effect"]}
+	return result
+
+
+## The enemies carry the outcome of earlier hits during the dry run (who is weakest, who is
+## dead, Shock), so their HP, block and statuses are kept here too.
+static func _save(sim: BattleSim) -> Array:
+	var fields := _SAVED.map(func(name: String) -> Variant: return sim.get(name))
+	var foes := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> Array:
+		return [u, u.hp, u.block, u.statuses.duplicate()])
+	return [fields, foes]
+
+
+static func _restore(sim: BattleSim, saved: Array) -> void:
+	for i in _SAVED.size():
+		sim.set(_SAVED[i], saved[0][i])
+	for kept: Array in saved[1]:
+		var unit: BattleUnit = kept[0]
+		unit.hp = kept[1]
+		unit.block = kept[2]
+		unit.statuses = kept[3]

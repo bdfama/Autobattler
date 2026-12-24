@@ -5,6 +5,10 @@ extends Resource
 
 @export var id: StringName
 @export var display_name: String = "New Class"
+## The character's own name, shown where the Player appears. Empty = "You".
+@export var player_name: String = ""
+## Face of the Player, drawn like a hero portrait (160x160). Null = the pixel figure.
+@export var portrait: Texture2D
 @export_multiline var description: String = ""
 @export var element: CardData.Element = CardData.Element.NEUTRAL
 ## Portrait or 48x48 sprite. Empty = colored placeholder.
@@ -51,6 +55,24 @@ extends Resource
 @export var skill_pool: Array[CardData] = []
 ## Passive bonus for the whole run. Works like a relic, but is not in the relic pool.
 @export var passive: RelicData
+
+
+## The class of the current run, null without one. (Looked up by path: data classes also
+## compile in headless scripts, before the autoload names exist.)
+static func current() -> PlayerClassData:
+	var run: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("RunState")
+	return run.get("player_class") if run != null else null
+
+
+## What to call the Player of this run: player_name, else "You".
+static func you_name() -> String:
+	var player := current()
+	return player.player_name if player != null and player.player_name != "" else "You"
+
+
+static func you_portrait() -> Texture2D:
+	var player := current()
+	return player.portrait if player != null else null
 
 
 func enemy_hp_factor(act: int) -> float:

@@ -81,6 +81,11 @@ func clear() -> void:
 	queue_redraw()
 
 
+## True while a short effect plays.
+func playing() -> bool:
+	return not _shots.is_empty()
+
+
 func busy() -> bool:
 	return not (_shots.is_empty() and _lasting.is_empty() and _lifted.is_empty()) or _more.busy()
 
@@ -128,7 +133,7 @@ func _on_bond(event: Dictionary) -> String:
 				_more.cast(effect)
 			else:
 				_burst(from, color)
-	return "[color=#ff8b93]%s and You: [b]%s[/b]![/color]" % [_name_of(unit), said]
+	return "[color=#ff8b93]%s and %s: [b]%s[/b]![/color]" % [_name_of(unit), PlayerClassData.you_name(), said]
 
 
 func _on_hit(event: Dictionary) -> void:
@@ -213,7 +218,7 @@ func _on_catch(event: Dictionary) -> String:
 		_ring(bottom - Vector2(0, 30), 40.0 + 50.0 * t, Color(BondHearts.SHINE, alpha), 5.0)
 		_call(bottom - Vector2(0, 110.0 + 14.0 * t), "Caught!", BondHearts.SHINE, t))
 	BondHearts.float_up(self, you - Vector2(8, 60), 3, true)
-	return "[color=#ff8b93]%s catches the hit for You![/color]" % _name_of(unit)
+	return "[color=#ff8b93]%s catches the hit for %s![/color]" % [_name_of(unit), PlayerClassData.you_name()]
 
 
 # ---------------------------------------------------------------- lifting and fading

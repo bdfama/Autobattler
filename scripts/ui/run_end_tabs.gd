@@ -62,7 +62,8 @@ func _portrait(parent: Control, id: StringName, where: Rect2) -> Control:
 	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(clip)
 	var unit := _unit(id)
-	var portrait := PortraitView.create(unit, where.size) if unit != null else null
+	var portrait := PortraitView.create_player(where.size) if id == &"you" \
+		else PortraitView.create(unit, where.size) if unit != null else null
 	if portrait != null:
 		clip.add_child(portrait)
 		return clip

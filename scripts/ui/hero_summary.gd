@@ -37,7 +37,7 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	info.add_theme_constant_override("separation", 0)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(info)
-	var title := "You" if hero.is_you else hero.data.display_name + (" Lv%d" % hero.level if hero.level > 1 else "")
+	var title := PlayerClassData.you_name() if hero.is_you else hero.data.display_name + (" Lv%d" % hero.level if hero.level > 1 else "")
 	var name_label := UiKit.heading(title, 17)
 	UiKit.fit_label(name_label, 112, 13)
 	name_label.clip_text = true

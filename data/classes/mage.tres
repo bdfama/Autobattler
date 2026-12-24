@@ -34,6 +34,7 @@
 [ext_resource type="Resource" path="res://data/cards/spells/tidal_wave.tres" id="c_tidal_wave"]
 [ext_resource type="Resource" path="res://data/cards/skills/shadow_bolt.tres" id="c_shadow_bolt"]
 [ext_resource type="Resource" path="res://data/cards/skills/holy_ray.tres" id="c_holy_ray"]
+[ext_resource type="Texture2D" path="res://art/units/player_mage/portrait.png" id="30_portrait"]
 
 [sub_resource type="Resource" id="Resource_stats"]
 script = ExtResource("1_stats")
@@ -52,6 +53,8 @@ script = ExtResource("4_srxku")
 id = &"mage"
 display_name = "Mage"
 description = "Fights alone: merges spells, borrows skills of heroes, hides behind totems."
+player_name = "Gwyn"
+portrait = ExtResource("30_portrait")
 element = 1
 figure = ExtResource("20_figure")
 sort_order = 1

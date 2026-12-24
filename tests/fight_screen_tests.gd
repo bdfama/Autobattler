@@ -32,6 +32,9 @@ func run() -> void:
 	await _test_turns()
 	await _test_first_placement()
 	await _test_no_energy()
+	await _test_damage_preview()
+	await _test_enemy_info()
+	await _test_outro()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -352,7 +355,7 @@ func _test_player_hp() -> void:
 	you.block = 3
 	_screen._refresh_from_commander()
 	var text: String = _screen._you_bar._label.text
-	t.check(text.begins_with("You  99/100  Block 1"), "the You bar shows HP: %s" % text)
+	t.check(text.begins_with("David  99/100  Block 1"), "the You bar shows HP: %s" % text)
 	_screen._on_hp_change("player", you.hp, -3, Color.WHITE)
 	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])
@@ -454,4 +457,119 @@ func _test_no_energy() -> void:
 	_screen.energy = 10
 	_screen._refresh_hand()
 	t.check(shown.short == "", "enough energy, no banner")
+	_close()
+
+
+## Drives the fight screen's own frame (the tests keep it switched off).
+func _frame(delta: float = 0.05) -> void:
+	_screen._process(delta)
+
+
+func _test_damage_preview() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	var tried := 0
+	var wrong: Array[String] = []
+	for id: StringName in t.lib.cards:
+		var data: CardData = t.lib.cards[id]
+		if not data.is_castable() or not data.effects.any(func(e: Effect) -> bool: return e is DamageEffect and e.targets_enemies()):
+			continue
+		var card := CardInstance.new(data)
+		var foes: Array[BattleUnit] = sim.living(BattleSim.Team.ENEMY)
+		for foe in foes:
+			foe.hp = foe.max_hp
+			foe.block = 0
+			foe.statuses.clear()
+			foe.mark = 0
+		var state := sim.rng.state
+		var log_size := sim.command_log.size()
+		var hp := foes.map(func(u: BattleUnit) -> int: return u.hp)
+		var shown := DamagePreview.card(sim, card)
+		t.check(foes.map(func(u: BattleUnit) -> int: return u.hp) == hp, "%s's preview leaves the HP alone" % id)
+		t.check(sim.rng.state == state and sim.command_log.size() == log_size and sim._mult_override < 0.0
+				and sim._spell.is_empty(), "the preview of %s changes nothing" % id)
+		if data.effects.any(func(e: Effect) -> bool: return e is DamageEffect and e.target == Effect.Target.RANDOM_ENEMY):
+			t.check(shown.is_empty(), "%s hits at random: nothing shown" % id)
+			continue
+		if shown.is_empty():
+			continue
+		sim.take_events()
+		sim.play_spell(card)
+		var dealt := {}
+		var crit := false
+		var reacted := false
+		for event in sim.take_events():
+			reacted = reacted or event["type"] == "reaction"
+			if event["type"] == "damage" and dealt.size() < 99:
+				crit = crit or event["crit"]
+				dealt[event["target"]] = dealt.get(event["target"], 0) + event["amount"] + event["blocked"]
+		if crit or reacted:
+			continue
+		tried += 1
+		for unit_id: String in shown:
+			if shown[unit_id]["damage"] != dealt.get(unit_id, 0):
+				wrong.append("%s %s: shown %d, dealt %d" % [id, unit_id, shown[unit_id]["damage"], dealt.get(unit_id, 0)])
+	t.check(tried > 5 and wrong.is_empty(), "the preview is what the card deals (%d cards): %s" % [tried, wrong.slice(0, 6)])
+
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	var token = _screen._tokens[foe.id]
+	token.set_preview({"damage": 40, "lost": foe.hp, "kills": true, "effect": 1}, foe.hp, foe.max_hp)
+	t.check(token.find_child("Kills", true, false) != null and token.find_child("Word", true, false).text == "Strong",
+			"a strong killing hit says so")
+	token.set_preview({})
+	t.check(token.find_child("Damage", true, false) == null, "and goes away")
+	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
+	for enemy in sim.living(BattleSim.Team.ENEMY):
+		enemy.hp = enemy.max_hp
+	if not sim.skill_aim(hero).is_empty():
+		t.check(not DamagePreview.skill(sim, hero).is_empty(), "an aimed hero skill shows its damage")
+	_close()
+
+
+func _test_enemy_info() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	foe.statuses[BattleUnit.Status.POISON] = 3
+	_screen._tokens[foe.id].clicked.emit()
+	var info: Control = _screen.get_node_or_null("EnemyInfo")
+	t.check(info != null and info.find_child("Status%d" % BattleUnit.Status.POISON, true, false) != null
+			and info.find_child("Strongagainst", true, false) != null, "clicking an enemy tells about it")
+	_screen.end_turn()
+	t.check(_screen.get_node_or_null("EnemyInfo") == null, "ending the turn closes it")
+	_screen._tokens[foe.id].clicked.emit()
+	var tick := sim.tick
+	_frame(0.5)
+	t.check(sim.tick == tick, "the fight waits while it is open")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	_screen._input(escape)
+	_frame(0.5)
+	t.check(_screen.get_node_or_null("EnemyInfo") == null and sim.tick > tick, "Escape closes it and the fight goes on")
+	for id: String in ["warrior", "sentinel", "assassin", "ranger", "mage", "cleric"]:
+		var sfx: Node = t.root.get_node("Sfx")
+		t.check(ResourceLoader.exists(sfx.path_for("attack_" + id, 0)) and ResourceLoader.exists(sfx.path_for("attack_" + id, 1)),
+				"%s has two attack sounds" % id)
+	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
+	t.check(_screen._attack_sound(hero.id).begins_with("attack_") and _screen._attack_sound(foe.id) == "",
+			"heroes sound when they attack, enemies do not")
+	_close()
+
+
+func _test_outro() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var run: Node = t.root.get_node("RunState")
+	_screen._end_battle({"winner": "player", "player_hp": run.hp, "seconds": 3.0})
+	_frame(0.5)
+	t.check(_screen.get_node_or_null("VictoryPanel") == null and _screen.get_node_or_null("OutroBlock") != null,
+			"the last blow plays out before the Victory screen")
+	for i in 200:
+		_frame(0.05)
+	t.check(_screen.get_node_or_null("VictoryPanel") != null, "then it comes")
+	_close()
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_screen._end_battle({"winner": "player", "player_hp": run.hp, "seconds": 3.0})
+	_screen.get_node("OutroBlock").gui_input.emit(t._button(Vector2(600, 300), true))
+	t.check(_screen.get_node_or_null("VictoryPanel") != null, "a click skips the wait")
 	_close()
