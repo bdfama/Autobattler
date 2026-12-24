@@ -55,6 +55,10 @@ static func open_face(anchor: Node, info: Dictionary) -> CardZoom:
 		return null
 	var zoom := CardZoom.new()
 	zoom._open(anchor)
+	var card: CardInstance = info.get("card")
+	if card != null and card.data.is_merged_spell(): # Its front only says that it casts both.
+		info = info.duplicate()
+		info["text"] = card.data.build_description(card.effect_level())
 	zoom._build_card(info)
 	return zoom
 

@@ -88,6 +88,7 @@ var _carry_hid: bool = false
 ## Brings the chooser back after it was put away.
 var _open_button: Button
 var _hand_button: Button
+var _merge_button: Button
 ## Enemy names, shown in preparation.
 var _foes: Label
 var _start_button: Button
@@ -308,6 +309,10 @@ func _build_ui() -> void:
 	_hand_button.toggle_mode = true
 	_hand_button.tooltip_text = "Look at your cards"
 	controls.add_child(_hand_button)
+	_merge_button = UiKit.button("Merge", _open_spell_merge, 86)
+	_merge_button.name = "MergeSpells"
+	_merge_button.tooltip_text = "Two spells become one much stronger spell. You get one merge after each fight."
+	controls.add_child(_merge_button)
 	_turn = TurnControl.new()
 	_turn.position = TURN_AT
 	_turn.visible = false
@@ -520,6 +525,16 @@ func _pick_up_only_hero() -> void:
 		_team.pick_up(ready[0])
 
 
+## Merging spells just before the fight, like heroes on the board.
+func _open_spell_merge() -> void:
+	_put_everything_down()
+	_deselect()
+	SpellMergePicker.open(self, func(kept: CardInstance, gone: CardInstance) -> void:
+		deck.merge(kept, gone)
+		_refresh_hand()
+		_sync_prep_ui())
+
+
 ## The main button: on to the skills if any are loose, else into the fight.
 func _on_main_pressed() -> void:
 	if phase == Phase.DEPLOY and not RunState.bag().is_empty():
@@ -611,6 +626,7 @@ func _sync_prep_ui() -> void:
 	_team.chooser.visible = open
 	_team.show_stash(zone)
 	_start_button.visible = not open
+	_merge_button.visible = RunState.merges_left > 0 and SpellMergePicker.possible()
 	var listed := RunState.board_pieces() if phase == Phase.DEPLOY else RunState.bag()
 	_open_button.visible = not open and not listed.is_empty()
 
@@ -1642,6 +1658,7 @@ func _start_fight() -> void:
 	RunState.lock_gear()
 	_team.set_fight_mode()
 	_hand_button.visible = false
+	_merge_button.visible = false
 	_open_button.visible = false
 	for button in _monitor_buttons:
 		button.visible = true
