@@ -374,7 +374,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 	_clear_defenses(foe)
 	var before := foe.hp
 	weak_sim.deal_damage(knight, foe, 100)
-	check(before - foe.hp == 75, "Weak deals 25%% less: %d" % (before - foe.hp))
+	check(before - foe.hp == 65, "Weak deals 35%% less: %d" % (before - foe.hp))
 
 
 func _test_skills_and_combos() -> void:
@@ -4735,6 +4735,7 @@ func _test_place_screens() -> void:
 	var run := _fresh_run()
 	run.gold = 999
 	run.current_node = -1
+	run.fallen.clear() # Left by another test.
 	run.deck.assign([CardInstance.new(card("warrior" if lib.cards.has(&"warrior") else "ember_knight"))])
 	for affliction: RelicData in root.get_node("CardDB").all_afflictions():
 		run.afflictions.append(affliction)
