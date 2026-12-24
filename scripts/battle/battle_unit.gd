@@ -57,7 +57,9 @@ var max_hp: int = 1
 var hp: int = 1
 var block: int = 0
 var attack: int = 0
-var attack_ticks: int = 10
+## Ticks between basic attacks; a fraction, so a turn holds a whole number of hits.
+var attack_ticks: float = 10.0
+var turn_ticks: float = 50.0 ## Ticks of one turn.
 var move_ticks: int = 5
 var attack_range: int = 1
 var on_hit_effects: Array[Effect] = []
@@ -70,9 +72,13 @@ var resists: Dictionary = {} ## CardData.Element -> percent less damage of that 
 var item_attack: int = 0
 var item_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
 var statuses: Dictionary = {} ## Status -> stacks
-## Mana fills from attacking and being hit; a full bar casts the ability.
+## Skill charge, filled at the end of each turn (BattleSim.charge_turns turns of 100 points);
+## a full bar casts the ability or becomes a skill card.
 var mana: int = 0
 var max_mana: int = 0 ## 0 = no ability.
+var charge_factor: float = 1.0 ## Of the bar's size (relics and buff tiles).
+var charge_rate: float = 1.0 ## Of the charge per turn (buff tiles).
+var charge_carry: int = 0 ## Charge above a full bar, the start of the next one.
 var ability_name: String = ""
 var ability_effects: Array[Effect] = []
 ## Equipped skills and fused combos, cast with the ability:
@@ -120,9 +126,9 @@ var next_skill: int = 0
 var base_power: float = 0.0 ## Own skill power when the fight started, to scale the part's.
 var part_power: float = 0.0 ## Skill power of the merged-in hero.
 var merge_bonus: float = 0.0
-var mana_regen: float = 0.0 ## Per second.
+## Not used any more (skills charge per turn); read by fight_cards.gd until the UI is updated.
+var mana_regen: float = 0.0
 var hp_regen: float = 0.0 ## Percent of max HP per second.
-var mana_pool: float = 0.0
 var regen_pool: float = 0.0
 ## Timed stat changes: [{"stat": HeroSkill.Buff, "amount": int, "until": int (tick)}]
 var buffs: Array[Dictionary] = []
@@ -136,7 +142,7 @@ var bonus_applied: Dictionary = {}
 var flags: Dictionary = {}
 var attacks_made: int = 0 ## Basic attacks this fight.
 var was_below_half: bool = false ## "First time below half HP" relics are used up.
-var attack_cooldown: int = 0
+var attack_cooldown: float = 0.0
 var move_cooldown: int = 0
 var target: BattleUnit
 
@@ -158,9 +164,14 @@ func mod_of(stat: String) -> float:
 
 
 ## Ticks between basic attacks, with the speed changes of spells.
-func attack_interval_ticks() -> int:
+func attack_interval_ticks() -> float:
 	var speed := mod_of("speed")
-	return attack_ticks if speed == 0.0 else maxi(int(round(attack_ticks / (1.0 + speed / 100.0))), 1)
+	return attack_ticks if speed == 0.0 else maxf(attack_ticks / (1.0 + speed / 100.0), 1.0)
+
+
+## Basic attacks in one turn; a fraction carries over to the next one.
+func hits_per_turn() -> float:
+	return turn_ticks / attack_interval_ticks()
 
 
 func is_alive() -> bool:

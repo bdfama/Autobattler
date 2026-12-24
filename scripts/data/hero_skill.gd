@@ -53,6 +53,8 @@ const TEMPLATES: Array[Dictionary] = [
 ## tier 3 and 4 are Detonates.
 const BRIDGES: Array[int] = [2, 4, 12]
 const DETONATES: Array[int] = [6, 11, 14]
+## Heavy skills that charge two turns: the Detonates and the large "area" hits.
+const HEAVY: Array[int] = [6, 10, 11, 14]
 
 ## Damaging skills per shape: radius in cells and share of the power each target gets,
 ## as [normal, "area"]. Row and column: half thickness. Cone: length (BattleSim makes it
@@ -67,6 +69,11 @@ const SHAPE_TEXT := {
 	CardData.AimShape.CIRCLE: "circle", CardData.AimShape.ROW: "row",
 	CardData.AimShape.COLUMN: "column", CardData.AimShape.CONE: "cone",
 }
+
+
+## Turns skill `index` needs to charge.
+static func charge_turns(index: int) -> int:
+	return 2 if index in HEAVY else 1
 
 
 ## The shape of damaging skill `index`: the class's shapes in turn over the damaging templates.
@@ -187,7 +194,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 	if skill.has("heal"):
 		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
 	if skill.has("mana"):
-		parts.append("+%d mana for the others" % skill["mana"])
+		parts.append("+%d%% charge for the others" % GameRules.charge_share(skill["mana"]))
 	if skill.has("buff"):
 		var buff: Buff = unit.skill_buffs[index]
 		parts.append("%s +%d%% %s for %ds" % ["Gain" if skill["buff"] == "self" else "They get",

@@ -142,7 +142,7 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 		_fire(sim, unit, &"first_blood")
 		sim.stun(foe, FIRST_STUN_SECONDS * BattleSim.TICKS_PER_SECOND)
 	if _has(unit, &"mana_thief") and foe.is_alive() and foe.mana > 0 and unit.max_mana > 0:
-		var stolen := mini(foe.mana, THIEF_MANA)
+		var stolen := mini(foe.mana, GameRules.charge_share(THIEF_MANA))
 		_fire(sim, unit, &"mana_thief")
 		sim.drain_mana(foe, stolen)
 		sim.add_mana(unit, stolen)

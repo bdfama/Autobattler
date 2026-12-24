@@ -63,7 +63,7 @@ func _run(sim: BattleSim) -> bool:
 		sim.apply_relic_effects(effects, source, element)
 	if mana > 0:
 		for unit in sim.everyone():
-			sim.gain_mana(unit, mana)
+			sim.gain_mana(unit, GameRules.charge_share(mana))
 	return true
 
 
@@ -80,7 +80,7 @@ func describe() -> String:
 			text += " (+%d per world)" % growth
 		parts.append(text)
 	if mana > 0:
-		parts.append("Everyone gains %d mana" % mana)
+		parts.append("Everyone gains %d%% charge" % GameRules.charge_share(mana))
 	return "%s: %s" % [_when(), ", ".join(parts)]
 
 

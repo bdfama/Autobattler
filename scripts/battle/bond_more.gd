@@ -302,8 +302,8 @@ static func after_attack(bonds: BondRules, sim: BattleSim, unit: BattleUnit, foe
 	if not throttle.is_empty() and throttle["unit"] == unit:
 		throttle["stacks"] += 1
 		var faster := minf(throttle["stacks"] * throttle["cast"]["data"].value("step"), THROTTLE_CAP)
-		unit.attack_cooldown = mini(unit.attack_cooldown,
-			maxi(int(round(sim._attack_interval(unit) / (1.0 + faster / 100.0))), 1))
+		unit.attack_cooldown = minf(unit.attack_cooldown,
+			maxf(sim._attack_interval(unit) / (1.0 + faster / 100.0), 1.0))
 	var blind := bonds._of(&"blind")
 	if not blind.is_empty() and blind["unit"] == unit:
 		var other: BattleUnit = null

@@ -83,6 +83,16 @@ static var attack_tempo: float = 1.0
 @export var ability_effects: Array[Effect] = []
 
 
+## Basic attacks in one turn: the attack interval as a whole number of hits.
+static func hits_in_turn(interval: float, turn_seconds: float = GameRules.TURN_SECONDS,
+		tempo: float = -1.0) -> int:
+	return maxi(roundi(turn_seconds / (interval * (attack_tempo if tempo < 0.0 else tempo))), 1)
+
+
+func hits_per_turn(turn_seconds: float = GameRules.TURN_SECONDS) -> int:
+	return hits_in_turn(attack_interval, turn_seconds)
+
+
 ## Mana per second and percent of HP healed per second (heroes only).
 var start_mana: int = 0
 var mana_regen: float = 0.0

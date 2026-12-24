@@ -131,7 +131,7 @@ func _test_skills_in_fights() -> void:
 	sim.play_player_skill(0)
 	t.check(hero.is_alive() and sim.unlock_facts()["heroes_alive"] == 0, "Last Order raises it, but it doesn't count as alive")
 	for _i in 5 * BattleSim.TICKS_PER_SECOND:
-		sim.step()
+		t.step(sim)
 	t.check(not hero.is_alive(), "for four seconds")
 
 	# Echo and Attunement wait for the next spell from the hand.
@@ -155,7 +155,7 @@ func _test_skills_in_fights() -> void:
 			sim = _sim(heroes, pair)
 			var steps := 0
 			while not sim.finished and steps < 6000:
-				sim.step()
+				t.step(sim)
 				BattleBot.play_skills(sim)
 				steps += 1
 			t.check(sim.finished, "a fight with %s ends" % [pair])

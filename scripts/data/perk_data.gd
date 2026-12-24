@@ -59,7 +59,7 @@ func apply_to_unit(unit: BattleUnit) -> void:
 	if attack_percent != 0:
 		unit.attack = maxi(int(round(unit.attack * (1.0 + attack_percent / 100.0))), 1)
 	if attack_speed_percent != 0:
-		unit.attack_ticks = maxi(int(round(unit.attack_ticks * maxf(1.0 - attack_speed_percent / 100.0, 0.2))), 1)
+		unit.attack_ticks = maxf(unit.attack_ticks * maxf(1.0 - attack_speed_percent / 100.0, 0.2), 1.0)
 	if start_block > 0:
 		unit.block += start_block
 	if start_status_stacks > 0:

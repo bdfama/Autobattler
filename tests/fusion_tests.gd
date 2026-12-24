@@ -68,7 +68,7 @@ func _cast(sim: BattleSim) -> Array[Dictionary]:
 func _steps(sim: BattleSim, seconds: float) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for i in int(round(seconds * BattleSim.TICKS_PER_SECOND)):
-		events.append_array(sim.step())
+		events.append_array(t.step(sim))
 	return events
 
 
@@ -431,7 +431,7 @@ func _test_perks() -> void:
 	foe.mana = 30
 	unit.mana = 0
 	sim._attack(unit, foe)
-	t.check(foe.mana == 24 and unit.mana == 6 + t.lib.rules.mana_per_attack, "steals mana: %d, %d" % [foe.mana, unit.mana])
+	t.check(foe.mana == 30 - GameRules.charge_share(6) and unit.mana == GameRules.charge_share(6), "steals mana: %d, %d" % [foe.mana, unit.mana])
 	# Unstable Core
 	sim = _perk_fight("unstable_core", ["briarwyn", "hydra_drive"])
 	unit = sim.units[0]
@@ -480,7 +480,7 @@ func _test_determinism() -> void:
 			var sim: BattleSim = t._sim(heroes, String(encounters[run_index % encounters.size()]), run_index)
 			var events := sim.start()
 			while not sim.finished:
-				events.append_array(sim.step())
+				events.append_array(t.step(sim))
 			t.check(sim.tick <= t.lib.rules.max_battle_seconds * BattleSim.TICKS_PER_SECOND, "fight %d ends" % run_index)
 			var taken_cells: Dictionary = {}
 			for unit in sim.units:
@@ -962,7 +962,7 @@ func _test_mech_determinism() -> void:
 			log.append_array(sim.start())
 			var cast := false
 			while not sim.finished and sim.tick < 600:
-				var events := sim.step()
+				var events: Array[Dictionary] = t.step(sim)
 				cast = cast or not _of(events, "fusion").is_empty()
 				log.append_array(events)
 				if not _one_per_cell(sim):

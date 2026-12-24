@@ -102,7 +102,7 @@ func _fight(companions: Array, totems: Dictionary = {}, cells: Array = [Vector2i
 func _steps(sim: BattleSim, count: int) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for i in count:
-		events.append_array(sim.step())
+		events.append_array(t.step(sim))
 	return events
 
 
@@ -114,8 +114,9 @@ func _of_type(events: Array[Dictionary], type: String) -> Array:
 func _make_ready(sim: BattleSim, unit: BattleUnit, index: int) -> void:
 	unit.hero_skills[0]["index"] = index
 	unit.next_skill = 0
-	unit.mana = unit.max_mana - 1
-	sim.step()
+	sim.set_bar(unit)
+	unit.mana = unit.max_mana
+	t.step(sim)
 
 
 # ---------------------------------------------------------------- companions
@@ -124,21 +125,21 @@ func _test_charge() -> void:
 	var sim := _fight([_hero_of(UnitData.UnitClass.ASSASSIN), _hero_of(UnitData.UnitClass.SENTINEL)])
 	var rules: GameRules = t.lib.rules
 	var first := sim.companions[0]
-	var ticks := int(round(rules.companion_charge(UnitData.UnitClass.ASSASSIN) * TPS))
-	t.check(first.max_mana == ticks and first.mana == int(ticks * rules.companion_start), "a companion charges by class")
+	var full: int = sim.charge_turns(first) * GameRules.CHARGE_PER_TURN
+	t.check(first.max_mana == full and first.mana == 0, "a companion charges like a hero")
 	t.check(not first in sim.units and sim.find_unit("companion_0") == first and sim.living(BattleSim.Team.PLAYER).is_empty(),
 		"a companion is not on the board")
 	var rows := sim.skill_cards()
-	t.check(rows.size() == 2 and rows[0]["companion"] and is_equal_approx(rows[0]["seconds"], (ticks - first.mana) / float(TPS)),
+	t.check(rows.size() == 2 and rows[0]["companion"] and rows[0]["turns"] == sim.charge_turns(first),
 		"its row counts down")
 	sim.gain_mana(first, 50)
 	sim.add_mana(first, 50)
 	sim.drain_mana(first, 5)
-	t.check(first.mana == int(ticks * rules.companion_start), "only time charges a companion")
-	var left := ticks - first.mana
-	_steps(sim, left - 1)
-	t.check(sim.ready_skills().is_empty(), "not ready a tick early")
-	t.check(_of_type(sim.step(), "skill_ready").size() == 1 and sim.is_holding(first), "ready exactly on time")
+	t.check(first.mana == 0, "only turns charge a companion")
+	for i in sim.charge_turns(first) - 1:
+		sim.run_turn()
+	t.check(not sim.is_holding(first), "not ready a turn early")
+	t.check(not _of_type(sim.run_turn(), "skill_ready").is_empty() and sim.is_holding(first), "ready exactly on time")
 	var hero_sim: BattleSim = t._sim([t._hero("nullwing", Vector2i(3, 5))], "imp_legion")
 	t.check(not hero_sim.skill_cards()[0]["companion"], "heroes on the board are no companions")
 
@@ -147,7 +148,8 @@ func _test_companion_hold_and_auto() -> void:
 	var sim := _fight([_hero_of(UnitData.UnitClass.MAGE)])
 	var unit := sim.companions[0]
 	_make_ready(sim, unit, 0)
-	_steps(sim, int(t.lib.rules.skill_card_seconds * TPS) + 20)
+	for i in 3:
+		sim.run_turn()
 	var row: Dictionary = sim.ready_skills()[0]
 	t.check(row["time_left"] == 1.0 and row["seconds"] == 0.0 and row["playable"], "a companion's card does not expire")
 	var before: float = sim.mult.value()
@@ -160,8 +162,8 @@ func _test_companion_hold_and_auto() -> void:
 	t.check(not sim.nothing_left_to_do([] as Array[CardInstance]), "a companion is something left to do")
 	# Without held cards it casts at once.
 	sim.hold_skills = false
-	unit.mana = unit.max_mana - 1
-	t.check(not _of_type(sim.step(), "skill").is_empty() and unit.mana == 0, "without held cards it casts at once")
+	unit.mana = unit.max_mana
+	t.check(not _of_type(t.step(sim), "skill").is_empty() and unit.mana == 0, "without held cards it casts at once")
 	# Skipping casts what waits.
 	sim = _fight([_hero_of(UnitData.UnitClass.MAGE)])
 	unit = sim.companions[0]
@@ -286,7 +288,7 @@ func _test_totem_piece() -> void:
 	sim = BattleSim.new(t.lib.rules, 100000, 100000, [{"card": _totem("taunt"), "cell": Vector2i(6, 9)}], t.lib.encounters[&"imp_legion"], 1, [], 1)
 	sim.start()
 	while sim.units[0].is_alive() and not sim.finished:
-		sim.step()
+		t.step(sim)
 	t.check(not sim.units[0].is_alive() and sim.commander.hp == sim.commander.max_hp, "You are safe while a totem stands")
 
 
@@ -309,17 +311,17 @@ func _test_taunt_thorns_bomb() -> void:
 	var sim := _fight([], {Vector2i(0, 9): _totem("taunt"), Vector2i(3, 5): _totem("")}, [Vector2i(3, 4)])
 	var foe := sim.living(BattleSim.Team.ENEMY)[0]
 	foe.stun_ticks = 0
-	var events := sim.step()
+	var events: Array[Dictionary] = t.step(sim)
 	t.check(foe.target == sim.units[0] and _of_type(events, "totem")[0]["targets"] == [foe.id], "taunted past a nearer piece")
 	t.check(_of_type(_steps(sim, 5), "totem").is_empty(), "one event per choice")
 	sim.lose_hp(sim.units[0], HIGH_HP, "Test")
-	sim.step()
+	t.step(sim)
 	t.check(foe.target == sim.units[1], "a fallen totem taunts nobody")
 	sim = _fight([], {Vector2i(0, 9): _totem("taunt"), Vector2i(3, 5): _totem("")}, [Vector2i(3, 4)])
 	foe = sim.living(BattleSim.Team.ENEMY)[0]
 	foe.stun_ticks = 0
 	foe.is_boss = true
-	sim.step()
+	t.step(sim)
 	t.check(foe.target == sim.units[0], "a boss gives in")
 	_steps(sim, TPS)
 	t.check(foe.target == sim.units[1], "for a second")
@@ -337,7 +339,7 @@ func _test_taunt_thorns_bomb() -> void:
 	sim.take_events()
 	sim.lose_hp(sim.units[0], HIGH_HP, "Test")
 	t.check(foes[0].hp == HIGH_HP, "the bomb waits a tick")
-	events = sim.step()
+	events = t.step(sim)
 	t.check(foes[0].hp == HIGH_HP - 70 and foes[1].hp == HIGH_HP and _of_type(events, "totem")[0]["targets"] == [foes[0].id],
 		"then hits within its radius")
 
@@ -480,18 +482,16 @@ func _test_bot_and_determinism() -> void:
 		sim.use_companions([_hero_of(UnitData.UnitClass.MAGE), _hero_of(UnitData.UnitClass.WARRIOR), _hero_of(UnitData.UnitClass.CLERIC)] as Array[CardInstance])
 		sim.hold_skills = true
 		var events := sim.start()
-		var longest := 0.0
+		var longest := 0
 		while not sim.finished:
-			events.append_array(sim.step())
 			for row in sim.ready_skills():
-				longest = maxf(longest, row["waited"])
+				longest = maxi(longest, row["waited"])
 			BattleBot.play_skills(sim)
-			if sim.tick % 40 == 0:
-				var card := BattleBot.pick_card(sim, spells)
-				if card != null:
-					sim.play_spell(card)
-			events.append_array(sim.take_events())
+			var card := BattleBot.pick_card(sim, spells)
+			if card != null:
+				sim.play_spell(card)
+			events.append_array(sim.run_turn())
 		var played := sim.command_log.filter(func(c: Dictionary) -> bool: return c.has("skill")).size()
-		t.check(played >= 3 and longest <= BattleBot.COMPANION_WAIT_MAX + 0.2, "the bot plays companions: %d, waited %.1f" % [played, longest])
+		t.check(played >= 3 and longest <= BattleBot.PATIENCE + 1, "the bot plays companions: %d, waited %d turns" % [played, longest])
 		logs.append(str(events) + str(sim.command_log))
 	t.check(logs[0] == logs[1], "same seed, same fight")

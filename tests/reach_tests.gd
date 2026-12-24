@@ -57,7 +57,7 @@ func _caster(unit_class: UnitData.UnitClass, index: int, cell: Vector2i, others:
 ## Steps until `hero` casts; returns the "skill" event, {} when it never does.
 func _until_cast(sim: BattleSim, hero: BattleUnit, limit: int = 100) -> Dictionary:
 	for i in limit:
-		for event in sim.step():
+		for event in t.step(sim):
 			if event["type"] == "skill" and event["unit"] == hero.id:
 				return event
 	return {}
@@ -104,7 +104,7 @@ func _test_rejump() -> void:
 	var hero := sim.units[0]
 	# The prey is kept, also when another enemy gets lower.
 	foes[2].hp = 1
-	sim.step()
+	t.step(sim)
 	t.check(hero.target == foes[0], "keeps its prey until it dies")
 	foes[2].hp = 30
 	hero.stun_ticks = 10
@@ -112,10 +112,10 @@ func _test_rejump() -> void:
 	var from := hero.cell
 	var jumps: Array = []
 	for i in 9:
-		jumps.append_array(t._events_of(sim.step(), "jump"))
+		jumps.append_array(t._events_of(t.step(sim), "jump"))
 	t.check(jumps.is_empty() and hero.cell == from, "a stunned assassin does not jump")
 	for i in 3:
-		jumps.append_array(t._events_of(sim.step(), "jump"))
+		jumps.append_array(t._events_of(t.step(sim), "jump"))
 	t.check(jumps.size() == 1 and jumps[0]["target"] == foes[1].id and jumps[0]["from"] == from and jumps[0]["to"] == hero.cell
 		and _next_to(hero, foes[1]), "jumps to the next prey once it is free")
 	# Without a stun: after the delay.
@@ -123,7 +123,7 @@ func _test_rejump() -> void:
 	var start := sim.tick
 	var landed := -1
 	for i in 20:
-		if landed < 0 and not t._events_of(sim.step(), "jump").is_empty():
+		if landed < 0 and not t._events_of(t.step(sim), "jump").is_empty():
 			landed = sim.tick - start
 	t.check(landed == BattleSim.JUMP_DELAY_TICKS and hero.target == foes[2], "re-jumps after a short delay (%d)" % landed)
 
@@ -209,6 +209,7 @@ func _test_auto_and_lost() -> void:
 	var hero := sim.units[0]
 	var foes := _place_foes(sim, [Vector2i(3, 0)])
 	t._fill(sim, hero)
+	t.step(sim)
 	t.check(sim.is_walking_to_cast(hero) and foes[0].hp == HIGH_HP, "an automatic cast walks too")
 	t.check(not _until_cast(sim, hero).is_empty() and foes[0].hp < HIGH_HP, "and hits")
 	# Stunned on the way: it waits. Stunned too long: it casts from where it stands.
@@ -281,7 +282,7 @@ func _test_determinism() -> void:
 		sim.hold_skills = true
 		var log: Array = sim.start()
 		while not sim.finished:
-			log.append_array(sim.step())
+			log.append_array(t.step(sim))
 			BattleBot.play_skills(sim)
 		return str([sim.tick, sim.winner, log.filter(func(e: Dictionary) -> bool: return e["type"] in ["move", "jump", "cast_walk", "skill"]),
 			sim.units.map(func(u: BattleUnit) -> int: return u.hp), sim.command_log])

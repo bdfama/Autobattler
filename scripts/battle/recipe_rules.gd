@@ -50,14 +50,14 @@ func elements() -> Array[int]:
 
 
 func can_slot() -> bool:
-	return _active and slot.size() < SIZE and _plan.is_empty() and not _sim().finished
+	return _active and slot.size() < SIZE and _plan.is_empty() and not _sim().finished and _sim().planning
 
 
 ## Puts a card in the slot; the caller takes it out of the hand. No use is spent.
 func slot_card(card: CardInstance) -> bool:
 	if not can_slot() or card == null or not card.data.is_castable():
 		return false
-	_sim().command_log.append({"tick": _sim().tick, "slot": String(card.data.id), "level": card.level})
+	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "slot": String(card.data.id), "level": card.level})
 	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art)
 	return true
 
@@ -70,13 +70,14 @@ func slot_skill(unit: BattleUnit) -> bool:
 		return false
 	var next := sim.next_cast(unit)
 	var worth := skill_worth(unit)
-	sim.command_log.append({"tick": sim.tick, "slot_skill": unit.id})
+	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "slot_skill": unit.id})
 	unit.mana = sim._held[unit]["saved"]
 	sim._remove_card(unit, true)
 	sim._emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
 	# The skill is used up: the next bar brings the next one.
 	if not unit.hero_skills.is_empty():
 		unit.next_skill += 1
+		sim.set_bar(unit)
 	_add(next["name"], int(next["element"]), worth, unit.data.art)
 	return true
 
@@ -283,8 +284,9 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 			sim.add_mod(unit, HASTE_KEY, {"speed": HASTE_PERCENT}, recipe.haste_seconds)
 	if recipe.charge_own_skills:
 		for i in sim.player_skills.size():
-			if sim._player_charge[i] < sim._charge_ticks(i):
-				sim._player_charge[i] = sim._charge_ticks(i)
+			var full := sim.player_skills[i].data.player_charge_turns()
+			if sim._player_charge[i] < full:
+				sim._player_charge[i] = full
 				sim._emit("player_skill_ready", {"index": i})
 	sim._caster = previous[0]
 	sim._source = previous[1]

@@ -222,7 +222,7 @@ func level_bonus_text(level: int) -> String:
 				parts.append("cleanses 1, overheal becomes block")
 		SpellGroup.BUFF:
 			if level >= 3:
-				parts.append("+10 mana")
+				parts.append("+%d%% charge" % GameRules.charge_share(10))
 			if level >= 4:
 				parts.append("kills renew it")
 		SpellGroup.DEBUFF:
@@ -280,6 +280,11 @@ static func _ordinal(n: int) -> String:
 
 static func element_name(value: Element) -> String:
 	return Element.keys()[value].capitalize()
+
+
+## Turns a skill of your own (Kind.PLAYER) needs to charge.
+func player_charge_turns() -> int:
+	return 3 if combo_type == ComboType.DETONATE else 2
 
 
 static func combo_type_name(value: ComboType) -> String:

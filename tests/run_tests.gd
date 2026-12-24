@@ -12,6 +12,15 @@ var _index: int = 0 ## Tests looked at so far, see _mine().
 var lib := ContentLibrary.new()
 
 
+## One tick of the fight for rule tests: runs it and leaves the player free to command in between,
+## so these tests don't have to care about turns (the "turns" group does).
+func step(sim: BattleSim) -> Array[Dictionary]:
+	sim.planning = false
+	var events := sim.step()
+	sim.planning = true
+	return events
+
+
 func _initialize() -> void:
 	lib.load_all()
 	# Simple old heroes with fixed numbers, only for the rule tests.
@@ -135,6 +144,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/turns_tests.gd").new(self).run() # turns
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
@@ -298,11 +308,11 @@ func _test_curses() -> void:
 func _test_mana_and_abilities() -> void:
 	var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "slimes")
 	var knight := sim.units[0]
-	check(knight.max_mana == 50, "ember knight has a 50 mana ability")
+	check(knight.max_mana == 100, "a light ability charges in one turn")
 	sim.start()
 	var cast := false
 	for i in 600:
-		for event in sim.step():
+		for event in step(sim):
 			cast = cast or (event["type"] == "ability" and event["unit"] == knight.id)
 		if sim.finished:
 			break
@@ -314,7 +324,7 @@ func _test_mana_and_abilities() -> void:
 	elite.start()
 	var cursed := false
 	for i in 1200:
-		for event in elite.step():
+		for event in step(elite):
 			cursed = cursed or event["type"] == "elite_curse"
 		if elite.finished:
 			break
@@ -334,7 +344,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 	var goblins := _sim([_hero("tide_guardian", Vector2i(3, 5))], "goblins")
 	goblins.start()
 	for i in 1500:
-		goblins.step()
+		step(goblins)
 		if goblins.finished:
 			break
 	check(not goblins.added_curses.is_empty(), "goblins add a curse card to your deck")
@@ -365,7 +375,7 @@ func _test_skills_and_combos() -> void:
 	sim.start()
 	var cast := false
 	for i in 900:
-		for event in sim.step():
+		for event in step(sim):
 			cast = cast or (event["type"] == "skill" and event["combo"])
 		if sim.finished:
 			break
@@ -665,7 +675,7 @@ func _test_units_fight_and_move() -> void:
 	var guardian := sim.units[0]
 	sim.start()
 	for i in 30:
-		sim.step()
+		step(sim)
 	check(guardian.cell.y < 9, "melee hero walks towards enemies")
 	var zone_sim := _sim([_hero("thorn_archer", Vector2i(3, 9))], "goblins")
 	var other := _sim([_hero("thorn_archer", Vector2i(3, 5))], "goblins")
@@ -681,7 +691,7 @@ func _test_energy_regen() -> void:
 	sim.start()
 	var regen := 0
 	for i in 50:
-		for e in sim.step():
+		for e in step(sim):
 			if e["type"] == "energy_regen":
 				regen += 1
 	check(regen == 1, "one energy regen in the first 5 seconds (%d)" % regen)
@@ -691,7 +701,7 @@ func _test_no_heroes_hits_player() -> void:
 	var sim := _sim([], "goblins")
 	sim.start()
 	for i in 150:
-		sim.step()
+		step(sim)
 	check(sim.commander.hp < 50, "enemies hit the player when there are no heroes")
 
 
@@ -699,7 +709,7 @@ func _test_no_heroes_hits_player() -> void:
 func _hits_on_player(sim: BattleSim, ticks: int) -> Dictionary:
 	var hits: Dictionary = {}
 	for i in ticks:
-		for event in sim.step():
+		for event in step(sim):
 			if event["type"] == "attack" and event["target"] == "player" and not hits.has(event["unit"]):
 				hits[event["unit"]] = BattleSim.cells_apart(sim.find_unit(event["unit"]).cell, BattleSim.PLAYER_CELL)
 	return hits
@@ -769,7 +779,7 @@ func _test_nothing_left_to_do() -> void:
 					each.add_status(enemy, BattleUnit.Status.BURN, burn)
 				each.take_events()
 		while not watched.finished:
-			watched.step()
+			step(watched)
 		var events := skipped.skip_to_end()
 		for i in watched.units.size():
 			check(watched.units[i].cell == skipped.units[i].cell, "skipping leaves everyone on the same cell")
@@ -1387,7 +1397,7 @@ func _test_fight_stats() -> void:
 		var lost := 0
 		var spells := 0
 		while not sim.finished:
-			var events := sim.step()
+			var events := step(sim)
 			if sim.tick % 40 == 0 and spells < 4:
 				spells += 1
 				sim.play_spell(CardInstance.new(card("fireball")))
@@ -1447,7 +1457,7 @@ func _source_fight(id: String, seed_value: int) -> BattleSim:
 	sim.start()
 	var spells := 0
 	while not sim.finished:
-		sim.step()
+		step(sim)
 		if sim.tick % 40 == 0 and spells < 4:
 			spells += 1
 			sim.play_spell(CardInstance.new(card("fireball")))
@@ -2188,14 +2198,14 @@ func _test_player_skills() -> void:
 	check(sim.player_skill_cards().is_empty() and not sim.play_player_skill(0), "no skills without a class")
 	sim.use_player_skills((lib.classes[&"warrior"] as PlayerClassData).skills)
 	var strike := sim.player_skills[0]
-	check(not sim.play_player_skill(0) and is_equal_approx(sim.player_skill_cards()[0]["charge"], lib.rules.player_skill_start), "they start partly charged")
+	check(not sim.play_player_skill(0) and is_equal_approx(sim.player_skill_cards()[0]["charge"], float(lib.rules.player_skill_start_turns) / strike.data.player_charge_turns()), "they start partly charged")
 	for unit in sim.units:
 		unit.max_hp = 100000
 		unit.hp = 100000
 	sim.start()
 	var ready := []
-	for i in int(strike.data.charge_seconds * BattleSim.TICKS_PER_SECOND):
-		for event in sim.step():
+	for i in strike.data.player_charge_turns() - lib.rules.player_skill_start_turns:
+		for event in sim.run_turn():
 			if event["type"] == "player_skill_ready":
 				ready.append(event["index"])
 	var row := sim.player_skill_cards()[0]
@@ -2227,7 +2237,7 @@ func _test_player_skill_bar() -> void:
 	var sim: BattleSim = screen.get("sim")
 	check(bar.count() == 2 and not bar.is_ready(0) and not screen.play_player_skill(0), "two own skills stand on the field, empty")
 	_check_on_screen(bar, "own skills")
-	sim._player_charge.assign([sim._charge_ticks(0), sim._charge_ticks(1)])
+	sim._player_charge.assign([sim.player_skills[0].data.player_charge_turns(), sim.player_skills[1].data.player_charge_turns()])
 	screen.call("_after_events")
 	check(bar.is_ready(0) and bar.is_ready(1), "they fill up")
 	_key(KEY_W)
@@ -2321,7 +2331,9 @@ func _card_sim() -> BattleSim:
 
 
 func _fill(sim: BattleSim, unit: BattleUnit) -> void:
-	sim.gain_mana(unit, unit.max_mana * 2)
+	unit.mana = 0
+	unit.charge_carry = 0
+	sim.gain_mana(unit, unit.max_mana)
 
 
 func _test_skill_cards() -> void:
@@ -2355,16 +2367,16 @@ func _test_skill_cards() -> void:
 	_fill(sim, hero)
 	hero.stun_ticks = 30
 	for i in 30:
-		sim.step()
+		step(sim)
 	check(sim.ready_skills().size() == 1 and sim.ready_skills()[0]["time_left"] == 1.0, "a stunned hero's card waits")
 	sim.add_status(hero, BattleUnit.Status.SILENCE, 2)
 	check(not sim.ready_skills()[0]["playable"] and not sim.play_skill(hero), "a silenced hero can't be played")
 	hero.statuses.clear()
-	var ticks := int(lib.rules.skill_card_seconds * BattleSim.TICKS_PER_SECOND)
-	for i in ticks - 1:
-		sim.step()
-	check(sim.is_holding(hero), "a card lasts skill_card_seconds")
-	events = sim.step()
+	for i in 3:
+		sim.run_turn()
+	check(sim.is_holding(hero), "a card waits for the player")
+	sim.hold_skills = false
+	events = step(sim)
 	check(not sim.is_holding(hero) and hero.next_skill == 1 and sim.mult.value() == 1.0 and sim.mult.streak == 0
 		and not _events_of(events, "skill_gone")[0]["played"] and not _events_of(events, "skill").is_empty(),
 		"an unplayed skill casts alone without Mult")
@@ -2405,7 +2417,7 @@ func _test_skill_cards() -> void:
 		fight.start()
 		var played := 0
 		while not fight.finished:
-			fight.step()
+			step(fight)
 			BattleBot.play_skills(fight)
 		played = fight.command_log.size()
 		runs.append([fight.tick, fight.winner, fight.mult.value(), played])
@@ -2520,7 +2532,7 @@ func _test_you_fights() -> void:
 	sim.start()
 	var seen := {}
 	for i in 600:
-		for e in sim.step():
+		for e in step(sim):
 			if e.get("unit", "") == "player":
 				seen[e["type"]] = true
 		if sim.finished:
@@ -2550,9 +2562,8 @@ func _test_hybrids_and_fused_skills() -> void:
 	check(unit.part_ability.get("name", "") == knight.ability_name, "hybrid keeps the part's ability")
 	check(unit.part_on_hit.size() == knight.on_hit_effects.size(), "hybrid keeps the part's on-hit")
 	sim.start()
-	unit.mana = unit.max_mana - 1
-	sim.gain_mana(unit, 1)
-	var casts := _events_of(sim.take_events(), "ability")
+	unit.mana = unit.max_mana
+	var casts := _events_of(step(sim), "ability")
 	check(casts.size() == (2 if base.data.has_ability() else 1), "both abilities cast together: %d" % casts.size())
 
 	var fused := func(a: String, b: String) -> BattleUnit:
@@ -2728,9 +2739,9 @@ func _test_trigger_relics() -> void:
 	for unit in sim.units:
 		unit.stun_ticks = 9999
 	for i in 49:
-		sim.step()
+		step(sim)
 	check(sim.units[0].block == 0, "no shield yet")
-	sim.step()
+	step(sim)
 	var shield: int = _relic("aegis_clock").effects[0].effects[0].amount
 	check(shield > 0 and sim.units[0].block == shield and sim.units[1].block == shield and sim.commander.block == shield and sim.units[2].block == 0,
 		"after 5 seconds your side gets a shield")
@@ -2758,7 +2769,7 @@ func _test_trigger_relics() -> void:
 	sim = _relic_sim("spell_prism")
 	sim.units[0].max_mana = 100
 	sim.play_spell(CardInstance.new(card("war_cry")))
-	check(sim.units[0].mana == 15, "a card gives mana")
+	check(sim.units[0].mana == GameRules.charge_share(15), "a card gives charge")
 
 
 ## Not pass/fail: win rate of a basic board (4 starting heroes, no spells) per encounter.
@@ -3772,7 +3783,7 @@ func _test_aimed_skills() -> void:
 		run.hold_skills = true
 		run.start()
 		while not run.finished:
-			run.step()
+			step(run)
 			BattleBot.play_skills(run)
 		return str([run.tick, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.command_log])
 	check(fight.call() == fight.call(), "aimed skills are deterministic")
@@ -4149,7 +4160,7 @@ func _test_aimed_spells() -> void:
 		var run := _sim([_hero("ember_knight", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(2, 9))], "imps", 42)
 		run.start()
 		while not run.finished:
-			run.step()
+			step(run)
 			if run.tick == 30:
 				run.play_spell(CardInstance.new(card("fireball")), null, Vector2(3, 3))
 			elif run.tick == 60:
@@ -4180,7 +4191,7 @@ func _test_light_root_shock() -> void:
 	sim.add_status(slime, BattleUnit.Status.ROOT, 5)
 	sim.start()
 	for i in 20:
-		sim.step()
+		step(sim)
 	check(slime.cell == cell, "a rooted enemy does not walk")
 	# A skill that hits every enemy sets off one reaction.
 	var cleric := _sim([_hero("solpetal", Vector2i(3, 5), 1)], "goblins")
@@ -4221,7 +4232,7 @@ func _spell_sim() -> BattleSim:
 
 func _wait(sim: BattleSim, ticks: int) -> void:
 	for i in ticks:
-		sim.step()
+		step(sim)
 
 
 func _test_spell_effects() -> void:
@@ -4302,7 +4313,7 @@ func _test_spell_effects() -> void:
 	check(hit.call(100) == 60, "taken is capped")
 	foe.mods.clear()
 	sim.add_mod(foe, "d", {"dodge": 100.0, "speed": -90.0, "healed": -50.0}, 0.0)
-	check(foe.mod_of("dodge") == 60.0 and foe.attack_interval_ticks() == int(round(foe.attack_ticks / 0.4)), "caps and speed")
+	check(foe.mod_of("dodge") == 60.0 and is_equal_approx(foe.attack_interval_ticks(), foe.attack_ticks / 0.4), "caps and speed")
 	sim.add_mod(hero, "m", {"miss": 60.0}, 0.0)
 	sim.take_events()
 	for i in 30:
@@ -4372,7 +4383,7 @@ func _test_spell_effects() -> void:
 	sim.play_spell(_spell_of([_make(ManaEffect.new(), {"amount": 50, "target": t.ALL_ALLIES})]))
 	check(hero.mana == 99, "given mana never casts")
 	sim.play_spell(_spell_of([_make(ManaEffect.new(), {"amount": -20, "per_level": 5, "target": t.ALL_ALLIES})], 0, 2))
-	check(hero.mana == 74, "drain grows with level")
+	check(hero.mana == 99 - GameRules.charge_share(25), "drain grows with level")
 	sim.play_spell(_spell_of([_make(ManaEffect.new(), {"empty": true, "target": t.ALL_ALLIES})]))
 	check(hero.mana == 0, "empty")
 	sim.add_status(hero, BattleUnit.Status.POISON, 3)
@@ -4444,7 +4455,7 @@ func _test_spell_effects() -> void:
 	hero.mana = 0
 	sim.play_spell(_spell_of([_make(StatModEffect.new(), {"target": t.ALL_ALLIES, "stats": {"armor": 1.0}, "seconds": 5.0})],
 		CardData.SpellGroup.BUFF, 4))
-	check(hero.mana == 10, "buff Lv3 mana")
+	check(hero.mana == GameRules.charge_share(10), "buff Lv3 charge")
 	sim.tick = 40
 	sim.deal_damage(hero, sim.units[2], 99999)
 	check(hero.mods[0]["until"] == 40 + 80, "a kill renews the buff")
@@ -5885,7 +5896,7 @@ func _test_board_layouts() -> void:
 				cells[unit.cell] = true
 			check(cells.size() == sim.units.size(), "%s: everyone starts on an own cell" % layout_id)
 			while not sim.finished:
-				sim.step()
+				step(sim)
 				for unit in sim.units:
 					off += int(unit.is_alive() and not layout.has_cell(unit.cell))
 		check(off == 0, "%s: no unit ever stands on a missing cell (%d)" % [layout_id, off])
@@ -5907,7 +5918,7 @@ func _test_board_layouts() -> void:
 	for i in 300:
 		if sim.cells_apart(hero.cell, foe.cell) <= hero.attack_range:
 			break
-		sim.step()
+		step(sim)
 	check(sim.cells_apart(hero.cell, foe.cell) <= hero.attack_range, "a melee hero walks around a gap to its foe")
 
 
@@ -5918,9 +5929,9 @@ func _test_floor_spots() -> void:
 	var log_a := a.start()
 	var log_b := b.start()
 	while not a.finished:
-		log_a.append_array(a.step())
+		log_a.append_array(step(a))
 	while not b.finished:
-		log_b.append_array(b.step())
+		log_b.append_array(step(b))
 	check(str(log_a) == str(log_b) and a.rng.state == b.rng.state, "a plain layout changes nothing")
 
 	var layout := BoardLayout.plain()
@@ -5943,7 +5954,7 @@ func _test_floor_spots() -> void:
 	check(sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "spot" and not e["on"]), "stepping off is reported")
 	var interval := sim._attack_interval(hero)
 	sim.place_unit(hero, Vector2i(3, 9))
-	check(sim._attack_interval(hero) == roundi(interval * 1.25), "Mire: slower attacks")
+	check(is_equal_approx(sim._attack_interval(hero), interval * 1.25), "Mire: slower attacks")
 	check(sim.spot_of(sim.commander) == -1, "You stand on no spot")
 	var enemy: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
 	enemy.cell = Vector2i(4, 9)
@@ -6047,7 +6058,7 @@ func _test_buff_tile_rules() -> void:
 	hero = sim.units[0]
 	sim.start()
 	for i in 20:
-		sim.step()
+		step(sim)
 	check(hero.attack_range == 3 and hero.cell == cell, "the nest never walks")
 
 	sim = make.call("pebble_shield")
@@ -6090,7 +6101,7 @@ func _test_buff_tile_rules() -> void:
 	hero.mana = 0
 	hero.crit_chance = 100
 	hit.call(sim, hero, foes.call(sim)[0], 10, true)
-	check(hero.mana == 5, "a crit gives mana")
+	check(hero.mana == GameRules.charge_share(5), "a crit gives charge")
 	sim = make.call("void_blade")
 	foes.call(sim)[0].armor = 50
 	foes.call(sim)[0].resists[sim.units[0].element] = 50
@@ -6121,8 +6132,7 @@ func _test_buff_tile_rules() -> void:
 	layout.tiles[cell] = lib.buff_tiles[&"mana_spring"]
 	hero = BattleSim.new(lib.rules, 50, 50, [{"card": CardInstance.new(class_hero, 3), "cell": cell}],
 		lib.encounters[&"slimes"], 1, [], 1, 1, null, {}, layout).units[0]
-	check(is_equal_approx(hero.mana_regen, _sim([{"card": CardInstance.new(class_hero, 3), "cell": cell}], "slimes").units[0].mana_regen * 1.15),
-		"mana spring regenerates faster")
+	check(is_equal_approx(hero.charge_rate, 1.15), "mana spring charges faster")
 
 	sim = make.call("death_ray")
 	check(skill.call(sim) == 250 and skill.call(sim) == 100, "only the first skill is a death ray")
@@ -6146,7 +6156,7 @@ func _test_buff_tile_rules() -> void:
 	var first: int = skill.call(sim)
 	var before := foe.hp
 	for i in 30:
-		sim.step()
+		step(sim)
 	check(first == 100 and before - foe.hp == 70, "the skill echoes once at 70%%, got %d" % (before - foe.hp))
 
 	sim = make.call("hunting_hawk")
@@ -6317,7 +6327,7 @@ func _test_buff_tile_rules() -> void:
 				lib.encounters[&"golem_pair"], 1, [], 9, 1, null, {}, floor_layout)
 			var log := run.start()
 			while not run.finished:
-				log.append_array(run.step())
+				log.append_array(step(run))
 			check(run.tile_rules == null and run.units[0].tile == null, "%s: nothing elsewhere" % tile.id)
 			away.append(str(log))
 		check(away[0] == away[1], "%s: same fight without standing on it" % tile.id)

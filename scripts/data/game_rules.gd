@@ -2,12 +2,17 @@ class_name GameRules
 extends Resource
 ## All tunable numbers of a run in one place: data/rules.tres.
 
+## Seconds one turn of a fight runs after End turn.
+const TURN_SECONDS := 5.0
+## Charge a unit's skill bar gets at the end of a turn; a bar holds charge_turns times this.
+const CHARGE_PER_TURN := 100
+## Charge per point of the old mana numbers in data: a full bar of about 50 is worth one turn.
+const CHARGE_PER_MANA := 2
+
 @export_group("Player")
 @export var energy_per_round: int = 3
 ## During a fight you get +1 energy every this many seconds. 0 = off: energy comes with a new hand.
 @export var energy_regen_seconds: int = 0
-## Two hands are at least this many fight seconds apart (FightDeck).
-@export var hand_seconds: float = 5.0
 @export var max_energy: int = 10
 
 @export_group("Cards")
@@ -77,14 +82,18 @@ extends Resource
 @export var enemy_attack_factor: float = 0.55
 @export var elite_attack_factor: float = 0.6
 @export var boss_attack_factor: float = 0.55
-## Mana a unit with an ability gains per attack and when it is hit.
-@export var mana_per_attack: int = 10
-@export var mana_per_hit: int = 5
+## A fight goes in turns: the player plays while the clock stands still, then it runs this long.
+@export var turn_seconds: float = TURN_SECONDS
+## Not used any more (skills charge per turn); read by fight_cards.gd until the UI is updated.
+var mana_per_attack: int = 0
+var mana_per_hit: int = 0
+## An enemy ability (UnitData.ability_mana) from this much on is heavy: 2 turns instead of 1.
+@export var heavy_ability_mana: int = 60
 ## Enemy abilities add at most this many curse cards to your deck per fight
 ## (long fights would otherwise fill it, since curses stay).
 @export var max_curses_per_fight: int = 2
-## Mana the elite leader needs before it curses you.
-@export var elite_curse_mana: int = 100
+## Turns the elite leader needs before it curses you.
+@export var elite_curse_turns: int = 4
 ## Damage factor of a critical hit.
 @export var crit_multiplier: float = 1.5
 ## Every unit resists damage of its own element by this many percent.
@@ -136,8 +145,6 @@ extends Resource
 @export var mult_opposite: float = 0.5
 ## A Detonate hits with the Mult times this.
 @export var detonate_factor: float = 2.0
-## Fight time a skill card waits before the hero casts it alone.
-@export var skill_card_seconds: float = 6.0
 ## Extra enemy HP factor per act, to answer the Mult.
 @export var mult_hp_per_act: Array[float] = [1.6, 3.8, 13.0]
 ## Eternal: every further act multiplies the last entry by this.
@@ -167,8 +174,8 @@ extends Resource
 	PackedFloat32Array([1.5, 2.0, 1.5, 3.0, 1.5, 2.0, 1.5, 2.0])]
 
 @export_group("You")
-## Share of the charge your own skills have at the start of a fight.
-@export_range(0.0, 1.0) var player_skill_start: float = 0.5
+## Turns of charge your own skills have at the start of a fight.
+@export var player_skill_start_turns: int = 1
 ## Gear slots of the player in act 1; one more per act, up to the maximum.
 @export var you_slots: int = 2
 @export var you_max_slots: int = 5
@@ -264,17 +271,6 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 ## Heroes that give their skill cards per fight in world 1; one more in every later world.
 @export var companion_slots: int = 3
 @export var companion_slots_max: int = 5
-## Seconds a companion's skill card charges, by UnitData.UnitClass name in small letters.
-@export var companion_seconds: Dictionary = {
-	"assassin": 8.0,
-	"mage": 9.0,
-	"ranger": 10.0,
-	"cleric": 11.0,
-	"warrior": 12.0,
-	"sentinel": 13.0,
-}
-## Share of the charge that is already there when the fight starts.
-@export_range(0.0, 1.0) var companion_start: float = 0.5
 ## Uses every spell gets back after a win (classes that merge spells).
 @export var spell_uses_per_win: int = 1
 ## Chance that a hero offer is a totem instead (classes that place no heroes).
@@ -283,8 +279,20 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 @export var totem_hp_per_act: float = 1.6
 
 
-func companion_charge(unit_class: UnitData.UnitClass) -> float:
-	return float(companion_seconds.get(String(UnitData.UnitClass.keys()[unit_class]).to_lower(), 10.0))
+## Companions charge like every hero; seconds of one turn (heroes_tab.gd until the UI is updated).
+func companion_charge(_unit_class: UnitData.UnitClass) -> float:
+	return turn_seconds
+
+
+## Old mana numbers (effects, relics) as charge points.
+static func charge_share(mana: int) -> int:
+	return mana * CHARGE_PER_MANA
+
+
+## A duration in seconds as whole turns for card and rule texts: "1 turn", "6 turns".
+static func turns_text(seconds: float, per_turn: float = TURN_SECONDS) -> String:
+	var turns := maxi(roundi(seconds / per_turn), 1)
+	return "%d turn%s" % [turns, "" if turns == 1 else "s"]
 
 
 func companions_in(act: int) -> int:

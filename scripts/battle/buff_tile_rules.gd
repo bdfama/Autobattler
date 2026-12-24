@@ -75,14 +75,15 @@ func setup(sim: BattleSim) -> void:
 				unit.attack_range = maxi(unit.attack_range, int(_value(unit, "range")))
 			&"mana_cost":
 				if unit.max_mana > 0:
-					unit.max_mana = maxi(int(round(unit.max_mana * (1.0 - _value(unit, "cost") / 100.0))), 1)
+					unit.charge_factor *= maxf(1.0 - _value(unit, "cost") / 100.0, 0.1)
+					sim.set_bar(unit)
 					unit.mana = mini(unit.mana, unit.max_mana - 1)
 			&"start_mana":
 				if unit.max_mana > 0:
 					var start := int(round(unit.max_mana * _value(unit, "start") / 100.0))
 					unit.mana = mini(maxi(unit.mana, start), unit.max_mana - 1)
 			&"mana_regen":
-				unit.mana_regen *= 1.0 + _value(unit, "percent") / 100.0
+				unit.charge_rate *= 1.0 + _value(unit, "percent") / 100.0
 
 
 func _apply_mods(sim: BattleSim, unit: BattleUnit) -> void:
@@ -399,7 +400,7 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 						sim._source = credited
 			&"crit_mana":
 				if crit:
-					sim.add_mana(source, int(_value(source, "mana")))
+					sim.add_mana(source, GameRules.charge_share(int(_value(source, "mana"))))
 			&"execute_hit":
 				if _below(target, _value(source, "below")):
 					_execute(sim, source, target)

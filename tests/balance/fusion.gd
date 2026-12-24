@@ -61,7 +61,9 @@ func fight(entry: Array, with: bool, heroes: Array, encs: Array, s: int) -> floa
 	var foes = sim.units.filter(func(u): return u.team == 1); var full := 0.0
 	for f in foes: full += f.max_hp
 	sim.start()
-	while not sim.finished and sim.living(0).size() > 0: sim.step()
+	while not sim.finished and sim.living(0).size() > 0:
+		sim.end_turn()
+		sim.step()
 	var left := 0.0
 	if sim.winner == "player":
 		for u in sim.units: if u.team == 0 and u.card != null: left += maxf(float(u.hp) / u.max_hp, 0) / team.size()

@@ -156,7 +156,7 @@ func _overheat(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 	core._announce(sim, made, [unit], [unit.cell], data.value("seconds"))
 	core._last(sim, made, &"overheat", data.value("seconds"), [],
 		{"haste": data.value("haste"), "paid": 0, "kills": unit.stats["kills"], "dies_with": true})
-	unit.attack_cooldown = mini(unit.attack_cooldown, int(unit.attack_interval_ticks() / data.value("haste")))
+	unit.attack_cooldown = minf(unit.attack_cooldown, unit.attack_interval_ticks() / data.value("haste"))
 	var hit: Array[BattleUnit] = []
 	var foes := sim.living(BattleSim.Team.ENEMY)
 	if not foes.is_empty():

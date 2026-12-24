@@ -36,6 +36,7 @@ const DEBUFF_STATUSES: Array[int] = [BattleUnit.Status.STUN, BattleUnit.Status.S
 	BattleUnit.Status.ROOT, BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.BURN, BattleUnit.Status.POISON]
 ## The opening: Rush classes and relics work now, Stall ones after it.
 const OPENING_SECONDS := 10
+const COOLDOWN_EPSILON := 0.001
 
 ## Damage types of the damage monitor, in the order it draws them.
 const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"dark", &"light", &"lightning", &"poison", &"other"]
@@ -55,7 +56,7 @@ const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## HP You pay yourself: Lone Wolf does not lower it.
 const SELF_COSTS: Array[String] = ["Sacrifice", "Overheat", "Borrowed time", "Hologram"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -84,10 +85,10 @@ var mult: TeamMult
 var charm_rules := CharmRules.new()
 ## The recipe slot; does nothing without use_recipes().
 var recipes: RecipeRules
-## A full mana bar of your side becomes a free skill card instead of casting at once
+## A full charge bar of your side becomes a free skill card instead of casting when the turn runs
 ## (the battle screen and bots set it). See ready_skills() and play_skill().
 var hold_skills: bool = false
-## Unit with a waiting skill card -> {"left", "total"} in ticks, oldest first.
+## Unit with a waiting skill card -> {"saved" (charge for the next bar), "since" (turn)}, oldest first.
 var _held: Dictionary = {}
 ## The RuleRelicEffects at work; null when there are none.
 var relic_rules: RelicRules = null
@@ -106,10 +107,14 @@ var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
 var tick: int = 0
+## The turn, from 1.
+var turn: int = 1
+## The fight stands still and the player plays; end_turn() lets it run for one turn.
+var planning: bool = true
 var finished: bool = false
 var winner: String = ""
 var rng := RandomNumberGenerator.new()
-## Spells played, with their tick, so a fight can be replayed exactly.
+## Commands with their turn and tick, so a fight can be replayed exactly.
 var command_log: Array[Dictionary] = []
 ## For the run log (RunLog): the hardest hit of your side on an enemy, and the cards and skills played.
 var biggest_hit: int = 0
@@ -119,7 +124,7 @@ var _events: Array[Dictionary] = []
 ## The player's gear holder; null = no You rules (no Lone Wolf, no own attacks).
 var _you: CardInstance = null
 var _you_fights: bool = false
-## Your own skills, and how many ticks each has charged (full = ready).
+## Your own skills, and how many turns each has charged (full = ready).
 var player_skills: Array[CardInstance] = []
 var _player_charge: Array[int] = []
 var skill_rules := PlayerSkillRules.new()
@@ -236,6 +241,8 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			var level := slot.level if encounter.rule == null else mini(slot.level, act)
 			units.append(_make_unit(slot.unit, level, Team.ENEMY, cell, scaling))
 	_add_reinforcements(encounter, act, scaling, taken)
+	for unit in units + ([commander] as Array[BattleUnit]):
+		set_bar(unit)
 	if encounter.kind == EncounterData.Kind.ELITE:
 		_make_curse_leader(encounter.champion)
 	elif encounter.kind == EncounterData.Kind.BOSS:
@@ -299,7 +306,7 @@ func _setup_you(floor_number: int, act: int) -> void:
 	if _you_fights:
 		var floors := floor_number - 1 + rules.map_floors * (act - 1)
 		commander.attack = int(round(rules.you_attack * (1.0 + rules.you_attack_per_floor * floors)))
-		commander.attack_ticks = maxi(int(round(rules.you_attack_interval * rules.attack_tempo * TICKS_PER_SECOND)), 1)
+		_set_attack_speed(commander, rules.you_attack_interval)
 		commander.attack_range = BOARD_WIDTH + BOARD_HEIGHT
 		for item in _you.items:
 			if commander.element == CardData.Element.NEUTRAL:
@@ -351,7 +358,6 @@ func _apply_part(unit: BattleUnit, part: UnitData, level: int) -> void:
 	unit.hp = unit.max_hp
 	unit.attack += int(round(part.attack_at(level, mult) * share))
 	unit.crit_chance += int(round(part.crit_chance * share))
-	unit.mana_regen += part.mana_regen * share
 	unit.hp_regen += part.hp_regen * share
 	unit.magic_power += int(round(part.magic_power * share))
 	unit.armor += int(round(part.armor * share))
@@ -491,11 +497,11 @@ func use_player_skills(cards: Array[CardData]) -> void:
 	_player_charge.clear()
 	for data in cards:
 		player_skills.append(CardInstance.new(data, clampi(_act_number, 1, rules.max_level)))
-		_player_charge.append(int(rules.player_skill_start * _charge_ticks(_player_charge.size())))
+		_player_charge.append(mini(rules.player_skill_start_turns, data.player_charge_turns()))
 
 
-## Heroes that are not on the board but give their skill cards on a timer; call before start().
-## They charge by time only (rules.companion_charge) and cast from PLAYER_CELL without a limit on
+## Heroes that are not on the board but give their skill cards; call before start().
+## They charge per turn like the others and cast from PLAYER_CELL without a limit on
 ## their range; what they give their side goes to You and the totems. Fusion skills need a hero
 ## on the board, so they leave those out.
 func use_companions(cards: Array[CardInstance]) -> void:
@@ -522,8 +528,9 @@ func use_companions(cards: Array[CardInstance]) -> void:
 		unit.max_mana = 0
 		unit.mana = 0
 		if not next_cast(unit).is_empty():
-			unit.max_mana = maxi(int(round(rules.companion_charge(unit.data.unit_class) * TICKS_PER_SECOND)), 1)
-			unit.mana = mini(int(unit.max_mana * rules.companion_start), unit.max_mana - 1)
+			unit.max_mana = GameRules.CHARGE_PER_TURN
+			unit.mana = 0
+			set_bar(unit)
 
 
 ## Whom a companion helps: You first, then the pieces on the board.
@@ -535,30 +542,6 @@ func _companion_team() -> Array[BattleUnit]:
 	return team
 
 
-## One tick of charge. A full one holds as a skill card, or casts when nobody holds cards.
-func _tick_companions() -> void:
-	for unit in companions:
-		if finished:
-			return
-		if unit.max_mana <= 0:
-			continue
-		if _held.has(unit):
-			if not hold_skills:
-				_remove_card(unit, false)
-				_cast_held(unit, 0)
-			continue
-		unit.mana += 1
-		if unit.mana < unit.max_mana:
-			continue
-		if hold_skills:
-			# It waits until it is played: these cards do not run out.
-			_held[unit] = {"left": 1, "total": 1, "saved": 0, "since": tick}
-			_emit("skill_ready", {"unit": unit.id})
-		else:
-			_cast_held(unit, 0)
-
-
-## Extra enemy HP of an act that answers the Mult.
 static func mult_hp_factor(p_rules: GameRules, act: int) -> float:
 	var steps := p_rules.mult_hp_per_act
 	if steps.is_empty():
@@ -615,7 +598,7 @@ func _make_curse_leader(champion: bool = false) -> void:
 	if leader == null:
 		return
 	leader.casts_curse = true
-	leader.max_mana = rules.elite_curse_mana
+	leader.max_mana = rules.elite_curse_turns * GameRules.CHARGE_PER_TURN
 	leader.ability_name = "Curse"
 	leader.display_name += " (Curser)"
 
@@ -650,7 +633,7 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	unit.max_hp = int(round(data.max_hp * hp_mult))
 	unit.hp = unit.max_hp
 	unit.attack = int(round(data.attack * attack_mult))
-	unit.attack_ticks = maxi(int(round(data.attack_interval * rules.attack_tempo * TICKS_PER_SECOND)), 1)
+	_set_attack_speed(unit, data.attack_interval)
 	unit.move_ticks = maxi(int(round(data.move_interval * rules.move_tempo * TICKS_PER_SECOND)), 1)
 	unit.attack_range = data.attack_range
 	unit.on_hit_effects = data.on_hit_effects.duplicate()
@@ -680,8 +663,9 @@ func _apply_class(unit: BattleUnit, hero_class: HeroClassData, level: int) -> vo
 	unit.magic_resist += hero_class.magic_resist_growth * up
 	unit.change_stat(HeroSkill.Buff.ELEMENT_RESIST, hero_class.resist_growth * up)
 	unit.max_mana = hero_class.skill_mana
-	unit.mana = mini(unit.data.start_mana + hero_class.start_mana_growth * up, unit.max_mana - 1)
-	unit.mana_regen = unit.data.mana_regen + hero_class.mana_regen_growth * up
+	# The old start mana as a share of a turn, so a one-turn skill is never ready in turn 1.
+	var start := unit.data.start_mana + hero_class.start_mana_growth * up
+	unit.mana = mini(roundi(start * float(GameRules.CHARGE_PER_TURN) / maxi(hero_class.skill_mana, 1)), GameRules.CHARGE_PER_TURN - 1)
 	unit.hp_regen = unit.data.hp_regen + hero_class.hp_regen_growth * up
 
 
@@ -722,6 +706,21 @@ func _enemy_attack_factor() -> float:
 	return rules.enemy_attack_factor
 
 
+## The attack interval as a whole number of hits per turn.
+func _set_attack_speed(unit: BattleUnit, interval: float) -> void:
+	unit.turn_ticks = turn_ticks()
+	unit.attack_ticks = unit.turn_ticks / UnitData.hits_in_turn(interval, rules.turn_seconds, rules.attack_tempo)
+
+
+func turn_ticks() -> int:
+	return maxi(roundi(rules.turn_seconds * TICKS_PER_SECOND), 1)
+
+
+## Ticks left of the running turn; a whole turn while planning.
+func turn_ticks_left() -> int:
+	return turn_ticks() - tick % turn_ticks()
+
+
 ## A gear piece; a fused skill (`part`) does the work of both, with their bonuses added up.
 func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
 	var speed := item.data.bonus_attack_speed * item.level
@@ -731,7 +730,7 @@ func _apply_item(unit: BattleUnit, item: CardInstance) -> void:
 		_apply_gear(unit, item.part, item.part_level)
 	if speed != 0:
 		var factor := maxf(1.0 - speed / 100.0, 0.2)
-		unit.attack_ticks = maxi(int(round(unit.attack_ticks * factor)), 1)
+		unit.attack_ticks = maxf(unit.attack_ticks * factor, 1.0)
 
 
 func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
@@ -771,6 +770,7 @@ func _zone_of(cell: Vector2i) -> UnitData.Zone:
 ## Call once before the first step(). Applies relic start effects.
 func start() -> Array[Dictionary]:
 	_emit("battle_start", {})
+	_emit("turn_start", {"turn": turn})
 	_emit("mult", {"value": mult.value(), "gain": mult.value() - 1.0, "id": &"start", "index": -1})
 	for relic in relics:
 		for effect in relic.effects:
@@ -860,10 +860,32 @@ func place_behind(unit: BattleUnit, prey: BattleUnit) -> bool:
 	return false
 
 
-## Advances one tick (0.1 s). Returns what happened in this tick.
+## Ends the planning: the next turn_ticks() steps run the fight. False while it already runs.
+func end_turn() -> bool:
+	if finished or not planning:
+		return false
+	planning = false
+	command_log.append({"tick": tick, "turn": turn, "end_turn": true})
+	return true
+
+
+## Ends the planning and runs the whole turn at once; returns its events. Headless fights.
+func run_turn() -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if not end_turn():
+		return events
+	while not finished and not planning:
+		events.append_array(step())
+	return events
+
+
+## Advances one tick (0.1 s). Returns what happened in this tick. While planning the fight stands
+## still and this only hands out the events of the player's commands.
 func step() -> Array[Dictionary]:
 	if finished:
 		return []
+	if planning:
+		return _take_events()
 	tick += 1
 	charm_rules.on_tick(self)
 	_tick_mods()
@@ -890,15 +912,8 @@ func step() -> Array[Dictionary]:
 			_tick_statuses(unit)
 			_tick_regen(unit)
 			_tick_spot(unit)
-	if not _held.is_empty():
-		_tick_cards()
+	_tick_bars()
 	skill_rules.on_tick(self)
-	_tick_companions()
-	for i in player_skills.size():
-		if _player_charge[i] < _charge_ticks(i):
-			_player_charge[i] += 1
-			if _player_charge[i] == _charge_ticks(i):
-				_emit("player_skill_ready", {"index": i})
 	for unit in units:
 		if unit.is_alive() and not finished:
 			_act(unit)
@@ -912,7 +927,116 @@ func step() -> Array[Dictionary]:
 			_emit("energy_regen", {"amount": 1})
 	_check_end()
 	_sync_spots()
+	if not finished and tick % turn_ticks() == 0:
+		_next_turn()
 	return _take_events()
+
+
+## The turn is over: skills charge and the player plays again.
+func _next_turn() -> void:
+	_emit("turn_end", {"turn": turn})
+	planning = true
+	_charge_turn()
+	turn += 1
+	_emit("turn_start", {"turn": turn})
+
+
+## One turn of charge for every living unit with a bar. A waiting card does not charge the next;
+## stun, Silence and relics stop it as they stop all charge.
+func _charge_turn() -> void:
+	for unit in units + ([commander] as Array[BattleUnit]) + companions:
+		if unit.max_mana <= 0 or not unit.is_alive() or _held.has(unit):
+			continue
+		var amount := _turn_charge(unit)
+		if unit.companion:
+			_fill(unit, amount)
+		else:
+			gain_mana(unit, amount)
+	for i in player_skills.size():
+		var full := player_skills[i].data.player_charge_turns()
+		if _player_charge[i] < full:
+			_player_charge[i] += 1
+			if _player_charge[i] == full:
+				_emit("player_skill_ready", {"index": i})
+
+
+## Relics that changed the mana regeneration ("mregen") and buff tiles change this.
+func _turn_charge(unit: BattleUnit) -> int:
+	return maxi(roundi(GameRules.CHARGE_PER_TURN * unit.charge_rate * maxf(1.0 + unit.bonus_of("mregen") / 100.0, 0.0)), 0)
+
+
+## Turns the next skill of `unit` needs: 2 for a Detonate or a heavy skill, else 1.
+func charge_turns(unit: BattleUnit) -> int:
+	if unit.casts_curse:
+		return rules.elite_curse_turns
+	if not unit.hero_skills.is_empty():
+		var entry := _hero_entry(unit, unit.next_skill)
+		return 1 if entry.has("fusion") else HeroSkill.charge_turns(entry["index"])
+	if not unit.ability_effects.is_empty() or not unit.part_ability.is_empty():
+		return 2 if unit.data != null and unit.data.ability_mana >= rules.heavy_ability_mana else 1
+	if not unit.skill_casts.is_empty() and unit.skill_casts[0]["combo_type"] == CardData.ComboType.DETONATE:
+		return 2
+	return 1
+
+
+## Sizes the bar for the next skill; call after that changed.
+func set_bar(unit: BattleUnit) -> void:
+	if unit.max_mana <= 0:
+		return
+	var size := maxi(roundi(charge_turns(unit) * GameRules.CHARGE_PER_TURN * unit.charge_factor), 1)
+	if size == unit.max_mana:
+		return
+	unit.max_mana = size
+	if not _held.has(unit):
+		unit.mana = mini(unit.mana, size - 1)
+	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": size})
+
+
+## Every running tick: full bars cast (or become a card), fallen units lose their card, and without
+## hold_skills waiting cards are cast.
+func _tick_bars() -> void:
+	for unit in units + companions + ([commander] as Array[BattleUnit]):
+		if finished:
+			return
+		if _held.has(unit):
+			if not unit.companion and not unit.is_alive():
+				_drop_card(unit)
+			elif not hold_skills and _playable(unit):
+				var saved: int = _held[unit]["saved"]
+				_remove_card(unit, false)
+				_cast_held(unit, saved)
+		elif unit.max_mana > 0 and unit.mana >= unit.max_mana:
+			_release(unit)
+
+
+## A full bar: a skill card for your side with hold_skills, else it casts now.
+func _release(unit: BattleUnit) -> void:
+	if finished or not unit.is_alive() or unit.flags.has("taken") or _casting.has(unit) or not _playable(unit) \
+			or (bond_rules != null and bond_rules.entranced(self, unit)):
+		return
+	if _holds(unit):
+		_hold(unit)
+		return
+	var carry := mini(unit.charge_carry, unit.max_mana - 1)
+	unit.charge_carry = 0
+	unit.mana = 0
+	if unit.casts_curse:
+		# Once per fight: the bar stays empty afterwards.
+		unit.max_mana = 0
+		_emit("elite_curse", {"unit": unit.id, "name": unit.display_name})
+		return
+	unit.mana = carry
+	_cast_or_walk(unit, NO_AIM, carry)
+
+
+func _holds(unit: BattleUnit) -> bool:
+	return hold_skills and unit.team == Team.PLAYER and not next_cast(unit).is_empty()
+
+
+func _hold(unit: BattleUnit) -> void:
+	_held[unit] = {"saved": mini(unit.charge_carry, unit.max_mana - 1), "since": turn}
+	unit.charge_carry = 0
+	_emit("skill_ready", {"unit": unit.id})
 
 
 ## What the unlock goals count (RunState.note_fight), once the fight is over.
@@ -924,6 +1048,7 @@ func unlock_facts() -> Dictionary:
 func run_to_end() -> String:
 	start()
 	while not finished:
+		end_turn()
 		step()
 	return winner
 
@@ -959,9 +1084,9 @@ func skip_to_end() -> Array[Dictionary]:
 	# Nobody is there to play skill cards: waiting ones are cast now, new ones at once.
 	var holding := hold_skills
 	hold_skills = false
-	for unit: BattleUnit in _held:
-		_held[unit]["left"] = 0
-	while not finished and not paused:
+	# It stops between two turns, where the player can play again.
+	while not finished and not (paused and planning):
+		end_turn()
 		for event in step():
 			if event["type"] in SKIP_KEEPS:
 				kept.append(event)
@@ -979,17 +1104,17 @@ func skip_to_end() -> Array[Dictionary]:
 	return out
 
 
-## Plays a spell card now. Returns false if the battle is over.
+## Plays a spell card now. Returns false while the turn runs or when the battle is over.
 ## `aim` is the center of an aimed card's area in cell units; NO_AIM picks best_aim().
 func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_AIM) -> bool:
-	if finished:
+	if finished or not planning:
 		return false
 	var radius := spell_radius(card)
 	if not card.data.is_aimed():
 		aim = NO_AIM
 	elif aim == NO_AIM:
 		aim = best_aim(card)
-	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level,
+	command_log.append({"tick": tick, "turn": turn, "card": String(card.data.id), "level": card.level,
 		"focus": focus.id if focus != null else "", "aim": aim})
 	cards_played += 1
 	_spell_focus = focus if focus != null and focus.is_alive() else null
@@ -1036,7 +1161,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	if _spell_level(CardData.SpellGroup.BUFF) >= 3:
 		for unit: BattleUnit in _spell["touched"]:
 			if unit.team == Team.PLAYER and unit.is_alive():
-				add_mana(unit, 10)
+				add_mana(unit, GameRules.charge_share(10))
 	_spell = {}
 	_aim = NO_AIM
 	for perk in card.perks:
@@ -1335,7 +1460,7 @@ func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, sha
 func trigger_curse(card: CardInstance) -> void:
 	if finished:
 		return
-	command_log.append({"tick": tick, "card": String(card.data.id), "level": card.level})
+	command_log.append({"tick": tick, "turn": turn, "curse": true, "card": String(card.data.id), "level": card.level})
 	_emit("curse", {"name": card.get_display_name(), "card_id": String(card.data.id)})
 	var previous_source := _source
 	_source = {}
@@ -1397,8 +1522,8 @@ func _act(unit: BattleUnit) -> void:
 		return
 	unit.flags.erase("at_player")
 	if siege or _distance(unit.cell, foe.cell) <= unit.attack_range:
-		if unit.attack_cooldown <= 0:
-			unit.attack_cooldown = _attack_interval(unit)
+		if unit.attack_cooldown <= COOLDOWN_EPSILON:
+			_restart_cooldown(unit, _attack_interval(unit))
 			if unit.summoned:
 				fusion_rules.summon_attack(self, unit, foe)
 				return
@@ -1437,8 +1562,8 @@ func _advance_on_player(unit: BattleUnit, rooted: bool) -> void:
 		unit.flags["at_player"] = true
 	elif not unit.flags.has("at_player"):
 		return
-	if unit.attack_cooldown <= 0:
-		unit.attack_cooldown = _attack_interval(unit)
+	if unit.attack_cooldown <= COOLDOWN_EPSILON:
+		_restart_cooldown(unit, _attack_interval(unit))
 		_attack(unit, commander)
 
 
@@ -1503,9 +1628,15 @@ func _act_you() -> void:
 	if foes.is_empty():
 		return
 	commander.target = _closest_to_source(commander, foes)
-	if commander.attack_cooldown <= 0:
-		commander.attack_cooldown = commander.attack_interval_ticks()
+	if commander.attack_cooldown <= COOLDOWN_EPSILON:
+		_restart_cooldown(commander, commander.attack_interval_ticks())
 		_attack(commander, commander.target)
+
+
+## Keeps the part of a tick a hit came late, so the fractions of speed add up over turns; time
+## spent out of reach is not saved.
+func _restart_cooldown(unit: BattleUnit, interval: float) -> void:
+	unit.attack_cooldown = interval + (unit.attack_cooldown if unit.attack_cooldown > -1.0 + COOLDOWN_EPSILON else 0.0)
 
 
 ## Damage factor of a fight that drags on: from rules.fury_seconds on, everyone hits harder.
@@ -1534,8 +1665,6 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	if _misses(unit, foe) or (tile_rules != null and tile_rules.negates(self, unit, foe)) \
 			or (perk_rules != null and perk_rules.dodges(self, unit, foe)):
 		_emit("miss", {"source": unit.id, "target": foe.id})
-		if unit.is_alive():
-			gain_mana(unit, rules.mana_per_attack)
 		return
 	var disarmed := unit.get_status(BattleUnit.Status.DISARM) > 0
 	var strength := unit.attack
@@ -1582,10 +1711,6 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_source = previous_source
 	if unit.team == Team.PLAYER and foe.is_alive():
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(self, unit, foe))
-	if foe.is_alive() and not foe.summoned:
-		gain_mana(foe, rules.mana_per_hit)
-	if unit.is_alive():
-		gain_mana(unit, rules.mana_per_attack)
 
 
 ## "miss" of the attacker and "dodge" of the target. No rng roll when both are 0.
@@ -1638,10 +1763,11 @@ func _end_stun(unit: BattleUnit) -> void:
 		"text": unit.status_text()})
 
 
-## Adds mana; a full bar casts the unit's ability (or the elite curse).
+## Adds charge (100 = one turn); a full bar casts the unit's ability (or the elite curse), or
+## becomes a skill card. While planning nothing casts: it waits until the turn runs.
 func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if unit.companion:
-		return # Only time charges it.
+		return # Only turns charge it.
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
 	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or _casting.has(unit) \
@@ -1652,30 +1778,32 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if _held.has(unit):
 		_save_mana(unit, amount)
 		return
-	unit.mana = mini(unit.mana + amount, unit.max_mana)
+	_fill(unit, amount)
+
+
+func _fill(unit: BattleUnit, amount: int) -> void:
+	var total := unit.mana + amount
+	unit.mana = mini(total, unit.max_mana)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
 	if unit.mana < unit.max_mana:
 		return
-	if hold_skills and unit.team == Team.PLAYER and not next_cast(unit).is_empty():
-		var ticks := maxi(int(round(rules.skill_card_seconds * TICKS_PER_SECOND)), 1)
-		_held[unit] = {"left": ticks, "total": ticks, "saved": 0}
-		_emit("skill_ready", {"unit": unit.id})
-		return
-	unit.mana = 0
-	if unit.casts_curse:
-		# Once per fight: the bar stays empty afterwards.
-		unit.max_mana = 0
-		_emit("elite_curse", {"unit": unit.id, "name": unit.display_name})
-		return
-	_cast_or_walk(unit, NO_AIM, 0)
+	unit.charge_carry = mini(unit.charge_carry + total - unit.max_mana, unit.max_mana - 1)
+	if _holds(unit):
+		_hold(unit)
+	elif not planning:
+		_release(unit)
 
 
-## Straight into the bar: never casts in the middle of something else, the next bit of mana does.
+## Charge from a card or relic effect: it never casts in the middle of something else. A bar it
+## fills becomes a skill card; without cards it stops just short and the next charge casts.
 func add_mana(unit: BattleUnit, amount: int) -> void:
 	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or _casting.has(unit):
 		return
 	if _held.has(unit):
 		_save_mana(unit, amount)
+		return
+	if unit.mana + amount >= unit.max_mana and _holds(unit) and _playable(unit):
+		_fill(unit, amount)
 		return
 	unit.mana = clampi(unit.mana + amount, 0, unit.max_mana - 1)
 	_emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
@@ -1689,9 +1817,9 @@ func _save_mana(unit: BattleUnit, amount: int) -> void:
 
 # ---------------------------------------------------------------- skill cards
 
-## The waiting skill cards, oldest first: {"unit", "id", "name", "element",
-## "time_left" (1 = just ready, 0 = casting), "playable", "companion", "seconds" (until ready, only
-## companions count down; 0 here), "waited" (seconds a companion's card is ready)}.
+## The waiting skill cards, oldest first: {"unit", "id", "name", "element", "playable",
+## "companion", "waited" (turns it is ready), "turns" (0), "charge_turns", "time_left" (1),
+## "seconds" (0)}. A ready card never runs out.
 func ready_skills() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if finished:
@@ -1699,17 +1827,20 @@ func ready_skills() -> Array[Dictionary]:
 	for unit: BattleUnit in _held:
 		var card := next_cast(unit)
 		card["unit"] = unit
-		card["time_left"] = float(_held[unit]["left"]) / _held[unit]["total"]
+		card["time_left"] = 1.0
 		card["playable"] = _playable(unit)
 		card["companion"] = unit.companion
 		card["seconds"] = 0.0
-		card["waited"] = float(tick - int(_held[unit].get("since", tick))) / TICKS_PER_SECOND
+		card["turns"] = 0
+		card["charge_turns"] = charge_turns(unit)
+		card["waited"] = turn - int(_held[unit]["since"])
 		result.append(card)
 	return result
 
 
 ## A card for every living unit with a skill, in a fixed order, also while it still charges:
-## the entry of ready_skills() plus "charge" 0..1 and "ready". A hero's mana fills it.
+## the entry of ready_skills() plus "charge" 0..1 and "ready"; "turns" is how many turn ends it
+## still needs.
 func skill_cards() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if finished:
@@ -1724,45 +1855,44 @@ func skill_cards() -> Array[Dictionary]:
 			result.append(ready[unit])
 		elif unit.max_mana > 0 and not unit.flags.has("taken") and not next_cast(unit).is_empty():
 			var card := next_cast(unit)
+			var turns := ceili(float(unit.max_mana - unit.mana) / maxi(_turn_charge(unit), 1))
 			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false, "walking": _casting.has(unit),
-				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0), "companion": unit.companion, "waited": 0.0,
-				"seconds": float(unit.max_mana - unit.mana) / TICKS_PER_SECOND if unit.companion else 0.0})
+				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0), "companion": unit.companion, "waited": 0,
+				"turns": turns, "charge_turns": charge_turns(unit), "seconds": turns * rules.turn_seconds})
 			result.append(card)
 	return result
 
 
 ## Your own skills in their order: {"index", "card", "name", "element", "combo_type", "charge" 0..1,
-## "ready", "seconds" until it is}.
+## "ready", "turns" until it is, "charge_turns", "seconds" (turns as fight time)}.
 func player_skill_cards() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if finished:
 		return result
 	for i in player_skills.size():
 		var data := player_skills[i].data
-		var left := _charge_ticks(i) - _player_charge[i]
+		var full := data.player_charge_turns()
+		var left := full - _player_charge[i]
 		result.append({"index": i, "card": player_skills[i], "name": data.display_name, "element": int(data.element),
-			"combo_type": data.combo_type, "charge": 1.0 - float(left) / _charge_ticks(i), "ready": left <= 0,
-			"seconds": float(left) / TICKS_PER_SECOND})
+			"combo_type": data.combo_type, "charge": 1.0 - float(left) / full, "ready": left <= 0,
+			"turns": left, "charge_turns": full, "seconds": left * rules.turn_seconds})
 	return result
 
 
 ## Plays your own skill `index` like a card that costs nothing; it starts to charge again.
 ## outlook(player_skills[index], aim) says what it does to the combo.
 func play_player_skill(index: int, aim: Vector2 = NO_AIM) -> bool:
-	if finished or index < 0 or index >= player_skills.size() or _player_charge[index] < _charge_ticks(index):
+	if finished or not planning or index < 0 or index >= player_skills.size() \
+			or _player_charge[index] < player_skills[index].data.player_charge_turns():
 		return false
 	_player_charge[index] = 0
 	return play_spell(player_skills[index], null, aim)
 
 
-func _charge_ticks(index: int) -> int:
-	return maxi(int(round(player_skills[index].data.charge_seconds * TICKS_PER_SECOND)), 1)
-
-
 ## Plays the skill card of `unit`: the order and the Mult first, then the skill. `aim` is for
 ## an aimed skill (skill_aim), NO_AIM picks best_skill_aim(); an aim that hits nobody is refused.
 func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
-	if finished or not _held.has(unit) or not _playable(unit):
+	if finished or not planning or not _held.has(unit) or not _playable(unit):
 		return false
 	if skill_aim(unit).is_empty():
 		aim = NO_AIM
@@ -1771,7 +1901,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> bool:
 	elif skill_aim_targets(unit, aim).is_empty():
 		return false
 	var card := next_cast(unit)
-	command_log.append({"tick": tick, "skill": unit.id, "aim": aim})
+	command_log.append({"tick": tick, "turn": turn, "skill": unit.id, "aim": aim})
 	cards_played += 1
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
@@ -1822,23 +1952,6 @@ func _hero_entry(unit: BattleUnit, index: int) -> Dictionary:
 
 func _playable(unit: BattleUnit) -> bool:
 	return can_act(unit) and unit.get_status(BattleUnit.Status.SILENCE) <= 0
-
-
-## Time only passes for units that could be played; then they cast alone, without Mult.
-func _tick_cards() -> void:
-	for unit: BattleUnit in _held.keys():
-		if finished:
-			return
-		if not _held.has(unit) or unit.companion:
-			continue
-		if not unit.is_alive():
-			_drop_card(unit)
-		elif _playable(unit):
-			_held[unit]["left"] -= 1
-			if _held[unit]["left"] <= 0:
-				var saved: int = _held[unit]["saved"]
-				_remove_card(unit, false)
-				_cast_held(unit, saved)
 
 
 func _remove_card(unit: BattleUnit, played: bool) -> void:
@@ -2060,6 +2173,8 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 			fusion_rules.split_repeat(self, unit, echo)
 	elif perk_rules != null:
 		perk_rules.after_cast(self, unit, echo, cast_index)
+	if echo.is_empty():
+		set_bar(unit)
 	_check_end()
 
 
@@ -2319,7 +2434,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 			heal(ally, HeroSkill.amount(power, skill["heal"], hero_class.support_share))
 		if skill.has("mana") and ally != unit:
 			# Straight into the bar: a skill never makes another hero cast in the middle of it.
-			add_mana(ally, int(skill["mana"]))
+			add_mana(ally, GameRules.charge_share(int(skill["mana"])))
 	if skill.has("buff") and not finished:
 		var buff: HeroSkill.Buff = source.skill_buffs[index]
 		var buffed: Array[BattleUnit] = [unit]
@@ -2462,7 +2577,7 @@ func add_buff(target: BattleUnit, stat: HeroSkill.Buff, percent: int) -> void:
 	_emit("buff", {"target": target.id, "text": "%s%d%% %s" % ["+" if percent > 0 else "", percent, HeroSkill.BUFF_NAMES[stat]]})
 
 
-## Mana and HP regeneration and buffs that run out, once per second.
+## HP regeneration and buffs that run out, once per second.
 func _tick_regen(unit: BattleUnit) -> void:
 	for buff in unit.buffs.duplicate():
 		if tick >= buff["until"]:
@@ -2477,7 +2592,6 @@ func _tick_regen(unit: BattleUnit) -> void:
 		heal(unit, maxi(int(round(unit.max_hp * unit.mod_of("regen") / 100.0)), 1), unit)
 		_source = previous_source
 	var hp_regen := unit.hp_regen * maxf(1.0 + unit.bonus_of("regenp") / 100.0, 0.0) + unit.bonus_of("regen")
-	var mana_regen := unit.mana_regen * maxf(1.0 + unit.bonus_of("mregen") / 100.0, 0.0)
 	if hp_regen > 0.0:
 		unit.regen_pool += unit.max_hp * hp_regen / 100.0
 		# In small portions, so the board does not fill up with +1's.
@@ -2489,12 +2603,6 @@ func _tick_regen(unit: BattleUnit) -> void:
 			heal(unit, int(unit.regen_pool), unit)
 			_source = previous_source
 			unit.regen_pool = 0.0
-	if mana_regen > 0.0:
-		unit.mana_pool += mana_regen
-		var amount := int(unit.mana_pool)
-		unit.mana_pool -= amount
-		if amount > 0:
-			gain_mana(unit, amount)
 
 
 func _effect_shape(effects: Array) -> Dictionary:
@@ -2637,12 +2745,12 @@ func _tick_spot(unit: BattleUnit) -> void:
 		_source = previous_source
 
 
-func _attack_interval(unit: BattleUnit) -> int:
+func _attack_interval(unit: BattleUnit) -> float:
 	var ticks := unit.attack_interval_ticks()
 	if spot_of(unit) == BoardLayout.Spot.MIRE:
-		ticks = int(round(ticks * (1.0 + rules.spot_mire_percent / 100.0)))
+		ticks *= 1.0 + rules.spot_mire_percent / 100.0
 	if perk_rules != null and perk_rules.standing(unit):
-		ticks = maxi(ticks / 2, 1)
+		ticks = maxf(ticks / 2.0, 1.0)
 	return ticks if fusion_rules == null else fusion_rules.hasted(unit, ticks)
 
 

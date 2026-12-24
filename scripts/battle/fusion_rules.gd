@@ -706,7 +706,7 @@ func _forget(sim: BattleSim, unit: BattleUnit) -> void:
 
 
 ## Overheat: attacks come faster.
-func hasted(unit: BattleUnit, ticks: int) -> int:
+func hasted(unit: BattleUnit, ticks: float) -> float:
 	var effect := _of(unit, &"overheat")
 	return ticks if effect.is_empty() else maxi(int(round(ticks / effect["haste"])), 1)
 

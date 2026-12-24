@@ -188,10 +188,8 @@ func _test_rail_hand_rail() -> void:
 	sim.gain_mana(second, 1000)
 	_apply()
 	t.check(view.cards().size() == 1 and view.cards()[0].count == 2, "the same skill stacks")
-	sim.step()
-	sim._held[second]["left"] = 1
+	t.step(sim)
 	_screen._after_events()
-	t.check(view.cards()[0].unit == second, "the most urgent one is played")
 	t.check(not _screen.play_skill(first) or _screen._aim.skill == first, "a ready skill can be aimed")
 	_screen._aim.cancel()
 	t.check(_screen.cast_skill(second), "play it")
@@ -290,11 +288,11 @@ func _test_player_skills_and_jump() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("nullwing"))})
 	var sim: BattleSim = _screen.sim
 	var tiles = _screen._player_tiles
-	sim._player_charge.assign([sim._charge_ticks(0), sim._charge_ticks(1) / 4])
+	sim._player_charge.assign([sim.player_skills[0].data.player_charge_turns(), 1])
 	_screen._after_events()
 	var ready = tiles.find_child("PlayerSkill_0", false, false)
 	var tile = tiles.find_child("PlayerSkill_1", false, false)
-	t.check(tile != null and tile.get_node("Key").text == "W" and absf(tile.get_node("Uncharged").size.y - 69.0) <= 2.0, "a player skill fills bottom up beside the figure")
+	t.check(tile != null and tile.get_node("Key").text == "W" and absf(tile.get_node("Uncharged").size.y - 92.0 * (1.0 - 1.0 / sim.player_skills[1].data.player_charge_turns())) <= 2.0, "a player skill fills bottom up beside the figure")
 	t.check(tiles.is_ready(0) and ready.find_child("Badge", true, false) == null, "a ready one has no number above it")
 	var hero: BattleUnit = sim.units[0]
 	var prey: String = hero.flags.get("prey", "")

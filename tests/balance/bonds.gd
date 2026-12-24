@@ -74,11 +74,13 @@ func fight(hero, hearts: int, heroes: Array, encs: Array, s: int) -> Array:
 	while not sim.finished:
 		if margin == null and sim.living(0).is_empty():
 			margin = -foes.reduce(func(sum, f): return sum + maxi(f.hp, 0), 0) / full
-		if love != null and not cast and sim.bond_ready() and BondPlay.moment(sim, hero.unit.id):
+		if love != null and not cast and sim.planning and sim.bond_ready() and BondPlay.moment(sim, hero.unit.id):
 			sim.play_spell(love); cast = true; next_card = sim.tick + 40
-		if cast and hero.unit.id == &"emberroot" and sim.tick >= next_card and not sim.finished:
+		if cast and sim.planning and hero.unit.id == &"emberroot" and sim.tick >= next_card and not sim.finished:
 			sim.play_spell(CardInstance.new(blank)); next_card += 40
-		if not sim.finished: sim.step()
+		if not sim.finished:
+			sim.end_turn()
+			sim.step()
 	var you: float = maxf(float(sim.commander.hp) / sim.commander.max_hp, 0.0)
 	var left := 0.0
 	if margin != null: return [margin, you, cast]
