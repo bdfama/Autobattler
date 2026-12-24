@@ -82,6 +82,7 @@ func slot_skill(unit: BattleUnit) -> bool:
 		return false
 	var next := sim.next_cast(unit)
 	var worth := skill_worth(unit)
+	var art := _skill_art(unit, next["id"])
 	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "slot_skill": unit.id})
 	unit.mana = sim._held[unit]["saved"]
 	sim._remove_card(unit, true)
@@ -90,8 +91,18 @@ func slot_skill(unit: BattleUnit) -> bool:
 	if not unit.hero_skills.is_empty():
 		unit.next_skill += 1
 		sim.set_bar(unit)
-	_add(next["name"], int(next["element"]), worth, unit.data.art)
+	_add(next["name"], int(next["element"]), worth, art)
 	return true
+
+
+## The hero's picture. You have no UnitData: there it is the gear that gives the skill.
+func _skill_art(unit: BattleUnit, id: StringName) -> Texture2D:
+	if unit.data != null:
+		return unit.data.art
+	for item in _sim()._you.items if _sim()._you != null else []:
+		if item.data.id == id:
+			return item.data.art
+	return null
 
 
 ## What a card is worth in the slot: the damage it does to one target, before the Mult.
