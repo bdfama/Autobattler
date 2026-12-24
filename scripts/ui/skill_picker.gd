@@ -31,7 +31,7 @@ func _build() -> void:
 	column.add_child(heading)
 	var merged := hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null
 	heading.mouse_filter = Control.MOUSE_FILTER_PASS
-	heading.tooltip_text = "Every full charge bar casts the next skill. From level 3 you choose 3 of 5."
+	heading.tooltip_text = "Every full skill bar casts the next skill. From level 3 you choose 3 of 5."
 	var fusion := SkillInfo.of_fusion(hero)
 	if not fusion.is_empty():
 		var box := SkillInfo.fusion_box(fusion, 660.0)

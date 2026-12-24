@@ -65,7 +65,10 @@ static func skill_face(unit: BattleUnit, row: Dictionary) -> Dictionary:
 	var reach := 0
 	if not unit.is_commander and not unit.companion and unit.data.hero_class != null:
 		reach = int(unit.data.hero_class.cast_range)
-	return {"title": row["name"], "element": row["element"], "combo_type": row["combo_type"],
+	var shape: int = skill_info(unit, row).get("shape", -1)
+	return {"kind": "Your skill" if unit.is_commander else "Hero skill", "turns": _turns_of(unit, row),
+		"caster": PlayerClassData.you_name() if unit.is_commander else unit.display_name, "shape": shape,
+		"title": row["name"], "element": row["element"], "combo_type": row["combo_type"],
 		"picture": picture_of(unit, row), "pixel": unit.is_commander, "text": skill_info(unit, row)["text"],
 		"cost": "", "portrait": portrait_of(unit), "rarity": -1, "chip": "", "range": reach, "level": unit.level}
 
@@ -81,7 +84,16 @@ static func card_face(card: CardInstance) -> Dictionary:
 	return {"title": data.display_name, "element": data.element, "combo_type": data.combo_type,
 		"picture": picture, "pixel": pixel, "text": data.build_description(card.level), "cost": str(card.get_cost()),
 		"portrait": null, "rarity": data.rarity if UiKit.has_rarity(data) else -1,
-		"chip": "%dx" % card.uses_left if card.uses_left > 0 else "", "range": 0, "level": card.level}
+		"chip": "%dx" % card.uses_left if card.uses_left > 0 else "", "range": 0, "level": card.level, "card": card}
+
+
+## CardFace info of one of your own skills (the Q and W tiles).
+static func own_face(card: CardInstance) -> Dictionary:
+	var info := card_face(card)
+	var figure := RunState.player_class.figure
+	info.merge({"cost": "", "chip": "", "portrait": figure if figure != null else UiKit.icon_texture("hero"),
+		"kind": "Your skill", "turns": card.data.player_charge_turns(), "caster": PlayerClassData.you_name()}, true)
+	return info
 
 
 ## Turn ends until the skill of `unit` is ready; 0 when it is.

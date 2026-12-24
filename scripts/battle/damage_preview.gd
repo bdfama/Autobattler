@@ -7,10 +7,11 @@ extends RefCounted
 ## are random.
 
 const _SAVED: Array[String] = ["_current_element", "_magic", "_caster", "_spell_focus", "_reacting",
-	"_aim", "_aim_radius", "_aim_shape", "_aim_enemies", "_spell", "_mult_override"]
+	"_aim", "_aim_radius", "_aim_shape", "_aim_enemies", "_chosen", "_spell", "_mult_override"]
 
 
-static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = BattleSim.NO_AIM) -> Dictionary:
+static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = BattleSim.NO_AIM,
+		chosen: BattleUnit = null) -> Dictionary:
 	var data := card_instance.data
 	if sim == null or sim.finished or not data.is_castable():
 		return {}
@@ -24,6 +25,7 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 	sim._mult_override = sim.outlook(card_instance, aim)["mult"]
 	sim._reacting = false
 	sim._spell_focus = null
+	sim._chosen = chosen
 	var sure := true
 	# The skill of a break or a Bridge goes off first.
 	var pair := sim._pair_of(sim.mult.link_of(sim._combo_element(data), data.combo_type))
@@ -61,7 +63,8 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 
 
 ## The next skill of a hero: its hero skill and what is cast along with it.
-static func skill(sim: BattleSim, unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM) -> Dictionary:
+static func skill(sim: BattleSim, unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM,
+		chosen: BattleUnit = null) -> Dictionary:
 	if sim == null or sim.finished or not unit.is_alive():
 		return {}
 	var entry: Dictionary = {} if unit.hero_skills.is_empty() else sim._hero_entry(unit, unit.next_skill)
@@ -72,9 +75,10 @@ static func skill(sim: BattleSim, unit: BattleUnit, aim: Vector2 = BattleSim.NO_
 	sim._mult_override = sim.outlook_skill(unit, aim)["mult"]
 	sim._reacting = false
 	sim._spell_focus = null
+	sim._chosen = chosen
 	sim._spell = {}
 	sim._aim = BattleSim.NO_AIM
-	var focus := unit.target
+	var focus := sim._cast_focus(unit)
 	if focus == null or not focus.is_alive():
 		var foes := sim.living(BattleSim.Team.ENEMY)
 		focus = null if foes.is_empty() else sim._closest_to_source(unit, foes)
@@ -125,8 +129,10 @@ static func _pair(sim: BattleSim, pair: SkillComboData, aim: Vector2, at_enemies
 	var foes := sim.living(BattleSim.Team.ENEMY)
 	if foes.is_empty():
 		return true
-	var target: BattleUnit = sim._closest_to(foes, aim) if aim != BattleSim.NO_AIM and at_enemies \
-		else sim._closest_to_source(sim.commander, foes)
+	var target := sim.chosen_foe()
+	if target == null:
+		target = sim._closest_to(foes, aim) if aim != BattleSim.NO_AIM and at_enemies \
+			else sim._closest_to_source(sim.commander, foes)
 	sim._spell = {}
 	sim._current_element = pair.element_a
 	sim._magic = true
@@ -148,7 +154,7 @@ static func _shock(sim: BattleSim, source: BattleUnit, effect: Effect, focus: Ba
 	if status == null or status.status != BattleUnit.Status.SHOCK or not status.targets_enemies() \
 			or status.target == Effect.Target.RANDOM_ENEMY:
 		return
-	for target in sim.get_targets(source, status.target, focus, status.target_count):
+	for target in sim.get_targets(source, status.target, focus, status.target_count, sim._chosen):
 		if target.team == BattleSim.Team.ENEMY:
 			target.statuses[BattleUnit.Status.SHOCK] = maxi(target.get_status(BattleUnit.Status.SHOCK), 1)
 
@@ -161,7 +167,7 @@ static func _effect(sim: BattleSim, source: BattleUnit, effect: DamageEffect, le
 	if effect.target == Effect.Target.RANDOM_ENEMY:
 		return false
 	for i in effect.hits:
-		for target in sim.get_targets(source, effect.target, focus, effect.target_count):
+		for target in sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen):
 			_hit(sim, source, target, effect.get_amount(level), sim.hit_options(effect), hits)
 	return true
 

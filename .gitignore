@@ -39,3 +39,6 @@ Thumbs.db
 
 # Talo plugin is installed locally (Asset Library / GitHub release); its settings.cfg holds the access key
 addons/talo/
+
+# Python scripts of the tests
+__pycache__/

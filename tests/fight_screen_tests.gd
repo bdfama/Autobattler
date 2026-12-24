@@ -24,6 +24,7 @@ func run() -> void:
 	await _test_stacks_sorting_and_keys()
 	t.lib.rules.recipes_enabled = true
 	await _test_recipe_slot()
+	await _test_card_zoom()
 	await _test_rail_hand_rail()
 	await _test_outcomes_and_strips()
 	await _test_range_states()
@@ -34,7 +35,9 @@ func run() -> void:
 	await _test_no_energy()
 	await _test_damage_preview()
 	await _test_enemy_info()
+	await _test_status_icons()
 	await _test_outro()
+	await _test_projectiles()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -45,6 +48,27 @@ func _open(on_board: Dictionary) -> void:
 	for unit: BattleUnit in _screen.sim.units:
 		unit.max_hp = 100000
 		unit.hp = 100000
+
+
+func _test_status_icons() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("nullwing"))})
+	var token = _screen._tokens.values()[0]
+	for status: int in BattleUnit.STATUS_NAMES:
+		token.set_statuses({status: 12})
+		var icon: TextureRect = token._chips.get_child(0).get_child(0)
+		var number: Label = token._chips.get_child(0).get_child(1)
+		t.check(icon.texture != null and number.text == "12", "%s shows an icon and its stacks" % BattleUnit.STATUS_NAMES[status])
+	var all := {}
+	for status: int in BattleUnit.STATUS_NAMES:
+		all[status] = 1
+	token.set_statuses(all)
+	t.check(token._chips.get_child_count() == token.CHIPS_PER_ROW * token.CHIP_ROWS, "too many statuses end in a plus")
+	for element: CardData.Element in CardData.ELEMENTS:
+		token.set_mark(element)
+		t.check(token._mark.visible and token._mark.texture != null, "the %s mark is an icon" % CardData.element_name(element))
+	token.set_mark(CardData.Element.NEUTRAL)
+	t.check(not token._mark.visible, "neutral hides the mark")
+	_close()
 
 
 func _close() -> void:
@@ -153,11 +177,18 @@ func _test_recipe_slot() -> void:
 	t.check(_screen.take_back(0) and _screen.sim.recipes.slot.is_empty() and _screen.hand.has(cards[0]), "a place gives its card back")
 	var view = _screen._hand_view.card_of(cards[0])
 	view.hovered.emit(true)
-	var right: InputEventMouseButton = t._button(view.get_global_rect().get_center(), true)
-	right.button_index = MOUSE_BUTTON_RIGHT
-	_screen._input(right)
-	t.check(_screen.sim.recipes.slot.size() == 1, "a right click puts a card in")
-	_screen.take_back(0)
+	var zoom = _right(view)
+	t.check(zoom != null and _screen.sim.recipes.slot.is_empty() and _screen.hand.has(cards[0]), "a right click opens the card large, nothing is slotted")
+	t.check(not t.paused, "in your turn nothing needs to stand still")
+	_shut(zoom, MOUSE_BUTTON_RIGHT)
+	t.check(not load("res://scripts/ui/card_zoom.gd").is_open(), "a second right click closes it")
+	zoom = _right(view)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	zoom._input(esc)
+	t.check(not load("res://scripts/ui/card_zoom.gd").is_open() and _screen._aim.card == null, "Esc closes it too")
 	view = _screen._hand_view.card_of(cards[0])
 	var from: Vector2 = view.get_global_rect().position + Vector2(40, 30)
 	var on_slot: Vector2 = _screen._slot.get_global_rect().get_center()
@@ -572,4 +603,135 @@ func _test_outro() -> void:
 	_screen._end_battle({"winner": "player", "player_hp": run.hp, "seconds": 3.0})
 	_screen.get_node("OutroBlock").gui_input.emit(t._button(Vector2(600, 300), true))
 	t.check(_screen.get_node_or_null("VictoryPanel") != null, "a click skips the wait")
+	_close()
+
+
+## A real right press on a card; the zoom it opened.
+func _right(card: Control) -> CanvasLayer:
+	var press: InputEventMouseButton = t._button(card.get_global_rect().get_center(), true)
+	press.button_index = MOUSE_BUTTON_RIGHT
+	card._gui_input(press)
+	return load("res://scripts/ui/card_zoom.gd").current()
+
+
+func _shut(zoom: CanvasLayer, button: int) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventMouseButton = t._button(Vector2(20, 20), pressed)
+		event.button_index = button
+		zoom._input(event)
+
+
+func _rules_fit(zoom: CanvasLayer) -> bool:
+	var rules: RichTextLabel = zoom.find_child("Face", true, false).get_node("Rules")
+	return rules.get_theme_font_size("normal_font_size") >= 20 and rules.get_content_height() <= rules.size.y + 2
+
+
+func _test_card_zoom() -> void:
+	var zooms = load("res://scripts/ui/card_zoom.gd")
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_screen.energy = 10
+	_give(["fireball"])
+	var sim: BattleSim = _screen.sim
+	var unit: BattleUnit = sim.units[0]
+	sim.gain_mana(unit, 1000)
+	_apply()
+	var zoom = _right(_screen._hand_view.card_for_unit(unit))
+	t.check(zoom != null and _rules_fit(zoom) and _text_of(zoom).contains("Cast by %s" % unit.display_name)
+			and _text_of(zoom).contains("Ready "), "a skill card large, with caster and turns: %s" % _text_of(zoom))
+	_shut(zoom, MOUSE_BUTTON_LEFT)
+	t.check(not zooms.is_open(), "a click closes it")
+	var rail_tile = _screen._rail.tile_of(unit)
+	var press: InputEventMouseButton = t._button(rail_tile.get_global_rect().get_center(), true)
+	press.button_index = MOUSE_BUTTON_RIGHT
+	for tile: Control in [rail_tile, _screen._player_tiles.get_node("PlayerSkill_0")]:
+		tile.gui_input.emit(press)
+		t.check(zooms.is_open() and zooms.current().find_child("Face", true, false) != null, "%s opens large too" % tile.name)
+		if zooms.is_open():
+			zooms.current().close()
+	_screen.slot_card(_screen.hand[0])
+	var cell: Control = _screen._slot.find_child("Cell_0", true, false)
+	cell.gui_input.emit(press)
+	t.check(zooms.is_open() and _screen.sim.recipes.slot.size() == 1, "a filled recipe place opens large")
+	if zooms.is_open():
+		zooms.current().close()
+	_screen.take_back(0)
+	sim.end_turn()
+	zoom = _right(_screen._hand_view.card_of(_screen.hand[0]))
+	t.check(zoom != null and t.paused, "a running fight stands still")
+	t.check(_right(_screen._hand_view.card_for_unit(unit)) == zoom, "only one at a time")
+	_shut(zoom, MOUSE_BUTTON_LEFT)
+	t.check(not t.paused, "and goes on after closing")
+
+	var view: Control = load("res://scripts/ui/card_view.gd").new().setup_instance(CardInstance.new(t.card("aegis_01"), 3), false)
+	_screen.add_child(view)
+	zoom = _right(view)
+	var stats: Node = zoom.find_child("Stats", true, false)
+	t.check(stats != null and stats.get_child_count() == view.stat_rows().size(), "a hero shows all its combat stats")
+	t.check(zoom.find_child("Picture", true, false) != null and zoom.find_child("Face", true, false) == null, "heroes have no card frame")
+	_shut(zoom, MOUSE_BUTTON_RIGHT)
+
+	var small: Array[String] = []
+	for data: CardData in t.lib.cards.values():
+		if not data.is_combat_card():
+			continue
+		var one: Control = load("res://scripts/ui/card_view.gd").new().setup(data, 3, false)
+		_screen.add_child(one)
+		zoom = _right(one)
+		if not _rules_fit(zoom):
+			var r: RichTextLabel = zoom.find_child("Face", true, false).get_node("Rules")
+			small.append("%s %d %d/%d %s" % [data.id, r.get_theme_font_size("normal_font_size"), r.get_content_height(), r.size.y, r.get_parsed_text()])
+		zoom.close()
+		one.free()
+	t.check(small.is_empty(), "every card text is readable large: %s" % [small])
+	_close()
+
+
+func _text_of(zoom: Node) -> String:
+	return " | ".join(zoom.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+
+
+## Ranged basic attacks fly to their target; the hit shows when they land.
+func _test_projectiles() -> void:
+	var shots: GDScript = load("res://scripts/ui/fx/shot_fx.gd")
+	var missing: Array[String] = []
+	for file in DirAccess.get_files_at("res://data/units/enemies") + DirAccess.get_files_at("res://data/units/heroes"):
+		var folder := "enemies/" if FileAccess.file_exists("res://data/units/enemies/" + file) else "heroes/"
+		var data: UnitData = load("res://data/units/" + folder + file)
+		for element: int in CardData.Element.values():
+			if not ResourceLoader.exists(shots.DIR + shots.picture_of(data, element) + ".png"):
+				missing.append("%s %d" % [file, element])
+	t.check(missing.is_empty(), "every unit has a projectile: %s" % [missing])
+
+	await _open({Vector2i(3, 9): CardInstance.new(t.card("stormpiercer")), Vector2i(1, 6): CardInstance.new(t.card("aegis_01"))})
+	var units: Array = _screen.sim.units
+	var archer: BattleUnit = units.filter(func(u: BattleUnit) -> bool: return u.data.id == &"stormpiercer")[0]
+	var fighter: BattleUnit = units.filter(func(u: BattleUnit) -> bool: return u.data.id == &"aegis_01")[0]
+	var foe: BattleUnit = units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY)[0]
+	var token: Control = _screen._tokens[foe.id]
+	var flying := func() -> Array:
+		return _screen._fx.get_children().filter(func(n: Node) -> bool: return n.get_script() == shots and not n._landed)
+	var full: float = token._hp_bar.size.x
+	var hit := func(by: BattleUnit) -> Array[Dictionary]:
+		foe.hp -= 10
+		return [{"type": "attack", "unit": by.id, "target": foe.id},
+			{"type": "damage", "source": by.id, "target": foe.id, "amount": 10, "blocked": 0, "hp": foe.hp}] as Array[Dictionary]
+	_screen._apply_events(hit.call(archer))
+	t.check(flying.call().size() == 1 and token._hp_bar.size.x == full, "a ranged hit waits for its projectile")
+	flying.call()[0].advance(5.0)
+	t.check(flying.call().is_empty() and token._hp_bar.size.x < full, "and shows when it lands")
+	fighter.cell = foe.cell + Vector2i(0, 1)
+	_screen._tokens[fighter.id].cell = fighter.cell
+	var before: float = token._hp_bar.size.x
+	_screen._apply_events(hit.call(fighter))
+	t.check(flying.call().is_empty() and token._hp_bar.size.x < before, "a blow from close by hits at once")
+	_screen._apply_events(hit.call(archer), false)
+	t.check(flying.call().is_empty(), "a skipped fight fires nothing")
+
+	var last: Array[Dictionary] = hit.call(archer)
+	foe.hp = 0
+	last.append({"type": "died", "unit": foe.id})
+	_screen._apply_events(last)
+	t.check(token._fade == null, "a target stands until the deadly shot lands")
+	flying.call()[0].advance(5.0)
+	t.check(token._fade != null and _screen._shots.is_empty(), "then it falls")
 	_close()

@@ -25,7 +25,8 @@ const SCREEN := Vector2(1280, 720)
 const STASH := Rect2(700, 604, 240, 100) ## Drop zone for what comes off the field.
 const CHOOSER_COLUMNS := 5
 
-## Battle preparation: heroes can be picked up and benched, and only the bench is listed.
+## Battle preparation: heroes can be picked up and benched; the bench is listed first, then who is
+## on the field already.
 ## Off (map): every hero is listed and only gear moves.
 var placing: bool = true
 ## Battle layout, see above. Set before adding to the tree.
@@ -156,13 +157,20 @@ func set_step(which: Tab) -> void:
 ## The area of the step follows its number of tiles (at most two rows, then it scrolls).
 func _fit_chooser() -> void:
 	for area: PieceArea in [_bench, _bag]:
-		var count := RunState.bench().size() if area == _bench else RunState.bag().size()
+		var count := listed_heroes().size() if area == _bench else RunState.bag().size()
 		var tile := PrepTile.HERO_SIZE if area == _bench else PrepTile.GEAR_SIZE
 		var rows := clampi(ceili(count / float(CHOOSER_COLUMNS)), 1, 2)
 		area.custom_minimum_size = Vector2(tile.x * clampi(count, 1, CHOOSER_COLUMNS) + 24, tile.y * rows + 18)
 		area.grid.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 		area.size_flags_horizontal = Control.SIZE_FILL
 	chooser.reset_size.call_deferred()
+
+
+## The heroes of the preparation: the bench first, then the ones on the field.
+func listed_heroes() -> Array[CardInstance]:
+	var listed := RunState.bench()
+	listed.append_array(RunState.board_pieces().filter(RunState.is_on_board))
+	return listed
 
 
 ## "" hides the drop zone.
@@ -174,7 +182,7 @@ func show_stash(text: String) -> void:
 ## True if `piece` could be merged or fused with another one in the chooser.
 func has_partner(piece: CardInstance) -> bool:
 	if _is_hero(piece):
-		return not RunState.is_on_board(piece) and RunState.bench().any(
+		return not RunState.is_on_board(piece) and RunState.heroes().any(
 			func(other: CardInstance) -> bool: return other != piece and RunState.can_merge_heroes(other, piece))
 	return RunState.bag().has(piece) and RunState.bag().any(
 		func(other: CardInstance) -> bool: return other != piece and RunState.can_fuse_skills(other, piece))
@@ -274,30 +282,33 @@ func refresh() -> void:
 			child.queue_free()
 	var listed: Array[CardInstance] = []
 	if placing:
-		listed.assign(RunState.bench())
+		listed = listed_heroes()
 	else:
 		# On the map you are listed too: there is no bar under a board to click.
 		listed.append(RunState.you)
 		listed.append_array(RunState.heroes())
 	for hero in listed:
-		var cost: int = hero_cost.call(hero) if placing and hero_cost.is_valid() else 0
+		var placed := placing and RunState.is_on_board(hero)
+		var cost: int = hero_cost.call(hero) if placing and not placed and hero_cost.is_valid() else 0
 		var icon := _add_icon(_bench, hero, cost)
 		if docked:
 			icon.name = "Hero_%d" % hero.uid
+			if placed:
+				(icon as PrepTile).mark_placed()
 		icon.draggable = true
 		icon.clicked.connect(_on_hero_clicked)
 		icon.can_drop_check = func(i: PieceIcon, data: Dictionary) -> bool:
 			if data.has("hero_cell"):
-				return placing
+				return placing and not RunState.is_on_board(i.piece)
 			var card: CardInstance = data.get("card")
 			return _is_gear(card) or (_is_hero(card) and card != i.piece and not i.piece.is_you)
 		icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void:
 			if data.has("hero_cell"):
-				var placed: CardInstance = RunState.board[data["hero_cell"]]
-				if RunState.are_mergeable_heroes(i.piece, placed):
-					request_merge(i.piece, placed)
+				var carried: CardInstance = RunState.board[data["hero_cell"]]
+				if RunState.are_mergeable_heroes(i.piece, carried):
+					request_merge(i.piece, carried)
 				else:
-					bench_requested.emit(placed)
+					bench_requested.emit(carried)
 			elif _is_hero(data["card"]):
 				request_merge(i.piece, data["card"])
 			else:
@@ -455,7 +466,8 @@ func _on_hero_clicked(icon: PieceIcon) -> void:
 			else "Merging needs one Nature and one Mech hero.")
 	var was_held := held == icon.piece
 	select(icon.piece)
-	if was_held or icon.piece.is_you:
+	# Like a click on the field: a placed hero only shows its details, dragging moves it.
+	if was_held or icon.piece.is_you or (docked and RunState.is_on_board(icon.piece)):
 		put_down()
 	elif not _read_only:
 		pick_up(icon.piece)

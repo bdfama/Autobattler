@@ -50,6 +50,6 @@ func _draw() -> void:
 		if token == null:
 			continue
 		var head := token.get_global_rect()
-		var tip := to_local(Vector2(head.get_center().x, head.position.y - 24.0 + sin(_clock * 5.5) * 3.0))
+		var tip := to_local(Vector2(head.get_center().x, token.clear_top() - 24.0 + sin(_clock * 5.5) * 3.0))
 		draw_colored_polygon(PackedVector2Array([tip + Vector2(-13, -19), tip + Vector2(13, -19), tip + Vector2(0, 3)]), UiKit.OUTLINE)
 		draw_colored_polygon(PackedVector2Array([tip + Vector2(-8, -16), tip + Vector2(8, -16), tip + Vector2(0, -2)]), PREY)

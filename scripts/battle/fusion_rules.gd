@@ -31,6 +31,19 @@ static func create(sim: BattleSim) -> FusionRules:
 	return null
 
 
+## Skills that take the enemy the player clicked: it is hit, or the line or jump goes through it.
+const PICKS: Array[StringName] = [&"briarwyn", &"emberroot", &"wildspark", &"vesperthorn", &"frostfern", &"gloomorchid",
+	&"rootquake", &"thornmaw", &"prismroot", &"titan_relay", &"hellcoil", &"gravemind_unit", &"voltstrider"]
+
+
+## The enemy the player clicked, else the one the hero fights.
+static func front_foe(sim: BattleSim, unit: BattleUnit, foes: Array[BattleUnit]) -> BattleUnit:
+	if sim.chosen_foe() != null:
+		return sim.chosen_foe()
+	return unit.target if unit.target != null and unit.target.is_alive() and unit.target.team == BattleSim.Team.ENEMY \
+		else sim._closest_to_source(unit, foes)
+
+
 # ---------------------------------------------------------------- casting
 
 func cast(sim: BattleSim, unit: BattleUnit, entry: Dictionary, strength: float) -> void:
@@ -89,7 +102,7 @@ func _thornline(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 	var foes := sim.living(BattleSim.Team.ENEMY)
 	if foes.is_empty():
 		return foes
-	var row := _fullest_line(foes, unit, true)
+	var row := _fullest_line(sim, foes, unit, true)
 	var hit: Array[BattleUnit] = []
 	hit.assign(foes.filter(func(u: BattleUnit) -> bool: return u.cell.y == row))
 	var cells: Array[Vector2i] = []
@@ -112,8 +125,7 @@ func _wildfire_seed(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 	var hit: Array[BattleUnit] = []
 	if foes.is_empty():
 		return hit
-	var target := unit.target if unit.target != null and unit.target.is_alive() and unit.target.team == BattleSim.Team.ENEMY \
-		else sim._closest_to_source(unit, foes)
+	var target := front_foe(sim, unit, foes)
 	hit.append(target)
 	_announce(sim, made, hit, [target.cell], 0.0)
 	# Before the damage, so a kill by the cast itself explodes too.
@@ -146,7 +158,7 @@ func _phoenix_rush(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 		var foes := sim.living(BattleSim.Team.ENEMY)
 		if foes.is_empty() or sim.finished or not unit.is_alive():
 			break
-		var column := _fullest_line(foes, unit, false, last_column)
+		var column := _fullest_line(sim, foes, unit, false, last_column)
 		last_column = column
 		var line: Array[BattleUnit] = []
 		line.assign(foes.filter(func(u: BattleUnit) -> bool: return u.cell.x == column))
@@ -545,7 +557,10 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 
 
 ## The row (`rows`) or column with most enemies; ties: nearest to the unit. `skip` is left out.
-func _fullest_line(foes: Array[BattleUnit], unit: BattleUnit, rows: bool, skip: int = -1) -> int:
+func _fullest_line(sim: BattleSim, foes: Array[BattleUnit], unit: BattleUnit, rows: bool, skip: int = -1) -> int:
+	var chosen := sim.chosen_foe()
+	if chosen != null and skip < 0:
+		return chosen.cell.y if rows else chosen.cell.x
 	var counts: Dictionary = {}
 	for foe in foes:
 		var line := foe.cell.y if rows else foe.cell.x

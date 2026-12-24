@@ -11,7 +11,7 @@ const ELEMENTS: Array[CardData.Element] = CardData.ELEMENTS
 
 const STAT_NAMES := {
 	"heart": "HP", "sword": "Attack", "speed": "Hits per turn", "range": "Attack range", "crit": "Crit chance",
-	"magic": "Magic damage", "armor": "Damage resist", "resist": "Magic resist", "mana": "Turns to charge",
+	"magic": "Magic damage", "armor": "Damage resist", "resist": "Magic resist", "mana": "Turns until a skill is ready",
 }
 
 ## "Skills" was clicked.

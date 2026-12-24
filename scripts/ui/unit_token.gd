@@ -29,12 +29,22 @@ const NUMBER_TIME := 1.2
 ## Body movement of units without an animation sheet, in pixels.
 const LUNGE := 14.0
 const HOP := 10.0
-## Status chips: small squares with the stacks, at most two rows of four.
-const CHIP_SIZE := Vector2(14, 13)
-const CHIPS_PER_ROW := 4
-const CHIP_ROWS := 2
+## Status chips: a small icon with the stacks in the status color, at most three rows of three.
+const CHIP_ICON := 16
+const CHIP_HEIGHT := 18.0
+const CHIPS_PER_ROW := 3
+const CHIP_ROWS := 3
 ## Bottom of the lowest chip row, above the bars and marks.
 const CHIPS_BOTTOM := -30.0
+## Icons of statuses and of elements without their dark disc, 16 px.
+const STATUS_ICON := "res://art/ui/status/%s.png"
+const STATUS_ICONS := {
+	BattleUnit.Status.BURN: "fire", BattleUnit.Status.POISON: "poison",
+	BattleUnit.Status.WEAK: "weak", BattleUnit.Status.THORNS: "thorns",
+	BattleUnit.Status.SILENCE: "silence", BattleUnit.Status.DISARM: "disarm",
+	BattleUnit.Status.STUN: "stun", BattleUnit.Status.ROOT: "root",
+	BattleUnit.Status.SHOCK: "lightning",
+}
 const STATUS_COLORS := {
 	BattleUnit.Status.BURN: Color("d9581f"), BattleUnit.Status.POISON: Color("5f8f22"),
 	BattleUnit.Status.REGEN: Color("1f9466"), BattleUnit.Status.STRENGTH: Color("b63a3a"),
@@ -95,7 +105,7 @@ var _mana_bar: ColorRect
 var _mana_back: ColorRect
 var _cuts: Array[ColorRect] = []
 var _anim: AnimatedSprite2D
-var _mark: Panel
+var _mark: TextureRect
 var _pressing: bool = false
 var _fade: Tween
 ## The expected damage of the card or skill at hand, and the part of the HP bar it takes.
@@ -371,7 +381,7 @@ func stand_drop(feet_y: float) -> float:
 func _place_hud() -> void:
 	var reach := 16.0 # Height of the bars above the token; status chips reach higher.
 	if not _statuses.is_empty():
-		reach = -CHIPS_BOTTOM + mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS) * (CHIP_SIZE.y + 1)
+		reach = -_chips_top()
 	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if _big else 0.0
 	_hud.position.y = _hud_drop - hud_lift - _raised
 
@@ -439,21 +449,28 @@ func set_origin(origin: CardInstance.Origin, badge: bool = true) -> void:
 	_hud.add_child(mark)
 
 
-## Element mark left by your damage (a colored dot); NEUTRAL hides it.
+## Element mark left by your damage: the element's icon left of the bars; NEUTRAL hides it.
 func set_mark(element: CardData.Element) -> void:
+	if element == CardData.Element.NEUTRAL:
+		if _mark != null:
+			_mark.visible = false
+		return
 	if _mark == null:
-		_mark = Panel.new()
-		_mark.size = Vector2(12, 12)
-		_mark.position = Vector2(_bar_width / 2.0 - 6, -29)
-		_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mark = _status_icon()
+		_mark.name = "ElementMark"
+		_mark.position = Vector2(-_bar_width / 2.0 - (31 if _level > 1 else 19), -20)
 		_hud.add_child(_mark)
-	_mark.visible = element != CardData.Element.NEUTRAL
-	var style := StyleBoxFlat.new()
-	style.bg_color = UiKit.element_color(element).lightened(0.2)
-	style.border_color = Color.WHITE
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	_mark.add_theme_stylebox_override("panel", style)
+	_mark.texture = load(STATUS_ICON % CardData.element_name(element).to_lower())
+	_mark.visible = true
+
+
+static func _status_icon(texture: Texture2D = null) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = texture
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.size = Vector2(CHIP_ICON, CHIP_ICON)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
 
 
 ## Animated unit sprite (UnitData.sprite_frames): loops "idle", plays "hit" when damaged.
@@ -529,7 +546,7 @@ func pop_blocked(text: String) -> void:
 	UiKit.float_away(note)
 
 
-## BattleUnit.statuses as colored chips; their names go in the tooltip.
+## BattleUnit.statuses as icons with their stacks; their names go in the tooltip.
 func set_statuses(statuses: Dictionary) -> void:
 	if statuses == _statuses:
 		return
@@ -545,32 +562,63 @@ func set_statuses(statuses: Dictionary) -> void:
 	tooltip_text = _base_tooltip if names.is_empty() else _base_tooltip + "\n" + ", ".join(names)
 	var shown := mini(_statuses.size(), CHIPS_PER_ROW * CHIP_ROWS)
 	var keys := _statuses.keys()
-	for i in shown:
-		var row := i / CHIPS_PER_ROW
-		var in_row := mini(shown - row * CHIPS_PER_ROW, CHIPS_PER_ROW)
-		var left := -(in_row * (CHIP_SIZE.x + 1) - 1) / 2.0
-		var back := ColorRect.new()
-		back.color = Color.BLACK
-		back.position = Vector2(left + (i % CHIPS_PER_ROW) * (CHIP_SIZE.x + 1), CHIPS_BOTTOM - CHIP_SIZE.y - row * (CHIP_SIZE.y + 1)).floor()
-		back.size = CHIP_SIZE
-		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_chips.add_child(back)
-		var face := ColorRect.new()
-		face.color = STATUS_COLORS.get(keys[i], Color.GRAY)
-		face.position = Vector2.ONE
-		face.size = CHIP_SIZE - Vector2(2, 2)
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		back.add_child(face)
-		# More than fit: the last chip says so.
-		var more := i == shown - 1 and _statuses.size() > shown
-		var number := _outlined("+" if more else str(_statuses[keys[i]]), 10, UiKit.INK)
-		number.add_theme_constant_override("outline_size", 3)
-		number.add_theme_font_size_override("font_size", 10) # Below the usual minimum: it is a chip.
-		number.size = Vector2(CHIP_SIZE.x, number.get_minimum_size().y)
-		number.position = ((CHIP_SIZE - number.size) / 2.0).floor()
-		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		back.add_child(number)
+	for row in ceili(shown / float(CHIPS_PER_ROW)):
+		var chips: Array[Control] = []
+		var width := 0.0
+		for i in range(row * CHIPS_PER_ROW, mini((row + 1) * CHIPS_PER_ROW, shown)):
+			# More than fit: the last chip says so.
+			var more := i == shown - 1 and _statuses.size() > shown
+			var chip := _more_chip() if more else _status_chip(keys[i], _statuses[keys[i]])
+			chips.append(chip)
+			width += chip.size.x
+		var left := -width / 2.0
+		for chip in chips:
+			chip.position = Vector2(left, CHIPS_BOTTOM - (row + 1) * CHIP_HEIGHT).floor()
+			left += chip.size.x
+			_chips.add_child(chip)
+
+
+static func _status_chip(status: int, stacks: int) -> Control:
+	var texture: Texture2D
+	if status == BattleUnit.Status.REGEN:
+		texture = UiKit.icon_texture("heal", CHIP_ICON)
+	elif status == BattleUnit.Status.STRENGTH:
+		texture = UiKit.icon_texture("sword", CHIP_ICON)
+	else:
+		texture = load(STATUS_ICON % STATUS_ICONS[status])
+	var base: Color = STATUS_COLORS[status]
+	var bright := Color.from_hsv(base.h, minf(base.s, 0.7), 1.0)
+	var chip := _number_chip(str(stacks), bright, CHIP_ICON - 2.0)
+	chip.add_child(_status_icon(texture))
+	chip.move_child(chip.get_child(-1), 0) # The number lies over the edge of the icon.
+	return chip
+
+
+static func _more_chip() -> Control:
+	return _number_chip("+", UiKit.INK, 2.0)
+
+
+static func _number_chip(text: String, color: Color, left: float) -> Control:
+	var chip := Control.new()
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var number := _outlined(text, 14, color)
+	number.add_theme_constant_override("outline_size", 5)
+	number.size = number.get_minimum_size()
+	number.position = Vector2(left, roundf((CHIP_HEIGHT - number.size.y) / 2.0))
+	chip.add_child(number)
+	chip.size = Vector2(left + number.size.x + 2.0, CHIP_HEIGHT)
+	return chip
+
+
+## Top of the highest chip row, relative to the bars.
+func _chips_top() -> float:
+	return CHIPS_BOTTOM - mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS) * CHIP_HEIGHT
+
+
+## Where something above the head (an arrow) can point without covering the status icons.
+func clear_top() -> float:
+	var top := global_position.y
+	return top if _statuses.is_empty() else minf(top, _hud.global_position.y + _chips_top() + 22.0)
 
 
 ## The area of the bars, marks and chips in board coordinates, before any lift.
@@ -585,10 +633,10 @@ func hud_rect() -> Rect2:
 		right = maxf(right, child.position.x + child.size.x)
 		top = minf(top, maxf(child.position.y, -29.0))
 	if not _statuses.is_empty():
-		var rows := mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS)
-		top = CHIPS_BOTTOM - rows * (CHIP_SIZE.y + 1) + 1
-		left = minf(left, -30.0)
-		right = maxf(right, 30.0)
+		top = _chips_top() + 1
+		for chip: Control in _chips.get_children():
+			left = minf(left, chip.position.x)
+			right = maxf(right, chip.position.x + chip.size.x)
 	return Rect2(position + Vector2(size.x / 2.0 + left, top + _hud_drop), Vector2(right - left, -3.0 - top))
 
 
@@ -655,7 +703,7 @@ func set_preview(entry: Dictionary, hp: int = 0, max_hp: int = 1) -> void:
 	_preview.reset_size()
 	var top := -18.0
 	if not _statuses.is_empty():
-		top = CHIPS_BOTTOM - mini(ceili(_statuses.size() / float(CHIPS_PER_ROW)), CHIP_ROWS) * (CHIP_SIZE.y + 1)
+		top = _chips_top()
 	_preview.position = Vector2(-_preview.size.x / 2.0, top - _preview.size.y).round()
 	if _preview_cut == null:
 		_preview_cut = _bar_rect(Color("ffe38a"), Rect2())

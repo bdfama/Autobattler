@@ -8,7 +8,7 @@ extends Control
 ## (-1 none), "picture" Texture2D, "pixel" bool (nearest filter), "text" String (RulesText),
 ## "cost" String ("" none), "portrait" Texture2D or null (the casting hero, replaces the cost),
 ## "rarity" int (-1 none), "chip" String ("" none), "range" int (0 none; replaces the chip),
-## "level" int.
+## "level" int, "text_size" int (optional: the smallest rules text, for a big card).
 
 const BASE := Vector2(174, 261)
 ## From this width on the rarity gem comes with its name.
@@ -273,8 +273,9 @@ func _build_rarity(rarity: CardData.Rarity) -> void:
 	back.content_margin_top = 1
 	back.content_margin_bottom = 2
 	plate.add_theme_stylebox_override("panel", back)
-	var gem_side := 16 if size.x >= 130.0 else 11
-	plate.add_child(UiKit.rarity_tag(rarity, gem_side, 13) if wide else UiKit.rarity_gem(rarity, gem_side))
+	var big := info.has("text_size")
+	var gem_side := 22 if big else (16 if size.x >= 130.0 else 11)
+	plate.add_child(UiKit.rarity_tag(rarity, gem_side, 18 if big else 13) if wide else UiKit.rarity_gem(rarity, gem_side))
 	add_child(plate)
 	plate.position = around.position
 
@@ -288,12 +289,18 @@ func _text_box(text: String) -> Dictionary:
 	window = Rect2(window.position.x, top, window.size.x, window.end.y - top)
 	var largest := clampi(roundi(14 * _k), 9, 17)
 	var smallest := clampi(roundi(12 * _k), 8, 13)
+	var big: int = info.get("text_size", 0)
+	if big > 0:
+		largest = big + 2
+		smallest = big
 	var plate_top := -1.0
-	if not _fits(text, _rect(window), smallest):
+	# Icons take more room than measured; a big card never shrinks its text for that.
+	var slack := 0.9 if big > 0 else 1.0
+	if not _fits(text, Rect2(_rect(window).position, _rect(window).size * Vector2(slack, 1)), smallest):
 		plate_top = window.position.y - 16.0
-		var limit := look.art_rect.position.y + 40.0
+		var limit := look.art_rect.position.y + (20.0 if big > 0 else 40.0)
 		window = Rect2(window.position.x, plate_top + 17.0, window.size.x, window.end.y - plate_top - 17.0)
-		while plate_top > limit and not _fits(text, _rect(window), smallest):
+		while plate_top > limit and not _fits(text, Rect2(_rect(window).position, _rect(window).size * Vector2(slack, 1)), smallest):
 			plate_top -= 2.0
 			window = window.grow_individual(0, 2, 0, 0)
 	return {"text": text, "rect": _rect(window), "size": largest, "plate_top": plate_top}
@@ -343,7 +350,7 @@ func _build_title() -> void:
 		title += " Lv%d" % level
 	var rect := _rect(look.name_rect)
 	var font: Font = UiKit.heading_font()
-	var font_size := clampi(roundi(14.5 * _k), 10, 17)
+	var font_size := clampi(roundi(14.5 * _k), 10, 24 if info.has("text_size") else 17)
 	var smallest := clampi(roundi(11 * _k), 9, 12)
 	while font_size > smallest and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > rect.size.x:
 		font_size -= 1

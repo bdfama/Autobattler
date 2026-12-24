@@ -151,7 +151,7 @@ func _hybrid_text() -> String:
 func _fused_text() -> String:
 	var combo := fused_combo()
 	if combo != null:
-		return "When charged: %s. %s\n%s + %s" % [combo.display_name, combo.build_description(mini(effect_level(), part_level)),
+		return "%s: %s. %s\n%s + %s" % [GameRules.after_text(1), combo.display_name, combo.build_description(mini(effect_level(), part_level)),
 			data.display_name, part.display_name]
 	return data.build_description(effect_level()) + "\n" + part.build_description(part_level)
 

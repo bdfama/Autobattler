@@ -1,12 +1,14 @@
 class_name SpellAim
 extends Node
 ## Casting a card from the hand by hand: drag it onto the field, or click it and then click
-## the field. Aimed cards show their circle, cards with a target wait for a hero or You.
+## the field. Aimed cards show their circle; cards and skills that hit or help one unit wait for a
+## click on it (BattleSim.card_picks / skill_picks). A unit under the pointer always gets hit: units
+## the card can't go on are looked through, and an area moves onto it when it would miss.
 ## A skill card with a shape (`skill`, the hero whose skill it is) is aimed the same way.
 ## The battle screen pauses the fight while `active()`.
 
 signal cast_requested(card: CardInstance, focus: BattleUnit, aim: Vector2)
-signal skill_requested(unit: BattleUnit, aim: Vector2)
+signal skill_requested(unit: BattleUnit, aim: Vector2, focus: BattleUnit)
 ## Started, moved or stopped: the hint line should be refreshed.
 signal changed
 ## Released without casting, with the reason.
@@ -43,6 +45,9 @@ var _press_at: Vector2
 var _point: Vector2
 ## Units in the circle right now.
 var _inside: Array[BattleUnit] = []
+## Last answer of _aim_now() and what it was for.
+var _aim_key: Array = []
+var _aim_spot: Vector2
 
 
 func setup(board: BoardView, you_bar: YouBar, hand: FightHand, tokens: Dictionary) -> SpellAim:
@@ -92,10 +97,11 @@ func _begin(view: HandCard) -> void:
 		token.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _wants_target():
 		var cells: Array[Vector2i] = []
-		for unit in sim.living(BattleSim.Team.PLAYER):
-			cells.append(unit.cell)
+		for unit in _picks():
+			if not unit.is_commander:
+				cells.append(unit.cell)
 		_board.highlight_cells(cells)
-		_you_bar.set_highlight(true)
+		_you_bar.set_highlight(_picks().has(sim.commander))
 	_update()
 
 
@@ -189,35 +195,44 @@ func _drop() -> void:
 		cancel()
 		return
 	elif _aimed():
-		aim = _aim_at(_point)
+		focus = _pointed()
+		aim = _aim_now()
 		if not cast_state()["possible"]:
 			cancel()
 			refused.emit("Can't reach: card kept.")
 			return
-		if _targets(aim).is_empty():
+		if _targets(aim, focus).is_empty():
 			var words := _area_words()
 			cancel()
 			refused.emit("Nobody %s: card kept." % words)
 			return
 	cancel()
 	if caster != null:
-		skill_requested.emit(caster, aim)
+		skill_requested.emit(caster, aim, focus)
 	else:
 		cast_requested.emit(dropped, focus, aim)
 
 
 ## Where an aimed card would land with the pointer where it is, NO_AIM off the field.
 func aim_spot() -> Vector2:
-	return _aim_at(_point) if _on_field(_point) else BattleSim.NO_AIM
+	return _aim_now() if _aimed() and _on_field(_point) else BattleSim.NO_AIM
+
+
+## The unit the card or skill would go to with the pointer where it is, or null.
+func focus() -> BattleUnit:
+	if not active():
+		return null
+	return _focus_at(_point) if _wants_target() else _pointed()
 
 
 func hint() -> String:
 	var verb := "Release" if _dragging else "Click"
 	var title: String = sim.next_cast(skill)["name"] if skill != null else card.data.display_name
 	if _wants_target():
-		if _dragging:
-			return "Release on a hero or You to cast %s (right click: cancel)." % title
-		return "Choose a target for %s: a hero or You (right click: cancel)." % title
+		var under := _focus_at(_point)
+		if under != null:
+			return "%s to cast %s on %s." % [verb, title, "You" if under.is_commander else under.display_name]
+		return "%s %s to cast %s (right click: cancel)." % ["Release on" if _dragging else "Click", _pick_words(), title]
 	if not _on_field(_point):
 		if _dragging:
 			return "Drag %s onto the field. Release here to cancel." % title
@@ -238,6 +253,18 @@ func hint() -> String:
 	return "%s to cast: %d %s %s" % [verb, _inside.size(), one if _inside.size() == 1 else many, _area_words()]
 
 
+func _pick_words() -> String:
+	var picks := _picks()
+	var words: PackedStringArray = []
+	if picks.any(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY):
+		words.append("an enemy")
+	if picks.any(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER and not u.is_commander):
+		words.append("a hero")
+	if picks.has(sim.commander):
+		words.append("You")
+	return " or ".join(words)
+
+
 func _area_words() -> String:
 	match _area()["shape"]:
 		CardData.AimShape.ROW:
@@ -251,7 +278,7 @@ func _area_words() -> String:
 
 ## True if a shape follows the pointer.
 func _aimed() -> bool:
-	return skill != null or card.data.is_aimed()
+	return not sim.skill_aim(skill).is_empty() if skill != null else card.data.is_aimed()
 
 
 ## {"shape", "radius", "element"} of what is aimed; a skill's also has "origin".
@@ -261,8 +288,8 @@ func _area() -> Dictionary:
 	return {"shape": card.data.aim_shape, "radius": sim.spell_radius(card) if sim != null else card.data.aim_radius, "element": card.data.element}
 
 
-func _targets(aim: Vector2) -> Array[BattleUnit]:
-	return sim.skill_aim_targets(skill, aim) if skill != null else sim.aim_targets(card, aim)
+func _targets(aim: Vector2, chosen: BattleUnit = null) -> Array[BattleUnit]:
+	return sim.skill_aim_targets(skill, aim) if skill != null else sim.aim_targets(card, aim, chosen)
 
 
 func _process(_delta: float) -> void:
@@ -288,12 +315,12 @@ func _update() -> void:
 		var on_field := _on_field(_point)
 		_inside.clear()
 		var area := _area()
-		var aim := _aim_at(_point)
+		var aim := _aim_now()
 		if not on_field:
 			aim = sim.best_skill_aim(skill) if skill != null else sim.best_aim(card)
 		if aim == BattleSim.NO_AIM:
 			aim = area["origin"]
-		_inside = _targets(aim)
+		_inside = _targets(aim, _pointed() if on_field else null)
 		_circle.position = BoardView.aim_to_point(aim)
 		_circle.radius = area["radius"]
 		_circle.shape = area["shape"]
@@ -322,9 +349,9 @@ func _update() -> void:
 ## Where the aimed hero would cast from with the pointer where it is (BattleSim.cast_plan);
 ## in range for cards and while the pointer is off the field.
 func cast_state() -> Dictionary:
-	if skill == null or not _on_field(_point):
+	if skill == null or not _aimed() or not _on_field(_point):
 		return {"in_range": true, "possible": true, "steps": 0, "cell": skill.cell if skill != null else Vector2i(-1, -1)}
-	return sim.cast_plan(skill, _aim_at(_point))
+	return sim.cast_plan(skill, _aim_now())
 
 
 ## The line over the field while a hero with a cast range aims: {"text", "color", "tag"}, or {}.
@@ -353,35 +380,83 @@ func _mark(units: Array[BattleUnit]) -> void:
 	var ids := {}
 	for unit in units:
 		ids[unit.id] = true
-	var tint := UiKit.element_color(_area()["element"] if skill != null else card.data.element)
+	var tint := UiKit.element_color(sim.next_cast(skill)["element"] if skill != null else card.data.element)
 	for id: String in _tokens:
 		(_tokens[id] as UnitToken).set_aimed(ids.has(id), tint)
-	_you_bar.set_highlight(_wants_target() or ids.has(sim.commander.id))
+	_you_bar.set_highlight(ids.has(sim.commander.id) or _picks().has(sim.commander))
 
 
-## True if the card goes on one hero or You instead of on the field.
+## True if the card or skill goes on one unit instead of on the field.
 func _wants_target() -> bool:
-	return card != null and card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty()
+	return not _picks().is_empty()
 
 
+## The units it can go on when it has no area.
+func _picks() -> Array[BattleUnit]:
+	return sim.skill_picks(skill) if skill != null else sim.card_picks(card)
+
+
+## A body that sticks out over the edge of the board counts as the field too.
 func _on_field(point: Vector2) -> bool:
-	return not covered.call(point) and _board.cell_at(point) != Vector2i(-1, -1)
+	return not covered.call(point) and (_board.cell_at(point) != Vector2i(-1, -1) or (_aimed() and _pointed(point) != null))
+
+
+## The unit under the pointer that the area is meant for, or null.
+func _pointed(point: Vector2 = _point) -> BattleUnit:
+	if not _aimed() or covered.call(point):
+		return null
+	var enemies := skill != null or card.data.aims_at_enemies()
+	return _unit_at(point, sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER))
+
+
+## The one of `units` whose body, else whose cell, is at `point`. Others in front don't count.
+func _unit_at(point: Vector2, units: Array[BattleUnit]) -> BattleUnit:
+	if units.is_empty():
+		return null
+	var token := _board.token_at(point, units.map(func(u: BattleUnit) -> String: return u.id))
+	var cell := _board.cell_at(point)
+	var found: BattleUnit = null
+	for unit in units:
+		if (token != null and token.unit_id == unit.id) or (found == null and unit.cell == cell):
+			found = unit
+	return found
+
+
+## Where the area lands: on the pointer. On the unit under it instead when the area takes only some
+## of the units inside, or when it would miss that unit (a body stands in front of other cells).
+func _aim_now() -> Vector2:
+	var key: Array = [_point, card, skill, sim.command_log.size()]
+	if key == _aim_key:
+		return _aim_spot
+	_aim_key = key
+	_aim_spot = _aim_at(_point)
+	var unit := _pointed()
+	if unit != null and ((card != null and _takes_some()) or not _targets(_aim_spot).has(unit)):
+		_aim_spot = Vector2(unit.cell)
+	return _aim_spot
+
+
+func _takes_some() -> bool:
+	return card.data.effects.any(func(e: Effect) -> bool:
+		return e != null and e.targets_enemies() == card.data.aims_at_enemies() and not e.target in [Effect.Target.ALL_ENEMIES,
+			Effect.Target.ALL_ALLIES, Effect.Target.RANDOM_ENEMY, Effect.Target.SELF, Effect.Target.YOU])
 
 
 func _aim_at(point: Vector2) -> Vector2:
 	return BoardView.point_to_aim(_board.get_global_transform_with_canvas().affine_inverse() * point)
 
 
+## The unit a click here picks. Beside the units, but on the field, the nearest enemy.
 func _focus_at(point: Vector2) -> BattleUnit:
+	var picks := _picks()
 	if _you_bar.covers(point):
-		return sim.commander
+		return sim.commander if picks.has(sim.commander) else null
 	if covered.call(point):
 		return null
-	var token := _board.token_at(point)
-	var cell := _board.cell_at(point)
-	var focus: BattleUnit = null
-	for unit in sim.living(BattleSim.Team.PLAYER):
-		if (token != null and token.unit_id == unit.id) or (focus == null and unit.cell == cell):
-			focus = unit
-	return focus
-
+	var foes: Array[BattleUnit] = []
+	foes.assign(picks.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY))
+	picks.erase(sim.commander)
+	var found := _unit_at(point, picks)
+	if found == null and not foes.is_empty() and _board.cell_at(point) != Vector2i(-1, -1):
+		found = sim._closest_to(foes, _aim_at(point))
+	return found

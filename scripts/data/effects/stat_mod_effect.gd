@@ -13,7 +13,7 @@ const BAD_WHEN_POSITIVE: Array[String] = ["taken", "miss", "endless_burn"]
 const WORDS := {
 	"attack": "%s%% attack", "magic": "%s%% magic damage", "armor": "%s armor", "magic_resist": "%s magic resist",
 	"crit": "%s%% crit chance", "resist": "%s elemental resist",
-	"mana": "%s%% charge", "dealt": "%s%% damage", "taken": "%s%% damage taken",
+	"dealt": "%s%% damage", "taken": "%s%% damage taken",
 	"crit_damage": "%s%% crit damage", "healed": "%s%% healing received", "lifesteal": "%s%% lifesteal",
 	"dodge": "%s%% dodge", "miss": "%s%% miss chance", "reaction": "%s%% reaction damage",
 }
@@ -87,6 +87,8 @@ static func _stat_word(stat: String, value: float) -> String:
 			return GameRules.attacks_text(value)
 		"burn_attackers":
 			return "%s Burn on whoever hits" % number(value)
+		"mana":
+			return "%s%% %s skills" % [number(absf(value)), "faster" if value > 0.0 else "slower"]
 		"regen":
 			return "%s%% HP regen per turn" % number(value * GameRules.TURN_SECONDS)
 	var signed := ("+" if value > 0.0 else "") + number(value)
