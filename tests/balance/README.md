@@ -109,3 +109,7 @@
   hit, best Mult, hero levels, fallen. 32 runs per class (seeds from 900), before -> after: biggest hit of the first fight warrior
   6,557 -> 780, mage 8,668 -> 2,207; of the last boss 7,380 -> 33,032 and 55,598 -> 232,822; share of the warrior's heroes in the first
   fight 8 -> 32%. Clear: warrior 37% (50% on 20 other seeds), mage 43%.
+- 2026-12-24, early fights for Davy (first card 10-20% of an enemy, an early Detonate kills): `early_hp` cuts enemy HP on floors 1-9 of world 1,
+  basic strikes 35 -> 110 (+60 per level), Commander's Strike 140 -> 230, a third goblin and slime, `solo_damage_factor` 1.1 -> 1.8 against a
+  Mage that got too strong. With flat attacks per turn, 48 runs per class (seeds from 950000): clear warrior 60%, mage 52%. The first four
+  fights take the bot 1-2 turns, world 1 bosses 5. `SET=early=0.3/0.25/...` tries other shares.

@@ -18,7 +18,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Items add attack/HP/speed (`item_attack`, `item_on_hit`). Skills (`CardInstance.skills`) are cast with the ability; each pair of skills of different elements fuses into a `SkillComboData` combo (static `BattleSim.combos`), emitted as a "skill" event with an `fx` name.
 - Enemy abilities can add curse cards (`AddCurseCardEffect` -> `add_curse` event), at most `max_curses_per_fight` per fight. From act 2, fights get `reinforcements_per_act` extra enemies per act; `enemy_scaling()` scales stats per floor/act, Eternal by `eternal_scaling`.
 - Pace: `attack_tempo` / `move_tempo` slow all units; enemies get `enemy_/elite_/boss_hp_factor` and `_attack_factor` per encounter kind. Burn/Poison/Regen still tick once per second, `STACK_POWER` HP per stack.
-- Fight length (turns, bot): warrior normals 7-9, bosses 10-14; mage normals 9-13, bosses 14-30. Tune it with `mult_hp_per_act`, and `_attack_factor` against it.
+- Fight length (turns, bot): warrior normals 7-9, bosses 10-14; mage normals 9-13, bosses 14-30; floors 1-4 of world 1 only 1-2. Tune it with `mult_hp_per_act`, and `_attack_factor` against it.
 - Fury: from `fury_seconds` on every hit of both sides grows by `fury_per_second` (`fury()` in `deal_damage`, event `fury`), so a stalemate ends.
 - Target median fight at 1x with spells (bot, instant play): normal 18-25 s, elite 25-35 s, boss 35-50 s, normal p90 under 60 s; overbuilt teams win normals under 6 s. Re-measure after changing stats or these levers, over whole runs: wounds carry over, so numbers that look fine per fight can still kill a run.
 - Relic hooks (`RelicEffect.on_second/on_attack/on_enemy_died/on_half_hp/on_card_played`, `first_attack_crit`, `cheat_death_percent`) run through `_relic_hook`; a relic that did something emits a "relic" event. Relic effects go through `apply_relic_effects`, which restores the state of an effect it interrupts.
@@ -48,7 +48,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
 
 ## Power
-- `sim.power` (`RunState.power`, set before `start()`) multiplies the same damage as the Mult, in `_mult_factor`. It starts a run at x1 and grows per won fight (`rules` group "Power"), so a run starts low and ends strong. Enemy HP answers it with `enemy_hp_per_floor` and `mult_hp_per_act`; `mult_gain_per_act` makes cards add more Mult in later worlds.
+- `sim.power` (`RunState.power`, set before `start()`) multiplies the same damage as the Mult, in `_mult_factor`. It starts a run at x1 and grows per won fight (`rules` group "Power"), so a run starts low and ends strong. `early_hp` lowers enemy HP on the first floors of world 1 (and brings in the extra HP of a Player class slowly): Davy wants the first card to take 10-20% of an enemy and an early Detonate to kill. Enemy HP answers it with `enemy_hp_per_floor` and `mult_hp_per_act`; `mult_gain_per_act` makes cards add more Mult in later worlds.
 - `effect.get_amount(level)` counts from 0: `amount` is level 1, `per_level` comes on top per upgrade. Card damage doubles at level 2, so upgrades matter.
 
 ## Mult and charms (`TeamMult` = `sim.mult`, `CharmRules` = `sim.charm_rules`; numbers `rules` group "Mult")
