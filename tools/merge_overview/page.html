@@ -34,7 +34,7 @@ ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:9px}li b{color:var
 .pair{display:flex;align-items:end;justify-content:space-around;min-height:112px}
 .need{color:var(--bad);font-size:14px}.ok{color:var(--glow);font-size:14px}
 img.el{width:22px;height:22px;image-rendering:pixelated}img.face{width:84px;height:84px;image-rendering:pixelated;border:2px solid var(--trim);background:var(--bg)}
-.pic{width:96px;height:96px;background-image:url(art/spells.webp);flex:none}
+.pic{width:96px;height:96px;background-image:var(--spells);flex:none}
 .mx{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-top:18px}.mx button{padding:0 0 8px;display:grid;align-content:start;background:#16292e;text-align:left}.mx span{padding:6px 10px 0}
 .mx .same{display:grid;place-items:center;aspect-ratio:140/150;font:44px "Jersey 15";color:var(--gold);padding:0}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin-top:14px}.list button{display:flex;gap:10px;text-align:left;padding:8px;align-items:start;line-height:1.35}.list .pic{zoom:.6}
@@ -60,17 +60,18 @@ img.el{width:22px;height:22px;image-rendering:pixelated}img.face{width:84px;heig
 <div id="p-todo" hidden><section><h2>Wat nog met PixelLab moet</h2><p id="todoLead" style="margin:8px 0 20px"></p><div id="todoRows"></div></section></div>
 </main>
 <section><small id="made"></small></section>
-<script src="data.js"></script>
+<script>/*DATA*/</script>
 <script>
 {
+document.documentElement.style.setProperty('--spells',`url(${ART.spells})`);
 const $=i=>document.getElementById(i),D=DATA,EL=['fire','water','earth','lightning','light','dark'],cap=s=>s[0].toUpperCase()+s.slice(1);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`),icon=e=>EL.includes(e)?`<img class="el" src="art/icon_${e}.png" alt="${cap(e)}" title="${cap(e)}">`:'';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`),icon=e=>EL.includes(e)?`<img class="el" src="${ART['icon_'+e]}" alt="${cap(e)}" title="${cap(e)}">`:'';
 const H=D.heroes,S=D.spells,hero=i=>H.find(h=>h.id===i),TYPE={nature:'Nature',mech:'Mech'};
 const nature=H.filter(h=>h.type==='nature'),mech=H.filter(h=>h.type==='mech');
 const combo=(a,b)=>D.combos.find(c=>(c.a===a&&c.b===b)||(c.a===b&&c.b===a));
 // ---- costs in PixelLab generations: measured on earlier art, or an estimate (est)
 const COST={portrait:20,fx:5,card:3,look:54};
-const sprite=(h,o={})=>{const own=o.part&&h.looks[o.part];return `<div class="sp ${o.r?'go':''}" style="--c:${own||h.cell};--z:${o.z||2};--x:${o.x||0};--r:${o.r||0};background-image:url(art/${h.id}${own?'__'+o.part:''}.webp)" role="img" aria-label="${esc(h.name)}"></div>`};
+const sprite=(h,o={})=>{const own=o.part&&h.looks[o.part];return `<div class="sp ${o.r?'go':''}" style="--c:${own||h.cell};--z:${o.z||2};--x:${o.x||0};--r:${o.r||0};background-image:url(${ART[h.id+(own?'__'+o.part:'')]})" role="img" aria-label="${esc(h.name)}"></div>`};
 const missing=h=>[!h.have.look&&'merge-look',!h.have.walk&&'lopen',!h.have.attack&&'aanval',!h.have.cast&&'skill-animatie',!h.have.portrait&&'eigen portret',!h.have.fx&&'effect van de merge-skill'].filter(Boolean);
 
 // ---- heroes
@@ -84,7 +85,7 @@ function drawHero(){
  $('moves').innerHTML=MOVES.map(([n,r])=>`<button data-move="${r}" aria-pressed="${r===move}">${n}</button>`).join('');
  $('lookNote').textContent=keep.looks[other.id]?`Eigen kleur voor de merge met ${other.name}.`:`${keep.name} krijgt met elke ${keep.type==='nature'?'Mech':'Nature-hero'} dezelfde look.`;
  const line=s=>`<li><b>${esc(s[0])}</b><br>${esc(s[1])}</li>`;
- $('result').innerHTML=`<div class="row"><img class="face" src="art/${keep.id}_${keep.have.portrait?'merged':'face'}.webp" alt=""><div><h3>${esc(keep.name)}, gemerged</h3><small>${icon(keep.element)} ${esc(keep.class)}, level ${D.level}, plus ${Math.round(D.stat_share*100)}% van de stats van ${esc(other.name)}</small></div></div>
+ $('result').innerHTML=`<div class="row"><img class="face" src="${ART[keep.id+(keep.have.portrait?'_merged':'_face')]}" alt=""><div><h3>${esc(keep.name)}, gemerged</h3><small>${icon(keep.element)} ${esc(keep.class)}, level ${D.level}, plus ${Math.round(D.stat_share*100)}% van de stats van ${esc(other.name)}</small></div></div>
  <ul>${keep.fusion?`<li class="new"><b>${esc(keep.fusion[0])}</b> (nieuw door de merge)<br>${esc(keep.fusion[1])}</li>`:''}${keep.skills.map(line).join('')}
  <li><small>Kies 1 skill van ${esc(other.name)}:</small><div class="row" style="margin:6px 0">${other.skills.map((s,i)=>`<button data-part="${i}" aria-pressed="${i===part}">${esc(s[0])}</button>`).join('')}</div>${esc(other.skills[part][1])}</li></ul>`;
 }
@@ -108,7 +109,7 @@ let a=S.find(s=>s.element==='fire'),b=S.find(s=>s.element==='dark'),el='all';
 const pos=s=>{const i=S.indexOf(s);return `background-position:${-(i%12)*96}px ${-Math.floor(i/12)*96}px`},pic=s=>`<div class="pic" style="${pos(s)}"></div>`;
 const groups=EL.concat([...new Set(S.map(s=>s.element))].filter(e=>!EL.includes(e))).map(e=>`<optgroup label="${cap(e)}">${S.filter(s=>s.element===e).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
 $('sa').innerHTML=$('sb').innerHTML=groups;
-const film=c=>`<div class="film" style="background-image:url(art/fx_${c.fx}.webp)" role="img" aria-label="Effect van ${esc(c.name)}"></div>`;
+const film=c=>`<div class="film" style="background-image:url(${ART['fx_'+c.fx]})" role="img" aria-label="Effect van ${esc(c.name)}"></div>`;
 function drawSpell(){
  $('sa').value=a.id;$('sb').value=b.id;const same=a.element===b.element,c=combo(a.element,b.element);
  const type=[a.type,b.type].includes('Detonate')?'Detonate':[a.type,b.type].includes('Chain')?'Chain':'Bridge',uses=a.uses&&b.uses?Math.max(a.uses,b.uses)+' keer per run':'onbeperkt te spelen';

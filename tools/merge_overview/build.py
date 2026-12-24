@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Builds the clickable overview of every merge (heroes and spells) from the game itself.
 
-    python3 tools/merge_overview/build.py <output folder>
+    python3 tools/merge_overview/build.py <output.html>
 
 Needs godot and xvfb-run on the PATH, and Pillow. Run it again after a change to the heroes, spells or
 art: everything on the page, the to-do list included, is read from data/ and art/. The result is a
-folder with index.html, which opens in any browser.
+single file with the pictures inside, which opens in any browser.
 """
-import json, os, shutil, subprocess, sys, tempfile
+import base64, json, os, shutil, subprocess, sys, tempfile
 from datetime import date
 from PIL import Image
 
@@ -76,22 +76,26 @@ def hero_sheet(base, look, out):
 
 
 def main(out):
-    art = os.path.join(out, "art")
-    os.makedirs(art, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        godot("-s", "tools/merge_overview/export.gd", "--", tmp + "/data.json")
-        with open(tmp + "/data.json") as file:
-            data = json.load(file)
-        godot("--fixed-fps", "60", "-s", "tools/merge_overview/film_fx.gd", "--", tmp + "/fx", display=True)
-        for combo in data["combos"]:
-            strip = Image.new("RGB", (140 * FILM_FRAMES, 150))
-            for n in range(FILM_FRAMES):
-                strip.paste(Image.open(f"{tmp}/fx/{combo['fx']}_{n:02d}.png").convert("RGB").resize((140, 150)), (n * 140, 0))
-            strip.save(f"{art}/fx_{combo['fx']}.webp", quality=82)
-            combo["done"] = combo["fx"] in PIXELLAB_FX
+        art = tmp + "/art"
+        os.mkdir(art)
+        build(out, tmp, art)
+
+
+def build(out, tmp, art):
+    godot("-s", "tools/merge_overview/export.gd", "--", tmp + "/data.json")
+    with open(tmp + "/data.json") as file:
+        data = json.load(file)
+    godot("--fixed-fps", "60", "-s", "tools/merge_overview/film_fx.gd", "--", tmp + "/fx", display=True)
+    for combo in data["combos"]:
+        strip = Image.new("RGB", (140 * FILM_FRAMES, 150))
+        for n in range(FILM_FRAMES):
+            strip.paste(Image.open(f"{tmp}/fx/{combo['fx']}_{n:02d}.png").convert("RGB").resize((140, 150)), (n * 140, 0))
+        strip.save(f"{art}/fx_{combo['fx']}.webp", quality=82)
+        combo["done"] = combo["fx"] in PIXELLAB_FX
 
     for hero in data["heroes"]:
-        base, look = hero.pop("dir"), None
+        base = hero.pop("dir")
         look = base + "/hybrid"
         full = os.path.join(GAME, look)
         have = set(os.listdir(full)) if os.path.isdir(full) else set()
@@ -123,9 +127,17 @@ def main(out):
     data["fx_done"], data["cards_done"] = sorted(PIXELLAB_FX), sorted(PIXELLAB_CARDS)
     commit = subprocess.run(["git", "-C", GAME, "log", "-1", "--format=%h"], capture_output=True, text=True).stdout.strip()
     data["made"] = f"{date.today():%d-%m-%Y}, versie {commit}"
-    with open(out + "/data.js", "w") as file:
-        file.write("const DATA = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n")
-    shutil.copy(HERE + "/page.html", out + "/index.html")
+    pictures = {}
+    for name in sorted(os.listdir(art)):
+        with open(f"{art}/{name}", "rb") as file:
+            stem, kind = os.path.splitext(name)
+            pictures[stem] = f"data:image/{kind[1:]};base64," + base64.b64encode(file.read()).decode()
+    script = "".join(f"const {name} = {json.dumps(value, ensure_ascii=False, indent=1).replace('</', '<' + chr(92) + '/')};\n"
+        for name, value in [("DATA", data), ("ART", pictures)])
+    with open(HERE + "/page.html") as file:
+        page = file.read()
+    with open(out, "w") as file:
+        file.write(page.replace("/*DATA*/", script))
     for hero in data["heroes"]:
         print(f"{hero['name']:18} alike {hero['alike']:.2f}  missing: {[k for k, v in hero['have'].items() if not v]}")
 
