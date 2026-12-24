@@ -4,7 +4,7 @@ extends PanelContainer
 ## world, beside the board while you place, and in the fight as a small panel with the state.
 
 const DANGER := Color("ff6b5a")
-const SOON_SECONDS := 5.0
+const SOON_TURNS := 1
 
 var _text: RichTextLabel
 var _state: HBoxContainer
@@ -82,10 +82,11 @@ func show_status(status: Dictionary) -> void:
 static func _line_of(status: Dictionary) -> Array:
 	match status["id"]:
 		&"devour":
-			var left := ceili(status["seconds_left"])
+			var left: int = status["turns_left"]
+			var words := "%d turn%s" % [left, "" if left == 1 else "s"]
 			if status["would_choke"]:
-				return ["Bite in %d s: he will choke" % left, false]
-			return ["Bite in %d s" % left, status["seconds_left"] <= SOON_SECONDS]
+				return ["Bite in %s: he will choke" % words, false]
+			return ["Bite in %s" % words, left <= SOON_TURNS]
 		&"six_hands":
 			return ["%d of %d hands closed" % [status["closed"], status["hands"]], status["closed"] > 0]
 		&"fair_duel":

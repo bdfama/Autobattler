@@ -84,9 +84,6 @@ const CHARGE_PER_MANA := 2
 @export var boss_attack_factor: float = 0.55
 ## A fight goes in turns: the player plays while the clock stands still, then it runs this long.
 @export var turn_seconds: float = TURN_SECONDS
-## Not used any more (skills charge per turn); read by fight_cards.gd until the UI is updated.
-var mana_per_attack: int = 0
-var mana_per_hit: int = 0
 ## An enemy ability (UnitData.ability_mana) from this much on is heavy: 2 turns instead of 1.
 @export var heavy_ability_mana: int = 60
 ## Enemy abilities add at most this many curse cards to your deck per fight
@@ -277,11 +274,6 @@ const SAME_ELEMENT_MERGE_BONUS := 50
 @export var totem_offer_share: float = 0.4
 ## Totem HP and damage grow by this factor per world after the first.
 @export var totem_hp_per_act: float = 1.6
-
-
-## Companions charge like every hero; seconds of one turn (heroes_tab.gd until the UI is updated).
-func companion_charge(_unit_class: UnitData.UnitClass) -> float:
-	return turn_seconds
 
 
 ## Old mana numbers (effects, relics) as charge points.

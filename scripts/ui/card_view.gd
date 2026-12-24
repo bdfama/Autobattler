@@ -196,19 +196,19 @@ func stat_rows() -> Array:
 	var own := CardDB.rules.own_element_resist if CardDB.rules != null else 0
 	var hp := int(round(u.hp_at(level, mult)))
 	var attack := int(round(u.attack_at(level, mult)))
-	var interval := u.attack_interval * UnitData.attack_tempo
+	var hits := float(u.hits_per_turn())
 	if instance != null:
 		for item in instance.items:
 			hp += item.data.bonus_hp * item.level
 			attack += item.data.bonus_attack * item.level
 			if item.data.bonus_attack_speed != 0:
-				interval *= maxf(1.0 - item.data.bonus_attack_speed * item.level / 100.0, 0.2)
+				hits /= maxf(1.0 - item.data.bonus_attack_speed * item.level / 100.0, 0.2)
 	var growth := u.hero_class if u.hero_class != null else HeroClassData.new()
 	var up := level - 1 if u.hero_class != null else 0
 	var rows: Array = [
 		["HP", str(hp), UiKit.INK],
 		["Attack", str(attack), UiKit.INK],
-		["Attack speed", "%.1fs" % interval, UiKit.INK],
+		["Hits per turn:", HeroPanel.hits_text(hits), UiKit.INK],
 		["Range", str(u.attack_range), UiKit.INK],
 		["Crit chance", "%d%%" % (u.crit_chance + growth.crit_growth * up), UiKit.INK],
 		["Magic damage", "+%d%%" % (u.magic_power + growth.magic_growth * up), UiKit.INK],
@@ -359,7 +359,8 @@ func _tooltip() -> String:
 			stats.append("%s %s" % [row[0], row[1]])
 		text += "\n\n" + " · ".join(stats) + "\n%d gear slot%s for skills" % [level, "" if level == 1 else "s"]
 	if card_data.kind == CardData.Kind.SKILL and not card_data.is_passive():
-		text += "\nMana %d. Two active skills of different elements on one hero fuse:" % card_data.skill_mana
+		var turns := SkillInfo.card_turns(card_data)
+		text += "\nCharges in %d turn%s. Two active skills of different elements on one hero fuse:" % [turns, "" if turns == 1 else "s"]
 		for combo in BattleSim.combos:
 			if combo.element_a == card_data.element or combo.element_b == card_data.element:
 				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a

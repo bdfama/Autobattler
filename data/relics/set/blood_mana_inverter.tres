@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"blood_mana"
-values = {"every": 3.0, "price": 5.0, "cost_max_hp": 85.0}
+values = {"every": 5.0, "price": 5.0, "cost_max_hp": 85.0}
 mods = Array[Dictionary]([])
-text = "Heroes no longer gain mana. They cast a skill every {every}s and pay {price}% of their current HP. They can't be healed above {cost_max_hp}% HP."
+text = "Heroes no longer gain charge. They cast a skill every turn and pay {price}% of their current HP. They can't be healed above {cost_max_hp}% HP."
 growth = 0
 max_stacks = 0
 needs = ""
@@ -19,7 +19,7 @@ on_dice = true
 [resource]
 script = ExtResource("3")
 id = &"blood_mana_inverter"
-display_name = "Blood-Mana Inverter"
+display_name = "Blood-Charge Inverter"
 art = ExtResource("art")
 rarity = 3
 needs_heroes = true

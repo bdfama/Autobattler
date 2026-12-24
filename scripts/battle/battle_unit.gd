@@ -127,7 +127,6 @@ var base_power: float = 0.0 ## Own skill power when the fight started, to scale 
 var part_power: float = 0.0 ## Skill power of the merged-in hero.
 var merge_bonus: float = 0.0
 ## Not used any more (skills charge per turn); read by fight_cards.gd until the UI is updated.
-var mana_regen: float = 0.0
 var hp_regen: float = 0.0 ## Percent of max HP per second.
 var regen_pool: float = 0.0
 ## Timed stat changes: [{"stat": HeroSkill.Buff, "amount": int, "until": int (tick)}]

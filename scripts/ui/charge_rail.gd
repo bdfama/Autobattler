@@ -12,12 +12,11 @@ signal hover_changed(unit: BattleUnit)
 const X := 1148.0
 const TOP := 60.0
 const STEP := 63.0
-const BOTTOM := 432.0
+const BOTTOM := 406.0
 const BOTTOM_FOLDED := 520.0
 
 var units: Array[BattleUnit] = []
 var _tiles: Dictionary = {} ## BattleUnit -> RailTile
-var _mana: Dictionary = {} ## BattleUnit -> [last mana, gained]
 
 
 func _init() -> void:
@@ -64,15 +63,11 @@ func refresh(sim: BattleSim, rows: Array[Dictionary], folded: bool) -> void:
 		if tile.skill_name != row["name"]:
 			tile.set_skill(row["name"], FightCards.picture_of(unit, row), FightCards.portrait_of(unit),
 				row["element"], row["combo_type"], FightCards.skill_info(unit, row))
-		var seen: Array = _mana.get(unit, [unit.mana, 0])
-		seen[1] += maxi(unit.mana - seen[0], 0)
-		seen[0] = unit.mana
-		_mana[unit] = seen
 		var blocked := ""
 		if row["ready"] and not row["playable"]:
 			blocked = "Stun" if unit.stun_ticks > 0 else "Silent"
 		tile.set_state(row["charge"], row["ready"], row.get("walking", false), blocked,
-			ceili(row["seconds"]) if row["companion"] else FightCards.charge_seconds(unit, seen[1], sim.tick / float(BattleSim.TICKS_PER_SECOND)))
+			0 if row["ready"] else row["turns"], maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1))
 
 
 func tile_of(unit: BattleUnit) -> RailTile:
@@ -90,4 +85,3 @@ func clear() -> void:
 		tile.queue_free()
 	_tiles.clear()
 	units.clear()
-	_mana.clear()

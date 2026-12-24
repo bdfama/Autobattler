@@ -6,11 +6,11 @@
 [resource]
 script = ExtResource("1")
 id = &"mana_spring"
-display_name = "Mana Spring"
+display_name = "Charge Spring"
 zone = 2
 tier = 1
 icon = ExtResource("2")
-text = "+{percent}% mana per second."
+text = "+{percent}% skill charge speed."
 mods = {}
 rule = &"mana_regen"
 values = {"percent": 15}

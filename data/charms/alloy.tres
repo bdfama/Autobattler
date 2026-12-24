@@ -17,4 +17,4 @@ special = &"mana"
 special_amount = 0.5
 for_class = &"warrior"
 needs_heroes = true
-text = "x{times} Mult with {need} or more merged heroes, and they gain {special_percent}% of a mana bar."
+text = "x{times} Mult with {need} or more merged heroes, and they gain {special_percent}% of a skill bar."

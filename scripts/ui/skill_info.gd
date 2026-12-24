@@ -1,20 +1,32 @@
 class_name SkillInfo
 extends RefCounted
 ## A hero skill wherever it shows as a name or icons: hovering opens a popup next to it with
-## the name, the mana cost and the full colored text. `attach` works on any Control.
-## An info is {"title", "text", "element", "mana"}; mana 0 = passive. A damaging hero skill
+## the name, the turns it charges and the full colored text. `attach` works on any Control.
+## An info is {"title", "text", "element", "turns"}; 0 turns = passive. A damaging hero skill
 ## also has "shape" (CardData.AimShape), shown as a symbol in the popup.
 
 
-static func make(title: String, text: String, element: int, mana: int) -> Dictionary:
-	return {"title": title, "text": text, "element": element, "mana": mana}
+static func make(title: String, text: String, element: int, turns: int) -> Dictionary:
+	return {"title": title, "text": text, "element": element, "turns": turns}
+
+
+## Turns an enemy or hero ability (UnitData.ability_mana) charges.
+static func ability_turns(mana: int) -> int:
+	return 0 if mana <= 0 else (2 if mana >= CardDB.rules.heavy_ability_mana else 1)
+
+
+## Turns a skill card on a hero or You charges; 0 for a passive.
+static func card_turns(data: CardData) -> int:
+	if data.is_passive():
+		return 0
+	return 2 if data.combo_type == CardData.ComboType.DETONATE else 1
 
 
 ## Skill `index` of a class hero card (of its merged half with `of_part`).
 static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Dictionary:
 	var unit := card.part.unit if of_part else card.data.unit
 	var info := make(unit.skill_names[index], HeroSkill.describe(unit, index, card.level, unit.skill_power_at(card.level)),
-		unit.element, unit.hero_class.skill_mana)
+		unit.element, HeroSkill.charge_turns(index))
 	info["combo_type"] = HeroSkill.combo_type(index)
 	if HeroSkill.TEMPLATES[index].has("damage"):
 		info["shape"] = HeroSkill.shape_of(unit, index)
@@ -24,7 +36,7 @@ static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Di
 ## One of your own skills (data/player_skills).
 static func of_player(card: CardInstance) -> Dictionary:
 	var info := make(card.data.display_name, card.data.build_description(card.level), card.data.element, 0)
-	info["seconds"] = card.data.charge_seconds
+	info["turns"] = card.data.player_charge_turns()
 	info["combo_type"] = card.data.combo_type
 	return info
 
@@ -38,7 +50,7 @@ static func of_fusion(card: CardInstance) -> Dictionary:
 	if fusion == null:
 		return {}
 	var info := make(fusion.display_name, fusion.describe(unit, card.level), unit.element,
-		unit.hero_class.skill_mana if unit.hero_class != null else 0)
+		1 if unit.hero_class != null else 0)
 	info["fusion"] = true
 	return info
 
@@ -75,7 +87,7 @@ static func of_card(card: CardInstance, of_part: bool = false) -> Array[Dictiona
 			list.append(of_hero(card, index, of_part))
 	elif unit.has_ability():
 		var level := card.part_level if of_part else card.level
-		list.append(make(unit.ability_name, unit.ability_text(level), unit.element, unit.ability_mana))
+		list.append(make(unit.ability_name, unit.ability_text(level), unit.element, ability_turns(unit.ability_mana)))
 	return list
 
 
@@ -97,9 +109,7 @@ static func show_for(control: Control, info: Dictionary) -> void:
 
 
 static func _kind_line(info: Dictionary) -> String:
-	if info.has("seconds"):
-		return "Charges in %ds" % roundi(info["seconds"])
-	return "%d mana" % info["mana"] if info["mana"] > 0 else "Passive"
+	return "Charges in %d turn%s" % [info["turns"], "" if info["turns"] == 1 else "s"] if info["turns"] > 0 else "Passive"
 
 
 ## Puts the combo type icon behind the first line under the title of the open readout.

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"slow_burn"
 display_name = "Slow Burn"
-description = "+3% damage every second of the fight."
+description = "+15% damage every turn of the fight."
 for_items = false
 stackable = false
 rule = &"slow_burn"

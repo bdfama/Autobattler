@@ -41,7 +41,11 @@ func refresh(rows: Array[Dictionary]) -> void:
 			(tile.get_node("Type") as TextureRect).texture = CardFace.combo_icon(card.data.combo_type, 22).texture
 		var ready: bool = row["ready"]
 		tile.set_meta(&"ready", ready)
-		(tile.get_node("State") as Label).text = "" if ready else "%ds" % maxi(ceili(row["seconds"]), 1)
+		var turns: int = row["turns"]
+		(tile.get_node("State") as Label).text = "" if ready else "%d turn%s" % [turns, "" if turns == 1 else "s"]
+		var blocks := tile.get_node("Blocks") as Control
+		blocks.set_meta(&"count", 0 if ready else row["charge_turns"])
+		blocks.queue_redraw()
 		(tile.get_node("Uncharged") as ColorRect).size.y = 0.0 if ready else roundf(TILE.y * (1.0 - row["charge"]))
 		var element: CardData.Element = card.data.element
 		var rim := Color.WHITE if row.get("aiming", false) else (UiKit.element_color(element).lightened(0.3) if ready else UiKit.DISABLED_TRIM)
@@ -90,6 +94,15 @@ func _make(index: int) -> Button:
 	cover.size = Vector2(TILE.x, 0)
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(cover)
+	var blocks := Control.new()
+	blocks.name = "Blocks"
+	blocks.size = TILE
+	blocks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	blocks.draw.connect(func() -> void:
+		var count: int = blocks.get_meta(&"count", 0)
+		for i in range(1, count):
+			blocks.draw_rect(Rect2(0, roundf(TILE.y * i / count) - 1, TILE.x, 3), UiKit.INK))
+	tile.add_child(blocks)
 	for part: Array in [["State", "", Vector2(0, TILE.y - 28), Vector2(TILE.x, 26), 24], ["Key", KEYS[index % 2], Vector2(TILE.x - 18, 2), Vector2(16, 16), 16]]:
 		var label := HandCard._pixel_label(part[4])
 		label.name = part[0]

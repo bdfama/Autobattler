@@ -57,23 +57,6 @@ func is_spent() -> bool:
 	return hand.all(func(c: CardInstance) -> bool: return kept.has(c) or not c.data.is_castable() or c.get_cost() > energy)
 
 
-## The four below only keep battle_screen.gd compiling until the UI works with turns.
-func is_new_hand_coming() -> bool:
-	return false
-
-
-func advance(_seconds: float) -> bool:
-	return false
-
-
-func seconds_left() -> float:
-	return 0.0
-
-
-func redraw() -> void:
-	pass
-
-
 ## The fight starts: energy spent in the preparation comes back.
 func start() -> void:
 	energy = mini(energy_per_hand, rules.max_energy)
@@ -100,6 +83,11 @@ func take(card: CardInstance) -> bool:
 		return false
 	hand.erase(card)
 	return true
+
+
+## A card taken out for the recipe slot comes back.
+func give_back(card: CardInstance) -> void:
+	hand.append(card)
 
 
 func put_away(card: CardInstance) -> void:

@@ -22,5 +22,5 @@ love_line = "I looked up \"love\". The manual says: do not touch. I disagree."
 love_answer = "Then burn the manual. I love you."
 love_reply = "MANUAL BURNED. Best day logged."
 skill_name = "Climb On"
-description = "You ride on its shoulders for {seconds}s: each of its attacks hits {attacks} times and nothing can hit you."
-values = {"seconds": 8.0, "attacks": 3.0}
+description = "You ride on its shoulders for 2 turns: each of its attacks hits {attacks} times and nothing can hit you."
+values = {"seconds": 10.0, "attacks": 3.0}

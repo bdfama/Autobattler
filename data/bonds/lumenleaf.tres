@@ -22,5 +22,5 @@ love_line = "I wrote a poem about you. It has one line: stay."
 love_answer = "I will. I love you."
 love_reply = "Then the poem is finished. My best one."
 skill_name = "Standing Ovation"
-description = "All other heroes get {mana}% of their mana at once."
+description = "All other heroes get 140% of a skill bar at once."
 values = {"mana": 70.0}

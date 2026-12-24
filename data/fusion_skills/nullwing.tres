@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"nullwing"
 display_name = "Void Twin"
-description = "For {seconds}s a shadow copy repeats every skill at {percent}% strength and attacks for {percent}%. The copy cannot be hit."
-values = {"seconds": 14.0, "percent": 100.0}
+description = "For 3 turns a shadow copy repeats every skill at {percent}% strength and attacks for {percent}%. The copy cannot be hit."
+values = {"seconds": 15.0, "percent": 100.0}

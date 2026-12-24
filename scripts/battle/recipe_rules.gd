@@ -16,7 +16,8 @@ const MIDDLE := Vector2((BattleSim.BOARD_WIDTH - 1) / 2.0, (BattleSim.PLAYER_FIR
 ## Values of a FusionSkillData that are its hit, the first one found counts.
 const FUSION_HITS: Array[String] = ["damage_power", "blast_power", "hit_power", "shot_power", "shard_power", "arrow_power"]
 
-## The cards in the slot: {"name", "element", "worth", "art": Texture2D or null}.
+## The cards in the slot: {"name", "element", "worth", "art": Texture2D or null,
+## "card": CardInstance or null for a hero skill}.
 var slot: Array[Dictionary] = []
 
 ## Weak, so that the sim and its slot don't keep each other alive.
@@ -58,8 +59,19 @@ func slot_card(card: CardInstance) -> bool:
 	if not can_slot() or card == null or not card.data.is_castable():
 		return false
 	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "slot": String(card.data.id), "level": card.level})
-	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art)
+	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art, card)
 	return true
+
+
+## Takes the card at `index` out again and returns it; null for a hero skill (it is used up)
+## or when the slot can't change (turn running, slot full).
+func take_back(index: int) -> CardInstance:
+	if not can_slot() or index < 0 or index >= slot.size() or slot[index]["card"] == null:
+		return null
+	var card: CardInstance = slot[index]["card"]
+	slot.remove_at(index)
+	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "take_back": index})
+	return card
 
 
 ## Puts the ready skill of `unit` in the slot: it is not cast, its bar starts over and nothing
@@ -181,8 +193,8 @@ func _sim() -> BattleSim:
 	return _sim_ref.get_ref()
 
 
-func _add(display_name: String, element: int, worth: int, art: Texture2D) -> void:
-	slot.append({"name": display_name, "element": element, "worth": worth, "art": art})
+func _add(display_name: String, element: int, worth: int, art: Texture2D, card: CardInstance = null) -> void:
+	slot.append({"name": display_name, "element": element, "worth": worth, "art": art, "card": card})
 	if slot.size() == SIZE:
 		_plan = _make_plan()
 

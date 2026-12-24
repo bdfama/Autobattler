@@ -10,7 +10,7 @@ script = ExtResource("2")
 rule = &"singularity"
 values = {"speed": 40.0, "convert": 100.0, "cost_armor": 8.0}
 mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "speed", "value": "speed"}, {"who": "all", "when": "opening", "stat": "arm", "value": "-cost_armor"}])
-text = "First 10s: +{speed}% attack speed, -{cost_armor}% damage resist. After 10s all attack speed from relics that worked in the opening turns into damage resist and mana regen."
+text = "First 2 turns: +{speed}% attack speed, -{cost_armor}% damage resist. After 2 turns all attack speed from relics that worked in the opening turns into damage resist and charge speed."
 growth = 0
 max_stacks = 0
 needs = ""
@@ -19,7 +19,7 @@ on_dice = true
 [resource]
 script = ExtResource("3")
 id = &"ten_second_singularity"
-display_name = "Ten-Second Singularity"
+display_name = "Two-Turn Singularity"
 art = ExtResource("art")
 rarity = 3
 effects = Array[ExtResource("1")]([SubResource("rule")])

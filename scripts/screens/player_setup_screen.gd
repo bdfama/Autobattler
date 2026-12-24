@@ -306,7 +306,7 @@ func _skill_text() -> Control:
 	head.add_child(UiKit.heading(shown_skill.display_name, 22))
 	head.add_child(CardFace.combo_icon(shown_skill.combo_type, 26))
 	box.add_child(head)
-	var seconds := UiKit.label("Charges in %d s" % roundi(shown_skill.charge_seconds), 16, UiKit.MUTED)
+	var seconds := UiKit.label("Charges in %d turns" % shown_skill.player_charge_turns(), 16, UiKit.MUTED)
 	seconds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	seconds.position = Vector2(WIDTH - 218, 15)
 	seconds.size = Vector2(200, 24)

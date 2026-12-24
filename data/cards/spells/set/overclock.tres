@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("stat_mod_effect")
 stats = {"speed": 30.0, "crit": 15.0}
-seconds = 6.0
+seconds = 5.0
 target = 9
 
 [resource]
@@ -20,7 +20,7 @@ combo_type = 1
 rarity = 0
 cost = 1
 art = ExtResource("a")
-flavor_text = "Increases attack speed and crit chance for 6s."
+flavor_text = "Increases attack speed and crit chance for 1 turn."
 spell_group = 3
 effects = Array[ExtResource("e")]([SubResource("E0")])
 max_uses = 3

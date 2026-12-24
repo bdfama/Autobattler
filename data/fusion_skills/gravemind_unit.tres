@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"gravemind_unit"
 display_name = "Hostile Takeover"
-description = "Deal {damage} damage to the weakest enemy. It fights for you for {seconds}s with {percent}% of its attack. A boss is stunned {stun}s instead (bosses half)."
+description = "Deal {damage} damage to the weakest enemy. It fights for you for 1 turn with {percent}% of its attack. Bosses get a short stun instead."
 values = {"damage_power": 6.0, "seconds": 5.0, "percent": 300.0, "stun": 2.0}

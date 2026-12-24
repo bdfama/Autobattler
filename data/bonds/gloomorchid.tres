@@ -22,5 +22,5 @@ love_line = "I have rehearsed this for days. I forgot all of it. Look at me."
 love_answer = "I am looking. I love you."
 love_reply = "Finally. I was running out of dramatic pauses."
 skill_name = "Last Waltz"
-description = "It dances with the strongest enemy for {seconds}s: nobody can hit them. Then that enemy takes {damage} damage."
-values = {"seconds": 4.0, "damage_power": 3.0}
+description = "It dances with the strongest enemy for 1 turn: nobody can hit them. Then that enemy takes {damage} damage."
+values = {"seconds": 5.0, "damage_power": 3.0}

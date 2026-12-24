@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = &"mana_thief"
-display_name = "Mana Thief"
-description = "Attacks steal 6 mana from the target."
+display_name = "Charge Thief"
+description = "Attacks take 12% of a skill bar from the target."
 for_items = false
 stackable = false
 rule = &"mana_thief"

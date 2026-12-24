@@ -1117,6 +1117,7 @@ func _test_team_screen() -> void:
 	hero.origin = CardInstance.Origin.NATURE
 	other.origin = CardInstance.Origin.MECH
 	tab.put_down()
+	run.merges_left = 1 # None before the first fight.
 	_tap(tab, "Hero_%d" % other.uid)
 	_tap(tab, "Hero_%d" % hero.uid)
 	var popups := screen.find_children("*", "Control", false, false).filter(
@@ -3899,7 +3900,7 @@ func _test_battle_steps() -> void:
 	check(screen.get("_board").token_on(Vector2i(3, 6)).find_child("Origin", true, false) == null, "no origin badge in the fight")
 	await _click(_center(screen, Vector2i(3, 6)))
 	check(summary.visible, "clicking a hero in the fight shows it")
-	await _click(_center(screen, Vector2i(6, 9)))
+	await _click(_center(screen, Vector2i(6, 7)))
 	screen._process(1.0)
 	check(not summary.visible, "a click on the field closes it in the fight too")
 	screen.free()
@@ -4022,14 +4023,14 @@ func _test_skill_popups() -> void:
 	var info_script: GDScript = load("res://scripts/ui/skill_info.gd")
 	var hero := CardInstance.new(_class_heroes()[0])
 	var infos: Array = info_script.of_card(hero)
-	check(infos.size() == HeroSkill.PICKS and infos.all(func(i: Dictionary) -> bool: return i["mana"] > 0 and i["text"] != ""),
-		"each skill has its text and mana cost")
+	check(infos.size() == HeroSkill.PICKS and infos.all(func(i: Dictionary) -> bool: return i["turns"] > 0 and i["text"] != ""),
+		"each skill has its text and charge turns")
 	var chip: Control = info_script.chip(infos[0])
 	root.add_child(chip)
 	chip.mouse_entered.emit()
 	var readout: Object = load("res://scripts/ui/card_readout.gd").get("_instance")
 	check(readout.get("owner_control") == chip and readout.get("_title").text == infos[0]["title"]
-		and readout.get("_subtitle").text == "%d mana" % infos[0]["mana"] and readout.get("_subtitle").find_child("ComboIcon", false, false) != null,
+		and readout.get("_subtitle").text == "Charges in %d turn%s" % [infos[0]["turns"], "" if infos[0]["turns"] == 1 else "s"] and readout.get("_subtitle").find_child("ComboIcon", false, false) != null,
 		"hovering a skill name explains it")
 	chip.mouse_exited.emit()
 	check(readout.get("owner_control") == null, "and leaving closes it")

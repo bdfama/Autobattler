@@ -6,7 +6,7 @@
 script = ExtResource("1_rule")
 id = &"devour"
 display_name = "Devour"
-texts = Array[String](["Every {seconds} he eats half of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for {stun}.", "Every {seconds} he eats all of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for {stun}.", "Every {seconds} he eats all of your combo's Mult, heals {heal}% and grows {strength}% stronger. If your combo is below x{floor}, he chokes: stunned for {stun}."])
+texts = Array[String](["Every 6 turns he eats half of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for 1 turn.", "Every 5 turns he eats all of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for 1 turn.", "Every 4 turns he eats all of your combo's Mult, heals {heal}% and grows {strength}% stronger. If your combo is below x{floor}, he chokes: stunned for 1 turn."])
 values = {
 "seconds": [
 30,

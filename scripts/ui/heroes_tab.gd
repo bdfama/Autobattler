@@ -300,9 +300,7 @@ func show_skill(index: int) -> void:
 		var info: Dictionary = block["info"]
 		text = info["text"] if text == "" else text
 		element = info["element"]
-		mana = "%d mana" % info["mana"] if info["mana"] > 0 else "Passive"
-	if selected != null and selected.offstage and mana != "Passive":
-		mana = "every %d s" % int(CardDB.rules.companion_charge(selected.data.unit.unit_class))
+		mana = "%d turn%s" % [info["turns"], "" if info["turns"] == 1 else "s"] if info["turns"] > 0 else "Passive"
 	_mana.text = mana
 	_title.text = title
 	_title.add_theme_color_override("font_color", UiKit.FUSION_TRIM if block.get("fusion", false) else UiKit.GOLD)

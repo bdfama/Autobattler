@@ -29,6 +29,7 @@ func run() -> void:
 	await _test_range_states()
 	await _test_player_skills_and_jump()
 	await _test_player_hp()
+	await _test_turns()
 	_save.set_hand_sorting(choice, folded)
 
 
@@ -136,18 +137,42 @@ func _test_recipe_slot() -> void:
 	_save._recipe_books.clear()
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	_screen.speed = 4.0
-	_screen.energy = 1
+	_screen.energy = 10
 	_give(["fireball", "tidal_surge", "fireball", "tidal_surge"])
 	var cards: Array = _screen.hand.duplicate()
-	t.check(_screen._slot != null and not _screen._sort.visible and not _screen.slot_card(cards[0]), "the slot is closed while you have energy")
+	t.check(_screen._slot != null and not _screen._sort.visible and _screen._slot_open(), "the slot is open with energy left")
+	_screen._on_card_clicked(cards[0])
+	t.check(_screen.sim.recipes.slot.is_empty() and _screen._aim.card == cards[0], "a click plays, it never slots")
+	_screen._aim.cancel()
+	_screen.slot_card(cards[0])
+	t.check(_screen.take_back(0) and _screen.sim.recipes.slot.is_empty() and _screen.hand.has(cards[0]), "a place gives its card back")
+	var view = _screen._hand_view.card_of(cards[0])
+	view.hovered.emit(true)
+	var right: InputEventMouseButton = t._button(view.get_global_rect().get_center(), true)
+	right.button_index = MOUSE_BUTTON_RIGHT
+	_screen._input(right)
+	t.check(_screen.sim.recipes.slot.size() == 1, "a right click puts a card in")
+	_screen.take_back(0)
+	view = _screen._hand_view.card_of(cards[0])
+	var from: Vector2 = view.get_global_rect().position + Vector2(40, 30)
+	var on_slot: Vector2 = _screen._slot.get_global_rect().get_center()
+	view.gui_input.emit(t._button(from, true))
+	_screen._input(t._motion(on_slot, MOUSE_BUTTON_MASK_LEFT))
+	t.check(_screen._slot.is_highlighted(), "the slot lights up while a card is dragged")
+	_screen._input(t._button(on_slot, false))
+	t.check(_screen.sim.recipes.slot.size() == 1 and not _screen._slot.is_highlighted() and _screen.energy == 10, "a drag onto the slot puts it in, free")
+	_screen.take_back(0)
+	cards = _screen.hand.duplicate()
+	cards.sort_custom(func(a: CardInstance, b: CardInstance) -> bool: return String(a.data.id) < String(b.data.id))
+	cards = [cards[0], cards[2], cards[1], cards[3]]
 	_screen.energy = 0
 	_screen._refresh_hand()
 	var before: int = _screen.sim.team_stats().size()
 	for card: CardInstance in cards.slice(0, 3):
-		_screen._on_card_clicked(card)
-	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.size() == 1 and _screen.energy == 0 and before > 0, "a click slots a leftover card, free")
+		_screen.slot_card(card)
+	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.size() == 1 and _screen.energy == 0 and before > 0, "cards go in, free")
 	var plain: float = _screen.sim.mult.value()
-	_screen._on_card_clicked(cards[3])
+	_screen.slot_card(cards[3])
 	t.check(_screen._brewing and _screen.sim.recipes.pending()["right"] == 4 and not _screen.slot_card(cards[3]), "the fourth card starts the brew: perfect order")
 	for i in 900:
 		if not _screen._brewing:
@@ -176,7 +201,7 @@ func _test_rail_hand_rail() -> void:
 	_apply()
 	var tile = rail.tile_of(first)
 	t.check(tile != null and tile.name == "Rail_%s" % first.id and not tile.in_hand
-			and (tile.time_text().ends_with("s") or tile.time_text().ends_with("%")), "a charging tile says how long")
+			and tile.time_text() in ["1 turn", "2 turns"] and tile.blocks >= 1, "a charging tile says how many turns")
 	t.check(view.cards().is_empty(), "nothing in the hand yet")
 	sim.gain_mana(first, 1000)
 	_apply()
@@ -184,7 +209,7 @@ func _test_rail_hand_rail() -> void:
 	t.check(card != null and tile.in_hand and tile.time_text() == "In hand", "a full skill moves to the hand")
 	t.check(card.info()["title"] == sim.next_cast(first)["name"] and card.info()["portrait"] != null
 			and card.info()["range"] > 0, "with the hero and its range")
-	t.check(card.time_left == 1.0 and card.get_node("TimeBar").visible, "and a bar that runs down")
+	t.check(card.get_node_or_null("TimeBar") == null, "without a countdown")
 	sim.gain_mana(second, 1000)
 	_apply()
 	t.check(view.cards().size() == 1 and view.cards()[0].count == 2, "the same skill stacks")
@@ -333,4 +358,49 @@ func _test_player_hp() -> void:
 	var row: Dictionary = panel.in_hp({"unit": you, "taken": 70, "blocked": 7, "shield": 70})
 	t.check(row["taken"] == 10 and row["blocked"] == 1 and row["shield"] == 70, "damage taken by You is in HP")
 	t.check(load("res://scripts/ui/hero_panel.gd").hp_text(you) == "99/100", "your stats show HP")
+	_close()
+
+
+## End turn, the running turn and the block you see.
+func _test_turns() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	var turn = _screen._turn
+	_screen.energy = 10
+	_give(["fireball"])
+	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Your turn · Turn 1" and not turn.is_glowing(), "your turn")
+	for i in 5:
+		_screen._process(0.5)
+	t.check(sim.tick == 0, "the fight stands still while you plan")
+	_screen.energy = 0
+	_screen._refresh_hand()
+	t.check(turn.is_glowing(), "End turn glows when nothing is left to play")
+	_key(KEY_SPACE)
+	t.check(not sim.planning and turn.button.disabled and _screen.hand.is_empty(), "Space ends the turn, the hand is thrown away")
+	_screen.speed = 4.0
+	_screen._process(0.5)
+	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Fight! · Turn 1" \
+			and _screen._hand_view.modulate != Color.WHITE and turn.get_node("Progress").visible, "everyone fights, the hand is dimmed")
+	_give(["fireball"])
+	t.check(not _screen.cast(_screen.hand[0]) and _screen.hand.size() == 1 and not _screen.end_turn(), "nothing is played meanwhile")
+	for i in 40:
+		if sim.planning or _screen.phase != _screen.Phase.FIGHT:
+			break
+		_screen._process(0.1)
+	t.check(sim.planning and sim.turn == 2 and sim.tick == sim.turn_ticks() and not turn.button.disabled
+			and _screen.hand.size() > 0 and _screen.energy > 0 and _screen._hand_view.modulate == Color.WHITE, "then it is your turn again, with a new hand")
+	var token = _screen._tokens[sim.units[0].id]
+	t.check(token.blocks() == sim.charge_turns(sim.units[0]) or sim.is_holding(sim.units[0]), "one block per turn of charge")
+	t.check(token.tooltip_text.contains("Ready"), "the tooltip says when the skill is ready: %s" % token.tooltip_text)
+
+	var hit: Array[Dictionary] = [{"type": "damage", "source": "x", "target": sim.units[0].id, "amount": 0, "blocked": 12,
+		"hp": sim.units[0].hp, "block": 0, "element": 0, "crit": false, "effect": 0}]
+	_screen._apply_events(hit)
+	var words := func(node: Node) -> Array:
+		return node.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	t.check(words.call(token).has("Blocked 12"), "block that took a hit floats over the unit")
+	hit[0]["target"] = "player"
+	hit[0]["blocked"] = 70
+	_screen._apply_events(hit)
+	t.check(words.call(_screen._you_figure).has("Blocked 10"), "and over You, in HP")
 	_close()

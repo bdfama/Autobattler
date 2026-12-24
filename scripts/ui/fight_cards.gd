@@ -1,7 +1,7 @@
 class_name FightCards
 extends RefCounted
 ## What a card of the fight screen shows: CardFace info for deck cards and hero skills, their
-## pictures, and the seconds a skill still needs to charge.
+## pictures, and the turns a skill still needs to charge.
 
 const SPELL_ART := "res://art/cards/spells/%s.png"
 
@@ -42,17 +42,22 @@ static func portrait_of(unit: BattleUnit) -> Texture2D:
 	return unit.data.art if unit.data.art != null else UiKit.icon_texture("hero")
 
 
+## Turns a whole bar of this skill takes.
+static func _turns_of(unit: BattleUnit, row: Dictionary) -> int:
+	return row.get("charge_turns", maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1))
+
+
 ## Name and full text of the skill a unit casts next (SkillInfo.make).
 static func skill_info(unit: BattleUnit, row: Dictionary) -> Dictionary:
 	var title: String = row["name"]
 	if unit.is_commander:
 		var gear: CardData = CardDB.library.cards.get(row["id"])
-		return SkillInfo.make(title, gear.build_description() if gear != null else "", row["element"], unit.max_mana)
+		return SkillInfo.make(title, gear.build_description() if gear != null else "", row["element"], _turns_of(unit, row))
 	if unit.card != null:
 		for info in SkillInfo.of_card(unit.card) + (SkillInfo.of_card(unit.card, true) if unit.card.part != null else []):
 			if info["title"] == title:
 				return info
-	return SkillInfo.make(title, unit.data.ability_text(unit.level), row["element"], unit.max_mana)
+	return SkillInfo.make(title, unit.data.ability_text(unit.level), row["element"], _turns_of(unit, row))
 
 
 ## CardFace info of a hero skill card.
@@ -79,16 +84,13 @@ static func card_face(card: CardInstance) -> Dictionary:
 		"chip": "%dx" % card.uses_left if card.uses_left > 0 else "", "range": 0, "level": card.level}
 
 
-## Seconds until the mana bar of `unit` is full, from its own attacks and regeneration or, once
-## the fight ran a while, what it really gained; 0 when that can't be known.
-static func charge_seconds(unit: BattleUnit, gained: int, elapsed: float) -> int:
-	if unit.max_mana <= 0:
+## Turn ends until the skill of `unit` is ready; 0 when it is.
+static func turns_left(sim: BattleSim, unit: BattleUnit) -> int:
+	if unit.max_mana <= 0 or sim.is_holding(unit):
 		return 0
-	var rate := unit.mana_regen
-	if unit.attack_ticks > 0 and unit.attack > 0:
-		rate += CardDB.rules.mana_per_attack * float(BattleSim.TICKS_PER_SECOND) / unit.attack_ticks
-	if elapsed >= 3.0 and gained > 0:
-		rate = gained / elapsed
-	if rate <= 0.0:
-		return 0
-	return maxi(ceili((unit.max_mana - unit.mana) / rate), 1)
+	var per_turn := maxf(GameRules.CHARGE_PER_TURN * unit.charge_rate * maxf(1.0 + unit.bonus_of("mregen") / 100.0, 0.0), 1.0)
+	return maxi(ceili((unit.max_mana - unit.mana) / per_turn), 1)
+
+
+static func ready_text(turns: int) -> String:
+	return "Ready" if turns <= 0 else "Ready in %d turn%s" % [turns, "" if turns == 1 else "s"]

@@ -6,11 +6,11 @@
 [resource]
 script = ExtResource("1")
 id = &"mana_crystal"
-display_name = "Mana Crystal"
+display_name = "Charge Crystal"
 zone = 2
 tier = 2
 icon = ExtResource("2")
-text = "Starts with {start}% mana. +{magic}% magic power."
+text = "Starts with {start}% of a skill bar. +{magic}% magic power."
 mods = {"magic": "magic"}
 rule = &"start_mana"
 values = {"start": 50, "magic": 20}

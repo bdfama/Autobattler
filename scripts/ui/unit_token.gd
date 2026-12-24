@@ -89,6 +89,7 @@ var _aimed: bool = false
 var _aim_color: Color = Color.WHITE
 var _mana_bar: ColorRect
 var _mana_back: ColorRect
+var _cuts: Array[ColorRect] = []
 var _anim: AnimatedSprite2D
 var _mark: Panel
 var _pressing: bool = false
@@ -494,6 +495,30 @@ func set_mana(mana: int, max_mana: int, is_curse: bool = false) -> void:
 	_mana_bar.visible = max_mana > 0
 	_mana_bar.color = Color("c77dff") if is_curse else Color("5ab4ff")
 	_mana_bar.size.x = _bar_width * clampf(float(mana) / maxf(max_mana, 1), 0.0, 1.0)
+	_set_blocks(maxi(roundi(float(max_mana) / GameRules.CHARGE_PER_TURN), 1) if max_mana > 0 else 0)
+
+
+## The bar is cut into one block per turn it takes.
+func _set_blocks(count: int) -> void:
+	if _cuts.size() == maxi(count - 1, 0):
+		return
+	for cut in _cuts:
+		cut.queue_free()
+	_cuts.clear()
+	for i in range(1, count):
+		_cuts.append(_bar_rect(Color.BLACK, Rect2(roundf(-_bar_width / 2.0 + _bar_width * i / count) - 1, -8, 2, 5)))
+
+
+func blocks() -> int:
+	return _cuts.size() + 1 if _mana_back.visible else 0
+
+
+## Damage that block took: a number with a shield, above the damage number.
+func pop_blocked(text: String) -> void:
+	var note := UiKit.blocked_note(text)
+	note.position = Vector2(randf_range(-58.0, -30.0), -58)
+	_hud.add_child(note)
+	UiKit.float_away(note)
 
 
 ## BattleUnit.statuses as colored chips; their names go in the tooltip.

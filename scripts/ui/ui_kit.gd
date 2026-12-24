@@ -660,3 +660,29 @@ static func popup_column(overlay: Control, separation: int = 10) -> VBoxContaine
 	column.add_theme_constant_override("separation", separation)
 	panel.add_child(column)
 	return column
+
+
+## A blocked amount over a unit: shield and number, steel blue. Place it, then float_away().
+static func blocked_note(text: String) -> HBoxContainer:
+	var note := HBoxContainer.new()
+	note.name = "Blocked"
+	note.z_index = 20
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.add_theme_constant_override("separation", 3)
+	var shield := icon("block", 22)
+	shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.add_child(shield)
+	var words := UiKit.heading(text, 19, Color("a8d4ff"))
+	words.add_theme_color_override("font_outline_color", Color.BLACK)
+	words.add_theme_constant_override("outline_size", 6)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.add_child(words)
+	return note
+
+
+## Rises and fades; `note` must be in the tree.
+static func float_away(note: Control) -> void:
+	var tween := note.create_tween()
+	tween.tween_property(note, "position:y", note.position.y - 30.0, 1.1)
+	tween.parallel().tween_property(note, "modulate:a", 0.0, 0.4).set_delay(0.7)
+	tween.tween_callback(note.queue_free)
