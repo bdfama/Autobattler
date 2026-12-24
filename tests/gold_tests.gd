@@ -166,7 +166,7 @@ func _test_recipes() -> void:
 	var miss := _brew([light, light, light, light])
 	t.check(miss.gold_earned() == 0, "a miss pays nothing (%d)" % miss.gold_earned())
 	var mage: PlayerClassData = load("res://data/classes/mage.tres")
-	t.check(mage.recipe_gold == 6 and mage.recipe_gold_per_right == 2, "the Mage's recipe gold")
+	t.check(mage.recipe_gold == 10 and mage.recipe_gold_per_right == 4, "the Mage's recipe gold")
 
 
 func _test_same_fight() -> void:

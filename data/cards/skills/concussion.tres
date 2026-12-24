@@ -11,7 +11,6 @@ display_name = "Concussion"
 kind = 5
 element = 2
 rarity = 2
-max_uses = 0
 every_n_attacks = 11
 nth_attack_stun = 1.5
 nth_attack_stun_per_level = 0.5

@@ -39,6 +39,9 @@ extends Resource
 @export var enemy_hp_per_act: Array[float] = []
 ## The same for the attack of enemies.
 @export var enemy_attack_per_act: Array[float] = []
+## Damage of this class's cards and own skills per world, so that a card still takes a visible bite
+## out of the bigger health bars of later worlds. Empty = x1.
+@export var card_power_per_act: Array[float] = []
 @export var starting_gold: int = 50
 ## A whole recipe brewed in a fight pays recipe_gold + recipe_gold_per_right per right card.
 @export var recipe_gold: int = 0
@@ -49,7 +52,7 @@ extends Resource
 @export var deck_cards: int = 20
 @export var deck_skills: int = 3
 @export var deck_heroes: int = 5
-## Fixed copies every deck of this class contains; they have unlimited uses.
+## Fixed copies every deck of this class contains.
 @export var own_cards: Array[CardData] = []
 ## Cards every run starts with, on top of the deck.
 @export var starting_extras: Array[CardData] = []
@@ -82,6 +85,10 @@ static func you_portrait() -> Texture2D:
 
 func enemy_hp_factor(act: int) -> float:
 	return GameRules.per_act(enemy_hp_per_act, act)
+
+
+func card_power(act: int) -> float:
+	return GameRules.per_act(card_power_per_act, act)
 
 
 func enemy_attack_factor(act: int) -> float:

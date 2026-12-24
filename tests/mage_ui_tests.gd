@@ -28,8 +28,8 @@ func _test_merge_picker(state: Node) -> void:
 	state.merges_left = 1
 	picker._refresh()
 	var all: Array = state.draw_pile().filter(func(c: CardInstance) -> bool: return c.data.is_castable())
-	var spells: Array = all.filter(func(c: CardInstance) -> bool: return not c.unlimited)
-	var own: CardInstance = all.filter(func(c: CardInstance) -> bool: return c.unlimited)[0]
+	var spells: Array = all.filter(func(c: CardInstance) -> bool: return not c.own_card)
+	var own: CardInstance = all.filter(func(c: CardInstance) -> bool: return c.own_card)[0]
 	t.check(picker.find_child("Spell_%d" % own.uid, true, false) == null, "your own cards are not in the merge picker")
 	var a: CardInstance = spells[0]
 	var b: CardInstance = spells[1]

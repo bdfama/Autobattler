@@ -224,10 +224,8 @@ func _on_hovered(on: bool, view: HandCard) -> void:
 	if not on and _hovered != view.key:
 		return
 	_hovered = key
-	if is_visible_in_tree():
-		_layout()
-	else: # The hand is being hidden under the pointer: the tree is busy.
-		_layout.call_deferred()
+	# A card also reports this while it is removed or hidden: the tree is busy then, so nothing may move yet.
+	_layout.call_deferred()
 	hover_changed.emit(view if on else null)
 
 
