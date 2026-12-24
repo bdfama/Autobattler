@@ -4673,7 +4673,7 @@ func _test_place_screens() -> void:
 	await process_frame
 	var run := _fresh_run()
 	run.gold = 999
-	run.current_node = 0
+	run.current_node = -1
 	run.deck.assign([CardInstance.new(card("warrior" if lib.cards.has(&"warrior") else "ember_knight"))])
 	for affliction: RelicData in root.get_node("CardDB").all_afflictions():
 		run.afflictions.append(affliction)
