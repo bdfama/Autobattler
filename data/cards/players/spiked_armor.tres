@@ -24,6 +24,6 @@ script = ExtResource("4_jqffg")
 id = &"spiked_armor"
 display_name = "Spiked Armor"
 kind = 3
-element = 2
+element = 3
 effects = Array[ExtResource("1_bcyq1")]([SubResource("Resource_xdo2v"), SubResource("Resource_c85bq")])
 art = ExtResource("art")

@@ -25,5 +25,4 @@ mult_gain_per_act = Array[float]([1.0, 1.25, 1.5])
 power_per_win = 1.05
 power_per_elite = 1.1
 power_per_boss = 1.2
-recipe_card_worth = 35
 mult_hp_eternal = 2.0

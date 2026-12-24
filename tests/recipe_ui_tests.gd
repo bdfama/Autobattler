@@ -167,6 +167,45 @@ func _test_brew() -> void:
 	brew.advance(1.0)
 	await t.process_frame
 	t.check(not is_instance_valid(brew), "a miss ends by itself, faster at speed 4")
+	await _test_marks()
+
+
+## Davy: "3 of 4" with only two cards lit. One recipe at a time, and the number is what is marked.
+func _test_marks() -> void:
+	var recipe := _recipe(&"warrior_elemental_crown")
+	var order: Array = recipe.order
+	var other: int = CardData.ELEMENTS.filter(func(e: int) -> bool: return not order.has(e))[0]
+	# Two in place, the third recipe element in the wrong one.
+	var found: Array = [order[0], order[1], other, order[2]]
+	var near := {"recipe": null, "near": recipe, "near_elements": [1, 1, 1], "same": true, "new_hint": true}
+	var brew := _brew(found, near)
+	var partial: RecipeData = brew._partial
+	near["near"] = partial
+	brew.advance(0.6)
+	brew.skip()
+	var matches: Array[int] = partial.matches(found)
+	t.check(_marked(brew, &"right") == matches.count(2) and _marked(brew, &"near") == matches.count(1)
+			and _texts(brew).count("Wrong place") == matches.count(1), "a partial marks its own cards only")
+	t.check(_texts(brew).has("3 of 4 elements are right:") == true, "and says how many")
+	brew.free()
+	near["same"] = false
+	brew = _brew(found, near)
+	brew.advance(0.6)
+	brew.skip()
+	t.check(_marked(brew, &"near") == 0 and not _texts(brew).has("3 of 4 elements are right:")
+			and _texts(brew).has("New hint in your recipe book."), "another near recipe: only the new hint")
+	brew.free()
+	var miss: Array = _no_recipe()
+	brew = _brew(miss, {"recipe": null, "near": recipe, "near_elements": [], "same": false})
+	brew.advance(0.6)
+	t.check(_marked(brew, &"near") == recipe.matches(miss).filter(func(m: int) -> bool: return m > 0).size(),
+			"a miss marks the cards of the near recipe")
+	brew.free()
+
+
+func _marked(brew: Control, key: StringName) -> int:
+	return brew.find_children("Card_*", "Panel", true, false).filter(
+			func(c: Panel) -> bool: return c.get_meta(key, false)).size()
 
 
 func _test_fx() -> void:
