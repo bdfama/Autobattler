@@ -34,6 +34,7 @@ func run() -> void:
 	await _test_no_energy()
 	await _test_damage_preview()
 	await _test_enemy_info()
+	await _test_status_icons()
 	await _test_outro()
 	_save.set_hand_sorting(choice, folded)
 
@@ -45,6 +46,27 @@ func _open(on_board: Dictionary) -> void:
 	for unit: BattleUnit in _screen.sim.units:
 		unit.max_hp = 100000
 		unit.hp = 100000
+
+
+func _test_status_icons() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("nullwing"))})
+	var token = _screen._tokens.values()[0]
+	for status: int in BattleUnit.STATUS_NAMES:
+		token.set_statuses({status: 12})
+		var icon: TextureRect = token._chips.get_child(0).get_child(0)
+		var number: Label = token._chips.get_child(0).get_child(1)
+		t.check(icon.texture != null and number.text == "12", "%s shows an icon and its stacks" % BattleUnit.STATUS_NAMES[status])
+	var all := {}
+	for status: int in BattleUnit.STATUS_NAMES:
+		all[status] = 1
+	token.set_statuses(all)
+	t.check(token._chips.get_child_count() == token.CHIPS_PER_ROW * token.CHIP_ROWS, "too many statuses end in a plus")
+	for element: CardData.Element in CardData.ELEMENTS:
+		token.set_mark(element)
+		t.check(token._mark.visible and token._mark.texture != null, "the %s mark is an icon" % CardData.element_name(element))
+	token.set_mark(CardData.Element.NEUTRAL)
+	t.check(not token._mark.visible, "neutral hides the mark")
+	_close()
 
 
 func _close() -> void:
