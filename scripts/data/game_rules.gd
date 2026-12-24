@@ -34,8 +34,8 @@ const LATE_CONTENT_FLOOR := 6
 @export var hero_join_levels: Array[int] = [1, 2, 2]
 ## Heroes you can own in a run.
 @export var roster_size: int = 7
-## These won fights of a world (elites count) bring a hero pick from your deck.
-@export var hero_pick_wins: Array[int] = [3, 6]
+## Every this many places of a world (fights, shops, anything) you pick a hero from your deck.
+@export var hero_pick_places: int = 3
 ## Rewards shown after a win; you take one of them.
 @export var reward_options: int = 4
 ## Elites show more rewards and let you take more of them (on top of the relic).

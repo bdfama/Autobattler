@@ -39,8 +39,8 @@ var fallen: Array[CardInstance] = []
 ## &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
 ## The deck_hero pick that replaces a fallen hero also has "level": int and "exclude": Array[CardData].
 var pending_picks: Array[Dictionary] = []
-## Fights (with elites, without bosses) won in this world.
-var world_wins: int = 0
+## Hero picks given for visited places of this world (rules.hero_pick_places).
+var world_picks: int = 0
 ## Multiplies all damage of your side; grows with every won fight (GameRules, group "Power").
 ## 0 only in a save from before it existed, see settle_power().
 var power: float = 0.0
@@ -193,7 +193,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	you = CardInstance.new()
 	you.is_you = true
 	pending_picks.clear()
-	world_wins = 0
+	world_picks = 0
 	power = 1.0
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
@@ -329,7 +329,7 @@ func start_next_act() -> void:
 	act += 1
 	pending_next_act = false
 	current_node = -1
-	world_wins = 0
+	world_picks = 0
 	hp = max_hp
 	refill_spells()
 	unlock_gear()
@@ -754,33 +754,31 @@ func available_nodes() -> Array[int]:
 
 
 ## The choices the map still holds, so it can announce them: node index -> Array of
-## {"id": StringName, "sure": bool} for every node still reachable (from `from` if that is one of
+## {"id": StringName} for every node still reachable (from `from` if that is one of
 ## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero", &"recruit",
 ## &"tile" or &"totem", &"relic", &"recipe", &"reward" (also "count": picks), &"fallen".
-## Only the hero pick can be unsure: it depends on the path. Changes nothing, no rng.
+## Changes nothing, no rng.
 func choices_ahead(from: int = -1) -> Dictionary:
 	var result := {}
 	var start := available_nodes()
 	if start.has(from):
 		start = [from]
-	var wins := {} ## Node index -> {won fights of this world before it: true}, over all paths.
+	var hero_place := _places_done() + places_to_hero_pick() ## The next one; then every so many places.
+	var open := {} ## Node index -> true: can still be reached.
 	for index in start:
-		wins[index] = {world_wins: true}
+		open[index] = true
 	var bosses := 0 ## Boss floors passed; each has one node.
 	for node in map: # In floor order.
-		if not wins.has(node.index):
+		if not open.has(node.index):
 			continue
-		var before: Dictionary = wins[node.index]
 		var elite := node.type == MapNode.Type.ELITE
 		var boss := node.type == MapNode.Type.BOSS
 		var list: Array[Dictionary] = []
-		var add := func(id: StringName, sure: bool = true) -> void: list.append({"id": id, "sure": sure})
-		if node.is_battle() and not boss:
-			for win in rules.hero_pick_wins:
-				if before.has(win - 1):
-					add.call(&"hero", before.size() == 1)
-					list.back()["win"] = win
-					break
+		var add := func(id: StringName) -> void: list.append({"id": id})
+		var place := node.floor_index + 1
+		if place == hero_place or (place > hero_place and place % rules.hero_pick_places == 0):
+			add.call(&"hero")
+			list.back()["place"] = place
 		if elite:
 			add.call(&"recruit")
 		if boss:
@@ -802,20 +800,32 @@ func choices_ahead(from: int = -1) -> Dictionary:
 		if not list.is_empty():
 			result[node.index] = list
 		for next in node.next:
-			var counts: Dictionary = wins.get_or_add(next, {})
-			for count: int in before:
-				counts[count + int(node.is_battle() and not boss)] = true
+			open[next] = true
 	return result
 
 
-## Won fights still needed in this world for the hero pick; 0 = already given or not coming.
-func wins_to_hero_pick() -> int:
-	for list: Array in choices_ahead().values():
-		if list.any(func(choice: Dictionary) -> bool: return choice["id"] == &"hero"):
-			for win in rules.hero_pick_wins:
-				if win > world_wins:
-					return win - world_wins
-	return 0
+## Places of this world you have been to, the current one included. Every floor is one place.
+func _places_done() -> int:
+	return map[current_node].floor_index + 1 if current_node >= 0 else 0
+
+
+## Places still to visit, of any kind, for the next hero pick of this world.
+func places_to_hero_pick() -> int:
+	return maxi((world_picks + 1) * rules.hero_pick_places - _places_done(), 1)
+
+
+## Every rules.hero_pick_places places bring a hero pick: a fight counts when it is won, any other
+## place on arrival. The map shows the pick when you get back there.
+func _give_place_pick() -> void:
+	if _places_done() >= (world_picks + 1) * rules.hero_pick_places:
+		world_picks += 1
+		_queue_pick(&"deck_hero", &"places")
+		pending_picks.back()["places"] = _places_done()
+
+
+## A save from when won fights gave the hero picks: the places before this one count as paid.
+func settle_place_picks() -> void:
+	world_picks = maxi(world_picks, (_places_done() - 1) / rules.hero_pick_places)
 
 
 ## Moves to a map node. Returns the screen to open.
@@ -826,6 +836,8 @@ func enter_node(index: int) -> String:
 	shop_rerolls = 0
 	if tracks_bosses() and is_final_boss():
 		SaveManager.meet_boss(final_boss_id)
+	if not map[index].is_battle():
+		_give_place_pick()
 	changed.emit()
 	match map[index].type:
 		MapNode.Type.SHOP:
@@ -923,13 +935,9 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	_add_scars(wounds)
 	var node_type := map[current_node].type
 	power = power_after_win()
-	if node_type != MapNode.Type.BOSS:
-		world_wins += 1
-		if rules.hero_pick_wins.has(world_wins):
-			_queue_pick(&"deck_hero", &"wins")
-			pending_picks.back()["wins"] = world_wins
-		if node_type == MapNode.Type.ELITE:
-			_queue_pick(&"recruit", &"elite")
+	_give_place_pick()
+	if node_type == MapNode.Type.ELITE:
+		_queue_pick(&"recruit", &"elite")
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
 		_grow_bonds()
 	if map[current_node].type == MapNode.Type.BOSS:
@@ -1339,7 +1347,7 @@ func _roster_refuses(data: CardData) -> bool:
 	return _is_hero(data) and heroes().size() >= roster_limit() and find_instance(data) == null
 
 
-## `why` tells the screens where the pick comes from: &"start", &"wins", &"fallen" (the pick also
+## `why` tells the screens where the pick comes from: &"start", &"places", &"fallen" (the pick also
 ## gets "fallen": the name of who died), &"elite" or &"campfire". Old saves have none.
 func _queue_pick(kind: StringName, why: StringName = &"") -> void:
 	var options: Array[CardData] = []
@@ -1414,7 +1422,8 @@ func _roll_pick(kind: StringName) -> Array[CardData]:
 
 ## A hero pick always has PICK_OPTIONS choices while there are enough: your own heroes from the
 ## reserve first, then (not for a replacement) those of the class's starting deck, then any
-## hero you could recruit. Never one you own: the pick has to bring an extra hero.
+## hero you could recruit. Never one you own, the pick has to bring an extra hero; only with a
+## full roster it levels one of yours up instead.
 func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 	var groups: Array = [reserve]
 	if exclude.is_empty():
@@ -1428,6 +1437,12 @@ func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 				pool.append(c)
 		if options.size() < PICK_OPTIONS and not pool.is_empty():
 			options.append_array(_draw_offers(pool, PICK_OPTIONS - options.size(), Callable(), 0.0, false))
+	if options.is_empty() and heroes().size() >= roster_limit():
+		var own: Array = []
+		for hero in heroes():
+			if not own.has(hero.data) and can_acquire(hero.data):
+				own.append(hero.data)
+		options.append_array(_draw_offers(own, PICK_OPTIONS, Callable(), 0.0, false))
 
 
 func _recruit_pool() -> Array:
