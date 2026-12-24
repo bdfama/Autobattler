@@ -9,7 +9,7 @@ const TOP := Color("0f1c1e")
 const STEP := 0.1
 const SHADE := 0.55 ## Keeps the clouds behind the island and the texts.
 const LIGHT_SHADE := 0.3 ## The Light Arena floats in bright clouds, a boss arena shows its own sky.
-## Islands with an own sky (art/map/sky_<name>.png); the others show the sky of the world.
+## Islands with an own sky (art/map/sky_<name>.png); the others: `sky_name`.
 const OWN_SKIES: Array[StringName] = [&"storm", &"light", &"water",
 	&"moth_empress", &"worldeater", &"hollow_queen", &"first_champion"]
 
@@ -36,7 +36,7 @@ var _motes: Array[Vector3] = [] ## x, y, speed
 
 
 func _ready() -> void:
-	_sky = load(RouteMinimap.ART + "sky_%s.png" % island) if OWN_SKIES.has(island) else ScreenBackdrop.sky_texture()
+	_sky = load(RouteMinimap.ART + "sky_%s.png" % sky_name(island, RunState.act if RunState.active else 1))
 	if island == &"light":
 		_angel = load("res://art/battlefields/angel.png")
 	size = SCREEN
@@ -49,6 +49,15 @@ func _ready() -> void:
 	var life := ArenaLife.create(island, false)
 	if life != null:
 		add_child(life)
+
+
+## The sky an island floats in: its own, that of the world its art belongs to, or else that of
+## the current world (the ice island).
+static func sky_name(of_island: StringName, act: int) -> String:
+	if OWN_SKIES.has(of_island):
+		return of_island
+	var family := String(of_island).get_slice("_", 0)
+	return family if RouteMinimap.WORLD_ELEMENT.has(family) else RouteMinimap.world_of(act)
 
 
 func _process(delta: float) -> void:
