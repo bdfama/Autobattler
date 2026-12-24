@@ -119,6 +119,11 @@
   mage 3 / 4 / 5; world 2: 4 / 6 / 8 and 4 / 5 / 7; world 3: 5 / 6 / 8 and 5 / 5 / 7. World 1 bosses are short on purpose (Davy found his too long).
   The first fight stays 1-2 turns: the first card must take 10-20% of an enemy. `SET=attack=1.7/0.4/1` and `SET=class_attack=0.9/1.3/1.3` try other attacks;
   attack in world 3 is the knob for the win rate (0.1 is about 10 points). `RUNLOG=1` also gives the wounds, the levels of the heroes lost and the best level.
+- 2026-12-24, two worlds, limit of 14 turns, overtime from turn 6 (boss 8), with recipes, spell merges and full hero merges of main in. Measured with two
+  players: good (`ORDER=1`) and weak (`MERGE=0 ORDER=0.6`; it needed 13 turns for the last boss where Davy needed 14). Before: a card of the Warrior took 1% of an
+  enemy in world 2, a hero skill 2%, HP loss of the Player 0. After, 40 runs each (seeds from 2800000), warrior / mage: clear good 75 / 90%, weak 32 / 10%. Median turns
+  good / weak: normal 2-3 / 3-4, last boss 6-7 / 6-8, longest fight 13; HP lost in the last boss fight 6-18 / 48-77%. Aim: the middle of good and weak about 50%.
+  `RUNLOG=1` has `bites` (share of an enemy bar per card). New `SET` keys: `cards=1.3/6`, `bosshp=1/0.85`, `bossattack=`.
 
 # Spreadsheet for other AI models
 Davy lets several AI models test the balance. They get one spreadsheet and `docs/ai_balance_prompt.md`, and each writes a report with a csv of changes.
@@ -132,3 +137,5 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - 2026-12-24, twelve terms (`docs/twelve-terms.md`), 60 runs per class (seeds from 990000 and 1100000), on top of PR 112: clear warrior 70%, mage 70%
   (main before it, 30 runs: 80 / 63%). Alone, the terms cost about 20-40 points, because Weak was weaker than the old Disarm and Silence: Weak is 35% now and the
   mage's enemies in world 3 attack 1.3 -> 1.15. The newer merges (PR 109-112) lifted both classes above the 50% target.
+- 2026-12-24, cards without a number of uses (60 good and 50 weak runs per class, seeds from 3200000 and 3300000, against main with the same seeds): no real
+  change. Last boss won, before -> after: good warrior 71 -> 66%, mage 91 -> 90%; weak 65 -> 52%, 31 -> 29%.

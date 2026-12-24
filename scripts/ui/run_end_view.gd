@@ -21,6 +21,9 @@ const KIND_NAMES: Array[String] = ["Normal", "Elite", "Boss"]
 const KIND_ICONS: Array[String] = ["fight", "elite", "boss"]
 const ROMAN: Array[String] = ["All", "I", "II", "III"]
 
+## Why the last fight was lost, "" without a special cause. Set by the battle screen.
+static var lost_cause := ""
+
 var stats: RunStats
 var tab: Tab = Tab.OVERVIEW
 var hero_sort: StringName = &"damage"
@@ -204,6 +207,10 @@ func _build_header(stage: Control) -> void:
 	var gems := UiKit.stat("gem", "+%d" % RunState.gems_earned, 17, UiKit.GLOW,
 		"Gems, now %d in total. Spend them on new cards in the main menu." % SaveManager.gems)
 	gems.name = "Gems"
+	var cause: Label = null
+	if lost_cause != "" and not RunState.last_victory and not stats.fights.is_empty() and not stats.fights.back()["won"]:
+		cause = UiKit.label(lost_cause, 17, TurnControl.LAST)
+		cause.name = "Cause"
 	if eternal: # Two lines, so the buttons keep their room.
 		first.add_child(summary)
 		var second := HBoxContainer.new()
@@ -218,6 +225,11 @@ func _build_header(stage: Control) -> void:
 		first.add_child(summary)
 		first.add_child(place)
 		first.add_child(gems)
+	if cause != null: # In the Eternal both lines are taken: beside the summary.
+		if eternal:
+			first.add_child(cause)
+		else:
+			lines.add_child(cause)
 
 	var buttons := HBoxContainer.new()
 	buttons.name = "Buttons"
@@ -248,12 +260,14 @@ func _build_side() -> void:
 	var y := 6.0
 	_side_heading("World", y)
 	y += 27
-	var worlds: Array[int] = [0, 1, 2, 3]
+	var worlds: Array[int] = []
+	worlds.assign(range(RunStats.eternal()))
+	var step := 166.0 / worlds.size()
 	if stats.has_eternal():
-		worlds.append(RunStats.ETERNAL)
+		worlds.append(RunStats.eternal())
 	for world in worlds:
-		var eternal := world == RunStats.ETERNAL
-		var area := Rect2(13, y + 36, 162, 28) if eternal else Rect2(13 + world * 41.5, y, 37.5, 32)
+		var eternal := world == RunStats.eternal()
+		var area := Rect2(13, y + 36, 162, 28) if eternal else Rect2(13 + world * step, y, step - 4, 32)
 		var b := button(_side, "World_%d" % world, area, stats.world == world, func() -> void:
 			stats.world = world
 			refresh())

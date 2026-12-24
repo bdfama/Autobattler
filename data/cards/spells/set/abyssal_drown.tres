@@ -53,5 +53,4 @@ art = ExtResource("a")
 flavor_text = "Heavy slow, Stun, and Water/Shadow DoT."
 spell_group = 4
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1"), SubResource("Terms_2"), SubResource("Terms_3"), SubResource("Terms_4")])
-max_uses = 2
 aim_radius = 1.6

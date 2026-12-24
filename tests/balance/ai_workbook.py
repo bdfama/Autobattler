@@ -174,10 +174,10 @@ def add_content(out, data):
             continue
         texts = card["_text_per_level"]
         rows.append([card["id"], card["display_name"], card.get("for_class", "both"), card["rarity"], card["element"], card.get("combo_type", "Chain"),
-                     card.get("spell_group", ""), card["cost"], card["max_uses"], card.get("aim_shape", "Circle") if card.get("aim_radius") else "",
+                     card.get("spell_group", ""), card["cost"], card.get("aim_shape", "Circle") if card.get("aim_radius") else "",
                      card.get("aim_radius", 0)] + texts + [card["effects"]])
-    out.sheet("SPELLS", "All cards you can draw. max_uses 0 = no limit. aim_radius in cells: 0 = not aimed, 0.8 = one unit, 1.6 = 3x3, 3.7 = the whole side.",
-              ["id", "name", "player", "rarity", "element", "card_type", "group", "energy", "max_uses", "aim_shape", "aim_radius",
+    out.sheet("SPELLS", "All cards you can draw. aim_radius in cells: 0 = not aimed, 0.8 = one unit, 1.6 = 3x3, 3.7 = the whole side.",
+              ["id", "name", "player", "rarity", "element", "card_type", "group", "energy", "aim_shape", "aim_radius",
                "text_lv1", "text_lv2", "text_lv3", "text_lv4", "effects_json"], rows)
     rows = [[c["id"], c["display_name"], c["rarity"], c["element"], "active" if c.get("effects") else "passive"] + c["_text_per_level"] for c in data["skill_cards"]]
     out.sheet("SKILL_CARDS", "Skills that go into the slots of a hero or of the player. They cost no energy.",

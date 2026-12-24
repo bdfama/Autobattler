@@ -81,9 +81,9 @@ func _build() -> void:
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_theme_constant_override("separation", 20)
 	if RunState.pending_next_act:
-		var next_name := "Eternal" if RunState.act >= RunState.rules.bosses_per_act.size() else RunState.rules.act_names[RunState.act]
+		var next_name := "Eternal" if RunState.act >= RunState.rules.worlds_per_run else RunState.rules.act_names[RunState.act]
 		var banner := UiKit.label("%s cleared! You heal to full." % RunState.act_name(), 18, UiKit.ORANGE)
-		if RunState.act == RunState.rules.bosses_per_act.size():
+		if RunState.act == RunState.rules.worlds_per_run:
 			banner.text = "Every world conquered! The Eternal: endless floors."
 		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

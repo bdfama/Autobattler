@@ -17,7 +17,6 @@ display_name = "Stone Strike"
 element = 2
 art = ExtResource("art")
 effects = Array[ExtResource("1_eff")]([SubResource("Effect_0")])
-max_uses = 0
 for_class = &"warrior"
 spell_group = 1
 flavor_text = "Heavy hands move mountains."

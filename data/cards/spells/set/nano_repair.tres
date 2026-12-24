@@ -30,5 +30,4 @@ art = ExtResource("a")
 flavor_text = "Deploys micro-bots to patch hull damage."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("Spec_2")])
-max_uses = 3
 aim_radius = 2.6

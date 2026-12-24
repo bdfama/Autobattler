@@ -32,5 +32,4 @@ art = ExtResource("a")
 flavor_text = "Stuns the entire enemy team, then weakens it."
 spell_group = 4
 effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
-max_uses = 2
 aim_radius = 3.7

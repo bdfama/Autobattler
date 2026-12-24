@@ -35,7 +35,6 @@ extends Resource
 @export_group("Spell upgrades")
 @export var spell_levels: int = 0 ## Extra levels for the effects of the spell.
 @export var spell_cost: int = 0 ## Energy cost change, e.g. -1.
-@export var spell_uses: int = 0 ## Extra uses, once, on every copy.
 @export var spell_echo: int = 0 ## Extra times the spell is cast.
 @export var cast_effects: Array[Effect] = [] ## Also happens when the spell is cast.
 
@@ -95,8 +94,6 @@ func build_description() -> String:
 		parts.append("Much stronger effect (+%d levels)" % spell_levels)
 	if spell_cost < 0:
 		parts.append("Costs %d less energy" % -spell_cost)
-	if spell_uses > 0:
-		parts.append("+%d uses" % spell_uses)
 	if spell_echo > 0:
 		parts.append("Casts one more time")
 	for effect in cast_effects:

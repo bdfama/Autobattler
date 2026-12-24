@@ -920,7 +920,7 @@ func _show_cards() -> void:
 		var data := card.data
 		var item := {"key": "c:%s:%d" % [data.id, card.level], "card": card, "element": int(data.element),
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
-			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)), "urgency": float(card.uses_left),
+			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)),
 			"short": _energy_short(card)}
 		if fighting and _burnable(card):
 			item["dimmed"] = false
@@ -978,6 +978,7 @@ func _show_turn() -> void:
 	var shade := Color(0.55, 0.55, 0.6) if running else Color.WHITE
 	_hand_view.modulate = shade
 	_player_tiles.modulate = shade
+	_turn.show_limit(sim.turn, sim.rules.max_turns, sim.overtime_start(), sim.overtime_hp(sim.turn))
 	_turn.show_turn(sim.turn, running, 1.0 - float(sim.turn_ticks_left()) / sim.turn_ticks() if running else 0.0,
 		not running and not _busy() and not _has_play())
 
@@ -1359,9 +1360,7 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	Sfx.play("card")
 	_apply_events(sim.take_events())
 	if BondFight.is_bond(card):
-		pass # Gone for this fight: never used up or discarded.
-	elif RunState.use_spell(card):
-		_write("[color=#aab6d6]%s was used for the last time and left your deck.[/color]" % card.data.display_name)
+		pass # Gone for this fight: never discarded.
 	else:
 		deck.put_away(card)
 	_refresh_hand()
@@ -1757,6 +1756,7 @@ func _start_fight() -> void:
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
 	sim.power = RunState.power
+	sim.card_power = RunState.player_class.card_power(RunState.act) if RunState.player_class != null else 1.0
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills)
@@ -2126,11 +2126,19 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"fury":
 				_write("[color=#ffb35c]Fury! Every hit of both sides now grows stronger each second.[/color]")
 			"overtime":
-				_write("[color=#ff6b6b]Overtime! Enemies now hurt you directly.[/color]")
+				# The lose_hp that follows floats the number over You.
+				var loser := _name_of("player")
+				_write("[color=#ff9d3b]Overtime: %s %s%% HP. Finish the fight![/color]"
+					% ["you lose" if loser == "You" else loser + " loses", event["percent"]])
+				if event["turn"] == sim.overtime_start():
+					_banner("Overtime!", TurnControl.LATE)
+			"time_up":
+				_write("[color=#ff6b6b]Out of time: fights end after turn %d.[/color]" % sim.rules.max_turns)
+				_banner("Out of time", TurnControl.LAST)
 			"draw_request":
 				var drawn := deck.draw(event["count"])
 				if deck.reshuffled:
-					_write("[color=#aab6d6]Your spent spells are shuffled back into your deck.[/color]")
+					_write("[color=#aab6d6]Your played cards are shuffled back into your deck.[/color]")
 				for drawn_card in drawn:
 					_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
@@ -2729,6 +2737,30 @@ func _name_of(unit_id: String) -> String:
 	return unit.display_name if unit != null else unit_id
 
 
+## Big words over the field that fade by themselves.
+func _banner(words: String, color: Color) -> void:
+	var old := get_node_or_null("Banner")
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	var banner := UiKit.title(words)
+	banner.name = "Banner"
+	banner.z_index = 70
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.position = Vector2(0, 150)
+	banner.size = Vector2(1280, 80)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_font_size_override("font_size", 66)
+	banner.add_theme_color_override("font_color", color)
+	banner.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	banner.add_theme_constant_override("outline_size", 16)
+	add_child(banner)
+	var tween := banner.create_tween()
+	tween.tween_interval(1.2)
+	tween.tween_property(banner, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(banner.queue_free)
+
+
 func _write(line: String) -> void:
 	_log.append_text(line + "\n")
 
@@ -2774,6 +2806,7 @@ func _end_battle(event: Dictionary) -> void:
 	RunState.note_fight(sim.unlock_facts())
 	var gold := RunState.roll_battle_gold() if won else 0
 	RunState.log_fight(sim, won, gold)
+	RunEndView.lost_cause = "Out of time: fights end after turn %d" % sim.rules.max_turns if sim.timed_out else ""
 	var mult_best := sim.mult.best
 	var sources := sim.source_stats()
 	_outro = func() -> void:
@@ -2818,6 +2851,9 @@ func skip_outro() -> void:
 	var show_panel := _outro
 	_outro = Callable()
 	_outro_block.queue_free()
+	var banner := get_node_or_null("Banner")
+	if banner != null: # Not over the Victory screen.
+		banner.queue_free()
 	_fusion.clear()
 	_bond_fx.clear()
 	_boss_fx.clear()

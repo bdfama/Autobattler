@@ -17,7 +17,6 @@ display_name = "Dark Strike"
 element = 4
 art = ExtResource("art")
 effects = Array[ExtResource("1_eff")]([SubResource("Effect_0")])
-max_uses = 0
 for_class = &"mage"
 spell_group = 1
 flavor_text = "The first lesson: shadows bite."

@@ -29,5 +29,4 @@ art = ExtResource("a")
 flavor_text = "Drains a small amount of HP from an enemy to heal an ally."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
-max_uses = 2
 aim_radius = 0.8

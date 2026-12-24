@@ -357,12 +357,10 @@ static func _area_word(data: CardData) -> int:
 	return 1 if data.aim_shape == CardData.AimShape.ROW else (2 if data.aim_shape == CardData.AimShape.COLUMN else 0)
 
 
-## Level, energy and uses.
+## Level and energy.
 static func spell_stat_changes(p_keep: CardInstance, result: CardInstance) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = [_change("level", "Level", p_keep.level, result.level),
 		_change("mana", "Energy", p_keep.get_cost(), result.get_cost(), "", true)]
-	if p_keep.uses_left >= 0 and result.uses_left >= 0:
-		rows.append(_change("skill", "Uses left", p_keep.uses_left, result.uses_left))
 	return rows
 
 
