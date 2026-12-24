@@ -9,6 +9,7 @@ var brewed := 0 # recipes set off
 var rerolls := 0
 var packs := 0
 var mults := []
+var chests := [] # [act, class] of every boss chest; CHEST=C forces class C
 ## Conditions the board decides; the bot skips such a charm while its team cannot meet it.
 const BOARD_CONDITIONS: Array[StringName] = [&"heroes", &"front", &"merged", &"unmerged", &"mono"]
 var forced := StringName(OS.get_environment("CHARM")) # this charm from the start, never replaced
@@ -191,13 +192,16 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		print("D %d %d %d %d %.1f %d %d %d %d %.1f %d %d" % [run.act, run.floor_number(), enc.kind, int(sim.winner == "player"), sim.tick / 10.0, you, team, pool, biggest, sim.mult.best, run.board.values().reduce(func(a, h): return a + h.level, 0), fallen.size()])
 	if OS.get_environment("RUNLOG") == "1": print_fight(sim, enc, played, brewed - brewed_before, biggest, fallen)
 	for k in ["a%d k%d" % [run.act, enc.kind]] + (["first fight"] if run.act == 1 and run.floor_number() == 1 else []):
-		if not stat.has(k): stat[k] = {"t": [], "w": 0, "n": 0, "p": 0, "hit": []}
+		if not stat.has(k): stat[k] = {"t": [], "turns": [], "w": 0, "n": 0, "p": 0, "hit": []}
+		stat[k].turns.append(sim.turn)
 		stat[k].t.append(sim.tick / 10.0); stat[k].n += 1; stat[k].p += played; stat[k].hit.append(biggest)
 		if sim.winner == "player": stat[k].w += 1
 	var last_act: int = run.act
 	var earned: int = sim.gold_earned() if sim.has_method(&"gold_earned") else 0
 	if sim.winner == "player": run.roll_battle_gold(earned)
+	if sim.winner == "player": run.note_pace(sim.turn, sim.turn * 25.0) # A player takes about 25 s a turn.
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
+	if not run.boss_chest.is_empty(): chests.append([last_act, run.boss_chest["grade"]])
 	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards
 		print("G %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned])
 	if talk_chance == 0: # the old game: no hearts from hard fights either
@@ -375,12 +379,14 @@ func go():
 			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
 	if OS.has_environment("MAXHAND"): db.rules.max_hand_size = int(OS.get_environment("MAXHAND"))
+	if OS.get_environment("CHEST") == "C": db.rules.chest_limits.assign([-1.0, -1.0, -1.0])
 	saves = load("res://scripts/autoload/run_save.gd")
 	saves.file_path = UNUSED_SAVE
 	if OS.has_environment("REPLAY"):
 		replay()
 		return
 	var loved := [0, 0, 0]; var talks := 0
+	var cleared := 0
 	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
 		run_seed = s + 1 + int(OS.get_environment("SEED"))
@@ -414,9 +420,10 @@ func go():
 			if scr == "reward":
 				if run.map[run.current_node].is_battle():
 					var elite: bool = run.is_elite_node()
-					var cards: Array = run.reward_cards(5 if elite else 4)
+					var chest: Dictionary = run.boss_chest
+					var cards: Array = run.reward_cards(chest.get("card_options", 5 if elite else 4))
 					cards.sort_custom(func(a, b): return val(a) > val(b))
-					for i in (2 if elite else 1): run.acquire(cards[i])
+					for i in mini(chest.get("card_picks", 2 if elite else 1), cards.size()): run.acquire(cards[i])
 				if run.tile_offer.size(): # the zone with most heroes
 					var most = run.tile_offer[0]
 					var in_zone := func(t) -> int: return run.board.values().filter(func(h): return h.data.unit.preferred_zone == t.zone).size()
@@ -425,7 +432,12 @@ func go():
 					run.add_buff_tile(most)
 				take_totem()
 				if run.pending_relic_choice:
-					var r: Array = run.random_relics(1)
+					var r: Array = []
+					if run.boss_chest.is_empty():
+						r = run.random_relics(1)
+					else: # Takes the rarest of the chest.
+						r = run.chest_relics()
+						r.sort_custom(func(a, b): return run._rarity_rank(a.rarity) > run._rarity_rank(b.rarity))
 					if r.size(): run.add_relic(r[0])
 					run.pending_relic_choice = false
 			elif scr == "rest":
@@ -443,6 +455,7 @@ func go():
 			while run.has_pending_level_up(): run.choose_perk(0)
 			if run.pending_next_act: run.start_next_act()
 		reached.append(run.total_floor()); gold.append(run.gold)
+		cleared += int(run.act > run.rules.worlds_per_run)
 		if OS.get_environment("RUNLOG") == "1": print_run()
 	reached.sort(); gold.sort()
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
@@ -452,10 +465,15 @@ func go():
 		var b: Array = mults.filter(func(m): return m[0] == act).map(func(m): return m[1])
 		b.sort()
 		if b.size(): print("best mult act %d median %.1f p90 %.1f max %.1f" % [act, b[b.size() / 2], b[int(b.size() * 0.9)], b[-1]])
+	var share := []
+	for act in [1, 2, 3]:
+		var grades: Array = chests.filter(func(c): return c[0] == act).map(func(c): return c[1])
+		if grades.size(): share.append("world %d n=%d S %d A %d B %d C %d%%" % ([act, grades.size()] + [3, 2, 1, 0].map(func(g): return roundi(100.0 * grades.count(g) / grades.size()))))
+	print("chest ", " | ".join(share), "\ncleared %d%%" % roundi(100.0 * cleared / n))
 	print("recipes per run %.1f" % (brewed / n))
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
-		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f biggest hit %d" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n, median(stat[k].hit)])
+		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f biggest hit %d turns %d" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n, median(stat[k].hit), median(stat[k].turns)])
 	if talk_chance > 0:
 		print("love %d of %d runs, in act 1/2/3: %d/%d/%d, talks %d, bond cards %d" % [loved[0] + loved[1] + loved[2], reached.size(), loved[0], loved[1], loved[2], talks, casts])
 	quit()
