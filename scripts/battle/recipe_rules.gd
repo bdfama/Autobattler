@@ -210,7 +210,7 @@ func _make_plan() -> Dictionary:
 		plan["level"] = int(_levels.get(recipe.id, 1))
 		var level_factor: float = 1.0 + sim.rules.recipe_level_bonus * (plan["level"] - 1)
 		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * level_factor)
-	plan["damage"] = roundi(plan["base"] * plan["mult"])
+	plan["damage"] = roundi(plan["base"] * plan["mult"] * sim.power)
 	return plan
 
 

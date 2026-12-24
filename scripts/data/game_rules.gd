@@ -47,7 +47,7 @@ extends Resource
 @export var eternal_scaling: float = 1.25
 ## Extra enemies per act after act 1 in normal and elite fights.
 @export var reinforcements_per_act: int = 1
-## Heroes that die come back at this fraction of HP missing (0.5 = half HP).
+## Totems that fall come back at this fraction of HP missing (0.5 = half HP). Heroes die for good.
 @export var fallen_wound: float = 0.5
 ## Well: heal all heroes and the player for gold.
 @export var well_heal_price: int = 40
@@ -151,6 +151,18 @@ extends Resource
 ## Gold for skipping a choice of charms while all seats are full.
 @export var charm_skip_gold: int = 30
 
+@export_group("Power")
+## Power multiplies all damage of your side to enemies, on top of the Mult. It starts a run at x1 and
+## every won fight multiplies it, so a run starts low and ends very strong.
+@export var power_per_win: float = 1.1
+@export var power_per_elite: float = 1.25
+@export var power_per_boss: float = 1.5
+## Enemy HP grows by this part per floor of a world on top of enemy_scaling, to answer the Power won
+## there; the step to the next world is in mult_hp_per_act.
+@export var enemy_hp_per_floor: float = 0.0
+## The Mult that cards add, per world: 1.5 = half more.
+@export var mult_gain_per_act: Array[float] = [1.0]
+
 @export_group("Recipes")
 @export var recipes_enabled: bool = true
 ## What a card without damage (shield, buff) is worth in the recipe slot.
@@ -252,6 +264,10 @@ extends Resource
 ## Surprise pack of the shop: its price and how many cards you pick one of.
 @export var pack_price: int = 60
 @export var pack_options: int = 3
+
+
+func mult_gain_factor(act: int) -> float:
+	return 1.0 if mult_gain_per_act.is_empty() else mult_gain_per_act[clampi(act - 1, 0, mult_gain_per_act.size() - 1)]
 
 
 func level_multiplier(level: int) -> float:

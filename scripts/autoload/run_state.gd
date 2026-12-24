@@ -34,9 +34,13 @@ var spent: Array[CardInstance] = []
 var reserve: Array[CardData] = []
 ## Choices waiting for the player, oldest first: {"kind": &"deck_hero" | &"deck_skill" |
 ## &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
+## The deck_hero pick that replaces a fallen hero also has "level": int and "exclude": Array[CardData].
 var pending_picks: Array[Dictionary] = []
 ## Fights (with elites, without bosses) won in this world.
 var world_wins: int = 0
+## Multiplies all damage of your side; grows with every won fight (GameRules, group "Power").
+## 0 only in a save from before it existed, see settle_power().
+var power: float = 0.0
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 ## Owned relics in the order they were gained; all of them are always active.
@@ -182,6 +186,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	you.is_you = true
 	pending_picks.clear()
 	world_wins = 0
+	power = 1.0
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
@@ -813,11 +818,16 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	for hero: CardInstance in wounds:
 		if not hero.offstage:
 			hero.wound = clampf(wounds[hero], 0.0, 0.95)
-	# Heroes that died leave the board and go back to the bench, keeping level and items.
+	# Whoever fell leaves the board. A hero leaves the run after a won fight (_bury), a totem
+	# goes back to the bench. A revived hero that stood at the end has wounds and stays.
+	var dead: Array[CardInstance] = []
 	for hero in fallen:
-		if hero.offstage:
+		if hero.offstage or wounds.has(hero):
 			continue
-		hero.wound = rules.fallen_wound
+		if hero.data.is_totem():
+			hero.wound = rules.fallen_wound
+		elif not dead.has(hero):
+			dead.append(hero)
 		if is_on_board(hero):
 			board.erase(hero_cell(hero))
 	_tick_blessings()
@@ -827,6 +837,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	if hp <= 0 or winner != "player":
 		end_run(false)
 		return "result"
+	_bury(dead)
 	var encounter := current_encounter()
 	last_gold_reward = roll_battle_gold()
 	_rolled_gold = -1
@@ -837,6 +848,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	_grow_relics(not fallen.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	var node_type := map[current_node].type
+	power = power_after_win()
 	if node_type != MapNode.Type.BOSS:
 		world_wins += 1
 		if world_wins == rules.hero_pick_win:
@@ -871,6 +883,59 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 		_offer_after_fight()
 	changed.emit()
 	return "reward"
+
+
+## What a won fight of this kind multiplies the Power by.
+func power_gain(node_type: MapNode.Type) -> float:
+	match node_type:
+		MapNode.Type.BOSS:
+			return rules.power_per_boss
+		MapNode.Type.ELITE:
+			return rules.power_per_elite
+	return rules.power_per_win
+
+
+## The Power once the current fight is won.
+func power_after_win() -> float:
+	return power * power_gain(map[current_node].type)
+
+
+## A save from before the Power gets what its won fights would have given.
+func settle_power() -> void:
+	if power > 0.0:
+		return
+	power = 1.0
+	for key in visited:
+		if map[key].is_battle() and key != current_node:
+			power *= power_gain(map[key].type)
+	power *= pow(rules.power_per_win, 6 * (act - 1)) * pow(rules.power_per_elite * rules.power_per_boss, act - 1)
+
+
+## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
+## unlocked. Each one queues a pick of a new hero.
+func _bury(dead: Array[CardInstance]) -> void:
+	if dead.is_empty():
+		return
+	var exclude: Array[CardData] = []
+	for hero in dead:
+		exclude.append(hero.data)
+		if hero.part != null:
+			exclude.append(hero.part)
+		pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool: return e["card"] != hero)
+		remove_card(hero)
+	var lowest := 0
+	for hero in heroes():
+		lowest = hero.level if lowest == 0 else mini(lowest, hero.level)
+	for hero in dead:
+		_queue_pick(&"deck_hero")
+		pending_picks.back()["level"] = replacement_level(lowest, hero.level)
+		pending_picks.back()["exclude"] = exclude
+
+
+## Level of the hero that replaces a fallen one: that of your weakest living hero, but below the
+## fallen one. At least 1; `lowest_alive` is 0 when nobody lives.
+static func replacement_level(lowest_alive: int, dead_level: int) -> int:
+	return clampi(lowest_alive, 1, maxi(dead_level - 1, 1))
 
 
 ## Now and not in end_run(), so a run that goes on in Eternal counts, however it ends.
@@ -1169,15 +1234,17 @@ func _queue_pick(kind: StringName) -> void:
 	pending_picks.append({"kind": kind, "options": options})
 
 
-## The pick the player has to make now, {} without one. Its options are rolled the first time;
-## picks without any option disappear.
+## The pick the player has to make now, {} without one. Its options are rolled the first time
+## (a hero pick with too few is filled up); picks without any option disappear.
 func next_pick() -> Dictionary:
 	while not pending_picks.is_empty():
 		var pick := pending_picks[0]
 		var options: Array[CardData] = []
 		options.assign((pick["options"] as Array).filter(can_acquire))
-		if options.is_empty():
+		if options.is_empty() and pick["kind"] != &"deck_hero":
 			options = _roll_pick(pick["kind"])
+		elif pick["kind"] == &"deck_hero" and options.size() < PICK_OPTIONS:
+			_fill_hero_options(options, pick.get("exclude", []))
 		if not options.is_empty():
 			pick["options"] = options
 			return pick
@@ -1191,8 +1258,25 @@ func take_pick(index: int) -> String:
 	if pick.is_empty() or index < 0 or index >= pick["options"].size():
 		return ""
 	var data: CardData = pick["options"][index]
+	var level := pick_level(data)
 	pending_picks.pop_front()
-	return acquire(data)
+	var owned := deck.size()
+	var text := acquire(data)
+	# A replacement starts higher than level 1, with a perk for every level.
+	if deck.size() > owned and data.kind == CardData.Kind.HERO:
+		var card: CardInstance = deck.back()
+		while card.level < level:
+			card.level += 1
+			_queue_level_up(card)
+		changed.emit()
+	return text
+
+
+## The level `data` has after taking it in the pick of next_pick().
+func pick_level(data: CardData) -> int:
+	if find_instance(data) != null:
+		return level_after_acquire(data)
+	return int(next_pick().get("level", 1))
 
 
 ## Only a recruit can be turned down.
@@ -1204,13 +1288,31 @@ func skip_pick() -> bool:
 	return true
 
 
-## deck_hero and deck_skill come from the reserve; a recruit is any other hero, often one you own.
+## deck_skill comes from the reserve; a recruit is any other hero, often one you own.
 func _roll_pick(kind: StringName) -> Array[CardData]:
 	if kind == &"recruit":
 		return _draw_offers(_recruit_pool(), PICK_OPTIONS, _is_known_hero, rules.known_hero_share, false)
 	var pool := reserve.filter(func(c: CardData) -> bool:
-		return (_is_hero(c) if kind == &"deck_hero" else c.is_gear()) and not c.shelved and _suits(c) and can_acquire(c))
+		return c.is_gear() and not c.shelved and _suits(c) and can_acquire(c))
 	return _draw_offers(pool, PICK_OPTIONS, Callable(), 0.0, false)
+
+
+## A hero pick always has PICK_OPTIONS choices while there are enough: your own heroes from the
+## reserve first, then (not for a replacement) those of the class's starting deck, then any
+## hero you could recruit. Never one you own: the pick has to bring an extra hero.
+func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
+	var groups: Array = [reserve]
+	if exclude.is_empty():
+		groups.append(player_class.starting_deck)
+	groups.append(_recruit_pool())
+	for group: Array in groups:
+		var pool: Array = []
+		for c: CardData in group:
+			if _is_hero(c) and not c.shelved and _suits(c) and can_acquire(c) \
+					and not options.has(c) and not exclude.has(c) and not pool.has(c) and find_instance(c) == null:
+				pool.append(c)
+		if options.size() < PICK_OPTIONS and not pool.is_empty():
+			options.append_array(_draw_offers(pool, PICK_OPTIONS - options.size(), Callable(), 0.0, false))
 
 
 func _recruit_pool() -> Array:

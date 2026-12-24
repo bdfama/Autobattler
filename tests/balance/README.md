@@ -104,3 +104,8 @@
   Changed: `mult_hp_per_act` 12 / 4.5 / 6, `boss_attack_factor` 0.3, `solo_damage_factor` 1.1, `enemy_hp_per_act` of the Mage 4.2 / 3 / 2.8, Arcane Flow
   without energy, weaker bosses in world 1, a weaker Moth Empress. `SET=class=4/3/2` tries other values of `enemy_hp_per_act`. Without recipes and with
   `ORDER=0.6` 50 / 70% (20 runs). The Moth Empress is still the hardest boss, for the Mage in world 1 and in the final.
+- 2026-12-24, low start and strong end for Davy (Power, card damage x0.25, hero attack x1.6 with the same skill power, `STACK_POWER` 5, fallen
+  heroes gone for good). `DMG=1` prints one line per fight: act, floor, kind, won, seconds, damage of You, damage of heroes, enemy HP, biggest
+  hit, best Mult, hero levels, fallen. 32 runs per class (seeds from 900), before -> after: biggest hit of the first fight warrior
+  6,557 -> 780, mage 8,668 -> 2,207; of the last boss 7,380 -> 33,032 and 55,598 -> 232,822; share of the warrior's heroes in the first
+  fight 8 -> 32%. Clear: warrior 37% (50% on 20 other seeds), mage 43%.

@@ -21,8 +21,8 @@ target = 4
 
 [sub_resource type="Resource" id="Resource_67rax"]
 script = ExtResource("4_tebfv")
-amount = 80
-per_level = 40
+amount = 20
+per_level = 10
 target = 2
 
 [resource]

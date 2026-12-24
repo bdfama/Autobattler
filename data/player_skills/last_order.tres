@@ -14,8 +14,8 @@ per_level = 10
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("x1")
-amount = 800
-per_level = 200
+amount = 200
+per_level = 50
 target = 7
 
 [resource]

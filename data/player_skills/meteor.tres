@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("damage_effect")
-amount = 140
-per_level = 200
+amount = 35
+per_level = 50
 target = 2
 
 [sub_resource type="Resource" id="E1"]
@@ -32,6 +32,5 @@ art = ExtResource("a")
 flavor_text = "The sky answers."
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
 max_uses = 0
-aim_radius = 2.6
 charge_seconds = 22.0
 in_reward_pool = false

@@ -102,6 +102,8 @@ var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
 var _casting: Dictionary = {}
+## Power of the run (RunState.power): multiplies the same damage as the Mult. Set it before start().
+var power: float = 1.0
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
@@ -172,6 +174,8 @@ var _reaction_damage: float = 0.0
 ## Kind of the encounter being fought; picks the enemy HP factor.
 var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
 var _class_hp: float = 1.0
+## Floors of this world before this fight.
+var _floors_done: int = 0
 
 
 ## heroes: Array of {"card": CardInstance, "cell": Vector2i}.
@@ -184,6 +188,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	rules = p_rules
 	_class_hp = p_class_hp
 	mult = TeamMult.new(rules, _emit)
+	mult.scale_gains(rules.mult_gain_factor(act))
 	recipes = RecipeRules.new(self)
 	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
@@ -202,6 +207,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	_hero_count = heroes.filter(func(entry: Dictionary) -> bool: return not entry["card"].data.is_totem()).size()
 	_run_max_hp = player_max_hp
 	_act_number = act
+	_floors_done = maxi(floor_number - 1, 0)
 	_setup_you(floor_number, act)
 	var hero_cells: Dictionary = {}
 	for entry in heroes:
@@ -642,7 +648,7 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i, scaling:
 	var hp_mult := stat_mult
 	var attack_mult := stat_mult
 	if team == Team.ENEMY:
-		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number) * _class_hp
+		hp_mult *= _enemy_hp_factor() * mult_hp_factor(rules, _act_number) * _class_hp * pow(1.0 + rules.enemy_hp_per_floor, _floors_done)
 		attack_mult *= _enemy_attack_factor()
 	if data.hero_class != null and team == Team.PLAYER:
 		hp_mult = data.hp_at(level, 1.0) / data.max_hp
@@ -3319,11 +3325,11 @@ func _after_armor(damage: float, source: BattleUnit, target: BattleUnit, element
 	return damage
 
 
-## The Mult on a hit: only your side's damage to enemies (uncredited damage counts as yours).
+## The Mult and the Power on a hit: only your side's damage to enemies (uncredited damage counts as yours).
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return mult.hit_value() if _mult_override < 0.0 else _mult_override
+	return power * (mult.hit_value() if _mult_override < 0.0 else _mult_override)
 
 
 ## What each element of the wheel is strong against.
