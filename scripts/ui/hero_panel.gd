@@ -74,7 +74,7 @@ func _identity(hero: CardInstance) -> Control:
 	column.custom_minimum_size = Vector2(120, 0)
 	column.add_theme_constant_override("separation", 0)
 	var picture := PieceIcon.make_you_picture(64) if hero.is_you else PieceIcon.make_hero_picture(hero.data, 112,
-		48 if hero.data.unit.hero_class != null else 64, PieceIcon.is_hybrid(hero), hero.level, 40)
+		48 if hero.data.unit.hero_class != null else 64, UnitSprite.merged_look(hero), hero.level, 40)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(picture)
 	if hero.is_you:
@@ -87,7 +87,7 @@ func _identity(hero: CardInstance) -> Control:
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.custom_minimum_size = Vector2(120, 0) # Else it wraps per letter before layout.
 	column.add_child(name_label)
-	if hero.bond > 0:
+	if hero.bond > 0 and RunState.rules.hearts_enabled:
 		var hearts := BondHearts.create(hero.bond, 2)
 		hearts.name = "Hearts"
 		column.add_child(hearts)

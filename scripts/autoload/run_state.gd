@@ -16,6 +16,7 @@ const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms", &"recipes
 const TOTEM_OFFERS := 3
 const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 const PICK_OPTIONS := 3 ## Heroes or skills to choose from in one pick.
+const SHOP_FALLEN := 3 ## Fallen heroes a shop sells back at most.
 const LOW_HP_WIN := 15 ## "Win with low HP" unlock goal: fewer HP than this.
 
 var active: bool = false
@@ -32,6 +33,8 @@ var spent: Array[CardInstance] = []
 ## Heroes and gear from your deck that you don't have yet. Hero and skill picks come from
 ## here; rewards keep offering the gear.
 var reserve: Array[CardData] = []
+## Heroes that died this run, as they were; shops sell them back (buy_back).
+var fallen: Array[CardInstance] = []
 ## Choices waiting for the player, oldest first: {"kind": &"deck_hero" | &"deck_skill" |
 ## &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
 ## The deck_hero pick that replaces a fallen hero also has "level": int and "exclude": Array[CardData].
@@ -156,6 +159,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	gold = player_class.starting_gold
 	deck.clear()
 	spent.clear()
+	fallen.clear()
 	_rolled_gold = -1
 	last_interest = 0
 	shop_rerolls = 0
@@ -194,8 +198,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
-	_queue_pick(&"deck_hero")
-	_queue_pick(&"deck_skill")
+	_queue_pick(&"deck_hero", &"start")
+	_queue_pick(&"deck_skill", &"start")
 	current_node = -1
 	gems_earned = 0
 	pending_relic_choice = false
@@ -749,6 +753,71 @@ func available_nodes() -> Array[int]:
 	return result
 
 
+## The choices the map still holds, so it can announce them: node index -> Array of
+## {"id": StringName, "sure": bool} for every node still reachable (from `from` if that is one of
+## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero", &"recruit",
+## &"tile" or &"totem", &"relic", &"recipe", &"reward" (also "count": picks), &"fallen".
+## Only the hero pick can be unsure: it depends on the path. Changes nothing, no rng.
+func choices_ahead(from: int = -1) -> Dictionary:
+	var result := {}
+	var start := available_nodes()
+	if start.has(from):
+		start = [from]
+	var wins := {} ## Node index -> {won fights of this world before it: true}, over all paths.
+	for index in start:
+		wins[index] = {world_wins: true}
+	var bosses := 0 ## Boss floors passed; each has one node.
+	for node in map: # In floor order.
+		if not wins.has(node.index):
+			continue
+		var before: Dictionary = wins[node.index]
+		var elite := node.type == MapNode.Type.ELITE
+		var boss := node.type == MapNode.Type.BOSS
+		var list: Array[Dictionary] = []
+		var add := func(id: StringName, sure: bool = true) -> void: list.append({"id": id, "sure": sure})
+		if node.is_battle() and not boss:
+			for win in rules.hero_pick_wins:
+				if before.has(win - 1):
+					add.call(&"hero", before.size() == 1)
+					list.back()["win"] = win
+					break
+		if elite:
+			add.call(&"recruit")
+		if boss:
+			if places_heroes() and _has_tile(buff_tiles.size() + bosses + 1):
+				add.call(&"tile")
+			elif not places_heroes() and bosses_beaten + bosses < BuffTileData.MAX_TIER \
+					and _offer_pool().any(func(c: CardData) -> bool: return c.is_totem()):
+				add.call(&"totem")
+			bosses += 1
+		if elite or boss or node.type == MapNode.Type.TREASURE:
+			add.call(&"relic")
+		if (elite or boss) and rules.recipes_enabled:
+			add.call(&"recipe")
+		if node.is_battle():
+			add.call(&"reward")
+			list.back()["count"] = rules.elite_reward_picks if elite else 1
+		if node.type == MapNode.Type.SHOP and places_heroes() and not fallen.is_empty():
+			add.call(&"fallen")
+		if not list.is_empty():
+			result[node.index] = list
+		for next in node.next:
+			var counts: Dictionary = wins.get_or_add(next, {})
+			for count: int in before:
+				counts[count + int(node.is_battle() and not boss)] = true
+	return result
+
+
+## Won fights still needed in this world for the hero pick; 0 = already given or not coming.
+func wins_to_hero_pick() -> int:
+	for list: Array in choices_ahead().values():
+		if list.any(func(choice: Dictionary) -> bool: return choice["id"] == &"hero"):
+			for win in rules.hero_pick_wins:
+				if win > world_wins:
+					return win - world_wins
+	return 0
+
+
 ## Moves to a map node. Returns the screen to open.
 func enter_node(index: int) -> String:
 	current_node = index
@@ -809,7 +878,7 @@ func interest() -> int:
 ## `player_hp`: the Player's HP at the end of the fight, in fight points (PlayerHp).
 ## `wounds`: CardInstance -> fraction of HP missing for heroes that survived.
 ## `seconds`: length of the fight, -1 if unknown.
-func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] = [], wounds: Dictionary = {},
+func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] = [], wounds: Dictionary = {},
 		seconds: float = -1.0) -> String:
 	# Taken before fallen heroes leave the board.
 	var fingerprint := _fingerprint()
@@ -826,7 +895,7 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	# Whoever fell leaves the board. A hero leaves the run after a won fight (_bury), a totem
 	# goes back to the bench. A revived hero that stood at the end has wounds and stays.
 	var dead: Array[CardInstance] = []
-	for hero in fallen:
+	for hero in downed:
 		if hero.offstage or wounds.has(hero):
 			continue
 		if hero.data.is_totem():
@@ -850,16 +919,17 @@ func finish_battle(winner: String, player_hp: int, fallen: Array[CardInstance] =
 	last_interest = interest()
 	gold += last_interest + last_gold_reward
 	_recharge_spells()
-	_grow_relics(not fallen.is_empty(), team_changed, seconds)
+	_grow_relics(not downed.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	var node_type := map[current_node].type
 	power = power_after_win()
 	if node_type != MapNode.Type.BOSS:
 		world_wins += 1
 		if rules.hero_pick_wins.has(world_wins):
-			_queue_pick(&"deck_hero")
+			_queue_pick(&"deck_hero", &"wins")
+			pending_picks.back()["wins"] = world_wins
 		if node_type == MapNode.Type.ELITE:
-			_queue_pick(&"recruit")
+			_queue_pick(&"recruit", &"elite")
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
 		_grow_bonds()
 	if map[current_node].type == MapNode.Type.BOSS:
@@ -925,11 +995,14 @@ func _bury(dead: Array[CardInstance]) -> void:
 			exclude.append(hero.part)
 		pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool: return e["card"] != hero)
 		remove_card(hero)
+		hero.wound = 0.0
+		fallen.append(hero)
 	var lowest := 0
 	for hero in heroes():
 		lowest = hero.level if lowest == 0 else mini(lowest, hero.level)
 	for hero in dead:
-		_queue_pick(&"deck_hero")
+		_queue_pick(&"deck_hero", &"fallen")
+		pending_picks.back()["fallen"] = hero.data.display_name
 		pending_picks.back()["level"] = replacement_level(lowest, hero.level)
 		pending_picks.back()["exclude"] = exclude
 
@@ -1013,6 +1086,8 @@ func _add_scars(wounds: Dictionary) -> void:
 ## Half a heart for every hero still standing after a hard fight (fallen ones left the board),
 ## or for every companion.
 func _grow_bonds() -> void:
+	if not rules.hearts_enabled:
+		return
 	for hero: CardInstance in board.values() if places_heroes() else companions():
 		if not hero.data.is_totem() and hero.bond < BondData.CLOSE:
 			hero.bond += 1
@@ -1023,7 +1098,7 @@ func _grow_bonds() -> void:
 
 ## A campfire, nobody talked at it yet, and this hero of yours has something to say.
 func can_talk(hero: CardInstance) -> bool:
-	if not active or current_node < 0 or map[current_node].type != MapNode.Type.REST:
+	if not active or not rules.hearts_enabled or current_node < 0 or map[current_node].type != MapNode.Type.REST:
 		return false
 	if _talk_key == Vector2i(act, current_node) or hero == null or not deck.has(hero):
 		return false
@@ -1108,6 +1183,8 @@ func _answer_order(bond: BondData) -> Array[int]:
 
 ## The hero you are in love with, or null.
 func beloved() -> CardInstance:
+	if not rules.hearts_enabled:
+		return null
 	for card in deck:
 		if card.bond >= BondData.LOVE and card.data.kind == CardData.Kind.HERO:
 			return card
@@ -1262,9 +1339,11 @@ func _roster_refuses(data: CardData) -> bool:
 	return _is_hero(data) and heroes().size() >= roster_limit() and find_instance(data) == null
 
 
-func _queue_pick(kind: StringName) -> void:
+## `why` tells the screens where the pick comes from: &"start", &"wins", &"fallen" (the pick also
+## gets "fallen": the name of who died), &"elite" or &"campfire". Old saves have none.
+func _queue_pick(kind: StringName, why: StringName = &"") -> void:
 	var options: Array[CardData] = []
-	pending_picks.append({"kind": kind, "options": options})
+	pending_picks.append({"kind": kind, "options": options, "why": why})
 
 
 ## The pick the player has to make now, {} without one. Its options are rolled the first time
@@ -1361,7 +1440,7 @@ func can_recruit() -> bool:
 func rest_recruit() -> bool:
 	if not can_recruit():
 		return false
-	_queue_pick(&"recruit")
+	_queue_pick(&"recruit", &"campfire")
 	changed.emit()
 	return true
 
@@ -1482,6 +1561,12 @@ func board_layout() -> BoardLayout:
 		encounter.arena() if encounter != null else &"")
 	layout.add_tiles(buff_tiles)
 	return layout
+
+
+## True if _offer_tiles() of this tier would offer anything.
+func _has_tile(tier: int) -> bool:
+	return tier <= BuffTileData.MAX_TIER and BoardLayout.TILE_CELLS.keys().any(
+			func(zone: UnitData.Zone) -> bool: return not CardDB.buff_tiles(tier, zone).is_empty())
 
 
 ## The n-th boss offers tier n: one random tile per zone.
@@ -1923,7 +2008,8 @@ func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
 
-## Two spells of the deck with uses left, neither merged yet, while a merge is left.
+## Two spells of the deck with uses left, neither merged yet, while a merge is left. The class's own
+## cards (CardInstance.unlimited) never merge.
 func can_merge_spells(a: CardInstance, b: CardInstance) -> bool:
 	return merges_left > 0 and are_mergeable_spells(a, b)
 
@@ -1934,45 +2020,64 @@ func are_mergeable_spells(a: CardInstance, b: CardInstance) -> bool:
 		return false
 	for card: CardInstance in [a, b]:
 		if card == null or card.data == null or not card.data.is_castable() or card.data.is_merged_spell() \
-				or card.uses_left == 0 or not deck.has(card):
+				or card.unlimited or card.uses_left == 0 or not deck.has(card):
 			return false
 	return true
 
 
 ## `a` becomes the merged spell, one level above the highest and with all its uses; `b` leaves the run.
-func merge_spells(a: CardInstance, b: CardInstance) -> String:
+## `perk_pick`: which of spell_merge_perks() it gets.
+func merge_spells(a: CardInstance, b: CardInstance, perk_pick := 0) -> String:
 	if not can_merge_spells(a, b):
 		return "These spells can't be merged."
-	var highest := maxi(a.level, b.level)
 	var names := [a.data.display_name, b.data.display_name]
+	var perk := _merge_perk(a, b, perk_pick)
 	merges_left -= 1
-	_blend_spells(a, a, b)
+	_blend_spells(a, a, b, perk)
 	_move_level_ups(b, a)
-	if a.level > highest:
-		_queue_level_up(a, [a])
 	remove_card(b)
 	return "%s and %s merged into one spell!" % names
 
 
 ## A throwaway copy showing the result of merge_spells(), or null. Changes nothing.
-func spell_merge_preview(a: CardInstance, b: CardInstance) -> CardInstance:
+func spell_merge_preview(a: CardInstance, b: CardInstance, perk_pick := 0) -> CardInstance:
 	if not can_merge_spells(a, b):
 		return null
 	var copy := CardInstance.new()
-	_blend_spells(copy, a, b)
+	_blend_spells(copy, a, b, _merge_perk(a, b, perk_pick))
 	return copy
 
 
+## The perks to choose from when these spells merge. The same pair keeps the same ones, whichever
+## leads and however often you look, and looking doesn't touch the run's dice.
+func spell_merge_perks(a: CardInstance, b: CardInstance) -> Array[PerkData]:
+	if not can_merge_spells(a, b):
+		return []
+	var merged := CardInstance.new()
+	_blend_spells(merged, a, b)
+	var ids := ["%s%d" % [a.data.id, a.level], "%s%d" % [b.data.id, b.level]]
+	ids.sort()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([rng.seed, ids])
+	return _perk_options(merged, dice)
+
+
+func _merge_perk(a: CardInstance, b: CardInstance, index: int) -> PerkData:
+	var options := spell_merge_perks(a, b)
+	return null if options.is_empty() else options[clampi(index, 0, options.size() - 1)]
+
+
 ## Makes `into` the merged spell of `a` (which may be the same card) and `b`.
-func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance) -> void:
+func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance, extra: PerkData = null) -> void:
 	var perks := a.perks.duplicate()
 	for perk in b.perks:
 		if perk.stackable or not perks.has(perk):
 			perks.append(perk)
+	if extra != null:
+		perks.append(extra)
 	into.level = mini(maxi(a.level, b.level) + 1, rules.max_level)
 	into.data = CardData.merge_of(a.data, b.data)
 	into.perks = perks
-	into.unlimited = a.unlimited or b.unlimited
 	into.uses_left = into.max_uses_now()
 
 
@@ -1997,18 +2102,24 @@ const PERK_CHOICES := 3
 func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> void:
 	if card.data.is_totem():
 		return
+	var options := _perk_options(card, rng)
+	if not options.is_empty():
+		var entry := {"card": card, "options": options}
+		if not copies.is_empty():
+			entry["copies"] = copies
+		pending_level_ups.append(entry)
+
+
+## Up to PERK_CHOICES perks this card can still use.
+func _perk_options(card: CardInstance, dice: RandomNumberGenerator) -> Array[PerkData]:
 	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
 		if p.spell_cost < 0 and card.get_cost() == 0 or p.spell_uses > 0 and card.max_uses_now() < 0:
 			return false
 		return p.stackable or not card.perks.has(p))
 	var options: Array[PerkData] = []
 	while options.size() < PERK_CHOICES and not pool.is_empty():
-		options.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	if not options.is_empty():
-		var entry := {"card": card, "options": options}
-		if not copies.is_empty():
-			entry["copies"] = copies
-		pending_level_ups.append(entry)
+		options.append(pool.pop_at(dice.randi_range(0, pool.size() - 1)))
+	return options
 
 
 func has_pending_level_up() -> bool:
@@ -2081,7 +2192,46 @@ func level_after_acquire(data: CardData) -> int:
 
 
 func can_acquire(data: CardData) -> bool:
-	return level_after_acquire(data) <= rules.max_level and not _roster_refuses(data)
+	return level_after_acquire(data) <= rules.max_level and not _roster_refuses(data) and not _is_fallen(data)
+
+
+# ---------------------------------------------------------------- fallen heroes
+
+## A fallen hero, or the half merged into it, is offered nowhere else: it can't come back twice.
+func _is_fallen(data: CardData) -> bool:
+	return fallen.any(func(hero: CardInstance) -> bool: return hero.data == data or hero.part == data)
+
+
+func buy_back_price(hero: CardInstance) -> int:
+	return hero.data.get_shop_price() + rules.buy_back_level_price * (hero.level - 1)
+
+
+## Room in the roster for this fallen hero.
+func can_buy_back(hero: CardInstance) -> bool:
+	return places_heroes() and fallen.has(hero) and heroes().size() < roster_limit()
+
+
+## Pays for a fallen hero, who returns to the bench as it was. "" if that can't be done.
+func buy_back(hero: CardInstance) -> String:
+	if not can_buy_back(hero) or gold < buy_back_price(hero):
+		return ""
+	fallen.erase(hero)
+	# One love per run: not if you found another since.
+	if rules.hearts_enabled and beloved() != null:
+		hero.bond = mini(hero.bond, BondData.CLOSE)
+	deck.append(hero)
+	spend_gold(buy_back_price(hero)) # Emits `changed`.
+	return "%s joins your bench." % hero.data.display_name
+
+
+## The fallen heroes a shop shows, highest level first.
+func _shop_fallen() -> Array[CardInstance]:
+	var list: Array[CardInstance] = []
+	if places_heroes():
+		list.assign(fallen)
+		list.sort_custom(func(a: CardInstance, b: CardInstance) -> bool:
+			return a.level > b.level or (a.level == b.level and a.uid < b.uid))
+	return list.slice(0, SHOP_FALLEN)
 
 
 # ---------------------------------------------------------------- curses
@@ -2204,15 +2354,18 @@ func random_cards(count: int, with_heroes := true) -> Array[CardData]:
 	return picked
 
 
-## The shop's fixed card sections: "heroes", "gear" (items and skills) and "cards" (castable).
+## The shop's fixed card sections: "fallen" (your dead heroes as CardInstance, buy_back(); they take
+## places of "heroes" and stay after a reroll), "heroes", "gear" (items and skills) and "cards" (castable).
 ## Same pool and odds inside a kind as random_cards; a kind that runs out gives fewer.
 ## Cards in `shown` (the offers before a reroll) only come back to fill a section up.
 ## Relics are offered separately (random_relics, rules.shop_relics).
 func shop_offers(shown: Array[CardData] = []) -> Dictionary:
 	var pool := _offer_pool()
+	var returning := _shop_fallen()
 	return {
+		"fallen": returning,
 		"heroes": _hero_offers(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
-				rules.shop_heroes, true, shown),
+				maxi(rules.shop_heroes - returning.size(), 0), true, shown),
 		"gear": _shop_section(pool.filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.HERO and not c.is_castable()),
 				rules.shop_gear, Callable(), 0.0, false, shown),
 		"cards": _shop_section(pool.filter(func(c: CardData) -> bool: return c.is_castable()),

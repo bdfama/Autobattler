@@ -27,7 +27,7 @@
     ["elites", "A strong fight with better rewards (a relic, 2 of 5 cards, a recipe page, a new hero for the Warrior). One enemy curses you after elite_curse_turns turns, unless it dies first."],
     ["rewards", "Normal fight: gold and 1 of 4 cards. Elite: see elites. Boss: a relic, a recipe page and a buff tile (Warrior) or a totem (Mage). Interest: 1 gold per 10 gold held, at most 10 per fight."],
     ["relics", "Relics work for the whole run and there is no limit to how many you own."],
-    ["long_fights", "From fury_seconds on, every hit of both sides grows by fury_per_second per second. From overtime_seconds on, every enemy also hurts the player each second. After max_battle_seconds the fight is lost."]
+    ["long_fights", "From fury_seconds on, every hit of both sides grows by fury_per_second per second. Overtime: from turn overtime_turn (boss_overtime_turn in a boss fight) on, the player loses HP at the end of every turn: overtime_loss percent of max HP the first time and that much more every turn. When turn max_turns ends and an enemy still stands, the fight is lost."]
   ],
   "formulas": [
     ["enemy_scaling", "1 + enemy_scaling_per_floor x (floor - 1) + enemy_scaling_per_act x (world - 1)", "World 2, floor 1: 1 + 0 + 3.5 = 4.5"],

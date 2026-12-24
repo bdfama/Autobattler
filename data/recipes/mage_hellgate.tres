@@ -10,5 +10,5 @@ for_class = &"mage"
 order = Array[int]([4, 3, 3, 4])
 text = "Burns every enemy, twice as long."
 fx = &"hole"
-power = 0.4
+power = 0.3
 burn = 12

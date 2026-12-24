@@ -10,5 +10,5 @@ for_class = &"mage"
 order = Array[int]([4, 5, 3, 1])
 text = "Your next Mult starts at x2.0."
 fx = &"four"
-power = 0.37
+power = 0.28
 next_mult = 2.0

@@ -14,6 +14,7 @@ var _recipes: Array[RecipeData] = []
 var _take: Callable
 var _skip_offer: Callable
 var _done := false
+var _why := "" ## Where the offer comes from, "" in a shop.
 
 
 func setup(title: String, recipes: Array[RecipeData], take: Callable, skip_offer: Callable = Callable()) -> RecipePagePicker:
@@ -31,6 +32,12 @@ static func open_offer(host: Control) -> RecipePagePicker:
 		return null
 	var picker := RecipePagePicker.new().setup("Choose a page", RunState.recipe_offer,
 			RunState.take_recipe_offer, RunState.skip_recipe_offer)
+	if RunState.current_node >= 0:
+		match RunState.map[RunState.current_node].type:
+			MapNode.Type.ELITE:
+				picker._why = "Elite defeated"
+			MapNode.Type.BOSS:
+				picker._why = "Boss defeated"
 	host.add_child(picker)
 	return picker
 
@@ -47,8 +54,12 @@ func _ready() -> void:
 	var column := UiKit.centered_column(self, 20)
 	column.add_child(UiKit.title(_title))
 	var upgrades := _recipes.all(func(r: RecipeData) -> bool: return r.is_boost() or RecipeKit.book().known(r.id))
-	var hint := UiKit.label("Upgrade your recipes for this run." if upgrades
-			else "Learn a recipe, or upgrade one you know for this run.", 17, UiKit.MUTED)
+	var words := "Upgrade your recipes for this run." if upgrades \
+			else "Learn a recipe, or upgrade one you know for this run."
+	if _why != "":
+		words = "%s: %s" % [_why, words.left(1).to_lower() + words.substr(1).trim_suffix(".")]
+	var hint := UiKit.label(words, 17, UiKit.MUTED)
+	hint.name = "Why"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)
 	var row := HBoxContainer.new()

@@ -31,6 +31,7 @@ func run() -> void:
 	await _test_player_skills_and_jump()
 	await _test_player_hp()
 	await _test_turns()
+	await _test_turn_limit()
 	await _test_first_placement()
 	await _test_no_energy()
 	await _test_damage_preview()
@@ -271,8 +272,36 @@ func _test_recipe_slot() -> void:
 		await t.process_frame
 	t.check(_screen.sim.finished or not _screen.sim.planning or _screen.sim.turn > turn, "then the turn ends")
 	await _close()
+	await _test_burn()
 	_save._recipe_data = data
 	_save._recipe_books.clear()
+
+
+## A curse is burned in the slot from Mult x2 on and leaves the run.
+func _test_burn() -> void:
+	var state: Node = t.root.get_node("RunState")
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_screen.speed = 4.0
+	_give(["hex", "mist_step", "mist_step", "mist_step"])
+	var cards: Array = _screen.hand.duplicate()
+	var hex: CardInstance = cards[0]
+	state.deck.append(hex)
+	_screen._on_card_clicked(hex)
+	t.check(_screen._hint.text.contains("At Mult x2") and not _screen.slot_card(hex)
+			and _screen._hand_view.card_of(hex).outcome != "burn", "below x2 a curse stays out")
+	_screen.sim.mult.add(state.rules.recipe_burn_mult, &"cards")
+	_screen._refresh_hand()
+	var view = _screen._hand_view.card_of(hex)
+	_screen._on_card_clicked(hex)
+	t.check(view.outcome == "burn" and not view.dimmed and _screen._hint.text.begins_with("Drag it into"), "from x2 it glows")
+	t.check(_screen.slot_card(hex) and _screen.take_back(0) and _screen.hand.has(hex) and state.deck.has(hex), "taken back")
+	for card: CardInstance in cards:
+		_screen.slot_card(card)
+	t.check(_screen.brew_slot(), "brewed with a curse")
+	await _finish_brew()
+	t.check(not state.deck.has(hex) and not _screen.deck.all_cards().has(hex)
+			and _screen.deck.all_cards().has(cards[1]), "the curse is burned, the others come back")
+	await _close()
 
 
 func _test_rail_hand_rail() -> void:
@@ -448,13 +477,33 @@ func _test_player_hp() -> void:
 
 
 ## End turn, the running turn and the block you see.
+func _test_turn_limit() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	var warning: Label = _screen._turn.get_node("Warning")
+	var from := sim.overtime_start()
+	var last := sim.rules.max_turns
+	var texts := {1: "", from - 1: "Overtime from next turn", from: "End of turn: -%d%% HP" % sim.overtime_hp(from),
+		last - 1: "Fight lost after turn %d!" % last, last: "Last turn!"}
+	for turn: int in texts:
+		sim.turn = turn
+		_screen._show_turn()
+		t.check(warning.text == texts[turn], "turn %d warns \"%s\": %s" % [turn, texts[turn], warning.text])
+		t.check(warning.get_minimum_size().x <= _screen._turn.size.x, "the warning of turn %d fits" % turn)
+	_screen._apply_events([{"type": "overtime", "turn": from, "percent": 3}] as Array[Dictionary])
+	t.check(_screen.get_node("Banner").text == "Overtime!" and _screen._log.get_parsed_text().contains("3% HP"), "overtime is announced")
+	_screen._apply_events([{"type": "time_up"}] as Array[Dictionary])
+	t.check(_screen.get_node("Banner").text == "Out of time" and _screen._log.get_parsed_text().contains("Out of time"), "time up is announced")
+	_close()
+
+
 func _test_turns() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var sim: BattleSim = _screen.sim
 	var turn = _screen._turn
 	_screen.energy = 10
 	_give(["fireball"])
-	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Your turn · Turn 1" and not turn.is_glowing(), "your turn")
+	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Turn 1 / %d" % sim.rules.max_turns and not turn.is_glowing(), "your turn")
 	for i in 5:
 		_screen._process(0.5)
 	t.check(sim.tick == 0, "the fight stands still while you plan")
@@ -465,7 +514,7 @@ func _test_turns() -> void:
 	t.check(not sim.planning and turn.button.disabled and _screen.hand.is_empty(), "Space ends the turn, the hand is thrown away")
 	_screen.speed = 4.0
 	_screen._process(0.5)
-	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Fight! · Turn 1" \
+	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Turn 1 / %d" % sim.rules.max_turns \
 			and _screen._hand_view.modulate != Color.WHITE and turn.get_node("Progress").visible, "everyone fights, the hand is dimmed")
 	_give(["fireball"])
 	t.check(not _screen.cast(_screen.hand[0]) and _screen.hand.size() == 1 and not _screen.end_turn(), "nothing is played meanwhile")

@@ -106,6 +106,8 @@ static func resume() -> String:
 		RunState.ensure_player_skills()
 		RunState.settle_class()
 		RunState.settle_charms()
+		if not RunState.rules.hearts_enabled:
+			RunState.last_bond_gains.clear()
 		RunState.settle_power()
 		if won_now:
 			checkpoint(data["screen"]) # At once, so the win is paid only once.
