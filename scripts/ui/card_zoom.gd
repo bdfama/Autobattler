@@ -184,7 +184,7 @@ func _build_card(info: Dictionary) -> void:
 			else "Uses: unlimited", UiKit.INK)
 	var turns: int = info.get("turns", 0)
 	if turns > 0:
-		_add_line(box, "Charges in %d turn%s" % [turns, "" if turns == 1 else "s"], UiKit.INK)
+		_add_line(box, GameRules.ready_every_text(turns), UiKit.INK)
 	if info.get("caster", "") != "":
 		_add_line(box, "Cast by %s" % info["caster"], UiKit.INK)
 	var reach: int = info.get("range", 0)

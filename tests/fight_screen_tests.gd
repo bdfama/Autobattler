@@ -637,7 +637,7 @@ func _test_card_zoom() -> void:
 	_apply()
 	var zoom = _right(_screen._hand_view.card_for_unit(unit))
 	t.check(zoom != null and _rules_fit(zoom) and _text_of(zoom).contains("Cast by %s" % unit.display_name)
-			and _text_of(zoom).contains("Charges in"), "a skill card large, with caster and turns: %s" % _text_of(zoom))
+			and _text_of(zoom).contains("Ready "), "a skill card large, with caster and turns: %s" % _text_of(zoom))
 	_shut(zoom, MOUSE_BUTTON_LEFT)
 	t.check(not zooms.is_open(), "a click closes it")
 	var rail_tile = _screen._rail.tile_of(unit)
