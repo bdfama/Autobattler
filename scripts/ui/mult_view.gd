@@ -32,7 +32,6 @@ var trail: Array = []
 
 var _number := Label.new()
 var _combo := Label.new()
-var _power := Label.new()
 var _last := Control.new()
 var _last_icon: TextureRect
 var _last_bridge: TextureRect
@@ -57,12 +56,6 @@ func _init() -> void:
 	_combo = _outlined(24, UiKit.TRIM_LIGHT)
 	_combo.name = "Combo"
 	add_child(_combo)
-	_power = _outlined(20, UiKit.COIN_COLOR)
-	_power.name = "Power"
-	_power.position = Vector2(0, -26)
-	_power.tooltip_text = "Power multiplies all damage of your team. Every won fight adds to it: elites more, bosses most."
-	_power.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(_power)
 	_build_last()
 	_trail_row.name = "Trail"
 	_trail_row.position = Vector2(0, 70)
@@ -277,11 +270,6 @@ func show_sealed(element: int) -> void:
 	label.add_theme_constant_override("outline_size", 6)
 	_seal.add_child(label)
 	add_child(_seal)
-
-
-## The Power of the run (RunState.power), above the Mult.
-func set_power(power: float) -> void:
-	_power.text = "Power x%s" % number_of(power)
 
 
 static func rule_text() -> String:

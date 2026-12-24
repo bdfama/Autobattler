@@ -19,7 +19,6 @@ TESTS = {
     "enemy_attack_up_25": "enemy_attack_factor=0.4375,elite_attack_factor=0.3875,boss_attack_factor=0.375",
     "less_hp_worlds_2_3": "hp=2.2/1.7/2.8",
     "mult_gains_up_50": "mult_same=0.3,mult_opposite=0.75,mult_bridge=0.6",
-    "power_per_win_1.08": "power_per_win=1.08",
     "detonate_factor_3": "detonate_factor=3",
 }
 

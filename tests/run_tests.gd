@@ -93,7 +93,6 @@ func _initialize() -> void:
 	if _mine(): _test_buff_tile_rules()
 	if _mine(): _test_element_wheel()
 	if _mine(): _without_mult_gain(_test_reactions)
-	if _mine(): _without_mult_gain(_test_power)
 	if _mine(): _test_combo_types()
 	if _mine(): _test_player_skills()
 	if _mine(): await _test_player_skill_bar()
@@ -2625,27 +2624,6 @@ func _test_element_wheel() -> void:
 	check(hit["amount"] == 15 and hit["effect"] == 1, "a strong hit: %s" % hit)
 
 
-func _test_power() -> void:
-	var losses: Array[int] = []
-	for power: float in [1.0, 4.0]:
-		var sim := _sim([], "golem_pair")
-		sim.power = power
-		var foe := sim.units[0]
-		_clear_defenses(foe)
-		foe.max_hp = 100000
-		foe.hp = 100000
-		sim.deal_damage(sim.commander, foe, 10)
-		sim.lose_hp(foe, 10, "Poison", sim.commander)
-		losses.append(foe.max_hp - foe.hp)
-		var hp := sim.commander.hp
-		sim.lose_hp(sim.commander, 10, "Poison", foe)
-		losses.append(hp - sim.commander.hp)
-	check(losses[2] == losses[0] * 4 and losses[0] > 0, "Power multiplies your damage: %s" % [losses])
-	check(losses[1] == losses[3], "not the damage you take")
-	check(lib.rules.power_per_win > 1.0 and lib.rules.power_per_elite > lib.rules.power_per_win
-		and lib.rules.power_per_boss > lib.rules.power_per_elite, "harder fights give more Power")
-
-
 func _test_reactions() -> void:
 	var sim := _sim([], "golem_pair")
 	var foe := sim.units[0]
@@ -2837,9 +2815,10 @@ func _test_rule_relics() -> void:
 				if with_relic == 1:
 					active.append(relic)
 				var sim := BattleSim.new(lib.rules, 50, 50, team, encounters[setup % encounters.size()], 6, active, 20 + setup, 2, null, {relic.id: 3})
-				sim.power = 6.0 # Twice what a run has there: this team plays no cards, and somebody must die.
 				for unit in sim.units:
 					if unit.team == BattleSim.Team.ENEMY:
+						unit.max_hp = maxi(unit.max_hp / 3, 1) # This team plays no cards, and somebody must die.
+						unit.hp = unit.max_hp
 						unit.attack = int(unit.attack * 0.35) # The same reason: skills need a few turns to show a relic.
 				sim.run_to_end()
 				check(sim.finished, "%s: the fight ends" % relic.id)
