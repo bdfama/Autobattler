@@ -33,5 +33,4 @@ art = ExtResource("a")
 flavor_text = "Links two allies to share healing and sustain."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("E1")])
-max_uses = 2
 aim_radius = 2.6

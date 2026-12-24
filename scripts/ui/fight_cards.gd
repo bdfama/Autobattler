@@ -89,7 +89,7 @@ static func card_face(card: CardInstance) -> Dictionary:
 		"picture": picture, "pixel": pixel,
 		"text": data.merge_face_text(card.effect_level()) if data.is_merged_spell() else data.build_description(card.level), "cost": str(card.get_cost()),
 		"portrait": null, "rarity": data.rarity if UiKit.has_rarity(data) else -1,
-		"chip": "%dx" % card.uses_left if card.uses_left > 0 else "", "range": 0, "level": card.level, "card": card}
+		"chip": "", "range": 0, "level": card.level, "card": card}
 
 
 ## CardFace info of one of your own skills (the Q and W tiles).

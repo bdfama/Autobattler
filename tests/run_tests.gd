@@ -52,7 +52,7 @@ func _initialize() -> void:
 	if _mine(): _test_skills_and_combos()
 	if _mine(): _test_bench_and_bag()
 	if _mine(): _test_spell_upgrades_and_passives()
-	if _mine(): _test_spell_refill()
+	if _mine(): _test_deck_comes_back()
 	if _mine(): _test_descriptions()
 	if _mine(): _test_notes()
 	if _mine(): _test_damage_block_thorns()
@@ -474,12 +474,12 @@ func _test_spell_upgrades_and_passives() -> void:
 	for i in 3:
 		run.deck.append(CardInstance.new(card("fireball")))
 	run.acquire(card("fireball"))
-	check(run.deck.size() == 3 and run.deck.all(func(c: CardInstance) -> bool: return c.level == 2 and c.uses_left == 4),
-		"a new copy upgrades all copies and gives +1 use")
+	check(run.deck.size() == 3 and run.deck.all(func(c: CardInstance) -> bool: return c.level == 2),
+		"a new copy upgrades all copies")
 	check(run.pending_level_ups.size() == 1 and run.pending_level_ups[0]["options"].size() == 3, "a spell upgrade offers 3 perks")
-	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_deep_reserves"]
+	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_insight"]
 	run.choose_perk(0)
-	check(run.deck.all(func(c: CardInstance) -> bool: return c.uses_left == 7 and c.perks.size() == 1), "a spell perk works on every copy")
+	check(run.deck.all(func(c: CardInstance) -> bool: return c.perks.size() == 1), "a spell perk works on every copy")
 	run.deck.clear()
 
 	var damage := func(perk_ids: Array) -> int:
@@ -512,42 +512,26 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(card("flame_edge").build_description(1) == "Passive: +20 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
 
 
-## Spent spells leave the deck but come back on a refill; removed cards don't.
-func _test_spell_refill() -> void:
+## Cards never run out: what you play goes to the discard and is dealt again, the whole fight.
+func _test_deck_comes_back() -> void:
 	var run: Node = root.get_node("RunState")
 	run.rules = lib.rules
 	run.deck.clear()
-	run.spent.clear()
-	run.board.clear()
-	run.pending_level_ups.clear()
-	for i in 3:
+	for i in 6:
 		run.deck.append(CardInstance.new(card("fireball")))
-	check(not run.can_refill_spells() and run.refill_spells() == 0, "full spells need no refill")
-	var first: CardInstance = run.deck[0]
-	var removed: CardInstance = run.deck[2]
-	for i in 3:
-		run.use_spell(first)
-	run.use_spell(run.deck[0])
-	check(run.deck.size() == 2 and run.spent == [first], "a used up spell moves to spent")
-	run.remove_card(removed)
-	run.acquire(card("fireball"))
-	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_deep_reserves"]
-	run.choose_perk(0)
-	check(first.level == 2 and first.perks.size() == 1 and first.uses_left == 0, "spent copies level up but stay empty")
-	check(run.can_refill_spells() and run.refill_spells() == 2, "refill counts used and spent cards")
-	check(run.deck.size() == 2 and run.spent.is_empty() and not run.deck.has(removed), "spent cards return, removed ones don't")
-	check(run.deck.all(func(c: CardInstance) -> bool: return c.uses_left == 7 and c.max_uses_now() == 7), "refilled copies are equal")
-	# All copies spent: taking the spell again still upgrades them.
-	for c: CardInstance in run.deck.duplicate():
-		for i in 7:
-			run.use_spell(c)
-	check(run.deck.is_empty() and run.level_after_acquire(card("fireball")) == 3, "a spent spell is still owned")
-	run.acquire(card("fireball"))
-	check(run.deck.is_empty() and run.spent.all(func(c: CardInstance) -> bool: return c.level == 3), "it levels up while spent")
-	run.refill_spells()
-	check(run.deck.size() == 2 and run.deck[0].uses_left == 8, "and comes back at the new level")
+	var owned: Array = run.deck.duplicate()
+	var fight: FightDeck = run.fight_deck()
+	var played: Dictionary = {}
+	for turn in 12:
+		for c: CardInstance in fight.hand.duplicate():
+			if fight.pay(c):
+				fight.put_away(c)
+				played[c] = int(played.get(c, 0)) + 1
+		fight.end_turn()
+		fight.new_hand()
+	check(played.size() == 6 and played.values().min() >= 4, "every card comes back several times: %s" % [played.values()])
+	check(fight.all_cards().size() == 6 and run.deck == owned, "and none leaves the deck")
 	run.deck.clear()
-	run.pending_level_ups.clear()
 
 
 func _test_acts_and_seasons() -> void:
@@ -643,7 +627,6 @@ func _plain_gear(attack: int, hp: int) -> CardData:
 	var data := CardData.new()
 	data.id = &"plain_gear"
 	data.kind = CardData.Kind.SKILL
-	data.max_uses = 0
 	data.bonus_attack = attack
 	data.bonus_hp = hp
 	return data
@@ -2024,7 +2007,6 @@ func _fresh_run() -> Node:
 	run.current_node = -1
 	run.seed_value = 7
 	run.deck.clear()
-	run.spent.clear()
 	run.board.clear()
 	run.relics.clear()
 	run.relic_stacks.clear()
@@ -2232,7 +2214,7 @@ func _test_campfire_rotation() -> void:
 		for option in options:
 			seen[option] = true
 	check(seen.has(&"free_gems") and seen.has(&"study") and seen.has(&"remove"), "options rotate: %s" % [seen.keys()])
-	check(not seen.has(&"purify") and not seen.has(&"meditate"), "useless options are not offered")
+	check(not seen.has(&"purify"), "useless options are not offered")
 	run.current_node = -1
 	run.deck.clear()
 	run.board.clear()

@@ -90,7 +90,7 @@ func _test_start() -> void:
 			and _heroes_of(run_state.reserve).size() == player.deck_heroes, "%s: all combat cards, the rest waits" % player.id)
 		var own: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return player.own_cards.has(c.data))
 		t.check(own.size() == player.own_cards.size() and own.all(
-			func(c: CardInstance) -> bool: return c.uses_left == -1 and c.max_uses_now() == -1), "%s: own cards never run out" % player.id)
+			func(c: CardInstance) -> bool: return c.own_card), "%s: own cards are marked" % player.id)
 		t.check(_kinds() == [&"deck_hero", &"deck_skill"], "a hero and then a skill to pick")
 	t.check(run_state.hand_size() == 5, "five cards")
 	run_state.act = 3
@@ -444,7 +444,23 @@ func _test_saves() -> void:
 	run_state.world_picks = 0
 	t.check(save_script.resume() == "map", "resumes")
 	t.check(_kinds() == [&"deck_hero", &"deck_skill"] and run_state.next_pick()["options"] == options
-		and run_state.world_picks == 2 and run_state.draw_pile().any(func(c: CardInstance) -> bool: return c.unlimited), "picks are saved")
+		and run_state.world_picks == 2 and run_state.draw_pile().any(func(c: CardInstance) -> bool: return c.own_card), "picks are saved")
+	# A save from when cards had uses: a spent card returns, a perk that no longer exists is dropped.
+	run_state.start_run(warrior, 12)
+	var size: int = run_state.deck.size()
+	var marked: CardInstance = run_state.deck.filter(func(c: CardInstance) -> bool: return c.own_card)[0]
+	marked.perks.append(db.library.perks[&"spell_insight"])
+	run_state.deck.erase(marked)
+	run_state.fallen.append(marked)
+	save_script.checkpoint("map")
+	var text := FileAccess.get_file_as_string(save_script.file_path)
+	text = text.replace("\"own_card\"", "\"unlimited\"").replace("\"fallen\"", "\"spent\"").replace("perks/spell_insight.tres", "perks/spell_deep_reserves.tres")
+	var old := FileAccess.open(save_script.file_path, FileAccess.WRITE)
+	old.store_string(text)
+	old.close()
+	t.check(save_script.resume() == "map", "an old save resumes")
+	var back: CardInstance = run_state.deck.back()
+	t.check(run_state.deck.size() == size and back.data == marked.data and back.own_card and back.perks.is_empty(), "its spent card is in the deck again")
 	run_state.max_hp = 700
 	run_state.hp = 351
 	save_script.checkpoint("map")
@@ -461,8 +477,6 @@ func _test_upgrades() -> void:
 	run_state.upgrade_spell(strike)
 	var copies: Array = run_state.copies_of(strike)
 	t.check(copies.size() == 4 and copies.all(func(c: CardInstance) -> bool: return c.level == 2), "an upgrade counts for every copy")
-	t.check(run_state.pending_level_ups[0]["options"].all(func(p: PerkData) -> bool: return p.spell_uses == 0),
-		"no extra uses for a card without a limit")
 	run_state.choose_perk(0)
 	var perks: Array = copies[0].perks.duplicate()
 	var grip: RelicData = db.library.relics[&"stone_grip"]
@@ -471,7 +485,7 @@ func _test_upgrades() -> void:
 	run_state.add_relic(grip)
 	copies = run_state.copies_of(t.card("earth_strike"))
 	t.check(run_state.copies_of(strike).is_empty() and copies.size() == 4, "a relic changes the element of a basic attack")
-	t.check(copies.all(func(c: CardInstance) -> bool: return c.level == 2 and c.perks == perks and c.max_uses_now() < 0),
+	t.check(copies.all(func(c: CardInstance) -> bool: return c.level == 2 and c.perks == perks),
 		"and it keeps its level and upgrades")
 	run_state.start_run(mage, 6)
 	run_state.upgrade_spell(t.card("dark_strike"))

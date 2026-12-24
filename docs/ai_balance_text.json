@@ -7,7 +7,6 @@
     ["board", "7 columns x 10 rows: 5 rows for enemies, 5 for you (2 front, 1 middle, 2 back). A hero that stands in the zone of its class has zone_bonus more attack."],
     ["turn", "A fight goes in turns. In the planning phase nothing moves: you play cards. After End turn everybody fights at the same time for turn_seconds (5 seconds). Every duration of 5 seconds is 1 turn."],
     ["hand", "Each turn you draw base_hand_size (5) cards and have energy_per_round (3) energy. What is left in the hand is thrown away. An empty draw pile is refilled from the discard pile."],
-    ["card_uses", "max_uses = how often a card can be played before it leaves the deck; 0 = no limit. Uses are refilled at every new world; the Mage gets 1 use back per spell after every win."],
     ["skill_charge", "Every hero skill needs 1 turn of charge, heavy ones and Detonates 2 turns. A charged skill is a free card for the player to play. Own player skills need 2 turns (Detonate 3) and start with 1 turn. Enemy abilities need 1 turn, heavy ones 2 (sheet ENEMIES)."],
     ["attacks_per_turn", "A unit makes a whole number of basic attacks per turn. Bonuses are flat: +1 attack per turn, or +1 every 2 turns."],
     ["mult", "All damage of your side to enemies is multiplied by the Mult. It starts every fight at x1 and grows with the ORDER of the elements you play. The gain of a card counts for that card itself."],

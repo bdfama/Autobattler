@@ -91,8 +91,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 				var view := CardView.new().setup(card, shown, false)
 				picture = view._art_texture()
 				view.free()
-			info["strip"] = [["mana", str(card.cost), "Energy to play it"],
-				["", "%dx" % card.max_uses if card.max_uses > 0 else "∞", "Uses per run"]]
+			info["strip"] = [["mana", str(card.cost), "Energy to play it"]]
 		elif card.kind == CardData.Kind.SKILL:
 			info["strip"] = [["skill", "Passive" if card.is_passive() else "Skill", "Takes a skill slot of a hero"]]
 			if not card.is_passive():
@@ -114,7 +113,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 	return info
 
 
-## A card you own, with its level, uses left, perks and fusion. Nothing to buy.
+## A card you own, with its level, perks and fusion. Nothing to buy.
 static func instance_info(card: CardInstance) -> Dictionary:
 	var info := card_info(card.data, card.level, card.origin)
 	info["merged"] = UnitSprite.merged_look(card)
@@ -123,8 +122,7 @@ static func instance_info(card: CardInstance) -> Dictionary:
 	info["maxed"] = false
 	info["price"] = -1
 	if card.data.is_castable():
-		info["strip"] = [["mana", str(card.get_cost()), "Energy to play it"],
-			["", "%d/%d" % [card.uses_left, card.max_uses_now()] if card.uses_left >= 0 else "∞", "Uses left"]]
+		info["strip"] = [["mana", str(card.get_cost()), "Energy to play it"]]
 	if card.part != null or not card.perks.is_empty() or card.data.is_castable():
 		var flavor: Array = info["blocks"].filter(func(b: Array) -> bool: return b[2] and b[0] == "")
 		info["blocks"] = [["", card.get_description(), false]] + flavor

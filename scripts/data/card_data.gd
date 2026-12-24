@@ -3,7 +3,7 @@ extends Resource
 ## One card. Create a new card in the FileSystem dock:
 ## right click data/cards > Create New > Resource > CardData, then pick its kind.
 ##   HERO  - places a unit on the board. Fill in "Hero".
-##   SPELL - played during a fight, limited uses per run. Fill in "Spell".
+##   SPELL - played during a fight, comes back with the deck. Fill in "Spell".
 ##   ITEM  - attached to a hero on the board. Fill in "Item".
 ##   PLAYER - like a spell, but it powers up you, the player (block, thorns...). Fill in "Spell".
 ##   SKILL - takes a gear slot on a hero. Active: has "Spell" > effects, cast when the
@@ -47,8 +47,6 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export_group("Spell")
 ## What the spell does, in order.
 @export var effects: Array[Effect] = []
-## Uses per run. After the last use the card leaves the deck. 0 = unlimited.
-@export_range(0, 20) var max_uses: int = 3
 ## Radius in board cells of the circle the spell is aimed at; for ROW and COLUMN half the thickness
 ## of the line. 0 = not aimed.
 @export var aim_radius: float = 0.0
@@ -140,7 +138,7 @@ func merges() -> bool:
 	return kind == Kind.HERO or kind == Kind.ITEM or kind == Kind.SKILL
 
 
-## Spells and player cards are cast during the fight and have limited uses.
+## Spells and player cards are cast during the fight.
 func is_castable() -> bool:
 	return kind == Kind.SPELL or kind == Kind.PLAYER
 
@@ -407,7 +405,6 @@ static func merge_of(a: CardData, b: CardData, detonate := false) -> CardData:
 		card.combo_type = ComboType.DETONATE
 	card.rarity = a.rarity if DEFAULT_PRICES[a.rarity] >= DEFAULT_PRICES[b.rarity] else b.rarity
 	card.cost = maxi(a.cost, b.cost)
-	card.max_uses = 0 if a.max_uses == 0 or b.max_uses == 0 else maxi(a.max_uses, b.max_uses)
 	card.art = _merged_art(a.art, b.art)
 	card.effects.assign(a.effects + b.effects)
 	card._first_effects = a.effects.size()

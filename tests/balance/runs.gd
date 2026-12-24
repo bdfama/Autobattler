@@ -141,7 +141,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				var bite := 0.0 # the biggest part of an enemy's bar that this card took
 				for u in before: bite = maxf(bite, float(before[u] - maxi(u.hp, 0)) / u.max_hp)
 				if bite > 0.0: bites.append(snappedf(bite, 0.001))
-				if not run.use_spell(next): deck.put_away(next)
+				deck.put_away(next)
 				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
 			if not sim.finished: brewed += slot_leftovers(sim, deck)
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
@@ -429,11 +429,7 @@ func go():
 					talks += 1
 					if not had_love and run.beloved() != null:
 						had_love = true; loved[run.act - 1] += 1
-				var miss := 0
-				for c in run.deck + run.spent:
-					if c.uses_left >= 0: miss += c.max_uses_now() - c.uses_left
 				if hurt <= 0.2 and &"recruit" in run.rest_options() and run.heroes().size() <= run.board_limit(): run.rest_recruit()
-				elif OS.get_environment("REF") == "1" and hurt < 0.35 and miss >= 6 and &"meditate" in run.rest_options(): run.refill_spells() # meditate
 				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.well_heal()
@@ -493,7 +489,7 @@ func print_run() -> void:
 	for card in run.deck + [run.you]: gear += card.items
 	print("RUN ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "cleared": int(run.act > run.rules.worlds_per_run), "world": run.act,
 		"floors": run.total_floor(), "power": snappedf(run.power, 0.001), "gold": run.gold, "heroes": levels.call(run.heroes()),
-		"spells": levels.call((run.deck + run.spent).filter(func(c): return c.data.is_castable())), "skill_cards": levels.call(gear + run.bag()),
+		"spells": levels.call(run.deck.filter(func(c): return c.data.is_castable())), "skill_cards": levels.call(gear + run.bag()),
 		"relics": run.relics.map(func(r): return String(r.id)), "buff_tiles": run.buff_tiles.map(func(t): return String(t.id))}))
 func median(list: Array) -> int:
 	list.sort()

@@ -28,8 +28,6 @@ var hp: int = 0
 var max_hp: int = 0
 var gold: int = 0
 var deck: Array[CardInstance] = []
-## Spells and player cards without uses left, out of the deck until the next refill.
-var spent: Array[CardInstance] = []
 ## Heroes and gear from your deck that you don't have yet. Hero and skill picks come from
 ## here; rewards keep offering the gear.
 var reserve: Array[CardData] = []
@@ -158,7 +156,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	hp = max_hp
 	gold = player_class.starting_gold
 	deck.clear()
-	spent.clear()
 	fallen.clear()
 	_rolled_gold = -1
 	last_interest = 0
@@ -219,7 +216,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 
 
 ## You start with all combat cards. Heroes and gear wait in the reserve for the picks, and so
-## do the cards of a later world. The class's own cards have unlimited uses.
+## do the cards of a later world.
 func _deal_starting_cards(cards: Array[CardData]) -> void:
 	reserve.clear()
 	var shuffled := cards.filter(func(c: CardData) -> bool: return c.fits_class(_class_id()))
@@ -234,8 +231,7 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 			continue
 		_add_or_merge(card)
 		if player_class.own_cards.has(card):
-			deck.back().unlimited = true
-			deck.back().uses_left = -1
+			deck.back().own_card = true
 
 
 ## Run saves from before Player setup have no skills.
@@ -323,7 +319,7 @@ func act_name() -> String:
 	return rules.act_names[act - 1] if act <= rules.act_names.size() else "Act %d" % act
 
 
-## Starts the next act: new map, full heal, all spells refilled. After the last world the run goes Eternal.
+## Starts the next act: new map, full heal. After the last world the run goes Eternal.
 func start_next_act() -> void:
 	floor_offset += act_floors()
 	act += 1
@@ -331,7 +327,6 @@ func start_next_act() -> void:
 	current_node = -1
 	world_picks = 0
 	hp = max_hp
-	refill_spells()
 	unlock_gear()
 	_update_you_slots()
 	_fill_companions()
@@ -930,7 +925,6 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	# Interest counts the gold held before this fight's own gold.
 	last_interest = interest()
 	gold += last_interest + last_gold_reward
-	_recharge_spells()
 	_grow_relics(not downed.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	var node_type := map[current_node].type
@@ -1219,7 +1213,6 @@ func bond_card() -> CardInstance:
 		var unit: UnitData = CardDB.library.units.get(bond.id)
 		data.element = unit.element if unit != null else hero.data.element
 		data.cost = rules.bond_card_cost
-		data.max_uses = 0
 		data.in_reward_pool = false
 		data.description = bond.describe(hero.data.unit.skill_power_at(hero.level))
 		var effect := BondEffect.new()
@@ -1771,51 +1764,6 @@ func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
 	return BattleSim.new(rules, PlayerHp.to_points(hp), PlayerHp.to_points(max_hp), entries, EncounterData.new(), floor_no, bonuses(), 1, act, you, relic_stacks)
 
 
-## A spell was cast. Returns true if it used its last charge and left the deck.
-func use_spell(card: CardInstance) -> bool:
-	if card.uses_left < 0:
-		return false
-	card.uses_left -= 1
-	if card.uses_left <= 0:
-		deck.erase(card)
-		spent.append(card)
-		changed.emit()
-		return true
-	return false
-
-
-func can_refill_spells() -> bool:
-	return not spent.is_empty() or deck.any(func(c: CardInstance) -> bool: return c.uses_left >= 0 and c.uses_left < c.max_uses_now())
-
-
-## Gives every spell and player card its uses back and returns spent ones to the deck.
-## Returns how many cards were refilled. Removed cards stay gone.
-func refill_spells() -> int:
-	var count := 0
-	for card in deck + spent:
-		var full := card.max_uses_now()
-		if full >= 0 and card.uses_left < full:
-			card.uses_left = full
-			count += 1
-	deck.append_array(spent)
-	spent.clear()
-	if count > 0:
-		changed.emit()
-	return count
-
-
-## Classes that merge spells get some uses back after every won fight, on spent cards too.
-func _recharge_spells() -> void:
-	if player_class == null or not player_class.merges_spells or rules.spell_uses_per_win <= 0:
-		return
-	for card in deck + spent:
-		var full := card.max_uses_now()
-		if full > card.uses_left:
-			card.uses_left = mini(card.uses_left + rules.spell_uses_per_win, full)
-	deck.append_array(spent.filter(func(c: CardInstance) -> bool: return c.uses_left > 0))
-	spent = spent.filter(func(c: CardInstance) -> bool: return c.uses_left <= 0)
-
-
 ## Adds a card. Heroes and gear with the same name merge into a higher level; a spell you
 ## already have upgrades all its copies instead of adding one more.
 ## Returns a short text for the UI.
@@ -1830,9 +1778,9 @@ func acquire(data: CardData) -> String:
 	return text
 
 
-## Every copy of a card you own: in the deck or spent.
+## Every copy of a card you own.
 func copies_of(data: CardData) -> Array[CardInstance]:
-	return (deck + spent).filter(func(c: CardInstance) -> bool: return c.data == data)
+	return deck.filter(func(c: CardInstance) -> bool: return c.data == data)
 
 
 ## Spells and player cards that can still level up, one per card.
@@ -1844,7 +1792,7 @@ func upgradable_spells() -> Array[CardInstance]:
 	return list
 
 
-## Levels up every copy of a spell, gives each copy +1 use and lets the player pick a perk.
+## Levels up every copy of a spell and lets the player pick a perk.
 ## Copies of a merged spell can differ in level; those at the maximum are left alone.
 func upgrade_spell(data: CardData) -> String:
 	var copies := copies_of(data).filter(func(c: CardInstance) -> bool: return c.level < rules.max_level)
@@ -1852,9 +1800,6 @@ func upgrade_spell(data: CardData) -> String:
 		return "%s is already max level." % data.display_name
 	for card in copies:
 		card.level += 1
-		# Spent copies stay empty; a refill gives them the new maximum.
-		if card.uses_left > 0:
-			card.uses_left += 1
 	_queue_level_up(copies[0], copies)
 	changed.emit()
 	return "%s reached level %d%s" % [data.display_name, copies.map(func(c: CardInstance) -> int: return c.level).min(), " (all %d copies)!" % copies.size() if copies.size() > 1 else "!"]
@@ -2031,8 +1976,8 @@ func _blend(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], d
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
 
-## Two spells of the deck with uses left, neither merged yet, while a merge is left. The class's own
-## cards (CardInstance.unlimited) never merge.
+## Two spells of the deck, neither merged yet, while a merge is left. The class's own
+## cards (CardInstance.own_card) never merge.
 func can_merge_spells(a: CardInstance, b: CardInstance) -> bool:
 	return merges_left > 0 and are_mergeable_spells(a, b)
 
@@ -2043,12 +1988,12 @@ func are_mergeable_spells(a: CardInstance, b: CardInstance) -> bool:
 		return false
 	for card: CardInstance in [a, b]:
 		if card == null or card.data == null or not card.data.is_castable() or card.data.is_merged_spell() \
-				or card.unlimited or card.uses_left == 0 or not deck.has(card):
+				or card.own_card or not deck.has(card):
 			return false
 	return true
 
 
-## `a` becomes the merged spell, one level above the highest and with all its uses; `b` leaves the run.
+## `a` becomes the merged spell, one level above the highest; `b` leaves the run.
 ## `perk_pick`: which of spell_merge_perks() it gets.
 ## `detonate`: it becomes a Detonate, if it deals damage.
 func merge_spells(a: CardInstance, b: CardInstance, perk_pick := 0, detonate := false) -> String:
@@ -2102,7 +2047,6 @@ func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance, extra: 
 	into.level = mini(maxi(a.level, b.level) + 1, rules.max_level)
 	into.data = CardData.merge_of(a.data, b.data, detonate)
 	into.perks = perks
-	into.uses_left = into.max_uses_now()
 
 
 ## Perks still to be picked for a merged-away card go to the card that stays.
@@ -2140,7 +2084,7 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 ## Up to PERK_CHOICES perks this card can still use.
 func _perk_options(card: CardInstance, dice: RandomNumberGenerator) -> Array[PerkData]:
 	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
-		if p.spell_cost < 0 and card.get_cost() == 0 or p.spell_uses > 0 and card.max_uses_now() < 0:
+		if p.spell_cost < 0 and card.get_cost() == 0:
 			return false
 		return p.stackable or not card.perks.has(p))
 	var options: Array[PerkData] = []
@@ -2174,8 +2118,6 @@ func choose_perk(index: int) -> PerkData:
 		copies = copies_of(leveled.data)
 	for card in copies:
 		card.perks.append(perk)
-		if card.uses_left > 0:
-			card.uses_left += perk.spell_uses
 	changed.emit()
 	return perk
 
@@ -2200,12 +2142,12 @@ func perk_bonus(field: StringName) -> int:
 
 
 ## The card a new copy would level up, or null. Heroes: by the offered origin. Otherwise
-## the lowest copy you own, deck before spent, or a fused skill holding it.
+## the lowest copy you own, or a fused skill holding it.
 func find_instance(data: CardData) -> CardInstance:
 	if data.kind == CardData.Kind.HERO:
 		return _matching_hero(data, offered_origin(data))
 	var found: CardInstance = null
-	for card in deck + spent:
+	for card in deck:
 		if card.data == data and (found == null or card.level < found.level):
 			found = card
 	if found != null:
@@ -2926,7 +2868,7 @@ func spend_gold(amount: int) -> bool:
 
 
 ## What this campfire offers: &"rest", &"recruit" (when can_recruit()) and a few random options that are useful now
-## (&"remove", &"study", &"meditate", &"purify", &"free_gems"). Fixed per node.
+## (&"remove", &"study", &"purify", &"free_gems"). Fixed per node.
 func rest_options() -> Array[StringName]:
 	var key := Vector2i(act, current_node)
 	if key == _rest_key:
@@ -2936,8 +2878,6 @@ func rest_options() -> Array[StringName]:
 		eligible.append(&"remove")
 	if not upgradable_spells().is_empty():
 		eligible.append(&"study")
-	if can_refill_spells():
-		eligible.append(&"meditate")
 	if has_curses():
 		eligible.append(&"purify")
 	if has_locked_gear():
@@ -3015,7 +2955,7 @@ func summary() -> Dictionary:
 		return {"active": false}
 	var cards: PackedStringArray = []
 	for card in deck:
-		cards.append(_summary_name(card) + (" (%d uses)" % card.uses_left if card.uses_left >= 0 else ""))
+		cards.append(_summary_name(card))
 	var board_text: PackedStringArray = []
 	for cell in board:
 		var gear: PackedStringArray = []

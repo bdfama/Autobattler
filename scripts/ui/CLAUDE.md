@@ -79,7 +79,7 @@
 - `VictoryPanel` first counts damage, highest Mult (record in hundredths) and gold (a press only finishes it), "New best!" via `SaveManager.beat_record` (won fights), `PixelFlames` under `OVERKILL_SECONDS`; over `ROOMY_ROWS` team rows are lower.
 - Main menu: "Continue" (`RunSave`) is the main item when a run is saved; result screen leads with "New run".
 - Hearts: `BondHearts` (pixel art in code, `float_up` for drifting hearts). Campfire: `CampTalk` (hearts, "..." bubbles, click areas) opens `TalkBox` over the hidden tiles; art swaps in `TalkBox.frame_style` / `portrait_texture` and `rest_screen.PLACE`.
-- Bond card: `BondFight` (scripts/screens) adds it to the hand, never to draw/discard/`use_spell`; greyed unless `sim.bond_ready()`, left out of `nothing_left_to_do` and the hand limit.
+- Bond card: `BondFight` (scripts/screens) adds it to the hand, never to draw/discard; greyed unless `sim.bond_ready()`, left out of `nothing_left_to_do` and the hand limit.
 - `BondFx` draws the `bond*` events on the fight clock (like `FusionFx`, which keeps the fire zones). The second batch of skills is in `BondFxMore` (`bond_fx_more.gd`); it also reads `attack` and `died`, and gives tokens back (`set_body_tint`, `set_grow`). Reward screen shows `last_bond_gains` left of the window.
 - Screen tests in `tests/bond_ui_tests.gd` load scripts that need autoloads with `load()`, not by class name.
 - `BossRulePanel.create(encounter, act, width)`: this world's boss and its rule, on the map (top left), in the preparation of a boss fight (top right, instead of the enemy names) and in the fight with the live state (`show_status(sim.boss_rules.status(sim))`; the text moves to the tooltip).
