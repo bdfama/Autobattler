@@ -2323,11 +2323,11 @@ func _test_mult_damage() -> void:
 			and BattleSim.attack_growth(rules, 7, 0) == 1.0, "enemy attack grows per floor and starts again in a world")
 	# Davy, 2026-12-24: no wall at the start of world 2.
 	var last := _sim([], "slimes", 1, [], 9).units[0].max_hp
-	var next_world := _sim([], "slimes", 2, [], 1).units[0].max_hp
+	var next_world := _world_two([], "slimes").units[0].max_hp
 	check(next_world > last and next_world < last * 2, "enemy HP grows gently into world 2: %d -> %d" % [last, next_world])
 	# Davy, 2026-12-24: a level 4 hero does not die at the start of world 2, even when no card is played.
 	for id: String in ["swamp", "goblins", "graveyard"]:
-		var fight := _sim([_level_four(&"bloom_engine", Vector2i(3, 5))], id, 2, [], 1)
+		var fight := _world_two([_hero("bloom_engine", Vector2i(3, 5), 4)], id)
 		fight.start()
 		while not fight.finished and fight.turn <= 3:
 			if fight.planning:
@@ -2341,8 +2341,9 @@ func _test_mult_damage() -> void:
 	check(bite >= 10.0 and bite <= 20.0, "the first Flame Strike takes %.1f%% of a goblin" % bite)
 
 
-func _level_four(id: StringName, cell: Vector2i) -> Dictionary:
-	return {"card": CardInstance.new(lib.cards[id], 4), "cell": cell}
+## The first fight of world 2.
+func _world_two(heroes: Array, encounter_id: String) -> BattleSim:
+	return BattleSim.new(lib.rules, 700, 700, heroes, lib.encounters[StringName(encounter_id)], 1, [], 1, 2)
 
 
 func _test_mult_gain() -> void:
