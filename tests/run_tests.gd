@@ -156,6 +156,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/charm_sequence_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/charm_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_run_tests.gd").new(self).run()
