@@ -370,6 +370,9 @@ func _test_merged_upgrades() -> void:
 	for i in 30:
 		offered = offered or run_state.reward_cards(4).has(merged)
 	t.check(offered, "rewards can upgrade a merged spell")
+	var finisher := CardData.merge_of(t.card("fireball"), t.card("tidal_wave"), true)
+	t.check(finisher != merged and finisher.combo_type == CardData.ComboType.DETONATE and db.get_card(finisher.id) == finisher
+		and CardData.merge_of(t.card("focus"), t.card("focus"), true).combo_type != CardData.ComboType.DETONATE, "damage can become a Detonate")
 	t.check(db.get_card(merged.id) == merged and db.get_card(&"fireball+nothing") == null, "found by id")
 
 
@@ -396,7 +399,7 @@ func _with_save(action: Callable) -> void:
 func _test_saves() -> void:
 	# Totems built in code have no file, so none in this deck.
 	var cards := _fresh(["fireball", "tidal_wave", "pyroclast", "briarwyn", "aegis_01", "emberroot"])
-	run_state.merge_spells(cards[0], cards[1])
+	run_state.merge_spells(cards[0], cards[1], 0, true)
 	run_state._queue_level_up(cards[0], [cards[0]] as Array[CardInstance])
 	run_state.set_companion(cards[2], false)
 	run_state.last_unlocked_class = &"mage"

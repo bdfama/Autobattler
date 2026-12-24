@@ -244,7 +244,8 @@ static func _encode_object(object: Object) -> Variant:
 	if object is Resource and object.resource_path != "":
 		return {"r": object.resource_path}
 	if object is CardData and object.is_merged_spell():
-		return {"m": object.halves.map(func(half: CardData) -> String: return half.resource_path)}
+		return {"m": object.halves.map(func(half: CardData) -> String: return half.resource_path),
+			"detonate": String(object.id).ends_with("!")}
 	var script := object.get_script() as Script
 	if script == null or not object is RefCounted or object is Resource:
 		push_error("RunSave can't save this object: %s" % object)
@@ -340,7 +341,7 @@ static func _decode(value: Variant) -> Variant:
 	if _is_pair(tagged.get("m")):
 		var halves: Array = tagged["m"].map(func(path: Variant) -> CardData: return _decode({"r": path}) as CardData)
 		if not halves.has(null):
-			return CardData.merge_of(halves[0], halves[1])
+			return CardData.merge_of(halves[0], halves[1], tagged.get("detonate") == true)
 	if _is_pair(tagged.get("g")) and tagged["g"][0] is String and tagged["g"][1] is String:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = (tagged["g"][0] as String).to_int()

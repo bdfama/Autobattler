@@ -1893,13 +1893,17 @@ func are_mergeable_heroes(keep: CardInstance, other: CardInstance) -> bool:
 
 ## `keep` becomes the hybrid and keeps its gear and wound; `other` leaves the run.
 ## A kept hero from the bench takes over the other's place on the board.
-## `part_pick`: the HeroSkill index (of the new level) kept from `other`, -1 = the default.
-func merge_heroes(keep: CardInstance, other: CardInstance, part_pick := -1) -> String:
+## It gets every skill of `other` except `dropped` (HeroSkill indexes of the new level), and the
+## Detonate `detonate` (-1 = the one it has or the default).
+func merge_heroes(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], detonate := -1) -> String:
 	if not can_merge_heroes(keep, other):
 		return "These heroes can't be merged."
 	var highest := maxi(keep.level, other.level)
 	merges_left -= 1
-	_blend(keep, other, part_pick)
+	_blend(keep, other, dropped, detonate)
+	# The merge chose the Detonate already.
+	pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool:
+		return not e.has("detonates") or (e["card"] != keep and e["card"] != other))
 	_move_level_ups(other, keep)
 	# A fusion skill replaces the perk pick of the merge.
 	if keep.level > highest and CardDB.fusion_of(keep.data.unit) == null:
@@ -1935,7 +1939,7 @@ func fuse_skills(a: CardInstance, b: CardInstance) -> String:
 
 
 ## A throwaway copy showing the result of a merge or fusion, or null. Changes nothing.
-func merge_preview(keep: CardInstance, other: CardInstance, part_pick := -1) -> CardInstance:
+func merge_preview(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], detonate := -1) -> CardInstance:
 	if not can_merge_heroes(keep, other) and not can_fuse_skills(keep, other):
 		return null
 	var copy := CardInstance.new(keep.data, keep.level)
@@ -1947,11 +1951,11 @@ func merge_preview(keep: CardInstance, other: CardInstance, part_pick := -1) -> 
 	copy.skill_picks = keep.skill_picks.duplicate()
 	copy.bond = keep.bond
 	copy.bond_unit = keep.bond_unit
-	_blend(copy, other, part_pick)
+	_blend(copy, other, dropped, detonate)
 	return copy
 
 
-func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
+func _blend(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], detonate := -1) -> void:
 	keep.part = other.data
 	keep.part_level = other.level
 	keep.perks.append_array(other.perks)
@@ -1964,9 +1968,10 @@ func _blend(keep: CardInstance, other: CardInstance, part_pick := -1) -> void:
 		if other.bond >= BondData.LOVE:
 			keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
 		keep.bond = maxi(keep.bond, other.bond)
-		for level: String in other.skill_picks:
-			keep.skill_picks[level + "p"] = other.skill_picks[level].slice(-HeroSkill.PART_PICKS)
-		keep.pick_skill(part_pick, true) # Ignores -1 and skills of another level.
+		for index in dropped:
+			if keep.active_skills(true).has(index):
+				keep.pick_skill(index, true)
+		keep.pick_detonate(detonate) # Ignores -1.
 	else:
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
 
@@ -1990,24 +1995,25 @@ func are_mergeable_spells(a: CardInstance, b: CardInstance) -> bool:
 
 ## `a` becomes the merged spell, one level above the highest and with all its uses; `b` leaves the run.
 ## `perk_pick`: which of spell_merge_perks() it gets.
-func merge_spells(a: CardInstance, b: CardInstance, perk_pick := 0) -> String:
+## `detonate`: it becomes a Detonate, if it deals damage.
+func merge_spells(a: CardInstance, b: CardInstance, perk_pick := 0, detonate := false) -> String:
 	if not can_merge_spells(a, b):
 		return "These spells can't be merged."
 	var names := [a.data.display_name, b.data.display_name]
 	var perk := _merge_perk(a, b, perk_pick)
 	merges_left -= 1
-	_blend_spells(a, a, b, perk)
+	_blend_spells(a, a, b, perk, detonate)
 	_move_level_ups(b, a)
 	remove_card(b)
 	return "%s and %s merged into one spell!" % names
 
 
 ## A throwaway copy showing the result of merge_spells(), or null. Changes nothing.
-func spell_merge_preview(a: CardInstance, b: CardInstance, perk_pick := 0) -> CardInstance:
+func spell_merge_preview(a: CardInstance, b: CardInstance, perk_pick := 0, detonate := false) -> CardInstance:
 	if not can_merge_spells(a, b):
 		return null
 	var copy := CardInstance.new()
-	_blend_spells(copy, a, b, _merge_perk(a, b, perk_pick))
+	_blend_spells(copy, a, b, _merge_perk(a, b, perk_pick), detonate)
 	return copy
 
 
@@ -2031,7 +2037,7 @@ func _merge_perk(a: CardInstance, b: CardInstance, index: int) -> PerkData:
 
 
 ## Makes `into` the merged spell of `a` (which may be the same card) and `b`.
-func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance, extra: PerkData = null) -> void:
+func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance, extra: PerkData = null, detonate := false) -> void:
 	var perks := a.perks.duplicate()
 	for perk in b.perks:
 		if perk.stackable or not perks.has(perk):
@@ -2039,7 +2045,7 @@ func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance, extra: 
 	if extra != null:
 		perks.append(extra)
 	into.level = mini(maxi(a.level, b.level) + 1, rules.max_level)
-	into.data = CardData.merge_of(a.data, b.data)
+	into.data = CardData.merge_of(a.data, b.data, detonate)
 	into.perks = perks
 	into.uses_left = into.max_uses_now()
 
@@ -2065,6 +2071,9 @@ const PERK_CHOICES := 3
 func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> void:
 	if card.data.is_totem():
 		return
+	if card.data.kind == CardData.Kind.HERO and card.has_detonate() and not card.skill_picks.has(CardInstance.DETONATE_KEY) \
+			and not pending_level_ups.any(func(e: Dictionary) -> bool: return e["card"] == card and e.has("detonates")):
+		pending_level_ups.append({"card": card, "detonates": HeroSkill.DETONATES.duplicate()})
 	var options := _perk_options(card, rng)
 	if not options.is_empty():
 		var entry := {"card": card, "options": options}
@@ -2089,11 +2098,17 @@ func has_pending_level_up() -> bool:
 	return not pending_level_ups.is_empty()
 
 
-## Pick option `index` for the oldest pending level-up.
+## Pick option `index` for the oldest pending level-up: a perk, or the Detonate of a hero that
+## reached level 3 ("detonates": HeroSkill indexes; returns null).
 func choose_perk(index: int) -> PerkData:
 	if pending_level_ups.is_empty():
 		return null
 	var entry: Dictionary = pending_level_ups.pop_front()
+	if entry.has("detonates"):
+		var skills: Array = entry["detonates"]
+		(entry["card"] as CardInstance).pick_detonate(int(skills[clampi(index, 0, skills.size() - 1)]))
+		changed.emit()
+		return null
 	var options: Array[PerkData] = entry["options"]
 	var perk := options[clampi(index, 0, options.size() - 1)]
 	var leveled: CardInstance = entry["card"]

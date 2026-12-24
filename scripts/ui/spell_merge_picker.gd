@@ -97,8 +97,8 @@ func request(keep: CardInstance, other: CardInstance) -> void:
 	add_child(popup)
 
 
-func _merge(keep: CardInstance, other: CardInstance, perk_pick: int) -> void:
-	RunState.merge_spells(keep, other, maxi(perk_pick, 0))
+func _merge(keep: CardInstance, other: CardInstance, choice: Dictionary) -> void:
+	RunState.merge_spells(keep, other, maxi(choice["pick"], 0), choice["detonate"])
 	Sfx.play("merge")
 	var host := get_parent() as Control
 	merged.emit(keep, other)
