@@ -109,7 +109,7 @@ static func show_for(control: Control, info: Dictionary) -> void:
 
 
 static func _kind_line(info: Dictionary) -> String:
-	return "Charges in %d turn%s" % [info["turns"], "" if info["turns"] == 1 else "s"] if info["turns"] > 0 else "Passive"
+	return GameRules.ready_every_text(info["turns"]) if info["turns"] > 0 else "Passive"
 
 
 ## Puts the combo type icon behind the first line under the title of the open readout.

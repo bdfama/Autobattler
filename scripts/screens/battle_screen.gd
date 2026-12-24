@@ -1287,7 +1287,7 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	if BondFight.is_bond(card):
 		pass # Gone for this fight: never used up or discarded.
 	elif RunState.use_spell(card):
-		_write("[color=#aab6d6]%s used its last charge and left your deck.[/color]" % card.data.display_name)
+		_write("[color=#aab6d6]%s was used for the last time and left your deck.[/color]" % card.data.display_name)
 	else:
 		deck.put_away(card)
 	_refresh_hand()

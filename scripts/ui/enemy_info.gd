@@ -124,7 +124,7 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 		BattleUnit.Status.THORNS:
 			return "attackers take %d damage." % power
 		BattleUnit.Status.SILENCE:
-			return "gains no charge."
+			return "its skill does not get ready."
 		BattleUnit.Status.DISARM:
 			return "attacks are weaker."
 		BattleUnit.Status.STUN:

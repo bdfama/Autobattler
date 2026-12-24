@@ -195,7 +195,7 @@ func build_description(level: int = 1) -> String:
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
-				return "When charged: " + text
+				return "When ready: " + text
 			if is_merged_spell():
 				text += " " + merge_text(level)
 			var bonus := level_bonus_text(level)
@@ -217,12 +217,12 @@ func level_bonus_text(level: int) -> String:
 		SpellGroup.HEALING:
 			parts.append("+10% below half HP")
 			if level >= 3:
-				parts.append("1% regen for 4s")
+				parts.append("5% HP regen per turn for 1 turn")
 			if level >= 4:
 				parts.append("cleanses 1, overheal becomes block")
 		SpellGroup.BUFF:
 			if level >= 3:
-				parts.append("+%d%% charge" % GameRules.charge_share(10))
+				parts.append("next skill %s sooner" % GameRules.charge_text(GameRules.charge_share(10)))
 			if level >= 4:
 				parts.append("kills renew it")
 		SpellGroup.DEBUFF:

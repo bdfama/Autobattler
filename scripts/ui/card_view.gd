@@ -359,7 +359,7 @@ func _tooltip() -> String:
 		text += "\n\n" + " · ".join(stats) + "\n%d gear slot%s for skills" % [level, "" if level == 1 else "s"]
 	if card_data.kind == CardData.Kind.SKILL and not card_data.is_passive():
 		var turns := SkillInfo.card_turns(card_data)
-		text += "\nCharges in %d turn%s. Two active skills of different elements on one hero fuse:" % [turns, "" if turns == 1 else "s"]
+		text += "\n%s. Two active skills of different elements on one hero fuse:" % GameRules.ready_every_text(turns)
 		for combo in BattleSim.combos:
 			if combo.element_a == card_data.element or combo.element_b == card_data.element:
 				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a

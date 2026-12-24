@@ -4079,7 +4079,7 @@ func _test_skill_popups() -> void:
 	chip.mouse_entered.emit()
 	var readout: Object = load("res://scripts/ui/card_readout.gd").get("_instance")
 	check(readout.get("owner_control") == chip and readout.get("_title").text == infos[0]["title"]
-		and readout.get("_subtitle").text == "Charges in %d turn%s" % [infos[0]["turns"], "" if infos[0]["turns"] == 1 else "s"] and readout.get("_subtitle").find_child("ComboIcon", false, false) != null,
+		and readout.get("_subtitle").text == GameRules.ready_every_text(infos[0]["turns"]) and readout.get("_subtitle").find_child("ComboIcon", false, false) != null,
 		"hovering a skill name explains it")
 	chip.mouse_exited.emit()
 	check(readout.get("owner_control") == null, "and leaving closes it")

@@ -123,6 +123,8 @@ func _test_attack_texts() -> void:
 	var texts: PackedStringArray = []
 	for card: CardData in t.lib.cards.values():
 		texts.append(card.build_description(2))
+	for card: CardData in t.lib.player_skills.values():
+		texts.append(card.build_description(1))
 	for perk: PerkData in t.lib.perks.values():
 		texts.append(perk.build_description())
 	var folders: Array[String] = ["res://data"]
@@ -143,8 +145,13 @@ func _test_attack_texts() -> void:
 					if effect is RuleRelicEffect:
 						texts.append(effect.describe())
 	var percent := RegEx.create_from_string("%[^.]*attack speed|attack speed[^.]*%|% (faster|slower)|\\{-?[a-z_]*(speed|attacks)\\}")
+	# Skills may be faster or slower in percent, attacks not.
+	var skill_speed := RegEx.create_from_string("[Ss]kills (that )?are (ready )?[^ ]+% (faster|slower)|[^ ]+% (faster|slower) skills|fill [^ ]+% faster")
+	var charge := RegEx.create_from_string("% ([a-z]+ )*charge\\b|[Ww]hen charged")
 	for text in texts:
-		t.check(percent.search(text) == null, "no attack speed in percent: " + text)
+		t.check(percent.search(skill_speed.sub(text, "", true)) == null, "no attack speed in percent: " + text)
+		t.check(charge.search(text) == null, "skill progress reads in turns, not charge: " + text)
+	t.check(t.lib.player_skills[&"rally"].build_description(1) == "All heroes are half a turn closer to their next skill.", "Rally in turns")
 
 
 func _test_charge() -> void:
