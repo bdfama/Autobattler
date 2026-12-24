@@ -978,7 +978,8 @@ func _show_turn() -> void:
 	var shade := Color(0.55, 0.55, 0.6) if running else Color.WHITE
 	_hand_view.modulate = shade
 	_player_tiles.modulate = shade
-	_turn.show_limit(sim.turn, sim.rules.max_turns, sim.overtime_start(), sim.overtime_hp(sim.turn))
+	_turn.show_limit(sim.turn, sim.world_end_start() + sim.rules.world_end_steps.size() - 1, sim.world_end_start(),
+		sim.world_end_percent(sim.turn))
 	_turn.show_turn(sim.turn, running, 1.0 - float(sim.turn_ticks_left()) / sim.turn_ticks() if running else 0.0,
 		not running and not _busy() and not _has_play())
 
@@ -2100,18 +2101,11 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"relic":
 				_sound("relic", -8.0, 250)
 				_flash_relic(event)
-			"fury":
-				_write("[color=#ffb35c]Fury! Every hit of both sides now grows stronger each second.[/color]")
-			"overtime":
-				# The lose_hp that follows floats the number over You.
-				var loser := _name_of("player")
-				_write("[color=#ff9d3b]Overtime: %s %s%% HP. Finish the fight![/color]"
-					% ["you lose" if loser == "You" else loser + " loses", event["percent"]])
-				if event["turn"] == sim.overtime_start():
-					_banner("Overtime!", TurnControl.LATE)
-			"time_up":
-				_write("[color=#ff6b6b]Out of time: fights end after turn %d.[/color]" % sim.rules.max_turns)
-				_banner("Out of time", TurnControl.LAST)
+			"world_end":
+				_write("[color=#ff9d3b]World End: everyone loses %d%% of max HP.%s[/color]"
+					% [event["percent"], " Your side is spared." if event["spared"] else ""])
+				if event["turn"] == sim.world_end_start():
+					_banner("World End!", TurnControl.LATE)
 			"draw_request":
 				var drawn := deck.draw(event["count"])
 				if deck.reshuffled:
@@ -2773,7 +2767,7 @@ func _end_battle(event: Dictionary) -> void:
 	RunState.note_fight(sim.unlock_facts())
 	var gold := RunState.roll_battle_gold() if won else 0
 	RunState.log_fight(sim, won, gold)
-	RunEndView.lost_cause = "Out of time: fights end after turn %d" % sim.rules.max_turns if sim.timed_out else ""
+	RunEndView.lost_cause = "The world ended" if sim.lost_to_world_end else ""
 	var mult_best := sim.mult.best
 	var sources := sim.source_stats()
 	_outro = func() -> void:

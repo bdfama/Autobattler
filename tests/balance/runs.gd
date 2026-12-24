@@ -342,17 +342,13 @@ func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
 	for kv in OS.get_environment("SET").split(",", false):
-		if kv.begins_with("hp="): # hp=1.2/1.6/2.0 -> mult_hp_per_act
-			db.rules.mult_hp_per_act.assign(Array(kv.trim_prefix("hp=").split("/")).map(func(v): return float(v)))
+		var list_key: String = {"hp_start": "enemy_hp_start", "hp_end": "enemy_hp_end", "attack_start": "enemy_attack_start",
+			"attack_end": "enemy_attack_end"}.get(kv.get_slice("=", 0), "") # hp_end=16/60/170, one per world
+		if list_key != "":
+			db.rules.get(list_key).assign(Array(kv.get_slice("=", 1).split("/")).map(func(v): return float(v)))
 			continue
 		if kv.begins_with("class="): # class=4/3/2.3 -> enemy_hp_per_act of the class played
 			db.get_class_data(StringName(OS.get_environment("CLS"))).enemy_hp_per_act.assign(Array(kv.trim_prefix("class=").split("/")).map(func(v): return float(v)))
-			continue
-		if kv.begins_with("early="): # early=0.3/0.3/0.4 -> early_hp
-			db.rules.early_hp.assign(Array(kv.trim_prefix("early=").split("/")).map(func(v): return float(v)))
-			continue
-		if kv.begins_with("attack="): # attack=1/0.8/1 -> enemy_attack_per_act
-			db.rules.enemy_attack_per_act.assign(Array(kv.trim_prefix("attack=").split("/")).map(func(v): return float(v)))
 			continue
 		if kv.begins_with("cards="): # cards=1/3 -> card_power_per_act of the class played
 			db.get_class_data(StringName(OS.get_environment("CLS"))).card_power_per_act.assign(Array(kv.trim_prefix("cards=").split("/")).map(func(v): return float(v)))

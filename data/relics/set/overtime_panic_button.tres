@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
-rule = &"overtime_panic"
+rule = &"panic_button"
 values = {"taken": 35.0, "healed": 3.0, "cost_taken": 5.0}
 mods = Array[Dictionary]([])
 text = "After 2 turns, every turn all enemies take +{taken}% damage and your heroes +{cost_taken}%. Everyone is healed {healed}% less. It adds up."
@@ -19,7 +19,7 @@ on_dice = true
 [resource]
 script = ExtResource("3")
 id = &"overtime_panic_button"
-display_name = "Overtime Panic Button"
+display_name = "Panic Button"
 art = ExtResource("art")
 rarity = 4
 effects = Array[ExtResource("1")]([SubResource("rule")])

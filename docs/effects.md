@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-203 effects: 45 final, 158 dummy (about 1273 PixelLab generations).
+204 effects: 45 final, 159 dummy (about 1281 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -17,7 +17,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 5 | 0 | 0 | 25 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 5 | 0 | 1 | 33 |
+| Other | 0 | 6 | 1 | 1 | 41 |
 
 ## Priority 1: in almost every fight (24, about 220 generations)
 
@@ -48,7 +48,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (7 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 
-## Priority 2: often (95, about 749 generations)
+## Priority 2: often (96, about 757 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -71,6 +71,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `ability/tide_leviathan` | Crushing Wave (Tide Leviathan) | none | nothing | 8 | crushing wave |
 | `ability/void_lich` | Soul Drain (Void Lich) | none | nothing | 8 | stolen soul |
 | `ability/voltfang` | Thunder Bite (Voltfang) | none | nothing | 5 | lightning bite |
+| `other/world_end` | World End | none | nothing | 8 | sky cracking and a shockwave over the whole field, stronger each turn |
 | `player_skill/arcane_barrier` | Arcane Barrier | none | nothing | 8 | dome of water runes around You |
 | `player_skill/attunement` | Attunement | none | nothing | 8 | ring of six element gems that lights up |
 | `player_skill/blood_magic` | Blood Magic | none | nothing | 8 | drops of blood that turn into a dark blade |

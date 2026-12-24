@@ -88,6 +88,7 @@
 "other/shot_hit": {"name":"Hit of a projectile","status":"dummy","look":"plain","made":"code","priority":1,"cost":4,"need":"small burst per element"},
 "other/spirit": {"name":"Spirit of Spirit Kin","status":"dummy","look":"plain","made":"code","priority":3,"cost":8,"need":"small fox spirit with a mask, idle animation"},
 "other/steam_burst": {"name":"Fireball on a Water enemy","status":"dummy","look":"plain","made":"code","priority":3,"cost":5,"need":"hissing cloud of steam"},
+"other/world_end": {"name":"World End","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"sky cracking and a shockwave over the whole field, stronger each turn"},
 "player_skill/arcane_barrier": {"name":"Arcane Barrier","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"dome of water runes around You"},
 "player_skill/attunement": {"name":"Attunement","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"ring of six element gems that lights up"},
 "player_skill/blood_magic": {"name":"Blood Magic","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"drops of blood that turn into a dark blade"},

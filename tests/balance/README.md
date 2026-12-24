@@ -137,3 +137,8 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - 2026-12-24, twelve terms (`docs/twelve-terms.md`), 60 runs per class (seeds from 990000 and 1100000), on top of PR 112: clear warrior 70%, mage 70%
   (main before it, 30 runs: 80 / 63%). Alone, the terms cost about 20-40 points, because Weak was weaker than the old Disarm and Silence: Weak is 35% now and the
   mage's enemies in world 3 attack 1.3 -> 1.15. The newer merges (PR 109-112) lifted both classes above the 50% target.
+- 2026-12-24, World End (from turn 10, 25/50/75/100% of max HP) replaced fury, overtime and the turn limit; one enemy HP and attack
+  list per world (`enemy_hp_start/_end`, `enemy_attack_start/_end`, `eternal_hp_growth`, `eternal_attack_growth`) replaced all per-floor
+  and per-act knobs, so `SET=hp=`, `early=` and `attack=` above are gone: use `SET=hp_start=0.9/18.9`, `hp_end=`, `attack_start=`, `attack_end=`
+  (and `SET=world_end_turn=12`, `eternal_hp_growth=`). World 1 enemy attack now ends where world 2 starts (much lower than before), bosses
+  keep their numbers through `data/boss_rules`. Not measured with whole runs yet.

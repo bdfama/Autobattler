@@ -63,6 +63,7 @@ func expected() -> Dictionary:
 	for file in ResourceLoader.list_directory("res://data/bonds"):
 		var data: BondData = load("res://data/bonds/" + file)
 		ids["bond/%s" % data.id] = data.skill_name
+	ids["other/world_end"] = "World End" # A rule of every fight, not of any content.
 	var bosses: GDScript = load("res://scripts/ui/fx/boss_fx.gd")
 	for unit: UnitData in _lib.units.values():
 		if unit.totem:

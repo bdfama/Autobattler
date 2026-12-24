@@ -52,13 +52,16 @@ const LATE_CONTENT_FLOOR := 6
 @export_group("Map")
 ## Floors per act before the boss floors (the last of these is the boss floor in act 1).
 @export var map_floors: int = 10
-## Enemy HP and attack grow by this much per floor (0.08 = +8%).
-@export var enemy_scaling_per_floor: float = 0.08
-## Extra enemy HP and attack per act (3.0 = +300% in act 2, +600% in act 3...).
-## Keeps acts 2 and 3 up with levelled heroes; keep it above 9 floors of per-floor scaling.
-@export var enemy_scaling_per_act: float = 3.5
-## Eternal acts multiply enemy stats again by this, per Eternal act (1.25 = +25% each).
-@export var eternal_scaling: float = 1.25
+## Enemy HP factor per world: on its first and on its boss floor, geometric in between. On top of the
+## factor per encounter kind, of the class and of the level.
+@export var enemy_hp_start: Array[float] = [1.0]
+@export var enemy_hp_end: Array[float] = [1.0]
+## The same for enemy attack.
+@export var enemy_attack_start: Array[float] = [1.0]
+@export var enemy_attack_end: Array[float] = [1.0]
+## Eternal: enemy HP and attack grow by this factor per floor, from the end of the last world on.
+@export var eternal_hp_growth: float = 1.1
+@export var eternal_attack_growth: float = 1.05
 ## Extra enemies per act after act 1 in normal and elite fights.
 @export var reinforcements_per_act: int = 1
 ## Totems that fall come back at this fraction of HP missing (0.5 = half HP). Heroes die for good.
@@ -98,10 +101,6 @@ const LATE_CONTENT_FLOOR := 6
 @export var enemy_attack_factor: float = 0.55
 @export var elite_attack_factor: float = 0.6
 @export var boss_attack_factor: float = 0.55
-## Enemy attack factor per world (the last one holds in Eternal), on top of the scaling per floor and act.
-@export var enemy_attack_per_act: Array[float] = []
-## Enemy attack also grows by this part per floor of a world, so a world starts gently and ends dangerous.
-@export var enemy_attack_per_floor: float = 0.0
 ## A fight goes in turns: the player plays while the clock stands still, then it runs this long.
 @export var turn_seconds: float = TURN_SECONDS
 ## An enemy ability (UnitData.ability_mana) from this much on is heavy: 2 turns instead of 1.
@@ -117,17 +116,10 @@ const LATE_CONTENT_FLOOR := 6
 @export var player_damage_factor: float = 0.25
 ## The same when you start the fight without heroes.
 @export var solo_damage_factor: float = 0.3
-## Long fights speed up: after this many seconds every hit of both sides grows by
-## `fury_per_second` each second (0.04 = +4%).
-@export var fury_seconds: int = 45
-@export var fury_per_second: float = 0.04
-## Overtime: from this turn on the player loses HP at the end of every turn, so a slow (tank) team
-## pays for it. In percent of max HP: `overtime_loss` the first time and that much more every turn.
-@export var overtime_turn: int = 6
-@export var boss_overtime_turn: int = 8
-@export var overtime_loss: float = 3.0
-## The fight is lost when this turn ends and an enemy still stands.
-@export var max_turns: int = 14
+## World End: at the end of this turn everyone on both sides and the Player lose a share of their max
+## HP, and again at the end of every later turn (the last share stays). Nothing softens it.
+@export var world_end_turn: int = 10
+@export var world_end_steps: Array[float] = [0.25, 0.5, 0.75, 1.0]
 
 @export_group("Floor spots")
 ## Numbers of the BoardLayout spots: attacks per turn lost in Mire,
@@ -160,10 +152,6 @@ const LATE_CONTENT_FLOOR := 6
 @export var mult_opposite: float = 0.5
 ## A Detonate hits with the Mult times this.
 @export var detonate_factor: float = 2.0
-## Extra enemy HP factor per act, to answer the Mult.
-@export var mult_hp_per_act: Array[float] = [1.6, 3.8, 13.0]
-## Eternal: every further act multiplies the last entry by this.
-@export var mult_hp_eternal: float = 1.25
 ## Charms are off since the secret recipes took their place. Everything of them is kept: true
 ## (with recipes_enabled = false) brings them back.
 @export var charms_enabled: bool = false
@@ -179,12 +167,6 @@ const LATE_CONTENT_FLOOR := 6
 @export var power_per_win: float = 1.1
 @export var power_per_elite: float = 1.25
 @export var power_per_boss: float = 1.5
-## Enemy HP grows by this part per floor of a world on top of enemy_scaling, to answer the Power won
-## there; the step to the next world is in mult_hp_per_act.
-@export var enemy_hp_per_floor: float = 0.0
-## Share of their HP that enemies have on the first floors of world 1 (floor 1 first), so the first
-## cards take a visible bite and a Detonate kills. Full HP on the floors after the list.
-@export var early_hp: Array[float] = []
 ## The Mult that cards add, per world: 1.5 = half more.
 @export var mult_gain_per_act: Array[float] = [1.0]
 

@@ -74,26 +74,25 @@ func show_turn(turn: int, running: bool, progress: float, nothing_left: bool) ->
 		queue_redraw()
 
 
-## The turn limit and overtime: `percent` of max HP is lost at the end of this turn (0 before
-## turn `overtime_from`). Call before `show_turn`.
-func show_limit(turn: int, max_turns: int, overtime_from: int, percent: int) -> void:
+## World End: `percent` of max HP is lost at the end of this turn (0 before turn `end_from`);
+## `max_turns` is the turn of its last step. Call before `show_turn`.
+func show_limit(turn: int, max_turns: int, end_from: int, percent: int) -> void:
 	_max_turns = max_turns
 	var words := ""
 	var color := LATE
-	if turn >= max_turns - 1:
-		words = "Last turn!" if turn >= max_turns else "Fight lost after turn %d!" % max_turns
-		color = LAST
-	elif percent > 0:
+	if percent > 0:
 		words = "End of turn: -%d%% HP" % percent
-	elif turn == overtime_from - 1:
-		words = "Overtime from next turn"
+		if percent >= 100:
+			color = LAST
+	elif turn == end_from - 1:
+		words = "World End from next turn"
 	if _warning.text != words:
 		_warning.text = words
 		_warning.add_theme_font_size_override("font_size", 15)
 		UiKit.fit_label(_warning, SIZE.x - 6, 11)
 	_warning.add_theme_color_override("font_color", color)
 	button.tooltip_text = "Space or Enter. The rest of your hand is discarded and everyone fights for one turn.\n" \
-		+ "From turn %d you lose HP after every turn, more each time, and the fight is lost when turn %d ends." % [overtime_from, max_turns]
+		+ "World End: from the end of turn %d everyone loses more HP each turn, all of it at the end of turn %d." % [end_from, max_turns]
 
 
 func is_glowing() -> bool:

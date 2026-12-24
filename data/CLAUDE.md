@@ -21,6 +21,10 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 
 - Fusion skill: `FusionSkillData` in `data/fusion_skills/<hero unit id>.tres` (tune `values`, the text follows). Hero perks are the 12 with a `rule` (fight code in `PerkRules`) plus spark, tactician and treasure_hunter; the plain stat perks are for skills only.
 
+## Enemy strength and World End
+- Enemy HP and attack: one start and end factor per world in `rules.tres` (`enemy_hp_start/_end`, `enemy_attack_start/_end`), geometric over the floors; `eternal_hp_growth` / `eternal_attack_growth` per floor after the last world. Attack never drops from a world into the next.
+- World End: `world_end_turn`, `world_end_steps`. Boss rules: `hp_factors`, `attack_factors` (attack stat), `skill_factors` (flat skill damage) per form.
+
 ## Relics
 - `data/relics/` = 22 older relics (mostly for You), `data/relics/set/` = the 100 of the Nature + Mech set (`RuleRelicEffect`, see
   `scripts/battle/CLAUDE.md`). Icons in `art/relics/` and `art/relics/set/` (64x64, only the icon on a transparent background: the game draws the rest).
