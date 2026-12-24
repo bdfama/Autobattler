@@ -81,6 +81,8 @@ func _strangle(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 		if foe.cell.y < prey.cell.y:
 			prey = foe
 		front = maxi(front, foe.cell.y)
+	if sim.chosen_foe() != null:
+		prey = sim.chosen_foe()
 	var hit: Array[BattleUnit] = [prey]
 	core._announce(sim, made, hit, [prey.cell], 0.0)
 	if not prey.is_boss and prey.cell.y < front:
@@ -104,7 +106,7 @@ func _glass_garden(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array
 	var rest := sim.living(BattleSim.Team.ENEMY)
 	var frozen: Array[BattleUnit] = []
 	while frozen.size() < int(data.value("targets")) and not rest.is_empty():
-		var next := sim._closest_to_source(unit, rest)
+		var next := sim.chosen_foe() if rest.has(sim.chosen_foe()) else sim._closest_to_source(unit, rest)
 		rest.erase(next)
 		frozen.append(next)
 	core._announce(sim, made, frozen, frozen.map(func(u: BattleUnit) -> Vector2i: return u.cell), data.value("freeze"))
@@ -125,6 +127,8 @@ func _orchid(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Battl
 	for foe in foes:
 		if foe.max_hp > prey.max_hp or (foe.max_hp == prey.max_hp and foe.attack > prey.attack):
 			prey = foe
+	if sim.chosen_foe() != null:
+		prey = sim.chosen_foe()
 	var hit: Array[BattleUnit] = [prey]
 	core._announce(sim, made, hit, [prey.cell], data.value("seconds"))
 	# Before the kiss itself, so that counts too.
@@ -160,7 +164,7 @@ func _faultline(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Ba
 	var foes := sim.living(BattleSim.Team.ENEMY)
 	if foes.is_empty():
 		return foes
-	var column := core._fullest_line(foes, made["unit"], false)
+	var column := core._fullest_line(sim, foes, made["unit"], false)
 	var hit: Array[BattleUnit] = []
 	hit.assign(foes.filter(func(u: BattleUnit) -> bool: return u.cell.x == column))
 	var cells: Array[Vector2i] = []
@@ -238,14 +242,13 @@ func _devour(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Battl
 	if foes.is_empty():
 		return foes
 	var prey: BattleUnit = null
-	for foe in foes:
+	for foe: BattleUnit in foes if sim.chosen_foe() == null else [sim.chosen_foe()]:
 		if not foe.is_boss and foe.hp * 100 < foe.max_hp * int(data.value("below")) \
 				and (prey == null or foe.hp * prey.max_hp < prey.hp * foe.max_hp):
 			prey = foe
 	var eaten := prey != null
 	if not eaten:
-		prey = unit.target if unit.target != null and unit.target.is_alive() and unit.target.team == BattleSim.Team.ENEMY \
-			else sim._closest_to_source(unit, foes)
+		prey = FusionRules.front_foe(sim, unit, foes)
 	var hit: Array[BattleUnit] = [prey]
 	core._announce(sim, made, hit, [prey.cell], 0.0)
 	core.step(sim, made, "devour" if eaten else "bite", hit, [prey.cell])
@@ -307,6 +310,8 @@ func _rainbow(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Batt
 		for foe: BattleUnit in rest:
 			if BattleSim.cells_apart(foe.cell, from) < BattleSim.cells_apart(next.cell, from):
 				next = foe
+		if last == null and sim.chosen_foe() != null:
+			next = sim.chosen_foe()
 		seen.append(next)
 		last = next
 		if not hit.has(next):
