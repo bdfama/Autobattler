@@ -20,6 +20,7 @@ const DOT_WALKED := Color("d6794d")
 const DOT_NEXT := Color("ffc94a")
 const DOT_ONWARD := Color("dbe9e2")
 const DOT_OTHER := Color("496566")
+const TAG_HEIGHT := 18.0
 const FADED := Color(0.6, 0.66, 0.68) ## Stops the selected destination doesn't lead to.
 const DRAG_START := 8.0
 const WORLD_ELEMENT := {"verdant": "earth", "ember": "fire", "spire": "dark"}
@@ -42,6 +43,8 @@ var _arrows: Control
 var _portrait: TextureRect
 var _selected := -1
 var _onward: Dictionary = {}
+var _ahead: Dictionary = {} ## RunState.choices_ahead() over all routes.
+var _tags: Control
 var _scroll := 0.0
 var _max_scroll := 0.0
 var _pressing := false
@@ -83,6 +86,10 @@ static func place_text(type: MapNode.Type) -> String:
 
 
 static func tooltip(node: MapNode) -> String:
+	return _place_tooltip(node) + ChoiceKit.tooltip_lines(RunState.choices_ahead(node.index).get(node.index, []))
+
+
+static func _place_tooltip(node: MapNode) -> String:
 	if node.encounter != null:
 		var text := "%s (%s)\n%s\nMain element: %s" % [node.encounter.display_name, node.label(), node.encounter.describe(),
 			CardData.element_name(node.encounter.main_element())]
@@ -135,12 +142,14 @@ func build(portrait: Texture2D) -> void:
 	clip_contents = true
 	gui_input.connect(_on_pointer)
 	_positions = layout()
+	_ahead = RunState.choices_ahead()
 	_world = Control.new()
 	_world.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_world)
 	var last := 0.0
-	for p: Vector2 in _positions.values():
-		last = maxf(last, p.x)
+	for index: int in _positions:
+		var tag_room := 0.0 if ChoiceKit.tag(_ahead.get(index, [])).is_empty() else FLOOR_GAP - END_MARGIN
+		last = maxf(last, _positions[index].x + tag_room)
 	var home := 0.0
 	if RunState.current_node >= 0:
 		home = maxf(_positions[RunState.current_node].x - HOME_X, 0.0)
@@ -161,6 +170,8 @@ func build(portrait: Texture2D) -> void:
 		set_portrait(portrait)
 		_layer("Frame", _world, func(on: Control) -> void:
 			on.draw_rect(Rect2(_positions[RunState.current_node] - Vector2(17, 17), Vector2(34, 34)), UiKit.GOLD, false, 2.0))
+	_tags = _layer("Tags", _world, func(_on: Control) -> void: pass)
+	_show_choices(_ahead)
 	_arrows = _layer("Arrows", self, _draw_arrows)
 	_set_scroll(home)
 
@@ -179,8 +190,53 @@ func select(index: int) -> void:
 	for other: int in _buttons:
 		var keep := _onward.has(other) or available.has(other) or RunState.visited.has(other) or other == RunState.current_node
 		_buttons[other].modulate = Color.WHITE if keep else FADED
+	# Stops on the way from the destination show what that route holds.
+	var chosen := RunState.choices_ahead(index)
+	var choices := _ahead.duplicate()
+	for other: int in _onward:
+		choices[other] = chosen.get(other, [])
+	_show_choices(choices)
 	_paths.queue_redraw()
 	_marks.queue_redraw()
+
+
+## The tags beside the stops and the choice lines of their tooltips.
+func _show_choices(choices: Dictionary) -> void:
+	for child in _tags.get_children():
+		_tags.remove_child(child)
+		child.queue_free()
+	for index: int in _buttons:
+		var node := RunState.map[index]
+		var list: Array = [] if RunState.visited.has(index) else choices.get(index, [])
+		_buttons[index].tooltip_text = _place_tooltip(node) + ChoiceKit.tooltip_lines(list)
+		var said := ChoiceKit.tag(list)
+		if not said.is_empty():
+			var tag := _tag(said["text"], said["sure"])
+			tag.name = "Tag_%d" % index
+			var clear := 26.0 if node.type == MapNode.Type.BOSS else 20.0
+			tag.position = (_positions[index] + Vector2(clear, -TAG_HEIGHT / 2.0)).round()
+			tag.modulate = _buttons[index].modulate
+			_tags.add_child(tag)
+
+
+func _tag(text: String, sure: bool) -> PanelContainer:
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(UiKit.OUTLINE, 0.94)
+	plate.border_color = UiKit.GOLD if sure else UiKit.TRIM_DARK
+	plate.set_border_width_all(1)
+	plate.set_corner_radius_all(3)
+	plate.content_margin_left = 4
+	plate.content_margin_right = 4
+	var tag := PanelContainer.new()
+	tag.add_theme_stylebox_override("panel", plate)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var words := UiKit.small_label(text, 12, UiKit.GOLD if sure else UiKit.MUTED)
+	words.add_theme_font_override("font", UiKit.heading_font())
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_child(words)
+	tag.custom_minimum_size.y = TAG_HEIGHT
+	return tag
 
 
 func shown() -> Array:

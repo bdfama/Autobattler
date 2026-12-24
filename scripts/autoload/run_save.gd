@@ -105,6 +105,8 @@ static func resume() -> String:
 		RunState.ensure_player_skills()
 		RunState.settle_class()
 		RunState.settle_charms()
+		if not RunState.rules.hearts_enabled:
+			RunState.last_bond_gains.clear()
 		RunState.settle_power()
 		RunState.changed.emit()
 		return data["screen"]

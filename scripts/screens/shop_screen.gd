@@ -6,7 +6,7 @@ extends Control
 
 ## Section key, sign, center x, top of the sign.
 const SECTIONS := [
-	["heroes", "Heroes", 320.0, 138.0], ["gear", "Skills & items", 640.0, 138.0], ["cards", "Cards", 960.0, 138.0],
+	["heroes", "Heroes", 320.0, 138.0], ["gear", "Hero skills & items", 640.0, 138.0], ["cards", "Deck cards", 960.0, 138.0],
 	["relics", "Relics", 320.0, 350.0], ["pack", "Pack", 640.0, 350.0], ["services", "Services", 960.0, 350.0],
 ]
 ## Distance between the centers of two tiles on a shelf.
@@ -91,8 +91,12 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 			count = 2
 		"pack":
 			count = 1
+		"heroes": # The fallen stand first.
+			count = _offers["fallen"].size() + _offers["heroes"].size()
 		_:
 			count = _offers[key].size()
+	if key == "gear" and not (_offers[key] as Array).any(func(c: CardData) -> bool: return c.kind == CardData.Kind.ITEM):
+		title = "Hero skills"
 	var width := maxf(count * SPACING - (SPACING - OfferTile.SIDE), OfferTile.SIDE)
 	var section := Control.new()
 	section.name = "Section_%s" % key
@@ -122,6 +126,12 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 				_fill_pack(slot)
 			"services":
 				_fill_service(slot, i)
+			"heroes":
+				var dead: int = _offers["fallen"].size()
+				if i < dead:
+					_fill_fallen(slot, i)
+				else:
+					_fill_card(slot, key, i - dead)
 			_:
 				_fill_card(slot, key, i)
 
@@ -142,6 +152,39 @@ func _fill_card(slot: Control, key: String, index: int) -> void:
 		slot.add_child(_price_plate(-1, "Roster full" if _roster_full(card) else "Max level"))
 		return
 	slot.add_child(_price_plate(card.get_shop_price()))
+
+
+## A hero of yours that died, to buy back as it was.
+func _fill_fallen(slot: Control, index: int) -> void:
+	slot.name = "Offer_fallen_%d" % index
+	if _sold.has("fallen%d" % index):
+		slot.add_child(_sold_place())
+		return
+	var hero: CardInstance = _offers["fallen"][index]
+	var tile := OfferTile.for_fallen(hero)
+	tile.pressed.connect(_open_fallen.bind(index))
+	slot.add_child(tile)
+	if not RunState.can_buy_back(hero):
+		tile.dim()
+		slot.add_child(_price_plate(-1, "Roster full"))
+		return
+	slot.add_child(_price_plate(RunState.buy_back_price(hero)))
+
+
+func _open_fallen(index: int) -> void:
+	_show_offer(OfferPopup.fallen_info(_offers["fallen"][index]), _buy_back.bind(index))
+
+
+func _buy_back(index: int) -> void:
+	if _sold.has("fallen%d" % index):
+		return
+	var message := RunState.buy_back(_offers["fallen"][index])
+	if message == "":
+		return
+	_message = message
+	Sfx.play("coin")
+	_sold["fallen%d" % index] = true
+	_build()
 
 
 func _fill_relic(slot: Control, index: int) -> void:
@@ -298,7 +341,8 @@ func _reroll() -> void:
 		return
 	var shown: Array[CardData] = []
 	for key: String in _offers:
-		shown.append_array(_offers[key])
+		if key != "fallen": # Not cards; they stay for sale.
+			shown.append_array(_offers[key])
 	_offers = RunState.shop_offers(shown)
 	_roll_origins()
 	_relics = RunState.random_relics(RunState.rules.shop_relics, _relics)
