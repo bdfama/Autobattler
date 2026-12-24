@@ -84,12 +84,12 @@ func on_cast(sim: BattleSim, unit: BattleUnit) -> void:
 	_emit(sim, &"hand_close", {"element": element})
 
 
-## What the damage `source` deals is multiplied by. The attack stat already has the factor of the form.
+## What the damage `source` deals is multiplied by. The attack stat already has its own factor of the form.
 func damage_factor(sim: BattleSim, source: BattleUnit, basic_attack: bool) -> float:
 	if source != boss:
 		return 1.0
 	var own_skill := sim.boss_skills != null and sim.boss_skills.casting
-	var factor := 1.0 if basic_attack or own_skill else data.attack_factors[BossRuleData.form_of(_act)]
+	var factor := 1.0 if basic_attack or own_skill else data.skill_factors[BossRuleData.form_of(_act)]
 	match data.id:
 		&"devour":
 			factor *= 1.0 + _bites * value("strength") / 100.0

@@ -46,7 +46,7 @@
     "mana": "A unit gains {mana_per_attack} mana per attack and {mana_per_hit} when it is hit; heroes also gain some each second. A full bar gives you the hero's next skill as a card that costs no energy. Play it within {skill_card_seconds} seconds, or the hero casts it alone, without Mult for that card.",
     "damage": "Every point of Strength adds 1% to every hit (attacks, skills and spells). Block absorbs damage first; heroes and enemies start a fight with block_percent of their max HP as Block. A Crit does {crit_multiplier} times the damage.",
     "no_heroes": "With no heroes left the enemies walk to You and hit You. A fixed share of each hit reaches You (damage_taken of the player). You can win without heroes, and You attack when You hold at least one skill.",
-    "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, a boss 6 to 9. From turn {overtime_turn} (boss {boss_overtime_turn}) on You lose HP at the end of every turn, more each time. After turn {max_turns} the fight is lost."
+    "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, a boss 6 to 9. When turn {world_end_turn} ends the World End begins: everyone on both sides and You lose 25% of max HP, then 50%, 75% and 100% after each later turn. Block does not help. If all enemies fall with You, You win with 1 HP."
   },
   "elements": {
     "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],
@@ -69,7 +69,7 @@
       "Bridge or Detonate": "nothing, and it breaks nothing"
     },
     "break": "Any other element breaks the combo: all Mult won in this fight is gone, also what charms gave. The round of the charms runs on.",
-    "enemy_hp": "To answer the Mult, enemies have extra HP per world: see mult_hp_per_act in rules."
+    "enemy_hp": "To answer the Mult, enemies have extra HP per world: see enemy_hp_start and enemy_hp_end in rules."
   },
   "charms": {
     "what": "Charms are timed. You have {charm_seats} seats and can move the charms. In a fight one charm charges at a time (charge_seconds), from left to right; when it is full it goes off and the next one starts. After the last one the round starts again, but never sooner than {charm_lap_seconds} seconds after it began. The order matters: first adding and then multiplying gives more, multiplying first gives it sooner.",

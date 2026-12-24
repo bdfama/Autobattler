@@ -32,7 +32,7 @@ func run() -> void:
 	await _test_player_skills_and_jump()
 	await _test_player_hp()
 	await _test_turns()
-	await _test_turn_limit()
+	await _test_world_end()
 	await _test_prep_hand()
 	await _test_queued_skill()
 	await _test_lingering()
@@ -518,23 +518,28 @@ func _test_player_hp() -> void:
 
 
 ## End turn, the running turn and the block you see.
-func _test_turn_limit() -> void:
+func _test_world_end() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var sim: BattleSim = _screen.sim
-	var warning: Label = _screen._turn.get_node("Warning")
-	var from := sim.overtime_start()
-	var last := sim.rules.max_turns
-	var texts := {1: "", from - 1: "Overtime from next turn", from: "End of turn: -%d%% HP" % sim.overtime_hp(from),
-		last - 1: "Fight lost after turn %d!" % last, last: "Last turn!"}
+	var words: Label = _screen._turn.get_node("Whose")
+	var from := sim.world_end_start()
+	var hits := "World End: everyone loses %d%% when this turn ends"
+	var texts := {1: "Turn 1", from - 4: "Turn %d" % (from - 4), from - 3: "World End in 3 turns", from - 1: "World End in 1 turn",
+		from: hits % sim.world_end_percent(from), from + sim.rules.world_end_steps.size() - 1: hits % 100}
 	for turn: int in texts:
 		sim.turn = turn
 		_screen._show_turn()
-		t.check(warning.text == texts[turn], "turn %d warns \"%s\": %s" % [turn, texts[turn], warning.text])
-		t.check(warning.get_minimum_size().x <= _screen._turn.size.x, "the warning of turn %d fits" % turn)
-	_screen._apply_events([{"type": "overtime", "turn": from, "percent": 3}] as Array[Dictionary])
-	t.check(_screen.get_node("Banner").text == "Overtime!" and _screen._log.get_parsed_text().contains("3% HP"), "overtime is announced")
-	_screen._apply_events([{"type": "time_up"}] as Array[Dictionary])
-	t.check(_screen.get_node("Banner").text == "Out of time" and _screen._log.get_parsed_text().contains("Out of time"), "time up is announced")
+		await t.process_frame
+		t.check(words.text == texts[turn], "turn %d reads \"%s\": %s" % [turn, texts[turn], words.text])
+		t.check(words.get_line_count() <= 3 and words.position.y + words.size.y <= _screen._turn.button.position.y,
+			"the words of turn %d stay above the button" % turn)
+	_screen._turn.show_limit(from, from, 100, true)
+	_screen._turn.show_turn(from, false, 0.0, false)
+	await t.process_frame
+	t.check(words.text.ends_with("Your side is spared") and words.get_line_count() <= 3, "a spared side is told")
+	_screen._apply_events([{"type": "world_end", "turn": from, "percent": 25, "spared": false}] as Array[Dictionary])
+	t.check(_screen.get_node("Banner").text == "WORLD END" and _screen.get_node("Banner/Line").text == "Everyone loses 25% of max HP"
+		and _screen.has_node("WorldEndFx") and _screen._log.get_parsed_text().contains("25% of max HP"), "World End is announced")
 	_close()
 
 
@@ -544,7 +549,7 @@ func _test_turns() -> void:
 	var turn = _screen._turn
 	_screen.energy = 10
 	_give(["fireball", "fireball"])
-	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Turn 1 / %d" % sim.rules.max_turns and not turn.is_glowing(), "your turn")
+	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Turn 1" and not turn.is_glowing(), "your turn")
 	for i in 5:
 		_screen._process(0.5)
 	t.check(sim.tick == 0, "the fight stands still while you plan")
@@ -556,7 +561,7 @@ func _test_turns() -> void:
 			and _screen._hand_view.cards().size() == 1 and _screen._hand_view.cards()[0].count == 2, "Space ends the turn, the hand stays")
 	_screen.speed = 4.0
 	_screen._process(0.5)
-	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Turn 1 / %d" % sim.rules.max_turns \
+	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Turn 1" \
 			and _screen._hand_view.modulate != Color.WHITE and turn.get_node("Progress").visible, "everyone fights, the hand is dimmed")
 	t.check(not _screen.cast(_screen.hand[0]) and _screen.hand.size() == 2 and not _screen.end_turn(), "nothing is played meanwhile")
 	for i in 40:

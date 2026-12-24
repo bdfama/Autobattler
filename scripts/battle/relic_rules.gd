@@ -582,13 +582,13 @@ func _on_second(sim: BattleSim, second: int, opening: bool) -> void:
 		var as_shifting_sands := _as(sim, &"shifting_sands")
 		_shuffle(sim, team)
 		sim.restore_source(as_shifting_sands)
-	if has(&"overtime_panic") and not opening and second % 5 == 0:
+	if has(&"panic_button") and not opening and second % 5 == 0:
 		for unit in sim.units:
 			if unit.is_alive():
 				var key := "taken" if unit.team == BattleSim.Team.ENEMY else "cost_taken"
-				add_timed(sim, unit, "taken", val(&"overtime_panic", key), -1.0)
-				add_timed(sim, unit, "healed", -val(&"overtime_panic", "healed"), -1.0)
-		_flash(sim, &"overtime_panic")
+				add_timed(sim, unit, "taken", val(&"panic_button", key), -1.0)
+				add_timed(sim, unit, "healed", -val(&"panic_button", "healed"), -1.0)
+		_flash(sim, &"panic_button")
 	if has(&"drone") and second % int(val(&"drone", "every")) == 0:
 		for unit in team:
 			if is_type(unit, UnitData.HeroType.MECH):

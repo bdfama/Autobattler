@@ -111,7 +111,7 @@ def rule_rows(rules):
             comment = []
     rows = []
     for key, value in rules.items():
-        if key.startswith("_") or key.startswith("charm") or key in ("act_names", "eternal_bosses", "victory_gems", "mult_hp_eternal", "eternal_scaling"):
+        if key.startswith("_") or key.startswith("charm") or key in ("act_names", "eternal_bosses", "victory_gems", "eternal_hp_growth", "eternal_attack_growth"):
             continue
         if isinstance(value, list) and value and not isinstance(value[0], (list, dict)):
             for i, entry in enumerate(value):
@@ -126,20 +126,22 @@ def add_curve(out, rows, classes):
     at = {row[0]: f"RULES!$B${i + 2}" for i, row in enumerate(rows)}
     mage = next(c for c in classes if c["id"] == "mage")
     mage_hp, mage_attack = mage["enemy_hp_per_act"], mage["enemy_attack_per_act"]
-    header = ["world", "floor", "enemy_scaling", "early_hp", "hp_x_normal_warrior", "hp_x_elite_warrior", "hp_x_boss_warrior",
+    header = ["world", "floor", "enemy_hp", "enemy_attack", "hp_x_normal_warrior", "hp_x_elite_warrior", "hp_x_boss_warrior",
               "hp_x_normal_mage", "hp_x_elite_mage", "hp_x_boss_mage", "attack_x_normal_warrior", "attack_x_elite_warrior", "attack_x_boss_warrior",
               "attack_x_normal_mage", "attack_x_elite_mage", "attack_x_boss_mage"]
     lines = []
     for world in (1, 2, 3):
         for floor in range(1, 11):
             row = len(lines) + 2
-            early = at.get(f"early_hp[{floor}]", "1") if world == 1 else "1"
-            hp = (f"$C{row}*{at[f'mult_hp_per_act[{world}]']}*(1+{at['enemy_hp_per_floor']})^($B{row}-1)*$D{row}")
-            line = [world, floor, f"=1+{at['enemy_scaling_per_floor']}*(B{row}-1)+{at['enemy_scaling_per_act']}*(A{row}-1)", f"={early}"]
+            line = [world, floor]
+            for stat in ("hp", "attack"):
+                start, end = at[f"enemy_{stat}_start[{world}]"], at[f"enemy_{stat}_end[{world}]"]
+                line.append(f"={start}*({end}/{start})^((B{row}-1)/9)")
+            hp = f"$C{row}"
             kinds = [at["enemy_hp_factor"], at["elite_hp_factor"], at["boss_hp_factor"]]
             line += [f"={hp}*{kind}" for kind in kinds]
             line += [f"={hp}*{kind}*{mage_hp[world - 1]}" for kind in kinds]
-            attack = f"$C{row}*{at[f'enemy_attack_per_act[{world}]']}*(1+{at['enemy_attack_per_floor']})^($B{row}-1)"
+            attack = f"$D{row}"
             kinds = [at["enemy_attack_factor"], at["elite_attack_factor"], at["boss_attack_factor"]]
             line += [f"={attack}*{kind}" for kind in kinds]
             line += [f"={attack}*{kind}*{mage_attack[world - 1]}" for kind in kinds]

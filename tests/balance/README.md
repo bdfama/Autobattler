@@ -149,3 +149,8 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   recipes), good bot (`ORDER=1`), same seeds before -> after on two worlds: 16 runs from 3400000 warrior 87 -> 100%, mage 100 -> 100%; mage without heroes
   (`SOLO=1`, 24 runs from 3500000 and 3600000) 75 -> 67%. Bosses of world 1 take about one turn more. Earlier, before cards without uses, 24 runs from 3100000:
   warrior 75 -> 62%, mage 91 -> 95%. Gold of the mage per cleared world stays about 500. Too easy for a good player: tune last, after World End and the division by 5.
+- 2026-12-24, World End (from turn 10, 25/50/75/100% of max HP) replaced fury, overtime and the turn limit; one enemy HP and attack
+  list per world (`enemy_hp_start/_end`, `enemy_attack_start/_end`, `eternal_hp_growth`, `eternal_attack_growth`) replaced all per-floor
+  and per-act knobs, so `SET=hp=`, `early=` and `attack=` above are gone: use `SET=hp_start=0.9/18.9`, `hp_end=`, `attack_start=`, `attack_end=`
+  (and `SET=world_end_turn=12`, `eternal_hp_growth=`). World 1 enemy attack now ends where world 2 starts (much lower than before), bosses
+  keep their numbers through `data/boss_rules`. Linear from start to end within a world.

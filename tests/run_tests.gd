@@ -137,7 +137,6 @@ func _initialize() -> void:
 	if _mine(): _test_aimed_spells()
 	if _mine(): _without_mult_gain(_test_spell_effects)
 	if _mine(): await _test_spell_screens()
-	if _mine(): _test_fury()
 	if _mine(): await _test_map_screen()
 	if _mine(): await _test_team_screen()
 	if _mine(): await _test_player_selection()
@@ -368,7 +367,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 	var act1 := _sim([], "slimes")
 	var act3 := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
 	check(act3.units.size() > act1.units.size(), "later acts bring extra enemies")
-	check(BattleSim.enemy_scaling(lib.rules, 1, 5) > BattleSim.enemy_scaling(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
+	check(BattleSim.enemy_hp_curve(lib.rules, 1, 5) > BattleSim.enemy_hp_curve(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
 	# Goblins put a curse card in your deck with Dirty Trick.
 	var goblins := _sim([_hero("tide_guardian", Vector2i(3, 5))], "goblins")
 	goblins.start()
@@ -757,8 +756,8 @@ func _test_enemies_walk_to_player() -> void:
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		for attack_range: int in [1, 3]:
 			var sim := _lone_player(7, attack_range, BoardLayout.of(layout_id))
-			var hits := _hits_on_player(sim, 11 * sim.turn_ticks()) # Overtime alone would end the fight a turn later.
-			check(hits.size() == 7, "%s, range %d: everyone reaches you in 11 turns (%d)" % [layout_id, attack_range, hits.size()])
+			var hits := _hits_on_player(sim, 10 * sim.turn_ticks() - 1) # World End comes a turn later.
+			check(hits.size() == 7, "%s, range %d: everyone reaches you in 10 turns (%d)" % [layout_id, attack_range, hits.size()])
 
 	var rooted := _lone_player(1, 1)
 	rooted.add_status(rooted.living(BattleSim.Team.ENEMY)[0], BattleUnit.Status.STUN, 1000)
@@ -836,16 +835,6 @@ func _test_screen_skips_lost_fight() -> void:
 
 
 ## The Destination screen: the minimap shows what is still open, the carousel picks the stop.
-## Hits grow after rules.fury_seconds, so a fight cannot drag on.
-func _test_fury() -> void:
-	var sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 5)
-	var start: int = lib.rules.fury_seconds * BattleSim.TICKS_PER_SECOND
-	sim.tick = start
-	check(is_equal_approx(sim.fury(), 1.0), "no fury before its time")
-	sim.tick = start + 10 * BattleSim.TICKS_PER_SECOND
-	check(is_equal_approx(sim.fury(), 1.0 + 10.0 * lib.rules.fury_per_second), "fury grows per second")
-
-
 func _test_map_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
@@ -1477,6 +1466,7 @@ func _test_fight_stats() -> void:
 		for unit in sim.units:
 			left[unit.id] = unit.hp
 		var lost := 0
+		var world_ended := 0
 		var spells := 0
 		while not sim.finished:
 			var events := step(sim)
@@ -1489,7 +1479,9 @@ func _test_fight_stats() -> void:
 					var target: String = event["target"]
 					if not target.begins_with("enemy"):
 						continue
-					if event["type"] != "heal":
+					if event.get("cause", "") == "World End": # Nobody's damage, nobody's kill.
+						world_ended += int(event["hp"] == 0)
+					elif event["type"] != "heal":
 						lost += left[target] - event["hp"] + event.get("blocked", 0)
 					left[target] = event["hp"]
 		var rows := sim.team_stats()
@@ -1506,7 +1498,7 @@ func _test_fight_stats() -> void:
 			check(i == 0 or rows[i - 1]["damage"] >= rows[i]["damage"], "%s: stats sorted by damage" % id)
 		var dead := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and not u.is_alive()).size()
 		check(total == lost and total > 0, "%s: damage stats %d match enemy losses %d" % [id, total, lost])
-		check(kills == dead, "%s: kills %d match dead enemies %d" % [id, kills, dead])
+		check(kills == dead - world_ended, "%s: kills %d match dead enemies %d" % [id, kills, dead])
 		check(rows.size() == 3, "stats cover both heroes and You")
 
 	# Damage over time goes to whoever applied it, with no overkill.
@@ -2359,6 +2351,32 @@ func _test_player_skill_bar() -> void:
 	screen.free()
 
 
+## One list per world for enemy HP and attack (GameRules.enemy_hp_start and on).
+func _test_enemy_lists() -> void:
+	var rules: GameRules = lib.rules
+	for worlds: int in [2, 3]:
+		var three: GameRules = rules.duplicate()
+		three.worlds_per_run = worlds
+		for curve: Callable in [BattleSim.enemy_hp_curve, BattleSim.enemy_attack_curve]:
+			var last := 0.0
+			var rising := true
+			for act in range(1, worlds + 3):
+				var floors: int = three.map_floors + (three.eternal_bosses if act > worlds else three.bosses_per_act[act - 1]) - 1
+				for floor_no in range(1, floors + 1):
+					var value: float = curve.call(three, floor_no, act)
+					rising = rising and value >= last - 0.0001
+					last = value
+			check(rising, "enemy numbers only go up with %d worlds (%s)" % [worlds, curve.get_method()])
+	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, 1), rules.enemy_hp_start[0])
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 10, 1), rules.enemy_hp_end[0])
+		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 1, 2), rules.enemy_attack_start[1])
+		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 10, 2), rules.enemy_attack_end[1]), "a world runs from its start to its end")
+	check(BattleSim.enemy_attack_curve(rules, 1, 2) >= BattleSim.enemy_attack_curve(rules, 10, 1) - 0.0001, "attack does not drop into world 2")
+	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 2, 3), rules.enemy_hp_end[1] * pow(rules.eternal_hp_growth, 2))
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, 4), rules.enemy_hp_end[1] * pow(rules.eternal_hp_growth, 13)),
+		"Eternal grows per floor from the end of the last world")
+
+
 func _test_mult_damage() -> void:
 	var sim := _spell_sim()
 	var foe := sim.units[2]
@@ -2397,22 +2415,7 @@ func _test_mult_damage() -> void:
 	sim.deal_damage(hero, foe, 20)
 	var dealt := 1000 - foe.hp
 	check(hero.hp - 900 == dealt / 4, "lifesteal ignores the Mult: %d of %d" % [hero.hp - 900, dealt])
-	var steps := lib.rules.mult_hp_per_act
-	check(is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 2), steps[1])
-			and is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 5), steps[2] * pow(lib.rules.mult_hp_eternal, 2)),
-			"enemy HP answers the Mult per act and goes on in Eternal")
-	var rules: GameRules = lib.rules.duplicate()
-	rules.mult_hp_per_act = [1.0, 2.0, 3.0] as Array[float]
-	rules.mult_hp_eternal = 1.5
-	check(BattleSim.mult_hp_factor(rules, 2) == 2.0 and BattleSim.mult_hp_factor(rules, 5) == 6.75, "enemy HP per act")
-	rules.early_hp = [0.2, 0.5] as Array[float]
-	check(BattleSim.early_hp_factor(rules, 1, 0) == 0.2 and BattleSim.early_hp_factor(rules, 1, 1) == 0.5
-			and BattleSim.early_hp_factor(rules, 1, 2) == 1.0 and BattleSim.early_hp_factor(rules, 2, 0) == 1.0,
-			"enemies have less HP only on the first floors of world 1")
-	rules.enemy_attack_per_act = [2.0, 1.0] as Array[float]
-	rules.enemy_attack_per_floor = 0.5
-	check(BattleSim.attack_growth(rules, 1, 0) == 2.0 and BattleSim.attack_growth(rules, 1, 2) == 4.5
-			and BattleSim.attack_growth(rules, 7, 0) == 1.0, "enemy attack grows per floor and starts again in a world")
+	_test_enemy_lists()
 	# Davy, 2026-12-24: no wall at the start of world 2.
 	var last := _sim([], "slimes", 1, [], 9).units[0].max_hp
 	var next_world := _world_two([], "slimes").units[0].max_hp
@@ -2783,7 +2786,7 @@ func _test_rule_relics() -> void:
 	for relic: RelicData in lib.relics.values():
 		if not relic.effects[0] is RuleRelicEffect:
 			continue
-		count += 1
+		count += int(relic.resource_path.contains("/set/"))
 		check(not relic.build_description().contains("{"), "%s fills in its numbers" % relic.id)
 		var changed := false
 		for setup in 12:

@@ -195,7 +195,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 		else BattleSim.element_factor(sim.rules, element, target.element)
 	if true_damage:
 		wheel = 1.0
-	damage = sim._target_side(damage * sim.fury(), source, target, element, options, wheel)
+	damage = sim._target_side(damage, source, target, element, options, wheel)
 	var total := maxi(int(round(damage)), 0)
 	if target.flags.get("drone", false):
 		total = 0

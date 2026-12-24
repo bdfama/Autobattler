@@ -24,6 +24,7 @@ const TURN_AT := Vector2(1128, 600)
 ## How long the fight effects keep moving after something happened while the sim stands still.
 const FX_WINDOW := 2.0
 ## What a projectile brings along: these events of its target and shooter wait until it lands.
+const WorldEndFx := preload("res://scripts/ui/fx/world_end_fx.gd")
 const GOLD_TIP := "Earned in this fight. You get it when you win."
 const SHOT_EVENTS: Array[String] = ["damage", "miss", "lose_hp", "heal", "status", "mark", "reaction", "buff"]
 ## The leap of an Assassin.
@@ -990,7 +991,8 @@ func _show_turn() -> void:
 	var shade := Color(0.55, 0.55, 0.6) if running else Color.WHITE
 	_hand_view.modulate = shade
 	_player_tiles.modulate = shade
-	_turn.show_limit(sim.turn, sim.rules.max_turns, sim.overtime_start(), sim.overtime_hp(sim.turn))
+	_turn.show_limit(sim.turn, sim.world_end_start(), sim.world_end_percent(sim.turn),
+		sim.world_end_spares(sim.turn))
 	_turn.show_turn(sim.turn, running, 1.0 - float(sim.turn_ticks_left()) / sim.turn_ticks() if running else 0.0,
 		not running and not _busy() and not _has_play())
 	_turn.show_hero_mult(0.0 if running or sim.living(BattleSim.Team.PLAYER).is_empty() else sim.mult.value())
@@ -2151,18 +2153,10 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"relic":
 				_sound("relic", -8.0, 250)
 				_flash_relic(event)
-			"fury":
-				_write("[color=#ffb35c]Fury! Every hit of both sides now grows stronger each second.[/color]")
-			"overtime":
-				# The lose_hp that follows floats the number over You.
-				var loser := _name_of("player")
-				_write("[color=#ff9d3b]Overtime: %s %s%% HP. Finish the fight![/color]"
-					% ["you lose" if loser == "You" else loser + " loses", event["percent"]])
-				if event["turn"] == sim.overtime_start():
-					_banner("Overtime!", TurnControl.LATE)
-			"time_up":
-				_write("[color=#ff6b6b]Out of time: fights end after turn %d.[/color]" % sim.rules.max_turns)
-				_banner("Out of time", TurnControl.LAST)
+			"world_end":
+				_write("[color=#ff9d3b]World End: everyone loses %d%% of max HP.%s[/color]"
+					% [event["percent"], " Your side is spared." if event["spared"] else ""])
+				_show_world_end(event["percent"], event["spared"])
 			"draw_request":
 				var drawn := deck.draw(event["count"])
 				if deck.reshuffled:
@@ -2839,6 +2833,21 @@ func _name_of(unit_id: String) -> String:
 
 
 ## Big words over the field that fade by themselves.
+## The big moment: banner, red sky and shockwave, shake. The numbers come from its lose_hp events.
+func _show_world_end(percent: int, spared: bool) -> void:
+	_fx.shake(12.0, 0.6)
+	add_child(WorldEndFx.new(BoardView.cell_center(Vector2i(3, 5))))
+	_banner("WORLD END", TurnControl.LAST)
+	var line := UiKit.heading("%s loses %d%% of max HP" % ["Every enemy" if spared else "Everyone", percent], 24, UiKit.INK)
+	line.name = "Line"
+	line.position = Vector2(0, 80)
+	line.size = Vector2(1280, 32)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	line.add_theme_constant_override("outline_size", 8)
+	get_node("Banner").add_child(line)
+
+
 func _banner(words: String, color: Color) -> void:
 	var old := get_node_or_null("Banner")
 	if old != null:
@@ -2908,7 +2917,14 @@ func _end_battle(event: Dictionary) -> void:
 	RunState.note_fight(sim.unlock_facts())
 	var gold := RunState.roll_battle_gold(sim.gold_earned()) if won else 0
 	RunState.log_fight(sim, won, gold)
-	RunEndView.lost_cause = "Out of time: fights end after turn %d" % sim.rules.max_turns if sim.timed_out else ""
+	RunEndView.lost_cause = "Lost to World End" if sim.lost_to_world_end else ""
+	if sim.lost_to_world_end:
+		_write("[color=#ff6b6b]World End took you.[/color]")
+	elif won and sim.world_end_percent(sim.turn) > 0 and sim.living(BattleSim.Team.PLAYER).is_empty():
+		_write("[color=#ffd36b]Both sides fell: you win.[/color]")
+		var line := get_node_or_null("Banner/Line") as Label
+		if line != null:
+			line.text = "Both sides fell: you win"
 	var mult_best := sim.mult.best
 	var sources := sim.source_stats()
 	_outro = func() -> void:

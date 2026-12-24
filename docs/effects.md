@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-217 effects: 45 final, 172 dummy (about 1349 PixelLab generations).
+218 effects: 45 final, 173 dummy (about 1357 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -17,7 +17,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 17 | 0 | 0 | 85 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 5 | 0 | 1 | 33 |
+| Other | 0 | 6 | 0 | 1 | 41 |
 
 ## Priority 1: in almost every fight (24, about 220 generations)
 
@@ -48,7 +48,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (7 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 
-## Priority 2: often (109, about 825 generations)
+## Priority 2: often (110, about 833 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -144,6 +144,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `fusion/titan_relay` | Titanfall | plain | code | 10 | landing crater with dust |
 | `fusion/voltstrider` | Chain Blink | plain | code | 10 | blink trail of lightning |
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
+| `other/world_end` | World End | plain | code | 8 | sky cracking and a shockwave over the whole field, stronger each turn |
 | `recipe/abyssal_drown` | Abyssal Drown | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
 | `recipe/bloom_tide` | Bloom Tide | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
 | `recipe/hellfire` | Hellfire | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
