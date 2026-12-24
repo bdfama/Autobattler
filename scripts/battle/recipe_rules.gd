@@ -301,7 +301,7 @@ func _make_plan() -> Dictionary:
 		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * upgrade_factor(recipe) * _act_power())
 	else:
 		_add_partial(plan)
-	plan["damage"] = roundi(plan["base"] * plan["mult"] * sim.power)
+	plan["damage"] = roundi(plan["base"] * plan["mult"])
 	return plan
 
 

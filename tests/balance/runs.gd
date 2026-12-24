@@ -74,7 +74,6 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act), run.player_class.enemy_attack_factor(run.act))
 	sim.use_charms(run.charms, run.charm_context())
-	sim.power = run.power
 	sim.card_power = run.player_class.card_power(run.act)
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels, run.recipe_elements)
 	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)
@@ -473,7 +472,7 @@ func print_fight(sim, enc: EncounterData, played: int, recipes: int, biggest: in
 		if id == "": id = "player" if row["unit"].data == null else String(row["unit"].data.id) # basic attacks
 		sources.append([row["kind"], id, row["damage"], row["healing"], row["shield"], row["uses"]])
 	print("FIGHT ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "world": run.act, "floor": run.floor_number(), "kind": enc.kind,
-		"encounter": enc.id, "won": int(sim.winner == "player"), "turns": ceili(sim.tick / float(sim.turn_ticks())), "power": snappedf(run.power, 0.001),
+		"encounter": enc.id, "won": int(sim.winner == "player"), "turns": ceili(sim.tick / float(sim.turn_ticks())),
 		"best_mult": snappedf(sim.mult.best, 0.01), "biggest_hit": biggest, "enemies": foes.size(),
 		"enemy_hp": foes.reduce(func(sum, u): return sum + u.max_hp, 0), "hp_before": run.hp, "hp_after": PlayerHp.to_hp(sim.commander.hp),
 		"heroes": run.board.size(), "hero_levels": run.board.values().reduce(func(sum, h): return sum + h.level, 0), "heroes_lost": fallen.size(),
@@ -495,7 +494,7 @@ func print_run() -> void:
 	var gear := []
 	for card in run.deck + [run.you]: gear += card.items
 	print("RUN ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "cleared": int(run.act > run.rules.worlds_per_run), "world": run.act,
-		"floors": run.total_floor(), "power": snappedf(run.power, 0.001), "gold": run.gold, "heroes": levels.call(run.heroes()),
+		"floors": run.total_floor(), "gold": run.gold, "heroes": levels.call(run.heroes()),
 		"spells": levels.call(run.deck.filter(func(c): return c.data.is_castable())), "skill_cards": levels.call(gear + run.bag()),
 		"relics": run.relics.map(func(r): return String(r.id)), "buff_tiles": run.buff_tiles.map(func(t): return String(t.id))}))
 func median(list: Array) -> int:

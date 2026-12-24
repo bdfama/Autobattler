@@ -39,9 +39,6 @@ var fallen: Array[CardInstance] = []
 var pending_picks: Array[Dictionary] = []
 ## Hero picks given for visited places of this world (rules.hero_pick_places).
 var world_picks: int = 0
-## Multiplies all damage of your side; grows with every won fight (GameRules, group "Power").
-## 0 only in a save from before it existed, see settle_power().
-var power: float = 0.0
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 ## Owned relics in the order they were gained; all of them are always active.
@@ -191,7 +188,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	you.is_you = true
 	pending_picks.clear()
 	world_picks = 0
-	power = 1.0
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
@@ -929,7 +925,6 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	_grow_relics(not downed.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	var node_type := map[current_node].type
-	power = power_after_win()
 	_give_place_pick()
 	if node_type == MapNode.Type.ELITE:
 		_queue_pick(&"recruit", &"elite")
@@ -958,32 +953,6 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		_offer_after_fight()
 	changed.emit()
 	return "reward"
-
-
-## What a won fight of this kind multiplies the Power by.
-func power_gain(node_type: MapNode.Type) -> float:
-	match node_type:
-		MapNode.Type.BOSS:
-			return rules.power_per_boss
-		MapNode.Type.ELITE:
-			return rules.power_per_elite
-	return rules.power_per_win
-
-
-## The Power once the current fight is won.
-func power_after_win() -> float:
-	return power * power_gain(map[current_node].type)
-
-
-## A save from before the Power gets what its won fights would have given.
-func settle_power() -> void:
-	if power > 0.0:
-		return
-	power = 1.0
-	for key in visited:
-		if map[key].is_battle() and key != current_node:
-			power *= power_gain(map[key].type)
-	power *= pow(rules.power_per_win, 6 * (act - 1)) * pow(rules.power_per_elite * rules.power_per_boss, act - 1)
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,

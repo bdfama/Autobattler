@@ -1,5 +1,6 @@
 # Twelve terms (Davy, 2026-12-24): how the old rules were converted
 
+Later that day Power was removed (Davy: "zegt me niks kan weg").
 Goal: every text AND rule uses only 12 terms, one meaning, one way of counting: `scripts/data/terms.gd` (spec of the words).
 Remove Armor, Magic resist, all element resists, Magic damage, Silence, Disarm, Root. Never the word "charge" (say turns).
 Chain, Bridge, Detonate, recipes, marks, reactions, healing, lifesteal, dodge, attacks per turn stay, in plain words.

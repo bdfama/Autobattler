@@ -204,7 +204,6 @@ func _build_ui() -> void:
 
 	_mult_view = MultView.new()
 	_mult_view.position = MULT_AT
-	_mult_view.set_power(RunState.power)
 	_mult_view.z_index = 2
 	add_child(_mult_view)
 	_charm_bar = CharmBar.new().roomy().setup(true)
@@ -1760,7 +1759,6 @@ func _start_fight() -> void:
 		RunState.floor_number(), RunState.bonuses(), RunState.next_battle_seed(), RunState.act, RunState.you, RunState.relic_stacks, _board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
-	sim.power = RunState.power
 	sim.card_power = RunState.player_class.card_power(RunState.act) if RunState.player_class != null else 1.0
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
@@ -2863,7 +2861,6 @@ func _end_battle(event: Dictionary) -> void:
 			sources, enemy_elements, CardDB.library, mult_best, RunState.current_encounter().kind,
 			RunState.interest(), sim.mult.rows())
 		if won:
-			panel.show_power(RunState.power, RunState.power_after_win())
 			panel.show_gold_parts(sim.gold_rows())
 		panel.name = "VictoryPanel"
 		panel.confirmed.connect(func() -> void:

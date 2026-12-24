@@ -74,7 +74,6 @@ var _won: bool = false
 var _gold: int = 0
 var _interest: int = 0
 var _button: Button
-var _power := UiKit.label("", 16, UiKit.COIN_COLOR)
 var _collecting: bool = false
 var _done: bool = false
 var _values: Array[int] = [0, 0, 0]
@@ -145,10 +144,6 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	var time := UiKit.label("%.1f s" % seconds, 16, UiKit.MUTED)
 	time.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(time)
-	_power.name = "Power"
-	_power.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_power.mouse_filter = Control.MOUSE_FILTER_PASS
-	top.add_child(_power)
 
 	var results := _build_results()
 	results.position = Vector2(0, 54)
@@ -175,13 +170,6 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	show_tab(Tab.DAMAGE)
 	_switched = true
 	return self
-
-
-## What this win does to the Power of the run.
-func show_power(before: float, after: float) -> void:
-	_power.text = "Power x%s" % MultView.number_of(after)
-	_power.tooltip_text = "This win raised your Power from x%s to x%s.\nAll damage of your team is multiplied by it." \
-		% [MultView.number_of(before), MultView.number_of(after)]
 
 
 ## The tooltip of the gold result: what the won gold is made of. `rows` = BattleSim.gold_rows().
