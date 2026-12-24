@@ -27,6 +27,7 @@ func _test_merge_picker(state: Node) -> void:
 	await t.process_frame
 	var spells: Array = state.draw_pile().filter(func(c: CardInstance) -> bool: return c.data.is_castable())
 	var count: int = state.deck.size()
+	state.merges_left = 1
 	picker.pick(spells[0])
 	t.check(picker.find_child("Confirm", true, false) == null, "one spell is not enough to merge")
 	picker.pick(spells[1])

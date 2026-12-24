@@ -20,10 +20,11 @@ static func open(host: Control, on_merged: Callable = Callable()) -> SpellMergeP
 	return picker
 
 
-## Whether there are two spells to merge at all.
+## Whether there are two spells to merge at all, also when this fight's merge is used.
 static func possible() -> bool:
 	var cards := RunState.draw_pile()
-	return cards.any(func(a: CardInstance) -> bool: return _has_partner(a, cards))
+	return cards.any(func(a: CardInstance) -> bool:
+		return cards.any(func(b: CardInstance) -> bool: return RunState.are_mergeable_spells(a, b)))
 
 
 static func _has_partner(card: CardInstance, cards: Array[CardInstance]) -> bool:

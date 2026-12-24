@@ -194,6 +194,9 @@ extends Resource
 }
 
 @export_group("Merging")
+## Merges of two heroes or two spells after every won fight, unused ones are not kept; none before
+## the first fight of a run.
+@export var merges_per_fight: int = 1
 ## Part of the stats of the merged-in hero that the kept hero gains.
 @export var hybrid_stat_share: float = 0.25
 ## Part of the other half's skill power that the skills of each half gain.

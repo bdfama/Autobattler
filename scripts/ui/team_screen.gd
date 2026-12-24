@@ -293,10 +293,13 @@ static func stacks(cards: Array) -> Array:
 func _build_deck() -> void:
 	var column := _scroll_column()
 	if SpellMergePicker.possible():
-		var merge := UiKit.primary_button("Merge spells", func() -> void:
-			SpellMergePicker.open(self, show_tab.bind(Tab.DECK)), 200)
+		var left := RunState.merges_left
+		var merge := UiKit.primary_button("Merge spells (%d left)" % left, func() -> void:
+			SpellMergePicker.open(self, show_tab.bind(Tab.DECK)), 240)
+		merge.disabled = left == 0
 		merge.name = "MergeSpells"
-		merge.tooltip_text = "Two spells become one much stronger spell that does the work of both."
+		merge.tooltip_text = "Two spells become one much stronger spell that does the work of both.\nYou get one merge after each fight." if left > 0 \
+			else "You can merge again after the next fight."
 		merge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(merge)
 	var cards: Array = RunState.draw_pile()
