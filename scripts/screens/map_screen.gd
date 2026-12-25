@@ -43,6 +43,7 @@ func _ready() -> void:
 	RecipePagePicker.open_offer(self)
 	_open_skip_offer()
 	PickScreen.open_pick(self) # On top: nothing else until the picks are made.
+	AwakeningPopup.open_if_new(self) # Over all of them, with the keys: first the news of the boss.
 
 
 func _unhandled_input(event: InputEvent) -> void:

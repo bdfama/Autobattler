@@ -7,7 +7,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
 | Spell cards | 5 | 14 | 2 | 8 | 92 |
-| Player skills | 0 | 13 | 13 | 0 | 104 |
+| Player skills | 0 | 13 | 3 | 0 | 104 |
 | Hero skills, combos and Bridges | 8 | 13 | 0 | 9 | 104 |
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
@@ -25,10 +25,6 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
-| `player_skill/blood_magic` | Abyssal Oath | none | nothing | 8 | blood runs up from You into a huge dark spear that pierces one enemy and jumps on after a kill; dark field, epic |
-| `player_skill/commanders_strike` | Dragonfall | none | nothing | 8 | fire dragon that dives over the whole field, a burning blow, then a slash from every hero; dark field, epic |
-| `player_skill/last_order` | Rise, My Legion | none | nothing | 8 | burning banner slams down, fallen heroes rise from pillars of fire, embers around who can't die; dark field, epic |
-| `player_skill/meteor` | Starfall | none | nothing | 8 | stars that fall one by one with small craters, and a moon that crashes on the whole field; dark field, epic |
 | `spell/dark_strike` | Dark Strike (2 cards) | none | nothing | 6 | dark claw slash on one enemy |
 | `spell/light_strike` | Light Strike (1 cards) | none | nothing | 6 | golden blade of light on one enemy |
 | `recipe/beam` | Pattern beam | ugly | code | 12 | huge beam of light with an impact |
@@ -47,6 +43,10 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/heal` | Heal (29 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
 | `spell/light` | Light (8 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
+| `player_skill/blood_magic` | Abyssal Oath | plain | code | 8 | blood runs up from You into a huge dark spear that pierces one enemy and jumps on after a kill; dark field, epic |
+| `player_skill/commanders_strike` | Dragonfall | plain | code | 8 | fire dragon that dives over the whole field, a burning blow, then a slash from every hero; dark field, epic |
+| `player_skill/last_order` | Rise, My Legion | plain | code | 8 | burning banner slams down, fallen heroes rise from pillars of fire, embers around who can't die; dark field, epic |
+| `player_skill/meteor` | Starfall | plain | code | 8 | stars that fall one by one with small craters, and a moon that crashes on the whole field; dark field, epic |
 | `recipe/hole` | Pattern hole | plain | code | 12 | black hole that sucks everything in |
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (10 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
@@ -76,15 +76,9 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `ability/tide_leviathan` | Crushing Wave (Tide Leviathan) | none | nothing | 8 | crushing wave |
 | `ability/void_lich` | Soul Drain (Void Lich) | none | nothing | 8 | stolen soul |
 | `ability/voltfang` | Thunder Bite (Voltfang) | none | nothing | 5 | lightning bite |
-| `player_skill/arcane_barrier` | Mirror Moon | none | nothing | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |
 | `player_skill/attunement` | Totality | none | nothing | 8 | sun goes black with a white corona over the whole field for a turn |
 | `player_skill/echo` | Second Moon | none | nothing | 8 | second moon rises behind You and doubles the next card |
-| `player_skill/eclipse_form` | Eclipse Form | none | nothing | 8 | sun and moon side by side to choose from; the chosen one fills the screen |
-| `player_skill/iron_thorns` | Come at Me | none | nothing | 8 | ring of fire around David that pulls the enemies in, a counter flash on each hit |
-| `player_skill/lone_wolf_dark` | Moon Form | none | nothing | 8 | You as a dark figure in front of a black moon with a purple rim |
-| `player_skill/lone_wolf_light` | Sun Form | none | nothing | 8 | You as a golden figure in front of a sun with a halo |
 | `player_skill/rally` | War Horn | none | nothing | 8 | war horn with a lightning wave to one hero, whose skill flares up |
-| `player_skill/shield_wall` | Dragon Banner | none | nothing | 8 | standing banner with a dragon on its cell and a glowing 3x3 floor, stays the whole fight |
 | `totem/bomb_totem` | Bomb Totem | none | nothing | 3 | fuse and explosion |
 | `totem/dawn_totem` | Dawn Totem | none | nothing | 3 | rays of light |
 | `totem/dusk_totem` | Dusk Totem | none | nothing | 3 | dark pulse |
@@ -155,6 +149,12 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `fusion/voltstrider` | Chain Blink | plain | code | 10 | blink trail of lightning |
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
 | `other/world_end` | World End | plain | code | 8 | sky cracking and a shockwave over the whole field, stronger each turn |
+| `player_skill/arcane_barrier` | Mirror Moon | plain | code | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |
+| `player_skill/eclipse_form` | Eclipse Form | plain | code | 8 | sun and moon side by side to choose from; the chosen one fills the screen |
+| `player_skill/iron_thorns` | Come at Me | plain | code | 8 | ring of fire around David that pulls the enemies in, a counter flash on each hit |
+| `player_skill/lone_wolf_dark` | Moon Form | plain | code | 8 | You as a dark figure in front of a black moon with a purple rim |
+| `player_skill/lone_wolf_light` | Sun Form | plain | code | 8 | You as a golden figure in front of a sun with a halo |
+| `player_skill/shield_wall` | Dragon Banner | plain | code | 8 | standing banner with a dragon on its cell and a glowing 3x3 floor, stays the whole fight |
 | `recipe/abyssal_drown` | Abyssal Drown | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
 | `recipe/bloom_tide` | Bloom Tide | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
 | `recipe/hellfire` | Hellfire | plain | borrowed | 12 | big version for the whole field; now the small combo picture |

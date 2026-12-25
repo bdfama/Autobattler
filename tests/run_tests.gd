@@ -166,6 +166,7 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
 	if _mine(): preload("res://tests/ban_trick_battle_tests.gd").new(self).run() # ban battle, trick, hunters
 	if _mine(): preload("res://tests/ultimate_tests.gd").new(self).run() # ultimate: meter, ultimates, signatures
+	if _mine(): await preload("res://tests/ultimate_ui_tests.gd").new(self).run() # ultimate_ui: meter, show, choices, setup, popup
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()

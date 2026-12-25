@@ -5,6 +5,8 @@ extends Control
 ## away while one charges, a ready one has a bright rim and names the skill it sets off
 ## ("strip" of the row, as on a hand card). Its energy cost is on a crystal on top; charged but
 ## not paid for ("short" of the row) it is grey with a red crystal.
+## An ultimate has no turns: its meter is a ring around the medallion with the percentage on it, which
+## fills smoothly (advance()), jumps when it grows and pulses when it is full.
 
 signal pressed(index: int, at: Vector2)
 ## The pointer came on or left a medallion.
@@ -19,6 +21,10 @@ const REFUSED := Color("7a1a16")
 const ROUND := "shader_type canvas_item;
 void fragment() { if (distance(UV, vec2(0.5)) > 0.5) { discard; } }"
 const KEYS: Array[String] = ["Q", "W"]
+## The meter of an ultimate: the ring, and how much of it fills per second.
+const RING := 6.0
+const FILL_SPEED := 0.6
+const POP_SECONDS := 0.3
 
 var _tiles: Dictionary = {} ## index -> Button
 ## The Mult is at HandCard.HOT_MULT or higher.
@@ -44,14 +50,60 @@ func set_hot(on: bool) -> void:
 		var face := SHORT_FACE if tile.get_meta(&"short", false) else Color.WHITE
 		(tile.get_node("Picture") as TextureRect).self_modulate = HandCard.HOT_FACE if lit else face
 		any = any or lit
-	set_process(any)
-	_process(0.0)
+	set_process(any or is_processing())
+	advance(0.0)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+## The glow of a hot Detonate and the meter of an ultimate; stops by itself when nothing moves.
+func advance(delta: float) -> void:
 	var beat := HandCard.pulse()
+	var moving := false
 	for tile: Button in _tiles.values():
-		(tile.get_node("Heat") as Panel).modulate.a = lerpf(0.55, 1.0, beat)
+		var heat := tile.get_node("Heat") as Panel
+		heat.modulate.a = lerpf(0.55, 1.0, beat)
+		moving = moving or heat.visible
+		if tile.has_meta(&"meter"):
+			moving = _advance_meter(tile, delta) or moving
+	set_process(moving)
+
+
+## True while there is something to move.
+func _advance_meter(tile: Button, delta: float) -> bool:
+	var goal: float = tile.get_meta(&"meter")
+	var shown: float = tile.get_meta(&"meter_shown")
+	var pop := maxf(float(tile.get_meta(&"pop", 0.0)) - delta, 0.0)
+	# A played one empties fast.
+	shown = move_toward(shown, goal, delta * maxf(FILL_SPEED, absf(goal - shown) * 4.0) * (1.0 if goal > shown else 3.0))
+	tile.set_meta(&"meter_shown", shown)
+	tile.set_meta(&"pop", pop)
+	tile.scale = Vector2.ONE * (1.0 + 0.16 * sin(pop / POP_SECONDS * PI))
+	var full := _glows(tile)
+	(tile.get_node("State") as Label).text = "" if goal >= 1.0 and shown >= 0.999 else "%d%%" % roundi(shown * 100.0)
+	(tile.get_node("Aura") as Control).visible = full
+	(tile.get_node("Aura") as Control).queue_redraw()
+	(tile.get_node("Rim") as Control).queue_redraw()
+	return full or pop > 0.0 or shown != goal
+
+
+## A full meter that can be used now.
+func _glows(tile: Button) -> bool:
+	return tile.get_meta(&"ready", false) and not tile.get_meta(&"short", false) and tile.has_meta(&"meter")
+
+
+## What the ring of ultimate `index` shows now and where it goes, 0..1; -1 for another skill.
+func meter(index: int) -> Vector2:
+	var tile: Button = _tiles.get(index)
+	if tile == null or not tile.has_meta(&"meter"):
+		return Vector2(-1, -1)
+	return Vector2(tile.get_meta(&"meter_shown"), tile.get_meta(&"meter"))
+
+
+func is_glowing(index: int) -> bool:
+	return _tiles.has(index) and _glows(_tiles[index])
 
 
 func refresh(rows: Array[Dictionary]) -> void:
@@ -79,10 +131,18 @@ func refresh(rows: Array[Dictionary]) -> void:
 		tile.set_meta(&"short", short)
 		(tile.get_node("Picture") as TextureRect).self_modulate = SHORT_FACE if short else Color.WHITE
 		var turns: int = row["turns"]
-		(tile.get_node("State") as Label).text = "" if ready else "%d turn%s" % [turns, "" if turns == 1 else "s"]
+		var ultimate: bool = row.get("ultimate", false)
+		if ultimate:
+			_set_meter(tile, row["charge"])
+		elif tile.has_meta(&"meter"):
+			tile.remove_meta(&"meter")
+			(tile.get_node("Aura") as Control).visible = false
+		if not ultimate:
+			(tile.get_node("State") as Label).text = "" if ready else "%d turn%s" % [turns, "" if turns == 1 else "s"]
 		var cover := tile.get_node("Uncharged") as Control
 		cover.set_meta(&"left", 0.0 if ready else 1.0 - float(row["charge"]))
 		cover.set_meta(&"count", 0 if ready else row["charge_turns"])
+		cover.set_meta(&"even", ultimate)
 		cover.queue_redraw()
 		var cost := card.get_cost()
 		var price := tile.get_node("Cost") as Control
@@ -97,6 +157,16 @@ func refresh(rows: Array[Dictionary]) -> void:
 		tile.set_meta(&"rim", rim)
 		(tile.get_node("Rim") as Control).queue_redraw()
 		_show_strip(tile, row.get("strip", ["", "", Color.WHITE]) if refusal == "" else ["", refusal, REFUSED])
+
+
+func _set_meter(tile: Button, charge: float) -> void:
+	if not tile.has_meta(&"meter"):
+		tile.set_meta(&"meter_shown", charge) # As it stands when you first see it.
+	elif charge > float(tile.get_meta(&"meter")) + 0.0001:
+		tile.set_meta(&"pop", POP_SECONDS)
+	tile.set_meta(&"meter", charge)
+	_advance_meter(tile, 0.0)
+	set_process(true)
 
 
 ## The part of the medallion that is still dark, 0..1.
@@ -126,10 +196,12 @@ func _make(index: int) -> Button:
 	tile.name = "PlayerSkill_%d" % index
 	tile.position = Vector2(index * (TILE.x + GAP), 0)
 	tile.size = TILE
+	tile.pivot_offset = TILE / 2.0
 	tile.focus_mode = Control.FOCUS_NONE
 	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 		tile.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_add_heat(tile)
+	_add_aura(tile)
 	_add_face(tile)
 	for part: Array in [["State", "", Vector2(0, TILE.y * 0.5 - 13), Vector2(TILE.x, 26), 24],
 			["Key", KEYS[index % 2], Vector2(TILE.x - 14, TILE.y - 18), Vector2(18, 18), 16]]:
@@ -188,6 +260,30 @@ func _add_heat(tile: Button) -> void:
 	tile.add_child(heat)
 
 
+## Light that breathes and sparks that circle a full ultimate, behind the medallion.
+func _add_aura(tile: Button) -> void:
+	var aura := Control.new()
+	aura.name = "Aura"
+	aura.show_behind_parent = true
+	aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aura.visible = false
+	aura.draw.connect(func() -> void:
+		var card: CardInstance = tile.get_meta(&"skill")
+		var color := UiKit.element_color(card.data.element)
+		var beat := HandCard.pulse()
+		var time := Time.get_ticks_msec() / 1000.0
+		var hot_color := UltimateShow.bright(color)
+		for i in 2:
+			BossFx.glow(aura, TILE / 2.0, 66.0 + 12.0 * beat, Color(color, 0.75 + 0.25 * beat))
+		BossFx.glow(aura, TILE / 2.0, 56.0, Color(hot_color, 0.5 + 0.5 * beat))
+		for i in 8:
+			var way := Vector2.from_angle(TAU * i / 8.0 + time * 1.1)
+			var side := way.orthogonal() * 5.0
+			aura.draw_colored_polygon(PackedVector2Array([TILE / 2.0 + way * 38.0 + side, TILE / 2.0 + way * (50.0 + 7.0 * beat), TILE / 2.0 + way * 38.0 - side]),
+				Color(hot_color, 0.6 + 0.4 * beat)))
+	tile.add_child(aura)
+
+
 ## The round picture, the cover of what still charges and the brass rim.
 func _add_face(tile: Button) -> void:
 	var back := Control.new()
@@ -226,7 +322,9 @@ func _draw_cover(cover: Control) -> void:
 		return
 	var center := TILE / 2.0
 	var radius := TILE.x / 2.0 - 2.0
-	if left >= 0.999:
+	if cover.get_meta(&"even", false): # The ring tells how far an ultimate is.
+		cover.draw_circle(center, radius, Color(COVER, 0.52))
+	elif left >= 0.999:
 		cover.draw_circle(center, radius, COVER)
 	else:
 		var pie: PackedVector2Array = [center]
@@ -244,11 +342,35 @@ func _draw_rim(tile: Button, rim: Control) -> void:
 	var lit: bool = tile.get_meta(&"ready", false) and not tile.get_meta(&"short", false)
 	var center := TILE / 2.0
 	var radius := TILE.x / 2.0
+	if tile.has_meta(&"meter"):
+		_draw_ring(tile, rim, center, radius)
+		return
 	rim.draw_arc(center, radius, 0.0, TAU, 48, UiKit.OUTLINE, 9.0)
 	rim.draw_arc(center, radius, 0.0, TAU, 48, PlateArt.BRASS if lit else PlateArt.BRASS_DARK, 5.0)
 	rim.draw_arc(center, radius - 3.0, 0.0, TAU, 48, color, 3.0 if lit else 1.0)
 	if lit:
 		rim.draw_arc(center, radius + 4.0, 0.0, TAU, 48, Color(color, 0.55), 3.0)
+
+
+## The meter: a dark groove that fills clockwise from the top in the color of the element, with a bright head.
+func _draw_ring(tile: Button, rim: Control, center: Vector2, radius: float) -> void:
+	var shown: float = tile.get_meta(&"meter_shown")
+	var color := UiKit.element_color((tile.get_meta(&"skill") as CardInstance).data.element)
+	if tile.get_meta(&"short", false):
+		color = SHORT_FACE.lightened(0.2)
+	var full := _glows(tile)
+	var pop: float = tile.get_meta(&"pop", 0.0) / POP_SECONDS
+	rim.draw_arc(center, radius, 0.0, TAU, 64, UiKit.OUTLINE, RING + 6.0)
+	rim.draw_arc(center, radius, 0.0, TAU, 64, Color("24333a"), RING)
+	rim.draw_arc(center, radius - RING / 2.0 - 1.5, 0.0, TAU, 64, PlateArt.BRASS_LIGHT if full else PlateArt.BRASS, 2.0)
+	if shown > 0.004:
+		var stop := -PI / 2.0 + TAU * minf(shown, 1.0)
+		rim.draw_arc(center, radius, -PI / 2.0, stop, 64, UltimateShow.bright(color) if full else color.lightened(0.12 + 0.6 * pop), RING)
+		rim.draw_arc(center, radius + 1.0, -PI / 2.0, stop, 64, color.lightened(0.7), 1.5)
+		if not full:
+			rim.draw_circle(center + Vector2.from_angle(stop) * radius, RING * 0.7 + 2.0 * pop, color.lightened(0.75))
+	if tile.get_meta(&"rim", PlateArt.BRASS_DARK) == Color.WHITE: # Being aimed.
+		rim.draw_arc(center, radius + RING, 0.0, TAU, 64, Color.WHITE, 3.0)
 
 
 ## The energy it costs, on a crystal over the top of the medallion.

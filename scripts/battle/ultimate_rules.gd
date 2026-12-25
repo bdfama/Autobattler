@@ -260,7 +260,7 @@ func _oath(sim: BattleSim, effect: PlayerSkillEffect, level: int, stage: int, dr
 	if target == null:
 		var foes := sim.get_targets(you, effect.target)
 		target = foes[0] if not foes.is_empty() else null
-	var paid := clampi(roundi(you.hp * effect.at("pay") / 100.0), 0, you.hp - 1)
+	var paid := oath_price(sim, effect)
 	if dry == null:
 		_dead_before = sim.counts.enemy_deaths
 		if stage >= 1:
@@ -281,6 +281,11 @@ func _oath(sim: BattleSim, effect: PlayerSkillEffect, level: int, stage: int, dr
 		target = _fullest(sim)
 	if dry == null:
 		_give_back(sim)
+
+
+## The HP (in points) the oath takes from You now.
+func oath_price(sim: BattleSim, effect: PlayerSkillEffect) -> int:
+	return clampi(roundi(sim.commander.hp * effect.at("pay") / 100.0), 0, sim.commander.hp - 1)
 
 
 func _give_back(sim: BattleSim) -> void:
