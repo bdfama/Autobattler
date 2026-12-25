@@ -2314,7 +2314,7 @@ func _test_player_skill_bar() -> void:
 ## One list per world for enemy HP and attack (GameRules.enemy_hp_start and on).
 func _test_enemy_lists() -> void:
 	var rules: GameRules = lib.rules
-	for worlds: int in [2, 3, 4]:
+	for worlds: int in [2, 3]:
 		var three: GameRules = rules.duplicate()
 		three.worlds_per_run = worlds
 		for curve: Callable in [BattleSim.enemy_hp_curve, BattleSim.enemy_attack_curve]:
@@ -5098,7 +5098,7 @@ func _test_win_music_at_the_end(player: Node) -> void:
 func _test_final_boss() -> void:
 	var state: Node = load("res://scripts/autoload/run_state.gd").new()
 	state.rules = root.get_node("CardDB").rules
-	for act: int in [1, 2, 3, 4]:
+	for act: int in [1, 2, 3]:
 		state.act = act
 		state._generate_map()
 		var finals := 0

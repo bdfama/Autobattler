@@ -9,7 +9,7 @@ const FORMS := 3
 const FORM_NAMES: Array[String] = ["Weakened", "Awakened", "Ultimate"]
 
 ## Worlds in a run (GameRules.worlds_per_run), set when the rules load.
-static var worlds: int = 4
+static var worlds: int = 3
 
 ## Also what BossRules matches on.
 @export var id: StringName

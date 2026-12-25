@@ -96,7 +96,7 @@ static func of(layout_id: StringName) -> BoardLayout:
 
 
 ## The battlefield of a fight; the Eternal cycles through the worlds. Element battlefields stay in their
-## hardest form in world 4. `element` is what most of
+## hardest form after world 3. `element` is what most of
 ## the enemies have; `arena` is `EncounterData.arena()`, a layout that goes before everything else.
 static func for_fight(act: int, floor_number: int, element: CardData.Element = CardData.Element.NEUTRAL,
 		arena: StringName = &"") -> BoardLayout:

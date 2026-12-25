@@ -49,7 +49,7 @@ var _battle_positions: Dictionary = {}
 var _tween: Tween
 
 
-## "1", "2", "3" or "eternal"; world 4 has no music of its own yet and plays that of world 3.
+## "1", "2", "3" or "eternal".
 static func world_key(act: int, eternal: bool) -> String:
 	return "eternal" if eternal else str(mini(act, 3))
 

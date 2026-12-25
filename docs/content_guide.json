@@ -1,7 +1,7 @@
 {
   "the_game": {
     "pitch": "WispHalo is a roguelite deckbuilder autobattler. You pick a class and a deck, place heroes on a board opposite enemies you can see, and the fight plays itself while you play spells and the skill cards of your heroes. The order of your cards decides how hard your side hits.",
-    "goal_of_a_run": "Clear 2 worlds with one boss at the end of each (rules: worlds_per_run). After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
+    "goal_of_a_run": "Clear 3 worlds with one boss at the end of each (rules: worlds_per_run). After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
     "words": {
       "You / the Player": "The Warrior or the Mage. Stands beside the battlefield, has HP, can hold skills.",
       "Hero": "A unit that you place on the board.",

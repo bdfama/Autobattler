@@ -38,6 +38,7 @@ func run() -> void:
 	_test_worlds()
 	_test_late_content()
 	_test_old_saves()
+	_test_four_world_saves()
 	_test_old_routes()
 	_test_offers()
 	_test_hp()
@@ -240,14 +241,14 @@ func _test_one_hero_pick() -> void:
 func _test_map() -> void:
 	run_state.start_run(warrior, 5)
 	var rules: GameRules = run_state.rules
-	t.check(rules.worlds_per_run == 4 and rules.map_floors == 3 and rules.act_names.size() == 4, "four worlds of three places")
+	t.check(rules.worlds_per_run == 3 and rules.map_floors == 3 and rules.act_names.size() == 3, "three worlds of three places")
 	var bad := {}
 	var repeats := 0
 	for p_seed in range(1, 41):
 		run_state.start_run(warrior if p_seed % 2 == 0 else mage, p_seed)
 		var bosses := {}
 		var met := {}
-		for world in 4:
+		for world in rules.worlds_per_run:
 			var types: Array = run_state.map.map(func(n: MapNode) -> MapNode.Type: return n.type)
 			if types != [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 				bad["types"] = types
@@ -267,7 +268,7 @@ func _test_map() -> void:
 				met[id] = true
 			bosses[run_state.boss_encounter().id] = true
 			run_state.start_next_act()
-		if bosses.size() != 4:
+		if bosses.size() != rules.worlds_per_run:
 			bad["bosses"] = p_seed
 	t.check(bad.is_empty(), "every world is one line: %s" % [bad])
 	t.check(repeats == 0, "no fight twice while another is left (%d)" % repeats)
@@ -376,7 +377,7 @@ func _stand_on(floor_in_world: int) -> void:
 
 func _test_worlds() -> void:
 	var normal: int = db.library.rules.worlds_per_run
-	for worlds: int in [2, 3, 4]:
+	for worlds: int in [2, 3]:
 		_set_worlds(worlds)
 		run_state.start_run(warrior, 21)
 		for world in range(1, worlds + 1):
@@ -417,9 +418,9 @@ func _test_late_content() -> void:
 	t.check(not run_state._suits(totem), "no Prism Totem before the Epic")
 	_stand_on(2)
 	t.check(run_state._suits(totem), "from the Epic on")
-	_set_worlds(4)
+	_set_worlds(3)
 	t.check(not run_state._suits(totem) and rules.content_world(2, 4) == 2 and rules.content_world(3, 1) == 3,
-		"four worlds change nothing")
+		"three worlds change nothing")
 	_set_worlds(normal)
 
 
@@ -474,6 +475,69 @@ func _test_old_saves() -> void:
 	run_state.owns_save = false
 
 
+## A run of the four-world game, `beaten` worlds into it, standing on `floor_in_world` of the next.
+func _four_world_run(beaten: int, floor_in_world: int) -> void:
+	_set_worlds(4)
+	run_state.start_run(warrior, 25)
+	for i in beaten:
+		_stand_on(run_state.act_floors())
+		run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+		run_state.start_next_act()
+	_stand_on(floor_in_world)
+
+
+func _test_four_world_saves() -> void:
+	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = save_script.file_path
+	save_script.file_path = "user://run_structure_test.json"
+	var normal: int = db.library.rules.worlds_per_run
+	var floors: int = db.library.rules.map_floors
+	var victory: int = db.library.rules.victory_gems
+	var gems_before: int = save.gems
+	# In world 3: it ends there, with the boss it showed.
+	_four_world_run(2, 2)
+	var boss: EncounterData = run_state.boss_encounter()
+	save_script.checkpoint("map")
+	_set_worlds(3)
+	var gems: int = save.gems
+	t.check(save_script.resume() == "map" and run_state.act == 3 and not run_state.cleared_all_acts and save.gems == gems
+		and run_state.final_boss_id == boss.id and run_state.boss_encounter() == boss and run_state.boss_ids.size() == 2,
+		"old save in world 3: the last world now")
+	# In world 4: won.
+	_four_world_run(3, 2)
+	save_script.checkpoint("map")
+	_set_worlds(3)
+	gems = save.gems
+	t.check(save_script.resume() == "map" and run_state.cleared_all_acts and run_state.act_name() == "Eternal 1"
+		and run_state.eternal_score() == 1 and save.gems == gems + victory, "old save in world 4: won, its floor counts as Eternal")
+	# Won at the world 4 boss, still in the shop.
+	_four_world_run(3, floors)
+	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+	save_script.checkpoint("shop")
+	_set_worlds(3)
+	gems = save.gems
+	t.check(save_script.resume() == "shop" and run_state.act == 3 and run_state.pending_next_act
+		and run_state.total_floor() == 3 * floors and save.gems == gems, "old save won, in the shop")
+	run_state.leave_shop()
+	t.check(run_state.act_name() == "Eternal 1" and run_state.eternal_score() == 0 and not run_state.map.is_empty()
+		and run_state.total_floor() == 3 * floors + 1, "on to Eternal 1")
+	# In Eternal 2.
+	_four_world_run(5, 2)
+	var score: int = run_state.eternal_score()
+	t.check(run_state.act_name() == "Eternal 2" and score > 0, "four worlds: in Eternal 2")
+	save_script.checkpoint("map")
+	_set_worlds(3)
+	gems = save.gems
+	for i in 2:
+		t.check(save_script.resume() == "map" and run_state.act_name() == "Eternal 2" and run_state.eternal_score() == score
+			and save.gems == gems, "old Eternal save keeps its number and score: %d" % run_state.eternal_score())
+	_set_worlds(normal)
+	save.gems = gems_before
+	save_script.clear()
+	save_script.file_path = file
+	run_state.owns_save = false
+
+
 ## A map of the game with branches: more floors and other places.
 func _old_map() -> void:
 	run_state.map.clear()
@@ -502,15 +566,15 @@ func _test_old_routes() -> void:
 	run_state.current_node = 8
 	run_state.gold = 123
 	var deck: int = run_state.deck.size()
-	_set_worlds(4)
+	_set_worlds(3)
 	save_script.checkpoint("rest")
 	t.check(save_script.resume() == "map" and run_state.act == 2 and run_state.current_node == -1 and run_state.map.size() == 3
 		and run_state.floor_offset == 3 and run_state.gold == 123 and run_state.deck.size() == deck, "the world starts again")
 	var bosses := {run_state.final_boss_id: true}
 	for id: StringName in run_state.boss_ids:
 		bosses[id] = true
-	t.check(run_state.boss_ids.size() == 3 and run_state.boss_ids[0] == first and bosses.size() == 4
-		and run_state.boss_encounter().id == run_state.boss_ids[1], "three different bosses before the last")
+	t.check(run_state.boss_ids.size() == 2 and run_state.boss_ids[0] == first and bosses.size() == 3
+		and run_state.boss_encounter().id == run_state.boss_ids[1], "two different bosses before the last")
 	t.check(save_script.resume() == "map", "and saves as usual")
 	# Boss of world 1 beaten, in the shop.
 	run_state.start_run(warrior, 32)
@@ -537,7 +601,7 @@ func _test_old_routes() -> void:
 	run_state.current_node = 4
 	save_script.checkpoint("map")
 	var gems: int = save.gems
-	t.check(save_script.resume() == "map" and run_state.act == 5 and run_state.is_eternal() and run_state.cleared_all_acts
+	t.check(save_script.resume() == "map" and run_state.act == 4 and run_state.is_eternal() and run_state.cleared_all_acts
 		and run_state.map.size() == 3 and run_state.eternal_score() == 0 and save.gems == gems, "it goes on as Eternal")
 	save.gems = gems_before
 	save_script.clear()

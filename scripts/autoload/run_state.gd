@@ -680,13 +680,15 @@ func boss_swap_price() -> int:
 	return rules.boss_swap_price + rules.boss_swap_price_step * boss_swaps
 
 
-## Another boss and other bans for this world. The boss of a later world trades places with it; in
-## the last world and in Eternal any other can come.
+## Another boss and other bans for this world, never a boss you beat in this run (Eternal: any). The
+## boss of a later world trades places with it.
 func swap_boss() -> bool:
 	if not can_swap_boss():
 		return false
 	var old := boss_encounter().id
 	var others := CardDB.final_bosses().filter(func(id: StringName) -> bool: return id != old)
+	var fresh := others.filter(func(id: StringName) -> bool: return is_eternal() or id not in boss_ids.slice(0, act - 1))
+	others = others if fresh.is_empty() else fresh
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash("swap:%d:%d:%d" % [seed_value, act, boss_swaps])
 	var new_id: StringName = others[dice.randi_range(0, others.size() - 1)]
@@ -1395,16 +1397,20 @@ func _clear_all_acts() -> void:
 	_record_class_win()
 
 
-## A save of a run with another number of worlds. A run that was won stays in Eternal; one with
-## more worlds than a run has now keeps the boss it shows for the last world, and is won and goes
-## on as Eternal if it is past that world. True if it is won by this. A shorter run just goes on.
+## A save of a run with another number of worlds. A run that was won keeps its Eternal
+## number and score. One with more worlds than a run has now keeps the boss it shows for the last
+## world, and is won and goes on as Eternal if it is past that world. True if it is won by this. A shorter run just goes on.
 func settle_worlds() -> bool:
 	var worlds := rules.worlds_per_run
+	var gone := boss_ids.size() + 1 - worlds # Worlds the run of that save had more.
 	if boss_ids.size() >= worlds:
 		if act == worlds:
 			final_boss_id = boss_ids[worlds - 1]
 		boss_ids.resize(worlds - 1)
 	if cleared_all_acts:
+		if gone > 0:
+			act -= gone
+			floor_offset -= gone * rules.map_floors
 		# Won in a shorter game: Eternal starts after the worlds of now.
 		if act < worlds or (act == worlds and not pending_next_act):
 			act = worlds + 1

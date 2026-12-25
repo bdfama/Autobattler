@@ -70,7 +70,7 @@ func _hurt(unit: BattleUnit) -> int:
 func _test_data() -> void:
 	t.check(t.lib.boss_skills.size() == 12, "twelve boss skills")
 	for id in BOSSES:
-		for act in [1, 2, 3, 4]:
+		for act in [1, 2, 3]:
 			var list := BossSkills.of(id, act)
 			var count := BossRuleData.form_of(act) + 1
 			t.check(list.size() == count, "%s has %d extra skills in world %d" % [id, count, act])
@@ -99,7 +99,7 @@ func _log(sim: BattleSim, turns: int) -> Array:
 
 
 func _test_rotation() -> void:
-	# Per form; worlds 2 and 3 share the middle one, world 4 has the last.
+	# Per form; world 2 has the middle one, world 3 the last.
 	var expected := {
 		1: [[3, &"shatter_chain"], [5, &"shatter_chain"], [7, &"shatter_chain"]],
 		2: [[1, &"shatter_chain"], [3, &"duel"], [5, &"shatter_chain"], [7, &"duel"]],
@@ -108,7 +108,7 @@ func _test_rotation() -> void:
 	for act in [1, 2, 3, 4]:
 		var found := _log(_sim(&"first_champion", act), 7)
 		t.check(found == expected[BossRuleData.form_of(act) + 1], "rotation of world %d: %s" % [act, found])
-	var moth := _log(_sim(&"moth_empress", 4), 9).map(func(row: Array) -> StringName: return row[1])
+	var moth := _log(_sim(&"moth_empress", 3), 9).map(func(row: Array) -> StringName: return row[1])
 	t.check(moth == [&"kaleidoscope", &"toxic_bloom", &"metamorphosis", &"kaleidoscope", &"toxic_bloom"],
 		"metamorphosis works once: %s" % [moth])
 
