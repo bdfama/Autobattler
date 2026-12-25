@@ -63,6 +63,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		"title": card.display_name, "picture": CardInstance.new(card, shown), "element": card.element,
 		"rarity": card.rarity if UiKit.has_rarity(card) else -1, "level": shown if level > 1 else 0,
 		"origin": origin, "price": card.get_shop_price(), "maxed": level > top and not kit,
+		"extra": level > top and kit,
 		"strip": [], "blocks": [],
 	}
 	var picture := PieceIcon.picture_texture(card)
@@ -76,7 +77,11 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		info["strip"] = [["block", str(block), "Block at the start"]] if block > 0 else []
 		if kit:
 			for row in CardInstance.new(card, shown).kit_rows(true):
-				info["blocks"].append(["%s (%s)" % [row["title"], row["short"]], row["text"], false])
+				var head := "%s (%s)" % [row["title"], row["short"]]
+				if SkillInfo.is_legendary(row):
+					info["blocks"].append(["LEGENDARY · " + head, row["text"], false, SkillInfo.legendary_color()])
+				else:
+					info["blocks"].append([head, row["text"], false])
 		elif unit.hero_class != null:
 			for index in HeroSkill.default_picks(shown):
 				info["blocks"].append([unit.skill_names[index],
@@ -329,7 +334,8 @@ func _build_info() -> Control:
 		badge.tooltip_text = "Nature" if origin == CardInstance.Origin.NATURE else "Mech"
 		sub.add_child(badge)
 	if _info["level"] > 0:
-		var up := UiKit.heading("→ Lv %d" % _info["level"], 17, UiKit.BETTER)
+		var word := "Extra choice" if _info.get("extra", false) else "Lv %d" % _info["level"]
+		var up := UiKit.heading("→ " + word, 17, UiKit.BETTER)
 		up.name = "LevelUp"
 		sub.add_child(up)
 
@@ -391,7 +397,7 @@ func _fit_text() -> void:
 			box.add_theme_constant_override("separation", 0)
 			_blocks.add_child(box)
 			if block[0] != "":
-				var head := UiKit.heading(block[0], text_size, UiKit.GOLD)
+				var head := UiKit.heading(block[0], text_size, block[3] if block.size() > 3 else UiKit.GOLD)
 				box.add_child(head)
 				height += head.get_combined_minimum_size().y
 			var element: CardData.Element = _info["element"]

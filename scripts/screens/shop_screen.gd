@@ -86,7 +86,13 @@ func _ready() -> void:
 
 ## Opens the next reward of the fight, unless one is up.
 func _advance() -> void:
-	if not _giving or not is_inside_tree() or is_queued_for_deletion() or get_children().any(_is_reward):
+	if not is_inside_tree() or is_queued_for_deletion() or get_children().any(_is_reward):
+		return
+	# The boss's free level waits until used or skipped, also after a reload.
+	if not _chest_waits and RunState.has_card_raise():
+		_open_card_raise()
+		return
+	if not _giving:
 		return
 	if _picked:
 		_picked = false
@@ -109,7 +115,7 @@ func _advance() -> void:
 
 static func _is_reward(node: Node) -> bool:
 	return node is FreeChoice or node is CharmPicker or node is RecipePagePicker or node is PickScreen \
-			or node is LevelUpPicker or node.name == &"ChestShade"
+			or node is LevelUpPicker or node.name == &"ChestShade" or node.name == &"CardRaise"
 
 
 func _roll_origins() -> void:
@@ -1070,6 +1076,25 @@ func _open_chest(again: bool) -> void:
 	shade.add_child(view)
 	if again:
 		(view.find_child("TakeRewards", true, false) as Button).text = "Back to the shop"
+
+
+## After the boss chest: one card of your deck gains a level for free, or skip.
+func _open_card_raise() -> void:
+	var picker := DeckPicker.new()
+	picker.name = "CardRaise"
+	picker.close_text = "Skip"
+	picker.note = "Free: the card you pick gains one level, all its copies too."
+	picker.esc_closes = false
+	picker.setup(DeckPicker.Mode.UPGRADE, "Boss reward: raise a card")
+	picker.picked.connect(func(card: CardInstance) -> void:
+		var message := RunState.raise_card(card.data)
+		if message != "":
+			_message = message
+			Sfx.play("relic")
+		_build()
+		LevelUpPicker.open_if_pending(self, _build))
+	picker.cancelled.connect(RunState.skip_card_raise)
+	add_child(picker)
 
 
 ## How fast this fight was: the better the class, the better its cards.

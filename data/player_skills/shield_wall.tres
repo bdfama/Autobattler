@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
 mode = 6
-text = "Plant a banner for the whole fight. Heroes on it or next to it get {attacks} and can't be Stunned"
+text = "Once per fight: plant a banner anywhere for the whole fight. Heroes on it or next to it get {attacks} and can't be Stunned"
 values = {
 "attacks": 1.0,
 "reach": 1

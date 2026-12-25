@@ -293,6 +293,9 @@ func _skill_diamond(hero: CardInstance, block: Dictionary, side: float) -> Diamo
 		(UiKit.INSET if element == CardData.Element.NEUTRAL else UiKit.element_color(element).darkened(0.55))
 	var diamond := Diamond.new().setup(side, picture, zoom, fill)
 	diamond.cover = art != null
+	if SkillInfo.is_legendary(block.get("info", {})):
+		diamond.fill = Color("5a3f0d")
+		diamond.rim = SkillInfo.legendary_color()
 	diamond.tooltip_text = String(block.get("title", block["name"]))
 	return diamond
 
@@ -355,9 +358,16 @@ func show_skill(index: int) -> void:
 		mana = _short_word(info) if info.has("word") else "%d turn%s" % [info["turns"], "" if info["turns"] == 1 else "s"] if info["turns"] > 0 else "Passive"
 	_mana.text = mana
 	_title.text = title
-	_title.add_theme_color_override("font_color", UiKit.FUSION_TRIM if block.get("fusion", false) else UiKit.GOLD)
+	var legendary := SkillInfo.is_legendary(block.get("info", {}))
+	if legendary:
+		mana = SkillInfo.LEGENDARY_WORD
+	_mana.add_theme_color_override("font_color", SkillInfo.legendary_color() if legendary else UiKit.MUTED)
+	_mana.position.x = TEXT_BOX.size.x - (190 if legendary else 110)
+	_mana.size.x = 170 if legendary else 90
+	_title.add_theme_color_override("font_color", UiKit.FUSION_TRIM if block.get("fusion", false) \
+			else SkillInfo.legendary_color() if legendary else UiKit.GOLD)
 	_title.add_theme_font_size_override("font_size", 22)
-	UiKit.fit_label(_title, 340, 16)
+	UiKit.fit_label(_title, 240 if legendary else 340, 16)
 	set_skill_text(text, element)
 
 

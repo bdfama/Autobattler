@@ -125,6 +125,7 @@ func refresh(rows: Array[Dictionary]) -> void:
 			(tile.get_node("Element") as TextureRect).texture = MultView.element_icon(card.data.element, 18).texture
 			(tile.get_node("Type") as TextureRect).texture = CardFace.combo_icon(card.data.combo_type, 22).texture
 		var ready: bool = row["ready"]
+		var spent: bool = row.get("spent", false) # Once per fight, done.
 		var refusal: String = row.get("refusal", "")
 		var short: bool = row.get("short", false) or refusal != ""
 		tile.set_meta(&"ready", ready)
@@ -138,10 +139,10 @@ func refresh(rows: Array[Dictionary]) -> void:
 			tile.remove_meta(&"meter")
 			(tile.get_node("Aura") as Control).visible = false
 		if not ultimate:
-			(tile.get_node("State") as Label).text = "" if ready else "%d turn%s" % [turns, "" if turns == 1 else "s"]
+			(tile.get_node("State") as Label).text = "Used" if spent else "" if ready else "%d turn%s" % [turns, "" if turns == 1 else "s"]
 		var cover := tile.get_node("Uncharged") as Control
 		cover.set_meta(&"left", 0.0 if ready else 1.0 - float(row["charge"]))
-		cover.set_meta(&"count", 0 if ready else row["charge_turns"])
+		cover.set_meta(&"count", 0 if ready or spent else row["charge_turns"])
 		cover.set_meta(&"even", ultimate)
 		cover.queue_redraw()
 		var cost := card.get_cost()

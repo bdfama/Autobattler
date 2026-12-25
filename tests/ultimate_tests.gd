@@ -429,7 +429,7 @@ func _test_banner() -> void:
 	for foe in _foes(sim):
 		foe.attack = 0
 	var speed := heroes.map(func(u: BattleUnit) -> float: return u.hits_per_turn())
-	t.check(not sim.play_player_skill(1, Vector2(2, 2)) and sim.player_skill_cards()[1]["ready"], "only on your half")
+	t.check(not sim.play_player_skill(1, Vector2(-1, 2)) and sim.player_skill_cards()[1]["ready"], "only on the board")
 	heroes[0].stun_ticks = 30
 	heroes[0].statuses[BattleUnit.Status.STUN] = 1
 	t.check(sim.play_player_skill(1, Vector2(2, 6)), "planted between two heroes")
@@ -445,9 +445,11 @@ func _test_banner() -> void:
 	sim.skill_rules.on_tick(sim)
 	t.check(is_equal_approx(heroes[0].hits_per_turn(), speed[0]), "gone when it walks away")
 	sim._player_charge[1] = 2
-	t.check(sim.play_player_skill(1, Vector2(heroes[2].cell)), "on an occupied cell, and it moves")
-	sim.skill_rules.on_tick(sim)
-	t.check(is_equal_approx(heroes[2].hits_per_turn(), speed[2] + 1.0) and is_equal_approx(heroes[1].hits_per_turn(), speed[1]), "one banner")
+	var row: Dictionary = sim.player_skill_cards()[1]
+	t.check(row["spent"] and not row["ready"] and sim.own_skill_refusal(1) == "Already planted", "once per fight")
+	t.check(not sim.play_player_skill(1, Vector2(heroes[2].cell)) and sim.skill_rules.banner_cell == Vector2i(2, 6), "it never moves")
+	sim = _fight(["commanders_strike", "shield_wall"], ["cryo_frame", "briarwyn", "wildspark"])
+	t.check(sim.play_player_skill(1, Vector2(2, 2)) and sim.skill_rules.banner_cell == Vector2i(2, 2), "also on their half")
 	sim = _fight(["commanders_strike", "shield_wall"], ["cryo_frame", "briarwyn", "wildspark"])
 	sim.place_unit(_heroes(sim)[2], Vector2i(2, 6))
 	sim.play_player_skill(1)

@@ -248,5 +248,23 @@ func _test_heroes() -> void:
 		for i in 5:
 			casts += sim.run_turn().filter(func(e: Dictionary) -> bool: return e["type"] == "fusion").size()
 		t.check(casts >= 2, "%s works with SKILLs: %d casts" % [relic, casts])
+	sim = make.call("blood_mana_inverter")
+	var hero_unit: BattleUnit = sim.units[0]
+	var max_hp := hero_unit.max_hp
+	var events: Array[Dictionary] = []
+	for i in 5:
+		events.append_array(sim.run_turn())
+	var fused := events.filter(func(e: Dictionary) -> bool: return e["type"] == "fusion").size()
+	var paid := events.filter(func(e: Dictionary) -> bool: return e["type"] == "lose_hp" and e["cause"] == "Blood").size()
+	t.check(hero_unit.max_mana > 0 and hero_unit.max_hp == max_hp and paid >= 1 and fused == paid * 2, "Inverter: every SKILL twice (%d, paid %d)" % [fused, paid])
+	for relic: String in ["echoing_hourglass", "reaction_amplifier", "reactive_nanobloom", "war_drummer"]:
+		var plain: BattleSim = make.call("lonely_wolf_chip")
+		sim = make.call(relic)
+		for i in 3:
+			sim.run_turn()
+			plain.run_turn()
+		# War Drummer gives its penalty only after the opening turns.
+		var lost: float = plain.units[0].hits_per_turn() - sim.units[0].hits_per_turn()
+		t.check(is_equal_approx(lost, 1.0), "%s: one attack fewer, %.1f" % [relic, lost])
 	sim = make.call("lonely_wolf_chip")
 	t.check(sim.units[0].bonus_of("hp") > 0.0, "Lonely Wolf: a hero on its own")

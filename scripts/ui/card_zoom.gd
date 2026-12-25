@@ -265,7 +265,10 @@ func _build_piece(card: CardInstance) -> void:
 		if card.part != null:
 			skills.append_array(SkillInfo.of_card(card, true))
 		for skill in skills:
-			blocks.append([skill["title"], skill["text"], false])
+			if SkillInfo.is_legendary(skill):
+				blocks.append(["LEGENDARY · " + skill["title"], skill["text"], false, SkillInfo.legendary_color()])
+			else:
+				blocks.append([skill["title"], skill["text"], false])
 		blocks.append_array(info["blocks"].filter(func(b: Array) -> bool: return b[0] == "Passive"))
 		if card.perk_text().strip_edges() != "":
 			blocks.append(["", card.perk_text().strip_edges(), false])
@@ -413,7 +416,7 @@ func _add_blocks(box: VBoxContainer, blocks: Array, element: CardData.Element, w
 			part.add_theme_constant_override("separation", 0)
 			list.add_child(part)
 			if block[0] != "":
-				var head := UiKit.heading(block[0], text_size, UiKit.GOLD)
+				var head := UiKit.heading(block[0], text_size, block[3] if block.size() > 3 else UiKit.GOLD)
 				part.add_child(head)
 				height += head.get_combined_minimum_size().y
 			var rules := _add_rules(part, block[1], element, width - 8, text_size, UiKit.MUTED if block[2] else UiKit.INK)

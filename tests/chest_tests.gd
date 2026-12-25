@@ -17,6 +17,7 @@ func run() -> void:
 	_test_boss_chest()
 	_test_relics()
 	_test_save()
+	_test_card_raise()
 	if had_save:
 		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
 	elif FileAccess.file_exists(player_file):
@@ -91,6 +92,29 @@ func _test_boss_chest() -> void:
 			"chest: class C without noted pace")
 	_start()
 	t.check(run.boss_chest.is_empty(), "chest: a new run has none")
+
+
+func _test_card_raise() -> void:
+	var saves: GDScript = load("res://scripts/autoload/run_save.gd")
+	var old_path: String = saves.file_path
+	saves.file_path = "user://raise_test_run.json"
+	var run := _start()
+	t.check(not run.has_card_raise(), "raise: none at the start")
+	_win(run, MapNode.Type.BOSS, 0, 0.0)
+	var cards: Array = run.upgradable_spells()
+	t.check(run.has_card_raise() == not cards.is_empty() and not cards.is_empty(), "raise: after a world boss")
+	saves.checkpoint("map")
+	run.skip_card_raise()
+	t.check(not run.has_card_raise(), "raise: can be skipped")
+	t.check(saves.resume() == "map" and run.has_card_raise(), "raise: survives the autosave")
+	var card: CardInstance = run.upgradable_spells()[0]
+	var level := card.level
+	t.check(run.raise_card(run.heroes()[0].data if not run.heroes().is_empty() else null) == "" and run.has_card_raise(),
+			"raise: not for heroes")
+	t.check(run.raise_card(card.data) != "" and card.level == level + 1 and not run.has_card_raise(), "raise: one free level")
+	t.check(run.raise_card(card.data) == "" and card.level == level + 1, "raise: only once")
+	saves.clear()
+	saves.file_path = old_path
 
 
 func _test_relics() -> void:

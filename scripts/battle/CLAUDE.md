@@ -38,6 +38,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Never hard-code an ultimate's element. The sim never touches the run's gold.
 - A new boss skill that hits needs a line in `BossSkills.planned_hits`.
 - `rules.hero_element_pairs` is off (Davy, 25 Dec): no gear combos, fusing or hero pair skills.
+- David's card breaks and Bridges set off no pair skill (`_element_pairs`); Gwyn's do.
 
 ## Balance
 - Changing stats or pace levers: re-measure over whole runs (targets in `battle-flow.md`). Raising enemy HP means

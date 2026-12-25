@@ -55,6 +55,8 @@ func _build() -> void:
 		stats.name = "Stats"
 		stats.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(stats)
+		if card.level >= HeroMoveData.LEVELS:
+			_add_legendary(column, card)
 	if entry.has("detonates"):
 		var hint := UiKit.label("Choose a Detonate. You can change it later under Skills.", 18, UiKit.MUTED)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -79,6 +81,20 @@ func _build() -> void:
 		if card.uses_kit():
 			_add_word(button, options[i])
 		row.add_child(button)
+
+
+## The ULTIMATE a hero gets at level 3, in gold above the choices; a merged hero has two.
+func _add_legendary(column: Control, card: CardInstance) -> void:
+	var rows := card.kit_rows().filter(func(r: Dictionary) -> bool: return SkillInfo.is_legendary(r))
+	if rows.is_empty():
+		return
+	var blocks := HBoxContainer.new()
+	blocks.name = "Legendaries"
+	blocks.alignment = BoxContainer.ALIGNMENT_CENTER
+	blocks.add_theme_constant_override("separation", 16)
+	column.add_child(blocks)
+	for row in rows:
+		blocks.add_child(SkillInfo.legendary_box(row, 760.0 if rows.size() == 1 else 520.0))
 
 
 static func _kit_heading(entry: Dictionary) -> String:

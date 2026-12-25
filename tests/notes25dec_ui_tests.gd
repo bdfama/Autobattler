@@ -15,6 +15,8 @@ func run() -> void:
 	_test_no_item_slot()
 	await _test_even_choices()
 	_test_rules_colors()
+	await _test_card_raise()
+	await _test_legendary()
 
 
 func _test_no_item_slot() -> void:
@@ -56,3 +58,43 @@ func _test_rules_colors() -> void:
 			["Strength", RulesText.ATTACK_TEXT], ["Crit", RulesText.CRIT_TEXT]]:
 		t.check(made.contains("[color=#%s]%s[/color]" % [(part[1] as Color).to_html(false), part[0]]), "color of " + part[0])
 		t.check(RulesText.contrast(part[1], UiKit.DEEP_TEAL) >= 4.5, part[0] + " reads")
+
+
+## The boss's free level: offered by the shop, stays until used or skipped.
+func _test_card_raise() -> void:
+	state.start_run(t.lib.classes[&"warrior"], 1)
+	state.card_raise = true
+	for skip: bool in [false, true]:
+		state.card_raise = true
+		var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
+		t.root.add_child(shop)
+		await t.process_frame
+		var picker := shop.get_node_or_null("CardRaise")
+		t.check(picker != null, "the shop offers the raise")
+		var card: CardInstance = state.upgradable_spells()[0]
+		var level := card.level
+		if skip:
+			(picker.find_child("CloseDeck", true, false) as Button).pressed.emit()
+		else:
+			picker.picked.emit(card)
+			t.check(card.level == level + 1, "the picked card gains a level")
+		t.check(not state.has_card_raise(), "and the raise is gone")
+		shop.free()
+	state.pending_level_ups.clear()
+
+
+func _test_legendary() -> void:
+	var hero: CardInstance
+	for card: CardData in t.lib.cards.values():
+		if card.unit != null and card.unit.id == &"bloom_engine" and card.kind == CardData.Kind.HERO:
+			hero = CardInstance.new(card, 3)
+	var perk := PerkData.new()
+	perk.display_name = "Choice"
+	state.pending_level_ups.assign([{"card": hero, "options": [perk] as Array[PerkData]}])
+	var picker: Control = load("res://scripts/ui/level_up_picker.gd").new()
+	t.root.add_child(picker)
+	await t.process_frame
+	var block := picker.find_child("Legendary", true, false)
+	t.check(block != null and block.find_child("Title", true, false) != null, "level 3 shows the ULTIMATE as a gold block")
+	picker.free()
+	state.pending_level_ups.clear()

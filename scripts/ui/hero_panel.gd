@@ -239,7 +239,11 @@ func _block_view(entry: Dictionary) -> Control:
 		var title: String = entry["name"]
 		if entry.has("title"):
 			title += ": " + String(entry["title"])
-		var name_label := UiKit.heading(title, 16, UiKit.FUSION_TRIM if entry.get("fusion", false) else UiKit.GOLD)
+		var color := UiKit.FUSION_TRIM if entry.get("fusion", false) else UiKit.GOLD
+		if SkillInfo.is_legendary(entry.get("info", {})):
+			title = "LEGENDARY · " + title
+			color = SkillInfo.legendary_color()
+		var name_label := UiKit.heading(title, 16, color)
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_label.custom_minimum_size = Vector2(150, 0) # Else it wraps per letter before layout.
 		block.add_child(name_label)

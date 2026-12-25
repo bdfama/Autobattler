@@ -81,7 +81,14 @@ func refusal(sim: BattleSim, card: CardData) -> String:
 			return "No hero to call" if callable_heroes(sim).is_empty() else ""
 		PlayerSkillEffect.Mode.MIRROR:
 			return "Already waiting" if is_mirror_up() else ""
+		PlayerSkillEffect.Mode.BANNER:
+			return "Already planted" if is_spent(card) else ""
 	return ""
+
+
+## A banner is planted once per fight: the skill charges no more.
+func is_spent(card: CardData) -> bool:
+	return banner_cell != BattleSim.NOWHERE and mode_of(card) == PlayerSkillEffect.Mode.BANNER
 
 
 func on_tick(sim: BattleSim) -> void:
@@ -176,11 +183,11 @@ func cells_around(sim: BattleSim, cell: Vector2i, reach: int) -> Array[Vector2i]
 
 
 ## The cell a banner aimed at `aim` lands on; NO_AIM picks the one that reaches most heroes, the most
-## central of equals. NOWHERE when the aim is not on your half.
+## central of equals, always on your half. An aim may be anywhere on the board; NOWHERE off it.
 func banner_spot(sim: BattleSim, card: CardData, aim: Vector2) -> Vector2i:
 	if aim != BattleSim.NO_AIM:
 		var cell := Vector2i(aim.round())
-		return cell if BattleSim.is_player_cell(cell) and sim.layout.has_cell(cell) else BattleSim.NOWHERE
+		return cell if sim.layout.has_cell(cell) else BattleSim.NOWHERE
 	var reach := int(effect_of(card).at("reach"))
 	var heroes := _bannered(sim)
 	var best := BattleSim.NOWHERE
@@ -208,6 +215,8 @@ func _bannered(sim: BattleSim) -> Array[BattleUnit]:
 
 
 func _plant(sim: BattleSim, effect: PlayerSkillEffect) -> void:
+	if banner_cell != BattleSim.NOWHERE:
+		return
 	var cell := Vector2i(sim._aim.round())
 	_banner_effect = effect
 	_banner_source = sim.current_source()

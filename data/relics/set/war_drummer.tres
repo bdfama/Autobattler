@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"attacks": 1.0, "cost_mana": 15.0}
-mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "speed", "value": "attacks"}, {"who": "all", "when": "late", "stat": "mregen", "value": "-cost_mana"}])
-text = "First 2 turns: {attacks}. After that: skills are {cost_mana}% slower."
+values = {"attacks": 1.0, "cost_attacks": 1.0}
+mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "speed", "value": "attacks"}, {"who": "all", "when": "late", "stat": "speed", "value": "-cost_attacks"}])
+text = "First 2 turns: {attacks}. After that: {-cost_attacks}."
 growth = 0
 max_stacks = 0
 needs = ""

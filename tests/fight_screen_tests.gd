@@ -405,7 +405,7 @@ func _test_outcomes_and_strips() -> void:
 	_screen._after_events()
 	t.check(mult_view._last_bridge.visible, "a Bridge on it says everything fits")
 	crush = of.call("vine_snare")
-	t.check(crush.strip_top == "Fire + Earth" and crush.strip_bottom != "", "after a Bridge: %s" % crush.strip_top)
+	t.check(sim.outlook(_screen.hand[2])["skill_name"] == "" and crush.strip_bottom == "", "David gets no pair skill after a Bridge: %s" % crush.strip_top)
 	var mult = _screen._mult_view
 	t.check(mult.tooltip_text.contains("Next Water: +%s" % mult.number_of(sim.mult.preview(CardData.Element.WATER, 1, 0) - sim.mult.value())),
 			"the Mult says what each element does")
