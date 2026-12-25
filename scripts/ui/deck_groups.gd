@@ -28,18 +28,15 @@ static func is_own(player_class: PlayerClassData, card: CardData) -> bool:
 	return player_class.own_cards.has(card)
 
 
-## Copies of this card a deck of the class may hold; own cards are fixed.
+## Copies of this card a deck of the class may hold (ContentLibrary.max_copies).
 static func limit(player_class: PlayerClassData, card: CardData) -> int:
-	var own := player_class.own_cards.count(card)
-	if own > 0:
-		return own
-	return CardDB.rules.max_spell_copies if card.is_castable() else 1
+	return CardDB.library.max_copies(card, player_class)
 
 
 ## Why one more copy can't be added, "" if it can.
 static func refusal(deck: Array[CardData], player_class: PlayerClassData, card: CardData) -> String:
 	if deck.count(card) >= limit(player_class, card):
-		return "%s: at most %d in a deck." % [card.display_name, limit(player_class, card)]
+		return CardDB.library.copy_refusal(card, player_class)
 	if deck.size() >= player_class.deck_size():
 		return "Your deck is full (%d cards). Take one out first." % player_class.deck_size()
 	return ""

@@ -23,6 +23,7 @@ func run() -> void:
 	_test_round_trip()
 	_test_bad_codes()
 	_test_locked_cards()
+	_test_copy_limits()
 	_test_search()
 	await _test_builder()
 	await _test_setup()
@@ -87,6 +88,46 @@ func _test_locked_cards() -> void:
 		"a locked card stays out and is named")
 	_save.ignore_locks = true
 	t.check(DeckShare.read(DeckCode.encode(deck, player))["deck"].has(locked), "an open one comes along")
+
+
+## One copy of the same Detonate or Legendary card in a built deck; older decks are trimmed.
+func _test_copy_limits() -> void:
+	_save.ignore_locks = true
+	var rules: GameRules = _db.library.rules
+	for player: PlayerClassData in _db.all_classes():
+		var open: Array = _db.all_cards().filter(func(c: CardData) -> bool: return not c.shelved and c.is_castable() \
+				and c.fits_class(player.id) and not player.own_cards.has(c))
+		var detonates := open.filter(func(c: CardData) -> bool: return c.combo_type == CardData.ComboType.DETONATE)
+		var legends := open.filter(func(c: CardData) -> bool: return c.rarity == CardData.Rarity.LEGENDARY \
+				and c.combo_type != CardData.ComboType.DETONATE)
+		var plain := open.filter(func(c: CardData) -> bool: return c.combo_type != CardData.ComboType.DETONATE \
+				and c.rarity != CardData.Rarity.LEGENDARY)
+		t.check(_db.library.max_copies(plain[0], player) == rules.max_spell_copies, "%s: other cards keep their limit" % player.id)
+		var start: Array[CardData] = _save.starting_deck(player)
+		t.check(_db.library.validate_deck(start, player) == "", "%s: the starting deck is within the limits" % player.id)
+		for pair: Array in [[detonates, "Detonate"], [legends, "Legendary"]]:
+			if pair[0].is_empty():
+				continue
+			var card: CardData = pair[0][0]
+			var label := "%s %s" % [player.id, card.id]
+			var deck := _only_cards(player)
+			deck.erase(card)
+			deck.resize(player.deck_size() - 2)
+			deck.append_array([card, card])
+			var why := "only 1 of the same %s card" % pair[1]
+			t.check(_db.library.validate_deck(deck, player).contains(why), "%s: two are refused" % label)
+			t.check(DeckGroups.limit(player, card) == 1 and DeckGroups.refusal([card], player, card).contains(why), "%s: and can't be added" % label)
+			_save.set_deck(player, deck)
+			var got: Array[CardData] = _save.get_deck(player)
+			t.check(got.count(card) == 1 and got != start and _db.library.validate_deck(got, player) == "", "%s: an old deck is filled up" % label)
+			_save.keep_deck(player, "Old", deck)
+			var named: Array[CardData] = _save.kept_deck(player, "Old")
+			t.check(named.count(card) == 1 and named.size() == deck.size() - 1 and _save.decks_of(player)[0]["cards"].size() == deck.size(),
+					"%s: a kept deck loses the extra copy only when loaded" % label)
+			var made := DeckCode.decode(DeckCode.encode(deck, player), _db.library)
+			t.check(made["deck"].count(card) == 1 and made["extra"] == 1 and made["unknown"] == 0, "%s: a code leaves it out" % label)
+	_save.saved_decks.clear()
+	_save.named_decks.clear()
 
 
 func _test_search() -> void:

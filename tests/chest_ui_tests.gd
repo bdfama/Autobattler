@@ -76,7 +76,16 @@ func _test_s_chest() -> void:
 	for class_id: StringName in [&"warrior", &"mage"]:
 		_start(class_id)
 		var screen := await _win(MapNode.Type.BOSS, 2, 30.0)
-		t.check(screen.find_child("ChestView", true, false) == null, "chest view: does not open by itself")
+		var own := screen.find_child("ChestView", true, false) as ChestView
+		t.check(own != null and (own.find_child("TakeRewards", true, false) as Button).text == "Take the rewards",
+				"chest view: opens by itself after a boss")
+		own.finished.emit()
+		for i in 3:
+			await t.process_frame
+		t.check(screen.find_child("ChestView", true, false) == null and screen.find_child("FreeChoice", true, false) != null,
+				"chest view: then the first free offer")
+		screen.get_node("FreeChoice").free()
+		screen._giving = false # Only the chest is tested here.
 		var button := screen.find_child("ChestClass", true, false) as Button
 		t.check(button != null and button.text.begins_with("S class chest  +"), "chest view: the shop shows its class")
 		if button == null:
@@ -105,6 +114,8 @@ func _test_s_chest() -> void:
 func _test_old_save() -> void:
 	_start()
 	var screen := await _win(MapNode.Type.BOSS, 0, 0.0)
+	screen._giving = false
+	screen.get_node("ChestShade").free()
 	(screen.find_child("ChestClass", true, false) as Button).pressed.emit()
 	var view := screen.find_child("ChestView", true, false) as ChestView
 	view.skip()

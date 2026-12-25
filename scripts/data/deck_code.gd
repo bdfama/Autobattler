@@ -29,8 +29,8 @@ static func encode(deck: Array[CardData], player_class: PlayerClassData) -> Stri
 
 
 ## Reads the first code in `text`, which may hold more (the lines of share_text()).
-## {"player_class", "deck", "unknown"}, `unknown` = card copies this version of the game doesn't have;
-## empty when there is no good code in it.
+## {"player_class", "deck", "unknown", "extra"}, `unknown` = card copies this version of the game doesn't
+## have, `extra` = copies left out because a deck can't hold that many; empty when there is no good code in it.
 static func decode(text: String, library: ContentLibrary, renamed: Dictionary = {}) -> Dictionary:
 	var pattern := RegEx.create_from_string(PREFIX + "([A-Za-z0-9_-]+)")
 	var found := pattern.search(text)
@@ -56,15 +56,18 @@ static func decode(text: String, library: ContentLibrary, renamed: Dictionary = 
 		by_hash[card_hash(card.id)] = card
 	var deck: Array[CardData] = player_class.own_cards.duplicate()
 	var unknown := 0
+	var extra := 0
 	for i in range(2, bytes.size() - 1, CARD_BYTES):
 		var part := (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2]
 		var card: CardData = by_hash.get(part / MAX_COPIES)
 		for copy in part % MAX_COPIES + 1:
 			if card == null:
 				unknown += 1
+			elif deck.count(card) >= library.max_copies(card, player_class):
+				extra += 1
 			else:
 				deck.append(card)
-	return {"player_class": player_class, "deck": deck, "unknown": unknown}
+	return {"player_class": player_class, "deck": deck, "unknown": unknown, "extra": extra}
 
 
 ## What goes on the clipboard: a list to read, with the code as its last line.

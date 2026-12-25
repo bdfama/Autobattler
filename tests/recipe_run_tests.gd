@@ -209,7 +209,8 @@ func _test_offers_and_shop() -> void:
 
 	var kinds := {}
 	for i in 60:
-		kinds[run_state.shop_pack()] = true
+		for kind: StringName in run_state.shop_packs():
+			kinds[kind] = true
 	t.check(kinds.has(&"recipes") and not kinds.has(&"charms"), "the shop sells recipe pages instead of charms")
 	var price: int = t.lib.rules.pack_price
 	run_state.gold = price
@@ -241,7 +242,7 @@ func _test_flags() -> void:
 	t.check(run_state.random_recipes(3).is_empty() and run_state.open_recipe_pack().is_empty()
 			and run_state.gold == rules.pack_price, "no recipes offered or sold when off")
 	for i in 60:
-		t.check(run_state.shop_pack() != &"recipes", "no recipe pack in the shop when off")
+		t.check(not run_state.shop_packs().has(&"recipes"), "no recipe pack in the shop when off")
 	rules.recipes_enabled = true
 
 

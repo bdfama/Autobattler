@@ -26,6 +26,8 @@ func run() -> void:
 	_test_free_gone()
 	_test_free_save()
 	_test_own_gear()
+	_test_packs()
+	_test_service()
 	save.saved_decks = decks
 	state.end_run(false)
 
@@ -168,7 +170,7 @@ func _test_free_save() -> void:
 
 ## What is left of `offers` after buying the first of every section.
 func _unsold(offers: Dictionary) -> Dictionary:
-	var rest := {"pack": offers["pack"]}
+	var rest := {"packs": offers["packs"].slice(1)}
 	for key: String in ["heroes", "gear", "cards", "relics"]:
 		rest[key] = offers[key].slice(1)
 	return rest
@@ -195,7 +197,8 @@ func _test_lock() -> void:
 			var next: Dictionary = state.open_shop()
 			for key: String in ["heroes", "gear", "cards", "relics"]:
 				kept = kept and unsold[key].all(func(o: Resource) -> bool: return next[key].has(o))
-			kept = kept and next["pack"] == offers["pack"] and not state.shop_locked and state.shop_kept.is_empty()
+			kept = kept and unsold["packs"].all(func(k: StringName) -> bool: return next["packs"].has(k)) \
+					and next["packs"].size() == state.rules.shop_packs and not state.shop_locked and state.shop_kept.is_empty()
 			full = full and next["cards"].size() == state.rules.shop_cards and next["relics"].size() == state.rules.shop_relics \
 					and (class_id == &"mage" or _full(next))
 			state.leave_shop(_unsold(next))
@@ -267,3 +270,39 @@ func _test_own_gear() -> void:
 	var bought: CardData = state.shop_offers()["gear"][0]
 	state.acquire(bought)
 	t.check(not state.reserve.has(bought), "shop: buying it takes it out of the reserve")
+
+
+func _test_packs() -> void:
+	for class_id: StringName in [&"warrior", &"mage"]:
+		_start(class_id)
+		var two := true
+		for i in 30:
+			var packs: Array[StringName] = state.open_shop()["packs"]
+			two = two and packs.size() == 2 and packs[0] != packs[1]
+		t.check(two, "shop: %s two different packs" % class_id)
+	_start()
+	state.shop_kept = {"pack": &"cards"} # A save from when a shop had one pack.
+	var packs: Array[StringName] = state.open_shop()["packs"]
+	t.check(packs.size() == 2 and packs[0] == &"cards" and packs[1] != &"cards", "shop: the locked pack of an old save stays")
+	state.shop_locked = true
+	state.leave_shop({"packs": [] as Array[StringName]})
+	t.check(state.open_shop()["packs"].size() == 2, "shop: sold packs are filled up")
+
+
+func _test_service() -> void:
+	_start()
+	state.hp = state.max_hp - 1
+	var seen := {}
+	for i in 60:
+		seen[state.open_shop()["service"]] = true
+	t.check(seen.size() == 3 and seen.has(&"remove") and seen.has(&"upgrade") and seen.has(&"heal"), "shop: the service varies")
+	state.hp = state.max_hp
+	for card: CardInstance in state.deck:
+		card.level = state.rules.max_level
+		card.wound = 0.0
+	var only := true
+	for i in 20:
+		only = only and state.open_shop()["service"] == &"remove"
+	t.check(only, "shop: only a service of use")
+	state.deck.resize(1)
+	t.check(state.open_shop()["service"] == &"", "shop: no service when none is of use")

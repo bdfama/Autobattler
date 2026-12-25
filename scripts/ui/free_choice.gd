@@ -2,8 +2,8 @@ class_name FreeChoice
 extends Control
 ## The overlay over the shop for one free offer of a fight (RunState.open_shop()["free"]): the
 ## totems, buff tiles, relics or cards as tiles. A click shows one up close with "Take", which
-## calls `take` with the option. "Close" (or Esc) loses nothing. The shop keeps the offer up to
-## date and calls `refresh()` or `close()`.
+## calls `take` with the option. "Take nothing" calls `leave` and closes. The shop keeps the offer
+## up to date and calls `refresh()` or `close()`.
 
 const TILE_WIDTH := 220.0
 
@@ -12,7 +12,7 @@ var offer: Dictionary
 var _take: Callable
 var _total: int = 1
 var _body: Control
-## Set: the offer can't wait. "Take nothing" calls it instead of closing.
+## What "Take nothing" drops.
 var leave: Callable
 
 
@@ -38,12 +38,6 @@ func _ready() -> void:
 
 func close() -> void:
 	queue_free()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and not leave.is_valid():
-		get_viewport().set_input_as_handled()
-		close()
 
 
 func title_text() -> String:
@@ -87,12 +81,12 @@ func refresh() -> void:
 		column.add_child(note)
 	var foot := _row(column, 20)
 	foot.add_child(TeamScreen.deck_button(self))
-	var shut := UiKit.button("Take nothing" if leave.is_valid() else "Close", func() -> void:
+	var shut := UiKit.button("Take nothing", func() -> void:
 		if leave.is_valid():
 			leave.call()
-		close(), 180 if leave.is_valid() else 140)
+		close(), 180)
 	shut.name = "CloseChoice"
-	shut.tooltip_text = "Go on without it." if leave.is_valid() else "Back to the shop. The offer stays."
+	shut.tooltip_text = "Go on without it."
 	foot.add_child(shut)
 
 

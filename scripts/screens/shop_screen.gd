@@ -1,16 +1,17 @@
 extends Control
-## Buy heroes, skills, items and cards (duplicates level them up), buy a relic or a surprise
-## pack, use a service or reroll the offers.
+## Buy heroes, skills, items and cards (duplicates level them up), buy a relic or one of two
+## surprise packs, use the one service of this shop or reroll the offers.
 ## It comes after every fight; a free lock keeps the unsold offers for the next one.
-## What the fight gave away stands in the "Free" row on the counter, with the hero and spell
-## picks that wait; a click opens the choice over the shop, nothing opens by itself.
+## What the fight gave away comes first: it opens over the shop by itself, one after another
+## (after a boss the chest, then each free offer, then the hero, spell and skill picks). Each is
+## taken or passed for good, then the shop is free to use.
 ## A painted stall: every offer is a picture on a shelf with its price below; a click opens
 ## the close-up (OfferPopup) with Buy. Remove and Upgrade open the deck picker at once.
 
 ## Section key, sign, center x, top of the sign.
 const SECTIONS := [
 	["heroes", "Heroes", 320.0, 138.0], ["gear", "Items", 640.0, 138.0], ["cards", "Deck cards", 960.0, 138.0],
-	["relics", "Relics", 320.0, 350.0], ["pack", "Pack", 640.0, 350.0], ["services", "Services", 960.0, 350.0],
+	["relics", "Relics", 320.0, 350.0], ["pack", "Packs", 640.0, 350.0], ["services", "Service", 960.0, 350.0],
 ]
 ## Distance between the centers of two tiles on a shelf.
 const SPACING := 152.0
@@ -37,9 +38,10 @@ var _relics: Array[RelicData] = []
 var _sold: Dictionary = {}
 var _removed_here: bool = false
 var _upgraded_here: bool = false
-## Kind of the surprise pack for sale, &"" if this shop has none.
-var _pack: StringName = &""
-var _pack_sold: bool = false
+## Kinds of the surprise packs for sale, at most two.
+var _packs: Array[StringName] = []
+## &"remove", &"upgrade", &"heal", or &"" if this shop has no service.
+var _service: StringName = &""
 var _message: String = ""
 var _root: Control
 var _popup: OfferPopup
@@ -49,8 +51,12 @@ var _free: Array[Dictionary] = []
 var _card_picks: int = 1
 ## What the boss chest held, for ChestView.
 var _chest_contents: Dictionary = {}
-## Leave was pressed once with something free waiting.
-var _warned: bool = false
+## The rewards of the fight are still being handed out.
+var _giving: bool = false
+## The boss chest has yet to open by itself.
+var _chest_waits: bool = false
+## A PickScreen was up; its picks changed the team.
+var _picked: bool = false
 var _choice: FreeChoice
 
 
@@ -58,14 +64,50 @@ func _ready() -> void:
 	PlaceChoice.add_place(self, "shop")
 	_offers = RunState.open_shop()
 	_relics = _offers["relics"]
-	_pack = _offers["pack"]
+	_packs.assign(_offers["packs"])
+	_service = _offers["service"]
 	_offers.erase("relics") # Only the card sections stay in _offers.
-	_offers.erase("pack")
+	_offers.erase("packs")
+	_offers.erase("service")
 	_free.assign(_offers["free"])
 	_offers.erase("free")
 	_note_free()
 	_roll_origins()
 	_build()
+	_giving = RunState.current_node >= 0 and RunState.map[RunState.current_node].is_battle()
+	_chest_waits = _giving and RunState.map[RunState.current_node].type == MapNode.Type.BOSS \
+			and not RunState.boss_chest.is_empty()
+	# Whatever closes over the shop makes room for the next reward.
+	child_exiting_tree.connect(func(_child: Node) -> void: _advance.call_deferred())
+	_advance()
+
+
+## Opens the next reward of the fight, unless one is up.
+func _advance() -> void:
+	if not _giving or not is_inside_tree() or is_queued_for_deletion() or get_children().any(_is_reward):
+		return
+	if _picked:
+		_picked = false
+		_build()
+	if _chest_waits:
+		_chest_waits = false
+		_open_chest(false)
+		return
+	if LevelUpPicker.open_if_pending(self, _build) != null:
+		return
+	_sync_free()
+	if not _free.is_empty():
+		_open_free(_free[0]["kind"])
+	elif PickScreen.open_pick(self) != null: # It goes through all picks itself.
+		_picked = true
+		Sfx.play("card")
+	else:
+		_giving = false
+
+
+static func _is_reward(node: Node) -> bool:
+	return node is FreeChoice or node is CharmPicker or node is RecipePagePicker or node is PickScreen \
+			or node is LevelUpPicker or node.name == &"ChestShade"
 
 
 func _roll_origins() -> void:
@@ -122,8 +164,6 @@ func _sync_free() -> void:
 
 func _build() -> void:
 	_sync_free()
-	if _free.is_empty() and RunState.pending_picks.is_empty():
-		_warned = false
 	if _root != null:
 		remove_child(_root)
 		_root.queue_free()
@@ -136,7 +176,6 @@ func _build() -> void:
 		_build_section(section[0], section[1], section[2], section[3])
 	_build_boss()
 	_build_after_fight()
-	_build_free()
 	_build_counter()
 
 
@@ -166,9 +205,9 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 		"relics":
 			count = _relics.size()
 		"services":
-			count = 3
-		"pack":
 			count = 1
+		"pack":
+			count = maxi(_packs.size(), 1)
 		"heroes": # The fallen stand first.
 			count = _offers["fallen"].size() + _offers["heroes"].size()
 		_:
@@ -204,9 +243,9 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 			"relics":
 				_fill_relic(slot, i)
 			"pack":
-				_fill_pack(slot)
+				_fill_pack(slot, i)
 			"services":
-				_fill_service(slot, i)
+				_fill_service(slot)
 			"heroes":
 				var dead: int = _offers["fallen"].size()
 				if i < dead:
@@ -283,17 +322,18 @@ func _fill_relic(slot: Control, index: int) -> void:
 	slot.add_child(_price_plate(RunState.rules.relic_price))
 
 
-func _fill_pack(slot: Control) -> void:
-	slot.name = "Pack"
-	if _pack_sold:
-		slot.add_child(_sold_place())
-		return
-	if _pack == &"":
+func _fill_pack(slot: Control, index: int) -> void:
+	if index >= _packs.size():
 		slot.name = "NoPack"
 		return
-	var tile := OfferTile.new().setup(_pack_picture(), false)
-	tile.tooltip_text = "%s: %s" % [PackPicker.TITLES[_pack], _pack_tip()]
-	tile.pressed.connect(_open_pack_offer)
+	slot.name = "Pack_%d" % index # Not "Offer_": a reroll leaves it.
+	if _sold.has("pack%d" % index):
+		slot.add_child(_sold_place())
+		return
+	var kind := _packs[index]
+	var tile := OfferTile.new().setup(_pack_picture(kind), false)
+	tile.tooltip_text = "%s: %s" % [PackPicker.TITLES[kind], _pack_tip(kind)]
+	tile.pressed.connect(_open_pack_offer.bind(index))
 	slot.add_child(tile)
 	_mark_locked(tile)
 	slot.add_child(_price_plate(RunState.rules.pack_price))
@@ -315,14 +355,18 @@ func _mark_locked(tile: OfferTile) -> void:
 	tile.add_child(back)
 
 
-## Remove and Upgrade, each once per shop; a click opens the deck at once. Heal as often as you pay.
-func _fill_service(slot: Control, index: int) -> void:
-	var rules := RunState.rules
-	if index == 2:
+## The one service of this shop: Remove or Upgrade once (a click opens the deck at once), or
+## Heal as often as you pay. A reroll leaves it.
+func _fill_service(slot: Control) -> void:
+	if _service == &"":
+		slot.name = "NoService"
+		return
+	slot.name = "Service"
+	if _service == &"heal":
 		_fill_heal(slot)
 		return
-	var removing := index == 0
-	slot.name = "Service_%d" % index # Not "Offer_": a reroll leaves it.
+	var rules := RunState.rules
+	var removing := _service == &"remove"
 	var price := rules.remove_price if removing else RunState.cheapest_upgrade()
 	var used := _removed_here if removing else _upgraded_here
 	var nothing := RunState.deck.size() <= 1 if removing else RunState.upgradable_spells().is_empty()
@@ -345,7 +389,6 @@ func _fill_service(slot: Control, index: int) -> void:
 ## Heals you and all heroes for gold; off when nobody is hurt or gold is short.
 func _fill_heal(slot: Control) -> void:
 	var rules := RunState.rules
-	slot.name = "Service_2"
 	var tile := OfferTile.new().setup(load("res://art/ui/icon_heal.png"), false)
 	tile.name = "Heal"
 	var hurt := RunState.needs_healing()
@@ -401,7 +444,7 @@ func _build_counter() -> void:
 	_root.add_child(lock)
 	lock.position = Vector2(reroll.position.x + reroll.size.x + COUNTER_GAP, 654)
 	lock.size = Vector2(130, 50)
-	var leave := UiKit.primary_button("Leave anyway" if _warned else _leave_text(), _leave, 0)
+	var leave := UiKit.primary_button(_leave_text(), _leave, 0)
 	leave.name = "Leave"
 	_root.add_child(leave)
 	leave.size = Vector2(maxf(110.0, leave.get_combined_minimum_size().x + 16.0), 50)
@@ -457,36 +500,9 @@ func _leave_text() -> String:
 	return "Onward to %s" % ("Eternal" if RunState.act >= RunState.rules.worlds_per_run else RunState.rules.act_names[RunState.act])
 
 
-## With something free waiting the first press only says so.
-func _leave() -> void:
-	if not _warned and (not _free.is_empty() or not RunState.pending_picks.is_empty()):
-		_warned = true
-		var words: PackedStringArray = []
-		if not _free.is_empty():
-			words.append("Free offers left. Leave again to skip them.")
-			if not RunState.pending_picks.is_empty():
-				words.append("Your %s pick waits on the map." % _pick_word().to_lower())
-		else:
-			words.append("A free %s pick is left. Leave again to choose on the map." % _pick_word().to_lower())
-		_message = " ".join(words)
-		Sfx.play("card")
-		_build()
-		return
-	_go()
-
-
-## "Hero", "Spell" or "Skill": what the first waiting pick is.
-func _pick_word() -> String:
-	return _group_of(RunState.pending_picks[0])
-
-
-static func _group_of(pick: Dictionary) -> String:
-	return {&"deck_spell": "Spell", &"deck_skill": "Skill"}.get(pick["kind"], "Hero")
-
-
 ## Hands the unsold offers over, so a locked shop can show them again.
-func _go() -> void:
-	var unsold := {"relics": [] as Array[RelicData], "pack": &"" if _pack_sold else _pack}
+func _leave() -> void:
+	var unsold := {"relics": [] as Array[RelicData], "packs": [] as Array[StringName]}
 	for key: String in ["heroes", "gear", "cards"]:
 		var cards: Array[CardData] = []
 		for i in _offers[key].size():
@@ -496,6 +512,9 @@ func _go() -> void:
 	for i in _relics.size():
 		if not _sold.has("relics%d" % i):
 			unsold["relics"].append(_relics[i])
+	for i in _packs.size():
+		if not _sold.has("pack%d" % i):
+			unsold["packs"].append(_packs[i])
 	RunState.leave_shop(unsold)
 	EventBus.go_to("map")
 
@@ -568,7 +587,7 @@ func _reroll_button() -> Button:
 	return button
 
 
-## New heroes, skills, items, cards and relics; the pack and the used services stay.
+## New heroes, skills, items, cards and relics; the packs and the service stay.
 func _reroll() -> void:
 	if not RunState.reroll_shop():
 		return
@@ -579,7 +598,9 @@ func _reroll() -> void:
 	_offers = RunState.shop_offers(shown)
 	_roll_origins()
 	_relics = RunState.random_relics(RunState.rules.shop_relics, _relics)
-	_sold.clear()
+	for key: String in _sold.keys():
+		if not key.begins_with("pack"):
+			_sold.erase(key)
 	_message = ""
 	Sfx.play("card")
 	_build()
@@ -599,14 +620,14 @@ func _flip_in() -> void:
 		tween.parallel().tween_property(slot, "modulate:a", 1.0, 0.1)
 
 
-func _pack_picture() -> Texture2D:
+func _pack_picture(kind: StringName) -> Texture2D:
 	return load(OfferTile.DIR + {&"heroes": "pack_heroes.png", &"cards": "pack_spells.png", &"charms": "pack_charms.png",
-			&"recipes": "pack_charms.png"}[_pack])
+			&"recipes": "pack_charms.png"}[kind])
 
 
-func _pack_tip() -> String:
+func _pack_tip(kind: StringName) -> String:
 	return "open it and take 1 of %d %s" % [RunState.rules.pack_options, {&"heroes": "heroes", &"cards": "spells", &"charms": "charms",
-			&"recipes": "recipe pages"}[_pack]]
+			&"recipes": "recipe pages"}[kind]]
 
 
 ## The close-up of an offer; `on_buy` runs when Buy is pressed.
@@ -642,34 +663,36 @@ func _open_relic(index: int) -> void:
 	_show_offer(OfferPopup.relic_info(_relics[index]), _buy_relic.bind(index))
 
 
-func _open_pack_offer() -> void:
-	var tip := _pack_tip()
+func _open_pack_offer(index: int) -> void:
+	var kind := _packs[index]
+	var tip := _pack_tip(kind)
 	_show_offer({
-		"title": PackPicker.TITLES[_pack], "kind": "Surprise pack", "picture": _pack_picture(),
+		"title": PackPicker.TITLES[kind], "kind": "Surprise pack", "picture": _pack_picture(kind),
 		"zoom": Vector2(256, 256), "element": CardData.Element.NEUTRAL, "rarity": -1, "level": 0,
 		"origin": CardInstance.Origin.NONE, "price": RunState.rules.pack_price, "maxed": false,
 		"strip": [["", "1 of %d" % RunState.rules.pack_options, "You keep one"]],
 		"blocks": [["", tip.left(1).to_upper() + tip.substr(1) + ".", false]],
-	}, _buy_pack)
+	}, _buy_pack.bind(index))
 
 
-func _buy_pack() -> void:
-	if _pack_sold or _pack == &"":
+func _buy_pack(index: int) -> void:
+	if index >= _packs.size() or _sold.has("pack%d" % index):
 		return
-	if _pack == &"charms":
-		_buy_charm_pack()
+	var kind := _packs[index]
+	if kind == &"charms":
+		_buy_charm_pack(index)
 		return
-	if _pack == &"recipes":
-		_buy_recipe_pack()
+	if kind == &"recipes":
+		_buy_recipe_pack(index)
 		return
-	var cards := RunState.open_pack(_pack)
+	var cards := RunState.open_pack(kind)
 	if cards.is_empty():
 		return
-	_pack_sold = true
+	_sold["pack%d" % index] = true
 	Sfx.play("coin")
 	Sfx.play("relic")
 	_build()
-	var picker := PackPicker.new().setup(_pack, cards)
+	var picker := PackPicker.new().setup(kind, cards)
 	picker.finished.connect(func(message: String) -> void:
 		_message = message
 		_build()
@@ -677,11 +700,11 @@ func _buy_pack() -> void:
 	add_child(picker)
 
 
-func _buy_charm_pack() -> void:
+func _buy_charm_pack(index: int) -> void:
 	var charms := RunState.open_charm_pack()
 	if charms.is_empty():
 		return
-	_pack_sold = true
+	_sold["pack%d" % index] = true
 	Sfx.play("coin")
 	Sfx.play("relic")
 	_build()
@@ -695,11 +718,11 @@ func _buy_charm_pack() -> void:
 	add_child(picker)
 
 
-func _buy_recipe_pack() -> void:
+func _buy_recipe_pack(index: int) -> void:
 	var pages := RunState.open_recipe_pack()
 	if pages.is_empty():
 		return
-	_pack_sold = true
+	_sold["pack%d" % index] = true
 	Sfx.play("coin")
 	Sfx.play("relic")
 	_build()
@@ -1008,7 +1031,7 @@ func _chest_button() -> Button:
 	var grade: int = RunState.boss_chest["grade"]
 	var gold := int(RunState.boss_chest.get("gold", 0))
 	var button := UiKit.button("%s class chest%s" % [ChestRating.letter(grade as ChestRating.Grade),
-			"  +%d gold" % gold if gold > 0 else ""], _open_chest, 0)
+			"  +%d gold" % gold if gold > 0 else ""], _open_chest.bind(true), 0)
 	button.name = "ChestClass"
 	button.custom_minimum_size.y = 30
 	button.add_theme_color_override("font_color", ChestView.color_of(grade))
@@ -1016,8 +1039,8 @@ func _chest_button() -> Button:
 	return button
 
 
-## Why the boss gave what it gave; only shown when asked.
-func _open_chest() -> void:
+## Why the boss gave what it gave: by itself after the fight, and `again` when asked.
+func _open_chest(again: bool) -> void:
 	var shade := ColorRect.new()
 	shade.name = "ChestShade"
 	shade.color = Color(0.02, 0.05, 0.06, 0.97)
@@ -1027,7 +1050,8 @@ func _open_chest() -> void:
 	var view := ChestView.new().setup(RunState.boss_chest, _chest_contents)
 	view.finished.connect(shade.queue_free)
 	shade.add_child(view)
-	(view.find_child("TakeRewards", true, false) as Button).text = "Back to the shop"
+	if again:
+		(view.find_child("TakeRewards", true, false) as Button).text = "Back to the shop"
 
 
 ## How fast this fight was: the better the class, the better its cards.
@@ -1093,125 +1117,6 @@ func _bond_gains() -> HBoxContainer:
 
 # ---------------------------------------------------------------- free offers
 
-## The row on the counter: a gift per free offer and per kind of waiting pick.
-func _build_free() -> void:
-	var gifts: Array[Button] = []
-	for offer in _free:
-		gifts.append(_offer_gift(offer))
-	var picks := {}
-	for pick: Dictionary in RunState.pending_picks:
-		var group := _group_of(pick)
-		if not picks.has(group):
-			picks[group] = []
-		picks[group].append(pick)
-	for group: String in picks:
-		gifts.append(_pick_gift(group, picks[group]))
-	if gifts.is_empty():
-		return
-	var row := HBoxContainer.new()
-	row.name = "Free"
-	row.position = Vector2(COUNTER_LEFT, 564)
-	row.size = Vector2(COUNTER_RIGHT - COUNTER_LEFT, 52)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(row)
-	var tag := OfferTile.plate(OfferTile.PLATE_FILL, UiKit.GOLD, 10)
-	tag.name = "FreeTag"
-	var word := UiKit.label("Free", 26, UiKit.GOLD)
-	word.add_theme_font_override("font", UiKit.title_font())
-	word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag.add_child(word)
-	row.add_child(tag)
-	if gifts.size() > 5: # Smaller, so that all of them fit.
-		row.add_theme_constant_override("separation", 6)
-	for gift in gifts:
-		row.add_child(gift)
-		if gifts.size() > 5:
-			(gift.find_child("Words", true, false) as Label).add_theme_font_size_override("font_size", 13)
-			(gift.find_child("Art", true, false) as Control).custom_minimum_size = Vector2(18, 18)
-
-
-func _offer_gift(offer: Dictionary) -> Button:
-	var kind: StringName = offer["kind"]
-	var options: Array = offer["options"]
-	var picture: Texture2D
-	var name_word: String
-	match kind:
-		&"card":
-			name_word = "Card"
-			picture = load("res://art/icons/deck.png")
-		&"relic":
-			name_word = "Relic"
-			picture = load(ChoiceKit.RELIC_ICON)
-		&"tile":
-			name_word = "Buff tile"
-			picture = (options[0] as BuffTileData).icon
-		&"totem":
-			name_word = "Totem"
-			picture = UiKit.icon("hero").texture
-		&"recipe":
-			name_word = "Recipe page"
-			picture = UiKit.icon("magic").texture
-		&"charm":
-			name_word = "Charm"
-			picture = (options[0] as CharmData).art
-	var picks := mini(int(offer["picks"]), options.size())
-	return _gift(String(kind), "%s · %d of %d" % [name_word, picks, options.size()], picture, false,
-			_open_free.bind(kind))
-
-
-func _pick_gift(group: String, picks: Array) -> Button:
-	var options: Array = picks[0]["options"]
-	var words := "%s · 1 of %d" % [group, options.size() if not options.is_empty() else RunState.PICK_OPTIONS]
-	if picks.size() > 1:
-		words += "  ×%d" % picks.size()
-	var icon: String = {"Hero": "hero", "Spell": "mana", "Skill": "skill"}[group]
-	return _gift(group.to_lower(), words, UiKit.icon(icon).texture, group == "Hero", _open_pick.bind(group))
-
-
-## A gold button with a picture and words; `bright` for a new hero.
-func _gift(key: String, words: String, picture: Texture2D, bright: bool, on_pressed: Callable) -> Button:
-	var button := UiKit.button("", on_pressed, 0)
-	button.name = "Gift_%s" % key
-	button.tooltip_text = "Free: choose it here"
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("7a5c14") if bright else LOCKED_FILL.darkened(0.2)
-		if state != "normal":
-			style.bg_color = style.bg_color.lightened(0.15)
-		style.border_color = UiKit.GOLD
-		style.set_border_width_all(3 if bright else 2)
-		style.set_corner_radius_all(6)
-		button.add_theme_stylebox_override(state, style)
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 5)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(row)
-	var art := TextureRect.new()
-	art.name = "Art"
-	art.texture = picture
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(24, 24)
-	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(art)
-	var label := UiKit.label(words, 15, UiKit.INK)
-	label.name = "Words"
-	label.add_theme_font_override("font", UiKit.medium_font())
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(label)
-	# Buttons don't grow with their children.
-	var fit := func() -> void: button.custom_minimum_size = Vector2(row.get_combined_minimum_size().x + 14, 52)
-	row.minimum_size_changed.connect(fit)
-	fit.call()
-	return button
-
-
 func _free_offer(kind: StringName) -> Dictionary:
 	for offer in _free:
 		if offer["kind"] == kind:
@@ -1220,8 +1125,7 @@ func _free_offer(kind: StringName) -> Dictionary:
 
 
 func _choice_open() -> bool:
-	return get_children().any(func(c: Node) -> bool:
-		return (c is FreeChoice or c is CharmPicker or c is RecipePagePicker or c is PickScreen) and not c.is_queued_for_deletion())
+	return get_children().any(func(c: Node) -> bool: return _is_reward(c) and not c.is_queued_for_deletion())
 
 
 func _open_free(kind: StringName) -> void:
@@ -1230,11 +1134,25 @@ func _open_free(kind: StringName) -> void:
 		return
 	Sfx.play("card")
 	if kind == &"charm" or kind == &"recipe":
-		var picker: Control = CharmPicker.open_offer(self, true) if kind == &"charm" else RecipePagePicker.open_offer(self, true)
+		var picker: Control = CharmPicker.open_offer(self) if kind == &"charm" else RecipePagePicker.open_offer(self)
 		picker.connect("finished", func(message: String) -> void: _claimed(message))
 		return
 	_choice = FreeChoice.new().setup(offer, _card_picks, _take_free.bind(kind))
+	_choice.leave = _pass.bind(kind)
 	add_child(_choice)
+
+
+## "Take nothing": the offer is gone for good.
+func _pass(kind: StringName) -> void:
+	_free.erase(_free_offer(kind))
+	match kind:
+		&"relic":
+			RunState.pending_relic_choice = false
+		&"tile":
+			RunState.tile_offer.clear()
+		&"totem":
+			RunState.totem_offer.clear()
+	_claimed("")
 
 
 func _take_free(option: Resource, kind: StringName) -> void:
@@ -1282,10 +1200,9 @@ func _drop_relic(relic: RelicData) -> void:
 	_relics.remove_at(at)
 
 
-## Something free was taken (or a choice skipped): the counter says what.
+## Something free was taken (or passed): the counter says what.
 func _claimed(message: String) -> void:
 	_message = message
-	_warned = false
 	_build()
 	if is_instance_valid(_choice) and not _choice.is_queued_for_deletion():
 		if _free.any(func(o: Dictionary) -> bool: return is_same(o, _choice.offer)):
@@ -1293,20 +1210,3 @@ func _claimed(message: String) -> void:
 		else:
 			_choice.close()
 	LevelUpPicker.open_if_pending(self, _build)
-
-
-func _open_pick(group: String) -> void:
-	if _choice_open():
-		return
-	for i in RunState.pending_picks.size(): # The screen takes the first one.
-		if _group_of(RunState.pending_picks[i]) == group:
-			var pick: Dictionary = RunState.pending_picks[i]
-			RunState.pending_picks.remove_at(i)
-			RunState.pending_picks.push_front(pick)
-			break
-	Sfx.play("card")
-	var screen := PickScreen.open_pick(self, true)
-	if screen == null: # Nothing to choose after all.
-		_build()
-		return
-	screen.finished.connect(_claimed)

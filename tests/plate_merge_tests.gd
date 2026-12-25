@@ -108,7 +108,7 @@ func _test_badges() -> void:
 	var team: Node = screen._team
 	var equip: Control = team.equip_screen
 	var nature := _card_of(screen, p.nature)
-	t.check(nature.badge != null and not nature.badge.spent and _card_of(screen, p.mech).badge != null
+	t.check(nature.badge != null and _card_of(screen, p.mech).badge != null
 		and _card_of(screen, p.other).badge == null, "who can merge has a badge")
 	nature.badge.mouse_entered.emit()
 	equip.show_carry(null) # The screen redraws the marks every frame.
@@ -158,7 +158,7 @@ func _test_badges() -> void:
 	_run.merges_left = 0
 	team.refresh()
 	var spent: Control = _card_of_row(team, p.mech)
-	t.check(spent.badge != null and spent.badge.spent and spent.badge.tooltip_text == _run.NO_MERGE_LEFT, "no merge left: grey")
+	t.check(spent.badge == null, "no merge left: no badge")
 	_run.merges_left = 1
 	screen.free()
 

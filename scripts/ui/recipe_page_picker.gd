@@ -2,7 +2,7 @@ class_name RecipePagePicker
 extends Control
 ## Full-screen overlay: take 1 of the offered recipe pages ("Page_<i>") or skip. A page learns a
 ## new recipe, gives a known one a level or boosts every recipe with one element for this run. Emits `finished` with a message ("" when
-## skipped) and frees itself. `closable` has "Close" instead of "Skip": the offer stays.
+## skipped) and frees itself.
 
 signal finished(message: String)
 
@@ -14,7 +14,6 @@ var _recipes: Array[RecipeData] = []
 var _take: Callable
 var _skip_offer: Callable
 var _done := false
-var closable := false
 var _why := "" ## Where the offer comes from, "" in a shop.
 
 
@@ -28,12 +27,11 @@ func setup(title: String, recipes: Array[RecipeData], take: Callable, skip_offer
 
 
 ## The offer of the run (elites and bosses).
-static func open_offer(host: Control, p_closable: bool = false) -> RecipePagePicker:
+static func open_offer(host: Control) -> RecipePagePicker:
 	if RunState.recipe_offer.is_empty():
 		return null
 	var picker := RecipePagePicker.new().setup("Choose a page", RunState.recipe_offer,
 			RunState.take_recipe_offer, RunState.skip_recipe_offer)
-	picker.closable = p_closable
 	if RunState.current_node >= 0:
 		match RunState.map[RunState.current_node].type:
 			MapNode.Type.ELITE:
@@ -78,11 +76,6 @@ func _ready() -> void:
 	skip.name = "Skip"
 	skip.tooltip_text = "Take no page"
 	foot.add_child(skip)
-	if closable:
-		skip.visible = false
-		var shut := UiKit.button("Close", queue_free, 140)
-		shut.name = "CloseChoice"
-		foot.add_child(shut)
 	column.add_child(foot)
 
 

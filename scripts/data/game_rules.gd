@@ -339,6 +339,8 @@ const LATE_CONTENT_FLOOR := 3
 @export var shop_gear: int = 2
 @export var shop_cards: int = 2
 @export var shop_relics: int = 2
+## Surprise packs per shop, each of another kind.
+@export var shop_packs: int = 2
 ## Shop price to draw new offers; each reroll in the same shop costs one step more.
 @export var reroll_price: int = 20
 @export var reroll_price_step: int = 10

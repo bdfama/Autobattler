@@ -4,7 +4,7 @@ extends Control
 ## with "Take") or skip. With all seats full it then asks which seat to replace ("Replace_<i>").
 ## "View deck" opens the team screen on top. Skipping
 ## with full seats pays gold. Emits `finished` with a message ("" when
-## skipped) and frees itself. `closable` adds "Close": back without choosing, the offer stays.
+## skipped) and frees itself.
 
 signal finished(message: String)
 
@@ -17,7 +17,6 @@ var _charms: Array[CharmData] = []
 var _take: Callable
 var _body: VBoxContainer
 var _done: bool = false
-var closable: bool = false
 ## Set: "Skip" calls this instead of RunState.skip_charm_offer (nothing is paid).
 var skip_action: Callable
 
@@ -31,11 +30,10 @@ func setup(title: String, charms: Array[CharmData], take: Callable) -> CharmPick
 
 
 ## The offer of the run (start, elites and bosses).
-static func open_offer(host: Control, p_closable: bool = false) -> CharmPicker:
+static func open_offer(host: Control) -> CharmPicker:
 	if RunState.charm_offer.is_empty():
 		return null
 	var picker := CharmPicker.new().setup("Choose a charm", RunState.charm_offer, RunState.take_charm_offer)
-	picker.closable = p_closable
 	picker.finished.connect(func(_message: String) -> void:
 		var gold := host.find_child("Gold", true, false) # The header, after a paid skip.
 		if gold != null:
@@ -97,11 +95,6 @@ func _show_choices() -> void:
 	var foot := _row()
 	foot.add_child(TeamScreen.deck_button(self))
 	foot.add_child(skip)
-	if closable:
-		skip.visible = paid > 0 # Without gold to get, skipping is closing.
-		var shut := UiKit.button("Close", queue_free, 140)
-		shut.name = "CloseChoice"
-		foot.add_child(shut)
 
 
 func _show_seats(index: int) -> void:

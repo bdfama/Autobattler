@@ -180,22 +180,31 @@ func _test_heal() -> void:
 	_start(&"warrior", 0)
 	state.gold = 500
 	state.hp = state.max_hp
-	var screen := await _open("shop")
+	var screen := await _heal_shop()
 	var heal := screen.find_child("Heal", true, false) as Button
 	t.check(heal.disabled and heal.tooltip_text.contains("Nobody is hurt"), "heal is off when nobody is hurt")
 	await _close(screen)
 	state.hp = 10
-	screen = await _open("shop")
+	screen = await _heal_shop()
 	_press(screen, "Heal")
 	t.check(state.hp > 10 and state.gold == 500 - state.rules.heal_price, "heal costs gold and heals")
 	t.check(_text(screen.find_child("Hp", true, false), "Value") == "%d/%d" % [state.hp, state.max_hp], "the header follows")
 	await _close(screen)
 	state.hp = 10
 	state.gold = 0
-	screen = await _open("shop")
+	screen = await _heal_shop()
 	heal = screen.find_child("Heal", true, false) as Button
 	t.check(heal.disabled and heal.tooltip_text.contains("Not enough gold"), "heal is off without gold")
 	await _close(screen)
+
+
+## A shop whose one service is Heal.
+func _heal_shop() -> Control:
+	var screen := await _open("shop")
+	screen._service = &"heal"
+	screen._build()
+	await t.process_frame
+	return screen
 
 
 func _test_merge_room() -> void:

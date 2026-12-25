@@ -128,7 +128,8 @@ var last_interest: int = 0
 var shop_rerolls: int = 0
 ## The player locked the current shop (free): leave_shop() keeps what is unsold for the next one.
 var shop_locked: bool = false
-## Offers locked in the last shop, for the next open_shop(): {"heroes", "gear", "cards", "relics", "pack"}.
+## Offers locked in the last shop, for the next open_shop(): {"heroes", "gear", "cards", "relics", "packs"}
+## (old saves: "pack", one name).
 var shop_kept: Dictionary = {}
 var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
@@ -935,7 +936,8 @@ func enter_node(index: int) -> String:
 
 ## The shop's offers: what was locked in the last one and is still possible, filled up with new
 ## ones. {"fallen": Array[CardInstance], "heroes", "gear", "cards": Array[CardData],
-## "relics": Array[RelicData], "pack": StringName, "free": Array[Dictionary] (_free_offers)}
+## "relics": Array[RelicData], "packs": Array[StringName] (shop_packs), "service": StringName
+## (shop_service), "free": Array[Dictionary] (_free_offers)}
 func open_shop() -> Dictionary:
 	var free := _free_offers() # Rolled before the stock.
 	var kept := {}
@@ -955,10 +957,9 @@ func open_shop() -> Dictionary:
 			func(r: RelicData) -> bool: return not relic_list.has(r) and not gifts.has(r)))
 	relic_list.append_array(_draw_relics(others, rules.shop_relics - relic_list.size()))
 	offers["relics"] = relic_list
-	var pack: StringName = shop_kept.get("pack", &"")
-	if pack == &"" or _pack_pool(pack).size() < rules.pack_options:
-		pack = shop_pack()
-	offers["pack"] = pack
+	var old_pack: Array = [shop_kept["pack"]] if shop_kept.has("pack") else []
+	offers["packs"] = shop_packs(shop_kept.get("packs", old_pack))
+	offers["service"] = shop_service()
 	shop_kept = {}
 	offers["free"] = free
 	return offers
@@ -1012,7 +1013,9 @@ func leave_shop(unsold: Dictionary = {}) -> void:
 		var relic_list: Array[RelicData] = []
 		relic_list.assign(unsold.get("relics", []))
 		shop_kept["relics"] = relic_list
-		shop_kept["pack"] = StringName(unsold.get("pack", &""))
+		var packs: Array[StringName] = []
+		packs.assign(unsold.get("packs", []))
+		shop_kept["packs"] = packs
 	shop_locked = false
 	_drop_free_offers()
 	if pending_next_act:
@@ -2953,10 +2956,30 @@ func reroll_shop() -> bool:
 	return spend_gold(price)
 
 
-## Which surprise pack this shop sells, or &"" if no kind has enough cards.
-func shop_pack() -> StringName:
+## The surprise packs this shop sells: rules.shop_packs different kinds, those of `kept` (locked)
+## first. Fewer only when not enough kinds have enough cards.
+func shop_packs(kept: Array = []) -> Array[StringName]:
 	var kinds := PACK_KINDS.filter(func(kind: StringName) -> bool: return _pack_pool(kind).size() >= rules.pack_options)
-	return &"" if kinds.is_empty() else kinds[rng.randi_range(0, kinds.size() - 1)]
+	var packs: Array[StringName] = []
+	for kind: StringName in kept:
+		if packs.size() < rules.shop_packs and kinds.has(kind):
+			packs.append(kind)
+			kinds.erase(kind)
+	while packs.size() < rules.shop_packs and not kinds.is_empty():
+		packs.append(kinds.pop_at(rng.randi_range(0, kinds.size() - 1)))
+	return packs
+
+
+## The one service this shop offers, out of those of use now: &"remove", &"upgrade", &"heal" or &"".
+func shop_service() -> StringName:
+	var of_use: Array[StringName] = []
+	if deck.size() > 1:
+		of_use.append(&"remove")
+	if not upgradable_spells().is_empty():
+		of_use.append(&"upgrade")
+	if needs_healing():
+		of_use.append(&"heal")
+	return &"" if of_use.is_empty() else of_use[rng.randi_range(0, of_use.size() - 1)]
 
 
 ## Pays for a pack and returns its cards; the player takes one with acquire() for free.

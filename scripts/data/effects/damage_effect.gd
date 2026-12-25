@@ -15,6 +15,8 @@ extends Effect
 ## Percent of max HP below which the hit does `execute_bonus` percent more.
 @export var execute_below: int = 0
 @export var execute_bonus: int = 0
+## Never lands on You, also without heroes (for a card that hurts You with its own effect).
+@export var heroes_only: bool = false
 
 
 ## Whole number, for texts.
@@ -35,6 +37,8 @@ func amount_against(_sim: BattleSim, _target: BattleUnit, level: int) -> float:
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	for i in hits:
 		for t in sim.effect_targets(source, self, focus):
+			if heroes_only and t == sim.commander:
+				continue
 			sim.deal_damage(source, t, amount_against(sim, t, level), false, sim.hit_options(self))
 
 
