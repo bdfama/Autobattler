@@ -5,12 +5,12 @@ extends RefCounted
 ## played; what one surge causes is seen by the next check, never by the same one. No rng.
 
 const RULES := {
-	CardData.Element.FIRE: {"id": &"wildfire", "name": "Firestorm", "at": 15}, # Burn on one enemy.
-	CardData.Element.EARTH: {"id": &"bramble_wall", "name": "Overgrowth", "at": 60}, # Thorns on your side.
-	CardData.Element.WATER: {"id": &"undertow", "name": "Deep Freeze", "at": 6, "turns": 1.0}, # Block on your side.
-	CardData.Element.LIGHT: {"id": &"second_dawn", "name": "Sunrise", "at": 150}, # HP healed.
-	CardData.Element.DARK: {"id": &"dark_tide", "name": "Soul Rush", "at": 2}, # Units that died.
-	CardData.Element.LIGHTNING: {"id": &"thunderstorm", "name": "Thunderhead", "at": 6, # Cards in one turn.
+	CardData.Element.FIRE: {"id": &"firestorm", "name": "Firestorm", "at": 15}, # Burn on one enemy.
+	CardData.Element.EARTH: {"id": &"overgrowth", "name": "Overgrowth", "at": 60}, # Thorns on your side.
+	CardData.Element.WATER: {"id": &"deep_freeze", "name": "Deep Freeze", "at": 6, "turns": 1.0}, # Block on your side.
+	CardData.Element.LIGHT: {"id": &"sunrise", "name": "Sunrise", "at": 150}, # HP healed.
+	CardData.Element.DARK: {"id": &"soul_rush", "name": "Soul Rush", "at": 2}, # Units that died.
+	CardData.Element.LIGHTNING: {"id": &"thunderhead", "name": "Thunderhead", "at": 6, # Cards in one turn.
 		"damage": 24, "energy": 2, "draw": 2},
 }
 
