@@ -53,7 +53,7 @@ func _test_choices() -> void:
 func _test_why() -> void:
 	_start()
 	var why := func() -> Array: return state.pending_picks.map(func(p: Dictionary) -> StringName: return p.get("why", &""))
-	t.check(why.call() == [&"start"], "start picks")
+	t.check(why.call().is_empty(), "David starts with no pick to make: %s" % [why.call()])
 	state.pending_picks.clear()
 	state.rest_recruit()
 	t.check(why.call() == [&"campfire"], "campfire recruit")

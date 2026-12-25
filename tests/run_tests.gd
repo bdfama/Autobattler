@@ -800,6 +800,7 @@ func _test_screen_skips_lost_fight() -> void:
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.FIGHT, "and while You have skills of your own")
 	screen.sim.player_skills.clear()
+	screen.sim.commander.hp = 1 # Falls long before WISPHALO, whatever the encounter is.
 	screen.pile.clear()
 	screen.discard.clear()
 	screen._process(0.1)

@@ -181,7 +181,9 @@ func _test_free_mix() -> void:
 	for player: PlayerClassData in _db.all_classes():
 		var spells: Array[CardData] = _only_cards(player)
 		t.check(_db.library.validate_deck(spells, player) == "", "%s: a deck of spells (with the heroes it needs) is fine" % player.id)
-		t.check(DeckGroups.refusal(spells, player, _db.get_card(&"iron_body")).contains("full"), "but it is full")
+		var spare: CardData = _db.all_cards().filter(func(c: CardData) -> bool:
+			return c.is_castable() and c.kind != CardData.Kind.CURSE and c.fits_class(player.id) and not spells.has(c))[0]
+		t.check(DeckGroups.refusal(spells, player, spare).contains("full"), "but it is full")
 		_save.set_deck(player, spells)
 		t.check(_ids(_save.get_deck(player)) == _ids(spells), "it is kept")
 		run_state.start_run(player, 3)
