@@ -16,7 +16,7 @@ const OLD_POINTS_PER_HP := 7
 ## Screens that start from a checkpoint.
 const SCREENS: Array[String] = ["map", "battle", "shop", "rest", "well", "reward"]
 ## Script variables that are not saved: computed, static, or set again on load.
-const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond_card", "_bond_card_key", "new_unlocks"]
+const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond_card", "_bond_card_key", "_granted", "new_unlocks"]
 
 ## Tests point this somewhere else.
 static var file_path: String = "user://run.json"

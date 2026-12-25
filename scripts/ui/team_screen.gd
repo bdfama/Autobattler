@@ -309,7 +309,7 @@ func _build_deck() -> void:
 	column.add_child(search)
 	var cards: Array = RunState.draw_pile()
 	var gear: Array = RunState.deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear())
-	for section: Array in [["", cards], ["Skills", gear]]:
+	for section: Array in [["", cards], ["Extra cards from your skills", RunState.granted_cards(false)], ["Skills", gear]]:
 		if section[1].is_empty():
 			continue
 		var grid := _section(column, section[0], 6, Vector2(56, 14))

@@ -178,6 +178,9 @@ func stat_rows() -> Array:
 		["Range", str(u.attack_range), UiKit.INK],
 		["Crit chance", "%d%%" % (u.crit_chance + growth.crit_growth * up), UiKit.INK],
 	]
+	var defence := u.armor + growth.armor_growth * up
+	if defence > 0:
+		rows.insert(2, ["DEF", str(defence), UiKit.INK])
 	if strength != 0:
 		rows.append(["Strength", str(strength), UiKit.INK])
 	return rows
@@ -302,7 +305,8 @@ func _tooltip() -> String:
 		for combo in BattleSim.combos:
 			if combo.element_a == card_data.element or combo.element_b == card_data.element:
 				var other := combo.element_b if combo.element_a == card_data.element else combo.element_a
-				text += "\n+ %s = %s" % [CardData.element_name(other), combo.display_name]
+				if _has_active_skill(other):
+					text += "\n+ %s = %s" % [CardData.element_name(other), combo.display_name]
 	if instance != null and instance.part != null:
 		var body := _base_body_text()
 		if _is_hero() and card_data.unit.hero_class != null:
@@ -311,6 +315,12 @@ func _tooltip() -> String:
 	if instance != null:
 		text += instance.perk_text()
 	return text
+
+
+## Is there an active skill card of this element to fuse with?
+static func _has_active_skill(element: CardData.Element) -> bool:
+	return CardDB.library.active_cards().any(func(c: CardData) -> bool:
+		return c.kind == CardData.Kind.SKILL and not c.is_passive() and c.element == element)
 
 
 static func _initials(text: String) -> String:

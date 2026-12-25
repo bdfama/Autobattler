@@ -58,7 +58,7 @@ const QUIET: Array[String] = ["target_count", "hits", "aim_shape", "spell_group"
 	"stackable", "board_scale", "on_dice", "when", "skill_mana", "romance", "unit_class"]
 ## Left out of the tree: set by the section, or lines of dialogue instead of numbers.
 const HIDDEN := {
-	"CardData": ["id", "kind", "unit"],
+	"CardData": ["id", "kind", "unit", "granted_card"],
 	"BondData": ["id", "chats", "love_line", "love_answer", "love_reply", "romance"],
 	"UnitData": ["id", "skill_names", "skill_statuses", "skill_buffs"],
 }

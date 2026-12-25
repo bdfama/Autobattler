@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4"]
+[ext_resource type="Texture2D" path="res://art/skills/earth_spike.png" id="art"]
+
+[sub_resource type="Resource" id="Damage"]
+script = ExtResource("2")
+amount = 24
+per_level = 10
+
+[sub_resource type="Resource" id="Thorns_team"]
+script = ExtResource("3")
+status = 5
+stacks = 3
+per_level = 2
+target = 4
+
+[sub_resource type="Resource" id="Thorns_you"]
+script = ExtResource("3")
+status = 5
+stacks = 3
+per_level = 2
+target = 11
+
+[resource]
+script = ExtResource("4")
+id = &"stone_spike"
+display_name = "Stone Spike"
+element = 2
+rarity = 1
+effects = Array[ExtResource("1")]([SubResource("Damage"), SubResource("Thorns_team"), SubResource("Thorns_you")])
+art = ExtResource("art")
+in_reward_pool = false
+shelved = true

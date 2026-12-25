@@ -645,6 +645,7 @@ func _gui_input(event: InputEvent) -> void: # The sky around the island.
 func _sync_prep_ui() -> void:
 	if not preparing():
 		return
+	_sync_granted()
 	var carried := _carried()
 	var merge := RunState.merges_left > 0 and SpellMergePicker.possible()
 	var placing := phase == Phase.PLACE
@@ -676,6 +677,14 @@ func _sync_prep_ui() -> void:
 	_team.row.set_carry(carried)
 	# The hand steps aside for Details and a carried piece, and comes back by itself.
 	_hand_view.visible = not (heroes or _team.hero_panel.visible or not carried.is_empty())
+
+
+## Skills put on, taken off or placed with their hero change the extra cards.
+func _sync_granted() -> void:
+	var cards := RunState.granted_cards()
+	if cards != deck.granted:
+		deck.set_granted(cards)
+		_refresh_hand()
 
 
 ## Drop data of what is being held or dragged, or {}.
@@ -1963,6 +1972,7 @@ func _start_fight() -> void:
 	_board.highlight_cells([] as Array[Vector2i])
 	_board.show_spots = false
 	_board.landing = Vector2i(-1, -1)
+	_sync_granted()
 	RunState.lock_gear()
 	_team.set_fight_mode()
 	for button: Button in [_heroes_button, _hand_button, _merge_button, _equip_button]:

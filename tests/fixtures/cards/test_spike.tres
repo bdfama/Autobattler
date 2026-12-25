@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_3m14j"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_gr2v3"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_wvw2e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_bxb4o"]
+[ext_resource type="Texture2D" path="res://art/skills/earth_spike.png" id="art"]
+
+[sub_resource type="Resource" id="Resource_ofhho"]
+script = ExtResource("2_gr2v3")
+amount = 32
+per_level = 12
+
+[sub_resource type="Resource" id="Terms_1"]
+script = ExtResource("3_wvw2e")
+status = 4
+turns = 1.0
+turns_per_level = 0.2
+
+[resource]
+script = ExtResource("4_bxb4o")
+id = &"test_spike"
+display_name = "Test Spike"
+kind = 5
+element = 2
+rarity = 1
+effects = Array[ExtResource("1_3m14j")]([SubResource("Resource_ofhho"), SubResource("Terms_1")])
+skill_mana = 50
+art = ExtResource("art")

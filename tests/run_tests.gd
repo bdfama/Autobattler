@@ -160,6 +160,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/deck_code_tests.gd").new(self).run()
+	if _mine(): load("res://tests/granted_card_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/turns_tests.gd").new(self).run() # turns
 	if _mine(): preload("res://tests/formula_tests.gd").new(self).run()
@@ -405,7 +406,7 @@ func _test_skills_and_combos() -> void:
 	var archer: CardInstance = hero["card"]
 	check(archer.item_slots() == 3, "a Lv3 hero has three gear slots")
 	archer.items.append(CardInstance.new(card("fire_nova")))
-	archer.items.append(CardInstance.new(card("earth_spike")))
+	archer.items.append(CardInstance.new(card("test_spike")))
 	var sim := _sim([hero], "golem_march")
 	var unit := sim.units[0]
 	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Earth skills fuse into Magma Eruption")
@@ -2038,7 +2039,7 @@ func _test_you_and_gem_lock() -> void:
 	check(you.slots == lib.rules.you_slots and you.items.is_empty(), "you start with empty slots")
 	var knight := CardInstance.new(card("ember_knight"))
 	var nova := CardInstance.new(card("fire_nova"))
-	var spike := CardInstance.new(card("earth_spike"))
+	var spike := CardInstance.new(card("test_spike"))
 	var frost := CardInstance.new(card("frost_shard"))
 	run.deck.assign([knight, nova, spike, frost])
 	check(run.equip(nova, you) and run.holder_of(nova) == you and not run.bag().has(nova), "you can hold a skill")
@@ -2175,7 +2176,7 @@ func _test_merge_part_pick() -> void:
 func _test_skill_fusing() -> void:
 	var run := _fresh_run()
 	var nova := CardInstance.new(card("fire_nova"))
-	var spike := CardInstance.new(card("earth_spike"), 2)
+	var spike := CardInstance.new(card("test_spike"), 2)
 	var knight := CardInstance.new(card("ember_knight"))
 	run.deck.assign([nova, spike, knight])
 	run.equip(spike, run.you)
@@ -2196,7 +2197,7 @@ func _test_skill_fusing() -> void:
 	run.acquire(nova.data)
 	check(nova.level == 4, "the other half levels too")
 	var fresh := CardInstance.new(card("fire_nova"))
-	var other := CardInstance.new(card("earth_spike"))
+	var other := CardInstance.new(card("test_spike"))
 	run.deck.assign([fresh, other])
 	run.fuse_skills(fresh, other)
 	check(fresh.level == 2 and fresh.part_level == 2, "two level 1 skills give a level 2 skill")
@@ -2742,7 +2743,7 @@ func _test_hybrids_and_fused_skills() -> void:
 	var more := card("swift_strikes").bonus_attacks + card("fire_attack").bonus_attacks
 	check(is_equal_approx(double.hits_per_turn(), plain.hits_per_turn() + more), "fused speed adds up")
 	check(double.nth_attacks.size() == 1, "fused keeps the hit-count passive")
-	var mixed: BattleUnit = fused.call("fire_nova", "earth_spike")
+	var mixed: BattleUnit = fused.call("fire_nova", "test_spike")
 	check(mixed.skill_casts.size() == 2 and mixed.skill_casts.any(func(c: Dictionary) -> bool: return c["name"] == "Magma Eruption"),
 		"fused actives combo and leave other skills alone: %d" % mixed.skill_casts.size())
 	var same: BattleUnit = fused.call("fire_nova", "fire_nova")
@@ -3484,7 +3485,7 @@ func _test_merge_morph() -> void:
 	var morph_script: GDScript = load("res://scripts/ui/merge_morph.gd")
 	var run := _fresh_run()
 	run.you = _you([])
-	var pairs := [["mosswarden", "aegis_01"], ["frostfern", "voltstrider"], ["fire_nova", "earth_spike"]]
+	var pairs := [["mosswarden", "aegis_01"], ["frostfern", "voltstrider"], ["fire_nova", "test_spike"]]
 	for pair: Array in pairs:
 		var keep := CardInstance.new(card(pair[0]))
 		var other := CardInstance.new(card(pair[1]))
@@ -3571,7 +3572,7 @@ func _test_merge_popup() -> void:
 	check(not popup.losses(keep, other).any(func(i: Dictionary) -> bool: return i["kind"] == "board"), "a bench hero has no place to lose")
 
 	var nova := CardInstance.new(card("fire_nova"))
-	var spike := CardInstance.new(card("earth_spike"))
+	var spike := CardInstance.new(card("test_spike"))
 	var edge := CardInstance.new(card("flame_edge"))
 	run.board.clear()
 	run.deck.assign([nova, spike, edge])
