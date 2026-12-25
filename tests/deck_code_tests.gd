@@ -18,7 +18,7 @@ func run() -> void:
 		_db.reload()
 	var path: String = _save.SAVE_PATH
 	var backup := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
-	var kept := {"saved_decks": _save.saved_decks.duplicate(), "last_class": _save.last_class, "ignore_locks": _save.ignore_locks}
+	var kept := {"saved_decks": _save.saved_decks.duplicate(), "named_decks": _save.named_decks.duplicate(true), "last_class": _save.last_class, "ignore_locks": _save.ignore_locks}
 	_test_hashes()
 	_test_round_trip()
 	_test_bad_codes()
@@ -26,6 +26,9 @@ func run() -> void:
 	_test_search()
 	await _test_builder()
 	await _test_setup()
+	_test_free_mix()
+	await _test_code_bar()
+	await _test_shelf()
 	if backup != "":
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(backup)
@@ -129,3 +132,78 @@ func _test_setup() -> void:
 	screen.paste_code(DeckCode.encode(_save.starting_deck(players[0]), players[0]))
 	t.check(screen.query == "" and _ids(_save.get_deck(players[0])) == _ids(_save.starting_deck(players[0])), "a whole deck is saved at once")
 	screen.free()
+
+
+## How many heroes, skills and cards is up to the player; only the size and the own cards are fixed.
+func _test_free_mix() -> void:
+	var run_state: Node = t.root.get_node("RunState")
+	for player: PlayerClassData in _db.all_classes():
+		var spells: Array[CardData] = _only_cards(player)
+		t.check(_db.library.validate_deck(spells, player) == "", "%s: a deck without heroes and skills is fine" % player.id)
+		t.check(DeckGroups.refusal(spells, player, _db.get_card(&"mosswarden")).contains("full"), "but it is full")
+		_save.set_deck(player, spells)
+		t.check(_ids(_save.get_deck(player)) == _ids(spells), "it is kept")
+		run_state.start_run(player, 3)
+		t.check(run_state.draw_pile().size() == player.deck_size(), "every card of it is drawn")
+		while not run_state.next_pick().is_empty():
+			t.check(not run_state.next_pick()["options"].is_empty(), "no empty choice at the start")
+			run_state.take_pick(0)
+		var many: Array[CardData] = player.own_cards.duplicate()
+		for card: CardData in _db.all_cards():
+			if not card.is_combat_card() and card.fits_class(player.id) and not card.is_totem() and many.size() < player.deck_size():
+				many.append(card)
+		t.check(many.size() < player.deck_size() or _db.library.validate_deck(many, player) == "", "only heroes and skills too")
+	_save.saved_decks.clear()
+
+
+func _only_cards(player: PlayerClassData) -> Array[CardData]:
+	var deck: Array[CardData] = player.own_cards.duplicate()
+	for card: CardData in _db.all_cards():
+		if card.is_castable() and card.min_act == 1 and card.kind != CardData.Kind.CURSE and card.fits_class(player.id) and not player.own_cards.has(card) \
+				and deck.size() < player.deck_size():
+			deck.append(card)
+	return deck
+
+
+func _test_code_bar() -> void:
+	var player: PlayerClassData = _db.all_classes()[0]
+	var deck: Array[CardData] = _save.starting_deck(player)
+	var bar := DeckCodeBar.new().setup(deck, player, 432)
+	t.root.add_child(bar)
+	t.check(bar.field.text == DeckCode.encode(deck, player), "a full deck shows its code")
+	var got: Array = []
+	bar.pasted.connect(func(text: String) -> void: got.append(text))
+	var code := DeckCode.encode(_only_cards(player), player)
+	bar.field.text = code
+	bar._on_text(code)
+	await t.process_frame
+	t.check(got == [code], "a pasted code is read at once")
+	bar.free()
+	bar = DeckCodeBar.new().setup(deck.slice(1), player, 432)
+	t.check(bar.field.text == "" and (bar.find_child("CopyCode", true, false) as Button).disabled, "no code while the deck is not full")
+	bar.free()
+
+
+func _test_shelf() -> void:
+	var player: PlayerClassData = _db.all_classes()[0]
+	_save.named_decks.clear()
+	var deck := _only_cards(player)
+	var loaded: Array = []
+	var box := Control.new()
+	t.root.add_child(box)
+	var shelf := DeckShelf.open(box, player, deck, func(cards: Array[CardData], _text: String) -> void: loaded.assign(cards))
+	shelf._name.text = "Only spells"
+	shelf._keep()
+	shelf._keep()
+	t.check(_save.decks_of(player).map(func(d: Dictionary) -> String: return d["name"]) == ["Deck 1", "Only spells"], "decks are kept, with or without a name")
+	_save.named_decks = {}
+	_save.load_game()
+	t.check(_save.decks_of(player).size() == 2 and _ids(_save.kept_deck(player, "Only spells")) == _ids(deck), "and come back from the save file")
+	shelf._fill()
+	(shelf._list.get_child(1).find_child("Load", true, false) as Button).pressed.emit()
+	t.check(_ids(loaded) == _ids(deck), "Load hands over the deck")
+	_save.forget_deck(player, "Only spells")
+	t.check(_save.decks_of(player).size() == 1, "a deck can be thrown away")
+	box.free()
+	await t.process_frame
+

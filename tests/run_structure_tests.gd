@@ -68,7 +68,7 @@ func _test_decks() -> void:
 		var deck: Array[CardData] = save.starting_deck(player)
 		var problem: String = db.library.validate_deck(deck, player)
 		t.check(problem == "", "%s starting deck is valid: %s" % [player.id, problem])
-		t.check(deck.size() == player.deck_cards + player.deck_skills + player.deck_heroes, "%s deck size" % player.id)
+		t.check(deck.size() == player.deck_size(), "%s deck size" % player.id)
 		t.check(save.get_deck(player) == deck, "%s gets it" % player.id)
 		var without: Array[CardData] = deck.duplicate()
 		var own: CardData = player.own_cards[0]
@@ -78,7 +78,7 @@ func _test_decks() -> void:
 		more[more.rfind(t.card("war_cry" if player == warrior else "focus"))] = own
 		t.check(db.library.validate_deck(more, player).contains("Max"), "nor added")
 		var short: Array[CardData] = deck.slice(1)
-		t.check(db.library.validate_deck(short, player).contains("combat cards"), "groups are counted apart")
+		t.check(db.library.validate_deck(short, player).contains("exactly %d cards" % player.deck_size()), "a card too few")
 	save.saved_decks["warrior"] = PackedStringArray(["war_cry", "wildspark"])
 	t.check(save.get_deck(warrior) == save.starting_deck(warrior), "an old saved deck falls back")
 	var older := PackedStringArray()

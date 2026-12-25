@@ -28,6 +28,8 @@ var gems: int = 0
 var unlocked_cards: PackedStringArray = []
 ## Class id -> card ids of the deck built in "Build deck". Missing = the class's starting deck.
 var saved_decks: Dictionary = {}
+## Class id -> the decks kept under a name, newest first: [{"name": String, "cards": Array of ids}].
+var named_decks: Dictionary = {}
 ## Class id -> card look id picked for that class.
 var card_looks: Dictionary = {}
 ## Card looks earned on top of the ones everyone has.
@@ -244,12 +246,7 @@ func add_gems(amount: int) -> void:
 ## The deck to start a run with as this class. Falls back to the class's starting deck
 ## if the saved one is missing or no longer valid.
 func get_deck(player_class: PlayerClassData) -> Array[CardData]:
-	var deck: Array[CardData] = []
-	for id in saved_decks.get(String(player_class.id), PackedStringArray()):
-		var card := CardDB.get_card(StringName(REPLACED_CARDS.get(String(id), id)))
-		if card != null and not card.shelved and card.fits_class(player_class.id) \
-				and (is_card_unlocked(card) or player_class.starting_deck.has(card)):
-			deck.append(card)
+	var deck := _cards_of(saved_decks.get(String(player_class.id), PackedStringArray()), player_class)
 	if CardDB.library.validate_deck(deck, player_class) != "":
 		deck = _with_own_cards(deck, player_class)
 	if CardDB.library.validate_deck(deck, player_class) != "":
@@ -265,8 +262,7 @@ func _with_own_cards(deck: Array[CardData], player_class: PlayerClassData) -> Ar
 		if not player_class.own_cards.has(card) and (not card.is_castable() or kept.count(card) < CardDB.rules.max_spell_copies):
 			kept.append(card)
 	var too_many := func() -> bool:
-		var fight_cards := kept.filter(func(c: CardData) -> bool: return c.is_combat_card())
-		return fight_cards.size() + player_class.own_cards.size() > player_class.deck_cards
+		return kept.size() + player_class.own_cards.size() > player_class.deck_size()
 	for card in player_class.starting_deck:
 		if too_many.call() and card.is_combat_card():
 			kept.erase(card)
@@ -285,6 +281,44 @@ func set_deck(player_class: PlayerClassData, deck: Array[CardData]) -> void:
 		ids.append(String(card.id))
 	saved_decks[String(player_class.id)] = ids
 	save_game()
+
+
+## The cards of a list of ids that you may use now.
+func _cards_of(ids: Variant, player_class: PlayerClassData) -> Array[CardData]:
+	var deck: Array[CardData] = []
+	for id: Variant in ids:
+		var card := CardDB.get_card(StringName(REPLACED_CARDS.get(String(id), id)))
+		if card != null and not card.shelved and card.fits_class(player_class.id) \
+				and (is_card_unlocked(card) or player_class.starting_deck.has(card)):
+			deck.append(card)
+	return deck
+
+
+func decks_of(player_class: PlayerClassData) -> Array:
+	return named_decks.get(String(player_class.id), [])
+
+
+## Keeps a deck under a name, also an unfinished one; the same name is replaced.
+func keep_deck(player_class: PlayerClassData, deck_name: String, deck: Array[CardData]) -> void:
+	forget_deck(player_class, deck_name)
+	var cards := deck.map(func(c: CardData) -> String: return String(c.id))
+	named_decks[String(player_class.id)] = [{"name": deck_name, "cards": cards}] + decks_of(player_class)
+	save_game()
+
+
+func forget_deck(player_class: PlayerClassData, deck_name: String) -> void:
+	named_decks[String(player_class.id)] = decks_of(player_class).filter(func(d: Dictionary) -> bool: return d["name"] != deck_name)
+	save_game()
+
+
+## The cards of a kept deck, with the own cards of the class as they are now.
+func kept_deck(player_class: PlayerClassData, deck_name: String) -> Array[CardData]:
+	for entry: Dictionary in decks_of(player_class):
+		if entry["name"] == deck_name:
+			var deck := _cards_of(entry["cards"], player_class)
+			var own := deck.filter(func(c: CardData) -> bool: return player_class.own_cards.has(c)).size()
+			return deck if own == player_class.own_cards.size() else _with_own_cards(deck, player_class)
+	return []
 
 
 func set_last_class(player_class: PlayerClassData) -> void:
@@ -414,6 +448,7 @@ func save_game() -> void:
 		"gems": gems,
 		"unlocked_cards": Array(unlocked_cards),
 		"saved_decks": _decks_to_json(),
+		"named_decks": named_decks,
 		"card_looks": card_looks,
 		"unlocked_looks": Array(unlocked_looks),
 		"goal_progress": goal_progress,
@@ -456,6 +491,12 @@ func load_game() -> void:
 	if decks is Dictionary:
 		for class_id: String in decks:
 			saved_decks[class_id] = PackedStringArray(decks[class_id])
+	named_decks.clear()
+	var named: Variant = data.get("named_decks", {})
+	if named is Dictionary:
+		for class_id: String in named:
+			named_decks[class_id] = named[class_id].filter(func(entry: Variant) -> bool:
+				return entry is Dictionary and entry.get("name") is String and entry.get("cards") is Array)
 	card_looks.clear()
 	var looks: Variant = data.get("card_looks", {})
 	if looks is Dictionary:
