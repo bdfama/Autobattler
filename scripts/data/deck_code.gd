@@ -30,7 +30,7 @@ static func encode(deck: Array[CardData], player_class: PlayerClassData) -> Stri
 
 ## Reads the first code in `text`, which may hold more (the lines of share_text()).
 ## {"player_class", "deck", "unknown", "extra"}, `unknown` = card copies this version of the game doesn't
-## have, `extra` = copies left out because a deck can't hold that many (also heroes over the class's limit); empty when there is no good code in it.
+## have, `extra` = copies left out because a deck can't hold that many (also heroes and items over the class's limits); empty when there is no good code in it.
 static func decode(text: String, library: ContentLibrary, renamed: Dictionary = {}) -> Dictionary:
 	var pattern := RegEx.create_from_string(PREFIX + "([A-Za-z0-9_-]+)")
 	var found := pattern.search(text)
@@ -64,7 +64,7 @@ static func decode(text: String, library: ContentLibrary, renamed: Dictionary = 
 			if card == null:
 				unknown += 1
 			elif deck.count(card) >= library.max_copies(card, player_class) \
-					or ContentLibrary.over_hero_limit(deck, card, player_class):
+					or ContentLibrary.over_limit(deck, card, player_class):
 				extra += 1
 			else:
 				deck.append(card)

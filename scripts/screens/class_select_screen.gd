@@ -14,8 +14,8 @@ const DUST := 14
 const SPELL_KINDS: Array[CardData.Kind] = [CardData.Kind.SPELL]
 const SKILL_KINDS: Array[CardData.Kind] = [CardData.Kind.SKILL, CardData.Kind.ITEM]
 const START_TEXT := "You start with your cards and pick a relic, a hero and a skill. Win fights to get the rest."
-## For a Player whose hero comes with the deck (PlayerClassData.hero_limit).
-const START_TEXT_HERO := "You start with your cards and your hero, and pick a relic and a skill. Win fights to get the rest."
+## For a Player whose hero and item come with the deck (PlayerClassData.hero_limit, item_limit).
+const START_TEXT_HERO := "You start with your cards, your hero and your item, and pick a relic. Win fights to get the rest."
 
 var selected: int = 0
 var _classes: Array[PlayerClassData] = []

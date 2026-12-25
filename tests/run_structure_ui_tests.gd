@@ -34,22 +34,21 @@ func _close(screen: Control) -> void:
 
 func _test_picks(state: Node) -> void:
 	var map := await _open("res://scenes/screens/map.tscn")
-	var picks := map.get_node_or_null("PickScreen")
-	t.check(picks != null, "the map starts with the picks")
-	if picks == null:
+	t.check(map.get_node_or_null("PickScreen") == null and state.next_pick().is_empty(), "no start skill pick")
+	t.check(state.heroes().size() == 1, "the hero comes with the deck")
+	var found := map.get_children().filter(func(n: Node) -> bool: return n is LevelUpPicker)
+	t.check(not found.is_empty(), "the map opens the choice of the hero of the deck")
+	if found.is_empty():
+		await _close(map)
 		return
-	t.check(picks.find_child("Pick_2", true, false) != null and picks.find_child("SkipPick", true, false) == null,
-		"three skills, no skipping")
-	t.check(state.heroes().size() == 1 and state.next_pick()["kind"] == &"deck_skill", "the hero comes with the deck")
-	picks.take(1)
-	var levels: Node = picks.get_child(-1)
-	t.check(levels is LevelUpPicker and state.pending_level_ups[0]["options"].size() == 4 and levels.find_children("Word", "Label", true, false).size() == 4,
+	var levels: Node = found[0]
+	t.check(state.pending_level_ups[0]["options"].size() == 4 and levels.find_children("Word", "Label", true, false).size() == 4,
 		"the hero of the deck has 4 choices: PASSIVEs, a SKILL and a CARD")
 	while state.has_pending_level_up():
 		levels._pick(0)
 	await t.process_frame
 	t.check(state.heroes().back().perks.size() == 1, "and it has it")
-	t.check(state.next_pick().is_empty() and map.get_node_or_null("PickScreen") == null, "the screen closes after the last pick")
+	t.check(map.get_node_or_null("PickScreen") == null, "no pick screen after the choice")
 	state.rest_recruit()
 	var again := load("res://scripts/ui/pick_screen.gd").open_pick(map) as Control
 	t.check(again != null and again.find_child("SkipPick", true, false) != null, "a recruit can be skipped")
@@ -67,7 +66,7 @@ func _test_deck_tab(save: Node, warrior: PlayerClassData) -> void:
 	var words: Array = []
 	for i in 4:
 		words.append((screen.find_child("Filter_%d" % i, true, false) as Button).text)
-	t.check(words == ["In deck 15", "Hero 1/1", "Skills 3", "Cards 11"], "the counts apart: %s" % [words])
+	t.check(words == ["In deck 13", "Hero 1/1", "Item 1/1", "Cards 11"], "the counts apart: %s" % [words])
 	var own: CardData = warrior.own_cards[0]
 	screen.shown_card = own
 	screen.refresh()

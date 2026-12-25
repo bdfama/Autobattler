@@ -636,8 +636,8 @@ func _fill_close_up() -> void:
 	plus.name = "Plus"
 	plus.disabled = refused != ""
 	plus.tooltip_text = refused
-	if refused == "" and ContentLibrary.over_hero_limit(deck, shown_card, player_class):
-		plus.tooltip_text = "Make this your hero"
+	if refused == "" and ContentLibrary.over_limit(deck, shown_card, player_class):
+		plus.tooltip_text = "Make this your %s" % ("item" if shown_card.is_gear() else "hero")
 	plus.position = at + Vector2(CardView.FULL_SIZE.x - 52, 0)
 	var number := UiKit.heading("%d/%d" % [count, limit], 20, UiKit.INK)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

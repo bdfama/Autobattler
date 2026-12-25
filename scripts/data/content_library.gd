@@ -88,6 +88,9 @@ func validate_deck(deck: Array[CardData], player_class: PlayerClassData) -> Stri
 	if player_class.hero_limit > 0 and hero_count(deck) != player_class.hero_limit:
 		return "%s decks have exactly %d hero%s." % [player_class.display_name, player_class.hero_limit,
 				"" if player_class.hero_limit == 1 else "es"]
+	if player_class.item_limit > 0 and item_count(deck) != player_class.item_limit:
+		return "%s decks have exactly %d item%s." % [player_class.display_name, player_class.item_limit,
+				"" if player_class.item_limit == 1 else "s"]
 	return ""
 
 
@@ -103,6 +106,20 @@ static func hero_count(deck: Array[CardData]) -> int:
 ## True if the class limits its heroes and `deck` has no room for this one.
 static func over_hero_limit(deck: Array[CardData], card: CardData, player_class: PlayerClassData) -> bool:
 	return player_class.hero_limit > 0 and is_hero(card) and hero_count(deck) >= player_class.hero_limit
+
+
+static func item_count(deck: Array[CardData]) -> int:
+	return deck.filter(func(c: CardData) -> bool: return c.is_gear()).size()
+
+
+## True if the class limits its items and `deck` has no room for this one.
+static func over_item_limit(deck: Array[CardData], card: CardData, player_class: PlayerClassData) -> bool:
+	return player_class.item_limit > 0 and card.is_gear() and item_count(deck) >= player_class.item_limit
+
+
+## No room for this hero or item.
+static func over_limit(deck: Array[CardData], card: CardData, player_class: PlayerClassData) -> bool:
+	return over_hero_limit(deck, card, player_class) or over_item_limit(deck, card, player_class)
 
 
 ## Copies of this card a deck you build may hold. Own cards of the class are fixed; during a run
