@@ -65,6 +65,8 @@ var battle_speed: float = 1.0
 ## Sorting and filters of the hand in a fight ("sort|element|type", -1 = no filter).
 var hand_sort: String = "element|-1|-1"
 var sort_minimized: bool = false
+## The guide of the tutorial reached its end or was skipped (TutorialRun.stop()).
+var tutorial_done: bool = false
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
@@ -629,6 +631,7 @@ func save_game() -> void:
 		"battle_speed": battle_speed,
 		"hand_sort": hand_sort,
 		"sort_minimized": sort_minimized,
+		"tutorial_done": tutorial_done,
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
@@ -707,6 +710,7 @@ func load_game() -> void:
 		battle_speed = 1.0
 	hand_sort = String(data.get("hand_sort", "element|-1|-1"))
 	sort_minimized = bool(data.get("sort_minimized", false))
+	tutorial_done = bool(data.get("tutorial_done", false))
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))

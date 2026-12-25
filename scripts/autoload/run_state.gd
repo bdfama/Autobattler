@@ -193,9 +193,20 @@ var rng := RandomNumberGenerator.new()
 
 ## False in saves from when CARDs came by themselves (LevelChoice.grant_old_cards).
 var chooses_cards := false
+## The guide on top of this run; off in a normal run.
+var tutorial := TutorialRun.new()
 
 
-func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
+## A warrior run with the guide on; saved decks are neither used nor changed.
+func start_tutorial(p_seed: int = 0) -> void:
+	var warrior := CardDB.get_class_data(&"warrior")
+	start_run(warrior, p_seed, TutorialRun.deck(warrior))
+	tutorial.on = true
+
+
+## `p_deck` replaces the saved deck of the class.
+func start_run(p_class: PlayerClassData, p_seed: int = 0, p_deck: Array[CardData] = []) -> void:
+	tutorial = TutorialRun.new()
 	chooses_cards = true
 	rules = CardDB.rules
 	BossRuleData.worlds = rules.worlds_per_run
@@ -269,7 +280,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	has_ban_breaker = false
 	last_gold_lost = 0
 	_fight_sim = null
-	_deal_starting_cards(SaveManager.get_deck(player_class))
+	_deal_starting_cards(SaveManager.get_deck(player_class) if p_deck.is_empty() else p_deck)
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
 	if rules.start_relic_enabled:
