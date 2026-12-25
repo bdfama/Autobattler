@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"hp": 3.0, "block": 1.0, "cost_attacks": 0.5}
+values = {"hp": 5.0, "block": 1.0, "cost_attacks": 0.5}
 mods = Array[Dictionary]([{"who": "class:1", "when": "grow", "stat": "hp", "value": "hp"}, {"who": "class:1", "when": "stacked", "stat": "block", "value": "block"}, {"who": "class:1", "when": "always", "stat": "speed", "value": "-cost_attacks"}])
-text = "Every fight you win gives Sentinels +{hp}% HP. From the first win on they start with {block} Block. They get {-cost_attacks}."
+text = "Every fight you win gives Sentinels +{hp} HP. From the first win on they start with {block} Block. They get {-cost_attacks}."
 growth = 1
 max_stacks = 8
 needs = "class:1"

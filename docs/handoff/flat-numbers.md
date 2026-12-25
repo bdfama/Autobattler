@@ -16,22 +16,23 @@ a hit that did damage always does at least 1. `DamagePreview` must match. `mend`
 
 ## Job 1 (items, bench): done, PR 164. `FlatHits`, `GearStats`.
 
-## Job 2: cards, PASSIVEs, SKILLs. Data in `data/` and `PerkData.hp_per_level` are already changed; battle follows.
-- StatMod keys: `hurt` and `hit*` of a card grow with card level and `sim.card_power` (like Shield; the text shows them
-  without, like Shield). New: `leech` = HP healed for each hit that takes HP (You a third), `extra_heal` = HP added to every
-  heal received, `reaction_hit` = points added to reaction damage (x card_power), flag `no_heal` = "can't be healed".
-  Healing never grows with the world.
-- `HealEffect.low_bonus` / `low_bonus_per_level` and `DamageEffect.execute_bonus` / `execute_bonus_per_level` are points
-  ("+50 below 35% HP"); `missing_percent` goes. The execute points are card damage: same factors as the rest of the hit.
-- `HpCostEffect.amount` (points, never deadly) replaces `percent`. `ReviveEffect.hp` (+`per_level`) replaces `hp_percent`,
-  at most max HP. `MultiplyStatusEffect` keeps its rule, text "x2 Burn on ..." (percent 100), "x2.5", "x3".
-- Level bonuses of spells (texts in `CardData.level_bonus_text`): marks react +6 / +12 damage (x card_power) instead of
-  15 / 30%; +8 below half HP instead of 10%; heals 8 HP over 1 turn (`mend`) instead of 5%; enemies get 10 less from heals.
-- PASSIVEs per hero level: lone_hunter +9 on every hit alone; reaper heals 18; rising_tide +6 for each Water card played
-  before (every hit of a Water card, x nothing else); slow_burn +3 on every hit per passed turn; unstable_core 65 damage;
-  giant_slayer = 1.5% of the max HP of a world 2 boss / 2, rounded nicely.
-- SKILLs per hero level: cinderbark 8 less from every hit, then 1.5 x the damage taken; blood_fuel costs 14 HP, overdrive 9.
-- The percent keys `taken`, `lifesteal`, `healed`, `regen`, `dealt:N`, `reaction` go when nothing uses them any more
-  (buff tiles, boss skills and Gwyn's lone_wolf_light still use some).
+## Job 2 (cards, PASSIVEs, SKILLs): done, PR 166.
 
-## Job 3: relics, blessings, player classes, per world.
+## Job 3: relics, blessings, player classes, per world. The data is already changed.
+World = the number of the world of the fight (1, 2, 3, 4, on in Eternal); the sim needs it before the relics start
+(`sim.world`, default 1), set wherever `card_power` is set, and earlier if the relics need it.
+- `RuleRelicEffect.per_world: Array[String]` = keys of `values` that count x the world. Texts show the number for one
+  world ("+15 HP per world"), so nothing on screen depends on the run. Values of a `grow` mod count x the stacks.
+- Stat words of `mods`: `hp` is points now. Renamed, all points: `taken(:N)` -> `hurt(:N)`, `dealt:N` -> `hit:N`,
+  `basic` -> `hit_basic` (basic attacks only), `steal` -> `leech` (HP per hit, You a third), `healed` -> `extra_heal` (every heal
+  received, a heal never below 0), `regen` -> `mend` (HP at the end of each turn), `react` -> `reaction_hit`, `status:N` = extra
+  points of Burn or Poison each time. `heal` stays a factor only for Pacifist's Vow (200 = 3 x), Sanctuary Coil uses `heal_out`
+  (points added to every heal it gives). `regenp` stays a factor. Same rules as `FlatHits`: once per hit, after all factors,
+  before the Mult, at least 1.
+- Rules that read a changed value follow its text in `data/relics/set/*.tres` (see the git diff of the commit before you);
+  explosions, revives and heals are points now. A penalty on max HP never takes more than 60% (as now).
+- New keys with their own name in `values`: bio_overclock, forced_fusion_core, lonely_wolf_chip, monochrome_engine,
+  nomads_compass `hp`; stasis_pod and ironmans_oath `heal`; blooming_victory `mend`.
+- Fields: `ClassStatRelicEffect.hp_per_world` (Bulwark Banner 23), `YouRelicEffect.hp_per_world` and `leech_per_world` (Blood
+  Pact), `CheatDeathRelicEffect.hp_per_world` = 30 (Angel's Wing).
+- Remove every percent key and constant that nothing uses any more, also in StatModEffect.

@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"fire": 30.0, "burn": 50.0, "cost_taken": 15.0}
-mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "dealt:3", "value": "fire"}, {"who": "all", "when": "always", "stat": "status:3", "value": "burn"}, {"who": "all", "when": "always", "stat": "taken:3", "value": "cost_taken"}])
-text = "First 2 turns: +{fire}% Fire damage. Fire skills apply +{burn}% Burn. Your side takes +{cost_taken}% Fire damage."
+values = {"fire": 14.0, "burn": 2.0, "cost_taken": 3.0}
+per_world = Array[String](["fire", "cost_taken"])
+mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "hit:3", "value": "fire"}, {"who": "all", "when": "always", "stat": "status:3", "value": "burn"}, {"who": "all", "when": "always", "stat": "hurt:3", "value": "cost_taken"}])
+text = "First 2 turns: Fire hits deal +{fire} damage per world. Fire skills apply +{burn} Burn. Fire hits on your side deal +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = "element:3"

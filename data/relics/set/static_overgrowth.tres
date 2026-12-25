@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"overgrowth_static"
-values = {"damage": 32, "stun": 0.5, "cost_taken": 2.0}
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "taken", "value": "cost_taken"}])
-text = "Dawn Bloom (Light + Earth) also strikes with lightning and Stuns for half a turn. Your side takes +{cost_taken}% damage."
+values = {"damage": 32, "stun": 0.5, "cost_taken": 1.0}
+per_world = Array[String](["cost_taken"])
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "hurt", "value": "cost_taken"}])
+text = "Dawn Bloom (Light + Earth) also strikes with lightning and Stuns for half a turn. Every hit on your side deals +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = "element:5|element:2"

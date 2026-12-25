@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"two_hearts"
-values = {"heal": 8.0}
+values = {"heal": 6.0}
+per_world = Array[String](["heal"])
 mods = Array[Dictionary]([])
-text = "When a merged hero uses a SKILL, it heals {heal}% of its max HP."
+text = "When a merged hero uses a SKILL, it heals {heal} HP per world."
 growth = 0
 max_stacks = 0
 needs = "merged"

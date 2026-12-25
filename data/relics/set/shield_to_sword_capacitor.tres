@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"shield_sword"
-values = {"share": 20.0, "cost_hp": 10.0, "start": 1.0}
+values = {"share": 20.0, "cost_hp": 8.0, "start": 1.0}
+per_world = Array[String](["cost_hp"])
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "hp", "value": "-cost_hp"}])
-text = "Heroes start with {start} Block. Each Block a hero holds gives it {share} Strength. Heroes have {cost_hp}% less HP."
+text = "Heroes start with {start} Block. Each Block a hero holds gives it {share} Strength. Heroes have {cost_hp} HP less per world."
 growth = 0
 max_stacks = 0
 needs = ""

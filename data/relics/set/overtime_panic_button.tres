@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"panic_button"
-values = {"taken": 35.0, "healed": 3.0, "cost_taken": 5.0}
+values = {"taken": 16.0, "healed": 1.0, "cost_taken": 1.0}
+per_world = Array[String](["taken", "healed", "cost_taken"])
 mods = Array[Dictionary]([])
-text = "After 2 turns, every turn all enemies take +{taken}% damage and your heroes +{cost_taken}%. Everyone is healed {healed}% less. It adds up."
+text = "After 2 turns, every turn hits on enemies deal +{taken} damage per world and hits on your heroes +{cost_taken}. Every heal gives {healed} HP less per world. It adds up."
 growth = 0
 max_stacks = 0
 needs = ""

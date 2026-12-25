@@ -8,8 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"chain_conductor"
-values = {"more": 25.0}
-text = "Lightning damage jumps to one more enemy and deals {more}% more there."
+values = {"more": 12.0}
+per_world = Array[String](["more"])
+text = "Lightning damage jumps to one more enemy and deals +{more} damage per world there."
 needs = "element:6|cards:6"
 
 [resource]
