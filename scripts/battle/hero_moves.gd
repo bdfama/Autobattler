@@ -26,6 +26,8 @@ var _last_cards: Dictionary = {}
 var copies_next: int = 0
 var refract_next: int = 0
 var prism_turn: int = -1
+## The Burn that is given now comes from the burning ground.
+var ground_burns := false
 var _chaining := false
 var _replaying := false
 
@@ -592,6 +594,41 @@ func _cast_sporeveil(core: FusionRules, sim: BattleSim, made: Dictionary) -> voi
 
 # ---------------------------------------------------------------- Dark
 
+# ---------------------------------------------------------------- SKILLs of items
+
+func _cast_fire_nova(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
+	var foes := _foes(sim)
+	_show(core, sim, made, foes)
+	core._hit(sim, made, foes, "damage_power")
+	for foe in foes:
+		if foe.is_alive() and not sim.finished:
+			sim.add_status(foe, BattleUnit.Status.BURN, int(made["data"].value("burn")))
+	return foes
+
+
+func _cast_frost_shard(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
+	return _bolt(core, sim, made, BattleUnit.Status.SILENCE, 1)
+
+
+func _cast_holy_ray(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
+	return _bolt(core, sim, made, BattleUnit.Status.SHOCK, 1)
+
+
+func _cast_shadow_bolt(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
+	return _bolt(core, sim, made, BattleUnit.Status.POISON, int(made["data"].value("poison")))
+
+
+func _bolt(core: FusionRules, sim: BattleSim, made: Dictionary, status: BattleUnit.Status, stacks: int) -> Array[BattleUnit]:
+	var foe := _target(sim, made)
+	if foe == null:
+		return []
+	_show(core, sim, made, [foe])
+	core._hit(sim, made, [foe] as Array[BattleUnit], "damage_power")
+	if foe.is_alive() and not sim.finished:
+		sim.add_status(foe, status, stacks)
+	return [foe]
+
+
 func _cast_night_kiss(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 	var foe := _target(sim, made)
 	if foe == null:
@@ -1016,7 +1053,9 @@ func _burn_ground(sim: BattleSim) -> void:
 			var previous := [sim._caster, sim._source]
 			sim._caster = _ground[foe.cell]["unit"]
 			sim._source = {}
+			ground_burns = true
 			sim.add_status(foe, BattleUnit.Status.BURN, burn)
+			ground_burns = false
 			sim._caster = previous[0]
 			sim._source = previous[1]
 	for cell: Vector2i in _ground.keys():

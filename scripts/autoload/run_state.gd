@@ -1981,11 +1981,35 @@ func bench_hero(card: CardInstance) -> bool:
 	return true
 
 
+## Why this hero (or You) can't wear this item at all, "" if it can. `slot`: the one it would go in.
+func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> String:
+	var pieces: Array[CardData] = [gear.data]
+	if gear.part != null:
+		pieces.append(gear.part)
+	if hero.is_you:
+		return "Only a hero can use %s." % gear.get_display_name() if pieces.any(func(c: CardData) -> bool: return c.gear_rule != &"") else ""
+	if not hero.uses_kit():
+		return ""
+	var brings := pieces.filter(func(c: CardData) -> bool: return c.gear_skill != &"").size()
+	var has := hero.move_skills().size() + hero.item_moves().size()
+	if slot >= 0 and slot < hero.items.size() and hero.items[slot].data.gear_skill != &"":
+		has -= 1
+	return "%s has %d SKILLs already." % [hero.base_name(), HeroMoveData.MAX_SKILLS] if brings > 0 and has + brings > HeroMoveData.MAX_SKILLS else ""
+
+
+## Items with a SKILL go back to the bag while the hero has more than two.
+func _make_skill_room(hero: CardInstance) -> void:
+	for item: CardInstance in hero.items.duplicate():
+		if hero.move_skills().size() + hero.item_moves().size() > HeroMoveData.MAX_SKILLS and item.data.gear_skill != &"":
+			hero.items.erase(item)
+			item.locked = false
+
+
 ## Equips an item or skill for free on a hero or on `you`, from the bag or another holder.
 ## Gear that was in `slot` (or the first unlocked one when full) swaps places with it.
 ## Locked gear can't be moved or replaced.
 func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
-	if not gear.data.is_gear() or hero.item_slots() <= 0 or hero.items.has(gear):
+	if not gear.data.is_gear() or hero.item_slots() <= 0 or hero.items.has(gear) or gear_refusal(gear, hero, slot) != "":
 		return false
 	var from := holder_of(gear)
 	if from != null and gear.locked:
@@ -2366,6 +2390,7 @@ func _blend_kits(keep: CardInstance, other: CardInstance) -> void:
 	if other.bond >= BondData.LOVE:
 		keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
 	keep.bond = maxi(keep.bond, other.bond)
+	_make_skill_room(keep)
 
 
 ## Asks one SKILL to drop at a time until two are left.
@@ -2539,6 +2564,8 @@ func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
 		pending_level_ups.push_front({"card": hero, "options": current, "replace_with": perk})
 		return
 	hero.perks.append(perk)
+	if perk.skill != &"":
+		_make_skill_room(hero)
 	_refresh_kit_choices(hero)
 
 
@@ -2668,6 +2695,8 @@ func _can_grow(data: CardData) -> bool:
 
 
 func can_acquire(data: CardData) -> bool:
+	if data.is_gear() and not data.gear_grows() and find_instance(data) != null:
+		return false
 	return _can_grow(data) and not _roster_refuses(data) and not _is_fallen(data)
 
 
@@ -2764,7 +2793,7 @@ func _offer_pool() -> Array[CardData]:
 ## spells that only make them hit harder.
 func _suits(data: CardData) -> bool:
 	return data.fits_class(_class_id()) and data.min_act <= rules.content_world(act, floor_number()) \
-			and (places_heroes() or not data.only_buffs_hero_attacks())
+			and (places_heroes() or (not data.only_buffs_hero_attacks() and data.gear_rule == &""))
 
 
 ## Random unlocked cards. Heroes, combat cards (spells and player cards) and gear each get a
@@ -3177,10 +3206,17 @@ func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
 		if rule == null or rule.needs == "":
 			continue
 		var alternatives := rule.needs.split("|", false)
+		if Array(alternatives).any(func(who: String) -> bool: return who.begins_with("cards:") and _has_cards_of(int(who.get_slice(":", 1)))):
+			continue
 		if not owned_heroes.any(func(hero: CardInstance) -> bool:
-				return Array(alternatives).any(func(who: String) -> bool: return RelicRules.fits(hero, who))):
+				return Array(alternatives).any(func(who: String) -> bool: return not who.begins_with("cards:") and RelicRules.fits(hero, who))):
 			return false
 	return true
+
+
+## Enough cards of an element in the deck for a relic that is about them.
+func _has_cards_of(element: int) -> bool:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card() and int(c.data.element) == element).size() >= 3
 
 
 # ---------------------------------------------------------------- charms

@@ -22,6 +22,7 @@ const BIG_HIT_FONT := 36
 const CHARMS_AT := Vector2(16, 56)
 const SLOT_AT := Vector2(934, 414)
 const TURN_AT := Vector2(1128, 600)
+const TAUNT_AT := Vector2(16, 250)
 ## How long the fight effects keep moving after something happened while the sim stands still.
 const FX_WINDOW := 2.0
 ## What a projectile brings along: these events of its target and shooter wait until it lands.
@@ -103,6 +104,8 @@ var _log: RichTextLabel
 ## Damage, tanking and healing per unit, live during the fight.
 var _stats: FightStatsPanel
 var _monitor_buttons: Array[Button] = []
+## Challenger's Mark: whom the enemies attack.
+var _taunt_button: Button
 ## Holds for this preparation.
 var _lies: Lies = Lies.AUTO
 ## "Heroes 2/3" and "Hand" switch what lies below the field.
@@ -334,6 +337,13 @@ func _build_ui() -> void:
 	for button in _monitor_buttons:
 		button.visible = false
 		top.add_child(button)
+	_taunt_button = UiKit.button("", _next_taunt, 230)
+	_taunt_button.name = "Taunt"
+	_taunt_button.position = TAUNT_AT
+	_taunt_button.focus_mode = Control.FOCUS_NONE
+	_taunt_button.tooltip_text = "Challenger's Mark: all enemies must attack this hero. Click for the next hero."
+	_taunt_button.visible = false
+	add_child(_taunt_button)
 	_speed_row = HBoxContainer.new()
 	_speed_row.add_theme_constant_override("separation", 4)
 	for s in SPEEDS:
@@ -1363,11 +1373,25 @@ func _show_start_mult() -> void:
 
 
 ## After something happened in the fight: the order, the skill cards, the charms and the hand.
+func _next_taunt() -> void:
+	if sim != null and sim.relic_rules != null and sim.relic_rules.elements.choose_next(sim, sim.relic_rules):
+		_after_events()
+
+
+func _show_taunt() -> void:
+	var marked: BattleUnit = sim.relic_rules.elements.marked if sim.relic_rules != null else null
+	_taunt_button.visible = marked != null and not sim.finished
+	if marked != null:
+		_taunt_button.text = "TAUNT: %s" % marked.display_name
+		_taunt_button.disabled = not sim.planning
+
+
 func _after_events() -> void:
 	if sim == null or phase != Phase.FIGHT or _ultimate.active():
 		return
 	_mult_view.refresh(sim.mult)
 	_charm_bar.update_fight()
+	_show_taunt()
 	_show_cards()
 	_show_intents()
 	_preview_key.clear()

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/duelists_vow.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"challenger"
+values = {}
+text = "TAUNT: choose one of your heroes each turn. All enemies must attack it."
+needs = ""
+
+[resource]
+script = ExtResource("3")
+id = &"challengers_mark"
+display_name = "Challenger's Mark"
+art = ExtResource("art")
+rarity = 3
+needs_heroes = true
+effects = Array[ExtResource("1")]([SubResource("rule")])

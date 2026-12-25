@@ -94,10 +94,16 @@ static func of_skill_card(data: CardData, level: int) -> Array[Dictionary]:
 	if not data.is_passive():
 		return of_effects(data.effects, level, data.element)
 	var parts: Array[Dictionary] = []
-	for entry: Array in [["sword", data.bonus_attack, ""], ["heart", data.bonus_hp, ""], ["heart", data.bonus_hp_percent, "%"], ["block", data.bonus_block, ""], ["speed", data.bonus_attacks, ""],
+	for entry: Array in [["sword", data.bonus_attack, ""], ["heart", data.bonus_hp, ""], ["block", data.bonus_block, ""], ["speed", data.bonus_attacks, ""],
 			["crit", data.bonus_crit, "%"], ["up", data.bonus_strength, ""]]:
 		if entry[1] != 0:
 			parts.append(_part(entry[0], ("+%s%s" if entry[1] > 0 else "%s%s") % [Effect.number(entry[1] * level), entry[2]], RulesText.VALUE))
+	for entry: Array in [["sword", data.bonus_attack_percent], ["magic", data.bonus_magic_percent], ["heart", data.bonus_hp_percent],
+			["armor", data.bonus_defense_percent]]:
+		if entry[1] != 0:
+			parts.append(_part(entry[0], "%+d%%" % CardData.gear_percent(entry[1], level), RulesText.VALUE))
+	if data.gear_rule != &"":
+		parts.append(_part("up", "Special", RulesText.VALUE))
 	if data.granted_card != null:
 		parts.append(_part("", "%d× %s" % [data.granted_count, data.granted_card.display_name], RulesText.VALUE))
 		parts.append_array(of_effects(data.granted_card.effects.slice(0, 2), level, data.granted_card.element))

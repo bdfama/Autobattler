@@ -47,7 +47,7 @@ static func kind_word(card: CardData) -> String:
 	if card.is_totem():
 		return "Totem"
 	if card.kind == CardData.Kind.SKILL:
-		return "Hero skill"
+		return "Item"
 	if card.is_castable():
 		return "Deck card"
 	return CardData.kind_name(card.kind)
@@ -100,7 +100,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 				view.free()
 			info["strip"] = [["mana", str(card.cost), "Energy to play it"]]
 		elif card.kind == CardData.Kind.SKILL:
-			info["strip"] = [["skill", "Passive" if card.is_passive() else "Skill", "Takes a skill slot of a hero"]]
+			info["strip"] = [["slot", "Item" if card.is_passive() else "Item with a SKILL", "Takes an item slot of a hero"]]
 			if not card.is_passive():
 				info["strip"].append(["mana", str(SkillInfo.card_turns(card)), "Turns until it is ready"])
 				var fusions: PackedStringArray = []

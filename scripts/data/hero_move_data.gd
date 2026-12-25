@@ -27,6 +27,10 @@ enum Pick { NONE, ENEMY, HERO, OTHER_HERO }
 @export var cost: int = 1
 ## SKILLs: turns until it is ready again.
 @export var charge: int = 2
+## A SKILL that an item gives (CardData.gear_skill): no class can choose it.
+@export var from_item: bool = false
+## CardData.Element of the damage; -1 = that of the hero.
+@export var own_element: int = -1
 
 ## Off: heroes use the shared HeroSkill templates, like the companions of Gwyn always do.
 static var enabled := true
@@ -44,7 +48,8 @@ static func _load_all() -> void:
 		var move: HeroMoveData = load("%s/%s" % [MOVES, file])
 		_by_id[move.id] = move
 		if move.slot == Slot.SKILL:
-			_by_class.get_or_add(move.unit_class, []).append(move)
+			if not move.from_item:
+				_by_class.get_or_add(move.unit_class, []).append(move)
 		else:
 			_by_owner.get_or_add(move.owner, {})[move.slot] = move
 
@@ -89,6 +94,10 @@ static func stat_name(which: StringName) -> String:
 	return String(which).to_upper()
 
 
+func element_for(hero_element: int) -> int:
+	return own_element if own_element >= 0 else hero_element
+
+
 func is_ultimate() -> bool:
 	return slot == Slot.ULTIMATE
 
@@ -102,9 +111,14 @@ func describe_with(stats: Dictionary) -> String:
 			continue
 		var name := key.trim_suffix("_power")
 		var times := value(key)
+		if stats.is_empty(): # Of no hero in particular: only the sum.
+			filled[name] = sum_text(times)
+			filled[name + "_sum"] = ""
+			continue
 		filled[name] = maxi(roundi(float(stats.get(stat, 0)) * times), 1)
 		filled[name + "_sum"] = "(%s)" % sum_text(times)
-	return description.format(filled)
+	var text := description.format(filled)
+	return text.replace("  ", " ").replace(" .", ".").replace(" ,", ",").replace(" :", ":") if stats.is_empty() else text
 
 
 func sum_text(times: float) -> String:

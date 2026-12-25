@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/iron_heart.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"heart_of_the_team"
+display_name = "Heart of the Team"
+kind = 5
+element = 2
+rarity = 4
+bonus_hp_percent = 50
+gear_rule = &"heart_of_the_team"
+gear_text = "All PASSIVEs of this hero work for your whole team, but it no longer attacks"
+art = ExtResource("art")

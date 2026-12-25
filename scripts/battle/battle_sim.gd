@@ -269,6 +269,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 		var card: CardInstance = entry.get("build", entry["card"])
 		var unit := _make_unit(card.data.unit, card.level, Team.PLAYER, _start_cell(entry["cell"], hero_cells, PLAYER_FIRST_ROW, BOARD_HEIGHT - 1))
 		unit.card = entry["card"]
+		unit.kit = card.uses_kit()
 		_equip(unit, card)
 		if unit.is_totem():
 			unit.max_hp = int(round(unit.max_hp * totem_growth()))
@@ -278,7 +279,6 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			if _zone_of(unit.cell) == card.data.unit.preferred_zone:
 				unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
 			_apply_hero_relics(unit)
-		unit.kit = card.uses_kit()
 		HeroRules.finish_stats(unit)
 		# Damage taken in earlier fights stays until a campfire or well heals it.
 		unit.hp = maxi(int(round(unit.max_hp * (1.0 - card.wound))), 1)
@@ -485,6 +485,8 @@ func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
 
 
 func _add_cast(unit: BattleUnit, data: CardData, level: int) -> void:
+	if unit.kit and data.gear_skill != &"":
+		return # One of its SKILLs (_add_hero_skills).
 	unit.skill_sources.append({"id": data.id, "name": data.display_name})
 	unit.skill_casts.append({"id": data.id, "name": data.display_name, "effects": data.effects, "level": level,
 		"element": data.element, "fx": String(CardData.Element.keys()[data.element]).to_lower(), "combo": false,
@@ -860,7 +862,7 @@ func _add_hero_skills(unit: BattleUnit, card: CardInstance) -> void:
 		return
 	unit.base_power = unit.skill_power(false)
 	if card.uses_kit():
-		for move in card.move_skills():
+		for move: HeroMoveData in card.move_skills() + card.item_moves():
 			unit.hero_skills.append({"unit": card.data.unit, "index": -1, "part": false, "fusion": move})
 		# Two SKILLs share the bar and take turns, so it fills twice as fast.
 		unit.charge_rate *= maxi(unit.hero_skills.size(), 1)
@@ -927,12 +929,14 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 	unit.max_hp += data.bonus_hp * level
 	unit.hp += data.bonus_hp * level
 	if data.bonus_hp_percent != 0:
-		var more := roundi(unit.max_hp * data.bonus_hp_percent * level / 100.0)
+		var more := roundi(unit.max_hp * CardData.gear_percent(data.bonus_hp_percent, level) / 100.0)
 		unit.max_hp += more
 		unit.hp += more
-	unit.attack += roundi(unit.attack * data.bonus_attack_percent * level / 100.0)
-	unit.skill_magic += roundi(unit.skill_magic * data.bonus_magic_percent * level / 100.0)
-	unit.skill_armor += roundi(unit.skill_armor * data.bonus_defense_percent * level / 100.0)
+	unit.attack += roundi(unit.attack * CardData.gear_percent(data.bonus_attack_percent, level) / 100.0)
+	unit.skill_magic += roundi(unit.skill_magic * CardData.gear_percent(data.bonus_magic_percent, level) / 100.0)
+	unit.skill_armor += roundi(unit.skill_armor * CardData.gear_percent(data.bonus_defense_percent, level) / 100.0)
+	if unit.data == null:
+		unit.strength += data.your_strength(level)
 	if data.gear_rule != &"":
 		unit.gear_rules[data.gear_rule] = maxi(int(unit.gear_rules.get(data.gear_rule, 0)), level)
 	unit.start_block += data.bonus_block
@@ -1491,6 +1495,8 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 			if trick_rules != null:
 				trick_rules.on_card(self)
 	_count_card(_combo_element(card.data), card.data.cost, card.data.combo_type)
+	if relic_rules != null and from_hand:
+		relic_rules.elements.on_card(self, relic_rules, int(card.data.element))
 	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
 	if totem_rules != null and not card.data.ultimate:
 		casts += totem_rules.on_spell(self, card.data)
@@ -2641,7 +2647,8 @@ func next_cast(unit: BattleUnit) -> Dictionary:
 		var entry := _hero_entry(unit, unit.next_skill)
 		var source: UnitData = entry["unit"]
 		if entry.has("fusion"):
-			return {"id": entry["fusion"].id, "name": entry["fusion"].display_name, "element": int(source.element),
+			return {"id": entry["fusion"].id, "name": entry["fusion"].display_name,
+				"element": entry["fusion"].element_for(source.element) if entry["fusion"] is HeroMoveData else int(source.element),
 				"combo_type": _skill_type(entry["fusion"].combo_type) if entry["fusion"] is HeroMoveData else CardData.ComboType.CHAIN}
 		return {"id": _skill_id(source, entry["index"]), "name": source.skill_names[entry["index"]], "element": int(source.element),
 			"combo_type": _skill_type(HeroSkill.combo_type(entry["index"]))}

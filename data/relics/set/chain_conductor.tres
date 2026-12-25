@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/storm_rod.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"chain_conductor"
+values = {"more": 25.0}
+text = "Lightning damage jumps to one more enemy and deals {more}% more there."
+needs = "element:6|cards:6"
+
+[resource]
+script = ExtResource("3")
+id = &"chain_conductor"
+display_name = "Chain Conductor"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

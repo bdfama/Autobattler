@@ -45,15 +45,14 @@ func _test_gear_stats() -> void:
 	var hero := _class_hero(UnitData.UnitClass.SENTINEL)
 	var plain := _fighter(hero)
 	var body := _fighter(hero, ["iron_body"])
-	t.check(body.max_hp == plain.max_hp + roundi(plain.max_hp * 0.15) and body.hp == body.max_hp, "Iron Body: %d HP" % body.max_hp)
+	t.check(body.max_hp == plain.max_hp + roundi(plain.max_hp * 0.3) and body.hp == body.max_hp, "Iron Body: %d HP" % body.max_hp)
 	t.check(_fighter(hero, ["stone_skin"]).start_block == plain.start_block + 1, "Stone Skin: Block at the start")
-	t.check(_fighter(hero, ["spiked_shell"]).get_status(BattleUnit.Status.THORNS) == 3, "Spiked Shell: Thorns")
 	var oath := _fighter(hero, ["guardians_oath"])
-	t.check(oath.mod_of("taken") == -10.0 and oath.strength_total() == plain.strength_total() - 10, "Guardian's Oath: less damage, less Strength")
+	t.check(oath.skill_armor == roundi(plain.skill_armor * 1.3), "Guardian's Oath: DEFENSE")
 	var instinct := _fighter(hero, ["killer_instinct"])
-	t.check(instinct.crit_chance == plain.crit_chance + 8 and instinct.mod_of("crit_damage") == 25.0, "Killer Instinct: Crit")
+	t.check(instinct.crit_chance == plain.crit_chance + 20, "Killer Instinct: Crit")
 	var text: String = t.card("guardians_oath").build_description(2)
-	t.check(text.contains("+20% HP") and text.contains("-20 Strength") and text.contains("-20% damage taken"), "text at level 2: " + text)
+	t.check(text.contains("+45% DEFENSE") and text.contains("Every 3rd SKILL"), "text at level 2: " + text)
 
 
 func _test_defense() -> void:

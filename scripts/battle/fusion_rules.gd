@@ -27,6 +27,8 @@ var _summons: int = 0
 
 
 static func create(sim: BattleSim) -> FusionRules:
+	if sim.relic_rules != null and ElementRelics.needs_moves(sim.relic_rules):
+		return FusionRules.new()
 	for unit in sim.units:
 		if unit.kit or unit.hero_skills.any(func(s: Dictionary) -> bool: return s.has("fusion")):
 			return FusionRules.new()
@@ -89,14 +91,15 @@ func cast(sim: BattleSim, unit: BattleUnit, entry: Dictionary, strength: float) 
 func _cast_move(sim: BattleSim, unit: BattleUnit, entry: Dictionary, strength: float) -> void:
 	var data: HeroMoveData = entry["fusion"]
 	var stats := HeroMoveData.stats_of(unit)
+	var element := sim.element_override if sim.element_override >= 0 else data.element_for(unit.element)
 	var power: float = float(stats.get(data.stat, 0)) * strength
 	if sim.hero_rules != null:
-		power *= sim.hero_rules.water_factor(sim, sim.element_override if sim.element_override >= 0 else int(unit.element))
+		power *= sim.hero_rules.water_factor(sim, element)
 	if sim.relic_rules != null and data.slot == HeroMoveData.Slot.SKILL:
 		power *= sim.relic_rules.skill_factor()
 	var made := {"data": data, "unit": unit, "power": power, "magic": data.stat == HeroMoveData.MAGIC, "reacted": false,
 		"source": sim._cast_source(unit, &"fusion", data.id, data.display_name),
-		"element": sim.element_override if sim.element_override >= 0 else int(unit.element)}
+		"element": element}
 	var foes := _set_cast(sim, made)
 	if sim.finished or data.slot != HeroMoveData.Slot.SKILL:
 		return

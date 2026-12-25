@@ -142,7 +142,7 @@ func _add_groups(parent: Control) -> void:
 	var deck := cards.filter(func(c: CardData) -> bool: return not c.is_gear() and not c.is_totem())
 	var items := gear.any(func(c: CardData) -> bool: return c.kind == CardData.Kind.ITEM)
 	var groups := [
-		["skills", "Hero skills & items" if items else "Hero skills", "goes in a hero's slot",
+		["skills", "Items", "goes in a hero's slot",
 			UiKit.icon("skill"), UiKit.SKILL_COLOR, gear],
 		["cards", "Deck cards", "you draw it in fights", UiKit.icon("skill"), UiKit.SAND, deck],
 		["totems", "Totems", "", UiKit.icon("hero"), UiKit.TEAL, totems],

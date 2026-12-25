@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fire_nova"
+display_name = "Fire Nova"
+slot = 0
+from_item = true
+own_element = 3
+stat = &"magic"
+pick = 0
+charge = 3
+description = "Deal {damage} damage {damage_sum} and {burn} Burn to all enemies."
+values = {"damage_power": 1.5, "burn": 3.0}

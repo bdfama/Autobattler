@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/storm_rod.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"storm_coil"
+display_name = "Storm Coil"
+kind = 5
+element = 6
+rarity = 3
+bonus_magic_percent = 25
+gear_rule = &"storm_coil"
+gear_text = "Each SKILL of this hero also deals Lightning damage equal to its ATTACK or MAGIC to all enemies"
+art = ExtResource("art")

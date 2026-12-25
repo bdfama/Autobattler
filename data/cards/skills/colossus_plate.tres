@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/bulwark_banner.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"colossus_plate"
+display_name = "Colossus Plate"
+kind = 5
+element = 2
+rarity = 3
+bonus_defense_percent = 50
+gear_rule = &"colossus_plate"
+gear_text = "DEFENSE also counts as ATTACK"
+art = ExtResource("art")

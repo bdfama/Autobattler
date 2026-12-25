@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-316 effects: 45 final, 271 dummy (about 2022 PixelLab generations).
+320 effects: 45 final, 275 dummy (about 2046 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -12,7 +12,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
 | Bond skills | 0 | 21 | 0 | 12 | 168 |
-| CARDs, SKILLs and ULTIMATEs of heroes | 0 | 81 | 0 | 81 | 562 |
+| CARDs, SKILLs and ULTIMATEs of heroes | 0 | 85 | 0 | 85 | 586 |
 | Enemy skills | 0 | 20 | 20 | 0 | 121 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
@@ -193,7 +193,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (101, about 640 generations)
+## Priority 3: now and then (105, about 664 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -232,10 +232,13 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/downpour` | Downpour | ugly | code | 6 | short effect: Deal some damage to a whole column. |
 | `move/ebb_and_flow` | Ebb and Flow | ugly | code | 6 | short effect: Take your last Water card back in your hand. |
 | `move/ember_seed` | Ember Seed | ugly | code | 6 | short effect: Give some Burn to one enemy. |
+| `move/fire_nova` | Fire Nova | ugly | code | 6 | short effect: a ring of fire that rolls over all enemies |
 | `move/flash_step` | Flash Step | ugly | code | 6 | short effect: Jump to an enemy for some damage. Free after another Lightning card. |
+| `move/frost_shard` | Frost Shard | ugly | code | 6 | short effect: a spear of ice into one enemy |
 | `move/frostfern` | Glass Garden | ugly | code | 6 | short effect: Stun some enemies in ice. The first hit breaks it: some damage around it. |
 | `move/harvest` | Harvest | ugly | code | 6 | short effect: All Regen of your team works one extra time right now. |
 | `move/heatwave` | Heatwave | ugly | code | 6 | short effect: Give some Burn to all enemies in a cone. |
+| `move/holy_ray` | Holy Ray | ugly | code | 6 | short effect: a beam of light from above on one enemy |
 | `move/ice_wall` | Ice Wall | ugly | code | 6 | short effect: Cryo-Frame gets 1 Block. Enemies nearby attack Cryo-Frame this turn. |
 | `move/lightburst` | Lightburst | ugly | code | 6 | short effect: Give all heroes some Strength. |
 | `move/mana_surge` | Mana Surge | ugly | code | 6 | short effect: Get 1 energy and draw 1 card. |
@@ -257,6 +260,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/root_snare` | Root Snare | ugly | code | 6 | short effect: Stun one enemy for 1 turn and deal some damage. Attacks of Briarwyn on it always Crit this turn. |
 | `move/rootquake` | Faultline | ugly | code | 6 | short effect: Split a column: some damage and a short Stun. |
 | `move/sanctuary` | Sanctuary | ugly | code | 6 | short effect: Heroes nearby heal some and get some Regen. |
+| `move/shadow_bolt` | Shadow Bolt | ugly | code | 6 | short effect: a dark bolt into one enemy |
 | `move/shadow_copy` | Shadow Copy | ugly | code | 6 | short effect: Your next hero card goes off twice. |
 | `move/shatter` | Shatter | ugly | code | 6 | short effect: Deal some damage. Double on an enemy with a debuff, also Burn or Poison. |
 | `move/shield_slam` | Shield Slam | ugly | code | 6 | short effect: Use up all Block of Aegis-01: some damage for each. |

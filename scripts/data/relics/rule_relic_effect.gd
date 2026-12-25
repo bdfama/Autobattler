@@ -23,6 +23,7 @@ enum Growth {
 @export var growth: Growth = Growth.NONE
 @export var max_stacks: int = 0
 ## Who the relic is for (same words as `who`); it is only offered when you own such a hero.
+## "cards:<element>" = or with three cards of that element.
 @export var needs: String = ""
 ## The Rulebreaker's Dice may roll this one.
 @export var on_dice: bool = true
