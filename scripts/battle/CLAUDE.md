@@ -51,7 +51,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
 
-## Bans, tricks, hunters and purse (spec `docs/handoff/bans-and-tricks.md`)
+## Bans, tricks, hunters and purse
 - `BanRules` = `sim.ban_rules` (`use_bans(bans, off_turns)` before `start()`, boss fights) and `TrickRules` = `sim.trick_rules` (`encounter.trick`, Epics); null when unused. Both belong to `sim.leader`, the first enemy, and stop when it dies (a trick also while it is taken over). The texts in `data/bans` / `data/tricks` are the rule.
 - Ask `card_refusal` / `skill_refusal` / `own_skill_refusal` / `slot_refusal` ("" = fine) and `extra_cost(card)`, never the rules themselves. `FightDeck.bind(sim)` makes `pay`, `cost_of`, `is_spent` and the size of a hand follow them; after each draw the owner of the hand calls `trick_rules.freeze(hand)`.
 - Element lock: `ban_rules.damage_factor` in `deal_damage` and `DamagePreview` (not basic attacks, relics, recipes, totems, DoT), `mult.muted_element` for the Mult. One Bang: `next_cast()` hands out the changed `combo_type`. Hostage: `flags["wake"]`; `_stands_alone()` = You are the target and your own ally.

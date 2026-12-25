@@ -42,6 +42,8 @@ static func skip_words() -> String:
 			return "a relic"
 		&"pack":
 			return PACK_WORDS[RunState.skip_bonus["pack"]]
+		&"boss_swap":
+			return "a free boss swap"
 	return "%d gold" % RunState.rules.skip_gold
 
 
@@ -64,7 +66,7 @@ func setup(p_node: MapNode) -> DestinationCard:
 	var column := VBoxContainer.new()
 	column.name = "Column"
 	column.position = Vector2(PAD, 12)
-	column.size = Vector2(INNER, size.y - FOOT - 20.0)
+	column.size = Vector2(INNER, room())
 	column.add_theme_constant_override("separation", 2)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
@@ -84,12 +86,73 @@ func setup(p_node: MapNode) -> DestinationCard:
 	_add_foot()
 	if state == &"won" or state == &"skipped":
 		modulate = DONE_DIM
+	ready.connect(_fit, CONNECT_ONE_SHOT)
 	return self
+
+
+## Height between the top of the card and its buttons.
+func room() -> float:
+	return size.y - FOOT - 20.0
+
+
+## A full card (a boss with two bans) gives up room step by step, until it fits: first the
+## picture, then words that move to the tooltip. Bans and the trick always stay.
+func _fit() -> void:
+	await get_tree().process_frame # The wrapped texts know their height now.
+	if not is_inside_tree():
+		return
+	var column := get_node("Column") as VBoxContainer
+	var steps: Array[Callable] = [_shrink_picture.bind(76.0)]
+	if node.type == MapNode.Type.ELITE:
+		steps.append(_to_tooltip.bind("Hunters"))
+	steps.append_array([_to_tooltip.bind("Enemies"), _to_tooltip.bind("ChestSoFar"),
+			_to_tooltip.bind("BossRule/*/Text"),
+			_shrink_picture.bind(56.0), _shrink_picture.bind(40.0), _shrink_picture.bind(0.0)])
+	for step in steps:
+		# Not column.size: a Control grows to its minimum size on its own.
+		if column.get_combined_minimum_size().y <= room():
+			return
+		step.call()
+
+
+func _shrink_picture(height: float) -> void:
+	var window := get_node("Column/Picture") as Control
+	window.visible = height > 0.0
+	window.custom_minimum_size.y = height
+	# The picture stays on its floor: what is cut off is sky.
+	for child: Control in window.get_children():
+		if not child.has_meta("at"):
+			child.set_meta("at", child.position)
+		child.position = child.get_meta("at") + Vector2(0, roundf((height - PICTURE_HEIGHT) * 0.75))
+
+
+## Hides a part of the card; its words go to the card's tooltip.
+func _to_tooltip(path: String) -> void:
+	var parts := path.split("/*/")
+	var part := get_node("Column").find_child(parts[0], true, false) as Control
+	if part != null and parts.size() > 1:
+		part = part.find_child(parts[1], true, false) as Control
+	if part == null or not part.visible:
+		return
+	part.visible = false
+	match parts[0]:
+		"Enemies":
+			tooltip_text += "\n" + (part as Label).text
+		"Hunters":
+			for line: Label in part.get_children():
+				tooltip_text += "\n" + line.text
+		"ChestSoFar":
+			tooltip_text += "\n" + (part as Label).text
+		"BossRule":
+			var rule := node.encounter.rule
+			tooltip_text += "\n%s: %s" % [rule.display_name, rule.text(RunState.act)]
 
 
 ## Gold range of this fight, as RunState.finish_battle rolls it.
 func gold_text() -> String:
 	var bonus := RunState.perk_bonus(&"gold_per_win")
+	if node.type == MapNode.Type.ELITE:
+		bonus += RunState.rules.epic_bonus_gold
 	return "%d-%d" % [node.encounter.gold_min + bonus, node.encounter.gold_max + bonus]
 
 
@@ -144,11 +207,47 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 			rule.mouse_filter = Control.MOUSE_FILTER_PASS
 			column.add_child(rule)
 	if node.type != MapNode.Type.FIGHT:
-		var extra := VBoxContainer.new() # Room for one more line: a boss's ban, an Epic's trick.
+		var extra := VBoxContainer.new() # A boss's bans, an Epic's trick.
 		extra.name = "Extras"
-		extra.custom_minimum_size.y = 20
+		extra.add_theme_constant_override("separation", 3)
 		extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		column.add_child(extra)
+		if boss:
+			_add_bans(extra)
+		elif encounter.trick != null:
+			extra.add_child(ThreatPanel.trick(encounter.trick, RunState.act, INNER))
+	_add_hunters(column)
+
+
+## This world's bans, and that the Ban Breaker holds them off.
+func _add_bans(extra: VBoxContainer) -> void:
+	for i in RunState.bans.size():
+		var panel := ThreatPanel.ban(RunState.bans[i], INNER)
+		panel.name = "Ban_%d" % i
+		extra.add_child(panel)
+	if RunState.has_ban_breaker and not RunState.bans.is_empty():
+		var line := _line("Ban Breaker: off for %d turns" % RunState.rules.ban_breaker_turns, 15, UiKit.BETTER)
+		line.name = "Breaker"
+		extra.add_child(line)
+
+
+## One line per kind of enemy that does not just walk to the nearest.
+func _add_hunters(column: VBoxContainer) -> void:
+	var hunters := node.encounter.hunters()
+	if hunters.is_empty() or node.type == MapNode.Type.BOSS:
+		return
+	var list := VBoxContainer.new()
+	list.name = "Hunters"
+	list.add_theme_constant_override("separation", 0)
+	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(list)
+	for unit in hunters:
+		var said: String = UnitData.HUNT_TEXTS[unit.hunt]
+		var line := _line("%s: %s%s" % [unit.display_name, said.left(1).to_lower(), said.substr(1)], 15, UiKit.SAND)
+		line.name = "Hunter_%s" % unit.id
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = INNER
+		list.add_child(line)
 
 
 func _add_rewards(column: VBoxContainer) -> void:

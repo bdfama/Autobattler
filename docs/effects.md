@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-220 effects: 45 final, 175 dummy (about 1368 PixelLab generations).
+234 effects: 45 final, 189 dummy (about 1452 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -16,6 +16,8 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 17 | 0 | 0 | 85 |
+| Boss bans | 0 | 7 | 0 | 7 | 42 |
+| Epic tricks | 0 | 7 | 0 | 7 | 42 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
 | Other | 0 | 6 | 0 | 1 | 41 |
 
@@ -49,7 +51,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (10 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (111, about 838 generations)
+## Priority 2: often (116, about 868 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -93,6 +95,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `totem/storm_totem` | Storm Totem | none | nothing | 3 | small bolts |
 | `totem/thorn_totem` | Thorn Totem | none | nothing | 3 | thorns around it |
 | `totem/tide_totem` | Tide Totem | none | nothing | 3 | water ring |
+| `ban/toll` | Toll | ugly | code | 6 | coins that fly from the card to the boss |
 | `fusion/aegis_01` | Bastion Protocol | ugly | code | 10 | walls of light around every hero |
 | `fusion/briarwyn` | Thornline | ugly | code | 10 | thorn arrow through a row |
 | `fusion/emberroot` | Wildfire Seed | ugly | code | 10 | burning seed and its explosion |
@@ -122,6 +125,10 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/fire_debuff` | Fire Debuff (5 cards) | ugly | code | 6 | smouldering floor with a melting armor mark |
 | `spell/lightning` | Lightning (6 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
 | `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
+| `trick/bomber` | Bomber | ugly | code | 6 | round bomb with a burning fuse, and a large explosion |
+| `trick/freezer` | Freezer | ugly | code | 6 | ice block that grows over a card, with a frost breath from the leader |
+| `trick/jailer` | Jailer | ugly | code | 6 | padlock with chains that closes around a hero |
+| `trick/thief` | Thief | ugly | code | 6 | grabbing hand with a bag of coins, coins that burst out at its death |
 | `zone/rain` | Rain | ugly | code | 5 | rain with puddles |
 | `zone/thorns` | Thorny cells | ugly | code | 5 | thorn vines over a floor cell |
 | `boss/burning_wings` | Burning Wings | plain | code | 5 | white fire along the wings |
@@ -165,10 +172,16 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (30, about 214 generations)
+## Priority 3: now and then (39, about 268 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
+| `ban/closed_book` | Closed Book | ugly | code | 6 | recipe book clapped shut with a chain and padlock |
+| `ban/element_lock` | Element Lock | ugly | code | 6 | element sign wrapped in chains |
+| `ban/hostage` | Hostage | ugly | code | 6 | iron cage that drops over a hero and later breaks open |
+| `ban/no_bridge` | Broken Bridges | ugly | code | 6 | wooden bridge that snaps in two |
+| `ban/one_bang` | One Bang | ugly | code | 6 | fuse that is snuffed out |
+| `ban/small_hand` | Small Hand | ugly | code | 6 | claw that pulls a card away |
 | `bond/briarwyn` | Two Arrows, One Heart | ugly | code | 8 | two crossing arrows |
 | `bond/emberroot` | Shared Flame | ugly | code | 8 | shared fireball |
 | `bond/hellcoil` | Full Throttle | ugly | code | 8 | flames out of the exhausts |
@@ -183,6 +196,9 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `bond/wildspark` | Lead the Charge | ugly | code | 8 | burning charge |
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
 | `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
+| `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
+| `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |
+| `trick/trapper` | Trapper | ugly | code | 6 | bear trap that slides into the draw pile |
 | `bond/aegis_01` | Priority: You | plain | code | 8 | energy beam with an impact |
 | `bond/bloom_engine` | Spare Parts | plain | code | 8 | flying gears that become a shield |
 | `bond/cryo_frame` | Cold Front | plain | code | 8 | frost ring and ice block |

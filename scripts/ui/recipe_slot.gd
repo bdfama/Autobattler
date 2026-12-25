@@ -24,6 +24,8 @@ const DRAG_FROM := 8.0
 
 ## Skill name -> CardFace info of a hero skill that went in, for the right click.
 var skill_faces: Dictionary = {}
+## The ban that keeps the slot shut ("Closed Book"), else "".
+var closed: String = ""
 var _rules: RecipeRules
 var _book: RecipeBook
 var _open := false
@@ -177,6 +179,9 @@ func refresh(open: bool) -> void:
 		_content.remove_child(child)
 		child.queue_free()
 	var have := _rules.elements()
+	if closed != "":
+		_show_closed(have.size())
+		return
 	var fitting := _fitting(have)
 	var best: RecipeData = fitting[0] if not have.is_empty() and not fitting.is_empty() else null
 	var right := best.right_count(have) if best != null else 0
@@ -210,6 +215,27 @@ func refresh(open: bool) -> void:
 		for i in RecipeRules.SIZE:
 			_add_cell(i, best, right, have.size())
 		_add_status(have, fitting)
+	queue_redraw()
+
+
+## A boss forbids recipes: its name, dark places and a padlock.
+func _show_closed(filled: int) -> void:
+	var heading := RecipeKit.text_label(closed, 22, ThreatPanel.BAN_INK, UiKit.title_font())
+	heading.name = "Heading"
+	heading.position = Vector2(13, 7)
+	_content.add_child(heading)
+	var how := RecipeKit.text_label("The boss forbids recipes.", 15, UiKit.INK)
+	how.name = "How"
+	how.position = Vector2(13, 36)
+	_content.add_child(how)
+	for i in RecipeRules.SIZE:
+		_add_cell(i, null, 0, filled)
+		(_content.get_node("Cell_%d" % i) as Control).modulate = Color(0.5, 0.5, 0.5)
+	var lock := UiKit.lock_mark()
+	lock.name = "Lock"
+	lock.scale = Vector2(2, 2)
+	lock.position = Vector2(SIZE.x / 2.0 - 14, 72)
+	_content.add_child(lock)
 	queue_redraw()
 
 
