@@ -275,7 +275,7 @@ func _fill_skills() -> void:
 func _skill_tile(skill: CardData, chosen: bool, key: String, side: float) -> Button:
 	var open := SaveManager.is_skill_unlocked(skill)
 	var b := _bare_button("Skill_%s" % skill.id, Vector2(side, side))
-	b.add_child(TeamScreen.frame("F_hot" if chosen else ("F_brass" if open else "F_dim"), b.size, 24 if side >= 96.0 else 20, 2))
+	b.add_child(TeamScreen.frame("frame_large_hot" if chosen else ("frame_large_brass" if open else "frame_large_dim"), b.size, 24 if side >= 96.0 else 20, 2))
 	if chosen:
 		b.add_child(_glow_rim(b.size))
 	var art := _picture(skill.art, Rect2(14, 14, side - 28, side - 28), true)

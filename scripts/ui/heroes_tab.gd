@@ -130,7 +130,7 @@ func _add_portrait(hero: CardInstance) -> void:
 	box.size = PORTRAIT.size
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_detail.add_child(box)
-	box.add_child(TeamScreen.frame("F_hot", PORTRAIT.size, 30, 2))
+	box.add_child(TeamScreen.frame("frame_large_hot", PORTRAIT.size, 30, 2))
 	var inside := Rect2(22, 22, 306, 336)
 	var portrait := PortraitView.create_player(inside.size) if hero.is_you \
 		else PortraitView.create(hero.data.unit, inside.size, hero.origin, UnitSprite.merged_look(hero))
@@ -258,7 +258,7 @@ func _add_skills(hero: CardInstance, unit: BattleUnit) -> void:
 	box.position = TEXT_BOX.position
 	box.size = TEXT_BOX.size
 	_detail.add_child(box)
-	box.add_child(TeamScreen.frame("f_brass", TEXT_BOX.size, 20, 2))
+	box.add_child(TeamScreen.frame("frame_small_brass", TEXT_BOX.size, 20, 2))
 	_title = UiKit.heading("", 22)
 	_title.position = Vector2(20, 14)
 	_title.size = Vector2(350, 30)
@@ -415,7 +415,7 @@ func _add_stats(unit: BattleUnit, you: bool) -> void:
 	box.position = STATS.position
 	box.size = STATS.size
 	_detail.add_child(box)
-	box.add_child(TeamScreen.frame("f_brass", STATS.size, 20, 1))
+	box.add_child(TeamScreen.frame("frame_small_brass", STATS.size, 20, 1))
 	var row := HBoxContainer.new()
 	row.position = Vector2(16, 0)
 	row.size = STATS.size - Vector2(32, 0)
