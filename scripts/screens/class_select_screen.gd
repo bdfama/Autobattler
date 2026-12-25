@@ -14,8 +14,8 @@ const DUST := 14
 const SPELL_KINDS: Array[CardData.Kind] = [CardData.Kind.SPELL]
 const SKILL_KINDS: Array[CardData.Kind] = [CardData.Kind.SKILL, CardData.Kind.ITEM]
 const START_TEXT := "You start with your cards and pick a relic, a hero and a skill. Win fights to get the rest."
-## For a Player whose hero comes with the deck (PlayerClassData.hero_limit).
-const START_TEXT_HERO := "You start with your cards and your hero, and pick a relic and a skill. Win fights to get the rest."
+## For a Player whose hero and item come with the deck (PlayerClassData.hero_limit, item_limit).
+const START_TEXT_HERO := "You start with your cards, your hero and your item, and pick a relic. Win fights to get the rest."
 
 var selected: int = 0
 var _classes: Array[PlayerClassData] = []
@@ -189,9 +189,9 @@ static func _bonuses(passive: RelicData) -> Array:
 	for effect in passive.effects:
 		if effect is ClassStatRelicEffect:
 			if effect.hp_per_world != 0:
-				result.append(["heart", "%+d x World" % effect.hp_per_world])
-			if effect.strength != 0:
-				result.append(["up", "%+d" % effect.strength])
+				result.append(["heart", "%+d/world" % effect.hp_per_world])
+			if effect.strength_per_world != 0:
+				result.append(["up", "%+d/world" % effect.strength_per_world])
 		elif effect is EnergyBonusRelicEffect:
 			result.append(["mana", "%+d" % effect.amount])
 	return result

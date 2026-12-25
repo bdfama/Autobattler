@@ -8,7 +8,7 @@
 script = ExtResource("2_x8jga")
 all_classes = true
 hp_per_world = 0
-strength = 30
+strength_per_world = 8
 
 [resource]
 script = ExtResource("3_h0kql")

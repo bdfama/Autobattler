@@ -114,6 +114,10 @@ const LATE_CONTENT_FLOOR := 2
 @export_group("Battle")
 ## Tempo: every unit's attack interval is multiplied by this (both sides; higher = slower fights).
 @export var attack_tempo: float = 2.2
+## Damage factor of marked enemies on You (MarkRules), per world; the last entry also for later worlds.
+@export var mark_damage: Array[float] = [1.0]
+## The part of it in a boss fight, where a marked boss hits hard by itself.
+@export var mark_boss_share: float = 1.0
 ## Same for the time per step when walking.
 @export var move_tempo: float = 1.4
 ## Walking shares the clock of the attacks: one step costs one attack, but never more than a turn
@@ -349,6 +353,8 @@ const LATE_CONTENT_FLOOR := 2
 ## their hearts either way.
 @export var hearts_enabled: bool = false
 @export var remove_price: int = 40
+## Shop service: swap a SKILL or PASSIVE of a hero for another (Retrain).
+@export var retrain_price: int = 20
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60
 ## Shop price to upgrade one spell (all copies) from level 1, 2, 3; the last one goes for all later levels.

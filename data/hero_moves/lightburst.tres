@@ -13,4 +13,4 @@ pick = 0
 combo_type = 0
 cost = 1
 description = "Give all heroes {strength} Strength {strength_sum}."
-values = {"strength_power": 0.4}
+values = {"strength_power": 0.3}

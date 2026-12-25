@@ -7,13 +7,13 @@
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
-stats = {"strength": 12.0}
+stats = {"strength": 3.0}
 turns = 1.0
 target = 4
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("stat_mod_effect")
-stats = {"strength": 8.0}
+stats = {"strength": 2.0}
 turns = 1.0
 target = 4
 when = 1

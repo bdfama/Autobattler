@@ -260,8 +260,9 @@ func _test_rewards() -> void:
 
 func _test_own_gear() -> void:
 	_start()
+	state.reserve.append_array([t.card("iron_body"), t.card("swift_strikes")]) # David's own item is already in the bag.
 	var own: Array = state.reserve.filter(func(c: CardData) -> bool: return c.is_gear())
-	t.check(not own.is_empty() and state.rules.shop_gear == 2, "shop: the deck has skills waiting")
+	t.check(not own.is_empty() and state.rules.shop_gear == 2, "shop: items wait in the reserve")
 	var sound := true
 	for i in 30:
 		var gear: Array = state.shop_offers()["gear"]

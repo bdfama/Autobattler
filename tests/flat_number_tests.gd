@@ -16,6 +16,7 @@ func run() -> void:
 	_test_effect_texts()
 	_test_passives()
 	_test_skills()
+	_test_strength()
 
 
 ## A level 2 hero of this card against enemies that stand still and have no defenses.
@@ -250,3 +251,73 @@ func _test_skills() -> void:
 		before = hero.hp
 		t.check(sim.play_spell(card, picks[0] if not picks.is_empty() else null), "%s is used" % entry[0])
 		t.check(before - hero.hp == entry[1] * hero.level, "%s costs %d per hero level: %d" % [entry[0], entry[1], before - hero.hp])
+
+
+func _test_strength() -> void:
+	var sim := _fight()
+	var hero := sim.units[0]
+	var small := _hit(sim, 10.0)
+	var big := _hit(sim, 100.0)
+	hero.strength = 10
+	sim.add_status(hero, BattleUnit.Status.STRENGTH, 15)
+	t.check(absi(_hit(sim, 10.0) - small - _landed(sim, 25)) <= 1 and absi(_hit(sim, 100.0) - big - _landed(sim, 25)) <= 1,
+		"Strength: +1 damage per point, once per hit")
+	hero.statuses.clear()
+	hero.strength = -500
+	t.check(_hit(sim, 100.0) == maxi(_landed(sim, 1), 1), "negative Strength leaves 1 damage")
+
+	sim = _fight()
+	sim.commander.strength = 40
+	var bolt := DamageEffect.new()
+	bolt.amount = 100
+	bolt.target = Effect.Target.ALL_ENEMIES
+	var card := _spell([bolt])
+	var foe := _foe(sim)
+	var shown: int = DamagePreview.card(sim, card)[foe.id]["damage"]
+	var before := foe.hp
+	sim.play_spell(card)
+	t.check(shown == before - foe.hp, "the preview counts Strength: %d, %d" % [shown, before - foe.hp])
+
+	sim = _fight()
+	sim.card_power = 3.0
+	hero = sim.units[0]
+	var stacks := ApplyStatusEffect.new()
+	stacks.status = BattleUnit.Status.STRENGTH
+	stacks.stacks = 2
+	stacks.per_level = 0
+	stacks.target = Effect.Target.ALL_ALLIES
+	sim.play_spell(_spell([stacks]))
+	t.check(hero.get_status(BattleUnit.Status.STRENGTH) == 6, "card Strength grows with card power")
+	_mod({"strength": 4.0}).apply(sim, sim.commander, 0)
+	t.check(hero.strength == 12, "the stat mod of a card too: %d" % hero.strength)
+	sim.apply_relic_effects([stacks] as Array[Effect], sim.commander, CardData.Element.NEUTRAL)
+	t.check(hero.get_status(BattleUnit.Status.STRENGTH) == 8, "a relic's Strength does not")
+
+	var heroes_get := ClassStatRelicEffect.new()
+	heroes_get.all_classes = true
+	heroes_get.hp_per_world = 0
+	heroes_get.strength_per_world = 5
+	var you_get := YouRelicEffect.new()
+	you_get.strength_per_world = 9
+	var relic := RelicData.new()
+	relic.effects.assign([heroes_get, you_get])
+	for world: int in [1, 3]:
+		var made := BattleSim.new(t.lib.rules, HIGH_HP, HIGH_HP, [{"card": CardInstance.new(t.card("pyroclast"), 2), "cell": Vector2i(3, 9)}],
+			t.lib.encounters[&"imp_legion"], 3, [relic] as Array[RelicData], 5, world, t._you([]))
+		t.check(made.units[0].strength == 5 * world and made.commander.strength == 9 * world,
+			"relic Strength per world %d: %d, %d" % [world, made.units[0].strength, made.commander.strength])
+
+	for level: int in [1, 3]:
+		var perk := PerkData.new()
+		perk.strength_per_level = 4
+		var unit := BattleUnit.new()
+		unit.level = level
+		perk.apply_to_unit(unit)
+		t.check(unit.strength == 4 * level, "perk Strength per hero level %d: %d" % [level, unit.strength])
+
+	sim = _fight(["battle_flame"])
+	hero = sim.units[0]
+	var nothing := HealEffect.new()
+	nothing.amount = 1
+	sim.play_spell(_spell([nothing], CardData.Element.FIRE))
+	t.check(hero.get_status(BattleUnit.Status.STRENGTH) == 2 * hero.level, "PASSIVE Strength per hero level: %d" % hero.get_status(BattleUnit.Status.STRENGTH))

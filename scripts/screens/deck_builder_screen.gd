@@ -164,8 +164,8 @@ func _build() -> void:
 		var limit := DeckGroups.limit(player_class, card)
 		view.dimmed = count >= limit
 		view.tooltip_text = "In deck: %d/%d. Click to add." % [count, limit]
-		if count < limit and ContentLibrary.over_hero_limit(deck, card, player_class):
-			view.tooltip_text = "Click to make this your hero."
+		if count < limit and ContentLibrary.over_limit(deck, card, player_class):
+			view.tooltip_text = "Click to make this your %s." % ("item" if card.is_gear() else "hero")
 
 	var side := VBoxContainer.new()
 	side.position = Vector2(932, 20)
@@ -243,6 +243,8 @@ func _build() -> void:
 	shelf.name = "MyDecks"
 	shelf.tooltip_text = "Keep this deck under a name, or load one you kept."
 	side.add_child(shelf)
+	if player_class.hero_limit == 1:
+		_add_helper(side, shelf)
 	side.add_child(UiKit.button("Back", _back, 340))
 
 
@@ -264,10 +266,27 @@ func _set_query(query: String) -> void:
 
 ## A loaded deck only counts after "Save deck", like every change here.
 func _open_shelf() -> void:
-	DeckShelf.open(self, player_class, deck, func(loaded: Array[CardData], text: String) -> void:
-		deck = loaded
-		_notice = text
-		_build())
+	DeckShelf.open(self, player_class, deck, _load_deck)
+
+
+func _load_deck(loaded: Array[CardData], text: String) -> void:
+	deck = loaded
+	_notice = text
+	_build()
+
+
+## "Help me build" shares the row of "My decks".
+func _add_helper(side: VBoxContainer, shelf: Button) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	side.add_child(row)
+	side.move_child(row, shelf.get_index())
+	shelf.reparent(row)
+	var helper := UiKit.button("Help me build", func() -> void: DeckHelperView.open(self, player_class, _load_deck), 166)
+	helper.name = "HelpMeBuild"
+	helper.tooltip_text = "Build a deck in three steps: hero, item, starter cards."
+	shelf.custom_minimum_size.x = 166
+	row.add_child(helper)
 
 
 ## Puts the deck of the code in the editor; it only counts after "Save deck".

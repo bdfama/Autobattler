@@ -148,6 +148,8 @@ func _initialize() -> void:
 	if _mine(): await _test_victory_interest()
 	if _mine(): await _test_music()
 	if _mine(): preload("res://tests/hero_kit_tests.gd").new(self).run() # kits
+	if _mine(): preload("res://tests/bought_level_tests.gd").new(self).run() # bought_level: arrivals, Retrain, merged level-ups
+	if _mine(): await load("res://tests/bought_level_ui_tests.gd").new(self).run() # bought_level ui: Retrain in the shop, merged level-up panel
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/steer_tests.gd").new(self).run()) # steer
 	if _mine(): load("res://tests/gear_relic_tests.gd").new(self).run() # gear and element relics
 	if _mine(): load("res://tests/flat_number_tests.gd").new(self).run() # flatnumbers
@@ -176,7 +178,9 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/lasting_tests.gd").new(self).run()) # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ultimate_tests.gd").new(self).run()) # ultimate: meter, ultimates, signatures
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/ultimate_ui_tests.gd").new(self).run()) # ultimate_ui: meter, show, choices, setup, popup
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
@@ -215,6 +219,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
+	if _mine(): load("res://tests/deck_helper_tests.gd").new(self).run() # deck_helper
+	if _mine(): await load("res://tests/deck_helper_ui_tests.gd").new(self).run() # deck_helper_ui
 	if _mine(): load("res://tests/quota_tests.gd").new(self).run() # quota: fair rarity
 	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
 	if _mine(): preload("res://tests/deed_tests.gd").new(self).run() # unlock: deed cards
@@ -324,7 +330,7 @@ func _test_classes() -> void:
 	var count_kind := func(deck: Array[CardData], kind: CardData.Kind) -> int:
 		return deck.filter(func(c: CardData) -> bool: return c.kind == kind).size()
 	check(count_kind.call(warrior.starting_deck, CardData.Kind.HERO) < count_kind.call(mage.starting_deck, CardData.Kind.HERO), "the warrior has one hero")
-	check(count_kind.call(warrior.starting_deck, CardData.Kind.SKILL) >= 3, "warrior deck has skills")
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.SKILL) == 1, "warrior deck has one skill")
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
 	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
@@ -800,6 +806,7 @@ func _test_screen_skips_lost_fight() -> void:
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.FIGHT, "and while You have skills of your own")
 	screen.sim.player_skills.clear()
+	screen.sim.commander.hp = 1 # Falls long before WISPHALO, whatever the encounter is.
 	screen.pile.clear()
 	screen.discard.clear()
 	screen._process(0.1)
@@ -1203,7 +1210,7 @@ func _test_twelve_terms() -> void:
 	sim.lose_hp(foe, 10, "Burn", hero)
 	check(foe.hp == 100000 - 260, "but not on Burn")
 	sim.add_status(hero, BattleUnit.Status.WEAK, 2)
-	check(hit.call(true) == 81, "Weak deals 35% less")
+	check(hit.call(true) == 90, "Weak deals 35% less; Strength is added after it")
 	hero.statuses.clear()
 	hero.strength = 0
 	sim.add_status(foe, BattleUnit.Status.SHOCK, 2)
@@ -1253,11 +1260,11 @@ func _test_combat_stats() -> void:
 	mage.strength = 30
 	before = slime.hp
 	sim.deal_damage(mage, slime, 10)
-	check(before - slime.hp == 13, "30 Strength adds 30%% on a spell or skill: %d" % (before - slime.hp))
+	check(before - slime.hp == 40, "30 Strength adds 30 damage on a spell or skill: %d" % (before - slime.hp))
 	mage.strength = -200
 	before = slime.hp
 	sim.deal_damage(mage, slime, 10)
-	check(before == slime.hp, "Strength never goes below no damage")
+	check(before - slime.hp == 1, "negative Strength leaves 1 damage")
 	mage.strength = 0
 	# Crits on basic attacks only.
 	_clear_defenses(slime)
@@ -2697,7 +2704,7 @@ func _test_you_fights() -> void:
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
 	check(you.max_hp == 60 and you.hp == 36, "gear HP keeps the same share of the bar: %d/%d" % [you.hp, you.max_hp])
-	check(you.attack == lib.rules.you_attack + 2 and you.strength == 10, "you attack %d, Strength %d" % [you.attack, you.strength])
+	check(you.attack == lib.rules.you_attack + 2 and you.strength == 5, "you attack %d, Strength %d" % [you.attack, you.strength])
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
 		u.hp = 100000
@@ -4529,9 +4536,9 @@ func _test_spell_effects() -> void:
 		return hp - foe.hp
 	sim.add_mod(hero, "a", {"strength": 50.0}, 0.0)
 	sim.add_mod(foe, "b", {"taken": 100.0}, 0.0)
-	check(hit.call(10) == 30, "dealt and taken")
+	check(hit.call(10) == 70, "dealt and taken, Strength on top")
 	sim.add_mod(foe, "b", {"taken": -90.0}, 0.0)
-	check(hit.call(100) == 60, "taken is capped")
+	check(hit.call(100) == 90, "taken is capped")
 	foe.mods.clear()
 	sim.add_mod(foe, "d", {"dodge": 100.0, "speed": -9.0, "extra_heal": -50.0}, 0.0)
 	check(foe.mod_of("dodge") == 60.0 and is_equal_approx(foe.hits_per_turn(), BattleUnit.MIN_HITS), "caps and speed floor")
