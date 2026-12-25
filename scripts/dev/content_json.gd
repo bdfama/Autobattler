@@ -31,6 +31,7 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "hero_classes", "folder": "res://data/hero_classes", "type": "HeroClassData"},
 	{"name": "enemies", "folder": "res://data/units/enemies", "type": "UnitData"},
 	{"name": "boss_rules", "folder": "res://data/boss_rules", "type": "BossRuleData"},
+	{"name": "boss_skills", "folder": "res://data/boss_skills", "type": "BossSkillData"},
 	{"name": "encounters", "folder": "res://data/encounters", "type": "EncounterData"},
 ]
 ## Not a list of entries but one object: data/rules.tres.
@@ -89,7 +90,8 @@ func _init(p_lib: ContentLibrary) -> void:
 	for section in SECTIONS:
 		var found := {}
 		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
-				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules]:
+				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules,
+				lib.boss_skills]:
 			for res: Resource in pool.values():
 				if res.resource_path.begins_with(section["folder"] + "/"):
 					found[String(res.id)] = res
@@ -105,6 +107,7 @@ func build_tree() -> Dictionary:
 		ids.sort()
 		tree[section["name"]] = ids.map(func(id: String) -> Dictionary: return _entry(section, _by_section[section["name"]][id]))
 	tree[RULES] = _fields(lib.rules, true)
+	tree["scale"] = SCALE
 	return tree
 
 
@@ -359,7 +362,7 @@ static func same(a: Variant, b: Variant) -> bool:
 
 
 static func _read_only(key: String) -> bool:
-	return key.begins_with("_")
+	return key.begins_with("_") or key == "scale"
 
 
 # ---------------------------------------------------------------- text form
@@ -421,37 +424,60 @@ static func _rename_elements(value: Variant) -> void:
 				_rename_elements(inner)
 
 
-## Files exported before the player skills also have HP, damage, healing and block ten times as small.
+## Flat fight numbers were divided by this; exports say so with "scale". A file without it is older
+## and gets converted. Files exported before the player skills are from before those numbers
+## became ten times as big.
+const SCALE := 5
 const OLD_NUMBERS := 10
-const FLAT_FIELDS: Array[String] = ["max_hp", "attack", "bonus_attack", "bonus_hp", "nth_attack_damage", "start_block", "you_attack"]
+const FLAT_FIELDS: Array[String] = ["max_hp", "attack", "bonus_attack", "bonus_hp", "nth_attack_damage", "start_block",
+	"you_attack", "recipe_card_worth", "recipe_card_worth_per_level"]
 const FLAT_EFFECTS := {
 	"DamageEffect": ["amount", "per_level"], "BlockEffect": ["amount", "per_level", "per_armor"],
 	"HealEffect": ["amount", "per_level"], "ReviveEffect": ["fallback_heal", "fallback_per_level"],
 }
 const FLAT_VALUES := {
-	"reactive_nanobloom": "block", "shifting_sands_module": "block", "static_overgrowth": "damage", "barrier_dot": "block",
-	"pebble_shield": "block", "warm_ash": "damage", "wooden_barricade": "hp", "regen_core": "heal",
+	"reactive_nanobloom": ["block"], "shifting_sands_module": ["block"], "static_overgrowth": ["damage"],
+	"barrier_dot": ["block"], "pebble_shield": ["block"], "warm_ash": ["damage"], "wooden_barricade": ["hp"],
+	"regen_core": ["heal"], "bomb_totem": ["damage", "damage_up"], "thorn_totem": ["damage", "damage_up"],
 }
 
 
-static func _raise_numbers(value: Variant, id: String = "") -> void:
+static func _scale_numbers(value: Variant, factor: float, id: String = "") -> void:
 	if value is Array:
 		for each: Variant in value:
-			_raise_numbers(each, id)
+			_scale_numbers(each, factor, id)
 	elif value is Dictionary:
 		var inside := str(value.get("id", id))
 		for key: Variant in value:
 			var inner: Variant = value[key]
 			if key == "stats" or key == "mods":
 				continue # Percentages.
-			if key == "values" and inner is Dictionary:
-				var flat: String = FLAT_VALUES.get(inside, "")
-				if inner.get(flat) is float:
-					inner[flat] *= OLD_NUMBERS
-			elif inner is float and (key in FLAT_FIELDS or key in FLAT_EFFECTS.get(value.get("type", ""), [])):
-				value[key] = inner * OLD_NUMBERS
+			if (key == "values" or key == "totem_values") and inner is Dictionary:
+				for flat: String in FLAT_VALUES.get(inside, []):
+					if inner.get(flat) is float:
+						inner[flat] = _scaled_number(inner[flat] * factor, false)
+			elif inner is float and key in FLAT_EFFECTS.get(value.get("type", ""), []):
+				value[key] = _scaled_number(inner * factor, true)
+			elif inner is float and key in FLAT_FIELDS:
+				value[key] = roundf(inner * factor)
 			else:
-				_raise_numbers(inner, inside)
+				_scale_numbers(inner, factor, inside)
+
+
+## The rounding of the one-off division of the game's own data: effect amounts keep a decimal
+## where a whole number would be more than 5% off.
+static func _scaled_number(number: float, keep_decimal: bool) -> float:
+	if keep_decimal and absf(roundf(number) - number) > 0.05 * absf(number):
+		return snappedf(number, 0.1)
+	return roundf(number) if keep_decimal else number
+
+
+## Brings a file from before "scale" to the game's numbers, once.
+static func _convert(file: Dictionary) -> void:
+	if file.has("scale") or file.is_empty():
+		return
+	_scale_numbers(file, 1.0 / SCALE if file.has("player_skills") else float(OLD_NUMBERS) / SCALE)
+	file["scale"] = SCALE
 
 
 ## Compares `edited` with `base` (the export it was made from) and returns what has to change:
@@ -460,10 +486,10 @@ static func _raise_numbers(value: Variant, id: String = "") -> void:
 func plan(base: Dictionary, edited: Dictionary) -> Array[Dictionary]:
 	_rename_elements(base)
 	_rename_elements(edited)
-	if not base.has("player_skills") and not base.is_empty():
-		_raise_numbers(base)
-		_raise_numbers(edited)
-		base["player_skills"] = [] # Only once.
+	if base.has("scale"):
+		edited["scale"] = base["scale"] # It may be left out by hand.
+	_convert(base)
+	_convert(edited)
 	errors.clear()
 	remarks.clear()
 	var steps: Array[Dictionary] = []

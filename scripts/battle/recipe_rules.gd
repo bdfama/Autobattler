@@ -2,8 +2,8 @@ class_name RecipeRules
 extends RefCounted
 ## The recipe slot of a fight (`BattleSim.recipes`): four cards go in and can be reordered or taken
 ## out until seal() fixes the plan; brew() carries it out. Four elements of a recipe (RecipeData,
-## any order) make its super skill, always a Detonate. Else the first two or three cards in the
-## order of a recipe give a part of its hit, anything else is a small hit. The only rng is the
+## any order) make its super skill, always a Detonate; in the wrong order it does half the damage.
+## Anything else is a miss, a small hit. The only rng is the
 ## wheel, rolled once in seal(). A curse can go in while the Mult is high (can_burn) and is burned by
 ## the brew. Off until BattleSim.use_recipes().
 
@@ -21,6 +21,13 @@ const FUSION_HITS: Array[String] = ["damage_power", "blast_power", "hit_power", 
 ## The cards in the slot: {"name", "element", "worth", "art": Texture2D or null,
 ## "card": CardInstance or null for a hero skill}.
 var slot: Array[Dictionary] = []
+
+## The recipes you found, set by the battle screen (the bot: all of them).
+var known: Array[StringName] = []
+## Torn out by a boss: they count as no recipe until he spits them back.
+var eaten: Array[StringName] = []
+
+var _last_brewed: StringName = &""
 
 ## Weak, so that the sim and its slot don't keep each other alive.
 var _sim_ref: WeakRef
@@ -46,6 +53,24 @@ func setup(list: Array[RecipeData], levels: Dictionary, element_boosts: Dictiona
 ## The recipes of this fight.
 func list() -> Array[RecipeData]:
 	return _list.duplicate()
+
+
+func name_of(id: StringName) -> String:
+	for recipe in _list:
+		if recipe.id == id:
+			return recipe.display_name
+	return ""
+
+
+## A boss eats the last brewed recipe, else the first known one; &"" when there is none left.
+func tear_out() -> StringName:
+	var candidates: Array[StringName] = [_last_brewed]
+	candidates.append_array(known)
+	for id in candidates:
+		if id != &"" and not eaten.has(id) and name_of(id) != "":
+			eaten.append(id)
+			return id
+	return &""
 
 
 func elements() -> Array[int]:
@@ -94,7 +119,7 @@ func burned() -> int:
 		return entry["card"] != null and entry["card"].data.kind == CardData.Kind.CURSE).size()
 
 
-## Puts a card in the slot; the caller takes it out of the hand. No use is spent.
+## Puts a card in the slot; the caller takes it out of the hand.
 func slot_card(card: CardInstance) -> bool:
 	if not can_slot() or card == null or not (card.data.is_castable() or can_burn(card)):
 		return false
@@ -187,9 +212,9 @@ func skill_worth(unit: BattleUnit) -> int:
 
 
 ## The plan of a sealed slot; empty before seal() and after the fight.
-## {"recipe": RecipeData or null, "partial": RecipeData or null (only without a recipe), "elements",
-## "worth", "right", "mult", "wheel", "part", "factor", "damage" (one target, before Block), "level",
-## "burned" (curses in the slot)}.
+## {"recipe": RecipeData or null, "elements", "worth", "right" (cards in order, from the first),
+## "order" (1, or the share left in the wrong order), "mult", "wheel", "part", "factor",
+## "damage" (one target, before Block), "level", "burned" (curses in the slot)}.
 func pending() -> Dictionary:
 	return {} if _sim().finished else _plan.duplicate()
 
@@ -228,20 +253,20 @@ func brew() -> bool:
 	drop()
 	sim.command_log.append({"tick": sim.tick, "brew": true})
 	var recipe: RecipeData = plan["recipe"]
-	# A partial recipe takes its hit, targets and element, nothing else.
-	var shape: RecipeData = recipe if recipe != null else plan["partial"]
-	var targets := _targets(sim, shape)
-	var id: StringName = shape.id if shape != null else MISS
-	sim._emit("recipe", {"id": shape.id if shape != null else &"", "partial": plan["partial"] != null,
+	if recipe != null:
+		_last_brewed = recipe.id
+	var targets := _targets(sim, recipe)
+	var id: StringName = recipe.id if recipe != null else MISS
+	sim._emit("recipe", {"id": recipe.id if recipe != null else &"",
 		"right": plan["right"], "damage": plan["damage"], "burned": plan["burned"],
 		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "elements": plan["elements"]})
 	sim.gold_rules.on_brew(plan, brewed)
 	var you := sim.commander
 	var previous := [sim._current_element, sim._magic, sim._caster, sim._source, sim._no_marks, sim._mult_override]
-	sim._source = FightSources.source(&"recipe", id, shape.display_name if shape != null else "Failed Recipe", you)
+	sim._source = FightSources.source(&"recipe", id, recipe.display_name if recipe != null else "Failed Recipe", you)
 	sim._row(sim._source)["uses"] += 1
 	# One element for the whole hit, and no marks: four elements never start reactions.
-	sim._current_element = _main_element(shape.order if shape != null else plan["elements"])
+	sim._current_element = _main_element(recipe.order if recipe != null else plan["elements"])
 	sim._magic = true
 	sim._caster = you
 	sim._no_marks = true
@@ -284,52 +309,24 @@ func _make_plan() -> Dictionary:
 		worth += entry["worth"]
 	var recipe: RecipeData = null
 	for candidate in _list:
-		if candidate.key() == RecipeData.key_of(found):
+		if candidate.key() == RecipeData.key_of(found) and not eaten.has(candidate.id):
 			recipe = candidate
 			break
-	var plan := {"recipe": recipe, "partial": null, "elements": found, "worth": worth, "right": 0, "mult": sim.mult.value(),
+	var plan := {"recipe": recipe, "elements": found, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
 		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "level": 1, "burned": burned(),
 		"base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:
 		var wheel := wheel_now()
 		plan["right"] = recipe.right_count(found)
-		plan["mult"] = sim.mult.value() + plan["right"]
+		plan["order"] = 1.0 if plan["right"] == SIZE else sim.rules.recipe_wrong_order
+		plan["mult"] = sim.mult.value() + sim.rules.recipe_mult
 		plan["wheel"] = wheel
 		plan["part"] = sim.rng.randi_range(0, wheel.size() - 1)
 		plan["factor"] = snappedf(wheel[plan["part"]], 0.0001)
 		plan["level"] = int(_levels.get(recipe.id, 1))
-		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * upgrade_factor(recipe) * _act_power())
-	else:
-		_add_partial(plan)
+		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * upgrade_factor(recipe) * _act_power() * plan["order"])
 	plan["damage"] = roundi(plan["base"] * plan["mult"])
 	return plan
-
-
-## The recipe with the most cards right from the first (at least 2), then the hardest hit; it
-## never does less than a miss.
-func _add_partial(plan: Dictionary) -> void:
-	var sim := _sim()
-	var shares := sim.rules.recipe_partial_shares
-	var best: RecipeData = null
-	var best_right := 0
-	var best_base := 0
-	for candidate in _list:
-		var right := candidate.right_count(plan["elements"])
-		if right < 2 or right < best_right:
-			continue
-		var base := maxi(roundi(plan["worth"] * sim.mult.detonate_factor() * candidate.power
-				* upgrade_factor(candidate) * _act_power() * shares[mini(right - 2, shares.size() - 1)]), plan["base"])
-		if right > best_right or base > best_base:
-			best = candidate
-			best_right = right
-			best_base = base
-	if best == null:
-		return
-	plan["partial"] = best
-	plan["right"] = best_right
-	plan["mult"] = sim.mult.value() + best_right
-	plan["level"] = int(_levels.get(best.id, 1))
-	plan["base"] = best_base
 
 
 ## Every enemy for a recipe that hits all, else the one with the most HP (first of equals).
@@ -423,11 +420,11 @@ static func _main_element(of: Array) -> int:
 
 
 static func _damage_of(effects: Array, level: int) -> int:
-	var total := 0
+	var total := 0.0
 	for effect: Effect in effects:
 		if effect is DamageEffect:
-			total += (effect as DamageEffect).get_amount(level - 1) * (effect as DamageEffect).hits
-	return total
+			total += (effect as DamageEffect).exact_amount(level - 1) * (effect as DamageEffect).hits
+	return roundi(total)
 
 
 ## The hit of a hero or fusion skill on one enemy, as cast_hero_skill() would deal it.
@@ -454,7 +451,7 @@ func _or_default(damage: int, level: int) -> int:
 	return damage if damage > 0 else rules.recipe_card_worth + rules.recipe_card_worth_per_level * (level - 1)
 
 
-## Recipes and partials hit harder in later worlds; a miss does not.
+## Recipes hit harder in later worlds; a miss does not.
 func _act_power() -> float:
 	var steps := _sim().rules.recipe_act_power
 	return 1.0 if steps.is_empty() else steps[clampi(_sim()._act_number - 1, 0, steps.size() - 1)]

@@ -21,8 +21,10 @@ static var worlds: int = 2
 @export var values: Dictionary = {}
 ## Per form, on top of the own stats of the boss.
 @export var hp_factors: Array[float] = [1.0, 1.0, 1.0]
-## Basic attacks and the damage of its ability.
+## Basic attacks (the attack stat).
 @export var attack_factors: Array[float] = [1.0, 1.0, 1.0]
+## The flat damage of its ability, which does not follow the enemy attack curve.
+@export var skill_factors: Array[float] = [1.0, 1.0, 1.0]
 
 
 ## Form in this act, from 0 to 2.

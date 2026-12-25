@@ -12,4 +12,4 @@ order = Array[int]([3, 1, 3, 3])
 text = "Also casts Steam Blast."
 dummy = true
 combo = ExtResource("2")
-power = 0.23
+power = 0.58

@@ -50,7 +50,7 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	stats.add_child(UiKit.stat("sword", UiKit.number(unit.attack), 17, UiKit.INK, "Attack"))
 	if unit.strength_total() != 0:
 		stats.add_child(UiKit.stat("up", str(unit.strength_total()), 17, UiKit.INK, "Strength"))
-	stats.add_child(UiKit.stat("speed", "%s / turn" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "Attacks per turn. " + HeroPanel.STEP_TIP))
+	stats.add_child(UiKit.stat("speed", "%s APT" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "APT: attacks per turn. " + HeroPanel.STEP_TIP))
 	stats.add_child(UiKit.stat("range", str(unit.attack_range), 17, UiKit.INK, "Range"))
 	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
@@ -59,11 +59,18 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 
 	column.add_child(HSeparator.new())
 	var ability := ability_of(unit)
-	column.add_child(UiKit.heading(ability["name"], 16, UiKit.SKILL_COLOR.lightened(0.3)))
-	column.add_child(RulesText.create(ability["text"], unit.element, TEXT, 15))
+	var ready_line := ""
 	if unit.max_mana > 0:
 		var turns := FightCards.turns_left(sim, unit) if fighting else ceili(float(unit.max_mana) / GameRules.CHARGE_PER_TURN)
-		column.add_child(UiKit.label(ready_text(turns, fighting), 15, UiKit.GOLD))
+		ready_line = ready_text(turns, fighting)
+	var extra := extra_skills(sim, unit)
+	if extra.is_empty():
+		column.add_child(UiKit.heading(ability["name"], 16, UiKit.SKILL_COLOR.lightened(0.3)))
+		column.add_child(RulesText.create(ability["text"], unit.element, TEXT, 15))
+		if ready_line != "":
+			column.add_child(UiKit.label(ready_line, 15, UiKit.GOLD))
+	else:
+		_skill_list(column, unit, ability, ready_line, extra)
 	for effect in unit.data.on_hit_effects:
 		if effect != null:
 			column.add_child(RulesText.create("On hit: %s." % effect.describe(0), unit.element, TEXT, 15))
@@ -77,6 +84,55 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 			line.name = "Status%d" % status
 			column.add_child(line)
 	return self
+
+
+## The extra skills of a boss in this fight; empty for everyone else.
+static func extra_skills(sim: BattleSim, unit: BattleUnit) -> Array[BossSkillData]:
+	if unit.data == null or unit.team != BattleSim.Team.ENEMY:
+		return []
+	if sim.boss_skills != null and sim.boss_skills.boss.data == unit.data:
+		return sim.boss_skills.list()
+	return BossSkills.of(unit.data.id, RunState.act)
+
+
+## Signature and extra skills of a boss; one you never saw is a "?". Scrolls when it gets too long.
+func _skill_list(parent: Control, unit: BattleUnit, ability: Dictionary, ready_line: String, extra: Array[BossSkillData]) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Skills"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var signature := StringName("%s_signature" % unit.data.id)
+	_skill(list, unit, signature, ability["name"], ability["text"], ready_line)
+	for skill in extra:
+		_skill(list, unit, skill.id, skill.display_name, BossSkills.text(skill), "")
+	list.resized.connect(_fit.bind(scroll, list), CONNECT_DEFERRED)
+
+
+func _skill(list: Control, unit: BattleUnit, id: StringName, title: String, text: String, note: String) -> void:
+	var seen := SaveManager.has_seen_boss_skill(id)
+	var box := VBoxContainer.new()
+	box.name = "Skill_%s" % id
+	box.add_theme_constant_override("separation", 0)
+	list.add_child(box)
+	box.add_child(UiKit.heading(title if seen else "?", 16, UiKit.SKILL_COLOR.lightened(0.3)))
+	if seen:
+		box.add_child(RulesText.create(text, unit.element, TEXT - 12.0, 15))
+	else:
+		box.add_child(UiKit.label("Not seen yet", 15, UiKit.MUTED))
+	if note != "":
+		box.add_child(UiKit.label(note, 15, UiKit.GOLD))
+
+
+## The list takes what the screen has left under the panel.
+func _fit(scroll: ScrollContainer, list: Control) -> void:
+	var others := get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
+	var room := get_viewport_rect().size.y - global_position.y - 8.0 - others
+	scroll.custom_minimum_size.y = clampf(list.get_combined_minimum_size().y, 0.0, maxf(room, 80.0))
+	reset_size()
 
 
 static func strong_against(rules: GameRules, element: int) -> Array[int]:

@@ -157,7 +157,7 @@ func _overheat(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 	var data: FusionSkillData = made["data"]
 	core._announce(sim, made, [unit], [unit.cell], data.value("turns"))
 	core._last(sim, made, &"overheat", data.value("turns"), [],
-		{"haste": data.value("haste"), "paid": 0, "kills": unit.stats["kills"], "dies_with": true})
+		{"haste": data.value("haste"), "kills": unit.stats["kills"], "dies_with": true})
 	unit.attack_cooldown = minf(unit.attack_cooldown, unit.attack_interval_ticks() / data.value("haste"))
 	var hit: Array[BattleUnit] = []
 	var foes := sim.living(BattleSim.Team.ENEMY)
@@ -229,37 +229,22 @@ func _chain_blink(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[
 
 # ---------------------------------------------------------------- hooks
 
-## Overheat: a kill of this hero pays back the HP it burned.
-func on_tick(core: FusionRules, sim: BattleSim) -> void:
-	for effect in core._active:
-		if effect["kind"] == &"overheat":
-			_refuel(core, sim, effect)
-
-
-func _refuel(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
-	var unit: BattleUnit = effect["unit"]
-	if unit.stats["kills"] <= effect["kills"] or not unit.is_alive() or sim.finished:
-		return
-	effect["kills"] = unit.stats["kills"]
-	var paid: int = effect["paid"]
-	effect["paid"] = 0
-	core.step(sim, effect["cast"], "refuel", [unit], [unit.cell])
-	if paid > 0:
-		sim.heal(unit, paid, unit)
-
-
-func turn_end(_core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
+## Overheat: the hero pays for the turn, unless it made a kill in it.
+func turn_end(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
 	if effect["kind"] != &"overheat":
 		return
 	var unit: BattleUnit = effect["unit"]
+	if not unit.is_alive() or sim.finished:
+		return
+	if unit.stats["kills"] > effect["kills"]:
+		effect["kills"] = unit.stats["kills"]
+		core.step(sim, effect["cast"], "refuel", [unit], [unit.cell])
+		return
 	var data: FusionSkillData = effect["cast"]["data"]
 	# Never the last point.
 	var cost := mini(maxi(int(round(unit.max_hp * data.value("cost") / 100.0)), 1), unit.hp - 1)
-	if cost <= 0 or sim.finished:
-		return
-	var before := unit.hp
-	sim.lose_hp(unit, cost, "Overheat", unit)
-	effect["paid"] += maxi(before - unit.hp, 0)
+	if cost > 0:
+		sim.lose_hp(unit, cost, "Overheat", unit)
 
 
 func finish(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
@@ -273,7 +258,6 @@ func finish(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
 			core.reveal(unit)
 			_crash(core, sim, made, effect["crater"])
 		&"overheat":
-			_refuel(core, sim, effect)
 			core.step(sim, made, "cooldown", [unit], [unit.cell])
 		&"takeover":
 			var prey: BattleUnit = effect["victim_unit"]

@@ -19,6 +19,8 @@ const PANEL_HEIGHT := 384.0
 ## The big picture (344x384) is drawn at 2x, cut off by the right and bottom edge.
 const FIGURE := Rect2(690, -6, 688, 768)
 const TILE := 112.0
+## Width for all skill tiles: a big pool gets smaller ones.
+const TILES_WIDTH := 640.0
 const MINI := 60.0
 const EMBERS := 30
 const LOCKED_TINT := Color(0.42, 0.42, 0.46)
@@ -239,6 +241,7 @@ func _deck_size() -> int:
 
 func _fill_skills() -> void:
 	var chosen := SaveManager.get_player_skills(player_class)
+	var side := minf(TILE, floorf((TILES_WIDTH - 26.0) / player_class.skill_pool.size()) - 10.0)
 	var x := 0.0
 	for slot in 2:
 		var head := HBoxContainer.new()
@@ -253,21 +256,21 @@ func _fill_skills() -> void:
 			head.add_child(UiKit.heading(CardData.combo_type_name(types[i]), 18, UiKit.INK))
 		for skill in player_class.skill_pool:
 			if skill.combo_type in types:
-				var tile := _skill_tile(skill, chosen.has(skill), KEYS[slot])
+				var tile := _skill_tile(skill, chosen.has(skill), KEYS[slot], side)
 				tile.position = Vector2(x, 46)
 				_panel.add_child(tile)
-				x += TILE + 10
+				x += side + 10
 		x += 26
 	_panel.add_child(_skill_text())
 
 
-func _skill_tile(skill: CardData, chosen: bool, key: String) -> Button:
+func _skill_tile(skill: CardData, chosen: bool, key: String, side: float) -> Button:
 	var open := SaveManager.is_skill_unlocked(skill)
-	var b := _bare_button("Skill_%s" % skill.id, Vector2(TILE, TILE))
-	b.add_child(TeamScreen.frame("F_hot" if chosen else ("F_brass" if open else "F_dim"), b.size, 24, 2))
+	var b := _bare_button("Skill_%s" % skill.id, Vector2(side, side))
+	b.add_child(TeamScreen.frame("F_hot" if chosen else ("F_brass" if open else "F_dim"), b.size, 24 if side >= 96.0 else 20, 2))
 	if chosen:
 		b.add_child(_glow_rim(b.size))
-	var art := _picture(skill.art, Rect2(14, 14, TILE - 28, TILE - 28), true)
+	var art := _picture(skill.art, Rect2(14, 14, side - 28, side - 28), true)
 	art.name = "Art"
 	b.add_child(art)
 	if not open:
@@ -277,7 +280,7 @@ func _skill_tile(skill: CardData, chosen: bool, key: String) -> Button:
 		var badge := OfferTile.plate(Color("ffd76a"), UiKit.OUTLINE, 6)
 		badge.name = "Key"
 		badge.add_child(UiKit.heading(key, 17, Color("1c1200")))
-		badge.position = Vector2(TILE - 22, -8)
+		badge.position = Vector2(side - 22, -8)
 		b.add_child(badge)
 	b.mouse_entered.connect(_show_skill.bind(skill))
 	b.pressed.connect(func() -> void:

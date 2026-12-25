@@ -84,13 +84,9 @@ static func _two_minds(bonds: BondRules, sim: BattleSim, made: Dictionary) -> vo
 	bonds._announce(sim, made, foes, bonds._cells(foes), turns)
 	var effect := bonds._last(sim, made, &"minds", turns)
 	var minds: Dictionary = {} ## Enemy -> tick it is itself again.
-	var last := sim.tick
 	for foe in foes:
-		var length := turns / 2.0 if foe.is_boss else turns
-		minds[foe] = sim.tick + sim.ticks(length)
-		last = maxi(last, minds[foe])
+		minds[foe] = sim.tick + sim.ticks(turns / 2.0 if foe.is_boss else turns)
 	effect["minds"] = minds
-	effect["until"] = last
 
 
 static func _ovation(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
@@ -186,7 +182,7 @@ static func _quarrel(bonds: BondRules, sim: BattleSim, effect: Dictionary) -> vo
 	# All amounts first, so both hit at the same time.
 	var hits: Array = []
 	for foe: BattleUnit in minds:
-		# A boss is only half as long in it, so it takes half the blow.
+		# A boss is itself again halfway, so it takes half the blow.
 		if not foe.is_alive() or foe.flags.has("wake"):
 			continue
 		var other := foe

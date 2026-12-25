@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="Resource_e34tj"]
 script = ExtResource("2_d1t7j")
-amount = 150
+amount = 30
 per_level = 0
 target = 2
 
@@ -26,8 +26,8 @@ element = 1
 art = ExtResource("9_art")
 board_scale = 1.5
 unit_class = 1
-max_hp = 2239
-attack = 80
+max_hp = 448
+attack = 16
 attack_interval = 1.3
 attack_range = 2
 ability_name = "Crushing Wave"

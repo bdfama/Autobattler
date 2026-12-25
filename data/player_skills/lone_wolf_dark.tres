@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/night_veil.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x0"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+target = 11
+turns = 2.0
+turns_per_level = 0.0
+stats = {
+"strength": 60
+}
+
+[resource]
+script = ExtResource("c")
+id = &"lone_wolf_dark"
+display_name = "Lone Wolf: Hunt"
+kind = 3
+element = 4
+combo_type = 0
+rarity = 2
+cost = 0
+art = ExtResource("a")
+flavor_text = "No pack, no mercy."
+effects = Array[ExtResource("e")]([SubResource("E0")])
+in_reward_pool = false

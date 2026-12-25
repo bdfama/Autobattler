@@ -247,6 +247,13 @@ func end_cast(sim: BattleSim, previous: Dictionary) -> void:
 	_cast = previous
 
 
+## echo_scale() for a hit, which is not rounded yet.
+func echo_hit(amount: float) -> float:
+	if _cast.is_empty() or _cast["echo"] == 1.0:
+		return amount
+	return maxf(amount * _cast["echo"], 1.0)
+
+
 ## Power of an echo: damage, healing, block and status amounts.
 func echo_scale(amount: int) -> int:
 	if _cast.is_empty() or _cast["echo"] == 1.0:
@@ -362,7 +369,7 @@ func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 		if not _has(hero, &"guardian") or not hero.is_alive() or hero.flags.has("wake") \
 				or BattleSim.cells_apart(hero.cell, target.cell) > 1:
 			continue
-		var moved := int(amount * _value(hero, "share") / 100.0)
+		var moved := roundi(amount * _value(hero, "share") / 100.0)
 		if moved > 0:
 			sim.lose_hp(hero, maxi(int(round(moved * (1.0 - _value(hero, "less") / 100.0))), 1), "Guard", source)
 		return amount - moved

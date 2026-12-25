@@ -81,7 +81,7 @@ func _test_plan() -> void:
 	_find(edited, "heroes", "briarwyn")["unit"]["skills"][1]["status"] = "Burn"
 	_find(edited, "heroes", "briarwyn")["merge_skill"]["values"]["seconds"] = 8
 	edited["rules"]["mult_same"] = 0.3
-	edited["charms"].append({"id": "test_charm", "display_name": "Test", "charge_seconds": 3, "add": 0.1, "text": "+{add}"})
+	edited["charms"].append({"id": "test_charm", "display_name": "Test", "charge_turns": 0.6, "add": 0.1, "text": "+{add}"})
 	edited["relics"] = edited["relics"].slice(1)
 	var steps := content.plan(tree, edited)
 	var names: Array = steps.map(func(s: Dictionary) -> String: return "%s %s %s" % [s["action"], s["id"], s["field"]])
@@ -130,14 +130,21 @@ func _test_newer_game() -> void:
 	t.check(content.errors.size() == 1, "a field that both sides changed is a conflict")
 
 
-## A file from before the big numbers: its flat numbers count for ten.
+## A file without "scale" is converted once; the oldest ones (no player skills) from ten times smaller.
 func _test_old_numbers() -> void:
 	var base := {"spells": [{"id": "fireball", "effects": [{"type": "DamageEffect", "amount": 27.0, "target": "All Enemies"}]}],
 		"buff_tiles": [{"id": "pebble_shield", "values": {"block": 50.0}}, {"id": "mana_crystal", "values": {"start": 50.0}}],
 		"enemies": [{"id": "slime", "max_hp": 32.0, "crit_chance": 5.0}]}
-	ContentJson._raise_numbers(base)
-	t.check(base["spells"][0]["effects"][0]["amount"] == 270.0 and base["enemies"][0] == {"id": "slime", "max_hp": 320.0, "crit_chance": 5.0}
-		and base["buff_tiles"][0]["values"]["block"] == 500.0 and base["buff_tiles"][1]["values"]["start"] == 50.0, "old numbers count for ten")
+	var before_division := base.duplicate(true)
+	before_division["player_skills"] = []
+	for i in 2: # The second time changes nothing.
+		ContentJson._convert(base)
+		t.check(base["spells"][0]["effects"][0]["amount"] == 54.0 and base["enemies"][0] == {"id": "slime", "max_hp": 64.0, "crit_chance": 5.0}
+			and base["buff_tiles"][0]["values"]["block"] == 100.0 and base["buff_tiles"][1]["values"]["start"] == 50.0, "the oldest numbers count for two")
+	ContentJson._convert(before_division)
+	t.check(before_division["spells"][0]["effects"][0]["amount"] == 5.4 and before_division["enemies"][0]["max_hp"] == 6.0
+		and before_division["buff_tiles"][0]["values"]["block"] == 10.0, "numbers from before the division count for a fifth")
+	t.check(tree["scale"] == ContentJson.SCALE, "an export tells its scale")
 
 
 func _test_guide() -> void:

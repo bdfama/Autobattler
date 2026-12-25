@@ -70,6 +70,8 @@ var _recipe_books: Dictionary = {}
 ## Final boss of the last run that was started, and the ones met in this round of the cycle.
 var last_boss: StringName = &""
 var met_bosses: Array[StringName] = []
+## Boss skills you saw in a fight; the enemy panel shows "?" for the others.
+var seen_boss_skills: Array[StringName] = []
 ## Debug builds treat everything as unlocked. set_ignore_locks() saves the choice; tests of the
 ## locks just assign it.
 var ignore_locks: bool = OS.is_debug_build()
@@ -353,6 +355,17 @@ func mark_chat_seen(hero_id: StringName, index: int) -> void:
 	save_game()
 
 
+func has_seen_boss_skill(id: StringName) -> bool:
+	return id in seen_boss_skills
+
+
+func mark_boss_skill_seen(id: StringName) -> void:
+	if has_seen_boss_skill(id):
+		return
+	seen_boss_skills.append(id)
+	save_game()
+
+
 ## The secret recipes this class has found, across runs.
 func recipe_book(class_id: StringName) -> RecipeBook:
 	var key := String(class_id)
@@ -370,7 +383,7 @@ func save_game() -> void:
 		push_error("Could not write save file: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.store_string(JSON.stringify({
-		"version": 3,
+		"version": 4,
 		"gems": gems,
 		"unlocked_cards": Array(unlocked_cards),
 		"saved_decks": _decks_to_json(),
@@ -395,6 +408,7 @@ func save_game() -> void:
 		"best_floor": best_floor,
 		"won_classes": Array(won_classes),
 		"seen_chats": seen_chats,
+		"seen_boss_skills": seen_boss_skills.map(func(id: StringName) -> String: return String(id)),
 		"recipe_books": _recipe_data,
 		"last_boss": String(last_boss),
 		"met_bosses": met_bosses.map(func(id: StringName) -> String: return String(id)),
@@ -446,6 +460,9 @@ func load_game() -> void:
 	if saved_records is Dictionary:
 		for key: String in saved_records:
 			records[key] = int(saved_records[key])
+	# Profiles before version 4 count damage five times as big.
+	if int(data.get("version", 4)) < 4 and records.has("damage"):
+		records["damage"] = roundi(records["damage"] / 5.0)
 	battle_speed = float(data.get("battle_speed", 1.0))
 	if battle_speed not in [1.0, 2.0, 4.0]:
 		battle_speed = 1.0
@@ -469,6 +486,12 @@ func load_game() -> void:
 	_recipe_books.clear()
 	var books: Variant = data.get("recipe_books", {})
 	_recipe_data = books if books is Dictionary else {}
+	seen_boss_skills.clear()
+	var saved_skills: Variant = data.get("seen_boss_skills", [])
+	if saved_skills is Array:
+		for id: Variant in saved_skills:
+			if id is String:
+				seen_boss_skills.append(StringName(id))
 	seen_chats.clear()
 	var saved_chats: Variant = data.get("seen_chats", {})
 	if saved_chats is Dictionary:

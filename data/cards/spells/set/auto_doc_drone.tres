@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("heal_effect")
-amount = 100
-per_level = 30
+amount = 20
+per_level = 6
 target = 5
 
 [sub_resource type="Resource" id="Terms_1"]
@@ -27,7 +27,7 @@ element = 6
 rarity = 2
 cost = 1
 art = ExtResource("a")
-flavor_text = "Summons a healing pulse over a short time."
+flavor_text = "Summons a healing pulse for a while."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("E1")])
 aim_radius = 2.6

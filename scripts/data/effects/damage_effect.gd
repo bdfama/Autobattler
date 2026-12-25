@@ -2,10 +2,10 @@ class_name DamageEffect
 extends Effect
 ## Deals damage. Block takes it first.
 
-@export var amount: int = 60
+@export var amount: float = 12
 @export_range(1, 10) var hits: int = 1
 ## Extra damage per upgrade level.
-@export var per_level: int = 30
+@export var per_level: float = 6
 ## Share of the hit in percent that ignores Block.
 @export var pierce: int = 0
 ## Ignores the element wheel.
@@ -17,14 +17,20 @@ extends Effect
 @export var execute_bonus: int = 0
 
 
+## Whole number, for texts.
 func get_amount(level: int) -> int:
+	return roundi(exact_amount(level))
+
+
+## Unrounded: the sim rounds once, when the hit or heal lands.
+func exact_amount(level: int) -> float:
 	return amount + per_level * level
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	for i in hits:
 		for t in sim.effect_targets(source, self, focus):
-			sim.deal_damage(source, t, get_amount(level), false, sim.hit_options(self))
+			sim.deal_damage(source, t, exact_amount(level), false, sim.hit_options(self))
 
 
 func describe(level: int) -> String:

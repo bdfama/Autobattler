@@ -1,5 +1,15 @@
 # Twelve terms (Davy, 2026-12-24): how the old rules were converted
 
+**Newer rules (Davy, 2026-12-24 evening) replace what is below where they differ:**
+- Block counts hits: 1 Block turns 1 attack into 0. Sources give 1-4, never a percentage. Overheal gives 1, once per turn.
+- Burn: 3 HP per point when the turn ends, then gone. Poison: 1 HP per point, then 1 point less; 3% more damage taken per point (at most 45%),
+  because there is no DEF or MR to lower. Regen: 2 HP per point, then 1 less.
+- Silence is a term again (Power is out): no skill progress for its turns. Water hero skills give it, Earth ones a Stun of half a turn or Weak, Dark ones Weak.
+- Everything that lasts is counted in turns and works once when the turn ends; the totals per turn stayed the same.
+- Choices: only hard shells keep Block among the enemies (marble sentinel, coil golem, lava golem, elder treant, first champion, void lich, shade knight, slime,
+  hollow queen, worldeater); the others got more HP, and so did the hero classes. Sentinel starts with 2, Warrior and Cleric with 1; skills of Sentinel and
+  Cleric give 1 more. Bog Witch poisons with her skill only, not with every hit. Overheat is free when the hero makes a kill in that turn.
+
 Later that day Power was removed (Davy: "zegt me niks kan weg").
 Goal: every text AND rule uses only 12 terms, one meaning, one way of counting: `scripts/data/terms.gd` (spec of the words).
 Remove Armor, Magic resist, all element resists, Magic damage, Silence, Disarm, Root. Never the word "charge" (say turns).
@@ -8,7 +18,7 @@ Not ours: enemy HP and attack factors in `data/rules.tres` / `GameRules` and ene
 
 ## Rules
 - **Strength**: points, 1 point = +1% on every hit (attacks, skills, spells). One number per unit (may be below 0). Replaces: status
-  Strength of 5 damage per stack (1 old stack = 5 points), +% attack, +% magic, both, and "dealt" (+% damage, all elements).
+  Strength in points (1 old stack = 5 points, +1% damage each), +% attack, +% magic, both, and "dealt" (+% damage, all elements).
   +X% attack and +X% magic together become X Strength; X% magic alone on heroes about 0.7 X, on You X. `dealt:N` (one element) stays: "+20% Fire damage".
   Timed (mod) or whole fight, same number. Not on Burn, Poison, Thorns. Hits: `x (1 + strength / 100)`, floor 0; replaces the magic_power and "dealt" factors.
 - Hero `magic_power`, `armor` in `HeroClassData.skill_power`: keep the class numbers and growth as hidden inputs of the skill power of the level
@@ -33,7 +43,7 @@ Not ours: enemy HP and attack factors in `data/rules.tres` / `GameRules` and ene
 
 ## Choices
 Battle side (done):
-- Lone Wolf: +50 Strength per empty spot (`lone_wolf_strength`); the +30% attack per spot (`lone_wolf_attack`) is gone.
+- Lone Wolf: no automatic bonus any more, two skills of the Mage (Dark: Strength, Light: less damage).
 - A Strength status point is 1 Strength (old stack x5). Recipes now get Strength like every hit.
 - Hero skills: Stun always 1 s; "sap" = Weak for 10 s; Block buff = 0.5 x skill power, Regen = stacks worth the same, Thorns = power / 60 (timed, 2 turns).
 - True damage now only ignores the element wheel (armor is gone); Block still takes it.

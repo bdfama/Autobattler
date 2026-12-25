@@ -19,7 +19,7 @@ const BUFF_AMOUNTS := {Buff.STRENGTH: 24, Buff.REGEN: 0, Buff.BLOCK: 0, Buff.THO
 ## Regen: share of the skill power that the buff is worth.
 const BUFF_POWER := 0.5
 ## Skill power per point of Thorns.
-const THORNS_POWER := 25.0
+const THORNS_POWER := 5.0
 const BUFF_TURNS := 2
 ## Stun from a hero skill always lasts this long, whatever the template says.
 const STUN_TURNS := 0.5
@@ -138,8 +138,8 @@ static func default_detonate(level: int) -> int:
 
 
 ## Block of the shield of skill `index`.
-static func shield_count(index: int, level: int) -> int:
-	return int(TEMPLATES[index]["shield"]) + (1 if level >= 3 else 0)
+static func shield_count(hero_class: HeroClassData, index: int, level: int) -> int:
+	return int(TEMPLATES[index]["shield"]) + hero_class.skill_block + (1 if level >= 3 else 0)
 
 
 ## Points (Crit: percent) of a buff. `share` is the part of the power each target gets.
@@ -214,7 +214,12 @@ static func stacks(power: float, factor: float) -> int:
 ## Damage of a hero skill on each enemy it reaches. A skill comes once a turn or less, so it must
 ## take a visible part of a health bar, well above a basic attack.
 static func damage(power: float, factor: float, share: float) -> int:
-	return amount(power, factor * DAMAGE_FACTOR, share)
+	return roundi(exact_damage(power, factor, share))
+
+
+## Unrounded, for the hit itself.
+static func exact_damage(power: float, factor: float, share: float) -> float:
+	return maxf(power * factor * DAMAGE_FACTOR * share, 1.0)
 
 
 static func amount(power: float, factor: float, share: float) -> int:
@@ -233,7 +238,7 @@ static func describe_short(unit: UnitData, index: int, level: int, power: float)
 	if skill.has("status") and status != NO_STATUS:
 		parts.append("%d %s" % [dot_stacks(power * skill["dot"] * share * share, status), BattleUnit.STATUS_NAMES[status]] if is_dot(status) else "%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_turns(status, skill["status"], share))])
 	if skill.has("shield"):
-		parts.append("%d Block" % shield_count(index, level))
+		parts.append("%d Block" % shield_count(hero_class, index, level))
 	if skill.has("heal"):
 		parts.append("heal %d" % amount(power, skill["heal"], hero_class.support_share))
 	if skill.has("buff"):
@@ -264,7 +269,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		parts.append("Always sets off its mark")
 	var support: String = HeroClassData.REACH_TEXT[hero_class.support_reach]
 	if skill.has("shield"):
-		parts.append("Give %d Block to %s" % [shield_count(index, level), support])
+		parts.append("Give %d Block to %s" % [shield_count(hero_class, index, level), support])
 	if skill.has("heal"):
 		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
 	if skill.has("mana"):

@@ -2,12 +2,12 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-203 effects: 45 final, 158 dummy (about 1273 PixelLab generations).
+218 effects: 45 final, 173 dummy (about 1357 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
 | Spell cards | 5 | 13 | 2 | 8 | 86 |
-| Player skills | 0 | 10 | 10 | 0 | 80 |
+| Player skills | 0 | 12 | 12 | 0 | 96 |
 | Hero skills, combos and Bridges | 8 | 13 | 0 | 9 | 104 |
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
@@ -15,9 +15,9 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Enemy skills | 0 | 19 | 19 | 0 | 116 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
-| Final bosses | 9 | 5 | 0 | 0 | 25 |
+| Final bosses | 9 | 17 | 0 | 0 | 85 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 5 | 0 | 1 | 33 |
+| Other | 0 | 6 | 0 | 1 | 41 |
 
 ## Priority 1: in almost every fight (24, about 220 generations)
 
@@ -48,7 +48,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (7 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 
-## Priority 2: often (95, about 749 generations)
+## Priority 2: often (110, about 833 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -76,6 +76,8 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `player_skill/blood_magic` | Blood Magic | none | nothing | 8 | drops of blood that turn into a dark blade |
 | `player_skill/echo` | Echo | none | nothing | 8 | two sound rings of lightning around You |
 | `player_skill/iron_thorns` | Iron Thorns | none | nothing | 8 | iron thorns that grow around You |
+| `player_skill/lone_wolf_dark` | Lone Wolf: Hunt | none | nothing | 8 | dark wolf spirit that howls and circles You |
+| `player_skill/lone_wolf_light` | Lone Wolf: Guard | none | nothing | 8 | white wolf spirit that lies down in front of You |
 | `player_skill/rally` | Rally | none | nothing | 8 | war horn with lightning waves over the heroes |
 | `player_skill/shield_wall` | Shield Wall | none | nothing | 8 | row of golden shields in front of the heroes |
 | `totem/bomb_totem` | Bomb Totem | none | nothing | 3 | fuse and explosion |
@@ -120,6 +122,18 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
 | `zone/rain` | Rain | ugly | code | 5 | rain with puddles |
 | `zone/thorns` | Thorny cells | ugly | code | 5 | thorn vines over a floor cell |
+| `boss/burning_wings` | Burning Wings | plain | code | 5 | white fire along the wings |
+| `boss/cold_grip` | Cold Grip | plain | code | 5 | ice crystals |
+| `boss/duel` | Challenge | plain | code | 5 | spotlight and three big red slashes |
+| `boss/eat_recipe` | Tear Out a Page | plain | code | 5 | torn recipe page |
+| `boss/kaleidoscope` | Kaleidoscope | plain | code | 5 | turning prism shards |
+| `boss/last_toll` | Last Toll | plain | code | 5 | shock when a fist lands |
+| `boss/magma_breath` | Magma Breath | plain | code | 5 | stream of magma |
+| `boss/metamorphosis` | Metamorphosis | plain | code | 5 | cocoon that bursts open |
+| `boss/molten_shell` | Molten Shell | plain | code | 5 | cracking shell with lava chunks |
+| `boss/seal_element` | Silent Bell | plain | code | 5 | violet chains and padlock |
+| `boss/shatter_chain` | Shatter Chain | plain | code | 5 | cracks and shards for the Mult number |
+| `boss/toxic_bloom` | Toxic Bloom | plain | code | 5 | poison flower that bursts |
 | `fusion/bloom_engine` | Repair Swarm | plain | code | 10 | swarm of repair drones |
 | `fusion/cryo_frame` | Absolute Zero | plain | code | 10 | cold front and ice blocks |
 | `fusion/gloomorchid` | Orchid's Kiss | plain | code | 10 | dark orchid that closes on an enemy |
@@ -130,6 +144,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `fusion/titan_relay` | Titanfall | plain | code | 10 | landing crater with dust |
 | `fusion/voltstrider` | Chain Blink | plain | code | 10 | blink trail of lightning |
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
+| `other/world_end` | World End | plain | code | 8 | sky cracking and a shockwave over the whole field, stronger each turn |
 | `recipe/abyssal_drown` | Abyssal Drown | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
 | `recipe/bloom_tide` | Bloom Tide | plain | borrowed | 12 | big version for the whole field; now the small combo picture |
 | `recipe/hellfire` | Hellfire | plain | borrowed | 12 | big version for the whole field; now the small combo picture |

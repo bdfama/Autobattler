@@ -19,11 +19,13 @@ enum Status {
 }
 
 ## HP or damage of one point of Burn, Poison, Regen and Thorns.
-## HP per point.
-const BURN_POWER := 15
-const POISON_POWER := 5
-const REGEN_POWER := 10
-const THORNS_POWER := 5
+const BURN_POWER := 3
+const POISON_POWER := 1
+const REGEN_POWER := 2
+const THORNS_POWER := 1
+## Strength points that come from a share of HP, attack or Block: these flat numbers are five
+## times as small as the points, which stayed.
+const POINTS_PER_FLAT := 5.0
 const STATUS_NAMES := {
 	Status.BURN: "Burn",
 	Status.POISON: "Poison",
@@ -214,6 +216,15 @@ func change_stat(stat: HeroSkill.Buff, amount: int) -> void:
 			crit_chance += amount
 		HeroSkill.Buff.THORNS:
 			change_status(Status.THORNS, amount)
+
+
+## Power of the own or merged-in skills, including what the other half adds (capped).
+func total_skill_power(rules: GameRules, of_part: bool = false) -> float:
+	var power := skill_power(of_part)
+	if part_power <= 0.0:
+		return power
+	var total := (power + skill_power(not of_part) * rules.merge_power_share) * (1.0 + merge_bonus)
+	return minf(total, power * rules.merge_power_cap)
 
 
 ## The merged-in and own skill power right now.

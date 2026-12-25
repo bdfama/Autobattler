@@ -45,7 +45,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 	if skill.get("amplify", false) or skill.get("trigger", false):
 		parts.append(_part("", "reaction" + ("+" if skill.get("amplify", false) else ""), RulesText.VALUE))
 	if skill.has("shield"):
-		parts.append(_part("block", str(HeroSkill.shield_count(index, level)), RulesText.BLOCK, support))
+		parts.append(_part("block", str(HeroSkill.shield_count(hero_class, index, level)), RulesText.BLOCK, support))
 	if skill.has("heal"):
 		parts.append(_part("heal", str(HeroSkill.amount(power, skill["heal"], hero_class.support_share)), RulesText.HEAL, support))
 	if skill.has("mana"):
@@ -94,10 +94,14 @@ static func of_skill_card(data: CardData, level: int) -> Array[Dictionary]:
 	if not data.is_passive():
 		return of_effects(data.effects, level, data.element)
 	var parts: Array[Dictionary] = []
-	for entry: Array in [["sword", data.bonus_attack, ""], ["heart", data.bonus_hp, ""], ["speed", data.bonus_attacks, ""],
+	for entry: Array in [["sword", data.bonus_attack, ""], ["heart", data.bonus_hp, ""], ["heart", data.bonus_hp_percent, "%"], ["block", data.bonus_block, ""], ["speed", data.bonus_attacks, ""],
 			["crit", data.bonus_crit, "%"], ["up", data.bonus_strength, ""]]:
 		if entry[1] != 0:
-			parts.append(_part(entry[0], "+%s%s" % [Effect.number(entry[1] * level), entry[2]], RulesText.VALUE))
+			parts.append(_part(entry[0], ("+%s%s" if entry[1] > 0 else "%s%s") % [Effect.number(entry[1] * level), entry[2]], RulesText.VALUE))
+	if data.bonus_thorns != 0:
+		parts.append(_status(BattleUnit.Status.THORNS, str(data.bonus_thorns * level)))
+	if not data.bonus_stats.is_empty():
+		parts.append(_part("", StatModEffect.stat_text(data.gear_stats(level)), RulesText.VALUE))
 	for part in of_effects(data.item_on_hit_effects, level, data.element):
 		part["who"] = "per hit"
 		parts.append(part)

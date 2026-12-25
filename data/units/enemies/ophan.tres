@@ -9,13 +9,13 @@
 
 [sub_resource type="Resource" id="Resource_0"]
 script = ExtResource("3_damage")
-amount = 130
+amount = 26
 per_level = 0
 target = 2
 
 [sub_resource type="Resource" id="Resource_2"]
 script = ExtResource("5_heal")
-amount = 60
+amount = 12
 per_level = 0
 target = 4
 
@@ -33,8 +33,8 @@ element = 5
 art = ExtResource("9_art")
 board_scale = 1.5
 unit_class = 6
-max_hp = 3540
-attack = 100
+max_hp = 708
+attack = 20
 attack_interval = 1.3
 ability_name = "Gaze of the Heavens"
 ability_mana = 50

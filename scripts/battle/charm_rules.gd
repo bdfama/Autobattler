@@ -8,7 +8,7 @@ extends RefCounted
 const BURN_STACKS := 3
 const BURN_PER_LEVEL := 1
 ## How long a reaction counts for the `reaction` special.
-const REACTION_SECONDS := 3.0
+const REACTION_TURNS := 0.6
 
 ## Which seat charges and how far it is.
 var sequence: CharmSequence
@@ -148,7 +148,7 @@ func _go_off(sim: BattleSim, seat: int) -> void:
 	_team_effects(sim, charm, own)
 	var amount := charm.add * _count(charm, source)
 	if charm.special == &"reaction" and _reaction_tick >= 0 \
-			and sim.tick - _reaction_tick <= int(REACTION_SECONDS * BattleSim.TICKS_PER_SECOND):
+			and sim.tick - _reaction_tick <= sim.ticks(REACTION_TURNS):
 		amount += charm.special_amount
 	if amount > 0.0:
 		_mult.add(snappedf(amount, 0.0001), own.id, seat)

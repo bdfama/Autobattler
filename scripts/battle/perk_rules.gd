@@ -4,13 +4,13 @@ extends RefCounted
 ## BattleUnit.perk_rules holds rule -> perk name. Holds no sim reference.
 
 const ECHO_EVERY := 2
-const STAND_SECONDS := 3
+const STAND_TURNS := 1
 const EXECUTE_BELOW := 16
 const RICOCHET_SHARE := 0.5
 const GIANT_SHARE := 0.015
 const SLOW_BURN_PER_TURN := 0.15
 const FIRST_STUN_TURNS := 0.5
-const PHASE_SECONDS := 10
+const PHASE_TURNS := 2
 const THIEF_MANA := 6
 const CORE_SHARE := 0.7
 const REAPER_HEAL := 0.2
@@ -91,7 +91,7 @@ func dodges(sim: BattleSim, source: BattleUnit, target: BattleUnit) -> bool:
 	if not _has(target, &"phase_step") or source.team == target.team or source.is_commander or not source.is_alive() \
 			or not sim.can_act(target) or sim.tick < int(target.flags.get("p_phase", 0)):
 		return false
-	target.flags["p_phase"] = sim.tick + PHASE_SECONDS * BattleSim.TICKS_PER_SECOND
+	target.flags["p_phase"] = sim.tick + sim.ticks(PHASE_TURNS)
 	_fire(sim, target, &"phase_step")
 	sim.place_behind(target, source)
 	return true
@@ -173,7 +173,7 @@ func save(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.is_alive() or not _has(unit, &"last_stand") or unit.flags.has("p_stood"):
 		return
 	unit.flags["p_stood"] = true
-	unit.flags["p_stand"] = sim.tick + STAND_SECONDS * BattleSim.TICKS_PER_SECOND
+	unit.flags["p_stand"] = sim.tick + sim.ticks(STAND_TURNS)
 	unit.hp = 1
 	unit.attack_cooldown /= 2
 	unit.move_cooldown /= 2

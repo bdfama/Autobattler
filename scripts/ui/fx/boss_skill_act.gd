@@ -44,15 +44,15 @@ func prepare() -> void:
 
 
 func dim() -> float:
-	var after := lerpf(DIM * 0.55, 0.0, part(IMPACT + 0.2, END - 0.05))
-	return DIM * part(0.0, 0.3) if t < IMPACT else after
+	var after := lerpf(DIM * 0.55, 0.0, part(impact + 0.2, end - 0.05))
+	return DIM * part(0.0, 0.3) if t < impact else after
 
 
 func advance(delta: float) -> void:
-	var casting := t < IMPACT - 0.4
+	var casting := t < impact - 0.4
 	super(delta)
 	# The body strikes again right before the impact.
-	if casting and t >= IMPACT - 0.4:
+	if casting and t >= impact - 0.4:
 		var token: UnitToken = fx.tokens.get(unit_id)
 		if token != null:
 			token.play_cast(Vector2i(-1, -1), 0.8)
@@ -60,7 +60,7 @@ func advance(delta: float) -> void:
 
 func draw(layer: StringName, c: CanvasItem) -> void:
 	if layer == &"back_glow":
-		var strength := part(0.0, 0.4) * (1.0 - part(IMPACT + 0.3, END))
+		var strength := part(0.0, 0.4) * (1.0 - part(impact + 0.3, end))
 		var pulse := 1.0 + 0.1 * sin(t * 14.0)
 		BossFx.glow(c, boss, 130.0 * pulse, Color(color, 0.55 * strength))
 		BossFx.glow(c, ground, 90.0, Color(color.lightened(0.3), 0.5 * strength))

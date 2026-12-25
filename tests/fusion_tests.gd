@@ -146,7 +146,7 @@ func _test_thornline() -> void:
 	t.check(_of(events, "fusion").size() == 1 and _of(events, "zone")[0]["kind"] == "thorns", "events of the thorns")
 	var before := _lost(foes[0])
 	events = _steps(sim, 6.0)
-	t.check(_of(events, "damage").size() >= 10 and _lost(foes[0]) > before and _lost(foes[2]) == 0, "thorns hurt each second")
+	t.check(_of(events, "damage").size() >= 2 and _lost(foes[0]) > before and _lost(foes[2]) == 0, "thorns hurt at the end of the turn")
 	t.check(foes[0].stun_ticks == 0, "Stunned only once")
 	t.check(_of(events, "zone_end").size() == 1 and _of(events, "fusion_end").size() == 1, "the thorns end")
 	t.check(_of(_steps(sim, 2.0), "damage").is_empty(), "and stop hurting")
@@ -232,7 +232,7 @@ func _test_phoenix_rush() -> void:
 	var cells: Array = _of(events, "zone")[0]["cells"]
 	t.check(cells.has(Vector2i(3, 2)), "the line burns")
 	var before := _lost(foes[1])
-	_steps(sim, 1.0)
+	_steps(sim, 5.0)
 	t.check(_lost(foes[1]) > before, "burning cells hurt")
 
 
@@ -241,8 +241,8 @@ func _test_monsoon() -> void:
 	var foes := _foes(sim)
 	var events := _cast(sim)
 	t.check(_of(events, "reaction").size() == 1, "one reaction at the cast")
-	events = _steps(sim, 1.0)
-	t.check(_of(events, "damage").size() >= foes.size(), "rain hurts each second")
+	events = _steps(sim, 5.0)
+	t.check(_of(events, "damage").size() >= foes.size(), "rain hurts at the end of the turn")
 	var foe := foes[1]
 	foe.flags.erase("rain_ready")
 	foe.mark_ready_tick = 0
@@ -342,8 +342,8 @@ func _test_perks() -> void:
 	sim.lose_hp(unit, 99999, "Burn")
 	t.check(unit.hp == 1 and sim._attack_interval(unit) == ticks / 2, "it fights on, twice as fast")
 	sim.heal(unit, 999, unit)
-	_steps(sim, 2.9)
-	t.check(unit.is_alive(), "for 3 s")
+	_steps(sim, 4.9)
+	t.check(unit.is_alive(), "for a turn")
 	_steps(sim, 0.1)
 	t.check(not unit.is_alive(), "then dies, healed or not")
 	# Executioner
@@ -396,14 +396,15 @@ func _test_perks() -> void:
 	sim.deal_damage(sim.units[0], foe, 100)
 	var first := _lost(foe)
 	sim.tick = 100
+	sim.turn = 3
 	sim.deal_damage(sim.units[0], foe, 100)
-	t.check(absi(_lost(foe) - first - int(round(first * 1.3))) <= 1, "+30%% after 10 s: %d, %d" % [first, _lost(foe) - first])
+	t.check(absi(_lost(foe) - first - int(round(first * 1.3))) <= 1, "+30%% after 2 turns: %d, %d" % [first, _lost(foe) - first])
 	# First Blood
 	sim = _perk_fight("first_blood")
 	foe = _foes(sim)[0]
 	foe.stun_ticks = 0
 	sim._attack(sim.units[0], foe)
-	t.check(_of(sim.take_events(), "damage")[0]["crit"] and foe.stun_ticks == 20, "first attack crits and stuns 2 s")
+	t.check(_of(sim.take_events(), "damage")[0]["crit"] and foe.stun_ticks == 25, "first attack crits and stuns half a turn")
 	# Phase Step
 	sim = _perk_fight("phase_step")
 	unit = sim.units[0]
@@ -488,7 +489,7 @@ func _test_determinism() -> void:
 			var events := sim.start()
 			while not sim.finished:
 				events.append_array(t.step(sim))
-			t.check(sim.turn <= t.lib.rules.max_turns, "fight %d ends" % run_index)
+			t.check(sim.turn <= t.lib.rules.world_end_turn + t.lib.rules.world_end_steps.size() - 1, "fight %d ends" % run_index)
 			var taken_cells: Dictionary = {}
 			for unit in sim.units:
 				if unit.is_alive():
@@ -560,7 +561,7 @@ func _test_strangle() -> void:
 	boss.is_boss = true
 	boss.stun_ticks = 0
 	_cast(sim)
-	t.check(boss.cell == Vector2i(0, 0) and boss.stun_ticks > 0 and boss.stun_ticks <= BattleSim.TICKS_PER_SECOND / 2, "no pull on a boss, half a Stun")
+	t.check(boss.cell == Vector2i(0, 0) and boss.stun_ticks > 0 and boss.stun_ticks <= sim.turn_ticks() / 4 + 1, "no pull on a boss, half a Stun")
 
 
 func _test_glass_garden() -> void:
@@ -575,7 +576,7 @@ func _test_glass_garden() -> void:
 	t.check(frozen.size() == 3, "3 enemies freeze")
 	for id: String in frozen:
 		var foe := sim.find_unit(id)
-		t.check(foe.stun_ticks == (10 if foe.is_boss else 30), "for 3 s, a boss 1 s: %d" % foe.stun_ticks)
+		t.check(foe.stun_ticks == (10 if foe.is_boss else 25), "for half a turn, a boss shorter: %d" % foe.stun_ticks)
 	var first := sim.find_unit(frozen[0])
 	sim.deal_damage(sim.units[0], first, 1)
 	events = _steps(sim, 0.1)
@@ -613,8 +614,8 @@ func _test_turrets() -> void:
 	t.check(spots.size() == 3 and sim.units.size() == units, "3 flowers, no units")
 	t.check(spots.all(func(c: Vector2i) -> bool: return BattleSim.is_player_cell(c) and sim.unit_at(c) == null), "on free own cells")
 	events = _steps(sim, 6.0)
-	t.check(_stepped(events, "shot").size() == 15, "each shoots every second: %d" % _stepped(events, "shot").size())
-	t.check(_of(events, "fusion_end").size() == 1 and _of(events, "zone_end").size() == 1, "they wilt after 6 s")
+	t.check(_stepped(events, "shot").size() == 3, "each shoots once a turn: %d" % _stepped(events, "shot").size())
+	t.check(_of(events, "fusion_end").size() == 1 and _of(events, "zone_end").size() == 1, "they wilt after a turn")
 
 
 func _test_faultline() -> void:
@@ -626,7 +627,7 @@ func _test_faultline() -> void:
 	foes[1].is_boss = true
 	_cast(sim)
 	t.check(_lost(foes[0]) > 0 and _lost(foes[1]) > 0 and _lost(foes[2]) == 0, "one column is hit")
-	t.check(foes[0].stun_ticks == 20 and foes[1].stun_ticks == 10 and foes[2].stun_ticks == 0, "stunned 2 s, a boss 1 s")
+	t.check(foes[0].stun_ticks == 25 and foes[1].stun_ticks == 13 and foes[2].stun_ticks == 0, "stunned half a turn, a boss half of that")
 
 
 func _test_ember_shell() -> void:
@@ -747,7 +748,7 @@ func _test_ashes() -> void:
 	sim.deal_damage(foes[0], unit, 99)
 	sim.add_status(unit, BattleUnit.Status.BURN, 9)
 	sim.stun(unit, 50)
-	var events := _steps(sim, 1.9)
+	var events := _steps(sim, 4.9)
 	t.check(unit.hp == hp and unit.get_status(BattleUnit.Status.BURN) == 0 and unit.stun_ticks == 0,
 		"nothing reaches the ashes: %d/%d %d %d" % [unit.hp, hp, unit.get_status(BattleUnit.Status.BURN), unit.stun_ticks])
 	t.check(sim.commander.hp == you and _of(events, "attack").is_empty(), "enemies wait, You are not hit")
@@ -826,8 +827,8 @@ func _test_absolute_zero() -> void:
 	var foes := _foes(sim)
 	foes[1].is_boss = true
 	_cast(sim)
-	t.check(foes[0].stun_ticks == 20 and foes[1].stun_ticks == 10 and _lost(foes[0]) > 0, "all frozen, bosses 1 s")
-	var events := _steps(sim, 2.0)
+	t.check(foes[0].stun_ticks == 25 and foes[1].stun_ticks == 13 and _lost(foes[0]) > 0, "all frozen, bosses half as long")
+	var events := _steps(sim, 5.0)
 	t.check(_stepped(events, "thaw").size() == 1 and _of(events, "fusion_end").size() == 1, "thaw at the end")
 
 
@@ -880,21 +881,25 @@ func _test_titanfall() -> void:
 func _test_overheat() -> void:
 	var sim := _fight(["hellcoil"], "hydra_drive")
 	var unit := sim.units[0]
+	unit.hp_regen = 0.0
 	var ticks := sim._attack_interval(unit)
 	_cast(sim)
 	t.check(sim._attack_interval(unit) == maxi(int(round(ticks / 3.0)), 1), "3x as fast")
 	unit.stun_ticks = HIGH_HP
 	var full := unit.hp
-	_steps(sim, 1.0)
-	t.check(unit.hp < full, "it burns HP")
-	var low := unit.hp
-	unit.stats["kills"] += 1
+	_steps(sim, 4.9)
+	t.check(unit.hp == full, "nothing burned before the turn ends")
 	var events := _steps(sim, 0.1)
-	t.check(_stepped(events, "refuel").size() == 1 and unit.hp > low, "a kill heals it back")
-	unit.hp = 1
-	events = _steps(sim, 4.0)
-	t.check(unit.hp == 1 and _stepped(events, "cooldown").size() == 1, "never dies of it")
+	t.check(unit.hp < full and _stepped(events, "cooldown").size() == 1, "it burns HP at the end")
 	t.check(sim._attack_interval(unit) == ticks, "normal again")
+	_cast(sim)
+	unit.hp = 2
+	unit.stats["kills"] += 1
+	t.check(_stepped(_steps(sim, 5.0), "refuel").size() == 1 and unit.hp == 2, "a kill makes it free")
+	_cast(sim)
+	unit.hp = 1
+	_steps(sim, 5.0)
+	t.check(unit.hp == 1, "never dies of it")
 
 
 func _test_takeover() -> void:
@@ -946,8 +951,8 @@ func _test_takeover() -> void:
 	foes[0].is_boss = true
 	foes[0].stun_ticks = 0
 	events = _cast(sim)
-	t.check(_stepped(events, "stun").size() == 1 and foes[0].team == BattleSim.Team.ENEMY and foes[0].stun_ticks == 10,
-		"a boss is stunned 1 s: %d" % foes[0].stun_ticks)
+	t.check(_stepped(events, "stun").size() == 1 and foes[0].team == BattleSim.Team.ENEMY and foes[0].stun_ticks == 13,
+		"a boss is stunned a quarter turn: %d" % foes[0].stun_ticks)
 
 
 func _test_blink() -> void:

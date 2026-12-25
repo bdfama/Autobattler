@@ -10,5 +10,5 @@ for_class = &"mage"
 order = Array[int]([5, 5, 5, 4])
 text = "Spears of light. Gives enemies a short stun."
 fx = &"storm"
-power = 0.28
+power = 0.7
 stun_turns = 0.5

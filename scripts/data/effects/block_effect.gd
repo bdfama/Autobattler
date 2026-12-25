@@ -11,6 +11,7 @@ func _init() -> void:
 	target = Target.SELF
 
 
+## Whole number, for texts.
 func get_amount(level: int) -> int:
 	return amount + int(per_level * level)
 

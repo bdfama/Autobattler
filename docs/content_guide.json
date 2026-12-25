@@ -29,7 +29,7 @@
       "boss": "Gold, a card, 1 of 3 relics and 1 of 3 charms. The first three bosses also give a buff tile: tier 1, 2 and 3, and you choose the one for front, middle or back.",
       "interest": "After a won fight you get 1 extra gold for every {interest_step} gold you held, at most {interest_max}."
     },
-    "shop": "{shop_heroes} heroes, {shop_gear} skill card, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, cleansing an affliction {cleanse_price}, upgrading a spell {upgrade_spell_price}. Card prices follow the rarity unless shop_price is set: Common 40, Uncommon 60, Rare 85, Epic 100, Legendary 120.",
+    "shop": "{shop_heroes} heroes, {shop_gear} skill card, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, cleansing an affliction {cleanse_price}, upgrading a spell from level 1, 2 or 3 {upgrade_spell_prices}. Card prices follow the rarity unless shop_price is set: Common 40, Uncommon 60, Rare 85, Epic 100, Legendary 120.",
     "campfire_options": {
       "Rest": "Heals You {rest_heal_percent}% and every hero fully.",
       "Remove": "Take a card out of the deck.",
@@ -41,26 +41,26 @@
   },
   "a_fight": {
     "board": "7 columns wide and 10 rows deep: 5 rows for the enemies, 5 for you (2 front, 1 middle, 2 back). A hero in the zone of its class deals {zone_bonus} more damage (0.2 = +20%). Some battlefields miss cells, and worlds after the first have bad spots on the enemy half.",
-    "energy_and_hand": "You start with {energy_per_round} energy (Mage +1) and get 1 every {energy_regen_seconds} seconds, up to {max_energy}. Placing a hero costs energy too. You draw {base_hand_size} cards, 1 more every {floors_per_extra_card} floors, and never hold more than {max_hand_size}.",
+    "energy_and_hand": "You start with {energy_per_round} energy (Mage +1) and get it back when your turn starts, up to {max_energy}. Placing a hero costs energy too. You draw {base_hand_size} cards, 1 more every {floors_per_extra_card} floors, and never hold more than {max_hand_size}.",
     "deck": "Cards never run out. A played card goes to the discard pile; when the draw pile is empty the discard is shuffled and dealt again.",
     "mana": "A unit gains {mana_per_attack} mana per attack and {mana_per_hit} when it is hit; heroes also gain some each second. A full bar gives you the hero's next skill as a card that costs no energy. Play it within {skill_card_seconds} seconds, or the hero casts it alone, without Mult for that card.",
-    "damage": "Every point of Strength adds 1% to every hit (attacks, skills and spells). Block absorbs damage first; heroes and enemies start a fight with block_percent of their max HP as Block. A Crit does {crit_multiplier} times the damage.",
-    "no_heroes": "With no heroes left the enemies walk to You and hit You. You can win without heroes: every hero fewer than {lone_wolf_spots} makes You stronger (Lone Wolf), and You attack when You hold at least one skill.",
-    "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, a boss 6 to 9. From turn {overtime_turn} (boss {boss_overtime_turn}) on You lose HP at the end of every turn, more each time. After turn {max_turns} the fight is lost."
+    "damage": "Every point of Strength adds 1% to every hit (attacks, skills and spells). 1 Block stops one whole hit; some heroes and hard-shelled enemies start a fight with a few. A Crit does {crit_multiplier} times the damage.",
+    "no_heroes": "With no heroes left the enemies walk to You and hit You. A fixed share of each hit reaches You (damage_taken of the player). You can win without heroes, and You attack when You hold at least one skill.",
+    "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, a boss 6 to 9. When turn {world_end_turn} ends the World End begins: everyone on both sides and You lose 25% of max HP, then 50%, 75% and 100% after each later turn. Block does not help. If all enemies fall with You, You win with 1 HP."
   },
   "elements": {
     "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],
-    "wheel": "Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire: {element_strong} times the damage, and {element_weak} times the other way round. Light and Dark deal {element_strong} times to each other.",
+    "wheel": "Opposites are strong against each other, both ways: Fire and Water, Earth and Lightning, Light and Dark deal {element_strong} times the damage.",
     "own_element": "Damage of the same element as the target counts {element_same} times.",
-    "marks_and_reactions": "Elemental damage of your side marks an enemy. Damage of another element uses the mark up and sets off a reaction: the skill combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown} seconds per enemy.",
+    "marks_and_reactions": "Elemental damage of your side marks an enemy. Damage of another element uses the mark up and sets off a reaction: the skill combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown_turns} turns per enemy.",
     "skill_combos": "Two active skill cards of different elements on the same hero, or fused into one, cast their skill combo instead."
   },
   "mult": {
-    "what": "All damage of your side to enemies is multiplied by the Mult. Every fight starts at x1. Healing and block are not multiplied.",
+    "what": "All damage of your side to enemies is multiplied by the Mult. Every fight starts at x1. Healing and Block are not multiplied.",
     "order_of_cards": "Each Chain card you play (spells and hero skills) is compared with the one before it.",
     "combo_type": "Every spell, player card, active skill and hero skill is one of three. Chain: raises the Mult after the same or the opposite element. Bridge: always fits, adds nothing, and the next Chain card may have any element. Detonate: hits with {detonate_factor} times the Mult, then the combo and the Mult won in the fight are gone. For hero skills the slot decides: shields and buffs are Bridges, the heaviest hits of tier 3 and 4 are Detonates.",
     "bridges": "When a Bridge links two elements that are not opposites, that pair has its own extra effect for your side (section bridges).",
-    "player_skills": "The player has two own skills, listed per class (section player_skills): one Detonate and one Bridge. They start a fight partly charged ({player_skill_start} of it) and charge by themselves (charge_seconds), cost no energy, have no limited uses, and their level is the number of the world.",
+    "player_skills": "The player has two own skills, listed per class (section player_skills): one Detonate and one Bridge. They start a fight partly charged ({player_skill_start} of it) and charge by themselves (in turns), cost no energy, have no limited uses, and their level is the number of the world.",
     "break_skill": "A wrong element breaks the combo, but casts the skill combo of the two elements (section skill_combos) once.",
     "gains": {
       "first card, or the same element": "+{mult_same}",
@@ -69,18 +69,18 @@
       "Bridge or Detonate": "nothing, and it breaks nothing"
     },
     "break": "Any other element breaks the combo: all Mult won in this fight is gone, also what charms gave. The round of the charms runs on.",
-    "enemy_hp": "To answer the Mult, enemies have extra HP per world: see mult_hp_per_act in rules."
+    "enemy_hp": "To answer the Mult, enemies have extra HP per world: see enemy_hp_start and enemy_hp_end in rules."
   },
   "charms": {
-    "what": "Charms are timed. You have {charm_seats} seats and can move the charms. In a fight one charm charges at a time (charge_seconds), from left to right; when it is full it goes off and the next one starts. After the last one the round starts again, but never sooner than {charm_lap_seconds} seconds after it began. The order matters: first adding and then multiplying gives more, multiplying first gives it sooner.",
-    "pace": "2 seconds is rush, 3 is build-up, 5 or more is stall.",
+    "what": "Charms are timed. You have {charm_seats} seats and can move the charms. In a fight one charm charges at a time (charge_turns), from left to right; when it is full it goes off and the next one starts. After the last one the round starts again, but never sooner than {charm_lap_turns} turns after it began. The order matters: first adding and then multiplying gives more, multiplying first gives it sooner.",
+    "pace": "0.4 turns is rush, 0.6 is build-up, 1 or more is stall.",
     "condition": "What must be true when it goes off, else nothing happens. front, merged, unmerged, heroes, mono: at least need such heroes at the start of the fight. cards: need cards played since last time. first: only the first time in a fight.",
     "add": "Added to the Mult. per multiplies it by a count: card (cards since last time), gold (per per_amount gold), elements (of your heroes), bosses (beaten this run), laps (how often it went off).",
     "times": "Multiplies the Mult, once per combo: again after a break or a Detonate.",
     "jump": "The chain jumps to this element and keeps its Mult. With several elements they take turns.",
-    "window": "For window_seconds: same / opposite (the next such card gives window_amount times its Mult), big_card (the next card of window_need energy gives window_amount extra), detonate (the next Detonate uses window_amount times the Mult), link (the two elements chain with each other).",
+    "window": "For window_turns: same / opposite (the next such card gives window_amount times its Mult), big_card (the next card of window_need energy gives window_amount extra), detonate (the next Detonate uses window_amount times the Mult), link (the two elements chain with each other).",
     "guard": "soften: a break leaves guard_amount of the Mult. forgive: the next wrong element breaks nothing.",
-    "shield_and_heal": "For the whole team and You, as a share of max HP.",
+    "shield_and_heal": "For the whole team and You: shield is Block (hits stopped), heal a share of max HP.",
     "special": "reaction, crit, mana, burn, cleanse, hurry, pain, repeat: see the texts of the charms that use them.",
     "note": "A new charm can mix all of these without programming."
   },
@@ -105,7 +105,7 @@
     "levels": "A copy raises all copies of a spell by 1 level, gives 1 use more and a perk for spells (1 of 3). per_level is what each level adds.",
     "spell_group": {
       "Damage": "Level 2: reactions +15%. Level 3: +15 pierce. Level 4: 20% crit and reactions +30%.",
-      "Healing": "Level 2: +10% on units below half HP. Level 3: 1% regen for 4 seconds. Level 4: cleanses 1 and too much healing becomes block.",
+      "Healing": "Level 2: +10% on units below half HP. Level 3: heals 4% of max HP at the end of the turn. Level 4: cleanses 1 and too much healing becomes block.",
       "Buff": "Level 3: +10 mana. Level 4: kills renew it.",
       "Debuff": "Level 3: -20% healing. Level 4: jumps once when the target dies."
     },
@@ -113,18 +113,19 @@
     "guideline": "Common and Rare cost 1 energy, Epic 2, Legendary 3."
   },
   "statuses": {
-    "Burn": "Loses 5 HP per stack every second, then 1 stack less.",
-    "Poison": "The same as Burn, without counting as Fire.",
-    "Regen": "Heals 5 HP per stack every second, then 1 stack less.",
-    "Strength": "+5 damage per stack on every hit, for the whole fight.",
-    "Weak": "Deals 35% less damage. The stacks are seconds.",
-    "Thorns": "Whoever hits it takes 5 damage per stack.",
-    "Stun": "Can't move, attack or gain mana. The stacks are seconds, half on bosses.",
-    "Shock": "Takes {shock_factor} times the damage. The stacks are seconds."
+    "Burn": "Loses 3 HP per point when the turn ends, then it is gone.",
+    "Poison": "Loses 1 HP per point when the turn ends, then 1 point less. Takes 3% more damage per point, at most 45%.",
+    "Regen": "Heals 2 HP per point when the turn ends, then 1 point less.",
+    "Strength": "+1% damage per point on every hit, for the whole fight.",
+    "Weak": "Deals 35% less damage. Counted in turns.",
+    "Thorns": "Whoever hits it takes 1 damage per stack.",
+    "Stun": "Can't move, attack or make progress on its skill. Counted in turns, half as long on bosses.",
+    "Silence": "Its skill makes no progress. Counted in turns.",
+    "Shock": "Takes {shock_factor} times the damage. Counted in turns."
   },
   "stat_changes": {
     "what": "The names you can use in stats of a StatModEffect. The amount can be negative. Everything is in percent or points.",
-    "names": "strength (points, 1 = 1% on every hit), crit, crit_damage, speed (attacks per turn, steps of 0.25), mana (mana gain), dealt:N (damage of one element), taken (damage taken), healed (healing received), regen (% HP per second), lifesteal, dodge, miss, reaction, burn_attackers (stacks). N is an element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning.",
+    "names": "strength (points, 1 = 1% on every hit), crit, crit_damage, speed (attacks per turn, steps of 0.25), mana (mana gain), dealt:N (damage of one element), taken (damage taken), healed (healing received), regen (% HP per turn), lifesteal, dodge, miss, reaction, burn_attackers (stacks). N is an element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning.",
     "on_or_off": "undying (can't drop below 1 HP), unstoppable (cannot be Stunned), endless_burn. Use 1."
   },
   "relics": {
@@ -133,7 +134,7 @@
     "RuleRelicEffect": "Used by the 100 relics of the Nature and Mech set. All numbers are in values, and text shows them as {{name}}. Names that start with cost_ are the drawback. Change the numbers freely; rule switches on behaviour that is in the code.",
     "mods": "A list of plain stat changes: who gets it, when, which stat, and the name of the number in values (with - in front for less).",
     "mods_who": "all (heroes and You), heroes, enemies, class:N, element:N, type:N, front, back, merged, pure, alone, mono, purist, led, column. Join two with &. class: 0 Warrior, 1 Sentinel, 2 Ranger, 3 Mage, 4 Assassin, 6 Cleric. element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning. type: 1 Nature, 2 Mech.",
-    "mods_when": "always, opening (first 10 seconds), late (after that), healthy, hurt (below half HP), grow (times the stacks), stacked (at least one stack).",
+    "mods_when": "always, opening (first 2 turns), late (after that), healthy, hurt (below half HP), grow (times the stacks), stacked (at least one stack).",
     "mods_stat": "atk, mag, arm, mr, crit, res, res:N, hp, speed (attacks per turn), dealt, dealt:N, basic, taken, taken:N, steal, heal, heal:N, healed, shield, react, status:N, regenp, mregen, regen, smana, maxmana.",
     "guideline": "Benefit and drawback per rarity: Common +15 / -8, Rare +22 / -10, Epic +30 / -15, Legendary +45 / -20."
   },

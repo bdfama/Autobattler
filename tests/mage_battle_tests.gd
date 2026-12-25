@@ -34,8 +34,8 @@ func _totem(rule: String, values: Dictionary = {}, element: int = CardData.Eleme
 	data.id = StringName("test_" + rule)
 	data.display_name = "Test " + rule
 	data.element = element as CardData.Element
-	data.max_hp = 1000
-	data.attack = 50
+	data.max_hp = 200
+	data.attack = 10
 	data.totem = true
 	data.totem_rule = StringName(rule)
 	data.totem_values = values
@@ -151,7 +151,7 @@ func _test_companion_hold_and_auto() -> void:
 	for i in 3:
 		sim.run_turn()
 	var row: Dictionary = sim.ready_skills()[0]
-	t.check(row["time_left"] == 1.0 and row["seconds"] == 0.0 and row["playable"], "a companion's card does not expire")
+	t.check(row["time_left"] == 1.0 and row["turns"] == 0 and row["playable"], "a companion's card does not expire")
 	var before: float = sim.mult.value()
 	var second: Dictionary = sim._hero_entry(unit, 1)
 	t.check(t.cast_skill(sim, unit) and sim.mult.value() > before, "its card raises the Mult")
@@ -212,7 +212,7 @@ func _test_companion_support() -> void:
 				t.check(sim.commander.get_status(BattleUnit.Status.REGEN) > 0, "buff %d" % buff)
 			HeroSkill.Buff.THORNS:
 				t.check(sim.commander.get_status(BattleUnit.Status.THORNS) > 0, "buff %d" % buff)
-		_steps(sim, HeroSkill.BUFF_TURNS * sim.turn_ticks() + TPS)
+		_steps(sim, (HeroSkill.BUFF_TURNS + 1) * sim.turn_ticks())
 		t.check(unit.buffs.is_empty() and sim.commander.buffs.is_empty(), "buff %d wears off" % buff)
 
 
@@ -281,7 +281,7 @@ func _test_companion_relics() -> void:
 func _test_totem_piece() -> void:
 	var sim := _fight([], {Vector2i(3, 6): _totem("taunt", {}, 0, 2)}, [Vector2i(3, 5)], [], 3)
 	var totem := sim.units[0]
-	var wanted := int(round(int(round(1000 * t.lib.rules.level_multiplier(2))) * pow(t.lib.rules.totem_hp_per_act, 2)))
+	var wanted := int(round(int(round(200 * t.lib.rules.level_multiplier(2))) * pow(t.lib.rules.totem_hp_per_act, 2)))
 	t.check(totem.max_hp == wanted and totem.hp == wanted and totem.attack == 0, "totem HP grows with level and world")
 	var before := sim.living(BattleSim.Team.ENEMY)[0].hp
 	totem.stun_ticks = 3

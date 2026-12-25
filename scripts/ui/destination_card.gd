@@ -65,11 +65,16 @@ func _choices_strip(window: Vector2) -> Control:
 	var choices: Array = RunState.choices_ahead(node.index).get(node.index, [])
 	if not big:
 		choices = ChoiceKit.headlines(choices)
-	if choices.is_empty():
+	choices = ChoiceKit.of_node(node, choices)
+	var boss := big and node.type == MapNode.Type.BOSS
+	if choices.is_empty() and not boss:
 		return null
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 0)
-	rows.add_child(_strip_label("You choose", UiKit.MUTED, true))
+	if boss:
+		_add_chest_lines(rows)
+	if not choices.is_empty():
+		rows.add_child(_strip_label("You choose", UiKit.MUTED, true))
 	var row: HBoxContainer = null
 	var used := 0.0
 	for choice: Dictionary in choices:
@@ -101,6 +106,21 @@ func _choices_strip(window: Vector2) -> Control:
 		(box as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(rows)
 	return plate
+
+
+## The boss gives a chest: what raises its class and where you stand.
+func _add_chest_lines(rows: VBoxContainer) -> void:
+	var hint := _strip_label("Chest class: fewer turns, less time", UiKit.GOLD, true)
+	hint.name = "ChestHint"
+	rows.add_child(hint)
+	var progress := RunState.chest_progress()
+	if progress.is_empty():
+		return
+	var turns: int = progress["turns"]
+	var so_far := _strip_label("Chest so far: %s, %d turn%s, %s" % [ChestRating.letter(progress["grade"]),
+		turns, "" if turns == 1 else "s", ChestView.clock(ceili(progress["seconds"]))], UiKit.INK)
+	so_far.name = "ChestSoFar"
+	rows.add_child(so_far)
 
 
 func _strip_label(text: String, color: Color, is_heading: bool = false) -> Label:

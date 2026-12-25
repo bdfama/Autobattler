@@ -1,5 +1,5 @@
 extends RefCounted
-## The Warrior's own cards, Lone Wolf as damage reduction and HP texts about the Player.
+## The Warrior's own cards, the Lone Wolf skills, the damage You take and HP texts about the Player.
 ## Part of tests/run_tests.gd.
 
 const HIGH_HP := 100000
@@ -57,7 +57,7 @@ func _test_strikes() -> void:
 func _test_berserk() -> void:
 	var effect := t.card("berserk").effects[0] as StatModEffect
 	t.check(effect.get_stats(0)["speed"] == 1.0 and effect.get_stats(1)["speed"] == 1.5
-		and effect.get_seconds(1) == 6.0, "Berserk: 1 then 1.5 attacks a turn for 6 s")
+		and effect.get_turns(1) >= 1.0, "Berserk: 1 then 1.5 attacks a turn")
 	var sim := _fight()
 	var hero := sim.units[0]
 	var before := hero.attack_interval_ticks()
@@ -74,23 +74,30 @@ func _test_tidal_guard() -> void:
 	t.check(hero.block == 2 and sim.commander.block == 3, "Tidal Guard block: %d / %d" % [hero.block, sim.commander.block])
 
 
+## Nothing waits for an empty board any more: a fixed share of each hit, and two skills of the Mage.
 func _test_lone_wolf() -> void:
+	var shares := {&"warrior": 0.25, &"mage": 0.56}
+	for id: StringName in shares:
+		var sim: BattleSim = t._solo(t._you([]))
+		var you := sim.commander
+		var foe := sim.living(BattleSim.Team.ENEMY)[0]
+		foe.element = CardData.Element.NEUTRAL
+		sim.damage_taken = t.lib.classes[id].damage_taken
+		you.max_hp = 1000
+		you.hp = 1000
+		sim.deal_damage(foe, you, 400)
+		t.check(1000 - you.hp == roundi(400 * shares[id]), "%s takes a fixed share: %d" % [id, 1000 - you.hp])
+	var hunt: CardData = t.lib.player_skills[&"lone_wolf_dark"]
+	var guard: CardData = t.lib.player_skills[&"lone_wolf_light"]
+	t.check(hunt.element == CardData.Element.DARK and guard.element == CardData.Element.LIGHT
+		and t.lib.classes[&"mage"].skill_pool.has(hunt) and t.lib.classes[&"mage"].skill_pool.has(guard), "one per element, in the pool of the Mage")
+	t.check(hunt.build_description().contains("You ") and not hunt.build_description().contains("hero"), "it is for You: " + hunt.build_description())
 	var sim: BattleSim = t._solo(t._you([]))
-	var you := sim.commander
-	var toughness: float = 1.0 + 4 * t.lib.rules.lone_wolf_hp
-	var foe := sim.living(BattleSim.Team.ENEMY)[0]
-	you.hp = 50
-	sim.lose_hp(you, 32, "Burn", foe)
-	t.check(you.max_hp == 50 and you.hp == 50 - int(round(32 / toughness)), "Lone Wolf softens damage: %d" % you.hp)
-	you.hp = 50
-	sim.lose_hp(you, 10, "Sacrifice")
-	t.check(you.hp == 40, "a cost You pay is paid in full: %d" % you.hp)
-	you.hp = 50
-	foe.element = CardData.Element.NEUTRAL
-	sim.deal_damage(foe, you, 40)
-	var soft := 50 - you.hp
-	var plain: float = 40 * t.lib.rules.solo_damage_factor
-	t.check(soft > 0 and soft < plain, "hits are softer: %d, without Lone Wolf %.0f" % [soft, plain])
+	hunt.effects[0].apply(sim, sim.commander, 0)
+	t.check(sim.commander.strength_total() == 60, "Hunt gives Strength: %d" % sim.commander.strength_total())
+	sim = t._solo(t._you([]))
+	guard.effects[0].apply(sim, sim.commander, 0)
+	t.check(sim.commander.mod_of("taken") == -35.0, "Guard softens hits")
 
 
 func _test_texts() -> void:

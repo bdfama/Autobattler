@@ -10,7 +10,7 @@
 
 [sub_resource type="Resource" id="Resource_31h12"]
 script = ExtResource("2_sk4rx")
-amount = 130
+amount = 26
 per_level = 0
 target = 2
 
@@ -31,8 +31,8 @@ element = 4
 block = 1
 art = ExtResource("9_art")
 board_scale = 1.5
-max_hp = 1181
-attack = 100
+max_hp = 236
+attack = 20
 attack_interval = 1.2
 on_hit_effects = Array[ExtResource("1_mm7ln")]([SubResource("Terms_1")])
 ability_name = "Shadow Cleave"

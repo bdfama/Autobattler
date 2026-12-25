@@ -39,8 +39,8 @@ const REACH_TEXT := {
 @export_multiline var role: String = ""
 
 @export_group("Level 1 stats")
-@export var max_hp: int = 700
-@export var attack: int = 70
+@export var max_hp: int = 140
+@export var attack: int = 14
 @export var attack_interval: float = 1.0
 @export var attack_range: int = 1
 @export var crit_chance: int = 5
@@ -84,6 +84,8 @@ const REACH_TEXT := {
 @export var power_factor: float = 1.0
 ## Kind of damage of the skills in the damage monitor (attacks or magic).
 @export var magic_damage: bool = false
+## Extra Block that a skill with a shield gives: the front and support classes.
+@export var skill_block: int = 0
 ## Shapes of the damaging skills, used in turn (HeroSkill.shape_of). The player aims them.
 @export var shapes: Array[CardData.AimShape] = [CardData.AimShape.CIRCLE]
 ## Scales the radius of this class's circles.
@@ -91,6 +93,18 @@ const REACH_TEXT := {
 @export var support_reach: Reach = Reach.SELF
 ## Part of the power each target gets; lower for skills that reach many.
 @export var support_share: float = 1.0
+
+
+## Where the skill power comes from, in words.
+func power_source() -> String:
+	match scaling:
+		Scaling.STRENGTH:
+			return "%d%% of its attack." % roundi(power_factor * 100.0)
+		Scaling.STRENGTH_CRIT:
+			return "%d%% of its attack, and more with Crit." % roundi(power_factor * 100.0)
+		Scaling.DEFENSE_HP:
+			return "It grows with max HP."
+	return "It grows with its level; attack does not count."
 
 
 ## Skill power of a unit with these stats: 1.0 power in HeroSkill.TEMPLATES is this much
@@ -101,9 +115,9 @@ func skill_power(p_attack: float, crit: int, magic: int, p_armor: int, hp: float
 		Scaling.STRENGTH_CRIT:
 			value = p_attack * (1.0 + crit / 100.0)
 		Scaling.MAGIC:
-			value = 70.0 * (1.0 + 0.7 * (level - 1)) * (1.0 + magic / 100.0)
+			value = 14.0 * (1.0 + 0.7 * (level - 1)) * (1.0 + magic / 100.0)
 		Scaling.MAGIC_DEFENSE:
-			value = 60.0 * (1.0 + 0.7 * (level - 1)) * (1.0 + (magic + p_armor) / 100.0)
+			value = 12.0 * (1.0 + 0.7 * (level - 1)) * (1.0 + (magic + p_armor) / 100.0)
 		Scaling.DEFENSE_HP:
 			value = 0.06 * hp * (1.0 + p_armor / 100.0)
 	return value * power_factor

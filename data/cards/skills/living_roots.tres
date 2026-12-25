@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/moss_wrap.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"living_roots"
+display_name = "Living Roots"
+kind = 5
+element = 1
+rarity = 1
+bonus_stats = {
+"regen": 0.5
+}
+flavor_text = "Slowly, everything grows back."
+art = ExtResource("art")

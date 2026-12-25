@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"anchor_vine"
-values = {"stun": 1.0, "turns": 1.0, "taken": 15.0}
+values = {"stun": 0.5, "turns": 1.0, "taken": 15.0}
 mods = Array[Dictionary]([{"who": "back", "when": "always", "stat": "taken", "value": "-taken"}])
-text = "A melee enemy that reaches a middle or back hero is pulled to your nearest front hero, Stunned and Shocked for a short time. Back heroes take {taken}% less damage."
+text = "A melee enemy that reaches a middle or back hero is pulled to your nearest front hero, Stunned for half a turn and Shocked for 1 turn. Back heroes take {taken}% less damage."
 growth = 0
 max_stacks = 0
 needs = ""

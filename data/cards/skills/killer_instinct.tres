@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/shadow_fang.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"killer_instinct"
+display_name = "Killer Instinct"
+kind = 5
+element = 4
+rarity = 2
+bonus_crit = 8
+bonus_stats = {
+"crit_damage": 25
+}
+flavor_text = "One good hit is enough."
+art = ExtResource("art")

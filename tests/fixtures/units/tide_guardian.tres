@@ -6,8 +6,8 @@
 
 [sub_resource type="Resource" id="Resource_i642b"]
 script = ExtResource("2_l8y4a")
-amount = 200
-per_level = 80
+amount = 40
+per_level = 16
 target = 3
 
 [resource]
@@ -16,8 +16,8 @@ id = &"tide_guardian"
 display_name = "Tide Guardian"
 element = 1
 unit_class = 1
-max_hp = 1000
-attack = 40
+max_hp = 200
+attack = 8
 attack_interval = 1.2
 ability_name = "Tidal Shield"
 ability_mana = 50

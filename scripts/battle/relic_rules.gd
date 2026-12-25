@@ -237,7 +237,7 @@ func _setup_hero(_sim: BattleSim, unit: BattleUnit) -> void:
 		for stat: String in ["hp", "str"]:
 			_timed.append({"unit": unit, "source": {}, "stat": stat, "amount": val(&"forced_fusion", "power"), "until": NEVER})
 	if has(&"stat_swap"):
-		unit.strength += int(round(unit.attack * val(&"stat_swap", "share") / 100.0))
+		unit.strength += int(round(unit.attack * BattleUnit.POINTS_PER_FLAT * val(&"stat_swap", "share") / 100.0))
 	if has(&"zero_mana"):
 		unit.max_mana = 0
 		unit.mana = 0
@@ -488,7 +488,7 @@ func on_start(sim: BattleSim) -> void:
 		for unit in team:
 			if unit.is_merged():
 				var as_bio_overclock := _as(sim, &"bio_overclock")
-				sim.heal(unit, int(unit.max_hp * val(&"bio_overclock", "heal") / 100.0), unit)
+				sim.heal(unit, roundi(unit.max_hp * val(&"bio_overclock", "heal") / 100.0), unit)
 				sim.restore_source(as_bio_overclock)
 				for foe in _near(sim, unit, 3):
 					sim.add_status(foe, BattleUnit.Status.WEAK, 1)
@@ -509,7 +509,7 @@ func val_or(rule: StringName, key: String) -> float:
 
 func after_jump(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.flags.has("flank") and val(&"flanking", "cost_taken") > 0.0:
-		add_timed(sim, unit, "taken", val(&"flanking", "cost_taken"), 5.0)
+		add_timed(sim, unit, "taken", val(&"flanking", "cost_taken"), 1.0)
 
 
 ## Runs at the start of every tick.
@@ -542,7 +542,7 @@ func _on_late(sim: BattleSim) -> void:
 	var team := _heroes(sim)
 	if has(&"borrowed_time"):
 		for unit in team:
-			var loss := int(unit.max_hp * val(&"borrowed_time", "cost_hp") / 100.0)
+			var loss := roundi(unit.max_hp * val(&"borrowed_time", "cost_hp") / 100.0)
 			unit.flags["no_heal"] = sim.tick + sim.ticks(val(&"borrowed_time", "cost_turns"))
 			if loss > 0:
 				sim.lose_hp(unit, loss, "Borrowed time")
@@ -593,13 +593,13 @@ func on_turn_end(sim: BattleSim) -> void:
 		var as_shifting_sands := _as(sim, &"shifting_sands")
 		_shuffle(sim, team)
 		sim.restore_source(as_shifting_sands)
-	if has(&"overtime_panic") and not opening:
+	if has(&"panic_button") and not opening:
 		for unit in sim.units:
 			if unit.is_alive():
 				var key := "taken" if unit.team == BattleSim.Team.ENEMY else "cost_taken"
-				add_timed(sim, unit, "taken", val(&"overtime_panic", key), -1.0)
-				add_timed(sim, unit, "healed", -val(&"overtime_panic", "healed"), -1.0)
-		_flash(sim, &"overtime_panic")
+				add_timed(sim, unit, "taken", val(&"panic_button", key), -1.0)
+				add_timed(sim, unit, "healed", -val(&"panic_button", "healed"), -1.0)
+		_flash(sim, &"panic_button")
 	if has(&"drone") and turn % int(val(&"drone", "every")) == 0:
 		for unit in team:
 			if is_type(unit, UnitData.HeroType.MECH):
@@ -619,12 +619,12 @@ func on_turn_end(sim: BattleSim) -> void:
 			if sim.can_act(unit) and unit.max_mana > 0 \
 					and _ready_for(sim, "blood" + unit.id, val(&"blood_mana", "every")):
 				var before := unit.hp
-				unit.hp = maxi(unit.hp - int(unit.hp * val(&"blood_mana", "price") / 100.0), 1)
+				unit.hp = maxi(unit.hp - roundi(unit.hp * val(&"blood_mana", "price") / 100.0), 1)
 				sim.report_hp(unit, "Blood", unit.hp - before)
 				sim.cast_all(unit)
 	for unit in team:
 		if unit.flags.has("hologram"):
-			sim.lose_hp(unit, maxi(int(unit.max_hp * val_or(&"phoenix_chip", "cost_drain") / 100.0), 0), "Hologram")
+			sim.lose_hp(unit, maxi(roundi(unit.max_hp * val_or(&"phoenix_chip", "cost_drain") / 100.0), 0), "Hologram")
 		if has(&"shield_sword") and unit.block > 0:
 			unit.block = maxi(unit.block - int(val(&"shield_sword", "cost_decay")), 0)
 	_expire_timed(sim)
@@ -663,13 +663,13 @@ func _wake(sim: BattleSim, unit: BattleUnit) -> void:
 	elif unit.flags.has("phoenix"):
 		unit.flags.erase("phoenix")
 		unit.flags["hologram"] = true
-		unit.hp = maxi(int(unit.max_hp * val(&"phoenix_chip", "hp") / 100.0), 1)
+		unit.hp = maxi(roundi(unit.max_hp * val(&"phoenix_chip", "hp") / 100.0), 1)
 		sim.report_hp(unit, "Phoenix", unit.hp)
 		add_timed(sim, unit, "speed", val(&"phoenix_chip", "attacks"), -1.0)
 	elif unit.flags.has("pod"):
 		unit.flags.erase("pod")
 		var as_stasis_pod := _as(sim, &"stasis_pod")
-		sim.heal(unit, int(unit.max_hp * val(&"stasis_pod", "hp") / 100.0), unit)
+		sim.heal(unit, roundi(unit.max_hp * val(&"stasis_pod", "hp") / 100.0), unit)
 		sim.restore_source(as_stasis_pod)
 		if unit.max_mana > 0:
 			sim.add_mana(unit, int(unit.max_mana * val(&"stasis_pod", "hp") / 100.0))
@@ -693,7 +693,7 @@ func save(sim: BattleSim, unit: BattleUnit) -> bool:
 	if has(&"phoenix_chip") and not gone and _ready_for(sim, "phoenix", -1.0):
 		unit.hp = 1
 		unit.flags["phoenix"] = true
-		_encase(sim, unit, 3.0)
+		_encase(sim, unit, 1.0)
 		_flash(sim, &"phoenix_chip")
 		return true
 	return false
@@ -710,8 +710,8 @@ func hit_element(sim: BattleSim, source: BattleUnit, element: int, basic: bool) 
 
 func wheel(sim: BattleSim, source: BattleUnit, target: BattleUnit, element: int) -> float:
 	var factor := BattleSim.element_factor(sim.rules, element, target.element)
-	if has(&"paradox") and (BattleSim.WHEEL.get(element, -1) == target.element or BattleSim.WHEEL.get(target.element, -1) == element):
-		factor = sim.rules.element_weak if factor > 1.0 else sim.rules.element_strong
+	if has(&"paradox") and factor != 1.0:
+		factor = sim.rules.element_same if factor > 1.0 else sim.rules.element_strong
 	if source.team == BattleSim.Team.PLAYER:
 		if has(&"verdict") and element == CardData.Element.LIGHT and target.element == CardData.Element.DARK:
 			factor = val(&"verdict", "factor")
@@ -775,7 +775,7 @@ func absorb(sim: BattleSim, target: BattleUnit, total: int) -> int:
 	if has(&"tether") and target.id == String(_once.get("weak", "")):
 		var strong := sim.find_unit(String(_once["strong"]))
 		if strong != null and strong.is_alive() and total > 1:
-			var moved := int(total * val(&"tether", "share") / 100.0)
+			var moved := roundi(total * val(&"tether", "share") / 100.0)
 			sim.lose_hp(strong, maxi(moved / 2, 1), "Link")
 			return total - moved
 	return total
@@ -815,7 +815,7 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			and target.hp < target.max_hp * val(&"bounty", "execute") / (200.0 if target.is_boss else 100.0):
 		var as_bounty := _as(sim, &"bounty")
 		sim.lose_hp(target, target.hp, "Execute", source)
-		add_timed(sim, source, "speed", val(&"bounty", "attacks"), 3.0)
+		add_timed(sim, source, "speed", val(&"bounty", "attacks"), 1.0)
 		sim.restore_source(as_bounty)
 		_flash(sim, &"bounty")
 		return
@@ -826,7 +826,7 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			sim.restore_source(as_superconductor)
 		if has(&"overcharge") and not basic and blocked > 0:
 			var as_overcharge := _as(sim, &"overcharge")
-			sim.lose_hp(target, int(blocked * val(&"overcharge", "shield") / 100.0), "Overcharge", source)
+			sim.lose_hp(target, roundi(blocked * val(&"overcharge", "shield") / 100.0), "Overcharge", source)
 			sim.restore_source(as_overcharge)
 	if has(&"cryo") and element == CardData.Element.WATER and target.is_alive() and _ready_for(sim, "cryo" + target.id, 0.2):
 		var stacks := int(target.flags.get("cryo", 0)) + 1
@@ -859,13 +859,13 @@ func _hero_was_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, remov
 	if has(&"karma") and removed + blocked > target.max_hp * val(&"karma", "limit") / 100.0 and source.is_alive():
 		sim.add_status(source, BattleUnit.Status.WEAK, 1)
 		var as_karma := _as(sim, &"karma")
-		sim.lose_hp(source, int((removed + blocked) * val(&"karma", "damage") / 100.0), "Karma", target)
+		sim.lose_hp(source, roundi((removed + blocked) * val(&"karma", "damage") / 100.0), "Karma", target)
 		sim.restore_source(as_karma)
 		_flash(sim, &"karma")
 	if has(&"thorn_converter") and target.data.unit_class == UnitData.UnitClass.SENTINEL and source.is_alive():
 		if blocked > 0:
 			var as_thorn_converter := _as(sim, &"thorn_converter")
-			sim.lose_hp(source, maxi(int(blocked * val(&"thorn_converter", "reflect") / 100.0), 1), "Thorn Armor", target)
+			sim.lose_hp(source, maxi(roundi(blocked * val(&"thorn_converter", "reflect") / 100.0), 1), "Thorn Armor", target)
 			sim.restore_source(as_thorn_converter)
 	if not target.is_alive() or sim.finished:
 		return
@@ -884,10 +884,10 @@ func _hero_was_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, remov
 
 ## Damage around a hero, as damage of that hero.
 func _blast(sim: BattleSim, unit: BattleUnit, amount: float, element: int, reach: int) -> void:
-	if amount < 1.0:
+	if amount < 0.5:
 		return
 	for foe in _near(sim, unit, reach):
-		sim.relic_damage(unit, foe, int(amount), element)
+		sim.relic_damage(unit, foe, roundi(amount), element)
 
 
 func _near(sim: BattleSim, unit: BattleUnit, reach: int) -> Array[BattleUnit]:
@@ -945,7 +945,7 @@ func _enemy_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 		var as_compost := _as(sim, &"compost")
 		var weakest := sim.get_targets(sim.commander, Effect.Target.WEAKEST_ALLY)
 		if not weakest.is_empty():
-			sim.heal(weakest[0], int(weakest[0].max_hp * val(&"compost", "heal") / 100.0), weakest[0])
+			sim.heal(weakest[0], roundi(weakest[0].max_hp * val(&"compost", "heal") / 100.0), weakest[0])
 		if next != null and poison > 1:
 			sim.add_status(next, BattleUnit.Status.POISON, poison / 2)
 		sim.restore_source(as_compost)
@@ -976,7 +976,7 @@ func _hero_died(sim: BattleSim, unit: BattleUnit) -> void:
 	if has(&"overgrowth") and is_type(unit, UnitData.HeroType.NATURE):
 		var as_overgrowth := _as(sim, &"overgrowth")
 		for foe in _near(sim, unit, 2):
-			sim.relic_damage(unit, foe, int(unit.max_hp * val(&"overgrowth", "damage") / 100.0), CardData.Element.EARTH)
+			sim.relic_damage(unit, foe, roundi(unit.max_hp * val(&"overgrowth", "damage") / 100.0), CardData.Element.EARTH)
 			if foe.is_alive() and not sim.finished:
 				sim.add_status(foe, BattleUnit.Status.STUN, GameRules.stun_units(HeroSkill.STUN_TURNS))
 				sim.add_status(foe, BattleUnit.Status.POISON, int(val(&"overgrowth", "poison")))
@@ -1004,7 +1004,7 @@ func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 		factor *= 1.0 - val(&"overheal", "cost_low") / 100.0
 	var result := int(round(amount * factor))
 	if has(&"blood_mana") and not target.is_commander and val(&"blood_mana", "cost_max_hp") > 0.0:
-		result = clampi(int(target.max_hp * val(&"blood_mana", "cost_max_hp") / 100.0) - target.hp, 0, result)
+		result = clampi(roundi(target.max_hp * val(&"blood_mana", "cost_max_hp") / 100.0) - target.hp, 0, result)
 	if has(&"overheal") and not target.is_commander:
 		target.flags["overheal"] = float(target.flags.get("overheal", 0.0)) + maxi(result - (target.max_hp - target.hp), 0)
 	if has(&"symbiotic") and source.data != null and source.team == BattleSim.Team.PLAYER and is_type(source, UnitData.HeroType.NATURE) \
@@ -1015,7 +1015,7 @@ func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 					or sim.cells_apart(hero.cell, source.cell) < sim.cells_apart(friend.cell, source.cell)):
 				friend = hero
 		if friend != null:
-			add_timed(sim, friend, "speed", val(&"symbiotic", "attacks"), 4.0)
+			add_timed(sim, friend, "speed", val(&"symbiotic", "attacks"), 1.0)
 			_cleanse(sim, friend)
 			_flash(sim, &"symbiotic")
 	return result
@@ -1100,7 +1100,7 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 		var weakest := sim.get_targets(unit, Effect.Target.WEAKEST_ALLY)
 		if not weakest.is_empty():
 			var as_tidal_heart := _as(sim, &"tidal_heart")
-			sim.heal(weakest[0], maxi(int(power * val(&"tidal_heart", "heal") / 100.0), 1), unit)
+			sim.heal(weakest[0], maxi(roundi(power * val(&"tidal_heart", "heal") / 100.0), 1), unit)
 			sim.restore_source(as_tidal_heart)
 	if has(&"photosynthesis") and element == CardData.Element.LIGHT:
 		var as_photosynthesis := _as(sim, &"photosynthesis")
@@ -1123,7 +1123,7 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 		for hero in _heroes(sim):
 			if hero.data.unit_class == UnitData.UnitClass.RANGER and goal != null and goal.is_alive() and not sim.finished:
 				var as_turret := _as(sim, &"turret")
-				sim.relic_damage(hero, goal, maxi(int(hero.attack * val(&"turret", "damage") / 100.0), 1), CardData.Element.NEUTRAL)
+				sim.relic_damage(hero, goal, maxi(roundi(hero.attack * val(&"turret", "damage") / 100.0), 1), CardData.Element.NEUTRAL)
 				sim.restore_source(as_turret)
 		_flash(sim, &"turret")
 	if _busy:
@@ -1169,7 +1169,7 @@ func on_reaction(sim: BattleSim, source: BattleUnit, target: BattleUnit, combo: 
 		_flash(sim, &"steam_engine")
 	if has(&"overgrowth_static") and combo.id == &"dawn_bloom" and target.is_alive():
 		var as_overgrowth_static := _as(sim, &"overgrowth_static")
-		sim.relic_damage(source, target, int(val(&"overgrowth_static", "damage") + 50 * source.level), CardData.Element.LIGHT)
+		sim.relic_damage(source, target, roundi(val(&"overgrowth_static", "damage") + 10 * source.level), CardData.Element.LIGHT)
 		if target.is_alive() and not sim.finished:
 			sim.add_status(target, BattleUnit.Status.STUN, GameRules.stun_units(val(&"overgrowth_static", "stun")))
 		sim.restore_source(as_overgrowth_static)

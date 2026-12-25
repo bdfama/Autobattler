@@ -115,7 +115,7 @@ static func _hero_skill(sim: BattleSim, unit: BattleUnit, entry: Dictionary, aim
 	var power := sim._merged_power(unit, entry["part"]) * sim._timing_factor(hero_class)
 	if sim.relic_rules != null:
 		power *= sim.relic_rules.skill_factor()
-	var amount := HeroSkill.damage(power, HeroSkill.TEMPLATES[index]["damage"], HeroSkill.share_of(source, index))
+	var amount := HeroSkill.exact_damage(power, HeroSkill.TEMPLATES[index]["damage"], HeroSkill.share_of(source, index))
 	sim._magic = hero_class.magic_damage
 	sim._current_element = source.element
 	for foe in sim.skill_aim_targets(unit, aim):
@@ -173,18 +173,18 @@ static func _effect(sim: BattleSim, source: BattleUnit, effect: DamageEffect, le
 		return false
 	for i in effect.hits:
 		for target in sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen):
-			_hit(sim, source, target, effect.get_amount(level), sim.hit_options(effect), hits)
+			_hit(sim, source, target, effect.exact_amount(level), sim.hit_options(effect), hits)
 	return true
 
 
-static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, options: Dictionary,
+static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: float, options: Dictionary,
 		hits: Dictionary) -> void:
 	if target.team != BattleSim.Team.ENEMY or not target.is_alive() or target.summoned or target.flags.has("wake"):
 		return
 	var element: int = sim._current_element if sim._current_element >= 0 else int(source.element)
 	if sim.relic_rules != null:
 		element = sim.relic_rules.hit_element(sim, source, element, false)
-	var damage := sim._scaled(amount) * source.strength_factor()
+	var damage := sim._scaled_hit(amount) * source.strength_factor()
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= sim.rules.weak_factor
 	if not sim._spell.is_empty() and source.is_commander:
@@ -203,13 +203,15 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 		else BattleSim.element_factor(sim.rules, element, target.element)
 	if true_damage:
 		wheel = 1.0
-	damage = sim._target_side(damage * sim.fury(), source, target, element, options, wheel)
+	damage = sim._target_side(damage, source, target, element, options, wheel)
 	var total := maxi(int(round(damage)), 0)
+	var rest := damage - total
 	if target.flags.get("drone", false):
 		total = 0
 	if sim.boss_rules != null:
 		total = sim.boss_rules.incoming(target, total)
-	total = int(round(total * sim._mult_factor(source, target)))
+	if total > 0:
+		total = maxi(int(round((total + rest) * sim._mult_factor(source, target))), 0)
 	var hit: Dictionary = hits.get(target.id, {"unit": target, "hp": target.hp, "damage": 0, "effect": 0})
 	if options.get("strip_block", false):
 		target.block = 0

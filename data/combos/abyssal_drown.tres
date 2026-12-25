@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="Resource_mb460"]
 script = ExtResource("2_ulgug")
-amount = 45
-per_level = 20
+amount = 9
+per_level = 4
 target = 2
 
 [sub_resource type="Resource" id="Terms_1"]

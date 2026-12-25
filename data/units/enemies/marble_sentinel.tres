@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="Resource_0"]
 script = ExtResource("3_damage")
-amount = 80
+amount = 16
 per_level = 0
 
 [sub_resource type="Resource" id="Resource_1"]
@@ -25,8 +25,8 @@ element = 5
 block = 2
 art = ExtResource("9_art")
 unit_class = 1
-max_hp = 932
-attack = 60
+max_hp = 186
+attack = 12
 attack_interval = 1.7
 ability_name = "Aegis of the Sun"
 ability_mana = 60

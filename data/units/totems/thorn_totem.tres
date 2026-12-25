@@ -10,12 +10,12 @@ display_name = "Thorn Totem"
 art = ExtResource("2_art")
 element = 2
 preferred_zone = 0
-max_hp = 750
+max_hp = 150
 attack = 0
 totem = true
 totem_rule = &"thorns"
 totem_values = {
-"damage": 45,
-"damage_up": 30
+"damage": 9,
+"damage_up": 6
 }
 totem_text = "Attackers take {damage} Earth damage."

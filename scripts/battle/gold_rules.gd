@@ -86,18 +86,17 @@ func on_attack(unit: BattleUnit) -> void:
 
 ## A brew of the recipe slot: `plan` and the entries that were in the slot.
 func on_brew(plan: Dictionary, entries: Array[Dictionary]) -> void:
-	var whole: bool = plan["recipe"] != null
-	if not whole and plan["partial"] == null:
+	if plan["recipe"] == null:
 		return
 	var you := _sim().commander.id
-	if whole and _recipe_gold + _recipe_gold_per_right > 0:
+	if _recipe_gold + _recipe_gold_per_right > 0:
 		_pay(RECIPE, you, "", _recipe_gold + _recipe_gold_per_right * int(plan["right"]))
 	for entry in entries:
 		var card: CardInstance = entry["card"]
 		if card == null:
 			continue
 		var amount := card.data.gold_in_recipe + card.data.gold_in_recipe_per_level * (card.effect_level() - 1)
-		_pay(CARD, you, "", amount if whole else ceili(amount / 2.0))
+		_pay(CARD, you, "", amount)
 
 
 func _sim() -> BattleSim:

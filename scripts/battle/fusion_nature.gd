@@ -257,8 +257,8 @@ func _devour(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Battl
 		return hit
 	sim.lose_hp(prey, prey.hp, "Devour", unit)
 	if unit.is_alive():
-		# Strength in points; one step of THORNS_POWER points per THORNS_POWER of skill power.
-		sim.add_status(unit, BattleUnit.Status.STRENGTH, HeroSkill.stacks(made["power"], (made["data"] as FusionSkillData).value("strength_power")) * BattleUnit.THORNS_POWER)
+		# Strength in points, which did not shrink with the flat numbers.
+		sim.add_status(unit, BattleUnit.Status.STRENGTH, HeroSkill.stacks(made["power"], (made["data"] as FusionSkillData).value("strength_power")) * roundi(BattleUnit.POINTS_PER_FLAT))
 		sim.heal(unit, _amount(made, "heal_power"), unit)
 	return hit
 

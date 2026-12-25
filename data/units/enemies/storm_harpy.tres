@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_damage")
-amount = 77
+amount = 15
 per_level = 0
 target = 1
 target_count = 2
@@ -20,8 +20,8 @@ element = 6
 art = ExtResource("9_art")
 unit_class = 3
 preferred_zone = 2
-max_hp = 389
-attack = 40
+max_hp = 78
+attack = 8
 attack_interval = 1.4
 attack_range = 4
 ability_name = "Chain Lightning"

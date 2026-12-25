@@ -29,9 +29,12 @@ func run() -> void:
 	_test_picks()
 	_test_full_pick()
 	_test_death()
+	_test_one_hero_pick()
 	_test_gear_level()
 	_test_wins()
 	_test_places()
+	_test_slots()
+	_test_mage_places()
 	_test_worlds()
 	_test_late_content()
 	_test_old_saves()
@@ -150,6 +153,7 @@ func _test_death() -> void:
 	run_state.deck.append(skill)
 	run_state.equip(skill, dead)
 	skill.locked = true
+	run_state.world_picks = 1 # Two slots.
 	run_state.place_hero(dead, Vector2i(0, 6))
 	run_state.place_hero(revived, Vector2i(1, 6))
 	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 1)[0].index
@@ -183,6 +187,23 @@ func _test_death() -> void:
 		and run_state.replacement_level(2, 1) == 1, "replacement levels")
 
 
+## However many heroes fall against the boss: one choice out of three.
+func _test_one_hero_pick() -> void:
+	run_state.start_run(warrior, 21)
+	run_state.pending_picks.clear()
+	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.type == MapNode.Type.BOSS)[0].index
+	run_state.map[run_state.current_node].encounter = db.library.encounters[&"golem_pair"]
+	var team: Array[CardInstance] = []
+	for card: CardData in run_state.reserve.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO).slice(0, 2):
+		run_state.acquire(card)
+		team.append(run_state.heroes().back())
+	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp), team, {})
+	t.check(team.size() == 2 and _kinds() == [&"deck_hero"] and run_state.next_pick()["why"] == &"boss"
+		and run_state.next_pick()["options"].size() == 3, "two fell and the boss pays a hero: one pick of three: %s" % [_kinds()])
+	run_state.take_pick(0)
+	t.check(run_state.next_pick().is_empty(), "and that is all")
+
+
 func _test_gear_level() -> void:
 	run_state.start_run(warrior, 14)
 	var skill: CardData = db.library.cards[&"fire_attack"]
@@ -199,15 +220,16 @@ func _test_wins() -> void:
 	_win()
 	_win()
 	t.check(_kinds().is_empty(), "nothing on the second place, however many wins")
-	_win(MapNode.Type.BOSS)
-	t.check(_kinds().is_empty(), "nor after a boss there")
 	_win(MapNode.Type.ELITE, 2)
-	t.check(_kinds() == [&"deck_hero", &"recruit"], "the third place and the elite: %s" % [_kinds()])
+	t.check(_kinds() == [&"deck_hero"], "the third place and the elite: one hero: %s" % [_kinds()])
 	_win(MapNode.Type.FIGHT, 3)
 	_win(MapNode.Type.FIGHT, 4)
-	t.check(_kinds().size() == 2, "nothing on places 4 and 5")
+	t.check(_kinds().size() == 1, "nothing on places 4 and 5")
 	_win(MapNode.Type.FIGHT, 5)
-	t.check(_kinds() == [&"deck_hero", &"recruit", &"deck_hero"], "the sixth place: %s" % [_kinds()])
+	t.check(_kinds().size() == 1, "nor on the sixth")
+	_win(MapNode.Type.BOSS, run_state.act_floors() - 1)
+	t.check(_kinds() == [&"deck_hero", &"deck_hero"] and run_state.pending_picks.back()["why"] == &"boss"
+		and run_state.pending_picks.back()["world"] == 1, "the boss of world 1: %s" % [_kinds()])
 	run_state.start_next_act()
 	run_state.pending_picks.clear()
 	# Any kind of place counts: a shop as the third gives it on arrival, a fight only when won.
@@ -222,8 +244,8 @@ func _test_wins() -> void:
 	# A save from the old rule never gets the picks of places it already passed.
 	run_state.world_picks = 0
 	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 3)[0].index
-	run_state.settle_place_picks()
-	t.check(run_state.world_picks == 1 and run_state.places_to_hero_pick() == 2, "place 4: the next one comes at 6")
+	run_state.settle_slots()
+	t.check(run_state.world_picks == 1 and run_state.places_to_hero_pick() == 0, "place 4 of world 2: nothing more in this world")
 	# A full roster: the pick levels one of yours up.
 	run_state.pending_picks.clear()
 	run_state.acquire(db.library.cards[&"briarwyn"])
@@ -254,18 +276,20 @@ func _test_places() -> void:
 		"no eighth")
 	t.check(run_state.can_acquire(cards[0]) and run_state._recruit_pool().all(
 		func(c: CardData) -> bool: return run_state.find_instance(c) != null), "only ones you own")
-	var limits: Array = []
-	for act in [1, 2, 3, 4, 6, 7, 12]:
-		run_state.act = act
-		limits.append(run_state.board_limit())
-	t.check(limits == [3, 4, 5, 5, 5, 6, 6], "board limits on the first floor: %s" % [limits])
-	run_state.act = 1
+	run_state.act = 2
+	run_state.world_picks = 0
 	var heroes: Array = run_state.heroes()
 	for i in 4:
 		t.check(run_state.place_hero(heroes[i], Vector2i(i, 6)) == (i < 3), "hero %d" % i)
 	var totem := CardInstance.new(db.library.cards[&"stone_totem"])
 	run_state.deck.append(totem)
 	t.check(run_state.place_hero(totem, Vector2i(5, 6)), "totems don't count")
+	# A save from older rules with more heroes on the board than there are slots now.
+	heroes[1].level = 3
+	run_state.act = 1
+	run_state.settle_slots()
+	t.check(run_state.board.values().has(heroes[1]) and run_state.board.values().has(totem) and run_state.board.size() == 2
+		and run_state.deck.has(heroes[0]), "the best hero stays, the others wait on the bench")
 	t.check(run_state.place_cost(heroes[0]) == 0 and run_state.place_cost(totem) == totem.get_cost() and heroes[0].get_cost() > 0,
 		"heroes are free to place")
 
@@ -281,22 +305,55 @@ func _stand_on(floor_in_world: int) -> void:
 		func(n: MapNode) -> bool: return n.floor_index == floor_in_world - 1)[0].index
 
 
-func _places(acts_and_floors: Array) -> Array:
-	return acts_and_floors.map(func(at: Array) -> int:
-		run_state.act = at[0]
-		run_state._generate_map()
-		_stand_on(at[1])
-		return run_state.board_limit())
+## Walks through the worlds: the slots at the start, after place 3 and after the boss of each.
+func _slots(player: PlayerClassData, worlds: int) -> Array:
+	run_state.start_run(player, 21)
+	run_state.pending_picks.clear()
+	var slots: Array = []
+	for world in worlds:
+		slots.append(run_state.board_limit())
+		_win(MapNode.Type.FIGHT, 2)
+		slots.append(run_state.board_limit())
+		_win(MapNode.Type.BOSS, run_state.act_floors() - 1)
+		slots.append(run_state.board_limit())
+		run_state.start_next_act()
+	return slots
+
+
+func _test_slots() -> void:
+	var slots := _slots(warrior, 4)
+	t.check(slots == [1, 2, 3, 3, 4, 4, 4, 5, 6, 6, 6, 6], "the hero slots per world: %s" % [slots])
+	t.check(_kinds() == [&"deck_hero", &"deck_hero", &"deck_hero", &"deck_hero", &"deck_hero"], "a hero with every slot: %s" % [_kinds()])
+
+
+func _test_mage_places() -> void:
+	_slots(mage, 4)
+	t.check(_kinds().size() == 6 and _kinds().all(func(k: StringName) -> bool: return k == &"deck_spell"),
+		"two spells in each of the first three worlds, no heroes: %s" % [_kinds()])
+	run_state.start_run(mage, 21)
+	run_state.pending_picks.clear()
+	t.check(run_state.choices_ahead().values().any(func(list: Array) -> bool: return list[0]["id"] == &"spells")
+		and not run_state.choices_ahead().values().any(func(list: Array) -> bool: return list[0]["id"] == &"hero"), "the map says spells")
+	_win(MapNode.Type.FIGHT, 2)
+	var options: Array[CardData] = run_state.next_pick()["options"]
+	t.check(options.size() == 3 and options.all(func(c: CardData) -> bool: return c.is_castable()), "three spells to choose from")
+	var before: int = run_state.deck.size()
+	var known: bool = run_state.find_instance(options[0]) != null
+	run_state.take_pick(0)
+	t.check(run_state.deck.size() == before + (0 if known else 1), "a new spell makes the deck bigger")
+	t.check(run_state.skip_pick() and run_state.pending_picks.is_empty(), "a spell can be turned down")
+	for id: StringName in [&"stone_totem", &"thorn_totem", &"bomb_totem"]:
+		if run_state.find_instance(db.library.cards[id]) == null:
+			run_state.acquire(db.library.cards[id])
+	var fourth: CardData = db.library.cards[&"echo_totem"]
+	t.check(run_state.totems().size() == 3 and not run_state.can_acquire(fourth) and run_state.acquire(fourth).contains("3 totems")
+		and run_state.totems().size() == 3 and run_state.can_acquire(db.library.cards[&"stone_totem"]), "three totems, then only levels")
 
 
 func _test_worlds() -> void:
 	var normal: int = db.library.rules.worlds_per_run
 	for worlds: int in [2, 3]:
 		_set_worlds(worlds)
-		run_state.start_run(warrior, 21)
-		var places := _places([[1, 10], [2, 5], [2, 6], [2, 10], [3, 1], [3, 6], [4, 1]])
-		var wanted: Array = [3, 4, 5, 5, 5, 5, 5] if worlds == 2 else [3, 4, 4, 4, 5, 5, 5]
-		t.check(places == wanted, "%d worlds, places: %s" % [worlds, places])
 		run_state.start_run(warrior, 21)
 		for world in range(1, worlds + 1):
 			t.check(not run_state.is_eternal() and not run_state.cleared_all_acts, "world %d of %d" % [world, worlds])
@@ -416,7 +473,7 @@ func _test_hp() -> void:
 	t.check(run_state.hp == 100, "points come back as HP")
 	run_state.current_node = 0
 	run_state.map[0].encounter = db.library.encounters[&"golem_pair"]
-	run_state.finish_battle("player", PlayerHp.to_points(40) - 3)
+	run_state.finish_battle("player", PlayerHp.to_points(40) - 1)
 	t.check(run_state.hp == 40, "rounded up: %d" % run_state.hp)
 	run_state.finish_battle("player", 5000)
 	t.check(run_state.hp == 100, "never over the maximum")

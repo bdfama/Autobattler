@@ -31,7 +31,7 @@ func _charm(seconds: float, fields: Dictionary = {}) -> CharmData:
 	var charm := CharmData.new()
 	charm.id = &"test_%d" % randi()
 	charm.art = t.lib.charms.values()[0].art
-	charm.charge_seconds = seconds
+	charm.charge_turns = seconds / 5.0
 	for key: String in fields:
 		charm.set(key, fields[key])
 	return charm
@@ -42,10 +42,10 @@ func _test_texts() -> void:
 			and bar_script.pace_of(_charm(5.0)) == "Stall", "pace words")
 	var charm := _charm(5.0)
 	var tip: String = bar_script.tooltip_of(charm)
-	t.check(tip.contains("5s · Stall") and tip.contains(bar_script.ORDER_TEXT), "the tooltip has time, pace and order")
+	t.check(tip.contains("1t · Stall") and tip.contains(bar_script.ORDER_TEXT), "the tooltip has time, pace and order")
 	state.charms.assign([charm])
 	var bar: Control = bar_script.new().setup(false)
-	t.check((bar.get_node("Charm_0/Time/Seconds") as Label).text == "5s", "a seat shows its charge time")
+	t.check((bar.get_node("Charm_0/Time/Seconds") as Label).text == "1t", "a seat shows its charge time")
 	bar.free()
 
 
@@ -71,7 +71,7 @@ func _seat(bar: Control, index: int) -> Control:
 
 func _test_fight() -> void:
 	state.charms.assign([
-		_charm(2.0, {"add": 0.4, "window": &"link", "window_seconds": 8.0, "elements": [1, 2] as Array[int],
+		_charm(2.0, {"add": 0.4, "window": &"link", "window_turns": 1.6, "elements": [1, 2] as Array[int],
 			"guard": &"soften", "guard_amount": 0.5}),
 		_charm(3.0, {"add": 1.0, "condition": &"cards", "need": 9}),
 		_charm(2.0, {"special": &"repeat"}),

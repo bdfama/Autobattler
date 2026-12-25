@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"ashblossom"
 display_name = "Ash Rebirth"
-description = "Turn to ashes for a short time: cannot be targeted or hit. Return behind the weakest enemy with an explosion for {blast} damage."
+description = "Turn to ashes for 1 turn: cannot be targeted or hit. Return behind the weakest enemy with an explosion for {blast} damage."
 values = {"turns": 1.0, "blast_power": 5.5}

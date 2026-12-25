@@ -1,14 +1,21 @@
 class_name PlayerSkillTiles
 extends Control
-## The two skills of the Player beside their figure (keys Q and W): tiles "PlayerSkill_<index>"
-## that fill bottom up, one per row of BattleSim.player_skill_cards(). A ready one names
-## the skill it sets off ("strip" of the row, as on a hand card).
+## The two skills of the Player on the plate (keys Q and W): round medallions
+## "PlayerSkill_<index>", one per row of BattleSim.player_skill_cards(). A dark cover sweeps
+## away while one charges, a ready one has a bright rim and names the skill it sets off
+## ("strip" of the row, as on a hand card). Its energy cost is on a crystal on top; charged but
+## not paid for ("short" of the row) it is grey with a red crystal.
 
 signal pressed(index: int, at: Vector2)
+## The pointer came on or left a medallion.
+signal hover_changed
 
-const AT := Vector2(138, 484)
-const TILE := Vector2(70, 92)
-const GAP := 9.0
+const TILE := Vector2(68, 68)
+const GAP := 12.0
+const COVER := Color(0.04, 0.06, 0.08, 0.76)
+const SHORT_FACE := Color(0.42, 0.42, 0.46)
+const ROUND := "shader_type canvas_item;
+void fragment() { if (distance(UV, vec2(0.5)) > 0.5) { discard; } }"
 const KEYS: Array[String] = ["Q", "W"]
 
 var _tiles: Dictionary = {} ## index -> Button
@@ -18,7 +25,7 @@ var hot: bool = false
 
 func _init() -> void:
 	name = "PlayerSkills"
-	position = AT
+	position = PlateArt.SKILLS_AT
 	size = Vector2(TILE.x * 2 + GAP, TILE.y)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_process(false)
@@ -32,7 +39,8 @@ func set_hot(on: bool) -> void:
 		var card: CardInstance = tile.get_meta(&"skill")
 		var lit: bool = on and tile.get_meta(&"ready", false) and card.data.combo_type == CardData.ComboType.DETONATE
 		(tile.get_node("Heat") as Panel).visible = lit
-		(tile.get_node("Picture") as TextureRect).self_modulate = HandCard.HOT_FACE if lit else Color.WHITE
+		var face := SHORT_FACE if tile.get_meta(&"short", false) else Color.WHITE
+		(tile.get_node("Picture") as TextureRect).self_modulate = HandCard.HOT_FACE if lit else face
 		any = any or lit
 	set_process(any)
 	_process(0.0)
@@ -63,21 +71,34 @@ func refresh(rows: Array[Dictionary]) -> void:
 			(tile.get_node("Element") as TextureRect).texture = MultView.element_icon(card.data.element, 18).texture
 			(tile.get_node("Type") as TextureRect).texture = CardFace.combo_icon(card.data.combo_type, 22).texture
 		var ready: bool = row["ready"]
+		var short: bool = row.get("short", false)
 		tile.set_meta(&"ready", ready)
+		tile.set_meta(&"short", short)
+		(tile.get_node("Picture") as TextureRect).self_modulate = SHORT_FACE if short else Color.WHITE
 		var turns: int = row["turns"]
 		(tile.get_node("State") as Label).text = "" if ready else "%d turn%s" % [turns, "" if turns == 1 else "s"]
-		var blocks := tile.get_node("Blocks") as Control
-		blocks.set_meta(&"count", 0 if ready else row["charge_turns"])
-		blocks.queue_redraw()
-		(tile.get_node("Uncharged") as ColorRect).size.y = 0.0 if ready else roundf(TILE.y * (1.0 - row["charge"]))
+		var cover := tile.get_node("Uncharged") as Control
+		cover.set_meta(&"left", 0.0 if ready else 1.0 - float(row["charge"]))
+		cover.set_meta(&"count", 0 if ready else row["charge_turns"])
+		cover.queue_redraw()
+		var cost := card.get_cost()
+		var price := tile.get_node("Cost") as Control
+		price.visible = cost > 0
+		price.set_meta(&"short", short)
+		(price.get_node("Number") as Label).text = str(cost)
+		price.queue_redraw()
 		var element: CardData.Element = card.data.element
-		var rim := Color.WHITE if row.get("aiming", false) else (UiKit.element_color(element).lightened(0.3) if ready else UiKit.DISABLED_TRIM)
-		if tile.get_meta(&"rim", Color.TRANSPARENT) != rim:
-			tile.set_meta(&"rim", rim)
-			var style := UiKit.panel_style(Color("0c1418"), rim, 3 if ready else 2)
-			for state: String in ["normal", "hover", "pressed"]:
-				tile.add_theme_stylebox_override(state, style)
+		var rim := Color.WHITE if row.get("aiming", false) else PlateArt.BRASS_DARK
+		if ready and not short and not row.get("aiming", false):
+			rim = UiKit.element_color(element).lightened(0.45)
+		tile.set_meta(&"rim", rim)
+		(tile.get_node("Rim") as Control).queue_redraw()
 		_show_strip(tile, row.get("strip", ["", "", Color.WHITE]))
+
+
+## The part of the medallion that is still dark, 0..1.
+func uncharged(index: int) -> float:
+	return (_tiles[index] as Button).get_node("Uncharged").get_meta(&"left", 0.0)
 
 
 func is_ready(index: int) -> bool:
@@ -103,43 +124,12 @@ func _make(index: int) -> Button:
 	tile.position = Vector2(index * (TILE.x + GAP), 0)
 	tile.size = TILE
 	tile.focus_mode = Control.FOCUS_NONE
-	var heat := Panel.new()
-	heat.name = "Heat"
-	heat.show_behind_parent = true
-	heat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	heat.size = TILE
-	var halo := StyleBoxFlat.new()
-	halo.bg_color = HandCard.HOT_COLOR
-	halo.set_expand_margin_all(3)
-	halo.shadow_color = Color(HandCard.HOT_COLOR, 0.75)
-	halo.shadow_size = 14
-	heat.add_theme_stylebox_override("panel", halo)
-	heat.visible = false
-	tile.add_child(heat)
-	var picture := TextureRect.new()
-	picture.name = "Picture"
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.position = Vector2(2, 2)
-	picture.size = TILE - Vector2(4, 4)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(picture)
-	var cover := ColorRect.new()
-	cover.name = "Uncharged"
-	cover.color = Color(0.05, 0.07, 0.09, 0.72)
-	cover.size = Vector2(TILE.x, 0)
-	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(cover)
-	var blocks := Control.new()
-	blocks.name = "Blocks"
-	blocks.size = TILE
-	blocks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	blocks.draw.connect(func() -> void:
-		var count: int = blocks.get_meta(&"count", 0)
-		for i in range(1, count):
-			blocks.draw_rect(Rect2(0, roundf(TILE.y * i / count) - 1, TILE.x, 3), UiKit.INK))
-	tile.add_child(blocks)
-	for part: Array in [["State", "", Vector2(0, TILE.y - 28), Vector2(TILE.x, 26), 24], ["Key", KEYS[index % 2], Vector2(TILE.x - 18, 2), Vector2(16, 16), 16]]:
+	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		tile.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_add_heat(tile)
+	_add_face(tile)
+	for part: Array in [["State", "", Vector2(0, TILE.y * 0.5 - 13), Vector2(TILE.x, 26), 24],
+			["Key", KEYS[index % 2], Vector2(TILE.x - 14, TILE.y - 18), Vector2(18, 18), 16]]:
 		var label := HandCard._pixel_label(part[4])
 		label.name = part[0]
 		label.text = part[1]
@@ -147,9 +137,9 @@ func _make(index: int) -> Button:
 		label.size = part[3]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
-		label.add_theme_constant_override("outline_size", 5)
+		label.add_theme_constant_override("outline_size", 6)
 		tile.add_child(label)
-	for part: Array in [["Element", Vector2(3, 3), 18.0], ["Type", Vector2(2, 23), 20.0]]:
+	for part: Array in [["Element", Vector2(-4, TILE.y - 18), 20.0], ["Type", Vector2(-5, 2), 20.0]]:
 		var icon := TextureRect.new()
 		icon.name = part[0]
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -158,18 +148,14 @@ func _make(index: int) -> Button:
 		icon.size = Vector2.ONE * part[2]
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(icon)
-	var strip := UiKit.small_label("", 11, Color.WHITE)
-	strip.name = "Strip"
-	strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	strip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	strip.position = Vector2(-2, 30)
-	strip.size = Vector2(TILE.x + 4, 34)
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.visible = false
-	tile.add_child(strip)
-	tile.mouse_entered.connect(func() -> void: SkillInfo.show_for(tile, SkillInfo.of_player(tile.get_meta(&"skill"))))
-	tile.mouse_exited.connect(func() -> void: CardReadout.hide_for(tile))
+	_add_cost(tile)
+	_add_strip(tile)
+	tile.mouse_entered.connect(func() -> void:
+		SkillInfo.show_for(tile, SkillInfo.of_player(tile.get_meta(&"skill")))
+		hover_changed.emit())
+	tile.mouse_exited.connect(func() -> void:
+		CardReadout.hide_for(tile)
+		hover_changed.emit())
 	tile.tree_exiting.connect(func() -> void: CardReadout.hide_for(tile))
 	tile.gui_input.connect(func(event: InputEvent) -> void:
 		if CardZoom.wants(event):
@@ -179,6 +165,123 @@ func _make(index: int) -> Button:
 	add_child(tile)
 	_tiles[index] = tile
 	return tile
+
+
+## The glow of a hot Detonate, behind the medallion.
+func _add_heat(tile: Button) -> void:
+	var heat := Panel.new()
+	heat.name = "Heat"
+	heat.show_behind_parent = true
+	heat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heat.size = TILE
+	var halo := StyleBoxFlat.new()
+	halo.bg_color = HandCard.HOT_COLOR
+	halo.set_corner_radius_all(int(TILE.x))
+	halo.set_expand_margin_all(4)
+	halo.shadow_color = Color(HandCard.HOT_COLOR, 0.75)
+	halo.shadow_size = 12
+	heat.add_theme_stylebox_override("panel", halo)
+	heat.visible = false
+	tile.add_child(heat)
+
+
+## The round picture, the cover of what still charges and the brass rim.
+func _add_face(tile: Button) -> void:
+	var back := Control.new()
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.draw.connect(func() -> void: back.draw_circle(TILE / 2.0, TILE.x / 2.0, PlateArt.WOOD_DARK))
+	tile.add_child(back)
+	var picture := TextureRect.new()
+	picture.name = "Picture"
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	picture.position = Vector2(3, 3)
+	picture.size = TILE - Vector2(6, 6)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = ROUND
+	var material_round := ShaderMaterial.new()
+	material_round.shader = shader
+	picture.material = material_round
+	tile.add_child(picture)
+	var cover := Control.new()
+	cover.name = "Uncharged"
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.draw.connect(_draw_cover.bind(cover))
+	tile.add_child(cover)
+	var rim := Control.new()
+	rim.name = "Rim"
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rim.draw.connect(_draw_rim.bind(tile, rim))
+	tile.add_child(rim)
+
+
+## Dark over what is still to charge, clockwise from the top, with a line per turn.
+func _draw_cover(cover: Control) -> void:
+	var left: float = cover.get_meta(&"left", 0.0)
+	if left <= 0.0:
+		return
+	var center := TILE / 2.0
+	var radius := TILE.x / 2.0 - 2.0
+	if left >= 0.999:
+		cover.draw_circle(center, radius, COVER)
+	else:
+		var pie: PackedVector2Array = [center]
+		for step in 33:
+			pie.append(center + Vector2.from_angle(-PI / 2.0 + TAU * (1.0 - left * (1.0 - step / 32.0))) * radius)
+		cover.draw_colored_polygon(pie, COVER)
+	var count: int = cover.get_meta(&"count", 0)
+	for i in count if count > 1 else 0:
+		cover.draw_line(center, center + Vector2.from_angle(-PI / 2.0 + TAU * i / count) * radius,
+			Color(UiKit.INK, 0.5), 2.0)
+
+
+func _draw_rim(tile: Button, rim: Control) -> void:
+	var color: Color = tile.get_meta(&"rim", PlateArt.BRASS_DARK)
+	var lit: bool = tile.get_meta(&"ready", false) and not tile.get_meta(&"short", false)
+	var center := TILE / 2.0
+	var radius := TILE.x / 2.0
+	rim.draw_arc(center, radius, 0.0, TAU, 48, UiKit.OUTLINE, 9.0)
+	rim.draw_arc(center, radius, 0.0, TAU, 48, PlateArt.BRASS if lit else PlateArt.BRASS_DARK, 5.0)
+	rim.draw_arc(center, radius - 3.0, 0.0, TAU, 48, color, 3.0 if lit else 1.0)
+	if lit:
+		rim.draw_arc(center, radius + 4.0, 0.0, TAU, 48, Color(color, 0.55), 3.0)
+
+
+## The energy it costs, on a crystal over the top of the medallion.
+func _add_cost(tile: Button) -> void:
+	var price := Control.new()
+	price.name = "Cost"
+	price.position = Vector2(TILE.x / 2.0 - 13, -13)
+	price.size = Vector2(26, 28)
+	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	price.visible = false
+	price.draw.connect(func() -> void:
+		PlateArt.crystal(price, price.size / 2.0, price.size, 1.0,
+			EnergyMeter.SHORT if price.get_meta(&"short", false) else EnergyMeter.BLUE))
+	var number := UiKit.heading("", 17, Color.WHITE)
+	number.name = "Number"
+	number.size = price.size
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	number.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	number.add_theme_constant_override("outline_size", 5)
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	price.add_child(number)
+	tile.add_child(price)
+
+
+func _add_strip(tile: Button) -> void:
+	var strip := UiKit.small_label("", 11, Color.WHITE)
+	strip.name = "Strip"
+	strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	strip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	strip.position = Vector2(-4, TILE.y * 0.5 - 8)
+	strip.size = Vector2(TILE.x + 8, 30)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.visible = false
+	tile.add_child(strip)
 
 
 func covers(point: Vector2) -> bool:

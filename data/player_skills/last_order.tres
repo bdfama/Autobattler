@@ -14,8 +14,8 @@ per_level = 10
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("x1")
-amount = 200
-per_level = 50
+amount = 40
+per_level = 10
 target = 7
 
 [resource]
@@ -26,7 +26,7 @@ kind = 3
 element = 3
 combo_type = 2
 rarity = 2
-cost = 0
+cost = 2
 art = ExtResource("a")
 flavor_text = "Not yet. One more swing."
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])

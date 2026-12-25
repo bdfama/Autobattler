@@ -10,5 +10,5 @@ for_class = &"mage"
 order = Array[int]([4, 5, 4, 5])
 text = "Time stops for enemies: a short stun."
 fx = &"hole"
-power = 0.32
+power = 0.8
 stun_turns = 1.0

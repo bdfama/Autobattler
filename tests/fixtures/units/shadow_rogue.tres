@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="Resource_rkhw8"]
 script = ExtResource("2_bm2jr")
-amount = 200
-per_level = 80
+amount = 40
+per_level = 16
 
 [sub_resource type="Resource" id="Resource_7vy1x"]
 script = ExtResource("2_fnme8")
@@ -22,7 +22,7 @@ display_name = "Shadow Rogue"
 element = 4
 unit_class = 4
 preferred_zone = 1
-attack = 60
+attack = 12
 attack_interval = 0.8
 on_hit_effects = Array[ExtResource("1_bxxd5")]([SubResource("Resource_7vy1x")])
 ability_name = "Backstab"

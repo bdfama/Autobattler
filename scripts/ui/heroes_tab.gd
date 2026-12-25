@@ -89,7 +89,7 @@ func refresh() -> void:
 		select(RunState.heroes()[0])
 
 
-func _show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary) -> void:
+func _show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	for tile in _bench.grid.get_children():
 		if tile is HeroTile and not tile.is_queued_for_deletion():
 			tile.set_selected(tile.piece == hero)
@@ -105,7 +105,7 @@ func _show_hero(hero: CardInstance, unit: BattleUnit, bonus: Dictionary) -> void
 		skill_index = 0
 	_detail.set_meta(&"uid", hero.uid)
 	_add_portrait(hero)
-	_add_skills(hero, unit, bonus)
+	_add_skills(hero, unit)
 	_add_slots(hero)
 	_add_stats(unit, hero.is_you)
 
@@ -215,8 +215,8 @@ func _place(parent: Control, label: Label, rect: Rect2) -> void:
 
 
 ## The skills as diamonds; the selected one is explained below them.
-func _add_skills(hero: CardInstance, unit: BattleUnit, bonus: Dictionary) -> void:
-	var halves := HeroPanel.blocks_of(hero, unit, bonus)
+func _add_skills(hero: CardInstance, unit: BattleUnit) -> void:
+	var halves := HeroPanel.blocks_of(hero, unit)
 	_blocks = halves[0] + halves[1]
 	var count := _blocks.size()
 	var few := count <= 3

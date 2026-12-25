@@ -8,19 +8,16 @@ https://claude.ai/artifact/7237WeqpQv1PxDHuhGEPbg
   you choose the slot or throwing it away. Hero skill cards may go in too, your own 2 skills not. The slot keeps
   its cards when a new hand comes; it is empty at the start of a fight.
 - Four cards wait for the Brew button (or End turn); until then they can be dragged into another order or taken back. The elements decide the recipe (any order). It is always a Detonate:
-  cards together x 2 x (Mult + order bonus) x wheel x `power`; then the Mult and the combo start over.
-- Order bonus: +1 Mult per right card, counted from the first, stopping at the first wrong one (Davy's example with
-  Dark Light Dark Light: Dark Dark Light Light = +1). NICE for a recipe, PERFECT at +4.
-- No recipe, but the first 2 or 3 in the right order of one: 50% / 75% of its damage, +2 / +3 Mult, no effect, no wheel, the Mult stays.
+  cards together x 2 x (Mult + 4) x wheel x `power`; then the Mult and the combo start over.
+- The right elements in the wrong order: half the damage (`recipe_wrong_order`), the effects stay. NICE for a recipe, PERFECT in the right order.
 - No recipe: half of the cards together x Mult, on one enemy, no effect, no wheel, and a dull sound. The Mult
   stays (Claude's choice).
 - Damage grows per world (`recipe_act_power`: x1 / x1.5 / x1.8); a card without damage counts as a basic strike of its level.
 - Curses (Hex and others) may go in at Mult x2 or more; brewing burns them out of the deck for good.
-- The result speaks about one recipe: gold = right place, teal = right element in the wrong place.
 - Wheel: only extra damage, never less than x1; which wheel depends on the Mult (`rules.recipe_wheels`).
 - 25 recipes per Player (`data/recipes`, `RecipeData`): 12 with their own skill, 13 dummies that borrow a combo.
-- Book: starts empty; the tab appears after the first find or hint; kept across runs. With 3 of 4 elements right for
-  an unknown recipe the game says so and the book shows those three. The perfect order is known as far as it was found.
+- Book: starts empty; the tab appears after the first find or hint; kept across runs. A hint comes only when
+  the first three are right and just the last one is wrong. The perfect order is known as far as it was found.
 - Pages take the place of charms, 1 of 3. Elites and bosses give upgrades only: a known recipe to Lv 2 (double damage, the maximum) or an element (+50% for every recipe with it, stacks). The shop pack teaches new recipes. All for this run.
 - Charms stay in the repo behind `rules.charms_enabled` (false).
 

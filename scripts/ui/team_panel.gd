@@ -4,9 +4,9 @@ extends Control
 ## hero (or you). Gear moves for free until a fight locks it: click it and click where it
 ## should go, or drag it. A skill on a skill fuses them, a hero on a hero merges them
 ## (MergePopup).
-## The battle screen uses it `docked`: a HeroSummary top left (the HeroPanel is its popup)
-## and a centered PrepChooser with large tiles of the bench or the bag (the screen's step,
-## `set_step`), plus a drop zone bottom right while something from the field is carried.
+## The battle screen uses it `docked`: the EquipScreen (first step, `show_equip`), the HeroRow
+## below the field (second step), a HeroSummary top left (the HeroPanel is its popup) and a drop
+## zone over the row while something from the field is carried.
 ## On the map the Heroes tab of TeamScreen is a `HeroesTab`, which only draws it differently.
 
 ## The team changed (gear moved). The owner redraws what depends on it.
@@ -17,13 +17,14 @@ signal held_changed(piece: CardInstance)
 signal bench_requested(hero: CardInstance)
 ## Why something did not work, for the screen's hint line.
 signal notice(text: String)
-enum Tab { HEROES, GEAR }
-
+## The HeroPanel on the battle screen, under the summary and above the front cells near you.
+const DETAILS_AT := Vector2(12, 232)
 const BENCH_AREA := Vector2(640, 220)
 const BAG_AREA := Vector2(548, 220)
 const SCREEN := Vector2(1280, 720)
-const STASH := Rect2(700, 604, 240, 100) ## Drop zone for what comes off the field.
-const CHOOSER_COLUMNS := 5
+const STASH := Rect2(340, 578, 780, 140) ## Drop zone for what comes off the field.
+## Heroes per row off the battle screen.
+const LIST_COLUMNS := 5
 
 ## Battle preparation: heroes can be picked up and benched; the bench is listed first, then who is
 ## on the field already.
@@ -31,16 +32,19 @@ const CHOOSER_COLUMNS := 5
 var placing: bool = true
 ## Battle layout, see above. Set before adding to the tree.
 var docked: bool = false
-## The preparation step: HEROES while deploying, GEAR while handing out skills.
-var step: Tab = Tab.HEROES
 var summary: HeroSummary
 var held: CardInstance
 var selected: CardInstance
 ## Energy it costs to place a hero (shown on the bench): func(hero) -> int.
 var hero_cost: Callable
-## Docked: false dims a bench hero that costs too much: func(hero) -> bool.
+## Docked: false marks a bench hero that costs too much: func(hero) -> bool.
 var affordable: Callable
-var chooser: PrepChooser
+## Docked: whether a bench hero may take the place of one on the field: func(field, bench) -> bool.
+var can_swap: Callable
+## Docked: they change places: func(field, bench). Not set = heroes don't swap here.
+var swap_places: Callable
+var equip_screen: EquipScreen
+var row: HeroRow
 var stash: PieceArea
 var _stash_label: Label
 var hero_panel: HeroPanel
@@ -66,14 +70,14 @@ func _ready() -> void:
 
 ## The layout off the battle screen; it sets `_bench` and `_bag` (HeroesTab).
 func _build_view() -> void:
-	_bench = PieceArea.new().setup(CHOOSER_COLUMNS, BENCH_AREA, UiKit.TRIM)
-	_bag = PieceArea.new().setup(CHOOSER_COLUMNS, BAG_AREA, UiKit.TRIM)
+	_bench = PieceArea.new().setup(LIST_COLUMNS, BENCH_AREA, UiKit.TRIM)
+	_bag = PieceArea.new().setup(LIST_COLUMNS, BAG_AREA, UiKit.TRIM)
 	add_child(_bench)
 	add_child(_bag)
 
 
 ## Shows the selected hero off the battle screen (null = nothing selected).
-func _show_hero(_hero: CardInstance, _unit: BattleUnit, _bonus: Dictionary) -> void:
+func _show_hero(_hero: CardInstance, _unit: BattleUnit) -> void:
 	pass
 
 
@@ -85,26 +89,9 @@ func _open_skills(hero: CardInstance) -> void:
 
 
 func _build_docked() -> void:
-	_bench = PieceArea.new().setup(CHOOSER_COLUMNS, BENCH_AREA, UiKit.TRIM)
-	_bench.clicked.connect(_on_bench_clicked)
-	_bench.can_drop_check = func(data: Dictionary) -> bool: return placing and data.has("hero_cell")
-	_bench.dropped.connect(func(data: Dictionary) -> void: bench_requested.emit(RunState.board[data["hero_cell"]]))
-	_bag = PieceArea.new().setup(CHOOSER_COLUMNS, BAG_AREA, UiKit.TRIM)
-	_bag.clicked.connect(_on_bag_clicked)
-	_bag.can_drop_check = func(data: Dictionary) -> bool:
-		return data.has("card") and RunState.holder_of(data["card"]) != null
-	_bag.dropped.connect(func(data: Dictionary) -> void: _unequip(data["card"]))
 	hero_panel = HeroPanel.new()
 	add_child(hero_panel)
 	hero_panel.skills_requested.connect(_open_skills)
-	chooser = PrepChooser.new()
-	chooser.name = "Chooser"
-	for area: PieceArea in [_bench, _bag]:
-		var style := UiKit.panel_style(UiKit.INSET, UiKit.TRIM_DARK, 1)
-		style.set_content_margin_all(8)
-		area.add_theme_stylebox_override("panel", style)
-		chooser.body.add_child(area)
-	add_child(chooser)
 	stash = PieceArea.new().setup(1, STASH.size, UiKit.GOLD)
 	stash.name = "Stash"
 	stash.position = STASH.position
@@ -112,7 +99,7 @@ func _build_docked() -> void:
 	_stash_label = UiKit.heading("", 18)
 	_stash_label.custom_minimum_size = Vector2(STASH.size.x - 24, STASH.size.y - 16)
 	_stash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stash_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stash_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP # The cards lie over the rest.
 	_stash_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stash.grid.add_child(_stash_label)
 	stash.clicked.connect(_on_bag_clicked)
@@ -124,49 +111,52 @@ func _build_docked() -> void:
 		else:
 			_unequip(data["card"]))
 	add_child(stash)
+	row = HeroRow.new().setup(self)
+	row.visible = false
+	add_child(row)
+	equip_screen = EquipScreen.new().setup(self)
+	equip_screen.visible = false
+	equip_screen.z_index = 3 # Above the field and what lies beside it.
+	add_child(equip_screen)
 	summary = HeroSummary.new()
 	summary.position = Vector2(12, 56)
 	summary.details_requested.connect(func() -> void: show_details(not hero_panel.visible))
 	add_child(summary)
-	hero_panel.position = Vector2(12, 232) # Under the summary, above the front cells near you.
-	hero_panel.z_index = 3 # Above the bars of the units.
+	hero_panel.position = DETAILS_AT
+	hero_panel.z_index = 4 # Above the bars of the units and the equip screen.
 	summary.z_index = 3
-	chooser.z_index = 3
-	stash.z_index = 3
+	stash.z_index = 2
+	row.z_index = 2
 	move_child(hero_panel, -1)
-	_close_details = UiKit.button("Close", show_details.bind(false), 80)
-	_close_details.position = hero_panel.position + Vector2(HeroPanel.SIZE.x + 4, 0)
+	_close_details = UiKit.button("Close", close_details, 80)
 	_close_details.custom_minimum_size.y = 30
-	_close_details.z_index = 3
+	_close_details.z_index = 4
 	add_child(_close_details)
 	show_details(false)
-	set_step(Tab.HEROES)
 
 
-## Shows the bench or the loose skills in the chooser.
-func set_step(which: Tab) -> void:
-	step = which
-	if not docked or _read_only:
-		return
-	_bench.visible = which == Tab.HEROES
-	_bag.visible = which == Tab.GEAR
-	chooser.set_step(which)
-	_fit_chooser()
+## True while the equip screen is up.
+func equipping() -> bool:
+	return equip_screen != null and equip_screen.visible
 
 
-## The area of the step follows its number of tiles (at most two rows, then it scrolls).
-func _fit_chooser() -> void:
-	for area: PieceArea in [_bench, _bag]:
-		var count := listed_heroes().size() if area == _bench else RunState.bag().size()
-		var tile := PrepTile.HERO_SIZE if area == _bench else PrepTile.GEAR_SIZE
-		var rows := clampi(ceili(count / float(CHOOSER_COLUMNS)), 1, 2)
-		area.custom_minimum_size = Vector2(tile.x * clampi(count, 1, CHOOSER_COLUMNS) + 24, tile.y * rows + 18)
-		area.grid.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
-		area.size_flags_horizontal = Control.SIZE_FILL
-	chooser.reset_size.call_deferred()
+## Opens or leaves the equip screen.
+func show_equip(on: bool) -> void:
+	put_down()
+	equip_screen.visible = on
+	equip_screen.say("")
+	refresh()
 
 
-## The heroes of the preparation: the bench first, then the ones on the field.
+## Closes Details. On the equip screen there is no summary, so nothing stays selected.
+func close_details() -> void:
+	if equipping():
+		select(null)
+	else:
+		show_details(false)
+
+
+## The heroes of the row: the bench first, then the ones on the field.
 func listed_heroes() -> Array[CardInstance]:
 	var listed := RunState.bench()
 	listed.append_array(RunState.board_pieces().filter(RunState.is_on_board))
@@ -191,16 +181,29 @@ func has_partner(piece: CardInstance) -> bool:
 ## Never open while a piece is held or dragged: it lies over the board.
 func show_details(on: bool) -> void:
 	on = on and held == null and selected != null
+	if on:
+		hero_panel.position = _details_position()
+		_close_details.position = hero_panel.position + Vector2(hero_panel.custom_minimum_size.x + 4, 0)
 	hero_panel.visible = on
 	_close_details.visible = on
+	if equip_screen != null:
+		equip_screen.set_shade(on)
+
+
+## Top left, or in the middle of the equip screen.
+func _details_position() -> Vector2:
+	if not equipping():
+		return DETAILS_AT
+	var width := hero_panel.custom_minimum_size.x
+	return Vector2(maxf(roundf((SCREEN.x - width - 84.0) / 2.0), 8.0), 190.0)
 
 
 ## True if a screen position is on one of the docked panels, not on the board behind it.
 func covers(global_point: Vector2) -> bool:
 	if not docked:
 		return false
-	var panels: Array[Control] = [summary, hero_panel, _close_details, chooser, stash]
-	return panels.any(func(c: Control) -> bool:
+	var panels: Array[Control] = [summary, hero_panel, _close_details, equip_screen, stash]
+	return row.covers(global_point) or panels.any(func(c: Control) -> bool:
 		return c.is_visible_in_tree() and c.get_global_rect().has_point(global_point))
 
 
@@ -208,15 +211,17 @@ func covers(global_point: Vector2) -> bool:
 func set_fight_mode() -> void:
 	put_down()
 	_read_only = true
-	_bench.visible = false
-	_bag.visible = false
 	if docked:
-		chooser.visible = false
+		equip_screen.visible = false
+		row.visible = false
 		stash.visible = false
+	else:
+		_bench.visible = false
+		_bag.visible = false
 
 
-## `unit` is the live unit during a fight; `bonus` is then BattleSim.you_bonus().
-func select(hero: CardInstance, unit: BattleUnit = null, bonus: Dictionary = {}) -> void:
+## `unit` is the live unit during a fight.
+func select(hero: CardInstance, unit: BattleUnit = null) -> void:
 	selected = hero
 	if hero == null:
 		if docked:
@@ -224,23 +229,20 @@ func select(hero: CardInstance, unit: BattleUnit = null, bonus: Dictionary = {})
 			summary.visible = false
 			show_details(false)
 		else:
-			_show_hero(null, null, {})
+			_show_hero(null, null)
 		return
-	if hero.is_you and unit == null:
-		var preview := _preview_you()
-		unit = preview.commander
-		bonus = preview.you_bonus()
 	var shown := unit if unit != null else RunState.preview_unit(hero)
 	if not docked:
-		_show_hero(hero, shown, bonus)
+		_show_hero(hero, shown)
 		return
 	# Before show_hero, which fits the panel to it.
 	hero_panel.custom_minimum_size = HeroPanel.size_for(hero)
 	hero_panel.size = hero_panel.custom_minimum_size
-	_close_details.position.x = hero_panel.position.x + hero_panel.custom_minimum_size.x + 4
-	hero_panel.show_hero(hero, shown, bonus)
+	if hero_panel.visible:
+		show_details(true)
+	hero_panel.show_hero(hero, shown)
 	_wire_slots(hero_panel.slots)
-	summary.visible = true
+	summary.visible = not equipping()
 	summary.show_hero(hero, shown)
 	_wire_slots(summary.slots)
 
@@ -262,20 +264,22 @@ func _wire_slots(slots: Array[PieceIcon]) -> void:
 		icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void: equip(data["card"], selected, i.slot))
 
 
-## Like RunState.preview_unit(you), but keeps the sim for its Lone Wolf numbers.
-func _preview_you() -> BattleSim:
-	var entries: Array = []
-	for cell: Vector2i in RunState.board:
-		entries.append({"card": RunState.board[cell], "cell": cell})
-	return BattleSim.new(RunState.rules, PlayerHp.to_points(RunState.hp), PlayerHp.to_points(RunState.max_hp), entries, EncounterData.new(),
-		RunState.total_floor(), RunState.bonuses(), 1, RunState.act, RunState.you, RunState.relic_stacks)
-
-
 func refresh() -> void:
 	if _read_only:
 		return
 	if selected != null and not selected.is_you and not RunState.deck.has(selected):
 		selected = null # Merged away.
+	if docked:
+		row.rebuild()
+		if equipping():
+			equip_screen.rebuild()
+	else:
+		_refresh_list()
+	select(selected)
+
+
+## The list and bag off the battle screen.
+func _refresh_list() -> void:
 	for area: PieceArea in [_bench, _bag]:
 		for child in area.grid.get_children():
 			child.name = "Gone%d" % child.get_instance_id() # Frees the name for the new tile.
@@ -288,31 +292,13 @@ func refresh() -> void:
 		listed.append(RunState.you)
 		listed.append_array(RunState.heroes())
 	for hero in listed:
-		var placed := placing and RunState.is_on_board(hero)
-		var cost: int = hero_cost.call(hero) if placing and not placed and hero_cost.is_valid() else 0
-		var icon := _add_icon(_bench, hero, cost)
-		if docked:
-			icon.name = "Hero_%d" % hero.uid
-			if placed:
-				(icon as PrepTile).mark_placed()
+		var icon := _add_icon(_bench, hero, 0)
 		icon.draggable = true
 		icon.clicked.connect(_on_hero_clicked)
 		icon.can_drop_check = func(i: PieceIcon, data: Dictionary) -> bool:
-			if data.has("hero_cell"):
-				return placing and not RunState.is_on_board(i.piece)
 			var card: CardInstance = data.get("card")
 			return _is_gear(card) or (_is_hero(card) and card != i.piece and not i.piece.is_you)
-		icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void:
-			if data.has("hero_cell"):
-				var carried: CardInstance = RunState.board[data["hero_cell"]]
-				if RunState.are_mergeable_heroes(i.piece, carried):
-					request_merge(i.piece, carried)
-				else:
-					bench_requested.emit(carried)
-			elif _is_hero(data["card"]):
-				request_merge(i.piece, data["card"])
-			else:
-				equip(data["card"], i.piece))
+		icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void: drop_on_hero(data["card"], i.piece))
 	for gear in RunState.bag():
 		var icon := _add_icon(_bag, gear, 0)
 		icon.draggable = true
@@ -325,13 +311,118 @@ func refresh() -> void:
 				_swap_with_bag(data["card"], i.piece)
 			else:
 				request_merge(i.piece, data["card"]))
-	if docked:
-		if listed.is_empty():
-			var empty := UiKit.label("Bench empty", 15, UiKit.MUTED)
-			empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_bench.grid.add_child(empty)
-		_fit_chooser()
-	select(selected)
+
+
+## A dragged piece let go on a hero (or you): a hero merges, gear goes into `slot` (-1 = any).
+func drop_on_hero(piece: CardInstance, hero: CardInstance, slot: int = -1) -> void:
+	if _is_hero(piece):
+		drop_hero(piece, hero)
+	else:
+		equip(piece, hero, slot)
+
+
+## One hero put on another: merge them if they can, else the one on the field and the one on
+## the bench change places, else say why not.
+func drop_hero(moved: CardInstance, target: CardInstance) -> void:
+	put_down()
+	if moved == target or target.is_you:
+		return
+	var pair: Array[CardInstance] = [] # [on the field, on the bench]
+	if swap_places.is_valid() and RunState.is_on_board(moved) != RunState.is_on_board(target):
+		pair.append_array([moved, target] if RunState.is_on_board(moved) else [target, moved])
+	var swaps: bool = not pair.is_empty() and can_swap.call(pair[0], pair[1])
+	if RunState.can_merge_heroes(target, moved):
+		request_merge(target, moved, swap_places.bind(pair[0], pair[1]) if swaps else Callable())
+	elif pair.is_empty():
+		request_merge(target, moved) # Says why not.
+	elif swaps:
+		var spent := RunState.are_mergeable_heroes(target, moved)
+		swap_places.call(pair[0], pair[1])
+		Sfx.play("card")
+		if spent:
+			notice.emit.call_deferred(RunState.NO_MERGE_LEFT) # The end of a drag clears the hint.
+	else:
+		notice.emit.call_deferred("No room or energy to swap them.")
+
+
+## The Merge or Fuse badge of `piece`: with one partner the popup opens, with several the piece
+## is picked up, the partners glow and the next click chooses.
+func use_badge(piece: CardInstance) -> void:
+	if held == piece:
+		put_down()
+		return
+	var partners := MergeBadge.partners(piece)
+	if partners.size() > 1:
+		pick_up(piece)
+	elif partners.size() == 1:
+		if _is_hero(piece):
+			drop_hero(partners[0], piece)
+		else:
+			request_merge(piece, partners[0])
+
+
+## True if `gear` can go into `slot` of this hero (-1 = into any of them), as RunState.equip.
+static func accepts(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
+	if not _is_gear(gear) or hero.item_slots() <= 0 or hero.items.has(gear) \
+			or (gear.locked and RunState.holder_of(gear) != null):
+		return false
+	if slot >= hero.item_slots():
+		return false
+	if slot >= 0 and slot < hero.items.size():
+		return not hero.items[slot].locked
+	return hero.has_free_item_slot() or (slot < 0 and hero.items.any(func(i: CardInstance) -> bool: return not i.locked))
+
+
+## A panel of the equip screen: what is held goes onto the hero, else the hero is picked up.
+## You can't be moved, so your panel shows your details.
+func click_equip_hero(icon: PieceIcon) -> void:
+	var hero := icon.piece
+	if _is_gear(held):
+		equip(held, hero)
+	elif _is_hero(held) and held != hero and not hero.is_you:
+		drop_hero(held, hero)
+	elif held == hero:
+		put_down()
+	elif hero.is_you or _read_only:
+		_show_on_equip(hero)
+	else:
+		pick_up(hero)
+
+
+## The portrait on a panel shows the details; something held goes onto the hero first.
+func click_equip_portrait(card: EquipCard) -> void:
+	if _is_gear(held) or (_is_hero(held) and held != card.piece):
+		click_equip_hero(card)
+	else:
+		_show_on_equip(card.piece)
+
+
+func _show_on_equip(hero: CardInstance) -> void:
+	put_down()
+	select(hero)
+	show_details(true)
+
+
+## A slot of the equip screen.
+func click_equip_slot(icon: PieceIcon) -> void:
+	var slot := icon as EquipSlot
+	if _is_hero(held):
+		for card in equip_screen.cards:
+			if card.piece == slot.holder:
+				click_equip_hero(card)
+				return
+	if held != null and held == icon.piece:
+		put_down()
+	elif icon.locked:
+		notice.emit("This slot opens at %s." % HeroPanel.slot_caption(slot.holder, slot.slot).to_lower())
+	elif _is_gear(held):
+		equip(held, slot.holder, slot.slot)
+	elif icon.piece == null:
+		_show_on_equip(slot.holder)
+	elif icon.piece.locked:
+		notice.emit(UiKit.LOCK_REASON)
+	else:
+		pick_up(icon.piece)
 
 
 ## Opens the confirm popup for merging two heroes or fusing two skills, or says why not.
@@ -391,10 +482,7 @@ func pick_up(piece: CardInstance) -> void:
 	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ghost.top_level = true
 	_ghost.z_index = 100
-	var picture := PieceIcon.make_picture(piece.data, PieceIcon.PICTURE, UnitSprite.merged_look(piece), piece.level)
-	picture.position = -picture.size / 2.0
-	picture.modulate = Color(1, 1, 1, 0.85)
-	_ghost.add_child(picture)
+	_ghost.add_child(PieceIcon.make_carried(piece))
 	add_child(_ghost)
 	_ghost.global_position = get_global_mouse_position()
 	held_changed.emit(held)
@@ -429,12 +517,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _add_icon(area: PieceArea, piece: CardInstance, cost: int) -> PieceIcon:
-	var icon: PieceIcon
-	if docked:
-		var can: bool = cost == 0 or not affordable.is_valid() or affordable.call(piece)
-		icon = PrepTile.new().setup_large(piece, cost, can)
-	else:
-		icon = PieceIcon.new().setup(piece, "", cost)
+	var icon := PieceIcon.new().setup(piece, "", cost)
 	area.grid.add_child(icon)
 	return icon
 
@@ -458,12 +541,8 @@ func _on_hero_clicked(icon: PieceIcon) -> void:
 		equip(held, icon.piece)
 		return
 	if _is_hero(held) and held != icon.piece and not icon.piece.is_you:
-		var moved := held
-		if RunState.can_merge_heroes(icon.piece, moved):
-			request_merge(icon.piece, moved)
-			return
-		notice.emit(RunState.NO_MERGE_LEFT if RunState.are_mergeable_heroes(icon.piece, moved)
-			else "Merging needs one Nature and one Mech hero.")
+		drop_hero(held, icon.piece)
+		return
 	var was_held := held == icon.piece
 	select(icon.piece)
 	# Like a click on the field: a placed hero only shows its details, dragging moves it.

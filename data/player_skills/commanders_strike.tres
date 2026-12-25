@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("damage_effect")
-amount = 230
-per_level = 80
+amount = 46
+per_level = 16
 target = 2
 
 [resource]
@@ -19,7 +19,7 @@ kind = 3
 element = 3
 combo_type = 2
 rarity = 2
-cost = 0
+cost = 2
 art = ExtResource("a")
 flavor_text = "One swing that crosses the whole field."
 effects = Array[ExtResource("e")]([SubResource("E0")])

@@ -433,7 +433,7 @@ func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 	return amount
 
 
-## What is left of HP loss that ignores block (damage over time, thorns, overtime).
+## What is left of HP loss that ignores block (damage over time, thorns).
 func loss(sim: BattleSim, target: BattleUnit, amount: int) -> int:
 	if target.team != BattleSim.Team.PLAYER or amount <= 0:
 		return amount

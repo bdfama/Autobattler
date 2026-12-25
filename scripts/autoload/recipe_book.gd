@@ -6,7 +6,7 @@ extends RefCounted
 var _recipes: Array[RecipeData] = []
 ## Recipe id (String) -> cards of the perfect order found (0-4). Having the id means known.
 var _known: Dictionary = {}
-## Recipe id (String) -> the three elements found of a recipe that is still unknown.
+## Recipe id (String) -> the first three elements, in order, of a recipe that is still unknown.
 var _hints: Dictionary = {}
 var _save: Callable
 ## Something new since the book was last looked at.
@@ -46,7 +46,7 @@ func order_known(id: StringName) -> int:
 	return _known.get(String(id), 0)
 
 
-## The elements found of an unknown recipe, sorted; empty without a hint.
+## The first elements of an unknown recipe, in order; empty without a hint.
 func hint(id: StringName) -> Array:
 	return _hints.get(String(id), []).duplicate()
 
@@ -65,58 +65,32 @@ func learn(id: StringName) -> void:
 	_find(id, 4)
 
 
-## Four elements were brewed. Returns {recipe, is_new, near, near_elements, same, new_hint}: the
-## recipe they make, or else an unknown one that shares exactly three of them (its hint). `partial`
-## is the partial recipe of the brew and goes first, so one recipe is shown, not two. `same`: near
-## is the partial. `new_hint`: a hint was stored that was not there before.
-func note_brew(elements: Array, partial: RecipeData = null) -> Dictionary:
-	var result := {"recipe": null, "is_new": false, "near": null, "near_elements": [],
-		"same": partial == null, "new_hint": false}
+## Four elements were brewed. Returns {recipe, is_new, near, near_elements, new_hint}: the recipe
+## they make, or else an unknown one whose first three elements are right and only the last is
+## wrong (its hint). `new_hint`: a hint was stored that was not there before.
+func note_brew(elements: Array) -> Dictionary:
+	var result := {"recipe": null, "is_new": false, "near": null, "near_elements": [], "new_hint": false}
 	var key := RecipeData.key_of(elements)
 	for recipe in _recipes:
 		if recipe.key() == key:
-			var right := recipe.right_count(elements)
 			result["recipe"] = recipe
 			result["is_new"] = not known(recipe.id)
-			_find(recipe.id, 4 if right >= 3 else right) # With three right the fourth is certain.
-			result["same"] = partial == null # `near` stays empty here.
+			_find(recipe.id, recipe.right_count(elements))
 			return result
-	if partial != null and not known(partial.id) and _shared(partial, key).size() == 3:
-		_note_near(partial, _shared(partial, key), result, partial)
-		return result
 	# A recipe without a hint goes first, so every near miss can show something new.
 	for hinted: bool in [false, true]:
 		for recipe in _recipes:
-			if known(recipe.id) or _hints.has(String(recipe.id)) != hinted:
+			if known(recipe.id) or _hints.has(String(recipe.id)) != hinted or recipe.right_count(elements) != 3:
 				continue
-			var shared := _shared(recipe, key)
-			if shared.size() != 3:
-				continue
-			_note_near(recipe, shared, result, partial)
+			var found: Array = recipe.order.slice(0, 3)
+			result["near"] = recipe
+			result["near_elements"] = found
+			if hint(recipe.id) != found:
+				_hints[String(recipe.id)] = found.duplicate()
+				result["new_hint"] = true
+				_mark_new()
 			return result
 	return result
-
-
-## Puts `recipe` in `result` as the near one and stores its hint.
-func _note_near(recipe: RecipeData, shared: Array, result: Dictionary, partial: RecipeData) -> void:
-	result["near"] = recipe
-	result["near_elements"] = shared
-	result["same"] = recipe == partial
-	if hint(recipe.id) != shared:
-		_hints[String(recipe.id)] = shared.duplicate()
-		result["new_hint"] = true
-		_mark_new()
-
-
-## The elements of `key` that the recipe needs too, each as often as both have it.
-func _shared(recipe: RecipeData, key: Array) -> Array:
-	var left := recipe.key()
-	var shared: Array = []
-	for element: Variant in key:
-		if left.has(int(element)):
-			left.erase(int(element))
-			shared.append(int(element))
-	return shared
 
 
 func _find(id: StringName, order: int) -> void:

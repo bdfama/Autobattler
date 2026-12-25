@@ -78,6 +78,14 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_crit: int = 0
 ## Points of Strength.
 @export var bonus_strength: int = 0
+## Percent of the max HP of the holder.
+@export var bonus_hp_percent: int = 0
+## Block at the start of a fight, percent of max HP.
+@export var bonus_block: int = 0
+## Points of Thorns at the start of a fight.
+@export var bonus_thorns: int = 0
+## StatModEffect key -> amount that holds the whole fight ("taken", "crit_damage", "regen", ...).
+@export var bonus_stats: Dictionary = {}
 ## Effects applied on every hit by the hero holding it, in the element of this card.
 @export var item_on_hit_effects: Array[Effect] = []
 ## Hit-count passive: every Nth basic attack of the holder gets the bonus below. 0 = off.
@@ -100,8 +108,8 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## First world (act) it is offered in.
 @export var min_act: int = 1
 
-## Gold for each enemy the card's own damage kills, and for being in a brewed recipe (half for a
-## partial one); per level above 1 comes on top.
+## Gold for each enemy the card's own damage kills, and for being in a brewed recipe (in any
+## order); per level above 1 comes on top.
 @export var gold_on_kill: int = 0
 @export var gold_on_kill_per_level: int = 0
 @export var gold_in_recipe: int = 0
@@ -307,12 +315,20 @@ func _item_description(level: int) -> String:
 		parts.append("+%d attack" % (bonus_attack * level))
 	if bonus_hp != 0:
 		parts.append("+%d HP" % (bonus_hp * level))
+	if bonus_hp_percent != 0:
+		parts.append("%+d%% HP" % (bonus_hp_percent * level))
+	if bonus_block != 0:
+		parts.append("start with %d Block" % (bonus_block * level))
+	if bonus_thorns != 0:
+		parts.append("start with %d Thorns" % (bonus_thorns * level))
 	if bonus_attacks != 0.0:
 		parts.append(GameRules.attacks_text(bonus_attacks * level))
 	if bonus_crit != 0:
 		parts.append("+%d%% Crit" % (bonus_crit * level))
 	if bonus_strength != 0:
-		parts.append("+%d Strength" % (bonus_strength * level))
+		parts.append("%+d Strength" % (bonus_strength * level))
+	if not bonus_stats.is_empty():
+		parts.append(StatModEffect.stat_text(gear_stats(level)))
 	for effect in item_on_hit_effects:
 		if effect is DamageEffect:
 			var damage := effect as DamageEffect
@@ -326,6 +342,14 @@ func _item_description(level: int) -> String:
 		var turns := nth_attack_stun + nth_attack_stun_per_level * (level - 1)
 		parts.append("after every %d attacks, the next one Stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(turns)])
 	return ", ".join(parts)
+
+
+## bonus_stats at an item level.
+func gear_stats(level: int) -> Dictionary:
+	var out := {}
+	for stat: String in bonus_stats:
+		out[stat] = float(bonus_stats[stat]) * level
+	return out
 
 
 static func _ordinal(n: int) -> String:

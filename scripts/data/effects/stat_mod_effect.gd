@@ -116,7 +116,7 @@ func describe_in(level: int, circle: bool) -> String:
 				gains.append(_stat_word(stat, amounts[stat]))
 	var clauses: PackedStringArray = []
 	if not gains.is_empty():
-		clauses.append("%s %s" % ["gets" if one else "get", _join(gains)])
+		clauses.append("%s %s" % ["gets" if one and target != Target.YOU else "get", _join(gains)])
 	clauses.append_array(states)
 	var text := sentence(noun(circle)) + " " + _join(clauses)
 	if turns > 0.0:

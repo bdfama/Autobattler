@@ -128,7 +128,7 @@ func _initialize() -> void:
 	if _mine(): await _test_battle_steps()
 	if _mine(): await _test_placement_under_details()
 	if _mine(): await _test_battle_speed()
-	if _mine(): await _test_prep_chooser()
+	if _mine(): await _test_hero_row()
 	if _mine(): _test_skill_popups()
 	if _mine(): await _test_health_at_places()
 	if _mine(): _test_class_heroes()
@@ -137,7 +137,6 @@ func _initialize() -> void:
 	if _mine(): _test_aimed_spells()
 	if _mine(): _without_mult_gain(_test_spell_effects)
 	if _mine(): await _test_spell_screens()
-	if _mine(): _test_fury()
 	if _mine(): await _test_map_screen()
 	if _mine(): await _test_team_screen()
 	if _mine(): await _test_player_selection()
@@ -154,11 +153,16 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/pick_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_battle_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fight_screen_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/prep_screen_tests.gd").new(self).run() # prep: equip screen and hero row
+	if _mine(): await load("res://tests/field_notes_tests.gd").new(self).run() # field notes
+	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/turns_tests.gd").new(self).run() # turns
+	if _mine(): preload("res://tests/formula_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/lasting_tests.gd").new(self).run() # lasting
+	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
@@ -168,6 +172,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bond_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
@@ -182,6 +187,8 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
+	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
 	if _mine(): await _test_mult_view()
 	if _mine(): await _test_skill_aiming()
@@ -280,7 +287,7 @@ func _test_classes() -> void:
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
 	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
-	check(tough.units[0].max_hp == 420, "warrior passive gives every hero +5%% HP: %d" % tough.units[0].max_hp)
+	check(tough.units[0].max_hp == 84, "warrior passive gives every hero +5%% HP: %d" % tough.units[0].max_hp)
 	var energy := 0
 	for effect in mage.passive.effects:
 		energy += effect.energy_bonus()
@@ -302,7 +309,7 @@ func _test_perks() -> void:
 	archer.perks.append(lib.perks[&"spiked_hide"])
 	var sim := _sim([{"card": archer, "cell": Vector2i(3, 9)}], "slimes")
 	var unit := sim.units[0]
-	var base := int(round(400 * lib.rules.level_multiplier(2)))
+	var base := int(round(80 * lib.rules.level_multiplier(2)))
 	check(unit.max_hp == int(round(base * 1.25)), "toughness gives +25%% HP: %d" % unit.max_hp)
 	check(unit.get_status(BattleUnit.Status.THORNS) == 3, "spiked hide gives 3 thorns")
 	var sword := CardInstance.new(card("flame_edge"), 2)
@@ -316,13 +323,13 @@ func _test_curses() -> void:
 	check(lib.afflictions.size() >= 2, "afflictions load")
 	for c: CardData in curses:
 		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
-	check(card("cursed_blade").build_description() == "When drawn: Deal 60 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
+	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
 	sim.start()
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.trigger_curse(CardInstance.new(card("cursed_blade")))
-	check(sim.units[0].hp == sim.units[0].max_hp - 60 and sim.units[1].hp == sim.units[1].max_hp - 60, "cursed blade hits every hero for 60")
+	check(sim.units[0].hp == sim.units[0].max_hp - 12 and sim.units[1].hp == sim.units[1].max_hp - 12, "cursed blade hits every hero for 12")
 	check(sim.commander.hp == 50, "cursed blade does not hit the player")
 	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
 	var hurt := _sim([], "slimes", 1, wound)
@@ -364,7 +371,7 @@ func _test_wounds_and_nasty_enemies() -> void:
 	var act1 := _sim([], "slimes")
 	var act3 := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
 	check(act3.units.size() > act1.units.size(), "later acts bring extra enemies")
-	check(BattleSim.enemy_scaling(lib.rules, 1, 5) > BattleSim.enemy_scaling(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
+	check(BattleSim.enemy_hp_curve(lib.rules, 1, 5) > BattleSim.enemy_hp_curve(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
 	# Goblins put a curse card in your deck with Dirty Trick.
 	var goblins := _sim([_hero("tide_guardian", Vector2i(3, 5))], "goblins")
 	goblins.start()
@@ -509,7 +516,7 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
 	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
 		"Flame Edge hits with its own level and element")
-	check(card("flame_edge").build_description(1) == "Passive: +20 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
+	check(card("flame_edge").build_description(1) == "Passive: +4 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
 
 
 ## Cards never run out: what you play goes to the discard and is dealt again, the whole fight.
@@ -659,8 +666,8 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 130 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 200 damage to enemies in the circle.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 26 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 40 damage to enemies in the circle.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "Passive: +8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
 
@@ -698,7 +705,7 @@ func _test_units_fight_and_move() -> void:
 func _test_energy_regen() -> void:
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 9))], "golem_pair")
 	sim.rules = sim.rules.duplicate()
-	sim.rules.energy_regen_seconds = 5 # Off in the game: energy comes with a new hand.
+	sim.rules.energy_regen_turns = 1 # Off in the game: energy comes with a new hand.
 	sim.start()
 	var regen := 0
 	for i in 50:
@@ -755,8 +762,8 @@ func _test_enemies_walk_to_player() -> void:
 	for layout_id: StringName in BoardLayout.LAYOUTS:
 		for attack_range: int in [1, 3]:
 			var sim := _lone_player(7, attack_range, BoardLayout.of(layout_id))
-			var hits := _hits_on_player(sim, 11 * sim.turn_ticks()) # Overtime alone would end the fight a turn later.
-			check(hits.size() == 7, "%s, range %d: everyone reaches you in 11 turns (%d)" % [layout_id, attack_range, hits.size()])
+			var hits := _hits_on_player(sim, 10 * sim.turn_ticks() - 1) # World End comes a turn later.
+			check(hits.size() == 7, "%s, range %d: everyone reaches you in 10 turns (%d)" % [layout_id, attack_range, hits.size()])
 
 	var rooted := _lone_player(1, 1)
 	rooted.add_status(rooted.living(BattleSim.Team.ENEMY)[0], BattleUnit.Status.STUN, 1000)
@@ -834,16 +841,6 @@ func _test_screen_skips_lost_fight() -> void:
 
 
 ## The Destination screen: the minimap shows what is still open, the carousel picks the stop.
-## Hits grow after rules.fury_seconds, so a fight cannot drag on.
-func _test_fury() -> void:
-	var sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 5)
-	var start: int = lib.rules.fury_seconds * BattleSim.TICKS_PER_SECOND
-	sim.tick = start
-	check(is_equal_approx(sim.fury(), 1.0), "no fury before its time")
-	sim.tick = start + 10 * BattleSim.TICKS_PER_SECOND
-	check(is_equal_approx(sim.fury(), 1.0 + 10.0 * lib.rules.fury_per_second), "fury grows per second")
-
-
 func _test_map_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
@@ -1361,7 +1358,7 @@ func _test_twelve_terms() -> void:
 	check(hit.call(true) == 125, "Shock takes 25% more")
 	foe.statuses.clear()
 	sim.add_status(foe, BattleUnit.Status.STUN, 2)
-	check(foe.stun_ticks == 2 * BattleSim.TICKS_PER_SECOND, "Stun is counted in seconds")
+	check(foe.stun_ticks == sim.turn_ticks(), "Stun is counted in half turns")
 	sim.cleanse(foe)
 	check(foe.stun_ticks == 0, "and can be removed")
 
@@ -1427,7 +1424,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 130, "fireball hits a slime for 130")
+	check(slime.hp == slime.max_hp - 26, "fireball hits a slime for 26")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1440,10 +1437,10 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 260, "phoenix feather doubles fire damage: %d" % lost)
+	check(lost == 52, "phoenix feather doubles fire damage: %d" % lost)
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
-	check(banner.units[0].max_hp == 1300, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
+	check(banner.units[0].max_hp == 260, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
 	# Win with spells only.
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
@@ -1475,6 +1472,7 @@ func _test_fight_stats() -> void:
 		for unit in sim.units:
 			left[unit.id] = unit.hp
 		var lost := 0
+		var world_ended := 0
 		var spells := 0
 		while not sim.finished:
 			var events := step(sim)
@@ -1487,7 +1485,9 @@ func _test_fight_stats() -> void:
 					var target: String = event["target"]
 					if not target.begins_with("enemy"):
 						continue
-					if event["type"] != "heal":
+					if event.get("cause", "") == "World End": # Nobody's damage, nobody's kill.
+						world_ended += int(event["hp"] == 0)
+					elif event["type"] != "heal":
 						lost += left[target] - event["hp"] + event.get("blocked", 0)
 					left[target] = event["hp"]
 		var rows := sim.team_stats()
@@ -1504,7 +1504,7 @@ func _test_fight_stats() -> void:
 			check(i == 0 or rows[i - 1]["damage"] >= rows[i]["damage"], "%s: stats sorted by damage" % id)
 		var dead := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and not u.is_alive()).size()
 		check(total == lost and total > 0, "%s: damage stats %d match enemy losses %d" % [id, total, lost])
-		check(kills == dead, "%s: kills %d match dead enemies %d" % [id, kills, dead])
+		check(kills == dead - world_ended, "%s: kills %d match dead enemies %d" % [id, kills, dead])
 		check(rows.size() == 3, "stats cover both heroes and You")
 
 	# Damage over time goes to whoever applied it, with no overkill.
@@ -1621,7 +1621,7 @@ func _test_victory_judging() -> void:
 	var pool: Array = panel.pooled([row.call(&"attack", &"", 20), rows[4], row.call(&"attack", &"", 5), rows[4]] as Array[Dictionary])
 	check(pool.size() == 2 and pool[0]["damage"] == 25 and pool[0]["by_type"][&"fire"] == 25 and pool[1]["damage"] == 80,
 		"basic attacks share one row, and so does each reaction")
-	check(panel.resisting(rows[4], [CardData.Element.WATER], lib.rules) == CardData.Element.WATER, "water resists fire")
+	check(panel.resisting(rows[4], [CardData.Element.FIRE], lib.rules) == CardData.Element.FIRE, "fire resists fire")
 
 
 ## The screen opens after every fight; OK pays the gold once and goes on.
@@ -1946,7 +1946,7 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "Passive: +1 attack per turn, every other attack deals +10 fire damage",
+	check(card("fire_attack").build_description(1) == "Passive: +1 APT, every other attack deals +2 fire damage",
 		"fire attack text: " + card("fire_attack").build_description(1))
 	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one Stuns for half a turn",
 		"concussion text: " + card("concussion").build_description(2))
@@ -1965,11 +1965,11 @@ func _test_hit_count_passives() -> void:
 	for i in range(1, 12):
 		sim._attack(knight, foe)
 		var hits := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "damage")
-		if hits.size() == 2 and hits[1]["amount"] == 20:
+		if hits.size() == 2 and hits[1]["amount"] == 4:
 			bonus.append(i)
 		check((foe.stun_ticks > 0) == (i == 11), "concussion stuns on attack 11 only (%d)" % i)
 	check(str(bonus) == "[2, 4, 6, 8, 10]", "every other attack adds fire damage: %s" % str(bonus))
-	check(foe.stun_ticks == 15, "stun lasts 1.5 s")
+	check(foe.stun_ticks == 25, "stun lasts half a turn")
 	foe.max_mana = 100
 	foe.mana = 0
 	sim.gain_mana(foe, 10)
@@ -1977,7 +1977,7 @@ func _test_hit_count_passives() -> void:
 	var cell := foe.cell
 	foe.attack_cooldown = 0
 	foe.move_cooldown = 0
-	for i in 15:
+	for i in 25:
 		sim._act(foe)
 	check(foe.cell == cell and foe.attack_cooldown == 0 and foe.stun_ticks == 0, "a stunned unit does nothing, then recovers")
 	sim.stun(foe, 15)
@@ -2006,6 +2006,7 @@ func _fresh_run() -> Node:
 	run.hp = 50
 	run.max_hp = 50
 	run.act = 1
+	run.world_picks = 1 # Two hero slots.
 	run.current_node = -1
 	run.seed_value = 7
 	run.deck.clear()
@@ -2295,7 +2296,7 @@ func _test_player_skills() -> void:
 		check(types.size() == 2 and types.has(CardData.ComboType.DETONATE) and types.has(CardData.ComboType.BRIDGE),
 			"%s starts with a Detonate and a Bridge" % player_class.id)
 		for data in player_class.skills:
-			check(lib.player_skills.get(data.id) == data and not lib.cards.has(data.id) and data.charge_seconds > 0.0
+			check(lib.player_skills.get(data.id) == data and not lib.cards.has(data.id) and data.player_charge_turns() > 0
 				and data.element != CardData.Element.NEUTRAL and data.build_description() != "", "player skill %s is complete" % data.id)
 
 	var sim := _spell_sim()
@@ -2314,7 +2315,7 @@ func _test_player_skills() -> void:
 			if event["type"] == "player_skill_ready":
 				ready.append(event["index"])
 	var row := sim.player_skill_cards()[0]
-	check(row["ready"] and row["charge"] == 1.0 and row["seconds"] == 0.0 and ready.count(0) == 1 and ready.has(1),
+	check(row["ready"] and row["charge"] == 1.0 and row["turns"] == 0 and ready.count(0) == 1 and ready.has(1),
 		"both are ready once charged, and say so once")
 	sim.mult.count_card(CardData.Element.FIRE, 1)
 	sim.mult.count_card(CardData.Element.WATER, 1)
@@ -2357,6 +2358,32 @@ func _test_player_skill_bar() -> void:
 	screen.free()
 
 
+## One list per world for enemy HP and attack (GameRules.enemy_hp_start and on).
+func _test_enemy_lists() -> void:
+	var rules: GameRules = lib.rules
+	for worlds: int in [2, 3]:
+		var three: GameRules = rules.duplicate()
+		three.worlds_per_run = worlds
+		for curve: Callable in [BattleSim.enemy_hp_curve, BattleSim.enemy_attack_curve]:
+			var last := 0.0
+			var rising := true
+			for act in range(1, worlds + 3):
+				var floors: int = three.map_floors + (three.eternal_bosses if act > worlds else three.bosses_per_act[act - 1]) - 1
+				for floor_no in range(1, floors + 1):
+					var value: float = curve.call(three, floor_no, act)
+					rising = rising and value >= last - 0.0001
+					last = value
+			check(rising, "enemy numbers only go up with %d worlds (%s)" % [worlds, curve.get_method()])
+	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, 1), rules.enemy_hp_start[0])
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 10, 1), rules.enemy_hp_end[0])
+		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 1, 2), rules.enemy_attack_start[1])
+		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 10, 2), rules.enemy_attack_end[1]), "a world runs from its start to its end")
+	check(BattleSim.enemy_attack_curve(rules, 1, 2) >= BattleSim.enemy_attack_curve(rules, 10, 1) - 0.0001, "attack does not drop into world 2")
+	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 2, 3), rules.enemy_hp_end[1] * pow(rules.eternal_hp_growth, 2))
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, 4), rules.enemy_hp_end[1] * pow(rules.eternal_hp_growth, 13)),
+		"Eternal grows per floor from the end of the last world")
+
+
 func _test_mult_damage() -> void:
 	var sim := _spell_sim()
 	var foe := sim.units[2]
@@ -2397,22 +2424,7 @@ func _test_mult_damage() -> void:
 	sim.deal_damage(hero, foe, 20)
 	var dealt := 1000 - foe.hp
 	check(hero.hp - 900 == dealt / 4, "lifesteal ignores the Mult: %d of %d" % [hero.hp - 900, dealt])
-	var steps := lib.rules.mult_hp_per_act
-	check(is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 2), steps[1])
-			and is_equal_approx(BattleSim.mult_hp_factor(lib.rules, 5), steps[2] * pow(lib.rules.mult_hp_eternal, 2)),
-			"enemy HP answers the Mult per act and goes on in Eternal")
-	var rules: GameRules = lib.rules.duplicate()
-	rules.mult_hp_per_act = [1.0, 2.0, 3.0] as Array[float]
-	rules.mult_hp_eternal = 1.5
-	check(BattleSim.mult_hp_factor(rules, 2) == 2.0 and BattleSim.mult_hp_factor(rules, 5) == 6.75, "enemy HP per act")
-	rules.early_hp = [0.2, 0.5] as Array[float]
-	check(BattleSim.early_hp_factor(rules, 1, 0) == 0.2 and BattleSim.early_hp_factor(rules, 1, 1) == 0.5
-			and BattleSim.early_hp_factor(rules, 1, 2) == 1.0 and BattleSim.early_hp_factor(rules, 2, 0) == 1.0,
-			"enemies have less HP only on the first floors of world 1")
-	rules.enemy_attack_per_act = [2.0, 1.0] as Array[float]
-	rules.enemy_attack_per_floor = 0.5
-	check(BattleSim.attack_growth(rules, 1, 0) == 2.0 and BattleSim.attack_growth(rules, 1, 2) == 4.5
-			and BattleSim.attack_growth(rules, 7, 0) == 1.0, "enemy attack grows per floor and starts again in a world")
+	_test_enemy_lists()
 	# Davy, 2026-12-24: no wall at the start of world 2.
 	var last := _sim([], "slimes", 1, [], 9).units[0].max_hp
 	var next_world := _world_two([], "slimes").units[0].max_hp
@@ -2425,7 +2437,7 @@ func _test_mult_damage() -> void:
 			if fight.planning:
 				fight.end_turn()
 			fight.step()
-		check(fight.units[0].is_alive(), "a level 4 hero stands after 3 turns of %s in world 2" % id)
+		check(fight.units[0].is_alive(), "a level 4 hero stands after 3 turns of %s in world 2 (fell in %d)" % [id, fight.turn])
 	# Davy, 2026-12-24: the first card takes 10 to 20% of an enemy.
 	var first := _sim([], "goblins")
 	var strike: DamageEffect = card("fire_strike").effects[0]
@@ -2611,17 +2623,18 @@ func _test_element_wheel() -> void:
 	var neutral := CardData.Element.NEUTRAL
 	var rules := lib.rules
 	var bolt := CardData.Element.LIGHTNING
-	for pair: Array in [[fire, earth], [earth, bolt], [bolt, water], [water, fire]]:
+	for pair: Array in [[fire, water], [earth, bolt], [dark, CardData.Element.LIGHT]]:
 		check(BattleSim.element_factor(rules, pair[0], pair[1]) == rules.element_strong, "strong %s" % [pair])
-		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_weak, "weak %s" % [pair])
+		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_strong, "strong both ways %s" % [pair])
 	check(BattleSim.element_factor(rules, dark, fire) == 1.0 and BattleSim.element_factor(rules, water, dark) == 1.0
-		and BattleSim.element_factor(rules, earth, water) == 1.0, "elements that are no neighbors on the wheel are even")
+		and BattleSim.element_factor(rules, fire, earth) == 1.0 and BattleSim.element_factor(rules, earth, fire) == 1.0,
+			"elements that are no opposites are even")
 	check(BattleSim.element_factor(rules, dark, dark) == rules.element_same and BattleSim.element_factor(rules, neutral, neutral) == 1.0
 		and BattleSim.element_factor(rules, neutral, fire) == 1.0 and BattleSim.element_factor(rules, fire, neutral) == 1.0, "same element x0.8, neutral x1")
 	var sim := _sim([], "slimes")
 	var foe := sim.units[0]
 	_clear_defenses(foe)
-	foe.element = earth
+	foe.element = water
 	sim._current_element = fire
 	sim.deal_damage(sim.commander, foe, 10)
 	var hit: Dictionary = _events_of(sim.take_events(), "damage")[0]
@@ -2646,13 +2659,13 @@ func _test_reactions() -> void:
 	var events := sim.take_events()
 	var reaction := _events_of(events, "reaction")
 	check(reaction.size() == 1 and reaction[0]["name"] == "Magma Eruption" and reaction[0]["target"] == foe.id, "fire + nature reacts")
-	# Magma: 35 damage and 4 burn to all, halved.
-	check(before - foe.hp == 10 + 18 and foe.get_status(BattleUnit.Status.BURN) == 2,
+	# Magma: 7 damage and 4 burn to all, halved.
+	check(before - foe.hp == 10 + 4 and foe.get_status(BattleUnit.Status.BURN) == 2,
 		"reaction at half power: %d" % (before - foe.hp))
 	check(foe.mark == 0 and sim.units[1].mark == 0, "reaction damage does not mark")
 	sim.deal_damage(sim.commander, foe, 10)
 	check(foe.mark == 0, "no new mark during the cooldown")
-	sim.tick += int(lib.rules.reaction_cooldown * BattleSim.TICKS_PER_SECOND)
+	sim.tick += sim.ticks(lib.rules.reaction_cooldown_turns)
 	sim.deal_damage(sim.commander, foe, 10)
 	check(foe.mark == CardData.Element.EARTH, "marks again after the cooldown")
 
@@ -2660,16 +2673,13 @@ func _test_reactions() -> void:
 func _test_you_fights() -> void:
 	var plain := _solo(null)
 	check(plain.commander.max_hp == 50 and plain.commander.strength == 0, "no You: nothing changes")
-	var toughness: float = 1.0 + 4 * lib.rules.lone_wolf_hp
-	var strength: int = 4 * lib.rules.lone_wolf_strength
 	var bare := _solo(_you([]))
-	check(bare.commander.max_hp == 50 and bare.commander.strength == strength and bare.commander.attack == 0,
-		"lone wolf without gear: toughness and Strength only")
-	check(bare.you_bonus() == {"spots": 4, "hp": 0, "less_damage": int(round((1.0 - 1.0 / toughness) * 100.0)), "strength": strength}, "bonus: %s" % bare.you_bonus())
+	check(bare.commander.max_hp == 50 and bare.commander.strength == 0 and bare.commander.attack == 0,
+		"no heroes and no gear: no bonus by itself")
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
-	check(you.max_hp == 60 and you.hp == 36, "Lone Wolf leaves the bar alone: %d/%d" % [you.hp, you.max_hp])
-	check(you.attack == lib.rules.you_attack + 2 and you.strength == strength, "you attack %d, Strength %d" % [you.attack, you.strength])
+	check(you.max_hp == 60 and you.hp == 36, "gear HP keeps the same share of the bar: %d/%d" % [you.hp, you.max_hp])
+	check(you.attack == lib.rules.you_attack + 2 and you.strength == 0, "you attack %d, Strength %d" % [you.attack, you.strength])
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
 		u.hp = 100000
@@ -2785,7 +2795,7 @@ func _test_rule_relics() -> void:
 	for relic: RelicData in lib.relics.values():
 		if not relic.effects[0] is RuleRelicEffect:
 			continue
-		count += 1
+		count += int(relic.resource_path.contains("/set/"))
 		check(not relic.build_description().contains("{"), "%s fills in its numbers" % relic.id)
 		var changed := false
 		for setup in 12:
@@ -2887,7 +2897,7 @@ func _test_trigger_relics() -> void:
 	foe = sim.units[2]
 	foe.hp = 9999
 	sim._attack(sim.units[0], foe)
-	check(9999 - foe.hp == sim.units[0].attack + 70, "bonus fire damage early on: %d" % (9999 - foe.hp))
+	check(9999 - foe.hp == sim.units[0].attack + 14, "bonus fire damage early on: %d" % (9999 - foe.hp))
 	sim.tick = 51
 	before = foe.hp
 	sim._attack(sim.units[0], foe)
@@ -2919,7 +2929,7 @@ func _test_trigger_relics() -> void:
 	sim = _relic_sim("powder_keg")
 	var chained: int = sim.units[3].hp
 	sim.deal_damage(sim.commander, sim.units[2], 99999)
-	check(sim.units[3].hp == chained - 120, "a dying enemy explodes")
+	check(sim.units[3].hp == chained - 24, "a dying enemy explodes")
 	sim = _relic_sim("frost_bell")
 	sim._attack(sim.units[0], sim.units[2])
 	check(sim.units[2].stun_ticks > 0, "first attack stuns")
@@ -3315,11 +3325,13 @@ func _test_run_charms() -> void:
 	run.gold = 100
 	var mult: Dictionary = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, false], "start Mult of an empty board")
+	run.act = 2 # Three hero slots.
 	for x in 3:
 		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
 		if x > 0:
 			run.deck.append(hero)
 		run.place_hero(hero, Vector2i(x + 2, BattleSim.PLAYER_FIRST_ROW))
+	run.act = 1
 	mult = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, true], "start Mult follows the board")
 
@@ -3753,7 +3765,7 @@ func _test_reaction_numbers() -> void:
 			elif effect is ApplyStatusEffect:
 				var target := hero if effect.target == Effect.Target.ALL_ALLIES else foe
 				if effect.status == BattleUnit.Status.STUN:
-					check(target.stun_ticks == effect.stacks * BattleSim.TICKS_PER_SECOND, "%s: stun" % combo.id)
+					check(target.stun_ticks == sim.ticks(effect.turns), "%s: stun" % combo.id)
 				else:
 					check(target.get_status(effect.status) == effect.stacks, "%s: %d stacks shown, %d done" % [combo.id, effect.stacks, target.get_status(effect.status)])
 
@@ -3764,13 +3776,13 @@ func _test_placement_spots() -> void:
 	var screen: Control = await _battle_screen(1, {at: CardInstance.new(card("mosswarden"))})
 	var board: Control = screen._board
 	var free: Vector2 = board.cell_center(other)
-	screen._team.chooser.visible = false # Away while a hero is carried.
+	screen.open_place()
 	screen._update_spots({}, free)
-	check(board.show_spots and board.landing == Vector2i(-1, -1), "the heroes step shows the dots, nothing lights up")
-	screen._set_prep_step(screen.Phase.SKILLS)
+	check(board.show_spots and board.landing == Vector2i(-1, -1), "placing shows the dots, nothing lights up")
+	screen.open_equip()
 	screen._update_spots({}, free)
-	check(not board.show_spots, "no dots after the heroes step")
-	screen._team.chooser.visible = false
+	check(not board.show_spots, "no dots on the equip screen")
+	screen.open_place()
 	screen._update_spots({"hero_cell": at}, free)
 	check(board.show_spots and board.landing == other, "carrying a hero shows the dots and where it lands")
 	screen._update_spots({"hero_cell": at}, board.cell_center(Vector2i(3, 1)))
@@ -3802,7 +3814,7 @@ func _test_missing_cells_on_screen() -> void:
 	check(layout.id == &"verdant_steps" and run.board.size() == 1 and layout.has_cell(cell), "a hero on a missing cell moves to an existing one")
 	check(not screen._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
 		"heroes can't be put on missing cells")
-	screen._team.chooser.visible = false # Away while a hero is carried.
+	screen.open_place()
 	screen._update_spots({"hero_cell": cell}, screen._board.cell_center(Vector2i(3, 7)))
 	check(screen._hint.text.begins_with("Gust"), "the hint explains the tile under a carried hero")
 	var floor_cell: Control = screen._board._cells[Vector2i(3, 7)]
@@ -3914,6 +3926,7 @@ func _test_class_heroes() -> void:
 	sim.add_buff(mage, HeroSkill.Buff.STRENGTH, 30)
 	check(mage.strength == strength + 30, "the same buff does not stack")
 	sim.tick += HeroSkill.BUFF_TURNS * sim.turn_ticks()
+	sim._tick_mods()
 	sim._tick_regen(mage)
 	check(mage.strength == strength, "a buff wears off")
 	# The same fight twice gives the same result.
@@ -4008,6 +4021,7 @@ func _battle_screen(gear: int, on_board: Dictionary = {}) -> Control:
 		if run.map[id].type == MapNode.Type.FIGHT:
 			run.current_node = id
 			break
+	run.world_picks = 1 # Two hero slots.
 	run.board.clear()
 	for owned: CardInstance in run.deck.duplicate():
 		if owned.data.is_gear() or owned.data.kind == CardData.Kind.HERO:
@@ -4061,37 +4075,33 @@ func _test_battle_steps() -> void:
 	root.size = Vector2i(1280, 720)
 	var screen := await _battle_screen(0)
 	var team: Node = screen.get("_team")
-	var main: Button = screen.get("_start_button")
-	check(screen.phase == screen.Phase.DEPLOY and main.text == "Start battle", "no loose skills: the skill step is skipped")
+	var equip: Control = team.get("equip_screen")
+	check(screen.phase == screen.Phase.EQUIP and equip.visible, "a fight opens on the equip screen")
 	check(not (team.get("summary") as Control).visible and not (team.get("hero_panel") as Control).visible, "no summary by default")
-	main.pressed.emit()
-	check(screen.phase == screen.Phase.FIGHT, "Start battle goes straight into the fight")
+	(screen.find_child("EquipStart", true, false) as Button).pressed.emit()
+	check(screen.phase == screen.Phase.FIGHT and not equip.visible, "with nothing to do it starts in one click")
 	screen.free()
 
 	var hero := CardInstance.new(card("aegis_01"))
 	hero.origin = CardInstance.Origin.MECH
 	screen = await _battle_screen(2, {Vector2i(3, 6): hero})
 	team = screen.get("_team")
-	main = screen.get("_start_button")
-	var bench: Control = team.get("_bench")
-	var bag: Control = team.get("_bag")
+	equip = team.get("equip_screen")
+	var row: Control = team.get("row")
 	var token: Node = screen.get("_board").token_on(Vector2i(3, 6))
-	check(main.text == "Next: Skills (2)" and bench.visible and not bag.visible, "deploy shows the bench and counts loose skills")
-	check(token.find_child("Origin", true, false) != null and not token.has_free_slot(), "origin badge in preparation, no slot mark yet")
-	var hand_button := screen.find_child("Hand", true, false) as Button
-	hand_button.button_pressed = true
-	hand_button.pressed.emit()
-	check((screen.get("_hand_view") as Control).visible, "the hand can be looked at before the fight")
-	main.pressed.emit()
+	check(equip.get("tiles").size() == 2 and not row.visible, "the loose skills lie in the tray")
+	check(token.find_child("Origin", true, false) != null, "origin badge in preparation")
+	(screen.find_child("PlaceHeroes", true, false) as Button).pressed.emit()
 	token = screen.get("_board").token_on(Vector2i(3, 6))
-	check(screen.phase == screen.Phase.SKILLS and bag.visible and not bench.visible and main.text == "Start battle", "the skill step shows the bag")
-	check(token.has_free_slot() and (screen.get("_back_button") as Button).visible, "free slots are marked, Back is there")
-	(screen.get("_back_button") as Button).pressed.emit()
-	check(screen.phase == screen.Phase.DEPLOY and bench.visible, "Back returns to deploy")
+	check(screen.phase == screen.Phase.PLACE and not equip.visible and row.visible, "Place heroes leads to the field")
+	(screen.find_child("Equip", true, false) as Button).pressed.emit()
+	check(screen.phase == screen.Phase.EQUIP and equip.visible, "Equip returns to the first step")
+	screen.open_place()
+	screen.get("_team").call("put_down")
+	token = screen.get("_board").token_on(Vector2i(3, 6))
 
 	var summary: Control = team.get("summary")
 	var details: Control = team.get("hero_panel")
-	(screen.find_child("HidePanel", true, false) as Button).pressed.emit() # It lies over the hero.
 	for dismiss in ["field", "right", "esc"]:
 		await _click(_center(screen, Vector2i(3, 6)))
 		team.call("show_details", true)
@@ -4108,7 +4118,7 @@ func _test_battle_steps() -> void:
 			await process_frame
 		check(not summary.visible and not details.visible, "%s closes summary and Details" % dismiss)
 	screen.call("_start_fight")
-	check(not bench.visible and not bag.visible and not summary.visible, "no dock or summary in the fight")
+	check(not row.visible and not equip.visible and not summary.visible, "no row or summary in the fight")
 	token = screen.get("_tokens").values()[0]
 	check(screen.get("_board").token_on(Vector2i(3, 6)).find_child("Origin", true, false) == null, "no origin badge in the fight")
 	await _click(_center(screen, Vector2i(3, 6)))
@@ -4128,6 +4138,7 @@ func _test_placement_under_details() -> void:
 	var details: Control = team.get("hero_panel")
 	var run: Node = root.get_node("RunState")
 	var moss: CardInstance = run.bench()[0]
+	screen.call("open_place")
 	for cell: Vector2i in [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)]:
 		team.call("select", other)
 		team.call("show_details", true)
@@ -4175,75 +4186,66 @@ func _test_battle_speed() -> void:
 	save.set_battle_speed(before)
 
 
-func _test_prep_chooser() -> void:
+func _test_hero_row() -> void:
 	root.size = Vector2i(1280, 720)
 	var on_board := CardInstance.new(card("aegis_01"))
 	var screen := await _battle_screen(0, {Vector2i(3, 6): on_board})
 	var run: Node = root.get_node("RunState")
 	var team: Node = screen.get("_team")
-	var chooser: Control = team.get("chooser")
-	var corner: Button = screen.get("_start_button")
-	var open: Button = screen.get("_open_button")
+	var row: Control = team.get("row")
 	var board: Control = screen.get("_board")
+	screen.call("open_place")
 	await process_frame
-	check(chooser.visible and not corner.visible and not open.visible, "preparation opens with the centered chooser")
-	check(absf(chooser.get_global_rect().get_center().x - 640.0) < 2.0, "the chooser is centered")
-	check(board.show_zones, "the middle zone is striped in preparation")
-	(chooser.find_child("HidePanel", true, false) as Button).pressed.emit()
-	check(not chooser.visible and corner.visible and open.visible, "Hide puts it away, the main button stays")
-	open.pressed.emit()
-	check(chooser.visible, "one button brings it back")
-	await _click(_center(screen, Vector2i(6, 9)))
-	check(not chooser.visible, "a click beside it puts it away")
-	open.pressed.emit()
+	check(row.visible, "placing opens with the heroes below the field")
+	check(not board.show_zones, "no zone stripes with nothing carried")
 
 	var moss: CardInstance = run.bench()[0]
-	var waiting := chooser.find_child("Hero_%d" % moss.uid, true, false)
-	var there := chooser.find_child("Hero_%d" % on_board.uid, true, false)
+	var waiting := row.find_child("Hero_%d" % moss.uid, true, false)
+	var there := row.find_child("Hero_%d" % on_board.uid, true, false)
 	check(waiting != null and there != null and waiting.get_index() < there.get_index(),
-		"the chooser lists every hero, who waits first")
+		"the row lists every hero, who waits first")
 	check(there.find_child("Placed", true, false) != null and waiting.find_child("Placed", true, false) == null,
 		"only the hero on the field is marked")
 	there.emit_signal("clicked", there)
-	check(team.get("held") == null and team.get("selected") == on_board and chooser.visible,
+	check(team.get("held") == null and team.get("selected") == on_board and row.visible,
 		"a click on a placed hero only selects it")
+	team.call("select", null)
+	there = row.find_child("Hero_%d" % on_board.uid, true, false)
 	await _drag(there.get_global_rect().get_center(), _center(screen, Vector2i(5, 8)))
 	check(run.board.get(Vector2i(5, 8)) == on_board and not run.board.has(Vector2i(3, 6)),
-		"a placed hero moves when dragged out of the chooser")
+		"a placed hero moves when dragged out of the row")
 	run.move_hero(Vector2i(5, 8), Vector2i(3, 6))
 	screen.call("_refresh_team")
 	team.call("select", null)
 	var energy: int = screen.energy
 	team.call("pick_up", moss)
-	check(not chooser.visible, "carrying a hero hides the chooser")
 	var glow: Dictionary = board.get("_cells")
 	check(glow[Vector2i(0, 9)].highlighted and glow[Vector2i(6, 5)].highlighted and glow[Vector2i(3, 6)].highlighted
 		and not glow[Vector2i(3, 2)].highlighted, "every cell the hero can go to glows, also to swap")
 	team.call("put_down")
-	check(chooser.visible and not glow[Vector2i(0, 9)].highlighted, "cancelling brings the chooser back")
+	check(row.visible and not glow[Vector2i(0, 9)].highlighted, "cancelling clears the glow")
 	team.call("pick_up", moss)
 	await _click(_center(screen, Vector2i(1, 7)))
-	check(run.board.get(Vector2i(1, 7)) == moss and not chooser.visible and corner.visible,
-		"nothing left to place: the chooser stays away")
-	check(open.visible, "the heroes can still be opened when all of them are placed")
+	check(run.board.get(Vector2i(1, 7)) == moss and not row.visible, "nothing left to place: the hand takes its place")
+	check((screen.get("_heroes_button") as Button).visible, "the heroes can still be opened when all of them are placed")
 
 	# Dragging it off the field onto the drop zone refunds the energy.
 	team.call("select", null)
 	var from := _center(screen, Vector2i(1, 7))
-	var to: Vector2 = (team.get("stash") as Control).position + Vector2(120, 50)
+	var to: Vector2 = (team.get("stash") as Control).position + Vector2(60, 60)
 	_mouse(from, true)
 	_mouse(from + Vector2(30, 20), null, MOUSE_BUTTON_LEFT, from)
 	await process_frame
 	await process_frame
-	check((team.get("stash") as Control).visible, "carrying a hero off the field shows the bench zone")
+	check((team.get("stash") as Control).visible and row.visible, "carrying a hero off the field shows the bench zone")
 	_mouse(to, null, MOUSE_BUTTON_LEFT, from + Vector2(30, 20))
 	_mouse(to, false)
 	await process_frame
 	await process_frame
 	check(run.bench().has(moss) and screen.energy == energy, "dropped there it goes back and is refunded")
-	check(chooser.visible and not (team.get("stash") as Control).visible, "and the chooser returns")
+	check(row.visible and not (team.get("stash") as Control).visible, "and the row returns")
 	screen.call("_start_fight")
-	check(not chooser.visible and not open.visible and not board.show_zones, "nothing of it in the fight")
+	check(not row.visible and not (screen.get("_heroes_button") as Button).visible and not board.show_zones, "nothing of it in the fight")
 	screen.free()
 
 
@@ -4495,25 +4497,25 @@ func _test_spell_effects() -> void:
 	var fields := func() -> Array: return [hero.strength, hero.crit_chance]
 	hero.strength = 100
 	var before: Array = fields.call()
-	var buff := _spell_of([_make(StatModEffect.new(), {"target": t.STRONGEST_ALLY, "stats": all, "seconds": 3.0, "growth": 0.0})])
+	var buff := _spell_of([_make(StatModEffect.new(), {"target": t.STRONGEST_ALLY, "stats": all, "turns": 1.0, "growth": 0.0})])
 	other.attack = 1
 	sim.play_spell(buff)
 	check(fields.call() == [150, before[1] + 5], "stat keys: %s" % str(fields.call()))
 	sim.play_spell(buff)
 	check(hero.strength == 150 and hero.mods.size() == 1, "the same card renews")
-	sim.add_mod(hero, "second", {"strength": 10.0}, 1.0)
+	sim.add_mod(hero, "second", {"strength": 10.0}, 0.5)
 	check(hero.strength == 160, "different cards add up")
 	hero.change_stat(HeroSkill.Buff.CRIT, 5)
-	sim.tick = 30
+	sim.tick = sim.turn_ticks()
 	sim._tick_mods()
 	check(hero.strength == 150, "still active on its last tick")
-	sim.tick = 31
+	sim.tick = sim.turn_ticks() + 1
 	sim._tick_mods()
 	hero.change_stat(HeroSkill.Buff.CRIT, -5)
 	check(fields.call() == before and hero.mods.is_empty(), "expiry restores: %s" % str(fields.call()))
 
-	var grown: StatModEffect = _make(StatModEffect.new(), {"stats": {"attack": 10.0, "undying": 1.0}, "seconds": 4.0})
-	check(grown.get_stats(2) == {"attack": 15.0, "undying": 1.0} and grown.get_seconds(2) == 6.0, "growth per level")
+	var grown: StatModEffect = _make(StatModEffect.new(), {"stats": {"attack": 10.0, "undying": 1.0}, "turns": 1.0, "turns_per_level": 0.2})
+	check(grown.get_stats(2) == {"attack": 15.0, "undying": 1.0} and grown.get_turns(2) == 1.0 and grown.get_turns(3) == 2.0, "growth per level: %s %s" % [grown.get_stats(2), grown.get_turns(2)])
 	check(grown.describe_in(0, true).contains("can't drop below 1 HP") and grown.describe_in(0, true).ends_with("for 1 turn"), "mod text")
 	var weakest: Effect = _make(HealEffect.new(), {"target": t.WEAKEST_ALLY, "target_count": 3})
 	check(weakest.describe_in(0, true).contains("to the 3 weakest heroes in the circle"), "count text")
@@ -4523,7 +4525,7 @@ func _test_spell_effects() -> void:
 	sim.add_mod(sim.units[0], "o", {"strength": 5.0}, 0.0, StatModEffect.When.OPENING)
 	sim.add_mod(sim.units[0], "l", {"crit": 5.0}, 0.0, StatModEffect.When.LATE)
 	check(sim.units[0].strength == 5 and sim.units[0].crit_chance == 0, "opening mod")
-	sim.tick = BattleSim.OPENING_SECONDS * BattleSim.TICKS_PER_SECOND
+	sim.tick = sim.ticks(BattleSim.OPENING_TURNS)
 	sim._tick_mods()
 	check(sim.units[0].strength == 0 and sim.units[0].crit_chance == 5, "late mod")
 
@@ -4645,7 +4647,7 @@ func _test_spell_effects() -> void:
 	hero.hp = 1000
 	sim.units[1].hp = 100
 	sim.play_spell(revive)
-	check(sim.units[1].hp == 200, "revive fallback heals")
+	check(sim.units[1].hp == 120, "revive fallback heals")
 	sim.add_mod(hero, "x", {"strength": 5.0}, 0.0)
 	sim.lose_hp(hero, 99999, "Burn")
 	sim.take_events()
@@ -4672,7 +4674,7 @@ func _test_spell_effects() -> void:
 	hero.hp = 400
 	sim.add_status(hero, BattleUnit.Status.POISON, 3)
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 100, "per_level": 0, "target": t.WEAKEST_ALLY})], CardData.SpellGroup.HEALING, 4))
-	check(hero.hp == 510 and hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("regen") == 1.0, "healing bonuses")
+	check(hero.hp == 510 and hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("regen") == 4.0, "healing bonuses: %d %s" % [hero.hp, hero.mod_of("regen")])
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 2000, "target": t.ALL_ALLIES})], CardData.SpellGroup.HEALING, 4))
 	check(hero.hp == hero.max_hp and hero.block == 1, "overheal becomes 1 Block")
 
@@ -4680,12 +4682,12 @@ func _test_spell_effects() -> void:
 	hero = sim.units[0]
 	hero.max_mana = 100
 	hero.mana = 0
-	sim.play_spell(_spell_of([_make(StatModEffect.new(), {"target": t.ALL_ALLIES, "stats": {"crit": 1.0}, "seconds": 5.0})],
+	sim.play_spell(_spell_of([_make(StatModEffect.new(), {"target": t.ALL_ALLIES, "stats": {"crit": 1.0}, "turns": 1.0})],
 		CardData.SpellGroup.BUFF, 4))
 	check(hero.mana == GameRules.charge_share(10), "buff Lv3 charge")
 	sim.tick = 40
 	sim.deal_damage(hero, sim.units[2], 99999)
-	check(hero.mods[0]["until"] == 40 + 80, "a kill renews the buff")
+	check(hero.mods[0]["until"] == 40 + sim.ticks(2), "a kill renews the buff: %d" % hero.mods[0]["until"])
 
 	sim = _spell_sim()
 	foes = sim.living(BattleSim.Team.ENEMY)
@@ -5109,7 +5111,8 @@ func _test_music() -> void:
 	for world: String in ["1", "2", "3", "eternal"]:
 		for type: int in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 			fights[music.track_for("battle", world, type)] = true
-	check(fights.size() == 12, "every world and fight kind sounds different")
+	check(fights.size() == 10, "every world and fight kind sounds different, later bosses share the old intro")
+	check(music.track_for("battle", "2", MapNode.Type.BOSS) == "final_boss", "the boss of world 2 plays the old intro")
 	check(music.track_for("battle", "1", -1) == "fight_1", "a fight without a node is a normal fight")
 	check(music.track_for("battle", "3", MapNode.Type.BOSS, false, true) == "final_boss", "the final boss has its own track")
 	tracks["final_boss"] = true
@@ -5172,9 +5175,11 @@ func _test_music() -> void:
 
 ## The team of a fresh run: two heroes and a skill, from the picks.
 func _starters(run: Node) -> void:
-	run._queue_pick(&"deck_hero")
-	while not run.next_pick().is_empty():
-		run.take_pick(0)
+	for extra in 2: # The picks of the start, then one more hero.
+		while not run.next_pick().is_empty():
+			run.take_pick(0)
+		if extra == 0:
+			run._queue_pick(&"deck_hero")
 
 
 ## A run part way: merged heroes, fused skill, gear, perks, relics, tiles, blessing.
@@ -5302,7 +5307,7 @@ func _test_run_save() -> void:
 	check([run.random_relics(3), run.reward_cards(3)] == next, "same reward offers after resume")
 
 	var good := FileAccess.get_file_as_string(saver.file_path)
-	var broken: Array = ["", "{\"version\": 1", "\u00ff\u00fe", good.replace("\"version\":2.0", "\"version\":99").replace("\"version\":2,", "\"version\":99,")]
+	var broken: Array = ["", "{\"version\": 1", "\u00ff\u00fe", good.replace("\"version\":3.0", "\"version\":99").replace("\"version\":3,", "\"version\":99,")]
 	for text: String in broken:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(not saver.has_run() and saver.summary().is_empty(), "unusable save counts as none")
@@ -5310,8 +5315,8 @@ func _test_run_save() -> void:
 	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good)
 	saver.resume()
 	var full: int = run.max_hp
-	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good.replace("\"version\":2.0", "\"version\":1.0").replace("\"version\":2,", "\"version\":1,"))
-	check(saver.resume() == "reward" and run.max_hp == PlayerHp.to_hp(full * 10), "a run from before the big numbers gets ten times the HP, then in HP")
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good.replace("\"version\":3.0", "\"version\":1.0").replace("\"version\":3,", "\"version\":1,"))
+	check(saver.resume() == "reward" and run.max_hp == ceili(full * 10 / 7.0), "a run from before the big numbers gets ten times the HP, then in HP")
 	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")
@@ -5968,6 +5973,8 @@ func _test_player_figure() -> void:
 				var diamond := PackedVector2Array([top, top + Vector2(60, 30), top + Vector2(0, 60), top + Vector2(-60, 30)])
 				covered += Geometry2D.intersect_polygons(rect, diamond).size()
 		check(covered == 0, "%s figure covers no board cell" % id)
+		screen.call("open_place")
+		screen.get("_team").call("put_down")
 		await _click(area.get_center())
 		check((screen.get("_team").get("summary") as Control).visible, "a click on the figure selects You (%s)" % id)
 		screen.call("_deselect")
@@ -5996,7 +6003,7 @@ func _test_player_figure() -> void:
 		check(figure.dead and figure.animation == &"", "a fallen player stays down")
 		screen.free()
 	# Sheets are optional, and each may have its own cell size.
-	var bar: Control = load("res://scripts/ui/you_bar.gd").new().setup(Vector2(318, 52))
+	var bar: Control = load("res://scripts/ui/you_bar.gd").new().setup()
 	var figure: Control = load("res://scripts/ui/player_figure.gd").new().setup(null, bar)
 	root.add_child(bar)
 	root.add_child(figure)
@@ -6012,7 +6019,7 @@ func _test_player_figure() -> void:
 	figure.free()
 	bar.free()
 	# A sword held out to one side does not push the body off the rock.
-	bar = load("res://scripts/ui/you_bar.gd").new().setup(Vector2(318, 52))
+	bar = load("res://scripts/ui/you_bar.gd").new().setup()
 	var image := Image.create(80, 80, false, Image.FORMAT_RGBA8)
 	image.fill_rect(Rect2i(10, 10, 20, 70), Color.WHITE) # Body, feet around x = 20.
 	image.fill_rect(Rect2i(30, 50, 40, 6), Color.WHITE) # Sword.
@@ -6245,7 +6252,7 @@ func _test_floor_spots() -> void:
 	sim.take_events()
 	sim.place_unit(hero, Vector2i(4, 9))
 	sim._tick_spot(hero)
-	check(hero.hp == 500, "Ember burns 2% per second")
+	check(hero.hp == 520 - int(round(1000 * lib.rules.spot_ember_percent / 100.0)), "Ember burns once per turn")
 	hero.hp = 1
 	sim._tick_spot(hero)
 	check(not hero.is_alive(), "Ember can kill")
@@ -6344,7 +6351,7 @@ func _test_buff_tile_rules() -> void:
 
 	sim = make.call("wooden_barricade")
 	var plain := _sim([_hero("ember_knight", cell)], "golem_pair").units[0].max_hp
-	check(sim.units[0].max_hp == plain + 400 and sim.units[0].hp == plain + 400, "barricade adds max HP")
+	check(sim.units[0].max_hp == plain + 80 and sim.units[0].hp == plain + 80, "barricade adds max HP")
 	var wounded := _hero("ember_knight", cell)
 	wounded["card"].wound = 0.5
 	var layout := BoardLayout.plain()
@@ -6474,8 +6481,8 @@ func _test_buff_tile_rules() -> void:
 	sim._attack(hero, foe)
 	check(foe.get_status(BattleUnit.Status.POISON) == 1 and hit.call(sim, foe, hero, 40) == 30, "poisoned enemies hit softer")
 	before = foe.hp
-	sim.tile_rules.on_second(sim)
-	check(before - foe.hp == 10, "and lose HP every second")
+	sim.tile_rules.on_turn_end(sim)
+	check(foe.hp < before, "and lose HP every turn: %d" % (before - foe.hp))
 
 	# Survival.
 	sim = make.call("alchemist_pool")
@@ -6509,7 +6516,7 @@ func _test_buff_tile_rules() -> void:
 	sim.lose_hp(hero, 100000, "Burn")
 	sim.lose_hp(hero, 100000, "Burn")
 	check(hero.hp == 1, "cannot die")
-	sim.tick = 40
+	sim.tick = sim.turn_ticks()
 	sim.lose_hp(hero, 100000, "Burn")
 	check(not hero.is_alive(), "until the time is up")
 	sim = make.call("regen_core")
@@ -6517,8 +6524,8 @@ func _test_buff_tile_rules() -> void:
 	hero.max_hp = 1000
 	hero.hp = 1000
 	sim.deal_damage(foes.call(sim)[0], hero, 810)
-	check(hero.hp == 790, "heals once at 20%%: %d" % hero.hp)
-	sim.deal_damage(foes.call(sim)[0], hero, 700)
+	check(hero.hp == 310, "heals once at 20%%: %d" % hero.hp)
+	sim.deal_damage(foes.call(sim)[0], hero, 220)
 	check(hero.hp == 90, "only once")
 	sim = make.call("time_reversal")
 	hero = sim.units[0]
@@ -6543,7 +6550,7 @@ func _test_buff_tile_rules() -> void:
 	hero = sim.units[0]
 	hero.hp = 1
 	sim._sync_spots()
-	check(hero.mod_of("regen") == 3.0, "regen while low")
+	check(hero.mod_of("regen") == 15.0, "regen while low")
 	hero.hp = hero.max_hp
 	sim._sync_spots()
 	check(hero.mod_of("regen") == 0.0, "off again")
@@ -6580,7 +6587,7 @@ func _test_buff_tile_rules() -> void:
 	sim = make.call("warm_ash")
 	foes.call(sim)[0].cell = Vector2i(3, 5)
 	foes.call(sim)[1].cell = Vector2i(0, 0)
-	sim.tile_rules.on_second(sim)
+	sim.tile_rules.on_turn_end(sim)
 	check(foes.call(sim)[0].hp == 950 and foes.call(sim)[1].hp == 1000, "burn aura")
 
 	# Movement.

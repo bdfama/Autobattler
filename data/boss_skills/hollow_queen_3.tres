@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BossSkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boss_skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"last_toll"
+boss = &"hollow_queen"
+display_name = "Last Toll"
+text = "Hits every hero for {power}% of her attack for each closed hand."
+values = {
+"power": 30
+}
+order = 3

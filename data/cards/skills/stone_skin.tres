@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/barkskin.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"stone_skin"
+display_name = "Stone Skin"
+kind = 5
+element = 2
+rarity = 0
+bonus_block = 1
+flavor_text = "Hit me. Go on."
+art = ExtResource("art")

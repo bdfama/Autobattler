@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/adrenaline_surge.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"reckless_blood"
+display_name = "Reckless Blood"
+kind = 5
+element = 3
+rarity = 1
+bonus_strength = 30
+bonus_stats = {
+"taken": 10
+}
+flavor_text = "Pain is for later."
+art = ExtResource("art")

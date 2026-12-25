@@ -9,6 +9,8 @@ const ROWS := 13
 const ROW := Vector2(592, 47)
 
 var _was_paused := false
+## Recipes a boss tore out in the fight this book was opened in.
+var _eaten: Array[StringName] = []
 
 
 static func open(host: Control) -> RecipeBookView:
@@ -20,6 +22,9 @@ static func open(host: Control) -> RecipeBookView:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var fight := get_parent().get("sim") as BattleSim
+	if fight != null:
+		_eaten = fight.recipes.eaten
 	_was_paused = get_tree().paused
 	get_tree().paused = true
 	top_level = true
@@ -111,6 +116,9 @@ func _entry(recipe: RecipeData, book: RecipeBook) -> Control:
 	name_label.position = Vector2(118, 5 if upgraded else 13)
 	if not known:
 		return row
+	if recipe.id in _eaten:
+		_strike_out(row, icons, name_label)
+		return row
 	if upgraded:
 		var words_up := PackedStringArray()
 		if level > 1:
@@ -132,3 +140,21 @@ func _entry(recipe: RecipeData, book: RecipeBook) -> Control:
 	rules.position = Vector2(298, 6)
 	row.add_child(rules)
 	return row
+
+
+## Crossed out: the Worldeater ate the page.
+func _strike_out(row: Control, icons: Control, title: Label) -> void:
+	var red := Color("ff6b5a")
+	icons.modulate = Color(0.4, 0.4, 0.42)
+	title.add_theme_color_override("font_color", UiKit.MUTED)
+	title.position.y = 13
+	var line := ColorRect.new()
+	line.name = "Struck"
+	line.color = red
+	line.position = Vector2(2, 22)
+	line.size = Vector2(286, 3)
+	row.add_child(line)
+	var note := RecipeKit.text_label("Eaten by the Worldeater", 15, red, UiKit.heading_font())
+	note.name = "Eaten"
+	note.position = Vector2(298, 13)
+	row.add_child(note)

@@ -19,11 +19,13 @@ func run() -> void:
 	_test_saved_charge()
 	_test_hand_and_slot()
 	_test_replay()
-	_test_overtime()
-	_test_turn_limit()
+	_test_world_end()
+	_test_world_end_draw_and_block()
+	_test_world_end_always_ends()
+	_test_doomsday_clock()
 
 
-## A fight nobody can end: no damage gets through on either side but overtime.
+## A fight nobody can end: no damage gets through on either side until World End.
 func _endless(encounter_id: String = "slimes", relics: Array[RelicData] = []) -> BattleSim:
 	var heroes: Array = t._class_heroes()
 	var sim: BattleSim = t._sim([{"card": CardInstance.new(heroes[0], 2), "cell": Vector2i(2, 5)}], encounter_id, 3, relics)
@@ -39,75 +41,122 @@ func _endless(encounter_id: String = "slimes", relics: Array[RelicData] = []) ->
 
 
 ## Runs one turn without any enemy hurting You: they are taken out of the fight's way.
-## `heal` first fills Your bar, as overtime alone would end a long fight before the turn limit.
-func _quiet_turn(sim: BattleSim, heal: bool = false) -> Array[Dictionary]:
-	if heal:
-		sim.commander.hp = sim.commander.max_hp
+func _quiet_turn(sim: BattleSim) -> Array[Dictionary]:
 	for unit in sim.living(BattleSim.Team.ENEMY):
 		unit.stun_ticks = 1000
 	return sim.run_turn()
 
 
-func _test_overtime() -> void:
-	var boss_id := ""
-	for id: StringName in t.lib.encounters:
-		var encounter: EncounterData = t.lib.encounters[id]
-		if encounter.kind == EncounterData.Kind.BOSS and encounter.rule == null and boss_id == "":
-			boss_id = String(id)
-	if boss_id == "":
-		boss_id = "slimes"
+func _test_world_end() -> void:
+	var sim := _endless()
+	var start: int = sim.rules.world_end_turn
+	t.check(start == 10 and sim.world_end_start() == start and sim.world_end_percent(start - 1) == 0
+		and [sim.world_end_percent(start), sim.world_end_percent(start + 1), sim.world_end_percent(start + 2),
+			sim.world_end_percent(start + 3), sim.world_end_percent(start + 9)] == [25, 50, 75, 100, 100],
+		"World End takes 25, 50, 75 and 100 percent from turn 10")
+	t.check(sim.turns_until_world_end() == start - 1, "turns until World End")
+	# Full bars before every step, so it can be survived and measured.
+	for turn in range(1, start + 3):
+		for unit in sim._all_living():
+			unit.hp = unit.max_hp
+		var events := _quiet_turn(sim)
+		var percent := sim.world_end_percent(turn)
+		t.check(_takes(sim, events, sim._all_living(), percent)
+			and _of(events, "world_end").size() == int(percent > 0), "turn %d: everyone loses %d%%" % [turn, percent])
+	t.check(not sim.finished, "75% of a full bar is survived")
+
+
+## World End took `percent` of max HP from each of `units` (0 = nothing).
+func _takes(sim: BattleSim, events: Array[Dictionary], units: Array[BattleUnit], percent: int) -> bool:
+	var taken := {}
+	for event in _of(events, "lose_hp"):
+		if event["cause"] == "World End":
+			taken[event["target"]] = event["amount"]
+	return units.all(func(u: BattleUnit) -> bool: return taken.get(u.id, 0) == roundi(u.max_hp * percent / 100.0))
+
+
+func _test_world_end_draw_and_block() -> void:
+	var sim := _endless()
+	sim.turn = sim.rules.world_end_turn
+	sim.commander.block = sim.commander.max_hp * 10
+	sim.commander.hp = sim.commander.max_hp
+	for unit in sim.living(BattleSim.Team.ENEMY):
+		unit.hp = unit.max_hp
+		unit.block = unit.max_hp
+		sim.add_status(unit, BattleUnit.Status.THORNS, 1000)
+	var events := _quiet_turn(sim)
+	t.check(sim.commander.max_hp - sim.commander.hp == roundi(sim.commander.max_hp * 0.25)
+		and _takes(sim, events, sim.living(BattleSim.Team.ENEMY), 25)
+		and sim.commander.block > 0, "World End ignores Block and sets off no thorns")
 	for boss in [false, true]:
-		var sim := _endless()
+		var draw := _endless()
 		if boss:
-			sim._encounter_kind = EncounterData.Kind.BOSS
-		var start: int = sim.rules.boss_overtime_turn if boss else sim.rules.overtime_turn
-		t.check(sim.overtime_start() == start and sim.overtime_hp(start - 1) == 0
-			and sim.overtime_hp(start) == roundi(sim.rules.overtime_loss)
-			and sim.overtime_hp(start + 2) == roundi(sim.rules.overtime_loss * 3), "overtime grows from turn %d" % start)
-		for turn in range(1, start + 3):
-			var before := sim.commander.hp
-			var events := _quiet_turn(sim)
-			var lost := before - sim.commander.hp
-			var percent := sim.overtime_hp(turn)
-			t.check(lost == roundi(sim.commander.max_hp * percent / 100.0) and _of(events, "overtime").size() == int(percent > 0),
-				"boss %s, turn %d: You lose %d%% (%d)" % [boss, turn, percent, lost])
-	var weak := _endless()
-	weak.commander.hp = 1
-	while not weak.finished and weak.turn <= weak.rules.max_turns:
-		_quiet_turn(weak)
-	t.check(weak.winner == "enemies" and weak.turn == weak.rules.overtime_turn and not weak.timed_out, "overtime can kill")
+			draw._encounter_kind = EncounterData.Kind.BOSS
+		draw.turn = draw.rules.world_end_turn
+		draw.commander.hp = 1
+		for unit in draw.living(BattleSim.Team.ENEMY):
+			unit.hp = 1
+		_quiet_turn(draw)
+		t.check(draw.finished and draw.winner == "player" and draw.commander.hp == 1 and not draw.lost_to_world_end,
+			"all enemies fall with You: You win at 1 HP (boss %s)" % boss)
+	var lost := _endless()
+	lost.turn = lost.rules.world_end_turn
+	lost.commander.hp = 1
+	_quiet_turn(lost)
+	t.check(lost.finished and lost.winner == "enemies" and lost.lost_to_world_end, "You fall and enemies stand: lost")
 
 
-func _test_turn_limit() -> void:
-	var panic: Array[RelicData] = []
+## Saves and undying do not survive the last step, so no fight goes past turn 13.
+func _test_world_end_always_ends() -> void:
+	var saves: Array[RelicData] = []
 	for relic: RelicData in t.lib.relics.values():
 		if relic.effects.any(func(e: RelicEffect) -> bool: return e != null and e.cheat_death_percent() > 0):
-			panic.append(relic)
-	var tough: GameRules = t.lib.rules.duplicate()
-	tough.overtime_loss = 0.0 # Only the limit can end it, also while skipping.
+			saves.append(relic)
 	for skip in [false, true]:
-		var sim := _endless("slimes", panic)
-		sim.rules = tough
+		var sim := _endless("slimes", saves)
+		for unit in sim.units:
+			sim.add_mod(unit, "test", {"undying": 1.0}, 100000.0)
 		for _i in 100:
 			if sim.finished:
 				break
+			sim.commander.hp = sim.commander.max_hp
 			if skip:
 				sim.skip_to_end()
 			else:
 				_quiet_turn(sim)
-		t.check(sim.winner == "enemies" and sim.timed_out and sim.commander.hp == 0 and sim.turn == sim.rules.max_turns
-			and sim.tick == sim.rules.max_turns * sim.turn_ticks(), "the fight is lost after turn %d (skip %s, turn %d)" % [sim.rules.max_turns, skip, sim.turn])
+		var last: int = sim.rules.world_end_turn + sim.rules.world_end_steps.size() - 1
+		t.check(sim.finished and sim.winner == "player" and sim.turn <= last and sim.living(BattleSim.Team.PLAYER).is_empty(),
+			"everything dies at turn %d at the latest (skip %s, turn %d)" % [last, skip, sim.turn])
 	var won := _endless()
-	while not won.finished and won.turn < won.rules.max_turns:
-		_quiet_turn(won, true)
-	won.commander.hp = 1 # Whatever is left of You.
+	won.turn = won.rules.world_end_turn + 3
 	won.end_turn()
 	won.step()
 	for unit in won.living(BattleSim.Team.ENEMY):
 		won.lose_hp(unit, unit.hp * 10, "Poison")
 	won.step()
-	t.check(won.finished and won.winner == "player" and not won.timed_out and won.turn == won.rules.max_turns,
-		"a win during the last turn counts")
+	t.check(won.finished and won.winner == "player", "a win before the last step counts")
+
+
+func _test_doomsday_clock() -> void:
+	var relics: Array[RelicData] = [t.lib.relics[&"doomsday_clock"]]
+	var sim := _endless("slimes", relics)
+	var start: int = sim.rules.world_end_turn - 3
+	t.check(relics[0].rarity == CardData.Rarity.LEGENDARY and sim.world_end_start() == start
+		and sim.world_end_spares(start) and sim.world_end_spares(start + 1) and not sim.world_end_spares(start + 2),
+		"the Doomsday Clock starts World End 3 turns earlier and spares you twice")
+	var yours: Array[BattleUnit] = sim.living(BattleSim.Team.PLAYER)
+	yours.append(sim.commander)
+	for turn in range(1, start + 3):
+		for unit in sim._all_living():
+			unit.hp = unit.max_hp
+		var events := _quiet_turn(sim)
+		var percent := sim.world_end_percent(turn)
+		var mine := 0 if sim.world_end_spares(turn) else percent
+		t.check(_takes(sim, events, yours, mine) and _takes(sim, events, sim.living(BattleSim.Team.ENEMY), percent),
+			"with the Clock, turn %d: enemies lose %d%%, your side %d%%" % [turn, percent, mine])
+	sim.commander.hp = sim.commander.max_hp
+	_quiet_turn(sim)
+	t.check(sim.finished and sim.turn <= start + 3, "with the Clock a fight ends by turn 10")
 
 
 func _sim(seed_value: int = 3, level: int = 2) -> BattleSim:
@@ -206,8 +255,7 @@ func _test_attack_speed() -> void:
 
 
 func _test_attack_texts() -> void:
-	var wanted := {1.0: "+1 attack per turn", 2.0: "+2 attacks per turn", 0.5: "+1 attack every 2 turns",
-		1.5: "+3 attacks every 2 turns", 0.25: "+1 attack every 4 turns", -0.5: "-1 attack every 2 turns", -2.0: "-2 attacks per turn"}
+	var wanted := {1.0: "+1 APT", 2.0: "+2 APT", 0.5: "+0.5 APT", 1.5: "+1.5 APT", 0.25: "+0.25 APT", -0.5: "-0.5 APT", -2.0: "-2 APT"}
 	for amount: float in wanted:
 		t.check(GameRules.attacks_text(amount) == wanted[amount], "%s reads %s" % [amount, GameRules.attacks_text(amount)])
 	var texts: PackedStringArray = []

@@ -12,8 +12,9 @@ const SHORT_COMBO := 3
 const PATIENCE := 1
 
 
-## Plays the skill cards and your own skills worth playing now; call it while planning.
-static func play_skills(sim: BattleSim) -> void:
+## Plays the skill cards and your own skills worth playing now; call it while planning. Your own
+## skills are paid from `deck`, if given.
+static func play_skills(sim: BattleSim, deck: FightDeck = null) -> void:
 	brew_slot(sim)
 	var refused := {}
 	while not sim.finished and sim.planning:
@@ -23,12 +24,14 @@ static func play_skills(sim: BattleSim) -> void:
 		if not sim.play_skill(next):
 			refused[next] = true
 	for row in sim.player_skill_cards():
-		if not row["ready"] or sim.finished:
+		var cost: int = (row["card"] as CardInstance).get_cost()
+		if not row["ready"] or sim.finished or (deck != null and cost > deck.energy):
 			continue
 		var outlook := sim.outlook(row["card"])
 		var cheap: bool = row["combo_type"] == CardData.ComboType.DETONATE and sim.mult.streak < SHORT_COMBO
 		if cheap or worth(sim, row["combo_type"], outlook) > (EPSILON if row["combo_type"] != CardData.ComboType.BRIDGE else -EPSILON):
-			sim.play_player_skill(row["index"])
+			if sim.play_player_skill(row["index"]) and deck != null:
+				deck.energy -= cost
 
 
 ## Brews a full or sealed slot; a full one is first put in the order of the recipe its elements
@@ -51,7 +54,7 @@ static func brew_slot(sim: BattleSim) -> void:
 static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 	if sim.finished or not sim.planning:
 		return
-	play_skills(sim)
+	play_skills(sim, deck)
 	if deck != null:
 		while not sim.finished:
 			var card := pick_card(sim, deck.hand, deck.energy)
@@ -63,7 +66,7 @@ static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 				break
 			sim.play_spell(card)
 			deck.put_away(card)
-			play_skills(sim)
+			play_skills(sim, deck)
 		while not sim.finished:
 			var card := pick_slot(sim, deck.hand)
 			if card == null or not sim.recipes.slot_card(card):
@@ -72,7 +75,7 @@ static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 			# A curse burns in the slot: it does not go back into the deck.
 			if card.data.kind != CardData.Kind.CURSE:
 				deck.put_away(card)
-			play_skills(sim)
+			play_skills(sim, deck)
 		deck.end_turn()
 	sim.end_turn()
 
@@ -109,7 +112,7 @@ static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstanc
 		elements.append(int(card.data.element))
 		var right := -1
 		for recipe in sim.recipes.list():
-			if recipe.missing(elements) != null:
+			if recipe.missing(elements) != null and not sim.recipes.eaten.has(recipe.id):
 				right = maxi(right, recipe.right_count(elements))
 		var score := [right, int(curse), sim.recipes.card_worth(card)]
 		if best == null or score > best_score:
@@ -125,7 +128,9 @@ static func worth(sim: BattleSim, type: int, outlook: Dictionary) -> float:
 		CardData.ComboType.BRIDGE:
 			return 0.05 if sim.mult.last_element != CardData.Element.NEUTRAL and not sim.mult.bridged else 0.0
 		CardData.ComboType.DETONATE:
-			return 1.0 if sim.mult.value() >= DETONATE_FROM or (sim.boss_rules != null and sim.boss_rules.wants_detonate(sim)) else -1.0
+			var answers: bool = (sim.boss_rules != null and sim.boss_rules.wants_detonate(sim)) \
+				or (sim.boss_skills != null and sim.boss_skills.wants_detonate(sim))
+			return 1.0 if sim.mult.value() >= DETONATE_FROM or answers else -1.0
 	return outlook["gain"] + (0.1 if outlook["kind"] == &"bridge" else 0.0)
 
 

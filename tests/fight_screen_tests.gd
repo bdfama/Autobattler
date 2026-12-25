@@ -32,7 +32,7 @@ func run() -> void:
 	await _test_player_skills_and_jump()
 	await _test_player_hp()
 	await _test_turns()
-	await _test_turn_limit()
+	await _test_world_end()
 	await _test_prep_hand()
 	await _test_queued_skill()
 	await _test_lingering()
@@ -468,7 +468,7 @@ func _test_player_skills_and_jump() -> void:
 	_screen._after_events()
 	var ready = tiles.find_child("PlayerSkill_0", false, false)
 	var tile = tiles.find_child("PlayerSkill_1", false, false)
-	t.check(tile != null and tile.get_node("Key").text == "W" and absf(tile.get_node("Uncharged").size.y - 92.0 * (1.0 - 1.0 / sim.player_skills[1].data.player_charge_turns())) <= 2.0, "a player skill fills bottom up beside the figure")
+	t.check(tile != null and tile.get_node("Key").text == "W" and is_equal_approx(tiles.uncharged(1), 1.0 - 1.0 / sim.player_skills[1].data.player_charge_turns()), "the cover of a player skill sweeps away as it charges")
 	t.check(tiles.is_ready(0) and ready.find_child("Badge", true, false) == null, "a ready one has no number above it")
 	var hero: BattleUnit = sim.units[0]
 	var token = _screen._tokens[hero.id]
@@ -501,40 +501,46 @@ func _test_player_hp() -> void:
 	_screen.set_process(false)
 	var you: BattleUnit = _screen.sim.commander
 	t.check(you.max_hp >= PlayerHp.to_points(run.max_hp) and you.hp >= PlayerHp.to_points(run.hp), "the fight counts your HP in points")
-	you.max_hp = 700
-	you.hp = 693
-	you.block = 3
+	you.max_hp = 140
+	you.hp = 138
+	you.block = 1
 	_screen._refresh_from_commander()
-	var text: String = _screen._you_bar._label.text
-	t.check(text.begins_with("David  99/100  Block 1"), "the You bar shows HP: %s" % text)
-	_screen._on_hp_change("player", you.hp, -3, Color.WHITE)
+	var text: String = _screen._you_bar._label.text + " " + _screen._you_bar._hp_text.text
+	t.check(text == "David 99" and _screen._you_bar._hp.value == 99 and _screen._you_bar._hp.max_value == 100
+		and _screen._you_bar._shields.count == 1, "the You bar shows HP: %s" % text)
+	_screen._on_hp_change("player", you.hp, -1, Color.WHITE)
 	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])
 	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
-	var row: Dictionary = panel.in_hp({"unit": you, "taken": 70, "blocked": 7, "shield": 70})
-	t.check(row["taken"] == 10 and row["blocked"] == 1 and row["shield"] == 70, "damage taken by You is in HP")
+	var row: Dictionary = panel.in_hp({"unit": you, "taken": 14, "blocked": 1, "shield": 14})
+	t.check(row["taken"] == 10 and row["blocked"] == 1 and row["shield"] == 14, "damage taken by You is in HP")
 	t.check(load("res://scripts/ui/hero_panel.gd").hp_text(you) == "99/100", "your stats show HP")
 	_close()
 
 
 ## End turn, the running turn and the block you see.
-func _test_turn_limit() -> void:
+func _test_world_end() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var sim: BattleSim = _screen.sim
-	var warning: Label = _screen._turn.get_node("Warning")
-	var from := sim.overtime_start()
-	var last := sim.rules.max_turns
-	var texts := {1: "", from - 1: "Overtime from next turn", from: "End of turn: -%d%% HP" % sim.overtime_hp(from),
-		last - 1: "Fight lost after turn %d!" % last, last: "Last turn!"}
+	var words: Label = _screen._turn.get_node("Whose")
+	var from := sim.world_end_start()
+	var hits := "World End: everyone loses %d%% when this turn ends"
+	var texts := {1: "Turn 1", from - 4: "Turn %d" % (from - 4), from - 3: "World End in 3 turns", from - 1: "World End in 1 turn",
+		from: hits % sim.world_end_percent(from), from + sim.rules.world_end_steps.size() - 1: hits % 100}
 	for turn: int in texts:
 		sim.turn = turn
 		_screen._show_turn()
-		t.check(warning.text == texts[turn], "turn %d warns \"%s\": %s" % [turn, texts[turn], warning.text])
-		t.check(warning.get_minimum_size().x <= _screen._turn.size.x, "the warning of turn %d fits" % turn)
-	_screen._apply_events([{"type": "overtime", "turn": from, "percent": 3}] as Array[Dictionary])
-	t.check(_screen.get_node("Banner").text == "Overtime!" and _screen._log.get_parsed_text().contains("3% HP"), "overtime is announced")
-	_screen._apply_events([{"type": "time_up"}] as Array[Dictionary])
-	t.check(_screen.get_node("Banner").text == "Out of time" and _screen._log.get_parsed_text().contains("Out of time"), "time up is announced")
+		await t.process_frame
+		t.check(words.text == texts[turn], "turn %d reads \"%s\": %s" % [turn, texts[turn], words.text])
+		t.check(words.get_line_count() <= 3 and words.position.y + words.size.y <= _screen._turn.button.position.y,
+			"the words of turn %d stay above the button" % turn)
+	_screen._turn.show_limit(from, from, 100, true)
+	_screen._turn.show_turn(from, false, 0.0, false)
+	await t.process_frame
+	t.check(words.text.ends_with("Your side is spared") and words.get_line_count() <= 3, "a spared side is told")
+	_screen._apply_events([{"type": "world_end", "turn": from, "percent": 25, "spared": false}] as Array[Dictionary])
+	t.check(_screen.get_node("Banner").text == "WORLD END" and _screen.get_node("Banner/Line").text == "Everyone loses 25% of max HP"
+		and _screen.has_node("WorldEndFx") and _screen._log.get_parsed_text().contains("25% of max HP"), "World End is announced")
 	_close()
 
 
@@ -544,7 +550,7 @@ func _test_turns() -> void:
 	var turn = _screen._turn
 	_screen.energy = 10
 	_give(["fireball", "fireball"])
-	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Turn 1 / %d" % sim.rules.max_turns and not turn.is_glowing(), "your turn")
+	t.check(turn.visible and not turn.button.disabled and turn.get_node("Whose").text == "Turn 1" and not turn.is_glowing(), "your turn")
 	for i in 5:
 		_screen._process(0.5)
 	t.check(sim.tick == 0, "the fight stands still while you plan")
@@ -556,7 +562,7 @@ func _test_turns() -> void:
 			and _screen._hand_view.cards().size() == 1 and _screen._hand_view.cards()[0].count == 2, "Space ends the turn, the hand stays")
 	_screen.speed = 4.0
 	_screen._process(0.5)
-	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Turn 1 / %d" % sim.rules.max_turns \
+	t.check(sim.tick > 0 and sim.tick < sim.turn_ticks() and turn.get_node("Whose").text == "Turn 1" \
 			and _screen._hand_view.modulate != Color.WHITE and turn.get_node("Progress").visible, "everyone fights, the hand is dimmed")
 	t.check(not _screen.cast(_screen.hand[0]) and _screen.hand.size() == 2 and not _screen.end_turn(), "nothing is played meanwhile")
 	for i in 40:
@@ -575,7 +581,8 @@ func _test_turns() -> void:
 	t.check(count.get_theme_color("font_color") != load("res://scripts/ui/ui_kit.gd").INK, "a full hand is highlighted")
 	var token = _screen._tokens[sim.units[0].id]
 	t.check(token.blocks() == sim.charge_turns(sim.units[0]) or sim.is_holding(sim.units[0]), "one block per turn of charge")
-	t.check(token.tooltip_text.contains("Ready"), "the tooltip says when the skill is ready: %s" % token.tooltip_text)
+	t.check(token.tooltip_text.begins_with("%s Lv" % sim.units[0].display_name) and token.tooltip_text.split("\n").size() <= 3,
+		"the tooltip is short, name and statuses: %s" % token.tooltip_text)
 
 	var hit: Array[Dictionary] = [{"type": "damage", "source": "x", "target": sim.units[0].id, "amount": 0, "blocked": 12,
 		"hp": sim.units[0].hp, "block": 0, "element": 0, "crit": false, "effect": 0}]
@@ -584,33 +591,27 @@ func _test_turns() -> void:
 		return node.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(words.call(token).has("Blocked 12"), "block that took a hit floats over the unit")
 	hit[0]["target"] = "player"
-	hit[0]["blocked"] = 70
+	hit[0]["blocked"] = 14
 	_screen._apply_events(hit)
 	t.check(words.call(_screen._you_figure).has("Blocked 10"), "and over You, in HP")
 	_close()
 
 
-## In the preparation the hand is there from the start and steps aside by itself.
+## While placing, the hand lies where the heroes are once nobody waits; the buttons switch.
 func _test_prep_hand() -> void:
 	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var view = screen._hand_view
-	screen._wish = screen.Wish.HIDDEN
-	screen._sync_prep_ui()
-	t.check(view.visible and not view.cards().is_empty() and screen._hand_button.button_pressed, "the hand shows in the preparation")
-	screen._open_chooser()
-	var chooser: Control = screen._team.chooser
-	t.check(chooser.visible != view.visible, "the hand steps aside for the chooser")
-	screen._wish = screen.Wish.HIDDEN
-	screen._sync_prep_ui()
-	t.check(view.visible, "and comes back when it closes")
-	screen._set_prep_step(screen.Phase.SKILLS)
-	t.check(view.visible != chooser.visible, "also in the next step")
-	screen._hand_button.button_pressed = false
-	screen._toggle_hand()
-	screen._set_prep_step(screen.Phase.DEPLOY)
-	screen._wish = screen.Wish.HIDDEN
-	screen._sync_prep_ui()
-	t.check(not view.visible and not screen._hand_button.button_pressed, "put away by the button, it stays away")
+	var row: Control = screen._team.row
+	t.check(not view.visible and not row.visible, "neither on the equip screen")
+	screen.open_place()
+	t.check(row.visible and not view.visible and screen._heroes_button.button_pressed, "the heroes while one can be placed")
+	screen._hand_button.pressed.emit()
+	t.check(view.visible and not view.cards().is_empty() and not row.visible and screen._hand_button.button_pressed, "Hand shows the cards")
+	screen.open_equip()
+	screen.open_place()
+	t.check(view.visible and not row.visible, "the choice holds for this preparation")
+	screen._heroes_button.pressed.emit()
+	t.check(row.visible and not view.visible, "Heroes brings the row back")
 	screen.free()
 	t.root.get_node("RunState").deck.clear()
 
@@ -669,7 +670,9 @@ func _test_first_placement() -> void:
 	var team: Node = screen._team
 	var run: Node = t.root.get_node("RunState")
 	var hero: CardInstance = run.bench()[0]
-	t.check(team.held == hero and not team.chooser.visible, "the only hero is picked up when the first fight opens")
+	t.check(team.held == null and team.equip_screen.visible, "nothing is picked up on the equip screen")
+	screen.open_place()
+	t.check(team.held == hero, "the only hero is picked up when the field opens")
 	t.check(screen._hint.text == "Click a yellow cell to place %s." % hero.data.display_name, "the hint names it: %s" % screen._hint.text)
 	t.check(screen._board.cell_at(Vector2(-1, -1)) == Vector2i(-1, -1) and not screen._valid_cells({"card": hero}).is_empty(), "cells to go to")
 	var escape := InputEventKey.new()
@@ -677,9 +680,10 @@ func _test_first_placement() -> void:
 	escape.pressed = true
 	t.root.push_input(escape)
 	await t.process_frame
-	t.check(team.held == null and team.chooser.visible, "Escape puts it down again")
+	t.check(team.held == null and team.row.visible, "Escape puts it down again")
 	screen.free()
 	screen = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	screen.open_place()
 	t.check(screen._team.held == null, "with a hero on the board nothing is picked up")
 	screen.free()
 	run.deck.clear()
@@ -700,8 +704,7 @@ func _test_no_energy() -> void:
 			and shown.face.modulate.r < 1.0, "hover: banner, red gem, dimmed")
 	t.check(_screen._hint.text.begins_with("No energy.") and _screen._hint.text.contains("recipe slot"), "the hint: %s" % _screen._hint.text)
 	shown.clicked.emit()
-	t.check(shown.shaking() and _screen.hand.has(card)
-			and _screen._energy_label.get_theme_color("font_color") == shown.SHORT_COLOR, "a click denies it")
+	t.check(shown.shaking() and _screen.hand.has(card) and _screen._meter.denying(), "a click denies it")
 	shown.hovered.emit(false)
 	await t.process_frame
 	t.check(not banner.is_visible_in_tree(), "the banner leaves with the pointer")
