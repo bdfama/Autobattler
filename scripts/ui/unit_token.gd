@@ -68,7 +68,6 @@ const STATUS_COLORS := {
 
 ## Statuses that count time: their number is the turns left.
 const TIMED: Array[int] = [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.STUN]
-const BLOCK_STRIP := Color("e8f1ff")
 
 static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 
@@ -102,6 +101,9 @@ var _chips: Control
 var _statuses: Dictionary = {}
 var _block: int = 0
 var _block_bar: ColorRect
+## Block as shields above the bars, while it counts attacks (BlockShields).
+var _shields: BlockShields
+var _shields_at: float = 0.0
 var _base_tooltip: String = ""
 var _stem: ColorRect
 ## How far the bars have moved up to stay clear of a neighbour (set by the board).
@@ -170,7 +172,10 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_stem.visible = false
 	_bar_rect(Color(0, 0, 0, 0.8), Rect2(-_bar_width / 2.0 - 1, -15, _bar_width + 2, 7))
 	_hp_bar = _bar_rect(Color("ff6b6b") if is_enemy else Color("7fd69c"), Rect2(-_bar_width / 2.0, -14, _bar_width, 5))
-	_block_bar = _bar_rect(BLOCK_STRIP, Rect2(-_bar_width / 2.0, -14, 0, 2))
+	_block_bar = _bar_rect(BlockShields.STRIP, Rect2(-_bar_width / 2.0, -14, 0, 2))
+	_shields = BlockShields.new()
+	_shields_at = -40.0 if items > 0 else -33.0 # Over the item dots.
+	_hud.add_child(_shields)
 	_blocks = ChargeBlocks.new()
 	_blocks.name = "Charge"
 	_blocks.position = Vector2(-_bar_width / 2.0 - 1, -8)
@@ -406,6 +411,8 @@ func _place_hud() -> void:
 	var reach := 16.0 # Height of the bars above the token; status chips reach higher.
 	if _chip_count() > 0:
 		reach = -_chips_top()
+	elif _shields != null and _shields.count > 0:
+		reach = -_shields_at
 	reach += _bars_up()
 	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if _big else 0.0
 	_hud.position = Vector2(size.x / 2.0, _hud_drop - hud_lift - _raised - _bars_up())
@@ -650,7 +657,9 @@ func show_unit(unit: BattleUnit) -> void:
 
 ## Block as a strip over the HP bar and the first chip.
 func set_block(block: int, max_hp: int) -> void:
-	_block_bar.size.x = _bar_width * clampf(float(block) / maxf(max_hp, 1), 0.0, 1.0)
+	_block_bar.size.x = BlockShields.strip_width(block, max_hp, _bar_width)
+	_shields.set_count(block if BlockShields.block_is_hits else 0)
+	_shields.position = Vector2(-roundf(_shields.row_size().x / 2.0), _shields_at)
 	if block == _block:
 		return
 	_remember_tooltip()
@@ -672,12 +681,17 @@ func set_statuses(statuses: Dictionary) -> void:
 
 
 func _remember_tooltip() -> void:
-	if _chip_count() == 0:
+	if _statuses.is_empty() and _block == 0:
 		_base_tooltip = tooltip_text
 
 
 func _chip_count() -> int:
-	return _statuses.size() + (1 if _block > 0 else 0)
+	return _statuses.size() + (1 if _block > 0 and not BlockShields.block_is_hits else 0)
+
+
+## Where the lowest chip row ends: above the shields, if any.
+func _chips_bottom() -> float:
+	return _shields_at if _shields != null and _shields.count > 0 else CHIPS_BOTTOM
 
 
 func _rebuild_chips() -> void:
@@ -687,12 +701,14 @@ func _rebuild_chips() -> void:
 	var names: PackedStringArray = []
 	var entries: Array = []
 	if _block > 0:
-		names.append("Block %d" % _block)
-		entries.append([-1, _block])
+		names.append(BlockShields.tip(_block))
+		if not BlockShields.block_is_hits:
+			entries.append([-1, _block])
 	for status in _statuses:
 		names.append(status_label(status, _statuses[status]))
 		entries.append([status, _statuses[status]])
 	tooltip_text = _base_tooltip if names.is_empty() else _base_tooltip + "\n" + ", ".join(names)
+	_place_hud()
 	var shown := mini(entries.size(), CHIPS_PER_ROW * CHIP_ROWS)
 	for row in ceili(shown / float(CHIPS_PER_ROW)):
 		var chips: Array[Control] = []
@@ -705,7 +721,7 @@ func _rebuild_chips() -> void:
 			width += chip.size.x
 		var left := -width / 2.0
 		for chip in chips:
-			chip.position = Vector2(left, CHIPS_BOTTOM - (row + 1) * CHIP_HEIGHT).floor()
+			chip.position = Vector2(left, _chips_bottom() - (row + 1) * CHIP_HEIGHT).floor()
 			left += chip.size.x
 			_chips.add_child(chip)
 
@@ -727,7 +743,7 @@ static func _status_chip(status: int, stacks: int) -> Control:
 	var texture: Texture2D
 	var base := RulesText.BLOCK
 	if status < 0:
-		texture = UiKit.icon_texture("block", CHIP_ICON)
+		texture = BlockShields.amount_icon(CHIP_ICON)
 	else:
 		base = STATUS_COLORS[status]
 		match status:
@@ -762,7 +778,7 @@ static func _number_chip(text: String, color: Color, left: float) -> Control:
 
 ## Top of the highest chip row, relative to the bars.
 func _chips_top() -> float:
-	return CHIPS_BOTTOM - mini(ceili(_chip_count() / float(CHIPS_PER_ROW)), CHIP_ROWS) * CHIP_HEIGHT
+	return _chips_bottom() - mini(ceili(_chip_count() / float(CHIPS_PER_ROW)), CHIP_ROWS) * CHIP_HEIGHT
 
 
 ## Where something above the head (an arrow) can point without covering the status icons.
@@ -781,7 +797,7 @@ func hud_rect() -> Rect2:
 			continue
 		left = minf(left, child.position.x)
 		right = maxf(right, child.position.x + child.size.x)
-		top = minf(top, maxf(child.position.y, -29.0))
+		top = minf(top, child.position.y if child == _shields else maxf(child.position.y, -29.0))
 	if _chip_count() > 0:
 		top = _chips_top() + 1
 		for chip: Control in _chips.get_children():

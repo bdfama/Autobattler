@@ -155,6 +155,7 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/fight_screen_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/prep_screen_tests.gd").new(self).run() # prep: equip screen and hero row
 	if _mine(): await load("res://tests/field_notes_tests.gd").new(self).run() # field notes
+	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
@@ -5993,7 +5994,7 @@ func _test_player_figure() -> void:
 		check(figure.dead and figure.animation == &"", "a fallen player stays down")
 		screen.free()
 	# Sheets are optional, and each may have its own cell size.
-	var bar: Control = load("res://scripts/ui/you_bar.gd").new().setup(Vector2(318, 52))
+	var bar: Control = load("res://scripts/ui/you_bar.gd").new().setup()
 	var figure: Control = load("res://scripts/ui/player_figure.gd").new().setup(null, bar)
 	root.add_child(bar)
 	root.add_child(figure)
@@ -6009,7 +6010,7 @@ func _test_player_figure() -> void:
 	figure.free()
 	bar.free()
 	# A sword held out to one side does not push the body off the rock.
-	bar = load("res://scripts/ui/you_bar.gd").new().setup(Vector2(318, 52))
+	bar = load("res://scripts/ui/you_bar.gd").new().setup()
 	var image := Image.create(80, 80, false, Image.FORMAT_RGBA8)
 	image.fill_rect(Rect2i(10, 10, 20, 70), Color.WHITE) # Body, feet around x = 20.
 	image.fill_rect(Rect2i(30, 50, 40, 6), Color.WHITE) # Sword.

@@ -1,12 +1,14 @@
 class_name HeroRowCard
 extends PieceIcon
 ## A hero as a card in the row below the field. One that is on the field already is dimmed,
-## marked and drags as one from the field.
+## marked and drags as one from the field. A MergeBadge marks one that has a match.
 
 const HEIGHT := 128.0
 const WIDTH := 116.0
 
 var placed: bool = false
+var badge: MergeBadge
+var _glow: PartnerFrame
 
 
 ## `cost` > 0 shows the energy it takes to place; `affordable` false marks it red.
@@ -44,10 +46,23 @@ func setup_card(hero: CardInstance, width: float, cost: int, affordable: bool) -
 		tooltip_text = "On the field already. Drag to move it."
 	elif not affordable:
 		holder.modulate = Color(1, 1, 1, 0.55)
+	badge = MergeBadge.for_hero(piece)
+	if badge != null:
+		badge.position = Vector2(width - badge.size.x + 6, -12)
+	_glow = PartnerFrame.new(size, Rect2(3, 14, width - 6, 38))
+	add_child(_glow)
+	if badge != null:
+		add_child(badge)
 	draggable = true
 	mouse_entered.connect(_hover_on)
 	mouse_exited.connect(_hover_off)
 	return self
+
+
+## As EquipCard.set_carry().
+func set_carry(state: int, partner: String = "", source: bool = false) -> void:
+	_glow.show_partner(state > 0, partner)
+	modulate = Color(1, 1, 1, 0.4 if source else (0.45 if state < 0 else 1.0))
 
 
 func _get_drag_data(at_position: Vector2) -> Variant:

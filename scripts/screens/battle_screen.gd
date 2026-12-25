@@ -87,8 +87,8 @@ var _note_label: Label
 var _tag: Label
 ## The hero whose rail tile the pointer is on.
 var _hover_unit: BattleUnit
-var _energy_label: Label
-var _energy_flash: Tween
+var _plate: PlateArt
+var _meter: EnergyMeter
 var _you_bar: YouBar
 var _you_figure: PlayerFigure
 ## Aiming a card from the hand. The fight stands still meanwhile.
@@ -105,7 +105,7 @@ var _heroes_button: Button
 var _hand_button: Button
 ## Back to the equip screen.
 var _equip_button: Button
-## Small "Hand 6/8" under the energy.
+## Small "Hand 6/8" beside your name.
 var _hand_count: Label
 ## Played hero skills that have not cast yet: BattleUnit -> {"area": AimCircle or null}.
 var _queued: Dictionary = {}
@@ -227,8 +227,9 @@ func _build_ui() -> void:
 	_header.z_index = 2 # The island runs under the header.
 	_add_earned_stat()
 
-	_you_bar = YouBar.new().setup(Vector2(318, 52))
-	_you_bar.position = Vector2(12, 580)
+	_plate = PlateArt.new()
+	add_child(_plate)
+	_you_bar = YouBar.new().setup()
 	_you_bar.clicked.connect(_on_you_clicked)
 	_you_bar.can_drop_check = func(data: Dictionary) -> bool:
 		var card: CardInstance = data.get("card")
@@ -236,17 +237,17 @@ func _build_ui() -> void:
 	_you_bar.on_drop = func(data: Dictionary) -> void: _team.equip(data["card"], RunState.you)
 	add_child(_you_bar)
 	_you_figure.setup(RunState.player_class.figure, _you_bar)
-	_energy_label = _outlined_label(24, UiKit.GOLD)
-	_energy_label.position = Vector2(12, 628)
-	add_child(_energy_label)
-	_hand_count = _outlined_label(16, UiKit.INK)
+	_meter = EnergyMeter.new()
+	add_child(_meter)
+	_hand_count = _outlined_label(15, UiKit.INK)
 	_hand_count.name = "HandCount"
-	_hand_count.position = Vector2(140, 634)
+	_hand_count.position = Vector2(262, 666)
 	add_child(_hand_count)
 	_hint = _outlined_label(12, UiKit.INK)
-	_hint.position = Vector2(12, 664)
-	_hint.size = Vector2(316, 52) # Left of the hand; three lines hold the longest tile text.
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.position = Vector2(134, 500)
+	_hint.size = Vector2(206, 56) # Over the plate, beside your figure.
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	add_child(_hint)
 
 	var encounter := RunState.current_encounter()
@@ -288,6 +289,10 @@ func _build_ui() -> void:
 	_team.notice.connect(func(text: String) -> void: _hint.text = text)
 	_team.held_changed.connect(_on_held_changed)
 	_team.bench_requested.connect(_bench_hero)
+	_team.can_swap = func(field: CardInstance, bench: CardInstance) -> bool:
+		return _can_swap(RunState.hero_cell(field), bench)
+	_team.swap_places = func(field: CardInstance, bench: CardInstance) -> void:
+		_swap_with_bench(RunState.hero_cell(field), bench)
 
 	var top := HBoxContainer.new()
 	top.name = "TopButtons"
@@ -405,6 +410,7 @@ func _build_hand() -> void:
 	add_child(_marks)
 	_player_tiles = PlayerSkillTiles.new()
 	_player_tiles.pressed.connect(func(index: int, _at: Vector2) -> void: play_player_skill(index))
+	_player_tiles.hover_changed.connect(_update_hint)
 	add_child(_player_tiles)
 	_rail = ChargeRail.new()
 	_rail.visible = false
@@ -653,7 +659,7 @@ func _sync_prep_ui() -> void:
 		_team.show_stash("")
 		_team.equip_screen.merge_button.visible = merge
 		_team.equip_screen.set_actions(_wants_placing(), "Place heroes" if RunState.places_heroes() else "To the field")
-		_team.equip_screen.show_carry(carried.get("card"))
+		_team.equip_screen.show_carry(_carried_piece(carried))
 		return
 	var zone := ""
 	var card: CardInstance = carried.get("card")
@@ -675,9 +681,17 @@ func _sync_prep_ui() -> void:
 ## Drop data of what is being held or dragged, or {}.
 func _carried() -> Dictionary:
 	if _team.held != null:
+		# A hero picked up by its badge while it stands on the field moves like a dragged one.
+		if _team.held.data.kind == CardData.Kind.HERO and RunState.is_on_board(_team.held):
+			return {"hero_cell": RunState.hero_cell(_team.held)}
 		return {"card": _team.held}
 	var data: Variant = get_viewport().gui_get_drag_data() if get_viewport().gui_is_dragging() else null
 	return data if data is Dictionary and (data.has("card") or data.has("hero_cell")) else {}
+
+
+## The piece behind the drop data, also for one carried from the field.
+func _carried_piece(carried: Dictionary) -> CardInstance:
+	return RunState.board.get(carried["hero_cell"]) if carried.has("hero_cell") else carried.get("card")
 
 
 ## Own cells where what is carried can go. Heroes only light up where a merge works.
@@ -868,6 +882,7 @@ func _on_drop(cell: Vector2i, data: Dictionary) -> void:
 			return
 		if RunState.board.has(from) and RunState.board.has(cell):
 			_note_no_merge(RunState.board[from], RunState.board[cell])
+		_team.put_down()
 		_swap_heroes(from, cell)
 		Sfx.play("card")
 		return
@@ -983,6 +998,7 @@ func _show_cards() -> void:
 			var skill: CardInstance = row["card"]
 			row["type"] = int(row["combo_type"])
 			row["aiming"] = _aim.card == skill
+			row["short"] = row["ready"] and skill.get_cost() > energy
 			if row["ready"]:
 				_add_outlook(row, sim.outlook(skill, _aimed_at() if _aim.card == skill else BattleSim.NO_AIM))
 			own.append(row)
@@ -993,10 +1009,22 @@ func _show_cards() -> void:
 		_rail_rows = charging
 		_refresh_rail()
 		_player_tiles.refresh(own)
+	elif preparing():
+		_player_tiles.refresh(_waiting_skill_rows())
 	_hand_view.set_items(items)
 	_bond.dress(_hand_view.cards())
 	_show_turn()
 	_heat_hand()
+
+
+## Your own skills as they stand before the fight.
+func _waiting_skill_rows() -> Array[Dictionary]:
+	var look := _enemy_look()
+	look.use_player_skills(RunState.player_skills)
+	var rows := look.player_skill_cards()
+	for row in rows:
+		row["type"] = int(row["combo_type"])
+	return rows
 
 
 ## The rail: the charging skills and, while something is aimed, every other living hero.
@@ -1258,6 +1286,7 @@ func play_player_skill(index: int) -> bool:
 	var card := sim.player_skills[index]
 	if not can_use_player_skill(index):
 		if sim.player_skill_cards()[index]["ready"]:
+			_meter.deny()
 			_hint.text = "%s costs %d energy." % [card.data.display_name, card.get_cost()]
 		return false
 	if _aim.card == card or (not card.data.is_aimed() and sim.card_picks(card).is_empty()):
@@ -1275,6 +1304,7 @@ func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM, focus: Battl
 	if not sim.play_player_skill(index, aim, focus):
 		return false
 	energy -= sim.player_skills[index].get_cost()
+	_update_energy_label()
 	_mult_view.push_trail(data.element, data.combo_type, breaks)
 	Sfx.play("card")
 	_apply_events(sim.take_events())
@@ -1344,7 +1374,23 @@ func press_main() -> void:
 		_start_fight()
 
 
+## The crystals that the hovered or aimed card or own skill would use blink.
+func _preview_energy() -> void:
+	var cost := 0
+	if phase == Phase.FIGHT and sim != null and sim.planning:
+		var card := _aim.card if _aim.active() else null
+		if card == null and _player_tiles.hovered_index() >= 0:
+			card = sim.player_skills[_player_tiles.hovered_index()]
+		var hovered := _hand_view.hovered_card()
+		if card == null and hovered != null:
+			card = hovered.instance
+		if card != null and card.data.is_castable():
+			cost = card.get_cost()
+	_meter.preview(cost)
+
+
 func _update_hint() -> void:
+	_preview_energy()
 	if _over_slot:
 		_hint.text = "Release to put it in the recipe slot."
 	elif _aim.active():
@@ -1381,10 +1427,9 @@ func _update_hint() -> void:
 		_hint.text = "Click a yellow cell to place %s." % _team.held.data.display_name
 
 
+## The energy meter and the hand count.
 func _update_energy_label() -> void:
-	var text := "Energy %d" % energy
-	if _energy_label.text != text:
-		_energy_label.text = text
+	_meter.set_energy(energy, deck.energy_per_hand)
 	var full := deck.held() >= RunState.rules.max_hand_size
 	_hand_count.text = "Hand %d/%d" % [deck.held(), RunState.rules.max_hand_size]
 	_hand_count.add_theme_color_override("font_color", Color("ff8a5c") if full else UiKit.INK)
@@ -1472,14 +1517,15 @@ func _input(event: InputEvent) -> void:
 		return
 	if _ui_covers(event.global_position):
 		return # The bench, bag and gear slots handle their own clicks.
+	var carried := _carried()
 	var cell := _board.cell_at(event.global_position)
 	var token := _board.token_at(event.global_position)
 	if token != null:
-		cell = _board.drop_target(token.cell, event.global_position, {"card": _team.held})
+		cell = _board.drop_target(token.cell, event.global_position, carried)
 	if cell == Vector2i(-1, -1):
 		return
-	if _can_drop(cell, {"card": _team.held}):
-		_on_drop(cell, {"card": _team.held})
+	if _can_drop(cell, carried):
+		_on_drop(cell, carried)
 	elif _places_full(_team.held):
 		_hint.text = _places_hint()
 	get_viewport().set_input_as_handled()
@@ -1487,7 +1533,7 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_info, _boss_rule, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
+	var panels: Array[Control] = [_info, _boss_rule, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -1561,23 +1607,14 @@ func _short_hint(card: CardInstance) -> String:
 	return text + " Drag it into the recipe slot for free." if _can_slot_card(card) else text
 
 
-## The card shakes, the energy flashes red.
+## The card shakes, the energy row shakes red.
 func _deny(card: CardInstance) -> void:
 	_hint.text = _short_hint(card)
 	var view := _hand_view.card_of(card)
 	if view != null:
 		view.shake()
 	Sfx.play("recipe_wrong")
-	if _energy_flash != null:
-		_energy_flash.kill()
-	_energy_label.reset_size()
-	_energy_label.pivot_offset = _energy_label.size / 2.0
-	_energy_label.add_theme_color_override("font_color", HandCard.SHORT_COLOR)
-	_energy_flash = create_tween()
-	for i in 2:
-		_energy_flash.tween_property(_energy_label, "scale", Vector2.ONE * 1.35, 0.1)
-		_energy_flash.tween_property(_energy_label, "scale", Vector2.ONE, 0.15)
-	_energy_flash.tween_callback(_energy_label.add_theme_color_override.bind("font_color", UiKit.GOLD))
+	_meter.deny()
 
 
 # ---------------------------------------------------------------- recipe slot
@@ -2977,7 +3014,7 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), PlayerHp.to_hp(c.block), UnitToken.badges_of(c))
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), BlockShields.yours(c.block), UnitToken.badges_of(c))
 
 
 func _name_of(unit_id: String) -> String:

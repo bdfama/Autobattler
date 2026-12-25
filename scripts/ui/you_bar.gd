@@ -1,103 +1,180 @@
 class_name YouBar
-extends Panel
-## The player under the board: HP, block, statuses and mana. Click it for your stats and
-## gear; gear can be dropped on it; it can be the target of a card.
+extends Control
+## You on the plate bottom left: the portrait in an arched brass frame with your HP in a red
+## drop, a slim HP bar, your name, Block and statuses. Click it for your stats and gear; gear
+## can be dropped on it; it can be the target of a card.
 
 signal clicked
 signal highlight_changed(on: bool)
 
+const SIZE := Vector2(116, 130)
+const FRAME := Rect2(6, 3, 100, 112)
+const RISE := 36.0
+const HP_AREA := Rect2(8, 120, 96, 7)
+const HP_RED := Color("d23b3b")
+const DROP := Vector2(98, 100) ## Middle of the round part of the drop.
+const DROP_RADIUS := 19.0
+const CHIP_SPACE := 3.0
+const MORE_WIDTH := 26.0
+const CHIPS_AT := Vector2(116, 6)
+const CHIP_ROOM := 214.0
+const SHAKE_SECONDS := 0.4
+
 ## Returns true if dragged `data` may be dropped here: func(data) -> bool.
 var can_drop_check: Callable
 var on_drop: Callable
-const HP_HEIGHT := 17.0
-const CHIP_SPACE := 3.0
-const MORE_WIDTH := 26.0
-
 ## Counts as the bar for pointing and dropping (the PlayerFigure).
 var twin: Control
 var _label: Label
 var _hp_text: Label
 var _chips: Control
 var _badges: Array = [] ## [status (-1 = Block), stacks] per chip, as last shown.
-var _chip_room: float = 0.0
 var _highlight: bool = false
 var _hover: bool = false
 var _hp: ProgressBar
 var _mana: ChargeBlocks
+var _frame: Control
+var _drop: Control
+var _shields: BlockShields
+var _shake: float = 0.0
 
 
-func setup(bar_size: Vector2) -> YouBar:
-	size = bar_size
-	custom_minimum_size = bar_size
-	var shown := PlayerClassData.you_name()
-	tooltip_text = "%s: click for your stats and gear." % shown
-	var left := 0.0 # Room taken by the portrait.
-	var face := PortraitView.create_player(Vector2.ONE * (bar_size.y - 6.0))
-	if face != null:
-		face.position = Vector2(3, 3)
-		add_child(face)
-		left = bar_size.y - 2.0
-	_set_border(UiKit.TRIM, 1)
-	_label = UiKit.label("", 15, UiKit.INK)
-	_label.position = Vector2(8 + left, 1)
-	_label.text = PlayerClassData.you_name()
+func setup() -> YouBar:
+	name = "You"
+	position = PlateArt.YOU_AT
+	size = SIZE
+	custom_minimum_size = SIZE
+	tooltip_text = "%s: click for your stats and gear." % PlayerClassData.you_name()
+	_add_portrait()
+	_hp = ProgressBar.new()
+	_hp.show_percentage = false
+	_hp.position = HP_AREA.position
+	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp.add_theme_stylebox_override("fill", TealTheme.bar_fill(HP_RED))
+	_hp.custom_minimum_size = Vector2.ZERO
+	add_child(_hp)
+	_hp.size = HP_AREA.size
+	_drop = _layer("Drop", _draw_drop)
+	_hp_text = UiKit.heading("", 19, Color.WHITE)
+	_hp_text.name = "Hp"
+	_hp_text.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_hp_text.add_theme_constant_override("outline_size", 6)
+	_hp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hp_text.position = DROP - Vector2(24, 13)
+	_hp_text.size = Vector2(48, 28)
+	_hp_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drop.add_child(_hp_text)
+	_label = UiKit.heading(PlayerClassData.you_name(), 17, UiKit.INK)
+	_label.position = Vector2(124, 104)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
 	_chips = Control.new()
 	_chips.name = "Statuses"
-	_chips.position = Vector2(_label.position.x + _label.get_minimum_size().x + CHIP_SPACE, 2)
+	_chips.position = CHIPS_AT
 	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chip_room = bar_size.x - 4 - _chips.position.x
 	add_child(_chips)
-	_hp = ProgressBar.new()
-	_hp.show_percentage = false
-	_hp.position = Vector2(6 + left, 22)
-	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fill := TealTheme.bar_fill(Color("d23b3b"))
-	_hp.add_theme_stylebox_override("fill", fill)
-	add_child(_hp)
-	_hp.size = Vector2(bar_size.x - 12 - left, HP_HEIGHT)
-	_hp_text = UiKit.label("", 15, UiKit.INK)
-	_hp_text.name = "Hp"
-	_hp_text.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
-	_hp_text.add_theme_constant_override("outline_size", 4)
-	_hp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hp_text.position = _hp.position
-	_hp_text.size = _hp.size
-	_hp_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hp_text)
+	_shields = BlockShields.new(3)
+	_shields.position = CHIPS_AT + Vector2(0, -2)
+	_shields.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_shields)
 	_mana = ChargeBlocks.new()
 	_mana.name = "Charge"
-	_mana.position = Vector2(6 + left, bar_size.y - ChargeBlocks.HEIGHT - 2)
-	_mana.size = Vector2(bar_size.x - 12 - left, ChargeBlocks.HEIGHT)
+	_mana.position = Vector2(180, 111) # Right of your name.
 	_mana.visible = false
 	add_child(_mana)
+	set_process(false)
 	return self
 
 
-## HP on the bar; Block and `statuses` (UnitToken.badges_of) as icons with numbers, their
-## names in the tooltips.
+func _add_portrait() -> void:
+	var face := Control.new() # Its shape cuts the portrait to the arch.
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	face.draw.connect(func() -> void:
+		face.draw_colored_polygon(PlateArt.arch(FRAME, RISE), PlateArt.WOOD_DARK))
+	add_child(face)
+	var picture := PortraitView.create_player(FRAME.size)
+	if picture != null:
+		picture.position = FRAME.position
+		face.add_child(picture)
+	_frame = _layer("Frame", _draw_frame)
+
+
+func _layer(layer_name: String, painter: Callable) -> Control:
+	var layer := Control.new()
+	layer.name = layer_name
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.draw.connect(painter)
+	add_child(layer)
+	return layer
+
+
+func _draw_frame() -> void:
+	var color := PlateArt.BRASS
+	if _hover:
+		color = HoverOutline.COLOR
+	elif _highlight:
+		color = Color("ffe08a")
+	PlateArt.rim(_frame, PlateArt.arch(FRAME, RISE), color, 9.0 if _highlight or _hover else 7.0)
+	_frame.draw_circle(Vector2(FRAME.get_center().x, FRAME.position.y), 6.0, UiKit.OUTLINE)
+	PlateArt.crystal(_frame, Vector2(FRAME.get_center().x, FRAME.position.y), Vector2(11, 13), 1.0, color)
+
+
+func _draw_drop() -> void:
+	var shape: PackedVector2Array = [DROP + Vector2(0, -DROP_RADIUS * 1.7)]
+	for step in 17:
+		shape.append(DROP + Vector2.from_angle(-PI * 0.2 + step * PI * 1.4 / 16.0) * DROP_RADIUS)
+	_drop.draw_colored_polygon(shape, Color.WHITE if _shake > SHAKE_SECONDS * 0.6 else HP_RED.darkened(0.12))
+	_drop.draw_circle(DROP + Vector2(-7, -6), 5.0, Color(1, 1, 1, 0.3))
+	PlateArt.rim(_drop, shape, PlateArt.BRASS, 4.0)
+
+
+## HP in the drop and on the bar; Block and `statuses` (UnitToken.badges_of) as icons with
+## numbers or shields, their names in the tooltips.
 func show_hp(hp: int, max_hp: int, block: int, statuses: Dictionary = {}) -> void:
+	if _hp_text.text != "" and hp < _hp.value:
+		_shake = SHAKE_SECONDS
+		set_process(true)
 	_hp.max_value = max_hp
 	_hp.value = hp
-	_hp_text.text = "%s/%s" % [UiKit.number(hp), UiKit.number(max_hp)]
+	_hp_text.text = UiKit.number(hp)
+	_drop.tooltip_text = "%s/%s HP" % [UiKit.number(hp), UiKit.number(max_hp)]
+	_shields.set_count(block if BlockShields.block_is_hits else 0)
 	var badges: Array = []
-	if block > 0:
+	if block > 0 and not BlockShields.block_is_hits:
 		badges.append([-1, block])
 	for status: int in statuses:
 		badges.append([status, statuses[status]])
-	if badges != _badges:
+	var left := _shields.row_size().x + 8.0 if _shields.count > 0 else 0.0
+	if badges != _badges or _chips.position.x != CHIPS_AT.x + left:
 		_badges = badges
-		_show_badges()
+		_chips.position.x = CHIPS_AT.x + left
+		_show_badges(CHIP_ROOM - left)
+
+
+## True while the drop shakes from a hit.
+func hurting() -> bool:
+	return _shake > 0.0
+
+
+func advance(delta: float) -> void:
+	_shake = maxf(_shake - delta, 0.0)
+	_drop.position.x = roundf(sin(_shake * 70.0) * 5.0 * (_shake / SHAKE_SECONDS))
+	_drop.queue_redraw()
+	set_process(_shake > 0.0)
+
+
+func _process(delta: float) -> void:
+	advance(delta)
 
 
 static func badge_tip(status: int, stacks: int) -> String:
 	return "Block %s" % UiKit.number(stacks) if status < 0 else UnitToken.status_label(status, stacks)
 
 
-## As many chips as fit beside the name; the rest behind "+n", which names them.
-func _show_badges() -> void:
+## As many chips as fit in `room`; the rest behind "+n", which names them.
+func _show_badges(room: float) -> void:
 	for child in _chips.get_children():
 		_chips.remove_child(child)
 		child.queue_free()
@@ -110,10 +187,10 @@ func _show_badges() -> void:
 		chips.append(chip)
 		total += chip.size.x + CHIP_SPACE
 	var shown := chips.size()
-	if total > _chip_room:
+	if total > room:
 		total = MORE_WIDTH
 		shown = 0
-		while shown < chips.size() and total + chips[shown].size.x + CHIP_SPACE <= _chip_room:
+		while shown < chips.size() and total + chips[shown].size.x + CHIP_SPACE <= room:
 			total += chips[shown].size.x + CHIP_SPACE
 			shown += 1
 	var left := 0.0
@@ -138,10 +215,11 @@ func _show_badges() -> void:
 func set_mana(mana: int, max_mana: int) -> void:
 	_mana.visible = max_mana > 0
 	if max_mana > 0:
+		_mana.size = Vector2(66, ChargeBlocks.HEIGHT)
 		_mana.set_charge(maxi(roundi(float(max_mana) / GameRules.CHARGE_PER_TURN), 1), float(mana) / max_mana)
 
 
-## True on the bar or its twin.
+## True on the plate portrait or its twin.
 func covers(point: Vector2) -> bool:
 	return get_global_rect().has_point(point) or (twin != null and twin.get_global_rect().has_point(point))
 
@@ -149,7 +227,7 @@ func covers(point: Vector2) -> bool:
 func set_highlight(on: bool) -> void:
 	_highlight = on
 	highlight_changed.emit(on)
-	_show_border()
+	_frame.queue_redraw()
 
 
 ## A click here (or on the figure) would open You.
@@ -157,7 +235,7 @@ func set_hover(on: bool) -> void:
 	if on == _hover:
 		return
 	_hover = on
-	_show_border()
+	_frame.queue_redraw()
 	if twin != null and twin.has_method(&"set_hover"):
 		twin.set_hover(on)
 
@@ -166,29 +244,18 @@ func is_hovered() -> bool:
 	return _hover
 
 
-func _show_border() -> void:
-	if _hover:
-		_set_border(HoverOutline.COLOR, 3)
-	else:
-		_set_border(Color("ffe08a") if _highlight else UiKit.TRIM, 4 if _highlight else 1)
-
-
 func pop(text: String, color: Color, font_size: int = 18) -> void:
 	var number := UiKit.label(text, font_size, color)
-	number.position = Vector2(randf_range(size.x * 0.45, size.x * 0.75), 2)
+	number.position = Vector2(randf_range(size.x * 0.25, size.x * 0.65), 30)
 	number.z_index = 20
 	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	number.add_theme_color_override("font_outline_color", Color.BLACK)
 	number.add_theme_constant_override("outline_size", 4)
 	add_child(number)
 	var tween := create_tween()
-	tween.tween_property(number, "position:y", -30.0, 0.6)
+	tween.tween_property(number, "position:y", -2.0, 0.6)
 	tween.parallel().tween_property(number, "modulate:a", 0.0, 0.6)
 	tween.tween_callback(number.queue_free)
-
-
-func _set_border(color: Color, width: int) -> void:
-	add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, color, width))
 
 
 func _gui_input(event: InputEvent) -> void:

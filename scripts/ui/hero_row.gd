@@ -19,6 +19,8 @@ var team: TeamPanel
 var cards: Array[HeroRowCard] = []
 var _title: Label
 var _sunk: float = 0.0
+var _carried: CardInstance
+var _pointed: CardInstance ## The hero whose badge the pointer is on.
 
 
 func setup(p_team: TeamPanel) -> HeroRow:
@@ -30,7 +32,7 @@ func setup(p_team: TeamPanel) -> HeroRow:
 	_title.add_theme_color_override("font_outline_color", UiKit.BACKGROUND)
 	_title.add_theme_constant_override("outline_size", 4)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.position = Vector2(LEFT, TOP - 25)
+	_title.position = Vector2(LEFT, TOP - 36) # Over the Merge badges.
 	_title.size = Vector2(RIGHT - LEFT, 24)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_title)
@@ -46,6 +48,7 @@ func rebuild() -> void:
 		remove_child(card)
 		card.queue_free()
 	cards.clear()
+	_pointed = null
 	var listed := team.listed_heroes()
 	var count := listed.size()
 	if count == 0:
@@ -79,7 +82,21 @@ func set_carry(carried: Dictionary) -> void:
 		_sunk = SUNK
 	for view in cards:
 		view.position.y = TOP + _sunk
+	var hero: CardInstance = RunState.board.get(carried["hero_cell"]) if carried.has("hero_cell") else card
+	_carried = hero if TeamPanel._is_hero(hero) else null
+	_mark()
 	_title.visible = not carried.has("hero_cell") # The bench zone says what happens there.
+
+
+## Lights up who the carried hero (else the one whose badge is pointed at) can merge with; the
+## others dim.
+func _mark() -> void:
+	var hero := _carried if _carried != null else _pointed
+	var partners: Array[CardInstance] = MergeBadge.partners(hero)
+	for view in cards:
+		var fits := partners.has(view.piece)
+		view.set_carry(1 if fits else (-1 if not partners.is_empty() and view.piece != hero else 0),
+			hero.base_name() if fits else "", view.piece == _carried)
 
 
 ## True on a card.
@@ -90,6 +107,11 @@ func covers(point: Vector2) -> bool:
 
 func _wire(card: HeroRowCard) -> void:
 	card.clicked.connect(team._on_hero_clicked)
+	if card.badge != null:
+		card.badge.pressed.connect(team.use_badge.bind(card.piece))
+		card.badge.pointed.connect(func(on: bool) -> void:
+			_pointed = card.piece if on else null
+			_mark())
 	card.right_clicked.connect(func(_icon: PieceIcon) -> void: CardZoom.open_piece(card, card.piece))
 	card.can_drop_check = func(i: PieceIcon, data: Dictionary) -> bool:
 		if data.has("hero_cell"):
@@ -97,11 +119,4 @@ func _wire(card: HeroRowCard) -> void:
 		var piece: CardInstance = data.get("card")
 		return TeamPanel._is_gear(piece) or (TeamPanel._is_hero(piece) and piece != i.piece)
 	card.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void:
-		if data.has("hero_cell"):
-			var carried: CardInstance = RunState.board[data["hero_cell"]]
-			if RunState.are_mergeable_heroes(i.piece, carried):
-				team.request_merge(i.piece, carried)
-			else:
-				team.bench_requested.emit(carried)
-		else:
-			team.drop_on_hero(data["card"], i.piece))
+		team.drop_on_hero(RunState.board[data["hero_cell"]] if data.has("hero_cell") else data["card"], i.piece))

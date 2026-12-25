@@ -121,7 +121,7 @@ func _test_you_statuses() -> void:
 		all[status] = 120
 	bar.show_hp(100, 100, 45, all)
 	var inside := chips.get_children().all(func(c: Control) -> bool:
-		return c.get_global_rect().end.x <= bar.get_global_rect().end.x)
+		return c.get_global_rect().end.x <= 345.0) # On the plate.
 	var more: Control = chips.get_node_or_null("More")
 	t.check(inside and more != null and more.tooltip_text.split("\n").size() == all.size() + 1 - (chips.get_child_count() - 1),
 			"many statuses end in +n, nothing is cut off")

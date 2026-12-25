@@ -8,6 +8,7 @@ const NAME_HEIGHT := 34.0
 ## Whose slot this is; null for a tile of the tray.
 var holder: CardInstance
 var side: float = 64.0
+var badge: MergeBadge
 var _glow: Panel
 
 
@@ -27,6 +28,8 @@ func setup_slot(p_holder: CardInstance, p_piece: CardInstance, index: int, p_sid
 	add_child(_picture)
 	if piece == null:
 		_add_empty(left, caption)
+		if holder != null: # An empty or locked slot is part of the panel: drags and drops pass on.
+			mouse_filter = Control.MOUSE_FILTER_PASS
 	else:
 		_add_filled(left)
 	_glow = Panel.new()
@@ -44,6 +47,8 @@ func setup_slot(p_holder: CardInstance, p_piece: CardInstance, index: int, p_sid
 	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_glow.visible = false
 	add_child(_glow)
+	if holder == null:
+		_add_badge(left)
 	mouse_entered.connect(_hover_on)
 	mouse_exited.connect(_hover_off)
 	return self
@@ -57,6 +62,14 @@ func set_carry(state: int) -> void:
 
 func carry_state() -> int:
 	return 1 if _glow.visible else (-1 if modulate.a < 1.0 else 0)
+
+
+## "Fuse" over the top right of a loose skill.
+func _add_badge(left: float) -> void:
+	badge = MergeBadge.for_skill(piece)
+	if badge != null:
+		badge.position = Vector2(left + side - badge.size.x * 0.5, -8)
+		add_child(badge)
 
 
 func _add_empty(left: float, caption: String) -> void:

@@ -331,7 +331,7 @@ static func stat_tip(id: String, unit: BattleUnit) -> String:
 static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 	var rows: Array = [
 		["heart", hp_text(unit)],
-		["block", str(PlayerHp.to_hp(UnitToken.start_block(unit)) if unit.is_commander else UnitToken.start_block(unit))],
+		["block", str(BlockShields.yours(UnitToken.start_block(unit)) if unit.is_commander else UnitToken.start_block(unit))],
 		["sword", str(unit.attack)],
 		["speed", hits_text(unit.hits_per_turn())],
 		["range", str(unit.attack_range)],
