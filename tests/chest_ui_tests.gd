@@ -122,7 +122,7 @@ func _test_old_save() -> void:
 	view.open()
 	view.skip()
 	t.check(view.find_child("Rows", true, false) == null and view.find_child("Line_Gold", true, false) == null
-			and _text(view, "NextClass").begins_with("B would add: +20 gold"), "chest view: C without rows, B named")
+			and _text(view, "NextClass").begins_with("B would add: +15 gold"), "chest view: C without rows, B named")
 	screen.free()
 
 

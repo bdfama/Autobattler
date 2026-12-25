@@ -517,8 +517,8 @@ func _test_four_world_saves() -> void:
 	save_script.checkpoint("shop")
 	_set_worlds(3)
 	gems = save.gems
-	t.check(save_script.resume() == "shop" and run_state.act == 3 and run_state.pending_next_act
-		and run_state.total_floor() == 3 * floors and save.gems == gems, "old save won, in the shop")
+	t.check(save_script.resume() == "rewards" and run_state.act == 3 and run_state.pending_next_act
+		and run_state.total_floor() == 3 * floors and save.gems == gems, "old save won, back at its rewards")
 	run_state.leave_shop()
 	t.check(run_state.act_name() == "Eternal 1" and run_state.eternal_score() == 0 and not run_state.map.is_empty()
 		and run_state.total_floor() == 3 * floors + 1, "on to Eternal 1")
