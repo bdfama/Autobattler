@@ -252,7 +252,10 @@ func _build_piece(card: CardInstance) -> void:
 	var rarity: int = info["rarity"]
 	if rarity >= 0:
 		words.append(CardData.rarity_name(rarity))
-	words.append(CardData.element_name(data.element))
+	if hero and card.part != null:
+		words.append("Merged: neutral")
+	else:
+		words.append(CardData.element_name(data.element))
 	_add_line(box, " · ".join(words), UiKit.MUTED, UiKit.rarity_gem(rarity, 16) if rarity >= 0 else null, width)
 
 	var blocks: Array = info["blocks"]
@@ -335,6 +338,9 @@ func _add_stats(rows: Array) -> VBoxContainer:
 		line.add_child(title)
 		line.add_child(UiKit.label(row[1], 18, row[2]))
 		box.add_child(line)
+	var apt := UiKit.label("APT = attacks per turn", 15, UiKit.MUTED) # A hover view: no tooltips.
+	apt.name = "AptNote"
+	outer.add_child(apt)
 	return outer
 
 

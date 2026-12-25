@@ -70,8 +70,3 @@ static func for_texts(card: CardInstance) -> Dictionary:
 		_plain_rules = GameRules.new() # Only counts attacks, which no text uses.
 	return of(card, _plain_rules)
 
-
-## One line for the screens.
-static func line(stats: Dictionary) -> String:
-	return "HP %d   ATTACK %d   MAGIC %d   DEFENSE %d   CRIT %d%%   ATTACKS %d" % [stats[&"hp"], stats[&"attack"], stats[&"magic"],
-		stats[&"defense"], stats[&"crit"], stats[&"attacks"]]

@@ -51,9 +51,9 @@ func _build() -> void:
 	column.add_child(heading)
 	if card.uses_kit():
 		heading.text = _kit_heading(entry)
-		var stats := UiKit.label(HeroStats.line(HeroStats.of(card, RunState.rules)), 16, UiKit.MUTED)
+		var stats := HeroStatBlock.grid(HeroStats.of(card, RunState.rules), 6, 16)
 		stats.name = "Stats"
-		stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stats.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(stats)
 	if entry.has("detonates"):
 		var hint := UiKit.label("Choose a Detonate. You can change it later under Skills.", 18, UiKit.MUTED)

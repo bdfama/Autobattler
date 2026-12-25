@@ -90,7 +90,8 @@ func _build() -> void:
 func _face_info() -> Dictionary:
 	var picture := _art_texture()
 	return {
-		"title": card_data.display_name, "level": level, "element": card_data.element,
+		"title": card_data.display_name, "level": level,
+		"element": CardData.Element.NEUTRAL if _is_hero() and instance != null and instance.part != null else card_data.element,
 		"combo_type": card_data.combo_type if card_data.has_combo_type() else -1,
 		"picture": picture,
 		# Castable cards' own pictures are painted; flasks and sprites are pixel art.
@@ -152,40 +153,19 @@ func _is_hero() -> bool:
 	return card_data.kind == CardData.Kind.HERO and card_data.unit != null
 
 
-## Combat stats of this hero at its level, with items: [label, value, color] rows.
+## Combat stats of this hero at its level, with items: [label, value, color] rows. The six of
+## HeroStatBlock first, what only some heroes have after them.
 func stat_rows() -> Array:
 	var u := card_data.unit
-	var mult := CardDB.rules.level_multiplier(level) if CardDB.rules != null else 1.0
-	var hp := int(round(u.hp_at(level, mult)))
-	var attack := int(round(u.attack_at(level, mult)))
-	var hits := float(u.hits_per_turn())
+	var hero := instance if instance != null else CardInstance.new(card_data, level)
+	var rows: Array = HeroStatBlock.rows(HeroStats.of(hero, CardDB.rules)).map(
+		func(row: Array) -> Array: return [row[0], row[1], UiKit.INK])
+	if u.block > 0:
+		rows.append(["Block at the start", str(u.block), UiKit.INK])
+	rows.append(["Range", str(u.attack_range), UiKit.INK])
 	var strength := 0
-	if instance != null:
-		for item in instance.items:
-			hp += item.data.bonus_hp * item.level
-			hp += roundi(hp * CardData.gear_percent(item.data.bonus_hp_percent, item.level) / 100.0)
-			attack += item.data.bonus_attack * item.level
-			hits = clampf(hits + item.data.bonus_attacks * item.level, BattleUnit.MIN_HITS, BattleUnit.MAX_HITS)
-			strength += item.data.bonus_strength * item.level
-	var growth := u.hero_class if u.hero_class != null else HeroClassData.new()
-	var up := level - 1 if u.hero_class != null else 0
-	var block := u.block
-	var rows: Array = [
-		["HP", str(hp), UiKit.INK],
-		["Block at the start", str(block), UiKit.INK],
-		["Attack", str(attack), UiKit.INK],
-		["APT", HeroPanel.hits_text(hits), UiKit.INK],
-		["Range", str(u.attack_range), UiKit.INK],
-		["Crit chance", "%d%%" % (u.crit_chance + growth.crit_growth * up), UiKit.INK],
-	]
-	var defence := u.armor + growth.armor_growth * up
-	if defence > 0:
-		rows.insert(2, ["DEF" if _kit() == null else "DEFENSE", str(defence), UiKit.INK])
-	if _kit() != null:
-		var stats := HeroStats.of(_kit(), CardDB.rules)
-		rows = [["HP", str(stats[&"hp"]), UiKit.INK], ["ATTACK", str(stats[&"attack"]), UiKit.INK], ["MAGIC", str(stats[&"magic"]), UiKit.INK],
-			["DEFENSE", str(stats[&"defense"]), UiKit.INK], ["CRIT", "%d%%" % stats[&"crit"], UiKit.INK], ["ATTACKS", str(stats[&"attacks"]), UiKit.INK],
-			["Range", str(u.attack_range), UiKit.INK]]
+	for item in hero.items:
+		strength += item.data.bonus_strength * item.level
 	if strength != 0:
 		rows.append(["Strength", str(strength), UiKit.INK])
 	return rows

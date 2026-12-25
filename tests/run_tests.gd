@@ -220,6 +220,7 @@ func _initialize() -> void:
 	if _mine(): await _test_charm_ui()
 	if _mine(): await preload("res://tests/charm_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/notes25dec_ui_tests.gd").new(self).run() # notes25dec_ui
+	if _mine(): load("res://tests/strong_weak_ui_tests.gd").new(self).run() # strong_weak_ui
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/map_choice_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
@@ -2853,7 +2854,7 @@ func _test_rule_relics() -> void:
 		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
 			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck"], "%s changes a fight" % relic.id)
-	check(count == 108, "the set has 108 relics")
+	check(count == 111, "the set has 111 relics")
 
 
 ## Rules that balance some relics: a third of the lifesteal for You, power for the forced merge, block

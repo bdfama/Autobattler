@@ -313,7 +313,8 @@ func _test_void_twin() -> void:
 	t.check(casts.size() == 2 and casts[0]["name"] == casts[1]["name"], "the twin repeats the skill")
 	sim._attack(unit, foe)
 	var twin_hits := _of(sim.take_events(), "damage").map(func(e: Dictionary) -> int: return e["element"])
-	t.check(twin_hits.count(CardData.Element.DARK) >= 2 and twin_hits.has(CardData.Element.WATER), "and attacks, with both elements")
+	t.check(twin_hits.has(CardData.Element.NEUTRAL) and twin_hits.has(CardData.Element.DARK) and twin_hits.has(CardData.Element.WATER),
+			"a neutral attack, and the twin hits with both elements")
 	_steps(sim, 15.0)
 	sim.cast_all(unit)
 	t.check(_of(sim.take_events(), "skill").size() <= 1, "gone after 3 turns")

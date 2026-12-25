@@ -30,10 +30,12 @@ func setup_card(hero: CardInstance, width: float, cost: int, affordable: bool) -
 	holder.position = Vector2(roundf((width - _picture.size.x) / 2.0), 6 + (70.0 - _picture.size.y) / 2.0)
 	add_child(holder)
 	holder.add_child(_picture)
-	var element := HeroPanel.element_icon(piece.data.element, 16)
-	element.position = Vector2(4, 4)
-	element.size = Vector2(16, 16)
-	add_child(element)
+	if piece.defense_element() != CardData.Element.NEUTRAL:
+		var element := HeroPanel.element_icon(piece.data.element, 16)
+		element.name = "Element"
+		element.position = Vector2(4, 4)
+		element.size = Vector2(16, 16)
+		add_child(element)
 	_line(piece.base_name(), Rect2(3, 77, width - 6, 20), UiKit.INK).name = "Name"
 	_add_hp(Rect2(8, 98, width - 16, 6))
 	_line("Lv %d" % piece.level, Rect2(8, 104, width * 0.5, 18), UiKit.SAND, HORIZONTAL_ALIGNMENT_LEFT)

@@ -68,9 +68,9 @@ func _build() -> void:
 
 ## Everything a hero with its own CARDs does, now and at the next levels.
 func _build_kit(column: Control) -> void:
-	var line := UiKit.label(HeroStats.line(HeroStats.of(hero, CardDB.rules)), 16, UiKit.INK)
+	var line := HeroStatBlock.grid(HeroStats.of(hero, CardDB.rules), 6, 16)
 	line.name = "Stats"
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(line)
 	var grid := GridContainer.new()
 	grid.name = "Kit"
@@ -99,7 +99,8 @@ func _half(of_part: bool) -> Control:
 	column.add_theme_constant_override("separation", 5)
 	var title := HBoxContainer.new()
 	title.add_theme_constant_override("separation", 6)
-	title.add_child(HeroPanel.element_icon(unit.element, 20))
+	if hero.defense_element() != CardData.Element.NEUTRAL:
+		title.add_child(HeroPanel.element_icon(unit.element, 20))
 	title.add_child(UiKit.heading(unit.display_name, 18, RulesText.ELEMENT_TEXT[unit.element]))
 	if choosing and not _read_only:
 		title.add_child(UiKit.label("Click on or off" if of_part else "Pick %d" % picks, 15, UiKit.MUTED))

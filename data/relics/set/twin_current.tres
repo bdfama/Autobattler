@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/static_overgrowth.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"twin_current"
+values = {"every": 3.0, "damage": 60.0}
+mods = Array[Dictionary]([])
+text = "Every {every} basic attacks, a merged hero hits again for {damage}% of its Attack, in the elements of its two halves in turn."
+growth = 0
+max_stacks = 0
+needs = "merged"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"twin_current"
+display_name = "Twin Current"
+art = ExtResource("art")
+rarity = 4
+effects = Array[ExtResource("1")]([SubResource("rule")])

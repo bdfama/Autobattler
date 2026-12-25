@@ -633,11 +633,11 @@ func _draw_bans(dice: RandomNumberGenerator) -> Array[Dictionary]:
 	return drawn
 
 
-## The elements your combat cards and heroes really have.
+## The elements your combat cards and heroes really have; a merged hero has none of its own.
 func _deck_elements() -> Array[int]:
 	var elements: Array[int] = []
 	for card in deck:
-		var element := int(card.data.element)
+		var element := card.defense_element() if _is_hero(card.data) else int(card.data.element)
 		if (card.data.is_castable() or _is_hero(card.data)) and element != CardData.Element.NEUTRAL \
 				and not elements.has(element):
 			elements.append(element)
@@ -1758,7 +1758,7 @@ func _take_start_relic(relic: RelicData) -> String:
 func _offer_start_element(options: Array[CardData]) -> void:
 	var of_element := func(c: CardData) -> bool: return c.element == start_element
 	if start_element == CardData.Element.NEUTRAL or options.any(of_element) \
-			or heroes().any(func(hero: CardInstance) -> bool: return hero.data.element == start_element):
+			or heroes().any(func(hero: CardInstance) -> bool: return hero.defense_element() == start_element):
 		return
 	var pool := reserve.filter(func(c: CardData) -> bool:
 		return _is_hero(c) and not c.shelved and _suits(c) and can_acquire(c) and of_element.call(c))
@@ -3007,9 +3007,7 @@ func build_elements() -> Array[CardData.Element]:
 			score[element] = int(score.get(element, 0)) + points
 	for card in deck:
 		if card.data.kind == CardData.Kind.HERO and not card.data.is_totem():
-			count.call(card.data.element, 3)
-			if card.part != null and card.part.element != card.data.element:
-				count.call(card.part.element, 3)
+			count.call(card.defense_element(), 3) # A merged hero is neutral: it counts for none.
 		elif card.data.is_combat_card():
 			count.call(card.data.element, 1)
 	for relic in relics:
