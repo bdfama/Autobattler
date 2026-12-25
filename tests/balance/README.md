@@ -167,3 +167,4 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - 2026-12-25, shop after every fight (60 runs per Player; about 13.5 shops and as many fights per run, was 12.6 fights). The bot now
   spends all its gold (about 30 left, was 350) and wins more: warrior 69 -> 100%, mage 90 -> 100%. Card prices x1.5 (60 / 90 / 125 / 150 / 175)
   and packs 80: warrior 94%, mage 100%; double prices: 87 / 100%. After PR 137 and 138 (heroes no longer mix elements): 82 / 100%. Enemies not changed. The bot locks the shop for a relic it can't pay (`LOCK=0`: never).
+  With the reward as free offers in the shop (same content): 78 / 95%, the same within the noise.

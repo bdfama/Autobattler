@@ -1,5 +1,5 @@
 extends RefCounted
-## The boss chest on the reward screen and on the map. Part of tests/run_tests.gd.
+## The boss chest in the shop and on the map. Part of tests/run_tests.gd.
 
 var t ## The test run: check() and root.
 var state: Node
@@ -30,7 +30,7 @@ func _start(class_id: StringName = &"warrior") -> void:
 	state.pending_level_ups.clear()
 
 
-## Wins a fight of `type` at the given pace and opens the reward screen.
+## Wins a fight of `type` at the given pace and opens the shop.
 func _win(type: MapNode.Type, turns: int, seconds: float) -> Control:
 	state.current_node = 0
 	state.map[0].type = type
@@ -42,7 +42,7 @@ func _win(type: MapNode.Type, turns: int, seconds: float) -> Control:
 	if turns > 0:
 		state.note_pace(turns, seconds)
 	state.finish_battle("player", PlayerHp.to_points(state.hp))
-	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
+	var screen: Control = load("res://scenes/screens/shop.tscn").instantiate()
 	t.root.add_child(screen)
 	await t.process_frame
 	return screen
@@ -67,7 +67,7 @@ func _test_only_bosses() -> void:
 	for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE]:
 		_start()
 		var screen := await _win(type, 2, 30.0)
-		t.check(screen.find_child("ChestView", true, false) == null and screen.find_child("RewardFrame", true, false) != null,
+		t.check(screen.find_child("ChestView", true, false) == null and screen.find_child("ChestClass", true, false) == null,
 				"chest view: none after a normal or elite fight")
 		screen.free()
 
@@ -76,11 +76,14 @@ func _test_s_chest() -> void:
 	for class_id: StringName in [&"warrior", &"mage"]:
 		_start(class_id)
 		var screen := await _win(MapNode.Type.BOSS, 2, 30.0)
-		var view := screen.find_child("ChestView", true, false) as ChestView
-		t.check(view != null and screen.find_child("RewardFrame", true, false) == null, "chest view: first, before the choices")
-		if view == null:
+		t.check(screen.find_child("ChestView", true, false) == null, "chest view: does not open by itself")
+		var button := screen.find_child("ChestClass", true, false) as Button
+		t.check(button != null and button.text.begins_with("S class chest  +"), "chest view: the shop shows its class")
+		if button == null:
 			screen.free()
 			continue
+		button.pressed.emit()
+		var view := screen.find_child("ChestView", true, false) as ChestView
 		var open := view.find_child("OpenChest", true, false) as Button
 		t.check(view.state == ChestView.State.INTRO and not open.visible, "chest view: counts up first")
 		_click(view)
@@ -95,32 +98,14 @@ func _test_s_chest() -> void:
 				and view.find_child("NextClass", true, false) == null, "chest view: the S contents, nothing above S")
 		take.pressed.emit()
 		await t.process_frame
-		t.check(screen.find_child("ChestView", true, false) == null and screen.find_child("RewardFrame", true, false) != null,
-				"chest view: then the choices")
-		# The buff tile or totem and any popups come first; put them away.
-		for child in screen.get_children():
-			if child is CharmPicker or child is RecipePagePicker:
-				child.free()
-		state.tile_offer.clear()
-		state.totem_offer.clear()
-		screen._build()
-		await t.process_frame
-		await t.process_frame
-		var relics := screen.find_children("Relic_*", "Control", true, false).filter(
-				func(n: Node) -> bool: return n.find_child("Tile", true, false) != null)
-		t.check(relics.size() == 4 and screen.find_children("Reward_*", "Control", true, false).size() == 5,
-				"chest view: 4 relics and 5 cards for the %s" % class_id)
-		t._check_on_screen(screen, "S chest choices, %s" % class_id)
-		t.check(_text(screen, "RewardHeading") == "From your chest: choose 2", "chest view: the heading names the chest")
-		screen._pick_card(screen._cards[0])
-		await t.process_frame
-		t.check(not screen._card_done and _text(screen, "RewardHeading") == "From your chest: choose 1 more", "chest view: two cards")
+		t.check(screen.find_child("ChestView", true, false) == null, "chest view: back to the shop")
 		screen.free()
 
 
 func _test_old_save() -> void:
 	_start()
 	var screen := await _win(MapNode.Type.BOSS, 0, 0.0)
+	(screen.find_child("ChestClass", true, false) as Button).pressed.emit()
 	var view := screen.find_child("ChestView", true, false) as ChestView
 	view.skip()
 	view.open()

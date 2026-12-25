@@ -1,6 +1,7 @@
 extends Control
 ## Preparation and fight on the board, in three steps.
-## Equip: the EquipScreen over the whole field, one panel per hero and the loose skills.
+## Equip: the EquipScreen over the whole field, one panel per hero and the loose skills; only
+## through the "Equip" button, the preparation starts at placing.
 ## Place: the heroes as cards below the field (HeroRow), dragged or clicked onto it.
 ## Fight: in turns. The fight stands still while you play cards (drag them onto the field, SpellAim);
 ## End turn lets everyone fight for one turn, 10 BattleSim ticks per second.
@@ -193,7 +194,7 @@ func _ready() -> void:
 	_you_bar.show_hp(RunState.hp, RunState.max_hp, 0)
 	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
 	_team.equip_screen.show_foes(RunState.current_encounter(), RunState.act)
-	open_equip()
+	open_place()
 
 
 func _build_ui() -> void:
@@ -654,6 +655,7 @@ func _sync_prep_ui() -> void:
 	_merge_button.visible = placing and merge
 	_equip_button.visible = placing
 	_start_button.visible = placing
+	_mark_equip()
 	if not placing:
 		_hand_view.visible = false
 		_team.row.visible = false
@@ -677,6 +679,58 @@ func _sync_prep_ui() -> void:
 	_team.row.set_carry(carried)
 	# The hand steps aside for Details and a carried piece, and comes back by itself.
 	_hand_view.visible = not (heroes or _team.hero_panel.visible or not carried.is_empty())
+
+
+## What waits on the equip screen: loose skills that fit a free slot, and merges.
+func _equip_waiting() -> int:
+	var count := 0
+	if EquipScreen.skills_waiting():
+		var free := 0
+		for hero in EquipScreen.shown_heroes():
+			free += maxi(hero.item_slots() - hero.items.size(), 0)
+		count = mini(RunState.bag().size(), free)
+	var merge := (RunState.heroes() + RunState.bag()).any(
+		func(piece: CardInstance) -> bool: return not MergeBadge.partners(piece).is_empty())
+	return count + (1 if merge else 0)
+
+
+## A gold rim and a number on the Equip button, so nobody walks past it.
+func _mark_equip() -> void:
+	var waiting := _equip_waiting()
+	var old := _equip_button.get_node_or_null("EquipMark")
+	if old != null:
+		_equip_button.remove_child(old)
+		old.queue_free()
+	for state: String in ["normal", "hover", "pressed"]:
+		_equip_button.remove_theme_stylebox_override(state)
+	_equip_button.tooltip_text = "Give skills and merge heroes"
+	if waiting == 0:
+		return
+	_equip_button.tooltip_text = "Skills to give or heroes to merge: %d" % waiting
+	var rim := StyleBoxFlat.new()
+	rim.bg_color = Color("5a4518")
+	rim.border_color = UiKit.GOLD
+	rim.set_border_width_all(3)
+	rim.set_corner_radius_all(6)
+	for state: String in ["normal", "hover", "pressed"]:
+		_equip_button.add_theme_stylebox_override(state, rim)
+	var mark := PanelContainer.new()
+	mark.name = "EquipMark"
+	var round_style := StyleBoxFlat.new()
+	round_style.bg_color = UiKit.GOLD
+	round_style.border_color = UiKit.OUTLINE
+	round_style.set_border_width_all(2)
+	round_style.set_corner_radius_all(12)
+	mark.add_theme_stylebox_override("panel", round_style)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var number := UiKit.small_label(str(waiting), 15, UiKit.OUTLINE)
+	number.name = "Count"
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.add_child(number)
+	_equip_button.add_child(mark)
+	mark.position = Vector2(-10, -10)
+	mark.size = Vector2(24, 24)
 
 
 ## Skills put on, taken off or placed with their hero change the extra cards.

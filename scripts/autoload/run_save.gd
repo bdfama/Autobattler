@@ -113,10 +113,14 @@ static func resume() -> String:
 		if not RunState.rules.hearts_enabled:
 			RunState.last_bond_gains.clear()
 		RunState.settle_slots()
+		var screen: String = data["screen"]
+		# Saves from before a won fight went straight to the shop.
+		if screen == "reward" and RunState.map[RunState.current_node].is_battle():
+			screen = "shop"
 		if won_now:
-			checkpoint(data["screen"]) # At once, so the win is paid only once.
+			checkpoint(screen) # At once, so the win is paid only once.
 		RunState.changed.emit()
-		return data["screen"]
+		return screen
 	_reset()
 	clear()
 	RunState.changed.emit()

@@ -322,10 +322,35 @@ func take_charm():
 	var pick := pick_charm(run.charm_offer)
 	if pick.is_empty() or not run.take_charm_offer(pick["index"], pick["replace"]): run.skip_charm_offer()
 	order_charms()
+## What the fight earned: the free offers in the shop.
+func take_free(free: Array):
+	for offer: Dictionary in free:
+		var options: Array = offer["options"].duplicate()
+		match offer["kind"]:
+			&"totem": take_totem()
+			&"tile": # the zone with most heroes
+				var in_zone := func(t) -> int: return run.board.values().filter(func(h): return h.data.unit.preferred_zone == t.zone).size()
+				var most = options[0]
+				for t in options:
+					if in_zone.call(t) > in_zone.call(most): most = t
+				run.add_buff_tile(most)
+			&"relic": # Takes the rarest of a boss chest.
+				if not run.boss_chest.is_empty():
+					options.sort_custom(func(a, b): return run._rarity_rank(a.rarity) > run._rarity_rank(b.rarity))
+				run.add_relic(options[0])
+				run.pending_relic_choice = false
+			&"card":
+				options.sort_custom(func(a, b): return val(a) > val(b))
+				for i in mini(offer["picks"], options.size()): run.acquire(options[i])
+			&"recipe": take_recipe()
+			&"charm": take_charm()
+	while run.has_pending_level_up(): run.choose_perk(0)
 # The shop after a fight (starts the next world after a boss). Locks a relic it can't pay yet (LOCK=0: never).
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
 func shop():
 	var offers: Dictionary = run.open_shop()
+	take_free(offers["free"])
+	offers.erase("free")
 	var relics: Array[RelicData] = offers["relics"]
 	var pack: StringName = offers["pack"] if OS.get_environment("PACK") != "0" else &""
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
@@ -427,31 +452,10 @@ func go():
 			var scr: String = run.enter_node(opts[0])
 			if scr == "battle": scr = fight(stat)
 			if scr == "snap": break
-			take_charm() # After an elite or a boss.
-			take_recipe()
 			if scr == "reward":
-				if run.map[run.current_node].is_battle():
-					var elite: bool = run.is_elite_node()
-					var chest: Dictionary = run.boss_chest
-					var cards: Array = run.reward_cards(chest.get("card_options", 5 if elite else 4))
-					cards.sort_custom(func(a, b): return val(a) > val(b))
-					for i in mini(chest.get("card_picks", 2 if elite else 1), cards.size()): run.acquire(cards[i])
-				if run.tile_offer.size(): # the zone with most heroes
-					var most = run.tile_offer[0]
-					var in_zone := func(t) -> int: return run.board.values().filter(func(h): return h.data.unit.preferred_zone == t.zone).size()
-					for t in run.tile_offer:
-						if in_zone.call(t) > in_zone.call(most): most = t
-					run.add_buff_tile(most)
-				take_totem()
-				if run.pending_relic_choice:
-					var r: Array = []
-					if run.boss_chest.is_empty():
-						r = run.random_relics(1)
-					else: # Takes the rarest of the chest.
-						r = run.chest_relics()
-						r.sort_custom(func(a, b): return run._rarity_rank(a.rarity) > run._rarity_rank(b.rarity))
-					if r.size(): run.add_relic(r[0])
-					run.pending_relic_choice = false
+				var found: Array = run.random_relics(1) # A treasure.
+				if found.size(): run.add_relic(found[0])
+				run.pending_relic_choice = false
 			elif scr == "rest":
 				if talk_chance > 0 and talk():
 					talks += 1
@@ -461,7 +465,7 @@ func go():
 				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.well_heal()
-			if run.active and run.after_reward() == "shop":
+			elif scr == "shop":
 				shop()
 				shops += 1
 			take_picks()

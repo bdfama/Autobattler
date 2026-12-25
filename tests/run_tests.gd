@@ -124,7 +124,6 @@ func _initialize() -> void:
 	if _mine(): _with_hero_pairs(_without_mult_gain.bind(_test_reaction_numbers))
 	if _mine(): await _test_placement_spots()
 	if _mine(): await _test_missing_cells_on_screen()
-	if _mine(): await _test_tile_choice()
 	if _mine(): await _test_battle_steps()
 	if _mine(): await _test_placement_under_details()
 	if _mine(): await _test_battle_speed()
@@ -141,7 +140,6 @@ func _initialize() -> void:
 	if _mine(): await _test_team_screen()
 	if _mine(): await _test_player_selection()
 	if _mine(): _test_loose_icons()
-	if _mine(): await _test_reward_offers()
 	if _mine(): await _test_place_screens()
 	if _mine(): await _test_shop_reroll_and_pack()
 	if _mine(): await _test_offer_popup_texts()
@@ -989,51 +987,6 @@ func _has_clear_corner(picture: Image) -> bool:
 		return picture.get_pixelv(at).a < 0.1)
 
 
-func _test_reward_offers() -> void:
-	var run := _fresh_run()
-	run.start_run(lib.classes[&"warrior"], 5)
-	_starters(run)
-	for id: int in run.map.size():
-		if run.map[id].is_battle():
-			run.current_node = id
-			break
-	run.pending_relic_choice = true
-	run.tile_offer.clear()
-	run.charm_offer.clear()
-	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
-	root.add_child(screen)
-	await process_frame
-	await process_frame
-	var relics := screen.find_children("Relic_*", "Control", true, false).filter(func(n: Node) -> bool: return n.find_child("Tile", true, false) != null)
-	var rewards := screen.find_children("Reward_*", "Control", true, false)
-	check(relics.size() == 3 and rewards.size() == lib.rules.reward_options, "relics and rewards are shown: %d, %d" % [relics.size(), rewards.size()])
-	_check_on_screen(screen, "reward screen")
-	var gold: int = run.gold
-	var owned: int = run.relics.size()
-	_press(relics[0], "Tile")
-	var popup: Node = screen.find_child("OfferPopup", false, false)
-	check(popup != null and popup.find_child("Buy", true, false) == null and run.relics.size() == owned, "a click only shows the relic")
-	_press(popup, "Close")
-	await process_frame
-	check(run.relics.size() == owned and screen.find_child("OfferPopup", false, false) == null, "closing takes nothing")
-	_press(relics[0], "Tile")
-	_press(screen.find_child("OfferPopup", false, false), "Take")
-	await process_frame
-	check(run.relics.size() == owned + 1 and not run.pending_relic_choice, "Take gives the relic")
-	var picked: CardData = screen._cards[0]
-	var before: int = run.level_after_acquire(picked)
-	var note: Node = screen.find_child("Reward_%s" % picked.id, true, false).find_child("Note", true, false)
-	check((note.get_child(0) as Label).text == ("Lv %d > %d" % [before - 1, before] if before > 1 else "New"),
-		"a reward says what taking it does")
-	_press(screen.find_child("Reward_%s" % picked.id, true, false), "Tile")
-	_press(screen.find_child("OfferPopup", false, false), "Take")
-	await process_frame
-	check(screen._card_done and run.gold == gold and (run.level_after_acquire(picked) > before or not run.can_acquire(picked)),
-		"Take gives the reward for free")
-	run.pending_level_ups.clear()
-	screen.free()
-
-
 func _test_player_selection() -> void:
 	var saves := root.get_node("/root/SaveManager")
 	var last: String = saves.last_class
@@ -1653,7 +1606,7 @@ func _test_victory_screen() -> void:
 		panel.confirm()
 		panel.confirm()
 		panel.confirm()
-		check(run.gold == gold_before + reward and seen == (["reward"] if won else ["result"]),
+		check(run.gold == gold_before + reward and seen == (["shop"] if won else ["result"]),
 			"OK pays once and goes on: gold %d, %s" % [run.gold - gold_before, seen])
 		bus.screen_requested.disconnect(listen)
 		screen.free()
@@ -3836,31 +3789,6 @@ func _test_missing_cells_on_screen() -> void:
 	screen.free()
 
 
-## After a boss: a buff tile first, then the relic and the cards.
-func _test_tile_choice() -> void:
-	var run := _fresh_run()
-	run.start_run(lib.classes[&"warrior"], 5)
-	_starters(run)
-	for id: int in run.map.size():
-		if run.map[id].floor_index == 1:
-			run.current_node = id
-			break
-	run.map[run.current_node].type = MapNode.Type.BOSS
-	run.pending_relic_choice = true
-	run.tile_offer.assign([lib.buff_tiles[&"altar_of_the_martyr"], lib.buff_tiles[&"super_toxin"], lib.buff_tiles[&"death_ray"]])
-	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
-	root.add_child(screen)
-	await process_frame
-	check(screen.find_children("BuffTile_*", "Control", true, false).size() == 3, "three tiles to choose from")
-	_check_on_screen(screen, "buff tile choice")
-	check(_take_offer(screen, "BuffTile_super_toxin"), "a buff tile has a close-up with Take")
-	await process_frame
-	check(run.buff_tiles.size() == 1 and run.buff_tiles[0] == lib.buff_tiles[&"super_toxin"], "Take gives the tile")
-	check(screen.find_children("BuffTile_*", "Control", true, false).is_empty() and screen.find_children("*", "Label", true, false).any(
-		func(l: Label) -> bool: return l.text == "Boss reward: choose a relic"), "the relic step follows")
-	screen.free()
-
-
 func _test_class_heroes() -> void:
 	var types := {UnitData.HeroType.NATURE: 0, UnitData.HeroType.MECH: 0}
 	for hero_card: CardData in _class_heroes():
@@ -4090,7 +4018,9 @@ func _test_battle_steps() -> void:
 	var screen := await _battle_screen(0)
 	var team: Node = screen.get("_team")
 	var equip: Control = team.get("equip_screen")
-	check(screen.phase == screen.Phase.EQUIP and equip.visible, "a fight opens on the equip screen")
+	check(screen.phase == screen.Phase.PLACE and not equip.visible, "a fight opens on the field")
+	(screen.find_child("Equip", true, false) as Button).pressed.emit()
+	check(screen.phase == screen.Phase.EQUIP and equip.visible, "Equip opens the equip screen")
 	check(not (team.get("summary") as Control).visible and not (team.get("hero_panel") as Control).visible, "no summary by default")
 	(screen.find_child("EquipStart", true, false) as Button).pressed.emit()
 	check(screen.phase == screen.Phase.FIGHT and not equip.visible, "with nothing to do it starts in one click")
@@ -4102,6 +4032,7 @@ func _test_battle_steps() -> void:
 	team = screen.get("_team")
 	equip = team.get("equip_screen")
 	var row: Control = team.get("row")
+	screen.open_equip()
 	var token: Node = screen.get("_board").token_on(Vector2i(3, 6))
 	check(equip.get("tiles").size() == 2 and not row.visible, "the loose skills lie in the tray")
 	check(token.find_child("Origin", true, false) != null, "origin badge in preparation")
@@ -5143,7 +5074,7 @@ func _test_music() -> void:
 	check(music.track_for("battle", "1", MapNode.Type.FIGHT, false, false, CardData.Element.WATER) == "fight_1", "other elements follow the world")
 	for track: String in music.ELEMENT_TRACKS.values():
 		tracks[track] = true
-	check(music.track_for("reward", "3", MapNode.Type.BOSS, false, true) == "battle_won", "conquering every world plays the win music")
+	check(music.track_for("shop", "3", MapNode.Type.BOSS, false, true) == "battle_won", "conquering every world plays the win music")
 	check(music.track_for("result", "eternal", -1, true) == "battle_won" and music.track_for("result", "1") == "defeat", "the end of the run")
 	tracks.erase("menu")
 	for song: String in music.MENU_SONGS:
@@ -5319,7 +5250,7 @@ func _test_run_save() -> void:
 	run._queue_level_up(run.heroes()[0])
 	saver.checkpoint("reward")
 	var next: Array = [run.random_relics(3), run.reward_cards(3)]
-	check(saver.resume() == "reward" and run.has_pending_level_up(), "pending level-ups are saved")
+	check(saver.resume() == "shop" and run.has_pending_level_up(), "pending level-ups are saved")
 	run.choose_perk(0) # A typed option list must survive.
 	saver.resume()
 	check([run.random_relics(3), run.reward_cards(3)] == next, "same reward offers after resume")
@@ -5334,7 +5265,7 @@ func _test_run_save() -> void:
 	saver.resume()
 	var full: int = run.max_hp
 	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good.replace("\"version\":3.0", "\"version\":1.0").replace("\"version\":3,", "\"version\":1,"))
-	check(saver.resume() == "reward" and run.max_hp == ceili(full * 10 / 7.0), "a run from before the big numbers gets ten times the HP, then in HP")
+	check(saver.resume() == "shop" and run.max_hp == ceili(full * 10 / 7.0), "a run from before the big numbers gets ten times the HP, then in HP")
 	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")

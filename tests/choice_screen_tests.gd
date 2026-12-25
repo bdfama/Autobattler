@@ -1,5 +1,5 @@
 extends RefCounted
-## The screens where you choose: rewards grouped by kind, why a pick comes, buying fallen heroes
+## The screens where you choose: the free cards grouped by kind, why a pick comes, buying fallen heroes
 ## back, and nothing about hearts while they are off. Part of tests/run_tests.gd.
 
 var t ## The test run: check() and root.
@@ -59,12 +59,10 @@ func _card(kind: CardData.Kind) -> CardData:
 
 func _test_groups() -> void:
 	_start(MapNode.Type.ELITE)
-	var screen := await _open("reward")
 	var cards: Array[CardData] = [_card(CardData.Kind.SPELL), _card(CardData.Kind.SKILL), _card(CardData.Kind.ITEM)]
-	screen._cards = cards.duplicate()
-	screen._picks_left = 2
-	screen._picks_total = 2
-	screen._build()
+	var offer := {"kind": &"card", "options": cards.duplicate(), "picks": 2}
+	var screen := FreeChoice.new().setup(offer, 2, func(_card: Resource) -> void: pass)
+	t.root.add_child(screen)
 	await t.process_frame
 	var skills := screen.find_child("Group_skills", true, false)
 	var deck := screen.find_child("Group_cards", true, false)
@@ -73,15 +71,16 @@ func _test_groups() -> void:
 			and skills.find_child("Reward_%s" % cards[2].id, true, false) != null \
 			and deck.find_child("Reward_%s" % cards[0].id, true, false) != null, "every card in its group")
 	t.check(_text(skills, "Sign") == "Hero skills & items" and _text(deck, "Sign") == "Deck cards", "the signs")
-	t.check(_text(screen, "RewardHeading") == "Elite reward: choose 2", "why and how many")
-	screen._pick_card(cards[2])
+	t.check(_text(screen, "Title") == "Choose 2 cards", "how many")
+	(offer["options"] as Array).erase(cards[2])
+	offer["picks"] = 1
+	screen.refresh()
 	await t.process_frame
 	t.check(_text(screen.find_child("Group_skills", true, false), "Sign") == "Hero skills" \
-			and _text(screen, "RewardHeading") == "Choose 1 more", "one left")
+			and _text(screen, "Title") == "Choose 1 more", "one left")
 	var popups: GDScript = load("res://scripts/ui/offer_popup.gd")
 	t.check(popups.kind_word(cards[1]) == "Hero skill" and popups.kind_word(cards[0]) == "Deck card" \
 			and popups.kind_word(cards[2]) == "Item", "the words for the kinds")
-	state.pending_level_ups.clear()
 	screen.free()
 
 

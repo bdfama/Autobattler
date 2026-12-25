@@ -36,7 +36,12 @@ func _test_equipping() -> void:
 	var screen: Control = await t._battle_screen(2, _on_field())
 	var team: Node = screen._team
 	var equip: Control = team.equip_screen
-	t.check(screen.phase == screen.Phase.EQUIP and equip.visible, "the equip screen opens at the start of a fight")
+	t.check(screen.phase == screen.Phase.PLACE and not equip.visible, "a fight opens on the field")
+	var button: Button = screen._equip_button
+	t.check(button.visible and button.get_node_or_null("EquipMark") != null
+		and button.get_node("EquipMark/Count").text == "2", "the Equip button counts the loose skills")
+	button.pressed.emit()
+	t.check(screen.phase == screen.Phase.EQUIP and equip.visible, "Equip opens the equip screen")
 	t.check(equip.cards.size() == 3, "a panel per hero and one for you")
 	t.check(equip.cards[0].find_child("Tag", true, false).text == "On field"
 		and equip.cards[1].find_child("Tag", true, false).text == "Bench" and equip.cards[2].piece.is_you,
@@ -76,6 +81,8 @@ func _test_equipping() -> void:
 func _test_main_button() -> void:
 	var screen: Control = await t._battle_screen(0, _on_field())
 	var equip: Control = screen._team.equip_screen
+	t.check(screen._equip_button.get_node_or_null("EquipMark") == null, "nothing waits: no mark")
+	screen.open_equip()
 	t.check(equip.main_button() == equip.place_button and equip.place_button.text == "Place heroes"
 		and not equip.start_button.visible, "someone can be placed: the main button leads to the field")
 	await _enter()
@@ -116,6 +123,7 @@ func _test_full_house() -> void:
 		on_field[Vector2i(i, 5 if i < 3 else 8)] = hero
 	var screen: Control = await t._battle_screen(1, on_field)
 	var equip: Control = screen._team.equip_screen
+	screen.open_equip()
 	await t.process_frame
 	t.check(equip.cards.size() == 9, "nine panels")
 	var area: Rect2 = equip.find_child("Heroes", true, false).get_global_rect()
