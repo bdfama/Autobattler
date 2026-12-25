@@ -217,7 +217,7 @@ var card_power: float = 1.0
 var damage_taken: float = 0.25
 ## Heroes that fell this fight, first one first.
 var _fallen: Array[BattleUnit] = []
-## Extra percent damage of the reaction that is resolving ("reaction" stat).
+## Extra points of damage of the reaction that is resolving ("reaction_hit" stat and marks).
 var _reaction_damage: float = 0.0
 ## Kind of the encounter being fought; picks the enemy HP factor.
 var _encounter_kind: EncounterData.Kind = EncounterData.Kind.NORMAL
@@ -939,22 +939,10 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 	unit.attack += data.bonus_attack * level
 	unit.max_hp += data.bonus_hp * level
 	unit.hp += data.bonus_hp * level
-	if data.bonus_hp_percent != 0:
-		var more := roundi(unit.max_hp * CardData.gear_percent(data.bonus_hp_percent, level) / 100.0)
-		unit.max_hp += more
-		unit.hp += more
-	unit.attack += roundi(unit.attack * CardData.gear_percent(data.bonus_attack_percent, level) / 100.0)
-	unit.skill_magic += roundi(unit.skill_magic * CardData.gear_percent(data.bonus_magic_percent, level) / 100.0)
-	unit.skill_armor += roundi(unit.skill_armor * CardData.gear_percent(data.bonus_defense_percent, level) / 100.0)
-	if unit.data == null:
-		unit.strength += data.your_strength(level)
-	if data.gear_rule != &"":
-		unit.gear_rules[data.gear_rule] = maxi(int(unit.gear_rules.get(data.gear_rule, 0)), level)
+	GearStats.apply(self, unit, data, level)
 	unit.start_block += data.bonus_block
 	if data.bonus_thorns != 0:
 		unit.change_status(BattleUnit.Status.THORNS, data.bonus_thorns * level)
-	if not data.bonus_stats.is_empty():
-		add_mod(unit, "gear:%s" % data.id, data.gear_stats(level), 0.0)
 	unit.crit_chance += data.bonus_crit * level
 	unit.bonus_hits += data.bonus_attacks * level
 	unit.strength += data.bonus_strength * level
@@ -1602,12 +1590,14 @@ func _resolve_spell(card: CardInstance, aim: Vector2, radius: float, from_hand: 
 		_aim_shape = CardData.AimShape.CIRCLE
 	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
 		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": [], "deaths": counts.enemy_deaths,
-		"team_hit": _team_hit() if from_hand and card.data.moves.is_empty() else 0, "helped": {}}
+		"team_hit": _team_hit() if from_hand and card.data.moves.is_empty() else 0, "helped": {},
+		"tide": hero_rules.water_points(self, _current_element) if hero_rules != null else 0}
 	gold_rules.casting = card
 	for _cast in casts:
 		if not card.data.moves.is_empty():
 			var hero := unit_of(card)
 			if hero != null and not finished:
+				_spell["hero"] = hero
 				fusion_rules.moves.play(fusion_rules, self, hero, card.data)
 			continue
 		for i in card.data.effects.size():
@@ -1615,6 +1605,7 @@ func _resolve_spell(card: CardInstance, aim: Vector2, radius: float, from_hand: 
 				continue
 			_current_element = element_override if element_override >= 0 else card.data.effect_element(i)
 			_spell["factor"] = _spell_factor(card.data, _current_element)
+			_spell["tide"] = hero_rules.water_points(self, _current_element) if hero_rules != null else 0
 			# Two copies of one spell share their effects; as halves they still add up.
 			if card.data.is_merged_spell():
 				_spell["index"] = i
@@ -1706,8 +1697,6 @@ func spell_radius(card: CardInstance) -> float:
 ## Factor on the damage of a spell's effects of `element`.
 func _spell_factor(data: CardData, element: int) -> float:
 	var factor := 1.0 + GameRules.SAME_ELEMENT_MERGE_BONUS / 100.0 if data.has_same_element_bonus() else 1.0
-	if hero_rules != null:
-		factor *= hero_rules.water_factor(self, element)
 	return factor * card_power * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
 
 
@@ -3371,11 +3360,13 @@ func _tick_regen(unit: BattleUnit) -> void:
 			unit.buffs.erase(buff)
 	if not unit.is_alive() or finished:
 		return
-	if unit.mod_of("regen") > 0.0 and wants_heal(unit):
-		var previous_source := _source
-		_source = _mod_source(unit, "regen")
-		heal(unit, maxi(int(round(unit.max_hp * unit.mod_of("regen") / 100.0)), 1), unit)
-		_source = previous_source
+	for stat: String in ["regen", "mend"]: # Percent of max HP, HP.
+		var value := unit.mod_of(stat)
+		if value > 0.0 and wants_heal(unit):
+			var previous_source := _source
+			_source = _mod_source(unit, stat)
+			heal(unit, maxi(int(round(unit.max_hp * value / 100.0 if stat == "regen" else value)), 1), unit)
+			_source = previous_source
 	var hp_regen := unit.hp_regen * maxf(1.0 + unit.bonus_of("regenp") / 100.0, 0.0) + unit.bonus_of("regen")
 	if hp_regen > 0.0 and unit.is_alive() and wants_heal(unit):
 		var previous_source := _source
@@ -4093,7 +4084,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		skill_rules.note_hit(self, source, target, amount)
 		return
 	if target.summoned:
-		fusion_rules.hurt_summon(self, source, target, int(round(_scaled_hit(amount) * source.strength_factor())), "", basic_attack)
+		var hit := FlatHits.add(self, _scaled_hit(amount) * source.strength_factor(), source, target,
+			source.element_of_hit(_current_element, basic_attack))
+		fusion_rules.hurt_summon(self, source, target, int(round(hit)), "", basic_attack)
 		return
 	if (perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target)) or _untouchable(target, source):
 		_emit("miss", {"source": source.id, "target": target.id})
@@ -4140,7 +4133,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		if not crit and perk_rules.forced_crit(source, basic_attack):
 			crit = true
 			damage *= crit_factor
-		damage *= perk_rules.damage_factor(self, source)
+		perk_rules.note_slow_burn(self, source)
 	if source.kit and not _reacting:
 		if not crit and ((crits and fusion_rules != null and fusion_rules.moves.forced_crit(self, source, target, basic_attack))
 				or (basic_attack and hero_rules != null and hero_rules.forced_crit(source))):
@@ -4148,8 +4141,6 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 			damage *= crit_factor
 		if basic_attack:
 			damage *= HeroMoves.aim_factor(source)
-		if hero_rules != null:
-			damage *= hero_rules.damage_factor(self, source)
 	if relic_rules != null:
 		damage *= relic_rules.damage_factor(self, source, target, element, basic_attack)
 		if basic_attack and not crit:
@@ -4169,6 +4160,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if target == commander and skill_rules.draws(source):
 		returned = damage / maxf(damage_taken, 0.01) # In full: as it would hit a hero.
 		damage *= skill_rules.strike_share()
+	damage = FlatHits.add(self, damage, source, target, element)
 	var total := maxi(int(round(damage)), 0)
 	# What rounding cut off comes back under the Mult, so a hit is only rounded once.
 	var rest := damage - total
@@ -4361,12 +4353,7 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 	if poison > 0:
 		damage *= 1.0 + minf(poison * rules.poison_damage_taken, rules.poison_damage_cap)
 	damage *= wheel
-	damage *= maxf(1.0 + source.mod_of("dealt:%d" % element) / 100.0, 0.0)
 	damage *= 1.0 + target.mod_of("taken") / 100.0
-	if _reacting:
-		damage *= 1.0 + _reaction_damage / 100.0
-	if options.get("execute_bonus", 0) != 0 and target.hp * 100 < target.max_hp * int(options["execute_below"]):
-		damage *= 1.0 + options["execute_bonus"] / 100.0
 	if source.team == Team.PLAYER:
 		for relic in relics:
 			for effect in relic.effects:
@@ -4401,7 +4388,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 		return
 	var mark_bonus := 0
 	if _spell_level(CardData.SpellGroup.DAMAGE) >= 2:
-		mark_bonus = 30 if _spell["level"] >= 4 else 15
+		mark_bonus = roundi((CardData.LEVEL_MARK_HIGH if _spell["level"] >= 4 else CardData.LEVEL_MARK) * card_power)
 	if not _reacting and not _no_marks and element != CardData.Element.NEUTRAL and element == target.mark:
 		target.mark_bonus = maxi(target.mark_bonus, mark_bonus)
 	if finished or _reacting or _no_marks or element == CardData.Element.NEUTRAL or element == target.mark \
@@ -4445,8 +4432,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_reaction_name = combo.display_name
 	_reaction_element = element
 	_reaction_factor = relic_rules.reaction_factor(source, combo) if relic_rules != null else 1.0
-	_reaction_factor *= 1.0 + strength / 100.0
-	_reaction_damage = source.mod_of("reaction")
+	_reaction_damage = source.mod_of("reaction_hit") + strength
 	_full_reaction = _amplify_mark
 	_skill_reacted = true
 	for effect in combo.effects:
@@ -4654,8 +4640,7 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 		source = _caster if _caster != null else target
 	if relic_rules != null:
 		amount = relic_rules.heal_amount(self, source, target, amount, _current_element)
-	if target.mod_of("healed") != 0.0:
-		amount = maxi(int(round(amount * (1.0 + target.mod_of("healed") / 100.0))), 0)
+	amount = FlatHits.healed(target, amount)
 	var swarm := fusion_rules.swarm(target) if fusion_rules != null else {}
 	if not swarm.is_empty():
 		amount *= 2
@@ -4761,7 +4746,7 @@ func _spell_level(group: CardData.SpellGroup) -> int:
 func hit_options(effect: DamageEffect) -> Dictionary:
 	var level := _spell_level(CardData.SpellGroup.DAMAGE)
 	return {"pierce": 100 if effect.true_damage else mini(effect.pierce + (15 if level >= 3 else 0), 100), "true": effect.true_damage,
-		"strip_block": effect.strip_block, "execute_below": effect.execute_below, "execute_bonus": effect.execute_bonus,
+		"strip_block": effect.strip_block,
 		"crit": 20 if level >= 4 else 0}
 
 
@@ -4769,7 +4754,7 @@ func hit_options(effect: DamageEffect) -> Dictionary:
 func spell_heal(target: BattleUnit, amount: int) -> void:
 	var level := _spell_level(CardData.SpellGroup.HEALING)
 	if level >= 2 and target.hp * 2 < target.max_hp:
-		amount = int(round(amount * 1.1))
+		amount += CardData.LEVEL_LOW_HEAL
 	var first: bool = level > 0 and not _spell["healed"].has(target)
 	if first:
 		_spell["healed"].append(target)
@@ -4781,7 +4766,7 @@ func spell_heal(target: BattleUnit, amount: int) -> void:
 		target.flags["overheal_block"] = true
 		gain_block(target)
 	if first and level >= 3:
-		add_mod(target, "level:regen", {"regen": 4.0}, 1.0)
+		add_mod(target, "level:regen", {"mend": CardData.LEVEL_MEND}, 1.0)
 
 
 ## Key under which an effect's stat change is renewed.
@@ -4845,7 +4830,7 @@ func _note_debuff(target: BattleUnit, status: int, turns: float) -> void:
 	for entry in target.mods:
 		if entry["key"] == key:
 			until = maxi(until, entry["until"])
-	add_mod(target, key, {"healed": -20.0}, 0.0 if until == NEVER else float(until - tick) / turn_ticks())
+	add_mod(target, key, {"extra_heal": -CardData.LEVEL_HEAL_CUT}, 0.0 if until == NEVER else float(until - tick) / turn_ticks())
 	if level < 4:
 		return
 	if target.spread.get("card", "") != _spell["card"]:
@@ -4969,19 +4954,19 @@ func _hp_floor(target: BattleUnit) -> int:
 	return 1 if target.mod_of("undying") > 0.0 else 0
 
 
-## The "lifesteal" stat; You get a third of it, like of relic lifesteal.
+## The "lifesteal" (percent) and "leech" (HP per hit) stats; You get a third, like of relic lifesteal.
 func _mod_lifesteal(source: BattleUnit, target: BattleUnit, removed: int) -> void:
 	var percent := source.mod_of("lifesteal")
-	if percent <= 0.0 or removed <= 0 or _reacting or source.team == target.team or not source.is_alive():
+	var points := source.mod_of("leech")
+	if (percent <= 0.0 and points <= 0.0) or removed <= 0 or _reacting or source.team == target.team or not source.is_alive():
 		return
-	if source.is_commander:
-		percent *= RelicRules.YOU_STEAL
-	var stored: float = source.flags.get("mod_leech", 0.0) + removed * percent / 100.0
+	var share := RelicRules.YOU_STEAL if source.is_commander else 1.0
+	var stored: float = source.flags.get("mod_leech", 0.0) + (removed * percent / 100.0 + points) * share
 	var whole := int(stored + 0.0001)
 	source.flags["mod_leech"] = stored - whole
 	if whole > 0 and wants_heal(source):
 		var previous_source := _source
-		_source = _mod_source(source, "lifesteal")
+		_source = _mod_source(source, "leech" if points > 0.0 else "lifesteal")
 		heal(source, whole, source)
 		_source = previous_source
 
@@ -5024,6 +5009,9 @@ func _strip_mods(unit: BattleUnit, harmful: bool, count: int, done: bool = false
 	for entry in unit.mods.duplicate():
 		if done or (count > 0 and removed >= count):
 			break
+		# Gear cannot be taken away.
+		if String(entry["key"]).begins_with("gear:"):
+			continue
 		var stats: Dictionary = entry["stats"]
 		var drop := stats.keys().filter(func(stat: String) -> bool:
 			return StatModEffect.is_harmful(stat, stats[stat]) == harmful and float(stats[stat]) != 0.0)
@@ -5059,8 +5047,8 @@ func corrupt(target: BattleUnit, weak_turns: int) -> void:
 		note_status(target, BattleUnit.Status.WEAK, kinds * weak_turns)
 
 
-## Brings back the first fallen hero; null when there is none.
-func revive(team: int, hp_percent: int) -> BattleUnit:
+## Brings back the first fallen hero at `hp_percent` of its HP, or at `hp` points; null when there is none.
+func revive(team: int, hp_percent: int, hp: int = 0) -> BattleUnit:
 	if team != Team.PLAYER or finished or wisphalo.ending >= 100:
 		return null
 	while not _fallen.is_empty():
@@ -5068,7 +5056,7 @@ func revive(team: int, hp_percent: int) -> BattleUnit:
 		if unit.is_alive():
 			continue
 		var cell := _free_cell(Vector2(unit.cell), unit)
-		unit.mods.clear()
+		unit.mods = unit.mods.filter(func(m: Dictionary) -> bool: return String(m["key"]).begins_with("gear:"))
 		_refresh_mods(unit)
 		unit.statuses.clear()
 		unit.status_sources.clear()
@@ -5083,10 +5071,10 @@ func revive(team: int, hp_percent: int) -> BattleUnit:
 		for flag in ["wake", "sleep", "pod", "phoenix"]:
 			unit.flags.erase(flag)
 		unit.cell = cell
-		unit.hp = clampi(int(round(unit.max_hp * hp_percent / 100.0)), 1, unit.max_hp)
+		unit.hp = clampi(hp if hp > 0 else roundi(unit.max_hp * hp_percent / 100.0), 1, unit.max_hp)
 		_emit("revived", {"unit": unit.id, "cell": cell, "hp": unit.hp})
 		if _spell_level(CardData.SpellGroup.HEALING) >= 3:
-			add_mod(unit, "level:regen", {"regen": 4.0}, 1.0)
+			add_mod(unit, "level:regen", {"mend": CardData.LEVEL_MEND}, 1.0)
 		return unit
 	return null
 

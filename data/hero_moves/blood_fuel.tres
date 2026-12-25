@@ -12,5 +12,5 @@ stat = &""
 pick = 0
 combo_type = 0
 cost = 0
-description = "Costs {cost}% HP. Get {energy} energy. Once per turn."
-values = {"cost": 15.0, "energy": 2.0}
+description = "Costs {cost} HP per hero level. Get {energy} energy. Once per turn."
+values = {"cost": 14.0, "energy": 2.0}

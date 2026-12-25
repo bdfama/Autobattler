@@ -24,4 +24,4 @@ func describe(level: int) -> String:
 
 
 func describe_in(level: int, circle: bool) -> String:
-	return "+%d%% %s on %s" % [get_percent(level), BattleUnit.STATUS_NAMES[status], noun(circle)]
+	return "x%s %s on %s" % [number(1.0 + get_percent(level) / 100.0), BattleUnit.STATUS_NAMES[status], noun(circle)]

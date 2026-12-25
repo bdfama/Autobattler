@@ -203,8 +203,9 @@ func taunted_by(sim: BattleSim, enemy: BattleUnit) -> BattleUnit:
 	return entry["unit"]
 
 
-func _pay_hp(sim: BattleSim, unit: BattleUnit, percent: float, cause: String) -> void:
-	var cost := mini(maxi(roundi(unit.max_hp * percent / 100.0), 1), unit.hp - 1)
+## HP per hero level, never deadly.
+func _pay_hp(sim: BattleSim, unit: BattleUnit, per_level: float, cause: String) -> void:
+	var cost := mini(roundi(per_level * unit.level), unit.hp - 1)
 	if cost > 0:
 		sim.lose_hp(unit, cost, cause, unit)
 

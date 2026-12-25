@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"giant_slayer"
 display_name = "Giant Slayer"
-description = "Attacks on elites and bosses also deal 1.5% of their max HP."
+description = "Attacks on elites and bosses also deal +135 damage per hero level."
 for_items = false
 stackable = false
 rule = &"giant_slayer"

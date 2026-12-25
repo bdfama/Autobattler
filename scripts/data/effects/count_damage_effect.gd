@@ -14,7 +14,7 @@ func get_per_count(level: int) -> float:
 
 
 func amount_against(sim: BattleSim, target: BattleUnit, level: int) -> float:
-	return exact_amount(level) + get_per_count(level) * sim.counts.of(count, sim, target) / step
+	return super(sim, target, level) + get_per_count(level) * sim.counts.of(count, sim, target) / step
 
 
 func describe_in(level: int, circle: bool) -> String:

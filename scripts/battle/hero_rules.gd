@@ -2,7 +2,7 @@ class_name HeroRules
 extends RefCounted
 ## The PASSIVEs of heroes that are not in PerkRules, and the rules of items (CardData.gear_rule); one per
 ## sim, null without them. PASSIVEs are in BattleUnit.perk_rules (rule -> name), items in
-## BattleUnit.gear_rules (rule -> level). Holds no sim reference.
+## BattleUnit.gear_rules (rule -> level), their numbers in gear_amounts. Holds no sim reference.
 
 const RULES: Array[StringName] = [&"spreading_fire", &"fire_splash", &"battle_flame", &"poison_touch", &"live_wire", &"card_shark",
 	&"prism", &"rising_tide", &"grave_harvest", &"generator", &"piercing_shots", &"static", &"thick_bark", &"shared_shield",
@@ -11,7 +11,7 @@ const RULES: Array[StringName] = [&"spreading_fire", &"fire_splash", &"battle_fl
 const SPLASH_SHARE := 0.5
 const FLAME_STRENGTH := 5
 const TOUCH_POISON := 3
-const TIDE_STEP := 0.1
+const TIDE_POINTS := 6 ## Per hero level, for each Water card played before.
 const PRISM_SHARE := 0.5
 const GENERATOR_STRENGTH := 10
 const PIERCE_EVERY := 3
@@ -20,17 +20,13 @@ const BARK_START := 5
 const BARK_TURN := 2
 const GLOW_STRENGTH := 5
 const EVERGREEN_REGEN := 3
-const LONE_FACTOR := 1.5
+const LONE_POINTS := 9 ## Per hero level.
 const HUNT_GOLD := 5
 const ANCESTRAL_STRENGTH := 5
-const LEECH_SHARE := 0.2
 const OATH_EVERY := 3
-const CORE_MAGIC := 0.05
 const EYE_SHARE := 0.5
-const FIRE_MAGIC := 0.5
 const SKIN_DEFENSE := 2.0
 const ASH_BURN := 5
-const TRINITY_FACTOR := 2.5
 const RAIL_EVERY := 4
 
 var _skills_used: int = 0
@@ -149,7 +145,7 @@ func swing(sim: BattleSim, unit: BattleUnit) -> int:
 		return unit.attack
 	unit.flags.erase("trinity")
 	_do(sim, unit, &"trinity", func() -> void: pass)
-	return roundi(unit.attack * TRINITY_FACTOR)
+	return unit.attack + int(unit.gear_amounts[&"trinity"])
 
 
 ## First Shadow.
@@ -186,11 +182,10 @@ func burn_stays(sim: BattleSim, unit: BattleUnit) -> bool:
 
 # ---------------------------------------------------------------- cards and skills
 
-## Rising Tide: factor on everything of `element`.
-func water_factor(sim: BattleSim, element: int) -> float:
-	if element != CardData.Element.WATER or _owner(sim, &"rising_tide") == null:
-		return 1.0
-	return 1.0 + TIDE_STEP * _water_played
+## Rising Tide: points on every hit of a card of `element`.
+func water_points(sim: BattleSim, element: int) -> int:
+	var owner := _owner(sim, &"rising_tide") if element == CardData.Element.WATER else null
+	return 0 if owner == null else TIDE_POINTS * owner.level * _water_played
 
 
 ## Prism: the first card of each turn once more at this share; 0 = no.
@@ -237,7 +232,7 @@ func on_skill(sim: BattleSim, unit: BattleUnit) -> void:
 				for hero in _heroes(sim):
 					sim.gain_block(hero))
 	if unit.gear_rules.has(&"archmages_core"):
-		unit.skill_magic += maxi(roundi(unit.base_magic * CORE_MAGIC), 1)
+		unit.skill_magic += int(unit.gear_amounts[&"archmages_core"])
 	if unit.gear_rules.has(&"storm_coil"):
 		_do(sim, unit, &"storm_coil", func() -> void:
 			for foe in sim.living(BattleSim.Team.ENEMY):
@@ -247,11 +242,12 @@ func on_skill(sim: BattleSim, unit: BattleUnit) -> void:
 
 # ---------------------------------------------------------------- hits
 
-func damage_factor(sim: BattleSim, source: BattleUnit) -> float:
+## Lone Hunter: points on every hit while no hero stands beside it.
+func lone_points(sim: BattleSim, source: BattleUnit) -> int:
 	if not _has(source, &"lone_hunter"):
-		return 1.0
+		return 0
 	var alone := _heroes(sim).all(func(u: BattleUnit) -> bool: return u == source or BattleSim.cells_apart(u.cell, source.cell) > 1)
-	return LONE_FACTOR if alone else 1.0
+	return LONE_POINTS * source.level if alone else 0
 
 
 ## Swift Strikes: the first attack of each turn.
@@ -276,8 +272,8 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 		_pierce(sim, unit, &"longwatch_rail", foe, strength)
 	if _has(unit, &"static") and unit.attacks_made % STATIC_EVERY == 0 and foe.is_alive():
 		_do(sim, unit, &"static", func() -> void: sim.add_status(foe, BattleUnit.Status.SHOCK, 1))
-	if unit.gear_rules.has(&"fire_attack") and foe.is_alive() and unit.skill_magic > 0 and not sim.finished:
-		sim.relic_damage(unit, foe, maxi(roundi(unit.skill_magic * FIRE_MAGIC), 1), CardData.Element.FIRE)
+	if unit.gear_rules.has(&"fire_attack") and foe.is_alive() and not sim.finished:
+		sim.relic_damage(unit, foe, int(unit.gear_amounts[&"fire_attack"]), CardData.Element.FIRE)
 	if unit.gear_rules.has(&"thornheart") and foe.is_alive() and thorns(unit) > 0 and not sim.finished:
 		_do(sim, unit, &"thornheart", func() -> void:
 			sim.relic_damage(unit, foe, thorns(unit) * BattleUnit.THORNS_POWER, CardData.Element.EARTH))
@@ -305,7 +301,7 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			target.flags["frosted:" + source.id] = true
 			_do(sim, source, &"frost_edge", func() -> void: sim.add_status(target, BattleUnit.Status.SILENCE, 1))
 		if source.gear_rules.has(&"life_leech") and removed > 0:
-			_leech(sim, source, removed)
+			_leech(sim, source)
 	elif source.team == BattleSim.Team.ENEMY and target.team == BattleSim.Team.PLAYER and target.is_alive():
 		if target.gear_rules.has(&"spiked_shell"):
 			_do(sim, target, &"spiked_shell", func() -> void: sim.add_status(target, BattleUnit.Status.THORNS, 1))
@@ -314,13 +310,10 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 
 
 ## Life Leech; a full hero passes it on to the weakest.
-func _leech(sim: BattleSim, unit: BattleUnit, removed: int) -> void:
-	var stored: float = unit.flags.get("gear_leech", 0.0) + removed * LEECH_SHARE
-	var whole := int(stored)
-	unit.flags["gear_leech"] = stored - whole
+func _leech(sim: BattleSim, unit: BattleUnit) -> void:
 	var who := unit if unit.hp < unit.max_hp else sim._ranked(_heroes(sim), Effect.Target.WEAKEST_ALLY)
-	if whole > 0 and who.hp < who.max_hp:
-		_do(sim, unit, &"life_leech", func() -> void: sim.heal(who, whole, unit))
+	if who.hp < who.max_hp:
+		_do(sim, unit, &"life_leech", func() -> void: sim.heal(who, int(unit.gear_amounts[&"life_leech"]), unit))
 
 
 ## Block of `target` stopped a skill of `source`: Stone Skin.
@@ -406,4 +399,3 @@ static func finish_stats(unit: BattleUnit) -> void:
 		var both := unit.attack + unit.skill_magic
 		unit.attack = both
 		unit.skill_magic = both
-	unit.base_magic = unit.skill_magic

@@ -36,7 +36,7 @@ func _test_trinity() -> void:
 	t.check(sim.hero_rules.swing(sim, hero) == hero.attack, "Trinity: a plain attack before a SKILL")
 	sim.hero_rules.on_skill(sim, hero)
 	sim.hero_rules.on_skill(sim, hero)
-	t.check(sim.hero_rules.swing(sim, hero) == roundi(hero.attack * HeroRules.TRINITY_FACTOR), "Trinity: 250% after a SKILL")
+	t.check(sim.hero_rules.swing(sim, hero) == hero.attack + 60, "Trinity: +30 per hero level after a SKILL")
 	t.check(sim.hero_rules.swing(sim, hero) == hero.attack, "Trinity: it does not stack and is used up")
 
 

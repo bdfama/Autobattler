@@ -10,9 +10,10 @@ display_name = "Living Roots"
 kind = 5
 element = 1
 rarity = 2
-bonus_defense_percent = 40
-bonus_stats = {
-"regen": 5.0
+bonus_defense_per_level = 6
+gear_values = {
+"mend": 6.0
 }
+gear_text = "Heals {mend} HP at the end of each turn per hero level"
 flavor_text = "Slowly, everything grows back."
 art = ExtResource("art")

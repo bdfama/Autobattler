@@ -93,8 +93,6 @@ func _cast_move(sim: BattleSim, unit: BattleUnit, entry: Dictionary, strength: f
 	var stats := HeroMoveData.stats_of(unit)
 	var element := sim.element_override if sim.element_override >= 0 else data.element_for(unit.element)
 	var power: float = float(stats.get(data.stat, 0)) * strength
-	if sim.hero_rules != null:
-		power *= sim.hero_rules.water_factor(sim, element)
 	if sim.relic_rules != null and data.slot == HeroMoveData.Slot.SKILL:
 		power *= sim.relic_rules.skill_factor()
 	var made := {"data": data, "unit": unit, "power": power, "magic": data.stat == HeroMoveData.MAGIC, "reacted": false,
@@ -546,6 +544,15 @@ func reduced(target: BattleUnit, amount: int) -> int:
 		if effect["unit"] == target and effect.has("less") and amount > 0:
 			amount = int(round(amount * (1.0 - effect["less"] / 100.0)))
 	return amount
+
+
+## Points less on every hit on `target` (the Ember Shell of a hero SKILL); added in FlatHits.
+func hurt_points(target: BattleUnit) -> int:
+	var points := 0
+	for effect in _active:
+		if effect["unit"] == target:
+			points += int(effect.get("hurt", 0))
+	return points
 
 
 ## Adds to effects that count damage ("taken"): of their own hero, or of their "victim".

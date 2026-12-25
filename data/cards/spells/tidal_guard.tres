@@ -23,7 +23,7 @@ target = 4
 
 [sub_resource type="Resource" id="More_1"]
 script = ExtResource("x_stat_mod")
-stats = {"taken": -10.0}
+stats = {"hurt": -1.0}
 turns = 1.0
 growth = 0.5
 target = 4

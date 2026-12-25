@@ -65,6 +65,8 @@ var _pace_noted: bool = false
 var found_cards: Array[CardData] = []
 ## Cards unlocked by surviving the world, for the reward screen; empty after the next won fight.
 var world_unlocks: Array[CardData] = []
+## Card id -> the act it last gave a spare copy in (CardFinds).
+var spare_finds: Dictionary = {}
 ## Encounter id of this run's final boss (&"" without content).
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
@@ -136,6 +138,8 @@ var shop_locked: bool = false
 var shop_kept: Dictionary = {}
 ## The shop's surprise packs: what is on sale and whether the Legendary pack has been.
 var pack_state := PackRules.new()
+## Fair rarity: what the free draws have offered.
+var quota := RarityQuota.new()
 var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
 ## Totems to take one of after a boss (classes that place no heroes); empty = no choice.
@@ -207,6 +211,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	shop_locked = false
 	shop_kept = {}
 	pack_state = PackRules.new()
+	quota = RarityQuota.new()
+	quota.begun = true
 	board.clear()
 	relics.clear()
 	relic_stacks.clear()
@@ -222,6 +228,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	fight_rating = {}
 	found_cards.clear()
 	world_unlocks.clear()
+	spare_finds.clear()
 	_team_fingerprint = ""
 	afflictions.clear()
 	blessings.clear()
@@ -1113,7 +1120,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			if spells:
 				for i in rules.boss_spells:
 					_queue_pick(&"deck_spell", &"boss")["world"] = act
-			_unlock_found()
+			CardFinds.survived(self)
 			if act == 2:
 				_goal_event(&"boss_world_2")
 			if act == rules.worlds_per_run and not cleared_all_acts:
@@ -1126,14 +1133,6 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		_offer_after_fight()
 	changed.emit()
 	return "shop"
-
-
-## The world is survived: its locked finds are yours.
-func _unlock_found() -> void:
-	for card in found_cards:
-		if SaveManager.unlock_card(card):
-			world_unlocks.append(card)
-	found_cards.clear()
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
@@ -1736,8 +1735,7 @@ func _take_start_relic(relic: RelicData) -> String:
 	add_relic(relic)
 	start_element = relic.element
 	for card in cards:
-		if find_instance(card) == null and is_locked_find(card):
-			_record_find(card)
+		CardFinds.taken(self, card)
 		_add_or_merge(card)
 	changed.emit()
 	return "%s joins your relics." % relic.display_name
@@ -2162,11 +2160,8 @@ func acquire(data: CardData) -> String:
 	if _roster_refuses(data):
 		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
 				else "Your roster is full (%d heroes)." % roster_limit()
-	# Cards you own or brought in your deck are no find (the Mage starts with a locked one).
-	var is_find := find_instance(data) == null and not reserve.has(data) and is_locked_find(data)
+	CardFinds.taken(self, data) # Before it is added.
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
-	if is_find:
-		_record_find(data)
 	if data.kind == CardData.Kind.HERO:
 		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
 	reserve.erase(data)
@@ -2178,15 +2173,6 @@ func acquire(data: CardData) -> String:
 ## never one; its halves were recorded when they were taken.
 func is_locked_find(card: CardData) -> bool:
 	return not card.is_merged_spell() and not SaveManager.is_card_unlocked(card)
-
-
-## After the world's last boss (its own reward) a find is unlocked at once.
-func _record_find(data: CardData) -> void:
-	if pending_next_act:
-		if SaveManager.unlock_card(data):
-			world_unlocks.append(data)
-	elif not found_cards.has(data):
-		found_cards.append(data)
 
 
 ## Every copy of a card you own.
@@ -2850,8 +2836,8 @@ func _suits(data: CardData) -> bool:
 ## cards are often ones you already have, so levelling up stays possible. For a class that
 ## places no heroes a hero offer is a totem with chance rules.totem_offer_share.
 ## Without `with_heroes` only totems of that share are left; without `with_gear` no items or skills.
-func random_cards(count: int, with_heroes := true, with_gear := true) -> Array[CardData]:
-	var pool := _offer_pool()
+func random_cards(count: int, with_heroes := true, with_gear := true, left_out: Array = []) -> Array[CardData]:
+	var pool := _offer_pool().filter(func(c: CardData) -> bool: return not left_out.has(c))
 	if not with_heroes:
 		pool = pool.filter(func(c: CardData) -> bool: return not _is_hero(c))
 	if not with_gear:
@@ -2885,14 +2871,12 @@ func random_cards(count: int, with_heroes := true, with_gear := true) -> Array[C
 		if group.is_empty():
 			group = pool
 			combat = group[0].is_castable() and group.all(func(c: CardData) -> bool: return c.is_castable())
+		if not hero:
+			group = quota.narrow(self, group)
 		var card: CardData
-		if not combat:
-			card = group[rng.randi_range(0, group.size() - 1)]
-		elif rng.randf() < rules.known_spell_share and group.any(known_spell):
-			var owned := group.filter(known_spell)
-			card = owned[rng.randi_range(0, owned.size() - 1)]
-		else:
-			card = _draw_by_rarity(group)
+		if combat and rng.randf() < rules.known_spell_share and group.any(known_spell):
+			group = group.filter(known_spell)
+		card = group[rng.randi_range(0, group.size() - 1)]
 		pool.erase(card)
 		picked.append(card)
 	return picked
@@ -2929,7 +2913,7 @@ func _shop_offers(shown: Array[CardData], kept: Dictionary) -> Dictionary:
 	if gear.size() < rules.shop_gear and not own.is_empty() and not gear.any(reserve.has):
 		gear.append(own[rng.randi_range(0, own.size() - 1)])
 	gear.append_array(_shop_section(pool.filter(func(c: CardData) -> bool: return c.is_gear() and not gear.has(c)),
-			rules.shop_gear - gear.size(), Callable(), 0.0, false, shown))
+			rules.shop_gear - gear.size(), Callable(), 0.0, true, shown))
 	var cards_drawn := _build_cards(pool.filter(func(c: CardData) -> bool: return c.is_castable()), kept_cards, shown)
 	return {
 		"fallen": returning,
@@ -3139,21 +3123,22 @@ func open_charm_pack() -> Array[CharmData]:
 
 
 ## Up to `count` different cards from `group` (which it empties): with chance `share` one that
-## passes `known`, else any of them, by rarity tier if `by_rarity`.
-func _draw_offers(group: Array, count: int, known: Callable, share: float, by_rarity: bool) -> Array[CardData]:
+## passes `known`, else any of them, by rarity tier if `by_rarity`: the
+## tier the quota says, without `fair` by chance (guaranteed pack contents).
+func _draw_offers(group: Array, count: int, known: Callable, share: float, by_rarity: bool, fair := true) -> Array[CardData]:
 	var picked: Array[CardData] = []
 	while picked.size() < count and not group.is_empty():
 		var card := MergedHalves.roll(deck, group, rng)
 		var rest := MergedHalves.others(deck, group)
-		if card != null:
-			pass
-		elif known.is_valid() and rng.randf() < share and rest.any(known):
-			var owned := rest.filter(known)
-			card = owned[rng.randi_range(0, owned.size() - 1)]
-		elif by_rarity:
-			card = _draw_by_rarity(rest)
-		else:
-			card = rest[rng.randi_range(0, rest.size() - 1)]
+		if card == null:
+			if by_rarity and fair:
+				rest = quota.narrow(self, rest)
+			if known.is_valid() and rng.randf() < share and rest.any(known):
+				rest = rest.filter(known)
+			elif by_rarity and not fair:
+				card = RarityQuota.by_weights(rng, rest, rules.card_rarity_weights)
+			if card == null:
+				card = rest[rng.randi_range(0, rest.size() - 1)]
 		while group.has(card): # A deck may bring an item twice; it is offered once.
 			group.erase(card)
 		picked.append(card)
@@ -3169,32 +3154,6 @@ func _rarity_rank(rarity: CardData.Rarity) -> int:
 ## Common and Uncommon are one rarity tier.
 func _rarity_tier(rarity: CardData.Rarity) -> CardData.Rarity:
 	return CardData.Rarity.COMMON if rarity == CardData.Rarity.UNCOMMON else rarity
-
-
-## Draws one of the tiers present, by the given chance per tier.
-func _draw_tier(tiers: Array, weights: Dictionary) -> int:
-	var total := 0.0
-	for tier: int in tiers:
-		total += float(weights.get(tier, 0))
-	var roll := rng.randf() * total
-	for tier: int in tiers:
-		roll -= float(weights.get(tier, 0))
-		if roll < 0.0:
-			return tier
-	return tiers.back()
-
-
-## A card from a non-empty list: its rarity tier first (by `weights`, card_rarity_weights when
-## empty), then a card inside it.
-func _draw_by_rarity(cards: Array, weights: Dictionary = {}) -> CardData:
-	var tiers := {} ## tier rarity -> Array of CardData
-	for card: CardData in cards:
-		var tier := _rarity_tier(card.rarity)
-		if not tiers.has(tier):
-			tiers[tier] = []
-		tiers[tier].append(card)
-	var pool: Array = tiers[_draw_tier(tiers.keys(), rules.card_rarity_weights if weights.is_empty() else weights)]
-	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
 ## Rewards after a win, only deck cards (no items or skills: the shop sells those): up to two from
@@ -3216,22 +3175,19 @@ func reward_cards(count: int) -> Array[CardData]:
 			picked.append(card)
 	if not spells.is_empty() and picked.size() < places:
 		picked.append(spells[rng.randi_range(0, spells.size() - 1)].data)
-	_fill_reward(picked, places, count)
+	_fill_reward(picked, places)
 	picked.append_array(_found_offers(found_places, grade, picked))
-	_fill_reward(picked, count, count)
+	_fill_reward(picked, count)
 	return picked
 
 
 ## Adds random cards until `picked` holds `size`.
-func _fill_reward(picked: Array[CardData], size: int, count: int) -> void:
-	if picked.size() >= size:
-		return
-	for card in random_cards(count * 2, false, false):
-		if picked.size() < size and not picked.has(card):
-			picked.append(card)
+func _fill_reward(picked: Array[CardData], size: int) -> void:
+	picked.append_array(random_cards(size - picked.size(), false, false, picked))
 
 
-## Up to `count` cards you don't have yet, by the rarity weights of `grade`.
+## Up to `count` cards you don't have yet. A better `grade` makes a place extra: drawn by its rarity
+## weights and not counted by the quota.
 func _found_offers(count: int, grade: int, taken: Array[CardData]) -> Array[CardData]:
 	var found: Array[CardData] = []
 	if count <= 0:
@@ -3241,7 +3197,13 @@ func _found_offers(count: int, grade: int, taken: Array[CardData]) -> Array[Card
 	var weights: Dictionary = rules.rating_rarity_weights[grade]
 	var pool := _offer_pool().filter(fresh)
 	while found.size() < count and not pool.is_empty():
-		var card := _draw_by_rarity(pool, weights)
+		var extra: bool = found.size() >= rules.rating_found_cards[0] or rng.randf() < rules.rating_bonus_chance[grade]
+		var card: CardData
+		if extra:
+			card = RarityQuota.by_weights(rng, pool, weights)
+		else:
+			var tier := quota.narrow(self, pool)
+			card = tier[rng.randi_range(0, tier.size() - 1)]
 		pool.erase(card)
 		found.append(card)
 	return found
@@ -3259,7 +3221,7 @@ func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]
 
 
 ## `count` relics of `from`; those in `shown` only when the others run out.
-func _draw_fresh_relics(from: Array, count: int, shown: Array[RelicData]) -> Array[RelicData]:
+func _draw_fresh_relics(from: Array, count: int, shown: Array[RelicData], fair := true) -> Array[RelicData]:
 	var fresh: Array[RelicData] = []
 	var old: Array[RelicData] = []
 	for relic: RelicData in from:
@@ -3267,8 +3229,8 @@ func _draw_fresh_relics(from: Array, count: int, shown: Array[RelicData]) -> Arr
 			old.append(relic)
 		else:
 			fresh.append(relic)
-	var picked := _draw_relics(fresh, count)
-	picked.append_array(_draw_relics(old, count - picked.size()))
+	var picked := _draw_relics(fresh, count, fair)
+	picked.append_array(_draw_relics(old, count - picked.size(), fair))
 	return picked
 
 
@@ -3281,12 +3243,12 @@ func chest_relics() -> Array[RelicData]:
 	var is_legendary := func(r: RelicData) -> bool: return r.rarity == CardData.Rarity.LEGENDARY
 	var picked: Array[RelicData] = []
 	var left := func(r: RelicData) -> bool: return not picked.has(r)
-	picked.append_array(_draw_fresh_relics(pool.filter(is_legendary), int(boss_chest.get("legendary_relics", 0)), []))
-	picked.append_array(_draw_fresh_relics(pool.filter(is_epic).filter(fits_build), 1, []))
-	picked.append_array(_draw_fresh_relics(pool.filter(is_epic).filter(left), count - picked.size(), []))
+	picked.append_array(_draw_fresh_relics(pool.filter(is_legendary), int(boss_chest.get("legendary_relics", 0)), [], false))
+	picked.append_array(_draw_fresh_relics(pool.filter(is_epic).filter(fits_build), 1, [], false))
+	picked.append_array(_draw_fresh_relics(pool.filter(is_epic).filter(left), count - picked.size(), [], false))
 	picked.append_array(_draw_fresh_relics(
-			pool.filter(func(r: RelicData) -> bool: return not is_legendary.call(r)).filter(left), count - picked.size(), []))
-	picked.append_array(_draw_fresh_relics(pool.filter(left), count - picked.size(), []))
+			pool.filter(func(r: RelicData) -> bool: return not is_legendary.call(r)).filter(left), count - picked.size(), [], false))
+	picked.append_array(_draw_fresh_relics(pool.filter(left), count - picked.size(), [], false))
 	_shuffle(picked)
 	return picked
 
@@ -3303,20 +3265,25 @@ func _relic_pool() -> Array[RelicData]:
 	return pool
 
 
-func _draw_relics(from: Array[RelicData], count: int) -> Array[RelicData]:
-	var tiers := {} ## tier rarity -> Array[RelicData]
-	for relic in from:
-		var tier := _rarity_tier(relic.rarity)
-		if not tiers.has(tier):
-			tiers[tier] = []
-		tiers[tier].append(relic)
+## `count` of `from`, their tiers by the quota, without `fair` by chance (the boss chest).
+func _draw_relics(from: Array[RelicData], count: int, fair: bool) -> Array[RelicData]:
+	var left := from.duplicate()
 	var picked: Array[RelicData] = []
-	while picked.size() < count and not tiers.is_empty():
-		var chosen := _draw_tier(tiers.keys(), rules.relic_rarity_weights)
-		var pool: Array = tiers[chosen]
-		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-		if pool.is_empty():
-			tiers.erase(chosen)
+	while picked.size() < count and not left.is_empty():
+		var pool: Array
+		if fair:
+			pool = quota.narrow(self, left)
+		else:
+			var tiers := {} ## tier rarity -> Array[RelicData]
+			for relic in left:
+				var tier := _rarity_tier(relic.rarity)
+				if not tiers.has(tier):
+					tiers[tier] = []
+				tiers[tier].append(relic)
+			pool = tiers[RarityQuota.draw_tier(rng, tiers.keys(), rules.relic_rarity_weights)]
+		var relic: RelicData = pool[rng.randi_range(0, pool.size() - 1)]
+		left.erase(relic)
+		picked.append(relic)
 	return picked
 
 
@@ -3390,7 +3357,7 @@ func random_charms(count: int, max_rarity: CardData.Rarity = CardData.Rarity.LEG
 		tiers[tier].append(charm)
 	var picked: Array[CharmData] = []
 	while picked.size() < count and not tiers.is_empty():
-		var chosen := _draw_tier(tiers.keys(), rules.relic_rarity_weights)
+		var chosen := RarityQuota.draw_tier(rng, tiers.keys(), rules.relic_rarity_weights)
 		var pool: Array = tiers[chosen]
 		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 		if pool.is_empty():

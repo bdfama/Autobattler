@@ -31,6 +31,7 @@ func run() -> void:
 	await _test_offer_marks()
 	await _test_unlocks_screen()
 	await _test_ready_decks()
+	await _test_trade()
 	save.ignore_locks = locks
 	save.unlocked_cards = unlocked
 	save.saved_decks = decks
@@ -223,6 +224,41 @@ func _test_unlocks_screen() -> void:
 	t.check(view.encloses(scroll.get_global_rect()) and grid.size.y > scroll.size.y and grid.size.x <= scroll.size.x + 1.0,
 			"unlocks: %d locked cards scroll on screen" % grid.get_child_count())
 	screen.free()
+
+
+func _test_trade() -> void:
+	var spares: Dictionary = save.spares.duplicate()
+	save.unlocked_cards = PackedStringArray()
+	save.spares.clear()
+	var owned: Array = db.all_cards().filter(func(c: CardData) -> bool: return c.is_castable() and save.owns(c))
+	for card: CardData in owned.slice(0, 20):
+		save.change_spares(card, 1)
+	var card: CardData = owned[0]
+	save.change_spares(card, 2)
+	var screen: Control = load("res://scenes/screens/unlocks.tscn").instantiate()
+	t.root.add_child(screen)
+	await t.process_frame
+	(screen.find_child("Trade", true, false) as Button).pressed.emit()
+	await t.process_frame
+	await t.process_frame
+	var view: Node = screen.find_child("TradeView", true, false)
+	var scroll := view.find_child("Spares", true, false) as ScrollContainer
+	var back := view.find_child("Back", true, false) as Control
+	t.check(screen.get_viewport_rect().encloses(back.get_global_rect()) and screen.get_viewport_rect().encloses(scroll.get_global_rect()),
+			"trade: many spares scroll on screen")
+	for i in 2:
+		view.pick(card)
+	t.check((view.find_child("Confirm", true, false) as Button).disabled
+			and view.find_child("Reason", true, false) != null, "trade: two picks can't trade, with a reason")
+	view.pick(card)
+	view.pick(card)
+	t.check(view.picks.size() == 3 and not (view.find_child("Confirm", true, false) as Button).disabled,
+			"trade: the same card three times")
+	var won: CardData = view.trade()
+	t.check(won != null and save.owns(won) and save.spare_count(card) == 0 and view.find_child("Reveal", true, false) != null,
+			"trade: spares are used and the new card is shown")
+	screen.free()
+	save.spares = spares
 
 
 func _test_ready_decks() -> void:

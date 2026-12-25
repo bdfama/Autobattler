@@ -55,6 +55,7 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 				continue
 			sim._current_element = data.effect_element(i)
 			sim._spell["factor"] = sim._spell_factor(data, sim._current_element)
+			sim._spell["tide"] = sim.hero_rules.water_points(sim, sim._current_element) if sim.hero_rules != null else 0
 			if effect is DamageEffect:
 				sure = _effect(sim, sim.commander, effect, card_instance.effect_level() - 1, null, hits)
 			elif data.ultimate and effect is PlayerSkillEffect:
@@ -204,8 +205,6 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 		if sim._spell.has("helped") and not sim._spell["helped"].has(target):
 			sim._spell["helped"][target] = true
 			damage += sim._spell["team_hit"]
-	if PerkRules._has(source, &"slow_burn"):
-		damage *= 1.0 + PerkRules.SLOW_BURN_PER_TURN * (sim.turn - 1)
 	if sim.relic_rules != null:
 		damage *= sim.relic_rules.damage_factor(sim, source, target, element, false)
 	if sim.boss_rules != null:
@@ -219,6 +218,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	if true_damage:
 		wheel = 1.0
 	damage = sim._target_side(damage, source, target, element, options, wheel)
+	damage = FlatHits.add(sim, damage, source, target, element)
 	var total := maxi(int(round(damage)), 0)
 	var rest := damage - total
 	if target.flags.get("drone", false):

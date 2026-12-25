@@ -16,6 +16,7 @@ func run() -> void:
 	_test_bench()
 	_test_cleric()
 	_test_feedback_loop()
+	_test_bench_numbers()
 
 
 func _sim(ids: Array) -> BattleSim:
@@ -109,19 +110,19 @@ func _test_covers_you() -> void:
 func _test_bench() -> void:
 	var sim := _sim(["tide_guardian"])
 	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
-	var base := [hero.max_hp, hero.hp, hero.skill_armor, hero.strength, hero.crit_chance, hero.skill_magic]
+	var base := [hero.max_hp, hero.hp, hero.skill_armor, hero.attack, hero.crit_chance, hero.skill_magic]
 	var card := CardInstance.new(t.card("tide_guardian"), 2)
 	var unit_class: int = card.data.unit.unit_class
 	var bench: Array[CardInstance] = [card, CardInstance.new(t.card("tide_guardian"))]
 	sim.set_bench(bench)
 	sim.set_bench(bench)
-	t.check(sim.bench_rules.totals == {unit_class: BenchRules.VALUES[unit_class] * 2.5}, "levels and same class stack: %s"
+	t.check(sim.bench_rules.totals == {unit_class: BenchRules.VALUES[unit_class] * 3.0}, "levels and same class stack: %s"
 		% [sim.bench_rules.totals])
 	t.check(BenchRules.describe(card) != "", "a passive has a text")
 	var both := CardInstance.new(t.card("tide_guardian"))
 	sim.set_bench([both] as Array[CardInstance])
 	sim.set_bench([] as Array[CardInstance])
-	t.check([hero.max_hp, hero.hp, hero.skill_armor, hero.strength, hero.crit_chance, hero.skill_magic] == base,
+	t.check([hero.max_hp, hero.hp, hero.skill_armor, hero.attack, hero.crit_chance, hero.skill_magic] == base,
 		"an empty bench gives everything back")
 	sim.start()
 	sim.run_turn()
@@ -143,7 +144,7 @@ func _test_cleric() -> void:
 	sim.start()
 	sim.commander.hp = 20
 	sim.bench_rules.on_turn_end(sim)
-	t.check(sim.commander.hp == 30, "the Cleric heals the weakest, David included: %d" % sim.commander.hp)
+	t.check(sim.commander.hp == 27, "the Cleric heals the weakest, David included: %d" % sim.commander.hp)
 
 
 func _test_feedback_loop() -> void:
@@ -152,3 +153,22 @@ func _test_feedback_loop() -> void:
 	var card := CardInstance.new(t.card("feedback_loop"))
 	t.check(card.data.build_description(1).contains("goes off twice"), "Feedback Loop says what it does")
 	t.check(sim.play_spell(card) and sim.skill_rules.is_echo_armed(), "Feedback Loop arms the next card")
+
+
+## One benched hero of each class: the flat number times its level, taken back exactly.
+func _test_bench_numbers() -> void:
+	var sim := _sim(["tide_guardian"])
+	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
+	for data: CardData in t.lib.cards.values():
+		if data.kind != CardData.Kind.HERO or data.unit == null or data.is_totem() \
+				or data.unit.unit_class != UnitData.UnitClass.RANGER:
+			continue
+		var attack := hero.attack
+		sim.set_bench([CardInstance.new(data, 2)] as Array[CardInstance])
+		t.check(hero.attack == attack + 6, "a level 2 Ranger: +6 ATTACK, got %d" % (hero.attack - attack))
+		t.check(BenchRules.describe(CardInstance.new(data, 2)) == "All heroes +6 ATTACK",
+			"its text: %s" % BenchRules.describe(CardInstance.new(data, 2)))
+		sim.set_bench([] as Array[CardInstance])
+		t.check(hero.attack == attack, "and it is taken back")
+		return
+	t.check(false, "there is a ranger")
