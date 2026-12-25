@@ -27,6 +27,8 @@ var interactive: bool = true
 var compact: bool = false
 ## No rules text, so the picture gets the room. Set before setup.
 var textless: bool = false
+## Null: the look of the player's class (CardLook.current). Set before setup.
+var look: CardLook
 ## When set, the card can be dragged onto the board.
 var draggable: bool = false
 ## Grayed out (e.g. not enough energy). Hover keeps it gray.
@@ -82,7 +84,7 @@ func _build() -> void:
 	if not card_data.is_combat_card():
 		_build_piece(s)
 		return
-	var face := CardFace.make(_face_info(), size.x)
+	var face := CardFace.make(_face_info(), size.x, look)
 	face.name = "Face"
 	add_child(face)
 

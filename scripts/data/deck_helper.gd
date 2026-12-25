@@ -1,16 +1,7 @@
 class_name DeckHelper
 extends RefCounted
-## Builds a deck in three steps (hero, item, elements) for a class with one hero. Same input, same deck.
-
-enum Role { DAMAGE, BRIDGE, HEAL, DETONATE }
-
-## Which combat slot wants what; every other slot wants damage. The last slot wants the Detonate.
-const BRIDGE_SLOTS: Array[int] = [1, 4]
-const HEAL_SLOT := 2
-## At most one healing card per this many combat cards.
-const CARDS_PER_HEAL := 5
-const EXPENSIVE_COST := 3
-
+## What the deck helper offers per step (hero, item, starter cards) for a class with one hero.
+## The player picks everything; nothing is filled in.
 
 static func heroes(player_class: PlayerClassData) -> Array[CardData]:
 	var list := _open_cards(player_class).filter(ContentLibrary.is_hero)
@@ -37,108 +28,19 @@ static func opposite(element: CardData.Element) -> CardData.Element:
 	return CardData.Element.NEUTRAL
 
 
-## Own cards, the hero, the item and combat cards of `elements` (none given: all of them).
-static func build(player_class: PlayerClassData, hero: CardData, item: CardData,
-		elements: Array[CardData.Element]) -> Array[CardData]:
-	var deck: Array[CardData] = []
-	deck.assign(player_class.own_cards)
-	deck.append(hero)
-	deck.append(item)
-	var order := _turn_order(hero, elements)
-	var pool := _open_cards(player_class).filter(func(c: CardData) -> bool: return c.is_castable())
-	var picked: Array[CardData] = []
-	var slots := player_class.deck_size() - deck.size()
-	for slot in slots:
-		var role := Role.DAMAGE
-		if slot == slots - 1:
-			role = Role.DETONATE
-		elif slot in BRIDGE_SLOTS:
-			role = Role.BRIDGE
-		elif slot == HEAL_SLOT:
-			role = Role.HEAL
-		var next := _pick(pool, deck, picked, order[slot % order.size()], role, slots, player_class)
-		if next == null:
-			break
-		picked.append(next)
-		deck.append(next)
-	return deck
+## Every open combat card of these elements, by element, cost and name. Own cards are always in the deck.
+static func cards(player_class: PlayerClassData, elements: Array[CardData.Element]) -> Array[CardData]:
+	var list := _open_cards(player_class).filter(func(c: CardData) -> bool:
+		return c.is_castable() and c.element in elements and not player_class.own_cards.has(c))
+	list.sort_custom(func(a: CardData, b: CardData) -> bool:
+		var first := [CardData.ELEMENTS.find(a.element), a.cost, a.display_name]
+		return first < [CardData.ELEMENTS.find(b.element), b.cost, b.display_name])
+	return list
 
 
-## The chosen elements once each, the hero's own first and its opposite next, so they get the spare cards.
-static func _turn_order(hero: CardData, elements: Array[CardData.Element]) -> Array[CardData.Element]:
-	var chosen: Array[CardData.Element] = elements if not elements.is_empty() else CardData.ELEMENTS
-	var order: Array[CardData.Element] = []
-	for element: CardData.Element in [hero.element, opposite(hero.element)] + chosen:
-		if element in chosen and not order.has(element):
-			order.append(element)
-	return order
-
-
-## The best card for this slot: of its element, else of the opposite, else of any.
-static func _pick(pool: Array[CardData], deck: Array[CardData], picked: Array[CardData], element: CardData.Element,
-		role: Role, slots: int, player_class: PlayerClassData) -> CardData:
-	var library: ContentLibrary = _autoload("CardDB").library
-	var heals := picked.filter(_heals).size()
-	var expensive := picked.any(func(c: CardData) -> bool: return c.cost >= EXPENSIVE_COST)
-	var detonates := deck.any(_detonates)
-	var open := pool.filter(func(c: CardData) -> bool:
-		return deck.count(c) < library.max_copies(c, player_class) \
-				and not (expensive and c.cost >= EXPENSIVE_COST) \
-				and not (detonates and _detonates(c)) \
-				and not (heals >= slots / CARDS_PER_HEAL and _heals(c)))
-	for wanted: CardData.Element in [element, opposite(element), CardData.Element.NEUTRAL]:
-		# NEUTRAL stands for "any element" here.
-		var found := open.filter(func(c: CardData) -> bool:
-			return wanted == CardData.Element.NEUTRAL or c.element == wanted)
-		if found.is_empty():
-			continue
-		found.sort_custom(func(a: CardData, b: CardData) -> bool:
-			return _rank(a, role, deck) < _rank(b, role, deck))
-		return found[0]
-	return null
-
-
-## Lower is better: fits the role, then no third copy, then cheap, then not in the deck yet.
-static func _rank(card: CardData, role: Role, deck: Array[CardData]) -> Array:
-	var is_role := Role.DAMAGE
-	if _detonates(card):
-		is_role = Role.DETONATE
-	elif _heals(card):
-		is_role = Role.HEAL
-	elif card.combo_type == CardData.ComboType.BRIDGE:
-		is_role = Role.BRIDGE
-	var miss := 0
-	if is_role != role or (role == Role.DAMAGE and not _damages(card)):
-		# Stand-ins, best first: a damaging Chain card, another Chain card, healing, a Bridge, a Detonate.
-		match is_role:
-			Role.DAMAGE:
-				miss = 1 if _damages(card) else 2
-			Role.HEAL:
-				miss = 3
-			Role.BRIDGE:
-				miss = 4
-			Role.DETONATE:
-				miss = 5
-	return [miss, maxi(deck.count(card) - 1, 0), card.cost, deck.count(card), String(card.id)]
-
-
-static func _detonates(card: CardData) -> bool:
-	return card.combo_type == CardData.ComboType.DETONATE
-
-
-static func _heals(card: CardData) -> bool:
-	return card.spell_group == CardData.SpellGroup.HEALING or card.effects.any(func(e: Effect) -> bool:
-		return e is HealEffect or e is ReviveEffect)
-
-
-## Hits enemies, at once or over time.
-static func _damages(card: CardData) -> bool:
-	return card.effects.any(func(e: Effect) -> bool:
-		if e == null or not e.targets_enemies():
-			return false
-		if e is ApplyStatusEffect:
-			return e.status in [BattleUnit.Status.BURN, BattleUnit.Status.POISON]
-		return e is DamageEffect or e is CountDamageEffect)
+## How many starter cards the player picks, next to the own cards, the hero and the item.
+static func slots(player_class: PlayerClassData) -> int:
+	return player_class.deck_size() - player_class.own_cards.size() - 2
 
 
 ## How well an item suits a hero: 2 for its element, 1 for a stat the hero's class scales with; 0 = not.

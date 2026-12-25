@@ -75,6 +75,7 @@ func _test_screen(script: String, class_id: StringName) -> void:
 	_press(view, "Item_%s" % item.id)
 	_press(view, "Next")
 	await t.process_frame
+	await _test_picking(view, player, hero)
 
 	_press(view, "Mode_1")
 	var opposite := DeckHelper.opposite(hero.element)
@@ -94,7 +95,7 @@ func _test_screen(script: String, class_id: StringName) -> void:
 	_press(view, "Hero_%s" % heroes[0].id)
 	_press(view, "Next")
 	_press(view, "Next")
-	t.check(_chosen(view) == [heroes[0].element], "a new hero resets the elements")
+	t.check(_chosen(view) == [heroes[0].element] and _picked(view) == 0, "a new hero resets the elements and the picks")
 	_press(view, "Previous")
 	_press(view, "Previous")
 	_press(view, "Hero_%s" % hero.id)
@@ -102,13 +103,105 @@ func _test_screen(script: String, class_id: StringName) -> void:
 	_press(view, "Tab_Other")
 	_press(view, "Item_%s" % item.id)
 	_press(view, "Next")
+	var picks := _fill(view, player, hero)
+	_press(view, "Previous")
+	_press(view, "Item_%s" % others[0].id)
+	_press(view, "Item_%s" % item.id)
+	_press(view, "Next")
+	t.check(_picked(view) == picks.size(), "going back to the item keeps the picks")
 	_press(view, "Next")
 	await t.process_frame
 	var deck: Array[CardData] = screen.deck
 	var problem: String = _db.library.validate_deck(deck, player)
 	t.check(problem == "" and deck.has(hero) and deck.has(item), "%s: a valid deck with the choices: %s" % [script, problem])
+	var expected: Array[CardData] = []
+	expected.append_array(player.own_cards)
+	expected.append_array([hero, item])
+	expected.append_array(picks)
+	t.check(_counts(deck) == _counts(expected), "%s: exactly the picked cards" % script)
 	t.check(screen.find_child("DeckHelper", true, false) == null, "%s: the popup is gone" % script)
 	await _close(screen)
+
+
+## Step 3 on one element: empty at first, every open card, add, limit, full, remove, switching.
+func _test_picking(view: Control, player: PlayerClassData, hero: CardData) -> void:
+	var slots := DeckHelper.slots(player)
+	var offered := DeckHelper.cards(player, [hero.element])
+	var build := view.find_child("Next", true, false) as Button
+	t.check(_picked(view) == 0 and build.disabled, "starts empty, nothing to build")
+	t.check(str(slots) in build.tooltip_text, "the tooltip says how many are missing")
+	t.check(offered.all(func(c: CardData) -> bool: return view.find_child("Card_%s" % c.id, true, false) != null),
+		"every open card is in the grid")
+
+	var card: CardData = offered[0]
+	var limit: int = _db.library.max_copies(card, player)
+	var scroll := view.find_child("Choices", true, false) as ScrollContainer
+	await t.process_frame
+	scroll.scroll_vertical = 40
+	var scrolled := scroll.scroll_vertical
+	_click(view, card)
+	t.check(_picked(view) == 1 and view.find_child("Pick_%s" % card.id, true, false) != null, "a click adds a copy")
+	t.check((view.find_child("Card_%s" % card.id, true, false).get_node("Count") as Control).visible, "the card shows its count")
+	for i in limit:
+		_click(view, card)
+	t.check(_picked(view) == mini(limit, slots), "no more than the copy limit")
+	var hint := view.find_child("Hint", true, false) as Label
+	if limit < slots:
+		t.check(hint.text == _db.library.copy_refusal(card, player), "the limit is explained")
+	t.check(scroll == view.find_child("Choices", true, false) and scroll.scroll_vertical == scrolled, "a click keeps the scroll position")
+
+	_press(view, "Pick_%s" % card.id)
+	t.check(_picked(view) == mini(limit, slots) - 1, "a click on the row takes one out")
+	var picks := _fill(view, player, hero)
+	t.check(_picked(view) == slots and not build.disabled, "all slots filled")
+	var spare: Array = offered.filter(func(c: CardData) -> bool: return not picks.has(c))
+	if not spare.is_empty():
+		_click(view, spare[0])
+		t.check(_picked(view) == slots and ("all %d cards" % slots) in hint.text, "full is explained")
+
+	_press(view, "Mode_1")
+	t.check(_picked(view) == slots, "a second element keeps the picks")
+	t.check((view.find_child("Choices", true, false) as ScrollContainer).scroll_vertical == 0, "new elements start at the top")
+	_press(view, "Mode_0")
+	t.check(_picked(view) == slots and _chosen(view) == [hero.element], "back to one keeps the element with the picks")
+	var other: int = CardData.ELEMENTS.filter(func(e: int) -> bool: return e != hero.element)[0]
+	_press(view, "Element_%d" % other)
+	t.check(_picked(view) == 0 and (view.find_child("Next", true, false) as Button).disabled, "another element drops the picks")
+	_press(view, "Element_%d" % hero.element)
+
+
+## Picks cards of the hero's element until every slot is full; returns what is picked then.
+func _fill(view: Control, player: PlayerClassData, hero: CardData) -> Array[CardData]:
+	for card in DeckHelper.cards(player, [hero.element]):
+		for i in _db.library.max_copies(card, player):
+			if _picked(view) < DeckHelper.slots(player):
+				_click(view, card)
+	var picks: Array[CardData] = []
+	for card in DeckHelper.cards(player, [hero.element]):
+		var badge: Control = view.find_child("Card_%s" % card.id, true, false).get_node("Count")
+		if badge.visible:
+			for i in (badge.get_child(0) as Label).text.to_int():
+				picks.append(card)
+	return picks
+
+
+func _click(view: Control, card: CardData) -> void:
+	var face := view.find_child("Card_%s" % card.id, true, false)
+	t.check(face != null, "card %s is shown" % card.id)
+	if face != null:
+		(face.get_node("View") as CardView).pressed.emit()
+
+
+## The number in "Your cards 3/7".
+func _picked(view: Control) -> int:
+	return (view.find_child("PickCount", true, false) as Label).text.get_slice(" ", 2).get_slice("/", 0).to_int()
+
+
+func _counts(cards: Array[CardData]) -> Dictionary:
+	var counts := {}
+	for card in cards:
+		counts[card] = counts.get(card, 0) + 1
+	return counts
 
 
 func _press(view: Control, node_name: String) -> void:
