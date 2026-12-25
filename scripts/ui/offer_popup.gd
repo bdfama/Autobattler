@@ -70,7 +70,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		info["zoom"] = Vector2(256, 256)
 		info["kind"] = "%s · %s" % [UnitData.class_name_of(unit.unit_class), UnitData.zone_name(unit.preferred_zone)]
 		var mult := rules.level_multiplier(shown)
-		var block := int(unit.block + (unit.hero_class.block_growth * (shown - 1) if unit.hero_class != null else 0.0))
+		var block := unit.block
 		info["strip"] = [["heart", str(roundi(unit.hp_at(shown, mult))), "HP"],
 			["sword", str(roundi(unit.attack_at(shown, mult))), "Attack"], ["block", str(block), "Block at the start"]]
 		if unit.hero_class != null:

@@ -9,8 +9,8 @@
 script = ExtResource("2")
 rule = &""
 values = {"taken": 30.0, "shield": 1.0, "cost_dealt": 8.0}
-mods = Array[Dictionary]([{"who": "all", "when": "late", "stat": "taken", "value": "-taken"}, {"who": "all", "when": "late", "stat": "shield", "value": "shield"}, {"who": "all", "when": "opening", "stat": "str", "value": "-cost_dealt"}])
-text = "After 2 turns: take {taken}% less damage and gain {shield} more Block each time. First 2 turns: -{cost_dealt} Strength."
+mods = Array[Dictionary]([{"who": "all", "when": "late", "stat": "taken", "value": "-taken"}, {"who": "all", "when": "late", "stat": "block", "value": "shield"}, {"who": "all", "when": "opening", "stat": "str", "value": "-cost_dealt"}])
+text = "After 2 turns: take {taken}% less damage and gain {shield} Block. First 2 turns: -{cost_dealt} Strength."
 growth = 0
 max_stacks = 0
 needs = ""

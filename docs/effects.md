@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-219 effects: 45 final, 174 dummy (about 1363 PixelLab generations).
+220 effects: 45 final, 175 dummy (about 1368 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -12,7 +12,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
 | Bond skills | 0 | 21 | 0 | 12 | 168 |
-| Enemy skills | 0 | 19 | 19 | 0 | 116 |
+| Enemy skills | 0 | 20 | 20 | 0 | 121 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 17 | 0 | 0 | 85 |
@@ -49,7 +49,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (10 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (110, about 833 generations)
+## Priority 2: often (111, about 838 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -58,6 +58,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `ability/dawn_lion` | Dawn Claw (Dawn Lion) | none | nothing | 5 | golden claw slash |
 | `ability/elder_treant` | Strangling Roots (Elder Treant) | none | nothing | 8 | roots that strangle |
 | `ability/ember_tyrant` | Firestorm (Ember Tyrant) | none | nothing | 8 | rain of fire |
+| `ability/fire_imp` | Cinder Spit (Fire Imp) | none | nothing | 5 | spat glowing cinders |
 | `ability/goblin` | Dirty Trick (Goblin) | none | nothing | 5 | sand in the eyes |
 | `ability/lava_golem` | Magma Slam (Lava Golem) | none | nothing | 5 | burning fist and lava crack |
 | `ability/marble_sentinel` | Aegis of the Sun (Marble Sentinel) | none | nothing | 5 | sun shield |

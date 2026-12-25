@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="5_hq4cc"]
 [ext_resource type="Resource" path="res://data/cards/curses/dread.tres" id="6_hq5dr"]
 [ext_resource type="Texture2D" path="res://art/units/hollow_queen/south-west.png" id="7_art"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x_damage"]
 
 [sub_resource type="Resource" id="Resource_hqmana"]
 script = ExtResource("3_hq2mn")
@@ -31,12 +32,18 @@ status = 4
 turns = 1.0
 target = 2
 
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("x_damage")
+amount = 26.0
+per_level = 0.0
+target = 2
+
 [resource]
 script = ExtResource("4_hq3ud")
 id = &"hollow_queen"
 display_name = "Hollow Queen"
 element = 4
-block = 2
+block = 1
 art = ExtResource("7_art")
 board_scale = 1.5
 unit_class = 2
@@ -48,4 +55,4 @@ attack_range = 5
 on_hit_effects = Array[ExtResource("1_hq0ef")]([SubResource("Resource_hqmana")])
 ability_name = "Six Hands"
 ability_mana = 70
-ability_effects = Array[ExtResource("1_hq0ef")]([SubResource("Resource_hqdrain"), SubResource("Terms_1"), SubResource("Resource_hqcurse")])
+ability_effects = Array[ExtResource("1_hq0ef")]([SubResource("Hit"), SubResource("Resource_hqdrain"), SubResource("Terms_1"), SubResource("Resource_hqcurse")])

@@ -4,10 +4,21 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_wfq8q"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_6s1l3"]
 [ext_resource type="Texture2D" path="res://art/units/fire_imp/south.png" id="9_art"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x_damage"]
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_wfq8q")
 stacks = 1
+per_level = 0
+
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("x_damage")
+amount = 22.0
+per_level = 0.0
+
+[sub_resource type="Resource" id="Burn"]
+script = ExtResource("2_wfq8q")
+stacks = 3
 per_level = 0
 
 [resource]
@@ -23,3 +34,6 @@ attack = 6
 attack_interval = 1.3
 attack_range = 3
 on_hit_effects = Array[ExtResource("1_loq7r")]([SubResource("Terms_1")])
+ability_name = "Cinder Spit"
+ability_mana = 90
+ability_effects = Array[ExtResource("1_loq7r")]([SubResource("Hit"), SubResource("Burn")])

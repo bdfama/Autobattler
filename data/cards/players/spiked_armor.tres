@@ -8,8 +8,6 @@
 
 [sub_resource type="Resource" id="Resource_c85bq"]
 script = ExtResource("3_4813y")
-amount = 2
-per_level = 1.0
 target = 3
 player_text = true
 

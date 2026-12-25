@@ -6,17 +6,22 @@
 [ext_resource type="Script" path="res://scripts/data/relics/trigger_relic_effect.gd" id="4_trigg"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="5_relic"]
 [ext_resource type="Texture2D" path="res://art/relics/iron_heart.png" id="art"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="x_heal"]
+
+[sub_resource type="Resource" id="More_1"]
+script = ExtResource("x_heal")
+amount = 20
+per_level = 20
+target = 3
 
 [sub_resource type="Resource" id="Effect_1"]
 script = ExtResource("2_block")
-amount = 3
-per_level = 1.0
 target = 3
 
 [sub_resource type="Resource" id="Relic_2"]
 script = ExtResource("4_trigg")
 trigger = 6
-effects = Array[ExtResource("3_effec")]([SubResource("Effect_1")])
+effects = Array[ExtResource("3_effec")]([SubResource("Effect_1"), SubResource("More_1")])
 
 [resource]
 script = ExtResource("5_relic")

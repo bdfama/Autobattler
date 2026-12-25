@@ -7,7 +7,7 @@ extends RefCounted
 ## are random.
 
 const _SAVED: Array[String] = ["_current_element", "_magic", "_caster", "_spell_focus", "_reacting",
-	"_aim", "_aim_radius", "_aim_shape", "_aim_enemies", "_chosen", "_spell", "_mult_override"]
+	"_aim", "_aim_radius", "_aim_shape", "_aim_enemies", "_chosen", "_spell", "_mult_override", "_in_skill", "_stopped"]
 
 
 static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = BattleSim.NO_AIM,
@@ -20,6 +20,7 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 		aim = BattleSim.NO_AIM
 	elif aim == BattleSim.NO_AIM:
 		aim = sim.best_aim(card_instance)
+	sim.begin_skill()
 	var hits := {}
 	var from_hand := not sim.player_skills.has(card_instance)
 	sim._mult_override = sim.outlook(card_instance, aim)["mult"]
@@ -71,6 +72,7 @@ static func skill(sim: BattleSim, unit: BattleUnit, aim: Vector2 = BattleSim.NO_
 	if entry.has("fusion"):
 		return {}
 	var saved := _save(sim)
+	sim.begin_skill()
 	var hits := {}
 	sim._mult_override = sim.outlook_skill(unit, aim)["mult"]
 	sim._reacting = false
@@ -135,7 +137,10 @@ static func _pair(sim: BattleSim, pair: SkillComboData, aim: Vector2, at_enemies
 	sim._magic = true
 	sim._caster = sim.commander
 	sim._aim = BattleSim.NO_AIM
-	return _effects(sim, sim.commander, pair.effects, level - 1, target, hits)
+	var outer_skill := sim.begin_skill()
+	var sure := _effects(sim, sim.commander, pair.effects, level - 1, target, hits)
+	sim.end_skill(outer_skill)
+	return sure
 
 
 static func _effects(sim: BattleSim, source: BattleUnit, effects: Array, level: int, focus: BattleUnit, hits: Dictionary) -> bool:
@@ -153,7 +158,7 @@ static func _statuses(sim: BattleSim, source: BattleUnit, effect: Effect, level:
 			or status.target == Effect.Target.RANDOM_ENEMY:
 		return
 	for target in sim.get_targets(source, status.target, focus, status.target_count, sim._chosen):
-		if target.team != BattleSim.Team.ENEMY or sim._immune(target, status.status):
+		if target.team != BattleSim.Team.ENEMY or sim._immune(target, status.status) or sim.use_block(target):
 			continue
 		if status.status == BattleUnit.Status.SHOCK:
 			target.statuses[BattleUnit.Status.SHOCK] = maxi(target.get_status(BattleUnit.Status.SHOCK), 1)
@@ -215,7 +220,8 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	var hit: Dictionary = hits.get(target.id, {"unit": target, "hp": target.hp, "damage": 0, "effect": 0})
 	if options.get("strip_block", false):
 		target.block = 0
-	var blocked := BattleSim.take_block(target, total, pierce)
+		sim._stopped.erase(target)
+	var blocked := sim.take_block(target, total, pierce)
 	target.hp = maxi(target.hp - (total - blocked), sim._hp_floor(target))
 	hit["damage"] += total
 	hit["effect"] = signi(int(signf(wheel - 1.0)))

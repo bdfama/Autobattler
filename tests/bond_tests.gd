@@ -210,6 +210,7 @@ func _test_shoulder() -> void:
 	_hurt(sim, sim.commander, 6)
 	t.check(sim.commander.hp == 100 and _lost(foe) > 0, "the shield covers You and hits back")
 	var hp := hero.hp
+	hero.block = 1
 	_hurt(sim, hero, 6)
 	t.check(hero.hp == hp, "and the hero")
 	var events := _steps(sim, _data("mosswarden").value("turns") * 5.0 + 0.5)

@@ -10,7 +10,7 @@
 
 [sub_resource type="Resource" id="Resource_rkqd4"]
 script = ExtResource("3_kcs8o")
-amount = 16
+amount = 32
 per_level = 0
 target = 2
 
@@ -41,5 +41,5 @@ attack = 24
 attack_interval = 1.1
 on_hit_effects = Array[ExtResource("1_tqb8u")]([SubResource("Terms_2")])
 ability_name = "Firestorm"
-ability_mana = 50
+ability_mana = 60
 ability_effects = Array[ExtResource("1_tqb8u")]([SubResource("Terms_1"), SubResource("Resource_rkqd4"), SubResource("Resource_77npv")])

@@ -3,11 +3,16 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/skill_combo_data.gd" id="c"]
 [ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="x_heal"]
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("block_effect")
-amount = 1
-per_level = 1.0
+target = 4
+
+[sub_resource type="Resource" id="More_1"]
+script = ExtResource("x_heal")
+amount = 12
+per_level = 12
 target = 4
 
 [resource]
@@ -16,5 +21,5 @@ id = &"sacred_ground"
 display_name = "Sacred Ground"
 element_a = 2
 element_b = 5
-effects = Array[ExtResource("e")]([SubResource("E0")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("More_1")])
 fx = 8

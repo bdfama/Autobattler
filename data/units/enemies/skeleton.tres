@@ -4,12 +4,18 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_7dlie"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_pj4m0"]
 [ext_resource type="Texture2D" path="res://art/units/skeleton/south.png" id="9_art"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x_damage"]
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_7dlie")
 status = 4
 turns = 1.0
 turns_per_level = 0.2
+
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("x_damage")
+amount = 18.0
+per_level = 0.0
 
 [resource]
 script = ExtResource("2_pj4m0")
@@ -18,8 +24,8 @@ display_name = "Skeleton"
 element = 4
 art = ExtResource("9_art")
 max_hp = 93
-attack = 12
+attack = 10
 attack_interval = 1.1
 ability_name = "Rusting Grip"
-ability_mana = 60
-ability_effects = Array[ExtResource("1_jvovx")]([SubResource("Terms_1")])
+ability_mana = 90
+ability_effects = Array[ExtResource("1_jvovx")]([SubResource("Hit"), SubResource("Terms_1")])

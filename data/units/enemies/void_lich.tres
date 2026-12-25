@@ -22,7 +22,7 @@ copies = 2
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_yb8pq")
-amount = 48
+amount = 40
 per_level = 0
 target = 2
 
@@ -42,7 +42,7 @@ script = ExtResource("3_yb8pq")
 id = &"void_lich"
 display_name = "Void Lich"
 element = 4
-block = 2
+block = 1
 art = ExtResource("9_art")
 board_scale = 1.5
 unit_class = 3

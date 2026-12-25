@@ -4,18 +4,22 @@
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_card"]
 [ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/barrier.png" id="art"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x_stat_mod"]
 
 [sub_resource type="Resource" id="Effect_0"]
 script = ExtResource("block_effect")
-amount = 1
-per_level = 1.0
 target = 4
 
 [sub_resource type="Resource" id="Effect_1"]
 script = ExtResource("block_effect")
-amount = 3
-per_level = 0.5
 target = 11
+
+[sub_resource type="Resource" id="More_1"]
+script = ExtResource("x_stat_mod")
+stats = {"taken": -10.0}
+turns = 1.0
+growth = 0.5
+target = 4
 
 [resource]
 script = ExtResource("2_card")
@@ -23,8 +27,9 @@ id = &"tidal_guard"
 display_name = "Tidal Guard"
 element = 1
 art = ExtResource("art")
-effects = Array[ExtResource("1_eff")]([SubResource("Effect_0"), SubResource("Effect_1")])
+effects = Array[ExtResource("1_eff")]([SubResource("Effect_0"), SubResource("Effect_1"), SubResource("More_1")])
 for_class = &"warrior"
 kind = 3
+cost = 1
 spell_group = 3
 flavor_text = "The wave stands between us and them."

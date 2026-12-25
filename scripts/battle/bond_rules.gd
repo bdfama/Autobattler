@@ -409,7 +409,7 @@ func holds(unit: BattleUnit) -> bool:
 
 
 ## What is left of a hit on your side, before block.
-func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> int:
+func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, basic: bool) -> int:
 	if target.team != BattleSim.Team.PLAYER or amount <= 0:
 		return amount
 	if _untouchable(target):
@@ -423,13 +423,14 @@ func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 		var data: BondData = guard["cast"]["data"]
 		var less := int(round(amount * (1.0 - data.value("less") / 100.0)))
 		if target == hero:
-			guard["taken"] += less if hero.block > 0 else mini(less, hero.hp - 1)
+			guard["taken"] += less if not basic and sim.would_block(hero) else mini(less, hero.hp - 1)
 			return less
-		guard["taken"] += _take(sim, source, hero, less, true)
+		guard["taken"] += _take(sim, source, hero, less, not basic)
 		return 0
-	amount = _shielded(sim, source if from_enemy else null, target, amount)
+	if not basic:
+		amount = _shielded(sim, source if from_enemy else null, target, amount)
 	if from_enemy and target.is_commander:
-		amount = _catch(sim, source, target, amount)
+		amount = _catch(sim, source, target, amount, basic)
 	return amount
 
 
@@ -455,11 +456,13 @@ func _shielded(sim: BattleSim, attacker: BattleUnit, target: BattleUnit, amount:
 	var shield := _of(&"shield")
 	if shield.is_empty() or (target != shield["unit"] and not target.is_commander):
 		return amount
-	if shield["pool"] <= 0 or amount <= 0:
+	if amount <= 0 or (shield["pool"] <= 0 and not sim.is_stopped(target)):
 		return amount
-	# The shared Block: one point stops the whole hit.
+	# The shared Block: one point stops the whole skill.
 	var absorbed := amount
-	shield["pool"] -= 1
+	if not sim.is_stopped(target):
+		shield["pool"] -= 1
+		sim.stop_skill(target)
 	if shield["pool"] <= 0:
 		shield["until"] = sim.tick
 	var made: Dictionary = shield["cast"]
@@ -476,8 +479,8 @@ func _shielded(sim: BattleSim, attacker: BattleUnit, target: BattleUnit, amount:
 
 
 ## Close: a hero takes a heavy hit meant for You. A fallen one makes it disappear.
-func _catch(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> int:
-	var hit := amount - BattleSim.stopped_by_block(target.block, amount, 0)
+func _catch(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, basic: bool) -> int:
+	var hit := 0 if not basic and sim.would_block(target) else amount
 	if hit <= 0 or (hit * 100 < target.max_hp * HEAVY_PERCENT and hit < target.hp):
 		return amount
 	var catcher: BattleUnit = null
@@ -499,7 +502,7 @@ func _catch(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int)
 
 ## A hit moved onto a hero, which it never takes below 1 HP. Returns what it lost.
 func _take(sim: BattleSim, source: BattleUnit, hero: BattleUnit, amount: int, use_block: bool) -> int:
-	var blocked := BattleSim.take_block(hero, amount) if use_block else 0
+	var blocked := sim.take_block(hero, amount) if use_block else 0
 	var before := hero.hp
 	hero.hp = maxi(hero.hp - (amount - blocked), mini(before, 1))
 	var removed := before - hero.hp

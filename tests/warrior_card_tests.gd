@@ -86,7 +86,7 @@ func _test_tidal_guard() -> void:
 	hero.block = 0
 	sim.commander.block = 0
 	_play(sim, "tidal_guard", null, 2)
-	t.check(hero.block == 2 and sim.commander.block == 3, "Tidal Guard block: %d / %d" % [hero.block, sim.commander.block])
+	t.check(hero.block == 1 and sim.commander.block == 1, "Tidal Guard block: %d / %d" % [hero.block, sim.commander.block])
 
 
 ## Nothing waits for an empty board any more: a fixed share of each hit, and two skills of the Mage.
@@ -100,7 +100,7 @@ func _test_lone_wolf() -> void:
 		sim.damage_taken = t.lib.classes[id].damage_taken
 		you.max_hp = 1000
 		you.hp = 1000
-		sim.deal_damage(foe, you, 400)
+		sim.deal_damage(foe, you, 400, true)
 		t.check(1000 - you.hp == roundi(400 * shares[id]), "%s takes a fixed share: %d" % [id, 1000 - you.hp])
 	var hunt: CardData = t.lib.player_skills[&"lone_wolf_dark"]
 	var guard: CardData = t.lib.player_skills[&"lone_wolf_light"]
@@ -116,8 +116,8 @@ func _test_lone_wolf() -> void:
 
 
 func _test_texts() -> void:
-	t.check(t.card("barrier").build_description().contains("Gain 3 Block"), "Barrier shows HP")
+	t.check(t.card("barrier").build_description().contains("Gain 1 Block"), "Barrier gives 1 Block")
 	var guard: String = t.card("tidal_guard").build_description()
-	t.check(guard.contains("Give 1 Block") and guard.contains("You gain 3 Block"), "Tidal Guard text: " + guard)
+	t.check(guard.contains("Give 1 Block") and guard.contains("You gain 1 Block"), "Tidal Guard text: " + guard)
 	var block := BlockEffect.new()
-	t.check(block.describe(0) == "Gain 1 Block" and block.describe(2) == "Gain 2 Block", "Block grows by whole points")
+	t.check(block.describe(0) == "Gain 1 Block" and block.describe(2) == "Gain 1 Block", "always 1 Block")

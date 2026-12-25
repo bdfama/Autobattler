@@ -1,0 +1,197 @@
+class_name EnemyPlans
+extends RefCounted
+## What the enemies are about to do when this turn runs, for the player to see while planning: whom each one
+## attacks, how often and how hard, and which skill comes. A dry run without crits that changes nothing.
+## BattleSim itself only uses head_start() and draw_targets().
+
+## An enemy skill as the player reads it.
+const OWN_WORDS: Array[Array] = [["all heroes", "all monsters"], ["All heroes", "All monsters"], ["all enemies", "all your heroes"],
+	["All enemies", "All your heroes"], ["the weakest enemy", "your weakest hero"], ["a random enemy", "a random hero"],
+	["random enemies", "random heroes"]]
+
+
+## The enemies with a skill start with bars of different lengths left, so that a group takes turns: the first one
+## casts in turn 2, the next one in turn 3 and so on.
+static func head_start(units: Array[BattleUnit]) -> void:
+	var place := 0
+	for unit in units:
+		if unit.team != BattleSim.Team.ENEMY or unit.casts_curse or unit.ability_effects.is_empty() or unit.max_mana <= 0:
+			continue
+		var turns := maxi(ceili(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1)
+		unit.mana = clampi((turns - 1 - place % turns) * GameRules.CHARGE_PER_TURN, 0, unit.max_mana - 1)
+		place += 1
+
+
+## Fixes the random targets of the skills that come this turn.
+static func draw_targets(sim: BattleSim) -> void:
+	for unit in sim.living(BattleSim.Team.ENEMY):
+		unit.skill_aims.clear()
+		if not casts_now(sim, unit):
+			continue
+		var aims: Array[BattleUnit] = []
+		for effect in unit.ability_effects:
+			if effect == null or effect.target != Effect.Target.RANDOM_ENEMY:
+				continue
+			for i in _hits_of(effect):
+				aims.append_array(sim.get_targets(unit, effect.target, null, effect.target_count))
+		unit.skill_aims = aims
+
+
+## Its skill goes off as soon as this turn runs.
+static func casts_now(sim: BattleSim, unit: BattleUnit) -> bool:
+	return unit.is_alive() and unit.max_mana > 0 and unit.mana >= unit.max_mana and not unit.casts_curse \
+		and not unit.ability_effects.is_empty() \
+		and unit.stun_ticks < sim.turn_ticks() and not unit.flags.has("wake")
+
+
+## {"target": BattleUnit it attacks (null = nobody), "hits": attacks it has left after walking, "damage": of one,
+## "skills": [{"name", "text", "boss" (one of BossSkills), "targets": [{"unit", "damage", "stopped" (Block, see all())}]}]}
+static func of(sim: BattleSim, unit: BattleUnit) -> Dictionary:
+	var plan := {"target": null, "hits": 0, "damage": 0, "skills": [] as Array[Dictionary]}
+	if sim == null or sim.finished or not unit.is_alive() or unit.team != BattleSim.Team.ENEMY:
+		return plan
+	if casts_now(sim, unit):
+		plan["skills"].append(_ability(sim, unit))
+	if sim.boss_skills != null and sim.boss_skills.boss == unit:
+		var extra := sim.boss_skills.next()
+		if extra != null:
+			plan["skills"].append(_boss_skill(sim, unit, extra))
+	var target := _attack_target(sim, unit)
+	plan["target"] = target
+	if target != null:
+		plan["hits"] = _attacks_left(sim, unit, target)
+		plan["damage"] = hit(sim, unit, target, unit.attack, true)
+	return plan
+
+
+## The plans of all enemies: unit id -> of(). Block goes to the skills in the order in which the enemies cast.
+static func all(sim: BattleSim) -> Dictionary:
+	var plans := {}
+	var left := {} # BattleUnit -> Block the skills before this one leave.
+	for unit in sim.living(BattleSim.Team.ENEMY):
+		plans[unit.id] = of(sim, unit)
+		for skill: Dictionary in plans[unit.id]["skills"]:
+			for entry: Dictionary in skill["targets"]:
+				var target: BattleUnit = entry["unit"]
+				var block: int = left.get(target, target.block)
+				entry["stopped"] = block > 0
+				left[target] = maxi(block - 1, 0)
+	return plans
+
+
+## What the skills in `plans` do to each of your units: unit id -> {"count", "damage" (what gets through Block),
+## "stopped" (skills Block stops)}.
+static func skills_on(plans: Dictionary) -> Dictionary:
+	var result := {}
+	for id: String in plans:
+		for skill: Dictionary in plans[id]["skills"]:
+			for entry: Dictionary in skill["targets"]:
+				var target: BattleUnit = entry["unit"]
+				var sum: Dictionary = result.get(target.id, {"count": 0, "damage": 0, "stopped": 0})
+				sum["count"] += 1
+				if entry["stopped"]:
+					sum["stopped"] += 1
+				else:
+					sum["damage"] += entry["damage"]
+				result[target.id] = sum
+	return result
+
+
+## Damage of one hit on a unit of your side, before Block.
+static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: float, basic: bool, sized: bool = true) -> int:
+	var damage := amount * source.strength_factor()
+	if source.get_status(BattleUnit.Status.WEAK) > 0:
+		damage *= sim.rules.weak_factor
+	if sim.tile_rules != null:
+		damage *= sim.tile_rules.damage_factor(sim, source, target, false)
+	if sim.relic_rules != null:
+		damage *= sim.relic_rules.damage_factor(sim, source, target, source.element, basic)
+	if sized:
+		damage *= sim._enemy_factor(source, basic)
+	var wheel := sim.relic_rules.wheel(sim, source, target, source.element) if sim.relic_rules != null \
+		else BattleSim.element_factor(sim.rules, source.element, target.element)
+	return maxi(roundi(sim._target_side(damage, source, target, source.element, {}, wheel)), 0)
+
+
+static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
+	var damage := {} # BattleUnit -> damage; 0 = only its other effects.
+	var aims := unit.skill_aims.duplicate()
+	var focus := unit.target
+	for effect in unit.ability_effects:
+		if effect == null or not effect.targets_enemies():
+			continue
+		for i in _hits_of(effect):
+			var targets: Array[BattleUnit] = []
+			if effect.target == Effect.Target.RANDOM_ENEMY:
+				targets.assign(aims.slice(0, effect.target_count))
+				aims = aims.slice(effect.target_count)
+			else:
+				targets = sim.get_targets(unit, effect.target, focus, effect.target_count)
+			for target in targets:
+				if target.is_alive():
+					var more := hit(sim, unit, target, (effect as DamageEffect).amount_against(sim, target, unit.level - 1), false) \
+						if effect is DamageEffect else 0
+					damage[target] = int(damage.get(target, 0)) + more
+	return {"name": unit.ability_name, "text": ability_text(unit), "boss": false, "targets": _rows(damage)}
+
+
+static func _boss_skill(sim: BattleSim, unit: BattleUnit, skill: BossSkillData) -> Dictionary:
+	var damage := {}
+	var was := sim.boss_skills.casting
+	sim.boss_skills.casting = true
+	for entry in sim.boss_skills.planned_hits(sim, skill):
+		damage[entry[0]] = hit(sim, unit, entry[0], unit.attack * skill.value("power") / 100.0 * entry[1], false)
+	sim.boss_skills.casting = was
+	return {"name": skill.display_name, "text": BossSkills.text(skill), "boss": true, "targets": _rows(damage)}
+
+
+static func _rows(damage: Dictionary) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for unit: BattleUnit in damage:
+		rows.append({"unit": unit, "damage": damage[unit], "stopped": unit.block > 0})
+	return rows
+
+
+## Its skill with the damage it really does in this fight.
+static func ability_text(unit: BattleUnit) -> String:
+	var parts: PackedStringArray = []
+	for effect in unit.ability_effects:
+		if effect == null:
+			continue
+		if effect is DamageEffect and unit.team == BattleSim.Team.ENEMY:
+			var sized: DamageEffect = effect.duplicate()
+			sized.amount *= unit.skill_factor
+			sized.per_level *= unit.skill_factor
+			parts.append(sized.describe(unit.level - 1))
+		else:
+			parts.append(effect.describe(unit.level - 1))
+	var text := "%s." % ". ".join(parts)
+	if unit.team == BattleSim.Team.ENEMY: # Effects speak from the side of the caster.
+		for words: Array in OWN_WORDS:
+			text = text.replace(words[0], words[1])
+	return text
+
+
+static func _hits_of(effect: Effect) -> int:
+	return (effect as DamageEffect).hits if effect is DamageEffect else 1
+
+
+## As in BattleSim._act: the target it has, else the nearest; You when no hero is left.
+static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
+	var taunt := sim.fusion_rules.taunter(sim, unit) if sim.fusion_rules != null else null
+	if taunt == null and sim.totem_rules != null:
+		taunt = sim.totem_rules.taunter(sim, unit)
+	if taunt != null:
+		return taunt
+	var target := unit.target
+	if target == null or not target.is_alive() or target.flags.has("wake"):
+		target = sim._find_target(unit)
+	return target if target != null or not sim.commander.is_alive() else sim.commander
+
+
+## Attacks left this turn: every step to its target costs one, a Stun its share of the turn.
+static func _attacks_left(sim: BattleSim, unit: BattleUnit, target: BattleUnit) -> int:
+	var cell := BattleSim.PLAYER_CELL if target.is_commander else target.cell
+	var steps := maxi(BattleSim.cells_apart(unit.cell, cell) - unit.attack_range, 0)
+	var awake := 1.0 - clampf(float(unit.stun_ticks) / sim.turn_ticks(), 0.0, 1.0)
+	return maxi(floori(unit.hits_per_turn() * awake) - steps, 0)

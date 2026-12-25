@@ -47,7 +47,7 @@ const REACH_TEXT := {
 ## Hidden inputs of the skill power (skill_power); never a stat of the unit, never shown.
 @export var magic_power: int = 0
 @export var armor: int = 0
-## Block at the start of the fight: hits it stops.
+## Block at the start of the fight: skills it stops.
 @export var block: int = 0
 @export var start_mana: int = 0
 ## Percent of max HP healed when a turn ends.
@@ -60,8 +60,6 @@ const REACH_TEXT := {
 @export var crit_growth: int = 1
 @export var magic_growth: int = 2
 @export var armor_growth: int = 1
-## Block per level; only the whole part counts.
-@export var block_growth: float = 0.0
 @export var start_mana_growth: int = 3
 @export var hp_regen_growth: float = 0.5
 
@@ -84,8 +82,6 @@ const REACH_TEXT := {
 @export var power_factor: float = 1.0
 ## Kind of damage of the skills in the damage monitor (attacks or magic).
 @export var magic_damage: bool = false
-## Extra Block that a skill with a shield gives: the front and support classes.
-@export var skill_block: int = 0
 ## Shapes of the damaging skills, used in turn (HeroSkill.shape_of). The player aims them.
 @export var shapes: Array[CardData.AimShape] = [CardData.AimShape.CIRCLE]
 ## Scales the radius of this class's circles.

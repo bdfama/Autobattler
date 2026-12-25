@@ -8,4 +8,5 @@ script = ExtResource("2_aiqad")
 id = &"stone_skin"
 display_name = "Stone Skin"
 for_heroes = false
-start_block = 2
+start_block = 1
+hp_percent = 10

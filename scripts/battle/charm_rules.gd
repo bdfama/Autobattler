@@ -201,7 +201,7 @@ func _team_effects(sim: BattleSim, charm: CharmData, own: CharmData) -> void:
 	if charm.shield > 0:
 		for unit: BattleUnit in team:
 			if not charm.shield_front_only or unit in _facts["front_units"]:
-				sim.gain_block(unit, charm.shield)
+				sim.gain_block(unit)
 	if charm.heal > 0.0:
 		for unit: BattleUnit in team:
 			sim.heal(unit, roundi(unit.max_hp * charm.heal), sim.commander)

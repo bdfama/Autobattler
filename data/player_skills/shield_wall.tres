@@ -8,8 +8,8 @@
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
 mode = 2
-amount = 2
-per_level = 1
+amount = 3
+per_level = 2
 
 [resource]
 script = ExtResource("c")

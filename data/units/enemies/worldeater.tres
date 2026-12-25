@@ -22,7 +22,7 @@ target = 0
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("3_we2dm")
-amount = 220
+amount = 44
 hits = 1
 per_level = 0
 target = 2
@@ -39,7 +39,7 @@ script = ExtResource("5_we4ud")
 id = &"worldeater"
 display_name = "Worldeater"
 element = 3
-block = 2
+block = 1
 art = ExtResource("6_art")
 board_scale = 1.5
 unit_class = 0

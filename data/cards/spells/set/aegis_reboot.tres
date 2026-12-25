@@ -14,8 +14,6 @@ target = 4
 
 [sub_resource type="Resource" id="Spec_2"]
 script = ExtResource("block_effect")
-amount = 1
-per_level = 0.5
 target = 4
 
 [resource]

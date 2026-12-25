@@ -12,7 +12,9 @@ static func make(title: String, text: String, element: int, turns: int) -> Dicti
 
 ## Turns an enemy or hero ability (UnitData.ability_mana) charges.
 static func ability_turns(mana: int) -> int:
-	return 0 if mana <= 0 else (2 if mana >= CardDB.rules.heavy_ability_mana else 1)
+	if mana <= 0:
+		return 0
+	return 3 if mana >= CardDB.rules.slow_ability_mana else 2 if mana >= CardDB.rules.heavy_ability_mana else 1
 
 
 ## Turns a skill card on a hero or You charges; 0 for a passive.

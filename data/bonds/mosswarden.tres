@@ -23,4 +23,4 @@ love_answer = "I will keep it always. I love you."
 love_reply = "Slow things last longest. So will we."
 skill_name = "Shoulder to Shoulder"
 description = "For 1 turn you share {block} Block. {share}% of the damage it stops goes back to the attacker."
-values = {"block": 3.0, "turns": 1.0, "share": 50.0}
+values = {"block": 1.0, "turns": 1.0, "share": 50.0}

@@ -54,6 +54,9 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	stats.add_child(UiKit.stat("range", str(unit.attack_range), 17, UiKit.INK, "Range"))
 	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
+	if fighting and sim.planning:
+		_this_turn(column, EnemyPlans.all(sim)[unit.id])
+
 	_elements(column, "Strong against", strong_against(sim.rules, unit.element))
 	_elements(column, "Weak to", weak_to(sim.rules, unit.element))
 
@@ -135,6 +138,44 @@ func _fit(scroll: ScrollContainer, list: Control) -> void:
 	reset_size()
 
 
+## Whom it goes for this turn, how often and how hard.
+func _this_turn(parent: Control, plan: Dictionary) -> void:
+	var box := VBoxContainer.new()
+	box.name = "ThisTurn"
+	box.add_theme_constant_override("separation", 0)
+	parent.add_child(box)
+	box.add_child(UiKit.heading("This turn", 16))
+	for line in turn_lines(plan):
+		var label := UiKit.label(line, 15)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = TEXT
+		box.add_child(label)
+
+
+static func turn_lines(plan: Dictionary) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var target: BattleUnit = plan["target"]
+	if target != null and plan["hits"] > 0:
+		lines.append("Attacks %s %d× for %s" % [_called(target), plan["hits"], UiKit.number(plan["damage"])])
+	elif target != null:
+		lines.append("Walks to %s" % _called(target))
+	for skill: Dictionary in plan["skills"]:
+		var seen: PackedStringArray = []
+		for entry: Dictionary in skill["targets"]:
+			var words := _called(entry["unit"])
+			if entry["damage"] > 0:
+				words += " %s" % UiKit.number(entry["damage"])
+			seen.append(words + (" (stopped by Block)" if entry["stopped"] else ""))
+		lines.append("%s: %s" % [skill["name"], ", ".join(seen)] if not seen.is_empty() else "Casts %s" % skill["name"])
+	if lines.is_empty():
+		lines.append("Does nothing")
+	return lines
+
+
+static func _called(unit: BattleUnit) -> String:
+	return "You" if unit.is_commander else unit.display_name
+
+
 static func strong_against(rules: GameRules, element: int) -> Array[int]:
 	var result: Array[int] = []
 	for other in range(1, CardData.Element.size()):
@@ -157,11 +198,7 @@ static func ability_of(unit: BattleUnit) -> Dictionary:
 	if unit.casts_curse:
 		return {"name": "Curse", "text": "Curses you when its bar is full, once. Kill it first!"}
 	if not unit.ability_effects.is_empty():
-		var parts: PackedStringArray = []
-		for effect in unit.ability_effects:
-			if effect != null:
-				parts.append(effect.describe(unit.level - 1))
-		return {"name": unit.ability_name, "text": "%s." % ". ".join(parts)}
+		return {"name": unit.ability_name, "text": EnemyPlans.ability_text(unit)}
 	return {"name": "No ability", "text": "Basic attacks only."}
 
 

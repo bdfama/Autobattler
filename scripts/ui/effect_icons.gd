@@ -45,7 +45,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 	if BattleSim.hero_pairs and (skill.get("amplify", false) or skill.get("trigger", false)):
 		parts.append(_part("", "reaction" + ("+" if skill.get("amplify", false) else ""), RulesText.VALUE))
 	if skill.has("shield"):
-		parts.append(_part("block", str(HeroSkill.shield_count(hero_class, index, level)), RulesText.BLOCK, support))
+		parts.append(_part("block", "1", RulesText.BLOCK, support))
 	if skill.has("heal"):
 		parts.append(_part("heal", str(HeroSkill.amount(power, skill["heal"], hero_class.support_share)), RulesText.HEAL, support))
 	if skill.has("mana"):
@@ -79,7 +79,7 @@ static func of_effects(effects: Array, level: int, element: int) -> Array[Dictio
 		elif effect is HealEffect:
 			parts.append(_part("heal", str(effect.get_amount(level - 1)), RulesText.HEAL, who))
 		elif effect is BlockEffect:
-			parts.append(_part("block", str(effect.get_amount(level - 1)), RulesText.BLOCK, who))
+			parts.append(_part("block", "1", RulesText.BLOCK, who))
 		elif effect is ApplyStatusEffect:
 			var stacks: int = effect.get_stacks(level - 1)
 			parts.append(_status(effect.status, GameRules.duration_text(effect.get_turns(level - 1)) if UnitToken.TIMED.has(effect.status)
