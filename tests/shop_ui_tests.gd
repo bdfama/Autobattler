@@ -153,8 +153,8 @@ func _test_gifts() -> void:
 			t.check(_gifts(screen) == expected and expected.has("card") == (type != MapNode.Type.ELITE), "shop ui: gifts after %s: %s" % [label, _gifts(screen)])
 			t.check(_overlays(screen).is_empty(), "shop ui: nothing opens by itself after %s" % label)
 			if type == MapNode.Type.ELITE:
-				t.check(expected.has("relic") and expected.has("recipe") and not expected.has("hero"),
-					"shop ui: an Epic gives a relic and a recipe page (%s)" % label)
+				t.check(not expected.has("relic") and expected.has("recipe") and not expected.has("hero"),
+					"shop ui: an Epic gives a recipe page, no relic (%s)" % label)
 			if type == MapNode.Type.BOSS:
 				t.check(expected.has("relic") and expected.has("totem" if class_id == &"mage" else "tile"),
 					"shop ui: a boss gives a relic and a tile or totem (%s)" % label)

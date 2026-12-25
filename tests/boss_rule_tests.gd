@@ -183,9 +183,10 @@ func _test_champions() -> void:
 			continue
 		found += 1
 		var sim := _sim(encounter.id, maxi(encounter.min_act, 2))
-		var leaders := sim.units.filter(func(u: BattleUnit) -> bool: return u.casts_curse)
-		t.check(encounter.kind == EncounterData.Kind.ELITE and leaders.size() == 1 and leaders[0].data != encounter.enemies[0].unit,
-			"%s: another enemy is the Curser" % encounter.id)
+		var first: BattleUnit = sim.trick_rules.leader
+		var plain := sim._make_unit(first.data, first.level, BattleSim.Team.ENEMY, first.cell)
+		t.check(encounter.kind == EncounterData.Kind.ELITE and first.data == encounter.enemies[0].unit and first.max_hp == plain.max_hp
+			and first.ability_name == first.data.ability_name, "%s: the former boss does the trick, with its own HP and skill" % encounter.id)
 		t.check(sim.units.filter(func(u: BattleUnit) -> bool: return u.data == encounter.enemies[0].unit).size() == 1,
 			"%s stands there once" % encounter.id)
 	t.check(found == 7, "six former bosses and the Ophan are elites")

@@ -96,8 +96,6 @@ var ability_effects: Array[Effect] = []
 ## Equipped skills and fused combos, cast with the ability:
 ## [{"name": String, "effects": Array[Effect], "level": int, "element": int, "fx": String}]
 var skill_casts: Array[Dictionary] = []
-## Elite leader: a full mana bar curses the player (once per fight).
-var casts_curse: bool = false
 
 ## Hit-count passives: [{"every": int, "damage": int, "stun_ticks": int, "element": int, "count": int}]
 var nth_attacks: Array[Dictionary] = []

@@ -88,6 +88,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)
 	sim.hold_skills = true
 	sim.use_player_skills(run.player_skills)
+	run.prepare_sim(sim) # Bans, Ban Breaker and purse.
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
 	# ORDER = share of the choices made for the best card order: 1 (default) perfect, 0 = cards in hand order, skill cards run out.
 	var order: float = float(OS.get_environment("ORDER")) if OS.has_environment("ORDER") else 1.0
@@ -97,6 +98,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	run.lock_gear()
 	var deck: FightDeck = run.fight_deck()
 	var hand: Array = deck.hand
+	deck.bind(sim) # Extra cost, refusals and hand size of bans and tricks.
 	var ev: Array = sim.start()
 	var played := 0
 	# PARTS=1 prints per fight: act, peak and average of the combo, Mult added by charms, their factor, hand cards, combo cards, breaks, seconds.
@@ -117,13 +119,17 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if e["type"] == "draw_request":
 				for c in deck.draw(e["count"]):
 					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
-			if e["type"] == "add_curse": deck.shuffle_in(run.add_curse_card(db.get_card(StringName(e["card_id"]))))
+			if e["type"] == "add_curse":
+				var curse: CardData = db.get_card(StringName(e["card_id"]))
+				# A trick's curse is in the draw pile for this fight only, not in the run's deck.
+				deck.shuffle_in(CardInstance.new(curse) if e.get("fight_only", false) else run.add_curse_card(curse))
 		if sim.planning:
 			if sim.turn > planned:
 				planned = sim.turn
 				if planned > 1: deck.new_hand()
 				for c in deck.last_drawn:
 					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
+				freeze(sim, deck)
 			var keep := 0 # energy held back for the bond card
 			if love != null and sim.bond_ready():
 				keep = love.get_cost()
@@ -140,10 +146,10 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				if not smart:
 					next = null
 					for c in hand:
-						if c.data.is_castable() and c.get_cost() <= deck.energy - keep:
+						if c.data.is_castable() and deck.cost_of(c) <= deck.energy - keep and deck.refusal(c) == "":
 							next = c
 							break
-				if next == null or not deck.pay(next): break
+				if next == null or deck.cost_of(next) > deck.energy - keep or not deck.pay(next): break
 				var before := {}
 				for u in sim.living(1): before[u] = u.hp
 				sim.play_spell(next); played += 1
@@ -242,12 +248,16 @@ func print_hits() -> void:
 			if n > 0: line += " p25 %.0f%% median %.0f%% p75 %.0f%% p95 %.0f%%" % [h[kind][n / 4] * 100, h[kind][n / 2] * 100, h[kind][n * 3 / 4] * 100, h[kind][n * 95 / 100] * 100]
 			line += " |"
 		print("%s bars lost to attacks %.0f, skills %.0f, stopped %.0f" % [line, h["lost_basic"], h["lost_skill"], h["stopped"]])
+## The Freezer picks from the hand once it is drawn.
+func freeze(sim, deck: FightDeck) -> void:
+	if sim.trick_rules != null:
+		sim.trick_rules.freeze(typed_hand(deck.hand))
 ## The cards left in the hand go in the recipe slot while they keep a recipe possible (RECIPES=0: never).
 ## This player knows the whole book, so a new one is weaker. Returns the recipes set off.
 func slot_leftovers(sim, deck: FightDeck) -> int:
 	while true:
 		var card := BattleBot.pick_slot(sim, typed_hand(deck.hand))
-		if card == null: return 0
+		if card == null or sim.slot_refusal(card) != "": return 0
 		var elements: Array[int] = sim.recipes.elements()
 		elements.append(int(card.data.element))
 		if not sim.recipes.list().any(func(r): return r.missing(elements) != null and not sim.recipes.eaten.has(r.id)): return 0
@@ -384,6 +394,7 @@ func shop():
 	while hurt_share() > 0.3 and run.buy_heal(): heals += 1
 	take_free(offers["free"])
 	offers.erase("free")
+	if run.gold > 150: run.buy_ban_breaker()
 	var relics: Array[RelicData] = offers["relics"]
 	var pack: StringName = offers["pack"] if OS.get_environment("PACK") != "0" else &""
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)

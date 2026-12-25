@@ -316,6 +316,8 @@ func _nearest_row(sim: BattleSim) -> Array[BattleUnit]:
 func _poisoned(sim: BattleSim) -> Array[BattleUnit]:
 	var targets: Array[BattleUnit] = []
 	for unit in sim.living(BattleSim.Team.PLAYER) + ([sim.commander] as Array[BattleUnit]):
+		if sim.ban_rules != null and unit == sim.ban_rules.hostage:
+			continue
 		if unit.get_status(BattleUnit.Status.POISON) > 0:
 			targets.append(unit)
 	return targets
@@ -324,6 +326,8 @@ func _poisoned(sim: BattleSim) -> Array[BattleUnit]:
 ## Every hero; You when there is none.
 func _heroes(sim: BattleSim) -> Array[BattleUnit]:
 	var heroes := sim.living(BattleSim.Team.PLAYER)
+	if sim.ban_rules != null:
+		heroes = sim.ban_rules.seen_by_enemies(heroes)
 	if heroes.is_empty():
 		heroes = [sim.commander]
 	return heroes

@@ -53,7 +53,7 @@ func rows() -> Array[Dictionary]:
 
 
 func on_died(unit: BattleUnit, killer: BattleUnit) -> void:
-	if unit.team != BattleSim.Team.ENEMY or unit.summoned:
+	if unit.team != BattleSim.Team.ENEMY or unit.summoned or unit.flags.has(TrickRules.BOMB):
 		return
 	var sim := _sim()
 	if casting != null and not sim._spell.is_empty():

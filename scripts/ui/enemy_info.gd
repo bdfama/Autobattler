@@ -195,8 +195,6 @@ static func weak_to(rules: GameRules, element: int) -> Array[int]:
 
 ## {"name", "text"} of what a full bar does.
 static func ability_of(unit: BattleUnit) -> Dictionary:
-	if unit.casts_curse:
-		return {"name": "Curse", "text": "Curses you when its bar is full, once. Kill it first!"}
 	if not unit.ability_effects.is_empty():
 		return {"name": unit.ability_name, "text": EnemyPlans.ability_text(unit)}
 	return {"name": "No ability", "text": "Basic attacks only."}

@@ -2090,9 +2090,7 @@ func _start_fight() -> void:
 		token.set_animation(unit.data.sprite_frames)
 		_board.add_token(token, unit.cell)
 		token.set_hp(unit.hp, unit.max_hp)
-		token.set_mana(unit.mana, unit.max_mana, unit.casts_curse)
-		if unit.casts_curse:
-			token.mark_curser()
+		token.set_mana(unit.mana, unit.max_mana)
 		_tokens[unit.id] = token
 		if unit.is_boss:
 			token.set_meta(&"boss", true) # FusionFx: control on a boss ends sooner.
@@ -2380,8 +2378,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_you_bar.set_mana(event["mana"], event["max_mana"])
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
-					var caster := _unit_by_id(event["unit"])
-					token.set_mana(event["mana"], event["max_mana"], caster != null and caster.casts_curse)
+					token.set_mana(event["mana"], event["max_mana"])
 			"skill":
 				_on_skill(event)
 			"ability":
@@ -2421,12 +2418,6 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					if BossFx.is_boss(unit):
 						_float_note(unit.id, "Spits out %s" % names, UiKit.GOLD)
 				_write("[color=#d9a531]He spits out %s.[/color]" % names)
-			"elite_curse":
-				var token: UnitToken = _tokens.get(event["unit"])
-				if token != null:
-					token.set_mana(0, 0)
-					token.pop_number("Curse!", Color("e08ab4"))
-				_on_elite_curse(event["name"])
 			"curse":
 				_write("[color=#e08ab4]Curse! [b]%s[/b] strikes your side.[/color]" % event["name"])
 			"relic":
@@ -2983,18 +2974,6 @@ func _hit_stop() -> void:
 	var tween := create_tween()
 	tween.tween_interval(0.35)
 	tween.tween_property(self, "_time_scale", 1.0, 0.6).set_ease(Tween.EASE_IN)
-
-
-func _on_elite_curse(caster_name: String) -> void:
-	var affliction_count := RunState.afflictions.size()
-	var text := RunState.apply_elite_curse()
-	if text == "":
-		return
-	RunState.last_curse_text = text
-	_write("[color=#e08ab4][b]%s[/b] curses you! %s[/color]" % [caster_name, text.trim_prefix("The Epic cursed you: ").trim_prefix("The Epic cursed your deck: ")])
-	if RunState.afflictions.size() > affliction_count:
-		sim.apply_affliction(RunState.afflictions.back())
-		_apply_events.call_deferred(sim.take_events())
 
 
 func _unit_by_id(unit_id: String) -> BattleUnit:

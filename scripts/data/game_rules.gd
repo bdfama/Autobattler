@@ -126,8 +126,6 @@ const LATE_CONTENT_FLOOR := 3
 ## Enemy abilities add at most this many curse cards to your deck per fight
 ## (long fights would otherwise fill it, since curses stay).
 @export var max_curses_per_fight: int = 2
-## Turns the elite leader needs before it curses you.
-@export var elite_curse_turns: int = 4
 ## Damage factor of a critical hit.
 @export var crit_multiplier: float = 1.5
 ## Most Block a unit can hold. Each point stops one whole skill; basic attacks go through it.

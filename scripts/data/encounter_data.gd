@@ -15,7 +15,7 @@ enum Kind { NORMAL, ELITE, BOSS }
 ## its `rule` has there. The first enemy slot is the boss unit.
 @export var final_boss: bool = false
 @export var rule: BossRuleData
-## An elite led by a former boss: its first unit keeps its own skill and never becomes the Curser.
+## An elite led by a former boss: its first unit keeps its own HP while it does the trick.
 @export var champion: bool = false
 ## Epic fights: the trick of the first enemy.
 @export var trick: TrickData

@@ -27,18 +27,55 @@ var reshuffled: bool = false
 ## What the last new_hand() drew (the first hand too): only these curses strike now.
 var last_drawn: Array[CardInstance] = []
 
+## The fight, for what a boss or an Epic does to the hand (bind()).
+var _sim_ref: WeakRef
+## Cards fewer than `hand_size` in the first hand.
+var _first_less: int = 0
 ## end_turn() was called; the energy gained since stays for the next turn.
 var _ended: bool = false
 
 
-func _init(p_rules: GameRules, cards: Array[CardInstance], p_hand_size: int, p_energy: int, p_rng: RandomNumberGenerator) -> void:
+func _init(p_rules: GameRules, cards: Array[CardInstance], p_hand_size: int, p_energy: int, p_rng: RandomNumberGenerator,
+		draw_less: int = 0) -> void:
 	rules = p_rules
 	rng = p_rng
 	hand_size = p_hand_size
 	energy_per_hand = p_energy
+	_first_less = draw_less
 	pile.assign(cards)
 	_shuffle(pile)
 	_deal()
+
+
+## Ties the deck to the fight: from now on cost, refusals and the size of a new hand follow its bans and
+## tricks. Call it before start() of the sim or in its first turn (again does nothing); a first hand that is
+## too big gives back what came last, one that is too small is filled up. `draw_less` of new() avoids both.
+func bind(sim: BattleSim) -> void:
+	if _sim() == sim:
+		return
+	_sim_ref = weakref(sim)
+	if hands != 1 or sim.turn != 1:
+		return
+	var change := _draw_less() - _first_less
+	_first_less += change
+	if change < 0:
+		last_drawn.append_array(draw(-change))
+	while change > 0 and not last_drawn.is_empty():
+		change -= 1
+		var card: CardInstance = last_drawn.pop_back()
+		if hand.has(card):
+			hand.erase(card)
+			pile.append(card)
+
+
+## What the card costs now.
+func cost_of(card: CardInstance) -> int:
+	return card.get_cost() + (_sim().extra_cost(card) if _sim() != null else 0)
+
+
+## Why it can't be played whatever the energy; "" when it can.
+func refusal(card: CardInstance) -> String:
+	return _sim().card_refusal(card) if _sim() != null else ""
 
 
 ## The turn ends: curses go to the discard, the other cards stay, energy is gone.
@@ -56,9 +93,10 @@ func new_hand() -> void:
 	_deal()
 
 
-## No energy for any card that is left.
+## No card that is left can be played or paid.
 func is_spent() -> bool:
-	return hand.all(func(c: CardInstance) -> bool: return kept.has(c) or not c.data.is_castable() or c.get_cost() > energy)
+	return hand.all(func(c: CardInstance) -> bool: return kept.has(c) or not c.data.is_castable() \
+			or refusal(c) != "" or cost_of(c) > energy)
 
 
 ## The fight starts: energy spent in the preparation comes back.
@@ -74,9 +112,10 @@ func all_cards() -> Array[CardInstance]:
 ## Pays for a card and takes it out of the hand. The caller casts it and then calls put_away(),
 ## unless the card has left the deck.
 func pay(card: CardInstance) -> bool:
-	if not hand.has(card) or card.get_cost() > energy:
+	var cost := cost_of(card)
+	if not hand.has(card) or cost > energy or refusal(card) != "":
 		return false
-	energy -= card.get_cost()
+	energy -= cost
 	hand.erase(card)
 	return true
 
@@ -162,8 +201,8 @@ func set_granted(cards: Array[CardInstance]) -> void:
 			hand.append(card)
 		else:
 			shuffle_in(card)
-	if held() < hand_size:
-		draw(hand_size - held())
+	if held() < hand_size - _first_less:
+		draw(hand_size - _first_less - held())
 
 
 func shuffle_in(card: CardInstance) -> void:
@@ -174,7 +213,19 @@ func _deal() -> void:
 	hands += 1
 	energy = mini(energy_per_hand + energy, rules.max_energy)
 	_ended = false
-	last_drawn = draw(hand_size)
+	last_drawn = draw(maxi(hand_size - _draw_less(), 0))
+
+
+## Cards fewer in a new hand; before the fight that of the first one.
+func _draw_less() -> int:
+	var sim := _sim()
+	if sim == null:
+		return _first_less if hands == 1 else 0
+	return sim.ban_rules.draw_less() if sim.ban_rules != null else 0
+
+
+func _sim() -> BattleSim:
+	return _sim_ref.get_ref() if _sim_ref != null else null
 
 
 func _discard_curses() -> void:
