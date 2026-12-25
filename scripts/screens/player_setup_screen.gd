@@ -543,8 +543,11 @@ func _mini(card: CardData) -> Button:
 	b.add_child(_rim(b.size, Color.WHITE if card == shown_card else (UiKit.TRIM_LIGHT if count > 0 else UiKit.TRIM_DARK), 3 if card == shown_card else 2))
 	if not open:
 		picture.modulate = LOCKED_TINT
-		b.tooltip_text = "%s\nLocked. %s." % [card.display_name, "Unlock it with gems or find it in a run" \
-				if card.unlock_cost_gems > 0 else "Find it in a run and survive that world"]
+		var how := "Unlock it with gems or find it in a run" if SaveManager.can_buy(card) \
+				else "Find it in a run and survive that world"
+		if UnlockRules.is_deed(card, CardDB.unlock_goals):
+			how = "%s (%s)" % [SaveManager.goal_of(card.id).text, DeedProgress.count_text(card)]
+		b.tooltip_text = "%s\nLocked. %s." % [card.display_name, how]
 		b.add_child(_centered_padlock(b.size, 2))
 	elif count == 0:
 		picture.modulate = Color(0.72, 0.72, 0.72)
@@ -585,7 +588,12 @@ func _fill_close_up() -> void:
 		_panel.add_child(note)
 		return
 	if not _usable(shown_card):
-		if shown_card.unlock_cost_gems <= 0:
+		if UnlockRules.is_deed(shown_card, CardDB.unlock_goals):
+			var deed := DeedProgress.new().setup(shown_card, CardView.FULL_SIZE.x)
+			deed.position = at
+			_panel.add_child(deed)
+			return
+		if not SaveManager.can_buy(shown_card):
 			var how := UiKit.label("Find it in a run and survive that world.", 16, UiKit.MUTED)
 			how.name = "HowToGet"
 			how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

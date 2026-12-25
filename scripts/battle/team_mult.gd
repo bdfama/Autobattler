@@ -157,6 +157,11 @@ func tick_windows() -> void:
 	windows = windows.filter(func(w: Dictionary) -> bool: return w["ticks"] > 0)
 
 
+## True while the damage of a Detonate resolves.
+func is_detonating() -> bool:
+	return _detonating > 0.0
+
+
 ## Factor the next Detonate hits with.
 func detonate_factor() -> float:
 	var open := windows.filter(func(w: Dictionary) -> bool: return w["kind"] == &"detonate")

@@ -8,7 +8,7 @@ const FINAL_BOSSES: Array[StringName] = [&"worldeater", &"hollow_queen", &"first
 var library := ContentLibrary.new()
 ## Card designs by id (data/card_looks).
 var card_looks: Dictionary = {}
-## Target (player skill or card look) id -> UnlockGoal (data/unlock_goals).
+## Target (player skill, card look or deed card) id -> UnlockGoal (data/unlock_goals).
 var unlock_goals: Dictionary = {}
 var rules: GameRules:
 	get:
@@ -62,11 +62,12 @@ func cards_for(player_class: PlayerClassData) -> Array[CardData]:
 
 
 ## Cards that may appear in rewards, shops, packs and picks, locked ones included: taking one
-## and surviving the world unlocks it.
+## and surviving the world unlocks it. Deed cards are not among them until their goal is reached.
 func reward_pool() -> Array[CardData]:
 	var list: Array[CardData] = []
 	list.assign(all_cards().filter(func(c: CardData) -> bool:
-		return c.in_reward_pool and c.kind != CardData.Kind.CURSE))
+		return c.in_reward_pool and c.kind != CardData.Kind.CURSE \
+				and (SaveManager.is_card_unlocked(c) or not UnlockRules.is_deed(c, unlock_goals))))
 	return list
 
 

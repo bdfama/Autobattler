@@ -207,6 +207,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/terms_tests.gd").new(self).run() # terms
 	if _mine(): preload("res://tests/gold_tests.gd").new(self).run() # gold
+	if _mine(): preload("res://tests/unlock_facts_tests.gd").new(self).run() # unlockfacts
 	if _mine(): await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
@@ -215,6 +216,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
 	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
+	if _mine(): preload("res://tests/deed_tests.gd").new(self).run() # unlock: deed cards
 	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
 	if _mine(): await load("res://tests/card_find_ui_tests.gd").new(self).run() # card find screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause

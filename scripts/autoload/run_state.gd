@@ -354,6 +354,8 @@ func note_fight(facts: Dictionary) -> Array[StringName]:
 	if fight == _noted_fight:
 		return unlocked
 	_noted_fight = fight
+	for event in UnlockRules.DEED_EVENTS:
+		unlocked.append_array(_goal_event(event, facts.get(event, 0)))
 	if facts.get("won", false):
 		var placed: int = facts.get("heroes_placed", 0)
 		if facts.get("heroes_alive", 0) == 1 and placed >= 2:
@@ -3211,7 +3213,8 @@ func _roll_pack(kind: StringName) -> Array:
 
 ## The charms, or the acquirable cards of the reward pool, that a pack of this kind draws from.
 func _pack_pool(kind: StringName) -> Array:
-	var pool := _offer_pool()
+	# Deed cards are never in a pack, also once unlocked.
+	var pool := _offer_pool().filter(func(c: CardData) -> bool: return not UnlockRules.is_deed(c, CardDB.unlock_goals))
 	match kind:
 		&"heroes":
 			return pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)

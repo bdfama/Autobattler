@@ -138,9 +138,14 @@ func settle_unlocks() -> void:
 	save_game()
 
 
+## Whether gems can open this card at all: it has a price and is no deed card.
+func can_buy(card: CardData) -> bool:
+	return card.unlock_cost_gems > 0 and not UnlockRules.is_deed(card, CardDB.unlock_goals)
+
+
 ## Buys a card with a gem price; cards without one can only be found.
 func try_unlock(card: CardData) -> bool:
-	if card.unlock_cost_gems <= 0 or is_card_unlocked(card) or gems < card.unlock_cost_gems:
+	if not can_buy(card) or is_card_unlocked(card) or gems < card.unlock_cost_gems:
 		return false
 	gems -= card.unlock_cost_gems
 	unlocked_cards.append(String(card.id))
@@ -237,6 +242,8 @@ func add_goal_event(event: StringName, amount: int = 1) -> Array[StringName]:
 		unlocked.append(id)
 		if CardDB.card_looks.has(id) and not unlocked_looks.has(String(id)):
 			unlocked_looks.append(String(id))
+		if CardDB.library.cards.has(id) and not unlocked_cards.has(String(id)):
+			unlocked_cards.append(String(id))
 	if counted:
 		save_game()
 	return unlocked
