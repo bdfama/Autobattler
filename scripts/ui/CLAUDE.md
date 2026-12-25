@@ -110,3 +110,4 @@
   `cost` in PixelLab generations, `need`. Real art done: set `status` final, `made` pixellab, `look` good, `cost` 0 and run
   `scripts/dev/fx_list_cli.gd`. Effects that no content names (`other/`, `zone/`) are added by hand. A merge conflict in
   `docs/effects.md`: run the CLI again. Pictures of the effects, for before and after: `scripts/dev/fx_film.gd`.
+- Fight rating (reward screen, not bosses): "RatingLine" from `RunState.fight_rating` (letter in `ChestView.color_of`, turns and m:ss, next class in the tooltip). Locked find (`_is_find`): `OfferTile.mark_locked` + `OfferPopup.add_find_note`; "Unlocks" line after a world boss; padlock on `found_cards` in the Deck tab. Tests: `tests/card_find_ui_tests.gd`.

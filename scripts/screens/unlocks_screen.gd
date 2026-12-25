@@ -21,6 +21,10 @@ func _build() -> void:
 	var gems := UiKit.stat("gem", str(SaveManager.gems), 22, UiKit.GLOW, "Gems, earned in runs")
 	gems.alignment = BoxContainer.ALIGNMENT_CENTER
 	_content.add_child(gems)
+	var found := UiKit.label("Or find them after a fight and survive that world.", 16, UiKit.MUTED)
+	found.name = "FindHint"
+	found.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_content.add_child(found)
 	var locked := CardDB.all_cards().filter(func(c: CardData) -> bool: return not SaveManager.is_card_unlocked(c))
 	var row := GridContainer.new()
 	row.columns = clampi(locked.size(), 1, 5)

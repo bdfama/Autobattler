@@ -70,7 +70,7 @@ static var _int_names: Dictionary = {
 	"CharmData.elements": CardData.Element, "CharmData.jump": CardData.Element, "CleanseEffect.only": BattleUnit.Status,
 }
 ## Dictionaries with a rarity as key.
-const RARITY_KEYS: Array[String] = ["relic_rarity_weights", "card_rarity_weights"]
+const RARITY_KEYS: Array[String] = ["relic_rarity_weights", "card_rarity_weights", "rating_rarity_weights"]
 
 var lib: ContentLibrary
 var errors: PackedStringArray = []
@@ -303,16 +303,24 @@ func encode(value: Variant, prop: Dictionary, type: String) -> Variant:
 	if value is Array or value is PackedStringArray:
 		var list: Array = []
 		for item: Variant in value:
-			list.append(_name_of(names, item) if not names.is_empty() else _encode_value(item))
+			if item is Dictionary and prop["name"] in RARITY_KEYS:
+				list.append(_encode_weights(item))
+			else:
+				list.append(_name_of(names, item) if not names.is_empty() else _encode_value(item))
 		return list
 	if not names.is_empty():
 		return _name_of(names, value)
 	if value is Dictionary and prop["name"] in RARITY_KEYS:
-		var result := {}
-		for key: int in value:
-			result[_name_of(CardData.Rarity, key)] = value[key]
-		return result
+		return _encode_weights(value)
 	return _encode_value(value)
+
+
+## Weights per rarity, with the names of the rarities as keys.
+func _encode_weights(value: Dictionary) -> Dictionary:
+	var result := {}
+	for key: int in value:
+		result[_name_of(CardData.Rarity, key)] = value[key]
+	return result
 
 
 func _encode_value(value: Variant) -> Variant:
@@ -802,10 +810,7 @@ func decode(value: Variant, prop: Dictionary, type: String, existing: Variant, w
 				return PackedStringArray(value)
 		TYPE_DICTIONARY:
 			if value is Dictionary and prop["name"] in RARITY_KEYS:
-				var weights := {}
-				for key: String in value:
-					weights[_enum_value(_int_enum(CardData.Rarity), key, where)] = _loose(value[key], existing.get(CardData.Rarity.get(key.to_upper())))
-				return weights
+				return _decode_weights(value, existing, where)
 			if value is Dictionary:
 				return _loose(value, existing)
 		TYPE_OBJECT:
@@ -847,11 +852,20 @@ func _decode_array(value: Array, prop: Dictionary, names: Dictionary, existing: 
 				list.append(_number(value[i], {"type": element, "hint": PROPERTY_HINT_NONE}, at))
 			else:
 				errors.append("%s: must be a number" % at)
+		elif element == TYPE_DICTIONARY and value[i] is Dictionary and prop["name"] in RARITY_KEYS:
+			list.append(_decode_weights(value[i], before if before is Dictionary else {}, at))
 		elif element == TYPE_DICTIONARY and not value[i] is Dictionary or element == TYPE_STRING and not value[i] is String:
 			errors.append("%s: has the wrong type" % at)
 		else:
 			list.append(_loose(value[i], before))
 	return list
+
+
+func _decode_weights(value: Dictionary, existing: Dictionary, where: String) -> Dictionary:
+	var weights := {}
+	for key: String in value:
+		weights[_enum_value(_int_enum(CardData.Rarity), key, where)] = _loose(value[key], existing.get(CardData.Rarity.get(key.to_upper())))
+	return weights
 
 
 ## Values without a declared type: numbers stay int or float as they were.

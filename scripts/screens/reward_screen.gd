@@ -137,14 +137,88 @@ func _build() -> void:
 	outer.add_child(foot)
 
 
-## The elite's curse and what you just took share one line, to save height.
+## How fast this fight was: the better the class, the better its cards. Bosses have their chest.
+func _add_rating(row: Control) -> void:
+	var rating := RunState.fight_rating
+	var grade: int = rating["grade"]
+	var line := HBoxContainer.new()
+	line.name = "RatingLine"
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 12)
+	line.mouse_filter = Control.MOUSE_FILTER_STOP
+	line.tooltip_text = _rating_tip(grade, int(rating["par_turns"]))
+	row.add_child(line)
+	var letter := UiKit.title(ChestRating.letter(grade as ChestRating.Grade))
+	letter.name = "Letter"
+	letter.add_theme_font_size_override("font_size", 38)
+	letter.add_theme_color_override("font_color", ChestView.color_of(grade))
+	letter.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	letter.add_theme_constant_override("outline_size", 6)
+	var holder := Control.new() # Lets the big letter overlap the margins, so the line stays low.
+	holder.custom_minimum_size = Vector2(22, 26)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(holder)
+	holder.add_child(letter)
+	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	letter.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	letter.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	letter.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var turns := int(rating["turns"])
+	var pace := UiKit.heading("%d turn%s, %s" % [turns, "" if turns == 1 else "s",
+			ChestView.clock(ceili(float(rating["seconds"])))], 18, UiKit.INK)
+	pace.name = "Pace"
+	line.add_child(pace)
+	var why := UiKit.label("Better class, better cards", 16, UiKit.MUTED)
+	why.name = "Why"
+	line.add_child(why)
+	for label: Label in [pace, why]:
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+## What the class above takes. The class is the average of turns and time, rounded down.
+func _rating_tip(grade: int, par: int) -> String:
+	if grade >= ChestRating.Grade.S:
+		return "Class S: the best odds for rare cards and cards to unlock."
+	var up := (grade + 1) as ChestRating.Grade
+	var turns := ChestRating.max_turns(RunState.rules, up, par)
+	var seconds := floori(ChestRating.max_seconds(RunState.rules, up, par))
+	var rest := "Both count." if up == ChestRating.Grade.S else "A faster one can make up for the other."
+	return "Class %s: win in %d turns or less and %s or less.\n%s S has the best odds." % [
+			ChestRating.letter(up), turns, ChestView.clock(seconds), rest]
+
+
+## The locked finds that surviving this world made yours.
+func _add_unlocks(row: Control) -> void:
+	var names := PackedStringArray(RunState.world_unlocks.slice(0, 3).map(func(c: CardData) -> String: return c.display_name))
+	var more := RunState.world_unlocks.size() - names.size()
+	var line := UiKit.label("Unlocked for your deck: %s%s" % [", ".join(names), " and %d more" % more if more > 0 else ""],
+			18, UiKit.COIN_COLOR)
+	line.name = "Unlocks"
+	row.add_child(line)
+
+
+## A card that taking it would add to your locked finds (the same test as RunState.acquire).
+func _is_find(card: CardData) -> bool:
+	return card.is_castable() and RunState.is_locked_find(card) and RunState.find_instance(card) == null \
+			and not RunState.reserve.has(card)
+
+
+## The fight's rating or the world's unlocks, the elite's curse and what you just took share one
+## line, to save height.
 func _add_status(column: Control) -> void:
-	if RunState.last_curse_text == "" and _message == "":
+	var rated := _is_battle and _chest.is_empty() and not RunState.fight_rating.is_empty()
+	var unlocked := RunState.map[RunState.current_node].type == MapNode.Type.BOSS and not RunState.world_unlocks.is_empty()
+	if not rated and not unlocked and RunState.last_curse_text == "" and _message == "":
 		return
 	var line := HBoxContainer.new()
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override("separation", 24)
 	column.add_child(line)
+	if rated:
+		_add_rating(line)
+	if unlocked:
+		_add_unlocks(line)
 	if RunState.last_curse_text != "":
 		line.add_child(UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: "),
 			18, UiKit.CURSE_TEXT, "The elite cursed you. Remove it at a shop or campfire."))
@@ -236,8 +310,15 @@ func _group(key: String, title: String, hint: String, icon: TextureRect, tint: C
 		var level := RunState.level_after_acquire(card)
 		var origin := RunState.offered_origin(card)
 		var note := "Lv %d > %d" % [level - 1, level] if level > 1 else "New"
-		row.add_child(_offer(OfferTile.for_card(card, level, origin), "Reward_%s" % card.id, card.display_name, note,
-			OfferPopup.card_info(card, level, origin), _pick_card.bind(card)))
+		var info := OfferPopup.card_info(card, level, origin)
+		var find := _is_find(card)
+		if find:
+			OfferPopup.add_find_note(info, RunState.pending_next_act)
+		var place := _offer(OfferTile.for_card(card, level, origin), "Reward_%s" % card.id, card.display_name,
+			"New card!" if find else note, info, _pick_card.bind(card))
+		if find:
+			OfferTile.mark_locked(place)
+		row.add_child(place)
 	return panel
 
 
@@ -289,7 +370,7 @@ func _add_frame(parent: Control, title: String) -> VBoxContainer:
 	style.content_margin_left = FRAME_SIDE
 	style.content_margin_right = FRAME_SIDE
 	style.content_margin_top = RIBBON.get_height() - RIBBON_RISE + 6
-	style.content_margin_bottom = 30
+	style.content_margin_bottom = 26
 	panel.add_theme_stylebox_override("panel", style)
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	space.add_child(panel)
@@ -377,7 +458,10 @@ func _heading(text: String) -> Label:
 
 
 func _pick_card(card: CardData) -> void:
+	var keep_later := _is_find(card) and not RunState.pending_next_act # Else it unlocks at once.
 	_message = RunState.acquire(card)
+	if keep_later:
+		_message += " Survive this world to keep it."
 	Sfx.play("card")
 	_cards.erase(card)
 	_picks_left -= 1
