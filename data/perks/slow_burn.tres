@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"slow_burn"
 display_name = "Slow Burn"
-description = "+15% damage every turn of the fight."
+description = "Every turn of the fight: +3 damage on every hit per hero level."
 for_items = false
 stackable = false
 rule = &"slow_burn"

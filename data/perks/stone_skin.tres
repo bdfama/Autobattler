@@ -9,4 +9,4 @@ id = &"stone_skin"
 display_name = "Stone Skin"
 for_heroes = false
 start_block = 1
-hp_percent = 10
+hp_per_level = 9

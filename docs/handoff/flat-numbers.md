@@ -14,26 +14,24 @@ StatMod keys `hit` / `hit:N` (points added to every hit of the unit, N = element
 every hit it takes, negative = less). Added in `deal_damage` once per hit after all factors and before the Mult;
 a hit that did damage always does at least 1. `DamagePreview` must match. `mend` = HP healed at the end of each turn.
 
-## Job 1: items and bench (points per hero level; item level still adds half per level)
-`CardData.bonus_{attack,magic,defense,hp}_percent` are replaced by `bonus_*_per_level`; `gear_points(value, item_level, hero_level)`.
-Text: "+4 ATTACK per hero level". `gear_values` (new dictionary) holds the numbers of gear rules, `{key}` in `gear_text`.
-| item | per level | item | per level |
-|---|---|---|---|
-| arcane_mind | MAGIC 10 | living_roots | DEF 6, mend 6 |
-| archmages_core | MAGIC 15, each SKILL +2 MAGIC | longwatch_rail | ATTACK 4 |
-| colossus_plate | DEF 8 | mirror_bulwark | HP 27 |
-| concussion | ATTACK 4 | reckless_blood | ATTACK 14, hurt 3 |
-| crown_of_ash | HP 35 | shadow_bolt, holy_ray, frost_shard, frost_edge, fire_nova | MAGIC 5 |
-| earth_spike, spiked_shell | DEF 3 | soul_chain | HP 23 |
-| fire_attack | ATTACK 5, basic attacks +8 Fire | steady_aim | ATTACK 5 |
-| flame_edge, venom_edge | ATTACK 2 | stone_skin | HP 14 |
-| guardians_oath, thornheart | DEF 5 | storm_coil | MAGIC 6 |
-| heart_of_the_team | HP 45 | trinity | ATTACK 4, MAGIC 5, DEF 3, next attack after a SKILL +30 |
-| inferno_blade | ATTACK 4 | life_leech | HP 14, every hit heals 4 |
-| iron_body | HP 27, DEF 4 | | |
+## Job 1 (items, bench): done, PR 164. `FlatHits`, `GearStats`.
 
-Bench, per level of the benched hero: Ranger +3 ATTACK, Sentinel +2 DEFENSE, Warrior +10 HP, Mage +3 MAGIC for every hero;
-Cleric heals the weakest 7 at the end of each turn. Assassin keeps +10 / 15 / 20% Crit.
+## Job 2: cards, PASSIVEs, SKILLs. Data in `data/` and `PerkData.hp_per_level` are already changed; battle follows.
+- StatMod keys: `hurt` and `hit*` of a card grow with card level and `sim.card_power` (like Shield; the text shows them
+  without, like Shield). New: `leech` = HP healed for each hit that takes HP (You a third), `extra_heal` = HP added to every
+  heal received, `reaction_hit` = points added to reaction damage (x card_power), flag `no_heal` = "can't be healed".
+  Healing never grows with the world.
+- `HealEffect.low_bonus` / `low_bonus_per_level` and `DamageEffect.execute_bonus` / `execute_bonus_per_level` are points
+  ("+50 below 35% HP"); `missing_percent` goes. The execute points are card damage: same factors as the rest of the hit.
+- `HpCostEffect.amount` (points, never deadly) replaces `percent`. `ReviveEffect.hp` (+`per_level`) replaces `hp_percent`,
+  at most max HP. `MultiplyStatusEffect` keeps its rule, text "x2 Burn on ..." (percent 100), "x2.5", "x3".
+- Level bonuses of spells (texts in `CardData.level_bonus_text`): marks react +6 / +12 damage (x card_power) instead of
+  15 / 30%; +8 below half HP instead of 10%; heals 8 HP over 1 turn (`mend`) instead of 5%; enemies get 10 less from heals.
+- PASSIVEs per hero level: lone_hunter +9 on every hit alone; reaper heals 18; rising_tide +6 for each Water card played
+  before (every hit of a Water card, x nothing else); slow_burn +3 on every hit per passed turn; unstable_core 65 damage;
+  giant_slayer = 1.5% of the max HP of a world 2 boss / 2, rounded nicely.
+- SKILLs per hero level: cinderbark 8 less from every hit, then 1.5 x the damage taken; blood_fuel costs 14 HP, overdrive 9.
+- The percent keys `taken`, `lifesteal`, `healed`, `regen`, `dealt:N`, `reaction` go when nothing uses them any more
+  (buff tiles, boss skills and Gwyn's lone_wolf_light still use some).
 
-## Job 2: cards, PASSIVEs, SKILLs, bridges, player skills. Job 3: relics, blessings, player classes, per world.
-Numbers follow when job 1 is on main.
+## Job 3: relics, blessings, player classes, per world.

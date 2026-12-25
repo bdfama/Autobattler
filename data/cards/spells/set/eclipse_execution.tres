@@ -11,7 +11,8 @@ amount = 86
 per_level = 86
 target = 6
 execute_below = 35
-execute_bonus = 60
+execute_bonus = 50
+execute_bonus_per_level = 50
 
 [resource]
 script = ExtResource("c")

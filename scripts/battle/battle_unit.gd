@@ -124,7 +124,7 @@ var perk_rules: Dictionary = {}
 ## Element mark left by player-side damage: a CardData.Element value, 0 (NEUTRAL) = none.
 var mark: int = 0
 var mark_ready_tick: int = 0 ## No new mark before this tick (after a reaction).
-var mark_bonus: int = 0 ## Percent stronger reaction of the current mark (damage spells).
+var mark_bonus: int = 0 ## Extra damage of the reaction of the current mark (damage spells).
 ## Timed stat changes of StatModEffect, kept apart from relic bonuses so both add up:
 ## [{"key": String, "card": String, "stats": Dictionary, "until": int (tick), "ticks": int, "when": int, "renew": bool}]
 var mods: Array[Dictionary] = []

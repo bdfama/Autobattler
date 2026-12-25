@@ -183,8 +183,10 @@ func _ember_shell(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
 	core._announce(sim, made, [unit], [unit.cell], data.value("turns"))
-	core._last(sim, made, &"shell", data.value("turns"), [],
-		{"taken": 0, "less": data.value("less"), "dies_with": true})
+	# The hero SKILL counts in points per hero level, the fusion skill in percent.
+	var flat := made["data"] is HeroMoveData
+	core._last(sim, made, &"shell", data.value("turns"), [], {"taken": 0, "dies_with": true,
+		"hurt" if flat else "less": int(data.value("less")) * unit.level if flat else data.value("less")})
 
 
 ## Arrows resolve at once; a kill adds one, at most `extra` times.
@@ -353,7 +355,8 @@ func finish(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
 				core.step(sim, made, "bloom", [victim], [victim.cell])
 				core._dual(sim, made, [victim] as Array[BattleUnit], amount, made["magic"])
 		&"shell":
-			var amount := int(round(effect["taken"] * data.value("share") / 100.0))
+			var share: float = data.value("share") if made["data"] is HeroMoveData else data.value("share") / 100.0
+			var amount := int(round(effect["taken"] * share))
 			if unit.is_alive() and amount > 0:
 				var near := _near(sim, unit.cell, null)
 				core.step(sim, made, "burst", near, [unit.cell])

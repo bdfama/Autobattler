@@ -12,5 +12,5 @@ stat = &""
 pick = 1
 combo_type = 0
 cost = 1
-description = "Costs {cost}% HP. Do all attacks of a turn right now."
-values = {"cost": 10.0}
+description = "Costs {cost} HP per hero level. Do all attacks of a turn right now."
+values = {"cost": 9.0}
