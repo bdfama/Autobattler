@@ -38,6 +38,8 @@ func _start(seed_value: int) -> void:
 func _fight(rerolls: int = 0) -> void:
 	state.enter_node(state.available_nodes()[0])
 	state.finish_battle("player", PlayerHp.to_points(state.hp))
+	state.open_rewards()
+	state.leave_rewards()
 	var offers: Dictionary = state.open_shop()
 	for i in rerolls:
 		state.reroll_shop()
@@ -106,6 +108,7 @@ func _test_save() -> void:
 	_start(3)
 	_fight()
 	state.enter_node(state.available_nodes()[0])
+	state.rewards_done = true
 	saver.checkpoint("shop")
 	var first: Array[CardData] = state.random_cards(8)
 	var given := _given()

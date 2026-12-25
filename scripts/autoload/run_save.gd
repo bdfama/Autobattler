@@ -14,7 +14,7 @@ const OLD_SCALE := 5
 ## Points per HP back then, for saves that keep the Player's HP in points.
 const OLD_POINTS_PER_HP := 7
 ## Screens that start from a checkpoint.
-const SCREENS: Array[String] = ["map", "battle", "shop", "rest", "well", "reward"]
+const SCREENS: Array[String] = ["map", "battle", "rewards", "shop", "rest", "well", "reward"]
 ## Script variables that are not saved: computed, static, or set again on load.
 const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond_card", "_bond_card_key", "_granted", "new_unlocks", "_fight_sim"]
 
@@ -122,9 +122,10 @@ static func resume() -> String:
 		var screen: String = data["screen"]
 		if rerouted:
 			screen = "map"
-		# Saves from before a won fight went straight to the shop.
-		if screen == "reward" and RunState.map[RunState.current_node].is_battle():
-			screen = "shop"
+		# A won fight's rewards come before its shop, also in saves from before they had a screen.
+		if screen in ["shop", "reward"] and not RunState.rewards_done \
+				and RunState.map[RunState.current_node].is_battle():
+			screen = "rewards"
 		if won_now:
 			checkpoint(screen) # At once, so the win is paid only once.
 		RunState.changed.emit()

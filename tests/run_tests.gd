@@ -1524,7 +1524,7 @@ func _test_victory_screen() -> void:
 		panel.confirm()
 		panel.confirm()
 		panel.confirm()
-		check(run.gold == gold_before + reward and seen == (["shop"] if won else ["result"]),
+		check(run.gold == gold_before + reward and seen == (["rewards"] if won else ["result"]),
 			"OK pays once and goes on: gold %d, %s" % [run.gold - gold_before, seen])
 		bus.screen_requested.disconnect(listen)
 		screen.free()
@@ -4990,7 +4990,7 @@ func _test_menu_songs(player: Node) -> void:
 	var on: AudioStreamPlayer = player._players[player._active]
 	check(on.playing and on.stream.resource_path.ends_with("menu_1.ogg") and not on.stream.loop, "the first menu song plays once")
 	player._track = "menu"
-	for screen: String in ["map", "shop", "rest", "well", "reward", "main_menu"]:
+	for screen: String in ["map", "rewards", "shop", "rest", "well", "reward", "main_menu"]:
 		player._on_screen_changed(screen)
 		check(player._players[player._active] == on and on.playing, "the menu song goes on in %s" % screen)
 	on.volume_linear = 0.25
@@ -5324,7 +5324,7 @@ func _test_run_save() -> void:
 	run._queue_level_up(run.heroes()[0])
 	saver.checkpoint("reward")
 	var next: Array = [run.random_relics(3), run.reward_cards(3)]
-	check(saver.resume() == "shop" and run.has_pending_level_up(), "pending level-ups are saved")
+	check(saver.resume() == "rewards" and run.has_pending_level_up(), "pending level-ups are saved")
 	run.choose_perk(0) # A typed option list must survive.
 	saver.resume()
 	check([run.random_relics(3), run.reward_cards(3)] == next, "same reward offers after resume")
@@ -5339,7 +5339,7 @@ func _test_run_save() -> void:
 	saver.resume()
 	var full: int = run.max_hp
 	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good.replace("\"version\":3.0", "\"version\":1.0").replace("\"version\":3,", "\"version\":1,"))
-	check(saver.resume() == "shop" and run.max_hp == ceili(full * 10 / 7.0), "a run from before the big numbers gets ten times the HP, then in HP")
+	check(saver.resume() == "rewards" and run.max_hp == ceili(full * 10 / 7.0), "a run from before the big numbers gets ten times the HP, then in HP")
 	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")

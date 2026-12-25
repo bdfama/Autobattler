@@ -25,6 +25,10 @@ func run() -> void:
 	_test_free()
 	_test_free_gone()
 	_test_free_save()
+	_test_never_twice()
+	_test_refresh()
+	_test_refresh_empty()
+	_test_reward_once()
 	_test_own_gear()
 	_test_packs()
 	_test_pack_kinds()
@@ -47,7 +51,7 @@ func _test_screen_order() -> void:
 		node = state.map[state.available_nodes()[0]]
 		state.enter_node(node.index)
 		node.type = type
-		t.check(state.finish_battle("player", PlayerHp.to_points(state.hp)) == "shop",
+		t.check(state.finish_battle("player", PlayerHp.to_points(state.hp)) == "rewards" and not state.rewards_done,
 				"shop: after %s" % MapNode.Type.keys()[type])
 	node.type = MapNode.Type.TREASURE
 	t.check(state.enter_node(node.index) == "reward", "shop: treasure keeps the reward screen")
@@ -90,9 +94,9 @@ func _test_free() -> void:
 		for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 			_win(class_id, type)
 			var label := "shop: %s %s free" % [class_id, MapNode.Type.keys()[type]]
-			var offers: Dictionary = state.open_shop()
-			var free := _by_kind(offers["free"])
-			var kinds: Array = offers["free"].map(func(o: Dictionary) -> int: return order.find(o["kind"]))
+			var rewards: Array[Dictionary] = state.open_rewards()
+			var free := _by_kind(rewards)
+			var kinds: Array = rewards.map(func(o: Dictionary) -> int: return order.find(o["kind"]))
 			var sorted := kinds.duplicate()
 			sorted.sort()
 			t.check(kinds == sorted and free.size() == kinds.size(), "%s: order" % label)
@@ -107,9 +111,7 @@ func _test_free() -> void:
 				t.check(free[&"card"]["options"].size() == count and free[&"card"]["picks"] == picks, "%s: cards" % label)
 			t.check(free.has(&"relic") == boss, "%s: relic" % label)
 			if free.has(&"relic"):
-				t.check(free[&"relic"]["picks"] == 1 and not free[&"relic"]["options"].is_empty()
-						and not free[&"relic"]["options"].any(func(r: RelicData) -> bool: return offers["relics"].has(r)),
-						"%s: relics apart from the stock" % label)
+				t.check(free[&"relic"]["picks"] == 1 and not free[&"relic"]["options"].is_empty(), "%s: one relic" % label)
 			t.check(free.has(&"totem") == (boss and class_id == &"mage"), "%s: totem" % label)
 
 	_start()
@@ -120,7 +122,7 @@ func _test_free() -> void:
 	state.chest_par_turns = 100
 	state.finish_battle("player", PlayerHp.to_points(state.hp))
 	var chest: Dictionary = state.boss_chest
-	var free := _by_kind(state.open_shop()["free"])
+	var free := _by_kind(state.open_rewards())
 	var s_class := ChestRating.Grade.S
 	t.check(chest["grade"] == s_class and free[&"card"]["options"].size() == rules.chest_card_options[s_class]
 			and free[&"card"]["picks"] == rules.chest_card_picks[s_class]
@@ -130,26 +132,25 @@ func _test_free() -> void:
 	node = state.map[state.available_nodes()[0]]
 	node.type = MapNode.Type.SHOP
 	state.enter_node(node.index)
-	t.check(state.open_shop()["free"].is_empty(), "shop: nothing free on an old shop node")
+	t.check(state.open_rewards().is_empty() and not state.open_shop().has("free"), "shop: nothing free on an old shop node")
 
 
 func _test_free_gone() -> void:
 	_win(&"warrior", MapNode.Type.BOSS)
 	state.pending_next_act = false
 	var picks: int = state.pending_picks.size()
-	var free := _by_kind(state.open_shop()["free"])
+	var free := _by_kind(state.open_rewards())
 	var card: CardData = free[&"card"]["options"][0]
 	state.acquire(card)
 	t.check(free[&"card"]["options"].has(card), "shop: taking a free offer leaves the screen's options")
 	_win(&"warrior", MapNode.Type.BOSS)
 	state.pending_next_act = false
 	picks = state.pending_picks.size()
-	state.open_shop()
-	state.leave_shop()
-	t.check(state.totem_offer.is_empty()
+	state.open_rewards()
+	state.leave_rewards()
+	t.check(state.rewards_done and state.totem_offer.is_empty()
 			and state.charm_offer.is_empty() and not state.pending_relic_choice and state.pending_picks.size() == picks,
 			"shop: unclaimed free offers are gone, picks stay")
-	t.check(not state.shop_kept.has("free"), "shop: free offers are never kept")
 
 
 func _test_free_save() -> void:
@@ -158,14 +159,137 @@ func _test_free_save() -> void:
 	saver.file_path = "user://test_shop_run.json"
 	for class_id: StringName in [&"warrior", &"mage"]:
 		_win(class_id, MapNode.Type.BOSS)
+		saver.checkpoint("rewards")
+		var rewards: Array[Dictionary] = state.open_rewards()
+		t.check(saver.resume() == "rewards" and state.open_rewards() == rewards,
+				"shop: %s the same free offers after resume" % class_id)
+		for old: String in ["shop", "reward"]:
+			saver.resume()
+			saver.checkpoint(old)
+			t.check(saver.resume() == "rewards" and state.open_rewards() == rewards,
+					"shop: %s an old %s save resumes at the rewards" % [class_id, old])
+		state.leave_rewards()
 		saver.checkpoint("shop")
 		var offers: Dictionary = state.open_shop()
-		t.check(saver.resume() == "shop" and state.open_shop() == offers, "shop: %s the same free offers after resume" % class_id)
-		saver.resume()
-		saver.checkpoint("reward")
-		t.check(saver.resume() == "shop" and state.open_shop() == offers, "shop: %s an old reward save resumes in the shop" % class_id)
+		t.check(saver.resume() == "shop" and state.rewards_done and state.open_shop() == offers,
+				"shop: %s the same stock after the rewards" % class_id)
 	saver.clear()
 	saver.file_path = file
+
+
+## Every card offer of the three sections.
+func _cards_of(offers: Dictionary) -> Array:
+	return offers["heroes"] + offers["gear"] + offers["cards"]
+
+
+## No card twice, and none that would do nothing.
+func _sound(offers: Dictionary, sold: Dictionary = {}) -> bool:
+	var all := _cards_of(offers)
+	if not all.all(func(c: CardData) -> bool: return all.count(c) == 1):
+		return false
+	for key: String in ["heroes", "gear", "cards"]:
+		for i in offers[key].size():
+			if not sold.has("%s%d" % [key, i]) and state.level_after_acquire(offers[key][i]) > state.max_level_of(offers[key][i]):
+				return false
+	return true
+
+
+func _max_some(share: int) -> void:
+	for i in state.deck.size():
+		if i % share == 0:
+			state.deck[i].level = state.max_level_of(state.deck[i].data)
+
+
+func _test_never_twice() -> void:
+	for class_id: StringName in [&"warrior", &"mage"]:
+		var sound := true
+		var packs_sound := true
+		for seed_value in range(1, 41):
+			_start(class_id, seed_value)
+			_max_some(2)
+			var offers: Dictionary = state.open_shop()
+			for i in 4:
+				sound = sound and _sound(offers)
+				state.reroll_shop()
+				offers = state.shop_offers(_typed(_cards_of(offers)))
+				sound = sound and _sound(offers)
+				# A locked shop, a save that holds a card twice included.
+				var kept := {"heroes": offers["heroes"], "gear": offers["gear"], "cards": offers["cards"] + offers["cards"]}
+				state.shop_locked = true
+				state.leave_shop(kept)
+				offers = state.open_shop()
+			for kind: StringName in [&"heroes", &"cards", &"gear", PackRules.LEGENDARY]:
+				var cards: Array[CardData] = state.open_pack(kind)
+				packs_sound = packs_sound and cards.all(func(c: CardData) -> bool:
+					return cards.count(c) == 1 and state.level_after_acquire(c) <= state.max_level_of(c))
+		t.check(sound, "shop: %s never a card twice or at its highest level" % class_id)
+		t.check(packs_sound, "packs: %s never a card twice or at its highest level" % class_id)
+
+
+func _typed(cards: Array) -> Array[CardData]:
+	var list: Array[CardData] = []
+	list.assign(cards)
+	return list
+
+
+func _test_refresh() -> void:
+	for class_id: StringName in [&"warrior", &"mage"]:
+		var sound := true
+		var quiet := true
+		for seed_value in range(1, 61):
+			_start(class_id, seed_value)
+			var offers: Dictionary = state.open_shop()
+			var none: Array = []
+			quiet = quiet and not state.refresh_stock(offers, offers["relics"], {})
+			# Every offer you own reaches its highest level; the first card offer is sold.
+			var sold := {"cards0": true}
+			var before := offers.duplicate(true)
+			for card: CardData in _cards_of(offers):
+				for i in 3:
+					if state.level_after_acquire(card) <= state.max_level_of(card) and state.can_acquire(card):
+						state.acquire(card)
+			var stale := _cards_of(offers).filter(func(c: CardData) -> bool: return not state._can_grow(c))
+			var changed: bool = state.refresh_stock(offers, none, sold)
+			sound = sound and changed == not stale.is_empty() and offers["cards"][0] == before["cards"][0]
+			for key: String in ["heroes", "gear", "cards"]:
+				sound = sound and offers[key].size() == before[key].size()
+			sound = sound and _sound(offers, sold)
+		t.check(quiet, "shop: %s nothing changes while every offer can grow" % class_id)
+		t.check(sound, "shop: %s an offer that can't grow is replaced in place" % class_id)
+	# A full roster is no reason.
+	_start()
+	var offers: Dictionary = state.open_shop()
+	var heroes: Array = offers["heroes"].duplicate()
+	for card: CardData in db.reward_pool():
+		if card.kind == CardData.Kind.HERO and not heroes.has(card) and state.heroes().size() < state.roster_limit():
+			state.acquire(card)
+	state.refresh_stock(offers, [], {})
+	t.check(state.heroes().size() >= state.roster_limit() and offers["heroes"] == heroes, "shop: a full roster replaces nothing")
+
+
+func _test_refresh_empty() -> void:
+	_start()
+	var offers: Dictionary = state.open_shop()
+	var gear: Array = offers["gear"].duplicate()
+	for card: CardData in db.reward_pool() + state.reserve:
+		if card.is_gear() and state.can_acquire(card):
+			state.acquire(card)
+	var sold := {}
+	t.check(state.refresh_stock(offers, [], sold) and sold.has("gear0") and sold.has("gear1") and offers["gear"] == gear,
+			"shop: with nothing left to offer the place is sold")
+
+
+## A copy waiting in your own deck and the upgrade of the one you have are one offer.
+func _test_reward_once() -> void:
+	var once := true
+	for seed_value in range(1, 101):
+		_start(&"warrior", seed_value)
+		var spell: CardData = state.upgradable_spells()[0].data
+		state.reserve.clear()
+		state.reserve.append(spell)
+		var cards: Array[CardData] = state.reward_cards(4)
+		once = once and cards.all(func(c: CardData) -> bool: return cards.count(c) == 1)
+	t.check(once, "shop: a reward never shows a card twice")
 
 
 ## What is left of `offers` after buying the first of every section.
@@ -232,6 +356,7 @@ func _test_lock_save() -> void:
 	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
 	var file: String = saver.file_path
 	saver.file_path = "user://test_shop_run.json"
+	state.rewards_done = true
 	saver.checkpoint("shop")
 	var kept: Dictionary = state.shop_kept.duplicate(true)
 	var offers: Dictionary = state.open_shop()
@@ -366,6 +491,7 @@ func _test_legendary_pack() -> void:
 	saver.file_path = "user://test_shop_run.json"
 	state.floor_offset = at - state.floor_number()
 	state.current_node = 0
+	state.rewards_done = true
 	saver.checkpoint("shop")
 	var first: Array[StringName] = state.open_shop()["packs"]
 	var element: CardData.Element = state.pack_state.element

@@ -159,10 +159,10 @@ func _test_reward_gains() -> void:
 	state.last_bond_gains.assign([heroes[0]])
 	var hearts: bool = state.rules.hearts_enabled
 	state.rules.hearts_enabled = true
-	var screen: Control = load("res://scenes/screens/shop.tscn").instantiate()
+	var screen: Control = load("res://scenes/screens/rewards.tscn").instantiate()
 	t.root.add_child(screen)
 	await t.process_frame
-	t.check(_find(screen, "Gain_%d" % heroes[0].uid) != null, "the shop shows who grew closer")
+	t.check(_find(screen, "Gain_%d" % heroes[0].uid) != null, "the rewards show who grew closer")
 	screen.free()
 	state.rules.hearts_enabled = hearts
 	state.last_bond_gains.clear()

@@ -1,9 +1,10 @@
 extends RefCounted
-## The shop screen after every fight: the rewards that open by themselves, the packs and the service,
-## the lock and leaving, and the treasure screen.
+## The rewards screen after a won fight and the shop behind it: the rewards in order, the packs and
+## the service, the lock and leaving, and the treasure screen.
 ## Part of tests/run_tests.gd.
 
 const SHOP := "res://scenes/screens/shop.tscn"
+const REWARDS := "res://scenes/screens/rewards.tscn"
 
 var t ## The test run: check() and lib.
 var state: Node
@@ -28,7 +29,9 @@ func run() -> void:
 	await _test_take_nothing()
 	await _test_take_each()
 	await _test_level_up_between()
-	await _test_no_fight_and_freed()
+	await _test_nothing_and_freed()
+	await _test_level_three_not_sold()
+	await _test_duplicate_replaced()
 	await _test_shelves()
 	await _test_fullest()
 	await _test_leave()
@@ -90,7 +93,7 @@ func _test_treasure() -> void:
 	await _close(screen)
 
 
-## Wins a fight of `type` and opens the shop. `extra` also gives a charm.
+## Wins a fight of `type` and opens the rewards screen. `extra` also gives a charm.
 func _win(type: MapNode.Type, class_id: StringName = &"warrior", downed_hero: bool = false, extra: bool = false) -> Control:
 	state.start_run(db.library.classes[class_id], 31)
 	while not state.next_pick().is_empty():
@@ -110,9 +113,20 @@ func _win(type: MapNode.Type, class_id: StringName = &"warrior", downed_hero: bo
 	state.pending_level_ups.clear()
 	if extra:
 		state.charm_offer.assign(db.library.charms.values().slice(0, 3))
-	var screen := await _open(SHOP)
+	var screen := await _open(REWARDS)
 	await _frames()
 	return screen
+
+
+## Goes on to the shop once the rewards are handed out.
+func _to_shop(screen: Control) -> Control:
+	_went.clear()
+	_button(screen, "ToShop").pressed.emit()
+	t.check(_went == ["shop"] and state.rewards_done, "shop ui: To the shop goes on (%s)" % [_went])
+	await _close(screen)
+	var shop := await _open(SHOP)
+	await _frames()
+	return shop
 
 
 func _frames() -> void:
@@ -120,7 +134,7 @@ func _frames() -> void:
 		await t.process_frame
 
 
-## The reward that is up, null when the shop is free.
+## The reward that is up, null when all are handed out.
 func _up(screen: Control) -> Node:
 	var found := screen.get_children().filter(
 			func(c: Node) -> bool: return screen._is_reward(c) and not c.is_queued_for_deletion())
@@ -131,7 +145,7 @@ func _up(screen: Control) -> Node:
 
 func _name_of(reward: Node) -> String:
 	if reward == null:
-		return "shop"
+		return "none"
 	if reward is FreeChoice:
 		return String(reward.offer["kind"])
 	if reward is CharmPicker:
@@ -191,6 +205,7 @@ func _settle_all(screen: Control, take: bool) -> Array[String]:
 		var reward := _up(screen)
 		if reward == null:
 			break
+		t.check(_button(screen, "ToShop") == null, "shop ui: no button while a reward is up")
 		var kind := _name_of(reward)
 		if reward is not LevelUpPicker and (seen.is_empty() or seen.back() != kind):
 			seen.append(kind) # Several picks of one offer count once.
@@ -199,7 +214,7 @@ func _settle_all(screen: Control, take: bool) -> Array[String]:
 	return seen
 
 
-## After a boss the chest, the free offers one by one and the picks; then the shop. A normal fight
+## After a boss the chest, the free offers one by one and the picks; then the button. A normal fight
 ## starts with its card.
 func _test_order() -> void:
 	for class_id: StringName in [&"warrior", &"mage"]:
@@ -214,6 +229,9 @@ func _test_order() -> void:
 				expected.append(String(offer["kind"]))
 			var picks: int = state.pending_picks.size()
 			var label := "%s %s" % [class_id, MapNode.Type.keys()[type]]
+			if type == MapNode.Type.ELITE and expected.is_empty() and picks == 0 and state.rewards_done:
+				await _close(screen) # Nothing to give or tell: it went on to the shop.
+				continue
 			var seen := await _settle_all(screen, true)
 			t.check(seen.slice(0, expected.size()) == expected, "shop ui: order after %s: %s, not %s" % [label, seen, expected])
 			t.check(seen.slice(expected.size()).all(func(n: String) -> bool: return n == "pick")
@@ -227,12 +245,21 @@ func _test_order() -> void:
 				MapNode.Type.BOSS:
 					t.check(expected.has("totem") == (class_id == &"mage") and expected.has("relic")
 							and expected.has("card"), "shop ui: a boss gives chest, relic, card (%s: %s)" % [label, expected])
-			t.check(_up(screen) == null and screen._root.find_child("Free", true, false) == null, "shop ui: then the shop, no Free row")
+			t.check(_up(screen) == null and _button(screen, "ToShop") != null, "shop ui: then the button (%s)" % label)
+			t.check(screen.find_children("Offer_*", "Control", true, false).is_empty()
+					and screen.find_children("Section_*", "Control", true, false).is_empty()
+					and _button(screen, "Reroll") == null and _button(screen, "Leave") == null,
+					"shop ui: no shop on the rewards screen (%s)" % label)
+			t.check(not expected.has("card") or screen.find_child("Gains", true, false) != null,
+					"shop ui: a line per thing you got (%s)" % label)
 			screen._build()
 			await _frames()
 			t.check(_up(screen) == null, "shop ui: nothing opens again")
-			t._check_on_screen(screen, "shop after %s" % label)
-			await _close(screen)
+			t._check_on_screen(screen, "rewards after %s" % label)
+			var shop := await _to_shop(screen)
+			t.check(_up_in_shop(shop) == 0, "shop ui: the shop hands out nothing (%s)" % label)
+			t._check_on_screen(shop, "shop after %s" % label)
+			await _close(shop)
 
 
 func _test_take_nothing() -> void:
@@ -263,13 +290,10 @@ func _test_take_each() -> void:
 		await _settle(screen, true)
 	while _up(screen) is LevelUpPicker:
 		await _settle(screen, true)
-	# A free relic that is also for sale leaves the shelf.
 	var free_relic: RelicData = screen._free_offer(&"relic")["options"][0]
-	screen._relics[0] = free_relic
-	var for_sale: int = screen._relics.size()
 	await _settle(screen, true)
-	t.check(state.relics.has(free_relic) and not state.pending_relic_choice and screen._relics.size() == for_sale - 1
-			and screen._message.begins_with("+ "), "shop ui: a free relic")
+	t.check(state.relics.has(free_relic) and not state.pending_relic_choice 
+			and screen._lines.has("+ %s" % free_relic.display_name), "shop ui: a free relic (%s)" % [screen._lines])
 	var choice := _up(screen) as FreeChoice
 	t.check(choice != null and choice.offer["picks"] == 2, "shop ui: the S chest gives two cards")
 	await _settle(screen, true)
@@ -305,25 +329,68 @@ func _test_level_up_between() -> void:
 	await _close(screen)
 
 
-func _test_no_fight_and_freed() -> void:
+## Nothing to give or tell: straight to the shop. And freed with the chest up.
+func _test_nothing_and_freed() -> void:
 	_start()
-	state.current_node = _node_of(MapNode.Type.TREASURE)
-	state._queue_pick(&"recruit", &"elite")
-	var screen := await _open(SHOP)
+	state.current_node = _node_of(MapNode.Type.ELITE)
+	state.pending_level_ups.clear()
+	state.last_bond_gains.clear()
+	state.new_unlocks.clear()
+	_went.clear()
+	var screen := await _open(REWARDS)
 	await _frames()
-	t.check(_up(screen) == null, "shop ui: a shop without a fight opens nothing")
+	t.check(_went == ["shop"] and state.rewards_done and screen.find_child("Title", true, false) == null,
+			"shop ui: an Epic without news goes straight to the shop (%s)" % [_went])
 	await _close(screen)
-	state.pending_picks.clear()
 	screen = await _win(MapNode.Type.BOSS)
 	screen.queue_free() # With the chest up.
 	await _frames()
 	t.check(not is_instance_valid(screen), "shop ui: freed midway")
 
 
+func _up_in_shop(shop: Control) -> int:
+	return shop.get_children().filter(func(c: Node) -> bool:
+		return c is FreeChoice or c is PickScreen or c.name == &"ChestShade" or c.name == &"CardRaise").size()
+
+
+## A hero that reaches level 3 in the rewards is not for sale after them.
+func _test_level_three_not_sold() -> void:
+	var screen := await _win(MapNode.Type.FIGHT)
+	var hero: CardInstance = state.heroes()[0]
+	await _settle_all(screen, false)
+	hero.level = state.max_level_of(hero.data)
+	for i in 5:
+		var shop := await _open(SHOP)
+		t.check(not shop._offers["heroes"].has(hero.data), "shop ui: a level 3 hero is not sold")
+		state.gold = 100000
+		state.reroll_shop()
+		await _close(shop)
+	await _close(screen)
+
+
+## Buying a duplicate that reaches the highest level replaces the other offer of it.
+func _test_duplicate_replaced() -> void:
+	_start()
+	state.current_node = _node_of(MapNode.Type.FIGHT)
+	var shop := await _open(SHOP)
+	var card: CardData = state.upgradable_spells()[0].data
+	for copy: CardInstance in state.copies_of(card):
+		copy.level = state.max_level_of(card) - 1
+	shop._offers["cards"][0] = card
+	shop._offers["cards"][1] = card
+	shop._build()
+	shop._buy("cards", 0)
+	await _frames()
+	t.check(shop._offers["cards"][1] != card and state.level_after_acquire(shop._offers["cards"][1]) <= state.max_level_of(shop._offers["cards"][1]),
+			"shop ui: a maxed duplicate is replaced")
+	await _close(shop)
+
+
 ## Two packs side by side and one service; a reroll leaves them.
 func _test_shelves() -> void:
 	var screen := await _win(MapNode.Type.FIGHT)
 	await _settle_all(screen, false)
+	screen = await _to_shop(screen)
 	var packs: Array[StringName] = [&"heroes", &"cards"]
 	screen._packs.assign(packs)
 	screen._relics.resize(state.rules.shop_relics)
@@ -395,7 +462,7 @@ func _test_deed_news() -> void:
 	state.current_node = _node_of(MapNode.Type.FIGHT)
 	var card: CardData = db.library.cards.values()[0]
 	state.new_unlocks.assign([card.id, &"not_a_card"])
-	var screen := await _open(SHOP)
+	var screen := await _open(REWARDS)
 	var line := screen.find_child("Unlocks", true, false) as Label
 	t.check(line != null and card.display_name in line.text and state.new_unlocks == ([&"not_a_card"] as Array[StringName]),
 			"shop ui: a deed card is announced, other news stays")
@@ -407,10 +474,10 @@ func _test_deed_news() -> void:
 func _test_fullest() -> void:
 	var screen := await _win(MapNode.Type.BOSS, &"mage")
 	await _settle_all(screen, false)
+	screen = await _to_shop(screen)
 	var curses: Array = db.library.afflictions.values()
 	for i in 3:
 		state.afflictions.append(curses[i])
-	state.world_unlocks.assign(db.all_cards().slice(0, 5))
 	state.last_curse_text = "The Epic cursed your deck: Heavy Burden"
 	screen._message = "Healed: your HP 40 > 90"
 	screen._build()
@@ -422,13 +489,14 @@ func _test_fullest() -> void:
 	t.check(state.fallen.size() == 1, "shop ui: a fallen hero")
 	var seen := await _settle_all(screen, true)
 	t.check(seen.has("pick"), "shop ui: a hero waits after an elite with a fallen hero (%s)" % [seen])
-	t._check_on_screen(screen, "elite shop with a fallen hero")
+	t._check_on_screen(screen, "elite rewards with a fallen hero")
 	await _close(screen)
 
 
 func _test_leave() -> void:
 	var screen := await _win(MapNode.Type.FIGHT)
 	await _settle_all(screen, false)
+	screen = await _to_shop(screen)
 	_went.clear()
 	_button(screen, "Leave").pressed.emit()
 	t.check(_went == ["map"], "shop ui: leaves at once")
