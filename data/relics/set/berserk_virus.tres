@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"berserk"
-values = {"power": 20.0, "attacks": 1.0, "cost_chance": 25.0}
+per_world = Array[String](["power"])
+values = {"power": 6.0, "attacks": 1.0, "cost_chance": 25.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "speed", "value": "attacks"}, {"who": "heroes", "when": "always", "stat": "str", "value": "power"}])
-text = "{attacks} and +{power} Strength, immune to Weak. Heroes below 30% HP have {cost_chance}% chance to hit an ally instead."
+text = "{attacks} and +{power} Strength per world, immune to Weak. Heroes below 30% HP have {cost_chance}% chance to hit an ally instead."
 growth = 0
 max_stacks = 0
 needs = ""

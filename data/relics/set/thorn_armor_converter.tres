@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"thorn_converter"
-values = {"reflect": 120.0, "cost_attack": 10.0}
+per_world = Array[String](["cost_attack"])
+values = {"reflect": 120.0, "cost_attack": 2.0}
 mods = Array[Dictionary]([{"who": "class:1", "when": "always", "stat": "str", "value": "-cost_attack"}])
-text = "Sentinels return 1.2 x the damage their Block stops. They have -{cost_attack} Strength."
+text = "Sentinels return 1.2 x the damage their Block stops. They have -{cost_attack} Strength per world."
 growth = 0
 max_stacks = 0
 needs = "class:1"

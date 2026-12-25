@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"strength": 7.0, "cost_hp": 2.0}
+values = {"strength": 6.0, "cost_hp": 2.0}
 mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "str", "value": "strength"}, {"who": "all", "when": "grow", "stat": "hp", "value": "-cost_hp"}])
 text = "Every fight you win: +{strength} Strength, but -{cost_hp} HP."
 growth = 1

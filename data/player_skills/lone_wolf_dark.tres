@@ -11,7 +11,7 @@ target = 11
 turns = 2.0
 turns_per_level = 0.0
 stats = {
-"strength": 80
+"strength": 22
 }
 
 [resource]

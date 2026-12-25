@@ -130,7 +130,7 @@ static func on_you(plans: Dictionary, sim: BattleSim) -> Dictionary:
 
 ## Damage of one hit on a unit of your side, before Block.
 static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: float, basic: bool, sized: bool = true) -> int:
-	var damage := amount * source.strength_factor()
+	var damage := amount
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= sim.rules.weak_factor
 	if sim.relic_rules != null:

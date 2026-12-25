@@ -400,9 +400,9 @@ func _test_come_at_me() -> void:
 	t.check(attacks.size() >= _foes(sim).size() and attacks.all(func(e: Dictionary) -> bool: return e["target"] == "player") and hero.hp == HIGH, "all attacks of the turn are on You: %d" % attacks.size())
 	var foe := _foes(sim)[0]
 	var hit: Dictionary = _of(events, "damage", "source", foe.id)[0]
-	t.check(hit["amount"] == expected[foe]["damage"] and hit["amount"] == roundi(100 * foe.strength_factor() * sim.damage_taken * 0.4), "60%% less: %d" % hit["amount"])
+	t.check(hit["amount"] == expected[foe]["damage"] and hit["amount"] == roundi(100 * sim.damage_taken * 0.4) + foe.strength_total(), "60%% less: %d" % hit["amount"])
 	var back := _of(events, "lose_hp", "target", foe.id)
-	t.check(back.size() == _of(attacks, "attack", "unit", foe.id).size() and back[0]["amount"] == roundi(100 * foe.strength_factor() * effect.at("back", 1) / 100.0 * sim.mult.value()), "each comes back in full: %s" % back[0]["amount"])
+	t.check(back.size() == _of(attacks, "attack", "unit", foe.id).size() and back[0]["amount"] == roundi(100 * effect.at("back", 1) / 100.0 * sim.mult.value()), "each comes back in full: %s" % back[0]["amount"])
 	t.check(_of(events, "taunt_you", "on", false).size() == 1 and not sim.skill_rules.taunting, "one turn")
 	events = sim.run_turn()
 	t.check(_of(events, "attack").any(func(e: Dictionary) -> bool: return e["target"] == hero.id), "then they go for the heroes again")
@@ -600,7 +600,7 @@ func _test_eclipse() -> void:
 			var events := sim.take_events()
 			var form: Dictionary = _of(events, "form")[0]
 			t.check(form["id"] == choices[played].data.id and form["turns"] == 2.0 and _of(events, "spell")[0]["card_id"] == String(form["id"]), "form %s" % form)
-			t.check(sim.commander.mod_of("taken") == (-50.0 if played == sun else 0.0) and sim.commander.strength_total() == (0 if played == sun else 80), "sun or moon")
+			t.check(sim.commander.mod_of("taken") == (-50.0 if played == sun else 0.0) and sim.commander.strength_total() == (0 if played == sun else 22), "sun or moon")
 			t.check(sim.ultimates.cards == 0 and not sim.player_skill_cards()[1]["ready"] and not sim.play_player_skill(1), "an own skill that charges again")
 	var sim := _fight(["meteor", "eclipse_form"])
 	t.check(not sim.play_player_skill(1, BattleSim.NO_AIM, null, 2) and sim.player_skill_cards()[1]["ready"], "no third form")
@@ -633,7 +633,7 @@ func _test_bans() -> void:
 		t.check(sim.play_player_skill(1) and sim.play_player_skill(0) and sim.gold_lost() == 0, "%s leaves own skills alone" % id)
 	sim = _fight(["meteor", "eclipse_form"], [], 1, "worldeater", _ban("element_lock", CardData.Element.DARK))
 	sim.play_player_skill(1, BattleSim.NO_AIM, null, 1)
-	t.check(sim.mult.value() == 1.0 and sim.commander.strength_total() == 80, "a locked form adds no Mult")
+	t.check(sim.mult.value() == 1.0 and sim.commander.strength_total() == 22, "a locked form adds no Mult")
 
 
 func _test_jailer_and_hostage() -> void:

@@ -1208,7 +1208,7 @@ func _test_twelve_terms() -> void:
 	sim.lose_hp(foe, 10, "Burn", hero)
 	check(foe.hp == 100000 - 260, "but not on Burn")
 	sim.add_status(hero, BattleUnit.Status.WEAK, 2)
-	check(hit.call(true) == 81, "Weak deals 35% less")
+	check(hit.call(true) == 90, "Weak deals 35% less; Strength is added after it")
 	hero.statuses.clear()
 	hero.strength = 0
 	sim.add_status(foe, BattleUnit.Status.SHOCK, 2)
@@ -1258,11 +1258,11 @@ func _test_combat_stats() -> void:
 	mage.strength = 30
 	before = slime.hp
 	sim.deal_damage(mage, slime, 10)
-	check(before - slime.hp == 13, "30 Strength adds 30%% on a spell or skill: %d" % (before - slime.hp))
+	check(before - slime.hp == 40, "30 Strength adds 30 damage on a spell or skill: %d" % (before - slime.hp))
 	mage.strength = -200
 	before = slime.hp
 	sim.deal_damage(mage, slime, 10)
-	check(before == slime.hp, "Strength never goes below no damage")
+	check(before - slime.hp == 1, "negative Strength leaves 1 damage")
 	mage.strength = 0
 	# Crits on basic attacks only.
 	_clear_defenses(slime)
@@ -2702,7 +2702,7 @@ func _test_you_fights() -> void:
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
 	check(you.max_hp == 60 and you.hp == 36, "gear HP keeps the same share of the bar: %d/%d" % [you.hp, you.max_hp])
-	check(you.attack == lib.rules.you_attack + 2 and you.strength == 10, "you attack %d, Strength %d" % [you.attack, you.strength])
+	check(you.attack == lib.rules.you_attack + 2 and you.strength == 5, "you attack %d, Strength %d" % [you.attack, you.strength])
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
 		u.hp = 100000
@@ -4534,9 +4534,9 @@ func _test_spell_effects() -> void:
 		return hp - foe.hp
 	sim.add_mod(hero, "a", {"strength": 50.0}, 0.0)
 	sim.add_mod(foe, "b", {"taken": 100.0}, 0.0)
-	check(hit.call(10) == 30, "dealt and taken")
+	check(hit.call(10) == 70, "dealt and taken, Strength on top")
 	sim.add_mod(foe, "b", {"taken": -90.0}, 0.0)
-	check(hit.call(100) == 60, "taken is capped")
+	check(hit.call(100) == 90, "taken is capped")
 	foe.mods.clear()
 	sim.add_mod(foe, "d", {"dodge": 100.0, "speed": -9.0, "extra_heal": -50.0}, 0.0)
 	check(foe.mod_of("dodge") == 60.0 and is_equal_approx(foe.hits_per_turn(), BattleUnit.MIN_HITS), "caps and speed floor")

@@ -9,20 +9,20 @@ const RULES: Array[StringName] = [&"spreading_fire", &"fire_splash", &"battle_fl
 	&"cold_armor", &"first_shadow", &"overflow", &"morning_glow", &"evergreen", &"red_line", &"lone_hunter", &"headhunter",
 	&"ancestral_strength"]
 const SPLASH_SHARE := 0.5
-const FLAME_STRENGTH := 5
+const FLAME_STRENGTH := 2 ## Per level of the owner, like the three below.
 const TOUCH_POISON := 3
 const TIDE_POINTS := 6 ## Per hero level, for each Water card played before.
 const PRISM_SHARE := 0.5
-const GENERATOR_STRENGTH := 10
+const GENERATOR_STRENGTH := 3
 const PIERCE_EVERY := 3
 const STATIC_EVERY := 3
 const BARK_START := 5
 const BARK_TURN := 2
-const GLOW_STRENGTH := 5
+const GLOW_STRENGTH := 2
 const EVERGREEN_REGEN := 3
 const LONE_POINTS := 9 ## Per hero level.
 const HUNT_GOLD := 5
-const ANCESTRAL_STRENGTH := 5
+const ANCESTRAL_STRENGTH := 2
 const OATH_EVERY := 3
 const EYE_SHARE := 0.5
 const SKIN_DEFENSE := 2.0
@@ -90,9 +90,9 @@ func _do(sim: BattleSim, unit: BattleUnit, rule: StringName, work: Callable) -> 
 	_busy = previous[2]
 
 
-func _strengthen(sim: BattleSim, units: Array[BattleUnit], points: int) -> void:
+func _strengthen(sim: BattleSim, owner: BattleUnit, units: Array[BattleUnit], per_level: int) -> void:
 	for unit in units:
-		sim.add_status(unit, BattleUnit.Status.STRENGTH, points)
+		sim.add_status(unit, BattleUnit.Status.STRENGTH, per_level * owner.level)
 
 
 func _nearest(sim: BattleSim, cell: Vector2i, but: BattleUnit = null) -> BattleUnit:
@@ -207,7 +207,7 @@ func on_card(sim: BattleSim, card: CardInstance) -> void:
 		_water_played += 1
 	if card.data.element == CardData.Element.FIRE:
 		for unit in _owners(sim, &"battle_flame"):
-			_do(sim, unit, &"battle_flame", func() -> void: _strengthen(sim, _heroes(sim), FLAME_STRENGTH))
+			_do(sim, unit, &"battle_flame", func() -> void: _strengthen(sim, unit, _heroes(sim), FLAME_STRENGTH))
 	for unit in _owners(sim, &"live_wire"):
 		if sim.can_act(unit) and not rests(unit):
 			_do(sim, unit, &"live_wire", func() -> void: sim.fusion_rules.moves._attack_now(sim, unit, 1))
@@ -225,7 +225,7 @@ func on_skill(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.gear_rules.has(&"trinity"):
 		unit.flags["trinity"] = true
 	for owner in _owners(sim, &"generator"):
-		_do(sim, owner, &"generator", func() -> void: _strengthen(sim, [owner] as Array[BattleUnit], GENERATOR_STRENGTH))
+		_do(sim, owner, &"generator", func() -> void: _strengthen(sim, owner, [owner] as Array[BattleUnit], GENERATOR_STRENGTH))
 	if _skills_used % OATH_EVERY == 0:
 		for owner in _owners(sim, &"guardians_oath"):
 			_do(sim, owner, &"guardians_oath", func() -> void:
@@ -348,7 +348,7 @@ func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 	if burn > 0 and fire != null and next != null:
 		_do(sim, fire, &"spreading_fire", func() -> void: sim.add_status(next, BattleUnit.Status.BURN, burn))
 	for owner in _owners(sim, &"ancestral_strength"):
-		_do(sim, owner, &"ancestral_strength", func() -> void: _strengthen(sim, _heroes(sim), ANCESTRAL_STRENGTH))
+		_do(sim, owner, &"ancestral_strength", func() -> void: _strengthen(sim, owner, _heroes(sim), ANCESTRAL_STRENGTH))
 	if killer != null and killer.is_alive() and killer.gear_rules.has(&"killer_instinct"):
 		_do(sim, killer, &"killer_instinct", func() -> void: sim.request_hero_card(killer))
 
@@ -362,9 +362,10 @@ func kill_gold(killer: BattleUnit) -> int:
 func on_heal(sim: BattleSim, target: BattleUnit, over: int, ticking: bool) -> void:
 	if _busy or target.team != BattleSim.Team.PLAYER or target.is_commander or target.summoned:
 		return
-	if not ticking and _owner(sim, &"morning_glow") != null:
-		_do(sim, _owner(sim, &"morning_glow"), &"morning_glow", func() -> void:
-			_strengthen(sim, [target] as Array[BattleUnit], GLOW_STRENGTH))
+	var glow := null if ticking else _owner(sim, &"morning_glow")
+	if glow != null:
+		_do(sim, glow, &"morning_glow", func() -> void:
+			_strengthen(sim, glow, [target] as Array[BattleUnit], GLOW_STRENGTH))
 	var foe := _nearest(sim, target.cell)
 	if over > 0 and foe != null and _has(target, &"overflow"):
 		_do(sim, target, &"overflow", func() -> void: sim.relic_damage(target, foe, over, int(target.element)))

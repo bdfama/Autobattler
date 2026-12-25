@@ -110,7 +110,7 @@ func _test_lone_wolf() -> void:
 	t.check(hunt.build_description().contains("You ") and not hunt.build_description().contains("hero"), "it is for You: " + hunt.build_description())
 	var sim: BattleSim = t._solo(t._you([]))
 	hunt.effects[0].apply(sim, sim.commander, 0)
-	t.check(sim.commander.strength_total() == 80, "Moon Form gives Strength: %d" % sim.commander.strength_total())
+	t.check(sim.commander.strength_total() == 22, "Moon Form gives Strength: %d" % sim.commander.strength_total())
 	sim = t._solo(t._you([]))
 	guard.effects[0].apply(sim, sim.commander, 0)
 	t.check(sim.commander.mod_of("taken") == -50.0, "Sun Form softens hits")

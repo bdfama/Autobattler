@@ -19,7 +19,7 @@ func damage_multiplier(_element: CardData.Element) -> float:
 
 
 ## Strength for You.
-func you_strength(_hero_count: int) -> int:
+func you_strength(_hero_count: int, _world: int) -> int:
 	return 0
 
 

@@ -10,6 +10,6 @@ display_name = "Burning Wings"
 text = "He burns {burn}% of his max HP, never dying of it, and gets {strength} Strength for the fight."
 values = {
 "burn": 6,
-"strength": 20
+"strength": 13
 }
 order = 3

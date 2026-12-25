@@ -12,7 +12,7 @@ static func apply(sim: BattleSim, unit: BattleUnit, data: CardData, level: int) 
 	unit.max_hp += hp
 	unit.hp += hp
 	if unit.data == null: # You have no ATTACK, MAGIC or DEFENSE of your own.
-		unit.strength += data.your_strength(level)
+		unit.strength += data.your_strength(level, sim.world)
 	else:
 		unit.attack += CardData.gear_points(data.bonus_attack_per_level, level, unit.level)
 		unit.skill_magic += CardData.gear_points(data.bonus_magic_per_level, level, unit.level)

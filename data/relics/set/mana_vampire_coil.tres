@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"mana_vampire"
-values = {"drain": 4.0, "cost_dealt": 10.0}
+per_world = Array[String](["cost_dealt"])
+values = {"drain": 4.0, "cost_dealt": 2.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "str", "value": "-cost_dealt"}])
-text = "Hero attacks drain 8% of a skill bar and keep half of it. Heroes have -{cost_dealt} Strength."
+text = "Hero attacks drain 8% of a skill bar and keep half of it. Heroes have -{cost_dealt} Strength per world."
 growth = 0
 max_stacks = 0
 needs = ""
