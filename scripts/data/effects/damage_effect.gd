@@ -41,11 +41,15 @@ func get_execute_bonus(level: int) -> int:
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
+	if sim.marks != null and hits > 1:
+		sim.marks.begin_volley(source)
 	for i in hits:
 		for t in sim.effect_targets(source, self, focus):
 			if heroes_only and t == sim.commander:
 				continue
 			sim.deal_damage(source, t, amount_against(sim, t, level), false, sim.hit_options(self))
+	if sim.marks != null and hits > 1:
+		sim.marks.end_volley(source)
 
 
 func describe(level: int) -> String:

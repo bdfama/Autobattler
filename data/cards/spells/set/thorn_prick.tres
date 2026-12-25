@@ -8,8 +8,8 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 1
-stacks = 7
-per_level = 1
+stacks = 12
+per_level = 4
 target = 0
 
 [resource]

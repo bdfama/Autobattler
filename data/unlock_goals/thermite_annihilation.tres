@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"thermite_annihilation"
-text = "Deal 20,000 Burn damage across all runs"
+text = "Deal 2,500 Burn damage across all runs"
 event = &"burn_damage"
-need = 20000
+need = 2500

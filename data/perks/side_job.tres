@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"side_job"
+display_name = "Side Job"
+description = "On the bench: +18 gold per hero level after each won fight."
+for_items = false
+stackable = false
+rule = &"side_job"
+passive = true
+pool_classes = Array[int]([0, 1, 6])

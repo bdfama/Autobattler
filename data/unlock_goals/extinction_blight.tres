@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"extinction_blight"
-text = "Deal 3,000 Poison damage across all runs"
+text = "Deal 500 Poison damage across all runs"
 event = &"poison_damage"
-need = 3000
+need = 500

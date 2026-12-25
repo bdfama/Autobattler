@@ -80,6 +80,10 @@ func _place(index: int, hero: CardInstance) -> PanelContainer:
 	UiKit.fit_label(title, text_width, 15)
 	column.add_child(title)
 	var passive := "No passive" if hero == null else BenchRules.describe(hero)
+	if hero != null:
+		for perk in hero.perks:
+			if perk.description.begins_with(MoneyRules.BENCH_TEXT):
+				passive += ". " + perk.description
 	var text := RulesText.create(passive, CardData.Element.NEUTRAL, text_width, 15,
 		UiKit.MUTED if hero == null else UiKit.INK)
 	text.name = "Passive"

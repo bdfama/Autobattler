@@ -24,7 +24,7 @@
 
 ## Marks (`MarkRules` = `sim.marks`, `use_marks(count)` before `start()`, null when unused; David only)
 - Drawn when a turn starts to be planned, before `EnemyPlans.draw_targets`, no rng: a boss on even turns, then `Hunt.PLAYER` hunters, then who was marked least. Nobody twice in a row except those hunters. Never summons, bombs, `wake` or enemies stunned for the whole turn.
-- `goes_for_you(unit)`: marked and not drawn away by a taunt or totem (Come at Me wins). It strikes You from where it stands; its own skill goes to You (all heroes: heroes and You). Extra boss skills do not change.
+- `goes_for_you(unit)`: marked and not drawn away by a taunt or totem (Come at Me wins). It strikes You from where it stands; its own skill goes to You (all heroes: heroes and You). Of several random hits (`hits` > 1 or `target_count` > 1) only the 1st, 4th, 7th... go to You, the rest stay on the drawn heroes; with no hero left all go to You. Extra boss skills do not change.
 - Its attacks and own skill on You x `rules.mark_damage[world - 1]`, in `deal_damage` and `EnemyPlans.hit`.
 - Random skill targets are stored unredirected (`marks.drawing`), so a totem placed while planning keeps plan and hit alike.
 - `EnemyPlans.on_you(plans, sim)`: what comes for You (`attackers`, `attacks`, `skills`, `shield`, `loss`, `deadly`).

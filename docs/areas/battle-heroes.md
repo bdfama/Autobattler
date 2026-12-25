@@ -35,3 +35,5 @@
 - `HeroRules` (`sim.hero_rules`): the PASSIVEs (`PerkData.rule`) and item rules (`CardData.gear_rule`). Amounts come from the stats: `HeroMoveData.stats_of(unit)`.
 - `FightDeck` mixes hero cards in, removes them when the hero falls and gives ULTIMATEs once per fight. Event `return_card` puts one back in the hand.
 - `ElementRelics` (`relic_rules.elements`): the relics per element. Halo Bridge and Path of Light are flags of `TeamMult` (`bridge_pays`, `bridge_element`), burning ground and TAUNT use `HeroMoves`. Challenger's Mark: `elements.choose_next()`, button "TAUNT" in the fight.
+- Money PASSIVEs: `MoneyRules` (`money_rules.gd`, numbers as constants). Side Job, Moneylender and Bookmaker work from the bench (`set_bench`, first `bench_places`, own perks only) and pay at a won end as `GoldRules.BENCH` rows with a `name` (no unit).
+- War Chest (bench) adds `strength` to the field heroes and follows `use_purse` before the fight, in either order. Golden Edge (field) is a flat hit bonus in `FlatHits` that follows `purse` live.

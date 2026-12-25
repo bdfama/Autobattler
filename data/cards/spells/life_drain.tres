@@ -15,7 +15,7 @@ per_level = 16
 script = ExtResource("3_jca87")
 amount = 20
 per_level = 6
-target = 5
+target = 11
 
 [resource]
 script = ExtResource("4_6spmw")

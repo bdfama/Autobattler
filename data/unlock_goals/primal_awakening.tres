@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"primal_awakening"
-text = "Stop 12,000 damage with Shield and Block across all runs"
+text = "Stop 1,500 damage with Shield and Block across all runs"
 event = &"stopped"
-need = 12000
+need = 1500

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"war_chest"
+display_name = "War Chest"
+description = "On the bench: all heroes start with 1 Strength for every 25 gold you hold, at most 4 per hero level."
+for_items = false
+stackable = false
+rule = &"war_chest"
+passive = true
+pool_classes = Array[int]([1, 3])

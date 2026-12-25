@@ -156,6 +156,8 @@ static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 	for effect in unit.ability_effects:
 		if effect == null or not effect.targets_enemies():
 			continue
+		if sim.marks != null and _hits_of(effect) > 1:
+			sim.marks.begin_volley(unit)
 		for i in _hits_of(effect):
 			var targets: Array[BattleUnit] = []
 			if effect.target == Effect.Target.RANDOM_ENEMY:
@@ -171,6 +173,8 @@ static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 					var more := hit(sim, unit, target, (effect as DamageEffect).amount_against(sim, target, unit.level - 1), false) \
 						if effect is DamageEffect else 0
 					damage[target] = int(damage.get(target, 0)) + more
+		if sim.marks != null:
+			sim.marks.end_volley(unit)
 	return {"name": unit.ability_name, "text": ability_text(unit), "boss": false, "targets": _rows(damage)}
 
 

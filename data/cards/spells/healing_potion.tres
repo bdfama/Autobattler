@@ -7,14 +7,14 @@
 
 [sub_resource type="Resource" id="Resource_4n4cj"]
 script = ExtResource("2_0we4o")
-amount = 19
-per_level = 7
+amount = 16
+per_level = 6
 target = 4
 
 [sub_resource type="Resource" id="Linger"]
 script = ExtResource("2_0we4o")
-amount = 20
-per_level = 6
+amount = 16
+per_level = 5
 target = 4
 
 [resource]

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"golden_edge"
+display_name = "Golden Edge"
+description = "Every hit deals +1 damage for every 20 gold you hold, at most 6 per hero level."
+for_items = false
+stackable = false
+rule = &"golden_edge"
+passive = true
+pool_classes = Array[int]([0, 2, 4])
