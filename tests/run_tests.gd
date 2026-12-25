@@ -152,6 +152,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/hero_kit_tests.gd").new(self).run() # kits
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/steer_tests.gd").new(self).run()) # steer
 	if _mine(): load("res://tests/gear_relic_tests.gd").new(self).run() # gear and element relics
+	if _mine(): load("res://tests/legendary_item_tests.gd").new(self).run() # legendary items
 	if _mine(): load("res://tests/start_relic_tests.gd").new(self).run() # start relics
 	if _mine(): load("res://tests/david_tests.gd").new(self).run() # david: prices, fast win gold, one hero, ready decks
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
@@ -184,6 +185,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/ban_run_tests.gd").new(self).run() # bans and tricks
 	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
 	if _mine(): preload("res://tests/shop_tests.gd").new(self).run() # shop after every fight
+	if _mine(): preload("res://tests/item_rule_tests.gd").new(self).run() # item_rule: items once, one Legendary
 	if _mine(): preload("res://tests/run_build_tests.gd").new(self).run() # run build: start relic, prices, boss epics, shop fit
 	if _mine(): await load("res://tests/shop_ui_tests.gd").new(self).run() # shop screen and lock
 	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
@@ -2050,12 +2052,8 @@ func _test_skill_fusing() -> void:
 	check(run.has_pending_level_up(), "fusing gives a perk pick")
 	check(nova.get_display_name() == "Magma Eruption Lv3", "named after the combo: " + nova.get_display_name())
 	check(nova.get_description().contains("Magma Eruption"), "fused text: " + nova.get_description())
-	check(run.level_after_acquire(spike.data) == 4, "the part is still owned")
-	run.acquire(spike.data)
-	check(run.bag() == [nova] and nova.level == 3 and nova.part_level == 4, "copies level their own half")
+	check(not run.can_acquire(spike.data) and not run.can_acquire(nova.data), "both halves are still owned")
 	check(nova.get_display_name().ends_with("Lv3"), "a combo shows its weakest half")
-	run.acquire(nova.data)
-	check(nova.level == 4, "the other half levels too")
 	var fresh := CardInstance.new(card("fire_nova"))
 	var other := CardInstance.new(card("test_spike"))
 	run.deck.assign([fresh, other])

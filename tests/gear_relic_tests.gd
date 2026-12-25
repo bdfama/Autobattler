@@ -63,7 +63,7 @@ func _items() -> Array:
 
 
 func _test_all_items() -> void:
-	t.check(_items().size() == 32, "32 items: %d" % _items().size())
+	t.check(_items().size() == 36, "36 items: %d" % _items().size())
 	for item: CardData in _items():
 		t.check(not item.build_description(2).contains("{") and item.art != null, "%s has a full text and a picture" % item.id)
 		t.check(item.gear_skill != &"" or item.bonus_strength == 0, "%s: no old stats" % item.id)
@@ -96,7 +96,6 @@ func _test_stats() -> void:
 	var sim := BattleSim.new(t.lib.rules, 100, 100, [], t.lib.encounters[&"imp_legion"], 1, [] as Array[RelicData], 1, 1, you)
 	t.check(sim.commander.strength == 20, "Arcane Mind on you: Strength %d" % sim.commander.strength)
 	t.check(CardData.gear_percent(40, 1) == 40 and CardData.gear_percent(40, 3) == 80, "half as much again per level")
-	t.check(not t.card("twin_soul").gear_grows() and t.card("glass_heart").gear_grows() == false and t.card("storm_coil").gear_grows(), "what a second copy helps")
 
 
 func _test_rules() -> void:

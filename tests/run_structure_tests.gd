@@ -30,7 +30,6 @@ func run() -> void:
 	_test_full_pick()
 	_test_death()
 	_test_one_hero_pick()
-	_test_gear_level()
 	_test_map()
 	_test_slots()
 	_test_mage_rewards()
@@ -237,16 +236,6 @@ func _test_one_hero_pick() -> void:
 		and run_state.next_pick()["options"].size() == 3, "two fell and the boss pays a hero: one pick of three: %s" % [_kinds()])
 	run_state.take_pick(0)
 	t.check(run_state.next_pick().is_empty(), "and that is all")
-
-
-func _test_gear_level() -> void:
-	run_state.start_run(warrior, 14)
-	var skill: CardData = db.library.cards[&"fire_attack"]
-	t.check(run_state.level_after_acquire(skill) == 1, "new while it waits in the reserve")
-	run_state.acquire(skill)
-	t.check(run_state.level_after_acquire(skill) == 2, "then a level up")
-	run_state.acquire(skill)
-	t.check(run_state.bag().size() == 1 and run_state.bag()[0].level == 2, "one skill, level 2")
 
 
 func _test_map() -> void:

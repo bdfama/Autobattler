@@ -30,6 +30,8 @@ const EYE_SHARE := 0.5
 const FIRE_MAGIC := 0.5
 const SKIN_DEFENSE := 2.0
 const ASH_BURN := 5
+const TRINITY_FACTOR := 2.5
+const RAIL_EVERY := 4
 
 var _skills_used: int = 0
 var _water_played: int = 0
@@ -124,6 +126,30 @@ func on_turn_end(sim: BattleSim) -> void:
 			_do(sim, unit, &"evergreen", func() -> void: sim.add_status(weakest, BattleUnit.Status.REGEN, EVERGREEN_REGEN))
 		if _has(unit, &"crown_of_ash"):
 			_do(sim, unit, &"crown_of_ash", func() -> void: sim.add_status(unit, BattleUnit.Status.BURN, ASH_BURN))
+		if unit.gear_rules.has(&"mirror_bulwark"):
+			_mirror(sim, unit)
+
+
+## Mirror Bulwark: the Shield that is about to go hits the nearest enemy.
+func _mirror(sim: BattleSim, unit: BattleUnit) -> void:
+	var foe := _nearest(sim, unit.cell)
+	if unit.shield > 0 and foe != null:
+		_do(sim, unit, &"mirror_bulwark", func() -> void:
+			sim.relic_damage(unit, foe, unit.shield, CardData.Element.WATER))
+
+
+## Thorns as they count for this unit: Thornheart doubles them.
+static func thorns(unit: BattleUnit) -> int:
+	return unit.get_status(BattleUnit.Status.THORNS) * (2 if unit.gear_rules.has(&"thornheart") else 1)
+
+
+## What the basic attack that lands now hits for; uses up Trinity.
+func swing(sim: BattleSim, unit: BattleUnit) -> int:
+	if not unit.flags.has("trinity"):
+		return unit.attack
+	unit.flags.erase("trinity")
+	_do(sim, unit, &"trinity", func() -> void: pass)
+	return roundi(unit.attack * TRINITY_FACTOR)
 
 
 ## First Shadow.
@@ -201,6 +227,8 @@ func on_skill(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.team != BattleSim.Team.PLAYER or _busy:
 		return
 	_skills_used += 1
+	if unit.gear_rules.has(&"trinity"):
+		unit.flags["trinity"] = true
 	for owner in _owners(sim, &"generator"):
 		_do(sim, owner, &"generator", func() -> void: _strengthen(sim, [owner] as Array[BattleUnit], GENERATOR_STRENGTH))
 	if _skills_used % OATH_EVERY == 0:
@@ -243,14 +271,24 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 				if other != foe and BattleSim.cells_apart(other.cell, foe.cell) <= 1 and not sim.finished:
 					sim.deal_damage(unit, other, maxi(roundi(strength * SPLASH_SHARE), 1)))
 	if _has(unit, &"piercing_shots") and unit.attacks_made % PIERCE_EVERY == 0:
-		_do(sim, unit, &"piercing_shots", func() -> void:
-			for other in sim.living(BattleSim.Team.ENEMY):
-				if other != foe and other.cell.y == foe.cell.y and not sim.finished:
-					sim.deal_damage(unit, other, strength))
+		_pierce(sim, unit, &"piercing_shots", foe, strength)
+	if unit.gear_rules.has(&"longwatch_rail") and unit.attacks_made % RAIL_EVERY == 0:
+		_pierce(sim, unit, &"longwatch_rail", foe, strength)
 	if _has(unit, &"static") and unit.attacks_made % STATIC_EVERY == 0 and foe.is_alive():
 		_do(sim, unit, &"static", func() -> void: sim.add_status(foe, BattleUnit.Status.SHOCK, 1))
 	if unit.gear_rules.has(&"fire_attack") and foe.is_alive() and unit.skill_magic > 0 and not sim.finished:
 		sim.relic_damage(unit, foe, maxi(roundi(unit.skill_magic * FIRE_MAGIC), 1), CardData.Element.FIRE)
+	if unit.gear_rules.has(&"thornheart") and foe.is_alive() and thorns(unit) > 0 and not sim.finished:
+		_do(sim, unit, &"thornheart", func() -> void:
+			sim.relic_damage(unit, foe, thorns(unit) * BattleUnit.THORNS_POWER, CardData.Element.EARTH))
+
+
+## The rest of the row of `foe` takes the same hit.
+func _pierce(sim: BattleSim, unit: BattleUnit, rule: StringName, foe: BattleUnit, strength: int) -> void:
+	_do(sim, unit, rule, func() -> void:
+		for other in sim.living(BattleSim.Team.ENEMY):
+			if other != foe and other.cell.y == foe.cell.y and not sim.finished:
+				sim.deal_damage(unit, other, strength))
 
 
 ## After any hit that reached its target. `removed`: HP it took.

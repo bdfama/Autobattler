@@ -531,7 +531,7 @@ func _cast_bark_up(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 func _cast_thorn_burst(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 	var unit: BattleUnit = made["unit"]
 	var near := _near(sim, unit.cell, int(made["data"].value("reach")))
-	var amount := roundi(unit.get_status(BattleUnit.Status.THORNS) * BattleUnit.THORNS_POWER * made["data"].value("times"))
+	var amount := roundi(HeroRules.thorns(unit) * BattleUnit.THORNS_POWER * made["data"].value("times"))
 	_show(core, sim, made, near)
 	if amount > 0:
 		core._dual(sim, made, near, amount, false)

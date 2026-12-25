@@ -173,10 +173,10 @@ func get_shop_price() -> int:
 	return shop_price if shop_price > 0 else DEFAULT_PRICES[rarity]
 
 
-## Heroes, items and skills merge into one card. Spells keep separate copies in the deck, but
-## a new copy during a run upgrades all of them (RunState.acquire).
+## A new copy of a hero levels up the one you own. Spells keep separate copies in the deck, but
+## a new copy during a run upgrades all of them (RunState.acquire). Items exist once (ItemRules).
 func merges() -> bool:
-	return kind == Kind.HERO or kind == Kind.ITEM or kind == Kind.SKILL
+	return kind == Kind.HERO
 
 
 ## Spells and player cards are cast during the fight.
@@ -413,12 +413,6 @@ static func gear_percent(percent: int, level: int) -> int:
 ## Strength an item gives You: You have no ATTACK, MAGIC or DEFENSE of your own.
 func your_strength(level: int) -> int:
 	return gear_percent(bonus_attack_percent + bonus_magic_percent + bonus_defense_percent, level) / 2
-
-
-## Whether a second copy makes this item stronger.
-func gear_grows() -> bool:
-	return gear_rule == &"" or bonus_attack_percent + bonus_magic_percent + bonus_defense_percent + bonus_hp_percent + bonus_crit > 0 \
-			or bonus_attacks > 0.0
 
 
 func _granted_text(level: int) -> String:

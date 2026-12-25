@@ -2323,7 +2323,7 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		_emit("miss", {"source": unit.id, "target": foe.id})
 		return
 	gold_rules.on_attack(unit) # Before the damage: the last hit of a fight still pays.
-	var strength := unit.attack
+	var strength := unit.attack if hero_rules == null else hero_rules.swing(self, unit)
 	var previous_source := _source
 	_source = attack_source
 	var twin := tile_rules.twin_percent(unit) if tile_rules != null else 0.0
@@ -4259,7 +4259,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		"effect": signi(int(signf(wheel - 1.0)))})
 	if source.team == Team.PLAYER and target.team == Team.ENEMY:
 		biggest_hit = maxi(biggest_hit, hp_loss)
-	var thorns := target.get_status(BattleUnit.Status.THORNS)
+	var thorns := HeroRules.thorns(target)
 	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
 		var previous_source := _source
