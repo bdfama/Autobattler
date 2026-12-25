@@ -148,6 +148,8 @@ func _initialize() -> void:
 	if _mine(): await _test_victory_interest()
 	if _mine(): await _test_music()
 	if _mine(): preload("res://tests/hero_kit_tests.gd").new(self).run() # kits
+	if _mine(): preload("res://tests/bought_level_tests.gd").new(self).run() # bought_level: arrivals, Retrain, merged level-ups
+	if _mine(): await load("res://tests/bought_level_ui_tests.gd").new(self).run() # bought_level ui: Retrain in the shop, merged level-up panel
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/steer_tests.gd").new(self).run()) # steer
 	if _mine(): load("res://tests/gear_relic_tests.gd").new(self).run() # gear and element relics
 	if _mine(): load("res://tests/flat_number_tests.gd").new(self).run() # flatnumbers

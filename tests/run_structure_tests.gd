@@ -214,7 +214,8 @@ func _test_death() -> void:
 	save_script.file_path = file
 	run_state.owns_save = false
 	run_state.take_pick(run_state.next_pick()["options"].find(picked))
-	t.check(run_state.heroes().back().level == 2 and run_state.pending_level_ups.size() == 2, "with a choice for both levels: %d" % run_state.pending_level_ups.size())
+	t.check(run_state.heroes().back().level == 2 and run_state.pending_level_ups.is_empty() and run_state.heroes().back().perks.size() == 2,
+			"its choices for both levels are made: %d" % run_state.heroes().back().perks.size())
 	t.check(run_state.replacement_level(0, 3) == 1 and run_state.replacement_level(4, 3) == 2
 		and run_state.replacement_level(2, 1) == 1, "replacement levels")
 
