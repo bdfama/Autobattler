@@ -390,6 +390,8 @@ func _stun(sim: BattleSim, effect: Dictionary, foe: BattleUnit) -> void:
 
 ## Monsoon: marked with Water again, unless it reacted a moment ago.
 func _wet(sim: BattleSim, foes: Array[BattleUnit]) -> void:
+	if not BattleSim.hero_pairs:
+		return
 	for foe in foes:
 		if foe.is_alive() and foe.mark != CardData.Element.WATER and sim.tick >= int(foe.flags.get("rain_ready", 0)):
 			sim.set_mark(foe, CardData.Element.WATER)
@@ -541,7 +543,7 @@ func swallows(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 ## Shortest time between two reactions on an enemy in the rain; 0 = no rain.
 func rain_cooldown(turn_ticks: int) -> int:
 	var effect := _any(&"rain")
-	return 0 if effect.is_empty() else roundi(effect["cast"]["data"].value("cooldown") * turn_ticks)
+	return 0 if effect.is_empty() or not BattleSim.hero_pairs else roundi(effect["cast"]["data"].value("cooldown") * turn_ticks)
 
 
 ## After a basic attack that hit: mortar shot and the twin's attack.

@@ -129,3 +129,9 @@ func _test_no_pairs_of_heroes(run_state: Node) -> void:
 		t.check(sim._outlook(CardData.Element.EARTH, 1, CardData.ComboType.CHAIN)["skill_name"] != "", "a card from the hand still does")
 		sim._count_card(CardData.Element.EARTH, 0, CardData.ComboType.CHAIN, false)
 		t.check(not sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "skill"), "and nothing goes off")
+	var steam: RelicData = t.lib.relics[&"steam_engine_core"]
+	sim = BattleSim.new(t.lib.rules, 50, 50, [t._hero("ember_knight", Vector2i(3, 5))], t.lib.encounters[&"slimes"], 1, [steam] as Array[RelicData], 1)
+	sim.start()
+	var blast: SkillComboData = sim._combo_for(CardData.Element.FIRE, CardData.Element.WATER)
+	sim._cast_pair(blast, &"break")
+	t.check(sim.units[0].bonus_of("taken") < 0.0, "Steam Blast from your cards feeds the Steam Engine")

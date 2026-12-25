@@ -1110,11 +1110,13 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 				add_timed(sim, hero, "mregen", val(&"photosynthesis", "mana"), 1.0)
 		sim.restore_source(as_photosynthesis)
 		_flash(sim, &"photosynthesis")
-	if has(&"cross_wire") and unit.is_merged() and unit.card != null:
-		var other := unit.part_element if element == unit.element else int(unit.element)
-		for foe in foes:
-			if foe.is_alive() and not sim.finished:
-				sim.mark_enemy(unit, foe, other)
+	if has(&"thief") and not foes.is_empty() and foes[0].is_alive():
+		unit.flags["thief"] = int(foes[0].element)
+		unit.flags["thief_foe"] = foes[0].id
+		unit.flags["thief_until"] = sim.tick + sim.ticks(val(&"thief", "turns"))
+		if _ready_for(sim, "thief" + unit.id, val(&"thief", "turns")):
+			add_timed(sim, unit, "taken", val(&"thief", "cost_taken"), val(&"thief", "turns"))
+		_flash(sim, &"thief")
 	if has(&"turret"):
 		var goal: BattleUnit = null
 		for foe in sim.living(BattleSim.Team.ENEMY):
@@ -1134,17 +1136,20 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 		add_timed(sim, unit, "mregen", -val(&"debt", "cost_mana"), val(&"debt", "cost_turns"))
 
 
-func can_react(unit: BattleUnit) -> bool:
-	if has(&"pacifist") and not unit.is_commander and unit.data.unit_class == UnitData.UnitClass.CLERIC and val(&"pacifist", "cost_no_react") > 0.0:
-		return false
-	return not (has(&"monochrome") and unit.flags.get("mono", false) and val(&"monochrome", "cost_no_react") > 0.0)
-
-
 func reaction_factor(source: BattleUnit, combo: SkillComboData) -> float:
 	var percent := source.bonus_of("react")
 	if has(&"eclipse_battery") and CardData.Element.DARK in [combo.element_a, combo.element_b]:
 		percent += val(&"eclipse_battery", "react")
 	return 1.0 + percent / 100.0
+
+
+## A skill of two elements went off: a reaction, or from cards you played (BattleSim._cast_pair).
+func on_pair(sim: BattleSim, pair: SkillComboData) -> void:
+	if has(&"steam_engine") and pair.id == &"steam_blast":
+		for hero in _heroes(sim):
+			add_timed(sim, hero, "mregen", val(&"steam_engine", "mana"), val(&"steam_engine", "turns"))
+			add_timed(sim, hero, "taken", -val(&"steam_engine", "taken"), val(&"steam_engine", "turns"))
+		_flash(sim, &"steam_engine")
 
 
 func on_reaction(sim: BattleSim, source: BattleUnit, target: BattleUnit, combo: SkillComboData, old_mark: int) -> void:
@@ -1156,17 +1161,7 @@ func on_reaction(sim: BattleSim, source: BattleUnit, target: BattleUnit, combo: 
 		if next != null and next.mark == CardData.Element.NEUTRAL and sim.cells_apart(next.cell, target.cell) <= 2:
 			sim.set_mark(next, old_mark)
 		_flash(sim, &"chain")
-	if has(&"thief") and target.is_alive() and not source.is_commander:
-		source.flags["thief"] = int(target.element)
-		source.flags["thief_foe"] = target.id
-		source.flags["thief_until"] = sim.tick + sim.ticks(val(&"thief", "turns"))
-		add_timed(sim, source, "taken", val(&"thief", "cost_taken"), val(&"thief", "turns"))
-		_flash(sim, &"thief")
-	if has(&"steam_engine") and combo.id == &"steam_blast":
-		for hero in _heroes(sim):
-			add_timed(sim, hero, "mregen", val(&"steam_engine", "mana"), val(&"steam_engine", "turns"))
-			add_timed(sim, hero, "taken", -val(&"steam_engine", "taken"), val(&"steam_engine", "turns"))
-		_flash(sim, &"steam_engine")
+	on_pair(sim, combo)
 	if has(&"overgrowth_static") and combo.id == &"dawn_bloom" and target.is_alive():
 		var as_overgrowth_static := _as(sim, &"overgrowth_static")
 		sim.relic_damage(source, target, roundi(val(&"overgrowth_static", "damage") + 10 * source.level), CardData.Element.LIGHT)

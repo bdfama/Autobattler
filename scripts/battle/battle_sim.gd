@@ -1375,6 +1375,8 @@ func _cast_pair(pair: SkillComboData, kind: StringName, level: int = 0) -> void:
 	for effect in pair.effects:
 		if effect != null:
 			effect.apply(self, commander, level - 1, target if effect.targets_enemies() else null)
+	if relic_rules != null and not finished:
+		relic_rules.on_pair(self, pair)
 	_current_element = previous[0]
 	_magic = previous[1]
 	_caster = previous[2]
@@ -3770,9 +3772,17 @@ static func element_factor(p_rules: GameRules, attack_element: int, target_eleme
 	return 1.0
 
 
+## Whether hits of this unit mark enemies and set off reactions: You (your cards) and totems do,
+## heroes and what they summon only with GameRules.hero_element_pairs.
+func mixes_elements(source: BattleUnit) -> bool:
+	return hero_pairs or source.is_commander or source.is_totem()
+
+
 ## Player-side elemental damage marks an enemy; a different element on a marked enemy
 ## consumes the mark and sets off the matching combo at reduced power.
 func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> void:
+	if not mixes_elements(source):
+		return
 	var mark_bonus := 0
 	if _spell_level(CardData.SpellGroup.DAMAGE) >= 2:
 		mark_bonus = 30 if _spell["level"] >= 4 else 15
@@ -3786,8 +3796,6 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	if rain > 0 and tick < int(target.flags.get("rain_ready", 0)):
 		return
 	var combo := _combo_for(target.mark, element) if target.mark != CardData.Element.NEUTRAL else null
-	if relic_rules != null and not relic_rules.can_react(source):
-		combo = null
 	if combo == null:
 		target.mark = element
 		target.mark_bonus = mark_bonus

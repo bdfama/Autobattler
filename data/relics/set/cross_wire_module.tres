@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"cross_wire"
-values = {"mana": 10.0}
+values = {"mana": 25.0}
 mods = Array[Dictionary]([{"who": "merged", "when": "always", "stat": "maxmana", "value": "-mana"}])
-text = "Skills of merged heroes also mark with the element of their other half, so they set off their own reactions. Their skills are ready {mana}% sooner."
+text = "Skills of merged heroes are ready {mana}% sooner."
 growth = 0
 max_stacks = 0
 needs = "merged"
