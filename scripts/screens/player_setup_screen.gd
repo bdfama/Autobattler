@@ -26,6 +26,9 @@ const MINI := 60.0
 const DECK_TOP := 142.0
 const EMBERS := 30
 const LOCKED_TINT := Color(0.42, 0.42, 0.46)
+## The two groups of the skill tab, and the text box below their tiles.
+const SKILL_GROUPS: Array[String] = ["Ultimate", "Signature"]
+const SKILL_TEXT := Rect2(0, 172, WIDTH, 226)
 
 var player_class: PlayerClassData
 var tab: Tab = Tab.SKILLS
@@ -254,14 +257,13 @@ func _fill_skills() -> void:
 		head.position = Vector2(x, 8)
 		head.add_theme_constant_override("separation", 7)
 		_panel.add_child(head)
-		var types: Array = [CardData.ComboType.DETONATE] if slot == 0 else [CardData.ComboType.CHAIN, CardData.ComboType.BRIDGE]
-		for i in types.size():
-			if i > 0:
-				head.add_child(UiKit.heading("or", 18, UiKit.INK))
-			head.add_child(CardFace.combo_icon(types[i], 26))
-			head.add_child(UiKit.heading(CardData.combo_type_name(types[i]), 18, UiKit.INK))
+		head.name = SKILL_GROUPS[slot]
+		head.add_child(UiKit.heading(SKILL_GROUPS[slot], 22, UiKit.GOLD))
+		var choose := UiKit.label("choose 1", 16, UiKit.MUTED)
+		choose.size_flags_vertical = Control.SIZE_SHRINK_END
+		head.add_child(choose)
 		for skill in player_class.skill_pool:
-			if skill.combo_type in types:
+			if skill.ultimate == (slot == 0):
 				var tile := _skill_tile(skill, chosen.has(skill), KEYS[slot], side)
 				tile.position = Vector2(x, 46)
 				_panel.add_child(tile)
@@ -307,28 +309,77 @@ func _show_skill(skill: CardData) -> void:
 
 
 func _skill_text() -> Control:
-	var box := _plate("SkillText", Rect2(0, 184, WIDTH, 144))
+	var box := _plate("SkillText", SKILL_TEXT)
 	var head := HBoxContainer.new()
-	head.position = Vector2(18, 12)
+	head.position = Vector2(18, 10)
 	head.add_theme_constant_override("separation", 9)
 	head.add_child(MultView.element_icon(shown_skill.element, 26))
 	head.add_child(UiKit.heading(shown_skill.display_name, 22))
 	head.add_child(CardFace.combo_icon(shown_skill.combo_type, 26))
 	box.add_child(head)
-	var seconds := UiKit.label(GameRules.ready_every_text(shown_skill.player_charge_turns()), 16, UiKit.MUTED)
+	var seconds := UiKit.label(SkillInfo.ULTIMATE_LINE if shown_skill.ultimate
+		else GameRules.ready_every_text(shown_skill.player_charge_turns()), 16, UiKit.MUTED)
 	seconds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	seconds.position = Vector2(WIDTH - 218, 15)
+	seconds.position = Vector2(WIDTH - 218, 13)
 	seconds.size = Vector2(200, 24)
 	box.add_child(seconds)
-	var words := RulesText.create(shown_skill.build_description(1), shown_skill.element, WIDTH - 36, 17)
+	var text := "Choose one each time." if not shown_skill.choices.is_empty() else shown_skill.build_description(1)
+	var words := RulesText.create(text, shown_skill.element, WIDTH - 36, 17)
 	words.name = "Words"
-	words.position = Vector2(18, 48)
+	words.position = Vector2(18, 44)
 	box.add_child(words)
+	if shown_skill.ultimate:
+		_add_awakenings(box)
+	for i in shown_skill.choices.size():
+		_add_form(box, shown_skill.choices[i], 74.0 + i * 56.0)
 	if not SaveManager.is_skill_unlocked(shown_skill):
 		var goal := _goal_row(shown_skill.id)
-		goal.position = Vector2(18, 104)
+		goal.position = Vector2(18, SKILL_TEXT.size.y - 36)
 		box.add_child(goal)
 	return box
+
+
+## What each boss adds to the ultimate, and how its meter fills.
+func _add_awakenings(box: Control) -> void:
+	var color := UiKit.element_color(shown_skill.element)
+	var y := 96.0
+	for stage in range(1, UltimateRules.STAGES + 1):
+		var row := HBoxContainer.new()
+		row.name = "Awakening_%d" % stage
+		row.position = Vector2(14, y)
+		row.add_theme_constant_override("separation", 6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(AwakeningPopup.gem(true, color))
+		var boss := UiKit.heading("Boss %d" % stage, 16, color.lightened(0.45))
+		boss.custom_minimum_size.x = 52
+		row.add_child(boss)
+		var words := RulesText.create(shown_skill.awakening_text(stage), shown_skill.element, WIDTH - 116, 15)
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(words)
+		box.add_child(row)
+		y += 28.0
+	if SaveManager.is_skill_unlocked(shown_skill):
+		var meter := UiKit.label("Meter: %s. It stays between fights." % SkillInfo.meter_text(shown_skill), 15, UiKit.MUTED)
+		meter.name = "Meter"
+		meter.position = Vector2(18, SKILL_TEXT.size.y - 36)
+		box.add_child(meter)
+
+
+## One of the cards a skill lets you choose from: picture, name and text.
+func _add_form(box: Control, form: CardData, y: float) -> void:
+	var color := UiKit.element_color(form.element)
+	var art := FormChoice.round_art(form.art, Vector2(44, y + 24), 48, Color.WHITE, color)
+	art.name = "Form_%s" % form.id
+	box.add_child(art)
+	var title := HBoxContainer.new()
+	title.position = Vector2(80, y)
+	title.add_theme_constant_override("separation", 7)
+	title.add_child(MultView.element_icon(form.element, 20))
+	title.add_child(UiKit.heading(form.display_name, 17, color.lightened(0.45)))
+	box.add_child(title)
+	var words := RulesText.create(form.build_description(1), form.element, WIDTH - 100, 16)
+	words.position = Vector2(80, y + 24)
+	box.add_child(words)
 
 
 ## Padlock, what to do for it, and how far you are.

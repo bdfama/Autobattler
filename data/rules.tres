@@ -19,5 +19,7 @@ enemy_skill_end = Array[float]([2.8, 4.5, 7.0, 9.5])
 eternal_hp_growth = 1.06
 eternal_attack_growth = 1.06
 mult_gain_per_act = Array[float]([1.0, 1.2, 1.4, 1.5])
+ultimate_turn_cap = 18.0
+ultimate_recipe_charge = 25.0
 max_hand_size = 8
 min_steps_per_turn = 2.0

@@ -438,7 +438,9 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 	if recipe.charge_own_skills:
 		for i in sim.player_skills.size():
 			var full := sim.player_skills[i].data.player_charge_turns()
-			if sim._player_charge[i] < full and not sim.is_own_skill_locked(i):
+			if sim.player_skills[i].data.ultimate:
+				sim.ultimates.fill(sim, sim.rules.ultimate_recipe_charge)
+			elif sim._player_charge[i] < full and not sim.is_own_skill_locked(i):
 				sim._player_charge[i] = full
 				sim._emit("player_skill_ready", {"index": i})
 	sim._caster = previous[0]

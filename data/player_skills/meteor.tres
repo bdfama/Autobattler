@@ -3,32 +3,35 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/supernova_core.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/player_skill_effect.gd" id="x0"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("damage_effect")
-amount = 20
-per_level = 10
-target = 2
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("apply_status_effect")
-status = 0
-stacks = 3
-per_level = 2
+script = ExtResource("x0")
+mode = 2
+text = "A meteor of {damage} damage for each card played this fight ({least} to {most}), spread over the enemies"
+values = {
+"damage": 14.0,
+"damage_per_level": 5.0,
+"least": 3,
+"most": 20,
+"burn": 1,
+"more": 2,
+"moon": 5
+}
 target = 2
 
 [resource]
 script = ExtResource("c")
 id = &"meteor"
-display_name = "Meteor"
+display_name = "Starfall"
 kind = 3
 element = 3
 combo_type = 2
 rarity = 2
-cost = 2
+cost = 0
 art = ExtResource("a")
 flavor_text = "The sky answers."
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
+effects = Array[ExtResource("e")]([SubResource("E0")])
+ultimate = true
+awakenings = Array[String](["Each meteor leaves {burn} Burn.", "A meteor that kills brings {more} more.", "The last one is the moon: it hits all enemies for {moon} meteors."])
 in_reward_pool = false

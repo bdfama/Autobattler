@@ -137,10 +137,21 @@ var _events: Array[Dictionary] = []
 ## The player's gear holder; null = no You rules (no own attacks).
 var _you: CardInstance = null
 var _you_fights: bool = false
-## Your own skills, and how many turns each has charged (full = ready).
+## Your own skills, and how many turns each has charged (full = ready; an ultimate has a meter instead).
 var player_skills: Array[CardInstance] = []
 var _player_charge: Array[int] = []
 var skill_rules := PlayerSkillRules.new()
+var ultimates := UltimateRules.new()
+## The meter of your ultimate, 0..100; RunState takes it to the next fight.
+var ultimate_charge: float:
+	get:
+		return ultimates.charge
+	set(value):
+		ultimates.charge = value
+## Skill -> the cards you can choose from when you play it (CardData.choices).
+var _own_choices: Dictionary = {}
+## A card from the hand resolves in the turn of a Totality: its damage reaches every enemy.
+var _total: bool = false
 ## What happened so far, for cards that grow with a build.
 var counts := FightCounts.new()
 var _hero_count: int = 0
@@ -559,7 +570,10 @@ func skill_refusal(unit: BattleUnit) -> String:
 func own_skill_refusal(index: int) -> String:
 	if is_own_skill_locked(index):
 		return "Locked by the %s" % trick_rules.data.display_name
-	return card_refusal(player_skills[index]) if index >= 0 and index < player_skills.size() else ""
+	if index < 0 or index >= player_skills.size():
+		return ""
+	var refusal := card_refusal(player_skills[index])
+	return refusal if refusal != "" else skill_rules.refusal(self, player_skills[index].data)
 
 
 ## Putting `card` in the recipe slot; null asks for the slot itself.
@@ -571,7 +585,20 @@ func slot_refusal(card: CardInstance) -> String:
 
 ## Energy on top of what `card` costs. Own skills and bond cards are no cards of the deck.
 func extra_cost(card: CardInstance) -> int:
-	return trick_rules.extra_cost() if trick_rules != null and not player_skills.has(card) and not is_bond_card(card) else 0
+	return trick_rules.extra_cost() if trick_rules != null and not is_own_skill(card) and not is_bond_card(card) else 0
+
+
+## One of your own skills, or a card one of them lets you choose.
+func is_own_skill(card: CardInstance) -> bool:
+	return player_skills.has(card) or _own_choices.values().any(func(cards: Array) -> bool: return cards.has(card))
+
+
+## The cards own skill `index` lets you choose from, for play_player_skill() and outlook(); empty for most.
+func own_skill_choices(index: int) -> Array[CardInstance]:
+	var result: Array[CardInstance] = []
+	if index >= 0 and index < player_skills.size():
+		result.assign(_own_choices.get(player_skills[index], []))
+	return result
 
 
 func is_own_skill_locked(index: int) -> bool:
@@ -610,12 +637,18 @@ func gold_rows() -> Array[Dictionary]:
 
 
 ## Gives You your own skills; call before start(). They start partly charged and grow with the world.
-func use_player_skills(cards: Array[CardData]) -> void:
+## `p_ultimate_charge` is what the meter of the ultimate had left after the last fight.
+func use_player_skills(cards: Array[CardData], p_ultimate_charge: float = 0.0) -> void:
 	player_skills.clear()
 	_player_charge.clear()
+	_own_choices.clear()
 	for data in cards:
-		player_skills.append(CardInstance.new(data, clampi(_act_number, 1, rules.max_level)))
+		var card := CardInstance.new(data, clampi(_act_number, 1, rules.max_level))
+		player_skills.append(card)
 		_player_charge.append(mini(rules.player_skill_start_turns, data.player_charge_turns()))
+		if not data.choices.is_empty():
+			_own_choices[card] = data.choices.map(func(c: CardData) -> CardInstance: return CardInstance.new(c, card.level))
+	ultimates.setup(player_skills, p_ultimate_charge)
 
 
 ## Heroes that are not on the board but give their skill cards; call before start().
@@ -976,7 +1009,7 @@ func _drawn_to(unit: BattleUnit) -> BattleUnit:
 
 ## Whether a BACKLINE hunter jumps to its next target instead of walking.
 func will_jump(unit: BattleUnit) -> bool:
-	return is_hunter(unit) and unit.flags.has("jump_at") and _drawn_to(unit) == null
+	return is_hunter(unit) and unit.flags.has("jump_at") and _drawn_to(unit) == null and not skill_rules.draws(unit)
 
 
 ## The turn starts to run: every hunter looks up its target again, as it was announced.
@@ -1152,6 +1185,8 @@ func _next_turn() -> void:
 		trick_rules.on_turn_end(self)
 		if finished:
 			return
+	skill_rules.on_turn_end(self)
+	ultimates.on_turn_end()
 	_emit("turn_end", {"turn": turn})
 	planning = true
 	counts.cards_this_turn = 0
@@ -1200,7 +1235,7 @@ func _charge_turn() -> void:
 		else:
 			gain_mana(unit, amount)
 	for i in player_skills.size():
-		var full := player_skills[i].data.player_charge_turns()
+		var full := player_skills[i].data.player_charge_turns() # 0 for an ultimate
 		if _player_charge[i] < full and not is_own_skill_locked(i):
 			_player_charge[i] += 1
 			if _player_charge[i] == full:
@@ -1376,8 +1411,9 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
 	var outer_skill := begin_skill()
-	var from_hand := not player_skills.has(card)
+	var from_hand := not is_own_skill(card)
 	if from_hand:
+		ultimates.on_played(self, &"card", card.data.combo_type)
 		skill_rules.count_spell(int(card.data.element))
 		if not is_bond_card(card):
 			if ban_rules != null:
@@ -1395,13 +1431,14 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_aim_radius = radius
 	_aim_shape = card.data.aim_shape
 	_aim_enemies = card.data.aims_at_enemies()
-	if from_hand and aim != NO_AIM and skill_rules.take_wide():
+	_total = from_hand and skill_rules.wide
+	if _total and aim != NO_AIM:
 		_aim_radius = PlayerSkillRules.WHOLE_FIELD
 		_aim_shape = CardData.AimShape.CIRCLE
 	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
 		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": [], "deaths": counts.enemy_deaths}
 	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
-	if totem_rules != null:
+	if totem_rules != null and not card.data.ultimate:
 		casts += totem_rules.on_spell(self, card.data)
 	gold_rules.casting = card
 	for _cast in casts:
@@ -1428,6 +1465,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 			if unit.team == Team.PLAYER and unit.is_alive():
 				add_mana(unit, GameRules.charge_share(10))
 	_spell = {}
+	_total = false
 	_aim = NO_AIM
 	_chosen = null
 	for perk in card.perks:
@@ -1639,8 +1677,11 @@ func card_picks(card: CardInstance) -> Array[BattleUnit]:
 		return result
 	if Effect.any_picks_enemy(card.data.effects):
 		result.append_array(living(Team.ENEMY))
-	# Skills of the Player are about the Player.
-	if card.data.needs_target() and not player_skills.has(card) and not living(Team.PLAYER).is_empty():
+	if is_own_skill(card):
+		# Skills of the Player are about the Player, but for the one that calls a hero.
+		if PlayerSkillRules.mode_of(card.data) == PlayerSkillEffect.Mode.WAR_HORN:
+			result.append_array(skill_rules.callable_heroes(self))
+	elif card.data.needs_target() and not living(Team.PLAYER).is_empty():
 		result.append_array(living(Team.PLAYER))
 		result.append(commander)
 	return result
@@ -1679,6 +1720,8 @@ func _support_picks(unit: BattleUnit) -> Array[BattleUnit]:
 ## Where to aim when nobody does (a cell; lines and circles smaller than a cell also try half cells): most units in the area, then most missing HP (heals)
 ## or closest to your side, then the best centered. Does not use the rng.
 func best_aim(card: CardInstance) -> Vector2:
+	if PlayerSkillRules.mode_of(card.data) == PlayerSkillEffect.Mode.BANNER:
+		return Vector2(skill_rules.banner_spot(self, card.data, NO_AIM))
 	var enemies := card.data.aims_at_enemies()
 	var side := living(Team.ENEMY if enemies else Team.PLAYER)
 	var heals := card.data.effects.any(func(e: Effect) -> bool:
@@ -1831,6 +1874,12 @@ func _act(unit: BattleUnit) -> void:
 	unit.move_cooldown -= 1
 	if is_walking_to_cast(unit):
 		_walk_to_cast(unit)
+		return
+	if skill_rules.draws(unit):
+		# Come at Me: it goes for You at once, from wherever it stands.
+		if unit.attack_cooldown <= COOLDOWN_EPSILON:
+			_restart_cooldown(unit, _attack_interval(unit))
+			_attack(unit, commander)
 		return
 	if unit.flags.has("prey") and _hunt(unit):
 		return
@@ -2031,7 +2080,10 @@ func _world_end() -> void:
 		if spared and unit.team == Team.PLAYER and not unit.flags.has("taken"):
 			continue
 		var before := unit.hp
-		unit.hp = 0 if last else maxi(before - maxi(roundi(unit.max_hp * percent / 100.0), 1), _hp_floor(unit))
+		if last:
+			unit.hp = 0
+		else:
+			_drop_hp(unit, maxi(roundi(unit.max_hp * percent / 100.0), 1))
 		if not last:
 			_cheat_death(unit)
 		hit.append(unit)
@@ -2140,6 +2192,9 @@ func _count_attack(unit: BattleUnit, foe: BattleUnit) -> void:
 ## Stuns for a number of ticks (bosses: half). Ignored while stunned or just recovered,
 ## and on the player.
 func stun(target: BattleUnit, ticks: int) -> void:
+	if skill_rules.mirrors(self, target):
+		skill_rules.note_back([&"stun", 0, float(ticks)])
+		return
 	if finished or not target.is_alive() or target.is_commander or target.companion or target.stun_ticks > 0 or target.stun_immune_ticks > 0 \
 			or target.mod_of("unstoppable") > 0.0 or target.flags.has("ashes"):
 		return
@@ -2273,7 +2328,8 @@ func skill_cards() -> Array[Dictionary]:
 
 
 ## Your own skills in their order: {"index", "card", "name", "element", "combo_type", "charge" 0..1,
-## "ready", "turns" until it is, "charge_turns"}.
+## "ready", "turns" until it is, "charge_turns", "ultimate", "awakening" (bosses beaten, 0..3)}. An ultimate
+## has no turns: its charge is its meter.
 func player_skill_cards() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if finished:
@@ -2281,21 +2337,52 @@ func player_skill_cards() -> Array[Dictionary]:
 	for i in player_skills.size():
 		var data := player_skills[i].data
 		var full := data.player_charge_turns()
-		var left := full - _player_charge[i]
+		var left := 0 if data.ultimate else full - _player_charge[i]
+		var share := ultimates.charge / UltimateRules.FULL if data.ultimate else 1.0 - float(left) / maxi(full, 1)
 		result.append({"index": i, "card": player_skills[i], "name": data.display_name, "element": int(data.element),
-			"combo_type": data.combo_type, "charge": 1.0 - float(left) / full, "ready": left <= 0,
-			"turns": left, "charge_turns": full})
+			"combo_type": data.combo_type, "charge": share, "ready": _own_skill_full(i), "turns": left, "charge_turns": full,
+			"ultimate": data.ultimate, "awakening": UltimateRules.stage_of(player_skills[i].level) if data.ultimate else 0})
 	return result
 
 
+func _own_skill_full(index: int) -> bool:
+	var data := player_skills[index].data
+	return ultimates.is_full() if data.ultimate else _player_charge[index] >= data.player_charge_turns()
+
+
 ## Plays your own skill `index` like a card; it starts to charge again. Whoever calls it pays its cost.
-## outlook(player_skills[index], aim) says what it does to the combo.
-func play_player_skill(index: int, aim: Vector2 = NO_AIM, focus: BattleUnit = null) -> bool:
-	if finished or not planning or index < 0 or index >= player_skills.size() \
-			or _player_charge[index] < player_skills[index].data.player_charge_turns() or own_skill_refusal(index) != "":
+## outlook(player_skills[index], aim) says what it does to the combo. `choice` picks one of
+## own_skill_choices(), which is then what is played; -1 leaves that to the sim. A refused skill keeps its
+## charge and its meter.
+func play_player_skill(index: int, aim: Vector2 = NO_AIM, focus: BattleUnit = null, choice: int = -1) -> bool:
+	if finished or not planning or index < 0 or index >= player_skills.size() or not _own_skill_full(index) \
+			or own_skill_refusal(index) != "":
 		return false
+	var card := player_skills[index]
+	var choices := own_skill_choices(index)
+	if not choices.is_empty():
+		if choice < 0:
+			choice = PlayerSkillRules.auto_choice(self, card.data.choices)
+		if choice >= choices.size() or card_refusal(choices[choice]) != "":
+			return false
+		card = choices[choice]
+	match PlayerSkillRules.mode_of(card.data):
+		PlayerSkillEffect.Mode.WAR_HORN:
+			if focus != null and not skill_rules.callable_heroes(self).has(focus):
+				return false
+		PlayerSkillEffect.Mode.BANNER:
+			var cell := skill_rules.banner_spot(self, card.data, Vector2(focus.cell) if aim == NO_AIM and focus != null else aim)
+			if cell == NOWHERE:
+				return false
+			aim = Vector2(cell)
 	_player_charge[index] = 0
-	return play_spell(player_skills[index], focus, aim)
+	if card.data.ultimate:
+		ultimates.begin(self, card)
+	var played := play_spell(card, focus, aim)
+	ultimates.end(self)
+	if played and not choices.is_empty():
+		_emit("form", {"id": card.data.id, "turns": PlayerSkillRules.form_turns(card)})
+	return played
 
 
 ## Plays the skill card of `unit`: the order and the Mult count now, the skill casts when the turn
@@ -2318,6 +2405,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 	_chosen = focus if focus != null and focus.is_alive() else null
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
+	ultimates.on_played(self, &"hero_skill", card["combo_type"])
 	_count_card(card["element"], 0, card["combo_type"], hero_pairs)
 	if unit.is_alive() and not finished:
 		# A Detonate keeps the Mult it hits with; the combo itself starts over now.
@@ -2606,9 +2694,13 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 		_caster = unit
 		var previous_source := _source
 		_source = _cast_source(unit, &"hero_skill", &"ability", unit.ability_name)
+		var mirrored := unit.ability_effects.any(func(e: Effect) -> bool:
+			return e != null and (e.targets_enemies() or e is AddCurseCardEffect)) and skill_rules.begin_mirror(self, unit)
 		for effect in unit.ability_effects:
 			if effect != null:
 				effect.apply(self, unit, unit.level - 1, _cast_focus(unit))
+		if mirrored:
+			skill_rules.end_mirror(self)
 		_source = previous_source
 		_caster = null
 		_magic = false
@@ -3308,6 +3400,7 @@ func _check_end() -> void:
 
 
 func _finish(p_winner: String) -> void:
+	ultimates.end(self) # Before battle_end: HP can come back.
 	linger_rules.clear(self)
 	finished = true
 	winner = p_winner
@@ -3622,6 +3715,8 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 		unit.target = null
 		return
 	counts.on_died(unit)
+	if unit.team == Team.ENEMY:
+		ultimates.on_enemy_died(self, unit)
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
 	# Before _check_end(): what the boss forbids and the leader does is over, its bombs too.
@@ -3661,12 +3756,19 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 
 ## Targets of an effect, remembered for the level bonuses of a spell.
 func effect_targets(source: BattleUnit, effect: Effect, focus: BattleUnit = null) -> Array[BattleUnit]:
-	var result := get_targets(source, effect.target, focus, effect.target_count, _chosen)
+	var result := living(Team.ENEMY) if _hits_all(source, effect) \
+		else get_targets(source, effect.target, focus, effect.target_count, _chosen)
 	if not _spell.is_empty():
 		for unit in result:
 			if not _spell["touched"].has(unit):
 				_spell["touched"].append(unit)
 	return result
+
+
+## Totality: the damage of a card from the hand reaches everybody, also of one that hits a single enemy.
+func _hits_all(source: BattleUnit, effect: Effect) -> bool:
+	return _total and effect is DamageEffect and effect.targets_enemies() and source.is_commander and not _spell.is_empty() \
+		and not _reacting
 
 
 ## `focus` is the unit being hit; `chosen` the one the player clicked, taken first when it can be reached.
@@ -3793,6 +3895,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		options: Dictionary = {}) -> void:
 	if not target.is_alive() or target.companion or target.flags.has("wake"):
 		return
+	if skill_rules.mirrors(self, target):
+		skill_rules.note_hit(self, source, target, amount)
+		return
 	if target.summoned:
 		fusion_rules.hurt_summon(self, source, target, int(round(_scaled_hit(amount) * source.strength_factor())), "", basic_attack)
 		return
@@ -3857,6 +3962,10 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if true_damage:
 		wheel = 1.0
 	damage = _target_side(damage, source, target, element, options, wheel)
+	var returned := 0.0
+	if basic_attack and target == commander and skill_rules.draws(source):
+		returned = damage / maxf(damage_taken, 0.01) # In full: as it would hit a hero.
+		damage *= skill_rules.strike_share()
 	var total := maxi(int(round(damage)), 0)
 	# What rounding cut off comes back under the Mult, so a hit is only rounded once.
 	var rest := damage - total
@@ -3884,7 +3993,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	var blocked := 0 if basic_attack else take_block(target, total, pierce)
 	var hp_loss := total - blocked
 	var hp_before := target.hp
-	target.hp = maxi(target.hp - hp_loss, _hp_floor(target))
+	_drop_hp(target, hp_loss)
 	target.stats["blocked"] += blocked
 	var removed := hp_before - target.hp
 	var base_blocked := mini(blocked, unmultiplied)
@@ -3908,8 +4017,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
 		lose_hp(source, thorns * BattleUnit.THORNS_POWER, "Thorns", thorns_source if thorns_source != null else target)
 		_source = previous_source
-		if target == commander:
-			skill_rules.on_thorns_used(self)
+	if returned > 0.0:
+		skill_rules.strike_back(self, source, returned)
 	var burn := int(target.mod_of("burn_attackers"))
 	if burn > 0 and source != target and not source.is_commander and source.is_alive():
 		var caster := _caster
@@ -4240,7 +4349,7 @@ func _scaled(amount: int) -> int:
 ## HP loss that ignores Block and Strength (Burn, Poison, Thorns). `amount` is before the Mult; pass
 ## `multiplied` false for damage by the target's max HP.
 func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null, multiplied: bool = true) -> void:
-	if not target.is_alive() or target.companion or target.flags.has("wake"):
+	if not target.is_alive() or target.companion or target.flags.has("wake") or skill_rules.mirrors(self, target):
 		return
 	if target.summoned:
 		fusion_rules.hurt_summon(self, source, target, amount, cause)
@@ -4263,7 +4372,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 	if bond_rules != null:
 		amount = bond_rules.loss(self, target, amount)
 	var hp_before := target.hp
-	target.hp = maxi(target.hp - amount, _hp_floor(target))
+	_drop_hp(target, amount)
 	var removed := hp_before - target.hp
 	var base_removed := mini(removed, unmultiplied)
 	if fusion_rules != null:
@@ -4359,6 +4468,9 @@ func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> v
 	# Numbers of retired statuses do nothing.
 	if target.companion or not BattleUnit.STATUS_NAMES.has(status):
 		return
+	if stacks > 0 and status in DEBUFF_STATUSES and skill_rules.mirrors(self, target):
+		skill_rules.note_back([&"status", status, float(stacks)])
+		return
 	if stacks > 0 and status in DEBUFF_STATUSES and _debuff_stopped(target):
 		return
 	if status == BattleUnit.Status.STUN and stacks <= 0:
@@ -4395,7 +4507,7 @@ func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> v
 ## Enemy effect: a curse card goes into the player's deck (RunState adds it after the
 ## event; the sim only records it so headless runs can see it too).
 func add_curse_card(curse: CardData) -> void:
-	if added_curses.size() >= rules.max_curses_per_fight:
+	if added_curses.size() >= rules.max_curses_per_fight or skill_rules.stops_skill():
 		return
 	added_curses.append(curse)
 	_emit("add_curse", {"card_id": String(curse.id), "name": curse.display_name})
@@ -4459,6 +4571,9 @@ func add_mod(target: BattleUnit, key: String, stats: Dictionary, turns: float,
 	var harmful := false
 	for stat: String in stats:
 		harmful = harmful or StatModEffect.is_harmful(stat, stats[stat])
+	if harmful and skill_rules.mirrors(self, target):
+		skill_rules.note_back([&"mod", key, stats, turns, when])
+		return
 	if harmful and _debuff_stopped(target):
 		return
 	var length := ticks(turns)
@@ -4611,7 +4726,16 @@ func _immune(target: BattleUnit, status: BattleUnit.Status) -> bool:
 	return target.mod_of("unstoppable") > 0.0 and status == BattleUnit.Status.STUN
 
 
+## Takes HP down to the floor of what can't die now.
+func _drop_hp(target: BattleUnit, loss: int) -> void:
+	if loss > 0 and loss >= target.hp:
+		ultimates.note_save(self, target)
+	target.hp = maxi(target.hp - loss, _hp_floor(target))
+
+
 func _hp_floor(target: BattleUnit) -> int:
+	if ultimates.undying(self, target):
+		return 1
 	if (fusion_rules != null and fusion_rules.undying(target)) or (perk_rules != null and perk_rules.standing(target)) or (bond_rules != null and bond_rules.holds(target)):
 		return 1
 	if tile_rules != null and tile_rules.undying(self, target):
@@ -4637,6 +4761,9 @@ func _mod_lifesteal(source: BattleUnit, target: BattleUnit, removed: int) -> voi
 
 
 func drain_mana(unit: BattleUnit, amount: int) -> void:
+	if skill_rules.mirrors(self, unit):
+		skill_rules.note_back([&"drain", 0, float(amount)])
+		return
 	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0 or _debuff_stopped(unit):
 		return
 	unit.mana = maxi(unit.mana - amount, 0)
@@ -4690,6 +4817,9 @@ func _strip_mods(unit: BattleUnit, harmful: bool, count: int, done: bool = false
 
 
 func corrupt(target: BattleUnit, weak_turns: int) -> void:
+	if skill_rules.mirrors(self, target):
+		skill_rules.note_back([&"corrupt", 0, float(weak_turns)])
+		return
 	var kinds := 0
 	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS]:
 		if target.get_status(status) > 0:

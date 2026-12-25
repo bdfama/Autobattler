@@ -9,6 +9,10 @@ extends RefCounted
 const FOLDER := "res://data/boss_skills"
 const STUMBLE := &"stumble"
 const NONE := &"none"
+## A Mirror Moon sent it back before it did anything.
+const MIRRORED := &"mirrored"
+## Skills that go for your combo or your recipes instead of hitting somebody.
+const NO_HITS: Array[StringName] = [&"shatter_chain", &"seal_element", &"kaleidoscope"]
 
 ## The boss they belong to.
 var boss: BattleUnit
@@ -134,7 +138,13 @@ func _cast(sim: BattleSim, skill: BossSkillData) -> void:
 	sim._source = sim._cast_source(boss, &"hero_skill", skill.id, skill.display_name)
 	casting = true
 	var outer_skill := sim.begin_skill()
-	call("_" + String(skill.id), sim, skill)
+	var mirrored := _harms(sim, skill) and sim.skill_rules.begin_mirror(sim, boss)
+	if mirrored and skill.id in NO_HITS:
+		_begin(sim, skill, [], MIRRORED)
+	else:
+		call("_" + String(skill.id), sim, skill)
+	if mirrored:
+		sim.skill_rules.end_mirror(sim)
 	sim.end_skill(outer_skill)
 	casting = false
 	sim._current_element = previous[0]
@@ -174,6 +184,9 @@ func _burning_wings(sim: BattleSim, skill: BossSkillData) -> void:
 
 
 func _eat_recipe(sim: BattleSim, skill: BossSkillData) -> void:
+	if sim.skill_rules.stops_skill() and sim.recipes.next_eaten() != &"":
+		_begin(sim, skill, [], MIRRORED)
+		return
 	var id := sim.recipes.tear_out()
 	if id == &"":
 		var targets := _heroes(sim)
@@ -275,6 +288,20 @@ func _begin(sim: BattleSim, skill: BossSkillData, targets: Array, result: String
 
 func _hit(sim: BattleSim, skill: BossSkillData, target: BattleUnit, times: int = 1) -> void:
 	sim.deal_damage(boss, target, boss.attack * skill.value("power") / 100.0 * times)
+
+
+## Whether it does something to your side now, so whether a Mirror Moon answers it.
+func _harms(sim: BattleSim, skill: BossSkillData) -> bool:
+	match skill.id:
+		&"shatter_chain":
+			return sim.mult.value() > skill.value("floor") + BattleSim.AIM_EPSILON
+		&"seal_element":
+			return not _played.is_empty()
+		&"kaleidoscope":
+			return sim.mult.last_element != CardData.Element.NEUTRAL
+		&"eat_recipe":
+			return true
+	return not planned_hits(sim, skill).is_empty()
 
 
 ## Who the skill of this turn hits and how many times its power, for the player to see: [[unit, times]].

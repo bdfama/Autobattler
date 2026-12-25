@@ -7,12 +7,14 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
-mode = 4
+mode = 9
+text = "This turn all cards from your hand hit the whole field. Damage to one enemy hits every enemy"
+target = 3
 
 [resource]
 script = ExtResource("c")
 id = &"attunement"
-display_name = "Attunement"
+display_name = "Totality"
 kind = 3
 element = 5
 combo_type = 0
@@ -21,4 +23,5 @@ cost = 0
 art = ExtResource("a")
 flavor_text = "One note, everywhere."
 effects = Array[ExtResource("e")]([SubResource("E0")])
+charge_turns = 3
 in_reward_pool = false

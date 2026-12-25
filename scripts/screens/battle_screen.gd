@@ -177,6 +177,14 @@ var _number_left: float = 0.0
 ## The events being applied hold a Detonate, so a mega hit among them sounds softer.
 var _detonating: bool = false
 var _recipe_fx: RecipeFx
+## The show of an ultimate; the fight waits for it and its hits bring their events.
+var _ultimate: UltimateShow
+## What your own skills leave on the field: banner, mirror, form.
+var _own_marks: OwnSkillMarks
+## Your HP as the events told it while the show runs (the sim is already further); -1 outside it.
+var _you_hp: int = -1
+var _last_you_hp: int = 0 ## As last shown outside it.
+var _form_choice: FormChoice
 ## The open enemy panel, or null. The fight waits meanwhile.
 var _info: EnemyInfo
 ## What the damage preview was last worked out for.
@@ -194,6 +202,11 @@ func _ready() -> void:
 	add_child(_fx)
 	_boss_fx = BossFx.new().setup(_board, _tokens, _you_figure, _mult_view, _fx)
 	add_child(_boss_fx)
+	_ultimate = UltimateShow.new()
+	_ultimate.setup(_board, _tokens, _you_figure, _mult_view, _fx)
+	add_child(_ultimate)
+	_own_marks = OwnSkillMarks.new().setup(_board, _you_figure, _tokens)
+	add_child(_own_marks)
 	_show_prep_board()
 	_refresh_hand()
 	_show_start_mult()
@@ -383,7 +396,7 @@ func _build_ui() -> void:
 	_board.add_floor(_range)
 	_aim = SpellAim.new().setup(_board, _you_bar, _hand_view, _tokens)
 	_aim.can_play = func(card: CardInstance) -> bool:
-		if sim != null and sim.player_skills.has(card):
+		if sim != null and sim.is_own_skill(card):
 			return phase == Phase.FIGHT and not _busy() and can_use_player_skill(sim.player_skills.find(card))
 		return hand.has(card) and _is_playable_now(card) and deck.cost_of(card) <= energy and not _busy()
 	_aim.covered = _ui_covers
@@ -1044,7 +1057,7 @@ func auto_place(card: CardInstance) -> bool:
 func _refresh_hand() -> void:
 	_show_cards()
 	_update_energy_label()
-	if _aim.card != null and not hand.has(_aim.card) and not (sim != null and sim.player_skills.has(_aim.card)):
+	if _aim.card != null and not hand.has(_aim.card) and not (sim != null and sim.is_own_skill(_aim.card)):
 		_aim.cancel()
 	_update_hint()
 
@@ -1113,7 +1126,7 @@ func _show_cards() -> void:
 ## Your own skills as they stand before the fight.
 func _waiting_skill_rows() -> Array[Dictionary]:
 	var look := _enemy_look()
-	look.use_player_skills(RunState.player_skills)
+	look.use_player_skills(RunState.player_skills, RunState.ultimate_charge)
 	var rows := look.player_skill_cards()
 	for row in rows:
 		row["type"] = int(row["combo_type"])
@@ -1345,7 +1358,7 @@ func _show_start_mult() -> void:
 
 ## After something happened in the fight: the order, the skill cards, the charms and the hand.
 func _after_events() -> void:
-	if sim == null or phase != Phase.FIGHT:
+	if sim == null or phase != Phase.FIGHT or _ultimate.active():
 		return
 	_mult_view.refresh(sim.mult)
 	_charm_bar.update_fight()
@@ -1403,20 +1416,50 @@ func play_player_skill(index: int) -> bool:
 		elif sim.player_skill_cards()[index]["ready"]:
 			_meter.deny()
 			_hint.text = "%s costs %d energy." % [card.data.display_name, card.get_cost()]
+		else:
+			_hint.text = _waiting_hint(sim.player_skill_cards()[index])
 		return false
+	if not sim.own_skill_choices(index).is_empty():
+		return _open_choice(index)
 	if _aim.card == card or (not card.data.is_aimed() and sim.card_picks(card).is_empty()):
 		return cast_player_skill(index)
 	_aim.start(card, false)
 	return _aim.card == card
 
 
-func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null) -> bool:
+## Why your own skill is not ready yet.
+func _waiting_hint(row: Dictionary) -> String:
+	if row["ultimate"]:
+		return "%s: %d%% full. %s." % [row["name"], floori(row["charge"] * 100.0), SkillInfo.meter_text(row["card"].data)]
+	return "%s: %s." % [row["name"], FightCards.ready_text(row["turns"]).to_lower()]
+
+
+## Eclipse Form asks which form.
+func _open_choice(index: int) -> bool:
+	_aim.cancel()
+	close_enemy()
+	if is_instance_valid(_form_choice):
+		_form_choice.close()
+	var options: Array[Dictionary] = []
+	for card in sim.own_skill_choices(index):
+		var refusal := sim.card_refusal(card)
+		var outlook := sim.outlook(card, BattleSim.NO_AIM)
+		options.append({"card": card, "refusal": refusal,
+			"note": "Breaks your combo" if outlook["breaks"] else ("Adds to your combo" if outlook["gain"] > 0.0001 else "")})
+	_form_choice = FormChoice.new().setup(sim.player_skills[index].data.display_name, options)
+	_form_choice.chosen.connect(func(choice: int) -> void: cast_player_skill(index, BattleSim.NO_AIM, null, choice))
+	add_child(_form_choice)
+	return true
+
+
+## `choice` = the card of BattleSim.own_skill_choices() it becomes.
+func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null, choice: int = -1) -> bool:
 	_aim.cancel()
 	if phase != Phase.FIGHT or _busy() or not can_use_player_skill(index):
 		return false
-	var data := sim.player_skills[index].data
+	var data := sim.player_skills[index].data if choice < 0 else sim.own_skill_choices(index)[choice].data
 	var breaks := sim.mult.breaks(data.element, data.combo_type)
-	if not sim.play_player_skill(index, aim, focus):
+	if not sim.play_player_skill(index, aim, focus, choice):
 		return false
 	energy -= sim.player_skills[index].get_cost()
 	_update_energy_label()
@@ -1444,7 +1487,7 @@ func cast_skill(unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM, focus: Battle
 func _popup_open() -> bool:
 	return CardZoom.is_open() or get_children().any(func(c: Node) -> bool:
 		return c is DeckPicker or c is ElementsHelp or c is MergePopup or c is SkillPicker or c is SpellMergePicker \
-			or c is LevelUpPicker)
+			or c is LevelUpPicker or c is FormChoice)
 
 
 ## In the preparation Space and Enter press the main button. In the fight
@@ -1500,7 +1543,7 @@ func _preview_energy() -> void:
 		if card == null and hovered != null and hovered.refusal == "":
 			card = hovered.instance
 		if card != null and card.data.is_castable():
-			cost = card.get_cost() if sim.player_skills.has(card) else deck.cost_of(card)
+			cost = card.get_cost() if sim.is_own_skill(card) else deck.cost_of(card)
 	_meter.preview(cost)
 
 
@@ -1609,6 +1652,10 @@ func _landing_cell(carried: Dictionary, point: Vector2) -> Vector2i:
 func _input(event: InputEvent) -> void:
 	if phase == Phase.DONE:
 		return # The victory screen is on top.
+	if _ultimate.active() and _skips_show(event):
+		_ultimate.skip()
+		get_viewport().set_input_as_handled()
+		return
 	if _info != null:
 		var press := event as InputEventMouseButton
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -1646,6 +1693,16 @@ func _input(event: InputEvent) -> void:
 	elif _places_full(_team.held):
 		_hint.text = _places_hint()
 	get_viewport().set_input_as_handled()
+
+
+## A click below the header, Space or Enter end the show of an ultimate.
+func _skips_show(event: InputEvent) -> bool:
+	if _popup_open():
+		return false
+	var click := event as InputEventMouseButton
+	var key := event as InputEventKey
+	return (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and click.position.y > UiKit.HEADER_HEIGHT) \
+		or (key != null and key.pressed and not key.echo and key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER])
 
 
 ## True on a panel or button that lies over the board.
@@ -1697,7 +1754,7 @@ func _on_you_clicked() -> void:
 ## (null = You) or is the enemy that is hit (null = the card picks),
 ## `aim` is where an aimed card lands (NO_AIM = the sim picks the best spot).
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
-	if sim != null and sim.player_skills.has(card):
+	if sim != null and sim.is_own_skill(card):
 		return cast_player_skill(sim.player_skills.find(card), aim, focus)
 	if phase != Phase.FIGHT or not _is_playable_now(card) or _busy() or not deck.pay(card):
 		return false
@@ -1776,7 +1833,7 @@ func _deny(card: CardInstance) -> void:
 # ---------------------------------------------------------------- recipe slot
 
 func _busy() -> bool:
-	return _fx_hold or _brewing or (_boss_fx != null and _boss_fx.holding())
+	return _fx_hold or _brewing or (_boss_fx != null and _boss_fx.holding()) or (_ultimate != null and _ultimate.active())
 
 
 func _add_slot() -> void:
@@ -2151,7 +2208,7 @@ func _start_fight() -> void:
 		sim.damage_taken = RunState.player_class.damage_taken
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
-	sim.use_player_skills(RunState.player_skills)
+	sim.use_player_skills(RunState.player_skills, RunState.ultimate_charge)
 	sim.use_companions(RunState.companions())
 	RunState.prepare_sim(sim)
 	deck.bind(sim)
@@ -2159,6 +2216,7 @@ func _start_fight() -> void:
 	_threats.show_fight(sim)
 	_place_side_panels()
 	_marks.sim = sim
+	_own_marks.sim = sim
 	_charm_bar.set_fight(sim.charm_rules)
 	_board.clear_tokens()
 	_tokens.clear()
@@ -2234,11 +2292,17 @@ func _process(delta: float) -> void:
 	_boss_fx.visible = _info == null # The enemy panel stops the show.
 	if _info == null and not preparing():
 		_boss_fx.advance(delta * speed)
+	_ultimate.speed = speed
+	_ultimate.advance(delta * speed)
+	_own_marks.advance(delta)
 	if _outro.is_valid():
 		_advance_outro(delta)
 	if phase != Phase.FIGHT:
 		return
 	_time_play(delta)
+	if not _busy():
+		_own_marks.sync()
+	_own_marks.show_pay(_oath_price())
 	_sync_range()
 	if _boss_rule != null and sim.boss_rules != null:
 		_boss_rule.show_status(sim.boss_rules.status(sim))
@@ -2254,7 +2318,7 @@ func _process(delta: float) -> void:
 		_stats_left = 0.25
 		_stats.show_rows(sim.team_stats())
 		# Statuses also wear off without an event.
-		if not _fx_hold and not _boss_fx.holding():
+		if not _fx_hold and not _boss_fx.holding() and not _ultimate.active():
 			for unit in sim.units:
 				_show_statuses(unit.id)
 			_refresh_from_commander()
@@ -2319,9 +2383,12 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			continue
 		if event["type"] in ["attack", "spell", "skill", "ability", "boss_skill"]:
 			shot = {}
-		if event["type"] == "spell":
+		if event["type"] == "ultimate" and with_shots:
+			_show_ultimate(event, events.slice(index + 1))
+			return # The rest is applied hit by hit.
+		if event["type"] == "spell" and not _ultimate.active():
 			_you_figure.cast(speed)
-		if event["type"] == "spell" and _spell_fx(event, events.slice(index + 1)):
+		if event["type"] == "spell" and not _ultimate.active() and _spell_fx(event, events.slice(index + 1)):
 			_after_events()
 			return # The rest is applied when the spell lands.
 		match event["type"]:
@@ -2420,6 +2487,28 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_tokens[event["unit"]].pop_note(BossRulePanel.note_of(event), UiKit.GOLD)
 					if with_shots:
 						_boss_fx.rule(event)
+			"ultimate":
+				_write("[color=#ffd36b]You unleash [b]%s[/b]![/color]" % event["name"])
+			"undying":
+				_float_note(event["unit"], "Can't die", UiKit.GOLD)
+				_fx.rise(_token_center(event["unit"]), BattleFx.LIGHT_GLOW)
+				_write("[color=#ffd36b]%s can't die.[/color]" % _name_of(event["unit"]))
+			"banner":
+				_fx.shake(5.0, 0.2)
+				_sound("recipe_boom", -8.0)
+			"mirror":
+				if event["step"] == &"returned":
+					_own_marks.returned(event["caster"])
+					_float_note(event["caster"], "Mirrored!", OwnSkillMarks.SILVER)
+					_sound("recipe_perfect", -3.0)
+					_write("[color=#cfe6ff]The Mirror Moon throws it back at %s.[/color]" % _name_of(event["caster"]))
+			"taunt_you":
+				if event["on"]:
+					_banner("COME AT ME!", OwnSkillMarks.RED)
+					_fx.shake(6.0, 0.25)
+			"form":
+				_you_figure.pop_note((CardDB.library.player_skills[event["id"]] as CardData).display_name, UiKit.GOLD)
+				_sound("recipe_perfect", -4.0)
 			"ban":
 				_on_ban(event)
 			"trick":
@@ -2544,6 +2633,45 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"battle_end":
 				_end_battle(event)
 	_after_events()
+
+
+## An ultimate: time stops, each of its hits brings the events after it, and what follows it waits for the end.
+func _show_ultimate(event: Dictionary, rest: Array[Dictionary]) -> void:
+	for shot in _shots.duplicate(): # What still flies lands first.
+		_land_shot(shot, false)
+	_clear_preview()
+	var parts := UltimateShow.split(rest)
+	var card: CardData = CardDB.library.player_skills.get(event["id"])
+	_you_hp = _last_you_hp
+	_ultimate.speed = speed
+	_ultimate.color_of = func(unit_id: String) -> Color:
+		var unit := _unit_by_id(unit_id)
+		return UiKit.element_color(unit.element) if unit != null else Color.WHITE
+	_ultimate.play(event, card.element if card != null else CardData.Element.FIRE, parts["steps"],
+		func(events: Array[Dictionary]) -> void: _apply_events(events, false),
+		func() -> void:
+			_you_hp = -1
+			_refresh_from_commander()
+			_fx_left = FX_WINDOW
+			_apply_events(parts["after"])
+			if phase == Phase.FIGHT:
+				_refresh_hand()
+				for unit in sim.units:
+					_show_statuses(unit.id))
+	_write("[color=#ffd36b]You unleash [b]%s[/b]![/color]" % event["name"])
+	_apply_events(parts["before"], false)
+
+
+## HP an Abyssal Oath takes now, while it is aimed or the pointer is on it; 0 for anything else.
+func _oath_price() -> int:
+	if sim == null or not sim.planning or _busy():
+		return 0
+	var card := _aim.card if _aim.active() else null
+	if card == null and not _aim.active() and _player_tiles.hovered_index() >= 0:
+		card = sim.player_skills[_player_tiles.hovered_index()]
+	if card == null or PlayerSkillRules.mode_of(card.data) != PlayerSkillEffect.Mode.OATH:
+		return 0
+	return PlayerHp.to_hp(sim.ultimates.oath_price(sim, PlayerSkillRules.effect_of(card.data)))
 
 
 ## Sends off the projectile of a ranged basic attack; {} for a blow from close by.
@@ -3281,6 +3409,8 @@ func hit_grade(event: Dictionary) -> HitSize.Size:
 func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size: int = 18, suffix: String = "",
 		mega: bool = false) -> void:
 	if unit_id == "player":
+		if _you_hp >= 0:
+			_you_hp = hp
 		_refresh_from_commander()
 		if delta != 0:
 			var shown := signi(delta) * PlayerHp.to_hp(absi(delta))
@@ -3303,7 +3433,7 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 				_number_left = maxf(_number_left, seconds + UnitToken.MEGA_EXTRA)
 				token.pop_mega(text, seconds + UnitToken.MEGA_EXTRA)
 			else:
-				token.pop_number(text, color, font_size, seconds)
+				token.pop_number(text, color, font_size, seconds, _ultimate.number_shift())
 
 
 ## Block that took (part of) a hit floats as its own number with a shield.
@@ -3324,7 +3454,9 @@ func _on_block(unit_id: String) -> void:
 
 func _refresh_from_commander() -> void:
 	var c := sim.commander
-	_you_bar.show_hp(PlayerHp.to_hp(c.hp), PlayerHp.to_hp(c.max_hp), BlockShields.yours(c.block), UnitToken.badges_of(c))
+	if _you_hp < 0:
+		_last_you_hp = c.hp
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp if _you_hp < 0 else _you_hp), PlayerHp.to_hp(c.max_hp), BlockShields.yours(c.block), UnitToken.badges_of(c))
 
 
 func _name_of(unit_id: String) -> String:
@@ -3385,6 +3517,8 @@ func _end_battle(event: Dictionary) -> void:
 	for token: UnitToken in _tokens.values():
 		token.set_intent([])
 	_you_intent.show_parts([])
+	_own_marks.sync()
+	_own_marks.show_pay(0)
 	_plans.clear()
 	_intent_lines.show_arrows([])
 	if event["player_hp"] <= 0:
@@ -3469,7 +3603,7 @@ func _advance_outro(delta: float) -> void:
 	_fusion.advance(delta * speed)
 	_bond_fx.advance(delta * speed)
 	var playing := _fx_hold or _number_left > 0.0 or _fx.get_child_count() > 0 or is_instance_valid(_recipe_fx) \
-		or _fusion.playing() or _bond_fx.playing() or _boss_fx.playing()
+		or _fusion.playing() or _bond_fx.playing() or _boss_fx.playing() or _ultimate.playing()
 	_outro_quiet = 0.0 if playing else _outro_quiet + delta
 	if (_outro_quiet >= OUTRO_HOLD and _outro_time >= OUTRO_MIN) or _outro_time >= OUTRO_MAX:
 		skip_outro()
@@ -3488,6 +3622,7 @@ func skip_outro() -> void:
 	_fusion.clear()
 	_bond_fx.clear()
 	_boss_fx.clear()
+	_ultimate.clear()
 	show_panel.call()
 
 

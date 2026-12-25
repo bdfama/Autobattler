@@ -289,7 +289,10 @@ func _test_attack_texts() -> void:
 	for text in texts:
 		t.check(percent.search(skill_speed.sub(text, "", true)) == null, "no attack speed in percent: " + text)
 		t.check(charge.search(text) == null, "skill progress reads in turns, not charge: " + text)
-	t.check(t.lib.player_skills[&"rally"].build_description(1) == "All heroes are half a turn closer to their next skill.", "Rally in turns")
+	var rally := ManaEffect.new()
+	rally.target = Effect.Target.ALL_ALLIES
+	rally.amount = 25
+	t.check(rally.describe(0) == "All heroes are half a turn closer to their next skill", "charge in turns")
 
 
 func _test_charge() -> void:

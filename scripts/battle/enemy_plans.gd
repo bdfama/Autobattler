@@ -114,7 +114,10 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 		damage *= sim._enemy_factor(source, basic)
 	var wheel := sim.relic_rules.wheel(sim, source, target, source.element) if sim.relic_rules != null \
 		else BattleSim.element_factor(sim.rules, source.element, target.element)
-	return maxi(roundi(sim._target_side(damage, source, target, source.element, {}, wheel)), 0)
+	damage = sim._target_side(damage, source, target, source.element, {}, wheel)
+	if basic and target.is_commander and sim.skill_rules.draws(source):
+		damage *= sim.skill_rules.strike_share()
+	return maxi(roundi(damage), 0)
 
 
 static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
@@ -191,6 +194,8 @@ static func _hits_of(effect: Effect) -> int:
 
 ## As in BattleSim._act: the target it has, else the nearest; You when no hero is left.
 static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
+	if sim.skill_rules.draws(unit):
+		return sim.commander
 	var taunt := sim.fusion_rules.taunter(sim, unit) if sim.fusion_rules != null else null
 	if taunt == null and sim.totem_rules != null:
 		taunt = sim.totem_rules.taunter(sim, unit)
@@ -210,7 +215,7 @@ static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 static func _attacks_left(sim: BattleSim, unit: BattleUnit, target: BattleUnit) -> int:
 	var cell := BattleSim.PLAYER_CELL if target.is_commander else target.cell
 	var steps := maxi(BattleSim.cells_apart(unit.cell, cell) - unit.attack_range, 0)
-	if sim.will_jump(unit):
+	if sim.will_jump(unit) or sim.skill_rules.draws(unit):
 		steps = 0
 	var awake := 1.0 - clampf(float(unit.stun_ticks) / sim.turn_ticks(), 0.0, 1.0)
 	return maxi(floori(unit.hits_per_turn() * awake) - steps, 0)

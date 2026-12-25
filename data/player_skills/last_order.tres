@@ -4,30 +4,32 @@
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/phoenix_ashes.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/player_skill_effect.gd" id="x0"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x1"]
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
-mode = 0
-amount = 40
-per_level = 10
-
-[sub_resource type="Resource" id="E1"]
-script = ExtResource("x1")
-amount = 40
-per_level = 10
-target = 7
+mode = 1
+text = "All fallen heroes rise with {hp}% HP. This turn no hero can die, and neither can You. Deal {damage} damage to all enemies"
+values = {
+"hp": 50,
+"damage": 40.0,
+"damage_per_level": 12.0,
+"attacks": 1.0,
+"more_turns": 1
+}
+target = 2
 
 [resource]
 script = ExtResource("c")
 id = &"last_order"
-display_name = "Last Order"
+display_name = "Rise, My Legion"
 kind = 3
 element = 3
 combo_type = 2
 rarity = 2
-cost = 2
+cost = 0
 art = ExtResource("a")
 flavor_text = "Not yet. One more swing."
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0")])
+ultimate = true
+awakenings = Array[String](["The risen have their skill ready.", "All heroes get {attacks} for the fight.", "Nobody can die next turn either."])
 in_reward_pool = false

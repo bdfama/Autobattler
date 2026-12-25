@@ -85,6 +85,10 @@ var last_curse_text: String = ""
 var player_class: PlayerClassData
 ## The two skills of "you" for the whole run: the Detonate first.
 var player_skills: Array[CardData] = []
+## Meter of the ultimate (0..100), kept between fights and worlds.
+var ultimate_charge: float = 0.0
+## The awakening of the ultimate the player was last told about (take_awakening).
+var awakening_seen: int = 0
 ## Skills and looks opened by a goal, until the UI takes them. Not saved (RunSave.SKIP).
 var new_unlocks: Array[StringName] = []
 ## (act, node) of the last fight counted for goals.
@@ -187,6 +191,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	owns_save = false
 	player_class = p_class
 	player_skills = SaveManager.get_player_skills(player_class)
+	ultimate_charge = 0.0
+	awakening_seen = 0
 	_noted_fight = Vector2i(-1, -1)
 	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system())
 	rng.seed = seed_value
@@ -292,10 +298,35 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 			deck.back().own_card = true
 
 
-## Run saves from before Player setup have no skills.
+## Run saves from before Player setup have no skills, older ones may hold a skill that was replaced.
 func ensure_player_skills() -> void:
 	if player_skills.is_empty() and player_class != null:
 		player_skills.assign(player_class.skills)
+	for i in player_skills.size():
+		var id := String(player_skills[i].id)
+		player_skills[i] = CardDB.library.player_skills.get(StringName(SaveManager.REPLACED_CARDS.get(id, id)), player_skills[i])
+
+
+## The ultimate of this run; null without one.
+func ultimate() -> CardData:
+	for skill in player_skills:
+		if skill.ultimate:
+			return skill
+	return null
+
+
+## How far the ultimate is awake: one stage per beaten boss, at most UltimateRules.STAGES.
+func awakening() -> int:
+	return UltimateRules.stage_of(act)
+
+
+## The stage the ultimate woke up to since the last call, 0 = nothing new.
+func take_awakening() -> int:
+	var stage := awakening()
+	if stage <= awakening_seen or ultimate() == null:
+		return 0
+	awakening_seen = stage
+	return stage
 
 
 ## Counts a finished fight (BattleSim.unlock_facts()) for the unlock goals, once per node.
@@ -1118,6 +1149,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	last_gold_lost = 0
 	if _fight_sim != null:
 		last_gold_lost = clampi(_fight_sim.gold_lost(), 0, gold)
+		ultimate_charge = _fight_sim.ultimate_charge
 	gold -= last_gold_lost
 	_fight_sim = null
 	# There is no retreat: a fight that isn't won ends the run.

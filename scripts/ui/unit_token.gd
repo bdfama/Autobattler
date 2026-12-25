@@ -926,14 +926,15 @@ func set_aimed(on: bool, color: Color = Color.WHITE) -> void:
 	queue_redraw()
 
 
-func pop_number(text: String, color: Color, font_size: int = 18, seconds: float = NUMBER_TIME) -> void:
+## `shift` keeps numbers that come in quick succession apart.
+func pop_number(text: String, color: Color, font_size: int = 18, seconds: float = NUMBER_TIME, shift: Vector2 = Vector2.ZERO) -> void:
 	var number := _outlined(text, font_size, color)
 	number.add_theme_constant_override("outline_size", 5)
 	number.z_index = 20
 	# Not faded or moved with the token: the number of the last hit stays readable.
 	number.top_level = true
 	add_child(number)
-	var from := get_global_transform() * Vector2(size.x / 2.0 - 16 + randf_range(-8.0, 8.0), _pop_top() + 4.0)
+	var from := get_global_transform() * Vector2(size.x / 2.0 - 16 + randf_range(-8.0, 8.0), _pop_top() + 4.0) + shift
 	number.position = from
 	var tween := number.create_tween()
 	tween.tween_property(number, "position:y", from.y - 36.0, seconds * 0.35).set_ease(Tween.EASE_OUT)

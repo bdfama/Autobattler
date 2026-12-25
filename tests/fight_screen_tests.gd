@@ -464,7 +464,8 @@ func _test_player_skills_and_jump() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("nullwing"))})
 	var sim: BattleSim = _screen.sim
 	var tiles = _screen._player_tiles
-	sim._player_charge.assign([sim.player_skills[0].data.player_charge_turns(), 1])
+	sim.ultimate_charge = 100.0
+	sim._player_charge[1] = 1
 	_screen._after_events()
 	var ready = tiles.find_child("PlayerSkill_0", false, false)
 	var tile = tiles.find_child("PlayerSkill_1", false, false)

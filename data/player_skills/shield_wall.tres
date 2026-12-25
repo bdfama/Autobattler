@@ -7,20 +7,25 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
-mode = 2
-amount = 3
-per_level = 2
+mode = 6
+text = "Plant a banner for the whole fight. Heroes on it or next to it get {attacks} and can't be Stunned"
+values = {
+"attacks": 1.0,
+"reach": 1
+}
+target = 4
 
 [resource]
 script = ExtResource("c")
 id = &"shield_wall"
-display_name = "Shield Wall"
+display_name = "Dragon Banner"
 kind = 3
 element = 5
 combo_type = 1
 rarity = 2
 cost = 0
 art = ExtResource("a")
-flavor_text = "Shoulder to shoulder."
+flavor_text = "Here we stand."
 effects = Array[ExtResource("e")]([SubResource("E0")])
+aim_radius = 1.5
 in_reward_pool = false

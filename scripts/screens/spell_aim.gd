@@ -204,6 +204,14 @@ func _drop() -> void:
 	elif _aimed():
 		focus = _pointed()
 		aim = _aim_now()
+		if _plants():
+			if _planted(aim) == BattleSim.NOWHERE:
+				cancel()
+				refused.emit("Only on your half of the field.")
+				return
+			cancel()
+			cast_requested.emit(dropped, null, aim)
+			return
 		if not cast_state()["possible"]:
 			cancel()
 			refused.emit("Can't reach: card kept.")
@@ -248,6 +256,10 @@ func hint() -> String:
 		return "Click the field to cast %s (right click: cancel)." % title
 	if not _aimed():
 		return "%s to cast %s (right click: cancel)." % [verb, title]
+	if _plants():
+		if _planted(_aim_now()) == BattleSim.NOWHERE:
+			return "Only on your half of the field."
+		return "%s to plant it here: %d hero%s next to it (right click: cancel)." % [verb, _inside.size(), "" if _inside.size() == 1 else "es"]
 	if not cast_state()["possible"]:
 		return "Can't reach."
 	if _inside.is_empty():
@@ -288,6 +300,16 @@ func _aimed() -> bool:
 	return not sim.skill_aim(skill).is_empty() if skill != null else card.data.is_aimed()
 
 
+## True for the card that is planted on a cell and covers the cells around it (Dragon Banner).
+func _plants() -> bool:
+	return skill == null and card != null and PlayerSkillRules.mode_of(card.data) == PlayerSkillEffect.Mode.BANNER
+
+
+## The cell it would stand on, NOWHERE off your half.
+func _planted(aim: Vector2) -> Vector2i:
+	return sim.skill_rules.banner_spot(sim, card.data, aim)
+
+
 ## {"shape", "radius", "element"} of what is aimed; a skill's also has "origin".
 func _area() -> Dictionary:
 	if skill != null:
@@ -321,6 +343,11 @@ func _update() -> void:
 		# what pressing its card again would do.
 		var on_field := _on_field(_point)
 		_inside.clear()
+		_circle.cells = [] as Array[Vector2i]
+		if _plants():
+			_show_planted(on_field)
+			changed.emit()
+			return
 		var area := _area()
 		var aim := _aim_now()
 		if not on_field:
@@ -351,6 +378,25 @@ func _update() -> void:
 			under.append(focus)
 		_mark(under)
 	changed.emit()
+
+
+## The cells a planted card would cover, red where it can't stand; off the field its best place.
+func _show_planted(on_field: bool) -> void:
+	var aim := _aim_now() if on_field else BattleSim.NO_AIM
+	var cell := _planted(aim)
+	var fits := cell != BattleSim.NOWHERE
+	if not fits:
+		cell = Vector2i(aim.round())
+	var reach := int(PlayerSkillRules.effect_of(card.data).at("reach"))
+	_circle.cells = sim.skill_rules.cells_around(sim, cell, reach)
+	_circle.position = BoardView.aim_to_point(Vector2(cell))
+	_circle.color = UiKit.element_color(card.data.element) if fits else NOPE_COLOR
+	_circle.visible = true
+	_circle.queue_redraw()
+	if fits:
+		_inside.assign(sim.living(BattleSim.Team.PLAYER).filter(func(u: BattleUnit) -> bool:
+			return not u.is_totem() and _circle.cells.has(u.cell)))
+	_mark(_inside)
 
 
 ## Where the aimed hero would cast from with the pointer where it is (BattleSim.cast_plan);

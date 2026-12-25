@@ -63,6 +63,14 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var linger_kind: StringName
 
 @export_group("Player skill")
+## The strong one of the pair: needs a full meter (UltimateRules) instead of turns.
+@export var ultimate: bool = false
+## What it adds after each beaten boss, with {placeholders} of the effect's `values`.
+@export var awakenings: Array[String] = []
+## Turns it takes to be ready; 0 = the usual (player_charge_turns).
+@export_range(0, 9) var charge_turns: int = 0
+## Playing it means choosing one of these, which is then what is played.
+@export var choices: Array[CardData] = []
 
 @export_group("Skill")
 ## Mana the hero needs to cast this skill (if the hero has no ability of its own).
@@ -208,6 +216,9 @@ func build_description(level: int = 1) -> String:
 		_:
 			if is_passive():
 				return "Passive: " + _item_description(level)
+			if not choices.is_empty():
+				return "Choose. " + " ".join(PackedStringArray(choices.map(func(c: CardData) -> String:
+					return "%s: %s" % [c.display_name, c.build_description(level)])))
 			var parts: PackedStringArray = []
 			var before := "" # Who the previous effect reached: not named twice.
 			for effect in effects:
@@ -231,6 +242,8 @@ func build_description(level: int = 1) -> String:
 				text += " " + linger_text(level)
 			if is_merged_spell():
 				text += " " + merge_text(level)
+			for stage in range(1, mini(level, awakenings.size() + 1)):
+				text += " " + awakening_text(stage)
 			text = _with_gold(text, level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
@@ -413,9 +426,23 @@ func skill_turns() -> int:
 	return 2 if combo_type == ComboType.DETONATE else 1
 
 
-## Turns a skill of your own (Kind.PLAYER) needs to charge.
+## Turns a skill of your own (Kind.PLAYER) needs to charge; 0 for an ultimate, which has a meter.
 func player_charge_turns() -> int:
+	if ultimate:
+		return 0
+	if charge_turns > 0:
+		return charge_turns
 	return 3 if combo_type == ComboType.DETONATE else 2
+
+
+## What the ultimate adds from beaten boss `stage` (1..3) on; "" without one.
+func awakening_text(stage: int) -> String:
+	if stage < 1 or stage > awakenings.size():
+		return ""
+	for effect in effects:
+		if effect is PlayerSkillEffect:
+			return awakenings[stage - 1].format((effect as PlayerSkillEffect).filled(stage))
+	return awakenings[stage - 1]
 
 
 static func combo_type_name(value: ComboType) -> String:

@@ -5,8 +5,15 @@ extends RefCounted
 const EPSILON := 0.0001
 ## A Detonate is worth it from this Mult on, unless nothing else is left to raise it with.
 const DETONATE_FROM := 2.5
-## Your own Detonate charges again, so it is also used when only a combo shorter than this is lost.
+## A combo shorter than this is no reason to wait.
 const SHORT_COMBO := 3
+## So many enemies make a normal fight worth an ultimate, and Totality worth its card.
+const CROWD := 3
+## Late in a fight an ultimate is played without a high Mult too.
+const ULTIMATE_FROM_TURN := 3
+## Shares of your HP: Come at Me only above the first, Abyssal Oath above the second.
+const TAUNT_ABOVE := 0.6
+const OATH_ABOVE := 0.4
 ## A skill card that would hurt the combo is played anyway after this many turns: a waiting card
 ## does not charge the next.
 const PATIENCE := 1
@@ -27,11 +34,55 @@ static func play_skills(sim: BattleSim, deck: FightDeck = null) -> void:
 		var cost: int = (row["card"] as CardInstance).get_cost()
 		if not row["ready"] or sim.finished or sim.own_skill_refusal(row["index"]) != "" or (deck != null and cost > deck.energy):
 			continue
-		var outlook := sim.outlook(row["card"])
-		var cheap: bool = row["combo_type"] == CardData.ComboType.DETONATE and sim.mult.streak < SHORT_COMBO
-		if cheap or worth(sim, row["combo_type"], outlook) > (EPSILON if row["combo_type"] != CardData.ComboType.BRIDGE else -EPSILON):
-			if sim.play_player_skill(row["index"]) and deck != null:
-				deck.energy -= cost
+		if wants_own_skill(sim, row, deck) and sim.play_player_skill(row["index"], BattleSim.NO_AIM, _own_focus(sim, row["card"])) \
+				and deck != null:
+			deck.energy -= cost
+
+
+## Whether an own skill that is ready is worth playing now: an ultimate by the size of the fight and the Mult, a
+## signature by what it is for and what it does to the combo.
+static func wants_own_skill(sim: BattleSim, row: Dictionary, deck: FightDeck = null) -> bool:
+	var card: CardInstance = row["card"]
+	var enemies := sim.living(BattleSim.Team.ENEMY).size()
+	var health := float(sim.commander.hp) / sim.commander.max_hp
+	if card.data.ultimate:
+		if sim._encounter_kind == EncounterData.Kind.NORMAL and enemies < CROWD:
+			return false
+		if PlayerSkillRules.mode_of(card.data) == PlayerSkillEffect.Mode.OATH and health < OATH_ABOVE:
+			return false
+		# The meter took fights to fill, so a short combo is only ended when the fight goes on for long.
+		return worth(sim, row["combo_type"], sim.outlook(card)) > EPSILON \
+			or (sim.turn >= ULTIMATE_FROM_TURN and sim.mult.streak < SHORT_COMBO)
+	var choices := sim.own_skill_choices(row["index"])
+	if not choices.is_empty():
+		card = choices[PlayerSkillRules.auto_choice(sim, row["card"].data.choices)]
+	var fits: bool = card.data.combo_type == CardData.ComboType.BRIDGE or sim.outlook(card)["gain"] > EPSILON \
+		or (sim.mult.streak < SHORT_COMBO and not sim.outlook(card)["breaks"])
+	match PlayerSkillRules.mode_of(card.data):
+		PlayerSkillEffect.Mode.COME_AT_ME:
+			return fits and health > TAUNT_ABOVE
+		PlayerSkillEffect.Mode.BANNER:
+			return sim.skill_rules.banner_cell == BattleSim.NOWHERE and sim._has_fighters()
+		PlayerSkillEffect.Mode.TOTALITY:
+			return fits and enemies >= CROWD and (deck == null or deck.hand.any(func(c: CardInstance) -> bool:
+				return c.data.is_castable() and c.data.aims_at_enemies() and deck.cost_of(c) <= deck.energy and deck.refusal(c) == ""))
+	return fits
+
+
+## Abyssal Oath: the enemy with the most HP that it kills, else the one with the most HP. Null leaves the
+## choice to the skill.
+static func _own_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
+	if PlayerSkillRules.mode_of(card.data) != PlayerSkillEffect.Mode.OATH:
+		return null
+	var best: BattleUnit = null
+	var best_score: Array = []
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		var seen: Dictionary = DamagePreview.card(sim, card, BattleSim.NO_AIM, foe).get(foe.id, {})
+		var score := [int(seen.get("kills", false)), int(seen.get("lost", 0)), foe.hp]
+		if best == null or score > best_score:
+			best = foe
+			best_score = score
+	return best
 
 
 ## Brews a full or sealed slot; a full one is first put in the order of the recipe its elements

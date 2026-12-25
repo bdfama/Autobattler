@@ -59,13 +59,35 @@ extends Resource
 @export var own_cards: Array[CardData] = []
 ## Cards every run starts with, on top of the deck.
 @export var starting_extras: Array[CardData] = []
-## Your own skills in a fight, shown beside your figure: a Detonate and a Chain or Bridge. They cost
-## no energy and charge with time. The cards are in data/player_skills.
+## Your own skills in a fight, shown beside your figure: an ultimate (a Detonate) and a signature (a Chain or
+## Bridge). They cost no energy; the ultimate fills with what you do, the other with turns. The cards are in
+## data/player_skills.
 @export var skills: Array[CardData] = []
-## Every skill this class can pick from; `skills` is the default pair (Detonate, then Chain or Bridge).
+## Every skill this class can pick from; `skills` is the default pair (ultimate, then signature).
 @export var skill_pool: Array[CardData] = []
+## What fills the meter of the ultimate (0..100): "hero_skill" (a hero's skill card played), "kill" (an enemy
+## died), "card" (a card from the hand), "detonate" (on top, any Detonate card or skill) -> points.
+@export var ultimate_gains: Dictionary = {}
 ## Passive bonus for the whole run. Works like a relic, but is not in the relic pool.
 @export var passive: RelicData
+
+
+const FOLDER := "res://data/classes"
+
+static var _all: Array[PlayerClassData] = []
+
+
+## `ultimate_gains` of the class this ultimate belongs to.
+static func gains_for(card: CardData) -> Dictionary:
+	if _all.is_empty():
+		for file in ResourceLoader.list_directory(FOLDER):
+			var found := load(FOLDER.path_join(file)) as PlayerClassData
+			if found != null:
+				_all.append(found)
+	for player in _all:
+		if player.skill_pool.has(card):
+			return player.ultimate_gains
+	return {}
 
 
 ## The class of the current run, null without one. (Looked up by path: data classes also

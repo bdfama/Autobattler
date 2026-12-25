@@ -18,8 +18,7 @@
 [ext_resource type="Resource" path="res://data/player_skills/blood_magic.tres" id="ps_blood_magic"]
 [ext_resource type="Resource" path="res://data/player_skills/echo.tres" id="ps_echo"]
 [ext_resource type="Resource" path="res://data/player_skills/attunement.tres" id="ps_attunement"]
-[ext_resource type="Resource" path="res://data/player_skills/lone_wolf_dark.tres" id="ps_lone_wolf_dark"]
-[ext_resource type="Resource" path="res://data/player_skills/lone_wolf_light.tres" id="ps_lone_wolf_light"]
+[ext_resource type="Resource" path="res://data/player_skills/eclipse_form.tres" id="ps_eclipse_form"]
 [ext_resource type="Texture2D" path="res://art/ui/player_setup/big_mage.png" id="setup_big"]
 [ext_resource type="Texture2D" path="res://art/ui/player_setup/bg_mage.png" id="setup_bg"]
 
@@ -81,4 +80,8 @@ passive = SubResource("Resource_aivfd")
 skills = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_arcane_barrier")])
 big_art = ExtResource("setup_big")
 setup_background = ExtResource("setup_bg")
-skill_pool = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_blood_magic"), ExtResource("ps_arcane_barrier"), ExtResource("ps_echo"), ExtResource("ps_attunement"), ExtResource("ps_lone_wolf_dark"), ExtResource("ps_lone_wolf_light")])
+skill_pool = Array[ExtResource("5_wtygw")]([ExtResource("ps_meteor"), ExtResource("ps_blood_magic"), ExtResource("ps_arcane_barrier"), ExtResource("ps_echo"), ExtResource("ps_attunement"), ExtResource("ps_eclipse_form")])
+ultimate_gains = {
+"card": 5.0,
+"detonate": 5.0
+}

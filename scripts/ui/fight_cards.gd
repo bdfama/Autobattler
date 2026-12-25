@@ -98,6 +98,8 @@ static func own_face(card: CardInstance) -> Dictionary:
 	var figure := RunState.player_class.figure
 	info.merge({"cost": "", "chip": "", "portrait": figure if figure != null else UiKit.icon_texture("hero"),
 		"kind": "Your skill", "turns": card.data.player_charge_turns(), "caster": PlayerClassData.you_name()}, true)
+	if card.data.ultimate:
+		info.merge({"kind": SkillInfo.ULTIMATE_LINE, "text": SkillInfo.base_text(card), "notes": SkillInfo.ultimate_notes(card)}, true)
 	return info
 
 

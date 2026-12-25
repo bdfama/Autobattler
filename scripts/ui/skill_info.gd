@@ -33,12 +33,49 @@ static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Di
 	return info
 
 
-## One of your own skills (data/player_skills).
+const ULTIMATE_LINE := "Ultimate · free"
+## What fills the meter of an ultimate (PlayerClassData.ultimate_gains).
+const GAIN_WORDS := {"hero_skill": "%d%% per hero skill you play", "kill": "%d%% per enemy that falls",
+	"card": "%d%% per card you play", "detonate": "%d%% more for a Detonate"}
+
+
+## One of your own skills (data/player_skills). An ultimate also tells about its meter and its awakenings.
 static func of_player(card: CardInstance) -> Dictionary:
 	var info := make(card.data.display_name, card.data.build_description(card.level), card.data.element, 0)
 	info["turns"] = card.data.player_charge_turns()
 	info["combo_type"] = card.data.combo_type
+	if card.data.ultimate:
+		info["ultimate"] = true
+		info["text"] = "\n".join([base_text(card)] + ultimate_notes(card))
 	return info
+
+
+## The text of an ultimate without its awakenings.
+static func base_text(card: CardInstance) -> String:
+	var text := card.data.build_description(card.level)
+	for stage in range(1, UltimateRules.STAGES + 1):
+		text = text.replace(" " + card.data.awakening_text(stage), "")
+	return text
+
+
+static func meter_text(data: CardData) -> String:
+	var parts: PackedStringArray = []
+	var gains := PlayerClassData.gains_for(data)
+	for key: String in GAIN_WORDS:
+		if float(gains.get(key, 0.0)) > 0.0:
+			parts.append(GAIN_WORDS[key] % roundi(gains[key] / UltimateRules.FULL * 100.0))
+	return ", ".join(parts)
+
+
+## How the meter fills, that it stays, and each awakening: awake, or until which boss it sleeps.
+static func ultimate_notes(card: CardInstance) -> Array[String]:
+	var notes: Array[String] = ["Meter: %s. It stays between fights." % meter_text(card.data)]
+	var awake := UltimateRules.stage_of(card.level)
+	for stage in range(1, UltimateRules.STAGES + 1):
+		var text := card.data.awakening_text(stage)
+		if text != "":
+			notes.append(("Awakened %s: %s" % ["I".repeat(stage), text]) if stage <= awake else ("Asleep until boss %d: %s" % [stage, text]))
+	return notes
 
 
 ## The fusion skill of a merged hero (cast before the others), {} when there is none.
@@ -121,6 +158,8 @@ static func show_for(control: Control, info: Dictionary) -> void:
 
 
 static func _kind_line(info: Dictionary) -> String:
+	if info.get("ultimate", false):
+		return ULTIMATE_LINE
 	return GameRules.ready_every_text(info["turns"]) if info["turns"] > 0 else "Passive"
 
 

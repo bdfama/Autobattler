@@ -24,6 +24,8 @@ var color: Color = Color.WHITE
 var empty: bool = false
 ## The hero has to walk there first, or can't: only a dashed outline, in `color`.
 var dashed: bool = false
+## A card that covers whole cells (Dragon Banner): these are drawn instead of the shape.
+var cells: Array[Vector2i] = []
 var _turn: float = 0.0
 
 
@@ -135,6 +137,12 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var tint := EMPTY_COLOR if empty else color
 	var bright := tint.lightened(0.5)
+	if not cells.is_empty():
+		draw_set_transform(-position)
+		OwnSkillMarks.draw_cells(self, cells, color, 0.36)
+		draw_set_transform(Vector2.ZERO)
+		_draw_aim_point(bright)
+		return
 	if dashed:
 		_draw_dashed()
 		return

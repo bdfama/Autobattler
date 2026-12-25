@@ -208,6 +208,9 @@ func _build_card(info: Dictionary) -> void:
 		symbol.draw.connect(func() -> void:
 			AimCircle.draw_symbol(symbol, Rect2(Vector2.ZERO, symbol.size), shape as CardData.AimShape, Color.WHITE))
 		_add_line(box, "Shape: %s" % String(CardData.AimShape.keys()[shape]).capitalize(), UiKit.INK, symbol)
+	for note: String in info.get("notes", []):
+		var words_of := _add_rules(box, note, element, PANEL_WIDTH, 17, UiKit.MUTED if note.begins_with("Asleep") else UiKit.INK)
+		RulesText.set_text(words_of, note, element, false, true)
 	if card != null:
 		if card.perk_text().strip_edges() != "":
 			_add_rules(box, card.perk_text().strip_edges(), element, PANEL_WIDTH, BIGGEST_TEXT - 2)

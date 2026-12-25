@@ -165,6 +165,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
 	if _mine(): preload("res://tests/ban_trick_battle_tests.gd").new(self).run() # ban battle, trick, hunters
+	if _mine(): preload("res://tests/ultimate_tests.gd").new(self).run() # ultimate: meter, ultimates, signatures
+	if _mine(): await preload("res://tests/ultimate_ui_tests.gd").new(self).run() # ultimate_ui: meter, show, choices, setup, popup
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
@@ -2108,27 +2110,29 @@ func _test_player_skills() -> void:
 		check(types.size() == 2 and types.has(CardData.ComboType.DETONATE) and types.has(CardData.ComboType.BRIDGE),
 			"%s starts with a Detonate and a Bridge" % player_class.id)
 		for data in player_class.skills:
-			check(lib.player_skills.get(data.id) == data and not lib.cards.has(data.id) and data.player_charge_turns() > 0
+			check(lib.player_skills.get(data.id) == data and not lib.cards.has(data.id) and (data.player_charge_turns() > 0) != data.ultimate
 				and data.element != CardData.Element.NEUTRAL and data.build_description() != "", "player skill %s is complete" % data.id)
 
 	var sim := _spell_sim()
 	check(sim.player_skill_cards().is_empty() and not sim.play_player_skill(0), "no skills without a class")
 	sim.use_player_skills((lib.classes[&"warrior"] as PlayerClassData).skills)
-	var strike := sim.player_skills[0]
-	check(not sim.play_player_skill(0) and is_equal_approx(sim.player_skill_cards()[0]["charge"], float(lib.rules.player_skill_start_turns) / strike.data.player_charge_turns()), "they start partly charged")
+	var horn := sim.player_skills[1]
+	check(not sim.play_player_skill(1) and is_equal_approx(sim.player_skill_cards()[1]["charge"], float(lib.rules.player_skill_start_turns) / horn.data.player_charge_turns()),
+		"a signature starts partly charged")
+	check(not sim.play_player_skill(0) and sim.player_skill_cards()[0]["charge"] == 0.0 and sim.player_skill_cards()[0]["ultimate"], "an ultimate starts empty")
 	for unit in sim.units:
 		unit.max_hp = 100000
 		unit.hp = 100000
 		unit.start_block = 0.0
 	sim.start()
 	var ready := []
-	for i in strike.data.player_charge_turns() - lib.rules.player_skill_start_turns:
+	for i in horn.data.player_charge_turns() - lib.rules.player_skill_start_turns:
 		for event in sim.run_turn():
 			if event["type"] == "player_skill_ready":
 				ready.append(event["index"])
-	var row := sim.player_skill_cards()[0]
-	check(row["ready"] and row["charge"] == 1.0 and row["turns"] == 0 and ready.count(0) == 1 and ready.has(1),
-		"both are ready once charged, and say so once")
+	var row := sim.player_skill_cards()[1]
+	check(row["ready"] and row["charge"] == 1.0 and row["turns"] == 0 and ready.count(1) == 1, "ready once charged, and says so once")
+	sim.ultimate_charge = 100.0
 	sim.mult.count_card(CardData.Element.FIRE, 1)
 	sim.mult.count_card(CardData.Element.WATER, 1)
 	var value := sim.mult.value()
@@ -2155,10 +2159,12 @@ func _test_player_skill_bar() -> void:
 	var sim: BattleSim = screen.get("sim")
 	check(bar.count() == 2 and not bar.is_ready(0) and not screen.play_player_skill(0), "two own skills stand on the field, empty")
 	_check_on_screen(bar, "own skills")
-	sim._player_charge.assign([sim.player_skills[0].data.player_charge_turns(), sim.player_skills[1].data.player_charge_turns()])
+	sim.ultimate_charge = 100.0
+	sim._player_charge[1] = sim.player_skills[1].data.player_charge_turns()
 	screen.call("_after_events")
 	check(bar.is_ready(0) and bar.is_ready(1), "they fill up")
 	_key(KEY_W)
+	_key(KEY_W) # The first press waits for a hero, the second leaves the choice to the skill.
 	check(not sim.player_skill_cards()[1]["ready"] and not bar.is_ready(1), "W plays the second")
 	for foe: BattleUnit in sim.living(BattleSim.Team.ENEMY):
 		foe.max_hp = 100000

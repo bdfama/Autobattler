@@ -3,30 +3,31 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/vampiric_transfusion.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/hp_cost_effect.gd" id="x0"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/effects/player_skill_effect.gd" id="x0"]
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
-target = 3
-percent = 10
-
-[sub_resource type="Resource" id="E1"]
-script = ExtResource("x1")
-amount = 75
-per_level = 18
+mode = 3
+text = "Pay {pay}% of your current HP. The chosen enemy takes {damage} times that as damage"
+values = {
+"damage": 4.0,
+"damage_per_level": 1.0,
+"pay": 50
+}
 target = 7
 
 [resource]
 script = ExtResource("c")
 id = &"blood_magic"
-display_name = "Blood Magic"
+display_name = "Abyssal Oath"
 kind = 3
 element = 4
 combo_type = 2
 rarity = 2
-cost = 2
+cost = 0
 art = ExtResource("a")
 flavor_text = "Everything has a price."
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0")])
+ultimate = true
+awakenings = Array[String](["You can't die this turn.", "If it kills, you get the HP back.", "Damage left over after a kill goes on to the next enemy."])
 in_reward_pool = false

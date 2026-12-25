@@ -34,6 +34,7 @@ func run() -> void:
 	_test_skip()
 	_test_epic()
 	_test_saves()
+	_test_ultimate()
 	saver.clear()
 	saver.file_path = file
 
@@ -227,3 +228,29 @@ func _test_saves() -> void:
 		data["state"].erase(key)
 	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(JSON.stringify(data))
 	t.check(saver.resume() == "shop" and state.bans.size() == 1 and state.boss_swaps == 0, "bans: an old save rolls them")
+
+
+## The meter of the ultimate goes from fight to fight, and it wakes up once per beaten boss.
+func _test_ultimate() -> void:
+	_start()
+	state.current_node = 0
+	t.check(state.ultimate_charge == 0.0 and state.ultimate() != null and state.take_awakening() == 0,
+		"a run starts with an empty, sleeping ultimate")
+	var sim := FakeSim.new(state.rules, 100, 100, [], state.boss_encounter(), 1, [], 0)
+	sim.use_player_skills(state.player_skills, state.ultimate_charge)
+	sim.ultimates.fill(sim, 60.0)
+	state.prepare_sim(sim)
+	state.finish_battle("player", 100)
+	t.check(is_equal_approx(state.ultimate_charge, 60.0), "the meter stays after the fight")
+	state.act = 2
+	t.check(state.take_awakening() == 1 and state.take_awakening() == 0, "a beaten boss is told once")
+	state.player_skills[1] = db.library.player_skills[&"lone_wolf_dark"]
+	saver.checkpoint("map")
+	state.ultimate_charge = 0.0
+	state.awakening_seen = 0
+	saver.resume()
+	t.check(is_equal_approx(state.ultimate_charge, 60.0) and state.awakening_seen == 1, "meter and awakening are saved")
+	t.check(state.player_skills[1].id == &"eclipse_form", "a replaced skill of an old save becomes the new one")
+	state.act = 7
+	t.check(state.awakening() == 3, "Eternal stays at the last awakening")
+	state.end_run(false)
