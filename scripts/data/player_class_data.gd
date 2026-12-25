@@ -62,6 +62,9 @@ extends Resource
 ## A deck holds exactly this many heroes, and a run starts with them on the bench, without a start
 ## hero pick. 0 = any mix.
 @export var hero_limit: int = 0
+## The same for items and skills (is_gear()): exactly this many, in the bag from the start, without
+## a start item pick. 0 = any mix.
+@export var item_limit: int = 0
 ## Fixed copies every deck of this class contains.
 @export var own_cards: Array[CardData] = []
 ## Cards every run starts with, on top of the deck.
