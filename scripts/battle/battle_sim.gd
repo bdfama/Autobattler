@@ -162,6 +162,7 @@ var _own_choices: Dictionary = {}
 var _total: bool = false
 ## What happened so far, for cards that grow with a build.
 var counts := FightCounts.new()
+var surges := ElementSurges.new(self)
 var _hero_count: int = 0
 var world: int = 1 ## World of the fight, at least 1.
 ## A relic already saved a hero this fight.
@@ -1273,6 +1274,7 @@ func step() -> Array[Dictionary]:
 			_act(unit)
 	if _you_fights and commander.is_alive() and not finished:
 		_act_you()
+	surges.check()
 	_check_end()
 	_sync_spots()
 	if not finished and tick % turn_ticks() == 0:
@@ -1575,6 +1577,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	counts.cards_this_turn += 1
 	if hero_rules != null and from_hand and not finished:
 		hero_rules.on_card(self, card)
+	surges.check()
 	_check_end()
 	_sync_spots()
 	return true
@@ -2599,6 +2602,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 		_emit("skill_queued", {"unit": unit.id, "aim": aim})
 	_chosen = null
 	_end_detonate()
+	surges.check()
 	_check_end()
 	_sync_spots()
 	return true
@@ -3850,7 +3854,7 @@ func _cheat_death(target: BattleUnit) -> void:
 
 
 func _saves(target: BattleUnit) -> void:
-	if target.is_alive() or target.team != Team.PLAYER or target.is_commander:
+	if target.is_alive() or target.team != Team.PLAYER or target.is_commander or surges.save(target):
 		return
 	if relic_rules != null and relic_rules.save(self, target):
 		return
