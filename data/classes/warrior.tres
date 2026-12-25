@@ -30,7 +30,7 @@
 script = ExtResource("2_a5s2i")
 unit_class = 0
 all_classes = true
-hp_percent = 5
+hp_per_world = 4
 
 [sub_resource type="Resource" id="Resource_6q5rc"]
 script = ExtResource("3_rujjv")

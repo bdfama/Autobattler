@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"turret"
-values = {"damage": 80.0, "cost_basic": 8.0}
-mods = Array[Dictionary]([{"who": "class:2", "when": "always", "stat": "basic", "value": "-cost_basic"}])
-text = "Whenever a hero casts a skill, every Ranger shoots the front enemy for {damage}% of its attack. Rangers' own attacks deal -{cost_basic}% damage."
+values = {"damage": 80.0, "cost_basic": 2.0}
+per_world = Array[String](["cost_basic"])
+mods = Array[Dictionary]([{"who": "class:2", "when": "always", "stat": "hit_basic", "value": "-cost_basic"}])
+text = "Whenever a hero casts a skill, every Ranger shoots the front enemy for 0.8 x its ATTACK. Rangers' own attacks deal {cost_basic} less damage per world."
 growth = 0
 max_stacks = 0
 needs = "class:2"

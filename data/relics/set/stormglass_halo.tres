@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"stormglass"
-values = {"shadow": 40.0, "attacks": 1.0, "cost_taken": 10.0}
-mods = Array[Dictionary]([{"who": "element:5", "when": "opening", "stat": "speed", "value": "attacks"}, {"who": "element:5", "when": "always", "stat": "taken:4", "value": "cost_taken"}])
-text = "Light damage to Dark enemies +{shadow}%. Light heroes: {attacks} in the first 2 turns, but +{cost_taken}% Dark damage taken."
+values = {"shadow": 19.0, "attacks": 1.0, "cost_taken": 2.0}
+per_world = Array[String](["shadow", "cost_taken"])
+mods = Array[Dictionary]([{"who": "element:5", "when": "opening", "stat": "speed", "value": "attacks"}, {"who": "element:5", "when": "always", "stat": "hurt:4", "value": "cost_taken"}])
+text = "Light hits on Dark enemies deal +{shadow} damage per world. Light heroes: {attacks} in the first 2 turns, but Dark hits on them deal +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = "element:5"

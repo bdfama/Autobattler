@@ -38,6 +38,6 @@ static func on_cast(sim: BattleSim, relics: RelicRules, unit: BattleUnit) -> voi
 	if not relics.has(&"two_hearts") or not unit.is_merged():
 		return
 	var previous := sim.use_relic(relics.relic_of(&"two_hearts"))
-	sim.heal(unit, maxi(roundi(unit.max_hp * relics.val(&"two_hearts", "heal") / 100.0), 1), unit)
+	sim.heal(unit, maxi(roundi(relics.val(&"two_hearts", "heal")), 1), unit)
 	sim.restore_source(previous)
 	relics.flash(sim, &"two_hearts")

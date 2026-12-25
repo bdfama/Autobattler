@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"chain"
-values = {"cost_dealt": 10.0, "react": 10.0}
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "react", "value": "react"}])
-text = "Reactions no longer use up the mark, and spread it to a nearby enemy. They are {react}% stronger. All other damage is {cost_dealt}% lower."
+values = {"cost_dealt": 5.0, "react": 3.0}
+per_world = Array[String](["cost_dealt", "react"])
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "reaction_hit", "value": "react"}])
+text = "Reactions no longer use up the mark, and spread it to a nearby enemy. They deal +{react} damage per world. All other hits deal {cost_dealt} less damage per world."
 growth = 0
 max_stacks = 0
 needs = ""

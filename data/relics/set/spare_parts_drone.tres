@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"drone"
-values = {"every": 2.0, "cost_hp": 8.0}
+values = {"every": 2.0, "cost_hp": 6.0}
+per_world = Array[String](["cost_hp"])
 mods = Array[Dictionary]([{"who": "type:2", "when": "always", "stat": "hp", "value": "-cost_hp"}])
-text = "Every 1.6 turns a drone joins each Mech hero and stops one hit completely. Mechs have -{cost_hp}% HP."
+text = "Every 1.6 turns a drone joins each Mech hero and stops one hit completely. Mechs have -{cost_hp} HP per world."
 growth = 0
 max_stacks = 0
 needs = "type:2"

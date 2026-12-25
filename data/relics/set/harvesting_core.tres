@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"steal": 1.5, "late": 4.0, "cost_healed": 25.0}
-mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "steal", "value": "steal"}, {"who": "all", "when": "late", "stat": "steal", "value": "late"}, {"who": "all", "when": "always", "stat": "healed", "value": "-cost_healed"}])
-text = "+{steal}% lifesteal for every fight you win, and +{late}% after 2 turns (You: a third of that). Other healing is {cost_healed}% lower."
+values = {"steal": 0.5, "late": 2.0, "cost_healed": 5.0}
+per_world = Array[String](["late", "cost_healed"])
+mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "leech", "value": "steal"}, {"who": "all", "when": "late", "stat": "leech", "value": "late"}, {"who": "all", "when": "always", "stat": "extra_heal", "value": "-cost_healed"}])
+text = "Every hit heals its attacker {steal} HP for every fight you win, and +{late} HP per world after 2 turns (You: a third of that). Every other heal gives {cost_healed} HP less per world."
 growth = 1
 max_stacks = 10
 needs = ""

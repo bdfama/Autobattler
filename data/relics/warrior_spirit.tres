@@ -11,7 +11,7 @@
 [sub_resource type="Resource" id="Relic_1"]
 script = ExtResource("2_class")
 unit_class = 0
-hp_percent = 0
+hp_per_world = 0
 strength = 25
 
 [sub_resource type="Resource" id="Effect_2"]

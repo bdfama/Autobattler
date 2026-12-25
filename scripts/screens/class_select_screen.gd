@@ -188,8 +188,8 @@ static func _bonuses(passive: RelicData) -> Array:
 	var result: Array = []
 	for effect in passive.effects:
 		if effect is ClassStatRelicEffect:
-			if effect.hp_percent != 0:
-				result.append(["heart", "%+d%%" % effect.hp_percent])
+			if effect.hp_per_world != 0:
+				result.append(["heart", "%+d x World" % effect.hp_per_world])
 			if effect.strength != 0:
 				result.append(["up", "%+d" % effect.strength])
 		elif effect is EnergyBonusRelicEffect:

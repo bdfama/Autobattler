@@ -51,8 +51,6 @@ var bridge_element: int = -1
 var detonate_keeps: bool = false
 ## A relic: no card breaks the combo, a wrong element fits (Wild Deck).
 var wild: bool = false
-## A relic: the share of your damage that is left (Wild Deck); applied with the Mult.
-var damage_share: float = 1.0
 ## Whether the last card counted broke the combo.
 var broke: bool = false
 ## Combos broken this fight (not the ones a guard saved, nor Detonates).

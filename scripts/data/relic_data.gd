@@ -21,8 +21,8 @@ extends Resource
 func only_adds_you_slots() -> bool:
 	return not effects.is_empty() and effects.all(func(effect: RelicEffect) -> bool:
 		var you := effect as YouRelicEffect
-		return you != null and you.slots > 0 and you.strength == 0 and you.hp_percent == 0 \
-				and you.solo_strength == 0 and you.lifesteal_percent == 0)
+		return you != null and you.slots > 0 and you.strength == 0 and you.hp_per_world == 0 \
+				and you.solo_strength == 0 and you.leech_per_world == 0)
 
 
 func build_description() -> String:

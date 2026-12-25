@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"attacks": 0.2, "cost_taken": 8.0}
-mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "speed", "value": "attacks"}, {"who": "all", "when": "late", "stat": "taken", "value": "cost_taken"}])
-text = "{attacks} for every fight you win. After 2 turns your side takes {cost_taken}% more damage."
+values = {"attacks": 0.2, "cost_taken": 1.0}
+per_world = Array[String](["cost_taken"])
+mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "speed", "value": "attacks"}, {"who": "all", "when": "late", "stat": "hurt", "value": "cost_taken"}])
+text = "{attacks} for every fight you win. After 2 turns every hit on your side deals +{cost_taken} damage per world."
 growth = 1
 max_stacks = 8
 needs = ""

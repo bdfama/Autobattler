@@ -153,6 +153,7 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/flat_number_tests.gd").new(self).run() # flatnumbers
 	if _mine(): load("res://tests/legendary_item_tests.gd").new(self).run() # legendary items
 	if _mine(): load("res://tests/start_relic_tests.gd").new(self).run() # start relics
+	if _mine(): load("res://tests/relic_flat_tests.gd").new(self).run() # relicflat
 	if _mine(): load("res://tests/david_tests.gd").new(self).run() # david: prices, fast win gold, one hero, ready decks
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_tests.gd").new(self).run())
@@ -1292,7 +1293,7 @@ func _test_spells_and_relics() -> void:
 	check(fire_sim.units.any(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.BURN) == 2), "phoenix feather gives Burn")
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
-	check(banner.units[0].max_hp == 260, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
+	check(banner.units[0].max_hp == 223, "bulwark banner gives guardians 23 HP: %d" % banner.units[0].max_hp)
 	# Win with spells only.
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
@@ -2367,15 +2368,14 @@ func _test_mult_damage() -> void:
 		sim.gain_block(hero)
 		sim.gain_block(foe)
 	check(hero.block == 3 and foe.block == 3, "everybody holds at most 3 Block")
-	# Lifesteal works with the amount before the Mult.
-	sim.add_mod(hero, "test", {"lifesteal": 50.0}, 60.0)
+	# Healing per hit is a fixed number, whatever the Mult.
+	sim.add_mod(hero, "test", {"leech": 7.0}, 60.0)
 	hero.hp = 900
 	foe.hp = 1000
 	foe.block = 0
 	_clear_defenses(foe)
 	sim.deal_damage(hero, foe, 20)
-	var dealt := 1000 - foe.hp
-	check(hero.hp - 900 == dealt / 4, "lifesteal ignores the Mult: %d of %d" % [hero.hp - 900, dealt])
+	check(hero.hp == 907, "healing per hit ignores the Mult: %d" % hero.hp)
 	_test_enemy_lists()
 	# Davy, 2026-12-24: no wall at the start of world 2.
 	var last := _sim([], "slimes", 1, [], 9).units[0].max_hp
@@ -2651,7 +2651,7 @@ func _test_neutral_hero_relics() -> void:
 	NeutralRelics.on_turn_end(sim, rules, [hero] as Array[BattleUnit])
 	check(hero.block == 1, "Grey Ward gives Block")
 	NeutralRelics.on_cast(sim, rules, hero)
-	check(hero.hp == 1 + roundi(hero.max_hp * 0.1), "Two Hearts heals")
+	check(hero.hp == 11, "Two Hearts heals")
 	hero.attacks_made = 1
 	NeutralRelics.after_basic(sim, rules, hero, foe)
 	var after := foe.hp
@@ -2783,8 +2783,8 @@ func _test_you_relics() -> void:
 	_clear_defenses(sim.units[0])
 	sim.units[0].hp = 1000
 	sim.deal_damage(sim.commander, sim.units[0], 100)
-	var healed: int = relic.call("blood_pact")[0].effects[0].you_lifesteal_percent()
-	check(sim.commander.hp == 20 + healed, "blood pact heals its share: %d" % sim.commander.hp)
+	var healed: int = relic.call("blood_pact")[0].effects[0].you_leech(1)
+	check(sim.commander.hp == 20 + healed, "blood pact heals with every hit: %d" % sim.commander.hp)
 
 
 func _relic_sim(id: String, act: int = 1) -> BattleSim:
@@ -2874,10 +2874,10 @@ func _test_relic_balance_rules() -> void:
 	sim.units[0].hp = 100000
 	_clear_defenses(sim.units[0])
 	sim.commander.strength = 0
-	sim.deal_damage(sim.commander, sim.units[0], 300)
+	for i in 3:
+		sim.deal_damage(sim.commander, sim.units[0], 30)
 	var values: Dictionary = _relic("leeching_edge").effects[0].values
-	var full: float = 300 * values["steal"] / 100.0
-	check(sim.commander.hp > 20 and sim.commander.hp - 20 < full * 0.5, "You get a third of the lifesteal: %d" % (sim.commander.hp - 20))
+	check(sim.commander.hp - 20 == int(values["steal"]), "You get a third of the lifesteal: %d" % (sim.commander.hp - 20))
 	var plain := _relic_sim("leeching_edge")
 	var fused := _relic_sim("forced_fusion_core")
 	check(fused.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER).size() <= 2, "forced fusion fields no extra hero")
@@ -2939,7 +2939,7 @@ func _test_trigger_relics() -> void:
 	sim = _relic_sim("angel_wing")
 	var hero: BattleUnit = sim.units[0]
 	sim.deal_damage(sim.units[2], hero, 9999)
-	check(hero.hp == int(round(hero.max_hp * 0.4)), "angel wing saves a hero")
+	check(hero.hp == 30, "angel wing saves a hero")
 	sim.deal_damage(sim.units[2], hero, 9999)
 	check(not hero.is_alive(), "only once per fight")
 	sim = _relic_sim("iron_heart")
@@ -4533,7 +4533,7 @@ func _test_spell_effects() -> void:
 	sim.add_mod(foe, "b", {"taken": -90.0}, 0.0)
 	check(hit.call(100) == 60, "taken is capped")
 	foe.mods.clear()
-	sim.add_mod(foe, "d", {"dodge": 100.0, "speed": -9.0, "healed": -50.0}, 0.0)
+	sim.add_mod(foe, "d", {"dodge": 100.0, "speed": -9.0, "extra_heal": -50.0}, 0.0)
 	check(foe.mod_of("dodge") == 60.0 and is_equal_approx(foe.hits_per_turn(), BattleUnit.MIN_HITS), "caps and speed floor")
 	sim.add_mod(hero, "m", {"miss": 60.0}, 0.0)
 	sim.take_events()
@@ -4542,10 +4542,10 @@ func _test_spell_effects() -> void:
 	check(not _events_of(sim.take_events(), "miss").is_empty(), "attacks can miss")
 	foe.hp = 500
 	sim.heal(foe, 100)
-	check(foe.hp == 550, "healing received")
+	check(foe.hp == 550, "less from every heal")
 	foe.max_mana = 100
 	foe.mana = 0
-	sim.add_mod(foe, "mana", {"mana": 50.0, "endless_burn": 1.0, "undying": 1.0, "unstoppable": 1.0, "burn_attackers": 2.0, "regen": 2.0}, 0.0)
+	sim.add_mod(foe, "mana", {"mana": 50.0, "endless_burn": 1.0, "undying": 1.0, "unstoppable": 1.0, "burn_attackers": 2.0, "mend": 60.0}, 0.0)
 	sim.gain_mana(foe, 10)
 	check(foe.mana == 15, "mana gain")
 	for status in [BattleUnit.Status.STUN]:
@@ -4560,7 +4560,7 @@ func _test_spell_effects() -> void:
 	check(foe.get_status(BattleUnit.Status.BURN) == 3, "endless burn")
 	var hp_before := foe.hp
 	sim._tick_regen(foe)
-	check(foe.hp == hp_before + 10, "regen (halved by healed): %d" % (foe.hp - hp_before))
+	check(foe.hp == hp_before + 10, "mend, less 50 from every heal: %d" % (foe.hp - hp_before))
 	sim.deal_damage(hero, foe, 5)
 	check(hero.get_status(BattleUnit.Status.BURN) == 2, "attackers burn")
 	sim.deal_damage(hero, foe, 99999)
@@ -4569,9 +4569,9 @@ func _test_spell_effects() -> void:
 	hero.mods.clear()
 	sim._refresh_mods(hero)
 	hero.hp = 500
-	sim.add_mod(hero, "ls", {"lifesteal": 50.0, "crit_damage": 100.0}, 0.0)
+	sim.add_mod(hero, "ls", {"leech": 20.0, "crit_damage": 100.0}, 0.0)
 	sim.deal_damage(hero, sim.units[3], 40)
-	check(hero.hp == 520, "lifesteal: %d" % hero.hp)
+	check(hero.hp == 520, "healing per hit: %d" % hero.hp)
 
 	# Damage, heal and block fields.
 	sim = _spell_sim()

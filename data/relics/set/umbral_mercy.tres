@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"umbral_mercy"
-values = {"heal": 25.0, "dot": 10.0, "cost_taken": 5.0}
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "taken", "value": "cost_taken"}])
-text = "Dark hits heal the attacker for {heal}% of the damage (You: a third of that); Dark Burn and Poison heal {dot}%. Your side takes +{cost_taken}% damage."
+values = {"heal": 4.0, "dot": 1.0, "cost_taken": 1.0}
+per_world = Array[String](["heal", "dot", "cost_taken"])
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "hurt", "value": "cost_taken"}])
+text = "Dark hits heal the attacker {heal} HP per world (You: a third of that); Dark Burn and Poison heal {dot} per world. Every hit on your side deals +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = "element:4"

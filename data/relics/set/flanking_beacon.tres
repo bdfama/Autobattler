@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"flanking"
-values = {"first_hit": 50.0, "cost_taken": 25.0}
+values = {"first_hit": 9.0, "cost_taken": 4.0}
+per_world = Array[String](["first_hit", "cost_taken"])
 mods = Array[Dictionary]([])
-text = "Warriors in the middle row jump to the lowest-HP enemy at the start. Their first hit deals +{first_hit}% damage. They take {cost_taken}% more damage for 1 turn."
+text = "Warriors in the middle row jump to the lowest-HP enemy at the start. Their first hit deals +{first_hit} damage per world. Every hit on them deals +{cost_taken} damage per world for 1 turn."
 growth = 0
 max_stacks = 0
 needs = "class:0"

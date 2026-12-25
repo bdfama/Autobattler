@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"steam_engine"
-values = {"mana": 100.0, "taken": 20.0, "turns": 1.0, "cost_steam": 50.0}
+values = {"mana": 100.0, "taken": 3.0, "turns": 1.0, "cost_steam": 50.0}
+per_world = Array[String](["taken"])
 mods = Array[Dictionary]([])
-text = "Steam Blast (Fire + Water) gives heroes skills that are ready {mana}% faster and {taken}% less damage taken for 1 turn, but deals {cost_steam}% less damage."
+text = "Steam Blast (Fire + Water) gives heroes skills that are ready {mana}% faster and every hit on them deals {taken} less damage per world for 1 turn, but deals half its damage."
 growth = 0
 max_stacks = 0
 needs = "element:3|element:1"

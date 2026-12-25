@@ -14,6 +14,6 @@ bonus_attack_per_level = 14
 gear_values = {
 "hurt": 3.0
 }
-gear_text = "Every hit on this hero deals +{hurt} damage per hero level"
+gear_text = "Takes {hurt} more damage per hero level from every hit"
 flavor_text = "Pain is for later."
 art = ExtResource("art")

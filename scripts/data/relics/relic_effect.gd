@@ -23,8 +23,8 @@ func you_strength(_hero_count: int) -> int:
 	return 0
 
 
-## Percent more HP for You during fights.
-func you_hp_percent() -> int:
+## More HP for You during fights in this world.
+func you_hp(_world: int) -> int:
 	return 0
 
 
@@ -33,13 +33,13 @@ func you_slots() -> int:
 	return 0
 
 
-## Percent of the damage You deal that heals You.
-func you_lifesteal_percent() -> int:
+## HP You heal with every hit you deal in this world.
+func you_leech(_world: int) -> int:
 	return 0
 
 
 ## Change a hero's stats when the fight starts.
-func apply_to_hero(_unit: BattleUnit) -> void:
+func apply_to_hero(_unit: BattleUnit, _world: int) -> void:
 	pass
 
 
@@ -77,8 +77,8 @@ func first_attack_crit() -> float:
 	return 0.0
 
 
-## HP percent the first falling hero keeps; 0 = none.
-func cheat_death_percent() -> int:
+## HP the first falling hero keeps in this world; 0 = none.
+func cheat_death_hp(_world: int) -> int:
 	return 0
 
 

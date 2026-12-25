@@ -16,6 +16,8 @@ enum Growth {
 
 @export var rule: StringName = &""
 @export var values: Dictionary = {}
+## Keys of `values` that count times the world of the fight.
+@export var per_world: Array[String] = []
 ## [{"who": String, "when": String, "stat": String, "value": key in `values`, "-key" = minus}].
 ## See RelicRules for the words that `who`, `when` and `stat` know.
 @export var mods: Array[Dictionary] = []

@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"crit_dice"
-values = {"crit": 20.0, "factor": 2.5, "cost_normal": 20.0}
+values = {"crit": 20.0, "factor": 2.5, "cost_normal": 3.0}
+per_world = Array[String](["cost_normal"])
 mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "crit", "value": "crit"}])
-text = "+{crit}% Crit, and a Crit deals x{factor} damage. Attacks that don't crit deal {cost_normal}% less."
+text = "+{crit}% Crit, and a Crit deals x{factor} damage. Attacks that don't crit deal {cost_normal} less damage per world."
 growth = 0
 max_stacks = 0
 needs = ""

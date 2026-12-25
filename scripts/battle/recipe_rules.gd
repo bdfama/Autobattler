@@ -478,4 +478,4 @@ func _or_default(damage: int, level: int) -> int:
 ## Recipes hit harder in later worlds; a miss does not.
 func _act_power() -> float:
 	var steps := _sim().rules.recipe_act_power
-	return 1.0 if steps.is_empty() else steps[clampi(_sim()._act_number - 1, 0, steps.size() - 1)]
+	return 1.0 if steps.is_empty() else steps[clampi(_sim().world - 1, 0, steps.size() - 1)]

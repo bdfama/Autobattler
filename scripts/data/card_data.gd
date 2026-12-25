@@ -90,7 +90,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_block: int = 0
 ## Points of Thorns at the start of a fight.
 @export var bonus_thorns: int = 0
-## StatModEffect key -> amount that holds the whole fight ("taken", "crit_damage", "regen", ...).
+## StatModEffect key -> amount that holds the whole fight ("hurt", "crit_damage", "mend", ...).
 @export var bonus_stats: Dictionary = {}
 ## Effects applied on every hit by the hero holding it, in the element of this card.
 ## Points for each level of the hero that wears it.
@@ -371,7 +371,7 @@ func _item_description(level: int) -> String:
 		if entry[0] != 0:
 			stats.append("%+d %s" % [gear_points(entry[0], level), entry[1]])
 	if not stats.is_empty():
-		parts.append(" and ".join(stats) + " per hero level")
+		parts.append(StatModEffect.join_words(stats) + " per hero level")
 	if bonus_attack != 0:
 		parts.append("+%d attack" % (bonus_attack * level))
 	if bonus_hp != 0:
