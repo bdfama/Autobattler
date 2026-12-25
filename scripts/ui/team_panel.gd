@@ -437,7 +437,7 @@ func request_merge(target: CardInstance, moved: CardInstance, on_swap: Callable 
 		elif heroes:
 			notice.emit("Merging needs one Nature and one Mech hero.")
 		else:
-			notice.emit("These can't be fused: a fused skill holds two skills already.")
+			notice.emit("Skills don't fuse." if not BattleSim.hero_pairs else "These can't be fused: a fused skill holds two skills already.")
 		return
 	var popup := MergePopup.new().setup(target, moved)
 	popup.on_swap = on_swap

@@ -46,12 +46,12 @@ const TEMPLATES: Array[Dictionary] = [
 	{"damage": 1.6, "status": 1, "dot": 0.8},
 	{"shield": 2},
 	{"heal": 0.9, "mana": 12},
-	{"damage": 2.3, "trigger": true},
+	{"damage": 3.0, "trigger": true},
 	{"damage": 0.8, "status": 1, "dot": 1.5, "buff": "self"},
 	{"damage": 1.9, "sap": 2},
 	{"damage": 0.8, "status": 1, "dot": 0.6, "heal": 1.6},
 	{"damage": 1.9, "area": true, "status": 1, "dot": 0.7},
-	{"damage": 2.6, "trigger": true, "amplify": true},
+	{"damage": 3.6, "trigger": true, "amplify": true},
 	{"shield": 1, "buff": "allies"},
 	{"damage": 1.9, "status": 1, "dot": 1.2},
 	{"damage": 2.1, "area": true, "status": 1, "dot": 0.8},
@@ -263,7 +263,9 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 			parts.append("%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_turns(status, skill["status"], share))])
 	if skill.has("sap"):
 		parts.append("Weak for %s" % GameRules.duration_text(skill["sap"]))
-	if skill.get("amplify", false):
+	if not BattleSim.hero_pairs:
+		pass # Heroes set off no reactions.
+	elif skill.get("amplify", false):
 		parts.append("Sets off its mark at full strength")
 	elif skill.get("trigger", false):
 		parts.append("Always sets off its mark")

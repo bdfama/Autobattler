@@ -458,7 +458,7 @@ func _add_choice(parent: Control, result: CardInstance) -> void:
 
 static func _skill_option(unit: UnitData, index: int, level: int) -> Dictionary:
 	var short := HeroSkill.describe_short(unit, index, level, unit.skill_power_at(level))
-	if HeroSkill.TEMPLATES[index].has("trigger"):
+	if BattleSim.hero_pairs and HeroSkill.TEMPLATES[index].has("trigger"):
 		short += ", sets off a strong mark" if HeroSkill.TEMPLATES[index].has("amplify") else ", sets off its mark"
 	return {"title": unit.skill_names[index], "element": unit.element, "type": HeroSkill.combo_type(index), "short": short,
 		"text": HeroSkill.describe(unit, index, level, unit.skill_power_at(level))}

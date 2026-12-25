@@ -143,6 +143,10 @@ const LATE_CONTENT_FLOOR := 6
 @export var poison_damage_cap: float = 0.45
 ## Part of a combo's effects that a reaction on a marked enemy deals.
 @export var reaction_power: float = 0.5
+## Element pairs through heroes: two skills on one hero become a combo, loose skills fuse, and a hero's
+## skill card sets off the skill of the two elements it links, and hits of heroes mark enemies and react. Off: only merged spells (the Mage) mix
+## elements; hero skill cards still build, keep and break the Mult.
+@export var hero_element_pairs: bool = false
 ## Turns before the same enemy can be marked again after a reaction.
 @export var reaction_cooldown_turns: float = 0.6
 
