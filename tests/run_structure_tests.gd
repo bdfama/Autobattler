@@ -692,18 +692,12 @@ func _test_old_perk_choices(strike: CardData) -> void:
 	run_state.owns_save = false
 
 
-## No castable card David can own gets a level without a number going up. The listed ones still do
-## (content has to fix them); don't add to the list.
+## No castable card David can own gets a level without a number going up.
 func _test_every_level_grows() -> void:
-	const NOTHING_GROWS: Array[String] = ["focus"] # At no level.
-	const NOTHING_AT_2: Array[String] = ["absolute_zero", "curse_of_dread", "emp_zap", "gravity_well", "rust_cloud",
-		"static_jammer", "system_crash", "vine_snare", "void_corruption", "weakening_mist"]
 	for data: CardData in db.library.active_cards():
 		if not data.is_castable() or not data.fits_class(&"warrior"):
 			continue
 		for level in range(2, db.rules.max_level + 1):
-			if NOTHING_GROWS.has(String(data.id)) or (level == 2 and NOTHING_AT_2.has(String(data.id))):
-				continue
 			t.check(data.build_description(level) != data.build_description(level - 1), "%s grows at level %d" % [data.id, level])
 
 
