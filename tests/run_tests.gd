@@ -3356,7 +3356,7 @@ func _test_run_charms() -> void:
 	run.gold = 100
 	var mult: Dictionary = run.start_mult()
 	check(mult["value"] == 1.0 and mult["active"] == [true, false], "start Mult of an empty board")
-	run.act = 3 # Three hero slots.
+	run.act = 2 # Three hero slots.
 	for x in 3:
 		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
 		if x > 0:
