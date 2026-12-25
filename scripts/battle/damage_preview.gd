@@ -208,7 +208,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	if sim.tile_rules != null:
 		damage *= sim.tile_rules.damage_factor(sim, source, target, false)
 	if sim.relic_rules != null:
-		damage *= sim.relic_rules.damage_factor(sim, source, target, element, false)
+		damage *= sim.relic_rules.damage_factor(sim, source)
 	if sim.boss_rules != null:
 		damage *= sim.boss_rules.damage_factor(sim, source, false)
 	if sim.ban_rules != null:

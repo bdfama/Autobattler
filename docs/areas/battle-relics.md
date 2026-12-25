@@ -10,6 +10,10 @@
 - "Second Spin" (rule `respin`): `sim.recipes.respin_cost()` / `respin()` roll a sealed recipe's wheel once more; the screen takes the gold (`RunState.spend_gold`) first.
 - `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`
   (all numbers; the text shows them as `{key}`; names starting with `cost_` are the drawback).
+- Relic numbers are flat, not percentages: `values` named in `RuleRelicEffect.per_world` count times `sim.world`
+  (`grow` mods also times the stacks). `RelicPoints` (relic_points.gd) adds them: `hurt` / `hit:N` / `hit_basic` /
+  `reaction_hit` and rule points per hit (through `FlatHits`), `extra_heal` / `heal_out`, max HP (`hp`, a penalty
+  takes at most 60%) and Blood Pact's leech. A leech (`RelicRules.leeching`) takes no heal penalty.
 - `RelicRules` holds the words of `mods` in its header and one hook per moment; `BattleSim.relic_rules` is null when no
   such relic is active, so always check. Stat changes land in `BattleUnit.bonus`, refreshed every second.
 - `flags["wake"]` = asleep/sealed: untouchable and passive. `relic_damage` never marks. `add_mana` never casts (it can only make a card ready).
@@ -25,4 +29,4 @@
 - Bounty / Plunder numbers in `HeroClassData` (`gold_text`), a merged hero has both classes; boss and champion kills x`gold_boss_factor`, Plunder at most `gold_attack_payouts` per hero. Summoned and taken-over units neither pay nor earn.
 - `use_gold(recipe_gold, per_right)` (PlayerClassData) pays whole recipes; `CardData.gold_in_recipe` pays in the slot when the brew is a recipe, in any order, `gold_on_kill` for kills by the card's own effects (not zones or DoT).
 - Event `gold` {unit, at, amount, kind: kill / attacks / recipe / card}; `gold_earned()`, `gold_rows()`, `unlock_facts()["gold"]`. The run does not add it to its gold here.
-- Start relics (`RelicData.start_choice`, `tests/start_relic_tests.gd`): the element ones act on every card from your hand in `ElementRelics.before_card` / `after_card` (hero SKILLs don't count); `TeamMult.wild` / `detonate_keeps` / `damage_share` carry Wild Deck and Endless Fuse, Weightless Deck is a negative `extra_cost`.
+- Start relics (`RelicData.start_choice`, `tests/start_relic_tests.gd`): the element ones act on every card from your hand in `ElementRelics.before_card` / `after_card` (hero SKILLs don't count); `TeamMult.wild` / `detonate_keeps` (Wild Deck's price is points in `RelicPoints`) carry Wild Deck and Endless Fuse, Weightless Deck is a negative `extra_cost`.

@@ -114,7 +114,7 @@ func _test_world_end_draw_and_block() -> void:
 func _test_world_end_always_ends() -> void:
 	var saves: Array[RelicData] = []
 	for relic: RelicData in t.lib.relics.values():
-		if relic.effects.any(func(e: RelicEffect) -> bool: return e != null and e.cheat_death_percent() > 0):
+		if relic.effects.any(func(e: RelicEffect) -> bool: return e != null and e.cheat_death_hp(1) > 0):
 			saves.append(relic)
 	for skip in [false, true]:
 		var sim := _endless("slimes", saves)

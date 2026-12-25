@@ -15,7 +15,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 
 ## Rules that prevent mistakes
 - Tune `values` of relics, buff tiles, totems, fusion skills: the text follows. Buff tile numbers are Davy's; tune `values` only.
-- Tune a relic by changing `values` only; the text follows. Budgets: Common +15/-8, Rare +22/-10, Epic +30/-15, Legendary +45/-20.
+- Tune a relic by changing `values` only; the text follows. Flat numbers, no percentages: `per_world` keys count x the world. Budgets (worth in %): Common +15/-8, Rare +22/-10, Epic +30/-15, Legendary +45/-20.
 - Common / Rare cost 1 energy, Epic 2, Legendary 3. Cards have no number of uses. `aim_shape` circle, row or column; radius: one unit 0.8,
 - Everything has an element except relics and charms: Earth (was Nature), Lightning, Fire, Water, Light, Dark (was Shadow). The number in a `.tres` is the enum value: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning (saves and old files keep working).
 - "Nature" now only means the hero type (Nature or Mech). A JSON file with the old element names still imports (`ContentJson.OLD_ELEMENTS`).

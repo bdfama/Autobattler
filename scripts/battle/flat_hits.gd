@@ -1,14 +1,15 @@
 class_name FlatHits
 extends RefCounted
 ## The flat points of a hit and of a heal. Hits: the stat mods "hit" / "hit:N" (the hitter, N = element) and
-## "hurt" (the one hit), reaction points, Rising Tide, Slow Burn, Lone Hunter and Ember Shell. Once per hit,
+## "hurt" (the one hit), the points of relics (RelicPoints), reaction points, Rising Tide, Slow Burn, Lone Hunter and Ember Shell. Once per hit,
 ## after all factors and before the Mult: BattleSim.deal_damage, DamagePreview, EnemyPlans.
 
 ## Stat mods of a card that grow with the world like Shield does (BattleSim.card_power).
 const GROWS: Array[String] = ["hurt", "hit", "reaction_hit"]
 
 
-static func add(sim: BattleSim, damage: float, source: BattleUnit, target: BattleUnit, element: int) -> float:
+static func add(sim: BattleSim, damage: float, source: BattleUnit, target: BattleUnit, element: int,
+		basic: bool = false, crit: bool = false) -> float:
 	var points := source.mod_of("hit") + source.mod_of("hit:%d" % element) + target.mod_of("hurt")
 	if sim._reacting:
 		points += sim._reaction_damage
@@ -18,6 +19,8 @@ static func add(sim: BattleSim, damage: float, source: BattleUnit, target: Battl
 		points += sim.perk_rules.slow_burn_points(sim, source)
 	if sim.fusion_rules != null:
 		points -= sim.fusion_rules.hurt_points(target)
+	if sim.relic_rules != null:
+		points += RelicPoints.hit(sim, source, target, element, basic, crit)
 	points += _card_points(sim, source)
 	# No damage stays none; a hit that did damage always does at least 1.
 	return damage if damage <= 0.0 or points == 0.0 else maxf(damage + points, 1.0)

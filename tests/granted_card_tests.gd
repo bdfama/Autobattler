@@ -134,4 +134,4 @@ func _test_no_pairs_of_heroes(run_state: Node) -> void:
 	sim.start()
 	var blast: SkillComboData = sim._combo_for(CardData.Element.FIRE, CardData.Element.WATER)
 	sim._cast_pair(blast, &"break")
-	t.check(sim.units[0].bonus_of("taken") < 0.0, "Steam Blast from your cards feeds the Steam Engine")
+	t.check(sim.units[0].bonus_of("hurt") < 0.0, "Steam Blast from your cards feeds the Steam Engine")

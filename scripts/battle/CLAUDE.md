@@ -48,6 +48,6 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - `scripts/battle/`: `battle_sim.gd` (fight), `battle_unit.gd`, `battle_bot.gd` (headless player), `fight_deck.gd`,
   `board_layout.gd`, `damage_preview.gd`, `enemy_plans.gd`, `fight_counts.gd`, `fight_sources.gd`, `flat_hits.gd` (hit/hurt), `gear_stats.gd` (item numbers).
 - Rules, one file each (`*_rules.gd`): `team_mult.gd`, charm(+`charm_sequence`), recipe, ultimate, player_skill,
-  relic (+`element_relics`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, buff_tile, linger, totem, perk, wisphalo,
+  relic (+`element_relics`, `relic_points`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, buff_tile, linger, totem, perk, wisphalo,
   gold, shield (+`world_growth`: enemy Thorns/Burn/Poison damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
 - `scripts/data/effects/` card and skill effects; `scripts/data/relics/` relic effects; `scripts/data/terms.gd` words.

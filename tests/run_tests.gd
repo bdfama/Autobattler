@@ -155,6 +155,7 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/flat_number_tests.gd").new(self).run() # flatnumbers
 	if _mine(): load("res://tests/legendary_item_tests.gd").new(self).run() # legendary items
 	if _mine(): load("res://tests/start_relic_tests.gd").new(self).run() # start relics
+	if _mine(): load("res://tests/relic_flat_tests.gd").new(self).run() # relicflat
 	if _mine(): load("res://tests/david_tests.gd").new(self).run() # david: prices, fast win gold, one hero, ready decks
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_tests.gd").new(self).run())
@@ -1293,7 +1294,7 @@ func _test_spells_and_relics() -> void:
 	check(fire_sim.units.any(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.BURN) == 2), "phoenix feather gives Burn")
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
-	check(banner.units[0].max_hp == 260, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
+	check(banner.units[0].max_hp == 223, "bulwark banner gives guardians 23 HP: %d" % banner.units[0].max_hp)
 	# Win with spells only.
 	var only_spells := _sim([], "slimes", 3)
 	only_spells.start()
@@ -2652,7 +2653,7 @@ func _test_neutral_hero_relics() -> void:
 	NeutralRelics.on_turn_end(sim, rules, [hero] as Array[BattleUnit])
 	check(hero.block == 1, "Grey Ward gives Block")
 	NeutralRelics.on_cast(sim, rules, hero)
-	check(hero.hp == 1 + roundi(hero.max_hp * 0.1), "Two Hearts heals")
+	check(hero.hp == 11, "Two Hearts heals")
 	hero.attacks_made = 1
 	NeutralRelics.after_basic(sim, rules, hero, foe)
 	var after := foe.hp
@@ -2784,8 +2785,8 @@ func _test_you_relics() -> void:
 	_clear_defenses(sim.units[0])
 	sim.units[0].hp = 1000
 	sim.deal_damage(sim.commander, sim.units[0], 100)
-	var healed: int = relic.call("blood_pact")[0].effects[0].you_lifesteal_percent()
-	check(sim.commander.hp == 20 + healed, "blood pact heals its share: %d" % sim.commander.hp)
+	var healed: int = relic.call("blood_pact")[0].effects[0].you_leech(1)
+	check(sim.commander.hp == 20 + healed, "blood pact heals with every hit: %d" % sim.commander.hp)
 
 
 func _relic_sim(id: String, act: int = 1) -> BattleSim:
@@ -2875,10 +2876,10 @@ func _test_relic_balance_rules() -> void:
 	sim.units[0].hp = 100000
 	_clear_defenses(sim.units[0])
 	sim.commander.strength = 0
-	sim.deal_damage(sim.commander, sim.units[0], 300)
+	for i in 3:
+		sim.deal_damage(sim.commander, sim.units[0], 30)
 	var values: Dictionary = _relic("leeching_edge").effects[0].values
-	var full: float = 300 * values["steal"] / 100.0
-	check(sim.commander.hp > 20 and sim.commander.hp - 20 < full * 0.5, "You get a third of the lifesteal: %d" % (sim.commander.hp - 20))
+	check(sim.commander.hp - 20 == int(values["steal"]), "You get a third of the lifesteal: %d" % (sim.commander.hp - 20))
 	var plain := _relic_sim("leeching_edge")
 	var fused := _relic_sim("forced_fusion_core")
 	check(fused.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER).size() <= 2, "forced fusion fields no extra hero")
@@ -2940,7 +2941,7 @@ func _test_trigger_relics() -> void:
 	sim = _relic_sim("angel_wing")
 	var hero: BattleUnit = sim.units[0]
 	sim.deal_damage(sim.units[2], hero, 9999)
-	check(hero.hp == int(round(hero.max_hp * 0.4)), "angel wing saves a hero")
+	check(hero.hp == 30, "angel wing saves a hero")
 	sim.deal_damage(sim.units[2], hero, 9999)
 	check(not hero.is_alive(), "only once per fight")
 	sim = _relic_sim("iron_heart")

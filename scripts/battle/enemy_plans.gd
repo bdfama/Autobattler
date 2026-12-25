@@ -109,7 +109,7 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 	if sim.tile_rules != null:
 		damage *= sim.tile_rules.damage_factor(sim, source, target, false)
 	if sim.relic_rules != null:
-		damage *= sim.relic_rules.damage_factor(sim, source, target, source.element, basic)
+		damage *= sim.relic_rules.damage_factor(sim, source)
 	if sized:
 		damage *= sim._enemy_factor(source, basic)
 	var wheel := sim.relic_rules.wheel(sim, source, target, source.element) if sim.relic_rules != null \
@@ -117,7 +117,7 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 	damage = sim._target_side(damage, source, target, source.element, {}, wheel)
 	if target.is_commander and sim.skill_rules.draws(source):
 		damage *= sim.skill_rules.strike_share()
-	damage = FlatHits.add(sim, damage, source, target, source.element)
+	damage = FlatHits.add(sim, damage, source, target, source.element, basic)
 	return maxi(roundi(damage), 0)
 
 
@@ -160,7 +160,7 @@ static func _blast(sim: BattleSim) -> Dictionary:
 	var damage := {}
 	for hit in sim.trick_rules.blast_hits(sim):
 		damage[hit[0]] = hit[1]
-	return {"name": "Explosion", "text": sim.trick_rules.data.describe(sim._act_number), "boss": false, "targets": _rows(damage)}
+	return {"name": "Explosion", "text": sim.trick_rules.data.describe(sim.world), "boss": false, "targets": _rows(damage)}
 
 
 static func _rows(damage: Dictionary) -> Array[Dictionary]:
