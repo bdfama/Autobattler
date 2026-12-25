@@ -56,11 +56,13 @@ static func kind_word(card: CardData) -> String:
 ## A hero, skill, item or card at the level it would have.
 static func card_info(card: CardData, level: int, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> Dictionary:
 	var rules := CardDB.rules
-	var shown := mini(level, rules.max_level)
+	var kit := RunState.has_kit(card)
+	var top := RunState.max_level_of(card)
+	var shown := mini(level, top)
 	var info := {
 		"title": card.display_name, "picture": CardInstance.new(card, shown), "element": card.element,
 		"rarity": card.rarity if UiKit.has_rarity(card) else -1, "level": shown if level > 1 else 0,
-		"origin": origin, "price": card.get_shop_price(), "maxed": level > rules.max_level,
+		"origin": origin, "price": card.get_shop_price(), "maxed": level > top and not kit,
 		"strip": [], "blocks": [],
 	}
 	var picture := PieceIcon.picture_texture(card)
@@ -73,7 +75,13 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		var block := unit.block
 		info["strip"] = [["heart", str(roundi(unit.hp_at(shown, mult))), "HP"],
 			["sword", str(roundi(unit.attack_at(shown, mult))), "Attack"], ["block", str(block), "Block at the start"]]
-		if unit.hero_class != null:
+		if kit:
+			var stats := HeroStats.of(CardInstance.new(card, shown), rules)
+			info["strip"] = [["heart", str(stats[&"hp"]), "HP"], ["sword", str(stats[&"attack"]), "ATTACK"],
+				["magic", str(stats[&"magic"]), "MAGIC"], ["armor", str(stats[&"defense"]), "DEFENSE"]]
+			for row in CardInstance.new(card, shown).kit_rows(true):
+				info["blocks"].append(["%s (%s)" % [row["title"], row["short"]], row["text"], false])
+		elif unit.hero_class != null:
 			for index in HeroSkill.default_picks(shown):
 				info["blocks"].append([unit.skill_names[index],
 					HeroSkill.describe(unit, index, shown, unit.skill_power_at(shown)), false])
@@ -344,7 +352,7 @@ func _build_info() -> Control:
 	row.position = Vector2(20, 0)
 	row.size = Vector2(band.size.x - 40, 48)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 46)
+	row.add_theme_constant_override("separation", 46 if _info["strip"].size() < 4 else 20)
 	band.add_child(row)
 	for entry: Array in _info["strip"]:
 		var item := HBoxContainer.new()

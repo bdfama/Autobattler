@@ -33,6 +33,8 @@ var _sim_ref: WeakRef
 var _first_less: int = 0
 ## end_turn() was called; the energy gained since stays for the next turn.
 var _ended: bool = false
+## CARDs of heroes that fell.
+var _buried: Array[CardInstance] = []
 
 
 func _init(p_rules: GameRules, cards: Array[CardInstance], p_hand_size: int, p_energy: int, p_rng: RandomNumberGenerator,
@@ -134,7 +136,38 @@ func give_back(card: CardInstance) -> void:
 
 
 func put_away(card: CardInstance) -> void:
+	if card.data.moves.any(func(m: HeroMoveData) -> bool: return m.is_ultimate()):
+		return # Once per fight.
 	discard.append(card)
+
+
+## The sim asked for a played card back in the hand (event "return_card"): that card, or any CARD of
+## that hero. Returns it, or null when there is none or the hand is full.
+func return_card(event: Dictionary) -> CardInstance:
+	if held() >= rules.max_hand_size:
+		return null
+	for card in discard:
+		if card.uid == event["card"] or (card.hero != null and card.hero.uid == event["hero"]):
+			discard.erase(card)
+			hand.append(card)
+			return card
+	return null
+
+
+## CARDs of fallen heroes leave the deck; they come back with the hero.
+func _bury() -> void:
+	var sim := _sim()
+	if sim == null:
+		return
+	for card in _buried.duplicate():
+		if sim.unit_of(card) != null:
+			_buried.erase(card)
+			shuffle_in(card)
+	for cards: Array[CardInstance] in [hand, pile, discard]:
+		for card in cards.duplicate():
+			if card.hero != null and sim.unit_of(card) == null:
+				cards.erase(card)
+				_buried.append(card)
 
 
 func throw_away(card: CardInstance) -> void:
@@ -196,6 +229,9 @@ func set_granted(cards: Array[CardInstance]) -> void:
 	for card in granted:
 		if known.has(card):
 			continue
+		if card.hero != null:
+			_mix_in(card)
+			continue
 		if not opened.has(card.data) and held() < rules.max_hand_size:
 			opened.append(card.data)
 			hand.append(card)
@@ -203,6 +239,17 @@ func set_granted(cards: Array[CardInstance]) -> void:
 			shuffle_in(card)
 	if held() < hand_size - _first_less:
 		draw(hand_size - _first_less - held())
+
+
+## A CARD of a hero is a card like the others: it can be in the first hand instead of another one.
+func _mix_in(card: CardInstance) -> void:
+	var others := hand.filter(func(c: CardInstance) -> bool: return not kept.has(c) and c.hero == null)
+	if not others.is_empty() and rng.randi_range(1, all_cards().size() + 1) <= held():
+		var out: CardInstance = others[-1]
+		hand[hand.find(out)] = card
+		shuffle_in(out)
+	else:
+		shuffle_in(card)
 
 
 func shuffle_in(card: CardInstance) -> void:
@@ -213,6 +260,7 @@ func _deal() -> void:
 	hands += 1
 	energy = mini(energy_per_hand + energy, rules.max_energy)
 	_ended = false
+	_bury()
 	last_drawn = draw(maxi(hand_size - _draw_less(), 0))
 
 

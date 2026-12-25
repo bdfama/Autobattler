@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hellcoil"
+display_name = "Overheat"
+slot = 3
+owner = &"hellcoil"
+stat = &""
+pick = 0
+combo_type = 2
+cost = 2
+description = "Attack {haste} times as fast for {turns} turns and can't die. Without a kill Hellcoil is left with 1 HP."
+values = {"haste": 3.0, "turns": 2.0}

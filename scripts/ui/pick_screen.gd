@@ -162,7 +162,7 @@ static func why_text(pick: Dictionary) -> String:
 				return "Your first skill: it goes in a hero's slot"
 			var left := RunState.pending_picks.filter(func(p: Dictionary) -> bool:
 				return p["kind"] == &"deck_hero" and p.get("why") == &"start").size()
-			return "Pick your second hero" if RunState.places_heroes() and left == 1 else "Pick your first hero"
+			return "Pick your second hero" if RunState.places_heroes() and left == 1 and not RunState.heroes().is_empty() else "Pick your first hero"
 		&"places":
 			if pick["kind"] == &"deck_spell":
 				return "An extra spell for your deck"

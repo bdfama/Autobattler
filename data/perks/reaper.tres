@@ -10,3 +10,4 @@ description = "A kill fills its skill bar and heals 20% of its max HP."
 for_items = false
 stackable = false
 rule = &"reaper"
+passive = true

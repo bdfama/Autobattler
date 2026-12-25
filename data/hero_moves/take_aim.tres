@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"take_aim"
+display_name = "Take Aim"
+slot = 0
+unit_class = 2
+stat = &""
+pick = 0
+charge = 1
+combo_type = 0
+description = "The first attack of this turn deals {times} times as much damage."
+values = {"times": 4.0}

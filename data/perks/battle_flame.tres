@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"battle_flame"
+display_name = "Battle Flame"
+description = "Each Fire card gives all heroes 5 Strength."
+for_items = false
+stackable = false
+rule = &"battle_flame"
+passive = true

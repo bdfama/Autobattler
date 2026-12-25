@@ -10,3 +10,4 @@ description = "Every 2nd skill is repeated for free."
 for_items = false
 stackable = false
 rule = &"echo"
+passive = true

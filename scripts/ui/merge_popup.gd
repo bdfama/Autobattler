@@ -182,7 +182,7 @@ static func _line(kind: String, icon: String, label: String, tip: String) -> Dic
 static func gains(p_keep: CardInstance, p_other: CardInstance) -> Array[Dictionary]:
 	var result := RunState.merge_preview(p_keep, p_other)
 	var list: Array[Dictionary] = []
-	for perk in p_other.perks:
+	for perk in p_other.perks if not p_keep.uses_kit() else []:
 		list.append(_line("perk", "level", perk.display_name, "Perk of %s\n%s" % [p_other.data.display_name, perk.build_description()]))
 	# A hero's fusion skill comes instead of the perk pick.
 	var fusion := _is_hero(p_keep) and CardDB.fusion_of(p_keep.data.unit) != null
@@ -439,6 +439,12 @@ func _hero_button(hero: CardInstance, picture_size: float) -> Button:
 func _add_choice(parent: Control, result: CardInstance) -> void:
 	var unit := result.part.unit
 	var choices := result.skill_choices(true)
+	if result.uses_kit():
+		parent.add_child(UiKit.heading("Gets the CARDs and PASSIVEs of both", 18))
+		var skills := result.move_skills().size()
+		if skills > HeroMoveData.MAX_SKILLS:
+			parent.add_child(UiKit.label("You choose which %d of these %d SKILLs stay." % [HeroMoveData.MAX_SKILLS, skills], 15, UiKit.MUTED))
+		return
 	if unit.hero_class == null:
 		var gets := SkillInfo.of_card(result, true)
 		if not gets.is_empty():

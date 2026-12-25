@@ -48,6 +48,58 @@ var own_card: bool = false
 ## The player as a gear holder (RunState.you). Has `slots` gear slots and no unit.
 var is_you: bool = false
 var slots: int = 0
+## The hero that brings this fight card (HeroMoveData); its level goes with that hero.
+var hero: CardInstance
+
+
+## A hero with its own CARDs, ULTIMATE and SKILLs (HeroMoveData).
+func uses_kit() -> bool:
+	return data != null and data.kind == CardData.Kind.HERO and not offstage and HeroMoveData.has_kit(data.unit)
+
+
+## The SKILLs it chose at its levels.
+func move_skills() -> Array[HeroMoveData]:
+	var list: Array[HeroMoveData] = []
+	for perk in perks:
+		if perk.skill != &"" and HeroMoveData.by_id(perk.skill) != null:
+			list.append(HeroMoveData.by_id(perk.skill))
+	return list
+
+
+## Everything it can do, in order: CARDs, ULTIMATE, SKILLs, PASSIVEs. {"title", "text" (with the sums), "element",
+## "turns" (0 = no charge), "word" (what it is), "combo_type" (not for a PASSIVE), "glyph" (icon id)}.
+## `upcoming`: also the CARD and the ULTIMATE of the next levels, with that level in the word.
+func kit_rows(upcoming := false) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var stats := HeroStats.for_texts(self)
+	var brings := hero_moves()
+	var now := brings.size()
+	if upcoming and part == null:
+		brings = HeroMoveData.cards_of(data.unit, HeroMoveData.LEVELS)
+	for i in brings.size():
+		var move := brings[i]
+		var word := "ULTIMATE · %d energy · once per fight" % move.cost if move.is_ultimate() else "CARD · %d energy" % move.cost
+		rows.append({"title": move.display_name, "text": move.describe_with(stats), "turns": 0, "combo_type": move.combo_type,
+			"element": part.unit.element if part != null and HeroMoveData.owns(part.unit, move) else data.unit.element,
+			"word": word if i < now else "Level %d: %s" % [move.slot, word],
+			"short": ("" if i < now else "level %d " % move.slot) + word.get_slice(" ·", 0), "glyph": "magic" if move.is_ultimate() else "sword"})
+	for move in move_skills():
+		rows.append({"title": move.display_name, "text": move.describe_with(stats), "turns": move.charge, "combo_type": move.combo_type,
+			"element": data.unit.element, "word": "SKILL · free, every %s" % ("turn" if move.charge == 1 else "%d turns" % move.charge),
+			"glyph": "skill"})
+	for perk in perks:
+		if perk.skill == &"":
+			rows.append({"title": perk.display_name, "text": perk.build_description(), "turns": 0, "element": data.unit.element,
+				"word": "PASSIVE", "glyph": "up"})
+	return rows
+
+
+## The CARDs and the ULTIMATE it brings; a merged hero has those of both.
+func hero_moves() -> Array[HeroMoveData]:
+	var list := HeroMoveData.cards_of(data.unit, level)
+	if part != null and part.unit != null:
+		list.append_array(HeroMoveData.cards_of(part.unit, level))
+	return list
 
 
 const DETONATE_KEY := "d" ## In skill_picks.
@@ -152,6 +204,8 @@ func _fused_text() -> String:
 ## "\nPerk: ..." lines for every picked perk, or "".
 func perk_text() -> String:
 	var text := ""
+	if uses_kit():
+		return text # In skill_lines() already.
 	for perk in perks:
 		text += "\n%s: %s" % [perk.display_name, perk.build_description()]
 	return text
@@ -226,6 +280,10 @@ func active_skills(of_part: bool) -> Array[int]:
 ## skill of a merged hero, which is cast first.
 func skill_lines() -> PackedStringArray:
 	var lines: PackedStringArray = []
+	if uses_kit():
+		for row in kit_rows():
+			lines.append("%s: %s" % [row["title"], row["text"]])
+		return lines
 	var fusion := FusionSkillData.of(data.unit) if part != null else null
 	if fusion != null:
 		lines.append("%s: %s" % [fusion.display_name, fusion.describe(data.unit, level)])

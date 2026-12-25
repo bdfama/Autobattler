@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"downpour"
+display_name = "Downpour"
+slot = 1
+owner = &"raincaller"
+stat = &"magic"
+pick = 1
+combo_type = 0
+cost = 1
+description = "Deal {damage} damage {damage_sum} to a whole column."
+values = {"damage_power": 2.5}

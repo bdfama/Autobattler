@@ -126,6 +126,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	while not sim.finished:
 		for e in ev:
 			if e["type"] in ["energy_request", "energy_regen"]: deck.add_energy(e["amount"])
+			if e["type"] == "return_card": deck.return_card(e)
 			if e["type"] == "draw_request":
 				for c in deck.draw(e["count"]):
 					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)

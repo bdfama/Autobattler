@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pyroclast"
+display_name = "Siege Mode"
+slot = 3
+owner = &"pyroclast"
+stat = &"attack"
+pick = 0
+combo_type = 2
+cost = 2
+description = "Become a cannon for {turns} turns. Every attack hits a 3x3 area for {shot} damage {shot_sum} and sets the ground on fire."
+values = {"shot_power": 2.0, "turns": 2.0}

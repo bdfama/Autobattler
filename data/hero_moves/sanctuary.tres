@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sanctuary"
+display_name = "Sanctuary"
+slot = 0
+unit_class = 6
+stat = &"magic"
+pick = 0
+charge = 2
+combo_type = 1
+description = "Heroes nearby heal {heal} {heal_sum} and get {regen} Regen."
+values = {"heal_power": 2.0, "regen": 2.0, "reach": 2.0}

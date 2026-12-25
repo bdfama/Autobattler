@@ -10,3 +10,4 @@ description = "Enemies it hits that end under 16% HP die. No bosses."
 for_items = false
 stackable = false
 rule = &"executioner"
+passive = true

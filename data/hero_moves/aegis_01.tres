@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"aegis_01"
+display_name = "Bastion Protocol"
+slot = 3
+owner = &"aegis_01"
+stat = &"defense"
+pick = 0
+combo_type = 2
+cost = 2
+description = "A wall of light stops {hits} hits on your team. Then it breaks: {damage} damage {damage_sum} for every hit it stopped."
+values = {"hits": 5.0, "damage_power": 4.0}

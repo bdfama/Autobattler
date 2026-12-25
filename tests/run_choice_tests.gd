@@ -43,7 +43,7 @@ func _test_choices() -> void:
 	t.check(state.places_to_hero_pick() == 4, "four fights to the next hero")
 	state.current_node = 2
 	t.check(state.places_to_hero_pick() == 1 and state.choices_ahead().keys() == [3], "then the boss")
-	state.act = 5
+	state.act = 6
 	state.current_node = -1
 	t.check(not _ids(state.choices_ahead(), 3).has(&"hero") and state.places_to_hero_pick() == 0, "nothing more in Eternal")
 	state.act = 1
@@ -53,7 +53,7 @@ func _test_choices() -> void:
 func _test_why() -> void:
 	_start()
 	var why := func() -> Array: return state.pending_picks.map(func(p: Dictionary) -> StringName: return p.get("why", &""))
-	t.check(why.call() == [&"start", &"start", &"start"], "start picks")
+	t.check(why.call() == [&"start", &"start"], "start picks")
 	state.pending_picks.clear()
 	state.rest_recruit()
 	t.check(why.call() == [&"campfire"], "campfire recruit")

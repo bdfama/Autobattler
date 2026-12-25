@@ -95,6 +95,13 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## StatModEffect key -> amount that holds the whole fight ("taken", "crit_damage", "regen", ...).
 @export var bonus_stats: Dictionary = {}
 ## Effects applied on every hit by the hero holding it, in the element of this card.
+## Percent of the hero's own stat, per level.
+@export var bonus_attack_percent: int = 0
+@export var bonus_magic_percent: int = 0
+@export var bonus_defense_percent: int = 0
+## A rule of its own (HeroRules), and what it does.
+@export var gear_rule: StringName
+@export_multiline var gear_text: String = ""
 @export var item_on_hit_effects: Array[Effect] = []
 ## Hit-count passive: every Nth basic attack of the holder gets the bonus below. 0 = off.
 @export var every_n_attacks: int = 0
@@ -142,6 +149,8 @@ const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed",
 
 ## A merged spell (merge_of): the two cards it was made of, else empty. Never saved as a file.
 var halves: Array[CardData] = []
+## The card of a hero: what it does (HeroMoveData). A merged hero has both ultimates in one card.
+var moves: Array[HeroMoveData] = []
 ## Effects that come from the first half.
 var _first_effects: int = 0
 var _first_linger: int = 0
@@ -171,6 +180,15 @@ func is_castable() -> bool:
 	return kind == Kind.SPELL or kind == Kind.PLAYER
 
 
+## This ULTIMATE and one more in one card (a merged hero).
+func with_move(move: HeroMoveData, stats: Dictionary) -> CardData:
+	var both: CardData = duplicate()
+	both.moves = moves + ([move] as Array[HeroMoveData])
+	both.display_name = "%s + %s" % [display_name, move.display_name]
+	both.description = "%s\n%s" % [description, move.describe_with(stats)]
+	return both
+
+
 ## Gear (items and skills) is equipped in a hero's item slots.
 func is_gear() -> bool:
 	return kind == Kind.ITEM or kind == Kind.SKILL
@@ -187,7 +205,8 @@ func is_aimed() -> bool:
 
 ## Aimed cards: the circle is for enemies if any effect targets them, else for allies.
 func aims_at_enemies() -> bool:
-	return effects.any(func(e: Effect) -> bool: return e != null and e.targets_enemies())
+	return effects.any(func(e: Effect) -> bool: return e != null and e.targets_enemies()) \
+		or moves.any(func(m: HeroMoveData) -> bool: return m.pick == HeroMoveData.Pick.ENEMY)
 
 
 ## Castable cards with a SELF effect: played on a chosen unit (BattleSim.play_spell focus).

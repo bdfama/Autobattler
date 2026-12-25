@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"gravemind_unit"
+display_name = "Hostile Takeover"
+slot = 3
+owner = &"gravemind_unit"
+stat = &"magic"
+pick = 1
+combo_type = 2
+cost = 2
+description = "An enemy fights for you for the rest of the fight with {more} more ATTACK {more_sum}. A boss hits itself with its own skill."
+values = {"more_power": 2.0, "boss": 4.0}

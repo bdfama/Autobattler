@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"briar_shot"
+display_name = "Briar Shot"
+slot = 1
+owner = &"briarwyn"
+stat = &"attack"
+pick = 1
+combo_type = 0
+cost = 1
+description = "An arrow through a row: {damage} damage {damage_sum}. Can Crit."
+values = {"damage_power": 2.0}

@@ -297,6 +297,10 @@ func _gear_art(hero: CardInstance, title: String) -> Texture2D:
 
 ## Skills without a picture show what they do.
 func _glyph(hero: CardInstance, skill_name: String) -> String:
+	if hero.uses_kit():
+		for row in hero.kit_rows():
+			if row["title"] == skill_name:
+				return row["glyph"]
 	for card: CardData in [null if hero.is_you else hero.data, hero.part]:
 		if card == null or card.unit == null:
 			continue
@@ -308,6 +312,12 @@ func _glyph(hero: CardInstance, skill_name: String) -> String:
 			if template.has(pair[0]):
 				return pair[1]
 	return "skill"
+
+
+## "CARD", "ULTIMATE", "SKILL · 2 turns", "PASSIVE".
+static func _short_word(info: Dictionary) -> String:
+	var word := String(info["word"]).get_slice(" ·", 0)
+	return word if info["turns"] == 0 else "%s · %d turn%s" % [word, info["turns"], "" if info["turns"] == 1 else "s"]
 
 
 func show_skill(index: int) -> void:
@@ -329,7 +339,7 @@ func show_skill(index: int) -> void:
 		var info: Dictionary = block["info"]
 		text = info["text"] if text == "" else text
 		element = info["element"]
-		mana = "%d turn%s" % [info["turns"], "" if info["turns"] == 1 else "s"] if info["turns"] > 0 else "Passive"
+		mana = _short_word(info) if info.has("word") else "%d turn%s" % [info["turns"], "" if info["turns"] == 1 else "s"] if info["turns"] > 0 else "Passive"
 	_mana.text = mana
 	_title.text = title
 	_title.add_theme_color_override("font_color", UiKit.FUSION_TRIM if block.get("fusion", false) else UiKit.GOLD)
@@ -357,7 +367,7 @@ func _add_slots(hero: CardInstance) -> void:
 	if hero.offstage:
 		return # Only gives its skill cards, so it holds no gear.
 	# Four slots fill the row; more (relics, later acts) get smaller.
-	var count := maxi(RunState.rules.max_level, hero.item_slots())
+	var count := maxi(RunState.max_level_of(hero.data) if hero.data != null else RunState.rules.max_level, hero.item_slots())
 	var pitch := SLOT_SIDE + 16.0
 	var side := SLOT_SIDE
 	if count > 4:
@@ -394,7 +404,7 @@ func _add_stats(unit: BattleUnit, you: bool) -> void:
 		item.add_theme_constant_override("separation", 4)
 		item.mouse_filter = Control.MOUSE_FILTER_PASS
 		var key := UiKit.icon(entry[0])
-		item.tooltip_text = HeroPanel.STAT_NAMES[entry[0]]
+		item.tooltip_text = HeroPanel.stat_tip(entry[0], unit)
 		item.add_child(key)
 		var value: String = entry[1]
 		var color := UiKit.INK

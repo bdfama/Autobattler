@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shield_slam"
+display_name = "Shield Slam"
+slot = 2
+owner = &"aegis_01"
+stat = &"defense"
+pick = 1
+combo_type = 0
+cost = 1
+description = "Use up all Block of Aegis-01: {damage} damage {damage_sum} for each."
+values = {"damage_power": 3.0}

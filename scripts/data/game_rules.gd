@@ -27,7 +27,7 @@ const LATE_CONTENT_FLOOR := 3
 
 ## Hero slots on the board at the start; beating the boss of a world gives one more, with a hero
 ## to pick, up to `max_slots`.
-@export var start_slots: int = 2
+@export var start_slots: int = 1
 @export var max_slots: int = 6
 ## Spells to pick after a boss (classes that merge spells).
 @export var boss_spells: int = 1

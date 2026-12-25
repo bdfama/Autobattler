@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"harvest"
+display_name = "Harvest"
+slot = 2
+owner = &"bloom_engine"
+stat = &""
+pick = 0
+combo_type = 1
+cost = 1
+description = "All Regen of your team works one extra time right now."
+values = {}

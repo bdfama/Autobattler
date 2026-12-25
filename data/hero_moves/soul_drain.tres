@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"soul_drain"
+display_name = "Soul Drain"
+slot = 1
+owner = &"gravemind_unit"
+stat = &"magic"
+pick = 1
+combo_type = 0
+cost = 1
+description = "Deal {damage} damage {damage_sum} and heal your weakest hero for the same."
+values = {"damage_power": 3.0}

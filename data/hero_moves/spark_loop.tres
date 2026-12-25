@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"spark_loop"
+display_name = "Spark Loop"
+slot = 2
+owner = &"voltstrider"
+stat = &""
+pick = 0
+combo_type = 0
+cost = 1
+description = "Draw {cards} cards."
+values = {"cards": 2.0}

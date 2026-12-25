@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dawnseeder"
+display_name = "Sunseed Turrets"
+slot = 0
+unit_class = 3
+stat = &"magic"
+pick = 0
+charge = 2
+combo_type = 0
+description = "Three flowers shoot along this turn for {shot} damage {shot_sum} each."
+values = {"turns": 1.0, "shot_power": 1.2}

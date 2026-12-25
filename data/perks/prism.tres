@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"prism"
+display_name = "Prism"
+description = "The first card you play each turn goes off again at half power."
+for_items = false
+stackable = false
+rule = &"prism"
+passive = true

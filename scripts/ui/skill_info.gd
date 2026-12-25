@@ -80,7 +80,7 @@ static func ultimate_notes(card: CardInstance) -> Array[String]:
 
 ## The fusion skill of a merged hero (cast before the others), {} when there is none.
 static func of_fusion(card: CardInstance) -> Dictionary:
-	if card.part == null or card.data.unit == null:
+	if card.part == null or card.data.unit == null or card.uses_kit():
 		return {}
 	var unit := card.data.unit
 	var fusion := CardDB.fusion_of(unit)
@@ -125,6 +125,8 @@ static func fusion_box(info: Dictionary, width: float) -> PanelContainer:
 ## Every skill the card casts now: the fusion skill first, then its own half.
 static func of_card(card: CardInstance, of_part: bool = false) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
+	if card.uses_kit():
+		return list if of_part else card.kit_rows()
 	var source := card.part if of_part else card.data
 	if source == null or source.unit == null:
 		return list
@@ -158,6 +160,8 @@ static func show_for(control: Control, info: Dictionary) -> void:
 
 
 static func _kind_line(info: Dictionary) -> String:
+	if info.has("word"):
+		return info["word"]
 	if info.get("ultimate", false):
 		return ULTIMATE_LINE
 	return GameRules.ready_every_text(info["turns"]) if info["turns"] > 0 else "Passive"

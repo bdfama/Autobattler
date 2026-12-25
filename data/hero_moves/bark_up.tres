@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bark_up"
+display_name = "Bark Up"
+slot = 1
+owner = &"mosswarden"
+stat = &"defense"
+pick = 0
+combo_type = 0
+cost = 1
+description = "Mosswarden gets {thorns} Thorns {thorns_sum}. Enemies nearby attack Mosswarden this turn."
+values = {"thorns_power": 0.25, "reach": 2.0}

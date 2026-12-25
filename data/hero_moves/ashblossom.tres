@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ashblossom"
+display_name = "Ash Rebirth"
+slot = 0
+unit_class = 4
+stat = &"attack"
+pick = 0
+charge = 3
+combo_type = 0
+description = "Turn to ash, then come back behind the weakest enemy and explode for {blast} damage {blast_sum}."
+values = {"turns": 0.4, "blast_power": 3.5}
