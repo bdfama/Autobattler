@@ -180,6 +180,7 @@ func refresh_live() -> void:
 	for view in _order:
 		if view.instance == null:
 			continue
+		view.set_live_glow(ElementGlow.of_card(sim, view.instance.data))
 		var level := view.instance.effect_level()
 		var value := view.instance.data.live_damage(sim, level) if sim != null else -1
 		if value != view.live:

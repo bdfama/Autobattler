@@ -27,6 +27,7 @@ const TAUNT_AT := Vector2(16, 250)
 const FX_WINDOW := 2.0
 ## What a projectile brings along: these events of its target and shooter wait until it lands.
 const WorldEndFx := preload("res://scripts/ui/fx/world_end_fx.gd")
+const SurgeFx := preload("res://scripts/ui/fx/surge_fx.gd")
 const GOLD_TIP := "Earned in this fight. You get it when you win."
 const SHOT_EVENTS: Array[String] = ["damage", "miss", "lose_hp", "heal", "status", "mark", "reaction", "buff", "shield"]
 ## The leap of an Assassin.
@@ -2397,6 +2398,7 @@ func _process(delta: float) -> void:
 		_show_intents()
 	_show_turn()
 	_sync_preview()
+	ElementGlow.pulse(sim, _tokens, Time.get_ticks_msec() / 1000.0)
 	if _busy():
 		return
 	var scaled := delta * pace() * _time_scale
@@ -2685,6 +2687,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"world_end":
 				_show_world_end(event, events.slice(index + 1))
 				return # The rest is applied when the halo lands.
+			"surge":
+				_show_surge(event)
 			"draw_request":
 				var drawn := deck.draw(event["count"])
 				if deck.reshuffled:
@@ -3567,6 +3571,20 @@ func _show_world_end(event: Dictionary, rest: Array[Dictionary]) -> void:
 		_apply_events(rest), healed)
 	halo.speed = speed
 	add_child(halo)
+
+
+## An element broke loose: banner and a picture on every target; nothing waits for it.
+func _show_surge(event: Dictionary) -> void:
+	var spots: Array[Vector2] = []
+	for id: String in event["targets"]:
+		if _tokens.has(id):
+			spots.append(_token_center(id))
+	var show := SurgeFx.new(event, spots, find_children("SurgeFx*", "", false, false).size())
+	show.speed = speed
+	add_child(show, true)
+	_write("[color=#%s][b]%s![/b][/color]" % [UiKit.element_color(event["element"]).lightened(0.25).to_html(false), event["name"]])
+	_fx.shake(8.0, 0.3)
+	_sound("detonate", -3.0)
 
 
 func _banner(words: String, color: Color) -> void:

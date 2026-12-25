@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-322 effects: 45 final, 277 dummy (about 2060 PixelLab generations).
+328 effects: 45 final, 283 dummy (about 2096 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -10,6 +10,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Player skills | 0 | 13 | 3 | 0 | 104 |
 | Hero skills, combos and Bridges | 8 | 13 | 0 | 9 | 104 |
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
+| Element surges | 0 | 6 | 0 | 6 | 36 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
 | Bond skills | 0 | 21 | 0 | 12 | 168 |
 | CARDs, SKILLs and ULTIMATEs of heroes | 0 | 85 | 0 | 85 | 586 |
@@ -53,7 +54,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (137, about 1072 generations)
+## Priority 2: often (143, about 1108 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -142,6 +143,12 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/fire_debuff` | Fire Debuff (5 cards) | ugly | code | 6 | smouldering floor with a melting armor mark |
 | `spell/lightning` | Lightning (8 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
 | `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
+| `surge/deep_freeze` | Deep Freeze | ugly | code | 6 | Ice closing around every enemy |
+| `surge/firestorm` | Firestorm | ugly | code | 6 | Flames leaping from the most burning enemy to all others |
+| `surge/overgrowth` | Overgrowth | ugly | code | 6 | Big thorn roots bursting up under every enemy |
+| `surge/soul_rush` | Soul Rush | ugly | code | 6 | Dark souls rushing into the heroes |
+| `surge/sunrise` | Sunrise | ugly | code | 6 | Warm sunrise rays settling on the heroes |
+| `surge/thunderhead` | Thunderhead | ugly | code | 6 | A storm cloud and a bolt on every enemy |
 | `trick/bomber` | Bomber | ugly | code | 6 | round bomb with a burning fuse, and a large explosion |
 | `trick/freezer` | Freezer | ugly | code | 6 | ice block that grows over a card, with a frost breath from the leader |
 | `trick/jailer` | Jailer | ugly | code | 6 | padlock with chains that closes around a hero |
