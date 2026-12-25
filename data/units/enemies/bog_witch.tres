@@ -27,6 +27,7 @@ per_level = 0.0
 [resource]
 script = ExtResource("3_vxlin")
 id = &"bog_witch"
+hunt = 2
 display_name = "Bog Witch"
 element = 2
 art = ExtResource("9_art")

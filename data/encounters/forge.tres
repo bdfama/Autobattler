@@ -25,6 +25,7 @@ script = ExtResource("4_hpsm6")
 id = &"forge"
 display_name = "Burning Forge"
 min_floor = 5
+fight = 2
 enemies = Array[ExtResource("1_k6jxd")]([SubResource("Resource_g8vid"), SubResource("Resource_v5oxm"), SubResource("Resource_jn02u")])
 gold_min = 22
 gold_max = 32

@@ -27,6 +27,7 @@ script = ExtResource("3_4baxq")
 id = &"bone_wall"
 display_name = "Bone Wall"
 min_act = 2
+fight = 1
 enemies = Array[ExtResource("1_6lxkd")]([SubResource("Resource_6xccc"), SubResource("Resource_3pisa"), SubResource("Resource_ly578")])
 gold_min = 25
 gold_max = 35

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BanData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ban_data.gd" id="1_ban"]
+
+[resource]
+script = ExtResource("1_ban")
+id = &"element_lock"
+display_name = "{element} Lock"
+text = "{element} cards and skills deal {percent}% less damage and add no Mult."
+values = {
+"percent": 50
+}
+needs_element = true

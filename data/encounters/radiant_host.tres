@@ -29,6 +29,7 @@ script = ExtResource("2_data")
 id = &"radiant_host"
 display_name = "Radiant Host"
 min_act = 3
+fight = 2
 enemies = Array[ExtResource("1_slot")]([SubResource("Resource_0"), SubResource("Resource_1"), SubResource("Resource_2")])
 gold_min = 30
 gold_max = 40

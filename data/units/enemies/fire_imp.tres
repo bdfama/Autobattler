@@ -24,6 +24,7 @@ per_level = 0
 [resource]
 script = ExtResource("3_6s1l3")
 id = &"fire_imp"
+hunt = 3
 display_name = "Fire Imp"
 element = 3
 art = ExtResource("9_art")

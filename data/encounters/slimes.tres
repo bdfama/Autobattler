@@ -23,4 +23,5 @@ cell = Vector2i(3, 1)
 script = ExtResource("3_bvmom")
 id = &"slimes"
 display_name = "Slime Puddle"
+fight = 1
 enemies = Array[ExtResource("1_j8nq8")]([SubResource("Resource_e8u33"), SubResource("Resource_sxfas"), SubResource("Resource_third")])

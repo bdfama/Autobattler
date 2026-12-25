@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TrickData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trick_data.gd" id="1_trick"]
+[ext_resource type="Resource" path="res://data/units/enemies/bomb.tres" id="3_bomb"]
+
+[resource]
+script = ExtResource("1_trick")
+id = &"bomber"
+display_name = "Bomber"
+text = "Lays a bomb. After {turns} turns it hits your whole team for {percent}% of their HP, unless you destroy it first."
+values = {
+"turns": 3,
+"percent": 35,
+"hp": 30
+}
+unit = ExtResource("3_bomb")

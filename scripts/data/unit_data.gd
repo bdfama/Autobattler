@@ -7,6 +7,17 @@ enum UnitClass { WARRIOR, SENTINEL, RANGER, MAGE, ASSASSIN, BEAST, CLERIC }
 ## Heroes are Nature or Mech; one of each can merge.
 enum HeroType { NONE, NATURE, MECH }
 enum Zone { FRONT, MIDDLE, BACK }
+## Whom an enemy goes for. NEAREST: the closest unit. BACKLINE: jumps behind your lines to the back row.
+## WEAKEST: over the front line at the hero with the least HP. PLAYER: past the heroes at the Player.
+## Totems and taunts draw all of them away.
+enum Hunt { NEAREST, BACKLINE, WEAKEST, PLAYER }
+
+## What the player reads about an enemy that hunts.
+const HUNT_TEXTS := {
+	Hunt.BACKLINE: "Jumps to your back row.",
+	Hunt.WEAKEST: "Shoots at your weakest hero.",
+	Hunt.PLAYER: "Flies past your heroes and attacks you.",
+}
 
 ## GameRules.attack_tempo, set by ContentLibrary so texts show the speed used in fights.
 static var attack_tempo: float = 1.0
@@ -17,6 +28,8 @@ static var attack_tempo: float = 1.0
 @export var unit_class: UnitClass = UnitClass.WARRIOR
 ## Heroes in this zone of the board get the zone bonus (GameRules.zone_bonus).
 @export var preferred_zone: Zone = Zone.FRONT
+## Enemies only.
+@export var hunt: Hunt = Hunt.NEAREST
 ## 48x48 sprite. Empty = colored placeholder.
 @export var art: Texture2D
 ## Optional animated sprite with "idle" (loop) and "hit" animations; replaces `art` on the board.

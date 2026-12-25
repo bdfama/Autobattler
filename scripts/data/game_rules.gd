@@ -86,6 +86,20 @@ const LATE_CONTENT_FLOOR := 3
 ## Gems for clearing all acts (on top of the per-floor gems).
 @export var victory_gems: int = 25
 
+@export_group("Bans and tricks")
+## Bans per world (1st entry = world 1; the last one also counts for Eternal).
+@export var bans_per_world: Array[int] = [1, 1, 1, 2]
+## Swapping the boss of a world (and its bans) in the shop, and how much more every next swap in that world costs.
+@export var boss_swap_price: int = 50
+@export var boss_swap_price_step: int = 25
+## The Ban Breaker, once per world in the shop: the bans do nothing in the first turns of the boss fight.
+@export var ban_breaker_price: int = 60
+@export var ban_breaker_turns: int = 2
+## HP factor of the enemy that does the trick of an Epic fight. Former bosses (`champion`) keep their own HP.
+@export var trick_leader_hp: float = 1.5
+## Gold on top for a won Epic.
+@export var epic_bonus_gold: int = 40
+
 @export_group("Battle")
 ## Tempo: every unit's attack interval is multiplied by this (both sides; higher = slower fights).
 @export var attack_tempo: float = 2.2

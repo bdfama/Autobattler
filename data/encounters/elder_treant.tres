@@ -1,34 +1,37 @@
 [gd_resource type="Resource" script_class="EncounterData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_d0er5"]
-[ext_resource type="Resource" path="res://data/units/enemies/elder_treant.tres" id="2_g8n41"]
-[ext_resource type="Resource" path="res://data/units/enemies/goblin.tres" id="3_m8hwe"]
-[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="4_a5nmr"]
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_slot"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="2_enc"]
+[ext_resource type="Resource" path="res://data/units/enemies/bog_witch.tres" id="3_bog_witch"]
+[ext_resource type="Resource" path="res://data/units/enemies/elder_treant.tres" id="3_elder_treant"]
+[ext_resource type="Resource" path="res://data/units/enemies/goblin.tres" id="3_goblin"]
+[ext_resource type="Resource" path="res://data/tricks/trapper.tres" id="4_trick"]
 
-[sub_resource type="Resource" id="Resource_yr7qj"]
-script = ExtResource("1_d0er5")
-unit = ExtResource("2_g8n41")
+[sub_resource type="Resource" id="Resource_0"]
+script = ExtResource("1_slot")
+unit = ExtResource("3_elder_treant")
 cell = Vector2i(3, 4)
 
-[sub_resource type="Resource" id="Resource_verqn"]
-script = ExtResource("1_d0er5")
-unit = ExtResource("3_m8hwe")
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("1_slot")
+unit = ExtResource("3_goblin")
 level = 3
 cell = Vector2i(1, 4)
 
-[sub_resource type="Resource" id="Resource_dt4xi"]
-script = ExtResource("1_d0er5")
-unit = ExtResource("3_m8hwe")
-level = 3
-cell = Vector2i(5, 4)
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("1_slot")
+unit = ExtResource("3_bog_witch")
+level = 2
+cell = Vector2i(5, 1)
 
 [resource]
-script = ExtResource("4_a5nmr")
+script = ExtResource("2_enc")
 id = &"elder_treant"
 display_name = "The Elder Treant"
 kind = 1
-champion = true
 min_act = 3
-enemies = Array[ExtResource("1_d0er5")]([SubResource("Resource_yr7qj"), SubResource("Resource_verqn"), SubResource("Resource_dt4xi")])
+champion = true
+trick = ExtResource("4_trick")
+enemies = Array[ExtResource("1_slot")]([SubResource("Resource_0"), SubResource("Resource_1"), SubResource("Resource_2")])
 gold_min = 55
 gold_max = 70

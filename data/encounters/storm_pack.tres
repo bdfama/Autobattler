@@ -28,6 +28,7 @@ script = ExtResource("2_data")
 id = &"storm_pack"
 display_name = "Storm Pack"
 min_act = 2
+fight = 2
 enemies = Array[ExtResource("1_slot")]([SubResource("Resource_0"), SubResource("Resource_1"), SubResource("Resource_2")])
 gold_min = 25
 gold_max = 35

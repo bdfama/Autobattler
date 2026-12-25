@@ -14,6 +14,7 @@ target = 6
 [resource]
 script = ExtResource("2_unit")
 id = &"seraph_archer"
+hunt = 2
 display_name = "Seraph Archer"
 element = 5
 art = ExtResource("9_art")

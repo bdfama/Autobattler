@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TrickData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trick_data.gd" id="1_trick"]
+
+[resource]
+script = ExtResource("1_trick")
+id = &"taxer"
+display_name = "Taxer"
+text = "Your first card each turn costs {energy} more energy."
+values = {
+"energy": 1
+}

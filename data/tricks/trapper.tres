@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TrickData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trick_data.gd" id="1_trick"]
+[ext_resource type="Resource" path="res://data/cards/curses/trap.tres" id="2_curse"]
+
+[resource]
+script = ExtResource("1_trick")
+id = &"trapper"
+display_name = "Trapper"
+text = "Shuffles a Trap into your draw pile every turn, at most {max}. Drawing one costs a random hero 15% of its max HP."
+values = {
+"max": 5
+}
+curse = ExtResource("2_curse")

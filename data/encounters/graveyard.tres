@@ -25,6 +25,7 @@ script = ExtResource("4_8ques")
 id = &"graveyard"
 display_name = "Graveyard"
 min_floor = 3
+fight = 2
 enemies = Array[ExtResource("1_ojrfg")]([SubResource("Resource_psgcx"), SubResource("Resource_6e6cx"), SubResource("Resource_f1fe1")])
 gold_min = 18
 gold_max = 28

@@ -17,6 +17,11 @@ enum Kind { NORMAL, ELITE, BOSS }
 @export var rule: BossRuleData
 ## An elite led by a former boss: its first unit keeps its own skill and never becomes the Curser.
 @export var champion: bool = false
+## Epic fights: the trick of the first enemy.
+@export var trick: TrickData
+## Normal fights: only as this fight of a world (1 = enemies that attack what is nearest, 2 = with hunters,
+## see UnitData.Hunt). 0 = either.
+@export_range(0, 2) var fight: int = 0
 @export var enemies: Array[EncounterSlot] = []
 @export var gold_min: int = 15
 @export var gold_max: int = 25
@@ -41,6 +46,15 @@ func main_element() -> CardData.Element:
 ## every world. Empty for the other fights.
 func arena() -> StringName:
 	return id if final_boss else &""
+
+
+## The different enemies that hunt.
+func hunters() -> Array[UnitData]:
+	var list: Array[UnitData] = []
+	for slot in enemies:
+		if slot != null and slot.unit != null and slot.unit.hunt != UnitData.Hunt.NEAREST and not list.has(slot.unit):
+			list.append(slot.unit)
+	return list
 
 
 func describe() -> String:

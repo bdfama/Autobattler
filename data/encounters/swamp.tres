@@ -26,6 +26,7 @@ script = ExtResource("4_jvdsd")
 id = &"swamp"
 display_name = "Witch Swamp"
 min_floor = 3
+fight = 2
 enemies = Array[ExtResource("1_yeuaq")]([SubResource("Resource_7ky7w"), SubResource("Resource_5qwfq"), SubResource("Resource_816j7")])
 gold_min = 18
 gold_max = 28

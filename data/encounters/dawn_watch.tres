@@ -25,6 +25,7 @@ script = ExtResource("2_data")
 id = &"dawn_watch"
 display_name = "Dawn Watch"
 min_floor = 3
+fight = 2
 enemies = Array[ExtResource("1_slot")]([SubResource("Resource_0"), SubResource("Resource_1"), SubResource("Resource_2")])
 gold_min = 18
 gold_max = 28

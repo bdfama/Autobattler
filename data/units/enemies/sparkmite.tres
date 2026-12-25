@@ -19,6 +19,7 @@ per_level = 0.0
 [resource]
 script = ExtResource("2_unit")
 id = &"sparkmite"
+hunt = 1
 display_name = "Sparkmite"
 element = 6
 art = ExtResource("9_art")

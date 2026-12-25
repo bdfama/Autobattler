@@ -24,4 +24,5 @@ cell = Vector2i(3, 4)
 script = ExtResource("4_kaajj")
 id = &"imps"
 display_name = "Imp Nest"
+fight = 2
 enemies = Array[ExtResource("1_k3uby")]([SubResource("Resource_p4tan"), SubResource("Resource_etbel"), SubResource("Resource_se8y0")])
