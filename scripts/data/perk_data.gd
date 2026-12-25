@@ -16,7 +16,7 @@ extends Resource
 @export var stackable: bool = true
 
 @export_group("Unit stats")
-@export var hp_percent: int = 0
+@export var hp_per_level: int = 0 ## HP for each level of the hero.
 @export var strength: int = 0 ## Strength points for the unit (1 point = +1% on every hit).
 @export var attacks_per_turn: float = 0.0 ## Extra attacks per turn.
 @export var start_block: int = 0
@@ -56,8 +56,8 @@ func fits(kind: CardData.Kind) -> bool:
 
 ## Applies the unit part of the perk to a hero in battle.
 func apply_to_unit(unit: BattleUnit) -> void:
-	if hp_percent != 0:
-		unit.max_hp = int(round(unit.max_hp * (1.0 + hp_percent / 100.0)))
+	if hp_per_level != 0:
+		unit.max_hp += hp_per_level * unit.level
 		unit.hp = unit.max_hp
 	if strength != 0:
 		unit.strength += strength
@@ -83,8 +83,8 @@ func build_description() -> String:
 	if description != "":
 		return description
 	var parts: PackedStringArray = []
-	if hp_percent != 0:
-		parts.append("+%d%% HP" % hp_percent)
+	if hp_per_level != 0:
+		parts.append("+%d HP per hero level" % hp_per_level)
 	if strength != 0:
 		parts.append("+%d Strength" % strength)
 	if attacks_per_turn != 0.0:

@@ -15,7 +15,7 @@ target = 2
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("stat_mod_effect")
-stats = {"healed": -90.0}
+stats = {"no_heal": 1.0}
 turns = 1.0
 target = 2
 
