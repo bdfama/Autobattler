@@ -70,7 +70,7 @@ func _test_cards() -> void:
 				"card %d on screen" % i)
 		var column: Control = card.get_node("Column")
 		t.check(column.get_combined_minimum_size().y <= card.room(), "card %d: the text fits (%s)" % [i, column.get_combined_minimum_size()])
-	t.check(roles == ["Fight 1", "Epic", "Boss"], "roles: %s" % [roles])
+	t.check(roles == ["Fight", "Epic", "Boss"], "roles: %s" % [roles])
 	t.check(states == [&"won", &"next", &"later"], "states: %s" % [states])
 	t.check(_text(screen.get_node("Card_0"), "State") == "Won", "a won fight says so")
 	t.check(screen.find_children("Fight", "Button", true, false).size() == 1, "one Fight button")

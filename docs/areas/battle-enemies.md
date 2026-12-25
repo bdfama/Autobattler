@@ -1,0 +1,23 @@
+# Battle: bans, tricks, hunters, bosses and enemy plans
+
+## Bans, tricks, hunters and purse
+- `BanRules` = `sim.ban_rules` (`use_bans(bans, off_turns)` before `start()`, boss fights) and `TrickRules` = `sim.trick_rules` (`encounter.trick`, Epics); null when unused. Both belong to `sim.leader`, the first enemy, and stop when it dies (a trick also while it is taken over). The texts in `data/bans` / `data/tricks` are the rule.
+- Ask `card_refusal` / `skill_refusal` / `own_skill_refusal` / `slot_refusal` ("" = fine) and `extra_cost(card)`, never the rules themselves. `FightDeck.bind(sim)` makes `pay`, `cost_of`, `is_spent` and the size of a hand follow them; after each draw the owner of the hand calls `trick_rules.freeze(hand)`.
+- Element lock: `ban_rules.damage_factor` in `deal_damage` and `DamagePreview` (not basic attacks, relics, recipes, totems, DoT), `mult.muted_element` for the Mult. One Bang: `next_cast()` hands out the changed `combo_type`. Hostage: `flags["wake"]`; `_stands_alone()` = You are the target and your own ally.
+- Tricks work in `on_turn` (after `turn_start`), the thief and the blast in `on_turn_end`. A bomb is an enemy with `flags["bomb"]`: `_enemies_left()` does not count it, it pays no gold. Its curses (`add_curse` with `fight_only`) go in the draw pile, not in the run's deck.
+- Purse: `use_purse(gold)`, `gold_lost()`, `spend_purse(n)`; the sim never touches the run's gold.
+- Hunters (`UnitData.hunt`): `hunt_target(unit)` is the one choice, also for `EnemyPlans`; looked up when a turn starts to run (`_aim_hunters`). BACKLINE jumps with the code of the Assassins, PLAYER uses `_advance_on_player` while its skill still hits heroes. Taunts, then any totem, draw them all.
+
+## Boss rules
+- `BossRules` (`sim.boss_rules`, null without `EncounterData.rule`): one rule per boss, in the form of the act (`hp_factors`, `attack_factors`, `skill_factors` for the flat skill damage). No rng. Hooks: `on_tick` (bite, strike), `on_card` (from `_count_card`, before the card's effects), `on_cast`, `damage_factor` (his damage; also scales the flat damage of his skill), `incoming` (damage to the boss). `status(sim)` is for the screen, event `boss_rule` {id, step, unit}.
+- The Mult side is in `TeamMult`: `chain_limit`, `break_keeps`, `broke`, `order_gain()` (Mult of the card order only, not of charms) and `eat()`.
+- Such a boss takes no harm from floor spots (`spot_of`); its company has at most the level of the world.
+
+## Boss skills (`BossSkills` = `sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`, spec `docs/boss-skills.md`)
+- 1/2/3 extra skills by form, one per odd turn (form 1 from turn 3), 1 s into the fighting, fixed rotation, no rng; a boss that cannot act loses it. `next()` is announced while planning. Each skill is a function `_<id>`; numbers in its `values`.
+- Damage is `power`% of `boss.attack` through `deal_damage`; `casting` keeps `BossRules.damage_factor` from applying the form's attack factor twice. Events `boss_skill` (before its effects) and `boss_skill_end`.
+- They touch the player's tools: `TeamMult.shatter()` / `sealed_element`, `RecipeRules.known` (set by the screen) / `eaten` (back on the worldeater's choke, `recipes_back`).
+- Balance (2026-12-24, 2 x 48 runs): the fights before the final boss barely change the win rate; the final boss is where skill damage costs runs.
+
+## Enemy plans
+- Enemy plans (`EnemyPlans`): `all(sim)` = per enemy whom it attacks, how often and how hard, and the skill that goes off when this turn runs (dry run, changes nothing); `skills_on(plans)` = what comes for each of your units. Random targets are drawn when planning starts (`unit.skill_aims`), so the plan is what happens. `head_start` staggers the bars of a group. Skill damage of enemies = text amount x `skill_factor` (`rules.enemy_skill_start/_end`), basic attacks follow `enemy_attack_start/_end`; the extra skills of a boss (`BossSkills`) count in % of its attack. A new boss skill that hits needs a line in `BossSkills.planned_hits`.

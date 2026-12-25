@@ -1,0 +1,28 @@
+# Battle: relics, hearts, gold and the fight deck
+
+## Hearts (bond)
+- `BondRules` (`sim.bond_rules`, null without hearts) reads `CardInstance.bond`: Trust = half mana bar, Close = one catch per hero of a heavy hit on You (12% of max HP or lethal, after block; never below 1 HP), Love = the bond card (`BondEffect`) casts the skill of `data/bonds/`; check `sim.bond_ready()` first.
+- Hits on your side pass `incoming` (in `deal_damage`) and `loss` (in `lose_hp`): immunity, redirect, shared shield, catch. No rng. Raincaller and Nullwing use `flags["wake"]`.
+- Events: `bond_catch`, `bond`, `bond_hit`, `bond_end`, plus `zone` / `zone_end` (ids `bond_zone_*`) for Wildspark's fire; source kind `bond`.
+- Skills of the second batch are static functions in `BondMore` (bond_more.gd), state stays in `BondRules`: `entranced` (Two Minds, no acting or mana), `crits`, High Tide's `record` (only with that bond at Love). Fox Fire strikes a tick after the hit. Last Waltz hides with `flags["wake"]` (half as long with a boss).
+
+## Relic rules (Nature + Mech set)
+- "Second Spin" (rule `respin`): `sim.recipes.respin_cost()` / `respin()` roll a sealed recipe's wheel once more; the screen takes the gold (`RunState.spend_gold`) first.
+- `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`
+  (all numbers; the text shows them as `{key}`; names starting with `cost_` are the drawback).
+- `RelicRules` holds the words of `mods` in its header and one hook per moment; `BattleSim.relic_rules` is null when no
+  such relic is active, so always check. Stat changes land in `BattleUnit.bonus`, refreshed every second.
+- `flags["wake"]` = asleep/sealed: untouchable and passive. `relic_damage` never marks. `add_mana` never casts (it can only make a card ready).
+- The opening is the first `OPENING_TURNS` (2). Rush classes get `rules.timing_bonus` skill power in it, Stall classes after it.
+- You get a third (`YOU_STEAL`) of lifesteal from these relics: alone you deal so much damage that full lifesteal decides a run.
+- Player skills that wait or raise (`PlayerSkillEffect`, state in `PlayerSkillRules`, `sim.skill_rules`): Last Order, Iron Thorns, Shield Wall, Echo, Attunement. `sim.unlock_facts()` gives the facts of a fight to `RunState.note_fight` for the unlock goals.
+- `FightDeck`: hand, pile, discard and energy of a fight, shared by the battle screen and the bot. The hand stays: `end_turn()` only discards curses, `new_hand()` at `turn_start` draws `hand_size` more up to `rules.max_hand_size` deck cards; `last_drawn` = its new cards (only those curses strike). Cards leave for the recipe slot with `take()` at any time in planning, for free; `give_back` always fits. `kept` = cards outside the deck (bond card). The bot plays poor cards when the next draw would not fit.
+
+## Fight deck and gear stats
+- Gear stats: `CardData.bonus_*`; `bonus_stats` = StatMod keys for the whole fight (mod `gear:<id>`), `bonus_block` / `bonus_thorns` at the start. `BattleUnit.total_skill_power()` is the "Skill power" on the hero panel.
+
+## Fight gold (`GoldRules` = `sim.gold_rules`, always there; no rng, never changes a fight)
+- Bounty / Plunder numbers in `HeroClassData` (`gold_text`), a merged hero has both classes; boss and champion kills x`gold_boss_factor`, Plunder at most `gold_attack_payouts` per hero. Summoned and taken-over units neither pay nor earn.
+- `use_gold(recipe_gold, per_right)` (PlayerClassData) pays whole recipes; `CardData.gold_in_recipe` pays in the slot when the brew is a recipe, in any order, `gold_on_kill` for kills by the card's own effects (not zones or DoT).
+- Event `gold` {unit, at, amount, kind: kill / attacks / recipe / card}; `gold_earned()`, `gold_rows()`, `unlock_facts()["gold"]`. The run does not add it to its gold here.
+- Start relics (`RelicData.start_choice`, `tests/start_relic_tests.gd`): the element ones act on every card from your hand in `ElementRelics.before_card` / `after_card` (hero SKILLs don't count); `TeamMult.wild` / `detonate_keeps` / `damage_share` carry Wild Deck and Endless Fuse, Weightless Deck is a negative `extra_cost`.

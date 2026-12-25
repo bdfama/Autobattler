@@ -1,0 +1,9 @@
+# Run: Saves, run log, leaderboard, unlocks
+
+- Leaderboard (`scripts/leaderboard`): score = Eternal floors cleared, 2-week seasons from 2026-12-21 UTC, kept locally; online via Talo (`TaloLeaderboardBackend`, internal name `Leaderboard`, found at runtime through the `Talo` autoload). Entries carry `season`, `class`, `total_floor`. Top 10 per season get a special skin (to do).
+- Autosave (`RunSave`, `user://run.json`): `main.gd` checkpoints before map, battle, shop, rest, well and reward, so `resume()` restarts that screen with the same rolls (an old "reward" save on a battle node resumes in the shop). `end_run` clears it (only if `owns_save`).
+- Run log (`RunLog`, shape of `tests/fixtures/run_log.json`): `log_fight(sim, won, gold)` once per fight from the battle screen, packed in `fight_log` (cleared by `start_run`, kept by `end_run`); read with `fights()`.
+- Saved by reflection: every script variable of `RunState` and its objects (`RunSave.SKIP` lists the exceptions). Anything a screen rolls must come from `RunState.rng` or a seed. New value types need a case in `_encode`/`_decode`.
+- Debug builds ignore locks (`SaveManager.ignore_locks`: cards, player skills, card looks); `set_ignore_locks` saves the choice (headless starts unlocked) and emits `locks_changed`. Epic (50) and Legendary (70) spells and Inferno (40) are gem-locked.
+- Unlock goals (`UnlockGoal`, `data/unlock_goals/<target>.tres`, `CardDB.unlock_goals`): `SaveManager.add_goal_event` / `progress_of` / `is_skill_unlocked`. `RunState.note_fight(sim.unlock_facts())` once per fight; world 2 boss and run won count in `finish_battle`; the UI reads `take_new_unlocks()`.
+- Shelved cards (`CardData.shelved`) are out of the game, debug too: take random or listed cards from `CardDB` or `ContentLibrary.active_cards()`; `library.cards` / `get_card` keep them for loading by id.

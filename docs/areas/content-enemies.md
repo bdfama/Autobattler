@@ -1,0 +1,21 @@
+# Content: Enemies, encounters, bosses, World End and their art
+
+- Enemy art: set `art` to `art/units/<id>/south.png` (format: `UnitSprite` in `docs/areas/ui-board.md`). Without it the board shows an initials standee.
+- Encounter: `EncounterData` in `data/encounters` (slots with unit, level, cell in rows 0-4; kind; `min_floor`, `min_act`). Normal fights: `fight` 1 = only
+  enemies that attack what is nearest, 2 = with a hunter (`UnitData.hunt`: Sparkmite back row, Seraph Archer and Bog Witch weakest hero, Fire Imp and Storm Harpy the Player), 0 = either.
+  Epic fights: `trick` (`TrickData`, `data/tricks`), done by the first enemy, with at least one hunter beside it.
+- Bans of bosses: `BanData` in `data/bans` (`mild` = also in world 1). Prices, HP of the trick leader and Epic gold: `rules` group "Bans and tricks".
+- Lightning enemies: `sparkmite`, `storm_harpy`, `voltfang`, `coil_golem` and the elite `stormhorn` (from world 2). A fight counts as Lightning when most of its enemies are; it then gets the storm island, sky and music.
+- Light enemies: `seraph_archer`, `dawn_lion`, `marble_sentinel` and the elite `ophan` (from world 2, `champion = true`); their fights are in the Light Arena with their own music.
+- Bosses (one per world, any world): `hollow_queen`, `worldeater`, `first_champion`, `moth_empress` in `data/units/enemies` and `data/encounters`; boss is the first slot, `final_boss = true`, board_scale 1.5. Their `rule` (`BossRuleData`, `data/boss_rules`) has texts, values and HP/attack factors per world; the unit's own stats are the base, for all worlds.
+- Former bosses (`shade_knight`, `ember_tyrant`, `tide_leviathan`, `elder_treant`, `void_lich`, `stormhorn`) are elites with `champion = true`: the first slot keeps its skill and HP and does the trick of the fight.
+
+## Enemy strength and World End
+- Enemy HP and attack: one start and end factor per world in `rules.tres` (`enemy_hp_start/_end`, `enemy_attack_start/_end`, `enemy_skill_start/_end` for the damage in enemy skills), a straight line over the floors; `eternal_hp_growth` / `eternal_attack_growth` per floor after the last world. Attack never drops from a world into the next.
+- World End: `world_end_turn`, `world_end_steps`. Boss rules: `hp_factors`, `attack_factors` (attack stat), `skill_factors` (flat skill damage) per form.
+
+## Final bosses
+- Art: `art/units/<id>/south-west.png` (192x192, feet at y 176) plus one-row `idle` / `attack` / `cast` / `hurt.png` (8 frames). A folder with only
+  `south-west.png` is single-facing (`UnitSprite.is_single_facing`): the eastern directions are mirrored. Art of 160 px and up is drawn at exactly 2x with
+  `board_scale` 1.5, takes clicks only on its own pixels and stands lower in its cell near the top bar (`UnitToken.stand_drop`).
+- `hurt.png` plays on a hit of 8% max HP or more. The rotation between runs is in `docs/areas/run-map.md`.

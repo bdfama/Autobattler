@@ -136,7 +136,8 @@ func gold_text() -> String:
 	var bonus := RunState.perk_bonus(&"gold_per_win")
 	if node.type == MapNode.Type.ELITE:
 		bonus += RunState.rules.epic_bonus_gold
-	return "%d-%d" % [node.encounter.gold_min + bonus, node.encounter.gold_max + bonus]
+	var factor := RunState.rules.gold_factor
+	return "%d-%d" % [roundi(node.encounter.gold_min * factor) + bonus, roundi(node.encounter.gold_max * factor) + bonus]
 
 
 func _add_head(column: VBoxContainer) -> void:

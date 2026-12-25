@@ -10,13 +10,13 @@
 script = ExtResource("2")
 rule = &"weightless"
 values = {}
-text = "All your cards cost 0 energy. You draw 2 fewer cards every turn."
+text = "All your cards cost 0 energy. You draw 1 card less every turn."
 needs = ""
 on_dice = false
 
 [sub_resource type="Resource" id="draw"]
 script = ExtResource("4")
-amount = -2
+amount = -1
 
 [resource]
 script = ExtResource("3")
@@ -25,5 +25,5 @@ display_name = "Weightless Deck"
 art = ExtResource("art")
 rarity = 3
 start_choice = true
-description = "All your cards cost 0 energy. You draw 2 fewer cards every turn."
+description = "All your cards cost 0 energy. You draw 1 card less every turn."
 effects = Array[ExtResource("1")]([SubResource("rule"), SubResource("draw")])

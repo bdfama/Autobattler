@@ -2967,7 +2967,8 @@ func shop_relics(shown: Array[RelicData] = [], kept: Array[RelicData] = [], left
 	var room := maxi(rules.shop_relics - kept.size(), 0)
 	var pool := _relic_pool().filter(func(r: RelicData) -> bool: return not kept.has(r) and not left_out.has(r))
 	var need := clampi(ceili(rules.shop_relics / 2.0) - kept.filter(fits_build).size(), 0, room)
-	var picked := _draw_fresh_relics(pool.filter(fits_build), need, shown)
+	# A relic that was just shown does not come back to make the build fit.
+	var picked := _draw_fresh_relics(pool.filter(func(r: RelicData) -> bool: return fits_build(r) and not shown.has(r)), need, shown)
 	var fitting := not picked.is_empty()
 	var rest := pool.filter(func(r: RelicData) -> bool: return not picked.has(r))
 	picked.append_array(_draw_fresh_relics(rest, room - picked.size(), shown))
