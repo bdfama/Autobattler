@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/night_veil.png" id="a"]
+[ext_resource type="Resource" path="res://data/player_skills/lone_wolf_light.tres" id="sun"]
+[ext_resource type="Resource" path="res://data/player_skills/lone_wolf_dark.tres" id="moon"]
+
+[resource]
+script = ExtResource("c")
+id = &"eclipse_form"
+display_name = "Eclipse Form"
+kind = 3
+element = 5
+combo_type = 0
+rarity = 2
+cost = 0
+art = ExtResource("a")
+flavor_text = "Both halves of the sky."
+choices = Array[ExtResource("c")]([ExtResource("sun"), ExtResource("moon")])
+in_reward_pool = false

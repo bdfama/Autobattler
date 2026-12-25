@@ -24,6 +24,15 @@ var bites := [] # of this fight: see play_spell
 const UNUSED_SAVE := "user://balance_unused.json"
 var run_seed := 0
 var saves: GDScript # RunSave needs the autoloads, so it is loaded once they are there.
+var meter := 0.0 # of the ultimate, kept between the fights of a run
+## METER=1 (meter.py): what would fill the meter of the ultimate, per turn: {"card": 3, "kill": 1, ...}.
+class MeterLog extends UltimateRules:
+	var log := []
+	func gain(sim: BattleSim, what: StringName) -> void:
+		if _playing == null:
+			while log.size() < sim.turn: log.append({})
+			log[sim.turn - 1][what] = int(log[sim.turn - 1].get(what, 0)) + 1
+		super(sim, what)
 func _initialize(): go.call_deferred()
 func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var enc = run.current_encounter() if swap == null else swap
@@ -87,7 +96,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	sim.recipes.known.assign(sim.recipes.list().map(func(r): return r.id))
 	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)
 	sim.hold_skills = true
-	sim.use_player_skills(run.player_skills)
+	sim.ultimates = MeterLog.new()
+	sim.use_player_skills(run.player_skills, meter)
 	run.prepare_sim(sim) # Bans, Ban Breaker and purse.
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
 	# ORDER = share of the choices made for the best card order: 1 (default) perfect, 0 = cards in hand order, skill cards run out.
@@ -178,6 +188,10 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if e["type"] == "mult":
 				if e["id"] == TeamMult.BREAK: broken += 1
 				elif e["id"] == &"cards": combos += 1
+	if OS.get_environment("METER") == "1":
+		print("M ", JSON.stringify({"seed": run_seed, "act": run.act, "kind": enc.kind, "floor": run.floor_number(), "turns": sim.turn, "log": sim.ultimates.log,
+			"before": meter, "after": sim.ultimate_charge, "used": sim.command_log.filter(func(c): return sim.player_skills[0].data.id == StringName(c.get("card", ""))).size()}))
+	meter = sim.ultimate_charge
 	mults.append([run.act, sim.mult.best])
 	if swap != null: return "%d %.1f" % [int(sim.winner == "player"), sim.tick / 10.0]
 	if OS.get_environment("PARTS") == "1":
@@ -464,6 +478,11 @@ func go():
 		if kv.begins_with("gain="): # gain=1/1.5/2 -> mult_gain_per_act
 			db.rules.mult_gain_per_act.assign(Array(kv.trim_prefix("gain=").split("/")).map(func(v): return float(v)))
 			continue
+		if kv.begins_with("gains="): # gains=card:4/detonate:8 -> ultimate_gains of the class played
+			var gains: Dictionary = db.get_class_data(StringName(OS.get_environment("CLS"))).ultimate_gains
+			gains.clear()
+			for part in kv.trim_prefix("gains=").split("/"): gains[part.get_slice(":", 0)] = float(part.get_slice(":", 1))
+			continue
 		db.rules.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1)))
 	if OS.has_environment("MAXHAND"): db.rules.max_hand_size = int(OS.get_environment("MAXHAND"))
 	if OS.get_environment("CHEST") == "C": db.rules.chest_limits.assign([-1.0, -1.0, -1.0])
@@ -479,6 +498,7 @@ func go():
 		run_seed = s + 1 + int(OS.get_environment("SEED"))
 		if s % maxi(int(OS.get_environment("PARTS_N")), 1) != int(OS.get_environment("PART_N")): continue
 		run.start_run(db.get_class_data(StringName(cls)), run_seed)
+		meter = 0.0
 		if OS.has_environment("BOSS") and not run.set_final_boss(StringName(OS.get_environment("BOSS"))):
 			push_error("Unknown BOSS: " + OS.get_environment("BOSS"))
 			quit(1)

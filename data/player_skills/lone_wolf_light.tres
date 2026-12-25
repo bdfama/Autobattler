@@ -10,21 +10,21 @@ script = ExtResource("x0")
 target = 11
 turns = 2.0
 turns_per_level = 0.0
+growth = 0.06
 stats = {
-"strength": 20,
-"taken": -35
+"taken": -50
 }
 
 [resource]
 script = ExtResource("c")
 id = &"lone_wolf_light"
-display_name = "Lone Wolf: Guard"
+display_name = "Sun Form"
 kind = 3
 element = 5
 combo_type = 0
 rarity = 2
 cost = 0
 art = ExtResource("a")
-flavor_text = "Nobody else will watch your back."
+flavor_text = "Noon has no shadows to hide in."
 effects = Array[ExtResource("e")]([SubResource("E0")])
 in_reward_pool = false

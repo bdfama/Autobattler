@@ -22,6 +22,8 @@ const REPLACED_CARDS := {
 	"frost_priestess": "frostfern",
 	"storm_adept": "hydra_drive",
 	"night_stalker": "razor_dronekeeper",
+	"lone_wolf_light": "eclipse_form",
+	"lone_wolf_dark": "eclipse_form",
 }
 
 var gems: int = 0
@@ -210,7 +212,7 @@ func get_player_skills(player_class: PlayerClassData) -> Array[CardData]:
 	var skills: Array[CardData] = []
 	skills.assign(player_class.skills)
 	for id: Variant in skill_choices.get(String(player_class.id), []):
-		var card: CardData = CardDB.library.player_skills.get(StringName(str(id)))
+		var card: CardData = CardDB.library.player_skills.get(StringName(REPLACED_CARDS.get(str(id), str(id))))
 		if card != null and player_class.skill_pool.has(card) and is_skill_unlocked(card):
 			skills[_skill_slot(card)] = card
 	return skills

@@ -7,14 +7,19 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
-mode = 1
-amount = 15
-per_level = 10
+mode = 5
+text = "This turn all enemies attack You, not your heroes. You take {less}% less from it, and every attack hits back for {back}% of its damage"
+values = {
+"less": 60,
+"back": 100,
+"back_per_level": 25
+}
+target = 3
 
 [resource]
 script = ExtResource("c")
 id = &"iron_thorns"
-display_name = "Iron Thorns"
+display_name = "Come at Me"
 kind = 3
 element = 3
 combo_type = 0

@@ -11,13 +11,13 @@ target = 11
 turns = 2.0
 turns_per_level = 0.0
 stats = {
-"strength": 60
+"strength": 80
 }
 
 [resource]
 script = ExtResource("c")
 id = &"lone_wolf_dark"
-display_name = "Lone Wolf: Hunt"
+display_name = "Moon Form"
 kind = 3
 element = 4
 combo_type = 0

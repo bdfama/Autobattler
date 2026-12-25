@@ -197,7 +197,8 @@ func _test_plate() -> void:
 	var sim: BattleSim = screen.sim
 	sim.player_skills[0].data = sim.player_skills[0].data.duplicate()
 	sim.player_skills[0].data.cost = 2
-	sim._player_charge.assign([sim.player_skills[0].data.player_charge_turns(), 0])
+	sim.ultimate_charge = 100.0
+	sim._player_charge[1] = 0
 	screen._after_events()
 	screen._refresh_hand()
 	var tile: Control = tiles.find_child("PlayerSkill_0", false, false)

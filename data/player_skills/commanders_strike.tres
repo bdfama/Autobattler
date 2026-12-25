@@ -3,24 +3,33 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/cinder_slash.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/player_skill_effect.gd" id="x0"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("damage_effect")
-amount = 46
-per_level = 16
+script = ExtResource("x0")
+mode = 0
+text = "Deal {damage} damage to all enemies. Then every hero strikes the enemy with the most HP left for its attack"
+values = {
+"damage": 70.0,
+"damage_per_level": 24.0,
+"attack": 100.0,
+"execute": 20.0,
+"times": 2
+}
 target = 2
 
 [resource]
 script = ExtResource("c")
 id = &"commanders_strike"
-display_name = "Commander's Strike"
+display_name = "Dragonfall"
 kind = 3
 element = 3
 combo_type = 2
 rarity = 2
-cost = 2
+cost = 0
 art = ExtResource("a")
-flavor_text = "One swing that crosses the whole field."
+flavor_text = "The whole field hears it land."
 effects = Array[ExtResource("e")]([SubResource("E0")])
+ultimate = true
+awakenings = Array[String](["Enemies at or under {execute}% HP after the blow die at once, but not bosses.", "Every kill readies the skill of a hero.", "All of it strikes {times} times."])
 in_reward_pool = false

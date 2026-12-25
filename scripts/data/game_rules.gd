@@ -217,6 +217,10 @@ const LATE_CONTENT_FLOOR := 3
 @export_group("You")
 ## Turns of charge your own skills have at the start of a fight.
 @export var player_skill_start_turns: int = 1
+## Most the meter of your ultimate (0..100) gains in one turn, so that a big late team doesn't fill it in every fight.
+@export var ultimate_turn_cap: float = 18.0
+## What a recipe that readies your own skills adds to that meter.
+@export var ultimate_recipe_charge: float = 25.0
 ## Gear slots of the player in act 1; one more per act, up to the maximum.
 @export var you_slots: int = 2
 @export var you_max_slots: int = 5
@@ -430,6 +434,8 @@ static func after_text(turns: int) -> String:
 
 ## "Ready every 2 turns": how often a skill comes back.
 static func ready_every_text(turns: int) -> String:
+	if turns <= 0:
+		return "Ready when its meter is full"
 	return "Ready every turn" if turns == 1 else "Ready every %d turns" % turns
 
 

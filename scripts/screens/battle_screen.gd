@@ -1113,7 +1113,7 @@ func _show_cards() -> void:
 ## Your own skills as they stand before the fight.
 func _waiting_skill_rows() -> Array[Dictionary]:
 	var look := _enemy_look()
-	look.use_player_skills(RunState.player_skills)
+	look.use_player_skills(RunState.player_skills, RunState.ultimate_charge)
 	var rows := look.player_skill_cards()
 	for row in rows:
 		row["type"] = int(row["combo_type"])
@@ -2151,7 +2151,7 @@ func _start_fight() -> void:
 		sim.damage_taken = RunState.player_class.damage_taken
 	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
-	sim.use_player_skills(RunState.player_skills)
+	sim.use_player_skills(RunState.player_skills, RunState.ultimate_charge)
 	sim.use_companions(RunState.companions())
 	RunState.prepare_sim(sim)
 	deck.bind(sim)

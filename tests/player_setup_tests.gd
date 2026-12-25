@@ -48,8 +48,10 @@ func run() -> void:
 func _test_content() -> void:
 	for player: PlayerClassData in _db.all_classes():
 		var pool := player.skill_pool
-		t.check(pool.size() == (7 if player.id == &"mage" else 5) and pool.has(player.skills[0]) and pool.has(player.skills[1]), "%s: its skills, the default pair too" % player.id)
+		t.check(pool.size() == (6 if player.id == &"mage" else 5) and pool.has(player.skills[0]) and pool.has(player.skills[1]), "%s: its skills, the default pair too" % player.id)
 		t.check(player.skills[0].combo_type == CardData.ComboType.DETONATE and player.skills[1].combo_type != CardData.ComboType.DETONATE, "%s starts with a Detonate and another" % player.id)
+		t.check(player.skills[0].ultimate and pool.all(func(c: CardData) -> bool: return c.ultimate == (c.combo_type == CardData.ComboType.DETONATE)),
+			"%s has one ultimate, the others are signatures" % player.id)
 		t.check(player.skills.all(_save.is_skill_unlocked), "the default pair of %s is open" % player.id)
 		t.check(player.big_art != null and player.setup_background != null, "%s has a big picture" % player.id)
 		t.check(_save.get_deck(player) == _save.starting_deck(player), "the starting deck of %s can be played" % player.id)
@@ -72,6 +74,9 @@ func _test_choice_and_goals() -> void:
 	_save.load_game()
 	_save.ignore_locks = false
 	t.check(_save.get_player_skills(warrior)[1] == thorns, "the choice is saved")
+	var mage: PlayerClassData = _db.get_class_data(&"mage")
+	_save.skill_choices["mage"] = ["", "lone_wolf_dark"]
+	t.check(_save.get_player_skills(mage)[1].id == &"eclipse_form", "an old Lone Wolf choice becomes Eclipse Form")
 	t.check(_save.add_goal_event(&"win_no_loss", 2).is_empty() and _save.progress_of(&"shield_wall") == 2, "progress counts")
 	t.check(_save.add_goal_event(&"win_no_loss", 5) == [&"shield_wall"] and _save.progress_of(&"shield_wall") == 3, "a reached goal unlocks once, no further than needed")
 	t.check(_save.is_skill_unlocked(wall) and _save.add_goal_event(&"win_no_loss").is_empty(), "and stays open")
@@ -86,7 +91,7 @@ func _test_fight_goals() -> void:
 	t.check(_run.player_skills == _save.get_player_skills(_run.player_class), "a run takes the chosen skills")
 	_run.new_unlocks.clear()
 	var facts := {"won": true, "heroes_placed": 3, "heroes_alive": 1, "heroes_lost": 2, "your_hp": 50, "element_rows": 2}
-	t.check(_run.note_fight(facts) == [&"last_order"] and _save.progress_of(&"attunement") == 2, "one hero left opens Last Order")
+	t.check(_run.note_fight(facts) == [&"last_order"] and _save.progress_of(&"attunement") == 2, "one hero left opens Rise, My Legion")
 	t.check(_run.note_fight(facts).is_empty() and _save.progress_of(&"attunement") == 2, "a fight counts once")
 	t.check(_run.take_new_unlocks() == [&"last_order"] and _run.take_new_unlocks().is_empty(), "the news is told once")
 
@@ -103,38 +108,14 @@ func _sim(heroes: Array, skills: Array) -> BattleSim:
 	sim.start()
 	for i in cards.size():
 		sim._player_charge[i] = 100000
+	sim.ultimate_charge = 100.0
 	return sim
 
 
 func _test_skills_in_fights() -> void:
-	var sim := _sim([&"cryo_frame", &"briarwyn"], [&"blood_magic", &"shield_wall"])
-	var blocks := sim.living(BattleSim.Team.PLAYER).map(func(u: BattleUnit) -> int: return u.block)
-	sim.play_player_skill(1)
-	var after := sim.living(BattleSim.Team.PLAYER).map(func(u: BattleUnit) -> int: return u.block)
-	t.check(after[0] == mini(blocks[0] + 1, sim.rules.max_block) and after[1] == mini(blocks[1] + 1, sim.rules.max_block), "Shield Wall blocks for the front row")
-	var hp := sim.commander.hp
-	sim.play_player_skill(0)
-	t.check(sim.commander.hp == hp - 70, "Blood Magic costs a tenth of your HP: %d" % (hp - sim.commander.hp))
-
-	sim = _sim([&"cryo_frame"], [&"last_order", &"iron_thorns"])
-	sim.play_player_skill(1)
-	var stacks := sim.commander.get_status(BattleUnit.Status.THORNS)
-	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
-	sim.deal_damage(foe, sim.commander, 10)
-	t.check(stacks >= 15 and sim.commander.get_status(BattleUnit.Status.THORNS) == stacks - 15, "Iron Thorns go with the first hit")
-	for enemy in sim.living(BattleSim.Team.ENEMY):
-		enemy.max_hp = 100000
-		enemy.hp = 100000
-	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
-	sim.lose_hp(hero, hero.hp, "Test")
-	t.check(not hero.is_alive(), "the hero fell")
-	sim.play_player_skill(0)
-	t.check(hero.is_alive() and sim.unlock_facts()["heroes_alive"] == 0, "Last Order raises it, but it doesn't count as alive")
-	for _i in 5 * BattleSim.TICKS_PER_SECOND:
-		t.step(sim)
-	t.check(not hero.is_alive(), "for four seconds")
-
-	# Echo and Attunement wait for the next spell from the hand.
+	# What each of them does is in ultimate_tests.gd.
+	var sim: BattleSim
+	# Second Moon waits for the next spell from the hand, Totality is for all of this turn.
 	var damage := {}
 	for skill: StringName in [&"", &"echo", &"attunement"]:
 		sim = _sim([], [&"meteor", skill] if skill != &"" else [&"meteor"])
@@ -147,12 +128,13 @@ func _test_skills_in_fights() -> void:
 			sim.play_player_skill(1)
 		sim.play_spell(CardInstance.new(t.card("fireball")), null, Vector2(foes[0].cell) + Vector2(0.0, 0.0))
 		damage[skill] = foes.map(func(u: BattleUnit) -> int: return 100000 - u.hp)
-	t.check(damage[&"echo"][0] > damage[&""][0] * 1.5, "Echo casts the spell twice: %s" % [damage])
-	t.check(damage[&"attunement"].all(func(d: int) -> bool: return d > 0), "Attunement reaches every enemy: %s" % [damage])
+	t.check(damage[&"echo"][0] > damage[&""][0] * 1.5, "Second Moon casts the spell twice: %s" % [damage])
+	t.check(damage[&"attunement"].all(func(d: int) -> bool: return d > 0), "Totality reaches every enemy: %s" % [damage])
 
 	# Every pair plays a whole fight with the bot, with and without heroes.
 	for heroes: Array in [[], [&"cryo_frame", &"briarwyn"]]:
-		for pair: Array in [[&"last_order", &"iron_thorns"], [&"blood_magic", &"echo"], [&"last_order", &"attunement"], [&"blood_magic", &"shield_wall"]]:
+		for pair: Array in [[&"last_order", &"iron_thorns"], [&"blood_magic", &"echo"], [&"last_order", &"attunement"], [&"commanders_strike", &"shield_wall"],
+				[&"commanders_strike", &"rally"], [&"meteor", &"arcane_barrier"], [&"meteor", &"eclipse_form"]]:
 			sim = _sim(heroes, pair)
 			var steps := 0
 			while not sim.finished and steps < 6000:

@@ -89,7 +89,7 @@ func _test_tidal_guard() -> void:
 	t.check(hero.block == 1 and sim.commander.block == 1, "Tidal Guard block: %d / %d" % [hero.block, sim.commander.block])
 
 
-## Nothing waits for an empty board any more: a fixed share of each hit, and two skills of the Mage.
+## Nothing waits for an empty board any more: a fixed share of each hit, and the two forms of the Mage.
 func _test_lone_wolf() -> void:
 	var shares := {&"warrior": 0.25, &"mage": 0.56}
 	for id: StringName in shares:
@@ -105,14 +105,15 @@ func _test_lone_wolf() -> void:
 	var hunt: CardData = t.lib.player_skills[&"lone_wolf_dark"]
 	var guard: CardData = t.lib.player_skills[&"lone_wolf_light"]
 	t.check(hunt.element == CardData.Element.DARK and guard.element == CardData.Element.LIGHT
-		and t.lib.classes[&"mage"].skill_pool.has(hunt) and t.lib.classes[&"mage"].skill_pool.has(guard), "one per element, in the pool of the Mage")
+		and t.lib.classes[&"mage"].skill_pool.has(t.lib.player_skills[&"eclipse_form"]) and t.lib.player_skills[&"eclipse_form"].choices.map(func(c: CardData) -> StringName: return c.id) == [guard.id, hunt.id]
+		and not t.lib.classes[&"mage"].skill_pool.has(hunt), "one per element, the two forms of Eclipse Form in the pool of the Mage")
 	t.check(hunt.build_description().contains("You ") and not hunt.build_description().contains("hero"), "it is for You: " + hunt.build_description())
 	var sim: BattleSim = t._solo(t._you([]))
 	hunt.effects[0].apply(sim, sim.commander, 0)
-	t.check(sim.commander.strength_total() == 60, "Hunt gives Strength: %d" % sim.commander.strength_total())
+	t.check(sim.commander.strength_total() == 80, "Moon Form gives Strength: %d" % sim.commander.strength_total())
 	sim = t._solo(t._you([]))
 	guard.effects[0].apply(sim, sim.commander, 0)
-	t.check(sim.commander.mod_of("taken") == -35.0, "Guard softens hits")
+	t.check(sim.commander.mod_of("taken") == -50.0, "Sun Form softens hits")
 
 
 func _test_texts() -> void:

@@ -68,3 +68,7 @@ skills = Array[ExtResource("5_2ir2t")]([ExtResource("ps_commanders_strike"), Ext
 big_art = ExtResource("setup_big")
 setup_background = ExtResource("setup_bg")
 skill_pool = Array[ExtResource("5_2ir2t")]([ExtResource("ps_commanders_strike"), ExtResource("ps_last_order"), ExtResource("ps_rally"), ExtResource("ps_iron_thorns"), ExtResource("ps_shield_wall")])
+ultimate_gains = {
+"hero_skill": 4.0,
+"kill": 14.0
+}

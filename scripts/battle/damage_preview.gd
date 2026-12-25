@@ -7,7 +7,8 @@ extends RefCounted
 ## are random.
 
 const _SAVED: Array[String] = ["_current_element", "_magic", "_caster", "_spell_focus", "_reacting",
-	"_aim", "_aim_radius", "_aim_shape", "_aim_enemies", "_chosen", "_spell", "_mult_override", "_in_skill", "_stopped"]
+	"_aim", "_aim_radius", "_aim_shape", "_aim_enemies", "_chosen", "_spell", "_mult_override", "_in_skill", "_stopped",
+	"_total"]
 
 
 static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = BattleSim.NO_AIM,
@@ -22,7 +23,7 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 		aim = sim.best_aim(card_instance)
 	sim.begin_skill()
 	var hits := {}
-	var from_hand := not sim.player_skills.has(card_instance)
+	var from_hand := not sim.is_own_skill(card_instance)
 	sim._mult_override = sim.outlook(card_instance, aim)["mult"]
 	sim._reacting = false
 	sim._spell_focus = null
@@ -39,12 +40,13 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 	sim._aim_radius = sim.spell_radius(card_instance)
 	sim._aim_shape = data.aim_shape
 	sim._aim_enemies = data.aims_at_enemies()
-	if from_hand and aim != BattleSim.NO_AIM and sim.skill_rules._wide:
+	sim._total = from_hand and sim.skill_rules.wide
+	if sim._total and aim != BattleSim.NO_AIM:
 		sim._aim_radius = PlayerSkillRules.WHOLE_FIELD
 		sim._aim_shape = CardData.AimShape.CIRCLE
 	sim._spell = {"card": String(data.id), "effects": data.effects, "group": data.spell_group,
 		"level": card_instance.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": []}
-	var casts := 1 + card_instance.perk_bonus(&"spell_echo") + (1 if from_hand and sim.skill_rules._echo else 0)
+	var casts := 1 + card_instance.perk_bonus(&"spell_echo") + (1 if from_hand and sim.skill_rules.is_echo_armed() else 0)
 	for _cast in casts:
 		for i in data.effects.size():
 			var effect := data.effects[i]
@@ -54,6 +56,8 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 			sim._spell["factor"] = sim._spell_factor(data, sim._current_element)
 			if effect is DamageEffect:
 				sure = _effect(sim, sim.commander, effect, card_instance.effect_level() - 1, null, hits)
+			elif data.ultimate and effect is PlayerSkillEffect:
+				sim.ultimates.preview(sim, effect, card_instance.effect_level() - 1, hits)
 			_statuses(sim, sim.commander, effect, card_instance.effect_level() - 1, null)
 	var merged := data.merge_combo()
 	if sure and merged != null:
@@ -174,10 +178,12 @@ static func _effect(sim: BattleSim, source: BattleUnit, effect: DamageEffect, le
 		hits: Dictionary) -> bool:
 	if not effect.targets_enemies():
 		return true
-	if effect.target == Effect.Target.RANDOM_ENEMY:
+	var everybody := sim._hits_all(source, effect)
+	if effect.target == Effect.Target.RANDOM_ENEMY and not everybody:
 		return false
 	for i in effect.hits:
-		for target in sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen):
+		for target in sim.living(BattleSim.Team.ENEMY) if everybody \
+				else sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen):
 			_hit(sim, source, target, effect.amount_against(sim, target, level), sim.hit_options(effect), hits)
 	return true
 
