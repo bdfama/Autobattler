@@ -361,7 +361,7 @@ func _build_ui() -> void:
 	_aim = SpellAim.new().setup(_board, _you_bar, _hand_view, _tokens)
 	_aim.can_play = func(card: CardInstance) -> bool:
 		if sim != null and sim.player_skills.has(card):
-			return phase == Phase.FIGHT and not _busy() and sim.player_skill_cards()[sim.player_skills.find(card)]["ready"]
+			return phase == Phase.FIGHT and not _busy() and can_use_player_skill(sim.player_skills.find(card))
 		return hand.has(card) and _is_playable_now(card) and card.get_cost() <= energy and not _busy()
 	_aim.covered = _ui_covers
 	_aim.cast_requested.connect(cast)
@@ -1144,7 +1144,7 @@ func _has_play() -> bool:
 	return sim.recipes.is_full() \
 		or hand.any(func(c: CardInstance) -> bool: return _is_playable_now(c) and c.get_cost() <= energy) \
 		or sim.skill_cards().any(func(row: Dictionary) -> bool: return row["ready"] and row["playable"]) \
-		or sim.player_skill_cards().any(func(row: Dictionary) -> bool: return row["ready"])
+		or sim.player_skill_cards().any(func(row: Dictionary) -> bool: return can_use_player_skill(row["index"]))
 
 
 ## Everyone fights for one turn. The hand stays; only its curses are thrown away. A full recipe
@@ -1244,12 +1244,22 @@ func _needs_pointing(unit: BattleUnit) -> bool:
 	return not sim.skill_aim(unit).is_empty() or not sim.skill_picks(unit).is_empty()
 
 
+## Your own skill `index` is charged and you have the energy for it.
+func can_use_player_skill(index: int) -> bool:
+	var rows := sim.player_skill_cards()
+	return index >= 0 and index < rows.size() and rows[index]["ready"] and sim.player_skills[index].get_cost() <= energy
+
+
 ## Your own skill: one that is aimed or hits one enemy waits for a click (a second press picks for you),
 ## the others work at once.
 func play_player_skill(index: int) -> bool:
-	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size() or not sim.player_skill_cards()[index]["ready"]:
+	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size():
 		return false
 	var card := sim.player_skills[index]
+	if not can_use_player_skill(index):
+		if sim.player_skill_cards()[index]["ready"]:
+			_hint.text = "%s costs %d energy." % [card.data.display_name, card.get_cost()]
+		return false
 	if _aim.card == card or (not card.data.is_aimed() and sim.card_picks(card).is_empty()):
 		return cast_player_skill(index)
 	_aim.start(card, false)
@@ -1258,12 +1268,13 @@ func play_player_skill(index: int) -> bool:
 
 func cast_player_skill(index: int, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null) -> bool:
 	_aim.cancel()
-	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size():
+	if phase != Phase.FIGHT or _busy() or not can_use_player_skill(index):
 		return false
 	var data := sim.player_skills[index].data
 	var breaks := sim.mult.breaks(data.element, data.combo_type)
 	if not sim.play_player_skill(index, aim, focus):
 		return false
+	energy -= sim.player_skills[index].get_cost()
 	_mult_view.push_trail(data.element, data.combo_type, breaks)
 	Sfx.play("card")
 	_apply_events(sim.take_events())

@@ -2049,7 +2049,7 @@ func player_skill_cards() -> Array[Dictionary]:
 	return result
 
 
-## Plays your own skill `index` like a card that costs nothing; it starts to charge again.
+## Plays your own skill `index` like a card; it starts to charge again. Whoever calls it pays its cost.
 ## outlook(player_skills[index], aim) says what it does to the combo.
 func play_player_skill(index: int, aim: Vector2 = NO_AIM, focus: BattleUnit = null) -> bool:
 	if finished or not planning or index < 0 or index >= player_skills.size() \
