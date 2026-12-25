@@ -6,14 +6,14 @@
 
 [sub_resource type="Resource" id="Resource_o75c2"]
 script = ExtResource("2_cryc6")
-amount = 150
-per_level = 60
+amount = 30
+per_level = 12
 target = 5
 
 [sub_resource type="Resource" id="Resource_5r8aj"]
 script = ExtResource("2_cryc6")
-amount = 20
-per_level = 10
+amount = 4
+per_level = 2
 target = 3
 
 [resource]
@@ -22,7 +22,7 @@ id = &"grove_warden"
 display_name = "Grove Warden"
 element = 2
 unit_class = 1
-max_hp = 900
+max_hp = 180
 attack_interval = 1.2
 on_hit_effects = Array[ExtResource("1_o75c2")]([SubResource("Resource_5r8aj")])
 ability_name = "Bloom"

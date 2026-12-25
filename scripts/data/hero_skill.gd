@@ -19,7 +19,7 @@ const BUFF_AMOUNTS := {Buff.STRENGTH: 24, Buff.REGEN: 0, Buff.BLOCK: 0, Buff.THO
 ## Regen and Block: share of the skill power that the buff is worth.
 const BUFF_POWER := 0.5
 ## Skill power per point of Thorns.
-const THORNS_POWER := 25.0
+const THORNS_POWER := 5.0
 const BUFF_SECONDS := 10
 ## Stun from a hero skill always lasts this long, whatever the template says.
 const STUN_SECONDS := 1
@@ -199,7 +199,12 @@ static func stacks(power: float, factor: float) -> int:
 ## Damage of a hero skill on each enemy it reaches. A skill comes once a turn or less, so it must
 ## take a visible part of a health bar, well above a basic attack.
 static func damage(power: float, factor: float, share: float) -> int:
-	return amount(power, factor * DAMAGE_FACTOR, share)
+	return roundi(exact_damage(power, factor, share))
+
+
+## Unrounded, for the hit itself.
+static func exact_damage(power: float, factor: float, share: float) -> float:
+	return maxf(power * factor * DAMAGE_FACTOR * share, 1.0)
 
 
 ## Block that a skill gives each unit it reaches.

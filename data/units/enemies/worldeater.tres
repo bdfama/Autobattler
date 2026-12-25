@@ -9,7 +9,7 @@
 
 [sub_resource type="Resource" id="Resource_weheal"]
 script = ExtResource("4_we3hl")
-amount = 1000
+amount = 200
 per_level = 0
 target = 3
 
@@ -22,7 +22,7 @@ target = 0
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("3_we2dm")
-amount = 1100
+amount = 220
 hits = 1
 per_level = 0
 target = 2
@@ -44,8 +44,8 @@ art = ExtResource("6_art")
 board_scale = 1.5
 unit_class = 0
 preferred_zone = 0
-max_hp = 17000
-attack = 480
+max_hp = 3400
+attack = 96
 attack_interval = 2.2
 attack_range = 2
 move_interval = 0.8

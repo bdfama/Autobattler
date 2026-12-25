@@ -167,8 +167,8 @@ const LATE_CONTENT_FLOOR := 6
 @export var recipes_enabled: bool = true
 ## What a card without damage (shield, buff, curse) is worth in the recipe slot, and more per level:
 ## as much as a basic strike.
-@export var recipe_card_worth: int = 110
-@export var recipe_card_worth_per_level: int = 60
+@export var recipe_card_worth: int = 22
+@export var recipe_card_worth_per_level: int = 12
 ## Damage of recipes per world; the last value goes for all later worlds.
 @export var recipe_act_power: Array[float] = [1.0, 1.5, 1.8]
 ## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
@@ -199,7 +199,7 @@ const LATE_CONTENT_FLOOR := 6
 @export var you_slots: int = 2
 @export var you_max_slots: int = 5
 ## Basic attack of the player (only with at least one skill equipped), plus growth per floor.
-@export var you_attack: int = 80
+@export var you_attack: int = 16
 @export var you_attack_per_floor: float = 0.12
 @export var you_attack_interval: float = 1.0
 

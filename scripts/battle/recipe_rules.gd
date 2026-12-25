@@ -420,11 +420,11 @@ static func _main_element(of: Array) -> int:
 
 
 static func _damage_of(effects: Array, level: int) -> int:
-	var total := 0
+	var total := 0.0
 	for effect: Effect in effects:
 		if effect is DamageEffect:
-			total += (effect as DamageEffect).get_amount(level - 1) * (effect as DamageEffect).hits
-	return total
+			total += (effect as DamageEffect).exact_amount(level - 1) * (effect as DamageEffect).hits
+	return roundi(total)
 
 
 ## The hit of a hero or fusion skill on one enemy, as cast_hero_skill() would deal it.

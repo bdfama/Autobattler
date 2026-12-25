@@ -18,7 +18,10 @@ enum Status {
 }
 
 ## HP or damage of one point of Burn, Poison, Regen and Thorns.
-const STACK_POWER := 5
+const STACK_POWER := 1
+## Strength points that come from a share of HP, attack or Block: these flat numbers are five
+## times as small as the points, which stayed.
+const POINTS_PER_FLAT := 5.0
 const STATUS_NAMES := {
 	Status.BURN: "Burn",
 	Status.POISON: "Poison",

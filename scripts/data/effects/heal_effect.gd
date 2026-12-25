@@ -5,8 +5,8 @@ extends Effect
 ## `low_bonus` works below this share of max HP, in percent.
 const LOW_HP := 40
 
-@export var amount: int = 40
-@export var per_level: int = 20
+@export var amount: float = 8
+@export var per_level: float = 4
 ## Also heals this percent of the HP each target misses.
 @export var missing_percent: int = 0
 ## Percent extra on targets below LOW_HP.
@@ -17,13 +17,19 @@ func _init() -> void:
 	target = Target.SELF
 
 
+## Whole number, for texts.
 func get_amount(level: int) -> int:
+	return roundi(exact_amount(level))
+
+
+## Unrounded: the sim rounds once, when the hit or heal lands.
+func exact_amount(level: int) -> float:
 	return amount + per_level * level
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	for t in sim.effect_targets(source, self, focus):
-		var value := float(get_amount(level) + int(round((t.max_hp - t.hp) * missing_percent / 100.0)))
+		var value := exact_amount(level) + (t.max_hp - t.hp) * missing_percent / 100.0
 		if low_bonus != 0 and t.hp * 100 < t.max_hp * LOW_HP:
 			value *= 1.0 + low_bonus / 100.0
 		sim.spell_heal(t, int(round(value)))

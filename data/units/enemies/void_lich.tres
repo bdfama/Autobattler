@@ -11,7 +11,7 @@
 
 [sub_resource type="Resource" id="Resource_yoqov"]
 script = ExtResource("3_hqhlv")
-amount = 300
+amount = 60
 per_level = 0
 target = 3
 
@@ -22,7 +22,7 @@ copies = 2
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_yb8pq")
-amount = 240
+amount = 48
 per_level = 0
 target = 2
 
@@ -49,8 +49,8 @@ art = ExtResource("9_art")
 board_scale = 1.5
 unit_class = 3
 preferred_zone = 2
-max_hp = 1560
-attack = 130
+max_hp = 312
+attack = 26
 attack_interval = 1.5
 attack_range = 4
 on_hit_effects = Array[ExtResource("1_0dwp3")]([SubResource("Terms_3")])
