@@ -69,6 +69,8 @@ var _pace_noted: bool = false
 var found_cards: Array[CardData] = []
 ## Cards unlocked by surviving the world, for the reward screen; empty after the next won fight.
 var world_unlocks: Array[CardData] = []
+## Card id -> the act it last gave a spare copy in (CardFinds).
+var spare_finds: Dictionary = {}
 ## Encounter id of this run's final boss (&"" without content).
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
@@ -233,6 +235,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	fight_rating = {}
 	found_cards.clear()
 	world_unlocks.clear()
+	spare_finds.clear()
 	_team_fingerprint = ""
 	afflictions.clear()
 	blessings.clear()
@@ -1137,7 +1140,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			if spells:
 				for i in rules.boss_spells:
 					_queue_pick(&"deck_spell", &"boss")["world"] = act
-			_unlock_found()
+			CardFinds.survived(self)
 			if act == 2:
 				_goal_event(&"boss_world_2")
 			if act == rules.worlds_per_run and not cleared_all_acts:
@@ -1150,14 +1153,6 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		_offer_after_fight()
 	changed.emit()
 	return "shop"
-
-
-## The world is survived: its locked finds are yours.
-func _unlock_found() -> void:
-	for card in found_cards:
-		if SaveManager.unlock_card(card):
-			world_unlocks.append(card)
-	found_cards.clear()
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
@@ -1760,8 +1755,7 @@ func _take_start_relic(relic: RelicData) -> String:
 	add_relic(relic)
 	start_element = relic.element
 	for card in cards:
-		if find_instance(card) == null and is_locked_find(card):
-			_record_find(card)
+		CardFinds.taken(self, card)
 		_add_or_merge(card)
 	changed.emit()
 	return "%s joins your relics." % relic.display_name
@@ -2216,11 +2210,8 @@ func acquire(data: CardData) -> String:
 	if _roster_refuses(data):
 		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
 				else "Your roster is full (%d heroes)." % roster_limit()
-	# Cards you own or brought in your deck are no find (the Mage starts with a locked one).
-	var is_find := find_instance(data) == null and not reserve.has(data) and is_locked_find(data)
+	CardFinds.taken(self, data) # Before it is added.
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
-	if is_find:
-		_record_find(data)
 	if data.kind == CardData.Kind.HERO:
 		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
 	reserve.erase(data)
@@ -2232,15 +2223,6 @@ func acquire(data: CardData) -> String:
 ## never one; its halves were recorded when they were taken.
 func is_locked_find(card: CardData) -> bool:
 	return not card.is_merged_spell() and not SaveManager.is_card_unlocked(card)
-
-
-## After the world's last boss (its own reward) a find is unlocked at once.
-func _record_find(data: CardData) -> void:
-	if pending_next_act:
-		if SaveManager.unlock_card(data):
-			world_unlocks.append(data)
-	elif not found_cards.has(data):
-		found_cards.append(data)
 
 
 ## Every copy of a card you own.

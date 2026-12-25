@@ -9,3 +9,4 @@
 - Sound: `Sfx` autoload. `BattleScreen._sound` thins fight sounds at 2x/4x; `VolumeRow` is one on/off + slider row, `MusicControl` holds Music and Sound.
 - Main menu: "Continue" (`RunSave`) is the main item when a run is saved; result screen leads with "New run".
 - `PauseMenu` (ui/pause_menu.gd, added by `scripts/main.gd`): Esc on a run screen pauses (Continue, `MusicControl`, Main menu, Quit). It listens in `_unhandled_input`, so anything that uses Esc itself must mark the event handled. Leaving from the map saves a checkpoint; other screens start over.
+- Unlocks screen: "Trade 3 cards" opens `TradeView` (`trade_view.gd`), three spares for a new card; outside a run only.
