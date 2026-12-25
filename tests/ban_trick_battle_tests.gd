@@ -136,7 +136,7 @@ func _test_no_bridge_and_book() -> void:
 	var sim := _boss(["no_bridge", "closed_book"])
 	var recipes: Array[RecipeData] = []
 	recipes.assign(t.lib.recipes.values())
-	sim.use_recipes(recipes, {})
+	sim.use_recipes(recipes)
 	var own := CardData.new()
 	own.id = &"own_bridge"
 	own.kind = CardData.Kind.PLAYER

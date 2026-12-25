@@ -41,7 +41,6 @@ func _ready() -> void:
 	_base_children = get_child_count()
 	RunState.changed.connect(_update_team)
 	CharmPicker.open_offer(self)
-	RecipePagePicker.open_offer(self)
 	if PickScreen.open_pick(self) == null: # On top: nothing else until the picks are made.
 		LevelUpPicker.open_if_pending(self) # The hero of the deck may still have its choice.
 	AwakeningPopup.open_if_new(self) # Over all of them, with the keys: first the news of the boss.

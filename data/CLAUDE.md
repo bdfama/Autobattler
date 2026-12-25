@@ -4,7 +4,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 
 ## Where things are
 - Cards `data/cards/<kind>`, units `data/units/{heroes,enemies,totems}`, hero numbers `data/hero_classes`, `data/hero_moves`, `data/perks`, `data/combos`.
-- `data/encounters`, `data/tricks`, `data/bans`, `data/boss_rules`; `data/relics` (and `relics/set`), `data/afflictions`, `data/blessings`, `data/buff_tiles`.
+- `data/encounters`, `data/tricks`, `data/bans`, `data/boss_rules`; `data/relics` (and `relics/set`), `data/afflictions`, `data/blessings`.
 - `data/classes`, `data/player_skills`, `data/fusion_skills`, `data/bridges`.
 
 ## Adding content
@@ -14,7 +14,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Locked card: untick `unlocked_by_default`, set `unlock_cost_gems`.
 
 ## Rules that prevent mistakes
-- Tune `values` of relics, buff tiles, totems, fusion skills: the text follows. Buff tile numbers are Davy's; tune `values` only.
+- Tune `values` of relics, totems, fusion skills: the text follows.
 - Tune a relic by changing `values` only; the text follows. Budgets: Common +15/-8, Rare +22/-10, Epic +30/-15, Legendary +45/-20.
 - Common / Rare cost 1 energy, Epic 2, Legendary 3. Cards have no number of uses. `aim_shape` circle, row or column; radius: one unit 0.8,
 - Everything has an element except relics and charms: Earth (was Nature), Lightning, Fire, Water, Light, Dark (was Shadow). The number in a `.tres` is the enum value: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning (saves and old files keep working).
@@ -27,7 +27,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - After adding a hero move run `scripts/dev/fx_list_cli.gd`; a SKILL also needs `data/perks/skill_<id>.tres`.
 
 ## Details (read only when the job is about that topic)
-- `docs/areas/content-heroes.md`: changing heroes, hero moves, perks, items, combos, fusion skills or buff tiles.
+- `docs/areas/content-heroes.md`: changing heroes, hero moves, perks, items, combos or fusion skills.
 - `docs/areas/content-enemies.md`: changing enemies, encounters, bosses, bans, enemy strength or enemy art.
 - `docs/areas/content-relics-spells.md`: changing relics or spells, their budgets, offers or icons.
 - `docs/areas/content-elements-players.md`: changing elements, combo types, player skills, Player classes or own cards.

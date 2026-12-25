@@ -145,7 +145,7 @@ func _brew(elements: Array) -> BattleSim:
 	recipe.id = &"test"
 	recipe.order.assign([CardData.Element.DARK, CardData.Element.DARK, CardData.Element.LIGHT, CardData.Element.LIGHT])
 	recipe.power = 0.5
-	sim.use_recipes([recipe] as Array[RecipeData], {})
+	sim.use_recipes([recipe] as Array[RecipeData])
 	sim.use_gold(6, 2)
 	for element: int in elements:
 		var card := _spell(1)

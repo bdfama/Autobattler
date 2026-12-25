@@ -7,7 +7,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 ## Details (`docs/areas/`, read only the one the job is about)
 | File | Read it when the job is about |
 |---|---|
-| `battle-flow.md` | board, layouts, floor spots, tiles, turns, charge, attack speed, walking, pace, WISPHALO, growth |
+| `battle-flow.md` | board, layouts, floor spots, turns, charge, attack speed, walking, pace, WISPHALO, growth |
 | `battle-combat.md` | damage, Block, statuses, effects, stat mods (keys and caps), reactions, aiming, stun, fight stats |
 | `battle-heroes.md` | hero skills, shapes, cast range, assassins, skill cards, lingering spells, fusion, perks, CARD kits |
 | `battle-mult.md` | Mult, combos, charms, own skills and ultimates, secret recipes |
@@ -48,6 +48,6 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - `scripts/battle/`: `battle_sim.gd` (fight), `battle_unit.gd`, `battle_bot.gd` (headless player), `fight_deck.gd`,
   `board_layout.gd`, `damage_preview.gd`, `enemy_plans.gd`, `fight_counts.gd`, `fight_sources.gd`, `flat_hits.gd` (hit/hurt), `gear_stats.gd` (item numbers).
 - Rules, one file each (`*_rules.gd`): `team_mult.gd`, charm(+`charm_sequence`), recipe, ultimate, player_skill,
-  relic (+`element_relics`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, buff_tile, linger, totem, perk, wisphalo,
+  relic (+`element_relics`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, linger, totem, perk, wisphalo,
   gold, shield (+`world_growth`: enemy Thorns/Burn/Poison damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
 - `scripts/data/effects/` card and skill effects; `scripts/data/relics/` relic effects; `scripts/data/terms.gd` words.

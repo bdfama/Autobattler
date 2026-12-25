@@ -1,7 +1,6 @@
-# Content: Heroes, hero moves, skills, perks, items, buff tiles
+# Content: Heroes, hero moves, skills, perks, items
 
 - Heroes: 40 (20 Nature, 20 Mech). Their numbers are in `data/hero_classes/*.tres` (6 classes: stats, growth, reach, `power_factor`) and `HeroSkill.TEMPLATES`; the unit only has type, element, 16 `skill_names`, `skill_statuses` (`BattleUnit.Status`, -1 = none) and `skill_buffs` (`HeroSkill.Buff`). `UnitData.use_class()` adds a small twist per type and element. Old heroes with fixed numbers live in `tests/fixtures` for the rule tests only.
-- Buff tile: `BuffTileData` in `data/buff_tiles/<zone>` (tier 1-3, `mods` = StatMod key -> key in `values`, `rule` in `BuffTileRules`), icon 96x96 without frame in `art/buff_tiles/`. Numbers are Davy's; tune `values` only, the text follows. Measure with `tests/balance/tiles.gd`.
 - Class: `PlayerClassData` in `data/classes` (`enemy_hp_per_act`: enemy HP factor per world against this class, `enemy_attack_per_act` the same for attack). Perk: `PerkData` in `data/perks` (`for_heroes`, `for_items` = skills, `for_spells` = spell upgrades with `cast_effects`). Combo: `SkillComboData` in `data/combos`.
 - Heroes in play: 21 of the 40 (ids wildspark, solpetal and sporeveil are shown as Warbanner, Sunlion and Spiritmask). The rest have `shelved = true` in their card (`data/cards/heroes`); remove that line to turn one back on (the test counting 21 / 19 then needs the new number).
 - Hit-count passive skill: `every_n_attacks` (N-th attack; 11 = "after every 10, the next one") with `nth_attack_damage` (x level) and/or `nth_attack_stun` + `_per_level`, in turns. Examples: `fire_attack`, `concussion`.

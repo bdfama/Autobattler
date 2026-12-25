@@ -1,11 +1,9 @@
 class_name FreeChoice
 extends Control
 ## The overlay over the shop for one free offer of a fight (RunState.open_shop()["free"]): the
-## totems, buff tiles, relics or cards as tiles. A click shows one up close with "Take", which
+## totems, relics or cards as tiles. A click shows one up close with "Take", which
 ## calls `take` with the option. "Take nothing" calls `leave` and closes. The shop keeps the offer
 ## up to date and calls `refresh()` or `close()`.
-
-const TILE_WIDTH := 220.0
 
 var offer: Dictionary
 ## func(option: Resource) -> void
@@ -49,8 +47,6 @@ func title_text() -> String:
 			return "Choose a card" if picks == 1 else "Choose %d cards" % picks
 		&"relic":
 			return "Choose a relic"
-		&"tile":
-			return "Choose a buff tile"
 	return "Choose a totem"
 
 
@@ -75,10 +71,6 @@ func refresh() -> void:
 		var row := _row(column, 16)
 		for option: Resource in offer["options"]:
 			row.add_child(_place(option))
-	if offer["kind"] == &"tile":
-		var note := UiKit.label("The hero that starts there gets it, every fight.", 16, UiKit.MUTED)
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(note)
 	var foot := _row(column, 20)
 	foot.add_child(TeamScreen.deck_button(self))
 	var shut := UiKit.button("Take nothing", func() -> void:
@@ -106,13 +98,6 @@ func _place(option: Resource) -> Control:
 		if RunState.fits_build(relic):
 			_add_fits(place)
 		return place
-	if option is BuffTileData:
-		var tile := option as BuffTileData
-		var icon := OfferTile.for_icon(tile.icon, tile.display_name, tile.rarity())
-		var info := OfferPopup.buff_tile_info(tile)
-		icon.pressed.connect(func() -> void: OfferPopup.open_reward(self, info, _take.bind(option)))
-		return OfferTile.slot(icon, "BuffTile_%s" % tile.id, tile.display_name, UnitData.zone_name(tile.zone),
-				tile.describe(), TILE_WIDTH)
 	var totem := option as CardData
 	var level := RunState.level_after_acquire(totem)
 	return _slot(OfferTile.for_card(totem, level), "Totem_%s" % totem.id, totem.display_name,

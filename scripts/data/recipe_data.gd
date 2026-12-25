@@ -16,9 +16,6 @@ extends Resource
 ## Works, but borrows the picture and effects of `combo`. To be replaced by a skill of its own.
 @export var dummy: bool = false
 @export var combo: SkillComboData
-## Not a recipe but an upgrade page: every recipe with this element hits harder this run.
-## Such a page has no order and no Player (for_class is empty), so it is in no book.
-@export var boost: CardData.Element = CardData.Element.NEUTRAL
 ## Picture of the skill in the fight screen (RecipeFx); empty for a dummy.
 @export var fx: StringName = &""
 
@@ -53,10 +50,6 @@ static func key_of(elements: Array) -> Array:
 	var key := elements.duplicate()
 	key.sort()
 	return key
-
-
-func is_boost() -> bool:
-	return boost != CardData.Element.NEUTRAL
 
 
 func key() -> Array:

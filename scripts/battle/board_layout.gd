@@ -54,12 +54,6 @@ const LAYOUTS: Dictionary = {
 	&"hollow_queen": {"island": &"hollow_queen", "gone": [], "spots": {}},
 	&"first_champion": {"island": &"first_champion", "gone": [], "spots": {}},
 }
-## Cells of the buff tiles you earn per zone, in that order. They exist on every layout.
-const TILE_CELLS: Dictionary = {
-	UnitData.Zone.FRONT: [Vector2i(3, 6), Vector2i(1, 5), Vector2i(5, 5)],
-	UnitData.Zone.MIDDLE: [Vector2i(3, 7), Vector2i(1, 7), Vector2i(5, 7)],
-	UnitData.Zone.BACK: [Vector2i(3, 8), Vector2i(2, 9), Vector2i(4, 9)],
-}
 ## Layout ids per world for a fight without an element; fights take turns by floor.
 const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember_corner"], [&"spire", &"frost", &"spire_cross"],
 	[&"light", &"light_2"]]
@@ -81,8 +75,6 @@ var island: StringName = &"verdant"
 var gone: Dictionary = {}
 ## Vector2i -> Spot.
 var spots: Dictionary = {}
-## Vector2i -> BuffTileData, for the hero that starts the fight there.
-var tiles: Dictionary = {}
 
 
 ## The full board without spots.
@@ -114,15 +106,6 @@ static func for_fight(act: int, floor_number: int, element: CardData.Element = C
 	var world := posmod(act - 1, WORLDS.size())
 	var names: Array = worlds[mini(world, worlds.size() - 1)]
 	return of(names[posmod(floor_number - 1, names.size())])
-
-
-## Puts the earned buff tiles on the floor, each on the next cell of its zone.
-func add_tiles(earned: Array[BuffTileData]) -> void:
-	for tile in earned:
-		for cell: Vector2i in TILE_CELLS[tile.zone]:
-			if not tiles.has(cell):
-				tiles[cell] = tile
-				break
 
 
 func has_cell(cell: Vector2i) -> bool:

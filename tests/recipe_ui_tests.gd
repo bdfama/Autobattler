@@ -33,8 +33,6 @@ func run() -> void:
 	await _test_screens()
 	saves._recipe_data = data
 	saves._recipe_books.clear()
-	state.recipe_offer.clear()
-	state.recipe_levels.clear()
 	t.lib.rules.recipes_enabled = had_recipes
 	t.lib.rules.charms_enabled = had_charms
 
@@ -64,7 +62,7 @@ func _no_recipe() -> Array:
 
 func _sim() -> BattleSim:
 	var sim: BattleSim = t._spell_sim()
-	sim.use_recipes(state.recipes(), {})
+	sim.use_recipes(state.recipes())
 	sim.start()
 	return sim
 
@@ -267,48 +265,41 @@ func _test_book() -> void:
 
 
 func _test_pages() -> void:
-	var known := _recipe(&"warrior_elemental_crown")
-	var new_one := _recipe(&"warrior_frozen_flame")
-	state.recipe_offer.assign([known, new_one])
+	var first := _recipe(&"warrior_elemental_crown")
+	var second := _recipe(&"warrior_frozen_flame")
+	var pages: Array[RecipeData] = [first, second]
 	var host := Control.new()
 	t.root.add_child(host)
 	var script: GDScript = load("res://scripts/ui/recipe_page_picker.gd")
-	var picker: Control = script.open_offer(host)
-	await t.process_frame
-	t.check(picker != null and _texts(picker).has("Choose a page") and _texts(picker).has("Lv 2: double damage")
-			and _texts(picker).has("New recipe"), "pages to learn or upgrade")
-	picker.find_child("Page_1", true, false).pressed.emit()
-	t.check(kit.book().known(new_one.id) and state.recipe_offer.is_empty(), "taking a page learns it")
-	await t.process_frame
-	state.recipe_offer.assign([known])
-	picker = script.open_offer(host)
-	await t.process_frame
-	picker.find_child("Skip", true, false).pressed.emit()
-	t.check(state.recipe_offer.is_empty() and not state.recipe_levels.has(known.id), "skipping takes none")
-	await t.process_frame
-	var page: RecipeData = t.root.get_node("CardDB").recipe_boosts()[0]
-	state.recipe_elements[int(page.boost)] = 1
-	state.recipe_offer.assign([page])
-	picker = script.open_offer(host)
-	await t.process_frame
-	t.check(_texts(picker).has("+50% damage") and _texts(picker).has("Now +50%") and _texts(picker).has("Upgrade your recipes for this run.")
-			and picker.find_child("BigElement", true, false) != null, "an element page")
+	var taken: Array = []
+	var take := func(index: int) -> bool:
+		taken.append(index)
+		return true
+	var picker: Control = script.new().setup("Recipe pack", pages, take)
 	var messages: Array = []
 	picker.finished.connect(func(message: String) -> void: messages.append(message))
-	picker.find_child("Page_0", true, false).pressed.emit()
-	t.check(messages == ["Upgraded: %s." % page.display_name] and state.recipe_elements[int(page.boost)] == 2, "and taking it")
+	host.add_child(picker)
 	await t.process_frame
-	state.recipe_elements.clear()
+	t.check(_texts(picker).has("Recipe pack") and _texts(picker).has("New recipe"), "the pages of a pack")
+	picker.find_child("Page_1", true, false).pressed.emit()
+	t.check(taken == [1] and messages == ["Learned: %s." % second.display_name], "taking a page learns it")
+	await t.process_frame
+	picker = script.new().setup("Recipe pack", pages, take)
+	picker.finished.connect(func(message: String) -> void: messages.append(message))
+	host.add_child(picker)
+	await t.process_frame
+	picker.find_child("Skip", true, false).pressed.emit()
+	t.check(taken == [1] and messages.back() == "", "skipping takes none")
+	await t.process_frame
 	host.free()
 
 
 func _test_screens() -> void:
-	state.recipe_offer.assign([_recipe(&"warrior_solar_flare")])
 	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
 	t.root.add_child(map)
 	await t.process_frame
-	t.check(map.get_node_or_null("RecipePagePicker") != null and map.find_children("Charm_*", "Button", true, false).is_empty()
-			and map.get_node_or_null("RecipesButton") != null, "the map: pages, the book button, no charm seats")
+	t.check(map.get_node_or_null("RecipePagePicker") == null and map.find_children("Charm_*", "Button", true, false).is_empty()
+			and map.get_node_or_null("RecipesButton") != null, "the map: no page menu, the book button, no charm seats")
 	map.free()
 	var host := Control.new()
 	t.root.add_child(host)
@@ -317,7 +308,6 @@ func _test_screens() -> void:
 	t.check(team.find_children("Charm_*", "Button", true, false).is_empty() and team.get_node_or_null("RecipesButton") != null,
 			"the Relics tab has no charm seats")
 	host.free()
-	state.recipe_offer.clear()
 	state.gold = 999
 	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
 	t.root.add_child(shop)

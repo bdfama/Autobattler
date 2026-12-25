@@ -345,9 +345,7 @@ func _test_attack_texts() -> void:
 			if not file.ends_with(".tres"):
 				continue
 			var found := load(folder.path_join(file))
-			if found is BuffTileData:
-				texts.append(found.describe())
-			elif found is BondData:
+			if found is BondData:
 				texts.append(found.describe(10.0))
 			elif found is RelicData:
 				for effect in found.effects:
@@ -432,7 +430,7 @@ func _test_saved_charge() -> void:
 		for slotted: bool in [false, true]:
 			var sim := _sim()
 			sim.hold_skills = true
-			sim.use_recipes([t.lib.recipes.values()[0]] as Array[RecipeData], {})
+			sim.use_recipes([t.lib.recipes.values()[0]] as Array[RecipeData])
 			sim.start()
 			var hero := sim.units[0]
 			hero.mana = 0
@@ -458,7 +456,7 @@ func _test_hand_and_slot() -> void:
 	var recipe := RecipeData.new()
 	recipe.id = &"test"
 	recipe.order.assign([CardData.Element.FIRE, CardData.Element.FIRE, CardData.Element.DARK, CardData.Element.DARK])
-	sim.use_recipes([recipe] as Array[RecipeData], {})
+	sim.use_recipes([recipe] as Array[RecipeData])
 	sim.start()
 	var cards: Array[CardInstance] = []
 	for i in 12:
