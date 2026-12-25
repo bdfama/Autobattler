@@ -3,11 +3,13 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/titanium_plating.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="shield_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
 [sub_resource type="Resource" id="Spec_1"]
-script = ExtResource("block_effect")
+script = ExtResource("shield_effect")
+amount = 20.0
+per_level = 8.0
 target = 4
 
 [sub_resource type="Resource" id="More_1"]
@@ -26,7 +28,7 @@ combo_type = 1
 rarity = 2
 cost = 1
 art = ExtResource("a")
-flavor_text = "Grants a sturdy Block."
+flavor_text = "Plates the team in sturdy steel."
 spell_group = 3
 effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("More_1")])
 aim_radius = 0.9

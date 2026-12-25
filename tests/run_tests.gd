@@ -162,6 +162,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mage_battle_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/fight_screen_tests.gd").new(self).run())
 	if _mine(): await load("res://tests/prep_screen_tests.gd").new(self).run() # prep: equip screen and hero row
+	if _mine(): await load("res://tests/bench_ui_tests.gd").new(self).run() # bench ui
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/field_notes_tests.gd").new(self).run()) # field notes
 	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
@@ -224,6 +225,8 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/map_choice_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/bench_run_tests.gd").new(self).run() # bench_run
+	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()
@@ -549,7 +552,7 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
 	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
 		"Flame Edge hits with its own level and element")
-	check(card("flame_edge").build_description(1) == "+10% ATTACK, on attack: Apply 2 Burn. On you: +5 Strength.", "flame edge text: " + card("flame_edge").build_description(1))
+	check(card("flame_edge").build_description(1) == "+10% ATTACK, on attack: Apply 2 Burn", "flame edge text: " + card("flame_edge").build_description(1))
 
 
 ## Cards never run out: what you play goes to the discard and is dealt again, the whole fight.
@@ -1797,7 +1800,7 @@ func _test_rules_text() -> void:
 func _test_hit_count_passives() -> void:
 	check(card("fire_attack").build_description(1) == "+25% ATTACK. Basic attacks add 50% of MAGIC as Fire damage.",
 		"fire attack text: " + card("fire_attack").build_description(1))
-	check(card("concussion").build_description(2) == "+30% ATTACK, after every 10 attacks, the next one Stuns for 1 turn. On you: +15 Strength.",
+	check(card("concussion").build_description(2) == "+30% ATTACK, after every 10 attacks, the next one Stuns for 1 turn",
 		"concussion text: " + card("concussion").build_description(2))
 	var hero := _hero("ember_knight", Vector2i(3, 5))
 	hero["card"].items.append(CardInstance.new(card("concussion")))
@@ -2756,10 +2759,10 @@ func _test_prepared_cards() -> void:
 	var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "slimes")
 	var knight := sim.units[0]
 	sim.play_spell(CardInstance.new(card("barrier")), knight)
-	check(knight.block > 0 and sim.commander.block == 0, "SELF goes to the focus")
+	check(knight.shield > 0 and sim.commander.shield == 0, "SELF goes to the focus")
 	check(sim.command_log[-1]["focus"] == knight.id, "the focus is logged")
 	sim.play_spell(CardInstance.new(card("barrier")))
-	check(sim.commander.block > 0, "without focus it is yours")
+	check(sim.commander.shield > 0, "without focus it is yours")
 
 
 func _test_you_relics() -> void:

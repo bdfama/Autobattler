@@ -1,5 +1,5 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="terms_block_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="shield_effect"]
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
@@ -8,7 +8,9 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x_apply_status"]
 
 [sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("terms_block_effect")
+script = ExtResource("shield_effect")
+amount = 20.0
+per_level = 7.0
 target = 4
 
 [sub_resource type="Resource" id="More_1"]
@@ -27,7 +29,7 @@ combo_type = 1
 rarity = 0
 cost = 1
 art = ExtResource("a")
-flavor_text = "Grants Block to frontline allies."
+flavor_text = "Grants Shield to frontline allies."
 spell_group = 3
 effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("More_1")])
 aim_radius = 0.9

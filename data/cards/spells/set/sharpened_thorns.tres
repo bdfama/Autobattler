@@ -12,6 +12,13 @@ stacks = 20
 per_level = 8
 target = 10
 
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("apply_status_effect")
+status = 5
+stacks = 20
+per_level = 8
+target = 11
+
 [resource]
 script = ExtResource("c")
 id = &"sharpened_thorns"
@@ -23,5 +30,5 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Adds minor reflected damage when hit."
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Terms_1")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
 aim_radius = 0.8

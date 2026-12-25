@@ -103,6 +103,8 @@ var _hp_bar: ColorRect
 var _chips: Control
 var _statuses: Dictionary = {}
 var _block: int = 0
+var _shield: int = 0
+var _shield_bar: ColorRect
 var _block_bar: ColorRect
 ## Block as shields above the bars, while it counts attacks (BlockShields).
 var _shields: BlockShields
@@ -180,6 +182,7 @@ func setup(display_name: String, element: CardData.Element, art: Texture2D, leve
 	_bar_rect(Color(0, 0, 0, 0.8), Rect2(-_bar_width / 2.0 - 1, -15, _bar_width + 2, 7))
 	_hp_bar = _bar_rect(Color("ff6b6b") if is_enemy else Color("7fd69c"), Rect2(-_bar_width / 2.0, -14, _bar_width, 5))
 	_block_bar = _bar_rect(BlockShields.STRIP, Rect2(-_bar_width / 2.0, -14, 0, 2))
+	_shield_bar = _bar_rect(ShieldLook.COLOR, Rect2(-_bar_width / 2.0, -15, 0, 3))
 	_shields = BlockShields.new()
 	_shields_at = -40.0 if items > 0 else -33.0 # Over the item dots.
 	_hud.add_child(_shields)
@@ -809,6 +812,20 @@ static func status_label(status: int, stacks: int) -> String:
 func show_unit(unit: BattleUnit) -> void:
 	set_statuses(badges_of(unit))
 	set_block(unit.block, unit.max_hp)
+	set_shield(unit.shield, unit.max_hp)
+
+
+func set_shield(shield: int, max_hp: int) -> void:
+	_shield_bar.size.x = _bar_width * clampf(float(shield) / maxf(max_hp, 1), 0.0, 1.0)
+	if shield == _shield:
+		return
+	_remember_tooltip()
+	_shield = shield
+	_rebuild_chips()
+
+
+func shield_shown() -> int:
+	return _shield
 
 
 ## Block as a strip over the HP bar and the first chip.
@@ -837,12 +854,12 @@ func set_statuses(statuses: Dictionary) -> void:
 
 
 func _remember_tooltip() -> void:
-	if _statuses.is_empty() and _block == 0:
+	if _statuses.is_empty() and _block == 0 and _shield == 0:
 		_base_tooltip = tooltip_text
 
 
 func _chip_count() -> int:
-	return _statuses.size() + (1 if _block > 0 and not BlockShields.block_is_hits else 0)
+	return _statuses.size() + (1 if _shield > 0 else 0) + (1 if _block > 0 and not BlockShields.block_is_hits else 0)
 
 
 ## Where the lowest chip row ends: above the shields, if any.
@@ -856,6 +873,9 @@ func _rebuild_chips() -> void:
 		child.queue_free()
 	var names: PackedStringArray = []
 	var entries: Array = []
+	if _shield > 0:
+		names.append(ShieldLook.tip(_shield))
+		entries.append([ShieldLook.BADGE, _shield])
 	if _block > 0:
 		names.append(BlockShields.tip(_block))
 		if not BlockShields.block_is_hits:
@@ -894,8 +914,15 @@ func _make_custom_tooltip(for_text: String) -> Object:
 	return label
 
 
-## `status` -1 is Block.
+## `status` -1 is Block, ShieldLook.BADGE is Shield.
 static func _status_chip(status: int, stacks: int) -> Control:
+	if status == ShieldLook.BADGE:
+		var shield_chip := _number_chip(str(stacks), ShieldLook.COLOR, CHIP_ICON - 2.0)
+		var badge := ShieldLook.icon(CHIP_ICON - 2.0)
+		badge.position = Vector2(0, 1)
+		shield_chip.add_child(badge)
+		shield_chip.move_child(badge, 0)
+		return shield_chip
 	var texture: Texture2D
 	var base := RulesText.BLOCK
 	if status < 0:

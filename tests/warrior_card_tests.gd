@@ -117,7 +117,7 @@ func _test_lone_wolf() -> void:
 
 
 func _test_texts() -> void:
-	t.check(t.card("barrier").build_description().contains("Gain 1 Block"), "Barrier gives 1 Block")
+	t.check(t.card("barrier").build_description().contains("Shield"), "Barrier gives Shield: " + t.card("barrier").build_description())
 	var guard: String = t.card("tidal_guard").build_description()
 	t.check(guard.contains("Give 1 Block") and guard.contains("You gain 1 Block"), "Tidal Guard text: " + guard)
 	var block := BlockEffect.new()

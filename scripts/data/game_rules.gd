@@ -38,8 +38,10 @@ const LATE_CONTENT_FLOOR := 2
 @export var max_totems: int = 3
 ## Level of a hero you pick or recruit, per world: a level 1 hero does nothing against world 2.
 @export var hero_join_levels: Array[int] = [1, 1, 2, 2]
-## Heroes you can own in a run.
+## Most heroes you can own in a run.
 @export var roster_size: int = 7
+## Heroes you can own on top of your board slots; they wait on the bench. A class that places no heroes has roster_size.
+@export var bench_places: int = 2
 ## Rewards shown after a win; you take one of them.
 @export var reward_options: int = 4
 

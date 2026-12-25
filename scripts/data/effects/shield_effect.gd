@@ -1,0 +1,41 @@
+class_name ShieldEffect
+extends Effect
+## Gives Shield: it takes that much damage of normal attacks until your next turn. Block is for skills.
+
+@export var amount: float = 8
+@export var per_level: float = 4
+
+
+func _init() -> void:
+	target = Target.SELF
+
+
+## Whole number, for texts.
+func get_amount(level: int) -> int:
+	return roundi(exact_amount(level))
+
+
+func exact_amount(level: int) -> float:
+	return amount + per_level * level
+
+
+func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
+	for t in sim.effect_targets(source, self, focus):
+		ShieldRules.give(sim, t, WorldGrowth.shield(sim, exact_amount(level)))
+
+
+func covers_player() -> bool:
+	return true
+
+
+func describe(level: int) -> String:
+	return describe_in(level, false)
+
+
+func describe_in(level: int, circle: bool) -> String:
+	var points := "%d Shield" % shown(get_amount(level))
+	if target == Target.SELF:
+		return "Gain " + points
+	if target == Target.YOU:
+		return "You gain " + points
+	return "Give " + points + (circle_suffix() if circle else target_suffix())

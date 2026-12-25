@@ -24,6 +24,8 @@
 - `deck` holds everything owned, only `CardData.is_combat_card()` is drawn; heroes wait on `bench()`, gear in `bag()`. Kit hero cards are in `granted_cards()`, never in `deck`.
 - Take random or listed cards from `CardDB` or `ContentLibrary.active_cards()` (shelved cards are out); `library.cards` / `get_card` only load by id.
 - Card offers go through `_offer_pool()` / `_suits()` (class, `min_act`, classes that place no heroes).
+- Heroes owned: `roster_limit()` = `board_limit()` + `rules.bench_places`, at most `rules.roster_size`; old saves keep more.
+- `CardData.on_you_text` follows the class (`player_class` setter): false leaves "On you" out of card texts.
 - The number of worlds comes only from `rules.worlds_per_run`.
 - Keep `choices_ahead()` in step with `finish_battle`, `_offer_*` and `_free_offers`.
 - Campfire, well, rest and treasure are not on the map; their code is only kept.

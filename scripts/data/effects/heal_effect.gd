@@ -35,6 +35,10 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 		sim.spell_heal(t, int(round(value)))
 
 
+func covers_player() -> bool:
+	return true
+
+
 func describe(level: int) -> String:
 	return describe_in(level, false)
 

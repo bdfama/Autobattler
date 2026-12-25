@@ -62,6 +62,7 @@ var tile_cell: Vector2i = Vector2i(-1, -1)
 var max_hp: int = 1
 var hp: int = 1
 var block: int = 0
+var shield: int = 0 ## Takes damage of normal attacks until your next turn (ShieldRules).
 var attack: int = 0
 ## Ticks between basic attacks; a fraction, so a turn holds a whole number of hits.
 var attack_ticks: float = 10.0 ## Interval of the base hits, without any bonus.

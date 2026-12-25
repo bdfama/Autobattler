@@ -133,7 +133,7 @@ func _draw_drop() -> void:
 
 ## HP in the drop and on the bar; Block and `statuses` (UnitToken.badges_of) as icons with
 ## numbers or shields, their names in the tooltips.
-func show_hp(hp: int, max_hp: int, block: int, statuses: Dictionary = {}) -> void:
+func show_hp(hp: int, max_hp: int, block: int, statuses: Dictionary = {}, shield: int = 0) -> void:
 	if _hp_text.text != "" and hp < _hp.value:
 		_shake = SHAKE_SECONDS
 		set_process(true)
@@ -143,6 +143,8 @@ func show_hp(hp: int, max_hp: int, block: int, statuses: Dictionary = {}) -> voi
 	_drop.tooltip_text = "%s/%s HP" % [UiKit.number(hp), UiKit.number(max_hp)]
 	_shields.set_count(block if BlockShields.block_is_hits else 0)
 	var badges: Array = []
+	if shield > 0:
+		badges.append([ShieldLook.BADGE, shield])
 	if block > 0 and not BlockShields.block_is_hits:
 		badges.append([-1, block])
 	for status: int in statuses:
@@ -171,6 +173,8 @@ func _process(delta: float) -> void:
 
 
 static func badge_tip(status: int, stacks: int) -> String:
+	if status == ShieldLook.BADGE:
+		return ShieldLook.tip(stacks)
 	return "Block %s" % UiKit.number(stacks) if status < 0 else UnitToken.status_label(status, stacks)
 
 

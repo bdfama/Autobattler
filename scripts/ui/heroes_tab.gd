@@ -15,6 +15,10 @@ const SLOT_SIDE := 108.0
 const BAG := Rect2(744, 550, 480, 88)
 const STATS := Rect2(40, 648, 1056, 60)
 const NOTICE := Rect2(348, 570, 372, 66)
+## The two bench places, under the portrait; the notice moves under the tabs then.
+const BENCH_AT := Vector2(338, 556)
+const BENCH_PLACE_WIDTH := 196.0
+const NOTICE_TOP := Rect2(356, 68, 868, 22)
 const HELP := "Nature + Mech hero = merge (one per fight)"
 
 ## The gear slot icons of the shown hero.
@@ -28,6 +32,7 @@ var _text: RichTextLabel
 var _title: Label
 var _mana: Label
 var _notice: Label
+var _bench_places: BenchPlaces ## Null for a class that places no heroes.
 
 
 func _build_view() -> void:
@@ -65,6 +70,12 @@ func _build_view() -> void:
 	_notice.tooltip_text = "Click a skill, then a hero, You or a slot. Right click a slot to empty it.\nDrag a hero onto a hero, or a bag skill onto a bag skill."
 	add_child(_notice)
 	notice.connect(func(text: String) -> void: _notice.text = text)
+	if RunState.places_heroes():
+		_notice.position = NOTICE_TOP.position
+		_notice.size = NOTICE_TOP.size
+		_bench_places = BenchPlaces.new().setup(BENCH_PLACE_WIDTH, false)
+		_bench_places.position = BENCH_AT
+		add_child(_bench_places)
 
 
 func _add_icon(area: PieceArea, piece: CardInstance, _cost: int) -> PieceIcon:
@@ -81,6 +92,8 @@ func _add_icon(area: PieceArea, piece: CardInstance, _cost: int) -> PieceIcon:
 
 func refresh() -> void:
 	super()
+	if _bench_places != null:
+		_bench_places.rebuild()
 	if RunState.bag().is_empty():
 		var empty := UiKit.label("Bag empty", 15, UiKit.MUTED)
 		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE

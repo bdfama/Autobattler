@@ -114,6 +114,7 @@ var trick_rules: TrickRules = null ## The trick of an Epic; null without.
 var purse: int = 0
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
+var bench_rules: BenchRules = null ## Passives of the bench (set_bench).
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
 var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, or walking there.
 var _queue_ready: int = 0 ## First tick the next queued skill may cast.
@@ -749,6 +750,16 @@ func _companion_team() -> Array[BattleUnit]:
 	return team
 
 
+## The heroes on the bench give the team their passives (BenchRules). Only before the first End
+## turn: swapping field and bench is over then. Calling it again replaces the earlier bench.
+func set_bench(heroes: Array[CardInstance]) -> void:
+	if finished or not planning or tick > 0:
+		return
+	if bench_rules == null:
+		bench_rules = BenchRules.new()
+	bench_rules.apply(self, heroes)
+
+
 ## Enemy HP factor of a floor (GameRules.enemy_hp_start / enemy_hp_end, Eternal eternal_hp_growth).
 static func enemy_hp_curve(p_rules: GameRules, floor_number: int, act: int) -> float:
 	return _enemy_curve(p_rules, p_rules.enemy_hp_start, p_rules.enemy_hp_end, p_rules.eternal_hp_growth, floor_number, act)
@@ -1302,6 +1313,7 @@ func _next_turn() -> void:
 	ultimates.on_turn_end()
 	_emit("turn_end", {"turn": turn})
 	planning = true
+	ShieldRules.expire(self)
 	counts.cards_this_turn = 0
 	_charge_turn()
 	_count_down_statuses()
@@ -1332,6 +1344,8 @@ func _end_of_turn() -> void:
 		hero_rules.on_turn_end(self)
 	if relic_rules != null:
 		relic_rules.on_turn_end(self)
+	if bench_rules != null and not finished:
+		bench_rules.on_turn_end(self)
 	if not finished:
 		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_turn(self, turn))
 		if rules.energy_regen_turns > 0 and turn % rules.energy_regen_turns == 0:
@@ -3566,14 +3580,14 @@ func _turn_statuses(unit: BattleUnit) -> void:
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
 		_source = unit.status_rows.get(BattleUnit.Status.BURN, {})
-		lose_hp(unit, maxi(int(round(burn * BattleUnit.BURN_POWER * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
+		lose_hp(unit, WorldGrowth.dot(self, unit, maxi(int(round(burn * BattleUnit.BURN_POWER * factor)), 1)), "Burn", _status_source(unit, BattleUnit.Status.BURN))
 		_source = {}
 		if unit.mod_of("endless_burn") <= 0.0 and not (hero_rules != null and hero_rules.burn_stays(self, unit)):
 			unit.change_status(BattleUnit.Status.BURN, -burn)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
 	if poison > 0 and unit.is_alive():
 		_source = unit.status_rows.get(BattleUnit.Status.POISON, {})
-		lose_hp(unit, maxi(int(round(poison * BattleUnit.POISON_POWER * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
+		lose_hp(unit, WorldGrowth.dot(self, unit, maxi(int(round(poison * BattleUnit.POISON_POWER * factor)), 1)), "Poison", _status_source(unit, BattleUnit.Status.POISON))
 		_source = {}
 		unit.change_status(BattleUnit.Status.POISON, -1)
 	var regen := unit.get_status(BattleUnit.Status.REGEN)
@@ -3956,6 +3970,11 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 func effect_targets(source: BattleUnit, effect: Effect, focus: BattleUnit = null) -> Array[BattleUnit]:
 	var result := living(Team.ENEMY) if _hits_all(source, effect) \
 		else get_targets(source, effect.target, focus, effect.target_count, _chosen)
+	# A protecting card for heroes covers you too: you are not on the board, so no area leaves you out.
+	if effect.target == Effect.Target.ALL_ALLIES and effect.covers_player() and source.is_commander \
+			and _source.get("kind", &"") == &"spell" and not _reacting and commander.is_alive() and not result.has(commander) \
+			and not ShieldRules.names_you(_spell.get("effects", []), effect):
+		result.append(commander)
 	if not _spell.is_empty():
 		for unit in result:
 			if not _spell["touched"].has(unit):
@@ -4203,26 +4222,28 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if total > 0:
 		total = maxi(int(round((total + rest) * _mult_factor(source, target))), 0)
 	if perk_rules != null and perk_rules.guard(self, source, target,
-			total - (0 if basic_attack or not would_block(target) else stopped_part(total, pierce))):
+			total - (mini(total, target.shield) if basic_attack else (stopped_part(total, pierce) if would_block(target) else 0))):
 		total = 0
 	if bond_rules != null:
 		total = bond_rules.incoming(self, source, target, total, basic_attack)
 	var blocked := 0 if basic_attack else take_block(target, total, pierce)
-	var hp_loss := total - blocked
+	var shielded := ShieldRules.absorb(self, target, total) if basic_attack else 0
+	var hp_loss := total - blocked - shielded
 	var hp_before := target.hp
 	_drop_hp(target, hp_loss)
-	target.stats["blocked"] += blocked
+	target.stats["blocked"] += blocked + shielded
 	var removed := hp_before - target.hp
 	var base_blocked := mini(blocked, unmultiplied)
-	var base_removed := mini(removed, unmultiplied - base_blocked)
+	var base_shielded := mini(shielded, unmultiplied - base_blocked)
+	var base_removed := mini(removed, unmultiplied - base_blocked - base_shielded)
 	if fusion_rules != null:
-		fusion_rules.note_taken(target, base_blocked + base_removed)
+		fusion_rules.note_taken(target, base_blocked + base_shielded + base_removed)
 	if target == commander:
 		counts.you_lost += removed
 	_cheat_death(target)
-	_record_damage(source, target, blocked + removed, damage_type(_reaction_element if _reacting else element, _magic), wheel,
-		base_blocked + base_removed)
-	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked,
+	_record_damage(source, target, blocked + shielded + removed, damage_type(_reaction_element if _reacting else element, _magic),
+		wheel, base_blocked + base_shielded + base_removed)
+	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked, "shielded": shielded,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit, "basic": basic_attack,
 		"effect": signi(int(signf(wheel - 1.0)))})
 	if source.team == Team.PLAYER and target.team == Team.ENEMY:
@@ -4232,7 +4253,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
 		var previous_source := _source
 		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
-		lose_hp(source, thorns * BattleUnit.THORNS_POWER, "Thorns", thorns_source if thorns_source != null else target)
+		lose_hp(source, WorldGrowth.dot(self, source, thorns * BattleUnit.THORNS_POWER), "Thorns", thorns_source if thorns_source != null else target)
 		_source = previous_source
 	if returned > 0.0:
 		skill_rules.strike_back(self, source, returned)
@@ -5107,6 +5128,7 @@ func revive(team: int, hp_percent: int) -> BattleUnit:
 		unit.status_sources.clear()
 		unit.status_rows.clear()
 		unit.block = 0
+		unit.shield = 0
 		unit.mark = CardData.Element.NEUTRAL
 		unit.stun_ticks = 0
 		unit.attack_cooldown = 0

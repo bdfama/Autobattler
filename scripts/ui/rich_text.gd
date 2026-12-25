@@ -133,6 +133,8 @@ static func _term_color(word: String) -> Color:
 			return CRIT_TEXT
 		"Block":
 			return BLOCK
+		"Shield":
+			return ShieldLook.COLOR
 	return _status_color(word)
 
 
@@ -149,7 +151,7 @@ static func _pattern() -> RegEx:
 			"(?<pn>\\+?\\d+)(?= damage\\b)",
 			"(?<pc>[+\\-−]?\\d+(?:\\.\\d+)?(?:%|s\\b))",
 			# The terms, capitalized, on their own.
-			"\\b(?<sw>Mult|Strength|Crit|Block|Regen|Thorns|Burn(?:ing)?|Poison(?:ed)?|Weak|Shock(?:ed)?|Stun(?:ned)?)\\b",
+			"\\b(?<sw>Mult|Strength|Crit|Block|Shield|Regen|Thorns|Burn(?:ing)?|Poison(?:ed)?|Weak|Shock(?:ed)?|Stun(?:ned)?)\\b",
 			"\\b(?<el>Water|Earth|Fire|Dark|Lightning|Light)\\b|\\b(?<el2>%s)(?= damage)" % ELEMENT_WORDS,
 			"\\b(?<kw>(?i:block|mana))\\b",
 		]
