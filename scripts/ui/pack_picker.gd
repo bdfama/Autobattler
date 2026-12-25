@@ -8,7 +8,6 @@ signal finished(message: String)
 
 ## Seconds between two cards popping up.
 const POP_GAP := 0.18
-const TITLES := {&"heroes": "Hero pack", &"cards": "Spell pack", &"charms": "Charm pack", &"recipes": "Recipe pack"}
 
 
 var _kind: StringName
@@ -35,7 +34,7 @@ func _ready() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	var column := UiKit.centered_column(self, 22)
-	var heading := UiKit.title(TITLES[_kind])
+	var heading := UiKit.title(RunState.pack_state.title(_kind))
 	column.add_child(heading)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

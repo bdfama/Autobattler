@@ -42,6 +42,8 @@ var _removed_here: bool = false
 var _upgraded_here: bool = false
 ## Kinds of the surprise packs for sale, at most two.
 var _packs: Array[StringName] = []
+## Cards unlocked by a deed, announced with the world's unlocks.
+var _deeds: Array[CardData] = []
 ## &"remove", &"upgrade", &"heal", or &"" if this shop has no service.
 var _service: StringName = &""
 var _message: String = ""
@@ -355,12 +357,12 @@ func _fill_pack(slot: Control, index: int) -> void:
 		slot.add_child(_sold_place())
 		return
 	var kind := _packs[index]
-	var tile := OfferTile.new().setup(_pack_picture(kind), false)
-	tile.tooltip_text = "%s: %s" % [PackPicker.TITLES[kind], _pack_tip(kind)]
+	var tile := _pack_tile(kind)
+	tile.tooltip_text = "%s: %s" % [_pack_title(kind), RunState.pack_state.tip(kind, RunState.rules)]
 	tile.pressed.connect(_open_pack_offer.bind(index))
 	slot.add_child(tile)
 	_mark_locked(tile)
-	slot.add_child(_price_plate(RunState.rules.pack_price))
+	slot.add_child(_price_plate(PackRules.price(kind, RunState.rules)))
 
 
 ## A little padlock on top of an offer that the lock keeps.
@@ -645,13 +647,43 @@ func _flip_in() -> void:
 
 
 func _pack_picture(kind: StringName) -> Texture2D:
-	return load(OfferTile.DIR + {&"heroes": "pack_heroes.png", &"cards": "pack_spells.png", &"charms": "pack_charms.png",
-			&"recipes": "pack_charms.png"}[kind])
+	return load(OfferTile.DIR + PackRules.picture(kind))
 
 
-func _pack_tip(kind: StringName) -> String:
-	return "open it and take 1 of %d %s" % [RunState.rules.pack_options, {&"heroes": "heroes", &"cards": "spells", &"charms": "charms",
-			&"recipes": "recipe pages"}[kind]]
+func _pack_title(kind: StringName) -> String:
+	return RunState.pack_state.title(kind)
+
+
+## A pack on sale. Those that borrow the spell pack's picture get a tint and a word on it
+## (dummy until they have art); the Legendary one is gold all over.
+func _pack_tile(kind: StringName) -> OfferTile:
+	var legendary := kind == PackRules.LEGENDARY
+	var tile := OfferTile.new().setup(_pack_picture(kind), false, CardData.Rarity.LEGENDARY if legendary else -1)
+	var color := UiKit.GOLD
+	var word := "Legendary"
+	match kind:
+		&"element":
+			color = UiKit.element_color(RunState.pack_state.element).lightened(0.25)
+			word = CardData.element_name(RunState.pack_state.element)
+		&"combo":
+			color = Color("e58cff")
+			word = "Combo"
+		&"gear":
+			color = Color("9fe08a")
+			word = "Gear"
+		_:
+			if not legendary:
+				return tile
+	(tile.get_node("Picture") as TextureRect).self_modulate = color
+	var badge := OfferTile.plate(OfferTile.PLATE_FILL, color, 6)
+	badge.name = "PackBadge"
+	badge.add_child(UiKit.heading(word, 15, color))
+	# Only in the tree the theme's font gives the real size.
+	badge.ready.connect(func() -> void:
+		badge.size = badge.get_combined_minimum_size()
+		badge.position = Vector2(roundf((OfferTile.SIDE - badge.size.x) / 2.0), OfferTile.SIDE - badge.size.y - 4))
+	tile.add_child(badge)
+	return tile
 
 
 ## The close-up of an offer; `on_buy` runs when Buy is pressed.
@@ -689,11 +721,12 @@ func _open_relic(index: int) -> void:
 
 func _open_pack_offer(index: int) -> void:
 	var kind := _packs[index]
-	var tip := _pack_tip(kind)
+	var tip := RunState.pack_state.tip(kind, RunState.rules)
 	_show_offer({
-		"title": PackPicker.TITLES[kind], "kind": "Surprise pack", "picture": _pack_picture(kind),
-		"zoom": Vector2(256, 256), "element": CardData.Element.NEUTRAL, "rarity": -1, "level": 0,
-		"origin": CardInstance.Origin.NONE, "price": RunState.rules.pack_price, "maxed": false,
+		"title": _pack_title(kind), "kind": "Surprise pack", "picture": _pack_picture(kind),
+		"zoom": Vector2(256, 256), "element": RunState.pack_state.element if kind == &"element" else CardData.Element.NEUTRAL,
+		"rarity": CardData.Rarity.LEGENDARY if kind == PackRules.LEGENDARY else -1, "level": 0,
+		"origin": CardInstance.Origin.NONE, "price": PackRules.price(kind, RunState.rules), "maxed": false,
 		"strip": [["", "1 of %d" % RunState.rules.pack_options, "You keep one"]],
 		"blocks": [["", tip.left(1).to_upper() + tip.substr(1) + ".", false]],
 	}, _buy_pack.bind(index))
@@ -733,7 +766,7 @@ func _buy_charm_pack(index: int) -> void:
 	Sfx.play("relic")
 	_build()
 	var free_charms := RunState.charm_offer.duplicate() # Skipping the pack would drop them too.
-	var picker := CharmPicker.new().setup(PackPicker.TITLES[&"charms"], charms,
+	var picker := CharmPicker.new().setup(_pack_title(&"charms"), charms,
 		func(index: int, replace: int) -> bool: return RunState.add_charm(charms[index], replace))
 	picker.finished.connect(func(message: String) -> void:
 		_message = message
@@ -750,7 +783,7 @@ func _buy_recipe_pack(index: int) -> void:
 	Sfx.play("coin")
 	Sfx.play("relic")
 	_build()
-	var picker := RecipePagePicker.new().setup(PackPicker.TITLES[&"recipes"], pages,
+	var picker := RecipePagePicker.new().setup(_pack_title(&"recipes"), pages,
 		func(index: int) -> bool:
 			RunState.apply_recipe_page(pages[index])
 			return true)
@@ -987,6 +1020,15 @@ func _buy_breaker() -> void:
 
 # ---------------------------------------------------------------- after the fight
 
+## Moves the cards unlocked by a deed from the run's news to this shop; other ids stay.
+func _take_deeds() -> void:
+	for id: StringName in RunState.new_unlocks.duplicate():
+		var card: CardData = CardDB.library.cards.get(id)
+		if card != null:
+			_deeds.append(card)
+			RunState.new_unlocks.erase(id)
+
+
 ## Under the header: the fight's class (a boss: the chest, click to open it), the world that is
 ## cleared, what it unlocked, the Epic's curse and who grew closer.
 func _build_after_fight() -> void:
@@ -1013,9 +1055,14 @@ func _build_after_fight() -> void:
 		var banner := _line_label(text, UiKit.ORANGE)
 		banner.name = "Cleared"
 		line.add_child(banner)
-	if boss and not RunState.world_unlocks.is_empty():
-		var names := PackedStringArray(RunState.world_unlocks.slice(0, 3).map(func(c: CardData) -> String: return c.display_name))
-		var more := RunState.world_unlocks.size() - names.size()
+	_take_deeds()
+	var won: Array[CardData] = []
+	if boss:
+		won.assign(RunState.world_unlocks)
+	won.append_array(_deeds.filter(func(c: CardData) -> bool: return not won.has(c)))
+	if not won.is_empty():
+		var names := PackedStringArray(won.slice(0, 3).map(func(c: CardData) -> String: return c.display_name))
+		var more := won.size() - names.size()
 		var unlocks := _line_label("Unlocked for your deck: %s%s" % [", ".join(names), " and %d more" % more if more > 0 else ""],
 				UiKit.COIN_COLOR)
 		unlocks.name = "Unlocks"
