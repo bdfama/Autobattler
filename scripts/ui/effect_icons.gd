@@ -98,6 +98,9 @@ static func of_skill_card(data: CardData, level: int) -> Array[Dictionary]:
 			["crit", data.bonus_crit, "%"], ["up", data.bonus_strength, ""]]:
 		if entry[1] != 0:
 			parts.append(_part(entry[0], ("+%s%s" if entry[1] > 0 else "%s%s") % [Effect.number(entry[1] * level), entry[2]], RulesText.VALUE))
+	if data.granted_card != null:
+		parts.append(_part("", "%d× %s" % [data.granted_count, data.granted_card.display_name], RulesText.VALUE))
+		parts.append_array(of_effects(data.granted_card.effects.slice(0, 2), level, data.granted_card.element))
 	if data.bonus_thorns != 0:
 		parts.append(_status(BattleUnit.Status.THORNS, str(data.bonus_thorns * level)))
 	if not data.bonus_stats.is_empty():

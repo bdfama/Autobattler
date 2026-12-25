@@ -15,6 +15,8 @@ var discard: Array[CardInstance] = []
 ## Cards that belong to the fight, not to the deck (the bond card): they stay in the hand, take no
 ## place and are never thrown away.
 var kept: Array[CardInstance] = []
+## Extra cards of worn skills, see set_granted().
+var granted: Array[CardInstance] = []
 var energy: int = 0
 var energy_per_hand: int = 0
 var hand_size: int = 0
@@ -139,6 +141,29 @@ func merge(kept_card: CardInstance, gone: CardInstance) -> void:
 		draw(1)
 	else:
 		pile.erase(gone)
+
+
+## The extra cards of worn skills (RunState.granted_cards) before the fight. One of every kind starts
+## in the hand, on top of the draw; the others go in the pile. Cards no longer given leave.
+func set_granted(cards: Array[CardInstance]) -> void:
+	for card in granted:
+		if not cards.has(card):
+			hand.erase(card)
+			pile.erase(card)
+			discard.erase(card)
+	var known := granted
+	granted = cards.duplicate()
+	var opened: Array[CardData] = []
+	for card in granted:
+		if known.has(card):
+			continue
+		if not opened.has(card.data) and held() < rules.max_hand_size:
+			opened.append(card.data)
+			hand.append(card)
+		else:
+			shuffle_in(card)
+	if held() < hand_size:
+		draw(hand_size - held())
 
 
 func shuffle_in(card: CardInstance) -> void:

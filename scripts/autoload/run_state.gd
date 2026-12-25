@@ -111,6 +111,8 @@ var last_bond_gains: Array[CardInstance] = []
 ## The bond card of this fight and what it was built from. Not saved (RunSave.SKIP).
 var _bond_card: CardInstance
 var _bond_card_key: String = ""
+## "skill uid:half" -> {"key": String, "cards": Array[CardInstance]}, see granted_cards().
+var _granted: Dictionary = {}
 ## Cards that leveled up and still wait for the player to pick a perk.
 ## Each entry: {"card": CardInstance, "options": Array[PerkData]}, for spells also "copies":
 ## the Array[CardInstance] that gets the perk.
@@ -204,6 +206,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_chats_had.clear()
 	last_bond_gains.clear()
 	_bond_card = null
+	_granted.clear()
 	_companions.clear()
 	totem_offer.clear()
 	last_unlocked_class = &""
@@ -980,6 +983,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	_team_fingerprint = fingerprint
 	last_bond_gains.clear()
 	_bond_card = null
+	_granted.clear()
 	merges_left = rules.merges_per_fight
 	hp = mini(PlayerHp.to_hp(player_hp), max_hp)
 	# Damage stays on heroes until a campfire or well heals it.
@@ -1346,7 +1350,38 @@ func draw_pile() -> Array[CardInstance]:
 
 ## The hands, pile and energy of the fight that starts now.
 func fight_deck() -> FightDeck:
-	return FightDeck.new(rules, draw_pile(), hand_size(), energy_per_hand(), rng)
+	var fight := FightDeck.new(rules, draw_pile(), hand_size(), energy_per_hand(), rng)
+	fight.set_granted(granted_cards())
+	return fight
+
+
+## The extra cards that worn skills give (CardData.granted_card), never part of the deck itself.
+## The same instances as long as nothing about the skill or its wearer changes. `fighting` leaves
+## out the skills of heroes on the bench.
+func granted_cards(fighting := true) -> Array[CardInstance]:
+	var list: Array[CardInstance] = []
+	for holder in _holders():
+		if fighting and not holder.is_you and not is_on_board(holder):
+			continue
+		for gear in holder.items:
+			for half: Array in [[gear.data, gear.level], [gear.part, gear.part_level]]:
+				if half[0] != null and half[0].granted_card != null:
+					list.append_array(_granted_by(holder, gear, half[0], half[1]))
+	return list
+
+
+func _granted_by(holder: CardInstance, gear: CardInstance, skill: CardData, level: int) -> Array[CardInstance]:
+	var cards: Array[CardInstance] = []
+	var extra := 0 if holder.is_you else roundi(preview_unit(holder).skill_armor * skill.granted_thorns_per_def)
+	var slot := "%d:%s" % [gear.uid, skill.id]
+	var key := "%d:%d:%d" % [holder.uid, level, extra]
+	if not _granted.has(slot) or _granted[slot]["key"] != key:
+		var data := skill.granted_card.with_thorns(level, extra, holder.data.display_name if holder.data != null else "")
+		for i in skill.granted_count:
+			cards.append(CardInstance.new(data, level))
+		_granted[slot] = {"key": key, "cards": cards}
+	cards.assign(_granted[slot]["cards"])
+	return cards
 
 
 ## Every hero you own, on the board or not. Without totems.

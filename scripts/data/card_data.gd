@@ -96,6 +96,13 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var nth_attack_stun: float = 0.0
 @export var nth_attack_stun_per_level: float = 0.0
 
+@export_group("Gives cards")
+## The card this skill puts in your deck while its wearer fights (RunState.granted_cards).
+@export var granted_card: CardData
+@export var granted_count: int = 0
+## Thorns of that card on top of its own, per point of the wearer's DEF.
+@export var granted_thorns_per_def: float = 0.0
+
 @export_group("Economy")
 ## Price in the shop. 0 = default price for its rarity.
 @export var shop_price: int = 0
@@ -341,7 +348,43 @@ func _item_description(level: int) -> String:
 	if every_n_attacks > 0 and nth_attack_stun > 0.0:
 		var turns := nth_attack_stun + nth_attack_stun_per_level * (level - 1)
 		parts.append("after every %d attacks, the next one Stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(turns)])
+	if granted_card != null:
+		parts.append(_granted_text(level))
 	return ", ".join(parts)
+
+
+func _granted_text(level: int) -> String:
+	var text := "%d extra %s cards in your deck, one starts in your hand. Each: %s" % [granted_count, granted_card.display_name,
+		granted_card.team_thorns_text(level)]
+	return text + " More Thorns the higher the DEF of its hero" if granted_thorns_per_def > 0.0 else text.trim_suffix(".")
+
+
+## Text of a card that hits one enemy and gives everybody on your side Thorns.
+func team_thorns_text(level: int, extra: int = 0) -> String:
+	var damage := 0
+	var thorns := extra
+	for effect in effects:
+		if effect is DamageEffect:
+			damage = (effect as DamageEffect).get_amount(level - 1)
+		elif effect is ApplyStatusEffect and effect.target == Effect.Target.ALL_ALLIES:
+			thorns += (effect as ApplyStatusEffect).get_stacks(level - 1)
+	return "Deal %d damage to the chosen enemy. Your whole team gets %d Thorns, you too." % [damage, thorns]
+
+
+## The copy of a granted card a wearer with this much DEF gives.
+func with_thorns(level: int, extra: int, wearer: String) -> CardData:
+	var card: CardData = duplicate()
+	var own: Array[Effect] = []
+	for effect in effects:
+		var copy: Effect = effect.duplicate()
+		if copy is ApplyStatusEffect and copy.status == BattleUnit.Status.THORNS:
+			copy.stacks += extra
+		own.append(copy)
+	card.effects = own
+	card.description = team_thorns_text(level, extra)
+	if extra > 0:
+		card.description += " %d of it from the DEF of %s." % [extra, wearer]
+	return card
 
 
 ## bonus_stats at an item level.
