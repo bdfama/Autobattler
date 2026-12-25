@@ -141,7 +141,7 @@ func _test_worldeater() -> void:
 	var sim := _sim(&"worldeater", 3)
 	var list: Array[RecipeData] = []
 	list.assign(t.lib.recipes.values())
-	sim.use_recipes(list, {})
+	sim.use_recipes(list)
 	_cast(sim, &"eat_recipe")
 	t.check(sim.recipes.eaten.is_empty() and _hurt(_heroes(sim)[0]) > 0, "without known recipes he hits instead")
 	sim.recipes.known.assign([list[0].id])

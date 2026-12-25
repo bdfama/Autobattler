@@ -131,16 +131,6 @@ func all_afflictions() -> Array[RelicData]:
 	return list
 
 
-## Buff tiles of one tier and zone, sorted by id.
-func buff_tiles(tier: int, zone: UnitData.Zone) -> Array[BuffTileData]:
-	var list: Array[BuffTileData] = []
-	for tile: BuffTileData in library.buff_tiles.values():
-		if tile.tier == tier and tile.zone == zone:
-			list.append(tile)
-	list.sort_custom(func(a: BuffTileData, b: BuffTileData) -> bool: return String(a.id) < String(b.id))
-	return list
-
-
 func all_relics() -> Array[RelicData]:
 	var list: Array[RelicData] = []
 	list.assign(library.relics.values())
@@ -152,14 +142,6 @@ func all_relics() -> Array[RelicData]:
 func recipes_of(class_id: StringName) -> Array[RecipeData]:
 	var list: Array[RecipeData] = []
 	list.assign(library.recipes.values().filter(func(r: RecipeData) -> bool: return r.for_class == class_id))
-	return list
-
-
-## The upgrade pages of all Players, one per element (RecipeData.is_boost), sorted by id.
-func recipe_boosts() -> Array[RecipeData]:
-	var list: Array[RecipeData] = []
-	list.assign(library.recipes.values().filter(func(r: RecipeData) -> bool: return r.is_boost()))
-	list.sort_custom(func(a: RecipeData, b: RecipeData) -> bool: return String(a.id) < String(b.id))
 	return list
 
 

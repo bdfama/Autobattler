@@ -90,7 +90,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_block: int = 0
 ## Points of Thorns at the start of a fight.
 @export var bonus_thorns: int = 0
-## StatModEffect key -> amount that holds the whole fight ("taken", "crit_damage", "regen", ...).
+## StatModEffect key -> amount that holds the whole fight ("hurt", "crit_damage", "mend", ...).
 @export var bonus_stats: Dictionary = {}
 ## Effects applied on every hit by the hero holding it, in the element of this card.
 ## Points for each level of the hero that wears it.

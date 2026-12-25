@@ -241,7 +241,6 @@ func _test_totem_offer() -> void:
 	_fresh([totems[0]])
 	for boss in 4:
 		_win(MapNode.Type.BOSS)
-		t.check(run_state.tile_offer.is_empty(), "no tiles")
 		var offer: Array[CardData] = run_state.totem_offer
 		t.check(offer.size() == (3 if boss < 3 else 0) and offer.all(func(c: CardData) -> bool:
 			return c.is_totem() and offer.count(c) == 1 and c != totems[3]), "totems after boss %d" % (boss + 1))
@@ -253,7 +252,7 @@ func _test_totem_offer() -> void:
 			and run_state.find_instance(picked).level == level, "take one for free")
 	_fresh([], warrior)
 	_win(MapNode.Type.BOSS)
-	t.check(run_state.totem_offer.is_empty() and run_state.tile_offer.size() == 3, "tiles for the Warrior")
+	t.check(run_state.totem_offer.is_empty(), "no totems for the Warrior")
 
 
 func _test_merge_rules() -> void:

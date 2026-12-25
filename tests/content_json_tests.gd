@@ -42,7 +42,7 @@ func _test_complete(lib: ContentLibrary) -> void:
 	for section: String in ["heroes", "totems", "spells", "player_cards", "skill_cards", "curses"]:
 		cards += tree[section].size()
 	t.check(cards == lib.cards.size(), "export holds every card")
-	for pair: Array in [["charms", lib.charms], ["relics", lib.relics], ["perks", lib.perks], ["buff_tiles", lib.buff_tiles],
+	for pair: Array in [["charms", lib.charms], ["relics", lib.relics], ["perks", lib.perks],
 			["skill_combos", lib.combos], ["encounters", lib.encounters], ["hero_classes", lib.hero_classes]]:
 		t.check(tree[pair[0]].size() == pair[1].size(), "export holds every entry of %s" % pair[0])
 
@@ -133,17 +133,17 @@ func _test_newer_game() -> void:
 ## A file without "scale" is converted once; the oldest ones (no player skills) from ten times smaller.
 func _test_old_numbers() -> void:
 	var base := {"spells": [{"id": "fireball", "effects": [{"type": "DamageEffect", "amount": 27.0, "target": "All Enemies"}]}],
-		"buff_tiles": [{"id": "pebble_shield", "values": {"block": 50.0}}, {"id": "mana_crystal", "values": {"start": 50.0}}],
+		"relics": [{"id": "reactive_nanobloom", "values": {"block": 50.0}}, {"id": "b", "values": {"start": 50.0}}],
 		"enemies": [{"id": "slime", "max_hp": 32.0, "crit_chance": 5.0}]}
 	var before_division := base.duplicate(true)
 	before_division["player_skills"] = []
 	for i in 2: # The second time changes nothing.
 		ContentJson._convert(base)
 		t.check(base["spells"][0]["effects"][0]["amount"] == 54.0 and base["enemies"][0] == {"id": "slime", "max_hp": 64.0, "crit_chance": 5.0}
-			and base["buff_tiles"][0]["values"]["block"] == 100.0 and base["buff_tiles"][1]["values"]["start"] == 50.0, "the oldest numbers count for two")
+			and base["relics"][0]["values"]["block"] == 100.0 and base["relics"][1]["values"]["start"] == 50.0, "the oldest numbers count for two")
 	ContentJson._convert(before_division)
 	t.check(before_division["spells"][0]["effects"][0]["amount"] == 5.4 and before_division["enemies"][0]["max_hp"] == 6.0
-		and before_division["buff_tiles"][0]["values"]["block"] == 10.0, "numbers from before the division count for a fifth")
+		and before_division["relics"][0]["values"]["block"] == 10.0, "numbers from before the division count for a fifth")
 	t.check(tree["scale"] == ContentJson.SCALE, "an export tells its scale")
 
 

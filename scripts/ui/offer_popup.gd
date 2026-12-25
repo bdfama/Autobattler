@@ -2,8 +2,8 @@ class_name OfferPopup
 extends Control
 ## Full-screen close-up of one thing: its picture on a tilted card with a glow in the element
 ## color, beside it the card with everything it does, and Buy and Close below. Esc, right click
-## or a click beside it closes it. Fill it with `card_info`, `relic_info`, `charm_info`,
-## `buff_tile_info` or an own dictionary:
+## or a click beside it closes it. Fill it with `card_info`, `relic_info`, `charm_info`
+## or an own dictionary:
 ## title, kind, picture, zoom (size of the picture), element, rarity (-1 = none), level,
 ## origin, strip ([icon, text, tooltip] entries), blocks ([heading, text, muted]), price
 ## (< 0 = nothing to buy), maxed, take (a free reward: "Take" instead of "Buy").
@@ -175,16 +175,6 @@ static func charm_info(charm: CharmData) -> Dictionary:
 		"origin": CardInstance.Origin.NONE, "price": -1, "maxed": false,
 		"strip": [["speed", CharmBar.time_text(charm), "Time to fill"], ["", CharmBar.pace_of(charm), CharmBar.ORDER_TEXT]],
 		"blocks": [["", charm.build_description(), false], ["", CharmBar.ORDER_TEXT, true]],
-	}
-
-
-static func buff_tile_info(tile: BuffTileData) -> Dictionary:
-	return {
-		"title": tile.display_name, "kind": "Buff tile", "picture": tile.icon, "zoom": Vector2(288, 288),
-		"element": CardData.Element.NEUTRAL, "rarity": tile.rarity(), "level": 0,
-		"origin": CardInstance.Origin.NONE, "price": -1, "maxed": false,
-		"strip": [["", UnitData.zone_name(tile.zone), "Where the tile lies on your side of the battlefield"]],
-		"blocks": [["", tile.describe(), false], ["", "The hero that starts there gets it, every fight.", true]],
 	}
 
 

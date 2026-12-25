@@ -24,7 +24,6 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "bridges", "folder": "res://data/bridges", "type": "SkillComboData"},
 	{"name": "perks", "folder": "res://data/perks", "type": "PerkData"},
 	{"name": "relics", "folder": "res://data/relics", "type": "RelicData"},
-	{"name": "buff_tiles", "folder": "res://data/buff_tiles", "type": "BuffTileData"},
 	{"name": "blessings", "folder": "res://data/blessings", "type": "RelicData"},
 	{"name": "afflictions", "folder": "res://data/afflictions", "type": "RelicData"},
 	{"name": "player_classes", "folder": "res://data/classes", "type": "PlayerClassData"},
@@ -47,7 +46,6 @@ const ALWAYS := {
 	"CharmData": ["display_name", "rarity", "charge_turns", "text"],
 	"RelicData": ["display_name", "rarity"],
 	"PerkData": ["display_name", "for_heroes", "for_items", "for_spells"],
-	"BuffTileData": ["display_name", "zone", "tier", "text"],
 	"SkillComboData": ["display_name", "element_a", "element_b"],
 	"UnitData": ["display_name", "element"],
 	"PlayerClassData": ["display_name", "max_hp", "starting_gold"],
@@ -91,7 +89,7 @@ func _init(p_lib: ContentLibrary) -> void:
 		_bases[String(entry["class"])] = String(entry["base"])
 	for section in SECTIONS:
 		var found := {}
-		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
+		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.blessings,
 				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules,
 				lib.boss_skills, lib.bans, lib.tricks]:
 			for res: Resource in pool.values():
@@ -154,8 +152,6 @@ func _texts(res: Resource) -> Dictionary:
 		return {"_text_per_level": levels.map(func(level: int) -> String: return res.build_description(level))}
 	if res is CharmData or res is PerkData or res is RelicData or res is SkillComboData:
 		return {"_text": res.build_description()}
-	if res is BuffTileData:
-		return {"_text": res.describe()}
 	if res is PlayerClassData:
 		return {"_passive_text": res.passive_text()}
 	if res is UnitData:
@@ -447,8 +443,7 @@ const FLAT_EFFECTS := {
 }
 const FLAT_VALUES := {
 	"reactive_nanobloom": ["block"], "shifting_sands_module": ["block"], "static_overgrowth": ["damage"],
-	"barrier_dot": ["block"], "pebble_shield": ["block"], "warm_ash": ["damage"], "wooden_barricade": ["hp"],
-	"regen_core": ["heal"], "bomb_totem": ["damage", "damage_up"], "thorn_totem": ["damage", "damage_up"],
+	"bomb_totem": ["damage", "damage_up"], "thorn_totem": ["damage", "damage_up"],
 }
 
 
@@ -628,8 +623,6 @@ func _plan_new(section: Dictionary, id: String, entry: Dictionary, steps: Array[
 	var step := {"action": "add", "section": section["name"], "id": id, "field": "", "resource": res, "sets": []}
 	var fields: Array[Dictionary] = []
 	_plan_fields(section["name"], id, "", res, {}, entry, {}, fields, true)
-	if section["name"] == "buff_tiles":
-		folder = folder.path_join(["front", "mid", "back"][maxi(["Front", "Middle", "Back"].find(entry.get("zone", "Front")), 0)])
 	step["path"] = folder.path_join(id + ".tres")
 	if section["name"] == "heroes":
 		if entry.has("merge_skill") or entry.has("bond_skill"):

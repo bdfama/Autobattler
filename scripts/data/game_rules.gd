@@ -206,18 +206,12 @@ const LATE_CONTENT_FLOOR := 2
 ## as much as a basic strike.
 @export var recipe_card_worth: int = 22
 @export var recipe_card_worth_per_level: int = 12
-## Damage of recipes per world; the last value goes for all later worlds.
+## Damage of recipes per world (every recipe has one fixed strength); the last value goes for all later worlds.
 @export var recipe_act_power: Array[float] = [1.0, 1.25, 1.5, 1.8]
 ## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
 @export var recipe_burn_mult: float = 2.0
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
 @export var recipe_miss_share: float = 0.5
-## Extra damage of a recipe per level it was upgraded this run.
-@export var recipe_level_bonus: float = 1.0
-## Upgrades of one recipe stop here.
-@export var recipe_max_level: int = 2
-## Extra damage of a recipe per upgrade page of an element that is in it.
-@export var recipe_element_bonus: float = 0.5
 ## Mult that a recipe adds for its own hit.
 @export var recipe_mult: float = 4.0
 ## Damage that is left of a recipe with the right elements in the wrong order.

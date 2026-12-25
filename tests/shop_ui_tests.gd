@@ -90,7 +90,7 @@ func _test_treasure() -> void:
 	await _close(screen)
 
 
-## Wins a fight of `type` and opens the shop. `extra` also gives a recipe page and a charm.
+## Wins a fight of `type` and opens the shop. `extra` also gives a charm.
 func _win(type: MapNode.Type, class_id: StringName = &"warrior", downed_hero: bool = false, extra: bool = false) -> Control:
 	state.start_run(db.library.classes[class_id], 31)
 	while not state.next_pick().is_empty():
@@ -109,7 +109,6 @@ func _win(type: MapNode.Type, class_id: StringName = &"warrior", downed_hero: bo
 	state.finish_battle("player", PlayerHp.to_points(state.hp), downed)
 	state.pending_level_ups.clear()
 	if extra:
-		state.recipe_offer.assign(state.random_recipes(3))
 		state.charm_offer.assign(db.library.charms.values().slice(0, 3))
 	var screen := await _open(SHOP)
 	await _frames()
@@ -137,8 +136,6 @@ func _name_of(reward: Node) -> String:
 		return String(reward.offer["kind"])
 	if reward is CharmPicker:
 		return "charm"
-	if reward is RecipePagePicker:
-		return "recipe"
 	if reward is DeckPicker:
 		return "raise"
 	if reward is PickScreen:
@@ -162,8 +159,6 @@ func _settle(screen: Control, take: bool) -> void:
 			reward._pick(0)
 		else:
 			(reward.find_child("Skip", true, false) as Button).pressed.emit()
-	elif reward is RecipePagePicker:
-		(reward.find_child("Page_0" if take else "Skip", true, false) as Button).pressed.emit()
 	elif reward is PickScreen:
 		var level := reward.get_children().filter(
 				func(c: Node) -> bool: return c is LevelUpPicker and not c.is_queued_for_deletion())
@@ -227,11 +222,11 @@ func _test_order() -> void:
 				MapNode.Type.FIGHT:
 					t.check(expected.size() > 0 and expected[0] == "card", "shop ui: a card first after a fight (%s)" % label)
 				MapNode.Type.ELITE:
-					t.check(expected.has("recipe") and not expected.has("relic") and not expected.has("card"),
-							"shop ui: an Epic gives a recipe page, no relic (%s)" % label)
+					t.check(not expected.has("recipe") and not expected.has("relic") and not expected.has("card"),
+							"shop ui: an Epic gives no page, relic or card (%s)" % label)
 				MapNode.Type.BOSS:
-					t.check(expected.has("totem" if class_id == &"mage" else "tile") and expected.has("relic")
-							and expected.has("card"), "shop ui: a boss gives chest, buff, relic, card (%s: %s)" % [label, expected])
+					t.check(expected.has("totem") == (class_id == &"mage") and expected.has("relic")
+							and expected.has("card"), "shop ui: a boss gives chest, relic, card (%s: %s)" % [label, expected])
 			t.check(_up(screen) == null and screen._root.find_child("Free", true, false) == null, "shop ui: then the shop, no Free row")
 			screen._build()
 			await _frames()
@@ -245,7 +240,6 @@ func _test_take_nothing() -> void:
 		var screen := await _win(MapNode.Type.BOSS, class_id, false, true)
 		var relics: int = state.relics.size()
 		var deck: int = state.deck.size()
-		var tiles: int = state.buff_tiles.size()
 		await _settle(screen, false)
 		if _up(screen) is DeckPicker: # The raise, passed too.
 			await _settle(screen, false)
@@ -253,11 +247,11 @@ func _test_take_nothing() -> void:
 				"shop ui: a free offer can be passed")
 		var before: int = state.pending_picks.filter(func(p: Dictionary) -> bool: return p["kind"] == &"deck_hero").size()
 		var seen := await _settle_all(screen, false)
-		t.check(seen.has("recipe") and seen.has("charm"), "shop ui: recipe and charm come by themselves (%s)" % [seen])
-		t.check(state.relics.size() == relics and state.buff_tiles.size() == tiles and screen._free.is_empty()
+		t.check(seen.has("charm"), "shop ui: the charm comes by itself (%s)" % [seen])
+		t.check(state.relics.size() == relics and screen._free.is_empty()
 				and (state.deck.size() == deck or before > 0), "shop ui: taking nothing gains nothing")
-		t.check(state.tile_offer.is_empty() and state.totem_offer.is_empty() and not state.pending_relic_choice
-				and state.recipe_offer.is_empty() and state.charm_offer.is_empty() and state.pending_picks.is_empty(),
+		t.check(state.totem_offer.is_empty() and not state.pending_relic_choice
+				and state.charm_offer.is_empty() and state.pending_picks.is_empty(),
 				"shop ui: passed offers are gone for good")
 		await _close(screen)
 
@@ -269,8 +263,6 @@ func _test_take_each() -> void:
 		await _settle(screen, true)
 	while _up(screen) is LevelUpPicker:
 		await _settle(screen, true)
-	await _settle(screen, true)
-	t.check(state.buff_tiles.size() == 1, "shop ui: a free buff tile")
 	# A free relic that is also for sale leaves the shelf.
 	var free_relic: RelicData = screen._free_offer(&"relic")["options"][0]
 	screen._relics[0] = free_relic
@@ -288,10 +280,6 @@ func _test_take_each() -> void:
 	await _settle(screen, true)
 	while _up(screen) is LevelUpPicker:
 		await _settle(screen, true)
-	var recipes: int = state.recipe_offer.size()
-	t.check(_up(screen) is RecipePagePicker and recipes == 3, "shop ui: then the recipe page (%s)" % _name_of(_up(screen)))
-	await _settle(screen, true)
-	t.check(state.recipe_offer.is_empty() and screen._message != "", "shop ui: a free recipe page")
 	var charms: bool = state.rules.charms_enabled
 	state.rules.charms_enabled = true # Off in the data for now.
 	await _settle(screen, true)
@@ -308,7 +296,6 @@ func _test_level_up_between() -> void:
 	await _settle(screen, true) # The chest.
 	if _up(screen) is DeckPicker: # The raise; skipped, so no perk pick in between.
 		await _settle(screen, false)
-	await _settle(screen, true)
 	t.check(_name_of(_up(screen)) == "relic", "shop ui: the relic is up")
 	state.pending_level_ups.append({"card": state.heroes()[0], "detonates": HeroSkill.DETONATES.duplicate()})
 	await _settle(screen, true)

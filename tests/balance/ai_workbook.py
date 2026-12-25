@@ -204,8 +204,6 @@ def add_content(out, data):
     out.sheet("RELICS", "values_json holds the numbers to tune; names that start with cost_ are the drawback.",
               ["id", "name", "rarity", "warrior_only", "text", "values_json"],
               [[r["id"], r["display_name"], r["rarity"], r.get("needs_heroes", False), r["_text"], [e["values"] for e in r["effects"] if e.get("values")]] for r in data["relics"]])
-    out.sheet("BUFF_TILES", "A tile on your half that helps the hero on it. The Warrior chooses 1 of 3 after a boss, tier = number of the boss.",
-              ["id", "name", "zone", "tier", "text", "values_json"], [[t["id"], t["display_name"], t["zone"], t["tier"], t["_text"], t.get("values", {})] for t in data["buff_tiles"]])
     rows = []
     for enemy in data["enemies"]:
         mana = enemy.get("ability_mana", 0)
@@ -303,9 +301,9 @@ def add_results(out, folder, tiers):
     add_items(out, runs, tiers)
     add_tests(out, folder, runs, fights)
     out.sheet("RUNS", "Every run of the bot, with what it had at the end (id:level).",
-              ["player", "seed", "cleared", "world", "floors", "gold", "heroes", "spells", "skill_cards", "relics", "buff_tiles"],
+              ["player", "seed", "cleared", "world", "floors", "gold", "heroes", "spells", "skill_cards", "relics"],
               [[r["player"], r["seed"], r["cleared"], r["world"], r["floors"], r["gold"]] + [", ".join(f"{k}:{v}" for k, v in r[key].items())
-               for key in ("heroes", "spells", "skill_cards")] + [", ".join(r["relics"]), ", ".join(r["buff_tiles"])] for r in runs])
+               for key in ("heroes", "spells", "skill_cards")] + [", ".join(r["relics"])] for r in runs])
     keys = ["player", "seed", "world", "floor", "kind", "encounter", "won", "turns", "best_mult", "biggest_hit", "enemies", "enemy_hp",
             "hp_before", "hp_after", "heroes", "hero_levels", "heroes_lost", "cards_played", "recipes"]
     kinds = sorted({kind for f in fights for kind in f["damage"]})
@@ -354,10 +352,10 @@ def add_items(out, runs, tiers):
     """The reward of the last boss comes after the win, so it says nothing: no tier 3 tiles and not the last relic."""
     rows = []
     for player in PLAYERS:
-        for group in ("heroes", "spells", "skill_cards", "relics", "buff_tiles"):
+        for group in ("heroes", "spells", "skill_cards", "relics"):
             owned = {id(r): r[group][:-1] if group == "relics" and r["cleared"] else r[group] for r in runs}
             for name in sorted({i for r in runs if r["player"] == player for i in owned[id(r)]}):
-                tier = tiers.get(name, 1) if group == "buff_tiles" else 1
+                tier = 1
                 own = [r for r in runs if r["player"] == player and r["world"] > tier]
                 having = [r for r in own if name in owned[id(r)]]
                 if len(having) < 5 or tier > 2:
@@ -404,7 +402,7 @@ def build(folder, path, version):
     plain(out, "PLAYERS", "The two playable characters. enemy_hp_per_act = enemies have this much more HP against this player, per world.",
           [{"enemy_hp_per_act": [1, 1, 1], **{k: v for k, v in c.items() if k != "passive"}} for c in data["player_classes"]])
     add_content(out, data)
-    fights, runs = add_results(out, folder, {t["id"]: t["tier"] for t in data["buff_tiles"]})
+    fights, runs = add_results(out, folder, {})
     first = [["game", "", "WispHalo, roguelite deckbuilder autobattler"], ["version", "", version], ["game_commit", "", data["_about"]["commit"]],
              ["test_data", "", f"{len(runs)} complete runs and {len(fights)} fights played by a test bot in the real game code"],
              ["bot", "", "The bot plays a near perfect card order and knows every recipe, but it chooses rewards, positions and routes by simple rules. People play the order worse and build better."],

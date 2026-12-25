@@ -64,8 +64,6 @@ func _all_texts(lib: ContentLibrary) -> Array:
 		_add(out, "affliction %s" % id, lib.afflictions[id].build_description())
 	for id: StringName in lib.blessings:
 		_add(out, "blessing %s" % id, lib.blessings[id].build_description())
-	for id: StringName in lib.buff_tiles:
-		_add(out, "tile %s" % id, lib.buff_tiles[id].describe())
 	for id: StringName in lib.combos:
 		for level: int in LEVELS:
 			_add(out, "combo %s L%d" % [id, level], lib.combos[id].build_description(level))
@@ -94,7 +92,7 @@ func _names(lib: ContentLibrary) -> Array[String]:
 		out.append(unit.display_name)
 		out.append(unit.ability_name)
 		out.append_array(Array(unit.skill_names))
-	for group: Dictionary in [lib.perks, lib.relics, lib.afflictions, lib.blessings, lib.buff_tiles,
+	for group: Dictionary in [lib.perks, lib.relics, lib.afflictions, lib.blessings,
 			lib.combos, lib.bridges, lib.charms, lib.recipes, lib.boss_rules, lib.player_skills]:
 		for item: Resource in group.values():
 			out.append(str(item.get("display_name")))

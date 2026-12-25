@@ -8,6 +8,8 @@ extends RefCounted
 ## the brew. Off until BattleSim.use_recipes().
 
 const SIZE := 4
+## Every recipe has one fixed strength, times its own `power`.
+const STRENGTH := 1.25
 ## Attacks per turn the heroes get while a recipe's haste lasts.
 const HASTE_ATTACKS := 1.0
 const HASTE_KEY := "recipe:haste"
@@ -32,9 +34,6 @@ var _last_brewed: StringName = &""
 ## Weak, so that the sim and its slot don't keep each other alive.
 var _sim_ref: WeakRef
 var _list: Array[RecipeData] = []
-var _levels: Dictionary = {}
-## Element -> upgrade pages of it taken this run.
-var _element_boosts: Dictionary = {}
 var _active: bool = false
 var _plan: Dictionary = {}
 
@@ -43,10 +42,8 @@ func _init(sim: BattleSim) -> void:
 	_sim_ref = weakref(sim)
 
 
-func setup(list: Array[RecipeData], levels: Dictionary, element_boosts: Dictionary = {}) -> void:
+func setup(list: Array[RecipeData]) -> void:
 	_list = list.duplicate()
-	_levels = levels.duplicate()
-	_element_boosts = element_boosts.duplicate()
 	_active = _sim().rules.recipes_enabled
 
 
@@ -85,19 +82,6 @@ func elements() -> Array[int]:
 	for entry in slot:
 		result.append(entry["element"])
 	return result
-
-
-## What the upgrades of this run do to the damage of `recipe`: its level and the pages of the
-## elements in it, each element counted once.
-func upgrade_factor(recipe: RecipeData) -> float:
-	var rules := _sim().rules
-	var times := 0
-	var seen: Array[int] = []
-	for element: int in recipe.order:
-		if not seen.has(element):
-			seen.append(element)
-			times += int(_element_boosts.get(element, 0))
-	return 1.0 + rules.recipe_level_bonus * (int(_levels.get(recipe.id, 1)) - 1) + rules.recipe_element_bonus * times
 
 
 ## Four cards, not sealed yet.
@@ -221,7 +205,7 @@ func skill_worth(unit: BattleUnit) -> int:
 ## The plan of a sealed slot; empty before seal() and after the fight.
 ## {"recipe": RecipeData or null, "elements", "worth", "right" (cards in order, from the first),
 ## "order" (1, or the share left in the wrong order), "mult", "wheel", "part", "factor",
-## "damage" (one target, before Block), "level", "burned" (curses in the slot), "respun"}.
+## "damage" (one target, before Block), "burned" (curses in the slot), "respun"}.
 func pending() -> Dictionary:
 	return {} if _sim().finished else _plan.duplicate()
 
@@ -342,14 +326,13 @@ func _make_plan() -> Dictionary:
 			recipe = candidate
 			break
 	var plan := {"recipe": recipe, "elements": found, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
-		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "level": 1, "burned": burned(),
+		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "burned": burned(),
 		"respun": false, "base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:
 		plan["right"] = recipe.right_count(found)
 		plan["order"] = 1.0 if plan["right"] == SIZE else sim.rules.recipe_wrong_order
 		plan["mult"] = sim.mult.value() + sim.rules.recipe_mult
 		plan["wheel"] = wheel_now()
-		plan["level"] = int(_levels.get(recipe.id, 1))
 		_roll(plan)
 	else:
 		plan["damage"] = roundi(plan["base"] * plan["mult"])
@@ -364,7 +347,7 @@ func _roll(plan: Dictionary) -> void:
 	plan["part"] = sim.rng.randi_range(0, wheel.size() - 1)
 	plan["factor"] = snappedf(wheel[plan["part"]], 0.0001)
 	plan["base"] = roundi(plan["worth"] * sim.mult.detonate_factor() * plan["factor"] * recipe.power
-			* upgrade_factor(recipe) * _act_power() * plan["order"])
+			* STRENGTH * _act_power() * plan["order"])
 	plan["damage"] = roundi(plan["base"] * plan["mult"])
 
 

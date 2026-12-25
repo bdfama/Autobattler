@@ -47,10 +47,6 @@ static func find(kind: StringName, id: StringName, library: ContentLibrary, elem
 				for each: int in recipe.order.slice(0, 2):
 					row.add_child(element_icon(each, icon_side))
 				return row
-		&"tile":
-			var tile: BuffTileData = library.buff_tiles.get(id)
-			if tile != null:
-				return _picture(tile.icon, art_side)
 		&"relic":
 			var relic := relic_of(id, library)
 			if relic != null:

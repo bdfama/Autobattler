@@ -8,6 +8,8 @@ const LOVE_FRIENDS := "Friends for life."
 const LOVE_LATER := "Not yet."
 const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than gold.", "Then I wait. The fire is not going anywhere."]
 const TOTEM_OFFERS := 3
+## Bosses that give a class without heroes a totem.
+const TOTEM_BOSSES := 3
 const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 const PICK_OPTIONS := 3 ## Heroes or skills to choose from in one pick.
 const START_RELIC_CARDS := 2 ## Cards that come with a start relic of an element.
@@ -46,12 +48,6 @@ var charms: Array[CharmData] = []
 var charm_offer: Array[CharmData] = []
 ## Charms of a save from before they were switched off, out of play (settle_charms()).
 var shelved_charms: Array[CharmData] = []
-## Recipe id -> level in this run (missing = 1); what is known is in SaveManager.recipe_book().
-var recipe_levels: Dictionary = {}
-## Element (int) -> upgrade pages of it taken in this run.
-var recipe_elements: Dictionary = {}
-## Recipe pages to take one of (elite, boss); empty = no choice.
-var recipe_offer: Array[RecipeData] = []
 var bosses_beaten: int = 0
 ## Turns, real play seconds and par turns of the won fights since the last chest (note_pace).
 var chest_turns: int = 0
@@ -146,11 +142,7 @@ var pack_state := PackRules.new()
 var quota := RarityQuota.new()
 var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
-## Buff tiles earned from the first bosses; on every battlefield of the run.
-var buff_tiles: Array[BuffTileData] = []
-## The tiles to choose from after a boss (one front, one middle, one back); empty = no choice.
-var tile_offer: Array[BuffTileData] = []
-## Totems to take one of after a boss, instead of tiles (classes that place no heroes); empty = no choice.
+## Totems to take one of after a boss (classes that place no heroes); empty = no choice.
 var totem_offer: Array[CardData] = []
 ## Heroes that lend their skill cards, for classes that place none. See companions().
 var _companions: Array[CardInstance] = []
@@ -228,9 +220,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	charms.clear()
 	charm_offer.clear()
 	shelved_charms.clear()
-	recipe_levels.clear()
-	recipe_elements.clear()
-	recipe_offer.clear()
 	bosses_beaten = 0
 	chest_turns = 0
 	chest_seconds = 0.0
@@ -282,8 +271,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_queue_pick(&"deck_skill", &"start")
 	gems_earned = 0
 	pending_relic_choice = false
-	buff_tiles.clear()
-	tile_offer.clear()
 	floor_offset = 0
 	cleared_all_acts = false
 	pending_next_act = false
@@ -743,7 +730,7 @@ func available_nodes() -> Array[int]:
 ## The choices the map still holds, so it can announce them: node index -> Array of
 ## {"id": StringName} for every node still reachable (from `from` if that is one of
 ## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero" (with a slot) or
-## &"spells", &"tile" or &"totem", &"relic", &"recipe", &"reward" (also "count": picks).
+## &"spells", &"totem", &"relic", &"reward" (also "count": picks).
 ## Changes nothing, no rng.
 func choices_ahead(from: int = -1) -> Dictionary:
 	var result := {}
@@ -765,16 +752,11 @@ func choices_ahead(from: int = -1) -> Dictionary:
 				add.call(&"hero")
 			if _spells_ahead():
 				add.call(&"spells")
-			if places_heroes() and _has_tile(buff_tiles.size() + 1):
-				add.call(&"tile")
-			elif not places_heroes() and bosses_beaten < BuffTileData.MAX_TIER \
+			if not places_heroes() and bosses_beaten < TOTEM_BOSSES \
 					and _offer_pool().any(func(c: CardData) -> bool: return c.is_totem()):
 				add.call(&"totem")
 		if boss:
 			add.call(&"relic")
-		if elite or boss:
-			if rules.recipes_enabled:
-				add.call(&"recipe")
 		if node.is_battle() and not elite:
 			add.call(&"reward")
 			list.back()["count"] = 1
@@ -897,7 +879,7 @@ func open_shop() -> Dictionary:
 
 
 ## What the won fight of this node gives away in the shop, in this order and only what there is:
-## {"kind": &"totem" | &"tile" | &"relic" | &"card" | &"recipe" | &"charm", "options": Array, "picks": int}.
+## {"kind": &"totem" | &"relic" | &"card" | &"charm", "options": Array, "picks": int}.
 ## Empty on a node without a fight (the SHOP nodes of old saves). Picks (next_pick) are not in it.
 func _free_offers() -> Array[Dictionary]:
 	var free: Array[Dictionary] = []
@@ -907,11 +889,10 @@ func _free_offers() -> Array[Dictionary]:
 		if not options.is_empty():
 			free.append({"kind": kind, "options": options.duplicate(), "picks": picks})
 	add.call(&"totem", totem_offer, 1)
-	add.call(&"tile", tile_offer, 1)
 	var chest := boss_chest if map[current_node].type == MapNode.Type.BOSS else {}
 	if pending_relic_choice:
 		add.call(&"relic", chest_relics() if map[current_node].type == MapNode.Type.BOSS else random_relics(3), 1)
-	if not is_elite_node(): # The elite pays in bonus gold and a recipe page instead.
+	if not is_elite_node(): # The elite pays in bonus gold instead.
 		var picks := 1
 		var count := rules.reward_options
 		if not chest.is_empty():
@@ -919,7 +900,6 @@ func _free_offers() -> Array[Dictionary]:
 			count = int(chest["card_options"])
 		var cards := reward_cards(count)
 		add.call(&"card", cards, mini(picks, cards.size()))
-	add.call(&"recipe", recipe_offer, 1)
 	add.call(&"charm", charm_offer, 1)
 	return free
 
@@ -956,9 +936,7 @@ func leave_shop(unsold: Dictionary = {}) -> void:
 
 
 func _drop_free_offers() -> void:
-	tile_offer.clear()
 	totem_offer.clear()
-	recipe_offer.clear()
 	charm_offer.clear()
 	pending_relic_choice = false
 
@@ -1125,10 +1103,8 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		has_ban_breaker = false
 		bosses_beaten += 1
 		_open_chest()
-		# The first three also give a buff tile, or a totem.
-		if places_heroes():
-			_offer_tiles()
-		else:
+		# The first three also give a totem to classes that place no heroes.
+		if not places_heroes():
 			_offer_totems()
 		# Everyone is whole again the moment the boss falls.
 		hp = max_hp
@@ -1915,9 +1891,6 @@ func settle_class() -> void:
 		hero.offstage = true
 	if changed_class:
 		_fill_companions()
-	if not tile_offer.is_empty():
-		tile_offer.clear()
-		_offer_totems()
 
 
 # ---------------------------------------------------------------- board and gear
@@ -1972,32 +1945,13 @@ func board_layout() -> BoardLayout:
 	var layout := BoardLayout.for_fight(act, floor_number(),
 		encounter.main_element() if encounter != null else CardData.Element.NEUTRAL,
 		encounter.arena() if encounter != null else &"")
-	layout.add_tiles(buff_tiles)
 	return layout
 
 
-## True if _offer_tiles() of this tier would offer anything.
-func _has_tile(tier: int) -> bool:
-	return tier <= BuffTileData.MAX_TIER and BoardLayout.TILE_CELLS.keys().any(
-			func(zone: UnitData.Zone) -> bool: return not CardDB.buff_tiles(tier, zone).is_empty())
-
-
-## The n-th boss offers tier n: one random tile per zone.
-func _offer_tiles() -> void:
-	tile_offer.clear()
-	var tier := buff_tiles.size() + 1
-	if tier > BuffTileData.MAX_TIER:
-		return
-	for zone: UnitData.Zone in BoardLayout.TILE_CELLS:
-		var pool := CardDB.buff_tiles(tier, zone)
-		if not pool.is_empty():
-			tile_offer.append(pool[rng.randi_range(0, pool.size() - 1)])
-
-
-## Three totems you can get now, after the same bosses that give other classes a tile.
+## Three totems you can get now, after each of the first TOTEM_BOSSES bosses.
 func _offer_totems() -> void:
 	totem_offer.clear()
-	if bosses_beaten <= BuffTileData.MAX_TIER:
+	if bosses_beaten <= TOTEM_BOSSES:
 		var pool := _offer_pool().filter(func(c: CardData) -> bool: return c.is_totem())
 		totem_offer = _draw_offers(pool, TOTEM_OFFERS, Callable(), 0.0, false)
 
@@ -2010,14 +1964,6 @@ func take_totem_offer(index: int) -> bool:
 	totem_offer.clear()
 	acquire(data)
 	return true
-
-
-## The buff tile you choose after one of the first bosses.
-func add_buff_tile(tile: BuffTileData) -> void:
-	if tile in tile_offer:
-		tile_offer.clear()
-		buff_tiles.append(tile)
-		changed.emit()
 
 
 ## Heroes keep their cells between fights; those whose cell does not exist on this
@@ -3492,7 +3438,6 @@ func settle_charms() -> void:
 ## What an elite or a boss leaves to choose from, besides its relic.
 func _offer_after_fight() -> void:
 	charm_offer = random_charms(CHARM_OFFERS)
-	recipe_offer = recipe_upgrades(rules.pack_options)
 
 
 ## The secret recipes of this Player.
@@ -3500,100 +3445,26 @@ func recipes() -> Array[RecipeData]:
 	return CardDB.recipes_of(_class_id())
 
 
-## Up to `count` pages of the shop pack: at most 2 unknown recipes, then known ones to upgrade,
-## then element pages.
+## Up to `count` pages of the shop pack: unknown recipes only.
 func random_recipes(count: int) -> Array[RecipeData]:
 	var picked: Array[RecipeData] = []
-	if not rules.recipes_enabled:
-		return picked
-	_move_random(_unknown_recipes(), picked, mini(count, 2))
-	_move_random(_upgradable_recipes(), picked, count - picked.size())
-	_add_boosts(picked, count)
+	var unknown := _recipe_pack_pool()
+	for i in mini(count, unknown.size()):
+		picked.append(unknown.pop_at(rng.randi_range(0, unknown.size() - 1)))
 	return picked
 
 
-## Up to `count` upgrades and no new recipes (elite, boss): at most one known recipe, first,
-## then element pages.
-func recipe_upgrades(count: int) -> Array[RecipeData]:
-	var picked: Array[RecipeData] = []
+## Every page random_recipes() can draw: the recipes this Player doesn't know yet.
+func _recipe_pack_pool() -> Array[RecipeData]:
 	if not rules.recipes_enabled:
-		return picked
-	_move_random(_upgradable_recipes(), picked, mini(count, 1))
-	_add_boosts(picked, count)
-	return picked
-
-
-func _unknown_recipes() -> Array[RecipeData]:
+		return []
 	var book := SaveManager.recipe_book(_class_id())
 	return recipes().filter(func(r: RecipeData) -> bool: return not book.known(r.id))
 
 
-## Known recipes that can still go up a level in this run.
-func _upgradable_recipes() -> Array[RecipeData]:
-	var book := SaveManager.recipe_book(_class_id())
-	return recipes().filter(func(r: RecipeData) -> bool:
-		return book.known(r.id) and int(recipe_levels.get(r.id, 1)) < rules.recipe_max_level)
-
-
-## Fills up with element pages: elements of known recipes first, each group in random order.
-func _add_boosts(picked: Array[RecipeData], count: int) -> void:
-	var book := SaveManager.recipe_book(_class_id())
-	var elements := {}
-	for recipe in recipes():
-		if book.known(recipe.id):
-			for element in recipe.order:
-				elements[element] = true
-	var used: Array[RecipeData] = []
-	var others: Array[RecipeData] = []
-	for page in CardDB.recipe_boosts():
-		(used if elements.has(int(page.boost)) else others).append(page)
-	_move_random(used, picked, count - picked.size())
-	_move_random(others, picked, count - picked.size())
-
-
-## Every page random_recipes() can draw.
-func _recipe_pack_pool() -> Array[RecipeData]:
-	var pool: Array[RecipeData] = []
-	if not rules.recipes_enabled:
-		return pool
-	pool.append_array(_unknown_recipes().slice(0, 2))
-	pool.append_array(_upgradable_recipes())
-	pool.append_array(CardDB.recipe_boosts())
-	return pool
-
-
-func _move_random(from: Array, to: Array[RecipeData], count: int) -> void:
-	for i in mini(count, from.size()):
-		to.append(from.pop_at(rng.randi_range(0, from.size() - 1)))
-
-
-## A page is taken: an element page counts for its element, an unknown recipe is learned, a
-## known one gets a level for this run (up to rules.recipe_max_level).
+## A page is taken: its recipe is learned.
 func apply_recipe_page(recipe: RecipeData) -> void:
-	var book := SaveManager.recipe_book(_class_id())
-	if recipe.is_boost():
-		var element := int(recipe.boost)
-		recipe_elements[element] = int(recipe_elements.get(element, 0)) + 1
-	elif not book.known(recipe.id):
-		book.learn(recipe.id)
-	else:
-		var level := int(recipe_levels.get(recipe.id, 1))
-		if level < rules.recipe_max_level:
-			recipe_levels[recipe.id] = level + 1
-	changed.emit()
-
-
-func take_recipe_offer(index: int) -> bool:
-	if index < 0 or index >= recipe_offer.size():
-		return false
-	var recipe := recipe_offer[index]
-	recipe_offer.clear()
-	apply_recipe_page(recipe)
-	return true
-
-
-func skip_recipe_offer() -> void:
-	recipe_offer.clear()
+	SaveManager.recipe_book(_class_id()).learn(recipe.id)
 	changed.emit()
 
 

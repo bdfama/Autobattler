@@ -42,10 +42,8 @@ static func grow(stats: Dictionary, card_power: float) -> Dictionary:
 	return stats
 
 
-## What of a heal arrives: the stat mods "healed" (percent), "extra_heal" (HP) and "no_heal".
+## What of a heal arrives: the stat mods "extra_heal" (HP) and "no_heal".
 static func healed(target: BattleUnit, amount: int) -> int:
 	if target.mod_of("no_heal") > 0.0:
 		return 0
-	if target.mod_of("healed") != 0.0:
-		amount = maxi(int(round(amount * (1.0 + target.mod_of("healed") / 100.0))), 0)
 	return maxi(amount + int(target.mod_of("extra_heal")), 0) if amount > 0 else amount

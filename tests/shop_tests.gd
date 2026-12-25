@@ -85,7 +85,7 @@ func _by_kind(free: Array) -> Dictionary:
 
 func _test_free() -> void:
 	var rules: GameRules = state.rules
-	var order: Array[StringName] = [&"totem", &"tile", &"relic", &"card", &"recipe", &"charm"]
+	var order: Array[StringName] = [&"totem", &"relic", &"card", &"charm"]
 	for class_id: StringName in [&"warrior", &"mage"]:
 		for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
 			_win(class_id, type)
@@ -110,8 +110,7 @@ func _test_free() -> void:
 				t.check(free[&"relic"]["picks"] == 1 and not free[&"relic"]["options"].is_empty()
 						and not free[&"relic"]["options"].any(func(r: RelicData) -> bool: return offers["relics"].has(r)),
 						"%s: relics apart from the stock" % label)
-			t.check(free.has(&"tile") == (boss and class_id == &"warrior")
-					and free.has(&"totem") == (boss and class_id == &"mage"), "%s: tile or totem" % label)
+			t.check(free.has(&"totem") == (boss and class_id == &"mage"), "%s: totem" % label)
 
 	_start()
 	var node := _node(MapNode.Type.BOSS)
@@ -139,16 +138,15 @@ func _test_free_gone() -> void:
 	state.pending_next_act = false
 	var picks: int = state.pending_picks.size()
 	var free := _by_kind(state.open_shop()["free"])
-	var tile: BuffTileData = free[&"tile"]["options"][0]
-	state.add_buff_tile(tile)
-	t.check(state.buff_tiles == ([tile] as Array[BuffTileData]) and free[&"tile"]["options"].size() > 1,
-			"shop: taking a free offer leaves the screen's options")
+	var card: CardData = free[&"card"]["options"][0]
+	state.acquire(card)
+	t.check(free[&"card"]["options"].has(card), "shop: taking a free offer leaves the screen's options")
 	_win(&"warrior", MapNode.Type.BOSS)
 	state.pending_next_act = false
 	picks = state.pending_picks.size()
 	state.open_shop()
 	state.leave_shop()
-	t.check(state.tile_offer.is_empty() and state.totem_offer.is_empty() and state.recipe_offer.is_empty()
+	t.check(state.totem_offer.is_empty()
 			and state.charm_offer.is_empty() and not state.pending_relic_choice and state.pending_picks.size() == picks,
 			"shop: unclaimed free offers are gone, picks stay")
 	t.check(not state.shop_kept.has("free"), "shop: free offers are never kept")

@@ -68,17 +68,6 @@ static func hits_text(recipe: RecipeData) -> String:
 	return "All enemies." if recipe.hits_all else "One enemy."
 
 
-## How much harder `recipe` hits by this run's upgrades, in percent (as RecipeRules.upgrade_factor).
-static func upgrade_percent(recipe: RecipeData) -> int:
-	var bonus := RunState.rules.recipe_level_bonus * (int(RunState.recipe_levels.get(recipe.id, 1)) - 1)
-	var seen: Array[int] = []
-	for element: int in recipe.order:
-		if not seen.has(element):
-			seen.append(element)
-			bonus += RunState.rules.recipe_element_bonus * int(RunState.recipe_elements.get(element, 0))
-	return roundi(bonus * 100.0)
-
-
 ## "x1.2" for 1.2, "x2" for 2.0.
 static func factor_text(value: float) -> String:
 	return "x%s" % String.num(value, 2)

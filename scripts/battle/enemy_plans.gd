@@ -106,8 +106,6 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 	var damage := amount * source.strength_factor()
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= sim.rules.weak_factor
-	if sim.tile_rules != null:
-		damage *= sim.tile_rules.damage_factor(sim, source, target, false)
 	if sim.relic_rules != null:
 		damage *= sim.relic_rules.damage_factor(sim, source)
 	if sized:

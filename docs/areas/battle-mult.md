@@ -2,7 +2,7 @@
 
 ## Mult and charms (`TeamMult` = `sim.mult`, `CharmRules` = `sim.charm_rules`; numbers `rules` group "Mult")
 - All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Poison/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember, Giant Slayer), damage by the target's max HP (`lose_hp(..., false)`).
-- Everything derived from a hit (lifesteal, reflect, relic and tile `after_hit`/`after_dot`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
+- Everything derived from a hit (lifesteal, reflect, relic `after_hit`/`after_dot`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
 - One running value from x1: cards add their gain, charms `add` / `multiply`. A break or a Detonate sets it back to 1 and raises `mult.combo`. `rows()` = {id, op "add"/"times", amount, count} since then. Reactions, crits and kills add nothing.
 - Card types (`CardData.combo_type`; hero skills by slot: `HeroSkill.combo_type`; fusion skills and abilities are Chain). **Chain**: `fits()` = first card, same element, `OPPOSITES` pair, an open Bridge or a `link` window; gains `mult_same` (first card too), `mult_opposite`, `mult_bridge` (over a Bridge or link). **Bridge**: never breaks, gains `mult_bridge_card` (0 when muted; the most with Halo Bridge), sets `bridged` until the next Chain card. **Detonate**: never breaks, `hit_value()` = Mult x `detonate_factor()` while it resolves, then `end_detonate()` sets the Mult back to 1. In content: buffs and shields are Bridges, the heaviest hits are Detonates.
 - Pair skills (`link_of`, `_cast_pair`, cast by You at level `_pair_level()`, no marks): a break casts the `combos` entry of the two elements, a Bridge the `data/bridges` entry (12, help for your side; opposites have none). Event `skill` with `kind` break / bridge.
@@ -31,5 +31,5 @@
 - `RecipeData.matches(elements)` per card: 2 right place, 1 in the recipe, 0 not. `RecipeBook.note_brew(elements)` hints only when the first three are right and the last is wrong (`near`, `new_hint`).
 - A recipe hits through `deal_damage` with the pre-Mult amount and `_mult_override` (Mult + `recipe_mult`), element = most common of its order, `_no_marks`; then `mult.end_brew(next_mult)`, then help for your side, `charge_heroes` last.
 - Right elements in the wrong order: `recipe_wrong_order` of the damage (`plan["order"]`), effects stay. Everything else is a miss (`recipe_miss_share`, event id "").
-- Upgrades (`upgrade_factor`): level bonus plus `recipe_element_bonus` per element page, once per distinct element of the order.
+- No levels or upgrade pages: every recipe has one fixed strength, its `power` times `RecipeRules.STRENGTH` (1.25).
 - A miss hits the enemy with most HP and keeps Mult and combo. Events `recipe`; source kind `recipe`. The bot brews in `BattleBot.play_skills`; `pick_slot` chooses cards.

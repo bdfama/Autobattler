@@ -12,7 +12,7 @@ const FLAGS: Array[String] = ["undying", "unstoppable", "endless_burn", "no_heal
 const BAD_WHEN_POSITIVE: Array[String] = ["taken", "hurt", "miss", "endless_burn", "no_heal"]
 const WORDS := {
 	"strength": "%s Strength", "crit": "%s%% Crit", "taken": "%s%% damage taken",
-	"crit_damage": "%s%% Crit damage", "healed": "%s%% healing received", "lifesteal": "%s%% lifesteal",
+	"crit_damage": "%s%% Crit damage",
 	"dodge": "%s%% dodge", "miss": "%s%% miss chance", "reaction_hit": "%s damage on reactions",
 	"extra_heal": "%s HP from every heal",
 }
@@ -46,8 +46,6 @@ func get_stats(level: int) -> Dictionary:
 			match stat:
 				"speed":
 					value = _attacks_step(float(stats[key]), value)
-				"regen":
-					value = snappedf(value, 0.1)
 				_:
 					value = roundf(value)
 		out[stat] = value
@@ -95,8 +93,6 @@ static func _stat_word(stat: String, value: float) -> String:
 			return "%s Burn on whoever hits" % number(value)
 		"mana":
 			return "%s%% %s skills" % [number(absf(value)), "faster" if value > 0.0 else "slower"]
-		"regen":
-			return "%s%% of max HP healed per turn" % number(value)
 		"hurt", "mend", "leech":
 			return _own_verb(stat, value, false)
 		"no_heal":
@@ -107,7 +103,7 @@ static func _stat_word(stat: String, value: float) -> String:
 	if stat.begins_with("hit:"):
 		return "%s %s damage on every hit" % [signed, CardData.element_name(int(stat.get_slice(":", 1)))]
 	var word: String = WORDS.get(stat, "%s " + stat)
-	return word % (number(value) if stat in ["lifesteal", "dodge", "miss"] else signed)
+	return word % (number(value) if stat in ["dodge", "miss"] else signed)
 
 
 ## "takes 3 less damage from every hit", "heals 6 HP at the end of each turn".

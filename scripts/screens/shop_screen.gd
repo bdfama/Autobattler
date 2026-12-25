@@ -142,8 +142,6 @@ func _note_free() -> void:
 				_card_picks = offer["picks"]
 				_chest_contents["cards"] = count
 				_chest_contents["picks"] = offer["picks"]
-			&"tile":
-				_chest_contents["extra"] = "A buff tile to choose"
 			&"totem":
 				_chest_contents["extra"] = "A totem to choose"
 
@@ -162,12 +160,8 @@ func _sync_free() -> void:
 				options.assign(options.filter(func(c: CardData) -> bool:
 					return RunState.level_after_acquire(c) <= RunState.rules.max_level))
 				gone = int(offer["picks"]) <= 0
-			&"tile":
-				gone = RunState.tile_offer.is_empty()
 			&"totem":
 				gone = RunState.totem_offer.is_empty()
-			&"recipe":
-				gone = RunState.recipe_offer.is_empty()
 			&"charm":
 				gone = RunState.charm_offer.is_empty()
 		if gone or options.is_empty():
@@ -1226,8 +1220,8 @@ func _open_free(kind: StringName) -> void:
 	if offer.is_empty() or _choice_open():
 		return
 	Sfx.play("card")
-	if kind == &"charm" or kind == &"recipe":
-		var picker: Control = CharmPicker.open_offer(self) if kind == &"charm" else RecipePagePicker.open_offer(self)
+	if kind == &"charm":
+		var picker := CharmPicker.open_offer(self)
 		picker.connect("finished", func(message: String) -> void: _claimed(message))
 		return
 	_choice = FreeChoice.new().setup(offer, _card_picks, _take_free.bind(kind))
@@ -1241,8 +1235,6 @@ func _pass(kind: StringName) -> void:
 	match kind:
 		&"relic":
 			RunState.pending_relic_choice = false
-		&"tile":
-			RunState.tile_offer.clear()
 		&"totem":
 			RunState.totem_offer.clear()
 	_claimed("")
@@ -1270,10 +1262,6 @@ func _take_free(option: Resource, kind: StringName) -> void:
 			_drop_relic(relic)
 			message = "+ %s" % relic.display_name
 			Sfx.play("relic")
-		&"tile":
-			RunState.add_buff_tile(option as BuffTileData)
-			message = "%s lies on your side of the battlefield." % (option as BuffTileData).display_name
-			Sfx.play("card")
 		&"totem":
 			if RunState.take_totem_offer(RunState.totem_offer.find(option as CardData)):
 				message = "%s is yours." % (option as CardData).display_name
