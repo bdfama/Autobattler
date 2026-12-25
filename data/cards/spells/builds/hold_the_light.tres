@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/sunlight_bath.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/mult_effect.gd" id="mult_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("mult_effect")
+amount = 1.0
+per_level = 0.5
+
+[resource]
+script = ExtResource("c")
+id = &"hold_the_light"
+display_name = "Hold the Light"
+element = 5
+combo_type = 1
+rarity = 2
+art = ExtResource("a")
+flavor_text = "Not yet. Not yet. Not yet."
+spell_group = 3
+effects = Array[ExtResource("e")]([SubResource("E0")])

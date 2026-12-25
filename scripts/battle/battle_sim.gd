@@ -133,6 +133,8 @@ var _you_fights: bool = false
 var player_skills: Array[CardInstance] = []
 var _player_charge: Array[int] = []
 var skill_rules := PlayerSkillRules.new()
+## What happened so far, for cards that grow with a build.
+var counts := FightCounts.new()
 var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
@@ -975,6 +977,7 @@ func _next_turn() -> void:
 		return
 	_emit("turn_end", {"turn": turn})
 	planning = true
+	counts.cards_this_turn = 0
 	_charge_turn()
 	_count_down_statuses()
 	turn += 1
@@ -1201,7 +1204,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 		_aim_radius = PlayerSkillRules.WHOLE_FIELD
 		_aim_shape = CardData.AimShape.CIRCLE
 	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
-		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": []}
+		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": [], "deaths": counts.enemy_deaths}
 	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
 	if totem_rules != null:
 		casts += totem_rules.on_spell(self, card.data)
@@ -1245,9 +1248,15 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
 	if bond_rules != null:
 		bond_rules.on_card_played(self, card)
+	counts.cards_this_turn += 1
 	_check_end()
 	_sync_spots()
 	return true
+
+
+## An enemy died since the spell that resolves now was played, also by what it set off.
+func spell_killed() -> bool:
+	return not _spell.is_empty() and counts.enemy_deaths > int(_spell.get("deaths", counts.enemy_deaths))
 
 
 ## Radius of an aimed card (half the thickness of a line) with everything that widens it; 0 = not aimed.
@@ -3394,6 +3403,7 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	if unit.summoned:
 		unit.target = null
 		return
+	counts.on_died(unit)
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
 	gold_rules.on_died(unit, killer) # Before _check_end(): the last kill pays.
@@ -3647,6 +3657,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	var base_removed := mini(removed, unmultiplied - base_blocked)
 	if fusion_rules != null:
 		fusion_rules.note_taken(target, base_blocked + base_removed)
+	if target == commander:
+		counts.you_lost += removed
 	_cheat_death(target)
 	_record_damage(source, target, blocked + removed, damage_type(_reaction_element if _reacting else element, _magic), wheel,
 		base_blocked + base_removed)
@@ -3958,6 +3970,8 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 	var base_removed := mini(removed, unmultiplied)
 	if fusion_rules != null:
 		fusion_rules.note_taken(target, base_removed)
+	if target == commander:
+		counts.you_lost += removed
 	_cheat_death(target)
 	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
 	if relic_rules != null and (cause == "Burn" or cause == "Poison"):

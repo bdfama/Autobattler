@@ -173,7 +173,7 @@ static func _effect(sim: BattleSim, source: BattleUnit, effect: DamageEffect, le
 		return false
 	for i in effect.hits:
 		for target in sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen):
-			_hit(sim, source, target, effect.exact_amount(level), sim.hit_options(effect), hits)
+			_hit(sim, source, target, effect.amount_against(sim, target, level), sim.hit_options(effect), hits)
 	return true
 
 

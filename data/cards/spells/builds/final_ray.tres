@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/solar_beam.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/count_damage_effect.gd" id="count_damage_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("count_damage_effect")
+amount = 32
+per_level = 32
+target = 2
+count = 10
+per_count = 14.0
+per_count_level = 14.0
+
+[resource]
+script = ExtResource("c")
+id = &"final_ray"
+display_name = "Final Ray"
+element = 5
+combo_type = 2
+rarity = 4
+cost = 2
+art = ExtResource("a")
+flavor_text = "All of it, in one line."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])
+aim_radius = 0.9
+aim_shape = 2

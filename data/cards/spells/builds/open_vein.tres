@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/vampiric_transfusion.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/hp_cost_effect.gd" id="hp_cost_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/gain_energy_effect.gd" id="gain_energy_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("hp_cost_effect")
+percent = 10
+target = 11
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("gain_energy_effect")
+amount = 2
+per_level = 1
+target = 3
+
+[resource]
+script = ExtResource("c")
+id = &"open_vein"
+display_name = "Open Vein"
+element = 4
+combo_type = 1
+rarity = 1
+cost = 0
+art = ExtResource("a")
+flavor_text = "It only costs what you have too much of."
+spell_group = 3
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])

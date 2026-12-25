@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/short_circuit.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/player_skill_effect.gd" id="player_skill_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/draw_cards_effect.gd" id="draw_cards_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("player_skill_effect")
+mode = 3
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("draw_cards_effect")
+amount = 1
+per_level = 1
+target = 3
+
+[resource]
+script = ExtResource("c")
+id = &"feedback_loop"
+display_name = "Feedback Loop"
+element = 6
+combo_type = 1
+rarity = 2
+art = ExtResource("a")
+flavor_text = "Say that again?"
+spell_group = 3
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
