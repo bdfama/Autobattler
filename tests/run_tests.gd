@@ -216,6 +216,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
+	if _mine(): load("res://tests/quota_tests.gd").new(self).run() # quota: fair rarity
 	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
 	if _mine(): preload("res://tests/deed_tests.gd").new(self).run() # unlock: deed cards
 	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
@@ -3113,16 +3114,6 @@ func _test_relic_offers() -> void:
 	check(rest.size() == offered.size() - 2 and not rest.has(offered[0]) and not rest.has(offered[1]), "owned relics are not offered")
 
 	run = _fresh_run()
-	run.deck.assign([knight])
-	run.rng.seed = 5
-	var tiers := {}
-	for i in 4000:
-		var rarity: int = run.random_relics(1)[0].rarity
-		rarity = CardData.Rarity.COMMON if rarity == CardData.Rarity.UNCOMMON else rarity
-		tiers[rarity] = tiers.get(rarity, 0) + 1
-	for tier: int in [CardData.Rarity.COMMON, CardData.Rarity.RARE, CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY]:
-		var share: float = tiers.get(tier, 0) / 40.0
-		check(absf(share - lib.rules.relic_rarity_weights[tier]) < 3.0, "rarity %d drawn %.1f%%" % [tier, share])
 
 	# Previews pass stacks, and a hero on the board is seen next to the others.
 	var archer := CardInstance.new(card("thorn_archer"))
@@ -3163,14 +3154,13 @@ func _test_spell_offers() -> void:
 			CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY][i % 5]
 		db_lib.cards[fake.id] = fake
 		fakes.append(fake.id)
-	var owned: CardData = db_lib.cards[&"fake_spell_4"] # A Legendary.
+	var owned: CardData = db_lib.cards[&"fake_spell_0"] # A Common: the quota rarely holds that back.
 	run.deck.assign([CardInstance.new(owned)])
 	run.rng.seed = 7
 	var heroes := 0
 	var combat := 0
 	var gear := 0
 	var known := 0
-	var tiers := {}
 	for i in 6000:
 		var offer: CardData = run.random_cards(1)[0]
 		heroes += int(offer.kind == CardData.Kind.HERO)
@@ -3179,15 +3169,9 @@ func _test_spell_offers() -> void:
 			combat += 1
 			if offer == owned:
 				known += 1
-				continue
-			var tier: int = run._rarity_tier(offer.rarity)
-			tiers[tier] = tiers.get(tier, 0) + 1
 	check(absf(heroes / 6000.0 - lib.rules.hero_offer_share) < 0.03, "hero share of offers %d/6000" % heroes)
 	check(absf(combat / float(combat + gear) - lib.rules.spell_offer_share) < 0.03, "combat card share %d, gear %d" % [combat, gear])
 	check(absf(known / float(combat) - lib.rules.known_spell_share) < 0.04, "owned spell share %d/%d" % [known, combat])
-	for tier: int in [CardData.Rarity.COMMON, CardData.Rarity.RARE, CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY]:
-		var share: float = tiers.get(tier, 0) * 100.0 / (combat - known)
-		check(absf(share - lib.rules.card_rarity_weights[tier]) < 4.0, "card rarity %d drawn %.1f%%" % [tier, share])
 	run.rng.seed = 21
 	var first: Array[CardData] = run.random_cards(8)
 	run.rng.seed = 21

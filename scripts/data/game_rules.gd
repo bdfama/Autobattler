@@ -287,8 +287,10 @@ const LATE_CONTENT_FLOOR := 2
 	{CardData.Rarity.COMMON: 10, CardData.Rarity.UNCOMMON: 10, CardData.Rarity.RARE: 38,
 			CardData.Rarity.EPIC: 36, CardData.Rarity.LEGENDARY: 16},
 ]
-## Reward places drawn as a found card.
+## Reward places drawn as a found card. Those above class C's number are extra, outside the quota.
 @export var rating_found_cards: Array[int] = [1, 1, 2, 2]
+## Per class: chance that another found place is extra too (drawn by rating_rarity_weights).
+@export var rating_bonus_chance: Array[float] = [0.0, 0.25, 0.5, 0.75]
 
 @export_group("Merging")
 ## Merges of two heroes or two spells after every won fight, unused ones are not kept; none before
@@ -305,7 +307,8 @@ const LATE_CONTENT_FLOOR := 2
 @export var spell_offer_share: float = 0.46
 ## Part of combat card offers that levels one you have, when there is one.
 @export var known_spell_share: float = 0.5
-## Chance per rarity tier of an offered combat card. Common and Uncommon are one tier.
+## Chance per rarity tier of a combat card drawn outside the quota (the rest of the Legendary pack).
+## Common and Uncommon are one tier.
 @export var card_rarity_weights: Dictionary = {
 	CardData.Rarity.COMMON: 45,
 	CardData.Rarity.UNCOMMON: 45,
@@ -313,6 +316,13 @@ const LATE_CONTENT_FLOOR := 2
 	CardData.Rarity.EPIC: 15,
 	CardData.Rarity.LEGENDARY: 5,
 }
+## Fair rarity (RarityQuota): Rare, Epic and Legendary offers per world of cards, items and relics
+## together; the last value goes for all later worlds.
+@export var quota_rare: Array[int] = [5, 5, 6, 6]
+@export var quota_epic: Array[int] = [2, 3, 3, 3]
+@export var quota_legendary: Array[int] = [1, 1, 2, 2]
+## Free rarity draws a fight normally brings: what is owed is spread over them.
+@export var quota_draws_per_fight: int = 8
 ## Extra skill power for a merge of two heroes of the same element (they can't set off
 ## reactions on their own).
 @export var pure_merge_bonus: float = 0.15
@@ -391,6 +401,12 @@ const LATE_CONTENT_FLOOR := 2
 func content_world(act: int, floor_in_world: int) -> int:
 	var late := act > worlds_per_run or (act == worlds_per_run and floor_in_world >= LATE_CONTENT_FLOOR)
 	return maxi(act, CONTENT_WORLDS) if worlds_per_run < CONTENT_WORLDS and late else act
+
+func quota_of(world: int, tier: CardData.Rarity) -> int:
+	var list := quota_rare if tier == CardData.Rarity.RARE \
+			else quota_epic if tier == CardData.Rarity.EPIC else quota_legendary
+	return 0 if list.is_empty() else list[clampi(world - 1, 0, list.size() - 1)]
+
 
 func mult_gain_factor(act: int) -> float:
 	return 1.0 if mult_gain_per_act.is_empty() else mult_gain_per_act[clampi(act - 1, 0, mult_gain_per_act.size() - 1)]
