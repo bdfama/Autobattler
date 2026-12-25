@@ -88,21 +88,21 @@ func _test_run_bar() -> void:
 	_start()
 	var screen := await _open()
 	var bar: Control = screen.get_node("WorldBar")
-	t.check(bar.get_child_count() == 3, "three worlds")
+	t.check(bar.get_child_count() == 2, "two worlds")
 	t.check(bar.get_node("World_1/Dots").get_meta("states") == [&"now", &"ahead", &"ahead"], "world 1 dots")
 	t.check(bar.get_node("World_1").has_node("Boss") and bar.get_node("World_2").has_node("Unknown"), "only this boss is known")
 	t.check(_text(bar.get_node("World_1"), "Gives") == "2nd hero slot", "what the first boss gives")
 	await _close(screen)
 	_start()
-	state.act = 3
+	state.act = 2
 	state._generate_map()
 	screen = await _open()
 	bar = screen.get_node("WorldBar")
 	t.check(bar.get_node("World_1/Dots").get_meta("states") == [&"done", &"done", &"done"], "a past world is done")
-	t.check(range(1, 4).all(func(w: int) -> bool: return bar.get_node("World_%d" % w).has_node("Boss")), "beaten bosses show")
-	t.check(_text(bar.get_node("World_3"), "Gives") == "4th hero slot", "the last slot")
+	t.check(range(1, 3).all(func(w: int) -> bool: return bar.get_node("World_%d" % w).has_node("Boss")), "beaten bosses show")
+	t.check(_text(bar.get_node("World_2"), "Gives") == "3rd hero slot", "the last slot")
 	await _close(screen)
-	state.act = 4
+	state.act = 3
 	state._generate_map()
 	screen = await _open()
 	t.check(screen.get_node("WorldBar").get_child_count() == 1, "Eternal shows this world only")

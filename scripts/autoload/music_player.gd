@@ -49,7 +49,7 @@ var _battle_positions: Dictionary = {}
 var _tween: Tween
 
 
-## "1", "2", "3" or "eternal".
+## "1", "2", "3" (only in a run of three worlds) or "eternal".
 static func world_key(act: int, eternal: bool) -> String:
 	return "eternal" if eternal else str(mini(act, 3))
 

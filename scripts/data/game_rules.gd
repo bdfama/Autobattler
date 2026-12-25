@@ -39,14 +39,14 @@ const LATE_CONTENT_FLOOR := 2
 ## Spells to pick after a boss (classes that merge spells).
 @export var boss_spells: int = 1
 ## Gold for skipping the free level after a world boss (CardRaise).
-@export var card_raise_skip_gold: int = 70
+@export var card_raise_skip_gold: int = 100
 ## Merged spells such a class can have: this many at the start, one more per beaten boss.
 @export var start_spell_merges: int = 2
 @export var max_spell_merges: int = 6
 ## Different totems you can own.
 @export var max_totems: int = 3
 ## Level of a hero you pick or recruit, per world: a level 1 hero does nothing against world 2.
-@export var hero_join_levels: Array[int] = [1, 1, 2]
+@export var hero_join_levels: Array[int] = [1, 2]
 ## Most heroes you can own in a run.
 @export var roster_size: int = 7
 ## Heroes you can own on top of your board slots; they wait on the bench. A class that places no heroes has roster_size.
@@ -92,14 +92,14 @@ const LATE_CONTENT_FLOOR := 2
 @export var well_blessing_fights: int = 3
 ## Worlds in a run; after the boss of the last one the run is won and goes on as Eternal. The
 ## per-world lists hold one value for each.
-@export_range(1, 3) var worlds_per_run: int = 3
-@export var act_names: Array[String] = ["The Verdant Vale", "The Ashen Wastes", "The Shadow Spire"]
+@export_range(1, 3) var worlds_per_run: int = 2
+@export var act_names: Array[String] = ["The Verdant Vale", "The Ashen Wastes"]
 ## Gems for clearing all acts (on top of the per-floor gems).
 @export var victory_gems: int = 25
 
 @export_group("Bans and tricks")
 ## Bans per world (1st entry = world 1; the last one also counts for Eternal).
-@export var bans_per_world: Array[int] = [1, 1, 2]
+@export var bans_per_world: Array[int] = [1, 2]
 ## Swapping the boss of a world (and its bans) in the shop, and how much more every next swap in that world costs.
 @export var boss_swap_price: int = 50
 @export var boss_swap_price_step: int = 25
@@ -211,7 +211,7 @@ const LATE_CONTENT_FLOOR := 2
 @export var recipe_card_worth: int = 22
 @export var recipe_card_worth_per_level: int = 12
 ## Damage of recipes per world (every recipe has one fixed strength); the last value goes for all later worlds.
-@export var recipe_act_power: Array[float] = [1.0, 1.25, 1.5]
+@export var recipe_act_power: Array[float] = [1.0, 1.4]
 ## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
 @export var recipe_burn_mult: float = 2.0
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
@@ -316,9 +316,9 @@ const LATE_CONTENT_FLOOR := 2
 }
 ## Fair rarity (RarityQuota): Rare, Epic and Legendary offers per world of cards, items and relics
 ## together; the last value goes for all later worlds.
-@export var quota_rare: Array[int] = [5, 5, 6]
-@export var quota_epic: Array[int] = [2, 3, 3]
-@export var quota_legendary: Array[int] = [1, 1, 2]
+@export var quota_rare: Array[int] = [5, 7]
+@export var quota_epic: Array[int] = [2, 4]
+@export var quota_legendary: Array[int] = [1, 2]
 ## Free rarity draws a fight normally brings: what is owed is spread over them.
 @export var quota_draws_per_fight: int = 8
 ## Extra skill power for a merge of two heroes of the same element (they can't set off
@@ -389,10 +389,10 @@ const LATE_CONTENT_FLOOR := 2
 @export var pack_options: int = 3
 ## How often the element pack takes one of your build's elements.
 @export var element_pack_build_share: float = 0.75
-## The Legendary pack, once per run: the first and last fight whose shop can bring it (worlds 2
-## and 3), its price and how often one of its cards is Legendary.
-@export var legendary_pack_first: int = 4
-@export var legendary_pack_last: int = 8
+## The Legendary pack, once per run: the first and last fight whose shop can bring it,
+## its price and how often one of its cards is Legendary.
+@export var legendary_pack_first: int = 3
+@export var legendary_pack_last: int = 5
 @export var legendary_pack_price: int = 130
 @export var legendary_pack_chance: float = 1.0 / 3.0
 

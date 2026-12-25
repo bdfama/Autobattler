@@ -8,6 +8,6 @@ id = &"thief"
 display_name = "Thief"
 text = "Steals {gold} gold every turn. Defeat it within {turns} turns and you get everything back."
 values = {
-"gold": [5, 8, 11],
+"gold": [5, 10],
 "turns": 4
 }
