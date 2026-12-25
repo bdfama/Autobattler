@@ -1,6 +1,7 @@
 extends Control
 ## Buy heroes, skills, items and cards (duplicates level them up), buy a relic or a surprise
 ## pack, use a service or reroll the offers.
+## It comes after every fight; a free lock keeps the unsold offers for the next one.
 ## A painted stall: every offer is a picture on a shelf with its price below; a click opens
 ## the close-up (OfferPopup) with Buy. Remove and Upgrade open the deck picker at once.
 
@@ -14,6 +15,12 @@ const SPACING := 152.0
 ## From the top of the sign to the tiles, and the height of a place (tile and price).
 const SIGN_STEP := 36.0
 const SLOT_HEIGHT := 164.0
+## Room between two shelves, and between two things on the counter.
+const SHELF_GAP := 16.0
+const COUNTER_LEFT := 70.0
+const COUNTER_RIGHT := 1210.0
+const COUNTER_GAP := 10.0
+const LOCKED_FILL := Color("5a4518")
 const SIGN_FILL := Color("2a1d19")
 const WOOD_TRIM := Color("86603a")
 
@@ -35,10 +42,12 @@ var _popup: OfferPopup
 
 func _ready() -> void:
 	PlaceChoice.add_place(self, "shop")
-	_offers = RunState.shop_offers()
+	_offers = RunState.open_shop()
+	_relics = _offers["relics"]
+	_pack = _offers["pack"]
+	_offers.erase("relics") # Only the card sections stay in _offers.
+	_offers.erase("pack")
 	_roll_origins()
-	_relics = RunState.random_relics(RunState.rules.shop_relics)
-	_pack = RunState.shop_pack() # After the other rolls, so those stay as they were.
 	_build()
 
 
@@ -98,6 +107,9 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 	if key == "gear" and not (_offers[key] as Array).any(func(c: CardData) -> bool: return c.kind == CardData.Kind.ITEM):
 		title = "Hero skills"
 	var width := maxf(count * SPACING - (SPACING - OfferTile.SIDE), OfferTile.SIDE)
+	if key == "heroes": # Three fallen would reach into the gear shelf.
+		var gear_width: float = (_offers["gear"] as Array).size() * SPACING - (SPACING - OfferTile.SIDE)
+		center = minf(center, SECTIONS[1][2] - gear_width / 2.0 - SHELF_GAP - width / 2.0)
 	var section := Control.new()
 	section.name = "Section_%s" % key
 	section.position = Vector2(center - width / 2.0, top)
@@ -147,6 +159,7 @@ func _fill_card(slot: Control, key: String, index: int) -> void:
 	var tile := OfferTile.for_card(card, level, origin)
 	tile.pressed.connect(_open_card.bind(key, index))
 	slot.add_child(tile)
+	_mark_locked(tile)
 	if not RunState.can_acquire(card):
 		tile.dim()
 		var full := "%d totems max" % RunState.rules.max_totems if card.is_totem() else "Roster full"
@@ -197,6 +210,7 @@ func _fill_relic(slot: Control, index: int) -> void:
 	var tile := OfferTile.for_relic(relic)
 	tile.pressed.connect(_open_relic.bind(index))
 	slot.add_child(tile)
+	_mark_locked(tile)
 	slot.add_child(_price_plate(RunState.rules.relic_price))
 
 
@@ -212,7 +226,24 @@ func _fill_pack(slot: Control) -> void:
 	tile.tooltip_text = "%s: %s" % [PackPicker.TITLES[_pack], _pack_tip()]
 	tile.pressed.connect(_open_pack_offer)
 	slot.add_child(tile)
+	_mark_locked(tile)
 	slot.add_child(_price_plate(RunState.rules.pack_price))
+
+
+## A little padlock on top of an offer that the lock keeps.
+func _mark_locked(tile: OfferTile) -> void:
+	if not RunState.shop_locked:
+		return
+	var back := OfferTile.plate(OfferTile.PLATE_FILL, UiKit.GOLD, 0)
+	back.name = "LockMark"
+	back.position = Vector2((OfferTile.SIDE - 22) / 2.0, -6)
+	back.size = Vector2(22, 24)
+	var mark := UiKit.lock_mark()
+	mark.custom_minimum_size = mark.size
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	back.add_child(mark)
+	tile.add_child(back)
 
 
 ## Remove and Upgrade, each once per shop; a click opens the deck at once.
@@ -239,7 +270,7 @@ func _fill_service(slot: Control, index: int) -> void:
 	slot.add_child(_price_plate(-1, "Used") if used else _price_plate(price))
 
 
-## The result message on the counter, and below it Reroll, the curses and Leave.
+## The result message on the counter, and below it Reroll, Lock, the curses and Leave.
 func _build_counter() -> void:
 	var message := UiKit.label(_message, 17, UiKit.BETTER)
 	message.name = "Message"
@@ -255,19 +286,23 @@ func _build_counter() -> void:
 	_root.add_child(message)
 	var reroll := _reroll_button()
 	_root.add_child(reroll)
-	reroll.position = Vector2(90, 654)
-	reroll.size = Vector2(216, 50)
-	var leave := UiKit.primary_button("Leave", func() -> void: EventBus.go_to("map"), 0)
+	reroll.position = Vector2(COUNTER_LEFT, 654)
+	reroll.size = Vector2(196, 50)
+	var lock := _lock_button()
+	_root.add_child(lock)
+	lock.position = Vector2(reroll.position.x + reroll.size.x + COUNTER_GAP, 654)
+	lock.size = Vector2(130, 50)
+	var leave := UiKit.primary_button(_leave_text(), _leave, 0)
 	leave.name = "Leave"
 	_root.add_child(leave)
-	leave.position = Vector2(1080, 654)
-	leave.size = Vector2(110, 50)
+	leave.size = Vector2(maxf(110.0, leave.get_combined_minimum_size().x + 16.0), 50)
+	leave.position = Vector2(COUNTER_RIGHT - leave.size.x, 654)
 	if RunState.afflictions.is_empty():
 		return
 	var curses := HBoxContainer.new()
 	curses.name = "Curses"
-	curses.position = Vector2(320, 657)
-	curses.size = Vector2(746, 44)
+	curses.position = Vector2(lock.position.x + lock.size.x + COUNTER_GAP, 657)
+	curses.size = Vector2(leave.position.x - COUNTER_GAP - curses.position.x, 44)
 	curses.alignment = BoxContainer.ALIGNMENT_CENTER
 	curses.add_theme_constant_override("separation", 8)
 	curses.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -291,7 +326,9 @@ func _cleanse_button(index: int) -> Button:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(row)
 	row.add_child(UiKit.icon("curse", 16))
-	var word := UiKit.label("Cleanse %s" % affliction.display_name, 15, UiKit.DISABLED_TEXT if short else UiKit.INK)
+	# Three side by side only have room for the name; the tooltip says what it does.
+	var text := affliction.display_name if RunState.afflictions.size() > 2 else "Cleanse %s" % affliction.display_name
+	var word := UiKit.label(text, 15, UiKit.DISABLED_TEXT if short else UiKit.INK)
 	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(word)
 	row.add_child(UiKit.icon("coin", 16))
@@ -299,10 +336,69 @@ func _cleanse_button(index: int) -> Button:
 	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(cost)
 	# Buttons don't grow with their children.
-	var fit := func() -> void: button.custom_minimum_size.x = row.get_combined_minimum_size().x + 24
+	var fit := func() -> void: button.custom_minimum_size.x = row.get_combined_minimum_size().x + (18 if RunState.afflictions.size() > 2 else 24)
 	row.minimum_size_changed.connect(fit)
 	fit.call()
 	return button
+
+
+func _leave_text() -> String:
+	if not RunState.pending_next_act:
+		return "Leave"
+	return "Onward to %s" % ("Eternal" if RunState.act >= RunState.rules.worlds_per_run else RunState.rules.act_names[RunState.act])
+
+
+## Hands the unsold offers over, so a locked shop can show them again.
+func _leave() -> void:
+	var unsold := {"relics": [] as Array[RelicData], "pack": &"" if _pack_sold else _pack}
+	for key: String in ["heroes", "gear", "cards"]:
+		var cards: Array[CardData] = []
+		for i in _offers[key].size():
+			if not _sold.has(key + str(i)):
+				cards.append(_offers[key][i])
+		unsold[key] = cards
+	for i in _relics.size():
+		if not _sold.has("relics%d" % i):
+			unsold["relics"].append(_relics[i])
+	RunState.leave_shop(unsold)
+	EventBus.go_to("map")
+
+
+## Padlock and word, gold while the shop is locked.
+func _lock_button() -> Button:
+	var locked := RunState.shop_locked
+	var button := UiKit.button("", _toggle_lock, 0)
+	button.name = "Lock"
+	button.tooltip_text = "Free: keep these offers for the shop after your next fight. Sold places fill up again."
+	if locked:
+		var style := StyleBoxFlat.new()
+		style.bg_color = LOCKED_FILL
+		style.border_color = UiKit.GOLD
+		style.set_border_width_all(3)
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			button.add_theme_stylebox_override(state, style)
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(row)
+	var mark := UiKit.lock_mark()
+	mark.custom_minimum_size = mark.size
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(mark)
+	var word := UiKit.label("Locked" if locked else "Lock", 20, UiKit.GOLD if locked else UiKit.INK)
+	word.name = "Word"
+	word.add_theme_font_override("font", UiKit.medium_font())
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(word)
+	return button
+
+
+func _toggle_lock() -> void:
+	RunState.shop_locked = not RunState.shop_locked
+	Sfx.play("card")
+	_build()
 
 
 ## Round arrow, coin and price.

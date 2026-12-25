@@ -164,3 +164,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   than the attack in every build. The bot of `runs.gd` only takes spells it already owns, so new cards need `CARDS=`: 16 runs with 4-5 build cards / with as many
   ordinary cards, won: Warrior good 13 / 11, weak 9 / 10, Mage good 16 / 16, weak 10 / 8 (error 10-20 points, so no clear difference).
 - 2026-12-25, Strike (Bridge, no element, 4x) as the Warrior's only fixed card, before -> after, 16 runs from the same seeds: good 10 -> 14, weak 12 -> 7 won, turns about the same or one more (error 10-20 points).
+- 2026-12-25, shop after every fight (60 runs per Player; about 13.5 shops and as many fights per run, was 12.6 fights). The bot now
+  spends all its gold (about 30 left, was 350) and wins more: warrior 69 -> 100%, mage 90 -> 100%. Card prices x1.5 (60 / 90 / 125 / 150 / 175)
+  and packs 80: warrior 94%, mage 100%; double prices: 87 / 100%. After PR 137 and 138 (heroes no longer mix elements): 82 / 100%. Enemies not changed. The bot locks the shop for a relic it can't pay (`LOCK=0`: never).

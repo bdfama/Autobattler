@@ -319,7 +319,8 @@ const LATE_CONTENT_FLOOR := 6
 @export var shop_heroes: int = 2
 ## A fallen hero costs its card price plus this per level above 1 (RunState.buy_back).
 @export var buy_back_level_price: int = 20
-@export var shop_gear: int = 1
+## Items and skills; the first is one of your own deck while the reserve has one.
+@export var shop_gear: int = 2
 @export var shop_cards: int = 2
 @export var shop_relics: int = 2
 ## Shop price to draw new offers; each reroll in the same shop costs one step more.
@@ -329,7 +330,7 @@ const LATE_CONTENT_FLOOR := 6
 @export var interest_step: int = 10
 @export var interest_max: int = 10
 ## Surprise pack of the shop: its price and how many cards you pick one of.
-@export var pack_price: int = 60
+@export var pack_price: int = 80
 @export var pack_options: int = 3
 
 

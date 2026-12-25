@@ -170,6 +170,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
+	if _mine(): preload("res://tests/shop_tests.gd").new(self).run() # shop after every fight
+	if _mine(): await load("res://tests/shop_ui_tests.gd").new(self).run() # shop screen and lock
 	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
@@ -460,7 +462,7 @@ func _test_bench_and_bag() -> void:
 	run.deck.clear()
 	run.board.clear()
 
-	# A run starts with all combat cards; heroes and gear wait for the picks, gear also comes as rewards.
+	# A run starts with all combat cards; heroes and gear wait for the picks, gear also comes in shops.
 	var cards: Array[CardData] = lib.classes[&"warrior"].starting_deck
 	run.rng.seed = 1
 	run.deck.clear()
@@ -468,9 +470,7 @@ func _test_bench_and_bag() -> void:
 	check(run.heroes().is_empty() and run.bag().is_empty(), "no heroes or gear at the start")
 	check(run.deck.size() + run.reserve.size() == cards.size(), "no cards are lost")
 	var offer: Array[CardData] = run.reward_cards(4)
-	check(offer.size() == 4 and run.reserve.has(offer[0]) and run.reserve.has(offer[1]), "rewards offer your own skills first")
-	run.acquire(offer[0])
-	check(not run.reserve.has(offer[0]), "a taken reward leaves the reserve")
+	check(offer.size() == 4 and offer.all(func(c: CardData) -> bool: return c.is_castable()), "rewards hold deck cards only")
 	run.reserve.clear()
 	check(run.reward_cards(4).size() == 4, "rewards stay full when the reserve is empty")
 	run.deck.clear()
@@ -582,7 +582,7 @@ func _test_map_services() -> void:
 	run.map.clear()
 
 
-## Broken map guarantees: shop pairs, services out of reach, too many crossing paths.
+## Broken map guarantees: shops, services out of reach, too many crossing paths.
 func _map_problems(map: Array[MapNode], pre_boss: int, max_crossings: int) -> Array[String]:
 	var problems := {} ## used as a set
 	var edges: Array = [] ## [from: MapNode, to: MapNode]
@@ -595,21 +595,16 @@ func _map_problems(map: Array[MapNode], pre_boss: int, max_crossings: int) -> Ar
 			problems["floor 0 is not a fight"] = true
 		if node.floor_index == pre_boss and node.type != MapNode.Type.REST:
 			problems["no rest before the boss"] = true
-		var services := [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL]
+		var services := [MapNode.Type.REST, MapNode.Type.WELL]
 		if services.has(node.type) and node.next.any(func(i: int) -> bool: return services.has(map[i].type)):
 			problems["two services in a row"] = true
 		if node.floor_index == pre_boss - 1 and node.type != MapNode.Type.FIGHT and node.type != MapNode.Type.ELITE:
 			problems["no fight before the pre-boss rest"] = true
 		if node.type == MapNode.Type.SHOP:
-			for other in map:
-				if other.type == MapNode.Type.SHOP and other.floor_index == node.floor_index + 1 \
-						and (node.next.has(other.index) or is_equal_approx(node.x, other.x)):
-					problems["two shops in a row"] = true
-		if node.floor_index < pre_boss and not _reaches(map, node, [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL], 3):
+			problems["a shop on the route"] = true
+		if node.floor_index < pre_boss and not _reaches(map, node, services, 3):
 			problems["no service within 3 floors"] = true
 		if node.floor_index == 0:
-			if not _reaches(map, node, [MapNode.Type.SHOP], pre_boss - 1):
-				problems["no shop on any route"] = true
 			if not _reaches(map, node, [MapNode.Type.REST, MapNode.Type.WELL], pre_boss - 1):
 				problems["no heal on any route"] = true
 	var crossings := 0
@@ -4037,6 +4032,8 @@ func _battle_screen(gear: int, on_board: Dictionary = {}) -> Control:
 	for id: int in run.map.size():
 		if run.map[id].type == MapNode.Type.FIGHT:
 			run.current_node = id
+			# Pinned: the screen tests count on where these enemies stand.
+			run.map[id].encounter = load("res://data/encounters/imps.tres")
 			break
 	run.world_picks = 1 # Two hero slots.
 	run.board.clear()

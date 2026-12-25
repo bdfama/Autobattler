@@ -116,19 +116,18 @@ func _build() -> void:
 		heading.name = "RewardHeading"
 		rewards.add_child(heading)
 		_add_groups(rewards)
-	var done_text := "Continue" if _card_done and _relic_done else "Skip"
+	var onward := "To the shop" if RunState.after_reward() == "shop" else "Continue"
+	var done_text := onward if _card_done and _relic_done else "Skip"
 	var foot := HBoxContainer.new() # The banner stands beside the button to save height.
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_theme_constant_override("separation", 20)
 	if RunState.pending_next_act:
-		var next_name := "Eternal" if RunState.act >= RunState.rules.worlds_per_run else RunState.rules.act_names[RunState.act]
 		var banner := UiKit.label("%s cleared! You heal to full." % RunState.act_name(), 18, UiKit.ORANGE)
 		if RunState.act == RunState.rules.worlds_per_run:
 			banner.text = "Every world conquered! The Eternal: endless floors."
 		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		foot.add_child(banner)
-		done_text = "Onward to %s" % next_name
 	var done := UiKit.button(done_text, _finish) if done_text == "Skip" else UiKit.primary_button(done_text, _finish)
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if done_text == "Skip":
@@ -481,6 +480,4 @@ func _pick_relic(relic: RelicData) -> void:
 
 func _finish() -> void:
 	RunState.pending_relic_choice = false
-	if RunState.pending_next_act:
-		RunState.start_next_act()
-	EventBus.go_to("map")
+	EventBus.go_to(RunState.after_reward())
