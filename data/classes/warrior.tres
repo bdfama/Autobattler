@@ -51,6 +51,7 @@ max_hp = 100
 starting_gold = 100
 enemy_hp_per_act = Array[float]([0.8, 0.9, 0.88, 0.88])
 enemy_attack_per_act = Array[float]([0.85, 1.0, 1.0, 1.0])
+marks = Array[int]([1, 2, 2])
 card_power_per_act = Array[float]([1.6, 3.0, 4.5, 6.5])
 starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("15_ce2g0"), ExtResource("14_eprxc"), ExtResource("6_8ov8c")])
 deck_cards = 11
