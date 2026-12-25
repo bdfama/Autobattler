@@ -196,6 +196,7 @@
 "spell/light_strike": {"name":"Light Strike","status":"dummy","look":"none","made":"nothing","priority":1,"cost":6,"need":"golden blade of light on one enemy"},
 "spell/lightning": {"name":"Lightning","status":"dummy","look":"ugly","made":"code","priority":2,"cost":8,"need":"thick bolt from the sky with a shock ring on the floor"},
 "spell/lightning_debuff": {"name":"Lightning Debuff","status":"dummy","look":"ugly","made":"code","priority":2,"cost":6,"need":"crackling cage of small bolts around an enemy"},
+"spell/neutral_strike": {"name":"Neutral Strike","status":"dummy","look":"plain","made":"code","priority":1,"cost":6,"need":"white sword slash without an element"},
 "spell/water": {"name":"Water","status":"final","look":"good","made":"aseprite","priority":1,"cost":0,"need":""},
 "spell/water_debuff": {"name":"Water Debuff","status":"dummy","look":"plain","made":"borrowed","priority":2,"cost":6,"need":"frost that creeps up from the floor; now the same splash as damage"},
 "spell/water_strike": {"name":"Water Strike","status":"final","look":"good","made":"aseprite","priority":1,"cost":0,"need":""},

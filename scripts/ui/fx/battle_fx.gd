@@ -139,6 +139,28 @@ func splash(at: Vector2, size: float = 1.0) -> void:
 	_flash(at, WATER_GLOW, 1.5 * size, 0.5)
 
 
+## A plain sword cut, for hits without an element.
+func slash(at: Vector2) -> void:
+	for layer: Array in [[13.0, Color(0.7, 0.8, 1.0, 0.45)], [5.0, Color.WHITE]]:
+		var line := Line2D.new()
+		for i in 9:
+			var part := i / 8.0
+			line.add_point(at + Vector2(lerpf(46.0, -46.0, part), lerpf(-50.0, 34.0, part) - sin(part * PI) * 16.0))
+		line.width = layer[0]
+		line.default_color = layer[1]
+		var taper := Curve.new()
+		taper.add_point(Vector2(0.0, 0.1))
+		taper.add_point(Vector2(0.6, 1.0))
+		taper.add_point(Vector2(1.0, 0.0))
+		line.width_curve = taper
+		add_child(line)
+		var tween := create_tween()
+		tween.tween_interval(0.08)
+		tween.tween_property(line, "modulate:a", 0.0, 0.22)
+		tween.tween_callback(line.queue_free)
+	_flash(at, Color(0.8, 0.88, 1.0), 1.0, 0.25)
+
+
 ## Fire hitting water: the explosion turns into a hissing burst of steam and spray.
 func steam_burst(at: Vector2) -> void:
 	splash(at, 1.1)

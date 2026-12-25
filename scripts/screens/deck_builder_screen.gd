@@ -24,6 +24,8 @@ var _filter_tabs: Array[Button] = []
 var _group_tabs: Array[Button] = []
 var _sub_filters: HBoxContainer
 var _scroll: ScrollContainer
+## Words the shown cards must have, in the collection and in the deck list.
+var _query: String = ""
 
 
 func _ready() -> void:
@@ -37,6 +39,7 @@ func _select_class(p_class: PlayerClassData) -> void:
 	deck = SaveManager.get_deck(player_class)
 	_list_scroll_value = 0
 	_notice = ""
+	_apply_filter()
 	_build()
 
 
@@ -71,9 +74,11 @@ func _build_collection() -> void:
 	filters.add_theme_constant_override("separation", 8)
 	add_child(filters)
 	for filter in FILTERS:
-		var tab := _tab(filter, _set_filter.bind(filter), 130)
+		var tab := _tab(filter, _set_filter.bind(filter), 118)
 		filters.add_child(tab)
 		_filter_tabs.append(tab)
+
+	filters.add_child(DeckShare.search_field("", 210, _set_query))
 
 	_sub_filters = HBoxContainer.new()
 	_sub_filters.name = "SpellFilters"
@@ -107,7 +112,6 @@ func _build_collection() -> void:
 		view.pressed.connect(_add.bind(card))
 		grid.add_child(view)
 		_views[card] = view
-	_apply_filter()
 
 
 func _tab(text: String, on_pressed: Callable, width: int) -> Button:
@@ -170,17 +174,19 @@ func _build() -> void:
 		counts[card] = counts.get(card, 0) + 1
 	var list_scroll := ScrollContainer.new()
 	list_scroll.name = "DeckList"
-	list_scroll.custom_minimum_size = Vector2(340, 440)
+	list_scroll.custom_minimum_size = Vector2(340, 372)
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	side.add_child(list_scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_scroll.add_child(list)
-	var sorted: Array = counts.keys()
+	var sorted: Array = counts.keys().filter(func(c: CardData) -> bool: return DeckShare.matches(c, _query))
 	sorted.sort_custom(func(a: CardData, b: CardData) -> bool:
 		if DeckGroups.is_own(player_class, a) != DeckGroups.is_own(player_class, b):
 			return DeckGroups.is_own(player_class, a)
 		return a.kind < b.kind if a.kind != b.kind else a.display_name < b.display_name)
+	if sorted.is_empty() and _query != "":
+		list.add_child(UiKit.label("Nothing in your deck has this.", 16, UiKit.MUTED))
 	for card: CardData in sorted:
 		var row := Button.new()
 		# Gear and heroes cost no energy.
@@ -207,10 +213,22 @@ func _build() -> void:
 		list.add_child(line)
 	list_scroll.set_deferred("scroll_vertical", _list_scroll_value)
 	var status := _notice if _notice != "" else error
-	var message := UiKit.label(status, 14, UiKit.WORSE)
+	var message := UiKit.label(status, 14, UiKit.WORSE if error != "" else UiKit.INK)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.visible = status != ""
 	side.add_child(message)
+	var codes := HBoxContainer.new()
+	codes.add_theme_constant_override("separation", 8)
+	var copy := UiKit.button("Copy code", _copy_code, 166)
+	copy.name = "CopyCode"
+	copy.disabled = error != ""
+	copy.tooltip_text = "Copies a code of this deck, to share it."
+	var paste := UiKit.button("Paste code", func() -> void: paste_code(DisplayServer.clipboard_get()), 166)
+	paste.name = "PasteCode"
+	paste.tooltip_text = "Builds the deck of the code you copied."
+	codes.add_child(copy)
+	codes.add_child(paste)
+	side.add_child(codes)
 	var save := UiKit.primary_button("Save deck", _save, 340)
 	save.disabled = error != ""
 	side.add_child(save)
@@ -230,6 +248,28 @@ func _set_group(group: int) -> void:
 	_refilter()
 
 
+func _set_query(query: String) -> void:
+	_query = query
+	_refilter()
+	_build()
+
+
+func _copy_code() -> void:
+	_notice = DeckShare.copy(deck, player_class)
+	_build()
+
+
+## Puts the deck of the code in the editor; it only counts after "Save deck".
+func paste_code(text: String) -> void:
+	var made := DeckShare.read(text)
+	if made["ok"]:
+		if made["player_class"] != player_class:
+			_switch_class(made["player_class"])
+		deck = made["deck"]
+	_notice = made["notice"]
+	_build()
+
+
 func _set_element(element: int) -> void:
 	_element = element
 	_refilter()
@@ -241,6 +281,8 @@ func _refilter() -> void:
 
 
 func _shown(card: CardData) -> bool:
+	if not card.fits_class(player_class.id) or not DeckShare.matches(card, _query):
+		return false
 	match _filter:
 		"Nature heroes":
 			return card.kind == CardData.Kind.HERO and card.unit.hero_type == UnitData.HeroType.NATURE

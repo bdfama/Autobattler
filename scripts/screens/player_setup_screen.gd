@@ -22,6 +22,8 @@ const TILE := 112.0
 ## Width for all skill tiles: a big pool gets smaller ones.
 const TILES_WIDTH := 640.0
 const MINI := 60.0
+## The cards of the deck tab start under the filters and the search row.
+const DECK_TOP := 98.0
 const EMBERS := 30
 const LOCKED_TINT := Color(0.42, 0.42, 0.46)
 
@@ -29,6 +31,10 @@ var player_class: PlayerClassData
 var tab: Tab = Tab.SKILLS
 var deck: Array[CardData] = []
 var filter: int = 0
+## Words the shown cards must have.
+var query: String = ""
+## What the last copy or paste did, in the deck tab.
+var notice: String = ""
 ## The card in the close-up of the deck tab, and the skill in the text box.
 var shown_card: CardData
 var shown_skill: CardData
@@ -351,7 +357,7 @@ func _goal_row(id: StringName) -> HBoxContainer:
 
 
 func _collection() -> Array:
-	return CardDB.all_cards().filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.CURSE)
+	return CardDB.all_cards().filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.CURSE and c.fits_class(player_class.id))
 
 
 func _in_filter(card: CardData) -> bool:
@@ -375,7 +381,8 @@ func _fill_deck() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.position = Vector2(i * 108, -2)
 		_panel.add_child(b)
-	var cards := _collection().filter(_in_filter)
+	_fill_deck_tools()
+	var cards := _collection().filter(func(c: CardData) -> bool: return _in_filter(c) and DeckShare.matches(c, query))
 	# Your own first, then the open ones: heroes, gear, spells; by cost and name.
 	var own: Array = DECK_ORDER.sorted_cards(cards.filter(
 		func(c: CardData) -> bool: return DeckGroups.is_own(player_class, c)))
@@ -387,8 +394,8 @@ func _fill_deck() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "Cards"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.position = Vector2(0, 50)
-	scroll.size = Vector2(436, PANEL_HEIGHT - 50)
+	scroll.position = Vector2(0, DECK_TOP)
+	scroll.size = Vector2(436, PANEL_HEIGHT - DECK_TOP)
 	_panel.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 6
@@ -400,6 +407,65 @@ func _fill_deck() -> void:
 	scroll.set_deferred("scroll_vertical", _scroll_value)
 	if shown_card != null:
 		_fill_close_up()
+
+
+## Search field and the buttons for deck codes.
+func _fill_deck_tools() -> void:
+	var row := HBoxContainer.new()
+	row.name = "DeckTools"
+	row.position = Vector2(0, 48)
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(DeckShare.search_field(query, 200, _set_query))
+	var copy := UiKit.button("Copy code", func() -> void:
+		notice = DeckShare.copy(deck, player_class)
+		refresh(), 108)
+	copy.name = "CopyCode"
+	copy.disabled = CardDB.library.validate_deck(deck, player_class) != ""
+	copy.tooltip_text = "Copies a code of this deck, to share it."
+	var paste := UiKit.button("Paste code", func() -> void: paste_code(DisplayServer.clipboard_get()), 108)
+	paste.name = "PasteCode"
+	paste.tooltip_text = "Builds the deck of the code you copied."
+	for b: Button in [copy, paste]:
+		b.custom_minimum_size.y = 40
+		b.focus_mode = Control.FOCUS_NONE
+		row.add_child(b)
+	_panel.add_child(row)
+	if notice != "":
+		var note := UiKit.label(notice, 15, UiKit.GOLD)
+		note.name = "CodeNotice"
+		note.position = Vector2(0, PANEL_HEIGHT + 2)
+		note.size = Vector2(WIDTH, 22)
+		note.clip_text = true
+		note.mouse_filter = Control.MOUSE_FILTER_STOP
+		note.tooltip_text = notice
+		_panel.add_child(note)
+
+
+## Rebuilds the cards; the field is new too, so typing goes on where it was.
+func _set_query(text: String) -> void:
+	var old := _panel.find_child("Search", true, false) as LineEdit
+	var caret := old.caret_column
+	query = text
+	refresh()
+	_scroll_value = 0
+	var field := _panel.find_child("Search", true, false) as LineEdit
+	field.grab_focus()
+	field.edit()
+	field.caret_column = caret
+
+
+## The deck of a code of this Player replaces yours; it is saved at once when it is complete.
+func paste_code(text: String) -> void:
+	var made := DeckShare.read(text)
+	notice = made["notice"]
+	if made["ok"] and made["player_class"] != player_class:
+		notice = "This is a %s deck. Go back and choose that Player first." % (made["player_class"] as PlayerClassData).display_name
+	elif made["ok"]:
+		deck = made["deck"]
+		query = ""
+		if CardDB.library.validate_deck(deck, player_class) == "":
+			SaveManager.set_deck(player_class, deck)
+	refresh()
 
 
 func _mini(card: CardData) -> Button:
@@ -490,6 +556,7 @@ func _set_filter(i: int) -> void:
 
 
 func _change(by: int) -> void:
+	notice = ""
 	if by > 0:
 		deck.append(shown_card)
 	else:

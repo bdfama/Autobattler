@@ -163,3 +163,4 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   attack in its place ("strike"), so only the difference between the two counts. 2026-12-25: one payoff takes 30-80% of an enemy bar in world 2 and wins as often or more
   than the attack in every build. The bot of `runs.gd` only takes spells it already owns, so new cards need `CARDS=`: 16 runs with 4-5 build cards / with as many
   ordinary cards, won: Warrior good 13 / 11, weak 9 / 10, Mage good 16 / 16, weak 10 / 8 (error 10-20 points, so no clear difference).
+- 2026-12-25, Strike (Bridge, no element, 4x) as the Warrior's only fixed card, before -> after, 16 runs from the same seeds: good 10 -> 14, weak 12 -> 7 won, turns about the same or one more (error 10-20 points).

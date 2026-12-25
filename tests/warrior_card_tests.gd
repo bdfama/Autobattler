@@ -13,6 +13,7 @@ func _init(p_tests) -> void:
 
 func run() -> void:
 	_test_cards()
+	_test_strike()
 	_test_strikes()
 	_test_berserk()
 	_test_tidal_guard()
@@ -40,6 +41,20 @@ func _test_cards() -> void:
 		t.check(data.cost == 1 and data.for_class == &"warrior"
 			and data.combo_type == CardData.ComboType.CHAIN and data.art != null, "warrior card %s" % id)
 		t.check(not data.needs_target(), "%s asks for no unit" % id)
+
+
+## The only card every Warrior deck has: a plain hit that keeps the combo and opens every element.
+func _test_strike() -> void:
+	var player: PlayerClassData = t.lib.classes[&"warrior"]
+	t.check(player.own_cards.size() == 4 and player.own_cards.all(func(c: CardData) -> bool: return c.id == &"strike"), "4 Strikes, nothing else is fixed")
+	var sim := _fight()
+	_play(sim, "fire_strike")
+	_play(sim, "fire_strike")
+	var before := sim.mult.value()
+	_play(sim, "strike")
+	t.check(sim.mult.value() >= before and sim.mult.bridged, "Strike keeps the Mult and is a Bridge")
+	_play(sim, "thorn_prick", sim.living(BattleSim.Team.ENEMY)[0])
+	t.check(not sim.mult.broke, "any element fits behind it")
 
 
 func _test_strikes() -> void:

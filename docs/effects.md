@@ -2,11 +2,11 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-218 effects: 45 final, 173 dummy (about 1357 PixelLab generations).
+219 effects: 45 final, 174 dummy (about 1363 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
-| Spell cards | 5 | 13 | 2 | 8 | 86 |
+| Spell cards | 5 | 14 | 2 | 8 | 92 |
 | Player skills | 0 | 12 | 12 | 0 | 96 |
 | Hero skills, combos and Bridges | 8 | 13 | 0 | 9 | 104 |
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
@@ -19,7 +19,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
 | Other | 0 | 6 | 0 | 1 | 41 |
 
-## Priority 1: in almost every fight (24, about 220 generations)
+## Priority 1: in almost every fight (25, about 226 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -47,6 +47,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `recipe/hole` | Pattern hole | plain | code | 12 | black hole that sucks everything in |
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
 | `spell/dark` | Dark (10 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
+| `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
 ## Priority 2: often (110, about 833 generations)
 
