@@ -69,14 +69,8 @@ func card_or_player_skill(id: StringName) -> CardData:
 
 ## Checks a deck against the rules of its class. Returns "" when valid, else the problem.
 func validate_deck(deck: Array[CardData], player_class: PlayerClassData) -> String:
-	var groups := [
-		["combat cards", player_class.deck_cards, deck.filter(func(c: CardData) -> bool: return c.is_combat_card())],
-		["skills", player_class.deck_skills, deck.filter(func(c: CardData) -> bool: return c.is_gear())],
-		["heroes", player_class.deck_heroes, deck.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)],
-	]
-	for group: Array in groups:
-		if group[2].size() != group[1]:
-			return "Deck needs exactly %d %s (now %d)." % [group[1], group[0], group[2].size()]
+	if deck.size() != player_class.deck_size():
+		return "Deck needs exactly %d cards (now %d)." % [player_class.deck_size(), deck.size()]
 	var counts := {}
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1

@@ -22,8 +22,8 @@ const TILE := 112.0
 ## Width for all skill tiles: a big pool gets smaller ones.
 const TILES_WIDTH := 640.0
 const MINI := 60.0
-## The cards of the deck tab start under the filters and the search row.
-const DECK_TOP := 98.0
+## The cards of the deck tab start under the filters, the search row and the code bar.
+const DECK_TOP := 142.0
 const EMBERS := 30
 const LOCKED_TINT := Color(0.42, 0.42, 0.46)
 
@@ -239,7 +239,7 @@ func _lock_count(count: Vector2i) -> Control:
 
 
 func _deck_size() -> int:
-	return player_class.deck_cards + player_class.deck_skills + player_class.deck_heroes
+	return player_class.deck_size()
 
 
 # --- Skills ---
@@ -369,12 +369,8 @@ func _in_filter(card: CardData) -> bool:
 func _fill_deck() -> void:
 	for i in FILTER_GROUPS.size():
 		var group: int = FILTER_GROUPS[i]
-		var words := "In deck" if group < 0 else DeckGroups.text(deck, player_class, group)
+		var words := "In deck %d" % deck.size() if group < 0 else DeckGroups.text(deck, group)
 		var b := UiKit.button(words, _set_filter.bind(i), 100)
-		if group >= 0:
-			var full := DeckGroups.count(deck, group) == DeckGroups.size_of(player_class, group)
-			for state: String in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
-				b.add_theme_color_override(state, UiKit.BETTER if full else UiKit.WORSE)
 		b.name = "Filter_%d" % i
 		b.toggle_mode = true
 		b.button_pressed = i == filter
@@ -409,27 +405,27 @@ func _fill_deck() -> void:
 		_fill_close_up()
 
 
-## Search field and the buttons for deck codes.
+## Search field, your kept decks and the bar with the deck code.
 func _fill_deck_tools() -> void:
 	var row := HBoxContainer.new()
 	row.name = "DeckTools"
-	row.position = Vector2(0, 48)
+	row.position = Vector2(0, 46)
 	row.add_theme_constant_override("separation", 8)
-	row.add_child(DeckShare.search_field(query, 200, _set_query))
-	var copy := UiKit.button("Copy code", func() -> void:
-		notice = DeckShare.copy(deck, player_class)
-		refresh(), 108)
-	copy.name = "CopyCode"
-	copy.disabled = CardDB.library.validate_deck(deck, player_class) != ""
-	copy.tooltip_text = "Copies a code of this deck, to share it."
-	var paste := UiKit.button("Paste code", func() -> void: paste_code(DisplayServer.clipboard_get()), 108)
-	paste.name = "PasteCode"
-	paste.tooltip_text = "Builds the deck of the code you copied."
-	for b: Button in [copy, paste]:
-		b.custom_minimum_size.y = 40
-		b.focus_mode = Control.FOCUS_NONE
-		row.add_child(b)
+	row.add_child(DeckShare.search_field(query, 260, _set_query))
+	var shelf := UiKit.button("My decks", _open_shelf, 164)
+	shelf.name = "MyDecks"
+	shelf.tooltip_text = "Keep this deck under a name, or load one you kept."
+	shelf.custom_minimum_size.y = 40
+	shelf.focus_mode = Control.FOCUS_NONE
+	row.add_child(shelf)
 	_panel.add_child(row)
+	var bar := DeckCodeBar.new().setup(deck, player_class, 432)
+	bar.position = Vector2(0, 92)
+	bar.copied.connect(func(text: String) -> void:
+		notice = text
+		refresh())
+	bar.pasted.connect(paste_code)
+	_panel.add_child(bar)
 	if notice != "":
 		var note := UiKit.label(notice, 15, UiKit.GOLD)
 		note.name = "CodeNotice"
@@ -466,6 +462,16 @@ func paste_code(text: String) -> void:
 		if CardDB.library.validate_deck(deck, player_class) == "":
 			SaveManager.set_deck(player_class, deck)
 	refresh()
+
+
+func _open_shelf() -> void:
+	DeckShelf.open(self, player_class, deck, func(loaded: Array[CardData], text: String) -> void:
+		deck = loaded
+		notice = text
+		query = ""
+		if CardDB.library.validate_deck(deck, player_class) == "":
+			SaveManager.set_deck(player_class, deck)
+		refresh())
 
 
 func _mini(card: CardData) -> Button:

@@ -50,7 +50,8 @@ extends Resource
 @export var recipe_gold_per_right: int = 0
 ## The deck this class starts with until the player saves their own.
 @export var starting_deck: Array[CardData] = []
-## What a deck of this class holds, counted apart: combat cards, skills and heroes.
+## The cards, skills and heroes of the starting deck. Together they are the size of every deck of this
+## class (deck_size()); the mix is up to the player.
 @export var deck_cards: int = 20
 @export var deck_skills: int = 3
 @export var deck_heroes: int = 5
@@ -99,3 +100,7 @@ func enemy_attack_factor(act: int) -> float:
 
 func passive_text() -> String:
 	return passive.build_description() if passive != null else ""
+
+
+func deck_size() -> int:
+	return deck_cards + deck_skills + deck_heroes

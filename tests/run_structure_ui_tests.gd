@@ -63,7 +63,7 @@ func _test_deck_tab(save: Node, warrior: PlayerClassData) -> void:
 	var words: Array = []
 	for i in 4:
 		words.append((screen.find_child("Filter_%d" % i, true, false) as Button).text)
-	t.check(words == ["In deck", "Heroes 5/5", "Skills 3/3", "Cards 20/20"], "the counts apart: %s" % [words])
+	t.check(words == ["In deck 28", "Heroes 5", "Skills 3", "Cards 20"], "the counts apart: %s" % [words])
 	var own: CardData = warrior.own_cards[0]
 	screen.shown_card = own
 	screen.refresh()

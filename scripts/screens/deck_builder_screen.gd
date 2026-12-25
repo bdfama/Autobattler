@@ -161,14 +161,13 @@ func _build() -> void:
 	side.add_theme_constant_override("separation", 4)
 	_root.add_child(side)
 	var error := CardDB.library.validate_deck(deck, player_class)
-	side.add_child(UiKit.label("%s deck" % player_class.display_name, 24, UiKit.GOLD if error == "" else Color("ff8a8a")))
+	side.add_child(UiKit.label("%s deck  %d/%d" % [player_class.display_name, deck.size(), player_class.deck_size()], 24, UiKit.GOLD if error == "" else Color("ff8a8a")))
 	var totals := HBoxContainer.new()
 	totals.name = "Counts"
 	totals.add_theme_constant_override("separation", 14)
 	side.add_child(totals)
 	for group: DeckGroups.Group in DeckGroups.Group.values():
-		var full := DeckGroups.count(deck, group) == DeckGroups.size_of(player_class, group)
-		totals.add_child(UiKit.label(DeckGroups.text(deck, player_class, group), 16, UiKit.BETTER if full else UiKit.WORSE))
+		totals.add_child(UiKit.label(DeckGroups.text(deck, group), 16, UiKit.INK))
 	var counts := {}
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1
@@ -217,24 +216,19 @@ func _build() -> void:
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.visible = status != ""
 	side.add_child(message)
-	var codes := HBoxContainer.new()
-	codes.add_theme_constant_override("separation", 8)
-	var copy := UiKit.button("Copy code", _copy_code, 166)
-	copy.name = "CopyCode"
-	copy.disabled = error != ""
-	copy.tooltip_text = "Copies a code of this deck, to share it."
-	var paste := UiKit.button("Paste code", func() -> void: paste_code(DisplayServer.clipboard_get()), 166)
-	paste.name = "PasteCode"
-	paste.tooltip_text = "Builds the deck of the code you copied."
-	codes.add_child(copy)
-	codes.add_child(paste)
-	side.add_child(codes)
+	var bar := DeckCodeBar.new().setup(deck, player_class, 340)
+	bar.copied.connect(func(text: String) -> void:
+		_notice = text
+		_build())
+	bar.pasted.connect(paste_code)
+	side.add_child(bar)
 	var save := UiKit.primary_button("Save deck", _save, 340)
 	save.disabled = error != ""
 	side.add_child(save)
-	side.add_child(UiKit.button("Reset to starter deck", func() -> void:
-		deck = SaveManager.starting_deck(player_class)
-		_build(), 340))
+	var shelf := UiKit.button("My decks", _open_shelf, 340)
+	shelf.name = "MyDecks"
+	shelf.tooltip_text = "Keep this deck under a name, or load one you kept."
+	side.add_child(shelf)
 	side.add_child(UiKit.button("Back", _back, 340))
 
 
@@ -254,9 +248,12 @@ func _set_query(query: String) -> void:
 	_build()
 
 
-func _copy_code() -> void:
-	_notice = DeckShare.copy(deck, player_class)
-	_build()
+## A loaded deck only counts after "Save deck", like every change here.
+func _open_shelf() -> void:
+	DeckShelf.open(self, player_class, deck, func(loaded: Array[CardData], text: String) -> void:
+		deck = loaded
+		_notice = text
+		_build())
 
 
 ## Puts the deck of the code in the editor; it only counts after "Save deck".
