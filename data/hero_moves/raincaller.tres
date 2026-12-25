@@ -12,5 +12,5 @@ stat = &"magic"
 pick = 0
 combo_type = 2
 cost = 2
-description = "It rains for the rest of the fight: {rain} damage {rain_sum} to all enemies each turn. Every Water card you play adds {more} {more_sum}."
+description = "It rains for the rest of the fight: {rain} damage {rain_sum} to all enemies each turn. Every Water card or SKILL you play adds {more} {more_sum}."
 values = {"rain_power": 5.0, "more_power": 1.0}

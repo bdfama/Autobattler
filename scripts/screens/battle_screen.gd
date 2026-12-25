@@ -1149,6 +1149,7 @@ func _show_cards() -> void:
 		_player_tiles.refresh(own)
 	elif preparing():
 		_player_tiles.refresh(_waiting_skill_rows())
+	_hand_view.sim = sim if fighting else null
 	_hand_view.set_items(items)
 	_bond.dress(_hand_view.cards())
 	_show_turn()

@@ -274,7 +274,7 @@ func _tooltip() -> String:
 		var u := card_data.unit
 		text = "%s (%s)" % [card_data.display_name, _kind_line()]
 		if _kit() != null:
-			text += "\n" + "\n".join(_kit().skill_lines())
+			text += "\n" + "\n".join(HeroPanel.hero_lines(_kit()))
 		elif u.hero_class != null:
 			text += "\n" + "\n".join(u.skill_lines(level, instance.active_skills(false) if instance != null else HeroSkill.default_picks(level)))
 		elif u.has_ability():
@@ -299,7 +299,7 @@ func _tooltip() -> String:
 	if instance != null and instance.part != null:
 		var body := _base_body_text()
 		if _is_hero() and card_data.unit.hero_class != null:
-			body = "\n".join(instance.skill_lines()) # With the full text of each.
+			body = "\n".join(HeroPanel.hero_lines(instance)) # With the full text of each.
 		return "%s (%s)\n%s" % [instance.get_display_name(), _kind_line(), body + instance.perk_text()]
 	if instance != null:
 		text += instance.perk_text()
@@ -388,7 +388,7 @@ func _skill_names(of_part: bool) -> String:
 func _hero_front_text() -> String:
 	var u := card_data.unit
 	if _kit() != null:
-		var rows := _kit().kit_rows()
+		var rows := SkillText.rows(_kit())
 		var short := instance != null and rows.size() > 2 # Names only when there is a lot.
 		if short: # One running list: a line per name would not fit a hero with SKILLs from items.
 			return ", ".join(rows.map(func(r: Dictionary) -> String: return r["title"]))

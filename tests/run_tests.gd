@@ -199,6 +199,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/world_screen_tests.gd").new(self).run() # world screen, heal
 	if _mine(): await load("res://tests/short_run_ui_tests.gd").new(self).run() # short_run_ui: start relic, fits, fast win, ready decks, hero swap, pace
+	if _mine(): await load("res://tests/live_number_ui_tests.gd").new(self).run() # live_number_ui: live damage on cards, SKILL lines
 	if _mine(): await load("res://tests/ban_ui_tests.gd").new(self).run() # ban_ui: bans and tricks on map and shop
 	if _mine(): await load("res://tests/ban_fight_ui_tests.gd").new(self).run() # ban_fight_ui: bans and tricks in the battle
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()

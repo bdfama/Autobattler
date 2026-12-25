@@ -50,7 +50,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `player_skill/meteor` | Starfall | plain | code | 8 | stars that fall one by one with small craters, and a moon that crashes on the whole field; dark field, epic |
 | `recipe/hole` | Pattern hole | plain | code | 12 | black hole that sucks everything in |
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
-| `spell/dark` | Dark (10 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
+| `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
 ## Priority 2: often (137, about 1072 generations)
@@ -140,7 +140,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/quake` | Thunderquake | ugly | code | 8 | cracked floor with lightning out of the cracks |
 | `spell/earth` | Earth (6 cards) | ugly | borrowed | 8 | rock spikes and roots that break out of the floor; now the rings of Bloom Tide |
 | `spell/fire_debuff` | Fire Debuff (5 cards) | ugly | code | 6 | smouldering floor with a melting armor mark |
-| `spell/lightning` | Lightning (6 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
+| `spell/lightning` | Lightning (8 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
 | `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
 | `trick/bomber` | Bomber | ugly | code | 6 | round bomb with a burning fuse, and a large explosion |
 | `trick/freezer` | Freezer | ugly | code | 6 | ice block that grows over a card, with a frost breath from the leader |
@@ -187,8 +187,8 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/prism` | Prism Mist | plain | borrowed | 8 | water prism that throws rainbow rays |
 | `skill/solar` | Solar Flare | plain | borrowed | 8 | sun disc that explodes |
 | `skill/surge` | Storm Surge | plain | borrowed | 8 | wave with lightning running through it |
-| `spell/dark_debuff` | Dark Debuff (6 cards) | plain | borrowed | 6 | purple curse mist with a skull |
-| `spell/water_debuff` | Water Debuff (5 cards) | plain | borrowed | 6 | frost that creeps up from the floor; now the same splash as damage |
+| `spell/dark_debuff` | Dark Debuff (11 cards) | plain | borrowed | 6 | purple curse mist with a skull |
+| `spell/water_debuff` | Water Debuff (4 cards) | plain | borrowed | 6 | frost that creeps up from the floor; now the same splash as damage |
 | `zone/dark` | Dark cells | plain | code | 6 | dark smoke with purple sparks over a floor cell |
 | `zone/fire` | Burning cells | plain | code | 6 | flames that lick over a floor cell |
 | `zone/light` | Sunlit cells | plain | code | 6 | warm light rays on a floor cell |

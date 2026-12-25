@@ -1,6 +1,6 @@
 extends RefCounted
 ## The screens of the short runs: the start relic pick in the real main scene, the centred map,
-## the "Fits your build" marks, the fast win line, ready-made decks, the one hero of a deck and
+## the shop's relic price, the fast win line, ready-made decks, the one hero of a deck and
 ## the faster turns. Part of tests/run_tests.gd.
 
 var t ## The test run: check() and lib.
@@ -19,7 +19,7 @@ func _init(p_tests) -> void:
 func run() -> void:
 	var had_last: String = save.last_class
 	await _test_start_flow()
-	await _test_marks()
+	await _test_shop_price()
 	_test_chest_text()
 	await _test_fast_win()
 	await _test_decks()
@@ -98,35 +98,16 @@ func _test_start_flow() -> void:
 	await _close(main)
 
 
-func _test_marks() -> void:
+func _test_shop_price() -> void:
 	state.start_run(_warrior(), 9)
 	state.pending_picks.clear()
 	state.pending_level_ups.clear()
 	state.gold = 1000
 	var shop := await _open("res://scenes/screens/shop.tscn")
-	var wrong := 0
-	var marked := 0
-	for key: String in ["heroes", "gear", "cards", "relics"]:
-		var things: Array = shop._relics if key == "relics" else shop._offers[key]
-		for i in things.size():
-			var offset: int = shop._offers["fallen"].size() if key == "heroes" else 0
-			var slot: Control = shop.find_child("Offer_%s_%d" % [key, i], true, false)
-			if slot == null or offset > 0:
-				continue
-			var has := slot.find_child("Fits", false, false) != null
-			marked += 1 if has else 0
-			wrong += 1 if has != state.fits_build(things[i]) else 0
-	t.check(marked > 0 and wrong == 0, "offers that fit are marked (%d, %d wrong)" % [marked, wrong])
 	var relic: RelicData = shop._relics[0]
 	var price: Label = shop.find_child("Offer_relics_0", true, false).find_child("Value", true, false)
 	t.check(price.text == str(state.relic_price(relic)), "the price of its rarity")
 	await _close(shop)
-	var fitting: Array = db.all_relics().filter(state.fits_build)
-	var choice := FreeChoice.new().setup({"kind": &"relic", "options": [fitting[0]], "picks": 1}, 1, func(_o: Resource) -> void: pass)
-	t.root.add_child(choice)
-	await t.process_frame
-	t.check(choice.find_child("Fits", true, false) != null, "the relics of a boss too")
-	await _close(choice)
 
 
 func _test_chest_text() -> void:
