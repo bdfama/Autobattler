@@ -23,7 +23,7 @@ static func read(text: String) -> Dictionary:
 	for card: CardData in made["deck"]:
 		if card.shelved or not card.fits_class(player_class.id):
 			gone += 1
-		elif player_class.own_cards.has(card) or player_class.starting_deck.has(card) or SaveManager.is_card_unlocked(card):
+		elif player_class.own_cards.has(card) or SaveManager.can_use_in_deck(card, player_class):
 			deck.append(card)
 		elif not locked.has(card.display_name):
 			locked.append(card.display_name)

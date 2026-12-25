@@ -17,6 +17,7 @@ var rules: GameRules:
 
 func _ready() -> void:
 	reload()
+	SaveManager.settle_unlocks()
 	SaveManager.settle_last_class()
 
 
@@ -60,11 +61,12 @@ func cards_for(player_class: PlayerClassData) -> Array[CardData]:
 		return c.kind != CardData.Kind.CURSE and not c.is_totem() and c.fits_class(player_class.id))
 
 
-## Cards that may appear in rewards and shops for this save.
+## Cards that may appear in rewards, shops, packs and picks, locked ones included: taking one
+## and surviving the world unlocks it.
 func reward_pool() -> Array[CardData]:
 	var list: Array[CardData] = []
 	list.assign(all_cards().filter(func(c: CardData) -> bool:
-		return c.in_reward_pool and c.kind != CardData.Kind.CURSE and SaveManager.is_card_unlocked(c)))
+		return c.in_reward_pool and c.kind != CardData.Kind.CURSE))
 	return list
 
 

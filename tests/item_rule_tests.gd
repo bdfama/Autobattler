@@ -49,7 +49,7 @@ func _test_once() -> void:
 	_start()
 	for id in NEW_ITEMS:
 		var data := _item(id)
-		t.check(data.rarity == CardData.Rarity.LEGENDARY and db.reward_pool().has(data) == save.is_card_unlocked(data) \
+		t.check(data.rarity == CardData.Rarity.LEGENDARY and db.reward_pool().has(data) \
 				and data.in_reward_pool and data.unlocked_by_default == _item(&"storm_coil").unlocked_by_default,
 				"items: %s is found like other Legendaries" % id)
 	var data := _item(&"iron_body")

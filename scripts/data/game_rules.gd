@@ -19,6 +19,13 @@ const LATE_CONTENT_FLOOR := 2
 @export var energy_regen_turns: int = 0
 @export var max_energy: int = 10
 
+@export_group("Unlocks")
+## The only heroes open from the start; every other hero card has to be found (UnlockRules).
+@export var start_heroes: Array[StringName] = [&"wildspark", &"cryo_frame"]
+## Spells of these rarities are locked from the start.
+@export var locked_spell_rarities: Array[CardData.Rarity] = [CardData.Rarity.RARE, CardData.Rarity.LEGENDARY,
+		CardData.Rarity.EPIC]
+
 @export_group("Cards")
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
@@ -280,8 +287,6 @@ const LATE_CONTENT_FLOOR := 2
 ]
 ## Reward places drawn as a found card.
 @export var rating_found_cards: Array[int] = [1, 1, 2, 2]
-## Chance per reward that one found card is a locked one.
-@export var rating_locked_chance: Array[float] = [0.10, 0.20, 0.35, 0.55]
 
 @export_group("Merging")
 ## Merges of two heroes or two spells after every won fight, unused ones are not kept; none before

@@ -20,6 +20,7 @@ target = 3
 [resource]
 script = ExtResource("c")
 id = &"feedback_loop"
+for_class = &"mage"
 display_name = "Feedback Loop"
 element = 6
 combo_type = 1

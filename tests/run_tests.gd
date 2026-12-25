@@ -214,6 +214,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
+	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
 	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
 	if _mine(): await load("res://tests/card_find_ui_tests.gd").new(self).run() # card find screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause

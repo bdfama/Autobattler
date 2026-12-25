@@ -2,7 +2,7 @@ class_name DeckShelf
 extends ColorRect
 ## Your kept decks of one Player: keep the deck of the screen under a name, load one or throw it
 ## away. The starter deck is below them, then the ready-made decks that come with the game
-## (node "Ready_<i>"; none for some Players).
+## (node "Ready_<i>"; none for some Players). One with locked cards says how many and can't be loaded.
 
 const WIDTH := 600
 const NAME_LETTERS := 24
@@ -133,7 +133,13 @@ func _ready_row(index: int, deck_name: String, text: String) -> Control:
 	var title := UiKit.heading(deck_name, 18, UiKit.INK)
 	title.name = "Name"
 	words.add_child(title)
+	var locked := SaveManager.locked_cards_in(cards, _player_class)
 	var line := UiKit.label(text, 15, UiKit.MUTED)
+	if not locked.is_empty():
+		line.text = "%d locked %s" % [locked.size(), "card" if locked.size() == 1 else "cards"]
+		line.add_theme_color_override("font_color", UiKit.WORSE)
+		line.mouse_filter = Control.MOUSE_FILTER_STOP
+		line.tooltip_text = "Locked: %s" % ", ".join(locked.map(func(c: CardData) -> String: return c.display_name))
 	line.name = "Text"
 	line.clip_text = true
 	words.add_child(line)
@@ -141,6 +147,8 @@ func _ready_row(index: int, deck_name: String, text: String) -> Control:
 		_on_load.call(cards, "Loaded %s." % deck_name)
 		queue_free(), 100)
 	use.name = "Load"
+	use.disabled = not locked.is_empty()
+	use.tooltip_text = "Unlock its cards first" if use.disabled else ""
 	use.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(use)
 	return row

@@ -17,6 +17,7 @@ per_count_level = 14.0
 [resource]
 script = ExtResource("c")
 id = &"final_ray"
+for_class = &"mage"
 display_name = "Final Ray"
 element = 5
 combo_type = 2

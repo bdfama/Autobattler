@@ -21,15 +21,16 @@ func run() -> void:
 	var locks: bool = save.ignore_locks
 	var unlocked: PackedStringArray = save.unlocked_cards.duplicate()
 	var decks: Dictionary = save.saved_decks.duplicate()
-	var chance: Array[float] = db.rules.rating_locked_chance.duplicate()
 	save.ignore_locks = false
 	save.saved_decks.clear()
-	db.rules.rating_locked_chance = [1.0, 1.0, 1.0, 1.0] as Array[float]
 	await _test_rating_line()
+	await _pick_seed()
 	await _test_locked_find()
 	await _test_busiest()
 	await _test_world_unlocks()
-	db.rules.rating_locked_chance = chance
+	await _test_offer_marks()
+	await _test_unlocks_screen()
+	await _test_ready_decks()
 	save.ignore_locks = locks
 	save.unlocked_cards = unlocked
 	save.saved_decks = decks
@@ -39,9 +40,13 @@ func run() -> void:
 		DirAccess.remove_absolute(player_file)
 
 
+## A seed whose first reward holds exactly one locked card.
+var _seed: int = 21
+
+
 func _start() -> void:
 	save.unlocked_cards = PackedStringArray()
-	state.start_run(db.library.classes[&"warrior"], 21)
+	state.start_run(db.library.classes[&"warrior"], _seed)
 	while not state.next_pick().is_empty():
 		state.take_pick(0)
 	state.pending_level_ups.clear()
@@ -89,6 +94,17 @@ func _text(screen: Control, node_name: String) -> String:
 	return (found as Label).text if found != null else ""
 
 
+func _pick_seed() -> void:
+	for seed_value in range(21, 80):
+		_seed = seed_value
+		_start()
+		var screen := await _win(MapNode.Type.FIGHT, 2, 30.0)
+		var finds: Array = screen._free_offer(&"card").get("options", []).filter(FreeChoice.is_find)
+		screen.free()
+		if finds.size() == 1:
+			return
+
+
 func _test_rating_line() -> void:
 	_start()
 	var screen := await _win(MapNode.Type.FIGHT, 2, 64.0)
@@ -120,9 +136,9 @@ func _test_locked_find() -> void:
 		return
 	var place := screen.find_child("Reward_%s" % find.id, true, false)
 	var note := place.find_child("Note", true, false)
-	t.check(note.find_child("Lock", true, false) != null
+	t.check(place.find_child("Locked", true, false) != null
 			and note.find_children("*", "Label", true, false)[0].text == "New card!", "find screen: padlock and New card!")
-	t.check(screen._choice.find_children("Lock", "Control", true, false).size() == 1, "find screen: only the locked card is marked")
+	t.check(screen._choice.find_children("Locked", "PanelContainer", true, false).size() == 1, "find screen: only the locked card is marked")
 	(place.find_child("Tile", true, false) as Button).pressed.emit()
 	await t.process_frame
 	var popup := screen.find_child("OfferPopup", true, false)
@@ -176,3 +192,55 @@ func _test_world_unlocks() -> void:
 	await t.process_frame
 	t._check_on_screen(screen, "world boss shop with unlocks")
 	screen.free()
+
+
+## Every offer tile (shop, pack, pick, reward) carries the mark of a locked card.
+func _test_offer_marks() -> void:
+	_start()
+	var locked := OfferTile.for_card(db.get_card(&"bloom_engine"), 1)
+	var open := OfferTile.for_card(db.get_card(&"cryo_frame"), 1)
+	var mark := locked.find_child("Locked", true, false) as Control
+	t.check(mark != null and mark.tooltip_text.contains("Survive this world"), "offer: a locked hero is marked")
+	t.check(open.find_child("Locked", true, false) == null, "offer: an open hero is not")
+	locked.free()
+	open.free()
+
+
+func _test_unlocks_screen() -> void:
+	save.unlocked_cards = PackedStringArray()
+	var screen: Control = load("res://scenes/screens/unlocks.tscn").instantiate()
+	t.root.add_child(screen)
+	await t.process_frame
+	await t.process_frame
+	var hero := screen.find_child("Card_bloom_engine", true, false)
+	t.check(hero != null and hero.find_child("How", true, false) != null and hero.find_child("Unlock", true, false) == null,
+			"unlocks: a locked hero without a price says how to get it")
+	var bought := screen.find_child("Card_inferno", true, false)
+	t.check(bought != null and bought.find_child("Unlock", true, false) != null, "unlocks: a card with a price is sold")
+	var view := screen.get_viewport_rect()
+	var scroll := screen.find_child("Scroll", true, false) as ScrollContainer
+	var grid := screen.find_child("Locked", true, false) as Control
+	t.check(view.encloses(scroll.get_global_rect()) and grid.size.y > scroll.size.y and grid.size.x <= scroll.size.x + 1.0,
+			"unlocks: %d locked cards scroll on screen" % grid.get_child_count())
+	screen.free()
+
+
+func _test_ready_decks() -> void:
+	save.unlocked_cards = PackedStringArray()
+	var warrior: PlayerClassData = db.get_class_data(&"warrior")
+	var host := Control.new()
+	t.root.add_child(host)
+	var shelf := DeckShelf.open(host, warrior, save.starting_deck(warrior), func(_c: Array[CardData], _s: String) -> void: pass)
+	await t.process_frame
+	var ready_made: Array = save.ready_decks(warrior)
+	var right := true
+	var blocked := 0
+	for i in ready_made.size():
+		var locked: int = save.locked_cards_in(save.ready_deck(warrior, ready_made[i]["name"]), warrior).size()
+		var row := shelf.find_child("Ready_%d" % i, true, false)
+		var text: String = (row.find_child("Text", true, false) as Label).text
+		right = right and (row.find_child("Load", true, false) as Button).disabled == (locked > 0) \
+				and (locked == 0 or text.begins_with("%d locked card" % locked))
+		blocked += int(locked > 0)
+	t.check(right and blocked > 0, "ready decks: locked ones say how many and can't be loaded (%d)" % blocked)
+	host.free()
