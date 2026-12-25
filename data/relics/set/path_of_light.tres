@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/spell_prism.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"path_of_light"
+values = {}
+text = "All your Light cards are Bridges too and keep their own effect. Detonates stay Detonates."
+needs = "element:5|cards:5"
+
+[resource]
+script = ExtResource("3")
+id = &"path_of_light"
+display_name = "Path of Light"
+art = ExtResource("art")
+rarity = 4
+effects = Array[ExtResource("1")]([SubResource("rule")])

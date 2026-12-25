@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"thornmaw"
+display_name = "Devour"
+slot = 0
+unit_class = 0
+stat = &"attack"
+pick = 1
+charge = 2
+combo_type = 0
+description = "Eat an enemy below {below}% HP: heal {heal} {heal_sum} and get Strength for the fight. Else bite for {bite} damage {bite_sum}."
+values = {"below": 20.0, "bite_power": 3.5, "heal_power": 2.0, "strength_power": 0.2}

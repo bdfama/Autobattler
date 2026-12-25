@@ -75,9 +75,16 @@ var crit_chance: int = 0 ## Percent.
 var strength: int = 0
 ## Block the unit brings to the fight; only the whole part counts.
 var start_block: float = 0.0
-## Hidden inputs of the skill power (HeroClassData.skill_power); not combat stats.
+## MAGIC and DEFENSE: what CARDs and SKILLs are calculated from; for the older hero skills
+## inputs of the skill power (HeroClassData.skill_power).
 var skill_magic: int = 0
 var skill_armor: int = 0
+## MAGIC when the fight started.
+var base_magic: int = 0
+## A hero with its own CARDs and SKILLs (HeroMoveData): DEFENSE and CRIT count for everything it does.
+var kit: bool = false
+## Rules of worn items: CardData.gear_rule -> level (HeroRules).
+var gear_rules: Dictionary = {}
 var item_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
 var statuses: Dictionary = {} ## Status -> stacks
 ## Skill charge, filled at the end of each turn (BattleSim.charge_turns turns of 100 points);

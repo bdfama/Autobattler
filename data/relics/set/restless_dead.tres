@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/soul_lantern.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"restless"
+values = {"times": 1.0}
+text = "Each Dark SKILL goes off {times} extra time on a random target, and once more for every boss you beat."
+needs = "element:4"
+
+[resource]
+script = ExtResource("3")
+id = &"restless_dead"
+display_name = "Restless Dead"
+art = ExtResource("art")
+rarity = 3
+needs_heroes = true
+effects = Array[ExtResource("1")]([SubResource("rule")])

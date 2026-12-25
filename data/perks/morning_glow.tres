@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"morning_glow"
+display_name = "Morning Glow"
+description = "Each heal also gives that hero 5 Strength."
+for_items = false
+stackable = false
+rule = &"morning_glow"
+passive = true

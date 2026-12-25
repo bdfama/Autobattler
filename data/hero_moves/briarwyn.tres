@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"briarwyn"
+display_name = "Thornline"
+slot = 3
+owner = &"briarwyn"
+stat = &"attack"
+pick = 1
+combo_type = 2
+cost = 2
+description = "A giant arrow through a row for {damage} damage {damage_sum}. The row stays full of thorns: {thorns} damage {thorns_sum} each turn, the whole fight."
+values = {"damage_power": 4.0, "thorns_power": 1.0}

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"emberroot"
+display_name = "Wildfire Seed"
+slot = 3
+owner = &"emberroot"
+stat = &"magic"
+pick = 1
+combo_type = 2
+cost = 2
+description = "Plant a seed in an enemy for {damage} damage {damage_sum}. When it dies the seed explodes for {blast} damage {blast_sum} around it and jumps to {jumps} others with all its Burn."
+values = {"damage_power": 5.0, "blast_power": 2.5, "jumps": 2.0, "generations": 2.0}

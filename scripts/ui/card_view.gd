@@ -163,7 +163,7 @@ func stat_rows() -> Array:
 	if instance != null:
 		for item in instance.items:
 			hp += item.data.bonus_hp * item.level
-			hp += roundi(hp * item.data.bonus_hp_percent * item.level / 100.0)
+			hp += roundi(hp * CardData.gear_percent(item.data.bonus_hp_percent, item.level) / 100.0)
 			attack += item.data.bonus_attack * item.level
 			hits = clampf(hits + item.data.bonus_attacks * item.level, BattleUnit.MIN_HITS, BattleUnit.MAX_HITS)
 			strength += item.data.bonus_strength * item.level
@@ -180,7 +180,12 @@ func stat_rows() -> Array:
 	]
 	var defence := u.armor + growth.armor_growth * up
 	if defence > 0:
-		rows.insert(2, ["DEF", str(defence), UiKit.INK])
+		rows.insert(2, ["DEF" if _kit() == null else "DEFENSE", str(defence), UiKit.INK])
+	if _kit() != null:
+		var stats := HeroStats.of(_kit(), CardDB.rules)
+		rows = [["HP", str(stats[&"hp"]), UiKit.INK], ["ATTACK", str(stats[&"attack"]), UiKit.INK], ["MAGIC", str(stats[&"magic"]), UiKit.INK],
+			["DEFENSE", str(stats[&"defense"]), UiKit.INK], ["CRIT", "%d%%" % stats[&"crit"], UiKit.INK], ["ATTACKS", str(stats[&"attacks"]), UiKit.INK],
+			["Range", str(u.attack_range), UiKit.INK]]
 	if strength != 0:
 		rows.append(["Strength", str(strength), UiKit.INK])
 	return rows
@@ -288,7 +293,9 @@ func _tooltip() -> String:
 	if card_data.kind == CardData.Kind.HERO and card_data.unit != null:
 		var u := card_data.unit
 		text = "%s (%s)" % [card_data.display_name, _kind_line()]
-		if u.hero_class != null:
+		if _kit() != null:
+			text += "\n" + "\n".join(_kit().skill_lines())
+		elif u.hero_class != null:
 			text += "\n" + "\n".join(u.skill_lines(level, instance.active_skills(false) if instance != null else HeroSkill.default_picks(level)))
 		elif u.has_ability():
 			text += "\n" + u.ability_text(level)
@@ -342,7 +349,7 @@ func _kind_line() -> String:
 		CardData.Kind.ITEM:
 			return "Item"
 		CardData.Kind.SKILL:
-			return "Passive skill" if card_data.is_passive() else "Active skill · " + CardData.combo_type_name(card_data.combo_type)
+			return "Item" if card_data.is_passive() else "Item with a SKILL · " + CardData.combo_type_name(card_data.combo_type)
 		CardData.Kind.CURSE:
 			return "Curse · remove at shop, rest or burn"
 		_:
@@ -354,7 +361,7 @@ func _body_text() -> String:
 
 
 func _perk_names() -> String:
-	if instance == null or instance.perks.is_empty():
+	if instance == null or instance.perks.is_empty() or instance.uses_kit():
 		return ""
 	var names: PackedStringArray = []
 	for perk in instance.perks:
@@ -365,6 +372,8 @@ func _perk_names() -> String:
 func _base_body_text() -> String:
 	if instance != null and instance.part != null:
 		if _is_hero():
+			if _kit() != null:
+				return _hero_front_text()
 			if card_data.unit.hero_class != null and instance.part.unit.hero_class != null:
 				var lines: PackedStringArray = [_skill_names(false), _skill_names(true)]
 				var fusion := CardDB.fusion_of(card_data.unit)
@@ -380,6 +389,13 @@ func _base_body_text() -> String:
 	return card_data.build_description(_effect_level())
 
 
+## This hero with its own CARDs (also one you don't have yet), else null.
+func _kit() -> CardInstance:
+	if instance != null:
+		return instance if instance.uses_kit() else null
+	return CardInstance.new(card_data, level) if RunState.has_kit(card_data) else null
+
+
 func _skill_names(of_part: bool) -> String:
 	var unit := instance.part.unit if of_part else card_data.unit
 	var names: PackedStringArray = []
@@ -391,6 +407,10 @@ func _skill_names(of_part: bool) -> String:
 ## Front of a hero card: what its ability and passive do. Stats are on the back.
 func _hero_front_text() -> String:
 	var u := card_data.unit
+	if _kit() != null:
+		var rows := _kit().kit_rows()
+		var short := instance != null and rows.size() > 2 # Names only when there is a lot.
+		return "\n".join(rows.map(func(r: Dictionary) -> String: return r["title"] if short else "%s: %s" % [r["title"], r["text"]]))
 	if u.hero_class != null:
 		var lines: PackedStringArray = []
 		for index in (instance.active_skills(false) if instance != null else HeroSkill.default_picks(level)):

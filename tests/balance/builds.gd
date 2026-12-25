@@ -111,6 +111,8 @@ func _events(_sim: BattleSim, events: Array, deck: FightDeck) -> void:
 		match event["type"]:
 			"energy_request", "energy_regen":
 				deck.add_energy(event["amount"])
+			"return_card":
+				deck.return_card(event)
 			"draw_request":
 				deck.draw(event["count"])
 

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sporeveil"
+display_name = "Spirit Kin"
+slot = 3
+owner = &"sporeveil"
+stat = &"magic"
+pick = 0
+combo_type = 2
+cost = 2
+description = "All enemies that died this fight come back on your side for {turns} turns with {bite} more ATTACK {bite_sum}."
+values = {"bite_power": 1.0, "turns": 2.0, "count": 8.0}

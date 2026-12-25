@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"open_grave"
+display_name = "Open Grave"
+slot = 2
+owner = &"gravemind_unit"
+stat = &""
+pick = 0
+combo_type = 0
+cost = 1
+description = "Play your last Dark card again for free."
+values = {}

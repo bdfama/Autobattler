@@ -9,9 +9,10 @@ id = &"living_roots"
 display_name = "Living Roots"
 kind = 5
 element = 1
-rarity = 1
+rarity = 2
+bonus_defense_percent = 40
 bonus_stats = {
-"regen": 0.5
+"regen": 5.0
 }
 flavor_text = "Slowly, everything grows back."
 art = ExtResource("art")

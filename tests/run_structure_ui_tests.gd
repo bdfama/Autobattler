@@ -42,9 +42,13 @@ func _test_picks(state: Node) -> void:
 		"three heroes, no skipping")
 	var heroes: int = state.heroes().size()
 	picks.take(0)
-	t.check(state.heroes().size() == heroes + 1 and state.next_pick()["kind"] == &"deck_hero", "the hero is taken, the second follows")
-	picks.take(0)
-	t.check(state.next_pick()["kind"] == &"deck_skill", "then the skill")
+	var levels: Node = picks.get_child(-1)
+	t.check(levels is LevelUpPicker and state.pending_level_ups[0]["options"].size() == 3 and levels.find_children("Word", "Label", true, false).size() == 3,
+		"a hero that joins has a SKILL or PASSIVE to choose")
+	while state.has_pending_level_up():
+		levels._pick(0)
+	t.check(state.heroes().back().perks.size() == 1, "and it has it")
+	t.check(state.heroes().size() == heroes + 1 and state.next_pick()["kind"] == &"deck_skill", "the hero is taken, the skill follows")
 	picks.take(1)
 	await t.process_frame
 	t.check(state.next_pick().is_empty() and map.get_node_or_null("PickScreen") == null, "the screen closes after the last pick")
@@ -65,7 +69,7 @@ func _test_deck_tab(save: Node, warrior: PlayerClassData) -> void:
 	var words: Array = []
 	for i in 4:
 		words.append((screen.find_child("Filter_%d" % i, true, false) as Button).text)
-	t.check(words == ["In deck 28", "Heroes 5", "Skills 3", "Cards 20"], "the counts apart: %s" % [words])
+	t.check(words == ["In deck 19", "Heroes 5", "Skills 3", "Cards 11"], "the counts apart: %s" % [words])
 	var own: CardData = warrior.own_cards[0]
 	screen.shown_card = own
 	screen.refresh()

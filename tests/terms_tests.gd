@@ -20,7 +20,7 @@ func run() -> void:
 	t.check(texts.size() > 500, "the terms walk reads every content text (%d)" % texts.size())
 	var names := _names(lib)
 	for entry: Array in texts:
-		var shown: String = entry[1].replace("\n", " ")
+		var shown: String = entry[1].replace("\n", " ").replace("MAGIC damage", "damage")  # MAGIC is a stat, "magic damage" is not.
 		for name: String in names:
 			shown = shown.replace(name, "")  # Names of cards, skills and abilities are not checked.
 		var word := _retired_word(shown)

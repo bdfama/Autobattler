@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mosswarden"
+display_name = "Living Fortress"
+slot = 3
+owner = &"mosswarden"
+stat = &""
+pick = 0
+combo_type = 2
+cost = 2
+description = "All enemies attack Mosswarden this turn, who takes all damage for the team. After that all of it goes back {share} times."
+values = {"share": 2.0}

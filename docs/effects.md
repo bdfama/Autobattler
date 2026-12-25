@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-235 effects: 45 final, 190 dummy (about 1460 PixelLab generations).
+320 effects: 45 final, 275 dummy (about 2046 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -12,6 +12,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
 | Bond skills | 0 | 21 | 0 | 12 | 168 |
+| CARDs, SKILLs and ULTIMATEs of heroes | 0 | 85 | 0 | 85 | 586 |
 | Enemy skills | 0 | 20 | 20 | 0 | 121 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
@@ -52,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (10 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (116, about 868 generations)
+## Priority 2: often (135, about 1058 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -103,6 +104,25 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `fusion/solpetal` | Second Dawn | ugly | code | 10 | sunrise with halos |
 | `fusion/tidebloom` | Tide of Life | ugly | code | 10 | big wave of life |
 | `fusion/wildspark` | Phoenix Rush | ugly | code | 10 | phoenix that charges in a line |
+| `move/aegis_01` | Bastion Protocol | ugly | code | 10 | big show over the field: A wall of light stops some hits on your team. Then it breaks: some damage for every hit it stopped. |
+| `move/bloom_engine` | Repair Swarm | ugly | code | 10 | big show over the field: Heal all heroes for some. Healing above max HP becomes a swarm that attacks the enemies. |
+| `move/briarwyn` | Thornline | ugly | code | 10 | big show over the field: A giant arrow through a row for some damage. The row stays full of thorns: some damage each turn, the whole fight. |
+| `move/cryo_frame` | Absolute Zero | ugly | code | 10 | big show over the field: Ice on all enemies: Stun this turn and some damage. Damage to one hits them all. Below some HP the ice breaks and they die. A boss has some HP of ice: break it this turn and it loses some of its HP. |
+| `move/emberroot` | Wildfire Seed | ugly | code | 10 | big show over the field: Plant a seed in an enemy for some damage. When it dies the seed explodes for some damage around it and jumps to some others with all its Burn. |
+| `move/gloomorchid` | Orchid's Kiss | ugly | code | 10 | big show over the field: Kiss one enemy for some damage. At the end of the turn it takes all damage of this turn again. |
+| `move/gravemind_unit` | Hostile Takeover | ugly | code | 10 | big show over the field: An enemy fights for you for the rest of the fight with some more ATTACK. A boss hits itself with its own skill. |
+| `move/hellcoil` | Overheat | ugly | code | 10 | big show over the field: Attack some times as fast for some turns and can't die. Without a kill Hellcoil is left with 1 HP. |
+| `move/lumenleaf` | Prism Split | ugly | code | 10 | big show over the field: Every card you still play this turn goes off again in another element. |
+| `move/mosswarden` | Living Fortress | ugly | code | 10 | big show over the field: All enemies attack Mosswarden this turn, who takes all damage for the team. After that all of it goes back some times. |
+| `move/nullwing` | Void Twin | ugly | code | 10 | big show over the field: A shadow with the same stats fights along for the rest of the fight and copies every attack and SKILL. |
+| `move/pyroclast` | Siege Mode | ugly | code | 10 | big show over the field: Become a cannon for some turns. Every attack hits a 3x3 area for some damage and sets the ground on fire. |
+| `move/raincaller` | Monsoon | ugly | code | 10 | big show over the field: It rains for the rest of the fight: some damage to all enemies each turn. Every Water card you play adds some. |
+| `move/solpetal` | Second Dawn | ugly | code | 10 | big show over the field: No hero can die this turn. After that every hero has full HP. |
+| `move/sporeveil` | Spirit Kin | ugly | code | 10 | big show over the field: All enemies that died this fight come back on your side for some turns with some more ATTACK. |
+| `move/stormpiercer` | Eye of the Storm | ugly | code | 10 | big show over the field: Pull all enemies together for some damage. Every attack of your team hits all of them this turn. |
+| `move/titan_relay` | Titanfall | ugly | code | 10 | big show over the field: Jump into the biggest group for some damage. Every some Strength makes the crater one cell bigger. |
+| `move/voltstrider` | Chain Blink | ugly | code | 10 | big show over the field: Flash past the enemies: some damage for every card you played this fight. |
+| `move/wildspark` | Phoenix Rush | ugly | code | 10 | big show over the field: Rush burning through the enemies for some damage each run. Goes on until a run kills nobody. |
 | `recipe/black_thunder` | Black Thunder | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
 | `recipe/dawn_bloom` | Dawn Bloom | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
 | `recipe/plasma_burst` | Plasma Burst | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
@@ -173,7 +193,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (39, about 268 generations)
+## Priority 3: now and then (105, about 664 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -195,6 +215,72 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `bond/titan_relay` | Stand Tall | ugly | code | 8 | giant with a ground shock |
 | `bond/voltstrider` | Catch! | ugly | code | 8 | lightning dash |
 | `bond/wildspark` | Lead the Charge | ugly | code | 8 | burning charge |
+| `move/ashblossom` | Ash Rebirth | ugly | code | 6 | short effect: Turn to ash, then come back behind the weakest enemy and explode for some damage. |
+| `move/backstab` | Backstab | ugly | code | 6 | short effect: Jump behind an enemy for some damage. Double at full HP. |
+| `move/bark_up` | Bark Up | ugly | code | 6 | short effect: Mosswarden gets some Thorns. Enemies nearby attack Mosswarden this turn. |
+| `move/battle_roar` | Battle Roar | ugly | code | 6 | short effect: Enemies nearby get 1 Weak and attack this hero this turn. |
+| `move/bear_trap` | Bear Trap | ugly | code | 6 | short effect: Stun one enemy for 1 turn. The next hit on it is a Crit. |
+| `move/blessing` | Blessing | ugly | code | 6 | short effect: The next CARD of a hero of your choice is free. |
+| `move/blood_fuel` | Blood Fuel | ugly | code | 6 | short effect: Costs some HP. Get some energy. Once per turn. |
+| `move/briar_shot` | Briar Shot | ugly | code | 6 | short effect: An arrow through a row: some damage. Can Crit. |
+| `move/burning_charge` | Burning Charge | ugly | code | 6 | short effect: Rush through a row for some damage. One extra attack this turn. |
+| `move/chain_arc` | Chain Arc | ugly | code | 6 | short effect: Lightning jumps over some enemies for some damage each. |
+| `move/cinderbark` | Ember Shell | ugly | code | 6 | short effect: Take some less damage this turn. Then explode for some of the damage taken. |
+| `move/comet` | Comet | ugly | code | 6 | short effect: A comet on a big circle for some damage, and some more for each card of this turn. |
+| `move/cut_throat` | Cut Throat | ugly | code | 6 | short effect: A heavy blow for some damage. A kill makes the SKILL ready again. |
+| `move/dawnseeder` | Sunseed Turrets | ugly | code | 6 | short effect: Three flowers shoot along this turn for some damage each. |
+| `move/downpour` | Downpour | ugly | code | 6 | short effect: Deal some damage to a whole column. |
+| `move/ebb_and_flow` | Ebb and Flow | ugly | code | 6 | short effect: Take your last Water card back in your hand. |
+| `move/ember_seed` | Ember Seed | ugly | code | 6 | short effect: Give some Burn to one enemy. |
+| `move/fire_nova` | Fire Nova | ugly | code | 6 | short effect: a ring of fire that rolls over all enemies |
+| `move/flash_step` | Flash Step | ugly | code | 6 | short effect: Jump to an enemy for some damage. Free after another Lightning card. |
+| `move/frost_shard` | Frost Shard | ugly | code | 6 | short effect: a spear of ice into one enemy |
+| `move/frostfern` | Glass Garden | ugly | code | 6 | short effect: Stun some enemies in ice. The first hit breaks it: some damage around it. |
+| `move/harvest` | Harvest | ugly | code | 6 | short effect: All Regen of your team works one extra time right now. |
+| `move/heatwave` | Heatwave | ugly | code | 6 | short effect: Give some Burn to all enemies in a cone. |
+| `move/holy_ray` | Holy Ray | ugly | code | 6 | short effect: a beam of light from above on one enemy |
+| `move/ice_wall` | Ice Wall | ugly | code | 6 | short effect: Cryo-Frame gets 1 Block. Enemies nearby attack Cryo-Frame this turn. |
+| `move/lightburst` | Lightburst | ugly | code | 6 | short effect: Give all heroes some Strength. |
+| `move/mana_surge` | Mana Surge | ugly | code | 6 | short effect: Get 1 energy and draw 1 card. |
+| `move/moonwillow` | Moon Bond | ugly | code | 6 | short effect: Take all damage of the weakest hero this turn. Then heal both for some. |
+| `move/night_kiss` | Night Kiss | ugly | code | 6 | short effect: Give some Poison and 1 Weak to one enemy. |
+| `move/nightivy` | Thousand Eyes | ugly | code | 6 | short effect: some arrows on the enemy with the least HP, some damage each. A kill gives an extra arrow. |
+| `move/offering` | Offering | ugly | code | 6 | short effect: Give up a spirit. Draw some cards. |
+| `move/open_grave` | Open Grave | ugly | code | 6 | short effect: Play your last Dark card again for free. |
+| `move/overcharge` | Overcharge | ugly | code | 6 | short effect: Stormpiercer attacks some extra times this turn, and all its attacks jump to a second enemy. |
+| `move/overdrive` | Overdrive | ugly | code | 6 | short effect: Costs some HP. Do all attacks of a turn right now. |
+| `move/power_line` | Power Line | ugly | code | 6 | short effect: Another hero also gets all Strength of Titan Relay this turn. |
+| `move/pride` | Pride | ugly | code | 6 | short effect: Every hero with full HP attacks right now. |
+| `move/prismroot` | Rainbow Shot | ugly | code | 6 | short effect: A shot jumps over some enemies for some damage, each time in another element. |
+| `move/provoke` | Provoke | ugly | code | 6 | short effect: All enemies have to attack this hero this turn. |
+| `move/purify` | Purify | ugly | code | 6 | short effect: Take all debuffs off your team. Each one heals that hero for some. |
+| `move/raise_the_banner` | Raise the Banner | ugly | code | 6 | short effect: All heroes attack one extra time this turn. |
+| `move/refract` | Refract | ugly | code | 6 | short effect: Your next card hits some extra enemies. |
+| `move/repair_bloom` | Repair Bloom | ugly | code | 6 | short effect: Heal a hero for some and give 3 Regen. |
+| `move/root_snare` | Root Snare | ugly | code | 6 | short effect: Stun one enemy for 1 turn and deal some damage. Attacks of Briarwyn on it always Crit this turn. |
+| `move/rootquake` | Faultline | ugly | code | 6 | short effect: Split a column: some damage and a short Stun. |
+| `move/sanctuary` | Sanctuary | ugly | code | 6 | short effect: Heroes nearby heal some and get some Regen. |
+| `move/shadow_bolt` | Shadow Bolt | ugly | code | 6 | short effect: a dark bolt into one enemy |
+| `move/shadow_copy` | Shadow Copy | ugly | code | 6 | short effect: Your next hero card goes off twice. |
+| `move/shatter` | Shatter | ugly | code | 6 | short effect: Deal some damage. Double on an enemy with a debuff, also Burn or Poison. |
+| `move/shield_slam` | Shield Slam | ugly | code | 6 | short effect: Use up all Block of Aegis-01: some damage for each. |
+| `move/shield_toss` | Shield Toss | ugly | code | 6 | short effect: Deal some damage. Your weakest hero gets 1 Block. |
+| `move/shield_up` | Shield Up | ugly | code | 6 | short effect: Aegis-01 gets 1 Block. |
+| `move/smoke_bomb` | Smoke Bomb | ugly | code | 6 | short effect: Can't be hit this turn, and all attacks Crit. |
+| `move/soul_drain` | Soul Drain | ugly | code | 6 | short effect: Deal some damage and heal your weakest hero for the same. |
+| `move/spark_loop` | Spark Loop | ugly | code | 6 | short effect: Draw some cards. |
+| `move/spirit_call` | Spirit Call | ugly | code | 6 | short effect: A spirit fights for you for some turns: some HP, some ATTACK. |
+| `move/stoke` | Stoke | ugly | code | 6 | short effect: Double all Burn on one enemy. |
+| `move/sunbeam` | Sunbeam | ugly | code | 6 | short effect: Heal a hero for some and deal some damage to all enemies in the column of that hero. |
+| `move/take_aim` | Take Aim | ugly | code | 6 | short effect: The first attack of this turn deals some times as much damage. |
+| `move/thorn_burst` | Thorn Burst | ugly | code | 6 | short effect: Deal some times the Thorns of Mosswarden as damage to all enemies nearby. |
+| `move/thornmaw` | Devour | ugly | code | 6 | short effect: Eat an enemy below some HP: heal some and get Strength for the fight. Else bite for some damage. |
+| `move/thunderclap` | Thunderclap | ugly | code | 6 | short effect: Land beside an enemy: some damage and 1 Shock to everything around it. some Strength for each enemy hit. |
+| `move/tidebloom` | Tide of Life | ugly | code | 6 | short effect: Bring back a fallen hero with some HP, once per fight. After that: heal all heroes for some. |
+| `move/vesperthorn` | Strangler's Shadow | ugly | code | 6 | short effect: Pull the rearmost enemy to the front for some damage and a short Stun. |
+| `move/whirlwind` | Whirlwind | ugly | code | 6 | short effect: Attack every enemy around it some times. |
+| `move/wildfire` | Wildfire | ugly | code | 6 | short effect: Copy the Burn of one enemy to all enemies around it, and deal some damage to all of them. |
+| `move/wither` | Wither | ugly | code | 6 | short effect: Deal some times the Poison on an enemy as damage. The Poison stays. |
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
 | `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |

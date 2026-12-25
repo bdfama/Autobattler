@@ -112,8 +112,8 @@ func _test_content() -> void:
 	for perk: PerkData in t.lib.perks.values():
 		if perk.rule != &"":
 			t.check(perk.for_heroes and not perk.for_items and not perk.stackable, "%s is a hero perk, once" % perk.id)
-	var hero_perks: Array = t.lib.perks.values().filter(func(p: PerkData) -> bool: return p.for_heroes)
-	t.check(hero_perks.size() == 15, "12 rule perks and 3 economy ones for heroes: %d" % hero_perks.size())
+	var hero_perks: Array = t.lib.perks.values().filter(func(p: PerkData) -> bool: return p.for_heroes and not p.passive and p.skill == &"")
+	t.check(hero_perks.size() == 7, "4 rule perks and 3 economy ones for heroes: %d" % hero_perks.size())
 
 
 func _test_thornline() -> void:

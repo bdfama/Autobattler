@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cut_throat"
+display_name = "Cut Throat"
+slot = 0
+unit_class = 4
+stat = &"attack"
+pick = 1
+charge = 2
+combo_type = 0
+description = "A heavy blow for {damage} damage {damage_sum}. A kill makes the SKILL ready again."
+values = {"damage_power": 4.0}

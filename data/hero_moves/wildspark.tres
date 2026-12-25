@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wildspark"
+display_name = "Phoenix Rush"
+slot = 3
+owner = &"wildspark"
+stat = &"attack"
+pick = 1
+combo_type = 2
+cost = 2
+description = "Rush burning through the enemies for {damage} damage {damage_sum} each run. Goes on until a run kills nobody."
+values = {"damage_power": 3.0, "runs": 8.0}

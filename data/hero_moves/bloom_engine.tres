@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bloom_engine"
+display_name = "Repair Swarm"
+slot = 3
+owner = &"bloom_engine"
+stat = &"magic"
+pick = 0
+combo_type = 2
+cost = 2
+description = "Heal all heroes for {heal} {heal_sum}. Healing above max HP becomes a swarm that attacks the enemies."
+values = {"heal_power": 4.0}

@@ -173,7 +173,7 @@ func _stats(unit: BattleUnit) -> HBoxContainer:
 
 ## Four fit; more (relics) get narrower.
 func _slot_count() -> int:
-	return maxi(RunState.rules.max_level, piece.item_slots())
+	return maxi(RunState.max_level_of(piece.data) if piece.data != null else RunState.rules.max_level, piece.item_slots())
 
 
 func _cell_width() -> float:

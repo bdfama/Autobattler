@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"raise_the_banner"
+display_name = "Raise the Banner"
+slot = 2
+owner = &"wildspark"
+stat = &""
+pick = 0
+combo_type = 1
+cost = 1
+description = "All heroes attack one extra time this turn."
+values = {"attacks": 1.0}

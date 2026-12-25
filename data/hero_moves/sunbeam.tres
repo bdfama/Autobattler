@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sunbeam"
+display_name = "Sunbeam"
+slot = 1
+owner = &"solpetal"
+stat = &"magic"
+pick = 2
+combo_type = 0
+cost = 1
+description = "Heal a hero for {heal} {heal_sum} and deal {damage} damage {damage_sum} to all enemies in the column of that hero."
+values = {"heal_power": 3.0, "damage_power": 2.0}

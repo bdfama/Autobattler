@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"stoke"
+display_name = "Stoke"
+slot = 2
+owner = &"pyroclast"
+stat = &""
+pick = 1
+combo_type = 1
+cost = 1
+description = "Double all Burn on one enemy."
+values = {}

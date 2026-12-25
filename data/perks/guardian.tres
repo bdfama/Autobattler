@@ -10,3 +10,4 @@ description = "Once per fight it takes the killing blow for another hero, then g
 for_items = false
 stackable = false
 rule = &"guardian"
+passive = true

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"thorn_burst"
+display_name = "Thorn Burst"
+slot = 2
+owner = &"mosswarden"
+stat = &""
+pick = 0
+combo_type = 0
+cost = 1
+description = "Deal {times} times the Thorns of Mosswarden as damage to all enemies nearby."
+values = {"times": 5.0, "reach": 2.0}

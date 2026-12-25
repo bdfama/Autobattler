@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"purify"
+display_name = "Purify"
+slot = 0
+unit_class = 6
+stat = &"magic"
+pick = 0
+charge = 2
+combo_type = 1
+description = "Take all debuffs off your team. Each one heals that hero for {heal} {heal_sum}."
+values = {"heal_power": 1.5}

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/burning_hourglass.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"scorched"
+values = {}
+text = "An enemy that gets Burn also sets the ground below it on fire for 2 turns. Burning ground gives 4 Burn at the end of the turn."
+needs = "element:3|cards:3"
+
+[resource]
+script = ExtResource("3")
+id = &"scorched_trail"
+display_name = "Scorched Trail"
+art = ExtResource("art")
+rarity = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

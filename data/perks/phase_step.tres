@@ -10,3 +10,4 @@ description = "Every 2 turns it dodges 1 hit and steps behind the attacker."
 for_items = false
 stackable = false
 rule = &"phase_step"
+passive = true

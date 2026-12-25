@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nullwing"
+display_name = "Void Twin"
+slot = 3
+owner = &"nullwing"
+stat = &""
+pick = 0
+combo_type = 2
+cost = 2
+description = "A shadow with the same stats fights along for the rest of the fight and copies every attack and SKILL."
+values = {"percent": 100.0}

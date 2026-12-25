@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cold_armor"
+display_name = "Cold Shell"
+description = "An enemy that hits this hero with a skill gets 1 turn of Silence."
+for_items = false
+stackable = false
+rule = &"cold_armor"
+passive = true

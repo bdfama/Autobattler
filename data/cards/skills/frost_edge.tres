@@ -2,19 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="4"]
 [ext_resource type="Texture2D" path="res://art/skills/frost_edge.png" id="art"]
-
-[sub_resource type="Resource" id="E1"]
-script = ExtResource("4")
-amount = 2
-per_level = 2
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("3")
-status = 4
-turns = 1.0
 
 [resource]
 script = ExtResource("2")
@@ -22,6 +10,8 @@ id = &"frost_edge"
 display_name = "Frost Edge"
 kind = 5
 element = 1
-rarity = 1
-item_on_hit_effects = Array[ExtResource("1")]([SubResource("Terms_1"), SubResource("E1")])
+rarity = 2
+bonus_magic_percent = 20
+gear_rule = &"frost_edge"
+gear_text = "The first hit on each enemy gives 1 Silence"
 art = ExtResource("art")

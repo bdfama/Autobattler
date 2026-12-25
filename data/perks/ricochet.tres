@@ -10,3 +10,4 @@ description = "Attacks bounce to a second enemy for 50%."
 for_items = false
 stackable = false
 rule = &"ricochet"
+passive = true

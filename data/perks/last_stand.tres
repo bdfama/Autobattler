@@ -10,3 +10,4 @@ description = "The first time this hero would die, it fights on for 1 turn, twic
 for_items = false
 stackable = false
 rule = &"last_stand"
+passive = true

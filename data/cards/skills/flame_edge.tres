@@ -1,14 +1,15 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="3"]
 [ext_resource type="Texture2D" path="res://art/skills/flame_edge.png" id="art"]
 
-[sub_resource type="Resource" id="E0"]
+[sub_resource type="Resource" id="S1"]
 script = ExtResource("3")
-amount = 4
-per_level = 4
+status = 0
+stacks = 2
+per_level = 1
 
 [resource]
 script = ExtResource("2")
@@ -17,5 +18,6 @@ display_name = "Flame Edge"
 kind = 5
 element = 3
 rarity = 0
-item_on_hit_effects = Array[ExtResource("1")]([SubResource("E0")])
+bonus_attack_percent = 10
+item_on_hit_effects = Array[ExtResource("1")]([SubResource("S1")])
 art = ExtResource("art")

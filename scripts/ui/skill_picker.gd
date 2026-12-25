@@ -30,6 +30,9 @@ func _build() -> void:
 	var heading := UiKit.heading("%s Lv%d" % [hero.data.display_name, hero.level], 26)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
+	if hero.uses_kit():
+		_build_kit(column)
+		return
 	var merged := hero.part != null and hero.part.unit != null and hero.part.unit.hero_class != null
 	heading.mouse_filter = Control.MOUSE_FILTER_PASS
 	heading.tooltip_text = "Every full skill bar casts the next skill. From level 3 you choose a Detonate and 2 others."
@@ -58,6 +61,31 @@ func _build() -> void:
 			next.add_child(SkillInfo.chip(SkillInfo.make(unit.skill_names[index], HeroSkill.describe(unit, index,
 				hero.level + 1, unit.skill_power_at(hero.level + 1)), unit.element, HeroSkill.charge_turns(index))))
 		column.add_child(next)
+	var close := UiKit.button("Close", queue_free, 180)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(close)
+
+
+## Everything a hero with its own CARDs does, now and at the next levels.
+func _build_kit(column: Control) -> void:
+	var line := UiKit.label(HeroStats.line(HeroStats.of(hero, CardDB.rules)), 16, UiKit.INK)
+	line.name = "Stats"
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(line)
+	var grid := GridContainer.new()
+	grid.name = "Kit"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 10)
+	column.add_child(grid)
+	for row in hero.kit_rows(true):
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 0)
+		box.custom_minimum_size.x = 400
+		box.add_child(UiKit.heading(row["title"], 18, UiKit.GOLD))
+		box.add_child(UiKit.label(row["word"], 13, UiKit.MUTED))
+		box.add_child(RulesText.create(row["text"], row["element"], 400, 16))
+		grid.add_child(box)
 	var close := UiKit.button("Close", queue_free, 180)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)

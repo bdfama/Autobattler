@@ -257,8 +257,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
-	for i in (2 if places_heroes() else 1):
-		_queue_pick(&"deck_hero", &"start")
+	_queue_pick(&"deck_hero", &"start")
 	_queue_pick(&"deck_skill", &"start")
 	current_node = -1
 	gems_earned = 0
@@ -997,7 +996,7 @@ func _free_offers() -> Array[Dictionary]:
 
 ## A locked card can still be offered. A full roster only stops the buying, not the offer.
 func _still_offered(data: CardData) -> bool:
-	return not data.shelved and level_after_acquire(data) <= rules.max_level and not _is_fallen(data)
+	return not data.shelved and _can_grow(data) and not _is_fallen(data)
 
 
 ## Leaves the shop. `unsold` (the keys of open_shop(), only what is still for sale) is kept if the
@@ -1543,7 +1542,31 @@ func granted_cards(fighting := true) -> Array[CardInstance]:
 			for half: Array in [[gear.data, gear.level], [gear.part, gear.part_level]]:
 				if half[0] != null and half[0].granted_card != null:
 					list.append_array(_granted_by(holder, gear, half[0], half[1]))
+		if holder.uses_kit():
+			list.append_array(_hero_cards(holder))
 	return list
+
+
+## The CARDs and the ULTIMATE of a hero. The same instances for the whole run; their text follows its stats.
+func _hero_cards(hero: CardInstance) -> Array[CardInstance]:
+	var cards: Array[CardInstance] = []
+	var stats := HeroStats.of(hero, rules)
+	var last: CardInstance = null
+	for move in hero.hero_moves():
+		if move.is_ultimate() and last != null:
+			last.data = last.data.with_move(move, stats) # Merged: both ultimates in one card.
+			continue
+		var slot := "%d:%s" % [hero.uid, move.id]
+		if not _granted.has(slot):
+			var made := CardInstance.new(null, 1)
+			made.hero = hero
+			_granted[slot] = {"key": "", "cards": [made] as Array[CardInstance]}
+		var card: CardInstance = _granted[slot]["cards"][0]
+		card.data = move.make_card(hero.data.unit if HeroMoveData.owns(hero.data.unit, move) else hero.part.unit, stats)
+		cards.append(card)
+		if move.is_ultimate():
+			last = card
+	return cards
 
 
 func _granted_by(holder: CardInstance, gear: CardInstance, skill: CardData, level: int) -> Array[CardInstance]:
@@ -1674,7 +1697,7 @@ func take_pick(index: int) -> String:
 	# Replacements and heroes of later worlds start above level 1, with a perk for every level.
 	if deck.size() > owned and data.kind == CardData.Kind.HERO:
 		var card: CardInstance = deck.back()
-		while card.level < level:
+		while card.level < mini(level, max_level_of(data)):
 			card.level += 1
 			_queue_level_up(card)
 		changed.emit()
@@ -1958,11 +1981,35 @@ func bench_hero(card: CardInstance) -> bool:
 	return true
 
 
+## Why this hero (or You) can't wear this item at all, "" if it can. `slot`: the one it would go in.
+func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> String:
+	var pieces: Array[CardData] = [gear.data]
+	if gear.part != null:
+		pieces.append(gear.part)
+	if hero.is_you:
+		return "Only a hero can use %s." % gear.get_display_name() if pieces.any(func(c: CardData) -> bool: return c.gear_rule != &"") else ""
+	if not hero.uses_kit():
+		return ""
+	var brings := pieces.filter(func(c: CardData) -> bool: return c.gear_skill != &"").size()
+	var has := hero.move_skills().size() + hero.item_moves().size()
+	if slot >= 0 and slot < hero.items.size() and hero.items[slot].data.gear_skill != &"":
+		has -= 1
+	return "%s has %d SKILLs already." % [hero.base_name(), HeroMoveData.MAX_SKILLS] if brings > 0 and has + brings > HeroMoveData.MAX_SKILLS else ""
+
+
+## Items with a SKILL go back to the bag while the hero has more than two.
+func _make_skill_room(hero: CardInstance) -> void:
+	for item: CardInstance in hero.items.duplicate():
+		if hero.move_skills().size() + hero.item_moves().size() > HeroMoveData.MAX_SKILLS and item.data.gear_skill != &"":
+			hero.items.erase(item)
+			item.locked = false
+
+
 ## Equips an item or skill for free on a hero or on `you`, from the bag or another holder.
 ## Gear that was in `slot` (or the first unlocked one when full) swaps places with it.
 ## Locked gear can't be moved or replaced.
 func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
-	if not gear.data.is_gear() or hero.item_slots() <= 0 or hero.items.has(gear):
+	if not gear.data.is_gear() or hero.item_slots() <= 0 or hero.items.has(gear) or gear_refusal(gear, hero, slot) != "":
 		return false
 	var from := holder_of(gear)
 	if from != null and gear.locked:
@@ -2150,6 +2197,12 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 		if existing != null:
 			# A fused skill levels the half that matches.
 			var is_part := existing.data != data
+			if existing.uses_kit():
+				if existing.level < HeroMoveData.LEVELS:
+					existing.level += 1
+					existing.part_level = existing.level
+				_queue_level_up(existing)
+				return "%s reached level %d!" % [existing.data.display_name, existing.level]
 			var level := existing.part_level if is_part else existing.level
 			if level >= rules.max_level:
 				return "%s is already max level." % data.display_name
@@ -2168,6 +2221,8 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 			return "%s waits for a free place." % data.display_name
 		_companions.append(card)
 		return "%s comes along." % data.display_name
+	if card.uses_kit():
+		_queue_level_up(card)
 	match data.kind:
 		CardData.Kind.HERO:
 			return "%s joins your bench." % data.display_name
@@ -2199,6 +2254,8 @@ func _matching_hero(data: CardData, origin: CardInstance.Origin) -> CardInstance
 	var same: Array[CardInstance] = []
 	var hybrids: Array[CardInstance] = []
 	for card in deck:
+		if card.uses_kit() and (card.data == data or card.part == data):
+			return card
 		if card.data != data:
 			continue
 		if card.origin == origin or card.origin == CardInstance.Origin.NONE:
@@ -2242,6 +2299,9 @@ func merge_heroes(keep: CardInstance, other: CardInstance, dropped: Array[int] =
 	pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool:
 		return not e.has("detonates") or (e["card"] != keep and e["card"] != other))
 	_move_level_ups(other, keep)
+	if keep.uses_kit():
+		_refresh_kit_choices(keep)
+		_queue_skill_drops(keep)
 	# A fusion skill replaces the perk pick of the merge.
 	if keep.level > highest and CardDB.fusion_of(keep.data.unit) == null:
 		_queue_level_up(keep)
@@ -2293,6 +2353,9 @@ func merge_preview(keep: CardInstance, other: CardInstance, dropped: Array[int] 
 
 
 func _blend(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], detonate := -1) -> void:
+	if keep.uses_kit() and other.uses_kit():
+		_blend_kits(keep, other)
+		return
 	keep.part = other.data
 	keep.part_level = other.level
 	keep.perks.append_array(other.perks)
@@ -2311,6 +2374,31 @@ func _blend(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], d
 		keep.pick_detonate(detonate) # Ignores -1.
 	else:
 		keep.part_level = keep.level # Both halves of a fused skill get the new level.
+
+
+## One hero of two: the highest level, the CARDs and PASSIVEs of both, and the SKILLs of both until
+## merge_heroes() asks which two stay.
+func _blend_kits(keep: CardInstance, other: CardInstance) -> void:
+	keep.part = other.data
+	keep.level = maxi(keep.level, other.level)
+	keep.part_level = keep.level
+	for perk in other.perks:
+		if not keep.perks.has(perk):
+			keep.perks.append(perk)
+	keep.origin = CardInstance.Origin.HYBRID
+	keep.scars = maxi(keep.scars, other.scars)
+	if other.bond >= BondData.LOVE:
+		keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
+	keep.bond = maxi(keep.bond, other.bond)
+	_make_skill_room(keep)
+
+
+## Asks one SKILL to drop at a time until two are left.
+func _queue_skill_drops(hero: CardInstance) -> void:
+	var skills: Array[PerkData] = []
+	skills.assign(hero.perks.filter(func(p: PerkData) -> bool: return p.skill != &""))
+	if skills.size() > HeroMoveData.MAX_SKILLS:
+		pending_level_ups.push_front({"card": hero, "options": skills, "drop": true})
 
 
 ## Two spells of the deck, neither merged yet, while a merge is left. The class's own
@@ -2422,6 +2510,11 @@ const PERK_CHOICES := 3
 func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> void:
 	if card.data.is_totem():
 		return
+	if card.uses_kit():
+		var choices := _kit_options(card)
+		if not choices.is_empty():
+			pending_level_ups.append({"card": card, "options": choices})
+		return
 	if card.data.kind == CardData.Kind.HERO and card.has_detonate() and not card.skill_picks.has(CardInstance.DETONATE_KEY) \
 			and not pending_level_ups.any(func(e: Dictionary) -> bool: return e["card"] == card and e.has("detonates")):
 		pending_level_ups.append({"card": card, "detonates": HeroSkill.DETONATES.duplicate()})
@@ -2431,6 +2524,57 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 		if not copies.is_empty():
 			entry["copies"] = copies
 		pending_level_ups.append(entry)
+
+
+## The SKILLs of its class and the PASSIVEs a hero does not have yet.
+func _kit_pool(hero: CardInstance) -> Array[PerkData]:
+	var classes: Array = [hero.data.unit.unit_class]
+	if hero.part != null and hero.part.unit != null:
+		classes.append(hero.part.unit.unit_class)
+	var pool: Array[PerkData] = []
+	for perk in CardDB.kit_perks():
+		var move := HeroMoveData.by_id(perk.skill) if perk.skill != &"" else null
+		if not hero.perks.has(perk) and (move == null or classes.has(move.unit_class)):
+			pool.append(perk)
+	return pool
+
+
+## What a hero can choose from: at least one SKILL and one PASSIVE while there are any left.
+func _kit_options(hero: CardInstance, keep: Array[PerkData] = []) -> Array[PerkData]:
+	var pool := _kit_pool(hero).filter(func(p: PerkData) -> bool: return not keep.has(p))
+	var options := keep.duplicate()
+	for skill: bool in [true, false]:
+		var kind := pool.filter(func(p: PerkData) -> bool: return (p.skill != &"") == skill)
+		if options.any(func(p: PerkData) -> bool: return (p.skill != &"") == skill) or kind.is_empty() or options.size() >= PERK_CHOICES:
+			continue
+		options.append(kind[rng.randi_range(0, kind.size() - 1)])
+		pool.erase(options[-1])
+	while options.size() < PERK_CHOICES and not pool.is_empty():
+		options.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return options
+
+
+## A hero takes a SKILL or PASSIVE. A third SKILL first asks which one it replaces. Its other waiting
+## choices get something else for what it has now.
+func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
+	var skills := hero.perks.filter(func(p: PerkData) -> bool: return p.skill != &"")
+	if perk.skill != &"" and skills.size() >= HeroMoveData.MAX_SKILLS:
+		var current: Array[PerkData] = []
+		current.assign(skills)
+		pending_level_ups.push_front({"card": hero, "options": current, "replace_with": perk})
+		return
+	hero.perks.append(perk)
+	if perk.skill != &"":
+		_make_skill_room(hero)
+	_refresh_kit_choices(hero)
+
+
+func _refresh_kit_choices(hero: CardInstance) -> void:
+	for entry in pending_level_ups:
+		if entry["card"] == hero and not entry.has("replace_with") and not entry.has("drop"):
+			var still: Array[PerkData] = []
+			still.assign(entry["options"].filter(func(p: PerkData) -> bool: return not hero.perks.has(p)))
+			entry["options"] = _kit_options(hero, still)
 
 
 ## Up to PERK_CHOICES perks this card can still use.
@@ -2463,6 +2607,20 @@ func choose_perk(index: int) -> PerkData:
 	var options: Array[PerkData] = entry["options"]
 	var perk := options[clampi(index, 0, options.size() - 1)]
 	var leveled: CardInstance = entry["card"]
+	if entry.has("drop"):
+		leveled.perks.erase(perk)
+		_queue_skill_drops(leveled)
+		changed.emit()
+		return null
+	if entry.has("replace_with"):
+		leveled.perks[leveled.perks.find(perk)] = entry["replace_with"]
+		_refresh_kit_choices(leveled)
+		changed.emit()
+		return entry["replace_with"]
+	if leveled.uses_kit():
+		_take_kit_perk(leveled, perk)
+		changed.emit()
+		return perk
 	var copies: Array[CardInstance] = [leveled]
 	if entry.has("copies"):
 		copies = entry["copies"]
@@ -2515,11 +2673,31 @@ func level_after_acquire(data: CardData) -> int:
 	var existing := find_instance(data) if data.merges() or data.is_castable() else null
 	if existing == null:
 		return 1
-	return (existing.level if existing.data == data else existing.part_level) + 1
+	return (existing.level if existing.data == data or existing.uses_kit() else existing.part_level) + 1
+
+
+## The highest level: a hero of David stops at 3 (HeroMoveData.LEVELS), all else at rules.max_level.
+func max_level_of(data: CardData) -> int:
+	return HeroMoveData.LEVELS if has_kit(data) else rules.max_level
+
+
+## Whether this card is a hero with its own CARDs and SKILLs for this class.
+func has_kit(data: CardData) -> bool:
+	return places_heroes() and _is_hero(data) and HeroMoveData.has_kit(data.unit)
+
+
+## New, or one of yours still gets something of another copy: a level, or at its last level one more choice.
+func _can_grow(data: CardData) -> bool:
+	if level_after_acquire(data) <= max_level_of(data):
+		return true
+	var hero := find_instance(data)
+	return hero != null and hero.uses_kit() and not _kit_pool(hero).is_empty()
 
 
 func can_acquire(data: CardData) -> bool:
-	return level_after_acquire(data) <= rules.max_level and not _roster_refuses(data) and not _is_fallen(data)
+	if data.is_gear() and not data.gear_grows() and find_instance(data) != null:
+		return false
+	return _can_grow(data) and not _roster_refuses(data) and not _is_fallen(data)
 
 
 # ---------------------------------------------------------------- fallen heroes
@@ -2615,7 +2793,7 @@ func _offer_pool() -> Array[CardData]:
 ## spells that only make them hit harder.
 func _suits(data: CardData) -> bool:
 	return data.fits_class(_class_id()) and data.min_act <= rules.content_world(act, floor_number()) \
-			and (places_heroes() or not data.only_buffs_hero_attacks())
+			and (places_heroes() or (not data.only_buffs_hero_attacks() and data.gear_rule == &""))
 
 
 ## Random unlocked cards. Heroes, combat cards (spells and player cards) and gear each get a
@@ -2708,11 +2886,19 @@ func _shop_offers(shown: Array[CardData], kept: Dictionary) -> Dictionary:
 	}
 
 
+## A shop always has a copy of one of your heroes, while that still does something.
+func _with_known_hero(offers: Array[CardData], group: Array) -> Array[CardData]:
+	var known := group.filter(_is_known_hero)
+	if not offers.is_empty() and not known.is_empty() and not offers.any(_is_known_hero):
+		offers[0] = known[rng.randi_range(0, known.size() - 1)]
+	return offers
+
+
 ## Hero offers. For a class that places none each is a totem with chance rules.totem_offer_share;
 ## with `both` there is at least one of either kind.
 func _hero_offers(group: Array, count: int, both: bool, shown: Array[CardData] = []) -> Array[CardData]:
 	if places_heroes():
-		return _shop_section(group, count, _is_known_hero, rules.known_hero_share, false, shown)
+		return _with_known_hero(_shop_section(group, count, _is_known_hero, rules.known_hero_share, false, shown), group)
 	var kinds: Array[Array] = [group.filter(func(c: CardData) -> bool: return not c.is_totem()),
 			group.filter(func(c: CardData) -> bool: return c.is_totem())]
 	var wanted: Array[int] = [0, 0]
@@ -2744,7 +2930,7 @@ func _shop_section(group: Array, count: int, known: Callable, share: float, by_r
 
 
 func _is_known_hero(data: CardData) -> bool:
-	return deck.any(func(own: CardInstance) -> bool: return own.data == data)
+	return deck.any(func(own: CardInstance) -> bool: return own.data == data or (own.uses_kit() and own.part == data))
 
 
 func _is_known_spell(data: CardData) -> bool:
@@ -3020,10 +3206,17 @@ func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
 		if rule == null or rule.needs == "":
 			continue
 		var alternatives := rule.needs.split("|", false)
+		if Array(alternatives).any(func(who: String) -> bool: return who.begins_with("cards:") and _has_cards_of(int(who.get_slice(":", 1)))):
+			continue
 		if not owned_heroes.any(func(hero: CardInstance) -> bool:
-				return Array(alternatives).any(func(who: String) -> bool: return RelicRules.fits(hero, who))):
+				return Array(alternatives).any(func(who: String) -> bool: return not who.begins_with("cards:") and RelicRules.fits(hero, who))):
 			return false
 	return true
+
+
+## Enough cards of an element in the deck for a relic that is about them.
+func _has_cards_of(element: int) -> bool:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card() and int(c.data.element) == element).size() >= 3
 
 
 # ---------------------------------------------------------------- charms

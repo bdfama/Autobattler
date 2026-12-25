@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"prismroot"
+display_name = "Rainbow Shot"
+slot = 0
+unit_class = 2
+stat = &"attack"
+pick = 1
+charge = 2
+combo_type = 0
+description = "A shot jumps over {bounces} enemies for {damage} damage {damage_sum}, each time in another element."
+values = {"bounces": 5.0, "damage_power": 0.8}
