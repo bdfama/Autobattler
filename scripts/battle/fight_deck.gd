@@ -41,7 +41,7 @@ func _init(p_rules: GameRules, cards: Array[CardInstance], p_hand_size: int, p_e
 		draw_less: int = 0) -> void:
 	rules = p_rules
 	rng = p_rng
-	hand_size = p_hand_size
+	hand_size = maxi(p_hand_size, 1) # Relics can take cards away, never all of them.
 	energy_per_hand = p_energy
 	_first_less = draw_less
 	pile.assign(cards)

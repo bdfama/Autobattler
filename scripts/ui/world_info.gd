@@ -22,9 +22,9 @@ static func big_icon_of(node: MapNode) -> Texture2D:
 	return load("res://art/icons/%s.png" % NODE_ICONS.get(node.type, "node_fight"))
 
 
-## "Fight 1", "Fight 2", "Epic" or "Boss".
+## "Fight", "Epic" or "Boss".
 static func role_of(node: MapNode) -> String:
-	return "Fight %d" % (node.floor_index + 1) if node.type == MapNode.Type.FIGHT else node.label()
+	return "Fight" if node.type == MapNode.Type.FIGHT else node.label()
 
 
 ## "2x Goblin, Shaman Lv2": equal enemies counted together.

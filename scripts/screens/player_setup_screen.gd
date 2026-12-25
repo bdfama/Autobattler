@@ -420,7 +420,7 @@ func _in_filter(card: CardData) -> bool:
 func _fill_deck() -> void:
 	for i in FILTER_GROUPS.size():
 		var group: int = FILTER_GROUPS[i]
-		var words := "In deck %d" % deck.size() if group < 0 else DeckGroups.text(deck, group)
+		var words := "In deck %d" % deck.size() if group < 0 else DeckGroups.text(deck, group, player_class)
 		var b := UiKit.button(words, _set_filter.bind(i), 100)
 		b.name = "Filter_%d" % i
 		b.toggle_mode = true
@@ -596,6 +596,8 @@ func _fill_close_up() -> void:
 	plus.name = "Plus"
 	plus.disabled = refused != ""
 	plus.tooltip_text = refused
+	if refused == "" and ContentLibrary.over_hero_limit(deck, shown_card, player_class):
+		plus.tooltip_text = "Make this your hero"
 	plus.position = at + Vector2(CardView.FULL_SIZE.x - 52, 0)
 	var number := UiKit.heading("%d/%d" % [count, limit], 20, UiKit.INK)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -615,7 +617,7 @@ func _set_filter(i: int) -> void:
 func _change(by: int) -> void:
 	notice = ""
 	if by > 0:
-		deck.append(shown_card)
+		DeckGroups.add(deck, player_class, shown_card)
 	else:
 		deck.erase(shown_card)
 	if CardDB.library.validate_deck(deck, player_class) == "":

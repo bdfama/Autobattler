@@ -634,7 +634,11 @@ func slot_refusal(card: CardInstance) -> String:
 
 ## Energy on top of what `card` costs. Own skills and bond cards are no cards of the deck.
 func extra_cost(card: CardInstance) -> int:
-	if is_own_skill(card) or is_bond_card(card):
+	if is_own_skill(card):
+		return 0
+	if relic_rules != null and relic_rules.has(&"weightless"):
+		return -card.get_cost()
+	if is_bond_card(card):
 		return 0
 	var extra := trick_rules.extra_cost() if trick_rules != null else 0
 	return extra if card.data.moves.is_empty() or fusion_rules == null else extra + fusion_rules.moves.extra_cost(self, card)
@@ -1548,6 +1552,9 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	if from_hand and hero_rules != null:
 		prism = hero_rules.prism_share(self)
 	var clicked := _chosen
+	var element_relics: ElementRelics = relic_rules.elements if relic_rules != null and from_hand else null
+	if element_relics != null:
+		element_relics.before_card(relic_rules)
 	_resolve_spell(card, aim, radius, from_hand, casts)
 	for again in extra:
 		if not finished:
@@ -1556,10 +1563,14 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 		_play_again(card, clicked, -1, prism)
 	if from_hand and fusion_rules != null and not finished:
 		fusion_rules.moves.note_card(self, card, clicked)
+	if element_relics != null:
+		if element_relics.repeats_card(self, relic_rules, int(card.data.element)):
+			_play_again(card, clicked, -1, 1.0)
+		element_relics.after_card(self, relic_rules, int(card.data.element))
 	_chosen = null
 	_spell_focus = null
 	end_skill(outer_skill)
-	mult.end_detonate()
+	_end_detonate()
 	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
 	if bond_rules != null:
 		bond_rules.on_card_played(self, card)
@@ -1733,7 +1744,7 @@ func outlook_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> Dictionary:
 func _outlook(element: int, cost: int, type: int, pairs := true) -> Dictionary:
 	var hits := mult.preview(element, cost, type)
 	var detonates := type == CardData.ComboType.DETONATE
-	var after := 1.0 if detonates else hits
+	var after := 1.0 if detonates and not mult.detonate_keeps else hits
 	var link := mult.link_of(element, type)
 	var pair := _pair_of(link) if pairs else null
 	return {"gain": after - mult.value(), "mult": hits * (mult.detonate_factor() if detonates else 1.0), "after": after,
@@ -1770,6 +1781,12 @@ func _count_card(element: int, cost: int, type: int, pairs := true) -> void:
 		boss_skills.on_card(element)
 	if pair != null:
 		_cast_pair(pair, link["kind"])
+
+
+## The Detonate that was just played is done.
+func _end_detonate() -> void:
+	if mult.end_detonate() and relic_rules != null:
+		relic_rules.elements.on_detonate(self, relic_rules)
 
 
 ## You cast the skill of a break, a Bridge or a merged spell (`level`, 0 = that of the world).
@@ -2640,7 +2657,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 		_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
 		_emit("skill_queued", {"unit": unit.id, "aim": aim})
 	_chosen = null
-	mult.end_detonate()
+	_end_detonate()
 	_check_end()
 	_sync_spots()
 	return true
@@ -4145,6 +4162,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	var element: int = _current_element if _current_element >= 0 else int(source.element)
 	if relic_rules != null:
 		element = relic_rules.hit_element(self, source, element, basic_attack)
+		if relic_rules.elements.tracking and target.team == Team.ENEMY:
+			relic_rules.elements.card_hits[target] = true
 	var damage := _scaled_hit(amount) * source.strength_factor()
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= rules.weak_factor
@@ -4434,7 +4453,7 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return mult.hit_value() if _mult_override < 0.0 else _mult_override
+	return (mult.hit_value() if _mult_override < 0.0 else _mult_override) * mult.damage_share
 
 
 ## Opposite elements (TeamMult.OPPOSITES) are strong against each other, both ways. An element

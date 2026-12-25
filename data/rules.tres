@@ -4,6 +4,14 @@
 
 [resource]
 script = ExtResource("15_p66nj")
+gold_factor = 1.5
+fast_win_gold = 10
+fast_win_turns = Array[int]([6, 8, 10])
+heal_price = 30
+remove_price = 40
+reroll_price = 15
+reroll_price_step = 5
+pack_price = 60
 enemy_hp_factor = 5.0
 elite_hp_factor = 2.6
 boss_hp_factor = 2.8

@@ -18,4 +18,6 @@ id = &"path_of_light"
 display_name = "Path of Light"
 art = ExtResource("art")
 rarity = 4
+start_choice = true
+element = 5
 effects = Array[ExtResource("1")]([SubResource("rule")])

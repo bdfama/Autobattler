@@ -31,7 +31,6 @@ func run() -> void:
 	_test_swap()
 	_test_swap_last_world()
 	_test_breaker()
-	_test_skip()
 	_test_epic()
 	_test_saves()
 	_test_ultimate()
@@ -93,11 +92,9 @@ func _test_encounters() -> void:
 		_start(&"warrior", p_seed)
 		var tricks := {}
 		for world in range(1, 5):
-			for place in [1, 2]:
-				var fight: int = state.map[place - 1].encounter.fight
-				if fight != 0 and fight != place:
-					bad["place"] = [p_seed, world, place]
-			var trick: TrickData = state.map[2].encounter.trick
+			if world == 1 and state.map[0].encounter.fight > 1:
+				bad["place"] = [p_seed, world]
+			var trick: TrickData = state.map[1].encounter.trick
 			if trick != null:
 				if tricks.has(trick.id):
 					bad["trick"] = [p_seed, world, trick.id]
@@ -128,9 +125,6 @@ func _test_swap() -> void:
 		and (later.has(new_id) or final == new_id), "swap: a later boss trades places")
 	t.check(state._ban_set(state.bans) != bans, "swap: other bans")
 	t.check(state.boss_swap_price() == 75, "swap: dearer the next time")
-	state.free_boss_swaps = 1
-	t.check(state.boss_swap_price() == 0 and state.swap_boss() and state.gold == 950 and state.free_boss_swaps == 0
-		and state.boss_swap_price() == 100, "swap: a free one first")
 	state.gold = 10
 	old = state.boss_encounter().id
 	t.check(not state.swap_boss() and state.boss_encounter().id == old and state.gold == 10, "swap: short of gold")
@@ -173,23 +167,12 @@ func _test_breaker() -> void:
 	t.check(not state.has_ban_breaker, "breaker: gone in the next world")
 
 
-func _test_skip() -> void:
-	_start()
-	state.current_node = 0
-	state.skip_bonus = {"id": &"boss_swap"}
-	var gold: int = state.gold
-	t.check(state.skip_fight() and state.free_boss_swaps == 1 and state.gold == gold and state.skip_offer.is_empty(),
-		"skip: a free boss swap")
-	state.start_next_act()
-	t.check(state.free_boss_swaps == 1, "skip: it stays until used")
-
-
 func _test_epic() -> void:
 	_start()
 	var rules: GameRules = state.rules
-	var list: Array = state.choices_ahead().get(2, []).map(func(c: Dictionary) -> StringName: return c["id"])
+	var list: Array = state.choices_ahead().get(1, []).map(func(c: Dictionary) -> StringName: return c["id"])
 	t.check(not list.has(&"relic"), "epic: no relic announced")
-	state.current_node = 2
+	state.current_node = 1
 	state.gold = 30
 	var encounter: EncounterData = state.current_encounter()
 	var won: int = state.roll_battle_gold()
@@ -214,17 +197,16 @@ func _test_saves() -> void:
 	_shop()
 	state.buy_ban_breaker()
 	state.swap_boss()
-	state.free_boss_swaps = 2
 	var bans: Array = state.bans.duplicate(true)
 	var tricks: Array = state.used_tricks.duplicate()
 	saver.checkpoint("shop")
 	t.check(saver.resume() == "shop" and state.bans == bans and state.used_tricks == tricks and state.has_ban_breaker
-		and state.boss_swaps == 1 and state.free_boss_swaps == 2, "bans: saved")
+		and state.boss_swaps == 1, "bans: saved")
 	state.bans.clear()
 	saver.checkpoint("shop")
 	var text := FileAccess.get_file_as_string(saver.file_path)
 	var data: Dictionary = JSON.parse_string(text)
-	for key: String in ["bans", "used_tricks", "boss_swaps", "free_boss_swaps", "has_ban_breaker", "last_gold_lost"]:
+	for key: String in ["bans", "used_tricks", "boss_swaps", "has_ban_breaker", "last_gold_lost"]:
 		data["state"].erase(key)
 	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(JSON.stringify(data))
 	t.check(saver.resume() == "shop" and state.bans.size() == 1 and state.boss_swaps == 0, "bans: an old save rolls them")

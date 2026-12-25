@@ -1,0 +1,101 @@
+extends RefCounted
+## David's economy and one-hero deck: gold, fast wins, the hero limit, old decks and ready decks.
+## Part of tests/run_tests.gd.
+
+var t ## The test run: check(), card() and lib.
+var run_state: Node
+var save: Node
+var db: Node
+var warrior: PlayerClassData
+
+
+func _init(p_tests) -> void:
+	t = p_tests
+	run_state = t.root.get_node("RunState")
+	save = t.root.get_node("SaveManager")
+	db = t.root.get_node("CardDB")
+	warrior = db.library.classes[&"warrior"]
+
+
+func run() -> void:
+	var player_file: String = save.SAVE_PATH
+	var had_save := FileAccess.file_exists(player_file)
+	var before := FileAccess.get_file_as_bytes(player_file) if had_save else PackedByteArray()
+	var decks: Dictionary = save.saved_decks.duplicate()
+	var named: Dictionary = save.named_decks.duplicate()
+	save.saved_decks.clear()
+	_test_prices()
+	_test_gold()
+	_test_old_decks()
+	_test_codes()
+	_test_ready_decks()
+	save.saved_decks = decks
+	save.named_decks = named
+	if had_save:
+		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
+
+
+func _test_prices() -> void:
+	var rules: GameRules = db.rules
+	t.check(warrior.starting_gold == 100 and rules.pack_price == 60 and rules.remove_price == 40 and rules.heal_price == 30
+		and rules.reroll_price == 15 and rules.reroll_price_step == 5, "David's gold and the shop prices")
+	var prices: Array = [CardData.Rarity.COMMON, CardData.Rarity.UNCOMMON, CardData.Rarity.RARE, CardData.Rarity.EPIC,
+		CardData.Rarity.LEGENDARY].map(func(r: int) -> int: return CardData.DEFAULT_PRICES[r])
+	t.check(prices == [45, 55, 70, 100, 130], "card prices: %s" % [prices])
+
+
+func _test_gold() -> void:
+	run_state.start_run(warrior, 3)
+	run_state.current_node = 0
+	var encounter: EncounterData = db.library.encounters[&"golem_pair"]
+	run_state.map[0].encounter = encounter
+	var rolled: int = run_state.roll_battle_gold()
+	t.check(rolled >= roundi(encounter.gold_min * 1.5) and rolled <= roundi(encounter.gold_max * 1.5), "encounter gold x1.5: %d" % rolled)
+	var limit: int = run_state.rules.fast_win_turns[encounter.kind]
+	t.check(run_state.fast_gold(limit - 2) == 20 and run_state.fast_gold(limit) == 0 and run_state.fast_gold(limit + 3) == 0
+		and run_state.fast_gold(0) == 0, "10 gold per turn under the limit")
+	var gold: int = run_state.gold
+	run_state.note_pace(limit - 3, 30.0)
+	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+	t.check(run_state.last_fast_gold == 30 and run_state.gold == gold + run_state.last_gold_reward + run_state.last_interest + 30,
+		"a fast win pays once, on top")
+	run_state.current_node = 0
+	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+	t.check(run_state.last_fast_gold == 0, "nothing without noted turns")
+
+
+func _test_old_decks() -> void:
+	var old := PackedStringArray(["strike", "strike", "strike", "strike", "fire_strike", "fire_strike", "water_strike", "water_strike",
+		"berserk", "tidal_guard", "war_cry", "fire_attack", "concussion", "flame_edge", "cryo_frame", "wildspark", "bloom_engine",
+		"nullwing", "briarwyn"])
+	save.saved_decks["warrior"] = old
+	var deck: Array[CardData] = save.get_deck(warrior)
+	t.check(db.library.validate_deck(deck, warrior) == "" and deck.has(t.card("cryo_frame")) and ContentLibrary.hero_count(deck) == 1
+		and deck.has(t.card("war_cry")) and save.saved_decks["warrior"] == old, "an old deck keeps its first hero, the save stays")
+	save.named_decks = {"warrior": [{"name": "Old", "cards": Array(old)}]}
+	var kept: Array[CardData] = save.kept_deck(warrior, "Old")
+	t.check(ContentLibrary.hero_count(kept) == 1 and kept.has(t.card("cryo_frame")) and kept.size() == warrior.deck_size()
+		and save.named_decks["warrior"][0]["cards"].size() == old.size(), "a named deck too, without losing it")
+	var two: Array[CardData] = save.starting_deck(warrior)
+	two[two.find(t.card("war_cry"))] = t.card("cryo_frame")
+	t.check(db.library.validate_deck(two, warrior).contains("exactly 1 hero"), "two heroes are refused")
+
+
+func _test_codes() -> void:
+	var deck: Array[CardData] = save.starting_deck(warrior)
+	deck[deck.find(t.card("war_cry"))] = t.card("cryo_frame")
+	var read := DeckCode.decode(DeckCode.encode(deck, warrior), db.library)
+	t.check(read["extra"] == 1 and ContentLibrary.hero_count(read["deck"]) == 1, "a code with two heroes drops one")
+
+
+func _test_ready_decks() -> void:
+	save.saved_decks.clear()
+	var list: Array = save.ready_decks(warrior)
+	t.check(list.size() == 6 and save.ready_decks(db.library.classes[&"mage"]).is_empty(), "six ready decks for David")
+	for entry: Dictionary in list:
+		var deck: Array[CardData] = save.ready_deck(warrior, entry["name"])
+		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 11,
+			"%s is valid: %s" % [entry["name"], db.library.validate_deck(deck, warrior)])
+		t.check(deck.all(func(c: CardData) -> bool: return not c.shelved and c.fits_class(&"warrior") and c.unlocked_by_default),
+			"%s: only cards you have" % entry["name"])
+	t.check(save.ready_deck(warrior, "Nothing").is_empty() and save.saved_decks.is_empty(), "never written into the save")

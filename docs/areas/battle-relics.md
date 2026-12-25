@@ -25,3 +25,4 @@
 - Bounty / Plunder numbers in `HeroClassData` (`gold_text`), a merged hero has both classes; boss and champion kills x`gold_boss_factor`, Plunder at most `gold_attack_payouts` per hero. Summoned and taken-over units neither pay nor earn.
 - `use_gold(recipe_gold, per_right)` (PlayerClassData) pays whole recipes; `CardData.gold_in_recipe` pays in the slot when the brew is a recipe, in any order, `gold_on_kill` for kills by the card's own effects (not zones or DoT).
 - Event `gold` {unit, at, amount, kind: kill / attacks / recipe / card}; `gold_earned()`, `gold_rows()`, `unlock_facts()["gold"]`. The run does not add it to its gold here.
+- Start relics (`RelicData.start_choice`, `tests/start_relic_tests.gd`): the element ones act on every card from your hand in `ElementRelics.before_card` / `after_card` (hero SKILLs don't count); `TeamMult.wild` / `detonate_keeps` / `damage_share` carry Wild Deck and Endless Fuse, Weightless Deck is a negative `extra_cost`.

@@ -1,10 +1,13 @@
 class_name DeckShelf
 extends ColorRect
 ## Your kept decks of one Player: keep the deck of the screen under a name, load one or throw it
-## away. The starter deck is always at the bottom.
+## away. The starter deck is below them, then the ready-made decks that come with the game
+## (node "Ready_<i>"; none for some Players).
 
 const WIDTH := 600
 const NAME_LETTERS := 24
+const LIST_HEIGHT := 430.0
+const FACE := 52.0
 
 var _player_class: PlayerClassData
 var _deck: Array[CardData] = []
@@ -58,7 +61,7 @@ func _ready() -> void:
 	_note.name = "Note"
 	column.add_child(_note)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(WIDTH, 300)
+	scroll.custom_minimum_size = Vector2(WIDTH, LIST_HEIGHT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	_list = VBoxContainer.new()
@@ -91,6 +94,56 @@ func _fill() -> void:
 	for entry: Dictionary in SaveManager.decks_of(_player_class):
 		_list.add_child(_row(entry["name"], SaveManager.kept_deck(_player_class, entry["name"]), true))
 	_list.add_child(_row("Starter deck", SaveManager.starting_deck(_player_class), false))
+	var ready_made: Array = SaveManager.ready_decks(_player_class)
+	if ready_made.is_empty():
+		return
+	var head := UiKit.heading("Ready-made", 20)
+	head.name = "ReadyHead"
+	_list.add_child(head)
+	for i in ready_made.size():
+		_list.add_child(_ready_row(i, ready_made[i]["name"], ready_made[i]["text"]))
+
+
+## A deck that comes with the game: its hero, name and one line, and "Load".
+func _ready_row(index: int, deck_name: String, text: String) -> Control:
+	var cards := SaveManager.ready_deck(_player_class, deck_name)
+	var row := HBoxContainer.new()
+	row.name = "Ready_%d" % index
+	row.add_theme_constant_override("separation", 10)
+	var face := Control.new()
+	face.name = "Face"
+	face.custom_minimum_size = Vector2(FACE, FACE)
+	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(face)
+	for card in cards:
+		if ContentLibrary.is_hero(card):
+			var origin := RunState.offered_origin(card)
+			var picture: Control = PortraitView.create(card.unit, Vector2(FACE, FACE), origin)
+			if picture == null:
+				picture = PieceIcon.make_picture(card, int(FACE))
+			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			face.add_child(picture)
+			face.tooltip_text = card.display_name
+			break
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(words)
+	var title := UiKit.heading(deck_name, 18, UiKit.INK)
+	title.name = "Name"
+	words.add_child(title)
+	var line := UiKit.label(text, 15, UiKit.MUTED)
+	line.name = "Text"
+	line.clip_text = true
+	words.add_child(line)
+	var use := UiKit.button("Load", func() -> void:
+		_on_load.call(cards, "Loaded %s." % deck_name)
+		queue_free(), 100)
+	use.name = "Load"
+	use.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(use)
+	return row
 
 
 func _row(deck_name: String, cards: Array[CardData], own: bool) -> Control:

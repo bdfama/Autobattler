@@ -25,7 +25,7 @@ const COINS: Array[int] = [4, 10, 18, 34]
 
 var state: State = State.INTRO
 var _chest: Dictionary
-var _contents: Dictionary ## relics, sure_relics, cards, picks, extra
+var _contents: Dictionary ## relics, epic, legendary, cards, picks, extra
 var _grade: int
 var _tint: Color
 var _time := 0.0
@@ -66,6 +66,16 @@ static func clock(seconds: int) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
+## "Choose 1 of 3 Epic relics"; with a Legendary both are named. Lower ones only fill up when
+## there are no more Epics, then no grade is promised.
+static func relics_text(count: int, epic: int, legendary: int) -> String:
+	if epic == count:
+		return "Choose 1 of %d Epic relics" % count
+	if legendary > 0 and epic + legendary == count:
+		return "Choose 1 of %d relics: %d Epic, %d Legendary" % [count, epic, legendary]
+	return "Choose 1 of %d relics" % count
+
+
 ## What the class above `grade` gives extra, "" for S.
 static func next_class_text(rules: GameRules, grade: int) -> String:
 	if grade >= ChestRating.Grade.S:
@@ -77,7 +87,7 @@ static func next_class_text(rules: GameRules, grade: int) -> String:
 		parts.append("+%d gold" % gold)
 	for entry: Array in [
 			[rules.chest_relic_options, "+%d relic to choose from", "+%d relics to choose from"],
-			[rules.chest_sure_relics, "+%d sure Rare relic", "+%d sure Rare relics"],
+			[rules.chest_legendary_relics, "+%d Legendary relic", "+%d Legendary relics"],
 			[rules.chest_card_options, "+%d card to choose from", "+%d cards to choose from"],
 			[rules.chest_card_picks, "+%d card to take", "+%d cards to take"]]:
 		var more: int = entry[0][up] - entry[0][grade]
@@ -224,9 +234,7 @@ func _add_list() -> void:
 	if relics > 0:
 		var icon := UiKit.icon("skill")
 		icon.texture = load(ChoiceKit.RELIC_ICON)
-		var sure := int(_contents.get("sure_relics", 0))
-		_add_line("Relics", icon, "Choose 1 of %d relics%s" % [relics,
-				", all Rare or better" if sure >= relics else (", %d Rare or better" % sure if sure > 0 else "")])
+		_add_line("Relics", icon, relics_text(relics, int(_contents.get("epic", 0)), int(_contents.get("legendary", 0))))
 	var cards := int(_contents.get("cards", 0))
 	if cards > 0:
 		var icon := UiKit.icon("skill")

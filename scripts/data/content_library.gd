@@ -87,7 +87,24 @@ func validate_deck(deck: Array[CardData], player_class: PlayerClassData) -> Stri
 	for card: CardData in counts:
 		if counts[card] > max_copies(card, player_class):
 			return copy_refusal(card, player_class)
+	if player_class.hero_limit > 0 and hero_count(deck) != player_class.hero_limit:
+		return "%s decks have exactly %d hero%s." % [player_class.display_name, player_class.hero_limit,
+				"" if player_class.hero_limit == 1 else "es"]
 	return ""
+
+
+## A hero card, not a totem.
+static func is_hero(card: CardData) -> bool:
+	return card.kind == CardData.Kind.HERO and not card.is_totem()
+
+
+static func hero_count(deck: Array[CardData]) -> int:
+	return deck.filter(is_hero).size()
+
+
+## True if the class limits its heroes and `deck` has no room for this one.
+static func over_hero_limit(deck: Array[CardData], card: CardData, player_class: PlayerClassData) -> bool:
+	return player_class.hero_limit > 0 and is_hero(card) and hero_count(deck) >= player_class.hero_limit
 
 
 ## Copies of this card a deck you build may hold. Own cards of the class are fixed; during a run

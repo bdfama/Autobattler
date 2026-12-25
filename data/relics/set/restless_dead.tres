@@ -18,5 +18,6 @@ id = &"restless_dead"
 display_name = "Restless Dead"
 art = ExtResource("art")
 rarity = 3
+element = 4
 needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

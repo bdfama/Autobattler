@@ -3,12 +3,23 @@ extends RefCounted
 ## The relics that make a deck of one element (data/relics/set), part of RelicRules:
 ## Fire (scorched, hellmouth), Water (frozen_tide), Earth (challenger), Dark (restless),
 ## Light (halo_bridge, path_of_light: TeamMult), Lightning (storm_engine, chain_conductor).
+## The start relics of an element act on every card played from your hand (before_card / after_card):
+## phoenix, tidal_rain, thorn_crown, conductor and dark_storm. A card that goes off again counts once.
+## endless_fuse, wild_deck and weightless work in TeamMult and BattleSim.
 
 ## Rules that need the burning ground or the taunt of HeroMoves.
 const WITH_MOVES: Array[StringName] = [&"scorched", &"challenger"]
 
 ## Challenger's Mark: the hero all enemies attack. Stays until you choose another.
 var marked: BattleUnit = null
+## Phoenix Feather: the enemies the card that resolves now hits, filled by BattleSim.deal_damage.
+var tracking := false
+var card_hits: Dictionary = {}
+## Tidal Pearl: percent more Water damage.
+var rain := 0.0
+## Dark cards played this fight.
+var dark_cards := 0
+var _fight_lightning := 0
 var _lightning_cards := 0
 var _turn := -1
 var _repeating := false
@@ -22,6 +33,9 @@ static func needs_moves(rules: RelicRules) -> bool:
 func on_start(sim: BattleSim, rules: RelicRules) -> void:
 	sim.mult.bridge_pays = rules.has(&"halo_bridge")
 	sim.mult.bridge_element = CardData.Element.LIGHT if rules.has(&"path_of_light") else -1
+	sim.mult.detonate_keeps = rules.has(&"endless_fuse")
+	sim.mult.wild = rules.has(&"wild_deck")
+	sim.mult.damage_share = 1.0 - rules.val_or(&"wild_deck", "cost_dealt") / 100.0
 	draw_enemies(sim, rules)
 
 
@@ -81,6 +95,115 @@ func on_card(sim: BattleSim, rules: RelicRules, element: int) -> void:
 		sim.request_energy(int(rules.val(&"storm_engine", "energy")))
 		sim.request_draw(int(rules.val(&"storm_engine", "draw")))
 		rules._flash(sim, &"storm_engine")
+
+
+## The card from your hand starts to resolve.
+func before_card(rules: RelicRules) -> void:
+	tracking = rules.has(&"phoenix")
+	card_hits.clear()
+
+
+## The card from your hand did its work. True when it goes off once more (Storm Conductor).
+func repeats_card(sim: BattleSim, rules: RelicRules, element: int) -> bool:
+	if element != CardData.Element.LIGHTNING or not rules.has(&"conductor") or sim.finished:
+		return false
+	_fight_lightning += 1
+	if _fight_lightning % int(rules.val(&"conductor", "every")) != 0:
+		return false
+	rules._flash(sim, &"conductor")
+	return true
+
+
+## What a card of an element adds once it is done.
+func after_card(sim: BattleSim, rules: RelicRules, element: int) -> void:
+	tracking = false
+	if sim.finished:
+		return
+	match element:
+		CardData.Element.FIRE:
+			_phoenix(sim, rules)
+		CardData.Element.WATER:
+			_rain(sim, rules)
+		CardData.Element.EARTH:
+			_thorns(sim, rules)
+		CardData.Element.DARK:
+			if rules.has(&"dark_storm"):
+				dark_cards += 1
+				rules._flash(sim, &"dark_storm")
+
+
+func _phoenix(sim: BattleSim, rules: RelicRules) -> void:
+	if not rules.has(&"phoenix"):
+		return
+	var targets: Array = card_hits.keys()
+	if targets.is_empty():
+		var foes := sim.living(BattleSim.Team.ENEMY)
+		if not foes.is_empty():
+			targets = [sim._closest_to_source(sim.commander, foes)]
+	var previous := rules._as(sim, &"phoenix")
+	var caster := sim._caster
+	sim._caster = sim.commander
+	for foe: BattleUnit in targets:
+		if foe.is_alive():
+			sim.add_status(foe, BattleUnit.Status.BURN, int(rules.val(&"phoenix", "burn")))
+	sim._caster = caster
+	sim.restore_source(previous)
+	rules._flash(sim, &"phoenix")
+
+
+func _rain(sim: BattleSim, rules: RelicRules) -> void:
+	if not rules.has(&"tidal_rain"):
+		return
+	rain = minf(rain + rules.val(&"tidal_rain", "damage"), rules.val(&"tidal_rain", "max"))
+	var previous := rules._as(sim, &"tidal_rain")
+	for unit in _heroes(sim) + ([sim.commander] as Array[BattleUnit]):
+		if unit.is_alive() and sim.wants_heal(unit):
+			sim.heal(unit, maxi(roundi(unit.max_hp * rules.val(&"tidal_rain", "heal") / 100.0), 1), unit)
+	sim.restore_source(previous)
+	rules._flash(sim, &"tidal_rain")
+
+
+func _thorns(sim: BattleSim, rules: RelicRules) -> void:
+	if not rules.has(&"thorn_crown"):
+		return
+	var previous := rules._as(sim, &"thorn_crown")
+	for unit in _heroes(sim) + ([sim.commander] as Array[BattleUnit]):
+		if unit.is_alive():
+			sim.add_status(unit, BattleUnit.Status.THORNS, int(rules.val(&"thorn_crown", "thorns")))
+	sim.restore_source(previous)
+	rules._flash(sim, &"thorn_crown")
+
+
+## Damage of the dark storm on every enemy when a turn ends, before the Mult.
+func storm_damage(sim: BattleSim, rules: RelicRules) -> int:
+	return roundi(rules.val_or(&"dark_storm", "growth") * dark_cards * sim.card_power)
+
+
+## Eclipse Battery: the storm of this turn.
+func storm(sim: BattleSim, rules: RelicRules) -> void:
+	var amount := storm_damage(sim, rules)
+	if amount <= 0:
+		return
+	var previous := rules._as(sim, &"dark_storm")
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		sim.relic_damage(sim.commander, foe, amount, CardData.Element.DARK)
+	sim.restore_source(previous)
+	rules._flash(sim, &"dark_storm")
+
+
+## Endless Fuse: what a Detonate costs You; never the last HP.
+func on_detonate(sim: BattleSim, rules: RelicRules) -> void:
+	if not rules.has(&"endless_fuse") or not sim.commander.is_alive():
+		return
+	var you := sim.commander
+	var loss := mini(maxi(roundi(you.max_hp * rules.val(&"endless_fuse", "cost_hp") / 100.0), 1), you.hp - 1)
+	if loss <= 0:
+		return
+	var previous := rules._as(sim, &"endless_fuse")
+	you.hp -= loss
+	sim.report_hp(you, "Endless Fuse", -loss)
+	sim.restore_source(previous)
+	rules._flash(sim, &"endless_fuse")
 
 
 ## Restless Dead: a Dark SKILL goes off again on random targets, once more for each boss beaten.

@@ -1,6 +1,6 @@
 extends Control
-## The world screen: the four fights of this world side by side, your team and the run below.
-## Only the next fight can be fought (or fight 2 skipped, for the bonus on its card).
+## The world screen: the fights of this world side by side, your team and the run below.
+## Only the next fight can be fought.
 
 
 const ICONS := "res://art/icons/"
@@ -9,8 +9,8 @@ const TEAM_AT := Vector2(18, 576)
 const TEAM_SIDE := 50.0
 const TEAM_STEP := 66.0
 const TEAM_SLOTS := 6
-const CARD_AT := Vector2(16, 100)
-const CARD_GAP := 16.0
+const CARD_TOP := 100.0
+const CARD_GAP := 28.0
 const BAR_AT := Vector2(424, 578)
 
 var _cards: Array[DestinationCard] = []
@@ -41,8 +41,8 @@ func _ready() -> void:
 	RunState.changed.connect(_update_team)
 	CharmPicker.open_offer(self)
 	RecipePagePicker.open_offer(self)
-	_open_skip_offer()
-	PickScreen.open_pick(self) # On top: nothing else until the picks are made.
+	if PickScreen.open_pick(self) == null: # On top: nothing else until the picks are made.
+		LevelUpPicker.open_if_pending(self) # The hero of the deck may still have its choice.
 	AwakeningPopup.open_if_new(self) # Over all of them, with the keys: first the news of the boss.
 
 
@@ -83,13 +83,15 @@ func _add_heading() -> void:
 	add_child(which)
 
 
+## The fights side by side, centred.
 func _add_cards() -> void:
+	var count := RunState.map.size()
+	var left := roundf((1280.0 - count * DestinationCard.WIDTH - (count - 1) * CARD_GAP) / 2.0)
 	for node in RunState.map:
 		var card := DestinationCard.new().setup(node)
-		card.position = CARD_AT + Vector2(node.floor_index * (DestinationCard.WIDTH + CARD_GAP),
-			-DestinationCard.RAISE if card.state == &"next" else 0.0)
+		card.position = Vector2(left + node.floor_index * (DestinationCard.WIDTH + CARD_GAP),
+			CARD_TOP - (DestinationCard.RAISE if card.state == &"next" else 0.0))
 		card.fight_chosen.connect(_fight)
-		card.skip_chosen.connect(_skip)
 		add_child(card)
 		_cards.append(card)
 
@@ -162,77 +164,6 @@ func _fight() -> void:
 	_leaving = true
 	RunState.changed.disconnect(_update_team)
 	EventBus.go_to(RunState.enter_node(options[0]))
-
-
-## Passes fight 2; the map opens again (and saves), with the choice of its bonus if it has one.
-func _skip() -> void:
-	if _leaving or not RunState.can_skip():
-		return
-	_leaving = true
-	RunState.changed.disconnect(_update_team)
-	RunState.skip_fight()
-	Sfx.play("coin")
-	EventBus.go_to("map")
-
-
-## The bonus of a skipped fight that waits for a choice, also in a loaded save.
-func _open_skip_offer() -> void:
-	if RunState.skip_offer.is_empty():
-		return
-	var kind: StringName = RunState.skip_offer["kind"]
-	var options: Array = RunState.skip_offer["options"]
-	match kind:
-		&"relic":
-			var choice := FreeChoice.new().setup({"kind": &"relic", "options": options, "picks": 1}, 1,
-				func(option: Resource) -> void: _take_offer(options.find(option)))
-			choice.leave = _drop_offer
-			add_child(choice)
-		&"recipes":
-			var recipes: Array[RecipeData] = []
-			recipes.assign(options)
-			var pages := RecipePagePicker.new().setup("Choose a page", recipes,
-				func(index: int) -> bool: return _take_offer(index), RunState.drop_skip_offer)
-			pages.finished.connect(func(_message: String) -> void: _reload())
-			add_child(pages)
-		&"charms":
-			var charms: Array[CharmData] = []
-			charms.assign(options)
-			var picker := CharmPicker.new().setup(PackPicker.TITLES[&"charms"], charms,
-				func(index: int, replace: int) -> bool: return _take_offer(index, replace))
-			picker.skip_action = RunState.drop_skip_offer
-			picker.finished.connect(func(_message: String) -> void: _reload())
-			add_child(picker)
-		_:
-			var cards: Array[CardData] = []
-			cards.assign(options)
-			var pack := PackPicker.new().setup(kind, cards)
-			pack.take = func(index: int) -> String: return RunState.take_skip_offer(index)
-			pack.finished.connect(func(message: String) -> void:
-				if message == "":
-					RunState.drop_skip_offer()
-				if LevelUpPicker.open_if_pending(self, _reload) == null:
-					_reload())
-			add_child(pack)
-
-
-func _take_offer(index: int, replace := -1) -> bool:
-	if RunState.take_skip_offer(index, replace) == "":
-		return false
-	if RunState.skip_offer.is_empty() and get_node_or_null("FreeChoice") != null:
-		_reload()
-	return true
-
-
-func _drop_offer() -> void:
-	RunState.drop_skip_offer()
-	_reload()
-
-
-## The same screen again, with what was gained.
-func _reload() -> void:
-	if not is_inside_tree():
-		return
-	EventBus.go_to("map")
 
 
 ## The heroes you have played, then the wounded ones on the bench,

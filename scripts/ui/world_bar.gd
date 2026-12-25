@@ -6,8 +6,8 @@ extends Control
 const HEIGHT := 134.0
 const GAP := 8.0
 const DOT := 14.0
-const DOT_COLORS := {&"done": Color("7fd96b"), &"now": Color("ffc94a"), &"ahead": Color("496566"), &"skipped": Color("9a7ad0")}
-const DOT_WORDS := {&"done": "won", &"now": "next", &"ahead": "to come", &"skipped": "skipped"}
+const DOT_COLORS := {&"done": Color("7fd96b"), &"now": Color("ffc94a"), &"ahead": Color("496566")}
+const DOT_WORDS := {&"done": "won", &"now": "next", &"ahead": "to come"}
 
 
 ## The worlds shown.
@@ -17,25 +17,17 @@ static func worlds() -> Array:
 	return range(1, RunState.rules.worlds_per_run + 1)
 
 
-## One state per fight of `world`: &"done", &"now", &"ahead" or &"skipped".
+## One state per fight of `world`: &"done", &"now", &"ahead".
 static func dots(world: int) -> Array[StringName]:
 	var result: Array[StringName] = []
 	var count := RunState.act_floors()
 	if world == RunState.act:
 		for node in RunState.map:
 			var state := DestinationCard.state_of(node.index)
-			result.append({&"won": &"done", &"skipped": &"skipped", &"next": &"now", &"later": &"ahead"}[state])
+			result.append({&"won": &"done", &"next": &"now", &"later": &"ahead"}[state])
 		return result
-	# A past world: a fight missing from the log of a logged world was skipped.
-	var won := {}
-	for fight: Dictionary in RunState.fights():
-		if int(fight["act"]) == world:
-			won[int(fight["floor"])] = true
 	for i in count:
-		var state: StringName = &"ahead"
-		if world < RunState.act:
-			state = &"skipped" if i == 1 and not won.is_empty() and not won.has(2) else &"done"
-		result.append(state)
+		result.append(&"done" if world < RunState.act else &"ahead")
 	return result
 
 
@@ -105,9 +97,7 @@ func _block(world: int, wide: float) -> Panel:
 		for i in states.size():
 			var center := Vector2(i * (DOT + 10.0) + DOT / 2.0, DOT / 2.0)
 			row.draw_circle(center, DOT / 2.0 + 2.0, UiKit.OUTLINE)
-			row.draw_circle(center, DOT / 2.0, DOT_COLORS[states[i]])
-			if states[i] == &"skipped":
-				row.draw_line(center + Vector2(-5, 5), center + Vector2(5, -5), UiKit.OUTLINE, 2.0))
+			row.draw_circle(center, DOT / 2.0, DOT_COLORS[states[i]]))
 	block.add_child(row)
 	_add_boss(block, boss_of(world))
 	var said := UiKit.label(gives(world), 14, UiKit.INK if world >= RunState.act else UiKit.MUTED)

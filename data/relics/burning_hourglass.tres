@@ -26,4 +26,5 @@ id = &"burning_hourglass"
 display_name = "Burning Hourglass"
 art = ExtResource("art")
 rarity = 1
+element = 3
 effects = Array[ExtResource("1_relic")]([SubResource("Relic_2")])

@@ -11,13 +11,15 @@ extends Control
 ## Section key, sign, center x, top of the sign.
 const SECTIONS := [
 	["heroes", "Heroes", 320.0, 138.0], ["gear", "Items", 640.0, 138.0], ["cards", "Deck cards", 960.0, 138.0],
-	["relics", "Relics", 320.0, 350.0], ["pack", "Packs", 640.0, 350.0], ["services", "Service", 960.0, 350.0],
+	["relics", "Relics", 320.0, 362.0], ["pack", "Packs", 640.0, 362.0], ["services", "Service", 960.0, 362.0],
 ]
 ## Distance between the centers of two tiles on a shelf.
 const SPACING := 152.0
-## From the top of the sign to the tiles, and the height of a place (tile and price).
+## From the top of the sign to the tiles, and the height of a place (tile, price and the
+## "Fits your build" mark under it).
 const SIGN_STEP := 36.0
-const SLOT_HEIGHT := 164.0
+const SLOT_HEIGHT := 184.0
+const FITS_AT := OfferTile.SIDE + 34.0
 ## Room between two shelves, and between two things on the counter.
 const SHELF_GAP := 16.0
 const COUNTER_LEFT := 70.0
@@ -117,15 +119,17 @@ func _roll_origins() -> void:
 
 
 func _note_free() -> void:
-	_chest_contents = {"relics": 0, "cards": 0, "picks": 0, "sure_relics": 0, "extra": ""}
+	_chest_contents = {"relics": 0, "cards": 0, "picks": 0, "epic": 0, "legendary": 0, "extra": ""}
 	for offer in _free:
 		var count: int = (offer["options"] as Array).size()
 		match offer["kind"]:
 			&"relic":
 				_chest_contents["relics"] = count
-				var sure: int = (offer["options"] as Array).filter(func(r: RelicData) -> bool:
-					return UiKit.RARITY_GRADE[r.rarity] >= UiKit.RARITY_GRADE[CardData.Rarity.RARE]).size()
-				_chest_contents["sure_relics"] = mini(sure, int(RunState.boss_chest.get("sure_relics", 0)))
+				for relic: RelicData in offer["options"]:
+					if relic.rarity == CardData.Rarity.EPIC:
+						_chest_contents["epic"] += 1
+					elif relic.rarity == CardData.Rarity.LEGENDARY:
+						_chest_contents["legendary"] += 1
 			&"card":
 				_card_picks = offer["picks"]
 				_chest_contents["cards"] = count
@@ -274,6 +278,19 @@ func _fill_card(slot: Control, key: String, index: int) -> void:
 		slot.add_child(_price_plate(-1, full if _roster_full(card) else "Max level"))
 		return
 	slot.add_child(_price_plate(card.get_shop_price()))
+	_mark_fits(slot, card)
+
+
+## Under the price of an offer that goes with your build.
+func _mark_fits(slot: Control, thing: Resource) -> void:
+	if not RunState.fits_build(thing):
+		return
+	var mark := OfferTile.fits_mark()
+	# Only in the tree the theme's font gives the real size.
+	mark.ready.connect(func() -> void:
+		mark.size = mark.get_combined_minimum_size()
+		mark.position = Vector2(roundf((OfferTile.SIDE - mark.size.x) / 2.0), FITS_AT))
+	slot.add_child(mark)
 
 
 ## A hero of yours that died, to buy back as it was.
@@ -319,7 +336,8 @@ func _fill_relic(slot: Control, index: int) -> void:
 	tile.pressed.connect(_open_relic.bind(index))
 	slot.add_child(tile)
 	_mark_locked(tile)
-	slot.add_child(_price_plate(RunState.rules.relic_price))
+	slot.add_child(_price_plate(RunState.relic_price(relic)))
+	_mark_fits(slot, relic)
 
 
 func _fill_pack(slot: Control, index: int) -> void:
@@ -597,7 +615,7 @@ func _reroll() -> void:
 			shown.append_array(_offers[key])
 	_offers = RunState.shop_offers(shown)
 	_roll_origins()
-	_relics = RunState.random_relics(RunState.rules.shop_relics, _relics)
+	_relics = RunState.shop_relics(_relics)
 	for key: String in _sold.keys():
 		if not key.begins_with("pack"):
 			_sold.erase(key)
@@ -788,8 +806,8 @@ func _buy(key: String, index: int) -> void:
 func _buy_relic(index: int) -> void:
 	if _sold.has("relics%d" % index):
 		return
-	if RunState.spend_gold(RunState.rules.relic_price):
-		var relic := _relics[index]
+	var relic := _relics[index]
+	if RunState.spend_gold(RunState.relic_price(relic)):
 		RunState.add_relic(relic)
 		Sfx.play("coin")
 		Sfx.play("relic")

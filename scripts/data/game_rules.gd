@@ -11,7 +11,7 @@ const CHARGE_PER_MANA := 2
 ## Worlds with content of their own: cards and enemies go up to this `min_act`.
 const CONTENT_WORLDS := 3
 ## In a shorter run the content of the missing worlds joins from this floor of the last world.
-const LATE_CONTENT_FLOOR := 3
+const LATE_CONTENT_FLOOR := 2
 
 @export_group("Player")
 @export var energy_per_round: int = 3
@@ -52,7 +52,7 @@ const LATE_CONTENT_FLOOR := 3
 
 @export_group("Map")
 ## Places of a world, in one line: fights, then the elite, then the boss.
-@export var map_floors: int = 4
+@export var map_floors: int = 3
 ## Enemy HP factor per world: on its first and on its boss floor, a straight line in between. On top of the
 ## factor per encounter kind, of the class and of the level.
 @export var enemy_hp_start: Array[float] = [1.0]
@@ -72,10 +72,10 @@ const LATE_CONTENT_FLOOR := 3
 ## Totems that fall come back at this fraction of HP missing (0.5 = half HP). Heroes die for good.
 @export var fallen_wound: float = 0.5
 ## Shop: heal all heroes and the player for gold, this share of their max HP.
-@export var heal_price: int = 40
+@export var heal_price: int = 30
 @export var heal_percent: int = 50
-## Gold for skipping the second fight of a world, when that is the bonus.
-@export var skip_gold: int = 90
+## You start a run with 1 of 3 strong relics (RelicData.start_choice).
+@export var start_relic_enabled: bool = true
 ## Well: a blessing (temporary buff) for gold, lasting this many fights.
 @export var well_blessing_price: int = 60
 @export var well_blessing_fights: int = 3
@@ -252,8 +252,8 @@ const LATE_CONTENT_FLOOR := 3
 @export var chest_gold: Array[int] = [0, 20, 40, 75]
 ## Relics offered (you take one).
 @export var chest_relic_options: Array[int] = [3, 3, 4, 4]
-## How many of the offered relics are Rare or better.
-@export var chest_sure_relics: Array[int] = [0, 1, 2, 4]
+## How many of the offered relics are Legendary; the others are Epic (RunState.chest_relics).
+@export var chest_legendary_relics: Array[int] = [0, 0, 0, 1]
 ## Card rewards offered (C matches reward_options) and how many you take.
 @export var chest_card_options: Array[int] = [4, 4, 5, 5]
 @export var chest_card_picks: Array[int] = [1, 1, 1, 2]
@@ -316,6 +316,13 @@ const LATE_CONTENT_FLOOR := 3
 ## Plunder payouts per hero per fight, so that stalling never farms gold.
 @export var gold_attack_payouts: int = 5
 
+## The gold an encounter rolls is multiplied by this.
+@export var gold_factor: float = 1.5
+## A won fight pays fast_win_gold per turn finished under fast_win_turns (by encounter kind:
+## normal, elite, boss), see RunState.fast_gold().
+@export var fast_win_gold: int = 10
+@export var fast_win_turns: Array[int] = [6, 8, 10]
+
 @export_group("Services")
 ## Options at a campfire besides resting, picked at random.
 @export var rest_extra_options: int = 2
@@ -324,13 +331,20 @@ const LATE_CONTENT_FLOOR := 3
 ## Hearts, love and bond skills are off for now (too much work); true brings them back. Saves keep
 ## their hearts either way.
 @export var hearts_enabled: bool = false
-@export var remove_price: int = 50
+@export var remove_price: int = 40
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60
 ## Shop price to upgrade one spell (all copies) from level 1, 2, 3; the last one goes for all later levels.
 @export var upgrade_spell_prices: Array[int] = [50, 70, 90]
 @export var rest_heal_percent: int = 30
-@export var relic_price: int = 120
+## Price of a relic in the shop, per rarity.
+@export var relic_prices: Dictionary = {
+	CardData.Rarity.COMMON: 50,
+	CardData.Rarity.UNCOMMON: 50,
+	CardData.Rarity.RARE: 80,
+	CardData.Rarity.EPIC: 120,
+	CardData.Rarity.LEGENDARY: 150,
+}
 ## Offers per shop section.
 @export var shop_heroes: int = 2
 ## A fallen hero costs its card price plus this per level above 1 (RunState.buy_back).
@@ -342,13 +356,13 @@ const LATE_CONTENT_FLOOR := 3
 ## Surprise packs per shop, each of another kind.
 @export var shop_packs: int = 2
 ## Shop price to draw new offers; each reroll in the same shop costs one step more.
-@export var reroll_price: int = 20
-@export var reroll_price_step: int = 10
+@export var reroll_price: int = 15
+@export var reroll_price_step: int = 5
 ## Gold held per 1 gold of interest after a won fight, and the most interest per fight.
 @export var interest_step: int = 10
 @export var interest_max: int = 10
 ## Surprise pack of the shop: its price and how many cards you pick one of.
-@export var pack_price: int = 80
+@export var pack_price: int = 60
 @export var pack_options: int = 3
 
 

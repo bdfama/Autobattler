@@ -155,10 +155,7 @@ func _test_bond_card() -> void:
 
 func _test_reward_gains() -> void:
 	var heroes := _camp()
-	for node: int in state.map.size():
-		if state.map[node].type == MapNode.Type.FIGHT:
-			state.current_node = node
-			break
+	state.map[0].type = MapNode.Type.FIGHT
 	state.last_bond_gains.assign([heroes[0]])
 	var hearts: bool = state.rules.hearts_enabled
 	state.rules.hearts_enabled = true

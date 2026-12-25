@@ -22,4 +22,5 @@ id = &"lights_verdict"
 display_name = "Light's Verdict"
 art = ExtResource("art")
 rarity = 3
+element = 5
 effects = Array[ExtResource("1")]([SubResource("rule")])

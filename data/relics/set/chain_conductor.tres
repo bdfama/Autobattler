@@ -18,4 +18,5 @@ id = &"chain_conductor"
 display_name = "Chain Conductor"
 art = ExtResource("art")
 rarity = 3
+element = 6
 effects = Array[ExtResource("1")]([SubResource("rule")])

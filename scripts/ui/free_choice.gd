@@ -101,8 +101,11 @@ func _row(parent: Control, separation: int) -> HBoxContainer:
 func _place(option: Resource) -> Control:
 	if option is RelicData:
 		var relic := option as RelicData
-		return _slot(OfferTile.for_relic(relic), "Relic_%s" % relic.id, relic.display_name, "",
+		var place := _slot(OfferTile.for_relic(relic), "Relic_%s" % relic.id, relic.display_name, "",
 				OfferPopup.relic_info(relic), option)
+		if RunState.fits_build(relic):
+			_add_fits(place)
+		return place
 	if option is BuffTileData:
 		var tile := option as BuffTileData
 		var icon := OfferTile.for_icon(tile.icon, tile.display_name, tile.rarity())
@@ -120,6 +123,17 @@ func _slot(tile: OfferTile, node_name: String, title: String, note: String, info
 		option: Resource) -> Control:
 	tile.pressed.connect(func() -> void: OfferPopup.open_reward(self, info, _take.bind(option)))
 	return OfferTile.slot(tile, node_name, title, note)
+
+
+## "Fits your build" under the name.
+func _add_fits(place: Control) -> void:
+	place.custom_minimum_size.y += 30
+	var mark := OfferTile.fits_mark()
+	# Only in the tree the theme's font gives the real size.
+	mark.ready.connect(func() -> void:
+		mark.size = mark.get_combined_minimum_size()
+		mark.position = Vector2(roundf((place.custom_minimum_size.x - mark.size.x) / 2.0), OfferTile.SIDE + 30))
+	place.add_child(mark)
 
 
 ## A card that taking it would add to your locked finds (the same test as RunState.acquire).

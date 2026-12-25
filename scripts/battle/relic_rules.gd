@@ -604,6 +604,9 @@ func on_turn_end(sim: BattleSim) -> void:
 	if sim.finished:
 		return
 	elements.draw_enemies(sim, self)
+	elements.storm(sim, self)
+	if sim.finished:
+		return
 	var turn := sim.turn
 	var opening := is_opening(sim)
 	var team := _heroes(sim)
@@ -755,6 +758,8 @@ func damage_factor(sim: BattleSim, source: BattleUnit, target: BattleUnit, eleme
 				out += val(&"verdict", "marked")
 			if has(&"superconductor") and target.get_status(BattleUnit.Status.BURN) > 0:
 				out += val(&"superconductor", "dealt")
+		if element == CardData.Element.WATER:
+			out += elements.rain
 		if has(&"flanking") and basic and source.flags.has("flank") and source.attacks_made == 1:
 			out += val(&"flanking", "first_hit")
 		if has(&"bounty") and not source.is_commander and source.data.unit_class == UnitData.UnitClass.ASSASSIN and target.hp > target.max_hp * 0.7:
@@ -1155,8 +1160,6 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 
 func reaction_factor(source: BattleUnit, combo: SkillComboData) -> float:
 	var percent := source.bonus_of("react")
-	if has(&"eclipse_battery") and CardData.Element.DARK in [combo.element_a, combo.element_b]:
-		percent += val(&"eclipse_battery", "react")
 	return 1.0 + percent / 100.0
 
 

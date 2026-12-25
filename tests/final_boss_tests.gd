@@ -218,6 +218,6 @@ func _test_older_map() -> void:
 	state.map.append(extra)
 	state.boss_ids.clear()
 	saver.checkpoint("map")
-	t.check(saver.resume() == "map" and state.boss_ids.size() == state.rules.worlds_per_run - 1 and state.map.size() == 4,
+	t.check(saver.resume() == "map" and state.boss_ids.size() == state.rules.worlds_per_run - 1 and state.map.size() == state.rules.map_floors,
 		"an older map is replaced")
 	t.check(state.map[_final_node()].encounter.id == state.final_boss_id, "and still ends with its final boss")

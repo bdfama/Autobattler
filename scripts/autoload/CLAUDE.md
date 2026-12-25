@@ -10,7 +10,7 @@
 | `docs/areas/run-heroes.md` | board slots, hero levels and kits, death and buy-back, gear and gem lock, origins |
 | `docs/areas/run-merges.md` | merging heroes, skills or spells |
 | `docs/areas/run-shop.md` | shop, packs, free offers, card odds, rerolls, interest |
-| `docs/areas/run-map.md` | map, worlds, Eternal, bosses, skips, bans, encounters, converting old saves |
+| `docs/areas/run-map.md` | map, worlds, Eternal, bosses, bans, encounters, converting old saves |
 | `docs/areas/run-rewards.md` | boss chest, fight rating, relics, battlefield tiles |
 | `docs/areas/run-extras.md` | hearts and talks, charms, secret recipes |
 | `docs/areas/run-saves.md` | autosave, run log, leaderboard, unlocks, gem and debug locks, shelved cards |

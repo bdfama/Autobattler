@@ -1,17 +1,24 @@
 [gd_resource type="Resource" script_class="RelicData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
-[ext_resource type="Script" path="res://scripts/data/relics/element_damage_relic_effect.gd" id="2_eleme"]
-[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_relic"]
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
 [ext_resource type="Texture2D" path="res://art/relics/phoenix_feather.png" id="art"]
 
-[sub_resource type="Resource" id="Relic_1"]
-script = ExtResource("2_eleme")
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"phoenix"
+values = {"burn": 2.0}
+text = "Every Fire card also gives {burn} Burn to the enemies it hits. If it hits none, the nearest enemy gets it."
+needs = "element:3|cards:3"
+on_dice = false
 
 [resource]
-script = ExtResource("3_relic")
+script = ExtResource("3")
 id = &"phoenix_feather"
 display_name = "Phoenix Feather"
 art = ExtResource("art")
-rarity = 2
-effects = Array[ExtResource("1_relic")]([SubResource("Relic_1")])
+rarity = 4
+start_choice = true
+element = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

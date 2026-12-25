@@ -12,6 +12,7 @@ const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms", &"recipes
 const TOTEM_OFFERS := 3
 const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 const PICK_OPTIONS := 3 ## Heroes or skills to choose from in one pick.
+const START_RELIC_CARDS := 2 ## Cards that come with a start relic of an element.
 const HERO_PICKS: Array[StringName] = [&"deck_hero", &"recruit"]
 const SHOP_FALLEN := 3 ## Fallen heroes a shop sells back at most.
 const LOW_HP_WIN := 15 ## "Win with low HP" unlock goal: fewer HP than this.
@@ -32,6 +33,7 @@ var reserve: Array[CardData] = []
 var fallen: Array[CardInstance] = []
 ## Choices waiting for the player, oldest first: {"kind": &"deck_hero" | &"deck_skill" |
 ## &"deck_spell" | &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
+## The &"relic" pick at the start has Array[RelicData] as options and "cards": relic id -> Array[CardData].
 ## The deck_hero pick that replaces a fallen hero also has "level": int and "exclude": Array[CardData].
 var pending_picks: Array[Dictionary] = []
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
@@ -58,7 +60,7 @@ var chest_turns: int = 0
 var chest_seconds: float = 0.0
 var chest_par_turns: int = 0
 ## The treasure chest of the boss just beaten, for the reward screen: chest_progress() plus
-## gold (already paid), relic_options, sure_relics, card_options, card_picks and act (name).
+## gold (already paid), relic_options, legendary_relics, card_options, card_picks and act (name).
 ## Empty after any other won fight.
 var boss_chest: Dictionary = {}
 ## ChestRating.rate() of the last won fight alone (note_pace); {} without noted pace = class C.
@@ -124,6 +126,10 @@ var last_gold_reward: int = 0
 var fight_log: PackedStringArray = PackedStringArray()
 ## Interest paid by the last fight, not part of last_gold_reward.
 var last_interest: int = 0
+## Fast win gold paid by the last fight (fast_gold), not part of last_gold_reward.
+var last_fast_gold: int = 0
+## Turns of the fight that note_pace() noted.
+var _pace_turns: int = 0
 ## Rerolls done in the current shop.
 var shop_rerolls: int = 0
 ## The player locked the current shop (free): leave_shop() keeps what is unsold for the next one.
@@ -160,14 +166,6 @@ var cleared_all_acts: bool = false
 var pending_next_act: bool = false
 ## Encounter ids of the normal and elite fights put on a map this run.
 var used_encounters: Array[StringName] = []
-## What skipping fight 2 of this world pays: {"id": &"pack" | &"relic" | &"gold"}, a pack also
-## "pack": one of PACK_KINDS. Known from the start of the world.
-var skip_bonus: Dictionary = {}
-## The free choice after a skip: {"kind": &"relic" | &"heroes" | &"cards" | &"recipes" | &"charms",
-## "options": Array}; empty = no choice. take_skip_offer() / drop_skip_offer().
-var skip_offer: Dictionary = {}
-## Map nodes of this world that were skipped.
-var skipped: Array[int] = []
 ## What the boss of this world forbids, from its first fight: {"id": StringName (BanData), "element": int
 ## (CardData.Element, 0 when unused)}.
 var bans: Array[Dictionary] = []
@@ -175,8 +173,10 @@ var bans: Array[Dictionary] = []
 var used_tricks: Array[StringName] = []
 ## Boss swaps bought or spent in this world; each makes the next one dearer and rolls new bans.
 var boss_swaps: int = 0
-## Free boss swaps from skips, kept until used.
-var free_boss_swaps: int = 0
+## Element of the relic taken at the start (NEUTRAL without one): the start hero pick follows it.
+var start_element: CardData.Element = CardData.Element.NEUTRAL
+## Relics offered at the start of the previous run, not offered again.
+var start_relic_exclude: Array[StringName] = []
 ## Bought for this world's boss fight: the bans start later.
 var has_ban_breaker: bool = false
 ## Gold the last fight cost (thief, toll), apart from last_gold_reward.
@@ -204,6 +204,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	fallen.clear()
 	_rolled_gold = -1
 	last_interest = 0
+	last_fast_gold = 0
+	_pace_noted = false
 	shop_rerolls = 0
 	shop_locked = false
 	shop_kept = {}
@@ -223,7 +225,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	chest_par_turns = 0
 	boss_chest = {}
 	fight_rating = {}
-	_pace_noted = false
 	found_cards.clear()
 	world_unlocks.clear()
 	_team_fingerprint = ""
@@ -248,19 +249,24 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	pending_picks.clear()
 	used_encounters.clear()
 	used_tricks.clear()
-	skip_bonus = {}
+	start_element = CardData.Element.NEUTRAL
+	start_relic_exclude.assign(SaveManager.last_start_relics)
 	bans.clear()
 	boss_swaps = 0
-	free_boss_swaps = 0
 	has_ban_breaker = false
 	last_gold_lost = 0
 	_fight_sim = null
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
-	_queue_pick(&"deck_hero", &"start")
-	_queue_pick(&"deck_skill", &"start")
+	if rules.start_relic_enabled:
+		_queue_pick(&"relic", &"start")
 	current_node = -1
+	if player_class.hero_limit > 0 and places_heroes():
+		_join_deck_heroes()
+	else:
+		_queue_pick(&"deck_hero", &"start")
+	_queue_pick(&"deck_skill", &"start")
 	gems_earned = 0
 	pending_relic_choice = false
 	buff_tiles.clear()
@@ -296,6 +302,12 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 		_add_or_merge(card)
 		if player_class.own_cards.has(card):
 			deck.back().own_card = true
+
+
+## A class with a hero limit has no start hero pick: the heroes of its deck join at once.
+func _join_deck_heroes() -> void:
+	for data: CardData in reserve.filter(_is_hero):
+		acquire(data)
 
 
 ## Run saves from before Player setup have no skills, older ones may hold a skill that was replaced.
@@ -453,8 +465,6 @@ func energy_per_hand() -> int:
 func _generate_map() -> void:
 	map.clear()
 	visited.clear()
-	skipped.clear()
-	skip_offer = {}
 	for f in rules.map_floors:
 		var node := MapNode.new()
 		node.index = f
@@ -470,7 +480,6 @@ func _generate_map() -> void:
 	for node in map:
 		node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
 	_place_boss()
-	_roll_skip_bonus()
 
 
 ## The last floor of a world before Eternal holds the run's boss of that world.
@@ -553,8 +562,9 @@ func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
 	if kind == EncounterData.Kind.BOSS:
 		return options[rng.randi_range(0, options.size() - 1)]
 	if kind == EncounterData.Kind.NORMAL:
-		var place := floor_no - floor_offset
-		_narrow(options, func(e: EncounterData) -> bool: return e.fight == 0 or e.fight == place)
+		# World 1 keeps to the gentle fights; later both kinds (with hunters) can come.
+		if act == 1:
+			_narrow(options, func(e: EncounterData) -> bool: return e.fight <= 1)
 	elif kind == EncounterData.Kind.ELITE:
 		_narrow(options, func(e: EncounterData) -> bool: return e.trick == null or not used_tricks.has(e.trick.id))
 	_narrow(options, func(e: EncounterData) -> bool: return not used_encounters.has(e.id))
@@ -652,7 +662,7 @@ func can_swap_boss() -> bool:
 
 
 func boss_swap_price() -> int:
-	return 0 if free_boss_swaps > 0 else rules.boss_swap_price + rules.boss_swap_price_step * boss_swaps
+	return rules.boss_swap_price + rules.boss_swap_price_step * boss_swaps
 
 
 ## Another boss and other bans for this world. The boss of a later world trades places with it; in
@@ -667,7 +677,6 @@ func swap_boss() -> bool:
 	var new_id: StringName = others[dice.randi_range(0, others.size() - 1)]
 	if not spend_gold(boss_swap_price()):
 		return false
-	free_boss_swaps = maxi(free_boss_swaps - 1, 0)
 	boss_swaps += 1
 	if act == rules.worlds_per_run:
 		final_boss_id = new_id
@@ -798,8 +807,8 @@ func settle_route() -> bool:
 	if _is_line():
 		return false
 	if pending_next_act:
+		floor_offset = act * rules.map_floors - act_floors() # start_next_act() adds the old map's floors.
 		start_next_act()
-		floor_offset = (act - 1) * rules.map_floors
 	else:
 		floor_offset = (act - 1) * rules.map_floors
 		current_node = -1
@@ -821,95 +830,6 @@ func _is_line() -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- skip
-
-## Rolled from the seed, never the same kind of bonus two worlds in a row.
-func _roll_skip_bonus() -> void:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash("skip:%d:%d" % [seed_value, act])
-	var packs := PACK_KINDS.filter(func(kind: StringName) -> bool: return _pack_pool(kind).size() >= rules.pack_options)
-	var ids: Array[StringName] = [&"pack", &"relic", &"gold", &"boss_swap"]
-	ids.erase(skip_bonus.get("id", &""))
-	if packs.is_empty():
-		ids.erase(&"pack")
-	if _relic_pool().is_empty():
-		ids.erase(&"relic")
-	if CardDB.final_bosses().size() < 2:
-		ids.erase(&"boss_swap")
-	var id: StringName = &"gold" if ids.is_empty() else ids[dice.randi_range(0, ids.size() - 1)]
-	skip_bonus = {"id": id}
-	if id == &"pack":
-		skip_bonus["pack"] = packs[dice.randi_range(0, packs.size() - 1)]
-
-
-## Only fight 2 of a world can be skipped, from right before it. `index`: the node, by default
-## the next one.
-func can_skip(index: int = -1) -> bool:
-	if not active or current_node < 0 or current_node >= map.size() or map[current_node].next.is_empty():
-		return false
-	var target: int = map[current_node].next[0] if index < 0 else index
-	return map[current_node].next.has(target) and map[target].floor_index == 1
-
-
-## Passes fight 2 for skip_bonus: gold is paid at once, the rest waits in skip_offer. A skipped
-## fight gives nothing else: no reward, shop, interest, merge or blessing tick.
-func skip_fight() -> bool:
-	if not can_skip():
-		return false
-	current_node = map[current_node].next[0]
-	visited.append(current_node)
-	skipped.append(current_node)
-	last_curse_text = ""
-	skip_offer = {}
-	var kind: StringName = &""
-	var options: Array = []
-	match skip_bonus.get("id", &"gold"):
-		&"relic":
-			kind = &"relic"
-			options = random_relics(3)
-		&"pack":
-			kind = skip_bonus["pack"]
-			options = _roll_pack(kind)
-	if skip_bonus.get("id", &"") == &"boss_swap":
-		free_boss_swaps += 1
-	elif options.is_empty():
-		gold += rules.skip_gold
-	else:
-		skip_offer = {"kind": kind, "options": options}
-	changed.emit()
-	return true
-
-
-## Takes option `index` of skip_offer for free. "" (and the offer stays) if that can't be done.
-## `replace_index`: the charm seat to replace when all are full.
-func take_skip_offer(index: int, replace_index := -1) -> String:
-	var options: Array = skip_offer.get("options", [])
-	if index < 0 or index >= options.size():
-		return ""
-	var pick: Resource = options[index]
-	var text := ""
-	if pick is RelicData:
-		if add_relic(pick):
-			text = "%s joins your relics." % pick.display_name
-	elif pick is RecipeData:
-		apply_recipe_page(pick)
-		text = "%s added to your recipe book." % pick.display_name
-	elif pick is CharmData:
-		if add_charm(pick, replace_index):
-			text = "%s takes a seat." % pick.display_name
-	elif can_acquire(pick as CardData):
-		text = acquire(pick as CardData)
-	if text != "":
-		skip_offer = {}
-		changed.emit()
-	return text
-
-
-func drop_skip_offer() -> void:
-	skip_offer = {}
-	changed.emit()
-
-
 ## Moves to a map node. Returns the screen to open.
 func enter_node(index: int) -> String:
 	current_node = index
@@ -919,7 +839,6 @@ func enter_node(index: int) -> String:
 	_fight_sim = null
 	if tracks_bosses() and is_final_boss():
 		SaveManager.meet_boss(final_boss_id)
-	skip_offer = {}
 	changed.emit()
 	match map[index].type:
 		MapNode.Type.SHOP:
@@ -948,15 +867,11 @@ func open_shop() -> Dictionary:
 	var relic_list: Array[RelicData] = []
 	relic_list.assign(shop_kept.get("relics", []).filter(func(r: RelicData) -> bool: return not relics.has(r)))
 	var offers := _shop_offers([], kept)
-	var others: Array[RelicData] = []
 	var gifts: Array = []
 	for offer in free:
 		if offer["kind"] == &"relic":
 			gifts = offer["options"]
-	others.assign(_relic_pool().filter(
-			func(r: RelicData) -> bool: return not relic_list.has(r) and not gifts.has(r)))
-	relic_list.append_array(_draw_relics(others, rules.shop_relics - relic_list.size()))
-	offers["relics"] = relic_list
+	offers["relics"] = shop_relics([], relic_list, gifts)
 	var old_pack: Array = [shop_kept["pack"]] if shop_kept.has("pack") else []
 	offers["packs"] = shop_packs(shop_kept.get("packs", old_pack))
 	offers["service"] = shop_service()
@@ -979,7 +894,7 @@ func _free_offers() -> Array[Dictionary]:
 	add.call(&"tile", tile_offer, 1)
 	var chest := boss_chest if map[current_node].type == MapNode.Type.BOSS else {}
 	if pending_relic_choice:
-		add.call(&"relic", random_relics(3) if chest.is_empty() else chest_relics(), 1)
+		add.call(&"relic", chest_relics() if map[current_node].type == MapNode.Type.BOSS else random_relics(3), 1)
 	if not is_elite_node(): # The elite pays in bonus gold and a recipe page instead.
 		var picks := 1
 		var count := rules.reward_options
@@ -1041,7 +956,8 @@ func current_encounter() -> EncounterData:
 func roll_battle_gold(earned: int = 0) -> int:
 	if _rolled_gold < 0:
 		var encounter := current_encounter()
-		_rolled_gold = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win") + earned
+		_rolled_gold = roundi(rng.randi_range(encounter.gold_min, encounter.gold_max) * rules.gold_factor) \
+				+ perk_bonus(&"gold_per_win") + earned
 		if is_elite_node():
 			_rolled_gold += rules.epic_bonus_gold
 	return _rolled_gold
@@ -1071,6 +987,15 @@ func note_pace(turns: int, play_seconds: float) -> void:
 	chest_par_turns += par
 	fight_rating = ChestRating.rate(rules, turns, play_seconds, par)
 	_pace_noted = true
+	_pace_turns = turns
+
+
+## Gold for winning the current fight in this many turns; 0 without a turn count.
+func fast_gold(turns: int) -> int:
+	if turns <= 0 or current_encounter() == null:
+		return 0
+	var kind := clampi(current_encounter().kind, 0, rules.fast_win_turns.size() - 1)
+	return maxi(rules.fast_win_turns[kind] - turns, 0) * rules.fast_win_gold
 
 
 ## The class (ChestRating.Grade) the card reward follows: the boss chest's, else the last fight's.
@@ -1095,7 +1020,7 @@ func _open_chest() -> void:
 	var grade: int = chest["grade"]
 	chest["gold"] = rules.chest_gold[grade]
 	chest["relic_options"] = rules.chest_relic_options[grade]
-	chest["sure_relics"] = rules.chest_sure_relics[grade]
+	chest["legendary_relics"] = rules.chest_legendary_relics[grade]
 	chest["card_options"] = rules.chest_card_options[grade]
 	chest["card_picks"] = rules.chest_card_picks[grade]
 	chest["act"] = act_name()
@@ -1147,6 +1072,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	_tick_blessings()
 	_update_you_slots()
 	last_interest = 0
+	last_fast_gold = 0
 	# Won or lost, what a thief or a toll took is gone.
 	last_gold_lost = 0
 	if _fight_sim != null:
@@ -1162,6 +1088,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	world_unlocks.clear()
 	if not _pace_noted:
 		fight_rating = {}
+		_pace_turns = 0
 	_pace_noted = false
 	_bury(dead)
 	var encounter := current_encounter()
@@ -1169,7 +1096,9 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	_rolled_gold = -1
 	# Interest counts the gold held before this fight's own gold.
 	last_interest = interest()
-	gold += last_interest + last_gold_reward
+	last_fast_gold = fast_gold(_pace_turns)
+	_pace_turns = 0
+	gold += last_interest + last_gold_reward + last_fast_gold
 	_grow_relics(not downed.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
@@ -1492,8 +1421,8 @@ func settle_worlds() -> bool:
 func end_run(victory: bool) -> void:
 	victory = victory or cleared_all_acts
 	last_victory = victory
-	gems_earned = total_floor() * 2 + (rules.victory_gems if cleared_all_acts else 0)
-	SaveManager.add_gems(total_floor() * 2)
+	gems_earned = total_floor() * 3 + (rules.victory_gems if cleared_all_acts else 0)
+	SaveManager.add_gems(total_floor() * 3)
 	SaveManager.record_run(victory, total_floor())
 	if is_eternal():
 		Leaderboard.submit(eternal_score(), String(player_class.id) if player_class else "", total_floor())
@@ -1672,6 +1601,11 @@ func _queue_pick(kind: StringName, why: StringName = &"") -> Dictionary:
 func next_pick() -> Dictionary:
 	while not pending_picks.is_empty():
 		var pick := pending_picks[0]
+		if pick["kind"] == &"relic":
+			if _fill_relic_pick(pick):
+				return pick
+			pending_picks.pop_front()
+			continue
 		var options: Array[CardData] = []
 		options.assign((pick["options"] as Array).filter(can_acquire))
 		if pick.get("why") == &"start" and pick["kind"] == &"deck_hero":
@@ -1680,6 +1614,8 @@ func next_pick() -> Dictionary:
 			options = _roll_pick(pick["kind"])
 		elif pick["kind"] == &"deck_hero" and options.size() < PICK_OPTIONS:
 			_fill_hero_options(options, pick.get("exclude", []))
+		if pick.get("why") == &"start" and pick["kind"] == &"deck_hero":
+			_offer_start_element(options)
 		if not options.is_empty():
 			pick["options"] = options
 			return pick
@@ -1692,6 +1628,8 @@ func take_pick(index: int) -> String:
 	var pick := next_pick()
 	if pick.is_empty() or index < 0 or index >= pick["options"].size():
 		return ""
+	if pick["kind"] == &"relic":
+		return _take_start_relic(pick["options"][index])
 	var data: CardData = pick["options"][index]
 	var level := pick_level(data)
 	pending_picks.pop_front()
@@ -1726,6 +1664,113 @@ func skip_pick() -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- start relic
+
+## Rolls the options of the &"relic" pick once. False when there is nothing to offer.
+func _fill_relic_pick(pick: Dictionary) -> bool:
+	var options: Array[RelicData] = []
+	for relic: Variant in pick["options"]: # An unrolled pick holds an empty Array[CardData].
+		if relic is RelicData and not relics.has(relic):
+			options.append(relic)
+	if not options.is_empty():
+		pick["options"] = options
+		return true
+	var all: Array[RelicData] = []
+	for relic in CardDB.all_relics():
+		if relic.start_choice and not relics.has(relic) and (places_heroes() or not relic.needs_heroes):
+			all.append(relic)
+	# One with an element and one without, the third any.
+	for with_element: bool in [true, false]:
+		_pick_start_relic(options, all.filter(func(r: RelicData) -> bool:
+				return (r.element != CardData.Element.NEUTRAL) == with_element))
+	while options.size() < PICK_OPTIONS and options.size() < all.size():
+		_pick_start_relic(options, all.filter(func(r: RelicData) -> bool: return not options.has(r)))
+	if options.is_empty():
+		return false
+	_shuffle(options)
+	_set_start_relics(pick, options)
+	if tracks_bosses():
+		var ids: Array[StringName] = []
+		ids.assign(options.map(func(r: RelicData) -> StringName: return r.id))
+		SaveManager.note_start_relics(ids)
+	return true
+
+
+## One of `pool`, if it has any: preferably not offered at the start of the previous run.
+func _pick_start_relic(options: Array[RelicData], pool: Array) -> void:
+	var fresh := pool.filter(func(r: RelicData) -> bool: return not start_relic_exclude.has(r.id))
+	var from := pool if fresh.is_empty() else fresh
+	if not from.is_empty():
+		options.append(from[rng.randi_range(0, from.size() - 1)])
+
+
+## Puts these options in the start relic pick, each with its two cards.
+func _set_start_relics(pick: Dictionary, options: Array[RelicData]) -> void:
+	var cards := {}
+	for relic in options:
+		cards[relic.id] = _roll_start_cards(relic)
+	pick["options"] = options
+	pick["cards"] = cards
+
+
+## For balance runs and tests: these relics are the options of the waiting start relic pick.
+func offer_start_relics(options: Array[RelicData]) -> bool:
+	if next_pick().get("kind") != &"relic":
+		return false
+	_set_start_relics(pending_picks[0], options)
+	return true
+
+
+## Two Common combat cards of the relic's element (the same one twice if there is only one).
+func _roll_start_cards(relic: RelicData) -> Array[CardData]:
+	if relic.element == CardData.Element.NEUTRAL:
+		return [] as Array[CardData]
+	var pool := _offer_pool().filter(func(c: CardData) -> bool:
+		return c.is_castable() and c.element == relic.element and c.rarity == CardData.Rarity.COMMON)
+	var cards := _draw_offers(pool, START_RELIC_CARDS, Callable(), 0.0, false)
+	if cards.size() == 1:
+		cards.append(cards[0])
+	return cards
+
+
+## The cards that come with `relic` in the waiting start relic pick; none without an element.
+func start_relic_cards(relic: RelicData) -> Array[CardData]:
+	var cards: Array[CardData] = []
+	for pick in pending_picks:
+		if pick["kind"] == &"relic":
+			cards.assign(pick.get("cards", {}).get(relic.id, []))
+	return cards
+
+
+func _take_start_relic(relic: RelicData) -> String:
+	var cards := start_relic_cards(relic)
+	pending_picks.pop_front()
+	add_relic(relic)
+	start_element = relic.element
+	for card in cards:
+		_add_or_merge(card)
+	changed.emit()
+	return "%s joins your relics." % relic.display_name
+
+
+## A start relic with an element brings at least one hero of it into the start hero pick, if your
+## reserve has one and you have none yet.
+func _offer_start_element(options: Array[CardData]) -> void:
+	var of_element := func(c: CardData) -> bool: return c.element == start_element
+	if start_element == CardData.Element.NEUTRAL or options.any(of_element) \
+			or heroes().any(func(hero: CardInstance) -> bool: return hero.data.element == start_element):
+		return
+	var pool := reserve.filter(func(c: CardData) -> bool:
+		return _is_hero(c) and not c.shelved and _suits(c) and can_acquire(c) and of_element.call(c))
+	if pool.is_empty():
+		return
+	var hero: CardData = pool[rng.randi_range(0, pool.size() - 1)]
+	if options.size() < PICK_OPTIONS:
+		options.append(hero)
+	else:
+		options[rng.randi_range(0, options.size() - 1)] = hero
+
+
 ## deck_skill comes from the reserve; a deck_spell is any spell, often one you own (it levels up);
 ## a recruit is any other hero, often one you own. A class that places no heroes gets no hero
 ## picks after the start, so its recruits can also be the heroes left in its deck.
@@ -1750,7 +1795,8 @@ func _roll_pick(kind: StringName) -> Array[CardData]:
 ## full roster it levels one of yours up instead.
 func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 	var groups: Array = [reserve]
-	if exclude.is_empty():
+	# With a hero limit the starting deck is just the hero you began with.
+	if exclude.is_empty() and player_class.hero_limit == 0:
 		groups.append(player_class.starting_deck)
 	groups.append(_recruit_pool())
 	for group: Array in groups:
@@ -1761,12 +1807,24 @@ func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 				pool.append(c)
 		if options.size() < PICK_OPTIONS and not pool.is_empty():
 			options.append_array(_draw_offers(pool, PICK_OPTIONS - options.size(), Callable(), 0.0, false))
+	if player_class.hero_limit > 0:
+		_fit_one_hero(options, exclude)
 	if options.is_empty() and heroes().size() >= roster_limit():
 		var own: Array = []
 		for hero in heroes():
 			if not own.has(hero.data) and can_acquire(hero.data):
 				own.append(hero.data)
 		options.append_array(_draw_offers(own, PICK_OPTIONS, Callable(), 0.0, false))
+
+
+## At least one of the heroes to choose from fits your build, while there is such a hero.
+func _fit_one_hero(options: Array[CardData], exclude: Array) -> void:
+	if options.is_empty() or options.any(fits_build):
+		return
+	var pool := _recruit_pool().filter(func(c: CardData) -> bool:
+		return fits_build(c) and can_acquire(c) and not exclude.has(c) and find_instance(c) == null)
+	if not pool.is_empty():
+		options[rng.randi_range(0, options.size() - 1)] = pool[rng.randi_range(0, pool.size() - 1)]
 
 
 func _recruit_pool() -> Array:
@@ -2879,14 +2937,109 @@ func _shop_offers(shown: Array[CardData], kept: Dictionary) -> Dictionary:
 		gear.append(own[rng.randi_range(0, own.size() - 1)])
 	gear.append_array(_shop_section(pool.filter(func(c: CardData) -> bool: return c.is_gear() and not gear.has(c)),
 			rules.shop_gear - gear.size(), Callable(), 0.0, false, shown))
-	var cards_drawn := _shop_section(pool.filter(func(c: CardData) -> bool: return c.is_castable()),
-			rules.shop_cards - kept_cards.size(), _is_known_spell, rules.known_spell_share, true, shown)
+	var cards_drawn := _build_cards(pool.filter(func(c: CardData) -> bool: return c.is_castable()), kept_cards, shown)
 	return {
 		"fallen": returning,
 		"heroes": kept_heroes + heroes_drawn,
 		"gear": gear,
 		"cards": kept_cards + cards_drawn,
 	}
+
+
+## The new card offers beside the `kept` ones: at least half of the section fits your build
+## while the pool allows, the rest is drawn from everything.
+func _build_cards(group: Array, kept: Array[CardData], shown: Array[CardData]) -> Array[CardData]:
+	var room := maxi(rules.shop_cards - kept.size(), 0)
+	var need := clampi(ceili(rules.shop_cards / 2.0) - kept.filter(fits_build).size(), 0, room)
+	var picked := _shop_section(group.filter(fits_build), need, _is_known_spell, rules.known_spell_share, true, shown)
+	var rest := group.filter(func(c: CardData) -> bool: return not picked.has(c))
+	var fitting := not picked.is_empty()
+	picked.append_array(_shop_section(rest, room - picked.size(), _is_known_spell, rules.known_spell_share, true, shown))
+	if fitting:
+		_shuffle(picked) # The place must not give away which one was meant for you.
+	return picked
+
+
+## The relics for sale: `kept` (locked) first, then new ones, at least half of the section fitting
+## your build while the pool allows. Also for a reroll: `shown` only come back if there are too
+## few others. `left_out` are given away for free already.
+func shop_relics(shown: Array[RelicData] = [], kept: Array[RelicData] = [], left_out: Array = []) -> Array[RelicData]:
+	var room := maxi(rules.shop_relics - kept.size(), 0)
+	var pool := _relic_pool().filter(func(r: RelicData) -> bool: return not kept.has(r) and not left_out.has(r))
+	var need := clampi(ceili(rules.shop_relics / 2.0) - kept.filter(fits_build).size(), 0, room)
+	# A relic that was just shown does not come back to make the build fit.
+	var picked := _draw_fresh_relics(pool.filter(func(r: RelicData) -> bool: return fits_build(r) and not shown.has(r)), need, shown)
+	var fitting := not picked.is_empty()
+	var rest := pool.filter(func(r: RelicData) -> bool: return not picked.has(r))
+	picked.append_array(_draw_fresh_relics(rest, room - picked.size(), shown))
+	if fitting:
+		_shuffle(picked)
+	var offers: Array[RelicData] = []
+	offers.assign(kept + picked)
+	return offers
+
+
+func _shuffle(list: Array) -> void:
+	for i in range(list.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: Variant = list[i]
+		list[i] = list[j]
+		list[j] = tmp
+
+
+# ---------------------------------------------------------------- build
+
+## The elements you lean on, at most 2, strongest first: heroes count 3, combat cards in the deck 1,
+## relics with an element 4.
+func build_elements() -> Array[CardData.Element]:
+	var score := {} ## element -> points
+	var count := func(element: CardData.Element, points: int) -> void:
+		if element != CardData.Element.NEUTRAL:
+			score[element] = int(score.get(element, 0)) + points
+	for card in deck:
+		if card.data.kind == CardData.Kind.HERO and not card.data.is_totem():
+			count.call(card.data.element, 3)
+			if card.part != null and card.part.element != card.data.element:
+				count.call(card.part.element, 3)
+		elif card.data.is_combat_card():
+			count.call(card.data.element, 1)
+	for relic in relics:
+		count.call(relic.element, 4)
+	var order: Array = score.keys()
+	order.sort_custom(func(a: int, b: int) -> bool: return score[a] > score[b] or (score[a] == score[b] and a < b))
+	var result: Array[CardData.Element] = []
+	result.assign(order.slice(0, 2))
+	return result
+
+
+## A CardData or RelicData that goes with what you have. A relic without element fits when it is
+## made for a hero you own.
+func fits_build(thing: Resource) -> bool:
+	if thing is CardData:
+		return build_elements().has((thing as CardData).element)
+	var relic := thing as RelicData
+	if relic == null:
+		return false
+	if relic.element != CardData.Element.NEUTRAL:
+		return build_elements().has(relic.element)
+	if not places_heroes():
+		return false
+	for effect in relic.effects:
+		var class_stat := effect as ClassStatRelicEffect
+		if class_stat != null and not class_stat.all_classes \
+				and heroes().any(func(hero: CardInstance) -> bool: return hero.data.unit.unit_class == class_stat.unit_class):
+			return true
+		var rule := effect as RuleRelicEffect
+		if rule == null:
+			continue
+		for who in rule.needs.split("|", false):
+			if not who.begins_with("cards:") and heroes().any(func(hero: CardInstance) -> bool: return RelicRules.fits(hero, who)):
+				return true
+	return false
+
+
+func relic_price(relic: RelicData) -> int:
+	return int(rules.relic_prices.get(relic.rarity, rules.relic_prices[CardData.Rarity.COMMON]))
 
 
 ## A shop always has a copy of one of your heroes, while that still does something.
@@ -3163,9 +3316,14 @@ func is_elite_node() -> bool:
 ## board), drawn by rarity tier.
 ## Relics in `shown` (the offers before a reroll) only come back if there are too few others.
 func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]:
+	return _draw_fresh_relics(_relic_pool(), count, shown)
+
+
+## `count` relics of `from`; those in `shown` only when the others run out.
+func _draw_fresh_relics(from: Array, count: int, shown: Array[RelicData]) -> Array[RelicData]:
 	var fresh: Array[RelicData] = []
 	var old: Array[RelicData] = []
-	for relic in _relic_pool():
+	for relic: RelicData in from:
 		if shown.has(relic):
 			old.append(relic)
 		else:
@@ -3175,17 +3333,22 @@ func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]
 	return picked
 
 
-## The relics to choose from in the chest of the boss just beaten (boss_chest): first the sure
-## Rare or better ones, then any tier. Without a chest a plain offer of 3.
+## The relics to choose from after a boss (boss_chest, class C without one): Epics, one of them
+## fitting your build when possible, in class S one Legendary. Other tiers only fill up.
 func chest_relics() -> Array[RelicData]:
-	if boss_chest.is_empty():
-		return random_relics(3)
+	var count := int(boss_chest.get("relic_options", rules.chest_relic_options[0]))
 	var pool := _relic_pool()
-	var rare := pool.filter(func(r: RelicData) -> bool:
-			return _rarity_rank(r.rarity) >= _rarity_rank(CardData.Rarity.RARE))
-	var picked := _draw_relics(rare, int(boss_chest["sure_relics"]))
-	var rest := pool.filter(func(r: RelicData) -> bool: return not picked.has(r))
-	picked.append_array(_draw_relics(rest, int(boss_chest["relic_options"]) - picked.size()))
+	var is_epic := func(r: RelicData) -> bool: return r.rarity == CardData.Rarity.EPIC
+	var is_legendary := func(r: RelicData) -> bool: return r.rarity == CardData.Rarity.LEGENDARY
+	var picked: Array[RelicData] = []
+	var left := func(r: RelicData) -> bool: return not picked.has(r)
+	picked.append_array(_draw_fresh_relics(pool.filter(is_legendary), int(boss_chest.get("legendary_relics", 0)), []))
+	picked.append_array(_draw_fresh_relics(pool.filter(is_epic).filter(fits_build), 1, []))
+	picked.append_array(_draw_fresh_relics(pool.filter(is_epic).filter(left), count - picked.size(), []))
+	picked.append_array(_draw_fresh_relics(
+			pool.filter(func(r: RelicData) -> bool: return not is_legendary.call(r)).filter(left), count - picked.size(), []))
+	picked.append_array(_draw_fresh_relics(pool.filter(left), count - picked.size(), []))
+	_shuffle(picked)
 	return picked
 
 

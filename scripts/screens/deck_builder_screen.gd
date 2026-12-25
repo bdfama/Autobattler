@@ -154,6 +154,8 @@ func _build() -> void:
 		var limit := DeckGroups.limit(player_class, card)
 		view.dimmed = count >= limit
 		view.tooltip_text = "In deck: %d/%d. Click to add." % [count, limit]
+		if count < limit and ContentLibrary.over_hero_limit(deck, card, player_class):
+			view.tooltip_text = "Click to make this your hero."
 
 	var side := VBoxContainer.new()
 	side.position = Vector2(932, 20)
@@ -167,7 +169,9 @@ func _build() -> void:
 	totals.add_theme_constant_override("separation", 14)
 	side.add_child(totals)
 	for group: DeckGroups.Group in DeckGroups.Group.values():
-		totals.add_child(UiKit.label(DeckGroups.text(deck, group), 16, UiKit.INK))
+		var total := UiKit.label(DeckGroups.text(deck, group, player_class), 16, UiKit.INK)
+		total.name = "Total_%d" % group
+		totals.add_child(total)
 	var counts := {}
 	for card in deck:
 		counts[card] = counts.get(card, 0) + 1
@@ -297,7 +301,7 @@ func _shown(card: CardData) -> bool:
 func _add(card: CardData) -> void:
 	_notice = DeckGroups.refusal(deck, player_class, card)
 	if _notice == "":
-		deck.append(card)
+		DeckGroups.add(deck, player_class, card)
 	_build()
 
 

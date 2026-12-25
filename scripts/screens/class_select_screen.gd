@@ -13,7 +13,9 @@ const FADE := 0.28
 const DUST := 14
 const SPELL_KINDS: Array[CardData.Kind] = [CardData.Kind.SPELL]
 const SKILL_KINDS: Array[CardData.Kind] = [CardData.Kind.SKILL, CardData.Kind.ITEM]
-const START_TEXT := "You start with your cards and pick a hero and a skill. Win fights to get the rest."
+const START_TEXT := "You start with your cards and pick a relic, a hero and a skill. Win fights to get the rest."
+## For a Player whose hero comes with the deck (PlayerClassData.hero_limit).
+const START_TEXT_HERO := "You start with your cards and your hero, and pick a relic and a skill. Win fights to get the rest."
 
 var selected: int = 0
 var _classes: Array[PlayerClassData] = []
@@ -155,7 +157,7 @@ func _fill_info(player_class: PlayerClassData) -> void:
 			["block", "Cards for yourself", [CardData.Kind.PLAYER]], ["skill", "Skills and items", SKILL_KINDS]]:
 		var count := deck.filter(func(c: CardData) -> bool: return c.kind in entry[2]).size()
 		if count > 0:
-			cards.add_child(UiKit.stat(entry[0], str(count), 18, UiKit.INK, "%s in your deck\n%s" % [entry[1], START_TEXT]))
+			cards.add_child(UiKit.stat(entry[0], str(count), 18, UiKit.INK, "%s in your deck\n%s" % [entry[1], START_TEXT_HERO if player_class.hero_limit > 0 else START_TEXT]))
 
 	var skills := _stat_row(100, 8)
 	skills.name = "Skills"

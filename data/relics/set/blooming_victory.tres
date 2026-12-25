@@ -22,4 +22,5 @@ id = &"blooming_victory"
 display_name = "Blooming Victory"
 art = ExtResource("art")
 rarity = 4
+element = 2
 effects = Array[ExtResource("1")]([SubResource("rule")])

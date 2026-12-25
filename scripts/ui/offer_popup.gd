@@ -160,7 +160,7 @@ static func relic_info(relic: RelicData) -> Dictionary:
 	return {
 		"title": relic.display_name, "kind": "Relic", "picture": relic.art, "zoom": Vector2(256, 256),
 		"element": CardData.Element.NEUTRAL, "rarity": relic.rarity if UiKit.has_rarity(relic) else -1,
-		"level": 0, "origin": CardInstance.Origin.NONE, "price": CardDB.rules.relic_price, "maxed": false,
+		"level": 0, "origin": CardInstance.Origin.NONE, "price": RunState.relic_price(relic), "maxed": false,
 		"strip": [["", "Relic", "Always active once you have it"]], "blocks": [["", relic.build_description(), false]],
 	}
 

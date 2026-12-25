@@ -7,14 +7,11 @@
 
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
-rule = &"eclipse_battery"
-values = {"shadow": 40.0, "react": 60.0, "cost_taken": 5.0}
-mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "dealt:4", "value": "shadow"}, {"who": "all", "when": "always", "stat": "taken", "value": "cost_taken"}])
-text = "First 2 turns: +{shadow}% Dark damage. Reactions with Dark are {react}% stronger. Your side takes +{cost_taken}% damage."
-growth = 0
-max_stacks = 0
-needs = "element:4"
-on_dice = true
+rule = &"dark_storm"
+values = {"growth": 6.0}
+text = "Every Dark card makes a storm grow. When a turn ends it hits all enemies for {growth} Dark damage per Dark card played this fight, more in later worlds."
+needs = "element:4|cards:4"
+on_dice = false
 
 [resource]
 script = ExtResource("3")
@@ -22,4 +19,6 @@ id = &"eclipse_battery"
 display_name = "Eclipse Battery"
 art = ExtResource("art")
 rarity = 4
+start_choice = true
+element = 4
 effects = Array[ExtResource("1")]([SubResource("rule")])

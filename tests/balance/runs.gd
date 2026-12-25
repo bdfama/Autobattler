@@ -11,7 +11,6 @@ var rerolls := 0
 var packs := 0
 var shops := 0
 var heals := 0
-var skips := 0
 var bought := 0 # Relics bought.
 var locks := 0
 var mults := []
@@ -230,8 +229,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if sim.winner == "player": run.note_pace(sim.turn, sim.turn * 25.0) # A player takes about 25 s a turn.
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
 	if not run.boss_chest.is_empty(): chests.append([last_act, run.boss_chest["grade"]])
-	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards
-		print("G %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned])
+	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards, fast win, chest
+		print("G %d %d %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned, run.last_fast_gold, run.boss_chest.get("gold", 0)])
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
@@ -289,6 +288,17 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 ## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
 func take_picks():
 	while not run.next_pick().is_empty():
+		if run.next_pick()["kind"] == &"relic": # START_RELIC=<id> forces one, else the rarest.
+			var forced_start: Array[RelicData] = []
+			for r in db.all_relics():
+				if String(r.id) == OS.get_environment("START_RELIC"): forced_start.append(r)
+			if not forced_start.is_empty(): run.offer_start_relics(forced_start)
+			var relics: Array = run.next_pick()["options"]
+			var top := 0
+			for i in relics.size():
+				if run._rarity_rank(relics[i].rarity) > run._rarity_rank(relics[top].rarity): top = i
+			run.take_pick(top)
+			continue
 		var options: Array = run.next_pick()["options"]
 		var worth := func(c) -> int: return run._rarity_rank(c.rarity) + (10 if run.find_instance(c) != null else 0)
 		var best := 0
@@ -405,6 +415,8 @@ func take_free(free: Array):
 # The shop after a fight (starts the next world after a boss). Locks a relic it can't pay yet (LOCK=0: never).
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
 func shop():
+	var act_before: int = run.act
+	var gold_before: int = run.gold
 	var offers: Dictionary = run.open_shop()
 	while offers["service"] == &"heal" and hurt_share() > 0.3 and run.buy_heal(): heals += 1
 	take_free(offers["free"])
@@ -413,7 +425,7 @@ func shop():
 	var relics: Array[RelicData] = offers["relics"]
 	var for_sale: Array[StringName] = []
 	if OS.get_environment("PACK") != "0": for_sale.assign(offers["packs"])
-	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
+	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_prices[CardData.Rarity.RARE])
 	while true:
 		var unsold := {"heroes": [], "gear": [], "cards": [], "relics": [], "packs": for_sale}
 		for h: CardInstance in offers["fallen"]: run.buy_back(h) # First: buy_back refuses what it can't pay.
@@ -423,7 +435,7 @@ func shop():
 			if val(c) >= 2 and run.spend_gold(c.get_shop_price()): run.acquire(c)
 		if OS.get_environment("SHOPRELIC") != "0":
 			for r in relics:
-				if run.spend_gold(run.rules.relic_price):
+				if run.spend_gold(run.relic_price(r)):
 					run.add_relic(r)
 					bought += 1
 				else: unsold["relics"].append(r)
@@ -444,9 +456,11 @@ func shop():
 			run.shop_locked = OS.get_environment("LOCK") != "0" and not unsold["relics"].is_empty()
 			locks += int(run.shop_locked)
 			run.leave_shop(unsold)
+			if OS.get_environment("GOLD") == "1": # seed act, gold spent in this shop
+				print("S %d %d %d" % [run_seed, act_before, gold_before - run.gold])
 			return
 		rerolls += 1
-		relics = run.random_relics(run.rules.shop_relics, relics)
+		relics = run.shop_relics(relics)
 		offers = run.shop_offers(shown)
 ## How much HP the heroes miss (the Player, for a class that places none).
 func hurt_share() -> float:
@@ -501,7 +515,7 @@ func go():
 	for s in int(OS.get_environment("N")):
 		run_seed = s + 1 + int(OS.get_environment("SEED"))
 		if s % maxi(int(OS.get_environment("PARTS_N")), 1) != int(OS.get_environment("PART_N")): continue
-		run.start_run(db.get_class_data(StringName(cls)), run_seed)
+		start(db.get_class_data(StringName(cls)))
 		meter = 0.0
 		if OS.has_environment("BOSS") and not run.set_final_boss(StringName(OS.get_environment("BOSS"))):
 			push_error("Unknown BOSS: " + OS.get_environment("BOSS"))
@@ -517,10 +531,6 @@ func go():
 		take_charm()
 		take_picks()
 		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else run.rules.worlds_per_run):
-			if OS.get_environment("SKIP") == "1" and run.can_skip(): # SKIP=1: passes fight 2 of every world
-				run.skip_fight(); skips += 1
-				if not run.skip_offer.is_empty(): run.take_skip_offer(0)
-				while run.has_pending_level_up(): run.choose_perk(0)
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0
 			for h in run.heroes(): hurt += h.wound
@@ -555,7 +565,7 @@ func go():
 	print_hits()
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
 	var n := float(reached.size())
-	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f shops %.1f relics %.1f locks %.1f heals %.1f skips %.1f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n, shops / n, bought / n, locks / n, heals / n, skips / n])
+	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f shops %.1f relics %.1f locks %.1f heals %.1f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n, shops / n, bought / n, locks / n, heals / n])
 	for act in [1, 2, 3, 4]:
 		var b: Array = mults.filter(func(m): return m[0] == act).map(func(m): return m[1])
 		b.sort()
@@ -572,6 +582,22 @@ func go():
 	if talk_chance > 0:
 		print("love %d of %d runs, in act 1/2/3: %d/%d/%d, talks %d, bond cards %d" % [loved[0] + loved[1] + loved[2], reached.size(), loved[0], loved[1], loved[2], talks, casts])
 	quit()
+## DECK=<name of a ready deck> starts with it. The save gets its own deck back right away.
+func start(player_class: PlayerClassData) -> void:
+	var name := OS.get_environment("DECK")
+	if name == "":
+		run.start_run(player_class, run_seed)
+		return
+	var saves_node: Node = root.get_node("SaveManager")
+	var cards: Array = saves_node.ready_deck(player_class, name)
+	if cards.is_empty():
+		push_error("Unknown DECK: " + name)
+		quit(1)
+		return
+	var kept: Dictionary = saves_node.saved_decks.duplicate()
+	saves_node.saved_decks[String(player_class.id)] = PackedStringArray(cards.map(func(c): return String(c.id)))
+	run.start_run(player_class, run_seed)
+	saves_node.saved_decks = kept
 ## RUNLOG=1 (for tests/balance/ai_workbook.py): one JSON line per fight, before its result is booked.
 func print_fight(sim, enc: EncounterData, played: int, recipes: int, biggest: int, fallen: Array) -> void:
 	var foes: Array = sim.units.filter(func(u): return u.team == 1)
