@@ -3,7 +3,7 @@ extends RefCounted
 ## What a hero with its own CARDs picks from at a level. Levels 1 and 2: 2 PASSIVEs, 1 SKILL of its class
 ## and the CARD of that level. Level 3: only its ULTIMATE (which comes with the level itself).
 ## A merged hero gets a random PASSIVE by itself, then picks 1 of 3: the CARD of either half or a SKILL.
-## A new hero that arrives above level 1 has its choices made at random (arrive).
+## A new hero that is bought or found, level 1 too, has its choices made at random (arrive).
 ## `library` is CardDB.library (this script runs without autoloads).
 ## An entry of RunState.pending_level_ups: {"card", "level", "options": Array[PerkData]}, level 3 also "ultimate",
 ## a merged hero also "passive": the PerkData it got and, below level 3, "merged".
@@ -41,14 +41,14 @@ static func queue(hero: CardInstance, library: ContentLibrary, pending: Array[Di
 		pending.append(made)
 
 
-## A new hero that joins at `level`: no menu, the game picks for every level.
-static func arrive(hero: CardInstance, level: int, library: ContentLibrary, pending: Array[Dictionary], rng: RandomNumberGenerator) -> void:
+## A new hero that joins at `level`: no menu, the game picks for every level from `from` on.
+static func arrive(hero: CardInstance, level: int, library: ContentLibrary, pending: Array[Dictionary], rng: RandomNumberGenerator, from := 1) -> void:
 	for i in range(pending.size() - 1, -1, -1):
 		if pending[i]["card"] == hero:
 			pending.remove_at(i)
 	hero.level = level
 	hero.part_level = level
-	for step in range(1, mini(level, HeroMoveData.LEVELS - 1) + 1):
+	for step in range(from, mini(level, HeroMoveData.LEVELS - 1) + 1):
 		var offered := options(hero, library, step, rng)
 		if not offered.is_empty():
 			hero.perks.append(offered[rng.randi_range(0, offered.size() - 1)])
