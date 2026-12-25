@@ -1,13 +1,13 @@
 class_name DeckHelperView
 extends ColorRect
-## Builds a deck with you in three steps: hero, item, elements of the starter cards (DeckHelper).
+## Builds a deck with you in three steps: hero, item, starter cards of the chosen elements (DeckHelper).
 ## "Build my deck" hands the cards to the screen behind it, like a deck loaded from DeckShelf.
 ## Only for a Player with one hero.
 
 enum Mode { ONE, TWO, ALL }
 
 const STEPS: Array[String] = ["Hero", "Item", "Starter cards"]
-const HEADS: Array[String] = ["Choose a hero", "Pick an item", "Pick your starter cards"]
+const HEADS: Array[String] = ["Choose a hero", "Pick an item"]
 const MODE_NAMES: Array[String] = ["One element", "Two elements", "All elements"]
 const DONE := "Your deck is ready. Good luck!"
 const WIDTH := 1140.0
@@ -16,7 +16,11 @@ const HERO_TILE := Vector2(180, 208)
 const HERO_FACE := 108.0
 const ITEM_TILE := Vector2(134, 128)
 const ITEM_GRID := 880.0
-const CARD_WIDTH := 104.0
+const CARD_GRID := 920.0
+const CARD_COLUMNS := 6
+const PICK_ROW_HEIGHT := 34.0
+const FULL := "You have all %d cards. Take one out first."
+const REFUSED := Color("ff8a8a")
 
 var _player_class: PlayerClassData
 ## Gets the cards and a line of text.
@@ -26,8 +30,12 @@ var _hero: CardData
 var _item: CardData
 var _for_hero: bool = true
 var _mode: Mode = Mode.ONE
-## The chosen elements, the oldest choice first.
+## The chosen elements, the oldest choice first; all of them in Mode.ALL.
 var _elements: Array[CardData.Element] = []
+## The starter cards the player picked, one entry per copy.
+var _picks: Array[CardData] = []
+## Why the last click added nothing; empty shows the Mult hint.
+var _refusal: String = ""
 var _steps_row: HBoxContainer
 var _body: VBoxContainer
 var _nav: HBoxContainer
@@ -94,7 +102,8 @@ func _refresh() -> void:
 		var step := UiKit.heading("%d %s" % [i + 1, STEPS[i]], 18, UiKit.GOLD if i == _step else UiKit.MUTED)
 		step.name = "Step_%d" % (i + 1)
 		_steps_row.add_child(step)
-	_body.add_child(_centered(UiKit.heading(HEADS[_step], 22, UiKit.INK)))
+	if _step < 2: # The cards need the room.
+		_body.add_child(_centered(UiKit.heading(HEADS[_step], 22, UiKit.INK)))
 	match _step:
 		0:
 			_fill_heroes()
@@ -118,27 +127,30 @@ func _fill_nav() -> void:
 	next.name = "Next"
 	next.disabled = _step > 0 and _item == null
 	_nav.add_child(next)
+	if last:
+		_sync_next()
 
 
 func _go(by: int) -> void:
 	_step = clampi(_step + by, 0, STEPS.size() - 1)
-	_scroll_value = 0
-	var scroll := _body.find_child("Choices", true, false)
-	if scroll != null:
-		scroll.name = "Old"
+	_forget_scroll()
 	_refresh()
 
 
+## The next list starts at the top.
+func _forget_scroll() -> void:
+	var scroll := _body.find_child("Choices", true, false)
+	if scroll != null:
+		scroll.name = "Old"
+
+
 func _build() -> void:
-	_on_load.call(_deck(), DONE)
+	var deck: Array[CardData] = []
+	deck.append_array(_player_class.own_cards)
+	deck.append_array([_hero, _item])
+	deck.append_array(_picks)
+	_on_load.call(deck, DONE)
 	queue_free()
-
-
-func _deck() -> Array[CardData]:
-	var chosen: Array[CardData.Element] = []
-	if _mode != Mode.ALL:
-		chosen.assign(_elements)
-	return DeckHelper.build(_player_class, _hero, _item, chosen)
 
 
 # --- Step 1: hero ---
@@ -160,7 +172,7 @@ func _fill_heroes() -> void:
 		grid.add_child(tile)
 
 
-## A new hero starts the item and the elements over.
+## A new hero starts the item, the elements and the cards over.
 func _choose_hero(hero: CardData) -> void:
 	if hero != _hero:
 		_hero = hero
@@ -169,9 +181,10 @@ func _choose_hero(hero: CardData) -> void:
 		_for_hero = not suits.is_empty()
 		var all: Array[CardData] = suits + others
 		_item = all[0] if not all.is_empty() else null
-		_set_mode(Mode.ONE)
-	else:
-		_refresh()
+		_mode = Mode.ONE
+		_elements = [hero.element]
+		_picks.clear()
+	_refresh()
 
 
 func _stats(hero: CardData) -> String:
@@ -230,10 +243,7 @@ func _fill_items() -> void:
 
 func _show_tab(for_hero: bool) -> void:
 	_for_hero = for_hero
-	_scroll_value = 0
-	var scroll := _body.find_child("Choices", true, false)
-	if scroll != null:
-		scroll.name = "Old"
+	_forget_scroll()
 	_refresh()
 
 
@@ -246,113 +256,250 @@ func _choose_item(item: CardData) -> void:
 
 
 func _fill_cards() -> void:
-	var modes := _row(8)
+	_refusal = ""
+	var controls := _row(4)
 	for mode: Mode in Mode.values():
-		var b := UiKit.button(MODE_NAMES[mode], _set_mode.bind(mode), 220)
+		var b := UiKit.button(MODE_NAMES[mode], _set_mode.bind(mode), 134)
 		b.name = "Mode_%d" % mode
 		b.toggle_mode = true
 		b.button_pressed = mode == _mode
-		modes.add_child(b)
-	_body.add_child(modes)
-	var elements := _row(8)
+		controls.add_child(b)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 4
+	controls.add_child(gap)
 	for element: CardData.Element in CardData.ELEMENTS:
-		var b := UiKit.button("", _choose_element.bind(element), 150)
+		var b := UiKit.button("", _choose_element.bind(element), 116)
 		b.name = "Element_%d" % element
 		b.toggle_mode = true
-		b.button_pressed = _mode == Mode.ALL or element in _elements
-		var inside := _row(6)
+		b.button_pressed = element in _elements
+		var inside := _row(4)
 		inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon := MultView.element_icon(element, 24)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inside.add_child(icon)
-		inside.add_child(UiKit.label(CardData.element_name(element), 17, UiKit.INK))
+		inside.add_child(MultView.element_icon(element, 22))
+		inside.add_child(UiKit.label(CardData.element_name(element), 16, UiKit.GOLD if b.button_pressed else UiKit.MUTED))
 		b.add_child(inside)
-		elements.add_child(b)
-	_body.add_child(elements)
-	var deck := _deck()
-	var hint := UiKit.label(_hint(deck), 17, UiKit.GOLD)
+		controls.add_child(b)
+	_body.add_child(controls)
+	var hint := UiKit.label("", 17, UiKit.GOLD)
 	hint.name = "Hint"
 	hint.custom_minimum_size = Vector2(WIDTH, 26)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(hint)
-	var counts := {}
-	for card in deck:
-		counts[card] = counts.get(card, 0) + 1
-	var grid := _grid(_body, 8, Vector2(WIDTH, CARD_WIDTH * 3 + 10))
-	grid.name = "Preview"
-	for card: CardData in counts:
-		grid.add_child(_preview(card, counts[card]))
+	var halves := HBoxContainer.new()
+	halves.add_theme_constant_override("separation", 10)
+	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(halves)
+	var grid := _grid(halves, CARD_COLUMNS, Vector2(CARD_GRID, 0))
+	grid.add_theme_constant_override("h_separation", 8)
+	for card in DeckHelper.cards(_player_class, _elements):
+		grid.add_child(_card_tile(card))
+	var side := VBoxContainer.new()
+	side.name = "Picks"
+	side.custom_minimum_size.x = WIDTH - CARD_GRID - 10
+	side.add_theme_constant_override("separation", 0)
+	halves.add_child(side)
+	_sync_picks()
+
+
+## One open card: a click adds a copy. The frame and the count lie over the card, so dimming keeps them.
+func _card_tile(card: CardData) -> Control:
+	var tile := Control.new()
+	tile.name = "Card_%s" % card.id
+	tile.custom_minimum_size = CardView.COMPACT_SIZE
+	var view := CardView.new()
+	view.look = CardLook.for_class(_player_class)
+	view.setup(card, 1, true, true)
+	view.name = "View"
+	view.pressed.connect(_add.bind(card))
+	tile.add_child(view)
+	var frame := Panel.new()
+	frame.name = "Frame"
+	frame.size = CardView.COMPACT_SIZE
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gold := StyleBoxFlat.new()
+	gold.draw_center = false
+	gold.border_color = Color("ffd76a")
+	gold.set_border_width_all(4)
+	gold.set_corner_radius_all(8)
+	frame.add_theme_stylebox_override("panel", gold)
+	tile.add_child(frame)
+	var badge := OfferTile.plate(UiKit.OUTLINE, Color("ffd76a"), 4)
+	badge.name = "Count"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(UiKit.heading("", 20, UiKit.GOLD))
+	tile.add_child(badge)
+	tile.set_meta("card", card)
+	return tile
+
+
+## Card states, the list of picks, the hint and the build button, without moving the grid.
+func _sync_picks() -> void:
+	var slots := DeckHelper.slots(_player_class)
+	for tile: Control in _body.find_child("Choices", true, false).find_children("Card_*", "Control", true, false):
+		var card: CardData = tile.get_meta("card")
+		var count := _picks.count(card)
+		(tile.get_node("View") as CardView).dimmed = _picks.size() >= slots \
+				or count >= CardDB.library.max_copies(card, _player_class)
+		(tile.get_node("Frame") as Control).visible = count > 0
+		var badge := tile.get_node("Count") as Control
+		badge.visible = count > 0
+		(badge.get_child(0) as Label).text = "%dx" % count
+		badge.size = badge.get_combined_minimum_size()
+		badge.position = Vector2(CardView.COMPACT_SIZE.x - badge.size.x - 6, 40) # Under the cost.
+	var hint := _body.find_child("Hint", true, false) as Label
+	hint.text = _refusal if _refusal != "" else _hint()
+	hint.add_theme_color_override("font_color", REFUSED if _refusal != "" else UiKit.GOLD)
+	_fill_picks(_body.find_child("Picks", true, false) as VBoxContainer)
+	_sync_next()
+
+
+func _fill_picks(side: VBoxContainer) -> void:
+	for child in side.get_children():
+		side.remove_child(child)
+		child.queue_free()
+	var width := side.custom_minimum_size.x
+	var head := _centered(UiKit.heading("Your cards %d/%d" % [_picks.size(), DeckHelper.slots(_player_class)], 20, UiKit.GOLD))
+	head.name = "PickCount"
+	side.add_child(head)
+	for card in DeckHelper.cards(_player_class, _elements):
+		if card in _picks:
+			side.add_child(_pick_row(card, width))
+	var space := Control.new()
+	space.custom_minimum_size.y = 8
+	side.add_child(space)
+	var fixed: PackedStringArray = ["Always in the deck:"]
+	var own := {}
+	for card in _player_class.own_cards:
+		own[card] = own.get(card, 0) + 1
+	for card: CardData in own:
+		fixed.append("%dx %s" % [own[card], card.display_name])
+	fixed.append_array([_hero.display_name, _item.display_name])
+	for line in fixed:
+		var label := _name_label(line, width, 16, UiKit.MUTED)
+		label.name = "Fixed_%d" % side.get_child_count()
+		side.add_child(label)
+
+
+## Count, name, cost and element of one picked card; a click takes a copy out.
+func _pick_row(card: CardData, width: float) -> Button:
+	var b := Button.new()
+	b.name = "Pick_%s" % card.id
+	b.custom_minimum_size = Vector2(width, PICK_ROW_HEIGHT)
+	b.tooltip_text = "Take one %s out" % card.display_name
+	var style := UiKit.panel_style(UiKit.INSET, UiKit.TRIM, 1)
+	for state: String in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, style)
+	b.mouse_entered.connect(func() -> void: b.modulate = Color(1.25, 1.25, 1.25))
+	b.mouse_exited.connect(func() -> void: b.modulate = Color.WHITE)
+	b.pressed.connect(_take.bind(card))
+	var line := _row(5)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.offset_left = 7
+	line.offset_right = -7
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(UiKit.label("%dx" % _picks.count(card), 17, UiKit.GOLD))
+	var title := UiKit.label(card.display_name, 17, UiKit.INK)
+	UiKit.fit_label(title, width - 76, 12)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(title)
+	line.add_child(UiKit.label(str(card.cost), 17, CardFace.COST_COLOR))
+	line.add_child(MultView.element_icon(card.element, 18))
+	b.add_child(line)
+	return b
+
+
+func _add(card: CardData) -> void:
+	var slots := DeckHelper.slots(_player_class)
+	_refusal = ""
+	if _picks.count(card) >= CardDB.library.max_copies(card, _player_class):
+		_refusal = CardDB.library.copy_refusal(card, _player_class)
+	elif _picks.size() >= slots:
+		_refusal = FULL % slots
+	else:
+		_picks.append(card)
+	_sync_picks()
+
+
+func _take(card: CardData) -> void:
+	_picks.erase(card)
+	_refusal = ""
+	_sync_picks()
+
+
+func _sync_next() -> void:
+	var next := _nav.get_node_or_null("Next") as Button
+	if next == null:
+		return
+	var missing := DeckHelper.slots(_player_class) - _picks.size()
+	next.disabled = missing > 0
+	next.tooltip_text = "Pick %d more card%s." % [missing, "" if missing == 1 else "s"] if missing > 0 else ""
 
 
 func _set_mode(mode: Mode) -> void:
+	if mode == _mode:
+		_refresh()
+		return
+	var elements: Array[CardData.Element] = []
+	match mode:
+		Mode.ONE:
+			elements = [_main_element()]
+		Mode.TWO:
+			var first := _main_element()
+			var second := DeckHelper.opposite(first)
+			for card in _picks: # From all elements: keep a second element that has picks.
+				if card.element != first and (second == DeckHelper.opposite(first) or _picked_of(card.element) > _picked_of(second)):
+					second = card.element
+			elements = [first, second]
+		Mode.ALL:
+			elements.assign(CardData.ELEMENTS)
 	_mode = mode
-	_elements = [_hero.element]
-	if mode == Mode.TWO:
-		_elements.append(DeckHelper.opposite(_hero.element))
-	_refresh()
+	_use_elements(elements)
+
+
+## The chosen element with the most picks; the hero's on a tie or without picks.
+func _main_element() -> CardData.Element:
+	var best := _hero.element if _hero.element in _elements else _elements[-1]
+	for element in _elements:
+		if _picked_of(element) > _picked_of(best):
+			best = element
+	if _picked_of(best) == 0:
+		return _hero.element
+	return best
+
+
+func _picked_of(element: CardData.Element) -> int:
+	return _picks.filter(func(c: CardData) -> bool: return c.element == element).size()
 
 
 ## One element: the clicked one. Two: it takes the place of the oldest choice.
 func _choose_element(element: CardData.Element) -> void:
-	if _mode == Mode.ONE:
-		_elements = [element]
+	if _mode == Mode.ONE and element not in _elements:
+		_use_elements([element])
 	elif _mode == Mode.TWO and element not in _elements:
-		_elements = [_elements[1], element]
+		_use_elements([_elements[1], element])
+	else:
+		_refresh() # Puts the toggled button back.
+
+
+## New elements: the picks outside them are dropped and the grid starts at the top.
+func _use_elements(elements: Array[CardData.Element]) -> void:
+	_elements = elements
+	_picks.assign(_picks.filter(func(c: CardData) -> bool: return c.element in elements))
+	_forget_scroll()
 	_refresh()
 
 
-func _hint(deck: Array[CardData]) -> String:
+func _hint() -> String:
 	var rules: GameRules = CardDB.rules
-	var text := ""
 	match _mode:
 		Mode.ONE:
-			text = "One element: each Chain card adds +%s Mult." % String.num(rules.mult_same, 2)
+			return "One element: each Chain card adds +%s Mult." % String.num(rules.mult_same, 2)
 		Mode.TWO:
 			var names := "%s and %s" % [CardData.element_name(_elements[0]), CardData.element_name(_elements[1])]
 			if DeckHelper.opposite(_elements[0]) == _elements[1]:
-				text = "%s are opposites: each switch adds +%s Mult." % [names, String.num(rules.mult_opposite, 2)]
-			else:
-				text = "%s are not opposites: switching breaks the combo unless a Bridge card comes between." % names
-		Mode.ALL:
-			return "All elements: only opposites and Bridge cards keep the combo."
-	var filled := deck.any(func(c: CardData) -> bool:
-		return c.is_castable() and c.element not in _elements and not DeckGroups.is_own(_player_class, c))
-	return text + (" Too few open cards, so others fill in." if filled else "")
-
-
-## One card of the deck with its number; a combat card as a card, the hero and item as a picture.
-func _preview(card: CardData, count: int) -> Control:
-	var area := Vector2(CARD_WIDTH, CARD_WIDTH * 1.5)
-	var box := Control.new()
-	box.name = "Card_%s" % card.id
-	box.custom_minimum_size = area
-	box.tooltip_text = "%dx %s\n%s" % [count, card.display_name, card.build_description(1)] \
-		if card.is_combat_card() else card.display_name
-	if card.is_combat_card():
-		var view := CardView.new().setup(card, 1, false)
-		var info := view._face_info()
-		view.free()
-		info["chip"] = "" # Every card of a new deck is level 1.
-		box.add_child(CardFace.make(info, CARD_WIDTH, CardLook.for_class(_player_class)))
-	else:
-		var words := VBoxContainer.new()
-		words.alignment = BoxContainer.ALIGNMENT_CENTER
-		words.size = area
-		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		words.add_child(_face(card, 88))
-		words.add_child(_name_label(card.display_name, CARD_WIDTH, 15))
-		box.add_child(words)
-	if count > 1:
-		var badge := OfferTile.plate(UiKit.OUTLINE, UiKit.TRIM_LIGHT, 4)
-		badge.name = "Count"
-		badge.add_child(UiKit.heading("%dx" % count, 17, UiKit.INK))
-		badge.ready.connect(func() -> void:
-			badge.size = badge.get_combined_minimum_size()
-			badge.position = Vector2(area.x - badge.size.x + 3, -3))
-		box.add_child(badge)
-	return box
+				return "%s are opposites: each switch adds +%s Mult." % [names, String.num(rules.mult_opposite, 2)]
+			return "%s are not opposites: switching breaks the combo unless a Bridge card comes between." % names
+	return "All elements: only opposites and Bridge cards keep the combo."
 
 
 # --- Small parts ---
