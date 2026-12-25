@@ -166,11 +166,10 @@ var _hero_count: int = 0
 var _act_number: int = 1
 ## A relic already saved a hero this fight.
 var _cheated_death: bool = false
-## World End decided the fight against You.
+## WISPHALO decided the fight against You.
 var lost_to_world_end: bool = false
-## World End is taking its toll: the result is decided after all of it, and at its last step nobody
-## comes back.
-var _world_ending: int = 0 ## The percent of the step being resolved; 0 = none.
+## While it strikes (`ending`) the result waits, and at its last step nobody comes back.
+var wisphalo := WisphaloRules.new()
 var _run_max_hp: int = 1
 var _lifesteal_pool: float = 0.0
 ## Target of the SELF effects of the spell being played.
@@ -1285,13 +1284,13 @@ func step() -> Array[Dictionary]:
 	return _take_events()
 
 
-## The turn is over: World End, then skills charge and the player plays again.
+## The turn is over: WISPHALO, then skills charge and the player plays again.
 func _next_turn() -> void:
 	_end_of_turn()
 	_check_end()
 	if finished:
 		return
-	_world_end()
+	wisphalo.strike(self)
 	if finished:
 		return
 	if trick_rules != null:
@@ -1787,6 +1786,7 @@ func _count_card(element: int, cost: int, type: int, pairs := true) -> void:
 func _end_detonate() -> void:
 	if mult.end_detonate() and relic_rules != null:
 		relic_rules.elements.on_detonate(self, relic_rules)
+		wisphalo.on_detonate(self)
 
 
 ## You cast the skill of a break, a Bridge or a merged spell (`level`, 0 = that of the world).
@@ -2271,80 +2271,22 @@ func _restart_cooldown(unit: BattleUnit, interval: float) -> void:
 	unit.attack_cooldown = interval + (unit.attack_cooldown if unit.attack_cooldown > -1.0 + COOLDOWN_EPSILON else 0.0)
 
 
-## The turn at whose end World End first strikes.
+## WISPHALO (WisphaloRules): the turn at whose end it first strikes.
 func world_end_start() -> int:
-	return rules.world_end_turn - int(_doomsday("early"))
+	return wisphalo.start(self)
 
 
-## Percent of max HP everyone loses at the end of `p_turn`; 0 before World End.
 func world_end_percent(p_turn: int) -> int:
-	var step_index := p_turn - world_end_start()
-	if step_index < 0 or rules.world_end_steps.is_empty():
-		return 0
-	return roundi(rules.world_end_steps[mini(step_index, rules.world_end_steps.size() - 1)] * 100.0)
+	return wisphalo.percent(self, p_turn)
 
 
-## Whether World End at the end of `p_turn` passes You and your side by (Doomsday Clock).
 func world_end_spares(p_turn: int) -> bool:
-	var step_index := p_turn - world_end_start()
-	return step_index >= 0 and step_index < int(_doomsday("spared"))
+	return wisphalo.spares(self, p_turn)
 
 
-## Turns that still run in full before World End strikes; 0 = it strikes when this turn ends.
+## Turns that still run in full before WISPHALO strikes; 0 = it strikes when this turn ends.
 func turns_until_world_end() -> int:
 	return maxi(world_end_start() - turn, 0)
-
-
-func _doomsday(key: String) -> float:
-	return relic_rules.val(&"doomsday", key) if relic_rules != null and relic_rules.has(&"doomsday") else 0.0
-
-
-## Everyone loses the same share of max HP at the same moment: no Block, resists, Mult, thorns or
-## reflect. Below 100% saves still work; the last step nothing survives. The win is checked first.
-func _world_end() -> void:
-	var percent := world_end_percent(turn)
-	if percent <= 0:
-		return
-	var spared := world_end_spares(turn)
-	var last := percent >= 100
-	_emit("world_end", {"turn": turn, "percent": percent, "spared": spared})
-	var hit: Array[BattleUnit] = []
-	var lost: Dictionary = {}
-	for unit in _all_living():
-		# A taken-over enemy is still an enemy here.
-		if spared and unit.team == Team.PLAYER and not unit.flags.has("taken"):
-			continue
-		var before := unit.hp
-		if last:
-			unit.hp = 0
-		else:
-			_drop_hp(unit, maxi(roundi(unit.max_hp * percent / 100.0), 1))
-		if not last:
-			_cheat_death(unit)
-		hit.append(unit)
-		lost[unit] = maxi(before - unit.hp, 0)
-		unit.stats["taken"] += lost[unit]
-	_world_ending = percent
-	if not _enemies_left():
-		commander.hp = maxi(commander.hp, 1)
-	for unit in hit:
-		_emit("lose_hp", {"target": unit.id, "amount": lost[unit], "cause": "World End", "hp": unit.hp})
-	for unit in hit:
-		if unit.is_alive():
-			_check_half_hp(unit)
-			continue
-		unit.flags.erase("wake")
-		if unit.flags.has("taken"):
-			fusion_rules.give_back(self, unit)
-		_on_died(unit)
-	_world_ending = 0
-	if not _enemies_left():
-		commander.hp = maxi(commander.hp, 1)
-		_finish("player")
-	elif last or not commander.is_alive():
-		commander.hp = 0
-		lost_to_world_end = true
-		_finish("enemies")
 
 
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
@@ -3642,7 +3584,7 @@ func _turn_statuses(unit: BattleUnit) -> void:
 
 
 func _check_end() -> void:
-	if finished or _world_ending > 0:
+	if finished or wisphalo.ending > 0:
 		return
 	if not commander.is_alive():
 		_finish("enemies")
@@ -5157,7 +5099,7 @@ func corrupt(target: BattleUnit, weak_turns: int) -> void:
 
 ## Brings back the first fallen hero; null when there is none.
 func revive(team: int, hp_percent: int) -> BattleUnit:
-	if team != Team.PLAYER or finished or _world_ending >= 100:
+	if team != Team.PLAYER or finished or wisphalo.ending >= 100:
 		return null
 	while not _fallen.is_empty():
 		var unit: BattleUnit = _fallen.pop_front()

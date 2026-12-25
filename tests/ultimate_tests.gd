@@ -278,8 +278,8 @@ func _test_undying() -> void:
 		sim.commander.hp = 2
 		sim.turn = sim.world_end_start() + (sim.rules.world_end_steps.size() - 1 if last else 0)
 		sim.ultimates._team_until = sim.turn
-		sim._world_end()
-		t.check(_heroes(sim).is_empty() == last and (last or sim.commander.hp == 1), "World End %d%%" % (100 if last else 25))
+		sim.wisphalo.strike(sim)
+		t.check(_heroes(sim).is_empty() == last and (last or sim.commander.hp == 1), "WISPHALO %d%%" % (100 if last else 25))
 
 
 func _test_starfall() -> void:

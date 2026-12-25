@@ -9,7 +9,7 @@ const SIZE := Vector2(144, 112)
 const GLOW := Color("ffe08a")
 const LATE := Color("ff9d3b")
 const LAST := Color("ff6b6b")
-## Where "Turn n" and the World End lines stand: between the recipe slot above and the button,
+## Where "Turn n" and the WISPHALO lines stand: between the recipe slot above and the button,
 ## right of the hand. Three lines at most.
 const WORDS := Rect2(-4, -14, 152, 52)
 ## This many turns ahead the countdown shows.
@@ -19,7 +19,7 @@ var button: Button
 var _label: Label
 var _bar_fill: ColorRect
 var _bar: ColorRect
-## The World End words that replace "Turn n"; "" = none.
+## The WISPHALO words that replace "Turn n"; "" = none.
 var _words := ""
 var _hero_mult: Label
 var _glow := false
@@ -93,26 +93,31 @@ func show_hero_mult(value: float) -> void:
 	_hero_mult.text = "Heroes hit at x%.1f" % value
 
 
-## World End: `percent` of max HP is lost at the end of this turn (0 before turn `end_from`);
-## `spared`: not by your side. Call before `show_turn`.
-func show_limit(turn: int, end_from: int, percent: int, spared: bool) -> void:
+## WISPHALO: `percent` of max HP is lost at the end of this turn (0 before turn `end_from`);
+## `spared`: not by your side;
+## `blessed`: your side heals it. Call before `show_turn`.
+func show_limit(turn: int, end_from: int, percent: int, spared: bool,
+		blessed: bool = false) -> void:
 	_words = ""
 	var color := UiKit.INK
 	var font_size := 17
 	var until := end_from - turn
 	if percent > 0:
-		_words = "World End: enemies lose %d%%. Your side is spared" % percent if spared \
-			else "World End: everyone loses %d%% when this turn ends" % percent
+		_words = "WISPHALO: everyone loses %d%% when this turn ends" % percent
+		if blessed:
+			_words = "WISPHALO: enemies lose %d%%. Your side heals" % percent
+		elif spared:
+			_words = "WISPHALO: enemies lose %d%%. Your side is spared" % percent
 		color = LAST
 		font_size = 13
 	elif until <= COUNTDOWN:
-		_words = "World End in %d turn%s" % [until, "" if until == 1 else "s"]
+		_words = "WISPHALO in %d turn%s" % [until, "" if until == 1 else "s"]
 		color = LATE
 		font_size = 14
 	_label.add_theme_color_override("font_color", color)
 	_label.add_theme_font_size_override("font_size", font_size)
 	button.tooltip_text = "Space or Enter. Your hand stays and everyone fights for one turn.\n" \
-		+ "This is turn %d. " % turn + "World End: from the end of turn %d everyone loses 25%%, then 50%%, 75%% and 100%% of max HP." % end_from
+		+ "This is turn %d. " % turn + "WISPHALO: from the end of turn %d everyone loses 25%%, then 50%%, 75%% and 100%% of max HP. Bosses lose half." % end_from
 
 
 func is_glowing() -> bool:
