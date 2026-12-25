@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"rising_tide"
 display_name = "Rising Tide"
-description = "Each Water card makes your next Water cards deal +6 damage per hero level this fight."
+description = "Each Water card or SKILL makes your next Water cards deal +6 damage per hero level this fight."
 for_items = false
 stackable = false
 rule = &"rising_tide"

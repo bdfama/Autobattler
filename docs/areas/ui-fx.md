@@ -13,3 +13,6 @@
   `cost` in PixelLab generations, `need`. Real art done: set `status` final, `made` pixellab, `look` good, `cost` 0 and run
   `scripts/dev/fx_list_cli.gd`. Effects that no content names (`other/`, `zone/`) are added by hand. A merge conflict in
   `docs/effects.md`: run the CLI again. Pictures of the effects, for before and after: `scripts/dev/fx_film.gd`.
+
+## Element surges
+`fx/surge_fx.gd` (dummy): banner and one drawing per element on every target of the `surge` event; nothing waits for it. `ElementGlow` turns `sim.surges.closeness()` into the glow of live numbers and the pulse of Burn, Thorns and Block on the field. The threshold is never shown.

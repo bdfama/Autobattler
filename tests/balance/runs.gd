@@ -483,7 +483,11 @@ func hurt_share() -> float:
 func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
-	for kv in OS.get_environment("SET").split(",", false):
+	var sets := OS.get_environment("SET").split(",", false)
+	for kv in sets: # First, so that the other settings win over the plan.
+		if kv.begins_with("worlds_per_run="): db.rules.use_worlds(int(kv.get_slice("=", 1)))
+	for kv in sets:
+		if kv.begins_with("worlds_per_run="): continue
 		var list_key: String = {"hp_start": "enemy_hp_start", "hp_end": "enemy_hp_end", "attack_start": "enemy_attack_start",
 			"attack_end": "enemy_attack_end"}.get(kv.get_slice("=", 0), "") # hp_end=16/60/170, one per world
 		if list_key != "":

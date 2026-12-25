@@ -151,7 +151,6 @@ static func why_text(pick: Dictionary) -> String:
 		&"boss":
 			if pick["kind"] == &"deck_spell":
 				return "World %d cleared: an extra spell, and room to merge one more" % pick.get("world", 1)
-			return "World %d cleared: a new slot, and %s" % [pick.get("world", 1), _hero_words(pick)]
 		&"fallen":
 			return "%s fell: choose who takes the place" % pick.get("fallen", "A hero")
 		&"elite":

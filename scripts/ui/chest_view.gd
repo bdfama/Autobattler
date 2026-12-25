@@ -76,8 +76,9 @@ static func relics_text(count: int, epic: int, legendary: int) -> String:
 	return "Choose 1 of %d relics" % count
 
 
-## What the class above `grade` gives extra, "" for S.
-static func next_class_text(rules: GameRules, grade: int) -> String:
+## What the class above `grade` gives extra, "" for S. Without `cards` (classes that place
+## heroes get none from the chest) they are left out.
+static func next_class_text(rules: GameRules, grade: int, cards: bool = true) -> String:
 	if grade >= ChestRating.Grade.S:
 		return ""
 	var up := grade + 1
@@ -87,9 +88,9 @@ static func next_class_text(rules: GameRules, grade: int) -> String:
 		parts.append("+%d gold" % gold)
 	for entry: Array in [
 			[rules.chest_relic_options, "+%d relic to choose from", "+%d relics to choose from"],
-			[rules.chest_legendary_relics, "+%d Legendary relic", "+%d Legendary relics"],
+			[rules.chest_legendary_relics, "+%d Legendary relic", "+%d Legendary relics"]] + ([
 			[rules.chest_card_options, "+%d card to choose from", "+%d cards to choose from"],
-			[rules.chest_card_picks, "+%d card to take", "+%d cards to take"]]:
+			[rules.chest_card_picks, "+%d card to take", "+%d cards to take"]] if cards else []):
 		var more: int = entry[0][up] - entry[0][grade]
 		if more > 0:
 			parts.append(String(entry[1 if more == 1 else 2]) % more)
@@ -243,7 +244,7 @@ func _add_list() -> void:
 	var extra := String(_contents.get("extra", ""))
 	if extra != "":
 		_add_line("Extra", UiKit.icon("slot"), extra)
-	var next := next_class_text(RunState.rules, _grade)
+	var next := next_class_text(RunState.rules, _grade, not RunState.places_heroes())
 	if next != "":
 		var label := _wrapped(next, 16, UiKit.MUTED)
 		label.name = "NextClass"

@@ -11,7 +11,7 @@
 - Former bosses (`shade_knight`, `ember_tyrant`, `tide_leviathan`, `elder_treant`, `void_lich`, `stormhorn`) are elites with `champion = true`: the first slot keeps its skill and HP and does the trick of the fight.
 
 ## Enemy strength and WISPHALO
-- Enemy HP and attack: one start and end factor per world in `rules.tres` (`enemy_hp_start/_end`, `enemy_attack_start/_end`, `enemy_skill_start/_end` for the damage in enemy skills), a straight line over the floors; `eternal_hp_growth` / `eternal_attack_growth` per floor after the last world. Attack never drops from a world into the next.
+- Enemy HP and attack: one start and end factor per world in `data/run_plans/worlds_N.tres` (`enemy_hp_start/_end`, `enemy_attack_start/_end`, `enemy_skill_start/_end` for the damage in enemy skills), a straight line over the floors; `eternal_hp_growth` / `eternal_attack_growth` per floor after the last world. Attack never drops from a world into the next.
 - WISPHALO: `world_end_turn`, `world_end_steps`. Boss rules: `hp_factors`, `attack_factors` (attack stat), `skill_factors` (flat skill damage) per form.
 
 ## Final bosses

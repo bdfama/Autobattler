@@ -1,6 +1,6 @@
 # Content (data/)
 
-All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRules`). Edit `.tres` files directly.
+All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRules`), per world in `data/run_plans/worlds_N.tres`. Edit `.tres` files directly.
 
 ## Where things are
 - Cards `data/cards/<kind>`, units `data/units/{heroes,enemies,totems}`, hero numbers `data/hero_classes`, `data/hero_moves`, `data/perks`, `data/combos`.
@@ -23,7 +23,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Scale of flat numbers: a hero has about 80-200 HP, a spell does 20-80 damage at level 1. A point of Burn, Poison,
   Regen or Thorns is worth `BattleUnit.BURN_POWER` 3, `POISON_POWER` 1, `REGEN_POWER` 2, `THORNS_POWER` 1. Block is a number of skills stopped, always 1 per source; enemies only with a hard shell. Keep that scale in new content; effect amounts may have one decimal, texts show whole numbers.
 - Never rename a card id without `REPLACED_CARDS`.
-- Every enemy attack number lives in `rules.tres` per world; attack never drops from a world into the next.
+- Every enemy attack number lives in `data/run_plans/` per world; attack never drops from a world into the next.
 - After adding a hero move run `scripts/dev/fx_list_cli.gd`; a SKILL also needs `data/perks/skill_<id>.tres`.
 
 ## Details (read only when the job is about that topic)

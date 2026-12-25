@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="RunPlan" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/run_plan.gd" id="1_plan"]
+
+[resource]
+script = ExtResource("1_plan")
+act_names = Array[String](["The Verdant Vale", "The Ashen Wastes", "The Shadow Spire"])
+hero_join_levels = Array[int]([1, 1, 2])
+bans_per_world = Array[int]([1, 1, 2])
+quota_rare = Array[int]([5, 5, 6])
+quota_epic = Array[int]([2, 3, 3])
+quota_legendary = Array[int]([1, 1, 2])
+legendary_pack_first = 4
+legendary_pack_last = 8
+recipe_act_power = Array[float]([1.0, 1.25, 1.5])
+mult_gain_per_act = Array[float]([1.0, 1.2, 1.4])
+mark_damage = Array[float]([1.8, 1.4, 1.0])
+enemy_hp_start = Array[float]([0.7, 4.4, 7.0])
+enemy_hp_end = Array[float]([3.8, 6.0, 9.0])
+enemy_attack_start = Array[float]([2.6, 2.8, 4.2])
+enemy_attack_end = Array[float]([2.8, 4.2, 6.0])
+enemy_skill_start = Array[float]([2.8, 2.8, 4.5])
+enemy_skill_end = Array[float]([2.8, 4.5, 7.0])

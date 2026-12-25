@@ -61,14 +61,14 @@ func _test_gold() -> void:
 	var encounter: EncounterData = db.library.encounters[&"golem_pair"]
 	run_state.map[0].encounter = encounter
 	var rolled: int = run_state.roll_battle_gold()
-	t.check(rolled >= roundi(encounter.gold_min * 1.5) and rolled <= roundi(encounter.gold_max * 1.5), "encounter gold x1.5: %d" % rolled)
+	t.check(rolled >= encounter.gold_min and rolled <= encounter.gold_max, "encounter gold x1: %d" % rolled)
 	var limit: int = run_state.rules.fast_win_turns[encounter.kind]
-	t.check(run_state.fast_gold(limit - 2) == 20 and run_state.fast_gold(limit) == 0 and run_state.fast_gold(limit + 3) == 0
-		and run_state.fast_gold(0) == 0, "10 gold per turn under the limit")
+	t.check(run_state.fast_gold(limit - 2) == 14 and run_state.fast_gold(limit) == 0 and run_state.fast_gold(limit + 3) == 0
+		and run_state.fast_gold(0) == 0, "7 gold per turn under the limit")
 	var gold: int = run_state.gold
 	run_state.note_pace(limit - 3, 30.0)
 	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
-	t.check(run_state.last_fast_gold == 30 and run_state.gold == gold + run_state.last_gold_reward + run_state.last_interest + 30,
+	t.check(run_state.last_fast_gold == 21 and run_state.gold == gold + run_state.last_gold_reward + run_state.last_interest + 21,
 		"a fast win pays once, on top")
 	run_state.current_node = 0
 	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))

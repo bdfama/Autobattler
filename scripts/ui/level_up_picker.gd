@@ -90,7 +90,8 @@ func _build() -> void:
 	for i in options.size():
 		var is_card := card.uses_kit() and options[i].card != &""
 		var button := _card_button(card, options[i], stats, i) if is_card \
-				else _option_button(options[i].display_name, options[i].text_for(stats), i)
+				else _option_button(options[i].display_name,
+					SkillText.of_perk(options[i], stats, card, entry.get("level", card.level)), i)
 		if card.uses_kit():
 			_add_word(button, options[i])
 		row.add_child(button)

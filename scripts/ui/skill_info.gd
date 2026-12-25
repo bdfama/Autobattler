@@ -129,7 +129,7 @@ static func fusion_box(info: Dictionary, width: float) -> PanelContainer:
 static func of_card(card: CardInstance, of_part: bool = false) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	if card.uses_kit():
-		return list if of_part else card.kit_rows()
+		return list if of_part else SkillText.rows(card)
 	var source := card.part if of_part else card.data
 	if source == null or source.unit == null:
 		return list

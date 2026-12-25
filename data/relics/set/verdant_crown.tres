@@ -9,7 +9,7 @@
 script = ExtResource("2")
 rule = &"thorn_crown"
 values = {"thorns": 3.0}
-text = "Every Earth card gives all your heroes and you {thorns} Thorns."
+text = "Every Earth card or SKILL gives all your heroes and you {thorns} Thorns."
 needs = "element:2|cards:2"
 on_dice = false
 

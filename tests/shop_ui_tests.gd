@@ -223,10 +223,11 @@ func _test_order() -> void:
 			var expected: Array[String] = []
 			if type == MapNode.Type.BOSS:
 				expected.append("chest")
-				if state.has_card_raise():
-					expected.append("raise")
 			for offer: Dictionary in screen._free:
 				expected.append(String(offer["kind"]))
+			# Classes that place heroes take the relic before the upgrade.
+			if type == MapNode.Type.BOSS and state.has_card_raise():
+				expected.insert(expected.size() if state.places_heroes() else 1, "raise")
 			var picks: int = state.pending_picks.size()
 			var label := "%s %s" % [class_id, MapNode.Type.keys()[type]]
 			if type == MapNode.Type.ELITE and expected.is_empty() and picks == 0 and state.rewards_done:
@@ -244,7 +245,7 @@ func _test_order() -> void:
 							"shop ui: an Epic gives no page, relic or card (%s)" % label)
 				MapNode.Type.BOSS:
 					t.check(expected.has("totem") == (class_id == &"mage") and expected.has("relic")
-							and expected.has("card"), "shop ui: a boss gives chest, relic, card (%s: %s)" % [label, expected])
+							and expected.has("card") == (class_id == &"mage"), "shop ui: a boss gives chest, relic, card (%s: %s)" % [label, expected])
 			t.check(_up(screen) == null and _button(screen, "ToShop") != null, "shop ui: then the button (%s)" % label)
 			t.check(screen.find_children("Offer_*", "Control", true, false).is_empty()
 					and screen.find_children("Section_*", "Control", true, false).is_empty()
@@ -284,10 +285,13 @@ func _test_take_nothing() -> void:
 
 
 func _test_take_each() -> void:
-	var screen := await _win(MapNode.Type.BOSS, &"warrior", false, true)
+	var screen := await _win(MapNode.Type.BOSS, &"mage", false, true) # David's boss gives no cards.
 	await _settle(screen, true) # The chest.
 	if _up(screen) is DeckPicker: # The raise; its perk pick follows.
 		await _settle(screen, true)
+	while _up(screen) is LevelUpPicker:
+		await _settle(screen, true)
+	await _settle(screen, true) # The totem.
 	while _up(screen) is LevelUpPicker:
 		await _settle(screen, true)
 	var free_relic: RelicData = screen._free_offer(&"relic")["options"][0]
@@ -316,10 +320,11 @@ func _test_take_each() -> void:
 
 ## A level-up that a taken card causes comes before the next offer.
 func _test_level_up_between() -> void:
-	var screen := await _win(MapNode.Type.BOSS)
+	var screen := await _win(MapNode.Type.BOSS, &"mage") # David's boss gives no cards.
 	await _settle(screen, true) # The chest.
 	if _up(screen) is DeckPicker: # The raise; skipped, so no perk pick in between.
 		await _settle(screen, false)
+	await _settle(screen, false) # The totem.
 	t.check(_name_of(_up(screen)) == "relic", "shop ui: the relic is up")
 	state.pending_level_ups.append({"card": state.heroes()[0], "detonates": HeroSkill.DETONATES.duplicate()})
 	await _settle(screen, true)

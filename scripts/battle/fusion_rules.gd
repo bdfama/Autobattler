@@ -24,6 +24,8 @@ var _sets: Array[FusionSet] = [moves, FusionNature.new(), FusionMech.new()]
 ## The hero that takes redirected damage right now: it stays at 1 HP.
 var _floored: BattleUnit = null
 var _summons: int = 0
+## The cast of a SKILL that hits with basic attacks now (Whirlwind); their SkillLines extra.
+var line_cast: Dictionary = {}
 
 
 static func create(sim: BattleSim) -> FusionRules:
@@ -400,7 +402,8 @@ func _dual(sim: BattleSim, made: Dictionary, foes: Array[BattleUnit], amount: in
 	var unit: BattleUnit = made["unit"]
 	if made["data"] is HeroMoveData: # One hit, in the element of the hero.
 		for foe in foes:
-			made["reacted"] = sim.isolated_hit(unit, foe, maxi(amount, 1), made["element"], magic, made["source"], made["reacted"], true)
+			made["reacted"] = sim.isolated_hit(unit, foe, maxi(amount, 1) + SkillLines.extra(sim, made, foe),
+				made["element"], magic, made["source"], made["reacted"], true)
 		return
 	var half := maxi(int(round(amount / 2.0)), 1)
 	for foe in foes:
@@ -413,6 +416,11 @@ func _tick_damage(sim: BattleSim, made: Dictionary, foe: BattleUnit, key: String
 	var data: FusionSkillData = made["data"]
 	sim.isolated_hit(unit, foe, HeroSkill.amount(made["power"], data.value(key), 1.0), int(unit.element), made["magic"],
 		made["source"], true, false)
+
+
+## Flat points of a basic attack that a SKILL makes (FlatHits).
+func line_points(sim: BattleSim, source: BattleUnit, target: BattleUnit) -> int:
+	return 0 if line_cast.is_empty() or line_cast["unit"] != source else SkillLines.extra(sim, line_cast, target)
 
 
 ## Once per enemy and cast of the thorns; bosses at most 1 s.

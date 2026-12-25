@@ -17,7 +17,7 @@ const REAL_ART: Array[String] = ["aseprite", "pixellab"]
 const PRIORITIES := {1: "in almost every fight", 2: "often", 3: "now and then", 4: "not in the game now"}
 const GROUPS := {
 	"spell": "Spell cards", "player_skill": "Player skills", "skill": "Hero skills, combos and Bridges",
-	"recipe": "Secret recipes", "fusion": "Skills of merged heroes", "bond": "Bond skills", "move": "CARDs, SKILLs and ULTIMATEs of heroes",
+	"recipe": "Secret recipes", "surge": "Element surges", "fusion": "Skills of merged heroes", "bond": "Bond skills", "move": "CARDs, SKILLs and ULTIMATEs of heroes",
 	"ability": "Enemy skills", "totem": "Totems", "shot": "Projectiles", "boss": "Final bosses",
 	"ban": "Boss bans", "trick": "Epic tricks",
 	"zone": "Burning, thorny and wet cells", "other": "Other",
@@ -70,6 +70,8 @@ func expected() -> Dictionary:
 	for trick: TrickData in _lib.tricks.values():
 		ids["trick/%s" % trick.id] = trick.display_name
 	ids["other/world_end"] = "WISPHALO" # A rule of every fight, not of any content.
+	for rule: Dictionary in ElementSurges.RULES.values():
+		ids["surge/%s" % rule["id"]] = rule["name"]
 	var bosses: GDScript = load("res://scripts/ui/fx/boss_fx.gd")
 	for unit: UnitData in _lib.units.values():
 		if unit.totem:

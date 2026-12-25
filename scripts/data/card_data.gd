@@ -284,6 +284,17 @@ func build_description(level: int = 1) -> String:
 			return text + " " + bonus if bonus != "" else text
 
 
+## Damage a card that grows with your build does now, without the Mult; -1 = it does not grow.
+## `level` is the card level (CardInstance.effect_level()).
+func live_damage(sim: BattleSim, level: int) -> int:
+	return LiveDamage.of(self, sim, level)
+
+
+## live_damage() with nothing built up yet.
+func base_damage(sim: BattleSim, level: int) -> int:
+	return LiveDamage.of(self, sim, level, false)
+
+
 func gold_text(level: int = 1) -> String:
 	var parts: PackedStringArray = []
 	if gold_on_kill > 0:

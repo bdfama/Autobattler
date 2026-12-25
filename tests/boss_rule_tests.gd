@@ -56,7 +56,7 @@ func _test_data() -> void:
 		for act in [1, 2, 3, 4]:
 			var text := rule.text(act)
 			t.check(text != "" and not text.contains("{"), "%s: every number is filled in (%s)" % [id, text])
-		t.check(rule.text(5) == rule.text(4) and rule.text(3) == rule.text(2), "Eternal has the ultimate form")
+		t.check(rule.text(4) == rule.text(3), "Eternal has the ultimate form")
 
 
 func _test_forms() -> void:
@@ -86,12 +86,12 @@ func _test_devour() -> void:
 	t.check(is_equal_approx(sim.mult.value(), before - gain / 2.0), "world 1: he eats half")
 	t.check(_steps(sim, &"bite").size() == 1 and boss.hp > boss.max_hp / 2, "and heals")
 	t.check(sim.mult.streak == 5 and sim.mult.last_element == FIRE, "the combo goes on")
-	sim = _sim(&"worldeater", 4)
+	sim = _sim(&"worldeater", 3)
 	boss = sim.boss_rules.boss
 	for i in 5:
 		_play(sim, FIRE)
 	_to_tick(sim, 200)
-	t.check(is_equal_approx(sim.mult.value(), 1.0), "world 4: he eats everything")
+	t.check(is_equal_approx(sim.mult.value(), 1.0), "world 3: he eats everything")
 	t.check(is_equal_approx(sim.boss_rules.damage_factor(sim, boss, true), 1.15), "and grows stronger")
 	_play(sim, FIRE)
 	sim._take_events()
@@ -112,7 +112,7 @@ func _test_six_hands() -> void:
 	t.check(rules.incoming(boss, 1000) == 1000, "a Detonate and a new element open one each")
 	rules.on_cast(sim, boss)
 	t.check(rules.incoming(boss, 1000) == 1000, "in world 1 they stay open")
-	sim = _sim(&"hollow_queen", 4)
+	sim = _sim(&"hollow_queen", 3)
 	rules = sim.boss_rules
 	boss = rules.boss
 	_play(sim, FIRE)
@@ -129,12 +129,12 @@ func _test_fair_duel() -> void:
 	t.check(is_equal_approx(sim.boss_rules.duel_factor(sim), 1.2), "world 1: 10% of the Mult bonus")
 	sim.mult.add(50.0, &"spark")
 	t.check(is_equal_approx(sim.boss_rules.duel_factor(sim), 1.5), "with a cap")
-	sim = _sim(&"first_champion", 4)
+	sim = _sim(&"first_champion", 3)
 	_play(sim, FIRE)
 	_play(sim, DARK)
 	sim._take_events()
 	_to_tick(sim, 1)
-	t.check(_steps(sim, &"strike").size() == 1, "world 4: a break makes him strike at once")
+	t.check(_steps(sim, &"strike").size() == 1, "world 3: a break makes him strike at once")
 	_play(sim, DARK, DETONATE)
 	sim.mult.end_detonate()
 	sim._take_events()
@@ -143,7 +143,7 @@ func _test_fair_duel() -> void:
 
 
 func _test_dizzying_dust() -> void:
-	var sim := _sim(&"moth_empress", 4)
+	var sim := _sim(&"moth_empress", 3)
 	for i in 5:
 		_play(sim, FIRE)
 	var before := sim.mult.value()
@@ -169,7 +169,7 @@ func _test_floor_spots() -> void:
 	for x in BattleSim.BOARD_WIDTH:
 		for y in BattleSim.PLAYER_FIRST_ROW:
 			layout.spots[Vector2i(x, y)] = BoardLayout.Spot.EMBER
-	var sim := _sim(&"worldeater", 4, layout)
+	var sim := _sim(&"worldeater", 3, layout)
 	var other: BattleUnit = sim.units.filter(func(u: BattleUnit) -> bool: return not u.is_boss)[0]
 	sim._tick_spot(sim.boss_rules.boss)
 	sim._tick_spot(other)

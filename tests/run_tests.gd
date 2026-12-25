@@ -162,6 +162,9 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_heal_tests.gd").new(self).run()) # reach_heal
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/build_card_tests.gd").new(self).run()
+	if _mine(): load("res://tests/skill_line_tests.gd").new(self).run() # skill lines, live damage
+	if _mine(): load("res://tests/surge_tests.gd").new(self).run() # surge: element surges
+	if _mine(): await load("res://tests/surge_ui_tests.gd").new(self).run() # surge_ui: banner, pictures, glow
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/pick_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mage_battle_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/fight_screen_tests.gd").new(self).run())
@@ -199,6 +202,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/world_screen_tests.gd").new(self).run() # world screen, heal
 	if _mine(): await load("res://tests/short_run_ui_tests.gd").new(self).run() # short_run_ui: start relic, fits, fast win, ready decks, hero swap, pace
+	if _mine(): await load("res://tests/live_number_ui_tests.gd").new(self).run() # live_number_ui: live damage on cards, SKILL lines
 	if _mine(): await load("res://tests/ban_ui_tests.gd").new(self).run() # ban_ui: bans and tricks on map and shop
 	if _mine(): await load("res://tests/ban_fight_ui_tests.gd").new(self).run() # ban_fight_ui: bans and tricks in the battle
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
@@ -423,7 +427,8 @@ func _test_wounds_and_nasty_enemies() -> void:
 	var act1 := _sim([], "slimes")
 	var act3 := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
 	check(act3.units.size() > act1.units.size(), "later acts bring extra enemies")
-	check(BattleSim.enemy_hp_curve(lib.rules, 1, 5) > BattleSim.enemy_hp_curve(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
+	var last: int = lib.rules.worlds_per_run
+	check(BattleSim.enemy_hp_curve(lib.rules, 1, last + 2) > BattleSim.enemy_hp_curve(lib.rules, 1, last) * 1.5, "Eternal acts scale up faster")
 	# Goblins put a curse card in your deck with Dirty Trick.
 	var goblins := _sim([_hero("tide_guardian", Vector2i(3, 5))], "goblins")
 	goblins.start()
@@ -2323,9 +2328,9 @@ func _test_player_skill_bar() -> void:
 ## One list per world for enemy HP and attack (GameRules.enemy_hp_start and on).
 func _test_enemy_lists() -> void:
 	var rules: GameRules = lib.rules
-	for worlds: int in [2, 3, 4]:
+	for worlds: int in [2, 3]:
 		var three: GameRules = rules.duplicate()
-		three.worlds_per_run = worlds
+		three.use_worlds(worlds)
 		for curve: Callable in [BattleSim.enemy_hp_curve, BattleSim.enemy_attack_curve]:
 			var last := 0.0
 			var rising := true
@@ -5107,7 +5112,7 @@ func _test_win_music_at_the_end(player: Node) -> void:
 func _test_final_boss() -> void:
 	var state: Node = load("res://scripts/autoload/run_state.gd").new()
 	state.rules = root.get_node("CardDB").rules
-	for act: int in [1, 2, 3, 4]:
+	for act: int in [1, 2, 3]:
 		state.act = act
 		state._generate_map()
 		var finals := 0

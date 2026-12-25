@@ -46,6 +46,8 @@ var sunk: bool = false
 var selected_key: String = ""
 ## Where a skill card flies in from: func(unit) -> Vector2.
 var fly_from: Callable
+## The running fight, null outside one: growing cards show their damage of this moment.
+var sim: BattleSim
 var _cards: Dictionary = {} ## key -> HandCard
 var _order: Array[HandCard] = []
 var _items: Array[Dictionary] = []
@@ -163,9 +165,26 @@ func set_items(p_items: Array[Dictionary]) -> void:
 	_order.clear()
 	for key: String in keys:
 		_order.append(_cards[key])
+	refresh_live()
 	_layout()
 	for view in fresh:
 		_fly_in(view)
+
+
+## The turn runs without new items, and hero attacks and kills raise the numbers.
+func _process(_delta: float) -> void:
+	refresh_live()
+
+
+func refresh_live() -> void:
+	for view in _order:
+		if view.instance == null:
+			continue
+		view.set_live_glow(ElementGlow.of_card(sim, view.instance.data))
+		var level := view.instance.effect_level()
+		var value := view.instance.data.live_damage(sim, level) if sim != null else -1
+		if value != view.live:
+			view.set_live(value, view.instance.data.base_damage(sim, level) if value >= 0 else -1)
 
 
 ## New deck cards slide up into the hand, one after the other.

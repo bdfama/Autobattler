@@ -80,7 +80,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		info["stats"] = HeroStats.of(CardInstance.new(card, shown), rules)
 		info["strip"] = [["block", str(block), "Block at the start"]] if block > 0 else []
 		if RunState.has_kit(card):
-			for row in CardInstance.new(card, shown).kit_rows(true):
+			for row in SkillText.rows(CardInstance.new(card, shown), true):
 				var head := "%s (%s)" % [row["title"], row["short"]]
 				if SkillInfo.is_legendary(row):
 					info["blocks"].append(["LEGENDARY · " + head, row["text"], false, SkillInfo.legendary_color()])

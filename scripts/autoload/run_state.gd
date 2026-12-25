@@ -683,13 +683,15 @@ func boss_swap_price() -> int:
 	return rules.boss_swap_price + rules.boss_swap_price_step * boss_swaps
 
 
-## Another boss and other bans for this world. The boss of a later world trades places with it; in
-## the last world and in Eternal any other can come.
+## Another boss and other bans for this world, never a boss you beat in this run (Eternal: any). The
+## boss of a later world trades places with it.
 func swap_boss() -> bool:
 	if not can_swap_boss():
 		return false
 	var old := boss_encounter().id
 	var others := CardDB.final_bosses().filter(func(id: StringName) -> bool: return id != old)
+	var fresh := others.filter(func(id: StringName) -> bool: return is_eternal() or id not in boss_ids.slice(0, act - 1))
+	others = others if fresh.is_empty() else fresh
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash("swap:%d:%d:%d" % [seed_value, act, boss_swaps])
 	var new_id: StringName = others[dice.randi_range(0, others.size() - 1)]
@@ -729,6 +731,7 @@ func prepare_sim(sim: BattleSim) -> void:
 	if map[current_node].type == MapNode.Type.BOSS:
 		sim.use_bans(bans.duplicate(true), rules.ban_breaker_turns if has_ban_breaker else 0)
 	sim.use_purse(gold)
+	sim.surges.active = places_heroes()
 	var kind := current_encounter().kind
 	sim.use_marks(player_class.marks_in(kind), rules.mark_boss_share if kind == EncounterData.Kind.BOSS else 1.0)
 
@@ -746,8 +749,8 @@ func available_nodes() -> Array[int]:
 
 ## The choices the map still holds, so it can announce them: node index -> Array of
 ## {"id": StringName} for every node still reachable (from `from` if that is one of
-## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero" (with a slot) or
-## &"spells", &"totem", &"relic", &"reward" (also "count": picks).
+## available_nodes()); nodes without choices are left out. Ids, in this order: &"slot" or &"spells",
+## &"totem", &"relic", &"reward" (also "count": picks) or &"raise" (a boss, classes that place heroes).
 ## Changes nothing, no rng.
 func choices_ahead(from: int = -1) -> Dictionary:
 	var result := {}
@@ -766,7 +769,7 @@ func choices_ahead(from: int = -1) -> Dictionary:
 		var add := func(id: StringName) -> void: list.append({"id": id})
 		if boss:
 			if _slot_ahead():
-				add.call(&"hero")
+				add.call(&"slot")
 			if _spells_ahead():
 				add.call(&"spells")
 			if not places_heroes() and bosses_beaten < TOTEM_BOSSES \
@@ -774,7 +777,9 @@ func choices_ahead(from: int = -1) -> Dictionary:
 				add.call(&"totem")
 		if boss:
 			add.call(&"relic")
-		if node.is_battle() and not elite:
+		if boss and places_heroes():
+			add.call(&"raise")
+		elif node.is_battle() and not elite:
 			add.call(&"reward")
 			list.back()["count"] = 1
 		if not list.is_empty():
@@ -789,7 +794,7 @@ func worlds_beaten() -> int:
 	return act - 1 + (1 if pending_next_act else 0)
 
 
-## The boss of this world will give a slot and a hero.
+## The boss of this world will give a slot.
 func _slot_ahead() -> bool:
 	return places_heroes() and not pending_next_act and board_limit() < mini(rules.max_slots, rules.roster_size)
 
@@ -799,8 +804,7 @@ func _spells_ahead() -> bool:
 	return player_class != null and player_class.merges_spells and not pending_next_act
 
 
-## Fights still to do, this world's boss included, until the next slot and hero (or spell and
-## merge room); 0 = nothing comes.
+## Fights to the next slot (or spell and merge room), this world's boss included; 0 = nothing comes.
 func places_to_hero_pick() -> int:
 	if not (_slot_ahead() or _spells_ahead()):
 		return 0
@@ -909,7 +913,8 @@ func _free_offers() -> Array[Dictionary]:
 	var chest := boss_chest if map[current_node].type == MapNode.Type.BOSS else {}
 	if pending_relic_choice:
 		add.call(&"relic", chest_relics() if map[current_node].type == MapNode.Type.BOSS else random_relics(3), 1)
-	if not is_elite_node(): # The elite pays in bonus gold instead.
+	# The elite pays in bonus gold instead; after a boss, classes that place heroes only get the CardRaise.
+	if not (is_elite_node() or (places_heroes() and map[current_node].type == MapNode.Type.BOSS)):
 		var picks := 1
 		var count := rules.reward_options
 		if not chest.is_empty():
@@ -1124,12 +1129,9 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		for card in deck:
 			card.wound = 0.0
 		if map[current_node].floor_index == act_floors() - 1:
-			var slot := _slot_ahead()
 			var spells := _spells_ahead()
 			pending_next_act = true
 			card_raise = not CardRaise.raisable(self).is_empty()
-			if slot:
-				_queue_pick(&"deck_hero", &"boss")["world"] = act
 			if spells:
 				for i in rules.boss_spells:
 					_queue_pick(&"deck_spell", &"boss")["world"] = act
@@ -1393,16 +1395,23 @@ func _clear_all_acts() -> void:
 	_record_class_win()
 
 
-## A save of a run with another number of worlds. A run that was won stays in Eternal; one with
-## more worlds than a run has now keeps the boss it shows for the last world, and is won and goes
-## on as Eternal if it is past that world. True if it is won by this. A shorter run just goes on.
+## A save of a run with another number of worlds. A run that was won keeps its Eternal
+## number and score. One with more worlds than a run has now keeps the boss it shows for the last
+## world, and is won and goes on as Eternal if it is past that world. True if it is won by this. An
+## unfinished shorter run goes on into the added world: its final boss is now that of its old last world.
 func settle_worlds() -> bool:
 	var worlds := rules.worlds_per_run
+	var gone := boss_ids.size() + 1 - worlds # Worlds the run of that save had more (fewer: below 0).
+	# A save without bosses of earlier worlds does not tell how long its run was.
+	var grown := gone < 0 and not boss_ids.is_empty()
 	if boss_ids.size() >= worlds:
 		if act == worlds:
 			final_boss_id = boss_ids[worlds - 1]
 		boss_ids.resize(worlds - 1)
 	if cleared_all_acts:
+		if gone > 0 or grown:
+			act -= gone
+			floor_offset -= gone * rules.map_floors
 		# Won in a shorter game: Eternal starts after the worlds of now.
 		if act < worlds or (act == worlds and not pending_next_act):
 			act = worlds + 1
@@ -1410,6 +1419,10 @@ func settle_worlds() -> bool:
 			current_node = -1
 			map.clear() # settle_route() makes the new one.
 		return false
+	if grown:
+		boss_ids.append(final_boss_id)
+		var others := CardDB.final_bosses().filter(func(id: StringName) -> bool: return not id in boss_ids)
+		final_boss_id = others[posmod(hash("worlds:%d" % seed_value), others.size())]
 	if not (is_eternal() or (act == worlds and pending_next_act)):
 		return false
 	_clear_all_acts()
@@ -1575,8 +1588,8 @@ func _roster_refuses(data: CardData) -> bool:
 	return _is_hero(data) and heroes().size() >= roster_limit() and find_instance(data) == null
 
 
-## `why` tells the screens where the pick comes from: &"start", &"boss" (with "world"), &"fallen" (the pick also
-## gets "fallen": the name of who died) or &"campfire". Old saves have none, or &"places" and &"elite".
+## `why` tells the screens where the pick comes from: &"start", &"boss" (spells, with "world"), &"fallen" (the pick also
+## gets "fallen": the name of who died) or &"campfire". Old saves: none, &"places", &"elite", a &"boss" hero.
 ## One place gives one new hero at most: a second hero pick joins the one that waits already, with
 ## the latest reason. The campfire is apart: it costs you the rest, and so are the two picks a run
 ## starts with. Returns the pick.
