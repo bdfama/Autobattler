@@ -201,8 +201,7 @@ func _group(key: String, title: String, hint: String, icon: TextureRect, tint: C
 		var find := is_find(card)
 		if find:
 			OfferPopup.add_find_note(info, RunState.pending_next_act)
-		var note := "New card!" if find else ("Extra choice" if level > RunState.max_level_of(card) \
-				else "Lv %d > %d" % [level - 1, level] if level > 1 else "New")
+		var note := "New card!" if find else ("Lv %d > %d" % [level - 1, level] if level > 1 else "New")
 		var place := _slot(OfferTile.for_card(card, level, origin), "Reward_%s" % card.id, card.display_name,
 				note, info, card)
 		if find:

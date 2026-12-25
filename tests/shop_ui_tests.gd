@@ -33,6 +33,8 @@ func run() -> void:
 	await _test_fullest()
 	await _test_leave()
 	await _test_lock()
+	await _test_pack_kinds()
+	await _test_deed_news()
 	await _test_boss()
 	await _test_curses()
 	bus.screen_requested.disconnect(listen)
@@ -372,6 +374,46 @@ func _test_shelves() -> void:
 	t.check(state.shop_kept["packs"] == [&"heroes"], "shop ui: the unsold pack is kept (%s)" % [state.shop_kept.get("packs")])
 	await _close(screen)
 	state.shop_kept = {}
+
+
+## Every new pack: its title, its own price, and it opens into its cards.
+func _test_pack_kinds() -> void:
+	_start()
+	state.current_node = _node_of(MapNode.Type.FIGHT)
+	for kind: StringName in [&"element", &"combo", &"gear", PackRules.LEGENDARY]:
+		state.gold = 9999
+		state.pack_state.element = CardData.Element.WATER
+		var screen := await _open(SHOP)
+		screen._packs.assign([kind])
+		screen._sold.erase("pack0")
+		screen._build()
+		await t.process_frame
+		var label := "shop ui: %s pack" % kind
+		var slot := screen._root.find_child("Pack_0", true, false) as Control
+		var price := slot.find_child("Value", true, false) as Label
+		t.check(slot.find_child("PackBadge", true, false) != null
+				and price.text == str(PackRules.price(kind, state.rules)), "%s: marked and priced" % label)
+		(slot.find_child("*", true, false) as Button).pressed.emit()
+		(screen.find_child("OfferPopup", true, false).find_child("Buy", true, false) as Button).pressed.emit()
+		await t.process_frame
+		var picker := screen.get_node_or_null("PackPicker")
+		t.check(picker != null and picker.find_children("PackCard_*", "Control", true, false).size()
+				== state.rules.pack_options and state.gold == 9999 - PackRules.price(kind, state.rules),
+				"%s: opens and costs its price" % label)
+		await _close(screen)
+
+
+func _test_deed_news() -> void:
+	_start()
+	state.current_node = _node_of(MapNode.Type.FIGHT)
+	var card: CardData = db.library.cards.values()[0]
+	state.new_unlocks.assign([card.id, &"not_a_card"])
+	var screen := await _open(SHOP)
+	var line := screen.find_child("Unlocks", true, false) as Label
+	t.check(line != null and card.display_name in line.text and state.new_unlocks == ([&"not_a_card"] as Array[StringName]),
+			"shop ui: a deed card is announced, other news stays")
+	await _close(screen)
+	state.new_unlocks.clear()
 
 
 ## The most on screen at once: a world's last boss of the Mage with 3 curses, and an elite with a fallen hero.

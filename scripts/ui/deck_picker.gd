@@ -1,11 +1,12 @@
 class_name DeckPicker
 extends Control
-## Full-screen overlay that shows the run deck. Used to view or remove a card.
+## Full-screen overlay that shows the run deck. Used to view, remove, upgrade or raise a card.
 
 signal picked(card: CardInstance)
 signal cancelled
 
-enum Mode { VIEW, REMOVE, UPGRADE }
+## RAISE: the boss reward, spells and heroes.
+enum Mode { VIEW, REMOVE, UPGRADE, RAISE }
 
 var mode: Mode = Mode.VIEW
 ## CardInstance -> gold, set before setup(): the price goes under each card.
@@ -54,6 +55,10 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	var gear := RunState.deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear())
 	if mode == Mode.UPGRADE:
 		_add_section(sections, "Spells", RunState.upgradable_spells())
+	elif mode == Mode.RAISE:
+		var raisable := RunState.raisable()
+		_add_section(sections, "Heroes", raisable.filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO))
+		_add_section(sections, "Spells", raisable.filter(func(c: CardInstance) -> bool: return c.data.kind != CardData.Kind.HERO))
 	else:
 		_add_section(sections, "Cards", RunState.draw_pile())
 		_add_section(sections, "Heroes", RunState.heroes())

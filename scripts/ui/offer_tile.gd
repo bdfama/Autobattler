@@ -80,8 +80,7 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 	if card.is_castable() and card.has_combo_type() and card.combo_type == CardData.ComboType.DETONATE:
 		tile._add_detonate()
 	if level > 1 and RunState.can_acquire(card):
-		# A hero at its last level gets one more choice instead of a level.
-		tile._add_level("Extra choice" if level > RunState.max_level_of(card) else "Lv %d" % level)
+		tile._add_level("Lv %d" % level)
 	if FreeChoice.is_find(card):
 		tile._add_locked()
 	return tile
