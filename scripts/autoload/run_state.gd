@@ -156,7 +156,7 @@ var act: int = 1
 var floor_offset: int = 0
 ## True once all worlds of a run are cleared (the run counts as a win).
 var cleared_all_acts: bool = false
-## A boss that ended the act was beaten: the reward screen continues to the next act.
+## A boss that ended the act was beaten: leaving the shop starts the next act.
 var pending_next_act: bool = false
 ## Bosses already used in this act, so a multi-boss act never repeats one.
 var _used_bosses: Array[EncounterData] = []
@@ -859,16 +859,11 @@ func enter_node(index: int) -> String:
 	return "battle"
 
 
-## The screen after the reward screen: every fight is followed by a shop, a boss's too (then
-## pending_next_act waits for leave_shop()).
-func after_reward() -> String:
-	return "shop" if current_node >= 0 and map[current_node].is_battle() else "map"
-
-
 ## The shop's offers: what was locked in the last one and is still possible, filled up with new
 ## ones. {"fallen": Array[CardInstance], "heroes", "gear", "cards": Array[CardData],
-## "relics": Array[RelicData], "pack": StringName}
+## "relics": Array[RelicData], "pack": StringName, "free": Array[Dictionary] (_free_offers)}
 func open_shop() -> Dictionary:
+	var free := _free_offers() # Rolled before the stock.
 	var kept := {}
 	for key: String in ["heroes", "gear", "cards"]:
 		var cards: Array[CardData] = []
@@ -878,7 +873,12 @@ func open_shop() -> Dictionary:
 	relic_list.assign(shop_kept.get("relics", []).filter(func(r: RelicData) -> bool: return not relics.has(r)))
 	var offers := _shop_offers([], kept)
 	var others: Array[RelicData] = []
-	others.assign(_relic_pool().filter(func(r: RelicData) -> bool: return not relic_list.has(r)))
+	var gifts: Array = []
+	for offer in free:
+		if offer["kind"] == &"relic":
+			gifts = offer["options"]
+	others.assign(_relic_pool().filter(
+			func(r: RelicData) -> bool: return not relic_list.has(r) and not gifts.has(r)))
 	relic_list.append_array(_draw_relics(others, rules.shop_relics - relic_list.size()))
 	offers["relics"] = relic_list
 	var pack: StringName = shop_kept.get("pack", &"")
@@ -886,7 +886,38 @@ func open_shop() -> Dictionary:
 		pack = shop_pack()
 	offers["pack"] = pack
 	shop_kept = {}
+	offers["free"] = free
 	return offers
+
+
+## What the won fight of this node gives away in the shop, in this order and only what there is:
+## {"kind": &"totem" | &"tile" | &"relic" | &"card" | &"recipe" | &"charm", "options": Array, "picks": int}.
+## Empty on a node without a fight (the SHOP nodes of old saves). Picks (next_pick) are not in it.
+func _free_offers() -> Array[Dictionary]:
+	var free: Array[Dictionary] = []
+	if current_node < 0 or not map[current_node].is_battle():
+		return free
+	var add := func(kind: StringName, options: Array, picks: int) -> void:
+		if not options.is_empty():
+			free.append({"kind": kind, "options": options.duplicate(), "picks": picks})
+	add.call(&"totem", totem_offer, 1)
+	add.call(&"tile", tile_offer, 1)
+	var chest := boss_chest if map[current_node].type == MapNode.Type.BOSS else {}
+	if pending_relic_choice:
+		add.call(&"relic", random_relics(3) if chest.is_empty() else chest_relics(), 1)
+	var elite := is_elite_node()
+	var picks := rules.elite_reward_picks if elite else 1
+	var count := rules.elite_reward_options if elite else rules.reward_options
+	if not chest.is_empty():
+		picks = int(chest["card_picks"])
+		count = int(chest["card_options"])
+	var cards := reward_cards(count)
+	add.call(&"card", cards, mini(picks, cards.size()))
+	add.call(&"recipe", recipe_offer, 1)
+	add.call(&"charm", charm_offer, 1)
+	return free
+
+
 
 
 ## A locked card can still be offered. A full roster only stops the buying, not the offer.
@@ -895,7 +926,8 @@ func _still_offered(data: CardData) -> bool:
 
 
 ## Leaves the shop. `unsold` (the keys of open_shop(), only what is still for sale) is kept if the
-## shop is locked; a lock lasts one shop. After a world's boss the next world starts now.
+## shop is locked; a lock lasts one shop. Free offers not taken are gone (pending picks stay).
+## After a world's boss the next world starts now.
 func leave_shop(unsold: Dictionary = {}) -> void:
 	shop_kept = {}
 	if shop_locked:
@@ -908,10 +940,19 @@ func leave_shop(unsold: Dictionary = {}) -> void:
 		shop_kept["relics"] = relic_list
 		shop_kept["pack"] = StringName(unsold.get("pack", &""))
 	shop_locked = false
+	_drop_free_offers()
 	if pending_next_act:
 		start_next_act()
 	else:
 		changed.emit()
+
+
+func _drop_free_offers() -> void:
+	tile_offer.clear()
+	totem_offer.clear()
+	recipe_offer.clear()
+	charm_offer.clear()
+	pending_relic_choice = false
 
 
 func current_encounter() -> EncounterData:
@@ -1072,12 +1113,12 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 				_clear_all_acts()
 		_offer_after_fight()
 		changed.emit()
-		return "reward"
+		return "shop"
 	pending_relic_choice = map[current_node].type == MapNode.Type.ELITE
 	if is_elite_node():
 		_offer_after_fight()
 	changed.emit()
-	return "reward"
+	return "shop"
 
 
 ## The world is survived: its locked finds are yours.

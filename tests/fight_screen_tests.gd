@@ -602,6 +602,7 @@ func _test_prep_hand() -> void:
 	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var view = screen._hand_view
 	var row: Control = screen._team.row
+	screen.open_equip()
 	t.check(not view.visible and not row.visible, "neither on the equip screen")
 	screen.open_place()
 	t.check(row.visible and not view.visible and screen._heroes_button.button_pressed, "the heroes while one can be placed")
@@ -670,9 +671,7 @@ func _test_first_placement() -> void:
 	var team: Node = screen._team
 	var run: Node = t.root.get_node("RunState")
 	var hero: CardInstance = run.bench()[0]
-	t.check(team.held == null and team.equip_screen.visible, "nothing is picked up on the equip screen")
-	screen.open_place()
-	t.check(team.held == hero, "the only hero is picked up when the field opens")
+	t.check(team.held == hero and not team.equip_screen.visible, "the only hero is picked up when the fight opens")
 	t.check(screen._hint.text == "Click a yellow cell to place %s." % hero.data.display_name, "the hint names it: %s" % screen._hint.text)
 	t.check(screen._board.cell_at(Vector2(-1, -1)) == Vector2i(-1, -1) and not screen._valid_cells({"card": hero}).is_empty(), "cells to go to")
 	var escape := InputEventKey.new()
@@ -683,7 +682,6 @@ func _test_first_placement() -> void:
 	t.check(team.held == null and team.row.visible, "Escape puts it down again")
 	screen.free()
 	screen = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
-	screen.open_place()
 	t.check(screen._team.held == null, "with a hero on the board nothing is picked up")
 	screen.free()
 	run.deck.clear()

@@ -3,6 +3,10 @@ extends Control
 ## The picks of a run (RunState.next_pick()): your first hero and skill, and recruits. A full
 ## choice over the map until none is left. A click on a tile ("Pick_<i>") shows it up close with
 ## "Take"; a recruit or a spell can also be skipped ("SkipPick").
+## The shop opens it `closable`: one pick, or "ClosePick" (Esc) to choose later.
+
+## Only when closable: the pick was taken or skipped.
+signal finished(message: String)
 
 const TITLES := {&"deck_hero": "Select hero", &"deck_skill": "Select skill", &"deck_spell": "Select spell", &"recruit": "Recruit hero"}
 const COLUMN_WIDTH := 372.0
@@ -11,15 +15,18 @@ const TOP := 102.0
 const HEIGHT := 530.0
 const TILE_ZOOM := 1.5
 
+var closable: bool = false
+
 var _body: Control
 
 
 ## The screen on `host`, null without a pick to make.
-static func open_pick(host: Control) -> PickScreen:
+static func open_pick(host: Control, p_closable: bool = false) -> PickScreen:
 	if RunState.next_pick().is_empty():
 		return null
 	var screen := PickScreen.new()
 	screen.name = "PickScreen"
+	screen.closable = p_closable
 	host.add_child(screen)
 	return screen
 
@@ -37,15 +44,32 @@ func _ready() -> void:
 
 
 func take(index: int) -> void:
-	RunState.take_pick(index)
+	var message := RunState.take_pick(index)
 	Sfx.play("card")
-	if LevelUpPicker.open_if_pending(self, _show) == null:
+	if closable:
+		_done(message)
+	elif LevelUpPicker.open_if_pending(self, _show) == null:
 		_show()
 
 
 func skip() -> void:
-	if RunState.skip_pick():
+	if not RunState.skip_pick():
+		return
+	if closable:
+		_done("")
+	else:
 		_show()
+
+
+func _done(message: String) -> void:
+	queue_free()
+	finished.emit(message)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if closable and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		queue_free()
 
 
 func _show() -> void:
@@ -86,6 +110,11 @@ func _show() -> void:
 		var skip_button := UiKit.button("Skip", skip, 140)
 		skip_button.name = "SkipPick"
 		foot.add_child(skip_button)
+	if closable:
+		var shut := UiKit.button("Close", queue_free, 140)
+		shut.name = "ClosePick"
+		shut.tooltip_text = "Back to the shop. The pick stays."
+		foot.add_child(shut)
 	_focus.call_deferred(first) # So Enter does not press a button of the map.
 
 

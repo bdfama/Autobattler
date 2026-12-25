@@ -1,5 +1,5 @@
 extends RefCounted
-## The fight rating and locked finds on the reward screen. Part of tests/run_tests.gd.
+## The fight rating and locked finds in the shop after a fight. Part of tests/run_tests.gd.
 
 var t ## The test run: check() and root.
 var state: Node
@@ -47,7 +47,7 @@ func _start() -> void:
 	state.pending_level_ups.clear()
 
 
-## Wins a fight of `type` (the world's last boss for BOSS) and opens the reward screen.
+## Wins a fight of `type` (the world's last boss for BOSS) and opens the shop.
 func _win(type: MapNode.Type, turns: int, seconds: float) -> Control:
 	var at := 0
 	if type == MapNode.Type.BOSS:
@@ -63,28 +63,24 @@ func _win(type: MapNode.Type, turns: int, seconds: float) -> Control:
 	if turns > 0:
 		state.note_pace(turns, seconds)
 	state.finish_battle("player", PlayerHp.to_points(state.hp))
-	var screen: Control = load("res://scenes/screens/reward.tscn").instantiate()
+	var screen: Control = load("res://scenes/screens/shop.tscn").instantiate()
 	t.root.add_child(screen)
 	await t.process_frame
 	return screen
 
 
-## Past the chest and the buff tile or totem, to the cards.
-func _to_choices(screen: Control) -> void:
-	for child in screen.get_children():
-		if child is ChestView or child is CharmPicker or child is RecipePagePicker:
-			child.free()
-	state.tile_offer.clear()
-	state.totem_offer.clear()
-	screen._build()
-	await t.process_frame
-
-
 func _find(screen: Control) -> CardData:
-	for card: CardData in screen._cards:
-		if screen._is_find(card):
+	for card: CardData in screen._free_offer(&"card").get("options", []):
+		if FreeChoice.is_find(card):
 			return card
 	return null
+
+
+func _take(screen: Control, card: CardData) -> void:
+	screen._take_free(card, &"card")
+	for child in screen.get_children():
+		if child is LevelUpPicker:
+			child.free()
 
 
 ## The text of a label in the current window (a rebuilt one is freed a frame later).
@@ -110,7 +106,6 @@ func _test_rating_line() -> void:
 	for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.BOSS]:
 		_start()
 		screen = await _win(type, 2 if type == MapNode.Type.BOSS else 0, 30.0)
-		await _to_choices(screen)
 		t.check(screen.find_child("RatingLine", true, false) == null, "find screen: no line for a boss or an unrated fight")
 		screen.free()
 
@@ -123,11 +118,13 @@ func _test_locked_find() -> void:
 	if find == null:
 		screen.free()
 		return
+	(screen.find_child("Gift_card", true, false) as Button).pressed.emit()
+	await t.process_frame
 	var place := screen.find_child("Reward_%s" % find.id, true, false)
 	var note := place.find_child("Note", true, false)
 	t.check(note.find_child("Lock", true, false) != null
 			and note.find_children("*", "Label", true, false)[0].text == "New card!", "find screen: padlock and New card!")
-	t.check(screen.find_children("Lock", "Control", true, false).size() == 1, "find screen: only the locked card is marked")
+	t.check(screen._choice.find_children("Lock", "Control", true, false).size() == 1, "find screen: only the locked card is marked")
 	(place.find_child("Tile", true, false) as Button).pressed.emit()
 	await t.process_frame
 	var popup := screen.find_child("OfferPopup", true, false)
@@ -136,7 +133,7 @@ func _test_locked_find() -> void:
 	t.check(texts.any(func(s: String) -> bool: return s == "Not unlocked yet. Survive this world to unlock it for your deck."),
 			"find screen: the popup says why (%s)" % [texts])
 	popup.free()
-	screen._pick_card(find)
+	_take(screen, find)
 	await t.process_frame
 	t.check(screen._message.ends_with("Survive this world to keep it.") and state.found_cards.has(find),
 			"find screen: taking it says it is not kept yet")
@@ -146,25 +143,17 @@ func _test_locked_find() -> void:
 	screen.free()
 
 
-## Elite, 5 cards, 3 relics, a curse, the rating and the longest message.
+## Elite: the rating, a curse and the longest message.
 func _test_busiest() -> void:
 	_start()
 	var screen := await _win(MapNode.Type.ELITE, 2, 30.0)
 	state.last_curse_text = "The elite cursed your deck: Heavy Burden"
-	screen._pick_card(_find(screen))
-	for child in screen.get_children():
-		if child is LevelUpPicker:
-			child.free()
+	_take(screen, _find(screen))
 	await t.process_frame
 	await t.process_frame
-	for child in screen.get_children():
-		if child is CharmPicker or child is RecipePagePicker:
-			child.free()
-	var frame := screen._root.find_child("RewardFrame", true, false) as Control
-	var area := Rect2(0, 0, 1280, 720)
-	t.check(screen.find_child("RatingLine", true, false) != null and area.encloses(frame.get_global_rect()),
-			"find screen: the busiest frame stays on screen (%s)" % frame.get_global_rect())
-	t._check_on_screen(screen, "busiest elite reward")
+	t.check(screen.find_child("RatingLine", true, false) != null and screen.find_child("Curse", true, false) != null,
+			"find screen: rating and curse in the shop")
+	t._check_on_screen(screen, "busiest elite shop")
 	screen.free()
 
 
@@ -173,13 +162,12 @@ func _test_world_unlocks() -> void:
 	state.last_curse_text = ""
 	var screen := await _win(MapNode.Type.FIGHT, 2, 30.0)
 	var first := _find(screen)
-	screen._pick_card(first)
+	_take(screen, first)
 	screen.free()
 	screen = await _win(MapNode.Type.BOSS, 2, 30.0)
-	await _to_choices(screen)
 	t.check(_text(screen, "Unlocks") == "Unlocked for your deck: %s" % first.display_name, "find screen: the world's unlocks")
 	var find := _find(screen)
-	screen._pick_card(find)
+	_take(screen, find)
 	await t.process_frame
 	t.check(_text(screen, "Unlocks") == "Unlocked for your deck: %s, %s" % [first.display_name, find.display_name]
 			and not screen._message.contains("Survive"), "find screen: a boss find is unlocked at once")
@@ -188,5 +176,5 @@ func _test_world_unlocks() -> void:
 	await t.process_frame
 	t.check(_text(screen, "Unlocks").ends_with(" and 2 more"), "find screen: a long list is shortened")
 	await t.process_frame
-	t._check_on_screen(screen, "world boss reward with unlocks")
+	t._check_on_screen(screen, "world boss shop with unlocks")
 	screen.free()

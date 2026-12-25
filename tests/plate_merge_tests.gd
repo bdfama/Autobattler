@@ -46,6 +46,7 @@ func _prep() -> Dictionary:
 		_run.deck.append(skill)
 		loose.append(skill)
 	_run.merges_left = 1
+	screen.open_equip()
 	screen._refresh_team()
 	await t.process_frame
 	return {"screen": screen, "nature": nature, "mech": mech, "other": other, "loose": loose}

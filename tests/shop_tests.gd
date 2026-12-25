@@ -23,6 +23,9 @@ func run() -> void:
 	_test_lock()
 	_test_lock_save()
 	_test_rewards()
+	_test_free()
+	_test_free_gone()
+	_test_free_save()
 	_test_own_gear()
 	save.saved_decks = decks
 	state.end_run(false)
@@ -57,25 +60,131 @@ func _test_maps() -> void:
 
 func _test_screen_order() -> void:
 	_start()
-	t.check(state.after_reward() == "map", "shop: none before the first place")
 	var node: MapNode = state.map[state.available_nodes()[0]]
-	state.enter_node(node.index)
 	for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+		_start()
+		node = state.map[state.available_nodes()[0]]
+		state.enter_node(node.index)
 		node.type = type
-		t.check(state.after_reward() == "shop", "shop: after %s" % MapNode.Type.keys()[type])
+		t.check(state.finish_battle("player", PlayerHp.to_points(state.hp)) == "shop",
+				"shop: after %s" % MapNode.Type.keys()[type])
 	node.type = MapNode.Type.TREASURE
-	t.check(state.after_reward() == "map", "shop: none after treasure")
+	t.check(state.enter_node(node.index) == "reward", "shop: treasure keeps the reward screen")
 	node.type = MapNode.Type.SHOP
 	t.check(state.enter_node(node.index) == "shop", "shop: an old save's shop node still opens")
 	node.type = MapNode.Type.BOSS
 	state.pending_next_act = true
 	var act: int = state.act
-	t.check(state.after_reward() == "shop", "shop: also before the next world")
 	state.shop_locked = true
 	state.leave_shop({"cards": [t.card("fireball")]})
 	t.check(state.act == act + 1 and not state.pending_next_act and state.current_node == -1,
 			"shop: leaving starts the next world")
 	t.check(state.shop_kept["cards"] == [t.card("fireball")], "shop: a lock survives the new world")
+
+
+## A won fight of `type`, with the run on it.
+func _win(class_id: StringName, type: MapNode.Type, seed_value: int = 31) -> void:
+	_start(class_id, seed_value)
+	var node: MapNode = state.map[state.available_nodes()[0]]
+	node.type = type
+	state.enter_node(node.index)
+	state.finish_battle("player", PlayerHp.to_points(state.hp))
+
+
+func _by_kind(free: Array) -> Dictionary:
+	var result := {}
+	for offer: Dictionary in free:
+		result[offer["kind"]] = offer
+	return result
+
+
+func _test_free() -> void:
+	var rules: GameRules = state.rules
+	var order: Array[StringName] = [&"totem", &"tile", &"relic", &"card", &"recipe", &"charm"]
+	for class_id: StringName in [&"warrior", &"mage"]:
+		for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+			_win(class_id, type)
+			var label := "shop: %s %s free" % [class_id, MapNode.Type.keys()[type]]
+			var offers: Dictionary = state.open_shop()
+			var free := _by_kind(offers["free"])
+			var kinds: Array = offers["free"].map(func(o: Dictionary) -> int: return order.find(o["kind"]))
+			var sorted := kinds.duplicate()
+			sorted.sort()
+			t.check(kinds == sorted and free.size() == kinds.size(), "%s: order" % label)
+			var elite := type == MapNode.Type.ELITE
+			var boss := type == MapNode.Type.BOSS
+			# A boss without noted pace is a class C chest.
+			var count: int = rules.chest_card_options[0] if boss else (rules.elite_reward_options if elite else rules.reward_options)
+			var picks: int = rules.chest_card_picks[0] if boss else (rules.elite_reward_picks if elite else 1)
+			t.check(free[&"card"]["options"].size() == count and free[&"card"]["picks"] == picks, "%s: cards" % label)
+			t.check(free.has(&"relic") == (elite or boss), "%s: relic" % label)
+			if free.has(&"relic"):
+				t.check(free[&"relic"]["picks"] == 1 and not free[&"relic"]["options"].is_empty()
+						and not free[&"relic"]["options"].any(func(r: RelicData) -> bool: return offers["relics"].has(r)),
+						"%s: relics apart from the stock" % label)
+			t.check(free.has(&"tile") == (boss and class_id == &"warrior")
+					and free.has(&"totem") == (boss and class_id == &"mage"), "%s: tile or totem" % label)
+
+	_start()
+	var node: MapNode = state.map[state.available_nodes()[0]]
+	node.type = MapNode.Type.BOSS
+	state.enter_node(node.index)
+	state.chest_turns = 1
+	state.chest_seconds = 1.0
+	state.chest_par_turns = 100
+	state.finish_battle("player", PlayerHp.to_points(state.hp))
+	var chest: Dictionary = state.boss_chest
+	var free := _by_kind(state.open_shop()["free"])
+	var s_class := ChestRating.Grade.S
+	t.check(chest["grade"] == s_class and free[&"card"]["options"].size() == rules.chest_card_options[s_class]
+			and free[&"card"]["picks"] == rules.chest_card_picks[s_class]
+			and free[&"relic"]["options"].size() == rules.chest_relic_options[s_class], "shop: a class S chest")
+
+	_start()
+	node = state.map[state.available_nodes()[0]]
+	node.type = MapNode.Type.SHOP
+	state.enter_node(node.index)
+	t.check(state.open_shop()["free"].is_empty(), "shop: nothing free on an old shop node")
+
+
+func _test_free_gone() -> void:
+	_win(&"warrior", MapNode.Type.BOSS)
+	state.pending_next_act = false
+	var picks: int = state.pending_picks.size()
+	var free := _by_kind(state.open_shop()["free"])
+	var tile: BuffTileData = free[&"tile"]["options"][0]
+	state.add_buff_tile(tile)
+	t.check(state.buff_tiles == ([tile] as Array[BuffTileData]) and free[&"tile"]["options"].size() > 1,
+			"shop: taking a free offer leaves the screen's options")
+	_win(&"warrior", MapNode.Type.BOSS)
+	state.pending_next_act = false
+	picks = state.pending_picks.size()
+	state.open_shop()
+	state.leave_shop()
+	t.check(state.tile_offer.is_empty() and state.totem_offer.is_empty() and state.recipe_offer.is_empty()
+			and state.charm_offer.is_empty() and not state.pending_relic_choice and state.pending_picks.size() == picks,
+			"shop: unclaimed free offers are gone, picks stay")
+	t.check(not state.shop_kept.has("free"), "shop: free offers are never kept")
+
+
+func _test_free_save() -> void:
+	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = saver.file_path
+	saver.file_path = "user://test_shop_run.json"
+	for class_id: StringName in [&"warrior", &"mage"]:
+		_win(class_id, MapNode.Type.BOSS)
+		saver.checkpoint("shop")
+		var offers: Dictionary = state.open_shop()
+		t.check(saver.resume() == "shop" and state.open_shop() == offers, "shop: %s the same free offers after resume" % class_id)
+		saver.resume()
+		saver.checkpoint("reward")
+		t.check(saver.resume() == "shop" and state.open_shop() == offers, "shop: %s an old reward save resumes in the shop" % class_id)
+	var node: MapNode = state.map[state.current_node]
+	node.type = MapNode.Type.TREASURE
+	saver.checkpoint("reward")
+	t.check(saver.resume() == "reward", "shop: treasure stays on the reward screen")
+	saver.clear()
+	saver.file_path = file
 
 
 ## What is left of `offers` after buying the first of every section.
