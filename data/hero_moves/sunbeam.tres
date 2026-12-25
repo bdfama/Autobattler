@@ -12,5 +12,5 @@ stat = &"magic"
 pick = 2
 combo_type = 0
 cost = 1
-description = "Heal a hero for {heal} {heal_sum} and deal {damage} damage {damage_sum} to all enemies in the column of that hero."
+description = "Heal a hero for {heal} {heal_sum} and deal {damage} damage {damage_sum} to all enemies on the line between Sunlion and that hero."
 values = {"heal_power": 3.0, "damage_power": 2.0}

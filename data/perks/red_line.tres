@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"red_line"
 passive = true
+pool_classes = Array[int]([0])

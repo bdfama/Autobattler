@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"spreading_fire"
 passive = true
+pool_element = 3

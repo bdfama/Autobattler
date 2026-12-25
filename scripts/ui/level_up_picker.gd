@@ -1,7 +1,7 @@
 class_name LevelUpPicker
 extends Control
-## Full-screen overlay: a card leveled up, pick one of three perks, or the Detonate of a hero that
-## reached level 3.
+## Full-screen overlay: a card leveled up, pick a perk (a hero with CARDs: PASSIVE, SKILL or CARD, at
+## level 3 it takes its ULTIMATE), or the Detonate of a hero that reached level 3.
 ## Handles every pending level-up in RunState, then frees itself and emits `finished`.
 
 signal finished
@@ -20,6 +20,9 @@ static func open_if_pending(parent: Control, on_finished: Callable = Callable())
 
 const OPTION_WIDTH := 250.0
 const OPTION_TEXT := 210.0
+## Four choices and the hero have to fit beside each other.
+const KIT_WIDTH := 232.0
+const KIT_TEXT := 196.0
 
 var _root: Control
 var _buttons: Array[Button] = []
@@ -55,7 +58,7 @@ func _build() -> void:
 		stats.name = "Stats"
 		stats.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(stats)
-		if card.level >= HeroMoveData.LEVELS:
+		if entry.has("ultimate"):
 			_add_legendary(column, card)
 	if entry.has("detonates"):
 		var hint := UiKit.label("Choose a Detonate. You can change it later under Skills.", 18, UiKit.MUTED)
@@ -64,7 +67,7 @@ func _build() -> void:
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 24)
+	row.add_theme_constant_override("separation", 14 if card.uses_kit() else 24)
 	column.add_child(row)
 	row.add_child(_hero_column(card) if card.data.kind == CardData.Kind.HERO else CardView.new().setup_instance(card, false))
 	if entry.has("detonates"):
@@ -74,10 +77,18 @@ func _build() -> void:
 			row.add_child(_option_button(unit.skill_names[skills[i]],
 				HeroSkill.describe(unit, skills[i], card.level, unit.skill_power_at(card.level)), i))
 		return
+	if entry.has("ultimate"):
+		var take := UiKit.primary_button("Take ULTIMATE", _pick.bind(0))
+		take.name = "Option_0"
+		take.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(take)
+		return
 	var options: Array[PerkData] = entry["options"]
 	var stats := HeroStats.for_texts(card) if card.uses_kit() else {}
 	for i in options.size():
-		var button := _option_button(options[i].display_name, options[i].text_for(stats), i)
+		var is_card := card.uses_kit() and options[i].card != &""
+		var button := _card_button(card, options[i], stats, i) if is_card \
+				else _option_button(options[i].display_name, options[i].text_for(stats), i)
 		if card.uses_kit():
 			_add_word(button, options[i])
 		row.add_child(button)
@@ -103,14 +114,20 @@ static func _kit_heading(entry: Dictionary) -> String:
 		return "%s has 2 SKILLs. Which one makes room for %s?" % [card.base_name(), entry["replace_with"].display_name]
 	if entry.has("drop"):
 		return "%s can keep 2 SKILLs. Which one goes?" % card.base_name()
-	return "%s, level %d: choose 1" % [card.base_name(), card.level]
+	if entry.has("ultimate"):
+		return "%s, level %d: LEGENDARY ULTIMATE" % [card.base_name(), entry.get("level", card.level)]
+	return "%s, level %d: choose 1" % [card.base_name(), entry.get("level", card.level)]
 
 
-## "SKILL · every 2 turns" or "PASSIVE" above the name of a choice.
+## "SKILL · every 2 turns", "CARD · 1 energy" or "PASSIVE" above a choice.
 static func _add_word(button: Button, perk: PerkData) -> void:
-	var move := HeroMoveData.by_id(perk.skill) if perk.skill != &"" else null
-	var word := UiKit.label("PASSIVE" if move == null else "SKILL · every %s" % ("turn" if move.charge == 1 else "%d turns" % move.charge),
-		14, UiKit.MUTED)
+	var move := perk.move_of()
+	var text := "PASSIVE"
+	if perk.card != &"":
+		text = "CARD · %d energy" % move.cost
+	elif move != null:
+		text = "SKILL · every %s" % ("turn" if move.charge == 1 else "%d turns" % move.charge)
+	var word := UiKit.label(text, 14, UiKit.SAND if perk.card != &"" else UiKit.MUTED)
 	word.name = "Word"
 	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,10 +154,26 @@ func _hero_column(card: CardInstance) -> Control:
 	return column
 
 
-func _option_button(title: String, text: String, index: int) -> Button:
+## A CARD choice, drawn as the card it puts in your deck.
+func _card_button(hero: CardInstance, perk: PerkData, stats: Dictionary, index: int) -> Button:
+	var move := perk.move_of()
+	var unit := hero.part.unit if hero.part != null and HeroMoveData.owns(hero.part.unit, move) else hero.data.unit
+	var button := _tile(index, perk.text_for(stats))
+	var view := CardView.new().setup(move.make_card(unit, stats), 1, false)
+	view.name = "Card"
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.get_child(0).add_child(view)
+	_even_out()
+	return button
+
+
+## An empty choice; its first child is the column its content goes in.
+func _tile(index: int, tooltip: String) -> Button:
 	var button := Button.new()
 	button.name = "Option_%d" % index
-	button.custom_minimum_size = Vector2(OPTION_WIDTH, 96)
+	var kit: bool = RunState.pending_level_ups[0]["card"].uses_kit()
+	button.custom_minimum_size = Vector2(KIT_WIDTH if kit else OPTION_WIDTH, 96)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.add_theme_stylebox_override("normal", UiKit.panel_style(UiKit.BLUE_DARK, UiKit.ORANGE, 3))
 	button.add_theme_stylebox_override("hover", UiKit.panel_style(UiKit.DEEP_TEAL, UiKit.SAND, 4))
@@ -151,16 +184,22 @@ func _option_button(title: String, text: String, index: int) -> Button:
 	box.add_theme_constant_override("separation", 6)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
+	button.tooltip_text = tooltip
+	_buttons.append(button)
+	box.minimum_size_changed.connect(_even_out)
+	return button
+
+
+func _option_button(title: String, text: String, index: int) -> Button:
+	var button := _tile(index, text)
+	var box := button.get_child(0)
 	var name_label := UiKit.heading(title, 20, UiKit.SAND)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(name_label)
-	button.tooltip_text = text
 	box.add_child(RulesText.create(text, RunState.pending_level_ups[0]["card"].data.element,
-		OPTION_TEXT, 16, UiKit.INK, true))
+		KIT_TEXT if button.custom_minimum_size.x == KIT_WIDTH else OPTION_TEXT, 16, UiKit.INK, true))
 	# Buttons don't grow with their children, so follow the text's height.
-	_buttons.append(button)
-	box.minimum_size_changed.connect(_even_out)
 	_even_out()
 	return button
 

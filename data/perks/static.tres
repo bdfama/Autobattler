@@ -6,8 +6,9 @@
 script = ExtResource("1")
 id = &"static"
 display_name = "Static"
-description = "Every 5th attack gives Shock."
+description = "Every 3rd attack gives Shock."
 for_items = false
 stackable = false
 rule = &"static"
 passive = true
+pool_element = 6

@@ -43,8 +43,8 @@ func _test_picks(state: Node) -> void:
 	t.check(state.heroes().size() == 1 and state.next_pick()["kind"] == &"deck_skill", "the hero comes with the deck")
 	picks.take(1)
 	var levels: Node = picks.get_child(-1)
-	t.check(levels is LevelUpPicker and state.pending_level_ups[0]["options"].size() == 3 and levels.find_children("Word", "Label", true, false).size() == 3,
-		"the hero of the deck has a SKILL or PASSIVE to choose")
+	t.check(levels is LevelUpPicker and state.pending_level_ups[0]["options"].size() == 4 and levels.find_children("Word", "Label", true, false).size() == 4,
+		"the hero of the deck has 4 choices: PASSIVEs, a SKILL and a CARD")
 	while state.has_pending_level_up():
 		levels._pick(0)
 	await t.process_frame

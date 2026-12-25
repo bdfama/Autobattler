@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"generator"
 passive = true
+pool_element = 6

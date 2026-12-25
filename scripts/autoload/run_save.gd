@@ -115,6 +115,9 @@ static func resume() -> String:
 		if not RunState.rules.hearts_enabled:
 			RunState.last_bond_gains.clear()
 		RunState.settle_slots()
+		if not RunState.chooses_cards:
+			LevelChoice.grant_old_cards(RunState.heroes() + RunState.fallen, CardDB.library)
+			RunState.chooses_cards = true
 		ItemRules.settle(RunState.heroes())
 		var screen: String = data["screen"]
 		if rerouted:
