@@ -31,6 +31,8 @@ extends Resource
 @export var you_wears_items: bool = true
 ## Spells can be merged (RunState.merge_spells). Classes that place heroes merge those instead.
 @export var merges_spells: bool = false
+## A level on a spell or player card comes with a perk to pick. False: it only raises its numbers.
+@export var spell_perks: bool = true
 ## Class (id) that must have won a run before this one can be chosen. Empty = open from the start.
 @export var unlocked_by: StringName
 

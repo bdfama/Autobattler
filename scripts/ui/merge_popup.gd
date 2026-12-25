@@ -380,11 +380,11 @@ func _kept_side(result: CardInstance) -> Control:
 	keeps.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	side.add_child(keeps)
 	var own := SkillInfo.of_card(result).filter(func(i: Dictionary) -> bool: return not i.get("fusion", false))
-	for info: Dictionary in own:
-		var chip := SkillInfo.chip(info)
-		chip.size_flags_horizontal = Control.SIZE_FILL
-		(chip.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		side.add_child(chip)
+	var chips := SkillInfo.chips(own)
+	chips.size_flags_horizontal = Control.SIZE_FILL
+	for chip: Control in chips.get_children():
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_child(chips)
 	var space := Control.new()
 	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(space)
@@ -448,7 +448,7 @@ func _add_choice(parent: Control, result: CardInstance) -> void:
 		parent.add_child(UiKit.heading("Gets the CARDs and PASSIVEs of both", 18))
 		var skills := result.move_skills().size()
 		if skills > HeroMoveData.MAX_SKILLS:
-			parent.add_child(UiKit.label("You choose which %d of these %d SKILLs stay." % [HeroMoveData.MAX_SKILLS, skills], 15, UiKit.MUTED))
+			parent.add_child(UiKit.label("You choose which %d of these %d own SKILLs stay." % [HeroMoveData.MAX_SKILLS, skills], 15, UiKit.MUTED))
 		return
 	if unit.hero_class == null:
 		var gets := SkillInfo.of_card(result, true)

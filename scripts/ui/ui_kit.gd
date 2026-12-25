@@ -32,7 +32,7 @@ const BLUE := PANEL ## Panels.
 const BLUE_DARK := INSET ## Dark panels.
 const GOLD := TRIM_LIGHT ## Titles and highlights; as a border: bright brass (selected).
 
-## Fira Sans reads at any size; the pixel font (Jersey 15) is only for screen titles, at 40.
+## The font is VT323 everywhere; screen titles are at 40, without smoothing.
 const TEXT_SIZE := 17 ## Normal labels and buttons.
 const MIN_TEXT_SIZE := 15 ## Smallest body text; only tiny chips go below (small_label).
 const HEADING_SIZE := 22 ## From here on text is SemiBold.
@@ -58,10 +58,9 @@ const FUSION_TRIM := Color("c9a6ff")
 const FUSION_INK := Color("e6d6ff")
 const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
 const RELIC_COLOR := ORANGE
-const TEXT_FONT: FontFile = preload("res://art/fonts/FiraSans-Regular.ttf")
-const MEDIUM_FONT: FontFile = preload("res://art/fonts/FiraSans-Medium.ttf")
-const HEADING_FONT: FontFile = preload("res://art/fonts/FiraSans-SemiBold.ttf")
-const TITLE_FONT: FontFile = preload("res://art/fonts/Jersey15-Regular.ttf")
+## VT323 made 1.2 times larger, so sizes read like in any other font. It has one weight.
+const TEXT_FONT: FontFile = preload("res://art/fonts/VT323-Text.ttf")
+const TITLE_FONT: FontFile = preload("res://art/fonts/VT323-Title.ttf")
 const RARITY_COLORS := {
 	CardData.Rarity.COMMON: STONE,
 	CardData.Rarity.UNCOMMON: Color("7ccf63"),
@@ -81,22 +80,22 @@ const ELEMENT_COLORS := {
 }
 
 
-## Body text; the engine font fills in what Fira Sans lacks.
+## Body text; the engine font fills in what VT323 lacks.
 static func text_font() -> FontFile:
 	return _with_fallback(TEXT_FONT)
 
 
-## Buttons and tooltips: a bit heavier than body text.
+## Buttons and tooltips.
 static func medium_font() -> FontFile:
-	return _with_fallback(MEDIUM_FONT)
+	return _with_fallback(TEXT_FONT)
 
 
-## SemiBold, for small headings and names.
+## Small headings and names.
 static func heading_font() -> FontFile:
-	return _with_fallback(HEADING_FONT)
+	return _with_fallback(TEXT_FONT)
 
 
-## The pixel font, for large screen titles only.
+## The same font without smoothing, for large titles and numbers only.
 static func title_font() -> FontFile:
 	return _with_fallback(TITLE_FONT)
 

@@ -16,7 +16,9 @@ const TEXT_X := 36.0
 const TEXT_WIDTH := 318.0
 const TITLE_WIDTH := 218.0 ## Between the corner ornaments.
 const TEXT_TOP := 172.0
-const TEXT_BOTTOM := 524.0
+const TEXT_BOTTOM := 512.0
+const BODY_X := 48.0 ## The body text stays clear of the corner ornaments, further in than the lines above.
+const BODY_WIDTH := 296.0
 const BIGGEST_TEXT := 21
 const SMALLEST_TEXT := 15
 const DIR := "res://art/ui/shop/"
@@ -305,7 +307,7 @@ func _build_info() -> Control:
 	title.add_theme_font_size_override("font_size", 38)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card.add_child(title) # Before fitting, so the title font is known.
-	UiKit.fit_label(title, TITLE_WIDTH, 22)
+	UiKit.fit_label(title, TITLE_WIDTH, 16)
 	title.position = Vector2((INFO_CARD.size.x - TITLE_WIDTH) / 2.0, 38)
 	title.size = Vector2(TITLE_WIDTH, 40)
 	var sub := _line(card, 77, 26)
@@ -317,7 +319,8 @@ func _build_info() -> Control:
 		words.append(CardData.rarity_name(rarity))
 	if _info["element"] != CardData.Element.NEUTRAL:
 		words.append(CardData.element_name(_info["element"]))
-	sub.add_child(UiKit.label(" · ".join(words), 17, UiKit.MUTED))
+	var kind := UiKit.label(" · ".join(words), 17, UiKit.MUTED)
+	sub.add_child(kind)
 	var origin: CardInstance.Origin = _info["origin"]
 	if origin != CardInstance.Origin.NONE:
 		var badge := UiKit.origin_badge(origin)
@@ -329,6 +332,9 @@ func _build_info() -> Control:
 		var up := UiKit.heading("→ Lv %d" % _info["level"], 17, UiKit.BETTER)
 		up.name = "LevelUp"
 		sub.add_child(up)
+	# What stands beside the words keeps its size.
+	var beside := sub.get_combined_minimum_size().x - kind.get_combined_minimum_size().x
+	UiKit.fit_label(kind, TEXT_WIDTH - beside, 13)
 
 	var band := Panel.new()
 	band.name = "Strip"
@@ -367,8 +373,8 @@ func _build_info() -> Control:
 	_scroll = ScrollContainer.new()
 	_scroll.name = "Text"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.position = Vector2(TEXT_X, TEXT_TOP)
-	_scroll.size = Vector2(TEXT_WIDTH, TEXT_BOTTOM - TEXT_TOP)
+	_scroll.position = Vector2(BODY_X, TEXT_TOP)
+	_scroll.size = Vector2(BODY_WIDTH, TEXT_BOTTOM - TEXT_TOP)
 	card.add_child(_scroll)
 	_blocks = VBoxContainer.new()
 	_blocks.add_theme_constant_override("separation", 10)
@@ -376,7 +382,8 @@ func _build_info() -> Control:
 	return card
 
 
-## The biggest size at which everything fits; the smallest one scrolls if it must.
+## The biggest size at which everything fits; the smallest one scrolls if it must. Headings and
+## texts wrap, so nothing is wider than the column.
 func _fit_text() -> void:
 	for text_size in range(BIGGEST_TEXT, SMALLEST_TEXT - 1, -1):
 		for child in _blocks.get_children():
@@ -389,17 +396,20 @@ func _fit_text() -> void:
 			_blocks.add_child(box)
 			if block[0] != "":
 				var head := UiKit.heading(block[0], text_size, block[3] if block.size() > 3 else UiKit.GOLD)
+				head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				head.custom_minimum_size.x = BODY_WIDTH - 8 # Else it wraps per letter before layout.
 				box.add_child(head)
+				head.size.x = BODY_WIDTH - 8
 				height += head.get_combined_minimum_size().y
 			var element: CardData.Element = _info["element"]
-			var text := RulesText.create(block[1], element, TEXT_WIDTH - 8, text_size,
+			var text := RulesText.create(block[1], element, BODY_WIDTH - 8, text_size,
 				UiKit.MUTED if block[2] else UiKit.INK)
 			box.add_child(text)
-			text.size.x = TEXT_WIDTH - 8
+			text.size.x = BODY_WIDTH - 8
 			height += text.get_content_height() + 10
 		var terms := TermList.found("\n".join(_info["blocks"].map(func(b: Array) -> String: return b[1])))
 		if not terms.is_empty():
-			height += TermList.append(_blocks, terms, TEXT_WIDTH - 8, text_size - 2) + 10
+			height += TermList.append(_blocks, terms, BODY_WIDTH - 8, maxi(text_size - 2, SMALLEST_TEXT)) + 10
 		if height - 10 <= TEXT_BOTTOM - TEXT_TOP:
 			return
 

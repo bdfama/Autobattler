@@ -390,7 +390,9 @@ func _hero_front_text() -> String:
 	if _kit() != null:
 		var rows := _kit().kit_rows()
 		var short := instance != null and rows.size() > 2 # Names only when there is a lot.
-		return "\n".join(rows.map(func(r: Dictionary) -> String: return r["title"] if short else "%s: %s" % [r["title"], r["text"]]))
+		if short: # One running list: a line per name would not fit a hero with SKILLs from items.
+			return ", ".join(rows.map(func(r: Dictionary) -> String: return r["title"]))
+		return "\n".join(rows.map(func(r: Dictionary) -> String: return "%s: %s" % [r["title"], r["text"]]))
 	if u.hero_class != null:
 		var lines: PackedStringArray = []
 		for index in (instance.active_skills(false) if instance != null else HeroSkill.default_picks(level)):

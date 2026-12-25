@@ -11,6 +11,7 @@ const SCREENS := {
 	"battle": "res://scenes/screens/battle.tscn",
 	"deck_builder": "res://scenes/screens/deck_builder.tscn",
 	"reward": "res://scenes/screens/reward.tscn",
+	"rewards": "res://scenes/screens/rewards.tscn",
 	"shop": "res://scenes/screens/shop.tscn",
 	"rest": "res://scenes/screens/rest.tscn",
 	"well": "res://scenes/screens/well.tscn",

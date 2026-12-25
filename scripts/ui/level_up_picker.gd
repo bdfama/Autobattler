@@ -123,9 +123,9 @@ func _add_legendary(column: Control, card: CardInstance) -> void:
 static func _kit_heading(entry: Dictionary) -> String:
 	var card: CardInstance = entry["card"]
 	if entry.has("replace_with"):
-		return "%s has 2 SKILLs. Which one makes room for %s?" % [card.base_name(), entry["replace_with"].display_name]
+		return "%s has 2 SKILLs of its own. Which one makes room for %s?" % [card.base_name(), entry["replace_with"].display_name]
 	if entry.has("drop"):
-		return "%s can keep 2 SKILLs. Which one goes?" % card.base_name()
+		return "%s can keep 2 SKILLs of its own. Which one goes?" % card.base_name()
 	if entry.has("ultimate"):
 		return "%s, level %d: LEGENDARY ULTIMATE" % [card.base_name(), entry.get("level", card.level)]
 	return "%s, level %d: choose 1" % [card.base_name(), entry.get("level", card.level)]
@@ -160,9 +160,7 @@ func _hero_column(card: CardInstance) -> Control:
 	var title := UiKit.heading(card.base_name(), 18)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	for of_part: bool in [false, true]:
-		for info in SkillInfo.of_card(card, of_part):
-			column.add_child(SkillInfo.chip(info))
+	column.add_child(SkillInfo.chips(SkillInfo.of_card(card) + SkillInfo.of_card(card, true)))
 	return column
 
 

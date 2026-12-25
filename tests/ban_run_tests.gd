@@ -50,6 +50,7 @@ func _start(class_id: StringName = &"warrior", p_seed: int = 5) -> void:
 func _shop(place: int = 1) -> void:
 	state.current_node = place - 1
 	state.gold = 1000
+	state.rewards_done = true
 
 
 func _ids(list: Array[Dictionary]) -> Array:

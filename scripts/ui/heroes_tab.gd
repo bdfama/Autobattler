@@ -265,8 +265,8 @@ func _add_skills(hero: CardInstance, unit: BattleUnit) -> void:
 	box.add_child(_title)
 	_mana = UiKit.label("", 15, UiKit.MUTED)
 	_mana.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_mana.position = Vector2(TEXT_BOX.size.x - 110, 18)
-	_mana.size = Vector2(90, 24)
+	_mana.position = Vector2(TEXT_BOX.size.x - 180, 18)
+	_mana.size = Vector2(150, 24) # "SKILL · 2 turns" stays inside the frame.
 	box.add_child(_mana)
 	_scroll = ScrollContainer.new()
 	_scroll.name = "Text"

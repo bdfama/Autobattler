@@ -62,7 +62,7 @@ func uses_kit() -> bool:
 	return data != null and data.kind == CardData.Kind.HERO and not offstage and HeroMoveData.has_kit(data.unit)
 
 
-## The SKILLs of its items; they count for the two it can have.
+## The SKILLs of its items, on top of the ones it chose.
 func item_moves() -> Array[HeroMoveData]:
 	var list: Array[HeroMoveData] = []
 	for item in items:

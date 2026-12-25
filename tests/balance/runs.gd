@@ -410,7 +410,7 @@ func take_charm():
 	var pick := pick_charm(run.charm_offer)
 	if pick.is_empty() or not run.take_charm_offer(pick["index"], pick["replace"]): run.skip_charm_offer()
 	order_charms()
-## What the fight earned: the free offers in the shop.
+## What the fight earned: the free offers before the shop.
 func take_free(free: Array):
 	for offer: Dictionary in free:
 		var options: Array = offer["options"].duplicate()
@@ -433,8 +433,6 @@ func shop():
 	var gold_before: int = run.gold
 	var offers: Dictionary = run.open_shop()
 	while offers["service"] == &"heal" and hurt_share() > 0.3 and run.buy_heal(): heals += 1
-	take_free(offers["free"])
-	offers.erase("free")
 	if run.gold > 150: run.buy_ban_breaker()
 	var relics: Array[RelicData] = offers["relics"]
 	var for_sale: Array[StringName] = []
@@ -573,7 +571,10 @@ func go():
 				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.buy_heal()
-			elif scr == "shop":
+			elif scr == "rewards" or scr == "shop":
+				take_free(run.open_rewards())
+				run.leave_rewards()
+				take_picks()
 				shop()
 				shops += 1
 			take_picks()

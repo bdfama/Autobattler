@@ -1,5 +1,5 @@
 extends RefCounted
-## The fight rating and locked finds in the shop after a fight. Part of tests/run_tests.gd.
+## The fight rating and locked finds on the rewards screen. Part of tests/run_tests.gd.
 
 var t ## The test run: check() and root.
 var state: Node
@@ -53,7 +53,7 @@ func _start() -> void:
 	state.pending_level_ups.clear()
 
 
-## Wins a fight of `type` (the world's last boss for BOSS) and opens the shop.
+## Wins a fight of `type` (the world's last boss for BOSS) and opens the rewards screen.
 func _win(type: MapNode.Type, turns: int, seconds: float) -> Control:
 	var at := 0
 	if type == MapNode.Type.BOSS:
@@ -69,7 +69,7 @@ func _win(type: MapNode.Type, turns: int, seconds: float) -> Control:
 	if turns > 0:
 		state.note_pace(turns, seconds)
 	state.finish_battle("player", PlayerHp.to_points(state.hp))
-	var screen: Control = load("res://scenes/screens/shop.tscn").instantiate()
+	var screen: Control = load("res://scenes/screens/rewards.tscn").instantiate()
 	t.root.add_child(screen)
 	await t.process_frame
 	return screen
@@ -150,7 +150,7 @@ func _test_locked_find() -> void:
 	popup.free()
 	_take(screen, find)
 	await t.process_frame
-	t.check(screen._message.ends_with("Survive this world to keep it.") and state.found_cards.has(find),
+	t.check(screen._lines.any(func(l: String) -> bool: return l.ends_with("(survive this world to keep it)")) and state.found_cards.has(find),
 			"find screen: taking it says it is not kept yet")
 	var team := TeamScreen.open(screen, TeamScreen.Tab.DECK)
 	await t.process_frame
@@ -158,17 +158,16 @@ func _test_locked_find() -> void:
 	screen.free()
 
 
-## The rating, a curse and the longest message.
+## The rating and a taken find.
 func _test_busiest() -> void:
 	_start()
 	var screen := await _win(MapNode.Type.FIGHT, 2, 30.0)
-	state.last_curse_text = "The Epic cursed your deck: Heavy Burden"
 	_take(screen, _find(screen))
 	await t.process_frame
 	await t.process_frame
-	t.check(screen.find_child("RatingLine", true, false) != null and screen.find_child("Curse", true, false) != null,
-			"find screen: rating and curse in the shop")
-	t._check_on_screen(screen, "busiest shop")
+	t.check(screen.find_child("RatingLine", true, false) != null and screen.find_child("Gains", true, false) != null,
+			"find screen: rating and what you got")
+	t._check_on_screen(screen, "busiest rewards")
 	screen.free()
 
 
@@ -185,13 +184,13 @@ func _test_world_unlocks() -> void:
 	_take(screen, find)
 	await t.process_frame
 	t.check(_text(screen, "Unlocks") == "Unlocked for your deck: %s, %s" % [first.display_name, find.display_name]
-			and not screen._message.contains("Survive"), "find screen: a boss find is unlocked at once")
+			and not screen._lines.back().contains("survive"), "find screen: a boss find is unlocked at once")
 	state.world_unlocks.assign(db.all_cards().slice(0, 5))
 	screen._build()
 	await t.process_frame
 	t.check(_text(screen, "Unlocks").ends_with(" and 2 more"), "find screen: a long list is shortened")
 	await t.process_frame
-	t._check_on_screen(screen, "world boss shop with unlocks")
+	t._check_on_screen(screen, "world boss rewards with unlocks")
 	screen.free()
 
 

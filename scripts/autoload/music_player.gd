@@ -71,7 +71,7 @@ static func track_for(screen: String, world: String, node_type: int = -1, victor
 			return "fight_" + world
 		"result":
 			return WIN_TRACK if victory else "defeat"
-		"reward", "shop":
+		"reward", "rewards", "shop":
 			if final_boss:
 				return WIN_TRACK # "Every world conquered!": goes on from the victory screen.
 	return MENU_TRACK

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bjif4fw08el5"
-path="res://.godot/imported/FiraSans-Regular.ttf-0ce258db5f1d486e8c5daeacafc3a0aa.fontdata"
+uid="uid://bsglxsicx0f5y"
+path="res://.godot/imported/VT323-Text.ttf-b7ebaece4ad2360c0362c927ccc9e8f5.fontdata"
 
 [deps]
 
-source_file="res://art/fonts/FiraSans-Regular.ttf"
-dest_files=["res://.godot/imported/FiraSans-Regular.ttf-0ce258db5f1d486e8c5daeacafc3a0aa.fontdata"]
+source_file="res://art/fonts/VT323-Text.ttf"
+dest_files=["res://.godot/imported/VT323-Text.ttf-b7ebaece4ad2360c0362c927ccc9e8f5.fontdata"]
 
 [params]
 

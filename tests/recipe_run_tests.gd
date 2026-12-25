@@ -150,7 +150,7 @@ func _test_offers_and_shop() -> void:
 	run_state.map.assign([node])
 	run_state.current_node = 0
 	run_state.finish_battle("player", 50)
-	t.check(run_state.open_shop()["free"].is_empty(), "an Epic gives only its gold")
+	t.check(run_state.open_rewards().is_empty(), "an Epic gives only its gold")
 
 	var kinds := {}
 	for i in 60:

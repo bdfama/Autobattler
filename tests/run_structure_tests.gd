@@ -44,6 +44,7 @@ func run() -> void:
 	_test_hp()
 	_test_saves()
 	_test_upgrades()
+	_test_every_level_grows()
 	save.saved_decks = decks
 	if had_save:
 		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
@@ -672,6 +673,40 @@ func _test_saves() -> void:
 	run_state.owns_save = false
 
 
+## An old save of David with a perk choice waiting for a spell: the choice goes, a hero's stays.
+func _test_old_perk_choices(strike: CardData) -> void:
+	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = saver.file_path
+	saver.file_path = "user://test_perk_run.json"
+	var hero: CardInstance = run_state.heroes()[0]
+	var options: Array[PerkData] = [t.lib.perks[&"spell_insight"]]
+	run_state.pending_level_ups.assign([{"card": run_state.find_instance(strike), "options": options},
+		{"card": hero, "options": options}])
+	saver.checkpoint("map")
+	t.check(saver.resume() == "map" and run_state.pending_level_ups.size() == 1
+		and run_state.pending_level_ups[0]["card"].data.kind == CardData.Kind.HERO, "a waiting spell perk is dropped on resume")
+	t.check(run_state.find_instance(strike).perks.size() == 1, "picked perks stay")
+	run_state.pending_level_ups.clear()
+	saver.clear()
+	saver.file_path = file
+	run_state.owns_save = false
+
+
+## No castable card David can own gets a level without a number going up. The listed ones still do
+## (content has to fix them); don't add to the list.
+func _test_every_level_grows() -> void:
+	const NOTHING_GROWS: Array[String] = ["focus"] # At no level.
+	const NOTHING_AT_2: Array[String] = ["absolute_zero", "curse_of_dread", "emp_zap", "gravity_well", "rust_cloud",
+		"static_jammer", "system_crash", "vine_snare", "void_corruption", "weakening_mist"]
+	for data: CardData in db.library.active_cards():
+		if not data.is_castable() or not data.fits_class(&"warrior"):
+			continue
+		for level in range(2, db.rules.max_level + 1):
+			if NOTHING_GROWS.has(String(data.id)) or (level == 2 and NOTHING_AT_2.has(String(data.id))):
+				continue
+			t.check(data.build_description(level) != data.build_description(level - 1), "%s grows at level %d" % [data.id, level])
+
+
 func _test_upgrades() -> void:
 	run_state.start_run(warrior, 6)
 	var strike: CardData = t.card("strike")
@@ -679,8 +714,15 @@ func _test_upgrades() -> void:
 	run_state.upgrade_spell(strike)
 	var copies: Array = run_state.copies_of(strike)
 	t.check(copies.size() == 4 and copies.all(func(c: CardInstance) -> bool: return c.level == 2), "an upgrade counts for every copy")
-	run_state.choose_perk(0)
-	var perks: Array = copies[0].perks.duplicate()
+	t.check(run_state.pending_level_ups.is_empty(), "David picks no perk for it")
+	run_state.card_raise = true
+	t.check(run_state.raise_card(run_state.find_instance(t.card("fire_strike"))) != "" and run_state.pending_level_ups.is_empty(),
+		"nor for the free level after a boss")
+	var perks: Array[PerkData] = [t.lib.perks[&"spell_insight"]] # From an old save.
+	for c: CardInstance in copies:
+		c.perks.assign(perks)
+	_test_old_perk_choices(strike)
+	copies = run_state.copies_of(strike)
 	var grip: RelicData = db.library.relics[&"stone_grip"]
 	t.check(run_state._relic_useful(grip, run_state.heroes()), "the grip fits the Warrior")
 	t.check(not run_state._relic_useful(db.library.relics[&"dawn_prism"], run_state.heroes()), "the prism does not")

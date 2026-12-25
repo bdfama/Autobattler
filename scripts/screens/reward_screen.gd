@@ -1,6 +1,6 @@
 extends Control
 ## A treasure node: a relic of your choice, then back to the map. What a fight gives away is in
-## the shop after it (shop_screen.gd).
+## the rewards screen (rewards_screen.gd).
 
 const FRAME: Texture2D = preload("res://art/ui/reward_frame.png")
 const RIBBON: Texture2D = preload("res://art/ui/reward_ribbon.png")

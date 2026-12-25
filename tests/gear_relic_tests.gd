@@ -275,14 +275,27 @@ func _test_run() -> void:
 	for id: String in ["fire_nova", "shadow_bolt", "holy_ray", "glass_heart"]:
 		gear[id] = CardInstance.new(t.card(id))
 		run.deck.append(gear[id])
-	t.check(run.equip(gear["fire_nova"], hero) and run.equip(gear["shadow_bolt"], hero) and not run.equip(gear["holy_ray"], hero),
-		"two SKILLs, also with items")
-	t.check(run.equip(gear["holy_ray"], hero, 0) and hero.items.size() == 2, "swapping one is fine")
+	t.check(run.equip(gear["fire_nova"], hero) and run.equip(gear["shadow_bolt"], hero) and run.equip(gear["holy_ray"], hero),
+		"items bring SKILLs on top of its own two")
 	t.check(not run.equip(gear["glass_heart"], run.you) and run.gear_refusal(gear["glass_heart"], run.you) != "", "only heroes use rules")
 	t.check(not run.can_acquire(t.card("glass_heart")), "no second Glass Heart")
-	var perk: PerkData = t.lib.perks[&"skill_provoke"]
-	run._take_kit_perk(hero, perk)
-	t.check(hero.move_skills().size() + hero.item_moves().size() == 2, "a chosen SKILL sends one item back to the bag")
+	run.pending_level_ups.clear()
+	for id: StringName in [&"skill_provoke", &"skill_battle_roar"]:
+		var options: Array[PerkData] = [t.lib.perks[id]]
+		run.pending_level_ups.append({"card": hero, "options": options})
+		run.choose_perk(0)
+	t.check(hero.move_skills().size() == 2 and hero.item_moves().size() == 3 and hero.items.size() == 3,
+		"learning throws no item off")
+	t.check(run.equip(gear["glass_heart"], hero, 0) and run.equip(gear["fire_nova"], hero, 0), "swapping stays free")
+	var other := CardInstance.new(t.card("pyroclast"), 3)
+	other.origin = CardInstance.Origin.MECH
+	hero.origin = CardInstance.Origin.NATURE
+	run.deck.append(other)
+	var own: Array[PerkData] = [t.lib.perks[&"skill_provoke"]]
+	other.perks.assign(own)
+	run.merges_left = 1
+	run.merge_heroes(hero, other)
+	t.check(hero.part == other.data and hero.items.size() == 3 and hero.item_moves().size() == 3, "merging throws no item off")
 
 
 ## The stat mods "hit", "hit:N", "hurt" and "mend".

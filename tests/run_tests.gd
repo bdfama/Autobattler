@@ -192,6 +192,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/item_rule_tests.gd").new(self).run() # item_rule: items once, one Legendary
 	if _mine(): preload("res://tests/run_build_tests.gd").new(self).run() # run build: start relic, prices, boss epics, shop fit
 	if _mine(): await load("res://tests/shop_ui_tests.gd").new(self).run() # shop screen and lock
+	if _mine(): await load("res://tests/offer_fit_ui_tests.gd").new(self).run() # offer_fit: close-up text stays inside
 	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
@@ -523,6 +524,8 @@ func _test_bench_and_bag() -> void:
 func _test_spell_upgrades_and_passives() -> void:
 	var run: Node = root.get_node("RunState")
 	run.rules = lib.rules
+	var played: PlayerClassData = run.player_class
+	run.player_class = lib.classes[&"mage"] # Only Gwyn picks spell perks.
 	run.deck.clear()
 	run.board.clear()
 	run.pending_level_ups.clear()
@@ -535,6 +538,11 @@ func _test_spell_upgrades_and_passives() -> void:
 	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_insight"]
 	run.choose_perk(0)
 	check(run.deck.all(func(c: CardInstance) -> bool: return c.perks.size() == 1), "a spell perk works on every copy")
+	run.player_class = lib.classes[&"warrior"]
+	run.acquire(card("fireball"))
+	check(run.deck.all(func(c: CardInstance) -> bool: return c.level == 3 and c.perks.size() == 1) and run.pending_level_ups.is_empty(),
+		"David: a new copy only raises the numbers")
+	run.player_class = played
 	run.deck.clear()
 
 	var damage := func(perk_ids: Array) -> int:
@@ -1518,7 +1526,7 @@ func _test_victory_screen() -> void:
 		panel.confirm()
 		panel.confirm()
 		panel.confirm()
-		check(run.gold == gold_before + reward and seen == (["shop"] if won else ["result"]),
+		check(run.gold == gold_before + reward and seen == (["rewards"] if won else ["result"]),
 			"OK pays once and goes on: gold %d, %s" % [run.gold - gold_before, seen])
 		bus.screen_requested.disconnect(listen)
 		screen.free()
@@ -4891,7 +4899,7 @@ func _test_offer_popup_texts() -> void:
 	var script: GDScript = load("res://scripts/ui/offer_popup.gd")
 	var infos := {}
 	for content: CardData in root.get_node("CardDB").library.cards.values():
-		if content.kind != CardData.Kind.CURSE:
+		if content.kind != CardData.Kind.CURSE and not content.shelved: # Shelved cards are never offered.
 			for level: int in [1, lib.rules.max_level]:
 				infos["%s Lv%d" % [content.id, level]] = script.card_info(content, level)
 	for relic: RelicData in root.get_node("CardDB").all_relics():
@@ -4984,7 +4992,7 @@ func _test_menu_songs(player: Node) -> void:
 	var on: AudioStreamPlayer = player._players[player._active]
 	check(on.playing and on.stream.resource_path.ends_with("menu_1.ogg") and not on.stream.loop, "the first menu song plays once")
 	player._track = "menu"
-	for screen: String in ["map", "shop", "rest", "well", "reward", "main_menu"]:
+	for screen: String in ["map", "rewards", "shop", "rest", "well", "reward", "main_menu"]:
 		player._on_screen_changed(screen)
 		check(player._players[player._active] == on and on.playing, "the menu song goes on in %s" % screen)
 	on.volume_linear = 0.25
@@ -5318,7 +5326,7 @@ func _test_run_save() -> void:
 	run._queue_level_up(run.heroes()[0])
 	saver.checkpoint("reward")
 	var next: Array = [run.random_relics(3), run.reward_cards(3)]
-	check(saver.resume() == "shop" and run.has_pending_level_up(), "pending level-ups are saved")
+	check(saver.resume() == "rewards" and run.has_pending_level_up(), "pending level-ups are saved")
 	run.choose_perk(0) # A typed option list must survive.
 	saver.resume()
 	check([run.random_relics(3), run.reward_cards(3)] == next, "same reward offers after resume")
@@ -5333,7 +5341,7 @@ func _test_run_save() -> void:
 	saver.resume()
 	var full: int = run.max_hp
 	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(good.replace("\"version\":3.0", "\"version\":1.0").replace("\"version\":3,", "\"version\":1,"))
-	check(saver.resume() == "shop" and run.max_hp == ceili(full * 10 / 7.0), "a run from before the big numbers gets ten times the HP, then in HP")
+	check(saver.resume() == "rewards" and run.max_hp == ceili(full * 10 / 7.0), "a run from before the big numbers gets ten times the HP, then in HP")
 	for text: String in [good.replace("res://data/classes/", "res://data/gone/"), good.replace("\"d\":", "\"x\":")]:
 		FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 		check(saver.resume() == "" and not run.active and run.deck.is_empty() and not saver.has_run(), "broken content: deleted and reset")
