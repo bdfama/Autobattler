@@ -8,8 +8,8 @@
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
 mode = 2
-amount = 100
-per_level = 70
+amount = 2
+per_level = 1
 
 [resource]
 script = ExtResource("c")
@@ -23,5 +23,4 @@ cost = 0
 art = ExtResource("a")
 flavor_text = "Shoulder to shoulder."
 effects = Array[ExtResource("e")]([SubResource("E0")])
-charge_seconds = 16.0
 in_reward_pool = false

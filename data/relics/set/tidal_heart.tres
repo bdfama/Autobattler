@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"tidal_heart"
-values = {"heal": 35.0, "block": 10.0, "cost_water": 20.0}
+values = {"heal": 35.0, "block": 1.0, "cost_water": 20.0}
 mods = Array[Dictionary]([{"who": "all", "when": "late", "stat": "block", "value": "block"}, {"who": "all", "when": "opening", "stat": "dealt:1", "value": "-cost_water"}])
-text = "Water skills also heal your weakest hero for {heal}% of their power. After 2 turns your side gains Block equal to {block}% of max HP. First 2 turns: -{cost_water}% Water damage."
+text = "Water skills also heal your weakest hero for {heal}% of their power. After 2 turns your side gains {block} Block. First 2 turns: -{cost_water}% Water damage."
 growth = 0
 max_stacks = 0
 needs = "element:1"

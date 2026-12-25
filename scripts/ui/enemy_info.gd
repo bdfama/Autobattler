@@ -116,18 +116,22 @@ static func ready_text(turns: int, fighting: bool) -> String:
 
 
 static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int) -> String:
-	var power := stacks * BattleUnit.STACK_POWER
 	match status:
-		BattleUnit.Status.BURN, BattleUnit.Status.POISON:
-			return "loses %d HP five times a turn, one stack less each time." % power
+		BattleUnit.Status.BURN:
+			return "loses %d HP when the turn ends, then it is gone." % (stacks * BattleUnit.BURN_POWER)
+		BattleUnit.Status.POISON:
+			return "loses %d HP when the turn ends, then one point less. Takes %d%% more damage." % [stacks * BattleUnit.POISON_POWER,
+				roundi(minf(stacks * rules.poison_damage_taken, rules.poison_damage_cap) * 100.0)]
 		BattleUnit.Status.REGEN:
-			return "heals %d HP five times a turn, one stack less each time." % power
+			return "heals %d HP when the turn ends, then one point less." % (stacks * BattleUnit.REGEN_POWER)
 		BattleUnit.Status.STRENGTH:
 			return "every hit deals %d%% %s damage." % [absi(stacks), "more" if stacks >= 0 else "less"]
 		BattleUnit.Status.WEAK:
 			return "deals 35% less damage."
 		BattleUnit.Status.THORNS:
-			return "every hit on it deals %d damage back." % power
+			return "every hit on it deals %d damage back." % (stacks * BattleUnit.THORNS_POWER)
+		BattleUnit.Status.SILENCE:
+			return "its skill makes no progress."
 		BattleUnit.Status.STUN:
 			return "skips its attacks, walking and skill."
 		BattleUnit.Status.SHOCK:

@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"briarwyn"
 display_name = "Thornline"
 description = "Shoot an arrow through a whole row for {damage} damage. The row stays covered in thorns for 1 turn: enemies in it take {thorns} damage five times per turn and are Stunned once for half a turn."
-values = {"damage_power": 2.2, "thorns_power": 0.3, "seconds": 5.0, "root": 2.0}
+values = {"damage_power": 2.2, "thorns_power": 1.5, "turns": 1.0, "root": 0.5}

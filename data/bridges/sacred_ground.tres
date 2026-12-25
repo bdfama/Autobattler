@@ -6,8 +6,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("block_effect")
-amount = 120
-per_level = 50
+amount = 1
+per_level = 1.0
 target = 4
 
 [resource]

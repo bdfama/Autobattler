@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"dodge": 30.0, "crit": 20.0}
-seconds = 6.0
+turns = 1.0
 target = 10
 
 [resource]

@@ -9,6 +9,7 @@ var data: BossRuleData
 ## The unit the rule belongs to.
 var boss: BattleUnit
 
+var _turn_ticks: int = 50
 var _act: int = 1
 var _bites: int = 0
 ## Hands still closed, and the element that opened each open one (oldest first; NEUTRAL = a Detonate).
@@ -33,6 +34,7 @@ func _setup(sim: BattleSim, p_data: BossRuleData, unit: BattleUnit, act: int) ->
 	data = p_data
 	boss = unit
 	_act = act
+	_turn_ticks = sim.turn_ticks()
 	var form := BossRuleData.form_of(act)
 	boss.max_hp = maxi(int(round(boss.max_hp * data.hp_factors[form])), 1)
 	boss.hp = boss.max_hp
@@ -124,8 +126,6 @@ func status(sim: BattleSim) -> Dictionary:
 	var row := {"id": data.id, "name": data.display_name, "text": data.text(_act), "boss": boss.id}
 	match data.id:
 		&"devour":
-			row["seconds_left"] = _ticks_left(sim) / float(BattleSim.TICKS_PER_SECOND)
-			row["seconds"] = value("seconds")
 			row["turns_left"] = ceili(_ticks_left(sim) / float(sim.turn_ticks()))
 			row["would_choke"] = _would_choke(sim)
 		&"six_hands":
@@ -142,7 +142,7 @@ func status(sim: BattleSim) -> Dictionary:
 
 
 func _bite_ticks() -> int:
-	return int(value("seconds")) * BattleSim.TICKS_PER_SECOND
+	return roundi(value("turns") * _turn_ticks)
 
 
 func _ticks_left(sim: BattleSim) -> int:
@@ -167,11 +167,11 @@ func _bite(sim: BattleSim) -> void:
 
 ## Always the full time: his own doing, so the short stuns of bosses and the immunity don't count.
 func _choke(sim: BattleSim) -> void:
-	var seconds := int(value("stun"))
-	boss.stun_ticks = maxi(boss.stun_ticks, seconds * BattleSim.TICKS_PER_SECOND)
-	boss.statuses[BattleUnit.Status.STUN] = seconds
+	var turns := value("stun")
+	boss.stun_ticks = maxi(boss.stun_ticks, sim.ticks(turns))
+	boss.statuses[BattleUnit.Status.STUN] = ceili(turns)
 	sim._emit("status", {"target": boss.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.STUN],
-		"stacks": seconds, "text": boss.status_text()})
+		"stacks": turns, "text": boss.status_text()})
 	_emit(sim, &"choke")
 
 

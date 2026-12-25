@@ -13,4 +13,4 @@ fx = &"four"
 power = 0.5
 burn = 6
 poison = 6
-stun_seconds = 2.0
+stun_turns = 0.5

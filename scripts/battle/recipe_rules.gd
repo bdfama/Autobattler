@@ -352,8 +352,8 @@ func _hit_extras(sim: BattleSim, recipe: RecipeData, targets: Array[BattleUnit])
 			sim.add_status(foe, BattleUnit.Status.BURN, recipe.burn)
 		if recipe.poison > 0:
 			sim.add_status(foe, BattleUnit.Status.POISON, recipe.poison)
-		if recipe.stun_seconds > 0.0:
-			sim.stun(foe, roundi(recipe.stun_seconds * BattleSim.TICKS_PER_SECOND))
+		if recipe.stun_turns > 0.0:
+			sim.stun(foe, sim.ticks(recipe.stun_turns))
 	if recipe.push_back:
 		_push_back(sim, alive)
 	if recipe.pull_together:
@@ -396,9 +396,9 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 	if recipe.heal > 0.0:
 		for unit: BattleUnit in heroes + ([sim.commander] as Array[BattleUnit]):
 			sim.heal(unit, roundi(unit.max_hp * recipe.heal), sim.commander)
-	if recipe.haste_seconds > 0.0:
+	if recipe.haste_turns > 0.0:
 		for unit in heroes:
-			sim.add_mod(unit, HASTE_KEY, {"speed": HASTE_ATTACKS}, recipe.haste_seconds)
+			sim.add_mod(unit, HASTE_KEY, {"speed": HASTE_ATTACKS}, recipe.haste_turns)
 	if recipe.charge_own_skills:
 		for i in sim.player_skills.size():
 			var full := sim.player_skills[i].data.player_charge_turns()

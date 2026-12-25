@@ -212,7 +212,7 @@ func _test_companion_support() -> void:
 				t.check(sim.commander.get_status(BattleUnit.Status.REGEN) > 0, "buff %d" % buff)
 			HeroSkill.Buff.THORNS:
 				t.check(sim.commander.get_status(BattleUnit.Status.THORNS) > 0, "buff %d" % buff)
-		_steps(sim, (HeroSkill.BUFF_SECONDS + 1) * TPS)
+		_steps(sim, HeroSkill.BUFF_TURNS * sim.turn_ticks() + TPS)
 		t.check(unit.buffs.is_empty() and sim.commander.buffs.is_empty(), "buff %d wears off" % buff)
 
 

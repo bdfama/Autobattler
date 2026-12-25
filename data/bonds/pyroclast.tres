@@ -23,4 +23,4 @@ love_answer = "Then burn the manual. I love you."
 love_reply = "MANUAL BURNED. Best day logged."
 skill_name = "Climb On"
 description = "You ride on its shoulders for 2 turns: each of its attacks hits {attacks} times and nothing can hit you."
-values = {"seconds": 10.0, "attacks": 3.0}
+values = {"turns": 2.0, "attacks": 3.0}

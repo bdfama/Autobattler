@@ -41,7 +41,7 @@ const HERO_PARTS: Array[String] = ["unit", "merge_skill", "bond_skill"]
 ## Fields that are shown even when they have the default value. They can't be left out.
 const ALWAYS := {
 	"CardData": ["display_name", "element", "rarity", "cost"],
-	"CharmData": ["display_name", "rarity", "charge_seconds", "text"],
+	"CharmData": ["display_name", "rarity", "charge_turns", "text"],
 	"RelicData": ["display_name", "rarity"],
 	"PerkData": ["display_name", "for_heroes", "for_items", "for_spells"],
 	"BuffTileData": ["display_name", "zone", "tier", "text"],
@@ -63,7 +63,7 @@ const HIDDEN := {
 }
 ## Heroes take these from their class (UnitData.use_class), so their own files must not hold them.
 const FROM_CLASS: Array[String] = ["unit_class", "preferred_zone", "max_hp", "attack", "attack_interval", "attack_range",
-	"crit_chance", "block_percent", "ability_mana"]
+	"crit_chance", "block", "ability_mana"]
 ## Plain ints that stand for a name: "Class.field" -> names by value.
 static var _int_names: Dictionary = {
 	"CharmData.elements": CardData.Element, "CharmData.jump": CardData.Element, "CleanseEffect.only": BattleUnit.Status,

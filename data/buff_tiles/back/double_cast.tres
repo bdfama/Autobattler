@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "Every skill repeats after a short time at {percent}% power."
 mods = {}
 rule = &"echo"
-values = {"seconds": 1, "percent": 70}
+values = {"turns": 0.2, "percent": 70}

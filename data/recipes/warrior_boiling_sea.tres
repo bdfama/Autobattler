@@ -11,5 +11,5 @@ order = Array[int]([3, 1, 3, 1])
 text = "Gives enemies a short stun. Heroes get +1 attack per turn."
 fx = &"wave"
 power = 0.37
-stun_seconds = 3.0
-haste_seconds = 6.0
+stun_turns = 0.5
+haste_turns = 1.0

@@ -13,14 +13,16 @@ target = 2
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_ww0fm")
-status = 8
-stacks = 1
+status = 6
+turns = 1.0
+turns_per_level = 0.2
 target = 2
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("3_ww0fm")
 status = 4
-stacks = 4.0
+turns = 1.0
+turns_per_level = 0.2
 target = 2
 
 [resource]

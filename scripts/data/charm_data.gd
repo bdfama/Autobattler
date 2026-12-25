@@ -8,8 +8,8 @@ extends Resource
 @export var display_name: String = "New Charm"
 @export var art: Texture2D
 @export var rarity: CardData.Rarity = CardData.Rarity.COMMON
-## Seconds it charges: about 2 = rush, 3 = build-up, 5 or more = stall.
-@export var charge_seconds: float = 3.0
+## Turns it charges: about 0.4 = rush, 0.6 = build-up, 1 or more = stall.
+@export var charge_turns: float = 0.6
 
 @export_group("Condition")
 ## What must be true when it goes off, else the whole charm passes without effect. Empty = always.
@@ -36,12 +36,12 @@ extends Resource
 @export var jump: Array[int] = []
 ## Jumps to the element all heroes share (with condition mono).
 @export var jump_to_heroes: bool = false
-## What the next cards get for `window_seconds`. same, opposite: the next card of the same or
+## What the next cards get for `window_turns`. same, opposite: the next card of the same or
 ## opposite element gives `window_amount` times its Mult. big_card: the next card of at least
 ## `window_need` energy gives `window_amount` extra Mult. detonate: the next Detonate uses
 ## `window_amount` times the Mult. link: the two `elements` chain with each other.
 @export var window: StringName = &""
-@export var window_seconds: float = 0.0
+@export var window_turns: float = 0.0
 @export var window_amount: float = 0.0
 @export var window_need: int = 0
 @export var elements: Array[int] = []
@@ -52,7 +52,7 @@ extends Resource
 
 @export_group("Team")
 ## Shield and healing for the whole team and You, as a share of max HP (0.1 = 10%).
-@export var shield: float = 0.0
+@export var shield: int = 0 ## Block for your side.
 @export var heal: float = 0.0
 ## The shield only goes to heroes in the front rows.
 @export var shield_front_only: bool = false
@@ -69,16 +69,16 @@ extends Resource
 @export var for_class: StringName = &""
 ## Does nothing for a player without heroes, so it is not offered to one.
 @export var needs_heroes: bool = false
-## Filled in by build_description(): {add}, {times}, {need}, {per_amount}, {seconds}
-## (window_seconds), {window} (window_amount), {window_need}, {shield}, {heal}, {guard},
+## Filled in by build_description(): {add}, {times}, {need}, {per_amount}, {turns}
+## (window_turns), {window} (window_amount), {window_need}, {shield}, {heal}, {guard},
 ## {special} and {special_percent}; shield, heal and guard as percentages.
 @export_multiline var text: String = ""
 
 
 func build_description() -> String:
 	return text.format({"add": _number(add), "times": _number(times), "need": need, "per_amount": per_amount,
-		"seconds": _number(window_seconds), "window": _number(window_amount), "window_need": window_need,
-		"shield": roundi(shield * 100.0), "heal": roundi(heal * 100.0), "guard": roundi(guard_amount * 100.0),
+		"turns": _number(window_turns), "window": _number(window_amount), "window_need": window_need,
+		"shield": shield, "heal": roundi(heal * 100.0), "guard": roundi(guard_amount * 100.0),
 		"special": _number(special_amount), "special_percent": roundi(special_amount * 100.0)})
 
 

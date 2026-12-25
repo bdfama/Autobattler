@@ -20,6 +20,8 @@ target = 2
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("3_3xbdh")
 status = 4
+turns = 1.0
+turns_per_level = 0.2
 target = 2
 
 [resource]

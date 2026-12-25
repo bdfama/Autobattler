@@ -23,4 +23,4 @@ love_answer = "Then let it rain. I love you."
 love_reply = "Stay close. This cloud is big enough for two."
 skill_name = "Dance in the Rain"
 description = "A whirlwind lifts the front enemies into the air. After a short time they crash down for {damage} water damage."
-values = {"damage_power": 1.8, "seconds": 3.0}
+values = {"damage_power": 1.8, "turns": 0.5}

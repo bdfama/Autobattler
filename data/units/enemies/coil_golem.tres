@@ -14,8 +14,8 @@ target = 2
 
 [sub_resource type="Resource" id="Resource_1"]
 script = ExtResource("3_block")
-amount = 150
-per_level = 0
+amount = 3
+per_level = 0.0
 target = 3
 
 [resource]
@@ -23,10 +23,10 @@ script = ExtResource("2_unit")
 id = &"coil_golem"
 display_name = "Coil Golem"
 element = 6
-block_percent = 33
+block = 2
 art = ExtResource("9_art")
 unit_class = 1
-max_hp = 800
+max_hp = 932
 attack = 60
 attack_interval = 1.7
 ability_name = "Overload"

@@ -9,14 +9,14 @@
 
 [sub_resource type="Resource" id="Effect_1"]
 script = ExtResource("2_block")
+amount = 3
+per_level = 1.0
 target = 3
-amount = 160
-per_level = 140
 
 [sub_resource type="Resource" id="Relic_2"]
 script = ExtResource("4_trigg")
 trigger = 3
-seconds = 5
+turns = 1
 for_everyone = true
 effects = Array[ExtResource("3_effec")]([SubResource("Effect_1")])
 

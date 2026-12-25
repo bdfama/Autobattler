@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "The first deadly hit leaves 1 HP. Cannot die for a short time."
 mods = {}
 rule = &"immortal"
-values = {"seconds": 4}
+values = {"turns": 1.0}

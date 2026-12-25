@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"stasis_pod"
-values = {"seconds": 2.0, "hp": 20.0}
+values = {"turns": 1.0, "hp": 20.0}
 mods = Array[Dictionary]([])
 text = "The first Mage or Cleric that would fall is sealed for a short time instead and returns with {hp}% HP and {hp}% of a full skill bar."
 growth = 0

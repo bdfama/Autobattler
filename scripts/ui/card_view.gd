@@ -168,7 +168,7 @@ func stat_rows() -> Array:
 			strength += item.data.bonus_strength * item.level
 	var growth := u.hero_class if u.hero_class != null else HeroClassData.new()
 	var up := level - 1 if u.hero_class != null else 0
-	var block := roundi(hp * (u.block_percent + growth.block_growth * up) / 100.0)
+	var block := int(u.block + growth.block_growth * up)
 	var rows: Array = [
 		["HP", str(hp), UiKit.INK],
 		["Block at the start", str(block), UiKit.INK],

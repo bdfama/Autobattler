@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"glass_shield"
-values = {"block": 30.0, "blast": 100.0, "cost_no_block": 1.0}
+values = {"block": 2.0, "blast": 30.0, "cost_no_block": 1.0}
 mods = Array[Dictionary]([])
-text = "Heroes start with Block equal to {block}% of max HP. When it breaks it explodes for {blast}% of that amount, and the hero gains no more Block."
+text = "Heroes start with {block} Block. When the last of it breaks the hero explodes for {blast}% of its max HP, and the hero gains no more Block."
 growth = 0
 max_stacks = 0
 needs = ""

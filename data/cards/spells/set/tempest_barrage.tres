@@ -14,8 +14,8 @@ hits = 5
 
 [sub_resource type="Resource" id="Linger"]
 script = ExtResource("damage_effect")
-amount = 12
-per_level = 12
+amount = 60
+per_level = 60
 target = 2
 
 [resource]

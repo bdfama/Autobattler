@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"zero_mana"
-values = {"hp": 70.0, "strength": 110.0, "block": 14.0, "attacks": 1.0}
+values = {"hp": 70.0, "strength": 110.0, "block": 1.0, "attacks": 1.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "hp", "value": "hp"}, {"who": "heroes", "when": "always", "stat": "str", "value": "strength"}, {"who": "heroes", "when": "always", "stat": "block", "value": "block"}, {"who": "heroes", "when": "always", "stat": "speed", "value": "attacks"}])
-text = "Your heroes no longer cast skills. +{hp}% HP, +{strength} Strength, Block equal to {block}% of max HP at the start and {attacks}."
+text = "Your heroes no longer cast skills. +{hp}% HP, +{strength} Strength, {block} Block at the start and {attacks}."
 growth = 0
 max_stacks = 0
 needs = ""

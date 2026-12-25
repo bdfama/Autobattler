@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "Starts with {block} Block."
 mods = {}
 rule = &"start_block"
-values = {"block": 600}
+values = {"block": 3}

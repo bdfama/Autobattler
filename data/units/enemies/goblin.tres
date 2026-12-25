@@ -14,7 +14,8 @@ curse = ExtResource("3_pkh7j")
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_vqm5x")
 status = 4
-stacks = 4
+turns = 1.0
+turns_per_level = 0.2
 
 [resource]
 script = ExtResource("2_vc1sk")

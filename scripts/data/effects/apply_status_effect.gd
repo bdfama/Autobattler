@@ -1,14 +1,31 @@
 class_name ApplyStatusEffect
 extends Effect
-## Adds stacks of a status (Burn, Poison, Regen, Strength, Weak, Thorns, Shock, Stun).
+## Adds stacks of a status (Burn, Poison, Regen, Strength, Thorns), or a duration (Weak,
+## Shock, Silence, Stun).
 ## Set target to SELF for buffs like Strength or Regen.
 
 @export var status: BattleUnit.Status = BattleUnit.Status.BURN
 @export var stacks: int = 2
 @export var per_level: int = 1
+## Weak, Shock, Silence (whole turns) and Stun (half turns) last this long; `stacks` is not used.
+@export var turns: float = 1.0
+@export var turns_per_level: float = 0.0
 
 
+## Duration of a timed status at this level.
+func get_turns(level: int) -> float:
+	var value := turns + turns_per_level * level
+	if status == BattleUnit.Status.STUN:
+		return maxf(snappedf(value, 0.5), 0.5)
+	return maxf(roundf(value), 1.0)
+
+
+## What add_status() takes: points, turns, or half turns for Stun.
 func get_stacks(level: int) -> int:
+	if status == BattleUnit.Status.STUN:
+		return GameRules.stun_units(get_turns(level))
+	if is_timed():
+		return int(get_turns(level))
 	return stacks + per_level * level
 
 
@@ -18,20 +35,20 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 		sim.note_status(t, status, get_stacks(level))
 
 
-## Weak, Shock and Stun are counted in time: stacks = seconds, shown in turns.
+## Weak, Shock, Silence and Stun are counted in time.
 func is_timed() -> bool:
-	return status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.STUN]
+	return status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN]
 
 
 func _verb() -> bool:
-	return status == BattleUnit.Status.STUN or status == BattleUnit.Status.SHOCK
+	return status in [BattleUnit.Status.STUN, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE]
 
 
 func describe_in(level: int, circle: bool) -> String:
 	if _verb() and (circle or target != Target.ENEMY or target_count > 1) and target != Target.SELF:
-		return "%s %s for %s" % [BattleUnit.STATUS_NAMES[status], noun(circle), GameRules.duration_text(get_stacks(level))]
+		return "%s %s for %s" % [BattleUnit.STATUS_NAMES[status], noun(circle), GameRules.duration_text(get_turns(level))]
 	if status == BattleUnit.Status.WEAK and (circle or target != Target.ENEMY or target_count > 1) and target != Target.SELF:
-		return "%s %s Weak for %s" % [sentence(noun(circle)), "are" if is_plural() else "is", GameRules.duration_text(get_stacks(level))]
+		return "%s %s Weak for %s" % [sentence(noun(circle)), "are" if is_plural() else "is", GameRules.duration_text(get_turns(level))]
 	return super(level, circle)
 
 
@@ -40,7 +57,7 @@ func describe(level: int) -> String:
 	if is_timed():
 		if _verb() and target != Target.SELF and (target != Target.ENEMY or target_count > 1):
 			return describe_in(level, false)
-		var timed := "%s for %s" % [status_name, GameRules.duration_text(get_stacks(level))]
+		var timed := "%s for %s" % [status_name, GameRules.duration_text(get_turns(level))]
 		if target == Target.SELF:
 			return "Gain " + timed
 		return timed if target == Target.ENEMY and target_count <= 1 else describe_in(level, false)

@@ -29,27 +29,25 @@ target = 2
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("2_2tn4h")
 status = 4
-stacks = 3
-per_level = 0
+turns = 1.0
 target = 2
 
 [sub_resource type="Resource" id="Terms_3"]
 script = ExtResource("2_2tn4h")
 status = 4
-stacks = 1
-per_level = 0
+turns = 1.0
 
 [resource]
 script = ExtResource("3_yb8pq")
 id = &"void_lich"
 display_name = "Void Lich"
 element = 4
-block_percent = 43
+block = 2
 art = ExtResource("9_art")
 board_scale = 1.5
 unit_class = 3
 preferred_zone = 2
-max_hp = 1560
+max_hp = 1895
 attack = 130
 attack_interval = 1.5
 attack_range = 4

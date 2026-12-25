@@ -31,7 +31,7 @@ extends Resource
 @export_group("Enemies hit")
 @export var burn: int = 0
 @export var poison: int = 0
-@export var stun_seconds: float = 0.0
+@export var stun_turns: float = 0.0
 ## Washes the enemies to their back row / drags them together in the middle. Bosses stay.
 @export var push_back: bool = false
 @export var pull_together: bool = false
@@ -40,7 +40,7 @@ extends Resource
 ## Healing for the team and You, as a share of max HP.
 @export var heal: float = 0.0
 ## The heroes attack faster for this long.
-@export var haste_seconds: float = 0.0
+@export var haste_turns: float = 0.0
 ## Fills the mana of every hero / the charge of your own skills.
 @export var charge_heroes: bool = false
 @export var charge_own_skills: bool = false

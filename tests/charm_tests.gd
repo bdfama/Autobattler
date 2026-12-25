@@ -80,7 +80,7 @@ func _test_each_charm() -> void:
 
 	sim = _fight(["anchor"])
 	_wait(sim, 5.0)
-	t.check(sim.units[0].block == 80 and sim.commander.block == roundi(sim.commander.max_hp * 0.08)
+	t.check(sim.units[0].block == 1 and sim.commander.block == 1
 		and sim.charm_rules.guards()[0]["kind"] == &"soften", "anchor: team shield and a soften guard")
 
 	sim = _fight(["candle"])
@@ -111,7 +111,7 @@ func _test_each_charm() -> void:
 
 	sim = _fight(["earthheart"])
 	_wait(sim, 5.0)
-	t.check(_is(sim, 2.0) and sim.units[1].block == 100 and sim.mult.last_element == EARTH, "earthheart")
+	t.check(_is(sim, 2.0) and sim.units[1].block == 1 and sim.mult.last_element == EARTH, "earthheart")
 
 	sim = _fight(["echo"])
 	_wait(sim, 2.0)
@@ -201,7 +201,7 @@ func _test_each_charm() -> void:
 
 	sim = _fight(["safety"])
 	_wait(sim, 5.0)
-	t.check(sim.units[0].block == 100 and sim.charm_rules.guards()[0]["kind"] == &"forgive", "safety: shield and forgive")
+	t.check(sim.units[0].block == 1 and sim.charm_rules.guards()[0]["kind"] == &"forgive", "safety: shield and forgive")
 
 	sim = _fight(["scroll"])
 	_play(sim, FIRE)
@@ -241,7 +241,7 @@ func _test_each_charm() -> void:
 	sim = _fight(["vanguard"])
 	sim.charm_rules._facts["front"] = 3
 	_wait(sim, 5.0)
-	t.check(_is(sim, 1.4) and sim.units[0].block == 80 and sim.units[1].block == 0 and sim.commander.block == 0,
+	t.check(_is(sim, 1.4) and sim.units[0].block == 1 and sim.units[1].block == 0 and sim.commander.block == 0,
 		"vanguard: x1.4 and a shield in front")
 
 	sim = _fight(["wildfire"])

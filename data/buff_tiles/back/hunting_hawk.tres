@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "Attacks give the enemy {-slow_attacks} for a short time."
 mods = {}
 rule = &"slow_hit"
-values = {"slow_attacks": 0.5, "seconds": 3}
+values = {"slow_attacks": 0.5, "turns": 1.0}

@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"frostfern"
 display_name = "Glass Garden"
 description = "Stun {targets} enemies for a short time. The first hit on each breaks the ice: shards deal {shard} damage to every enemy around it."
-values = {"shard_power": 3.0, "targets": 3.0, "freeze": 3.0}
+values = {"shard_power": 3.0, "targets": 3.0, "freeze": 0.5}

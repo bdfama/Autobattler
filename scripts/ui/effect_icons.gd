@@ -38,14 +38,14 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 		parts.append(_part("", str(HeroSkill.damage(power, skill["damage"], share)), RulesText.ELEMENT_TEXT[unit.element],
 			HeroSkill.SHAPE_TEXT[HeroSkill.shape_of(unit, index)], unit.element))
 	if skill.has("status") and status != HeroSkill.NO_STATUS:
-		parts.append(_status(status, str(HeroSkill.dot_stacks(power * skill["dot"] * share * share)) if HeroSkill.is_dot(status)
-			else GameRules.duration_text(HeroSkill.control_seconds(skill["status"], share))))
+		parts.append(_status(status, str(HeroSkill.dot_stacks(power * skill["dot"] * share * share, status)) if HeroSkill.is_dot(status)
+			else GameRules.duration_text(HeroSkill.status_turns(status, skill["status"], share))))
 	if skill.has("sap"):
 		parts.append(_status(BattleUnit.Status.WEAK, GameRules.duration_text(skill["sap"])))
 	if skill.get("amplify", false) or skill.get("trigger", false):
 		parts.append(_part("", "reaction" + ("+" if skill.get("amplify", false) else ""), RulesText.VALUE))
 	if skill.has("shield"):
-		parts.append(_part("block", str(HeroSkill.amount(power, skill["shield"], hero_class.support_share)), RulesText.BLOCK, support))
+		parts.append(_part("block", str(HeroSkill.shield_count(index, level)), RulesText.BLOCK, support))
 	if skill.has("heal"):
 		parts.append(_part("heal", str(HeroSkill.amount(power, skill["heal"], hero_class.support_share)), RulesText.HEAL, support))
 	if skill.has("mana"):
@@ -82,7 +82,7 @@ static func of_effects(effects: Array, level: int, element: int) -> Array[Dictio
 			parts.append(_part("block", str(effect.get_amount(level - 1)), RulesText.BLOCK, who))
 		elif effect is ApplyStatusEffect:
 			var stacks: int = effect.get_stacks(level - 1)
-			parts.append(_status(effect.status, GameRules.duration_text(stacks) if UnitToken.TIMED.has(effect.status)
+			parts.append(_status(effect.status, GameRules.duration_text(effect.get_turns(level - 1)) if UnitToken.TIMED.has(effect.status)
 				else str(stacks), who))
 		else:
 			parts.append(_part("", effect.describe(level - 1), UiKit.INK))

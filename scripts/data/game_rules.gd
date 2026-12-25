@@ -15,8 +15,8 @@ const LATE_CONTENT_FLOOR := 6
 
 @export_group("Player")
 @export var energy_per_round: int = 3
-## During a fight you get +1 energy every this many seconds. 0 = off: energy comes with a new hand.
-@export var energy_regen_seconds: int = 0
+## During a fight you get +1 energy every this many turns. 0 = off: energy comes with a new hand.
+@export var energy_regen_turns: int = 0
 @export var max_energy: int = 10
 
 @export_group("Cards")
@@ -131,9 +131,9 @@ const LATE_CONTENT_FLOOR := 6
 
 @export_group("Floor spots")
 ## Numbers of the BoardLayout spots: attacks per turn lost in Mire,
-## and HP lost per second in percent of max HP.
+## and HP lost at the end of a turn in percent of max HP.
 @export var spot_mire_attacks: float = 0.5
-@export var spot_ember_percent: int = 2
+@export var spot_ember_percent: int = 10
 
 @export_group("Elements")
 ## Fire beats Earth, Earth beats Lightning, Lightning beats Water, Water beats Fire. Light and Dark beat each other.
@@ -145,10 +145,13 @@ const LATE_CONTENT_FLOOR := 6
 @export var weak_factor: float = 0.65
 ## Extra damage a shocked unit takes.
 @export var shock_factor: float = 1.25
+## Share of extra damage a poisoned unit takes per point of Poison, and the most of it.
+@export var poison_damage_taken: float = 0.03
+@export var poison_damage_cap: float = 0.45
 ## Part of a combo's effects that a reaction on a marked enemy deals.
 @export var reaction_power: float = 0.5
-## Seconds before the same enemy can be marked again after a reaction.
-@export var reaction_cooldown: float = 3.0
+## Turns before the same enemy can be marked again after a reaction.
+@export var reaction_cooldown_turns: float = 0.6
 
 @export_group("Mult")
 ## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
@@ -169,7 +172,7 @@ const LATE_CONTENT_FLOOR := 6
 @export var charms_enabled: bool = false
 @export var charm_seats: int = 5
 ## Shortest time of one round of the charms; after the last one they rest until then.
-@export var charm_lap_seconds: float = 15.0
+@export var charm_lap_turns: float = 3.0
 ## Gold for skipping a choice of charms while all seats are full.
 @export var charm_skip_gold: int = 30
 
@@ -363,20 +366,23 @@ static func charge_share(mana: int) -> int:
 	return mana * CHARGE_PER_MANA
 
 
-## A duration in seconds as whole turns for card and rule texts: "1 turn", "6 turns".
-static func turns_text(seconds: float, per_turn: float = TURN_SECONDS) -> String:
-	var turns := maxi(roundi(seconds / per_turn), 1)
-	return "%d turn%s" % [turns, "" if turns == 1 else "s"]
+## A duration as whole turns for card and rule texts: "1 turn", "6 turns".
+static func turns_text(turns: float) -> String:
+	var whole := maxi(roundi(turns), 1)
+	return "%d turn%s" % [whole, "" if whole == 1 else "s"]
 
 
 ## Like turns_text(), but in half turns, for durations that may be shorter than a turn.
-static func duration_text(seconds: float) -> String:
-	var halves := roundi(seconds / TURN_SECONDS * 2.0)
-	if halves <= 0:
-		return "a moment"
+static func duration_text(turns: float) -> String:
+	var halves := maxi(roundi(turns * 2.0), 1)
 	if halves == 1:
 		return "half a turn"
 	return "%s turn%s" % [str(halves / 2.0).trim_suffix(".0"), "" if halves == 2 else "s"]
+
+
+## Stun is counted in half turns (BattleSim.add_status).
+static func stun_units(turns: float) -> int:
+	return maxi(roundi(turns * 2.0), 1)
 
 
 ## Charge points as turns: "half a turn", "0.3 turns", "1 turn".

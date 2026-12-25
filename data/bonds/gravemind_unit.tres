@@ -23,4 +23,4 @@ love_answer = "I hear you. I love you."
 love_reply = "I. I like that word now. I love you."
 skill_name = "Two Minds"
 description = "The two strongest enemies turn on each other for 1 turn: five times per turn they hit each other for {percent}% of their attack."
-values = {"seconds": 5.0, "percent": 100.0}
+values = {"turns": 1.0, "percent": 500.0}

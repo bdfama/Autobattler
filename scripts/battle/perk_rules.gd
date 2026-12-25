@@ -8,13 +8,13 @@ const STAND_SECONDS := 3
 const EXECUTE_BELOW := 16
 const RICOCHET_SHARE := 0.5
 const GIANT_SHARE := 0.015
-const BURN_PER_SECOND := 0.03
-const FIRST_STUN_SECONDS := 2
+const SLOW_BURN_PER_TURN := 0.15
+const FIRST_STUN_TURNS := 0.5
 const PHASE_SECONDS := 10
 const THIEF_MANA := 6
 const CORE_SHARE := 0.7
 const REAPER_HEAL := 0.2
-const GUARD_BLOCK := 0.4
+const GUARD_BLOCK := 2
 
 ## Heroes that fight on (Last Stand).
 var _standing: Array[BattleUnit] = []
@@ -74,11 +74,11 @@ func on_tick(sim: BattleSim) -> void:
 func damage_factor(sim: BattleSim, source: BattleUnit) -> float:
 	if not _has(source, &"slow_burn"):
 		return 1.0
-	var seconds := sim.tick / BattleSim.TICKS_PER_SECOND
-	if seconds > 0 and not source.flags.has("p_burning"):
+	var passed := sim.turn - 1
+	if passed > 0 and not source.flags.has("p_burning"):
 		source.flags["p_burning"] = true
 		_fire(sim, source, &"slow_burn")
-	return 1.0 + BURN_PER_SECOND * seconds
+	return 1.0 + SLOW_BURN_PER_TURN * passed
 
 
 ## First Blood.
@@ -109,7 +109,7 @@ func guard(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) 
 		sim.lose_hp(hero, amount, "Guard", source)
 		if hero.is_alive() and not sim.finished:
 			_with_source(sim, hero, &"guardian", func() -> void:
-				sim.gain_block(hero, maxi(int(round(hero.max_hp * GUARD_BLOCK)), 1)))
+				sim.gain_block(hero, GUARD_BLOCK))
 		return true
 	return false
 
@@ -140,7 +140,7 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 		return
 	if _has(unit, &"first_blood") and unit.attacks_made == 1 and foe.is_alive():
 		_fire(sim, unit, &"first_blood")
-		sim.stun(foe, FIRST_STUN_SECONDS * BattleSim.TICKS_PER_SECOND)
+		sim.stun(foe, sim.ticks(FIRST_STUN_TURNS))
 	if _has(unit, &"mana_thief") and foe.is_alive() and foe.mana > 0 and unit.max_mana > 0:
 		var stolen := mini(foe.mana, GameRules.charge_share(THIEF_MANA))
 		_fire(sim, unit, &"mana_thief")
@@ -213,7 +213,7 @@ func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 	if _has(unit, &"unstable_core"):
 		_blasts.append({"unit": unit, "cell": unit.cell})
 	if unit.team == BattleSim.Team.ENEMY and _has(killer, &"reaper") and not killer.companion and killer.is_alive() and killer.max_mana > 0 \
-			and not sim.finished:
+			and not sim.finished and not sim.is_silenced(killer):
 		killer.mana = killer.max_mana
 		sim._emit("mana", {"unit": killer.id, "mana": killer.mana, "max_mana": killer.max_mana})
 		_fire(sim, killer, &"reaper")

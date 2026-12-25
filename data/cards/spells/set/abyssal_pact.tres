@@ -14,7 +14,7 @@ target = 9
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"lifesteal": 20.0, "strength": 30.0}
-seconds = 6.0
+turns = 1.0
 target = 9
 
 [resource]

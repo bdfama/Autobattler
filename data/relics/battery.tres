@@ -19,7 +19,7 @@ amount = 1
 [sub_resource type="Resource" id="Relic_3"]
 script = ExtResource("5_trigg")
 trigger = 4
-seconds = 10
+turns = 2
 effects = Array[ExtResource("4_effec")]([SubResource("Effect_2")])
 
 [resource]

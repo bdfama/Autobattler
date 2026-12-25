@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"mosswarden"
 display_name = "Living Fortress"
 description = "For 1 turn all enemies attack this hero and it takes {less}% less damage. Then {share}% of the damage it took heals the team."
-values = {"seconds": 5.0, "less": 55.0, "share": 80.0}
+values = {"turns": 1.0, "less": 55.0, "share": 80.0}

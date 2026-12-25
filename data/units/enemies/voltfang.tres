@@ -14,18 +14,16 @@ per_level = 0
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("4_status")
 status = 8
-stacks = 1
-per_level = 0
+turns = 0.5
 
 [resource]
 script = ExtResource("2_unit")
 id = &"voltfang"
 display_name = "Voltfang"
 element = 6
-block_percent = 5
 art = ExtResource("9_art")
 unit_class = 5
-max_hp = 470
+max_hp = 494
 attack = 60
 attack_interval = 1.0
 move_interval = 0.4

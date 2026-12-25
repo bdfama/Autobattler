@@ -30,5 +30,4 @@ cost = 0
 art = ExtResource("a")
 flavor_text = "Not yet. One more swing."
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
-charge_seconds = 24.0
 in_reward_pool = false

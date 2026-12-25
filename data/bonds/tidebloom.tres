@@ -23,4 +23,4 @@ love_answer = "Then this is home. I love you."
 love_reply = "Yes. You sound like home."
 skill_name = "High Tide"
 description = "The tide turns back: every living hero and You get back the health lost in the last turn."
-values = {"seconds": 5.0}
+values = {"turns": 1.0}

@@ -6,16 +6,16 @@ extends RefCounted
 const ICONS := {
 	"Mult": "gem", "Strength": "up", "Crit": "crit", "Block": "block", "Regen": "heal",
 	"Thorns": "status/thorns", "Burn": "status/fire", "Poison": "status/poison", "Weak": "status/weak",
-	"Shock": "status/lightning", "Stun": "status/stun",
+	"Shock": "status/lightning", "Stun": "status/stun", "Silence": "status/silence",
 }
 ## Other forms of a term in a text. Mult only counts written with a capital.
 const PATTERNS := {
 	"Mult": "\\bMult\\b", "Burn": "(?i)\\bburn(?:s|ing)?\\b",
-	"Poison": "(?i)\\bpoison(?:ed)?\\b", "Shock": "(?i)\\bshock(?:ed)?\\b", "Stun": "(?i)\\bstun(?:s|ned)?\\b",
+	"Poison": "(?i)\\bpoison(?:ed)?\\b", "Shock": "(?i)\\bshock(?:ed)?\\b", "Stun": "(?i)\\bstun(?:s|ned)?\\b", "Silence": "(?i)\\bsilenc(?:e|es|ed)\\b",
 }
 const STATUS_OF := {
 	"Strength": BattleUnit.Status.STRENGTH, "Regen": BattleUnit.Status.REGEN, "Thorns": BattleUnit.Status.THORNS,
-	"Burn": BattleUnit.Status.BURN, "Poison": BattleUnit.Status.POISON, "Weak": BattleUnit.Status.WEAK,
+	"Silence": BattleUnit.Status.SILENCE, "Burn": BattleUnit.Status.BURN, "Poison": BattleUnit.Status.POISON, "Weak": BattleUnit.Status.WEAK,
 	"Shock": BattleUnit.Status.SHOCK, "Stun": BattleUnit.Status.STUN,
 }
 

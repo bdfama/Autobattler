@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"hellcoil"
 display_name = "Overheat"
 description = "Strike the target for {damage} damage. For 1 turn attack {haste}x as fast but lose {cost}% HP five times per turn (never fatal). A kill heals it back."
-values = {"seconds": 5.0, "haste": 3.0, "cost": 2.0, "damage_power": 4.0}
+values = {"turns": 1.0, "haste": 3.0, "cost": 10.0, "damage_power": 4.0}

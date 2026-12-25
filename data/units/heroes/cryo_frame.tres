@@ -14,5 +14,5 @@ hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "cryogenic defense chassis"
 skill_names = PackedStringArray("Abyssal Wave", "Floodgate", "Maelstrom", "Leviathan Surge", "Undertow", "Aqua Lance", "Frost Spray", "Tideburst", "Rainfall", "Deepwater Pulse", "Oceanic Guard", "Tsunami Arc", "Abyssal Wave", "Floodgate", "Maelstrom", "Leviathan Surge")
-skill_statuses = Array[int]([-1, 4, -1, 8, -1, -1, -1, 4, -1, 8, 4, -1, -1, 4, 8, 4])
+skill_statuses = Array[int]([-1, 4, -1, 6, -1, -1, -1, 4, -1, 6, 4, -1, -1, 4, 6, 4])
 skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0])

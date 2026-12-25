@@ -23,4 +23,4 @@ love_answer = "Call it a draw. I love you."
 love_reply = "A draw?! ...Fine. Best draw ever."
 skill_name = "Full Throttle"
 description = "For 2 turns every hit stacks {attacks} on its next attack."
-values = {"seconds": 10.0, "attacks": 0.5}
+values = {"turns": 2.0, "attacks": 0.5}

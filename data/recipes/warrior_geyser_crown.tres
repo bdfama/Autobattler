@@ -12,4 +12,4 @@ text = "Throws the enemy up and gives it a short stun."
 fx = &"pillar"
 hits_all = false
 power = 0.93
-stun_seconds = 1.0
+stun_turns = 0.5

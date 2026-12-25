@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"raincaller"
 display_name = "Monsoon"
 description = "Deal {hit} damage to all enemies and make it rain for 1 turn: five times per turn enemies count as marked with Water and take {rain} damage, so other elements react (once per enemy each turn)."
-values = {"hit_power": 0.35, "rain_power": 0.12, "seconds": 5.0, "cooldown": 5.0}
+values = {"hit_power": 0.35, "rain_power": 0.6, "turns": 1.0, "cooldown": 1.0}

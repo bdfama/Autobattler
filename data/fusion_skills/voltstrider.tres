@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"voltstrider"
 display_name = "Chain Blink"
 description = "Flash along {targets} enemies for {damage} damage each, then return with {block} block."
-values = {"targets": 4.0, "damage_power": 0.5, "block_power": 1.0}
+values = {"targets": 4.0, "damage_power": 0.5, "block": 2.0}

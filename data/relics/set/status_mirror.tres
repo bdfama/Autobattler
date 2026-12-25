@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"status_mirror"
-values = {"cost_longer": 10.0, "block": 12.0}
+values = {"cost_longer": 10.0, "block": 1.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "block", "value": "block"}])
-text = "The first Weak, Shock or Stun on each hero goes back to the enemy that caused it. Heroes start with Block equal to {block}% of max HP. Later debuffs on it last {cost_longer}% longer."
+text = "The first Weak, Shock or Stun on each hero goes back to the enemy that caused it. Heroes start with {block} Block. Later debuffs on it last {cost_longer}% longer."
 growth = 0
 max_stacks = 0
 needs = ""

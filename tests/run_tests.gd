@@ -670,13 +670,15 @@ func _test_damage_block_thorns() -> void:
 	var knight := sim.units[0]
 	var goblin := sim.units[1]
 	_clear_defenses(goblin)
-	sim.gain_block(goblin, 4)
+	sim.gain_block(goblin, 1)
 	sim.deal_damage(knight, goblin, 10)
-	check(goblin.hp == goblin.max_hp - 6, "block absorbs damage first")
+	check(goblin.hp == goblin.max_hp and goblin.block == 0, "one Block stops one hit")
+	sim.deal_damage(knight, goblin, 6)
+	check(goblin.hp == goblin.max_hp - 6, "the next one hurts")
 	sim.add_status(knight, BattleUnit.Status.THORNS, 3)
 	var before := goblin.hp
 	sim.deal_damage(goblin, knight, 5)
-	check(goblin.hp == before - 3 * BattleUnit.STACK_POWER, "thorns hurt the attacker")
+	check(goblin.hp == before - 3 * BattleUnit.THORNS_POWER, "thorns hurt the attacker")
 
 
 func _test_units_fight_and_move() -> void:
@@ -1321,7 +1323,7 @@ func _test_spell_screens() -> void:
 
 func _clear_defenses(unit: BattleUnit) -> void:
 	unit.block = 0
-	unit.block_percent = 0
+	unit.start_block = 0.0
 	unit.element = CardData.Element.NEUTRAL
 
 
@@ -1329,10 +1331,10 @@ func _clear_defenses(unit: BattleUnit) -> void:
 func _test_twelve_terms() -> void:
 	var sim := _sim([_hero("mosswarden", Vector2i(3, 5), 2)], "slimes")
 	var hero := sim.units[0]
-	var percent: int = hero.data.block_percent + hero.data.hero_class.block_growth
-	check(hero.block == 0 and hero.block_percent == percent and percent > 0, "block percent grows per level: %d" % hero.block_percent)
+	var start: float = hero.data.block + hero.data.hero_class.block_growth
+	check(hero.block == 0 and is_equal_approx(hero.start_block, start) and start >= 1.0, "Block grows per level: %f" % hero.start_block)
 	sim.start()
-	check(hero.block == int(round(hero.max_hp * percent / 100.0)), "starts the fight with Block: %d" % hero.block)
+	check(hero.block == int(start + 0.001), "starts the fight with Block: %d" % hero.block)
 
 	var foe := sim.living(BattleSim.Team.ENEMY)[0]
 	_clear_defenses(foe)
@@ -1518,7 +1520,7 @@ func _test_fight_stats() -> void:
 	sim._caster = burner
 	sim.add_status(other, BattleUnit.Status.BURN, 9)
 	sim._caster = null
-	sim._tick_statuses(other)
+	sim._turn_statuses(other)
 	check(burner.stats["damage"] == 3 and burner.stats["kills"] == 1, "burn credits its applier without overkill")
 
 
@@ -1584,7 +1586,7 @@ func _test_source_stats() -> void:
 		sim.start()
 		var effect := _make(ApplyStatusEffect.new(), {"status": status, "stacks": 4, "target": Effect.Target.ALL_ENEMIES})
 		sim.play_spell(_spell_of([effect]))
-		_wait(sim, 3 * BattleSim.TICKS_PER_SECOND)
+		_wait(sim, sim.turn_ticks())
 		var spell := sim.source_stats().filter(func(r: Dictionary) -> bool: return r["kind"] == &"spell")
 		check(spell.size() == 1 and spell[0]["damage"] > 0 and spell[0]["uses"] == 1,
 			"%s is booked on the spell that applied it" % BattleUnit.STATUS_NAMES[status])
@@ -2304,7 +2306,7 @@ func _test_player_skills() -> void:
 	for unit in sim.units:
 		unit.max_hp = 100000
 		unit.hp = 100000
-		unit.block_percent = 0
+		unit.start_block = 0.0
 	sim.start()
 	var ready := []
 	for i in strike.data.player_charge_turns() - lib.rules.player_skill_start_turns:
@@ -2348,6 +2350,7 @@ func _test_player_skill_bar() -> void:
 	for foe: BattleUnit in sim.living(BattleSim.Team.ENEMY):
 		foe.max_hp = 100000
 		foe.hp = 100000
+		foe.block = 0
 	sim.living(BattleSim.Team.ENEMY)[0].cell = Vector2i(0, 8)
 	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "the Detonate goes off at once, without aiming")
 	check(sim.living(BattleSim.Team.ENEMY).all(func(u: BattleUnit) -> bool: return u.hp < u.max_hp), "and hits the whole field, your half too")
@@ -2363,9 +2366,11 @@ func _test_mult_damage() -> void:
 	sim.mult.multiply(2.0, &"test")
 	sim.take_events()
 	sim._current_element = CardData.Element.NEUTRAL
-	foe.block = 6
+	foe.block = 1
 	sim.deal_damage(sim.commander, foe, 10)
-	check(foe.hp == 1000 - 14 and foe.block == 0, "a hit is multiplied once, before block")
+	check(foe.hp == 1000 and foe.block == 0 and foe.stats["blocked"] == 20, "Block stops the whole multiplied hit")
+	sim.deal_damage(sim.commander, foe, 10)
+	check(foe.hp == 1000 - 20, "a hit is multiplied once")
 	for cause: String in ["Burn", "Poison", "Thorns", "Overcharge"]:
 		foe.hp = 1000
 		sim.lose_hp(foe, 10, cause)
@@ -2463,7 +2468,7 @@ func _card_sim() -> BattleSim:
 	for unit in sim.units:
 		unit.max_hp = 1000
 		unit.hp = 1000
-		unit.block_percent = 0
+		unit.start_block = 0.0
 	sim.start()
 	sim.hold_skills = true
 	return sim
@@ -2910,7 +2915,7 @@ func _test_trigger_relics() -> void:
 	hero = sim.units[0]
 	sim.lose_hp(hero, hero.max_hp / 2 + 1, "test")
 	sim.lose_hp(hero, 1, "test")
-	check(hero.block == 180, "iron heart gives block once: %d" % hero.block)
+	check(hero.block == 3, "iron heart gives block once: %d" % hero.block)
 	sim = _relic_sim("powder_keg")
 	var chained: int = sim.units[3].hp
 	sim.deal_damage(sim.commander, sim.units[2], 99999)
@@ -3533,7 +3538,7 @@ func _test_merge_popup() -> void:
 			var after: BattleUnit = run.preview_unit(keep)
 			check(rows["heart"]["new"] == str(after.max_hp) and rows["sword"]["new"] == str(after.attack), "the merge gives the promised stats")
 			var numbers := func(u: BattleUnit) -> Dictionary: return {"crit": u.crit_chance, "up": u.strength_total(),
-				"block": roundi(u.max_hp * u.block_percent / 100.0)}
+				"block": int(u.start_block + 0.001)}
 			for id: String in ["crit", "up", "block"]:
 				check(int(signf(numbers.call(after)[id] - numbers.call(before)[id])) == (rows[id]["better"] if rows.has(id) else 0), "%s gets better or worse as shown" % id)
 			keep.part = null
@@ -3649,7 +3654,7 @@ func _test_effect_icons() -> void:
 		for index in HeroSkill.TEMPLATES.size():
 			var unit := hero_card.unit
 			var short := " ".join(icons.of_hero_skill(unit, index, 2).map(func(p: Dictionary) -> String: return p["text"]))
-			var full := HeroSkill.describe(unit, index, 2, unit.skill_power_at(2)).replace(" for %s" % GameRules.duration_text(HeroSkill.BUFF_SECONDS), "")
+			var full := HeroSkill.describe(unit, index, 2, unit.skill_power_at(2)).replace(" for %s" % GameRules.duration_text(HeroSkill.BUFF_TURNS), "")
 			for found in RegEx.create_from_string("\\d+").search_all(full):
 				check(short.contains(found.get_string()), "%s skill %d: %s | %s" % [unit.id, index, short, full])
 	for combo: SkillComboData in lib.combos.values() if lib.combos is Dictionary else lib.combos:
@@ -3908,7 +3913,7 @@ func _test_class_heroes() -> void:
 	sim.add_buff(mage, HeroSkill.Buff.STRENGTH, 30)
 	sim.add_buff(mage, HeroSkill.Buff.STRENGTH, 30)
 	check(mage.strength == strength + 30, "the same buff does not stack")
-	sim.tick += HeroSkill.BUFF_SECONDS * BattleSim.TICKS_PER_SECOND
+	sim.tick += HeroSkill.BUFF_TURNS * sim.turn_ticks()
 	sim._tick_regen(mage)
 	check(mage.strength == strength, "a buff wears off")
 	# The same fight twice gives the same result.
@@ -4560,7 +4565,7 @@ func _test_spell_effects() -> void:
 	sim.add_status(sim.units[1], 9 as BattleUnit.Status, 2)
 	check(sim.units[1].statuses.get(9, 0) == 0, "a retired status number does nothing")
 	sim.add_status(foe, BattleUnit.Status.BURN, 3)
-	sim._tick_statuses(foe)
+	sim._turn_statuses(foe)
 	check(foe.get_status(BattleUnit.Status.BURN) == 3, "endless burn")
 	var hp_before := foe.hp
 	sim._tick_regen(foe)
@@ -4595,8 +4600,8 @@ func _test_spell_effects() -> void:
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 10, "target": t.WEAKEST_ALLY, "missing_percent": 10, "low_bonus": 50})]))
 	check(hero.hp == 200 + int(round(90 * 1.5)), "missing and low heal: %d" % hero.hp)
 	hero.block = 0
-	sim.play_spell(_spell_of([_make(BlockEffect.new(), {"amount": 5, "target": t.ALL_ALLIES, "max_hp_percent": 2.0})]))
-	check(hero.block == 5 + int(round(hero.max_hp * 0.02)), "block by max HP: %d" % hero.block)
+	sim.play_spell(_spell_of([_make(BlockEffect.new(), {"amount": 2, "target": t.ALL_ALLIES})]))
+	check(hero.block == 2, "Block is a count: %d" % hero.block)
 	hero.strength = 10
 
 	# Mana, cleanse, corrupt, HP cost, pull, revive.
@@ -4669,7 +4674,7 @@ func _test_spell_effects() -> void:
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 100, "per_level": 0, "target": t.WEAKEST_ALLY})], CardData.SpellGroup.HEALING, 4))
 	check(hero.hp == 510 and hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("regen") == 1.0, "healing bonuses")
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 2000, "target": t.ALL_ALLIES})], CardData.SpellGroup.HEALING, 4))
-	check(hero.hp == hero.max_hp and hero.block > 1000, "overheal becomes block")
+	check(hero.hp == hero.max_hp and hero.block == 1, "overheal becomes 1 Block")
 
 	sim = _spell_sim()
 	hero = sim.units[0]
@@ -6359,8 +6364,8 @@ func _test_buff_tile_rules() -> void:
 
 	sim = make.call("pebble_shield")
 	sim.start()
-	check(sim.units[0].block == 500, "pebble shield starts with block")
-	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 500),
+	check(sim.units[0].block == 2, "pebble shield starts with block")
+	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 2),
 		"the victory screen can show what the tile did")
 
 	sim = make.call("artillery_tower")
@@ -6496,7 +6501,7 @@ func _test_buff_tile_rules() -> void:
 	sim = make.call("celestial_bastion", "golem_pair", true)
 	hero = sim.units[0]
 	var ally := sim.units[1]
-	ally.block = 5
+	ally.block = 0
 	before = hero.hp
 	check(hit.call(sim, foes.call(sim)[0], ally, 30) == 21 and before - hero.hp == 7 and ally.block == 0, "the guardian takes a share")
 	sim = make.call("lionheart")
@@ -6525,9 +6530,9 @@ func _test_buff_tile_rules() -> void:
 	sim = make.call("blood_king_tile")
 	hero = sim.units[0]
 	sim.heal(hero, 30)
-	check(hero.block == 30, "overheal becomes block")
+	check(hero.block == 1, "overheal becomes 1 Block")
 	sim.heal(hero, 100000)
-	check(hero.block == hero.max_hp, "up to the cap")
+	check(hero.block == 1, "once per turn")
 	sim = make.call("bloodstone")
 	hero = sim.units[0]
 	hero.hp = 1

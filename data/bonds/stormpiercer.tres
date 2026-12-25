@@ -23,4 +23,4 @@ love_answer = "I will watch the rest. I love you."
 love_reply = "Then nothing gets past us."
 skill_name = "Cover My Blind Side"
 description = "You call the targets for 1 turn: every shot is a critical hit and also hits a second enemy for {share}%."
-values = {"seconds": 5.0, "share": 60.0}
+values = {"turns": 1.0, "share": 60.0}

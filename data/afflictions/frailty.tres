@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="Resource_35ltf"]
 script = ExtResource("2_1ig2y")
 status = 4
-stacks = 2
+turns = 1.0
 to_heroes = true
 
 [resource]

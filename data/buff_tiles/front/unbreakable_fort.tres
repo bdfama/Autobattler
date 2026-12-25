@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "Takes {less}% less damage for the first 1 turn."
 mods = {}
 rule = &"opening_guard"
-values = {"less": 50, "seconds": 5}
+values = {"less": 50, "turns": 1.0}

@@ -23,4 +23,4 @@ love_answer = "Then stay near me. I love you."
 love_reply = "Warning ignored. Staying."
 skill_name = "Cold Front"
 description = "For 1 turn every enemy that hits You or a hero is Stunned for half a turn, once each."
-values = {"seconds": 5.0, "freeze": 2.0}
+values = {"turns": 1.0, "freeze": 0.5}

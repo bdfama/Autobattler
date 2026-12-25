@@ -23,4 +23,4 @@ love_answer = "Then be seen. I love you."
 love_reply = "...You always knew where to look."
 skill_name = "Out of the Dark"
 description = "You both vanish for 1 turn. Then you strike the strongest enemy together: {damage} damage each, always a critical hit."
-values = {"damage_power": 2.2, "seconds": 5.0}
+values = {"damage_power": 2.2, "turns": 1.0}

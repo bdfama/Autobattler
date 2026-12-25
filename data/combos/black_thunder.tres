@@ -12,15 +12,15 @@ per_level = 30
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("s")
-status = 8
-stacks = 1
-per_level = 2
+status = 6
+turns = 1.0
+turns_per_level = 0.4
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("s")
 status = 4
-stacks = 4.0
-per_level = 2
+turns = 1.0
+turns_per_level = 0.4
 
 [resource]
 script = ExtResource("c")

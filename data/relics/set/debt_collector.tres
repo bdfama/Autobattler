@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"debt"
-values = {"mana": 30.0, "cost_mana": 50.0, "cost_seconds": 10.0}
+values = {"mana": 30.0, "cost_mana": 50.0, "cost_turns": 2.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "smana", "value": "mana"}])
 text = "Heroes' first skill comes 0.6 turns sooner. After its first skill a hero's skills are {cost_mana}% slower for 2 turns."
 growth = 0

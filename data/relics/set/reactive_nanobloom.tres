@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"nanobloom"
-values = {"every": 5.0, "block": 30.0, "late": 50.0, "cost_mana": 20.0}
+values = {"every": 1.0, "block": 1.0, "late": 1.0, "cost_mana": 20.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "mregen", "value": "-cost_mana"}])
-text = "A hero that is hit gains Block (once per turn), {late}% more after 2 turns. Heroes' skills are {cost_mana}% slower."
+text = "A hero that is hit gains {block} Block (once per turn), {late} more after 2 turns. Heroes' skills are {cost_mana}% slower."
 growth = 0
 max_stacks = 0
 needs = ""

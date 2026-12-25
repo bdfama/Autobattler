@@ -6,7 +6,7 @@ extends RefCounted
 
 const HEAVY_PERCENT := 12
 const RAIN_TARGETS := 3
-const DANCE_SECONDS := 2.0
+const DANCE_TURNS := 0.4
 
 ## True while a hit of Out of the Dark resolves.
 var sure_crit: bool = false
@@ -31,7 +31,7 @@ static func create(sim: BattleSim) -> BondRules:
 		found = true
 		var data := unit.card.bond_skill()
 		if data != null and data.id == &"tidebloom":
-			record_size = int(ceil(data.value("seconds"))) + 1
+			record_size = int(ceil(data.value("turns") * sim.rules.turn_seconds)) + 1
 		if unit.max_mana > 0:
 			unit.mana = maxi(unit.mana, mini(unit.max_mana / 2, unit.max_mana - 1))
 	if not found:
@@ -78,16 +78,16 @@ func cast(sim: BattleSim, bond_id: StringName) -> void:
 		&"briarwyn":
 			_two_arrows(sim, made)
 		&"mosswarden":
-			_announce(sim, made, [unit, sim.commander], [unit.cell], data.value("seconds"))
-			_last(sim, made, &"shield", data.value("seconds"))["pool"] = _amount(made, "shield_power")
+			_announce(sim, made, [unit, sim.commander], [unit.cell], data.value("turns"))
+			_last(sim, made, &"shield", data.value("turns"))["pool"] = int(data.value("block"))
 		&"pyroclast":
-			_announce(sim, made, [unit, sim.commander], [unit.cell], data.value("seconds"))
-			_last(sim, made, &"ride", data.value("seconds"))
+			_announce(sim, made, [unit, sim.commander], [unit.cell], data.value("turns"))
+			_last(sim, made, &"ride", data.value("turns"))
 		&"raincaller":
 			_eye_of_the_storm(sim, made)
 		&"aegis_01":
-			_announce(sim, made, [unit], [unit.cell], data.value("seconds"))
-			_last(sim, made, &"guard", data.value("seconds"))["taken"] = 0
+			_announce(sim, made, [unit], [unit.cell], data.value("turns"))
+			_last(sim, made, &"guard", data.value("turns"))["taken"] = 0
 		&"nullwing":
 			_vanish(sim, made)
 		&"wildspark":
@@ -100,10 +100,10 @@ func cast(sim: BattleSim, bond_id: StringName) -> void:
 
 
 func _shared_flame(sim: BattleSim, made: Dictionary) -> void:
-	var seconds: float = made["data"].value("seconds")
+	var turns: float = made["data"].value("turns")
 	var foes := _strongest(sim, 1)
-	_announce(sim, made, foes, _cells(foes), seconds)
-	_last(sim, made, &"flame", seconds)
+	_announce(sim, made, foes, _cells(foes), turns)
+	_last(sim, made, &"flame", turns)
 	_hit(sim, made, foes, _amount(made, "damage_power"))
 
 
@@ -125,7 +125,7 @@ func _two_arrows(sim: BattleSim, made: Dictionary) -> void:
 
 
 func _eye_of_the_storm(sim: BattleSim, made: Dictionary) -> void:
-	var seconds: float = made["data"].value("seconds")
+	var turns: float = made["data"].value("turns")
 	var rest := _open_foes(sim)
 	var lifted: Array[BattleUnit] = []
 	while not rest.is_empty() and lifted.size() < RAIN_TARGETS:
@@ -136,11 +136,11 @@ func _eye_of_the_storm(sim: BattleSim, made: Dictionary) -> void:
 			if foe.cell.y == front:
 				lifted.append(foe)
 				rest.erase(foe)
-	_announce(sim, made, lifted, _cells(lifted), seconds)
-	var effect := _last(sim, made, &"storm", seconds)
+	_announce(sim, made, lifted, _cells(lifted), turns)
+	var effect := _last(sim, made, &"storm", turns)
 	effect["lifted"] = lifted
 	for foe in lifted:
-		sim.stun(foe, int(round(seconds * BattleSim.TICKS_PER_SECOND)))
+		sim.stun(foe, sim.ticks(turns))
 		# Bosses are only stunned (half as long): they stay in the fight.
 		if not foe.is_boss:
 			foe.flags["wake"] = effect["until"]
@@ -148,19 +148,19 @@ func _eye_of_the_storm(sim: BattleSim, made: Dictionary) -> void:
 
 func _vanish(sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
-	var seconds: float = made["data"].value("seconds")
-	_announce(sim, made, [unit, sim.commander], [unit.cell], seconds)
-	unit.flags["wake"] = _last(sim, made, &"hidden", seconds)["until"]
+	var turns: float = made["data"].value("turns")
+	_announce(sim, made, [unit, sim.commander], [unit.cell], turns)
+	unit.flags["wake"] = _last(sim, made, &"hidden", turns)["until"]
 	unit.target = null
 
 
 func _dance(sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var jumps := int(made["data"].value("jumps"))
-	_announce(sim, made, [], [unit.cell], DANCE_SECONDS)
-	var effect := _last(sim, made, &"dance", DANCE_SECONDS * 2.0)
+	_announce(sim, made, [], [unit.cell], DANCE_TURNS)
+	var effect := _last(sim, made, &"dance", DANCE_TURNS * 2.0)
 	effect["left"] = jumps
-	effect["step"] = maxi(int(round(DANCE_SECONDS * BattleSim.TICKS_PER_SECOND / maxi(jumps, 1))), 1)
+	effect["step"] = maxi(int(round(sim.ticks(DANCE_TURNS) / float(maxi(jumps, 1)))), 1)
 	effect["hit"] = {}
 	effect["at"] = unit.cell
 	_jump(sim, effect)
@@ -193,18 +193,18 @@ func _jump(sim: BattleSim, effect: Dictionary) -> void:
 func _burn_cell(sim: BattleSim, made: Dictionary, cell: Vector2i) -> void:
 	if sim.finished:
 		return
-	var seconds: float = made["data"].value("seconds")
-	var until := sim.tick + int(round(seconds * BattleSim.TICKS_PER_SECOND))
+	var turns: float = made["data"].value("turns")
+	var until := sim.tick + sim.ticks(turns)
 	for effect in _active:
 		if effect["kind"] == &"fire" and effect["cell"] == cell:
 			effect["until"] = until
 			return
 	_zones += 1
-	var effect := _last(sim, made, &"fire", seconds)
+	var effect := _last(sim, made, &"fire", turns)
 	effect["cell"] = cell
 	effect["zone"] = "bond_zone_%d" % _zones
 	var cells: Array[Vector2i] = [cell]
-	sim._emit("zone", {"id": effect["zone"], "kind": "fire", "cells": cells, "seconds": seconds,
+	sim._emit("zone", {"id": effect["zone"], "kind": "fire", "cells": cells, "seconds": turns * sim.rules.turn_seconds,
 		"team": made["unit"].team})
 
 
@@ -250,8 +250,7 @@ func on_tick(sim: BattleSim) -> void:
 			if effect["left"] <= 0:
 				_end(sim, effect)
 		else:
-			if kind == &"fire" and sim.tick >= effect["next"]:
-				effect["next"] += BattleSim.TICKS_PER_SECOND
+			if kind == &"fire" and sim.tick % sim.turn_ticks() == 0:
 				_burn(sim, effect)
 			if sim.tick >= effect["until"]:
 				_end(sim, effect)
@@ -344,9 +343,9 @@ func _ambush(sim: BattleSim, made: Dictionary) -> void:
 		sure_crit = false
 
 
-func _last(sim: BattleSim, made: Dictionary, kind: StringName, seconds: float) -> Dictionary:
+func _last(sim: BattleSim, made: Dictionary, kind: StringName, turns: float) -> Dictionary:
 	var effect := {"kind": kind, "unit": made["unit"], "cast": made,
-		"until": sim.tick + int(round(seconds * BattleSim.TICKS_PER_SECOND)), "next": sim.tick + BattleSim.TICKS_PER_SECOND}
+		"until": sim.tick + sim.ticks(turns), "next": sim.tick + BattleSim.TICKS_PER_SECOND}
 	_active.append(effect)
 	return effect
 
@@ -424,7 +423,7 @@ func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 		var data: BondData = guard["cast"]["data"]
 		var less := int(round(amount * (1.0 - data.value("less") / 100.0)))
 		if target == hero:
-			guard["taken"] += mini(less, hero.block + hero.hp - 1)
+			guard["taken"] += less if hero.block > 0 else mini(less, hero.hp - 1)
 			return less
 		guard["taken"] += _take(sim, source, hero, less, true)
 		return 0
@@ -440,7 +439,6 @@ func loss(sim: BattleSim, target: BattleUnit, amount: int) -> int:
 		return amount
 	if _untouchable(target):
 		return 0
-	amount = _shielded(sim, null, target, amount)
 	var guard := _of(&"guard")
 	if not guard.is_empty() and guard["unit"] == target:
 		guard["taken"] += mini(amount, target.hp - 1)
@@ -457,17 +455,19 @@ func _shielded(sim: BattleSim, attacker: BattleUnit, target: BattleUnit, amount:
 	var shield := _of(&"shield")
 	if shield.is_empty() or (target != shield["unit"] and not target.is_commander):
 		return amount
-	var absorbed := mini(shield["pool"], amount)
-	if absorbed <= 0:
+	if shield["pool"] <= 0 or amount <= 0:
 		return amount
-	shield["pool"] -= absorbed
+	# The shared Block: one point stops the whole hit.
+	var absorbed := amount
+	shield["pool"] -= 1
 	if shield["pool"] <= 0:
 		shield["until"] = sim.tick
 	var made: Dictionary = shield["cast"]
 	var unit: BattleUnit = shield["unit"]
 	var previous := _enter(sim, made)
-	unit.stats["shield"] += absorbed
-	sim._booked(unit)["shield"] += absorbed
+	unit.stats["shield"] += 1
+	sim._booked(unit)["shield"] += 1
+	target.stats["blocked"] += absorbed
 	var back := int(round(absorbed * made["data"].value("share") / 100.0))
 	if attacker != null and back > 0 and attacker.is_alive():
 		sim.lose_hp(attacker, back, "Reflect", unit)
@@ -477,7 +477,7 @@ func _shielded(sim: BattleSim, attacker: BattleUnit, target: BattleUnit, amount:
 
 ## Close: a hero takes a heavy hit meant for You. A fallen one makes it disappear.
 func _catch(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> int:
-	var hit := amount - target.block
+	var hit := amount - BattleSim.stopped_by_block(target.block, amount, 0)
 	if hit <= 0 or (hit * 100 < target.max_hp * HEAVY_PERCENT and hit < target.hp):
 		return amount
 	var catcher: BattleUnit = null
@@ -499,8 +499,7 @@ func _catch(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int)
 
 ## A hit moved onto a hero, which it never takes below 1 HP. Returns what it lost.
 func _take(sim: BattleSim, source: BattleUnit, hero: BattleUnit, amount: int, use_block: bool) -> int:
-	var blocked := mini(hero.block, amount) if use_block else 0
-	hero.block -= blocked
+	var blocked := BattleSim.take_block(hero, amount) if use_block else 0
 	var before := hero.hp
 	hero.hp = maxi(hero.hp - (amount - blocked), mini(before, 1))
 	var removed := before - hero.hp
@@ -569,13 +568,13 @@ func _cells(units: Array) -> Array[Vector2i]:
 	return cells
 
 
-func _announce(sim: BattleSim, made: Dictionary, targets: Array, cells: Array, seconds: float) -> void:
+func _announce(sim: BattleSim, made: Dictionary, targets: Array, cells: Array, turns: float) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: BondData = made["data"]
 	var spots: Array[Vector2i] = []
 	spots.assign(cells)
 	sim._emit("bond", {"unit": unit.id, "id": String(data.id), "name": data.skill_name, "element": int(unit.element),
-		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "cells": spots, "seconds": seconds})
+		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "cells": spots, "seconds": turns * sim.rules.turn_seconds})
 
 
 ## A later hit of the skill, for the screen.

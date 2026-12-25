@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"dawnseeder"
 display_name = "Sunseed Turrets"
 description = "Plant 3 light flowers on your half. For 1 turn each shoots the nearest enemy five times per turn for {shot} damage. They cannot be hit."
-values = {"shot_power": 0.34, "seconds": 5.0}
+values = {"shot_power": 1.7, "turns": 1.0}

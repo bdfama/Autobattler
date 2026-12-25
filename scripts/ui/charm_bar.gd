@@ -211,13 +211,13 @@ func flash(index: int) -> void:
 
 
 static func time_text(charm: CharmData) -> String:
-	return str(snappedf(charm.charge_seconds, 0.1)).trim_suffix(".0") + "s"
+	return str(snappedf(charm.charge_turns, 0.1)).trim_suffix(".0") + "t"
 
 
 static func pace_of(charm: CharmData) -> String:
-	if charm.charge_seconds <= RUSH_SECONDS:
+	if charm.charge_turns * GameRules.TURN_SECONDS <= RUSH_SECONDS:
 		return "Rush"
-	return "Stall" if charm.charge_seconds >= STALL_SECONDS else "Build-up"
+	return "Stall" if charm.charge_turns * GameRules.TURN_SECONDS >= STALL_SECONDS else "Build-up"
 
 
 static func tooltip_of(charm: CharmData) -> String:

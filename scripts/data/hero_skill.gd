@@ -14,15 +14,15 @@ const BUFF_NAMES := {
 	Buff.STRENGTH: "Strength", Buff.REGEN: "Regen", Buff.BLOCK: "Block", Buff.THORNS: "Thorns", Buff.CRIT: "Crit",
 }
 ## Points of Strength and percent of Crit at level 1; +25% of it per level.
-## Regen, Block and Thorns scale with skill power instead (buff_amount).
+## Regen and Thorns scale with skill power instead, Block is a count (buff_amount).
 const BUFF_AMOUNTS := {Buff.STRENGTH: 24, Buff.REGEN: 0, Buff.BLOCK: 0, Buff.THORNS: 0, Buff.CRIT: 20}
-## Regen and Block: share of the skill power that the buff is worth.
+## Regen: share of the skill power that the buff is worth.
 const BUFF_POWER := 0.5
 ## Skill power per point of Thorns.
 const THORNS_POWER := 25.0
-const BUFF_SECONDS := 10
+const BUFF_TURNS := 2
 ## Stun from a hero skill always lasts this long, whatever the template says.
-const STUN_SECONDS := 1
+const STUN_TURNS := 0.5
 const NO_STATUS := -1
 
 ## Skills per level: 3, 3, 5, 5. A hero uses PICKS of those of its current level.
@@ -35,26 +35,26 @@ const COUNTS: Array[int] = [3, 3, 5, 5]
 const DEFAULT_PICKS: Array = [[0, 1, 2], [3, 4, 5], [6, 9, 10], [11, 12, 14]]
 
 ## damage: power on enemies in the skill's shape ("area": the larger version of it).
-## status: seconds for Weak and Shock (Stun: STUN_SECONDS), or `dot` power for Burn and Poison.
-## shield / heal: power on the support reach. mana: for the support reach. buff: "self" or
-## "allies" (support reach). sap: seconds of Weak for the target. trigger: sets off a mark
+## status: turns of Weak, Shock and Silence (Stun: STUN_TURNS), or `dot` power for Burn and Poison.
+## shield: Block for the support reach (+1 from level 3). heal: power on the support reach. mana: for the support reach. buff: "self" or
+## "allies" (support reach). sap: turns of Weak for the target. trigger: sets off a mark
 ## without cooldown. amplify: that reaction at full strength. cleanse: all heroes lose the status.
 const TEMPLATES: Array[Dictionary] = [
 	{"damage": 2.0},
-	{"damage": 0.7, "status": 3, "dot": 1.4},
-	{"buff": "self", "shield": 1.3},
-	{"damage": 1.6, "status": 2, "dot": 0.8},
-	{"shield": 2.2},
+	{"damage": 0.7, "status": 1, "dot": 1.4},
+	{"buff": "self", "shield": 2},
+	{"damage": 1.6, "status": 1, "dot": 0.8},
+	{"shield": 2},
 	{"heal": 0.9, "mana": 12},
 	{"damage": 2.3, "trigger": true},
-	{"damage": 0.8, "status": 3, "dot": 1.5, "buff": "self"},
-	{"damage": 1.9, "sap": 10},
-	{"damage": 0.8, "status": 2, "dot": 0.6, "heal": 1.6},
-	{"damage": 1.9, "area": true, "status": 3, "dot": 0.7},
+	{"damage": 0.8, "status": 1, "dot": 1.5, "buff": "self"},
+	{"damage": 1.9, "sap": 2},
+	{"damage": 0.8, "status": 1, "dot": 0.6, "heal": 1.6},
+	{"damage": 1.9, "area": true, "status": 1, "dot": 0.7},
 	{"damage": 2.6, "trigger": true, "amplify": true},
-	{"shield": 2.1, "buff": "allies"},
-	{"damage": 1.9, "status": 3, "dot": 1.2},
-	{"damage": 2.1, "area": true, "status": 3, "dot": 0.8},
+	{"shield": 1, "buff": "allies"},
+	{"damage": 1.9, "status": 1, "dot": 1.2},
+	{"damage": 2.1, "area": true, "status": 1, "dot": 0.8},
 	{"heal": 1.6, "mana": 15, "cleanse": true},
 ]
 
@@ -137,13 +137,18 @@ static func default_detonate(level: int) -> int:
 	return DETONATES[1] if level >= 4 else DETONATES[0]
 
 
+## Block of the shield of skill `index`.
+static func shield_count(index: int, level: int) -> int:
+	return int(TEMPLATES[index]["shield"]) + (1 if level >= 3 else 0)
+
+
 ## Points (Crit: percent) of a buff. `share` is the part of the power each target gets.
 static func buff_amount(buff: Buff, level: int, power: float = 0.0, share: float = 1.0) -> int:
 	match buff:
 		Buff.BLOCK:
-			return amount(power, BUFF_POWER, share)
+			return 2 if level >= 3 else 1
 		Buff.REGEN:
-			return dot_stacks(power * BUFF_POWER * share)
+			return dot_stacks(power * BUFF_POWER * share, BattleUnit.Status.REGEN)
 		Buff.THORNS:
 			return maxi(int(round(power * share / THORNS_POWER)), 1)
 	return int(round(BUFF_AMOUNTS.get(buff, 0) * (1.0 + 0.25 * (level - 1))))
@@ -171,9 +176,15 @@ static func buff_of(unit: UnitData, index: int) -> Buff:
 	return (value if BUFF_NAMES.has(value) else Buff.CRIT) as Buff
 
 
-## How long the status of a skill lasts on each target.
-static func status_seconds(status: int, seconds: int, share: float) -> int:
-	return STUN_SECONDS if status == BattleUnit.Status.STUN else control_seconds(seconds, share)
+## Turns the status of a skill lasts on each target.
+static func status_turns(status: int, turns: int, share: float) -> float:
+	return STUN_TURNS if status == BattleUnit.Status.STUN else float(control_turns(turns, share))
+
+
+## What BattleSim.add_status() takes for it.
+static func status_stacks(status: int, turns: int, share: float) -> int:
+	var length := status_turns(status, turns, share)
+	return GameRules.stun_units(length) if status == BattleUnit.Status.STUN else int(length)
 
 
 static func is_dot(status: int) -> bool:
@@ -181,19 +192,23 @@ static func is_dot(status: int) -> bool:
 
 
 ## Poison and Burn add up over casts, so skills that reach many (low share) give far less.
-## Stacks that together deal about `damage`: n stacks deal n + (n-1) + ... + 1 times BattleUnit.STACK_POWER.
-static func dot_stacks(damage: float) -> int:
-	return maxi(int(round((sqrt(8.0 * damage / BattleUnit.STACK_POWER + 1.0) - 1.0) / 2.0)), 1)
+## Points of Burn, Poison or Regen that together do about `damage`. Burn works once; n points
+## of the others do n + (n-1) + ... + 1 times their power.
+static func dot_stacks(damage: float, status: int) -> int:
+	if status == BattleUnit.Status.BURN:
+		return maxi(int(round(damage / BattleUnit.BURN_POWER)), 1)
+	var per_point := BattleUnit.REGEN_POWER if status == BattleUnit.Status.REGEN else BattleUnit.POISON_POWER
+	return maxi(int(round((sqrt(8.0 * damage / per_point + 1.0) - 1.0) / 2.0)), 1)
 
 
-## Weak and Shock last shorter on skills that reach many.
-static func control_seconds(seconds: int, share: float) -> int:
-	return maxi(int(round(seconds * share)), 1)
+## Weak, Shock and Silence last shorter on skills that reach many, never under a turn.
+static func control_turns(turns: int, share: float) -> int:
+	return maxi(int(round(turns * share)), 1)
 
 
 ## Stacks of a status that stays, like Thorns.
 static func stacks(power: float, factor: float) -> int:
-	return maxi(int(round(power * factor / BattleUnit.STACK_POWER)), 1)
+	return maxi(int(round(power * factor / BattleUnit.THORNS_POWER)), 1)
 
 
 ## Damage of a hero skill on each enemy it reaches. A skill comes once a turn or less, so it must
@@ -216,9 +231,9 @@ static func describe_short(unit: UnitData, index: int, level: int, power: float)
 	if skill.has("damage"):
 		parts.append("%d damage in a %s" % [damage(power, skill["damage"], share), SHAPE_TEXT[shape_of(unit, index)]])
 	if skill.has("status") and status != NO_STATUS:
-		parts.append("%d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]] if is_dot(status) else "%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_seconds(status, skill["status"], share))])
+		parts.append("%d %s" % [dot_stacks(power * skill["dot"] * share * share, status), BattleUnit.STATUS_NAMES[status]] if is_dot(status) else "%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_turns(status, skill["status"], share))])
 	if skill.has("shield"):
-		parts.append("%d Block" % amount(power, skill["shield"], hero_class.support_share))
+		parts.append("%d Block" % shield_count(index, level))
 	if skill.has("heal"):
 		parts.append("heal %d" % amount(power, skill["heal"], hero_class.support_share))
 	if skill.has("buff"):
@@ -238,9 +253,9 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		parts.append("Deal %d %s damage to enemies in a %s" % [damage(power, skill["damage"], share), CardData.element_name(unit.element), SHAPE_TEXT[shape_of(unit, index)]])
 	if skill.has("status") and status != NO_STATUS:
 		if is_dot(status):
-			parts.append("Apply %d %s" % [dot_stacks(power * skill["dot"] * share * share), BattleUnit.STATUS_NAMES[status]])
+			parts.append("Apply %d %s" % [dot_stacks(power * skill["dot"] * share * share, status), BattleUnit.STATUS_NAMES[status]])
 		else:
-			parts.append("%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_seconds(status, skill["status"], share))])
+			parts.append("%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_turns(status, skill["status"], share))])
 	if skill.has("sap"):
 		parts.append("Weak for %s" % GameRules.duration_text(skill["sap"]))
 	if skill.get("amplify", false):
@@ -249,7 +264,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		parts.append("Always sets off its mark")
 	var support: String = HeroClassData.REACH_TEXT[hero_class.support_reach]
 	if skill.has("shield"):
-		parts.append("Give %d Block to %s" % [amount(power, skill["shield"], hero_class.support_share), support])
+		parts.append("Give %d Block to %s" % [shield_count(index, level), support])
 	if skill.has("heal"):
 		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
 	if skill.has("mana"):
@@ -260,7 +275,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 			buff_text(buff, buff_amount(buff, level, power, _buff_share(unit, index)))]
 		# Block and Regen are used up, the others wear off.
 		if not buff in [Buff.BLOCK, Buff.REGEN]:
-			text += " for %s" % GameRules.duration_text(BUFF_SECONDS)
+			text += " for %s" % GameRules.duration_text(BUFF_TURNS)
 		parts.append(text)
 	if skill.has("cleanse") and status != NO_STATUS:
 		parts.append("Cleanses %s" % BattleUnit.STATUS_NAMES[status])

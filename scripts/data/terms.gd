@@ -8,19 +8,20 @@ const TEXT := {
 	"Mult": "Multiplies all damage of your side. Grows with every fitting card, back to x1 after a break or a Detonate.",
 	"Strength": "Every hit deals 1% more damage per point of Strength.",
 	"Crit": "Chance in % that an attack deals 50% more damage.",
-	"Block": "Takes damage before HP does. Stays until it is used up.",
-	"Regen": "Heals 5 HP per point, five times a turn. One point less each time.",
+	"Block": "Each point stops one hit completely. Stays until it is used up.",
+	"Regen": "Heals 10 HP per point when the turn ends, then one point less.",
 	"Thorns": "Every hit on this unit deals 5 damage per point back to the attacker.",
-	"Burn": "Loses 5 HP per point, five times a turn. One point less each time.",
-	"Poison": "Loses 5 HP per point, five times a turn. One point less each time.",
+	"Burn": "Loses 15 HP per point when the turn ends. Then all of it is gone.",
+	"Poison": "Loses 5 HP per point when the turn ends, then one point less. Takes 3% more damage per point, at most 45%.",
 	"Weak": "Deals 35% less damage.",
 	"Shock": "Takes 25% more damage.",
 	"Stun": "Skips its attacks, walking and skill for as long as it lasts.",
+	"Silence": "Its skill makes no progress.",
 }
 
 ## Words of the old rules that no text may show any more.
 const RETIRED: Array[String] = ["armor", "resist", "resistance", "resists", "magic damage", "magic power", "magic resist",
-	"silence", "silenced", "disarm", "disarmed", "root", "rooted", "roots", "charge", "charges", "charged", "mana", "shield", "shields",
+	"disarm", "disarmed", "root", "rooted", "roots", "charge", "charges", "charged", "mana", "shield", "shields",
 	"reflect", "reflects", "freeze", "freezes", "frozen", "hp regen"]
 
 

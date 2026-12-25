@@ -23,4 +23,4 @@ love_answer = "I am staying. I love you."
 love_reply = "Then I will count the days together. One."
 skill_name = "One Breath"
 description = "Enemies get a short stun (bosses half) while {arrows} arrows of {damage} damage fly."
-values = {"seconds": 2.0, "arrows": 6.0, "damage_power": 0.6}
+values = {"turns": 0.5, "arrows": 6.0, "damage_power": 0.6}

@@ -47,12 +47,10 @@ const REACH_TEXT := {
 ## Hidden inputs of the skill power (skill_power); never a stat of the unit, never shown.
 @export var magic_power: int = 0
 @export var armor: int = 0
-## Block at the start of the fight, percent of max HP.
-@export var block_percent: int = 0
+## Block at the start of the fight: hits it stops.
+@export var block: int = 0
 @export var start_mana: int = 0
-## Mana per second.
-@export var mana_regen: float = 1.0
-## Percent of max HP per second.
+## Percent of max HP healed when a turn ends.
 @export var hp_regen: float = 0.0
 
 @export_group("Growth per level")
@@ -62,10 +60,10 @@ const REACH_TEXT := {
 @export var crit_growth: int = 1
 @export var magic_growth: int = 2
 @export var armor_growth: int = 1
-@export var block_growth: int = 0
+## Block per level; only the whole part counts.
+@export var block_growth: float = 0.0
 @export var start_mana_growth: int = 3
-@export var mana_regen_growth: float = 0.2
-@export var hp_regen_growth: float = 0.1
+@export var hp_regen_growth: float = 0.5
 
 @export_group("Gold")
 ## Gold for a kill by a hero of this class, and what each level above 1 adds.

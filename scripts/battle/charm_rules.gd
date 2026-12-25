@@ -40,12 +40,12 @@ func setup(charms: Array[CharmData], facts: Dictionary, mult: TeamMult, rules: G
 	_used_cards.clear()
 	_timed.clear()
 	for charm in _charms:
-		seconds.append(charm.charge_seconds if charm != null else 0.0)
+		seconds.append(charm.charge_turns * rules.turn_seconds if charm != null else 0.0)
 		_fired.append(0)
 		_cards.append(0)
 		_used_cards.append(0)
 		_timed.append(-1)
-	sequence = CharmSequence.new(seconds, rules.charm_lap_seconds)
+	sequence = CharmSequence.new(seconds, rules.charm_lap_turns * rules.turn_seconds)
 
 
 func on_tick(sim: BattleSim) -> void:
@@ -158,7 +158,7 @@ func _go_off(sim: BattleSim, seat: int) -> void:
 	if element != CardData.Element.NEUTRAL:
 		_mult.jump(element)
 	if charm.window != &"":
-		_mult.open_window(charm.window, seat, own.id, roundi(charm.window_seconds * BattleSim.TICKS_PER_SECOND),
+		_mult.open_window(charm.window, seat, own.id, sim.ticks(charm.window_turns),
 			charm.window_amount, charm.elements, charm.window_need)
 	if charm.guard != &"":
 		_mult.set_guard(charm.guard, seat, own.id, charm.guard_amount)
@@ -193,15 +193,15 @@ func _team_effects(sim: BattleSim, charm: CharmData, own: CharmData) -> void:
 	var heroes := sim.living(BattleSim.Team.PLAYER)
 	var team := heroes.duplicate()
 	team.append(sim.commander)
-	var booked := charm.shield > 0.0 or charm.heal > 0.0 or charm.special == &"burn"
+	var booked := charm.shield > 0 or charm.heal > 0.0 or charm.special == &"burn"
 	sim._caster = sim.commander
 	sim._source = FightSources.source(&"charm", own.id, own.display_name, sim.commander)
 	if booked:
 		sim._row(sim._source)["uses"] += 1
-	if charm.shield > 0.0:
+	if charm.shield > 0:
 		for unit: BattleUnit in team:
 			if not charm.shield_front_only or unit in _facts["front_units"]:
-				sim.gain_block(unit, roundi(unit.max_hp * charm.shield))
+				sim.gain_block(unit, charm.shield)
 	if charm.heal > 0.0:
 		for unit: BattleUnit in team:
 			sim.heal(unit, roundi(unit.max_hp * charm.heal), sim.commander)

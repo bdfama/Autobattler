@@ -340,7 +340,7 @@ func _test_spare_parts() -> void:
 	var left := hero.block
 	var before := hero.hp
 	events = _steps(sim, _data("bloom_engine").value("seconds") + 0.1)
-	t.check(hero.block == 0 and sim.commander.block == 0 and hero.hp == mini(before + left, hero.max_hp) and _ends(events) == 1,
+	t.check(hero.block == 0 and sim.commander.block == 0 and hero.hp == mini(before + int(round(left * hero.max_hp * 0.08)), hero.max_hp) and _ends(events) == 1,
 		"what is left turns into health")
 	sim = _fight(["bloom_engine", "briarwyn"], [BondData.LOVE, 0])
 	_cast(sim, "bloom_engine")

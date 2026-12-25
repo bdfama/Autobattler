@@ -23,4 +23,4 @@ love_answer = "Then you win. I love you."
 love_reply = "Ha! They owe me nine acorns. And I have you."
 skill_name = "Fox Fire"
 description = "{count} fox fires circle your team. Each strikes back at an enemy that hits You or a hero: {damage} damage."
-values = {"count": 6.0, "damage_power": 0.9, "seconds": 15.0}
+values = {"count": 6.0, "damage_power": 0.9, "turns": 3.0}

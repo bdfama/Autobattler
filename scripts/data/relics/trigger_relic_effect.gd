@@ -6,16 +6,16 @@ extends RelicEffect
 enum Trigger {
 	FIGHT_START,
 	FIRST_ATTACK, ## The first basic attack of each hero and of You.
-	EARLY_ATTACK, ## Every basic attack in the first `seconds` seconds.
-	AT_TIME, ## Once, `seconds` seconds into the fight.
-	EVERY, ## Every `seconds` seconds.
+	EARLY_ATTACK, ## Every basic attack in the first `turns` turns.
+	AT_TIME, ## Once, when turn `turns` ends.
+	EVERY, ## Every `turns` turns.
 	ENEMY_DIED,
 	HALF_HP, ## The first time each hero or You drops below half HP; that unit is the source.
 	CARD_PLAYED,
 }
 
 @export var trigger: Trigger = Trigger.FIRST_ATTACK
-@export var seconds: int = 5
+@export var turns: int = 1
 @export var element: CardData.Element = CardData.Element.NEUTRAL
 ## Every hero and You run the effects (use target SELF). Otherwise You are the source.
 @export var for_everyone: bool = false
@@ -29,8 +29,8 @@ func on_battle_start(sim: BattleSim) -> void:
 		_run(sim)
 
 
-func on_second(sim: BattleSim, second: int) -> bool:
-	if (trigger == Trigger.AT_TIME and second == seconds) or (trigger == Trigger.EVERY and second % seconds == 0):
+func on_turn(sim: BattleSim, turn: int) -> bool:
+	if (trigger == Trigger.AT_TIME and turn == turns) or (trigger == Trigger.EVERY and turn % turns == 0):
 		return _run(sim)
 	return false
 
@@ -38,7 +38,7 @@ func on_second(sim: BattleSim, second: int) -> bool:
 func on_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> bool:
 	if trigger == Trigger.FIRST_ATTACK and unit.attacks_made == 1:
 		return sim.apply_relic_effects(effects, unit, element, foe)
-	if trigger == Trigger.EARLY_ATTACK and sim.tick <= seconds * BattleSim.TICKS_PER_SECOND:
+	if trigger == Trigger.EARLY_ATTACK and sim.tick <= sim.ticks(turns):
 		return sim.apply_relic_effects(effects, unit, element, foe)
 	return false
 
@@ -92,11 +92,11 @@ func _when() -> String:
 		Trigger.FIRST_ATTACK:
 			return "Everyone's first attack"
 		Trigger.EARLY_ATTACK:
-			return "Every attack in the first %s" % GameRules.turns_text(seconds)
+			return "Every attack in the first %s" % GameRules.turns_text(turns)
 		Trigger.AT_TIME:
-			return "After %s%s" % [GameRules.turns_text(seconds), who]
+			return "After %s%s" % [GameRules.turns_text(turns), who]
 		Trigger.EVERY:
-			return "Every %s%s" % [GameRules.turns_text(seconds), who]
+			return "Every %s%s" % [GameRules.turns_text(turns), who]
 		Trigger.ENEMY_DIED:
 			return "When an enemy dies" + who
 		Trigger.HALF_HP:
