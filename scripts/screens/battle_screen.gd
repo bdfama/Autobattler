@@ -193,6 +193,7 @@ var _last_you_hp: int = 0 ## As last shown outside it.
 var _form_choice: FormChoice
 ## The open enemy panel, or null. The fight waits meanwhile.
 var _info: EnemyInfo
+var _matchup := MatchupMarks.new()
 ## What the damage preview was last worked out for.
 var _preview_key: Array = []
 
@@ -844,6 +845,7 @@ func _show_prep_board() -> void:
 		token.set_origin(card.origin, true, UnitSprite.merged_look(card))
 		token.draggable = true
 		token.clicked.connect(_team.select.bind(card))
+		token.set_meta(&"hero", card)
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
 		var shown := RunState.preview_unit(card)
 		token.set_statuses(UnitToken.badges_of(shown))
@@ -864,9 +866,11 @@ func _show_prep_board() -> void:
 		for unit in look.units:
 			if unit.team == BattleSim.Team.ENEMY and unit.cell == slot.cell:
 				token.set_block(UnitToken.start_block(unit), unit.max_hp)
+				token.set_weak_to(Matchup.weak_to(look, unit))
 				if look.trick_rules != null and look.trick_rules.leader == unit:
 					token.set_title(look.trick_rules.data.display_name)
 		token.clicked.connect(_show_waiting_enemy.bind(token))
+	_matchup.reset()
 
 
 ## The short hover text of a unit: name, level and the buff tile it starts on; the token adds its
@@ -1281,6 +1285,28 @@ func _sync_hover() -> void:
 	if pointing != null:
 		pointing.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	get_viewport().update_mouse_cursor_state()
+
+
+## The hero the preparation marks the enemies for: the one dragged or under the pointer, else the
+## selected one.
+func _pointed_hero() -> CardInstance:
+	var carried: CardInstance = _carried().get("card")
+	if carried == null and _carried().has("hero_cell"):
+		carried = RunState.board.get(_carried()["hero_cell"])
+	if carried != null and carried.data.kind == CardData.Kind.HERO:
+		return carried
+	var node: Node = get_viewport().gui_get_hovered_control()
+	while node != null and node != self:
+		if node is BoardCell:
+			node = (node as BoardCell).board.token_on((node as BoardCell).cell)
+			if node == null:
+				break
+		if node is UnitToken:
+			return node.get_meta(&"hero", null)
+		if node is HeroRowCard:
+			return (node as HeroRowCard).piece
+		node = node.get_parent()
+	return _team.selected
 
 
 ## From HandCard.HOT_MULT on, the Detonates that can be played now light up.
@@ -2323,6 +2349,8 @@ func _process(delta: float) -> void:
 		_place_threats()
 	_sync_left()
 	_sync_hover()
+	if preparing():
+		_matchup.show_for(_pointed_hero(), _board, _enemy_look)
 	_number_left = maxf(_number_left - delta, 0.0)
 	_boss_fx.visible = _info == null # The enemy panel stops the show.
 	if _info == null and not preparing():

@@ -334,56 +334,63 @@ static func stat_tip(id: String, unit: BattleUnit) -> String:
 	return "Skill power: how hard its skills hit, heal and Block. " + unit.data.hero_class.power_source()
 
 
-## [icon id, value] per stat.
+## [icon id, value] per stat. A hero: the six of HeroStatBlock first, the rest after them.
 static func stat_rows(unit: BattleUnit, you: bool) -> Array:
-	var rows: Array = [
-		["heart", hp_text(unit)],
-		["block", str(BlockShields.yours(UnitToken.start_block(unit)) if unit.is_commander else UnitToken.start_block(unit))],
-		["sword", str(unit.attack)],
-		["speed", hits_text(unit.hits_per_turn())],
-		["range", str(unit.attack_range)],
-		["crit", "%d%%" % unit.crit_chance],
-	]
-	if unit.strength_total() != 0:
-		rows.append(["up", str(unit.strength_total())])
+	var block := str(BlockShields.yours(UnitToken.start_block(unit)) if unit.is_commander else UnitToken.start_block(unit))
+	var rows: Array = []
 	if you:
 		# Without gear you don't attack; with it you reach the whole board.
 		var fights := unit.attack > 0
-		rows[2][1] = str(unit.attack) if fights else "-"
-		rows[3][1] = rows[3][1] if fights else "-"
-		rows[4][1] = "all" if fights else "-"
-	if unit.kit:
-		rows.append(["magic", str(unit.skill_magic)])
-		rows.append(["armor", str(unit.skill_armor)])
-	elif unit.data != null and unit.data.hero_class != null:
-		rows.append(["magic", str(roundi(unit.total_skill_power(RunState.rules)))])
-	if rows.size() % 2 == 1:
+		rows = [["heart", hp_text(unit)], ["block", block], ["sword", str(unit.attack) if fights else "-"],
+			["speed", hits_text(unit.hits_per_turn()) if fights else "-"], ["range", "all" if fights else "-"],
+			["crit", "%d%%" % unit.crit_chance]]
+	else:
+		var stats := HeroStatBlock.of_unit(unit)
+		for key in HeroStatBlock.KEYS:
+			rows.append([HeroStatBlock.ICONS[key], hp_text(unit) if key == &"hp" else HeroStatBlock.text(stats, key)])
+		rows.append_array([["block", block], ["range", str(unit.attack_range)]])
+	if unit.strength_total() != 0:
+		rows.append(["up", str(unit.strength_total())])
+	if you and rows.size() % 2 == 1:
 		rows.append(["mana", str(maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1)) if unit.max_mana > 0 else "-"])
 	return rows
 
 
 func _stats(unit: BattleUnit, you: bool) -> Control:
+	var rows := stat_rows(unit, you)
+	if you:
+		# Two stats per line: the first half on the left, the second half on the right.
+		var half := rows.size() / 2
+		var pairs: Array = []
+		for i in half:
+			pairs.append_array([rows[i], rows[i + half]])
+		return _icon_grid(pairs, unit, 4, 76)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	column.add_child(HeroStatBlock.grid(HeroStatBlock.of_unit(unit), 2, 15, true, {&"hp": hp_text(unit)}))
+	var extra := rows.slice(HeroStatBlock.KEYS.size())
+	column.add_child(_icon_grid(extra, unit, extra.size() * 2, 34))
+	return column
+
+
+func _icon_grid(rows: Array, unit: BattleUnit, columns: int, width: float) -> GridContainer:
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", -3)
-	var rows := stat_rows(unit, you)
-	# Two stats per line: the first half on the left, the second half on the right.
-	var half := rows.size() / 2
-	for i in half:
-		for entry: Array in [rows[i], rows[i + half]]:
-			var key := UiKit.icon(entry[0], 16)
-			key.tooltip_text = stat_tip(entry[0], unit)
-			key.mouse_filter = Control.MOUSE_FILTER_PASS
-			key.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			grid.add_child(key)
-			var value := UiKit.label(entry[1], 15, UiKit.INK)
-			value.custom_minimum_size = Vector2(76, 0)
-			value.tooltip_text = stat_tip(entry[0], unit)
-			value.mouse_filter = Control.MOUSE_FILTER_PASS
-			if entry[1].begins_with("-"):
-				value.add_theme_color_override("font_color", Color("ff6b6b"))
-			grid.add_child(value)
+	for entry: Array in rows:
+		var key := UiKit.icon(entry[0], 16)
+		key.tooltip_text = stat_tip(entry[0], unit)
+		key.mouse_filter = Control.MOUSE_FILTER_PASS
+		key.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		grid.add_child(key)
+		var value := UiKit.label(entry[1], 15, UiKit.INK)
+		value.custom_minimum_size = Vector2(width, 0)
+		value.tooltip_text = stat_tip(entry[0], unit)
+		value.mouse_filter = Control.MOUSE_FILTER_PASS
+		if entry[1].begins_with("-"):
+			value.add_theme_color_override("font_color", Color("ff6b6b"))
+		grid.add_child(value)
 	return grid
 
 

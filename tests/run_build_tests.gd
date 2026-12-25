@@ -29,6 +29,7 @@ func run() -> void:
 	_test_build()
 	_test_shop_fits()
 	_test_boss_epic_fits()
+	_test_merged_hero()
 	db.rules.start_relic_enabled = false
 	save.last_start_relics.assign(last)
 	if had_save:
@@ -197,3 +198,26 @@ func _test_boss_epic_fits() -> void:
 		var offered: Array[RelicData] = state.chest_relics()
 		missed += int(fitting and not offered.any(state.fits_build))
 	t.check(missed == 0, "boss: one of the Epics fits your build (%d missed)" % missed)
+
+
+## A merged hero counts for no element; relics that need one show from then on.
+func _test_merged_hero() -> void:
+	_start()
+	state.deck.clear()
+	state.relics.clear()
+	var pool: Array = db.all_cards().filter(func(c: CardData) -> bool:
+			return c.kind == CardData.Kind.HERO and not c.is_totem() and c.element == CardData.Element.EARTH)
+	var hero := CardInstance.new(pool[0])
+	state.deck.append(hero)
+	var others: Array = db.all_relics().filter(func(r: RelicData) -> bool: return not _needs_merged(r))
+	var none: Array[RelicData] = []
+	var before: Array[RelicData] = state.shop_relics(none, none, others)
+	t.check(before.is_empty() and state.build_elements() == [CardData.Element.EARTH], "merged: none offered before a merge")
+	hero.part = pool[0]
+	var after: Array[RelicData] = state.shop_relics(none, none, others)
+	t.check(not after.is_empty() and after.all(state.fits_build), "merged: its relics show in the shop and fit")
+	t.check(state.build_elements().is_empty(), "merged: the hero counts for no element")
+
+
+func _needs_merged(relic: RelicData) -> bool:
+	return relic.effects.any(func(e: RelicEffect) -> bool: return e is RuleRelicEffect and e.needs == "merged")

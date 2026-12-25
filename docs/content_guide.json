@@ -49,7 +49,7 @@
   },
   "elements": {
     "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],
-    "wheel": "Opposites are strong against each other, both ways: Fire and Water, Earth and Lightning, Light and Dark deal {element_strong} times the damage.",
+    "wheel": "Water beats Fire, Fire beats Earth, Earth beats Lightning, Lightning beats Water: {element_strong} times the damage that way, {element_weak} times the other way. Light and Dark are strong against each other. Merged heroes are neutral.",
     "own_element": "Damage of the same element as the target counts {element_same} times.",
     "marks_and_reactions": "Elemental damage of your cards and totems marks an enemy (heroes don't). Damage of another element uses the mark up and sets off a reaction: the skill combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown_turns} turns per enemy.",
     "skill_combos": "Two active skill cards of different elements on the same hero, or fused into one, cast their skill combo instead."

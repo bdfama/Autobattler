@@ -50,7 +50,7 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	if sim.trick_rules != null and (bomb or sim.trick_rules.leader == unit):
 		_trick(column, sim.trick_rules, fighting)
 	if bomb: # It only waits.
-		_elements(column, "Weak to", weak_to(sim.rules, unit.element))
+		_elements(column, "Weak to", Matchup.weak_to(sim, unit))
 		return self
 	if UnitData.HUNT_TEXTS.has(unit.data.hunt) and unit.team == BattleSim.Team.ENEMY:
 		var hunt := UiKit.label(UnitData.HUNT_TEXTS[unit.data.hunt], 15, ThreatPanel.BAN_INK)
@@ -70,8 +70,8 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	if fighting and sim.planning:
 		_this_turn(column, EnemyPlans.all(sim)[unit.id])
 
-	_elements(column, "Strong against", strong_against(sim.rules, unit.element))
-	_elements(column, "Weak to", weak_to(sim.rules, unit.element))
+	_elements(column, "Strong against", strong_against(sim, unit.element))
+	_elements(column, "Weak to", Matchup.weak_to(sim, unit))
 
 	column.add_child(HSeparator.new())
 	var ability := ability_of(unit)
@@ -206,19 +206,11 @@ static func _called(unit: BattleUnit) -> String:
 	return "You" if unit.is_commander else unit.display_name
 
 
-static func strong_against(rules: GameRules, element: int) -> Array[int]:
+## Elements this attack element is strong against.
+static func strong_against(sim: BattleSim, element: int) -> Array[int]:
 	var result: Array[int] = []
 	for other in range(1, CardData.Element.size()):
-		if BattleSim.element_factor(rules, element, other) > 1.0:
-			result.append(other)
-	return result
-
-
-## Elements whose hits are strong on this one.
-static func weak_to(rules: GameRules, element: int) -> Array[int]:
-	var result: Array[int] = []
-	for other in range(1, CardData.Element.size()):
-		if BattleSim.element_factor(rules, other, element) > 1.0:
+		if Matchup.factor(sim, element, other) > 1.0:
 			result.append(other)
 	return result
 

@@ -37,6 +37,7 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 - Own skills are in `CardDB.library.player_skills`, not `CardDB.get_card`.
 - A new status needs `UnitToken.STATUS_ICONS` and `STATUS_COLORS`. A new clickable unit needs `set_hover` and a case in `hover_target`.
 - World count comes from `RunStats.worlds()` / `eternal()`, never a fixed number. No element icons beside the Mult.
+- Hero stats only through `HeroStatBlock` (order, names); strong/weak before a fight through `Matchup`; a merged hero shows no element (`defense_element()`).
 - Anything that uses Esc itself must mark the event handled (else `PauseMenu` opens).
 - A texture loaded inside `_draw` turns white: keep it in a member.
 

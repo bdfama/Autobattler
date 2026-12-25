@@ -620,6 +620,52 @@ func set_origin(origin: CardInstance.Origin, badge: bool = true, merged: String 
 	_hud.add_child(mark)
 
 
+## Before a fight: a small tag with what this enemy is weak to.
+func set_weak_to(elements: Array[int]) -> void:
+	var tag := PanelContainer.new()
+	tag.name = "WeakTag"
+	tag.visible = not elements.is_empty()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := UiKit.panel_style(Color(0, 0, 0, 0.85), UiKit.TRIM_DARK, 1)
+	style.set_content_margin_all(2)
+	tag.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 1)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_child(row)
+	for element in elements:
+		var icon := _status_icon(load(STATUS_ICON % CardData.element_name(element as CardData.Element).to_lower()))
+		icon.name = CardData.element_name(element as CardData.Element)
+		icon.custom_minimum_size = icon.size
+		row.add_child(icon)
+	tag.position = Vector2(_bar_width / 2.0 + 3, -22)
+	_hud.add_child(tag)
+
+
+## Your hero against this enemy: a green arrow up (1, strong), a red one down (-1, weak), 0 none.
+func set_matchup(how: int) -> void:
+	var mark: Control = _hud.get_node_or_null("Matchup")
+	if mark == null:
+		if how == 0:
+			return
+		mark = Control.new()
+		mark.name = "Matchup"
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.position = Vector2(_bar_width / 2.0 + 14, -36)
+		var drawn := mark
+		mark.draw.connect(func() -> void:
+			var way := -float(drawn.get_meta(&"how"))
+			var shape := PackedVector2Array([Vector2(0, 11 * way), Vector2(10, -1 * way), Vector2(4, -1 * way),
+				Vector2(4, -10 * way), Vector2(-4, -10 * way), Vector2(-4, -1 * way), Vector2(-10, -1 * way)])
+			drawn.draw_colored_polygon(shape, UiKit.BETTER if way < 0 else UiKit.WORSE)
+			shape.append(shape[0])
+			drawn.draw_polyline(shape, UiKit.OUTLINE, 2.0))
+		_hud.add_child(mark)
+	mark.visible = how != 0
+	mark.set_meta(&"how", how)
+	mark.queue_redraw()
+
+
 ## Element mark left by your damage: the element's icon left of the bars; NEUTRAL hides it.
 func set_mark(element: CardData.Element) -> void:
 	if element == CardData.Element.NEUTRAL:

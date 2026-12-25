@@ -1,14 +1,15 @@
 class_name ElementsView
 extends Control
-## The element hexagon, the combo of the two chosen elements, who is strong against whom and
+## The element wheel (who is strong against whom), the combo of the two chosen elements and
 ## how the card order builds the Mult, laid out on a 1280x720 stage. Used by the Elements tab and the ElementsHelp popup.
 
-## Around the hexagon from the top left; opposites are three apart.
-const RING: Array[int] = [CardData.Element.FIRE, CardData.Element.EARTH, CardData.Element.DARK,
-	CardData.Element.WATER, CardData.Element.LIGHTNING, CardData.Element.LIGHT]
-const CENTER := Vector2(320, 370)
-const RADIUS := Vector2(218, 200)
-const NODE_SIDE := 124.0
+## The wheel, clockwise from the top: each is strong against the next. Then Light and Dark,
+## strong against each other.
+const RING: Array[int] = [CardData.Element.WATER, CardData.Element.FIRE, CardData.Element.EARTH,
+	CardData.Element.LIGHTNING, CardData.Element.LIGHT, CardData.Element.DARK]
+const AT: Array[Vector2] = [Vector2(320, 188), Vector2(490, 312), Vector2(320, 436), Vector2(150, 312),
+	Vector2(206, 578), Vector2(434, 578)]
+const NODE_SIDE := 96.0
 const COMBO_BOX := Rect2(640, 84, 592, 226)
 const STRENGTH_BOX := Rect2(640, 316, 592, 142)
 const ORDER_BOX := Rect2(640, 464, 592, 172)
@@ -36,7 +37,7 @@ func _ready() -> void:
 	_lines.draw.connect(_draw_lines)
 	add_child(_lines)
 	for i in RING.size():
-		_add_element(RING[i], _point(i))
+		_add_element(RING[i], AT[i])
 	_combo = Control.new()
 	_combo.name = "Combo"
 	_combo.position = COMBO_BOX.position
@@ -44,8 +45,8 @@ func _ready() -> void:
 	add_child(_combo)
 	_strength_panel()
 	_order_panel()
-	var hint := UiKit.label("Thick lines are opposites. Click two elements for their combo.", 17, UiKit.MUTED)
-	hint.position = Vector2(40, 668)
+	var hint := UiKit.label("Arrows point at who is hit harder. Click two elements for their card combo.", 17, UiKit.MUTED)
+	hint.position = Vector2(40, 676)
 	hint.size = Vector2(560, 24)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(hint)
@@ -58,11 +59,6 @@ static func _texture(element: int) -> Texture2D:
 
 static func _color(element: int) -> Color:
 	return UiKit.element_color(element).darkened(0.2)
-
-
-static func _point(index: int) -> Vector2:
-	var angle := deg_to_rad(-120.0 + index * 60.0)
-	return CENTER + Vector2(cos(angle), sin(angle)) * RADIUS
 
 
 ## The reaction of two elements, or null for the same element.
@@ -81,30 +77,36 @@ func select(element: int) -> void:
 
 
 func _add_element(element: int, at: Vector2) -> void:
-	var diamond := Diamond.new().setup(NODE_SIDE, _texture(element), 54.0, _color(element))
+	var diamond := Diamond.new().setup(NODE_SIDE, _texture(element), 44.0, _color(element))
 	diamond.name = "Element_%s" % CardData.element_name(element).to_lower()
 	diamond.position = at - diamond.size / 2.0
 	diamond.pressed.connect(select.bind(element))
 	add_child(diamond)
 	_nodes[element] = diamond
 	var label := UiKit.title(CardData.element_name(element))
-	label.add_theme_font_size_override("font_size", 30)
+	label.add_theme_font_size_override("font_size", 24)
 	label.size = Vector2(180, 34)
-	label.position = at + Vector2(-90, -NODE_SIDE / 2.0 - 34 if at.y < 300 else NODE_SIDE / 2.0 - 2)
+	label.position = at + Vector2(-90, -NODE_SIDE / 2.0 - 30 if element == CardData.Element.WATER else NODE_SIDE / 2.0 - 4)
 	add_child(label)
 
 
 func _draw_lines() -> void:
-	for i in RING.size():
-		for j in range(i + 1, RING.size()):
-			var chosen := pair.has(RING[i]) and pair.has(RING[j])
-			var opposite := j - i == 3
-			var color := Color("fff0b0") if chosen else (UiKit.TRIM if opposite else Color("3d5257"))
-			_lines.draw_line(_point(i), _point(j), color, 9.0 if chosen else (6.0 if opposite else 2.0))
+	for i in 4:
+		_draw_arrow(AT[i], AT[(i + 1) % 4])
+	_draw_arrow(AT[4], AT[5])
+	_draw_arrow(AT[5], AT[4])
+
+
+## From one element towards the one it is strong against, clear of both diamonds.
+func _draw_arrow(from: Vector2, to: Vector2) -> void:
+	var way := (to - from).normalized()
+	var tip := to - way * NODE_SIDE * 0.55
+	_lines.draw_line(from + way * NODE_SIDE * 0.55, tip - way * 14.0, UiKit.TRIM, 7.0)
+	_lines.draw_colored_polygon(PackedVector2Array([tip, tip - way * 22.0 + way.orthogonal() * 13.0,
+		tip - way * 22.0 - way.orthogonal() * 13.0]), UiKit.TRIM)
 
 
 func _refresh() -> void:
-	_lines.queue_redraw()
 	for element: int in _nodes:
 		(_nodes[element] as Diamond).selected = pair.has(element)
 	for child in _combo.get_children():
@@ -180,44 +182,33 @@ func _box(node_name: String, area: Rect2, title_text: String) -> Control:
 	return panel
 
 
-## Who hits whom harder, with the factors of the rules.
+## The factors of the wheel. The card combos below have their own rule.
 func _strength_panel() -> void:
 	var rules := CardDB.rules
-	var panel := _box("Strength", STRENGTH_BOX, "Strong against each other")
-	var strong := "x%s" % _number(rules.element_strong)
-	var opposites: Array = TeamMult.OPPOSITES.map(func(pair: Array) -> Array:
-		return [pair, "", [["up", strong]], "%s and %s are strong against each other." % pair.map(CardData.element_name)])
-	# Per line its parts: elements, words after them, factors, tooltip.
+	var panel := _box("Strength", STRENGTH_BOX, "Strong and weak")
 	var lines: Array = [
-		opposites,
-		[[[], "Same element", [["down", "x" + _number(rules.element_same)]], "An element hits its own kind less hard."]],
+		[["up", "x" + _number(rules.element_strong), "Along an arrow: Water > Fire > Earth > Lightning > Water. Light and Dark: both ways."],
+			["down", "x" + _number(rules.element_weak), "Against an arrow."]],
+		[["", "Same element x" + _number(rules.element_same), "An element hits its own kind less hard."],
+			["", "Merged heroes are neutral: x1", "Merged heroes and their basic attacks have no element. Their cards keep theirs."]],
+		[["", "Water > Fire > Earth > Lightning > Water, Light <> Dark", "Everything else is x1."]],
 	]
 	for i in lines.size():
 		var line := HBoxContainer.new()
-		line.position = Vector2(30, 46 + i * 42)
-		line.size = Vector2(STRENGTH_BOX.size.x - 60, 36)
+		line.name = "Line_%d" % i
+		line.position = Vector2(20, 42 + i * 29)
+		line.size = Vector2(STRENGTH_BOX.size.x - 40, 26)
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
-		line.add_theme_constant_override("separation", 34)
+		line.add_theme_constant_override("separation", 30)
 		panel.add_child(line)
 		for part: Array in lines[i]:
-			line.add_child(_strong_part(part))
-
-
-func _strong_part(part: Array) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.name = "Strong"
-	row.add_theme_constant_override("separation", 8)
-	row.tooltip_text = part[3]
-	var elements: Array = part[0]
-	for i in elements.size():
-		row.add_child(_chip(elements[i], 26, UiKit.TRIM))
-	if part[1] != "":
-		var rest := UiKit.label(part[1], 17, UiKit.INK)
-		rest.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(rest)
-	for factor: Array in part[2]:
-		row.add_child(UiKit.stat(factor[0], factor[1], 17, UiKit.BETTER if factor[0] == "up" else UiKit.WORSE))
-	return row
+			if part[0] != "":
+				line.add_child(UiKit.stat(part[0], part[1], 17, UiKit.BETTER if part[0] == "up" else UiKit.WORSE, part[2]))
+			else:
+				var words := UiKit.label(part[1], 16, UiKit.INK)
+				words.tooltip_text = part[2]
+				words.mouse_filter = Control.MOUSE_FILTER_PASS
+				line.add_child(words)
 
 
 ## An example of the card order, with the gains the fight itself would give.
@@ -265,7 +256,7 @@ func _order_panel() -> void:
 		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		step.add_child(value)
 		row.add_child(step)
-	var words := UiKit.label("A Chain needs the same or the opposite element. After a Bridge anything\nfits. A Detonate hits with double the Mult and ends the combo.", 15, UiKit.MUTED)
+	var words := UiKit.label("Cards only: a Chain needs the same or the opposite element\n(Fire-Water, Earth-Lightning, Light-Dark). A Bridge fits anything.", 15, UiKit.MUTED)
 	words.position = Vector2(20, 109)
 	words.size = Vector2(ORDER_BOX.size.x - 40, 40)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

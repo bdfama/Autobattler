@@ -52,6 +52,11 @@ var slots: int = 0
 var hero: CardInstance
 
 
+## The element this hero is hit as and counts as: a merged hero is neutral (its skills keep theirs).
+func defense_element() -> int:
+	return CardData.Element.NEUTRAL if part != null else int(data.element)
+
+
 ## A hero with its own CARDs, ULTIMATE and SKILLs (HeroMoveData).
 func uses_kit() -> bool:
 	return data != null and data.kind == CardData.Kind.HERO and not offstage and HeroMoveData.has_kit(data.unit)

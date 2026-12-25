@@ -71,14 +71,10 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		info["portrait"] = unit # Drawn large before its background, if it has one.
 		info["zoom"] = Vector2(256, 256)
 		info["kind"] = "%s · %s" % [UnitData.class_name_of(unit.unit_class), UnitData.zone_name(unit.preferred_zone)]
-		var mult := rules.level_multiplier(shown)
 		var block := unit.block
-		info["strip"] = [["heart", str(roundi(unit.hp_at(shown, mult))), "HP"],
-			["sword", str(roundi(unit.attack_at(shown, mult))), "Attack"], ["block", str(block), "Block at the start"]]
+		info["stats"] = HeroStats.of(CardInstance.new(card, shown), rules)
+		info["strip"] = [["block", str(block), "Block at the start"]] if block > 0 else []
 		if kit:
-			var stats := HeroStats.of(CardInstance.new(card, shown), rules)
-			info["strip"] = [["heart", str(stats[&"hp"]), "HP"], ["sword", str(stats[&"attack"]), "ATTACK"],
-				["magic", str(stats[&"magic"]), "MAGIC"], ["armor", str(stats[&"defense"]), "DEFENSE"]]
 			for row in CardInstance.new(card, shown).kit_rows(true):
 				info["blocks"].append(["%s (%s)" % [row["title"], row["short"]], row["text"], false])
 		elif unit.hero_class != null:
@@ -354,6 +350,10 @@ func _build_info() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 46 if _info["strip"].size() < 4 else 20)
 	band.add_child(row)
+	if _info.has("stats"):
+		var block := HeroStatBlock.grid(_info["stats"], 3, 15)
+		block.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(block)
 	for entry: Array in _info["strip"]:
 		var item := HBoxContainer.new()
 		item.add_theme_constant_override("separation", 7)

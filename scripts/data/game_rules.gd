@@ -142,9 +142,11 @@ const LATE_CONTENT_FLOOR := 2
 @export var spot_ember_percent: int = 10
 
 @export_group("Elements")
-## Opposites (TeamMult.OPPOSITES: Fire and Water, Earth and Lightning, Light and Dark) against each other, both ways.
+## Along the wheel Water > Fire > Earth > Lightning > Water, and Light and Dark against each other (ElementWheel).
 @export var element_strong: float = 1.5
-## An element against its own element.
+## Against the wheel.
+@export var element_weak: float = 0.5
+## An element against its own element. Everything else is 1.
 @export var element_same: float = 0.8
 ## Damage a Weak unit still deals.
 @export var weak_factor: float = 0.65

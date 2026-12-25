@@ -92,6 +92,8 @@ func _initialize() -> void:
 	if _mine(): _test_boss_tiles()
 	if _mine(): await _with_templates(func() -> void: _test_buff_tile_rules())
 	if _mine(): _test_element_wheel()
+	if _mine(): _test_element_of_merged_heroes()
+	if _mine(): _test_neutral_hero_relics()
 	if _mine(): _without_mult_gain(_test_reactions)
 	if _mine(): _test_combo_types()
 	if _mine(): _test_player_skills()
@@ -218,6 +220,7 @@ func _initialize() -> void:
 	if _mine(): await _test_charm_ui()
 	if _mine(): await preload("res://tests/charm_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/notes25dec_ui_tests.gd").new(self).run() # notes25dec_ui
+	if _mine(): load("res://tests/strong_weak_ui_tests.gd").new(self).run() # strong_weak_ui
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/map_choice_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
@@ -2580,22 +2583,72 @@ func _test_element_wheel() -> void:
 	var neutral := CardData.Element.NEUTRAL
 	var rules := lib.rules
 	var bolt := CardData.Element.LIGHTNING
-	for pair: Array in [[fire, water], [earth, bolt], [dark, CardData.Element.LIGHT]]:
+	var light := CardData.Element.LIGHT
+	for pair: Array in [[water, fire], [fire, earth], [earth, bolt], [bolt, water]]:
 		check(BattleSim.element_factor(rules, pair[0], pair[1]) == rules.element_strong, "strong %s" % [pair])
-		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_strong, "strong both ways %s" % [pair])
-	check(BattleSim.element_factor(rules, dark, fire) == 1.0 and BattleSim.element_factor(rules, water, dark) == 1.0
-		and BattleSim.element_factor(rules, fire, earth) == 1.0 and BattleSim.element_factor(rules, earth, fire) == 1.0,
-			"elements that are no opposites are even")
-	check(BattleSim.element_factor(rules, dark, dark) == rules.element_same and BattleSim.element_factor(rules, neutral, neutral) == 1.0
-		and BattleSim.element_factor(rules, neutral, fire) == 1.0 and BattleSim.element_factor(rules, fire, neutral) == 1.0, "same element x0.8, neutral x1")
+		check(BattleSim.element_factor(rules, pair[1], pair[0]) == rules.element_weak, "weak back %s" % [pair])
+	check(BattleSim.element_factor(rules, dark, light) == rules.element_strong
+		and BattleSim.element_factor(rules, light, dark) == rules.element_strong, "Light and Dark are strong both ways")
+	check(BattleSim.element_factor(rules, dark, fire) == 1.0 and BattleSim.element_factor(rules, water, earth) == 1.0
+		and BattleSim.element_factor(rules, dark, dark) == rules.element_same and BattleSim.element_factor(rules, neutral, neutral) == 1.0
+		and BattleSim.element_factor(rules, neutral, fire) == 1.0 and BattleSim.element_factor(rules, fire, neutral) == 1.0,
+			"everything else is even")
 	var sim := _sim([], "slimes")
 	var foe := sim.units[0]
 	_clear_defenses(foe)
-	foe.element = water
+	foe.element = earth
 	sim._current_element = fire
 	sim.deal_damage(sim.commander, foe, 10)
 	var hit: Dictionary = _events_of(sim.take_events(), "damage")[0]
 	check(hit["amount"] == 15 and hit["effect"] == 1, "a strong hit: %s" % hit)
+
+
+func _test_element_of_merged_heroes() -> void:
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 9))], "slimes")
+	var hero := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER)[0] as BattleUnit
+	var own := int(hero.element)
+	check(hero.defense_element() == own and hero.element_of_hit(-1, true) == own, "a hero has its element")
+	hero.merged = true
+	check(hero.defense_element() == CardData.Element.NEUTRAL and hero.element_of_hit(-1, true) == CardData.Element.NEUTRAL,
+		"a merged hero is neutral as target and on basic attacks")
+	check(hero.element_of_hit(-1, false) == own and hero.element == own, "its skills keep their element")
+	var card := _hero("ember_knight", Vector2i(3, 9))["card"] as CardInstance
+	card.part = card.data
+	check(card.defense_element() == CardData.Element.NEUTRAL and not RelicRules.fits(card, "element:%d" % own),
+		"merged, also of two equal elements, is no hero of an element")
+
+
+func _test_neutral_hero_relics() -> void:
+	var list: Array[RelicData] = []
+	for entry: Array in [["grey_ward", {"every": 1.0}], ["twin_current", {"every": 1.0, "damage": 100.0}], ["two_hearts", {"heal": 10.0}]]:
+		var effect := RuleRelicEffect.new()
+		effect.rule = StringName(entry[0])
+		effect.values = entry[1]
+		var relic := RelicData.new()
+		relic.id = effect.rule
+		relic.effects.append(effect)
+		list.append(relic)
+	var sim := _sim([_hero("ember_knight", Vector2i(3, 9))], "slimes")
+	var rules := RelicRules.create(list, {}, sim.rng)
+	var hero := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER)[0] as BattleUnit
+	var foe := sim.living(BattleSim.Team.ENEMY)[0]
+	_clear_defenses(foe)
+	foe.max_hp = 1000
+	foe.hp = 1000
+	hero.merged = true
+	hero.part_element = CardData.Element.WATER
+	hero.block = 0
+	hero.hp = 1
+	sim.turn = 1
+	NeutralRelics.on_turn_end(sim, rules, [hero] as Array[BattleUnit])
+	check(hero.block == 1, "Grey Ward gives Block")
+	NeutralRelics.on_cast(sim, rules, hero)
+	check(hero.hp == 1 + roundi(hero.max_hp * 0.1), "Two Hearts heals")
+	hero.attacks_made = 1
+	NeutralRelics.after_basic(sim, rules, hero, foe)
+	var after := foe.hp
+	NeutralRelics.after_basic(sim, rules, hero, foe)
+	check(after < 1000 and foe.hp == after, "Twin Current hits once per attack: %d" % (1000 - after))
 
 
 func _test_reactions() -> void:
@@ -2801,7 +2854,7 @@ func _test_rule_relics() -> void:
 		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
 			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck"], "%s changes a fight" % relic.id)
-	check(count == 108, "the set has 108 relics")
+	check(count == 111, "the set has 111 relics")
 
 
 ## Rules that balance some relics: a third of the lifesteal for You, power for the forced merge, block

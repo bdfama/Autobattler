@@ -160,7 +160,7 @@ func _add_portrait(hero: CardInstance) -> void:
 		origin.tooltip_text = "Merge one Nature and one Mech hero into a Hybrid."
 		origin.mouse_filter = Control.MOUSE_FILTER_PASS
 		_place(box, origin, Rect2(100, 426, 150, 20))
-	if hero.data.element != CardData.Element.NEUTRAL:
+	if hero.defense_element() != CardData.Element.NEUTRAL:
 		var element := HeroPanel.element_icon(hero.data.element, 44)
 		element.tooltip_text = CardData.element_name(hero.data.element)
 		element.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -399,7 +399,13 @@ func _add_stats(unit: BattleUnit, you: bool) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	box.add_child(row)
-	for entry: Array in HeroPanel.stat_rows(unit, you):
+	var rows := HeroPanel.stat_rows(unit, you)
+	if not you:
+		var block := HeroStatBlock.grid(HeroStatBlock.of_unit(unit), 6, 17, true, {&"hp": HeroPanel.hp_text(unit)})
+		block.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(block)
+		rows = rows.slice(HeroStatBlock.KEYS.size())
+	for entry: Array in rows:
 		var item := HBoxContainer.new()
 		item.add_theme_constant_override("separation", 4)
 		item.mouse_filter = Control.MOUSE_FILTER_PASS

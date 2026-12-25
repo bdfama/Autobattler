@@ -79,15 +79,16 @@ static func stat_changes(p_keep: CardInstance, p_other: CardInstance) -> Array[D
 	var units := _units(p_keep, p_other, result)
 	var before: BattleUnit = units[0]
 	var after: BattleUnit = units[1]
-	rows.append(_change("heart", "Max HP", before.max_hp, after.max_hp))
-	rows.append(_change("sword", "Attack", before.attack, after.attack))
+	var old := HeroStatBlock.of_unit(before)
+	var new := HeroStatBlock.of_unit(after)
+	for key in HeroStatBlock.KEYS: # The six of every screen, always shown.
+		rows.append(_change(HeroStatBlock.ICONS[key], HeroStatBlock.LABELS[key], snappedf(old[key], 0.1), snappedf(new[key], 0.1),
+			"%" if key == &"crit" else ""))
 	rows.append(_change("block", "Block at the start", UnitToken.start_block(before), UnitToken.start_block(after)))
 	rows.append(_change("skill", "Skills it casts", _skill_count(p_keep), _skill_count(result)))
 	rows.append(_change("slot", "Slots for loose skills", p_keep.item_slots(), result.item_slots()))
 	for row: Dictionary in [
-			_change("speed", "APT", snappedf(before.hits_per_turn(), 0.1), snappedf(after.hits_per_turn(), 0.1)),
 			_change("range", "Attack range", before.attack_range, after.attack_range),
-			_change("crit", "Crit chance", before.crit_chance, after.crit_chance, "%"),
 			_change("up", "Strength", before.strength_total(), after.strength_total())]:
 		if row["better"] != 0:
 			row["minor"] = true
@@ -268,6 +269,10 @@ func _build_heroes(column: VBoxContainer, result: CardInstance) -> void:
 			rows[i] = _change("skill", rows[i]["name"], _skill_count(keep), _skill_count(result))
 	_add_stat_line(stats, rows)
 	column.add_child(stats)
+	var neutral := UiKit.label("Merged heroes are neutral. Their cards keep their elements.", 15, UiKit.GOLD)
+	neutral.name = "Neutral"
+	neutral.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(neutral)
 	_add_extra(column)
 	_add_buttons(column, "Merge", 150)
 
@@ -560,6 +565,8 @@ func _add_stat_line(parent: Control, rows: Array[Dictionary]) -> void:
 		item.mouse_filter = Control.MOUSE_FILTER_PASS
 		item.tooltip_text = row["name"] + ("\n\n" + more if more != "" else "")
 		item.add_child(UiKit.icon(row["icon"], 16))
+		if row["icon"] in HeroStatBlock.ICONS.values():
+			item.add_child(UiKit.label(row["name"], 15, UiKit.MUTED))
 		item.add_child(UiKit.heading(row["old"], 16, UiKit.MUTED))
 		item.add_child(UiKit.heading("→", 16, UiKit.MUTED))
 		item.add_child(UiKit.heading(row["new"], 16, color))

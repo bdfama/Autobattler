@@ -23,6 +23,7 @@ func _ready() -> void:
 	_add_background()
 	_add_header()
 	_add_heading()
+	_add_world_element()
 	_add_cards()
 	_team = Control.new()
 	_team.name = "Team"
@@ -69,9 +70,9 @@ func _add_background() -> void:
 func _add_heading() -> void:
 	var heading := UiKit.title(RunState.act_name())
 	heading.name = "WorldName"
-	heading.position = Vector2(340, 52)
-	heading.size = Vector2(600, 40)
-	heading.add_theme_font_size_override("font_size", 34)
+	heading.position = Vector2(340, 47)
+	heading.size = Vector2(600, 34)
+	heading.add_theme_font_size_override("font_size", 30)
 	add_child(heading)
 	if RunState.is_eternal() or RunState.rules.charms_enabled:
 		return
@@ -81,6 +82,43 @@ func _add_heading() -> void:
 	which.add_theme_color_override("font_outline_color", Color.BLACK)
 	which.add_theme_constant_override("outline_size", 4)
 	add_child(which)
+
+
+## Which element most enemies of this world have, over all its fights, and what beats it.
+func _add_world_element() -> void:
+	var encounters: Array = RunState.map.filter(func(n: MapNode) -> bool: return n.encounter != null).map(
+		func(n: MapNode) -> EncounterData: return n.encounter)
+	var found := Matchup.world_elements(encounters)
+	var elements: Array = found["elements"]
+	if elements.is_empty():
+		return
+	var rules := RunState.rules
+	var look := BattleSim.new(rules, 1, 1, [], EncounterData.new(), 1, RunState.bonuses(), 0)
+	var counters: Array = []
+	for element: int in elements:
+		for attack in range(1, CardData.Element.size()):
+			if Matchup.factor(look, attack, element) > 1.0 and not counters.has(attack):
+				counters.append(attack)
+	var row := HBoxContainer.new()
+	row.name = "WorldElement"
+	row.position = Vector2(240, 76)
+	row.size = Vector2(800, 20)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 7)
+	row.tooltip_text = "%d of %d enemies in this world, over all its fights." % [found["count"], found["total"]]
+	add_child(row)
+	var say := func(words: String, icons: Array) -> void:
+		var label := UiKit.label(words, 15, UiKit.INK)
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 4)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(label)
+		for element: int in icons:
+			row.add_child(MultView.element_icon(element, 18))
+	var names := func(list: Array) -> String:
+		return " and ".join(list.map(func(e: int) -> String: return CardData.element_name(e as CardData.Element)))
+	say.call("Most enemies here: %s" % names.call(elements), elements)
+	say.call("   Strong against them: %s" % names.call(counters), counters)
 
 
 ## The fights side by side, centred.
