@@ -58,6 +58,8 @@ func _build() -> void:
 		stats.name = "Stats"
 		stats.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(stats)
+		if entry.has("passive"):
+			_add_passive(column, card, entry["passive"])
 		if entry.has("ultimate"):
 			_add_legendary(column, card)
 	if entry.has("detonates"):
@@ -92,6 +94,16 @@ func _build() -> void:
 		if card.uses_kit():
 			_add_word(button, options[i])
 		row.add_child(button)
+
+
+## A merged hero already got a random PASSIVE with this level: name it, its text on hover.
+func _add_passive(column: Control, card: CardInstance, perk: PerkData) -> void:
+	var line := UiKit.label("Got a PASSIVE: %s" % perk.display_name, 18, UiKit.SAND)
+	line.name = "GotPassive"
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_STOP
+	line.tooltip_text = perk.text_for(HeroStats.for_texts(card))
+	column.add_child(line)
 
 
 ## The ULTIMATE a hero gets at level 3, in gold above the choices; a merged hero has two.
