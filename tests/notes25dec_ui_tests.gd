@@ -1,0 +1,58 @@
+extends RefCounted
+## Davy's notes of 25 Dec, the UI half: no item slot for the Warrior, even choices in the
+## level-up picker, formula and stat colors. Part of tests/run_tests.gd.
+
+var t ## The test run: check() and lib.
+var state: Node
+
+
+func _init(p_tests) -> void:
+	t = p_tests
+	state = t.root.get_node("RunState")
+
+
+func run() -> void:
+	_test_no_item_slot()
+	await _test_even_choices()
+	_test_rules_colors()
+
+
+func _test_no_item_slot() -> void:
+	state.start_run(t.lib.classes[&"warrior"], 1)
+	var screen: GDScript = load("res://scripts/ui/equip_screen.gd")
+	var had: int = state.you.slots
+	state.you.slots = 0
+	t.check(not screen.shown_heroes().has(state.you), "no item panel without slots")
+	state.you.slots = 1
+	t.check(screen.shown_heroes().has(state.you), "a panel with a slot")
+	state.you.slots = had
+
+
+func _test_even_choices() -> void:
+	var card: CardInstance = state.heroes()[0] if not state.heroes().is_empty() else CardInstance.new(t.lib.cards[&"bloomtender"])
+	var options: Array[PerkData] = []
+	for text: String in ["Short.", "A much longer text that takes several lines in the box, and then some more words to fill it up.", "Mid text on two lines or so."]:
+		var perk := PerkData.new()
+		perk.display_name = "Choice"
+		perk.description = text
+		options.append(perk)
+	state.pending_level_ups.assign([{"card": card, "options": options}])
+	var picker: Control = load("res://scripts/ui/level_up_picker.gd").new()
+	t.root.add_child(picker)
+	for i in 3:
+		await t.process_frame
+	var sizes := {}
+	for i in 3:
+		sizes[(picker.find_child("Option_%d" % i, true, false) as Control).size] = true
+	t.check(sizes.size() == 1, "every choice has the same size: %s" % [sizes.keys()])
+	picker.free()
+	state.pending_level_ups.clear()
+
+
+func _test_rules_colors() -> void:
+	var made := RulesText.bbcode("Heals 23 (1.5 x MAGIC). Gain Strength and Crit, ATTACK.")
+	t.check(made.contains("[font_size=13]("), "a formula is smaller")
+	for part: Array in [["MAGIC", RulesText.MAGIC_TEXT], ["ATTACK", RulesText.ATTACK_TEXT],
+			["Strength", RulesText.ATTACK_TEXT], ["Crit", RulesText.CRIT_TEXT]]:
+		t.check(made.contains("[color=#%s]%s[/color]" % [(part[1] as Color).to_html(false), part[0]]), "color of " + part[0])
+		t.check(RulesText.contrast(part[1], UiKit.DEEP_TEAL) >= 4.5, part[0] + " reads")

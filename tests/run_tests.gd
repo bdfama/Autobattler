@@ -217,6 +217,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: await _test_skill_aiming())
 	if _mine(): await _test_charm_ui()
 	if _mine(): await preload("res://tests/charm_ui_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/notes25dec_ui_tests.gd").new(self).run() # notes25dec_ui
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/map_choice_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
@@ -940,6 +941,8 @@ func _test_team_screen() -> void:
 		_check_reachable(screen, "%d heroes" % count)
 
 	# Gear: from the bag to a hero, to you, back to the bag.
+	run.player_class = lib.classes[&"mage"] # David wears no items.
+	run._update_you_slots()
 	var gear := CardInstance.new(_plain_gear(1, 0))
 	run.deck.append(gear)
 	var tab: Control = screen.heroes_tab
@@ -956,6 +959,8 @@ func _test_team_screen() -> void:
 	var slot: Object = tab.find_child("Slot_0", true, false)
 	slot.right_clicked.emit(slot)
 	check(run.you.items.is_empty() and run.bag().has(gear), "right click empties the slot")
+	run.player_class = lib.classes[&"warrior"]
+	run._update_you_slots()
 
 	# Merging: a Nature hero onto a Mech hero asks in a popup.
 	run.merges_left = 1 # A new run has none before its first fight.
@@ -1891,6 +1896,24 @@ func _test_you_and_gem_lock() -> void:
 	run.act = 9
 	run._update_you_slots()
 	check(you.slots == lib.rules.you_max_slots, "your slots are capped")
+	var belt: RelicData = lib.relics[&"spare_belt"]
+	var no_heroes: Array[CardInstance] = []
+	run.player_class = lib.classes[&"mage"]
+	check(run._relic_useful(belt, no_heroes), "the Mage is offered a slot relic")
+	# David: no slots, what You wore goes back to the bag (also an old save, settle_class on load).
+	var worn: CardInstance = you.items[0]
+	worn.locked = true
+	run.player_class = lib.classes[&"warrior"]
+	run.settle_class()
+	check(you.slots == 0 and you.items.is_empty() and run.bag().has(worn) and not worn.locked,
+			"David's items go back to the bag")
+	check(not run.equip(worn, you) and not run.equip(worn, you, 0) and run.gear_refusal(worn, you) != "",
+			"David can't wear items")
+	run.add_relic(belt)
+	check(you.slots == 0, "a slot relic gives David no slot")
+	run.relics.clear()
+	check(not run._relic_useful(belt, no_heroes), "David is not offered a slot relic")
+	run.player_class = null
 	run.map.clear()
 	run.act = 1
 
@@ -2520,14 +2543,16 @@ func _with_hero_pairs(test: Callable) -> void:
 
 
 func _without_mult_gain(test: Callable) -> void:
-	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_bridge, lib.rules.mult_opposite]
+	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_bridge, lib.rules.mult_opposite, lib.rules.mult_bridge_card]
 	lib.rules.mult_same = 0.0
 	lib.rules.mult_bridge = 0.0
 	lib.rules.mult_opposite = 0.0
+	lib.rules.mult_bridge_card = 0.0
 	test.call()
 	lib.rules.mult_same = before[0]
 	lib.rules.mult_bridge = before[1]
 	lib.rules.mult_opposite = before[2]
+	lib.rules.mult_bridge_card = before[3]
 
 
 func _events_of(events: Array[Dictionary], type: String) -> Array:

@@ -364,8 +364,8 @@ func text_fits() -> bool:
 
 
 func _add_slots(hero: CardInstance) -> void:
-	if hero.offstage:
-		return # Only gives its skill cards, so it holds no gear.
+	if hero.offstage or hero.is_you and hero.item_slots() <= 0:
+		return # Holds no gear.
 	# Four slots fill the row; more (relics, later acts) get smaller.
 	var count := maxi(RunState.max_level_of(hero.data) if hero.data != null else RunState.rules.max_level, hero.item_slots())
 	var pitch := SLOT_SIDE + 16.0

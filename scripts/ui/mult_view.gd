@@ -6,7 +6,7 @@ extends Control
 ## at its seat (CharmBar), not here. Hover: what built it and what each element does next.
 
 const SIZE := Vector2(150, 94)
-const RULE := "Chain: same element +%s, opposite +%s, after a Bridge +%s.\nBridge: fits everything.\nDetonate: double Mult, then start over.\nA wrong element breaks the combo."
+const RULE := "Chain: same element +%s, opposite +%s, after a Bridge +%s.\nBridge: fits everything, +%s.\nDetonate: double Mult, then start over.\nA wrong element breaks the combo."
 const FONT_MIN := 58
 const FONT_MAX := 76
 ## Value at which the number has its full size.
@@ -275,7 +275,7 @@ func show_sealed(element: int) -> void:
 static func rule_text() -> String:
 	var rules := CardDB.rules
 	var factor := rules.mult_gain_factor(RunState.act)
-	return RULE % [number_of(rules.mult_same * factor), number_of(rules.mult_opposite * factor), number_of(rules.mult_bridge * factor)]
+	return RULE % [number_of(rules.mult_same * factor), number_of(rules.mult_opposite * factor), number_of(rules.mult_bridge * factor), number_of(rules.mult_bridge_card * factor)]
 
 
 static func fitting(mult: TeamMult) -> Array:

@@ -209,7 +209,8 @@ static func shown_heroes() -> Array[CardInstance]:
 		for hero in RunState.heroes():
 			if hero.item_slots() > 0 and RunState.is_on_board(hero) == on_field:
 				listed.append(hero)
-	listed.append(RunState.you)
+	if RunState.you.item_slots() > 0:
+		listed.append(RunState.you)
 	return listed
 
 

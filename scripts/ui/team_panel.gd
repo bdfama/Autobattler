@@ -297,7 +297,7 @@ func _refresh_list() -> void:
 		icon.clicked.connect(_on_hero_clicked)
 		icon.can_drop_check = func(i: PieceIcon, data: Dictionary) -> bool:
 			var card: CardInstance = data.get("card")
-			return _is_gear(card) or (_is_hero(card) and card != i.piece and not i.piece.is_you)
+			return (_is_gear(card) and not _no_gear(i.piece)) or (_is_hero(card) and card != i.piece and not i.piece.is_you)
 		icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void: drop_on_hero(data["card"], i.piece))
 	for gear in RunState.bag():
 		var icon := _add_icon(_bag, gear, 0)
@@ -527,6 +527,11 @@ static func _is_gear(piece: CardInstance) -> bool:
 	return piece != null and not piece.is_you and piece.data.is_gear()
 
 
+## The Warrior holds no items: no drop or click target.
+static func _no_gear(piece: CardInstance) -> bool:
+	return piece.is_you and piece.item_slots() <= 0
+
+
 static func _is_hero(piece: CardInstance) -> bool:
 	return piece != null and not piece.is_you and piece.data.kind == CardData.Kind.HERO
 
@@ -538,7 +543,7 @@ static func _is_fusion(a: CardInstance, b: CardInstance) -> bool:
 
 
 func _on_hero_clicked(icon: PieceIcon) -> void:
-	if _is_gear(held):
+	if _is_gear(held) and not _no_gear(icon.piece):
 		equip(held, icon.piece)
 		return
 	if _is_hero(held) and held != icon.piece and not icon.piece.is_you:

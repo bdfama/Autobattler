@@ -23,6 +23,8 @@ func _init(p_tests) -> void:
 func run() -> void:
 	var had_charms_enabled: bool = t.lib.rules.charms_enabled
 	t.lib.rules.charms_enabled = true
+	var bridge_card: float = t.lib.rules.mult_bridge_card
+	t.lib.rules.mult_bridge_card = 0.0 # These count what charms give; a Bridge is only the card they count.
 	_test_each_charm()
 	_test_times_and_wipes()
 	_test_guards()
@@ -30,6 +32,7 @@ func run() -> void:
 	_test_windows()
 	_test_mirror()
 	_test_order_and_determinism()
+	t.lib.rules.mult_bridge_card = bridge_card
 	t.lib.rules.charms_enabled = had_charms_enabled
 
 
