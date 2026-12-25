@@ -16,7 +16,7 @@ const TEXT_X := 36.0
 const TEXT_WIDTH := 318.0
 const TITLE_WIDTH := 218.0 ## Between the corner ornaments.
 const TEXT_TOP := 172.0
-const TEXT_BOTTOM := 500.0
+const TEXT_BOTTOM := 512.0
 const BODY_X := 48.0 ## The body text stays clear of the corner ornaments, further in than the lines above.
 const BODY_WIDTH := 296.0
 const BIGGEST_TEXT := 21
@@ -307,7 +307,7 @@ func _build_info() -> Control:
 	title.add_theme_font_size_override("font_size", 38)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card.add_child(title) # Before fitting, so the title font is known.
-	UiKit.fit_label(title, TITLE_WIDTH, 20)
+	UiKit.fit_label(title, TITLE_WIDTH, 16)
 	title.position = Vector2((INFO_CARD.size.x - TITLE_WIDTH) / 2.0, 38)
 	title.size = Vector2(TITLE_WIDTH, 40)
 	var sub := _line(card, 77, 26)
@@ -319,7 +319,8 @@ func _build_info() -> Control:
 		words.append(CardData.rarity_name(rarity))
 	if _info["element"] != CardData.Element.NEUTRAL:
 		words.append(CardData.element_name(_info["element"]))
-	sub.add_child(UiKit.label(" · ".join(words), 17, UiKit.MUTED))
+	var kind := UiKit.label(" · ".join(words), 17, UiKit.MUTED)
+	sub.add_child(kind)
 	var origin: CardInstance.Origin = _info["origin"]
 	if origin != CardInstance.Origin.NONE:
 		var badge := UiKit.origin_badge(origin)
@@ -331,6 +332,9 @@ func _build_info() -> Control:
 		var up := UiKit.heading("→ Lv %d" % _info["level"], 17, UiKit.BETTER)
 		up.name = "LevelUp"
 		sub.add_child(up)
+	# What stands beside the words keeps its size.
+	var beside := sub.get_combined_minimum_size().x - kind.get_combined_minimum_size().x
+	UiKit.fit_label(kind, TEXT_WIDTH - beside, 13)
 
 	var band := Panel.new()
 	band.name = "Strip"
