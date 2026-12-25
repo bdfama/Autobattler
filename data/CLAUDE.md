@@ -33,6 +33,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 
 ## Spells
 - `data/cards/spells/` = 9 older spells, `data/cards/spells/set/` = the 100 of the Nature + Mech set, icons in `art/cards/spells/` (square, only the icon on a transparent background; `CardFace.back_of(element)` draws the glow behind it).
+- `data/cards/spells/builds/` = 17 cards for the example builds: 11 payoffs (Detonates that grow with attacks, Burn, Block, Thorns, kills...) and 6 helpers. They borrow the icons of similar cards. Measure with `tests/balance/builds.gd` (decks in `builds.json`).
 - The card text is generated from the effects; `flavor_text` is Davy's sentence (hover text). `spell_group` gives the bonuses of levels 2-4.
 - Common / Rare cost 1 energy, Epic 2, Legendary 3. Cards have no number of uses. `aim_shape` circle, row or column; radius: one unit 0.8,
   3x3 1.6, "all" 3.7 (a whole side when aimed at its middle), row or column 0.9 = two lines.

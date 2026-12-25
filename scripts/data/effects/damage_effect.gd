@@ -27,10 +27,15 @@ func exact_amount(level: int) -> float:
 	return amount + per_level * level
 
 
+## What it does to this target right now; the damage preview asks this too.
+func amount_against(_sim: BattleSim, _target: BattleUnit, level: int) -> float:
+	return exact_amount(level)
+
+
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	for i in hits:
 		for t in sim.effect_targets(source, self, focus):
-			sim.deal_damage(source, t, exact_amount(level), false, sim.hit_options(self))
+			sim.deal_damage(source, t, amount_against(sim, t, level), false, sim.hit_options(self))
 
 
 func describe(level: int) -> String:

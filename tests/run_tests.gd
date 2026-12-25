@@ -150,6 +150,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/fusion_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/reach_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/build_card_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/pick_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_battle_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fight_screen_tests.gd").new(self).run()

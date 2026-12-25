@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/magma_eruption.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/count_damage_effect.gd" id="count_damage_effect"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("count_damage_effect")
+amount = 26
+per_level = 26
+target = 2
+count = 7
+per_count = 5.0
+per_count_level = 5.0
+
+[resource]
+script = ExtResource("c")
+id = &"burn_it_down"
+display_name = "Burn It Down"
+element = 3
+combo_type = 2
+rarity = 2
+cost = 2
+art = ExtResource("a")
+flavor_text = "Nothing left to put out."
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])
+aim_radius = 2.6
