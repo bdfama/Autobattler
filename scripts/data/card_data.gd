@@ -148,7 +148,14 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var shelved: bool = false
 
 ## StatModEffect keys that only matter to a unit that attacks or casts.
-const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "dealt", "hit", "reaction"]
+const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "hit", "leech", "reaction_hit"]
+
+## The level bonuses of spells in points (BattleSim); the mark points grow with card_power.
+const LEVEL_MARK := 6
+const LEVEL_MARK_HIGH := 12
+const LEVEL_LOW_HEAL := 8 ## Extra below half HP.
+const LEVEL_MEND := 8
+const LEVEL_HEAL_CUT := 10
 
 ## A merged spell (merge_of): the two cards it was made of, else empty. Never saved as a file.
 var halves: Array[CardData] = []
@@ -322,15 +329,15 @@ func level_bonus_text(level: int) -> String:
 	var parts: PackedStringArray = []
 	match spell_group:
 		SpellGroup.DAMAGE:
-			parts.append("marks react +%d%%" % (30 if level >= 4 else 15))
+			parts.append("marks react +%d damage" % (LEVEL_MARK_HIGH if level >= 4 else LEVEL_MARK))
 			if level >= 3:
 				parts.append("+15% ignores Block")
 			if level >= 4:
 				parts.append("20% Crit")
 		SpellGroup.HEALING:
-			parts.append("+10% below half HP")
+			parts.append("+%d below half HP" % LEVEL_LOW_HEAL)
 			if level >= 3:
-				parts.append("heals 5% of max HP over 1 turn")
+				parts.append("heals %d HP over 1 turn" % LEVEL_MEND)
 			if level >= 4:
 				parts.append("cleanses 1, overheal becomes Block")
 		SpellGroup.BUFF:
@@ -340,7 +347,7 @@ func level_bonus_text(level: int) -> String:
 				parts.append("kills renew it")
 		SpellGroup.DEBUFF:
 			if level >= 3:
-				parts.append("-20% healing")
+				parts.append("enemies get %d less from heals" % LEVEL_HEAL_CUT)
 			if level >= 4:
 				parts.append("jumps once on death")
 	return "Bonus: %s." % ", ".join(parts) if not parts.is_empty() else ""

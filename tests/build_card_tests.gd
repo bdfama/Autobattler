@@ -129,5 +129,5 @@ func _test_helpers() -> void:
 
 
 func _test_texts() -> void:
-	t.check(t.card("open_vein").build_description(1).contains("You lose 10%"), "a text about You")
+	t.check(t.card("open_vein").build_description(1).contains("You lose %d HP" % PlayerHp.to_hp(10)), "a text about You")
 	t.check(t.card("burn_it_down").build_description(1).contains(" for each Burn on the target"), "the text names what it counts")

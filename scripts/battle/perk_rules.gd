@@ -7,13 +7,13 @@ const ECHO_EVERY := 2
 const STAND_TURNS := 1
 const EXECUTE_BELOW := 16
 const RICOCHET_SHARE := 0.5
-const GIANT_SHARE := 0.015
-const SLOW_BURN_PER_TURN := 0.15
+const GIANT_DAMAGE := 135 ## Per hero level: 1.5% of a world 2 boss, halved.
+const SLOW_BURN_PER_TURN := 3 ## Points per hero level and passed turn.
 const FIRST_STUN_TURNS := 0.5
 const PHASE_TURNS := 2
 const THIEF_MANA := 6
-const CORE_SHARE := 0.7
-const REAPER_HEAL := 0.2
+const CORE_DAMAGE := 65 ## Per hero level.
+const REAPER_HEAL := 18 ## Per hero level.
 
 ## Heroes that fight on (Last Stand).
 var _standing: Array[BattleUnit] = []
@@ -69,15 +69,16 @@ func on_tick(sim: BattleSim) -> void:
 
 # ---------------------------------------------------------------- damage
 
-## Slow Burn.
-func damage_factor(sim: BattleSim, source: BattleUnit) -> float:
-	if not _has(source, &"slow_burn"):
-		return 1.0
-	var passed := sim.turn - 1
-	if passed > 0 and not source.flags.has("p_burning"):
+## Slow Burn: points on every hit (FlatHits).
+func slow_burn_points(sim: BattleSim, source: BattleUnit) -> int:
+	return SLOW_BURN_PER_TURN * source.level * (sim.turn - 1) if _has(source, &"slow_burn") else 0
+
+
+## Reports Slow Burn the first time it adds something.
+func note_slow_burn(sim: BattleSim, source: BattleUnit) -> void:
+	if slow_burn_points(sim, source) > 0 and not source.flags.has("p_burning"):
 		source.flags["p_burning"] = true
 		_fire(sim, source, &"slow_burn")
-	return 1.0 + SLOW_BURN_PER_TURN * passed
 
 
 ## First Blood.
@@ -150,7 +151,7 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 		_fire(sim, unit, &"giant_slayer")
 		var previous := sim._source
 		sim._source = _source(unit, &"giant_slayer")
-		sim.lose_hp(foe, maxi(int(round(foe.max_hp * GIANT_SHARE)), 1), "Giant Slayer", unit)
+		sim.lose_hp(foe, GIANT_DAMAGE * unit.level, "Giant Slayer", unit)
 		sim._source = previous
 	if _has(unit, &"ricochet") and not sim.finished:
 		var next: BattleUnit = null
@@ -217,7 +218,7 @@ func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 		sim._emit("mana", {"unit": killer.id, "mana": killer.mana, "max_mana": killer.max_mana})
 		_fire(sim, killer, &"reaper")
 		_with_source(sim, killer, &"reaper", func() -> void:
-			sim.heal(killer, maxi(int(round(killer.max_hp * REAPER_HEAL)), 1), killer))
+			sim.heal(killer, REAPER_HEAL * killer.level, killer))
 		if not _reaped.has(killer):
 			_reaped.append(killer)
 
@@ -227,7 +228,7 @@ func _explode(sim: BattleSim, blast: Dictionary) -> void:
 	if sim.finished:
 		return
 	_fire(sim, unit, &"unstable_core")
-	var amount := maxi(int(round(unit.max_hp * CORE_SHARE)), 1)
+	var amount := CORE_DAMAGE * unit.level
 	for foe in sim.living(BattleSim.Team.ENEMY):
 		if BattleSim.cells_apart(foe.cell, blast["cell"]) <= 1:
 			var previous := sim._source

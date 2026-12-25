@@ -7,10 +7,9 @@ const LOW_HP := 40
 
 @export var amount: float = 8
 @export var per_level: float = 4
-## Also heals this percent of the HP each target misses.
-@export var missing_percent: int = 0
-## Percent extra on targets below LOW_HP.
+## HP extra on targets below LOW_HP.
 @export var low_bonus: int = 0
+@export var low_bonus_per_level: int = 0
 
 
 func _init() -> void:
@@ -27,11 +26,15 @@ func exact_amount(level: int) -> float:
 	return amount + per_level * level
 
 
+func get_low_bonus(level: int) -> int:
+	return low_bonus + low_bonus_per_level * level
+
+
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	for t in sim.effect_targets(source, self, focus):
-		var value := exact_amount(level) + (t.max_hp - t.hp) * missing_percent / 100.0
-		if low_bonus != 0 and t.hp * 100 < t.max_hp * LOW_HP:
-			value *= 1.0 + low_bonus / 100.0
+		var value := exact_amount(level)
+		if t.hp * 100 < t.max_hp * LOW_HP:
+			value += get_low_bonus(level)
 		sim.spell_heal(t, int(round(value)))
 
 
@@ -46,8 +49,6 @@ func describe(level: int) -> String:
 func describe_in(level: int, circle: bool) -> String:
 	var text := "Heal %d%s" % [shown(get_amount(level)), circle_suffix() if circle else target_suffix()]
 	var extras: PackedStringArray = []
-	if missing_percent > 0:
-		extras.append("+%d%% of missing HP" % missing_percent)
-	if low_bonus > 0:
-		extras.append("+%d%% below %d%% HP" % [low_bonus, LOW_HP])
+	if get_low_bonus(level) > 0:
+		extras.append("+%d below %d%% HP" % [shown(get_low_bonus(level)), LOW_HP])
 	return text + (" (%s)" % ", ".join(extras) if not extras.is_empty() else "")

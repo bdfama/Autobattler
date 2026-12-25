@@ -11,7 +11,7 @@ const RULES: Array[StringName] = [&"spreading_fire", &"fire_splash", &"battle_fl
 const SPLASH_SHARE := 0.5
 const FLAME_STRENGTH := 5
 const TOUCH_POISON := 3
-const TIDE_STEP := 0.1
+const TIDE_POINTS := 6 ## Per hero level, for each Water card played before.
 const PRISM_SHARE := 0.5
 const GENERATOR_STRENGTH := 10
 const PIERCE_EVERY := 3
@@ -20,7 +20,7 @@ const BARK_START := 5
 const BARK_TURN := 2
 const GLOW_STRENGTH := 5
 const EVERGREEN_REGEN := 3
-const LONE_FACTOR := 1.5
+const LONE_POINTS := 9 ## Per hero level.
 const HUNT_GOLD := 5
 const ANCESTRAL_STRENGTH := 5
 const OATH_EVERY := 3
@@ -182,11 +182,10 @@ func burn_stays(sim: BattleSim, unit: BattleUnit) -> bool:
 
 # ---------------------------------------------------------------- cards and skills
 
-## Rising Tide: factor on everything of `element`.
-func water_factor(sim: BattleSim, element: int) -> float:
-	if element != CardData.Element.WATER or _owner(sim, &"rising_tide") == null:
-		return 1.0
-	return 1.0 + TIDE_STEP * _water_played
+## Rising Tide: points on every hit of a card of `element`.
+func water_points(sim: BattleSim, element: int) -> int:
+	var owner := _owner(sim, &"rising_tide") if element == CardData.Element.WATER else null
+	return 0 if owner == null else TIDE_POINTS * owner.level * _water_played
 
 
 ## Prism: the first card of each turn once more at this share; 0 = no.
@@ -243,11 +242,12 @@ func on_skill(sim: BattleSim, unit: BattleUnit) -> void:
 
 # ---------------------------------------------------------------- hits
 
-func damage_factor(sim: BattleSim, source: BattleUnit) -> float:
+## Lone Hunter: points on every hit while no hero stands beside it.
+func lone_points(sim: BattleSim, source: BattleUnit) -> int:
 	if not _has(source, &"lone_hunter"):
-		return 1.0
+		return 0
 	var alone := _heroes(sim).all(func(u: BattleUnit) -> bool: return u == source or BattleSim.cells_apart(u.cell, source.cell) > 1)
-	return LONE_FACTOR if alone else 1.0
+	return LONE_POINTS * source.level if alone else 0
 
 
 ## Swift Strikes: the first attack of each turn.
