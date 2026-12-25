@@ -42,10 +42,10 @@ func _test_equipping() -> void:
 		and button.get_node("EquipMark/Count").text == "2", "the Equip button counts the loose skills")
 	button.pressed.emit()
 	t.check(screen.phase == screen.Phase.EQUIP and equip.visible, "Equip opens the equip screen")
-	t.check(equip.cards.size() == 3, "a panel per hero and one for you")
+	t.check(equip.cards.size() == 2, "a panel per hero, none for you without slots")
 	t.check(equip.cards[0].find_child("Tag", true, false).text == "On field"
-		and equip.cards[1].find_child("Tag", true, false).text == "Bench" and equip.cards[2].piece.is_you,
-		"those on the field first, then the bench, then you")
+		and equip.cards[1].find_child("Tag", true, false).text == "Bench",
+		"those on the field first, then the bench")
 	t.check(equip.pulsing(), "loose skills with a free slot pulse")
 	var hero: CardInstance = equip.cards[0].piece
 	var gear: CardInstance = equip.tiles[0].piece
@@ -115,7 +115,7 @@ func _test_row_and_back() -> void:
 	screen.free()
 
 
-## Eight panels on the equip screen, many cards in the row, nothing over the You bar or buttons.
+## A panel per hero on the equip screen, many cards in the row, nothing over the You bar or buttons.
 func _test_full_house() -> void:
 	var on_field := {}
 	for i in 7:
@@ -125,7 +125,7 @@ func _test_full_house() -> void:
 	var equip: Control = screen._team.equip_screen
 	screen.open_equip()
 	await t.process_frame
-	t.check(equip.cards.size() == 9, "nine panels")
+	t.check(equip.cards.size() == 8, "eight panels")
 	var area: Rect2 = equip.find_child("Heroes", true, false).get_global_rect()
 	t.check(equip.cards.slice(0, 8).all(func(c: Control) -> bool: return area.grow(1).encloses(c.get_global_rect())),
 		"eight fit without scrolling")

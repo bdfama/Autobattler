@@ -93,7 +93,7 @@
     "hearts": "Talking at a campfire and winning elites and bosses together gives hearts. 1 heart: the hero starts with half its mana. 2: once per fight it catches a heavy hit meant for You. 3, one hero per run: you share its bond_skill, a card that can be played once per fight. The dialogue is not in this export."
   },
   "skill_cards": {
-    "what": "Skill cards go into the slots of a hero (as many as its level) or of You ({you_slots} slots, 1 more per world, at most {you_max_slots}).",
+    "what": "Skill cards go into the slots of a hero (as many as its level) or, for the Mage only, of You ({you_slots} slots, 1 more per world, at most {you_max_slots}).",
     "active": "Has effects. Cast when the mana of the holder is full.",
     "cost": "Skill cards cost no energy.",
     "passive": "Has no effects, only bonuses (bonus_attack, bonus_crit, item_on_hit_effects, every_n_attacks...). Always works. The bonuses are multiplied by the level.",

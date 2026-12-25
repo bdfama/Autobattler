@@ -14,7 +14,7 @@ extends Resource
 enum Kind { HERO, SPELL, ITEM, PLAYER, CURSE, SKILL }
 enum Element { NEUTRAL, WATER, EARTH, FIRE, DARK, LIGHT, LIGHTNING }
 ## How a card acts on the combo (TeamMult). CHAIN: fits after the same or the opposite element and
-## raises the Mult. BRIDGE: always fits, adds nothing, and lets the next Chain card have any
+## raises the Mult. BRIDGE: always fits, adds a little (GameRules.mult_bridge_card), and lets the next Chain card have any
 ## element. DETONATE: hits with double the Mult and ends the combo.
 enum ComboType { CHAIN, BRIDGE, DETONATE }
 enum Rarity { COMMON, UNCOMMON, RARE, LEGENDARY, EPIC }

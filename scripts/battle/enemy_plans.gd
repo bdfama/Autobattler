@@ -115,7 +115,7 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 	var wheel := sim.relic_rules.wheel(sim, source, target, source.element) if sim.relic_rules != null \
 		else BattleSim.element_factor(sim.rules, source.element, target.element)
 	damage = sim._target_side(damage, source, target, source.element, {}, wheel)
-	if basic and target.is_commander and sim.skill_rules.draws(source):
+	if target.is_commander and sim.skill_rules.draws(source):
 		damage *= sim.skill_rules.strike_share()
 	return maxi(roundi(damage), 0)
 
@@ -132,6 +132,7 @@ static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 			var targets: Array[BattleUnit] = []
 			if effect.target == Effect.Target.RANDOM_ENEMY:
 				targets.assign(aims.slice(0, effect.target_count))
+				targets = sim.skill_rules.aimed_at(sim, unit, targets)
 				aims = aims.slice(effect.target_count)
 			else:
 				targets = sim.get_targets(unit, effect.target, focus, effect.target_count)

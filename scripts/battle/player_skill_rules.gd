@@ -135,17 +135,25 @@ func ready_skill(sim: BattleSim, hero: BattleUnit) -> void:
 
 # ---------------------------------------------------------------- Come at Me
 
-## Whether this enemy goes for You this turn, whatever it hunts. It strikes from where it stands.
+## Whether this enemy goes for You this turn, whatever it hunts. It strikes from where it stands, and its
+## harmful skills come to You too.
 func draws(unit: BattleUnit) -> bool:
 	return taunting and unit.team == BattleSim.Team.ENEMY and not unit.summoned
 
 
-## The share of an attack that still reaches You.
+## Whom a skill of `source` reaches of the `targets` of your side: You, once however many there were.
+func aimed_at(sim: BattleSim, source: BattleUnit, targets: Array[BattleUnit]) -> Array[BattleUnit]:
+	if targets.is_empty() or not draws(source) or not sim.commander.is_alive():
+		return targets
+	return [sim.commander] as Array[BattleUnit]
+
+
+## The share of a hit that still reaches You.
 func strike_share() -> float:
 	return 1.0 - _taunt_effect.at("less") / 100.0 if taunting else 1.0
 
 
-## `amount` is the attack as it would hit a hero.
+## `amount` is the hit as it would hit a hero.
 func strike_back(sim: BattleSim, source: BattleUnit, amount: float) -> void:
 	if not source.is_alive():
 		return

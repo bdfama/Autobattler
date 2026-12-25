@@ -259,7 +259,8 @@ func _build_ui() -> void:
 	_you_bar.clicked.connect(_on_you_clicked)
 	_you_bar.can_drop_check = func(data: Dictionary) -> bool:
 		var card: CardInstance = data.get("card")
-		return preparing() and card != null and card.data.is_gear() and not RunState.you.items.has(card)
+		return preparing() and card != null and card.data.is_gear() and RunState.you.item_slots() > 0 \
+			and not RunState.you.items.has(card)
 	_you_bar.on_drop = func(data: Dictionary) -> void: _team.equip(data["card"], RunState.you)
 	add_child(_you_bar)
 	_you_figure.setup(RunState.player_class.figure, _you_bar)
@@ -1647,7 +1648,7 @@ func _flash_relic(event: Dictionary) -> void:
 
 
 func _on_held_changed(piece: CardInstance) -> void:
-	_you_bar.set_highlight(piece != null and piece.data.is_gear())
+	_you_bar.set_highlight(piece != null and piece.data.is_gear() and RunState.you.item_slots() > 0)
 	_update_spots(_carried(), get_global_mouse_position())
 	_update_hint()
 	_sync_prep_ui()
@@ -1773,7 +1774,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 
 
 func _on_you_clicked() -> void:
-	if _team.held != null and _team.held.data.is_gear() and preparing():
+	if _team.held != null and _team.held.data.is_gear() and preparing() and RunState.you.item_slots() > 0:
 		_team.equip(_team.held, RunState.you)
 		return
 	_team.put_down()

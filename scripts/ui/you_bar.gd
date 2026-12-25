@@ -44,7 +44,8 @@ func setup() -> YouBar:
 	position = PlateArt.YOU_AT
 	size = SIZE
 	custom_minimum_size = SIZE
-	tooltip_text = "%s: click for your stats and gear." % PlayerClassData.you_name()
+	tooltip_text = "%s: click for your stats%s." % [PlayerClassData.you_name(),
+		" and gear" if RunState.you != null and RunState.you.item_slots() > 0 else ""]
 	_add_portrait()
 	_hp = ProgressBar.new()
 	_hp.show_percentage = false

@@ -539,6 +539,8 @@ func _test_mirror_boss_skills() -> void:
 
 
 func _test_second_moon_and_totality() -> void:
+	var bridge_card: float = t.lib.rules.mult_bridge_card
+	t.lib.rules.mult_bridge_card = 0.0 # Both skills are Bridges; here only their own share counts.
 	var losses := {}
 	for id in ["", "echo", "attunement"]:
 		var sim := _fight(["meteor", id] if id != "" else ["meteor"])
@@ -577,6 +579,7 @@ func _test_second_moon_and_totality() -> void:
 	had = _foes(sim).map(func(u: BattleUnit) -> int: return u.hp)
 	sim.play_spell(CardInstance.new(t.card("fireball")), null, Vector2(0, 0))
 	t.check(range(had.size()).all(func(i: int) -> bool: return _foes(sim)[i].hp < had[i]), "an aimed card has no edge")
+	t.lib.rules.mult_bridge_card = bridge_card
 
 
 func _test_eclipse() -> void:

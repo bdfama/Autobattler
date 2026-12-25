@@ -225,10 +225,10 @@ func _order_panel() -> void:
 	var panel := _box("Order", ORDER_BOX, "Card order builds your Mult")
 	var rules := CardDB.rules
 	panel.tooltip_text = ("All your damage is multiplied by the Mult.\nChain: same element +%s, opposite element +%s, a new element after a Bridge +%s.\n"
-		+ "Bridge: always fits and keeps the Mult. Two elements it links have an extra effect of their own.\n"
+		+ "Bridge: always fits and adds +%s. Two elements it links have an extra effect of their own.\n"
 		+ "Detonate: hits with x%s of the Mult, then the combo starts over.\n"
 		+ "A wrong element breaks the combo: the Mult you built is gone, but the combo of the two elements goes off once.") \
-		% [_number(rules.mult_same), _number(rules.mult_opposite), _number(rules.mult_bridge), _number(rules.detonate_factor)]
+		% [_number(rules.mult_same), _number(rules.mult_opposite), _number(rules.mult_bridge), _number(rules.mult_bridge_card), _number(rules.detonate_factor)]
 	var row := HBoxContainer.new()
 	row.name = "Example"
 	row.position = Vector2(20, 46)

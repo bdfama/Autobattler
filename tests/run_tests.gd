@@ -95,6 +95,8 @@ func _initialize() -> void:
 	if _mine(): _without_mult_gain(_test_reactions)
 	if _mine(): _test_combo_types()
 	if _mine(): _test_player_skills()
+	if _mine(): _test_come_at_me_skills()
+	if _mine(): _test_bridge_card_mult()
 	if _mine(): await _with_templates(func() -> void: await _test_player_skill_bar())
 	if _mine(): _test_mult_damage()
 	if _mine(): _test_mult_gain()
@@ -210,10 +212,12 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
 	if _mine(): await load("res://tests/card_find_ui_tests.gd").new(self).run() # card find screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
+	if _mine(): preload("res://tests/guide_size_tests.gd").new().run(self) # guides
 	if _mine(): await _test_mult_view()
 	if _mine(): await _with_templates(func() -> void: await _test_skill_aiming())
 	if _mine(): await _test_charm_ui()
 	if _mine(): await preload("res://tests/charm_ui_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/notes25dec_ui_tests.gd").new(self).run() # notes25dec_ui
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/map_choice_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
@@ -937,6 +941,8 @@ func _test_team_screen() -> void:
 		_check_reachable(screen, "%d heroes" % count)
 
 	# Gear: from the bag to a hero, to you, back to the bag.
+	run.player_class = lib.classes[&"mage"] # David wears no items.
+	run._update_you_slots()
 	var gear := CardInstance.new(_plain_gear(1, 0))
 	run.deck.append(gear)
 	var tab: Control = screen.heroes_tab
@@ -953,6 +959,8 @@ func _test_team_screen() -> void:
 	var slot: Object = tab.find_child("Slot_0", true, false)
 	slot.right_clicked.emit(slot)
 	check(run.you.items.is_empty() and run.bag().has(gear), "right click empties the slot")
+	run.player_class = lib.classes[&"warrior"]
+	run._update_you_slots()
 
 	# Merging: a Nature hero onto a Mech hero asks in a popup.
 	run.merges_left = 1 # A new run has none before its first fight.
@@ -1888,6 +1896,24 @@ func _test_you_and_gem_lock() -> void:
 	run.act = 9
 	run._update_you_slots()
 	check(you.slots == lib.rules.you_max_slots, "your slots are capped")
+	var belt: RelicData = lib.relics[&"spare_belt"]
+	var no_heroes: Array[CardInstance] = []
+	run.player_class = lib.classes[&"mage"]
+	check(run._relic_useful(belt, no_heroes), "the Mage is offered a slot relic")
+	# David: no slots, what You wore goes back to the bag (also an old save, settle_class on load).
+	var worn: CardInstance = you.items[0]
+	worn.locked = true
+	run.player_class = lib.classes[&"warrior"]
+	run.settle_class()
+	check(you.slots == 0 and you.items.is_empty() and run.bag().has(worn) and not worn.locked,
+			"David's items go back to the bag")
+	check(not run.equip(worn, you) and not run.equip(worn, you, 0) and run.gear_refusal(worn, you) != "",
+			"David can't wear items")
+	run.add_relic(belt)
+	check(you.slots == 0, "a slot relic gives David no slot")
+	run.relics.clear()
+	check(not run._relic_useful(belt, no_heroes), "David is not offered a slot relic")
+	run.player_class = null
 	run.map.clear()
 	run.act = 1
 
@@ -2074,11 +2100,11 @@ func _test_combo_types() -> void:
 	check(not mult.bridged and mult.last_element == CardData.Element.NEUTRAL, "a Bridge without a combo starts nothing")
 	mult.count_card(fire, 1)
 	mult.count_card(water, 1, bridge)
-	check(mult.bridged and mult.last_element == fire and is_equal_approx(mult.value(), 1.2), "a Bridge keeps the Mult and adds nothing")
+	check(mult.bridged and mult.last_element == fire and is_equal_approx(mult.value(), 1.2 + lib.rules.mult_bridge_card * 2.0), "a Bridge keeps the Mult and adds a little")
 	check(mult.fits(earth) and mult.link_of(earth) == {"kind": &"bridge", "from": fire, "to": earth} and mult.link_of(water).is_empty(),
 		"after a Bridge everything fits, opposites need no link")
 	mult.count_card(earth, 1)
-	check(is_equal_approx(mult.value(), 1.2 + lib.rules.mult_bridge) and not mult.bridged and mult.streak == 2, "a new element over a Bridge")
+	check(is_equal_approx(mult.value(), 1.2 + lib.rules.mult_bridge_card * 2.0 + lib.rules.mult_bridge) and not mult.bridged and mult.streak == 2, "a new element over a Bridge")
 	check(mult.link_of(fire)["kind"] == &"break" and mult.link_of(fire, detonate).is_empty(), "only a Chain card breaks")
 	var before := mult.value()
 	mult.count_card(water, 1, detonate)
@@ -2153,8 +2179,10 @@ func _test_player_skills() -> void:
 	sim.mult.count_card(CardData.Element.FIRE, 1)
 	sim.mult.count_card(CardData.Element.WATER, 1)
 	var value := sim.mult.value()
-	check(sim.outlook(sim.player_skills[1])["after"] == value and sim.play_player_skill(1) and sim.mult.value() == value and sim.mult.bridged,
-		"the Bridge keeps the Mult")
+	var after: float = sim.outlook(sim.player_skills[1])["after"]
+	check(is_equal_approx(after, value + lib.rules.mult_bridge_card) and sim.play_player_skill(1) and is_equal_approx(sim.mult.value(), after)
+		and sim.mult.bridged, "the Bridge keeps the Mult and adds a little")
+	value = after
 	var hp := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> int: return u.hp)
 	check(sim.play_player_skill(0) and sim.mult.value() == 1.0, "the Detonate ends it")
 	var hurt := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> int: return u.hp)
@@ -2166,6 +2194,77 @@ func _test_player_skills() -> void:
 	var later := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
 	later.use_player_skills((lib.classes[&"mage"] as PlayerClassData).skills)
 	check(later.player_skills[0].level == 3, "they grow with the world")
+
+
+func _test_bridge_card_mult() -> void:
+	var fire := CardData.Element.FIRE
+	var bridge := CardData.ComboType.BRIDGE
+	var emit := func(_type: String, _data: Dictionary) -> void: pass
+	var small := lib.rules.mult_bridge_card
+	var mult := TeamMult.new(lib.rules, emit)
+	check(small > 0.0 and is_equal_approx(mult.preview(fire, 1, bridge), 1.0 + small) and mult.value() == 1.0, "the preview shows the Bridge gain")
+	mult.count_card(fire, 1, bridge)
+	check(is_equal_approx(mult.value(), 1.0 + small), "a Bridge gives a little, also without a combo")
+	mult.scale_gains(2.0)
+	check(is_equal_approx(mult.preview(fire, 1, bridge), 1.0 + small * 3.0), "it grows with the world")
+	mult.muted_element = fire
+	check(is_equal_approx(mult.preview(fire, 1, bridge), mult.value()), "a muted element gives nothing")
+	mult.bridge_pays = true
+	check(is_equal_approx(mult.preview(fire, 1, bridge), mult.value()), "also with Halo Bridge")
+	mult.muted_element = -1
+	check(mult.preview(fire, 1, bridge) - mult.value() > small * 2.0, "Halo Bridge still gives the most")
+
+
+## Come at Me: the harmful skills of enemies and bosses hit You instead of your heroes, once per skill.
+func _test_come_at_me_skills() -> void:
+	var come: CardData = lib.player_skills[&"iron_thorns"]
+	var sim := _spell_sim()
+	sim.use_player_skills([come] as Array[CardData])
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	foe.ability_effects.assign([_make(DamageEffect.new(), {"amount": 40, "target": Effect.Target.ALL_ENEMIES}),
+		_make(DamageEffect.new(), {"amount": 10, "target": Effect.Target.RANDOM_ENEMY}),
+		_make(ApplyStatusEffect.new(), {"status": BattleUnit.Status.POISON, "stacks": 2, "target": Effect.Target.ALL_ENEMIES})])
+	foe.ability_name = "Test Skill"
+	foe.max_mana = 100
+	foe.mana = 100
+	sim.commander.max_hp = 10000
+	sim.commander.hp = 10000
+	sim.start()
+	sim.player_skills[0].level = 1
+	sim.skill_rules.use(sim, PlayerSkillRules.effect_of(come), 1)
+	foe.mana = foe.max_mana
+	var heroes := sim.living(BattleSim.Team.PLAYER)
+	var hp := heroes.map(func(u: BattleUnit) -> int: return u.hp)
+	EnemyPlans.draw_targets(sim)
+	var planned: Array = EnemyPlans.of(sim, foe)["skills"][0]["targets"]
+	check(planned.size() == 1 and planned[0]["unit"] == sim.commander, "the plan shows the skill on You")
+	var foe_hp := foe.hp
+	sim.take_events()
+	sim.cast_all(foe)
+	var hits := _events_of(sim.take_events(), "damage").filter(func(e: Dictionary) -> bool: return e["source"] == foe.id)
+	check(hits.size() == 2 and hits.all(func(e: Dictionary) -> bool: return e["target"] == sim.commander.id),
+		"a skill on all and a random one hit You, once each")
+	check(heroes.map(func(u: BattleUnit) -> int: return u.hp) == hp
+		and heroes.all(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.POISON) == 0),
+		"and nothing reaches the heroes")
+	check(sim.commander.get_status(BattleUnit.Status.POISON) == 2, "its debuff lands on You")
+	check(hits.size() == 2 and hits[0]["amount"] + hits[0]["blocked"] + hits[1]["amount"] + hits[1]["blocked"]
+		== planned[0]["damage"], "the less applies, as the plan says")
+	check(foe.hp < foe_hp, "and the skill is hit back")
+
+	var boss: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	var skills := BossSkills.new()
+	skills.boss = boss
+	for id: StringName in [&"duel", &"molten_shell", &"magma_breath"]:
+		var skill := BossSkillData.new()
+		skill.id = id
+		var planned_on := skills.planned_hits(sim, skill)
+		check(planned_on.size() == 1 and planned_on[0][0] == sim.commander, "%s goes for You" % id)
+	sim.skill_rules.on_turn_end(sim)
+	sim.cast_all(boss)
+	foe.mana = foe.max_mana
+	sim.cast_all(foe)
+	check(heroes.any(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.POISON) > 0), "after the turn the heroes are hit again")
 
 
 func _test_player_skill_bar() -> void:
@@ -2444,14 +2543,16 @@ func _with_hero_pairs(test: Callable) -> void:
 
 
 func _without_mult_gain(test: Callable) -> void:
-	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_bridge, lib.rules.mult_opposite]
+	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_bridge, lib.rules.mult_opposite, lib.rules.mult_bridge_card]
 	lib.rules.mult_same = 0.0
 	lib.rules.mult_bridge = 0.0
 	lib.rules.mult_opposite = 0.0
+	lib.rules.mult_bridge_card = 0.0
 	test.call()
 	lib.rules.mult_same = before[0]
 	lib.rules.mult_bridge = before[1]
 	lib.rules.mult_opposite = before[2]
+	lib.rules.mult_bridge_card = before[3]
 
 
 func _events_of(events: Array[Dictionary], type: String) -> Array:

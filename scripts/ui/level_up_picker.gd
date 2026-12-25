@@ -18,7 +18,11 @@ static func open_if_pending(parent: Control, on_finished: Callable = Callable())
 	return picker
 
 
+const OPTION_WIDTH := 250.0
+const OPTION_TEXT := 210.0
+
 var _root: Control
+var _buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -29,6 +33,7 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	_buttons.clear()
 	if _root != null:
 		_root.queue_free()
 	_root = Control.new()
@@ -118,7 +123,8 @@ func _hero_column(card: CardInstance) -> Control:
 
 func _option_button(title: String, text: String, index: int) -> Button:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(220, 96)
+	button.name = "Option_%d" % index
+	button.custom_minimum_size = Vector2(OPTION_WIDTH, 96)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.add_theme_stylebox_override("normal", UiKit.panel_style(UiKit.BLUE_DARK, UiKit.ORANGE, 3))
 	button.add_theme_stylebox_override("hover", UiKit.panel_style(UiKit.DEEP_TEAL, UiKit.SAND, 4))
@@ -127,7 +133,6 @@ func _option_button(title: String, text: String, index: int) -> Button:
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 	box.add_theme_constant_override("separation", 6)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
 	var name_label := UiKit.heading(title, 20, UiKit.SAND)
@@ -136,12 +141,21 @@ func _option_button(title: String, text: String, index: int) -> Button:
 	box.add_child(name_label)
 	button.tooltip_text = text
 	box.add_child(RulesText.create(text, RunState.pending_level_ups[0]["card"].data.element,
-		180, 16, UiKit.INK, true))
+		OPTION_TEXT, 16, UiKit.INK, true))
 	# Buttons don't grow with their children, so follow the text's height.
-	var fit := func() -> void: button.custom_minimum_size.y = maxf(box.get_combined_minimum_size().y + 40, 96)
-	box.minimum_size_changed.connect(fit)
-	fit.call()
+	_buttons.append(button)
+	box.minimum_size_changed.connect(_even_out)
+	_even_out()
 	return button
+
+
+## All choices are as tall as the one with the most text.
+func _even_out() -> void:
+	var tall := 96.0
+	for button in _buttons:
+		tall = maxf(tall, button.get_child(0).get_combined_minimum_size().y + 40.0)
+	for button in _buttons:
+		button.custom_minimum_size.y = tall
 
 
 func _pick(index: int) -> void:

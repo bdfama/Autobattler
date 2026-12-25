@@ -18,6 +18,10 @@ const ELEMENT_TEXT := {
 	CardData.Element.LIGHT: Color("ffe27a"),
 	CardData.Element.LIGHTNING: Color("8ff2e4"),
 }
+const FORMULA_SCALE := 0.8 ## "(1.5 x MAGIC)" reads as a side note.
+static var MAGIC_TEXT := readable(Color("a45cff"))
+static var ATTACK_TEXT := readable(Color("3d9bff")) ## ATTACK and Strength.
+static var CRIT_TEXT := readable(Color("ff3b3b"))
 const ICON := "res://art/cards/icon_%s.png"
 const ELEMENT_WORDS := "water|earth|fire|dark|lightning|light"
 const STATUS_WORDS := "burn(?:ing)?|poison(?:ed)?|regen|strength|weak|thorns|stun(?:ned)?|shock(?:ed)?"
@@ -113,6 +117,8 @@ static func _element_of(word: String) -> CardData.Element:
 
 static func _status_color(word: String) -> Color:
 	var lower := word.to_lower()
+	if lower == "strength":
+		return ATTACK_TEXT
 	for status: int in BattleUnit.STATUS_NAMES:
 		if lower.begins_with(String(BattleUnit.STATUS_NAMES[status]).to_lower().left(4)):
 			return readable(UnitToken.STATUS_COLORS[status])
@@ -124,7 +130,7 @@ static func _term_color(word: String) -> Color:
 		"Mult":
 			return UiKit.GOLD
 		"Crit":
-			return VALUE
+			return CRIT_TEXT
 		"Block":
 			return BLOCK
 	return _status_color(word)
@@ -133,6 +139,8 @@ static func _term_color(word: String) -> Color:
 static func _pattern() -> RegEx:
 	if _regex == null:
 		var parts: PackedStringArray = [
+			"(?<fx>\\([^()]*?(?:\\d x |% of )[^()]*?\\b(?:MAGIC|ATTACK|DEFENSE|HP)\\b[^()]*\\))",
+			"\\b(?<stat>MAGIC|ATTACK)\\b",
 			"(?<dn>\\+?\\d+) (?<de>(?i:%s))(?= damage\\b)" % ELEMENT_WORDS,
 			"(?<hw>\\b(?i:heals?)) (?<hn>\\+?\\d+%?)",
 			"(?<bn>\\+?\\d+%?) (?<bw>(?i:block))\\b",
@@ -155,7 +163,11 @@ static func _markup(line: String, element: CardData.Element, size: int) -> Strin
 	for found in _pattern().search_all(line):
 		out += _escape(line.substr(at, found.get_start() - at))
 		at = found.get_end()
-		if found.get_start("dn") >= 0:
+		if found.get_start("fx") >= 0:
+			out += "[font_size=%d]%s[/font_size]" % [roundi(size * FORMULA_SCALE), _stats(found.get_string("fx"))]
+		elif found.get_start("stat") >= 0:
+			out += _stats(found.get_string("stat"))
+		elif found.get_start("dn") >= 0:
 			var named := _element_of(found.get_string("de"))
 			out += _paint(found.get_string("dn"), ELEMENT_TEXT[named], true) + element_icon(named, size)
 		elif found.get_start("hn") >= 0:
@@ -183,3 +195,8 @@ static func _markup(line: String, element: CardData.Element, size: int) -> Strin
 			var word := found.get_string("kw")
 			out += _paint(word, MANA if word.to_lower() == "mana" else BLOCK)
 	return out + _escape(line.substr(at))
+
+
+## A formula with its MAGIC and ATTACK in their own color.
+static func _stats(text: String) -> String:
+	return _escape(text).replace("MAGIC", _paint("MAGIC", MAGIC_TEXT)).replace("ATTACK", _paint("ATTACK", ATTACK_TEXT))

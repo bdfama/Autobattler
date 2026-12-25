@@ -61,7 +61,8 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
 	side.add_theme_constant_override("separation", 8)
 	side.add_child(_stats(unit, hero.is_you))
-	side.add_child(_gear(hero))
+	if not hero.is_you or hero.item_slots() > 0:
+		side.add_child(_gear(hero))
 	row.add_child(side)
 	# Unwrapped text can stretch the panel for a moment; it never shrinks by itself.
 	set_deferred(&"size", custom_minimum_size)
@@ -122,7 +123,7 @@ static func blocks_of(hero: CardInstance, stats: BattleUnit) -> Array:
 static func _you_blocks(you: CardInstance, stats: BattleUnit) -> Array:
 	var blocks := _cast_blocks(stats)
 	blocks.append_array(_passive_blocks(you))
-	if you.items.is_empty():
+	if you.items.is_empty() and you.item_slots() > 0:
 		blocks.append(_block("Give yourself a skill to fight along.", CardData.Element.NEUTRAL))
 	return blocks
 

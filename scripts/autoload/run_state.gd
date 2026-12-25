@@ -1884,8 +1884,9 @@ func _fill_companions() -> void:
 
 
 ## After loading a run: one from before a class stopped placing heroes takes them off the board,
-## with their gear back in the bag.
+## with their gear back in the bag. Also empties You of a class that no longer wears items.
 func settle_class() -> void:
+	_update_you_slots()
 	if places_heroes():
 		return
 	var changed_class := false
@@ -2048,6 +2049,8 @@ func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> Str
 	if gear.part != null:
 		pieces.append(gear.part)
 	if hero.is_you:
+		if not you_wears_items():
+			return "You can't wear items."
 		return "Only a hero can use %s." % gear.get_display_name() if pieces.any(func(c: CardData) -> bool: return c.gear_rule != &"") else ""
 	if not hero.uses_kit():
 		return ""
@@ -2133,7 +2136,13 @@ func has_locked_gear() -> bool:
 	return _holders().any(func(h: CardInstance) -> bool: return h.items.any(func(i: CardInstance) -> bool: return i.locked))
 
 
-## Slots of `you`: more per act (up to the maximum) plus relic slots. Overflow goes to the bag.
+## False for a class whose Player has no item slots at all.
+func you_wears_items() -> bool:
+	return player_class == null or player_class.you_wears_items
+
+
+## Slots of `you`: more per act (up to the maximum) plus relic slots, none for a class that
+## doesn't wear items. Overflow goes to the bag.
 func _update_you_slots() -> void:
 	if you == null:
 		return
@@ -2142,7 +2151,7 @@ func _update_you_slots() -> void:
 		for effect in relic.effects:
 			if effect != null and effect.has_method(&"you_slots"):
 				count += int(effect.call(&"you_slots"))
-	you.slots = maxi(count, 0)
+	you.slots = maxi(count, 0) if you_wears_items() else 0
 	while you.items.size() > you.slots:
 		var dropped: CardInstance = you.items.pop_back()
 		dropped.locked = false
@@ -3384,6 +3393,8 @@ func _draw_relics(from: Array[RelicData], count: int) -> Array[RelicData]:
 ## False if none of `owned_heroes` can use the relic.
 func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
 	if owned_heroes.is_empty() and relic.needs_heroes:
+		return false
+	if not you_wears_items() and relic.only_adds_you_slots():
 		return false
 	for effect in relic.effects:
 		if effect is SwapCardRelicEffect and find_instance(effect.from) == null:
