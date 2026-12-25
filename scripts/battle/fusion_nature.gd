@@ -319,7 +319,8 @@ func _rainbow(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Batt
 		if not hit.has(next):
 			hit.append(next)
 		core.step(sim, made, "bounce", [next], [from, next.cell])
-		made["reacted"] = sim.isolated_hit(unit, next, _amount(made, "damage_power"), elements[i % elements.size()],
+		var amount := _amount(made, "damage_power") + (SkillLines.extra(sim, made, next) if data is HeroMoveData else 0)
+		made["reacted"] = sim.isolated_hit(unit, next, amount, elements[i % elements.size()],
 			made["magic"], made["source"], made["reacted"], true)
 	return hit
 

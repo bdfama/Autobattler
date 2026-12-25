@@ -12,11 +12,9 @@ const SECTIONS := [
 ]
 ## Distance between the centers of two tiles on a shelf.
 const SPACING := 152.0
-## From the top of the sign to the tiles, and the height of a place (tile, price and the
-## "Fits your build" mark under it).
+## From the top of the sign to the tiles, and the height of a place (tile and price).
 const SIGN_STEP := 36.0
 const SLOT_HEIGHT := 184.0
-const FITS_AT := OfferTile.SIDE + 34.0
 ## Room between two shelves, and between two things on the counter.
 const SHELF_GAP := 16.0
 const COUNTER_LEFT := 70.0
@@ -189,22 +187,8 @@ func _fill_card(slot: Control, key: String, index: int) -> void:
 		slot.add_child(_price_plate(-1, full if _roster_full(card) else "Max level"))
 		return
 	slot.add_child(_price_plate(card.get_shop_price()))
-	_mark_fits(slot, card)
 
 
-## Under the price of an offer that goes with your build.
-func _mark_fits(slot: Control, thing: Resource) -> void:
-	if not RunState.fits_build(thing):
-		return
-	var mark := OfferTile.fits_mark()
-	# Only in the tree the theme's font gives the real size.
-	mark.ready.connect(func() -> void:
-		mark.size = mark.get_combined_minimum_size()
-		mark.position = Vector2(roundf((OfferTile.SIDE - mark.size.x) / 2.0), FITS_AT))
-	slot.add_child(mark)
-
-
-## A hero of yours that died, to buy back as it was.
 func _fill_fallen(slot: Control, index: int) -> void:
 	slot.name = "Offer_fallen_%d" % index
 	if _sold.has("fallen%d" % index):
@@ -248,7 +232,6 @@ func _fill_relic(slot: Control, index: int) -> void:
 	slot.add_child(tile)
 	_mark_locked(tile)
 	slot.add_child(_price_plate(RunState.relic_price(relic)))
-	_mark_fits(slot, relic)
 
 
 func _fill_pack(slot: Control, index: int) -> void:

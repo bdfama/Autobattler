@@ -15,8 +15,8 @@ target = 0
 [resource]
 script = ExtResource("c")
 id = &"thorn_prick"
-display_name = "Thorn Prick"
-element = 2
+display_name = "Venom Prick"
+element = 4
 rarity = 0
 cost = 1
 art = ExtResource("a")

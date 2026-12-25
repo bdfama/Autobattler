@@ -15,7 +15,7 @@ multiplier = 1.5
 script = ExtResource("2")
 rule = &"conductor"
 values = {"every": 2.0}
-text = "Every 2nd Lightning card in a fight goes off again for free"
+text = "Every 2nd Lightning card or SKILL in a fight goes off again for free"
 needs = "element:6|cards:6"
 on_dice = false
 

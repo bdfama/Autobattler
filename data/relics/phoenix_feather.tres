@@ -9,7 +9,7 @@
 script = ExtResource("2")
 rule = &"phoenix"
 values = {"burn": 2.0}
-text = "Every Fire card also gives {burn} Burn to the enemies it hits. If it hits none, the nearest enemy gets it."
+text = "Every Fire card or SKILL also gives {burn} Burn to the enemies it hits. If it hits none, the nearest enemy gets it."
 needs = "element:3|cards:3"
 on_dice = false
 

@@ -261,6 +261,8 @@ func _block_view(entry: Dictionary) -> Control:
 
 ## Ability and on-hit passive of a hero, plus those of the hero merged into it.
 static func hero_lines(hero: CardInstance) -> PackedStringArray:
+	if hero.uses_kit():
+		return PackedStringArray(SkillText.rows(hero).map(func(r: Dictionary) -> String: return "%s: %s" % [r["title"], r["text"]]))
 	if hero.data.unit.hero_class != null:
 		return hero.skill_lines()
 	var lines := _unit_lines(hero.data.unit, hero.level)

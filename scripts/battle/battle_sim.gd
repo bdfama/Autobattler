@@ -162,6 +162,7 @@ var _own_choices: Dictionary = {}
 var _total: bool = false
 ## What happened so far, for cards that grow with a build.
 var counts := FightCounts.new()
+var surges := ElementSurges.new(self)
 var _hero_count: int = 0
 var world: int = 1 ## World of the fight, at least 1.
 ## A relic already saved a hero this fight.
@@ -1273,6 +1274,7 @@ func step() -> Array[Dictionary]:
 			_act(unit)
 	if _you_fights and commander.is_alive() and not finished:
 		_act_you()
+	surges.check()
 	_check_end()
 	_sync_spots()
 	if not finished and tick % turn_ticks() == 0:
@@ -1575,6 +1577,7 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	counts.cards_this_turn += 1
 	if hero_rules != null and from_hand and not finished:
 		hero_rules.on_card(self, card)
+	surges.check()
 	_check_end()
 	_sync_spots()
 	return true
@@ -2590,6 +2593,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 		_emit("steer", {"unit": unit.id, "target": order.id})
 	ultimates.on_played(self, &"hero_skill", card["combo_type"])
 	_count_card(card["element"], 0, card["combo_type"], hero_pairs)
+	SkillCards.played(self, unit)
 	if unit.is_alive() and not finished:
 		# A Detonate keeps the Mult it hits with; the combo itself starts over now.
 		_casting[unit] = {"queued": true, "aim": aim, "factor": mult.hit_value(), "saved": saved, "chosen": _chosen}
@@ -2598,6 +2602,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 		_emit("skill_queued", {"unit": unit.id, "aim": aim})
 	_chosen = null
 	_end_detonate()
+	surges.check()
 	_check_end()
 	_sync_spots()
 	return true
@@ -2915,7 +2920,10 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 		var split := echo.is_empty() and unit.flags.has("split") and not skill.has("fusion")
 		if split:
 			unit.flags.erase("split")
-		cast_hero_skill(unit, skill, 1.0, aim)
+		if echo.is_empty():
+			SkillCards.cast(self, unit, skill, aim)
+		else:
+			cast_hero_skill(unit, skill, 1.0, aim)
 		if split:
 			echo = {"skill": cast_index, "perk": true, "split": true}
 	for cast in unit.skill_casts:
@@ -3846,7 +3854,7 @@ func _cheat_death(target: BattleUnit) -> void:
 
 
 func _saves(target: BattleUnit) -> void:
-	if target.is_alive() or target.team != Team.PLAYER or target.is_commander:
+	if target.is_alive() or target.team != Team.PLAYER or target.is_commander or surges.save(target):
 		return
 	if relic_rules != null and relic_rules.save(self, target):
 		return
@@ -4185,6 +4193,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	_record_damage(source, target, blocked + shielded + removed, damage_type(_reaction_element if _reacting else element, _magic),
 		wheel, base_blocked + base_shielded + base_removed)
 	counts.on_hit(source, target, blocked + shielded + removed, _magic and not basic_attack, crit)
+	counts.last_element[target.id] = element
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked, "shielded": shielded,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit, "basic": basic_attack,
 		"effect": signi(int(signf(wheel - 1.0)))})
@@ -4562,6 +4571,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 	_cheat_death(target)
 	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
 	counts.on_loss(source, target, removed, cause)
+	counts.last_element[target.id] = CardData.Element.DARK if cause == "Poison" else CardData.Element.NEUTRAL
 	if relic_rules != null and (cause == "Burn" or cause == "Poison"):
 		relic_rules.after_dot(self, source, base_removed)
 	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})
