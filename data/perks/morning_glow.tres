@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"morning_glow"
 display_name = "Morning Glow"
-description = "Each heal also gives that hero 5 Strength."
+description = "Each heal also gives that hero 2 Strength per level of this hero."
 for_items = false
 stackable = false
 rule = &"morning_glow"

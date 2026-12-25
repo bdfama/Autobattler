@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"generator"
 display_name = "Generator"
-description = "Each SKILL of your team gives this hero 10 Strength."
+description = "Each SKILL of your team gives this hero 3 Strength per level."
 for_items = false
 stackable = false
 rule = &"generator"

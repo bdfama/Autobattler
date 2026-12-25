@@ -10,7 +10,7 @@ enum Status {
 	BURN = 0, ## When the turn ends: lose BURN_POWER HP per point, then all of it is gone.
 	POISON = 1, ## When the turn ends: lose POISON_POWER HP per point, then -1 point. Takes more damage meanwhile.
 	REGEN = 2, ## When the turn ends: heal REGEN_POWER HP per point, then -1 point.
-	STRENGTH = 3, ## Points of Strength (see strength_factor). Lasts the whole fight.
+	STRENGTH = 3, ## Points of Strength (+1 damage per hit, FlatHits). Lasts the whole fight.
 	WEAK = 4, ## Deal 35% less damage. -1 when a turn ends.
 	THORNS = 5, ## When hit, deal THORNS_POWER damage per point back to the attacker.
 	SILENCE = 6, ## The skill bar gets no progress. -1 when a turn ends.
@@ -23,9 +23,6 @@ const BURN_POWER := 3
 const POISON_POWER := 1
 const REGEN_POWER := 2
 const THORNS_POWER := 1
-## Strength points that come from a share of HP, attack or Block: these flat numbers are five
-## times as small as the points, which stayed.
-const POINTS_PER_FLAT := 5.0
 const STATUS_NAMES := {
 	Status.BURN: "Burn",
 	Status.POISON: "Poison",
@@ -69,7 +66,7 @@ var move_ticks: int = 5
 var attack_range: int = 1
 var on_hit_effects: Array[Effect] = []
 var crit_chance: int = 0 ## Percent.
-## Every hit deals 1% more damage per point (may be below 0), on top of the Strength status.
+## Every hit deals 1 more damage per point (may be below 0), on top of the Strength status.
 var strength: int = 0
 ## Block the unit brings to the fight; only the whole part counts.
 var start_block: float = 0.0
@@ -220,10 +217,6 @@ func change_status(status: Status, amount: int) -> void:
 func strength_total() -> int:
 	return strength + get_status(Status.STRENGTH)
 
-
-## Factor on every hit of this unit; never below 0.
-func strength_factor() -> float:
-	return maxf(1.0 + strength_total() / 100.0, 0.0)
 
 
 ## Adds (or with a negative amount removes) one of the timed HeroSkill.Buff stats.

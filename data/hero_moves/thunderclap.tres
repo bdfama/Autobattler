@@ -13,4 +13,4 @@ pick = 1
 combo_type = 0
 cost = 1
 description = "Land beside an enemy: {damage} damage {damage_sum} and 1 Shock to everything around it. {strength} Strength for each enemy hit."
-values = {"damage_power": 2.0, "strength": 10.0}
+values = {"damage_power": 2.0, "strength": 8.0}

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"battle_flame"
 display_name = "Battle Flame"
-description = "Each Fire card gives all heroes 5 Strength."
+description = "Each Fire card gives all heroes 2 Strength per level of this hero."
 for_items = false
 stackable = false
 rule = &"battle_flame"

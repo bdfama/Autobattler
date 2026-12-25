@@ -17,7 +17,7 @@ extends Resource
 
 @export_group("Unit stats")
 @export var hp_per_level: int = 0 ## HP for each level of the hero.
-@export var strength: int = 0 ## Strength points for the unit (1 point = +1% on every hit).
+@export var strength_per_level: int = 0 ## Strength for each level of the hero (+1 damage per hit per point).
 @export var attacks_per_turn: float = 0.0 ## Extra attacks per turn.
 @export var start_block: int = 0
 ## Status the unit starts each fight with (Thorns, Regen, Strength...).
@@ -59,8 +59,7 @@ func apply_to_unit(unit: BattleUnit) -> void:
 	if hp_per_level != 0:
 		unit.max_hp += hp_per_level * unit.level
 		unit.hp = unit.max_hp
-	if strength != 0:
-		unit.strength += strength
+	unit.strength += strength_per_level * unit.level
 	unit.bonus_hits += attacks_per_turn
 	if start_block > 0:
 		unit.block += start_block
@@ -85,8 +84,8 @@ func build_description() -> String:
 	var parts: PackedStringArray = []
 	if hp_per_level != 0:
 		parts.append("+%d HP per hero level" % hp_per_level)
-	if strength != 0:
-		parts.append("+%d Strength" % strength)
+	if strength_per_level != 0:
+		parts.append("+%d Strength per hero level" % strength_per_level)
 	if attacks_per_turn != 0.0:
 		parts.append(GameRules.attacks_text(attacks_per_turn))
 	if start_block > 0:

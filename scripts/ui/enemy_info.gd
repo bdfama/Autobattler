@@ -240,7 +240,7 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 		BattleUnit.Status.REGEN:
 			return "heals %d HP when the turn ends, then one point less." % (stacks * BattleUnit.REGEN_POWER)
 		BattleUnit.Status.STRENGTH:
-			return "every hit deals %d%% %s damage." % [absi(stacks), "more" if stacks >= 0 else "less"]
+			return "every hit deals %d %s damage." % [absi(stacks), "more" if stacks >= 0 else "less"]
 		BattleUnit.Status.WEAK:
 			return "deals 35% less damage."
 		BattleUnit.Status.THORNS:

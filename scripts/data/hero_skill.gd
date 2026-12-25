@@ -13,9 +13,9 @@ const DAMAGE_FACTOR := 3.0
 const BUFF_NAMES := {
 	Buff.STRENGTH: "Strength", Buff.REGEN: "Regen", Buff.BLOCK: "Block", Buff.THORNS: "Thorns", Buff.CRIT: "Crit",
 }
-## Points of Strength and percent of Crit at level 1; +25% of it per level.
+## Points of Strength per level; percent of Crit at level 1, +25% of it per level.
 ## Regen and Thorns scale with skill power instead, Block is a count (buff_amount).
-const BUFF_AMOUNTS := {Buff.STRENGTH: 24, Buff.REGEN: 0, Buff.BLOCK: 0, Buff.THORNS: 0, Buff.CRIT: 20}
+const BUFF_AMOUNTS := {Buff.STRENGTH: 8, Buff.REGEN: 0, Buff.BLOCK: 0, Buff.THORNS: 0, Buff.CRIT: 20}
 ## Regen: share of the skill power that the buff is worth.
 const BUFF_POWER := 0.5
 ## Skill power per point of Thorns.
@@ -146,10 +146,12 @@ static func buff_amount(buff: Buff, level: int, power: float = 0.0, share: float
 			return dot_stacks(power * BUFF_POWER * share, BattleUnit.Status.REGEN)
 		Buff.THORNS:
 			return maxi(int(round(power * share / THORNS_POWER)), 1)
+	if buff == Buff.STRENGTH:
+		return BUFF_AMOUNTS[buff] * level
 	return int(round(BUFF_AMOUNTS.get(buff, 0) * (1.0 + 0.25 * (level - 1))))
 
 
-## "+24 Strength", "+20% Crit", "1 Block".
+## "+8 Strength", "+20% Crit", "1 Block".
 static func buff_text(buff: Buff, value: int) -> String:
 	match buff:
 		Buff.STRENGTH:

@@ -13,4 +13,4 @@ pick = 1
 combo_type = 2
 cost = 2
 description = "Jump into the biggest group for {damage} damage {damage_sum}. Every {step} Strength makes the crater one cell bigger."
-values = {"damage_power": 4.0, "step": 40.0}
+values = {"damage_power": 4.0, "step": 30.0}

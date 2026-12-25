@@ -373,7 +373,7 @@ func _setup_you(floor_number: int, act: int) -> void:
 	for relic in relics:
 		for effect in relic.effects:
 			if effect != null:
-				strength += effect.you_strength(_hero_count)
+				strength += effect.you_strength(_hero_count, world)
 				more_hp += effect.you_hp(world)
 	commander.strength += strength
 	commander.max_hp += more_hp
@@ -4047,7 +4047,7 @@ func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> Ba
 	return best
 
 
-## `basic_attack` hits can crit. The attacker's Strength raises every hit.
+## `basic_attack` hits can crit. The attacker's Strength raises every hit (FlatHits).
 ## `options` come from hit_options() for card and ability effects.
 func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_attack: bool = false,
 		options: Dictionary = {}) -> void:
@@ -4057,7 +4057,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		skill_rules.note_hit(self, source, target, amount)
 		return
 	if target.summoned:
-		var hit := FlatHits.add(self, _scaled_hit(amount) * source.strength_factor(), source, target,
+		var hit := FlatHits.add(self, _scaled_hit(amount), source, target,
 			source.element_of_hit(_current_element, basic_attack))
 		fusion_rules.hurt_summon(self, source, target, int(round(hit)), "", basic_attack)
 		return
@@ -4069,7 +4069,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		element = relic_rules.hit_element(self, source, element, basic_attack)
 		if relic_rules.elements.tracking and target.team == Team.ENEMY:
 			relic_rules.elements.card_hits[target] = true
-	var damage := _scaled_hit(amount) * source.strength_factor()
+	var damage := _scaled_hit(amount)
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= rules.weak_factor
 	# A direct hit of the spell itself: not of a reaction, a relic or a pair skill on the way.

@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="Relic_1"]
 script = ExtResource("2_youxr")
-solo_strength = 30
+solo_strength_per_world = 18
 
 [resource]
 script = ExtResource("3_relic")

@@ -252,7 +252,7 @@ func _setup_hero(_sim: BattleSim, unit: BattleUnit) -> void:
 		for pair: Array in [["hp", "hp"], ["str", "power"]]:
 			_timed.append({"unit": unit, "source": {}, "stat": pair[0], "amount": val(&"forced_fusion", pair[1]), "until": NEVER})
 	if has(&"stat_swap"):
-		unit.strength += int(round(unit.attack * BattleUnit.POINTS_PER_FLAT * val(&"stat_swap", "share") / 100.0))
+		unit.strength += int(round(unit.attack * val(&"stat_swap", "share") / 100.0))
 	if has(&"zero_mana"):
 		unit.max_mana = 0
 		unit.mana = 0
@@ -474,7 +474,7 @@ func _special_stats(sim: BattleSim, unit: BattleUnit, total: Dictionary, opening
 	if has(&"sunset") and not opening and not unit.is_commander:
 		var crit := unit.crit_chance - int(unit.bonus_applied.get("crit", 0)) + float(total.get("crit", 0.0))
 		_sum(total, "crit", -crit)
-		_sum(total, "str", crit * val(&"sunset", "strength"))
+		_sum(total, "str", floorf(crit / val(&"sunset", "crit")) * val(&"sunset", "strength"))
 		_sum(total, "block", val(&"sunset", "block"))
 
 
