@@ -1978,10 +1978,12 @@ func _test_origins_and_merging() -> void:
 	check(keep.get_description().contains("\n"), "hybrid text: " + keep.get_description())
 	check(not run.can_merge_heroes(keep, CardInstance.new(knight_data)), "a hybrid can't merge again")
 	keep.level = 1
-	check(not run.can_acquire(knight_data) and not run.can_acquire(keep.data), "neither half is offered again")
-	run.acquire(knight_data)
+	check(run.can_acquire(keep.data), "the merged hero stays in the pool")
 	run.acquire(keep.data)
-	check(run.heroes().size() == 1 and keep.level == 1, "neither half can be taken again")
+	check(run.heroes().size() == 1 and keep.level == 2, "taking the merged hero levels it")
+	keep.part = card("bloom_engine") # The halves of two different heroes.
+	check(not run.can_acquire(keep.part), "the other half is gone from the pool")
+	keep.part = knight_data
 	check(run.summary().is_empty() == false, "summary runs")
 	run.deck.clear()
 	run.pending_level_ups.clear()

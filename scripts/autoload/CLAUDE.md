@@ -27,7 +27,7 @@
 - Card locks are decided only in `UnlockRules` (+ `GameRules`); offers include locked cards (`run-saves.md`).
 - Heroes owned: `roster_limit()` = `board_limit()` + `rules.bench_places`, at most `rules.roster_size`; old saves keep more.
 - `CardData.on_you_text` follows the class (`player_class` setter): false leaves "On you" out of card texts.
-- Merged hero halves are never offered or taken again (`MergedHalves`).
+- A merge takes both halves out of the hero pool; the merged hero is in it instead, drawn flat (`MergedHalves`).
 - Items and skills exist once per run, at most 1 Legendary per hero (`ItemRules`).
 - The number of worlds comes only from `rules.worlds_per_run`.
 - Keep `choices_ahead()` in step with `finish_battle`, `_offer_*` and `_free_offers`.

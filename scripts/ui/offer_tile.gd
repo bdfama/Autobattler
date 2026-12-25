@@ -60,7 +60,11 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 	var picture := PieceIcon.picture_texture(card)
 	if card.kind != CardData.Kind.HERO and card.art == null and card.is_castable():
 		picture = OfferPopup.card_info(card, level)["picture"]
-	var portrait := PortraitView.create(card.unit, Vector2.ONE * WINDOW, origin) if card.kind == CardData.Kind.HERO else null
+	var merged := MergedHalves.merged_hero(RunState.deck, card) # Offered as it looks now.
+	if merged != null:
+		origin = merged.origin
+	var portrait := PortraitView.create(card.unit, Vector2.ONE * WINDOW, origin, UnitSprite.merged_look(merged)) \
+			if card.kind == CardData.Kind.HERO else null
 	var graded := UiKit.has_rarity(card)
 	var tile := OfferTile.new().setup(null if portrait != null else picture, false, card.rarity if graded else -1)
 	if card.art != null and card.kind != CardData.Kind.HERO:
