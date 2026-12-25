@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"supernova_core"
-text = "Deal 900,000 damage across all runs"
+text = "Deal 120,000 damage across all runs"
 event = &"damage"
-need = 900000
+need = 120000

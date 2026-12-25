@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"orbital_strike"
-text = "Kill 25 enemies with a Detonate across all runs"
+text = "Kill 12 enemies with a Detonate across all runs"
 event = &"detonate_kills"
-need = 25
+need = 12

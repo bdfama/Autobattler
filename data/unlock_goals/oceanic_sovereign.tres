@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"oceanic_sovereign"
-text = "Take 20,000 damage across all runs"
+text = "Take 5,000 damage across all runs"
 event = &"taken"
-need = 20000
+need = 5000

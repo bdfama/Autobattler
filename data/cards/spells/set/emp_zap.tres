@@ -5,6 +5,8 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/emp_zap.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
 
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_block"]
+
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
 status = 6
@@ -19,6 +21,10 @@ turns = 1.0
 turns_per_level = 0.5
 target = 0
 
+[sub_resource type="Resource" id="You_Block"]
+script = ExtResource("x_block")
+target = 11
+
 [resource]
 script = ExtResource("c")
 id = &"emp_zap"
@@ -29,5 +35,5 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Stuns briefly to stop casting."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2"), SubResource("You_Block")])
 aim_radius = 0.8

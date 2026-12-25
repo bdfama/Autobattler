@@ -247,6 +247,7 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bench_run_tests.gd").new(self).run() # bench_run
 	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
+	if _mine(): load("res://tests/money_passive_tests.gd").new(self).run() # money_passive
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()
@@ -655,8 +656,8 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 26 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 40 damage to enemies in the circle.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 36 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 53 damage to enemies in the circle.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "+8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
 
@@ -1299,7 +1300,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 26, "fireball hits a slime for 26")
+	check(slime.hp == slime.max_hp - 36, "fireball hits a slime for 36")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1312,7 +1313,7 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 26, "phoenix feather adds no damage: %d" % lost)
+	check(lost == 36, "phoenix feather adds no damage: %d" % lost)
 	check(fire_sim.units.any(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.BURN) == 2), "phoenix feather gives Burn")
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
@@ -4411,7 +4412,7 @@ func _test_aimed_spells() -> void:
 
 	check(card("mending_light").build_description(1).contains("to the chosen or weakest hero in the circle"), "weakest text")
 	var drain := card("life_drain").build_description(1)
-	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to your weakest hero"), "drain text: " + drain)
+	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to you"), "drain text: " + drain)
 
 
 func _test_light_root_shock() -> void:

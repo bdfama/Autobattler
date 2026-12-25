@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"quantum_haste"
-text = "Attack 700 times across all runs"
+text = "Attack 220 times across all runs"
 event = &"attacks"
-need = 700
+need = 220

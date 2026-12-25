@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("hp_cost_effect")
-amount = 10
+amount = 6
 target = 11
 
 [sub_resource type="Resource" id="E1"]

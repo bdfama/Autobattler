@@ -4,6 +4,8 @@
 - `python3 tests/balance/teams.py hero 2 1 6 400`: random teams of level 2 in act 1, floor 6. Shows how much
   each class (c), element (e) and hero (h) adds to the margin. `pair` does the same for merged heroes.
 - Try a rule without editing files: `SET=enemy_hp_factor=1.2 bash ...` or as the last argument of `teams.py`.
+- `python3 tests/balance/builds.py [N] [seed] [SET]`: whole runs per build style (`BUILD=<style>` in `runs.gd`, choices in `build_plan.gd`),
+  good and weak bot, with win share, HP at the final boss, where runs die and what they end with (48 runs per style and bot, ~3 min).
 - Targets: runs with heroes about 40%, the mage alone 15-20% (high risk, high reward; the warrior is not meant to win without heroes, Davy 2026-12-23); classes within 0.05 margin.
 - `python3 tests/balance/relics.py 150 [relic,relic] [solo]`: every relic in the same fights with and without it, with a team
   that fits it (`solo` = You without heroes). Shows the change in margin (~75 s for all). Aim for +0.02 to +0.15; growth relics
@@ -182,3 +184,10 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   and one upgrade per world boss. David, 144 runs per bot, seeds from 5000, `GOLD=1 GUARD=1`: 4 worlds before 46 / 33% (good / weak); PR 177 (no perks on David's
   spells) alone made that 15 / 13%; now 42 / 27%. The finale stops about half of the good runs that reach him. Gold per world (good) 518 / 522 -> 366 / 258, of it
   earned by heroes and cards 4 / 41 -> 4 / 25. The plan for 3 worlds (`worlds_3.tres`) gives 38 / 22%.
+- `builds.py` / `BUILD=`: the final boss is set by seed (seed % 4, `BOSS=` wins) and `builds.py` prints the clear share per boss.
+  `NOMONEY=1`: build_plan.gd takes no money PASSIVE. Diagnosis of a run: `HAND=1` (energy and cards left per turn), `PERK=card|skill`
+  (level-ups of the plain bot), `KIT=first|never` (hero CARDs first on ties / not played).
+- 2026-12-26, balance round for David (`builds.py 48 9000`, seeds not tuned on, 4 final bosses in turn), good bot before -> after: water 52 -> 79, earth 21 -> 48, fire 6 -> 29,
+  dark 8 -> 40, light 33 -> 77, lightning 21 -> 44, duo 23 -> 58, mixed 35 -> 63, heroes 23 -> 44, spells 19 -> 23, gold 13 -> 38, merge 15 -> 38% (about 14 points of noise per
+  cell). Causes: First Champion sent all 6 random hits to David, and Tidal Guard was the only common Block for him (same deck 25% without, 60% with it). Winners of the final keep
+  about 35-90 HP, not the 25 Davy wants: more boss attack costs the weak builds first. The bot picks cards by Mult, so it can't judge buff cards.

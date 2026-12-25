@@ -23,6 +23,7 @@ var last_sim
 var bites := [] # of this fight: see play_spell
 const UNUSED_SAVE := "user://balance_unused.json"
 var run_seed := 0
+var plan: RefCounted # BUILD=<style> (build_plan.gd); null = the plain bot.
 var saves: GDScript # RunSave needs the autoloads, so it is loaded once they are there.
 var meter := 0.0 # of the ultimate, kept between the fights of a run
 ## METER=1 (meter.py): what would fill the meter of the ultimate, per turn: {"card": 3, "kill": 1, ...}.
@@ -46,25 +47,29 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var solo := OS.get_environment("SOLO") == "1"
 	var caster := is_caster() # Places totems, merges spells, wears its own gear.
 	if caster and OS.get_environment("MERGE") != "0": merge_spells()
-	if not caster and not solo and OS.get_environment("MERGE") != "0":
+	var merge_floor: int = plan.merge_floor() if plan != null else 3
+	if not caster and not solo and (OS.get_environment("MERGE") != "0" or (plan != null and plan.always_merges())):
 		var again := true
-		while again and run.heroes().size() > 3:
+		while again and run.heroes().size() > merge_floor:
 			again = false
 			for a in run.heroes():
 				for b in run.heroes():
 					if not again and run.can_merge_heroes(a, b) and a.level >= b.level: run.merge_heroes(a, b); again = true
-			while run.has_pending_level_up(): run.choose_perk(0)
+			level_ups()
 	if run.bag().size() > 3:
 		var bg: Array = run.bag()
 		if run.can_fuse_skills(bg[0], bg[1]): run.fuse_skills(bg[0], bg[1])
-		while run.has_pending_level_up(): run.choose_perk(0)
+		level_ups()
 	run.settle_board()
 	var layout = run.board_layout() if OS.get_environment("PLAIN") != "1" else null
 	if caster: energy = place_totems(energy, layout)
+	if plan != null: plan.before_placing()
+	var cap: int = run.board_limit() if plan == null else mini(run.board_limit(), plan.hero_cap())
 	var waiting: Array = [] if solo or caster else run.bench()
 	waiting.sort_custom(func(a, b): return a.level > b.level)
+	if plan != null: plan.order(waiting)
 	for h in waiting:
-		if run.place_cost(h) <= energy and run.board.values().filter(func(c): return not c.data.is_totem()).size() < run.board_limit():
+		if run.place_cost(h) <= energy and run.board.values().filter(func(c): return not c.data.is_totem()).size() < cap:
 			var rows := {0: [5, 6], 1: [7], 2: [8, 9]}
 			var done := false
 			for y in rows[h.data.unit.preferred_zone] + [6, 7, 8, 9, 5]:
@@ -100,6 +105,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	dice.seed = run.floor_number() * 1000 + run.act
 	var ignored := {} # Skill cards this player misjudges: played at once, whatever the order.
 	run.lock_gear()
+	var final: bool = plan != null and swap == null and run.is_final_boss()
+	if final: plan.final_hp = run.hp
 	var deck: FightDeck = run.fight_deck()
 	var hand: Array = deck.hand
 	deck.bind(sim) # Extra cost, refusals and hand size of bans and tricks.
@@ -144,7 +151,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			while not sim.finished:
 				var next: CardInstance = guard_card(sim, deck, deck.energy - keep)
-				if next == null: next = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
+				if next == null: next = BattleBot.pick_card(sim, kit_order(hand), deck.energy - keep)
 				var smart := next == null or order >= 1.0 or dice.randf() < order
 				# A good player leaves a card that breaks the combo badly, unless the next draw would not fit.
 				var crowded: bool = deck.held() + deck.hand_size > run.rules.max_hand_size
@@ -174,6 +181,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				for card in sim.ready_skills():
 					if ignored.get(card["unit"], false) and card["playable"] and not sim.finished: sim.play_skill(card["unit"])
 				if not sim.finished and not ignored.values().has(true): BattleBot.play_skills(sim, deck)
+			note_hand(sim, deck)
 			deck.end_turn()
 			sim.end_turn()
 		ev = sim.step()
@@ -189,6 +197,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			"before": meter, "after": sim.ultimate_charge, "used": sim.command_log.filter(func(c): return sim.player_skills[0].data.id == StringName(c.get("card", ""))).size()}))
 	meter = sim.ultimate_charge
 	mults.append([run.act, sim.mult.best])
+	if final: plan.final_left = PlayerHp.to_hp(sim.commander.hp) if sim.winner == "player" else 0
+	if plan != null and sim.winner != "player": plan.lost = "w%dk%dt%d" % [run.act, enc.kind, sim.turn]
 	if swap != null: return "%d %.1f" % [int(sim.winner == "player"), sim.tick / 10.0]
 	if OS.get_environment("PARTS") == "1":
 		var added := 0.0
@@ -223,7 +233,9 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var earned: int = sim.gold_earned() if sim.has_method(&"gold_earned") else 0
 	if sim.winner == "player": run.roll_battle_gold(earned)
 	if sim.winner == "player": run.note_pace(sim.turn, sim.turn * 25.0) # A player takes about 25 s a turn.
+	var held: int = run.gold
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
+	if plan != null: plan.earned += maxi(run.gold - held, 0)
 	if not run.boss_chest.is_empty(): chests.append([last_act, run.boss_chest["grade"]])
 	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards, fast win, chest
 		print("G %d %d %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned, run.last_fast_gold, run.boss_chest.get("gold", 0)])
@@ -309,8 +321,41 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 			for entry in curses: run.remove_card(entry["card"])
 			return 1
 	return 0
+## Every pending level-up: the first option, or what the build likes best.
+func level_ups():
+	while run.has_pending_level_up():
+		if plan != null: plan.choose()
+		else: run.choose_perk(first_of_kind())
+## PERK=card|skill: the plain bot takes that kind of level-up first (else the first option).
+func first_of_kind() -> int:
+	var want := OS.get_environment("PERK")
+	if want == "": return 0
+	var entry: Dictionary = run.pending_level_ups[0]
+	if entry.has("detonates") or entry.has("drop") or entry.has("replace_with"): return 0
+	var options: Array = entry["options"]
+	for i in options.size():
+		if options[i].get(want) != &"": return i
+	return 0
+## HAND=1, per turn before the hand ends: "T seed turn energy_left played_this_turn id:cost:why,..." (why: e energy, r refused, w not worth it, c curse).
+func note_hand(sim, deck: FightDeck) -> void:
+	if OS.get_environment("HAND") != "1": return
+	var left := []
+	for c in deck.hand:
+		var why := "c" if not c.data.is_castable() else "e" if deck.cost_of(c) > deck.energy else "r" if deck.refusal(c) != "" else "w"
+		left.append("%s:%d:%s:%d" % [c.data.id, deck.cost_of(c), why, int(run.deck.has(c))])
+	print("T %d %d %d %s" % [run_seed, sim.turn, deck.energy, ",".join(left) if not left.is_empty() else "-"])
+## KIT=first: ties go to the hero CARDs; KIT=never: they are not played. A hero CARD is one that is not in the deck.
+func kit_order(hand: Array) -> Array[CardInstance]:
+	var want := OS.get_environment("KIT")
+	if want == "": return typed_hand(hand)
+	var kit: Array = hand.filter(func(c): return c.hero != null)
+	var rest: Array = hand.filter(func(c): return c.hero == null)
+	return typed_hand(rest if want == "never" else kit + rest)
 ## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
 func take_picks():
+	if plan != null:
+		plan.take_picks()
+		return
 	while not run.next_pick().is_empty():
 		if run.next_pick()["kind"] == &"relic": # START_RELIC=<id> forces one, else the rarest.
 			var forced_start: Array[RelicData] = []
@@ -329,7 +374,7 @@ func take_picks():
 		for i in options.size():
 			if worth.call(options[i]) > worth.call(options[best]): best = i
 		run.take_pick(best)
-		while run.has_pending_level_up(): run.choose_perk(0)
+		level_ups()
 func is_caster() -> bool:
 	return not run.player_class.places_heroes
 ## Totems on the front rows, the ones that draw attacks first. Returns the energy left.
@@ -356,7 +401,7 @@ func merge_spells():
 						and (best.is_empty() or a.level + b.level > best[0].level + best[1].level): best = [a, b]
 		if best.is_empty(): return
 		run.merge_spells(best[0], best[1])
-		while run.has_pending_level_up(): run.choose_perk(0)
+		level_ups()
 ## A totem you own (a level up), else the rarest.
 func take_totem():
 	if run.totem_offer.is_empty(): return
@@ -414,6 +459,9 @@ func take_charm():
 func take_free(free: Array):
 	for offer: Dictionary in free:
 		var options: Array = offer["options"].duplicate()
+		if plan != null and offer["kind"] in [&"relic", &"card"]:
+			plan.take_free(offer)
+			continue
 		match offer["kind"]:
 			&"totem": take_totem()
 			&"relic": # Takes the rarest of a boss chest.
@@ -425,7 +473,7 @@ func take_free(free: Array):
 				options.sort_custom(func(a, b): return val(a) > val(b))
 				for i in mini(offer["picks"], options.size()): run.acquire(options[i])
 			&"charm": take_charm()
-	while run.has_pending_level_up(): run.choose_perk(0)
+	level_ups()
 # The shop after a fight (starts the next world after a boss). Locks a relic it can't pay yet (LOCK=0: never).
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
 func shop():
@@ -438,6 +486,20 @@ func shop():
 	var for_sale: Array[StringName] = []
 	if OS.get_environment("PACK") != "0": for_sale.assign(offers["packs"])
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_prices[CardData.Rarity.RARE])
+	if plan != null:
+		var charm_pack := func() -> bool:
+			if OS.get_environment("CHARMS") == "0": return false
+			var found: Array[CharmData] = run.open_charm_pack()
+			if found.is_empty(): return false
+			var pick := pick_charm(found)
+			if not pick.is_empty(): run.add_charm(found[pick["index"]], pick["replace"])
+			order_charms()
+			return true
+		var had: int = run.relics.size()
+		var did: Array = plan.shop(offers, keep, OS.get_environment("REROLL") != "0", OS.get_environment("PACK") != "0", charm_pack)
+		rerolls += did[1]; packs += did[2]; bought += run.relics.size() - had
+		leave(did[0], act_before, gold_before)
+		return
 	while true:
 		var unsold := {"heroes": [], "gear": [], "cards": [], "relics": [], "packs": for_sale}
 		for h: CardInstance in offers["fallen"]: run.buy_back(h) # First: buy_back refuses what it can't pay.
@@ -465,15 +527,18 @@ func shop():
 					picks.sort_custom(func(a, b): return val(a) > val(b))
 					run.acquire(picks[0]); packs += 1; for_sale.erase(pack)
 		if OS.get_environment("REROLL") == "0" or run.gold < run.reroll_price() + keep or not run.reroll_shop():
-			run.shop_locked = OS.get_environment("LOCK") != "0" and not unsold["relics"].is_empty()
-			locks += int(run.shop_locked)
-			run.leave_shop(unsold)
-			if OS.get_environment("GOLD") == "1": # seed act, gold spent in this shop
-				print("S %d %d %d" % [run_seed, act_before, gold_before - run.gold])
+			leave(unsold, act_before, gold_before)
 			return
 		rerolls += 1
 		relics = run.shop_relics(relics)
 		offers = run.shop_offers(shown)
+## Locks an unsold relic (LOCK=0: never) and leaves.
+func leave(unsold: Dictionary, act_before: int, gold_before: int) -> void:
+	run.shop_locked = OS.get_environment("LOCK") != "0" and not unsold["relics"].is_empty()
+	locks += int(run.shop_locked)
+	run.leave_shop(unsold)
+	if OS.get_environment("GOLD") == "1": # seed act, gold spent in this shop
+		print("S %d %d %d" % [run_seed, act_before, gold_before - run.gold])
 ## How much HP the heroes miss (the Player, for a class that places none).
 func hurt_share() -> float:
 	if is_caster(): return 1.0 - float(run.hp) / run.max_hp
@@ -531,6 +596,12 @@ func go():
 	if OS.has_environment("REPLAY"):
 		replay()
 		return
+	if OS.get_environment("BUILD") != "":
+		plan = load("res://tests/balance/build_plan.gd").new()
+		if not plan.setup(run, db, root.get_node("SaveManager"), OS.get_environment("BUILD")):
+			push_error("Unknown BUILD: " + OS.get_environment("BUILD"))
+			quit(1)
+			return
 	var loved := [0, 0, 0, 0]; var talks := 0
 	var cleared := 0
 	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
@@ -543,6 +614,8 @@ func go():
 			push_error("Unknown BOSS: " + OS.get_environment("BOSS"))
 			quit(1)
 			return
+		if plan != null and not OS.has_environment("BOSS"): # Headless it does not rotate: every build meets all four.
+			run.set_final_boss(db.FINAL_BOSSES[run_seed % db.FINAL_BOSSES.size()])
 		talk_rng.seed = 31 * (s + 1 + int(OS.get_environment("SEED")))
 		var had_love := false
 		for id in OS.get_environment("RELIC").split(",", false):
@@ -571,18 +644,21 @@ func go():
 					talks += 1
 					if not had_love and run.beloved() != null:
 						had_love = true; loved[run.act - 1] += 1
-				if hurt <= 0.2 and &"recruit" in run.rest_options() and run.heroes().size() <= run.board_limit(): run.rest_recruit()
+				if plan != null: plan.rest(hurt)
+				elif hurt <= 0.2 and &"recruit" in run.rest_options() and run.heroes().size() <= run.board_limit(): run.rest_recruit()
 				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.buy_heal()
 			elif scr == "rewards" or scr == "shop":
 				take_free(run.open_rewards())
+				if plan != null: plan.raise()
 				run.leave_rewards()
 				take_picks()
 				shop()
 				shops += 1
 			take_picks()
-			while run.has_pending_level_up(): run.choose_perk(0)
+			level_ups()
+		if plan != null: plan.report(run_seed)
 		reached.append(run.total_floor()); gold.append(run.gold)
 		cleared += int(run.act > run.rules.worlds_per_run)
 		if OS.get_environment("RUNLOG") == "1": print_run()
@@ -610,11 +686,11 @@ func go():
 ## DECK=<name of a ready deck> starts with it. The save gets its own deck back right away.
 func start(player_class: PlayerClassData) -> void:
 	var name := OS.get_environment("DECK")
-	if name == "":
+	if name == "" and plan == null:
 		run.start_run(player_class, run_seed)
 		return
 	var saves_node: Node = root.get_node("SaveManager")
-	var cards: Array = saves_node.ready_deck(player_class, name)
+	var cards: Array = plan.deck(player_class, run_seed) if plan != null else saves_node.ready_deck(player_class, name)
 	if cards.is_empty():
 		push_error("Unknown DECK: " + name)
 		quit(1)

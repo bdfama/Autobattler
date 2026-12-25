@@ -26,7 +26,7 @@ extends Resource
 @export var on_hit_effects: Array[Effect] = []
 ## A fight rule of its own, handled by PerkRules.
 @export var rule: StringName
-## One of the 31 PASSIVEs that heroes with their own CARDs choose from.
+## One of the PASSIVEs that heroes with their own CARDs choose from.
 @export var passive: bool = false
 ## The SKILL (HeroMoveData) it gives, only to its class.
 @export var skill: StringName
