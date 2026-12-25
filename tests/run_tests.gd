@@ -217,6 +217,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
+	if _mine(): load("res://tests/deck_helper_tests.gd").new(self).run() # deck_helper
+	if _mine(): await load("res://tests/deck_helper_ui_tests.gd").new(self).run() # deck_helper_ui
 	if _mine(): load("res://tests/quota_tests.gd").new(self).run() # quota: fair rarity
 	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
 	if _mine(): preload("res://tests/deed_tests.gd").new(self).run() # unlock: deed cards
