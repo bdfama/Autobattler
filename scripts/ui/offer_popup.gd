@@ -67,6 +67,10 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		"strip": [], "blocks": [],
 	}
 	var picture := PieceIcon.picture_texture(card)
+	var merged := MergedHalves.merged_hero(RunState.deck, card)
+	if merged != null:
+		info["origin"] = merged.origin
+		info["merged"] = UnitSprite.merged_look(merged)
 	if card.kind == CardData.Kind.HERO:
 		var unit := card.unit
 		info["portrait"] = unit # Drawn large before its background, if it has one.

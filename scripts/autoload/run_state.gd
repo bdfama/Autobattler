@@ -2208,7 +2208,7 @@ func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
 ## copies instead of adding one more, and an item you own is not taken again.
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
-	if MergedHalves.has(deck, data):
+	if MergedHalves.is_gone(deck, data):
 		return "%s is part of a merged hero." % data.display_name
 	if ItemRules.owned(deck, data):
 		return "You have %s already." % data.display_name
@@ -2787,7 +2787,7 @@ func has_kit(data: CardData) -> bool:
 
 ## New, or one of yours still gets something of another copy: a level, or at its last level one more choice.
 func _can_grow(data: CardData) -> bool:
-	if MergedHalves.has(deck, data) or ItemRules.owned(deck, data):
+	if MergedHalves.is_gone(deck, data) or ItemRules.owned(deck, data):
 		return false
 	if level_after_acquire(data) <= max_level_of(data):
 		return true
@@ -2917,8 +2917,13 @@ func random_cards(count: int, with_heroes := true, with_gear := true) -> Array[C
 			var totem := rng.randf() < rules.totem_offer_share
 			var kind := group.filter(func(c: CardData) -> bool: return c.is_totem() == totem)
 			group = group if kind.is_empty() else kind
-		if hero and rng.randf() < rules.known_hero_share and group.any(known):
-			group = group.filter(known)
+		var merged: CardData = MergedHalves.roll(deck, group, rng) if hero else null
+		if merged != null:
+			group = [merged]
+		elif hero:
+			group.assign(MergedHalves.others(deck, group))
+			if rng.randf() < rules.known_hero_share and group.any(known):
+				group = group.filter(known)
 		var combat := false
 		if not hero:
 			combat = rng.randf() < rules.spell_offer_share
@@ -3082,7 +3087,10 @@ func relic_price(relic: RelicData) -> int:
 func _with_known_hero(offers: Array[CardData], group: Array) -> Array[CardData]:
 	var known := group.filter(_is_known_hero)
 	if not offers.is_empty() and not known.is_empty() and not offers.any(_is_known_hero):
-		offers[0] = known[rng.randi_range(0, known.size() - 1)]
+		for i in offers.size(): # The merged hero keeps the place it drew.
+			if not MergedHalves.is_merged(deck, offers[i]):
+				offers[i] = known[rng.randi_range(0, known.size() - 1)]
+				break
 	return offers
 
 
@@ -3122,7 +3130,7 @@ func _shop_section(group: Array, count: int, known: Callable, share: float, by_r
 
 
 func _is_known_hero(data: CardData) -> bool:
-	return deck.any(func(own: CardInstance) -> bool: return own.data == data)
+	return deck.any(func(own: CardInstance) -> bool: return own.data == data) and not MergedHalves.is_merged(deck, data)
 
 
 func _is_known_spell(data: CardData) -> bool:
@@ -3232,14 +3240,17 @@ func _pack_pool(kind: StringName) -> Array:
 func _draw_offers(group: Array, count: int, known: Callable, share: float, by_rarity: bool) -> Array[CardData]:
 	var picked: Array[CardData] = []
 	while picked.size() < count and not group.is_empty():
-		var card: CardData
-		if known.is_valid() and rng.randf() < share and group.any(known):
-			var owned := group.filter(known)
+		var card := MergedHalves.roll(deck, group, rng)
+		var rest := MergedHalves.others(deck, group)
+		if card != null:
+			pass
+		elif known.is_valid() and rng.randf() < share and rest.any(known):
+			var owned := rest.filter(known)
 			card = owned[rng.randi_range(0, owned.size() - 1)]
 		elif by_rarity:
-			card = _draw_by_rarity(group)
+			card = _draw_by_rarity(rest)
 		else:
-			card = group[rng.randi_range(0, group.size() - 1)]
+			card = rest[rng.randi_range(0, rest.size() - 1)]
 		while group.has(card): # A deck may bring an item twice; it is offered once.
 			group.erase(card)
 		picked.append(card)
