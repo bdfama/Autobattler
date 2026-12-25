@@ -105,7 +105,7 @@ func _test_free() -> void:
 			# A boss without noted pace is a class C chest.
 			var count: int = rules.chest_card_options[0] if boss else rules.reward_options
 			var picks: int = rules.chest_card_picks[0] if boss else 1
-			if elite:
+			if elite or (boss and class_id == &"warrior"): # David's boss gives the Card raise instead.
 				t.check(not free.has(&"card"), "%s: no cards" % label)
 			else:
 				t.check(free[&"card"]["options"].size() == count and free[&"card"]["picks"] == picks, "%s: cards" % label)
@@ -114,7 +114,7 @@ func _test_free() -> void:
 				t.check(free[&"relic"]["picks"] == 1 and not free[&"relic"]["options"].is_empty(), "%s: one relic" % label)
 			t.check(free.has(&"totem") == (boss and class_id == &"mage"), "%s: totem" % label)
 
-	_start()
+	_start(&"mage")
 	var node := _node(MapNode.Type.BOSS)
 	state.enter_node(node.index)
 	state.chest_turns = 1
@@ -136,14 +136,14 @@ func _test_free() -> void:
 
 
 func _test_free_gone() -> void:
-	_win(&"warrior", MapNode.Type.BOSS)
+	_win(&"mage", MapNode.Type.BOSS)
 	state.pending_next_act = false
 	var picks: int = state.pending_picks.size()
 	var free := _by_kind(state.open_rewards())
 	var card: CardData = free[&"card"]["options"][0]
 	state.acquire(card)
 	t.check(free[&"card"]["options"].has(card), "shop: taking a free offer leaves the screen's options")
-	_win(&"warrior", MapNode.Type.BOSS)
+	_win(&"mage", MapNode.Type.BOSS)
 	state.pending_next_act = false
 	picks = state.pending_picks.size()
 	state.open_rewards()

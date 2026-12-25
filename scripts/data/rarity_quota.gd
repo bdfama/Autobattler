@@ -37,7 +37,9 @@ func narrow(run: Node, things: Array) -> Array:
 			given[tier] = floori(due(run, tier))
 	if fight != run.total_floor():
 		fight = run.total_floor()
-		drawn = 0
+		# A boss without a card reward brings fewer draws: what is owed spreads over the rest.
+		var no_cards: bool = run.places_heroes() and run.current_node >= 0 and run.map[run.current_node].type == MapNode.Type.BOSS
+		drawn = run.rules.reward_options if no_cards else 0
 	var left := maxi(run.rules.quota_draws_per_fight - drawn, 1)
 	drawn += 1
 	var present := {} ## tier -> Array

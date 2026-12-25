@@ -1,7 +1,7 @@
 extends Control
 ## After a won fight, before the shop: what the fight gave away, one thing after another. After
-## a boss the chest and the free level, then each free offer, then the hero, spell and skill
-## picks; a level-up comes before the next one. Each is taken or passed for good. When all is
+## a boss the chest, then each free offer and the free level (classes that place no heroes: the
+## level first), then the hero, spell and skill picks; a level-up comes before the next one. Each is taken or passed for good. When all is
 ## handed out "To the shop" shows. Without anything to give or tell, straight to the shop.
 
 ## Width of the after-fight line and the list below it.
@@ -70,8 +70,10 @@ func _advance() -> void:
 		return
 	if _note_gains():
 		_build()
-	# The boss's free level waits until used or skipped, also after a reload.
-	if not _chest_waits and RunState.has_card_raise():
+	# The boss's free level waits until used or skipped, also after a reload. Classes that place
+	# heroes take their chest relic first.
+	_sync_free()
+	if not _chest_waits and RunState.has_card_raise() and (not RunState.places_heroes() or _free.is_empty()):
 		_open_card_raise()
 		return
 	if _chest_waits:
@@ -334,6 +336,10 @@ func _add_after_fight(column: VBoxContainer) -> void:
 		var banner := _line_label(text, UiKit.ORANGE)
 		banner.name = "Cleared"
 		line.add_child(banner)
+	if _new_slot():
+		var slot := _line_label("New hero slot: you can now place %d heroes." % RunState.board_limit(), UiKit.GOLD)
+		slot.name = "NewSlot"
+		line.add_child(slot)
 	var won := _unlocked()
 	if not won.is_empty():
 		var names := PackedStringArray(won.slice(0, 3).map(func(c: CardData) -> String: return c.display_name))
@@ -348,6 +354,13 @@ func _add_after_fight(column: VBoxContainer) -> void:
 		line.free()
 		return
 	column.add_child(line)
+
+
+## The boss just beaten gave a slot.
+func _new_slot() -> bool:
+	var rules := RunState.rules
+	return RunState.places_heroes() and RunState.pending_next_act \
+			and RunState.board_limit() > mini(mini(rules.start_slots + RunState.act - 1, rules.max_slots), rules.roster_size)
 
 
 ## The cards this fight unlocked: the world's (a boss) and deed cards.

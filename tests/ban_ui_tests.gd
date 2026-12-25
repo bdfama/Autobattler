@@ -83,11 +83,11 @@ func _test_map_panels() -> void:
 	await _close(screen)
 
 
-## World 4: two bans, the Ban Breaker and every boss's rule must fit.
+## World 3: two bans, the Ban Breaker and every boss's rule must fit.
 func _test_full_cards() -> void:
 	var ids: Array = t.lib.bans.keys()
 	for boss_id: StringName in t.root.get_node("CardDB").final_bosses():
-		_start(4, 1)
+		_start(3, 1)
 		state.has_ban_breaker = true
 		state.map[2].encounter = t.root.get_node("CardDB").final_boss_encounter(boss_id)
 		# The longest bans there are.
@@ -102,7 +102,7 @@ func _test_full_cards() -> void:
 			t.check(ban != null and (ban.find_child("Text", true, false) as Control).is_visible_in_tree(), "ban %d is readable" % i)
 		t.check((boss.find_child("Breaker", true, false) as Label).text == "Ban Breaker: off for 2 turns", "the breaker line")
 		for i in 3:
-			_fits(screen.get_node("Card_%d" % i), "card %d of world 4" % i)
+			_fits(screen.get_node("Card_%d" % i), "card %d of world 3" % i)
 		await _close(screen)
 
 

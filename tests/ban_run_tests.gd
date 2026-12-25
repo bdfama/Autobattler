@@ -30,6 +30,7 @@ func run() -> void:
 	_test_encounters()
 	_test_swap()
 	_test_swap_last_world()
+	_test_swap_never_beaten()
 	_test_breaker()
 	_test_epic()
 	_test_saves()
@@ -65,7 +66,7 @@ func _test_rolls() -> void:
 			var before: Array = []
 			for world in range(1, 6):
 				var ids := _ids(state.bans)
-				if state.bans.size() != rules.bans_per_world[mini(world, 4) - 1] or (ids.size() == 2 and ids[0] == ids[1]):
+				if state.bans.size() != rules.bans_per_world[mini(world, rules.bans_per_world.size()) - 1] or (ids.size() == 2 and ids[0] == ids[1]):
 					bad["count"] = [p_seed, world, ids]
 				for ban: Dictionary in state.bans:
 					var data: BanData = db.library.bans[ban["id"]]
@@ -122,8 +123,9 @@ func _test_swap() -> void:
 	var different := {}
 	for id: StringName in all:
 		different[id] = true
-	t.check(new_id != old and state.boss_ids[0] == new_id and different.size() == 4
-		and (later.has(new_id) or final == new_id), "swap: a later boss trades places")
+	t.check(new_id != old and state.boss_ids[0] == new_id and different.size() == state.rules.worlds_per_run
+		and (state.boss_ids.has(old) or state.final_boss_id == old) == (later.has(new_id) or final == new_id),
+		"swap: a later boss trades places")
 	t.check(state._ban_set(state.bans) != bans, "swap: other bans")
 	t.check(state.boss_swap_price() == 75, "swap: dearer the next time")
 	state.gold = 10
@@ -137,7 +139,8 @@ func _test_swap() -> void:
 
 
 func _test_swap_last_world() -> void:
-	for world: int in [4, 5]:
+	var last: int = state.rules.worlds_per_run
+	for world: int in [last, last + 1]: # The finale and the first Eternal world.
 		_start()
 		for i in world - 1:
 			state.start_next_act()
@@ -147,12 +150,33 @@ func _test_swap_last_world() -> void:
 		t.check(state.swap_boss(), "swap: in world %d" % world)
 		var new_id: StringName = state.boss_encounter().id
 		t.check(new_id != old and state.boss_ids == beaten, "swap: world %d keeps the beaten bosses" % world)
-		if world == 4:
+		if world == last:
 			t.check(state.final_boss_id == new_id, "swap: the final boss is the one you meet")
 		saver.checkpoint("shop")
 		var final: StringName = state.final_boss_id
 		t.check(saver.resume() == "shop" and state.boss_encounter().id == new_id and state.final_boss_id == final
 			and state.boss_ids == beaten, "swap: world %d saved" % world)
+
+
+func _test_swap_never_beaten() -> void:
+	var bad := []
+	var back := 0
+	var last: int = state.rules.worlds_per_run
+	for p_seed in range(1, 9):
+		_start(&"warrior", p_seed)
+		for world in range(1, last + 3):
+			_shop()
+			var beaten: Array = state.boss_ids.slice(0, world - 1) # Then two Eternal worlds.
+			for i in 4:
+				state.gold = 1000
+				state.swap_boss()
+				var id: StringName = state.boss_encounter().id
+				if world <= last and id in beaten:
+					bad.append([p_seed, world, id])
+				back += int(world > last and id in state.boss_ids)
+			state.start_next_act()
+	t.check(bad.is_empty(), "swap: never a beaten boss: %s" % [bad])
+	t.check(back > 0, "swap: any boss in Eternal")
 
 
 func _test_breaker() -> void:

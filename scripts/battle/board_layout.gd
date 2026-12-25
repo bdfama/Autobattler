@@ -59,7 +59,7 @@ const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember
 	[&"light", &"light_2"]]
 
 ## A fight is on the battlefield of the element most of its enemies have, in every world. Per
-## element the layout ids of world 1, 2 and 3 (0, 1 and 2 debuff spots); fights take turns by floor.
+## element the layout ids of three tiers (0, 1 and 2 debuff spots); fights take turns by floor.
 const ELEMENT_LAYOUTS: Dictionary = {
 	CardData.Element.EARTH: [[&"verdant", &"verdant_steps"], [&"verdant_2", &"verdant_steps_2"], [&"verdant_3", &"verdant_steps_3"]],
 	CardData.Element.FIRE: [[&"ember_1", &"ember_corner_1"], [&"ember", &"ember_corner"], [&"ember_3", &"ember_corner_3"]],
@@ -96,7 +96,7 @@ static func of(layout_id: StringName) -> BoardLayout:
 
 
 ## The battlefield of a fight; the Eternal cycles through the worlds. Element battlefields stay in their
-## hardest form in world 4. `element` is what most of
+## hardest form after the third tier (in a run of two worlds only Eternal reaches it). `element` is what most of
 ## the enemies have; `arena` is `EncounterData.arena()`, a layout that goes before everything else.
 static func for_fight(act: int, floor_number: int, element: CardData.Element = CardData.Element.NEUTRAL,
 		arena: StringName = &"") -> BoardLayout:

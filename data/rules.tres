@@ -4,8 +4,9 @@
 
 [resource]
 script = ExtResource("15_p66nj")
-gold_factor = 1.5
-fast_win_gold = 10
+worlds_per_run = 2
+gold_factor = 1.0
+fast_win_gold = 7
 fast_win_turns = Array[int]([6, 8, 10])
 heal_price = 30
 remove_price = 40
@@ -18,17 +19,9 @@ boss_hp_factor = 2.8
 enemy_attack_factor = 0.35
 elite_attack_factor = 0.31
 boss_attack_factor = 0.3
-enemy_hp_start = Array[float]([0.7, 4.8, 9.5, 16.0])
-enemy_hp_end = Array[float]([4.5, 8.5, 15.0, 26.0])
-enemy_attack_start = Array[float]([2.6, 2.8, 4.8, 8.0])
-enemy_attack_end = Array[float]([2.8, 4.5, 7.5, 12.0])
-mark_damage = Array[float]([1.8, 1.4, 1.0, 0.7])
 mark_boss_share = 0.6
-enemy_skill_start = Array[float]([2.8, 2.8, 4.5, 7.0])
-enemy_skill_end = Array[float]([2.8, 4.5, 7.0, 9.5])
 eternal_hp_growth = 1.06
 eternal_attack_growth = 1.06
-mult_gain_per_act = Array[float]([1.0, 1.2, 1.4, 1.5])
 ultimate_turn_cap = 18.0
 ultimate_recipe_charge = 25.0
 max_hand_size = 8
