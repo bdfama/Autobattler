@@ -107,7 +107,7 @@ func after_attack(sim: BattleSim, attacker: BattleUnit, foe: BattleUnit) -> void
 func _attuned(element: int, key: String) -> float:
 	var percent := 0.0
 	for unit in _working(&"attune"):
-		if int(unit.element) == element:
+		if unit.defense_element() == element:
 			percent += _value(unit, key)
 	return percent
 
@@ -134,7 +134,7 @@ static func _elements(data: CardData) -> Array[int]:
 ## A spell is about to resolve; returns how many extra times.
 func on_spell(sim: BattleSim, data: CardData) -> int:
 	for unit in _working(&"attune"):
-		if int(unit.element) in _elements(data):
+		if unit.defense_element() in _elements(data):
 			_fire(sim, unit, [] as Array[BattleUnit])
 	_spells += 1
 	var left := _spells

@@ -191,6 +191,7 @@ func _strength_panel() -> void:
 	var lines: Array = [
 		opposites,
 		[[[], "Same element", [["down", "x" + _number(rules.element_same)]], "An element hits its own kind less hard."]],
+		[[[], "Against the wheel", [["down", "x" + _number(rules.element_weak)]], "Against the wheel an element hits less hard."]],
 	]
 	for i in lines.size():
 		var line := HBoxContainer.new()

@@ -170,6 +170,19 @@ func is_merged() -> bool:
 	return merged
 
 
+## The element it is hit as and counts as. A merged hero is neutral; its skills keep `element`.
+func defense_element() -> int:
+	return CardData.Element.NEUTRAL if merged else int(element)
+
+
+## Element of a hit: `current` is that of the card or skill resolving (-1 = none). Basic attacks
+## of a merged hero are neutral.
+func element_of_hit(current: int, basic: bool) -> int:
+	if basic and merged:
+		return CardData.Element.NEUTRAL
+	return current if current >= 0 else int(element)
+
+
 func bonus_of(stat: String) -> float:
 	return bonus.get(stat, 0.0)
 

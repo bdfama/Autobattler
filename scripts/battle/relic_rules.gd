@@ -101,6 +101,14 @@ func is_opening(sim: BattleSim) -> bool:
 	return not has(&"chrono_skip") and sim.tick < opening_end
 
 
+func relic_of(rule: StringName) -> RelicData:
+	return _relic_of[rule]
+
+
+func flash(sim: BattleSim, rule: StringName) -> void:
+	_flash(sim, rule)
+
+
 func _flash(sim: BattleSim, rule: StringName) -> void:
 	if _ready_for(sim, "flash" + rule, 0.2):
 		sim.report_relic(_relic_of[rule])
@@ -186,7 +194,7 @@ func setup(sim: BattleSim) -> void:
 		unit.flags["alone"] = not team.any(func(u: BattleUnit) -> bool: return u != unit and sim.cells_apart(u.cell, unit.cell) <= 1)
 		unit.flags["led"] = team.any(func(u: BattleUnit) -> bool: return u.cell == unit.cell + Vector2i(0, 1))
 		unit.flags["column"] = team.any(func(u: BattleUnit) -> bool: return u != unit and u.cell.x == unit.cell.x)
-	var mono := not team.is_empty() and team.all(func(u: BattleUnit) -> bool: return u.element == team[0].element and team.size() > 1)
+	var mono := team.size() > 1 and _one_element(team)
 	var merged := team.any(func(u: BattleUnit) -> bool: return u.is_merged())
 	for unit in team:
 		unit.flags["mono"] = mono
@@ -222,7 +230,7 @@ func setup(sim: BattleSim) -> void:
 ## Companions stand nowhere, so no rule about places fits them. Their charge is not touched.
 func setup_companions(sim: BattleSim) -> void:
 	var team := sim.companions
-	var mono := team.size() > 1 and team.all(func(u: BattleUnit) -> bool: return u.element == team[0].element)
+	var mono := team.size() > 1 and _one_element(team)
 	var merged := team.any(func(u: BattleUnit) -> bool: return u.is_merged())
 	for unit in team:
 		unit.flags.merge({"zone": -1, "alone": false, "led": false, "column": false, "mono": mono, "purist": not merged})
@@ -287,7 +295,7 @@ static func fits(card: CardInstance, who: String) -> bool:
 				if card.data.unit.unit_class != number:
 					return false
 			"element":
-				if card.data.element != number and (card.part == null or card.part.element != number):
+				if card.defense_element() != number:
 					return false
 			"type":
 				if card.origin != number and card.origin != CardInstance.Origin.HYBRID:
@@ -314,7 +322,7 @@ func _matches(unit: BattleUnit, who: String) -> bool:
 			"class":
 				ok = unit.data.unit_class == number
 			"element":
-				ok = unit.element == number
+				ok = unit.defense_element() == number
 			"type":
 				ok = is_type(unit, number)
 			"front":
@@ -330,6 +338,12 @@ func _matches(unit: BattleUnit, who: String) -> bool:
 		if not ok:
 			return false
 	return true
+
+
+## Every hero counts as one same element; merged heroes are neutral and have none.
+func _one_element(team: Array) -> bool:
+	return team.all(func(u: BattleUnit) -> bool: return u.defense_element() != CardData.Element.NEUTRAL \
+		and u.defense_element() == team[0].defense_element())
 
 
 ## Merged heroes are both; Living Chassis makes everyone both.
@@ -652,6 +666,7 @@ func on_turn_end(sim: BattleSim) -> void:
 	for unit in team:
 		if unit.flags.has("hologram"):
 			sim.lose_hp(unit, maxi(roundi(unit.max_hp * val_or(&"phoenix_chip", "cost_drain") / 100.0), 0), "Hologram")
+	NeutralRelics.on_turn_end(sim, self, team)
 	_expire_timed(sim)
 
 
@@ -734,11 +749,12 @@ func hit_element(sim: BattleSim, source: BattleUnit, element: int, basic: bool) 
 
 
 func wheel(sim: BattleSim, source: BattleUnit, target: BattleUnit, element: int) -> float:
-	var factor := BattleSim.element_factor(sim.rules, element, target.element)
+	var defense := target.defense_element()
+	var factor := BattleSim.element_factor(sim.rules, element, defense)
 	if has(&"paradox") and factor != 1.0:
-		factor = sim.rules.element_same if factor > 1.0 else sim.rules.element_strong
+		factor = sim.rules.element_weak if factor > 1.0 else sim.rules.element_strong
 	if source.team == BattleSim.Team.PLAYER:
-		if has(&"verdict") and element == CardData.Element.LIGHT and target.element == CardData.Element.DARK:
+		if has(&"verdict") and element == CardData.Element.LIGHT and defense == CardData.Element.DARK:
 			factor = val(&"verdict", "factor")
 		if source.flags.get("mono", false) and has(&"monochrome"):
 			factor = maxf(factor, 1.0)
@@ -836,6 +852,10 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			sim.add_mana(source, maxi(int(drained * 0.5), 1))
 	if not target.is_alive() or sim.finished:
 		return
+	if basic:
+		NeutralRelics.after_basic(sim, self, source, target)
+		if not target.is_alive() or sim.finished:
+			return
 	if has(&"bounty") and not source.is_commander and source.data.unit_class == UnitData.UnitClass.ASSASSIN \
 			and target.hp < target.max_hp * val(&"bounty", "execute") / (200.0 if target.is_boss else 100.0):
 		var as_bounty := _as(sim, &"bounty")
@@ -922,7 +942,7 @@ func _nearest(sim: BattleSim, unit: BattleUnit, team: BattleSim.Team) -> BattleU
 
 ## Damage over time by a hero (Umbral Mercy heals from Dark units' damage).
 func after_dot(sim: BattleSim, source: BattleUnit, removed: int) -> void:
-	if has(&"umbral_mercy") and source != null and source.team == BattleSim.Team.PLAYER and source.element == CardData.Element.DARK:
+	if has(&"umbral_mercy") and source != null and source.team == BattleSim.Team.PLAYER and source.defense_element() == CardData.Element.DARK:
 		var as_umbral := _as(sim, &"umbral_mercy")
 		_leech(sim, source, removed * val(&"umbral_mercy", "dot") / 100.0)
 		sim.restore_source(as_umbral)
@@ -1115,6 +1135,7 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 	if sim.finished:
 		return
 	elements.on_skill(sim, self, unit, skill)
+	NeutralRelics.on_cast(sim, self, unit)
 	if sim.finished:
 		return
 	var element: int = (skill["unit"] as UnitData).element

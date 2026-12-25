@@ -217,7 +217,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	var true_damage: bool = options.get("true", false) or (sim.tile_rules != null and sim.tile_rules.is_true(source, sim._magic))
 	var pierce := 100 if true_damage else sim.block_pierce(source, element, options.get("pierce", 0))
 	var wheel := sim.relic_rules.wheel(sim, source, target, element) if sim.relic_rules != null \
-		else BattleSim.element_factor(sim.rules, element, target.element)
+		else BattleSim.element_factor(sim.rules, element, target.defense_element())
 	if true_damage:
 		wheel = 1.0
 	damage = sim._target_side(damage, source, target, element, options, wheel)

@@ -530,11 +530,12 @@ func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
 				facts["front_units"].append(unit)
 			continue
 		facts["heroes"] += 1
-		if unit.element == CardData.Element.NEUTRAL:
+		var counts_as := unit.defense_element()
+		if counts_as == CardData.Element.NEUTRAL:
 			facts["neutral"] += 1
 		else:
-			elements[unit.element] = true
-			facts["element"] = int(unit.element)
+			elements[counts_as] = true
+			facts["element"] = counts_as
 		if _zone_of(unit.cell) == UnitData.Zone.FRONT:
 			facts["front"] += 1
 			facts["front_units"].append(unit)
@@ -4103,7 +4104,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if (perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target)) or _untouchable(target, source):
 		_emit("miss", {"source": source.id, "target": target.id})
 		return
-	var element: int = _current_element if _current_element >= 0 else int(source.element)
+	var element := source.element_of_hit(_current_element, basic_attack)
 	if relic_rules != null:
 		element = relic_rules.hit_element(self, source, element, basic_attack)
 		if relic_rules.elements.tracking and target.team == Team.ENEMY:
@@ -4172,7 +4173,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		damage *= ban_rules.damage_factor(self, source, element, basic_attack, _source.get("kind", &""))
 	var true_damage: bool = options.get("true", false) or (tile_rules != null and tile_rules.is_true(source, _magic))
 	var pierce := 100 if true_damage else block_pierce(source, element, options.get("pierce", 0))
-	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.element)
+	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.defense_element())
 	if true_damage:
 		wheel = 1.0
 	damage = _target_side(damage, source, target, element, options, wheel)
@@ -4400,14 +4401,8 @@ func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	return (mult.hit_value() if _mult_override < 0.0 else _mult_override) * mult.damage_share
 
 
-## Opposite elements (TeamMult.OPPOSITES) are strong against each other, both ways. An element
-## hits its own for element_same. Everything else is 1.
 static func element_factor(p_rules: GameRules, attack_element: int, target_element: int) -> float:
-	if TeamMult.opposites(attack_element, target_element):
-		return p_rules.element_strong
-	if attack_element == target_element and attack_element != CardData.Element.NEUTRAL:
-		return p_rules.element_same
-	return 1.0
+	return ElementWheel.factor(p_rules, attack_element, target_element)
 
 
 ## Whether hits of this unit mark enemies and set off reactions: You (your cards) and totems do,
