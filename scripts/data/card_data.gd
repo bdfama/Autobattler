@@ -371,7 +371,7 @@ func _item_description(level: int) -> String:
 		if entry[0] != 0:
 			stats.append("%+d %s" % [gear_points(entry[0], level), entry[1]])
 	if not stats.is_empty():
-		parts.append(" and ".join(stats) + " per hero level")
+		parts.append(StatModEffect.join_words(stats) + " per hero level")
 	if bonus_attack != 0:
 		parts.append("+%d attack" % (bonus_attack * level))
 	if bonus_hp != 0:

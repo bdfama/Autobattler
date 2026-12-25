@@ -148,9 +148,9 @@ func describe_in(level: int, circle: bool) -> String:
 				gains.append(_stat_word(stat, amounts[stat]))
 	var clauses: PackedStringArray = []
 	if not gains.is_empty():
-		clauses.append("%s %s" % ["gets" if one and target != Target.YOU else "get", _join(gains)])
+		clauses.append("%s %s" % ["gets" if one and target != Target.YOU else "get", join_words(gains)])
 	clauses.append_array(states)
-	var text := sentence(noun(circle)) + " " + _join(clauses)
+	var text := sentence(noun(circle)) + " " + join_words(clauses)
 	if turns > 0.0:
 		text += " for %s" % GameRules.duration_text(get_turns(level))
 	else:
@@ -162,7 +162,7 @@ func describe_in(level: int, circle: bool) -> String:
 	return text
 
 
-static func _join(parts: PackedStringArray) -> String:
+static func join_words(parts: PackedStringArray) -> String:
 	if parts.size() < 2:
 		return "".join(parts)
 	return ", ".join(parts.slice(0, parts.size() - 1)) + " and " + parts[-1]
