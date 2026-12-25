@@ -729,6 +729,7 @@ func prepare_sim(sim: BattleSim) -> void:
 	if map[current_node].type == MapNode.Type.BOSS:
 		sim.use_bans(bans.duplicate(true), rules.ban_breaker_turns if has_ban_breaker else 0)
 	sim.use_purse(gold)
+	sim.surges.active = places_heroes()
 	var kind := current_encounter().kind
 	sim.use_marks(player_class.marks_in(kind), rules.mark_boss_share if kind == EncounterData.Kind.BOSS else 1.0)
 
