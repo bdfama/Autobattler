@@ -93,7 +93,7 @@ func _test_content() -> void:
 		var text := move.describe_with({&"attack": 20, &"magic": 20, &"defense": 20})
 		t.check(text != "" and not text.contains("{"), "%s has a full text: %s" % [move.id, text])
 	var passives: Array = t.lib.perks.values().filter(func(p: PerkData) -> bool: return p.passive)
-	t.check(passives.size() == 31, "31 PASSIVEs: %d" % passives.size())
+	t.check(passives.size() == 36, "36 PASSIVEs: %d" % passives.size())
 	t.check(t.lib.perks.values().filter(func(p: PerkData) -> bool: return p.skill != &"").size() == 24, "24 SKILL choices")
 	for rule in HeroRules.RULES:
 		t.check(passives.any(func(p: PerkData) -> bool: return p.rule == rule), "A PASSIVE for %s" % rule)

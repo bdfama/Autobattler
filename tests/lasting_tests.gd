@@ -220,7 +220,7 @@ func _test_lingering_fight() -> void:
 	sim.play_spell(CardInstance.new(t.card("healing_potion")), null, Vector2(hero.cell))
 	var healed := hero.hp
 	sim.run_turn()
-	t.check(hero.hp == healed + 5 * 4, "healing per second: %d" % (hero.hp - healed))
+	t.check(hero.hp == healed + 4 * 4, "healing per second: %d" % (hero.hp - healed))
 
 
 func _test_same_seed() -> void:

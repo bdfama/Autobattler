@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"eclipse_execution"
-text = "Land 350 critical hits across all runs"
+text = "Land 60 critical hits across all runs"
 event = &"crits"
-need = 350
+need = 60

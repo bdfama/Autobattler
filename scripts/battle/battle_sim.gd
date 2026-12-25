@@ -113,6 +113,7 @@ var purse: int = 0
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 var bench_rules: BenchRules = null ## Passives of the bench (set_bench).
+var money_rules: MoneyRules = null ## Money PASSIVEs of the bench (set_bench).
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
 var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, or walking there.
 var _queue_ready: int = 0 ## First tick the next queued skill may cast.
@@ -565,6 +566,8 @@ func use_marks(count: int, share: float = 1.0) -> void:
 ## The gold of the run; call before start(). gold_lost() says what is gone of it at the end.
 func use_purse(gold: int) -> void:
 	purse = maxi(gold, 0)
+	if money_rules != null and planning and tick == 0:
+		money_rules.refresh(self)
 
 
 ## Tolls, gold stolen for good and what a living thief still carries.
@@ -757,6 +760,9 @@ func set_bench(heroes: Array[CardInstance]) -> void:
 	if bench_rules == null:
 		bench_rules = BenchRules.new()
 	bench_rules.apply(self, heroes)
+	if money_rules == null:
+		money_rules = MoneyRules.new()
+	money_rules.set_bench(self, heroes)
 
 
 ## Enemy HP factor of a floor (GameRules.enemy_hp_start / enemy_hp_end, Eternal eternal_hp_growth).
@@ -3610,6 +3616,8 @@ func _finish(p_winner: String) -> void:
 		perk_rules.on_finish(self)
 	if trick_rules != null:
 		trick_rules.on_finish(self, winner)
+	if money_rules != null and winner == "player":
+		money_rules.on_won(self) # After the thief gave the gold back.
 	# Break unit -> target references so the units can be freed.
 	for unit in units + companions:
 		unit.target = null

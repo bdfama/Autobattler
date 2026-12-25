@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 id = &"world_tree_miracle"
-text = "Heal 5,000 HP across all runs"
+text = "Heal 1,500 HP across all runs"
 event = &"healing"
-need = 5000
+need = 1500

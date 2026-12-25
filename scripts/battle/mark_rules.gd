@@ -3,6 +3,9 @@ extends RefCounted
 ## David in danger: at the start of each turn some enemies are marked and go for You. A marked enemy strikes
 ## You from where it stands, its harmful skill reaches You as well, and both do more damage (rules.mark_damage).
 ## Taunts and totems draw it away again; Come at Me wins over them. No rng.
+## Of several random hits only every VOLLEY_STEP-th one (1st, 4th, ...) goes to You.
+
+const VOLLEY_STEP := 3
 
 var count: int
 var share: float ## Of rules.mark_damage, in this fight.
@@ -10,6 +13,7 @@ var marked: Array[BattleUnit] = [] ## This turn's.
 ## On while EnemyPlans fixes random targets: those are stored as drawn, and redirected only when used.
 var drawing: bool = false
 var _times: Dictionary = {} ## BattleUnit -> turns it was marked.
+var _volleys: Dictionary = {} ## BattleUnit -> random hits so far of the effect that hits several times.
 var _sim: WeakRef ## The sim owns this.
 
 
@@ -65,17 +69,43 @@ func goes_for_you(unit: BattleUnit) -> bool:
 		and (sim.totem_rules == null or sim.totem_rules.nearest_taunt(sim, unit) == null)
 
 
+## Around the hits of one effect with several random hits, so they are counted together.
+func begin_volley(source: BattleUnit) -> void:
+	_volleys[source] = 0
+
+
+func end_volley(source: BattleUnit) -> void:
+	_volleys.erase(source)
+
+
 ## Whom an effect of `source` of this `kind` reaches: You instead of one or some targets, You as well as all
-## heroes. Extra boss skills stay as they are, and Come at Me has already sent everything to You.
+## heroes, You in place of some of random ones. Extra boss skills stay as they are, and Come at Me has already sent everything to You.
 func aimed_at(source: BattleUnit, kind: Effect.Target, targets: Array[BattleUnit]) -> Array[BattleUnit]:
 	var sim: BattleSim = _sim.get_ref()
 	if drawing or not kind in Effect.ENEMY_TARGETS or _boss_skill() or sim.skill_rules.draws(source) or not goes_for_you(source):
 		return targets
+	if kind == Effect.Target.RANDOM_ENEMY:
+		return _spread(source, targets)
 	if kind != Effect.Target.ALL_ENEMIES:
 		return [sim.commander] as Array[BattleUnit]
 	var result := targets.duplicate()
 	if not sim.commander in result:
 		result.append(sim.commander)
+	return result
+
+
+## `targets` as drawn from the heroes; empty when none is left.
+func _spread(source: BattleUnit, targets: Array[BattleUnit]) -> Array[BattleUnit]:
+	var sim: BattleSim = _sim.get_ref()
+	if targets.is_empty():
+		return [sim.commander] as Array[BattleUnit]
+	var before: int = _volleys.get(source, 0)
+	var result := targets.duplicate()
+	for i in result.size():
+		if (before + i) % VOLLEY_STEP == 0:
+			result[i] = sim.commander
+	if _volleys.has(source):
+		_volleys[source] = before + result.size()
 	return result
 
 

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PerkData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"moneylender"
+display_name = "Moneylender"
+description = "On the bench: after each won fight 1 gold for every 8 gold you hold, at most 15 per hero level."
+for_items = false
+stackable = false
+rule = &"moneylender"
+passive = true
+pool_classes = Array[int]([3, 6])

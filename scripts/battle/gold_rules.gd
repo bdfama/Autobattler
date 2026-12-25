@@ -9,6 +9,7 @@ const KILL := &"kill"
 const ATTACKS := &"attacks"
 const RECIPE := &"recipe"
 const CARD := &"card"
+const BENCH := &"bench" ## MoneyRules; the row also has the "name" of the benched hero.
 
 ## False: nobody earns anything (to compare fights).
 var enabled: bool = true
@@ -22,6 +23,8 @@ var _champion: UnitData = null
 var _recipe_gold: int = 0
 var _recipe_gold_per_right: int = 0
 var _total: int = 0
+## Dead enemies that count for Bounty, whoever killed them.
+var _dead: int = 0
 ## "kind|unit id" -> {"kind", "unit", "amount"}.
 var _rows: Dictionary = {}
 ## Unit id -> basic attacks so far and Plunder payouts so far.
@@ -55,6 +58,7 @@ func rows() -> Array[Dictionary]:
 func on_died(unit: BattleUnit, killer: BattleUnit) -> void:
 	if unit.team != BattleSim.Team.ENEMY or unit.summoned or unit.flags.has(TrickRules.BOMB):
 		return
+	_dead += 1
 	var sim := _sim()
 	if casting != null and not sim._spell.is_empty():
 		_pay(CARD, sim.commander.id, unit.id,
@@ -70,6 +74,18 @@ func on_died(unit: BattleUnit, killer: BattleUnit) -> void:
 	if unit.is_boss or (_champion != null and unit.data == _champion):
 		amount *= sim.rules.gold_boss_factor
 	_pay(KILL, killer.id, unit.id, amount)
+
+
+func dead_enemies() -> int:
+	return _dead
+
+
+## Gold of a benched hero; `id` keeps two heroes apart, it is no unit of the fight.
+func pay_bench(id: String, hero_name: String, amount: int) -> void:
+	_pay(BENCH, id, "", amount)
+	var key := "%s|%s" % [BENCH, id]
+	if _rows.has(key):
+		_rows[key]["name"] = hero_name
 
 
 ## A basic attack that did not miss.

@@ -15,6 +15,7 @@ func run() -> void:
 	_test_who_is_never_marked()
 	_test_plan_comes_true()
 	_test_redirect()
+	_test_random_hits()
 	_test_drawn_away()
 	_test_on_you()
 
@@ -106,10 +107,49 @@ func _test_redirect() -> void:
 	sim.start()
 	var foe: BattleUnit = sim.marks.marked[0]
 	var heroes := sim.living(BattleSim.Team.PLAYER)
-	for kind: Effect.Target in [Effect.Target.ENEMY, Effect.Target.RANDOM_ENEMY, Effect.Target.WEAKEST_ENEMY]:
+	for kind: Effect.Target in [Effect.Target.ENEMY, Effect.Target.WEAKEST_ENEMY]:
 		t.check(_only_you(sim, sim.get_targets(foe, kind, null, 2)), "one or some targets become You")
+	t.check(_only_you(sim, sim.get_targets(foe, Effect.Target.RANDOM_ENEMY)), "a single random hit becomes You")
+	var two := sim.get_targets(foe, Effect.Target.RANDOM_ENEMY, null, 2)
+	t.check(two.size() == 2 and two[0] == sim.commander and two[1] in heroes, "of two random targets the first is You")
 	var all := sim.get_targets(foe, Effect.Target.ALL_ENEMIES)
 	t.check(all.size() == heroes.size() + 1 and all.count(sim.commander) == 1, "all heroes and You once")
+
+
+## Thousand Blades and Chain Lightning: the 1st and 4th random hit on You, the plan says the same.
+func _test_random_hits() -> void:
+	for id: String in ["first_champion", "storm_harpy"]:
+		var on_you := 2 if id == "first_champion" else 1
+		var on_heroes := 4 if id == "first_champion" else 1
+		for block: int in [0, 1]:
+			var sim := _fight(1)
+			sim.start()
+			var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+			foe.data = t.lib.units[StringName(id)]
+			foe.ability_name = foe.data.ability_name
+			foe.ability_effects.assign(foe.data.ability_effects)
+			foe.max_mana = foe.data.ability_mana
+			foe.mana = foe.max_mana
+			sim.marks.marked.assign([foe])
+			sim.commander.block = block
+			EnemyPlans.draw_targets(sim)
+			var planned := {}
+			for entry: Dictionary in EnemyPlans.of(sim, foe)["skills"][0]["targets"]:
+				planned[entry["unit"].id] = 0 if block > 0 and entry["unit"] == sim.commander else entry["damage"]
+			var hp := {}
+			for unit: BattleUnit in sim.living(BattleSim.Team.PLAYER) + ([sim.commander] as Array[BattleUnit]):
+				hp[unit.id] = unit.hp
+			sim.take_events()
+			sim.cast_all(foe)
+			var hits := {true: 0, false: 0}
+			for event: Dictionary in sim.take_events():
+				if event["type"] == "damage" and event["source"] == foe.id:
+					hits[event["target"] == sim.commander.id] += 1
+			t.check(hits[true] == on_you and hits[false] == on_heroes, "%s: %d on You, %d on heroes" % [id, hits[true], hits[false]])
+			for unit: BattleUnit in sim.living(BattleSim.Team.PLAYER) + ([sim.commander] as Array[BattleUnit]):
+				var lost: int = hp[unit.id] - unit.hp
+				t.check(lost == planned.get(unit.id, 0), "%s block %d, %s: announced %d, lost %d" % [id, block, unit.id, planned.get(unit.id, 0), lost])
+			t.check(sim.commander.block == 0, "%s: one Block for the whole skill" % id)
 
 
 func _test_drawn_away() -> void:

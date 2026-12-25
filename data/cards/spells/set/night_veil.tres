@@ -5,11 +5,17 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/night_veil.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
 
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_block"]
+
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"dodge": 30.0, "crit": 20.0}
 turns = 1.0
 target = 10
+
+[sub_resource type="Resource" id="You_Block"]
+script = ExtResource("x_block")
+target = 11
 
 [resource]
 script = ExtResource("c")
@@ -22,5 +28,5 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Grants brief dodge/evasion and crit chance."
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Terms_1")])
+effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("You_Block")])
 aim_radius = 0.8

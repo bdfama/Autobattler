@@ -203,6 +203,8 @@ func show_gold_parts(rows: Array[Dictionary]) -> void:
 		earned += amount
 		if shared.has(kind):
 			shared[kind] += amount
+		elif kind == GoldRules.BENCH:
+			heroes.append("Bench (%s): %d" % [row["name"], amount])
 		else:
 			heroes.append("%s (%s): %d" % ["Bounty" if kind == GoldRules.KILL else "Plunder", _hero_name(row["unit"]), amount])
 	var lines: PackedStringArray = [String(RESULTS[2][2]), "Fight reward: %d" % (_gold - earned)]
