@@ -77,7 +77,9 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Events: `charm` {index, id, worked, repeats, element}, `mult` {value, gain, id, index}; source kind `charm`. For the UI: `charm_rules.sequence`, `would_work(i)`, `windows()`, `guards()`.
 - `mult_gain` / `mult_gain_skill` are dry runs.
 
-## Ultimate and signature (spec and events: `docs/handoff/player-skills-epic.md`)
+## Ultimate and signature
+- Events: `ultimate` {id, stage, name}, then per blow `ultimate_hit` {step, kind, targets, source} followed by its damage events (blow, hero, execute, rise, meteor, moon, oath), `ultimate_end` {id}; `ultimate_charge` {value, gain}, `undying` {unit}, `banner` {cell, cells}, `mirror` {step: armed / returned, caster}, `taunt_you` {on}, `form` {id, turns}.
+- An ultimate's element is always `card.data.element`: later an unlocked element may replace it, so never hard-code one.
 - All own skills with a rule are one `PlayerSkillEffect` (`mode`, `text`, numbers in `values`, `<name>_per_level` per level above 1). Ask `sim.is_own_skill(card)`, never `player_skills.has(card)`: a chosen form counts too.
 - `UltimateRules` = `sim.ultimates`: the meter (`gain(sim, what)` with the cap of the turn, `fill()` without), `resolve()` and `preview()` run the same code (`dry` = the hits of `DamagePreview`). Stage = level - 1. While it plays nothing fills the meter; `end()` runs before `battle_end`, so HP comes back in time. An enemy whose Block stopped the card is skipped for meteors and strikes.
 - `undying()` counts in `_hp_floor`; every loss of HP goes through `_drop_hp`, which tells who was saved. The last step of World End ignores it.
