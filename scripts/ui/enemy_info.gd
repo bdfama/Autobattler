@@ -191,7 +191,7 @@ static func turn_lines(plan: Dictionary) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	var target: BattleUnit = plan["target"]
 	if target != null and plan["hits"] > 0:
-		lines.append("Attacks %s %d× for %s" % [_called(target), plan["hits"], UiKit.number(plan["damage"])])
+		lines.append("Attacks %s %d× for %s" % [_called(target), plan["hits"], UiKit.number(PlayerHp.shown_damage(target, plan["damage"]))])
 	elif target != null:
 		lines.append("Walks to %s" % _called(target))
 	for skill: Dictionary in plan["skills"]:
@@ -199,7 +199,7 @@ static func turn_lines(plan: Dictionary) -> PackedStringArray:
 		for entry: Dictionary in skill["targets"]:
 			var words := _called(entry["unit"])
 			if entry["damage"] > 0:
-				words += " %s" % UiKit.number(entry["damage"])
+				words += " %s" % UiKit.number(PlayerHp.shown_damage(entry["unit"], entry["damage"]))
 			seen.append(words + (" (stopped by Block)" if entry["stopped"] else ""))
 		lines.append("%s: %s" % [skill["name"], ", ".join(seen)] if not seen.is_empty() else "Casts %s" % skill["name"])
 	if lines.is_empty():

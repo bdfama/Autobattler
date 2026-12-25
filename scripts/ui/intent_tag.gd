@@ -43,24 +43,24 @@ static func of_plan(plan: Dictionary) -> Array[Dictionary]:
 	if plan.is_empty():
 		return result
 	if plan["hits"] > 0:
-		result.append(_part("sword", "%s×%d" % [UiKit.number(plan["damage"]), plan["hits"]], ATTACK))
+		result.append(_part("sword", "%s×%d" % [UiKit.number(PlayerHp.shown_damage(plan["target"], plan["damage"])), plan["hits"]], ATTACK))
 	for skill: Dictionary in plan["skills"]:
 		var most := 0
 		for entry: Dictionary in skill["targets"]:
-			most = maxi(most, entry["damage"])
+			most = maxi(most, PlayerHp.shown_damage(entry["unit"], entry["damage"]))
 		result.append(_part("skill", UiKit.number(most) if most > 0 else "!", SKILL))
 	return result
 
 
 ## The skills coming for one of your units, from EnemyPlans.skills_on().
-static func of_incoming(sum: Dictionary) -> Array[Dictionary]:
+static func of_incoming(sum: Dictionary, target: BattleUnit = null) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if sum.is_empty():
 		return result
 	if sum["stopped"] > 0:
 		result.append(_part("block", "" if sum["stopped"] == 1 else "×%d" % sum["stopped"], SAFE))
 	if sum["count"] > sum["stopped"]:
-		result.append(_part("skill", "-%s" % UiKit.number(sum["damage"]) if sum["damage"] > 0 else "!", DANGER))
+		result.append(_part("skill", "-%s" % UiKit.number(PlayerHp.shown_damage(target, sum["damage"])) if sum["damage"] > 0 else "!", DANGER))
 	return result
 
 

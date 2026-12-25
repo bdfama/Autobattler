@@ -10,6 +10,7 @@ func _init(tests) -> void:
 
 
 func run() -> void:
+	_test_shown_in_hp()
 	print("Danger UI")
 	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	screen._start_fight()
@@ -56,3 +57,11 @@ func run() -> void:
 	t.check(not danger.edge_on() and danger.line() == "", "nothing without marks")
 	screen.queue_free()
 	await t.process_frame
+
+
+## The numbers over an enemy that goes for You are in your HP, like the line over your plate.
+func _test_shown_in_hp() -> void:
+	var you := BattleUnit.new()
+	you.is_commander = true
+	t.check(PlayerHp.shown_damage(you, 7) == 5 and PlayerHp.shown_damage(you, 1) == 1 and PlayerHp.shown_damage(you, 0) == 0, "damage on You is shown in HP")
+	t.check(PlayerHp.shown_damage(BattleUnit.new(), 7) == 7, "damage on a hero stays as it is")

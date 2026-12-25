@@ -3781,7 +3781,7 @@ func _show_intents() -> void:
 		if token != null:
 			token.set_intent(IntentTag.of_plan(_plans.get(unit.id, {})) if unit.team == BattleSim.Team.ENEMY
 				else IntentTag.of_incoming(coming.get(unit.id, {})))
-	_you_intent.show_parts(IntentTag.of_incoming(coming.get(sim.commander.id, {})))
+	_you_intent.show_parts(IntentTag.of_incoming(coming.get(sim.commander.id, {}), sim.commander))
 	_you_intent.position = _token_point(sim.commander.id) + Vector2(-roundf(_you_intent.size.x / 2.0), -YOU_INTENT_UP)
 	_danger.update(sim, _plans)
 
