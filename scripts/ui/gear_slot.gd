@@ -7,7 +7,7 @@ func setup_slot(p_piece: CardInstance, caption: String, side: float) -> GearSlot
 	piece = p_piece
 	custom_minimum_size = Vector2(side, side)
 	size = custom_minimum_size
-	add_child(TeamScreen.frame("f_dim" if locked else "f_brass", size, 20, 2 if side >= 90 else 1))
+	add_child(TeamScreen.frame("frame_small_dim" if locked else "frame_small_brass", size, 20, 2 if side >= 90 else 1))
 	var inner := side - (28.0 if side >= 90 else 16.0)
 	if piece == null:
 		_picture = Panel.new()
