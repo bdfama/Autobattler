@@ -1,7 +1,7 @@
 class_name FlatHits
 extends RefCounted
 ## The flat points of a hit and of a heal. Hits: the stat mods "hit" / "hit:N" (the hitter, N = element) and
-## "hurt" (the one hit), the points of relics (RelicPoints), reaction points, Rising Tide, Slow Burn, Lone Hunter and Ember Shell. Once per hit,
+## "hurt" (the one hit), the points of relics (RelicPoints), reaction points, Rising Tide, Lone Hunter and Ember Shell. Once per hit,
 ## after all factors and before the Mult: BattleSim.deal_damage, DamagePreview, EnemyPlans.
 
 ## Stat mods of a card that grow with the world like Shield does (BattleSim.card_power).
@@ -15,8 +15,6 @@ static func add(sim: BattleSim, damage: float, source: BattleUnit, target: Battl
 		points += sim._reaction_damage
 	elif source.kit and sim.hero_rules != null:
 		points += sim.hero_rules.lone_points(sim, source)
-	if sim.perk_rules != null:
-		points += sim.perk_rules.slow_burn_points(sim, source)
 	if sim.fusion_rules != null:
 		points -= sim.fusion_rules.hurt_points(target)
 	if sim.relic_rules != null:

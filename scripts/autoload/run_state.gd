@@ -114,7 +114,7 @@ var _bond_card_key: String = ""
 var _granted: Dictionary = {}
 ## Cards that leveled up and still wait for the player to pick a perk.
 ## Each entry: {"card": CardInstance, "options": Array[PerkData]}, for spells also "copies":
-## the Array[CardInstance] that gets the perk.
+## the Array[CardInstance] that gets the perk, for heroes with CARDs see LevelChoice.
 var pending_level_ups: Array[Dictionary] = []
 var map: Array[MapNode] = []
 var current_node: int = -1
@@ -187,7 +187,12 @@ var _fight_sim: BattleSim
 var rng := RandomNumberGenerator.new()
 
 
+## False in saves from when CARDs came by themselves (LevelChoice.grant_old_cards).
+var chooses_cards := false
+
+
 func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
+	chooses_cards = true
 	rules = CardDB.rules
 	BossRuleData.worlds = rules.worlds_per_run
 	owns_save = false
@@ -2338,7 +2343,7 @@ func merge_heroes(keep: CardInstance, other: CardInstance, dropped: Array[int] =
 		return not e.has("detonates") or (e["card"] != keep and e["card"] != other))
 	_move_level_ups(other, keep)
 	if keep.uses_kit():
-		_refresh_kit_choices(keep)
+		LevelChoice.refresh(keep, CardDB.library, pending_level_ups, rng)
 		_queue_skill_drops(keep)
 	# A fusion skill replaces the perk pick of the merge.
 	if keep.level > highest and CardDB.fusion_of(keep.data.unit) == null:
@@ -2549,9 +2554,9 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 	if card.data.is_totem():
 		return
 	if card.uses_kit():
-		var choices := _kit_options(card)
-		if not choices.is_empty():
-			pending_level_ups.append({"card": card, "options": choices})
+		var choice := LevelChoice.entry(card, CardDB.library, rng)
+		if not choice.is_empty():
+			pending_level_ups.append(choice)
 		return
 	if card.data.kind == CardData.Kind.HERO and card.has_detonate() and not card.skill_picks.has(CardInstance.DETONATE_KEY) \
 			and not pending_level_ups.any(func(e: Dictionary) -> bool: return e["card"] == card and e.has("detonates")):
@@ -2564,35 +2569,7 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 		pending_level_ups.append(entry)
 
 
-## The SKILLs of its class and the PASSIVEs a hero does not have yet.
-func _kit_pool(hero: CardInstance) -> Array[PerkData]:
-	var classes: Array = [hero.data.unit.unit_class]
-	if hero.part != null and hero.part.unit != null:
-		classes.append(hero.part.unit.unit_class)
-	var pool: Array[PerkData] = []
-	for perk in CardDB.kit_perks():
-		var move := HeroMoveData.by_id(perk.skill) if perk.skill != &"" else null
-		if not hero.perks.has(perk) and (move == null or classes.has(move.unit_class)):
-			pool.append(perk)
-	return pool
-
-
-## What a hero can choose from: at least one SKILL and one PASSIVE while there are any left.
-func _kit_options(hero: CardInstance, keep: Array[PerkData] = []) -> Array[PerkData]:
-	var pool := _kit_pool(hero).filter(func(p: PerkData) -> bool: return not keep.has(p))
-	var options := keep.duplicate()
-	for skill: bool in [true, false]:
-		var kind := pool.filter(func(p: PerkData) -> bool: return (p.skill != &"") == skill)
-		if options.any(func(p: PerkData) -> bool: return (p.skill != &"") == skill) or kind.is_empty() or options.size() >= PERK_CHOICES:
-			continue
-		options.append(kind[rng.randi_range(0, kind.size() - 1)])
-		pool.erase(options[-1])
-	while options.size() < PERK_CHOICES and not pool.is_empty():
-		options.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	return options
-
-
-## A hero takes a SKILL or PASSIVE. A third SKILL first asks which one it replaces. Its other waiting
+## A hero takes a SKILL, PASSIVE or CARD; the ULTIMATE comes with its level. A third SKILL first asks which one it replaces. Its other waiting
 ## choices get something else for what it has now.
 func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
 	var skills := hero.perks.filter(func(p: PerkData) -> bool: return p.skill != &"")
@@ -2601,18 +2578,13 @@ func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
 		current.assign(skills)
 		pending_level_ups.push_front({"card": hero, "options": current, "replace_with": perk})
 		return
+	var move := perk.move_of()
+	if move != null and move.is_ultimate():
+		return
 	hero.perks.append(perk)
 	if perk.skill != &"":
 		_make_skill_room(hero)
-	_refresh_kit_choices(hero)
-
-
-func _refresh_kit_choices(hero: CardInstance) -> void:
-	for entry in pending_level_ups:
-		if entry["card"] == hero and not entry.has("replace_with") and not entry.has("drop"):
-			var still: Array[PerkData] = []
-			still.assign(entry["options"].filter(func(p: PerkData) -> bool: return not hero.perks.has(p)))
-			entry["options"] = _kit_options(hero, still)
+	LevelChoice.refresh(hero, CardDB.library, pending_level_ups, rng)
 
 
 ## Up to PERK_CHOICES perks this card can still use.
@@ -2652,7 +2624,7 @@ func choose_perk(index: int) -> PerkData:
 		return null
 	if entry.has("replace_with"):
 		leveled.perks[leveled.perks.find(perk)] = entry["replace_with"]
-		_refresh_kit_choices(leveled)
+		LevelChoice.refresh(leveled, CardDB.library, pending_level_ups, rng)
 		changed.emit()
 		return entry["replace_with"]
 	if leveled.uses_kit():

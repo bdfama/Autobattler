@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"evergreen"
 passive = true
+pool_element = 2

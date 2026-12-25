@@ -88,17 +88,10 @@ func get_class_data(id: StringName) -> PlayerClassData:
 
 
 ## Perks that can be offered when a card of this kind levels up, sorted by id.
-func kit_perks() -> Array[PerkData]:
-	var list: Array[PerkData] = []
-	list.assign(library.perks.values().filter(func(p: PerkData) -> bool: return p.passive or p.skill != &""))
-	list.sort_custom(func(a: PerkData, b: PerkData) -> bool: return String(a.id) < String(b.id))
-	return list
-
-
 func perks_for(kind: CardData.Kind) -> Array[PerkData]:
 	var list: Array[PerkData] = []
 	for perk: PerkData in library.perks.values():
-		if perk.fits(kind) and perk.skill == &"" and not HeroRules.RULES.has(perk.rule):
+		if perk.fits(kind) and perk.skill == &"" and perk.card == &"" and not HeroRules.RULES.has(perk.rule):
 			list.append(perk)
 	list.sort_custom(func(a: PerkData, b: PerkData) -> bool: return String(a.id) < String(b.id))
 	return list

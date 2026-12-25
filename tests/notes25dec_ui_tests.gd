@@ -106,7 +106,7 @@ func _test_legendary() -> void:
 			hero = CardInstance.new(card, 3)
 	var perk := PerkData.new()
 	perk.display_name = "Choice"
-	state.pending_level_ups.assign([{"card": hero, "options": [perk] as Array[PerkData]}])
+	state.pending_level_ups.assign([{"card": hero, "level": 3, "ultimate": true, "options": [perk] as Array[PerkData]}])
 	var picker: Control = load("res://scripts/ui/level_up_picker.gd").new()
 	t.root.add_child(picker)
 	await t.process_frame

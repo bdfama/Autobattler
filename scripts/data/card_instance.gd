@@ -83,37 +83,42 @@ func move_skills() -> Array[HeroMoveData]:
 
 ## Everything it can do, in order: CARDs, ULTIMATE, SKILLs, PASSIVEs. {"title", "text" (with the sums), "element",
 ## "turns" (0 = no charge), "word" (what it is), "combo_type" (not for a PASSIVE), "glyph" (icon id)}.
-## `upcoming`: also the CARD and the ULTIMATE of the next levels, with that level in the word.
+## `upcoming`: also the CARDs still to choose and the ULTIMATE of the next levels, with that level in the word.
 func kit_rows(upcoming := false) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var stats := HeroStats.for_texts(self)
-	var brings := hero_moves()
-	var now := brings.size()
+	var owned := hero_moves()
+	var brings := owned
 	if upcoming and part == null:
-		brings = HeroMoveData.cards_of(data.unit, HeroMoveData.LEVELS)
-	for i in brings.size():
-		var move := brings[i]
+		# A CARD that was skipped does not come back; without any choice made all are still shown.
+		brings = HeroMoveData.cards_of(data.unit, HeroMoveData.LEVELS).filter(func(m: HeroMoveData) -> bool:
+			return owned.has(m) or m.slot > level or perks.is_empty())
+	for move in brings:
 		var word := "ULTIMATE · %d energy · once per fight" % move.cost if move.is_ultimate() else "CARD · %d energy" % move.cost
+		var has := owned.has(move)
 		rows.append({"title": move.display_name, "text": move.describe_with(stats), "turns": 0, "combo_type": move.combo_type,
 			"element": part.unit.element if part != null and HeroMoveData.owns(part.unit, move) else data.unit.element,
-			"word": word if i < now else "Level %d: %s" % [move.slot, word],
-			"short": ("" if i < now else "level %d " % move.slot) + word.get_slice(" ·", 0), "glyph": "magic" if move.is_ultimate() else "sword"})
+			"word": word if has else "Level %d: %s" % [move.slot, word],
+			"short": ("" if has else "level %d " % move.slot) + word.get_slice(" ·", 0), "glyph": "magic" if move.is_ultimate() else "sword"})
 	for move: HeroMoveData in move_skills() + item_moves():
 		rows.append({"title": move.display_name, "text": move.describe_with(stats), "turns": move.charge, "combo_type": move.combo_type,
 			"element": move.element_for(data.unit.element), "word": "SKILL · free, every %s" % ("turn" if move.charge == 1 else "%d turns" % move.charge),
 			"glyph": "skill"})
 	for perk in perks:
-		if perk.skill == &"":
+		if perk.skill == &"" and perk.card == &"":
 			rows.append({"title": perk.display_name, "text": perk.build_description(), "turns": 0, "element": data.unit.element,
 				"word": "PASSIVE", "glyph": "up"})
 	return rows
 
 
-## The CARDs and the ULTIMATE it brings; a merged hero has those of both.
+## The CARDs it chose (perks) and, from the last level on, the ULTIMATE; a merged hero has those of both.
 func hero_moves() -> Array[HeroMoveData]:
-	var list := HeroMoveData.cards_of(data.unit, level)
-	if part != null and part.unit != null:
-		list.append_array(HeroMoveData.cards_of(part.unit, level))
+	var list: Array[HeroMoveData] = []
+	var chosen := perks.map(func(p: PerkData) -> StringName: return p.card)
+	for unit: UnitData in [data.unit, part.unit if part != null else null]:
+		for move in HeroMoveData.cards_of(unit, level):
+			if move.is_ultimate() or chosen.has(move.id):
+				list.append(move)
 	return list
 
 

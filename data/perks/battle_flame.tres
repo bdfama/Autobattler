@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"battle_flame"
 passive = true
+pool_element = 3
