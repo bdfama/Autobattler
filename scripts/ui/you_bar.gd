@@ -19,6 +19,7 @@ const MORE_WIDTH := 26.0
 const CHIPS_AT := Vector2(116, 6)
 const CHIP_ROOM := 214.0
 const SHAKE_SECONDS := 0.4
+const BLINK_SECONDS := 0.9
 
 ## Returns true if dragged `data` may be dropped here: func(data) -> bool.
 var can_drop_check: Callable
@@ -37,6 +38,8 @@ var _frame: Control
 var _drop: Control
 var _shields: BlockShields
 var _shake: float = 0.0
+var _losing: int = 0 ## HP about to be lost this turn.
+var _blink: float = 0.0
 
 
 func setup() -> YouBar:
@@ -128,7 +131,38 @@ func _draw_drop() -> void:
 		shape.append(DROP + Vector2.from_angle(-PI * 0.2 + step * PI * 1.4 / 16.0) * DROP_RADIUS)
 	_drop.draw_colored_polygon(shape, Color.WHITE if _shake > SHAKE_SECONDS * 0.6 else HP_RED.darkened(0.12))
 	_drop.draw_circle(DROP + Vector2(-7, -6), 5.0, Color(1, 1, 1, 0.3))
+	if _losing > 0 and _hp.value > 0:
+		_draw_losing(shape)
 	PlateArt.rim(_drop, shape, PlateArt.BRASS, 4.0)
+
+
+## The share of your HP that is about to go, blinking: from the top of the drop and off the end of the bar.
+func _draw_losing(shape: PackedVector2Array) -> void:
+	var color := Color("ffe08a") if _blink < BLINK_SECONDS / 2.0 else Color("3d0b10")
+	var share := clampf(_losing / _hp.value, 0.0, 1.0)
+	var top := DROP.y - DROP_RADIUS * 1.7
+	var band := Rect2(0, top, SIZE.x * 2.0, (DROP.y + DROP_RADIUS - top) * share)
+	var cut := PackedVector2Array([band.position, Vector2(band.end.x, band.position.y), band.end, Vector2(band.position.x, band.end.y)])
+	for part: PackedVector2Array in Geometry2D.intersect_polygons(shape, cut):
+		_drop.draw_colored_polygon(part, color)
+	var end := HP_AREA.size.x * _hp.value / _hp.max_value
+	var length := end * share
+	_drop.draw_rect(Rect2(HP_AREA.position + Vector2(end - length, 0), Vector2(length, HP_AREA.size.y)), color)
+
+
+## The part of the drop and the bar that blinks; 0 stops it.
+func show_danger(losing: int) -> void:
+	if losing == _losing:
+		return
+	_losing = losing
+	_blink = 0.0
+	_drop.queue_redraw()
+	if losing > 0:
+		set_process(true)
+
+
+func losing() -> int:
+	return _losing
 
 
 ## HP in the drop and on the bar; Block and `statuses` (UnitToken.badges_of) as icons with
@@ -164,8 +198,9 @@ func hurting() -> bool:
 func advance(delta: float) -> void:
 	_shake = maxf(_shake - delta, 0.0)
 	_drop.position.x = roundf(sin(_shake * 70.0) * 5.0 * (_shake / SHAKE_SECONDS))
+	_blink = fmod(_blink + delta, BLINK_SECONDS)
 	_drop.queue_redraw()
-	set_process(_shake > 0.0)
+	set_process(_shake > 0.0 or _losing > 0)
 
 
 func _process(delta: float) -> void:

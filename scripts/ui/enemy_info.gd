@@ -68,7 +68,12 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
 	if fighting and sim.planning:
-		_this_turn(column, EnemyPlans.all(sim)[unit.id])
+		var plan: Dictionary = EnemyPlans.all(sim)[unit.id]
+		_this_turn(column, plan)
+		if DangerView.hits_you(sim, unit, plan):
+			var goes := UiKit.label("Goes for %s this turn." % PlayerClassData.you_name(), 15, ThreatPanel.BAN_INK)
+			goes.name = "Marked"
+			column.add_child(goes)
 
 	_elements(column, "Strong against", strong_against(sim, unit.element))
 	_elements(column, "Weak to", Matchup.weak_to(sim, unit))

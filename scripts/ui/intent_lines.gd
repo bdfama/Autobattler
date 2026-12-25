@@ -5,7 +5,7 @@ extends Control
 
 const SEGMENTS := 18
 
-## [{"from", "to" (screen points), "skill" (bool)}]
+## [{"from", "to" (screen points), "skill" (bool), "calm" (bool, optional: thin and faint, for arrows that stay)}]
 var arrows: Array[Dictionary] = []
 
 
@@ -42,18 +42,22 @@ func _draw() -> void:
 		var from: Vector2 = arrow["from"]
 		var to: Vector2 = arrow["to"]
 		var skill: bool = arrow["skill"]
+		var calm: bool = arrow.get("calm", false)
+		var head := 0.75 if calm else 1.0
+		var alpha := 0.7 if calm else 1.0
 		# Skill arrows bend more, so both stay visible on the same target.
 		var middle := (from + to) / 2.0 + Vector2(0, -90.0 if skill else -40.0)
 		var points := PackedVector2Array()
 		for i in SEGMENTS + 1:
 			var part := float(i) / SEGMENTS
 			points.append(from.lerp(middle, part).lerp(middle.lerp(to, part), part))
-		var color := IntentTag.SKILL if skill else Color("ff6b5e")
+		var color := Color(IntentTag.SKILL if skill else Color("ff6b5e"), alpha)
+		var shade := Color(0, 0, 0, 0.7 * alpha)
 		var way := (points[SEGMENTS] - points[SEGMENTS - 2]).normalized()
-		var side := way.orthogonal() * 8.0
-		var tip := PackedVector2Array([to, to - way * 16.0 + side, to - way * 16.0 - side])
-		points[SEGMENTS] = to - way * 12.0
-		draw_polyline(points, Color(0, 0, 0, 0.7), 7.0, true)
-		draw_polyline(points, color, 3.5, true)
+		var side := way.orthogonal() * 8.0 * head
+		var tip := PackedVector2Array([to, to - way * 16.0 * head + side, to - way * 16.0 * head - side])
+		points[SEGMENTS] = to - way * 12.0 * head
+		draw_polyline(points, shade, 4.0 if calm else 7.0, true)
+		draw_polyline(points, color, 2.0 if calm else 3.5, true)
 		draw_colored_polygon(tip, color)
-		draw_polyline(PackedVector2Array([tip[0], tip[1], tip[2], tip[0]]), Color(0, 0, 0, 0.7), 1.5, true)
+		draw_polyline(PackedVector2Array([tip[0], tip[1], tip[2], tip[0]]), shade, 1.5, true)
