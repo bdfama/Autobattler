@@ -372,7 +372,7 @@ func _test_skip() -> void:
 				seen[run_state.skip_bonus["id"]] = true
 				again += int(run_state.skip_bonus["id"] == last)
 				last = run_state.skip_bonus["id"]
-		t.check(seen.size() == 3 and again == 0, "%s: three bonuses, never twice in a row (%d)" % [player.id, again])
+		t.check(seen.size() == 4 and again == 0, "%s: four bonuses, never twice in a row (%d)" % [player.id, again])
 		var bonuses: Array = [{"id": &"gold"}, {"id": &"relic"}]
 		for kind: StringName in [&"heroes", &"cards", &"recipes"]:
 			bonuses.append({"id": &"pack", "pack": kind})

@@ -34,6 +34,7 @@ script = ExtResource("4_aocqp")
 id = &"imp_legion"
 display_name = "Imp Legion"
 min_act = 2
+fight = 2
 enemies = Array[ExtResource("1_5xpl2")]([SubResource("Resource_8qa85"), SubResource("Resource_qj8i5"), SubResource("Resource_wv7y2"), SubResource("Resource_w61v7")])
 gold_min = 25
 gold_max = 35

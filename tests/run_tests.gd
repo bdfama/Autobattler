@@ -164,9 +164,11 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/lasting_tests.gd").new(self).run() # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): preload("res://tests/ban_trick_battle_tests.gd").new(self).run() # ban battle, trick, hunters
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/ban_run_tests.gd").new(self).run() # bans and tricks
 	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
 	if _mine(): preload("res://tests/shop_tests.gd").new(self).run() # shop after every fight
 	if _mine(): await load("res://tests/shop_ui_tests.gd").new(self).run() # shop screen and lock
@@ -356,17 +358,11 @@ func _test_mana_and_abilities() -> void:
 			break
 	check(cast, "ember knight casts Flame Slash during a fight")
 	var elite := _sim([_hero("tide_guardian", Vector2i(3, 5))], "golem_pair")
-	var leaders := elite.units.filter(func(u: BattleUnit) -> bool: return u.casts_curse)
-	check(leaders.size() == 1, "an elite fight has one curse leader")
-	check(not _sim([], "slimes").units.any(func(u: BattleUnit) -> bool: return u.casts_curse), "normal fights have no curse leader")
-	elite.start()
-	var cursed := false
-	for i in 1200:
-		for event in step(elite):
-			cursed = cursed or event["type"] == "elite_curse"
-		if elite.finished:
-			break
-	check(cursed, "the elite leader curses you when its mana is full")
+	check(elite.trick_rules != null and elite.trick_rules.leader == elite.units[1]
+		and elite.units.filter(func(u: BattleUnit) -> bool: return " the " in u.display_name).size() == 1, "an elite fight has one leader with a trick")
+	check(elite.units[1].max_mana > 0 and elite.units[1].ability_name == lib.encounters[&"golem_pair"].enemies[0].unit.ability_name,
+		"the leader keeps its own skill")
+	check(_sim([], "slimes").trick_rules == null, "normal fights have no trick")
 
 
 func _test_wounds_and_nasty_enemies() -> void:
@@ -1291,6 +1287,8 @@ func _test_fight_stats() -> void:
 				sim.play_spell(CardInstance.new(card("fireball")))
 				events.append_array(sim.take_events())
 			for event in events:
+				if event["type"] == "trick" and event["step"] == &"bomb":
+					left[event["target"]] = event["hp"]
 				if event["type"] in ["damage", "lose_hp", "heal"]:
 					var target: String = event["target"]
 					if not target.begins_with("enemy"):
@@ -1312,7 +1310,8 @@ func _test_fight_stats() -> void:
 				typed += rows[i]["by_type"][type]
 			check(typed == rows[i]["damage"], "%s: damage per type adds up" % id)
 			check(i == 0 or rows[i - 1]["damage"] >= rows[i]["damage"], "%s: stats sorted by damage" % id)
-		var dead := sim.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY and not u.is_alive()).size()
+		var dead := sim.units.filter(func(u: BattleUnit) -> bool:
+			return u.team == BattleSim.Team.ENEMY and not u.is_alive() and left[u.id] <= 0).size() # A bomb that went off was not killed.
 		check(total == lost and total > 0, "%s: damage stats %d match enemy losses %d" % [id, total, lost])
 		check(kills == dead - world_ended, "%s: kills %d match dead enemies %d" % [id, kills, dead])
 		check(rows.size() == 3, "stats cover both heroes and You")
@@ -1606,7 +1605,7 @@ func _test_enemy_art() -> void:
 		var id := file.get_basename()
 		var unit: UnitData = load("res://data/units/enemies/" + file)
 		check(UnitSprite.has_directions(unit.art), "%s has direction pictures" % id)
-		if unit.art == null:
+		if unit.art == null or unit.attack <= 0: # A bomb only lies there.
 			continue
 		var dir := unit.art.resource_path.get_base_dir()
 		var single := UnitSprite.is_single_facing(dir) # Final bosses: one picture, one-row sheets.

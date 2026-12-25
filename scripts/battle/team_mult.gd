@@ -41,6 +41,8 @@ var chain_limit: int = 0
 var break_keeps: float = 0.0
 ## A boss skill: Chain cards of this element add nothing and never break; NEUTRAL = none.
 var sealed_element: int = CardData.Element.NEUTRAL
+## A ban of the boss (BanRules): cards of this element add nothing but fit and break as always; -1 = none.
+var muted_element: int = -1
 ## Whether the last card counted broke the combo.
 var broke: bool = false
 ## Combos broken this fight (not the ones a guard saved, nor Detonates).
@@ -278,7 +280,8 @@ func _plan(element: int, cost: int, type: int) -> Dictionary:
 		plan["saver"] = _saver()
 		if plan["saver"].is_empty():
 			plan["base"] = snappedf(1.0 + (_value - 1.0) * _kept_share(), 0.0001)
-	elif type == CardData.ComboType.CHAIN and element != sealed_element and (chain_limit <= 0 or streak < chain_limit):
+	elif type == CardData.ComboType.CHAIN and element != sealed_element and element != muted_element \
+			and (chain_limit <= 0 or streak < chain_limit):
 		var gain := _order_gain(element)
 		for window in windows:
 			var same: bool = window["kind"] == &"same" and element == last_element

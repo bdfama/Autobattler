@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="1_unit"]
+[ext_resource type="Texture2D" path="res://art/units/bomb_totem/south.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"bomb"
+display_name = "Bomb"
+element = 3
+art = ExtResource("2_art")
+max_hp = 60
+attack = 0

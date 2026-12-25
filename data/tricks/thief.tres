@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TrickData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trick_data.gd" id="1_trick"]
+
+[resource]
+script = ExtResource("1_trick")
+id = &"thief"
+display_name = "Thief"
+text = "Steals {gold} gold every turn. Defeat it within {turns} turns and you get everything back."
+values = {
+"gold": [5, 8, 11, 14],
+"turns": 4
+}

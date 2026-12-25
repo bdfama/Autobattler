@@ -1,10 +1,11 @@
 [gd_resource type="Resource" script_class="EncounterData" format=3]
 
 [ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_slot"]
-[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="2_data"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="2_enc"]
+[ext_resource type="Resource" path="res://data/units/enemies/dawn_lion.tres" id="3_dawn_lion"]
 [ext_resource type="Resource" path="res://data/units/enemies/marble_sentinel.tres" id="3_marble_sentinel"]
-[ext_resource type="Resource" path="res://data/units/enemies/dawn_lion.tres" id="4_dawn_lion"]
-[ext_resource type="Resource" path="res://data/units/enemies/seraph_archer.tres" id="5_seraph_archer"]
+[ext_resource type="Resource" path="res://data/units/enemies/seraph_archer.tres" id="3_seraph_archer"]
+[ext_resource type="Resource" path="res://data/tricks/taxer.tres" id="4_trick"]
 
 [sub_resource type="Resource" id="Resource_0"]
 script = ExtResource("1_slot")
@@ -13,19 +14,20 @@ cell = Vector2i(3, 4)
 
 [sub_resource type="Resource" id="Resource_1"]
 script = ExtResource("1_slot")
-unit = ExtResource("4_dawn_lion")
+unit = ExtResource("3_dawn_lion")
 cell = Vector2i(1, 4)
 
 [sub_resource type="Resource" id="Resource_2"]
 script = ExtResource("1_slot")
-unit = ExtResource("5_seraph_archer")
+unit = ExtResource("3_seraph_archer")
 cell = Vector2i(5, 4)
 
 [resource]
-script = ExtResource("2_data")
+script = ExtResource("2_enc")
 id = &"marble_gate"
 display_name = "Marble Gate"
 kind = 1
+trick = ExtResource("4_trick")
 enemies = Array[ExtResource("1_slot")]([SubResource("Resource_0"), SubResource("Resource_1"), SubResource("Resource_2")])
 gold_min = 35
 gold_max = 50

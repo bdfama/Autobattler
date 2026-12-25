@@ -37,7 +37,7 @@ func _test_choices() -> void:
 	var rng_state: int = state.rng.state
 	t.check(state.choices_ahead() == choices and not choices.has(-1), "the same every time")
 	t.check(_ids(choices, 0) == [&"reward"] and _ids(choices, 1) == [&"reward"] and choices[0].back()["count"] == 1, "a fight: one card")
-	t.check(_ids(choices, 2) == [&"relic", &"recipe"], "the Epic: %s" % [_ids(choices, 2)])
+	t.check(_ids(choices, 2) == [&"recipe"], "the Epic: %s" % [_ids(choices, 2)])
 	t.check(_ids(choices, 3) == [&"hero", &"tile", &"relic", &"recipe", &"reward"], "a boss: %s" % [_ids(choices, 3)])
 	t.check(state.choices_ahead(0) == choices and state.choices_ahead(3) == choices, "a node that isn't available is ignored")
 	t.check(state.places_to_hero_pick() == 4, "four fights to the next hero")

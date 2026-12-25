@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="1_slot"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="2_enc"]
+[ext_resource type="Resource" path="res://data/units/enemies/goblin.tres" id="3_goblin"]
+
+[sub_resource type="Resource" id="Resource_0"]
+script = ExtResource("1_slot")
+unit = ExtResource("3_goblin")
+level = 2
+cell = Vector2i(2, 4)
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("1_slot")
+unit = ExtResource("3_goblin")
+level = 2
+cell = Vector2i(4, 4)
+
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("1_slot")
+unit = ExtResource("3_goblin")
+level = 2
+cell = Vector2i(3, 2)
+
+[sub_resource type="Resource" id="Resource_3"]
+script = ExtResource("1_slot")
+unit = ExtResource("3_goblin")
+level = 2
+cell = Vector2i(1, 3)
+
+[resource]
+script = ExtResource("2_enc")
+id = &"goblin_warband"
+display_name = "Goblin Warband"
+min_act = 2
+fight = 1
+enemies = Array[ExtResource("1_slot")]([SubResource("Resource_0"), SubResource("Resource_1"), SubResource("Resource_2"), SubResource("Resource_3")])
+gold_min = 25
+gold_max = 35

@@ -56,7 +56,7 @@ const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
 const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "ban", "trick", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -104,6 +104,12 @@ var perk_rules: PerkRules = null
 ## The rule of the boss (EncounterData.rule); null without one.
 var boss_rules: BossRules
 var boss_skills: BossSkills ## Null without a boss with extra skills.
+## The first enemy of the encounter: the boss, or the leader of an Epic.
+var leader: BattleUnit
+var ban_rules: BanRules = null ## What the boss forbids (use_bans); null without.
+var trick_rules: TrickRules = null ## The trick of an Epic; null without.
+## The gold of the run that a thief or a toll can take (use_purse).
+var purse: int = 0
 var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 ## Heroes walking to cast: unit -> {"aim", "factor" (Mult), "saved" (mana), "until", "next"}.
@@ -269,18 +275,19 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			# Beside a boss with a rule the others grow with the worlds too.
 			var level := slot.level if encounter.rule == null else mini(slot.level, act)
 			units.append(_make_unit(slot.unit, level, Team.ENEMY, cell))
+			if leader == null:
+				leader = units.back()
 	_add_reinforcements(encounter, act, taken)
 	for unit in units + ([commander] as Array[BattleUnit]):
 		set_bar(unit)
-	if encounter.kind == EncounterData.Kind.ELITE:
-		_make_curse_leader(encounter.champion)
-	elif encounter.kind == EncounterData.Kind.BOSS:
+	if encounter.kind == EncounterData.Kind.BOSS:
 		_mark_bosses()
 	EnemyPlans.head_start(units)
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]
 	boss_rules = BossRules.create(self, encounter, act)
 	boss_skills = BossSkills.create(self, encounter, act)
+	trick_rules = TrickRules.create(self, encounter, act)
 	_register_sources()
 	if relic_rules != null:
 		relic_rules.setup(self)
@@ -508,6 +515,91 @@ func use_gold(recipe_gold: int, recipe_gold_per_right: int) -> void:
 	gold_rules.use_gold(recipe_gold, recipe_gold_per_right)
 
 
+## The bans of this boss, {"id": StringName, "element": int} each; call before start(), boss fights only.
+## They do nothing in turns 1..off_turns.
+func use_bans(bans: Array[Dictionary], off_turns: int = 0) -> void:
+	ban_rules = BanRules.create(self, bans, off_turns)
+
+
+## The gold of the run; call before start(). gold_lost() says what is gone of it at the end.
+func use_purse(gold: int) -> void:
+	purse = maxi(gold, 0)
+
+
+## Tolls, gold stolen for good and what a living thief still carries.
+func gold_lost() -> int:
+	return (ban_rules.tolled if ban_rules != null else 0) + (trick_rules.gold_gone() if trick_rules != null else 0)
+
+
+## You spend gold of the run during the fight; false when the purse holds less. Not part of gold_lost().
+func spend_purse(amount: int) -> bool:
+	if amount > purse:
+		return false
+	purse -= amount
+	return true
+
+
+# One question for the screen and the bots: "" = fine, else in a few words what a ban or trick has against it.
+# Energy, charge and stuns are not asked here.
+
+## A card of the deck or an own skill.
+func card_refusal(card: CardInstance) -> String:
+	if trick_rules != null and trick_rules.frozen.has(card):
+		return "Frozen this turn"
+	return ban_rules.card_refusal(self, card) if ban_rules != null else ""
+
+
+## The skill card of a hero.
+func skill_refusal(unit: BattleUnit) -> String:
+	if trick_rules != null and trick_rules.jailed == unit:
+		return "Locked by the %s" % trick_rules.data.display_name
+	return ban_rules.skill_refusal(unit) if ban_rules != null else ""
+
+
+func own_skill_refusal(index: int) -> String:
+	if is_own_skill_locked(index):
+		return "Locked by the %s" % trick_rules.data.display_name
+	return card_refusal(player_skills[index]) if index >= 0 and index < player_skills.size() else ""
+
+
+## Putting `card` in the recipe slot; null asks for the slot itself.
+func slot_refusal(card: CardInstance) -> String:
+	if card != null and trick_rules != null and trick_rules.frozen.has(card):
+		return "Frozen this turn"
+	return ban_rules.slot_refusal(self) if ban_rules != null else ""
+
+
+## Energy on top of what `card` costs. Own skills and bond cards are no cards of the deck.
+func extra_cost(card: CardInstance) -> int:
+	return trick_rules.extra_cost() if trick_rules != null and not player_skills.has(card) and not is_bond_card(card) else 0
+
+
+func is_own_skill_locked(index: int) -> bool:
+	return trick_rules != null and index >= 0 and trick_rules.jailed_skill == index
+
+
+func _is_jailed(unit: BattleUnit) -> bool:
+	return trick_rules != null and trick_rules.jailed == unit
+
+
+## A bond card belongs to a hero, not to the deck.
+static func is_bond_card(card: CardInstance) -> bool:
+	return card.data.effects.any(func(e: Effect) -> bool: return e is BondEffect)
+
+
+## The living hero with the highest level, then the most attack, then the first; null without one.
+func strongest_hero() -> BattleUnit:
+	return strongest_of(living(Team.PLAYER).filter(func(u: BattleUnit) -> bool: return not u.is_totem()))
+
+
+static func strongest_of(heroes: Array) -> BattleUnit:
+	var best: BattleUnit = null
+	for unit: BattleUnit in heroes:
+		if best == null or unit.level > best.level or (unit.level == best.level and unit.attack > best.attack):
+			best = unit
+	return best
+
+
 ## Gold earned in this fight, and per kind and unit: {"kind", "unit", "amount"}.
 func gold_earned() -> int:
 	return gold_rules.earned()
@@ -596,13 +688,13 @@ static func _enemy_curve(p_rules: GameRules, starts: Array[float], ends: Array[f
 
 
 ## From act 2 on, normal and elite fights bring extra enemies (copies of the encounter's
-## units) so the board fills up as the run goes on.
+## units) so the board fills up as the run goes on. The one that leads an Epic comes once.
 func _add_reinforcements(encounter: EncounterData, act: int, taken: Dictionary) -> void:
 	if encounter.kind == EncounterData.Kind.BOSS or act <= 1:
 		return
 	var pool: Array[EncounterSlot] = []
 	for slot in encounter.enemies:
-		if slot != null and slot.unit != null and not (encounter.champion and slot == encounter.enemies[0]):
+		if slot != null and slot.unit != null and not ((encounter.champion or encounter.trick != null) and slot == encounter.enemies[0]):
 			pool.append(slot)
 	if pool.is_empty():
 		return
@@ -619,23 +711,6 @@ func _add_reinforcements(encounter: EncounterData, act: int, taken: Dictionary) 
 			return
 		taken[cell] = true
 		units.append(_make_unit(slot.unit, slot.level, Team.ENEMY, cell))
-
-
-## The toughest enemy of an elite fight curses the player when its mana is full.
-## Kill it first to avoid the curse. With a `champion` (the first enemy) it is another one.
-func _make_curse_leader(champion: bool = false) -> void:
-	var leader: BattleUnit = null
-	for unit in units:
-		if unit.team == Team.ENEMY and champion:
-			champion = false
-		elif unit.team == Team.ENEMY and (leader == null or unit.max_hp > leader.max_hp):
-			leader = unit
-	if leader == null:
-		return
-	leader.casts_curse = true
-	leader.max_mana = rules.elite_curse_turns * GameRules.CHARGE_PER_TURN
-	leader.ability_name = "Curse"
-	leader.display_name += " (Curser)"
 
 
 ## The toughest enemy type of a boss fight is the boss.
@@ -828,6 +903,15 @@ func start() -> Array[Dictionary]:
 		relic_rules.on_start(self)
 	if tile_rules != null:
 		tile_rules.on_start(self)
+	for unit in units:
+		if is_hunter(unit) and unit.data.hunt == UnitData.Hunt.BACKLINE:
+			unit.flags["opening_jump"] = true
+			unit.flags["jump_at"] = tick
+			unit.flags["prey"] = ""
+	if ban_rules != null:
+		ban_rules.on_start(self)
+	if trick_rules != null:
+		trick_rules.on_start(self)
 	_sync_spots()
 	return _take_events()
 
@@ -844,9 +928,84 @@ func _lowest_hp_foe(unit: BattleUnit) -> BattleUnit:
 	return best
 
 
-## Jumps next to the lowest-HP enemy and takes it as prey; false when it could not yet.
+# ---------------------------------------------------------------- hunters (UnitData.Hunt)
+
+func is_hunter(unit: BattleUnit) -> bool:
+	return unit.team == Team.ENEMY and unit.data != null and unit.data.hunt != UnitData.Hunt.NEAREST and not unit.summoned
+
+
+## Whom a hunting enemy goes for now: a taunt or the nearest totem draws all of them, else its own choice.
+## Null = You (PLAYER), or nobody on the field to hunt. Changes nothing, EnemyPlans asks it too.
+func hunt_target(unit: BattleUnit) -> BattleUnit:
+	var drawn := _drawn_to(unit)
+	if drawn != null or unit.data.hunt == UnitData.Hunt.PLAYER:
+		return drawn
+	var heroes := living(Team.PLAYER).filter(func(u: BattleUnit) -> bool: return not u.flags.has("wake"))
+	if unit.data.hunt == UnitData.Hunt.WEAKEST:
+		var weakest: BattleUnit = null
+		for hero: BattleUnit in heroes:
+			if weakest == null or hero.hp < weakest.hp:
+				weakest = hero
+		return weakest
+	var prey := find_unit(unit.flags.get("prey", ""))
+	if prey != null and heroes.has(prey):
+		return prey
+	# Heroes that jump away first are no longer at the back.
+	var staying := heroes.filter(func(u: BattleUnit) -> bool: return not (u.flags.has("opening_jump") and can_act(u)))
+	var last: BattleUnit = null
+	for hero: BattleUnit in (heroes if staying.is_empty() else staying):
+		if last == null or hero.cell.y > last.cell.y \
+				or (hero.cell.y == last.cell.y and _distance_sq(unit.cell, hero.cell) < _distance_sq(unit.cell, last.cell)):
+			last = hero
+	return last
+
+
+func _drawn_to(unit: BattleUnit) -> BattleUnit:
+	var taunt := fusion_rules.taunter(self, unit) if fusion_rules != null else null
+	if taunt == null and totem_rules != null:
+		taunt = totem_rules.nearest_taunt(self, unit)
+	if taunt != null:
+		return taunt
+	var nearest: BattleUnit = null
+	for other in living(Team.PLAYER):
+		if other.is_totem() and not other.flags.has("wake") \
+				and (nearest == null or _distance(unit.cell, other.cell) < _distance(unit.cell, nearest.cell)):
+			nearest = other
+	return nearest
+
+
+## Whether a BACKLINE hunter jumps to its next target instead of walking.
+func will_jump(unit: BattleUnit) -> bool:
+	return is_hunter(unit) and unit.flags.has("jump_at") and _drawn_to(unit) == null
+
+
+## The turn starts to run: every hunter looks up its target again, as it was announced.
+func _aim_hunters() -> void:
+	for unit in units:
+		if unit.is_alive() and is_hunter(unit) and not _taunted_by_totem(unit):
+			unit.target = hunt_target(unit)
+
+
+## _act() hands the target of a taunting totem out itself, with its event.
+func _taunted_by_totem(unit: BattleUnit) -> bool:
+	return totem_rules != null and totem_rules.nearest_taunt(self, unit) != null
+
+
+## The target of a hunter during the turn: drawn away, still the one it chose, or a new one.
+func _hunter_aim(unit: BattleUnit) -> BattleUnit:
+	var target := unit.target
+	if _taunted_by_totem(unit):
+		return target
+	if unit.data.hunt == UnitData.Hunt.PLAYER or target == null or not target.is_alive() or target.flags.has("wake"):
+		return hunt_target(unit)
+	var drawn := _drawn_to(unit)
+	return drawn if drawn != null else target
+
+
+## Jumps next to its prey (hero Assassins: the lowest-HP enemy, hunters: the hero furthest back); false
+## when it could not yet.
 func _jump(unit: BattleUnit) -> bool:
-	var prey := _lowest_hp_foe(unit)
+	var prey := hunt_target(unit) if unit.team == Team.ENEMY else _lowest_hp_foe(unit)
 	if prey == null:
 		return false
 	var first := not unit.flags.has("jumped")
@@ -859,7 +1018,7 @@ func _jump(unit: BattleUnit) -> bool:
 			return false
 		_emit("jump", {"unit": unit.id, "from": from, "to": unit.cell, "target": prey.id})
 		unit.flags["jumped"] = true
-		if first and relic_rules != null:
+		if first and relic_rules != null and unit.team == Team.PLAYER:
 			relic_rules.after_jump(self, unit)
 	unit.flags.erase("jump_at")
 	return true
@@ -868,12 +1027,14 @@ func _jump(unit: BattleUnit) -> bool:
 ## The first running tick: everyone who jumps does so before anyone acts.
 func _opening_jumps() -> void:
 	for unit in units:
-		if unit.flags.erase("opening_jump") and can_act(unit):
+		if unit.flags.erase("opening_jump") and can_act(unit) and (unit.team == Team.PLAYER or will_jump(unit)):
 			_jump(unit)
 
 
 ## Keeps an assassin on its prey and jumps to the next one. True when that used up the tick.
 func _hunt(unit: BattleUnit) -> bool:
+	if unit.flags.has("taken") or (unit.team == Team.ENEMY and _drawn_to(unit) != null):
+		return false
 	var prey := find_unit(unit.flags["prey"])
 	if prey == null or not prey.is_alive():
 		if not unit.flags.has("jump_at"):
@@ -882,17 +1043,18 @@ func _hunt(unit: BattleUnit) -> bool:
 		if not prey.flags.has("wake"):
 			unit.target = prey
 		return false
-	if (tile_rules != null and tile_rules.stands_still(unit)) or living(Team.ENEMY).is_empty():
+	if (tile_rules != null and tile_rules.stands_still(unit)) \
+			or (living(Team.ENEMY).is_empty() if unit.team == Team.PLAYER else hunt_target(unit) == null):
 		return false
 	if tick < unit.flags["jump_at"]:
 		return true
 	return _jump(unit)
 
 
-## Puts `unit` on a free cell behind `prey` and makes it the target; false when there is none.
+## Puts `unit` on a free cell behind `prey` (seen from the side of `unit`) and makes it the target; false when there is none.
 func place_behind(unit: BattleUnit, prey: BattleUnit) -> bool:
 	for offset: Vector2i in [Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
-		var cell := prey.cell + offset
+		var cell := prey.cell + (offset if unit.team == Team.PLAYER else Vector2i(offset.x, -offset.y))
 		if layout.has_cell(cell) and unit_at(cell) == null:
 			place_unit(unit, cell)
 			unit.target = prey
@@ -935,6 +1097,10 @@ func step() -> Array[Dictionary]:
 	if planning:
 		return _take_events()
 	tick += 1
+	if ban_rules != null:
+		ban_rules.on_tick(self)
+	if tick % turn_ticks() == 1:
+		_aim_hunters()
 	if tick == 1:
 		_opening_jumps()
 	charm_rules.on_tick(self)
@@ -982,14 +1148,22 @@ func _next_turn() -> void:
 	_world_end()
 	if finished:
 		return
+	if trick_rules != null:
+		trick_rules.on_turn_end(self)
+		if finished:
+			return
 	_emit("turn_end", {"turn": turn})
 	planning = true
 	counts.cards_this_turn = 0
 	_charge_turn()
 	_count_down_statuses()
 	turn += 1
+	if ban_rules != null:
+		ban_rules.on_turn(self)
 	EnemyPlans.draw_targets(self)
 	_emit("turn_start", {"turn": turn})
+	if trick_rules != null:
+		trick_rules.on_turn(self)
 
 
 ## What happens once per turn, while the turn that ends is still running.
@@ -1017,7 +1191,8 @@ func _end_of_turn() -> void:
 ## stun and relics stop it as they stop all charge.
 func _charge_turn() -> void:
 	for unit in units + ([commander] as Array[BattleUnit]) + companions:
-		if unit.max_mana <= 0 or not unit.is_alive() or is_silenced(unit) or _held.has(unit) or _casting.has(unit):
+		if unit.max_mana <= 0 or not unit.is_alive() or is_silenced(unit) or _held.has(unit) or _casting.has(unit) \
+				or _is_jailed(unit):
 			continue
 		var amount := _turn_charge(unit)
 		if unit.companion:
@@ -1026,7 +1201,7 @@ func _charge_turn() -> void:
 			gain_mana(unit, amount)
 	for i in player_skills.size():
 		var full := player_skills[i].data.player_charge_turns()
-		if _player_charge[i] < full:
+		if _player_charge[i] < full and not is_own_skill_locked(i):
 			_player_charge[i] += 1
 			if _player_charge[i] == full:
 				_emit("player_skill_ready", {"index": i})
@@ -1039,8 +1214,6 @@ func _turn_charge(unit: BattleUnit) -> int:
 
 ## Turns the next skill of `unit` needs: 2 for a Detonate or a heavy skill, else 1.
 func charge_turns(unit: BattleUnit) -> int:
-	if unit.casts_curse:
-		return rules.elite_curse_turns
 	if not unit.hero_skills.is_empty():
 		var entry := _hero_entry(unit, unit.next_skill)
 		return 1 if entry.has("fusion") else HeroSkill.charge_turns(entry["index"])
@@ -1093,11 +1266,6 @@ func _release(unit: BattleUnit) -> void:
 	var carry := mini(unit.charge_carry, unit.max_mana - 1)
 	unit.charge_carry = 0
 	unit.mana = 0
-	if unit.casts_curse:
-		# Once per fight: the bar stays empty afterwards.
-		unit.max_mana = 0
-		_emit("elite_curse", {"unit": unit.id, "name": unit.display_name})
-		return
 	unit.mana = carry
 	_cast_or_walk(unit, NO_AIM, carry)
 
@@ -1131,14 +1299,26 @@ func _has_fighters() -> bool:
 	return living(Team.PLAYER).any(func(u: BattleUnit) -> bool: return not u.is_totem())
 
 
+## Your heroes on the board are gone or held hostage: You are your own ally and the target of the enemies.
+func _stands_alone() -> bool:
+	return not living(Team.PLAYER).any(func(u: BattleUnit) -> bool:
+		return not u.is_totem() and (ban_rules == null or ban_rules.hostage != u))
+
+
+## Enemies that keep the fight going; a bomb is none.
+func _enemies_left() -> bool:
+	return living(Team.ENEMY).any(func(u: BattleUnit) -> bool: return not u.flags.has(TrickRules.BOMB))
+
+
 ## True when only waiting is left: no living heroes, no companions, You have no gear that fights
-## and no card in `hand` can be cast, now or once enough energy has come in.
+## and no card in `hand` can be cast, now or once enough energy has come in. A frozen card comes back.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
 	if finished or recipes.is_full() or recipes.is_waiting() or _you_fights or not player_skills.is_empty() or _has_fighters() \
 			or companions.any(func(u: BattleUnit) -> bool: return u.max_mana > 0):
 		return false
 	for card in hand:
-		if card.data.is_castable() and card.get_cost() <= rules.max_energy:
+		if card.data.is_castable() and card.get_cost() + extra_cost(card) <= rules.max_energy \
+				and (ban_rules == null or ban_rules.card_refusal(self, card) == ""):
 			return false
 	return true
 
@@ -1181,7 +1361,7 @@ func skip_to_end() -> Array[Dictionary]:
 ## `aim` is the center of an aimed card's area in cell units; NO_AIM picks best_aim().
 ## `focus` is the clicked unit: a hero or You for SELF effects, else who a single-target effect hits.
 func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_AIM) -> bool:
-	if finished or not planning:
+	if finished or not planning or card_refusal(card) != "":
 		return false
 	var radius := spell_radius(card)
 	if not card.data.is_aimed():
@@ -1199,6 +1379,11 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	var from_hand := not player_skills.has(card)
 	if from_hand:
 		skill_rules.count_spell(int(card.data.element))
+		if not is_bond_card(card):
+			if ban_rules != null:
+				ban_rules.pay_toll(self)
+			if trick_rules != null:
+				trick_rules.on_card(self)
 	_count_card(_combo_element(card.data), card.data.cost, card.data.combo_type)
 	var previous_source := _source
 	_source = FightSources.source(&"spell", card.data.id, card.data.display_name, commander)
@@ -1346,6 +1531,8 @@ func _count_card(element: int, cost: int, type: int, pairs := true) -> void:
 	var pair := _pair_of(link) if pairs else null
 	mult.count_card(element, cost, type)
 	charm_rules.on_card()
+	if ban_rules != null:
+		ban_rules.on_card(self, type)
 	if boss_rules != null:
 		boss_rules.on_card(self, element, type)
 	if boss_skills != null:
@@ -1415,7 +1602,7 @@ func aim_targets(card: CardInstance, aim: Vector2, chosen: BattleUnit = null) ->
 			if not result.has(unit):
 				result.append(unit)
 	# A player without fighters is their own ally, wherever they aim.
-	if not enemies and not _has_fighters() and commander.is_alive():
+	if not enemies and _stands_alone() and commander.is_alive():
 		result.append(commander)
 	return result
 
@@ -1638,7 +1825,7 @@ func _act(unit: BattleUnit) -> void:
 			_end_stun(unit)
 		return
 	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
-	if unit.is_totem() or (bond_rules != null and bond_rules.entranced(self, unit)):
+	if unit.is_totem() or unit.flags.has(TrickRules.BOMB) or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	unit.attack_cooldown -= 1
 	unit.move_cooldown -= 1
@@ -1647,7 +1834,11 @@ func _act(unit: BattleUnit) -> void:
 		return
 	if unit.flags.has("prey") and _hunt(unit):
 		return
-	if unit.target == null or not unit.target.is_alive() or unit.target.flags.has("wake"):
+	var hunts := is_hunter(unit)
+	if hunts:
+		unit.target = _hunter_aim(unit)
+	var flies := hunts and unit.target == null and unit.data.hunt == UnitData.Hunt.PLAYER
+	if not flies and (unit.target == null or not unit.target.is_alive() or unit.target.flags.has("wake")):
 		unit.target = _find_target(unit)
 	# A hero that cannot walk does not wait for a target out of reach.
 	if tile_rules != null and tile_rules.stands_still(unit) and unit.target != null \
@@ -1661,8 +1852,8 @@ func _act(unit: BattleUnit) -> void:
 	var siege := fusion_rules != null and fusion_rules.sieging(unit)
 	var foe := unit.target
 	if foe == null:
-		# No heroes left: enemies walk up to the player and hit. They wait while one is only hidden.
-		if unit.team == Team.ENEMY and (fusion_rules == null or not fusion_rules.any_hidden(self)) \
+		# No heroes left, or it flies past them: enemies walk up to the player and hit. They wait while one is only hidden.
+		if unit.team == Team.ENEMY and (flies or fusion_rules == null or not fusion_rules.any_hidden(self)) \
 				and (bond_rules == null or not bond_rules.hidden()):
 			_advance_on_player(unit)
 		return
@@ -1753,7 +1944,8 @@ func _search_player(unit: BattleUnit, past_walkers: bool) -> Dictionary:
 					if first.has(cell) or not layout.has_cell(cell):
 						continue
 					var other := unit_at(cell)
-					if other != null and not (past_walkers and _is_walking(other) and _distance(cell, PLAYER_CELL) < own):
+					if other != null and not (past_walkers and _is_walking(other) and _distance(cell, PLAYER_CELL) < own \
+							and (other.team == unit.team or not is_hunter(unit))):
 						continue
 					first[cell] = cell if from == unit.cell else first[from]
 					next.append(cell)
@@ -1846,7 +2038,7 @@ func _world_end() -> void:
 		lost[unit] = maxi(before - unit.hp, 0)
 		unit.stats["taken"] += lost[unit]
 	_world_ending = percent
-	if living(Team.ENEMY).is_empty():
+	if not _enemies_left():
 		commander.hp = maxi(commander.hp, 1)
 	for unit in hit:
 		_emit("lose_hp", {"target": unit.id, "amount": lost[unit], "cause": "World End", "hp": unit.hp})
@@ -1859,7 +2051,7 @@ func _world_end() -> void:
 			fusion_rules.give_back(self, unit)
 		_on_died(unit)
 	_world_ending = 0
-	if living(Team.ENEMY).is_empty():
+	if not _enemies_left():
 		commander.hp = maxi(commander.hp, 1)
 		_finish("player")
 	elif last or not commander.is_alive():
@@ -1970,7 +2162,7 @@ func _end_stun(unit: BattleUnit) -> void:
 		"text": unit.status_text()})
 
 
-## Adds charge (100 = one turn); a full bar casts the unit's ability (or the elite curse), or
+## Adds charge (100 = one turn); a full bar casts the unit's ability, or
 ## becomes a skill card. While planning nothing casts: it waits until the turn runs.
 func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if unit.companion:
@@ -1978,7 +2170,7 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
 	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or is_silenced(unit) \
-			or is_walking_to_cast(unit) \
+			or _is_jailed(unit) or is_walking_to_cast(unit) \
 			or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	if unit.mod_of("mana") != 0.0:
@@ -2006,7 +2198,7 @@ func _fill(unit: BattleUnit, amount: int) -> void:
 ## fills becomes a skill card; without cards it stops just short and the next charge casts.
 func add_mana(unit: BattleUnit, amount: int) -> void:
 	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or is_walking_to_cast(unit) \
-			or is_silenced(unit):
+			or is_silenced(unit) or _is_jailed(unit):
 		return
 	if _held.has(unit) or is_queued(unit):
 		_save_mana(unit, amount)
@@ -2100,7 +2292,7 @@ func player_skill_cards() -> Array[Dictionary]:
 ## outlook(player_skills[index], aim) says what it does to the combo.
 func play_player_skill(index: int, aim: Vector2 = NO_AIM, focus: BattleUnit = null) -> bool:
 	if finished or not planning or index < 0 or index >= player_skills.size() \
-			or _player_charge[index] < player_skills[index].data.player_charge_turns():
+			or _player_charge[index] < player_skills[index].data.player_charge_turns() or own_skill_refusal(index) != "":
 		return false
 	_player_charge[index] = 0
 	return play_spell(player_skills[index], focus, aim)
@@ -2194,7 +2386,7 @@ func next_cast(unit: BattleUnit) -> Dictionary:
 			return {"id": entry["fusion"].id, "name": entry["fusion"].display_name, "element": int(source.element),
 				"combo_type": CardData.ComboType.CHAIN}
 		return {"id": _skill_id(source, entry["index"]), "name": source.skill_names[entry["index"]], "element": int(source.element),
-			"combo_type": HeroSkill.combo_type(entry["index"])}
+			"combo_type": _skill_type(HeroSkill.combo_type(entry["index"]))}
 	if not unit.ability_effects.is_empty():
 		return {"id": &"ability", "name": unit.ability_name, "element": int(unit.element), "combo_type": CardData.ComboType.CHAIN}
 	if not unit.part_ability.is_empty():
@@ -2202,8 +2394,14 @@ func next_cast(unit: BattleUnit) -> Dictionary:
 			"combo_type": CardData.ComboType.CHAIN}
 	if not unit.skill_casts.is_empty():
 		var cast := unit.skill_casts[0]
-		return {"id": cast["id"], "name": cast["name"], "element": int(cast["element"]), "combo_type": cast["combo_type"]}
+		return {"id": cast["id"], "name": cast["name"], "element": int(cast["element"]),
+			"combo_type": _skill_type(cast["combo_type"])}
 	return {}
+
+
+## The combo type a hero's skill has now: a ban can make a Detonate a Chain.
+func _skill_type(type: int) -> int:
+	return ban_rules.skill_type(self, type) if ban_rules != null else type
 
 
 func is_holding(unit: BattleUnit) -> bool:
@@ -2215,7 +2413,7 @@ func _hero_entry(unit: BattleUnit, index: int) -> Dictionary:
 
 
 func _playable(unit: BattleUnit) -> bool:
-	return can_act(unit)
+	return can_act(unit) and not _is_jailed(unit)
 
 
 func _remove_card(unit: BattleUnit, played: bool) -> void:
@@ -3105,7 +3303,7 @@ func _check_end() -> void:
 		return
 	if not commander.is_alive():
 		_finish("enemies")
-	elif living(Team.ENEMY).is_empty():
+	elif not _enemies_left():
 		_finish("player")
 
 
@@ -3116,6 +3314,8 @@ func _finish(p_winner: String) -> void:
 	recipes.drop()
 	if perk_rules != null:
 		perk_rules.on_finish(self)
+	if trick_rules != null:
+		trick_rules.on_finish(self, winner)
 	# Break unit -> target references so the units can be freed.
 	for unit in units + companions:
 		unit.target = null
@@ -3424,6 +3624,11 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	counts.on_died(unit)
 	if unit.team == Team.PLAYER and not unit.is_commander:
 		_fallen.append(unit)
+	# Before _check_end(): what the boss forbids and the leader does is over, its bombs too.
+	if ban_rules != null:
+		ban_rules.on_died(self, unit)
+	if trick_rules != null:
+		trick_rules.on_died(self, unit)
 	gold_rules.on_died(unit, killer) # Before _check_end(): the last kill pays.
 	if fusion_rules != null:
 		fusion_rules.on_died(self, unit)
@@ -3472,8 +3677,10 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 	var allies := living(source.team)
 	if fusion_rules != null and source.team == Team.ENEMY:
 		foes = fusion_rules.seen_by_enemies(self, foes)
+	if ban_rules != null and source.team == Team.ENEMY:
+		foes = ban_rules.seen_by_enemies(foes)
 	# Without heroes on the board (totems are none) the player is their own ally, also outside the area.
-	var solo := source.team == Team.PLAYER and not source.companion and not _has_fighters()
+	var solo := source.team == Team.PLAYER and not source.companion and _stands_alone()
 	if source.companion:
 		allies = _companion_team()
 	# An aimed card only reaches its area on the side it aims at.
@@ -3642,6 +3849,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		if basic_attack and not crit:
 			damage *= relic_rules.no_crit_factor(source)
 	damage *= _enemy_factor(source, basic_attack)
+	if ban_rules != null:
+		damage *= ban_rules.damage_factor(self, source, element, basic_attack, _source.get("kind", &""))
 	var true_damage: bool = options.get("true", false) or (tile_rules != null and tile_rules.is_true(source, _magic))
 	var pierce := 100 if true_damage else block_pierce(source, element, options.get("pierce", 0))
 	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.element)

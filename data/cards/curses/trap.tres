@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/trap_effect.gd" id="2_trap"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/bramble_lash.png" id="art"]
+
+[sub_resource type="Resource" id="Trap_1"]
+script = ExtResource("2_trap")
+target = 4
+
+[resource]
+script = ExtResource("3_card")
+id = &"trap"
+display_name = "Trap"
+kind = 4
+element = 2
+cost = 0
+effects = Array[ExtResource("1_effect")]([SubResource("Trap_1")])
+in_reward_pool = false
+art = ExtResource("art")

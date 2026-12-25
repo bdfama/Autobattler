@@ -111,7 +111,7 @@ func can_change() -> bool:
 
 
 func can_slot() -> bool:
-	return can_change() and slot.size() < SIZE
+	return can_change() and slot.size() < SIZE and _sim().slot_refusal(null) == ""
 
 
 ## A curse can be burned in the slot from `rules.recipe_burn_mult` on.
@@ -128,7 +128,7 @@ func burned() -> int:
 
 ## Puts a card in the slot; the caller takes it out of the hand.
 func slot_card(card: CardInstance) -> bool:
-	if not can_slot() or card == null or not (card.data.is_castable() or can_burn(card)):
+	if not can_slot() or card == null or _sim().slot_refusal(card) != "" or not (card.data.is_castable() or can_burn(card)):
 		return false
 	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "slot": String(card.data.id), "level": card.level})
 	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art, card)
@@ -438,7 +438,7 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 	if recipe.charge_own_skills:
 		for i in sim.player_skills.size():
 			var full := sim.player_skills[i].data.player_charge_turns()
-			if sim._player_charge[i] < full:
+			if sim._player_charge[i] < full and not sim.is_own_skill_locked(i):
 				sim._player_charge[i] = full
 				sim._emit("player_skill_ready", {"index": i})
 	sim._caster = previous[0]

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BanData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ban_data.gd" id="1_ban"]
+
+[resource]
+script = ExtResource("1_ban")
+id = &"one_bang"
+display_name = "One Bang"
+text = "You can play {count} Detonate per fight. Later Detonates of heroes hit as a Chain."
+values = {
+"count": 1
+}

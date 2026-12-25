@@ -91,7 +91,6 @@ var _level: int = 1
 var _body_tween: Tween
 var _body_home: Vector2
 var _enemy: bool = false
-var _curser: bool = false
 ## Bars and marks, drawn above every body.
 var _hud: Control
 var _queued_mark: Control
@@ -453,8 +452,6 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 37.0, 0.0, TAU, 40, Color.BLACK, 8.0, true)
 		for i in 8:
 			draw_arc(Vector2.ZERO, 37.0, TAU * i / 8.0, TAU * (i + 0.65) / 8.0, 8, ring.lightened(0.3), 4.5, true)
-	if _curser:
-		draw_arc(Vector2.ZERO, 38.0, 0.0, TAU, 32, UiKit.CURSE_COLOR.lightened(0.45), 5.0)
 	if _aimed:
 		draw_circle(Vector2.ZERO, 31.0, Color(_aim_color.lightened(0.3), 0.55))
 		draw_arc(Vector2.ZERO, 33.0, 0.0, TAU, 40, Color.BLACK, 8.0, true)
@@ -565,19 +562,12 @@ func set_owned(yours: bool) -> void:
 	_hp_bar.color = Color("7fd69c") if yours or not _enemy else Color("ff6b6b")
 
 
-## Purple ring under the elite leader that curses you.
-func mark_curser() -> void:
-	_curser = true
-	queue_redraw()
-
-
-## The charge blocks under the HP bar (hidden when max_mana is 0), one per turn. Curse mana
-## is purple.
-func set_mana(mana: int, max_mana: int, is_curse: bool = false) -> void:
+## The charge blocks under the HP bar (hidden when max_mana is 0), one per turn.
+func set_mana(mana: int, max_mana: int) -> void:
 	_blocks.visible = max_mana > 0
 	if max_mana > 0:
 		_blocks.set_charge(maxi(roundi(float(max_mana) / GameRules.CHARGE_PER_TURN), 1),
-			float(mana) / max_mana, ChargeBlocks.CURSE_FILL if is_curse else ChargeBlocks.FILL)
+			float(mana) / max_mana, ChargeBlocks.FILL)
 	_place_hud()
 
 

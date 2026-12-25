@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TrickData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/trick_data.gd" id="1_trick"]
+[ext_resource type="Resource" path="res://data/cards/curses/hex.tres" id="2_curse"]
+
+[resource]
+script = ExtResource("1_trick")
+id = &"hexer"
+display_name = "Hexer"
+text = "Shuffles a Hex into your draw pile every turn, at most {max}. Drawing one poisons your whole team."
+values = {
+"max": 5
+}
+curse = ExtResource("2_curse")

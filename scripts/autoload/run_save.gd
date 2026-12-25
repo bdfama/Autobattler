@@ -16,7 +16,7 @@ const OLD_POINTS_PER_HP := 7
 ## Screens that start from a checkpoint.
 const SCREENS: Array[String] = ["map", "battle", "shop", "rest", "well", "reward"]
 ## Script variables that are not saved: computed, static, or set again on load.
-const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond_card", "_bond_card_key", "_granted", "new_unlocks"]
+const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond_card", "_bond_card_key", "_granted", "new_unlocks", "_fight_sim"]
 
 ## Tests point this somewhere else.
 static var file_path: String = "user://run.json"
@@ -110,6 +110,7 @@ static func resume() -> String:
 		RunState.ensure_player_skills()
 		RunState.settle_class()
 		var rerouted := RunState.settle_route() # A map from older rules.
+		RunState.ensure_bans() # Old saves have none.
 		RunState.settle_charms()
 		if not RunState.rules.hearts_enabled:
 			RunState.last_bond_gains.clear()
@@ -225,6 +226,7 @@ static func _reset() -> void:
 		RunState.set(property["name"], fresh.get(property["name"]))
 	RunState.rules = CardDB.rules
 	RunState.owns_save = false
+	RunState._fight_sim = null
 	fresh.free()
 
 

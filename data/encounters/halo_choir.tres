@@ -20,6 +20,7 @@ script = ExtResource("2_data")
 id = &"sunlit_choir"
 display_name = "Sunlit Choir"
 min_floor = 2
+fight = 2
 enemies = Array[ExtResource("1_slot")]([SubResource("Resource_0"), SubResource("Resource_1")])
 gold_min = 15
 gold_max = 25

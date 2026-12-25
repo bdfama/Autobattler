@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BanData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ban_data.gd" id="1_ban"]
+
+[resource]
+script = ExtResource("1_ban")
+id = &"no_bridge"
+display_name = "Broken Bridges"
+text = "You can't play Bridge cards. Hero skills still work."
+values = {}

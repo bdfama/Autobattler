@@ -101,7 +101,7 @@ func _test_free() -> void:
 				t.check(not free.has(&"card"), "%s: no cards" % label)
 			else:
 				t.check(free[&"card"]["options"].size() == count and free[&"card"]["picks"] == picks, "%s: cards" % label)
-			t.check(free.has(&"relic") == (elite or boss), "%s: relic" % label)
+			t.check(free.has(&"relic") == boss, "%s: relic" % label)
 			if free.has(&"relic"):
 				t.check(free[&"relic"]["picks"] == 1 and not free[&"relic"]["options"].is_empty()
 						and not free[&"relic"]["options"].any(func(r: RelicData) -> bool: return offers["relics"].has(r)),

@@ -25,7 +25,7 @@ static func play_skills(sim: BattleSim, deck: FightDeck = null) -> void:
 			refused[next] = true
 	for row in sim.player_skill_cards():
 		var cost: int = (row["card"] as CardInstance).get_cost()
-		if not row["ready"] or sim.finished or (deck != null and cost > deck.energy):
+		if not row["ready"] or sim.finished or sim.own_skill_refusal(row["index"]) != "" or (deck != null and cost > deck.energy):
 			continue
 		var outlook := sim.outlook(row["card"])
 		var cheap: bool = row["combo_type"] == CardData.ComboType.DETONATE and sim.mult.streak < SHORT_COMBO
@@ -50,10 +50,14 @@ static func brew_slot(sim: BattleSim) -> void:
 
 ## One whole planning phase and End turn: skill cards, own skills, affordable cards of `deck`,
 ## the leftovers into the recipe slot. The caller steps the sim until it plans again, handles the
-## events and calls deck.new_hand() on "turn_start".
+## events and calls deck.new_hand() on "turn_start". Bans and tricks work on the deck too (FightDeck.bind).
 static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 	if sim.finished or not sim.planning:
 		return
+	if deck != null:
+		deck.bind(sim)
+		if sim.trick_rules != null:
+			sim.trick_rules.freeze(deck.hand)
 	play_skills(sim, deck)
 	if deck != null:
 		while not sim.finished:
@@ -64,7 +68,7 @@ static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 			var crowded := deck.held() + deck.hand_size > sim.rules.max_hand_size
 			if (not crowded and worth(sim, card.data.combo_type, sim.outlook(card)) < -0.35) or not deck.pay(card):
 				break
-			sim.play_spell(card)
+			sim.play_spell(card, pick_focus(sim, card))
 			deck.put_away(card)
 			play_skills(sim, deck)
 		while not sim.finished:
@@ -87,13 +91,24 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 	var best: CardInstance = null
 	var best_gain := -INF
 	for card in cards:
-		if not card.data.is_castable() or card.get_cost() > budget:
+		if not card.data.is_castable() or card.get_cost() + sim.extra_cost(card) > budget or sim.card_refusal(card) != "":
 			continue
 		var gain := worth(sim, card.data.combo_type, sim.outlook(card))
 		if gain > best_gain + EPSILON:
 			best = card
 			best_gain = gain
 	return best
+
+
+## The bomb or the leader of an Epic when this card kills it by itself; null leaves the choice to the card.
+static func pick_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
+	if sim.trick_rules == null:
+		return null
+	var picks := sim.card_picks(card)
+	for unit in sim.trick_rules.prey():
+		if picks.has(unit) and DamagePreview.card(sim, card, BattleSim.NO_AIM, unit).get(unit.id, {}).get("kills", false):
+			return unit
+	return null
 
 
 ## The card to put in the recipe slot: one that keeps a recipe possible, the best order first,
@@ -106,7 +121,7 @@ static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstanc
 	var best_score: Array = []
 	for card in cards:
 		var curse := sim.recipes.can_burn(card)
-		if not (card.data.is_castable() or curse):
+		if not (card.data.is_castable() or curse) or sim.slot_refusal(card) != "":
 			continue
 		var elements := sim.recipes.elements()
 		elements.append(int(card.data.element))

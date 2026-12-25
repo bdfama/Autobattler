@@ -32,6 +32,8 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "enemies", "folder": "res://data/units/enemies", "type": "UnitData"},
 	{"name": "boss_rules", "folder": "res://data/boss_rules", "type": "BossRuleData"},
 	{"name": "boss_skills", "folder": "res://data/boss_skills", "type": "BossSkillData"},
+	{"name": "bans", "folder": "res://data/bans", "type": "BanData"},
+	{"name": "tricks", "folder": "res://data/tricks", "type": "TrickData"},
 	{"name": "encounters", "folder": "res://data/encounters", "type": "EncounterData"},
 ]
 ## Not a list of entries but one object: data/rules.tres.
@@ -91,7 +93,7 @@ func _init(p_lib: ContentLibrary) -> void:
 		var found := {}
 		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.buff_tiles, lib.blessings,
 				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules,
-				lib.boss_skills]:
+				lib.boss_skills, lib.bans, lib.tricks]:
 			for res: Resource in pool.values():
 				if res.resource_path.begins_with(section["folder"] + "/"):
 					found[String(res.id)] = res

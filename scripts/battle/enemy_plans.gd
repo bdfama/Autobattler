@@ -15,7 +15,7 @@ const OWN_WORDS: Array[Array] = [["all heroes", "all monsters"], ["All heroes", 
 static func head_start(units: Array[BattleUnit]) -> void:
 	var place := 0
 	for unit in units:
-		if unit.team != BattleSim.Team.ENEMY or unit.casts_curse or unit.ability_effects.is_empty() or unit.max_mana <= 0:
+		if unit.team != BattleSim.Team.ENEMY or unit.ability_effects.is_empty() or unit.max_mana <= 0:
 			continue
 		var turns := maxi(ceili(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1)
 		unit.mana = clampi((turns - 1 - place % turns) * GameRules.CHARGE_PER_TURN, 0, unit.max_mana - 1)
@@ -39,7 +39,7 @@ static func draw_targets(sim: BattleSim) -> void:
 
 ## Its skill goes off as soon as this turn runs.
 static func casts_now(sim: BattleSim, unit: BattleUnit) -> bool:
-	return unit.is_alive() and unit.max_mana > 0 and unit.mana >= unit.max_mana and not unit.casts_curse \
+	return unit.is_alive() and unit.max_mana > 0 and unit.mana >= unit.max_mana \
 		and not unit.ability_effects.is_empty() \
 		and unit.stun_ticks < sim.turn_ticks() and not unit.flags.has("wake")
 
@@ -49,6 +49,10 @@ static func casts_now(sim: BattleSim, unit: BattleUnit) -> bool:
 static func of(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 	var plan := {"target": null, "hits": 0, "damage": 0, "skills": [] as Array[Dictionary]}
 	if sim == null or sim.finished or not unit.is_alive() or unit.team != BattleSim.Team.ENEMY:
+		return plan
+	if unit.flags.has(TrickRules.BOMB):
+		if sim.trick_rules != null and sim.trick_rules.turns_to_blast(sim) == 1:
+			plan["skills"].append(_blast(sim))
 		return plan
 	if casts_now(sim, unit):
 		plan["skills"].append(_ability(sim, unit))
@@ -116,7 +120,8 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 	var damage := {} # BattleUnit -> damage; 0 = only its other effects.
 	var aims := unit.skill_aims.duplicate()
-	var focus := unit.target
+	# A hunter chooses again when the turn runs.
+	var focus := sim.hunt_target(unit) if sim.planning and sim.is_hunter(unit) else unit.target
 	for effect in unit.ability_effects:
 		if effect == null or not effect.targets_enemies():
 			continue
@@ -143,6 +148,14 @@ static func _boss_skill(sim: BattleSim, unit: BattleUnit, skill: BossSkillData) 
 		damage[entry[0]] = hit(sim, unit, entry[0], unit.attack * skill.value("power") / 100.0 * entry[1], false)
 	sim.boss_skills.casting = was
 	return {"name": skill.display_name, "text": BossSkills.text(skill), "boss": true, "targets": _rows(damage)}
+
+
+## The bomb goes off when this turn ends, after every other skill.
+static func _blast(sim: BattleSim) -> Dictionary:
+	var damage := {}
+	for hit in sim.trick_rules.blast_hits(sim):
+		damage[hit[0]] = hit[1]
+	return {"name": "Explosion", "text": sim.trick_rules.data.describe(sim._act_number), "boss": false, "targets": _rows(damage)}
 
 
 static func _rows(damage: Dictionary) -> Array[Dictionary]:
@@ -183,6 +196,10 @@ static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 		taunt = sim.totem_rules.taunter(sim, unit)
 	if taunt != null:
 		return taunt
+	if sim.is_hunter(unit):
+		var prey := sim.hunt_target(unit) if sim.planning else sim._hunter_aim(unit)
+		if prey != null or unit.data.hunt == UnitData.Hunt.PLAYER:
+			return prey if prey != null or not sim.commander.is_alive() else sim.commander
 	var target := unit.target
 	if target == null or not target.is_alive() or target.flags.has("wake"):
 		target = sim._find_target(unit)
@@ -193,5 +210,7 @@ static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 static func _attacks_left(sim: BattleSim, unit: BattleUnit, target: BattleUnit) -> int:
 	var cell := BattleSim.PLAYER_CELL if target.is_commander else target.cell
 	var steps := maxi(BattleSim.cells_apart(unit.cell, cell) - unit.attack_range, 0)
+	if sim.will_jump(unit):
+		steps = 0
 	var awake := 1.0 - clampf(float(unit.stun_ticks) / sim.turn_ticks(), 0.0, 1.0)
 	return maxi(floori(unit.hits_per_turn() * awake) - steps, 0)

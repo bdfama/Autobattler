@@ -736,7 +736,8 @@ func _test_devour() -> void:
 
 
 func _test_ashes() -> void:
-	var sim := _fight(["ashblossom"], "hydra_drive")
+	# Enemies that hunt heroes; imps fly on to You whoever hides.
+	var sim := _fight(["ashblossom"], "hydra_drive", [], "bone_legion")
 	var unit := sim.units[0]
 	var foes := _foes(sim)
 	for i in foes.size():

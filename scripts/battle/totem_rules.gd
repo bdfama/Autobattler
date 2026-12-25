@@ -74,8 +74,16 @@ func on_died(unit: BattleUnit) -> void:
 		_blasts.append({"unit": unit, "cell": unit.cell})
 
 
-## The totem this enemy has to attack: the nearest one that taunts, or null.
+## The totem this enemy has to attack, see nearest_taunt(); a new choice is an event.
 func taunter(sim: BattleSim, enemy: BattleUnit) -> BattleUnit:
+	var best := nearest_taunt(sim, enemy)
+	if best != null and enemy.target != best:
+		_fire(sim, best, [enemy] as Array[BattleUnit])
+	return best
+
+
+## The nearest totem that taunts this enemy, or null.
+func nearest_taunt(sim: BattleSim, enemy: BattleUnit) -> BattleUnit:
 	if enemy.team != BattleSim.Team.ENEMY or (enemy.is_boss and sim.tick >= BOSS_TAUNT_TICKS):
 		return null
 	var best: BattleUnit = null
@@ -83,8 +91,6 @@ func taunter(sim: BattleSim, enemy: BattleUnit) -> BattleUnit:
 		if not unit.flags.has("wake") and (best == null
 				or BattleSim.cells_apart(unit.cell, enemy.cell) < BattleSim.cells_apart(best.cell, enemy.cell)):
 			best = unit
-	if best != null and enemy.target != best:
-		_fire(sim, best, [enemy] as Array[BattleUnit])
 	return best
 
 
