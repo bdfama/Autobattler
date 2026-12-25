@@ -136,10 +136,7 @@ func _test_badges() -> void:
 	t.check(team.hero_panel.visible, "the portrait shows details")
 	team.close_details()
 
-	t.check(equip.tiles.size() == 2 and equip.tiles[0].badge != null, "two loose skills can fuse")
-	equip.tiles[0].badge.pressed.emit()
-	t.check(_popup(screen) != null, "the Fuse badge opens the popup")
-	_close(screen)
+	t.check(equip.tiles.size() == 2 and equip.tiles[0].badge == null, "two loose skills don't fuse")
 
 	# A field hero carried by its badge moves, it is not placed twice.
 	screen.open_place()

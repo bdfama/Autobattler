@@ -75,6 +75,8 @@ var layout: BoardLayout
 ## Skill combos (from data/combos), set before heroes are built. Static so every sim
 ## shares the loaded list; ContentLibrary fills it.
 static var combos: Array[SkillComboData] = []
+## rules.hero_element_pairs, for everything that shows or uses an element pair of a hero.
+static var hero_pairs: bool = false
 ## What a Bridge between two elements that don't fit adds (from data/bridges).
 static var bridges: Array[SkillComboData] = []
 ## Every relic, for The Rulebreaker's Dice. ContentLibrary fills it.
@@ -405,7 +407,7 @@ func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
 		var a := remaining[index]
 		var fused := false
 		for b: CardInstance in remaining.slice(index + 1):
-			var combo := _combo_for(a.data.element, b.data.element)
+			var combo := _combo_for(a.data.element, b.data.element) if hero_pairs else null
 			if combo == null:
 				continue
 			_add_combo_cast(unit, combo, mini(a.level, b.level))
@@ -419,7 +421,7 @@ func _add_skills(unit: BattleUnit, card: CardInstance) -> void:
 		_add_cast(unit, skill.data, skill.level)
 	for skill in fused_cards:
 		var both_active := not skill.data.is_passive() and not skill.part.is_passive()
-		var combo := _combo_for(skill.data.element, skill.part.element) if both_active else null
+		var combo := _combo_for(skill.data.element, skill.part.element) if both_active and hero_pairs else null
 		if combo != null:
 			_add_combo_cast(unit, combo, mini(skill.level, skill.part_level))
 			continue
@@ -1300,15 +1302,15 @@ func outlook(card: CardInstance, aim: Vector2 = NO_AIM) -> Dictionary:
 ## outlook() of the skill card of `unit`.
 func outlook_skill(unit: BattleUnit, aim: Vector2 = NO_AIM) -> Dictionary:
 	var card := next_cast(unit)
-	return _outlook(card["element"], 0, card["combo_type"])
+	return _outlook(card["element"], 0, card["combo_type"], hero_pairs)
 
 
-func _outlook(element: int, cost: int, type: int) -> Dictionary:
+func _outlook(element: int, cost: int, type: int, pairs := true) -> Dictionary:
 	var hits := mult.preview(element, cost, type)
 	var detonates := type == CardData.ComboType.DETONATE
 	var after := 1.0 if detonates else hits
 	var link := mult.link_of(element, type)
-	var pair := _pair_of(link)
+	var pair := _pair_of(link) if pairs else null
 	return {"gain": after - mult.value(), "mult": hits * (mult.detonate_factor() if detonates else 1.0), "after": after,
 		"breaks": mult.breaks(element, type), "kind": link["kind"] if pair != null else &"",
 		"skill": pair.id if pair != null else &"", "skill_name": pair.display_name if pair != null else "",
@@ -1329,10 +1331,10 @@ func _pair_level() -> int:
 	return maxi(_act_number, 1) * 2 - 1
 
 
-## A card is played: the order and the Mult, then the skill of the two elements it linked.
-func _count_card(element: int, cost: int, type: int) -> void:
+## A card is played: the order and the Mult, then the skill of the two elements it linked (with `pairs`).
+func _count_card(element: int, cost: int, type: int, pairs := true) -> void:
 	var link := mult.link_of(element, type)
-	var pair := _pair_of(link)
+	var pair := _pair_of(link) if pairs else null
 	mult.count_card(element, cost, type)
 	charm_rules.on_card()
 	if boss_rules != null:
@@ -2111,7 +2113,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 	_chosen = focus if focus != null and focus.is_alive() else null
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
-	_count_card(card["element"], 0, card["combo_type"])
+	_count_card(card["element"], 0, card["combo_type"], hero_pairs)
 	if unit.is_alive() and not finished:
 		# A Detonate keeps the Mult it hits with; the combo itself starts over now.
 		_casting[unit] = {"queued": true, "aim": aim, "factor": mult.hit_value(), "saved": saved, "chosen": _chosen}

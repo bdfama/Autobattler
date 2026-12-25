@@ -49,7 +49,7 @@ func _initialize() -> void:
 	if _mine(): _test_acts_and_seasons()
 	if _mine(): _test_map_services()
 	if _mine(): _test_wounds_and_nasty_enemies()
-	if _mine(): _test_skills_and_combos()
+	if _mine(): _with_hero_pairs(_test_skills_and_combos)
 	if _mine(): _test_bench_and_bag()
 	if _mine(): _test_spell_upgrades_and_passives()
 	if _mine(): _test_deck_comes_back()
@@ -84,7 +84,7 @@ func _initialize() -> void:
 	if _mine(): _test_origins_and_merging()
 	if _mine(): _test_merge_takes_board_spot()
 	if _mine(): _test_merge_part_pick()
-	if _mine(): _test_skill_fusing()
+	if _mine(): _with_hero_pairs(_test_skill_fusing)
 	if _mine(): _test_campfire_rotation()
 	if _mine(): _test_every_encounter_ends()
 	if _mine(): _test_board_layouts()
@@ -100,7 +100,7 @@ func _initialize() -> void:
 	if _mine(): _test_mult_gain()
 	if _mine(): _test_skill_cards()
 	if _mine(): _test_you_fights()
-	if _mine(): _test_hybrids_and_fused_skills()
+	if _mine(): _with_hero_pairs(_test_hybrids_and_fused_skills)
 	if _mine(): _test_prepared_cards()
 	if _mine(): _test_you_relics()
 	if _mine(): _test_rule_relics()
@@ -114,10 +114,10 @@ func _initialize() -> void:
 	if _mine(): _test_run_charms()
 	if _mine(): await _test_relic_screen()
 	if _mine(): await _test_run_header()
-	if _mine(): _test_merge_popup()
+	if _mine(): _with_hero_pairs(_test_merge_popup)
 	if _mine(): await _test_merge_choice()
 	if _mine(): _test_fusion_fx()
-	if _mine(): await _test_merge_morph()
+	if _mine(): await _with_hero_pairs(_test_merge_morph)
 	if _mine(): _test_effect_icons()
 	if _mine(): _test_term_list()
 	if _mine(): _test_rarity_marks()
@@ -2596,6 +2596,13 @@ func _test_skill_cards() -> void:
 
 
 ## Runs a test of exact damage numbers without the Mult of the card order.
+## Element pairs of heroes are switched off in the game (GameRules.hero_element_pairs), but still work.
+func _with_hero_pairs(test: Callable) -> void:
+	BattleSim.hero_pairs = true
+	await test.call()
+	BattleSim.hero_pairs = false
+
+
 func _without_mult_gain(test: Callable) -> void:
 	var before: Array[float] = [lib.rules.mult_same, lib.rules.mult_bridge, lib.rules.mult_opposite]
 	lib.rules.mult_same = 0.0

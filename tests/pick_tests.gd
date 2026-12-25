@@ -205,6 +205,8 @@ func _test_screen() -> void:
 	_screen.play_skill(hero)
 	var before := foes[1].hp
 	_click(hidden)
+	sim._queue_ready = 0
+	sim._release_queued() # It hits when the turn runs.
 	t.check(foes[1].hp < before and not sim.is_holding(hero), "a hero skill hits the clicked enemy")
 	_screen.free()
 	t.root.get_node("RunState").deck.clear()

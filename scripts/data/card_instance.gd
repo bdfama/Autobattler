@@ -87,9 +87,10 @@ func base_name() -> String:
 	return data.display_name
 
 
-## The combo a fused skill casts: two active skills of different elements. Null otherwise.
+## The combo a fused skill casts: two active skills of different elements. Null otherwise, and
+## always while hero pairs are off (GameRules.hero_element_pairs).
 func fused_combo() -> SkillComboData:
-	if part == null or data.kind != CardData.Kind.SKILL or data.is_passive() or part.is_passive():
+	if not BattleSim.hero_pairs or part == null or data.kind != CardData.Kind.SKILL or data.is_passive() or part.is_passive():
 		return null
 	if data.element == part.element:
 		return null
