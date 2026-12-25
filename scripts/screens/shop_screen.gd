@@ -39,7 +39,7 @@ var _removed_here: bool = false
 var _upgraded_here: bool = false
 ## Kinds of the surprise packs for sale, at most two.
 var _packs: Array[StringName] = []
-## &"remove", &"upgrade", &"heal", or &"" if this shop has no service.
+## &"remove", &"upgrade", &"heal", &"retrain", or &"" if this shop has no service.
 var _service: StringName = &""
 var _message: String = ""
 var _root: Control
@@ -294,6 +294,9 @@ func _fill_service(slot: Control) -> void:
 	if _service == &"heal":
 		_fill_heal(slot)
 		return
+	if _service == &"retrain":
+		_fill_retrain(slot)
+		return
 	var rules := RunState.rules
 	var removing := _service == &"remove"
 	var price := rules.remove_price if removing else RunState.cheapest_upgrade()
@@ -315,6 +318,32 @@ func _fill_service(slot: Control) -> void:
 	slot.add_child(_price_plate(-1, "Used") if used else _price_plate(price))
 
 
+## Once per shop: swaps a SKILL or PASSIVE of a hero (RetrainPicker).
+func _fill_retrain(slot: Control) -> void:
+	var tile := OfferTile.new().setup(load(OfferTile.DIR + "upgrade.png"), false)
+	tile.name = "Retrain"
+	var refusal := Retrain.refusal(RunState)
+	tile.tooltip_text = "Retrain: swap a SKILL or PASSIVE of a hero for 1 of 3 others (once per shop)"
+	if refusal != "":
+		tile.tooltip_text += "\n" + refusal
+		tile.disabled = true
+		if RunState.retrained or Retrain.heroes(RunState).is_empty():
+			tile.dim()
+	tile.pressed.connect(_retrain)
+	slot.add_child(tile)
+	_add_service_word(tile, "Retrain")
+	slot.add_child(_price_plate(-1, "Used") if RunState.retrained else _price_plate(RunState.rules.retrain_price))
+
+
+func _retrain() -> void:
+	var picker := RetrainPicker.new()
+	picker.done.connect(func(message: String) -> void:
+		_message = message
+		Sfx.play("coin")
+		_build())
+	add_child(picker)
+
+
 ## Heals you and all heroes for gold; off when nobody is hurt or gold is short.
 func _fill_heal(slot: Control) -> void:
 	var rules := RunState.rules
@@ -330,7 +359,13 @@ func _fill_heal(slot: Control) -> void:
 	tile.disabled = not hurt or RunState.gold < rules.heal_price
 	tile.pressed.connect(_heal)
 	slot.add_child(tile)
-	var word := UiKit.heading("Heal %d%%" % rules.heal_percent, 15, UiKit.INK)
+	_add_service_word(tile, "Heal %d%%" % rules.heal_percent)
+	slot.add_child(_price_plate(rules.heal_price))
+
+
+## The name of a service over the foot of its tile.
+func _add_service_word(tile: Control, text: String) -> void:
+	var word := UiKit.heading(text, 15, UiKit.INK)
 	word.name = "Word"
 	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	word.position = Vector2(0, OfferTile.SIDE - 30)
@@ -339,7 +374,6 @@ func _fill_heal(slot: Control) -> void:
 	word.add_theme_constant_override("outline_size", 4)
 	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(word)
-	slot.add_child(_price_plate(rules.heal_price))
 
 
 func _heal() -> void:

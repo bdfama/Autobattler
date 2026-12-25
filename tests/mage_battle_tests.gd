@@ -259,7 +259,7 @@ func _test_companion_safety() -> void:
 func _test_companion_relics() -> void:
 	var stat := ClassStatRelicEffect.new()
 	stat.all_classes = true
-	stat.strength = 50
+	stat.strength_per_world = 50
 	var relic := RelicData.new()
 	relic.id = &"test_stat"
 	relic.effects = [stat]

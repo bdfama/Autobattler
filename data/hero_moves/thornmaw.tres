@@ -13,4 +13,4 @@ pick = 1
 charge = 2
 combo_type = 0
 description = "Eat an enemy below {below}% HP: heal {heal} {heal_sum} and get Strength for the fight. Else bite for {bite} damage {bite_sum}."
-values = {"below": 20.0, "bite_power": 3.5, "heal_power": 2.0, "strength_power": 0.2}
+values = {"below": 20.0, "bite_power": 3.5, "heal_power": 2.0, "strength_power": 0.15}

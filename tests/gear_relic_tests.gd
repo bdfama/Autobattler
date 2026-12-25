@@ -106,7 +106,7 @@ func _test_stats() -> void:
 	you.is_you = true
 	you.items.append(CardInstance.new(t.card("arcane_mind")))
 	var sim := BattleSim.new(t.lib.rules, 100, 100, [], t.lib.encounters[&"imp_legion"], 1, [] as Array[RelicData], 1, 1, you)
-	t.check(sim.commander.strength == 20, "Arcane Mind on you: Strength %d" % sim.commander.strength)
+	t.check(sim.commander.strength == 10, "Arcane Mind on you: Strength %d" % sim.commander.strength)
 	t.check(CardData.gear_points(10, 1, 2) == 20 and CardData.gear_points(10, 3, 2) == 40, "half as much again per item level")
 	t.check(_hero("arcane_mind", 3).skill_magic == _hero("", 3).skill_magic + 30, "items grow with the hero level")
 

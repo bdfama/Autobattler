@@ -16,7 +16,7 @@ target = 1
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("2_fc1as")
 status = 3
-stacks = 5
+stacks = 3
 per_level = 0
 target = 3
 

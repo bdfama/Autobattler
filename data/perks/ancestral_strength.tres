@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"ancestral_strength"
 display_name = "Ancestral Strength"
-description = "Each dead enemy gives all heroes 5 Strength."
+description = "Each dead enemy gives all heroes 2 Strength per level of this hero."
 for_items = false
 stackable = false
 rule = &"ancestral_strength"

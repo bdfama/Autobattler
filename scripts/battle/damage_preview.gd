@@ -197,7 +197,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	var element: int = sim._current_element if sim._current_element >= 0 else int(source.element)
 	if sim.relic_rules != null:
 		element = sim.relic_rules.hit_element(sim, source, element, false)
-	var damage := sim._scaled_hit(amount) * source.strength_factor()
+	var damage := sim._scaled_hit(amount)
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= sim.rules.weak_factor
 	if not sim._spell.is_empty() and source.is_commander:

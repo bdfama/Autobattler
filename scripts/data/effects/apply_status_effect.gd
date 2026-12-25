@@ -30,9 +30,12 @@ func get_stacks(level: int) -> int:
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
+	var amount := get_stacks(level)
+	if status == BattleUnit.Status.STRENGTH:
+		amount = WorldGrowth.strength(sim, amount)
 	for t in sim.effect_targets(source, self, focus):
-		sim.add_status(t, status, get_stacks(level))
-		sim.note_status(t, status, get_stacks(level))
+		sim.add_status(t, status, amount)
+		sim.note_status(t, status, amount)
 
 
 func covers_player() -> bool:

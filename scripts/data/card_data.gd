@@ -246,7 +246,7 @@ func build_description(level: int = 1) -> String:
 			return _item_description(level)
 		_:
 			if is_passive():
-				var own := "" if not on_you_text or gear_rule != &"" or your_strength(level) == 0 else " On you: +%d Strength." % your_strength(level)
+				var own := "" if not on_you_text or gear_rule != &"" or your_strength(level) == 0 else " On you: +%d Strength per world." % your_strength(level)
 				return _item_description(level) + ("." if own != "" and gear_text == "" and granted_card == null else "") + own
 			if not choices.is_empty():
 				return "Choose. " + " ".join(PackedStringArray(choices.map(func(c: CardData) -> String:
@@ -419,9 +419,9 @@ static func gear_points(per_level: float, level: int, hero_level: int = 1) -> in
 	return roundi(per_level * hero_level * (level + 1) / 2.0)
 
 
-## Strength an item gives You: You have no ATTACK, MAGIC or DEFENSE of your own.
-func your_strength(level: int) -> int:
-	return gear_points((bonus_attack_per_level + bonus_magic_per_level + bonus_defense_per_level) * 2.0, level)
+## Strength an item gives You in this world: You have no ATTACK, MAGIC or DEFENSE of your own.
+func your_strength(level: int, world: int = 1) -> int:
+	return gear_points(bonus_attack_per_level + bonus_magic_per_level + bonus_defense_per_level, level) * world
 
 
 func _granted_text(level: int) -> String:

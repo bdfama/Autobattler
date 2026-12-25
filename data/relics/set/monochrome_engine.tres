@@ -8,10 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"monochrome"
-values = {"stats": 30.0, "block": 1.0, "hp": 23.0}
-per_world = Array[String](["hp"])
+values = {"stats": 8.0, "block": 1.0, "hp": 23.0}
+per_world = Array[String](["stats", "hp"])
 mods = Array[Dictionary]([{"who": "mono", "when": "always", "stat": "hp", "value": "hp"}, {"who": "mono", "when": "always", "stat": "str", "value": "stats"}, {"who": "mono", "when": "always", "stat": "block", "value": "block"}])
-text = "If all your heroes share one element: +{hp} HP per world, +{stats} Strength, {block} Block at the start, and no element cuts their damage."
+text = "If all your heroes share one element: +{hp} HP per world, +{stats} Strength per world, {block} Block at the start, and no element cuts their damage."
 growth = 0
 max_stacks = 0
 needs = ""

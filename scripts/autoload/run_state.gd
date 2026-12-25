@@ -131,6 +131,8 @@ var last_fast_gold: int = 0
 var _pace_turns: int = 0
 ## Rerolls done in the current shop.
 var shop_rerolls: int = 0
+## The Retrain service was used in this shop.
+var retrained := false
 ## The player locked the current shop (free): leave_shop() keeps what is unsold for the next one.
 var shop_locked: bool = false
 ## Offers locked in the last shop, for the next open_shop(): {"heroes", "gear", "cards", "relics", "packs"}
@@ -216,6 +218,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_pace_noted = false
 	rewards_done = false
 	shop_rerolls = 0
+	retrained = false
 	shop_locked = false
 	shop_kept = {}
 	pack_state = PackRules.new()
@@ -848,6 +851,7 @@ func enter_node(index: int) -> String:
 	visited.append(index)
 	last_curse_text = ""
 	shop_rerolls = 0
+	retrained = false
 	_fight_sim = null
 	if tracks_bosses() and is_final_boss():
 		SaveManager.meet_boss(final_boss_id)
@@ -880,7 +884,7 @@ func leave_rewards() -> void:
 ## The shop's offers, rolled after the rewards: what was locked in the last one and is still
 ## possible, filled up with new ones. {"fallen": Array[CardInstance], "heroes", "gear", "cards":
 ## Array[CardData], "relics": Array[RelicData], "packs": Array[StringName] (shop_packs),
-## "service": StringName (shop_service)}
+## "service": StringName (shop_service, &"retrain": see Retrain)}
 func open_shop() -> Dictionary:
 	return ShopStock.open(self)
 
@@ -1634,6 +1638,8 @@ func take_pick(index: int) -> String:
 	# Replacements and heroes of later worlds start above level 1, with a perk for every level.
 	if deck.size() > owned and data.kind == CardData.Kind.HERO:
 		var card: CardInstance = deck.back()
+		if card.uses_kit() and mini(level, max_level_of(data)) > 1:
+			LevelChoice.arrive(card, mini(level, max_level_of(data)), CardDB.library, pending_level_ups, rng)
 		while card.level < mini(level, max_level_of(data)):
 			card.level += 1
 			_queue_level_up(card)
@@ -2546,9 +2552,7 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 	if card.data.is_totem() or _levels_without_perk(card):
 		return
 	if card.uses_kit():
-		var choice := LevelChoice.entry(card, CardDB.library, rng)
-		if not choice.is_empty():
-			pending_level_ups.append(choice)
+		LevelChoice.queue(card, CardDB.library, pending_level_ups, rng)
 		return
 	if card.data.kind == CardData.Kind.HERO and card.has_detonate() and not card.skill_picks.has(CardInstance.DETONATE_KEY) \
 			and not pending_level_ups.any(func(e: Dictionary) -> bool: return e["card"] == card and e.has("detonates")):
@@ -3013,8 +3017,8 @@ func shop_packs(kept: Array = []) -> Array[StringName]:
 	return pack_state.shop_packs(self, kept)
 
 
-## The one service this shop offers, out of those of use now: &"remove", &"upgrade", &"heal" or &"". Always the
-## healing while you have less than half your HP.
+## The one service this shop offers, out of those of use now: &"remove", &"upgrade", &"heal", &"retrain" or &"".
+## Always the healing while you have less than half your HP.
 func shop_service() -> StringName:
 	if hp * 2 < max_hp:
 		return &"heal"
@@ -3025,6 +3029,8 @@ func shop_service() -> StringName:
 		of_use.append(&"upgrade")
 	if needs_healing():
 		of_use.append(&"heal")
+	if not Retrain.heroes(self).is_empty():
+		of_use.append(&"retrain")
 	return &"" if of_use.is_empty() else of_use[rng.randi_range(0, of_use.size() - 1)]
 
 
