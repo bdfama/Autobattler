@@ -167,6 +167,8 @@ var floor_offset: int = 0
 var cleared_all_acts: bool = false
 ## A boss that ended the act was beaten: leaving the shop starts the next act.
 var pending_next_act: bool = false
+## A beaten world boss owes one free card level (CardRaise).
+var card_raise: bool = false
 ## Encounter ids of the normal and elite fights put on a map this run.
 var used_encounters: Array[StringName] = []
 ## What the boss of this world forbids, from its first fight: {"id": StringName (BanData), "element": int
@@ -277,6 +279,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	floor_offset = 0
 	cleared_all_acts = false
 	pending_next_act = false
+	card_raise = false
 	final_boss_id = SaveManager.next_boss()
 	boss_ids.clear()
 	_draw_bosses()
@@ -1125,6 +1128,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			var slot := _slot_ahead()
 			var spells := _spells_ahead()
 			pending_next_act = true
+			card_raise = not upgradable_spells().is_empty()
 			if slot:
 				_queue_pick(&"deck_hero", &"boss")["world"] = act
 			if spells:
@@ -2195,6 +2199,8 @@ func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
 ## already have upgrades all its copies instead of adding one more.
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
+	if MergedHalves.has(deck, data):
+		return "%s is part of a merged hero." % data.display_name
 	if _roster_refuses(data):
 		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
 				else "Your roster is full (%d heroes)." % roster_limit()
@@ -2237,6 +2243,19 @@ func upgradable_spells() -> Array[CardInstance]:
 		if card.data.is_castable() and card.level < rules.max_level and find_instance(card.data) == card:
 			list.append(card)
 	return list
+
+
+func has_card_raise() -> bool:
+	return CardRaise.pending(self)
+
+
+func raise_card(data: CardData) -> String:
+	return CardRaise.take(self, data)
+
+
+func skip_card_raise() -> void:
+	card_raise = false
+	changed.emit()
 
 
 ## Shop price of the next level of a spell: that of its lowest copy.
@@ -2763,6 +2782,8 @@ func has_kit(data: CardData) -> bool:
 
 ## New, or one of yours still gets something of another copy: a level, or at its last level one more choice.
 func _can_grow(data: CardData) -> bool:
+	if MergedHalves.has(deck, data):
+		return false
 	if level_after_acquire(data) <= max_level_of(data):
 		return true
 	var hero := find_instance(data)
@@ -3098,7 +3119,7 @@ func _shop_section(group: Array, count: int, known: Callable, share: float, by_r
 
 
 func _is_known_hero(data: CardData) -> bool:
-	return deck.any(func(own: CardInstance) -> bool: return own.data == data or (own.uses_kit() and own.part == data))
+	return deck.any(func(own: CardInstance) -> bool: return own.data == data)
 
 
 func _is_known_spell(data: CardData) -> bool:

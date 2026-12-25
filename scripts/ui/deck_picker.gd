@@ -10,6 +10,11 @@ enum Mode { VIEW, REMOVE, UPGRADE }
 var mode: Mode = Mode.VIEW
 ## CardInstance -> gold, set before setup(): the price goes under each card.
 var price_of: Callable
+## Set before setup(): the text of the close button ("" = by mode), and a line under the title.
+var close_text: String = ""
+var note: String = ""
+## Off: only the button closes it.
+var esc_closes: bool = true
 
 
 func setup(p_mode: Mode, title_text: String) -> DeckPicker:
@@ -32,6 +37,12 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	add_child(column)
 	column.add_child(UiKit.title(title_text))
 
+	if note != "":
+		var line := UiKit.label(note, 18, UiKit.MUTED)
+		line.name = "Note"
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(line)
+
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -48,7 +59,9 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 		_add_section(sections, "Heroes", RunState.heroes())
 		_add_section(sections, "Skills", gear)
 
-	var close := UiKit.button("Close" if mode == Mode.VIEW else "Cancel", close_picker)
+	var by_mode := "Close" if mode == Mode.VIEW else "Cancel"
+	var close := UiKit.button(close_text if close_text != "" else by_mode, close_picker)
+	close.name = "CloseDeck"
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(close)
 	return self
@@ -62,7 +75,8 @@ func close_picker() -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		close_picker()
+		if esc_closes:
+			close_picker()
 
 
 func _add_section(parent: Control, title_text: String, cards: Array) -> void:

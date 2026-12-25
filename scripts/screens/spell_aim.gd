@@ -207,7 +207,7 @@ func _drop() -> void:
 		if _plants():
 			if _planted(aim) == BattleSim.NOWHERE:
 				cancel()
-				refused.emit("Only on your half of the field.")
+				refused.emit("Not on a cell: card kept.")
 				return
 			cancel()
 			cast_requested.emit(dropped, null, aim)
@@ -258,7 +258,7 @@ func hint() -> String:
 		return "%s to cast %s (right click: cancel)." % [verb, title]
 	if _plants():
 		if _planted(_aim_now()) == BattleSim.NOWHERE:
-			return "Only on your half of the field."
+			return "It can't stand there."
 		return "%s to plant it here: %d hero%s next to it (right click: cancel)." % [verb, _inside.size(), "" if _inside.size() == 1 else "es"]
 	if not cast_state()["possible"]:
 		return "Can't reach."
@@ -305,7 +305,7 @@ func _plants() -> bool:
 	return skill == null and card != null and PlayerSkillRules.mode_of(card.data) == PlayerSkillEffect.Mode.BANNER
 
 
-## The cell it would stand on, NOWHERE off your half.
+## The cell it would stand on, anywhere on the board; NOWHERE off it.
 func _planted(aim: Vector2) -> Vector2i:
 	return sim.skill_rules.banner_spot(sim, card.data, aim)
 

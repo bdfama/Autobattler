@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"blood_mana"
-values = {"every": 1.0, "price": 5.0, "cost_max_hp": 85.0}
+values = {"price": 10.0}
 mods = Array[Dictionary]([])
-text = "Heroes' SKILLs no longer get ready by themselves. They cast a SKILL every turn and pay {price}% of their current HP. They can't be healed above {cost_max_hp}% HP."
+text = "Heroes cast every SKILL twice and pay {price}% of their current HP for it."
 growth = 0
 max_stacks = 0
 needs = ""

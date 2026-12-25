@@ -1367,7 +1367,7 @@ func _charge_turn() -> void:
 			gain_mana(unit, amount)
 	for i in player_skills.size():
 		var full := player_skills[i].data.player_charge_turns() # 0 for an ultimate
-		if _player_charge[i] < full and not is_own_skill_locked(i):
+		if _player_charge[i] < full and not is_own_skill_locked(i) and not skill_rules.is_spent(player_skills[i].data):
 			_player_charge[i] += 1
 			if _player_charge[i] == full:
 				_emit("player_skill_ready", {"index": i})
@@ -1768,12 +1768,20 @@ func _outlook(element: int, cost: int, type: int, pairs := true) -> Dictionary:
 
 
 func _pair_of(link: Dictionary) -> SkillComboData:
-	if link.is_empty():
+	if link.is_empty() or not _element_pairs():
 		return null
 	for pair: SkillComboData in (bridges if link["kind"] == &"bridge" else combos):
 		if pair.matches(link["from"], link["to"]):
 			return pair
 	return null
+
+
+## David's breaks and Bridges set off no skill of the two elements; Gwyn's do.
+func _element_pairs() -> bool:
+	if _you == null or not _you.is_you:
+		return true
+	var player := PlayerClassData.current()
+	return player == null or player.id != &"warrior"
 
 
 ## The skills of element pairs grow with the world.
@@ -2531,16 +2539,19 @@ func player_skill_cards() -> Array[Dictionary]:
 	for i in player_skills.size():
 		var data := player_skills[i].data
 		var full := data.player_charge_turns()
-		var left := 0 if data.ultimate else full - _player_charge[i]
+		var spent := skill_rules.is_spent(data)
+		var left := 0 if data.ultimate or spent else full - _player_charge[i]
 		var share := ultimates.charge / UltimateRules.FULL if data.ultimate else 1.0 - float(left) / maxi(full, 1)
 		result.append({"index": i, "card": player_skills[i], "name": data.display_name, "element": int(data.element),
-			"combo_type": data.combo_type, "charge": share, "ready": _own_skill_full(i), "turns": left, "charge_turns": full,
+			"combo_type": data.combo_type, "charge": 0.0 if spent else share, "spent": spent, "ready": _own_skill_full(i), "turns": left, "charge_turns": full,
 			"ultimate": data.ultimate, "awakening": UltimateRules.stage_of(player_skills[i].level) if data.ultimate else 0})
 	return result
 
 
 func _own_skill_full(index: int) -> bool:
 	var data := player_skills[index].data
+	if skill_rules.is_spent(data):
+		return false
 	return ultimates.is_full() if data.ultimate else _player_charge[index] >= data.player_charge_turns()
 
 

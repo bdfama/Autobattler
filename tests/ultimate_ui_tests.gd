@@ -297,13 +297,12 @@ func _test_aims() -> void:
 	t.check(aim._circle.cells.size() == 9 and aim._circle.cells.has(Vector2i(2, 7)), "it shows its 3x3")
 	place.call(Vector2i(3, 2))
 	aim._drop()
-	t.check(_sim.skill_rules.banner_cell == BattleSim.NOWHERE and _screen._hint.text.contains("your half"), "not on their half")
-	_screen.play_player_skill(1)
-	place.call(Vector2i(3, 8))
-	aim._drop()
 	_frames(1)
-	t.check(_sim.skill_rules.banner_cell == Vector2i(3, 8) and _screen._own_marks.banner_cell == Vector2i(3, 8) and _screen._own_marks.banner_cells.size() == 9,
-		"without a hero there it can stand too")
+	t.check(_sim.skill_rules.banner_cell == Vector2i(3, 2) and _screen._own_marks.banner_cell == Vector2i(3, 2) and _screen._own_marks.banner_cells.size() == 9,
+		"it can stand on their half too")
+	var tiles: Control = _screen._player_tiles
+	t.check(not tiles.is_ready(1) and (tiles.get_node("PlayerSkill_1/State") as Label).text == "Used", "once per fight")
+	t.check(not _screen.play_player_skill(1) and _screen._hint.text.contains("Already planted"), "refused: %s" % _screen._hint.text)
 	_close()
 
 	await _open(&"warrior", ["last_order", "rally"], HEROES)

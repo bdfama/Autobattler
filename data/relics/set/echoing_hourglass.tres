@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"hourglass"
-values = {"power": 120.0, "cost_mana": 5.0}
-mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "mregen", "value": "-cost_mana"}])
-text = "The first SKILL of every hero repeats at {power}% power. Heroes' SKILLs are {cost_mana}% slower."
+values = {"power": 120.0, "cost_attacks": 1.0}
+mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "speed", "value": "-cost_attacks"}])
+text = "The first SKILL of every hero repeats at {power}% power. Heroes get {-cost_attacks}."
 growth = 0
 max_stacks = 0
 needs = ""

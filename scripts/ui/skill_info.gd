@@ -34,6 +34,8 @@ static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Di
 
 
 const ULTIMATE_LINE := "Ultimate · free"
+## The word of a hero's own ULTIMATE: it shows gold wherever it is listed.
+const LEGENDARY_WORD := "LEGENDARY ULTIMATE"
 ## What fills the meter of an ultimate (PlayerClassData.ultimate_gains).
 const GAIN_WORDS := {"hero_skill": "%d%% per hero skill you play", "kill": "%d%% per enemy that falls",
 	"card": "%d%% per card you play", "detonate": "%d%% more for a Detonate"}
@@ -142,6 +144,45 @@ static func of_card(card: CardInstance, of_part: bool = false) -> Array[Dictiona
 	return list
 
 
+## Whether an info or kit row is a hero's own ULTIMATE (CardInstance.kit_rows).
+static func is_legendary(info: Dictionary) -> bool:
+	return String(info.get("word", "")).contains("ULTIMATE")
+
+
+static func legendary_color() -> Color:
+	return UiKit.rarity_color(CardData.Rarity.LEGENDARY)
+
+
+## The gold block of a hero's ULTIMATE; `row` is one of kit_rows().
+static func legendary_box(row: Dictionary, width: float, text_size: int = 16) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "Legendary"
+	var style := UiKit.panel_style(Color("3d2b0c"), legendary_color(), 4).roomy()
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", style)
+	panel.custom_minimum_size.x = width
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	panel.add_child(box)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 8)
+	box.add_child(head)
+	head.add_child(UiKit.rarity_gem(CardData.Rarity.LEGENDARY, 22))
+	head.add_child(UiKit.heading(LEGENDARY_WORD, 15, legendary_color()))
+	var title := UiKit.heading(row["title"], 22, legendary_color().lightened(0.35))
+	title.name = "Title"
+	head.add_child(title)
+	# "ULTIMATE · 2 energy · once per fight", with "Level 3: " before one still to come.
+	var word := UiKit.label(String(row["word"]).replace("ULTIMATE · ", ""), 15, UiKit.MUTED)
+	word.name = "Word"
+	head.add_child(word)
+	var text := RulesText.create(row["text"], row["element"], width - 28, text_size, UiKit.INK, true)
+	box.add_child(text)
+	return panel
+
+
 static func attach(control: Control, info: Dictionary) -> void:
 	control.tooltip_text = "" # The popup replaces it.
 	if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:
@@ -154,14 +195,14 @@ static func attach(control: Control, info: Dictionary) -> void:
 
 static func show_for(control: Control, info: Dictionary) -> void:
 	CardReadout.show_for(control, info["title"], _kind_line(info),
-		info["text"], UiKit.SKILL_COLOR, info["element"], "", true, info.get("shape", -1))
+		info["text"], legendary_color() if is_legendary(info) else UiKit.SKILL_COLOR, info["element"], "", true, info.get("shape", -1))
 	if info.has("combo_type"):
 		mark_type(info["combo_type"])
 
 
 static func _kind_line(info: Dictionary) -> String:
 	if info.has("word"):
-		return info["word"]
+		return "LEGENDARY %s" % info["word"] if is_legendary(info) else info["word"]
 	if info.get("ultimate", false):
 		return ULTIMATE_LINE
 	return GameRules.ready_every_text(info["turns"]) if info["turns"] > 0 else "Passive"
@@ -202,9 +243,14 @@ static func chip(info: Dictionary, size: int = 15) -> PanelContainer:
 	style.content_margin_right = 8
 	style.content_margin_top = 1
 	style.content_margin_bottom = 1
+	var legendary := is_legendary(info)
+	if legendary:
+		style.bg_color = Color("3d2b0c")
+		style.border_color = legendary_color()
+		style.set_border_width_all(2)
 	panel.add_theme_stylebox_override("panel", style)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var label := UiKit.label(info["title"], size, UiKit.INK)
+	var label := UiKit.label(info["title"], size, legendary_color().lightened(0.35) if legendary else UiKit.INK)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(label)
 	attach(panel, info)

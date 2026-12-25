@@ -76,7 +76,8 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 	if card.is_castable() and card.has_combo_type() and card.combo_type == CardData.ComboType.DETONATE:
 		tile._add_detonate()
 	if level > 1 and RunState.can_acquire(card):
-		tile._add_level(level)
+		# A hero at its last level gets one more choice instead of a level.
+		tile._add_level("Extra choice" if level > RunState.max_level_of(card) else "Lv %d" % level)
 	return tile
 
 
@@ -89,7 +90,7 @@ static func for_fallen(hero: CardInstance) -> OfferTile:
 	tile.tooltip_text = "%s fell in battle" % hero.get_display_name()
 	tile._add_origin(hero.origin)
 	if hero.level > 1:
-		tile._add_level(hero.level)
+		tile._add_level("Lv %d" % hero.level)
 	var tag := plate(PLATE_FILL, UiKit.WORSE, 5)
 	tag.name = "Fallen"
 	tag.add_child(UiKit.heading("Fallen", 15, UiKit.WORSE))
@@ -116,10 +117,10 @@ func _add_detonate() -> void:
 	add_child(bomb)
 
 
-func _add_level(level: int) -> void:
+func _add_level(word: String) -> void:
 	var up := plate(PLATE_FILL, UiKit.BETTER, 5)
 	up.name = "Level"
-	up.add_child(UiKit.heading("Lv %d" % level, 15, UiKit.BETTER))
+	up.add_child(UiKit.heading(word, 15, UiKit.BETTER))
 	# Only in the tree the theme's font gives the real size.
 	up.ready.connect(func() -> void:
 		up.size = up.get_combined_minimum_size()

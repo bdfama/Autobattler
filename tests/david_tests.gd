@@ -25,6 +25,7 @@ func run() -> void:
 	var named: Dictionary = save.named_decks.duplicate()
 	save.saved_decks.clear()
 	_test_prices()
+	_test_no_pair_skills()
 	_test_gold()
 	_test_old_decks()
 	_test_codes()
@@ -33,6 +34,16 @@ func run() -> void:
 	save.named_decks = named
 	if had_save:
 		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
+
+
+func _test_no_pair_skills() -> void:
+	for id: StringName in [&"warrior", &"mage"]:
+		run_state.start_run(db.library.classes[id], 3)
+		var sim := BattleSim.new(db.rules, 500, 500, [], db.library.encounters[&"slimes"], 1, [] as Array[RelicData], 3, 1, run_state.you)
+		sim.start()
+		sim.mult.count_card(CardData.Element.FIRE, 1)
+		var outlook: Dictionary = sim.outlook(CardInstance.new(t.card("earth_strike")))
+		t.check(outlook["breaks"] and (outlook["skill"] == &"") == (id == &"warrior"), "%s: pair skill on a break: '%s'" % [id, outlook["skill"]])
 
 
 func _test_prices() -> void:

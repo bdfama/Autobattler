@@ -566,9 +566,9 @@ func on_tick(sim: BattleSim) -> void:
 			var unit: BattleUnit = echo["unit"]
 			if unit.is_alive() and not sim.finished:
 				_busy = true
-				sim.cast_hero_skill(unit, echo["skill"], val(&"hourglass", "power") / 100.0)
+				sim.cast_hero_skill(unit, echo["skill"], echo["strength"])
 				_busy = false
-				_flash(sim, &"hourglass")
+				_flash(sim, echo["rule"])
 	# Stats that follow the fight; what runs out with the turn waits for on_turn_end.
 	if sim.tick % BattleSim.TICKS_PER_SECOND == 0 and sim.tick % sim.turn_ticks() != 0 and not sim.finished:
 		_expire_timed(sim)
@@ -655,14 +655,6 @@ func on_turn_end(sim: BattleSim) -> void:
 				_blast(sim, unit, stored * val(&"overheal", "share") / 100.0, CardData.Element.LIGHT, 2)
 				sim.restore_source(as_overheal)
 				_flash(sim, &"overheal")
-	if has(&"blood_mana"):
-		for unit in team:
-			if sim.can_act(unit) and unit.max_mana > 0 \
-					and _ready_for(sim, "blood" + unit.id, val(&"blood_mana", "every")):
-				var before := unit.hp
-				unit.hp = maxi(unit.hp - roundi(unit.hp * val(&"blood_mana", "price") / 100.0), 1)
-				sim.report_hp(unit, "Blood", unit.hp - before)
-				sim.cast_all(unit)
 	for unit in team:
 		if unit.flags.has("hologram"):
 			sim.lose_hp(unit, maxi(roundi(unit.max_hp * val_or(&"phoenix_chip", "cost_drain") / 100.0), 0), "Hologram")
@@ -1041,8 +1033,6 @@ func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	if has(&"overheal") and source != target and target.hp * 2 < target.max_hp:
 		factor *= 1.0 - val(&"overheal", "cost_low") / 100.0
 	var result := int(round(amount * factor))
-	if has(&"blood_mana") and not target.is_commander and val(&"blood_mana", "cost_max_hp") > 0.0:
-		result = clampi(roundi(target.max_hp * val(&"blood_mana", "cost_max_hp") / 100.0) - target.hp, 0, result)
 	if has(&"overheal") and not target.is_commander:
 		target.flags["overheal"] = float(target.flags.get("overheal", 0.0)) + maxi(result - (target.max_hp - target.hp), 0)
 	if has(&"symbiotic") and source.data != null and source.team == BattleSim.Team.PLAYER and is_type(source, UnitData.HeroType.NATURE) \
@@ -1111,8 +1101,6 @@ func status_stacks(sim: BattleSim, source: BattleUnit, target: BattleUnit, statu
 func mana_receiver(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 	if unit.team != BattleSim.Team.PLAYER or unit.is_commander:
 		return unit
-	if has(&"blood_mana"):
-		return null
 	if has(&"shared_battery"):
 		# A bar that waits as a skill card takes no more.
 		var best: BattleUnit = null if sim.is_holding(unit) else unit
@@ -1174,9 +1162,20 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 	if _busy:
 		return
 	if has(&"hourglass") and _ready_for(sim, "echo" + unit.id, -1.0):
-		_echoes.append({"tick": sim.tick + sim.ticks(0.4), "unit": unit, "skill": skill})
+		_echo(sim, unit, skill, val(&"hourglass", "power") / 100.0, &"hourglass")
+	if has(&"blood_mana") and unit.is_alive():
+		# Every SKILL goes off twice; the pair costs HP once and never kills.
+		var before := unit.hp
+		unit.hp = maxi(unit.hp - roundi(unit.hp * val(&"blood_mana", "price") / 100.0), 1)
+		sim.report_hp(unit, "Blood", unit.hp - before)
+		_echo(sim, unit, skill, 1.0, &"blood_mana")
 	if has(&"debt") and _ready_for(sim, "debt" + unit.id, -1.0) and val(&"debt", "cost_mana") > 0.0:
 		add_timed(sim, unit, "mregen", -val(&"debt", "cost_mana"), val(&"debt", "cost_turns"))
+
+
+## Casts `skill` of `unit` once more a moment later; that cast sets off no echo of its own.
+func _echo(sim: BattleSim, unit: BattleUnit, skill: Dictionary, strength: float, rule: StringName) -> void:
+	_echoes.append({"tick": sim.tick + sim.ticks(0.4), "unit": unit, "skill": skill, "strength": strength, "rule": rule})
 
 
 func reaction_factor(source: BattleUnit, combo: SkillComboData) -> float:

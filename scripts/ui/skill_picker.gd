@@ -79,6 +79,12 @@ func _build_kit(column: Control) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	column.add_child(grid)
 	for row in hero.kit_rows(true):
+		if SkillInfo.is_legendary(row):
+			var gold := SkillInfo.legendary_box(row, 824.0)
+			gold.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			column.add_child(gold)
+			column.move_child(gold, grid.get_index())
+			continue
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 0)
 		box.custom_minimum_size.x = 400
