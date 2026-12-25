@@ -9,7 +9,7 @@
 script = ExtResource("2")
 rule = &"dark_storm"
 values = {"growth": 6.0}
-text = "Every Dark card makes a storm grow. When a turn ends it hits all enemies for {growth} Dark damage per Dark card played this fight, more in later worlds."
+text = "Every Dark card or SKILL makes a storm grow. When a turn ends it hits all enemies for {growth} Dark damage per Dark card or SKILL played this fight, more in later worlds."
 needs = "element:4|cards:4"
 on_dice = false
 

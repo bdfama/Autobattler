@@ -47,6 +47,11 @@ var strip_bottom: String = ""
 ## Where the hand put it.
 var target: Vector2
 var face: CardFace
+## Damage of a card that grows with your build (CardData.live_damage), -1 = none shown.
+var live: int = -1
+var live_base: int = -1
+var _live_number: LiveNumber
+var _live_glow: float = 0.0
 ## "No energy" or "Needs 2 energy" when the card costs more than you have, else "".
 var short: String = ""
 ## Over the face, so dimming does not darken it: the banner and the red cost gem.
@@ -275,6 +280,8 @@ func set_face(info: Dictionary) -> void:
 		return
 	_face_info = info.duplicate()
 	if face != null:
+		if _live_number != null:
+			face.remove_child(_live_number)
 		remove_child(face)
 		face.queue_free()
 	face = CardFace.make(info, SIZE.x)
@@ -282,11 +289,66 @@ func set_face(info: Dictionary) -> void:
 	add_child(face)
 	move_child(face, _halo.get_index() + 1)
 	_pass_mouse(face)
+	if _live_number != null:
+		face.add_live(_live_number)
+	_place_count()
 	_apply()
 
 
 func info() -> Dictionary:
 	return _face_info
+
+
+## The damage a growing card does now; -1 takes the number away. It pops when it rose.
+func set_live(value: int, base: int) -> void:
+	if value == live and base == live_base:
+		return
+	var rose := live >= 0 and value > live
+	live = value
+	live_base = base
+	if value < 0:
+		if _live_number != null:
+			_live_number.get_parent().remove_child(_live_number)
+			_live_number.queue_free()
+			_live_number = null
+		_place_count()
+		return
+	var fresh := _live_number == null
+	if fresh:
+		_live_number = face.new_live_number()
+		_live_number.set_glow(_live_glow)
+	_live_number.show_value(value, base)
+	if fresh:
+		face.add_live(_live_number)
+		_place_count()
+	if rose:
+		_live_number.pop()
+
+
+func live_number() -> LiveNumber:
+	return _live_number
+
+
+## 0..1: the live number glows stronger and shakes a little.
+func set_live_glow(strength: float) -> void:
+	_live_glow = strength
+	if _live_number != null:
+		_live_number.set_glow(strength)
+
+
+## The "x2" badge stands above the live number.
+func _place_count() -> void:
+	_count.position.y = 80.0 if _live_number == null else minf(80.0, _live_number.position.y - 30.0)
+
+
+## What the large card shows.
+func zoom_info() -> Dictionary:
+	if live < 0:
+		return _face_info
+	var out := _face_info.duplicate()
+	out["live"] = live
+	out["live_base"] = live_base
+	return out
 
 
 static func _pass_mouse(node: Node) -> void:
@@ -413,7 +475,7 @@ func covers_point(point: Vector2) -> bool:
 func _gui_input(event: InputEvent) -> void:
 	if CardZoom.wants(event):
 		accept_event()
-		CardZoom.open_face(get_parent(), _face_info)
+		CardZoom.open_face(get_parent(), zoom_info())
 		return
 	var click := event as InputEventMouseButton
 	if click == null or click.button_index != MOUSE_BUTTON_LEFT:

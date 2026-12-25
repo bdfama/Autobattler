@@ -93,7 +93,7 @@ func _build_kit(column: Control) -> void:
 	grid.add_theme_constant_override("h_separation", 24)
 	grid.add_theme_constant_override("v_separation", 10)
 	list.add_child(grid)
-	for row in hero.kit_rows(true):
+	for row in SkillText.rows(hero, true):
 		if SkillInfo.is_legendary(row):
 			var gold := SkillInfo.legendary_box(row, 824.0)
 			gold.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

@@ -14,9 +14,9 @@ target = 2
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("apply_status_effect")
-status = 1
-stacks = 5
-per_level = 1
+status = 10
+turns = 1.0
+turns_per_level = 0.2
 target = 2
 
 [resource]

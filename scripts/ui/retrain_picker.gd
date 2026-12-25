@@ -50,7 +50,7 @@ func _show_owned() -> void:
 		for perk in Retrain.swappable(hero):
 			var button := UiKit.button("%s: %s" % [_word(perk), perk.display_name], _show_options.bind(hero, perk), 240)
 			button.name = "Old_%d" % count
-			button.tooltip_text = perk.text_for(HeroStats.for_texts(hero))
+			button.tooltip_text = SkillText.of_perk(perk, HeroStats.for_texts(hero), hero, hero.level)
 			own.add_child(button)
 			count += 1
 	_add_button(column, "Cancel", queue_free)
@@ -77,7 +77,7 @@ func _show_options(hero: CardInstance, old: PerkData) -> void:
 		for line: Label in [UiKit.label(_word(options[i]), 15, UiKit.MUTED), UiKit.heading(options[i].display_name, 20, UiKit.SAND)]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			box.add_child(line)
-		box.add_child(RulesText.create(options[i].text_for(stats), hero.data.element, OPTION_WIDTH - 32, 16, UiKit.INK, true))
+		box.add_child(RulesText.create(SkillText.of_perk(options[i], stats, hero, hero.level), hero.data.element, OPTION_WIDTH - 32, 16, UiKit.INK, true))
 		# Buttons don't grow with their children, so follow the text's height.
 		box.minimum_size_changed.connect(func() -> void:
 			button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, box.get_combined_minimum_size().y + 32.0))

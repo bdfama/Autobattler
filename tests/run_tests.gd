@@ -161,6 +161,9 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_tests.gd").new(self).run())
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/build_card_tests.gd").new(self).run()
+	if _mine(): load("res://tests/skill_line_tests.gd").new(self).run() # skill lines, live damage
+	if _mine(): load("res://tests/surge_tests.gd").new(self).run() # surge: element surges
+	if _mine(): await load("res://tests/surge_ui_tests.gd").new(self).run() # surge_ui: banner, pictures, glow
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/pick_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mage_battle_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/fight_screen_tests.gd").new(self).run())
@@ -198,6 +201,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/world_screen_tests.gd").new(self).run() # world screen, heal
 	if _mine(): await load("res://tests/short_run_ui_tests.gd").new(self).run() # short_run_ui: start relic, fits, fast win, ready decks, hero swap, pace
+	if _mine(): await load("res://tests/live_number_ui_tests.gd").new(self).run() # live_number_ui: live damage on cards, SKILL lines
 	if _mine(): await load("res://tests/ban_ui_tests.gd").new(self).run() # ban_ui: bans and tricks on map and shop
 	if _mine(): await load("res://tests/ban_fight_ui_tests.gd").new(self).run() # ban_fight_ui: bans and tricks in the battle
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()

@@ -8,7 +8,8 @@ extends Control
 ## (-1 none), "picture" Texture2D, "pixel" bool (nearest filter), "text" String (RulesText),
 ## "cost" String ("" none), "portrait" Texture2D or null (the casting hero, replaces the cost),
 ## "rarity" int (-1 none), "chip" String ("" none), "range" int (0 none; replaces the chip),
-## "level" int, "text_size" int (optional: the smallest rules text, for a big card).
+## "level" int, "text_size" int (optional: the smallest rules text, for a big card),
+## "live" and "live_base" int (optional: the damage a growing card does now, see LiveNumber).
 
 const BASE := Vector2(174, 261)
 ## From this width on the rarity gem comes with its name.
@@ -44,6 +45,8 @@ var _glow_color := Color.WHITE
 var _glow_strength: float = 0.0
 var _glow_spread: float = 1.0
 var _strip: PanelContainer
+## Card units: where the chip and the live number stand on.
+var _art_floor: float = 0.0
 
 
 static func make(p_info: Dictionary, width: float, p_look: CardLook = null) -> CardFace:
@@ -218,7 +221,25 @@ func _build() -> void:
 		Rect2(look.element_rect.get_center() * _k - Vector2.ONE * element_side / 2.0, Vector2.ONE * element_side), true)
 	element_icon.name = "ElementIcon"
 	add_child(element_icon)
-	_build_chip(minf(look.art_rect.end.y, top if top >= 0.0 else BASE.y) - 2.0)
+	_art_floor = minf(look.art_rect.end.y, top if top >= 0.0 else BASE.y) - 2.0
+	_build_chip(_art_floor)
+	if int(info.get("live", -1)) >= 0:
+		var live := new_live_number()
+		live.show_value(info["live"], info.get("live_base", info["live"]))
+		add_live(live)
+
+
+## A LiveNumber in the size for this card.
+func new_live_number() -> LiveNumber:
+	var live := LiveNumber.new()
+	live.setup(maxi(24, roundi(34 * _k)))
+	return live
+
+
+## Bottom left of the picture: a full hand covers the right side.
+func add_live(live: LiveNumber) -> void:
+	add_child(live)
+	live.position = Vector2((look.art_rect.position.x + 3) * _k, _art_floor * _k - live.plate_height())
 
 
 func _icon_side() -> float:

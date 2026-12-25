@@ -34,6 +34,8 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 - Panels over the board must be listed in `_ui_covers`. `BattleScreen._sync_prep_ui` alone decides what shows while preparing.
 - Every sim of the battle screen goes through `RunState.prepare_sim`. Ask `_refusal(card)` and `deck.cost_of(card)`, never `get_cost()` alone.
 - `RunState.you` is a `CardInstance` with null `data`: check `is_you` first. Its HP is in points: convert sim values (`PlayerHp`) before showing them; damage You deal stays. Never write "You" next to a picture, or Block/status as words over the field.
+- SKILL texts of a known hero go through `SkillText` (adds the `SkillLines` line), never `kit_rows()` text or `perk.text_for` alone. A growing card's damage in the hand is a `LiveNumber` (`FightHand.sim`, `HandCard.set_live_glow`).
+- An element surge is shown by `fx/surge_fx.gd`, its nearness only by light (`ElementGlow`): never a threshold, number or hint in text.
 - Own skills are in `CardDB.library.player_skills`, not `CardDB.get_card`.
 - A new status needs `UnitToken.STATUS_ICONS` and `STATUS_COLORS`. A new clickable unit needs `set_hover` and a case in `hover_target`.
 - World count comes from `RunStats.worlds()` / `eternal()`, never a fixed number. No element icons beside the Mult.
@@ -48,4 +50,4 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 
 ## Effect scripts (`tests/fx_list_tests.gd` needs every `*_fx.gd` named here)
 - `scripts/ui/`: `bond_fx.gd` `fusion_fx.gd` `recipe_fx.gd`
-- `scripts/ui/fx/`: `battle_fx.gd` `boss_fx.gd` `shot_fx.gd` `world_end_fx.gd`
+- `scripts/ui/fx/`: `battle_fx.gd` `boss_fx.gd` `shot_fx.gd` `surge_fx.gd` `world_end_fx.gd`

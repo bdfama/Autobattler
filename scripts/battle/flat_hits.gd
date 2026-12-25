@@ -18,6 +18,8 @@ static func add(sim: BattleSim, damage: float, source: BattleUnit, target: Battl
 		points += sim.hero_rules.lone_points(sim, source)
 	if sim.fusion_rules != null:
 		points -= sim.fusion_rules.hurt_points(target)
+		if basic:
+			points += sim.fusion_rules.line_points(sim, source, target)
 	if sim.relic_rules != null:
 		points += RelicPoints.hit(sim, source, target, element, basic, crit)
 	points += _card_points(sim, source)

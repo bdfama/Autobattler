@@ -893,6 +893,8 @@ func _rebuild_chips() -> void:
 			# More than fit: the last chip says so.
 			var more := i == shown - 1 and entries.size() > shown
 			var chip := _more_chip() if more else _status_chip(entries[i][0], entries[i][1])
+			if not more:
+				chip.set_meta(&"status", entries[i][0])
 			chips.append(chip)
 			width += chip.size.x
 		var left := -width / 2.0
@@ -900,6 +902,20 @@ func _rebuild_chips() -> void:
 			chip.position = Vector2(left, _chips_bottom() - (row + 1) * CHIP_HEIGHT).floor()
 			left += chip.size.x
 			_chips.add_child(chip)
+
+
+## Tints the chip of `status` (-1 = Block), white = as usual (ElementGlow).
+func light_status(status: int, tint: Color) -> void:
+	for chip: Control in _chips.get_children():
+		if chip.get_meta(&"status", -9) == status:
+			chip.modulate = tint
+
+
+## The same for your Block, as shields or as a chip.
+func light_block(tint: Color) -> void:
+	light_status(-1, tint)
+	if _shields != null:
+		_shields.modulate = tint
 
 
 ## The hover text wraps, so it never covers half the field.

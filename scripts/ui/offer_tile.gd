@@ -218,22 +218,6 @@ static func mark_find(place: Control) -> void:
 	(word.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.COIN_COLOR
 
 
-const FITS_TEXT := "Fits your build"
-const FITS_TIP := "Goes with the elements and heroes you have."
-
-
-## The mark on an offer that goes with your build (RunState.fits_build), node "Fits".
-static func fits_mark() -> PanelContainer:
-	var mark := plate(PLATE_FILL, UiKit.GLOW, 7)
-	mark.name = "Fits"
-	mark.tooltip_text = FITS_TIP
-	mark.mouse_filter = Control.MOUSE_FILTER_PASS
-	var word := UiKit.small_label(FITS_TEXT, 13, UiKit.BETTER)
-	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.add_child(word)
-	return mark
-
-
 ## A small plate for a price or a word.
 static func plate(fill: Color, trim: Color, margin: int) -> PanelContainer:
 	var panel := PanelContainer.new()

@@ -202,12 +202,17 @@ func doubles(unit: BattleUnit) -> bool:
 	return unit != null and unit.gear_rules.has(&"twin_soul")
 
 
-func on_card(sim: BattleSim, card: CardInstance) -> void:
-	if card.data.element == CardData.Element.WATER:
+## A card or SKILL of `element`: Rising Tide and Battle Flame.
+func note_element(sim: BattleSim, element: int) -> void:
+	if element == CardData.Element.WATER:
 		_water_played += 1
-	if card.data.element == CardData.Element.FIRE:
+	if element == CardData.Element.FIRE:
 		for unit in _owners(sim, &"battle_flame"):
 			_do(sim, unit, &"battle_flame", func() -> void: _strengthen(sim, unit, _heroes(sim), FLAME_STRENGTH))
+
+
+func on_card(sim: BattleSim, card: CardInstance) -> void:
+	note_element(sim, int(card.data.element))
 	for unit in _owners(sim, &"live_wire"):
 		if sim.can_act(unit) and not rests(unit):
 			_do(sim, unit, &"live_wire", func() -> void: sim.fusion_rules.moves._attack_now(sim, unit, 1))

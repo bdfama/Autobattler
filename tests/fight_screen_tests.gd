@@ -734,6 +734,7 @@ func _frame(delta: float = 0.05) -> void:
 func _test_damage_preview() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var sim: BattleSim = _screen.sim
+	sim.surges.active = false # 61 cards in one turn: the lightning of a surge is not the card's own damage.
 	var tried := 0
 	var wrong: Array[String] = []
 	for id: StringName in t.lib.cards:

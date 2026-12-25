@@ -9,7 +9,7 @@
 script = ExtResource("2")
 rule = &"storm_engine"
 values = {"every": 3.0, "energy": 1.0, "draw": 1.0}
-text = "Every 3rd Lightning card in a turn gives {energy} energy and draws {draw} card."
+text = "Every 3rd Lightning card or SKILL in a turn gives {energy} energy and draws {draw} card."
 needs = "element:6|cards:6"
 
 [resource]
