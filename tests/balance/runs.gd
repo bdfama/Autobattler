@@ -3,6 +3,7 @@ var run: Node
 var db: Node
 const BondPlay := preload("res://tests/balance/bond_play.gd")
 var hits := {} # HITS=1, see note_hits
+var danger := {} # DANGER=1, see note_danger
 var talk_chance := int(OS.get_environment("TALK")) # % of fitting answers; 0 = never talks
 var talk_rng := RandomNumberGenerator.new() # its own, so TALK=0 plays the same runs
 var casts := 0
@@ -230,6 +231,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	return next
 ## HITS=1: what one attack and one skill of an enemy take of the bar they hit (before Block), per act and kind of fight.
 func note_hits(sim, enc, events: Array) -> void:
+	note_danger(sim, enc, events)
 	if OS.get_environment("HITS") != "1": return
 	var key := "a%d k%d%s" % [run.act, enc.kind, "" if enc.kind != 0 else " early" if run.floor_number() <= 4 else " late"]
 	if not hits.has(key): hits[key] = {"basic": [], "skill": [], "stopped": 0.0, "lost_basic": 0.0, "lost_skill": 0.0}
@@ -244,6 +246,23 @@ func note_hits(sim, enc, events: Array) -> void:
 		if e["basic"]: hits[key]["basic"].append(share)
 		else: casts_now[[e["source"], e["target"]]] = casts_now.get([e["source"], e["target"]], 0.0) + share
 	hits[key]["skill"].append_array(casts_now.values())
+## DANGER=1: how You are doing. One line per fight: seed act kind won turns, hits on You / on heroes, HP % at the start, lowest
+## and at the end, % of max HP lost to attacks / skills, stopped by Shield and Block (hits), hardest turn (% lost).
+func note_danger(sim, enc, events: Array) -> void:
+	if OS.get_environment("DANGER") != "1": return
+	var you = sim.commander
+	if danger.get("sim") != sim: danger = {"sim": sim, "start": you.hp, "low": you.hp, "you": 0, "heroes": 0, "basic": 0.0, "skill": 0.0, "stopped": 0, "turn": {}}
+	for e in events:
+		if e["type"] != "damage" or not str(e["source"]).begins_with("enemy") or str(e["target"]).begins_with("enemy"): continue
+		if e["target"] != you.id: danger["heroes"] += 1; continue
+		danger["you"] += 1
+		danger["stopped"] += int(e["amount"] <= 0)
+		danger["basic" if e["basic"] else "skill"] += 100.0 * e["amount"] / you.max_hp
+		danger["turn"][sim.turn] = danger["turn"].get(sim.turn, 0.0) + 100.0 * e["amount"] / you.max_hp
+	danger["low"] = mini(danger["low"], you.hp)
+	if sim.finished:
+		print("Y %d %d %d %d %d %d %d %d %d %d %.1f %.1f %d %.1f" % [run_seed, run.act, enc.kind, int(sim.winner == "player"), sim.turn, danger["you"], danger["heroes"],
+			100 * danger["start"] / you.max_hp, 100 * maxi(danger["low"], 0) / you.max_hp, 100 * maxi(you.hp, 0) / you.max_hp, danger["basic"], danger["skill"], danger["stopped"], danger["turn"].values().reduce(func(a, b): return maxf(a, b), 0.0)])
 func print_hits() -> void:
 	var keys := hits.keys(); keys.sort()
 	for key in keys:
