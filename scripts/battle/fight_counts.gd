@@ -15,6 +15,7 @@ enum Kind {
 	HEROES, ## Your heroes and totems that stand now.
 	EMPTY, ## Heroes you have fewer than FULL_TEAM.
 	MULT, ## The Mult now, without the extra of a Detonate.
+	POISON, ## Poison on the target now.
 }
 
 const FULL_TEAM := 4
@@ -32,6 +33,7 @@ const WORDS := {
 	Kind.HEROES: ["hero and totem you have", "heroes and totems you have"],
 	Kind.EMPTY: ["hero you have fewer than 4", "heroes you have fewer than 4"],
 	Kind.MULT: ["point of Mult", "points of Mult"],
+	Kind.POISON: ["Poison on the target", "Poison on the target"],
 }
 
 var deaths: int = 0
@@ -39,6 +41,8 @@ var enemy_deaths: int = 0
 ## In points, like all HP in a fight.
 var you_lost: int = 0
 var cards_this_turn: int = 0
+## Unit id -> turn its SKILL was played in (SkillCards).
+var skill_turn: Dictionary = {}
 ## Totals of your side for the unlock goals (totals()), damage in points.
 var damage: int = 0
 var attacks: int = 0
@@ -92,6 +96,11 @@ func totals(sim: BattleSim) -> Dictionary:
 		"healing": _sum(own + sim.companions, func(u: BattleUnit) -> int: return u.stats["healing"])}
 
 
+## Cards played this turn without the skill card of `unit` itself.
+func other_cards(sim: BattleSim, unit: BattleUnit) -> int:
+	return cards_this_turn - (1 if skill_turn.get(unit.id, -1) == sim.turn else 0)
+
+
 ## `target` is only used by the kinds that look at it.
 func of(kind: Kind, sim: BattleSim, target: BattleUnit) -> float:
 	match kind:
@@ -118,6 +127,8 @@ func of(kind: Kind, sim: BattleSim, target: BattleUnit) -> float:
 			return maxi(FULL_TEAM - _heroes(sim, true).size(), 0)
 		Kind.MULT:
 			return sim.mult.value()
+		Kind.POISON:
+			return target.get_status(BattleUnit.Status.POISON) if target != null else 0
 	return 0.0
 
 

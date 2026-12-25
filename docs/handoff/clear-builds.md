@@ -18,3 +18,12 @@ Approved by Davy 25 Dec: parts 1-4. Thresholds are a later job, do not build the
    `SkillLines.text(move, element, hero_level) -> String` ("" = none); `ui` shows it under the SKILL text wherever that text shows with a known hero.
 5. `content`: texts of the relics and PASSIVEs of part 3 say "card or SKILL" where that is now true.
 Checks: `battle` tests in `tests/skill_line_tests.gd` (public functions only), `ui` tests for part 1 and 2; whole suite once by the main session.
+6. `content` (Davy: "poison moet naar dark"): Thorn Prick, Toxic Spores, Plague Bloom, Extinction Blight, Abyssal Drown become Dark;
+   Thorn Prick is shown as "Venom Prick" (id stays). Bio-Mechanical Storm gives Shock for 1 turn instead of Poison. New Dark payoff Black Bloom.
+   Lightning gets Full Circuit and Quick Spark. The ready deck Thorn Throne swaps thorn_prick for bramble_lash.
+7. Thresholds (Davy: good idea, NEVER show the number). `battle`: `scripts/battle/element_surges.gd` (`ElementSurges`), once per fight per element,
+   only for David. Fire: an enemy has 15 Burn -> all other enemies get as much Burn. Earth: 60 Thorns on your side -> all enemies take your Thorns
+   as damage. Water: 6 Block on your side -> all enemies Stunned 1 turn, bosses half. Light: 150 HP healed -> the next hero that would fall stays
+   and gets full HP, once. Dark: 2 units died -> the SKILLs of all your heroes are ready. Lightning: 6 cards in one turn (SKILLs count) ->
+   lightning on every enemy (24 x world card power), 2 energy, draw 2. Event `surge` {element, name, targets}; `closeness(element) -> float` 0..1 for the glow.
+   `ui`: big banner with the name + dummy effect; the live number glows and shakes more by `closeness`. No threshold, no "9/15" anywhere.

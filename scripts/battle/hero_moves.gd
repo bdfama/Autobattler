@@ -105,7 +105,12 @@ func note_card(sim: BattleSim, card: CardInstance, focus: BattleUnit) -> void:
 	var unit := sim.unit_of(card)
 	if unit != null and not card.data.moves[0].is_ultimate():
 		unit.flags.erase("blessed")
-	if card.data.element == CardData.Element.WATER:
+	note_element(sim, int(card.data.element))
+
+
+## A card or SKILL of `element`: Monsoon.
+func note_element(sim: BattleSim, element: int) -> void:
+	if element == CardData.Element.WATER:
 		for effect in sim.fusion_rules._active:
 			if effect["kind"] == &"monsoon":
 				effect["more"] += 1
@@ -926,10 +931,12 @@ func _cast_whirlwind(core: FusionRules, sim: BattleSim, made: Dictionary) -> Arr
 	if near.is_empty() and _target(sim, made) != null:
 		near.append(_target(sim, made))
 	_show(core, sim, made, near)
+	core.line_cast = made
 	for i in int(made["data"].value("times")):
 		for foe in near:
 			if foe.is_alive() and unit.is_alive() and not sim.finished:
 				sim._attack(unit, foe)
+	core.line_cast = {}
 	return near
 
 
@@ -972,7 +979,7 @@ func _cast_comet(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[B
 		return []
 	var hit := _near(sim, foe.cell, reach)
 	core._announce(sim, made, hit, [foe.cell], 0.0)
-	core._dual(sim, made, hit, _amount(made, "damage_power") + _amount(made, "more_power") * sim.counts.cards_this_turn, true)
+	core._dual(sim, made, hit, _amount(made, "damage_power") + _amount(made, "more_power") * sim.counts.other_cards(sim, made["unit"]), true)
 	return hit
 
 

@@ -2590,6 +2590,7 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 		_emit("steer", {"unit": unit.id, "target": order.id})
 	ultimates.on_played(self, &"hero_skill", card["combo_type"])
 	_count_card(card["element"], 0, card["combo_type"], hero_pairs)
+	SkillCards.played(self, unit)
 	if unit.is_alive() and not finished:
 		# A Detonate keeps the Mult it hits with; the combo itself starts over now.
 		_casting[unit] = {"queued": true, "aim": aim, "factor": mult.hit_value(), "saved": saved, "chosen": _chosen}
@@ -2915,7 +2916,10 @@ func cast_all(unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = NO_AIM) ->
 		var split := echo.is_empty() and unit.flags.has("split") and not skill.has("fusion")
 		if split:
 			unit.flags.erase("split")
-		cast_hero_skill(unit, skill, 1.0, aim)
+		if echo.is_empty():
+			SkillCards.cast(self, unit, skill, aim)
+		else:
+			cast_hero_skill(unit, skill, 1.0, aim)
 		if split:
 			echo = {"skill": cast_index, "perk": true, "split": true}
 	for cast in unit.skill_casts:
