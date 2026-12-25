@@ -19,7 +19,7 @@ const GAP := 8.0
 ## Up to this many panels stand in one row, in the tall form.
 const TALL_UP_TO := 4
 const TRAY_SIDE := 62.0
-const HINT := "Drag a skill to a hero"
+const HINT := "Drag an item to a hero"
 
 var team: TeamPanel
 var cards: Array[EquipCard] = []
@@ -101,7 +101,7 @@ func _build_tray() -> void:
 		return data.has("card") and RunState.holder_of(data["card"]) != null
 	tray.dropped.connect(func(data: Dictionary) -> void: team._unequip(data["card"]))
 	_place(tray, TRAY)
-	var heading := UiKit.heading("Skills to give", 17)
+	var heading := UiKit.heading("Items to give", 17)
 	_place(heading, Rect2(TRAY.position + Vector2(14, 7), Vector2(150, 22)))
 	_notice = UiKit.label(HINT, 15, UiKit.MUTED)
 	_notice.name = "Notice"

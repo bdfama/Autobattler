@@ -25,6 +25,7 @@ static func open(run: Node) -> Dictionary:
 	var old_pack: Array = [run.shop_kept["pack"]] if run.shop_kept.has("pack") else []
 	offers["packs"] = run.shop_packs(run.shop_kept.get("packs", old_pack))
 	offers["service"] = run.shop_service()
+	run.tutorial.stock_shop(run, offers)
 	run.shop_kept = {}
 	return offers
 

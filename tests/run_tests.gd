@@ -193,6 +193,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/ban_run_tests.gd").new(self).run() # bans and tricks
 	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
 	if _mine(): preload("res://tests/shop_tests.gd").new(self).run() # shop after every fight
+	if _mine(): load("res://tests/tutorial_tests.gd").new(self).run() # tutorial
+	if _mine(): await load("res://tests/tutorial_ui_tests.gd").new(self).run() # tutorial_ui
 	if _mine(): preload("res://tests/item_rule_tests.gd").new(self).run() # item_rule: items once, one Legendary
 	if _mine(): preload("res://tests/run_build_tests.gd").new(self).run() # run build: start relic, prices, boss epics, shop fit
 	if _mine(): await load("res://tests/shop_ui_tests.gd").new(self).run() # shop screen and lock

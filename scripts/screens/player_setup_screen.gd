@@ -77,6 +77,8 @@ func _ready() -> void:
 	_start.position = Vector2(990, 604)
 	_start.pressed.connect(_play)
 	add_child(_start)
+	if player_class.id == &"warrior": # The tutorial is David's.
+		_add_tutorial_button()
 	if OS.is_debug_build():
 		var locks := UiKit.button("", func() -> void: SaveManager.set_ignore_locks(not SaveManager.ignore_locks), 150)
 		locks.name = "DevLocks"
@@ -748,6 +750,34 @@ func _play() -> void:
 	SaveManager.last_played = String(player_class.id)
 	SaveManager.set_last_class(player_class)
 	RunState.start_run(player_class)
+	EventBus.go_to("map")
+
+
+# --- Tutorial ---
+
+
+## Above Start run; a gold rim until the tutorial was finished or skipped.
+func _add_tutorial_button() -> void:
+	var button := UiKit.button("Tutorial", _play_tutorial, 190)
+	button.name = "Tutorial"
+	button.focus_mode = Control.FOCUS_NONE
+	button.position = Vector2(1040, 546)
+	button.size = Vector2(190, 44)
+	button.tooltip_text = "Learn the game in a real run. Your own deck stays as it is."
+	add_child(button)
+	if not SaveManager.tutorial_done:
+		var rim := _rim(button.size + Vector2(8, 8), UiKit.GOLD, 3)
+		rim.name = "NewRim"
+		rim.position = Vector2(-4, -4)
+		rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(rim)
+
+
+## Like Start run, but with the tutorial's deck: the chosen one does not matter and is not saved.
+func _play_tutorial() -> void:
+	SaveManager.last_played = String(player_class.id)
+	SaveManager.set_last_class(player_class)
+	RunState.start_tutorial()
 	EventBus.go_to("map")
 
 
