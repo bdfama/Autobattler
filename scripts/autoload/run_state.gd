@@ -16,6 +16,7 @@ const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms", &"recipes
 const TOTEM_OFFERS := 3
 const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 const PICK_OPTIONS := 3 ## Heroes or skills to choose from in one pick.
+const HERO_PICKS: Array[StringName] = [&"deck_hero", &"recruit"]
 const SHOP_FALLEN := 3 ## Fallen heroes a shop sells back at most.
 const LOW_HP_WIN := 15 ## "Win with low HP" unlock goal: fewer HP than this.
 
@@ -1011,8 +1012,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			_offer_totems()
 		if map[current_node].floor_index == act_floors() - 1:
 			if _boss_pays():
-				_queue_pick(&"deck_hero", &"boss")
-				pending_picks.back()["world"] = act
+				_queue_pick(&"deck_hero", &"boss")["world"] = act
 			pending_next_act = true
 			if act == 2:
 				_goal_event(&"boss_world_2")
@@ -1029,7 +1029,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
-## unlocked. Each one queues a pick of a new hero.
+## unlocked. Together they queue one pick of a new hero.
 func _bury(dead: Array[CardInstance]) -> void:
 	if dead.is_empty():
 		return
@@ -1045,11 +1045,10 @@ func _bury(dead: Array[CardInstance]) -> void:
 	var lowest := 0
 	for hero in heroes():
 		lowest = hero.level if lowest == 0 else mini(lowest, hero.level)
-	for hero in dead:
-		_queue_pick(&"deck_hero", &"fallen")
-		pending_picks.back()["fallen"] = hero.data.display_name
-		pending_picks.back()["level"] = replacement_level(lowest, hero.level)
-		pending_picks.back()["exclude"] = exclude
+	var pick := _queue_pick(&"deck_hero", &"fallen")
+	pick["fallen"] = " and ".join(dead.map(func(hero: CardInstance) -> String: return hero.data.display_name))
+	pick["level"] = dead.map(func(hero: CardInstance) -> int: return replacement_level(lowest, hero.level)).max()
+	pick["exclude"] = exclude
 
 
 ## Level of the hero that replaces a fallen one: that of your weakest living hero, but below the
@@ -1384,9 +1383,23 @@ func _roster_refuses(data: CardData) -> bool:
 
 ## `why` tells the screens where the pick comes from: &"start", &"places", &"boss" (with "world"), &"fallen" (the pick also
 ## gets "fallen": the name of who died), &"elite" or &"campfire". Old saves have none.
-func _queue_pick(kind: StringName, why: StringName = &"") -> void:
+## One place gives one new hero at most: a second hero pick joins the one that waits already, with
+## the latest reason; an elite's "recruit" adds nothing to a hero pick. The campfire is apart: it
+## costs you the rest. Returns the pick.
+func _queue_pick(kind: StringName, why: StringName = &"") -> Dictionary:
 	var options: Array[CardData] = []
-	pending_picks.append({"kind": kind, "options": options, "why": why})
+	var place := Vector2i(act, current_node)
+	if kind in HERO_PICKS and why != &"campfire":
+		for pick in pending_picks:
+			if not pick["kind"] in HERO_PICKS or pick.get("place") != place:
+				continue
+			if kind == &"deck_hero":
+				pick["kind"] = kind
+				pick["why"] = why
+				pick["options"] = options # They may be rolled for a recruit.
+			return pick
+	pending_picks.append({"kind": kind, "options": options, "why": why, "place": place})
+	return pending_picks.back()
 
 
 ## The pick the player has to make now, {} without one. Its options are rolled the first time

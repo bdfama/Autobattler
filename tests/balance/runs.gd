@@ -124,7 +124,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				if keep <= deck.energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
 					deck.energy -= keep; keep = 0; sim.play_spell(love); casts += 1
 			# The player's commands of this turn: cards while they are worth it, skills in between.
-			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
+			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			while not sim.finished:
 				var next: CardInstance = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
 				var smart := next == null or order >= 1.0 or dice.randf() < order
@@ -145,9 +145,9 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				for u in before: bite = maxf(bite, float(before[u] - maxi(u.hp, 0)) / u.max_hp)
 				if bite > 0.0: bites.append(snappedf(bite, 0.001))
 				deck.put_away(next)
-				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
+				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			if not sim.finished: brewed += slot_leftovers(sim, deck)
-			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim)
+			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			elif order > 0.0 and not sim.finished:
 				for card in sim.ready_skills():
 					if not ignored.has(card["unit"]): ignored[card["unit"]] = dice.randf() >= order
@@ -155,7 +155,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 					if not sim.ready_skills().any(func(card): return card["unit"] == unit): ignored.erase(unit)
 				for card in sim.ready_skills():
 					if ignored.get(card["unit"], false) and card["playable"] and not sim.finished: sim.play_skill(card["unit"])
-				if not sim.finished and not ignored.values().has(true): BattleBot.play_skills(sim)
+				if not sim.finished and not ignored.values().has(true): BattleBot.play_skills(sim, deck)
 			deck.end_turn()
 			sim.end_turn()
 		ev = sim.step()

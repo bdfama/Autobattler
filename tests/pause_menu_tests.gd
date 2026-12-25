@@ -25,7 +25,7 @@ func _test_name_and_portrait() -> void:
 	var picture := PieceIcon.make_you_picture(64)
 	t.check(picture.find_child("PortraitView", true, false) != null, "his picture is the portrait")
 	picture.free()
-	var bar := YouBar.new().setup(Vector2(318, 52))
+	var bar := YouBar.new().setup()
 	bar.show_hp(100, 100, 0)
 	t.check(bar.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.begins_with("David")),
 		"HP bar says David")

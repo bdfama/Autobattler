@@ -39,6 +39,10 @@ var selected: CardInstance
 var hero_cost: Callable
 ## Docked: false marks a bench hero that costs too much: func(hero) -> bool.
 var affordable: Callable
+## Docked: whether a bench hero may take the place of one on the field: func(field, bench) -> bool.
+var can_swap: Callable
+## Docked: they change places: func(field, bench). Not set = heroes don't swap here.
+var swap_places: Callable
 var equip_screen: EquipScreen
 var row: HeroRow
 var stash: PieceArea
@@ -312,9 +316,49 @@ func _refresh_list() -> void:
 ## A dragged piece let go on a hero (or you): a hero merges, gear goes into `slot` (-1 = any).
 func drop_on_hero(piece: CardInstance, hero: CardInstance, slot: int = -1) -> void:
 	if _is_hero(piece):
-		request_merge(hero, piece)
+		drop_hero(piece, hero)
 	else:
 		equip(piece, hero, slot)
+
+
+## One hero put on another: merge them if they can, else the one on the field and the one on
+## the bench change places, else say why not.
+func drop_hero(moved: CardInstance, target: CardInstance) -> void:
+	put_down()
+	if moved == target or target.is_you:
+		return
+	var pair: Array[CardInstance] = [] # [on the field, on the bench]
+	if swap_places.is_valid() and RunState.is_on_board(moved) != RunState.is_on_board(target):
+		pair.append_array([moved, target] if RunState.is_on_board(moved) else [target, moved])
+	var swaps: bool = not pair.is_empty() and can_swap.call(pair[0], pair[1])
+	if RunState.can_merge_heroes(target, moved):
+		request_merge(target, moved, swap_places.bind(pair[0], pair[1]) if swaps else Callable())
+	elif pair.is_empty():
+		request_merge(target, moved) # Says why not.
+	elif swaps:
+		var spent := RunState.are_mergeable_heroes(target, moved)
+		swap_places.call(pair[0], pair[1])
+		Sfx.play("card")
+		if spent:
+			notice.emit.call_deferred(RunState.NO_MERGE_LEFT) # The end of a drag clears the hint.
+	else:
+		notice.emit.call_deferred("No room or energy to swap them.")
+
+
+## The Merge or Fuse badge of `piece`: with one partner the popup opens, with several the piece
+## is picked up, the partners glow and the next click chooses.
+func use_badge(piece: CardInstance) -> void:
+	if held == piece:
+		put_down()
+		return
+	var partners := MergeBadge.partners(piece)
+	if partners.size() > 1:
+		pick_up(piece)
+	elif partners.size() == 1:
+		if _is_hero(piece):
+			drop_hero(partners[0], piece)
+		else:
+			request_merge(piece, partners[0])
 
 
 ## True if `gear` can go into `slot` of this hero (-1 = into any of them), as RunState.equip.
@@ -329,19 +373,44 @@ static func accepts(gear: CardInstance, hero: CardInstance, slot: int = -1) -> b
 	return hero.has_free_item_slot() or (slot < 0 and hero.items.any(func(i: CardInstance) -> bool: return not i.locked))
 
 
-## A panel of the equip screen: gear that is held goes on, else it shows the hero.
+## A panel of the equip screen: what is held goes onto the hero, else the hero is picked up.
+## You can't be moved, so your panel shows your details.
 func click_equip_hero(icon: PieceIcon) -> void:
+	var hero := icon.piece
 	if _is_gear(held):
-		equip(held, icon.piece)
-		return
+		equip(held, hero)
+	elif _is_hero(held) and held != hero and not hero.is_you:
+		drop_hero(held, hero)
+	elif held == hero:
+		put_down()
+	elif hero.is_you or _read_only:
+		_show_on_equip(hero)
+	else:
+		pick_up(hero)
+
+
+## The portrait on a panel shows the details; something held goes onto the hero first.
+func click_equip_portrait(card: EquipCard) -> void:
+	if _is_gear(held) or (_is_hero(held) and held != card.piece):
+		click_equip_hero(card)
+	else:
+		_show_on_equip(card.piece)
+
+
+func _show_on_equip(hero: CardInstance) -> void:
 	put_down()
-	select(icon.piece)
+	select(hero)
 	show_details(true)
 
 
 ## A slot of the equip screen.
 func click_equip_slot(icon: PieceIcon) -> void:
 	var slot := icon as EquipSlot
+	if _is_hero(held):
+		for card in equip_screen.cards:
+			if card.piece == slot.holder:
+				click_equip_hero(card)
+				return
 	if held != null and held == icon.piece:
 		put_down()
 	elif icon.locked:
@@ -349,8 +418,7 @@ func click_equip_slot(icon: PieceIcon) -> void:
 	elif _is_gear(held):
 		equip(held, slot.holder, slot.slot)
 	elif icon.piece == null:
-		select(slot.holder)
-		show_details(true)
+		_show_on_equip(slot.holder)
 	elif icon.piece.locked:
 		notice.emit(UiKit.LOCK_REASON)
 	else:
@@ -414,10 +482,7 @@ func pick_up(piece: CardInstance) -> void:
 	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ghost.top_level = true
 	_ghost.z_index = 100
-	var picture := PieceIcon.make_picture(piece.data, PieceIcon.PICTURE, UnitSprite.merged_look(piece), piece.level)
-	picture.position = -picture.size / 2.0
-	picture.modulate = Color(1, 1, 1, 0.85)
-	_ghost.add_child(picture)
+	_ghost.add_child(PieceIcon.make_carried(piece))
 	add_child(_ghost)
 	_ghost.global_position = get_global_mouse_position()
 	held_changed.emit(held)
@@ -476,12 +541,8 @@ func _on_hero_clicked(icon: PieceIcon) -> void:
 		equip(held, icon.piece)
 		return
 	if _is_hero(held) and held != icon.piece and not icon.piece.is_you:
-		var moved := held
-		if RunState.can_merge_heroes(icon.piece, moved):
-			request_merge(icon.piece, moved)
-			return
-		notice.emit(RunState.NO_MERGE_LEFT if RunState.are_mergeable_heroes(icon.piece, moved)
-			else "Merging needs one Nature and one Mech hero.")
+		drop_hero(held, icon.piece)
+		return
 	var was_held := held == icon.piece
 	select(icon.piece)
 	# Like a click on the field: a placed hero only shows its details, dragging moves it.

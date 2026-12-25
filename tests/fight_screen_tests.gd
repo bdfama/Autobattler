@@ -468,7 +468,7 @@ func _test_player_skills_and_jump() -> void:
 	_screen._after_events()
 	var ready = tiles.find_child("PlayerSkill_0", false, false)
 	var tile = tiles.find_child("PlayerSkill_1", false, false)
-	t.check(tile != null and tile.get_node("Key").text == "W" and absf(tile.get_node("Uncharged").size.y - 92.0 * (1.0 - 1.0 / sim.player_skills[1].data.player_charge_turns())) <= 2.0, "a player skill fills bottom up beside the figure")
+	t.check(tile != null and tile.get_node("Key").text == "W" and is_equal_approx(tiles.uncharged(1), 1.0 - 1.0 / sim.player_skills[1].data.player_charge_turns()), "the cover of a player skill sweeps away as it charges")
 	t.check(tiles.is_ready(0) and ready.find_child("Badge", true, false) == null, "a ready one has no number above it")
 	var hero: BattleUnit = sim.units[0]
 	var token = _screen._tokens[hero.id]
@@ -507,7 +507,8 @@ func _test_player_hp() -> void:
 	_screen._refresh_from_commander()
 	var text: String = _screen._you_bar._label.text + " " + _screen._you_bar._hp_text.text
 	var chip: Control = _screen._you_bar._chips.get_child(0)
-	t.check(text == "David 99/100" and chip.tooltip_text == "Block 1", "the You bar shows HP: %s" % text)
+	t.check(text == "David 99" and _screen._you_bar._hp.value == 99 and _screen._you_bar._hp.max_value == 100
+		and chip.tooltip_text == "Block 1", "the You bar shows HP: %s" % text)
 	_screen._on_hp_change("player", you.hp, -1, Color.WHITE)
 	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])
@@ -704,8 +705,7 @@ func _test_no_energy() -> void:
 			and shown.face.modulate.r < 1.0, "hover: banner, red gem, dimmed")
 	t.check(_screen._hint.text.begins_with("No energy.") and _screen._hint.text.contains("recipe slot"), "the hint: %s" % _screen._hint.text)
 	shown.clicked.emit()
-	t.check(shown.shaking() and _screen.hand.has(card)
-			and _screen._energy_label.get_theme_color("font_color") == shown.SHORT_COLOR, "a click denies it")
+	t.check(shown.shaking() and _screen.hand.has(card) and _screen._meter.denying(), "a click denies it")
 	shown.hovered.emit(false)
 	await t.process_frame
 	t.check(not banner.is_visible_in_tree(), "the banner leaves with the pointer")

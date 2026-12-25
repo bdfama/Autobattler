@@ -1,15 +1,20 @@
 class_name EquipCard
 extends PieceIcon
 ## The large panel of one hero (or you) on the equip screen: portrait, name, level, HP, attack,
-## hits per turn and its skill slots. A click, drop or drag on it counts for the hero.
-## Few heroes get the `tall` form (portrait on top), else it stands left of the numbers.
+## hits per turn and its skill slots. A click, drop or drag on it counts for the hero (a click
+## on the portrait asks for its details). Few heroes get the `tall` form (portrait on top),
+## else it stands left of the numbers. A MergeBadge marks one that has a match.
+
+## A click on the portrait, instead of `clicked`.
+signal portrait_clicked(card: EquipCard)
 
 const HP_GREEN := Color("2f8a57")
 const HP_RED := Color("b0403c")
 
 var slots: Array[EquipSlot] = []
+var badge: MergeBadge
 var _back: Panel
-var _glow: Panel
+var _glow: PartnerFrame
 
 
 ## `unit` holds the stats to show (RunState.preview_unit or the preview of you).
@@ -27,16 +32,46 @@ func setup_card(hero: CardInstance, unit: BattleUnit, area: Vector2, tall: bool)
 		_build_tall(unit)
 	else:
 		_build_compact(unit)
-	_add_glow()
+	_add_badge(tall)
+	_glow = PartnerFrame.new(area, Rect2(8, area.y - 34, area.x - 16, 28))
+	add_child(_glow)
 	draggable = not hero.is_you
 	mouse_entered.connect(_hover_on)
 	mouse_exited.connect(_hover_off)
 	return self
 
 
-## 1 = what is carried can go on this hero, -1 = it can't, 0 = nothing is carried.
-func set_carry(state: int) -> void:
-	_glow.visible = state > 0
+## 1 = what is carried can go on this hero (`partner` = the hero it would merge with), -1 =
+## the others have a match and this one is not it, 0 = nothing to show. `source`: this one is
+## what is carried.
+func set_carry(state: int, partner: String = "", source: bool = false) -> void:
+	_glow.show_partner(state > 0, partner)
+	var dim := 0.4 if source else (0.45 if state < 0 else 1.0)
+	modulate = Color(1, 1, 1, dim)
+
+
+## Where a click means "show me this hero".
+func portrait_rect() -> Rect2:
+	return Rect2(_picture.position, _picture.size)
+
+
+func _add_badge(tall: bool) -> void:
+	badge = MergeBadge.for_hero(piece)
+	if badge == null:
+		return
+	badge.position = Vector2(8, 8) if tall else Vector2(size.x - badge.size.x - 8, 78)
+	add_child(badge)
+
+
+func _gui_input(event: InputEvent) -> void:
+	var press := event as InputEventMouseButton
+	if press != null and press.button_index == MOUSE_BUTTON_LEFT and not press.pressed and _pressing \
+			and not piece.is_you and portrait_rect().has_point(press.position):
+		accept_event()
+		_pressing = false
+		portrait_clicked.emit(self)
+		return
+	super(event)
 
 
 func _build_tall(unit: BattleUnit) -> void:
@@ -156,21 +191,6 @@ func _add_slots(y: float, largest: float) -> void:
 		icon.position = Vector2(left + cell * i, y)
 		add_child(icon)
 		slots.append(icon)
-
-
-func _add_glow() -> void:
-	_glow = Panel.new()
-	_glow.name = "Glow"
-	var line := StyleBoxFlat.new()
-	line.draw_center = false
-	line.border_color = UiKit.GOLD
-	line.set_border_width_all(3)
-	line.set_corner_radius_all(4)
-	_glow.add_theme_stylebox_override("panel", line)
-	_glow.size = size
-	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_glow.visible = false
-	add_child(_glow)
 
 
 func _rect(color: Color, area: Rect2) -> ColorRect:

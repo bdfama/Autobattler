@@ -38,6 +38,8 @@ var _pulse: Panel
 var _pulse_tween: Tween
 var _shade: ColorRect
 var _carried: CardInstance
+var _pointed: CardInstance ## The piece whose badge the pointer is on.
+var _marked: CardInstance ## What the glows show now.
 
 
 func setup(p_team: TeamPanel) -> EquipScreen:
@@ -108,13 +110,18 @@ func _build_tray() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	_place(scroll, Rect2(TRAY.position + Vector2(12, 32), Vector2(TRAY.size.x - 24, TRAY_SIDE + EquipSlot.NAME_HEIGHT)))
+	_place(scroll, Rect2(TRAY.position + Vector2(12, 26), Vector2(TRAY.size.x - 24, 8 + TRAY_SIDE + EquipSlot.NAME_HEIGHT)))
+	var inset := MarginContainer.new() # Room for the Fuse badges over the tiles.
+	inset.add_theme_constant_override("margin_top", 8)
+	inset.add_theme_constant_override("margin_right", 24)
+	inset.mouse_filter = Control.MOUSE_FILTER_PASS
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(inset)
 	_row = HBoxContainer.new()
 	_row.name = "Tiles"
 	_row.add_theme_constant_override("separation", 8)
 	_row.mouse_filter = Control.MOUSE_FILTER_PASS
-	_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_row)
+	inset.add_child(_row)
 	_pulse = Panel.new()
 	_pulse.name = "Pulse"
 	var line := StyleBoxFlat.new()
@@ -124,6 +131,7 @@ func _build_tray() -> void:
 	line.set_corner_radius_all(4)
 	_pulse.add_theme_stylebox_override("panel", line)
 	_pulse.visible = false
+	_pulse.mouse_filter = Control.MOUSE_FILTER_IGNORE # It lies over the tray and its tiles.
 	_place(_pulse, TRAY)
 
 
@@ -135,7 +143,7 @@ func _build_actions() -> void:
 	var other := HBoxContainer.new()
 	other.add_theme_constant_override("separation", 8)
 	column.add_child(other)
-	merge_button = UiKit.button("Merge", merge_pressed.emit, 86)
+	merge_button = UiKit.button("Merge spells", merge_pressed.emit, 86)
 	merge_button.name = "EquipMerge"
 	merge_button.tooltip_text = "Two spells become one much stronger spell. You get one merge after each fight."
 	other.add_child(merge_button)
@@ -209,9 +217,9 @@ func rebuild() -> void:
 	_rebuild_cards()
 	_rebuild_tray()
 	_pulse_tray()
-	var carried := _carried
-	_carried = null
-	show_carry(carried)
+	_pointed = null # The badge is a new one.
+	_marked = null
+	_mark()
 
 
 func _rebuild_cards() -> void:
@@ -247,6 +255,8 @@ func _rebuild_cards() -> void:
 func _wire_card(card: EquipCard) -> void:
 	var hero := card.piece
 	card.clicked.connect(team.click_equip_hero)
+	card.portrait_clicked.connect(team.click_equip_portrait)
+	_wire_badge(card.badge, hero)
 	card.right_clicked.connect(func(_icon: PieceIcon) -> void:
 		if not hero.is_you:
 			CardZoom.open_piece(card, hero))
@@ -274,6 +284,16 @@ func _wire_slot(icon: EquipSlot) -> void:
 	icon.dropped.connect(func(i: PieceIcon, data: Dictionary) -> void: team.drop_on_hero(data["card"], hero, i.slot))
 
 
+## Pointing at a badge shows the partners as if the piece were carried; a click starts it.
+func _wire_badge(badge: MergeBadge, piece: CardInstance) -> void:
+	if badge == null:
+		return
+	badge.pressed.connect(team.use_badge.bind(piece))
+	badge.pointed.connect(func(on: bool) -> void:
+		_pointed = piece if on else null
+		_mark())
+
+
 func _zoom(icon: PieceIcon) -> void:
 	if icon.piece != null:
 		CardZoom.open_piece(icon, icon.piece)
@@ -298,6 +318,7 @@ func _rebuild_tray() -> void:
 		var tile := EquipSlot.new().setup_slot(null, gear, -1, TRAY_SIDE, 92)
 		tile.name = "Gear_%d" % gear.uid
 		tile.draggable = true
+		_wire_badge(tile.badge, gear)
 		tile.clicked.connect(team._on_gear_clicked)
 		tile.right_clicked.connect(_zoom)
 		tile.can_drop_check = func(i: PieceIcon, data: Dictionary) -> bool:
@@ -340,17 +361,27 @@ func _pulse_tray() -> void:
 ## Marks where `piece` (held or dragged; null = nothing) can go: accepting slots glow, the
 ## others dim.
 func show_carry(piece: CardInstance) -> void:
-	if piece == _carried and piece != null:
-		return
 	_carried = piece
+	_mark()
+
+
+## Marks for what is carried, else for the badge pointed at.
+func _mark() -> void:
+	var piece := _carried if _carried != null else _pointed
+	if piece == _marked and piece != null:
+		return
+	_marked = piece
+	var partners: Array[CardInstance] = []
+	if TeamPanel._is_hero(piece):
+		partners = MergeBadge.partners(piece)
 	for card in cards:
 		var hero := card.piece
-		var on_card := 0
-		if TeamPanel._is_gear(piece):
-			on_card = 1 if TeamPanel.accepts(piece, hero) else -1
-		elif TeamPanel._is_hero(piece) and hero != piece:
-			on_card = 1 if not hero.is_you and RunState.can_merge_heroes(hero, piece) else -1
-		card.set_carry(on_card)
+		if TeamPanel._is_hero(piece):
+			var fits := partners.has(hero)
+			card.set_carry(1 if fits else (-1 if not partners.is_empty() and hero != piece else 0),
+				piece.base_name() if fits else "", hero == _carried)
+		else:
+			card.set_carry(1 if TeamPanel._is_gear(piece) and TeamPanel.accepts(piece, hero) else 0)
 		for icon in card.slots:
 			var state := 0
 			if TeamPanel._is_gear(piece) and icon.piece != piece:
@@ -366,7 +397,8 @@ func show_carry(piece: CardInstance) -> void:
 func _gui_input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
 	if press != null and press.pressed:
-		team.close_details() # A click beside the Details popup closes it.
+		team.put_down() # A click beside everything puts back what is carried.
+		team.close_details() # And closes the Details popup.
 
 
 func _place(control: Control, area: Rect2) -> void:

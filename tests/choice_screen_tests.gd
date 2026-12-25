@@ -109,7 +109,7 @@ func _test_reasons() -> void:
 		t.check((screen.find_child("SkipPick", true, false) != null) == (case[0] in [&"recruit", &"deck_spell"]), "what can be skipped")
 		t.check(screen.find_child("Count", true, false) == null, "one choice needs no count")
 		screen.free()
-	state._queue_pick(&"recruit", &"elite")
+	state._queue_pick(&"recruit", &"campfire")
 	var two: Control = picks.open_pick(host)
 	t.check(_text(two, "Count") == "Choice 1 of 2", "two wait")
 	host.free()

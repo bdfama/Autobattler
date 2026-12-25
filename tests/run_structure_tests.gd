@@ -29,6 +29,7 @@ func run() -> void:
 	_test_picks()
 	_test_full_pick()
 	_test_death()
+	_test_one_hero_pick()
 	_test_gear_level()
 	_test_wins()
 	_test_places()
@@ -186,6 +187,23 @@ func _test_death() -> void:
 		and run_state.replacement_level(2, 1) == 1, "replacement levels")
 
 
+## However many heroes fall against the boss: one choice out of three.
+func _test_one_hero_pick() -> void:
+	run_state.start_run(warrior, 21)
+	run_state.pending_picks.clear()
+	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.type == MapNode.Type.BOSS)[0].index
+	run_state.map[run_state.current_node].encounter = db.library.encounters[&"golem_pair"]
+	var team: Array[CardInstance] = []
+	for card: CardData in run_state.reserve.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO).slice(0, 2):
+		run_state.acquire(card)
+		team.append(run_state.heroes().back())
+	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp), team, {})
+	t.check(team.size() == 2 and _kinds() == [&"deck_hero"] and run_state.next_pick()["why"] == &"boss"
+		and run_state.next_pick()["options"].size() == 3, "two fell and the boss pays a hero: one pick of three: %s" % [_kinds()])
+	run_state.take_pick(0)
+	t.check(run_state.next_pick().is_empty(), "and that is all")
+
+
 func _test_gear_level() -> void:
 	run_state.start_run(warrior, 14)
 	var skill: CardData = db.library.cards[&"fire_attack"]
@@ -203,14 +221,14 @@ func _test_wins() -> void:
 	_win()
 	t.check(_kinds().is_empty(), "nothing on the second place, however many wins")
 	_win(MapNode.Type.ELITE, 2)
-	t.check(_kinds() == [&"deck_hero", &"recruit"], "the third place and the elite: %s" % [_kinds()])
+	t.check(_kinds() == [&"deck_hero"], "the third place and the elite: one hero: %s" % [_kinds()])
 	_win(MapNode.Type.FIGHT, 3)
 	_win(MapNode.Type.FIGHT, 4)
-	t.check(_kinds().size() == 2, "nothing on places 4 and 5")
+	t.check(_kinds().size() == 1, "nothing on places 4 and 5")
 	_win(MapNode.Type.FIGHT, 5)
-	t.check(_kinds().size() == 2, "nor on the sixth")
+	t.check(_kinds().size() == 1, "nor on the sixth")
 	_win(MapNode.Type.BOSS, run_state.act_floors() - 1)
-	t.check(_kinds() == [&"deck_hero", &"recruit", &"deck_hero"] and run_state.pending_picks.back()["why"] == &"boss"
+	t.check(_kinds() == [&"deck_hero", &"deck_hero"] and run_state.pending_picks.back()["why"] == &"boss"
 		and run_state.pending_picks.back()["world"] == 1, "the boss of world 1: %s" % [_kinds()])
 	run_state.start_next_act()
 	run_state.pending_picks.clear()

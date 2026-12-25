@@ -12,6 +12,7 @@ signal dropped(icon: PieceIcon, data: Dictionary)
 const SIZE := Vector2(70, 72)
 const PICTURE := 48.0
 const HOVER_DELAY := 0.25
+const CARRIED := Vector2(92, 110)
 
 var piece: CardInstance
 ## Gear slot number on the shown hero, or -1 when this is not a slot.
@@ -281,12 +282,44 @@ func _notification(what: int) -> void:
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not draggable or piece == null or piece.is_you:
 		return null
-	var preview := Control.new()
-	var picture := make_picture(piece.data, PICTURE, UnitSprite.merged_look(piece), piece.level)
-	picture.position = -picture.size / 2.0
-	preview.add_child(picture)
-	set_drag_preview(preview)
+	set_drag_preview(make_carried(piece))
 	return {"card": piece}
+
+
+## What follows the pointer while `carried` is dragged or held, around the node's origin: a
+## hero as a small portrait card with its name, gear as its picture.
+static func make_carried(carried: CardInstance) -> Control:
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.z_index = 100 # Over the equip screen, which lies above the field.
+	var merged := UnitSprite.merged_look(carried)
+	if carried.data.kind != CardData.Kind.HERO:
+		var picture := make_picture(carried.data, PICTURE, merged, carried.level)
+		picture.position = -picture.size / 2.0
+		picture.modulate = Color(1, 1, 1, 0.9)
+		holder.add_child(picture)
+		return holder
+	var card := Panel.new()
+	card.name = "CarriedCard"
+	card.size = CARRIED
+	card.position = -CARRIED / 2.0
+	card.rotation = -0.05
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := UiKit.panel_style(UiKit.PANEL, UiKit.GOLD, 2)
+	card.add_theme_stylebox_override("panel", style)
+	var side := CARRIED.x - 14.0
+	var portrait := make_hero_picture(carried.data, side, side * 0.85, merged, carried.level)
+	portrait.position = Vector2((CARRIED.x - portrait.size.x) / 2.0, 7)
+	card.add_child(portrait)
+	var title := UiKit.label(carried.base_name(), 15, UiKit.INK)
+	UiKit.fit_label(title, CARRIED.x - 8, 10)
+	title.position = Vector2(2, side + 8)
+	title.size = Vector2(CARRIED.x - 4, 20)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(title)
+	holder.add_child(card)
+	return holder
 
 
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
