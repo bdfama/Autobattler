@@ -522,6 +522,8 @@ func overheals(unit: BattleUnit) -> bool:
 func overheal(sim: BattleSim, unit: BattleUnit, over: int) -> int:
 	if over <= 0 or not overheals(unit):
 		return over
+	if unit.block >= sim.rules.max_block:
+		return over
 	unit.flags["overheal_block"] = true
 	unit.block += 1
 	unit.stats["shield"] += 1

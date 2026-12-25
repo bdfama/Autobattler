@@ -736,7 +736,7 @@ func swarm(unit: BattleUnit) -> Dictionary:
 
 ## A heal that did not fit during Repair Swarm becomes 1 Block, once per turn per unit.
 func overheal_block(sim: BattleSim, effect: Dictionary, target: BattleUnit) -> void:
-	if target.flags.has("overheal_block"):
+	if target.flags.has("overheal_block") or target.block >= sim.rules.max_block:
 		return
 	target.flags["overheal_block"] = true
 	target.block += 1

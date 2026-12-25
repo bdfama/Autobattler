@@ -115,6 +115,9 @@ const LATE_CONTENT_FLOOR := 6
 @export var elite_curse_turns: int = 4
 ## Damage factor of a critical hit.
 @export var crit_multiplier: float = 1.5
+## Most Block a hero, a totem or You can hold: each point stops a whole hit, so a pile of it would
+## make you untouchable.
+@export var max_block: int = 3
 ## World End: at the end of this turn everyone on both sides and the Player lose a share of their max
 ## HP, and again at the end of every later turn (the last share stays). Nothing softens it.
 @export var world_end_turn: int = 10

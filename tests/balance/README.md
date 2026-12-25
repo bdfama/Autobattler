@@ -154,3 +154,8 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   and per-act knobs, so `SET=hp=`, `early=` and `attack=` above are gone: use `SET=hp_start=0.9/18.9`, `hp_end=`, `attack_start=`, `attack_end=`
   (and `SET=world_end_turn=12`, `eternal_hp_growth=`). World 1 enemy attack now ends where world 2 starts (much lower than before), bosses
   keep their numbers through `data/boss_rules`. Linear from start to end within a world.
+- 2026-12-25, the one measurement after PR 129-132 (Block per hit, Detonate costs energy, cards per rating). Before: every bot cleared 93-100%, because Block piled up
+  (20-200 points in a fight) and even 5x boss attack did nothing. Now `max_block` 3, `elite_hp_factor` 2.6, world 2 attack ends at 36, and new factors per boss.
+  Good / weak bot (`MERGE=0 ORDER=0.6`), 16 runs each per final boss (`BOSS=`, seeds from 8600000 and 8700000), last boss won and run cleared: Warrior worldeater 87 / 50%,
+  moth_empress 68 / 43%, first_champion 56 / 18%, hollow_queen 93 / 50%; Mage 81 / 37%, 68 / 56%, 56 / 37%, 100 / 56% (attack of hollow_queen raised after that).
+  Turns, median: floors 1-3 1-3, normal 2-4 (weak up to 5), elite 3-5, boss 4-7 (weak up to 8), 90% within 11. Chest class of the good bot mostly A, S 13-44%; weak bot B or C.

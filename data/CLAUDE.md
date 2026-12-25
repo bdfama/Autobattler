@@ -54,6 +54,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 ## Elements
 - Everything has an element except relics and charms: Earth (was Nature), Lightning, Fire, Water, Light, Dark (was Shadow). The number in a `.tres` is the enum value: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning (saves and old files keep working).
 - "Nature" now only means the hero type (Nature or Mech). A JSON file with the old element names still imports (`ContentJson.OLD_ELEMENTS`).
+- Block: a unit on your side holds at most `rules.max_block` (3), so amounts above 3 are wasted.
 - Scale of flat numbers (divided by 5 on 2026-12-24, Davy): a hero has about 80-200 HP, a spell does 20-80 damage at level 1. A point of Burn, Poison,
   Regen or Thorns is worth `BattleUnit.BURN_POWER` 3, `POISON_POWER` 1, `REGEN_POWER` 2, `THORNS_POWER` 1. Block is a number of hits: 1-2 for a group, 2-4 for one unit, enemies only with a hard shell. Keep that scale in new content; effect amounts may have one decimal, texts show whole numbers.
   An exported JSON file without `"scale"` is older and is converted while importing (`ContentJson.FLAT_FIELDS`).
