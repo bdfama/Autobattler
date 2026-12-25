@@ -20,8 +20,8 @@ func run() -> void:
 	_test_miss()
 	_test_move()
 	_test_wrong_order()
-	_test_upgrades()
-	_test_levels_and_acts()
+	_test_strength()
+	_test_worth_and_acts()
 	_test_curses()
 	_test_matches_and_hints()
 	_test_extras()
@@ -39,14 +39,14 @@ func _recipe(power: float = 0.5) -> RecipeData:
 	return recipe
 
 
-func _fight(recipe: RecipeData, levels: Dictionary = {}, seed_value: int = 1) -> BattleSim:
+func _fight(recipe: RecipeData, seed_value: int = 1) -> BattleSim:
 	var sim: BattleSim = t._sim([t._hero("ember_knight", Vector2i(2, 5)), t._hero("thorn_archer", Vector2i(4, 9))], "slimes", seed_value)
 	for unit in sim.units:
 		t._clear_defenses(unit)
 		unit.crit_chance = 0
 		unit.max_hp = 1000000
 		unit.hp = 1000000
-	sim.use_recipes([recipe] as Array[RecipeData], levels)
+	sim.use_recipes([recipe] as Array[RecipeData])
 	return sim
 
 
@@ -93,7 +93,7 @@ func _test_worth_and_plan() -> void:
 		and not sim.recipes.move(0, 1), "a sealed slot can't change")
 	t.check(plan["right"] == 4 and plan["mult"] == 6.0 and plan["worth"] == 400, "Mult and order bonus")
 	t.check(plan["wheel"] == t.lib.rules.recipe_wheels[1] and plan["factor"] == plan["wheel"][plan["part"]], "wheel of Mult 2")
-	t.check(plan["damage"] == roundi(roundi(400 * 2.0 * plan["factor"] * 0.5) * 6.0), "damage of the plan")
+	t.check(plan["damage"] == roundi(roundi(400 * 2.0 * plan["factor"] * 0.5 * RecipeRules.STRENGTH) * 6.0), "damage of the plan")
 	var state := sim.rng.state
 	t.check(sim.recipes.pending() == plan and sim.rng.state == state, "the plan is fixed once")
 	var again := _fight(_recipe())
@@ -101,12 +101,6 @@ func _test_worth_and_plan() -> void:
 	_fill(again, [DARK, DARK, LIGHT, LIGHT])
 	again.recipes.seal()
 	t.check(again.recipes.pending()["part"] == plan["part"], "same seed, same wheel")
-	var upgraded := _fight(_recipe(), {&"test": 3})
-	_fill(upgraded, [DARK, DARK, LIGHT, LIGHT])
-	upgraded.recipes.seal()
-	plan = upgraded.recipes.pending()
-	t.check(plan["level"] == 3, "upgraded level")
-	t.check(plan["damage"] == roundi(roundi(400 * 2.0 * plan["factor"] * 0.5 * (1.0 + 2 * t.lib.rules.recipe_level_bonus)) * 5.0), "level bonus")
 	var off := _fight(_recipe())
 	var plain: BattleSim = t._spell_sim()
 	t.check(off.recipes.can_slot() and not plain.recipes.can_slot(), "off without use_recipes")
@@ -238,7 +232,7 @@ func _test_your_skill() -> void:
 	var you: CardInstance = t._you(["fire_nova"])
 	var gear: CardInstance = you.items[0]
 	var sim: BattleSim = t._solo(you)
-	sim.use_recipes([_recipe()] as Array[RecipeData], {})
+	sim.use_recipes([_recipe()] as Array[RecipeData])
 	sim.hold_skills = true
 	sim.start()
 	sim.gain_mana(sim.commander, sim.commander.max_mana)
@@ -303,7 +297,7 @@ func _test_wrong_order() -> void:
 		var plan := sim.recipes.pending()
 		var share := 1.0 if order == Array(recipe.order) else rules.recipe_wrong_order
 		t.check(plan["recipe"] == recipe and plan["order"] == share and plan["mult"] == mult + rules.recipe_mult, "order %s" % [order])
-		t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * share), "half damage in the wrong order")
+		t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * share * RecipeRules.STRENGTH), "half damage in the wrong order")
 		var foes := sim.living(BattleSim.Team.ENEMY)
 		sim.recipes.brew()
 		t.check(foes[0].get_status(BattleUnit.Status.BURN) > 0, "the effects stay")
@@ -315,16 +309,12 @@ func _test_wrong_order() -> void:
 		t.check(plan["recipe"] == null and plan["base"] == roundi(400 * rules.recipe_miss_share) and plan["right"] == 0, "wrong is wrong: %s" % [wrong])
 
 
-func _test_upgrades() -> void:
+func _test_strength() -> void:
 	var sim := _fight(_recipe())
-	sim.use_recipes([_recipe()] as Array[RecipeData], {&"test": 2}, {DARK: 2, FIRE: 5})
-	var rules: GameRules = t.lib.rules
-	var factor: float = 1.0 + rules.recipe_level_bonus + 2 * rules.recipe_element_bonus
-	t.check(is_equal_approx(sim.recipes.upgrade_factor(_recipe()), factor), "level and element pages, once per element")
 	_fill(sim, [DARK, DARK, LIGHT, LIGHT])
 	sim.recipes.seal()
 	var plan := sim.recipes.pending()
-	t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * factor), "upgrades in the damage")
+	t.check(RecipeRules.STRENGTH == 1.25 and plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * 1.25), "one fixed strength")
 
 
 func _curse() -> CardInstance:
@@ -333,7 +323,7 @@ func _curse() -> CardInstance:
 	return card
 
 
-func _test_levels_and_acts() -> void:
+func _test_worth_and_acts() -> void:
 	var rules: GameRules = t.lib.rules
 	var sim := _fight(_recipe())
 	var plain := _card(FIRE, 0)
@@ -348,7 +338,7 @@ func _test_levels_and_acts() -> void:
 		_fill(sim, [DARK, DARK, LIGHT, LIGHT])
 		sim.recipes.seal()
 		var plan := sim.recipes.pending()
-		t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * power), "recipe power of world %d" % act)
+		t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * RecipeRules.STRENGTH * power), "recipe power of world %d" % act)
 		sim = _fight(_recipe())
 		sim._act_number = act
 		_fill(sim, [FIRE, FIRE, WATER, WATER])

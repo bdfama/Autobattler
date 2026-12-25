@@ -59,10 +59,6 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		while run.has_pending_level_up(): run.choose_perk(0)
 	run.settle_board()
 	var layout = run.board_layout() if OS.get_environment("PLAIN") != "1" else null
-	for cell in (layout.tiles if layout != null else {}): # heroes keep their cells: step onto a new tile of your zone
-		for from in run.board.keys():
-			if not run.board.has(cell) and not layout.tiles.has(from) and run.board[from].data.unit.preferred_zone == layout.tiles[cell].zone:
-				run.move_hero(from, cell)
 	if caster: energy = place_totems(energy, layout)
 	var waiting: Array = [] if solo or caster else run.bench()
 	waiting.sort_custom(func(a, b): return a.level > b.level)
@@ -70,9 +66,6 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		if run.place_cost(h) <= energy and run.board.values().filter(func(c): return not c.data.is_totem()).size() < run.board_limit():
 			var rows := {0: [5, 6], 1: [7], 2: [8, 9]}
 			var done := false
-			for cell in (layout.tiles if layout != null else {}): # a free buff tile of its zone first
-				if not done and layout.tiles[cell].zone == h.data.unit.preferred_zone and not run.board.has(cell):
-					done = run.place_hero(h, cell)
 			for y in rows[h.data.unit.preferred_zone] + [6, 7, 8, 9, 5]:
 				if done: break
 				for x in [3, 2, 4, 1, 5, 0, 6]:
@@ -91,7 +84,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	sim.use_charms(run.charms, run.charm_context())
 	sim.card_power = run.player_class.card_power(run.act)
 	if "damage_taken" in sim: sim.damage_taken = run.player_class.damage_taken
-	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes(), run.recipe_levels, run.recipe_elements)
+	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes())
 	sim.recipes.known.assign(sim.recipes.list().map(func(r): return r.id))
 	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)
 	sim.hold_skills = true
@@ -382,9 +375,6 @@ func order_charms():
 		if target == null or rank(c) > rank(target): target = c
 	for m in mirrors: order.insert(order.find(target) + 1 if target != null else order.size(), m)
 	for i in order.size(): run.move_charm(run.charms.find(order[i]), i)
-## A recipe page of an elite or a boss: always the first one.
-func take_recipe():
-	if not run.recipe_offer.is_empty(): run.take_recipe_offer(0)
 func take_charm():
 	if run.charm_offer.is_empty(): return
 	var pick := pick_charm(run.charm_offer)
@@ -396,12 +386,6 @@ func take_free(free: Array):
 		var options: Array = offer["options"].duplicate()
 		match offer["kind"]:
 			&"totem": take_totem()
-			&"tile": # the zone with most heroes
-				var in_zone := func(t) -> int: return run.board.values().filter(func(h): return h.data.unit.preferred_zone == t.zone).size()
-				var most = options[0]
-				for t in options:
-					if in_zone.call(t) > in_zone.call(most): most = t
-				run.add_buff_tile(most)
 			&"relic": # Takes the rarest of a boss chest.
 				if not run.boss_chest.is_empty():
 					options.sort_custom(func(a, b): return run._rarity_rank(a.rarity) > run._rarity_rank(b.rarity))
@@ -410,7 +394,6 @@ func take_free(free: Array):
 			&"card":
 				options.sort_custom(func(a, b): return val(a) > val(b))
 				for i in mini(offer["picks"], options.size()): run.acquire(options[i])
-			&"recipe": take_recipe()
 			&"charm": take_charm()
 	while run.has_pending_level_up(): run.choose_perk(0)
 # The shop after a fight (starts the next world after a boss). Locks a relic it can't pay yet (LOCK=0: never).
@@ -634,7 +617,7 @@ func print_run() -> void:
 	print("RUN ", JSON.stringify({"seed": run_seed, "player": run.player_class.id, "cleared": int(run.act > run.rules.worlds_per_run), "world": run.act,
 		"floors": run.total_floor(), "gold": run.gold, "heroes": levels.call(run.heroes()),
 		"spells": levels.call(run.deck.filter(func(c): return c.data.is_castable())), "skill_cards": levels.call(gear + run.bag()),
-		"relics": run.relics.map(func(r): return String(r.id)), "buff_tiles": run.buff_tiles.map(func(t): return String(t.id))}))
+		"relics": run.relics.map(func(r): return String(r.id))}))
 func median(list: Array) -> int:
 	list.sort()
 	return list[list.size() / 2]

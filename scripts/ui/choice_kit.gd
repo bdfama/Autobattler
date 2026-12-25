@@ -4,9 +4,8 @@ extends RefCounted
 
 ## The choices named on the map itself and shown in gold.
 const HEADLINE: Array[StringName] = [&"hero", &"spells"]
-const TEXTS := {&"hero": "Select hero + slot", &"spells": "Extra spell", &"tile": "Buff tile", &"totem": "Totem",
-	&"relic": "Relic", &"recipe": "Recipe page"}
-const ICONS := {&"hero": "hero", &"spells": "skill", &"tile": "slot", &"totem": "magic", &"recipe": "level", &"reward": "skill"}
+const TEXTS := {&"hero": "Select hero + slot", &"spells": "Extra spell", &"totem": "Totem", &"relic": "Relic"}
+const ICONS := {&"hero": "hero", &"spells": "skill", &"totem": "magic", &"reward": "skill"}
 const RELIC_ICON := "res://art/map/node_treasure.png"
 
 
@@ -42,14 +41,10 @@ static func sentence(choice: Dictionary) -> String:
 			said = "you get one more hero slot on the board and choose a new hero."
 		&"spells":
 			said = "you choose an extra spell and can merge one more spell."
-		&"tile":
-			said = "after you beat the boss you choose a buff tile for your board."
 		&"totem":
 			said = "after you beat the boss you choose a totem."
 		&"relic":
 			said = "you choose a relic here."
-		&"recipe":
-			said = "after this fight you choose a recipe page."
 		&"reward":
 			said = "after this fight you choose your reward."
 	return "%s: %s" % [text(choice), said]

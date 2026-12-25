@@ -52,8 +52,6 @@ func expected() -> Dictionary:
 	for fx: String in SkillComboData.Fx.keys():
 		ids["skill/" + fx.to_lower()] = _combo_name(SkillComboData.Fx[fx])
 	for recipe: RecipeData in _lib.recipes.values():
-		if recipe.is_boost():
-			continue
 		if recipe.fx != &"":
 			ids["recipe/%s" % recipe.fx] = "Pattern %s" % recipe.fx
 		elif recipe.combo != null:

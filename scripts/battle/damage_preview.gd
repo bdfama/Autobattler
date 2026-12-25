@@ -206,15 +206,13 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 			damage += sim._spell["team_hit"]
 	if PerkRules._has(source, &"slow_burn"):
 		damage *= 1.0 + PerkRules.SLOW_BURN_PER_TURN * (sim.turn - 1)
-	if sim.tile_rules != null:
-		damage *= sim.tile_rules.damage_factor(sim, source, target, false)
 	if sim.relic_rules != null:
 		damage *= sim.relic_rules.damage_factor(sim, source, target, element, false)
 	if sim.boss_rules != null:
 		damage *= sim.boss_rules.damage_factor(sim, source, false)
 	if sim.ban_rules != null:
 		damage *= sim.ban_rules.damage_factor(sim, source, element, false, &"")
-	var true_damage: bool = options.get("true", false) or (sim.tile_rules != null and sim.tile_rules.is_true(source, sim._magic))
+	var true_damage: bool = options.get("true", false)
 	var pierce := 100 if true_damage else sim.block_pierce(source, element, options.get("pierce", 0))
 	var wheel := sim.relic_rules.wheel(sim, source, target, element) if sim.relic_rules != null \
 		else BattleSim.element_factor(sim.rules, element, target.defense_element())

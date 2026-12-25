@@ -55,9 +55,6 @@ var level: int = 1
 var cell: Vector2i = Vector2i(-1, -1)
 ## BoardLayout.Spot last reported for this unit, -1 = none.
 var spot: int = -1
-## Buff tile this hero started the fight on (BuffTileRules), and that cell.
-var tile: BuffTileData
-var tile_cell: Vector2i = Vector2i(-1, -1)
 
 var max_hp: int = 1
 var hp: int = 1
@@ -92,8 +89,8 @@ var statuses: Dictionary = {} ## Status -> stacks
 ## a full bar casts the ability or becomes a skill card.
 var mana: int = 0
 var max_mana: int = 0 ## 0 = no ability.
-var charge_factor: float = 1.0 ## Of the bar's size (relics and buff tiles).
-var charge_rate: float = 1.0 ## Of the charge per turn (buff tiles).
+var charge_factor: float = 1.0 ## Of the bar's size (relics).
+var charge_rate: float = 1.0 ## Of the charge per turn (relics).
 var charge_carry: int = 0 ## Charge above a full bar, the start of the next one.
 ## What the damage of its skills is multiplied by (enemies: GameRules.enemy_skill_start / _end).
 var skill_factor: float = 1.0

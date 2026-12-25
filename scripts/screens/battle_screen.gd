@@ -859,7 +859,7 @@ func _show_prep_board() -> void:
 		var shown := RunState.preview_unit(card)
 		token.set_statuses(UnitToken.badges_of(shown))
 		token.set_block(UnitToken.start_block(shown), shown.max_hp)
-		token.tooltip_text = _unit_tip(card.data.unit.display_name, card.level, cell)
+		token.tooltip_text = _unit_tip(card.data.unit.display_name, card.level)
 		_board.add_token(token, cell)
 	var look := _enemy_look()
 	for slot in RunState.current_encounter().enemies:
@@ -882,14 +882,9 @@ func _show_prep_board() -> void:
 	_matchup.reset()
 
 
-## The short hover text of a unit: name, level and the buff tile it starts on; the token adds its
-## statuses. Everything else is in the panel a click opens.
-func _unit_tip(unit_name: String, level: int, cell: Vector2i = Vector2i(-1, -1)) -> String:
-	var text := "%s Lv%d" % [unit_name, level]
-	if _board.layout.tiles.has(cell):
-		var tile: BuffTileData = _board.layout.tiles[cell]
-		text += "\n%s: %s" % [tile.display_name, tile.describe()]
-	return text
+## The short hover text of a unit: name and level; the token adds its statuses. Everything else is in the panel a click opens.
+func _unit_tip(unit_name: String, level: int) -> String:
+	return "%s Lv%d" % [unit_name, level]
 
 
 ## Energy to put a piece on the board: heroes are free, totems are not. What was already there stays free.
@@ -1644,9 +1639,6 @@ func _update_hint() -> void:
 	elif _board.layout.spots.has(_board.landing):
 		var spot: BoardLayout.Spot = _board.layout.spots[_board.landing]
 		_hint.text = "%s spot: %s" % [BoardLayout.spot_name(spot), BoardLayout.spot_text(spot, RunState.rules)]
-	elif _board.layout.tiles.has(_board.landing):
-		var tile: BuffTileData = _board.layout.tiles[_board.landing]
-		_hint.text = "%s: %s" % [tile.display_name, tile.describe()]
 	elif _carried().has("card") and _places_full(_carried()["card"]) and not RunState.board.has(_board.landing):
 		_hint.text = _places_hint()
 	elif _team.held == null:
@@ -1911,7 +1903,7 @@ func _busy() -> bool:
 func _add_slot() -> void:
 	if not RunState.rules.recipes_enabled:
 		return
-	sim.use_recipes(RunState.recipes(), RunState.recipe_levels, RunState.recipe_elements)
+	sim.use_recipes(RunState.recipes())
 	for recipe in RunState.recipes(): # What a boss can tear out of your book.
 		if RecipeKit.book().known(recipe.id):
 			sim.recipes.known.append(recipe.id)
@@ -2304,8 +2296,7 @@ func _start_fight() -> void:
 		if unit.card != null:
 			token.set_origin(unit.card.origin, false, UnitSprite.merged_look(unit.card)) # The badge only helps with merging.
 		token.mouse_filter = Control.MOUSE_FILTER_PASS
-		token.tooltip_text = _unit_tip(unit.display_name, unit.level,
-			unit.cell if unit.team == BattleSim.Team.PLAYER else Vector2i(-1, -1))
+		token.tooltip_text = _unit_tip(unit.display_name, unit.level)
 		token.unit_id = unit.id
 		token.set_animation(unit.data.sprite_frames)
 		_board.add_token(token, unit.cell)
@@ -2598,10 +2589,6 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"totem":
 				if _tokens.has(event["unit"]):
 					_tokens[event["unit"]].pop_note(_name_of(event["unit"]), UiKit.GOLD)
-			"tile":
-				if _tokens.has(event["unit"]):
-					var tile: BuffTileData = CardDB.library.buff_tiles[StringName(event["tile"])]
-					_tokens[event["unit"]].pop_note(tile.display_name, UiKit.rarity_color(tile.rarity()))
 			"cleanse":
 				_float_note(event["target"], "Cleansed", Color("aee8ff"))
 				_show_statuses(event["target"])

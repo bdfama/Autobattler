@@ -515,7 +515,7 @@ func _test_mirror_boss_skills() -> void:
 		var sim := _fight(["meteor", "arcane_barrier"], ["cryo_frame", "briarwyn"], 3, String(skill.boss))
 		var recipes: Array[RecipeData] = []
 		recipes.assign(t.lib.recipes.values())
-		sim.use_recipes(recipes, {})
+		sim.use_recipes(recipes)
 		sim.recipes.known.append(recipes[0].id)
 		sim.boss_skills._played = {FIRE: 1}
 		sim.mult.add(4.0, &"test")

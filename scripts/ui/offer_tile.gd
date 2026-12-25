@@ -158,7 +158,7 @@ static func for_relic(relic: RelicData) -> OfferTile:
 	return for_icon(relic.art, relic.display_name, relic.rarity if UiKit.has_rarity(relic) else -1)
 
 
-## Any pixel icon (relic, charm, buff tile); `rarity` < 0 = none.
+## Any pixel icon (relic, charm); `rarity` < 0 = none.
 static func for_icon(icon: Texture2D, title: String, rarity: int) -> OfferTile:
 	var tile := OfferTile.new().setup(icon, false, rarity)
 	tile.tooltip_text = title

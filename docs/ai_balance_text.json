@@ -39,7 +39,7 @@
     ["hero_hp", "(max_hp + hp_growth x (level - 1)) of HERO_CLASSES, with a small twist per hero. The result is in HEROES.", ""],
     ["hero_skill_power", "Depends on the scaling of the class, then x power_factor. Strength Crit: attack x (1 + crit / 100). Magic: 70 x (1 + 0.7 x (level - 1)) x (1 + magic / 100). Magic Defense: 60 x (1 + 0.7 x (level - 1)) x (1 + (magic + armor) / 100). Defense HP: 0.06 x HP x (1 + armor / 100). The amounts per skill are in HERO_SKILLS, without the Mult.", ""],
     ["burn_and_poison", "When a turn ends: Burn does 3 damage per point and is gone; Poison 1 per point, then 1 point less, and the unit takes 3% more damage per point (at most 45%).", "4 Burn: 12 damage. 4 Poison: 4 + 3 + 2 + 1 = 10 damage"],
-    ["recipe_damage", "sum of the damage of the four cards x detonate_factor x wheel (random part, about 1.0 to 3.0, higher with a higher Mult) x power of the recipe x (1 + recipe_level_bonus x (recipe level - 1)) x (Mult + recipe_mult) x (recipe_wrong_order in the wrong order), to each target", ""]
+    ["recipe_damage", "sum of the damage of the four cards x detonate_factor x wheel (random part, about 1.0 to 3.0, higher with a higher Mult) x power of the recipe x 1.25 (fixed strength) x recipe_act_power of the world x (Mult + recipe_mult) x (recipe_wrong_order in the wrong order), to each target", ""]
   ],
   "design_goals": [
     ["D1", "designer", "Damage starts low and ends very strong. 42,000 damage in the first fight was far too much."],

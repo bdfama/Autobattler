@@ -16,8 +16,6 @@ const SIGNS: Dictionary = {
 	BoardLayout.Spot.EMBER: ["....#....", "...##....", "...###.#.", ".#.#####.", ".#######.", "####.####", "###...###", ".##...##.", "..#####.."],
 }
 const SIGN_PIXEL := 2.0
-## Size of a buff tile's plate as a part of the cell.
-const TILE_SCALE := 0.9
 const VALID_TINT := Color(1.0, 0.84, 0.18, 0.46)
 const LANDING_TINT := Color(1.0, 0.9, 0.25, 0.85)
 const ZONE_TINT := Color(1.0, 0.97, 0.85, 0.07)
@@ -27,8 +25,6 @@ var board: BoardView
 var cell: Vector2i
 ## BoardLayout.Spot on this cell, or -1.
 var spot: int = -1
-## Buff tile on this cell, or null.
-var tile: BuffTileData
 var highlighted: bool = false:
 	set(value):
 		if highlighted != value:
@@ -45,10 +41,8 @@ func _draw() -> void:
 		_draw_stripes(points)
 	if spot >= 0:
 		draw_pad(self, half, spot)
-	if tile != null:
-		draw_tile(self, half, tile)
 	if not highlighted and not lands:
-		if spot < 0 and tile == null and board.show_spots and BattleSim.is_player_cell(cell) and board.token_on(cell) == null:
+		if spot < 0 and board.show_spots and BattleSim.is_player_cell(cell) and board.token_on(cell) == null:
 			_draw_spot(half)
 		return
 	draw_colored_polygon(points, LANDING_TINT if lands else VALID_TINT)
@@ -84,19 +78,6 @@ static func draw_pad(on: CanvasItem, half: Vector2, spot: int) -> void:
 						on.draw_rect(Rect2(at - Vector2(2, 2), Vector2.ONE * (SIGN_PIXEL + 4.0)), Color(0.06, 0.08, 0.1, 0.9))
 					else:
 						on.draw_rect(Rect2(at, Vector2.ONE * SIGN_PIXEL), color.lightened(0.45))
-
-
-## A buff tile: its picture laid into the floor, with a rim in the rarity color.
-static func draw_tile(on: CanvasItem, half: Vector2, buff: BuffTileData) -> void:
-	var color := UiKit.rarity_color(buff.rarity())
-	var rim := PackedVector2Array()
-	for corner: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
-		rim.append(half + corner * half * TILE_SCALE)
-	on.draw_colored_polygon(rim, Color.WHITE,
-		PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]), buff.icon)
-	rim.append(rim[0])
-	on.draw_polyline(rim, Color(0.05, 0.08, 0.1, 0.9), 7.0)
-	on.draw_polyline(rim, color, 4.0)
 
 
 ## A flat pebble-like dot on the floor.

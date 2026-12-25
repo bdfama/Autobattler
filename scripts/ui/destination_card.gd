@@ -18,8 +18,8 @@ const LATER_DIM := Color(0.8, 0.84, 0.85)
 ## Enemy feet on the island floor, from the middle of the picture.
 const SPOTS := {1: [Vector2(0, 0)], 2: [Vector2(-52, -6), Vector2(52, 6)],
 	3: [Vector2(-68, -2), Vector2(62, -14), Vector2(2, 8)]}
-const REWARD_WORDS := {&"hero": "Hero slot + hero", &"spells": "Extra spell + merge room", &"tile": "Buff tile",
-	&"totem": "Totem", &"relic": "Relic", &"recipe": "Recipe page", &"reward": "Card"}
+const REWARD_WORDS := {&"hero": "Hero slot + hero", &"spells": "Extra spell + merge room",
+	&"totem": "Totem", &"relic": "Relic", &"reward": "Card"}
 
 var node: MapNode
 var state: StringName = &"later" ## &"won", &"next" or &"later".
