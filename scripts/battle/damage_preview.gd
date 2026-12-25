@@ -45,7 +45,8 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 		sim._aim_radius = PlayerSkillRules.WHOLE_FIELD
 		sim._aim_shape = CardData.AimShape.CIRCLE
 	sim._spell = {"card": String(data.id), "effects": data.effects, "group": data.spell_group,
-		"level": card_instance.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": []}
+		"level": card_instance.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": [],
+		"team_hit": sim._team_hit() if from_hand and data.moves.is_empty() else 0, "helped": {}}
 	var casts := 1 + card_instance.perk_bonus(&"spell_echo") + (1 if from_hand and sim.skill_rules.is_echo_armed() else 0)
 	for _cast in casts:
 		for i in data.effects.size():
@@ -200,6 +201,9 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 		damage *= sim.rules.weak_factor
 	if not sim._spell.is_empty() and source.is_commander:
 		damage *= sim._spell["factor"]
+		if sim._spell.has("helped") and not sim._spell["helped"].has(target):
+			sim._spell["helped"][target] = true
+			damage += sim._spell["team_hit"]
 	if PerkRules._has(source, &"slow_burn"):
 		damage *= 1.0 + PerkRules.SLOW_BURN_PER_TURN * (sim.turn - 1)
 	if sim.tile_rules != null:

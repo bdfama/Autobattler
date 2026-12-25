@@ -766,10 +766,16 @@ func _mark_equip() -> void:
 	mark.size = Vector2(24, 24)
 
 
-## Skills put on, taken off or placed with their hero change the extra cards.
+## Texts of the granted cards: those of a hero follow its stats.
+var _granted_texts: Array = []
+
+
+## Skills put on, taken off or placed with their hero change the extra cards, and so do the heroes.
 func _sync_granted() -> void:
 	var cards := RunState.granted_cards()
-	if cards != deck.granted:
+	var texts := cards.map(func(c: CardInstance) -> String: return c.data.description)
+	if cards != deck.granted or texts != _granted_texts:
+		_granted_texts = texts
 		deck.set_granted(cards)
 		_refresh_hand()
 
@@ -2620,6 +2626,9 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_trigger_if_curse.call_deferred(drawn_card)
 				_refresh_hand()
 				_hand_view.deal(drawn)
+			"return_card":
+				if deck.return_card(event) != null:
+					_refresh_hand()
 			"energy_request", "energy_regen":
 				deck.add_energy(event["amount"])
 				_refresh_hand()

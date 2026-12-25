@@ -54,9 +54,9 @@ const ELEMENT_TYPES := {
 const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
 	"Reflect": &"physical"}
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
-const NO_MULT_CAUSES: Array[String] = ["Execute", "Ember", "Giant Slayer"]
+const NO_MULT_CAUSES: Array[String] = ["Frost", "Execute", "Ember", "Giant Slayer"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "ban", "trick", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "return_card", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "ban", "trick", "battle_end"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -141,6 +141,12 @@ var _you_fights: bool = false
 var player_skills: Array[CardInstance] = []
 var _player_charge: Array[int] = []
 var skill_rules := PlayerSkillRules.new()
+## The other PASSIVEs of heroes and the rules of items; null without them.
+var hero_rules: HeroRules = null
+## Element of everything that resolves now, instead of its own (Prism Split); -1 = no.
+var element_override: int = -1
+## Regen, Burn and the rest of the end of a turn is being counted.
+var _ticking: bool = false
 var ultimates := UltimateRules.new()
 ## The meter of your ultimate, 0..100; RunState takes it to the next fight.
 var ultimate_charge: float:
@@ -272,6 +278,8 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			if _zone_of(unit.cell) == card.data.unit.preferred_zone:
 				unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
 			_apply_hero_relics(unit)
+		unit.kit = card.uses_kit()
+		HeroRules.finish_stats(unit)
 		# Damage taken in earlier fights stays until a campfire or well heals it.
 		unit.hp = maxi(int(round(unit.max_hp * (1.0 - card.wound))), 1)
 		units.append(unit)
@@ -306,6 +314,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	if tile_rules != null:
 		tile_rules.setup(self)
 	fusion_rules = FusionRules.create(self)
+	hero_rules = HeroRules.create(self) # First: Heart of the Team shares PASSIVEs.
 	perk_rules = PerkRules.create(self)
 	bond_rules = BondRules.create(self)
 	totem_rules = TotemRules.create(self)
@@ -381,6 +390,9 @@ func _setup_you(floor_number: int, act: int) -> void:
 func _apply_part(unit: BattleUnit, part: UnitData, level: int) -> void:
 	unit.merged = true
 	unit.part_element = part.element
+	if HeroMoveData.has_kit(part) and unit.card != null and unit.card.uses_kit():
+		_take_best(unit, part, level)
+		return
 	var share := rules.hybrid_stat_share
 	var mult := rules.level_multiplier(level)
 	unit.max_hp += int(round(part.hp_at(level, mult) * share))
@@ -406,6 +418,20 @@ func _apply_part(unit: BattleUnit, part: UnitData, level: int) -> void:
 		if unit.max_mana <= 0:
 			unit.max_mana = part.ability_mana
 			unit.ability_name = part.ability_name
+
+
+## A merged hero of David: the higher of both for every stat.
+func _take_best(unit: BattleUnit, part: UnitData, level: int) -> void:
+	var other := _make_unit(part, level, Team.PLAYER, unit.cell)
+	unit.max_hp = maxi(unit.max_hp, other.max_hp)
+	unit.hp = unit.max_hp
+	unit.attack = maxi(unit.attack, other.attack)
+	unit.skill_magic = maxi(unit.skill_magic, other.skill_magic)
+	unit.skill_armor = maxi(unit.skill_armor, other.skill_armor)
+	unit.crit_chance = maxi(unit.crit_chance, other.crit_chance)
+	unit.attack_ticks = minf(unit.attack_ticks, other.attack_ticks)
+	unit.attack_range = maxi(unit.attack_range, other.attack_range)
+	unit.hp_regen = maxf(unit.hp_regen, other.hp_regen)
 
 
 ## Active skills: every pair of different elements with a matching combo fuses into it.
@@ -557,7 +583,26 @@ func spend_purse(amount: int) -> bool:
 func card_refusal(card: CardInstance) -> String:
 	if trick_rules != null and trick_rules.frozen.has(card):
 		return "Frozen this turn"
+	if not card.data.moves.is_empty():
+		var refusal := fusion_rules.moves.refusal(self, card) if fusion_rules != null else "This hero is not in the fight"
+		if refusal != "":
+			return refusal
 	return ban_rules.card_refusal(self, card) if ban_rules != null else ""
+
+
+## The hero that brings a CARD or ULTIMATE, while it lives.
+func unit_of(card: CardInstance) -> BattleUnit:
+	if card.hero == null:
+		return null
+	for unit in units:
+		if unit.card == card.hero and unit.is_alive():
+			return unit
+	return null
+
+
+## The unit the player clicked for what resolves now, or null.
+func chosen_unit() -> BattleUnit:
+	return _chosen if _chosen != null and _chosen.is_alive() else null
 
 
 ## The skill card of a hero.
@@ -585,7 +630,10 @@ func slot_refusal(card: CardInstance) -> String:
 
 ## Energy on top of what `card` costs. Own skills and bond cards are no cards of the deck.
 func extra_cost(card: CardInstance) -> int:
-	return trick_rules.extra_cost() if trick_rules != null and not is_own_skill(card) and not is_bond_card(card) else 0
+	if is_own_skill(card) or is_bond_card(card):
+		return 0
+	var extra := trick_rules.extra_cost() if trick_rules != null else 0
+	return extra if card.data.moves.is_empty() or fusion_rules == null else extra + fusion_rules.moves.extra_cost(self, card)
 
 
 ## One of your own skills, or a card one of them lets you choose.
@@ -811,6 +859,15 @@ func _add_hero_skills(unit: BattleUnit, card: CardInstance) -> void:
 	if card.data.unit.hero_class == null:
 		return
 	unit.base_power = unit.skill_power(false)
+	if card.uses_kit():
+		for move in card.move_skills():
+			unit.hero_skills.append({"unit": card.data.unit, "index": -1, "part": false, "fusion": move})
+		# Two SKILLs share the bar and take turns, so it fills twice as fast.
+		unit.charge_rate *= maxi(unit.hero_skills.size(), 1)
+		if unit.hero_skills.is_empty() and unit.skill_casts.is_empty():
+			unit.max_mana = 0
+			unit.mana = 0
+		return
 	var own := card.active_skills(false)
 	var part := card.active_skills(true)
 	# A merged hero casts the fusion skill of the half it keeps first.
@@ -873,6 +930,11 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 		var more := roundi(unit.max_hp * data.bonus_hp_percent * level / 100.0)
 		unit.max_hp += more
 		unit.hp += more
+	unit.attack += roundi(unit.attack * data.bonus_attack_percent * level / 100.0)
+	unit.skill_magic += roundi(unit.skill_magic * data.bonus_magic_percent * level / 100.0)
+	unit.skill_armor += roundi(unit.skill_armor * data.bonus_defense_percent * level / 100.0)
+	if data.gear_rule != &"":
+		unit.gear_rules[data.gear_rule] = maxi(int(unit.gear_rules.get(data.gear_rule, 0)), level)
 	unit.start_block += data.bonus_block
 	if data.bonus_thorns != 0:
 		unit.change_status(BattleUnit.Status.THORNS, data.bonus_thorns * level)
@@ -934,6 +996,8 @@ func start() -> Array[Dictionary]:
 				unit.flags["prey"] = ""
 	if relic_rules != null:
 		relic_rules.on_start(self)
+	if hero_rules != null:
+		hero_rules.on_start(self)
 	if tile_rules != null:
 		tile_rules.on_start(self)
 	for unit in units:
@@ -1209,10 +1273,14 @@ func _end_of_turn() -> void:
 		tile_rules.on_turn_end(self)
 	for unit in companions:
 		_tick_regen(unit)
+	_ticking = true
 	for unit in _all_living():
 		_turn_statuses(unit)
 		_tick_regen(unit)
 		_tick_spot(unit)
+	_ticking = false
+	if hero_rules != null and not finished:
+		hero_rules.on_turn_end(self)
 	if relic_rules != null:
 		relic_rules.on_turn_end(self)
 	if not finished:
@@ -1251,7 +1319,9 @@ func _turn_charge(unit: BattleUnit) -> int:
 func charge_turns(unit: BattleUnit) -> int:
 	if not unit.hero_skills.is_empty():
 		var entry := _hero_entry(unit, unit.next_skill)
-		return 1 if entry.has("fusion") else HeroSkill.charge_turns(entry["index"])
+		if entry.has("fusion"):
+			return entry["fusion"].charge if entry["fusion"] is HeroMoveData else 1
+		return HeroSkill.charge_turns(entry["index"])
 	if not unit.ability_effects.is_empty() or not unit.part_ability.is_empty():
 		var size := unit.data.ability_mana if unit.data != null else 0
 		return 3 if size >= rules.slow_ability_mana else 2 if size >= rules.heavy_ability_mana else 1
@@ -1421,7 +1491,43 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 			if trick_rules != null:
 				trick_rules.on_card(self)
 	_count_card(_combo_element(card.data), card.data.cost, card.data.combo_type)
-	var previous_source := _source
+	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
+	if totem_rules != null and not card.data.ultimate:
+		casts += totem_rules.on_spell(self, card.data)
+	var extra: Array[Dictionary] = []
+	var prism := 0.0
+	if from_hand and fusion_rules != null:
+		extra = fusion_rules.moves.repeats(self, card, _chosen)
+	if from_hand and hero_rules != null:
+		prism = hero_rules.prism_share(self)
+	var clicked := _chosen
+	_resolve_spell(card, aim, radius, from_hand, casts)
+	for again in extra:
+		if not finished:
+			_play_again(card, again["focus"], again["element"], 1.0)
+	if prism > 0.0 and not finished:
+		_play_again(card, clicked, -1, prism)
+	if from_hand and fusion_rules != null and not finished:
+		fusion_rules.moves.note_card(self, card, clicked)
+	_chosen = null
+	_spell_focus = null
+	end_skill(outer_skill)
+	mult.end_detonate()
+	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
+	if bond_rules != null:
+		bond_rules.on_card_played(self, card)
+	counts.cards_this_turn += 1
+	if hero_rules != null and from_hand and not finished:
+		hero_rules.on_card(self, card)
+	_check_end()
+	_sync_spots()
+	return true
+
+
+## The effects of a card, `casts` times; everything that was resolving goes on afterwards.
+func _resolve_spell(card: CardInstance, aim: Vector2, radius: float, from_hand: bool, casts: int) -> void:
+	var before := [_source, _current_element, _magic, _caster, _aim, _aim_radius, _aim_shape, _aim_enemies, _total, _spell, _chosen,
+		_spell_focus, gold_rules.casting]
 	_source = FightSources.source(&"spell", card.data.id, card.data.display_name, commander)
 	_row(_source)["uses"] += 1
 	_current_element = card.data.element
@@ -1436,16 +1542,19 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 		_aim_radius = PlayerSkillRules.WHOLE_FIELD
 		_aim_shape = CardData.AimShape.CIRCLE
 	_spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
-		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": [], "deaths": counts.enemy_deaths}
-	var casts := 1 + card.perk_bonus(&"spell_echo") + (1 if from_hand and skill_rules.take_echo() else 0)
-	if totem_rules != null and not card.data.ultimate:
-		casts += totem_rules.on_spell(self, card.data)
+		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": [], "deaths": counts.enemy_deaths,
+		"team_hit": _team_hit() if from_hand and card.data.moves.is_empty() else 0, "helped": {}}
 	gold_rules.casting = card
 	for _cast in casts:
+		if not card.data.moves.is_empty():
+			var hero := unit_of(card)
+			if hero != null and not finished:
+				fusion_rules.moves.play(fusion_rules, self, hero, card.data)
+			continue
 		for i in card.data.effects.size():
 			if card.data.effects[i] == null:
 				continue
-			_current_element = card.data.effect_element(i)
+			_current_element = element_override if element_override >= 0 else card.data.effect_element(i)
 			_spell["factor"] = _spell_factor(card.data, _current_element)
 			# Two copies of one spell share their effects; as halves they still add up.
 			if card.data.is_merged_spell():
@@ -1475,17 +1584,52 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	_caster = null
 	_magic = false
 	_current_element = -1
-	_spell_focus = null
-	_source = previous_source
-	end_skill(outer_skill)
-	mult.end_detonate()
-	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
-	if bond_rules != null:
-		bond_rules.on_card_played(self, card)
-	counts.cards_this_turn += 1
-	_check_end()
-	_sync_spots()
-	return true
+	_source = before[0]
+	_current_element = before[1]
+	_magic = before[2]
+	_caster = before[3]
+	_aim = before[4]
+	_aim_radius = before[5]
+	_aim_shape = before[6]
+	_aim_enemies = before[7]
+	_total = before[8]
+	_spell = before[9]
+	_chosen = before[10]
+	_spell_focus = before[11]
+	gold_rules.casting = before[12]
+
+
+## The card once more, at a share of its strength, on `focus` and in another element (-1 = its own).
+func _play_again(card: CardInstance, focus: BattleUnit, element: int, share: float) -> void:
+	var before := [element_override, _repeat_factor, _chosen, _spell_focus]
+	element_override = element
+	_repeat_factor *= share
+	_chosen = focus if focus != null and focus.is_alive() else null
+	_spell_focus = _chosen if _chosen != null and _chosen.team == Team.PLAYER and not card.data.is_aimed() else null
+	var aim := NO_AIM
+	if card.data.is_aimed():
+		aim = best_aim(card) if _chosen == null else Vector2(_chosen.cell)
+	_emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id), "aim": aim, "radius": spell_radius(card),
+		"shape": card.data.aim_shape})
+	_resolve_spell(card, aim, spell_radius(card), true, 1)
+	element_override = before[0]
+	_repeat_factor = before[1]
+	_chosen = before[2]
+	_spell_focus = before[3]
+
+
+## A card resolves again for free, without counting as played (Open Grave).
+func resolve_again(card: CardInstance, focus: BattleUnit, element: int) -> void:
+	_play_again(card, focus, element, 1.0)
+
+
+## What the first hit of a plain card on each enemy gets on top: the highest ATTACK or MAGIC of your heroes.
+func _team_hit() -> int:
+	var best := 0
+	for unit in units:
+		if unit.kit and unit.is_alive() and unit.team == Team.PLAYER:
+			best = maxi(best, maxi(unit.attack, unit.skill_magic))
+	return best
 
 
 ## An enemy died since the spell that resolves now was played, also by what it set off.
@@ -1503,6 +1647,8 @@ func spell_radius(card: CardInstance) -> float:
 ## Factor on the damage of a spell's effects of `element`.
 func _spell_factor(data: CardData, element: int) -> float:
 	var factor := 1.0 + GameRules.SAME_ELEMENT_MERGE_BONUS / 100.0 if data.has_same_element_bonus() else 1.0
+	if hero_rules != null:
+		factor *= hero_rules.water_factor(self, element)
 	return factor * card_power * (totem_rules.power_factor(element) if totem_rules != null else 1.0)
 
 
@@ -1675,6 +1821,10 @@ func card_picks(card: CardInstance) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	if card.data.is_aimed() or not card.data.is_castable():
 		return result
+	for move in card.data.moves:
+		for unit in _move_picks(move, unit_of(card)):
+			if not result.has(unit):
+				result.append(unit)
 	if Effect.any_picks_enemy(card.data.effects):
 		result.append_array(living(Team.ENEMY))
 	if is_own_skill(card):
@@ -1685,6 +1835,19 @@ func card_picks(card: CardInstance) -> Array[BattleUnit]:
 		result.append_array(living(Team.PLAYER))
 		result.append(commander)
 	return result
+
+
+## Who you can click for a CARD, SKILL or ULTIMATE.
+func _move_picks(move: HeroMoveData, unit: BattleUnit) -> Array[BattleUnit]:
+	match move.pick:
+		HeroMoveData.Pick.ENEMY:
+			return living(Team.ENEMY)
+		HeroMoveData.Pick.HERO, HeroMoveData.Pick.OTHER_HERO:
+			var heroes := living(Team.PLAYER)
+			heroes.assign(heroes.filter(func(u: BattleUnit) -> bool:
+				return not u.is_totem() and (u != unit or move.pick == HeroMoveData.Pick.HERO)))
+			return heroes
+	return [] as Array[BattleUnit]
 
 
 ## The same for the next skill of `unit` when it has no shape to aim: enemies when a fusion or gear
@@ -1698,7 +1861,10 @@ func skill_picks(unit: BattleUnit) -> Array[BattleUnit]:
 		or unit.skill_casts.any(func(cast: Dictionary) -> bool: return Effect.any_picks_enemy(cast["effects"]))
 	if not unit.hero_skills.is_empty():
 		var entry := _hero_entry(unit, unit.next_skill)
-		if entry.has("fusion"):
+		if entry.has("fusion") and entry["fusion"] is HeroMoveData:
+			result.append_array(_move_picks(entry["fusion"], unit))
+			at_enemy = at_enemy and not result.any(func(u: BattleUnit) -> bool: return u.team == Team.ENEMY)
+		elif entry.has("fusion"):
 			at_enemy = at_enemy or FusionRules.PICKS.has(entry["fusion"].id)
 		else:
 			var skill: Dictionary = HeroSkill.TEMPLATES[entry["index"]]
@@ -1907,6 +2073,8 @@ func _act(unit: BattleUnit) -> void:
 			_advance_on_player(unit)
 		return
 	unit.flags.erase("at_player")
+	if hero_rules != null and hero_rules.rests(unit):
+		return
 	if siege or _distance(unit.cell, foe.cell) <= unit.attack_range:
 		if unit.attack_cooldown <= COOLDOWN_EPSILON:
 			_restart_cooldown(unit, _attack_interval(unit))
@@ -2155,6 +2323,8 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		perk_rules.after_attack(self, unit, foe, strength)
 	if fusion_rules != null:
 		fusion_rules.after_attack(self, unit, foe, strength)
+	if hero_rules != null and not finished:
+		hero_rules.after_attack(self, unit, foe, strength)
 	if bond_rules != null:
 		bond_rules.after_attack(self, unit, foe, strength)
 	if totem_rules != null:
@@ -2472,7 +2642,7 @@ func next_cast(unit: BattleUnit) -> Dictionary:
 		var source: UnitData = entry["unit"]
 		if entry.has("fusion"):
 			return {"id": entry["fusion"].id, "name": entry["fusion"].display_name, "element": int(source.element),
-				"combo_type": CardData.ComboType.CHAIN}
+				"combo_type": _skill_type(entry["fusion"].combo_type) if entry["fusion"] is HeroMoveData else CardData.ComboType.CHAIN}
 		return {"id": _skill_id(source, entry["index"]), "name": source.skill_names[entry["index"]], "element": int(source.element),
 			"combo_type": _skill_type(HeroSkill.combo_type(entry["index"]))}
 	if not unit.ability_effects.is_empty():
@@ -2781,7 +2951,7 @@ func _repeat_by_twin(unit: BattleUnit, index: int) -> void:
 		return
 	if index >= 0 and not unit.hero_skills.is_empty():
 		var entry := unit.hero_skills[index % unit.hero_skills.size()]
-		if not entry.has("fusion"):
+		if not entry.has("fusion") or entry["fusion"] is HeroMoveData:
 			cast_hero_skill(unit, entry, share)
 	for cast in unit.skill_casts:
 		if finished:
@@ -3221,6 +3391,8 @@ func apply_affliction(affliction: RelicData) -> void:
 
 
 func _find_target(unit: BattleUnit) -> BattleUnit:
+	if hero_rules != null and hero_rules.prey(self, unit) != null:
+		return hero_rules.prey(self, unit)
 	var best: BattleUnit = null
 	var best_distance := 999
 	for other in units:
@@ -3348,6 +3520,8 @@ func _attack_interval(unit: BattleUnit, extra: float = 0.0) -> float:
 	var ticks := unit.attack_interval_ticks(extra)
 	if perk_rules != null and perk_rules.standing(unit):
 		ticks = maxf(ticks / 2.0, 1.0)
+	if hero_rules != null:
+		ticks = hero_rules.hasted(unit, ticks)
 	return ticks if fusion_rules == null else fusion_rules.hasted(unit, ticks)
 
 
@@ -3374,7 +3548,7 @@ func _turn_statuses(unit: BattleUnit) -> void:
 		_source = unit.status_rows.get(BattleUnit.Status.BURN, {})
 		lose_hp(unit, maxi(int(round(burn * BattleUnit.BURN_POWER * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
 		_source = {}
-		if unit.mod_of("endless_burn") <= 0.0:
+		if unit.mod_of("endless_burn") <= 0.0 and not (hero_rules != null and hero_rules.burn_stays(self, unit)):
 			unit.change_status(BattleUnit.Status.BURN, -burn)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
 	if poison > 0 and unit.is_alive():
@@ -3729,6 +3903,8 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 		fusion_rules.on_died(self, unit)
 	if perk_rules != null:
 		perk_rules.on_died(self, unit, killer)
+	if hero_rules != null:
+		hero_rules.on_died(self, unit, killer)
 	if totem_rules != null:
 		totem_rules.on_died(unit)
 	_check_end()
@@ -3901,7 +4077,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if target.summoned:
 		fusion_rules.hurt_summon(self, source, target, int(round(_scaled_hit(amount) * source.strength_factor())), "", basic_attack)
 		return
-	if perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target):
+	if (perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target)) or _untouchable(target, source):
 		_emit("miss", {"source": source.id, "target": target.id})
 		return
 	var element: int = _current_element if _current_element >= 0 else int(source.element)
@@ -3913,6 +4089,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	# A direct hit of the spell itself: not of a reaction, a relic or a pair skill on the way.
 	if not _spell.is_empty() and source.is_commander and target.team == Team.ENEMY and not _reacting and not _no_marks:
 		damage *= _spell["factor"]
+		if not _spell["helped"].has(target):
+			_spell["helped"][target] = true
+			damage += _spell["team_hit"] * _repeat_factor
 		_spell["hits"].append({"target": target, "element": element, "amount": amount * float(_spell["factor"])})
 	var crit := false
 	var crit_factor := rules.crit_multiplier
@@ -3922,7 +4101,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if options.get("crit", 0) > 0 and rng.randi_range(1, 100) <= options["crit"]:
 		crit = true
 		damage *= crit_factor
-	if basic_attack and source.crit_chance > 0 and rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null else rules.max_crit):
+	var crits: bool = basic_attack or (source.kit and _in_hero_skill and not _reacting)
+	if crits and source.crit_chance > 0 and rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null else rules.max_crit):
 		crit = true
 		damage *= crit_factor
 	if basic_attack and source.team == Team.PLAYER and source.attacks_made == 1:
@@ -3941,6 +4121,15 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 			crit = true
 			damage *= crit_factor
 		damage *= perk_rules.damage_factor(self, source)
+	if source.kit and not _reacting:
+		if not crit and ((crits and fusion_rules != null and fusion_rules.moves.forced_crit(self, source, target, basic_attack))
+				or (basic_attack and hero_rules != null and hero_rules.forced_crit(source))):
+			crit = true
+			damage *= crit_factor
+		if basic_attack:
+			damage *= HeroMoves.aim_factor(source)
+		if hero_rules != null:
+			damage *= hero_rules.damage_factor(self, source)
 	if tile_rules != null:
 		var forced := tile_rules.forced_crit(source, target, basic_attack, crit, crit_factor, _reacting)
 		if forced > 0.0:
@@ -3962,6 +4151,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if true_damage:
 		wheel = 1.0
 	damage = _target_side(damage, source, target, element, options, wheel)
+	if basic_attack and not true_damage:
+		damage *= defense_factor(target)
 	var returned := 0.0
 	if basic_attack and target == commander and skill_rules.draws(source):
 		returned = damage / maxf(damage_taken, 0.01) # In full: as it would hit a hero.
@@ -4042,6 +4233,20 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		perk_rules.after_hit(self, source, target)
 	if fusion_rules != null and source.team != target.team:
 		fusion_rules.after_hit(self, source, target)
+		fusion_rules.moves.on_hp_lost(fusion_rules, self, source, target, removed)
+	if hero_rules != null and source.team != target.team and not finished:
+		hero_rules.after_hit(self, source, target, base_removed, basic_attack, crit)
+
+
+## DEFENSE of a hero: each point takes 1% off a basic attack.
+static func defense_factor(target: BattleUnit) -> float:
+	return 1.0 - clampi(target.skill_armor, 0, HeroMoves.DEFENSE_CAP) / 100.0 if target.kit else 1.0
+
+
+## Nothing of the other side can hit it now (Smoke Bomb, First Shadow).
+func _untouchable(target: BattleUnit, source: BattleUnit) -> bool:
+	return source.team != target.team and target.kit and \
+			(HeroMoves.untouchable(self, target) or (hero_rules != null and hero_rules.untouchable(self, target)))
 
 
 ## Percent of a hit that ignores Block: the effect's own, tiles and relics.
@@ -4099,10 +4304,19 @@ func stop_skill(target: BattleUnit) -> void:
 func use_block(target: BattleUnit) -> bool:
 	if _stopped.has(target):
 		return true
+	if hero_rules != null:
+		var holder := hero_rules.shield_of(self, target)
+		if holder != target:
+			holder.block -= 1
+			stop_skill(target)
+			_emit("block", {"target": holder.id, "amount": -1, "block": holder.block})
+			return true
 	if target.block <= 0:
 		return false
 	target.block -= 1
 	stop_skill(target)
+	if hero_rules != null:
+		hero_rules.on_blocked(self, _caster, target)
 	return true
 
 
@@ -4120,6 +4334,8 @@ func take_block(target: BattleUnit, total: int, pierce: int = 0) -> int:
 func _debuff_stopped(target: BattleUnit) -> bool:
 	if not _in_skill or _caster == null or _caster.team == target.team:
 		return false
+	if _untouchable(target, _caster):
+		return true
 	var before := target.block
 	var stopped := use_block(target)
 	if target.block < before:
@@ -4389,6 +4605,8 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 		_on_died(target, source)
 	if tile_rules != null:
 		tile_rules.after_loss(self, target)
+	if fusion_rules != null and target.team == Team.ENEMY and (source == null or source.team == Team.PLAYER):
+		fusion_rules.moves.on_hp_lost(fusion_rules, self, source, target, removed)
 
 
 ## Tells the screen that a relic changed a unit's HP outside heal() and lose_hp().
@@ -4429,6 +4647,8 @@ func gain_block(target: BattleUnit) -> void:
 	if giver.team == Team.PLAYER:
 		_booked(giver)["shield"] += amount
 	_emit("block", {"target": target.id, "amount": amount, "block": target.block})
+	if hero_rules != null:
+		hero_rules.share_buff(self, target, gain_block)
 
 
 ## Returns what did not fit (overheal).
@@ -4452,6 +4672,8 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 		_booked(source)["healing"] += target.hp - before
 	_emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
 	var over := maxi(amount - (target.hp - before), 0)
+	if hero_rules != null and not finished:
+		hero_rules.on_heal(self, target, over, _ticking)
 	if over > 0 and not swarm.is_empty():
 		fusion_rules.overheal_block(self, swarm, target)
 		return 0
@@ -4502,6 +4724,8 @@ func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> v
 			target.status_rows[status] = _source
 	_emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[status], "stacks": stacks,
 		"text": target.status_text()})
+	if hero_rules != null and stacks > 0 and not status in DEBUFF_STATUSES:
+		hero_rules.share_buff(self, target, func(unit: BattleUnit) -> void: add_status(unit, status, stacks))
 
 
 ## Enemy effect: a curse card goes into the player's deck (RunState adds it after the
@@ -4520,6 +4744,16 @@ func request_draw(count: int) -> void:
 
 func request_energy(amount: int) -> void:
 	_emit("energy_request", {"amount": amount})
+
+
+## Asks for a card that was played back in the hand.
+func request_card(card: CardInstance) -> void:
+	_emit("return_card", {"card": card.uid, "hero": 0})
+
+
+## The same for any CARD of a hero.
+func request_hero_card(unit: BattleUnit) -> void:
+	_emit("return_card", {"card": 0, "hero": unit.card.uid if unit.card != null else 0})
 
 
 # ---------------------------------------------------------------- spell building blocks
@@ -4590,6 +4824,8 @@ func add_mod(target: BattleUnit, key: String, stats: Dictionary, turns: float,
 	else:
 		target.mods[index] = entry
 	_refresh_mods(target)
+	if hero_rules != null and not harmful:
+		hero_rules.share_buff(self, target, func(unit: BattleUnit) -> void: add_mod(unit, key, stats, turns, when))
 	if harmful and not key.begins_with("level:"):
 		_note_debuff(target, -1, turns if turns > 0.0 else -1.0)
 

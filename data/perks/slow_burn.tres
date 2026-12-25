@@ -10,3 +10,4 @@ description = "+15% damage every turn of the fight."
 for_items = false
 stackable = false
 rule = &"slow_burn"
+passive = true

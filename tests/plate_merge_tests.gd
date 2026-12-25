@@ -77,7 +77,7 @@ func _test_drag_and_drop() -> void:
 	var screen: Node = p.screen
 	var equip: Control = screen._team.equip_screen
 	var card := _card_of(screen, p.mech)
-	for i in [0, 3]: # Empty and locked.
+	for i in [0, 2]: # Empty and locked.
 		t.check(card.slots[i].mouse_filter == Control.MOUSE_FILTER_PASS, "slot %d passes drags on to the panel" % i)
 	t.check(equip.find_child("Pulse", true, false).mouse_filter == Control.MOUSE_FILTER_IGNORE, "the pulse lets the tray through")
 	var data: Variant = card._get_drag_data(Vector2.ZERO)

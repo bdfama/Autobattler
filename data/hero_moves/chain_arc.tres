@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chain_arc"
+display_name = "Chain Arc"
+slot = 1
+owner = &"stormpiercer"
+stat = &"attack"
+pick = 1
+combo_type = 0
+cost = 1
+description = "Lightning jumps over {targets} enemies for {damage} damage {damage_sum} each."
+values = {"damage_power": 2.0, "targets": 3.0}

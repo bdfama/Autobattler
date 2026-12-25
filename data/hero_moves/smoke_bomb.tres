@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"smoke_bomb"
+display_name = "Smoke Bomb"
+slot = 0
+unit_class = 4
+stat = &""
+pick = 0
+charge = 2
+combo_type = 0
+description = "Can't be hit this turn, and all attacks Crit."
+values = {}

@@ -44,6 +44,12 @@ func _build() -> void:
 	var column := UiKit.centered_column(_root, 18)
 	var heading := UiKit.title("%s: level %d!" % [card.base_name(), card.level])
 	column.add_child(heading)
+	if card.uses_kit():
+		heading.text = _kit_heading(entry)
+		var stats := UiKit.label(HeroStats.line(HeroStats.of(card, RunState.rules)), 16, UiKit.MUTED)
+		stats.name = "Stats"
+		stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(stats)
 	if entry.has("detonates"):
 		var hint := UiKit.label("Choose a Detonate. You can change it later under Skills.", 18, UiKit.MUTED)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -62,8 +68,34 @@ func _build() -> void:
 				HeroSkill.describe(unit, skills[i], card.level, unit.skill_power_at(card.level)), i))
 		return
 	var options: Array[PerkData] = entry["options"]
+	var stats := HeroStats.for_texts(card) if card.uses_kit() else {}
 	for i in options.size():
-		row.add_child(_option_button(options[i].display_name, options[i].build_description(), i))
+		var button := _option_button(options[i].display_name, options[i].text_for(stats), i)
+		if card.uses_kit():
+			_add_word(button, options[i])
+		row.add_child(button)
+
+
+static func _kit_heading(entry: Dictionary) -> String:
+	var card: CardInstance = entry["card"]
+	if entry.has("replace_with"):
+		return "%s has 2 SKILLs. Which one makes room for %s?" % [card.base_name(), entry["replace_with"].display_name]
+	if entry.has("drop"):
+		return "%s can keep 2 SKILLs. Which one goes?" % card.base_name()
+	return "%s, level %d: choose 1" % [card.base_name(), card.level]
+
+
+## "SKILL · every 2 turns" or "PASSIVE" above the name of a choice.
+static func _add_word(button: Button, perk: PerkData) -> void:
+	var move := HeroMoveData.by_id(perk.skill) if perk.skill != &"" else null
+	var word := UiKit.label("PASSIVE" if move == null else "SKILL · every %s" % ("turn" if move.charge == 1 else "%d turns" % move.charge),
+		14, UiKit.MUTED)
+	word.name = "Word"
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := button.get_child(0)
+	box.add_child(word)
+	box.move_child(word, 0)
 
 
 ## The hero with a chip per skill; hovering one tells what it does.

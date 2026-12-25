@@ -69,3 +69,8 @@
 - `starting_extras` come on top of the deck; deck cards of a later world wait in `reserve`.
 - Clearing all acts records `SaveManager.won_classes` and sets `last_unlocked_class`; `is_class_unlocked()`, `default_class()`; `CardDB.cards_for(class)` for the deck builder.
 - Granted cards: a worn skill with `CardData.granted_card` (Earth Spike) adds cards to the fight only: `granted_cards()` builds them (Thorns from the wearer's DEF), `FightDeck.set_granted()` puts them in; never in `deck`.
+
+## Heroes with levels 1 to 3 (Warrior)
+- `has_kit(data)`, `max_level_of(data)` (3, else `rules.max_level`), `hero_moves`/`_hero_cards`: its cards are not in `deck` but in `granted_cards()`, so they leave with the hero.
+- Joining, every level and every copy after level 3 queue 1 of 3 in `pending_level_ups` (at least one SKILL and one PASSIVE). A third SKILL adds an entry with `replace_with`; a merge with more than 2 SKILLs one with `drop`.
+- Merge of kits: no free level, highest level stays, CARDs and PASSIVEs of both. Start: 1 hero, `start_slots` 1, one more per boss. The shop always has a hero you own (`_with_known_hero`).

@@ -440,6 +440,8 @@ static func should_have_numbers(row: Dictionary, library: ContentLibrary) -> boo
 			if id == &"part_ability":
 				return intends_numbers(unit.part_ability.get("effects", []))
 			var index := String(id).get_slice("_", String(id).get_slice_count("_") - 1).to_int()
+			if index < 0 or index >= HeroSkill.TEMPLATES.size():
+				return false
 			var template: Dictionary = HeroSkill.TEMPLATES[index]
 			return template.has("damage") or (template.has("shield") and not template.has("buff"))
 		&"relic":

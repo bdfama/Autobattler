@@ -174,6 +174,7 @@ func _test_reward_gains() -> void:
 ## Hand-made events of every bond skill through BondFx: nothing stays behind on a token.
 func _test_skill_fx() -> void:
 	var heroes := _camp()
+	state.act = 2
 	state.place_hero(heroes[0], Vector2i(3, 8))
 	state.place_hero(heroes[1], Vector2i(2, 7))
 	for node: int in state.map.size():

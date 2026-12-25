@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"night_kiss"
+display_name = "Night Kiss"
+slot = 1
+owner = &"gloomorchid"
+stat = &"attack"
+pick = 1
+combo_type = 0
+cost = 1
+description = "Give {poison} Poison {poison_sum} and 1 Weak to one enemy."
+values = {"poison_power": 0.3, "weak": 1.0}

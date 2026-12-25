@@ -26,6 +26,10 @@ extends Resource
 @export var on_hit_effects: Array[Effect] = []
 ## A fight rule of its own, handled by PerkRules.
 @export var rule: StringName
+## One of the 31 PASSIVEs that heroes with their own CARDs choose from.
+@export var passive: bool = false
+## The SKILL (HeroMoveData) it gives, only to its class.
+@export var skill: StringName
 
 @export_group("Run bonuses")
 @export var gold_per_win: int = 0
@@ -67,7 +71,15 @@ func apply_to_unit(unit: BattleUnit) -> void:
 		unit.perk_rules[rule] = display_name
 
 
+## The text for this hero: a SKILL shows its sum. `stats` as in HeroMoveData.describe_with().
+func text_for(stats: Dictionary) -> String:
+	var move := HeroMoveData.by_id(skill) if skill != &"" else null
+	return build_description() if move == null else move.describe_with(stats)
+
+
 func build_description() -> String:
+	if skill != &"":
+		return text_for({})
 	if description != "":
 		return description
 	var parts: PackedStringArray = []

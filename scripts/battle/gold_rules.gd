@@ -61,6 +61,8 @@ func on_died(unit: BattleUnit, killer: BattleUnit) -> void:
 				casting.data.gold_on_kill + casting.data.gold_on_kill_per_level * (casting.effect_level() - 1))
 	if killer == null or not _earns(killer):
 		return
+	if sim.hero_rules != null and sim.hero_rules.kill_gold(killer) > 0:
+		_pay(KILL, killer.id, unit.id, sim.hero_rules.kill_gold(killer))
 	var amount := 0
 	for data in _classes(killer):
 		if data.kill_gold > 0:

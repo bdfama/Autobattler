@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"spirit_call"
+display_name = "Spirit Call"
+slot = 1
+owner = &"sporeveil"
+stat = &"magic"
+pick = 0
+combo_type = 0
+cost = 1
+description = "A spirit fights for you for {turns} turns: {hp} HP {hp_sum}, {bite} ATTACK {bite_sum}."
+values = {"hp_power": 4.0, "bite_power": 1.0, "turns": 2.0}

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"root_snare"
+display_name = "Root Snare"
+slot = 2
+owner = &"briarwyn"
+stat = &"attack"
+pick = 1
+combo_type = 0
+cost = 1
+description = "Stun one enemy for 1 turn and deal {damage} damage {damage_sum}. Attacks of Briarwyn on it always Crit this turn."
+values = {"damage_power": 1.0}

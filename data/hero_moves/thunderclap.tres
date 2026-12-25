@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"thunderclap"
+display_name = "Thunderclap"
+slot = 1
+owner = &"titan_relay"
+stat = &"attack"
+pick = 1
+combo_type = 0
+cost = 1
+description = "Land beside an enemy: {damage} damage {damage_sum} and 1 Shock to everything around it. {strength} Strength for each enemy hit."
+values = {"damage_power": 2.0, "strength": 10.0}

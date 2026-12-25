@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cryo_frame"
+display_name = "Absolute Zero"
+slot = 3
+owner = &"cryo_frame"
+stat = &"defense"
+pick = 0
+combo_type = 2
+cost = 2
+description = "Ice on all enemies: Stun this turn and {damage} damage {damage_sum}. Damage to one hits them all. Below {below}% HP the ice breaks and they die. A boss has {ice} HP of ice: break it this turn and it loses {boss}% of its HP."
+values = {"damage_power": 2.0, "below": 25.0, "ice": 100.0, "boss": 20.0}

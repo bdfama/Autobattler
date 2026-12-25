@@ -96,7 +96,7 @@ func _test_decks() -> void:
 	t.check(db.library.validate_deck(moved, warrior) == "" and moved.has(t.card("flashover")) and moved.count(t.card("strike")) == 4,
 		"a deck from before the Strikes keeps its other cards")
 	save.saved_decks.clear()
-	t.check(warrior.max_hp == 100 and mage.max_hp == 90 and warrior.deck_cards == 20 and mage.deck_cards == 25
+	t.check(warrior.max_hp == 100 and mage.max_hp == 90 and warrior.deck_cards == 11 and mage.deck_cards == 25
 		and warrior.deck_heroes == 5 and mage.deck_heroes == 3, "the class numbers")
 
 
@@ -108,7 +108,7 @@ func _test_start() -> void:
 		var own: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return player.own_cards.has(c.data))
 		t.check(own.size() == player.own_cards.size() and own.all(
 			func(c: CardInstance) -> bool: return c.own_card), "%s: own cards are marked" % player.id)
-		var picks: Array = [&"deck_hero", &"deck_hero", &"deck_skill"] if player.places_heroes else [&"deck_hero", &"deck_skill"]
+		var picks: Array = [&"deck_hero", &"deck_skill"]
 		t.check(_kinds() == picks, "%s: heroes and then a skill to pick: %s" % [player.id, _kinds()])
 	t.check(run_state.hand_size() == 5, "five cards")
 	run_state.act = 3
@@ -126,10 +126,7 @@ func _test_picks() -> void:
 		"rolled once, can't be skipped")
 	var taken: CardData = options[1]
 	t.check(run_state.take_pick(1) != "" and run_state.heroes()[0].data == taken and not run_state.reserve.has(taken), "it joins you")
-	options = run_state.next_pick()["options"]
-	t.check(run_state.next_pick()["kind"] == &"deck_hero" and options.size() == 3 and not options.has(taken), "a second, another hero")
-	run_state.take_pick(0)
-	t.check(run_state.heroes().size() == 2, "two heroes to start with")
+	t.check(run_state.heroes().size() == 1 and run_state.draw_pile().size() + run_state.granted_cards(false).size() == 12, "one hero to start with, with its card: 12 cards")
 	options = run_state.next_pick()["options"]
 	t.check(run_state.next_pick()["kind"] == &"deck_skill" and options.all(func(c: CardData) -> bool: return c.is_gear()), "then a skill")
 	run_state.take_pick(0)
@@ -172,6 +169,7 @@ func _test_death() -> void:
 	run_state.deck.append(skill)
 	run_state.equip(skill, dead)
 	skill.locked = true
+	run_state.act = 2
 	run_state.place_hero(dead, Vector2i(0, 6))
 	run_state.place_hero(revived, Vector2i(1, 6))
 	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 1)[0].index
@@ -200,7 +198,7 @@ func _test_death() -> void:
 	save_script.file_path = file
 	run_state.owns_save = false
 	run_state.take_pick(run_state.next_pick()["options"].find(picked))
-	t.check(run_state.heroes().back().level == 2 and run_state.pending_level_ups.size() == 1, "with its perk")
+	t.check(run_state.heroes().back().level == 2 and run_state.pending_level_ups.size() == 2, "with a choice for both levels: %d" % run_state.pending_level_ups.size())
 	t.check(run_state.replacement_level(0, 3) == 1 and run_state.replacement_level(4, 3) == 2
 		and run_state.replacement_level(2, 1) == 1, "replacement levels")
 
@@ -277,19 +275,19 @@ func _test_slots() -> void:
 	run_state.pending_picks.clear()
 	var slots: Array = [run_state.board_limit()]
 	for world in 6:
-		t.check(run_state.places_to_hero_pick() == (4 if world < 4 else 0), "world %d: fights to the next hero" % (world + 1))
+		t.check(run_state.places_to_hero_pick() == (4 if world < 5 else 0), "world %d: fights to the next hero" % (world + 1))
 		_win(MapNode.Type.FIGHT, 0)
 		_win(MapNode.Type.FIGHT, 1)
 		_win(MapNode.Type.ELITE, 2)
-		t.check(_kinds().is_empty() and run_state.places_to_hero_pick() == (1 if world < 4 else 0), "no hero before the boss")
+		t.check(_kinds().is_empty() and run_state.places_to_hero_pick() == (1 if world < 5 else 0), "no hero before the boss")
 		_win(MapNode.Type.BOSS, 3)
 		slots.append(run_state.board_limit())
-		t.check(_kinds() == ([&"deck_hero"] if world < 4 else []), "a hero with every new slot: %s" % [_kinds()])
+		t.check(_kinds() == ([&"deck_hero"] if world < 5 else []), "a hero with every new slot: %s" % [_kinds()])
 		if world < 4:
 			t.check(run_state.pending_picks[0]["why"] == &"boss" and run_state.pending_picks[0]["world"] == world + 1, "from the boss")
 		run_state.pending_picks.clear()
 		run_state.start_next_act()
-	t.check(slots == [2, 3, 4, 5, 6, 6, 6], "the hero slots: %s" % [slots])
+	t.check(slots == [1, 2, 3, 4, 5, 6, 6], "the hero slots: %s" % [slots])
 
 
 func _merge_two() -> String:
@@ -597,7 +595,7 @@ func _test_old_routes() -> void:
 		run_state.board[Vector2i(i, 6)] = run_state.heroes().back()
 	_old_map()
 	save_script.checkpoint("map")
-	t.check(save_script.resume() == "map" and run_state.board.size() == 2 and run_state.bench().size() == 1, "one to the bench")
+	t.check(save_script.resume() == "map" and run_state.board.size() == 1 and run_state.bench().size() == 2, "the rest to the bench")
 	# Won before, in the old Eternal.
 	run_state.start_run(warrior, 34)
 	run_state.act = 3
@@ -651,7 +649,7 @@ func _test_saves() -> void:
 	save_script.checkpoint("map")
 	run_state.pending_picks.clear()
 	t.check(save_script.resume() == "map", "resumes")
-	t.check(_kinds() == [&"deck_hero", &"deck_hero", &"deck_skill"] and run_state.next_pick()["options"] == options
+	t.check(_kinds() == [&"deck_hero", &"deck_skill"] and run_state.next_pick()["options"] == options
 		and run_state.draw_pile().any(func(c: CardInstance) -> bool: return c.own_card), "picks are saved")
 	# A save from when cards had uses: a spent card returns, a perk that no longer exists is dropped.
 	run_state.start_run(warrior, 12)

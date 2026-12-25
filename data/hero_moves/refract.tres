@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"refract"
+display_name = "Refract"
+slot = 2
+owner = &"lumenleaf"
+stat = &""
+pick = 0
+combo_type = 1
+cost = 1
+description = "Your next card hits {targets} extra enemies."
+values = {"targets": 2.0}

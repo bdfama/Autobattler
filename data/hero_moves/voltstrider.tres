@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"voltstrider"
+display_name = "Chain Blink"
+slot = 3
+owner = &"voltstrider"
+stat = &"attack"
+pick = 1
+combo_type = 2
+cost = 2
+description = "Flash past the enemies: {damage} damage {damage_sum} for every card you played this fight."
+values = {"damage_power": 1.0, "most": 30.0}

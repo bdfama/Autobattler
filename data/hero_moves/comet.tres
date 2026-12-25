@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hero_move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"comet"
+display_name = "Comet"
+slot = 0
+unit_class = 3
+stat = &"magic"
+pick = 1
+charge = 3
+combo_type = 0
+description = "A comet on a big circle for {damage} damage {damage_sum}, and {more} {more_sum} more for each card of this turn."
+values = {"damage_power": 2.0, "more_power": 0.5, "reach": 2.0}

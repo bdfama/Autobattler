@@ -33,7 +33,7 @@ func _heroes(count: int) -> Dictionary:
 
 
 func _prepare(count: int) -> void:
-	_screen = await t._battle_screen(0, _heroes(count))
+	_screen = await t._battle_screen(0, _heroes(count), 6)
 	_screen.set_process(false)
 
 
@@ -54,6 +54,7 @@ func _boss_fight(count: int) -> void:
 		if run.map[id].type == MapNode.Type.BOSS:
 			run.current_node = id
 			break
+	run.act = 6 # Room for the whole team.
 	_screen = load("res://scenes/screens/battle.tscn").instantiate()
 	t.root.add_child(_screen)
 	await t.process_frame

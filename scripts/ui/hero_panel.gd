@@ -12,7 +12,7 @@ const SIDE_WIDTH := 4 * 70.0 + 8.0
 const STEP_TIP := "A step costs one attack"
 const STAT_NAMES := {
 	"heart": "HP", "block": "Block at the start", "sword": "Attack", "speed": "APT: attacks per turn. " + STEP_TIP, "range": "Attack range",
-	"crit": "Crit chance", "up": "Strength", "magic": "Skill power", "mana": "Turns until a skill is ready",
+	"crit": "CRIT: chance that an attack, CARD or SKILL deals more damage", "attack": "ATTACK: basic attacks and CARDs", "armor": "DEFENSE: each point takes 1% off basic attacks, at most 60%", "up": "Strength", "magic": "Skill power", "mana": "Turns until a skill is ready",
 }
 
 ## "Skills" was clicked.
@@ -104,11 +104,11 @@ func _identity(hero: CardInstance) -> Control:
 		origin.tooltip_text = "Merge one Nature and one Mech hero into a Hybrid."
 		column.add_child(origin)
 	if hero.data.unit.hero_class != null:
-		var choose := UiKit.button("Skills", func() -> void: skills_requested.emit(hero), 90)
+		var choose := UiKit.button("Skills" if not hero.uses_kit() else "All it does", func() -> void: skills_requested.emit(hero), 90)
 		choose.name = "Skills"
 		choose.custom_minimum_size.y = 0
 		choose.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		choose.tooltip_text = "See all skills of this hero. From level 3 you choose which 3 it uses."
+		choose.tooltip_text = "See its CARDs, ULTIMATE, SKILLs and PASSIVEs, also those of the next levels." if hero.uses_kit() else "See all skills of this hero. From level 3 you choose which 3 it uses."
 		column.add_child(choose)
 	return column
 
@@ -300,7 +300,7 @@ static func _hero_blocks(hero: CardInstance, stats: BattleUnit) -> Array:
 				merged.push_front(block)
 	var extra := _cast_blocks(stats)
 	extra.append_array(_passive_blocks(hero))
-	for perk in hero.perks:
+	for perk in hero.perks if not hero.uses_kit() else []:
 		extra.append({"name": perk.display_name, "text": perk.build_description(), "element": hero.data.element})
 	blocks.append_array(extra)
 	if blocks.is_empty():
@@ -322,6 +322,12 @@ static func hits_text(hits: float) -> String:
 
 ## What a stat is; for the skill power also where it comes from.
 static func stat_tip(id: String, unit: BattleUnit) -> String:
+	if unit.kit and id == "magic":
+		return "MAGIC: what spells, heals and many SKILLs are calculated from"
+	if unit.kit and id == "sword":
+		return STAT_NAMES["attack"]
+	if unit.kit and id == "armor":
+		return STAT_NAMES["armor"]
 	if id != "magic":
 		return STAT_NAMES.get(id, "")
 	return "Skill power: how hard its skills hit, heal and Block. " + unit.data.hero_class.power_source()
@@ -345,7 +351,10 @@ static func stat_rows(unit: BattleUnit, you: bool) -> Array:
 		rows[2][1] = str(unit.attack) if fights else "-"
 		rows[3][1] = rows[3][1] if fights else "-"
 		rows[4][1] = "all" if fights else "-"
-	if unit.data != null and unit.data.hero_class != null:
+	if unit.kit:
+		rows.append(["magic", str(unit.skill_magic)])
+		rows.append(["armor", str(unit.skill_armor)])
+	elif unit.data != null and unit.data.hero_class != null:
 		rows.append(["magic", str(roundi(unit.total_skill_power(RunState.rules)))])
 	if rows.size() % 2 == 1:
 		rows.append(["mana", str(maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1)) if unit.max_mana > 0 else "-"])
@@ -383,7 +392,7 @@ func _gear(hero: CardInstance) -> Control:
 	column.add_child(UiKit.heading("Skills %d/%d" % [hero.items.size(), hero.item_slots()], 15))
 	var rules := RunState.rules
 	# Four slots fit on a row; more (relics, later acts) scroll.
-	var count := maxi(rules.max_level, hero.item_slots())
+	var count := maxi(RunState.max_level_of(hero.data) if hero.data != null else rules.max_level, hero.item_slots())
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(SIDE_WIDTH, PieceIcon.SIZE.y + 2)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
