@@ -180,11 +180,7 @@ func _test_world_unlocks() -> void:
 	screen.free()
 	screen = await _win(MapNode.Type.BOSS, 2, 30.0)
 	t.check(_text(screen, "Unlocks") == "Unlocked for your deck: %s" % first.display_name, "find screen: the world's unlocks")
-	var find := _find(screen)
-	_take(screen, find)
-	await t.process_frame
-	t.check(_text(screen, "Unlocks") == "Unlocked for your deck: %s, %s" % [first.display_name, find.display_name]
-			and not screen._lines.back().contains("survive"), "find screen: a boss find is unlocked at once")
+	t.check(_find(screen) == null, "find screen: David's world boss gives no card")
 	state.world_unlocks.assign(db.all_cards().slice(0, 5))
 	screen._build()
 	await t.process_frame

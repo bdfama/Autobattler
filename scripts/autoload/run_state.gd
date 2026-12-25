@@ -316,7 +316,7 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 func _join_deck() -> void:
 	if player_class.hero_limit > 0 and places_heroes():
 		for data: CardData in reserve.filter(_is_hero):
-			acquire(data)
+			acquire(data, true)
 	else:
 		_queue_pick(&"deck_hero", &"start")
 	if player_class.item_limit > 0:
@@ -1651,7 +1651,7 @@ func take_pick(index: int) -> String:
 	if deck.size() > owned and data.kind == CardData.Kind.HERO:
 		var card: CardInstance = deck.back()
 		if card.uses_kit() and mini(level, max_level_of(data)) > 1:
-			LevelChoice.arrive(card, mini(level, max_level_of(data)), CardDB.library, pending_level_ups, rng)
+			LevelChoice.arrive(card, mini(level, max_level_of(data)), CardDB.library, pending_level_ups, rng, 2)
 		while card.level < mini(level, max_level_of(data)):
 			card.level += 1
 			_queue_level_up(card)
@@ -2167,7 +2167,8 @@ func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
 ## Adds a card. A hero with the same name levels up, a spell you already have upgrades all its
 ## copies instead of adding one more, and an item you own is not taken again.
 ## Returns a short text for the UI.
-func acquire(data: CardData) -> String:
+## `chooses`: a new hero keeps its level-up menu (the hero of your deck).
+func acquire(data: CardData, chooses := false) -> String:
 	if MergedHalves.is_gone(deck, data):
 		return "%s is part of a merged hero." % data.display_name
 	if ItemRules.owned(deck, data):
@@ -2176,8 +2177,11 @@ func acquire(data: CardData) -> String:
 		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
 				else "Your roster is full (%d heroes)." % roster_limit()
 	CardFinds.taken(self, data) # Before it is added.
+	var owned := deck.size()
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
 	if data.kind == CardData.Kind.HERO:
+		if not chooses and deck.size() > owned and deck.back().uses_kit(): # A new hero asks nothing.
+			LevelChoice.arrive(deck.back(), deck.back().level, CardDB.library, pending_level_ups, rng)
 		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
 	reserve.erase(data)
 	changed.emit()

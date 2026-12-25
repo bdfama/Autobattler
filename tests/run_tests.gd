@@ -422,7 +422,8 @@ func _test_wounds_and_nasty_enemies() -> void:
 	var act1 := _sim([], "slimes")
 	var act3 := BattleSim.new(lib.rules, 50, 50, [], lib.encounters[&"slimes"], 1, [] as Array[RelicData], 1, 3)
 	check(act3.units.size() > act1.units.size(), "later acts bring extra enemies")
-	check(BattleSim.enemy_hp_curve(lib.rules, 1, 5) > BattleSim.enemy_hp_curve(lib.rules, 1, 3) * 1.5, "Eternal acts scale up faster")
+	var last: int = lib.rules.worlds_per_run
+	check(BattleSim.enemy_hp_curve(lib.rules, 1, last + 2) > BattleSim.enemy_hp_curve(lib.rules, 1, last) * 1.5, "Eternal acts scale up faster")
 	# Goblins put a curse card in your deck with Dirty Trick.
 	var goblins := _sim([_hero("tide_guardian", Vector2i(3, 5))], "goblins")
 	goblins.start()

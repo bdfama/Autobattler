@@ -178,6 +178,7 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - `DANGER=1` in `runs.gd` prints per fight how You are doing (hits, lowest HP, hardest turn; see `note_danger`), `GUARD=1` lets the bot play Shield and
   Block when enemies go for You, `SET=mark_damage=1.8/1.4/1/0.7,marks=1/2/2` tries other marks. 2026-12-25, David, 48 runs, before -> after marks (`MarkRules`):
   fights in which nobody hits him 84 -> 7%, good bot clears 56 -> 50%, weak bot 53 -> 23%; HP lost per Epic 3 -> 23%, per boss 18 -> 43%.
-- 2026-12-25, runs of 3 worlds and a third less gold (`gold_factor` 1.5 -> 1.0, `fast_win_gold` 10 -> 7, chest 0/15/25/50, Epic +30). David, 144 runs per bot, seeds from
-  5000, `GOLD=1 GUARD=1`, 4 worlds -> 3 worlds: good bot clears 46 -> 42%, weak bot 33 -> 29%; gold per world (good) 518/522/534/486 -> 354/327/303, of it earned by heroes
-  and cards 4/41/64/63 -> 4/34/47. The last boss beats 25-43% of the good runs that reach him. Enemies of worlds 1-3 are unchanged.
+- 2026-12-25, runs of 2 worlds (`data/run_plans/worlds_2.tres`), a third less gold (`gold_factor` 1.5 -> 1.0, `fast_win_gold` 10 -> 7, chest 0/15/25/50, Epic +30)
+  and one upgrade per world boss. David, 144 runs per bot, seeds from 5000, `GOLD=1 GUARD=1`: 4 worlds before 46 / 33% (good / weak); PR 177 (no perks on David's
+  spells) alone made that 15 / 13%; now 42 / 27%. The finale stops about half of the good runs that reach him. Gold per world (good) 518 / 522 -> 366 / 258, of it
+  earned by heroes and cards 4 / 41 -> 4 / 25. The plan for 3 worlds (`worlds_3.tres`) gives 38 / 22%.
