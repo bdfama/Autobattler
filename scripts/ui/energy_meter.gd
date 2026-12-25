@@ -6,9 +6,11 @@ extends Control
 
 const SIZE := Vector2(324, 24)
 const MAX_CRYSTALS := 10
-const CRYSTAL := Vector2(20, 23)
-const FIRST := 62.0
-const STEP := 26.0
+const HEIGHT := 23.0
+## The crystals fill the row from here: few are wide, ten are narrow.
+const LEFT := 50.0
+const GAP := 4.0
+const WIDEST := 62.0
 const BLUE := Color("2f9dff")
 ## Energy above what a hand brings.
 const EXTRA := Color("35d6b0")
@@ -119,10 +121,16 @@ func _draw() -> void:
 	draw_string(font, Vector2(23 - width / 2.0, 18), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UiKit.INK)
 	var marked := blinking()
 	for i in slots():
-		_draw_crystal(i, Vector2(FIRST + i * STEP, SIZE.y / 2.0), marked.has(i))
+		_draw_crystal(i, marked.has(i))
 
 
-func _draw_crystal(index: int, center: Vector2, marked: bool) -> void:
+func _crystal_width() -> float:
+	return minf(floorf((SIZE.x - LEFT) / maxi(slots(), 1)) - GAP, WIDEST)
+
+
+func _draw_crystal(index: int, marked: bool) -> void:
+	var area := Vector2(_crystal_width(), HEIGHT)
+	var center := Vector2(LEFT + index * (area.x + GAP) + area.x / 2.0, SIZE.y / 2.0)
 	var lit := index < energy
 	var part := clampf(_since[index] / CHANGE_SECONDS, 0.0, 1.0)
 	var waiting := _since[index] < 0.0
@@ -135,10 +143,10 @@ func _draw_crystal(index: int, center: Vector2, marked: bool) -> void:
 	if marked:
 		var beat := 0.5 + 0.5 * sin(_clock * 9.0)
 		color = color.lerp(Color.WHITE, beat)
-		draw_circle(center, CRYSTAL.y * 0.62, Color(1, 1, 1, 0.25 * beat))
-	PlateArt.crystal(self, center, CRYSTAL, fill, color)
+		draw_rect(Rect2(center - area / 2.0, area).grow(2.0), Color(1, 1, 1, 0.3 * beat))
+	PlateArt.crystal(self, center, area, fill, color)
 	if part < 1.0 and not waiting: # The flash and, when spent, the shards.
-		draw_circle(center, CRYSTAL.x * (0.3 + part * 0.6), Color(0.8, 0.95, 1.0, 0.85 * (1.0 - part)))
+		draw_circle(center, HEIGHT * (0.3 + part * 0.6), Color(0.8, 0.95, 1.0, 0.85 * (1.0 - part)))
 		if not lit:
 			for way: Vector2 in [Vector2(-1, -0.6), Vector2(1, -0.4), Vector2(-0.6, 1), Vector2(0.8, 0.9)]:
 				draw_rect(Rect2(center + way * (5.0 + part * 12.0), Vector2(3, 3)), Color(0.75, 0.9, 1.0, 1.0 - part))

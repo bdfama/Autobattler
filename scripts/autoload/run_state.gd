@@ -1388,16 +1388,17 @@ func _roster_refuses(data: CardData) -> bool:
 ## costs you the rest. Returns the pick.
 func _queue_pick(kind: StringName, why: StringName = &"") -> Dictionary:
 	var options: Array[CardData] = []
+	var place := Vector2i(act, current_node)
 	if kind in HERO_PICKS and why != &"campfire":
 		for pick in pending_picks:
-			if not pick["kind"] in HERO_PICKS or pick.get("node", -2) != current_node:
+			if not pick["kind"] in HERO_PICKS or pick.get("place") != place:
 				continue
 			if kind == &"deck_hero":
 				pick["kind"] = kind
 				pick["why"] = why
 				pick["options"] = options # They may be rolled for a recruit.
 			return pick
-	pending_picks.append({"kind": kind, "options": options, "why": why, "node": current_node})
+	pending_picks.append({"kind": kind, "options": options, "why": why, "place": place})
 	return pending_picks.back()
 
 

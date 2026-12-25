@@ -5168,9 +5168,11 @@ func _test_music() -> void:
 
 ## The team of a fresh run: two heroes and a skill, from the picks.
 func _starters(run: Node) -> void:
-	run._queue_pick(&"deck_hero")
-	while not run.next_pick().is_empty():
-		run.take_pick(0)
+	for extra in 2: # The picks of the start, then one more hero.
+		while not run.next_pick().is_empty():
+			run.take_pick(0)
+		if extra == 0:
+			run._queue_pick(&"deck_hero")
 
 
 ## A run part way: merged heroes, fused skill, gear, perks, relics, tiles, blessing.
