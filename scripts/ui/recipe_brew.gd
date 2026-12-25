@@ -21,6 +21,10 @@ const CARD := Vector2(102, 134)
 
 ## Battle speed of the fight; above 1 it all goes faster.
 var speed := 1.0
+## Gold for one more spin, 0 = no offer; set before play() together with `respin`, which pays,
+## spins and returns the new plan (empty when it could not).
+var respin_cost := 0
+var respin: Callable
 var time := 0.0
 var _plan: Dictionary = {}
 var _note: Dictionary = {}
@@ -36,6 +40,8 @@ var _result: HBoxContainer
 var _done_steps: Dictionary = {}
 var _tick := 0
 var _over := false
+## The two buttons while the show waits for your choice.
+var _offer: HBoxContainer
 
 
 func play(plan: Dictionary, note: Dictionary, cards: Array[Dictionary] = []) -> void:
@@ -78,6 +84,8 @@ func play(plan: Dictionary, note: Dictionary, cards: Array[Dictionary] = []) -> 
 func advance(delta: float) -> void:
 	if _over or _plan.is_empty():
 		return
+	if _offer != null:
+		return # The wheel stands still until you choose.
 	time += delta * maxf(1.0, speed * 0.75)
 	if _reached(&"word", WORD):
 		_show_word()
@@ -94,13 +102,17 @@ func advance(delta: float) -> void:
 		_spin()
 	if _reached(&"stop", STOP):
 		_show_total()
+		if respin_cost > 0:
+			time = STOP
+			_show_offer()
+			return
 	if time >= END:
 		_finish()
 
 
 ## A click: first to the wheel's result, then done.
 func skip() -> void:
-	if _over:
+	if _over or _offer != null:
 		return
 	var last: StringName = &"stop" if _recipe != null else &"word"
 	if _done_steps.has(last):
@@ -307,3 +319,38 @@ func _show_total() -> void:
 	to.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_result.add_child(to)
 	_pop(_result, 1.4)
+
+
+## "Spin again" for gold, or keep what the wheel gave.
+func _show_offer() -> void:
+	_offer = _row("Offer", Rect2(40, 654, 560, 48), 16)
+	var again := UiKit.primary_button("Spin again (%d gold)" % respin_cost, _spin_again, 260)
+	again.name = "SpinAgain"
+	_offer.add_child(again)
+	var keep := UiKit.button("Keep", _close_offer, 140)
+	keep.name = "Keep"
+	_offer.add_child(keep)
+
+
+func _close_offer() -> void:
+	respin_cost = 0
+	if _offer != null:
+		_column.remove_child(_offer)
+		_offer.queue_free()
+		_offer = null
+
+
+## Takes the old wheel factor and total off the screen and turns the wheel once more.
+func _spin_again() -> void:
+	var plan: Dictionary = respin.call()
+	_close_offer()
+	if plan.is_empty():
+		return
+	_plan = plan
+	var old: Array[Node] = [_sums.get_node("Sum_Wheel")]
+	old.append_array(_result.get_children())
+	for node in old:
+		node.get_parent().remove_child(node)
+		node.queue_free()
+	_done_steps.erase(&"stop")
+	time = SPIN

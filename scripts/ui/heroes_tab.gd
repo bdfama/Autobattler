@@ -200,9 +200,13 @@ func _add_gold(box: Control, lines: PackedStringArray) -> void:
 	plate.size = Vector2(GOLD_AREA.size.x, 0)
 	plate.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	box.add_child(plate)
+	# Weak: a rebuild in the same frame frees the plate before the deferred call.
+	var ref: WeakRef = weakref(plate)
 	var settle := func() -> void:
-		plate.size.y = plate.get_combined_minimum_size().y
-		plate.position.y = GOLD_AREA.end.y - plate.size.y
+		var target: PanelContainer = ref.get_ref()
+		if target != null:
+			target.size.y = target.get_combined_minimum_size().y
+			target.position.y = GOLD_AREA.end.y - target.size.y
 	plate.minimum_size_changed.connect(settle)
 	settle.call_deferred()
 

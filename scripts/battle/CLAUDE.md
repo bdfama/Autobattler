@@ -108,6 +108,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Such a boss takes no harm from floor spots (`spot_of`); its company has at most the level of the world.
 
 ## Relic rules (Nature + Mech set)
+- "Second Spin" (rule `respin`): `sim.recipes.respin_cost()` / `respin()` roll a sealed recipe's wheel once more; the screen takes the gold (`RunState.spend_gold`) first.
 - `RuleRelicEffect` = `mods` (plain stat changes: who/when/stat/value key), `rule` (special behaviour) and `values`
   (all numbers; the text shows them as `{key}`; names starting with `cost_` are the drawback).
 - `RelicRules` holds the words of `mods` in its header and one hook per moment; `BattleSim.relic_rules` is null when no
