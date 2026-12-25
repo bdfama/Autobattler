@@ -3281,7 +3281,8 @@ func _test_shop_services() -> void:
 			check(sold.size() == 2 and sold[0] != sold[1], "two different packs in a shop")
 			for kind: StringName in sold:
 				kinds[kind] = true
-		check(kinds.size() == 3 and kinds.has(&"heroes") and kinds.has(&"cards")
+		check(kinds.size() == 6 and ["heroes", "cards", "element", "combo", "gear"].all(
+				func(kind: String) -> bool: return kinds.has(StringName(kind)))
 				and kinds.has(&"charms" if charms_on else &"recipes"), "shops sell all packs")
 	lib.rules.charms_enabled = had[0]
 	lib.rules.recipes_enabled = had[1]

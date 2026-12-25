@@ -375,6 +375,14 @@ const LATE_CONTENT_FLOOR := 2
 ## Surprise pack of the shop: its price and how many cards you pick one of.
 @export var pack_price: int = 60
 @export var pack_options: int = 3
+## How often the element pack takes one of your build's elements.
+@export var element_pack_build_share: float = 0.75
+## The Legendary pack, once per run: the first and last fight whose shop can bring it (worlds 2
+## and 3), its price and how often one of its cards is Legendary.
+@export var legendary_pack_first: int = 4
+@export var legendary_pack_last: int = 9
+@export var legendary_pack_price: int = 130
+@export var legendary_pack_chance: float = 1.0 / 3.0
 
 
 ## The `min_act` that cards and encounters may have on this floor of this world.

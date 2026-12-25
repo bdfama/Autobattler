@@ -7,8 +7,6 @@ signal changed
 const LOVE_FRIENDS := "Friends for life."
 const LOVE_LATER := "Not yet."
 const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than gold.", "Then I wait. The fire is not going anywhere."]
-## Kinds of surprise pack a shop can sell; a new kind also needs a case in _pack_pool().
-const PACK_KINDS: Array[StringName] = [&"heroes", &"cards", &"charms", &"recipes"]
 const TOTEM_OFFERS := 3
 const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 const PICK_OPTIONS := 3 ## Heroes or skills to choose from in one pick.
@@ -140,6 +138,8 @@ var shop_locked: bool = false
 ## Offers locked in the last shop, for the next open_shop(): {"heroes", "gear", "cards", "relics", "packs"}
 ## (old saves: "pack", one name).
 var shop_kept: Dictionary = {}
+## The shop's surprise packs: what is on sale and whether the Legendary pack has been.
+var pack_state := PackRules.new()
 var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
 ## Buff tiles earned from the first bosses; on every battlefield of the run.
@@ -214,6 +214,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	shop_rerolls = 0
 	shop_locked = false
 	shop_kept = {}
+	pack_state = PackRules.new()
 	board.clear()
 	relics.clear()
 	relic_stacks.clear()
@@ -3145,18 +3146,9 @@ func reroll_shop() -> bool:
 	return spend_gold(price)
 
 
-## The surprise packs this shop sells: rules.shop_packs different kinds, those of `kept` (locked)
-## first. Fewer only when not enough kinds have enough cards.
+## The surprise packs this shop sells (PackRules), those of `kept` (locked) first.
 func shop_packs(kept: Array = []) -> Array[StringName]:
-	var kinds := PACK_KINDS.filter(func(kind: StringName) -> bool: return _pack_pool(kind).size() >= rules.pack_options)
-	var packs: Array[StringName] = []
-	for kind: StringName in kept:
-		if packs.size() < rules.shop_packs and kinds.has(kind):
-			packs.append(kind)
-			kinds.erase(kind)
-	while packs.size() < rules.shop_packs and not kinds.is_empty():
-		packs.append(kinds.pop_at(rng.randi_range(0, kinds.size() - 1)))
-	return packs
+	return pack_state.shop_packs(self, kept)
 
 
 ## The one service this shop offers, out of those of use now: &"remove", &"upgrade", &"heal" or &"".
@@ -3176,8 +3168,8 @@ func shop_service() -> StringName:
 ## open_charm_pack(), open_recipe_pack().
 func open_pack(kind: StringName) -> Array[CardData]:
 	var cards: Array[CardData] = []
-	if kind != &"charms" and kind != &"recipes" and _pay_pack(kind):
-		cards.assign(_roll_pack(kind))
+	if kind != &"charms" and kind != &"recipes":
+		cards.assign(pack_state.open(self, kind))
 	return cards
 
 
@@ -3185,46 +3177,8 @@ func open_pack(kind: StringName) -> Array[CardData]:
 ## free. Empty and nothing paid when short of gold or of charms.
 func open_charm_pack() -> Array[CharmData]:
 	var found: Array[CharmData] = []
-	if _pay_pack(&"charms"):
-		found.assign(_roll_pack(&"charms"))
+	found.assign(pack_state.open(self, &"charms"))
 	return found
-
-
-func _pay_pack(kind: StringName) -> bool:
-	return _pack_pool(kind).size() >= rules.pack_options and spend_gold(rules.pack_price)
-
-
-## The options of one pack of this kind, paid or free; empty when there is not enough for one.
-func _roll_pack(kind: StringName) -> Array:
-	var pool := _pack_pool(kind)
-	if pool.size() < rules.pack_options:
-		return []
-	match kind:
-		&"heroes":
-			return _hero_offers(pool, rules.pack_options, false)
-		&"cards":
-			return _draw_offers(pool, rules.pack_options, _is_known_spell, rules.known_spell_share, true)
-		&"charms":
-			return random_charms(rules.pack_options)
-		&"recipes":
-			return random_recipes(rules.pack_options)
-	return []
-
-
-## The charms, or the acquirable cards of the reward pool, that a pack of this kind draws from.
-func _pack_pool(kind: StringName) -> Array:
-	# Deed cards are never in a pack, also once unlocked.
-	var pool := _offer_pool().filter(func(c: CardData) -> bool: return not UnlockRules.is_deed(c, CardDB.unlock_goals))
-	match kind:
-		&"heroes":
-			return pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
-		&"cards":
-			return pool.filter(func(c: CardData) -> bool: return c.is_castable())
-		&"charms":
-			return _charm_pool()
-		&"recipes":
-			return _recipe_pack_pool()
-	return []
 
 
 ## Up to `count` different cards from `group` (which it empties): with chance `share` one that
@@ -3666,8 +3620,7 @@ func skip_recipe_offer() -> void:
 ## for free. Empty and nothing paid when short of gold or recipes are off.
 func open_recipe_pack() -> Array[RecipeData]:
 	var pages: Array[RecipeData] = []
-	if _pay_pack(&"recipes"):
-		pages.assign(_roll_pack(&"recipes"))
+	pages.assign(pack_state.open(self, &"recipes"))
 	return pages
 
 
