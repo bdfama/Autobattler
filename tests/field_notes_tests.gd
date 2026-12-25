@@ -105,9 +105,9 @@ func _test_you_statuses() -> void:
 	await _fight(1)
 	var bar = _screen._you_bar
 	var you: BattleUnit = _screen.sim.commander
-	you.max_hp = 700
-	you.hp = 700
-	you.block = 315
+	you.max_hp = 140
+	you.hp = 140
+	you.block = 63
 	you.statuses = {BattleUnit.Status.THORNS: 15}
 	_screen._refresh_from_commander()
 	var chips: Control = bar.find_child("Statuses", true, false)

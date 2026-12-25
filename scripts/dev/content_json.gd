@@ -362,7 +362,7 @@ static func same(a: Variant, b: Variant) -> bool:
 
 
 static func _read_only(key: String) -> bool:
-	return key.begins_with("_")
+	return key.begins_with("_") or key == "scale"
 
 
 # ---------------------------------------------------------------- text form

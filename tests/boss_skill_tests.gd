@@ -221,6 +221,8 @@ func _test_no_heroes_and_stun() -> void:
 	_cast(sim, &"duel")
 	t.check(sim.commander.hp < sim.commander.max_hp, "the damage goes to You")
 	sim = _sim(&"first_champion", 2)
+	sim.boss_skills.boss.max_hp = 100000000
+	sim.boss_skills.boss.hp = 100000000
 	sim.boss_skills.boss.stun_ticks = 60
 	var events := sim.run_turn()
 	t.check(_first(events, "boss_skill").is_empty(), "a stunned boss loses the skill of the turn")

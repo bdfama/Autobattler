@@ -34,8 +34,8 @@ func _totem(rule: String, values: Dictionary = {}, element: int = CardData.Eleme
 	data.id = StringName("test_" + rule)
 	data.display_name = "Test " + rule
 	data.element = element as CardData.Element
-	data.max_hp = 1000
-	data.attack = 50
+	data.max_hp = 200
+	data.attack = 10
 	data.totem = true
 	data.totem_rule = StringName(rule)
 	data.totem_values = values
@@ -281,7 +281,7 @@ func _test_companion_relics() -> void:
 func _test_totem_piece() -> void:
 	var sim := _fight([], {Vector2i(3, 6): _totem("taunt", {}, 0, 2)}, [Vector2i(3, 5)], [], 3)
 	var totem := sim.units[0]
-	var wanted := int(round(int(round(1000 * t.lib.rules.level_multiplier(2))) * pow(t.lib.rules.totem_hp_per_act, 2)))
+	var wanted := int(round(int(round(200 * t.lib.rules.level_multiplier(2))) * pow(t.lib.rules.totem_hp_per_act, 2)))
 	t.check(totem.max_hp == wanted and totem.hp == wanted and totem.attack == 0, "totem HP grows with level and world")
 	var before := sim.living(BattleSim.Team.ENEMY)[0].hp
 	totem.stun_ticks = 3

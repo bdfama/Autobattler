@@ -54,8 +54,9 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 ## Elements
 - Everything has an element except relics and charms: Earth (was Nature), Lightning, Fire, Water, Light, Dark (was Shadow). The number in a `.tres` is the enum value: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning (saves and old files keep working).
 - "Nature" now only means the hero type (Nature or Mech). A JSON file with the old element names still imports (`ContentJson.OLD_ELEMENTS`).
-- Big numbers: flat HP, damage, healing and block are in tens (a hero has 400-1,000 HP, a spell does 150-400). One stack of Burn, Poison, Regen,
-  Strength or Thorns is worth `BattleUnit.STACK_POWER` (5). A JSON file from before that is raised while importing (`ContentJson.FLAT_FIELDS`).
+- Scale of flat numbers (divided by 5 on 2026-12-24, Davy): a hero has about 80-200 HP, a spell does 20-80 damage at level 1. One stack of Burn, Poison,
+  Regen or Thorns is worth `BattleUnit.STACK_POWER` (1). Keep that scale in new content; effect amounts may have one decimal, texts show whole numbers.
+  An exported JSON file without `"scale"` is older and is converted while importing (`ContentJson.FLAT_FIELDS`).
 - `combo_type` of a card: 0 Chain, 1 Bridge (spell group Buff, War Cry, Focus, Barrier), 2 Detonate (9 heavy hits). `data/bridges/` = the extra effect of a Bridge between two elements, `data/combos/` = reactions, fused skills and the skill of a broken chain.
 - `data/player_skills/`: spells (`kind` 3, `cost` 0, `in_reward_pool` false, `charge_seconds`) that belong to a player; the starting two are listed in `skills` of `data/classes/*.tres`: one Detonate and one Bridge. They are not in `ContentLibrary.cards`.
 - Own cards of a Player (`PlayerClassData.own_cards`): basic attacks and signature cards, 1 energy. A relic with `SwapCardRelicEffect` turns one basic attack into another element; cards that only exist that way are `shelved` (`earth_strike`, `thunder_strike`).

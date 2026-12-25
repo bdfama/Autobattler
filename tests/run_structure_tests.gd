@@ -455,7 +455,7 @@ func _test_hp() -> void:
 	t.check(run_state.hp == 100, "points come back as HP")
 	run_state.current_node = 0
 	run_state.map[0].encounter = db.library.encounters[&"golem_pair"]
-	run_state.finish_battle("player", PlayerHp.to_points(40) - 3)
+	run_state.finish_battle("player", PlayerHp.to_points(40) - 1)
 	t.check(run_state.hp == 40, "rounded up: %d" % run_state.hp)
 	run_state.finish_battle("player", 5000)
 	t.check(run_state.hp == 100, "never over the maximum")
