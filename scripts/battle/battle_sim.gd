@@ -4129,11 +4129,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if bond_rules != null and not crit and bond_rules.crits(source, basic_attack):
 		crit = true
 		damage *= crit_factor
-	if perk_rules != null:
-		if not crit and perk_rules.forced_crit(source, basic_attack):
-			crit = true
-			damage *= crit_factor
-		perk_rules.note_slow_burn(self, source)
+	if perk_rules != null and not crit and perk_rules.forced_crit(source, basic_attack):
+		crit = true
+		damage *= crit_factor
 	if source.kit and not _reacting:
 		if not crit and ((crits and fusion_rules != null and fusion_rules.moves.forced_crit(self, source, target, basic_attack))
 				or (basic_attack and hero_rules != null and hero_rules.forced_crit(source))):

@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"first_shadow"
 passive = true
+pool_element = 4

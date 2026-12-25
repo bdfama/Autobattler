@@ -140,7 +140,7 @@ func _test_picks() -> void:
 	run_state.start_run(warrior, 7)
 	t.check(run_state.heroes().size() == 1 and run_state.heroes()[0].data == db.library.cards[&"wildspark"]
 		and run_state.pending_level_ups.size() == 1, "David's hero joins at once, with a choice")
-	run_state.choose_perk(0)
+	run_state.choose_perk(3) # The CARD.
 	t.check(run_state.draw_pile().size() + run_state.granted_cards(false).size() == 12, "one hero to start with, with its card: 12 cards")
 	options = run_state.next_pick()["options"]
 	t.check(run_state.next_pick()["kind"] == &"deck_skill" and options.all(func(c: CardData) -> bool: return c.is_gear()), "then a skill")

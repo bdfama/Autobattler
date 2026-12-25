@@ -112,7 +112,7 @@ func _test_content() -> void:
 	for perk: PerkData in t.lib.perks.values():
 		if perk.rule != &"":
 			t.check(perk.for_heroes and not perk.for_items and not perk.stackable, "%s is a hero perk, once" % perk.id)
-	var hero_perks: Array = t.lib.perks.values().filter(func(p: PerkData) -> bool: return p.for_heroes and not p.passive and p.skill == &"")
+	var hero_perks: Array = t.lib.perks.values().filter(func(p: PerkData) -> bool: return p.for_heroes and not p.passive and p.skill == &"" and p.card == &"")
 	t.check(hero_perks.size() == 7, "4 rule perks and 3 economy ones for heroes: %d" % hero_perks.size())
 
 
@@ -399,13 +399,19 @@ func _test_perks() -> void:
 	# Slow Burn
 	sim = _perk_fight("slow_burn")
 	foe = _foes(sim)[0]
-	sim.deal_damage(sim.units[0], foe, 100)
-	var first := _lost(foe)
-	sim.tick = 100
-	sim.turn = 3
-	sim.deal_damage(sim.units[0], foe, 100)
-	var burned: float = 3 * 2 * sim.units[0].level * sim.mult.hit_value() * sim.mult.damage_share
-	t.check(absi(_lost(foe) - first * 2 - roundi(burned)) <= 1, "+3 per hero level and turn: %d, %d" % [first, _lost(foe) - first])
+	sim.deal_damage(sim.units[0], foe, 5)
+	t.check(foe.get_status(BattleUnit.Status.BURN) == 0, "nothing on an enemy without Burn")
+	sim.add_status(foe, BattleUnit.Status.BURN, 1)
+	sim.deal_damage(sim.units[0], foe, 5)
+	t.check(foe.get_status(BattleUnit.Status.BURN) == 3, "a hit on a burning enemy adds 2 Burn")
+	# Static
+	sim = _perk_fight("static")
+	foe = _foes(sim)[0]
+	foe.hp = 100000
+	for i in 3:
+		t.check(foe.get_status(BattleUnit.Status.SHOCK) == 0, "no Shock before the 3rd attack")
+		sim._attack(sim.units[0], foe)
+	t.check(foe.get_status(BattleUnit.Status.SHOCK) == 1, "the 3rd attack gives Shock")
 	# First Blood
 	sim = _perk_fight("first_blood")
 	foe = _foes(sim)[0]

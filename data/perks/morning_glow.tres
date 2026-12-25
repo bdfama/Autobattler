@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"morning_glow"
 passive = true
+pool_element = 5

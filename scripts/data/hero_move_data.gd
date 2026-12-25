@@ -70,7 +70,7 @@ static func has_kit(unit: UnitData) -> bool:
 	return enabled and unit != null and _by_owner.has(unit.id)
 
 
-## The CARDs and the ULTIMATE a hero has at a level.
+## Every CARD and ULTIMATE of a hero up to a level; which CARDs it has: CardInstance.hero_moves().
 static func cards_of(unit: UnitData, level: int) -> Array[HeroMoveData]:
 	_load_all()
 	var list: Array[HeroMoveData] = []

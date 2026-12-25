@@ -17,10 +17,35 @@ func run() -> void:
 	_test_content()
 	_test_stats()
 	_test_every_move()
+	_test_sunbeam_line()
 	_test_every_skill()
 	_test_passives_run()
 	_test_numbers()
+	_test_level_choice()
 	HeroMoveData.enabled = _was
+
+
+## 1 of 4 at level 1 and 2, only the ULTIMATE at level 3; CARDs are chosen, old heroes keep theirs.
+func _test_level_choice() -> void:
+	var rng := RandomNumberGenerator.new()
+	for card: CardData in _heroes():
+		var hero := CardInstance.new(card, 1)
+		var moves := HeroMoveData.cards_of(card.unit, 3)
+		for level in [1, 2]:
+			hero.level = level
+			var options: Array[PerkData] = LevelChoice.entry(hero, t.lib, rng)["options"]
+			t.check(options.size() == 4 and options[0].passive and options[1].passive and options[2].skill != &""
+					and options[3].card == moves[level - 1].id, "%s level %d: 2 PASSIVEs, SKILL, CARD" % [card.id, level])
+			for p in options.slice(0, 2):
+				t.check(p.pool_classes.has(card.unit.unit_class) or p.pool_element == card.unit.element, "%s draws %s" % [card.id, p.id])
+		t.check(hero.hero_moves().is_empty(), "%s: a CARD not chosen is not there" % card.id)
+		hero.level = 3
+		var last := LevelChoice.entry(hero, t.lib, rng)
+		t.check(last.has("ultimate") and last["options"].size() == 1 and last["options"][0].card == moves[2].id,
+				"%s level 3: only the ULTIMATE" % card.id)
+		t.check(hero.hero_moves() == [moves[2]], "%s: the ULTIMATE comes with level 3" % card.id)
+		LevelChoice.grant_old_cards([hero], t.lib)
+		t.check(hero.hero_moves() == moves, "%s: an old save keeps its CARDs" % card.id)
 
 
 func _perk(id: String) -> PerkData:
@@ -37,6 +62,7 @@ func _fight(heroes: Array, encounter: String = "imp_legion", soft: bool = false,
 	var cells := [Vector2i(3, 5), Vector2i(2, 5), Vector2i(4, 6), Vector2i(3, 9)]
 	for i in heroes.size():
 		var hero := CardInstance.new(heroes[i][0], heroes[i][1])
+		LevelChoice.grant_old_cards([hero], t.lib)
 		for perk: String in heroes[i][2]:
 			hero.perks.append(_perk(perk))
 		list.append({"card": hero, "cell": cells[i]})
@@ -105,6 +131,22 @@ func _test_every_move() -> void:
 				if sim.finished or not hero.is_alive():
 					break
 			t.check(sim.turn > 1, "%s: the fight goes on" % card.id)
+
+
+## Sunbeam hits the enemies between Sunlion and the healed hero, not those in its column.
+func _test_sunbeam_line() -> void:
+	var sim := _fight([[t.card("solpetal"), 1, []], [t.card("cryo_frame"), 1, []]])
+	var sunlion := sim.units[0]
+	var friend := sim.units[1]
+	sunlion.cell = Vector2i(1, 6)
+	friend.cell = Vector2i(5, 6)
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	foes[0].cell = Vector2i(3, 6)
+	foes[1].cell = Vector2i(5, 3)
+	var move := HeroMoveData.by_id(&"sunbeam")
+	t.check(sim.play_spell(_card_of(sunlion, move), friend), "sunbeam can be played")
+	t.check(foes[0].hp < HIGH_HP, "an enemy on the line is hit")
+	t.check(foes[1].hp == HIGH_HP, "an enemy in the column of the healed hero is not")
 
 
 func _boss() -> String:
