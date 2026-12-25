@@ -473,6 +473,8 @@ func _fill_deck_tools() -> void:
 	shelf.custom_minimum_size.y = 40
 	shelf.focus_mode = Control.FOCUS_NONE
 	row.add_child(shelf)
+	if player_class.hero_limit == 1:
+		_add_helper(row, shelf)
 	_panel.add_child(row)
 	var bar := DeckCodeBar.new().setup(deck, player_class, 432)
 	bar.position = Vector2(0, 92)
@@ -520,13 +522,28 @@ func paste_code(text: String) -> void:
 
 
 func _open_shelf() -> void:
-	DeckShelf.open(self, player_class, deck, func(loaded: Array[CardData], text: String) -> void:
-		deck = loaded
-		notice = text
-		query = ""
-		if CardDB.library.validate_deck(deck, player_class) == "":
-			SaveManager.set_deck(player_class, deck)
-		refresh())
+	DeckShelf.open(self, player_class, deck, _load_deck)
+
+
+func _load_deck(loaded: Array[CardData], text: String) -> void:
+	deck = loaded
+	notice = text
+	query = ""
+	if CardDB.library.validate_deck(deck, player_class) == "":
+		SaveManager.set_deck(player_class, deck)
+	refresh()
+
+
+## "Help me build" beside "My decks"; the search field makes room.
+func _add_helper(row: HBoxContainer, shelf: Button) -> void:
+	(row.get_node("Search") as Control).custom_minimum_size.x = 144
+	shelf.custom_minimum_size.x = 128
+	var helper := UiKit.button("Help me build", func() -> void: DeckHelperView.open(self, player_class, _load_deck), 144)
+	helper.name = "HelpMeBuild"
+	helper.tooltip_text = "Build a deck in three steps: hero, item, starter cards."
+	helper.custom_minimum_size.y = 40
+	helper.focus_mode = Control.FOCUS_NONE
+	row.add_child(helper)
 
 
 func _mini(card: CardData) -> Button:
