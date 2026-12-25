@@ -21,7 +21,7 @@ target = 2
 script = ExtResource("apply_status_effect")
 status = 4
 turns = 1.0
-turns_per_level = 0.2
+turns_per_level = 0.5
 target = 2
 
 [resource]
