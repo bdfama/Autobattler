@@ -56,14 +56,12 @@ static func kind_word(card: CardData) -> String:
 ## A hero, skill, item or card at the level it would have.
 static func card_info(card: CardData, level: int, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> Dictionary:
 	var rules := CardDB.rules
-	var kit := RunState.has_kit(card)
 	var top := RunState.max_level_of(card)
 	var shown := mini(level, top)
 	var info := {
 		"title": card.display_name, "picture": CardInstance.new(card, shown), "element": card.element,
 		"rarity": card.rarity if UiKit.has_rarity(card) else -1, "level": shown if level > 1 else 0,
-		"origin": origin, "price": card.get_shop_price(), "maxed": level > top and not kit,
-		"extra": level > top and kit,
+		"origin": origin, "price": card.get_shop_price(), "maxed": level > top,
 		"strip": [], "blocks": [],
 	}
 	var picture := PieceIcon.picture_texture(card)
@@ -79,7 +77,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 		var block := unit.block
 		info["stats"] = HeroStats.of(CardInstance.new(card, shown), rules)
 		info["strip"] = [["block", str(block), "Block at the start"]] if block > 0 else []
-		if kit:
+		if RunState.has_kit(card):
 			for row in CardInstance.new(card, shown).kit_rows(true):
 				var head := "%s (%s)" % [row["title"], row["short"]]
 				if SkillInfo.is_legendary(row):
@@ -338,8 +336,7 @@ func _build_info() -> Control:
 		badge.tooltip_text = "Nature" if origin == CardInstance.Origin.NATURE else "Mech"
 		sub.add_child(badge)
 	if _info["level"] > 0:
-		var word := "Extra choice" if _info.get("extra", false) else "Lv %d" % _info["level"]
-		var up := UiKit.heading("→ " + word, 17, UiKit.BETTER)
+		var up := UiKit.heading("→ Lv %d" % _info["level"], 17, UiKit.BETTER)
 		up.name = "LevelUp"
 		sub.add_child(up)
 

@@ -167,7 +167,7 @@ var floor_offset: int = 0
 var cleared_all_acts: bool = false
 ## A boss that ended the act was beaten: leaving the shop starts the next act.
 var pending_next_act: bool = false
-## A beaten world boss owes one free card level (CardRaise).
+## A beaten world boss owes one free level for a card or a hero (CardRaise).
 var card_raise: bool = false
 ## Encounter ids of the normal and elite fights put on a map this run.
 var used_encounters: Array[StringName] = []
@@ -1131,7 +1131,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			var slot := _slot_ahead()
 			var spells := _spells_ahead()
 			pending_next_act = true
-			card_raise = not upgradable_spells().is_empty()
+			card_raise = not CardRaise.raisable(self).is_empty()
 			if slot:
 				_queue_pick(&"deck_hero", &"boss")["world"] = act
 			if spells:
@@ -2261,13 +2261,18 @@ func has_card_raise() -> bool:
 	return CardRaise.pending(self)
 
 
-func raise_card(data: CardData) -> String:
-	return CardRaise.take(self, data)
+## What the world boss reward can raise: spells and heroes below their highest level.
+func raisable() -> Array[CardInstance]:
+	return CardRaise.raisable(self)
 
 
+func raise_card(card: CardInstance) -> String:
+	return CardRaise.take(self, card)
+
+
+## Pays rules.card_raise_skip_gold instead of the level.
 func skip_card_raise() -> void:
-	card_raise = false
-	changed.emit()
+	CardRaise.skip(self)
 
 
 ## Shop price of the next level of a spell: that of its lowest copy.
@@ -2301,17 +2306,7 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 	if data.merges():
 		var existing := _matching_hero(data, origin)
 		if existing != null:
-			if existing.uses_kit():
-				if existing.level < HeroMoveData.LEVELS:
-					existing.level += 1
-					existing.part_level = existing.level
-				_queue_level_up(existing)
-				return "%s reached level %d!" % [existing.data.display_name, existing.level]
-			if existing.level >= rules.max_level:
-				return "%s is already max level." % data.display_name
-			existing.level += 1
-			_queue_level_up(existing)
-			return "%s reached level %d!" % [data.display_name, existing.level]
+			return level_hero(existing)
 	var card := CardInstance.new(data)
 	card.origin = origin
 	deck.append(card)
@@ -2329,6 +2324,17 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 		CardData.Kind.ITEM, CardData.Kind.SKILL:
 			return "%s is in your bag." % data.display_name
 	return "%s added to your deck." % data.display_name
+
+
+## One level for an owned hero, with its level-up choices. Returns a short text for the UI.
+func level_hero(card: CardInstance) -> String:
+	if card.level >= max_level_of(card.data):
+		return "%s is already max level." % card.data.display_name
+	card.level += 1
+	if card.uses_kit():
+		card.part_level = card.level
+	_queue_level_up(card)
+	return "%s reached level %d!" % [card.data.display_name, card.level]
 
 
 # ---------------------------------------------------------------- origins and merging
@@ -2786,14 +2792,11 @@ func has_kit(data: CardData) -> bool:
 	return places_heroes() and _is_hero(data) and HeroMoveData.has_kit(data.unit)
 
 
-## New, or one of yours still gets something of another copy: a level, or at its last level one more choice.
+## New, or one of yours can still gain a level: a hero at its highest level is never taken again.
 func _can_grow(data: CardData) -> bool:
 	if MergedHalves.is_gone(deck, data) or ItemRules.owned(deck, data):
 		return false
-	if level_after_acquire(data) <= max_level_of(data):
-		return true
-	var hero := find_instance(data)
-	return hero != null and hero.uses_kit() and not _kit_pool(hero).is_empty()
+	return level_after_acquire(data) <= max_level_of(data)
 
 
 func can_acquire(data: CardData) -> bool:
