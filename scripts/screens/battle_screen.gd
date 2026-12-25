@@ -1741,7 +1741,7 @@ func _burnable(card: CardInstance) -> bool:
 func _curse_hint(card: CardInstance) -> String:
 	var rules := RunState.rules
 	if not rules.recipes_enabled:
-		return "%s is a curse: it can't be played. Remove it at a shop or campfire." % card.data.display_name
+		return "%s is a curse: it can't be played. Remove it at a shop." % card.data.display_name
 	if sim != null and sim.recipes.can_burn(card):
 		return "Drag it into the recipe slot to burn it for good."
 	return "At Mult %s you can burn it in the recipe slot." % RecipeKit.factor_text(rules.recipe_burn_mult)
@@ -2991,7 +2991,7 @@ func _on_elite_curse(caster_name: String) -> void:
 	if text == "":
 		return
 	RunState.last_curse_text = text
-	_write("[color=#e08ab4][b]%s[/b] curses you! %s[/color]" % [caster_name, text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: ")])
+	_write("[color=#e08ab4][b]%s[/b] curses you! %s[/color]" % [caster_name, text.trim_prefix("The Epic cursed you: ").trim_prefix("The Epic cursed your deck: ")])
 	if RunState.afflictions.size() > affliction_count:
 		sim.apply_affliction(RunState.afflictions.back())
 		_apply_events.call_deferred(sim.take_events())

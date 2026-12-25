@@ -42,7 +42,9 @@ func _test_picks(state: Node) -> void:
 		"three heroes, no skipping")
 	var heroes: int = state.heroes().size()
 	picks.take(0)
-	t.check(state.heroes().size() == heroes + 1 and state.next_pick()["kind"] == &"deck_skill", "the hero is taken, the skill follows")
+	t.check(state.heroes().size() == heroes + 1 and state.next_pick()["kind"] == &"deck_hero", "the hero is taken, the second follows")
+	picks.take(0)
+	t.check(state.next_pick()["kind"] == &"deck_skill", "then the skill")
 	picks.take(1)
 	await t.process_frame
 	t.check(state.next_pick().is_empty() and map.get_node_or_null("PickScreen") == null, "the screen closes after the last pick")

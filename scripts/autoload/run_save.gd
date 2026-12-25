@@ -109,11 +109,14 @@ static func resume() -> String:
 		RunState.ensure_final_boss() # Old saves have none.
 		RunState.ensure_player_skills()
 		RunState.settle_class()
+		var rerouted := RunState.settle_route() # A map from older rules.
 		RunState.settle_charms()
 		if not RunState.rules.hearts_enabled:
 			RunState.last_bond_gains.clear()
 		RunState.settle_slots()
 		var screen: String = data["screen"]
+		if rerouted:
+			screen = "map"
 		# Saves from before a won fight went straight to the shop.
 		if screen == "reward" and RunState.map[RunState.current_node].is_battle():
 			screen = "shop"

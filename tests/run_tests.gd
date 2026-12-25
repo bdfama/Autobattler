@@ -47,7 +47,6 @@ func _initialize() -> void:
 	if _mine(): _test_curses()
 	if _mine(): _test_mana_and_abilities()
 	if _mine(): _test_acts_and_seasons()
-	if _mine(): _test_map_services()
 	if _mine(): _test_wounds_and_nasty_enemies()
 	if _mine(): _with_hero_pairs(_test_skills_and_combos)
 	if _mine(): _test_bench_and_bag()
@@ -174,6 +173,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/world_screen_tests.gd").new(self).run() # world screen, skip, heal
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
@@ -546,7 +546,7 @@ func _test_deck_comes_back() -> void:
 
 
 func _test_acts_and_seasons() -> void:
-	check(lib.rules.bosses_per_act == [1, 1, 1], "every world has one boss")
+	check(lib.rules.act_names.size() == lib.rules.worlds_per_run, "every world has a name")
 	var bosses := lib.encounters.values().filter(func(e: EncounterData) -> bool: return e.kind == EncounterData.Kind.BOSS)
 	check(bosses.filter(func(e: EncounterData) -> bool: return e.min_act <= 3).size() >= 3, "enough bosses for act 3")
 	var heroes := [_hero("ember_knight", Vector2i(3, 5))]
@@ -556,76 +556,6 @@ func _test_acts_and_seasons() -> void:
 	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH) == 1, "season 1 starts at the epoch")
 	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH + 14 * 86400) == 2, "a season lasts 2 weeks")
 	check(Leaderboard.season_at(Leaderboard.SEASON_EPOCH + 14 * 86400 - 1) == 1, "season 1 ends just before day 14")
-
-
-func _test_map_services() -> void:
-	# Test scripts cannot name autoloads directly, so fetch the nodes from the tree.
-	var card_db := root.get_node("CardDB")
-	if card_db.library.encounters.is_empty(): # _ready has not run yet.
-		card_db.reload()
-	var run: Node = root.get_node("RunState")
-	run.rules = lib.rules
-	var seeds := 250
-	for act in range(1, lib.rules.worlds_per_run + 2):
-		run.act = act
-		var bad := {} ## problem -> seeds that show it
-		for s in range(1, seeds + 1):
-			run.rng.seed = s
-			run._generate_map()
-			for problem in _map_problems(run.map, lib.rules.map_floors - 2, run.MAX_CROSSINGS):
-				if not bad.has(problem):
-					bad[problem] = []
-				bad[problem].append(s)
-		check(bad.is_empty(), "act %d maps (%d floors): %s" % [act, run.act_floors(), bad])
-	run.act = 1
-	run.map.clear()
-
-
-## Broken map guarantees: shops, services out of reach, too many crossing paths.
-func _map_problems(map: Array[MapNode], pre_boss: int, max_crossings: int) -> Array[String]:
-	var problems := {} ## used as a set
-	var edges: Array = [] ## [from: MapNode, to: MapNode]
-	for node in map:
-		for index in node.next:
-			edges.append([node, map[index]])
-		if node.is_battle() != (node.encounter != null):
-			problems["encounter does not match type"] = true
-		if node.floor_index == 0 and node.type != MapNode.Type.FIGHT:
-			problems["floor 0 is not a fight"] = true
-		if node.floor_index == pre_boss and node.type != MapNode.Type.REST:
-			problems["no rest before the boss"] = true
-		var services := [MapNode.Type.REST, MapNode.Type.WELL]
-		if services.has(node.type) and node.next.any(func(i: int) -> bool: return services.has(map[i].type)):
-			problems["two services in a row"] = true
-		if node.floor_index == pre_boss - 1 and node.type != MapNode.Type.FIGHT and node.type != MapNode.Type.ELITE:
-			problems["no fight before the pre-boss rest"] = true
-		if node.type == MapNode.Type.SHOP:
-			problems["a shop on the route"] = true
-		if node.floor_index < pre_boss and not _reaches(map, node, services, 3):
-			problems["no service within 3 floors"] = true
-		if node.floor_index == 0:
-			if not _reaches(map, node, [MapNode.Type.REST, MapNode.Type.WELL], pre_boss - 1):
-				problems["no heal on any route"] = true
-	var crossings := 0
-	for i in edges.size():
-		for j in range(i + 1, edges.size()):
-			var a: Array = edges[i]
-			var b: Array = edges[j]
-			if a[0].floor_index == b[0].floor_index and (a[0].x - b[0].x) * (a[1].x - b[1].x) < 0.0:
-				crossings += 1
-	if crossings > max_crossings:
-		problems["too many crossings"] = true
-	var found: Array[String] = []
-	found.assign(problems.keys())
-	return found
-
-
-## True if a path from `from` leads to a node of a wanted type within `depth` floors.
-func _reaches(map: Array[MapNode], from: MapNode, wanted: Array, depth: int) -> bool:
-	for index in from.next:
-		if depth > 0 and (wanted.has(map[index].type) or _reaches(map, map[index], wanted, depth - 1)):
-			return true
-	return false
 
 
 ## A passive skill with only flat stats, for tests.
@@ -839,76 +769,12 @@ func _test_screen_skips_lost_fight() -> void:
 	screen.free()
 
 
-## The Destination screen: the minimap shows what is still open, the carousel picks the stop.
+## The world screen: the four fights side by side, the played heroes, give up and fight.
 func _test_map_screen() -> void:
 	await process_frame
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
 	_starters(run)
-	var minimap: GDScript = load("res://scripts/ui/route_minimap.gd")
-	for act in [1, 2, 3]:
-		run.act = act
-		var bad: Array[String] = []
-		for s in range(1, 40):
-			run.rng.seed = s
-			run._generate_map()
-			run.visited.clear()
-			run.current_node = -1
-			while true:
-				var wanted: Dictionary = {}
-				for index: int in run.visited:
-					wanted[index] = true
-				var open: Array[int] = run.available_nodes()
-				while not open.is_empty():
-					var index: int = open.pop_back()
-					wanted[index] = true
-					open.append_array(run.map[index].next)
-				var at: Dictionary = minimap.call("layout")
-				if at.size() != wanted.size() or not wanted.keys().all(func(i: int) -> bool: return at.has(i)):
-					bad.append("seed %d: shown stops differ at node %d" % [s, run.current_node])
-				for i: int in at:
-					var same: Array = at.keys().filter(func(o: int) -> bool:
-						return o != i and run.map[o].floor_index == run.map[i].floor_index)
-					for o: int in same:
-						var apart: float = absf(at[i].y - at[o].y)
-						if apart < (38.0 if same.size() >= 3 else 48.0):
-							bad.append("seed %d: stops %d and %d only %s apart" % [s, i, o, apart])
-						if (run.map[i].x < run.map[o].x) != (at[i].y < at[o].y):
-							bad.append("seed %d: lane order lost" % s)
-					if at[i].y < 17.0 or at[i].y > 169.0:
-						bad.append("seed %d: stop %d outside the minimap" % [s, i])
-				var next: Array[int] = run.available_nodes()
-				if next.is_empty():
-					break
-				run.current_node = next[s % next.size()]
-				run.visited.append(run.current_node)
-		check(bad.is_empty(), "act %d minimap (%d floors): %s" % [act, run.act_floors(), bad.slice(0, 3)])
-	run.act = 1
-	run._generate_map()
-	run.visited.clear()
-	run.current_node = -1
-	var hub: MapNode = run.map[run.available_nodes()[0]]
-	run.current_node = hub.index
-	run.visited.append(hub.index)
-	var own: Array[int] = hub.next.duplicate()
-	for count in [1, 2, 5]:
-		var targets: Array[int] = []
-		for node: MapNode in run.map:
-			if node.floor_index == 1 and targets.size() < count:
-				targets.append(node.index)
-		hub.next.assign(targets)
-		count = targets.size()
-		var screen: Control = load("res://scenes/screens/map.tscn").instantiate()
-		root.add_child(screen)
-		await process_frame
-		var cards: Array = screen.find_children("Card_*", "Button", true, false)
-		var seen: int = cards.filter(func(c: Control) -> bool: return c.visible).size()
-		var middle: int = (count - 1) / 2
-		check(cards.size() == count and screen._selected == middle and cards[middle].big
-			and seen == mini(count, middle + 2) - maxi(middle - 1, 0), "carousel with %d options: %d shown" % [count, seen])
-		check(screen._prev.visible == (middle > 0) and screen._next.visible == (middle < count - 1), "arrows with %d options" % count)
-		screen.free()
-	hub.next.assign(own)
 	var screen: Control = load("res://scenes/screens/map.tscn").instantiate()
 	root.add_child(screen)
 	await process_frame
@@ -937,23 +803,12 @@ func _test_map_screen() -> void:
 	screen._update_team()
 	for file in DirAccess.get_files_at("res://data/cards/skills"):
 		check(load("res://data/cards/skills/" + file.trim_suffix(".remap")).art != null, "%s has its own picture" % file)
-	var last: int = screen._options.size() - 1
-	var target: int = screen._options[last]
-	var stop: BaseButton = screen.find_child("Node_%d" % target, true, false)
-	stop.pressed.emit()
-	var title: Label = screen.find_child("PlaceName", true, false)
-	var node: MapNode = run.map[target]
-	check(screen._selected == last and title.text == (node.encounter.display_name if node.encounter != null else node.label()),
-		"a stop in the minimap selects it and the band follows")
-	screen._minimap.pan_to(-500.0)
-	check(screen._minimap.scroll() == 0.0, "the minimap stops at the left end")
-	screen._minimap.pan_to(99999.0)
-	check(screen._minimap.scroll() == screen._minimap.max_scroll(), "the minimap stops at the right end")
 	check(_press(screen, "GiveUp"), "the flag can be pressed")
 	var popup := screen.find_child("ConfirmGiveUp", true, false)
 	check(popup != null and run.active, "giving up asks first")
 	check(_press(popup, "Cancel") and popup.is_queued_for_deletion() and run.active, "keep playing closes the question")
-	check(_press(screen, "Travel") and run.current_node == target, "Travel enters the selected stop")
+	var first: int = run.available_nodes()[0]
+	check(_press(screen, "Fight") and run.current_node == first, "Fight enters the next fight")
 	screen.free()
 
 
@@ -1634,7 +1489,7 @@ func _test_board_geometry() -> void:
 		var island: StringName = BoardLayout.of(id).island
 		check(view.ISLANDS.has(island) and ResourceLoader.exists(view.ISLANDS[island]["texture"]), "island %s has art" % island)
 	check(BoardLayout.for_fight(3, 1).id == &"spire" and BoardLayout.for_fight(3, 2).id == &"frost"
-		and BoardLayout.for_fight(6, 3).id == &"spire_cross", "fights take turns between the islands of a world")
+		and BoardLayout.for_fight(7, 3).id == &"spire_cross", "fights take turns between the islands of a world")
 
 
 func _test_unit_sprite() -> void:
@@ -1963,7 +1818,6 @@ func _fresh_run() -> Node:
 	run.hp = 50
 	run.max_hp = 50
 	run.act = 1
-	run.world_picks = 1 # Two hero slots.
 	run.current_node = -1
 	run.seed_value = 7
 	run.deck.clear()
@@ -2318,26 +2172,28 @@ func _test_player_skill_bar() -> void:
 ## One list per world for enemy HP and attack (GameRules.enemy_hp_start and on).
 func _test_enemy_lists() -> void:
 	var rules: GameRules = lib.rules
-	for worlds: int in [2, 3]:
+	for worlds: int in [2, 3, 4]:
 		var three: GameRules = rules.duplicate()
 		three.worlds_per_run = worlds
 		for curve: Callable in [BattleSim.enemy_hp_curve, BattleSim.enemy_attack_curve]:
 			var last := 0.0
 			var rising := true
 			for act in range(1, worlds + 3):
-				var floors: int = three.map_floors + (three.eternal_bosses if act > worlds else three.bosses_per_act[act - 1]) - 1
+				var floors: int = three.map_floors
 				for floor_no in range(1, floors + 1):
 					var value: float = curve.call(three, floor_no, act)
 					rising = rising and value >= last - 0.0001
 					last = value
 			check(rising, "enemy numbers only go up with %d worlds (%s)" % [worlds, curve.get_method()])
+	var last: int = rules.map_floors
+	var end: float = rules.enemy_hp_end[rules.worlds_per_run - 1]
 	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, 1), rules.enemy_hp_start[0])
-		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 10, 1), rules.enemy_hp_end[0])
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, last, 1), rules.enemy_hp_end[0])
 		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 1, 2), rules.enemy_attack_start[1])
-		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 10, 2), rules.enemy_attack_end[1]), "a world runs from its start to its end")
-	check(BattleSim.enemy_attack_curve(rules, 1, 2) >= BattleSim.enemy_attack_curve(rules, 10, 1) - 0.0001, "attack does not drop into world 2")
-	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 2, 3), rules.enemy_hp_end[1] * pow(rules.eternal_hp_growth, 2))
-		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, 4), rules.enemy_hp_end[1] * pow(rules.eternal_hp_growth, 13)),
+		and is_equal_approx(BattleSim.enemy_attack_curve(rules, last, 2), rules.enemy_attack_end[1]), "a world runs from its start to its end")
+	check(BattleSim.enemy_attack_curve(rules, 1, 2) >= BattleSim.enemy_attack_curve(rules, last, 1) - 0.0001, "attack does not drop into world 2")
+	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 2, rules.worlds_per_run + 1), end * pow(rules.eternal_hp_growth, 2))
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, rules.worlds_per_run + 2), end * pow(rules.eternal_hp_growth, last + 1)),
 		"Eternal grows per floor from the end of the last world")
 
 
@@ -3967,7 +3823,6 @@ func _battle_screen(gear: int, on_board: Dictionary = {}) -> Control:
 			# Pinned: the screen tests count on where these enemies stand.
 			run.map[id].encounter = load("res://data/encounters/imps.tres")
 			break
-	run.world_picks = 1 # Two hero slots.
 	run.board.clear()
 	for owned: CardInstance in run.deck.duplicate():
 		if owned.data.is_gear() or owned.data.kind == CardData.Kind.HERO:
@@ -5758,7 +5613,7 @@ func _test_menu_buttons() -> void:
 	var resume: Button = menu.find_child("Continue", true, false)
 	new_game = menu.find_child("NewGame", true, false)
 	check(resume != null and hand.main_button() == resume and hand.selected_button() == resume
-			and resume.get_index() < new_game.get_index() and resume.tooltip_text == "Warrior · Here · floor 3"
+			and resume.get_index() < new_game.get_index() and resume.tooltip_text == "Warrior · Here · fight 3"
 			and new_game.tooltip_text != "", "Continue is the main button on a saved run")
 	await _check_menu(menu, ["Continue", "NewGame", "BuildDeck", "Unlocks", "Leaderboard", "Quit"])
 	resume = menu.find_child("Continue", true, false)
@@ -6073,12 +5928,12 @@ func _test_element_battlefields() -> void:
 		check(islands.has(element), "%s has an element with a battlefield" % e.id)
 		if e.final_boss or not islands.has(element):
 			continue
-		for act in [1, 2, 3, 4, 6]:
+		for act in [1, 2, 3, 4, 5, 6]:
 			for floor_number in range(1, 5):
 				var layout := BoardLayout.for_fight(act, floor_number, element, e.arena())
 				var family := String(layout.island).get_slice("_", 0)
 				check(islands[element].has(family), "%s is on %s in world %d" % [e.id, layout.id, act])
-				check(layout.spots.size() == (act - 1) % 3, "%s: number of debuff spots in world %d" % [layout.id, act])
+				check(layout.spots.size() == mini((act - 1) % 4, 2), "%s: number of debuff spots in world %d" % [layout.id, act])
 				if family != "frost":
 					check(backdrop.sky_name(layout.island, act) == family, "%s: sky of its island" % layout.id)
 	var graveyard: EncounterData = lib.encounters[&"graveyard"]
@@ -6106,10 +5961,10 @@ func _test_board_layouts() -> void:
 	for names: Array in BoardLayout.WORLDS:
 		for layout_id: StringName in names:
 			check(BoardLayout.LAYOUTS.has(layout_id), "world layout %s exists" % layout_id)
-	check(BoardLayout.for_fight(4, 2).id == &"verdant_steps", "the Eternal cycles through the layouts")
+	check(BoardLayout.for_fight(4, 1).id == &"light" and BoardLayout.for_fight(5, 2).id == &"verdant_steps", "the Eternal cycles through the layouts")
 	var lightning := CardData.Element.LIGHTNING
 	check(BoardLayout.for_fight(1, 2, lightning).id == &"storm" and BoardLayout.for_fight(3, 1, lightning).id == &"storm_3"
-		and BoardLayout.for_fight(5, 1, lightning).id == &"storm_2", "Lightning fights are on the storm island in every world")
+		and BoardLayout.for_fight(4, 1, lightning).id == &"storm_3" and BoardLayout.for_fight(6, 1, lightning).id == &"storm_2", "Lightning fights are on the storm island in every world")
 	check(BoardLayout.for_fight(2, 1, CardData.Element.LIGHT).id == &"light_2" and BoardLayout.for_fight(1, 1, CardData.Element.WATER).id == &"water",
 		"Light and Water fights have their own island")
 	_test_element_battlefields()

@@ -99,16 +99,16 @@ func _log(sim: BattleSim, turns: int) -> Array:
 
 
 func _test_rotation() -> void:
-	# Per form; in a run of two worlds the second one has the last form.
+	# Per form; worlds 2 and 3 share the middle one, world 4 has the last.
 	var expected := {
 		1: [[3, &"shatter_chain"], [5, &"shatter_chain"], [7, &"shatter_chain"]],
 		2: [[1, &"shatter_chain"], [3, &"duel"], [5, &"shatter_chain"], [7, &"duel"]],
 		3: [[1, &"shatter_chain"], [3, &"duel"], [5, &"burning_wings"], [7, &"shatter_chain"]],
 	}
-	for act: int in expected:
+	for act in [1, 2, 3, 4]:
 		var found := _log(_sim(&"first_champion", act), 7)
 		t.check(found == expected[BossRuleData.form_of(act) + 1], "rotation of world %d: %s" % [act, found])
-	var moth := _log(_sim(&"moth_empress", 3), 9).map(func(row: Array) -> StringName: return row[1])
+	var moth := _log(_sim(&"moth_empress", 4), 9).map(func(row: Array) -> StringName: return row[1])
 	t.check(moth == [&"kaleidoscope", &"toxic_bloom", &"metamorphosis", &"kaleidoscope", &"toxic_bloom"],
 		"metamorphosis works once: %s" % [moth])
 

@@ -112,6 +112,11 @@ func _camp(ids: Array = ["aegis_01", "pyroclast"], seed_value: int = 7) -> Array
 ## Turns the next map node into a campfire and goes there.
 func _next_camp() -> void:
 	var index: int = state.current_node + 1
+	if index >= state.map.size():
+		var node := MapNode.new()
+		node.index = index
+		node.floor_index = index
+		state.map.append(node)
 	state.map[index].type = MapNode.Type.REST
 	state.current_node = index
 
@@ -264,6 +269,18 @@ func _test_merge() -> void:
 		t.check(keep.bond_skill() == BondData.by_id(&"aegis_01" if keep_loved else &"briarwyn"), "and its skill")
 
 
+## Saves and resumes at the campfire. Campfires are off the map now, and a saved map with one
+## would be replaced, so the save is made with the fight that stands there.
+func _resume(saver: GDScript) -> bool:
+	var node: MapNode = state.map[state.current_node]
+	node.type = MapNode.Type.FIGHT
+	saver.checkpoint("battle")
+	var resumed: bool = saver.resume() == "battle"
+	if resumed:
+		state.map[state.current_node].type = MapNode.Type.REST
+	return resumed
+
+
 func _test_saves() -> void:
 	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
 	var real_path: String = saver.file_path
@@ -273,14 +290,12 @@ func _test_saves() -> void:
 	heroes[1].bond_unit = &"briarwyn"
 	state.place_hero(heroes[1], Vector2i(3, 8))
 	state.bond_card()
-	saver.checkpoint("rest")
-	t.check(saver.resume() == "rest" and state.can_talk(state.deck[0]), "not talked yet after resume")
+	t.check(_resume(saver) and state.can_talk(state.deck[0]), "not talked yet after resume")
 	state.answer_talk(state.deck[0], 0)
 	state.last_bond_gains.append(state.deck[0])
 	var hearts: int = state.deck[0].bond
 	var had: Dictionary = state._chats_had.duplicate(true)
-	saver.checkpoint("rest")
-	t.check(saver.resume() == "rest" and not state.can_talk(state.deck[0]), "no second talk after resume")
+	t.check(_resume(saver) and not state.can_talk(state.deck[0]), "no second talk after resume")
 	t.check(state.deck[0].bond == hearts and state._chats_had == had and state.last_bond_gains == [state.deck[0]]
 		and state.beloved() == state.deck[1] and state.deck[1].bond_unit == &"briarwyn", "hearts survive a resume")
 	t.check(state.bond_card() != null and state.board.values()[0] == state.deck[1], "the card is built again")

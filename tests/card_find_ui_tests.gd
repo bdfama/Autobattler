@@ -143,17 +143,17 @@ func _test_locked_find() -> void:
 	screen.free()
 
 
-## Elite: the rating, a curse and the longest message.
+## The rating, a curse and the longest message.
 func _test_busiest() -> void:
 	_start()
-	var screen := await _win(MapNode.Type.ELITE, 2, 30.0)
-	state.last_curse_text = "The elite cursed your deck: Heavy Burden"
+	var screen := await _win(MapNode.Type.FIGHT, 2, 30.0)
+	state.last_curse_text = "The Epic cursed your deck: Heavy Burden"
 	_take(screen, _find(screen))
 	await t.process_frame
 	await t.process_frame
 	t.check(screen.find_child("RatingLine", true, false) != null and screen.find_child("Curse", true, false) != null,
 			"find screen: rating and curse in the shop")
-	t._check_on_screen(screen, "busiest elite shop")
+	t._check_on_screen(screen, "busiest shop")
 	screen.free()
 
 

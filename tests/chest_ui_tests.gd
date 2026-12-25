@@ -127,7 +127,6 @@ func _test_map_card() -> void:
 			break
 	var card := DestinationCard.new().setup(boss)
 	t.root.add_child(card)
-	card.set_big(true)
 	await t.process_frame
 	t.check(card.find_child("ChestHint", true, false) != null and _text(card, "ChestSoFar").ends_with(", 3 turns, 1:10")
 			and not card.tooltip_text.contains("1 skill or card"), "chest view: the boss card says where you stand")

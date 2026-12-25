@@ -544,10 +544,11 @@ static func run_header(parent: Control, keep_free: float = 0.0, recipes: bool = 
 	gold.name = "Gold"
 	bar.add_child(gold)
 	var place := label("%s %d/%d" % [RunState.act_name(), RunState.floor_number(), RunState.act_floors()], 20)
+	place.name = "Place"
 	place.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	place.size_flags_vertical = Control.SIZE_FILL
 	place.mouse_filter = Control.MOUSE_FILTER_PASS
-	place.tooltip_text = "Floor %d of %d in this world" % [RunState.floor_number(), RunState.act_floors()]
+	place.tooltip_text = "Fight %d of %d in this world" % [RunState.floor_number(), RunState.act_floors()]
 	bar.add_child(place)
 	if not RunState.afflictions.is_empty():
 		var curse_tips: PackedStringArray = []
@@ -576,7 +577,7 @@ static func _draw_header_strip(bar: Control) -> void:
 
 const NATURAL_COLOR := Color("3f8f3a")
 const MECHANIC_COLOR := Color("a8743a")
-const LOCK_REASON := "Stuck until a campfire frees gems or the world ends."
+const LOCK_REASON := "Stuck until the world ends."
 
 
 static func origin_color(origin: CardInstance.Origin) -> Color:

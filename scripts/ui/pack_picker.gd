@@ -14,6 +14,8 @@ const TITLES := {&"heroes": "Hero pack", &"cards": "Spell pack", &"charms": "Cha
 var _kind: StringName
 var _cards: Array[CardData] = []
 var _taken: bool = false
+## func(index: int) -> String, "" = refused. Default: RunState.acquire.
+var take: Callable
 
 
 func setup(kind: StringName, cards: Array[CardData]) -> PackPicker:
@@ -80,8 +82,11 @@ func _pop(slot: Control, index: int) -> void:
 func _take(index: int) -> void:
 	if _taken:
 		return
+	var message: String = take.call(index) if take.is_valid() else RunState.acquire(_cards[index])
+	if take.is_valid() and message == "":
+		return
 	Sfx.play("coin")
-	_finish(RunState.acquire(_cards[index]))
+	_finish(message)
 
 
 func _finish(message: String) -> void:

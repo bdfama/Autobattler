@@ -8,10 +8,10 @@ const TURN_SECONDS := 5.0
 const CHARGE_PER_TURN := 100
 ## Charge per point of the old mana numbers in data: a full bar of about 50 is worth one turn.
 const CHARGE_PER_MANA := 2
-## Worlds of the longest run; cards and enemies go up to this `min_act`.
-const MAX_WORLDS := 3
+## Worlds with content of their own: cards and enemies go up to this `min_act`.
+const CONTENT_WORLDS := 3
 ## In a shorter run the content of the missing worlds joins from this floor of the last world.
-const LATE_CONTENT_FLOOR := 6
+const LATE_CONTENT_FLOOR := 3
 
 @export_group("Player")
 @export var energy_per_round: int = 3
@@ -25,25 +25,23 @@ const LATE_CONTENT_FLOOR := 6
 ## You never hold more cards than this; extra draws stay in the deck.
 @export var max_hand_size: int = 8
 
-## Hero slots on the board. A run starts with one. In worlds 1 to `slot_worlds` place number
-## `slot_place` gives one more with a hero to pick (a class that places no heroes: `place_spells`
-## spells), and so does beating the boss of the worlds in `slot_bosses` (such a class: a totem).
-@export var start_slots: int = 1
-@export var slot_place: int = 3
-@export var slot_worlds: int = 3
-@export var slot_bosses: Array[int] = [1, 3]
-@export var place_spells: int = 2
+## Hero slots on the board at the start; beating the boss of a world gives one more, with a hero
+## to pick, up to `max_slots`.
+@export var start_slots: int = 2
+@export var max_slots: int = 6
+## Spells to pick after a boss (classes that merge spells).
+@export var boss_spells: int = 1
+## Merged spells such a class can have: this many at the start, one more per beaten boss.
+@export var start_spell_merges: int = 2
+@export var max_spell_merges: int = 6
 ## Different totems you can own.
 @export var max_totems: int = 3
 ## Level of a hero you pick or recruit, per world: a level 1 hero does nothing against world 2.
-@export var hero_join_levels: Array[int] = [1, 2, 2]
+@export var hero_join_levels: Array[int] = [1, 1, 2, 2]
 ## Heroes you can own in a run.
 @export var roster_size: int = 7
 ## Rewards shown after a win; you take one of them.
 @export var reward_options: int = 4
-## Elites show more rewards and let you take more of them (on top of the relic).
-@export var elite_reward_options: int = 5
-@export var elite_reward_picks: int = 2
 
 @export_group("Levels")
 @export var max_level: int = 4
@@ -53,8 +51,8 @@ const LATE_CONTENT_FLOOR := 6
 @export var zone_bonus: float = 0.2
 
 @export_group("Map")
-## Floors per act before the boss floors (the last of these is the boss floor in act 1).
-@export var map_floors: int = 10
+## Places of a world, in one line: fights, then the elite, then the boss.
+@export var map_floors: int = 4
 ## Enemy HP factor per world: on its first and on its boss floor, a straight line in between. On top of the
 ## factor per encounter kind, of the class and of the level.
 @export var enemy_hp_start: Array[float] = [1.0]
@@ -70,24 +68,21 @@ const LATE_CONTENT_FLOOR := 6
 @export var eternal_hp_growth: float = 1.1
 @export var eternal_attack_growth: float = 1.05
 ## Extra enemies per act after act 1 in normal and elite fights.
-@export var reinforcements_per_act: int = 1
+@export var reinforcements_per_act: float = 0.5
 ## Totems that fall come back at this fraction of HP missing (0.5 = half HP). Heroes die for good.
 @export var fallen_wound: float = 0.5
-## Well: heal all heroes and the player for gold.
-@export var well_heal_price: int = 40
-@export var well_heal_percent: int = 50
+## Shop: heal all heroes and the player for gold, this share of their max HP.
+@export var heal_price: int = 40
+@export var heal_percent: int = 50
+## Gold for skipping the second fight of a world, when that is the bonus.
+@export var skip_gold: int = 90
 ## Well: a blessing (temporary buff) for gold, lasting this many fights.
 @export var well_blessing_price: int = 60
 @export var well_blessing_fights: int = 3
-## Worlds in a run; after the boss of the last one the run is won and goes on as Eternal.
-## 2 since Davy found 3 too long (2026-12-24). 3 brings back the third world; its numbers in the
-## per-world lists are then due for a new balance round.
-@export_range(1, MAX_WORLDS) var worlds_per_run: int = 2
-## Boss fights at the end of each world.
-@export var bosses_per_act: Array[int] = [1, 2, 3]
-## Boss fights per Eternal act (endless, scaling keeps growing).
-@export var eternal_bosses: int = 3
-@export var act_names: Array[String] = ["The Verdant Vale", "The Ashen Wastes", "The Shadow Spire"]
+## Worlds in a run; after the boss of the last one the run is won and goes on as Eternal. The
+## per-world lists hold one value for each.
+@export_range(1, 4) var worlds_per_run: int = 4
+@export var act_names: Array[String] = ["The Verdant Vale", "The Ashen Wastes", "The Shadow Spire", "The Halo Gate"]
 ## Gems for clearing all acts (on top of the per-floor gems).
 @export var victory_gems: int = 25
 
@@ -185,7 +180,7 @@ const LATE_CONTENT_FLOOR := 6
 @export var recipe_card_worth: int = 22
 @export var recipe_card_worth_per_level: int = 12
 ## Damage of recipes per world; the last value goes for all later worlds.
-@export var recipe_act_power: Array[float] = [1.0, 1.5, 1.8]
+@export var recipe_act_power: Array[float] = [1.0, 1.25, 1.5, 1.8]
 ## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
 @export var recipe_burn_mult: float = 2.0
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
@@ -342,7 +337,7 @@ const LATE_CONTENT_FLOOR := 6
 ## The `min_act` that cards and encounters may have on this floor of this world.
 func content_world(act: int, floor_in_world: int) -> int:
 	var late := act > worlds_per_run or (act == worlds_per_run and floor_in_world >= LATE_CONTENT_FLOOR)
-	return maxi(act, MAX_WORLDS) if worlds_per_run < MAX_WORLDS and late else act
+	return maxi(act, CONTENT_WORLDS) if worlds_per_run < CONTENT_WORLDS and late else act
 
 func mult_gain_factor(act: int) -> float:
 	return 1.0 if mult_gain_per_act.is_empty() else mult_gain_per_act[clampi(act - 1, 0, mult_gain_per_act.size() - 1)]

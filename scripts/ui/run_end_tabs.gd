@@ -446,7 +446,7 @@ func _chart(shown: Array[int], parts: Dictionary, most: int, keys: Array[StringN
 		var b := RunEndView.button(plot, "Fight_%d" % i, Rect2(x, top, width, CHART.size.y), false, func() -> void:
 			view.fight = i
 			view.refresh(), clear, clear, Color(1, 1, 1, 0.11))
-		b.tooltip_text = "%s, world %d, floor %d" % [fight["name"], int(fight["act"]), int(fight["floor"])]
+		b.tooltip_text = "%s, world %d, fight %d" % [fight["name"], int(fight["act"]), int(fight["floor"])]
 		var values: Dictionary = parts[i]["heroes" if view.by_hero else "types"]
 		var total: int = parts[i]["damage"]
 		var height := (260.0 if total > 0 else 0.0) if view.share else 260.0 * total / most
@@ -490,7 +490,7 @@ func _details(index: int, part: Dictionary) -> void:
 	UiKit.fit_label(head, 270, 18)
 	var act := int(fight["act"])
 	var world := "World %s" % RunEndView.ROMAN[act] if act <= RunStats.worlds() else "Eternal %d" % (act - RunStats.worlds())
-	RunEndView.text(panel, "%s, floor %d" % [world, int(fight["floor"])], Rect2(19, 48, 270, 22), 16, RunEndView.MUTED)
+	RunEndView.text(panel, "%s, fight %d" % [world, int(fight["floor"])], Rect2(19, 48, 270, 22), 16, RunEndView.MUTED)
 	RunEndView.picture(panel, load("res://art/icons/node_%s.png" % RunEndView.KIND_ICONS[RunStats.kind_of(fight)]), Rect2(19, 82, 28, 28))
 	var won: bool = fight["won"]
 	var result := RunEndView.text(panel, "Won" if won else "Lost", Rect2(55, 84, 40, 24), 18,

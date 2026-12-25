@@ -6,7 +6,7 @@ enum Type { FIGHT, ELITE, SHOP, REST, TREASURE, BOSS, WELL }
 
 const TYPE_NAMES := {
 	Type.FIGHT: "Fight",
-	Type.ELITE: "Elite",
+	Type.ELITE: "Epic",
 	Type.SHOP: "Shop",
 	Type.REST: "Rest",
 	Type.TREASURE: "Relic",

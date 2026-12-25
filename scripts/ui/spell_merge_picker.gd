@@ -22,6 +22,11 @@ static func open(host: Control, on_merged: Callable = Callable()) -> SpellMergeP
 	return picker
 
 
+## "Merged spells 1/2".
+static func room_text() -> String:
+	return "Merged spells %d/%d" % [RunState.merged_spells().size(), RunState.spell_merge_limit()]
+
+
 ## Whether there are two spells to merge at all, also when this fight's merge is used.
 static func possible() -> bool:
 	var cards := RunState.draw_pile()
@@ -47,6 +52,10 @@ func _ready() -> void:
 	add_child(left)
 	_page = left
 	left.add_child(UiKit.title("Merge two spells"))
+	var room := UiKit.label(room_text(), 18, UiKit.GOLD if RunState.has_spell_merge_room() else UiKit.WORSE)
+	room.name = "Room"
+	room.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(room)
 	_hint = UiKit.label("", 18, UiKit.MUTED)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(_hint)
@@ -117,6 +126,8 @@ func _refresh() -> void:
 	_hint.text = "Pick a spell, or drag one onto another. %s's own cards can't merge." % PlayerClassData.you_name() if first == null \
 		else "Pick the spell to merge with %s." % first.base_name()
 	var cards := RunState.draw_pile()
+	if not RunState.has_spell_merge_room():
+		_hint.text = RunState.NO_SPELL_ROOM
 	for card in cards:
 		if not _has_partner(card, cards):
 			continue

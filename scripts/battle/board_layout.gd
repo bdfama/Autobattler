@@ -61,7 +61,8 @@ const TILE_CELLS: Dictionary = {
 	UnitData.Zone.BACK: [Vector2i(3, 8), Vector2i(2, 9), Vector2i(4, 9)],
 }
 ## Layout ids per world for a fight without an element; fights take turns by floor.
-const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember_corner"], [&"spire", &"frost", &"spire_cross"]]
+const WORLDS: Array[Array] = [[&"verdant", &"verdant_steps"], [&"ember", &"ember_corner"], [&"spire", &"frost", &"spire_cross"],
+	[&"light", &"light_2"]]
 
 ## A fight is on the battlefield of the element most of its enemies have, in every world. Per
 ## element the layout ids of world 1, 2 and 3 (0, 1 and 2 debuff spots); fights take turns by floor.
@@ -102,14 +103,16 @@ static func of(layout_id: StringName) -> BoardLayout:
 	return layout
 
 
-## The battlefield of a fight; the Eternal cycles through the worlds. `element` is what most of
+## The battlefield of a fight; the Eternal cycles through the worlds. Element battlefields stay in their
+## hardest form in world 4. `element` is what most of
 ## the enemies have; `arena` is `EncounterData.arena()`, a layout that goes before everything else.
 static func for_fight(act: int, floor_number: int, element: CardData.Element = CardData.Element.NEUTRAL,
 		arena: StringName = &"") -> BoardLayout:
 	if LAYOUTS.has(arena):
 		return of(arena)
 	var worlds: Array = ELEMENT_LAYOUTS.get(element, WORLDS)
-	var names: Array = worlds[posmod(act - 1, worlds.size())]
+	var world := posmod(act - 1, WORLDS.size())
+	var names: Array = worlds[mini(world, worlds.size() - 1)]
 	return of(names[posmod(floor_number - 1, names.size())])
 
 

@@ -40,15 +40,15 @@ func _build() -> void:
 	var drink := PlaceChoice.new().setup("water", "Drink", true, 72 if wounded == 0 else 40)
 	drink.name = "Drink"
 	if wounded == 0:
-		drink.add_line("+%d%%" % rules.well_heal_percent, "heart")
+		drink.add_line("+%d%%" % rules.heal_percent, "heart")
 	else:
-		drink.add_heal_lines(rules.well_heal_percent / 100.0)
+		drink.add_heal_lines(rules.heal_percent / 100.0)
 	if _healed:
 		drink.add_line("Done", "", UiKit.MUTED)
 	else:
-		drink.add_price(rules.well_heal_price)
-	drink.tooltip_text = "Heal you and all your heroes %d%%." % rules.well_heal_percent
-	drink.disabled = _healed or RunState.gold < rules.well_heal_price
+		drink.add_price(rules.heal_price)
+	drink.tooltip_text = "Heal you and all your heroes %d%%." % rules.heal_percent
+	drink.disabled = _healed or RunState.gold < rules.heal_price
 	drink.pressed.connect(_heal)
 	row.add_child(drink)
 	for i in _blessings.size():
@@ -72,7 +72,7 @@ func _build() -> void:
 
 
 func _heal() -> void:
-	if RunState.well_heal():
+	if RunState.buy_heal():
 		Sfx.play("coin")
 		_healed = true
 		_message = "The water mends your wounds."

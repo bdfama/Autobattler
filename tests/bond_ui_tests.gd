@@ -47,7 +47,6 @@ func _camp(ids: Array = ["aegis_01", "pyroclast"]) -> Array[CardInstance]:
 	if t.root.get_node("CardDB").library.encounters.is_empty():
 		t.root.get_node("CardDB").reload()
 	state.start_run(t.lib.classes[&"warrior"], 7)
-	state.world_picks = 1 # Two hero slots.
 	state.board.clear()
 	state.deck.clear()
 	var heroes: Array[CardInstance] = []
@@ -56,10 +55,8 @@ func _camp(ids: Array = ["aegis_01", "pyroclast"]) -> Array[CardInstance]:
 		hero.origin = state.offered_origin(hero.data)
 		state.deck.append(hero)
 		heroes.append(hero)
-	for node: int in state.map.size():
-		if state.map[node].type == MapNode.Type.REST:
-			state.current_node = node
-			break
+	state.map[0].type = MapNode.Type.REST # Campfires are not on the map any more.
+	state.current_node = 0
 	return heroes
 
 
