@@ -47,6 +47,11 @@ func _test_arrival() -> void:
 	t.check(hero.perks.size() == 2 and hero.hero_moves().any(func(m: HeroMoveData) -> bool: return m.is_ultimate()),
 			"a choice for every level and the ULTIMATE: %d" % hero.perks.size())
 
+	_fresh([])
+	run_state.acquire(data)
+	hero = run_state.find_instance(data)
+	t.check(hero.level == 1 and hero.perks.size() == 1 and run_state.pending_level_ups.is_empty(), "a bought level 1 hero has no menu")
+
 
 func _test_retrain() -> void:
 	var hero := _fresh(["wildspark"])[0]
