@@ -798,6 +798,8 @@ func start() -> Array[Dictionary]:
 	# Set directly: it is what the unit brings, not Block that somebody gave.
 	for unit: BattleUnit in units + ([commander] as Array[BattleUnit]):
 		unit.block += int(unit.start_block + 0.001)
+		if unit.team == Team.PLAYER:
+			unit.block = mini(unit.block, rules.max_block)
 	for relic in relics:
 		for effect in relic.effects:
 			if effect != null:
@@ -4000,6 +4002,8 @@ func gain_block(target: BattleUnit, amount: int) -> void:
 	amount = _scaled(amount)
 	if relic_rules != null:
 		amount = relic_rules.block_amount(self, _caster, target, amount)
+	if target.team == Team.PLAYER:
+		amount = clampi(rules.max_block - target.block, 0, amount)
 	target.block += amount
 	var giver := _caster if _caster != null else target
 	giver.stats["shield"] += amount

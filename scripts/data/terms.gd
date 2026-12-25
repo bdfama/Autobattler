@@ -8,7 +8,7 @@ const TEXT := {
 	"Mult": "Multiplies all damage of your side. Grows with every fitting card, back to x1 after a break or a Detonate.",
 	"Strength": "Every hit deals 1% more damage per point of Strength.",
 	"Crit": "Chance in % that an attack deals 50% more damage.",
-	"Block": "Each point stops one hit completely. Stays until it is used up.",
+	"Block": "Each point stops one hit completely. Your side holds up to 3.",
 	"Regen": "Heals 2 HP per point when the turn ends, then one point less.",
 	"Thorns": "Every hit on this unit deals 1 damage per point back to the attacker.",
 	"Burn": "Loses 3 HP per point when the turn ends. Then all of it is gone.",

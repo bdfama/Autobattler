@@ -1,7 +1,7 @@
 # Twelve terms (Davy, 2026-12-24): how the old rules were converted
 
 **Newer rules (Davy, 2026-12-24 evening) replace what is below where they differ:**
-- Block counts hits: 1 Block turns 1 attack into 0. Sources give 1-4, never a percentage. Overheal gives 1, once per turn.
+- Block counts hits: 1 Block turns 1 attack into 0. Your side holds at most 3 per unit (`rules.max_block`). Sources give 1-4, never a percentage. Overheal gives 1, once per turn.
 - Burn: 3 HP per point when the turn ends, then gone. Poison: 1 HP per point, then 1 point less; 3% more damage taken per point (at most 45%),
   because there is no DEF or MR to lower. Regen: 2 HP per point, then 1 less.
 - Silence is a term again (Power is out): no skill progress for its turns. Water hero skills give it, Earth ones a Stun of half a turn or Weak, Dark ones Weak.

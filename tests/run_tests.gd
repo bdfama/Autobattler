@@ -2415,8 +2415,12 @@ func _test_mult_damage() -> void:
 	sim.lose_hp(hero, 10, "Burn")
 	check(hero.hp == 990, "your side takes no Mult")
 	sim.heal(hero, 4)
-	sim.gain_block(hero, 5)
-	check(hero.hp == 994 and hero.block == 5, "healing and block are not multiplied")
+	hero.block = 0
+	sim.gain_block(hero, 1)
+	check(hero.hp == 994 and hero.block == 1, "healing and block are not multiplied")
+	sim.gain_block(hero, 50)
+	sim.gain_block(foe, 5)
+	check(hero.block == sim.rules.max_block and foe.block >= 5, "your side holds at most max_block, enemies more")
 	# Lifesteal works with the amount before the Mult.
 	sim.add_mod(hero, "test", {"lifesteal": 50.0}, 60.0)
 	hero.hp = 900
