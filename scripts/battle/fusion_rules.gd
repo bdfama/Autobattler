@@ -340,12 +340,12 @@ func _end(sim: BattleSim, effect: Dictionary) -> void:
 		&"move":
 			moves.finish(self, sim, effect)
 		&"dawn":
-			for hero in heroes:
+			for hero in HealRules.with_you(sim, heroes):
 				sim.heal(hero, HeroSkill.amount(made["power"], data.value("heal_power"), 1.0), unit)
 		&"fortress":
 			var total: float = effect["taken"] * data.value("share") / 100.0
 			if total >= 1.0:
-				for hero in heroes:
+				for hero in HealRules.with_you(sim, heroes):
 					sim.heal(hero, maxi(int(round(total / heroes.size())), 1), unit)
 			for foe in sim.living(BattleSim.Team.ENEMY):
 				if foe.target == unit:

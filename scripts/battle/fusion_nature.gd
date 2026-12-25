@@ -66,7 +66,7 @@ func _tide(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 			return
 	var heroes := sim.living(BattleSim.Team.PLAYER)
 	core.step(sim, made, "wave", heroes, [])
-	for hero in heroes:
+	for hero in HealRules.with_you(sim, heroes):
 		sim.heal(hero, _amount(made, "heal_power"), unit)
 
 

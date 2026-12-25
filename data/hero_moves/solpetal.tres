@@ -12,5 +12,5 @@ stat = &""
 pick = 0
 combo_type = 2
 cost = 2
-description = "No hero can die this turn. After that every hero has full HP."
+description = "No hero can die this turn. After that all heroes and David have full HP."
 values = {}

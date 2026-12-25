@@ -10,7 +10,7 @@ script = ExtResource("2")
 rule = &"tidal_rain"
 values = {"damage": 7.0, "max": 70.0, "heal": 3.0}
 per_world = Array[String](["damage", "max", "heal"])
-text = "Every Water card makes it rain: Water hits deal +{damage} damage per world for the rest of the fight (at most +{max} per world), and your team heals {heal} HP per world."
+text = "Every Water card makes it rain: Water hits deal +{damage} damage per world for the rest of the fight (at most +{max} per world), and all heroes and David heal {heal} HP per world."
 needs = "element:1|cards:1"
 on_dice = false
 

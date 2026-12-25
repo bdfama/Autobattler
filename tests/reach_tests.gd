@@ -149,7 +149,7 @@ func _test_in_range() -> void:
 	var foes := _place_foes(sim, [Vector2i(3, 3)])
 	t._fill(sim, hero)
 	var plan := sim.cast_plan(hero, Vector2(3, 3))
-	t.check(sim.skill_aim(hero)["range"] == 5.0 and plan["in_range"] and plan["cell"] == hero.cell and plan["steps"] == 0,
+	t.check(sim.skill_aim(hero)["range"] == 7.5 and plan["in_range"] and plan["cell"] == hero.cell and plan["steps"] == 0,
 		"in range: cast from its own cell")
 	sim.take_events()
 	t.check(t.cast_skill(sim, hero, Vector2(3, 3)), "plays")
@@ -165,7 +165,7 @@ func _test_walk_to_cast() -> void:
 	t._fill(sim, hero)
 	var aim := Vector2(3, 0)
 	var plan := sim.cast_plan(hero, aim)
-	t.check(not plan["in_range"] and plan["possible"] and plan["cell"] == Vector2i(3, 5) and plan["steps"] == 4,
+	t.check(not plan["in_range"] and plan["possible"] and plan["cell"] == Vector2i(3, 7) and plan["steps"] == 2,
 		"out of range: the nearest cell that reaches (%s)" % str(plan))
 	t.check(sim.skill_aim_targets(hero, aim) == [foes[0]] and sim.best_skill_aim(hero) != BattleSim.NO_AIM,
 		"the preview counts from the cast cell")

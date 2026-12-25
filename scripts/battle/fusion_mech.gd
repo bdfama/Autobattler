@@ -85,7 +85,7 @@ func _repair_swarm(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var heroes := sim.living(BattleSim.Team.PLAYER)
 	core._announce(sim, made, heroes, _cells_of(heroes), data.value("turns"))
 	core._last(sim, made, &"swarm", data.value("turns"))
-	for hero in heroes:
+	for hero in HealRules.with_you(sim, heroes):
 		sim.heal(hero, _amount(made, "heal_power"), unit)
 
 

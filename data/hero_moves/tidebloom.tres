@@ -12,5 +12,5 @@ stat = &"magic"
 pick = 0
 charge = 3
 combo_type = 0
-description = "Bring back a fallen hero with {percent}% HP, once per fight. After that: heal all heroes for {heal} {heal_sum}."
+description = "Bring back a fallen hero with {percent}% HP, once per fight. After that: heal all heroes and David for {heal} {heal_sum}."
 values = {"percent": 40.0, "heal_power": 2.0}
