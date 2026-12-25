@@ -2673,7 +2673,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 	for foe in foes:
 		_trigger_mark = skill.get("trigger", false)
 		_amplify_mark = skill.get("amplify", false)
-		_deal_skill_damage(unit, foe, HeroSkill.damage(power, skill["damage"], share), hero_class.magic_damage)
+		_deal_skill_damage(unit, foe, HeroSkill.exact_damage(power, skill["damage"], share), hero_class.magic_damage)
 		_trigger_mark = false
 		_amplify_mark = false
 		if finished or not foe.is_alive():
@@ -2749,7 +2749,7 @@ func _merged_power(unit: BattleUnit, of_part: bool) -> float:
 	return unit.total_skill_power(rules, of_part)
 
 
-func _deal_skill_damage(source: BattleUnit, target: BattleUnit, amount: int, magic: bool) -> void:
+func _deal_skill_damage(source: BattleUnit, target: BattleUnit, amount: float, magic: bool) -> void:
 	_magic = magic
 	deal_damage(source, target, amount)
 	_magic = false
@@ -2857,7 +2857,7 @@ func _tick_regen(unit: BattleUnit) -> void:
 	if hp_regen > 0.0:
 		unit.regen_pool += unit.max_hp * hp_regen / 100.0
 		# In small portions, so the board does not fill up with +1's.
-		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 30.0) and wants_heal(unit):
+		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 6.0) and wants_heal(unit):
 			var previous_source := _source
 			_source = {}
 			if relic_rules != null and (unit.bonus_of("regen") > 0.0 or unit.bonus_of("regenp") > 0.0):
@@ -3518,12 +3518,12 @@ func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> Ba
 
 ## `basic_attack` hits can crit. The attacker's Strength raises every hit.
 ## `options` come from hit_options() for card and ability effects.
-func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_attack: bool = false,
+func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_attack: bool = false,
 		options: Dictionary = {}) -> void:
 	if not target.is_alive() or target.companion or target.flags.has("wake"):
 		return
 	if target.summoned:
-		fusion_rules.hurt_summon(self, source, target, int(round(_scaled(amount) * source.strength_factor())))
+		fusion_rules.hurt_summon(self, source, target, int(round(_scaled_hit(amount) * source.strength_factor())))
 		return
 	if perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target):
 		_emit("miss", {"source": source.id, "target": target.id})
@@ -3531,7 +3531,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	var element: int = _current_element if _current_element >= 0 else int(source.element)
 	if relic_rules != null:
 		element = relic_rules.hit_element(self, source, element, basic_attack)
-	var damage := _scaled(amount) * source.strength_factor()
+	var damage := _scaled_hit(amount) * source.strength_factor()
 	if source.get_status(BattleUnit.Status.WEAK) > 0:
 		damage *= rules.weak_factor
 	# A direct hit of the spell itself: not of a reaction, a relic or a pair skill on the way.
@@ -3572,7 +3572,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 			damage *= forced
 		damage *= tile_rules.damage_factor(self, source, target, _reacting)
 		if _magic and not basic_attack and not _reacting:
-			tile_rules.note_skill_hit(source, target, amount, element)
+			tile_rules.note_skill_hit(source, target, roundi(amount), element)
 	if relic_rules != null:
 		damage *= relic_rules.damage_factor(self, source, target, element, basic_attack)
 		if basic_attack and not crit:
@@ -3586,6 +3586,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 		wheel = 1.0
 	damage = _target_side(damage, source, target, element, options, wheel)
 	var total := maxi(int(round(damage)), 0)
+	# What rounding cut off comes back under the Mult, so a hit is only rounded once.
+	var rest := damage - total
 	if fusion_rules != null:
 		total = fusion_rules.incoming(self, source, target, total)
 	if relic_rules != null:
@@ -3599,7 +3601,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: int, basic_atta
 	# The Mult goes in here, once. Whatever derives from this hit (healing, reflects, relics)
 	# gets the amounts without it.
 	var unmultiplied := total
-	total = int(round(total * _mult_factor(source, target)))
+	if total > 0:
+		total = maxi(int(round((total + rest) * _mult_factor(source, target))), 0)
 	if perk_rules != null and perk_rules.guard(self, source, target, total - target.block):
 		total = 0
 	if bond_rules != null:
@@ -3813,7 +3816,7 @@ func relic_damage(source: BattleUnit, target: BattleUnit, amount: int, element: 
 
 ## A hit of a fusion skill, apart from whatever is resolving. `reacted` says whether this cast
 ## already set off its reaction; returns that for the next hit. Without `marks` it leaves none.
-func isolated_hit(source: BattleUnit, target: BattleUnit, amount: int, element: int, magic: bool,
+func isolated_hit(source: BattleUnit, target: BattleUnit, amount: float, element: int, magic: bool,
 		from: Dictionary, reacted: bool, marks: bool) -> bool:
 	if finished or not target.is_alive():
 		return reacted
@@ -3857,6 +3860,17 @@ func reaction_name() -> String:
 
 func is_magic() -> bool:
 	return _magic
+
+
+## _scaled() for a hit, which is not rounded yet.
+func _scaled_hit(amount: float) -> float:
+	if tile_rules != null and amount > 0.0:
+		amount = tile_rules.echo_hit(amount)
+	if _repeat_factor != 1.0 and amount > 0.0:
+		amount = maxf(amount * _repeat_factor, 1.0)
+	if not _reacting or amount <= 0.0:
+		return amount
+	return maxf(amount * (1.0 if _full_reaction else rules.reaction_power) * _reaction_factor, 1.0)
 
 
 ## Damage, healing, block and status amounts while a reaction resolves.

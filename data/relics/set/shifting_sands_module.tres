@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"shifting_sands"
-values = {"every": 5.0, "block": 60.0, "crit": 20.0, "cost_delay": 0.3}
+values = {"every": 5.0, "block": 12, "crit": 20.0, "cost_delay": 0.3}
 mods = Array[Dictionary]([])
 text = "Every turn your heroes swap places, gain Block and +{crit}% Crit for a short time. The swap delays their attack a little."
 growth = 0

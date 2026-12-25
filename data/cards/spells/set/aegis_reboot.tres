@@ -8,14 +8,14 @@
 
 [sub_resource type="Resource" id="Spec_1"]
 script = ExtResource("heal_effect")
-amount = 140
-per_level = 40
+amount = 28
+per_level = 8
 target = 4
 
 [sub_resource type="Resource" id="Spec_2"]
 script = ExtResource("block_effect")
-amount = 80
-per_level = 30
+amount = 16
+per_level = 6
 max_hp_percent = 10.0
 target = 4
 

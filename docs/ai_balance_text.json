@@ -2,7 +2,7 @@
   "rules_text": [
     ["goal", "WispHalo is a roguelite deckbuilder autobattler for one player. A run is 2 worlds of 10 floors each, one boss on floor 10 of every world. Clearing the second boss is a won run (an endless mode follows, ignore it)."],
     ["players", "The Warrior (sheet PLAYERS) puts heroes on a board. The Mage places no heroes: the Mage fights alone with spells, merges spells, places totems and gets the skill cards of companions (heroes beside the board)."],
-    ["player_hp", "Warrior 100 HP, Mage 90 HP, kept between fights. In a fight 1 HP counts as 7 points: an enemy hit of 70 points costs 10 HP. At 0 HP the run is over. HP is back to full at the start of a new world."],
+    ["player_hp", "Warrior 100 HP, Mage 90 HP, kept between fights. In a fight 1 HP counts as 1.4 points: an enemy hit of 14 points costs 10 HP. At 0 HP the run is over. HP is back to full at the start of a new world."],
     ["amounts_for_the_player", "Texts about the player show HP (Barrier: 22 block), the effects_json of the same card shows points (150). Heroes and enemies always count in points."],
     ["board", "7 columns x 10 rows: 5 rows for enemies, 5 for you (2 front, 1 middle, 2 back). A hero that stands in the zone of its class has zone_bonus more attack."],
     ["turn", "A fight goes in turns. In the planning phase nothing moves: you play cards. After End turn everybody fights at the same time for turn_seconds (5 seconds). Every duration of 5 seconds is 1 turn."],

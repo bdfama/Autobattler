@@ -14,8 +14,8 @@ target = 9
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("terms_block_effect")
-amount = 300
-per_level = 90
+amount = 60
+per_level = 18
 target = 9
 
 [resource]

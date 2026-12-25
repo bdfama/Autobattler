@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_damage")
-amount = 121
+amount = 24
 per_level = 0
 target = 6
 
@@ -20,8 +20,8 @@ block_percent = 18
 art = ExtResource("9_art")
 unit_class = 2
 preferred_zone = 2
-max_hp = 330
-attack = 40
+max_hp = 66
+attack = 8
 attack_interval = 1.4
 attack_range = 4
 ability_name = "Sunpiercer"

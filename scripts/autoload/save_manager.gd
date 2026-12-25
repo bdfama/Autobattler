@@ -383,7 +383,7 @@ func save_game() -> void:
 		push_error("Could not write save file: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.store_string(JSON.stringify({
-		"version": 3,
+		"version": 4,
 		"gems": gems,
 		"unlocked_cards": Array(unlocked_cards),
 		"saved_decks": _decks_to_json(),
@@ -460,6 +460,9 @@ func load_game() -> void:
 	if saved_records is Dictionary:
 		for key: String in saved_records:
 			records[key] = int(saved_records[key])
+	# Profiles before version 4 count damage five times as big.
+	if int(data.get("version", 4)) < 4 and records.has("damage"):
+		records["damage"] = roundi(records["damage"] / 5.0)
 	battle_speed = float(data.get("battle_speed", 1.0))
 	if battle_speed not in [1.0, 2.0, 4.0]:
 		battle_speed = 1.0

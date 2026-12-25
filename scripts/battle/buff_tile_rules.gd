@@ -108,7 +108,7 @@ func on_start(sim: BattleSim) -> void:
 		_report(sim, unit)
 		if unit.tile.rule == &"start_block":
 			var credited := _credit(sim, unit)
-			sim.gain_block(unit, int(_value(unit, "block") + unit.max_hp * _value(unit, "block_percent") / 100.0))
+			sim.gain_block(unit, roundi(_value(unit, "block") + unit.max_hp * _value(unit, "block_percent") / 100.0))
 			sim._source = credited
 
 
@@ -247,6 +247,13 @@ func end_cast(sim: BattleSim, previous: Dictionary) -> void:
 	_cast = previous
 
 
+## echo_scale() for a hit, which is not rounded yet.
+func echo_hit(amount: float) -> float:
+	if _cast.is_empty() or _cast["echo"] == 1.0:
+		return amount
+	return maxf(amount * _cast["echo"], 1.0)
+
+
 ## Power of an echo: damage, healing, block and status amounts.
 func echo_scale(amount: int) -> int:
 	if _cast.is_empty() or _cast["echo"] == 1.0:
@@ -362,7 +369,7 @@ func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 		if not _has(hero, &"guardian") or not hero.is_alive() or hero.flags.has("wake") \
 				or BattleSim.cells_apart(hero.cell, target.cell) > 1:
 			continue
-		var moved := int(amount * _value(hero, "share") / 100.0)
+		var moved := roundi(amount * _value(hero, "share") / 100.0)
 		if moved > 0:
 			sim.lose_hp(hero, maxi(int(round(moved * (1.0 - _value(hero, "less") / 100.0))), 1), "Guard", source)
 		return amount - moved
@@ -508,14 +515,14 @@ func save(sim: BattleSim, unit: BattleUnit) -> void:
 
 ## True while healing above full HP still does something for this hero.
 func overheals(unit: BattleUnit) -> bool:
-	return _has(unit, &"overheal_block") and unit.block < int(unit.max_hp * _value(unit, "cap") / 100.0)
+	return _has(unit, &"overheal_block") and unit.block < roundi(unit.max_hp * _value(unit, "cap") / 100.0)
 
 
 ## Turns overheal into block; returns what is left of it.
 func overheal(sim: BattleSim, unit: BattleUnit, over: int) -> int:
 	if over <= 0 or not overheals(unit):
 		return over
-	var gain := mini(over, int(unit.max_hp * _value(unit, "cap") / 100.0) - unit.block)
+	var gain := mini(over, roundi(unit.max_hp * _value(unit, "cap") / 100.0) - unit.block)
 	unit.block += gain
 	unit.stats["shield"] += gain
 	var credited := _credit(sim, unit)

@@ -1,17 +1,21 @@
 class_name PlayerHp
 extends RefCounted
-## The Player has about 100 HP, heroes and enemies have many hundreds. A fight counts the
-## Player's HP in points, SCALE points for 1 HP, so all the fight's numbers work on the Player too.
-## RunState, card texts and screens use HP; BattleSim, its events and effect amounts use points.
+## The Player has about 100 HP. A fight counts the Player's HP in points, 7 points for every
+## 5 HP, so all the fight's numbers work on the Player too. RunState, card texts and screens
+## use HP; BattleSim, its events and effect amounts use points.
 
-const SCALE := 7
+## Points per HP.
+const SCALE := 1.4
+## SCALE as a fraction, so turning HP into points and back never drifts.
+const _POINTS := 7
+const _HP := 5
 
 
-## HP of the run to points of a fight.
+## HP of the run to points of a fight. Rounded down, so to_hp() gives the same HP back.
 static func to_points(hp: int) -> int:
-	return hp * SCALE
+	return floori(float(hp * _POINTS) / _HP)
 
 
 ## Points of a fight to the HP that is shown and kept. Anything above 0 is at least 1.
 static func to_hp(points: int) -> int:
-	return ceili(float(points) / SCALE)
+	return ceili(float(points * _HP) / _POINTS)
