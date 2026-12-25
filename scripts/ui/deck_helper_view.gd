@@ -334,6 +334,7 @@ func _preview(card: CardData, count: int) -> Control:
 		var view := CardView.new().setup(card, 1, false)
 		var info := view._face_info()
 		view.free()
+		info["chip"] = "" # Every card of a new deck is level 1.
 		box.add_child(CardFace.make(info, CARD_WIDTH, CardLook.for_class(_player_class)))
 	else:
 		var words := VBoxContainer.new()
