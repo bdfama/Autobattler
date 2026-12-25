@@ -49,7 +49,7 @@ static func _gives_spare(run: Node, card: CardData) -> bool:
 	# Only heroes and spells: items and skills are always open, so their copies are worth nothing.
 	return SaveManager.owns(card) and card.in_reward_pool \
 			and (card.kind == CardData.Kind.HERO and not card.is_totem() or card.is_castable()) \
-			and not card.is_merged_spell() and not run.player_class.own_cards.has(card)
+			and not card.is_merged_spell() and (run.player_class == null or not run.player_class.own_cards.has(card))
 
 
 ## The cards you have a spare of; SaveManager.spare_count() says how many.
