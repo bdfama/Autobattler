@@ -294,14 +294,23 @@ static func stacks(cards: Array) -> Array:
 
 func _build_deck() -> void:
 	var column := _scroll_column()
+	var full := not RunState.has_spell_merge_room()
+	if RunState.player_class != null and RunState.player_class.merges_spells:
+		var room := UiKit.label(SpellMergePicker.room_text() + (". " + RunState.NO_SPELL_ROOM if full else ""), 16,
+			UiKit.WORSE if full else UiKit.GOLD)
+		room.name = "MergeRoom"
+		room.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(room)
 	if SpellMergePicker.possible():
 		var left := RunState.merges_left
 		var merge := UiKit.primary_button("Merge spells (%d left)" % left, func() -> void:
 			SpellMergePicker.open(self, func(_kept: CardInstance, _gone: CardInstance) -> void: show_tab(Tab.DECK)), 240)
-		merge.disabled = left == 0
+		merge.disabled = left == 0 or full
 		merge.name = "MergeSpells"
 		merge.tooltip_text = "Two spells become one much stronger spell that does the work of both.\nYour own cards can't merge. You get one merge after each fight." if left > 0 \
 			else "You can merge again after the next fight."
+		if full:
+			merge.tooltip_text = RunState.NO_SPELL_ROOM
 		merge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(merge)
 	var search := DeckShare.search_field("", 320, func(text: String) -> void: _search(column, text))
@@ -414,7 +423,7 @@ func _build_relics() -> void:
 		for affliction in RunState.afflictions:
 			var info := OfferPopup.relic_info(affliction)
 			info.merge({"price": -1, "rarity": -1, "kind": "Curse",
-				"strip": [["curse", "Curse", "Until a campfire purifies you"]]}, true)
+				"strip": [["curse", "Curse", "Cleanse it in the shop"]]}, true)
 			_tint(_relic_tile(grid, affliction, info), CURSE_TINT)
 
 

@@ -3,11 +3,10 @@ extends RefCounted
 ## Words and icons for the choices the map announces (RunState.choices_ahead).
 
 ## The choices named on the map itself and shown in gold.
-const HEADLINE: Array[StringName] = [&"hero", &"spells", &"recruit", &"fallen"]
-const TEXTS := {&"hero": "Select hero + slot", &"spells": "Extra spells", &"recruit": "Recruit hero", &"tile": "Buff tile", &"totem": "Totem",
-	&"relic": "Relic", &"recipe": "Recipe page", &"fallen": "Buy back hero"}
-const ICONS := {&"hero": "hero", &"spells": "skill", &"recruit": "hero", &"tile": "slot", &"totem": "magic", &"recipe": "level",
-	&"reward": "skill", &"fallen": "heart"}
+const HEADLINE: Array[StringName] = [&"hero", &"spells"]
+const TEXTS := {&"hero": "Select hero + slot", &"spells": "Extra spell", &"tile": "Buff tile", &"totem": "Totem",
+	&"relic": "Relic", &"recipe": "Recipe page"}
+const ICONS := {&"hero": "hero", &"spells": "skill", &"tile": "slot", &"totem": "magic", &"recipe": "level", &"reward": "skill"}
 const RELIC_ICON := "res://art/map/node_treasure.png"
 
 
@@ -42,9 +41,7 @@ static func sentence(choice: Dictionary) -> String:
 		&"hero":
 			said = "you get one more hero slot on the board and choose a new hero."
 		&"spells":
-			said = "you choose %d spells: new ones for your deck, or a level for one you have." % CardDB.rules.place_spells
-		&"recruit":
-			said = "a new hero wants to join after you beat the elite."
+			said = "you choose an extra spell and can merge one more spell."
 		&"tile":
 			said = "after you beat the boss you choose a buff tile for your board."
 		&"totem":
@@ -55,28 +52,11 @@ static func sentence(choice: Dictionary) -> String:
 			said = "after this fight you choose a recipe page."
 		&"reward":
 			said = "after this fight you choose your reward."
-		&"fallen":
-			said = "a fallen hero can be bought back in this shop."
 	return "%s: %s" % [text(choice), said]
 
 
 static func headlines(choices: Array) -> Array:
 	return choices.filter(func(c: Dictionary) -> bool: return HEADLINE.has(c["id"]))
-
-
-## The short tag of a stop on the map: "" without a headline choice.
-static func tag(choices: Array) -> String:
-	var found := headlines(choices)
-	if found.is_empty():
-		return ""
-	if found.size() > 1:
-		return "Spells + hero" if found[0]["id"] == &"spells" else "2 heroes"
-	match found[0]["id"]:
-		&"hero":
-			return "Select hero" # The slot is on the card and in the tooltip.
-		&"fallen":
-			return "Buy back"
-	return text(found[0])
 
 
 ## Lines for a stop's tooltip: everything you choose there, then the headline choices explained.

@@ -37,7 +37,7 @@ static func open_offer(host: Control, p_closable: bool = false) -> RecipePagePic
 	if RunState.current_node >= 0:
 		match RunState.map[RunState.current_node].type:
 			MapNode.Type.ELITE:
-				picker._why = "Elite defeated"
+				picker._why = "Epic defeated"
 			MapNode.Type.BOSS:
 				picker._why = "Boss defeated"
 	host.add_child(picker)

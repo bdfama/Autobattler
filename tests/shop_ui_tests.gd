@@ -25,7 +25,6 @@ func run() -> void:
 	await _test_treasure()
 	await _test_gifts()
 	await _test_take_each()
-	await _test_elite_cards()
 	await _test_leave_warns()
 	await _test_fullest()
 	await _test_lock()
@@ -151,10 +150,11 @@ func _test_gifts() -> void:
 				if not expected.has(group):
 					expected.append(group)
 			var label := "%s %s" % [class_id, MapNode.Type.keys()[type]]
-			t.check(_gifts(screen) == expected and expected.has("card"), "shop ui: gifts after %s: %s" % [label, _gifts(screen)])
+			t.check(_gifts(screen) == expected and expected.has("card") == (type != MapNode.Type.ELITE), "shop ui: gifts after %s: %s" % [label, _gifts(screen)])
 			t.check(_overlays(screen).is_empty(), "shop ui: nothing opens by itself after %s" % label)
 			if type == MapNode.Type.ELITE:
-				t.check(expected.has("relic") and expected.has("hero"), "shop ui: an elite gives a relic and a hero (%s)" % label)
+				t.check(expected.has("relic") and expected.has("recipe") and not expected.has("hero"),
+					"shop ui: an Epic gives a relic and a recipe page (%s)" % label)
 			if type == MapNode.Type.BOSS:
 				t.check(expected.has("relic") and expected.has("totem" if class_id == &"mage" else "tile"),
 					"shop ui: a boss gives a relic and a tile or totem (%s)" % label)
@@ -227,7 +227,9 @@ func _test_take_each() -> void:
 	t.check(state.totem_offer.is_empty() and state.deck.size() >= deck and not _gifts(screen).has("totem"), "shop ui: a free totem")
 	await _close(screen)
 
-	screen = await _win(MapNode.Type.ELITE)
+	screen = await _win(MapNode.Type.FIGHT)
+	state._queue_pick(&"recruit", &"elite")
+	screen._build()
 	var waiting: int = state.pending_picks.size()
 	await _press_gift(screen, "hero")
 	var picks := _overlays(screen)[0] as PickScreen
@@ -242,22 +244,6 @@ func _test_take_each() -> void:
 			child.free()
 	t.check(state.pending_picks.size() == waiting - 1 and screen._message != ""
 			and screen.get_children().all(func(c: Node) -> bool: return not c is PickScreen), "shop ui: a free hero, back in the shop")
-	await _close(screen)
-
-
-func _test_elite_cards() -> void:
-	var screen := await _win(MapNode.Type.ELITE)
-	var options: int = screen._free_offer(&"card")["options"].size()
-	t.check(_words(screen, "card") == "Card · 2 of %d" % options, "shop ui: two cards after an elite (%s)" % _words(screen, "card"))
-	await _take_first(screen, "card", "Reward_*")
-	t.check(screen._choice != null and screen._choice.title_text() == "Choose 1 more"
-			and screen._choice.find_children("Reward_*", "Control", true, false).size() == options - 1, "shop ui: the choice stays for the second")
-	screen._choice.close()
-	await t.process_frame
-	await _take_first(screen, "card", "Reward_*")
-	await t.process_frame
-	t.check(not _gifts(screen).has("card") and not screen.get_children().any(func(c: Node) -> bool: return c is FreeChoice),
-			"shop ui: the gift is gone after the last card")
 	await _close(screen)
 
 
@@ -301,7 +287,7 @@ func _test_fullest() -> void:
 	for i in 3:
 		state.afflictions.append(curses[i])
 	state.world_unlocks.assign(db.all_cards().slice(0, 5))
-	state.last_curse_text = "The elite cursed your deck: Heavy Burden"
+	state.last_curse_text = "The Epic cursed your deck: Heavy Burden"
 	_add_offers(screen)
 	state._queue_pick(&"deck_spell", &"places")
 	state._queue_pick(&"recruit", &"elite")

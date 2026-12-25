@@ -89,14 +89,15 @@ func _test_reasons() -> void:
 	var host := Control.new()
 	t.root.add_child(host)
 	var picks: GDScript = load("res://scripts/ui/pick_screen.gd")
-	var places := "Place 3 reached: a new slot, and a new hero joins"
-	for case: Array in [[&"deck_hero", &"start", "Select hero", "Your first hero"],
+	var places := "A new slot, and a new hero joins"
+	for case: Array in [[&"deck_hero", &"start", "Select hero", "Pick your second hero"],
 			[&"deck_skill", &"start", "Select skill", "Your first skill: it goes in a hero's slot"],
 			[&"deck_hero", &"places", "Select hero", places],
 			[&"deck_hero", &"boss", "Select hero", "World 1 cleared: a new slot, and a new hero joins"],
-			[&"deck_spell", &"places", "Select spell", "Place 3 reached: extra spells for your deck"],
+			[&"deck_spell", &"places", "Select spell", "An extra spell for your deck"],
+			[&"deck_spell", &"boss", "Select spell", "World 1 cleared: an extra spell, and room to merge one more"],
 			[&"deck_hero", &"fallen", "Select hero", "Bo fell: choose who takes the place"],
-			[&"recruit", &"elite", "Recruit hero", "Elite defeated: a hero wants to join you"],
+			[&"recruit", &"elite", "Recruit hero", "Epic defeated: a hero wants to join you"],
 			[&"recruit", &"campfire", "Recruit hero", "Around the campfire: a hero wants to join you"],
 			[&"recruit", &"", "Recruit hero", ""]]:
 		state.pending_picks.clear()
@@ -108,7 +109,15 @@ func _test_reasons() -> void:
 		t.check((screen.find_child("SkipPick", true, false) != null) == (case[0] in [&"recruit", &"deck_spell"]), "what can be skipped")
 		t.check(screen.find_child("Count", true, false) == null, "one choice needs no count")
 		screen.free()
+	state.pending_picks.clear()
+	state._queue_pick(&"deck_hero", &"start")
+	state._queue_pick(&"deck_hero", &"start")
+	var first: Control = picks.open_pick(host)
+	t.check(_text(first, "Why") == "Pick your first hero", "of two hero picks the first says so")
+	first.free()
+	state.pending_picks.clear()
 	state._queue_pick(&"recruit", &"campfire")
+	state._queue_pick(&"deck_skill", &"start")
 	var two: Control = picks.open_pick(host)
 	t.check(_text(two, "Count") == "Choice 1 of 2", "two wait")
 	host.free()

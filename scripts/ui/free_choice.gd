@@ -12,6 +12,8 @@ var offer: Dictionary
 var _take: Callable
 var _total: int = 1
 var _body: Control
+## Set: the offer can't wait. "Take nothing" calls it instead of closing.
+var leave: Callable
 
 
 func setup(p_offer: Dictionary, total_picks: int, take: Callable) -> FreeChoice:
@@ -39,7 +41,7 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_cancel") and not leave.is_valid():
 		get_viewport().set_input_as_handled()
 		close()
 
@@ -85,9 +87,12 @@ func refresh() -> void:
 		column.add_child(note)
 	var foot := _row(column, 20)
 	foot.add_child(TeamScreen.deck_button(self))
-	var shut := UiKit.button("Close", close, 140)
+	var shut := UiKit.button("Take nothing" if leave.is_valid() else "Close", func() -> void:
+		if leave.is_valid():
+			leave.call()
+		close(), 180 if leave.is_valid() else 140)
 	shut.name = "CloseChoice"
-	shut.tooltip_text = "Back to the shop. The offer stays."
+	shut.tooltip_text = "Go on without it." if leave.is_valid() else "Back to the shop. The offer stays."
 	foot.add_child(shut)
 
 

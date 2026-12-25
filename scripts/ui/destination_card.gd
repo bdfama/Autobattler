@@ -1,56 +1,90 @@
 class_name DestinationCard
 extends Button
-## One stop in the carousel of the Destination screen: a picture of the place and, below it,
-## the node icon and what it gives. Big and bright when selected, small and dimmed else.
+## One of the four fights of a world on the map: role, picture, enemies, the rule of a boss and
+## what you get. The next fight is raised and has the "Fight" button (and "Skip" when it can be
+## skipped); won and skipped ones are dimmed, later ones calmer. Pressing the card fights.
 
-const BIG := Vector2(320, 346)
-const SMALL := Vector2(228, 286)
-const EDGE := 14.0
-const FOOTER := 60.0
-const ROW := 22.0 ## One line of the choices strip.
-const STRIP_PAD := 8.0
-const DIM := Color(0.52, 0.64, 0.66)
-const LIGHT_FILL := Color("fff0cc")
-const DARK_INK := Color("2b1a10")
-const PLACES := {MapNode.Type.REST: ["res://art/places/campfire.png", Vector2(320, 262)],
-	MapNode.Type.WELL: ["res://art/places/well.png", Vector2(320, 252)]} ## art, what to center on
-## Enemy feet on the island floor, from the middle of the window.
-const SPOTS := {1: [Vector2(0, 26)], 2: [Vector2(-48, 14), Vector2(48, 30)],
-	3: [Vector2(-60, 14), Vector2(58, -6), Vector2(6, 46)]}
+signal fight_chosen
+signal skip_chosen
+
+const WIDTH := 300.0
+const HEIGHT := 468.0
+const RAISE := 8.0
+const PAD := 12.0
+const INNER := WIDTH - PAD * 2.0
+const PICTURE_HEIGHT := 112.0
+const FOOT := 44.0
+const DONE_DIM := Color(0.55, 0.6, 0.62)
+const LATER_DIM := Color(0.8, 0.84, 0.85)
+## Enemy feet on the island floor, from the middle of the picture.
+const SPOTS := {1: [Vector2(0, 0)], 2: [Vector2(-52, -6), Vector2(52, 6)],
+	3: [Vector2(-68, -2), Vector2(62, -14), Vector2(2, 8)]}
+const PACK_WORDS := {&"heroes": "a hero pack", &"cards": "a spell pack", &"recipes": "a recipe pack", &"charms": "a charm pack"}
+const REWARD_WORDS := {&"hero": "Hero slot + hero", &"spells": "Extra spell + merge room", &"tile": "Buff tile",
+	&"totem": "Totem", &"relic": "Relic", &"recipe": "Recipe page", &"reward": "Card"}
 
 var node: MapNode
-var big := false
-var _content: Control
+var state: StringName = &"later" ## &"won", &"skipped", &"next" or &"later".
+
+
+static func state_of(index: int) -> StringName:
+	if RunState.skipped.has(index):
+		return &"skipped"
+	if RunState.visited.has(index):
+		return &"won"
+	return &"next" if RunState.available_nodes().has(index) else &"later"
+
+
+## "90 gold", "a relic" or "a hero pack".
+static func skip_words() -> String:
+	match RunState.skip_bonus.get("id", &"gold"):
+		&"relic":
+			return "a relic"
+		&"pack":
+			return PACK_WORDS[RunState.skip_bonus["pack"]]
+	return "%d gold" % RunState.rules.skip_gold
 
 
 func setup(p_node: MapNode) -> DestinationCard:
 	node = p_node
 	name = "Card_%d" % node.index
+	state = state_of(node.index)
 	focus_mode = Control.FOCUS_NONE
-	mouse_filter = Control.MOUSE_FILTER_PASS # The wheel goes on to the carousel.
-	tooltip_text = RouteMinimap.tooltip(node)
-	set_big(false, true)
+	tooltip_text = WorldInfo.tooltip(node)
+	var next := state == &"next"
+	size = Vector2(WIDTH, HEIGHT + (RAISE if next else 0.0))
+	var style := PixelFrame.create(UiKit.PANEL if next else UiKit.INSET, UiKit.GOLD if next else UiKit.TRIM, 3 if next else 2)
+	var lit := PixelFrame.create(UiKit.DEEP_TEAL, UiKit.GOLD, 3)
+	for look: String in ["normal", "pressed", "disabled"]:
+		add_theme_stylebox_override(look, style)
+	add_theme_stylebox_override("hover", lit if next else style)
+	pressed.connect(func() -> void:
+		if state == &"next":
+			fight_chosen.emit())
+	var column := VBoxContainer.new()
+	column.name = "Column"
+	column.position = Vector2(PAD, 12)
+	column.size = Vector2(INNER, size.y - FOOT - 20.0)
+	column.add_theme_constant_override("separation", 2)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(column)
+	_add_head(column)
+	_add_picture(column)
+	_add_enemies_and_rule(column)
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(gap)
+	if state == &"next" or state == &"later":
+		_add_rewards(column)
+		if node.floor_index == 1:
+			var skip := _line("Skip for: %s" % skip_words(), 17, UiKit.GOLD)
+			skip.name = "SkipBonus"
+			column.add_child(skip)
+	_add_foot()
+	if state == &"won" or state == &"skipped":
+		modulate = DONE_DIM
 	return self
-
-
-func set_big(value: bool, force: bool = false) -> void:
-	if value == big and not force:
-		return
-	big = value
-	size = BIG if big else SMALL
-	var fill := LIGHT_FILL if big else UiKit.PANEL
-	var style := PixelFrame.create(fill, UiKit.TRIM_LIGHT if big else UiKit.TRIM, 3 if big else 2)
-	for state in ["normal", "hover", "pressed"]:
-		add_theme_stylebox_override(state, style)
-	if _content != null:
-		remove_child(_content)
-		_content.queue_free()
-	_content = Control.new()
-	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_content.size = size
-	add_child(_content)
-	_add_picture()
-	_add_footer()
 
 
 ## Gold range of this fight, as RunState.finish_battle rolls it.
@@ -59,121 +93,187 @@ func gold_text() -> String:
 	return "%d-%d" % [node.encounter.gold_min + bonus, node.encounter.gold_max + bonus]
 
 
-## What you get to choose at this stop, along the bottom of the picture; the small card only
-## names the headline choices. Null without any.
-func _choices_strip(window: Vector2) -> Control:
-	var choices: Array = RunState.choices_ahead(node.index).get(node.index, [])
-	if not big:
-		choices = ChoiceKit.headlines(choices)
-	choices = ChoiceKit.of_node(node, choices)
-	var boss := big and node.type == MapNode.Type.BOSS
-	if choices.is_empty() and not boss:
-		return null
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 0)
+func _add_head(column: VBoxContainer) -> void:
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(head)
+	var icon := TextureRect.new()
+	icon.texture = WorldInfo.big_icon_of(node)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(28, 28)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(icon)
+	var role := UiKit.heading(WorldInfo.role_of(node), 24, UiKit.GOLD if state == &"next" else UiKit.INK)
+	role.name = "Role"
+	role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	role.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(role)
+
+
+func _add_enemies_and_rule(column: VBoxContainer) -> void:
+	var encounter := node.encounter
+	if encounter == null:
+		return
+	var title := _line(encounter.display_name, 20, UiKit.INK, UiKit.heading_font())
+	title.name = "PlaceName"
+	column.add_child(title)
+	UiKit.fit_label(title, INNER, 15)
+	var element := HBoxContainer.new()
+	element.name = "Element"
+	element.alignment = BoxContainer.ALIGNMENT_CENTER
+	element.add_theme_constant_override("separation", 6)
+	element.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(element)
+	element.add_child(MultView.element_icon(encounter.main_element(), 20))
+	var said := CardData.element_name(encounter.main_element())
+	var boss := node.type == MapNode.Type.BOSS
+	if boss and encounter.rule != null:
+		said += " · %s" % BossRuleData.form_name(RunState.act)
+	element.add_child(_line(said, 15, UiKit.INK))
+	var enemies := _line(WorldInfo.enemies_text(encounter), 15, UiKit.MUTED)
+	enemies.name = "Enemies"
+	enemies.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	enemies.custom_minimum_size.x = INNER
+	column.add_child(enemies)
 	if boss:
-		_add_chest_lines(rows)
-	if not choices.is_empty():
-		rows.add_child(_strip_label("You choose", UiKit.MUTED, true))
-	var row: HBoxContainer = null
-	var used := 0.0
-	for choice: Dictionary in choices:
-		var said := ChoiceKit.text(choice)
-		var wide := 20.0 + UiKit.TEXT_FONT.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		if row == null or used + 12.0 + wide > window.x - STRIP_PAD * 2.0:
-			row = HBoxContainer.new()
-			row.add_theme_constant_override("separation", 12)
-			row.custom_minimum_size.y = ROW
-			rows.add_child(row)
-			used = wide
-		else:
-			used += 12.0 + wide
-		var entry := HBoxContainer.new()
-		entry.name = "Choice_%s" % choice["id"]
-		entry.add_theme_constant_override("separation", 4)
-		entry.add_child(ChoiceKit.icon(choice["id"]))
-		entry.add_child(_strip_label(said, UiKit.GOLD if ChoiceKit.HEADLINE.has(choice["id"]) else UiKit.INK))
-		row.add_child(entry)
-	var plate := ColorRect.new()
-	plate.name = "Choices"
-	plate.color = Color(UiKit.OUTLINE, 0.82)
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.size = Vector2(window.x, rows.get_child_count() * ROW + 6.0)
-	plate.position = Vector2(0, window.y - plate.size.y)
-	rows.position = Vector2(STRIP_PAD, 3)
-	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for box in rows.find_children("*", "Control", true, false):
-		(box as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_child(rows)
-	return plate
+		var rule := BossRulePanel.create(encounter, RunState.act, INNER)
+		if rule != null:
+			(rule.find_child("Who", true, false) as Control).visible = false # The card says who.
+			rule.mouse_filter = Control.MOUSE_FILTER_PASS
+			column.add_child(rule)
+	if node.type != MapNode.Type.FIGHT:
+		var extra := VBoxContainer.new() # Room for one more line: a boss's ban, an Epic's trick.
+		extra.name = "Extras"
+		extra.custom_minimum_size.y = 20
+		extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(extra)
 
 
-## The boss gives a chest: what raises its class and where you stand.
-func _add_chest_lines(rows: VBoxContainer) -> void:
-	var hint := _strip_label("Chest class: fewer turns, less time", UiKit.GOLD, true)
-	hint.name = "ChestHint"
-	rows.add_child(hint)
+func _add_rewards(column: VBoxContainer) -> void:
+	if node.encounter == null:
+		return
+	var boss := node.type == MapNode.Type.BOSS
+	var flow := HFlowContainer.new()
+	flow.name = "Rewards"
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.add_theme_constant_override("v_separation", 0)
+	flow.custom_minimum_size.x = INNER
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(flow)
+	var gold := _chip(UiKit.icon("coin", 16), gold_text(), UiKit.COIN_COLOR)
+	gold.name = "Gold"
+	flow.add_child(gold)
+	if boss:
+		var chest := _chip(ChoiceKit.icon(&"relic"), "Chest", UiKit.GOLD)
+		chest.name = "ChestHint"
+		chest.tooltip_text = "Relics and cards. Chest class: fewer turns and less time give more."
+		chest.mouse_filter = Control.MOUSE_FILTER_PASS
+		flow.add_child(chest)
+	for choice: Dictionary in RunState.choices_ahead(node.index).get(node.index, []):
+		var id: StringName = choice["id"]
+		if boss and (id == &"relic" or id == &"reward"):
+			continue # In the chest.
+		var chip := _chip(ChoiceKit.icon(id), REWARD_WORDS[id], UiKit.GOLD if ChoiceKit.HEADLINE.has(id) else UiKit.INK)
+		chip.name = "Choice_%s" % id
+		flow.add_child(chip)
+	if not boss:
+		return
+	var heal := _chip(UiKit.icon("heal", 16), "Full heal", UiKit.INK)
+	heal.name = "FullHeal"
+	flow.add_child(heal)
 	var progress := RunState.chest_progress()
 	if progress.is_empty():
 		return
 	var turns: int = progress["turns"]
-	var so_far := _strip_label("Chest so far: %s, %d turn%s, %s" % [ChestRating.letter(progress["grade"]),
-		turns, "" if turns == 1 else "s", ChestView.clock(ceili(progress["seconds"]))], UiKit.INK)
+	var so_far := _line("Chest so far: %s, %d turn%s, %s" % [ChestRating.letter(progress["grade"]),
+		turns, "" if turns == 1 else "s", ChestView.clock(ceili(progress["seconds"]))], 15, UiKit.MUTED)
 	so_far.name = "ChestSoFar"
-	rows.add_child(so_far)
+	column.add_child(so_far)
 
 
-func _strip_label(text: String, color: Color, is_heading: bool = false) -> Label:
-	var l := UiKit.heading(text, 15, color) if is_heading else UiKit.label(text, 15, color)
-	l.custom_minimum_size.y = ROW
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+## "Fight" and "Skip" on the next one, else what became of it.
+func _add_foot() -> void:
+	var y := size.y - FOOT - 8.0
+	if state != &"next":
+		var said: String = {&"won": "Won", &"skipped": "Skipped", &"later": ""}[state]
+		if said != "":
+			var done := _line(said, 26, UiKit.BETTER if state == &"won" else UiKit.MUTED, UiKit.heading_font())
+			done.name = "State"
+			done.position = Vector2(PAD, y)
+			done.size = Vector2(INNER, FOOT)
+			done.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			add_child(done)
+		return
+	var row := HBoxContainer.new()
+	row.name = "Buttons"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	row.position = Vector2(PAD, y)
+	row.size = Vector2(INNER, FOOT)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	var skippable := RunState.can_skip(node.index)
+	var fight := UiKit.primary_button("Fight", func() -> void: fight_chosen.emit(), 128 if skippable else 200)
+	fight.name = "Fight"
+	fight.focus_mode = Control.FOCUS_NONE
+	row.add_child(fight)
+	if skippable:
+		var skip := UiKit.button("Skip", func() -> void: skip_chosen.emit(), 128)
+		skip.name = "Skip"
+		skip.focus_mode = Control.FOCUS_NONE
+		skip.tooltip_text = "Skip this fight and get %s.\nYou miss its gold, card and shop." % skip_words()
+		row.add_child(skip)
+
+
+func _line(text: String, font_size: int, color: Color, font: Font = null) -> Label:
+	var l := UiKit.label(text, font_size, color)
+	if font != null:
+		l.add_theme_font_override("font", font)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
 
-func _add_picture() -> void:
+func _chip(icon: TextureRect, text: String, color: Color) -> HBoxContainer:
+	var chip := HBoxContainer.new()
+	chip.add_theme_constant_override("separation", 4)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(icon)
+	var words := _line(text, 15, color)
+	words.name = "Value"
+	chip.add_child(words)
+	return chip
+
+
+func _add_picture(column: VBoxContainer) -> void:
 	var window := Control.new()
 	window.name = "Picture"
 	window.clip_contents = true
 	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	window.position = Vector2(EDGE, EDGE)
-	window.size = size - Vector2(EDGE * 2.0, EDGE + FOOTER)
-	window.modulate = Color.WHITE if big else DIM
-	_content.add_child(window)
-	var strip := _choices_strip(window.size)
-	var free := window.size.y if strip == null else strip.position.y
-	var middle := Vector2(window.size.x * 0.5, minf(window.size.y * 0.58, free - 48.0)).snappedf(2.0)
-	if PLACES.has(node.type):
-		var art: Texture2D = load(PLACES[node.type][0])
-		var focus: Vector2 = PLACES[node.type][1]
-		_picture(window, art, (window.size / 2.0 - focus * 2.0).snappedf(2.0), 2.0)
-		_add_strip(window, strip)
-		return
-	var element := String(RouteMinimap.WORLD_ELEMENT[RouteMinimap.world_of(RunState.act)])
+	window.custom_minimum_size = Vector2(INNER, PICTURE_HEIGHT)
+	window.modulate = LATER_DIM if state == &"later" else Color.WHITE
+	column.add_child(window)
+	var area := Vector2(INNER, PICTURE_HEIGHT)
+	var middle := Vector2(area.x * 0.5, area.y - 22.0).snappedf(2.0)
+	var element := String(WorldInfo.WORLD_ELEMENT[WorldInfo.world_of(RunState.act)])
 	if node.encounter != null:
-		element = RouteMinimap.element_name_of(node.encounter.main_element())
+		element = WorldInfo.element_name_of(node.encounter.main_element())
 	var world: String = {"fire": "ember", "dark": "spire", "lightning": "storm", "light": "light", "water": "water"}.get(element, "verdant")
 	if node.encounter != null and node.encounter.arena() != &"":
 		element = String(node.encounter.arena())
 		world = element
-	_picture(window, load(RouteMinimap.ART + "sky_%s.png" % world), Vector2(-520, -300), 2.0)
-	var island: Texture2D = load(RouteMinimap.ART + "card_%s.png" % element)
-	_picture(window, island, (middle + Vector2(0, 14) - island.get_size()).snappedf(2.0), 2.0)
-	if node.encounter == null:
-		var icon := RouteMinimap.big_icon_of(node)
-		var times := 2.0
-		_picture(window, icon, (middle - Vector2(0, 12) - icon.get_size() * times / 2.0).snappedf(2.0), times)
-	else:
-		_add_enemies(window, middle, free)
-	_add_strip(window, strip)
+	_picture(window, load(WorldInfo.ART + "sky_%s.png" % world), Vector2(-520, -300), 2.0)
+	var island: Texture2D = load(WorldInfo.ART + "card_%s.png" % element)
+	_picture(window, island, (middle + Vector2(0, 4) - island.get_size()).snappedf(2.0), 2.0)
+	if node.encounter != null:
+		_add_enemies(window, middle)
 
 
-func _add_strip(window: Control, strip: Control) -> void:
-	if strip != null:
-		window.add_child(strip)
-
-
-func _add_enemies(window: Control, middle: Vector2, free: float) -> void:
+func _add_enemies(window: Control, middle: Vector2) -> void:
 	var slots: Array = node.encounter.enemies.filter(func(s: EncounterSlot) -> bool: return s != null and s.unit != null)
 	var scale_by := 2.0
 	if node.type == MapNode.Type.BOSS:
@@ -193,53 +293,10 @@ func _add_enemies(window: Control, middle: Vector2, free: float) -> void:
 		if ResourceLoader.exists(facing):
 			art = load(facing)
 		var used := art.get_image().get_used_rect()
-		var feet: Vector2 = middle + spots[i] * (1.0 if big else 0.8)
-		var times := scale_by
-		if maxf(art.get_width(), art.get_height()) >= UnitToken.BIG_ART:
-			times = 1.0 # Already fills the window.
-			feet.y = maxf(feet.y, minf(used.size.y + 4.0, free - 4.0))
+		var feet: Vector2 = middle + spots[i]
+		# In half steps, so the whole body stays inside the picture.
+		var times := clampf(floorf((feet.y - 4.0) / used.size.y * 2.0) / 2.0, 0.5, scale_by)
 		_picture(window, art, (feet - Vector2(used.get_center().x, used.end.y) * times).snappedf(2.0), times)
-
-
-func _add_footer() -> void:
-	var y := size.y - FOOTER / 2.0 - 3.0
-	var icon := RouteMinimap.big_icon_of(node)
-	var times := 1.0
-	var icon_size := icon.get_size() * times
-	_picture(_content, icon, Vector2(EDGE, y - icon_size.y / 2.0).round(), times)
-	var ink := DARK_INK if big else UiKit.INK
-	var reward := HBoxContainer.new()
-	reward.name = "Reward"
-	reward.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	reward.add_theme_constant_override("separation", 8)
-	reward.alignment = BoxContainer.ALIGNMENT_END
-	reward.position = Vector2(70, y - 16)
-	reward.size = Vector2(size.x - 70 - EDGE - 2, 32)
-	_content.add_child(reward)
-	if node.encounter != null:
-		reward.add_child(UiKit.stat("coin", gold_text(), 18, ink))
-		if node.type == MapNode.Type.ELITE or node.type == MapNode.Type.BOSS:
-			reward.add_child(_words("+", ink))
-			var relic := TextureRect.new()
-			relic.name = "Relic"
-			relic.texture = load(RouteMinimap.ART + "node_treasure.png")
-			relic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			relic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-			relic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			reward.add_child(relic)
-	elif node.type == MapNode.Type.REST:
-		reward.add_child(UiKit.stat("heart", "+%d%%" % CardDB.rules.rest_heal_percent, 18, ink))
-	else:
-		var words: String = {MapNode.Type.SHOP: "Trade", MapNode.Type.TREASURE: "Free relic",
-			MapNode.Type.WELL: "Blessings"}[node.type]
-		reward.add_child(_words(words, ink))
-
-
-func _words(text: String, color: Color) -> Label:
-	var l := UiKit.label(text, 18, color)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
 
 
 func _picture(parent: Control, texture: Texture2D, at: Vector2, times: float) -> void:

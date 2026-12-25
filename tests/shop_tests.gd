@@ -18,7 +18,6 @@ func _init(p_tests) -> void:
 func run() -> void:
 	var decks: Dictionary = save.saved_decks.duplicate()
 	save.saved_decks.clear()
-	_test_maps()
 	_test_screen_order()
 	_test_lock()
 	_test_lock_save()
@@ -34,28 +33,6 @@ func run() -> void:
 func _start(class_id: StringName = &"warrior", seed_value: int = 31) -> void:
 	state.start_run(db.library.classes[class_id], seed_value)
 	state.gold = 100000
-
-
-func _test_maps() -> void:
-	_start()
-	var shops := 0
-	var unhealed := 0
-	var far := 0
-	var heals: Array = [MapNode.Type.REST, MapNode.Type.WELL]
-	var pre_boss: int = state.rules.map_floors - 2
-	for s in range(1, 201):
-		state.rng.seed = s
-		state._generate_map()
-		for node: MapNode in state.map:
-			shops += int(node.type == MapNode.Type.SHOP)
-			var ahead := func(depth: int) -> bool:
-				return state._nodes_ahead(node, depth).any(func(n: MapNode) -> bool: return heals.has(n.type))
-			if node.floor_index == 0:
-				unhealed += int(not ahead.call(pre_boss - 1))
-			if node.floor_index < pre_boss:
-				far += int(not ahead.call(state.SERVICE_REACH))
-	t.check(shops == 0, "shop: new maps hold no shop")
-	t.check(unhealed == 0 and far == 0, "shop: a heal from every start and always one near (%d, %d)" % [unhealed, far])
 
 
 func _test_screen_order() -> void:
@@ -82,11 +59,15 @@ func _test_screen_order() -> void:
 	t.check(state.shop_kept["cards"] == [t.card("fireball")], "shop: a lock survives the new world")
 
 
+## The first node of this type on the line.
+func _node(type: MapNode.Type) -> MapNode:
+	return state.map.filter(func(n: MapNode) -> bool: return n.type == type)[0]
+
+
 ## A won fight of `type`, with the run on it.
 func _win(class_id: StringName, type: MapNode.Type, seed_value: int = 31) -> void:
 	_start(class_id, seed_value)
-	var node: MapNode = state.map[state.available_nodes()[0]]
-	node.type = type
+	var node := _node(type)
 	state.enter_node(node.index)
 	state.finish_battle("player", PlayerHp.to_points(state.hp))
 
@@ -114,9 +95,12 @@ func _test_free() -> void:
 			var elite := type == MapNode.Type.ELITE
 			var boss := type == MapNode.Type.BOSS
 			# A boss without noted pace is a class C chest.
-			var count: int = rules.chest_card_options[0] if boss else (rules.elite_reward_options if elite else rules.reward_options)
-			var picks: int = rules.chest_card_picks[0] if boss else (rules.elite_reward_picks if elite else 1)
-			t.check(free[&"card"]["options"].size() == count and free[&"card"]["picks"] == picks, "%s: cards" % label)
+			var count: int = rules.chest_card_options[0] if boss else rules.reward_options
+			var picks: int = rules.chest_card_picks[0] if boss else 1
+			if elite:
+				t.check(not free.has(&"card"), "%s: no cards" % label)
+			else:
+				t.check(free[&"card"]["options"].size() == count and free[&"card"]["picks"] == picks, "%s: cards" % label)
 			t.check(free.has(&"relic") == (elite or boss), "%s: relic" % label)
 			if free.has(&"relic"):
 				t.check(free[&"relic"]["picks"] == 1 and not free[&"relic"]["options"].is_empty()
@@ -126,8 +110,7 @@ func _test_free() -> void:
 					and free.has(&"totem") == (boss and class_id == &"mage"), "%s: tile or totem" % label)
 
 	_start()
-	var node: MapNode = state.map[state.available_nodes()[0]]
-	node.type = MapNode.Type.BOSS
+	var node := _node(MapNode.Type.BOSS)
 	state.enter_node(node.index)
 	state.chest_turns = 1
 	state.chest_seconds = 1.0
@@ -179,10 +162,6 @@ func _test_free_save() -> void:
 		saver.resume()
 		saver.checkpoint("reward")
 		t.check(saver.resume() == "shop" and state.open_shop() == offers, "shop: %s an old reward save resumes in the shop" % class_id)
-	var node: MapNode = state.map[state.current_node]
-	node.type = MapNode.Type.TREASURE
-	saver.checkpoint("reward")
-	t.check(saver.resume() == "reward", "shop: treasure stays on the reward screen")
 	saver.clear()
 	saver.file_path = file
 

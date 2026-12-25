@@ -172,3 +172,5 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   Median basic attack on Warrior heroes 4-5% in world 1, 5-10% in world 2; skills 30-37% in world 1, 30-70% in world 2, last boss 60-90%. The Mage takes about half.
   Before: attacks 30% late in world 2, skills 6-12%. Won: warrior 100% good / 92% weak, mage 100 / 67%. Too easy, the one balance round comes later.
   World 2 starts low because a level 4 hero must survive its first fights alone.
+- 2026-12-25, runs of 4 worlds x 4 fights, rough check only (24 runs per bot, good / weak = `MERGE=0 ORDER=0.6`): Warrior clears 88 / 54%,
+  Mage 100 / 67%. Turns, median: normal 2-6, Epic 3-7, boss 4-10. `SKIP=1` passes fight 2 of every world (16 runs): 88 / 100% for the good bots.

@@ -158,17 +158,23 @@ static func _hero_words(pick: Dictionary) -> String:
 static func why_text(pick: Dictionary) -> String:
 	match pick.get("why", &""):
 		&"start":
-			return "Your first hero" if pick["kind"] == &"deck_hero" else "Your first skill: it goes in a hero's slot"
+			if pick["kind"] != &"deck_hero":
+				return "Your first skill: it goes in a hero's slot"
+			var left := RunState.pending_picks.filter(func(p: Dictionary) -> bool:
+				return p["kind"] == &"deck_hero" and p.get("why") == &"start").size()
+			return "Pick your second hero" if RunState.places_heroes() and left == 1 else "Pick your first hero"
 		&"places":
 			if pick["kind"] == &"deck_spell":
-				return "Place %d reached: extra spells for your deck" % RunState.rules.slot_place
-			return "Place %d reached: a new slot, and %s" % [RunState.rules.slot_place, _hero_words(pick)]
+				return "An extra spell for your deck"
+			return "A new slot, and %s" % _hero_words(pick)
 		&"boss":
+			if pick["kind"] == &"deck_spell":
+				return "World %d cleared: an extra spell, and room to merge one more" % pick.get("world", 1)
 			return "World %d cleared: a new slot, and %s" % [pick.get("world", 1), _hero_words(pick)]
 		&"fallen":
 			return "%s fell: choose who takes the place" % pick.get("fallen", "A hero")
 		&"elite":
-			return "Elite defeated: a hero wants to join you"
+			return "Epic defeated: a hero wants to join you"
 		&"campfire":
 			return "Around the campfire: a hero wants to join you"
 	return ""

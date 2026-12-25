@@ -213,10 +213,10 @@ func _skill_event(skill: BossSkillData, result: StringName = &"") -> Dictionary:
 
 
 func _test_extra_skills(boss_id: String, with_heroes: bool) -> void:
-	await _open(boss_id, with_heroes, 3)
+	await _open(boss_id, with_heroes, 4)
 	var fx = _screen._boss_fx
 	var save: Node = t.root.get_node("SaveManager")
-	var skills := BossSkills.of(StringName(boss_id), 3)
+	var skills := BossSkills.of(StringName(boss_id), 4)
 	t.check(skills.size() == 3, "%s has three extra skills in the last form" % boss_id)
 	var z: int = _screen._mult_view.z_index
 	for skill: BossSkillData in skills:

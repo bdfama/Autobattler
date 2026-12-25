@@ -9,7 +9,7 @@ const FORMS := 3
 const FORM_NAMES: Array[String] = ["Weakened", "Awakened", "Ultimate"]
 
 ## Worlds in a run (GameRules.worlds_per_run), set when the rules load.
-static var worlds: int = 2
+static var worlds: int = 4
 
 ## Also what BossRules matches on.
 @export var id: StringName
@@ -27,9 +27,10 @@ static var worlds: int = 2
 @export var skill_factors: Array[float] = [1.0, 1.0, 1.0]
 
 
-## Form in this act, from 0 to 2.
+## Form in this act, from 0 to 2: the ultimate one only in the last world, the middle one in every world
+## between the first and the last.
 static func form_of(act: int) -> int:
-	return FORMS - 1 if act >= worlds else clampi(act, 1, FORMS) - 1
+	return FORMS - 1 if act >= worlds else clampi(act, 1, FORMS - 1) - 1
 
 
 static func form_name(act: int) -> String:

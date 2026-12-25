@@ -3,10 +3,6 @@ extends Node
 
 signal changed
 
-const LANES := 5 ## Map columns.
-const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
-const SERVICE_REACH := 3 ## A rest or well is always reachable within this many floors.
-const MAX_TYPE_ROLLS := 50 ## Node type rolls per map before giving up on the guarantees.
 ## Third answer of the love scene, after love_answer and "Friends for life." (BondData).
 const LOVE_FRIENDS := "Friends for life."
 const LOVE_LATER := "Not yet."
@@ -38,8 +34,6 @@ var fallen: Array[CardInstance] = []
 ## &"deck_spell" | &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
 ## The deck_hero pick that replaces a fallen hero also has "level": int and "exclude": Array[CardData].
 var pending_picks: Array[Dictionary] = []
-## Above 0 once place rules.slot_place of this world has given its slot and pick.
-var world_picks: int = 0
 ## Heroes that stay on the board between fights: Vector2i -> CardInstance.
 var board: Dictionary = {}
 ## Owned relics in the order they were gained; all of them are always active.
@@ -143,6 +137,7 @@ var totem_offer: Array[CardData] = []
 ## Heroes that lend their skill cards, for classes that place none. See companions().
 var _companions: Array[CardInstance] = []
 const NO_MERGE_LEFT := "No merge left: you get one after each fight."
+const NO_SPELL_ROOM := "No room for another merged spell: beat a boss for more."
 ## Merges of heroes or spells still free before the next fight (GameRules.merges_per_fight).
 var merges_left: int = 1
 ## Class (id) that winning this run unlocked, for the result screen; "" = none.
@@ -158,8 +153,16 @@ var floor_offset: int = 0
 var cleared_all_acts: bool = false
 ## A boss that ended the act was beaten: leaving the shop starts the next act.
 var pending_next_act: bool = false
-## Bosses already used in this act, so a multi-boss act never repeats one.
-var _used_bosses: Array[EncounterData] = []
+## Encounter ids of the normal and elite fights put on a map this run.
+var used_encounters: Array[StringName] = []
+## What skipping fight 2 of this world pays: {"id": &"pack" | &"relic" | &"gold"}, a pack also
+## "pack": one of PACK_KINDS. Known from the start of the world.
+var skip_bonus: Dictionary = {}
+## The free choice after a skip: {"kind": &"relic" | &"heroes" | &"cards" | &"recipes" | &"charms",
+## "options": Array}; empty = no choice. take_skip_offer() / drop_skip_offer().
+var skip_offer: Dictionary = {}
+## Map nodes of this world that were skipped.
+var skipped: Array[int] = []
 var rng := RandomNumberGenerator.new()
 
 
@@ -221,11 +224,13 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	you = CardInstance.new()
 	you.is_you = true
 	pending_picks.clear()
-	world_picks = 0
+	used_encounters.clear()
+	skip_bonus = {}
 	_deal_starting_cards(SaveManager.get_deck(player_class))
 	for card in player_class.starting_extras:
 		_add_or_merge(card)
-	_queue_pick(&"deck_hero", &"start")
+	for i in (2 if places_heroes() else 1):
+		_queue_pick(&"deck_hero", &"start")
 	_queue_pick(&"deck_skill", &"start")
 	current_node = -1
 	gems_earned = 0
@@ -325,22 +330,13 @@ func is_final_boss() -> bool:
 func eternal_score() -> int:
 	if not is_eternal():
 		return 0
-	var normal_floors := 0
-	for world in rules.worlds_per_run:
-		normal_floors += rules.map_floors + rules.bosses_per_act[world] - 1
+	var normal_floors := rules.worlds_per_run * rules.map_floors
 	return maxi(total_floor() - normal_floors - 1, 0)
 
 
-func bosses_this_act() -> int:
-	return rules.eternal_bosses if is_eternal() else rules.bosses_per_act[act - 1]
-
-
-## Floors in this act: the normal floors plus one floor per extra boss. The map decides, because
-## one from an older save can be longer.
+## Floors in this act. The map decides, because one from an older save can be longer.
 func act_floors() -> int:
-	if not map.is_empty():
-		return map.back().floor_index + 1
-	return rules.map_floors + bosses_this_act() - 1
+	return rules.map_floors if map.is_empty() else map.back().floor_index + 1
 
 
 func act_name() -> String:
@@ -355,7 +351,6 @@ func start_next_act() -> void:
 	act += 1
 	pending_next_act = false
 	current_node = -1
-	world_picks = 0
 	hp = max_hp
 	unlock_gear()
 	_update_you_slots()
@@ -397,101 +392,28 @@ func energy_per_hand() -> int:
 
 # ---------------------------------------------------------------- map
 
-## The map has LANES columns. Paths only go straight up or to a neighbouring lane, and at
-## most MAX_CROSSINGS pairs of paths cross on the whole map, so routes stay easy to read.
+## A world is one line of rules.map_floors places: fights, then the elite, then the boss.
 func _generate_map() -> void:
 	map.clear()
 	visited.clear()
-	_used_bosses.clear()
-	var floor_count := act_floors()
-	var lanes_per_floor: Array = [] ## Array of sorted lane lists
-	var edges: Array = [] ## per floor gap: Array of [from_lane, to_lane]
-	var crossings := 0
-	var start: Array[int] = []
-	for lane in LANES:
-		start.append(lane)
-	_shuffle(start)
-	var first: Array[int] = start.slice(0, rng.randi_range(3, 4))
-	first.sort()
-	lanes_per_floor.append(first)
-	for f in range(1, floor_count):
-		var below: Array[int] = lanes_per_floor[f - 1]
-		var gap: Array = []
-		var above: Array[int] = []
-		if f >= rules.map_floors - 1:
-			# Boss floors: one node in the middle that every path leads to.
-			above = [LANES / 2]
-			for lane in below:
-				gap.append([lane, LANES / 2])
-		else:
-			# Each node goes up straight or to a neighbouring lane.
-			for lane in below:
-				var options: Array[int] = [lane, lane, lane]
-				if lane > 0:
-					options.append(lane - 1)
-				if lane < LANES - 1:
-					options.append(lane + 1)
-				var target: int = options[rng.randi_range(0, options.size() - 1)]
-				if _crosses(gap, lane, target):
-					if crossings >= MAX_CROSSINGS or rng.randf() < 0.7:
-						target = lane
-						if _crosses(gap, lane, target):
-							target = _uncrossed_target(gap, lane)
-					else:
-						crossings += 1
-				gap.append([lane, target])
-				if not above.has(target):
-					above.append(target)
-			# 3 or 4 nodes per floor: split paths into free neighbouring lanes.
-			var wanted := rng.randi_range(3, 4)
-			var tries := 0
-			while above.size() < wanted and tries < 30:
-				tries += 1
-				var from: int = below[rng.randi_range(0, below.size() - 1)]
-				var side := from + (1 if rng.randf() < 0.5 else -1)
-				if side < 0 or side >= LANES or above.has(side) or _crosses(gap, from, side):
-					continue
-				gap.append([from, side])
-				above.append(side)
-			# Some extra branches to neighbouring nodes, without crossings.
-			for lane in below:
-				for side: int in [lane - 1, lane + 1]:
-					if above.has(side) and rng.randf() < 0.4 and not _has_edge(gap, lane, side) and not _crosses(gap, lane, side):
-						gap.append([lane, side])
-			above.sort()
-		lanes_per_floor.append(above)
-		edges.append(gap)
-	# Build the nodes.
-	var by_lane: Array = [] ## floor -> {lane: MapNode}
-	for f in floor_count:
-		var row := {}
-		for lane: int in lanes_per_floor[f]:
-			var node := MapNode.new()
-			node.index = map.size()
-			node.floor_index = f
-			node.x = (lane + 0.5) / LANES
-			node.type = _node_type_for_floor(f)
-			map.append(node)
-			row[lane] = node
-		by_lane.append(row)
-	for f in edges.size():
-		for edge: Array in edges[f]:
-			var from: MapNode = by_lane[f][edge[0]]
-			var to: MapNode = by_lane[f + 1][edge[1]]
-			if not from.next.has(to.index):
-				from.next.append(to.index)
-	# If the guarantees can't be met with these types, roll the types again (paths stay).
-	var rolls := 1
-	while not _fix_services() and rolls < MAX_TYPE_ROLLS:
-		rolls += 1
-		for node in map:
-			node.type = _node_type_for_floor(node.floor_index)
-	# Encounters come last, so they match the final node types.
+	skipped.clear()
+	skip_offer = {}
+	for f in rules.map_floors:
+		var node := MapNode.new()
+		node.index = f
+		node.floor_index = f
+		node.x = (f + 0.5) / rules.map_floors
+		if f == rules.map_floors - 1:
+			node.type = MapNode.Type.BOSS
+		elif f == rules.map_floors - 2:
+			node.type = MapNode.Type.ELITE
+		if f < rules.map_floors - 1:
+			node.next.append(f + 1)
+		map.append(node)
 	for node in map:
-		if node.is_battle():
-			node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
-	# After the normal picks, so the rng sequence stays the same.
+		node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
 	_place_boss()
+	_roll_skip_bonus()
 
 
 ## The last floor of a world before Eternal holds the run's boss of that world.
@@ -523,13 +445,16 @@ func ensure_final_boss() -> void:
 
 
 ## The bosses of the worlds before the last: all different, and never the final boss. Drawn
-## from the run's seed, apart from `rng`.
+## from the run's seed, apart from `rng`. Those a run already has stay, a longer run fills up.
 func _draw_bosses() -> void:
 	var wanted := rules.worlds_per_run - 1
 	var pool := CardDB.final_bosses().filter(func(id: StringName) -> bool: return id != final_boss_id)
-	if boss_ids.size() == wanted and boss_ids.all(func(id: StringName) -> bool: return id in pool):
-		return
-	boss_ids.clear()
+	var kept: Array[StringName] = []
+	for id in boss_ids:
+		if id in pool and kept.size() < wanted:
+			kept.append(id)
+			pool.erase(id)
+	boss_ids.assign(kept)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_value
 	while boss_ids.size() < wanted and not pool.is_empty():
@@ -551,162 +476,8 @@ func tracks_bosses() -> bool:
 	return owns_save and RunSave.file_path == RunSave.game_path
 
 
-## Changes node types (never paths) so that a service (rest, well) is never directly followed
-## by another one, every floor-0 node can reach a heal before the pre-boss rest, and a service is
-## never far away. Returns false if one of the reach guarantees could not be met.
-func _fix_services() -> bool:
-	var pre_boss := rules.map_floors - 2
-	var starts: Array[MapNode] = []
-	var normal: Array[MapNode] = []
-	for node in map:
-		if node.floor_index == 0:
-			starts.append(node)
-		if node.floor_index < pre_boss:
-			normal.append(node)
-	_separate_services()
-	return _ensure_reachable(starts, pre_boss - 1) and _ensure_reachable(normal, SERVICE_REACH)
-
-
-## Turns services into fights where they follow another service. The floor below the
-## pre-boss rests becomes all fights. Nodes are ordered by floor, so parents are done first.
-func _separate_services() -> void:
-	var last_free := rules.map_floors - 3
-	for node in map:
-		if node.floor_index == last_free and not node.is_battle():
-			node.type = MapNode.Type.FIGHT
-	for node in map:
-		if node.floor_index <= last_free and _is_service(node):
-			for other in map:
-				if other.next.has(node.index) and _is_service(other):
-					node.type = MapNode.Type.FIGHT
-					break
-
-
-static func _is_service(node: MapNode) -> bool:
-	return node.type == MapNode.Type.REST or node.type == MapNode.Type.WELL
-
-
-## True if a node one path step below or above is a service.
-func _has_service_neighbour(node: MapNode) -> bool:
-	for other in map:
-		if _is_service(other) and (node.next.has(other.index) or other.next.has(node.index)):
-			return true
-	return false
-
-
-## All nodes on the next `depth` floors that a path from `from` leads to.
-func _nodes_ahead(from: MapNode, depth: int) -> Array[MapNode]:
-	var found: Array[MapNode] = []
-	var row: Array[MapNode] = [from]
-	for step in depth:
-		var above: Array[MapNode] = []
-		for node in row:
-			for index in node.next:
-				if not above.has(map[index]):
-					above.append(map[index])
-		found.append_array(above)
-		row = above
-	return found
-
-
-## Adds wells until each of `starts` has a service within `depth` floors. Each step changes the
-## node that helps the most starts, to keep changes few.
-## Returns false if a start still lacks one and no node can be changed.
-func _ensure_reachable(starts: Array[MapNode], depth: int) -> bool:
-	while true:
-		var helps := {} ## MapNode -> number of lacking starts that reach it
-		var lacking := false
-		for start in starts:
-			var ahead := _nodes_ahead(start, depth)
-			if ahead.any(_is_service):
-				continue
-			lacking = true
-			for node in ahead:
-				helps[node] = int(helps.get(node, 0)) + 1
-		var picked := _pick_node_to_change(helps)
-		if picked == null:
-			return not lacking
-		picked.type = MapNode.Type.WELL
-	return true
-
-
-## The most helpful candidate: fights first, elites and relics only if no fight can take it.
-## Ties are broken by the seeded rng. Null if there is no candidate.
-func _pick_node_to_change(helps: Dictionary) -> MapNode:
-	var tiers: Array[Array] = [
-		[MapNode.Type.FIGHT],
-		[MapNode.Type.ELITE, MapNode.Type.TREASURE],
-	]
-	for tier in tiers:
-		var best: Array[MapNode] = []
-		var most := 0
-		for node: MapNode in helps:
-			var count: int = helps[node]
-			if count < most or not tier.has(node.type) or node.floor_index >= rules.map_floors - 2:
-				continue
-			if _has_service_neighbour(node):
-				continue
-			if count > most:
-				best.clear()
-				most = count
-			best.append(node)
-		if not best.is_empty():
-			return best[rng.randi_range(0, best.size() - 1)]
-	return null
-
-
-func _shuffle(values: Array[int]) -> void:
-	for i in range(values.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp := values[i]
-		values[i] = values[j]
-		values[j] = tmp
-
-
-func _has_edge(gap: Array, from: int, to: int) -> bool:
-	for edge: Array in gap:
-		if edge[0] == from and edge[1] == to:
-			return true
-	return false
-
-
-## True if a path from lane `from` up to lane `to` would cross a path already in `gap`.
-static func _crosses(gap: Array, from: int, to: int) -> bool:
-	for edge: Array in gap:
-		var a: int = edge[0]
-		var b: int = edge[1]
-		if (a < from and b > to) or (a > from and b < to):
-			return true
-	return false
-
-
-## A neighbouring (or straight) lane that crosses nothing; straight up as a last resort.
-func _uncrossed_target(gap: Array, from: int) -> int:
-	for target: int in [from, from - 1, from + 1]:
-		if target >= 0 and target < LANES and not _crosses(gap, from, target):
-			return target
-	return from
-
-
-func _node_type_for_floor(f: int) -> MapNode.Type:
-	if f == 0:
-		return MapNode.Type.FIGHT
-	if f >= rules.map_floors - 1:
-		return MapNode.Type.BOSS
-	if f == rules.map_floors - 2:
-		return MapNode.Type.REST
-	var roll := rng.randi_range(1, 100)
-	if f >= 3 and roll <= 20:
-		return MapNode.Type.ELITE
-	if roll <= 70:
-		return MapNode.Type.FIGHT
-	if roll <= 80:
-		return MapNode.Type.REST
-	if roll <= 91:
-		return MapNode.Type.WELL
-	return MapNode.Type.TREASURE
-
-
+## A normal or elite fight does not come back in a run while an unused fitting one is left, and
+## the normal fights of a world have different main elements when possible.
 func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
 	var kind := EncounterData.Kind.NORMAL
 	if type == MapNode.Type.ELITE:
@@ -715,16 +486,23 @@ func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
 		kind = EncounterData.Kind.BOSS
 	var world := rules.content_world(act, floor_no - floor_offset)
 	var options := CardDB.encounters_for(kind, floor_no, world)
-	if kind == EncounterData.Kind.BOSS:
-		# Never the same boss twice in one act.
-		var fresh := options.filter(func(e: EncounterData) -> bool: return not _used_bosses.has(e))
-		if not fresh.is_empty():
-			options.assign(fresh)
 	if options.is_empty():
 		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, world)
-	var picked := options[rng.randi_range(0, options.size() - 1)]
 	if kind == EncounterData.Kind.BOSS:
-		_used_bosses.append(picked)
+		return options[rng.randi_range(0, options.size() - 1)]
+	var fresh := options.filter(func(e: EncounterData) -> bool: return not used_encounters.has(e.id))
+	if not fresh.is_empty():
+		options.assign(fresh)
+	if kind == EncounterData.Kind.NORMAL:
+		var taken: Array = []
+		for node in map:
+			if node.type == MapNode.Type.FIGHT and node.encounter != null:
+				taken.append(node.encounter.main_element())
+		var other := options.filter(func(e: EncounterData) -> bool: return not taken.has(e.main_element()))
+		if not other.is_empty():
+			options.assign(other)
+	var picked := options[rng.randi_range(0, options.size() - 1)]
+	used_encounters.append(picked.id)
 	return picked
 
 
@@ -741,8 +519,8 @@ func available_nodes() -> Array[int]:
 
 ## The choices the map still holds, so it can announce them: node index -> Array of
 ## {"id": StringName} for every node still reachable (from `from` if that is one of
-## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero" (with a slot) or &"spells", &"recruit",
-## &"tile" or &"totem", &"relic", &"recipe", &"reward" (also "count": picks), &"fallen".
+## available_nodes()); nodes without choices are left out. Ids, in this order: &"hero" (with a slot) or
+## &"spells", &"tile" or &"totem", &"relic", &"recipe", &"reward" (also "count": picks).
 ## Changes nothing, no rng.
 func choices_ahead(from: int = -1) -> Dictionary:
 	var result := {}
@@ -752,7 +530,6 @@ func choices_ahead(from: int = -1) -> Dictionary:
 	var open := {} ## Node index -> true: can still be reached.
 	for index in start:
 		open[index] = true
-	var bosses := 0 ## Boss floors passed; each has one node.
 	for node in map: # In floor order.
 		if not open.has(node.index):
 			continue
@@ -760,28 +537,23 @@ func choices_ahead(from: int = -1) -> Dictionary:
 		var boss := node.type == MapNode.Type.BOSS
 		var list: Array[Dictionary] = []
 		var add := func(id: StringName) -> void: list.append({"id": id})
-		if _place_pays() and node.floor_index + 1 == rules.slot_place:
-			add.call(&"hero" if places_heroes() else &"spells")
-		if _boss_pays() and node.floor_index == act_floors() - 1:
-			add.call(&"hero")
-		if elite:
-			add.call(&"recruit")
 		if boss:
-			if places_heroes() and _has_tile(buff_tiles.size() + bosses + 1):
+			if _slot_ahead():
+				add.call(&"hero")
+			if _spells_ahead():
+				add.call(&"spells")
+			if places_heroes() and _has_tile(buff_tiles.size() + 1):
 				add.call(&"tile")
-			elif not places_heroes() and bosses_beaten + bosses < BuffTileData.MAX_TIER \
+			elif not places_heroes() and bosses_beaten < BuffTileData.MAX_TIER \
 					and _offer_pool().any(func(c: CardData) -> bool: return c.is_totem()):
 				add.call(&"totem")
-			bosses += 1
-		if elite or boss or node.type == MapNode.Type.TREASURE:
+		if elite or boss:
 			add.call(&"relic")
-		if (elite or boss) and rules.recipes_enabled:
-			add.call(&"recipe")
-		if node.is_battle():
+			if rules.recipes_enabled:
+				add.call(&"recipe")
+		if node.is_battle() and not elite:
 			add.call(&"reward")
-			list.back()["count"] = rules.elite_reward_picks if elite else 1
-		if node.type == MapNode.Type.SHOP and places_heroes() and not fallen.is_empty():
-			add.call(&"fallen")
+			list.back()["count"] = 1
 		if not list.is_empty():
 			result[node.index] = list
 		for next in node.next:
@@ -789,50 +561,150 @@ func choices_ahead(from: int = -1) -> Dictionary:
 	return result
 
 
-## Places of this world you have been to, the current one included. Every floor is one place.
-func _places_done() -> int:
-	return map[current_node].floor_index + 1 if current_node >= 0 else 0
-
-
-## Place rules.slot_place of this world still has to give its slot and pick.
-func _place_pays() -> bool:
-	return world_picks == 0 and act <= rules.slot_worlds
+## Bosses of worlds beaten so far; the one just beaten counts at once.
+func worlds_beaten() -> int:
+	return act - 1 + (1 if pending_next_act else 0)
 
 
 ## The boss of this world will give a slot and a hero.
-func _boss_pays() -> bool:
-	return places_heroes() and rules.slot_bosses.has(act) and not pending_next_act
+func _slot_ahead() -> bool:
+	return places_heroes() and not pending_next_act and board_limit() < mini(rules.max_slots, roster_limit())
 
 
-## Places still to do, of any kind, for the next slot and hero (or spells); 0 = none in this world.
+## The boss of this world will give a spell and room for another merged one.
+func _spells_ahead() -> bool:
+	return player_class != null and player_class.merges_spells and not pending_next_act
+
+
+## Fights still to do, this world's boss included, until the next slot and hero (or spell and
+## merge room); 0 = nothing comes.
 func places_to_hero_pick() -> int:
-	if _place_pays():
-		return maxi(rules.slot_place - _places_done(), 1)
-	return maxi(act_floors() - _places_done(), 0) if _boss_pays() else 0
+	if not (_slot_ahead() or _spells_ahead()):
+		return 0
+	var done := map[current_node].floor_index + 1 if current_node >= 0 else 0
+	return maxi(act_floors() - done, 0)
 
 
-## Gives the pick (and with it the slot, see board_limit) once place rules.slot_place is done:
-## a fight when it is won, any other place on arrival. The map shows it when you get back there.
-func _give_place_pick() -> void:
-	if not _place_pays() or _places_done() < rules.slot_place:
-		return
-	world_picks = 1
-	if places_heroes():
-		_queue_pick(&"deck_hero", &"places")
-	else:
-		for i in rules.place_spells:
-			_queue_pick(&"deck_spell", &"places")
-
-
-## A save from older rules: a place already passed counts as paid, and heroes without a slot go
-## to the bench, the lowest levels first.
+## A save from older rules: heroes without a slot go to the bench, the lowest levels first.
 func settle_slots() -> void:
-	if _places_done() > rules.slot_place:
-		world_picks = maxi(world_picks, 1)
 	var placed: Array = board.values().filter(func(c: CardInstance) -> bool: return not c.data.is_totem())
 	placed.sort_custom(func(a: CardInstance, b: CardInstance) -> bool: return a.level > b.level)
 	for hero: CardInstance in placed.slice(board_limit()):
 		bench_hero(hero)
+
+
+## A saved map from older rules (branches, shops, more floors) is left: the world starts again on
+## a new line, the next one if its boss was beaten already. Everything else stays. True if so.
+func settle_route() -> bool:
+	if _is_line():
+		return false
+	if pending_next_act:
+		start_next_act()
+		floor_offset = (act - 1) * rules.map_floors
+	else:
+		floor_offset = (act - 1) * rules.map_floors
+		current_node = -1
+		_generate_map()
+	return true
+
+
+func _is_line() -> bool:
+	if map.size() != rules.map_floors:
+		return false
+	for i in map.size():
+		var type := MapNode.Type.BOSS if i == map.size() - 1 \
+				else (MapNode.Type.ELITE if i == map.size() - 2 else MapNode.Type.FIGHT)
+		var next: Array[int] = []
+		if i < map.size() - 1:
+			next.append(i + 1)
+		if map[i].floor_index != i or map[i].type != type or map[i].next != next:
+			return false
+	return true
+
+
+# ---------------------------------------------------------------- skip
+
+## Rolled from the seed, never the same kind of bonus two worlds in a row.
+func _roll_skip_bonus() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash("skip:%d:%d" % [seed_value, act])
+	var packs := PACK_KINDS.filter(func(kind: StringName) -> bool: return _pack_pool(kind).size() >= rules.pack_options)
+	var ids: Array[StringName] = [&"pack", &"relic", &"gold"]
+	ids.erase(skip_bonus.get("id", &""))
+	if packs.is_empty():
+		ids.erase(&"pack")
+	if _relic_pool().is_empty():
+		ids.erase(&"relic")
+	var id: StringName = &"gold" if ids.is_empty() else ids[dice.randi_range(0, ids.size() - 1)]
+	skip_bonus = {"id": id}
+	if id == &"pack":
+		skip_bonus["pack"] = packs[dice.randi_range(0, packs.size() - 1)]
+
+
+## Only fight 2 of a world can be skipped, from right before it. `index`: the node, by default
+## the next one.
+func can_skip(index: int = -1) -> bool:
+	if not active or current_node < 0 or current_node >= map.size() or map[current_node].next.is_empty():
+		return false
+	var target: int = map[current_node].next[0] if index < 0 else index
+	return map[current_node].next.has(target) and map[target].floor_index == 1
+
+
+## Passes fight 2 for skip_bonus: gold is paid at once, the rest waits in skip_offer. A skipped
+## fight gives nothing else: no reward, shop, interest, merge or blessing tick.
+func skip_fight() -> bool:
+	if not can_skip():
+		return false
+	current_node = map[current_node].next[0]
+	visited.append(current_node)
+	skipped.append(current_node)
+	last_curse_text = ""
+	skip_offer = {}
+	var kind: StringName = &""
+	var options: Array = []
+	match skip_bonus.get("id", &"gold"):
+		&"relic":
+			kind = &"relic"
+			options = random_relics(3)
+		&"pack":
+			kind = skip_bonus["pack"]
+			options = _roll_pack(kind)
+	if options.is_empty():
+		gold += rules.skip_gold
+	else:
+		skip_offer = {"kind": kind, "options": options}
+	changed.emit()
+	return true
+
+
+## Takes option `index` of skip_offer for free. "" (and the offer stays) if that can't be done.
+## `replace_index`: the charm seat to replace when all are full.
+func take_skip_offer(index: int, replace_index := -1) -> String:
+	var options: Array = skip_offer.get("options", [])
+	if index < 0 or index >= options.size():
+		return ""
+	var pick: Resource = options[index]
+	var text := ""
+	if pick is RelicData:
+		if add_relic(pick):
+			text = "%s joins your relics." % pick.display_name
+	elif pick is RecipeData:
+		apply_recipe_page(pick)
+		text = "%s added to your recipe book." % pick.display_name
+	elif pick is CharmData:
+		if add_charm(pick, replace_index):
+			text = "%s takes a seat." % pick.display_name
+	elif can_acquire(pick as CardData):
+		text = acquire(pick as CardData)
+	if text != "":
+		skip_offer = {}
+		changed.emit()
+	return text
+
+
+func drop_skip_offer() -> void:
+	skip_offer = {}
+	changed.emit()
 
 
 ## Moves to a map node. Returns the screen to open.
@@ -843,8 +715,7 @@ func enter_node(index: int) -> String:
 	shop_rerolls = 0
 	if tracks_bosses() and is_final_boss():
 		SaveManager.meet_boss(final_boss_id)
-	if not map[index].is_battle():
-		_give_place_pick()
+	skip_offer = {}
 	changed.emit()
 	match map[index].type:
 		MapNode.Type.SHOP:
@@ -905,14 +776,14 @@ func _free_offers() -> Array[Dictionary]:
 	var chest := boss_chest if map[current_node].type == MapNode.Type.BOSS else {}
 	if pending_relic_choice:
 		add.call(&"relic", random_relics(3) if chest.is_empty() else chest_relics(), 1)
-	var elite := is_elite_node()
-	var picks := rules.elite_reward_picks if elite else 1
-	var count := rules.elite_reward_options if elite else rules.reward_options
-	if not chest.is_empty():
-		picks = int(chest["card_picks"])
-		count = int(chest["card_options"])
-	var cards := reward_cards(count)
-	add.call(&"card", cards, mini(picks, cards.size()))
+	if not is_elite_node(): # The elite pays in a relic and a recipe page instead.
+		var picks := 1
+		var count := rules.reward_options
+		if not chest.is_empty():
+			picks = int(chest["card_picks"])
+			count = int(chest["card_options"])
+		var cards := reward_cards(count)
+		add.call(&"card", cards, mini(picks, cards.size()))
 	add.call(&"recipe", recipe_offer, 1)
 	add.call(&"charm", charm_offer, 1)
 	return free
@@ -1086,10 +957,6 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	gold += last_interest + last_gold_reward
 	_grow_relics(not downed.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
-	var node_type := map[current_node].type
-	_give_place_pick()
-	if node_type == MapNode.Type.ELITE:
-		_queue_pick(&"recruit", &"elite")
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
 		_grow_bonds()
 	if map[current_node].type == MapNode.Type.BOSS:
@@ -1102,10 +969,19 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			_offer_tiles()
 		else:
 			_offer_totems()
+		# Everyone is whole again the moment the boss falls.
+		hp = max_hp
+		for card in deck:
+			card.wound = 0.0
 		if map[current_node].floor_index == act_floors() - 1:
-			if _boss_pays():
-				_queue_pick(&"deck_hero", &"boss")["world"] = act
+			var slot := _slot_ahead()
+			var spells := _spells_ahead()
 			pending_next_act = true
+			if slot:
+				_queue_pick(&"deck_hero", &"boss")["world"] = act
+			if spells:
+				for i in rules.boss_spells:
+					_queue_pick(&"deck_spell", &"boss")["world"] = act
 			_unlock_found()
 			if act == 2:
 				_goal_event(&"boss_world_2")
@@ -1374,15 +1250,24 @@ func _clear_all_acts() -> void:
 	_record_class_win()
 
 
-## A save of a run with more worlds than a run has now. It keeps the boss it shows for the last
-## world, and a run that is past that world is won and goes on as Eternal. True if it is won by this.
+## A save of a run with another number of worlds. A run that was won stays in Eternal; one with
+## more worlds than a run has now keeps the boss it shows for the last world, and is won and goes
+## on as Eternal if it is past that world. True if it is won by this. A shorter run just goes on.
 func settle_worlds() -> bool:
 	var worlds := rules.worlds_per_run
 	if boss_ids.size() >= worlds:
 		if act == worlds:
 			final_boss_id = boss_ids[worlds - 1]
 		boss_ids.resize(worlds - 1)
-	if cleared_all_acts or not (is_eternal() or (act == worlds and pending_next_act)):
+	if cleared_all_acts:
+		# Won in a shorter game: Eternal starts after the worlds of now.
+		if act < worlds or (act == worlds and not pending_next_act):
+			act = worlds + 1
+			pending_next_act = false
+			current_node = -1
+			map.clear() # settle_route() makes the new one.
+		return false
+	if not (is_eternal() or (act == worlds and pending_next_act)):
 		return false
 	_clear_all_acts()
 	return true
@@ -1485,13 +1370,7 @@ func bench() -> Array[CardInstance]:
 
 ## Heroes that can stand on the board now (the slots, see GameRules); totems do not count.
 func board_limit() -> int:
-	var slots := rules.start_slots + mini(act - 1, rules.slot_worlds)
-	if act <= rules.slot_worlds and world_picks > 0:
-		slots += 1
-	for world in rules.slot_bosses:
-		if world < act or (world == act and pending_next_act):
-			slots += 1
-	return mini(slots, roster_limit())
+	return mini(mini(rules.start_slots + worlds_beaten(), rules.max_slots), roster_limit())
 
 
 ## Heroes you can own at once, on the board or not; totems do not count.
@@ -1515,15 +1394,15 @@ func _roster_refuses(data: CardData) -> bool:
 	return _is_hero(data) and heroes().size() >= roster_limit() and find_instance(data) == null
 
 
-## `why` tells the screens where the pick comes from: &"start", &"places", &"boss" (with "world"), &"fallen" (the pick also
-## gets "fallen": the name of who died), &"elite" or &"campfire". Old saves have none.
+## `why` tells the screens where the pick comes from: &"start", &"boss" (with "world"), &"fallen" (the pick also
+## gets "fallen": the name of who died) or &"campfire". Old saves have none, or &"places" and &"elite".
 ## One place gives one new hero at most: a second hero pick joins the one that waits already, with
-## the latest reason; an elite's "recruit" adds nothing to a hero pick. The campfire is apart: it
-## costs you the rest. Returns the pick.
+## the latest reason. The campfire is apart: it costs you the rest, and so are the two picks a run
+## starts with. Returns the pick.
 func _queue_pick(kind: StringName, why: StringName = &"") -> Dictionary:
 	var options: Array[CardData] = []
 	var place := Vector2i(act, current_node)
-	if kind in HERO_PICKS and why != &"campfire":
+	if kind in HERO_PICKS and why != &"campfire" and why != &"start":
 		for pick in pending_picks:
 			if not pick["kind"] in HERO_PICKS or pick.get("place") != place:
 				continue
@@ -1543,6 +1422,8 @@ func next_pick() -> Dictionary:
 		var pick := pending_picks[0]
 		var options: Array[CardData] = []
 		options.assign((pick["options"] as Array).filter(can_acquire))
+		if pick.get("why") == &"start" and pick["kind"] == &"deck_hero":
+			options.assign(options.filter(func(c: CardData) -> bool: return find_instance(c) == null))
 		if options.is_empty() and pick["kind"] != &"deck_hero":
 			options = _roll_pick(pick["kind"])
 		elif pick["kind"] == &"deck_hero" and options.size() < PICK_OPTIONS:
@@ -2209,7 +2090,20 @@ func _blend(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], d
 ## Two spells of the deck, neither merged yet, while a merge is left. The class's own
 ## cards (CardInstance.own_card) never merge.
 func can_merge_spells(a: CardInstance, b: CardInstance) -> bool:
-	return merges_left > 0 and are_mergeable_spells(a, b)
+	return merges_left > 0 and has_spell_merge_room() and are_mergeable_spells(a, b)
+
+
+## Merged spells you can have: rules.start_spell_merges, one more per beaten world boss.
+func spell_merge_limit() -> int:
+	return mini(rules.start_spell_merges + worlds_beaten(), rules.max_spell_merges)
+
+
+func merged_spells() -> Array[CardInstance]:
+	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_merged_spell())
+
+
+func has_spell_merge_room() -> bool:
+	return merged_spells().size() < spell_merge_limit()
 
 
 ## Like can_merge_spells(), whether or not a merge is left.
@@ -2227,6 +2121,8 @@ func are_mergeable_spells(a: CardInstance, b: CardInstance) -> bool:
 ## `perk_pick`: which of spell_merge_perks() it gets.
 ## `detonate`: it becomes a Detonate, if it deals damage.
 func merge_spells(a: CardInstance, b: CardInstance, perk_pick := 0, detonate := false) -> String:
+	if are_mergeable_spells(a, b) and not has_spell_merge_room():
+		return NO_SPELL_ROOM
 	if not can_merge_spells(a, b):
 		return "These spells can't be merged."
 	var names := [a.data.display_name, b.data.display_name]
@@ -2452,10 +2348,10 @@ func apply_elite_curse() -> String:
 	var picked: Variant = options[rng.randi_range(0, options.size() - 1)]
 	if picked is CardData:
 		deck.append(CardInstance.new(picked))
-		return "The elite cursed your deck: %s (%s)" % [picked.display_name, picked.build_description()]
+		return "The Epic cursed your deck: %s (%s)" % [picked.display_name, picked.build_description()]
 	afflictions.append(picked)
 	_update_you_slots()
-	return "The elite cursed you: %s (%s)" % [picked.display_name, picked.build_description()]
+	return "The Epic cursed you: %s (%s)" % [picked.display_name, picked.build_description()]
 
 
 func curse_cards_in_deck() -> Array[CardInstance]:
@@ -2672,22 +2568,40 @@ func shop_pack() -> StringName:
 ## Empty and nothing paid when short of gold or of cards. Charm and recipe packs:
 ## open_charm_pack(), open_recipe_pack().
 func open_pack(kind: StringName) -> Array[CardData]:
-	if kind == &"charms" or kind == &"recipes":
-		return []
-	var pool := _pack_pool(kind)
-	if pool.size() < rules.pack_options or not spend_gold(rules.pack_price):
-		return []
-	if kind == &"heroes":
-		return _hero_offers(pool, rules.pack_options, false)
-	return _draw_offers(pool, rules.pack_options, _is_known_spell, rules.known_spell_share, true)
+	var cards: Array[CardData] = []
+	if kind != &"charms" and kind != &"recipes" and _pay_pack(kind):
+		cards.assign(_roll_pack(kind))
+	return cards
 
 
 ## Pays for a charm pack and returns its charms; the player takes one with add_charm() for
 ## free. Empty and nothing paid when short of gold or of charms.
 func open_charm_pack() -> Array[CharmData]:
-	if _charm_pool().size() < rules.pack_options or not spend_gold(rules.pack_price):
+	var found: Array[CharmData] = []
+	if _pay_pack(&"charms"):
+		found.assign(_roll_pack(&"charms"))
+	return found
+
+
+func _pay_pack(kind: StringName) -> bool:
+	return _pack_pool(kind).size() >= rules.pack_options and spend_gold(rules.pack_price)
+
+
+## The options of one pack of this kind, paid or free; empty when there is not enough for one.
+func _roll_pack(kind: StringName) -> Array:
+	var pool := _pack_pool(kind)
+	if pool.size() < rules.pack_options:
 		return []
-	return random_charms(rules.pack_options)
+	match kind:
+		&"heroes":
+			return _hero_offers(pool, rules.pack_options, false)
+		&"cards":
+			return _draw_offers(pool, rules.pack_options, _is_known_spell, rules.known_spell_share, true)
+		&"charms":
+			return random_charms(rules.pack_options)
+		&"recipes":
+			return random_recipes(rules.pack_options)
+	return []
 
 
 ## The charms, or the acquirable cards of the reward pool, that a pack of this kind draws from.
@@ -3136,9 +3050,10 @@ func skip_recipe_offer() -> void:
 ## Pays for a recipe pack and returns its pages; the player takes one with apply_recipe_page()
 ## for free. Empty and nothing paid when short of gold or recipes are off.
 func open_recipe_pack() -> Array[RecipeData]:
-	if _pack_pool(&"recipes").size() < rules.pack_options or not spend_gold(rules.pack_price):
-		return []
-	return random_recipes(rules.pack_options)
+	var pages: Array[RecipeData] = []
+	if _pay_pack(&"recipes"):
+		pages.assign(_roll_pack(&"recipes"))
+	return pages
 
 
 # ---------------------------------------------------------------- relics
@@ -3234,12 +3149,18 @@ func wounded_heroes() -> int:
 	return deck.filter(func(c: CardInstance) -> bool: return c.wound > 0.0).size()
 
 
-## Well: pay gold to heal heroes and yourself.
-func well_heal() -> bool:
-	if not spend_gold(rules.well_heal_price):
+## True while you or a hero is hurt.
+func needs_healing() -> bool:
+	return hp < max_hp or wounded_heroes() > 0
+
+
+## Pay gold to heal yourself and all heroes, in any shop and as often as you like. False when
+## short of gold or nobody is hurt.
+func buy_heal() -> bool:
+	if not needs_healing() or not spend_gold(rules.heal_price):
 		return false
-	hp = mini(hp + int(max_hp * rules.well_heal_percent / 100.0), max_hp)
-	heal_heroes(rules.well_heal_percent / 100.0)
+	hp = mini(hp + int(max_hp * rules.heal_percent / 100.0), max_hp)
+	heal_heroes(rules.heal_percent / 100.0)
 	changed.emit()
 	return true
 

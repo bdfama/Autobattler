@@ -162,7 +162,7 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 		"relics":
 			count = _relics.size()
 		"services":
-			count = 2
+			count = 3
 		"pack":
 			count = 1
 		"heroes": # The fallen stand first.
@@ -311,9 +311,12 @@ func _mark_locked(tile: OfferTile) -> void:
 	tile.add_child(back)
 
 
-## Remove and Upgrade, each once per shop; a click opens the deck at once.
+## Remove and Upgrade, each once per shop; a click opens the deck at once. Heal as often as you pay.
 func _fill_service(slot: Control, index: int) -> void:
 	var rules := RunState.rules
+	if index == 2:
+		_fill_heal(slot)
+		return
 	var removing := index == 0
 	slot.name = "Service_%d" % index # Not "Offer_": a reroll leaves it.
 	var price := rules.remove_price if removing else RunState.cheapest_upgrade()
@@ -333,6 +336,43 @@ func _fill_service(slot: Control, index: int) -> void:
 	tile.pressed.connect(_remove if removing else _upgrade)
 	slot.add_child(tile)
 	slot.add_child(_price_plate(-1, "Used") if used else _price_plate(price))
+
+
+## Heals you and all heroes for gold; off when nobody is hurt or gold is short.
+func _fill_heal(slot: Control) -> void:
+	var rules := RunState.rules
+	slot.name = "Service_2"
+	var tile := OfferTile.new().setup(load("res://art/ui/icon_heal.png"), false)
+	tile.name = "Heal"
+	var hurt := RunState.needs_healing()
+	tile.tooltip_text = "Heal: you and all your heroes get back %d%% of their HP" % rules.heal_percent
+	if not hurt:
+		tile.tooltip_text += "\nNobody is hurt."
+		tile.dim()
+	elif RunState.gold < rules.heal_price:
+		tile.tooltip_text += "\nNot enough gold."
+	tile.disabled = not hurt or RunState.gold < rules.heal_price
+	tile.pressed.connect(_heal)
+	slot.add_child(tile)
+	var word := UiKit.heading("Heal %d%%" % rules.heal_percent, 15, UiKit.INK)
+	word.name = "Word"
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.position = Vector2(0, OfferTile.SIDE - 30)
+	word.size = Vector2(OfferTile.SIDE, 22)
+	word.add_theme_color_override("font_outline_color", Color.BLACK)
+	word.add_theme_constant_override("outline_size", 4)
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(word)
+	slot.add_child(_price_plate(rules.heal_price))
+
+
+func _heal() -> void:
+	var before := RunState.hp
+	if not RunState.buy_heal():
+		return
+	Sfx.play("coin")
+	_message = "Healed: your HP %d > %d" % [before, RunState.hp] if RunState.hp != before else "Your heroes are healed."
+	_build()
 
 
 ## The result message on the counter, and below it Reroll, Lock, the curses and Leave.
@@ -768,7 +808,7 @@ func _cleanse(affliction: RelicData) -> void:
 # ---------------------------------------------------------------- after the fight
 
 ## Under the header: the fight's class (a boss: the chest, click to open it), the world that is
-## cleared, what it unlocked, the elite's curse and who grew closer.
+## cleared, what it unlocked, the Epic's curse and who grew closer.
 func _build_after_fight() -> void:
 	if RunState.current_node < 0 or not RunState.map[RunState.current_node].is_battle():
 		return
@@ -786,7 +826,7 @@ func _build_after_fight() -> void:
 	elif not RunState.fight_rating.is_empty():
 		line.add_child(_rating_line())
 	if RunState.pending_next_act:
-		var text := "%s cleared! You heal to full." % RunState.act_name()
+		var text := "%s cleared! You and your heroes are fully healed." % RunState.act_name()
 		if RunState.act == RunState.rules.worlds_per_run:
 			text = "Every world conquered! The Eternal: endless floors."
 		var banner := _line_label(text, UiKit.ORANGE)
@@ -800,8 +840,8 @@ func _build_after_fight() -> void:
 		unlocks.name = "Unlocks"
 		line.add_child(unlocks)
 	if RunState.last_curse_text != "":
-		var curse := UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The elite cursed you: ").trim_prefix("The elite cursed your deck: "),
-				18, UiKit.CURSE_TEXT, "The elite cursed you. Cleanse it here or purify it at a campfire.")
+		var curse := UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The Epic cursed you: ").trim_prefix("The Epic cursed your deck: "),
+				18, UiKit.CURSE_TEXT, "The Epic cursed you. Cleanse it here.")
 		curse.name = "Curse"
 		line.add_child(curse)
 	if RunState.rules.hearts_enabled and not RunState.last_bond_gains.is_empty():

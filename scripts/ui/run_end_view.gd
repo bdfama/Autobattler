@@ -17,9 +17,9 @@ const BOX_FILL := Color("1a1512", 0.95)
 const ROW_FILL := Color("1d1713", 0.94)
 const CHOSEN := Color("a84f28")
 const FOCUS := Color("7fd9c7")
-const KIND_NAMES: Array[String] = ["Normal", "Elite", "Boss"]
+const KIND_NAMES: Array[String] = ["Normal", "Epic", "Boss"]
 const KIND_ICONS: Array[String] = ["fight", "elite", "boss"]
-const ROMAN: Array[String] = ["All", "I", "II", "III"]
+const ROMAN: Array[String] = ["All", "I", "II", "III", "IV", "V", "VI"]
 
 ## Why the last fight was lost, "" without a special cause. Set by the battle screen.
 static var lost_cause := ""
@@ -204,10 +204,10 @@ func _build_header(stage: Control) -> void:
 		parts.append(RunState.player_class.display_name)
 	var summary := UiKit.label(", ".join(parts), 17, MUTED)
 	summary.name = "Summary"
-	var place := UiKit.label("%s, floor %d" % [RunState.act_name(), RunState.floor_number()], 17, UiKit.INK)
+	var place := UiKit.label("%s, fight %d" % [RunState.act_name(), RunState.floor_number()], 17, UiKit.INK)
 	place.name = "Place"
 	place.mouse_filter = Control.MOUSE_FILTER_PASS
-	place.tooltip_text = "Floor %d of the whole run" % RunState.total_floor()
+	place.tooltip_text = "Fight %d of the whole run" % RunState.total_floor()
 	var gems := UiKit.stat("gem", "+%d" % RunState.gems_earned, 17, UiKit.GLOW,
 		"Gems, now %d in total. Spend them on new cards in the main menu." % SaveManager.gems)
 	gems.name = "Gems"

@@ -19,7 +19,7 @@ static func add_to(parent: Control) -> void:
 
 ## The painted sky of the world you are in; the first world outside a run.
 static func sky_texture() -> Texture2D:
-	return load(RouteMinimap.ART + "sky_%s.png" % RouteMinimap.world_of(RunState.act if RunState.active else 1))
+	return load(WorldInfo.ART + "sky_%s.png" % WorldInfo.world_of(RunState.act if RunState.active else 1))
 
 
 func _ready() -> void:

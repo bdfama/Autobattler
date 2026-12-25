@@ -45,8 +45,7 @@ func trial(c: CharmData, act: int, k: int, on: bool) -> Array:
 	var lvl: Array = LEVELS[act - 1]
 	run.act = act
 	run.gold = 50 + 50 * act # for Greedy Charm
-	run.bosses_beaten = 0
-	for a in act - 1: run.bosses_beaten += run.rules.bosses_per_act[a]
+	run.bosses_beaten = act - 1
 	run.deck.clear(); run.board.clear(); run.charm_offer.clear(); run.charms.clear()
 	var heroes: Array = []; var skills: Array = []; var spells: Array = []
 	for card in db.all_cards():

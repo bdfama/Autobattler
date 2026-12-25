@@ -1,5 +1,5 @@
 extends RefCounted
-## Player HP, fixed decks, hero and skill picks, and places. Part of tests/run_tests.gd.
+## Player HP, fixed decks, hero and skill picks, slots, the line of each world, skips and old saves. Part of tests/run_tests.gd.
 
 var t ## The test run: check(), card() and lib.
 var run_state: Node
@@ -31,13 +31,16 @@ func run() -> void:
 	_test_death()
 	_test_one_hero_pick()
 	_test_gear_level()
-	_test_wins()
-	_test_places()
+	_test_map()
 	_test_slots()
-	_test_mage_places()
+	_test_mage_rewards()
+	_test_boss_heals()
+	_test_skip()
+	_test_buy_heal()
 	_test_worlds()
 	_test_late_content()
 	_test_old_saves()
+	_test_old_routes()
 	_test_offers()
 	_test_hp()
 	_test_saves()
@@ -105,7 +108,8 @@ func _test_start() -> void:
 		var own: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return player.own_cards.has(c.data))
 		t.check(own.size() == player.own_cards.size() and own.all(
 			func(c: CardInstance) -> bool: return c.own_card), "%s: own cards are marked" % player.id)
-		t.check(_kinds() == [&"deck_hero", &"deck_skill"], "a hero and then a skill to pick")
+		var picks: Array = [&"deck_hero", &"deck_hero", &"deck_skill"] if player.places_heroes else [&"deck_hero", &"deck_skill"]
+		t.check(_kinds() == picks, "%s: heroes and then a skill to pick: %s" % [player.id, _kinds()])
 	t.check(run_state.hand_size() == 5, "five cards")
 	run_state.act = 3
 	run_state.floor_offset = 30
@@ -122,6 +126,10 @@ func _test_picks() -> void:
 		"rolled once, can't be skipped")
 	var taken: CardData = options[1]
 	t.check(run_state.take_pick(1) != "" and run_state.heroes()[0].data == taken and not run_state.reserve.has(taken), "it joins you")
+	options = run_state.next_pick()["options"]
+	t.check(run_state.next_pick()["kind"] == &"deck_hero" and options.size() == 3 and not options.has(taken), "a second, another hero")
+	run_state.take_pick(0)
+	t.check(run_state.heroes().size() == 2, "two heroes to start with")
 	options = run_state.next_pick()["options"]
 	t.check(run_state.next_pick()["kind"] == &"deck_skill" and options.all(func(c: CardData) -> bool: return c.is_gear()), "then a skill")
 	run_state.take_pick(0)
@@ -164,7 +172,6 @@ func _test_death() -> void:
 	run_state.deck.append(skill)
 	run_state.equip(skill, dead)
 	skill.locked = true
-	run_state.world_picks = 1 # Two slots.
 	run_state.place_hero(dead, Vector2i(0, 6))
 	run_state.place_hero(revived, Vector2i(1, 6))
 	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 1)[0].index
@@ -225,84 +232,204 @@ func _test_gear_level() -> void:
 	t.check(run_state.bag().size() == 1 and run_state.bag()[0].level == 2, "one skill, level 2")
 
 
-func _test_wins() -> void:
-	run_state.start_run(warrior, 8)
+func _test_map() -> void:
+	run_state.start_run(warrior, 5)
+	var rules: GameRules = run_state.rules
+	t.check(rules.worlds_per_run == 4 and rules.map_floors == 4 and rules.act_names.size() == 4, "four worlds of four places")
+	var bad := {}
+	var twins := 0
+	var repeats := 0
+	for p_seed in range(1, 41):
+		run_state.start_run(warrior if p_seed % 2 == 0 else mage, p_seed)
+		var bosses := {}
+		var met := {}
+		for world in 4:
+			var types: Array = run_state.map.map(func(n: MapNode) -> MapNode.Type: return n.type)
+			if types != [MapNode.Type.FIGHT, MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
+				bad["types"] = types
+			for i in 4:
+				var node: MapNode = run_state.map[i]
+				var next: Array = [] if i == 3 else [i + 1]
+				if node.floor_index != i or Array(node.next) != next or node.encounter == null or not is_equal_approx(node.x, (i + 0.5) / 4.0):
+					bad["node"] = i
+			twins += int(run_state.map[0].encounter.main_element() == run_state.map[1].encounter.main_element())
+			for i in 3:
+				var id: StringName = run_state.map[i].encounter.id
+				var kind: EncounterData.Kind = run_state.map[i].encounter.kind
+				var fitting: Array = db.encounters_for(kind, run_state.floor_offset + i + 1,
+						rules.content_world(run_state.act, i + 1))
+				repeats += int(met.has(id) and fitting.any(func(e: EncounterData) -> bool: return not met.has(e.id)))
+				met[id] = true
+			bosses[run_state.boss_encounter().id] = true
+			run_state.start_next_act()
+		if bosses.size() != 4:
+			bad["bosses"] = p_seed
+	t.check(bad.is_empty(), "every world is one line: %s" % [bad])
+	t.check(twins == 0, "the two normal fights have different elements (%d)" % twins)
+	t.check(repeats == 0, "no fight twice while another is left (%d)" % repeats)
+	t.check(run_state.is_eternal() and run_state.map.size() == 4, "Eternal has the same shape")
+	t.check(MapNode.TYPE_NAMES[MapNode.Type.ELITE] == "Epic", "the elite is called Epic")
+
+
+## The slots at the start and after each boss; the hero pick that comes with each.
+func _test_slots() -> void:
+	run_state.start_run(warrior, 21)
 	run_state.pending_picks.clear()
-	_win()
-	_win()
-	t.check(_kinds().is_empty(), "nothing on the second place, however many wins")
-	_win(MapNode.Type.ELITE, 2)
-	t.check(_kinds() == [&"deck_hero"], "the third place and the elite: one hero: %s" % [_kinds()])
-	_win(MapNode.Type.FIGHT, 3)
-	_win(MapNode.Type.FIGHT, 4)
-	t.check(_kinds().size() == 1, "nothing on places 4 and 5")
-	_win(MapNode.Type.FIGHT, 5)
-	t.check(_kinds().size() == 1, "nor on the sixth")
-	_win(MapNode.Type.BOSS, run_state.act_floors() - 1)
-	t.check(_kinds() == [&"deck_hero", &"deck_hero"] and run_state.pending_picks.back()["why"] == &"boss"
-		and run_state.pending_picks.back()["world"] == 1, "the boss of world 1: %s" % [_kinds()])
-	run_state.start_next_act()
-	run_state.pending_picks.clear()
-	# Any kind of place counts: a shop as the third gives it on arrival, a fight only when won.
-	for type: MapNode.Type in [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL, MapNode.Type.TREASURE, MapNode.Type.FIGHT]:
-		run_state.world_picks = 0
+	var slots: Array = [run_state.board_limit()]
+	for world in 6:
+		t.check(run_state.places_to_hero_pick() == (4 if world < 4 else 0), "world %d: fights to the next hero" % (world + 1))
+		_win(MapNode.Type.FIGHT, 0)
+		_win(MapNode.Type.FIGHT, 1)
+		_win(MapNode.Type.ELITE, 2)
+		t.check(_kinds().is_empty() and run_state.places_to_hero_pick() == (1 if world < 4 else 0), "no hero before the boss")
+		_win(MapNode.Type.BOSS, 3)
+		slots.append(run_state.board_limit())
+		t.check(_kinds() == ([&"deck_hero"] if world < 4 else []), "a hero with every new slot: %s" % [_kinds()])
+		if world < 4:
+			t.check(run_state.pending_picks[0]["why"] == &"boss" and run_state.pending_picks[0]["world"] == world + 1, "from the boss")
 		run_state.pending_picks.clear()
-		var third: MapNode = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 2)[0]
-		third.type = type
-		run_state.enter_node(third.index)
-		t.check(_kinds() == ([] if type == MapNode.Type.FIGHT else [&"deck_hero"]), "third place, type %d" % type)
+		run_state.start_next_act()
+	t.check(slots == [2, 3, 4, 5, 6, 6, 6], "the hero slots: %s" % [slots])
+
+
+func _merge_two() -> String:
+	run_state.merges_left = 1
+	for a: CardInstance in run_state.deck:
+		for b: CardInstance in run_state.deck:
+			if run_state.are_mergeable_spells(a, b):
+				return run_state.merge_spells(a, b)
+	return ""
+
+
+func _test_mage_rewards() -> void:
+	run_state.start_run(mage, 21)
 	run_state.pending_picks.clear()
-	# A save from the old rule never gets the picks of places it already passed.
-	run_state.world_picks = 0
-	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == 3)[0].index
-	run_state.settle_slots()
-	t.check(run_state.world_picks == 1 and run_state.places_to_hero_pick() == 0, "place 4 of world 2: nothing more in this world")
-	# A full roster: the pick levels one of yours up.
-	run_state.pending_picks.clear()
-	run_state.acquire(db.library.cards[&"briarwyn"])
-	var limit: int = run_state.rules.roster_size
-	run_state.rules.roster_size = run_state.heroes().size()
-	run_state._queue_pick(&"deck_hero", &"places")
-	var own: Array = run_state.heroes().map(func(h: CardInstance) -> CardData: return h.data)
-	t.check(not own.is_empty() and run_state.next_pick()["options"].all(func(c: CardData) -> bool: return own.has(c)), "full roster")
-	run_state.rules.roster_size = limit
-	run_state.pending_picks.clear()
-	run_state._queue_pick(&"recruit")
+	var boss: Array = run_state.choices_ahead()[3].map(func(c: Dictionary) -> StringName: return c["id"])
+	t.check(boss[0] == &"spells" and not boss.has(&"hero") and run_state.places_to_hero_pick() == 4, "the map says spells: %s" % [boss])
+	t.check(run_state.spell_merge_limit() == 2 and run_state.merged_spells().is_empty(), "room for two merged spells")
+	_merge_two()
+	_merge_two()
+	t.check(run_state.merged_spells().size() == 2 and _merge_two() == run_state.NO_SPELL_ROOM
+		and run_state.merged_spells().size() == 2, "no third one")
+	var strikes: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return not c.own_card and not c.data.is_merged_spell() and c.data.is_castable())
+	t.check(not run_state.can_merge_spells(strikes[0], strikes[1]) and run_state.spell_merge_preview(strikes[0], strikes[1]) == null, "full")
+	_win(MapNode.Type.BOSS, 3)
+	t.check(_kinds() == [&"deck_spell"] and run_state.pending_picks[0]["why"] == &"boss" and run_state.spell_merge_limit() == 3,
+		"a spell and more room after the boss: %s" % [_kinds()])
 	var options: Array[CardData] = run_state.next_pick()["options"]
-	t.check(options.size() == 3 and _heroes_of(options).size() == 3
-		and options.all(func(c: CardData) -> bool: return not run_state.reserve.has(c)), "recruits are not from your deck")
-	t.check(run_state.skip_pick() and run_state.pending_picks.is_empty(), "a recruit can be turned down")
+	t.check(options.size() == 3 and options.all(func(c: CardData) -> bool: return c.is_castable()), "three spells to choose from")
+	t.check(run_state.skip_pick() and run_state.pending_picks.is_empty(), "a spell can be turned down")
+	t.check(_merge_two() != run_state.NO_SPELL_ROOM and run_state.merged_spells().size() == 3, "so a third merge")
+	var limits: Array = []
+	for world in 5:
+		run_state.start_next_act()
+		limits.append(run_state.spell_merge_limit())
+	t.check(limits == [3, 4, 5, 6, 6], "room per world: %s" % [limits])
+	run_state.pending_picks.clear()
+	for id: StringName in [&"stone_totem", &"thorn_totem", &"bomb_totem"]:
+		if run_state.find_instance(db.library.cards[id]) == null:
+			run_state.acquire(db.library.cards[id])
+	var fourth: CardData = db.library.cards[&"echo_totem"]
+	t.check(run_state.totems().size() == 3 and not run_state.can_acquire(fourth) and run_state.acquire(fourth).contains("3 totems")
+		and run_state.totems().size() == 3 and run_state.can_acquire(db.library.cards[&"stone_totem"]), "three totems, then only levels")
 
 
-func _test_places() -> void:
+func _test_boss_heals() -> void:
 	run_state.start_run(warrior, 9)
-	var cards: Array[CardData] = _heroes_of(db.cards_for(warrior)).filter(
-		func(c: CardData) -> bool: return not run_state.reserve.has(c))
-	cards.sort_custom(func(a: CardData, b: CardData) -> bool: return a.id < b.id)
-	for i in 7:
-		run_state.acquire(cards[i])
-	t.check(run_state.heroes().size() == 7 and run_state.roster_limit() == 7, "seven heroes")
-	var extra: CardData = cards[7]
-	t.check(not run_state.can_acquire(extra) and run_state.acquire(extra).contains("full") and run_state.heroes().size() == 7,
-		"no eighth")
-	t.check(run_state.can_acquire(cards[0]) and run_state._recruit_pool().all(
-		func(c: CardData) -> bool: return run_state.find_instance(c) != null), "only ones you own")
-	run_state.act = 2
-	run_state.world_picks = 0
-	var heroes: Array = run_state.heroes()
-	for i in 4:
-		t.check(run_state.place_hero(heroes[i], Vector2i(i, 6)) == (i < 3), "hero %d" % i)
-	var totem := CardInstance.new(db.library.cards[&"stone_totem"])
-	run_state.deck.append(totem)
-	t.check(run_state.place_hero(totem, Vector2i(5, 6)), "totems don't count")
-	# A save from older rules with more heroes on the board than there are slots now.
-	heroes[1].level = 3
-	run_state.act = 1
-	run_state.settle_slots()
-	t.check(run_state.board.values().has(heroes[1]) and run_state.board.values().has(totem) and run_state.board.size() == 2
-		and run_state.deck.has(heroes[0]), "the best hero stays, the others wait on the bench")
-	t.check(run_state.place_cost(heroes[0]) == 0 and run_state.place_cost(totem) == totem.get_cost() and heroes[0].get_cost() > 0,
-		"heroes are free to place")
+	run_state.acquire(db.library.cards[&"briarwyn"])
+	var hero: CardInstance = run_state.heroes()[0]
+	run_state.place_hero(hero, Vector2i(0, 6))
+	run_state.current_node = 0
+	run_state.finish_battle("player", PlayerHp.to_points(30), [] as Array[CardInstance], {hero: 0.5})
+	t.check(run_state.hp == 30 and hero.wound == 0.5, "damage stays after a fight")
+	run_state.current_node = 3
+	run_state.finish_battle("player", PlayerHp.to_points(20), [] as Array[CardInstance], {hero: 0.6})
+	t.check(run_state.hp == run_state.max_hp and hero.wound == 0.0, "the boss falls and everyone is whole")
+
+
+func _skip_to_second(player: PlayerClassData, p_seed: int) -> void:
+	run_state.start_run(player, p_seed)
+	run_state.pending_picks.clear()
+	t.check(not run_state.can_skip() and not run_state.skip_fight(), "the first fight can't be skipped")
+	run_state.current_node = 0
+	run_state.map[0].encounter = db.library.encounters[&"golem_pair"]
+	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+
+
+func _test_skip() -> void:
+	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = save_script.file_path
+	save_script.file_path = "user://run_structure_test.json"
+	for player: PlayerClassData in [warrior, mage]:
+		var seen := {}
+		var last: StringName = &""
+		var again := 0
+		for p_seed in range(1, 21):
+			run_state.start_run(player, p_seed)
+			last = run_state.skip_bonus["id"]
+			for world in 5:
+				run_state.start_next_act()
+				seen[run_state.skip_bonus["id"]] = true
+				again += int(run_state.skip_bonus["id"] == last)
+				last = run_state.skip_bonus["id"]
+		t.check(seen.size() == 3 and again == 0, "%s: three bonuses, never twice in a row (%d)" % [player.id, again])
+		var bonuses: Array = [{"id": &"gold"}, {"id": &"relic"}]
+		for kind: StringName in [&"heroes", &"cards", &"recipes"]:
+			bonuses.append({"id": &"pack", "pack": kind})
+		for bonus: Dictionary in bonuses:
+			var label := "%s skip %s" % [player.id, bonus]
+			_skip_to_second(player, 3)
+			if bonus["id"] == &"pack" and run_state._pack_pool(bonus["pack"]).size() < run_state.rules.pack_options:
+				continue
+			run_state.skip_bonus = bonus
+			run_state.blessings.append({"relic": db.library.relics[&"stone_grip"], "fights": 2})
+			run_state.merges_left = 0
+			var gold: int = run_state.gold
+			var chest: int = run_state.chest_turns
+			t.check(run_state.can_skip() and run_state.can_skip(1) and not run_state.can_skip(2), "%s: from here" % label)
+			t.check(run_state.skip_fight() and run_state.current_node == 1 and run_state.skipped == ([1] as Array[int])
+				and run_state.visited.back() == 1 and run_state.available_nodes() == ([2] as Array[int])
+				and not run_state.can_skip(), "%s: passed" % label)
+			t.check(run_state.blessings[0]["fights"] == 2 and run_state.merges_left == 0 and run_state.chest_turns == chest,
+				"%s: nothing else moves" % label)
+			var offer: Dictionary = run_state.skip_offer
+			save_script.checkpoint("map")
+			run_state.skip_offer = {}
+			run_state.skip_bonus = {}
+			t.check(save_script.resume() == "map" and run_state.skip_offer == offer and run_state.skip_bonus == bonus
+				and run_state.skipped == ([1] as Array[int]) and run_state.current_node == 1, "%s: saved" % label)
+			if bonus["id"] == &"gold":
+				t.check(run_state.gold == gold + 90 and run_state.skip_offer.is_empty(), "%s: 90 gold" % label)
+				continue
+			var kind: StringName = bonus.get("pack", bonus["id"])
+			t.check(run_state.gold == gold and run_state.skip_offer["kind"] == kind and run_state.skip_offer["options"].size() == 3,
+				"%s: three to choose from" % label)
+			var relics: int = run_state.relics.size()
+			t.check(run_state.take_skip_offer(7) == "" and run_state.take_skip_offer(0) != "" and run_state.skip_offer.is_empty()
+				and run_state.take_skip_offer(0) == "", "%s: one is taken" % label)
+			if kind == &"relic":
+				t.check(run_state.relics.size() == relics + 1, "%s: a relic" % label)
+		_skip_to_second(player, 3)
+		run_state.skip_bonus = {"id": &"relic"}
+		run_state.skip_fight()
+		run_state.drop_skip_offer()
+		t.check(run_state.skip_offer.is_empty(), "a bonus can be left")
+	save_script.clear()
+	save_script.file_path = file
+	run_state.owns_save = false
+
+
+func _test_buy_heal() -> void:
+	run_state.start_run(warrior, 4)
+	run_state.acquire(db.library.cards[&"briarwyn"])
+	var hero: CardInstance = run_state.heroes()[0]
+	run_state.gold = 100
+	t.check(not run_state.needs_healing() and not run_state.buy_heal() and run_state.gold == 100, "nobody is hurt")
+	hero.wound = 0.9
+	t.check(run_state.needs_healing() and run_state.buy_heal() and is_equal_approx(hero.wound, 0.4) and run_state.gold == 60, "a hero")
+	run_state.hp = 10
+	t.check(run_state.buy_heal() and run_state.hp == 60 and hero.wound == 0.0 and run_state.gold == 20, "as often as you like")
+	t.check(not run_state.buy_heal() and run_state.hp == 60 and run_state.gold == 20, "short of gold")
 
 
 ## Sets the number of worlds of a run, as the rules do on load.
@@ -316,66 +443,21 @@ func _stand_on(floor_in_world: int) -> void:
 		func(n: MapNode) -> bool: return n.floor_index == floor_in_world - 1)[0].index
 
 
-## Walks through the worlds: the slots at the start, after place 3 and after the boss of each.
-func _slots(player: PlayerClassData, worlds: int) -> Array:
-	run_state.start_run(player, 21)
-	run_state.pending_picks.clear()
-	var slots: Array = []
-	for world in worlds:
-		slots.append(run_state.board_limit())
-		_win(MapNode.Type.FIGHT, 2)
-		slots.append(run_state.board_limit())
-		_win(MapNode.Type.BOSS, run_state.act_floors() - 1)
-		slots.append(run_state.board_limit())
-		run_state.start_next_act()
-	return slots
-
-
-func _test_slots() -> void:
-	var slots := _slots(warrior, 4)
-	t.check(slots == [1, 2, 3, 3, 4, 4, 4, 5, 6, 6, 6, 6], "the hero slots per world: %s" % [slots])
-	t.check(_kinds() == [&"deck_hero", &"deck_hero", &"deck_hero", &"deck_hero", &"deck_hero"], "a hero with every slot: %s" % [_kinds()])
-
-
-func _test_mage_places() -> void:
-	_slots(mage, 4)
-	t.check(_kinds().size() == 6 and _kinds().all(func(k: StringName) -> bool: return k == &"deck_spell"),
-		"two spells in each of the first three worlds, no heroes: %s" % [_kinds()])
-	run_state.start_run(mage, 21)
-	run_state.pending_picks.clear()
-	t.check(run_state.choices_ahead().values().any(func(list: Array) -> bool: return list[0]["id"] == &"spells")
-		and not run_state.choices_ahead().values().any(func(list: Array) -> bool: return list[0]["id"] == &"hero"), "the map says spells")
-	_win(MapNode.Type.FIGHT, 2)
-	var options: Array[CardData] = run_state.next_pick()["options"]
-	t.check(options.size() == 3 and options.all(func(c: CardData) -> bool: return c.is_castable()), "three spells to choose from")
-	var before: int = run_state.deck.size()
-	var known: bool = run_state.find_instance(options[0]) != null
-	run_state.take_pick(0)
-	t.check(run_state.deck.size() == before + (0 if known else 1), "a new spell makes the deck bigger")
-	t.check(run_state.skip_pick() and run_state.pending_picks.is_empty(), "a spell can be turned down")
-	for id: StringName in [&"stone_totem", &"thorn_totem", &"bomb_totem"]:
-		if run_state.find_instance(db.library.cards[id]) == null:
-			run_state.acquire(db.library.cards[id])
-	var fourth: CardData = db.library.cards[&"echo_totem"]
-	t.check(run_state.totems().size() == 3 and not run_state.can_acquire(fourth) and run_state.acquire(fourth).contains("3 totems")
-		and run_state.totems().size() == 3 and run_state.can_acquire(db.library.cards[&"stone_totem"]), "three totems, then only levels")
-
-
 func _test_worlds() -> void:
 	var normal: int = db.library.rules.worlds_per_run
-	for worlds: int in [2, 3]:
+	for worlds: int in [2, 3, 4]:
 		_set_worlds(worlds)
 		run_state.start_run(warrior, 21)
 		for world in range(1, worlds + 1):
 			t.check(not run_state.is_eternal() and not run_state.cleared_all_acts, "world %d of %d" % [world, worlds])
-			t.check(BossRuleData.form_of(world) == (0 if world == 1 else 2 if world == worlds else 1),
+			t.check((world > 1 and world < worlds) or BossRuleData.form_of(world) == (0 if world == 1 else 2),
 				"%d worlds: boss form in world %d" % [worlds, world])
 			_stand_on(run_state.act_floors())
 			t.check(run_state.is_final_boss() == (world == worlds), "the final boss is in the last world")
 			run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
 			run_state.start_next_act()
 		t.check(run_state.cleared_all_acts and run_state.is_eternal() and run_state.act_name() == "Eternal 1"
-			and run_state.eternal_score() == 0 and run_state.bosses_this_act() == run_state.rules.eternal_bosses,
+			and run_state.eternal_score() == 0 and run_state.total_floor() == worlds * 4 + 1,
 			"%d worlds, then Eternal" % worlds)
 		t.check(BossRuleData.form_of(run_state.act) == 2, "Eternal has the ultimate form")
 	_set_worlds(normal)
@@ -386,9 +468,8 @@ func _test_late_content() -> void:
 	var rules: GameRules = db.library.rules
 	var normal := rules.worlds_per_run
 	_set_worlds(2)
-	t.check(rules.content_world(1, 10) == 1 and rules.content_world(2, 5) == 2 and rules.content_world(2, 6) == 3
-		and rules.content_world(3, 1) == 3 and rules.content_world(5, 1) == 5, "world 3 content from floor 6 of world 2")
-	var late: Array = db.library.encounters.values().filter(func(e: EncounterData) -> bool: return e.min_act == 3)
+	t.check(rules.content_world(1, 4) == 1 and rules.content_world(2, 2) == 2 and rules.content_world(2, 3) == 3
+		and rules.content_world(3, 1) == 3 and rules.content_world(5, 1) == 5, "world 3 content from place 3 of world 2")
 	var met := {}
 	var early := {}
 	for p_seed in range(1, 61):
@@ -396,19 +477,18 @@ func _test_late_content() -> void:
 		run_state.start_next_act()
 		for node: MapNode in run_state.map:
 			if node.encounter != null and node.encounter.min_act == 3:
-				(met if node.floor_index >= 5 else early)[node.encounter] = true
-	t.check(not late.is_empty() and late.all(func(e: EncounterData) -> bool: return met.has(e)) and early.is_empty(),
-		"late enemies: %d of %d, early %d" % [met.size(), late.size(), early.size()])
+				(met if node.floor_index >= 2 else early)[node.encounter] = true
+	t.check(not met.is_empty() and early.is_empty(), "late enemies: %d, early %d" % [met.size(), early.size()])
 	var totem: CardData = db.library.cards[&"prism_totem"]
 	run_state.start_run(mage, 22)
 	run_state.start_next_act()
-	_stand_on(5)
-	t.check(not run_state._suits(totem), "no Prism Totem before floor 6")
-	_stand_on(6)
-	t.check(run_state._suits(totem), "from floor 6 on")
-	_set_worlds(3)
-	t.check(not run_state._suits(totem) and rules.content_world(2, 10) == 2 and rules.content_world(3, 1) == 3,
-		"three worlds change nothing")
+	_stand_on(2)
+	t.check(not run_state._suits(totem), "no Prism Totem before place 3")
+	_stand_on(3)
+	t.check(run_state._suits(totem), "from place 3 on")
+	_set_worlds(4)
+	t.check(not run_state._suits(totem) and rules.content_world(2, 4) == 2 and rules.content_world(3, 1) == 3,
+		"four worlds change nothing")
 	_set_worlds(normal)
 
 
@@ -424,7 +504,7 @@ func _test_old_saves() -> void:
 	run_state.start_run(warrior, 23)
 	run_state.start_next_act()
 	run_state.start_next_act()
-	_stand_on(6)
+	_stand_on(3)
 	var boss: EncounterData = run_state.boss_encounter()
 	save_script.checkpoint("map")
 	_set_worlds(2)
@@ -457,6 +537,77 @@ func _test_old_saves() -> void:
 	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
 	t.check(run_state.cleared_all_acts and save.gems == gems + victory, "won")
 	_set_worlds(normal)
+	save.gems = gems_before
+	save_script.clear()
+	save_script.file_path = file
+	run_state.owns_save = false
+
+
+## A map of the game with branches: more floors and other places.
+func _old_map() -> void:
+	run_state.map.clear()
+	for i in 10:
+		var node := MapNode.new()
+		node.index = i
+		node.floor_index = i
+		node.type = MapNode.Type.REST if i == 8 else (MapNode.Type.BOSS if i == 9 else MapNode.Type.FIGHT)
+		if i < 9:
+			node.next.append(i + 1)
+		run_state.map.append(node)
+
+
+func _test_old_routes() -> void:
+	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = save_script.file_path
+	save_script.file_path = "user://run_structure_test.json"
+	var gems_before: int = save.gems
+	# Halfway world 2 of a game with two worlds.
+	_set_worlds(2)
+	run_state.start_run(warrior, 31)
+	run_state.start_next_act()
+	var first: StringName = run_state.boss_ids[0]
+	_old_map()
+	run_state.floor_offset = 10
+	run_state.current_node = 8
+	run_state.gold = 123
+	var deck: int = run_state.deck.size()
+	_set_worlds(4)
+	save_script.checkpoint("rest")
+	t.check(save_script.resume() == "map" and run_state.act == 2 and run_state.current_node == -1 and run_state.map.size() == 4
+		and run_state.floor_offset == 4 and run_state.gold == 123 and run_state.deck.size() == deck, "the world starts again")
+	var bosses := {run_state.final_boss_id: true}
+	for id: StringName in run_state.boss_ids:
+		bosses[id] = true
+	t.check(run_state.boss_ids.size() == 3 and run_state.boss_ids[0] == first and bosses.size() == 4
+		and run_state.boss_encounter().id == run_state.boss_ids[1], "three different bosses before the last")
+	t.check(save_script.resume() == "map", "and saves as usual")
+	# Boss of world 1 beaten, in the shop.
+	run_state.start_run(warrior, 32)
+	_old_map()
+	run_state.current_node = 9
+	run_state.pending_next_act = true
+	save_script.checkpoint("shop")
+	t.check(save_script.resume() == "map" and run_state.act == 2 and not run_state.pending_next_act
+		and run_state.current_node == -1 and run_state.map.size() == 4 and run_state.total_floor() == 5, "the next world")
+	# More heroes on the board than fit, with fewer slots than an old run had.
+	run_state.start_run(warrior, 33)
+	var heroes: Array = _heroes_of(run_state.reserve)
+	for i in 3:
+		run_state.acquire(heroes[i])
+		run_state.board[Vector2i(i, 6)] = run_state.heroes().back()
+	_old_map()
+	save_script.checkpoint("map")
+	t.check(save_script.resume() == "map" and run_state.board.size() == 2 and run_state.bench().size() == 1, "one to the bench")
+	# Won before, in the old Eternal.
+	run_state.start_run(warrior, 34)
+	run_state.act = 3
+	run_state.cleared_all_acts = true
+	_old_map()
+	run_state.current_node = 4
+	save_script.checkpoint("map")
+	var gems: int = save.gems
+	t.check(save_script.resume() == "map" and run_state.act == 5 and run_state.is_eternal() and run_state.cleared_all_acts
+		and run_state.map.size() == 4 and run_state.eternal_score() == 0 and save.gems == gems, "it goes on as Eternal")
 	save.gems = gems_before
 	save_script.clear()
 	save_script.file_path = file
@@ -497,13 +648,11 @@ func _test_saves() -> void:
 	save_script.file_path = "user://run_structure_test.json"
 	run_state.start_run(warrior, 12)
 	var options: Array[CardData] = run_state.next_pick()["options"]
-	run_state.world_picks = 2
 	save_script.checkpoint("map")
 	run_state.pending_picks.clear()
-	run_state.world_picks = 0
 	t.check(save_script.resume() == "map", "resumes")
-	t.check(_kinds() == [&"deck_hero", &"deck_skill"] and run_state.next_pick()["options"] == options
-		and run_state.world_picks == 2 and run_state.draw_pile().any(func(c: CardInstance) -> bool: return c.own_card), "picks are saved")
+	t.check(_kinds() == [&"deck_hero", &"deck_hero", &"deck_skill"] and run_state.next_pick()["options"] == options
+		and run_state.draw_pile().any(func(c: CardInstance) -> bool: return c.own_card), "picks are saved")
 	# A save from when cards had uses: a spent card returns, a perk that no longer exists is dropped.
 	run_state.start_run(warrior, 12)
 	var size: int = run_state.deck.size()

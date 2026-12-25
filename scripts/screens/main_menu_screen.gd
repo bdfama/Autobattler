@@ -67,7 +67,7 @@ func _build_menu() -> void:
 		var info := RunSave.summary()
 		items.push_front({"name": "Continue", "text": "Continue", "art": load(CARD_ART % "continue"),
 			"mood": CardData.Element.LIGHT, "action": _on_continue,
-			"tip": "%s · %s · floor %d" % [info.get("class_name", ""), info.get("place", ""), int(info.get("floor", 1))]})
+			"tip": "%s · %s · fight %d" % [info.get("class_name", ""), info.get("place", ""), int(info.get("floor", 1))]})
 	_hand.set_items(items)
 	_wash.set_mood(_hand.selected_button().mood, not is_node_ready())
 

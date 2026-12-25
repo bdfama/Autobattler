@@ -49,9 +49,9 @@ var _battle_positions: Dictionary = {}
 var _tween: Tween
 
 
-## "1", "2", "3" or "eternal".
+## "1", "2", "3" or "eternal"; world 4 has no music of its own yet and plays that of world 3.
 static func world_key(act: int, eternal: bool) -> String:
-	return "eternal" if eternal else str(act)
+	return "eternal" if eternal else str(mini(act, 3))
 
 
 ## `node_type` is a MapNode.Type (-1 = no node); `final_boss` is the last boss of the last world.

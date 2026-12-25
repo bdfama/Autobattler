@@ -200,14 +200,12 @@ func _test_one_boss_per_world() -> void:
 		firsts[met[0]] = true
 		t.check(met.all(func(e: EncounterData) -> bool: return e.final_boss and met.count(e) == 1), "different bosses in a run")
 		t.check(met.back().id == state.final_boss_id, "the final boss comes last")
-		var eternal: Array = state.map.filter(func(n: MapNode) -> bool: return n.type == MapNode.Type.BOSS) \
-			.map(func(n: MapNode) -> EncounterData: return n.encounter)
-		t.check(eternal.size() == state.rules.eternal_bosses
-			and eternal.all(func(e: EncounterData) -> bool: return e.final_boss and eternal.count(e) == 1), "different bosses in an Eternal act")
+		t.check(state.map.filter(func(n: MapNode) -> bool: return n.type == MapNode.Type.BOSS).size() == 1,
+			"one boss in an Eternal world")
 	t.check(firsts.size() >= 2, "world 1 does not always have the same boss")
 
 
-## A run saved when its last world had more bosses: longer map, a former boss on a boss node.
+## A run saved when its last world had more bosses: that world starts again on a new line.
 func _test_older_map() -> void:
 	_new_run()
 	_to_last_act()
@@ -220,6 +218,6 @@ func _test_older_map() -> void:
 	state.map.append(extra)
 	state.boss_ids.clear()
 	saver.checkpoint("map")
-	t.check(saver.resume() == "map" and state.boss_ids.size() == state.rules.worlds_per_run - 1 and state.act_floors() == extra.floor_index + 1,
-		"an older run keeps its longer map")
-	t.check(state.map[extra.index].encounter.id == state.final_boss_id, "and still ends with its final boss")
+	t.check(saver.resume() == "map" and state.boss_ids.size() == state.rules.worlds_per_run - 1 and state.map.size() == 4,
+		"an older map is replaced")
+	t.check(state.map[_final_node()].encounter.id == state.final_boss_id, "and still ends with its final boss")

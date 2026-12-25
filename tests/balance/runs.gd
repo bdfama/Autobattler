@@ -10,6 +10,8 @@ var brewed := 0 # recipes set off
 var rerolls := 0
 var packs := 0
 var shops := 0
+var heals := 0
+var skips := 0
 var bought := 0 # Relics bought.
 var locks := 0
 var mults := []
@@ -379,6 +381,7 @@ func take_free(free: Array):
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
 func shop():
 	var offers: Dictionary = run.open_shop()
+	while hurt_share() > 0.3 and run.buy_heal(): heals += 1
 	take_free(offers["free"])
 	offers.erase("free")
 	var relics: Array[RelicData] = offers["relics"]
@@ -416,6 +419,12 @@ func shop():
 		rerolls += 1
 		relics = run.random_relics(run.rules.shop_relics, relics)
 		offers = run.shop_offers(shown)
+## How much HP the heroes miss (the Player, for a class that places none).
+func hurt_share() -> float:
+	if is_caster(): return 1.0 - float(run.hp) / run.max_hp
+	var hurt := 0.0
+	for h in run.heroes(): hurt += h.wound
+	return hurt / maxf(run.heroes().size(), 1)
 func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
@@ -452,7 +461,7 @@ func go():
 	if OS.has_environment("REPLAY"):
 		replay()
 		return
-	var loved := [0, 0, 0]; var talks := 0
+	var loved := [0, 0, 0, 0]; var talks := 0
 	var cleared := 0
 	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
@@ -473,6 +482,10 @@ func go():
 		take_charm()
 		take_picks()
 		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else run.rules.worlds_per_run):
+			if OS.get_environment("SKIP") == "1" and run.can_skip(): # SKIP=1: passes fight 2 of every world
+				run.skip_fight(); skips += 1
+				if not run.skip_offer.is_empty(): run.take_skip_offer(0)
+				while run.has_pending_level_up(): run.choose_perk(0)
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0
 			for h in run.heroes(): hurt += h.wound
@@ -494,7 +507,7 @@ func go():
 				if hurt <= 0.2 and &"recruit" in run.rest_options() and run.heroes().size() <= run.board_limit(): run.rest_recruit()
 				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
-			elif scr == "well": run.well_heal()
+			elif scr == "well": run.buy_heal()
 			elif scr == "shop":
 				shop()
 				shops += 1
@@ -507,13 +520,13 @@ func go():
 	print_hits()
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
 	var n := float(reached.size())
-	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f shops %.1f relics %.1f locks %.1f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n, shops / n, bought / n, locks / n])
-	for act in [1, 2, 3]:
+	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f shops %.1f relics %.1f locks %.1f heals %.1f skips %.1f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n, shops / n, bought / n, locks / n, heals / n, skips / n])
+	for act in [1, 2, 3, 4]:
 		var b: Array = mults.filter(func(m): return m[0] == act).map(func(m): return m[1])
 		b.sort()
 		if b.size(): print("best mult act %d median %.1f p90 %.1f max %.1f" % [act, b[b.size() / 2], b[int(b.size() * 0.9)], b[-1]])
 	var share := []
-	for act in [1, 2, 3]:
+	for act in [1, 2, 3, 4]:
 		var grades: Array = chests.filter(func(c): return c[0] == act).map(func(c): return c[1])
 		if grades.size(): share.append("world %d n=%d S %d A %d B %d C %d%%" % ([act, grades.size()] + [3, 2, 1, 0].map(func(g): return roundi(100.0 * grades.count(g) / grades.size()))))
 	print("chest ", " | ".join(share), "\ncleared %d%%" % roundi(100.0 * cleared / n))

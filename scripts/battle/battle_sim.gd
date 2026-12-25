@@ -590,10 +590,8 @@ static func _enemy_curve(p_rules: GameRules, starts: Array[float], ends: Array[f
 	var floors_done := maxi(floor_number - 1, 0)
 	var world := clampi(mini(act, p_rules.worlds_per_run), 1, starts.size())
 	if act > p_rules.worlds_per_run:
-		var per_act := p_rules.map_floors + p_rules.eternal_bosses - 1
-		return ends[world - 1] * pow(growth, (act - p_rules.worlds_per_run - 1) * per_act + floors_done + 1)
-	var bosses: int = p_rules.bosses_per_act[clampi(act - 1, 0, p_rules.bosses_per_act.size() - 1)]
-	var share := clampf(float(floors_done) / maxi(p_rules.map_floors + bosses - 2, 1), 0.0, 1.0)
+		return ends[world - 1] * pow(growth, (act - p_rules.worlds_per_run - 1) * p_rules.map_floors + floors_done + 1)
+	var share := clampf(float(floors_done) / maxi(p_rules.map_floors - 1, 1), 0.0, 1.0)
 	return lerpf(starts[world - 1], ends[world - 1], share)
 
 
@@ -608,7 +606,7 @@ func _add_reinforcements(encounter: EncounterData, act: int, taken: Dictionary) 
 			pool.append(slot)
 	if pool.is_empty():
 		return
-	var extra := mini((act - 1) * rules.reinforcements_per_act, 8)
+	var extra := mini(int(act * rules.reinforcements_per_act), 8)
 	for i in extra:
 		var slot := pool[rng.randi_range(0, pool.size() - 1)]
 		var cell := Vector2i(-1, -1)

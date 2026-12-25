@@ -40,7 +40,7 @@ var _motes: Array[Vector3] = [] ## x, y, speed
 
 
 func _ready() -> void:
-	_sky = load(RouteMinimap.ART + "sky_%s.png" % sky_name(island, RunState.act if RunState.active else 1))
+	_sky = load(WorldInfo.ART + "sky_%s.png" % sky_name(island, RunState.act if RunState.active else 1))
 	if island == &"light":
 		_wisp = load(WISP_SHEET)
 	size = SCREEN
@@ -61,7 +61,7 @@ static func sky_name(of_island: StringName, act: int) -> String:
 	if OWN_SKIES.has(of_island):
 		return of_island
 	var family := String(of_island).get_slice("_", 0)
-	return family if RouteMinimap.WORLD_ELEMENT.has(family) else RouteMinimap.world_of(act)
+	return family if WorldInfo.WORLD_ELEMENT.has(family) else WorldInfo.world_of(act)
 
 
 func _process(delta: float) -> void:
