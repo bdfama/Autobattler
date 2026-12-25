@@ -8,6 +8,9 @@ var casts := 0
 var brewed := 0 # recipes set off
 var rerolls := 0
 var packs := 0
+var shops := 0
+var bought := 0 # Relics bought.
+var locks := 0
 var mults := []
 var chests := [] # [act, class] of every boss chest; CHEST=C forces class C
 ## Conditions the board decides; the bot skips such a charm while its team cannot meet it.
@@ -319,13 +322,15 @@ func take_charm():
 	var pick := pick_charm(run.charm_offer)
 	if pick.is_empty() or not run.take_charm_offer(pick["index"], pick["replace"]): run.skip_charm_offer()
 	order_charms()
+# The shop after a fight (starts the next world after a boss). Locks a relic it can't pay yet (LOCK=0: never).
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
 func shop():
-	var relics: Array[RelicData] = run.random_relics(run.rules.shop_relics)
-	var offers: Dictionary = run.shop_offers()
-	var pack: StringName = run.shop_pack() if OS.get_environment("PACK") != "0" else &""
+	var offers: Dictionary = run.open_shop()
+	var relics: Array[RelicData] = offers["relics"]
+	var pack: StringName = offers["pack"] if OS.get_environment("PACK") != "0" else &""
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
 	while true:
+		var unsold := {"heroes": [], "gear": [], "cards": [], "relics": [], "pack": &""}
 		for h: CardInstance in offers["fallen"]: run.buy_back(h) # First: buy_back refuses what it can't pay.
 		var shown: Array[CardData] = []
 		shown.assign(offers["heroes"] + offers["gear"] + offers["cards"])
@@ -333,7 +338,10 @@ func shop():
 			if val(c) >= 2 and run.spend_gold(c.get_shop_price()): run.acquire(c)
 		if OS.get_environment("SHOPRELIC") != "0":
 			for r in relics:
-				if run.spend_gold(run.rules.relic_price): run.add_relic(r)
+				if run.spend_gold(run.rules.relic_price):
+					run.add_relic(r)
+					bought += 1
+				else: unsold["relics"].append(r)
 		if pack == &"charms" and OS.get_environment("CHARMS") != "0":
 			var found: Array[CharmData] = run.open_charm_pack()
 			if found.size():
@@ -345,7 +353,11 @@ func shop():
 			if picks.size():
 				picks.sort_custom(func(a, b): return val(a) > val(b))
 				run.acquire(picks[0]); packs += 1; pack = &""
-		if OS.get_environment("REROLL") == "0" or run.gold < run.reroll_price() + keep or not run.reroll_shop(): return
+		if OS.get_environment("REROLL") == "0" or run.gold < run.reroll_price() + keep or not run.reroll_shop():
+			run.shop_locked = OS.get_environment("LOCK") != "0" and not unsold["relics"].is_empty()
+			locks += int(run.shop_locked)
+			run.leave_shop(unsold)
+			return
 		rerolls += 1
 		relics = run.random_relics(run.rules.shop_relics, relics)
 		offers = run.shop_offers(shown)
@@ -449,18 +461,18 @@ func go():
 				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
 				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
 			elif scr == "well": run.well_heal()
-			elif scr == "shop":
+			if run.active and run.after_reward() == "shop":
 				shop()
+				shops += 1
 			take_picks()
 			while run.has_pending_level_up(): run.choose_perk(0)
-			if run.pending_next_act: run.start_next_act()
 		reached.append(run.total_floor()); gold.append(run.gold)
 		cleared += int(run.act > run.rules.worlds_per_run)
 		if OS.get_environment("RUNLOG") == "1": print_run()
 	reached.sort(); gold.sort()
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
 	var n := float(reached.size())
-	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n])
+	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f shops %.1f relics %.1f locks %.1f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n, shops / n, bought / n, locks / n])
 	for act in [1, 2, 3]:
 		var b: Array = mults.filter(func(m): return m[0] == act).map(func(m): return m[1])
 		b.sort()
@@ -554,7 +566,6 @@ func score(t, hurt):
 	match t:
 		3: return 5.0 if hurt > 0.25 else 1.5 # rest
 		6: return 4.0 if hurt > 0.3 and run.gold >= 40 else 0.5
-		2: return 3.0 if run.gold >= 60 else 0.6
 		4: return 6.0
 		1: return 2.5 if hurt < 0.15 else 0.2
 	return 2.0

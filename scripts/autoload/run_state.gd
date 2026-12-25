@@ -5,7 +5,7 @@ signal changed
 
 const LANES := 5 ## Map columns.
 const MAX_CROSSINGS := 2 ## Crossing paths allowed on one act map.
-const SERVICE_REACH := 3 ## A shop, rest or well is always reachable within this many floors.
+const SERVICE_REACH := 3 ## A rest or well is always reachable within this many floors.
 const MAX_TYPE_ROLLS := 50 ## Node type rolls per map before giving up on the guarantees.
 ## Third answer of the love scene, after love_answer and "Friends for life." (BondData).
 const LOVE_FRIENDS := "Friends for life."
@@ -128,6 +128,10 @@ var fight_log: PackedStringArray = PackedStringArray()
 var last_interest: int = 0
 ## Rerolls done in the current shop.
 var shop_rerolls: int = 0
+## The player locked the current shop (free): leave_shop() keeps what is unsold for the next one.
+var shop_locked: bool = false
+## Offers locked in the last shop, for the next open_shop(): {"heroes", "gear", "cards", "relics", "pack"}.
+var shop_kept: Dictionary = {}
 var _rolled_gold: int = -1
 var pending_relic_choice: bool = false
 ## Buff tiles earned from the first bosses; on every battlefield of the run.
@@ -176,6 +180,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	_rolled_gold = -1
 	last_interest = 0
 	shop_rerolls = 0
+	shop_locked = false
+	shop_kept = {}
 	board.clear()
 	relics.clear()
 	relic_stacks.clear()
@@ -545,10 +551,9 @@ func tracks_bosses() -> bool:
 	return owns_save and RunSave.file_path == RunSave.game_path
 
 
-## Changes node types (never paths) so that a service (shop, rest, well) is never directly
-## followed by another one, shops never follow each other, every floor-0 node can reach a shop
-## and a heal before the pre-boss rest, and a service is never far away.
-## Returns false if one of the reach guarantees could not be met.
+## Changes node types (never paths) so that a service (rest, well) is never directly followed
+## by another one, every floor-0 node can reach a heal before the pre-boss rest, and a service is
+## never far away. Returns false if one of the reach guarantees could not be met.
 func _fix_services() -> bool:
 	var pre_boss := rules.map_floors - 2
 	var starts: Array[MapNode] = []
@@ -559,12 +564,7 @@ func _fix_services() -> bool:
 		if node.floor_index < pre_boss:
 			normal.append(node)
 	_separate_services()
-	_break_shop_pairs()
-	var heals: Array[MapNode.Type] = [MapNode.Type.REST, MapNode.Type.WELL]
-	var services: Array[MapNode.Type] = [MapNode.Type.SHOP, MapNode.Type.REST, MapNode.Type.WELL]
-	return _ensure_reachable(starts, [MapNode.Type.SHOP], pre_boss - 1, MapNode.Type.SHOP) \
-		and _ensure_reachable(starts, heals, pre_boss - 1, MapNode.Type.WELL) \
-		and _ensure_reachable(normal, services, SERVICE_REACH, MapNode.Type.WELL)
+	return _ensure_reachable(starts, pre_boss - 1) and _ensure_reachable(normal, SERVICE_REACH)
 
 
 ## Turns services into fights where they follow another service. The floor below the
@@ -583,7 +583,7 @@ func _separate_services() -> void:
 
 
 static func _is_service(node: MapNode) -> bool:
-	return node.type == MapNode.Type.SHOP or node.type == MapNode.Type.REST or node.type == MapNode.Type.WELL
+	return node.type == MapNode.Type.REST or node.type == MapNode.Type.WELL
 
 
 ## True if a node one path step below or above is a service.
@@ -592,34 +592,6 @@ func _has_service_neighbour(node: MapNode) -> bool:
 		if _is_service(other) and (node.next.has(other.index) or other.next.has(node.index)):
 			return true
 	return false
-
-
-## Turns shops into wells until no two shops are neighbours, the most crowded shop first.
-func _break_shop_pairs() -> void:
-	while true:
-		var worst: MapNode = null
-		var most := 0
-		for node in map:
-			if node.type != MapNode.Type.SHOP:
-				continue
-			var count := _shop_neighbours(node)
-			if count > most:
-				most = count
-				worst = node
-		if worst == null:
-			return
-		worst.type = MapNode.Type.WELL
-
-
-## Shops linked to this node by a path, or in the same lane one floor below or above.
-func _shop_neighbours(node: MapNode) -> int:
-	var count := 0
-	for other in map:
-		if other.type != MapNode.Type.SHOP or absi(other.floor_index - node.floor_index) != 1:
-			continue
-		if node.next.has(other.index) or other.next.has(node.index) or is_equal_approx(node.x, other.x):
-			count += 1
-	return count
 
 
 ## All nodes on the next `depth` floors that a path from `from` leads to.
@@ -637,34 +609,33 @@ func _nodes_ahead(from: MapNode, depth: int) -> Array[MapNode]:
 	return found
 
 
-## Adds `new_type` nodes until each of `starts` has a node of a `wanted` type within `depth`
-## floors. Each step changes the node that helps the most starts, to keep changes few.
+## Adds wells until each of `starts` has a service within `depth` floors. Each step changes the
+## node that helps the most starts, to keep changes few.
 ## Returns false if a start still lacks one and no node can be changed.
-func _ensure_reachable(starts: Array[MapNode], wanted: Array[MapNode.Type], depth: int, new_type: MapNode.Type) -> bool:
+func _ensure_reachable(starts: Array[MapNode], depth: int) -> bool:
 	while true:
 		var helps := {} ## MapNode -> number of lacking starts that reach it
 		var lacking := false
 		for start in starts:
 			var ahead := _nodes_ahead(start, depth)
-			if ahead.any(func(n: MapNode) -> bool: return wanted.has(n.type)):
+			if ahead.any(_is_service):
 				continue
 			lacking = true
 			for node in ahead:
 				helps[node] = int(helps.get(node, 0)) + 1
-		var picked := _pick_node_to_change(helps, new_type)
+		var picked := _pick_node_to_change(helps)
 		if picked == null:
 			return not lacking
-		picked.type = new_type
+		picked.type = MapNode.Type.WELL
 	return true
 
 
-## The most helpful candidate: fights first, elites and relics only if no fight can take it,
-## wells and rests last. Ties are broken by the seeded rng. Null if there is no candidate.
-func _pick_node_to_change(helps: Dictionary, new_type: MapNode.Type) -> MapNode:
+## The most helpful candidate: fights first, elites and relics only if no fight can take it.
+## Ties are broken by the seeded rng. Null if there is no candidate.
+func _pick_node_to_change(helps: Dictionary) -> MapNode:
 	var tiers: Array[Array] = [
 		[MapNode.Type.FIGHT],
 		[MapNode.Type.ELITE, MapNode.Type.TREASURE],
-		[MapNode.Type.WELL, MapNode.Type.REST],
 	]
 	for tier in tiers:
 		var best: Array[MapNode] = []
@@ -674,8 +645,6 @@ func _pick_node_to_change(helps: Dictionary, new_type: MapNode.Type) -> MapNode:
 			if count < most or not tier.has(node.type) or node.floor_index >= rules.map_floors - 2:
 				continue
 			if _has_service_neighbour(node):
-				continue
-			if new_type == MapNode.Type.SHOP and _shop_neighbours(node) > 0:
 				continue
 			if count > most:
 				best.clear()
@@ -727,15 +696,13 @@ func _node_type_for_floor(f: int) -> MapNode.Type:
 	if f == rules.map_floors - 2:
 		return MapNode.Type.REST
 	var roll := rng.randi_range(1, 100)
-	if f >= 3 and roll <= 16:
+	if f >= 3 and roll <= 20:
 		return MapNode.Type.ELITE
-	if roll <= 62:
+	if roll <= 70:
 		return MapNode.Type.FIGHT
-	if roll <= 78:
-		return MapNode.Type.SHOP
-	if roll <= 86:
+	if roll <= 80:
 		return MapNode.Type.REST
-	if roll <= 94:
+	if roll <= 91:
 		return MapNode.Type.WELL
 	return MapNode.Type.TREASURE
 
@@ -890,6 +857,61 @@ func enter_node(index: int) -> String:
 			pending_relic_choice = true
 			return "reward"
 	return "battle"
+
+
+## The screen after the reward screen: every fight is followed by a shop, a boss's too (then
+## pending_next_act waits for leave_shop()).
+func after_reward() -> String:
+	return "shop" if current_node >= 0 and map[current_node].is_battle() else "map"
+
+
+## The shop's offers: what was locked in the last one and is still possible, filled up with new
+## ones. {"fallen": Array[CardInstance], "heroes", "gear", "cards": Array[CardData],
+## "relics": Array[RelicData], "pack": StringName}
+func open_shop() -> Dictionary:
+	var kept := {}
+	for key: String in ["heroes", "gear", "cards"]:
+		var cards: Array[CardData] = []
+		cards.assign(shop_kept.get(key, []).filter(_still_offered))
+		kept[key] = cards
+	var relic_list: Array[RelicData] = []
+	relic_list.assign(shop_kept.get("relics", []).filter(func(r: RelicData) -> bool: return not relics.has(r)))
+	var offers := _shop_offers([], kept)
+	var others: Array[RelicData] = []
+	others.assign(_relic_pool().filter(func(r: RelicData) -> bool: return not relic_list.has(r)))
+	relic_list.append_array(_draw_relics(others, rules.shop_relics - relic_list.size()))
+	offers["relics"] = relic_list
+	var pack: StringName = shop_kept.get("pack", &"")
+	if pack == &"" or _pack_pool(pack).size() < rules.pack_options:
+		pack = shop_pack()
+	offers["pack"] = pack
+	shop_kept = {}
+	return offers
+
+
+## A locked card can still be offered. A full roster only stops the buying, not the offer.
+func _still_offered(data: CardData) -> bool:
+	return not data.shelved and level_after_acquire(data) <= rules.max_level and not _is_fallen(data)
+
+
+## Leaves the shop. `unsold` (the keys of open_shop(), only what is still for sale) is kept if the
+## shop is locked; a lock lasts one shop. After a world's boss the next world starts now.
+func leave_shop(unsold: Dictionary = {}) -> void:
+	shop_kept = {}
+	if shop_locked:
+		for key: String in ["heroes", "gear", "cards"]:
+			var cards: Array[CardData] = []
+			cards.assign(unsold.get(key, []))
+			shop_kept[key] = cards
+		var relic_list: Array[RelicData] = []
+		relic_list.assign(unsold.get("relics", []))
+		shop_kept["relics"] = relic_list
+		shop_kept["pack"] = StringName(unsold.get("pack", &""))
+	shop_locked = false
+	if pending_next_act:
+		start_next_act()
+	else:
+		changed.emit()
 
 
 func current_encounter() -> EncounterData:
@@ -1334,6 +1356,8 @@ func end_run(victory: bool) -> void:
 	if is_eternal():
 		Leaderboard.submit(eternal_score(), String(player_class.id) if player_class else "", total_floor())
 	active = false
+	shop_locked = false
+	shop_kept = {}
 	if owns_save:
 		RunSave.clear()
 		owns_save = false
@@ -2452,11 +2476,13 @@ func _suits(data: CardData) -> bool:
 ## fixed share of the offers, so a big group does not drown the others. Heroes and combat
 ## cards are often ones you already have, so levelling up stays possible. For a class that
 ## places no heroes a hero offer is a totem with chance rules.totem_offer_share.
-## Without `with_heroes` only totems of that share are left.
-func random_cards(count: int, with_heroes := true) -> Array[CardData]:
+## Without `with_heroes` only totems of that share are left; without `with_gear` no items or skills.
+func random_cards(count: int, with_heroes := true, with_gear := true) -> Array[CardData]:
 	var pool := _offer_pool()
 	if not with_heroes:
 		pool = pool.filter(func(c: CardData) -> bool: return not _is_hero(c))
+	if not with_gear:
+		pool = pool.filter(func(c: CardData) -> bool: return not c.is_gear())
 	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
 	var known_spell := func(c: CardData) -> bool: return find_instance(c) != null
 	var picked: Array[CardData] = []
@@ -2495,21 +2521,44 @@ func random_cards(count: int, with_heroes := true) -> Array[CardData]:
 
 
 ## The shop's fixed card sections: "fallen" (your dead heroes as CardInstance, buy_back(); they take
-## places of "heroes" and stay after a reroll), "heroes", "gear" (items and skills) and "cards" (castable).
+## places of "heroes" and stay after a reroll), "heroes", "gear" (items and skills, the first one of
+## your own deck while the reserve has one) and "cards" (castable).
 ## Same pool and odds inside a kind as random_cards; a kind that runs out gives fewer.
 ## Cards in `shown` (the offers before a reroll) only come back to fill a section up.
 ## Relics are offered separately (random_relics, rules.shop_relics).
 func shop_offers(shown: Array[CardData] = []) -> Dictionary:
-	var pool := _offer_pool()
+	return _shop_offers(shown, {})
+
+
+## `kept` (the same sections) holds locked offers: they come first and only the rest is drawn.
+func _shop_offers(shown: Array[CardData], kept: Dictionary) -> Dictionary:
+	var kept_heroes: Array[CardData] = []
+	var kept_gear: Array[CardData] = []
+	var kept_cards: Array[CardData] = []
+	kept_heroes.assign(kept.get("heroes", []))
+	kept_gear.assign(kept.get("gear", []))
+	kept_cards.assign(kept.get("cards", []))
 	var returning := _shop_fallen()
+	var hero_places := maxi(rules.shop_heroes - returning.size(), 0)
+	kept_heroes.assign(kept_heroes.slice(0, hero_places))
+	var taken := kept_heroes + kept_gear + kept_cards
+	var pool := _offer_pool().filter(func(c: CardData) -> bool: return not taken.has(c))
+	var heroes_drawn := _hero_offers(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
+			hero_places - kept_heroes.size(), true, shown)
+	var gear := kept_gear.duplicate()
+	var own := reserve.filter(func(c: CardData) -> bool:
+		return c.is_gear() and not c.shelved and _suits(c) and can_acquire(c) and not shown.has(c))
+	if gear.size() < rules.shop_gear and not own.is_empty() and not gear.any(reserve.has):
+		gear.append(own[rng.randi_range(0, own.size() - 1)])
+	gear.append_array(_shop_section(pool.filter(func(c: CardData) -> bool: return c.is_gear() and not gear.has(c)),
+			rules.shop_gear - gear.size(), Callable(), 0.0, false, shown))
+	var cards_drawn := _shop_section(pool.filter(func(c: CardData) -> bool: return c.is_castable()),
+			rules.shop_cards - kept_cards.size(), _is_known_spell, rules.known_spell_share, true, shown)
 	return {
 		"fallen": returning,
-		"heroes": _hero_offers(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
-				maxi(rules.shop_heroes - returning.size(), 0), true, shown),
-		"gear": _shop_section(pool.filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.HERO and not c.is_castable()),
-				rules.shop_gear, Callable(), 0.0, false, shown),
-		"cards": _shop_section(pool.filter(func(c: CardData) -> bool: return c.is_castable()),
-				rules.shop_cards, _is_known_spell, rules.known_spell_share, true, shown),
+		"heroes": kept_heroes + heroes_drawn,
+		"gear": gear,
+		"cards": kept_cards + cards_drawn,
 	}
 
 
@@ -2567,6 +2616,7 @@ func reroll_shop() -> bool:
 	var price := reroll_price()
 	if gold < price:
 		return false
+	shop_locked = false # New offers were asked for.
 	shop_rerolls += 1 # Before paying, so `changed` already sees the new price.
 	return spend_gold(price)
 
@@ -2669,10 +2719,11 @@ func _draw_by_rarity(cards: Array, weights: Dictionary = {}) -> CardData:
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
-## Rewards after a win: up to two from your own deck (the reserve), one spell upgrade and the found
+## Rewards after a win, only deck cards (no items or skills: the shop sells those): up to two from
+## your own deck (the reserve), one spell upgrade and the found
 ## cards (new to you, more and rarer with a better reward_grade(), sometimes a locked one). The
 ## found places come last and are always kept free; what is left comes from every unlocked card.
-## Never heroes: those come from the picks.
+## Never heroes: those come from the picks (the Mage can still find totems).
 func reward_cards(count: int) -> Array[CardData]:
 	var grade := reward_grade()
 	var found_places := clampi(rules.rating_found_cards[grade], 0, count)
@@ -2683,7 +2734,7 @@ func reward_cards(count: int) -> Array[CardData]:
 	var own_places := mini(2, places - (0 if spells.is_empty() else 1))
 	while picked.size() < own_places and not own.is_empty():
 		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
-		if not _is_hero(card) and not picked.has(card) and not card.shelved and _suits(card) and can_acquire(card):
+		if card.is_castable() and not picked.has(card) and not card.shelved and _suits(card) and can_acquire(card):
 			picked.append(card)
 	if not spells.is_empty() and picked.size() < places:
 		picked.append(spells[rng.randi_range(0, spells.size() - 1)].data)
@@ -2697,7 +2748,7 @@ func reward_cards(count: int) -> Array[CardData]:
 func _fill_reward(picked: Array[CardData], size: int, count: int) -> void:
 	if picked.size() >= size:
 		return
-	for card in random_cards(count * 2, false):
+	for card in random_cards(count * 2, false, false):
 		if picked.size() < size and not picked.has(card):
 			picked.append(card)
 

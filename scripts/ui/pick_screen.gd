@@ -113,7 +113,7 @@ func _add_why(pick: Dictionary) -> void:
 	words.name = "Why"
 	line.add_child(words)
 	if pick.get("why") == &"fallen" and RunState.places_heroes():
-		var back := UiKit.label("You can buy %s back in a shop." % pick.get("fallen", "them"), 17, UiKit.MUTED)
+		var back := UiKit.label("You can buy %s back in the shop after a fight." % pick.get("fallen", "them"), 17, UiKit.MUTED)
 		back.name = "BuyBack"
 		line.add_child(back)
 

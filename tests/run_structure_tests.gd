@@ -469,8 +469,8 @@ func _test_offers() -> void:
 		t.check(_heroes_of(run_state.reward_cards(4)).is_empty(), "no heroes after a fight")
 		t.check(run_state.shop_offers()["heroes"].all(
 			func(c: CardData) -> bool: return not run_state.reserve.has(c)), "shop heroes are recruits")
-	t.check(run_state.reward_cards(4).any(func(c: CardData) -> bool: return run_state.reserve.has(c) and c.is_gear()),
-		"your other skills turn up")
+	t.check(run_state.shop_offers()["gear"].any(func(c: CardData) -> bool: return run_state.reserve.has(c)),
+		"your other skills turn up in the shop")
 	run_state.current_node = 0
 	var rest: Array[StringName] = run_state.rest_options()
 	t.check(rest.slice(0, 2) == [&"rest", &"recruit"], "the campfire recruits: %s" % [rest])

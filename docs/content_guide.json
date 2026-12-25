@@ -17,7 +17,6 @@
     "node_types": {
       "Fight": "Normal enemies.",
       "Elite": "Stronger. Its toughest enemy curses you when its curse bar is full, unless you kill it first.",
-      "Shop": "Buy cards and relics, remove a card, cleanse an affliction, upgrade a spell.",
       "Campfire": "Rest, or one of {rest_extra_options} other random options. Talking to a hero is free.",
       "Well": "Pay {well_heal_price} gold to heal {well_heal_percent}%, or {well_blessing_price} gold for a blessing that lasts {well_blessing_fights} fights.",
       "Relic": "A free relic, choose 1 of 3.",
@@ -29,7 +28,7 @@
       "boss": "Gold, a card, 1 of 3 relics and 1 of 3 charms. The first three bosses also give a buff tile: tier 1, 2 and 3, and you choose the one for front, middle or back.",
       "interest": "After a won fight you get 1 extra gold for every {interest_step} gold you held, at most {interest_max}."
     },
-    "shop": "{shop_heroes} heroes, {shop_gear} skill card, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, cleansing an affliction {cleanse_price}, upgrading a spell from level 1, 2 or 3 {upgrade_spell_prices}. Card prices follow the rarity unless shop_price is set: Common 40, Uncommon 60, Rare 85, Epic 100, Legendary 120.",
+    "shop": "A shop opens after every fight; it is not on the map. {shop_heroes} heroes, {shop_gear} skills or items, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, cleansing an affliction {cleanse_price}, upgrading a spell from level 1, 2 or 3 {upgrade_spell_prices}. Locking is free and keeps the unsold offers for the next shop. Card prices follow the rarity unless shop_price is set: Common 60, Uncommon 90, Rare 125, Epic 150, Legendary 175.",
     "campfire_options": {
       "Rest": "Heals You {rest_heal_percent}% and every hero fully.",
       "Remove": "Take a card out of the deck.",

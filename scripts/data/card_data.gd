@@ -140,11 +140,11 @@ var _first_linger: int = 0
 static var _merged: Dictionary = {} ## id -> merged CardData, so equal merges share one resource.
 
 const DEFAULT_PRICES := {
-	Rarity.COMMON: 40,
-	Rarity.UNCOMMON: 60,
-	Rarity.RARE: 85,
-	Rarity.LEGENDARY: 120,
-	Rarity.EPIC: 100,
+	Rarity.COMMON: 60,
+	Rarity.UNCOMMON: 90,
+	Rarity.RARE: 125,
+	Rarity.LEGENDARY: 175,
+	Rarity.EPIC: 150,
 }
 
 
