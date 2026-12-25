@@ -161,4 +161,5 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   Turns, median: floors 1-3 1-3, normal 2-4 (weak up to 5), elite 3-5, boss 4-7 (weak up to 8), 90% within 11. Chest class of the good bot mostly A, S 13-44%; weak bot B or C.
 - `tests/balance/builds.gd` (`ACT=1|2`, `N=24`, `BUILD=<id>`): the 12 example builds, without relics and recipes, each with its payoff card ("own") and with a basic
   attack in its place ("strike"), so only the difference between the two counts. 2026-12-25: one payoff takes 30-80% of an enemy bar in world 2 and wins as often or more
-  than the attack in every build. Whole runs with the new cards in the pool, 16 per bot, good / weak: Warrior 62 / 75%, Mage 93 / 43% (error 10-20 points).
+  than the attack in every build. The bot of `runs.gd` only takes spells it already owns, so new cards need `CARDS=`: 16 runs with 4-5 build cards / with as many
+  ordinary cards, won: Warrior good 13 / 11, weak 9 / 10, Mage good 16 / 16, weak 10 / 8 (error 10-20 points, so no clear difference).
