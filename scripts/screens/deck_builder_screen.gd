@@ -107,11 +107,21 @@ func _build_collection() -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	_scroll.add_child(grid)
-	for card: CardData in sorted_cards(CardDB.unlocked_cards()):
+	for card: CardData in sorted_cards(_collection_cards()):
 		var view := CardView.new().setup(card, 1, true, true)
 		view.pressed.connect(_add.bind(card))
 		grid.add_child(view)
 		_views[card] = view
+
+
+## Every unlocked card, plus the locked ones a class starts with (_shown keeps those to that class).
+func _collection_cards() -> Array:
+	var cards: Array = CardDB.unlocked_cards()
+	for other in CardDB.all_classes():
+		for card: CardData in other.starting_deck:
+			if not cards.has(card):
+				cards.append(card)
+	return cards
 
 
 func _tab(text: String, on_pressed: Callable, width: int) -> Button:
@@ -282,7 +292,8 @@ func _refilter() -> void:
 
 
 func _shown(card: CardData) -> bool:
-	if not card.fits_class(player_class.id) or not DeckShare.matches(card, _query):
+	if not card.fits_class(player_class.id) or not DeckShare.matches(card, _query) \
+			or not SaveManager.can_use_in_deck(card, player_class):
 		return false
 	match _filter:
 		"Nature heroes":

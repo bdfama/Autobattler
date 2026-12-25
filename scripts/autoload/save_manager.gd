@@ -86,6 +86,8 @@ var ignore_locks: bool = OS.is_debug_build()
 ## Headless runs (tests, balance) start unlocked, whatever the dev save says.
 var reads_lock_choice: bool = DisplayServer.get_name() != "headless"
 var _lock_choice: bool = true
+## The loaded save is from before the locks of UnlockRules and still has to get its cards.
+var _old_unlocks: bool = false
 
 
 func _ready() -> void:
@@ -104,11 +106,41 @@ func set_ignore_locks(on: bool) -> void:
 func is_card_unlocked(card: CardData) -> bool:
 	if ignore_locks and OS.is_debug_build():
 		return true
-	return card.unlocked_by_default or unlocked_cards.has(String(card.id))
+	return _has_earned(card)
 
 
+func _has_earned(card: CardData) -> bool:
+	return UnlockRules.is_open(card, CardDB.rules) or unlocked_cards.has(String(card.id))
+
+
+## Unlocked, or a card of the class's own starting deck: those may always go in its deck.
+func can_use_in_deck(card: CardData, player_class: PlayerClassData) -> bool:
+	return player_class.starting_deck.has(card) or is_card_unlocked(card)
+
+
+## The cards of a deck that keep it from being saved as it is, each once.
+func locked_cards_in(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
+	var locked: Array[CardData] = []
+	for card in deck:
+		if not can_use_in_deck(card, player_class) and not locked.has(card):
+			locked.append(card)
+	return locked
+
+
+## Gives a save from before the locks every card it had. Needs the content, so CardDB calls it too.
+func settle_unlocks() -> void:
+	if not _old_unlocks or CardDB.library.cards.is_empty():
+		return
+	_old_unlocks = false
+	for id in UnlockRules.lost_by_old_saves(CardDB.library.cards.values(), CardDB.rules):
+		if not unlocked_cards.has(id):
+			unlocked_cards.append(id)
+	save_game()
+
+
+## Buys a card with a gem price; cards without one can only be found.
 func try_unlock(card: CardData) -> bool:
-	if is_card_unlocked(card) or gems < card.unlock_cost_gems:
+	if card.unlock_cost_gems <= 0 or is_card_unlocked(card) or gems < card.unlock_cost_gems:
 		return false
 	gems -= card.unlock_cost_gems
 	unlocked_cards.append(String(card.id))
@@ -119,7 +151,7 @@ func try_unlock(card: CardData) -> bool:
 
 ## Opens a card for free (a locked find that survived its world). False if it was open already.
 func unlock_card(card: CardData) -> bool:
-	if card.unlocked_by_default or unlocked_cards.has(String(card.id)):
+	if _has_earned(card):
 		return false
 	unlocked_cards.append(String(card.id))
 	save_game()
@@ -338,7 +370,8 @@ func starting_deck(player_class: PlayerClassData) -> Array[CardData]:
 func set_deck(player_class: PlayerClassData, deck: Array[CardData]) -> void:
 	var ids := PackedStringArray()
 	for card in deck:
-		ids.append(String(card.id))
+		if can_use_in_deck(card, player_class):
+			ids.append(String(card.id))
 	saved_decks[String(player_class.id)] = ids
 	save_game()
 
@@ -349,7 +382,7 @@ func _cards_of(ids: Variant, player_class: PlayerClassData) -> Array[CardData]:
 	for id: Variant in ids:
 		var card := CardDB.get_card(StringName(REPLACED_CARDS.get(String(id), id)))
 		if card != null and not card.shelved and card.fits_class(player_class.id) \
-				and (is_card_unlocked(card) or player_class.starting_deck.has(card)):
+				and can_use_in_deck(card, player_class):
 			deck.append(card)
 	return deck
 
@@ -361,7 +394,8 @@ func decks_of(player_class: PlayerClassData) -> Array:
 ## Keeps a deck under a name, also an unfinished one; the same name is replaced.
 func keep_deck(player_class: PlayerClassData, deck_name: String, deck: Array[CardData]) -> void:
 	forget_deck(player_class, deck_name)
-	var cards := deck.map(func(c: CardData) -> String: return String(c.id))
+	var cards := deck.filter(can_use_in_deck.bind(player_class)) \
+			.map(func(c: CardData) -> String: return String(c.id))
 	named_decks[String(player_class.id)] = [{"name": deck_name, "cards": cards}] + decks_of(player_class)
 	save_game()
 
@@ -544,7 +578,7 @@ func save_game() -> void:
 		push_error("Could not write save file: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.store_string(JSON.stringify({
-		"version": 4,
+		"version": 5,
 		"gems": gems,
 		"unlocked_cards": Array(unlocked_cards),
 		"saved_decks": _decks_to_json(),
@@ -587,6 +621,7 @@ func load_game() -> void:
 		return
 	gems = int(data.get("gems", 0))
 	unlocked_cards = PackedStringArray(data.get("unlocked_cards", []))
+	_old_unlocks = int(data.get("version", 4)) < 5
 	saved_decks.clear()
 	var decks: Variant = data.get("saved_decks", {})
 	if decks is Dictionary:
@@ -672,6 +707,7 @@ func load_game() -> void:
 		for hero_id: String in saved_chats:
 			if saved_chats[hero_id] is Array:
 				seen_chats[hero_id] = saved_chats[hero_id].map(func(i: Variant) -> int: return int(i))
+	settle_unlocks()
 
 
 func _decks_to_json() -> Dictionary:

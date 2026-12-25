@@ -138,7 +138,7 @@ func _add_fits(place: Control) -> void:
 
 ## A card that taking it would add to your locked finds (the same test as RunState.acquire).
 static func is_find(card: CardData) -> bool:
-	return card.is_castable() and RunState.is_locked_find(card) and RunState.find_instance(card) == null \
+	return RunState.is_locked_find(card) and RunState.find_instance(card) == null \
 			and not RunState.reserve.has(card)
 
 
@@ -206,6 +206,6 @@ func _group(key: String, title: String, hint: String, icon: TextureRect, tint: C
 		var place := _slot(OfferTile.for_card(card, level, origin), "Reward_%s" % card.id, card.display_name,
 				note, info, card)
 		if find:
-			OfferTile.mark_locked(place)
+			OfferTile.mark_find(place)
 		row.add_child(place)
 	return panel

@@ -174,7 +174,7 @@ func _fill_nav() -> void:
 	var pool := player_class.skill_pool
 	var open_skills := pool.filter(SaveManager.is_skill_unlocked).size()
 	var cards := _collection()
-	var open_cards := cards.filter(SaveManager.is_card_unlocked).size()
+	var open_cards := cards.filter(_usable).size()
 	var looks := _looks()
 	var open_looks := looks.filter(func(l: CardLook) -> bool: return _look_open(l)).size()
 	var counts: Array[Vector2i] = [Vector2i(open_skills, pool.size()), Vector2i(open_cards, cards.size()), Vector2i(open_looks, looks.size())]
@@ -411,6 +411,10 @@ func _collection() -> Array:
 	return CardDB.all_cards().filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.CURSE and c.fits_class(player_class.id))
 
 
+func _usable(card: CardData) -> bool:
+	return SaveManager.can_use_in_deck(card, player_class)
+
+
 func _in_filter(card: CardData) -> bool:
 	if filter == 0:
 		return deck.has(card)
@@ -434,8 +438,8 @@ func _fill_deck() -> void:
 	var own: Array = DECK_ORDER.sorted_cards(cards.filter(
 		func(c: CardData) -> bool: return DeckGroups.is_own(player_class, c)))
 	var others := cards.filter(func(c: CardData) -> bool: return not DeckGroups.is_own(player_class, c))
-	cards = own + DECK_ORDER.sorted_cards(others.filter(SaveManager.is_card_unlocked)) \
-		+ DECK_ORDER.sorted_cards(others.filter(func(c: CardData) -> bool: return not SaveManager.is_card_unlocked(c)))
+	cards = own + DECK_ORDER.sorted_cards(others.filter(_usable)) \
+		+ DECK_ORDER.sorted_cards(others.filter(func(c: CardData) -> bool: return not _usable(c)))
 	if not cards.has(shown_card):
 		shown_card = cards[0] if not cards.is_empty() else null
 	var scroll := ScrollContainer.new()
@@ -531,7 +535,7 @@ func _mini(card: CardData) -> Button:
 	b.tooltip_text = card.display_name
 	var count := deck.count(card)
 	var own := DeckGroups.is_own(player_class, card)
-	var open := own or SaveManager.is_card_unlocked(card)
+	var open := own or _usable(card)
 	var picture := _card_picture(card, MINI - 14)
 	picture.position = Vector2(7, 7)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -539,6 +543,8 @@ func _mini(card: CardData) -> Button:
 	b.add_child(_rim(b.size, Color.WHITE if card == shown_card else (UiKit.TRIM_LIGHT if count > 0 else UiKit.TRIM_DARK), 3 if card == shown_card else 2))
 	if not open:
 		picture.modulate = LOCKED_TINT
+		b.tooltip_text = "%s\nLocked. %s." % [card.display_name, "Unlock it with gems or find it in a run" \
+				if card.unlock_cost_gems > 0 else "Find it in a run and survive that world"]
 		b.add_child(_centered_padlock(b.size, 2))
 	elif count == 0:
 		picture.modulate = Color(0.72, 0.72, 0.72)
@@ -578,7 +584,16 @@ func _fill_close_up() -> void:
 		note.size = Vector2(CardView.FULL_SIZE.x, 48)
 		_panel.add_child(note)
 		return
-	if not SaveManager.is_card_unlocked(shown_card):
+	if not _usable(shown_card):
+		if shown_card.unlock_cost_gems <= 0:
+			var how := UiKit.label("Find it in a run and survive that world.", 16, UiKit.MUTED)
+			how.name = "HowToGet"
+			how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			how.position = at
+			how.size = Vector2(CardView.FULL_SIZE.x, 48)
+			_panel.add_child(how)
+			return
 		var buy := UiKit.icon_button("Unlock", "gem", str(shown_card.unlock_cost_gems), UiKit.GLOW, _unlock, int(CardView.FULL_SIZE.x), "",
 			SaveManager.gems >= shown_card.unlock_cost_gems)
 		buy.name = "Unlock"

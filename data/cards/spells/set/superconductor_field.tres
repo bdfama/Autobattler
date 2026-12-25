@@ -14,6 +14,7 @@ target = 4
 [resource]
 script = ExtResource("c")
 id = &"superconductor_field"
+for_class = &"mage"
 display_name = "Superconductor Field"
 element = 6
 combo_type = 1

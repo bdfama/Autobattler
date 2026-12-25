@@ -20,7 +20,6 @@ func run() -> void:
 	var before := FileAccess.get_file_as_bytes(player_file) if had_save else PackedByteArray()
 	var locks: bool = _save.ignore_locks
 	var unlocked: PackedStringArray = _save.unlocked_cards.duplicate()
-	var chance: Array[float] = _db.rules.rating_locked_chance.duplicate()
 	_save.ignore_locks = false
 	_test_rating()
 	for class_id: StringName in [&"warrior", &"mage"]:
@@ -30,7 +29,6 @@ func run() -> void:
 		_test_world(class_id)
 	_test_own_locked()
 	_test_resume()
-	_db.rules.rating_locked_chance = chance
 	_save.ignore_locks = locks
 	_save.unlocked_cards = unlocked
 	if had_save:
@@ -64,11 +62,6 @@ func _found(cards: Array[CardData]) -> Array:
 		return c.is_castable() and _run.find_instance(c) == null and not _run.reserve.has(c))
 
 
-## Without upgrades of cards you own: the Mage starts with a locked Inferno.
-func _locked(cards: Array[CardData]) -> Array:
-	return cards.filter(func(c: CardData) -> bool: return _run.is_locked_find(c) and _run.find_instance(c) == null)
-
-
 func _test_rating() -> void:
 	_start()
 	t.check(_run.fight_rating.is_empty() and _run.reward_grade() == ChestRating.Grade.C, "find: a new run has no rating")
@@ -86,7 +79,6 @@ func _test_rating() -> void:
 
 func _test_reward(class_id: StringName) -> void:
 	_start(class_id)
-	_db.rules.rating_locked_chance = [0.0, 0.0, 0.0, 0.0] as Array[float]
 	var high := {ChestRating.Grade.C: 0, ChestRating.Grade.S: 0}
 	_save.ignore_locks = true # A fresh save has no unlocked Epic or Legendary.
 	for grade: ChestRating.Grade in [ChestRating.Grade.C, ChestRating.Grade.S]:
@@ -99,43 +91,48 @@ func _test_reward(class_id: StringName) -> void:
 			for card in cards:
 				unique[card] = true
 			var last := cards.slice(4 - places)
-			sound = sound and cards.size() == 4 and unique.size() == 4 and _found(last).size() == places \
-					and _locked(cards).is_empty()
+			sound = sound and cards.size() == 4 and unique.size() == 4 and _found(last).size() == places
 			for card: CardData in last:
 				if card.rarity in [CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY]:
 					high[grade] += 1
-		t.check(sound, "find: %s class %s: 4 different, found cards last, none locked at 0" % [class_id, ChestRating.letter(grade)])
+		t.check(sound, "find: %s class %s: 4 different, found cards last, in order" % [class_id, ChestRating.letter(grade)])
 	_save.ignore_locks = false
 	# Per found place, so the second place of class S doesn't count double.
 	t.check(high[ChestRating.Grade.S] / 2 > high[ChestRating.Grade.C] + 30,
 			"find: %s S draws clearly more Epic and Legendary (%s)" % [class_id, high])
 
 
+## Every way a run offers cards can hold a locked one.
 func _test_locked(class_id: StringName) -> void:
 	_start(class_id)
-	_db.rules.rating_locked_chance = [1.0, 1.0, 1.0, 1.0] as Array[float]
 	_rate(ChestRating.Grade.S)
-	var sound := true
-	for i in 50:
-		var locked := _locked(_run.reward_cards(4))
-		sound = sound and locked.size() == 1 and locked[0].is_castable() and locked[0].fits_class(class_id) \
-				and not locked[0].shelved and locked[0].in_reward_pool
-	t.check(sound, "find: %s gets one locked card at chance 1" % class_id)
-	var offered: Array = []
-	for i in 40:
-		var sections: Dictionary = _run.shop_offers()
-		offered.append_array(sections["cards"] + sections["gear"] + _run.random_cards(6))
+	var rewards: Array = []
+	var shop: Array = []
+	var packs: Array = []
 	_run.gold = 100000
-	for i in 20:
-		offered.append_array(_run.open_pack(&"cards"))
-	t.check(not offered.is_empty() and not offered.any(_run.is_locked_find), "find: %s shops and packs stay unlocked" % class_id)
+	for i in 60:
+		rewards.append_array(_run.reward_cards(4))
+		var sections: Dictionary = _run.shop_offers()
+		shop.append_array(sections["cards"] + sections["gear"] + sections["heroes"])
+		packs.append_array(_run.open_pack(&"cards"))
+	t.check(rewards.any(_run.is_locked_find) and shop.any(_run.is_locked_find) and packs.any(_run.is_locked_find),
+			"find: %s rewards, shops and packs hold locked cards" % class_id)
+	if class_id == &"warrior":
+		t.check(shop.any(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO and _run.is_locked_find(c)),
+				"find: the shop sells locked heroes")
+
+
+## A locked card of this kind that the run does not have.
+func _new_locked(skip: Array = []) -> CardData:
+	return _db.reward_pool().filter(func(c: CardData) -> bool:
+		return c.is_castable() and _run.is_locked_find(c) and c.fits_class(_run.player_class.id) \
+				and _run.find_instance(c) == null and not _run.reserve.has(c) and not skip.has(c))[0]
 
 
 func _test_world(class_id: StringName) -> void:
 	_start(class_id)
-	_db.rules.rating_locked_chance = [1.0, 1.0, 1.0, 1.0] as Array[float]
 	_win(MapNode.Type.FIGHT)
-	var first: CardData = _locked(_run.reward_cards(4))[0]
+	var first := _new_locked()
 	_run.acquire(first)
 	_run.acquire(first)
 	t.check(_run.found_cards == ([first] as Array[CardData]) and _run.is_locked_find(first), "find: %s recorded once" % class_id)
@@ -146,14 +143,14 @@ func _test_world(class_id: StringName) -> void:
 	_win(MapNode.Type.BOSS)
 	t.check(not _run.is_locked_find(first) and _run.found_cards.is_empty() and _run.world_unlocks == ([first] as Array[CardData]),
 			"find: %s the world's last boss unlocks it" % class_id)
-	var second: CardData = _locked(_run.reward_cards(4))[0]
+	var second := _new_locked([first])
 	_run.acquire(second)
 	t.check(not _run.is_locked_find(second) and _run.found_cards.is_empty() and _run.world_unlocks.has(second),
 			"find: %s from that boss's own reward at once" % class_id)
 	_run.start_next_act()
 	_win(MapNode.Type.FIGHT)
 	t.check(_run.world_unlocks.is_empty(), "find: the list is gone after the next fight")
-	var lost: CardData = _locked(_run.reward_cards(4))[0]
+	var lost := _new_locked([first, second])
 	_run.acquire(lost)
 	_run.finish_battle("enemy", 0)
 	t.check(_run.is_locked_find(lost), "find: %s nothing unlocked by a lost run" % class_id)
@@ -168,9 +165,8 @@ func _test_resume() -> void:
 	saves.file_path = "user://card_find_test_run.json"
 	_save.unlocked_cards = PackedStringArray()
 	_start()
-	_db.rules.rating_locked_chance = [1.0, 1.0, 1.0, 1.0] as Array[float]
 	_win(MapNode.Type.FIGHT, 2, 40.0)
-	var card: CardData = _locked(_run.reward_cards(4))[0]
+	var card := _new_locked()
 	_run.acquire(card)
 	var rating: Dictionary = _run.fight_rating.duplicate()
 	saves.checkpoint("map")

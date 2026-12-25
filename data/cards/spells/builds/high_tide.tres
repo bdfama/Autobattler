@@ -17,6 +17,7 @@ per_count_level = 6.0
 [resource]
 script = ExtResource("c")
 id = &"high_tide"
+for_class = &"mage"
 display_name = "High Tide"
 element = 1
 combo_type = 2

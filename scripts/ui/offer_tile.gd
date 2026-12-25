@@ -78,6 +78,8 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 	if level > 1 and RunState.can_acquire(card):
 		# A hero at its last level gets one more choice instead of a level.
 		tile._add_level("Extra choice" if level > RunState.max_level_of(card) else "Lv %d" % level)
+	if FreeChoice.is_find(card):
+		tile._add_locked()
 	return tile
 
 
@@ -107,6 +109,27 @@ func _add_origin(origin: CardInstance.Origin) -> void:
 	badge.scale = Vector2(2, 2)
 	badge.position = Vector2(SIDE - 10, SIDE - 10) - badge.size * 2.0
 	add_child(badge)
+
+
+const LOCKED_TIP := "Locked. Survive this world to unlock"
+## After the world's last boss a find needs no survived world any more.
+const LOCKED_TIP_WON := "Locked. Take it to unlock"
+
+
+## A small padlock at the bottom of a card you have not unlocked yet, node "Locked".
+func _add_locked() -> void:
+	var back := plate(PLATE_FILL, UiKit.GOLD, 0)
+	back.name = "Locked"
+	back.position = Vector2((SIDE - 22) / 2.0, SIDE - 20)
+	back.size = Vector2(22, 24)
+	back.tooltip_text = LOCKED_TIP_WON if RunState.pending_next_act else LOCKED_TIP
+	back.mouse_filter = Control.MOUSE_FILTER_PASS
+	var mark := UiKit.lock_mark()
+	mark.custom_minimum_size = mark.size
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	back.add_child(mark)
+	add_child(back)
 
 
 ## The bomb in the free corner, bottom left.
@@ -185,23 +208,11 @@ static func slot(tile: OfferTile, node_name: String, title: String, note: String
 	return place
 
 
-## A card to unlock: the note of `place` (from slot) turns gold and gets a padlock.
-static func mark_locked(place: Control) -> void:
+## A card to unlock: the note of `place` (from slot) turns gold; the tile has the padlock.
+static func mark_find(place: Control) -> void:
 	var word := place.get_node("Note") as PanelContainer
-	var label := word.get_child(0) as Label
-	label.add_theme_color_override("font_color", UiKit.COIN_COLOR)
+	(word.get_child(0) as Label).add_theme_color_override("font_color", UiKit.COIN_COLOR)
 	(word.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.COIN_COLOR
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	word.remove_child(label)
-	word.add_child(row)
-	var lock := UiKit.lock_mark()
-	lock.name = "Lock"
-	lock.custom_minimum_size = lock.size
-	lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(lock)
-	row.add_child(label)
 
 
 const FITS_TEXT := "Fits your build"

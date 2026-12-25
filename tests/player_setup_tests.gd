@@ -58,7 +58,7 @@ func _test_content() -> void:
 	for id: StringName in _db.unlock_goals:
 		t.check(_db.library.player_skills.has(id) or _db.card_looks.has(id), "goal %s belongs to something" % id)
 	var locked: Array = _db.all_cards().filter(func(c: CardData) -> bool: return not _save.is_card_unlocked(c))
-	t.check(locked.size() > 20 and locked.all(func(c: CardData) -> bool: return c.unlock_cost_gems > 0), "locked cards have a price")
+	t.check(locked.size() > 20 and locked.all(func(c: CardData) -> bool: return c.unlocked_by_default or c.unlock_cost_gems > 0), "gem cards have a price")
 
 
 func _test_choice_and_goals() -> void:
@@ -173,7 +173,7 @@ func _test_screen() -> void:
 		t._press(screen, "Minus")
 		t.check(screen.deck.size() == size - 1 and (screen.find_child("Start", true, false) as Button).disabled, "a deck of 19 can't start")
 		screen._set_filter(3)
-		var locked: CardData = screen._collection().filter(func(c: CardData) -> bool: return c.is_castable() and not _save.is_card_unlocked(c) and c.unlock_cost_gems <= 50)[0]
+		var locked: CardData = screen._collection().filter(func(c: CardData) -> bool: return c.is_castable() and not _save.is_card_unlocked(c) and c.unlock_cost_gems > 0 and c.unlock_cost_gems <= 50)[0]
 		screen.shown_card = locked
 		screen.refresh()
 		t._press(screen, "Unlock")

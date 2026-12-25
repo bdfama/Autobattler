@@ -1,5 +1,10 @@
 extends Control
-## Spend gems (earned in runs) to add locked cards to the reward pool.
+
+const FIND_TEXT := "Find it in a run and survive that world"
+const COLUMNS := 5
+const LIST_HEIGHT := 420.0
+## Every locked card with how to get it: cards with a gem price can be bought, the others are
+## found in a run.
 
 var _root: Control
 var _content: VBoxContainer
@@ -21,26 +26,42 @@ func _build() -> void:
 	var gems := UiKit.stat("gem", str(SaveManager.gems), 22, UiKit.GLOW, "Gems, earned in runs")
 	gems.alignment = BoxContainer.ALIGNMENT_CENTER
 	_content.add_child(gems)
-	var found := UiKit.label("Or find them after a fight and survive that world.", 16, UiKit.MUTED)
+	var found := UiKit.label("Every locked card can be found in a run; survive that world to keep it.", 16, UiKit.MUTED)
 	found.name = "FindHint"
 	found.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(found)
-	var locked := CardDB.all_cards().filter(func(c: CardData) -> bool: return not SaveManager.is_card_unlocked(c))
+	var locked := CardDB.all_cards().filter(func(c: CardData) -> bool:
+		return c.kind != CardData.Kind.CURSE and not SaveManager.is_card_unlocked(c))
+	# What gems buy comes first.
+	locked = locked.filter(func(c: CardData) -> bool: return c.unlock_cost_gems > 0) \
+			+ locked.filter(func(c: CardData) -> bool: return c.unlock_cost_gems <= 0)
 	var row := GridContainer.new()
-	row.columns = clampi(locked.size(), 1, 5)
+	row.name = "Locked"
+	row.columns = clampi(locked.size(), 1, COLUMNS)
 	row.add_theme_constant_override("h_separation", 14)
 	row.add_theme_constant_override("v_separation", 10)
 	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y = minf(ceilf(locked.size() / float(row.columns)) * 346.0, 440.0)
+	scroll.custom_minimum_size.y = minf(ceilf(locked.size() / float(row.columns)) * 346.0, LIST_HEIGHT)
 	scroll.add_child(row)
 	_content.add_child(scroll)
 	for card: CardData in locked:
 		var slot := VBoxContainer.new()
+		slot.name = "Card_%s" % card.id
 		slot.add_child(CardView.new().setup(card, 1, false))
-		var unlock := UiKit.icon_button("Unlock", "gem", str(card.unlock_cost_gems), UiKit.GLOW, _unlock.bind(card), 192, "",
-			SaveManager.gems >= card.unlock_cost_gems)
-		slot.add_child(unlock)
+		if card.unlock_cost_gems > 0:
+			var unlock := UiKit.icon_button("Unlock", "gem", str(card.unlock_cost_gems), UiKit.GLOW, _unlock.bind(card), 192, "",
+				SaveManager.gems >= card.unlock_cost_gems)
+			unlock.name = "Unlock"
+			slot.add_child(unlock)
+		else:
+			var how := UiKit.label(FIND_TEXT, 15, UiKit.MUTED)
+			how.name = "How"
+			how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			how.custom_minimum_size.x = CardView.FULL_SIZE.x
+			slot.add_child(how)
 		row.add_child(slot)
 	if locked.is_empty():
 		scroll.hide()

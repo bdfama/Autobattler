@@ -67,7 +67,7 @@ var boss_chest: Dictionary = {}
 var fight_rating: Dictionary = {}
 ## note_pace() ran for the fight that finish_battle() has yet to close.
 var _pace_noted: bool = false
-## Locked cards taken from a reward in this world; unlocked when the world is survived.
+## Locked cards taken or bought in this world; unlocked when the world is survived.
 var found_cards: Array[CardData] = []
 ## Cards unlocked by surviving the world, for the reward screen; empty after the next won fight.
 var world_unlocks: Array[CardData] = []
@@ -1757,6 +1757,8 @@ func _take_start_relic(relic: RelicData) -> String:
 	add_relic(relic)
 	start_element = relic.element
 	for card in cards:
+		if find_instance(card) == null and is_locked_find(card):
+			_record_find(card)
 		_add_or_merge(card)
 	changed.emit()
 	return "%s joins your relics." % relic.display_name
@@ -2212,7 +2214,7 @@ func acquire(data: CardData) -> String:
 		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
 				else "Your roster is full (%d heroes)." % roster_limit()
 	# Cards you own or brought in your deck are no find (the Mage starts with a locked one).
-	var is_find := data.is_castable() and find_instance(data) == null and not reserve.has(data) and is_locked_find(data)
+	var is_find := find_instance(data) == null and not reserve.has(data) and is_locked_find(data)
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
 	if is_find:
 		_record_find(data)
@@ -2878,7 +2880,7 @@ func remove_card(card: CardInstance) -> void:
 	changed.emit()
 
 
-## Unlocked cards that you can get now. Heroes waiting in the reserve only come from their picks.
+## Cards that you can get now, locked ones included. Heroes waiting in the reserve only come from their picks.
 func _offer_pool() -> Array[CardData]:
 	return CardDB.reward_pool().filter(func(c: CardData) -> bool:
 		return _suits(c) and can_acquire(c) and not (_is_hero(c) and reserve.has(c)))
@@ -2891,7 +2893,7 @@ func _suits(data: CardData) -> bool:
 			and (places_heroes() or (not data.only_buffs_hero_attacks() and data.gear_rule == &""))
 
 
-## Random unlocked cards. Heroes, combat cards (spells and player cards) and gear each get a
+## Random cards. Heroes, combat cards (spells and player cards) and gear each get a
 ## fixed share of the offers, so a big group does not drown the others. Heroes and combat
 ## cards are often ones you already have, so levelling up stays possible. For a class that
 ## places no heroes a hero offer is a totem with chance rules.totem_offer_share.
@@ -3280,8 +3282,8 @@ func _draw_by_rarity(cards: Array, weights: Dictionary = {}) -> CardData:
 
 ## Rewards after a win, only deck cards (no items or skills: the shop sells those): up to two from
 ## your own deck (the reserve), one spell upgrade and the found
-## cards (new to you, more and rarer with a better reward_grade(), sometimes a locked one). The
-## found places come last and are always kept free; what is left comes from every unlocked card.
+## cards (new to you, more and rarer with a better reward_grade(), locked ones included). The
+## found places come last and are always kept free; what is left comes from every card.
 ## Never heroes: those come from the picks (the Mage can still find totems).
 func reward_cards(count: int) -> Array[CardData]:
 	var grade := reward_grade()
@@ -3303,7 +3305,7 @@ func reward_cards(count: int) -> Array[CardData]:
 	return picked
 
 
-## Adds random unlocked cards until `picked` holds `size`.
+## Adds random cards until `picked` holds `size`.
 func _fill_reward(picked: Array[CardData], size: int, count: int) -> void:
 	if picked.size() >= size:
 		return
@@ -3312,8 +3314,7 @@ func _fill_reward(picked: Array[CardData], size: int, count: int) -> void:
 			picked.append(card)
 
 
-## Up to `count` cards you don't have yet, by the rarity weights of `grade`; with the class's
-## locked chance one of them is a locked one.
+## Up to `count` cards you don't have yet, by the rarity weights of `grade`.
 func _found_offers(count: int, grade: int, taken: Array[CardData]) -> Array[CardData]:
 	var found: Array[CardData] = []
 	if count <= 0:
@@ -3321,24 +3322,12 @@ func _found_offers(count: int, grade: int, taken: Array[CardData]) -> Array[Card
 	var fresh := func(c: CardData) -> bool:
 		return c.is_castable() and find_instance(c) == null and not taken.has(c)
 	var weights: Dictionary = rules.rating_rarity_weights[grade]
-	var chance := rules.rating_locked_chance[grade]
-	if chance >= 1.0 or rng.randf() < chance:
-		var locked := _locked_pool().filter(fresh)
-		if not locked.is_empty():
-			found.append(_draw_by_rarity(locked, weights))
 	var pool := _offer_pool().filter(fresh)
 	while found.size() < count and not pool.is_empty():
 		var card := _draw_by_rarity(pool, weights)
 		pool.erase(card)
 		found.append(card)
 	return found
-
-
-## Locked cards that a reward may hold. Shops, packs and picks never do (_offer_pool).
-func _locked_pool() -> Array[CardData]:
-	return CardDB.all_cards().filter(func(c: CardData) -> bool:
-		return c.in_reward_pool and c.kind != CardData.Kind.CURSE and not SaveManager.is_card_unlocked(c) \
-				and _suits(c) and can_acquire(c))
 
 
 func is_elite_node() -> bool:
