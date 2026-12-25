@@ -269,11 +269,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	if rules.start_relic_enabled:
 		_queue_pick(&"relic", &"start")
 	current_node = -1
-	if player_class.hero_limit > 0 and places_heroes():
-		_join_deck_heroes()
-	else:
-		_queue_pick(&"deck_hero", &"start")
-	_queue_pick(&"deck_skill", &"start")
+	_join_deck()
 	gems_earned = 0
 	pending_relic_choice = false
 	floor_offset = 0
@@ -310,10 +306,18 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 			deck.back().own_card = true
 
 
-## A class with a hero limit has no start hero pick: the heroes of its deck join at once.
-func _join_deck_heroes() -> void:
-	for data: CardData in reserve.filter(_is_hero):
-		acquire(data)
+## A class with a hero or item limit has no start pick for it: those of its deck join at once.
+func _join_deck() -> void:
+	if player_class.hero_limit > 0 and places_heroes():
+		for data: CardData in reserve.filter(_is_hero):
+			acquire(data)
+	else:
+		_queue_pick(&"deck_hero", &"start")
+	if player_class.item_limit > 0:
+		for data: CardData in reserve.filter(func(c: CardData) -> bool: return c.is_gear()):
+			acquire(data)
+	else:
+		_queue_pick(&"deck_skill", &"start")
 
 
 ## Run saves from before Player setup have no skills, older ones may hold a skill that was replaced.

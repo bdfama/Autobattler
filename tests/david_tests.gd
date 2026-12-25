@@ -90,6 +90,10 @@ func _test_old_decks() -> void:
 	var two: Array[CardData] = save.starting_deck(warrior)
 	two[two.find(t.card("war_cry"))] = t.card("cryo_frame")
 	t.check(db.library.validate_deck(two, warrior).contains("exactly 1 hero"), "two heroes are refused")
+	t.check(ContentLibrary.item_count(deck) == 1 and ContentLibrary.item_count(kept) == 1, "and its first item")
+	var items: Array[CardData] = save.starting_deck(warrior)
+	items[items.find(t.card("war_cry"))] = t.card("iron_body")
+	t.check(db.library.validate_deck(items, warrior).contains("exactly 1 item"), "two items are refused")
 
 
 func _test_codes() -> void:
@@ -105,7 +109,7 @@ func _test_ready_decks() -> void:
 	t.check(list.size() == 6 and save.ready_decks(db.library.classes[&"mage"]).is_empty(), "six ready decks for David")
 	for entry: Dictionary in list:
 		var deck: Array[CardData] = save.ready_deck(warrior, entry["name"])
-		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 11,
+		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 9,
 			"%s is valid: %s" % [entry["name"], db.library.validate_deck(deck, warrior)])
 		t.check(deck.all(func(c: CardData) -> bool: return not c.shelved and c.fits_class(&"warrior") and c.unlocked_by_default),
 			"%s: only cards you have" % entry["name"])

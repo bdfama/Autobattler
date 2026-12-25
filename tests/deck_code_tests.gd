@@ -185,14 +185,14 @@ func _test_free_mix() -> void:
 		_save.set_deck(player, spells)
 		t.check(_ids(_save.get_deck(player)) == _ids(spells), "it is kept")
 		run_state.start_run(player, 3)
-		t.check(run_state.draw_pile().size() == player.deck_size() - player.hero_limit, "every card of it is drawn")
+		t.check(run_state.draw_pile().size() == player.deck_size() - player.hero_limit - player.item_limit, "every card of it is drawn")
 		while not run_state.next_pick().is_empty():
 			t.check(not run_state.next_pick()["options"].is_empty(), "no empty choice at the start")
 			run_state.take_pick(0)
 		var many: Array[CardData] = player.own_cards.duplicate()
 		for card: CardData in _db.all_cards():
 			if not card.is_combat_card() and card.fits_class(player.id) and not card.is_totem() and many.size() < player.deck_size() \
-					and not ContentLibrary.over_hero_limit(many, card, player):
+					and not ContentLibrary.over_limit(many, card, player):
 				many.append(card)
 		t.check(many.size() < player.deck_size() or _db.library.validate_deck(many, player) == "", "only heroes and skills too")
 	_save.saved_decks.clear()
@@ -201,7 +201,8 @@ func _test_free_mix() -> void:
 func _only_cards(player: PlayerClassData) -> Array[CardData]:
 	var deck: Array[CardData] = player.own_cards.duplicate()
 	for card in player.starting_deck:
-		if ContentLibrary.hero_count(deck) < player.hero_limit and ContentLibrary.is_hero(card):
+		if ContentLibrary.hero_count(deck) < player.hero_limit and ContentLibrary.is_hero(card) \
+				or ContentLibrary.item_count(deck) < player.item_limit and card.is_gear():
 			deck.append(card)
 	for card: CardData in _db.all_cards():
 		if card.is_castable() and card.min_act == 1 and card.kind != CardData.Kind.CURSE and card.fits_class(player.id) and not player.own_cards.has(card) \
