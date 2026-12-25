@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"living_chassis"
-values = {"regen": 5.0, "cost_taken": 3.0}
-mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "regen", "value": "regen"}, {"who": "heroes", "when": "always", "stat": "taken", "value": "cost_taken"}])
-text = "Every hero counts as both Nature and Mech for relics and heals {regen}% of max HP every turn. Heroes take +{cost_taken}% damage."
+values = {"regen": 4.0, "cost_taken": 1.0}
+per_world = Array[String](["regen", "cost_taken"])
+mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "mend", "value": "regen"}, {"who": "heroes", "when": "always", "stat": "hurt", "value": "cost_taken"}])
+text = "Every hero counts as both Nature and Mech for relics and heals {regen} HP per world every turn. Every hit on heroes deals +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = "type:1|type:2"

@@ -162,7 +162,7 @@ var _total: bool = false
 ## What happened so far, for cards that grow with a build.
 var counts := FightCounts.new()
 var _hero_count: int = 0
-var _act_number: int = 1
+var world: int = 1 ## World of the fight, at least 1.
 ## A relic already saved a hero this fight.
 var _cheated_death: bool = false
 ## WISPHALO decided the fight against You.
@@ -170,7 +170,6 @@ var lost_to_world_end: bool = false
 ## While it strikes (`ending`) the result waits, and at its last step nobody comes back.
 var wisphalo := WisphaloRules.new()
 var _run_max_hp: int = 1
-var _lifesteal_pool: float = 0.0
 ## Target of the SELF effects of the spell being played.
 var _spell_focus: BattleUnit = null
 ## The unit the player clicked for the card or skill being played, or null: single-target effects
@@ -190,8 +189,7 @@ var _full_reaction: bool = false
 ## A hero skill sets off one reaction per cast, however many enemies it hits.
 var _skill_reacted: bool = false
 var _in_hero_skill: bool = false
-## Strength and name of the reaction that is resolving.
-var _reaction_factor: float = 1.0
+## Name of the reaction that is resolving.
 var _reaction_name: String = ""
 var _reaction_element: int = -1 ## Element of the hit that set the reaction off; its damage is booked as that type.
 ## Damage dealt by relics leaves no marks.
@@ -245,7 +243,8 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	layout = p_layout if p_layout != null else BoardLayout.plain()
 	relics = p_relics
 	rng.seed = seed_value
-	relic_rules = RelicRules.create(relics, relic_stacks, rng, relic_pool)
+	world = maxi(act, 1)
+	relic_rules = RelicRules.create(relics, relic_stacks, rng, relic_pool, world)
 	if relic_rules != null:
 		heroes = relic_rules.fuse(heroes)
 	commander = BattleUnit.new()
@@ -258,7 +257,6 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	_you = you
 	_hero_count = heroes.filter(func(entry: Dictionary) -> bool: return not entry["card"].data.is_totem()).size()
 	_run_max_hp = player_max_hp
-	_act_number = act
 	_floor_number = floor_number
 	_setup_you(floor_number, act)
 	var hero_cells: Dictionary = {}
@@ -335,12 +333,12 @@ func _apply_hero_relics(unit: BattleUnit) -> void:
 	for relic in relics:
 		for effect in relic.effects:
 			if effect != null:
-				effect.apply_to_hero(unit)
+				effect.apply_to_hero(unit, world)
 
 
 ## Factor on the HP and damage of totems in this world.
 func totem_growth() -> float:
-	return pow(rules.totem_hp_per_act, maxi(_act_number - 1, 0))
+	return pow(rules.totem_hp_per_act, maxi(world - 1, 0))
 
 
 ## Where a unit that was put on `cell` starts: elsewhere when that cell is missing.
@@ -371,14 +369,14 @@ func _setup_you(floor_number: int, act: int) -> void:
 				perk.apply_to_unit(commander)
 		_add_skills(commander, _you)
 	var strength := 0
-	var hp_percent := 0
+	var more_hp := 0
 	for relic in relics:
 		for effect in relic.effects:
 			if effect != null:
 				strength += effect.you_strength(_hero_count)
-				hp_percent += effect.you_hp_percent()
+				more_hp += effect.you_hp(world)
 	commander.strength += strength
-	commander.max_hp = int(round(commander.max_hp * (1.0 + hp_percent / 100.0)))
+	commander.max_hp += more_hp
 	# The same fraction as in the run, so bonus HP never heals you between fights.
 	commander.hp = maxi(floori(commander.max_hp * health), 1)
 
@@ -694,7 +692,7 @@ func use_player_skills(cards: Array[CardData], p_ultimate_charge: float = 0.0) -
 	_player_charge.clear()
 	_own_choices.clear()
 	for data in cards:
-		var card := CardInstance.new(data, clampi(_act_number, 1, rules.max_level))
+		var card := CardInstance.new(data, clampi(world, 1, rules.max_level))
 		player_skills.append(card)
 		_player_charge.append(mini(rules.player_skill_start_turns, data.player_charge_turns()))
 		if not data.choices.is_empty():
@@ -828,9 +826,9 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i) -> Battl
 	var hp_mult := rules.level_multiplier(level)
 	var attack_mult := hp_mult
 	if team == Team.ENEMY:
-		hp_mult *= _enemy_hp_factor() * enemy_hp_curve(rules, _floor_number, _act_number) * _class_hp
-		attack_mult *= _enemy_attack_factor() * enemy_attack_curve(rules, _floor_number, _act_number) * _class_attack
-		unit.skill_factor = enemy_skill_curve(rules, _floor_number, _act_number) * _class_attack
+		hp_mult *= _enemy_hp_factor() * enemy_hp_curve(rules, _floor_number, world) * _class_hp
+		attack_mult *= _enemy_attack_factor() * enemy_attack_curve(rules, _floor_number, world) * _class_attack
+		unit.skill_factor = enemy_skill_curve(rules, _floor_number, world) * _class_attack
 	if data.hero_class != null and team == Team.PLAYER:
 		hp_mult = data.hp_at(level, 1.0) / data.max_hp
 		attack_mult = data.attack_at(level, 1.0) / data.attack
@@ -1762,7 +1760,7 @@ func _element_pairs() -> bool:
 
 ## The skills of element pairs grow with the world.
 func _pair_level() -> int:
-	return maxi(_act_number, 1) * 2 - 1
+	return maxi(world, 1) * 2 - 1
 
 
 ## A card is played: the order and the Mult, then the skill of the two elements it linked (with `pairs`).
@@ -3360,21 +3358,23 @@ func _tick_regen(unit: BattleUnit) -> void:
 			unit.buffs.erase(buff)
 	if not unit.is_alive() or finished:
 		return
-	for stat: String in ["regen", "mend"]: # Percent of max HP, HP.
-		var value := unit.mod_of(stat)
-		if value > 0.0 and wants_heal(unit):
-			var previous_source := _source
-			_source = _mod_source(unit, stat)
-			heal(unit, maxi(int(round(unit.max_hp * value / 100.0 if stat == "regen" else value)), 1), unit)
-			_source = previous_source
-	var hp_regen := unit.hp_regen * maxf(1.0 + unit.bonus_of("regenp") / 100.0, 0.0) + unit.bonus_of("regen")
-	if hp_regen > 0.0 and unit.is_alive() and wants_heal(unit):
+	var mend := unit.mod_of("mend")
+	if mend > 0.0 and wants_heal(unit):
 		var previous_source := _source
-		_source = {}
-		if relic_rules != null and (unit.bonus_of("regen") > 0.0 or unit.bonus_of("regenp") > 0.0):
-			_source = relic_rules.stat_source(self, unit, ["regen", "regenp"])
-		heal(unit, maxi(int(round(unit.max_hp * hp_regen / 100.0)), 1), unit)
+		_source = _mod_source(unit, "mend")
+		heal(unit, maxi(roundi(mend), 1), unit)
 		_source = previous_source
+	# Regeneration in percent of max HP, then the relic points of "mend".
+	var share := unit.hp_regen * maxf(1.0 + unit.bonus_of("regenp") / 100.0, 0.0)
+	for entry: Array in [[maxi(int(round(unit.max_hp * share / 100.0)), 1) if share > 0.0 else 0, "regenp"],
+			[roundi(unit.bonus_of("mend")), "mend"]]:
+		if entry[0] > 0 and unit.is_alive() and wants_heal(unit):
+			var previous_source := _source
+			_source = {}
+			if relic_rules != null and unit.bonus_of(entry[1]) != 0.0:
+				_source = relic_rules.stat_source(self, unit, [entry[1]] as Array[String])
+			heal(unit, entry[0], unit)
+			_source = previous_source
 
 
 func _effect_shape(effects: Array) -> Dictionary:
@@ -3761,34 +3761,7 @@ func _record_damage(source: BattleUnit, target: BattleUnit, removed: int, type: 
 	# Healing from damage works with the amount before the Mult.
 	var dealt := removed if base < 0 else base
 	if source == commander and dealt > 0:
-		_lifesteal(dealt)
-
-
-## Relics that heal You for part of your damage; fractions add up over hits.
-func _lifesteal(dealt: int) -> void:
-	var percent := 0
-	for relic in relics:
-		for effect in relic.effects:
-			if effect != null:
-				percent += effect.you_lifesteal_percent()
-	if percent <= 0 or not commander.is_alive():
-		return
-	_lifesteal_pool += dealt * percent / 100.0
-	var amount := int(_lifesteal_pool + 0.0001)
-	if amount <= 0:
-		return
-	_lifesteal_pool -= amount
-	if commander.hp < commander.max_hp:
-		var reacting := _reacting
-		_reacting = false
-		var previous_source := _source
-		for relic in relics:
-			if relic.effects.any(func(e: RelicEffect) -> bool: return e != null and e.you_lifesteal_percent() > 0):
-				_source = _relic_source(relic)
-				break
-		heal(commander, amount, commander)
-		_source = previous_source
-		_reacting = reacting
+		RelicPoints.you_leech(self)
 
 
 # ---------------------------------------------------------------- relics
@@ -3832,7 +3805,7 @@ func apply_relic_effects(effects: Array[Effect], source: BattleUnit, element: Ca
 	_reacting = false
 	for effect in effects:
 		if effect != null:
-			effect.apply(self, source, _act_number - 1, focus)
+			effect.apply(self, source, world - 1, focus)
 	_current_element = previous[0]
 	_magic = previous[1]
 	_caster = previous[2]
@@ -3870,10 +3843,10 @@ func _saves(target: BattleUnit) -> void:
 		return
 	for relic in relics:
 		for effect in relic.effects:
-			var percent := effect.cheat_death_percent() if effect != null else 0
-			if percent > 0:
+			var hp := effect.cheat_death_hp(world) if effect != null else 0
+			if hp > 0:
 				_cheated_death = true
-				target.hp = maxi(int(round(target.max_hp * percent / 100.0)), 1)
+				target.hp = mini(hp, target.max_hp)
 				report_relic(relic)
 				return
 
@@ -4140,9 +4113,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		if basic_attack:
 			damage *= HeroMoves.aim_factor(source)
 	if relic_rules != null:
-		damage *= relic_rules.damage_factor(self, source, target, element, basic_attack)
-		if basic_attack and not crit:
-			damage *= relic_rules.no_crit_factor(source)
+		damage *= relic_rules.damage_factor(self, source)
 	damage *= _enemy_factor(source, basic_attack)
 	if ban_rules != null:
 		damage *= ban_rules.damage_factor(self, source, element, basic_attack, _source.get("kind", &""))
@@ -4158,7 +4129,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if target == commander and skill_rules.draws(source):
 		returned = damage / maxf(damage_taken, 0.01) # In full: as it would hit a hero.
 		damage *= skill_rules.strike_share()
-	damage = FlatHits.add(self, damage, source, target, element)
+	damage = FlatHits.add(self, damage, source, target, element, basic_attack, crit)
 	var total := maxi(int(round(damage)), 0)
 	# What rounding cut off comes back under the Mult, so a hit is only rounded once.
 	var rest := damage - total
@@ -4222,7 +4193,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		add_status(source, BattleUnit.Status.BURN, burn)
 		_source = previous_source
 		_caster = caster
-	_mod_lifesteal(source, target, base_removed)
+	_mod_leech(source, target, base_removed)
 	_check_half_hp(target)
 	if not target.is_alive():
 		_on_died(target, source)
@@ -4366,7 +4337,7 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
 	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
 		return 1.0
-	return (mult.hit_value() if _mult_override < 0.0 else _mult_override) * mult.damage_share
+	return mult.hit_value() if _mult_override < 0.0 else _mult_override
 
 
 static func element_factor(p_rules: GameRules, attack_element: int, target_element: int) -> float:
@@ -4429,7 +4400,6 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	_reacting = true
 	_reaction_name = combo.display_name
 	_reaction_element = element
-	_reaction_factor = relic_rules.reaction_factor(source, combo) if relic_rules != null else 1.0
 	_reaction_damage = source.mod_of("reaction_hit") + strength
 	_full_reaction = _amplify_mark
 	_skill_reacted = true
@@ -4533,7 +4503,7 @@ func _scaled_hit(amount: float) -> float:
 		amount = maxf(amount * _repeat_factor, 1.0)
 	if not _reacting or amount <= 0.0:
 		return amount
-	return maxf(amount * (1.0 if _full_reaction else rules.reaction_power) * _reaction_factor, 1.0)
+	return maxf(amount * (1.0 if _full_reaction else rules.reaction_power), 1.0)
 
 
 ## Damage, healing, block and status amounts while a reaction resolves.
@@ -4542,7 +4512,7 @@ func _scaled(amount: int) -> int:
 		amount = maxi(int(round(amount * _repeat_factor)), 1)
 	if not _reacting or amount <= 0:
 		return amount
-	return maxi(int(round(amount * (1.0 if _full_reaction else rules.reaction_power) * _reaction_factor)), 1)
+	return maxi(int(round(amount * (1.0 if _full_reaction else rules.reaction_power))), 1)
 
 
 ## HP loss that ignores Block and Strength (Burn, Poison, Thorns). `amount` is before the Mult; pass
@@ -4637,7 +4607,7 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 	if source == null:
 		source = _caster if _caster != null else target
 	if relic_rules != null:
-		amount = relic_rules.heal_amount(self, source, target, amount, _current_element)
+		amount = relic_rules.heal_amount(self, source, target, amount)
 	amount = FlatHits.healed(target, amount)
 	var swarm := fusion_rules.swarm(target) if fusion_rules != null else {}
 	if not swarm.is_empty():
@@ -4914,7 +4884,7 @@ func _refresh_mods(unit: BattleUnit) -> void:
 			continue
 		for stat: String in entry["stats"]:
 			total[stat] = float(total.get(stat, 0.0)) + float(entry["stats"][stat])
-	for stat: String in ["dodge", "miss", "lifesteal"]:
+	for stat: String in ["dodge", "miss"]:
 		if total.has(stat):
 			total[stat] = clampf(total[stat], 0.0, 60.0)
 	if total.has("taken"):
@@ -4952,19 +4922,18 @@ func _hp_floor(target: BattleUnit) -> int:
 	return 1 if target.mod_of("undying") > 0.0 else 0
 
 
-## The "lifesteal" (percent) and "leech" (HP per hit) stats; You get a third, like of relic lifesteal.
-func _mod_lifesteal(source: BattleUnit, target: BattleUnit, removed: int) -> void:
-	var percent := source.mod_of("lifesteal")
+## The "leech" stat, HP per hit; You get a third, like of relics.
+func _mod_leech(source: BattleUnit, target: BattleUnit, removed: int) -> void:
 	var points := source.mod_of("leech")
-	if (percent <= 0.0 and points <= 0.0) or removed <= 0 or _reacting or source.team == target.team or not source.is_alive():
+	if points <= 0.0 or removed <= 0 or _reacting or source.team == target.team or not source.is_alive():
 		return
 	var share := RelicRules.YOU_STEAL if source.is_commander else 1.0
-	var stored: float = source.flags.get("mod_leech", 0.0) + (removed * percent / 100.0 + points) * share
+	var stored: float = source.flags.get("mod_leech", 0.0) + points * share
 	var whole := int(stored + 0.0001)
 	source.flags["mod_leech"] = stored - whole
 	if whole > 0 and wants_heal(source):
 		var previous_source := _source
-		_source = _mod_source(source, "leech" if points > 0.0 else "lifesteal")
+		_source = _mod_source(source, "leech")
 		heal(source, whole, source)
 		_source = previous_source
 

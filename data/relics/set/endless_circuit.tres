@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"mana": 80.0, "regen": 7.5, "cost_mana": 10.0}
-mods = Array[Dictionary]([{"who": "all", "when": "late", "stat": "mregen", "value": "mana"}, {"who": "all", "when": "late", "stat": "regen", "value": "regen"}, {"who": "heroes", "when": "always", "stat": "smana", "value": "-cost_mana"}])
-text = "After 2 turns: heroes' skills are ready {mana}% faster and they heal {regen}% of max HP every turn. Heroes' first skill comes 0.2 turns later."
+values = {"mana": 80.0, "regen": 6.0, "cost_mana": 10.0}
+per_world = Array[String](["regen"])
+mods = Array[Dictionary]([{"who": "all", "when": "late", "stat": "mregen", "value": "mana"}, {"who": "all", "when": "late", "stat": "mend", "value": "regen"}, {"who": "heroes", "when": "always", "stat": "smana", "value": "-cost_mana"}])
+text = "After 2 turns: heroes' skills are ready {mana}% faster and they heal {regen} HP per world every turn. Heroes' first skill comes 0.2 turns later."
 growth = 0
 max_stacks = 0
 needs = ""

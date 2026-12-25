@@ -133,13 +133,13 @@ func _test_tide() -> void:
 	var hp := you.hp
 	var foe := _foes(sim)[0]
 	_play(sim, _card(CardData.Element.WATER))
-	t.check(you.hp == hp + roundi(you.max_hp * 0.03), "Tidal Pearl heals 3%%: %d" % (you.hp - hp))
-	var factor := sim.relic_rules.damage_factor(sim, you, foe, CardData.Element.WATER, false)
-	t.check(is_equal_approx(factor, 1.15), "Tidal Pearl: 15%% more: %s" % factor)
+	t.check(you.hp == hp + 3, "Tidal Pearl heals 3: %d" % (you.hp - hp))
+	var water := FlatHits.add(sim, 100.0, you, foe, CardData.Element.WATER)
+	t.check(water == 107.0, "Tidal Pearl: 7 more on Water hits: %s" % water)
 	for i in 20:
 		sim.relic_rules.elements.after_card(sim, sim.relic_rules, CardData.Element.WATER)
-	t.check(is_equal_approx(sim.relic_rules.damage_factor(sim, you, foe, CardData.Element.WATER, false), 2.5), "at most 150%")
-	t.check(is_equal_approx(sim.relic_rules.damage_factor(sim, you, foe, CardData.Element.FIRE, false), 1.0), "only Water")
+	t.check(FlatHits.add(sim, 100.0, you, foe, CardData.Element.WATER) == 170.0, "at most 70")
+	t.check(FlatHits.add(sim, 100.0, you, foe, CardData.Element.FIRE) == 100.0, "only Water")
 
 
 func _test_crown() -> void:
@@ -193,7 +193,7 @@ func _test_endless_fuse() -> void:
 	var hp := you.hp
 	_play(sim, card)
 	t.check(value > 1.0 and is_equal_approx(sim.mult.value(), value), "Endless Fuse: the Mult stays")
-	t.check(you.hp == hp - roundi(you.max_hp * 0.06), "for 6%% of max HP: %d" % (hp - you.hp))
+	t.check(you.hp == hp - 8, "for 8 HP: %d" % (hp - you.hp))
 	you.hp = 2
 	_play(sim, _card(CardData.Element.FIRE, true))
 	_play(sim, _card(CardData.Element.FIRE, true))

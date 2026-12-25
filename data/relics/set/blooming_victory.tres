@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"power": 7.0, "cost_attacks": 0.5}
-mods = Array[Dictionary]([{"who": "element:2", "when": "grow", "stat": "str", "value": "power"}, {"who": "element:2", "when": "grow", "stat": "regenp", "value": "power"}, {"who": "element:2", "when": "opening", "stat": "speed", "value": "-cost_attacks"}])
-text = "Earth heroes gain +{power} Strength and heal {power}% more over time for every fight you win. First 2 turns: {-cost_attacks}."
+values = {"power": 7.0, "cost_attacks": 0.5, "mend": 1.0}
+mods = Array[Dictionary]([{"who": "element:2", "when": "grow", "stat": "str", "value": "power"}, {"who": "element:2", "when": "grow", "stat": "mend", "value": "mend"}, {"who": "element:2", "when": "opening", "stat": "speed", "value": "-cost_attacks"}])
+text = "Earth heroes gain +{power} Strength and heal {mend} HP at the end of each turn for every fight you win. First 2 turns: {-cost_attacks}."
 growth = 1
 max_stacks = 10
 needs = "element:2"

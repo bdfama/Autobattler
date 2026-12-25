@@ -334,13 +334,13 @@ func _test_worth_and_acts() -> void:
 	for act: int in [1, 2, 3, 5]:
 		var power: float = powers[mini(act, powers.size()) - 1]
 		sim = _fight(_recipe())
-		sim._act_number = act
+		sim.world = act
 		_fill(sim, [DARK, DARK, LIGHT, LIGHT])
 		sim.recipes.seal()
 		var plan := sim.recipes.pending()
 		t.check(plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * RecipeRules.STRENGTH * power), "recipe power of world %d" % act)
 		sim = _fight(_recipe())
-		sim._act_number = act
+		sim.world = act
 		_fill(sim, [FIRE, FIRE, WATER, WATER])
 		sim.recipes.seal()
 		t.check(sim.recipes.pending()["base"] == roundi(400 * rules.recipe_miss_share), "a miss ignores the world")

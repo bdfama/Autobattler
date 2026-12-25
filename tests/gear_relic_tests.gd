@@ -217,7 +217,7 @@ func _test_water_and_lightning() -> void:
 	foe = _foes(sim)[0]
 	sim.relic_rules.after_hit(sim, sim.units[0], foe, 100, 0, false, CardData.Element.LIGHTNING)
 	var hurt := _foes(sim).filter(func(u: BattleUnit) -> bool: return u.hp < HIGH_HP)
-	t.check(hurt.size() == 1 and hurt[0] != foe and hurt[0].hp == HIGH_HP - 125, "Chain Conductor: one more enemy, 25% more")
+	t.check(hurt.size() == 1 and hurt[0] != foe and hurt[0].hp == HIGH_HP - 112, "Chain Conductor: one more enemy, 12 more")
 	sim.take_events()
 	for i in 3:
 		sim.relic_rules.elements.on_card(sim, sim.relic_rules, CardData.Element.LIGHTNING)
@@ -298,7 +298,7 @@ func _test_flat_hits() -> void:
 	var element := int(hero.element)
 	var plain: int = hit.call(40.0)
 	sim.add_mod(hero, "test_hit", {"hit": 4.0, "hit:%d" % element: 3.0}, 0.0)
-	var factor := sim.mult.hit_value() * sim.mult.damage_share
+	var factor := sim.mult.hit_value()
 	t.check(hit.call(40.0) == roundi(plain + 7 * factor), "hit: points on every hit, before the Mult")
 	t.check(hit.call(0.0) == 0, "no damage stays none")
 	sim.add_mod(hero, "test_hit", {"hit": -500.0}, 0.0)

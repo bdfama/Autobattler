@@ -8,8 +8,8 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"endless_fuse"
-values = {"cost_hp": 6.0}
-text = "Your Mult stays after a Detonate. Every Detonate costs you {cost_hp}% of your max HP, but never the last of it."
+values = {"cost_hp": 8.0}
+text = "Your Mult stays after a Detonate. Every Detonate costs you {cost_hp} HP, but never the last of it."
 needs = ""
 on_dice = false
 

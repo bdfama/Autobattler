@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="Resource_wv4b7"]
 script = ExtResource("2_onoaa")
 all_classes = true
-hp_percent = 35
+hp_per_world = 26
 
 [resource]
 script = ExtResource("3_w2shp")

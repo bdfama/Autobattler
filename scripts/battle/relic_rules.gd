@@ -9,13 +9,14 @@ extends RefCounted
 ## when: always | opening (first 10 s) | late (after that) | healthy | hurt (half HP) | grow
 ##       (times the stacks) | stacked (with at least one stack).
 ## stat: str crit (points) | block (Block, whole part, given once when it starts to count) |
-##       hp speed dealt:N basic taken taken:N steal heal heal:N healed react status:N
-##       regenp mregen (%) | regen (% HP per second) | smana (points) | maxmana (%).
+##       hp (max HP points) | hurt hurt:N (points on every hit taken) | hit:N hit_basic (points on
+##       every hit) | reaction_hit (points) | leech (HP per hit) | extra_heal heal_out (HP on every heal
+##       received / given) | mend (HP per turn) | status:N (more Burn or Poison) |
+##       heal speed regenp mregen maxmana (%) | smana (points).
+## `values` named in RuleRelicEffect.per_world count times the world.
 
 const NEVER := 1 << 30
-const MAX_STEAL := 30.0
 const YOU_STEAL := 1.0 / 3.0 ## You deal so much alone that full lifesteal can't be beaten.
-const MAX_REDUCTION := -50.0
 const FIELDS: Array[String] = ["str", "crit"]
 const DEBUFFS: Array[int] = [BattleUnit.Status.BURN, BattleUnit.Status.POISON, BattleUnit.Status.WEAK,
 	BattleUnit.Status.STUN, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE]
@@ -36,8 +37,9 @@ var _stat_relic: Dictionary = {} ## Stat -> the relic whose `mods` change it.
 
 
 ## Null when no relic needs it, so fights without these relics cost nothing.
-static func create(relics: Array[RelicData], stacks: Dictionary, rng: RandomNumberGenerator, pool: Array[RelicData] = []) -> RelicRules:
+static func create(relics: Array[RelicData], stacks: Dictionary, rng: RandomNumberGenerator, pool: Array[RelicData] = [], world: int = 1) -> RelicRules:
 	var result := RelicRules.new()
+	result._world = world
 	var anvil := 0.0
 	for relic in relics:
 		for effect in relic.effects:
@@ -68,6 +70,9 @@ static func create(relics: Array[RelicData], stacks: Dictionary, rng: RandomNumb
 var elements := ElementRelics.new()
 ## Relics The Rulebreaker's Dice picked for this fight.
 var rolled: Array[RelicData] = []
+## A leech heals right now (RelicPoints.heal).
+var leeching := false
+var _world := 1
 
 
 func _add(relic: RelicData, effect: RuleRelicEffect, stacks: int, boost: float, free: bool) -> void:
@@ -76,7 +81,8 @@ func _add(relic: RelicData, effect: RuleRelicEffect, stacks: int, boost: float, 
 		var cost := key.begins_with("cost_")
 		if cost and free:
 			continue
-		values[key] = float(effect.values[key]) * (1.0 if cost or key == "every" else 1.0 + boost / 100.0)
+		values[key] = float(effect.values[key]) * (1.0 if cost or key == "every" else 1.0 + boost / 100.0) \
+			* (_world if key in effect.per_world else 1)
 	if effect.rule != &"":
 		_rules[effect.rule] = values
 		_relic_of[effect.rule] = relic
@@ -211,9 +217,9 @@ func setup(sim: BattleSim) -> void:
 	refresh(sim)
 	for unit in team + ([sim.commander] as Array[BattleUnit]):
 		var share := float(unit.hp) / unit.max_hp
-		var factor := maxf(1.0 + unit.bonus_of("hp") / 100.0, 0.4)
-		if factor != 1.0:
-			unit.max_hp = maxi(int(round(unit.max_hp * factor)), 1)
+		var more := RelicPoints.max_hp(unit)
+		if more != unit.max_hp:
+			unit.max_hp = more
 			unit.hp = clampi(int(round(unit.max_hp * share)), 1, unit.max_hp)
 		if unit.max_mana > 0:
 			unit.charge_factor *= maxf(1.0 + unit.bonus_of("maxmana") / 100.0, 0.1)
@@ -237,14 +243,14 @@ func setup_companions(sim: BattleSim) -> void:
 		_setup_hero(sim, unit)
 		_refresh_unit(sim, unit)
 		# Some classes draw their skill power from HP.
-		unit.max_hp = maxi(int(round(unit.max_hp * maxf(1.0 + unit.bonus_of("hp") / 100.0, 0.4))), 1)
+		unit.max_hp = RelicPoints.max_hp(unit)
 		unit.hp = unit.max_hp
 
 
 func _setup_hero(_sim: BattleSim, unit: BattleUnit) -> void:
 	if _fused_hero != null and unit.card == _fused_hero:
-		for stat: String in ["hp", "str"]:
-			_timed.append({"unit": unit, "source": {}, "stat": stat, "amount": val(&"forced_fusion", "power"), "until": NEVER})
+		for pair: Array in [["hp", "hp"], ["str", "power"]]:
+			_timed.append({"unit": unit, "source": {}, "stat": pair[0], "amount": val(&"forced_fusion", pair[1]), "until": NEVER})
 	if has(&"stat_swap"):
 		unit.strength += int(round(unit.attack * BattleUnit.POINTS_PER_FLAT * val(&"stat_swap", "share") / 100.0))
 	if has(&"zero_mana"):
@@ -450,7 +456,7 @@ func _special_stats(sim: BattleSim, unit: BattleUnit, total: Dictionary, opening
 		if sim.turn % 2 == 0:
 			_sum(total, "str", val(&"metronome", "strength"))
 		else:
-			_sum(total, "taken", -val(&"metronome", "taken"))
+			_sum(total, "hurt", -val(&"metronome", "taken"))
 	if has(&"martyr"):
 		_sum(total, "str", _deaths * val(&"martyr", "strength"))
 		_sum(total, "crit", _deaths * val(&"martyr", "crit"))
@@ -459,7 +465,7 @@ func _special_stats(sim: BattleSim, unit: BattleUnit, total: Dictionary, opening
 		for status in DEBUFFS:
 			count += int(unit.get_status(status) > 0)
 		_sum(total, "str", count * val(&"toxic_asset", "strength"))
-		_sum(total, "steal", count * val(&"toxic_asset", "steal"))
+		_sum(total, "leech", count * val(&"toxic_asset", "steal"))
 	if has(&"shield_sword") and unit.block > 0:
 		_sum(total, "str", unit.block * val(&"shield_sword", "share"))
 	if unit.card != null and unit.card.scars > 0 and has(&"veteran"):
@@ -525,7 +531,7 @@ func on_start(sim: BattleSim) -> void:
 		for unit in team:
 			if unit.is_merged():
 				var as_bio_overclock := _as(sim, &"bio_overclock")
-				sim.heal(unit, roundi(unit.max_hp * val(&"bio_overclock", "heal") / 100.0), unit)
+				sim.heal(unit, roundi(val(&"bio_overclock", "heal")), unit)
 				sim.restore_source(as_bio_overclock)
 				for foe in _near(sim, unit, 3):
 					sim.add_status(foe, BattleUnit.Status.WEAK, 1)
@@ -546,7 +552,7 @@ func val_or(rule: StringName, key: String) -> float:
 
 func after_jump(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.flags.has("flank") and val(&"flanking", "cost_taken") > 0.0:
-		add_timed(sim, unit, "taken", val(&"flanking", "cost_taken"), 1.0)
+		add_timed(sim, unit, "hurt", val(&"flanking", "cost_taken"), 1.0)
 
 
 ## Runs at the start of every tick.
@@ -579,7 +585,7 @@ func _on_late(sim: BattleSim) -> void:
 	var team := _heroes(sim)
 	if has(&"borrowed_time"):
 		for unit in team:
-			var loss := roundi(unit.max_hp * val(&"borrowed_time", "cost_hp") / 100.0)
+			var loss := roundi(val(&"borrowed_time", "cost_hp"))
 			unit.flags["no_heal"] = sim.tick + sim.ticks(val(&"borrowed_time", "cost_turns"))
 			if loss > 0:
 				sim.lose_hp(unit, loss, "Borrowed time")
@@ -638,8 +644,8 @@ func on_turn_end(sim: BattleSim) -> void:
 		for unit in sim.units:
 			if unit.is_alive():
 				var key := "taken" if unit.team == BattleSim.Team.ENEMY else "cost_taken"
-				add_timed(sim, unit, "taken", val(&"panic_button", key), -1.0)
-				add_timed(sim, unit, "healed", -val(&"panic_button", "healed"), -1.0)
+				add_timed(sim, unit, "hurt", val(&"panic_button", key), -1.0)
+				add_timed(sim, unit, "extra_heal", -val(&"panic_button", "healed"), -1.0)
 		_flash(sim, &"panic_button")
 	if has(&"drone") and turn % int(val(&"drone", "every")) == 0:
 		for unit in team:
@@ -657,7 +663,7 @@ func on_turn_end(sim: BattleSim) -> void:
 				_flash(sim, &"overheal")
 	for unit in team:
 		if unit.flags.has("hologram"):
-			sim.lose_hp(unit, maxi(roundi(unit.max_hp * val_or(&"phoenix_chip", "cost_drain") / 100.0), 0), "Hologram")
+			sim.lose_hp(unit, maxi(roundi(val_or(&"phoenix_chip", "cost_drain")), 0), "Hologram")
 	NeutralRelics.on_turn_end(sim, self, team)
 	_expire_timed(sim)
 
@@ -695,13 +701,13 @@ func _wake(sim: BattleSim, unit: BattleUnit) -> void:
 	elif unit.flags.has("phoenix"):
 		unit.flags.erase("phoenix")
 		unit.flags["hologram"] = true
-		unit.hp = maxi(roundi(unit.max_hp * val(&"phoenix_chip", "hp") / 100.0), 1)
+		unit.hp = clampi(roundi(val(&"phoenix_chip", "hp")), 1, unit.max_hp)
 		sim.report_hp(unit, "Phoenix", unit.hp)
 		add_timed(sim, unit, "speed", val(&"phoenix_chip", "attacks"), -1.0)
 	elif unit.flags.has("pod"):
 		unit.flags.erase("pod")
 		var as_stasis_pod := _as(sim, &"stasis_pod")
-		sim.heal(unit, roundi(unit.max_hp * val(&"stasis_pod", "hp") / 100.0), unit)
+		sim.heal(unit, roundi(val(&"stasis_pod", "heal")), unit)
 		sim.restore_source(as_stasis_pod)
 		if unit.max_mana > 0:
 			sim.add_mana(unit, int(unit.max_mana * val(&"stasis_pod", "hp") / 100.0))
@@ -753,35 +759,14 @@ func wheel(sim: BattleSim, source: BattleUnit, target: BattleUnit, element: int)
 	return factor
 
 
-## Factor on a hit from both sides' bonuses.
-func damage_factor(sim: BattleSim, source: BattleUnit, target: BattleUnit, element: int, basic: bool) -> float:
-	var out := source.bonus_of("dealt:%d" % element)
-	if basic:
-		out += source.bonus_of("basic")
-	if source.team == BattleSim.Team.PLAYER:
-		if element == CardData.Element.LIGHT:
-			if has(&"stormglass") and target.element == CardData.Element.DARK:
-				out += val(&"stormglass", "shadow")
-			if has(&"verdict") and target.mark == CardData.Element.DARK:
-				out += val(&"verdict", "marked")
-			if has(&"superconductor") and target.get_status(BattleUnit.Status.BURN) > 0:
-				out += val(&"superconductor", "dealt")
-		if element == CardData.Element.WATER:
-			out += elements.rain
-		if has(&"flanking") and basic and source.flags.has("flank") and source.attacks_made == 1:
-			out += val(&"flanking", "first_hit")
-		if has(&"bounty") and not source.is_commander and source.data.unit_class == UnitData.UnitClass.ASSASSIN and target.hp > target.max_hp * 0.7:
-			out -= val(&"bounty", "cost_healthy")
-		if has(&"thief") and sim.tick < int(source.flags.get("thief_until", 0)) and source.flags.get("thief_foe", "") == target.id:
-			out += val(&"thief", "dealt")
-		if has(&"chain") and not sim.is_reacting():
-			out -= val(&"chain", "cost_dealt")
-		if has(&"pacifist") and not source.is_commander and source.data.unit_class == UnitData.UnitClass.CLERIC:
-			return 0.0
+## Factor on a hit; the points of relics are in RelicPoints.
+func damage_factor(sim: BattleSim, source: BattleUnit) -> float:
+	if source.team == BattleSim.Team.PLAYER and has(&"pacifist") and not source.is_commander \
+			and source.data.unit_class == UnitData.UnitClass.CLERIC:
+		return 0.0
 	if sim.is_reacting() and has(&"steam_engine") and sim.reaction_name() == "Steam Blast":
-		out -= val(&"steam_engine", "cost_steam")
-	var taken := target.bonus_of("taken") + target.bonus_of("taken:%d" % element)
-	return maxf(1.0 + out / 100.0, 0.0) * (1.0 + maxf(taken, MAX_REDUCTION) / 100.0)
+		return maxf(1.0 - val(&"steam_engine", "cost_steam") / 100.0, 0.0)
+	return 1.0
 
 
 ## Percent of a hit that ignores Block.
@@ -793,10 +778,6 @@ func block_pierce(source: BattleUnit, element: int) -> int:
 
 func crit_multiplier(source: BattleUnit, normal: float) -> float:
 	return val(&"crit_dice", "factor") if has(&"crit_dice") and source.team == BattleSim.Team.PLAYER else normal
-
-
-func no_crit_factor(source: BattleUnit) -> float:
-	return 1.0 - val(&"crit_dice", "cost_normal") / 100.0 if has(&"crit_dice") and source.team == BattleSim.Team.PLAYER else 1.0
 
 
 ## Takes its share of a hit off a hero (drone, link). Returns what is left.
@@ -828,15 +809,15 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 
 func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int, blocked: int, basic: bool, element: int) -> void:
 	if not sim.is_reacting():
-		var steal := minf(source.bonus_of("steal"), MAX_STEAL)
-		if has(&"umbral_mercy") and element == CardData.Element.DARK:
-			steal += val(&"umbral_mercy", "heal")
+		var dark := has(&"umbral_mercy") and element == CardData.Element.DARK
+		var steal := source.bonus_of("leech") + (val(&"umbral_mercy", "heal") if dark else 0.0)
 		if source.is_commander or source.companion:
 			steal *= YOU_STEAL
 		var leech_from := _as(sim, &"umbral_mercy")
-		if not (has(&"umbral_mercy") and element == CardData.Element.DARK):
-			sim.use_relic(_stat_relic.get("steal"))
-		_leech(sim, source, removed * steal / 100.0)
+		if not dark:
+			sim.use_relic(_stat_relic.get("leech"))
+		if removed > 0:
+			_leech(sim, source, steal)
 		sim.restore_source(leech_from)
 		if has(&"mana_vampire") and basic and source.max_mana > 0:
 			var drained := mini(target.mana, GameRules.charge_share(int(val(&"mana_vampire", "drain"))))
@@ -873,10 +854,12 @@ func _leech(sim: BattleSim, unit: BattleUnit, amount: float) -> void:
 	if unit.companion:
 		unit = sim.commander
 	var stored: float = unit.flags.get("leech", 0.0) + amount
-	var whole := int(stored)
+	var whole := int(stored + 0.0001)
 	unit.flags["leech"] = stored - whole
 	if whole > 0 and unit.is_alive() and sim.wants_heal(unit):
+		leeching = true
 		sim.heal(unit, whole, unit)
+		leeching = false
 
 
 func _hero_was_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int, blocked: int, basic: bool) -> void:
@@ -884,7 +867,7 @@ func _hero_was_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, remov
 		target.flags["glass"] = false
 		target.flags["no_block"] = val(&"glass_shield", "cost_no_block") > 0.0
 		var as_glass := _as(sim, &"glass_shield")
-		_blast(sim, target, target.max_hp * val(&"glass_shield", "blast") / 100.0, target.element, 1)
+		_blast(sim, target, val(&"glass_shield", "blast"), target.element, 1)
 		sim.restore_source(as_glass)
 		_flash(sim, &"glass_shield")
 	if has(&"karma") and removed + blocked > target.max_hp * val(&"karma", "limit") / 100.0 and source.is_alive():
@@ -907,7 +890,7 @@ func _hero_was_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, remov
 	if has(&"last_stand") and target.hp < target.max_hp * val(&"last_stand", "limit") / 100.0 and _ready_for(sim, "last_stand", -1.0):
 		add_timed(sim, target, "block", val(&"last_stand", "block"), val(&"last_stand", "turns"))
 		var as_last_stand := _as(sim, &"last_stand")
-		add_timed(sim, target, "regen", val(&"last_stand", "regen"), val(&"last_stand", "turns"))
+		add_timed(sim, target, "mend", val(&"last_stand", "regen"), val(&"last_stand", "turns"))
 		sim.restore_source(as_last_stand)
 		_flash(sim, &"last_stand")
 
@@ -936,7 +919,8 @@ func _nearest(sim: BattleSim, unit: BattleUnit, team: BattleSim.Team) -> BattleU
 func after_dot(sim: BattleSim, source: BattleUnit, removed: int) -> void:
 	if has(&"umbral_mercy") and source != null and source.team == BattleSim.Team.PLAYER and source.defense_element() == CardData.Element.DARK:
 		var as_umbral := _as(sim, &"umbral_mercy")
-		_leech(sim, source, removed * val(&"umbral_mercy", "dot") / 100.0)
+		if removed > 0:
+			_leech(sim, source, val(&"umbral_mercy", "dot"))
 		sim.restore_source(as_umbral)
 
 
@@ -975,7 +959,7 @@ func _enemy_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 		var as_compost := _as(sim, &"compost")
 		var weakest := sim.get_targets(sim.commander, Effect.Target.WEAKEST_ALLY)
 		if not weakest.is_empty():
-			sim.heal(weakest[0], roundi(weakest[0].max_hp * val(&"compost", "heal") / 100.0), weakest[0])
+			sim.heal(weakest[0], roundi(val(&"compost", "heal")), weakest[0])
 		if next != null and poison > 1:
 			sim.add_status(next, BattleUnit.Status.POISON, poison / 2)
 		sim.restore_source(as_compost)
@@ -998,7 +982,7 @@ func _hero_died(sim: BattleSim, unit: BattleUnit) -> void:
 				add_timed(sim, hero, "block", val(&"scrap", "block"), -1.0)
 				sim.add_mana(hero, int(unit.mana * val(&"scrap", "share") / 100.0))
 			else:
-				add_timed(sim, hero, "healed", -val(&"scrap", "cost_healed"), 1.0)
+				add_timed(sim, hero, "extra_heal", -val(&"scrap", "cost_healed"), 1.0)
 		_flash(sim, &"scrap")
 	if has(&"martyr"):
 		refresh(sim)
@@ -1006,7 +990,7 @@ func _hero_died(sim: BattleSim, unit: BattleUnit) -> void:
 	if has(&"overgrowth") and is_type(unit, UnitData.HeroType.NATURE):
 		var as_overgrowth := _as(sim, &"overgrowth")
 		for foe in _near(sim, unit, 2):
-			sim.relic_damage(unit, foe, roundi(unit.max_hp * val(&"overgrowth", "damage") / 100.0), CardData.Element.EARTH)
+			sim.relic_damage(unit, foe, roundi(val(&"overgrowth", "damage")), CardData.Element.EARTH)
 			if foe.is_alive() and not sim.finished:
 				sim.add_status(foe, BattleUnit.Status.STUN, GameRules.stun_units(HeroSkill.STUN_TURNS))
 				sim.add_status(foe, BattleUnit.Status.POISON, int(val(&"overgrowth", "poison")))
@@ -1020,19 +1004,17 @@ func _hero_died(sim: BattleSim, unit: BattleUnit) -> void:
 
 # ---------------------------------------------------------------- healing, block, status, mana
 
-func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, element: int) -> int:
+func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> int:
 	if target.team != BattleSim.Team.PLAYER:
-		return maxi(int(round(amount * maxf(1.0 + target.bonus_of("healed") / 100.0, 0.0))), 0)
+		return RelicPoints.heal(self, source, target, amount)
 	if sim.tick < int(target.flags.get("no_heal", 0)):
 		return 0
 	var by_cleric := source != target and source.data != null and source.data.unit_class == UnitData.UnitClass.CLERIC
 	if by_cleric and target.flags.get("alone", false) and val_or(&"lonely_wolf", "cost_no_heal") > 0.0:
 		return 0
-	var factor := (1.0 + (source.bonus_of("heal") + source.bonus_of("heal:%d" % element)) / 100.0) \
-		* maxf(1.0 + target.bonus_of("healed") / 100.0, 0.0)
+	var result := RelicPoints.heal(self, source, target, int(round(amount * (1.0 + source.bonus_of("heal") / 100.0))))
 	if has(&"overheal") and source != target and target.hp * 2 < target.max_hp:
-		factor *= 1.0 - val(&"overheal", "cost_low") / 100.0
-	var result := int(round(amount * factor))
+		result = maxi(result - roundi(val(&"overheal", "cost_low")), 0)
 	if has(&"overheal") and not target.is_commander:
 		target.flags["overheal"] = float(target.flags.get("overheal", 0.0)) + maxi(result - (target.max_hp - target.hp), 0)
 	if has(&"symbiotic") and source.data != null and source.team == BattleSim.Team.PLAYER and is_type(source, UnitData.HeroType.NATURE) \
@@ -1077,8 +1059,9 @@ func status_stacks(sim: BattleSim, source: BattleUnit, target: BattleUnit, statu
 		if source != null and source.team == BattleSim.Team.PLAYER:
 			if status == BattleUnit.Status.BURN:
 				elements.on_burn(sim, self, source, target)
-			var used := element if element >= 0 else int(source.element)
-			return maxi(int(round(stacks * (1.0 + source.bonus_of("status:%d" % used) / 100.0))), 1)
+			if status in [BattleUnit.Status.BURN, BattleUnit.Status.POISON]:
+				stacks += roundi(source.bonus_of("status:%d" % (element if element >= 0 else int(source.element))))
+			return maxi(stacks, 1)
 		return stacks
 	if target.is_commander:
 		return stacks
@@ -1131,13 +1114,13 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 		var weakest := sim.get_targets(unit, Effect.Target.WEAKEST_ALLY)
 		if not weakest.is_empty():
 			var as_tidal_heart := _as(sim, &"tidal_heart")
-			sim.heal(weakest[0], maxi(roundi(power * val(&"tidal_heart", "heal") / 100.0), 1), unit)
+			sim.heal(weakest[0], maxi(roundi(val(&"tidal_heart", "heal")), 1), unit)
 			sim.restore_source(as_tidal_heart)
 	if has(&"photosynthesis") and element == CardData.Element.LIGHT:
 		var as_photosynthesis := _as(sim, &"photosynthesis")
 		for hero in _heroes(sim):
 			if is_type(hero, UnitData.HeroType.NATURE) and _ready_for(sim, "photo" + hero.id, 1.0):
-				add_timed(sim, hero, "regen", val(&"photosynthesis", "regen"), 1.0)
+				add_timed(sim, hero, "mend", val(&"photosynthesis", "regen"), 1.0)
 				add_timed(sim, hero, "mregen", val(&"photosynthesis", "mana"), 1.0)
 		sim.restore_source(as_photosynthesis)
 		_flash(sim, &"photosynthesis")
@@ -1146,7 +1129,7 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 		unit.flags["thief_foe"] = foes[0].id
 		unit.flags["thief_until"] = sim.tick + sim.ticks(val(&"thief", "turns"))
 		if _ready_for(sim, "thief" + unit.id, val(&"thief", "turns")):
-			add_timed(sim, unit, "taken", val(&"thief", "cost_taken"), val(&"thief", "turns"))
+			add_timed(sim, unit, "hurt", val(&"thief", "cost_taken"), val(&"thief", "turns"))
 		_flash(sim, &"thief")
 	if has(&"turret"):
 		var goal: BattleUnit = null
@@ -1166,7 +1149,7 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 	if has(&"blood_mana") and unit.is_alive():
 		# Every SKILL goes off twice; the pair costs HP once and never kills.
 		var before := unit.hp
-		unit.hp = maxi(unit.hp - roundi(unit.hp * val(&"blood_mana", "price") / 100.0), 1)
+		unit.hp = maxi(unit.hp - roundi(val(&"blood_mana", "price")), 1)
 		sim.report_hp(unit, "Blood", unit.hp - before)
 		_echo(sim, unit, skill, 1.0, &"blood_mana")
 	if has(&"debt") and _ready_for(sim, "debt" + unit.id, -1.0) and val(&"debt", "cost_mana") > 0.0:
@@ -1178,17 +1161,12 @@ func _echo(sim: BattleSim, unit: BattleUnit, skill: Dictionary, strength: float,
 	_echoes.append({"tick": sim.tick + sim.ticks(0.4), "unit": unit, "skill": skill, "strength": strength, "rule": rule})
 
 
-func reaction_factor(source: BattleUnit, combo: SkillComboData) -> float:
-	var percent := source.bonus_of("react")
-	return 1.0 + percent / 100.0
-
-
 ## A skill of two elements went off: a reaction, or from cards you played (BattleSim._cast_pair).
 func on_pair(sim: BattleSim, pair: SkillComboData) -> void:
 	if has(&"steam_engine") and pair.id == &"steam_blast":
 		for hero in _heroes(sim):
 			add_timed(sim, hero, "mregen", val(&"steam_engine", "mana"), val(&"steam_engine", "turns"))
-			add_timed(sim, hero, "taken", -val(&"steam_engine", "taken"), val(&"steam_engine", "turns"))
+			add_timed(sim, hero, "hurt", -val(&"steam_engine", "taken"), val(&"steam_engine", "turns"))
 		_flash(sim, &"steam_engine")
 
 

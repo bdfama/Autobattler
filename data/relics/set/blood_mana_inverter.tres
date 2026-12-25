@@ -9,8 +9,9 @@
 script = ExtResource("2")
 rule = &"blood_mana"
 values = {"price": 10.0}
+per_world = Array[String](["price"])
 mods = Array[Dictionary]([])
-text = "Heroes cast every SKILL twice and pay {price}% of their current HP for it."
+text = "Heroes cast every SKILL twice and pay {price} HP per world for it."
 growth = 0
 max_stacks = 0
 needs = ""

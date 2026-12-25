@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="Relic_1"]
 script = ExtResource("2_youxr")
-lifesteal_percent = 3
+leech_per_world = 1
 
 [resource]
 script = ExtResource("3_relic")

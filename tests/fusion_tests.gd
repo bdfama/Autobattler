@@ -393,7 +393,7 @@ func _test_perks() -> void:
 	var before := foe.hp
 	sim._attack(sim.units[0], foe)
 	events = sim.take_events()
-	var extra: int = roundi(135 * sim.units[0].level * sim.mult.hit_value() * sim.mult.damage_share)
+	var extra: int = roundi(135 * sim.units[0].level * sim.mult.hit_value())
 	t.check(_of(events, "lose_hp").size() == 1 and _of(events, "lose_hp")[0]["amount"] == extra and foe.hp < before,
 		"135 damage per hero level on a boss: %d" % extra)
 	# Slow Burn

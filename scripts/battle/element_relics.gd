@@ -15,7 +15,7 @@ var marked: BattleUnit = null
 ## Phoenix Feather: the enemies the card that resolves now hits, filled by BattleSim.deal_damage.
 var tracking := false
 var card_hits: Dictionary = {}
-## Tidal Pearl: percent more Water damage.
+## Tidal Pearl: points added to every Water hit.
 var rain := 0.0
 ## Dark cards played this fight.
 var dark_cards := 0
@@ -35,7 +35,6 @@ func on_start(sim: BattleSim, rules: RelicRules) -> void:
 	sim.mult.bridge_element = CardData.Element.LIGHT if rules.has(&"path_of_light") else -1
 	sim.mult.detonate_keeps = rules.has(&"endless_fuse")
 	sim.mult.wild = rules.has(&"wild_deck")
-	sim.mult.damage_share = 1.0 - rules.val_or(&"wild_deck", "cost_dealt") / 100.0
 	draw_enemies(sim, rules)
 
 
@@ -158,7 +157,7 @@ func _rain(sim: BattleSim, rules: RelicRules) -> void:
 	var previous := rules._as(sim, &"tidal_rain")
 	for unit in _heroes(sim) + ([sim.commander] as Array[BattleUnit]):
 		if unit.is_alive() and sim.wants_heal(unit):
-			sim.heal(unit, maxi(roundi(unit.max_hp * rules.val(&"tidal_rain", "heal") / 100.0), 1), unit)
+			sim.heal(unit, maxi(roundi(rules.val(&"tidal_rain", "heal")), 1), unit)
 	sim.restore_source(previous)
 	rules._flash(sim, &"tidal_rain")
 
@@ -196,7 +195,7 @@ func on_detonate(sim: BattleSim, rules: RelicRules) -> void:
 	if not rules.has(&"endless_fuse") or not sim.commander.is_alive():
 		return
 	var you := sim.commander
-	var loss := mini(maxi(roundi(you.max_hp * rules.val(&"endless_fuse", "cost_hp") / 100.0), 1), you.hp - 1)
+	var loss := mini(maxi(roundi(rules.val(&"endless_fuse", "cost_hp")), 1), you.hp - 1)
 	if loss <= 0:
 		return
 	var previous := rules._as(sim, &"endless_fuse")
@@ -215,7 +214,7 @@ func on_skill(sim: BattleSim, rules: RelicRules, unit: BattleUnit, skill: Dictio
 		return
 	_repeating = true
 	var before := sim._chosen
-	for i in int(rules.val(&"restless", "times")) + sim._act_number - 1:
+	for i in int(rules.val(&"restless", "times")) + sim.world - 1:
 		if sim.finished or not unit.is_alive():
 			break
 		var team := BattleSim.Team.ENEMY if move.pick in [HeroMoveData.Pick.NONE, HeroMoveData.Pick.ENEMY] else BattleSim.Team.PLAYER
@@ -247,7 +246,7 @@ func after_hit(sim: BattleSim, rules: RelicRules, source: BattleUnit, target: Ba
 				next = foe
 		if next != null:
 			_jumping = true
-			sim.lose_hp(next, maxi(roundi(removed * (1.0 + rules.val(&"chain_conductor", "more") / 100.0)), 1), "Chain Conductor", source, false)
+			sim.lose_hp(next, maxi(roundi(removed + rules.val(&"chain_conductor", "more")), 1), "Chain Conductor", source, false)
 			_jumping = false
 
 

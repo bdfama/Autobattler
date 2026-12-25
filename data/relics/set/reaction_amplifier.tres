@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"react": 60.0, "cost_attacks": 1.0}
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "react", "value": "react"}, {"who": "heroes", "when": "always", "stat": "speed", "value": "-cost_attacks"}])
-text = "Reactions are {react}% stronger. Heroes get {-cost_attacks}."
+values = {"react": 16.0, "cost_attacks": 1.0}
+per_world = Array[String](["react"])
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "reaction_hit", "value": "react"}, {"who": "heroes", "when": "always", "stat": "speed", "value": "-cost_attacks"}])
+text = "Reactions deal +{react} damage per world. Heroes get {-cost_attacks}."
 growth = 0
 max_stacks = 0
 needs = ""

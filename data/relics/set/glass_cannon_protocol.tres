@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"strength": 70.0, "crit": 20.0, "cost_hp": 5.0, "cost_taken": 3.0}
-mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "str", "value": "strength"}, {"who": "all", "when": "opening", "stat": "crit", "value": "crit"}, {"who": "all", "when": "always", "stat": "hp", "value": "-cost_hp"}, {"who": "all", "when": "always", "stat": "taken", "value": "cost_taken"}])
-text = "First 2 turns: +{strength} Strength and +{crit}% Crit. Always: -{cost_hp}% HP and take {cost_taken}% more damage."
+values = {"strength": 70.0, "crit": 20.0, "cost_hp": 4.0, "cost_taken": 1.0}
+per_world = Array[String](["cost_hp", "cost_taken"])
+mods = Array[Dictionary]([{"who": "all", "when": "opening", "stat": "str", "value": "strength"}, {"who": "all", "when": "opening", "stat": "crit", "value": "crit"}, {"who": "all", "when": "always", "stat": "hp", "value": "-cost_hp"}, {"who": "all", "when": "always", "stat": "hurt", "value": "cost_taken"}])
+text = "First 2 turns: +{strength} Strength and +{crit}% Crit. Always: -{cost_hp} HP per world and every hit on your side deals +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = ""

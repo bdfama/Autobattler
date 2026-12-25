@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"photosynthesis"
-values = {"regen": 7.5, "mana": 40.0, "cost_taken": 10.0}
-mods = Array[Dictionary]([{"who": "type:1", "when": "always", "stat": "taken:4", "value": "cost_taken"}])
-text = "A Light skill gives your Nature-type heroes {regen}% HP at the end of the turn and their skills are ready {mana}% faster for 1 turn. They take +{cost_taken}% Dark damage."
+values = {"regen": 6.0, "mana": 40.0, "cost_taken": 2.0}
+per_world = Array[String](["regen", "cost_taken"])
+mods = Array[Dictionary]([{"who": "type:1", "when": "always", "stat": "hurt:4", "value": "cost_taken"}])
+text = "A Light skill gives your Nature-type heroes {regen} HP per world at the end of the turn and their skills are ready {mana}% faster for 1 turn. Dark hits on them deal +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = "type:1|element:5"

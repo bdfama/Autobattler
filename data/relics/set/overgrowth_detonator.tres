@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"overgrowth"
-values = {"damage": 40.0, "poison": 6.0, "cost_no_revive": 1.0}
+values = {"damage": 30.0, "poison": 6.0, "cost_no_revive": 1.0}
+per_world = Array[String](["damage"])
 mods = Array[Dictionary]([])
-text = "A falling Nature hero explodes for {damage}% of its max HP, Stunning nearby enemies for half a turn and giving {poison} Poison. It can't be revived."
+text = "A falling Nature hero explodes for {damage} damage per world, Stunning nearby enemies for half a turn and giving {poison} Poison. It can't be revived."
 growth = 0
 max_stacks = 0
 needs = "type:1"

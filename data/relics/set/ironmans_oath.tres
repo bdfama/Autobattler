@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"hp": 4.0}
-mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "hp", "value": "hp"}, {"who": "all", "when": "grow", "stat": "healed", "value": "hp"}])
-text = "Every win without a fallen hero gives +{hp}% HP and healing received. A fallen hero halves the stacks."
+values = {"hp": 6.0, "heal": 2.0}
+mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "hp", "value": "hp"}, {"who": "all", "when": "grow", "stat": "extra_heal", "value": "heal"}])
+text = "Every win without a fallen hero gives +{hp} HP and +{heal} HP from every heal. A fallen hero halves the stacks."
 growth = 3
 max_stacks = 8
 needs = ""

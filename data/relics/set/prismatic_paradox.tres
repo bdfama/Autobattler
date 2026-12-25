@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"paradox"
-values = {"taken": 10.0}
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "taken", "value": "-taken"}])
-text = "Strong and weak turn around for everyone: what hits hard now hits softly, and the other way round. Your side takes {taken}% less damage."
+values = {"taken": 2.0}
+per_world = Array[String](["taken"])
+mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "hurt", "value": "-taken"}])
+text = "Strong and weak turn around for everyone: what hits hard now hits softly, and the other way round. Every hit on your side deals {taken} less damage per world."
 growth = 0
 max_stacks = 0
 needs = ""

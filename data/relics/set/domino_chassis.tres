@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"domino"
-values = {"attacks": 1.0, "mana": 60.0, "cost_taken": 6.0}
-mods = Array[Dictionary]([{"who": "led", "when": "always", "stat": "speed", "value": "attacks"}, {"who": "column", "when": "always", "stat": "taken", "value": "cost_taken"}])
-text = "A hero with another hero right behind it gets {attacks} and {mana}% of that hero's starting skill bar. Heroes in the same column take +{cost_taken}% damage."
+values = {"attacks": 1.0, "mana": 60.0, "cost_taken": 1.0}
+per_world = Array[String](["cost_taken"])
+mods = Array[Dictionary]([{"who": "led", "when": "always", "stat": "speed", "value": "attacks"}, {"who": "column", "when": "always", "stat": "hurt", "value": "cost_taken"}])
+text = "A hero with another hero right behind it gets {attacks} and {mana}% of that hero's starting skill bar. Every hit on heroes in the same column deals +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = ""

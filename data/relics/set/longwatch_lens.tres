@@ -8,9 +8,10 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"crit": 15.0, "attacks": 0.5, "cost_taken": 8.0}
-mods = Array[Dictionary]([{"who": "class:2&back", "when": "always", "stat": "crit", "value": "crit"}, {"who": "class:2&back", "when": "always", "stat": "speed", "value": "attacks"}, {"who": "class:2", "when": "always", "stat": "taken", "value": "cost_taken"}])
-text = "Rangers in the back rows: +{crit}% Crit and {attacks}. Rangers take {cost_taken}% more damage."
+values = {"crit": 15.0, "attacks": 0.5, "cost_taken": 1.0}
+per_world = Array[String](["cost_taken"])
+mods = Array[Dictionary]([{"who": "class:2&back", "when": "always", "stat": "crit", "value": "crit"}, {"who": "class:2&back", "when": "always", "stat": "speed", "value": "attacks"}, {"who": "class:2", "when": "always", "stat": "hurt", "value": "cost_taken"}])
+text = "Rangers in the back rows: +{crit}% Crit and {attacks}. Every hit on Rangers deals +{cost_taken} damage per world."
 growth = 0
 max_stacks = 0
 needs = "class:2"

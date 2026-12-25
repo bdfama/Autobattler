@@ -52,7 +52,7 @@ func _hit(sim: BattleSim, amount: float = 100.0) -> int:
 
 ## Points as they land, under the Mult.
 func _landed(sim: BattleSim, points: float) -> int:
-	return roundi(points * sim.mult.hit_value() * sim.mult.damage_share)
+	return roundi(points * sim.mult.hit_value())
 
 
 func _spell(effects: Array, element: int = CardData.Element.NEUTRAL, group: int = CardData.SpellGroup.NONE,
