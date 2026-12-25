@@ -9,7 +9,7 @@ const RULES := {
 	CardData.Element.EARTH: {"id": &"overgrowth", "name": "Overgrowth", "at": 60}, # Thorns on your side.
 	CardData.Element.WATER: {"id": &"deep_freeze", "name": "Deep Freeze", "at": 6, "turns": 1.0}, # Block on your side.
 	CardData.Element.LIGHT: {"id": &"sunrise", "name": "Sunrise", "at": 150}, # HP healed.
-	CardData.Element.DARK: {"id": &"soul_rush", "name": "Soul Rush", "at": 2}, # Units that died.
+	CardData.Element.DARK: {"id": &"soul_rush", "name": "Soul Rush", "at": 2}, # Enemies that Dark damage or Poison finished off.
 	CardData.Element.LIGHTNING: {"id": &"thunderhead", "name": "Thunderhead", "at": 6, # Cards in one turn.
 		"damage": 24, "energy": 2, "draw": 2},
 }
@@ -72,7 +72,7 @@ func _count(element: int) -> float:
 		CardData.Element.LIGHT:
 			return counts.of(FightCounts.Kind.HEALED, sim, null)
 		CardData.Element.DARK:
-			return counts.of(FightCounts.Kind.DEATHS, sim, null)
+			return counts.dark_kills
 		CardData.Element.LIGHTNING:
 			return counts.of(FightCounts.Kind.CARDS, sim, null)
 	return 0.0

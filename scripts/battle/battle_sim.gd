@@ -4193,6 +4193,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	_record_damage(source, target, blocked + shielded + removed, damage_type(_reaction_element if _reacting else element, _magic),
 		wheel, base_blocked + base_shielded + base_removed)
 	counts.on_hit(source, target, blocked + shielded + removed, _magic and not basic_attack, crit)
+	counts.last_element[target.id] = element
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked, "shielded": shielded,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit, "basic": basic_attack,
 		"effect": signi(int(signf(wheel - 1.0)))})
@@ -4570,6 +4571,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 	_cheat_death(target)
 	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
 	counts.on_loss(source, target, removed, cause)
+	counts.last_element[target.id] = CardData.Element.DARK if cause == "Poison" else CardData.Element.NEUTRAL
 	if relic_rules != null and (cause == "Burn" or cause == "Poison"):
 		relic_rules.after_dot(self, source, base_removed)
 	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})

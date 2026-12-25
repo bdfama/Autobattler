@@ -24,6 +24,6 @@ Checks: `battle` tests in `tests/skill_line_tests.gd` (public functions only), `
 7. Thresholds (Davy: good idea, NEVER show the number). `battle`: `scripts/battle/element_surges.gd` (`ElementSurges`), once per fight per element,
    only for David. Fire: an enemy has 15 Burn -> all other enemies get as much Burn. Earth: 60 Thorns on your side -> all enemies take your Thorns
    as damage. Water: 6 Block on your side -> all enemies Stunned 1 turn, bosses half. Light: 150 HP healed -> the next hero that would fall stays
-   and gets full HP, once. Dark: 2 units died -> the SKILLs of all your heroes are ready. Lightning: 6 cards in one turn (SKILLs count) ->
+   and gets full HP, once. Dark: 2 enemies finished by Dark damage or Poison -> the SKILLs of all your heroes are ready. Lightning: 6 cards in one turn (SKILLs count) ->
    lightning on every enemy (24 x world card power), 2 energy, draw 2. Event `surge` {element, name, targets}; `closeness(element) -> float` 0..1 for the glow.
    `ui`: big banner with the name + dummy effect; the live number glows and shakes more by `closeness`. No threshold, no "9/15" anywhere.

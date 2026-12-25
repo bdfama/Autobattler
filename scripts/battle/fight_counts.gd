@@ -38,6 +38,10 @@ const WORDS := {
 
 var deaths: int = 0
 var enemy_deaths: int = 0
+## Enemies that Dark damage or Poison finished off (Soul Rush).
+var dark_kills: int = 0
+## Unit id -> element of the last damage it took.
+var last_element: Dictionary = {}
 ## In points, like all HP in a fight.
 var you_lost: int = 0
 var cards_this_turn: int = 0
@@ -58,6 +62,8 @@ func on_died(unit: BattleUnit, detonating: bool = false) -> void:
 	deaths += 1
 	if unit.team == BattleSim.Team.ENEMY:
 		enemy_deaths += 1
+		if last_element.get(unit.id, -1) == CardData.Element.DARK:
+			dark_kills += 1
 		if detonating:
 			detonate_kills += 1
 

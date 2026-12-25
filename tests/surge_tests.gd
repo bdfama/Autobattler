@@ -18,6 +18,7 @@ func run() -> void:
 	test_water()
 	test_light()
 	test_dark()
+	test_dark_needs_dark()
 	test_lightning()
 	test_gwyn()
 	HeroMoveData.enabled = was
@@ -97,11 +98,18 @@ func test_dark() -> void:
 	var sim := fight()
 	var hero := sim.units[0]
 	var foes := sim.living(BattleSim.Team.ENEMY)
-	sim.lose_hp(foes[0], HIGH_HP * 10, "Test")
+	sim.lose_hp(foes[0], HIGH_HP * 10, "Poison")
 	t.check(not surged(tick(sim), CardData.Element.DARK), "one death is not enough")
-	sim.lose_hp(foes[1], HIGH_HP * 10, "Test")
+	sim.lose_hp(foes[1], HIGH_HP * 10, "Poison")
 	var events := tick(sim)
 	t.check(surged(events, CardData.Element.DARK) and sim.is_holding(hero), "Soul Rush readies the SKILL")
+
+
+func test_dark_needs_dark() -> void:
+	var sim := fight()
+	for foe in sim.living(BattleSim.Team.ENEMY).slice(0, 2):
+		sim.lose_hp(foe, HIGH_HP * 10, "Burn")
+	t.check(not surged(tick(sim), CardData.Element.DARK), "enemies that burned to death don't count for Dark")
 
 
 func test_lightning() -> void:
