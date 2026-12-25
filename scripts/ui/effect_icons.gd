@@ -42,7 +42,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 			else GameRules.duration_text(HeroSkill.status_turns(status, skill["status"], share))))
 	if skill.has("sap"):
 		parts.append(_status(BattleUnit.Status.WEAK, GameRules.duration_text(skill["sap"])))
-	if skill.get("amplify", false) or skill.get("trigger", false):
+	if BattleSim.hero_pairs and (skill.get("amplify", false) or skill.get("trigger", false)):
 		parts.append(_part("", "reaction" + ("+" if skill.get("amplify", false) else ""), RulesText.VALUE))
 	if skill.has("shield"):
 		parts.append(_part("block", str(HeroSkill.shield_count(hero_class, index, level)), RulesText.BLOCK, support))

@@ -12,12 +12,16 @@ func _init(p_tests) -> void:
 
 func run() -> void:
 	_test_content()
+	BattleSim.hero_pairs = true # Reactions of heroes are off in the game.
 	_test_thornline()
+	BattleSim.hero_pairs = false
 	_test_wildfire_seed()
 	_test_second_dawn()
 	_test_living_fortress()
 	_test_phoenix_rush()
+	BattleSim.hero_pairs = true # Reactions of heroes are off in the game.
 	_test_monsoon()
+	BattleSim.hero_pairs = false
 	_test_bastion()
 	_test_siege()
 	_test_void_twin()

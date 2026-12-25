@@ -121,7 +121,7 @@ func _initialize() -> void:
 	if _mine(): _test_effect_icons()
 	if _mine(): _test_term_list()
 	if _mine(): _test_rarity_marks()
-	if _mine(): _without_mult_gain(_test_reaction_numbers)
+	if _mine(): _with_hero_pairs(_without_mult_gain.bind(_test_reaction_numbers))
 	if _mine(): await _test_placement_spots()
 	if _mine(): await _test_missing_cells_on_screen()
 	if _mine(): await _test_tile_choice()
@@ -297,7 +297,7 @@ func _test_classes() -> void:
 	for effect in mage.passive.effects:
 		energy += effect.energy_bonus()
 	check(energy == 0, "every class gets the same energy per hand")
-	check(warrior.enemy_hp_factor(1) == 1.0 and mage.enemy_hp_factor(9) == mage.enemy_hp_per_act[-1], "enemy HP per class, the last world holds")
+	check(warrior.enemy_hp_factor(1) == warrior.enemy_hp_per_act[0] and mage.enemy_hp_factor(9) == mage.enemy_hp_per_act[-1], "enemy HP per class, the last world holds")
 	var mage_sim := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 10, [], 1, 1, null, {}, null, 2.0)
 	check(absi(mage_sim.units[0].max_hp - 2 * _sim([], "slimes", 1, [], 10).units[0].max_hp) <= 1, "the class factor raises enemy HP")
 	var fierce := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 10, [], 1, 1, null, {}, null, 1.0, 2.0)
@@ -2855,8 +2855,8 @@ func _test_rule_relics() -> void:
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
-		# The anvil only boosts other relics; Second Spin waits for your choice (recipe_ui_tests).
-		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin"], "%s changes a fight" % relic.id)
+		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
+		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core"], "%s changes a fight" % relic.id)
 	check(count == 100, "the set has 100 relics")
 
 
@@ -4448,6 +4448,10 @@ func _test_light_root_shock() -> void:
 	for unit in cleric.living(BattleSim.Team.ENEMY):
 		unit.mark = CardData.Element.FIRE
 	cleric.cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
+	check(not cleric._take_events().any(func(e: Dictionary) -> bool: return e["type"] in ["reaction", "mark"]), "heroes neither mark nor react")
+	BattleSim.hero_pairs = true
+	cleric.cast_hero_skill(cleric.units[0], {"unit": card("solpetal").unit, "index": 0, "part": false})
+	BattleSim.hero_pairs = false
 	var reactions := cleric._take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "reaction")
 	check(reactions.size() == 1, "one reaction per cast: %d" % reactions.size())
 
