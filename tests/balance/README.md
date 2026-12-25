@@ -173,7 +173,7 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   Before: attacks 30% late in world 2, skills 6-12%. Won: warrior 100% good / 92% weak, mage 100 / 67%. Too easy, the one balance round comes later.
   World 2 starts low because a level 4 hero must survive its first fights alone.
 - 2026-12-25, runs of 4 worlds x 4 fights, rough check only (24 runs per bot, good / weak = `MERGE=0 ORDER=0.6`): Warrior clears 88 / 54%,
-  Mage 100 / 67%. Turns, median: normal 2-6, Epic 3-7, boss 4-10. `SKIP=1` passes fight 2 of every world (16 runs): 88 / 100% for the good bots.
+  Mage 100 / 67%. Turns, median: normal 2-6, Epic 3-7, boss 4-10.
 - 2026-12-25, boss bans, Epic tricks, hunters and no Epic relic (16 runs per row, not tuned): cleared warrior good 50%, weak 19%; mage good 94%, weak 44%.
 - `python3 tests/balance/meter.py 40` (~40 s): how fast the meter of the ultimate fills per world and kind of fight; `KEEP_LOG=file` keeps the fights and
   `TRY="card:5,detonate:5;18"` tries other gains and another cap on them. 2026-12-25: David 4 per hero skill, 14 per kill, Gwyn 5 per card, 5 more per

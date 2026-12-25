@@ -72,7 +72,7 @@ static var _int_names: Dictionary = {
 	"CharmData.elements": CardData.Element, "CharmData.jump": CardData.Element, "CleanseEffect.only": BattleUnit.Status,
 }
 ## Dictionaries with a rarity as key.
-const RARITY_KEYS: Array[String] = ["relic_rarity_weights", "card_rarity_weights", "rating_rarity_weights"]
+const RARITY_KEYS: Array[String] = ["relic_rarity_weights", "card_rarity_weights", "rating_rarity_weights", "relic_prices"]
 
 var lib: ContentLibrary
 var errors: PackedStringArray = []

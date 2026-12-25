@@ -18,4 +18,5 @@ id = &"cryo_freeze_switch"
 display_name = "Frozen Tide"
 art = ExtResource("art")
 rarity = 3
+element = 1
 effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -22,4 +22,5 @@ id = &"solar_flare_overcharge"
 display_name = "Solar Flare Overcharge"
 art = ExtResource("art")
 rarity = 2
+element = 5
 effects = Array[ExtResource("1")]([SubResource("rule")])

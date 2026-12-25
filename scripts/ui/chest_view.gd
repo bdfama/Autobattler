@@ -77,7 +77,7 @@ static func next_class_text(rules: GameRules, grade: int) -> String:
 		parts.append("+%d gold" % gold)
 	for entry: Array in [
 			[rules.chest_relic_options, "+%d relic to choose from", "+%d relics to choose from"],
-			[rules.chest_sure_relics, "+%d sure Rare relic", "+%d sure Rare relics"],
+			[rules.chest_legendary_relics, "+%d Legendary relic", "+%d Legendary relics"],
 			[rules.chest_card_options, "+%d card to choose from", "+%d cards to choose from"],
 			[rules.chest_card_picks, "+%d card to take", "+%d cards to take"]]:
 		var more: int = entry[0][up] - entry[0][grade]

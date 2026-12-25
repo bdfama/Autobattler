@@ -11,7 +11,7 @@ const CHARGE_PER_MANA := 2
 ## Worlds with content of their own: cards and enemies go up to this `min_act`.
 const CONTENT_WORLDS := 3
 ## In a shorter run the content of the missing worlds joins from this floor of the last world.
-const LATE_CONTENT_FLOOR := 3
+const LATE_CONTENT_FLOOR := 2
 
 @export_group("Player")
 @export var energy_per_round: int = 3
@@ -52,7 +52,7 @@ const LATE_CONTENT_FLOOR := 3
 
 @export_group("Map")
 ## Places of a world, in one line: fights, then the elite, then the boss.
-@export var map_floors: int = 4
+@export var map_floors: int = 3
 ## Enemy HP factor per world: on its first and on its boss floor, a straight line in between. On top of the
 ## factor per encounter kind, of the class and of the level.
 @export var enemy_hp_start: Array[float] = [1.0]
@@ -74,8 +74,8 @@ const LATE_CONTENT_FLOOR := 3
 ## Shop: heal all heroes and the player for gold, this share of their max HP.
 @export var heal_price: int = 40
 @export var heal_percent: int = 50
-## Gold for skipping the second fight of a world, when that is the bonus.
-@export var skip_gold: int = 90
+## You start a run with 1 of 3 strong relics (RelicData.start_choice).
+@export var start_relic_enabled: bool = true
 ## Well: a blessing (temporary buff) for gold, lasting this many fights.
 @export var well_blessing_price: int = 60
 @export var well_blessing_fights: int = 3
@@ -252,8 +252,8 @@ const LATE_CONTENT_FLOOR := 3
 @export var chest_gold: Array[int] = [0, 20, 40, 75]
 ## Relics offered (you take one).
 @export var chest_relic_options: Array[int] = [3, 3, 4, 4]
-## How many of the offered relics are Rare or better.
-@export var chest_sure_relics: Array[int] = [0, 1, 2, 4]
+## How many of the offered relics are Legendary; the others are Epic (RunState.chest_relics).
+@export var chest_legendary_relics: Array[int] = [0, 0, 0, 1]
 ## Card rewards offered (C matches reward_options) and how many you take.
 @export var chest_card_options: Array[int] = [4, 4, 5, 5]
 @export var chest_card_picks: Array[int] = [1, 1, 1, 2]
@@ -330,7 +330,14 @@ const LATE_CONTENT_FLOOR := 3
 ## Shop price to upgrade one spell (all copies) from level 1, 2, 3; the last one goes for all later levels.
 @export var upgrade_spell_prices: Array[int] = [50, 70, 90]
 @export var rest_heal_percent: int = 30
-@export var relic_price: int = 120
+## Price of a relic in the shop, per rarity.
+@export var relic_prices: Dictionary = {
+	CardData.Rarity.COMMON: 50,
+	CardData.Rarity.UNCOMMON: 50,
+	CardData.Rarity.RARE: 80,
+	CardData.Rarity.EPIC: 120,
+	CardData.Rarity.LEGENDARY: 150,
+}
 ## Offers per shop section.
 @export var shop_heroes: int = 2
 ## A fallen hero costs its card price plus this per level above 1 (RunState.buy_back).

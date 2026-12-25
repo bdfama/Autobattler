@@ -16,5 +16,6 @@ to = ExtResource("4_to")
 script = ExtResource("5_relic")
 id = &"stone_grip"
 display_name = "Stone Grip"
+element = 2
 art = ExtResource("art")
 effects = Array[ExtResource("1_relic")]([SubResource("Relic_1")])

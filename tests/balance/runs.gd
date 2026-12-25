@@ -11,7 +11,6 @@ var rerolls := 0
 var packs := 0
 var shops := 0
 var heals := 0
-var skips := 0
 var bought := 0 # Relics bought.
 var locks := 0
 var mults := []
@@ -289,6 +288,17 @@ func slot_leftovers(sim, deck: FightDeck) -> int:
 ## Every waiting pick: a hero or skill you own (a level up) first, else the rarest.
 func take_picks():
 	while not run.next_pick().is_empty():
+		if run.next_pick()["kind"] == &"relic": # START_RELIC=<id> forces one, else the rarest.
+			var forced_start: Array[RelicData] = []
+			for r in db.all_relics():
+				if String(r.id) == OS.get_environment("START_RELIC"): forced_start.append(r)
+			if not forced_start.is_empty(): run.offer_start_relics(forced_start)
+			var relics: Array = run.next_pick()["options"]
+			var top := 0
+			for i in relics.size():
+				if run._rarity_rank(relics[i].rarity) > run._rarity_rank(relics[top].rarity): top = i
+			run.take_pick(top)
+			continue
 		var options: Array = run.next_pick()["options"]
 		var worth := func(c) -> int: return run._rarity_rank(c.rarity) + (10 if run.find_instance(c) != null else 0)
 		var best := 0
@@ -413,7 +423,7 @@ func shop():
 	var relics: Array[RelicData] = offers["relics"]
 	var for_sale: Array[StringName] = []
 	if OS.get_environment("PACK") != "0": for_sale.assign(offers["packs"])
-	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
+	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_prices[CardData.Rarity.RARE])
 	while true:
 		var unsold := {"heroes": [], "gear": [], "cards": [], "relics": [], "packs": for_sale}
 		for h: CardInstance in offers["fallen"]: run.buy_back(h) # First: buy_back refuses what it can't pay.
@@ -423,7 +433,7 @@ func shop():
 			if val(c) >= 2 and run.spend_gold(c.get_shop_price()): run.acquire(c)
 		if OS.get_environment("SHOPRELIC") != "0":
 			for r in relics:
-				if run.spend_gold(run.rules.relic_price):
+				if run.spend_gold(run.relic_price(r)):
 					run.add_relic(r)
 					bought += 1
 				else: unsold["relics"].append(r)
@@ -446,7 +456,7 @@ func shop():
 			run.leave_shop(unsold)
 			return
 		rerolls += 1
-		relics = run.random_relics(run.rules.shop_relics, relics)
+		relics = run.shop_relics(relics)
 		offers = run.shop_offers(shown)
 ## How much HP the heroes miss (the Player, for a class that places none).
 func hurt_share() -> float:
@@ -517,10 +527,6 @@ func go():
 		take_charm()
 		take_picks()
 		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else run.rules.worlds_per_run):
-			if OS.get_environment("SKIP") == "1" and run.can_skip(): # SKIP=1: passes fight 2 of every world
-				run.skip_fight(); skips += 1
-				if not run.skip_offer.is_empty(): run.take_skip_offer(0)
-				while run.has_pending_level_up(): run.choose_perk(0)
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0
 			for h in run.heroes(): hurt += h.wound
@@ -555,7 +561,7 @@ func go():
 	print_hits()
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
 	var n := float(reached.size())
-	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f shops %.1f relics %.1f locks %.1f heals %.1f skips %.1f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n, shops / n, bought / n, locks / n, heals / n, skips / n])
+	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f shops %.1f relics %.1f locks %.1f heals %.1f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n, shops / n, bought / n, locks / n, heals / n])
 	for act in [1, 2, 3, 4]:
 		var b: Array = mults.filter(func(m): return m[0] == act).map(func(m): return m[1])
 		b.sort()

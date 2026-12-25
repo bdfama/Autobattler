@@ -47,6 +47,12 @@ var muted_element: int = -1
 var bridge_pays: bool = false
 ## A relic: Chain cards of this element are Bridges too (Path of Light); -1 = none.
 var bridge_element: int = -1
+## A relic: a Detonate does not end the combo, the Mult stays (Endless Fuse).
+var detonate_keeps: bool = false
+## A relic: no card breaks the combo, a wrong element fits (Wild Deck).
+var wild: bool = false
+## A relic: the share of your damage that is left (Wild Deck); applied with the Mult.
+var damage_share: float = 1.0
 ## Whether the last card counted broke the combo.
 var broke: bool = false
 ## Combos broken this fight (not the ones a guard saved, nor Detonates).
@@ -166,6 +172,7 @@ func fits(element: int) -> bool:
 	if element == CardData.Element.NEUTRAL:
 		return false
 	return last_element == CardData.Element.NEUTRAL or bridged or element == last_element \
+		or (wild and element != sealed_element) \
 		or opposites(last_element, element) or _linked(last_element, element)
 
 
@@ -237,11 +244,14 @@ func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -
 		add(extra["amount"], extra["id"], extra["index"])
 
 
-## The Detonate did its damage: the combo and the Mult are gone.
-func end_detonate() -> void:
+## The Detonate did its damage: the combo and the Mult are gone, unless `detonate_keeps`. True when a
+## Detonate was resolving.
+func end_detonate() -> bool:
 	if _detonating <= 0.0:
-		return
+		return false
 	_detonating = 0.0
+	if detonate_keeps:
+		return true
 	last_element = CardData.Element.NEUTRAL
 	bridged = false
 	streak = 0
@@ -250,6 +260,7 @@ func end_detonate() -> void:
 	var gain := 1.0 - _value
 	_value = 1.0
 	_emit.call("mult", {"value": _value, "gain": gain, "id": DETONATE, "index": -1})
+	return true
 
 
 ## A boss skill breaks the combo with no card: back to x1, guards don't help.
@@ -262,8 +273,11 @@ func shatter() -> void:
 
 ## A recipe was brewed: it ends the combo like a Detonate, the next one starts at `next`.
 func end_brew(next: float = 1.0) -> void:
+	var keeps := detonate_keeps
+	detonate_keeps = false # A recipe is no Detonate.
 	_detonating = 1.0
 	end_detonate()
+	detonate_keeps = keeps
 	if next > 1.0:
 		add(next - 1.0, &"recipe")
 

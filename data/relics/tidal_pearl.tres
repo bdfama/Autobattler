@@ -1,34 +1,24 @@
 [gd_resource type="Resource" script_class="RelicData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
-[ext_resource type="Script" path="res://scripts/data/relics/element_damage_relic_effect.gd" id="2_eleme"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="3_healx"]
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="4_effec"]
-[ext_resource type="Script" path="res://scripts/data/relics/trigger_relic_effect.gd" id="5_trigg"]
-[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="6_relic"]
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
 [ext_resource type="Texture2D" path="res://art/relics/tidal_pearl.png" id="art"]
 
-[sub_resource type="Resource" id="Relic_1"]
-script = ExtResource("2_eleme")
-element = 1
-multiplier = 1.5
-
-[sub_resource type="Resource" id="Effect_2"]
-script = ExtResource("3_healx")
-target = 5
-amount = 8
-per_level = 6
-
-[sub_resource type="Resource" id="Relic_3"]
-script = ExtResource("5_trigg")
-trigger = 4
-turns = 1
-effects = Array[ExtResource("4_effec")]([SubResource("Effect_2")])
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"tidal_rain"
+values = {"damage": 15.0, "max": 150.0, "heal": 3.0}
+text = "Every Water card makes it rain: +{damage}% Water damage for the rest of the fight (at most +{max}%), and your team heals {heal}% of max HP."
+needs = "element:1|cards:1"
+on_dice = false
 
 [resource]
-script = ExtResource("6_relic")
+script = ExtResource("3")
 id = &"tidal_pearl"
 display_name = "Tidal Pearl"
 art = ExtResource("art")
-rarity = 2
-effects = Array[ExtResource("1_relic")]([SubResource("Relic_1"), SubResource("Relic_3")])
+rarity = 4
+start_choice = true
+element = 1
+effects = Array[ExtResource("1")]([SubResource("rule")])

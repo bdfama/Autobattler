@@ -46,7 +46,7 @@ func _test_rating() -> void:
 			and ChestRating.combined(ChestRating.Grade.S, ChestRating.Grade.C) == ChestRating.Grade.B
 			and ChestRating.letter(ChestRating.Grade.S) == "S", "chest: S needs both, a half rounds down")
 	t.check(rules.chest_card_options[0] == rules.reward_options and rules.chest_card_picks[0] == 1
-			and rules.chest_relic_options[0] == 3 and rules.chest_sure_relics[0] == 0 and rules.chest_gold[0] == 0,
+			and rules.chest_relic_options[0] == 3 and rules.chest_legendary_relics[0] == 0 and rules.chest_gold[0] == 0,
 			"chest: class C is a plain boss reward")
 
 
@@ -94,31 +94,31 @@ func _test_boss_chest() -> void:
 
 
 func _test_relics() -> void:
+	var epic := CardData.Rarity.EPIC
+	var legendary := CardData.Rarity.LEGENDARY
 	var run := _start()
 	_win(run, MapNode.Type.BOSS, 0, 0.0)
-	var state: int = run.rng.state
-	var plain: Array = run.random_relics(3)
-	run.rng.state = state
-	t.check(run.chest_relics() == plain, "chest: class C offers what a boss offered before")
+	var offered: Array = run.chest_relics()
+	t.check(offered.size() == 3 and offered.all(func(r: RelicData) -> bool: return r.rarity == epic),
+			"chest: class C offers three Epics")
 	run = _start()
 	_win(run, MapNode.Type.BOSS, 2, 30.0)
-	var rare: int = run._rarity_rank(CardData.Rarity.RARE)
-	var offered: Array = run.chest_relics()
-	t.check(offered.size() == 4 and offered.all(func(r: RelicData) -> bool: return run._rarity_rank(r.rarity) >= rare),
-			"chest: S offers only Rare or better")
-	# With hardly any Rare left the other tiers fill the offer.
-	var kept := false
+	offered = run.chest_relics()
+	t.check(offered.size() == 4 and offered.filter(func(r: RelicData) -> bool: return r.rarity == legendary).size() == 1
+			and offered.filter(func(r: RelicData) -> bool: return r.rarity == epic).size() == 3,
+			"chest: S offers three Epics and one Legendary")
+	# With no Epic left the other tiers fill the offer, Legendary last.
 	for relic: RelicData in t.root.get_node("CardDB").all_relics():
-		if run._rarity_rank(relic.rarity) >= rare:
-			if kept or not run._relic_useful(relic, run.heroes()):
-				run.relics.append(relic)
-			kept = kept or not run.relics.has(relic)
+		if relic.rarity == epic:
+			run.relics.append(relic)
+	run.boss_chest["legendary_relics"] = 0
 	offered = run.chest_relics()
 	var unique := {}
 	for relic: RelicData in offered:
 		unique[relic.id] = true
-	t.check(offered.size() == 4 and unique.size() == 4 and run._rarity_rank(offered[0].rarity) >= rare
-			and not offered.any(func(r: RelicData) -> bool: return run.relics.has(r)), "chest: lower tiers fill up, no doubles")
+	t.check(offered.size() == 4 and unique.size() == 4
+			and offered.all(func(r: RelicData) -> bool: return r.rarity != legendary and not run.relics.has(r)),
+			"chest: lower tiers fill up, no doubles")
 
 
 func _test_save() -> void:

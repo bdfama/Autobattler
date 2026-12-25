@@ -22,4 +22,5 @@ id = &"radiant_glass_body"
 display_name = "Radiant Glass Body"
 art = ExtResource("art")
 rarity = 3
+element = 5
 effects = Array[ExtResource("1")]([SubResource("rule")])

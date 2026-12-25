@@ -319,7 +319,7 @@ func _fill_relic(slot: Control, index: int) -> void:
 	tile.pressed.connect(_open_relic.bind(index))
 	slot.add_child(tile)
 	_mark_locked(tile)
-	slot.add_child(_price_plate(RunState.rules.relic_price))
+	slot.add_child(_price_plate(RunState.relic_price(relic)))
 
 
 func _fill_pack(slot: Control, index: int) -> void:
@@ -597,7 +597,7 @@ func _reroll() -> void:
 			shown.append_array(_offers[key])
 	_offers = RunState.shop_offers(shown)
 	_roll_origins()
-	_relics = RunState.random_relics(RunState.rules.shop_relics, _relics)
+	_relics = RunState.shop_relics(_relics)
 	for key: String in _sold.keys():
 		if not key.begins_with("pack"):
 			_sold.erase(key)
@@ -788,8 +788,8 @@ func _buy(key: String, index: int) -> void:
 func _buy_relic(index: int) -> void:
 	if _sold.has("relics%d" % index):
 		return
-	if RunState.spend_gold(RunState.rules.relic_price):
-		var relic := _relics[index]
+	var relic := _relics[index]
+	if RunState.spend_gold(RunState.relic_price(relic)):
 		RunState.add_relic(relic)
 		Sfx.play("coin")
 		Sfx.play("relic")

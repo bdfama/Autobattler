@@ -22,4 +22,5 @@ id = &"stormglass_halo"
 display_name = "Stormglass Halo"
 art = ExtResource("art")
 rarity = 4
+element = 5
 effects = Array[ExtResource("1")]([SubResource("rule")])

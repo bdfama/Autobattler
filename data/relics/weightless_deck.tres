@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/angel_wing.png" id="art"]
+[ext_resource type="Script" path="res://scripts/data/relics/draw_bonus_relic_effect.gd" id="4"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"weightless"
+values = {}
+text = "All your cards cost 0 energy. You draw 2 fewer cards every turn."
+needs = ""
+on_dice = false
+
+[sub_resource type="Resource" id="draw"]
+script = ExtResource("4")
+amount = -2
+
+[resource]
+script = ExtResource("3")
+id = &"weightless_deck"
+display_name = "Weightless Deck"
+art = ExtResource("art")
+rarity = 3
+start_choice = true
+description = "All your cards cost 0 energy. You draw 2 fewer cards every turn."
+effects = Array[ExtResource("1")]([SubResource("rule"), SubResource("draw")])

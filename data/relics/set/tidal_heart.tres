@@ -22,4 +22,5 @@ id = &"tidal_heart"
 display_name = "Tidal Heart"
 art = ExtResource("art")
 rarity = 2
+element = 1
 effects = Array[ExtResource("1")]([SubResource("rule")])

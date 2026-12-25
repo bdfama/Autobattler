@@ -1,11 +1,10 @@
 class_name DestinationCard
 extends Button
-## One of the four fights of a world on the map: role, picture, enemies, the rule of a boss and
-## what you get. The next fight is raised and has the "Fight" button (and "Skip" when it can be
-## skipped); won and skipped ones are dimmed, later ones calmer. Pressing the card fights.
+## One of the fights of a world on the map: role, picture, enemies, the rule of a boss and
+## what you get. The next fight is raised and has the "Fight" button;
+## won ones are dimmed, later ones calmer. Pressing the card fights.
 
 signal fight_chosen
-signal skip_chosen
 
 const WIDTH := 300.0
 const HEIGHT := 468.0
@@ -19,32 +18,17 @@ const LATER_DIM := Color(0.8, 0.84, 0.85)
 ## Enemy feet on the island floor, from the middle of the picture.
 const SPOTS := {1: [Vector2(0, 0)], 2: [Vector2(-52, -6), Vector2(52, 6)],
 	3: [Vector2(-68, -2), Vector2(62, -14), Vector2(2, 8)]}
-const PACK_WORDS := {&"heroes": "a hero pack", &"cards": "a spell pack", &"recipes": "a recipe pack", &"charms": "a charm pack"}
 const REWARD_WORDS := {&"hero": "Hero slot + hero", &"spells": "Extra spell + merge room", &"tile": "Buff tile",
 	&"totem": "Totem", &"relic": "Relic", &"recipe": "Recipe page", &"reward": "Card"}
 
 var node: MapNode
-var state: StringName = &"later" ## &"won", &"skipped", &"next" or &"later".
+var state: StringName = &"later" ## &"won", &"next" or &"later".
 
 
 static func state_of(index: int) -> StringName:
-	if RunState.skipped.has(index):
-		return &"skipped"
 	if RunState.visited.has(index):
 		return &"won"
 	return &"next" if RunState.available_nodes().has(index) else &"later"
-
-
-## "90 gold", "a relic" or "a hero pack".
-static func skip_words() -> String:
-	match RunState.skip_bonus.get("id", &"gold"):
-		&"relic":
-			return "a relic"
-		&"pack":
-			return PACK_WORDS[RunState.skip_bonus["pack"]]
-		&"boss_swap":
-			return "a free boss swap"
-	return "%d gold" % RunState.rules.skip_gold
 
 
 func setup(p_node: MapNode) -> DestinationCard:
@@ -79,12 +63,8 @@ func setup(p_node: MapNode) -> DestinationCard:
 	column.add_child(gap)
 	if state == &"next" or state == &"later":
 		_add_rewards(column)
-		if node.floor_index == 1:
-			var skip := _line("Skip for: %s" % skip_words(), 17, UiKit.GOLD)
-			skip.name = "SkipBonus"
-			column.add_child(skip)
 	_add_foot()
-	if state == &"won" or state == &"skipped":
+	if state == &"won":
 		modulate = DONE_DIM
 	ready.connect(_fit, CONNECT_ONE_SHOT)
 	return self
@@ -293,11 +273,11 @@ func _add_rewards(column: VBoxContainer) -> void:
 	column.add_child(so_far)
 
 
-## "Fight" and "Skip" on the next one, else what became of it.
+## "Fight" on the next one, else what became of it.
 func _add_foot() -> void:
 	var y := size.y - FOOT - 8.0
 	if state != &"next":
-		var said: String = {&"won": "Won", &"skipped": "Skipped", &"later": ""}[state]
+		var said: String = {&"won": "Won", &"later": ""}[state]
 		if said != "":
 			var done := _line(said, 26, UiKit.BETTER if state == &"won" else UiKit.MUTED, UiKit.heading_font())
 			done.name = "State"
@@ -314,17 +294,10 @@ func _add_foot() -> void:
 	row.size = Vector2(INNER, FOOT)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
-	var skippable := RunState.can_skip(node.index)
-	var fight := UiKit.primary_button("Fight", func() -> void: fight_chosen.emit(), 128 if skippable else 200)
+	var fight := UiKit.primary_button("Fight", func() -> void: fight_chosen.emit(), 200)
 	fight.name = "Fight"
 	fight.focus_mode = Control.FOCUS_NONE
 	row.add_child(fight)
-	if skippable:
-		var skip := UiKit.button("Skip", func() -> void: skip_chosen.emit(), 128)
-		skip.name = "Skip"
-		skip.focus_mode = Control.FOCUS_NONE
-		skip.tooltip_text = "Skip this fight and get %s.\nYou miss its gold, card and shop." % skip_words()
-		row.add_child(skip)
 
 
 func _line(text: String, font_size: int, color: Color, font: Font = null) -> Label:

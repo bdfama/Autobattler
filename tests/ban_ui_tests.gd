@@ -27,7 +27,7 @@ func _start(act: int = 1, at: int = -1) -> void:
 	state.pending_level_ups.clear()
 	if act > 1:
 		state.act = act
-		state.floor_offset = 4 * (act - 1)
+		state.floor_offset = state.rules.map_floors * (act - 1)
 		state._generate_map()
 		state._roll_bans()
 	for i in at + 1:
@@ -58,22 +58,20 @@ func _fits(card: Control, what: String) -> void:
 func _test_map_panels() -> void:
 	_start()
 	var screen := await _open("map")
-	var boss := screen.get_node("Card_3")
+	var boss := screen.get_node("Card_2")
 	t.check(state.bans.size() == 1 and boss.find_child("Ban_0", true, false) != null, "the boss card shows the ban")
 	var title := (boss.find_child("Ban_0", true, false).find_child("Title", true, false) as Label).text
 	t.check(title == ThreatPanel.ban_data(state.bans[0]).title(state.bans[0]["element"]), "with its title: %s" % title)
 	t.check(boss.find_child("Breaker", true, false) == null, "no breaker line without one")
-	var epic := screen.get_node("Card_2")
+	var epic := screen.get_node("Card_1")
 	t.check(epic.find_child("Trick", true, false) != null, "the Epic card shows its trick")
 	t.check(epic.find_child("Choice_relic", true, false) == null, "no relic on the Epic")
-	var encounter: EncounterData = state.map[2].encounter
+	var encounter: EncounterData = state.map[1].encounter
 	var least: int = encounter.gold_min + state.perk_bonus(&"gold_per_win") + state.rules.epic_bonus_gold
 	t.check((epic as DestinationCard).gold_text().begins_with("%d-" % least), "Epic gold with its bonus")
-	for i in 4:
+	for i in 3:
 		_fits(screen.get_node("Card_%d" % i), "card %d" % i)
 	await _close(screen)
-	state.skip_bonus = {"id": &"boss_swap"}
-	t.check(DestinationCard.skip_words() == "a free boss swap", "the skip text of a boss swap")
 	var goblins: EncounterData = state.map[0].encounter.duplicate(true)
 	var hunter: UnitData = goblins.enemies[0].unit.duplicate()
 	hunter.hunt = UnitData.Hunt.BACKLINE
@@ -91,13 +89,13 @@ func _test_full_cards() -> void:
 	for boss_id: StringName in t.root.get_node("CardDB").final_bosses():
 		_start(4, 1)
 		state.has_ban_breaker = true
-		state.map[3].encounter = t.root.get_node("CardDB").final_boss_encounter(boss_id)
+		state.map[2].encounter = t.root.get_node("CardDB").final_boss_encounter(boss_id)
 		# The longest bans there are.
 		ids.sort_custom(func(a: StringName, b: StringName) -> bool:
 			return t.lib.bans[a].describe(1).length() > t.lib.bans[b].describe(1).length())
 		state.bans.assign([{"id": ids[0], "element": 1}, {"id": ids[1], "element": 1}])
 		var screen := await _open("map")
-		var boss := screen.get_node("Card_3")
+		var boss := screen.get_node("Card_2")
 		_fits(boss, "boss card of %s with two bans" % boss_id)
 		for i in 2:
 			var ban := boss.find_child("Ban_%d" % i, true, false) as Control
@@ -123,10 +121,6 @@ func _test_shop_corner() -> void:
 	t.check((screen.find_child("BossName", true, false) as Label).text == state.boss_encounter().display_name, "the corner shows the new one")
 	var said := (screen.find_child("Ban_0", true, false).find_child("Title", true, false) as Label).text
 	t.check(said == ThreatPanel.ban_data(state.bans[0]).title(state.bans[0]["element"]), "and its bans")
-	state.free_boss_swaps = 1
-	screen._build()
-	var swap := screen.find_child("SwapBoss", true, false) as Button
-	t.check((swap.find_child("Value", true, false) as Label).text == "Free", "a free swap says so")
 	var before: int = state.gold
 	(screen.find_child("BanBreaker", true, false) as Button).pressed.emit()
 	await t.process_frame
@@ -134,13 +128,12 @@ func _test_shop_corner() -> void:
 	t.check(state.has_ban_breaker and state.gold == before - state.rules.ban_breaker_price, "the breaker is bought")
 	t.check(breaker.disabled and (breaker.find_child("Value", true, false) as Label).text == "Ready", "and says Ready")
 	state.gold = 0
-	state.free_boss_swaps = 0
 	state.has_ban_breaker = false
 	screen._build()
 	t.check((screen.find_child("SwapBoss", true, false) as Button).disabled
 			and (screen.find_child("BanBreaker", true, false) as Button).disabled, "greyed without gold")
 	await _close(screen)
-	_start(1, 3)
+	_start(1, 2)
 	state.pending_next_act = true
 	screen = await _open("shop")
 	t.check(screen.find_child("BossCorner", true, false) == null, "no corner after the boss")

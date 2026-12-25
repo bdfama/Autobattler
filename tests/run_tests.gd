@@ -39,6 +39,7 @@ func _initialize() -> void:
 		lib.cards[fixture.id] = fixture
 	# Every part starts with a run, so no test leans on an earlier one for it.
 	await process_frame # The autoloads are ready from here.
+	root.get_node("CardDB").rules.start_relic_enabled = false # Its tests (run_build) turn it on.
 	root.get_node("RunState").start_run(lib.classes[&"warrior"], 1)
 	if _mine(): _test_content_loads()
 	if _mine(): _test_default_deck()
@@ -147,6 +148,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/hero_kit_tests.gd").new(self).run() # kits
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/steer_tests.gd").new(self).run()) # steer
 	if _mine(): load("res://tests/gear_relic_tests.gd").new(self).run() # gear and element relics
+	if _mine(): load("res://tests/start_relic_tests.gd").new(self).run() # start relics
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_tests.gd").new(self).run())
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
@@ -176,6 +178,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/ban_run_tests.gd").new(self).run() # bans and tricks
 	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
 	if _mine(): preload("res://tests/shop_tests.gd").new(self).run() # shop after every fight
+	if _mine(): preload("res://tests/run_build_tests.gd").new(self).run() # run build: start relic, prices, boss epics, shop fit
 	if _mine(): await load("res://tests/shop_ui_tests.gd").new(self).run() # shop screen and lock
 	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
@@ -1263,7 +1266,8 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 52, "phoenix feather doubles fire damage: %d" % lost)
+	check(lost == 26, "phoenix feather adds no damage: %d" % lost)
+	check(fire_sim.units.any(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.BURN) == 2), "phoenix feather gives Burn")
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
 	check(banner.units[0].max_hp == 260, "bulwark banner gives guardians 30%% HP: %d" % banner.units[0].max_hp)
@@ -2691,7 +2695,8 @@ func _test_rule_relics() -> void:
 		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
 		# The relics per element need cards or SKILLs too (gear_relic_tests).
 		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
-			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine"], "%s changes a fight" % relic.id)
+			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
+			&"endless_fuse", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck"], "%s changes a fight" % relic.id)
 	check(count == 108, "the set has 108 relics")
 
 
@@ -4605,7 +4610,8 @@ func _test_place_screens() -> void:
 	check(_buy_offer(shop, "Offer_cards_0") and run.gold == gold - bought.get_shop_price() and run.deck.size() == deck + 1, "buying a card")
 	gold = run.gold
 	await process_frame
-	check(_buy_offer(shop, "Offer_relics_0") and run.gold == gold - lib.rules.relic_price \
+	var price_of_relic: int = run.relic_price(shop.get("_relics")[0])
+	check(_buy_offer(shop, "Offer_relics_0") and run.gold == gold - price_of_relic \
 			and run.relics.size() == 1, "buying a relic")
 	await process_frame
 	await process_frame

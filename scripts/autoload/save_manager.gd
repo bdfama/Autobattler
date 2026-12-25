@@ -74,6 +74,8 @@ var _recipe_books: Dictionary = {}
 ## Final boss of the last run that was started, and the ones met in this round of the cycle.
 var last_boss: StringName = &""
 var met_bosses: Array[StringName] = []
+## Relics offered at the start of the last run (RunState), not offered at the next one.
+var last_start_relics: Array[StringName] = []
 ## Boss skills you saw in a fight; the enemy panel shows "?" for the others.
 var seen_boss_skills: Array[StringName] = []
 ## Debug builds treat everything as unlocked. set_ignore_locks() saves the choice; tests of the
@@ -415,6 +417,11 @@ func meet_boss(id: StringName) -> void:
 	save_game()
 
 
+func note_start_relics(ids: Array[StringName]) -> void:
+	last_start_relics.assign(ids)
+	save_game()
+
+
 ## The boss unit for the main menu: of the saved run, otherwise of the next run. Changes
 ## nothing; null without content.
 func menu_boss() -> UnitData:
@@ -497,6 +504,7 @@ func save_game() -> void:
 		"recipe_books": _recipe_data,
 		"last_boss": String(last_boss),
 		"met_bosses": met_bosses.map(func(id: StringName) -> String: return String(id)),
+		"last_start_relics": last_start_relics.map(func(id: StringName) -> String: return String(id)),
 	}, "\t"))
 
 
@@ -574,6 +582,11 @@ func load_game() -> void:
 			var boss := StringName(str(id))
 			if boss in cycle and boss not in met_bosses:
 				met_bosses.append(boss)
+	last_start_relics.clear()
+	var saved_start: Variant = data.get("last_start_relics", [])
+	if saved_start is Array:
+		for id: Variant in saved_start:
+			last_start_relics.append(StringName(str(id)))
 	_recipe_books.clear()
 	var books: Variant = data.get("recipe_books", {})
 	_recipe_data = books if books is Dictionary else {}

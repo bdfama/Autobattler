@@ -22,4 +22,5 @@ id = &"umbral_mercy"
 display_name = "Umbral Mercy"
 art = ExtResource("art")
 rarity = 3
+element = 4
 effects = Array[ExtResource("1")]([SubResource("rule")])
