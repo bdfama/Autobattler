@@ -322,10 +322,9 @@ func _test_screens() -> void:
 	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
 	t.root.add_child(shop)
 	await t.process_frame
-	shop.set("_pack", &"recipes")
-	shop.set("_pack_sold", false)
+	shop._packs.assign([&"recipes"])
 	shop._build()
-	shop._buy_pack()
+	shop._buy_pack(0)
 	await t.process_frame
 	var picker: Control = shop.get_node_or_null("RecipePagePicker")
 	t.check(picker != null and state.gold == 999 - t.lib.rules.pack_price, "the shop sells a recipe pack")

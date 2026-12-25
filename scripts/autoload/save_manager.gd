@@ -245,12 +245,17 @@ func add_gems(amount: int) -> void:
 	save_game()
 
 
-## The deck to start a run with as this class. Falls back to the class's starting deck
-## if the saved one is missing or no longer valid.
+## The deck to start a run with as this class. Extra copies of an older deck are replaced by cards
+## of the starting deck; falls back to the whole starting deck if the saved one is missing or still
+## not valid.
 func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck := _cards_of(saved_decks.get(String(player_class.id), PackedStringArray()), player_class)
 	if CardDB.library.validate_deck(deck, player_class) != "":
-		deck = _with_own_cards(deck, player_class)
+		var capped := _without_extra_copies(deck, player_class)
+		var dropped := capped.size() < deck.size()
+		deck = _with_own_cards(capped, player_class)
+		if dropped:
+			_fill_up(deck, player_class)
 	if CardDB.library.validate_deck(deck, player_class) != "":
 		deck = starting_deck(player_class)
 	return deck
@@ -260,8 +265,8 @@ func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 ## starting deck, until the own cards fit in.
 func _with_own_cards(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
 	var kept: Array[CardData] = []
-	for card in deck:
-		if not player_class.own_cards.has(card) and (not card.is_castable() or kept.count(card) < CardDB.rules.max_spell_copies):
+	for card in _without_extra_copies(deck, player_class):
+		if not player_class.own_cards.has(card):
 			kept.append(card)
 	var too_many := func() -> bool:
 		return kept.size() + player_class.own_cards.size() > player_class.deck_size()
@@ -269,6 +274,21 @@ func _with_own_cards(deck: Array[CardData], player_class: PlayerClassData) -> Ar
 		if too_many.call() and card.is_combat_card():
 			kept.erase(card)
 	return player_class.own_cards + kept
+
+
+func _without_extra_copies(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
+	var kept: Array[CardData] = []
+	for card in deck:
+		if kept.count(card) < CardDB.library.max_copies(card, player_class):
+			kept.append(card)
+	return kept
+
+
+## Fills the free places of a deck with cards of the starting deck, within the copy limits.
+func _fill_up(deck: Array[CardData], player_class: PlayerClassData) -> void:
+	for card in player_class.starting_deck:
+		if deck.size() < player_class.deck_size() and deck.count(card) < CardDB.library.max_copies(card, player_class):
+			deck.append(card)
 
 
 func starting_deck(player_class: PlayerClassData) -> Array[CardData]:
@@ -313,11 +333,12 @@ func forget_deck(player_class: PlayerClassData, deck_name: String) -> void:
 	save_game()
 
 
-## The cards of a kept deck, with the own cards of the class as they are now.
+## The cards of a kept deck, with the own cards of the class as they are now and without extra
+## copies (so it can be unfinished).
 func kept_deck(player_class: PlayerClassData, deck_name: String) -> Array[CardData]:
 	for entry: Dictionary in decks_of(player_class):
 		if entry["name"] == deck_name:
-			var deck := _cards_of(entry["cards"], player_class)
+			var deck := _without_extra_copies(_cards_of(entry["cards"], player_class), player_class)
 			var own := deck.filter(func(c: CardData) -> bool: return player_class.own_cards.has(c)).size()
 			return deck if own == player_class.own_cards.size() else _with_own_cards(deck, player_class)
 	return []

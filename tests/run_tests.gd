@@ -145,6 +145,7 @@ func _initialize() -> void:
 	if _mine(): await _test_victory_interest()
 	if _mine(): await _test_music()
 	if _mine(): preload("res://tests/hero_kit_tests.gd").new(self).run() # kits
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/steer_tests.gd").new(self).run()) # steer
 	if _mine(): load("res://tests/gear_relic_tests.gd").new(self).run() # gear and element relics
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_tests.gd").new(self).run())
@@ -341,14 +342,23 @@ func _test_curses() -> void:
 	check(lib.afflictions.size() >= 2, "afflictions load")
 	for c: CardData in curses:
 		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
-	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes.", "curse text: " + card("cursed_blade").build_description())
+	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes. Deal 12 damage to you.", "curse text: " + card("cursed_blade").build_description())
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
 	sim.start()
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.trigger_curse(CardInstance.new(card("cursed_blade")))
 	check(sim.units[0].hp == sim.units[0].max_hp - 12 and sim.units[1].hp == sim.units[1].max_hp - 12, "cursed blade hits every hero for 12")
-	check(sim.commander.hp == 50, "cursed blade does not hit the player")
+	var lost := PlayerHp.to_hp(50) - PlayerHp.to_hp(sim.commander.hp)
+	check(lost == 12, "cursed blade takes 12 HP from the player: %d" % lost)
+	var bare := _sim([], "slimes")
+	bare.start()
+	bare.commander.block = 2
+	bare.trigger_curse(CardInstance.new(card("cursed_blade")))
+	check(PlayerHp.to_hp(50) - PlayerHp.to_hp(bare.commander.hp) == 12 and bare.commander.block == 2, "only 12 HP without heroes, Block stays out of it")
+	bare.commander.hp = 3
+	bare.trigger_curse(CardInstance.new(card("cursed_blade")))
+	check(bare.finished and bare.winner == "enemies", "cursed blade can end the fight")
 	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
 	var hurt := _sim([], "slimes", 1, wound)
 	hurt.start()
@@ -3099,7 +3109,10 @@ func _test_shop_services() -> void:
 		lib.rules.recipes_enabled = not charms_on
 		var kinds := {}
 		for i in 50:
-			kinds[run.shop_pack()] = true
+			var sold: Array[StringName] = run.shop_packs()
+			check(sold.size() == 2 and sold[0] != sold[1], "two different packs in a shop")
+			for kind: StringName in sold:
+				kinds[kind] = true
 		check(kinds.size() == 3 and kinds.has(&"heroes") and kinds.has(&"cards")
 				and kinds.has(&"charms" if charms_on else &"recipes"), "shops sell all packs")
 	lib.rules.charms_enabled = had[0]
@@ -3200,7 +3213,7 @@ func _test_run_charms() -> void:
 	run.gold = lib.rules.pack_price
 	check(run.open_charm_pack().is_empty() and run.gold == lib.rules.pack_price, "no charm pack when too few are left")
 	for i in 30:
-		check(run.shop_pack() != &"charms", "and the shop does not sell one")
+		check(not run.shop_packs().has(&"charms"), "and the shop does not sell one")
 
 	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
 	var real_path: String = saver.file_path
@@ -4565,7 +4578,10 @@ func _test_place_screens() -> void:
 				"shop section %s shows its offers" % key)
 	check(range(lib.rules.shop_relics).all(func(i: int) -> bool: return _offer_tile(shop, "Offer_relics_%d" % i) != null),
 			"shop shows its relics")
-	check(shop.find_child("Remove", true, false) != null and shop.find_child("Upgrade", true, false) != null, "both services")
+	shop.set("_service", &"remove")
+	shop.call("_build")
+	await process_frame
+	check(shop.find_children("Service", "Control", true, false).size() == 1, "one service")
 	check(shop.find_children("Cleanse_*", "Button", true, false).size() == run.afflictions.size(), "a cleanse per curse")
 	_check_on_screen(shop, "shop")
 	var frames := shop.find_children("*", "Button", true, false).filter(func(n: Node) -> bool: return n.get_script() == load("res://scripts/ui/offer_tile.gd"))
@@ -4624,6 +4640,8 @@ func _test_shop_reroll_and_pack() -> void:
 	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
 	root.add_child(shop)
 	await process_frame
+	shop.set("_service", &"remove")
+	shop._build()
 	var before: Dictionary = shop.get("_offers").duplicate()
 	var relics: Array = shop.get("_relics").duplicate()
 	check(_buy_offer(shop, "Offer_cards_0"), "buy a card before the reroll")
@@ -4648,14 +4666,14 @@ func _test_shop_reroll_and_pack() -> void:
 
 	run.gold = 0
 	shop._build()
-	for place: String in ["Offer_heroes_0", "Offer_gear_0", "Offer_cards_0", "Offer_relics_0", "Pack"]:
-		if shop.find_child("NoPack", true, false) != null and place == "Pack":
+	for place: String in ["Offer_heroes_0", "Offer_gear_0", "Offer_cards_0", "Offer_relics_0", "Pack_0"]:
+		if shop.find_child("NoPack", true, false) != null and place == "Pack_0":
 			continue
 		var popup := _open_offer(shop, place)
 		check(popup != null and (popup.find_child("Buy", true, false) as Button).disabled, "%s is too expensive" % place)
 		_check_on_screen(popup, "close-up of %s" % place)
 		popup.free()
-	check((shop.find_child("Remove", true, false) as Button).disabled and (shop.find_child("Upgrade", true, false) as Button).disabled
+	check((shop.find_child("Remove", true, false) as Button).disabled
 			and (shop.find_child("Cleanse_0", true, false) as Button).disabled, "no services when short of gold")
 	run.gold = lib.rules.cleanse_price
 	shop._build()
@@ -4663,17 +4681,18 @@ func _test_shop_reroll_and_pack() -> void:
 	check(_press(shop, "Cleanse_0") and run.afflictions.size() == curses - 1 and run.gold == 0, "cleansing")
 
 	for kind: StringName in [&"heroes", &"cards"]:
-		shop.set("_pack", kind)
-		shop.set("_pack_sold", false)
+		var packs: Array[StringName] = [kind]
+		shop.set("_packs", packs)
+		shop.get("_sold").erase("pack0")
 		run.gold = lib.rules.pack_price - 1
 		shop._build()
-		var poor := _open_offer(shop, "Pack")
+		var poor := _open_offer(shop, "Pack_0")
 		check((poor.find_child("Buy", true, false) as Button).disabled, "no %s pack when short of gold" % kind)
 		poor.free()
 		run.gold = lib.rules.pack_price * 2
 		shop._build()
 		var deck: int = run.deck.size()
-		var buy := _open_offer(shop, "Pack").find_child("Buy", true, false) as Button
+		var buy := _open_offer(shop, "Pack_0").find_child("Buy", true, false) as Button
 		buy.pressed.emit()
 		buy.pressed.emit()
 		await process_frame
@@ -4681,8 +4700,8 @@ func _test_shop_reroll_and_pack() -> void:
 		check(picker != null and run.gold == lib.rules.pack_price \
 				and picker.find_children("PackCard_*", "Control", true, false).size() == lib.rules.pack_options,
 				"one %s pack is opened and paid once" % kind)
-		var sold_pack := shop.find_child("Pack", true, false)
-		check(_offer_tile(shop, "Pack") == null and sold_pack.find_child("Sold", true, false) != null, "the pack is sold")
+		var sold_pack := shop.find_child("Pack_0", true, false)
+		check(_offer_tile(shop, "Pack_0") == null and sold_pack.find_child("Sold", true, false) != null, "the pack is sold")
 		_check_on_screen(shop, "%s pack" % kind)
 		if kind == &"heroes":
 			check(_take_offer(picker, "PackCard_0"), "a pack card has a close-up with Take")
@@ -5459,10 +5478,10 @@ func _test_charm_ui() -> void:
 	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
 	root.add_child(shop)
 	await process_frame
-	shop.set("_pack", &"charms")
-	shop.set("_pack_sold", false)
+	var packs: Array[StringName] = [&"charms"]
+	shop.set("_packs", packs)
 	shop._build()
-	check(_press(_open_offer(shop, "Pack"), "Buy"), "the charm pack is for sale")
+	check(_press(_open_offer(shop, "Pack_0"), "Buy"), "the charm pack is for sale")
 	picker = shop.get_node_or_null("CharmPicker")
 	check(picker != null and run.gold == 999 - lib.rules.pack_price and _take_offer(picker, "Choice_0") and run.charms.size() == 1,
 			"a charm pack gives one of three")

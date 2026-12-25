@@ -85,10 +85,35 @@ func validate_deck(deck: Array[CardData], player_class: PlayerClassData) -> Stri
 		if counts.get(card, 0) < own[card]:
 			return "%s decks always have %d copies of %s." % [player_class.display_name, own[card], card.display_name]
 	for card: CardData in counts:
-		var limit: int = own.get(card, rules.max_spell_copies if card.is_castable() else 1)
-		if counts[card] > limit:
-			return "Max %d copies of %s." % [limit, card.display_name]
+		if counts[card] > max_copies(card, player_class):
+			return copy_refusal(card, player_class)
 	return ""
+
+
+## Copies of this card a deck you build may hold. Own cards of the class are fixed; during a run
+## you can own more.
+func max_copies(card: CardData, player_class: PlayerClassData) -> int:
+	var own := player_class.own_cards.count(card)
+	if own > 0:
+		return own
+	if not card.is_castable() or _single_kind(card) != "":
+		return 1
+	return rules.max_spell_copies
+
+
+## Why a deck can't hold more of this card than max_copies().
+func copy_refusal(card: CardData, player_class: PlayerClassData) -> String:
+	var kind := _single_kind(card)
+	if kind != "" and not player_class.own_cards.has(card):
+		return "%s: only 1 of the same %s card in a deck." % [card.display_name, kind]
+	return "Max %d copies of %s." % [max_copies(card, player_class), card.display_name]
+
+
+## "Detonate" or "Legendary" for a card that is one of a kind in a deck, else "".
+static func _single_kind(card: CardData) -> String:
+	if card.combo_type == CardData.ComboType.DETONATE:
+		return "Detonate"
+	return "Legendary" if card.rarity == CardData.Rarity.LEGENDARY else ""
 
 
 static func _load_folder(path: String) -> Dictionary:

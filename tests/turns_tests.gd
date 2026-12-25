@@ -426,6 +426,6 @@ func _test_replay() -> void:
 		elif command.has("card"):
 			again.play_spell(card, null, command["aim"])
 		elif command.has("skill"):
-			again.play_skill(again.find_unit(command["skill"]), command["aim"])
+			again.play_skill(again.find_unit(command["skill"]), BattleSim.NO_AIM if command["auto"] else command["aim"])
 	t.check(_state(again) == _state(first), "same seed and commands, same fight")
 	t.check(again.command_log == first.command_log, "with the same log")

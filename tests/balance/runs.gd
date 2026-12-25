@@ -406,15 +406,16 @@ func take_free(free: Array):
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
 func shop():
 	var offers: Dictionary = run.open_shop()
-	while hurt_share() > 0.3 and run.buy_heal(): heals += 1
+	while offers["service"] == &"heal" and hurt_share() > 0.3 and run.buy_heal(): heals += 1
 	take_free(offers["free"])
 	offers.erase("free")
 	if run.gold > 150: run.buy_ban_breaker()
 	var relics: Array[RelicData] = offers["relics"]
-	var pack: StringName = offers["pack"] if OS.get_environment("PACK") != "0" else &""
+	var for_sale: Array[StringName] = []
+	if OS.get_environment("PACK") != "0": for_sale.assign(offers["packs"])
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_price)
 	while true:
-		var unsold := {"heroes": [], "gear": [], "cards": [], "relics": [], "pack": &""}
+		var unsold := {"heroes": [], "gear": [], "cards": [], "relics": [], "packs": for_sale}
 		for h: CardInstance in offers["fallen"]: run.buy_back(h) # First: buy_back refuses what it can't pay.
 		var shown: Array[CardData] = []
 		shown.assign(offers["heroes"] + offers["gear"] + offers["cards"])
@@ -426,17 +427,19 @@ func shop():
 					run.add_relic(r)
 					bought += 1
 				else: unsold["relics"].append(r)
-		if pack == &"charms" and OS.get_environment("CHARMS") != "0":
-			var found: Array[CharmData] = run.open_charm_pack()
-			if found.size():
-				var pick := pick_charm(found)
-				if not pick.is_empty(): run.add_charm(found[pick["index"]], pick["replace"])
-				order_charms(); packs += 1; pack = &""
-		elif pack != &"" and pack != &"charms":
-			var picks: Array = run.open_pack(pack)
-			if picks.size():
-				picks.sort_custom(func(a, b): return val(a) > val(b))
-				run.acquire(picks[0]); packs += 1; pack = &""
+		for pack: StringName in for_sale.duplicate():
+			if pack == &"charms":
+				if OS.get_environment("CHARMS") == "0": continue
+				var found: Array[CharmData] = run.open_charm_pack()
+				if found.size():
+					var pick := pick_charm(found)
+					if not pick.is_empty(): run.add_charm(found[pick["index"]], pick["replace"])
+					order_charms(); packs += 1; for_sale.erase(pack)
+			else:
+				var picks: Array = run.open_pack(pack)
+				if picks.size():
+					picks.sort_custom(func(a, b): return val(a) > val(b))
+					run.acquire(picks[0]); packs += 1; for_sale.erase(pack)
 		if OS.get_environment("REROLL") == "0" or run.gold < run.reroll_price() + keep or not run.reroll_shop():
 			run.shop_locked = OS.get_environment("LOCK") != "0" and not unsold["relics"].is_empty()
 			locks += int(run.shop_locked)

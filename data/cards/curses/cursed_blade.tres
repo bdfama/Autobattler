@@ -3,12 +3,19 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_ybvid"]
 [ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="2_3odtm"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_dvspp"]
+[ext_resource type="Script" path="res://scripts/data/effects/player_damage_effect.gd" id="4_youhp"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/cursed_blade.png" id="art"]
 
 [sub_resource type="Resource" id="Resource_na71i"]
 script = ExtResource("2_3odtm")
 per_level = 0
 target = 4
+heroes_only = true
+
+[sub_resource type="Resource" id="Resource_youhp"]
+script = ExtResource("4_youhp")
+hp = 12
+target = 11
 
 [resource]
 script = ExtResource("3_dvspp")
@@ -17,6 +24,6 @@ display_name = "Cursed Blade"
 kind = 4
 element = 4
 cost = 0
-effects = Array[ExtResource("1_ybvid")]([SubResource("Resource_na71i")])
+effects = Array[ExtResource("1_ybvid")]([SubResource("Resource_na71i"), SubResource("Resource_youhp")])
 in_reward_pool = false
 art = ExtResource("art")

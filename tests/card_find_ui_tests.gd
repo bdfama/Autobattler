@@ -118,8 +118,6 @@ func _test_locked_find() -> void:
 	if find == null:
 		screen.free()
 		return
-	(screen.find_child("Gift_card", true, false) as Button).pressed.emit()
-	await t.process_frame
 	var place := screen.find_child("Reward_%s" % find.id, true, false)
 	var note := place.find_child("Note", true, false)
 	t.check(note.find_child("Lock", true, false) != null

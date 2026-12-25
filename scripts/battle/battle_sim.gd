@@ -21,6 +21,8 @@ const NO_AIM := Vector2.INF
 const CONE_HALF_ANGLE := 40.0
 const CONE_PAST := 1.5
 const AIM_EPSILON := 0.001
+## BattleUnit.flags key of a hero: id of the enemy the player sent it at (play_skill).
+const ORDER := "order"
 ## Assassins: from the death of their prey to the next jump.
 const JUMP_DELAY_TICKS := 4
 ## Ticks between two queued skill casts, so each can be seen.
@@ -1029,6 +1031,33 @@ func _lowest_hp_foe(unit: BattleUnit) -> BattleUnit:
 	return best
 
 
+## The enemy the player sent this hero at, while it is there to be hit; else null. The order itself
+## stays until that enemy dies or the player aims another skill of the hero at an enemy.
+func ordered_target(unit: BattleUnit) -> BattleUnit:
+	if unit.team != Team.PLAYER or not unit.flags.has(ORDER):
+		return null
+	var foe := find_unit(unit.flags[ORDER])
+	if foe == null or not foe.is_alive() or foe.team != Team.ENEMY or foe.flags.has("wake"):
+		return null
+	return foe
+
+
+## The enemy a played skill card sends its hero at: the clicked one, else the one nearest the aim
+## the player gave (NO_AIM = none). A click on your own side gives no order.
+func _order_pick(unit: BattleUnit, aim: Vector2, focus: BattleUnit) -> BattleUnit:
+	if unit.team != Team.PLAYER or unit.is_commander or unit.companion or unit.is_totem():
+		return null
+	if focus != null and focus.is_alive():
+		return focus if focus.team == Team.ENEMY else null
+	if aim == NO_AIM:
+		return null
+	var best: BattleUnit = null
+	for foe in skill_aim_targets(unit, aim):
+		if best == null or Vector2(foe.cell).distance_squared_to(aim) < Vector2(best.cell).distance_squared_to(aim):
+			best = foe
+	return best
+
+
 # ---------------------------------------------------------------- hunters (UnitData.Hunt)
 
 func is_hunter(unit: BattleUnit) -> bool:
@@ -1106,7 +1135,9 @@ func _hunter_aim(unit: BattleUnit) -> BattleUnit:
 ## Jumps next to its prey (hero Assassins: the lowest-HP enemy, hunters: the hero furthest back); false
 ## when it could not yet.
 func _jump(unit: BattleUnit) -> bool:
-	var prey := hunt_target(unit) if unit.team == Team.ENEMY else _lowest_hp_foe(unit)
+	var prey := hunt_target(unit) if unit.team == Team.ENEMY else ordered_target(unit)
+	if prey == null and unit.team == Team.PLAYER:
+		prey = _lowest_hp_foe(unit)
 	if prey == null:
 		return false
 	var first := not unit.flags.has("jumped")
@@ -1136,6 +1167,10 @@ func _opening_jumps() -> void:
 func _hunt(unit: BattleUnit) -> bool:
 	if unit.flags.has("taken") or (unit.team == Team.ENEMY and _drawn_to(unit) != null):
 		return false
+	var ordered := ordered_target(unit)
+	if ordered != null and unit.flags["prey"] != ordered.id:
+		unit.flags["prey"] = ordered.id
+		unit.flags["jump_at"] = tick
 	var prey := find_unit(unit.flags["prey"])
 	if prey == null or not prey.is_alive():
 		if not unit.flags.has("jump_at"):
@@ -1149,7 +1184,13 @@ func _hunt(unit: BattleUnit) -> bool:
 		return false
 	if tick < unit.flags["jump_at"]:
 		return true
-	return _jump(unit)
+	if _jump(unit):
+		return true
+	if ordered != null:
+		# No room behind the ordered enemy: walk to it.
+		unit.flags.erase("jump_at")
+		unit.target = ordered
+	return false
 
 
 ## Puts `unit` on a free cell behind `prey` (seen from the side of `unit`) and makes it the target; false when there is none.
@@ -2058,6 +2099,9 @@ func _act(unit: BattleUnit) -> void:
 	var hunts := is_hunter(unit)
 	if hunts:
 		unit.target = _hunter_aim(unit)
+	var ordered := ordered_target(unit)
+	if ordered != null:
+		unit.target = ordered
 	var flies := hunts and unit.target == null and unit.data.hunt == UnitData.Hunt.PLAYER
 	if not flies and (unit.target == null or not unit.target.is_alive() or unit.target.flags.has("wake")):
 		unit.target = _find_target(unit)
@@ -2568,6 +2612,7 @@ func play_player_skill(index: int, aim: Vector2 = NO_AIM, focus: BattleUnit = nu
 func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = null) -> bool:
 	if finished or not planning or not _held.has(unit) or not _playable(unit):
 		return false
+	var by_hand := aim != NO_AIM
 	if skill_aim(unit).is_empty():
 		aim = NO_AIM
 	elif aim == NO_AIM:
@@ -2575,12 +2620,17 @@ func play_skill(unit: BattleUnit, aim: Vector2 = NO_AIM, focus: BattleUnit = nul
 	elif skill_aim_targets(unit, aim).is_empty():
 		return false
 	var card := next_cast(unit)
+	var order := _order_pick(unit, aim if by_hand else NO_AIM, focus)
+	# "auto": nobody aimed, so a replay passes NO_AIM and gives no order either.
 	command_log.append({"tick": tick, "turn": turn, "skill": unit.id, "aim": aim,
-		"focus": focus.id if focus != null else ""})
+		"focus": focus.id if focus != null else "", "auto": not by_hand})
 	cards_played += 1
 	_chosen = focus if focus != null and focus.is_alive() else null
 	var saved: int = _held[unit]["saved"]
 	_remove_card(unit, true)
+	if order != null:
+		unit.flags[ORDER] = order.id
+		_emit("steer", {"unit": unit.id, "target": order.id})
 	ultimates.on_played(self, &"hero_skill", card["combo_type"])
 	_count_card(card["element"], 0, card["combo_type"], hero_pairs)
 	if unit.is_alive() and not finished:
@@ -2708,6 +2758,9 @@ func _start_bar(unit: BattleUnit, saved: int) -> void:
 func _cast_held(unit: BattleUnit, saved: int, aim: Vector2 = NO_AIM) -> void:
 	unit.mana = 0
 	_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
+	var ordered := ordered_target(unit)
+	if ordered != null:
+		unit.target = ordered
 	if unit.target == null or not unit.target.is_alive():
 		var foes := living(Team.ENEMY)
 		if unit.is_commander or unit.companion:
@@ -3933,6 +3986,8 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	for hunter in units:
 		if hunter.flags.get("prey", "") == unit.id and not hunter.flags.has("jump_at"):
 			hunter.flags["jump_at"] = tick + JUMP_DELAY_TICKS
+		if not unit.is_alive() and hunter.flags.get(ORDER, "") == unit.id:
+			hunter.flags.erase(ORDER)
 
 
 # ---------------------------------------------------------------- API for effects
