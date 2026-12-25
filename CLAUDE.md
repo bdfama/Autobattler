@@ -9,31 +9,26 @@ then endless Eternal mode with a 2-week leaderboard.
 - Everything in the game and repo is **English**: UI text, card names, code, comments, commits.
 
 ## How work is split (every session)
-Long conversations cost the most tokens. So: one topic per session, and the work goes to the area agents.
-1. **One topic, one short thread.** A new topic gets a new thread. When a topic is done and pushed, stop.
-2. **The main session only plans, delegates, checks and reports.** Davy wants several agents to pick things
-   up: hand each part to the agent below, with the goal, the files and the numbers it needs. Only do it
-   yourself when it is a change of a few lines.
-3. **One owner per file.** Agents run side by side only when their areas don't overlap. `battle` before
-   `run` before `ui` when one needs the other's code. Never two sessions on the same area at once.
-4. **Read only your area's CLAUDE.md**, then search with grep. Don't read whole scripts or tool output of
-   more than ~200 lines.
-5. **Agents answer in at most 10 lines**: what changed, test result, open points. No code or logs.
-6. **The cloud session designs and builds; a session on Davy's PC only does local things**: pull updates,
-   check Godot, use local tools. Both see Davy's messages, so the PC session does not analyse or build.
-7. **Leave a handoff** when work stops halfway: a pushed commit that passes the tests, plus a short file in
-   `docs/handoff/<topic>.md` (goal, done, still to do, decisions). Delete it when the topic is finished.
+**Read [`TEAMS.md`](TEAMS.md) first and follow it: teams, models, order of work and fixed rules. Nobody
+deviates from it; only Davy changes it.** Short version: one topic per thread; the main session plans,
+delegates to the area agents, checks and reports; jobs run side by side only when they touch different
+teams' folders.
 
-| Topic | Agent | Owns | Details |
-|---|---|---|---|
-| Fight rules, skills, relic rules | `battle` | `scripts/battle/`, `scripts/data/effects/`, `scripts/data/relics/` | `scripts/battle/CLAUDE.md` |
-| Map, shop, deck, acts, saves, relic slots | `run` | `scripts/autoload/`, `scripts/leaderboard/`, other `scripts/data/` | `scripts/autoload/CLAUDE.md` |
-| Screens, board, effects, menus | `ui` | `scripts/ui/`, `scripts/screens/`, `scenes/` | `scripts/ui/CLAUDE.md` |
-| Cards, heroes, relics, enemies, numbers | `content` | `data/` | `data/CLAUDE.md` |
-| Win rates and measuring | `balance` | numbers in `data/`, `tests/balance/` | `data/CLAUDE.md` |
-| Pixel art | separate art thread | `art/` | code threads ignore Aseprite |
+Also:
+- **The cloud session designs and builds; a session on Davy's PC only does local things**: pull updates,
+  check Godot, use local tools. Both see Davy's messages, so the PC session does not analyse or build.
+- **Leave a handoff** when work stops halfway: a pushed commit that passes the tests, plus the file in
+  `docs/handoff/<topic>.md` (goal, done, still to do, decisions).
 
-Every agent adds tests for its own area in `tests/`. The main session runs the whole suite once, commits and pushes.
+| Area guide | Team |
+|---|---|
+| `scripts/battle/CLAUDE.md` | `battle` |
+| `scripts/autoload/CLAUDE.md` | `run` |
+| `scripts/ui/CLAUDE.md` | `ui` |
+| `data/CLAUDE.md` | `content`, `balance` |
+
+Details per topic are in `docs/areas/`; read one only when the job is about that topic.
+Every team adds tests for its own area in `tests/`.
 
 ## Stack and folders
 - Art: Aseprite pixel art exported to `art/` (cards 96x144 template, 5 elements: Water, Nature, Fire, Shadow, Light). Code threads ignore Aseprite and its MCP.
