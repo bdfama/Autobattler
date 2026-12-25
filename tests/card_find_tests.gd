@@ -110,7 +110,9 @@ func _test_locked(class_id: StringName) -> void:
 	var shop: Array = []
 	var packs: Array = []
 	_run.gold = 100000
+	_run.enter_node(_run.available_nodes()[0]) # Before the first fight no rarity is due yet.
 	for i in 60:
+		_run.quota.given.clear() # Every round is owed anew.
 		rewards.append_array(_run.reward_cards(4))
 		var sections: Dictionary = _run.shop_offers()
 		shop.append_array(sections["cards"] + sections["gear"] + sections["heroes"])

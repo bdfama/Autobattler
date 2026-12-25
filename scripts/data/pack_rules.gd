@@ -193,6 +193,6 @@ func _roll_legendary(run: Node, pool: Array) -> Array:
 	var picked: Array[CardData] = [best[run.rng.randi_range(0, best.size() - 1)]]
 	var rest: Array = pool.filter(func(c: CardData) -> bool:
 		return c != picked[0] and c.rarity != CardData.Rarity.LEGENDARY)
-	picked.append_array(run._draw_offers(rest, rules.pack_options - 1, Callable(), 0.0, true))
+	picked.append_array(run._draw_offers(rest, rules.pack_options - 1, Callable(), 0.0, true, false))
 	run._shuffle(picked)
 	return picked
