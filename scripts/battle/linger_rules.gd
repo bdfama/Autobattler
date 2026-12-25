@@ -1,7 +1,7 @@
 class_name LingerRules
 extends RefCounted
 ## Spells that stay (CardData.linger_turns): the cells an aimed spell hit keep working while the
-## fight runs, once per second, for who stands there then. Damage goes the spell's own way, with the
+## fight runs, when a turn ends, for who stands there then. Damage goes the spell's own way, with the
 ## element, Mult, level and factors of the moment it was cast; no marks, no reactions. The same card
 ## on the same cells renews. No rng of its own.
 
@@ -31,7 +31,7 @@ func add(sim: BattleSim, card: CardInstance, casts: int) -> void:
 	var area := {"id": "spell_zone_%d" % _count, "card_id": String(card.data.id), "name": card.get_display_name(),
 		"kind": String(card.data.lingering_kind()), "cells": cells, "turns": card.data.linger_turns,
 		"element": int(card.data.element), "aim": sim._aim, "radius": sim._aim_radius, "shape": sim._aim_shape,
-		"age": 0, "total": card.data.linger_turns * sim.turn_ticks(), "parts": parts, "spell": spell,
+		"age": 0, "total": sim.ticks(card.data.linger_turns), "parts": parts, "spell": spell,
 		"source": sim._source, "level": card.effect_level(), "mult": sim.mult.hit_value()}
 	_areas.append(area)
 	sim._emit("zone", {"id": area["id"], "kind": area["kind"], "cells": cells, "turns": area["turns"],
@@ -44,7 +44,7 @@ func on_tick(sim: BattleSim) -> void:
 		if sim.finished:
 			return
 		area["age"] += 1
-		if area["age"] % BattleSim.TICKS_PER_SECOND == 0:
+		if sim.tick % sim.turn_ticks() == 0:
 			_pulse(sim, area)
 		if area["age"] >= area["total"]:
 			_end(sim, area)

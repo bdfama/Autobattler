@@ -71,7 +71,7 @@ func _test_companion_cards(state: Node) -> void:
 	sim.hold_skills = true
 	sim.start()
 	var row: Dictionary = sim.skill_cards()[0]
-	t.check(row["companion"] and row["seconds"] > 0.0, "a companion's card counts down")
+	t.check(row["companion"] and row["turns"] > 0, "a companion's card counts down")
 	t.check(load("res://scripts/ui/fight_cards.gd").skill_face(row["unit"], row)["range"] == 0, "it has no range to walk")
 
 

@@ -6,7 +6,7 @@ const IDS: Array[StringName] = [&"cryo_frame", &"stormpiercer", &"bloom_engine",
 	&"gravemind_unit", &"voltstrider"]
 
 ## Titanfall: from the jump to the landing.
-const AIR_SECONDS := 0.6
+const AIR_TURNS := 0.12
 
 
 func handles(id: StringName) -> bool:
@@ -42,7 +42,7 @@ func _absolute_zero(core: FusionRules, sim: BattleSim, made: Dictionary) -> Arra
 	core._last(sim, made, &"cryo", data.value("freeze"), [], {"frozen": foes.duplicate()})
 	for foe in foes:
 		# Bosses halve a stun: 2 s here is 1 s on them.
-		sim.stun(foe, int(round(data.value("freeze") * BattleSim.TICKS_PER_SECOND)))
+		sim.stun(foe, sim.ticks(data.value("freeze")))
 	core._hit(sim, made, foes, "damage_power")
 	return foes
 
@@ -83,8 +83,8 @@ func _repair_swarm(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
 	var heroes := sim.living(BattleSim.Team.PLAYER)
-	core._announce(sim, made, heroes, _cells_of(heroes), data.value("seconds"))
-	core._last(sim, made, &"swarm", data.value("seconds"))
+	core._announce(sim, made, heroes, _cells_of(heroes), data.value("turns"))
+	core._last(sim, made, &"swarm", data.value("turns"))
 	for hero in heroes:
 		sim.heal(hero, _amount(made, "heal_power"), unit)
 
@@ -109,9 +109,9 @@ func _titanfall(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 				most = count
 	if sim.chosen_foe() != null:
 		crater = sim.chosen_foe().cell
-	core._announce(sim, made, _around(foes, crater), [crater], AIR_SECONDS)
+	core._announce(sim, made, _around(foes, crater), [crater], AIR_TURNS)
 	core.step(sim, made, "launch", [unit], [crater])
-	core._last(sim, made, &"titan", AIR_SECONDS, [], {"crater": crater})
+	core._last(sim, made, &"titan", AIR_TURNS, [], {"crater": crater})
 	core.hide_unit(sim, unit)
 
 
@@ -155,9 +155,9 @@ func _knock(sim: BattleSim, foe: BattleUnit, crater: Vector2i) -> void:
 func _overheat(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
-	core._announce(sim, made, [unit], [unit.cell], data.value("seconds"))
-	core._last(sim, made, &"overheat", data.value("seconds"), [],
-		{"haste": data.value("haste"), "paid": 0, "kills": unit.stats["kills"], "dies_with": true})
+	core._announce(sim, made, [unit], [unit.cell], data.value("turns"))
+	core._last(sim, made, &"overheat", data.value("turns"), [],
+		{"haste": data.value("haste"), "kills": unit.stats["kills"], "dies_with": true})
 	unit.attack_cooldown = minf(unit.attack_cooldown, unit.attack_interval_ticks() / data.value("haste"))
 	var hit: Array[BattleUnit] = []
 	var foes := sim.living(BattleSim.Team.ENEMY)
@@ -183,17 +183,17 @@ func _takeover(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 		prey = foes[0]
 	var boss := prey.is_boss
 	var hit: Array[BattleUnit] = [prey]
-	core._announce(sim, made, hit, [prey.cell], 0.0 if boss else data.value("seconds"))
+	core._announce(sim, made, hit, [prey.cell], 0.0 if boss else data.value("turns"))
 	if boss:
 		# Bosses halve a stun: 1 s. Before the hit, or a reaction with a shorter Stun takes its place.
-		sim.stun(prey, int(round(data.value("stun") * BattleSim.TICKS_PER_SECOND)))
+		sim.stun(prey, sim.ticks(data.value("stun")))
 	core._hit(sim, made, hit, "damage_power")
 	if sim.finished or not prey.is_alive():
 		return hit
 	if boss:
 		core.step(sim, made, "stun", hit, [prey.cell])
 		return hit
-	core._last(sim, made, &"takeover", data.value("seconds"), [], {"victim_unit": prey})
+	core._last(sim, made, &"takeover", data.value("turns"), [], {"victim_unit": prey})
 	core.take_over(sim, made, prey, data.value("percent") / 100.0)
 	core.step(sim, made, "takeover", hit, [prey.cell])
 	return hit
@@ -223,43 +223,28 @@ func _chain_blink(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[
 		core._hit(sim, made, [next] as Array[BattleUnit], "damage_power")
 	if unit.is_alive():
 		core.step(sim, made, "home", [unit], [unit.cell])
-		sim.gain_block(unit, _amount(made, "block_power"))
+		sim.gain_block(unit, int(made["data"].value("block")))
 	return hit
 
 
 # ---------------------------------------------------------------- hooks
 
-## Overheat: a kill of this hero pays back the HP it burned.
-func on_tick(core: FusionRules, sim: BattleSim) -> void:
-	for effect in core._active:
-		if effect["kind"] == &"overheat":
-			_refuel(core, sim, effect)
-
-
-func _refuel(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
-	var unit: BattleUnit = effect["unit"]
-	if unit.stats["kills"] <= effect["kills"] or not unit.is_alive() or sim.finished:
-		return
-	effect["kills"] = unit.stats["kills"]
-	var paid: int = effect["paid"]
-	effect["paid"] = 0
-	core.step(sim, effect["cast"], "refuel", [unit], [unit.cell])
-	if paid > 0:
-		sim.heal(unit, paid, unit)
-
-
-func second(_core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
+## Overheat: the hero pays for the turn, unless it made a kill in it.
+func turn_end(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
 	if effect["kind"] != &"overheat":
 		return
 	var unit: BattleUnit = effect["unit"]
+	if not unit.is_alive() or sim.finished:
+		return
+	if unit.stats["kills"] > effect["kills"]:
+		effect["kills"] = unit.stats["kills"]
+		core.step(sim, effect["cast"], "refuel", [unit], [unit.cell])
+		return
 	var data: FusionSkillData = effect["cast"]["data"]
 	# Never the last point.
 	var cost := mini(maxi(int(round(unit.max_hp * data.value("cost") / 100.0)), 1), unit.hp - 1)
-	if cost <= 0 or sim.finished:
-		return
-	var before := unit.hp
-	sim.lose_hp(unit, cost, "Overheat", unit)
-	effect["paid"] += maxi(before - unit.hp, 0)
+	if cost > 0:
+		sim.lose_hp(unit, cost, "Overheat", unit)
 
 
 func finish(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
@@ -273,7 +258,6 @@ func finish(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
 			core.reveal(unit)
 			_crash(core, sim, made, effect["crater"])
 		&"overheat":
-			_refuel(core, sim, effect)
 			core.step(sim, made, "cooldown", [unit], [unit.cell])
 		&"takeover":
 			var prey: BattleUnit = effect["victim_unit"]

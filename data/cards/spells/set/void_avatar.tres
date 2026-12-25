@@ -9,13 +9,13 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"speed": 1.0, "lifesteal": 25.0, "strength": 60.0}
-seconds = 10.0
+turns = 2.0
 target = 9
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("terms_block_effect")
-amount = 60
-per_level = 18
+amount = 4
+per_level = 0.5
 target = 9
 
 [resource]

@@ -14,7 +14,8 @@ target = 2
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_hcdqu")
 status = 4
-stacks = 5
+turns = 1.0
+turns_per_level = 0.2
 target = 2
 
 [resource]

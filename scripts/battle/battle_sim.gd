@@ -34,9 +34,10 @@ const CAST_WALK_MAX_TICKS := 40
 ## `until` of a change that lasts the whole fight.
 const NEVER := 1 << 30
 ## Statuses a cleanse removes, in this order.
-const DEBUFF_STATUSES: Array[int] = [BattleUnit.Status.STUN, BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.BURN, BattleUnit.Status.POISON]
+const DEBUFF_STATUSES: Array[int] = [BattleUnit.Status.STUN, BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE,
+	BattleUnit.Status.BURN, BattleUnit.Status.POISON]
 ## The opening: Rush classes and relics work now, Stall ones after it.
-const OPENING_SECONDS := 10
+const OPENING_TURNS := 2
 const COOLDOWN_EPSILON := 0.001
 
 ## Damage types of the damage monitor, in the order it draws them.
@@ -363,8 +364,8 @@ func _apply_part(unit: BattleUnit, part: UnitData, level: int) -> void:
 	unit.hp_regen += part.hp_regen * share
 	unit.skill_magic += int(round(part.magic_power * share))
 	unit.skill_armor += int(round(part.armor * share))
-	var growth := part.hero_class.block_growth * (level - 1) if part.hero_class != null else 0
-	unit.block_percent += int(round((part.block_percent + growth) * share))
+	var growth := part.hero_class.block_growth * (level - 1) if part.hero_class != null else 0.0
+	unit.start_block += (part.block + growth) * share
 	for effect in part.on_hit_effects:
 		if effect != null:
 			unit.part_on_hit.append({"effect": effect, "level": level, "element": part.element})
@@ -663,7 +664,7 @@ func _make_unit(data: UnitData, level: int, team: Team, cell: Vector2i) -> Battl
 	unit.crit_chance = data.crit_chance
 	unit.skill_magic = data.magic_power
 	unit.skill_armor = data.armor
-	unit.block_percent = data.block_percent
+	unit.start_block = data.block
 	if data.hero_class != null:
 		_apply_class(unit, data.hero_class, level)
 	elif data.has_ability():
@@ -679,7 +680,7 @@ func _apply_class(unit: BattleUnit, hero_class: HeroClassData, level: int) -> vo
 	unit.crit_chance += hero_class.crit_growth * up
 	unit.skill_magic += hero_class.magic_growth * up
 	unit.skill_armor += hero_class.armor_growth * up
-	unit.block_percent += hero_class.block_growth * up
+	unit.start_block += hero_class.block_growth * up
 	unit.max_mana = hero_class.skill_mana
 	# The old start mana as a share of a turn, so a one-turn skill is never ready in turn 1.
 	var start := unit.data.start_mana + hero_class.start_mana_growth * up
@@ -754,7 +755,7 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 		var more := roundi(unit.max_hp * data.bonus_hp_percent * level / 100.0)
 		unit.max_hp += more
 		unit.hp += more
-	unit.block_percent += data.bonus_block_percent * level
+	unit.start_block += data.bonus_block * level
 	if data.bonus_thorns != 0:
 		unit.change_status(BattleUnit.Status.THORNS, data.bonus_thorns * level)
 	if not data.bonus_stats.is_empty():
@@ -764,11 +765,11 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 	unit.strength += data.bonus_strength * level
 	var skill := {"id": data.id, "name": data.display_name} if data.kind == CardData.Kind.SKILL else {}
 	if data.every_n_attacks > 0:
-		var stun_seconds := 0.0
+		var stun_turns := 0.0
 		if data.nth_attack_stun > 0.0:
-			stun_seconds = data.nth_attack_stun + data.nth_attack_stun_per_level * (level - 1)
+			stun_turns = data.nth_attack_stun + data.nth_attack_stun_per_level * (level - 1)
 		unit.nth_attacks.append({"every": data.every_n_attacks, "damage": data.nth_attack_damage * level,
-			"stun_ticks": int(round(stun_seconds * TICKS_PER_SECOND)), "element": data.element, "count": 0, "skill": skill})
+			"stun_ticks": ticks(stun_turns), "element": data.element, "count": 0, "skill": skill})
 	for effect in data.item_on_hit_effects:
 		if effect != null:
 			unit.item_on_hit.append({"effect": effect, "level": level, "element": data.element, "skill": skill})
@@ -796,7 +797,7 @@ func start() -> Array[Dictionary]:
 	_emit("mult", {"value": mult.value(), "gain": mult.value() - 1.0, "id": &"start", "index": -1})
 	# Set directly: it is what the unit brings, not Block that somebody gave.
 	for unit: BattleUnit in units + ([commander] as Array[BattleUnit]):
-		unit.block += int(round(unit.max_hp * unit.block_percent / 100.0))
+		unit.block += int(unit.start_block + 0.001)
 	for relic in relics:
 		for effect in relic.effects:
 			if effect != null:
@@ -891,6 +892,11 @@ func place_behind(unit: BattleUnit, prey: BattleUnit) -> bool:
 	return false
 
 
+## Ticks of a duration in turns.
+func ticks(turns: float) -> int:
+	return roundi(turns * turn_ticks())
+
+
 ## Ends the planning: the next turn_ticks() steps run the fight. False while it already runs.
 func end_turn() -> bool:
 	if finished or not planning:
@@ -921,13 +927,13 @@ func step() -> Array[Dictionary]:
 	if tick == 1:
 		_opening_jumps()
 	charm_rules.on_tick(self)
-	_tick_mods()
+	# What runs out with the turn still counts for its payments (_end_of_turn).
+	if tick % turn_ticks() != 0:
+		_tick_mods()
 	if relic_rules != null:
 		relic_rules.on_tick(self)
 	if tile_rules != null:
 		tile_rules.on_tick(self)
-		if tick % TICKS_PER_SECOND == 0:
-			tile_rules.on_second(self)
 	if fusion_rules != null:
 		fusion_rules.on_tick(self)
 	if perk_rules != null:
@@ -940,13 +946,6 @@ func step() -> Array[Dictionary]:
 		boss_skills.on_tick(self)
 	if totem_rules != null:
 		totem_rules.on_tick(self)
-	if tick % TICKS_PER_SECOND == 0:
-		for unit in companions:
-			_tick_regen(unit)
-		for unit in _all_living():
-			_tick_statuses(unit)
-			_tick_regen(unit)
-			_tick_spot(unit)
 	_release_queued()
 	linger_rules.on_tick(self)
 	_tick_bars()
@@ -956,11 +955,6 @@ func step() -> Array[Dictionary]:
 			_act(unit)
 	if _you_fights and commander.is_alive() and not finished:
 		_act_you()
-	if tick % TICKS_PER_SECOND == 0 and not finished:
-		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_second(self, tick / TICKS_PER_SECOND))
-	if not finished:
-		if rules.energy_regen_seconds > 0 and tick % (rules.energy_regen_seconds * TICKS_PER_SECOND) == 0:
-			_emit("energy_regen", {"amount": 1})
 	_check_end()
 	_sync_spots()
 	if not finished and tick % turn_ticks() == 0:
@@ -970,21 +964,47 @@ func step() -> Array[Dictionary]:
 
 ## The turn is over: World End, then skills charge and the player plays again.
 func _next_turn() -> void:
+	_end_of_turn()
+	_check_end()
+	if finished:
+		return
 	_world_end()
 	if finished:
 		return
 	_emit("turn_end", {"turn": turn})
 	planning = true
 	_charge_turn()
+	_count_down_statuses()
 	turn += 1
 	_emit("turn_start", {"turn": turn})
+
+
+## What happens once per turn, while the turn that ends is still running.
+func _end_of_turn() -> void:
+	for unit in units + ([commander] as Array[BattleUnit]):
+		unit.flags.erase("overheal_block") # Overheal gives 1 Block once per turn.
+	if tile_rules != null:
+		tile_rules.on_turn_end(self)
+	for unit in companions:
+		_tick_regen(unit)
+	for unit in _all_living():
+		_turn_statuses(unit)
+		_tick_regen(unit)
+		_tick_spot(unit)
+	if relic_rules != null:
+		relic_rules.on_turn_end(self)
+	if not finished:
+		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_turn(self, turn))
+		if rules.energy_regen_turns > 0 and turn % rules.energy_regen_turns == 0:
+			_emit("energy_regen", {"amount": 1})
+	_tick_mods()
 
 
 ## One turn of charge for every living unit with a bar. A waiting card does not charge the next;
 ## stun and relics stop it as they stop all charge.
 func _charge_turn() -> void:
 	for unit in units + ([commander] as Array[BattleUnit]) + companions:
-		if unit.max_mana <= 0 or not unit.is_alive() or _held.has(unit) or _casting.has(unit):
+		if unit.max_mana <= 0 or not unit.is_alive() or is_silenced(unit) or _held.has(unit) or _casting.has(unit):
 			continue
 		var amount := _turn_charge(unit)
 		if unit.companion:
@@ -1910,17 +1930,17 @@ func stun(target: BattleUnit, ticks: int) -> void:
 	if ticks <= 0:
 		return
 	target.stun_ticks = ticks
-	var seconds := ceili(ticks / float(TICKS_PER_SECOND))
-	target.statuses[BattleUnit.Status.STUN] = seconds
-	_emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.STUN], "stacks": seconds,
+	target.statuses[BattleUnit.Status.STUN] = ceili(ticks / float(turn_ticks()))
+	_emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.STUN],
+		"stacks": ticks / float(turn_ticks()),
 		"text": target.status_text()})
 
 
 func _end_stun(unit: BattleUnit) -> void:
-	var seconds := unit.get_status(BattleUnit.Status.STUN)
+	var left := unit.get_status(BattleUnit.Status.STUN)
 	unit.statuses.erase(BattleUnit.Status.STUN)
 	unit.stun_immune_ticks = STUN_IMMUNITY_TICKS
-	_emit("status", {"target": unit.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.STUN], "stacks": -seconds,
+	_emit("status", {"target": unit.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.STUN], "stacks": -left,
 		"text": unit.status_text()})
 
 
@@ -1931,7 +1951,8 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 		return # Only turns charge it.
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
-	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or is_walking_to_cast(unit) \
+	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or is_silenced(unit) \
+			or is_walking_to_cast(unit) \
 			or (bond_rules != null and bond_rules.entranced(self, unit)):
 		return
 	if unit.mod_of("mana") != 0.0:
@@ -1958,7 +1979,8 @@ func _fill(unit: BattleUnit, amount: int) -> void:
 ## Charge from a card or relic effect: it never casts in the middle of something else. A bar it
 ## fills becomes a skill card; without cards it stops just short and the next charge casts.
 func add_mana(unit: BattleUnit, amount: int) -> void:
-	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or is_walking_to_cast(unit):
+	if unit.companion or unit.max_mana <= 0 or finished or amount <= 0 or unit.flags.has("taken") or is_walking_to_cast(unit) \
+			or is_silenced(unit):
 		return
 	if _held.has(unit) or is_queued(unit):
 		_save_mana(unit, amount)
@@ -1998,7 +2020,6 @@ func ready_skills() -> Array[Dictionary]:
 		card["time_left"] = 1.0
 		card["playable"] = _playable(unit)
 		card["companion"] = unit.companion
-		card["seconds"] = 0.0
 		card["turns"] = 0
 		card["charge_turns"] = charge_turns(unit)
 		card["waited"] = turn - int(_held[unit]["since"])
@@ -2028,13 +2049,13 @@ func skill_cards() -> Array[Dictionary]:
 			card.merge({"unit": unit, "time_left": 1.0, "playable": false, "ready": false, "walking": is_walking_to_cast(unit),
 				"queued": is_queued(unit),
 				"charge": clampf(float(unit.mana) / unit.max_mana, 0.0, 1.0), "companion": unit.companion, "waited": 0,
-				"turns": turns, "charge_turns": charge_turns(unit), "seconds": turns * rules.turn_seconds})
+				"turns": turns, "charge_turns": charge_turns(unit)})
 			result.append(card)
 	return result
 
 
 ## Your own skills in their order: {"index", "card", "name", "element", "combo_type", "charge" 0..1,
-## "ready", "turns" until it is, "charge_turns", "seconds" (turns as fight time)}.
+## "ready", "turns" until it is, "charge_turns"}.
 func player_skill_cards() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if finished:
@@ -2045,7 +2066,7 @@ func player_skill_cards() -> Array[Dictionary]:
 		var left := full - _player_charge[i]
 		result.append({"index": i, "card": player_skills[i], "name": data.display_name, "element": int(data.element),
 			"combo_type": data.combo_type, "charge": 1.0 - float(left) / full, "ready": left <= 0,
-			"turns": left, "charge_turns": full, "seconds": left * rules.turn_seconds})
+			"turns": left, "charge_turns": full})
 	return result
 
 
@@ -2679,7 +2700,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 		if finished or not foe.is_alive():
 			continue
 		if skill.has("status") and status != HeroSkill.NO_STATUS:
-			add_status(foe, status, HeroSkill.dot_stacks(power * skill["dot"] * share * share) if HeroSkill.is_dot(status) else HeroSkill.status_seconds(status, skill["status"], share))
+			add_status(foe, status, HeroSkill.dot_stacks(power * skill["dot"] * share * share, status) if HeroSkill.is_dot(status) else HeroSkill.status_stacks(status, skill["status"], share))
 		if skill.has("sap") and not foe.is_commander:
 			add_status(foe, BattleUnit.Status.WEAK, int(skill["sap"]))
 	_in_hero_skill = false
@@ -2687,7 +2708,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 		if finished:
 			break
 		if skill.has("shield"):
-			gain_block(ally, HeroSkill.shield_amount(hero_class, power, skill["shield"]))
+			gain_block(ally, HeroSkill.shield_count(hero_class, index, unit.level))
 		if skill.has("heal"):
 			heal(ally, HeroSkill.amount(power, skill["heal"], hero_class.support_share))
 		if skill.has("mana") and ally != unit:
@@ -2735,7 +2756,7 @@ func _companion_buffed(unit: BattleUnit, buff: HeroSkill.Buff) -> Array[BattleUn
 
 ## Rush classes hit harder in the opening, Stall classes after it.
 func _timing_factor(hero_class: HeroClassData) -> float:
-	var opening := relic_rules.is_opening(self) if relic_rules != null else tick < OPENING_SECONDS * TICKS_PER_SECOND
+	var opening := relic_rules.is_opening(self) if relic_rules != null else tick < ticks(OPENING_TURNS)
 	match hero_class.timing:
 		HeroClassData.Timing.RUSH:
 			return 1.0 + (rules.timing_bonus if opening else 0.0)
@@ -2820,7 +2841,7 @@ func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach, cast_range: flo
 
 
 ## A hero skill's buff of `amount` points (Crit: percent). Block and Regen are used up; the
-## others wear off after HeroSkill.BUFF_SECONDS, and the same buff again only renews them.
+## others wear off after HeroSkill.BUFF_TURNS, and the same buff again only renews them.
 func add_buff(target: BattleUnit, stat: HeroSkill.Buff, amount: int) -> void:
 	if target.companion and stat in [HeroSkill.Buff.BLOCK, HeroSkill.Buff.REGEN, HeroSkill.Buff.THORNS]:
 		return
@@ -2832,14 +2853,14 @@ func add_buff(target: BattleUnit, stat: HeroSkill.Buff, amount: int) -> void:
 		return
 	for buff in target.buffs:
 		if buff["stat"] == stat and signi(buff["amount"]) == signi(amount):
-			buff["until"] = tick + HeroSkill.BUFF_SECONDS * TICKS_PER_SECOND
+			buff["until"] = tick + ticks(HeroSkill.BUFF_TURNS)
 			return
 	target.change_stat(stat, amount)
-	target.buffs.append({"stat": stat, "amount": amount, "until": tick + HeroSkill.BUFF_SECONDS * TICKS_PER_SECOND})
+	target.buffs.append({"stat": stat, "amount": amount, "until": tick + ticks(HeroSkill.BUFF_TURNS)})
 	_emit("buff", {"target": target.id, "text": HeroSkill.buff_text(stat, amount)})
 
 
-## HP regeneration and buffs that run out, once per second.
+## HP regeneration and buffs that run out, when the turn ends.
 func _tick_regen(unit: BattleUnit) -> void:
 	for buff in unit.buffs.duplicate():
 		if tick >= buff["until"]:
@@ -2847,24 +2868,19 @@ func _tick_regen(unit: BattleUnit) -> void:
 			unit.buffs.erase(buff)
 	if not unit.is_alive() or finished:
 		return
-	# Spell regen is paid every second, so a short one is not lost in the pool below.
 	if unit.mod_of("regen") > 0.0 and wants_heal(unit):
 		var previous_source := _source
 		_source = _mod_source(unit, "regen")
 		heal(unit, maxi(int(round(unit.max_hp * unit.mod_of("regen") / 100.0)), 1), unit)
 		_source = previous_source
 	var hp_regen := unit.hp_regen * maxf(1.0 + unit.bonus_of("regenp") / 100.0, 0.0) + unit.bonus_of("regen")
-	if hp_regen > 0.0:
-		unit.regen_pool += unit.max_hp * hp_regen / 100.0
-		# In small portions, so the board does not fill up with +1's.
-		if unit.regen_pool >= maxf(unit.max_hp * 0.03, 6.0) and wants_heal(unit):
-			var previous_source := _source
-			_source = {}
-			if relic_rules != null and (unit.bonus_of("regen") > 0.0 or unit.bonus_of("regenp") > 0.0):
-				_source = relic_rules.stat_source(self, unit, ["regen", "regenp"])
-			heal(unit, int(unit.regen_pool), unit)
-			_source = previous_source
-			unit.regen_pool = 0.0
+	if hp_regen > 0.0 and unit.is_alive() and wants_heal(unit):
+		var previous_source := _source
+		_source = {}
+		if relic_rules != null and (unit.bonus_of("regen") > 0.0 or unit.bonus_of("regenp") > 0.0):
+			_source = relic_rules.stat_source(self, unit, ["regen", "regenp"])
+		heal(unit, maxi(int(round(unit.max_hp * hp_regen / 100.0)), 1), unit)
+		_source = previous_source
 
 
 func _effect_shape(effects: Array) -> Dictionary:
@@ -2995,7 +3011,7 @@ func _sync_spots() -> void:
 		_update_spot(unit)
 
 
-## Ember, once per second.
+## Ember, when the turn ends.
 func _tick_spot(unit: BattleUnit) -> void:
 	if not unit.is_alive() or finished or unit.flags.has("wake"):
 		return
@@ -3016,31 +3032,43 @@ func _attack_interval(unit: BattleUnit, extra: float = 0.0) -> float:
 	return ticks if fusion_rules == null else fusion_rules.hasted(unit, ticks)
 
 
-func _tick_statuses(unit: BattleUnit) -> void:
+## Weak, Shock and Silence last whole turns.
+func _count_down_statuses() -> void:
+	for unit in _all_living():
+		for timed: BattleUnit.Status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE]:
+			if unit.get_status(timed) > 0:
+				unit.change_status(timed, -1)
+
+
+func is_silenced(unit: BattleUnit) -> bool:
+	return unit.get_status(BattleUnit.Status.SILENCE) > 0
+
+
+## Burn, Poison and Regen work once, when a turn ends.
+func _turn_statuses(unit: BattleUnit) -> void:
+	if not unit.is_alive() or finished:
+		return
 	# The player is hit softer than heroes, also by damage over time.
 	var factor := damage_taken if unit.is_commander else 1.0
 	var burn := unit.get_status(BattleUnit.Status.BURN)
 	if burn > 0:
 		_source = unit.status_rows.get(BattleUnit.Status.BURN, {})
-		lose_hp(unit, maxi(int(round(burn * BattleUnit.STACK_POWER * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
+		lose_hp(unit, maxi(int(round(burn * BattleUnit.BURN_POWER * factor)), 1), "Burn", _status_source(unit, BattleUnit.Status.BURN))
 		_source = {}
 		if unit.mod_of("endless_burn") <= 0.0:
-			unit.change_status(BattleUnit.Status.BURN, -1)
+			unit.change_status(BattleUnit.Status.BURN, -burn)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
 	if poison > 0 and unit.is_alive():
 		_source = unit.status_rows.get(BattleUnit.Status.POISON, {})
-		lose_hp(unit, maxi(int(round(poison * BattleUnit.STACK_POWER * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
+		lose_hp(unit, maxi(int(round(poison * BattleUnit.POISON_POWER * factor)), 1), "Poison", _status_source(unit, BattleUnit.Status.POISON))
 		_source = {}
 		unit.change_status(BattleUnit.Status.POISON, -1)
 	var regen := unit.get_status(BattleUnit.Status.REGEN)
 	if regen > 0 and unit.is_alive():
 		_source = unit.status_rows.get(BattleUnit.Status.REGEN, {})
-		heal(unit, regen * BattleUnit.STACK_POWER, _status_source(unit, BattleUnit.Status.REGEN))
+		heal(unit, regen * BattleUnit.REGEN_POWER, _status_source(unit, BattleUnit.Status.REGEN))
 		_source = {}
 		unit.change_status(BattleUnit.Status.REGEN, -1)
-	for timed in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK]:
-		if unit.get_status(timed) > 0:
-			unit.change_status(timed, -1)
 
 
 func _check_end() -> void:
@@ -3580,7 +3608,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if boss_rules != null:
 		damage *= boss_rules.damage_factor(self, source, basic_attack)
 	var true_damage: bool = options.get("true", false) or (tile_rules != null and tile_rules.is_true(source, _magic))
-	var pierce := block_pierce(source, element, options.get("pierce", 0))
+	var pierce := 100 if true_damage else block_pierce(source, element, options.get("pierce", 0))
 	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.element)
 	if true_damage:
 		wheel = 1.0
@@ -3603,12 +3631,11 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	var unmultiplied := total
 	if total > 0:
 		total = maxi(int(round((total + rest) * _mult_factor(source, target))), 0)
-	if perk_rules != null and perk_rules.guard(self, source, target, total - target.block):
+	if perk_rules != null and perk_rules.guard(self, source, target, total - stopped_by_block(target.block, total, pierce)):
 		total = 0
 	if bond_rules != null:
 		total = bond_rules.incoming(self, source, target, total)
-	var blocked := blocked_part(target.block, total, pierce)
-	target.block -= blocked
+	var blocked := take_block(target, total, pierce)
 	var hp_loss := total - blocked
 	var hp_before := target.hp
 	target.hp = maxi(target.hp - hp_loss, _hp_floor(target))
@@ -3631,7 +3658,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
 		var previous_source := _source
 		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
-		lose_hp(source, thorns * BattleUnit.STACK_POWER, "Thorns", thorns_source if thorns_source != null else target)
+		lose_hp(source, thorns * BattleUnit.THORNS_POWER, "Thorns", thorns_source if thorns_source != null else target)
 		_source = previous_source
 		if target == commander:
 			skill_rules.on_thorns_used(self)
@@ -3669,9 +3696,20 @@ func block_pierce(source: BattleUnit, element: int, pierce: int) -> int:
 	return clampi(pierce, 0, 100)
 
 
-## How much of a hit of `total` the Block takes.
-static func blocked_part(block: int, total: int, pierce: int) -> int:
-	return mini(block, total - int(round(total * pierce / 100.0)))
+## Damage one point of Block stops of a hit of `total`: all but the pierced part.
+static func stopped_by_block(block: int, total: int, pierce: int) -> int:
+	if block <= 0 or total <= 0 or pierce >= 100:
+		return 0
+	return total - int(round(total * pierce / 100.0))
+
+
+## A hit meets Block: one point is used up. Returns the damage it stopped. The one place
+## that takes a hit off Block (damage_preview, bonds and guards use it too).
+static func take_block(target: BattleUnit, total: int, pierce: int = 0) -> int:
+	if target.block <= 0 or total <= 0 or pierce >= 100:
+		return 0
+	target.block -= 1
+	return stopped_by_block(1, total, pierce)
 
 
 ## Everything on the target's side of a hit.
@@ -3679,6 +3717,9 @@ func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element
 		wheel: float) -> float:
 	if target.get_status(BattleUnit.Status.SHOCK) > 0:
 		damage *= rules.shock_factor
+	var poison := target.get_status(BattleUnit.Status.POISON)
+	if poison > 0:
+		damage *= 1.0 + minf(poison * rules.poison_damage_taken, rules.poison_damage_cap)
 	damage *= wheel
 	damage *= maxf(1.0 + source.mod_of("dealt:%d" % element) / 100.0, 0.0)
 	damage *= 1.0 + target.mod_of("taken") / 100.0
@@ -3725,7 +3766,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 			or (tick < target.mark_ready_tick and not _trigger_mark) \
 			or (_in_hero_skill and _skill_reacted):
 		return
-	var rain := fusion_rules.rain_cooldown() if fusion_rules != null else 0
+	var rain := fusion_rules.rain_cooldown(turn_ticks()) if fusion_rules != null else 0
 	if rain > 0 and tick < int(target.flags.get("rain_ready", 0)):
 		return
 	var combo := _combo_for(target.mark, element) if target.mark != CardData.Element.NEUTRAL else null
@@ -3740,7 +3781,7 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	target.mark_bonus = 0
 	var old_mark := target.mark
 	target.mark = CardData.Element.NEUTRAL
-	target.mark_ready_tick = tick + int(round(rules.reaction_cooldown * TICKS_PER_SECOND))
+	target.mark_ready_tick = tick + ticks(rules.reaction_cooldown_turns)
 	if rain > 0:
 		target.mark_ready_tick = tick + rain
 		target.flags["rain_ready"] = tick + rain
@@ -3989,7 +4030,7 @@ func heal(target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
 	_emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
 	var over := maxi(amount - (target.hp - before), 0)
 	if over > 0 and not swarm.is_empty():
-		fusion_rules.overheal_block(self, swarm, target, over)
+		fusion_rules.overheal_block(self, swarm, target)
 		return 0
 	return over if tile_rules == null else tile_rules.overheal(self, target, over)
 
@@ -4007,6 +4048,10 @@ func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> v
 	if status == BattleUnit.Status.STUN and stacks <= 0:
 		cleanse(target, 0, [status] as Array[int])
 		return
+	# Heroes are never silenced by enemies; it weakens them instead.
+	if status == BattleUnit.Status.SILENCE and stacks > 0 and target.team == Team.PLAYER \
+			and _caster != null and _caster.team == Team.ENEMY:
+		status = BattleUnit.Status.WEAK
 	stacks = _scaled(stacks)
 	if stacks > 0 and _immune(target, status):
 		return
@@ -4015,7 +4060,7 @@ func add_status(target: BattleUnit, status: BattleUnit.Status, stacks: int) -> v
 		if stacks <= 0:
 			return
 	if status == BattleUnit.Status.STUN:
-		stun(target, stacks * TICKS_PER_SECOND)
+		stun(target, stacks * turn_ticks() / 2)
 		return
 	target.change_status(status, stacks)
 	if stacks > 0:
@@ -4075,10 +4120,12 @@ func spell_heal(target: BattleUnit, amount: int) -> void:
 		if level >= 4:
 			cleanse(target, 1)
 	var over := heal(target, amount)
-	if level >= 4 and over > 0:
-		gain_block(target, over)
+	if level >= 4 and over > 0 and not target.flags.has("overheal_block"):
+		# 1 Block, once per turn.
+		target.flags["overheal_block"] = true
+		gain_block(target, 1)
 	if first and level >= 3:
-		add_mod(target, "level:regen", {"regen": 1.0}, 4.0)
+		add_mod(target, "level:regen", {"regen": 4.0}, 1.0)
 
 
 ## Key under which an effect's stat change is renewed.
@@ -4088,14 +4135,14 @@ func mod_key(effect: Effect) -> String:
 	return "%s#%d" % [_spell["card"], _spell.get("index", _spell["effects"].find(effect))]
 
 
-## A stat change for `seconds` (0 = the rest of the fight). The same key only renews it.
-func add_mod(target: BattleUnit, key: String, stats: Dictionary, seconds: float,
+## A stat change for `turns` (0 = the rest of the fight). The same key only renews it.
+func add_mod(target: BattleUnit, key: String, stats: Dictionary, turns: float,
 		when: int = StatModEffect.When.ALWAYS) -> void:
 	if finished or not target.is_alive() or target.companion:
 		return
-	var ticks := int(round(seconds * TICKS_PER_SECOND))
-	var entry := {"key": key, "source": _source, "card": _spell.get("card", ""), "stats": stats.duplicate(), "ticks": ticks,
-		"until": tick + ticks if ticks > 0 else NEVER, "when": when,
+	var length := ticks(turns)
+	var entry := {"key": key, "source": _source, "card": _spell.get("card", ""), "stats": stats.duplicate(), "ticks": length,
+		"until": tick + length if length > 0 else NEVER, "when": when,
 		"renew": target.team == Team.PLAYER and _spell_level(CardData.SpellGroup.BUFF) >= 4}
 	var index := -1
 	for i in target.mods.size():
@@ -4111,26 +4158,31 @@ func add_mod(target: BattleUnit, key: String, stats: Dictionary, seconds: float,
 	for stat: String in stats:
 		harmful = harmful or StatModEffect.is_harmful(stat, stats[stat])
 	if harmful and not key.begins_with("level:"):
-		_note_debuff(target, -1, seconds if seconds > 0.0 else -1.0)
+		_note_debuff(target, -1, turns if turns > 0.0 else -1.0)
 
 
 ## Called for every status an effect applies, for the level bonuses of debuff spells.
 func note_status(target: BattleUnit, status: int, stacks: int) -> void:
 	if status in DEBUFF_STATUSES and target.get_status(status as BattleUnit.Status) > 0:
-		_note_debuff(target, status, float(stacks))
+		var turns := float(stacks) # Weak, Shock, Silence: turns; Poison: points that last a turn each.
+		if status == BattleUnit.Status.STUN:
+			turns = stacks / 2.0
+		elif status == BattleUnit.Status.BURN:
+			turns = 1.0
+		_note_debuff(target, status, turns)
 
 
 ## Level 3 of a debuff spell cuts healing while it lasts, level 4 remembers what moves on death.
-func _note_debuff(target: BattleUnit, status: int, seconds: float) -> void:
+func _note_debuff(target: BattleUnit, status: int, turns: float) -> void:
 	var level := _spell_level(CardData.SpellGroup.DEBUFF)
 	if level < 3 or target.team != Team.ENEMY or not target.is_alive():
 		return
 	var key := "level:healed:%s" % _spell["card"]
-	var until := NEVER if seconds < 0.0 else tick + int(round(seconds * TICKS_PER_SECOND))
+	var until := NEVER if turns < 0.0 else tick + ticks(turns)
 	for entry in target.mods:
 		if entry["key"] == key:
 			until = maxi(until, entry["until"])
-	add_mod(target, key, {"healed": -20.0}, 0.0 if until == NEVER else float(until - tick) / TICKS_PER_SECOND)
+	add_mod(target, key, {"healed": -20.0}, 0.0 if until == NEVER else float(until - tick) / turn_ticks())
 	if level < 4:
 		return
 	if target.spread.get("card", "") != _spell["card"]:
@@ -4204,7 +4256,7 @@ func _expire_mods(unit: BattleUnit) -> void:
 
 
 func is_opening() -> bool:
-	return relic_rules.is_opening(self) if relic_rules != null else tick < OPENING_SECONDS * TICKS_PER_SECOND
+	return relic_rules.is_opening(self) if relic_rules != null else tick < ticks(OPENING_TURNS)
 
 
 ## Adds up the working changes and puts the difference into the unit's fields.
@@ -4319,7 +4371,7 @@ func _strip_mods(unit: BattleUnit, harmful: bool, count: int, done: bool = false
 	return removed
 
 
-func corrupt(target: BattleUnit, weak_seconds: int) -> void:
+func corrupt(target: BattleUnit, weak_turns: int) -> void:
 	var kinds := 0
 	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS]:
 		if target.get_status(status) > 0:
@@ -4331,9 +4383,9 @@ func corrupt(target: BattleUnit, weak_seconds: int) -> void:
 		kinds += 1
 	if _strip_mods(target, false, 0) > 0:
 		kinds += 1
-	if kinds > 0 and weak_seconds > 0:
-		add_status(target, BattleUnit.Status.WEAK, kinds * weak_seconds)
-		note_status(target, BattleUnit.Status.WEAK, kinds * weak_seconds)
+	if kinds > 0 and weak_turns > 0:
+		add_status(target, BattleUnit.Status.WEAK, kinds * weak_turns)
+		note_status(target, BattleUnit.Status.WEAK, kinds * weak_turns)
 
 
 ## Brings back the first fallen hero; null when there is none.
@@ -4364,7 +4416,7 @@ func revive(team: int, hp_percent: int) -> BattleUnit:
 		if tile_rules != null:
 			tile_rules.on_revived(self, unit)
 		if _spell_level(CardData.SpellGroup.HEALING) >= 3:
-			add_mod(unit, "level:regen", {"regen": 1.0}, 4.0)
+			add_mod(unit, "level:regen", {"regen": 4.0}, 1.0)
 		return unit
 	return null
 

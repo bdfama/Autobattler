@@ -151,7 +151,7 @@ func _test_companion_hold_and_auto() -> void:
 	for i in 3:
 		sim.run_turn()
 	var row: Dictionary = sim.ready_skills()[0]
-	t.check(row["time_left"] == 1.0 and row["seconds"] == 0.0 and row["playable"], "a companion's card does not expire")
+	t.check(row["time_left"] == 1.0 and row["turns"] == 0 and row["playable"], "a companion's card does not expire")
 	var before: float = sim.mult.value()
 	var second: Dictionary = sim._hero_entry(unit, 1)
 	t.check(t.cast_skill(sim, unit) and sim.mult.value() > before, "its card raises the Mult")
@@ -212,7 +212,7 @@ func _test_companion_support() -> void:
 				t.check(sim.commander.get_status(BattleUnit.Status.REGEN) > 0, "buff %d" % buff)
 			HeroSkill.Buff.THORNS:
 				t.check(sim.commander.get_status(BattleUnit.Status.THORNS) > 0, "buff %d" % buff)
-		_steps(sim, (HeroSkill.BUFF_SECONDS + 1) * TPS)
+		_steps(sim, (HeroSkill.BUFF_TURNS + 1) * sim.turn_ticks())
 		t.check(unit.buffs.is_empty() and sim.commander.buffs.is_empty(), "buff %d wears off" % buff)
 
 

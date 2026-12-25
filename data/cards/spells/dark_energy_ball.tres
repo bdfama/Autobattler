@@ -13,8 +13,8 @@ target = 2
 
 [sub_resource type="Resource" id="Linger"]
 script = ExtResource("e_damage")
-amount = 4
-per_level = 2.4
+amount = 20
+per_level = 12
 target = 2
 
 [resource]

@@ -107,23 +107,22 @@ func _test_you_statuses() -> void:
 	var you: BattleUnit = _screen.sim.commander
 	you.max_hp = 140
 	you.hp = 140
-	you.block = 63
+	you.block = 3
 	you.statuses = {BattleUnit.Status.THORNS: 15}
 	_screen._refresh_from_commander()
 	var chips: Control = bar.find_child("Statuses", true, false)
 	var words := func() -> String:
 		return " ".join(bar.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
 	t.check(not words.call().contains("Block") and not words.call().contains("Thorns"), "no status words: %s" % words.call())
-	t.check(chips.get_child_count() >= 2 and chips.get_child(0).tooltip_text == "Block 45"
-			and chips.get_child(1).tooltip_text == "Thorns 15", "an icon and a number each, the name in the tooltip")
+	t.check(chips.get_child_count() >= 1 and chips.get_child(0).tooltip_text == "Thorns 15", "an icon and a number each, the name in the tooltip")
 	var all := {}
 	for status: int in BattleUnit.STATUS_NAMES:
 		all[status] = 120
-	bar.show_hp(100, 100, 45, all)
+	bar.show_hp(100, 100, 3, all)
 	var inside := chips.get_children().all(func(c: Control) -> bool:
 		return c.get_global_rect().end.x <= 345.0) # On the plate.
 	var more: Control = chips.get_node_or_null("More")
-	t.check(inside and more != null and more.tooltip_text.split("\n").size() == all.size() + 1 - (chips.get_child_count() - 1),
+	t.check(inside and more != null and more.tooltip_text.split("\n").size() == all.size() - (chips.get_child_count() - 1),
 			"many statuses end in +n, nothing is cut off")
 	_close()
 

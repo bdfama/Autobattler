@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"rootquake"
 display_name = "Faultline"
 description = "Split the ground in a column: every enemy on it takes {damage} damage and gets a short stun."
-values = {"damage_power": 2.3, "stun": 2.0}
+values = {"damage_power": 2.3, "stun": 0.5}

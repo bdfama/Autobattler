@@ -11,4 +11,4 @@ order = Array[int]([2, 2, 6, 6])
 text = "Gives every enemy a short stun."
 fx = &"storm"
 power = 0.37
-stun_seconds = 2.0
+stun_turns = 0.5

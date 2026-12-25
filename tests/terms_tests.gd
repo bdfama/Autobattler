@@ -1,5 +1,6 @@
 extends RefCounted
-## The twelve terms: every shown text uses only the words of Terms (no retired word, no "charge"),
+## The twelve terms: every shown text uses only the words of Terms (no retired word, no "charge",
+## no time in seconds),
 ## and no two cards of a kind have the same effect text, cost and element. Walks all real content.
 ## Part of tests/run_tests.gd.
 
@@ -108,7 +109,8 @@ func _add(out: Array, label: String, text: String) -> void:
 
 ## The first retired word in the text (whole word, any case), or "".
 func _retired_word(text: String) -> String:
-	for word: String in Terms.RETIRED + ["charge"]:
+	for word: String in Terms.RETIRED + ["charge", "seconds", "per second", "every second", "each second", "a moment", "short time",
+			"times per turn"]:
 		var rx := RegEx.create_from_string("(?i)\\b%s\\b" % word)
 		if rx.search(text) != null:
 			return word

@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="Effect_0"]
 script = ExtResource("e_block")
-amount = 30
-per_level = 12
+amount = 3
+per_level = 1.0
 target = 3
 player_text = true
 

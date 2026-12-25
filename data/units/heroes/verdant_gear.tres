@@ -12,5 +12,5 @@ hero_class = ExtResource("2_class")
 hero_type = 2
 theme = "living alloy chassis"
 skill_names = PackedStringArray("Briar Shot", "Root Snare", "Seed Volley", "Vine Lash", "Bloom Guard", "Spore Burst", "Verdant Surge", "Rootbind Nova", "Primal Harvest", "Grove Awakening", "Worldroot Strike", "Living Canopy", "Briar Shot", "Root Snare", "Seed Volley", "Vine Lash")
-skill_statuses = Array[int]([-1, 1, -1, 8, -1, -1, -1, 1, -1, 8, 1, -1, -1, 4, 8, 1])
+skill_statuses = Array[int]([-1, 1, -1, 8, -1, -1, -1, 1, -1, 8, 1, -1, -1, 4, 4, 1])
 skill_buffs = Array[int]([0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0])

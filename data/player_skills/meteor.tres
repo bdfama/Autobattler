@@ -31,5 +31,4 @@ cost = 2
 art = ExtResource("a")
 flavor_text = "The sky answers."
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-charge_seconds = 22.0
 in_reward_pool = false

@@ -14,10 +14,10 @@ target = 0
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("s")
-stacks = 2
-per_level = 1
 target = 0
 status = 10
+turns = 1.0
+turns_per_level = 0.2
 
 [resource]
 script = ExtResource("4")

@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "Attacks add {stacks} Poison. Enemies poisoned by this hero lose 5% max HP each turn and deal {weak}% less damage."
 mods = {}
 rule = &"super_toxin"
-values = {"stacks": 1, "percent": 1, "weak": 25}
+values = {"stacks": 1, "percent": 5.0, "weak": 25}

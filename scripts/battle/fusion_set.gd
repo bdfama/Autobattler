@@ -15,7 +15,7 @@ func cast(_core: FusionRules, _sim: BattleSim, _made: Dictionary) -> Array[Battl
 
 
 ## Every second of an effect started with core._last().
-func second(_core: FusionRules, _sim: BattleSim, _effect: Dictionary) -> void:
+func turn_end(_core: FusionRules, _sim: BattleSim, _effect: Dictionary) -> void:
 	pass
 
 

@@ -16,7 +16,7 @@ per_level = 36
 [sub_resource type="Resource" id="Relic_2"]
 script = ExtResource("4_trigg")
 trigger = 4
-seconds = 5
+turns = 1
 effects = Array[ExtResource("3_effec")]([SubResource("Effect_1")])
 
 [resource]

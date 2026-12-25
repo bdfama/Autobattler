@@ -8,10 +8,10 @@ id = &"devour"
 display_name = "Devour"
 texts = Array[String](["Every 6 turns he eats half of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for 1 turn.", "Every 5 turns he eats all of your combo's Mult and heals {heal}%. If your combo is below x{floor}, he chokes: stunned for 1 turn.", "Every 4 turns he eats all of your combo's Mult, heals {heal}% and grows {strength}% stronger. If your combo is below x{floor}, he chokes: stunned for 1 turn."])
 values = {
-"seconds": [
-30,
-25,
-20
+"turns": [
+6,
+5,
+4
 ],
 "eaten": [
 50,
@@ -34,9 +34,9 @@ values = {
 1.5
 ],
 "stun": [
-5,
-5,
-5
+1,
+1,
+1
 ]
 }
 hp_factors = Array[float]([0.0892, 0.21, 0.17])

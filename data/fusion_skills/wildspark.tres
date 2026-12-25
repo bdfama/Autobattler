@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"wildspark"
 display_name = "Phoenix Rush"
-description = "Rush in a line through the enemies for {damage} damage and leave burning cells ({burn} damage five times per turn for 1 turn). A kill lets it rush once more."
-values = {"damage_power": 1.8, "burn_power": 0.25, "seconds": 5.0}
+description = "Rush in a line through the enemies for {damage} damage and leave burning cells ({burn} damage at the end of the turn, for 1 turn). A kill lets it rush once more."
+values = {"damage_power": 1.8, "burn_power": 1.25, "turns": 1.0}

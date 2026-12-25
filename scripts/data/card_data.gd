@@ -56,15 +56,13 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export_group("Stays on the board")
 ## Turns an aimed spell stays on the cells it hit; 0 = it does not stay.
 @export_range(0, 2) var linger_turns: int = 0
-## What it does once per second to the units standing in it then: damage (enemies), heal or block
-## (heroes). `amount` is per second.
+## What it does when a turn ends to the units standing in it then: damage (enemies), heal or Block
+## (heroes). `amount` is per turn.
 @export var linger_effects: Array[Effect] = []
 ## fire / poison / rain / storm / light / dark; empty = by element.
 @export var linger_kind: StringName
 
 @export_group("Player skill")
-## Seconds a skill of the Player charges before it can be played (again).
-@export var charge_seconds: float = 20.0
 
 @export_group("Skill")
 ## Mana the hero needs to cast this skill (if the hero has no ability of its own).
@@ -83,7 +81,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## Percent of the max HP of the holder.
 @export var bonus_hp_percent: int = 0
 ## Block at the start of a fight, percent of max HP.
-@export var bonus_block_percent: int = 0
+@export var bonus_block: int = 0
 ## Points of Thorns at the start of a fight.
 @export var bonus_thorns: int = 0
 ## StatModEffect key -> amount that holds the whole fight ("taken", "crit_damage", "regen", ...).
@@ -94,7 +92,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var every_n_attacks: int = 0
 ## Extra damage in the element of this card on that attack. Grows with level.
 @export var nth_attack_damage: int = 0
-## Seconds that attack stuns its target (bosses: half).
+## Turns that attack stuns its target (bosses: half).
 @export var nth_attack_stun: float = 0.0
 @export var nth_attack_stun_per_level: float = 0.0
 
@@ -247,18 +245,18 @@ func _with_gold(text: String, level: int) -> String:
 	return gold if text == "" else text + " " + gold
 
 
-## "Stays 2 turns: 20 damage per second to enemies in it."; empty when it does not stay.
+## "Stays 2 turns: 100 damage at the end of each turn to enemies in it."; empty when it does not stay.
 func linger_text(level: int = 1) -> String:
 	if linger_turns <= 0:
 		return ""
 	var parts: PackedStringArray = []
 	for effect in linger_effects:
 		if effect is DamageEffect:
-			parts.append("%d damage per second to enemies in it" % (effect as DamageEffect).get_amount(level - 1))
+			parts.append("%d damage at the end of each turn to enemies in it" % (effect as DamageEffect).get_amount(level - 1))
 		elif effect is HealEffect:
-			parts.append("%d healing per second to heroes in it" % (effect as HealEffect).get_amount(level - 1))
+			parts.append("%d healing at the end of each turn to heroes in it" % (effect as HealEffect).get_amount(level - 1))
 		elif effect is BlockEffect:
-			parts.append("%d block per second to heroes in it" % (effect as BlockEffect).get_amount(level - 1))
+			parts.append("%d Block at the end of each turn to heroes in it" % (effect as BlockEffect).get_amount(level - 1))
 	return "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
 
 
@@ -319,8 +317,8 @@ func _item_description(level: int) -> String:
 		parts.append("+%d HP" % (bonus_hp * level))
 	if bonus_hp_percent != 0:
 		parts.append("%+d%% HP" % (bonus_hp_percent * level))
-	if bonus_block_percent != 0:
-		parts.append("start with %d%% of max HP as Block" % (bonus_block_percent * level))
+	if bonus_block != 0:
+		parts.append("start with %d Block" % (bonus_block * level))
 	if bonus_thorns != 0:
 		parts.append("start with %d Thorns" % (bonus_thorns * level))
 	if bonus_attacks != 0.0:
@@ -341,8 +339,8 @@ func _item_description(level: int) -> String:
 		var which := "other" if every_n_attacks == 2 else _ordinal(every_n_attacks)
 		parts.append("every %s attack deals +%d %s damage" % [which, nth_attack_damage * level, element_name(element).to_lower()])
 	if every_n_attacks > 0 and nth_attack_stun > 0.0:
-		var seconds := nth_attack_stun + nth_attack_stun_per_level * (level - 1)
-		parts.append("after every %d attacks, the next one Stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(seconds)])
+		var turns := nth_attack_stun + nth_attack_stun_per_level * (level - 1)
+		parts.append("after every %d attacks, the next one Stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(turns)])
 	return ", ".join(parts)
 
 

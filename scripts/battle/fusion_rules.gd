@@ -110,9 +110,9 @@ func _thornline(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 		if sim.layout.has_cell(Vector2i(x, row)):
 			cells.append(Vector2i(x, row))
 	var data: FusionSkillData = made["data"]
-	_announce(sim, made, hit, cells, data.value("seconds"))
+	_announce(sim, made, hit, cells, data.value("turns"))
 	_hit(sim, made, hit, "damage_power")
-	var effect := _last(sim, made, &"thorns", data.value("seconds"), cells)
+	var effect := _last(sim, made, &"thorns", data.value("turns"), cells)
 	effect["stunned"] = {}
 	for foe in hit:
 		_stun(sim, effect, foe)
@@ -136,15 +136,15 @@ func _wildfire_seed(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 
 func _second_dawn(sim: BattleSim, made: Dictionary) -> void:
 	var data: FusionSkillData = made["data"]
-	_announce(sim, made, sim.living(BattleSim.Team.PLAYER), [], data.value("seconds"))
-	_last(sim, made, &"dawn", data.value("seconds"))
+	_announce(sim, made, sim.living(BattleSim.Team.PLAYER), [], data.value("turns"))
+	_last(sim, made, &"dawn", data.value("turns"))
 
 
 func _living_fortress(sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
-	_announce(sim, made, [unit], [unit.cell], data.value("seconds"))
-	_last(sim, made, &"fortress", data.value("seconds"), [], {"taken": 0, "less": data.value("less"), "dies_with": true})
+	_announce(sim, made, [unit], [unit.cell], data.value("turns"))
+	_last(sim, made, &"fortress", data.value("turns"), [], {"taken": 0, "less": data.value("less"), "dies_with": true})
 
 
 func _phoenix_rush(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
@@ -179,7 +179,7 @@ func _phoenix_rush(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 			if not burning.has(cell):
 				burning.append(cell)
 		if not announced:
-			_announce(sim, made, line, cells, data.value("seconds"))
+			_announce(sim, made, line, cells, data.value("turns"))
 			announced = true
 		var goal := Vector2(column, far.cell.y + direction)
 		_hit(sim, made, line, "damage_power")
@@ -192,7 +192,7 @@ func _phoenix_rush(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 		if not line.any(func(u: BattleUnit) -> bool: return not u.is_alive()):
 			break
 	if announced:
-		_last(sim, made, &"fire", data.value("seconds"), burning)
+		_last(sim, made, &"fire", data.value("turns"), burning)
 	return all_hit
 
 
@@ -204,8 +204,8 @@ func _monsoon(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 		for x in BattleSim.BOARD_WIDTH:
 			if sim.layout.has_cell(Vector2i(x, y)):
 				cells.append(Vector2i(x, y))
-	_announce(sim, made, foes, cells, data.value("seconds"))
-	_last(sim, made, &"rain", data.value("seconds"), cells)
+	_announce(sim, made, foes, cells, data.value("turns"))
+	_last(sim, made, &"rain", data.value("turns"), cells)
 	_wet(sim, foes)
 	_hit(sim, made, foes, "hit_power")
 	return foes
@@ -213,15 +213,15 @@ func _monsoon(sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 
 func _bastion(sim: BattleSim, made: Dictionary) -> void:
 	var data: FusionSkillData = made["data"]
-	_announce(sim, made, sim.living(BattleSim.Team.PLAYER), [], data.value("seconds"))
-	_last(sim, made, &"bastion", data.value("seconds"))["hits"] = int(data.value("hits"))
+	_announce(sim, made, sim.living(BattleSim.Team.PLAYER), [], data.value("turns"))
+	_last(sim, made, &"bastion", data.value("turns"))["hits"] = int(data.value("hits"))
 
 
 func _siege(sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
-	_announce(sim, made, [unit], [unit.cell], data.value("seconds"))
-	_last(sim, made, &"siege", data.value("seconds"), [], {"dies_with": true})
+	_announce(sim, made, [unit], [unit.cell], data.value("turns"))
+	_last(sim, made, &"siege", data.value("turns"), [], {"dies_with": true})
 
 
 func _void_twin(sim: BattleSim, made: Dictionary) -> void:
@@ -233,8 +233,8 @@ func _void_twin(sim: BattleSim, made: Dictionary) -> void:
 		if sim.layout.has_cell(unit.cell + offset) and sim.unit_at(unit.cell + offset) == null:
 			spot = unit.cell + offset
 			break
-	_announce(sim, made, [unit], [spot], data.value("seconds"))
-	_last(sim, made, &"twin", data.value("seconds"), [], {"dies_with": true})
+	_announce(sim, made, [unit], [spot], data.value("turns"))
+	_last(sim, made, &"twin", data.value("turns"), [], {"dies_with": true})
 
 
 ## Prism Split: the whole cast once more, without the rules that count casts.
@@ -256,22 +256,25 @@ func on_tick(sim: BattleSim) -> void:
 	for effect in _active.duplicate():
 		if sim.finished:
 			return
-		if sim.tick >= effect["next"]:
-			effect["next"] += BattleSim.TICKS_PER_SECOND
-			_second(sim, effect)
+		if effect["kind"] == &"fortress" and sim.tick == effect["start"] + BattleSim.TICKS_PER_SECOND:
+			_release_bosses(sim, effect)
+		if sim.tick % sim.turn_ticks() == 0:
+			_turn(sim, effect)
 		if sim.tick >= effect["until"]:
 			_end(sim, effect)
 
 
-## One second of an effect.
-func _second(sim: BattleSim, effect: Dictionary) -> void:
+## The taunt on a boss is over: it chooses again.
+func _release_bosses(sim: BattleSim, effect: Dictionary) -> void:
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		if foe.is_boss and foe.target == effect["unit"]:
+			foe.target = null
+
+
+## What an effect does when a turn ends.
+func _turn(sim: BattleSim, effect: Dictionary) -> void:
 	var made: Dictionary = effect["cast"]
 	match effect["kind"]:
-		&"fortress":
-			# The taunt on a boss is over: it chooses again.
-			for foe in sim.living(BattleSim.Team.ENEMY):
-				if foe.is_boss and foe.target == effect["unit"]:
-					foe.target = null
 		&"thorns", &"fire":
 			var there := sim.living(BattleSim.Team.ENEMY).filter(func(u: BattleUnit) -> bool: return effect["cells"].has(u.cell))
 			for foe: BattleUnit in there:
@@ -285,7 +288,7 @@ func _second(sim: BattleSim, effect: Dictionary) -> void:
 				_tick_damage(sim, made, foe, "rain_power")
 		_:
 			if made.has("set"):
-				(made["set"] as FusionSet).second(self, sim, effect)
+				(made["set"] as FusionSet).turn_end(self, sim, effect)
 
 
 func _end(sim: BattleSim, effect: Dictionary) -> void:
@@ -322,32 +325,32 @@ func _end(sim: BattleSim, effect: Dictionary) -> void:
 
 
 ## Starts an effect; a second cast of the same hero replaces the first.
-func _last(sim: BattleSim, made: Dictionary, kind: StringName, seconds: float, cells: Array[Vector2i] = [],
+func _last(sim: BattleSim, made: Dictionary, kind: StringName, turns: float, cells: Array[Vector2i] = [],
 		extra: Dictionary = {}) -> Dictionary:
 	var unit: BattleUnit = made["unit"]
 	for old in _active.duplicate():
 		if old["unit"] == unit and old["kind"] == kind:
 			_end(sim, old)
-	var effect := {"kind": kind, "unit": unit, "cast": made, "until": sim.tick + int(round(seconds * BattleSim.TICKS_PER_SECOND)),
-		"next": sim.tick + BattleSim.TICKS_PER_SECOND, "cells": cells, "start": sim.tick}
+	var effect := {"kind": kind, "unit": unit, "cast": made, "until": sim.tick + sim.ticks(turns),
+		"cells": cells, "start": sim.tick}
 	effect.merge(extra)
 	if kind in [&"thorns", &"fire", &"rain", &"flowers"]:
 		_zones += 1
 		effect["zone"] = "zone_%d" % _zones
-		sim._emit("zone", {"id": effect["zone"], "kind": String(kind), "cells": cells, "seconds": seconds,
+		sim._emit("zone", {"id": effect["zone"], "kind": String(kind), "cells": cells, "seconds": turns * sim.rules.turn_seconds,
 			"team": unit.team})
 	_active.append(effect)
 	return effect
 
 
-func _announce(sim: BattleSim, made: Dictionary, targets: Array, cells: Array, seconds: float) -> void:
+func _announce(sim: BattleSim, made: Dictionary, targets: Array, cells: Array, turns: float) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
 	var spots: Array[Vector2i] = []
 	spots.assign(cells)
 	sim._emit("fusion", {"unit": unit.id, "id": String(data.id), "name": data.display_name, "element": int(unit.element),
 		"part_element": unit.part_element, "targets": targets.map(func(u: BattleUnit) -> String: return u.id),
-		"cells": spots, "seconds": seconds})
+		"cells": spots, "seconds": turns * sim.rules.turn_seconds})
 
 
 ## Half of the amount in each element of the two halves.
@@ -380,7 +383,7 @@ func _stun(sim: BattleSim, effect: Dictionary, foe: BattleUnit) -> void:
 	var previous := [sim._caster, sim._source]
 	sim._caster = effect["unit"]
 	sim._source = effect["cast"]["source"]
-	sim.add_status(foe, BattleUnit.Status.STUN, HeroSkill.STUN_SECONDS)
+	sim.add_status(foe, BattleUnit.Status.STUN, GameRules.stun_units(HeroSkill.STUN_TURNS))
 	sim._caster = previous[0]
 	sim._source = previous[1]
 
@@ -511,8 +514,7 @@ func redirected(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 		var taker: BattleUnit = effect["unit"]
 		if not taker.is_alive() or is_hidden(taker):
 			continue
-		var blocked := mini(taker.block, amount)
-		taker.block -= blocked
+		var blocked := BattleSim.take_block(taker, amount)
 		note_taken(taker, blocked)
 		step(sim, effect["cast"], "redirect", [target], [target.cell])
 		if amount > blocked:
@@ -537,9 +539,9 @@ func swallows(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 
 
 ## Shortest time between two reactions on an enemy in the rain; 0 = no rain.
-func rain_cooldown() -> int:
+func rain_cooldown(turn_ticks: int) -> int:
 	var effect := _any(&"rain")
-	return 0 if effect.is_empty() else int(round(effect["cast"]["data"].value("cooldown") * BattleSim.TICKS_PER_SECOND))
+	return 0 if effect.is_empty() else roundi(effect["cast"]["data"].value("cooldown") * turn_ticks)
 
 
 ## After a basic attack that hit: mortar shot and the twin's attack.
@@ -655,8 +657,7 @@ func summon(sim: BattleSim, unit_name: String, element: CardData.Element, center
 
 ## Damage and HP loss on a summoned unit: none of the rules for heroes apply.
 func hurt_summon(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, cause: String = "") -> void:
-	var blocked := mini(target.block, amount) if cause == "" else 0
-	target.block -= blocked
+	var blocked := BattleSim.take_block(target, amount) if cause == "" else 0
 	var lost := mini(amount - blocked, target.hp)
 	target.hp -= lost
 	# What heroes still do to a taken-over enemy (Burn, Poison) stays credited to them.
@@ -733,16 +734,19 @@ func swarm(unit: BattleUnit) -> Dictionary:
 	return _any(&"swarm")
 
 
-## What did not fit of a heal during Repair Swarm becomes block.
-func overheal_block(sim: BattleSim, effect: Dictionary, target: BattleUnit, over: int) -> void:
-	target.block += over
+## A heal that did not fit during Repair Swarm becomes 1 Block, once per turn per unit.
+func overheal_block(sim: BattleSim, effect: Dictionary, target: BattleUnit) -> void:
+	if target.flags.has("overheal_block"):
+		return
+	target.flags["overheal_block"] = true
+	target.block += 1
 	var owner: BattleUnit = effect["unit"]
-	owner.stats["shield"] += over
+	owner.stats["shield"] += 1
 	var previous := sim._source
 	sim._source = effect["cast"]["source"]
-	sim._booked(owner)["shield"] += over
+	sim._booked(owner)["shield"] += 1
 	sim._source = previous
-	sim._emit("block", {"target": target.id, "amount": over, "block": target.block})
+	sim._emit("block", {"target": target.id, "amount": 1, "block": target.block})
 	if sim.tick >= int(target.flags.get("swarm_step", 0)):
 		target.flags["swarm_step"] = sim.tick + BattleSim.TICKS_PER_SECOND
 		step(sim, effect["cast"], "overheal", [target], [target.cell])

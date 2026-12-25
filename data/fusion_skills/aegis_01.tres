@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"aegis_01"
 display_name = "Bastion Protocol"
 description = "A wall of light: the next {hits} hits on your heroes deal no damage. Ends after 2 turns."
-values = {"hits": 5.0, "seconds": 10.0}
+values = {"hits": 5.0, "turns": 2.0}

@@ -10,7 +10,6 @@ display_name = "Steady Aim"
 kind = 5
 element = 6
 rarity = 0
-max_uses = 0
 bonus_strength = 10
 bonus_crit = 5
 flavor_text = "Breathe out. Release."

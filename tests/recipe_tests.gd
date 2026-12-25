@@ -169,10 +169,10 @@ func _test_extras() -> void:
 	var recipe := _recipe(0.1)
 	recipe.burn = 3
 	recipe.poison = 2
-	recipe.stun_seconds = 2.0
+	recipe.stun_turns = 0.5
 	recipe.push_back = true
 	recipe.heal = 0.1
-	recipe.haste_seconds = 5.0
+	recipe.haste_turns = 1.0
 	recipe.charge_heroes = true
 	recipe.charge_own_skills = true
 	recipe.dummy = true

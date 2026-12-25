@@ -53,7 +53,7 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 			sim._spell["factor"] = sim._spell_factor(data, sim._current_element)
 			if effect is DamageEffect:
 				sure = _effect(sim, sim.commander, effect, card_instance.effect_level() - 1, null, hits)
-			_shock(sim, sim.commander, effect, null)
+			_statuses(sim, sim.commander, effect, card_instance.effect_level() - 1, null)
 	var merged := data.merge_combo()
 	if sure and merged != null:
 		sure = _pair(sim, merged, aim, data.aims_at_enemies(), card_instance.effect_level(), hits)
@@ -142,18 +142,26 @@ static func _effects(sim: BattleSim, source: BattleUnit, effects: Array, level: 
 	for effect: Effect in effects:
 		if effect is DamageEffect and not _effect(sim, source, effect, level, focus, hits):
 			return false
-		_shock(sim, source, effect, focus)
+		_statuses(sim, source, effect, level, focus)
 	return true
 
 
-static func _shock(sim: BattleSim, source: BattleUnit, effect: Effect, focus: BattleUnit) -> void:
+## Shock and Poison raise the hits that follow them, so the dry run lays them too.
+static func _statuses(sim: BattleSim, source: BattleUnit, effect: Effect, level: int, focus: BattleUnit) -> void:
 	var status := effect as ApplyStatusEffect
-	if status == null or status.status != BattleUnit.Status.SHOCK or not status.targets_enemies() \
+	if status == null or not status.status in [BattleUnit.Status.SHOCK, BattleUnit.Status.POISON] or not status.targets_enemies() \
 			or status.target == Effect.Target.RANDOM_ENEMY:
 		return
 	for target in sim.get_targets(source, status.target, focus, status.target_count, sim._chosen):
-		if target.team == BattleSim.Team.ENEMY:
+		if target.team != BattleSim.Team.ENEMY or sim._immune(target, status.status):
+			continue
+		if status.status == BattleUnit.Status.SHOCK:
 			target.statuses[BattleUnit.Status.SHOCK] = maxi(target.get_status(BattleUnit.Status.SHOCK), 1)
+			continue
+		var stacks := sim._scaled(status.get_stacks(level))
+		if sim.relic_rules != null:
+			stacks = sim.relic_rules.status_stacks(sim, source, target, status.status, stacks, sim._current_element)
+		target.statuses[status.status] = target.get_status(status.status) + stacks
 
 
 ## False when the targets are random.
@@ -182,7 +190,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	if not sim._spell.is_empty() and source.is_commander:
 		damage *= sim._spell["factor"]
 	if PerkRules._has(source, &"slow_burn"):
-		damage *= 1.0 + PerkRules.BURN_PER_SECOND * (sim.tick / BattleSim.TICKS_PER_SECOND)
+		damage *= 1.0 + PerkRules.SLOW_BURN_PER_TURN * (sim.turn - 1)
 	if sim.tile_rules != null:
 		damage *= sim.tile_rules.damage_factor(sim, source, target, false)
 	if sim.relic_rules != null:
@@ -190,7 +198,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	if sim.boss_rules != null:
 		damage *= sim.boss_rules.damage_factor(sim, source, false)
 	var true_damage: bool = options.get("true", false) or (sim.tile_rules != null and sim.tile_rules.is_true(source, sim._magic))
-	var pierce := sim.block_pierce(source, element, options.get("pierce", 0))
+	var pierce := 100 if true_damage else sim.block_pierce(source, element, options.get("pierce", 0))
 	var wheel := sim.relic_rules.wheel(sim, source, target, element) if sim.relic_rules != null \
 		else BattleSim.element_factor(sim.rules, element, target.element)
 	if true_damage:
@@ -207,8 +215,7 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	var hit: Dictionary = hits.get(target.id, {"unit": target, "hp": target.hp, "damage": 0, "effect": 0})
 	if options.get("strip_block", false):
 		target.block = 0
-	var blocked := BattleSim.blocked_part(target.block, total, pierce)
-	target.block -= blocked
+	var blocked := BattleSim.take_block(target, total, pierce)
 	target.hp = maxi(target.hp - (total - blocked), sim._hp_floor(target))
 	hit["damage"] += total
 	hit["effect"] = signi(int(signf(wheel - 1.0)))

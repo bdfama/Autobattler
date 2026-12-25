@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_6p2qi")
 status = 4
-per_level = 0
+turns = 1.0
 target = 4
 
 [resource]

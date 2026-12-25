@@ -29,5 +29,4 @@ cost = 2
 art = ExtResource("a")
 flavor_text = "Everything has a price."
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
-charge_seconds = 20.0
 in_reward_pool = false

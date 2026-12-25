@@ -96,7 +96,7 @@ func _strangle(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 			core.step(sim, made, "pull", hit, [from, cell])
 	core._hit(sim, made, hit, "damage_power")
 	if prey.is_alive() and not sim.finished:
-		sim.add_status(prey, BattleUnit.Status.STUN, HeroSkill.STUN_SECONDS)
+		sim.add_status(prey, BattleUnit.Status.STUN, GameRules.stun_units(HeroSkill.STUN_TURNS))
 	return hit
 
 
@@ -113,8 +113,8 @@ func _glass_garden(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array
 	core._last(sim, made, &"glass", data.value("freeze"), [], {"ice": frozen.duplicate()})
 	for foe in frozen:
 		# Bosses halve a stun: 2 s here is 1 s on them.
-		var seconds := minf(data.value("freeze"), 2.0) if foe.is_boss else data.value("freeze")
-		sim.stun(foe, int(round(seconds * BattleSim.TICKS_PER_SECOND)))
+		var turns := minf(data.value("freeze"), 0.4) if foe.is_boss else data.value("freeze")
+		sim.stun(foe, sim.ticks(turns))
 	return frozen
 
 
@@ -130,9 +130,9 @@ func _orchid(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Battl
 	if sim.chosen_foe() != null:
 		prey = sim.chosen_foe()
 	var hit: Array[BattleUnit] = [prey]
-	core._announce(sim, made, hit, [prey.cell], data.value("seconds"))
+	core._announce(sim, made, hit, [prey.cell], data.value("turns"))
 	# Before the kiss itself, so that counts too.
-	core._last(sim, made, &"orchid", data.value("seconds"), [], {"victim": prey, "taken": 0})
+	core._last(sim, made, &"orchid", data.value("turns"), [], {"victim": prey, "taken": 0})
 	core._hit(sim, made, hit, "damage_power")
 	return hit
 
@@ -150,8 +150,8 @@ func _turrets(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 					best = cell
 		if best.x >= 0:
 			spots.append(best)
-	core._announce(sim, made, [], spots, data.value("seconds"))
-	core._last(sim, made, &"flowers", data.value("seconds"), spots)
+	core._announce(sim, made, [], spots, data.value("turns"))
+	core._last(sim, made, &"flowers", data.value("turns"), spots)
 
 
 ## How far a cell is from the place a flower wants: its column, near the front.
@@ -175,15 +175,15 @@ func _faultline(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Ba
 	core._hit(sim, made, hit, "damage_power")
 	for foe in hit:
 		# Bosses halve it to 1 s.
-		sim.stun(foe, int(round(data.value("stun") * BattleSim.TICKS_PER_SECOND)))
+		sim.stun(foe, sim.ticks(data.value("stun")))
 	return hit
 
 
 func _ember_shell(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
-	core._announce(sim, made, [unit], [unit.cell], data.value("seconds"))
-	core._last(sim, made, &"shell", data.value("seconds"), [],
+	core._announce(sim, made, [unit], [unit.cell], data.value("turns"))
+	core._last(sim, made, &"shell", data.value("turns"), [],
 		{"taken": 0, "less": data.value("less"), "dies_with": true})
 
 
@@ -229,8 +229,8 @@ func _prism_split(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 func _mushroom_kin(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 	var data: FusionSkillData = made["data"]
 	var foes := sim.living(BattleSim.Team.ENEMY)
-	core._announce(sim, made, foes, foes.map(func(u: BattleUnit) -> Vector2i: return u.cell), data.value("seconds"))
-	core._last(sim, made, &"spores", data.value("seconds"))
+	core._announce(sim, made, foes, foes.map(func(u: BattleUnit) -> Vector2i: return u.cell), data.value("turns"))
+	core._last(sim, made, &"spores", data.value("turns"))
 	core._hit(sim, made, foes, "damage_power")
 	return foes
 
@@ -258,7 +258,7 @@ func _devour(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Battl
 	sim.lose_hp(prey, prey.hp, "Devour", unit)
 	if unit.is_alive():
 		# Strength in points, which did not shrink with the flat numbers.
-		sim.add_status(unit, BattleUnit.Status.STRENGTH, HeroSkill.stacks(made["power"], (made["data"] as FusionSkillData).value("strength_power")) * roundi(BattleUnit.STACK_POWER * BattleUnit.POINTS_PER_FLAT))
+		sim.add_status(unit, BattleUnit.Status.STRENGTH, HeroSkill.stacks(made["power"], (made["data"] as FusionSkillData).value("strength_power")) * roundi(BattleUnit.POINTS_PER_FLAT))
 		sim.heal(unit, _amount(made, "heal_power"), unit)
 	return hit
 
@@ -266,8 +266,8 @@ func _devour(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Battl
 func _ash_rebirth(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: FusionSkillData = made["data"]
-	core._announce(sim, made, [unit], [unit.cell], data.value("seconds"))
-	core._last(sim, made, &"ashes", data.value("seconds"))
+	core._announce(sim, made, [unit], [unit.cell], data.value("turns"))
+	core._last(sim, made, &"ashes", data.value("turns"))
 	core.hide_unit(sim, unit)
 
 
@@ -282,8 +282,8 @@ func _moon_bond(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var bonded: Array[BattleUnit] = [unit]
 	if friend != null:
 		bonded.append(friend)
-	core._announce(sim, made, bonded, bonded.map(func(u: BattleUnit) -> Vector2i: return u.cell), data.value("seconds"))
-	core._last(sim, made, &"moon", data.value("seconds"), [], {"friend": friend, "dies_with": true})
+	core._announce(sim, made, bonded, bonded.map(func(u: BattleUnit) -> Vector2i: return u.cell), data.value("turns"))
+	core._last(sim, made, &"moon", data.value("turns"), [], {"friend": friend, "dies_with": true})
 
 
 ## Each bounce another element, the two halves first.
@@ -325,7 +325,7 @@ func _rainbow(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Batt
 
 # ---------------------------------------------------------------- hooks
 
-func second(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
+func turn_end(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
 	if effect["kind"] != &"flowers":
 		return
 	var made: Dictionary = effect["cast"]

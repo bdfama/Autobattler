@@ -37,8 +37,8 @@ static var attack_tempo: float = 1.0
 @export_group("Combat stats")
 ## Chance in percent that a basic attack is a critical hit (rules.crit_multiplier damage).
 @export_range(0, 100) var crit_chance: int = 5
-## Block at the start of the fight, percent of max HP.
-@export_range(0, 200) var block_percent: int = 0
+## Block at the start of the fight: hits it stops.
+@export_range(0, 10) var block: int = 0
 
 @export_group("Hero")
 ## Set for heroes: stats, growth and skills come from the class (see use_class).
@@ -84,9 +84,8 @@ func hits_per_turn(turn_seconds: float = GameRules.TURN_SECONDS) -> int:
 ## Hidden inputs of a hero's skill power (from the class, see use_class); no combat stats.
 var magic_power: int = 0
 var armor: int = 0
-## Mana per second and percent of HP healed per second (heroes only).
+## Percent of max HP healed when a turn ends (heroes only).
 var start_mana: int = 0
-var mana_regen: float = 0.0
 var hp_regen: float = 0.0
 
 
@@ -102,16 +101,14 @@ func use_class() -> void:
 	crit_chance = hero_class.crit_chance
 	magic_power = hero_class.magic_power
 	armor = hero_class.armor
-	block_percent = hero_class.block_percent
+	block = hero_class.block
 	start_mana = hero_class.start_mana
-	mana_regen = hero_class.mana_regen
 	hp_regen = hero_class.hp_regen
 	ability_mana = hero_class.skill_mana
 	if hero_type == HeroType.NATURE:
-		hp_regen += 0.3
+		hp_regen += 1.5
 	elif hero_type == HeroType.MECH:
 		armor += 4
-		block_percent += 2
 	match element:
 		CardData.Element.FIRE:
 			attack += 1
@@ -125,10 +122,8 @@ func use_class() -> void:
 			max_hp = int(round(max_hp * 1.15))
 		CardData.Element.LIGHT:
 			armor += 3
-			block_percent += 5
 			max_hp = int(round(max_hp * 1.15))
 		CardData.Element.LIGHTNING:
-			mana_regen += 0.3
 			crit_chance += 4
 
 

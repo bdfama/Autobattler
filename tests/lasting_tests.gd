@@ -153,7 +153,7 @@ func _test_lingering_data() -> void:
 		var data: CardData = t.card(id)
 		var text := data.build_description(1)
 		t.check(data.is_aimed() and data.linger_turns in [1, 2] and not data.linger_effects.is_empty()
-			and text.contains("Stays %d turn" % data.linger_turns) and text.contains("per second"), "%s stays: %s" % [id, text])
+			and text.contains("Stays %d turn" % data.linger_turns) and text.contains("at the end of each turn"), "%s stays: %s" % [id, text])
 	var merged := CardData.merge_of(t.card("inferno"), t.card("tidal_wave"))
 	t.check(merged.linger_turns == 2 and merged.linger_effects.size() == 2 and merged.linger_element(1) == CardData.Element.WATER,
 		"a merged spell keeps what stays")
@@ -193,8 +193,8 @@ func _test_lingering_fight() -> void:
 		var events := sim.step()
 		hits.append_array(_of(events, "damage").filter(func(e: Dictionary) -> bool: return e["target"] == foe.id))
 		ends.append_array(_of(events, "zone_end"))
-	t.check(hits.size() == 5 and ends.size() == 1 and ends[0]["id"] == zones[0]["id"] and sim.lingering().is_empty(),
-		"once a second for one turn: %d" % hits.size())
+	t.check(hits.size() == 1 and ends.size() == 1 and ends[0]["id"] == zones[0]["id"] and sim.lingering().is_empty(),
+		"once at the end of the turn: %d" % hits.size())
 	t.check(foe.mark == mark, "no marks per tick")
 	var row: Dictionary = sim.source_stats().filter(func(r: Dictionary) -> bool: return r["id"] == &"dark_energy_ball")[0]
 	t.check(row["uses"] == 1 and row["damage"] == 100000 - foe.hp, "all of it is booked on the spell")

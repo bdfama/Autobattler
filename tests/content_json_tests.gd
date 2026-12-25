@@ -81,7 +81,7 @@ func _test_plan() -> void:
 	_find(edited, "heroes", "briarwyn")["unit"]["skills"][1]["status"] = "Burn"
 	_find(edited, "heroes", "briarwyn")["merge_skill"]["values"]["seconds"] = 8
 	edited["rules"]["mult_same"] = 0.3
-	edited["charms"].append({"id": "test_charm", "display_name": "Test", "charge_seconds": 3, "add": 0.1, "text": "+{add}"})
+	edited["charms"].append({"id": "test_charm", "display_name": "Test", "charge_turns": 0.6, "add": 0.1, "text": "+{add}"})
 	edited["relics"] = edited["relics"].slice(1)
 	var steps := content.plan(tree, edited)
 	var names: Array = steps.map(func(s: Dictionary) -> String: return "%s %s %s" % [s["action"], s["id"], s["field"]])

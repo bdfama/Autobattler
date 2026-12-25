@@ -8,17 +8,18 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_phv12")
 status = 4
-stacks = 5
+turns = 1.0
+turns_per_level = 0.2
 
 [resource]
 script = ExtResource("2_1hde8")
 id = &"slime"
 display_name = "Slime"
 element = 1
-block_percent = 25
+block = 1
 art = ExtResource("9_art")
 unit_class = 5
-max_hp = 64
+max_hp = 72
 attack = 8
 attack_interval = 1.2
 ability_name = "Sticky Goo"

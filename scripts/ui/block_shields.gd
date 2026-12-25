@@ -6,7 +6,7 @@ extends Control
 ## a new one pops in. Looks only, on its own clock (advance).
 
 ## The sim still counts Block as an amount. Set to true when it counts attacks stopped.
-const BLOCK_IS_HITS := false
+const BLOCK_IS_HITS := true
 const MAX_SHOWN := 5
 const BREAK_SECONDS := 0.5
 const POP_SECONDS := 0.25

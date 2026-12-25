@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("block_effect")
-amount = 16
-per_level = 12
+amount = 2
+per_level = 1.0
 target = 3
 player_text = true
 
@@ -29,5 +29,4 @@ cost = 0
 art = ExtResource("a")
 flavor_text = "Spare energy, turned into a wall."
 effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
-charge_seconds = 14.0
 in_reward_pool = false

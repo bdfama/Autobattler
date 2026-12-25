@@ -23,5 +23,4 @@ cost = 2
 art = ExtResource("a")
 flavor_text = "One swing that crosses the whole field."
 effects = Array[ExtResource("e")]([SubResource("E0")])
-charge_seconds = 18.0
 in_reward_pool = false

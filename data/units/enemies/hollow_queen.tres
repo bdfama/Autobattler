@@ -28,8 +28,7 @@ copies = 1
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_hq1as")
 status = 4
-stacks = 3
-per_level = 0
+turns = 1.0
 target = 2
 
 [resource]
@@ -37,12 +36,12 @@ script = ExtResource("4_hq3ud")
 id = &"hollow_queen"
 display_name = "Hollow Queen"
 element = 4
-block_percent = 25
+block = 2
 art = ExtResource("7_art")
 board_scale = 1.5
 unit_class = 2
 preferred_zone = 2
-max_hp = 840
+max_hp = 945
 attack = 104
 attack_interval = 1.6
 attack_range = 5

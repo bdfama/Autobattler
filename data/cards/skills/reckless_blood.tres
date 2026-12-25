@@ -10,7 +10,6 @@ display_name = "Reckless Blood"
 kind = 5
 element = 3
 rarity = 1
-max_uses = 0
 bonus_strength = 30
 bonus_stats = {
 "taken": 10

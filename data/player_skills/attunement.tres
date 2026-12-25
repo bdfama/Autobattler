@@ -21,5 +21,4 @@ cost = 0
 art = ExtResource("a")
 flavor_text = "One note, everywhere."
 effects = Array[ExtResource("e")]([SubResource("E0")])
-charge_seconds = 18.0
 in_reward_pool = false

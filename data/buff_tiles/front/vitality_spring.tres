@@ -13,4 +13,4 @@ icon = ExtResource("2")
 text = "Heals 5% max HP each turn."
 mods = {"regen": "regen"}
 rule = &""
-values = {"regen": 1}
+values = {"regen": 5.0}

@@ -8,16 +8,16 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_7dlie")
 status = 4
-stacks = 4
+turns = 1.0
+turns_per_level = 0.2
 
 [resource]
 script = ExtResource("2_pj4m0")
 id = &"skeleton"
 display_name = "Skeleton"
 element = 4
-block_percent = 11
 art = ExtResource("9_art")
-max_hp = 84
+max_hp = 93
 attack = 12
 attack_interval = 1.1
 ability_name = "Rusting Grip"

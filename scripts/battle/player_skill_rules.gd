@@ -56,12 +56,12 @@ func _drop_thorns(sim: BattleSim) -> void:
 		sim.add_status(sim.commander, BattleUnit.Status.THORNS, -stacks)
 
 
-## Raises a fallen hero for some seconds. False when nobody fell.
-func raise(sim: BattleSim, hp_percent: int, seconds: float) -> bool:
+## Raises a fallen hero for some turns. False when nobody fell.
+func raise(sim: BattleSim, hp_percent: int, turns: float) -> bool:
 	var unit := sim.revive(BattleSim.Team.PLAYER, hp_percent)
 	if unit == null:
 		return false
-	_risen[unit] = sim.tick + roundi(seconds * BattleSim.TICKS_PER_SECOND)
+	_risen[unit] = sim.tick + sim.ticks(turns)
 	return true
 
 

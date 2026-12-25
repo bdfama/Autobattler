@@ -8,7 +8,7 @@ extends RefCounted
 ##       merged | pure | alone | mono | purist | led | column, joined with "&".
 ## when: always | opening (first 10 s) | late (after that) | healthy | hurt (half HP) | grow
 ##       (times the stacks) | stacked (with at least one stack).
-## stat: str crit (points) | block (% of max HP as Block, given once when it starts to count) |
+## stat: str crit (points) | block (Block, whole part, given once when it starts to count) |
 ##       hp speed dealt:N basic taken taken:N steal heal heal:N healed shield react status:N
 ##       regenp mregen (%) | regen (% HP per second) | smana (points) | maxmana (%).
 
@@ -18,9 +18,9 @@ const YOU_STEAL := 1.0 / 3.0 ## You deal so much alone that full lifesteal can't
 const MAX_REDUCTION := -50.0
 const FIELDS: Array[String] = ["str", "crit"]
 const DEBUFFS: Array[int] = [BattleUnit.Status.BURN, BattleUnit.Status.POISON, BattleUnit.Status.WEAK,
-	BattleUnit.Status.STUN, BattleUnit.Status.SHOCK]
+	BattleUnit.Status.STUN, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE]
 
-var opening_end: int = BattleSim.OPENING_SECONDS * BattleSim.TICKS_PER_SECOND
+var opening_end: int = roundi(BattleSim.OPENING_TURNS * GameRules.TURN_SECONDS * BattleSim.TICKS_PER_SECOND)
 var _rules: Dictionary = {} ## rule -> values
 var _relic_of: Dictionary = {} ## rule -> RelicData
 var _mods: Array[Dictionary] = [] ## {"who", "when", "stat", "amount", "stacks"}
@@ -101,7 +101,7 @@ func is_opening(sim: BattleSim) -> bool:
 
 
 func _flash(sim: BattleSim, rule: StringName) -> void:
-	if _ready_for(sim, "flash" + rule, 1.0):
+	if _ready_for(sim, "flash" + rule, 0.2):
 		sim.report_relic(_relic_of[rule])
 
 
@@ -125,10 +125,10 @@ func stat_source(sim: BattleSim, unit: BattleUnit, stats: Array[String]) -> Dict
 
 
 ## False when it is still on cooldown for this unit (or the whole fight with NEVER).
-func _ready_for(sim: BattleSim, key: String, seconds: float) -> bool:
+func _ready_for(sim: BattleSim, key: String, turns: float) -> bool:
 	if sim.tick < int(_once.get(key, 0)):
 		return false
-	_once[key] = NEVER if seconds < 0.0 else sim.tick + int(seconds * BattleSim.TICKS_PER_SECOND)
+	_once[key] = NEVER if turns < 0.0 else sim.tick + sim.ticks(turns)
 	return true
 
 
@@ -212,7 +212,7 @@ func setup(sim: BattleSim) -> void:
 			unit.mana = clampi(unit.mana + GameRules.charge_share(int(unit.bonus_of("smana"))), 0, unit.max_mana - 1)
 	if has(&"domino"):
 		for unit in team:
-			if unit.flags["led"] and unit.max_mana > 0:
+			if unit.flags["led"] and unit.max_mana > 0 and not sim.is_silenced(unit):
 				for other in team:
 					if other.cell == unit.cell + Vector2i(0, 1):
 						unit.mana = mini(unit.mana + int(other.mana * val(&"domino", "mana") / 100.0), unit.max_mana - 1)
@@ -387,20 +387,20 @@ func _refresh_unit(sim: BattleSim, unit: BattleUnit) -> void:
 	_give_block(sim, unit)
 
 
-## "block" is a percent of max HP that is handed out once, when it starts to count.
+## "block" is Block (the whole part) that is handed out once, when it starts to count.
 func _give_block(sim: BattleSim, unit: BattleUnit) -> void:
 	if not _started or unit.companion:
 		return
-	var percent := float(unit.bonus.get("block", 0.0))
-	var more := percent - float(unit.bonus_applied.get("block", 0.0))
-	if more <= 0.0:
+	var whole := int(float(unit.bonus.get("block", 0.0)) + 0.001)
+	var more := whole - int(unit.bonus_applied.get("block", 0))
+	if more <= 0:
 		return
-	unit.bonus_applied["block"] = percent
+	unit.bonus_applied["block"] = whole
 	var previous_source := sim._source
 	var source := stat_source(sim, unit, ["block"] as Array[String])
 	if not source.is_empty():
 		sim._source = source
-	sim.gain_block(unit, int(round(unit.max_hp * more / 100.0)))
+	sim.gain_block(unit, more)
 	sim._source = previous_source
 
 
@@ -410,10 +410,10 @@ func _sum(total: Dictionary, stat: String, amount: float) -> void:
 
 func _special_stats(sim: BattleSim, unit: BattleUnit, total: Dictionary, opening: bool, opening_speed: float) -> void:
 	if has(&"singularity") and not opening:
-		_sum(total, "block", opening_speed * val(&"singularity", "convert"))
+		_sum(total, "block", opening_speed * val(&"singularity", "block"))
 		_sum(total, "mregen", opening_speed * val(&"singularity", "convert"))
 	if has(&"metronome"):
-		if (sim.tick / BattleSim.TICKS_PER_SECOND) % 2 == 0:
+		if sim.turn % 2 == 0:
 			_sum(total, "str", val(&"metronome", "strength"))
 		else:
 			_sum(total, "taken", -val(&"metronome", "taken"))
@@ -427,18 +427,18 @@ func _special_stats(sim: BattleSim, unit: BattleUnit, total: Dictionary, opening
 		_sum(total, "str", count * val(&"toxic_asset", "strength"))
 		_sum(total, "steal", count * val(&"toxic_asset", "steal"))
 	if has(&"shield_sword") and unit.block > 0:
-		_sum(total, "str", minf(unit.block * BattleUnit.POINTS_PER_FLAT * val(&"shield_sword", "share") / 100.0, 60.0))
+		_sum(total, "str", minf(unit.block * val(&"shield_sword", "share"), 60.0))
 	if unit.card != null and unit.card.scars > 0 and has(&"veteran"):
 		_sum(total, "block", unit.card.scars * val(&"veteran", "block"))
 	if has(&"sunset") and not opening and not unit.is_commander:
 		var crit := unit.crit_chance - int(unit.bonus_applied.get("crit", 0)) + float(total.get("crit", 0.0))
 		_sum(total, "crit", -crit)
-		_sum(total, "block", crit * val(&"sunset", "convert") / 10.0)
+		_sum(total, "block", crit / maxf(val(&"sunset", "per"), 1.0))
 
 
-func add_timed(sim: BattleSim, unit: BattleUnit, stat: String, amount: float, seconds: float) -> void:
+func add_timed(sim: BattleSim, unit: BattleUnit, stat: String, amount: float, turns: float) -> void:
 	_timed.append({"unit": unit, "stat": stat, "amount": amount, "source": sim.current_source(),
-		"until": NEVER if seconds < 0.0 else sim.tick + int(seconds * BattleSim.TICKS_PER_SECOND)})
+		"until": NEVER if turns < 0.0 else sim.tick + sim.ticks(turns)})
 	_refresh_unit(sim, unit)
 
 
@@ -446,6 +446,7 @@ func add_timed(sim: BattleSim, unit: BattleUnit, stat: String, amount: float, se
 
 func on_start(sim: BattleSim) -> void:
 	_started = true
+	opening_end = sim.ticks(BattleSim.OPENING_TURNS)
 	refresh(sim)
 	var team := _heroes(sim)
 	for relic in rolled:
@@ -466,15 +467,14 @@ func on_start(sim: BattleSim) -> void:
 	if has(&"glass_shield"):
 		var as_glass_shield := _as(sim, &"glass_shield")
 		for unit in team:
-			var amount := roundi(unit.max_hp * val(&"glass_shield", "block") / 100.0)
-			sim.gain_block(unit, amount)
-			unit.flags["glass"] = amount
+			sim.gain_block(unit, int(val(&"glass_shield", "block")))
+			unit.flags["glass"] = unit.block > 0
 		sim.restore_source(as_glass_shield)
 		_flash(sim, &"glass_shield")
 	if has(&"shield_sword"):
 		var as_shield_sword := _as(sim, &"shield_sword")
 		for unit in team:
-			sim.gain_block(unit, roundi(unit.max_hp * val(&"shield_sword", "start") / 100.0))
+			sim.gain_block(unit, int(val(&"shield_sword", "start")))
 		sim.restore_source(as_shield_sword)
 	if has(&"hibernation") and team.size() > 1:
 		var sleeper := team[0]
@@ -482,7 +482,7 @@ func on_start(sim: BattleSim) -> void:
 			if unit.max_hp < sleeper.max_hp:
 				sleeper = unit
 		sleeper.flags["sleep"] = true
-		_encase(sim, sleeper, val(&"hibernation", "seconds"))
+		_encase(sim, sleeper, val(&"hibernation", "turns"))
 		_flash(sim, &"hibernation")
 	if has(&"bio_overclock"):
 		for unit in team:
@@ -491,7 +491,7 @@ func on_start(sim: BattleSim) -> void:
 				sim.heal(unit, roundi(unit.max_hp * val(&"bio_overclock", "heal") / 100.0), unit)
 				sim.restore_source(as_bio_overclock)
 				for foe in _near(sim, unit, 3):
-					sim.add_status(foe, BattleUnit.Status.WEAK, 2)
+					sim.add_status(foe, BattleUnit.Status.WEAK, 1)
 				_flash(sim, &"bio_overclock")
 
 
@@ -509,7 +509,7 @@ func val_or(rule: StringName, key: String) -> float:
 
 func after_jump(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.flags.has("flank") and val(&"flanking", "cost_taken") > 0.0:
-		add_timed(sim, unit, "taken", val(&"flanking", "cost_taken"), 5.0)
+		add_timed(sim, unit, "taken", val(&"flanking", "cost_taken"), 1.0)
 
 
 ## Runs at the start of every tick.
@@ -532,8 +532,9 @@ func on_tick(sim: BattleSim) -> void:
 				sim.cast_hero_skill(unit, echo["skill"], val(&"hourglass", "power") / 100.0)
 				_busy = false
 				_flash(sim, &"hourglass")
-	if sim.tick % BattleSim.TICKS_PER_SECOND == 0 and not sim.finished:
-		_on_second(sim, sim.tick / BattleSim.TICKS_PER_SECOND, opening)
+	# Stats that follow the fight; what runs out with the turn waits for on_turn_end.
+	if sim.tick % BattleSim.TICKS_PER_SECOND == 0 and sim.tick % sim.turn_ticks() != 0 and not sim.finished:
+		_expire_timed(sim)
 
 
 ## The opening is over.
@@ -542,7 +543,7 @@ func _on_late(sim: BattleSim) -> void:
 	if has(&"borrowed_time"):
 		for unit in team:
 			var loss := roundi(unit.max_hp * val(&"borrowed_time", "cost_hp") / 100.0)
-			unit.flags["no_heal"] = sim.tick + int(val(&"borrowed_time", "cost_seconds")) * BattleSim.TICKS_PER_SECOND
+			unit.flags["no_heal"] = sim.tick + sim.ticks(val(&"borrowed_time", "cost_turns"))
 			if loss > 0:
 				sim.lose_hp(unit, loss, "Borrowed time")
 		_flash(sim, &"borrowed_time")
@@ -570,7 +571,17 @@ func _bunker(sim: BattleSim, team: Array[BattleUnit]) -> void:
 		add_timed(sim, unit, "speed", -val(&"bunker", "cost_attacks"), -1.0)
 
 
-func _on_second(sim: BattleSim, second: int, opening: bool) -> void:
+func _expire_timed(sim: BattleSim) -> void:
+	_timed = _timed.filter(func(t: Dictionary) -> bool: return sim.tick < t["until"])
+	refresh(sim)
+
+
+## What relics do once per turn, when it ends.
+func on_turn_end(sim: BattleSim) -> void:
+	if sim.finished:
+		return
+	var turn := sim.turn
+	var opening := is_opening(sim)
 	var team := _heroes(sim)
 	if has(&"sanctuary") and not opening and val_or(&"toxic_asset", "cost_no_cleanse") == 0.0 \
 			and team.any(func(u: BattleUnit) -> bool: return u.data.unit_class == UnitData.UnitClass.CLERIC) \
@@ -578,23 +589,23 @@ func _on_second(sim: BattleSim, second: int, opening: bool) -> void:
 		for unit in team:
 			_cleanse(sim, unit)
 		_flash(sim, &"sanctuary")
-	if has(&"shifting_sands") and second % int(val(&"shifting_sands", "every")) == 0 and team.size() > 1:
+	if has(&"shifting_sands") and turn % int(val(&"shifting_sands", "every")) == 0 and team.size() > 1:
 		var as_shifting_sands := _as(sim, &"shifting_sands")
 		_shuffle(sim, team)
 		sim.restore_source(as_shifting_sands)
-	if has(&"panic_button") and not opening and second % 5 == 0:
+	if has(&"panic_button") and not opening:
 		for unit in sim.units:
 			if unit.is_alive():
 				var key := "taken" if unit.team == BattleSim.Team.ENEMY else "cost_taken"
 				add_timed(sim, unit, "taken", val(&"panic_button", key), -1.0)
 				add_timed(sim, unit, "healed", -val(&"panic_button", "healed"), -1.0)
 		_flash(sim, &"panic_button")
-	if has(&"drone") and second % int(val(&"drone", "every")) == 0:
+	if has(&"drone") and turn % int(val(&"drone", "every")) == 0:
 		for unit in team:
 			if is_type(unit, UnitData.HeroType.MECH):
 				unit.flags["drone"] = true
 		_flash(sim, &"drone")
-	if has(&"overheal") and second % 3 == 0:
+	if has(&"overheal"):
 		for unit in team:
 			var stored: float = unit.flags.get("overheal", 0.0)
 			if stored >= 1.0:
@@ -615,9 +626,8 @@ func _on_second(sim: BattleSim, second: int, opening: bool) -> void:
 		if unit.flags.has("hologram"):
 			sim.lose_hp(unit, maxi(roundi(unit.max_hp * val_or(&"phoenix_chip", "cost_drain") / 100.0), 0), "Hologram")
 		if has(&"shield_sword") and unit.block > 0:
-			unit.block -= int(ceilf(unit.block * val(&"shield_sword", "cost_decay") / 100.0))
-	_timed = _timed.filter(func(t: Dictionary) -> bool: return sim.tick < t["until"])
-	refresh(sim)
+			unit.block = maxi(unit.block - int(val(&"shield_sword", "cost_decay")), 0)
+	_expire_timed(sim)
 
 
 func _shuffle(sim: BattleSim, team: Array[BattleUnit]) -> void:
@@ -627,15 +637,15 @@ func _shuffle(sim: BattleSim, team: Array[BattleUnit]) -> void:
 	cells.append(cells.pop_front())
 	for i in team.size():
 		sim.place_unit(team[i], cells[i])
-		sim.gain_block(team[i], int(val(&"shifting_sands", "block") + team[i].max_hp * 0.1))
-		add_timed(sim, team[i], "crit", val(&"shifting_sands", "crit"), 2.0)
-		team[i].attack_cooldown += int(val(&"shifting_sands", "cost_delay") * BattleSim.TICKS_PER_SECOND)
+		sim.gain_block(team[i], int(val(&"shifting_sands", "block")))
+		add_timed(sim, team[i], "crit", val(&"shifting_sands", "crit"), 1.0)
+		team[i].attack_cooldown += sim.ticks(val(&"shifting_sands", "cost_delay"))
 	_flash(sim, &"shifting_sands")
 
 
 ## An invulnerable hero that nobody targets and that does nothing until it wakes.
-func _encase(sim: BattleSim, unit: BattleUnit, seconds: float) -> void:
-	unit.flags["wake"] = sim.tick + int(seconds * BattleSim.TICKS_PER_SECOND)
+func _encase(sim: BattleSim, unit: BattleUnit, turns: float) -> void:
+	unit.flags["wake"] = sim.tick + sim.ticks(turns)
 	for foe in sim.living(BattleSim.Team.ENEMY):
 		if foe.target == unit:
 			foe.target = null
@@ -645,7 +655,7 @@ func _wake(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.flags.has("sleep"):
 		unit.flags.erase("sleep")
 		var as_hibernation := _as(sim, &"hibernation")
-		sim.gain_block(unit, roundi(unit.max_hp * val(&"hibernation", "block") / 100.0))
+		sim.gain_block(unit, int(val(&"hibernation", "block")))
 		sim.restore_source(as_hibernation)
 		add_timed(sim, unit, "str", val(&"hibernation", "power"), -1.0)
 		if unit.max_mana > 0:
@@ -676,14 +686,14 @@ func save(sim: BattleSim, unit: BattleUnit) -> bool:
 			and _ready_for(sim, "pod", -1.0):
 		unit.hp = 1
 		unit.flags["pod"] = true
-		_encase(sim, unit, val(&"stasis_pod", "seconds"))
+		_encase(sim, unit, val(&"stasis_pod", "turns"))
 		_flash(sim, &"stasis_pod")
 		return true
 	var gone := has(&"overgrowth") and is_type(unit, UnitData.HeroType.NATURE) and val(&"overgrowth", "cost_no_revive") > 0.0
 	if has(&"phoenix_chip") and not gone and _ready_for(sim, "phoenix", -1.0):
 		unit.hp = 1
 		unit.flags["phoenix"] = true
-		_encase(sim, unit, 3.0)
+		_encase(sim, unit, 1.0)
 		_flash(sim, &"phoenix_chip")
 		return true
 	return false
@@ -805,7 +815,7 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			and target.hp < target.max_hp * val(&"bounty", "execute") / (200.0 if target.is_boss else 100.0):
 		var as_bounty := _as(sim, &"bounty")
 		sim.lose_hp(target, target.hp, "Execute", source)
-		add_timed(sim, source, "speed", val(&"bounty", "attacks"), 3.0)
+		add_timed(sim, source, "speed", val(&"bounty", "attacks"), 1.0)
 		sim.restore_source(as_bounty)
 		_flash(sim, &"bounty")
 		return
@@ -818,12 +828,12 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			var as_overcharge := _as(sim, &"overcharge")
 			sim.lose_hp(target, roundi(blocked * val(&"overcharge", "shield") / 100.0), "Overcharge", source)
 			sim.restore_source(as_overcharge)
-	if has(&"cryo") and element == CardData.Element.WATER and target.is_alive() and _ready_for(sim, "cryo" + target.id, 1.0):
+	if has(&"cryo") and element == CardData.Element.WATER and target.is_alive() and _ready_for(sim, "cryo" + target.id, 0.2):
 		var stacks := int(target.flags.get("cryo", 0)) + 1
 		target.flags["cryo"] = stacks % 3
 		if stacks == 3:
-			sim.stun(target, int(val(&"cryo", "seconds") * BattleSim.TICKS_PER_SECOND))
-			sim.add_status(target, BattleUnit.Status.WEAK, 2)
+			sim.stun(target, sim.ticks(val(&"cryo", "turns")))
+			sim.add_status(target, BattleUnit.Status.WEAK, 1)
 			_flash(sim, &"cryo")
 
 
@@ -839,16 +849,15 @@ func _leech(sim: BattleSim, unit: BattleUnit, amount: float) -> void:
 
 
 func _hero_was_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int, blocked: int) -> void:
-	var glass: int = target.flags.get("glass", 0)
-	if glass > 0 and target.block <= 0:
-		target.flags["glass"] = 0
+	if target.flags.get("glass", false) and target.block <= 0:
+		target.flags["glass"] = false
 		target.flags["no_block"] = val(&"glass_shield", "cost_no_block") > 0.0
 		var as_glass := _as(sim, &"glass_shield")
-		_blast(sim, target, glass * val(&"glass_shield", "blast") / 100.0, target.element, 1)
+		_blast(sim, target, target.max_hp * val(&"glass_shield", "blast") / 100.0, target.element, 1)
 		sim.restore_source(as_glass)
 		_flash(sim, &"glass_shield")
 	if has(&"karma") and removed + blocked > target.max_hp * val(&"karma", "limit") / 100.0 and source.is_alive():
-		sim.add_status(source, BattleUnit.Status.WEAK, 5)
+		sim.add_status(source, BattleUnit.Status.WEAK, 1)
 		var as_karma := _as(sim, &"karma")
 		sim.lose_hp(source, roundi((removed + blocked) * val(&"karma", "damage") / 100.0), "Karma", target)
 		sim.restore_source(as_karma)
@@ -861,14 +870,14 @@ func _hero_was_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, remov
 	if not target.is_alive() or sim.finished:
 		return
 	if has(&"nanobloom") and _ready_for(sim, "nano" + target.id, val(&"nanobloom", "every")):
-		var amount := val(&"nanobloom", "block") + target.max_hp * 0.1 + target.level * 4
+		var amount := val(&"nanobloom", "block") + (0.0 if is_opening(sim) else val(&"nanobloom", "late"))
 		var as_nanobloom := _as(sim, &"nanobloom")
-		sim.gain_block(target, roundi(amount * (1.0 if is_opening(sim) else 1.0 + val(&"nanobloom", "late") / 100.0)))
+		sim.gain_block(target, int(amount))
 		sim.restore_source(as_nanobloom)
 	if has(&"last_stand") and target.hp < target.max_hp * val(&"last_stand", "limit") / 100.0 and _ready_for(sim, "last_stand", -1.0):
-		add_timed(sim, target, "block", val(&"last_stand", "block"), val(&"last_stand", "seconds"))
+		add_timed(sim, target, "block", val(&"last_stand", "block"), val(&"last_stand", "turns"))
 		var as_last_stand := _as(sim, &"last_stand")
-		add_timed(sim, target, "regen", val(&"last_stand", "regen"), val(&"last_stand", "seconds"))
+		add_timed(sim, target, "regen", val(&"last_stand", "regen"), val(&"last_stand", "turns"))
 		sim.restore_source(as_last_stand)
 		_flash(sim, &"last_stand")
 
@@ -919,7 +928,7 @@ func _enemy_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 		_flash(sim, &"predator")
 	if has(&"first_blood") and _ready_for(sim, "first_blood", -1.0):
 		for hero in _heroes(sim):
-			add_timed(sim, hero, "speed", val(&"first_blood", "attacks"), val(&"first_blood", "seconds"))
+			add_timed(sim, hero, "speed", val(&"first_blood", "attacks"), val(&"first_blood", "turns"))
 			sim.add_mana(hero, GameRules.charge_share(int(val(&"first_blood", "mana"))))
 		_flash(sim, &"first_blood")
 	if has(&"adrenaline") and is_opening(sim):
@@ -927,8 +936,8 @@ func _enemy_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 			for hero in _heroes(sim):
 				add_timed(sim, hero, "speed", val(&"adrenaline", "attacks"), -1.0)
 		_once["opening_kill"] = NEVER
-		var limit := (BattleSim.OPENING_SECONDS + int(val(&"adrenaline", "max"))) * BattleSim.TICKS_PER_SECOND
-		opening_end = mini(opening_end + int(val(&"adrenaline", "seconds") * BattleSim.TICKS_PER_SECOND), limit)
+		var limit := sim.ticks(BattleSim.OPENING_TURNS + val(&"adrenaline", "max"))
+		opening_end = mini(opening_end + sim.ticks(val(&"adrenaline", "turns")), limit)
 		_flash(sim, &"adrenaline")
 	var next := _nearest(sim, unit, BattleSim.Team.ENEMY)
 	var poison := unit.get_status(BattleUnit.Status.POISON)
@@ -959,7 +968,7 @@ func _hero_died(sim: BattleSim, unit: BattleUnit) -> void:
 				add_timed(sim, hero, "block", val(&"scrap", "block"), -1.0)
 				sim.add_mana(hero, int(unit.mana * val(&"scrap", "share") / 100.0))
 			else:
-				add_timed(sim, hero, "healed", -val(&"scrap", "cost_healed"), 3.0)
+				add_timed(sim, hero, "healed", -val(&"scrap", "cost_healed"), 1.0)
 		_flash(sim, &"scrap")
 	if has(&"martyr"):
 		refresh(sim)
@@ -969,14 +978,14 @@ func _hero_died(sim: BattleSim, unit: BattleUnit) -> void:
 		for foe in _near(sim, unit, 2):
 			sim.relic_damage(unit, foe, roundi(unit.max_hp * val(&"overgrowth", "damage") / 100.0), CardData.Element.EARTH)
 			if foe.is_alive() and not sim.finished:
-				sim.add_status(foe, BattleUnit.Status.STUN, HeroSkill.STUN_SECONDS)
+				sim.add_status(foe, BattleUnit.Status.STUN, GameRules.stun_units(HeroSkill.STUN_TURNS))
 				sim.add_status(foe, BattleUnit.Status.POISON, int(val(&"overgrowth", "poison")))
 		sim.restore_source(as_overgrowth)
 		_flash(sim, &"overgrowth")
 	if has(&"tether") and unit.id == String(_once.get("strong", "")):
 		var weak := sim.find_unit(String(_once["weak"]))
 		if weak != null and weak.is_alive():
-			sim.add_status(weak, BattleUnit.Status.WEAK, int(val(&"tether", "cost_seconds")))
+			sim.add_status(weak, BattleUnit.Status.WEAK, int(val(&"tether", "cost_turns")))
 
 
 # ---------------------------------------------------------------- healing, block, status, mana
@@ -999,14 +1008,14 @@ func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 	if has(&"overheal") and not target.is_commander:
 		target.flags["overheal"] = float(target.flags.get("overheal", 0.0)) + maxi(result - (target.max_hp - target.hp), 0)
 	if has(&"symbiotic") and source.data != null and source.team == BattleSim.Team.PLAYER and is_type(source, UnitData.HeroType.NATURE) \
-			and result > 0 and _ready_for(sim, "spore" + source.id, 3.0):
+			and result > 0 and _ready_for(sim, "spore" + source.id, 0.6):
 		var friend: BattleUnit = null
 		for hero in _heroes(sim):
 			if hero != source and is_type(hero, UnitData.HeroType.MECH) and (friend == null
 					or sim.cells_apart(hero.cell, source.cell) < sim.cells_apart(friend.cell, source.cell)):
 				friend = hero
 		if friend != null:
-			add_timed(sim, friend, "speed", val(&"symbiotic", "attacks"), 4.0)
+			add_timed(sim, friend, "speed", val(&"symbiotic", "attacks"), 1.0)
 			_cleanse(sim, friend)
 			_flash(sim, &"symbiotic")
 	return result
@@ -1029,7 +1038,8 @@ func block_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount
 	if target.flags.get("alone", false) and source != null and source != target and source.data != null \
 			and source.data.unit_class == UnitData.UnitClass.CLERIC and val_or(&"lonely_wolf", "cost_no_heal") > 0.0:
 		return 0
-	return maxi(int(round(amount * (1.0 + (source if source != null else target).bonus_of("shield") / 100.0))), 0)
+	# "shield" bonus: every gift of Block is 1 bigger.
+	return amount + 1 if amount > 0 and (source if source != null else target).bonus_of("shield") > 0.0 else amount
 
 
 ## Stacks that really land (0 = none).
@@ -1048,13 +1058,13 @@ func status_stacks(sim: BattleSim, source: BattleUnit, target: BattleUnit, statu
 	if has(&"berserk") and status == BattleUnit.Status.WEAK:
 		return 0
 	if has(&"status_mirror"):
-		if status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.STUN] \
+		if status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN] \
 				and source != null and source.team == BattleSim.Team.ENEMY and _ready_for(sim, "mirror" + target.id, -1.0):
 			sim.add_status(source, status, stacks)
 			_flash(sim, &"status_mirror")
 			return 0
 		if _once.has("mirror" + target.id):
-			return int(ceilf(stacks * (1.0 + val(&"status_mirror", "cost_longer") / 100.0)))
+			return int(round(stacks * (1.0 + val(&"status_mirror", "cost_longer") / 100.0)))
 	return stacks
 
 
@@ -1095,9 +1105,9 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 	if has(&"photosynthesis") and element == CardData.Element.LIGHT:
 		var as_photosynthesis := _as(sim, &"photosynthesis")
 		for hero in _heroes(sim):
-			if is_type(hero, UnitData.HeroType.NATURE) and _ready_for(sim, "photo" + hero.id, 4.0):
-				add_timed(sim, hero, "regen", val(&"photosynthesis", "regen"), 5.0)
-				add_timed(sim, hero, "mregen", val(&"photosynthesis", "mana"), 5.0)
+			if is_type(hero, UnitData.HeroType.NATURE) and _ready_for(sim, "photo" + hero.id, 1.0):
+				add_timed(sim, hero, "regen", val(&"photosynthesis", "regen"), 1.0)
+				add_timed(sim, hero, "mregen", val(&"photosynthesis", "mana"), 1.0)
 		sim.restore_source(as_photosynthesis)
 		_flash(sim, &"photosynthesis")
 	if has(&"cross_wire") and unit.is_merged() and unit.card != null:
@@ -1119,9 +1129,9 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 	if _busy:
 		return
 	if has(&"hourglass") and _ready_for(sim, "echo" + unit.id, -1.0):
-		_echoes.append({"tick": sim.tick + 2 * BattleSim.TICKS_PER_SECOND, "unit": unit, "skill": skill})
+		_echoes.append({"tick": sim.tick + sim.ticks(0.4), "unit": unit, "skill": skill})
 	if has(&"debt") and _ready_for(sim, "debt" + unit.id, -1.0) and val(&"debt", "cost_mana") > 0.0:
-		add_timed(sim, unit, "mregen", -val(&"debt", "cost_mana"), val(&"debt", "cost_seconds"))
+		add_timed(sim, unit, "mregen", -val(&"debt", "cost_mana"), val(&"debt", "cost_turns"))
 
 
 func can_react(unit: BattleUnit) -> bool:
@@ -1149,19 +1159,19 @@ func on_reaction(sim: BattleSim, source: BattleUnit, target: BattleUnit, combo: 
 	if has(&"thief") and target.is_alive() and not source.is_commander:
 		source.flags["thief"] = int(target.element)
 		source.flags["thief_foe"] = target.id
-		source.flags["thief_until"] = sim.tick + int(val(&"thief", "seconds")) * BattleSim.TICKS_PER_SECOND
-		add_timed(sim, source, "taken", val(&"thief", "cost_taken"), val(&"thief", "seconds"))
+		source.flags["thief_until"] = sim.tick + sim.ticks(val(&"thief", "turns"))
+		add_timed(sim, source, "taken", val(&"thief", "cost_taken"), val(&"thief", "turns"))
 		_flash(sim, &"thief")
 	if has(&"steam_engine") and combo.id == &"steam_blast":
 		for hero in _heroes(sim):
-			add_timed(sim, hero, "mregen", val(&"steam_engine", "mana"), val(&"steam_engine", "seconds"))
-			add_timed(sim, hero, "taken", -val(&"steam_engine", "taken"), val(&"steam_engine", "seconds"))
+			add_timed(sim, hero, "mregen", val(&"steam_engine", "mana"), val(&"steam_engine", "turns"))
+			add_timed(sim, hero, "taken", -val(&"steam_engine", "taken"), val(&"steam_engine", "turns"))
 		_flash(sim, &"steam_engine")
 	if has(&"overgrowth_static") and combo.id == &"dawn_bloom" and target.is_alive():
 		var as_overgrowth_static := _as(sim, &"overgrowth_static")
 		sim.relic_damage(source, target, roundi(val(&"overgrowth_static", "damage") + 10 * source.level), CardData.Element.LIGHT)
 		if target.is_alive() and not sim.finished:
-			sim.add_status(target, BattleUnit.Status.STUN, int(val(&"overgrowth_static", "stun")))
+			sim.add_status(target, BattleUnit.Status.STUN, GameRules.stun_units(val(&"overgrowth_static", "stun")))
 		sim.restore_source(as_overgrowth_static)
 		_flash(sim, &"overgrowth_static")
 
@@ -1188,8 +1198,8 @@ func intercept(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> bool:
 		return false
 	_move_next_to(sim, unit, guard)
 	unit.target = guard
-	sim.add_status(unit, BattleUnit.Status.STUN, int(val(&"anchor_vine", "stun")))
-	sim.add_status(unit, BattleUnit.Status.SHOCK, int(val(&"anchor_vine", "seconds")))
+	sim.add_status(unit, BattleUnit.Status.STUN, GameRules.stun_units(val(&"anchor_vine", "stun")))
+	sim.add_status(unit, BattleUnit.Status.SHOCK, int(val(&"anchor_vine", "turns")))
 	_flash(sim, &"anchor_vine")
 	return true
 

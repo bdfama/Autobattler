@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"regen": 1.0, "block": 45.0, "cost_attacks": 0.5}
+values = {"regen": 5.0, "block": 2.0, "cost_attacks": 0.5}
 mods = Array[Dictionary]([{"who": "all", "when": "late", "stat": "regen", "value": "regen"}, {"who": "all", "when": "late", "stat": "block", "value": "block"}, {"who": "all", "when": "opening", "stat": "speed", "value": "-cost_attacks"}])
-text = "After 2 turns: heal {regen}% of max HP five times per turn and gain Block equal to {block}% of max HP. First 2 turns: {-cost_attacks}."
+text = "After 2 turns: heal {regen}% of max HP every turn and gain {block} Block. First 2 turns: {-cost_attacks}."
 growth = 0
 max_stacks = 0
 needs = ""

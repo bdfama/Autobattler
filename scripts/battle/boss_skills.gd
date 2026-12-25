@@ -148,7 +148,7 @@ func _cast(sim: BattleSim, skill: BossSkillData) -> void:
 func _shatter_chain(sim: BattleSim, skill: BossSkillData) -> void:
 	if sim.mult.value() <= skill.value("floor") + BattleSim.AIM_EPSILON:
 		_begin(sim, skill, [boss], STUMBLE)
-		sim.add_mod(boss, "boss_skill:stumble", {"taken": skill.value("taken")}, _seconds(sim, skill))
+		sim.add_mod(boss, "boss_skill:stumble", {"taken": skill.value("taken")}, skill.value("turns"))
 		return
 	_begin(sim, skill, [])
 	sim.mult.shatter()
@@ -159,7 +159,7 @@ func _duel(sim: BattleSim, skill: BossSkillData) -> void:
 	_begin(sim, skill, [target])
 	_hit(sim, skill, target)
 	if not target.is_commander:
-		sim.add_status(target, BattleUnit.Status.WEAK, roundi(_seconds(sim, skill)))
+		sim.add_status(target, BattleUnit.Status.WEAK, int(skill.value("turns")))
 
 
 func _burning_wings(sim: BattleSim, skill: BossSkillData) -> void:
@@ -201,7 +201,7 @@ func _molten_shell(sim: BattleSim, skill: BossSkillData) -> void:
 	_begin(sim, skill, targets)
 	for target in targets:
 		_hit(sim, skill, target)
-	sim.add_mod(boss, "boss_skill:shell", {"taken": skill.value("taken")}, _seconds(sim, skill))
+	sim.add_mod(boss, "boss_skill:shell", {"taken": skill.value("taken")}, skill.value("turns"))
 
 
 ## Holds through the next planning; ties: the element played first.
@@ -281,10 +281,6 @@ func _begin(sim: BattleSim, skill: BossSkillData, targets: Array, result: String
 
 func _hit(sim: BattleSim, skill: BossSkillData, target: BattleUnit, times: int = 1) -> void:
 	sim.deal_damage(boss, target, boss.attack * skill.value("power") / 100.0 * times)
-
-
-func _seconds(sim: BattleSim, skill: BossSkillData) -> float:
-	return skill.value("turns") * sim.turn_ticks() / BattleSim.TICKS_PER_SECOND
 
 
 ## Every hero; You when there is none.

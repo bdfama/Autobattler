@@ -10,9 +10,9 @@ display_name = "Iron Tile"
 zone = 0
 tier = 1
 icon = ExtResource("2")
-text = "Starts with Block equal to {block_percent}% of max HP."
+text = "Starts with {block} Block."
 mods = {}
 rule = &"start_block"
 values = {
-"block_percent": 15
+"block": 1
 }

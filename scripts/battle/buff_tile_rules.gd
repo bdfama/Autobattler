@@ -108,7 +108,7 @@ func on_start(sim: BattleSim) -> void:
 		_report(sim, unit)
 		if unit.tile.rule == &"start_block":
 			var credited := _credit(sim, unit)
-			sim.gain_block(unit, roundi(_value(unit, "block") + unit.max_hp * _value(unit, "block_percent") / 100.0))
+			sim.gain_block(unit, int(_value(unit, "block")))
 			sim._source = credited
 
 
@@ -137,8 +137,8 @@ func on_tick(sim: BattleSim) -> void:
 		sim.cast_all(unit, echo)
 
 
-## Once per second, before statuses tick.
-func on_second(sim: BattleSim) -> void:
+## When a turn ends, before statuses work.
+func on_turn_end(sim: BattleSim) -> void:
 	for unit in _heroes:
 		if sim.finished:
 			return
@@ -234,7 +234,7 @@ func begin_cast(sim: BattleSim, unit: BattleUnit, echo: Dictionary) -> Dictionar
 				_cast["crit"] = true
 				_report(sim, unit)
 		&"echo":
-			_echoes.append({"tick": sim.tick + int(round(_value(unit, "seconds") * BattleSim.TICKS_PER_SECOND)),
+			_echoes.append({"tick": sim.tick + sim.ticks(_value(unit, "turns")),
 				"unit": unit, "skill": unit.next_skill if not unit.hero_skills.is_empty() else -1})
 	return previous
 
@@ -378,7 +378,7 @@ func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: in
 
 ## Less damage in the opening.
 func guarded(sim: BattleSim, target: BattleUnit, amount: int) -> int:
-	if _has(target, &"opening_guard") and sim.tick < _value(target, "seconds") * BattleSim.TICKS_PER_SECOND:
+	if _has(target, &"opening_guard") and sim.tick < sim.ticks(_value(target, "turns")):
 		return int(round(amount * (1.0 - _value(target, "less") / 100.0)))
 	return amount
 
@@ -458,7 +458,7 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 		return
 	match unit.tile.rule:
 		&"slow_hit":
-			sim.add_mod(foe, SLOW_KEY, {"speed": -_value(unit, "slow_attacks")}, _value(unit, "seconds"))
+			sim.add_mod(foe, SLOW_KEY, {"speed": -_value(unit, "slow_attacks")}, _value(unit, "turns"))
 		&"super_toxin":
 			var caster := sim._caster
 			sim._caster = unit
@@ -499,7 +499,7 @@ func save(sim: BattleSim, unit: BattleUnit) -> void:
 			if unit.is_alive():
 				return
 			unit.flags["t_saved"] = true
-			unit.flags["t_undying"] = sim.tick + int(round(_value(unit, "seconds") * BattleSim.TICKS_PER_SECOND))
+			unit.flags["t_undying"] = sim.tick + sim.ticks(_value(unit, "turns"))
 			unit.hp = 1
 			_report(sim, unit)
 		&"rewind":
@@ -515,21 +515,21 @@ func save(sim: BattleSim, unit: BattleUnit) -> void:
 
 ## True while healing above full HP still does something for this hero.
 func overheals(unit: BattleUnit) -> bool:
-	return _has(unit, &"overheal_block") and unit.block < roundi(unit.max_hp * _value(unit, "cap") / 100.0)
+	return _has(unit, &"overheal_block") and not unit.flags.has("overheal_block")
 
 
 ## Turns overheal into block; returns what is left of it.
 func overheal(sim: BattleSim, unit: BattleUnit, over: int) -> int:
 	if over <= 0 or not overheals(unit):
 		return over
-	var gain := mini(over, roundi(unit.max_hp * _value(unit, "cap") / 100.0) - unit.block)
-	unit.block += gain
-	unit.stats["shield"] += gain
+	unit.flags["overheal_block"] = true
+	unit.block += 1
+	unit.stats["shield"] += 1
 	var credited := _credit(sim, unit)
-	sim._booked(unit)["shield"] += gain
+	sim._booked(unit)["shield"] += 1
 	sim._source = credited
-	sim._emit("block", {"target": unit.id, "amount": gain, "block": unit.block})
-	return over - gain
+	sim._emit("block", {"target": unit.id, "amount": 1, "block": unit.block})
+	return 0
 
 
 # ---------------------------------------------------------------- deaths

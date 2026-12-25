@@ -10,7 +10,6 @@ display_name = "Iron Body"
 kind = 5
 element = 6
 rarity = 0
-max_uses = 0
 bonus_hp_percent = 15
 flavor_text = "Built to last."
 art = ExtResource("art")

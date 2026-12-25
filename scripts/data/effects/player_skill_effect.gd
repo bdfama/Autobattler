@@ -3,7 +3,7 @@ extends Effect
 ## The Player skills with a rule of their own (PlayerSkillRules).
 
 enum Mode {
-	LAST_ORDER, ## A fallen hero gets up with `amount`% HP for `seconds`.
+	LAST_ORDER, ## A fallen hero gets up with `amount`% HP for `turns`.
 	THORNS, ## `amount` Thorns on You until you are hit.
 	SHIELD_WALL, ## `amount` block for the front row, or the front-most heroes.
 	ECHO, ## The next spell from the hand goes off twice.
@@ -13,7 +13,7 @@ enum Mode {
 @export var mode: Mode = Mode.ECHO
 @export var amount: int = 0
 @export var per_level: int = 0
-@export var seconds: float = 4.0
+@export var turns: float = 1.0
 
 
 func _init() -> void:
@@ -27,7 +27,7 @@ func get_amount(level: int) -> int:
 func apply(sim: BattleSim, _source: BattleUnit, level: int, _focus: BattleUnit = null) -> void:
 	match mode:
 		Mode.LAST_ORDER:
-			sim.skill_rules.raise(sim, get_amount(level), seconds)
+			sim.skill_rules.raise(sim, get_amount(level), turns)
 		Mode.THORNS:
 			sim.skill_rules.guard(sim, get_amount(level))
 		Mode.SHIELD_WALL:
@@ -56,7 +56,7 @@ func _front_row(sim: BattleSim) -> Array[BattleUnit]:
 func describe(level: int) -> String:
 	match mode:
 		Mode.LAST_ORDER:
-			return "A fallen hero rises with %d%% HP and fights on for %s" % [get_amount(level), GameRules.duration_text(seconds)]
+			return "A fallen hero rises with %d%% HP and fights on for %s" % [get_amount(level), GameRules.duration_text(turns)]
 		Mode.THORNS:
 			return "Gain %d Thorns until you are hit" % get_amount(level)
 		Mode.SHIELD_WALL:

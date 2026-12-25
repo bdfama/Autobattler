@@ -152,4 +152,4 @@ static func spot_text(spot: Spot, rules: GameRules = null) -> String:
 	match spot:
 		Spot.MIRE:
 			return "%s." % GameRules.attacks_text(-rules.spot_mire_attacks)
-	return "Loses %d%% of max HP per second." % rules.spot_ember_percent
+	return "Loses %d%% of max HP every turn." % rules.spot_ember_percent

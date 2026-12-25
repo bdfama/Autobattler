@@ -46,7 +46,7 @@ func _test_gear_stats() -> void:
 	var plain := _fighter(hero)
 	var body := _fighter(hero, ["iron_body"])
 	t.check(body.max_hp == plain.max_hp + roundi(plain.max_hp * 0.15) and body.hp == body.max_hp, "Iron Body: %d HP" % body.max_hp)
-	t.check(_fighter(hero, ["stone_skin"]).block_percent == plain.block_percent + 12, "Stone Skin: Block at the start")
+	t.check(_fighter(hero, ["stone_skin"]).start_block == plain.start_block + 1, "Stone Skin: Block at the start")
 	t.check(_fighter(hero, ["spiked_shell"]).get_status(BattleUnit.Status.THORNS) == 3, "Spiked Shell: Thorns")
 	var oath := _fighter(hero, ["guardians_oath"])
 	t.check(oath.mod_of("taken") == -10.0 and oath.strength_total() == plain.strength_total() - 10, "Guardian's Oath: less damage, less Strength")
@@ -59,8 +59,8 @@ func _test_gear_stats() -> void:
 func _test_defense() -> void:
 	for unit_class: int in [UnitData.UnitClass.SENTINEL, UnitData.UnitClass.CLERIC]:
 		var hero_class: HeroClassData = _class_hero(unit_class).unit.hero_class
-		t.check(hero_class.defense_factor > 1.0 and HeroSkill.shield_amount(hero_class, 100.0, 1.0)
-			== roundi(100.0 * hero_class.defense_factor * hero_class.support_share), "more Block from skills")
+		t.check(hero_class.skill_block == 1 and HeroSkill.shield_count(hero_class, 4, 1)
+			== int(HeroSkill.TEMPLATES[4]["shield"]) + 1, "more Block from skills")
 
 
 func _test_skill_power() -> void:

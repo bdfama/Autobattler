@@ -14,7 +14,7 @@ static var worlds: int = 2
 ## Also what BossRules matches on.
 @export var id: StringName
 @export var display_name: String = ""
-## Full text per form; `{key}` is replaced by that form's entry of `values`, "seconds" and "stun"
+## Full text per form; `{key}` is replaced by that form's entry of `values`, "turns" and "stun"
 ## as whole turns ("6 turns").
 @export var texts: Array[String] = []
 ## Key -> one number per form.
@@ -46,7 +46,7 @@ func text(act: int) -> String:
 	var numbers := {}
 	for key: String in values:
 		var number := value(key, act)
-		if key in ["seconds", "stun"]:
+		if key in ["turns", "stun"]:
 			numbers[key] = GameRules.turns_text(number)
 		else:
 			numbers[key] = str(int(number)) if is_equal_approx(number, roundf(number)) else str(number)

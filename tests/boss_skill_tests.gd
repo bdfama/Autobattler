@@ -38,6 +38,7 @@ func _sim(id: StringName, act: int, heroes: int = 2) -> BattleSim:
 	for unit in sim.living(BattleSim.Team.PLAYER):
 		unit.max_hp = 1000000
 		unit.hp = unit.max_hp
+		unit.block = 0
 	if heroes > 1:
 		sim.living(BattleSim.Team.PLAYER)[1].attack = 99999
 	return sim
@@ -125,7 +126,7 @@ func _test_champion() -> void:
 	var strong: BattleUnit = _heroes(sim)[1]
 	_cast(sim, &"duel")
 	t.check(_hurt(strong) > 0 and _hurt(_heroes(sim)[0]) == 0, "Challenge hits the strongest hero")
-	t.check(strong.get_status(BattleUnit.Status.WEAK) == 5, "and leaves it Weak for a turn")
+	t.check(strong.get_status(BattleUnit.Status.WEAK) == 1, "and leaves it Weak for a turn")
 	var hp := boss.hp
 	var strength := boss.strength_total()
 	_cast(sim, &"burning_wings")
@@ -183,7 +184,7 @@ func _test_queen() -> void:
 	sim = _sim(&"hollow_queen", 3)
 	var strong: BattleUnit = _heroes(sim)[1]
 	_cast(sim, &"cold_grip")
-	t.check(strong.stun_ticks == 50 and _hurt(strong) > 0, "Cold Grip stuns the strongest")
+	t.check(strong.stun_ticks == 50 and _hurt(strong) > 0, "Cold Grip stuns the strongest: %d" % strong.stun_ticks)
 	sim = _sim(&"hollow_queen", 3)
 	_cast(sim, &"last_toll")
 	var three := _hurt(_heroes(sim)[0])

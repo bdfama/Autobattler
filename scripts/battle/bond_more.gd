@@ -11,33 +11,33 @@ const FOX_GAP := BattleSim.TICKS_PER_SECOND
 static func cast(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var data: BondData = made["data"]
-	var seconds := data.value("seconds")
+	var turns := data.value("turns")
 	match data.id:
 		&"bloom_engine":
 			_spare_parts(bonds, sim, made)
 		&"cryo_frame":
-			bonds._announce(sim, made, [unit], [unit.cell], seconds)
-			bonds._last(sim, made, &"cold", seconds)["frozen"] = {}
+			bonds._announce(sim, made, [unit], [unit.cell], turns)
+			bonds._last(sim, made, &"cold", turns)["frozen"] = {}
 		&"gloomorchid":
 			_waltz(bonds, sim, made)
 		&"gravemind_unit":
 			_two_minds(bonds, sim, made)
 		&"hellcoil":
-			bonds._announce(sim, made, [unit], [unit.cell], seconds)
-			bonds._last(sim, made, &"throttle", seconds)["stacks"] = 0
+			bonds._announce(sim, made, [unit], [unit.cell], turns)
+			bonds._last(sim, made, &"throttle", turns)["stacks"] = 0
 		&"lumenleaf":
 			_ovation(bonds, sim, made)
 		&"nightivy":
 			_one_breath(bonds, sim, made)
 		&"sporeveil":
-			bonds._announce(sim, made, [unit], [unit.cell], seconds)
-			var fox := bonds._last(sim, made, &"fox", seconds)
+			bonds._announce(sim, made, [unit], [unit.cell], turns)
+			var fox := bonds._last(sim, made, &"fox", turns)
 			fox["left"] = int(data.value("count"))
 			fox["queue"] = []
 			fox["struck"] = {} ## Enemy id -> tick of its last charge.
 		&"stormpiercer":
-			bonds._announce(sim, made, [unit], [unit.cell], seconds)
-			bonds._last(sim, made, &"blind", seconds)
+			bonds._announce(sim, made, [unit], [unit.cell], turns)
+			bonds._last(sim, made, &"blind", turns)
 		&"tidebloom":
 			_high_tide(bonds, sim, made)
 		&"titan_relay":
@@ -49,27 +49,27 @@ static func cast(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
 
 
 static func _spare_parts(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
-	var seconds: float = made["data"].value("seconds")
+	var turns: float = made["data"].value("turns")
 	var heroes := sim.living(BattleSim.Team.PLAYER)
-	bonds._announce(sim, made, heroes, bonds._cells(heroes), seconds)
+	bonds._announce(sim, made, heroes, bonds._cells(heroes), turns)
 	var holders: Array[BattleUnit] = heroes.duplicate()
 	holders.append(sim.commander)
 	var given: Dictionary = {}
 	for holder in holders:
 		var before := holder.block
-		sim.gain_block(holder, bonds._amount(made, "shield_power"))
+		sim.gain_block(holder, int(made["data"].value("block")))
 		given[holder] = holder.block - before
-	bonds._last(sim, made, &"spare", seconds)["given"] = given
+	bonds._last(sim, made, &"spare", turns)["given"] = given
 
 
 static func _waltz(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	var foes := bonds._strongest(sim, 1)
-	var seconds: float = made["data"].value("seconds")
+	var turns: float = made["data"].value("turns")
 	if not foes.is_empty() and foes[0].is_boss:
-		seconds /= 2.0
-	bonds._announce(sim, made, foes, bonds._cells(foes), seconds)
-	var effect := bonds._last(sim, made, &"waltz", 0.0 if foes.is_empty() else seconds)
+		turns /= 2.0
+	bonds._announce(sim, made, foes, bonds._cells(foes), turns)
+	var effect := bonds._last(sim, made, &"waltz", 0.0 if foes.is_empty() else turns)
 	effect["foe"] = null if foes.is_empty() else foes[0]
 	if foes.is_empty():
 		return
@@ -79,18 +79,14 @@ static func _waltz(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
 
 
 static func _two_minds(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
-	var seconds: float = made["data"].value("seconds")
+	var turns: float = made["data"].value("turns")
 	var foes := bonds._strongest(sim, 2)
-	bonds._announce(sim, made, foes, bonds._cells(foes), seconds)
-	var effect := bonds._last(sim, made, &"minds", seconds)
+	bonds._announce(sim, made, foes, bonds._cells(foes), turns)
+	var effect := bonds._last(sim, made, &"minds", turns)
 	var minds: Dictionary = {} ## Enemy -> tick it is itself again.
-	var last := sim.tick
 	for foe in foes:
-		var length := seconds / 2.0 if foe.is_boss else seconds
-		minds[foe] = sim.tick + int(round(length * BattleSim.TICKS_PER_SECOND))
-		last = maxi(last, minds[foe])
+		minds[foe] = sim.tick + sim.ticks(turns / 2.0 if foe.is_boss else turns)
 	effect["minds"] = minds
-	effect["until"] = last
 
 
 static func _ovation(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
@@ -112,20 +108,20 @@ static func _ovation(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void
 
 
 static func _one_breath(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
-	var seconds: float = made["data"].value("seconds")
+	var turns: float = made["data"].value("turns")
 	var foes := bonds._open_foes(sim)
-	bonds._announce(sim, made, foes, bonds._cells(foes), seconds)
-	var effect := bonds._last(sim, made, &"breath", seconds)
+	bonds._announce(sim, made, foes, bonds._cells(foes), turns)
+	var effect := bonds._last(sim, made, &"breath", turns)
 	effect["start"] = sim.tick
 	effect["fired"] = 0
 	for foe in foes:
-		sim.stun(foe, int(round(seconds * BattleSim.TICKS_PER_SECOND)))
+		sim.stun(foe, sim.ticks(turns))
 
 
 static func _high_tide(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
 	var heroes := sim.living(BattleSim.Team.PLAYER)
 	bonds._announce(sim, made, heroes, bonds._cells(heroes), 0.0)
-	var from := sim.tick - int(round(made["data"].value("seconds") * BattleSim.TICKS_PER_SECOND))
+	var from := sim.tick - sim.ticks(made["data"].value("turns"))
 	var holders: Array[BattleUnit] = heroes.duplicate()
 	holders.append(sim.commander)
 	for holder in holders:
@@ -140,16 +136,16 @@ static func _high_tide(bonds: BondRules, sim: BattleSim, made: Dictionary) -> vo
 
 static func _stand_tall(bonds: BondRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
-	var seconds: float = made["data"].value("seconds")
+	var turns: float = made["data"].value("turns")
 	var more: float = made["data"].value("more")
-	bonds._announce(sim, made, [unit], [unit.cell], seconds)
-	var effect := bonds._last(sim, made, &"tall", seconds)
+	bonds._announce(sim, made, [unit], [unit.cell], turns)
+	var effect := bonds._last(sim, made, &"tall", turns)
 	effect["added"] = int(round(more))
 	unit.strength += int(effect["added"])
 	sim._emit("buff", {"target": unit.id, "text": "+%d Strength" % int(more)})
 
 
-## High Tide: the HP of your side once per second.
+## High Tide: notes the HP of your side over the fight.
 static func note(bonds: BondRules, sim: BattleSim) -> void:
 	var holders: Array[BattleUnit] = sim.living(BattleSim.Team.PLAYER)
 	holders.append(sim.commander)
@@ -164,8 +160,7 @@ static func note(bonds: BondRules, sim: BattleSim) -> void:
 static func tick(bonds: BondRules, sim: BattleSim, effect: Dictionary) -> void:
 	match effect["kind"]:
 		&"minds":
-			if sim.tick >= effect["next"]:
-				effect["next"] += BattleSim.TICKS_PER_SECOND
+			if sim.tick % sim.turn_ticks() == 0:
 				_quarrel(bonds, sim, effect)
 			var minds: Dictionary = effect["minds"]
 			if not minds.keys().any(func(u: BattleUnit) -> bool: return u.is_alive()):
@@ -187,13 +182,14 @@ static func _quarrel(bonds: BondRules, sim: BattleSim, effect: Dictionary) -> vo
 	# All amounts first, so both hit at the same time.
 	var hits: Array = []
 	for foe: BattleUnit in minds:
-		if not foe.is_alive() or sim.tick > minds[foe] or foe.flags.has("wake"):
+		# A boss is itself again halfway, so it takes half the blow.
+		if not foe.is_alive() or foe.flags.has("wake"):
 			continue
 		var other := foe
 		for partner: BattleUnit in minds:
 			if partner != foe and partner.is_alive():
 				other = partner
-		hits.append([foe, maxi(int(round(other.attack * percent / 100.0)), 1), int(other.element)])
+		hits.append([foe, maxi(int(round(other.attack * percent / 100.0 * (0.5 if foe.is_boss else 1.0))), 1), int(other.element)])
 	if hits.is_empty():
 		return
 	var targets := hits.map(func(h: Array) -> BattleUnit: return h[0])
@@ -251,7 +247,7 @@ static func end(bonds: BondRules, sim: BattleSim, effect: Dictionary) -> void:
 					continue
 				holder.block -= left
 				sim._emit("block", {"target": holder.id, "amount": -left, "block": holder.block})
-				sim.heal(holder, left, unit)
+				sim.heal(holder, int(round(left * holder.max_hp * made["data"].value("heal") / 100.0)), unit)
 		&"waltz":
 			var foe: BattleUnit = effect["foe"]
 			if foe == null:
@@ -279,7 +275,7 @@ static func struck(bonds: BondRules, sim: BattleSim, source: BattleUnit) -> void
 	var cold := bonds._of(&"cold")
 	if not cold.is_empty() and not cold["frozen"].has(source):
 		var made: Dictionary = cold["cast"]
-		sim.stun(source, int(round(made["data"].value("freeze") * BattleSim.TICKS_PER_SECOND)))
+		sim.stun(source, sim.ticks(made["data"].value("freeze")))
 		if source.stun_ticks > 0:
 			cold["frozen"][source] = true
 			bonds._strike(sim, made, [source], [source.cell])

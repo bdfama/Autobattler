@@ -9,14 +9,14 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
 stats = {"miss": 20.0}
-seconds = 5.0
+turns = 1.0
 target = 2
 
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("terms_apply_status_effect")
 status = 4
-stacks = 5.0
-per_level = 1
+turns = 1.0
+turns_per_level = 0.2
 target = 2
 
 [resource]

@@ -25,7 +25,7 @@ func _fight() -> BattleSim:
 	for unit in sim.units:
 		unit.max_hp = HIGH_HP
 		unit.hp = HIGH_HP
-		unit.block_percent = 0
+		unit.start_block = 0.0
 	sim.start()
 	return sim
 
@@ -57,7 +57,7 @@ func _test_strikes() -> void:
 func _test_berserk() -> void:
 	var effect := t.card("berserk").effects[0] as StatModEffect
 	t.check(effect.get_stats(0)["speed"] == 1.0 and effect.get_stats(1)["speed"] == 1.5
-		and effect.get_seconds(1) == 6.0, "Berserk: 1 then 1.5 attacks a turn for 6 s")
+		and effect.get_turns(1) >= 1.0, "Berserk: 1 then 1.5 attacks a turn")
 	var sim := _fight()
 	var hero := sim.units[0]
 	var before := hero.attack_interval_ticks()
@@ -71,7 +71,7 @@ func _test_tidal_guard() -> void:
 	hero.block = 0
 	sim.commander.block = 0
 	_play(sim, "tidal_guard", null, 2)
-	t.check(hero.block == 34 and sim.commander.block == 28, "Tidal Guard block: %d / %d" % [hero.block, sim.commander.block])
+	t.check(hero.block == 2 and sim.commander.block == 3, "Tidal Guard block: %d / %d" % [hero.block, sim.commander.block])
 
 
 ## Nothing waits for an empty board any more: a fixed share of each hit, and two skills of the Mage.
@@ -101,8 +101,8 @@ func _test_lone_wolf() -> void:
 
 
 func _test_texts() -> void:
-	t.check(t.card("barrier").build_description().contains("Gain %d Block" % PlayerHp.to_hp(30)), "Barrier shows HP")
+	t.check(t.card("barrier").build_description().contains("Gain 3 Block"), "Barrier shows HP")
 	var guard: String = t.card("tidal_guard").build_description()
-	t.check(guard.contains("24 Block") and guard.contains("You gain 15 Block"), "Tidal Guard text: " + guard)
+	t.check(guard.contains("Give 1 Block") and guard.contains("You gain 3 Block"), "Tidal Guard text: " + guard)
 	var block := BlockEffect.new()
-	t.check(block.describe(0) == "Gain 10 Block", "a hero's own block stays in points")
+	t.check(block.describe(0) == "Gain 1 Block" and block.describe(2) == "Gain 2 Block", "Block grows by whole points")

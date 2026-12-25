@@ -14,6 +14,8 @@ per_level = 12
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_wvw2e")
 status = 4
+turns = 1.0
+turns_per_level = 0.2
 
 [resource]
 script = ExtResource("4_bxb4o")

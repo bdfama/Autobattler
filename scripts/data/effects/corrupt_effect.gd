@@ -2,12 +2,12 @@ class_name CorruptEffect
 extends Effect
 ## Strips Strength, Regen, Thorns, Block and positive changes; each removed kind gives Weak.
 
-@export var weak_seconds: int = 2
+@export var weak_turns: int = 1
 
 
 func apply(sim: BattleSim, source: BattleUnit, _level: int, focus: BattleUnit = null) -> void:
 	for t in sim.effect_targets(source, self, focus):
-		sim.corrupt(t, weak_seconds)
+		sim.corrupt(t, weak_turns)
 
 
 func describe(level: int) -> String:
@@ -15,4 +15,4 @@ func describe(level: int) -> String:
 
 
 func describe_in(_level: int, circle: bool) -> String:
-	return "Remove buffs and Block from %s, Weak for %s per kind" % [noun(circle), GameRules.duration_text(weak_seconds)]
+	return "Remove buffs and Block from %s, Weak for %s per kind" % [noun(circle), GameRules.duration_text(weak_turns)]

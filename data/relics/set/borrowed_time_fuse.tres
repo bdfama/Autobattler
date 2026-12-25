@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"borrowed_time"
-values = {"power": 60.0, "attacks": 2.0, "cost_hp": 10.0, "cost_seconds": 3.0}
+values = {"power": 60.0, "attacks": 2.0, "cost_hp": 10.0, "cost_turns": 1.0}
 mods = Array[Dictionary]([{"who": "heroes", "when": "opening", "stat": "str", "value": "power"}, {"who": "heroes", "when": "opening", "stat": "speed", "value": "attacks"}])
-text = "First 2 turns: heroes can't fall and have +{power} Strength and {attacks}. Then they lose {cost_hp}% of max HP and can't be healed for a short time."
+text = "First 2 turns: heroes can't fall and have +{power} Strength and {attacks}. Then they lose {cost_hp}% of max HP and can't be healed for 1 turn."
 growth = 0
 max_stacks = 0
 needs = ""

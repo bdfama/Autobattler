@@ -50,7 +50,7 @@ func on_battle_start(_sim: BattleSim) -> void:
 
 ## Hooks during the fight return true when they did something (the relic's icon flashes).
 ## Every full second.
-func on_second(_sim: BattleSim, _second: int) -> bool:
+func on_turn(_sim: BattleSim, _turn: int) -> bool:
 	return false
 
 

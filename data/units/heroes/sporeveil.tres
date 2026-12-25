@@ -14,5 +14,5 @@ hero_class = ExtResource("2_class")
 hero_type = 1
 theme = "fox mask spirit shaman"
 skill_names = PackedStringArray("Grove Awakening", "Worldroot Strike", "Living Canopy", "Briar Shot", "Root Snare", "Seed Volley", "Wildgrowth", "Canopy Pulse", "Ancient Bloom", "Verdant Surge", "Rootbind Nova", "Primal Harvest", "Grove Awakening", "Worldroot Strike", "Living Canopy", "Briar Shot")
-skill_statuses = Array[int]([-1, 1, -1, 8, -1, -1, -1, 1, -1, 8, 1, -1, -1, 4, 8, 1])
+skill_statuses = Array[int]([-1, 1, -1, 8, -1, -1, -1, 1, -1, 8, 1, -1, -1, 4, 4, 1])
 skill_buffs = Array[int]([0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0])

@@ -55,19 +55,19 @@ const STATUS_ICON := "res://art/ui/status/%s.png"
 const STATUS_ICONS := {
 	BattleUnit.Status.BURN: "fire", BattleUnit.Status.POISON: "poison",
 	BattleUnit.Status.WEAK: "weak", BattleUnit.Status.THORNS: "thorns",
-	BattleUnit.Status.STUN: "stun",
+	BattleUnit.Status.STUN: "stun", BattleUnit.Status.SILENCE: "silence",
 	BattleUnit.Status.SHOCK: "lightning",
 }
 const STATUS_COLORS := {
 	BattleUnit.Status.BURN: Color("d9581f"), BattleUnit.Status.POISON: Color("5f8f22"),
 	BattleUnit.Status.REGEN: Color("1f9466"), BattleUnit.Status.STRENGTH: Color("b63a3a"),
-	BattleUnit.Status.WEAK: Color("776a8c"), BattleUnit.Status.THORNS: Color("8a6b3d"),
+	BattleUnit.Status.SILENCE: Color("4a6b9a"), BattleUnit.Status.WEAK: Color("776a8c"), BattleUnit.Status.THORNS: Color("8a6b3d"),
 	BattleUnit.Status.STUN: Color("a87f0c"),
 	BattleUnit.Status.SHOCK: Color("1f85b0"),
 }
 
 ## Statuses that count time: their number is the turns left.
-const TIMED: Array[int] = [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.STUN]
+const TIMED: Array[int] = [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN]
 
 static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 
@@ -635,12 +635,12 @@ static func badges_of(unit: BattleUnit) -> Dictionary:
 
 ## Block a unit of a fight that has not started will have.
 static func start_block(unit: BattleUnit) -> int:
-	return maxi(unit.block, roundi(unit.max_hp * unit.block_percent / 100.0))
+	return maxi(unit.block, int(unit.start_block + 0.001))
 
 
 ## The number on a status: turns left for the timed ones, else the points.
 static func status_amount(status: int, stacks: int) -> int:
-	return maxi(ceili(stacks / GameRules.TURN_SECONDS), 1) if TIMED.has(status) else stacks
+	return maxi(stacks, 1) if TIMED.has(status) else stacks
 
 
 ## "Weak 1 turn", "Burn 3".

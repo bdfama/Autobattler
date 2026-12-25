@@ -7,18 +7,22 @@ const MAX_HITS := 10.0
 
 ## Numbers are stored in data, so they never change.
 enum Status {
-	BURN = 0, ## Lose STACK_POWER HP per point every second, then -1 point.
-	POISON = 1, ## Lose STACK_POWER HP per point every second, then -1 point.
-	REGEN = 2, ## Heal STACK_POWER HP per point every second, then -1 point.
+	BURN = 0, ## When the turn ends: lose BURN_POWER HP per point, then all of it is gone.
+	POISON = 1, ## When the turn ends: lose POISON_POWER HP per point, then -1 point. Takes more damage meanwhile.
+	REGEN = 2, ## When the turn ends: heal REGEN_POWER HP per point, then -1 point.
 	STRENGTH = 3, ## Points of Strength (see strength_factor). Lasts the whole fight.
-	WEAK = 4, ## Deal 35% less damage. -1 every second.
-	THORNS = 5, ## When hit, deal STACK_POWER damage per point back to the attacker.
-	STUN = 8, ## Cannot move, attack or gain skill charge. Timed in ticks (stun_ticks); stacks = seconds rounded up.
-	SHOCK = 10, ## Takes rules.shock_factor damage. -1 every second.
+	WEAK = 4, ## Deal 35% less damage. -1 when a turn ends.
+	THORNS = 5, ## When hit, deal THORNS_POWER damage per point back to the attacker.
+	SILENCE = 6, ## The skill bar gets no progress. -1 when a turn ends.
+	STUN = 8, ## Cannot move, attack or gain skill charge. Timed in ticks (stun_ticks); shown as turns left, rounded up.
+	SHOCK = 10, ## Takes rules.shock_factor damage. -1 when a turn ends.
 }
 
 ## HP or damage of one point of Burn, Poison, Regen and Thorns.
-const STACK_POWER := 1
+const BURN_POWER := 3
+const POISON_POWER := 1
+const REGEN_POWER := 2
+const THORNS_POWER := 1
 ## Strength points that come from a share of HP, attack or Block: these flat numbers are five
 ## times as small as the points, which stayed.
 const POINTS_PER_FLAT := 5.0
@@ -29,6 +33,7 @@ const STATUS_NAMES := {
 	Status.STRENGTH: "Strength",
 	Status.WEAK: "Weak",
 	Status.THORNS: "Thorns",
+	Status.SILENCE: "Silence",
 	Status.STUN: "Stun",
 	Status.SHOCK: "Shock",
 }
@@ -68,8 +73,8 @@ var on_hit_effects: Array[Effect] = []
 var crit_chance: int = 0 ## Percent.
 ## Every hit deals 1% more damage per point (may be below 0), on top of the Strength status.
 var strength: int = 0
-## Block at the start of the fight, percent of max HP.
-var block_percent: int = 0
+## Block the unit brings to the fight; only the whole part counts.
+var start_block: float = 0.0
 ## Hidden inputs of the skill power (HeroClassData.skill_power); not combat stats.
 var skill_magic: int = 0
 var skill_armor: int = 0
@@ -96,7 +101,7 @@ var stun_ticks: int = 0
 var stun_immune_ticks: int = 0 ## After a stun, so a unit is never locked for good.
 var is_boss: bool = false ## Takes half stun duration.
 ## Fight totals. damage/taken = HP + block removed (no overkill; damage and kills count
-## the other team only), blocked = part of taken absorbed by block, shield = block given.
+## the other team only), blocked = damage that Block stopped, shield = Block points given.
 var stats: Dictionary = {"damage": 0, "taken": 0, "healing": 0, "blocked": 0, "shield": 0, "kills": 0, "by_type": {}}
 ## Status -> id of the unit that applied it last (ids, so units hold no reference cycles).
 var status_sources: Dictionary = {}
@@ -130,8 +135,7 @@ var base_power: float = 0.0 ## Own skill power when the fight started, to scale 
 var part_power: float = 0.0 ## Skill power of the merged-in hero.
 var merge_bonus: float = 0.0
 ## Not used any more (skills charge per turn); read by fight_cards.gd until the UI is updated.
-var hp_regen: float = 0.0 ## Percent of max HP per second.
-var regen_pool: float = 0.0
+var hp_regen: float = 0.0 ## Percent of max HP healed when a turn ends.
 ## Timed stat changes: [{"stat": HeroSkill.Buff, "amount": int, "until": int (tick)}]
 var buffs: Array[Dictionary] = []
 ## A merged hero and the element of its other half.

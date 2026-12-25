@@ -16,14 +16,14 @@ target = 2
 [sub_resource type="Resource" id="Terms_2"]
 script = ExtResource("apply_status_effect")
 status = 4
-stacks = 7
-per_level = 1
+turns = 1.0
+turns_per_level = 0.2
 target = 2
 
 [sub_resource type="Resource" id="Terms_3"]
 script = ExtResource("stat_mod_effect")
 stats = {"healed": -100.0}
-seconds = 6.0
+turns = 1.0
 target = 2
 
 [resource]

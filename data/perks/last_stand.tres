@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"last_stand"
 display_name = "Last Stand"
-description = "The first time this hero would die, it fights on for a short time, twice as fast, then dies."
+description = "The first time this hero would die, it fights on for 1 turn, twice as fast, then dies."
 for_items = false
 stackable = false
 rule = &"last_stand"

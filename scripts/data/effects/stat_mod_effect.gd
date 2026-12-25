@@ -3,7 +3,7 @@ extends Effect
 ## Changes stats for a while; negative amounts are debuffs. The same card again renews
 ## its change, different cards add up.
 
-## ALWAYS, or only in the opening (BattleSim.OPENING_SECONDS) or after it.
+## ALWAYS, or only in the opening (BattleSim.OPENING_TURNS) or after it.
 enum When { ALWAYS, OPENING, LATE }
 
 ## On/off keys: the amount does not grow with level.
@@ -19,8 +19,8 @@ const WORDS := {
 ## Key -> amount, see scripts/battle/CLAUDE.md.
 @export var stats: Dictionary = {}
 ## 0 = the rest of the fight.
-@export var seconds: float = 0.0
-@export var seconds_per_level: float = 1.0
+@export var turns: float = 0.0
+@export var turns_per_level: float = 0.2
 ## Each level adds this share of the amounts.
 @export var growth: float = 0.27
 @export var when: When = When.ALWAYS
@@ -54,13 +54,14 @@ static func _attacks_step(base: float, grown: float) -> float:
 	return signf(base) * maxf(absf(snappedf(grown, step)), step)
 
 
-func get_seconds(level: int) -> float:
-	return seconds + seconds_per_level * level if seconds > 0.0 else 0.0
+## Whole turns at this level; 0 = the rest of the fight.
+func get_turns(level: int) -> float:
+	return maxf(roundf(turns + turns_per_level * level), 1.0) if turns > 0.0 else 0.0
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	for t in sim.effect_targets(source, self, focus):
-		sim.add_mod(t, sim.mod_key(self), get_stats(level), get_seconds(level), when)
+		sim.add_mod(t, sim.mod_key(self), get_stats(level), get_turns(level), when)
 
 
 ## Short text for one set of amounts, also used by the "buff" event.
@@ -86,7 +87,7 @@ static func _stat_word(stat: String, value: float) -> String:
 		"mana":
 			return "%s%% %s skills" % [number(absf(value)), "faster" if value > 0.0 else "slower"]
 		"regen":
-			return "%s%% of max HP healed per turn" % number(value * GameRules.TURN_SECONDS)
+			return "%s%% of max HP healed per turn" % number(value)
 	var signed := ("+" if value > 0.0 else "") + number(value)
 	if stat.begins_with("dealt:"):
 		return "%s%% %s damage" % [signed, CardData.element_name(int(stat.get_slice(":", 1)))]
@@ -118,14 +119,14 @@ func describe_in(level: int, circle: bool) -> String:
 		clauses.append("%s %s" % ["gets" if one and target != Target.YOU else "get", _join(gains)])
 	clauses.append_array(states)
 	var text := sentence(noun(circle)) + " " + _join(clauses)
-	if seconds > 0.0:
-		text += " for %s" % GameRules.duration_text(get_seconds(level))
+	if turns > 0.0:
+		text += " for %s" % GameRules.duration_text(get_turns(level))
 	else:
 		text += " for the fight"
 	if when == When.OPENING:
-		text += " (first %s only)" % GameRules.turns_text(BattleSim.OPENING_SECONDS)
+		text += " (first %s only)" % GameRules.turns_text(BattleSim.OPENING_TURNS)
 	elif when == When.LATE:
-		text += " (after %s)" % GameRules.turns_text(BattleSim.OPENING_SECONDS)
+		text += " (after %s)" % GameRules.turns_text(BattleSim.OPENING_TURNS)
 	return text
 
 

@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"moonwillow"
 display_name = "Moon Bond"
 description = "For 1 turn take all damage of the weakest other hero (it cannot bring this hero below 1 HP). Then heal both for {heal}."
-values = {"seconds": 5.0, "heal_power": 6.0}
+values = {"turns": 1.0, "heal_power": 6.0}

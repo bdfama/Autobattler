@@ -15,13 +15,13 @@ target = 2
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_c3siw")
 status = 4
-per_level = 0
+turns = 1.0
 target = 2
 
 [sub_resource type="Resource" id="Linger"]
 script = ExtResource("2_l0twv")
-amount = 1
-per_level = 1
+amount = 5
+per_level = 5
 target = 2
 
 [resource]

@@ -23,4 +23,4 @@ love_answer = "I am looking. I love you."
 love_reply = "Finally. I was running out of dramatic pauses."
 skill_name = "Last Waltz"
 description = "It dances with the strongest enemy for 1 turn: nobody can hit them. Then that enemy takes {damage} damage."
-values = {"seconds": 5.0, "damage_power": 3.0}
+values = {"turns": 1.0, "damage_power": 3.0}

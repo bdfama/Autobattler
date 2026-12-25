@@ -8,9 +8,9 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"veteran"
-values = {"block": 4.0, "limit": 20.0, "max": 5.0}
+values = {"block": 0.5, "limit": 20.0, "max": 5.0}
 mods = Array[Dictionary]([])
-text = "A hero that ends a won fight below {limit}% HP starts later fights with Block equal to {block}% of max HP more (up to {max} times)."
+text = "A hero that ends a won fight below {limit}% HP counts it (up to {max} times). Every 2 times give it 1 Block at the start of later fights."
 growth = 0
 max_stacks = 0
 needs = ""
