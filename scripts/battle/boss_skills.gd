@@ -280,7 +280,7 @@ func _begin(sim: BattleSim, skill: BossSkillData, targets: Array, result: String
 
 
 func _hit(sim: BattleSim, skill: BossSkillData, target: BattleUnit, times: int = 1) -> void:
-	sim.deal_damage(boss, target, roundi(boss.attack * skill.value("power") / 100.0) * times)
+	sim.deal_damage(boss, target, boss.attack * skill.value("power") / 100.0 * times)
 
 
 func _seconds(sim: BattleSim, skill: BossSkillData) -> float:

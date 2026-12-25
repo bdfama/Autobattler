@@ -10,13 +10,13 @@ display_name = "Bomb Totem"
 art = ExtResource("2_art")
 element = 3
 preferred_zone = 0
-max_hp = 550
+max_hp = 110
 attack = 0
 totem = true
 totem_rule = &"bomb"
 totem_values = {
-"damage": 220,
-"damage_up": 150,
+"damage": 44,
+"damage_up": 30,
 "radius": 2
 }
 totem_text = "Explodes when it falls: {damage} Fire damage within {radius} cells."

@@ -8,7 +8,7 @@ Not ours: enemy HP and attack factors in `data/rules.tres` / `GameRules` and ene
 
 ## Rules
 - **Strength**: points, 1 point = +1% on every hit (attacks, skills, spells). One number per unit (may be below 0). Replaces: status
-  Strength of 5 damage per stack (1 old stack = 5 points), +% attack, +% magic, both, and "dealt" (+% damage, all elements).
+  Strength in points (1 old stack = 5 points, +1% damage each), +% attack, +% magic, both, and "dealt" (+% damage, all elements).
   +X% attack and +X% magic together become X Strength; X% magic alone on heroes about 0.7 X, on You X. `dealt:N` (one element) stays: "+20% Fire damage".
   Timed (mod) or whole fight, same number. Not on Burn, Poison, Thorns. Hits: `x (1 + strength / 100)`, floor 0; replaces the magic_power and "dealt" factors.
 - Hero `magic_power`, `armor` in `HeroClassData.skill_power`: keep the class numbers and growth as hidden inputs of the skill power of the level

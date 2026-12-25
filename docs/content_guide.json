@@ -113,12 +113,12 @@
     "guideline": "Common and Rare cost 1 energy, Epic 2, Legendary 3."
   },
   "statuses": {
-    "Burn": "Loses 5 HP per stack every second, then 1 stack less.",
+    "Burn": "Loses 1 HP per stack every second, then 1 stack less.",
     "Poison": "The same as Burn, without counting as Fire.",
-    "Regen": "Heals 5 HP per stack every second, then 1 stack less.",
-    "Strength": "+5 damage per stack on every hit, for the whole fight.",
+    "Regen": "Heals 1 HP per stack every second, then 1 stack less.",
+    "Strength": "+1% damage per point on every hit, for the whole fight.",
     "Weak": "Deals 35% less damage. The stacks are seconds.",
-    "Thorns": "Whoever hits it takes 5 damage per stack.",
+    "Thorns": "Whoever hits it takes 1 damage per stack.",
     "Stun": "Can't move, attack or gain mana. The stacks are seconds, half on bosses.",
     "Shock": "Takes {shock_factor} times the damage. The stacks are seconds."
   },

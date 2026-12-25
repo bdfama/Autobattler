@@ -4,8 +4,8 @@ extends Effect
 
 @export var hp_percent: int = 30
 @export var per_level: int = 10
-@export var fallback_heal: int = 100
-@export var fallback_per_level: int = 40
+@export var fallback_heal: float = 20
+@export var fallback_per_level: float = 8
 
 
 func _init() -> void:
@@ -16,7 +16,7 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 	if sim.revive(source.team, hp_percent + per_level * level) != null:
 		return
 	for t in sim.effect_targets(source, self, focus):
-		sim.spell_heal(t, fallback_heal + fallback_per_level * level)
+		sim.spell_heal(t, roundi(fallback_heal + fallback_per_level * level))
 
 
 func describe(level: int) -> String:
@@ -25,4 +25,4 @@ func describe(level: int) -> String:
 
 func describe_in(level: int, circle: bool) -> String:
 	return "Revive your first fallen hero at %d%% HP, else heal %s for %d" % [
-		mini(hp_percent + per_level * level, 100), noun(circle), fallback_heal + fallback_per_level * level]
+		mini(hp_percent + per_level * level, 100), noun(circle), roundi(fallback_heal + fallback_per_level * level)]

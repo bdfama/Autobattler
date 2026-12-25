@@ -6,9 +6,13 @@ extends RefCounted
 ## {"a": Array, "t": element type}, {"d": [[key, value]]}, {"p": PackedStringArray},
 ## {"r": resource path}, {"m": paths of the two halves of a merged spell}, {"o": index in "objects"}, {"g": rng seed and state}.
 
-const VERSION := 2
+const VERSION := 3
 ## Saves of version 1 come from before all HP and damage became ten times as big.
 const OLD_HP_FACTOR := 10
+## Saves before version 3 keep damage, healing and block five times as big (the fight log).
+const OLD_SCALE := 5
+## Points per HP back then, for saves that keep the Player's HP in points.
+const OLD_POINTS_PER_HP := 7
 ## Screens that start from a checkpoint.
 const SCREENS: Array[String] = ["map", "battle", "shop", "rest", "well", "reward"]
 ## Script variables that are not saved: computed, static, or set again on load.
@@ -140,20 +144,22 @@ static func _read() -> Dictionary:
 	var data: Dictionary = json.data
 	var version: Variant = data.get("version")
 	var screen: Variant = data.get("screen")
-	if not version is float or version not in [1.0, float(VERSION)] or not screen is String or screen not in SCREENS:
+	if not version is float or version not in [1.0, 2.0, float(VERSION)] or not screen is String or screen not in SCREENS:
 		return {}
 	if not data.get("summary") is Dictionary or not data.get("state") is Dictionary or not data.get("objects") is Array:
 		return {}
 	if version == 1.0:
 		_raise_hp(data["state"])
+	if version < 3.0:
+		_lower_fight_log(data["state"])
 	return data
 
 
 ## Saves from before the Player had about 100 HP count in fight points.
 static func _lower_player_hp() -> void:
 	if RunState.max_hp > 200:
-		RunState.hp = PlayerHp.to_hp(RunState.hp)
-		RunState.max_hp = PlayerHp.to_hp(RunState.max_hp)
+		RunState.hp = ceili(float(RunState.hp) / OLD_POINTS_PER_HP)
+		RunState.max_hp = ceili(float(RunState.max_hp) / OLD_POINTS_PER_HP)
 
 
 ## The only HP a run keeps is yours; heroes keep theirs as a share.
@@ -162,6 +168,29 @@ static func _raise_hp(state: Dictionary) -> void:
 		var saved: Variant = state.get(key)
 		if saved is Dictionary and saved.get("i") is String:
 			saved["i"] = str((saved["i"] as String).to_int() * OLD_HP_FACTOR)
+
+
+static func _lower_fight_log(state: Dictionary) -> void:
+	var saved: Variant = state.get("fight_log")
+	if not saved is Dictionary or not saved.get("p") is Array:
+		return
+	saved["p"] = saved["p"].map(func(text: Variant) -> String: return _lower_fight(str(text)))
+
+
+static func _lower_fight(text: String) -> String:
+	var fight := RunLog.unpack(text)
+	if fight.is_empty():
+		return text
+	fight["biggest"] = roundi(float(fight["biggest"]) / OLD_SCALE)
+	for unit: Dictionary in fight["units"]:
+		for key: String in ["taken", "blocked", "shield", "healing", "damage"]:
+			unit[key] = roundi(float(unit[key]) / OLD_SCALE)
+	for source: Array in fight["sources"]:
+		for type: String in source[4]:
+			source[4][type] = roundi(float(source[4][type]) / OLD_SCALE)
+		for i: int in [5, 6]: # Healing and shield.
+			source[i] = roundi(float(source[i]) / OLD_SCALE)
+	return RunLog.pack(fight)
 
 
 static func _to_ascii(text: String) -> String:

@@ -13,8 +13,8 @@ percent = 10
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("x1")
-amount = 375
-per_level = 90
+amount = 75
+per_level = 18
 target = 7
 
 [resource]

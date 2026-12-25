@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="Resource_0"]
 script = ExtResource("3_damage")
-amount = 80
+amount = 16
 per_level = 0
 
 [sub_resource type="Resource" id="Terms_1"]
@@ -25,8 +25,8 @@ element = 6
 block_percent = 5
 art = ExtResource("9_art")
 unit_class = 5
-max_hp = 470
-attack = 60
+max_hp = 94
+attack = 12
 attack_interval = 1.0
 move_interval = 0.4
 ability_name = "Thunder Bite"

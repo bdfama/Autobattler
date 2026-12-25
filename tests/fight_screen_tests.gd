@@ -501,19 +501,19 @@ func _test_player_hp() -> void:
 	_screen.set_process(false)
 	var you: BattleUnit = _screen.sim.commander
 	t.check(you.max_hp >= PlayerHp.to_points(run.max_hp) and you.hp >= PlayerHp.to_points(run.hp), "the fight counts your HP in points")
-	you.max_hp = 700
-	you.hp = 693
-	you.block = 3
+	you.max_hp = 140
+	you.hp = 138
+	you.block = 1
 	_screen._refresh_from_commander()
 	var text: String = _screen._you_bar._label.text + " " + _screen._you_bar._hp_text.text
 	var chip: Control = _screen._you_bar._chips.get_child(0)
 	t.check(text == "David 99/100" and chip.tooltip_text == "Block 1", "the You bar shows HP: %s" % text)
-	_screen._on_hp_change("player", you.hp, -3, Color.WHITE)
+	_screen._on_hp_change("player", you.hp, -1, Color.WHITE)
 	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])
 	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
-	var row: Dictionary = panel.in_hp({"unit": you, "taken": 70, "blocked": 7, "shield": 70})
-	t.check(row["taken"] == 10 and row["blocked"] == 1 and row["shield"] == 70, "damage taken by You is in HP")
+	var row: Dictionary = panel.in_hp({"unit": you, "taken": 14, "blocked": 1, "shield": 14})
+	t.check(row["taken"] == 10 and row["blocked"] == 1 and row["shield"] == 14, "damage taken by You is in HP")
 	t.check(load("res://scripts/ui/hero_panel.gd").hp_text(you) == "99/100", "your stats show HP")
 	_close()
 
@@ -591,7 +591,7 @@ func _test_turns() -> void:
 		return node.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(words.call(token).has("Blocked 12"), "block that took a hit floats over the unit")
 	hit[0]["target"] = "player"
-	hit[0]["blocked"] = 70
+	hit[0]["blocked"] = 14
 	_screen._apply_events(hit)
 	t.check(words.call(_screen._you_figure).has("Blocked 10"), "and over You, in HP")
 	_close()
