@@ -32,10 +32,11 @@ const LATE_CONTENT_FLOOR := 2
 ## You never hold more cards than this; extra draws stay in the deck.
 @export var max_hand_size: int = 8
 
-## Hero slots on the board at the start; beating the boss of a world gives one more, with a hero
-## to pick, up to `max_slots`.
+## Hero slots on the board at the start; bosses give more (`boss_slots`), up to `max_slots`.
 @export var start_slots: int = 1
 @export var max_slots: int = 6
+## Hero slots the boss of each world gives; every world of Eternal gives one. The run plan fills it.
+@export var boss_slots: Array[int] = []
 ## Spells to pick after a boss (classes that merge spells).
 @export var boss_spells: int = 1
 ## Gold for skipping the free level after a world boss (CardRaise).
@@ -415,6 +416,14 @@ func use_worlds(count: int) -> void:
 func content_world(act: int, floor_in_world: int) -> int:
 	var late := act > worlds_per_run or (act == worlds_per_run and floor_in_world >= LATE_CONTENT_FLOOR)
 	return maxi(act, CONTENT_WORLDS) if worlds_per_run < CONTENT_WORLDS and late else act
+
+## Hero slots after beating the bosses of this many worlds.
+func slots_after(worlds: int) -> int:
+	var slots := start_slots
+	for i in worlds:
+		slots += boss_slots[i] if i < boss_slots.size() else 1
+	return mini(slots, mini(max_slots, roster_size))
+
 
 func quota_of(world: int, tier: CardData.Rarity) -> int:
 	var list := quota_rare if tier == CardData.Rarity.RARE \

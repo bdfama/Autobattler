@@ -28,7 +28,7 @@ func run() -> void:
 	var own: CardInstance = run_state.heroes()[0]
 	t.check(run_state.can_acquire(own.data), "one of yours can still level up")
 	run_state.pending_next_act = true
-	t.check(run_state.board_limit() == 2 and run_state.roster_limit() == 4 and run_state.can_acquire(extra), "a beaten boss makes room")
+	t.check(run_state.board_limit() == 3 and run_state.roster_limit() == 5 and run_state.can_acquire(extra), "a beaten boss makes room")
 	run_state.pending_next_act = false
 	run_state.deck.append(CardInstance.new(extra))
 	t.check(run_state.heroes().size() == 4 and run_state.roster_limit() == 3, "an old save keeps what it has")

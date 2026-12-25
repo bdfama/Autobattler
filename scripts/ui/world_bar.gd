@@ -38,10 +38,8 @@ static func gives(world: int) -> String:
 	if not RunState.places_heroes():
 		return "Extra spell + merge room"
 	var rules := RunState.rules
-	var slot: int = rules.start_slots + world
-	if slot > mini(rules.max_slots, RunState.roster_limit()):
-		return "A chest"
-	return "%d%s hero slot" % [slot, {1: "st", 2: "nd", 3: "rd"}.get(slot, "th")]
+	var slots := rules.slots_after(world)
+	return "Room for %d heroes" % slots if slots > rules.slots_after(world - 1) else "A chest"
 
 
 static func boss_of(world: int) -> EncounterData:

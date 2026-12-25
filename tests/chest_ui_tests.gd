@@ -126,7 +126,7 @@ func _test_world_boss_order() -> void:
 	t.root.add_child(screen)
 	await t.process_frame
 	var new_slot := screen.find_child("NewSlot", true, false) as Label
-	t.check(new_slot != null and new_slot.text == "New hero slot: you can now place %d heroes." % state.board_limit(),
+	t.check(new_slot != null and new_slot.text == "2 new hero slots: you can now place 3 heroes.",
 			"rewards: the new hero slot is said")
 	(screen.find_child("ChestView", true, false) as ChestView).finished.emit()
 	for i in 3:

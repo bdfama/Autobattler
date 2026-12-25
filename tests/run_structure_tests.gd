@@ -286,16 +286,16 @@ func _test_slots() -> void:
 	run_state.pending_picks.clear()
 	var slots: Array = [run_state.board_limit()]
 	for world in 6:
-		t.check(run_state.places_to_hero_pick() == (3 if world < 5 else 0), "world %d: fights to the next slot" % (world + 1))
+		t.check(run_state.places_to_hero_pick() == (3 if world < 4 else 0), "world %d: fights to the next slot" % (world + 1))
 		_win(MapNode.Type.FIGHT, 0)
 		_win(MapNode.Type.ELITE, 1)
-		t.check(_kinds().is_empty() and run_state.places_to_hero_pick() == (1 if world < 5 else 0), "nothing to pick before the boss")
+		t.check(_kinds().is_empty() and run_state.places_to_hero_pick() == (1 if world < 4 else 0), "nothing to pick before the boss")
 		_win(MapNode.Type.BOSS, 2)
 		slots.append(run_state.board_limit())
 		t.check(_kinds().is_empty(), "no hero with the new slot: %s" % [_kinds()])
 		run_state.pending_picks.clear()
 		run_state.start_next_act()
-	t.check(slots == [1, 2, 3, 4, 5, 6, 6], "the hero slots: %s" % [slots])
+	t.check(slots == [1, 3, 4, 5, 6, 6, 6], "the hero slots: %s" % [slots])
 
 
 ## After a world's boss: David gets the slot, a relic and one raise; Gwyn keeps her spell and cards.
@@ -318,7 +318,7 @@ func _test_boss_rewards() -> void:
 		t.check(run_state.card_raise and _kinds() == ([] if david else [&"deck_spell"]),
 			"%s: one raise, picks %s" % [player.id, _kinds()])
 		if david:
-			t.check(run_state.board_limit() == slots + 1, "and the slot")
+			t.check(run_state.board_limit() == slots + db.library.rules.boss_slots[0], "and the slots")
 	run_state.pending_picks.clear()
 
 
@@ -468,7 +468,7 @@ func _test_run_plans() -> void:
 		for world in range(1, worlds + 1):
 			names[run_state.act_name()] = true
 			t.check(run_state.act_name() == rules.act_names[world - 1] and run_state.bans.size() == rules.bans_per_world[world - 1]
-				and run_state.board_limit() == mini(rules.start_slots + world - 1, rules.max_slots)
+				and run_state.board_limit() == ([1, 3] if worlds == 2 else [1, 2, 3])[world - 1]
 				and BossRuleData.form_of(world) == (2 if world == worlds else world - 1), "%d worlds: world %d" % [worlds, world])
 			_stand_on(run_state.act_floors())
 			run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))

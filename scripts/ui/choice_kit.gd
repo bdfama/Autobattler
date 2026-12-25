@@ -4,12 +4,23 @@ extends RefCounted
 
 ## The choices named on the map itself and shown in gold.
 const HEADLINE: Array[StringName] = [&"slot", &"spells"]
-const TEXTS := {&"slot": "New hero slot", &"spells": "Extra spell", &"totem": "Totem", &"relic": "Relic"}
+const TEXTS := {&"spells": "Extra spell", &"totem": "Totem", &"relic": "Relic"}
 const ICONS := {&"slot": "hero", &"raise": "skill", &"spells": "skill", &"totem": "magic", &"reward": "skill"}
 const RELIC_ICON := "res://art/map/node_treasure.png"
 
 
+## The hero slots the boss of this world gives, or just gave.
+static func new_slots() -> int:
+	return RunState.rules.slots_after(RunState.act) - RunState.rules.slots_after(RunState.act - 1)
+
+
+static func slot_words() -> String:
+	return "%d new hero slots" % new_slots() if new_slots() > 1 else "New hero slot"
+
+
 static func text(choice: Dictionary) -> String:
+	if choice["id"] == &"slot":
+		return slot_words()
 	if choice["id"] == &"reward":
 		if choice.get("chest", false):
 			return "Cards from the chest" # How many depends on its class.
@@ -40,7 +51,7 @@ static func sentence(choice: Dictionary) -> String:
 	var said := ""
 	match choice["id"]:
 		&"slot":
-			said = "after you beat the boss you can place one more hero."
+			said = "after you beat the boss you can place %s." % ("%d more heroes" % new_slots() if new_slots() > 1 else "one more hero")
 		&"raise":
 			said = "after you beat the boss a hero or spell gains a level, or you take the gold."
 		&"spells":

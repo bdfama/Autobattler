@@ -337,7 +337,7 @@ func _add_after_fight(column: VBoxContainer) -> void:
 		banner.name = "Cleared"
 		line.add_child(banner)
 	if _new_slot():
-		var slot := _line_label("New hero slot: you can now place %d heroes." % RunState.board_limit(), UiKit.GOLD)
+		var slot := _line_label("%s: you can now place %d heroes." % [ChoiceKit.slot_words(), RunState.board_limit()], UiKit.GOLD)
 		slot.name = "NewSlot"
 		line.add_child(slot)
 	var won := _unlocked()
@@ -358,9 +358,7 @@ func _add_after_fight(column: VBoxContainer) -> void:
 
 ## The boss just beaten gave a slot.
 func _new_slot() -> bool:
-	var rules := RunState.rules
-	return RunState.places_heroes() and RunState.pending_next_act \
-			and RunState.board_limit() > mini(mini(rules.start_slots + RunState.act - 1, rules.max_slots), rules.roster_size)
+	return RunState.places_heroes() and RunState.pending_next_act and ChoiceKit.new_slots() > 0
 
 
 ## The cards this fight unlocked: the world's (a boss) and deed cards.
