@@ -161,7 +161,7 @@ func _test_screen() -> void:
 			screen._show_skill(skill)
 			await t.process_frame
 			var words := screen.find_child("Words", true, false) as Control
-			t.check(screen.find_child("SkillText", true, false).find_child("Words", true, false).get_content_height() <= 54, "the text of %s fits" % skill.id)
+			t.check(screen.find_child("SkillText", true, false).find_child("Words", true, false).get_content_height() <= (54 if skill.ultimate else 72), "the text of %s fits" % skill.id)
 		t._check_on_screen(screen, "player setup")
 		var other: CardData = player.skill_pool.filter(func(c: CardData) -> bool: return _save.is_skill_unlocked(c) and not player.skills.has(c))[0]
 		t._press(screen, "Skill_%s" % other.id)

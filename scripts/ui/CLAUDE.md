@@ -21,7 +21,7 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 
 ## Look
 - Colors are `UiKit` constants (kinds: `UiKit.KIND_COLORS`); theme `TealTheme`, frames `PixelFrame`.
-- Fonts: Fira Sans; pixel font only for screen titles (`UiKit.title`). `UiKit.label` min 15; narrow text `UiKit.fit_label`, never cut off a name.
+- Font: VT323 (pixel, one weight) everywhere, chosen by Davy; the unsmoothed copy only for large titles (`UiKit.title`). `UiKit.label` min 15; narrow text `UiKit.fit_label`, never cut off a name.
 - Descriptions always through `RulesText.create` / `set_text` (`rich_text.gd`), never a plain Label.
 - New screen: `ScreenBackdrop.add_to(self)`, then `UiKit.run_header` + `screen_panel(..., true)`, or `centered_column` + `below_header` + `group()`. Popups: `popup_column`, as direct children.
 - One `UiKit.primary_button` per screen, all others `UiKit.button`. Big values through `UiKit.number`.
