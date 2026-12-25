@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/duelists_vow.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"twin_soul"
+display_name = "Twin Soul"
+kind = 5
+element = 4
+rarity = 4
+gear_rule = &"twin_soul"
+gear_text = "Half the HP, but all CARDs of this hero go off twice"
+art = ExtResource("art")

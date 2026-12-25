@@ -57,6 +57,16 @@ func uses_kit() -> bool:
 	return data != null and data.kind == CardData.Kind.HERO and not offstage and HeroMoveData.has_kit(data.unit)
 
 
+## The SKILLs of its items; they count for the two it can have.
+func item_moves() -> Array[HeroMoveData]:
+	var list: Array[HeroMoveData] = []
+	for item in items:
+		for piece: CardData in [item.data, item.part]:
+			if piece != null and piece.gear_skill != &"":
+				list.append(HeroMoveData.by_id(piece.gear_skill))
+	return list
+
+
 ## The SKILLs it chose at its levels.
 func move_skills() -> Array[HeroMoveData]:
 	var list: Array[HeroMoveData] = []
@@ -83,9 +93,9 @@ func kit_rows(upcoming := false) -> Array[Dictionary]:
 			"element": part.unit.element if part != null and HeroMoveData.owns(part.unit, move) else data.unit.element,
 			"word": word if i < now else "Level %d: %s" % [move.slot, word],
 			"short": ("" if i < now else "level %d " % move.slot) + word.get_slice(" ·", 0), "glyph": "magic" if move.is_ultimate() else "sword"})
-	for move in move_skills():
+	for move: HeroMoveData in move_skills() + item_moves():
 		rows.append({"title": move.display_name, "text": move.describe_with(stats), "turns": move.charge, "combo_type": move.combo_type,
-			"element": data.unit.element, "word": "SKILL · free, every %s" % ("turn" if move.charge == 1 else "%d turns" % move.charge),
+			"element": move.element_for(data.unit.element), "word": "SKILL · free, every %s" % ("turn" if move.charge == 1 else "%d turns" % move.charge),
 			"glyph": "skill"})
 	for perk in perks:
 		if perk.skill == &"":

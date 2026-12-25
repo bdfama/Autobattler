@@ -145,6 +145,7 @@ func _initialize() -> void:
 	if _mine(): await _test_victory_interest()
 	if _mine(): await _test_music()
 	if _mine(): preload("res://tests/hero_kit_tests.gd").new(self).run() # kits
+	if _mine(): load("res://tests/gear_relic_tests.gd").new(self).run() # gear and element relics
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_tests.gd").new(self).run())
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
@@ -525,7 +526,7 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
 	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
 		"Flame Edge hits with its own level and element")
-	check(card("flame_edge").build_description(1) == "Passive: +4 fire damage on attack", "flame edge text: " + card("flame_edge").build_description(1))
+	check(card("flame_edge").build_description(1) == "+10% ATTACK, on attack: Apply 2 Burn. On you: +5 Strength.", "flame edge text: " + card("flame_edge").build_description(1))
 
 
 ## Cards never run out: what you play goes to the discard and is dealt again, the whole fight.
@@ -602,7 +603,7 @@ func _test_notes() -> void:
 func _test_descriptions() -> void:
 	check(card("fireball").build_description(1) == "Deal 26 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
 	check(card("fireball").build_description(2) == "Deal 40 damage to enemies in the circle.", "fireball Lv2 text")
-	check(_plain_gear(4, 0).build_description(2) == "Passive: +8 attack", "passive skill Lv2 text")
+	check(_plain_gear(4, 0).build_description(2) == "+8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
 
 
@@ -1766,12 +1767,11 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "Passive: +1 APT, every other attack deals +2 fire damage",
+	check(card("fire_attack").build_description(1) == "+25% ATTACK. Basic attacks add 50% of MAGIC as Fire damage.",
 		"fire attack text: " + card("fire_attack").build_description(1))
-	check(card("concussion").build_description(2) == "Passive: after every 10 attacks, the next one Stuns for half a turn",
+	check(card("concussion").build_description(2) == "+30% ATTACK, after every 10 attacks, the next one Stuns for 1 turn. On you: +15 Strength.",
 		"concussion text: " + card("concussion").build_description(2))
 	var hero := _hero("ember_knight", Vector2i(3, 5))
-	hero["card"].items.append(CardInstance.new(card("fire_attack"), 2))
 	hero["card"].items.append(CardInstance.new(card("concussion")))
 	var sim := _sim([hero], "golem_pair")
 	var knight := sim.units[0]
@@ -1781,15 +1781,10 @@ func _test_hit_count_passives() -> void:
 	knight.crit_chance = 0
 	_clear_defenses(foe)
 	foe.hp = 100000
-	var bonus: Array[int] = []
 	for i in range(1, 12):
 		sim._attack(knight, foe)
-		var hits := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "damage")
-		if hits.size() == 2 and hits[1]["amount"] == 4:
-			bonus.append(i)
 		check((foe.stun_ticks > 0) == (i == 11), "concussion stuns on attack 11 only (%d)" % i)
-	check(str(bonus) == "[2, 4, 6, 8, 10]", "every other attack adds fire damage: %s" % str(bonus))
-	check(foe.stun_ticks == 25, "stun lasts half a turn")
+	check(foe.stun_ticks == 50, "stun lasts a turn")
 	foe.max_mana = 100
 	foe.mana = 0
 	sim.gain_mana(foe, 10)
@@ -1797,7 +1792,7 @@ func _test_hit_count_passives() -> void:
 	var cell := foe.cell
 	foe.attack_cooldown = 0
 	foe.move_cooldown = 0
-	for i in 25:
+	for i in 50:
 		sim._act(foe)
 	check(foe.cell == cell and foe.attack_cooldown == 0 and foe.stun_ticks == 0, "a stunned unit does nothing, then recovers")
 	sim.stun(foe, 15)
@@ -2523,7 +2518,7 @@ func _test_you_fights() -> void:
 	var sim := _solo(_you([_plain_gear(2, 10), "fire_nova"]), [], 30)
 	var you := sim.commander
 	check(you.max_hp == 60 and you.hp == 36, "gear HP keeps the same share of the bar: %d/%d" % [you.hp, you.max_hp])
-	check(you.attack == lib.rules.you_attack + 2 and you.strength == 0, "you attack %d, Strength %d" % [you.attack, you.strength])
+	check(you.attack == lib.rules.you_attack + 2 and you.strength == 10, "you attack %d, Strength %d" % [you.attack, you.strength])
 	check(you.element == CardData.Element.FIRE and you.max_mana > 0, "gear gives element and mana")
 	for u in sim.units:
 		u.hp = 100000
@@ -2574,8 +2569,8 @@ func _test_hybrids_and_fused_skills() -> void:
 		entry["card"].items.append(CardInstance.new(card("frost_shard")))
 		return _sim([entry], "slimes").units[0]
 	var plain := _sim([_hero("thorn_archer", Vector2i(3, 9), 2)], "slimes").units[0]
-	var double: BattleUnit = fused.call("swift_strikes", "fire_attack")
-	var more := card("swift_strikes").bonus_attacks + card("fire_attack").bonus_attacks
+	var double: BattleUnit = fused.call("swift_strikes", "concussion")
+	var more := card("swift_strikes").bonus_attacks
 	check(is_equal_approx(double.hits_per_turn(), plain.hits_per_turn() + more), "fused speed adds up")
 	check(double.nth_attacks.size() == 1, "fused keeps the hit-count passive")
 	var mixed: BattleUnit = fused.call("fire_nova", "test_spike")
@@ -2684,8 +2679,10 @@ func _test_rule_relics() -> void:
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
 		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
-		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core"], "%s changes a fight" % relic.id)
-	check(count == 100, "the set has 100 relics")
+		# The relics per element need cards or SKILLs too (gear_relic_tests).
+		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
+			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine"], "%s changes a fight" % relic.id)
+	check(count == 108, "the set has 108 relics")
 
 
 ## Rules that balance some relics: a third of the lifesteal for You, power for the forced merge, block
@@ -2921,7 +2918,7 @@ func _test_relic_offers() -> void:
 	for relic: RelicData in lib.relics.values():
 		for effect in relic.effects:
 			if effect is RuleRelicEffect and effect.needs != "":
-				var fits: bool = Array(effect.needs.split("|")).any(func(who: String) -> bool: return RelicRules.fits(knight, who))
+				var fits: bool = Array(effect.needs.split("|")).any(func(who: String) -> bool: return not who.begins_with("cards:") and RelicRules.fits(knight, who))
 				fitting += int(fits)
 				wrong += int(offered.has(relic) != fits)
 	check(fitting > 0 and wrong == 0, "needs follows your heroes (%d fit, %d wrong)" % [fitting, wrong])

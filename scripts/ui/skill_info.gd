@@ -19,7 +19,7 @@ static func ability_turns(mana: int) -> int:
 
 ## Turns a skill card on a hero or You charges; 0 for a passive.
 static func card_turns(data: CardData) -> int:
-	return data.skill_turns()
+	return data.skill_turns() if data.gear_skill == &"" else HeroMoveData.by_id(data.gear_skill).charge
 
 
 ## Skill `index` of a class hero card (of its merged half with `of_part`).

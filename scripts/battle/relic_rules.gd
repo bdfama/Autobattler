@@ -65,6 +65,7 @@ static func create(relics: Array[RelicData], stacks: Dictionary, rng: RandomNumb
 	return result if found else null
 
 
+var elements := ElementRelics.new()
 ## Relics The Rulebreaker's Dice picked for this fight.
 var rolled: Array[RelicData] = []
 
@@ -247,6 +248,9 @@ func _setup_hero(_sim: BattleSim, unit: BattleUnit) -> void:
 		unit.ability_effects = []
 	if has(&"mirror_grid") and unit.flags["zone"] == UnitData.Zone.FRONT:
 		unit.attack_range = maxi(unit.attack_range, int(val(&"mirror_grid", "range")))
+	if unit.kit:
+		_kit_skills(unit)
+		return
 	if has(&"extra_skill") and unit.level >= 3 and unit.data.hero_class != null and not unit.hero_skills.is_empty():
 		var used: Array = unit.hero_skills.filter(func(s: Dictionary) -> bool: return not s["part"]).map(func(s: Dictionary) -> int: return s["index"])
 		for index in HeroSkill.choices(unit.level):
@@ -257,6 +261,21 @@ func _setup_hero(_sim: BattleSim, unit: BattleUnit) -> void:
 		# The hero's own first skill: not the fusion skill or one of the merged-in hero.
 		unit.hero_skills.assign(unit.hero_skills.filter(
 			func(s: Dictionary) -> bool: return not s["part"] and not s.has("fusion")).slice(0, 1))
+
+
+## A hero with SKILLs of its own choice: one more of its class, or only the first.
+func _kit_skills(unit: BattleUnit) -> void:
+	if unit.hero_skills.is_empty():
+		return
+	unit.charge_rate /= unit.hero_skills.size()
+	if has(&"extra_skill") and unit.level >= HeroMoveData.LEVELS:
+		for move: HeroMoveData in HeroMoveData.skills_of(unit.data.unit_class):
+			if not unit.hero_skills.any(func(s: Dictionary) -> bool: return s["fusion"] == move):
+				unit.hero_skills.append({"unit": unit.data, "index": -1, "part": false, "fusion": move})
+				break
+	if has(&"minimalist"):
+		unit.hero_skills.resize(1)
+	unit.charge_rate *= unit.hero_skills.size()
 
 
 ## What a unit without the fight around it matches: used for offers in RunState too.
@@ -448,6 +467,7 @@ func add_timed(sim: BattleSim, unit: BattleUnit, stat: String, amount: float, tu
 # ---------------------------------------------------------------- during the fight
 
 func on_start(sim: BattleSim) -> void:
+	elements.on_start(sim, self)
 	_started = true
 	opening_end = sim.ticks(BattleSim.OPENING_TURNS)
 	refresh(sim)
@@ -583,6 +603,7 @@ func _expire_timed(sim: BattleSim) -> void:
 func on_turn_end(sim: BattleSim) -> void:
 	if sim.finished:
 		return
+	elements.draw_enemies(sim, self)
 	var turn := sim.turn
 	var opening := is_opening(sim)
 	var team := _heroes(sim)
@@ -747,8 +768,6 @@ func damage_factor(sim: BattleSim, source: BattleUnit, target: BattleUnit, eleme
 	if sim.is_reacting() and has(&"steam_engine") and sim.reaction_name() == "Steam Blast":
 		out -= val(&"steam_engine", "cost_steam")
 	var taken := target.bonus_of("taken") + target.bonus_of("taken:%d" % element)
-	if has(&"cryo") and target.stun_ticks > 0 and not sim.is_magic():
-		taken -= val(&"cryo", "cost_frozen")
 	return maxf(1.0 + out / 100.0, 0.0) * (1.0 + maxf(taken, MAX_REDUCTION) / 100.0)
 
 
@@ -829,13 +848,7 @@ func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			var as_overcharge := _as(sim, &"overcharge")
 			sim.lose_hp(target, roundi(blocked * val(&"overcharge", "shield") / 100.0), "Overcharge", source)
 			sim.restore_source(as_overcharge)
-	if has(&"cryo") and element == CardData.Element.WATER and target.is_alive() and _ready_for(sim, "cryo" + target.id, 0.2):
-		var stacks := int(target.flags.get("cryo", 0)) + 1
-		target.flags["cryo"] = stacks % 3
-		if stacks == 3:
-			sim.stun(target, sim.ticks(val(&"cryo", "turns")))
-			sim.add_status(target, BattleUnit.Status.WEAK, 1)
-			_flash(sim, &"cryo")
+	elements.after_hit(sim, self, source, target, removed, element)
 
 
 ## What a companion leeches is for You.
@@ -1047,6 +1060,8 @@ func status_stacks(sim: BattleSim, source: BattleUnit, target: BattleUnit, statu
 		return stacks
 	if target.team == BattleSim.Team.ENEMY:
 		if source != null and source.team == BattleSim.Team.PLAYER:
+			if status == BattleUnit.Status.BURN:
+				elements.on_burn(sim, self, source, target)
 			var used := element if element >= 0 else int(source.element)
 			return maxi(int(round(stacks * (1.0 + source.bonus_of("status:%d" % used) / 100.0))), 1)
 		return stacks
@@ -1092,6 +1107,9 @@ func skill_factor() -> float:
 
 ## After a hero cast a skill; `foes` are the enemies it hit.
 func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[BattleUnit], power: float) -> void:
+	if sim.finished:
+		return
+	elements.on_skill(sim, self, unit, skill)
 	if sim.finished:
 		return
 	var element: int = (skill["unit"] as UnitData).element

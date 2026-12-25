@@ -9,10 +9,9 @@ id = &"killer_instinct"
 display_name = "Killer Instinct"
 kind = 5
 element = 4
-rarity = 2
-bonus_crit = 8
-bonus_stats = {
-"crit_damage": 25
-}
+rarity = 3
+bonus_crit = 20
+gear_rule = &"killer_instinct"
+gear_text = "A kill brings a CARD of this hero back to your hand"
 flavor_text = "One good hit is enough."
 art = ExtResource("art")

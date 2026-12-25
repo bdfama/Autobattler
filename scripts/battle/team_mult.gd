@@ -43,6 +43,10 @@ var break_keeps: float = 0.0
 var sealed_element: int = CardData.Element.NEUTRAL
 ## A ban of the boss (BanRules): cards of this element add nothing but fit and break as always; -1 = none.
 var muted_element: int = -1
+## A relic: a Bridge gives the most a card can give (Halo Bridge).
+var bridge_pays: bool = false
+## A relic: Chain cards of this element are Bridges too (Path of Light); -1 = none.
+var bridge_element: int = -1
 ## Whether the last card counted broke the combo.
 var broke: bool = false
 ## Combos broken this fight (not the ones a guard saved, nor Detonates).
@@ -180,7 +184,7 @@ func _linked(a: int, b: int) -> bool:
 ## Whether a card would break the order (a guard can still save the combo). Only Chain cards can.
 func breaks(element: int, type: int = CardData.ComboType.CHAIN) -> bool:
 	return type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL and element != sealed_element \
-		and not fits(element)
+		and element != bridge_element and not fits(element)
 
 
 ## Which pair of elements this card links, or {}: {"kind": &"bridge" / &"break", "from", "to"}.
@@ -208,6 +212,8 @@ func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -
 		if type == CardData.ComboType.BRIDGE and last_element != CardData.Element.NEUTRAL and not bridged:
 			bridged = true
 			_emit.call("mult", {"value": _value, "gain": 0.0, "id": &"bridge", "index": -1})
+		if plan["gain"] > 0.0:
+			add(plan["gain"], &"cards")
 	else:
 		var broken: bool = plan["broken"]
 		var saver: Dictionary = plan["saver"]
@@ -218,7 +224,7 @@ func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -
 		# A sealed card that does not fit leaves the chain where it is.
 		if element != CardData.Element.NEUTRAL and (element != sealed_element or fits(element)):
 			last_element = element
-			bridged = false
+			bridged = element == bridge_element
 		_use(plan["used"])
 		if not saver.is_empty():
 			guards.erase(saver)
@@ -280,6 +286,9 @@ func _plan(element: int, cost: int, type: int) -> Dictionary:
 		plan["saver"] = _saver()
 		if plan["saver"].is_empty():
 			plan["base"] = snappedf(1.0 + (_value - 1.0) * _kept_share(), 0.0001)
+	elif bridge_pays and element != muted_element and (type == CardData.ComboType.BRIDGE \
+			or (type == CardData.ComboType.CHAIN and element == bridge_element and element != sealed_element)):
+		plan["gain"] = snappedf(maxf(maxf(_same, _bridge), _opposite), 0.0001)
 	elif type == CardData.ComboType.CHAIN and element != sealed_element and element != muted_element \
 			and (chain_limit <= 0 or streak < chain_limit):
 		var gain := _order_gain(element)

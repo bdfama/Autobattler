@@ -156,3 +156,4 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - `HeroMoves` (a `FusionSet`): one `_cast_<id>` per CARD, SKILL and ULTIMATE, lasting effects by `turn_end`/`finish`. A SKILL without its own `_cast_` uses the older fusion skill with that id.
 - `HeroRules` (`sim.hero_rules`): the PASSIVEs (`PerkData.rule`) and item rules (`CardData.gear_rule`). Amounts come from the stats: `HeroMoveData.stats_of(unit)`.
 - `FightDeck` mixes hero cards in, removes them when the hero falls and gives ULTIMATEs once per fight. Event `return_card` puts one back in the hand.
+- `ElementRelics` (`relic_rules.elements`): the relics per element. Halo Bridge and Path of Light are flags of `TeamMult` (`bridge_pays`, `bridge_element`), burning ground and TAUNT use `HeroMoves`. Challenger's Mark: `elements.choose_next()`, button "TAUNT" in the fight.

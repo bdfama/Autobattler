@@ -9,7 +9,7 @@ extends Control
 
 ## Section key, sign, center x, top of the sign.
 const SECTIONS := [
-	["heroes", "Heroes", 320.0, 138.0], ["gear", "Hero skills & items", 640.0, 138.0], ["cards", "Deck cards", 960.0, 138.0],
+	["heroes", "Heroes", 320.0, 138.0], ["gear", "Items", 640.0, 138.0], ["cards", "Deck cards", 960.0, 138.0],
 	["relics", "Relics", 320.0, 350.0], ["pack", "Pack", 640.0, 350.0], ["services", "Services", 960.0, 350.0],
 ]
 ## Distance between the centers of two tiles on a shelf.
@@ -174,7 +174,7 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 		_:
 			count = _offers[key].size()
 	if key == "gear" and not (_offers[key] as Array).any(func(c: CardData) -> bool: return c.kind == CardData.Kind.ITEM):
-		title = "Hero skills"
+		title = "Items"
 	var width := maxf(count * SPACING - (SPACING - OfferTile.SIDE), OfferTile.SIDE)
 	if key == "heroes": # Three fallen would reach into the gear shelf.
 		var gear_width: float = (_offers["gear"] as Array).size() * SPACING - (SPACING - OfferTile.SIDE)

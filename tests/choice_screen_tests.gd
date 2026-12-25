@@ -70,16 +70,16 @@ func _test_groups() -> void:
 	t.check(skills.find_child("Reward_%s" % cards[1].id, true, false) != null \
 			and skills.find_child("Reward_%s" % cards[2].id, true, false) != null \
 			and deck.find_child("Reward_%s" % cards[0].id, true, false) != null, "every card in its group")
-	t.check(_text(skills, "Sign") == "Hero skills & items" and _text(deck, "Sign") == "Deck cards", "the signs")
+	t.check(_text(skills, "Sign") == "Items" and _text(deck, "Sign") == "Deck cards", "the signs")
 	t.check(_text(screen, "Title") == "Choose 2 cards", "how many")
 	(offer["options"] as Array).erase(cards[2])
 	offer["picks"] = 1
 	screen.refresh()
 	await t.process_frame
-	t.check(_text(screen.find_child("Group_skills", true, false), "Sign") == "Hero skills" \
+	t.check(_text(screen.find_child("Group_skills", true, false), "Sign") == "Items" \
 			and _text(screen, "Title") == "Choose 1 more", "one left")
 	var popups: GDScript = load("res://scripts/ui/offer_popup.gd")
-	t.check(popups.kind_word(cards[1]) == "Hero skill" and popups.kind_word(cards[0]) == "Deck card" \
+	t.check(popups.kind_word(cards[1]) == "Item" and popups.kind_word(cards[0]) == "Deck card" \
 			and popups.kind_word(cards[2]) == "Item", "the words for the kinds")
 	screen.free()
 

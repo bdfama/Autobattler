@@ -163,7 +163,7 @@ func stat_rows() -> Array:
 	if instance != null:
 		for item in instance.items:
 			hp += item.data.bonus_hp * item.level
-			hp += roundi(hp * item.data.bonus_hp_percent * item.level / 100.0)
+			hp += roundi(hp * CardData.gear_percent(item.data.bonus_hp_percent, item.level) / 100.0)
 			attack += item.data.bonus_attack * item.level
 			hits = clampf(hits + item.data.bonus_attacks * item.level, BattleUnit.MIN_HITS, BattleUnit.MAX_HITS)
 			strength += item.data.bonus_strength * item.level
@@ -349,7 +349,7 @@ func _kind_line() -> String:
 		CardData.Kind.ITEM:
 			return "Item"
 		CardData.Kind.SKILL:
-			return "Passive skill" if card_data.is_passive() else "Active skill · " + CardData.combo_type_name(card_data.combo_type)
+			return "Item" if card_data.is_passive() else "Item with a SKILL · " + CardData.combo_type_name(card_data.combo_type)
 		CardData.Kind.CURSE:
 			return "Curse · remove at shop, rest or burn"
 		_:

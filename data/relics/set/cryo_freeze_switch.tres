@@ -7,19 +7,15 @@
 
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
-rule = &"cryo"
-values = {"turns": 0.5, "cost_frozen": 25.0}
-mods = Array[Dictionary]([])
-text = "Every third Water hit on an enemy ices it over: Stun and Weak for half a turn. Stunned enemies take {cost_frozen}% less damage from attacks."
-growth = 0
-max_stacks = 0
-needs = "element:1"
-on_dice = true
+rule = &"frozen_tide"
+values = {"chance": 15.0, "boss_chance": 5.0, "turns": 1.0}
+text = "Each time Water damage hits an enemy: {chance}% chance to Stun it for {turns} turn. {boss_chance}% on a boss."
+needs = "element:1|cards:1"
 
 [resource]
 script = ExtResource("3")
 id = &"cryo_freeze_switch"
-display_name = "Cryo-Freeze Switch"
+display_name = "Frozen Tide"
 art = ExtResource("art")
-rarity = 2
+rarity = 3
 effects = Array[ExtResource("1")]([SubResource("rule")])

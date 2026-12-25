@@ -101,6 +101,8 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_defense_percent: int = 0
 ## A rule of its own (HeroRules), and what it does.
 @export var gear_rule: StringName
+## HeroMoveData id of the SKILL this item gives a hero. You use its `effects` instead.
+@export var gear_skill: StringName
 @export_multiline var gear_text: String = ""
 @export var item_on_hit_effects: Array[Effect] = []
 ## Hit-count passive: every Nth basic attack of the holder gets the bonus below. 0 = off.
@@ -234,7 +236,8 @@ func build_description(level: int = 1) -> String:
 			return _item_description(level)
 		_:
 			if is_passive():
-				return "Passive: " + _item_description(level)
+				var own := "" if gear_rule != &"" or your_strength(level) == 0 else " On you: +%d Strength." % your_strength(level)
+				return _item_description(level) + ("." if own != "" and gear_text == "" and granted_card == null else "") + own
 			if not choices.is_empty():
 				return "Choose. " + " ".join(PackedStringArray(choices.map(func(c: CardData) -> String:
 					return "%s: %s" % [c.display_name, c.build_description(level)])))
@@ -256,7 +259,8 @@ func build_description(level: int = 1) -> String:
 			if kind == Kind.CURSE:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
-				return GameRules.after_text(skill_turns()) + ": " + text
+				var cast := GameRules.after_text(skill_turns()) + ": " + text
+				return cast if gear_skill == &"" else "%s On you: %s" % [_item_description(level), cast]
 			if linger_turns > 0:
 				text += " " + linger_text(level)
 			if is_merged_spell():
@@ -350,12 +354,18 @@ func _effect_text(effect: Effect, level: int) -> String:
 
 func _item_description(level: int) -> String:
 	var parts: PackedStringArray = []
+	if bonus_attack_percent != 0:
+		parts.append("%+d%% ATTACK" % gear_percent(bonus_attack_percent, level))
+	if bonus_magic_percent != 0:
+		parts.append("%+d%% MAGIC" % gear_percent(bonus_magic_percent, level))
 	if bonus_attack != 0:
 		parts.append("+%d attack" % (bonus_attack * level))
 	if bonus_hp != 0:
 		parts.append("+%d HP" % (bonus_hp * level))
 	if bonus_hp_percent != 0:
-		parts.append("%+d%% HP" % (bonus_hp_percent * level))
+		parts.append("%+d%% HP" % gear_percent(bonus_hp_percent, level))
+	if bonus_defense_percent != 0:
+		parts.append("%+d%% DEFENSE" % gear_percent(bonus_defense_percent, level))
 	if bonus_block != 0:
 		parts.append("start with %d Block" % bonus_block)
 	if bonus_thorns != 0:
@@ -382,7 +392,29 @@ func _item_description(level: int) -> String:
 		parts.append("after every %d attacks, the next one Stuns for %s" % [every_n_attacks - 1, GameRules.duration_text(turns)])
 	if granted_card != null:
 		parts.append(_granted_text(level))
-	return ", ".join(parts)
+	var text := ", ".join(parts)
+	if gear_text != "":
+		text += (". " if text != "" else "") + gear_text + "."
+	if gear_skill != &"":
+		var move := HeroMoveData.by_id(gear_skill)
+		text += ". SKILL %s: %s" % ["every turn" if move.charge == 1 else "every %d turns" % move.charge, move.describe_with({})]
+	return text
+
+
+## A share of a stat at a level of the item: half as much again per level.
+static func gear_percent(percent: int, level: int) -> int:
+	return roundi(percent * (level + 1) / 2.0)
+
+
+## Strength an item gives You: You have no ATTACK, MAGIC or DEFENSE of your own.
+func your_strength(level: int) -> int:
+	return gear_percent(bonus_attack_percent + bonus_magic_percent + bonus_defense_percent, level) / 2
+
+
+## Whether a second copy makes this item stronger.
+func gear_grows() -> bool:
+	return gear_rule == &"" or bonus_attack_percent + bonus_magic_percent + bonus_defense_percent + bonus_hp_percent + bonus_crit > 0 \
+			or bonus_attacks > 0.0
 
 
 func _granted_text(level: int) -> String:

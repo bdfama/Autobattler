@@ -1,9 +1,10 @@
 class_name HeroStats
 extends RefCounted
 
-static var _plain_rules: GameRules
 ## The stats of a hero as the screens show them outside a fight, items and merge included. The same sums
 ## as BattleSim makes at the start of a fight (test "hero_kits" compares them).
+
+static var _plain_rules: GameRules
 
 
 ## {&"hp", &"attack", &"magic", &"defense", &"crit", &"attacks"} of a hero card.
@@ -37,10 +38,10 @@ static func _base(unit: UnitData, level: int, rules: GameRules) -> Dictionary:
 static func _add_item(stats: Dictionary, data: CardData, level: int, gear: Array[StringName]) -> void:
 	stats[&"attack"] += data.bonus_attack * level
 	stats[&"hp"] += data.bonus_hp * level
-	stats[&"hp"] += roundi(stats[&"hp"] * data.bonus_hp_percent * level / 100.0)
-	stats[&"attack"] += roundi(stats[&"attack"] * data.bonus_attack_percent * level / 100.0)
-	stats[&"magic"] += roundi(stats[&"magic"] * data.bonus_magic_percent * level / 100.0)
-	stats[&"defense"] += roundi(stats[&"defense"] * data.bonus_defense_percent * level / 100.0)
+	stats[&"hp"] += roundi(stats[&"hp"] * CardData.gear_percent(data.bonus_hp_percent, level) / 100.0)
+	stats[&"attack"] += roundi(stats[&"attack"] * CardData.gear_percent(data.bonus_attack_percent, level) / 100.0)
+	stats[&"magic"] += roundi(stats[&"magic"] * CardData.gear_percent(data.bonus_magic_percent, level) / 100.0)
+	stats[&"defense"] += roundi(stats[&"defense"] * CardData.gear_percent(data.bonus_defense_percent, level) / 100.0)
 	stats[&"crit"] += data.bonus_crit * level
 	stats[&"attacks"] += data.bonus_attacks * level
 	if data.gear_rule != &"":

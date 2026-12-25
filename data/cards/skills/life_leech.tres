@@ -2,14 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="3"]
 [ext_resource type="Texture2D" path="res://art/skills/life_leech.png" id="art"]
-
-[sub_resource type="Resource" id="E0"]
-script = ExtResource("3")
-target = 3
-amount = 4
-per_level = 4
 
 [resource]
 script = ExtResource("2")
@@ -17,6 +10,8 @@ id = &"life_leech"
 display_name = "Life Leech"
 kind = 5
 element = 2
-rarity = 1
-item_on_hit_effects = Array[ExtResource("1")]([SubResource("E0")])
+rarity = 2
+bonus_hp_percent = 15
+gear_rule = &"life_leech"
+gear_text = "Heals 20% of the damage it deals. At full HP the weakest hero gets it"
 art = ExtResource("art")
