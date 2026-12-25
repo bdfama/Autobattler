@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"ricochet"
 display_name = "Ricochet"
-description = "Attacks bounce to a second enemy for 50%."
+description = "Attacks bounce to a second enemy for half the damage."
 for_items = false
 stackable = false
 rule = &"ricochet"

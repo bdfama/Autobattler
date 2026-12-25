@@ -393,8 +393,9 @@ func _test_perks() -> void:
 	var before := foe.hp
 	sim._attack(sim.units[0], foe)
 	events = sim.take_events()
-	t.check(_of(events, "lose_hp").size() == 1 and _of(events, "lose_hp")[0]["amount"] == HIGH_HP * 15 / 1000 and foe.hp < before,
-		"1.5% of max HP on a boss")
+	var extra: int = roundi(135 * sim.units[0].level * sim.mult.hit_value() * sim.mult.damage_share)
+	t.check(_of(events, "lose_hp").size() == 1 and _of(events, "lose_hp")[0]["amount"] == extra and foe.hp < before,
+		"135 damage per hero level on a boss: %d" % extra)
 	# Slow Burn
 	sim = _perk_fight("slow_burn")
 	foe = _foes(sim)[0]
@@ -403,7 +404,8 @@ func _test_perks() -> void:
 	sim.tick = 100
 	sim.turn = 3
 	sim.deal_damage(sim.units[0], foe, 100)
-	t.check(absi(_lost(foe) - first - int(round(first * 1.3))) <= 1, "+30%% after 2 turns: %d, %d" % [first, _lost(foe) - first])
+	var burned: float = 3 * 2 * sim.units[0].level * sim.mult.hit_value() * sim.mult.damage_share
+	t.check(absi(_lost(foe) - first * 2 - roundi(burned)) <= 1, "+3 per hero level and turn: %d, %d" % [first, _lost(foe) - first])
 	# First Blood
 	sim = _perk_fight("first_blood")
 	foe = _foes(sim)[0]

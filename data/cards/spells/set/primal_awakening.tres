@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("stat_mod_effect")
-stats = {"regen": 17.5, "unstoppable": 1.0}
+stats = {"mend": 30.0, "unstoppable": 1.0}
 turns = 2.0
 target = 4
 

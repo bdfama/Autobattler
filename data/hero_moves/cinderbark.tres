@@ -12,5 +12,5 @@ stat = &"defense"
 pick = 0
 charge = 3
 combo_type = 0
-description = "Take {less}% less damage this turn. Then explode for {share}% of the damage taken."
-values = {"turns": 1.0, "less": 50.0, "share": 150.0}
+description = "Every hit on this hero deals {less} less damage per hero level this turn. Then explode for {share} x the damage taken."
+values = {"turns": 1.0, "less": 8.0, "share": 1.5}

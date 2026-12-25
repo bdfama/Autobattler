@@ -152,6 +152,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/hero_kit_tests.gd").new(self).run() # kits
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/steer_tests.gd").new(self).run()) # steer
 	if _mine(): load("res://tests/gear_relic_tests.gd").new(self).run() # gear and element relics
+	if _mine(): load("res://tests/flat_number_tests.gd").new(self).run() # flatnumbers
 	if _mine(): load("res://tests/legendary_item_tests.gd").new(self).run() # legendary items
 	if _mine(): load("res://tests/start_relic_tests.gd").new(self).run() # start relics
 	if _mine(): load("res://tests/david_tests.gd").new(self).run() # david: prices, fast win gold, one hero, ready decks
@@ -351,7 +352,7 @@ func _test_perks() -> void:
 	var sim := _sim([{"card": archer, "cell": Vector2i(3, 9)}], "slimes")
 	var unit := sim.units[0]
 	var base := int(round(80 * lib.rules.level_multiplier(2)))
-	check(unit.max_hp == int(round(base * 1.25)), "toughness gives +25%% HP: %d" % unit.max_hp)
+	check(unit.max_hp == base + 23 * 2, "toughness gives +23 HP per hero level: %d" % unit.max_hp)
 	check(unit.get_status(BattleUnit.Status.THORNS) == 3, "spiked hide gives 3 thorns")
 	var sword := CardInstance.new(card("flame_edge"), 2)
 	sword.perks.append(lib.perks[&"treasure_hunter"])
@@ -558,7 +559,7 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
 	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
 		"Flame Edge hits with its own level and element")
-	check(card("flame_edge").build_description(1) == "+10% ATTACK, on attack: Apply 2 Burn", "flame edge text: " + card("flame_edge").build_description(1))
+	check(card("flame_edge").build_description(1) == "+2 ATTACK per hero level, on attack: Apply 2 Burn", "flame edge text: " + card("flame_edge").build_description(1))
 
 
 ## Cards never run out: what you play goes to the discard and is dealt again, the whole fight.
@@ -1804,9 +1805,9 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "+25% ATTACK. Basic attacks add 50% of MAGIC as Fire damage.",
+	check(card("fire_attack").build_description(1) == "+5 ATTACK per hero level. Basic attacks deal +8 Fire damage per hero level.",
 		"fire attack text: " + card("fire_attack").build_description(1))
-	check(card("concussion").build_description(2) == "+30% ATTACK, after every 10 attacks, the next one Stuns for 1 turn",
+	check(card("concussion").build_description(2) == "+6 ATTACK per hero level, after every 10 attacks, the next one Stuns for 1 turn",
 		"concussion text: " + card("concussion").build_description(2))
 	var hero := _hero("ember_knight", Vector2i(3, 5))
 	hero["card"].items.append(CardInstance.new(card("concussion")))
@@ -4592,11 +4593,18 @@ func _test_spell_effects() -> void:
 	mark.hp = 100
 	mark.block = 30
 	mark.element = CardData.Element.NEUTRAL
-	sim.deal_damage(sim.commander, mark, 20, false, {"true": true, "strip_block": true, "execute_below": 50, "execute_bonus": 100})
-	check(mark.hp == 60 and mark.block == 0, "true damage, strip, execute: %d" % mark.hp)
+	sim.deal_damage(sim.commander, mark, 20, false, {"true": true, "strip_block": true})
+	check(mark.hp == 80 and mark.block == 0, "true damage, strip: %d" % mark.hp)
+	var finisher: DamageEffect = _make(DamageEffect.new(), {"amount": 20, "per_level": 0, "execute_below": 50,
+		"execute_bonus": 15, "execute_bonus_per_level": 5})
+	mark.hp = mark.max_hp
+	check(finisher.amount_against(sim, mark, 1) == 20.0, "no execute above the line")
+	mark.hp = 1
+	check(finisher.amount_against(sim, mark, 1) == 40.0 and finisher.describe(1).contains("+20 below 50% HP"), "execute points")
+	mark.hp = 60
 	hero.hp = 200
-	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 10, "target": t.WEAKEST_ALLY, "missing_percent": 10, "low_bonus": 50})]))
-	check(hero.hp == 200 + int(round(90 * 1.5)), "missing and low heal: %d" % hero.hp)
+	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 10, "target": t.WEAKEST_ALLY, "low_bonus": 30, "low_bonus_per_level": 9})]))
+	check(hero.hp == 200 + 10 + 30, "low heal: %d" % hero.hp)
 	hero.block = 0
 	sim.play_spell(_spell_of([_make(BlockEffect.new(), {"target": t.ALL_ALLIES})]))
 	check(hero.block == 1, "Block is a count: %d" % hero.block)
@@ -4627,10 +4635,10 @@ func _test_spell_effects() -> void:
 	check(foe.block == 0 and foe.get_status(BattleUnit.Status.STRENGTH) == 0 and foe.mod_of("crit") == 0.0
 		and foe.get_status(BattleUnit.Status.WEAK) == 6, "corrupt")
 	hero.hp = 100
-	sim.play_spell(_spell_of([_make(HpCostEffect.new(), {"percent": 30, "target": t.ALL_ALLIES})]))
+	sim.play_spell(_spell_of([_make(HpCostEffect.new(), {"amount": 30, "target": t.ALL_ALLIES})]))
 	check(hero.hp == 70, "hp cost")
 	hero.hp = 1
-	sim.play_spell(_spell_of([_make(HpCostEffect.new(), {"percent": 100, "target": t.ALL_ALLIES})]))
+	sim.play_spell(_spell_of([_make(HpCostEffect.new(), {"amount": 100, "target": t.ALL_ALLIES})]))
 	check(hero.hp == 1, "never deadly")
 	var boss := sim.units[3]
 	boss.is_boss = true
@@ -4649,7 +4657,7 @@ func _test_spell_effects() -> void:
 	sim.take_events()
 	sim.units[1].cell = hero.cell
 	sim.play_spell(revive)
-	check(hero.is_alive() and hero.hp == 300 and hero.strength == 10 and hero.cell != sim.units[1].cell, "revive")
+	check(hero.is_alive() and hero.hp == 60 and hero.strength == 10 and hero.cell != sim.units[1].cell, "revive")
 	check(not _events_of(sim.take_events(), "revived").is_empty(), "revived event")
 
 	# Level bonuses.
@@ -4663,14 +4671,14 @@ func _test_spell_effects() -> void:
 	var fire := _spell_of([_make(DamageEffect.new(), {"amount": 1, "target": t.ALL_ENEMIES})], damage_group, 2)
 	fire.data.element = CardData.Element.FIRE
 	sim.play_spell(fire)
-	check(sim.units[2].mark_bonus == 15, "marks react stronger")
+	check(sim.units[2].mark_bonus == CardData.LEVEL_MARK, "marks react stronger")
 
 	sim = _spell_sim()
 	hero = sim.units[0]
 	hero.hp = 400
 	sim.add_status(hero, BattleUnit.Status.POISON, 3)
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 100, "per_level": 0, "target": t.WEAKEST_ALLY})], CardData.SpellGroup.HEALING, 4))
-	check(hero.hp == 510 and hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("regen") == 4.0, "healing bonuses: %d %s" % [hero.hp, hero.mod_of("regen")])
+	check(hero.hp == 508 and hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("mend") == 8.0, "healing bonuses: %d %s" % [hero.hp, hero.mod_of("mend")])
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 2000, "target": t.ALL_ALLIES})], CardData.SpellGroup.HEALING, 4))
 	check(hero.hp == hero.max_hp and hero.block == 1, "overheal becomes 1 Block")
 
@@ -4690,10 +4698,10 @@ func _test_spell_effects() -> void:
 	sim.play_spell(_spell_of([_make(ApplyStatusEffect.new(), {"status": BattleUnit.Status.POISON, "stacks": 5, "per_level": 0,
 		"target": t.STRONGEST_ENEMY})], CardData.SpellGroup.DEBUFF, 4))
 	var cursed: BattleUnit = foes.filter(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.POISON) > 0)[0]
-	check(cursed.mod_of("healed") == -20.0, "debuff Lv3")
+	check(cursed.mod_of("extra_heal") == -10.0, "debuff Lv3")
 	sim.lose_hp(cursed, 99999, "Burn")
 	var heirs := sim.living(BattleSim.Team.ENEMY).filter(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.POISON) == 5)
-	check(heirs.size() == 1 and heirs[0].mod_of("healed") == -20.0 and heirs[0].spread.is_empty(), "debuffs jump once")
+	check(heirs.size() == 1 and heirs[0].mod_of("extra_heal") == -10.0 and heirs[0].spread.is_empty(), "debuffs jump once")
 
 	var texts := _spell_of([_make(DamageEffect.new(), {})], damage_group)
 	check(not texts.data.build_description(1).contains("Bonus") and texts.data.build_description(4).contains("20% Crit"), "bonus text")

@@ -12,9 +12,10 @@ extends Effect
 @export var true_damage: bool = false
 ## Removes the target's Block first.
 @export var strip_block: bool = false
-## Percent of max HP below which the hit does `execute_bonus` percent more.
+## Percent of max HP below which the hit does `execute_bonus` points more.
 @export var execute_below: int = 0
 @export var execute_bonus: int = 0
+@export var execute_bonus_per_level: int = 0
 ## Never lands on You, also without heroes (for a card that hurts You with its own effect).
 @export var heroes_only: bool = false
 
@@ -30,8 +31,13 @@ func exact_amount(level: int) -> float:
 
 
 ## What it does to this target right now; the damage preview asks this too.
-func amount_against(_sim: BattleSim, _target: BattleUnit, level: int) -> float:
-	return exact_amount(level)
+func amount_against(_sim: BattleSim, target: BattleUnit, level: int) -> float:
+	var low := execute_below > 0 and target.hp * 100 < target.max_hp * execute_below
+	return exact_amount(level) + (get_execute_bonus(level) if low else 0)
+
+
+func get_execute_bonus(level: int) -> int:
+	return execute_bonus + execute_bonus_per_level * level
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
@@ -59,5 +65,5 @@ func describe_in(level: int, circle: bool) -> String:
 	if strip_block:
 		extras.append("removes Block first")
 	if execute_bonus > 0:
-		extras.append("+%d%% below %d%% HP" % [execute_bonus, execute_below])
+		extras.append("+%d below %d%% HP" % [shown(get_execute_bonus(level)), execute_below])
 	return text + (" (%s)" % ", ".join(extras) if not extras.is_empty() else "")

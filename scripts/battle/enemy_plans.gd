@@ -117,6 +117,7 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 	damage = sim._target_side(damage, source, target, source.element, {}, wheel)
 	if target.is_commander and sim.skill_rules.draws(source):
 		damage *= sim.skill_rules.strike_share()
+	damage = FlatHits.add(sim, damage, source, target, source.element)
 	return maxi(roundi(damage), 0)
 
 

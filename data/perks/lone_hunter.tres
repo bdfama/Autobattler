@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"lone_hunter"
 display_name = "Lone Hunter"
-description = "Deals 50% more damage while no hero stands beside it."
+description = "Every hit deals +9 damage per hero level while no hero stands beside it."
 for_items = false
 stackable = false
 rule = &"lone_hunter"

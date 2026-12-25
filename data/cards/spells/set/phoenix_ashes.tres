@@ -10,7 +10,8 @@ script = ExtResource("heal_effect")
 amount = 120
 per_level = 40
 target = 5
-low_bonus = 60
+low_bonus = 70
+low_bonus_per_level = 24
 
 [resource]
 script = ExtResource("c")

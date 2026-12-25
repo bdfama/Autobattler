@@ -23,6 +23,8 @@ func run() -> void:
 	_test_dark()
 	_test_light()
 	_test_run()
+	_test_flat_hits()
+	_test_item_numbers()
 
 
 ## heroes: [[card id, level, [perks], [items]]...]
@@ -57,6 +59,15 @@ func _hero(item: String, level := 2, who := "pyroclast") -> BattleUnit:
 	return _fight([[who, level, [], [item] if item != "" else []]]).units[0]
 
 
+## A level 2 hero outside its preferred zone, so that no zone bonus is on top.
+func _off_zone(item: String) -> BattleUnit:
+	var card := CardInstance.new(t.card("pyroclast"), 2)
+	if item != "":
+		card.items.append(CardInstance.new(t.card(item)))
+	return BattleSim.new(t.lib.rules, 100, 100, [{"card": card, "cell": Vector2i(3, 9)}], t.lib.encounters[&"imp_legion"], 1,
+		[] as Array[RelicData], 1).units[0]
+
+
 func _items() -> Array:
 	return t.lib.cards.values().filter(func(c: CardData) -> bool:
 		return c.kind == CardData.Kind.SKILL and not c.shelved and c.resource_path.begins_with("res://data/"))
@@ -83,8 +94,9 @@ func _test_all_items() -> void:
 
 func _test_stats() -> void:
 	var plain := _hero("")
-	t.check(_hero("arcane_mind").skill_magic == roundi(plain.skill_magic * 1.4), "Arcane Mind: 40% MAGIC")
-	t.check(_hero("reckless_blood").attack == roundi(plain.attack * 1.7), "Reckless Blood: 70% ATTACK")
+	t.check(_hero("arcane_mind").skill_magic == plain.skill_magic + 20, "Arcane Mind: 10 MAGIC per hero level")
+	var reckless := _off_zone("reckless_blood")
+	t.check(reckless.attack == _off_zone("").attack + 28 and reckless.mod_of("hurt") == 6.0, "Reckless Blood: ATTACK and hurt per hero level")
 	t.check(_hero("glass_heart").skill_magic == plain.skill_magic * 2 and _hero("glass_heart").max_hp == plain.max_hp / 2, "Glass Heart")
 	var stone := _hero("duality_stone")
 	t.check(stone.attack == plain.attack + plain.skill_magic and stone.skill_magic == stone.attack, "Duality Stone")
@@ -95,7 +107,8 @@ func _test_stats() -> void:
 	you.items.append(CardInstance.new(t.card("arcane_mind")))
 	var sim := BattleSim.new(t.lib.rules, 100, 100, [], t.lib.encounters[&"imp_legion"], 1, [] as Array[RelicData], 1, 1, you)
 	t.check(sim.commander.strength == 20, "Arcane Mind on you: Strength %d" % sim.commander.strength)
-	t.check(CardData.gear_percent(40, 1) == 40 and CardData.gear_percent(40, 3) == 80, "half as much again per level")
+	t.check(CardData.gear_points(10, 1, 2) == 20 and CardData.gear_points(10, 3, 2) == 40, "half as much again per item level")
+	t.check(_hero("arcane_mind", 3).skill_magic == _hero("", 3).skill_magic + 30, "items grow with the hero level")
 
 
 func _test_rules() -> void:
@@ -270,3 +283,83 @@ func _test_run() -> void:
 	var perk: PerkData = t.lib.perks[&"skill_provoke"]
 	run._take_kit_perk(hero, perk)
 	t.check(hero.move_skills().size() + hero.item_moves().size() == 2, "a chosen SKILL sends one item back to the bag")
+
+
+## The stat mods "hit", "hit:N", "hurt" and "mend".
+func _test_flat_hits() -> void:
+	var sim := _fight([["pyroclast", 2, [], []]])
+	var hero := sim.units[0]
+	var foe := _foes(sim)[0]
+	hero.crit_chance = 0
+	var hit := func(amount: float) -> int:
+		var before := foe.hp
+		sim.deal_damage(hero, foe, amount)
+		return before - foe.hp
+	var element := int(hero.element)
+	var plain: int = hit.call(40.0)
+	sim.add_mod(hero, "test_hit", {"hit": 4.0, "hit:%d" % element: 3.0}, 0.0)
+	var factor := sim.mult.hit_value() * sim.mult.damage_share
+	t.check(hit.call(40.0) == roundi(plain + 7 * factor), "hit: points on every hit, before the Mult")
+	t.check(hit.call(0.0) == 0, "no damage stays none")
+	sim.add_mod(hero, "test_hit", {"hit": -500.0}, 0.0)
+	t.check(hit.call(40.0) == maxi(roundi(factor), 1), "a hit does at least 1")
+	sim.add_mod(hero, "test_hit", {"hit": 4.0}, 0.0)
+	sim.add_mod(foe, "test_hurt", {"hurt": -3.0}, 0.0)
+	t.check(hit.call(40.0) == roundi(plain + 1 * factor), "hurt: less on every hit taken")
+
+	var data := CardData.new()
+	data.id = &"test_bolt"
+	data.kind = CardData.Kind.SPELL
+	var bolt := DamageEffect.new()
+	bolt.amount = 30
+	bolt.target = Effect.Target.ALL_ENEMIES
+	data.effects.assign([bolt])
+	var card := CardInstance.new(data)
+	sim.add_mod(sim.commander, "test_hit", {"hit": 9.0}, 0.0)
+	var shown: int = DamagePreview.card(sim, card)[foe.id]["damage"]
+	var before := foe.hp
+	sim.play_spell(card)
+	t.check(shown == before - foe.hp, "the preview is the real hit: %d, %d" % [shown, before - foe.hp])
+
+	var planned := EnemyPlans.hit(sim, foe, hero, 50.0, true)
+	sim.add_mod(hero, "test_hurt", {"hurt": 5.0}, 0.0)
+	t.check(EnemyPlans.hit(sim, foe, hero, 50.0, true) == planned + 5, "enemy plans count hurt")
+
+	t.check(_healed(6.0) == _healed(0.0) + 6, "mend heals at the end of the turn: %d, %d" % [_healed(6.0), _healed(0.0)])
+
+	var effect := StatModEffect.new()
+	effect.growth = 0.0
+	effect.turns_per_level = 0.0
+	effect.stats = {"hurt": -3}
+	t.check(effect.covers_player() and effect.describe(0).contains("takes 3 less damage from every hit"), "text: " + effect.describe(0))
+	t.check(StatModEffect.stat_text({"hit": 4.0, "hit:%d" % CardData.Element.FIRE: 4.0, "mend": 6.0})
+		== "+4 damage on every hit, +4 Fire damage on every hit, heals 6 HP at the end of each turn", "words of the keys")
+
+
+## HP a hurt hero has gained after one quiet turn.
+func _healed(mend: float) -> int:
+	var sim := _fight([["pyroclast", 2, [], []]])
+	var hero := sim.units[0]
+	for foe in _foes(sim):
+		foe.stun_ticks = 100000
+	if mend > 0.0:
+		sim.add_mod(hero, "test_mend", {"mend": mend}, 0.0)
+	hero.hp = 10
+	sim.run_turn()
+	return hero.hp - 10
+
+
+## The numbers of gear rules grow with the level of the hero, on a fused item too.
+func _test_item_numbers() -> void:
+	var leech := _hero("life_leech", 3)
+	t.check(leech.gear_amounts[&"life_leech"] == 12 and _hero("fire_attack").gear_amounts[&"fire_attack"] == 16
+		and _hero("archmages_core").gear_amounts[&"archmages_core"] == 4, "rule numbers per hero level")
+	t.check(_hero("living_roots").mod_of("mend") == 12.0, "Living Roots: mend")
+	var card := CardInstance.new(t.card("pyroclast"), 2)
+	var fused := CardInstance.new(t.card("arcane_mind"))
+	fused.part = t.card("life_leech")
+	fused.part_level = 1
+	card.items.append(fused)
+	var unit := BattleSim.new(t.lib.rules, 100, 100, [{"card": card, "cell": Vector2i(3, 9)}], t.lib.encounters[&"imp_legion"],
+		1, [] as Array[RelicData], 1).units[0]
+	t.check(unit.gear_amounts.get(&"life_leech", 0) == 8, "a fused item keeps both numbers")

@@ -11,7 +11,10 @@ display_name = "Fire Attack"
 kind = 5
 element = 3
 rarity = 2
-bonus_attack_percent = 25
+bonus_attack_per_level = 5
+gear_values = {
+"fire": 8.0
+}
 gear_rule = &"fire_attack"
-gear_text = "Basic attacks add 50% of MAGIC as Fire damage"
+gear_text = "Basic attacks deal +{fire} Fire damage per hero level"
 art = ExtResource("art")

@@ -80,12 +80,11 @@ var start_block: float = 0.0
 ## inputs of the skill power (HeroClassData.skill_power).
 var skill_magic: int = 0
 var skill_armor: int = 0
-## MAGIC when the fight started.
-var base_magic: int = 0
 ## A hero with its own CARDs and SKILLs (HeroMoveData): DEFENSE and CRIT count for everything it does.
 var kit: bool = false
 ## Rules of worn items: CardData.gear_rule -> level (HeroRules).
 var gear_rules: Dictionary = {}
+var gear_amounts: Dictionary = {} ## Gear rule -> its number for this hero (GearStats).
 var item_on_hit: Array[Dictionary] = [] ## {"effect": Effect, "level": int, "element": int}
 var statuses: Dictionary = {} ## Status -> stacks
 ## Skill charge, filled at the end of each turn (BattleSim.charge_turns turns of 100 points);
@@ -125,7 +124,7 @@ var perk_rules: Dictionary = {}
 ## Element mark left by player-side damage: a CardData.Element value, 0 (NEUTRAL) = none.
 var mark: int = 0
 var mark_ready_tick: int = 0 ## No new mark before this tick (after a reaction).
-var mark_bonus: int = 0 ## Percent stronger reaction of the current mark (damage spells).
+var mark_bonus: int = 0 ## Extra damage of the reaction of the current mark (damage spells).
 ## Timed stat changes of StatModEffect, kept apart from relic bonuses so both add up:
 ## [{"key": String, "card": String, "stats": Dictionary, "until": int (tick), "ticks": int, "when": int, "renew": bool}]
 var mods: Array[Dictionary] = []

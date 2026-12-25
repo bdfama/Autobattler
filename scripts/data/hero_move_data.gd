@@ -122,7 +122,7 @@ func describe_with(stats: Dictionary) -> String:
 
 
 func sum_text(times: float) -> String:
-	return "%d%% of %s" % [roundi(times * 100.0), stat_name(stat)] if times < 1.0 else "%s x %s" % [Effect.number(times), stat_name(stat)]
+	return "%s x %s" % [Effect.number(times), stat_name(stat)]
 
 
 ## The stats of a hero in a fight.

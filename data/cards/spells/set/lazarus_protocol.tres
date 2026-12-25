@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("revive_effect")
-hp_percent = 45
-per_level = 10
+hp = 85
+per_level = 20
 fallback_heal = 160
 fallback_per_level = 48
 target = 5
