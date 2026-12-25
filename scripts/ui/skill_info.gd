@@ -34,6 +34,7 @@ static func of_hero(card: CardInstance, index: int, of_part: bool = false) -> Di
 
 
 const ULTIMATE_LINE := "Ultimate · free"
+const CHIPS_PER_COLUMN := 6
 ## The word of a hero's own ULTIMATE: it shows gold wherever it is listed.
 const LEGENDARY_WORD := "LEGENDARY ULTIMATE"
 ## What fills the meter of an ultimate (PlayerClassData.ultimate_gains).
@@ -227,6 +228,23 @@ static func mark_type(type: CardData.ComboType) -> void:
 	line.draw.connect(func() -> void:
 		if is_instance_valid(icon):
 			icon.visible = line.text == text)
+
+
+## The chips of a hero's skills; more than CHIPS_PER_COLUMN stand in two columns, so a hero
+## with SKILLs from its items stays on the screen.
+static func chips(infos: Array[Dictionary]) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.name = "Chips"
+	grid.columns = 2 if infos.size() > CHIPS_PER_COLUMN else 1
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 3)
+	for info in infos:
+		var made := chip(info)
+		made.size_flags_horizontal = Control.SIZE_FILL
+		(made.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		grid.add_child(made)
+	return grid
 
 
 ## The name of a skill on a small framed strip with the popup.

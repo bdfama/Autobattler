@@ -1,5 +1,5 @@
 extends RefCounted
-## The boss chest in the shop and on the map. Part of tests/run_tests.gd.
+## The boss chest on the rewards screen and the map. Part of tests/run_tests.gd.
 
 var t ## The test run: check() and root.
 var state: Node
@@ -30,7 +30,7 @@ func _start(class_id: StringName = &"warrior") -> void:
 	state.pending_level_ups.clear()
 
 
-## Wins a fight of `type` at the given pace and opens the shop.
+## Wins a fight of `type` at the given pace and opens the rewards screen.
 func _win(type: MapNode.Type, turns: int, seconds: float) -> Control:
 	state.current_node = 0
 	state.map[0].type = type
@@ -42,7 +42,7 @@ func _win(type: MapNode.Type, turns: int, seconds: float) -> Control:
 	if turns > 0:
 		state.note_pace(turns, seconds)
 	state.finish_battle("player", PlayerHp.to_points(state.hp))
-	var screen: Control = load("res://scenes/screens/shop.tscn").instantiate()
+	var screen: Control = load("res://scenes/screens/rewards.tscn").instantiate()
 	t.root.add_child(screen)
 	await t.process_frame
 	return screen
@@ -87,7 +87,7 @@ func _test_s_chest() -> void:
 		screen.get_node("FreeChoice").free()
 		screen._giving = false # Only the chest is tested here.
 		var button := screen.find_child("ChestClass", true, false) as Button
-		t.check(button != null and button.text.begins_with("S class chest  +"), "chest view: the shop shows its class")
+		t.check(button != null and button.text.begins_with("S class chest  +"), "chest view: the rewards show its class")
 		if button == null:
 			screen.free()
 			continue
@@ -107,7 +107,7 @@ func _test_s_chest() -> void:
 				and view.find_child("NextClass", true, false) == null, "chest view: the S contents, nothing above S")
 		take.pressed.emit()
 		await t.process_frame
-		t.check(screen.find_child("ChestView", true, false) == null, "chest view: back to the shop")
+		t.check(screen.find_child("ChestView", true, false) == null, "chest view: Back closes it")
 		screen.free()
 
 

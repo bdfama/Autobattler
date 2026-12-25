@@ -60,17 +60,17 @@ func _test_rules_colors() -> void:
 		t.check(RulesText.contrast(part[1], UiKit.DEEP_TEAL) >= 4.5, part[0] + " reads")
 
 
-## The boss's free level: offered by the shop, stays until used or skipped.
+## The boss's free level: offered on the rewards screen, stays until used or skipped.
 func _test_card_raise() -> void:
 	state.start_run(t.lib.classes[&"warrior"], 1)
 	state.card_raise = true
 	for skip: bool in [false, true]:
 		state.card_raise = true
-		var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
+		var shop: Control = load("res://scenes/screens/rewards.tscn").instantiate()
 		t.root.add_child(shop)
 		await t.process_frame
 		var picker := shop.get_node_or_null("CardRaise")
-		t.check(picker != null, "the shop offers the raise")
+		t.check(picker != null, "the rewards offer the raise")
 		var card: CardInstance = state.upgradable_spells()[0]
 		var level := card.level
 		var gold: int = state.gold
@@ -90,7 +90,7 @@ func _test_card_raise() -> void:
 	t.check(not heroes.is_empty(), "a hero can be raised")
 	if not heroes.is_empty():
 		state.card_raise = true
-		var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
+		var shop: Control = load("res://scenes/screens/rewards.tscn").instantiate()
 		t.root.add_child(shop)
 		await t.process_frame
 		(shop.get_node("CardRaise") as DeckPicker).picked.emit(heroes[0])

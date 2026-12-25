@@ -9,7 +9,7 @@ const ATTACK := &"attack"
 const MAGIC := &"magic"
 const DEFENSE := &"defense"
 const LEVELS := 3 ## A hero stops growing here.
-const MAX_SKILLS := 2
+const MAX_SKILLS := 2 ## Chosen SKILLs; those of items come on top.
 
 enum Slot { SKILL, CARD_1, CARD_2, ULTIMATE }
 ## Who you click when you use it.

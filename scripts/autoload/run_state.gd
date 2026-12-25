@@ -165,6 +165,8 @@ var floor_offset: int = 0
 var cleared_all_acts: bool = false
 ## A boss that ended the act was beaten: leaving the shop starts the next act.
 var pending_next_act: bool = false
+## The rewards of the last won fight were left (leave_rewards()): the shop is next.
+var rewards_done: bool = false
 ## A beaten world boss owes one free level for a card or a hero (CardRaise).
 var card_raise: bool = false
 ## Encounter ids of the normal and elite fights put on a map this run.
@@ -214,6 +216,7 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	last_interest = 0
 	last_fast_gold = 0
 	_pace_noted = false
+	rewards_done = false
 	shop_rerolls = 0
 	retrained = false
 	shop_locked = false
@@ -866,34 +869,33 @@ func enter_node(index: int) -> String:
 	return "battle"
 
 
-## The shop's offers: what was locked in the last one and is still possible, filled up with new
-## ones. {"fallen": Array[CardInstance], "heroes", "gear", "cards": Array[CardData],
-## "relics": Array[RelicData], "packs": Array[StringName] (shop_packs), "service": StringName
-## (shop_service, &"retrain": see Retrain), "free": Array[Dictionary] (_free_offers)}
+## What the won fight gave away, for the screen before the shop; see _free_offers().
+func open_rewards() -> Array[Dictionary]:
+	return _free_offers()
+
+
+## Free offers not taken are gone (pending picks stay); the shop is next.
+func leave_rewards() -> void:
+	_drop_free_offers()
+	rewards_done = true
+	changed.emit()
+
+
+## The shop's offers, rolled after the rewards: what was locked in the last one and is still
+## possible, filled up with new ones. {"fallen": Array[CardInstance], "heroes", "gear", "cards":
+## Array[CardData], "relics": Array[RelicData], "packs": Array[StringName] (shop_packs),
+## "service": StringName (shop_service, &"retrain": see Retrain)}
 func open_shop() -> Dictionary:
-	var free := _free_offers() # Rolled before the stock.
-	var kept := {}
-	for key: String in ["heroes", "gear", "cards"]:
-		var cards: Array[CardData] = []
-		cards.assign(shop_kept.get(key, []).filter(_still_offered))
-		kept[key] = cards
-	var relic_list: Array[RelicData] = []
-	relic_list.assign(shop_kept.get("relics", []).filter(func(r: RelicData) -> bool: return not relics.has(r)))
-	var offers := _shop_offers([], kept)
-	var gifts: Array = []
-	for offer in free:
-		if offer["kind"] == &"relic":
-			gifts = offer["options"]
-	offers["relics"] = shop_relics([], relic_list, gifts)
-	var old_pack: Array = [shop_kept["pack"]] if shop_kept.has("pack") else []
-	offers["packs"] = shop_packs(shop_kept.get("packs", old_pack))
-	offers["service"] = shop_service()
-	shop_kept = {}
-	offers["free"] = free
-	return offers
+	return ShopStock.open(self)
 
 
-## What the won fight of this node gives away in the shop, in this order and only what there is:
+## Call after a buy, pack or upgrade: every unsold card offer that can't grow any more is replaced
+## in place (ShopStock.refresh). `sold` has keys like "cards0". True if something changed.
+func refresh_stock(offers: Dictionary, relics_shown: Array, sold: Dictionary) -> bool:
+	return ShopStock.refresh(self, offers, relics_shown, sold)
+
+
+## What the won fight of this node gives away, in this order and only what there is:
 ## {"kind": &"totem" | &"relic" | &"card" | &"charm", "options": Array, "picks": int}.
 ## Empty on a node without a fight (the SHOP nodes of old saves). Picks (next_pick) are not in it.
 func _free_offers() -> Array[Dictionary]:
@@ -921,13 +923,8 @@ func _free_offers() -> Array[Dictionary]:
 
 
 
-## A locked card can still be offered. A full roster only stops the buying, not the offer.
-func _still_offered(data: CardData) -> bool:
-	return not data.shelved and _can_grow(data) and not _is_fallen(data)
-
-
 ## Leaves the shop. `unsold` (the keys of open_shop(), only what is still for sale) is kept if the
-## shop is locked; a lock lasts one shop. Free offers not taken are gone (pending picks stay).
+## shop is locked; a lock lasts one shop. Free offers still open are gone (pending picks stay).
 ## After a world's boss the next world starts now.
 func leave_shop(unsold: Dictionary = {}) -> void:
 	shop_kept = {}
@@ -1094,6 +1091,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		end_run(false)
 		return "result"
 	boss_chest = {}
+	rewards_done = false
 	world_unlocks.clear()
 	if not _pace_noted:
 		fight_rating = {}
@@ -1142,12 +1140,12 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 				_clear_all_acts()
 		_offer_after_fight()
 		changed.emit()
-		return "shop"
+		return "rewards"
 	pending_relic_choice = false
 	if is_elite_node():
 		_offer_after_fight()
 	changed.emit()
-	return "shop"
+	return "rewards"
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
@@ -1892,6 +1890,8 @@ func _fill_companions() -> void:
 ## with their gear back in the bag. Also empties You of a class that no longer wears items.
 func settle_class() -> void:
 	_update_you_slots()
+	# Old saves may still wait with a perk choice for a spell that gets none any more.
+	pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool: return not _levels_without_perk(e["card"]))
 	if places_heroes():
 		return
 	var changed_class := false
@@ -2030,21 +2030,7 @@ func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> Str
 		if not you_wears_items():
 			return "You can't wear items."
 		return "Only a hero can use %s." % gear.get_display_name() if pieces.any(func(c: CardData) -> bool: return c.gear_rule != &"") else ""
-	if not hero.uses_kit():
-		return ""
-	var brings := pieces.filter(func(c: CardData) -> bool: return c.gear_skill != &"").size()
-	var has := hero.move_skills().size() + hero.item_moves().size()
-	if slot >= 0 and slot < hero.items.size() and hero.items[slot].data.gear_skill != &"":
-		has -= 1
-	return "%s has %d SKILLs already." % [hero.base_name(), HeroMoveData.MAX_SKILLS] if brings > 0 and has + brings > HeroMoveData.MAX_SKILLS else ""
-
-
-## Items with a SKILL go back to the bag while the hero has more than two.
-func _make_skill_room(hero: CardInstance) -> void:
-	for item: CardInstance in hero.items.duplicate():
-		if hero.move_skills().size() + hero.item_moves().size() > HeroMoveData.MAX_SKILLS and item.data.gear_skill != &"":
-			hero.items.erase(item)
-			item.locked = false
+	return ""
 
 
 ## Equips an item or skill for free on a hero or on `you`, from the bag or another holder.
@@ -2445,7 +2431,6 @@ func _blend_kits(keep: CardInstance, other: CardInstance) -> void:
 	if other.bond >= BondData.LOVE:
 		keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
 	keep.bond = maxi(keep.bond, other.bond)
-	_make_skill_room(keep)
 
 
 ## Asks one SKILL to drop at a time until two are left.
@@ -2561,9 +2546,10 @@ func _move_level_ups(from: CardInstance, to: CardInstance) -> void:
 const PERK_CHOICES := 3
 
 
-## `copies`: for spells, every card that gets the perk. Totems level without one.
+## `copies`: for spells, every card that gets the perk. Totems level without one, and so do the
+## spells of a class without PlayerClassData.spell_perks.
 func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> void:
-	if card.data.is_totem():
+	if card.data.is_totem() or _levels_without_perk(card):
 		return
 	if card.uses_kit():
 		LevelChoice.queue(card, CardDB.library, pending_level_ups, rng)
@@ -2579,6 +2565,10 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 		pending_level_ups.append(entry)
 
 
+func _levels_without_perk(card: CardInstance) -> bool:
+	return card.data.is_castable() and player_class != null and not player_class.spell_perks
+
+
 ## A hero takes a SKILL, PASSIVE or CARD; the ULTIMATE comes with its level. A third SKILL first asks which one it replaces. Its other waiting
 ## choices get something else for what it has now.
 func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
@@ -2592,8 +2582,6 @@ func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
 	if move != null and move.is_ultimate():
 		return
 	hero.perks.append(perk)
-	if perk.skill != &"":
-		_make_skill_room(hero)
 	LevelChoice.refresh(hero, CardDB.library, pending_level_ups, rng)
 
 
@@ -2871,52 +2859,7 @@ func random_cards(count: int, with_heroes := true, with_gear := true, left_out: 
 ## Cards in `shown` (the offers before a reroll) only come back to fill a section up.
 ## Relics are offered separately (random_relics, rules.shop_relics).
 func shop_offers(shown: Array[CardData] = []) -> Dictionary:
-	return _shop_offers(shown, {})
-
-
-## `kept` (the same sections) holds locked offers: they come first and only the rest is drawn.
-func _shop_offers(shown: Array[CardData], kept: Dictionary) -> Dictionary:
-	var kept_heroes: Array[CardData] = []
-	var kept_gear: Array[CardData] = []
-	var kept_cards: Array[CardData] = []
-	kept_heroes.assign(kept.get("heroes", []))
-	kept_gear.assign(kept.get("gear", []))
-	kept_cards.assign(kept.get("cards", []))
-	var returning := _shop_fallen()
-	var hero_places := maxi(rules.shop_heroes - returning.size(), 0)
-	kept_heroes.assign(kept_heroes.slice(0, hero_places))
-	var taken := kept_heroes + kept_gear + kept_cards
-	var pool := _offer_pool().filter(func(c: CardData) -> bool: return not taken.has(c))
-	var heroes_drawn := _hero_offers(pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
-			hero_places - kept_heroes.size(), true, shown)
-	var gear := kept_gear.duplicate()
-	var own := reserve.filter(func(c: CardData) -> bool:
-		return c.is_gear() and not c.shelved and _suits(c) and can_acquire(c) and not shown.has(c))
-	if gear.size() < rules.shop_gear and not own.is_empty() and not gear.any(reserve.has):
-		gear.append(own[rng.randi_range(0, own.size() - 1)])
-	gear.append_array(_shop_section(pool.filter(func(c: CardData) -> bool: return c.is_gear() and not gear.has(c)),
-			rules.shop_gear - gear.size(), Callable(), 0.0, true, shown))
-	var cards_drawn := _build_cards(pool.filter(func(c: CardData) -> bool: return c.is_castable()), kept_cards, shown)
-	return {
-		"fallen": returning,
-		"heroes": kept_heroes + heroes_drawn,
-		"gear": gear,
-		"cards": kept_cards + cards_drawn,
-	}
-
-
-## The new card offers beside the `kept` ones: at least half of the section fits your build
-## while the pool allows, the rest is drawn from everything.
-func _build_cards(group: Array, kept: Array[CardData], shown: Array[CardData]) -> Array[CardData]:
-	var room := maxi(rules.shop_cards - kept.size(), 0)
-	var need := clampi(ceili(rules.shop_cards / 2.0) - kept.filter(fits_build).size(), 0, room)
-	var picked := _shop_section(group.filter(fits_build), need, _is_known_spell, rules.known_spell_share, true, shown)
-	var rest := group.filter(func(c: CardData) -> bool: return not picked.has(c))
-	var fitting := not picked.is_empty()
-	picked.append_array(_shop_section(rest, room - picked.size(), _is_known_spell, rules.known_spell_share, true, shown))
-	if fitting:
-		_shuffle(picked) # The place must not give away which one was meant for you.
-	return picked
+	return ShopStock.sections(self, shown, {})
 
 
 ## The relics for sale: `kept` (locked) first, then new ones, at least half of the section fitting
@@ -3160,6 +3103,7 @@ func reward_cards(count: int) -> Array[CardData]:
 		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
 		if card.is_castable() and not picked.has(card) and not card.shelved and _suits(card) and can_acquire(card):
 			picked.append(card)
+	spells = spells.filter(func(c: CardInstance) -> bool: return not picked.has(c.data))
 	if not spells.is_empty() and picked.size() < places:
 		picked.append(spells[rng.randi_range(0, spells.size() - 1)].data)
 	_fill_reward(picked, places)

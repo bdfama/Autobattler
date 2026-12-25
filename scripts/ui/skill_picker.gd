@@ -6,6 +6,8 @@ extends Control
 
 signal changed
 
+const KIT_HEIGHT := 500.0 ## The most the list of a kit takes; more scrolls.
+
 var hero: CardInstance
 var _read_only: bool = false
 
@@ -72,18 +74,31 @@ func _build_kit(column: Control) -> void:
 	line.name = "Stats"
 	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(line)
+	# The ULTIMATEs and the rest scroll when a hero has more than fits the screen.
+	var scroll := ScrollContainer.new()
+	scroll.name = "KitScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	list.minimum_size_changed.connect(func() -> void:
+		var need := list.get_combined_minimum_size()
+		var bar := scroll.get_v_scroll_bar().get_combined_minimum_size().x if need.y > KIT_HEIGHT else 0.0
+		scroll.custom_minimum_size = Vector2(need.x + bar, minf(need.y, KIT_HEIGHT)))
 	var grid := GridContainer.new()
 	grid.name = "Kit"
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
 	grid.add_theme_constant_override("v_separation", 10)
-	column.add_child(grid)
+	list.add_child(grid)
 	for row in hero.kit_rows(true):
 		if SkillInfo.is_legendary(row):
 			var gold := SkillInfo.legendary_box(row, 824.0)
 			gold.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			column.add_child(gold)
-			column.move_child(gold, grid.get_index())
+			list.add_child(gold)
+			list.move_child(gold, grid.get_index())
 			continue
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 0)

@@ -1,8 +1,8 @@
 class_name FreeChoice
 extends Control
-## The overlay over the shop for one free offer of a fight (RunState.open_shop()["free"]): the
+## The overlay over the rewards screen for one free offer of a fight (RunState.open_rewards()): the
 ## totems, relics or cards as tiles. A click shows one up close with "Take", which
-## calls `take` with the option. "Take nothing" calls `leave` and closes. The shop keeps the offer
+## calls `take` with the option. "Take nothing" calls `leave` and closes. The screen keeps the offer
 ## up to date and calls `refresh()` or `close()`.
 
 var offer: Dictionary
@@ -27,7 +27,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.05, 0.06, 0.97)
+	shade.color = Color(0.02, 0.05, 0.06, 0.99)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
