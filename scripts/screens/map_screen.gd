@@ -170,7 +170,7 @@ func _add_countdown(y: float) -> void:
 	plate.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
 	plate.tooltip_text = ChoiceKit.sentence({"id": &"slot" if RunState.places_heroes() else &"spells"})
 	row.add_child(plate)
-	var what := "New hero slot" if RunState.places_heroes() else "Extra spell + merge room"
+	var what := ChoiceKit.slot_words() if RunState.places_heroes() else "Extra spell + merge room"
 	var line := UiKit.stat("hero" if RunState.places_heroes() else "skill", what + " after the boss", 15, UiKit.GOLD)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(line)

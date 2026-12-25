@@ -1562,7 +1562,7 @@ func bench() -> Array[CardInstance]:
 
 ## Heroes that can stand on the board now (the slots, see GameRules); totems do not count.
 func board_limit() -> int:
-	return mini(mini(rules.start_slots + worlds_beaten(), rules.max_slots), rules.roster_size)
+	return rules.slots_after(worlds_beaten())
 
 
 ## Heroes you can own at once, on the board or not; totems do not count.

@@ -42,5 +42,5 @@ func _check_screen(kit: GDScript) -> void:
 	t.check(countdown.visible == (places > 0), "countdown shows while a pick is coming")
 	if places > 0:
 		var words: Label = countdown.find_child("Value", true, false)
-		t.check(words.text == "New hero slot after the boss", "countdown text: %s" % words.text)
+		t.check(words.text == ChoiceKit.slot_words() + " after the boss", "countdown text: %s" % words.text)
 	screen.free()

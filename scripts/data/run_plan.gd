@@ -4,12 +4,13 @@ extends Resource
 ## puts them on the rules, where the comments of these fields are. Lists hold one value per world.
 
 ## The fields a plan fills; rules.tres holds none of them.
-const FIELDS: Array[StringName] = [&"act_names", &"hero_join_levels", &"bans_per_world", &"quota_rare", &"quota_epic",
+const FIELDS: Array[StringName] = [&"act_names", &"boss_slots", &"hero_join_levels", &"bans_per_world", &"quota_rare", &"quota_epic",
 		&"quota_legendary", &"legendary_pack_first", &"legendary_pack_last", &"recipe_act_power", &"mult_gain_per_act",
 		&"mark_damage", &"enemy_hp_start", &"enemy_hp_end", &"enemy_attack_start", &"enemy_attack_end",
 		&"enemy_skill_start", &"enemy_skill_end"]
 
 @export var act_names: Array[String] = []
+@export var boss_slots: Array[int] = []
 @export var hero_join_levels: Array[int] = []
 @export var bans_per_world: Array[int] = []
 @export var quota_rare: Array[int] = []
