@@ -768,7 +768,7 @@ func _mark_equip() -> void:
 	_equip_button.tooltip_text = "Give skills and merge heroes"
 	if waiting == 0:
 		return
-	_equip_button.tooltip_text = "Skills to give or heroes to merge: %d" % waiting
+	_equip_button.tooltip_text = "Items to give or heroes to merge: %d" % waiting
 	var rim := StyleBoxFlat.new()
 	rim.bg_color = Color("5a4518")
 	rim.border_color = UiKit.GOLD
@@ -1779,7 +1779,7 @@ func _skips_show(event: InputEvent) -> bool:
 func _ui_covers(point: Vector2) -> bool:
 	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn, _bench_places]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
-		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
+		or _player_tiles.covers(point) or TutorialGuide.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
 
 

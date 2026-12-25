@@ -1,0 +1,326 @@
+extends RefCounted
+## The tutorial on screen: its button, every step on a real screen, Skip, resume and the texts.
+
+const TEST_RUN := "user://test_tutorial_ui_run.json"
+const SCREEN := Rect2(0, 0, 1280, 720)
+
+var t: SceneTree
+var _run: Node
+var _save: Node
+var _bus: Node
+var _main: Node
+var _guide: CanvasLayer
+var _ids: Array[StringName] = []
+var _texts: Array[String] = []
+var _bad_boxes: Array[String] = []
+var _stuck: Array[String] = []
+
+
+func _init(tree: SceneTree) -> void:
+	t = tree
+
+
+func run() -> void:
+	_run = t.root.get_node("RunState")
+	_save = t.root.get_node("SaveManager")
+	_bus = t.root.get_node("EventBus")
+	var kept := [_save.tutorial_done, _save.last_class, _save.last_played, _save.battle_speed,
+			t.root.get_node("CardDB").rules.start_relic_enabled, RunSave.game_path]
+	RunSave.game_path = TEST_RUN
+	t.root.get_node("CardDB").rules.start_relic_enabled = true
+	_main = load("res://scenes/main.tscn").instantiate()
+	t.root.add_child(_main)
+	await _frames(3)
+	_guide = _main.find_child("TutorialGuide", false, false)
+	await _test_button()
+	await _test_steps()
+	_check_texts()
+	await _test_skip_and_resume()
+	_main.queue_free()
+	await _frames(2)
+	_save.tutorial_done = kept[0]
+	_save.last_class = kept[1]
+	_save.last_played = kept[2]
+	_save.battle_speed = kept[3]
+	t.root.get_node("CardDB").rules.start_relic_enabled = kept[4]
+	RunSave.clear()
+	RunSave.game_path = kept[5]
+	_run.start_run(t.lib.classes[&"warrior"], 1)
+
+
+func _frames(count: int = 3) -> void:
+	for i in count:
+		await t.process_frame
+
+
+func _screen() -> Node:
+	var found: Node = null
+	for child in _main.get_children():
+		if child.scene_file_path.begins_with("res://scenes/screens/") and not child.is_queued_for_deletion():
+			found = child
+	return found
+
+
+func _go(screen_name: String) -> Node:
+	_bus.go_to(screen_name)
+	await _frames()
+	return _screen()
+
+
+func _setup_screen(class_id: String) -> Button:
+	_save.last_class = class_id
+	var screen := await _go("player_setup")
+	return screen.find_child("Tutorial", true, false) as Button
+
+
+func _test_button() -> void:
+	t.check(await _setup_screen("mage") == null, "tutorial_ui: no Tutorial button for Gwyn")
+	_save.tutorial_done = false
+	var button := await _setup_screen("warrior")
+	var start := _screen().find_child("Start", true, false) as Control
+	t.check(button != null and not button.get_rect().intersects(start.get_rect()) and SCREEN.encloses(button.get_rect()),
+			"tutorial_ui: David has a Tutorial button beside Start run")
+	t.check(button.find_child("NewRim", true, false) != null, "tutorial_ui: it has a gold rim until the tutorial is done")
+	_save.tutorial_done = true
+	button = await _setup_screen("warrior")
+	t.check(button.find_child("NewRim", true, false) == null, "tutorial_ui: no rim after it")
+	_save.tutorial_done = false
+	var decks := str(_save.saved_decks)
+	_screen().set("deck", [] as Array[CardData]) # An invalid chosen deck does not matter.
+	button = _screen().find_child("Tutorial", true, false)
+	button.pressed.emit()
+	await _frames()
+	t.check(_run.active and _run.tutorial.on and _bus.current_screen == "map", "tutorial_ui: the button starts the tutorial")
+	t.check(str(_save.saved_decks) == decks and _save.last_played == "warrior", "tutorial_ui: the saved deck is untouched")
+
+
+## Shows what fits now, notes the step and checks its box.
+func _see(expected: StringName) -> bool:
+	await _frames(2)
+	_guide.update()
+	await _frames(2)
+	_guide.update()
+	var id: StringName = _guide.current_id()
+	if id != expected:
+		t.check(false, "tutorial_ui: step %s shows (saw '%s')" % [expected, id])
+		return false
+	_ids.append(id)
+	_texts.append(_guide.words())
+	var box: Rect2 = _guide.box_rect()
+	if not SCREEN.encloses(box) or _guide.target_rects().any(func(r: Rect2) -> bool: return r.intersects(box)):
+		_bad_boxes.append("%s %s" % [id, box])
+	return true
+
+
+## A read step: see it, Next.
+func _read(expected: StringName) -> void:
+	if await _see(expected):
+		if not _guide.has_next():
+			_stuck.append("%s has no Next" % expected)
+		_guide.next()
+
+
+## A step the player has to do: no Next, `act` ends it.
+func _do(expected: StringName, act: Callable) -> void:
+	var shown := await _see(expected)
+	if shown and _guide.has_next():
+		_stuck.append("%s has a Next while it can be done" % expected)
+	await act.call()
+	await _frames()
+	_guide.update()
+	if shown and not _run.tutorial.has_seen(expected):
+		_stuck.append("%s did not end" % expected)
+
+
+func _close(type: String) -> void:
+	var popup: Node = load("res://scripts/ui/tutorial_steps.gd")._find_class(_screen(), type)
+	if popup != null:
+		popup.queue_free()
+	await _frames()
+
+
+func _test_steps() -> void:
+	var screen := _screen()
+	await _read(&"m_welcome")
+	await _read(&"m_relic")
+	screen.find_child("PickScreen", true, false).take(0)
+	await _read(&"m_level")
+	while _run.has_pending_level_up():
+		_run.choose_perk(0)
+	await _close("LevelUpPicker")
+	await _close("PickScreen")
+	await _read(&"m_fight")
+	await _do(&"m_go", func() -> void: screen.call("_fight"))
+	screen = _screen()
+	var hero: CardInstance = _run.heroes()[0]
+	await _do(&"b_place", func() -> void: screen.auto_place(hero))
+	await _read(&"b_stats")
+	var deck: Array = _run.deck.duplicate()
+	for gear: CardInstance in _run.bag():
+		_run.deck.erase(gear)
+	if await _see(&"b_item"):
+		t.check(_guide.has_next(), "tutorial_ui: without an item the step does not block")
+	_run.deck.assign(deck)
+	_guide.update()
+	await _do(&"b_item", func() -> void:
+		screen.open_equip()
+		await _frames()
+		screen.get("_team").equip(_run.bag()[0], hero))
+	await _do(&"b_start", func() -> void: screen.call("_start_fight"))
+	await _frames(5)
+	var energy: int = screen.energy
+	screen.energy = 0
+	if await _see(&"f_cards"):
+		t.check(_guide.has_next(), "tutorial_ui: without a card you can pay, the step does not block")
+	screen.energy = energy
+	_guide.update()
+	await _do(&"f_cards", func() -> void:
+		for card: CardInstance in screen.hand.duplicate():
+			if screen.cast(card):
+				break
+		await _wait_for_planning(screen))
+	await _read(&"f_plans")
+	await _read(&"f_skills")
+	await _do(&"f_end", func() -> void:
+		screen.sim.commander.hp = screen.sim.commander.max_hp
+		screen.end_turn()
+		await _wait_for_planning(screen))
+	await _read(&"f_mult")
+	await _read(&"f_recipe")
+	await _read(&"f_defence")
+	screen.sim.turn = _run.rules.world_end_turn - 1
+	screen.call("_show_turn")
+	if await _see(&"f_wisphalo"):
+		_guide.next()
+	await _test_rewards_and_shop()
+	await _test_later_steps()
+	var missing: Array = load("res://scripts/ui/tutorial_steps.gd").all().filter(
+		func(s: Dictionary) -> bool: return not _ids.has(s["id"])).map(func(s: Dictionary) -> StringName: return s["id"])
+	t.check(missing.is_empty(), "tutorial_ui: every step shows, missing %s" % [missing])
+	t.check(_bad_boxes.is_empty(), "tutorial_ui: the box is on screen and beside its target %s" % [_bad_boxes])
+	t.check(_stuck.is_empty(), "tutorial_ui: read steps have Next, do steps end by doing %s" % [_stuck])
+
+
+## Lets the running turn play out.
+func _wait_for_planning(screen: Node) -> void:
+	for i in 2000:
+		await t.process_frame
+		if screen.sim.finished or (screen.sim.planning and not screen.call("_busy")):
+			return
+		screen.call("_process", 0.1)
+
+
+## Hands out nothing more and closes what the rewards screen opened.
+func _quiet_rewards(screen: Node) -> void:
+	screen.set("_free", [])
+	screen.set("_chest_waits", false)
+	screen.set("_giving", false)
+	screen.set("_done", true)
+	_run.card_raise = false
+	_run.pending_picks.clear()
+	_run.pending_level_ups.clear()
+	for type: String in ["FreeChoice", "PickScreen", "LevelUpPicker", "CharmPicker"]:
+		await _close(type)
+	var shade := screen.find_child("ChestShade", true, false)
+	if shade != null:
+		shade.queue_free()
+	await _frames()
+	screen.call("_build")
+	await _frames()
+
+
+func _test_rewards_and_shop() -> void:
+	var none: Array[CardInstance] = []
+	_run.note_pace(3, 20.0)
+	_run.finish_battle("player", 100, none, {}, 10.0)
+	var screen := await _go("rewards")
+	await _read(&"r_take")
+	await _quiet_rewards(screen)
+	await _read(&"r_class")
+	_run.leave_rewards()
+	screen = await _go("shop")
+	await _read(&"s_gold")
+	_run.gold = 0 # Nothing to buy with: the step must not block.
+	if await _see(&"s_hero"):
+		t.check(_guide.has_next(), "tutorial_ui: a hero you can't pay does not block")
+	_run.gold = 500
+	_guide.update()
+	var offers: Array = screen.get("_offers")["heroes"]
+	var index := offers.find(t.root.get_node("CardDB").get_card(&"bloom_engine"))
+	await _do(&"s_hero", func() -> void:
+		screen.call("_open_card", "heroes", index)
+		await _frames()
+		await _see(&"s_hero") # On the close-up now.
+		screen.call("_buy", "heroes", index)
+		await _close("OfferPopup"))
+	await _read(&"s_keep")
+	await _read(&"s_relic")
+	await _read(&"s_extra")
+	await _read(&"s_spare")
+	_run.leave_shop({})
+
+
+func _test_later_steps() -> void:
+	_run.enter_node(_run.available_nodes()[0])
+	await _go("battle")
+	await _read(&"p_bench")
+	await _read(&"p_merge")
+	var none: Array[CardInstance] = []
+	_run.finish_battle("player", 100, none, {}, 10.0)
+	_run.leave_rewards()
+	await _go("map")
+	await _close("PickScreen")
+	await _close("LevelUpPicker")
+	await _read(&"k_boss")
+	_run.enter_node(_run.available_nodes()[0])
+	_run.note_pace(5, 30.0)
+	_run.finish_battle("player", 100, none, {}, 10.0)
+	_run.card_raise = false
+	var screen := await _go("rewards")
+	await _quiet_rewards(screen)
+	await _read(&"e_world")
+	await _read(&"e_end")
+	t.check(not _run.tutorial.on and _save.tutorial_done and _run.active, "tutorial_ui: the last step ends it, the run goes on")
+
+
+func _check_texts() -> void:
+	var bad := PackedStringArray()
+	var terms: GDScript = load("res://scripts/data/terms.gd")
+	for text in _texts:
+		var plain := " %s " % text.to_lower()
+		for mark: String in [".", ",", ":", ";", "(", ")", "!", "?", "\n"]:
+			plain = plain.replace(mark, " ")
+		for word: String in terms.RETIRED + (["second", "seconds"] as Array[String]):
+			# "second hero" is the place in a row, not time.
+			if plain.contains(" %s " % word) and word != "second":
+				bad.append("%s: %s" % [word, text])
+		if text.split(" ", false).size() > 48:
+			bad.append("long: %s" % text)
+	t.check(bad.is_empty(), "tutorial_ui: texts use the game's words, no seconds, short %s" % [bad])
+
+
+func _test_skip_and_resume() -> void:
+	_save.tutorial_done = false
+	_run.start_tutorial(7)
+	await _go("map")
+	await _see(&"m_welcome")
+	await _see(&"m_welcome")
+	_guide.next()
+	_guide.update()
+	var waiting: StringName = _guide.current_id()
+	RunSave.checkpoint("map")
+	_run.start_run(t.lib.classes[&"warrior"], 1)
+	RunSave.resume()
+	await _go("map")
+	_guide.update()
+	t.check(waiting == &"m_relic" and _guide.current_id() == waiting and _run.tutorial.has_seen(&"m_welcome")
+			and not _run.tutorial.has_seen(waiting), "tutorial_ui: resume keeps the place")
+	var box := _guide.find_child("Box", true, false) as Control
+	(box.find_child("SkipTutorial", true, false) as Button).pressed.emit()
+	(box.find_child("Keep", true, false) as Button).pressed.emit()
+	t.check(_run.tutorial.on and _guide.current_id() == waiting, "tutorial_ui: Keep going keeps the tutorial")
+	(box.find_child("SkipTutorial", true, false) as Button).pressed.emit()
+	(box.find_child("Skip", true, false) as Button).pressed.emit()
+	_guide.update()
+	t.check(not _run.tutorial.on and _run.active and _save.tutorial_done and not box.visible,
+			"tutorial_ui: Skip ends it after asking, the run goes on")

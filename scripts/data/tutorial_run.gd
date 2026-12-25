@@ -1,6 +1,6 @@
 class_name TutorialRun
 extends RefCounted
-## The tutorial on top of a normal run (docs/handoff/tutorial.md). One lives in RunState.tutorial
+## The tutorial on top of a normal run. One lives in RunState.tutorial
 ## and is saved with the run; `run` is always RunState.
 
 ## The hero you start with, instead of the one of the starting deck.

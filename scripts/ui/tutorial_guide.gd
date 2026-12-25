@@ -1,0 +1,320 @@
+class_name TutorialGuide
+extends CanvasLayer
+## The guide of the tutorial (RunState.tutorial): one box beside what it explains and a gold frame
+## around that. Steps: TutorialSteps. The game stays playable: only the box takes the mouse, no
+## keys and no dimming. A step is marked seen when it ends (Next, or the player doing it), so it
+## comes back after a resume. Below PauseMenu, above the popups of the screens.
+
+const LAYER := 90
+const WIDTH := 400.0
+const SCREEN := Rect2(0, 0, 1280, 720)
+const MARGIN := 8.0
+const GAP := 14.0
+const EVERY := 0.1
+## Full popups of the game: they hide a step whose target lies under them.
+const POPUPS: Array[String] = ["PickScreen", "LevelUpPicker", "OfferPopup", "TeamScreen", "MergePopup",
+	"DeckPicker", "ElementsHelp", "SkillPicker", "SpellMergePicker", "FormChoice", "FreeChoice",
+	"CharmPicker", "RecipePagePicker", "EnemyInfo", "PackPicker", "RetrainPicker", "AwakeningPopup",
+	"VictoryPanel", "EquipScreen"]
+const POPUP_NAMES: Array[String] = ["ChestShade", "CardRaise", "ConfirmGiveUp"]
+
+## The guide of the running game, for covers().
+static var _current: TutorialGuide
+
+var _screen: Node
+var _screen_name: String = ""
+var _steps: Array[Dictionary] = []
+var _step: Dictionary = {}
+## Steps of this run that were shown and can still be ended by the player, also while hidden
+## (id -> step).
+var _open: Dictionary = {}
+var _run: TutorialRun
+var _rects: Array[Rect2] = []
+var _frame: Control
+var _box: PanelContainer
+var _title: Label
+var _words: VBoxContainer
+var _buttons: HBoxContainer
+var _wait: float = 0.0
+## The box asks whether to skip.
+var _asking: bool = false
+## What the box shows now, so it is only built again when that changes.
+var _shown: String = ""
+
+
+## True on the box, so a click there is not also one on the field below it.
+static func covers(point: Vector2) -> bool:
+	return is_instance_valid(_current) and _current._box.is_visible_in_tree() \
+		and _current._box.get_global_rect().has_point(point)
+
+
+func _init() -> void:
+	name = "TutorialGuide"
+	layer = LAYER
+	_current = self
+	_steps = TutorialSteps.all()
+	_frame = Control.new()
+	_frame.name = "Frame"
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.draw.connect(_draw_frame)
+	add_child(_frame)
+	_box = PanelContainer.new()
+	_box.name = "Box"
+	var style := UiKit.panel_style(Color(UiKit.INSET, 0.98), UiKit.GOLD, 3)
+	style.set_content_margin_all(14)
+	_box.add_theme_stylebox_override("panel", style)
+	_box.custom_minimum_size.x = WIDTH
+	_box.visible = false
+	add_child(_box)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	_box.add_child(column)
+	_title = UiKit.heading("", 22, UiKit.GOLD)
+	_title.name = "Title"
+	column.add_child(_title)
+	_words = VBoxContainer.new()
+	_words.name = "Words"
+	column.add_child(_words)
+	_buttons = HBoxContainer.new()
+	_buttons.name = "Buttons"
+	_buttons.add_theme_constant_override("separation", 8)
+	column.add_child(_buttons)
+
+
+## main.gd tells which screen is up.
+func show_screen(screen_name: String, screen: Node) -> void:
+	_screen_name = screen_name
+	_screen = screen
+	for step: Dictionary in _open.values():
+		if step.get("left", "") == screen_name:
+			_end(step)
+	_put_away()
+	_wait = EVERY
+
+
+func _process(delta: float) -> void:
+	_wait -= delta
+	if _wait <= 0.0:
+		update()
+
+
+## Ends the step that is done and shows the one that fits now.
+func update() -> void:
+	_wait = EVERY
+	if not RunState.tutorial.on or not RunState.active or not is_instance_valid(_screen):
+		_put_away()
+		return
+	if CardZoom.is_open(): # Reading a card: nothing over it.
+		_put_away()
+		return
+	if _run != RunState.tutorial: # Another run, or a loaded one.
+		_run = RunState.tutorial
+		_open.clear()
+	for step: Dictionary in _open.values():
+		if step.has("until") and step["on"].has(_screen_name) and step["until"].call(_screen):
+			_end(step)
+	var popup := _top_popup(_screen)
+	for step in _steps:
+		if not step["on"].has(_screen_name) or RunState.tutorial.has_seen(step["id"]) or not step["when"].call(_screen):
+			continue
+		var rects := _rects_of(step["target"].call(_screen), popup)
+		if rects.is_empty():
+			continue
+		if _step.get("id") != step["id"]:
+			_asking = false
+		_step = step
+		_rects = rects
+		if step.has("until") or step.has("left"):
+			_open[step["id"]] = step
+		_show_box()
+		return
+	_put_away()
+
+
+func current_id() -> StringName:
+	return _step.get("id", &"")
+
+
+func box_rect() -> Rect2:
+	return Rect2(_box.position, _box.size)
+
+
+func target_rects() -> Array[Rect2]:
+	return _rects
+
+
+func words() -> String:
+	return "" if _step.is_empty() else String(_step["text"].call(_screen))
+
+
+func has_next() -> bool:
+	return not _step.is_empty() and (not _step.get("do", false) \
+		or (_step.has("stuck") and _step["stuck"].call(_screen)))
+
+
+func next() -> void:
+	if not has_next():
+		return
+	var stop: bool = _step.get("stop", false)
+	_end(_step)
+	if stop:
+		RunState.tutorial.stop()
+	_put_away()
+	update()
+
+
+## "Skip tutorial": asks first.
+func ask_skip() -> void:
+	_asking = true
+	_show_box()
+
+
+func keep_going() -> void:
+	_asking = false
+	_show_box()
+
+
+func skip() -> void:
+	RunState.tutorial.stop()
+	_put_away()
+
+
+func _end(step: Dictionary) -> void:
+	RunState.tutorial.mark(step["id"])
+	_open.erase(step["id"])
+	if _step.get("id") == step["id"]:
+		_step = {}
+		_asking = false
+
+
+func _put_away() -> void:
+	_step = {}
+	_asking = false
+	_rects = []
+	_shown = ""
+	_box.visible = false
+	_frame.queue_redraw()
+
+
+func _show_box() -> void:
+	var text := "Skip the tutorial? The run goes on." if _asking else words()
+	var title := "Skip" if _asking else String(_step["title"])
+	var next_button := has_next()
+	var key := "%s|%s|%s|%s" % [_step["id"], text, next_button, _asking]
+	if key != _shown:
+		_shown = key
+		_title.text = title
+		for box: Control in [_words, _buttons]:
+			for child in box.get_children():
+				box.remove_child(child)
+				child.queue_free()
+		_words.add_child(RulesText.create(text, CardData.Element.NEUTRAL, WIDTH - 28.0, 17))
+		_fill_buttons(next_button)
+		_box.modulate.a = 0.0 # One frame for the text to know its height.
+	else:
+		_box.modulate.a = 1.0
+	_box.visible = true
+	_box.size = Vector2(WIDTH, 0)
+	_box.position = _place(_box.size)
+	_frame.queue_redraw()
+
+
+func _fill_buttons(next_button: bool) -> void:
+	if _asking:
+		_add_button("Skip", "Skip", skip)
+		_add_button("Keep", "Keep going", keep_going)
+		return
+	if next_button:
+		_add_button("Next", "Done" if _step.get("stop", false) else "Next", next)
+	else:
+		var note := UiKit.label("Do it to go on", 15, UiKit.MUTED)
+		note.name = "DoIt"
+		_buttons.add_child(note)
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_buttons.add_child(space)
+	_add_button("SkipTutorial", "Skip tutorial", ask_skip)
+
+
+func _add_button(node_name: String, text: String, on_pressed: Callable) -> void:
+	var button := UiKit.button(text, on_pressed, 90)
+	button.name = node_name
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.y = 30
+	button.add_theme_font_size_override("font_size", 16)
+	_buttons.add_child(button)
+
+
+## The screen rects of the targets that are visible and not under a popup.
+func _rects_of(targets: Array, popup: Node) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for target: Variant in targets:
+		var rect := Rect2()
+		if target is Array: # Part of a control: shown when the control could be.
+			if not _rects_of([target[0]], popup).is_empty():
+				rect = target[1]
+		elif target is Rect2:
+			if popup == null:
+				rect = target
+		elif target is Control and is_instance_valid(target):
+			var control := target as Control
+			if control.is_visible_in_tree() and (popup == null or popup == control or popup.is_ancestor_of(control)):
+				rect = control.get_global_rect()
+		rect = rect.intersection(SCREEN)
+		if rect.has_area():
+			rects.append(rect)
+	return rects
+
+
+## The popup drawn over all others, or null.
+func _top_popup(node: Node) -> Node:
+	var top: Node = null
+	for child in node.get_children():
+		if child.is_queued_for_deletion() or (child is CanvasItem and not (child as CanvasItem).visible):
+			continue
+		var script := child.get_script() as Script
+		if (script != null and POPUPS.has(String(script.get_global_name()))) or POPUP_NAMES.has(String(child.name)):
+			top = child
+		var inner := _top_popup(child)
+		if inner != null:
+			top = inner
+	return top
+
+
+## Beside the target with room, else where it covers the least of it.
+func _place(box: Vector2) -> Vector2:
+	var around := _rects[0]
+	for rect in _rects:
+		around = around.merge(rect)
+	var avoid: Array[Rect2] = []
+	if _step.has("avoid"):
+		avoid = _rects_of(_step["avoid"].call(_screen), _top_popup(_screen))
+	var low := Vector2(MARGIN, MARGIN)
+	var high := SCREEN.size - box - low
+	var mid := around.get_center() - box / 2.0
+	var spots: Array[Vector2] = [
+		Vector2(around.end.x + GAP, mid.y), Vector2(around.position.x - box.x - GAP, mid.y),
+		Vector2(mid.x, around.end.y + GAP), Vector2(mid.x, around.position.y - box.y - GAP),
+		Vector2(high.x, low.y), low, high, Vector2(low.x, high.y),
+		Vector2(high.x, mid.y), Vector2(low.x, mid.y), Vector2(mid.x, high.y), Vector2(mid.x, low.y)]
+	var best := low
+	var best_score := INF
+	for i in spots.size():
+		var at := spots[i].clamp(low, high).round()
+		var area := Rect2(at, box)
+		var score := at.distance_to(mid) + i
+		for rect in _rects:
+			score += area.intersection(rect.grow(6)).get_area() * 1000.0
+		for rect in avoid:
+			score += area.intersection(rect).get_area() * 0.1
+		if score < best_score:
+			best = at
+			best_score = score
+	return best
+
+
+func _draw_frame() -> void:
+	for rect in _rects:
+		_frame.draw_rect(rect.grow(5), UiKit.OUTLINE, false, 7.0)
+		_frame.draw_rect(rect.grow(5), UiKit.GOLD, false, 3.0)

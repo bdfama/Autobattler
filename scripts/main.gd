@@ -19,6 +19,7 @@ const SCREENS := {
 }
 
 var _current: Node
+var _guide: TutorialGuide
 
 
 func _ready() -> void:
@@ -29,6 +30,8 @@ func _ready() -> void:
 	add_child(background)
 	EventBus.screen_requested.connect(_show_screen)
 	add_child(PauseMenu.new())
+	_guide = TutorialGuide.new()
+	add_child(_guide)
 	_show_screen("main_menu")
 
 
@@ -43,4 +46,5 @@ func _show_screen(screen_name: String) -> void:
 	_current = load(SCREENS[screen_name]).instantiate()
 	add_child(_current)
 	EventBus.current_screen = screen_name
+	_guide.show_screen(screen_name, _current)
 	EventBus.screen_changed.emit(screen_name)
