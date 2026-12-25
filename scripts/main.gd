@@ -28,6 +28,7 @@ func _ready() -> void:
 	add_child(background)
 	EventBus.screen_requested.connect(_show_screen)
 	add_child(PauseMenu.new())
+	add_child(DisplaySettings.new())
 	_show_screen("main_menu")
 
 

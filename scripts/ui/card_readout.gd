@@ -1,10 +1,17 @@
 class_name CardReadout
 extends CanvasLayer
-## Large, readable text for a card: shown next to the card on mouse hover, or while a
-## card is held down on touch screens. Only the text grows, the card stays the same size.
+## Large, readable text for what the pointer rests on, or what is held on touch screens.
+## A combat card (`rest_on`, `show_card`) shows as the whole card, large, with its words beside
+## it; everything else (`show_for`) as a text panel. It never takes the mouse.
 
 const WIDTH := 340.0
 const MARGIN := 10.0
+## The large card, and its smallest rules text.
+const CARD_WIDTH := 284.0
+const CARD_TEXT := 16
+## The pointer rests this long before the large card shows.
+const REST := 0.3
+const TERMS_WIDTH := 230.0
 
 static var _instance: CardReadout
 
@@ -19,13 +26,56 @@ var _column: VBoxContainer
 var _symbol := Control.new()
 ## CardData.AimShape shown top right, -1 for none.
 var _shape: int = -1
+## The large card and the words beside it; null when the text panel or nothing shows.
+var _card: CardFace
+var _words: PanelContainer
+## Waiting for the pointer to rest: gives the CardFace info.
+var _pending: Callable
+var _wait: float = 0.0
+
+
+static func _get_instance(control: Control) -> CardReadout:
+	if not is_instance_valid(_instance):
+		_instance = CardReadout.new()
+		control.get_tree().root.add_child(_instance)
+	return _instance
+
+
+## The large card after a short rest; `provider` returns its CardFace info.
+static func rest_on(control: Control, provider: Callable) -> void:
+	if not control.is_inside_tree():
+		return
+	var readout := _get_instance(control)
+	readout._clear()
+	readout.owner_control = control
+	readout._pending = provider
+	readout._wait = REST
+
+
+## The large card at once (touch hold).
+static func show_card(control: Control, info: Dictionary) -> void:
+	if control.is_inside_tree() and not CardZoom.is_open():
+		var readout := _get_instance(control)
+		readout._clear()
+		readout.owner_control = control
+		readout._show_card(info)
+
+
+## The large card for a control that has no hover of its own.
+static func attach(control: Control, provider: Callable) -> void:
+	control.mouse_entered.connect(func() -> void: rest_on(control, provider))
+	control.mouse_exited.connect(func() -> void: hide_for(control))
+	control.tree_exiting.connect(func() -> void: hide_for(control))
+
+
+static func hide_all() -> void:
+	if is_instance_valid(_instance):
+		_instance._clear()
 
 
 static func show_for(control: Control, title: String, subtitle: String, body: String, accent: Color,
 		element: CardData.Element = CardData.Element.NEUTRAL, flavor: String = "", beside: bool = false, shape: int = -1) -> void:
-	if not is_instance_valid(_instance):
-		_instance = CardReadout.new()
-		control.get_tree().root.add_child(_instance)
+	_get_instance(control)._clear()
 	_instance._beside = beside
 	_instance._shape = shape
 	_instance._show(control, title, subtitle, body, accent, element, flavor)
@@ -33,12 +83,12 @@ static func show_for(control: Control, title: String, subtitle: String, body: St
 
 static func hide_for(control: Control) -> void:
 	if is_instance_valid(_instance) and _instance.owner_control == control:
-		_instance._panel.visible = false
-		_instance.owner_control = null
+		_instance._clear()
 
 
 func _init() -> void:
 	layer = 90
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_panel = PanelContainer.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.custom_minimum_size = Vector2(WIDTH, 0)
@@ -76,11 +126,97 @@ func _make_label(font_size: int, color: Color) -> Label:
 	return label
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+func advance(delta: float) -> void:
+	if owner_control == null:
+		return
 	# Hide when the card disappears (hand rebuilt, screen changed).
-	if _panel.visible and (not is_instance_valid(owner_control) or not owner_control.is_visible_in_tree()):
-		_panel.visible = false
-		owner_control = null
+	if not is_instance_valid(owner_control) or not owner_control.is_visible_in_tree():
+		_clear()
+		return
+	if not _pending.is_valid() and _card == null:
+		return
+	# Never over a drag, a press (aiming) or the zoom.
+	if CardZoom.is_open() or owner_control.get_viewport().gui_is_dragging() \
+			or (_pending.is_valid() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+		_clear()
+		return
+	if _pending.is_valid():
+		_wait -= delta
+		if _wait <= 0.0:
+			var provider := _pending
+			_pending = Callable()
+			_show_card(provider.call())
+
+
+## A press anywhere takes the large card away.
+func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.device != InputEvent.DEVICE_ID_EMULATION \
+			and (_pending.is_valid() or _card != null):
+		_clear()
+
+
+## The large card now showing, or null.
+static func shown_card() -> CardFace:
+	return _instance._card if is_instance_valid(_instance) else null
+
+
+func _clear() -> void:
+	_panel.visible = false
+	owner_control = null
+	_pending = Callable()
+	for node: Control in [_card, _words]:
+		if node != null:
+			node.visible = false
+			node.queue_free()
+	_card = null
+	_words = null
+
+
+func _show_card(info: Dictionary) -> void:
+	var big := CardZoom.full_info(info).duplicate()
+	big["text_size"] = CARD_TEXT
+	_card = CardFace.make(big, CARD_WIDTH)
+	_card.name = "BigCard"
+	add_child(_card)
+	HandCard._pass_mouse(_card)
+	var card: CardInstance = info.get("card")
+	var terms := TermList.found("\n".join([big.get("text", ""), card.perk_text() if card != null else ""]))
+	if not terms.is_empty():
+		_words = PanelContainer.new()
+		_words.name = "Words"
+		_words.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.BLUE_DARK, UiKit.TRIM, 2))
+		var column := VBoxContainer.new()
+		_words.add_child(column)
+		TermList.append(column, terms, TERMS_WIDTH, 15)
+		add_child(_words)
+		HandCard._pass_mouse(_words)
+	_place_card()
+
+
+## Above the control, else beside it; the words right of the card, else left. All on screen.
+func _place_card() -> void:
+	var screen := owner_control.get_viewport_rect().size
+	var around := owner_control.get_global_transform() * Rect2(Vector2.ZERO, owner_control.size)
+	var big := _card.size
+	var pos := Vector2(around.get_center().x - big.x / 2.0, around.position.y - big.y - 2.0)
+	if pos.y < 0.0:
+		pos.x = around.end.x + MARGIN
+		if pos.x + big.x > screen.x - MARGIN:
+			pos.x = around.position.x - big.x - MARGIN
+		pos.y = around.get_center().y - big.y / 2.0
+	pos = pos.clamp(Vector2(MARGIN, 0), (screen - big - Vector2(MARGIN, 0)).max(Vector2.ZERO))
+	_card.position = pos.round()
+	if _words != null:
+		_words.reset_size()
+		var side := pos.x + big.x + MARGIN
+		if side + _words.size.x > screen.x - MARGIN:
+			side = pos.x - _words.size.x - MARGIN
+		_words.position = Vector2(side, clampf(pos.y, MARGIN, maxf(MARGIN, screen.y - _words.size.y - MARGIN))).round()
 
 
 func _show(control: Control, title: String, subtitle: String, body: String, accent: Color,

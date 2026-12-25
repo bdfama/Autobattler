@@ -202,6 +202,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
 	if _mine(): await load("res://tests/card_find_ui_tests.gd").new(self).run() # card find screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
+	if _mine(): await load("res://tests/display_tests.gd").new(self).run() # display
 	if _mine(): await _test_mult_view()
 	if _mine(): await _test_skill_aiming()
 	if _mine(): await _test_charm_ui()

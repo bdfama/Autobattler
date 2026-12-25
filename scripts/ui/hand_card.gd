@@ -26,6 +26,8 @@ const ICE := Color("9be4ff")
 
 ## "c:<card>:<level>" or "s:<skill>".
 var key: String = ""
+## SIZE times the chosen card size (DisplaySettings).
+var card_size: Vector2 = SIZE
 ## The deck card played by this place, or null for a hero skill.
 var instance: CardInstance
 ## The hero whose skill is played by this place, or null.
@@ -75,8 +77,9 @@ var _holding: bool = false
 
 
 func _init() -> void:
-	size = SIZE
-	custom_minimum_size = SIZE
+	card_size = SIZE * DisplaySettings.card_factor()
+	size = card_size
+	custom_minimum_size = card_size
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_ghosts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ghosts)
@@ -89,7 +92,7 @@ func _init() -> void:
 	_halo.name = "Halo"
 	_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_halo.add_theme_stylebox_override("panel", light)
-	_halo.size = SIZE
+	_halo.size = card_size
 	_halo.visible = false
 	add_child(_halo)
 
@@ -99,7 +102,7 @@ func _init() -> void:
 	_count_label = _pixel_label(24)
 	_count_label.add_theme_color_override("font_color", Color("1b1408"))
 	_count.add_child(_count_label)
-	_count.position = Vector2(-6, 80)
+	_count.position = Vector2(-6, roundf(80 * _factor()))
 	_count.visible = false
 
 	add_child(_count)
@@ -144,8 +147,8 @@ func _build_short() -> void:
 	text.name = "Text"
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(text)
-	_banner.position = Vector2(6, 46)
-	_banner.custom_minimum_size.x = SIZE.x - 12
+	_banner.position = Vector2(6, roundf(46 * _factor()))
+	_banner.custom_minimum_size.x = card_size.x - 12
 	_short.add_child(_banner)
 	var disc := _plate(Color("c8140c"))
 	disc.set_corner_radius_all(20)
@@ -164,20 +167,20 @@ func _build_short() -> void:
 ## The reason lies on the card all the time, under it the ice of a frozen one.
 func _build_refused() -> void:
 	_refused.name = "Refused"
-	_refused.size = SIZE
+	_refused.size = card_size
 	_refused.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_refused.visible = false
 	_refused.draw.connect(_draw_ice)
 	add_child(_refused)
 	_reason.name = "Reason"
 	_reason.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_reason.position = Vector2(4, 40)
-	_reason.custom_minimum_size.x = SIZE.x - 8
+	_reason.position = Vector2(4, roundf(40 * _factor()))
+	_reason.custom_minimum_size.x = card_size.x - 8
 	var text := _pixel_label(18)
 	text.name = "Text"
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = SIZE.x - 20
+	text.custom_minimum_size.x = card_size.x - 20
 	text.add_theme_constant_override("line_spacing", -4)
 	_reason.add_child(text)
 	_refused.add_child(_reason)
@@ -196,14 +199,19 @@ func _build_toll() -> void:
 	row.add_theme_constant_override("separation", 2)
 	(row.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toll.add_child(row)
-	_toll.position = Vector2(-6, 52) # At the left, so it also shows in a full hand.
+	_toll.position = Vector2(-6, roundf(52 * _factor())) # At the left, so it also shows in a full hand.
 	_toll.visible = false
 	add_child(_toll)
+
+
+func _factor() -> float:
+	return card_size.x / SIZE.x
 
 
 func _draw_ice() -> void:
 	if not frozen:
 		return
+	_refused.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _factor()) # Drawn in SIZE.
 	_refused.draw_rect(Rect2(Vector2.ZERO, SIZE), Color(0.45, 0.8, 1.0, 0.42))
 	for wide: float in [7.0, 3.0]:
 		_refused.draw_rect(Rect2(Vector2.ZERO, SIZE), Color(ICE, 0.45) if wide > 3.0 else Color.WHITE, false, wide)
@@ -277,7 +285,7 @@ func set_face(info: Dictionary) -> void:
 	if face != null:
 		remove_child(face)
 		face.queue_free()
-	face = CardFace.make(info, SIZE.x)
+	face = CardFace.make(info, card_size.x)
 	face.name = "Face"
 	add_child(face)
 	move_child(face, _halo.get_index() + 1)
@@ -307,7 +315,7 @@ func set_count(p_count: int) -> void:
 		_ghosts.remove_child(old)
 		old.queue_free()
 	while _ghosts.get_child_count() < ghosts:
-		var ghost := CardFace.make(_face_info, SIZE.x)
+		var ghost := CardFace.make(_face_info, card_size.x)
 		ghost.modulate = Color(0.55, 0.55, 0.55)
 		_pass_mouse(ghost)
 		_ghosts.add_child(ghost)

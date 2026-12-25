@@ -58,6 +58,10 @@ var sfx_volume: float = 0.7
 var records: Dictionary = {}
 ## Fight speed picked last (1, 2 or 4).
 var battle_speed: float = 1.0
+## Display settings, applied by DisplaySettings (ui).
+var fullscreen: bool = true
+## Cards in the hand and their text: 0 normal, 1 large, 2 extra large.
+var card_size: int = 1
 ## Sorting and filters of the hand in a fight ("sort|element|type", -1 = no filter).
 var hand_sort: String = "element|-1|-1"
 var sort_minimized: bool = false
@@ -333,6 +337,16 @@ func set_battle_speed(speed: float) -> void:
 	save_game()
 
 
+func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	save_game()
+
+
+func set_card_size(size: int) -> void:
+	card_size = clampi(size, 0, 2)
+	save_game()
+
+
 func set_hand_sorting(choice: String, minimized: bool) -> void:
 	hand_sort = choice
 	sort_minimized = minimized
@@ -465,6 +479,8 @@ func save_game() -> void:
 		"sfx_volume": sfx_volume,
 		"records": records,
 		"battle_speed": battle_speed,
+		"fullscreen": fullscreen,
+		"card_size": card_size,
 		"hand_sort": hand_sort,
 		"sort_minimized": sort_minimized,
 		"runs_played": runs_played,
@@ -536,6 +552,8 @@ func load_game() -> void:
 	battle_speed = float(data.get("battle_speed", 1.0))
 	if battle_speed not in [1.0, 2.0, 4.0]:
 		battle_speed = 1.0
+	fullscreen = bool(data.get("fullscreen", true))
+	card_size = clampi(int(data.get("card_size", 1)), 0, 2)
 	hand_sort = String(data.get("hand_sort", "element|-1|-1"))
 	sort_minimized = bool(data.get("sort_minimized", false))
 	runs_played = int(data.get("runs_played", 0))

@@ -16,6 +16,8 @@ signal skill_pressed(unit: BattleUnit, at: Vector2)
 signal card_input(event: InputEvent, view: HandCard)
 ## The hovered card changed (null = none).
 signal hover_changed(view: HandCard)
+## The card size changed and every card was made again.
+signal cards_resized
 
 const LEFT := 340.0
 const WIDTH := 780.0 # End turn stands right of it.
@@ -57,6 +59,22 @@ func _init() -> void:
 	name = "Hand_cards"
 	size = Vector2(1280, 720)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group(DisplaySettings.GROUP)
+
+
+func on_display_changed() -> void:
+	if _order.is_empty() or is_equal_approx(_order[0].card_size.x, HandCard.SIZE.x * DisplaySettings.card_factor()):
+		return
+	for view: HandCard in _cards.values():
+		CardReadout.hide_for(view)
+		remove_child(view)
+		view.queue_free()
+	_cards.clear()
+	_order.clear()
+	_hovered = ""
+	set_items(_items)
+	cards_resized.emit()
+
 
 
 ## Left to right as shown.
@@ -98,11 +116,13 @@ func covers(point: Vector2) -> bool:
 
 func select(key: String) -> void:
 	selected_key = key
+	_drop_readout()
 	_layout()
 
 
 func set_sunk(on: bool) -> void:
 	sunk = on
+	_drop_readout()
 	_layout()
 
 
@@ -228,9 +248,18 @@ func _on_hovered(on: bool, view: HandCard) -> void:
 	if not on and _hovered != view.key:
 		return
 	_hovered = key
+	if on and not sunk and selected_key == "":
+		CardReadout.rest_on(view, view.info)
+	else:
+		CardReadout.hide_for(view)
 	# A card also reports this while it is removed or hidden: the tree is busy then, so nothing may move yet.
 	_layout.call_deferred()
 	hover_changed.emit(view if on else null)
+
+
+func _drop_readout() -> void:
+	for view in _order:
+		CardReadout.hide_for(view)
 
 
 func hovered_card() -> HandCard:
@@ -282,10 +311,13 @@ func _layout() -> void:
 		var gap := i > 0 and _group(_order[i]) != _group(_order[i - 1])
 		gap_before.append(gap)
 		gaps += int(gap)
-	var width := HandCard.SIZE.x
+	var factor := DisplaySettings.card_factor()
+	var width := HandCard.SIZE.x * factor
+	# A larger card rises less far, so it stays whole on screen.
+	var hover_top := minf(HOVER_TOP, 714.0 - HandCard.SIZE.y * factor * HOVER_SCALE)
 	var step := 0.0
 	if count > 1:
-		step = minf(SPACING, (WIDTH - width - gaps * GROUP_GAP) / (count - 1))
+		step = minf(SPACING * factor, (WIDTH - width - gaps * GROUP_GAP) / (count - 1))
 	var x := LEFT + maxf(0.0, (WIDTH - (step * (count - 1) + width + gaps * GROUP_GAP)) / 2.0)
 	for i in count:
 		var view := _order[i]
@@ -302,10 +334,10 @@ func _layout() -> void:
 		view.scale = Vector2.ONE
 		if up:
 			view.scale = Vector2.ONE * HOVER_SCALE
-			at = Vector2(clampf(x - 3.0, 330.0, 1280.0 - width * HOVER_SCALE - 4.0), HOVER_TOP)
+			at = Vector2(clampf(x - 3.0, 330.0, 1280.0 - width * HOVER_SCALE - 4.0), hover_top)
 		view.set_state(off, chosen, up)
 		# In a crowded hand only the red glow fits; the skill it sets off shows once the card is raised.
-		view.face.show_strip((step >= STRIP_ROOM or i == count - 1 or up or chosen) and not (up and view.short != "") \
+		view.face.show_strip((step >= STRIP_ROOM * factor or i == count - 1 or up or chosen) and not (up and view.short != "") \
 			and view.refusal == "")
 		view.target = at.round()
 		if not view.has_meta(&"flying"):

@@ -1,6 +1,6 @@
 class_name PauseMenu
 extends CanvasLayer
-## Esc on a run screen: pauses the game over a shade with Continue, the volume sliders, Main menu
+## Esc on a run screen: pauses the game over a shade with Continue, the volume sliders, display settings, Main menu
 ## and Quit game. It listens in _unhandled_input, so popups, aimed cards and held heroes that
 ## handle Esc themselves always win. main.gd adds one.
 
@@ -70,6 +70,9 @@ func open() -> void:
 	var volume := MusicControl.new()
 	volume.name = "Volume"
 	column.add_child(volume)
+	var display := DisplayControl.new()
+	display.name = "Display"
+	column.add_child(display)
 	var terms := UiKit.button("Terms", _show_terms)
 	terms.name = "TermsButton"
 	column.add_child(terms)

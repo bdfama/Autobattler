@@ -55,12 +55,18 @@ static func open_face(anchor: Node, info: Dictionary) -> CardZoom:
 		return null
 	var zoom := CardZoom.new()
 	zoom._open(anchor)
-	var card: CardInstance = info.get("card")
-	if card != null and card.data.is_merged_spell(): # Its front only says that it casts both.
-		info = info.duplicate()
-		info["text"] = card.data.build_description(card.effect_level())
-	zoom._build_card(info)
+	zoom._build_card(full_info(info))
 	return zoom
+
+
+## The info with all its text: the front of a merged spell only says that it casts both.
+static func full_info(info: Dictionary) -> Dictionary:
+	var card: CardInstance = info.get("card")
+	if card == null or not card.data.is_merged_spell():
+		return info
+	var full := info.duplicate()
+	full["text"] = card.data.build_description(card.effect_level())
+	return full
 
 
 ## A hero, item or skill as a big picture with its numbers.
@@ -95,9 +101,7 @@ func _open(anchor: Node) -> void:
 	name = "CardZoom"
 	layer = LAYER
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if is_instance_valid(CardReadout._instance):
-		CardReadout._instance._panel.visible = false
-		CardReadout._instance.owner_control = null
+	CardReadout.hide_all()
 	var node := anchor
 	while node != null:
 		var sim: Variant = node.get("sim")

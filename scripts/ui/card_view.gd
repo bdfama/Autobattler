@@ -440,6 +440,9 @@ func _hover_on() -> void:
 	_apply_tint(true)
 	if _touch_input:
 		return
+	if card_data.is_combat_card():
+		CardReadout.rest_on(self, _big_info)
+		return
 	await get_tree().create_timer(HOVER_DELAY).timeout
 	if is_instance_valid(self) and _hovered and not _touch_input:
 		show_readout()
@@ -460,8 +463,19 @@ func _apply_tint(hovered: bool) -> void:
 
 ## Big readable text for this card (see CardReadout).
 func show_readout() -> void:
-	if is_inside_tree():
+	if not is_inside_tree():
+		return
+	if card_data.is_combat_card():
+		CardReadout.show_card(self, _big_info())
+	else:
 		_show_readout_at(self)
+
+
+func _big_info() -> Dictionary:
+	var info := _face_info()
+	info["text"] = _body_text()
+	info["card"] = instance if instance != null else CardInstance.new(card_data, level)
+	return info
 
 
 func _show_readout_at(control: Control) -> void:

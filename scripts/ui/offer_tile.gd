@@ -73,11 +73,19 @@ static func for_card(card: CardData, level: int, origin: CardInstance.Origin = C
 	if graded:
 		tile._add_gem(card.rarity)
 	tile._add_origin(origin)
+	if card.is_combat_card():
+		tile.show_large(CardInstance.new(card, mini(level, CardDB.rules.max_level)))
 	if card.is_castable() and card.has_combo_type() and card.combo_type == CardData.ComboType.DETONATE:
 		tile._add_detonate()
 	if level > 1 and RunState.can_acquire(card):
 		tile._add_level(level)
 	return tile
+
+
+## A combat card shows whole and large while the pointer rests on the tile (instead of a tooltip).
+func show_large(card: CardInstance) -> void:
+	tooltip_text = ""
+	CardReadout.attach(self, func() -> Dictionary: return FightCards.card_face(card))
 
 
 ## A dead hero as it was: its portrait (merged ones too), level and origin, tagged "Fallen".

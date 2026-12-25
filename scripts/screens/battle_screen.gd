@@ -481,6 +481,7 @@ func _build_hand() -> void:
 	_hand_view.hover_changed.connect(func(_view: HandCard) -> void:
 		_sync_range()
 		_update_hint())
+	_hand_view.cards_resized.connect(_show_cards)
 	add_child(_hand_view)
 
 	_note = PanelContainer.new()

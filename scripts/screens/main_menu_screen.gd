@@ -10,7 +10,7 @@ var _wash := MenuWash.new()
 var _scene := MenuScene.new()
 var _hand := MenuHand.new()
 var _sound: Button
-var _music: MusicControl
+var _music: VBoxContainer
 ## Resuming failed: the saved run is not offered again.
 var _broken_save: bool = false
 
@@ -91,12 +91,12 @@ func _on_continue() -> void:
 	_build_menu()
 
 
-## "Sound" with its MusicControl, bottom right.
+## "Settings" with the MusicControl and DisplayControl, bottom right.
 func _build_sound() -> void:
 	_sound = Button.new()
 	_sound.name = "Sound"
-	_sound.text = "Sound"
-	_sound.tooltip_text = "Music and sound volume"
+	_sound.text = "Settings"
+	_sound.tooltip_text = "Sound and display"
 	_sound.custom_minimum_size = Vector2(88, 44)
 	_sound.add_theme_font_override("font", UiKit.medium_font())
 	_sound.add_theme_font_size_override("font_size", 17)
@@ -108,8 +108,11 @@ func _build_sound() -> void:
 	_sound.pressed.connect(func() -> void: _music.visible = not _music.visible)
 	_pin(_sound, Vector2(1, 1), Vector2(-14, -6))
 
-	_music = MusicControl.new()
+	_music = VBoxContainer.new()
 	_music.name = "Music"
+	_music.add_theme_constant_override("separation", 6)
+	_music.add_child(MusicControl.new())
+	_music.add_child(DisplayControl.new())
 	_music.visible = false
 	# Over the raised card.
 	_music.z_index = UiKit.POPUP_Z
