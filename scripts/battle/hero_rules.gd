@@ -2,7 +2,7 @@ class_name HeroRules
 extends RefCounted
 ## The PASSIVEs of heroes that are not in PerkRules, and the rules of items (CardData.gear_rule); one per
 ## sim, null without them. PASSIVEs are in BattleUnit.perk_rules (rule -> name), items in
-## BattleUnit.gear_rules (rule -> level). Holds no sim reference.
+## BattleUnit.gear_rules (rule -> level), their numbers in gear_amounts. Holds no sim reference.
 
 const RULES: Array[StringName] = [&"spreading_fire", &"fire_splash", &"battle_flame", &"poison_touch", &"live_wire", &"card_shark",
 	&"prism", &"rising_tide", &"grave_harvest", &"generator", &"piercing_shots", &"static", &"thick_bark", &"shared_shield",
@@ -23,14 +23,10 @@ const EVERGREEN_REGEN := 3
 const LONE_FACTOR := 1.5
 const HUNT_GOLD := 5
 const ANCESTRAL_STRENGTH := 5
-const LEECH_SHARE := 0.2
 const OATH_EVERY := 3
-const CORE_MAGIC := 0.05
 const EYE_SHARE := 0.5
-const FIRE_MAGIC := 0.5
 const SKIN_DEFENSE := 2.0
 const ASH_BURN := 5
-const TRINITY_FACTOR := 2.5
 const RAIL_EVERY := 4
 
 var _skills_used: int = 0
@@ -149,7 +145,7 @@ func swing(sim: BattleSim, unit: BattleUnit) -> int:
 		return unit.attack
 	unit.flags.erase("trinity")
 	_do(sim, unit, &"trinity", func() -> void: pass)
-	return roundi(unit.attack * TRINITY_FACTOR)
+	return unit.attack + int(unit.gear_amounts[&"trinity"])
 
 
 ## First Shadow.
@@ -237,7 +233,7 @@ func on_skill(sim: BattleSim, unit: BattleUnit) -> void:
 				for hero in _heroes(sim):
 					sim.gain_block(hero))
 	if unit.gear_rules.has(&"archmages_core"):
-		unit.skill_magic += maxi(roundi(unit.base_magic * CORE_MAGIC), 1)
+		unit.skill_magic += int(unit.gear_amounts[&"archmages_core"])
 	if unit.gear_rules.has(&"storm_coil"):
 		_do(sim, unit, &"storm_coil", func() -> void:
 			for foe in sim.living(BattleSim.Team.ENEMY):
@@ -276,8 +272,8 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 		_pierce(sim, unit, &"longwatch_rail", foe, strength)
 	if _has(unit, &"static") and unit.attacks_made % STATIC_EVERY == 0 and foe.is_alive():
 		_do(sim, unit, &"static", func() -> void: sim.add_status(foe, BattleUnit.Status.SHOCK, 1))
-	if unit.gear_rules.has(&"fire_attack") and foe.is_alive() and unit.skill_magic > 0 and not sim.finished:
-		sim.relic_damage(unit, foe, maxi(roundi(unit.skill_magic * FIRE_MAGIC), 1), CardData.Element.FIRE)
+	if unit.gear_rules.has(&"fire_attack") and foe.is_alive() and not sim.finished:
+		sim.relic_damage(unit, foe, int(unit.gear_amounts[&"fire_attack"]), CardData.Element.FIRE)
 	if unit.gear_rules.has(&"thornheart") and foe.is_alive() and thorns(unit) > 0 and not sim.finished:
 		_do(sim, unit, &"thornheart", func() -> void:
 			sim.relic_damage(unit, foe, thorns(unit) * BattleUnit.THORNS_POWER, CardData.Element.EARTH))
@@ -305,7 +301,7 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 			target.flags["frosted:" + source.id] = true
 			_do(sim, source, &"frost_edge", func() -> void: sim.add_status(target, BattleUnit.Status.SILENCE, 1))
 		if source.gear_rules.has(&"life_leech") and removed > 0:
-			_leech(sim, source, removed)
+			_leech(sim, source)
 	elif source.team == BattleSim.Team.ENEMY and target.team == BattleSim.Team.PLAYER and target.is_alive():
 		if target.gear_rules.has(&"spiked_shell"):
 			_do(sim, target, &"spiked_shell", func() -> void: sim.add_status(target, BattleUnit.Status.THORNS, 1))
@@ -314,13 +310,10 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 
 
 ## Life Leech; a full hero passes it on to the weakest.
-func _leech(sim: BattleSim, unit: BattleUnit, removed: int) -> void:
-	var stored: float = unit.flags.get("gear_leech", 0.0) + removed * LEECH_SHARE
-	var whole := int(stored)
-	unit.flags["gear_leech"] = stored - whole
+func _leech(sim: BattleSim, unit: BattleUnit) -> void:
 	var who := unit if unit.hp < unit.max_hp else sim._ranked(_heroes(sim), Effect.Target.WEAKEST_ALLY)
-	if whole > 0 and who.hp < who.max_hp:
-		_do(sim, unit, &"life_leech", func() -> void: sim.heal(who, whole, unit))
+	if who.hp < who.max_hp:
+		_do(sim, unit, &"life_leech", func() -> void: sim.heal(who, int(unit.gear_amounts[&"life_leech"]), unit))
 
 
 ## Block of `target` stopped a skill of `source`: Stone Skin.
@@ -406,4 +399,3 @@ static func finish_stats(unit: BattleUnit) -> void:
 		var both := unit.attack + unit.skill_magic
 		unit.attack = both
 		unit.skill_magic = both
-	unit.base_magic = unit.skill_magic

@@ -148,7 +148,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var shelved: bool = false
 
 ## StatModEffect keys that only matter to a unit that attacks or casts.
-const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "dealt", "reaction"]
+const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "dealt", "hit", "reaction"]
 
 ## A merged spell (merge_of): the two cards it was made of, else empty. Never saved as a file.
 var halves: Array[CardData] = []

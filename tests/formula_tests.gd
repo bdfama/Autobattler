@@ -45,14 +45,14 @@ func _test_gear_stats() -> void:
 	var hero := _class_hero(UnitData.UnitClass.SENTINEL)
 	var plain := _fighter(hero)
 	var body := _fighter(hero, ["iron_body"])
-	t.check(body.max_hp == plain.max_hp + roundi(plain.max_hp * 0.3) and body.hp == body.max_hp, "Iron Body: %d HP" % body.max_hp)
+	t.check(body.max_hp == plain.max_hp + 27 and body.hp == body.max_hp, "Iron Body: %d HP" % body.max_hp)
 	t.check(_fighter(hero, ["stone_skin"]).start_block == plain.start_block + 1, "Stone Skin: Block at the start")
 	var oath := _fighter(hero, ["guardians_oath"])
-	t.check(oath.skill_armor == roundi(plain.skill_armor * 1.3), "Guardian's Oath: DEFENSE")
+	t.check(oath.skill_armor == plain.skill_armor + 5, "Guardian's Oath: DEFENSE")
 	var instinct := _fighter(hero, ["killer_instinct"])
 	t.check(instinct.crit_chance == plain.crit_chance + 20, "Killer Instinct: Crit")
 	var text: String = t.card("guardians_oath").build_description(2)
-	t.check(text.contains("+45% DEFENSE") and text.contains("Every 3rd SKILL"), "text at level 2: " + text)
+	t.check(text.contains("+8 DEFENSE per hero level") and text.contains("Every 3rd SKILL"), "text at level 2: " + text)
 
 
 func _test_defense() -> void:

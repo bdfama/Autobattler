@@ -9,7 +9,7 @@ enum When { ALWAYS, OPENING, LATE }
 ## On/off keys: the amount does not grow with level.
 const FLAGS: Array[String] = ["undying", "unstoppable", "endless_burn"]
 ## Keys where a positive amount is bad for the unit.
-const BAD_WHEN_POSITIVE: Array[String] = ["taken", "miss", "endless_burn"]
+const BAD_WHEN_POSITIVE: Array[String] = ["taken", "hurt", "miss", "endless_burn"]
 const WORDS := {
 	"strength": "%s Strength", "crit": "%s%% Crit", "taken": "%s%% damage taken",
 	"crit_damage": "%s%% Crit damage", "healed": "%s%% healing received", "lifesteal": "%s%% lifesteal",
@@ -31,7 +31,8 @@ static func is_harmful(stat: String, amount: float) -> bool:
 
 
 func covers_player() -> bool:
-	return float(stats.get("taken", 0.0)) < 0.0 or float(stats.get("dodge", 0.0)) > 0.0
+	return float(stats.get("taken", 0.0)) < 0.0 or float(stats.get("hurt", 0.0)) < 0.0 \
+		or float(stats.get("dodge", 0.0)) > 0.0
 
 
 func get_stats(level: int) -> Dictionary:
@@ -92,11 +93,25 @@ static func _stat_word(stat: String, value: float) -> String:
 			return "%s%% %s skills" % [number(absf(value)), "faster" if value > 0.0 else "slower"]
 		"regen":
 			return "%s%% of max HP healed per turn" % number(value)
+		"hurt", "mend":
+			return _own_verb(stat, value, false)
 	var signed := ("+" if value > 0.0 else "") + number(value)
+	if stat == "hit":
+		return "%s damage on every hit" % signed
+	if stat.begins_with("hit:"):
+		return "%s %s damage on every hit" % [signed, CardData.element_name(int(stat.get_slice(":", 1)))]
 	if stat.begins_with("dealt:"):
 		return "%s%% %s damage" % [signed, CardData.element_name(int(stat.get_slice(":", 1)))]
 	var word: String = WORDS.get(stat, "%s " + stat)
 	return word % (number(value) if stat in ["lifesteal", "dodge", "miss"] else signed)
+
+
+## "takes 3 less damage from every hit", "heals 6 HP at the end of each turn".
+static func _own_verb(stat: String, value: float, plural: bool) -> String:
+	var verb := ("take" if stat == "hurt" else "heal") + ("" if plural else "s")
+	if stat == "mend":
+		return "%s %s HP at the end of each turn" % [verb, number(value)]
+	return "%s %s %s damage from every hit" % [verb, number(absf(value)), "more" if value > 0.0 else "less"]
 
 
 func describe(level: int) -> String:
@@ -116,6 +131,8 @@ func describe_in(level: int, circle: bool) -> String:
 				states.append("can't be Stunned")
 			"endless_burn":
 				states.append("%s Burn" % ("keeps its" if one else "keep their"))
+			"hurt", "mend":
+				states.append(_own_verb(stat, amounts[stat], not one or target == Target.YOU))
 			_:
 				gains.append(_stat_word(stat, amounts[stat]))
 	var clauses: PackedStringArray = []
