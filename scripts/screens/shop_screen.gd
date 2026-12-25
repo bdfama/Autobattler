@@ -1078,22 +1078,25 @@ func _open_chest(again: bool) -> void:
 		(view.find_child("TakeRewards", true, false) as Button).text = "Back to the shop"
 
 
-## After the boss chest: one card of your deck gains a level for free, or skip.
+## After the boss chest: a spell or hero gains a level for free, or skipping pays gold.
 func _open_card_raise() -> void:
 	var picker := DeckPicker.new()
 	picker.name = "CardRaise"
-	picker.close_text = "Skip"
-	picker.note = "Free: the card you pick gains one level, all its copies too."
+	picker.close_text = "Skip: +%d gold" % RunState.rules.card_raise_skip_gold
+	picker.note = "Free: the hero or spell you pick gains one level, a spell in all its copies."
 	picker.esc_closes = false
-	picker.setup(DeckPicker.Mode.UPGRADE, "Boss reward: raise a card")
+	picker.setup(DeckPicker.Mode.RAISE, "Boss reward: one free level")
 	picker.picked.connect(func(card: CardInstance) -> void:
-		var message := RunState.raise_card(card.data)
+		var message := RunState.raise_card(card)
 		if message != "":
 			_message = message
 			Sfx.play("relic")
 		_build()
 		LevelUpPicker.open_if_pending(self, _build))
-	picker.cancelled.connect(RunState.skip_card_raise)
+	picker.cancelled.connect(func() -> void:
+		RunState.skip_card_raise()
+		Sfx.play("coin")
+		_build())
 	add_child(picker)
 
 

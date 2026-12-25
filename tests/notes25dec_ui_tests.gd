@@ -73,12 +73,28 @@ func _test_card_raise() -> void:
 		t.check(picker != null, "the shop offers the raise")
 		var card: CardInstance = state.upgradable_spells()[0]
 		var level := card.level
+		var gold: int = state.gold
+		var close := picker.find_child("CloseDeck", true, false) as Button
+		t.check(close.text.contains(str(state.rules.card_raise_skip_gold)), "Skip names the gold")
 		if skip:
-			(picker.find_child("CloseDeck", true, false) as Button).pressed.emit()
+			close.pressed.emit()
+			t.check(state.gold == gold + state.rules.card_raise_skip_gold, "skipping pays the gold")
 		else:
 			picker.picked.emit(card)
 			t.check(card.level == level + 1, "the picked card gains a level")
 		t.check(not state.has_card_raise(), "and the raise is gone")
+		shop.free()
+	# A hero is in the list too, and its level-up choices open at once.
+	state.pending_level_ups.clear()
+	var heroes: Array = state.raisable().filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO)
+	t.check(not heroes.is_empty(), "a hero can be raised")
+	if not heroes.is_empty():
+		state.card_raise = true
+		var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
+		t.root.add_child(shop)
+		await t.process_frame
+		(shop.get_node("CardRaise") as DeckPicker).picked.emit(heroes[0])
+		t.check(shop.get_children().any(func(c: Node) -> bool: return c is LevelUpPicker), "the hero's level-up opens")
 		shop.free()
 	state.pending_level_ups.clear()
 

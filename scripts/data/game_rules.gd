@@ -38,6 +38,8 @@ const LATE_CONTENT_FLOOR := 2
 @export var max_slots: int = 6
 ## Spells to pick after a boss (classes that merge spells).
 @export var boss_spells: int = 1
+## Gold for skipping the free level after a world boss (CardRaise).
+@export var card_raise_skip_gold: int = 100
 ## Merged spells such a class can have: this many at the start, one more per beaten boss.
 @export var start_spell_merges: int = 2
 @export var max_spell_merges: int = 6

@@ -101,18 +101,31 @@ func _test_card_raise() -> void:
 	var run := _start()
 	t.check(not run.has_card_raise(), "raise: none at the start")
 	_win(run, MapNode.Type.BOSS, 0, 0.0)
-	var cards: Array = run.upgradable_spells()
-	t.check(run.has_card_raise() == not cards.is_empty() and not cards.is_empty(), "raise: after a world boss")
+	t.check(run.has_card_raise() and not run.raisable().is_empty(), "raise: after a world boss")
 	saves.checkpoint("map")
+	var gold: int = run.gold
 	run.skip_card_raise()
-	t.check(not run.has_card_raise(), "raise: can be skipped")
+	run.skip_card_raise()
+	t.check(not run.has_card_raise() and run.gold == gold + run.rules.card_raise_skip_gold, "raise: skipping pays once")
 	t.check(saves.resume() == "map" and run.has_card_raise(), "raise: survives the autosave")
 	var card: CardInstance = run.upgradable_spells()[0]
 	var level := card.level
-	t.check(run.raise_card(run.heroes()[0].data if not run.heroes().is_empty() else null) == "" and run.has_card_raise(),
-			"raise: not for heroes")
-	t.check(run.raise_card(card.data) != "" and card.level == level + 1 and not run.has_card_raise(), "raise: one free level")
-	t.check(run.raise_card(card.data) == "" and card.level == level + 1, "raise: only once")
+	t.check(run.raise_card(card) != "" and card.level == level + 1 and not run.has_card_raise(), "raise: one free level")
+	t.check(run.raise_card(card) == "" and card.level == level + 1, "raise: only once")
+	var heroes: Array = run.raisable().filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO)
+	t.check(not heroes.is_empty(), "raise: heroes too")
+	if not heroes.is_empty():
+		var hero: CardInstance = heroes[0]
+		run.card_raise = true
+		run.pending_level_ups.clear()
+		level = hero.level
+		t.check(run.raise_card(hero) != "" and hero.level == level + 1 and run.has_pending_level_up(), "raise: a hero levels with its choices")
+		hero.level = run.max_level_of(hero.data)
+		run.card_raise = true
+		t.check(not run.raisable().has(hero) and run.raise_card(hero) == "", "raise: not past the highest level")
+		t.check(not run.can_acquire(hero.data), "max level: not offered again")
+		run.acquire(hero.data)
+		t.check(hero.level == run.max_level_of(hero.data), "max level: not taken again")
 	saves.clear()
 	saves.file_path = old_path
 
