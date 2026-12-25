@@ -296,6 +296,7 @@ static func _hero_blocks(hero: CardInstance, stats: BattleUnit) -> Array:
 			for info: Dictionary in SkillInfo.of_card(hero, half[1]):
 				if info["title"] == block["name"]:
 					block["info"] = info
+					block["element"] = info["element"] # An item's SKILL keeps its own element.
 					block["fusion"] = info.get("fusion", false)
 	# Next to the one skill of the other half, so both columns stay short.
 	if not merged.is_empty():

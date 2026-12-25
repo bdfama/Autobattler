@@ -188,6 +188,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/item_rule_tests.gd").new(self).run() # item_rule: items once, one Legendary
 	if _mine(): preload("res://tests/run_build_tests.gd").new(self).run() # run build: start relic, prices, boss epics, shop fit
 	if _mine(): await load("res://tests/shop_ui_tests.gd").new(self).run() # shop screen and lock
+	if _mine(): await load("res://tests/offer_fit_ui_tests.gd").new(self).run() # offer_fit: close-up text stays inside
 	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
@@ -517,6 +518,8 @@ func _test_bench_and_bag() -> void:
 func _test_spell_upgrades_and_passives() -> void:
 	var run: Node = root.get_node("RunState")
 	run.rules = lib.rules
+	var played: PlayerClassData = run.player_class
+	run.player_class = lib.classes[&"mage"] # Only Gwyn picks spell perks.
 	run.deck.clear()
 	run.board.clear()
 	run.pending_level_ups.clear()
@@ -529,6 +532,11 @@ func _test_spell_upgrades_and_passives() -> void:
 	run.pending_level_ups[0]["options"][0] = lib.perks[&"spell_insight"]
 	run.choose_perk(0)
 	check(run.deck.all(func(c: CardInstance) -> bool: return c.perks.size() == 1), "a spell perk works on every copy")
+	run.player_class = lib.classes[&"warrior"]
+	run.acquire(card("fireball"))
+	check(run.deck.all(func(c: CardInstance) -> bool: return c.level == 3 and c.perks.size() == 1) and run.pending_level_ups.is_empty(),
+		"David: a new copy only raises the numbers")
+	run.player_class = played
 	run.deck.clear()
 
 	var damage := func(perk_ids: Array) -> int:

@@ -1880,6 +1880,8 @@ func _fill_companions() -> void:
 ## with their gear back in the bag. Also empties You of a class that no longer wears items.
 func settle_class() -> void:
 	_update_you_slots()
+	# Old saves may still wait with a perk choice for a spell that gets none any more.
+	pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool: return not _levels_without_perk(e["card"]))
 	if places_heroes():
 		return
 	var changed_class := false
@@ -2018,21 +2020,7 @@ func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> Str
 		if not you_wears_items():
 			return "You can't wear items."
 		return "Only a hero can use %s." % gear.get_display_name() if pieces.any(func(c: CardData) -> bool: return c.gear_rule != &"") else ""
-	if not hero.uses_kit():
-		return ""
-	var brings := pieces.filter(func(c: CardData) -> bool: return c.gear_skill != &"").size()
-	var has := hero.move_skills().size() + hero.item_moves().size()
-	if slot >= 0 and slot < hero.items.size() and hero.items[slot].data.gear_skill != &"":
-		has -= 1
-	return "%s has %d SKILLs already." % [hero.base_name(), HeroMoveData.MAX_SKILLS] if brings > 0 and has + brings > HeroMoveData.MAX_SKILLS else ""
-
-
-## Items with a SKILL go back to the bag while the hero has more than two.
-func _make_skill_room(hero: CardInstance) -> void:
-	for item: CardInstance in hero.items.duplicate():
-		if hero.move_skills().size() + hero.item_moves().size() > HeroMoveData.MAX_SKILLS and item.data.gear_skill != &"":
-			hero.items.erase(item)
-			item.locked = false
+	return ""
 
 
 ## Equips an item or skill for free on a hero or on `you`, from the bag or another holder.
@@ -2433,7 +2421,6 @@ func _blend_kits(keep: CardInstance, other: CardInstance) -> void:
 	if other.bond >= BondData.LOVE:
 		keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
 	keep.bond = maxi(keep.bond, other.bond)
-	_make_skill_room(keep)
 
 
 ## Asks one SKILL to drop at a time until two are left.
@@ -2549,9 +2536,10 @@ func _move_level_ups(from: CardInstance, to: CardInstance) -> void:
 const PERK_CHOICES := 3
 
 
-## `copies`: for spells, every card that gets the perk. Totems level without one.
+## `copies`: for spells, every card that gets the perk. Totems level without one, and so do the
+## spells of a class without PlayerClassData.spell_perks.
 func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> void:
-	if card.data.is_totem():
+	if card.data.is_totem() or _levels_without_perk(card):
 		return
 	if card.uses_kit():
 		var choice := LevelChoice.entry(card, CardDB.library, rng)
@@ -2569,6 +2557,10 @@ func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> vo
 		pending_level_ups.append(entry)
 
 
+func _levels_without_perk(card: CardInstance) -> bool:
+	return card.data.is_castable() and player_class != null and not player_class.spell_perks
+
+
 ## A hero takes a SKILL, PASSIVE or CARD; the ULTIMATE comes with its level. A third SKILL first asks which one it replaces. Its other waiting
 ## choices get something else for what it has now.
 func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
@@ -2582,8 +2574,6 @@ func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
 	if move != null and move.is_ultimate():
 		return
 	hero.perks.append(perk)
-	if perk.skill != &"":
-		_make_skill_room(hero)
 	LevelChoice.refresh(hero, CardDB.library, pending_level_ups, rng)
 
 
