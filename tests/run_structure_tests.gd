@@ -108,19 +108,19 @@ func _test_decks() -> void:
 	t.check(moved.has(t.card("cryo_frame")) and not moved.has(t.card("nullwing")), "and its first hero")
 	save.saved_decks.clear()
 	t.check(warrior.max_hp == 100 and mage.max_hp == 90 and warrior.deck_cards == 11 and mage.deck_cards == 25
-		and warrior.deck_heroes == 1 and warrior.hero_limit == 1 and mage.deck_heroes == 3 and mage.hero_limit == 0, "the class numbers")
+		and warrior.deck_heroes == 1 and warrior.hero_limit == 1 and warrior.deck_skills == 1 and warrior.item_limit == 1 and mage.item_limit == 0 and mage.deck_heroes == 3 and mage.hero_limit == 0, "the class numbers")
 
 
 func _test_start() -> void:
 	for player: PlayerClassData in [warrior, mage]:
 		run_state.start_run(player, 7)
 		var joined: int = player.hero_limit
-		t.check(run_state.draw_pile().size() == player.deck_cards and run_state.heroes().size() == joined and run_state.bag().is_empty()
+		t.check(run_state.draw_pile().size() == player.deck_cards and run_state.heroes().size() == joined and run_state.bag().size() == player.item_limit
 			and _heroes_of(run_state.reserve).size() == player.deck_heroes - joined, "%s: all combat cards, the rest waits" % player.id)
 		var own: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return player.own_cards.has(c.data))
 		t.check(own.size() == player.own_cards.size() and own.all(
 			func(c: CardInstance) -> bool: return c.own_card), "%s: own cards are marked" % player.id)
-		var picks: Array = [&"deck_skill"] if joined > 0 else [&"deck_hero", &"deck_skill"]
+		var picks: Array = [] if joined > 0 else [&"deck_hero", &"deck_skill"]
 		t.check(_kinds() == picks, "%s: the start picks: %s" % [player.id, _kinds()])
 	t.check(run_state.hand_size() == 5, "five cards")
 	run_state.act = 3
@@ -143,10 +143,8 @@ func _test_picks() -> void:
 		and run_state.pending_level_ups.size() == 1, "David's hero joins at once, with a choice")
 	run_state.choose_perk(3) # The CARD.
 	t.check(run_state.draw_pile().size() + run_state.granted_cards(false).size() == 12, "one hero to start with, with its card: 12 cards")
-	options = run_state.next_pick()["options"]
-	t.check(run_state.next_pick()["kind"] == &"deck_skill" and options.all(func(c: CardData) -> bool: return c.is_gear()), "then a skill")
-	run_state.take_pick(0)
-	t.check(run_state.next_pick().is_empty() and run_state.bag().size() == 1, "done")
+	t.check(run_state.next_pick().is_empty() and run_state.bag().size() == 1
+		and run_state.bag()[0].data == db.library.cards[&"flame_edge"], "the deck's item is in the bag, no pick")
 	run_state.reserve.clear()
 	run_state._queue_pick(&"deck_skill")
 	t.check(run_state.next_pick().is_empty() and run_state.pending_picks.is_empty(), "a pick without options disappears")
@@ -553,8 +551,7 @@ func _test_offers() -> void:
 		t.check(_heroes_of(run_state.reward_cards(4)).is_empty(), "no heroes after a fight")
 		t.check(run_state.shop_offers()["heroes"].all(
 			func(c: CardData) -> bool: return not run_state.reserve.has(c)), "shop heroes are recruits")
-	t.check(run_state.shop_offers()["gear"].any(func(c: CardData) -> bool: return run_state.reserve.has(c)),
-		"your other skills turn up in the shop")
+	t.check(run_state.shop_offers()["gear"].size() == run_state.rules.shop_gear, "the shop fills its items with an empty reserve")
 	run_state.current_node = 0
 	var rest: Array[StringName] = run_state.rest_options()
 	t.check(rest.slice(0, 2) == [&"rest", &"recruit"], "the campfire recruits: %s" % [rest])

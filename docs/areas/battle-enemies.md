@@ -21,3 +21,11 @@
 
 ## Enemy plans
 - Enemy plans (`EnemyPlans`): `all(sim)` = per enemy whom it attacks, how often and how hard, and the skill that goes off when this turn runs (dry run, changes nothing); `skills_on(plans)` = what comes for each of your units. Random targets are drawn when planning starts (`unit.skill_aims`), so the plan is what happens. `head_start` staggers the bars of a group. Skill damage of enemies = text amount x `skill_factor` (`rules.enemy_skill_start/_end`), basic attacks follow `enemy_attack_start/_end`; the extra skills of a boss (`BossSkills`) count in % of its attack. A new boss skill that hits needs a line in `BossSkills.planned_hits`.
+
+## Marks (`MarkRules` = `sim.marks`, `use_marks(count)` before `start()`, null when unused; David only)
+- Drawn when a turn starts to be planned, before `EnemyPlans.draw_targets`, no rng: a boss on even turns, then `Hunt.PLAYER` hunters, then who was marked least. Nobody twice in a row except those hunters. Never summons, bombs, `wake` or enemies stunned for the whole turn.
+- `goes_for_you(unit)`: marked and not drawn away by a taunt or totem (Come at Me wins). It strikes You from where it stands; its own skill goes to You (all heroes: heroes and You). Extra boss skills do not change.
+- Its attacks and own skill on You x `rules.mark_damage[world - 1]`, in `deal_damage` and `EnemyPlans.hit`.
+- Random skill targets are stored unredirected (`marks.drawing`), so a totem placed while planning keeps plan and hit alike.
+- `EnemyPlans.on_you(plans, sim)`: what comes for You (`attackers`, `attacks`, `skills`, `shield`, `loss`, `deadly`).
+

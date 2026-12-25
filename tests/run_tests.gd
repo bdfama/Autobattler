@@ -176,7 +176,9 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/lasting_tests.gd").new(self).run()) # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ultimate_tests.gd").new(self).run()) # ultimate: meter, ultimates, signatures
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/ultimate_ui_tests.gd").new(self).run()) # ultimate_ui: meter, show, choices, setup, popup
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
@@ -216,6 +218,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
+	if _mine(): load("res://tests/deck_helper_tests.gd").new(self).run() # deck_helper
+	if _mine(): await load("res://tests/deck_helper_ui_tests.gd").new(self).run() # deck_helper_ui
 	if _mine(): load("res://tests/quota_tests.gd").new(self).run() # quota: fair rarity
 	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
 	if _mine(): preload("res://tests/deed_tests.gd").new(self).run() # unlock: deed cards
@@ -325,7 +329,7 @@ func _test_classes() -> void:
 	var count_kind := func(deck: Array[CardData], kind: CardData.Kind) -> int:
 		return deck.filter(func(c: CardData) -> bool: return c.kind == kind).size()
 	check(count_kind.call(warrior.starting_deck, CardData.Kind.HERO) < count_kind.call(mage.starting_deck, CardData.Kind.HERO), "the warrior has one hero")
-	check(count_kind.call(warrior.starting_deck, CardData.Kind.SKILL) >= 3, "warrior deck has skills")
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.SKILL) == 1, "warrior deck has one skill")
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
 	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
@@ -808,6 +812,7 @@ func _test_screen_skips_lost_fight() -> void:
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.FIGHT, "and while You have skills of your own")
 	screen.sim.player_skills.clear()
+	screen.sim.commander.hp = 1 # Falls long before WISPHALO, whatever the encounter is.
 	screen.pile.clear()
 	screen.discard.clear()
 	screen._process(0.1)
