@@ -142,6 +142,7 @@ var _you_fights: bool = false
 var player_skills: Array[CardInstance] = []
 var _player_charge: Array[int] = []
 var skill_rules := PlayerSkillRules.new()
+var marks: MarkRules = null ## use_marks(); null without them.
 ## The other PASSIVEs of heroes and the rules of items; null without them.
 var hero_rules: HeroRules = null
 ## Element of everything that resolves now, instead of its own (Prism Split); -1 = no.
@@ -553,6 +554,11 @@ func use_gold(recipe_gold: int, recipe_gold_per_right: int) -> void:
 ## They do nothing in turns 1..off_turns.
 func use_bans(bans: Array[Dictionary], off_turns: int = 0) -> void:
 	ban_rules = BanRules.create(self, bans, off_turns)
+
+
+## Enemies that go for You, `count` a turn (MarkRules); call before start().
+func use_marks(count: int) -> void:
+	marks = MarkRules.new(self, count) if count > 0 else null
 
 
 ## The gold of the run; call before start(). gold_lost() says what is gone of it at the end.
@@ -1008,6 +1014,8 @@ func start() -> Array[Dictionary]:
 		ban_rules.on_start(self)
 	if trick_rules != null:
 		trick_rules.on_start(self)
+	if marks != null:
+		marks.draw()
 	_sync_spots()
 	return _take_events()
 
@@ -1099,7 +1107,8 @@ func _drawn_to(unit: BattleUnit) -> BattleUnit:
 
 ## Whether a BACKLINE hunter jumps to its next target instead of walking.
 func will_jump(unit: BattleUnit) -> bool:
-	return is_hunter(unit) and unit.flags.has("jump_at") and _drawn_to(unit) == null and not skill_rules.draws(unit)
+	return is_hunter(unit) and unit.flags.has("jump_at") and _drawn_to(unit) == null and not skill_rules.draws(unit) \
+		and not (marks != null and marks.goes_for_you(unit))
 
 
 ## The turn starts to run: every hunter looks up its target again, as it was announced.
@@ -1295,6 +1304,8 @@ func _next_turn() -> void:
 	turn += 1
 	if ban_rules != null:
 		ban_rules.on_turn(self)
+	if marks != null:
+		marks.draw()
 	EnemyPlans.draw_targets(self)
 	_emit("turn_start", {"turn": turn})
 	if trick_rules != null:
@@ -2102,8 +2113,8 @@ func _act(unit: BattleUnit) -> void:
 	if is_walking_to_cast(unit):
 		_walk_to_cast(unit)
 		return
-	if skill_rules.draws(unit):
-		# Come at Me: it goes for You at once, from wherever it stands.
+	if skill_rules.draws(unit) or (marks != null and marks.goes_for_you(unit)):
+		# Marked or Come at Me: it goes for You at once, from wherever it stands.
 		if unit.attack_cooldown <= COOLDOWN_EPSILON:
 			_restart_cooldown(unit, _attack_interval(unit))
 			_attack(unit, commander)
@@ -4003,6 +4014,8 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 				rest.erase(next)
 	if target in Effect.ENEMY_TARGETS:
 		result = skill_rules.aimed_at(self, source, result)
+		if marks != null:
+			result = marks.aimed_at(source, target, result)
 	var friendly := target in [Effect.Target.ALL_ALLIES, Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]
 	if solo and commander.is_alive() and friendly:
 		result.append(commander)
@@ -4129,6 +4142,8 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if target == commander and skill_rules.draws(source):
 		returned = damage / maxf(damage_taken, 0.01) # In full: as it would hit a hero.
 		damage *= skill_rules.strike_share()
+	if marks != null and target == commander and (basic_attack or _in_skill):
+		damage *= marks.damage_factor(source)
 	damage = FlatHits.add(self, damage, source, target, element, basic_attack, crit)
 	var total := maxi(int(round(damage)), 0)
 	# What rounding cut off comes back under the Mult, so a hit is only rounded once.
