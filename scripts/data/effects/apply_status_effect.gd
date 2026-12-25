@@ -56,7 +56,8 @@ func describe_in(level: int, circle: bool) -> String:
 		return "%s %s for %s" % [BattleUnit.STATUS_NAMES[status], noun(circle), GameRules.duration_text(get_turns(level))]
 	if status == BattleUnit.Status.WEAK and (circle or target != Target.ENEMY or target_count > 1) and target != Target.SELF:
 		return "%s %s Weak for %s" % [sentence(noun(circle)), "are" if is_plural() else "is", GameRules.duration_text(get_turns(level))]
-	return super(level, circle)
+	var text := super(level, circle)
+	return text.replace(HealRules.and_you(), "") if circle else text
 
 
 func describe(level: int) -> String:
@@ -70,4 +71,5 @@ func describe(level: int) -> String:
 		return timed if target == Target.ENEMY and target_count <= 1 else describe_in(level, false)
 	if target == Target.SELF:
 		return "Gain %d %s" % [get_stacks(level), status_name]
-	return "Apply %d %s%s" % [get_stacks(level), status_name, target_suffix()]
+	var you := HealRules.and_you() if HealRules.reaches_you(self) else ""
+	return "Apply %d %s%s%s" % [get_stacks(level), status_name, target_suffix(), you]

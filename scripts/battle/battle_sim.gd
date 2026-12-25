@@ -2138,6 +2138,8 @@ func _act(unit: BattleUnit) -> void:
 		taunt = totem_rules.taunter(self, unit)
 	if taunt != null:
 		unit.target = taunt
+	elif ordered == null:
+		unit.target = ReachRules.hittable(self, unit, unit.target)
 	var siege := fusion_rules != null and fusion_rules.sieging(unit)
 	var foe := unit.target
 	if foe == null:
@@ -2748,7 +2750,7 @@ func _cast_or_walk(unit: BattleUnit, aim: Vector2, saved: int) -> void:
 			var plan := cast_plan(unit, wanted)
 			if not plan["in_range"] and plan["possible"]:
 				# Counted now, as if it was cast: the delayed cast keeps this Mult.
-				_casting[unit] = {"aim": wanted, "factor": mult.hit_value() if _mult_override < 0.0 else _mult_override, "saved": saved, "until": tick + CAST_WALK_MAX_TICKS,
+				_casting[unit] = {"free": aim == NO_AIM, "aim": wanted, "factor": mult.hit_value() if _mult_override < 0.0 else _mult_override, "saved": saved, "until": tick + CAST_WALK_MAX_TICKS,
 					"next": float(tick), "chosen": _chosen}
 				unit.mana = 0
 				_emit("mana", {"unit": unit.id, "mana": 0, "max_mana": unit.max_mana})
@@ -2768,8 +2770,9 @@ func _walk_to_cast(unit: BattleUnit) -> void:
 	if tick < entry["until"]:
 		if tick < entry["next"]:
 			return
-		# The enemies walked away from the aim: follow them instead of hitting nobody.
-		if skill_aim_targets(unit, entry["aim"]).is_empty():
+		# The enemies walked away from the aim: follow them instead of hitting nobody. A skill
+		# nobody aimed is cast from here as soon as that hits anyone.
+		if entry["free"] or skill_aim_targets(unit, entry["aim"]).is_empty():
 			var again := _follow_aim(unit, entry["chosen"])
 			if again != NO_AIM:
 				entry["aim"] = again
@@ -3223,6 +3226,8 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 		if skill.has("mana") and ally != unit:
 			# Straight into the bar: a skill never makes another hero cast in the middle of it.
 			add_mana(ally, GameRules.charge_share(int(skill["mana"])))
+	if skill.has("heal") and HealRules.skill_reaches_you(hero_class) and not unit.companion and not finished:
+		heal(commander, HeroSkill.amount(power, skill["heal"], hero_class.support_share))
 	if skill.has("buff") and not finished:
 		var buff := HeroSkill.buff_of(source, index)
 		var buff_share := hero_class.support_share if skill["buff"] == "allies" else 1.0
@@ -3230,7 +3235,7 @@ func cast_hero_skill(unit: BattleUnit, entry: Dictionary, strength: float = 1.0,
 		if unit.companion:
 			buffed = _companion_buffed(unit, buff)
 		elif skill["buff"] == "allies":
-			buffed = allies
+			buffed = HealRules.with_you(self, allies) if buff == HeroSkill.Buff.REGEN and HealRules.skill_reaches_you(hero_class) else allies
 		for target in buffed:
 			add_buff(target, buff, HeroSkill.buff_amount(buff, unit.level, power, buff_share))
 	if skill.has("cleanse") and status != HeroSkill.NO_STATUS:
@@ -3929,8 +3934,10 @@ func effect_targets(source: BattleUnit, effect: Effect, focus: BattleUnit = null
 	var result := living(Team.ENEMY) if _hits_all(source, effect) \
 		else get_targets(source, effect.target, focus, effect.target_count, _chosen)
 	# A protecting card for heroes covers you too: you are not on the board, so no area leaves you out.
-	if effect.target == Effect.Target.ALL_ALLIES and effect.covers_player() and source.is_commander \
-			and _source.get("kind", &"") == &"spell" and not _reacting and commander.is_alive() and not result.has(commander) \
+	# A heal for all heroes reaches you whatever it comes from (HealRules).
+	if effect.target == Effect.Target.ALL_ALLIES and commander.is_alive() and not result.has(commander) \
+			and (HealRules.reaches_you(effect) and source.team == Team.PLAYER or effect.covers_player() \
+			and source.is_commander and _source.get("kind", &"") == &"spell" and not _reacting) \
 			and not ShieldRules.names_you(_spell.get("effects", []), effect):
 		result.append(commander)
 	if not _spell.is_empty():

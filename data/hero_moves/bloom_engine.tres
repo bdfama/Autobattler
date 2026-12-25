@@ -12,5 +12,5 @@ stat = &"magic"
 pick = 0
 combo_type = 2
 cost = 2
-description = "Heal all heroes for {heal} {heal_sum}. Healing above max HP becomes a swarm that attacks the enemies."
+description = "Heal all heroes and David for {heal} {heal_sum}. Healing above max HP becomes a swarm that attacks the enemies."
 values = {"heal_power": 4.0}

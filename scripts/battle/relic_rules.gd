@@ -319,6 +319,8 @@ func _matches(unit: BattleUnit, who: String) -> bool:
 		return false
 	if who == "all":
 		return true
+	if who == "you":
+		return unit.is_commander
 	if unit.is_commander or unit.is_totem():
 		return false
 	for word in who.split("&", false):

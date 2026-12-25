@@ -159,6 +159,7 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/david_tests.gd").new(self).run() # david: prices, fast win gold, one hero, ready decks
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_tests.gd").new(self).run())
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_heal_tests.gd").new(self).run()) # reach_heal
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/build_card_tests.gd").new(self).run()
 	if _mine(): load("res://tests/skill_line_tests.gd").new(self).run() # skill lines, live damage

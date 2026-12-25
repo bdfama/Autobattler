@@ -865,7 +865,7 @@ func _test_swarm() -> void:
 	other.hp = other.max_hp - 1
 	var events := _cast(sim)
 	t.check(other.hp == other.max_hp and other.block > 0 and sim.wants_heal(other), "overheal becomes block")
-	t.check(_stepped(events, "overheal").size() <= sim.living(BattleSim.Team.PLAYER).size(), "one overheal step per hero")
+	t.check(_stepped(events, "overheal").size() <= sim.living(BattleSim.Team.PLAYER).size() + 1, "one overheal step per hero and You")
 	other.hp = 10
 	sim.heal(other, 5, sim.units[0])
 	t.check(other.hp == 20 and _stepped(sim.take_events(), "overheal").is_empty(), "healing is doubled")

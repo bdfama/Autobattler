@@ -495,7 +495,7 @@ func _cast_harvest(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 func _cast_bloom_engine(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var over := 0
 	_show(core, sim, made, _team(sim))
-	for hero in _team(sim):
+	for hero in HealRules.with_you(sim, _team(sim)):
 		over += sim.heal(hero, _amount(made, "heal_power"), made["unit"])
 	var foes := _foes(sim)
 	if over > 0 and not foes.is_empty():
@@ -1131,7 +1131,7 @@ func finish(core: FusionRules, sim: BattleSim, effect: Dictionary) -> void:
 				core.step(sim, made, "bloom", [victim], [victim.cell])
 				core._dual(sim, made, [victim] as Array[BattleUnit], effect["taken"], false)
 		&"dawn":
-			for hero in _team(sim):
+			for hero in HealRules.with_you(sim, _team(sim)):
 				sim.heal(hero, hero.max_hp, unit)
 		&"bastion":
 			var stopped := int(data.value("hits")) - int(effect["hits"])

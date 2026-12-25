@@ -270,12 +270,14 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 	if skill.has("shield"):
 		parts.append("Give 1 Block to %s" % support)
 	if skill.has("heal"):
-		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
+		var you := HealRules.and_you() if HealRules.skill_reaches_you(hero_class) else ""
+		parts.append("Heal %d on %s%s" % [amount(power, skill["heal"], hero_class.support_share), support, you])
 	if skill.has("mana"):
 		parts.append("The others are %s closer to their next skill" % GameRules.charge_text(GameRules.charge_share(skill["mana"])))
 	if skill.has("buff"):
 		var buff := buff_of(unit, index)
-		var text := "%s %s" % ["Gain" if skill["buff"] == "self" else "They get",
+		var they := "They%s get" % (HealRules.and_you() if buff == Buff.REGEN and HealRules.skill_reaches_you(hero_class) else "")
+		var text := "%s %s" % ["Gain" if skill["buff"] == "self" else they,
 			buff_text(buff, buff_amount(buff, level, power, _buff_share(unit, index)))]
 		# Block and Regen are used up, the others wear off.
 		if not buff in [Buff.BLOCK, Buff.REGEN]:

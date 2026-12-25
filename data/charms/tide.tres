@@ -13,4 +13,4 @@ charge_turns = 1.0
 add = 0.4
 heal = 0.1
 jump = Array[int]([1])
-text = "+{add} Mult. Heals your team for {heal}%. Chain jumps to Water."
+text = "+{add} Mult. Heals all heroes and David for {heal}%. Chain jumps to Water."

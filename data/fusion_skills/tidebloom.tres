@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"tidebloom"
 display_name = "Tide of Life"
-description = "Once per fight a wave brings back a fallen hero with {percent}% HP. If nobody fell, and after that, it heals every hero for {heal}."
+description = "Once per fight a wave brings back a fallen hero with {percent}% HP. If nobody fell, and after that, it heals all heroes and David for {heal}."
 values = {"heal_power": 6.0, "percent": 30.0}
