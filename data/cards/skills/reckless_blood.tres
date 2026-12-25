@@ -10,9 +10,10 @@ display_name = "Reckless Blood"
 kind = 5
 element = 3
 rarity = 2
-bonus_attack_percent = 70
-bonus_stats = {
-"taken": 20
+bonus_attack_per_level = 14
+gear_values = {
+"hurt": 3.0
 }
+gear_text = "Every hit on this hero deals +{hurt} damage per hero level"
 flavor_text = "Pain is for later."
 art = ExtResource("art")

@@ -86,8 +86,6 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_crit: int = 0
 ## Points of Strength.
 @export var bonus_strength: int = 0
-## Percent of the max HP of the holder.
-@export var bonus_hp_percent: int = 0
 ## Block at the start of a fight, the same at every level.
 @export var bonus_block: int = 0
 ## Points of Thorns at the start of a fight.
@@ -95,12 +93,15 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 ## StatModEffect key -> amount that holds the whole fight ("taken", "crit_damage", "regen", ...).
 @export var bonus_stats: Dictionary = {}
 ## Effects applied on every hit by the hero holding it, in the element of this card.
-## Percent of the hero's own stat, per level.
-@export var bonus_attack_percent: int = 0
-@export var bonus_magic_percent: int = 0
-@export var bonus_defense_percent: int = 0
+## Points for each level of the hero that wears it.
+@export var bonus_attack_per_level: int = 0
+@export var bonus_magic_per_level: int = 0
+@export var bonus_defense_per_level: int = 0
+@export var bonus_hp_per_level: int = 0
 ## A rule of its own (HeroRules), and what it does.
 @export var gear_rule: StringName
+## Numbers of the rule per hero level; `gear_text` shows them as {key}.
+@export var gear_values: Dictionary = {}
 ## HeroMoveData id of the SKILL this item gives a hero. You use its `effects` instead.
 @export var gear_skill: StringName
 @export_multiline var gear_text: String = ""
@@ -358,18 +359,16 @@ func _effect_text(effect: Effect, level: int) -> String:
 
 func _item_description(level: int) -> String:
 	var parts: PackedStringArray = []
-	if bonus_attack_percent != 0:
-		parts.append("%+d%% ATTACK" % gear_percent(bonus_attack_percent, level))
-	if bonus_magic_percent != 0:
-		parts.append("%+d%% MAGIC" % gear_percent(bonus_magic_percent, level))
+	var stats: PackedStringArray = []
+	for entry: Array in [[bonus_attack_per_level, "ATTACK"], [bonus_magic_per_level, "MAGIC"], [bonus_defense_per_level, "DEFENSE"], [bonus_hp_per_level, "HP"]]:
+		if entry[0] != 0:
+			stats.append("%+d %s" % [gear_points(entry[0], level), entry[1]])
+	if not stats.is_empty():
+		parts.append(" and ".join(stats) + " per hero level")
 	if bonus_attack != 0:
 		parts.append("+%d attack" % (bonus_attack * level))
 	if bonus_hp != 0:
 		parts.append("+%d HP" % (bonus_hp * level))
-	if bonus_hp_percent != 0:
-		parts.append("%+d%% HP" % gear_percent(bonus_hp_percent, level))
-	if bonus_defense_percent != 0:
-		parts.append("%+d%% DEFENSE" % gear_percent(bonus_defense_percent, level))
 	if bonus_block != 0:
 		parts.append("start with %d Block" % bonus_block)
 	if bonus_thorns != 0:
@@ -398,21 +397,24 @@ func _item_description(level: int) -> String:
 		parts.append(_granted_text(level))
 	var text := ", ".join(parts)
 	if gear_text != "":
-		text += (". " if text != "" else "") + gear_text + "."
+		var shown := {}
+		for key: String in gear_values:
+			shown[key] = str(gear_points(gear_values[key], level))
+		text += (". " if text != "" else "") + gear_text.format(shown) + "."
 	if gear_skill != &"":
 		var move := HeroMoveData.by_id(gear_skill)
 		text += ". SKILL %s: %s" % ["every turn" if move.charge == 1 else "every %d turns" % move.charge, move.describe_with({})]
 	return text
 
 
-## A share of a stat at a level of the item: half as much again per level.
-static func gear_percent(percent: int, level: int) -> int:
-	return roundi(percent * (level + 1) / 2.0)
+## Points at a level of the item (half as much again per level) for a hero of this level.
+static func gear_points(per_level: float, level: int, hero_level: int = 1) -> int:
+	return roundi(per_level * hero_level * (level + 1) / 2.0)
 
 
 ## Strength an item gives You: You have no ATTACK, MAGIC or DEFENSE of your own.
 func your_strength(level: int) -> int:
-	return gear_percent(bonus_attack_percent + bonus_magic_percent + bonus_defense_percent, level) / 2
+	return gear_points((bonus_attack_per_level + bonus_magic_per_level + bonus_defense_per_level) * 2.0, level)
 
 
 func _granted_text(level: int) -> String:

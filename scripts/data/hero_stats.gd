@@ -16,9 +16,9 @@ static func of(card: CardInstance, rules: GameRules) -> Dictionary:
 			stats[key] = maxf(stats[key], other[key])
 	var gear: Array[StringName] = []
 	for item in card.items:
-		_add_item(stats, item.data, item.level, gear)
+		_add_item(stats, item.data, item.level, card.level, gear)
 		if item.part != null:
-			_add_item(stats, item.part, item.part_level, gear)
+			_add_item(stats, item.part, item.part_level, card.level, gear)
 	_finish(stats, gear)
 	for key: StringName in stats:
 		stats[key] = roundi(stats[key])
@@ -35,13 +35,13 @@ static func _base(unit: UnitData, level: int, rules: GameRules) -> Dictionary:
 		&"attacks": float(UnitData.hits_in_turn(unit.attack_interval, rules.turn_seconds, rules.attack_tempo))}
 
 
-static func _add_item(stats: Dictionary, data: CardData, level: int, gear: Array[StringName]) -> void:
+static func _add_item(stats: Dictionary, data: CardData, level: int, hero_level: int, gear: Array[StringName]) -> void:
 	stats[&"attack"] += data.bonus_attack * level
 	stats[&"hp"] += data.bonus_hp * level
-	stats[&"hp"] += roundi(stats[&"hp"] * CardData.gear_percent(data.bonus_hp_percent, level) / 100.0)
-	stats[&"attack"] += roundi(stats[&"attack"] * CardData.gear_percent(data.bonus_attack_percent, level) / 100.0)
-	stats[&"magic"] += roundi(stats[&"magic"] * CardData.gear_percent(data.bonus_magic_percent, level) / 100.0)
-	stats[&"defense"] += roundi(stats[&"defense"] * CardData.gear_percent(data.bonus_defense_percent, level) / 100.0)
+	stats[&"hp"] += CardData.gear_points(data.bonus_hp_per_level, level, hero_level)
+	stats[&"attack"] += CardData.gear_points(data.bonus_attack_per_level, level, hero_level)
+	stats[&"magic"] += CardData.gear_points(data.bonus_magic_per_level, level, hero_level)
+	stats[&"defense"] += CardData.gear_points(data.bonus_defense_per_level, level, hero_level)
 	stats[&"crit"] += data.bonus_crit * level
 	stats[&"attacks"] += data.bonus_attacks * level
 	if data.gear_rule != &"":
