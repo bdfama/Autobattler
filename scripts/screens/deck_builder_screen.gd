@@ -164,8 +164,8 @@ func _build() -> void:
 		var limit := DeckGroups.limit(player_class, card)
 		view.dimmed = count >= limit
 		view.tooltip_text = "In deck: %d/%d. Click to add." % [count, limit]
-		if count < limit and ContentLibrary.over_hero_limit(deck, card, player_class):
-			view.tooltip_text = "Click to make this your hero."
+		if count < limit and ContentLibrary.over_limit(deck, card, player_class):
+			view.tooltip_text = "Click to make this your %s." % ("item" if card.is_gear() else "hero")
 
 	var side := VBoxContainer.new()
 	side.position = Vector2(932, 20)

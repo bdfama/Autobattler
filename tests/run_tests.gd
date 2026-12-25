@@ -324,7 +324,7 @@ func _test_classes() -> void:
 	var count_kind := func(deck: Array[CardData], kind: CardData.Kind) -> int:
 		return deck.filter(func(c: CardData) -> bool: return c.kind == kind).size()
 	check(count_kind.call(warrior.starting_deck, CardData.Kind.HERO) < count_kind.call(mage.starting_deck, CardData.Kind.HERO), "the warrior has one hero")
-	check(count_kind.call(warrior.starting_deck, CardData.Kind.SKILL) >= 3, "warrior deck has skills")
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.SKILL) == 1, "warrior deck has one skill")
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
 	var tough := _sim([_hero("thorn_archer", Vector2i(3, 9))], "slimes", 1, passive)
@@ -800,6 +800,7 @@ func _test_screen_skips_lost_fight() -> void:
 	screen._process(0.1)
 	check(screen.phase == screen.Phase.FIGHT, "and while You have skills of your own")
 	screen.sim.player_skills.clear()
+	screen.sim.commander.hp = 1 # Falls long before WISPHALO, whatever the encounter is.
 	screen.pile.clear()
 	screen.discard.clear()
 	screen._process(0.1)

@@ -306,10 +306,10 @@ func add_gems(amount: int) -> void:
 
 ## The deck to start a run with as this class. Extra copies of an older deck are replaced by cards
 ## of the starting deck; falls back to the whole starting deck if the saved one is missing or still
-## not valid. A class with a hero limit keeps as much of the saved deck as it can. Saves nothing.
+## not valid. A class with a hero or item limit keeps as much of the saved deck as it can. Saves nothing.
 func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck := _cards_of(saved_decks.get(String(player_class.id), PackedStringArray()), player_class)
-	if player_class.hero_limit > 0 and not deck.is_empty() and CardDB.library.validate_deck(deck, player_class) != "":
+	if _is_limited(player_class) and not deck.is_empty() and CardDB.library.validate_deck(deck, player_class) != "":
 		deck = _repaired(deck, player_class)
 	if CardDB.library.validate_deck(deck, player_class) != "":
 		var capped := _without_extra_copies(deck, player_class)
@@ -345,34 +345,40 @@ func _without_extra_copies(deck: Array[CardData], player_class: PlayerClassData)
 	return kept
 
 
-## A saved deck made valid for a class with a hero limit: its first heroes stay, then own cards,
-## trimmed or filled up with the starting deck.
+func _is_limited(player_class: PlayerClassData) -> bool:
+	return player_class.hero_limit > 0 or player_class.item_limit > 0
+
+
+## A saved deck made valid for a class with a hero or item limit: its first heroes and items stay,
+## then own cards, trimmed or filled up with the starting deck.
 func _repaired(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
-	var fixed := _with_own_cards(_within_hero_limit(deck, player_class), player_class)
+	var fixed := _with_own_cards(_within_limits(deck, player_class), player_class)
 	_trim(fixed, player_class)
 	for card in player_class.starting_deck:
-		if ContentLibrary.is_hero(card) and not fixed.has(card) \
-				and ContentLibrary.hero_count(fixed) < player_class.hero_limit:
+		var missing := ContentLibrary.is_hero(card) and ContentLibrary.hero_count(fixed) < player_class.hero_limit \
+				or card.is_gear() and ContentLibrary.item_count(fixed) < player_class.item_limit
+		if missing and not fixed.has(card):
 			fixed.append(card)
 			_trim(fixed, player_class)
 	_fill_up(fixed, player_class)
 	return fixed
 
 
-func _within_hero_limit(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
+func _within_limits(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
 	var kept: Array[CardData] = []
 	for card in deck:
-		if not ContentLibrary.over_hero_limit(kept, card, player_class):
+		if not ContentLibrary.over_limit(kept, card, player_class):
 			kept.append(card)
 	return kept
 
 
-## Takes cards off the end, never own cards or heroes, until the deck is not too big.
+## Takes cards off the end, never own cards, heroes or limited items, until the deck is not too big.
 func _trim(deck: Array[CardData], player_class: PlayerClassData) -> void:
 	for i in range(deck.size() - 1, -1, -1):
 		if deck.size() <= player_class.deck_size():
 			return
-		if not player_class.own_cards.has(deck[i]) and not ContentLibrary.is_hero(deck[i]):
+		if not player_class.own_cards.has(deck[i]) and not ContentLibrary.is_hero(deck[i]) \
+				and not (player_class.item_limit > 0 and deck[i].is_gear()):
 			deck.remove_at(i)
 
 
@@ -380,7 +386,7 @@ func _trim(deck: Array[CardData], player_class: PlayerClassData) -> void:
 func _fill_up(deck: Array[CardData], player_class: PlayerClassData) -> void:
 	for card in player_class.starting_deck:
 		if deck.size() < player_class.deck_size() and deck.count(card) < CardDB.library.max_copies(card, player_class) \
-				and not ContentLibrary.over_hero_limit(deck, card, player_class):
+				and not ContentLibrary.over_limit(deck, card, player_class):
 			deck.append(card)
 
 
@@ -429,16 +435,16 @@ func forget_deck(player_class: PlayerClassData, deck_name: String) -> void:
 
 
 ## The cards of a kept deck, with the own cards of the class as they are now and without extra
-## copies or extra heroes (so it can be unfinished). The kept deck itself is not changed.
+## copies or extra heroes and items (so it can be unfinished). The kept deck itself is not changed.
 func kept_deck(player_class: PlayerClassData, deck_name: String) -> Array[CardData]:
 	for entry: Dictionary in decks_of(player_class):
 		if entry["name"] == deck_name:
-			var deck := _within_hero_limit(
+			var deck := _within_limits(
 					_without_extra_copies(_cards_of(entry["cards"], player_class), player_class), player_class)
 			var own := deck.filter(func(c: CardData) -> bool: return player_class.own_cards.has(c)).size()
 			if own != player_class.own_cards.size():
 				deck = _with_own_cards(deck, player_class)
-			if player_class.hero_limit > 0:
+			if _is_limited(player_class):
 				_trim(deck, player_class)
 			return deck
 	return []
