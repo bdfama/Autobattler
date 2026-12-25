@@ -244,7 +244,7 @@ func _build_window(stage: Control) -> void:
 	window.size = WINDOW.size
 	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(window)
-	var frame := TeamScreen.frame("F_brass", WINDOW.size, 30, 1)
+	var frame := TeamScreen.frame("frame_large_brass", WINDOW.size, 30, 1)
 	frame.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
 	frame.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
 	window.add_child(frame)
@@ -854,7 +854,7 @@ func _portrait(unit: BattleUnit, side: int, best: bool, fallen: bool, badges: bo
 	face.size = box.size
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(face)
-	face.add_child(TeamScreen.frame("f_hot" if best else "f_dim", box.size, 20, factor))
+	face.add_child(TeamScreen.frame("frame_small_hot" if best else "frame_small_dim", box.size, 20, factor))
 	var inset := 9.0 if factor == 2 else 5.0
 	var inner := Control.new()
 	inner.position = Vector2.ONE * inset

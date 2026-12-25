@@ -12,7 +12,7 @@ func setup_tile(p_piece: CardInstance) -> HeroTile:
 	piece = p_piece
 	custom_minimum_size = Vector2(SIDE, SIDE)
 	size = custom_minimum_size
-	_frame = TeamScreen.frame("f_dim", size, 20, 2)
+	_frame = TeamScreen.frame("frame_small_dim", size, 20, 2)
 	add_child(_frame)
 	var inner := SIDE - 18.0
 	_picture = Panel.new()
@@ -67,4 +67,4 @@ func setup_tile(p_piece: CardInstance) -> HeroTile:
 
 
 func set_selected(on: bool) -> void:
-	_frame.texture = load(TeamScreen.DIR + ("f_hot.png" if on else "f_dim.png"))
+	_frame.texture = load(TeamScreen.DIR + ("frame_small_hot.png" if on else "frame_small_dim.png"))

@@ -112,7 +112,7 @@ func _refresh() -> void:
 	for child in _combo.get_children():
 		_combo.remove_child(child)
 		child.queue_free()
-	_combo.add_child(TeamScreen.frame("F_hot", COMBO_BOX.size, 30, 2))
+	_combo.add_child(TeamScreen.frame("frame_large_hot", COMBO_BOX.size, 30, 2))
 	var icons := HBoxContainer.new()
 	icons.position = Vector2(40, 22)
 	icons.add_theme_constant_override("separation", 10)
@@ -173,7 +173,7 @@ func _box(node_name: String, area: Rect2, title_text: String) -> Control:
 	panel.position = area.position
 	panel.size = area.size
 	add_child(panel)
-	panel.add_child(TeamScreen.frame("f_brass", area.size, 20, 2))
+	panel.add_child(TeamScreen.frame("frame_small_brass", area.size, 20, 2))
 	var heading := UiKit.title(title_text)
 	heading.add_theme_font_size_override("font_size", 28)
 	heading.position = Vector2(0, 10)
