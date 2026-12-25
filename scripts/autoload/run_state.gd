@@ -2054,6 +2054,9 @@ func bench_hero(card: CardInstance) -> bool:
 
 ## Why this hero (or You) can't wear this item at all, "" if it can. `slot`: the one it would go in.
 func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> String:
+	var reason := ItemRules.legendary_refusal(gear, hero, slot, holder_of(gear))
+	if reason != "":
+		return reason
 	var pieces: Array[CardData] = [gear.data]
 	if gear.part != null:
 		pieces.append(gear.part)
@@ -2099,6 +2102,8 @@ func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
 				break
 		if index < 0:
 			return false
+	if index >= 0 and gear_refusal(gear, hero, index) != "": # The swapped item has to fit too.
+		return false
 	var from_index := from.items.find(gear) if from != null else -1
 	if from != null:
 		from.items.remove_at(from_index)
@@ -2195,12 +2200,14 @@ func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
 	return BattleSim.new(rules, PlayerHp.to_points(hp), PlayerHp.to_points(max_hp), entries, EncounterData.new(), floor_no, bonuses(), 1, act, you, relic_stacks)
 
 
-## Adds a card. Heroes and gear with the same name merge into a higher level; a spell you
-## already have upgrades all its copies instead of adding one more.
+## Adds a card. A hero with the same name levels up, a spell you already have upgrades all its
+## copies instead of adding one more, and an item you own is not taken again.
 ## Returns a short text for the UI.
 func acquire(data: CardData) -> String:
 	if MergedHalves.has(deck, data):
 		return "%s is part of a merged hero." % data.display_name
+	if ItemRules.owned(deck, data):
+		return "You have %s already." % data.display_name
 	if _roster_refuses(data):
 		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
 				else "Your roster is full (%d heroes)." % roster_limit()
@@ -2287,25 +2294,19 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 	if data.kind == CardData.Kind.HERO and origin == CardInstance.Origin.NONE:
 		origin = offered_origin(data)
 	if data.merges():
-		var existing := _matching_hero(data, origin) if data.kind == CardData.Kind.HERO else find_instance(data)
+		var existing := _matching_hero(data, origin)
 		if existing != null:
-			# A fused skill levels the half that matches.
-			var is_part := existing.data != data
 			if existing.uses_kit():
 				if existing.level < HeroMoveData.LEVELS:
 					existing.level += 1
 					existing.part_level = existing.level
 				_queue_level_up(existing)
 				return "%s reached level %d!" % [existing.data.display_name, existing.level]
-			var level := existing.part_level if is_part else existing.level
-			if level >= rules.max_level:
+			if existing.level >= rules.max_level:
 				return "%s is already max level." % data.display_name
-			if is_part:
-				existing.part_level += 1
-			else:
-				existing.level += 1
+			existing.level += 1
 			_queue_level_up(existing)
-			return "%s reached level %d!" % [data.display_name, level + 1]
+			return "%s reached level %d!" % [data.display_name, existing.level]
 	var card := CardInstance.new(data)
 	card.origin = origin
 	deck.append(card)
@@ -2413,7 +2414,7 @@ func can_fuse_skills(a: CardInstance, b: CardInstance) -> bool:
 	for skill: CardInstance in [a, b]:
 		if skill.data.kind != CardData.Kind.SKILL or skill.part != null or not deck.has(skill) or holder_of(skill) != null:
 			return false
-	return true
+	return not (ItemRules.is_legendary(a) and ItemRules.is_legendary(b)) # One hero holds one Legendary.
 
 
 ## `a` does the work of both skills in one slot; `b` leaves the run.
@@ -2767,7 +2768,7 @@ func level_after_acquire(data: CardData) -> int:
 	var existing := find_instance(data) if data.merges() or data.is_castable() else null
 	if existing == null:
 		return 1
-	return (existing.level if existing.data == data or existing.uses_kit() else existing.part_level) + 1
+	return existing.level + 1
 
 
 ## The highest level: a hero of David stops at 3 (HeroMoveData.LEVELS), all else at rules.max_level.
@@ -2782,7 +2783,7 @@ func has_kit(data: CardData) -> bool:
 
 ## New, or one of yours still gets something of another copy: a level, or at its last level one more choice.
 func _can_grow(data: CardData) -> bool:
-	if MergedHalves.has(deck, data):
+	if MergedHalves.has(deck, data) or ItemRules.owned(deck, data):
 		return false
 	if level_after_acquire(data) <= max_level_of(data):
 		return true
@@ -2791,8 +2792,6 @@ func _can_grow(data: CardData) -> bool:
 
 
 func can_acquire(data: CardData) -> bool:
-	if data.is_gear() and not data.gear_grows() and find_instance(data) != null:
-		return false
 	return _can_grow(data) and not _roster_refuses(data) and not _is_fallen(data)
 
 
@@ -3236,7 +3235,8 @@ func _draw_offers(group: Array, count: int, known: Callable, share: float, by_ra
 			card = _draw_by_rarity(group)
 		else:
 			card = group[rng.randi_range(0, group.size() - 1)]
-		group.erase(card)
+		while group.has(card): # A deck may bring an item twice; it is offered once.
+			group.erase(card)
 		picked.append(card)
 	return picked
 

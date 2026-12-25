@@ -115,6 +115,7 @@ static func resume() -> String:
 		if not RunState.rules.hearts_enabled:
 			RunState.last_bond_gains.clear()
 		RunState.settle_slots()
+		ItemRules.settle(RunState.heroes())
 		var screen: String = data["screen"]
 		if rerouted:
 			screen = "map"

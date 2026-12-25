@@ -1,7 +1,7 @@
 # Run: Heroes: slots, levels, death, gear, kits
 
 - Slots: `board_limit()` = `start_slots` (1) + 1 per beaten world boss (`worlds_beaten()`, at once through `pending_next_act`), max `max_slots` (6) and `roster_limit()` 7 (`acquire` refuses a new hero when full): 1, 2, 3, 4, 5 in Eternal. Totems are free of it. `place_cost(card)` 0 for heroes, `get_cost()` for totems.
-- Heroes stay on the board between fights; a copy levels a hero/item up (max Lv4) and the player picks 1 of 3 `PerkData` (`LevelUpPicker`).
+- Heroes stay on the board between fights; a copy levels a hero up (max Lv4) and the player picks 1 of 3 `PerkData` (`LevelUpPicker`). Items and skills exist once per run, at most one Legendary per hero (`ItemRules`).
 - Permanent death: after a won fight a fallen hero (not revived) leaves the run (`_bury`; merged ones with both halves, gear to the bag unlocked, love and hearts lost) and queues one `deck_hero` pick per death, without those heroes, at `replacement_level()` (perk per level, `pick_level()` for screens). Fallen totems go back to the bench with `fallen_wound`; companions are untouched.
 - Fallen heroes (`fallen`, saved as they were, wound 0): `shop_offers()["fallen"]` (CardInstance, highest level first, max 3) takes places of "heroes"; `buy_back_price` = shop price + `buy_back_level_price` per level above 1; `buy_back()`. While there, `can_acquire` refuses their data and part.
 - Gear slots = hero level, shared by items and skills (`CardInstance.items`; `skills` is a filtered view). `equip()` / `unequip()` are free and swap when the slot is taken. Placing a hero costs no energy, a totem does.

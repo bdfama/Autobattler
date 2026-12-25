@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/battery.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"longwatch_rail"
+display_name = "Longwatch Rail"
+kind = 5
+element = 6
+rarity = 3
+bonus_attack_percent = 20
+gear_rule = &"longwatch_rail"
+gear_text = "Every 4th attack hits every enemy in the target's row"
+flavor_text = "Nothing in the row escapes."
+art = ExtResource("art")

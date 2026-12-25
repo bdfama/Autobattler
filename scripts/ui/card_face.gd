@@ -14,6 +14,8 @@ const BASE := Vector2(174, 261)
 ## From this width on the rarity gem comes with its name.
 const WIDE := 180.0
 const SMALLEST_ICON := 64.0 ## Side in card units.
+## A grown text plate stops this far below the top of the art, so the picture stays in view.
+const PICTURE_ROOM := 5.0 + SMALLEST_ICON + 2.0
 const ICON_SIDE := 36.0 ## The combo icon, card units; the bomb of a Detonate is larger.
 const DETONATE_ICON_SIDE := 50.0
 const PLATE := Color(0.063, 0.047, 0.071, 0.95) ## The dark of the frame windows.
@@ -306,10 +308,17 @@ func _text_box(text: String) -> Dictionary:
 	# Icons take more room than measured; a big card never shrinks its text for that.
 	var slack := 0.9 if big > 0 else 1.0
 	if not _fits(text, Rect2(_rect(window).position, _rect(window).size * Vector2(slack, 1)), smallest):
+		# A grown plate eats the picture, so its text gets smaller first.
+		if big == 0:
+			smallest = maxi(8, smallest - 2)
 		plate_top = window.position.y - 16.0
-		var limit := look.art_rect.position.y + (20.0 if big > 0 else 40.0)
+		var limit := look.art_rect.position.y + (20.0 if big > 0 else PICTURE_ROOM)
 		window = Rect2(window.position.x, plate_top + 17.0 + under, window.size.x, window.end.y - plate_top - 17.0 - under)
 		while plate_top > limit and not _fits(text, Rect2(_rect(window).position, _rect(window).size * Vector2(slack, 1)), smallest):
+			plate_top -= 2.0
+			window = window.grow_individual(0, 2, 0, 0)
+		# Very long text on a tiny card: rather a smaller picture than text past its box.
+		while big == 0 and plate_top > look.art_rect.position.y + 40.0 and not _fits(text, _rect(window), 8):
 			plate_top -= 2.0
 			window = window.grow_individual(0, 2, 0, 0)
 	return {"text": text, "rect": _rect(window), "size": largest, "plate_top": plate_top}

@@ -101,6 +101,7 @@ func _test_save() -> void:
 ## Every combat card on every look: the name stays in two lines, the text inside its box.
 func _test_fit() -> void:
 	var bad: PackedStringArray = []
+	var covered: PackedStringArray = []
 	var cards: Array = t.lib.active_cards().filter(func(c: CardData) -> bool: return c.is_combat_card())
 	for look_id: StringName in _db.card_looks:
 		for data: CardData in cards:
@@ -115,5 +116,28 @@ func _test_fit() -> void:
 				if not fits_name or rules.get_content_height() > rules.size.y + 3 or rules.position.y < 0.0 \
 						or rules.position.y + rules.size.y > face.size.y:
 					bad.append("%s %s %d%s" % [look_id, data.id, width, "" if fits_name else " name %d lines, %d px, %s" % [title.get_line_count(), title.get_theme_font_size("font_size"), title.size]])
+				var plate: Control = face.find_child("TextPlate", true, false)
+				var room: float = _db.card_looks[look_id].art_rect.position.y + _face.PICTURE_ROOM
+				if data.id == &"tidal_guard" and width >= 144.0 and plate != null and plate.position.y < room * width / _face.BASE.x - 2.5:
+					covered.append("%s %s %d" % [look_id, data.id, width])
 				face.free()
+	t.check(covered.is_empty(), "Tidal Guard's text leaves the picture in view: %s" % ", ".join(covered.slice(0, 12)))
 	t.check(bad.is_empty(), "%d cards fit: %s" % [cards.size(), ", ".join(bad.slice(0, 12))])
+	_test_piece_fit()
+
+
+## Heroes, items and skills are drawn as a loose picture with text: it stays inside the card.
+func _test_piece_fit() -> void:
+	var bad: PackedStringArray = []
+	var view_script: GDScript = load("res://scripts/ui/card_view.gd")
+	for data: CardData in t.lib.active_cards():
+		if data.is_combat_card():
+			continue
+		for compact: bool in [false, true]:
+			var view: Control = view_script.new().setup(data, 1, false, compact)
+			t.root.add_child(view)
+			for rules: RichTextLabel in view.find_children("*", "RichTextLabel", true, false):
+				if rules.get_content_height() > rules.size.y + 3 or rules.position.y + rules.size.y > view.size.y + 3:
+					bad.append("%s%s" % [data.id, " compact" if compact else ""])
+			view.free()
+	t.check(bad.is_empty(), "item and hero texts fit: %s" % ", ".join(bad.slice(0, 12)))

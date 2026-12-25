@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://art/relics/warrior_spirit.png" id="art"]
+
+[resource]
+script = ExtResource("2")
+id = &"thornheart"
+display_name = "Thornheart"
+kind = 5
+element = 2
+rarity = 3
+bonus_defense_percent = 30
+gear_rule = &"thornheart"
+gear_text = "This hero's Thorns count double, and its attacks also deal that doubled Thorns as damage"
+flavor_text = "Touch it and bleed."
+art = ExtResource("art")
