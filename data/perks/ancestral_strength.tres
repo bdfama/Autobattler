@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"ancestral_strength"
 passive = true
+pool_element = 2

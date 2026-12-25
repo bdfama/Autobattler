@@ -11,5 +11,5 @@
 
 ## Heroes with levels 1 to 3 (Warrior)
 - `has_kit(data)`, `max_level_of(data)` (3, else `rules.max_level`), `hero_moves`/`_hero_cards`: its cards are not in `deck` but in `granted_cards()`, so they leave with the hero.
-- A hero at its highest level is never offered or acquired again (`can_acquire`, `level_hero`). Joining and every level queue 1 of 3 in `pending_level_ups` (at least one SKILL and one PASSIVE). A third SKILL adds an entry with `replace_with`; a merge with more than 2 SKILLs one with `drop`.
-- Merge of kits: no free level, highest level stays, CARDs and PASSIVEs of both. Start: 1 hero, `start_slots` 1, one more per boss. The shop always has a hero you own (`_with_known_hero`).
+- A hero at its highest level is never offered or acquired again (`can_acquire`, `level_hero`). Joining and every level queue an entry in `pending_level_ups` (`LevelChoice`): levels 1 and 2 1 of 4 (2 PASSIVEs of class + element, 1 SKILL, that level's CARD), level 3 only the ULTIMATE. CARDs are perks (`data/perks/card_<id>`); a skipped one does not come back. A third SKILL adds an entry with `replace_with`; a merge with more than 2 SKILLs one with `drop`.
+- Merge of kits: no free level, highest level stays, chosen CARDs and PASSIVEs of both. Start: 1 hero, `start_slots` 1, one more per boss. The shop always has a hero you own (`_with_known_hero`).

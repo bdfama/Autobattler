@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"shared_shield"
 passive = true
+pool_classes = Array[int]([1, 6])

@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"thick_bark"
 passive = true
+pool_element = 2

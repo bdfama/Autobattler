@@ -181,6 +181,14 @@ func _line(sim: BattleSim, cell: Vector2i, row: bool) -> Array[BattleUnit]:
 	return line
 
 
+## Foes on the straight line between two cells: at most half a cell off it.
+func _between(sim: BattleSim, from: Vector2i, to: Vector2i) -> Array[BattleUnit]:
+	var line: Array[BattleUnit] = []
+	line.assign(_foes(sim).filter(func(u: BattleUnit) -> bool:
+		return Geometry2D.get_closest_point_to_segment(u.cell, from, to).distance_to(u.cell) <= 0.5))
+	return line
+
+
 func _cells_of_row(sim: BattleSim, row: int) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for x in BattleSim.BOARD_WIDTH:
@@ -777,7 +785,7 @@ func _cast_lumenleaf(core: FusionRules, sim: BattleSim, made: Dictionary) -> voi
 
 func _cast_sunbeam(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
 	var friend := _friend(sim, made)
-	var hit := _line(sim, friend.cell, false)
+	var hit := _between(sim, made["unit"].cell, friend.cell)
 	_show(core, sim, made, [friend] + hit)
 	sim.heal(friend, _amount(made, "heal_power"), made["unit"])
 	core._hit(sim, made, hit, "damage_power")

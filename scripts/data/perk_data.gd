@@ -30,6 +30,11 @@ extends Resource
 @export var passive: bool = false
 ## The SKILL (HeroMoveData) it gives, only to its class.
 @export var skill: StringName
+## The CARD or ULTIMATE (HeroMoveData) of one hero that this choice gives (data/perks/card_<id>).
+@export var card: StringName
+## Of a PASSIVE: a hero of one of these classes (UnitData.UnitClass) or of this element draws it.
+@export var pool_classes: Array[int] = []
+@export var pool_element: int = -1 ## CardData.Element; -1 = none.
 
 @export_group("Run bonuses")
 @export var gold_per_win: int = 0
@@ -72,12 +77,18 @@ func apply_to_unit(unit: BattleUnit) -> void:
 
 ## The text for this hero: a SKILL shows its sum. `stats` as in HeroMoveData.describe_with().
 func text_for(stats: Dictionary) -> String:
-	var move := HeroMoveData.by_id(skill) if skill != &"" else null
+	var move := move_of()
 	return build_description() if move == null else move.describe_with(stats)
 
 
+## The SKILL, CARD or ULTIMATE it gives; null for a PASSIVE and other perks.
+func move_of() -> HeroMoveData:
+	var move_id := skill if skill != &"" else card
+	return HeroMoveData.by_id(move_id) if move_id != &"" else null
+
+
 func build_description() -> String:
-	if skill != &"":
+	if skill != &"" or card != &"":
 		return text_for({})
 	if description != "":
 		return description

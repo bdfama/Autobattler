@@ -8,7 +8,7 @@ const STAND_TURNS := 1
 const EXECUTE_BELOW := 16
 const RICOCHET_SHARE := 0.5
 const GIANT_DAMAGE := 135 ## Per hero level: 1.5% of a world 2 boss, halved.
-const SLOW_BURN_PER_TURN := 3 ## Points per hero level and passed turn.
+const SLOW_BURN_STACKS := 2 ## Burn added per hit on a burning enemy.
 const FIRST_STUN_TURNS := 0.5
 const PHASE_TURNS := 2
 const THIEF_MANA := 6
@@ -69,18 +69,6 @@ func on_tick(sim: BattleSim) -> void:
 
 # ---------------------------------------------------------------- damage
 
-## Slow Burn: points on every hit (FlatHits).
-func slow_burn_points(sim: BattleSim, source: BattleUnit) -> int:
-	return SLOW_BURN_PER_TURN * source.level * (sim.turn - 1) if _has(source, &"slow_burn") else 0
-
-
-## Reports Slow Burn the first time it adds something.
-func note_slow_burn(sim: BattleSim, source: BattleUnit) -> void:
-	if slow_burn_points(sim, source) > 0 and not source.flags.has("p_burning"):
-		source.flags["p_burning"] = true
-		_fire(sim, source, &"slow_burn")
-
-
 ## First Blood.
 func forced_crit(source: BattleUnit, basic: bool) -> bool:
 	return basic and source.attacks_made == 1 and _has(source, &"first_blood")
@@ -122,8 +110,22 @@ func _with_source(sim: BattleSim, unit: BattleUnit, rule: StringName, work: Call
 	sim._source = previous
 
 
-## Executioner.
+## Slow Burn: a hit on a burning enemy adds Burn. A reaction is no hit of the hero.
+func _slow_burn(sim: BattleSim, source: BattleUnit, target: BattleUnit) -> void:
+	if sim.finished or sim._reacting or not _has(source, &"slow_burn") or target.team == source.team \
+			or not target.is_alive() or target.get_status(BattleUnit.Status.BURN) <= 0:
+		return
+	_fire(sim, source, &"slow_burn")
+	var caster := sim._caster
+	sim._caster = source
+	_with_source(sim, source, &"slow_burn", func() -> void:
+		sim.add_status(target, BattleUnit.Status.BURN, SLOW_BURN_STACKS))
+	sim._caster = caster
+
+
+## Slow Burn, then Executioner.
 func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit) -> void:
+	_slow_burn(sim, source, target)
 	if sim.finished or not _has(source, &"executioner") or target.team == source.team or target.is_commander \
 			or target.is_boss or not target.is_alive() or target.hp * 100 >= target.max_hp * EXECUTE_BELOW:
 		return

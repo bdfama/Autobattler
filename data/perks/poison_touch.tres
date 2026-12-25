@@ -11,3 +11,4 @@ for_items = false
 stackable = false
 rule = &"poison_touch"
 passive = true
+pool_element = 4
