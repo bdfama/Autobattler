@@ -174,3 +174,4 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   World 2 starts low because a level 4 hero must survive its first fights alone.
 - 2026-12-25, runs of 4 worlds x 4 fights, rough check only (24 runs per bot, good / weak = `MERGE=0 ORDER=0.6`): Warrior clears 88 / 54%,
   Mage 100 / 67%. Turns, median: normal 2-6, Epic 3-7, boss 4-10. `SKIP=1` passes fight 2 of every world (16 runs): 88 / 100% for the good bots.
+- 2026-12-25, boss bans, Epic tricks, hunters and no Epic relic (16 runs per row, not tuned): cleared warrior good 50%, weak 19%; mage good 94%, weak 44%.
