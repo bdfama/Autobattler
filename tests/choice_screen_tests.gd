@@ -90,6 +90,7 @@ func _test_reasons() -> void:
 	t.root.add_child(host)
 	var picks: GDScript = load("res://scripts/ui/pick_screen.gd")
 	var places := "A new slot, and a new hero joins"
+	state.reserve.append(t.card("iron_body")) # An item pick rolls from the reserve.
 	for case: Array in [[&"deck_hero", &"start", "Select hero", "Pick your second hero"],
 			[&"deck_skill", &"start", "Select skill", "Your first skill: it goes in a hero's slot"],
 			[&"deck_hero", &"places", "Select hero", places],
