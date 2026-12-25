@@ -99,6 +99,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	sim.use_player_skills(run.player_skills, meter)
 	run.prepare_sim(sim) # Bans, Ban Breaker and purse.
 	if sim.has_method(&"use_companions"): sim.use_companions(run.companions())
+	sim.set_bench(run.bench())
 	# ORDER = share of the choices made for the best card order: 1 (default) perfect, 0 = cards in hand order, skill cards run out.
 	var order: float = float(OS.get_environment("ORDER")) if OS.has_environment("ORDER") else 1.0
 	var dice := RandomNumberGenerator.new()

@@ -44,6 +44,11 @@ func apply(_sim: BattleSim, _source: BattleUnit, _level: int, _focus: BattleUnit
 	pass
 
 
+## A protecting, healing or Thorns effect: as a card for all heroes it covers the player too.
+func covers_player() -> bool:
+	return false
+
+
 ## Short English text for the card description, e.g. "Deal 6 damage".
 func describe(_level: int) -> String:
 	return ""

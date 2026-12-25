@@ -1,13 +1,15 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_vhjp6"]
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="2_djgmt"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="2_djgmt"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_g00cg"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/barrier.png" id="art"]
 [ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x_stat_mod"]
 
 [sub_resource type="Resource" id="Resource_u5t0a"]
 script = ExtResource("2_djgmt")
+amount = 14.0
+per_level = 5.0
 target = 3
 player_text = true
 

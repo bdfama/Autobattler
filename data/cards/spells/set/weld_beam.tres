@@ -3,12 +3,12 @@
 [ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/weld_beam.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="shield_effect"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("heal_effect")
-amount = 40
-per_level = 12
+script = ExtResource("shield_effect")
+amount = 30.0
+per_level = 10.0
 target = 10
 
 [resource]
@@ -19,7 +19,7 @@ element = 3
 rarity = 0
 cost = 1
 art = ExtResource("a")
-flavor_text = "Repairs structural damage on an ally."
+flavor_text = "Welds a steel plate over an ally."
 spell_group = 2
 effects = Array[ExtResource("e")]([SubResource("E0")])
 aim_radius = 0.8

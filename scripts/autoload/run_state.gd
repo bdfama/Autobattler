@@ -84,7 +84,10 @@ var blessings: Array[Dictionary] = []
 ## What the last elite did to you, shown on the reward screen ("" = nothing).
 var last_curse_text: String = ""
 ## The character the player chose for this run ("you").
-var player_class: PlayerClassData
+var player_class: PlayerClassData:
+	set(value):
+		player_class = value
+		CardData.on_you_text = value == null or value.you_wears_items
 ## The two skills of "you" for the whole run: the Detonate first.
 var player_skills: Array[CardData] = []
 ## Meter of the ultimate (0..100), kept between fights and worlds.
@@ -776,7 +779,7 @@ func worlds_beaten() -> int:
 
 ## The boss of this world will give a slot and a hero.
 func _slot_ahead() -> bool:
-	return places_heroes() and not pending_next_act and board_limit() < mini(rules.max_slots, roster_limit())
+	return places_heroes() and not pending_next_act and board_limit() < mini(rules.max_slots, rules.roster_size)
 
 
 ## The boss of this world will give a spell and room for another merged one.
@@ -1551,12 +1554,14 @@ func bench() -> Array[CardInstance]:
 
 ## Heroes that can stand on the board now (the slots, see GameRules); totems do not count.
 func board_limit() -> int:
-	return mini(mini(rules.start_slots + worlds_beaten(), rules.max_slots), roster_limit())
+	return mini(mini(rules.start_slots + worlds_beaten(), rules.max_slots), rules.roster_size)
 
 
 ## Heroes you can own at once, on the board or not; totems do not count.
 func roster_limit() -> int:
-	return rules.roster_size
+	if not places_heroes():
+		return rules.roster_size
+	return mini(board_limit() + rules.bench_places, rules.roster_size)
 
 
 ## Energy it takes to put this piece on the board: heroes are free, totems are not.

@@ -35,6 +35,10 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 		sim.note_status(t, status, get_stacks(level))
 
 
+func covers_player() -> bool:
+	return status in [BattleUnit.Status.THORNS, BattleUnit.Status.REGEN]
+
+
 ## Weak, Shock, Silence and Stun are counted in time.
 func is_timed() -> bool:
 	return status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN]

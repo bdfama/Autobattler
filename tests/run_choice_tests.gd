@@ -105,6 +105,8 @@ func _test_fallen() -> void:
 	state.gold = price - 1
 	t.check(state.buy_back(back) == "" and state.fallen.size() == 2, "short of gold")
 	state.gold = price
+	t.check(not state.can_buy_back(back), "no place with a full bench")
+	state.act = 2 # A beaten world gives a slot, and room.
 	t.check(state.can_buy_back(back) and state.buy_back(back).contains("bench") and state.gold == 0, "paid")
 	t.check(state.deck.has(back) and state.bench().has(back) and state.fallen.size() == 1 and state.buy_back(back) == "", "back once")
 	_start()

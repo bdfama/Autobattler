@@ -28,7 +28,7 @@ const FX_WINDOW := 2.0
 ## What a projectile brings along: these events of its target and shooter wait until it lands.
 const WorldEndFx := preload("res://scripts/ui/fx/world_end_fx.gd")
 const GOLD_TIP := "Earned in this fight. You get it when you win."
-const SHOT_EVENTS: Array[String] = ["damage", "miss", "lose_hp", "heal", "status", "mark", "reaction", "buff"]
+const SHOT_EVENTS: Array[String] = ["damage", "miss", "lose_hp", "heal", "status", "mark", "reaction", "buff", "shield"]
 ## The leap of an Assassin.
 const JUMP_SECONDS := 0.4
 const JUMP_HEIGHT := 120.0
@@ -109,6 +109,8 @@ var _stats: FightStatsPanel
 var _monitor_buttons: Array[Button] = []
 ## Challenger's Mark: whom the enemies attack.
 var _taunt_button: Button
+## The bench and its passives, beside the field while placing.
+var _bench_places: BenchPlaces
 ## Holds for this preparation.
 var _lies: Lies = Lies.AUTO
 ## "Heroes 2/3" and "Hand" switch what lies below the field.
@@ -393,6 +395,10 @@ func _build_ui() -> void:
 	actions.add_child(_start_button)
 	for button: Button in [_heroes_button, _hand_button, _merge_button, _equip_button, _start_button]:
 		button.focus_mode = Control.FOCUS_NONE # Space and Enter press the main button.
+
+	_bench_places = BenchPlaces.new().setup(250)
+	_bench_places.position = Vector2(1018, 260)
+	add_child(_bench_places)
 
 	add_child(_team)
 	_build_hand()
@@ -695,6 +701,9 @@ func _sync_prep_ui() -> void:
 	if not preparing():
 		return
 	_sync_granted()
+	_bench_places.visible = phase == Phase.PLACE and RunState.places_heroes()
+	if _bench_places.visible:
+		_bench_places.rebuild()
 	var carried := _carried()
 	var merge := RunState.merges_left > 0 and SpellMergePicker.possible()
 	var placing := phase == Phase.PLACE
@@ -1628,6 +1637,8 @@ func _update_hint() -> void:
 			_hint.text = "Click or drag a card to play it. Right click: read it large."
 		else:
 			_hint.text = "Drag a card onto the field, then End turn."
+		if sim.planning and sim.turn == 1 and hovered == null and RunState.places_heroes() and not BenchPlaces.benched().is_empty():
+			_hint.text = "%s %s" % [BenchPlaces.HINT, _hint.text]
 	elif phase == Phase.DONE:
 		_hint.text = ""
 	elif _board.layout.spots.has(_board.landing):
@@ -1768,7 +1779,7 @@ func _skips_show(event: InputEvent) -> bool:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
+	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn, _bench_places]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -2250,6 +2261,7 @@ func _start_fight() -> void:
 		button.visible = true
 	_header.size.x = 660 # The speed buttons stand in the bar now.
 	_foes.visible = false
+	_bench_places.visible = false
 	_hand_view.visible = true
 	_rail.visible = true
 	_sort.visible = not RunState.rules.recipes_enabled # The slot has its place.
@@ -2272,6 +2284,7 @@ func _start_fight() -> void:
 	sim.use_player_skills(RunState.player_skills, RunState.ultimate_charge)
 	sim.use_companions(RunState.companions())
 	RunState.prepare_sim(sim)
+	sim.set_bench(RunState.bench())
 	deck.bind(sim)
 	_add_slot()
 	_threats.show_fight(sim)
@@ -2520,6 +2533,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"damage":
 				_on_damage(event, with_shots)
 				_show_blocked(event["target"], event.get("blocked", 0))
+				_show_blocked(event["target"], event.get("shielded", 0), "Shield")
 				_show_statuses(event["target"])
 				var hit_token: UnitToken = _tokens.get(event["target"])
 				if hit_token != null:
@@ -2536,6 +2550,11 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					if event["target"] == "player":
 						lost = PlayerHp.to_hp(lost)
 					_float_block_lost(event["target"], lost)
+			"shield":
+				if event["target"] == "player":
+					_refresh_from_commander()
+				elif _tokens.has(event["target"]):
+					_tokens[event["target"]].set_shield(event["shield"], sim.find_unit(event["target"]).max_hp)
 			"revived":
 				_on_revived(event)
 				_refresh_hand()
@@ -3151,7 +3170,7 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 		if later["type"] == "spell":
 			break
 		var id: String = later.get("target", later.get("unit", ""))
-		if later["type"] in ["damage", "heal", "block", "status", "buff", "cleanse", "revived", "mana"] \
+		if later["type"] in ["damage", "heal", "block", "shield", "status", "buff", "cleanse", "revived", "mana"] \
 				and (_tokens.has(id) or id == "player") and not reached.has(id):
 			reached.append(id)
 		if later["type"] == "damage" and _tokens.has(id) and not targets.has(id):
@@ -3508,14 +3527,14 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 
 
 ## Block that took (part of) a hit floats as its own number with a shield.
-func _show_blocked(unit_id: String, blocked: int) -> void:
+func _show_blocked(unit_id: String, blocked: int, word: String = "Blocked") -> void:
 	if blocked <= 0:
 		return
 	if unit_id == "player":
-		_you_figure.pop_blocked("Blocked %s" % UiKit.number(PlayerHp.to_hp(blocked)))
+		_you_figure.pop_blocked("%s %s" % [word, UiKit.number(PlayerHp.to_hp(blocked))])
 		_refresh_from_commander()
 	elif _tokens.has(unit_id):
-		_tokens[unit_id].pop_blocked("Blocked %s" % UiKit.number(blocked))
+		_tokens[unit_id].pop_blocked("%s %s" % [word, UiKit.number(blocked)])
 
 
 func _on_block(unit_id: String) -> void:
@@ -3527,7 +3546,8 @@ func _refresh_from_commander() -> void:
 	var c := sim.commander
 	if _you_hp < 0:
 		_last_you_hp = c.hp
-	_you_bar.show_hp(PlayerHp.to_hp(c.hp if _you_hp < 0 else _you_hp), PlayerHp.to_hp(c.max_hp), BlockShields.yours(c.block), UnitToken.badges_of(c))
+	_you_bar.show_hp(PlayerHp.to_hp(c.hp if _you_hp < 0 else _you_hp), PlayerHp.to_hp(c.max_hp), BlockShields.yours(c.block), UnitToken.badges_of(c),
+		PlayerHp.to_hp(c.shield))
 
 
 func _name_of(unit_id: String) -> String:

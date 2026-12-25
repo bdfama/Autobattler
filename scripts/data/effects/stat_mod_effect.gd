@@ -30,6 +30,10 @@ static func is_harmful(stat: String, amount: float) -> bool:
 	return amount > 0.0 if stat in BAD_WHEN_POSITIVE else amount < 0.0
 
 
+func covers_player() -> bool:
+	return float(stats.get("taken", 0.0)) < 0.0 or float(stats.get("dodge", 0.0)) > 0.0
+
+
 func get_stats(level: int) -> Dictionary:
 	var out := {}
 	for key in stats:

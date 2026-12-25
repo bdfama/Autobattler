@@ -96,7 +96,7 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 		column.add_child(HSeparator.new())
 		for status: int in badges:
 			var line := RulesText.create("%s: %s" % [UnitToken.status_label(status, badges[status]),
-				status_text(sim.rules, status, badges[status])], CardData.Element.NEUTRAL, TEXT, 15)
+				status_text(sim.rules, status, badges[status], sim, unit)], CardData.Element.NEUTRAL, TEXT, 15)
 			line.name = "Status%d" % status
 			column.add_child(line)
 	return self
@@ -228,12 +228,14 @@ static func ready_text(turns: int, fighting: bool) -> String:
 	return "Casts at the end of this turn" if turns <= 1 else "Ready in %d turns" % turns
 
 
-static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int) -> String:
+static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int, sim: BattleSim = null, unit: BattleUnit = null) -> String:
+	# Your stacks on an enemy hit harder in later worlds (WorldGrowth).
+	var grown := func(amount: int) -> int: return amount if sim == null or unit == null else WorldGrowth.dot(sim, unit, amount)
 	match status:
 		BattleUnit.Status.BURN:
-			return "loses %d HP when the turn ends, then it is gone." % (stacks * BattleUnit.BURN_POWER)
+			return "loses %d HP when the turn ends, then it is gone." % (grown.call(stacks * BattleUnit.BURN_POWER))
 		BattleUnit.Status.POISON:
-			return "loses %d HP when the turn ends, then one point less. Takes %d%% more damage." % [stacks * BattleUnit.POISON_POWER,
+			return "loses %d HP when the turn ends, then one point less. Takes %d%% more damage." % [grown.call(stacks * BattleUnit.POISON_POWER),
 				roundi(minf(stacks * rules.poison_damage_taken, rules.poison_damage_cap) * 100.0)]
 		BattleUnit.Status.REGEN:
 			return "heals %d HP when the turn ends, then one point less." % (stacks * BattleUnit.REGEN_POWER)
@@ -242,7 +244,7 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 		BattleUnit.Status.WEAK:
 			return "deals 35% less damage."
 		BattleUnit.Status.THORNS:
-			return "every hit on it deals %d damage back." % (stacks * BattleUnit.THORNS_POWER)
+			return "every hit on it deals %d damage back." % (grown.call(stacks * BattleUnit.THORNS_POWER))
 		BattleUnit.Status.SILENCE:
 			return "its skill makes no progress."
 		BattleUnit.Status.STUN:

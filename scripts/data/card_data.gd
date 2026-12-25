@@ -156,6 +156,8 @@ var moves: Array[HeroMoveData] = []
 ## Effects that come from the first half.
 var _first_effects: int = 0
 var _first_linger: int = 0
+## False while your class wears no items: texts leave out what a card does on You. RunState sets it.
+static var on_you_text: bool = true
 static var _merged: Dictionary = {} ## id -> merged CardData, so equal merges share one resource.
 
 const DEFAULT_PRICES := {
@@ -236,7 +238,7 @@ func build_description(level: int = 1) -> String:
 			return _item_description(level)
 		_:
 			if is_passive():
-				var own := "" if gear_rule != &"" or your_strength(level) == 0 else " On you: +%d Strength." % your_strength(level)
+				var own := "" if not on_you_text or gear_rule != &"" or your_strength(level) == 0 else " On you: +%d Strength." % your_strength(level)
 				return _item_description(level) + ("." if own != "" and gear_text == "" and granted_card == null else "") + own
 			if not choices.is_empty():
 				return "Choose. " + " ".join(PackedStringArray(choices.map(func(c: CardData) -> String:
@@ -260,7 +262,9 @@ func build_description(level: int = 1) -> String:
 				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
 			if kind == Kind.SKILL:
 				var cast := GameRules.after_text(skill_turns()) + ": " + text
-				return cast if gear_skill == &"" else "%s On you: %s" % [_item_description(level), cast]
+				if gear_skill == &"":
+					return cast
+				return "%s On you: %s" % [_item_description(level), cast] if on_you_text else _item_description(level)
 			if linger_turns > 0:
 				text += " " + linger_text(level)
 			if is_merged_spell():

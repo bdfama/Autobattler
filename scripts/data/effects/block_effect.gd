@@ -12,6 +12,10 @@ func apply(sim: BattleSim, source: BattleUnit, _level: int, focus: BattleUnit = 
 		sim.gain_block(t)
 
 
+func covers_player() -> bool:
+	return true
+
+
 func describe(_level: int) -> String:
 	if target == Target.SELF:
 		return "Gain 1 Block"

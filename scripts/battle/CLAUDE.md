@@ -29,6 +29,8 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - The Mult applies once, in `deal_damage` / `lose_hp`. New damage hooks get the amounts before the Mult.
 - `DamagePreview` and dry runs (`outlook`, `EnemyPlans`, `preview`) must match the real hit and change nothing.
 - Something new an enemy skill can do to your side must ask `mirrors()` (or `stops_skill()`).
+- Shield stops only basic attacks, Block only skills. A protecting effect overrides `Effect.covers_player()`, so a card
+  for all heroes covers You too.
 - Ask `card_refusal` / `skill_refusal` / `own_skill_refusal` / `slot_refusal`, never the ban or trick rules themselves.
 - Ask `ordered_target(unit)` wherever a hero picks its own foe; `sim.is_own_skill(card)`, not `player_skills.has(card)`.
 - Put units on cells only through `layout.has_cell`. Never nest follow-up hits: put them off to `on_tick`.
@@ -46,5 +48,5 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
   `board_layout.gd`, `damage_preview.gd`, `enemy_plans.gd`, `fight_counts.gd`, `fight_sources.gd`.
 - Rules, one file each (`*_rules.gd`): `team_mult.gd`, charm(+`charm_sequence`), recipe, ultimate, player_skill,
   relic (+`element_relics`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, buff_tile, linger, totem, perk, wisphalo,
-  gold, hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
+  gold, shield (+`world_growth`: enemy Thorns/Burn/Poison damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
 - `scripts/data/effects/` card and skill effects; `scripts/data/relics/` relic effects; `scripts/data/terms.gd` words.

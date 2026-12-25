@@ -9,6 +9,7 @@ const TEXT := {
 	"Strength": "Every hit deals 1% more damage per point of Strength.",
 	"Crit": "Chance in % that an attack deals 50% more damage.",
 	"Block": "Each point stops one whole skill or card: its damage and its debuffs. Basic attacks go through. 3 at most.",
+	"Shield": "Each point takes one point of damage from basic attacks, until your next turn. Skills go through.",
 	"Regen": "Heals 2 HP per point when the turn ends, then one point less.",
 	"Thorns": "Every hit on this unit deals 1 damage per point back to the attacker.",
 	"Burn": "Loses 3 HP per point when the turn ends. Then all of it is gone.",
@@ -21,7 +22,7 @@ const TEXT := {
 
 ## Words of the old rules that no text may show any more.
 const RETIRED: Array[String] = ["armor", "resist", "resistance", "resists", "magic damage", "magic power", "magic resist",
-	"disarm", "disarmed", "root", "rooted", "roots", "charge", "charges", "charged", "mana", "shield", "shields",
+	"disarm", "disarmed", "root", "rooted", "roots", "charge", "charges", "charged", "mana", 
 	"reflect", "reflects", "freeze", "freezes", "frozen", "hp regen"]
 
 

@@ -103,7 +103,10 @@ func _pulse(sim: BattleSim, area: Dictionary) -> void:
 	for part: Dictionary in area["parts"]:
 		var effect: Effect = part["effect"]
 		sim._current_element = part["element"]
-		for unit in _standing(sim, area, effect.targets_enemies()):
+		var standing := _standing(sim, area, effect.targets_enemies())
+		if not effect.targets_enemies() and effect.covers_player() and sim.commander.is_alive() and not standing.has(sim.commander):
+			standing.append(sim.commander)
+		for unit in standing:
 			if effect is DamageEffect:
 				var damage := effect as DamageEffect
 				sim.deal_damage(sim.commander, unit, damage.exact_amount(level) * float(part["factor"]), false,

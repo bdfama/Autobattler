@@ -4,7 +4,7 @@ extends RefCounted
 ## them (pause menu). The meanings come from Terms.TEXT only.
 
 const ICONS := {
-	"Mult": "gem", "Strength": "up", "Crit": "crit", "Block": "block", "Regen": "heal",
+	"Mult": "gem", "Strength": "up", "Crit": "crit", "Block": "block", "Shield": "block", "Regen": "heal",
 	"Thorns": "status/thorns", "Burn": "status/fire", "Poison": "status/poison", "Weak": "status/weak",
 	"Shock": "status/lightning", "Stun": "status/stun", "Silence": "status/silence",
 }
@@ -43,6 +43,8 @@ static func explained(text: String) -> String:
 static func color(term: String) -> Color:
 	if STATUS_OF.has(term):
 		return RulesText.readable(UnitToken.STATUS_COLORS[STATUS_OF[term]])
+	if term == "Shield":
+		return ShieldLook.COLOR
 	return RulesText.BLOCK if term == "Block" else UiKit.GOLD
 
 
@@ -58,6 +60,8 @@ static func box(terms: Array, width: float, size: int = 15) -> VBoxContainer:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 6)
 		var icon := UiKit.icon(ICONS[term], 16)
+		if term == "Shield":
+			icon.modulate = ShieldLook.COLOR
 		icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(icon)
 		var label := RichTextLabel.new()
