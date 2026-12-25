@@ -20,7 +20,7 @@ a hit that did damage always does at least 1. `DamagePreview` must match. `mend`
 
 ## Job 3: relics, blessings, player classes, per world. The data is already changed.
 World = the number of the world of the fight (1, 2, 3, 4, on in Eternal); the sim needs it before the relics start
-(`sim.world`, default 1), set wherever `card_power` is set, and earlier if the relics need it.
+(BattleSim._init already gets the act: keep it as `sim.world`, at least 1).
 - `RuleRelicEffect.per_world: Array[String]` = keys of `values` that count x the world. Texts show the number for one
   world ("+15 HP per world"), so nothing on screen depends on the run. Values of a `grow` mod count x the stacks.
 - Stat words of `mods`: `hp` is points now. Renamed, all points: `taken(:N)` -> `hurt(:N)`, `dealt:N` -> `hit:N`,
