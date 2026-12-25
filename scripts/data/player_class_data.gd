@@ -41,6 +41,8 @@ extends Resource
 @export var enemy_hp_per_act: Array[float] = []
 ## The same for the attack of enemies.
 @export var enemy_attack_per_act: Array[float] = []
+## How many enemies go for You each turn (MarkRules), in a normal fight, an Epic and a boss fight. Empty = none.
+@export var marks: Array[int] = []
 ## Damage of this class's cards and own skills per world, so that a card still takes a visible bite
 ## out of the bigger health bars of later worlds. Empty = x1.
 @export var card_power_per_act: Array[float] = []
@@ -126,6 +128,10 @@ func card_power(act: int) -> float:
 
 func enemy_attack_factor(act: int) -> float:
 	return GameRules.per_act(enemy_attack_per_act, act)
+
+
+func marks_in(kind: EncounterData.Kind) -> int:
+	return 0 if marks.is_empty() else marks[mini(int(kind), marks.size() - 1)]
 
 
 func passive_text() -> String:

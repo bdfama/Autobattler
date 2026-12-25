@@ -176,7 +176,9 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/lasting_tests.gd").new(self).run()) # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ultimate_tests.gd").new(self).run()) # ultimate: meter, ultimates, signatures
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/ultimate_ui_tests.gd").new(self).run()) # ultimate_ui: meter, show, choices, setup, popup
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()

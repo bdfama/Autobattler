@@ -3,6 +3,7 @@ var run: Node
 var db: Node
 const BondPlay := preload("res://tests/balance/bond_play.gd")
 var hits := {} # HITS=1, see note_hits
+var danger := {} # DANGER=1, see note_danger
 var talk_chance := int(OS.get_environment("TALK")) # % of fitting answers; 0 = never talks
 var talk_rng := RandomNumberGenerator.new() # its own, so TALK=0 plays the same runs
 var casts := 0
@@ -142,12 +143,13 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			# The player's commands of this turn: cards while they are worth it, skills in between.
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			while not sim.finished:
-				var next: CardInstance = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
+				var next: CardInstance = guard_card(sim, deck, deck.energy - keep)
+				if next == null: next = BattleBot.pick_card(sim, typed_hand(hand), deck.energy - keep)
 				var smart := next == null or order >= 1.0 or dice.randf() < order
 				# A good player leaves a card that breaks the combo badly, unless the next draw would not fit.
 				var crowded: bool = deck.held() + deck.hand_size > run.rules.max_hand_size
-				if smart and not crowded and next != null and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
-				if not smart:
+				if smart and not crowded and next != null and guard_card(sim, deck, deck.energy - keep) != next and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
+				if not smart and guard_card(sim, deck, deck.energy - keep) != next:
 					next = null
 					for c in hand:
 						if c.data.is_castable() and deck.cost_of(c) <= deck.energy - keep and deck.refusal(c) == "":
@@ -228,8 +230,19 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
+## GUARD=1: a player who looks at who goes for You: Shield or Block that lowers it goes first once 10% of your HP is at stake.
+func guard_card(sim, deck: FightDeck, energy: int) -> CardInstance:
+	if OS.get_environment("GUARD") != "1": return null
+	var coming := EnemyPlans.on_you(EnemyPlans.all(sim), sim)
+	if coming["loss"] < sim.commander.max_hp * 0.1: return null
+	for c in typed_hand(deck.hand):
+		if not c.data.is_castable() or deck.cost_of(c) > energy or deck.refusal(c) != "": continue
+		for e in c.data.effects:
+			if e is ShieldEffect and e.covers_player() and coming["attacks"] > coming["shield"] or e is BlockEffect and e.covers_player() and coming["skills"] > 0: return c
+	return null
 ## HITS=1: what one attack and one skill of an enemy take of the bar they hit (before Block), per act and kind of fight.
 func note_hits(sim, enc, events: Array) -> void:
+	note_danger(sim, enc, events)
 	if OS.get_environment("HITS") != "1": return
 	var key := "a%d k%d%s" % [run.act, enc.kind, "" if enc.kind != 0 else " early" if run.floor_number() <= 4 else " late"]
 	if not hits.has(key): hits[key] = {"basic": [], "skill": [], "stopped": 0.0, "lost_basic": 0.0, "lost_skill": 0.0}
@@ -244,6 +257,23 @@ func note_hits(sim, enc, events: Array) -> void:
 		if e["basic"]: hits[key]["basic"].append(share)
 		else: casts_now[[e["source"], e["target"]]] = casts_now.get([e["source"], e["target"]], 0.0) + share
 	hits[key]["skill"].append_array(casts_now.values())
+## DANGER=1: how You are doing. One line per fight: seed act kind won turns, hits on You / on heroes, HP % at the start, lowest
+## and at the end, % of max HP lost to attacks / skills, stopped by Shield and Block (hits), hardest turn (% lost).
+func note_danger(sim, enc, events: Array) -> void:
+	if OS.get_environment("DANGER") != "1": return
+	var you = sim.commander
+	if danger.get("sim") != sim: danger = {"sim": sim, "start": you.hp, "low": you.hp, "you": 0, "heroes": 0, "basic": 0.0, "skill": 0.0, "stopped": 0, "turn": {}}
+	for e in events:
+		if e["type"] != "damage" or not str(e["source"]).begins_with("enemy") or str(e["target"]).begins_with("enemy"): continue
+		if e["target"] != you.id: danger["heroes"] += 1; continue
+		danger["you"] += 1
+		danger["stopped"] += int(e["amount"] <= 0)
+		danger["basic" if e["basic"] else "skill"] += 100.0 * e["amount"] / you.max_hp
+		danger["turn"][sim.turn] = danger["turn"].get(sim.turn, 0.0) + 100.0 * e["amount"] / you.max_hp
+	danger["low"] = mini(danger["low"], you.hp)
+	if sim.finished:
+		print("Y %d %d %d %d %d %d %d %d %d %d %.1f %.1f %d %.1f" % [run_seed, run.act, enc.kind, int(sim.winner == "player"), sim.turn, danger["you"], danger["heroes"],
+			100 * danger["start"] / you.max_hp, 100 * maxi(danger["low"], 0) / you.max_hp, 100 * maxi(you.hp, 0) / you.max_hp, danger["basic"], danger["skill"], danger["stopped"], danger["turn"].values().reduce(func(a, b): return maxf(a, b), 0.0)])
 func print_hits() -> void:
 	var keys := hits.keys(); keys.sort()
 	for key in keys:
@@ -451,7 +481,7 @@ func hurt_share() -> float:
 	if is_caster(): return 1.0 - float(run.hp) / run.max_hp
 	var hurt := 0.0
 	for h in run.heroes(): hurt += h.wound
-	return hurt / maxf(run.heroes().size(), 1)
+	return maxf(hurt / maxf(run.heroes().size(), 1), 1.0 - float(run.hp) / run.max_hp)
 func go():
 	await process_frame
 	run = root.get_node("RunState"); db = root.get_node("CardDB")
@@ -473,6 +503,12 @@ func go():
 				var rule = db.final_boss_encounter(id).rule
 				var list: Array = rule.hp_factors if kv.begins_with("bosshp") else rule.attack_factors
 				list[0] *= steps[0]; list[2] *= steps[1]
+			continue
+		if kv.begins_with("mark_damage="): # per world
+			db.rules.mark_damage.assign(Array(kv.trim_prefix("mark_damage=").split("/")).map(func(v): return float(v)))
+			continue
+		if kv.begins_with("marks="): # normal/Epic/boss
+			db.get_class_data(StringName(OS.get_environment("CLS"))).marks.assign(Array(kv.trim_prefix("marks=").split("/")).map(func(v): return int(v)))
 			continue
 		if kv.begins_with("class_attack="): # class_attack=1/1.5/2 -> enemy_attack_per_act of the class played
 			db.get_class_data(StringName(OS.get_environment("CLS"))).enemy_attack_per_act.assign(Array(kv.trim_prefix("class_attack=").split("/")).map(func(v): return float(v)))

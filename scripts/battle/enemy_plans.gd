@@ -24,6 +24,8 @@ static func head_start(units: Array[BattleUnit]) -> void:
 
 ## Fixes the random targets of the skills that come this turn.
 static func draw_targets(sim: BattleSim) -> void:
+	if sim.marks != null:
+		sim.marks.drawing = true
 	for unit in sim.living(BattleSim.Team.ENEMY):
 		unit.skill_aims.clear()
 		if not casts_now(sim, unit):
@@ -35,6 +37,8 @@ static func draw_targets(sim: BattleSim) -> void:
 			for i in _hits_of(effect):
 				aims.append_array(sim.get_targets(unit, effect.target, null, effect.target_count))
 		unit.skill_aims = aims
+	if sim.marks != null:
+		sim.marks.drawing = false
 
 
 ## Its skill goes off as soon as this turn runs.
@@ -101,6 +105,29 @@ static func skills_on(plans: Dictionary) -> Dictionary:
 	return result
 
 
+## What comes for You in `plans` (see all()): {"attackers" (enemies going for You), "attacks" (their damage),
+## "skills" (what gets through Block), "shield", "loss" (HP you lose), "deadly"}.
+static func on_you(plans: Dictionary, sim: BattleSim) -> Dictionary:
+	var result := {"attackers": 0, "attacks": 0, "skills": 0, "shield": sim.commander.shield, "loss": 0, "deadly": false}
+	for id: String in plans:
+		var plan: Dictionary = plans[id]
+		var coming := false
+		if plan["target"] == sim.commander and plan["hits"] > 0:
+			coming = true
+			result["attacks"] += plan["hits"] * plan["damage"]
+		for skill: Dictionary in plan["skills"]:
+			for entry: Dictionary in skill["targets"]:
+				if entry["unit"] == sim.commander:
+					coming = true
+					if not entry["stopped"]:
+						result["skills"] += entry["damage"]
+		if coming:
+			result["attackers"] += 1
+	result["loss"] = maxi(result["attacks"] - result["shield"], 0) + result["skills"]
+	result["deadly"] = result["loss"] > 0 and result["loss"] >= sim.commander.hp
+	return result
+
+
 ## Damage of one hit on a unit of your side, before Block.
 static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: float, basic: bool, sized: bool = true) -> int:
 	var damage := amount
@@ -115,6 +142,8 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 	damage = sim._target_side(damage, source, target, source.element, {}, wheel)
 	if target.is_commander and sim.skill_rules.draws(source):
 		damage *= sim.skill_rules.strike_share()
+	if sim.marks != null and target.is_commander:
+		damage *= sim.marks.damage_factor(source)
 	damage = FlatHits.add(sim, damage, source, target, source.element, basic)
 	return maxi(roundi(damage), 0)
 
@@ -132,6 +161,8 @@ static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 			if effect.target == Effect.Target.RANDOM_ENEMY:
 				targets.assign(aims.slice(0, effect.target_count))
 				targets = sim.skill_rules.aimed_at(sim, unit, targets)
+				if sim.marks != null:
+					targets = sim.marks.aimed_at(unit, effect.target, targets)
 				aims = aims.slice(effect.target_count)
 			else:
 				targets = sim.get_targets(unit, effect.target, focus, effect.target_count)
@@ -194,7 +225,7 @@ static func _hits_of(effect: Effect) -> int:
 
 ## As in BattleSim._act: the target it has, else the nearest; You when no hero is left.
 static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
-	if sim.skill_rules.draws(unit):
+	if sim.skill_rules.draws(unit) or (sim.marks != null and sim.marks.goes_for_you(unit)):
 		return sim.commander
 	var taunt := sim.fusion_rules.taunter(sim, unit) if sim.fusion_rules != null else null
 	if taunt == null and sim.totem_rules != null:
@@ -215,7 +246,7 @@ static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 static func _attacks_left(sim: BattleSim, unit: BattleUnit, target: BattleUnit) -> int:
 	var cell := BattleSim.PLAYER_CELL if target.is_commander else target.cell
 	var steps := maxi(BattleSim.cells_apart(unit.cell, cell) - unit.attack_range, 0)
-	if sim.will_jump(unit) or sim.skill_rules.draws(unit):
+	if sim.will_jump(unit) or sim.skill_rules.draws(unit) or (sim.marks != null and sim.marks.goes_for_you(unit)):
 		steps = 0
 	var awake := 1.0 - clampf(float(unit.stun_ticks) / sim.turn_ticks(), 0.0, 1.0)
 	return maxi(floori(unit.hits_per_turn() * awake) - steps, 0)

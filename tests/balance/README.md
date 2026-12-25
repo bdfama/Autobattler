@@ -175,3 +175,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   `TRY="card:5,detonate:5;18"` tries other gains and another cap on them. 2026-12-25: David 4 per hero skill, 14 per kill, Gwyn 5 per card, 5 more per
   Detonate, cap 18 per turn: normal fights to fill in worlds 1-4 David 3.1 / 1.8 / 1.5 / 1.5, Gwyn 2.7 / 1.8 / 1.5 / 1.5 (world 1 fights last 2.5 turns, later 4-5).
 - `DECK="Glacier" CLS=warrior ...` plays a ready deck of `data/ready_decks.json`. `GOLD=1` also prints fast win and chest gold, and `S seed act spent` per shop.
+- `DANGER=1` in `runs.gd` prints per fight how You are doing (hits, lowest HP, hardest turn; see `note_danger`), `GUARD=1` lets the bot play Shield and
+  Block when enemies go for You, `SET=mark_damage=1.8/1.4/1/0.7,marks=1/2/2` tries other marks. 2026-12-25, David, 48 runs, before -> after marks (`MarkRules`):
+  fights in which nobody hits him 84 -> 7%, good bot clears 56 -> 50%, weak bot 53 -> 23%; HP lost per Epic 3 -> 23%, per boss 18 -> 43%.
