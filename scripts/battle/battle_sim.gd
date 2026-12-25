@@ -4100,6 +4100,8 @@ func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = 
 					next = _closest_to_aim(rest) if aimed and not _aim_enemies else _closest_to_source(source, rest)
 				result.append(next)
 				rest.erase(next)
+	if target in Effect.ENEMY_TARGETS:
+		result = skill_rules.aimed_at(self, source, result)
 	var friendly := target in [Effect.Target.ALL_ALLIES, Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]
 	if solo and commander.is_alive() and friendly:
 		result.append(commander)
@@ -4235,7 +4237,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if basic_attack and not true_damage:
 		damage *= defense_factor(target)
 	var returned := 0.0
-	if basic_attack and target == commander and skill_rules.draws(source):
+	if target == commander and skill_rules.draws(source):
 		returned = damage / maxf(damage_taken, 0.01) # In full: as it would hit a hero.
 		damage *= skill_rules.strike_share()
 	var total := maxi(int(round(damage)), 0)

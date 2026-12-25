@@ -4,7 +4,7 @@ extends RefCounted
 ## One running value that starts at x1. The order you play cards in adds to it (the combo) and
 ## charms add to it or multiply it (CharmRules). A Chain card of a wrong element breaks the
 ## combo and the value goes back to 1, unless a guard of a charm softens or stops that. A Bridge
-## keeps the combo and opens it to any element; a Detonate hits with double the Mult and ends
+## gives a little Mult, keeps the combo and opens it to any element; a Detonate hits with double the Mult and ends
 ## the combo. Charms also open windows here, for what the next cards do. Pure logic without rng.
 
 ## Pairs of opposite elements, in either order; a new pair is one line.
@@ -62,6 +62,7 @@ var _value: float = 1.0
 var _same: float
 var _bridge: float
 var _opposite: float
+var _bridge_card: float
 var _detonate_factor: float
 ## Factor of the Detonate that is resolving, 0 = none.
 var _detonating: float = 0.0
@@ -76,6 +77,7 @@ func _init(rules: GameRules, emit: Callable) -> void:
 	_same = rules.mult_same
 	_bridge = rules.mult_bridge
 	_opposite = rules.mult_opposite
+	_bridge_card = rules.mult_bridge_card
 	_detonate_factor = rules.detonate_factor
 
 
@@ -84,6 +86,7 @@ func scale_gains(factor: float) -> void:
 	_same *= factor
 	_bridge *= factor
 	_opposite *= factor
+	_bridge_card *= factor
 
 
 func value() -> float:
@@ -303,6 +306,8 @@ func _plan(element: int, cost: int, type: int) -> Dictionary:
 	elif bridge_pays and element != muted_element and (type == CardData.ComboType.BRIDGE \
 			or (type == CardData.ComboType.CHAIN and element == bridge_element and element != sealed_element)):
 		plan["gain"] = snappedf(maxf(maxf(_same, _bridge), _opposite), 0.0001)
+	elif type == CardData.ComboType.BRIDGE and element != muted_element:
+		plan["gain"] = snappedf(_bridge_card, 0.0001)
 	elif type == CardData.ComboType.CHAIN and element != sealed_element and element != muted_element \
 			and (chain_limit <= 0 or streak < chain_limit):
 		var gain := _order_gain(element)

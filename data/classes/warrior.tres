@@ -41,6 +41,7 @@ effects = Array[ExtResource("1_bkjqd")]([SubResource("Resource_0ciy3")])
 [resource]
 script = ExtResource("4_jwgmo")
 id = &"warrior"
+you_wears_items = false
 display_name = "Warrior"
 description = "Leads a strong team of heroes into battle and trains them with skills."
 player_name = "David"

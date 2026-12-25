@@ -27,6 +27,8 @@ extends Resource
 ## False: heroes in the deck never stand on the board. Some of them (RunState.companions) give
 ## their skill cards in a fight, on a timer. Their gear slots are closed.
 @export var places_heroes: bool = true
+## You yourself can wear items. When not, You have no item slots at all.
+@export var you_wears_items: bool = true
 ## Spells can be merged (RunState.merge_spells). Classes that place heroes merge those instead.
 @export var merges_spells: bool = false
 ## Class (id) that must have won a run before this one can be chosen. Empty = open from the start.

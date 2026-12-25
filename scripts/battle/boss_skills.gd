@@ -167,10 +167,10 @@ func _shatter_chain(sim: BattleSim, skill: BossSkillData) -> void:
 
 
 func _duel(sim: BattleSim, skill: BossSkillData) -> void:
-	var target := _strongest(sim)
+	var target := _drawn(sim, [_strongest(sim)] as Array[BattleUnit])[0]
 	_begin(sim, skill, [target])
 	_hit(sim, skill, target)
-	if not target.is_commander:
+	if _debuffable(sim, target):
 		sim.add_status(target, BattleUnit.Status.WEAK, int(skill.value("turns")))
 
 
@@ -189,7 +189,7 @@ func _eat_recipe(sim: BattleSim, skill: BossSkillData) -> void:
 		return
 	var id := sim.recipes.tear_out()
 	if id == &"":
-		var targets := _heroes(sim)
+		var targets := _drawn(sim, _heroes(sim))
 		_begin(sim, skill, targets, NONE)
 		for target in targets:
 			_hit(sim, skill, target)
@@ -198,16 +198,16 @@ func _eat_recipe(sim: BattleSim, skill: BossSkillData) -> void:
 
 
 func _magma_breath(sim: BattleSim, skill: BossSkillData) -> void:
-	var targets := _nearest_row(sim)
+	var targets := _drawn(sim, _nearest_row(sim))
 	_begin(sim, skill, targets)
 	for target in targets:
 		_hit(sim, skill, target)
-		if not target.is_commander and target.is_alive():
+		if _debuffable(sim, target) and target.is_alive():
 			sim.add_status(target, BattleUnit.Status.BURN, int(skill.value("burn")))
 
 
 func _molten_shell(sim: BattleSim, skill: BossSkillData) -> void:
-	var targets := _heroes(sim)
+	var targets := _drawn(sim, _heroes(sim))
 	_begin(sim, skill, targets)
 	for target in targets:
 		_hit(sim, skill, target)
@@ -230,7 +230,7 @@ func _seal_element(sim: BattleSim, skill: BossSkillData) -> void:
 
 
 func _cold_grip(sim: BattleSim, skill: BossSkillData) -> void:
-	var target := _strongest(sim)
+	var target := _drawn(sim, [_strongest(sim)] as Array[BattleUnit])[0]
 	_begin(sim, skill, [target])
 	_hit(sim, skill, target)
 	if not target.is_commander and not sim.is_stopped(target):
@@ -242,7 +242,7 @@ func _last_toll(sim: BattleSim, skill: BossSkillData) -> void:
 	if closed <= 0:
 		_begin(sim, skill, [], NONE)
 		return
-	var targets := _heroes(sim)
+	var targets := _drawn(sim, _heroes(sim))
 	_begin(sim, skill, targets)
 	for target in targets:
 		_hit(sim, skill, target, closed)
@@ -260,13 +260,21 @@ func _kaleidoscope(sim: BattleSim, skill: BossSkillData) -> void:
 
 func _toxic_bloom(sim: BattleSim, skill: BossSkillData) -> void:
 	var targets := _poisoned(sim)
-	_begin(sim, skill, targets, NONE if targets.is_empty() else &"")
+	_begin(sim, skill, _drawn(sim, targets), NONE if targets.is_empty() else &"")
+	var drawn := sim.skill_rules.draws(boss)
+	var most := 0
 	for target in targets:
 		var stacks := target.get_status(BattleUnit.Status.POISON)
 		target.change_status(BattleUnit.Status.POISON, -stacks)
 		sim._emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.POISON],
 			"stacks": -stacks, "text": target.status_text()})
-		_hit(sim, skill, target, mini(stacks, int(skill.value("stacks"))))
+		var times := mini(stacks, int(skill.value("stacks")))
+		if drawn:
+			most = maxi(most, times)
+		else:
+			_hit(sim, skill, target, times)
+	if most > 0:
+		_hit(sim, skill, sim.commander, most) # Come at Me: one hit, the heaviest.
 
 
 func _metamorphosis(sim: BattleSim, skill: BossSkillData) -> void:
@@ -326,7 +334,22 @@ func planned_hits(sim: BattleSim, skill: BossSkillData) -> Array[Array]:
 		&"toxic_bloom":
 			for unit in _poisoned(sim):
 				hits.append([unit, mini(unit.get_status(BattleUnit.Status.POISON), int(skill.value("stacks")))])
-	return hits
+	if hits.is_empty() or not sim.skill_rules.draws(boss):
+		return hits
+	var most := 0
+	for hit in hits:
+		most = maxi(most, hit[1])
+	return [[sim.commander, most]]
+
+
+## Whom a skill that reaches `targets` hits: You instead under Come at Me.
+func _drawn(sim: BattleSim, targets: Array[BattleUnit]) -> Array[BattleUnit]:
+	return sim.skill_rules.aimed_at(sim, boss, targets)
+
+
+## You get no debuffs of a boss skill, unless you called it to you.
+func _debuffable(sim: BattleSim, target: BattleUnit) -> bool:
+	return not target.is_commander or sim.skill_rules.draws(boss)
 
 
 ## The heroes in the row nearest to the boss.

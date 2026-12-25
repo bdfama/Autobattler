@@ -168,6 +168,8 @@ const LATE_CONTENT_FLOOR := 2
 @export var mult_same: float = 0.2
 ## Gain of a Chain card of a new element after a Bridge, or through a charm that links elements.
 @export var mult_bridge: float = 0.4
+## Gain of playing a Bridge card itself; low, but never nothing.
+@export var mult_bridge_card: float = 0.1
 ## Gain of a card of the opposite element.
 @export var mult_opposite: float = 0.5
 ## A Detonate hits with the Mult times this.
