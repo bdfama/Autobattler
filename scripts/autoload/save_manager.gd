@@ -251,8 +251,26 @@ func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 				and (is_card_unlocked(card) or player_class.starting_deck.has(card)):
 			deck.append(card)
 	if CardDB.library.validate_deck(deck, player_class) != "":
+		deck = _with_own_cards(deck, player_class)
+	if CardDB.library.validate_deck(deck, player_class) != "":
 		deck = starting_deck(player_class)
 	return deck
+
+
+## A deck saved before the own cards of its class changed: extra copies go first, then cards of the
+## starting deck, until the own cards fit in.
+func _with_own_cards(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
+	var kept: Array[CardData] = []
+	for card in deck:
+		if not player_class.own_cards.has(card) and (not card.is_castable() or kept.count(card) < CardDB.rules.max_spell_copies):
+			kept.append(card)
+	var too_many := func() -> bool:
+		var fight_cards := kept.filter(func(c: CardData) -> bool: return c.is_combat_card())
+		return fight_cards.size() + player_class.own_cards.size() > player_class.deck_cards
+	for card in player_class.starting_deck:
+		if too_many.call() and card.is_combat_card():
+			kept.erase(card)
+	return player_class.own_cards + kept
 
 
 func starting_deck(player_class: PlayerClassData) -> Array[CardData]:

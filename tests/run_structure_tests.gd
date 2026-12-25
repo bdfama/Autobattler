@@ -81,6 +81,17 @@ func _test_decks() -> void:
 		t.check(db.library.validate_deck(short, player).contains("combat cards"), "groups are counted apart")
 	save.saved_decks["warrior"] = PackedStringArray(["war_cry", "wildspark"])
 	t.check(save.get_deck(warrior) == save.starting_deck(warrior), "an old saved deck falls back")
+	var older := PackedStringArray()
+	for id: String in ["fire_strike", "fire_strike", "fire_strike", "fire_strike", "water_strike", "water_strike", "water_strike", "water_strike",
+			"berserk", "berserk", "berserk", "tidal_guard", "tidal_guard", "tidal_guard"]:
+		older.append(id)
+	for card: CardData in save.starting_deck(warrior).slice(14):
+		older.append(String(card.id))
+	older[14] = "flashover"
+	save.saved_decks["warrior"] = older
+	var moved: Array[CardData] = save.get_deck(warrior)
+	t.check(db.library.validate_deck(moved, warrior) == "" and moved.has(t.card("flashover")) and moved.count(t.card("strike")) == 4,
+		"a deck from before the Strikes keeps its other cards")
 	save.saved_decks.clear()
 	t.check(warrior.max_hp == 100 and mage.max_hp == 90 and warrior.deck_cards == 20 and mage.deck_cards == 25
 		and warrior.deck_heroes == 5 and mage.deck_heroes == 3, "the class numbers")
@@ -520,7 +531,7 @@ func _test_saves() -> void:
 
 func _test_upgrades() -> void:
 	run_state.start_run(warrior, 6)
-	var strike: CardData = t.card("fire_strike")
+	var strike: CardData = t.card("strike")
 	run_state.pending_level_ups.clear()
 	run_state.upgrade_spell(strike)
 	var copies: Array = run_state.copies_of(strike)

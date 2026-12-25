@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
 [ext_resource type="Script" path="res://scripts/data/relics/swap_card_relic_effect.gd" id="2_swap"]
-[ext_resource type="Resource" path="res://data/cards/spells/fire_strike.tres" id="3_from"]
+[ext_resource type="Resource" path="res://data/cards/spells/strike.tres" id="3_from"]
 [ext_resource type="Resource" path="res://data/cards/spells/earth_strike.tres" id="4_to"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="5_relic"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/thorn_prick.png" id="art"]

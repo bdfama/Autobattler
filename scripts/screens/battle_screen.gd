@@ -2690,6 +2690,9 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 		elif card.element == CardData.Element.WATER:
 			for target in targets:
 				_fx.splash(_token_center(target))
+		elif card.element == CardData.Element.NEUTRAL:
+			for target in targets:
+				_fx.slash(_token_center(target))
 		return false
 	_write("You cast [b]%s[/b]" % event["name"])
 	_fx_hold = true

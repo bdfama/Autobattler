@@ -159,6 +159,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/deck_code_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/turns_tests.gd").new(self).run() # turns
 	if _mine(): preload("res://tests/formula_tests.gd").new(self).run()
@@ -2240,7 +2241,7 @@ func _test_combo_types() -> void:
 			check(lib.bridges.values().filter(func(p: SkillComboData) -> bool: return p.matches(a, b)).size() == int(odd),
 				"one Bridge effect for every pair that doesn't fit")
 	for card: CardData in lib.active_cards():
-		check(card.element != CardData.Element.NEUTRAL or card.is_totem(), "%s has an element" % card.id)
+		check(card.element != CardData.Element.NEUTRAL or card.is_totem() or card.id == &"strike", "%s has an element" % card.id)
 	var mult := TeamMult.new(lib.rules, func(_type: String, _data: Dictionary) -> void: pass)
 	mult.count_card(earth, 1, bridge)
 	check(not mult.bridged and mult.last_element == CardData.Element.NEUTRAL, "a Bridge without a combo starts nothing")

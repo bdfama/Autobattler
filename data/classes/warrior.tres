@@ -26,6 +26,7 @@
 [ext_resource type="Resource" path="res://data/player_skills/shield_wall.tres" id="ps_shield_wall"]
 [ext_resource type="Texture2D" path="res://art/ui/player_setup/big_warrior.png" id="setup_big"]
 [ext_resource type="Texture2D" path="res://art/ui/player_setup/bg_warrior.png" id="setup_bg"]
+[ext_resource type="Resource" path="res://data/cards/spells/strike.tres" id="c_strike"]
 [ext_resource type="Resource" path="res://data/cards/spells/fire_strike.tres" id="c_fire_strike"]
 [ext_resource type="Resource" path="res://data/cards/spells/water_strike.tres" id="c_water_strike"]
 [ext_resource type="Resource" path="res://data/cards/spells/berserk.tres" id="c_berserk"]
@@ -56,11 +57,11 @@ figure = ExtResource("20_figure")
 card_look = &"gold"
 max_hp = 100
 card_power_per_act = Array[float]([1.6, 6.0, 10.0])
-starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_berserk"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("c_tidal_guard"), ExtResource("c_tidal_guard"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("17_v338d"), ExtResource("18_t6m4f"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("14_eprxc"), ExtResource("6_8ov8c"), ExtResource("7_fwuxe"), ExtResource("8_48voe"), ExtResource("9_8i4hq"), ExtResource("10_erjtx")])
+starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("c_tidal_guard"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("16_n6ucg"), ExtResource("16_n6ucg"), ExtResource("17_v338d"), ExtResource("18_t6m4f"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("14_eprxc"), ExtResource("6_8ov8c"), ExtResource("7_fwuxe"), ExtResource("8_48voe"), ExtResource("9_8i4hq"), ExtResource("10_erjtx")])
 deck_cards = 20
 deck_skills = 3
 deck_heroes = 5
-own_cards = Array[ExtResource("5_2ir2t")]([ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_berserk"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("c_tidal_guard"), ExtResource("c_tidal_guard")])
+own_cards = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike")])
 passive = SubResource("Resource_6q5rc")
 skills = Array[ExtResource("5_2ir2t")]([ExtResource("ps_commanders_strike"), ExtResource("ps_rally")])
 big_art = ExtResource("setup_big")

@@ -188,6 +188,8 @@ func _input(event: InputEvent) -> void:
 		return # A popup is open; it has the keys.
 	if event.is_action_pressed("ui_cancel"):
 		queue_free()
+	elif get_viewport().gui_get_focus_owner() is LineEdit:
+		return # Typing in the search field.
 	elif key != null and key.pressed and not key.echo and key.keycode in [KEY_Q, KEY_E]:
 		if heroes_tab != null:
 			heroes_tab.put_down()
@@ -302,6 +304,9 @@ func _build_deck() -> void:
 			else "You can merge again after the next fight."
 		merge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(merge)
+	var search := DeckShare.search_field("", 320, func(text: String) -> void: _search(column, text))
+	search.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(search)
 	var cards: Array = RunState.draw_pile()
 	var gear: Array = RunState.deck.filter(func(c: CardInstance) -> bool: return c.data.is_gear())
 	for section: Array in [["", cards], ["Skills", gear]]:
@@ -309,7 +314,25 @@ func _build_deck() -> void:
 			continue
 		var grid := _section(column, section[0], 6, Vector2(56, 14))
 		for group: Array in stacks(section[1]):
-			grid.add_child(_card_entry(group))
+			var entry := _card_entry(group)
+			entry.set_meta("card", group[0])
+			grid.add_child(entry)
+
+
+## Hides the cards without the words; a section without any left loses its heading too.
+func _search(column: Control, text: String) -> void:
+	var heading: Control = null
+	for child: Control in column.get_children():
+		if not child is MarginContainer:
+			heading = child
+			continue
+		var left := 0
+		for entry: Control in child.get_child(0).get_children():
+			var card: CardInstance = entry.get_meta("card")
+			entry.visible = DeckShare.matches(card.data, text, card.level)
+			left += int(entry.visible)
+		if heading is Label:
+			heading.visible = left > 0
 
 
 func _card_entry(group: Array) -> Control:
