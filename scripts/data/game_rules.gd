@@ -235,6 +235,25 @@ const LATE_CONTENT_FLOOR := 6
 @export var chest_card_options: Array[int] = [4, 4, 5, 5]
 @export var chest_card_picks: Array[int] = [1, 1, 1, 2]
 
+@export_group("Fight rating")
+## Every won fight is rated like the boss chest (RunState.fight_rating) and the card reward
+## follows it. The lists below are per class: C, B, A, S.
+## Chance per rarity tier of a found card (a card new to you). Common and Uncommon are one tier.
+@export var rating_rarity_weights: Array[Dictionary] = [
+	{CardData.Rarity.COMMON: 45, CardData.Rarity.UNCOMMON: 45, CardData.Rarity.RARE: 35,
+			CardData.Rarity.EPIC: 15, CardData.Rarity.LEGENDARY: 5},
+	{CardData.Rarity.COMMON: 35, CardData.Rarity.UNCOMMON: 35, CardData.Rarity.RARE: 38,
+			CardData.Rarity.EPIC: 20, CardData.Rarity.LEGENDARY: 7},
+	{CardData.Rarity.COMMON: 22, CardData.Rarity.UNCOMMON: 22, CardData.Rarity.RARE: 40,
+			CardData.Rarity.EPIC: 28, CardData.Rarity.LEGENDARY: 10},
+	{CardData.Rarity.COMMON: 10, CardData.Rarity.UNCOMMON: 10, CardData.Rarity.RARE: 38,
+			CardData.Rarity.EPIC: 36, CardData.Rarity.LEGENDARY: 16},
+]
+## Reward places drawn as a found card.
+@export var rating_found_cards: Array[int] = [1, 1, 2, 2]
+## Chance per reward that one found card is a locked one.
+@export var rating_locked_chance: Array[float] = [0.10, 0.20, 0.35, 0.55]
+
 @export_group("Merging")
 ## Merges of two heroes or two spells after every won fight, unused ones are not kept; none before
 ## the first fight of a run.

@@ -112,6 +112,12 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 	return info
 
 
+## Says in the close-up that a reward is a card to unlock. `survived`: the world is already won.
+static func add_find_note(info: Dictionary, survived: bool) -> void:
+	info["blocks"].push_front(["New card!", "Not unlocked yet. %s to unlock it for your deck."
+			% ("Take it" if survived else "Survive this world"), false])
+
+
 ## A card you own, with its level, perks and fusion. Nothing to buy.
 static func instance_info(card: CardInstance) -> Dictionary:
 	var info := card_info(card.data, card.level, card.origin)

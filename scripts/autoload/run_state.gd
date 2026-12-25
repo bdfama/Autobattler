@@ -67,6 +67,14 @@ var chest_par_turns: int = 0
 ## gold (already paid), relic_options, sure_relics, card_options, card_picks and act (name).
 ## Empty after any other won fight.
 var boss_chest: Dictionary = {}
+## ChestRating.rate() of the last won fight alone (note_pace); {} without noted pace = class C.
+var fight_rating: Dictionary = {}
+## note_pace() ran for the fight that finish_battle() has yet to close.
+var _pace_noted: bool = false
+## Locked cards taken from a reward in this world; unlocked when the world is survived.
+var found_cards: Array[CardData] = []
+## Cards unlocked by surviving the world, for the reward screen; empty after the next won fight.
+var world_unlocks: Array[CardData] = []
 ## Encounter id of this run's final boss (&"" without content).
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
@@ -181,6 +189,10 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	chest_seconds = 0.0
 	chest_par_turns = 0
 	boss_chest = {}
+	fight_rating = {}
+	_pace_noted = false
+	found_cards.clear()
+	world_unlocks.clear()
 	_team_fingerprint = ""
 	afflictions.clear()
 	blessings.clear()
@@ -906,11 +918,20 @@ func fights() -> Array[Dictionary]:
 
 
 ## Call once for a won fight, before finish_battle(): the turns played and the real seconds
-## they took count toward the next boss chest.
+## they took count toward the next boss chest and rate this fight's card reward.
 func note_pace(turns: int, play_seconds: float) -> void:
 	chest_turns += turns
 	chest_seconds += play_seconds
-	chest_par_turns += ChestRating.par_turns(rules, current_encounter().kind)
+	var par := ChestRating.par_turns(rules, current_encounter().kind)
+	chest_par_turns += par
+	fight_rating = ChestRating.rate(rules, turns, play_seconds, par)
+	_pace_noted = true
+
+
+## The class (ChestRating.Grade) the card reward follows: the boss chest's, else the last fight's.
+func reward_grade() -> int:
+	var rating := fight_rating if boss_chest.is_empty() else boss_chest
+	return int(rating.get("grade", ChestRating.Grade.C))
 
 
 ## The chest class so far (ChestRating.rate), {} when no fight was noted since the last chest.
@@ -985,6 +1006,10 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		end_run(false)
 		return "result"
 	boss_chest = {}
+	world_unlocks.clear()
+	if not _pace_noted:
+		fight_rating = {}
+	_pace_noted = false
 	_bury(dead)
 	var encounter := current_encounter()
 	last_gold_reward = roll_battle_gold()
@@ -1014,6 +1039,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 			if _boss_pays():
 				_queue_pick(&"deck_hero", &"boss")["world"] = act
 			pending_next_act = true
+			_unlock_found()
 			if act == 2:
 				_goal_event(&"boss_world_2")
 			if act == rules.worlds_per_run and not cleared_all_acts:
@@ -1026,6 +1052,14 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 		_offer_after_fight()
 	changed.emit()
 	return "reward"
+
+
+## The world is survived: its locked finds are yours.
+func _unlock_found() -> void:
+	for card in found_cards:
+		if SaveManager.unlock_card(card):
+			world_unlocks.append(card)
+	found_cards.clear()
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
@@ -1835,12 +1869,31 @@ func acquire(data: CardData) -> String:
 	if _roster_refuses(data):
 		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
 				else "Your roster is full (%d heroes)." % roster_limit()
+	# Cards you own or brought in your deck are no find (the Mage starts with a locked one).
+	var is_find := data.is_castable() and find_instance(data) == null and not reserve.has(data) and is_locked_find(data)
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
+	if is_find:
+		_record_find(data)
 	if data.kind == CardData.Kind.HERO:
 		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
 	reserve.erase(data)
 	changed.emit()
 	return text
+
+
+## Not unlocked in the save: taking it only counts once you survive this world. A merged spell is
+## never one; its halves were recorded when they were taken.
+func is_locked_find(card: CardData) -> bool:
+	return not card.is_merged_spell() and not SaveManager.is_card_unlocked(card)
+
+
+## After the world's last boss (its own reward) a find is unlocked at once.
+func _record_find(data: CardData) -> void:
+	if pending_next_act:
+		if SaveManager.unlock_card(data):
+			world_unlocks.append(data)
+	elif not found_cards.has(data):
+		found_cards.append(data)
 
 
 ## Every copy of a card you own.
@@ -2568,34 +2621,79 @@ func _draw_tier(tiers: Array, weights: Dictionary) -> int:
 	return tiers.back()
 
 
-## A card from a non-empty list: its rarity tier first, then a card inside it.
-func _draw_by_rarity(cards: Array) -> CardData:
+## A card from a non-empty list: its rarity tier first (by `weights`, card_rarity_weights when
+## empty), then a card inside it.
+func _draw_by_rarity(cards: Array, weights: Dictionary = {}) -> CardData:
 	var tiers := {} ## tier rarity -> Array of CardData
 	for card: CardData in cards:
 		var tier := _rarity_tier(card.rarity)
 		if not tiers.has(tier):
 			tiers[tier] = []
 		tiers[tier].append(card)
-	var pool: Array = tiers[_draw_tier(tiers.keys(), rules.card_rarity_weights)]
+	var pool: Array = tiers[_draw_tier(tiers.keys(), rules.card_rarity_weights if weights.is_empty() else weights)]
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
-## Rewards after a win: two from your own deck (the reserve), one spell upgrade, and the
-## rest from every unlocked card. Never heroes: those come from the picks.
+## Rewards after a win: up to two from your own deck (the reserve), one spell upgrade and the found
+## cards (new to you, more and rarer with a better reward_grade(), sometimes a locked one). The
+## found places come last and are always kept free; what is left comes from every unlocked card.
+## Never heroes: those come from the picks.
 func reward_cards(count: int) -> Array[CardData]:
+	var grade := reward_grade()
+	var found_places := clampi(rules.rating_found_cards[grade], 0, count)
+	var places := count - found_places
+	var spells := upgradable_spells()
 	var picked: Array[CardData] = []
 	var own := reserve.duplicate()
-	while picked.size() < mini(count, 2) and not own.is_empty():
+	var own_places := mini(2, places - (0 if spells.is_empty() else 1))
+	while picked.size() < own_places and not own.is_empty():
 		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
 		if not _is_hero(card) and not picked.has(card) and not card.shelved and _suits(card) and can_acquire(card):
 			picked.append(card)
-	var spells := upgradable_spells()
-	if not spells.is_empty() and picked.size() < count:
+	if not spells.is_empty() and picked.size() < places:
 		picked.append(spells[rng.randi_range(0, spells.size() - 1)].data)
-	for card in random_cards(count * 2, false):
-		if picked.size() < count and not picked.has(card):
-			picked.append(card)
+	_fill_reward(picked, places, count)
+	picked.append_array(_found_offers(found_places, grade, picked))
+	_fill_reward(picked, count, count)
 	return picked
+
+
+## Adds random unlocked cards until `picked` holds `size`.
+func _fill_reward(picked: Array[CardData], size: int, count: int) -> void:
+	if picked.size() >= size:
+		return
+	for card in random_cards(count * 2, false):
+		if picked.size() < size and not picked.has(card):
+			picked.append(card)
+
+
+## Up to `count` cards you don't have yet, by the rarity weights of `grade`; with the class's
+## locked chance one of them is a locked one.
+func _found_offers(count: int, grade: int, taken: Array[CardData]) -> Array[CardData]:
+	var found: Array[CardData] = []
+	if count <= 0:
+		return found
+	var fresh := func(c: CardData) -> bool:
+		return c.is_castable() and find_instance(c) == null and not taken.has(c)
+	var weights: Dictionary = rules.rating_rarity_weights[grade]
+	var chance := rules.rating_locked_chance[grade]
+	if chance >= 1.0 or rng.randf() < chance:
+		var locked := _locked_pool().filter(fresh)
+		if not locked.is_empty():
+			found.append(_draw_by_rarity(locked, weights))
+	var pool := _offer_pool().filter(fresh)
+	while found.size() < count and not pool.is_empty():
+		var card := _draw_by_rarity(pool, weights)
+		pool.erase(card)
+		found.append(card)
+	return found
+
+
+## Locked cards that a reward may hold. Shops, packs and picks never do (_offer_pool).
+func _locked_pool() -> Array[CardData]:
+	return CardDB.all_cards().filter(func(c: CardData) -> bool:
+		return c.in_reward_pool and c.kind != CardData.Kind.CURSE and not SaveManager.is_card_unlocked(c) \
+				and _suits(c) and can_acquire(c))
 
 
 func is_elite_node() -> bool:

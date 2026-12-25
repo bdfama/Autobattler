@@ -188,7 +188,9 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
+	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
 	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
+	if _mine(): await load("res://tests/card_find_ui_tests.gd").new(self).run() # card find screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
 	if _mine(): await _test_mult_view()
 	if _mine(): await _test_skill_aiming()
@@ -462,8 +464,8 @@ func _test_bench_and_bag() -> void:
 	run._deal_starting_cards(cards)
 	check(run.heroes().is_empty() and run.bag().is_empty(), "no heroes or gear at the start")
 	check(run.deck.size() + run.reserve.size() == cards.size(), "no cards are lost")
-	var offer: Array[CardData] = run.reward_cards(3)
-	check(offer.size() == 3 and run.reserve.has(offer[0]) and run.reserve.has(offer[1]), "rewards offer your own skills first")
+	var offer: Array[CardData] = run.reward_cards(4)
+	check(offer.size() == 4 and run.reserve.has(offer[0]) and run.reserve.has(offer[1]), "rewards offer your own skills first")
 	run.acquire(offer[0])
 	check(not run.reserve.has(offer[0]), "a taken reward leaves the reserve")
 	run.reserve.clear()

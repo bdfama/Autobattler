@@ -109,6 +109,15 @@ func try_unlock(card: CardData) -> bool:
 	return true
 
 
+## Opens a card for free (a locked find that survived its world). False if it was open already.
+func unlock_card(card: CardData) -> bool:
+	if card.unlocked_by_default or unlocked_cards.has(String(card.id)):
+		return false
+	unlocked_cards.append(String(card.id))
+	save_game()
+	return true
+
+
 func is_class_unlocked(player_class: PlayerClassData) -> bool:
 	if ignore_locks and OS.is_debug_build():
 		return true

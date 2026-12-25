@@ -184,6 +184,25 @@ static func slot(tile: OfferTile, node_name: String, title: String, note: String
 	return place
 
 
+## A card to unlock: the note of `place` (from slot) turns gold and gets a padlock.
+static func mark_locked(place: Control) -> void:
+	var word := place.get_node("Note") as PanelContainer
+	var label := word.get_child(0) as Label
+	label.add_theme_color_override("font_color", UiKit.COIN_COLOR)
+	(word.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.COIN_COLOR
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	word.remove_child(label)
+	word.add_child(row)
+	var lock := UiKit.lock_mark()
+	lock.name = "Lock"
+	lock.custom_minimum_size = lock.size
+	lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(lock)
+	row.add_child(label)
+
+
 ## A small plate for a price or a word.
 static func plate(fill: Color, trim: Color, margin: int) -> PanelContainer:
 	var panel := PanelContainer.new()

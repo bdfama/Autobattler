@@ -323,6 +323,12 @@ func _card_entry(group: Array) -> Control:
 		_tint(tile, CURSE_TINT)
 	if group.size() > 1:
 		_badge(tile, "×%d" % group.size(), Vector2(4, 100), UiKit.DEEP_TEAL)
+	if RunState.found_cards.has(card.data):
+		var lock := UiKit.lock_mark()
+		lock.name = "Lock"
+		lock.position = Vector2(OfferTile.SIDE - 20, 6)
+		tile.add_child(lock)
+		tile.tooltip_text += "\nSurvive this world to unlock it for your deck."
 	box.add_child(tile)
 	var name_label := UiKit.label(card.get_display_name(), 17, UiKit.INK)
 	UiKit.fit_label(name_label, 150, 13)
