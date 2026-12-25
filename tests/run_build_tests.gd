@@ -79,7 +79,7 @@ func _test_take() -> void:
 	var missed := 0
 	var tried := 0
 	for p_seed in range(1, 41):
-		_start(&"warrior", p_seed)
+		_start(&"mage", p_seed)
 		var options: Array = state.next_pick()["options"]
 		var index: int = range(3).filter(func(i: int) -> bool: return not _neutral(options[i]))[0]
 		var relic: RelicData = options[index]

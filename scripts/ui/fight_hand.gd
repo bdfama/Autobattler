@@ -30,10 +30,10 @@ const SPACING := 127.0
 ## The part of a card that must show for the strip on its art to be readable.
 const STRIP_ROOM := 84.0
 const GROUP_GAP := 12.0
-const FLY_SECONDS := 0.45
+const FLY_SECONDS := 0.32
 ## Where new cards start below their place, and the pause between two.
 const DEAL_DROP := 140.0
-const DEAL_GAP := 0.08
+const DEAL_GAP := 0.05
 
 const SORTS: Array[String] = ["element", "type", "fit"]
 const ELEMENT_ORDER: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, CardData.Element.EARTH,

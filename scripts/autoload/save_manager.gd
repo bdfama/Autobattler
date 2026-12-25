@@ -5,6 +5,8 @@ signal gems_changed(gems: int)
 signal locks_changed
 
 const SAVE_PATH := "user://save.json"
+## Decks that come with the game, next to the player's own; never written into the save.
+const READY_DECKS_PATH := "res://data/ready_decks.json"
 ## Removed cards in old saved decks -> the card that took their place.
 const REPLACED_CARDS := {
 	"iron_sword": "fire_attack",
@@ -249,9 +251,11 @@ func add_gems(amount: int) -> void:
 
 ## The deck to start a run with as this class. Extra copies of an older deck are replaced by cards
 ## of the starting deck; falls back to the whole starting deck if the saved one is missing or still
-## not valid.
+## not valid. A class with a hero limit keeps as much of the saved deck as it can. Saves nothing.
 func get_deck(player_class: PlayerClassData) -> Array[CardData]:
 	var deck := _cards_of(saved_decks.get(String(player_class.id), PackedStringArray()), player_class)
+	if player_class.hero_limit > 0 and not deck.is_empty() and CardDB.library.validate_deck(deck, player_class) != "":
+		deck = _repaired(deck, player_class)
 	if CardDB.library.validate_deck(deck, player_class) != "":
 		var capped := _without_extra_copies(deck, player_class)
 		var dropped := capped.size() < deck.size()
@@ -286,10 +290,42 @@ func _without_extra_copies(deck: Array[CardData], player_class: PlayerClassData)
 	return kept
 
 
+## A saved deck made valid for a class with a hero limit: its first heroes stay, then own cards,
+## trimmed or filled up with the starting deck.
+func _repaired(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
+	var fixed := _with_own_cards(_within_hero_limit(deck, player_class), player_class)
+	_trim(fixed, player_class)
+	for card in player_class.starting_deck:
+		if ContentLibrary.is_hero(card) and not fixed.has(card) \
+				and ContentLibrary.hero_count(fixed) < player_class.hero_limit:
+			fixed.append(card)
+			_trim(fixed, player_class)
+	_fill_up(fixed, player_class)
+	return fixed
+
+
+func _within_hero_limit(deck: Array[CardData], player_class: PlayerClassData) -> Array[CardData]:
+	var kept: Array[CardData] = []
+	for card in deck:
+		if not ContentLibrary.over_hero_limit(kept, card, player_class):
+			kept.append(card)
+	return kept
+
+
+## Takes cards off the end, never own cards or heroes, until the deck is not too big.
+func _trim(deck: Array[CardData], player_class: PlayerClassData) -> void:
+	for i in range(deck.size() - 1, -1, -1):
+		if deck.size() <= player_class.deck_size():
+			return
+		if not player_class.own_cards.has(deck[i]) and not ContentLibrary.is_hero(deck[i]):
+			deck.remove_at(i)
+
+
 ## Fills the free places of a deck with cards of the starting deck, within the copy limits.
 func _fill_up(deck: Array[CardData], player_class: PlayerClassData) -> void:
 	for card in player_class.starting_deck:
-		if deck.size() < player_class.deck_size() and deck.count(card) < CardDB.library.max_copies(card, player_class):
+		if deck.size() < player_class.deck_size() and deck.count(card) < CardDB.library.max_copies(card, player_class) \
+				and not ContentLibrary.over_hero_limit(deck, card, player_class):
 			deck.append(card)
 
 
@@ -336,14 +372,48 @@ func forget_deck(player_class: PlayerClassData, deck_name: String) -> void:
 
 
 ## The cards of a kept deck, with the own cards of the class as they are now and without extra
-## copies (so it can be unfinished).
+## copies or extra heroes (so it can be unfinished). The kept deck itself is not changed.
 func kept_deck(player_class: PlayerClassData, deck_name: String) -> Array[CardData]:
 	for entry: Dictionary in decks_of(player_class):
 		if entry["name"] == deck_name:
-			var deck := _without_extra_copies(_cards_of(entry["cards"], player_class), player_class)
+			var deck := _within_hero_limit(
+					_without_extra_copies(_cards_of(entry["cards"], player_class), player_class), player_class)
 			var own := deck.filter(func(c: CardData) -> bool: return player_class.own_cards.has(c)).size()
-			return deck if own == player_class.own_cards.size() else _with_own_cards(deck, player_class)
+			if own != player_class.own_cards.size():
+				deck = _with_own_cards(deck, player_class)
+			if player_class.hero_limit > 0:
+				_trim(deck, player_class)
+			return deck
 	return []
+
+
+## The ready-made decks of a class: {"name", "text" (how it plays), "cards": Array[CardData]
+## without the own cards of the class}.
+func ready_decks(player_class: PlayerClassData) -> Array:
+	var list: Array = []
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(READY_DECKS_PATH))
+	if not data is Array:
+		push_warning("Ready decks are unreadable: %s" % READY_DECKS_PATH)
+		return list
+	for entry: Dictionary in data:
+		if entry["class"] != String(player_class.id):
+			continue
+		var cards: Array[CardData] = []
+		for id: String in entry["cards"]:
+			var card := CardDB.get_card(StringName(id))
+			if card != null:
+				cards.append(card)
+		list.append({"name": entry["name"], "text": entry["text"], "cards": cards})
+	return list
+
+
+## The whole ready-made deck, own cards included; empty without one of that name.
+func ready_deck(player_class: PlayerClassData, deck_name: String) -> Array[CardData]:
+	var deck: Array[CardData] = []
+	for entry: Dictionary in ready_decks(player_class):
+		if entry["name"] == deck_name:
+			deck.assign(player_class.own_cards + entry["cards"])
+	return deck
 
 
 func set_last_class(player_class: PlayerClassData) -> void:

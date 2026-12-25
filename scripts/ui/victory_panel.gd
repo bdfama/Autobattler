@@ -73,6 +73,8 @@ class Cross extends Control:
 var _won: bool = false
 var _gold: int = 0
 var _interest: int = 0
+## Fast win gold (RunState.fast_gold), paid on top like the interest.
+var _fast: int = 0
 var _button: Button
 var _collecting: bool = false
 var _done: bool = false
@@ -172,6 +174,24 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	return self
 
 
+## The line under the results about the fast win gold: what `turns` earned (`bonus`), or with
+## nothing the most turns that still pay (`within`). Counted in the total of the button.
+func show_fast_win(turns: int, bonus: int, within: int) -> void:
+	if not _won:
+		return
+	_fast = bonus
+	var line := _band(_button.get_parent().get_parent() as Control, 115, 24, 6)
+	line.name = "FastWin"
+	var said := "Fast win: %d turn%s  +%d gold" % [turns, "" if turns == 1 else "s", bonus] if bonus > 0 \
+			else "Win within %d turn%s for extra gold" % [within, "" if within == 1 else "s"]
+	var words := UiKit.heading(said, 17, UiKit.BETTER if bonus > 0 else UiKit.MUTED)
+	words.name = "Value"
+	words.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	words.add_theme_constant_override("outline_size", 5)
+	line.add_child(words)
+	_button.text = "  +%d      OK  " % (_gold + _interest + _fast)
+
+
 ## The tooltip of the gold result: what the won gold is made of. `rows` = BattleSim.gold_rows().
 func show_gold_parts(rows: Array[Dictionary]) -> void:
 	var earned := 0
@@ -192,6 +212,8 @@ func show_gold_parts(rows: Array[Dictionary]) -> void:
 			lines.append("%s: %d" % [part[1], shared[part[0]]])
 	if _interest > 0:
 		lines.append("Interest: %d" % _interest)
+	if _fast > 0:
+		lines.append("Fast win: %d" % _fast)
 	_boxes[2].tooltip_text = "\n".join(lines)
 
 
@@ -351,7 +373,7 @@ func confirm() -> void:
 	if counting():
 		finish_count() # This press does not take the gold yet.
 		return
-	if _collecting or not _won or _gold + _interest <= 0:
+	if _collecting or not _won or _gold + _interest + _fast <= 0:
 		_finish()
 		return
 	_collecting = true

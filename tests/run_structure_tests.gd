@@ -65,6 +65,19 @@ func _heroes_of(cards: Array) -> Array:
 	return cards.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO and not c.is_totem())
 
 
+## A run of David with five heroes waiting in the reserve and none on the bench, for the rules of
+## a team (slots, deaths, wounds).
+func _roster(p_seed: int) -> void:
+	run_state.start_run(warrior, p_seed)
+	for hero: CardInstance in run_state.heroes():
+		run_state.deck.erase(hero)
+	run_state.pending_level_ups.clear()
+	for id: String in ["wildspark", "cryo_frame", "bloom_engine", "nullwing", "briarwyn"]:
+		var card: CardData = db.library.cards[StringName(id)]
+		if not run_state.reserve.has(card):
+			run_state.reserve.append(card)
+
+
 func _test_decks() -> void:
 	for player: PlayerClassData in [warrior, mage]:
 		var deck: Array[CardData] = save.starting_deck(player)
@@ -82,33 +95,33 @@ func _test_decks() -> void:
 		var short: Array[CardData] = deck.slice(1)
 		t.check(db.library.validate_deck(short, player).contains("exactly %d cards" % player.deck_size()), "a card too few")
 	save.saved_decks["warrior"] = PackedStringArray(["war_cry", "wildspark"])
-	t.check(save.get_deck(warrior) == save.starting_deck(warrior), "an old saved deck falls back")
+	var short_deck: Array[CardData] = save.get_deck(warrior)
+	t.check(db.library.validate_deck(short_deck, warrior) == "" and short_deck.has(t.card("war_cry")), "a short saved deck is filled up")
 	var older := PackedStringArray()
-	for id: String in ["fire_strike", "fire_strike", "fire_strike", "fire_strike", "water_strike", "water_strike", "water_strike", "water_strike",
-			"berserk", "berserk", "berserk", "tidal_guard", "tidal_guard", "tidal_guard"]:
+	for id: String in ["fire_strike", "fire_strike", "fire_strike", "fire_strike", "flashover", "water_strike", "water_strike", "water_strike",
+			"berserk", "berserk", "cryo_frame", "nullwing"]:
 		older.append(id)
-	for card: CardData in save.starting_deck(warrior).slice(14):
-		older.append(String(card.id))
-	older[14] = "flashover"
 	save.saved_decks["warrior"] = older
 	var moved: Array[CardData] = save.get_deck(warrior)
 	t.check(db.library.validate_deck(moved, warrior) == "" and moved.has(t.card("flashover")) and moved.count(t.card("strike")) == 4,
 		"a deck from before the Strikes keeps its other cards")
+	t.check(moved.has(t.card("cryo_frame")) and not moved.has(t.card("nullwing")), "and its first hero")
 	save.saved_decks.clear()
 	t.check(warrior.max_hp == 100 and mage.max_hp == 90 and warrior.deck_cards == 11 and mage.deck_cards == 25
-		and warrior.deck_heroes == 5 and mage.deck_heroes == 3, "the class numbers")
+		and warrior.deck_heroes == 1 and warrior.hero_limit == 1 and mage.deck_heroes == 3 and mage.hero_limit == 0, "the class numbers")
 
 
 func _test_start() -> void:
 	for player: PlayerClassData in [warrior, mage]:
 		run_state.start_run(player, 7)
-		t.check(run_state.draw_pile().size() == player.deck_cards and run_state.heroes().is_empty() and run_state.bag().is_empty()
-			and _heroes_of(run_state.reserve).size() == player.deck_heroes, "%s: all combat cards, the rest waits" % player.id)
+		var joined: int = player.hero_limit
+		t.check(run_state.draw_pile().size() == player.deck_cards and run_state.heroes().size() == joined and run_state.bag().is_empty()
+			and _heroes_of(run_state.reserve).size() == player.deck_heroes - joined, "%s: all combat cards, the rest waits" % player.id)
 		var own: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return player.own_cards.has(c.data))
 		t.check(own.size() == player.own_cards.size() and own.all(
 			func(c: CardInstance) -> bool: return c.own_card), "%s: own cards are marked" % player.id)
-		var picks: Array = [&"deck_hero", &"deck_skill"]
-		t.check(_kinds() == picks, "%s: heroes and then a skill to pick: %s" % [player.id, _kinds()])
+		var picks: Array = [&"deck_skill"] if joined > 0 else [&"deck_hero", &"deck_skill"]
+		t.check(_kinds() == picks, "%s: the start picks: %s" % [player.id, _kinds()])
 	t.check(run_state.hand_size() == 5, "five cards")
 	run_state.act = 3
 	run_state.floor_offset = 30
@@ -116,7 +129,7 @@ func _test_start() -> void:
 
 
 func _test_picks() -> void:
-	run_state.start_run(warrior, 7)
+	run_state.start_run(mage, 7)
 	var pick: Dictionary = run_state.next_pick()
 	var options: Array[CardData] = pick["options"]
 	t.check(options.size() == 3 and options.all(func(c: CardData) -> bool: return run_state.reserve.has(c))
@@ -125,7 +138,11 @@ func _test_picks() -> void:
 		"rolled once, can't be skipped")
 	var taken: CardData = options[1]
 	t.check(run_state.take_pick(1) != "" and run_state.heroes()[0].data == taken and not run_state.reserve.has(taken), "it joins you")
-	t.check(run_state.heroes().size() == 1 and run_state.draw_pile().size() + run_state.granted_cards(false).size() == 12, "one hero to start with, with its card: 12 cards")
+	run_state.start_run(warrior, 7)
+	t.check(run_state.heroes().size() == 1 and run_state.heroes()[0].data == db.library.cards[&"wildspark"]
+		and run_state.pending_level_ups.size() == 1, "David's hero joins at once, with a choice")
+	run_state.choose_perk(0)
+	t.check(run_state.draw_pile().size() + run_state.granted_cards(false).size() == 12, "one hero to start with, with its card: 12 cards")
 	options = run_state.next_pick()["options"]
 	t.check(run_state.next_pick()["kind"] == &"deck_skill" and options.all(func(c: CardData) -> bool: return c.is_gear()), "then a skill")
 	run_state.take_pick(0)
@@ -135,20 +152,23 @@ func _test_picks() -> void:
 	t.check(run_state.next_pick().is_empty() and run_state.pending_picks.is_empty(), "a pick without options disappears")
 
 
-## A hero pick shows three, however few heroes the reserve (or an old saved pick) holds.
+## A hero pick shows three heroes, one of them for your build, also with an empty reserve.
 func _test_full_pick() -> void:
-	run_state.start_run(warrior, 1798097718)
-	var own: CardData = _heroes_of(run_state.reserve)[0]
-	run_state.reserve.assign([own])
-	var options: Array = run_state.next_pick()["options"]
-	t.check(options.size() == 3 and options[0] == own and options.all(
-		func(c: CardData) -> bool: return warrior.starting_deck.has(c)), "filled up from the class deck")
+	for p_seed in range(1, 11):
+		run_state.start_run(warrior, p_seed)
+		run_state.pending_picks.clear()
+		run_state._queue_pick(&"deck_hero", &"boss")
+		var options: Array = run_state.next_pick()["options"]
+		t.check(options.size() == 3 and _heroes_of(options).size() == 3 and options.all(
+			func(c: CardData) -> bool: return run_state.find_instance(c) == null), "three new heroes")
+		t.check(options.any(run_state.fits_build), "one of them fits your build")
+	var own: CardData = run_state.next_pick()["options"][0]
 	run_state.pending_picks[0]["options"] = [own] as Array[CardData]
 	t.check(run_state.next_pick()["options"].size() == 3, "a saved short pick too")
 
 
 func _test_death() -> void:
-	run_state.start_run(warrior, 13)
+	_roster(13)
 	run_state.pending_picks.clear()
 	var cards: Array = _heroes_of(run_state.reserve)
 	for i in 3:
@@ -204,7 +224,7 @@ func _test_death() -> void:
 
 ## However many heroes fall against the boss: one choice out of three.
 func _test_one_hero_pick() -> void:
-	run_state.start_run(warrior, 21)
+	_roster(21)
 	run_state.pending_picks.clear()
 	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.type == MapNode.Type.BOSS)[0].index
 	run_state.map[run_state.current_node].encounter = db.library.encounters[&"golem_pair"]
@@ -346,13 +366,13 @@ func _test_buy_heal() -> void:
 	run_state.start_run(warrior, 4)
 	run_state.acquire(db.library.cards[&"briarwyn"])
 	var hero: CardInstance = run_state.heroes()[0]
-	run_state.gold = 100
-	t.check(not run_state.needs_healing() and not run_state.buy_heal() and run_state.gold == 100, "nobody is hurt")
+	run_state.gold = 70
+	t.check(not run_state.needs_healing() and not run_state.buy_heal() and run_state.gold == 70, "nobody is hurt")
 	hero.wound = 0.9
-	t.check(run_state.needs_healing() and run_state.buy_heal() and is_equal_approx(hero.wound, 0.4) and run_state.gold == 60, "a hero")
+	t.check(run_state.needs_healing() and run_state.buy_heal() and is_equal_approx(hero.wound, 0.4) and run_state.gold == 40, "a hero")
 	run_state.hp = 10
-	t.check(run_state.buy_heal() and run_state.hp == 60 and hero.wound == 0.0 and run_state.gold == 20, "as often as you like")
-	t.check(not run_state.buy_heal() and run_state.hp == 60 and run_state.gold == 20, "short of gold")
+	t.check(run_state.buy_heal() and run_state.hp == 60 and hero.wound == 0.0 and run_state.gold == 10, "as often as you like")
+	t.check(not run_state.buy_heal() and run_state.hp == 60 and run_state.gold == 10, "short of gold")
 
 
 ## Sets the number of worlds of a run, as the rules do on load.
@@ -513,7 +533,7 @@ func _test_old_routes() -> void:
 	t.check(save_script.resume() == "map" and run_state.act == 2 and not run_state.pending_next_act
 		and run_state.current_node == -1 and run_state.map.size() == 3 and run_state.total_floor() == 4, "the next world")
 	# More heroes on the board than fit, with fewer slots than an old run had.
-	run_state.start_run(warrior, 33)
+	_roster(33)
 	var heroes: Array = _heroes_of(run_state.reserve)
 	for i in 3:
 		run_state.acquire(heroes[i])
@@ -569,7 +589,7 @@ func _test_saves() -> void:
 	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
 	var file: String = save_script.file_path
 	save_script.file_path = "user://run_structure_test.json"
-	run_state.start_run(warrior, 12)
+	run_state.start_run(mage, 12)
 	var options: Array[CardData] = run_state.next_pick()["options"]
 	save_script.checkpoint("map")
 	run_state.pending_picks.clear()

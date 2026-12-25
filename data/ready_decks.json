@@ -1,0 +1,8 @@
+[
+	{"class": "warrior", "name": "Overheat", "text": "Many attacks, then Flashover counts them.", "cards": ["fire_strike", "fire_strike", "berserk", "berserk", "war_cry", "heat_sync", "flashover", "hellcoil", "swift_strikes", "fire_attack", "flame_edge"]},
+	{"class": "warrior", "name": "Glacier", "text": "Stack Block, then drop it on them.", "cards": ["tidal_guard", "tidal_guard", "water_strike", "water_strike", "barrier", "titanium_plating", "glacier_slam", "cryo_frame", "iron_body", "guardians_oath", "stone_skin"]},
+	{"class": "warrior", "name": "Thorn Throne", "text": "They hurt themselves on your Thorns.", "cards": ["sharpened_thorns", "sharpened_thorns", "spiked_armor", "spiked_armor", "barkskin", "thorn_prick", "briar_burst", "mosswarden", "stone_skin", "iron_body", "spiked_shell"]},
+	{"class": "warrior", "name": "The Colossus", "text": "Everything on one giant hero.", "cards": ["overclock", "overclock", "spark_arc", "spark_arc", "adrenaline_surge", "emp_zap", "last_one_standing", "titan_relay", "swift_strikes", "iron_body", "killer_instinct"]},
+	{"class": "warrior", "name": "Dawn Choir", "text": "Heal a lot, then ring the bell.", "cards": ["sunlight_bath", "sunlight_bath", "solar_beam", "solar_beam", "blinding_flash", "battle_hymn", "morning_bell", "solpetal", "holy_ray", "guardians_oath", "iron_body"]},
+	{"class": "warrior", "name": "Night Hunt", "text": "Kill the weakest, draw, repeat.", "cards": ["shadow_fang", "shadow_fang", "fresh_blood", "fresh_blood", "night_veil", "weakening_mist", "night_harvest", "nullwing", "shadow_bolt", "deadly_eye", "killer_instinct"]}
+]

@@ -149,6 +149,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/steer_tests.gd").new(self).run()) # steer
 	if _mine(): load("res://tests/gear_relic_tests.gd").new(self).run() # gear and element relics
 	if _mine(): load("res://tests/start_relic_tests.gd").new(self).run() # start relics
+	if _mine(): load("res://tests/david_tests.gd").new(self).run() # david: prices, fast win gold, one hero, ready decks
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/reach_tests.gd").new(self).run())
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
@@ -183,7 +184,8 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/choice_screen_tests.gd").new(self).run() # choice screens
 	if _mine(): await preload("res://tests/mage_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/run_structure_ui_tests.gd").new(self).run()
-	if _mine(): await load("res://tests/world_screen_tests.gd").new(self).run() # world screen, skip, heal
+	if _mine(): await load("res://tests/world_screen_tests.gd").new(self).run() # world screen, heal
+	if _mine(): await load("res://tests/short_run_ui_tests.gd").new(self).run() # short_run_ui: start relic, fits, fast win, ready decks, hero swap, pace
 	if _mine(): await load("res://tests/ban_ui_tests.gd").new(self).run() # ban_ui: bans and tricks on map and shop
 	if _mine(): await load("res://tests/ban_fight_ui_tests.gd").new(self).run() # ban_fight_ui: bans and tricks in the battle
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
@@ -289,7 +291,8 @@ func _test_default_deck() -> void:
 	var twice: Array[CardData] = []
 	twice.assign(warrior.starting_deck)
 	var heroes: Array = range(twice.size()).filter(func(i: int) -> bool: return twice[i].kind == CardData.Kind.HERO)
-	twice[heroes[0]] = twice[heroes[1]]
+	check(heroes.size() == 1, "the warrior's deck has one hero")
+	twice[heroes[0] - 1] = twice[heroes[0]]
 	check(lib.validate_deck(twice, warrior) != "", "two copies of a hero is rejected")
 
 
@@ -304,7 +307,7 @@ func _test_classes() -> void:
 	var mage: PlayerClassData = lib.classes[&"mage"]
 	var count_kind := func(deck: Array[CardData], kind: CardData.Kind) -> int:
 		return deck.filter(func(c: CardData) -> bool: return c.kind == kind).size()
-	check(count_kind.call(warrior.starting_deck, CardData.Kind.HERO) > count_kind.call(mage.starting_deck, CardData.Kind.HERO), "warrior has more heroes than mage")
+	check(count_kind.call(warrior.starting_deck, CardData.Kind.HERO) < count_kind.call(mage.starting_deck, CardData.Kind.HERO), "the warrior has one hero")
 	check(count_kind.call(warrior.starting_deck, CardData.Kind.SKILL) >= 3, "warrior deck has skills")
 	check(count_kind.call(mage.starting_deck, CardData.Kind.SPELL) >= 10, "mage deck is mostly spells")
 	var passive: Array[RelicData] = [warrior.passive]
@@ -1484,7 +1487,7 @@ func _test_victory_screen() -> void:
 		var panel: Control = screen.get_node_or_null("VictoryPanel")
 		check(panel != null, "the victory screen opens after a %s fight" % ("won" if won else "lost"))
 		check(run.gold == gold_before and seen.is_empty(), "nothing is paid before OK")
-		var reward: int = run.roll_battle_gold() + run.interest() if won else 0
+		var reward: int = run.roll_battle_gold() + run.interest() + run.fast_gold(screen.sim.turn) if won else 0
 		panel.confirm()
 		panel.confirm()
 		panel.confirm()
@@ -4661,7 +4664,8 @@ func _test_shop_reroll_and_pack() -> void:
 	await process_frame
 	var after: Dictionary = shop.get("_offers")
 	var old: Array = before["heroes"] + before["gear"] + before["cards"]
-	check((after["heroes"] + after["gear"] + after["cards"]).all(func(c: CardData) -> bool: return not old.has(c)) \
+	# Your own hero is the one a shop always has, so it stays.
+	check((after["heroes"] + after["gear"] + after["cards"]).all(func(c: CardData) -> bool: return not old.has(c) or run.find_instance(c) != null) \
 			and shop.get("_relics").all(func(r: RelicData) -> bool: return not relics.has(r)), "a reroll draws new offers")
 	check(shop.get("_origins") == after["heroes"].map(func(c: CardData) -> int: return run.offered_origin(c)), "new hero origins")
 	check(shop.find_child("Sold", true, false) == null and _offer_tile(shop, "Offer_cards_0") != null \

@@ -126,6 +126,10 @@ var last_gold_reward: int = 0
 var fight_log: PackedStringArray = PackedStringArray()
 ## Interest paid by the last fight, not part of last_gold_reward.
 var last_interest: int = 0
+## Fast win gold paid by the last fight (fast_gold), not part of last_gold_reward.
+var last_fast_gold: int = 0
+## Turns of the fight that note_pace() noted.
+var _pace_turns: int = 0
 ## Rerolls done in the current shop.
 var shop_rerolls: int = 0
 ## The player locked the current shop (free): leave_shop() keeps what is unsold for the next one.
@@ -200,6 +204,8 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	fallen.clear()
 	_rolled_gold = -1
 	last_interest = 0
+	last_fast_gold = 0
+	_pace_noted = false
 	shop_rerolls = 0
 	shop_locked = false
 	shop_kept = {}
@@ -219,7 +225,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 	chest_par_turns = 0
 	boss_chest = {}
 	fight_rating = {}
-	_pace_noted = false
 	found_cards.clear()
 	world_unlocks.clear()
 	_team_fingerprint = ""
@@ -256,9 +261,12 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0) -> void:
 		_add_or_merge(card)
 	if rules.start_relic_enabled:
 		_queue_pick(&"relic", &"start")
-	_queue_pick(&"deck_hero", &"start")
-	_queue_pick(&"deck_skill", &"start")
 	current_node = -1
+	if player_class.hero_limit > 0 and places_heroes():
+		_join_deck_heroes()
+	else:
+		_queue_pick(&"deck_hero", &"start")
+	_queue_pick(&"deck_skill", &"start")
 	gems_earned = 0
 	pending_relic_choice = false
 	buff_tiles.clear()
@@ -294,6 +302,12 @@ func _deal_starting_cards(cards: Array[CardData]) -> void:
 		_add_or_merge(card)
 		if player_class.own_cards.has(card):
 			deck.back().own_card = true
+
+
+## A class with a hero limit has no start hero pick: the heroes of its deck join at once.
+func _join_deck_heroes() -> void:
+	for data: CardData in reserve.filter(_is_hero):
+		acquire(data)
 
 
 ## Run saves from before Player setup have no skills, older ones may hold a skill that was replaced.
@@ -942,7 +956,8 @@ func current_encounter() -> EncounterData:
 func roll_battle_gold(earned: int = 0) -> int:
 	if _rolled_gold < 0:
 		var encounter := current_encounter()
-		_rolled_gold = rng.randi_range(encounter.gold_min, encounter.gold_max) + perk_bonus(&"gold_per_win") + earned
+		_rolled_gold = roundi(rng.randi_range(encounter.gold_min, encounter.gold_max) * rules.gold_factor) \
+				+ perk_bonus(&"gold_per_win") + earned
 		if is_elite_node():
 			_rolled_gold += rules.epic_bonus_gold
 	return _rolled_gold
@@ -972,6 +987,15 @@ func note_pace(turns: int, play_seconds: float) -> void:
 	chest_par_turns += par
 	fight_rating = ChestRating.rate(rules, turns, play_seconds, par)
 	_pace_noted = true
+	_pace_turns = turns
+
+
+## Gold for winning the current fight in this many turns; 0 without a turn count.
+func fast_gold(turns: int) -> int:
+	if turns <= 0 or current_encounter() == null:
+		return 0
+	var kind := clampi(current_encounter().kind, 0, rules.fast_win_turns.size() - 1)
+	return maxi(rules.fast_win_turns[kind] - turns, 0) * rules.fast_win_gold
 
 
 ## The class (ChestRating.Grade) the card reward follows: the boss chest's, else the last fight's.
@@ -1048,6 +1072,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	_tick_blessings()
 	_update_you_slots()
 	last_interest = 0
+	last_fast_gold = 0
 	# Won or lost, what a thief or a toll took is gone.
 	last_gold_lost = 0
 	if _fight_sim != null:
@@ -1063,6 +1088,7 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	world_unlocks.clear()
 	if not _pace_noted:
 		fight_rating = {}
+		_pace_turns = 0
 	_pace_noted = false
 	_bury(dead)
 	var encounter := current_encounter()
@@ -1070,7 +1096,9 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	_rolled_gold = -1
 	# Interest counts the gold held before this fight's own gold.
 	last_interest = interest()
-	gold += last_interest + last_gold_reward
+	last_fast_gold = fast_gold(_pace_turns)
+	_pace_turns = 0
+	gold += last_interest + last_gold_reward + last_fast_gold
 	_grow_relics(not downed.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
 	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
@@ -1393,8 +1421,8 @@ func settle_worlds() -> bool:
 func end_run(victory: bool) -> void:
 	victory = victory or cleared_all_acts
 	last_victory = victory
-	gems_earned = total_floor() * 2 + (rules.victory_gems if cleared_all_acts else 0)
-	SaveManager.add_gems(total_floor() * 2)
+	gems_earned = total_floor() * 3 + (rules.victory_gems if cleared_all_acts else 0)
+	SaveManager.add_gems(total_floor() * 3)
 	SaveManager.record_run(victory, total_floor())
 	if is_eternal():
 		Leaderboard.submit(eternal_score(), String(player_class.id) if player_class else "", total_floor())
@@ -1767,7 +1795,8 @@ func _roll_pick(kind: StringName) -> Array[CardData]:
 ## full roster it levels one of yours up instead.
 func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 	var groups: Array = [reserve]
-	if exclude.is_empty():
+	# With a hero limit the starting deck is just the hero you began with.
+	if exclude.is_empty() and player_class.hero_limit == 0:
 		groups.append(player_class.starting_deck)
 	groups.append(_recruit_pool())
 	for group: Array in groups:
@@ -1778,12 +1807,24 @@ func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 				pool.append(c)
 		if options.size() < PICK_OPTIONS and not pool.is_empty():
 			options.append_array(_draw_offers(pool, PICK_OPTIONS - options.size(), Callable(), 0.0, false))
+	if player_class.hero_limit > 0:
+		_fit_one_hero(options, exclude)
 	if options.is_empty() and heroes().size() >= roster_limit():
 		var own: Array = []
 		for hero in heroes():
 			if not own.has(hero.data) and can_acquire(hero.data):
 				own.append(hero.data)
 		options.append_array(_draw_offers(own, PICK_OPTIONS, Callable(), 0.0, false))
+
+
+## At least one of the heroes to choose from fits your build, while there is such a hero.
+func _fit_one_hero(options: Array[CardData], exclude: Array) -> void:
+	if options.is_empty() or options.any(fits_build):
+		return
+	var pool := _recruit_pool().filter(func(c: CardData) -> bool:
+		return fits_build(c) and can_acquire(c) and not exclude.has(c) and find_instance(c) == null)
+	if not pool.is_empty():
+		options[rng.randi_range(0, options.size() - 1)] = pool[rng.randi_range(0, pool.size() - 1)]
 
 
 func _recruit_pool() -> Array:

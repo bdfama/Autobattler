@@ -284,7 +284,7 @@ func _test_attack_texts() -> void:
 						texts.append(effect.describe())
 	var percent := RegEx.create_from_string("%[^.]*attack speed|attack speed[^.]*%|% (faster|slower)|\\{-?[a-z_]*(speed|attacks)\\}")
 	# Skills may be faster or slower in percent, attacks not.
-	var skill_speed := RegEx.create_from_string("[Ss]kills (that )?are (ready )?[^ ]+% (faster|slower)|[^ ]+% (faster|slower) skills|fill [^ ]+% faster")
+	var skill_speed := RegEx.create_from_string("(?:[Ss]kills|SKILLs) (that )?are (ready )?[^ ]+% (faster|slower)|[^ ]+% (faster|slower) skills|fill [^ ]+% faster")
 	var charge := RegEx.create_from_string("% ([a-z]+ )*charge\\b|[Ww]hen (charged|ready)")
 	for text in texts:
 		t.check(percent.search(skill_speed.sub(text, "", true)) == null, "no attack speed in percent: " + text)

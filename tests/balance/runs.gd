@@ -229,8 +229,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if sim.winner == "player": run.note_pace(sim.turn, sim.turn * 25.0) # A player takes about 25 s a turn.
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
 	if not run.boss_chest.is_empty(): chests.append([last_act, run.boss_chest["grade"]])
-	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards
-		print("G %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned])
+	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards, fast win, chest
+		print("G %d %d %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned, run.last_fast_gold, run.boss_chest.get("gold", 0)])
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
@@ -415,6 +415,8 @@ func take_free(free: Array):
 # The shop after a fight (starts the next world after a boss). Locks a relic it can't pay yet (LOCK=0: never).
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
 func shop():
+	var act_before: int = run.act
+	var gold_before: int = run.gold
 	var offers: Dictionary = run.open_shop()
 	while offers["service"] == &"heal" and hurt_share() > 0.3 and run.buy_heal(): heals += 1
 	take_free(offers["free"])
@@ -454,6 +456,8 @@ func shop():
 			run.shop_locked = OS.get_environment("LOCK") != "0" and not unsold["relics"].is_empty()
 			locks += int(run.shop_locked)
 			run.leave_shop(unsold)
+			if OS.get_environment("GOLD") == "1": # seed act, gold spent in this shop
+				print("S %d %d %d" % [run_seed, act_before, gold_before - run.gold])
 			return
 		rerolls += 1
 		relics = run.shop_relics(relics)
@@ -511,7 +515,7 @@ func go():
 	for s in int(OS.get_environment("N")):
 		run_seed = s + 1 + int(OS.get_environment("SEED"))
 		if s % maxi(int(OS.get_environment("PARTS_N")), 1) != int(OS.get_environment("PART_N")): continue
-		run.start_run(db.get_class_data(StringName(cls)), run_seed)
+		start(db.get_class_data(StringName(cls)))
 		meter = 0.0
 		if OS.has_environment("BOSS") and not run.set_final_boss(StringName(OS.get_environment("BOSS"))):
 			push_error("Unknown BOSS: " + OS.get_environment("BOSS"))
@@ -578,6 +582,22 @@ func go():
 	if talk_chance > 0:
 		print("love %d of %d runs, in act 1/2/3: %d/%d/%d, talks %d, bond cards %d" % [loved[0] + loved[1] + loved[2], reached.size(), loved[0], loved[1], loved[2], talks, casts])
 	quit()
+## DECK=<name of a ready deck> starts with it. The save gets its own deck back right away.
+func start(player_class: PlayerClassData) -> void:
+	var name := OS.get_environment("DECK")
+	if name == "":
+		run.start_run(player_class, run_seed)
+		return
+	var saves_node: Node = root.get_node("SaveManager")
+	var cards: Array = saves_node.ready_deck(player_class, name)
+	if cards.is_empty():
+		push_error("Unknown DECK: " + name)
+		quit(1)
+		return
+	var kept: Dictionary = saves_node.saved_decks.duplicate()
+	saves_node.saved_decks[String(player_class.id)] = PackedStringArray(cards.map(func(c): return String(c.id)))
+	run.start_run(player_class, run_seed)
+	saves_node.saved_decks = kept
 ## RUNLOG=1 (for tests/balance/ai_workbook.py): one JSON line per fight, before its result is booked.
 func print_fight(sim, enc: EncounterData, played: int, recipes: int, biggest: int, fallen: Array) -> void:
 	var foes: Array = sim.units.filter(func(u): return u.team == 1)

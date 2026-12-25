@@ -55,6 +55,9 @@ extends Resource
 @export var deck_cards: int = 20
 @export var deck_skills: int = 3
 @export var deck_heroes: int = 5
+## A deck holds exactly this many heroes, and a run starts with them on the bench, without a start
+## hero pick. 0 = any mix.
+@export var hero_limit: int = 0
 ## Fixed copies every deck of this class contains.
 @export var own_cards: Array[CardData] = []
 ## Cards every run starts with, on top of the deck.

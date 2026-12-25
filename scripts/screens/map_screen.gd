@@ -9,8 +9,8 @@ const TEAM_AT := Vector2(18, 576)
 const TEAM_SIDE := 50.0
 const TEAM_STEP := 66.0
 const TEAM_SLOTS := 6
-const CARD_AT := Vector2(16, 100)
-const CARD_GAP := 16.0
+const CARD_TOP := 100.0
+const CARD_GAP := 28.0
 const BAR_AT := Vector2(424, 578)
 
 var _cards: Array[DestinationCard] = []
@@ -41,7 +41,8 @@ func _ready() -> void:
 	RunState.changed.connect(_update_team)
 	CharmPicker.open_offer(self)
 	RecipePagePicker.open_offer(self)
-	PickScreen.open_pick(self) # On top: nothing else until the picks are made.
+	if PickScreen.open_pick(self) == null: # On top: nothing else until the picks are made.
+		LevelUpPicker.open_if_pending(self) # The hero of the deck may still have its choice.
 	AwakeningPopup.open_if_new(self) # Over all of them, with the keys: first the news of the boss.
 
 
@@ -82,11 +83,14 @@ func _add_heading() -> void:
 	add_child(which)
 
 
+## The fights side by side, centred.
 func _add_cards() -> void:
+	var count := RunState.map.size()
+	var left := roundf((1280.0 - count * DestinationCard.WIDTH - (count - 1) * CARD_GAP) / 2.0)
 	for node in RunState.map:
 		var card := DestinationCard.new().setup(node)
-		card.position = CARD_AT + Vector2(node.floor_index * (DestinationCard.WIDTH + CARD_GAP),
-			-DestinationCard.RAISE if card.state == &"next" else 0.0)
+		card.position = Vector2(left + node.floor_index * (DestinationCard.WIDTH + CARD_GAP),
+			CARD_TOP - (DestinationCard.RAISE if card.state == &"next" else 0.0))
 		card.fight_chosen.connect(_fight)
 		add_child(card)
 		_cards.append(card)

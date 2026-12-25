@@ -178,3 +178,4 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - `python3 tests/balance/meter.py 40` (~40 s): how fast the meter of the ultimate fills per world and kind of fight; `KEEP_LOG=file` keeps the fights and
   `TRY="card:5,detonate:5;18"` tries other gains and another cap on them. 2026-12-25: David 4 per hero skill, 14 per kill, Gwyn 5 per card, 5 more per
   Detonate, cap 18 per turn: normal fights to fill in worlds 1-4 David 3.1 / 1.8 / 1.5 / 1.5, Gwyn 2.7 / 1.8 / 1.5 / 1.5 (world 1 fights last 2.5 turns, later 4-5).
+- `DECK="Glacier" CLS=warrior ...` plays a ready deck of `data/ready_decks.json`. `GOLD=1` also prints fast win and chest gold, and `S seed act spent` per shop.

@@ -72,7 +72,7 @@ const LATE_CONTENT_FLOOR := 2
 ## Totems that fall come back at this fraction of HP missing (0.5 = half HP). Heroes die for good.
 @export var fallen_wound: float = 0.5
 ## Shop: heal all heroes and the player for gold, this share of their max HP.
-@export var heal_price: int = 40
+@export var heal_price: int = 30
 @export var heal_percent: int = 50
 ## You start a run with 1 of 3 strong relics (RelicData.start_choice).
 @export var start_relic_enabled: bool = true
@@ -316,6 +316,13 @@ const LATE_CONTENT_FLOOR := 2
 ## Plunder payouts per hero per fight, so that stalling never farms gold.
 @export var gold_attack_payouts: int = 5
 
+## The gold an encounter rolls is multiplied by this.
+@export var gold_factor: float = 1.5
+## A won fight pays fast_win_gold per turn finished under fast_win_turns (by encounter kind:
+## normal, elite, boss), see RunState.fast_gold().
+@export var fast_win_gold: int = 10
+@export var fast_win_turns: Array[int] = [6, 8, 10]
+
 @export_group("Services")
 ## Options at a campfire besides resting, picked at random.
 @export var rest_extra_options: int = 2
@@ -324,7 +331,7 @@ const LATE_CONTENT_FLOOR := 2
 ## Hearts, love and bond skills are off for now (too much work); true brings them back. Saves keep
 ## their hearts either way.
 @export var hearts_enabled: bool = false
-@export var remove_price: int = 50
+@export var remove_price: int = 40
 ## Shop price to cleanse one affliction (curse from an elite).
 @export var cleanse_price: int = 60
 ## Shop price to upgrade one spell (all copies) from level 1, 2, 3; the last one goes for all later levels.
@@ -349,13 +356,13 @@ const LATE_CONTENT_FLOOR := 2
 ## Surprise packs per shop, each of another kind.
 @export var shop_packs: int = 2
 ## Shop price to draw new offers; each reroll in the same shop costs one step more.
-@export var reroll_price: int = 20
-@export var reroll_price_step: int = 10
+@export var reroll_price: int = 15
+@export var reroll_price_step: int = 5
 ## Gold held per 1 gold of interest after a won fight, and the most interest per fight.
 @export var interest_step: int = 10
 @export var interest_max: int = 10
 ## Surprise pack of the shop: its price and how many cards you pick one of.
-@export var pack_price: int = 80
+@export var pack_price: int = 60
 @export var pack_options: int = 3
 
 

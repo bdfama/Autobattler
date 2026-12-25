@@ -17,8 +17,6 @@ var _charms: Array[CharmData] = []
 var _take: Callable
 var _body: VBoxContainer
 var _done: bool = false
-## Set: "Skip" calls this instead of RunState.skip_charm_offer (nothing is paid).
-var skip_action: Callable
 
 
 func setup(title: String, charms: Array[CharmData], take: Callable) -> CharmPicker:
@@ -87,7 +85,7 @@ func _show_choices() -> void:
 		yours.add_child(UiKit.heading("Yours", 20))
 		var bar := CharmBar.new().setup(false)
 		yours.add_child(bar)
-	var paid := 0 if skip_action.is_valid() else RunState.charm_skip_gold()
+	var paid := RunState.charm_skip_gold()
 	var skip := UiKit.button("Skip", _skip, 140) if paid == 0 \
 		else UiKit.icon_button("Skip", "coin", "+%d" % paid, UiKit.COIN_COLOR, _skip, 140)
 	skip.name = "Skip"
@@ -141,10 +139,6 @@ func _replace(index: int, seat: int) -> void:
 
 func _skip() -> void:
 	if _done:
-		return
-	if skip_action.is_valid():
-		skip_action.call()
-		_finish("")
 		return
 	var paid := RunState.skip_charm_offer()
 	if paid > 0:

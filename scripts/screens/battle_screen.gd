@@ -36,9 +36,12 @@ const JUMP_HEIGHT := 120.0
 const PLAYER_KEYS: Array[int] = [KEY_Q, KEY_W]
 ## The end of a fight: how long it stays quiet before the Victory screen, the shortest and the
 ## longest wait in all.
-const OUTRO_HOLD := 0.8
-const OUTRO_MIN := 1.2
+const OUTRO_HOLD := 0.45
+const OUTRO_MIN := 0.8
 const OUTRO_MAX := 6.0
+## The running part of a turn plays this much faster than the speed button says (the buttons
+## keep their names). The shows of an ultimate and a boss skill keep the button's speed.
+const TURN_PACE := 1.4
 const ENEMY_INFO_AT := Vector2(12, 56)
 ## Real seconds of one turn that count for the boss chest at most (a break doesn't ruin it).
 const MAX_TIMED_TURN_SECONDS := 90.0
@@ -2067,7 +2070,7 @@ func _brew(then_end: bool = false) -> void:
 	var recipe: RecipeData = plan["recipe"]
 	var note := RecipeKit.book().note_brew(plan["elements"])
 	var brew := RecipeBrew.new()
-	brew.speed = speed
+	brew.speed = pace()
 	brew.z_index = 20
 	var cost := recipes.respin_cost()
 	if cost > 0 and sim.purse >= cost:
@@ -2086,7 +2089,7 @@ func _brew(then_end: bool = false) -> void:
 			points.append(_token_center(unit.id))
 		var fx := RecipeFx.new()
 		_recipe_fx = fx
-		fx.speed = speed
+		fx.speed = pace()
 		fx.z_index = 5
 		add_child(fx)
 		fx.play(recipe, plan["elements"], points, true)
@@ -2321,7 +2324,7 @@ func _process(delta: float) -> void:
 	_number_left = maxf(_number_left - delta, 0.0)
 	_boss_fx.visible = _info == null # The enemy panel stops the show.
 	if _info == null and not preparing():
-		_boss_fx.advance(delta * speed)
+		_boss_fx.advance(delta * (speed if _boss_fx.holding() else pace()))
 	_ultimate.speed = speed
 	_ultimate.advance(delta * speed)
 	_own_marks.advance(delta)
@@ -2357,7 +2360,7 @@ func _process(delta: float) -> void:
 	_sync_preview()
 	if _busy():
 		return
-	var scaled := delta * speed * _time_scale
+	var scaled := delta * pace() * _time_scale
 	_fx_left = maxf(_fx_left - delta, 0.0)
 	if not sim.planning or _fx_left > 0.0:
 		_fusion.advance(scaled)
@@ -2417,7 +2420,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			_show_ultimate(event, events.slice(index + 1))
 			return # The rest is applied hit by hit.
 		if event["type"] == "spell" and not _ultimate.active():
-			_you_figure.cast(speed)
+			_you_figure.cast(pace())
 		if event["type"] == "spell" and not _ultimate.active() and _spell_fx(event, events.slice(index + 1)):
 			_after_events()
 			return # The rest is applied when the spell lands.
@@ -2447,10 +2450,10 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				if token != null:
 					var step: Vector2i = (event["cell"] - token.cell).abs()
 					var jump := maxi(step.x, step.y) > 1
-					token.play_walk(event["cell"], speed)
+					token.play_walk(event["cell"], pace())
 					token.cell = event["cell"]
 					token.remove_meta(&"jumping")
-					_glide(token, 0.15 / speed if jump else _step_time(event["unit"]))
+					_glide(token, 0.15 / pace() if jump else _step_time(event["unit"]))
 			"jump":
 				_on_jump(event)
 			"cast_walk":
@@ -2468,7 +2471,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_refresh_hand()
 			"attack":
 				if event["unit"] == "player":
-					_you_figure.attack(speed)
+					_you_figure.attack(pace())
 				_fusion.handle(event)
 				_bond_fx.handle(event)
 				var sound := _attack_sound(event["unit"])
@@ -2476,7 +2479,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_sound(sound, -8.0, 90)
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
-					token.play_attack(_cell_of(event["target"]), speed)
+					token.play_attack(_cell_of(event["target"]), pace())
 					_hurry_glide(token)
 					if not token.has_attack_sheet():
 						token.flash()
@@ -2599,11 +2602,11 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"ability":
 				var cinematic := with_shots and BossFx.is_boss(_unit_by_id(event["unit"])) and _tokens.has(event["unit"])
 				if event["unit"] == "player":
-					_you_figure.cast(speed)
+					_you_figure.cast(pace())
 					_you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
-					token.play_cast(Vector2i(-1, -1), speed)
+					token.play_cast(Vector2i(-1, -1), pace())
 					_hurry_glide(token)
 					var by := _unit_by_id(event["unit"])
 					token.set_mana(0, by.max_mana if by != null else 1)
@@ -2621,7 +2624,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_write(BossFx.log_line(event, _name_of(event["unit"])))
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
-					token.play_cast(Vector2i(-1, -1), speed)
+					token.play_cast(Vector2i(-1, -1), pace())
 					_hurry_glide(token)
 					if with_shots and BossFx.is_boss(_unit_by_id(event["unit"])):
 						_boss_cast(event, events.slice(index + 1))
@@ -2733,7 +2736,7 @@ func _fire_shot(event: Dictionary) -> Dictionary:
 	var fly := ShotFx.new()
 	_fx.add_child(fly)
 	fly.setup(picture, UiKit.element_color(unit.element), from,
-		_token_center.bind(target), _land_shot.bind(shot), size, delay, speed)
+		_token_center.bind(target), _land_shot.bind(shot), size, delay, pace())
 	return shot
 
 
@@ -2973,7 +2976,7 @@ func _on_trick(event: Dictionary) -> void:
 	_threats.show_fight(sim)
 	_threats.flash(event["id"])
 	if event["step"] in [&"curse", &"steal", &"freeze", &"lock", &"bomb"] and _tokens.has(leader):
-		_tokens[leader].play_cast(Vector2i(-1, -1), speed)
+		_tokens[leader].play_cast(Vector2i(-1, -1), pace())
 	match event["step"]:
 		&"curse":
 			_float_note(leader, "+1 %s" % rules.data.curse.display_name, ThreatPanel.TRICK_INK)
@@ -3214,9 +3217,15 @@ func _along_line(aim: Vector2, shape: CardData.AimShape, burst: Callable) -> voi
 			get_tree().create_timer(0.08 * i).timeout.connect(burst.bind(at, i))
 
 
+## How fast the turn plays: events, tokens, numbers and effects. The play seconds of the chest
+## rating stay real seconds.
+func pace() -> float:
+	return speed * TURN_PACE
+
+
 ## Real seconds between two steps of a unit, so that steps in a row join into one glide.
 func _step_time(unit_id: String) -> float:
-	return _unit_by_id(unit_id).move_ticks / float(BattleSim.TICKS_PER_SECOND) / speed
+	return _unit_by_id(unit_id).move_ticks / float(BattleSim.TICKS_PER_SECOND) / pace()
 
 
 ## Moves a token from where it is now to its cell at a steady pace. The walk ends if no
@@ -3225,7 +3234,7 @@ func _glide(token: UnitToken, time: float) -> void:
 	_stop_glide(token)
 	var tween := token.create_tween()
 	tween.tween_property(token, "position", _board.token_position(token, token.cell), time)
-	tween.tween_interval(1.0 / BattleSim.TICKS_PER_SECOND / speed)
+	tween.tween_interval(1.0 / BattleSim.TICKS_PER_SECOND / pace())
 	tween.tween_callback(token.stop_walk)
 	_glides[token.unit_id] = tween
 
@@ -3252,7 +3261,7 @@ func _on_jump(event: Dictionary) -> void:
 	token.set_meta(&"jumping", true)
 	var tween := token.create_tween()
 	tween.tween_method(func(share: float) -> void:
-		token.position = start.lerp(end, share) - Vector2(0, sin(share * PI) * JUMP_HEIGHT), 0.0, 1.0, JUMP_SECONDS / speed)
+		token.position = start.lerp(end, share) - Vector2(0, sin(share * PI) * JUMP_HEIGHT), 0.0, 1.0, JUMP_SECONDS / pace())
 	tween.tween_callback(func() -> void:
 		token.remove_meta(&"jumping")
 		_marks.puff(landing))
@@ -3267,7 +3276,7 @@ func _hurry_glide(token: UnitToken) -> void:
 	var tween: Tween = _glides.get(token.unit_id)
 	if tween != null and tween.is_running() \
 			and not token.position.is_equal_approx(_board.token_position(token, token.cell)):
-		_glide(token, 0.1 / speed)
+		_glide(token, 0.1 / pace())
 
 
 ## Status chips over a unit; the full names are in its tooltip.
@@ -3282,7 +3291,7 @@ func _show_statuses(unit_id: String) -> void:
 func _on_skill(event: Dictionary) -> void:
 	var caster: UnitToken = _tokens.get(event["unit"])
 	if caster != null:
-		caster.play_cast(_cell_of(event.get("target", "")), speed)
+		caster.play_cast(_cell_of(event.get("target", "")), pace())
 		_hurry_glide(caster)
 		var owner_unit := _unit_by_id(event["unit"])
 		caster.set_mana(0, owner_unit.max_mana if owner_unit != null else 1)
@@ -3290,7 +3299,7 @@ func _on_skill(event: Dictionary) -> void:
 	elif _from_you(event["unit"]):
 		if event["unit"] == "player":
 			_you_bar.set_mana(0, sim.commander.max_mana)
-		_you_figure.cast(speed)
+		_you_figure.cast(pace())
 		_you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 	var by := sim.find_unit(event["unit"])
 	if event.has("area") and by != null and by.team == BattleSim.Team.PLAYER:
@@ -3449,17 +3458,17 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 			var shown := signi(delta) * PlayerHp.to_hp(absi(delta))
 			_you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(shown), suffix], color, font_size)
 		if delta < 0:
-			_you_figure.hurt(speed)
+			_you_figure.hurt(pace())
 		return
 	var token: UnitToken = _tokens.get(unit_id)
 	var unit := sim.find_unit(unit_id)
 	if token != null and unit != null:
 		token.set_hp(hp, unit.max_hp)
 		if delta < 0:
-			token.take_hit(-delta, unit.max_hp, speed)
+			token.take_hit(-delta, unit.max_hp, pace())
 		if delta != 0:
 			# Long while you play your cards, shorter in a fast turn.
-			var seconds := UnitToken.NUMBER_TIME if sim.planning else maxf(UnitToken.NUMBER_TIME / speed, 0.6)
+			var seconds := UnitToken.NUMBER_TIME if sim.planning else maxf(UnitToken.NUMBER_TIME / pace(), 0.6)
 			_number_left = maxf(_number_left, seconds)
 			var text := "%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix]
 			if mega:
@@ -3555,7 +3564,7 @@ func _end_battle(event: Dictionary) -> void:
 	_plans.clear()
 	_intent_lines.show_arrows([])
 	if event["player_hp"] <= 0:
-		_you_figure.die(speed)
+		_you_figure.die(pace())
 	var team := sim.team_stats()
 	_stats.show_rows(team)
 	_stats.visible = false
@@ -3604,6 +3613,8 @@ func _end_battle(event: Dictionary) -> void:
 			sources, enemy_elements, CardDB.library, mult_best, RunState.current_encounter().kind,
 			_interest_after(), sim.mult.rows())
 		if won:
+			var kind := clampi(RunState.current_encounter().kind, 0, RunState.rules.fast_win_turns.size() - 1)
+			panel.show_fast_win(sim.turn, RunState.fast_gold(sim.turn), RunState.rules.fast_win_turns[kind] - 1)
 			panel.show_gold_parts(sim.gold_rows())
 		panel.name = "VictoryPanel"
 		panel.confirmed.connect(func() -> void:
@@ -3633,8 +3644,8 @@ func _interest_after() -> int:
 ## The effects of the last blow play out before the Victory screen.
 func _advance_outro(delta: float) -> void:
 	_outro_time += delta
-	_fusion.advance(delta * speed)
-	_bond_fx.advance(delta * speed)
+	_fusion.advance(delta * pace())
+	_bond_fx.advance(delta * pace())
 	var playing := _fx_hold or _number_left > 0.0 or _fx.get_child_count() > 0 or is_instance_valid(_recipe_fx) \
 		or _fusion.playing() or _bond_fx.playing() or _boss_fx.playing() or _ultimate.playing()
 	_outro_quiet = 0.0 if playing else _outro_quiet + delta

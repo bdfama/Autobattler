@@ -6,10 +6,6 @@
 [ext_resource type="Script" path="res://scripts/data/player_class_data.gd" id="4_jwgmo"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="5_2ir2t"]
 [ext_resource type="Resource" path="res://data/cards/heroes/wildspark.tres" id="6_8ov8c"]
-[ext_resource type="Resource" path="res://data/cards/heroes/cryo_frame.tres" id="7_fwuxe"]
-[ext_resource type="Resource" path="res://data/cards/heroes/bloom_engine.tres" id="8_48voe"]
-[ext_resource type="Resource" path="res://data/cards/heroes/nullwing.tres" id="9_8i4hq"]
-[ext_resource type="Resource" path="res://data/cards/heroes/briarwyn.tres" id="10_erjtx"]
 [ext_resource type="Resource" path="res://data/cards/skills/fire_attack.tres" id="11_d2qwg"]
 [ext_resource type="Resource" path="res://data/cards/skills/concussion.tres" id="12_1iwrn"]
 [ext_resource type="Resource" path="res://data/cards/skills/swift_strikes.tres" id="13_3718b"]
@@ -53,12 +49,14 @@ element = 3
 figure = ExtResource("20_figure")
 card_look = &"gold"
 max_hp = 100
+starting_gold = 100
 enemy_hp_per_act = Array[float]([0.9, 0.9, 0.88, 0.88])
 card_power_per_act = Array[float]([1.6, 3.0, 4.5, 6.5])
-starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("15_ce2g0"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("14_eprxc"), ExtResource("6_8ov8c"), ExtResource("7_fwuxe"), ExtResource("8_48voe"), ExtResource("9_8i4hq"), ExtResource("10_erjtx")])
+starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("15_ce2g0"), ExtResource("11_d2qwg"), ExtResource("12_1iwrn"), ExtResource("14_eprxc"), ExtResource("6_8ov8c")])
 deck_cards = 11
 deck_skills = 3
-deck_heroes = 5
+deck_heroes = 1
+hero_limit = 1
 own_cards = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike")])
 passive = SubResource("Resource_6q5rc")
 skills = Array[ExtResource("5_2ir2t")]([ExtResource("ps_commanders_strike"), ExtResource("ps_rally")])

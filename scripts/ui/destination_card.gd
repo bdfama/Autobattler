@@ -2,16 +2,16 @@ class_name DestinationCard
 extends Button
 ## One of the fights of a world on the map: role, picture, enemies, the rule of a boss and
 ## what you get. The next fight is raised and has the "Fight" button;
-## won ones are dimmed, later ones calmer. Pressing the card fights.
+## won ones are dimmed, later ones calmer. A world has three, centred by the map. Pressing the card fights.
 
 signal fight_chosen
 
-const WIDTH := 300.0
+const WIDTH := 360.0
 const HEIGHT := 468.0
 const RAISE := 8.0
 const PAD := 12.0
 const INNER := WIDTH - PAD * 2.0
-const PICTURE_HEIGHT := 112.0
+const PICTURE_HEIGHT := 128.0
 const FOOT := 44.0
 const DONE_DIM := Color(0.55, 0.6, 0.62)
 const LATER_DIM := Color(0.8, 0.84, 0.85)
@@ -104,6 +104,9 @@ func _shrink_picture(height: float) -> void:
 		if not child.has_meta("at"):
 			child.set_meta("at", child.position)
 		child.position = child.get_meta("at") + Vector2(0, roundf((height - PICTURE_HEIGHT) * 0.75))
+		if child.has_meta("feet"): # Enemies get smaller too, so their heads stay in.
+			child.pivot_offset = child.get_meta("feet")
+			child.scale = Vector2.ONE * height / PICTURE_HEIGHT
 
 
 ## Hides a part of the card; its words go to the card's tooltip.
@@ -368,10 +371,11 @@ func _add_enemies(window: Control, middle: Vector2) -> void:
 		var feet: Vector2 = middle + spots[i]
 		# In half steps, so the whole body stays inside the picture.
 		var times := clampf(floorf((feet.y - 4.0) / used.size.y * 2.0) / 2.0, 0.5, scale_by)
-		_picture(window, art, (feet - Vector2(used.get_center().x, used.end.y) * times).snappedf(2.0), times)
+		var at := (feet - Vector2(used.get_center().x, used.end.y) * times).snappedf(2.0)
+		_picture(window, art, at, times).set_meta("feet", feet - at)
 
 
-func _picture(parent: Control, texture: Texture2D, at: Vector2, times: float) -> void:
+func _picture(parent: Control, texture: Texture2D, at: Vector2, times: float) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -380,3 +384,4 @@ func _picture(parent: Control, texture: Texture2D, at: Vector2, times: float) ->
 	rect.position = at
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(rect)
+	return rect
