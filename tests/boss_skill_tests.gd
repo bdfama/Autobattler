@@ -88,6 +88,7 @@ func _log(sim: BattleSim, turns: int) -> Array:
 		unit.hp = unit.max_hp
 	for i in turns:
 		var turn := sim.turn
+		sim.boss_skills.boss.hp = sim.boss_skills.boss.max_hp # The boss stays until the last turn.
 		var coming := sim.boss_skills.next()
 		var events := sim.run_turn()
 		for event in events:

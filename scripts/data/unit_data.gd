@@ -37,7 +37,7 @@ static var attack_tempo: float = 1.0
 @export_group("Combat stats")
 ## Chance in percent that a basic attack is a critical hit (rules.crit_multiplier damage).
 @export_range(0, 100) var crit_chance: int = 5
-## Block at the start of the fight: hits it stops.
+## Block at the start of the fight: skills it stops.
 @export_range(0, 10) var block: int = 0
 
 @export_group("Hero")

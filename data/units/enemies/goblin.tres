@@ -6,6 +6,7 @@
 [ext_resource type="Resource" path="res://data/cards/curses/dead_weight.tres" id="3_pkh7j"]
 [ext_resource type="Script" path="res://scripts/data/effects/add_curse_card_effect.gd" id="4_tc5tf"]
 [ext_resource type="Texture2D" path="res://art/units/goblin/south.png" id="9_art"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x_damage"]
 
 [sub_resource type="Resource" id="Resource_ybphg"]
 script = ExtResource("4_tc5tf")
@@ -17,6 +18,11 @@ status = 4
 turns = 1.0
 turns_per_level = 0.2
 
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("x_damage")
+amount = 24.0
+per_level = 0.0
+
 [resource]
 script = ExtResource("2_vc1sk")
 id = &"goblin"
@@ -25,6 +31,6 @@ element = 2
 art = ExtResource("9_art")
 max_hp = 60
 ability_name = "Dirty Trick"
-ability_mana = 60
-ability_effects = Array[ExtResource("1_rwtiv")]([SubResource("Terms_1"), SubResource("Resource_ybphg")])
+ability_mana = 90
+ability_effects = Array[ExtResource("1_rwtiv")]([SubResource("Hit"), SubResource("Terms_1"), SubResource("Resource_ybphg")])
 crit_chance = 10

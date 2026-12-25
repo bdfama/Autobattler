@@ -313,7 +313,7 @@ func _test_charge() -> void:
 	t.check(sim.is_holding(two), "two turns: ready in turn 3")
 	var fresh := _sim()
 	fresh.start()
-	t.check(fresh.units.all(func(u: BattleUnit) -> bool: return u.max_mana <= 0 or u.mana < 100), "no skill is ready in turn 1")
+	t.check(fresh.units.all(func(u: BattleUnit) -> bool: return u.max_mana <= 0 or u.mana < u.max_mana), "no skill is ready in turn 1")
 	var stunned := _sim()
 	stunned.hold_skills = true
 	stunned.start()

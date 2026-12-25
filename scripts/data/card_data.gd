@@ -80,7 +80,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var bonus_strength: int = 0
 ## Percent of the max HP of the holder.
 @export var bonus_hp_percent: int = 0
-## Block at the start of a fight, percent of max HP.
+## Block at the start of a fight, the same at every level.
 @export var bonus_block: int = 0
 ## Points of Thorns at the start of a fight.
 @export var bonus_thorns: int = 0
@@ -263,7 +263,7 @@ func linger_text(level: int = 1) -> String:
 		elif effect is HealEffect:
 			parts.append("%d healing at the end of each turn to heroes in it" % (effect as HealEffect).get_amount(level - 1))
 		elif effect is BlockEffect:
-			parts.append("%d Block at the end of each turn to heroes in it" % (effect as BlockEffect).get_amount(level - 1))
+			parts.append("1 Block at the end of each turn to heroes in it")
 	return "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
 
 
@@ -325,7 +325,7 @@ func _item_description(level: int) -> String:
 	if bonus_hp_percent != 0:
 		parts.append("%+d%% HP" % (bonus_hp_percent * level))
 	if bonus_block != 0:
-		parts.append("start with %d Block" % (bonus_block * level))
+		parts.append("start with %d Block" % bonus_block)
 	if bonus_thorns != 0:
 		parts.append("start with %d Thorns" % (bonus_thorns * level))
 	if bonus_attacks != 0.0:

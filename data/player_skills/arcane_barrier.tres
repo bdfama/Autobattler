@@ -5,17 +5,23 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/oceanic_sovereign.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/gain_energy_effect.gd" id="gain_energy_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x_stat_mod"]
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("block_effect")
-amount = 2
-per_level = 1.0
 target = 3
 player_text = true
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("gain_energy_effect")
 amount = 1
+
+[sub_resource type="Resource" id="More_1"]
+script = ExtResource("x_stat_mod")
+stats = {"taken": -15.0}
+turns = 1.0
+growth = 0.5
+target = 11
 
 [resource]
 script = ExtResource("c")
@@ -28,5 +34,5 @@ rarity = 2
 cost = 0
 art = ExtResource("a")
 flavor_text = "Spare energy, turned into a wall."
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("More_1")])
 in_reward_pool = false

@@ -9,7 +9,7 @@
 
 [sub_resource type="Resource" id="Resource_0"]
 script = ExtResource("3_damage")
-amount = 26
+amount = 36
 per_level = 0
 target = 2
 
@@ -37,5 +37,5 @@ max_hp = 708
 attack = 20
 attack_interval = 1.3
 ability_name = "Gaze of the Heavens"
-ability_mana = 50
+ability_mana = 60
 ability_effects = Array[ExtResource("1_effect")]([SubResource("Resource_0"), SubResource("Terms_1"), SubResource("Resource_2")])

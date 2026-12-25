@@ -223,7 +223,7 @@ func _chain_blink(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[
 		core._hit(sim, made, [next] as Array[BattleUnit], "damage_power")
 	if unit.is_alive():
 		core.step(sim, made, "home", [unit], [unit.cell])
-		sim.gain_block(unit, int(made["data"].value("block")))
+		sim.gain_block(unit)
 	return hit
 
 

@@ -8,7 +8,7 @@
 
 [sub_resource type="Resource" id="Resource_0"]
 script = ExtResource("3_damage")
-amount = 16
+amount = 38
 per_level = 0
 
 [sub_resource type="Resource" id="Terms_1"]
@@ -28,5 +28,5 @@ attack = 12
 attack_interval = 1.0
 move_interval = 0.4
 ability_name = "Thunder Bite"
-ability_mana = 60
+ability_mana = 90
 ability_effects = Array[ExtResource("1_effect")]([SubResource("Resource_0"), SubResource("Terms_1")])

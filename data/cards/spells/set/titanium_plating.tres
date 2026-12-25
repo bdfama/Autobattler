@@ -8,8 +8,13 @@
 
 [sub_resource type="Resource" id="Spec_1"]
 script = ExtResource("block_effect")
-amount = 1
-per_level = 0.5
+target = 4
+
+[sub_resource type="Resource" id="More_1"]
+script = ExtResource("stat_mod_effect")
+stats = {"strength": 12.0}
+turns = 2.0
+growth = 0.5
 target = 4
 
 [resource]
@@ -23,6 +28,6 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Grants a sturdy Block."
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Spec_1")])
+effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("More_1")])
 aim_radius = 0.9
 aim_shape = 1

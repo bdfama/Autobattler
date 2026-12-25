@@ -64,11 +64,18 @@ func name_of(id: StringName) -> String:
 
 ## A boss eats the last brewed recipe, else the first known one; &"" when there is none left.
 func tear_out() -> StringName:
+	var id := next_eaten()
+	if id != &"":
+		eaten.append(id)
+	return id
+
+
+## The recipe tear_out() would take; empty when there is none left.
+func next_eaten() -> StringName:
 	var candidates: Array[StringName] = [_last_brewed]
 	candidates.append_array(known)
 	for id in candidates:
 		if id != &"" and not eaten.has(id) and name_of(id) != "":
-			eaten.append(id)
 			return id
 	return &""
 
@@ -292,11 +299,13 @@ func brew() -> bool:
 	sim._no_marks = true
 	# The hit gets the amount before the Mult, so healing and reflects from it stay without it.
 	sim._mult_override = plan["mult"]
+	var outer_skill := sim.begin_skill()
 	for foe in targets:
 		sim.deal_damage(you, foe, plan["base"])
 	sim._mult_override = -1.0
 	if recipe != null:
 		_hit_extras(sim, recipe, targets)
+	sim.end_skill(outer_skill)
 	sim._current_element = previous[0]
 	sim._magic = previous[1]
 	sim._caster = previous[2]

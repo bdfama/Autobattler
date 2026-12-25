@@ -1,14 +1,15 @@
 # Twelve terms (Davy, 2026-12-24): how the old rules were converted
 
 **Newer rules (Davy, 2026-12-24 evening) replace what is below where they differ:**
-- Block counts hits: 1 Block turns 1 attack into 0. Your side holds at most 3 per unit (`rules.max_block`). Sources give 1-4, never a percentage. Overheal gives 1, once per turn.
+- **Block (Davy, 2026-12-25)**: 1 Block stops one whole skill or card for that unit: every hit and every debuff of it. Basic attacks go through and use none.
+  Every source gives exactly 1, a unit (also an enemy) holds at most 3 (`rules.max_block`). Upgrades of Block cards give something else: Thorns, healing, Strength,
+  less damage taken. Enemies: small basic attacks (about 5-10% of a hero), a skill is the big hit (about 40-70%), seen one planning turn ahead.
 - Burn: 3 HP per point when the turn ends, then gone. Poison: 1 HP per point, then 1 point less; 3% more damage taken per point (at most 45%),
   because there is no DEF or MR to lower. Regen: 2 HP per point, then 1 less.
 - Silence is a term again (Power is out): no skill progress for its turns. Water hero skills give it, Earth ones a Stun of half a turn or Weak, Dark ones Weak.
 - Everything that lasts is counted in turns and works once when the turn ends; the totals per turn stayed the same.
 - Choices: only hard shells keep Block among the enemies (marble sentinel, coil golem, lava golem, elder treant, first champion, void lich, shade knight, slime,
-  hollow queen, worldeater); the others got more HP, and so did the hero classes. Sentinel starts with 2, Warrior and Cleric with 1; skills of Sentinel and
-  Cleric give 1 more. Bog Witch poisons with her skill only, not with every hit. Overheat is free when the hero makes a kill in that turn.
+  hollow queen, worldeater); the others got more HP, and so did the hero classes. Sentinel, Warrior and Cleric start with 1. Bog Witch poisons with her skill only, not with every hit. Overheat is free when the hero makes a kill in that turn.
 
 Later that day Power was removed (Davy: "zegt me niks kan weg").
 Goal: every text AND rule uses only 12 terms, one meaning, one way of counting: `scripts/data/terms.gd` (spec of the words).

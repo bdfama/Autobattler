@@ -5,7 +5,7 @@ extends Effect
 enum Mode {
 	LAST_ORDER, ## A fallen hero gets up with `amount`% HP for `turns`.
 	THORNS, ## `amount` Thorns on You until you are hit.
-	SHIELD_WALL, ## `amount` block for the front row, or the front-most heroes.
+	SHIELD_WALL, ## 1 Block and `amount` Thorns for the front row, or the front-most heroes.
 	ECHO, ## The next spell from the hand goes off twice.
 	WHOLE_FIELD, ## The next aimed spell from the hand has no edge.
 }
@@ -32,7 +32,8 @@ func apply(sim: BattleSim, _source: BattleUnit, level: int, _focus: BattleUnit =
 			sim.skill_rules.guard(sim, get_amount(level))
 		Mode.SHIELD_WALL:
 			for unit in _front_row(sim):
-				sim.gain_block(unit, get_amount(level))
+				sim.gain_block(unit)
+				sim.add_status(unit, BattleUnit.Status.THORNS, get_amount(level))
 		Mode.ECHO:
 			sim.skill_rules.arm_echo()
 		Mode.WHOLE_FIELD:
@@ -60,7 +61,7 @@ func describe(level: int) -> String:
 		Mode.THORNS:
 			return "Gain %d Thorns until you are hit" % get_amount(level)
 		Mode.SHIELD_WALL:
-			return "Give your front row %d Block" % get_amount(level)
+			return "Give your front row 1 Block and %d Thorns" % get_amount(level)
 		Mode.ECHO:
 			return "Your next spell goes off twice"
 	return "Your next spell hits the whole field"

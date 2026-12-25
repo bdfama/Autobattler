@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="2_wmed7"]
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="3_dqamf"]
 [ext_resource type="Texture2D" path="res://art/units/elder_treant/south.png" id="9_art"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x_damage"]
 
 [sub_resource type="Resource" id="Resource_sqj06"]
 script = ExtResource("2_wmed7")
@@ -18,12 +19,18 @@ stacks = 4
 per_level = 0
 target = 2
 
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("x_damage")
+amount = 30.0
+per_level = 0.0
+target = 2
+
 [resource]
 script = ExtResource("3_dqamf")
 id = &"elder_treant"
 display_name = "Elder Treant"
 element = 2
-block = 2
+block = 1
 art = ExtResource("9_art")
 board_scale = 1.5
 unit_class = 1
@@ -32,5 +39,5 @@ attack = 18
 attack_interval = 1.4
 on_hit_effects = Array[ExtResource("1_sc3ll")]([SubResource("Resource_sqj06")])
 ability_name = "Strangling Roots"
-ability_mana = 50
-ability_effects = Array[ExtResource("1_sc3ll")]([SubResource("Terms_1")])
+ability_mana = 60
+ability_effects = Array[ExtResource("1_sc3ll")]([SubResource("Hit"), SubResource("Terms_1")])

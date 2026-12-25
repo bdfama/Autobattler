@@ -133,7 +133,9 @@ func _cast(sim: BattleSim, skill: BossSkillData) -> void:
 	sim._caster = boss
 	sim._source = sim._cast_source(boss, &"hero_skill", skill.id, skill.display_name)
 	casting = true
+	var outer_skill := sim.begin_skill()
 	call("_" + String(skill.id), sim, skill)
+	sim.end_skill(outer_skill)
 	casting = false
 	sim._current_element = previous[0]
 	sim._magic = previous[1]
@@ -183,12 +185,7 @@ func _eat_recipe(sim: BattleSim, skill: BossSkillData) -> void:
 
 
 func _magma_breath(sim: BattleSim, skill: BossSkillData) -> void:
-	var targets := _heroes(sim)
-	var row := 1000
-	for unit in targets:
-		if not unit.is_commander:
-			row = mini(row, absi(unit.cell.y - boss.cell.y))
-	targets.assign(targets.filter(func(u: BattleUnit) -> bool: return u.is_commander or absi(u.cell.y - boss.cell.y) == row))
+	var targets := _nearest_row(sim)
 	_begin(sim, skill, targets)
 	for target in targets:
 		_hit(sim, skill, target)
@@ -223,7 +220,7 @@ func _cold_grip(sim: BattleSim, skill: BossSkillData) -> void:
 	var target := _strongest(sim)
 	_begin(sim, skill, [target])
 	_hit(sim, skill, target)
-	if not target.is_commander:
+	if not target.is_commander and not sim.is_stopped(target):
 		sim.stun(target, int(skill.value("turns")) * sim.turn_ticks())
 
 
@@ -249,10 +246,7 @@ func _kaleidoscope(sim: BattleSim, skill: BossSkillData) -> void:
 
 
 func _toxic_bloom(sim: BattleSim, skill: BossSkillData) -> void:
-	var targets: Array[BattleUnit] = []
-	for unit in sim.living(BattleSim.Team.PLAYER) + ([sim.commander] as Array[BattleUnit]):
-		if unit.get_status(BattleUnit.Status.POISON) > 0:
-			targets.append(unit)
+	var targets := _poisoned(sim)
 	_begin(sim, skill, targets, NONE if targets.is_empty() else &"")
 	for target in targets:
 		var stacks := target.get_status(BattleUnit.Status.POISON)
@@ -281,6 +275,50 @@ func _begin(sim: BattleSim, skill: BossSkillData, targets: Array, result: String
 
 func _hit(sim: BattleSim, skill: BossSkillData, target: BattleUnit, times: int = 1) -> void:
 	sim.deal_damage(boss, target, boss.attack * skill.value("power") / 100.0 * times)
+
+
+## Who the skill of this turn hits and how many times its power, for the player to see: [[unit, times]].
+func planned_hits(sim: BattleSim, skill: BossSkillData) -> Array[Array]:
+	var hits: Array[Array] = []
+	match skill.id:
+		&"duel", &"cold_grip":
+			hits.append([_strongest(sim), 1])
+		&"magma_breath":
+			for unit in _nearest_row(sim):
+				hits.append([unit, 1])
+		&"molten_shell":
+			for unit in _heroes(sim):
+				hits.append([unit, 1])
+		&"eat_recipe":
+			for unit in (_heroes(sim) if sim.recipes.next_eaten() == &"" else ([] as Array[BattleUnit])):
+				hits.append([unit, 1])
+		&"last_toll":
+			var closed := sim.boss_rules.closed_hands() if sim.boss_rules != null else 0
+			for unit in (_heroes(sim) if closed > 0 else ([] as Array[BattleUnit])):
+				hits.append([unit, closed])
+		&"toxic_bloom":
+			for unit in _poisoned(sim):
+				hits.append([unit, mini(unit.get_status(BattleUnit.Status.POISON), int(skill.value("stacks")))])
+	return hits
+
+
+## The heroes in the row nearest to the boss.
+func _nearest_row(sim: BattleSim) -> Array[BattleUnit]:
+	var targets := _heroes(sim)
+	var row := 1000
+	for unit in targets:
+		if not unit.is_commander:
+			row = mini(row, absi(unit.cell.y - boss.cell.y))
+	targets.assign(targets.filter(func(u: BattleUnit) -> bool: return u.is_commander or absi(u.cell.y - boss.cell.y) == row))
+	return targets
+
+
+func _poisoned(sim: BattleSim) -> Array[BattleUnit]:
+	var targets: Array[BattleUnit] = []
+	for unit in sim.living(BattleSim.Team.PLAYER) + ([sim.commander] as Array[BattleUnit]):
+		if unit.get_status(BattleUnit.Status.POISON) > 0:
+			targets.append(unit)
+	return targets
 
 
 ## Every hero; You when there is none.

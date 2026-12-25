@@ -14,7 +14,6 @@ const PHASE_TURNS := 2
 const THIEF_MANA := 6
 const CORE_SHARE := 0.7
 const REAPER_HEAL := 0.2
-const GUARD_BLOCK := 2
 
 ## Heroes that fight on (Last Stand).
 var _standing: Array[BattleUnit] = []
@@ -109,7 +108,7 @@ func guard(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) 
 		sim.lose_hp(hero, amount, "Guard", source)
 		if hero.is_alive() and not sim.finished:
 			_with_source(sim, hero, &"guardian", func() -> void:
-				sim.gain_block(hero, GUARD_BLOCK))
+				sim.gain_block(hero))
 		return true
 	return false
 

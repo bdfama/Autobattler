@@ -111,7 +111,7 @@ func _pulse(sim: BattleSim, area: Dictionary) -> void:
 			elif effect is HealEffect:
 				sim.spell_heal(unit, int(round((effect as HealEffect).exact_amount(level) * float(part["factor"]))))
 			elif effect is BlockEffect:
-				sim.gain_block(unit, int(round((effect as BlockEffect).exact_amount(level) * float(part["factor"]))))
+				sim.gain_block(unit)
 	sim._spell = spell
 	sim._source = source
 	sim._caster = caster

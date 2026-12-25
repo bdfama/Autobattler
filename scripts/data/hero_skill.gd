@@ -36,15 +36,15 @@ const DEFAULT_PICKS: Array = [[0, 1, 2], [3, 4, 5], [6, 9, 10], [11, 12, 14]]
 
 ## damage: power on enemies in the skill's shape ("area": the larger version of it).
 ## status: turns of Weak, Shock and Silence (Stun: STUN_TURNS), or `dot` power for Burn and Poison.
-## shield: Block for the support reach (+1 from level 3). heal: power on the support reach. mana: for the support reach. buff: "self" or
+## shield: 1 Block for the support reach. heal: power on the support reach. mana: for the support reach. buff: "self" or
 ## "allies" (support reach). sap: turns of Weak for the target. trigger: sets off a mark
 ## without cooldown. amplify: that reaction at full strength. cleanse: all heroes lose the status.
 const TEMPLATES: Array[Dictionary] = [
 	{"damage": 2.0},
 	{"damage": 0.7, "status": 1, "dot": 1.4},
-	{"buff": "self", "shield": 2},
+	{"buff": "self", "shield": true},
 	{"damage": 1.6, "status": 1, "dot": 0.8},
-	{"shield": 2},
+	{"shield": true, "heal": 0.5},
 	{"heal": 0.9, "mana": 12},
 	{"damage": 3.0, "trigger": true},
 	{"damage": 0.8, "status": 1, "dot": 1.5, "buff": "self"},
@@ -52,7 +52,7 @@ const TEMPLATES: Array[Dictionary] = [
 	{"damage": 0.8, "status": 1, "dot": 0.6, "heal": 1.6},
 	{"damage": 1.9, "area": true, "status": 1, "dot": 0.7},
 	{"damage": 3.6, "trigger": true, "amplify": true},
-	{"shield": 1, "buff": "allies"},
+	{"shield": true, "buff": "allies"},
 	{"damage": 1.9, "status": 1, "dot": 1.2},
 	{"damage": 2.1, "area": true, "status": 1, "dot": 0.8},
 	{"heal": 1.6, "mana": 15, "cleanse": true},
@@ -137,16 +137,11 @@ static func default_detonate(level: int) -> int:
 	return DETONATES[1] if level >= 4 else DETONATES[0]
 
 
-## Block of the shield of skill `index`.
-static func shield_count(hero_class: HeroClassData, index: int, level: int) -> int:
-	return int(TEMPLATES[index]["shield"]) + hero_class.skill_block + (1 if level >= 3 else 0)
-
-
 ## Points (Crit: percent) of a buff. `share` is the part of the power each target gets.
 static func buff_amount(buff: Buff, level: int, power: float = 0.0, share: float = 1.0) -> int:
 	match buff:
 		Buff.BLOCK:
-			return 2 if level >= 3 else 1
+			return 1
 		Buff.REGEN:
 			return dot_stacks(power * BUFF_POWER * share, BattleUnit.Status.REGEN)
 		Buff.THORNS:
@@ -154,7 +149,7 @@ static func buff_amount(buff: Buff, level: int, power: float = 0.0, share: float
 	return int(round(BUFF_AMOUNTS.get(buff, 0) * (1.0 + 0.25 * (level - 1))))
 
 
-## "+24 Strength", "+20% Crit", "60 Block".
+## "+24 Strength", "+20% Crit", "1 Block".
 static func buff_text(buff: Buff, value: int) -> String:
 	match buff:
 		Buff.STRENGTH:
@@ -238,7 +233,7 @@ static func describe_short(unit: UnitData, index: int, level: int, power: float)
 	if skill.has("status") and status != NO_STATUS:
 		parts.append("%d %s" % [dot_stacks(power * skill["dot"] * share * share, status), BattleUnit.STATUS_NAMES[status]] if is_dot(status) else "%s for %s" % [BattleUnit.STATUS_NAMES[status], GameRules.duration_text(status_turns(status, skill["status"], share))])
 	if skill.has("shield"):
-		parts.append("%d Block" % shield_count(hero_class, index, level))
+		parts.append("1 Block")
 	if skill.has("heal"):
 		parts.append("heal %d" % amount(power, skill["heal"], hero_class.support_share))
 	if skill.has("buff"):
@@ -271,7 +266,7 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		parts.append("Always sets off its mark")
 	var support: String = HeroClassData.REACH_TEXT[hero_class.support_reach]
 	if skill.has("shield"):
-		parts.append("Give %d Block to %s" % [shield_count(hero_class, index, level), support])
+		parts.append("Give 1 Block to %s" % support)
 	if skill.has("heal"):
 		parts.append("Heal %d on %s" % [amount(power, skill["heal"], hero_class.support_share), support])
 	if skill.has("mana"):

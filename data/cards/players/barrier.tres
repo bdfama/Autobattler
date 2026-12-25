@@ -4,13 +4,18 @@
 [ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="2_djgmt"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_g00cg"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/barrier.png" id="art"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x_stat_mod"]
 
 [sub_resource type="Resource" id="Resource_u5t0a"]
 script = ExtResource("2_djgmt")
-amount = 3
-per_level = 0.5
 target = 3
 player_text = true
+
+[sub_resource type="Resource" id="More_1"]
+script = ExtResource("x_stat_mod")
+stats = {"taken": -20.0}
+turns = 1.0
+target = 11
 
 [resource]
 script = ExtResource("3_g00cg")
@@ -19,5 +24,5 @@ display_name = "Barrier"
 kind = 3
 element = 1
 combo_type = 1
-effects = Array[ExtResource("1_vhjp6")]([SubResource("Resource_u5t0a")])
+effects = Array[ExtResource("1_vhjp6")]([SubResource("Resource_u5t0a"), SubResource("More_1")])
 art = ExtResource("art")

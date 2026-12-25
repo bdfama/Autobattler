@@ -87,6 +87,10 @@ var max_mana: int = 0 ## 0 = no ability.
 var charge_factor: float = 1.0 ## Of the bar's size (relics and buff tiles).
 var charge_rate: float = 1.0 ## Of the charge per turn (buff tiles).
 var charge_carry: int = 0 ## Charge above a full bar, the start of the next one.
+## What the damage of its skills is multiplied by (enemies: GameRules.enemy_skill_start / _end).
+var skill_factor: float = 1.0
+## Random targets of its next skill, drawn when the planning starts so that the player sees them (EnemyPlans).
+var skill_aims: Array[BattleUnit] = []
 var ability_name: String = ""
 var ability_effects: Array[Effect] = []
 ## Equipped skills and fused combos, cast with the ability:

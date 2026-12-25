@@ -1,11 +1,11 @@
 class_name BlockShields
 extends Control
 ## Everything Block looks like. While Block is an amount (`block_is_hits` false): a shield icon
-## with the number, and a strip on the HP bar. While it is the number of attacks stopped: one
+## with the number, and a strip on the HP bar. While it is the number of skills stopped: one
 ## small pixel shield each (above MAX_SHOWN one shield "x7"). A used shield flashes and falls,
 ## a new one pops in. Looks only, on its own clock (advance).
 
-## The sim still counts Block as an amount. Set to true when it counts attacks stopped.
+## Block is the number of skills stopped; false is the old drawing of an amount.
 const BLOCK_IS_HITS := true
 const MAX_SHOWN := 5
 const BREAK_SECONDS := 0.5
@@ -66,7 +66,7 @@ static func yours(block: int) -> int:
 static func tip(block: int) -> String:
 	if not block_is_hits:
 		return "Block %d" % block
-	return "Block: stops the next %s" % ("attack" if block == 1 else "%d attacks" % block)
+	return "Block: stops the next %s" % ("skill" if block == 1 else "%d skills" % block)
 
 
 func set_count(block: int) -> void:

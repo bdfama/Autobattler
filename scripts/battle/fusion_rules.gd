@@ -500,14 +500,14 @@ func note_taken(target: BattleUnit, amount: int) -> void:
 
 
 ## A hit about to land: swallowed, reduced or taken over by another hero. Returns what is left.
-func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> int:
+func incoming(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, basic: bool) -> int:
 	if swallows(sim, source, target, amount):
 		return 0
-	return redirected(sim, source, target, reduced(target, amount))
+	return redirected(sim, source, target, reduced(target, amount), not basic)
 
 
-## Moon Bond: the bonded hero takes it, block first, and never dies of it.
-func redirected(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int) -> int:
+## Moon Bond: the bonded hero takes it (a skill meets its Block) and never dies of it.
+func redirected(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, skill: bool = false) -> int:
 	if _floored != null or amount <= 0:
 		return amount
 	for effect in _active:
@@ -516,7 +516,7 @@ func redirected(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 		var taker: BattleUnit = effect["unit"]
 		if not taker.is_alive() or is_hidden(taker):
 			continue
-		var blocked := BattleSim.take_block(taker, amount)
+		var blocked := sim.take_block(taker, amount) if skill else 0
 		note_taken(taker, blocked)
 		step(sim, effect["cast"], "redirect", [target], [target.cell])
 		if amount > blocked:
@@ -658,8 +658,9 @@ func summon(sim: BattleSim, unit_name: String, element: CardData.Element, center
 
 
 ## Damage and HP loss on a summoned unit: none of the rules for heroes apply.
-func hurt_summon(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, cause: String = "") -> void:
-	var blocked := BattleSim.take_block(target, amount) if cause == "" else 0
+func hurt_summon(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: int, cause: String = "",
+		basic: bool = false) -> void:
+	var blocked := sim.take_block(target, amount) if cause == "" and not basic else 0
 	var lost := mini(amount - blocked, target.hp)
 	target.hp -= lost
 	# What heroes still do to a taken-over enemy (Burn, Poison) stays credited to them.

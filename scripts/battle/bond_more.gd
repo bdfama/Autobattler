@@ -57,7 +57,7 @@ static func _spare_parts(bonds: BondRules, sim: BattleSim, made: Dictionary) -> 
 	var given: Dictionary = {}
 	for holder in holders:
 		var before := holder.block
-		sim.gain_block(holder, int(made["data"].value("block")))
+		sim.gain_block(holder)
 		given[holder] = holder.block - before
 	bonds._last(sim, made, &"spare", turns)["given"] = given
 

@@ -4,11 +4,17 @@
 [ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="2_unit"]
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_status"]
 [ext_resource type="Texture2D" path="res://art/units/sparkmite/south.png" id="9_art"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x_damage"]
 
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("3_status")
 status = 10
 turns = 1.0
+
+[sub_resource type="Resource" id="Hit"]
+script = ExtResource("x_damage")
+amount = 20.0
+per_level = 0.0
 
 [resource]
 script = ExtResource("2_unit")
@@ -22,6 +28,6 @@ attack = 8
 attack_interval = 1.0
 move_interval = 0.4
 ability_name = "Static Nip"
-ability_mana = 50
-ability_effects = Array[ExtResource("1_effect")]([SubResource("Terms_1")])
+ability_mana = 90
+ability_effects = Array[ExtResource("1_effect")]([SubResource("Hit"), SubResource("Terms_1")])
 crit_chance = 10

@@ -90,7 +90,11 @@ var _tag: Label
 var _hover_unit: BattleUnit
 var _plate: PlateArt
 var _meter: EnergyMeter
+const YOU_INTENT_UP := 96.0 ## Over the chest of the Player figure.
 var _you_bar: YouBar
+var _you_intent: IntentTag ## The skills that come for You.
+var _intent_lines: IntentLines
+var _plans: Dictionary = {} ## EnemyPlans.all() of this planning turn.
 var _you_figure: PlayerFigure
 ## Aiming a card from the hand. The fight stands still meanwhile.
 var _aim: SpellAim
@@ -362,6 +366,13 @@ func _build_ui() -> void:
 	_team.equip_screen.start_pressed.connect(_start_fight)
 	_team.equip_screen.merge_pressed.connect(_open_spell_merge)
 
+	_intent_lines = IntentLines.new()
+	_intent_lines.z_index = 3
+	add_child(_intent_lines)
+	_you_intent = IntentTag.new()
+	_you_intent.name = "YouIntent"
+	_you_intent.z_index = 3
+	add_child(_you_intent)
 	_range = RangeArea.new()
 	_board.add_floor(_range)
 	_aim = SpellAim.new().setup(_board, _you_bar, _hand_view, _tokens)
@@ -1194,6 +1205,7 @@ func _sync_hover() -> void:
 	var control := get_viewport().gui_get_hovered_control()
 	var target := hover_target(control)
 	light(target)
+	_show_arrows(target)
 	var pointing := control if not target.is_empty() else null
 	if pointing == _hand_cursor:
 		return
@@ -1304,7 +1316,7 @@ func _after_events() -> void:
 	_mult_view.refresh(sim.mult)
 	_charm_bar.update_fight()
 	_show_cards()
-	_show_cast_marks()
+	_show_intents()
 	_preview_key.clear()
 	if _info != null:
 		var shown := _unit_by_id(_info.unit_id)
@@ -2157,7 +2169,7 @@ func _process(delta: float) -> void:
 			for unit in sim.units:
 				_show_statuses(unit.id)
 			_refresh_from_commander()
-		_show_cast_marks()
+		_show_intents()
 	_show_turn()
 	_sync_preview()
 	if _busy():
@@ -2948,6 +2960,11 @@ func _cell_of(unit_id: String) -> Vector2i:
 	return token.cell if token != null else Vector2i(-1, -1)
 
 
+## The same on the screen.
+func _token_point(unit_id: String) -> Vector2:
+	return _fx.to_global(_token_center(unit_id))
+
+
 func _token_center(unit_id: String) -> Vector2:
 	if _from_you(unit_id):
 		return _fx.to_local(_you_figure.chest())
@@ -3153,7 +3170,10 @@ func _end_battle(event: Dictionary) -> void:
 	_clear_queued()
 	_hand_count.visible = false
 	for token: UnitToken in _tokens.values():
-		token.set_cast_mark("")
+		token.set_intent([])
+	_you_intent.show_parts([])
+	_plans.clear()
+	_intent_lines.show_arrows([])
 	if event["player_hp"] <= 0:
 		_you_figure.die(speed)
 	var team := sim.team_stats()
@@ -3300,17 +3320,33 @@ func close_enemy() -> void:
 	_info = null
 
 
-## Marks the enemies whose ability fires when this turn ends.
-func _show_cast_marks() -> void:
+## While you plan: over every enemy what it does this turn, over your units and You the skills that come for them.
+## Gone while the turn runs.
+func _show_intents() -> void:
 	if sim == null or phase != Phase.FIGHT:
 		return
+	_plans = EnemyPlans.all(sim) if sim.planning and not _busy() else {}
+	var coming := EnemyPlans.skills_on(_plans)
 	for unit in sim.units:
 		var token: UnitToken = _tokens.get(unit.id)
-		if token == null or unit.team != BattleSim.Team.ENEMY:
-			continue
-		var soon := unit.is_alive() and unit.max_mana > 0 and unit.stun_ticks <= 0 \
-			and FightCards.turns_left(sim, unit) <= 1
-		token.set_cast_mark("%s fires at the end of this turn" % EnemyInfo.ability_of(unit)["name"] if soon else "")
+		if token != null:
+			token.set_intent(IntentTag.of_plan(_plans.get(unit.id, {})) if unit.team == BattleSim.Team.ENEMY
+				else IntentTag.of_incoming(coming.get(unit.id, {})))
+	_you_intent.show_parts(IntentTag.of_incoming(coming.get(sim.commander.id, {})))
+	_you_intent.position = _token_point(sim.commander.id) + Vector2(-roundf(_you_intent.size.x / 2.0), -YOU_INTENT_UP)
+
+
+## Arrows for the unit under the mouse: whom this enemy goes for, or who goes for this unit of yours.
+func _show_arrows(hovered: Dictionary) -> void:
+	var id := ""
+	if sim != null and not _plans.is_empty() and _info == null and not _aim.active():
+		if hovered.get("you", false):
+			id = sim.commander.id
+		elif hovered.get("token") != null:
+			id = hovered["token"].unit_id
+		elif hovered.get("unit") != null:
+			id = hovered["unit"].id
+	_intent_lines.show_arrows(IntentLines.arrows_for(_plans, id, _token_point) if id != "" else ([] as Array[Dictionary]))
 
 
 ## Expected damage over the enemies for the card or skill being aimed or hovered.

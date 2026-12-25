@@ -226,8 +226,8 @@ func _test_shields() -> void:
 		t.root.add_child(token)
 		token.set_block(3, 100)
 		var shields: Control = token.find_child("Shields", true, false)
-		t.check(shields.visible == hits and shields.count == (3 if hits else 0), "shields only for attacks (%s)" % hits)
-		t.check(token.tooltip_text.contains("3 attacks" if hits else "Block 3"), "the tooltip: %s" % token.tooltip_text)
+		t.check(shields.visible == hits and shields.count == (3 if hits else 0), "shields only for skills (%s)" % hits)
+		t.check(token.tooltip_text.contains("3 skills" if hits else "Block 3"), "the tooltip: %s" % token.tooltip_text)
 		t.check(absf(token._block_bar.size.x - (0.0 if hits else token._bar_width * 0.03)) < 0.1, "the strip only for an amount")
 		if hits:
 			token.set_block(1, 100)

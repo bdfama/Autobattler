@@ -62,6 +62,10 @@ const LATE_CONTENT_FLOOR := 6
 ## The same for enemy attack.
 @export var enemy_attack_start: Array[float] = [1.0]
 @export var enemy_attack_end: Array[float] = [1.0]
+## What the damage in the texts of enemy skills is multiplied by. Basic attacks take 5 to 10% of the HP of a hero,
+## a skill is the big hit that Block is for.
+@export var enemy_skill_start: Array[float] = [1.0]
+@export var enemy_skill_end: Array[float] = [1.0]
 ## Eternal: enemy HP and attack grow by this factor per floor, from the end of the last world on.
 @export var eternal_hp_growth: float = 1.1
 @export var eternal_attack_growth: float = 1.05
@@ -108,6 +112,8 @@ const LATE_CONTENT_FLOOR := 6
 @export var turn_seconds: float = TURN_SECONDS
 ## An enemy ability (UnitData.ability_mana) from this much on is heavy: 2 turns instead of 1.
 @export var heavy_ability_mana: int = 60
+## From this much on 3 turns: the enemies of normal fights, so that a group casts one or two skills a turn.
+@export var slow_ability_mana: int = 90
 ## Enemy abilities add at most this many curse cards to your deck per fight
 ## (long fights would otherwise fill it, since curses stay).
 @export var max_curses_per_fight: int = 2
@@ -115,8 +121,7 @@ const LATE_CONTENT_FLOOR := 6
 @export var elite_curse_turns: int = 4
 ## Damage factor of a critical hit.
 @export var crit_multiplier: float = 1.5
-## Most Block a hero, a totem or You can hold: each point stops a whole hit, so a pile of it would
-## make you untouchable.
+## Most Block a unit can hold. Each point stops one whole skill; basic attacks go through it.
 @export var max_block: int = 3
 ## World End: at the end of this turn everyone on both sides and the Player lose a share of their max
 ## HP, and again at the end of every later turn (the last share stays). Nothing softens it.

@@ -2,6 +2,7 @@ extends SceneTree
 var run: Node
 var db: Node
 const BondPlay := preload("res://tests/balance/bond_play.gd")
+var hits := {} # HITS=1, see note_hits
 var talk_chance := int(OS.get_environment("TALK")) # % of fitting answers; 0 = never talks
 var talk_rng := RandomNumberGenerator.new() # its own, so TALK=0 plays the same runs
 var casts := 0
@@ -163,6 +164,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			sim.end_turn()
 		ev = sim.step()
 		ticks += 1.0; average += sim.mult.value(); peak = maxf(peak, sim.mult.value())
+		note_hits(sim, enc, ev)
 		for e in ev:
 			if e["type"] == "damage" and str(e["target"]).begins_with("enemy"): biggest = maxi(biggest, e["amount"])
 			if e["type"] == "mult":
@@ -210,6 +212,34 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if talk_chance == 0: # the old game: no hearts from hard fights either
 		for c in run.deck: c.bond = 0
 	return next
+## HITS=1: what one attack and one skill of an enemy take of the bar they hit (before Block), per act and kind of fight.
+func note_hits(sim, enc, events: Array) -> void:
+	if OS.get_environment("HITS") != "1": return
+	var key := "a%d k%d%s" % [run.act, enc.kind, "" if enc.kind != 0 else " early" if run.floor_number() <= 4 else " late"]
+	if not hits.has(key): hits[key] = {"basic": [], "skill": [], "stopped": 0.0, "lost_basic": 0.0, "lost_skill": 0.0}
+	var casts_now := {}
+	for e in events:
+		if e["type"] != "damage" or not str(e["source"]).begins_with("enemy") or str(e["target"]).begins_with("enemy"): continue
+		var target = sim.find_unit(e["target"])
+		if target == null or target.summoned: continue
+		var share: float = float(e["amount"] + e["blocked"]) / target.max_hp
+		hits[key]["stopped"] += float(e["blocked"]) / target.max_hp
+		hits[key]["lost_basic" if e["basic"] else "lost_skill"] += float(e["amount"]) / target.max_hp
+		if e["basic"]: hits[key]["basic"].append(share)
+		else: casts_now[[e["source"], e["target"]]] = casts_now.get([e["source"], e["target"]], 0.0) + share
+	hits[key]["skill"].append_array(casts_now.values())
+func print_hits() -> void:
+	var keys := hits.keys(); keys.sort()
+	for key in keys:
+		var h: Dictionary = hits[key]
+		var line := "HITS %-10s" % key
+		for kind in ["basic", "skill"]:
+			h[kind].sort()
+			var n: int = h[kind].size()
+			line += " %s n=%d" % [kind, n]
+			if n > 0: line += " p25 %.0f%% median %.0f%% p75 %.0f%% p95 %.0f%%" % [h[kind][n / 4] * 100, h[kind][n / 2] * 100, h[kind][n * 3 / 4] * 100, h[kind][n * 95 / 100] * 100]
+			line += " |"
+		print("%s bars lost to attacks %.0f, skills %.0f, stopped %.0f" % [line, h["lost_basic"], h["lost_skill"], h["stopped"]])
 ## The cards left in the hand go in the recipe slot while they keep a recipe possible (RECIPES=0: never).
 ## This player knows the whole book, so a new one is weaker. Returns the recipes set off.
 func slot_leftovers(sim, deck: FightDeck) -> int:
@@ -474,6 +504,7 @@ func go():
 		cleared += int(run.act > run.rules.worlds_per_run)
 		if OS.get_environment("RUNLOG") == "1": print_run()
 	reached.sort(); gold.sort()
+	print_hits()
 	print(OS.get_environment("SET"), "\n", cls, " floors reached ", reached)
 	var n := float(reached.size())
 	print("shop end gold mean %.0f median %d, per run rerolls %.2f packs %.2f shops %.1f relics %.1f locks %.1f" % [gold.reduce(func(a, b): return a + b, 0) / n, gold[gold.size() / 2], rerolls / n, packs / n, shops / n, bought / n, locks / n])

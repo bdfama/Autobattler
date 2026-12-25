@@ -168,3 +168,7 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   spends all its gold (about 30 left, was 350) and wins more: warrior 69 -> 100%, mage 90 -> 100%. Card prices x1.5 (60 / 90 / 125 / 150 / 175)
   and packs 80: warrior 94%, mage 100%; double prices: 87 / 100%. After PR 137 and 138 (heroes no longer mix elements): 82 / 100%. Enemies not changed. The bot locks the shop for a relic it can't pay (`LOCK=0`: never).
   With the reward as free offers in the shop (same content): 78 / 95%, the same within the noise.
+- 2026-12-25, Block stops only skills, smaller attacks, big skills (24 runs per bot, `HITS=1` prints the size of enemy hits in % of max HP).
+  Median basic attack on Warrior heroes 4-5% in world 1, 5-10% in world 2; skills 30-37% in world 1, 30-70% in world 2, last boss 60-90%. The Mage takes about half.
+  Before: attacks 30% late in world 2, skills 6-12%. Won: warrior 100% good / 83% weak, mage 100 / 67%. Too easy, the one balance round comes later.
+  World 2 starts low because a level 4 hero must survive its first fights alone.

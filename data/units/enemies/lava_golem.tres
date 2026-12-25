@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="Resource_pj1mb"]
 script = ExtResource("2_ofdms")
-amount = 24
+amount = 30
 per_level = 0
 target = 2
 
@@ -16,12 +16,12 @@ script = ExtResource("2_x58ik")
 id = &"lava_golem"
 display_name = "Lava Golem"
 element = 3
-block = 2
+block = 1
 art = ExtResource("9_art")
 unit_class = 1
 max_hp = 194
 attack = 14
 attack_interval = 1.6
 ability_name = "Magma Slam"
-ability_mana = 60
+ability_mana = 90
 ability_effects = Array[ExtResource("1_h1052")]([SubResource("Resource_pj1mb")])

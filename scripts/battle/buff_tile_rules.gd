@@ -108,7 +108,9 @@ func on_start(sim: BattleSim) -> void:
 		_report(sim, unit)
 		if unit.tile.rule == &"start_block":
 			var credited := _credit(sim, unit)
-			sim.gain_block(unit, int(_value(unit, "block")))
+			sim.gain_block(unit)
+			if unit.tile.values.has("thorns"):
+				sim.add_status(unit, BattleUnit.Status.THORNS, int(_value(unit, "thorns")))
 			sim._source = credited
 
 

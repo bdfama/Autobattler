@@ -1,5 +1,5 @@
 extends RefCounted
-## Block stops whole hits; Burn, Poison, Regen, Weak and Silence work per turn
+## Block stops whole skills (Davy, 2026-12-25); Burn, Poison, Regen, Weak and Silence work per turn
 ## (Davy, 2026-12-24 evening). Part of tests/run_tests.gd.
 
 const NEUTRAL := CardData.Element.NEUTRAL
@@ -14,6 +14,8 @@ func _init(tests) -> void:
 func run() -> void:
 	print("Block and turns")
 	_test_block()
+	_test_block_stops_a_skill()
+	_test_block_sources()
 	_test_burn_and_poison()
 	_test_regen()
 	_test_silence()
@@ -52,6 +54,44 @@ func _test_block() -> void:
 	t.check(_hit(sim, foe, 100, {"pierce": 100}) == 100 and foe.block == 1, "ignoring Block leaves it standing")
 	sim.lose_hp(foe, 10, "Burn")
 	t.check(foe.block == 1, "losing HP does not use Block")
+
+
+func _test_block_stops_a_skill() -> void:
+	var sim := _fight()
+	var hero := sim.units[0]
+	var foe := sim.units[2]
+	hero.max_hp = 1000
+	hero.hp = 1000
+	hero.block = 2
+	sim.deal_damage(foe, hero, 50, true)
+	t.check(hero.hp == 950 and hero.block == 2, "a basic attack goes through Block and uses none")
+	sim._caster = foe
+	var outer := sim.begin_skill()
+	for i in 3:
+		sim.deal_damage(foe, hero, 50, false)
+	sim.add_status(hero, BattleUnit.Status.WEAK, 1)
+	sim.end_skill(outer)
+	t.check(hero.hp == 950 and hero.block == 1 and hero.get_status(BattleUnit.Status.WEAK) == 0,
+		"1 Block stops all hits and debuffs of one skill: %d HP, %d Block" % [hero.hp, hero.block])
+	outer = sim.begin_skill()
+	sim.add_status(hero, BattleUnit.Status.WEAK, 1)
+	sim.end_skill(outer)
+	t.check(hero.block == 0 and hero.get_status(BattleUnit.Status.WEAK) == 0, "also a skill that is only a debuff")
+	outer = sim.begin_skill()
+	sim.deal_damage(foe, hero, 50, false)
+	sim.add_status(hero, BattleUnit.Status.WEAK, 1)
+	sim.end_skill(outer)
+	t.check(hero.hp < 950 and hero.get_status(BattleUnit.Status.WEAK) == 1, "without Block all of it lands")
+
+
+func _test_block_sources() -> void:
+	for card: CardData in t.lib.active_cards():
+		for effect in card.effects:
+			if effect is BlockEffect:
+				var text: String = card.build_description(4)
+				t.check(not RegEx.create_from_string("[2-9][0-9]* Block").search(text), "%s gives 1 Block: %s" % [card.id, text])
+	for unit: UnitData in t.lib.units.values():
+		t.check(unit.block <= 2, "%s starts with little Block" % unit.id)
 
 
 func _test_burn_and_poison() -> void:

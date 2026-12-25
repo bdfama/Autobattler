@@ -58,9 +58,7 @@ func _test_gear_stats() -> void:
 
 func _test_defense() -> void:
 	for unit_class: int in [UnitData.UnitClass.SENTINEL, UnitData.UnitClass.CLERIC]:
-		var hero_class: HeroClassData = _class_hero(unit_class).unit.hero_class
-		t.check(hero_class.skill_block == 1 and HeroSkill.shield_count(hero_class, 4, 1)
-			== int(HeroSkill.TEMPLATES[4]["shield"]) + 1, "more Block from skills")
+		t.check(_class_hero(unit_class).unit.block == 1, "starts with 1 Block")
 
 
 func _test_skill_power() -> void:

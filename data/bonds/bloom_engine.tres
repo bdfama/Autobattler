@@ -24,4 +24,4 @@ love_answer = "Best friends. I will water everything."
 love_reply = "Best friends! It squeaks a little. That is normal."
 skill_name = "Spare Parts"
 description = "Every hero and You get {block} Block. After 1 turn, each Block left of it heals {heal}% of max HP."
-values = {"block": 2.0, "heal": 8.0, "turns": 1.0}
+values = {"block": 1.0, "heal": 8.0, "turns": 1.0}

@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"hibernation"
-values = {"turns": 1.0, "block": 2.0, "power": 35.0}
+values = {"turns": 1.0, "block": 1.0, "power": 45.0}
 mods = Array[Dictionary]([])
 text = "Your most fragile hero sleeps for 1 turn. Nothing can touch it. It wakes with {block} Block, a full skill bar and +{power} Strength."
 growth = 0

@@ -164,6 +164,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/formula_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/lasting_tests.gd").new(self).run() # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
+	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
@@ -675,7 +676,7 @@ func _test_damage_block_thorns() -> void:
 	var knight := sim.units[0]
 	var goblin := sim.units[1]
 	_clear_defenses(goblin)
-	sim.gain_block(goblin, 1)
+	sim.gain_block(goblin)
 	sim.deal_damage(knight, goblin, 10)
 	check(goblin.hp == goblin.max_hp and goblin.block == 0, "one Block stops one hit")
 	sim.deal_damage(knight, goblin, 6)
@@ -1275,14 +1276,15 @@ func _clear_defenses(unit: BattleUnit) -> void:
 	unit.block = 0
 	unit.start_block = 0.0
 	unit.element = CardData.Element.NEUTRAL
+	unit.skill_factor = 1.0
 
 
 ## Strength, starting Block, the same element, Weak / Shock / Stun and the preview of a hit.
 func _test_twelve_terms() -> void:
 	var sim := _sim([_hero("mosswarden", Vector2i(3, 5), 2)], "slimes")
 	var hero := sim.units[0]
-	var start: float = hero.data.block + hero.data.hero_class.block_growth
-	check(hero.block == 0 and is_equal_approx(hero.start_block, start) and start >= 1.0, "Block grows per level: %f" % hero.start_block)
+	var start: float = hero.data.block as float
+	check(hero.block == 0 and is_equal_approx(hero.start_block, start) and start == 1.0, "1 Block at every level: %f" % hero.start_block)
 	sim.start()
 	check(hero.block == int(start + 0.001), "starts the fight with Block: %d" % hero.block)
 
@@ -1537,6 +1539,8 @@ func _test_source_stats() -> void:
 	for status: BattleUnit.Status in [BattleUnit.Status.POISON, BattleUnit.Status.BURN]:
 		var sim := _sim([], "slimes")
 		sim.start()
+		for unit in sim.units:
+			unit.block = 0
 		var effect := _make(ApplyStatusEffect.new(), {"status": status, "stacks": 4, "target": Effect.Target.ALL_ENEMIES})
 		sim.play_spell(_spell_of([effect]))
 		_wait(sim, sim.turn_ticks())
@@ -2367,11 +2371,12 @@ func _test_mult_damage() -> void:
 	check(hero.hp == 990, "your side takes no Mult")
 	sim.heal(hero, 4)
 	hero.block = 0
-	sim.gain_block(hero, 1)
+	sim.gain_block(hero)
 	check(hero.hp == 994 and hero.block == 1, "healing and block are not multiplied")
-	sim.gain_block(hero, 50)
-	sim.gain_block(foe, 5)
-	check(hero.block == sim.rules.max_block and foe.block >= 5, "your side holds at most max_block, enemies more")
+	for i in 5:
+		sim.gain_block(hero)
+		sim.gain_block(foe)
+	check(hero.block == 3 and foe.block == 3, "everybody holds at most 3 Block")
 	# Lifesteal works with the amount before the Mult.
 	sim.add_mod(hero, "test", {"lifesteal": 50.0}, 60.0)
 	hero.hp = 900
@@ -2874,8 +2879,7 @@ func _test_trigger_relics() -> void:
 		step(sim)
 	check(sim.units[0].block == 0, "no shield yet")
 	step(sim)
-	var shield: int = _relic("aegis_clock").effects[0].effects[0].amount
-	check(shield > 0 and sim.units[0].block == shield and sim.units[1].block == shield and sim.commander.block == shield and sim.units[2].block == 0,
+	check(sim.units[0].block == 1 and sim.units[1].block == 1 and sim.commander.block == 1 and sim.units[2].block == 0,
 		"after 5 seconds your side gets a shield")
 	sim = _relic_sim("thorn_crown")
 	sim.start()
@@ -2890,7 +2894,7 @@ func _test_trigger_relics() -> void:
 	hero = sim.units[0]
 	sim.lose_hp(hero, hero.max_hp / 2 + 1, "test")
 	sim.lose_hp(hero, 1, "test")
-	check(hero.block == 3, "iron heart gives block once: %d" % hero.block)
+	check(hero.block == 1, "iron heart gives block once: %d" % hero.block)
 	sim = _relic_sim("powder_keg")
 	var chained: int = sim.units[3].hp
 	sim.deal_damage(sim.commander, sim.units[2], 99999)
@@ -4551,8 +4555,8 @@ func _test_spell_effects() -> void:
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 10, "target": t.WEAKEST_ALLY, "missing_percent": 10, "low_bonus": 50})]))
 	check(hero.hp == 200 + int(round(90 * 1.5)), "missing and low heal: %d" % hero.hp)
 	hero.block = 0
-	sim.play_spell(_spell_of([_make(BlockEffect.new(), {"amount": 2, "target": t.ALL_ALLIES})]))
-	check(hero.block == 2, "Block is a count: %d" % hero.block)
+	sim.play_spell(_spell_of([_make(BlockEffect.new(), {"target": t.ALL_ALLIES})]))
+	check(hero.block == 1, "Block is a count: %d" % hero.block)
 	hero.strength = 10
 
 	# Mana, cleanse, corrupt, HP cost, pull, revive.
@@ -6320,8 +6324,8 @@ func _test_buff_tile_rules() -> void:
 
 	sim = make.call("pebble_shield")
 	sim.start()
-	check(sim.units[0].block == 2, "pebble shield starts with block")
-	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 2),
+	check(sim.units[0].block == 1 and sim.units[0].get_status(BattleUnit.Status.THORNS) == 4, "pebble shield starts with block")
+	check(sim._sources.rows().any(func(r: Dictionary) -> bool: return r["kind"] == &"tile" and r["id"] == &"pebble_shield" and r["shield"] == 1),
 		"the victory screen can show what the tile did")
 
 	sim = make.call("artillery_tower")

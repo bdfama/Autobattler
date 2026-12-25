@@ -9,8 +9,8 @@
 script = ExtResource("2")
 rule = &"pacifist"
 values = {"heal": 200.0}
-mods = Array[Dictionary]([{"who": "class:6", "when": "always", "stat": "heal", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "shield", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "mregen", "value": "heal"}])
-text = "Clerics deal no damage. +{heal}% healing, +1 Block each time, and their skills are ready {heal}% faster."
+mods = Array[Dictionary]([{"who": "class:6", "when": "always", "stat": "heal", "value": "heal"}, {"who": "class:6", "when": "always", "stat": "mregen", "value": "heal"}])
+text = "Clerics deal no damage. +{heal}% healing, and their skills are ready {heal}% faster."
 growth = 0
 max_stacks = 0
 needs = "class:6"

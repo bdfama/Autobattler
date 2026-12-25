@@ -130,7 +130,7 @@ var _fade: Tween
 ## The expected damage of the card or skill at hand, and the part of the HP bar it takes.
 var _preview: VBoxContainer
 var _preview_cut: ColorRect
-var _cast_mark: Label
+var _intent: IntentTag
 ## Notes waiting or showing: the next one waits its turn, so they never overlap.
 var _notes: int = 0
 
@@ -413,6 +413,9 @@ func _place_hud() -> void:
 		reach = -_chips_top()
 	elif _shields != null and _shields.count > 0:
 		reach = -_shields_at
+	if _intent != null and _intent.visible:
+		_place_intent()
+		reach = -_intent.position.y
 	reach += _bars_up()
 	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if _big else 0.0
 	_hud.position = Vector2(size.x / 2.0, _hud_drop - hud_lift - _raised - _bars_up())
@@ -797,9 +800,9 @@ func hud_rect() -> Rect2:
 			continue
 		left = minf(left, child.position.x)
 		right = maxf(right, child.position.x + child.size.x)
-		top = minf(top, child.position.y if child == _shields else maxf(child.position.y, -29.0))
+		top = minf(top, child.position.y if child == _shields or child == _intent else maxf(child.position.y, -29.0))
 	if _chip_count() > 0:
-		top = _chips_top() + 1
+		top = minf(top, _chips_top() + 1)
 		for chip: Control in _chips.get_children():
 			left = minf(left, chip.position.x)
 			right = maxf(right, chip.position.x + chip.size.x)
@@ -935,19 +938,31 @@ func set_preview(entry: Dictionary, hp: int = 0, max_hp: int = 1) -> void:
 	_preview_cut.visible = true
 
 
-## A "!" beside the bars: its ability fires when this turn ends. "" hides it.
-func set_cast_mark(tip: String) -> void:
-	if tip == "" and _cast_mark == null:
+## A plate above the bars with what this enemy does this turn, or the skills that come for this unit of yours
+## (IntentTag.of_plan / of_incoming). An empty list hides it.
+func set_intent(parts: Array[Dictionary]) -> void:
+	if parts.is_empty() and _intent == null:
 		return
-	if _cast_mark == null:
-		_cast_mark = _outlined("!", 22, UiKit.GOLD)
-		_cast_mark.name = "CastMark"
-		_cast_mark.add_theme_constant_override("outline_size", 7)
-		_cast_mark.mouse_filter = Control.MOUSE_FILTER_PASS
-		_cast_mark.position = Vector2(_bar_width / 2.0 + 5, -28)
-		_hud.add_child(_cast_mark)
-	_cast_mark.visible = tip != ""
-	_cast_mark.tooltip_text = tip
+	if _intent == null:
+		_intent = IntentTag.new()
+		_intent.name = "Intent"
+		_hud.add_child(_intent)
+	_intent.show_parts(parts)
+	_place_hud()
+
+
+func intent_parts() -> Array[Dictionary]:
+	return _intent.parts if _intent != null else ([] as Array[Dictionary])
+
+
+## Over the bars, the shields and the status chips.
+func _place_intent() -> void:
+	var under := -23.0 if _level > 1 else -17.0
+	if _shields != null and _shields.count > 0:
+		under = _shields_at - 1.0
+	if _chip_count() > 0:
+		under = _chips_top() - 1.0
+	_intent.position = Vector2(-roundf(_intent.size.x / 2.0), under - IntentTag.HEIGHT)
 
 
 ## The body fades away (the token stays, a revive brings it back).

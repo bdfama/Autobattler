@@ -111,7 +111,7 @@ func _test_skills_in_fights() -> void:
 	var blocks := sim.living(BattleSim.Team.PLAYER).map(func(u: BattleUnit) -> int: return u.block)
 	sim.play_player_skill(1)
 	var after := sim.living(BattleSim.Team.PLAYER).map(func(u: BattleUnit) -> int: return u.block)
-	t.check(after[0] == mini(blocks[0] + 2, sim.rules.max_block) and after[1] == mini(blocks[1] + 2, sim.rules.max_block), "Shield Wall blocks for the front row")
+	t.check(after[0] == mini(blocks[0] + 1, sim.rules.max_block) and after[1] == mini(blocks[1] + 1, sim.rules.max_block), "Shield Wall blocks for the front row")
 	var hp := sim.commander.hp
 	sim.play_player_skill(0)
 	t.check(sim.commander.hp == hp - 70, "Blood Magic costs a tenth of your HP: %d" % (hp - sim.commander.hp))
