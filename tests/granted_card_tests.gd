@@ -15,6 +15,7 @@ func run() -> void:
 	_test_thorns_follow_def(run_state)
 	_test_fight_deck(run_state)
 	_test_cast(run_state)
+	_test_no_pairs_of_heroes(run_state)
 	run_state.board.clear()
 	run_state.deck.clear()
 
@@ -106,3 +107,25 @@ func _test_cast(run_state: Node) -> void:
 		team.append(sim.commander)
 	t.check(team.size() == 3 and team.all(func(u: BattleUnit) -> bool: return u.statuses.get(BattleUnit.Status.THORNS, 0) == _thorns(card)),
 		"your whole team has the Thorns")
+
+
+## Only merged spells mix elements: a hero's skill card casts no pair skill and gear doesn't fuse.
+func _test_no_pairs_of_heroes(run_state: Node) -> void:
+	var entry: Dictionary = t._hero("thorn_archer", Vector2i(3, 5), 3)
+	for id: String in ["fire_nova", "frost_shard"]:
+		entry["card"].items.append(CardInstance.new(t.card(id)))
+	var sim: BattleSim = t._sim([entry], "slimes")
+	t.check(sim.units[0].skill_casts.size() == 2, "two skills on a hero stay two skills")
+	var a := CardInstance.new(t.card("fire_nova"))
+	var b := CardInstance.new(t.card("frost_shard"))
+	run_state.deck.assign([a, b])
+	t.check(not run_state.can_fuse_skills(a, b), "loose skills don't fuse")
+	sim.start()
+	sim.take_events()
+	for kind: StringName in [&"break", &"bridge"]:
+		sim.mult.last_element = CardData.Element.FIRE
+		sim.mult.bridged = kind == &"bridge"
+		t.check(sim._outlook(CardData.Element.EARTH, 0, CardData.ComboType.CHAIN, false)["skill_name"] == "", "nothing is announced")
+		t.check(sim._outlook(CardData.Element.EARTH, 1, CardData.ComboType.CHAIN)["skill_name"] != "", "a card from the hand still does")
+		sim._count_card(CardData.Element.EARTH, 0, CardData.ComboType.CHAIN, false)
+		t.check(not sim.take_events().any(func(e: Dictionary) -> bool: return e["type"] == "skill"), "and nothing goes off")

@@ -2082,7 +2082,7 @@ func merge_heroes(keep: CardInstance, other: CardInstance, dropped: Array[int] =
 
 ## Two different skills in the bag, neither fused yet.
 func can_fuse_skills(a: CardInstance, b: CardInstance) -> bool:
-	if a == b or a.is_you or b.is_you:
+	if not BattleSim.hero_pairs or a == b or a.is_you or b.is_you:
 		return false
 	for skill: CardInstance in [a, b]:
 		if skill.data.kind != CardData.Kind.SKILL or skill.part != null or not deck.has(skill) or holder_of(skill) != null:

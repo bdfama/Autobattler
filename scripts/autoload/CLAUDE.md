@@ -62,3 +62,4 @@
 - `merge_spells(a, b, perk_pick)`: `a` (leads: element, name) gets `CardData.merge_of` and one of `spell_merge_perks` (fixed per pair, no run dice), `b` leaves. Own cards (`own_card`) never merge. Equal merges share their data and so are copies, possibly of different levels: `find_instance` gives the lowest. "copies" in a pending level-up = who gets the perk. Saved as {"m": [paths]}; `CardDB.get_card("a+b")` works.
 - `starting_extras` come on top of the deck; deck cards of a later world wait in `reserve`.
 - Clearing all acts records `SaveManager.won_classes` and sets `last_unlocked_class`; `is_class_unlocked()`, `default_class()`; `CardDB.cards_for(class)` for the deck builder.
+- Granted cards: a worn skill with `CardData.granted_card` (Earth Spike) adds cards to the fight only: `granted_cards()` builds them (Thorns from the wearer's DEF), `FightDeck.set_granted()` puts them in; never in `deck`.

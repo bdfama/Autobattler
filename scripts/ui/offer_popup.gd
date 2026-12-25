@@ -96,7 +96,7 @@ static func card_info(card: CardData, level: int, origin: CardInstance.Origin = 
 			if not card.is_passive():
 				info["strip"].append(["mana", str(SkillInfo.card_turns(card)), "Turns until it is ready"])
 				var fusions: PackedStringArray = []
-				for combo in BattleSim.combos:
+				for combo in BattleSim.combos if BattleSim.hero_pairs else []:
 					if combo.element_a == card.element or combo.element_b == card.element:
 						var other := combo.element_b if combo.element_a == card.element else combo.element_a
 						fusions.append("+ %s = %s" % [CardData.element_name(other), combo.display_name])

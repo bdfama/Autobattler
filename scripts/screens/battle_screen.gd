@@ -1429,7 +1429,7 @@ func _update_hint() -> void:
 	elif _team.held == null:
 		_hint.text = "Drag a hero card onto the field." if phase == Phase.PLACE and _has_placeable() else ""
 	elif _team.held.data.is_gear():
-		_hint.text = "Click a hero, You or a skill to fuse."
+		_hint.text = "Click a hero, You or a skill to fuse." if BattleSim.hero_pairs else "Click a hero or You."
 	elif _hero_cost(_team.held) > energy:
 		_hint.text = "%d energy needed." % _hero_cost(_team.held)
 	else:

@@ -383,7 +383,7 @@ func with_thorns(level: int, extra: int, wearer: String) -> CardData:
 	card.effects = own
 	card.description = team_thorns_text(level, extra)
 	if extra > 0:
-		card.description += " %d of it from the DEF of %s." % [extra, wearer]
+		card.description += " (%d from the DEF of %s)" % [extra, wearer]
 	return card
 
 
