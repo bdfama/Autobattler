@@ -177,7 +177,8 @@ static func _fight() -> Array[Dictionary]:
 static func _end_of_world() -> Array[Dictionary]:
 	return [
 		{"id": &"e_world", "on": ["rewards", "shop"], "title": "World cleared",
-			"text": func(_s: Node) -> String: return "You can place one more hero now. The locked cards and heroes you found or bought in that world are yours now.",
+			"text": func(_s: Node) -> String: return "You can place %d heroes now. The locked cards and heroes you found or bought in that world are yours now." \
+				% RunState.board_limit(),
 			"when": func(_s: Node) -> bool: return RunState.worlds_beaten() >= 1,
 			"target": func(s: Node) -> Array:
 				var found := _named(s, ["NewSlot"])
