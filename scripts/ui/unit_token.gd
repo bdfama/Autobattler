@@ -71,6 +71,10 @@ const TIMED: Array[int] = [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, Batt
 
 static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 
+const TITLE_FONT := 14
+const COUNTDOWN_FONT := 54
+const CAPTURED_TINT := Color(0.6, 0.62, 0.78)
+
 var unit_id: String = ""
 var display_name: String = ""
 ## Board cell the unit stands on.
@@ -130,6 +134,10 @@ var _fade: Tween
 var _preview: VBoxContainer
 var _preview_cut: ColorRect
 var _intent: IntentTag
+var _title: String = ""
+var _locked: bool = false
+var _captured: bool = false
+var _countdown: int = 0
 ## Notes waiting or showing: the next one waits its turn, so they never overlap.
 var _notes: int = 0
 
@@ -480,6 +488,115 @@ func set_queued(on: bool, color: Color = Color.WHITE) -> void:
 	_queued_mark.set_meta(&"color", color)
 	_queued_mark.queue_redraw()
 	queue_redraw()
+
+
+## The enemy that does the trick of an Epic: a crown and its title over the feet (lower, the bars of who stands in front cover it); "" takes it away.
+func set_title(text: String) -> void:
+	if text == _title:
+		return
+	_title = text
+	var plate := _overlay("Title", _draw_title)
+	plate.visible = text != ""
+	plate.size = Vector2(UiKit.heading_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_FONT).x + 30.0, 20.0)
+	plate.position = Vector2(roundf((size.x - plate.size.x) / 2.0), size.y - 34.0)
+
+
+func title() -> String:
+	return _title
+
+
+func _draw_title(plate: Control) -> void:
+	plate.draw_rect(Rect2(Vector2.ZERO, plate.size), Color(0.09, 0.05, 0.15, 0.92))
+	plate.draw_rect(Rect2(Vector2.ZERO, plate.size).grow(-0.5), ThreatPanel.TRICK_TRIM, false, 1.0)
+	var crown := PackedVector2Array()
+	for point: Vector2 in [Vector2(0, 11), Vector2(0, 2), Vector2(4, 6), Vector2(7, 0), Vector2(10, 6), Vector2(14, 2), Vector2(14, 11)]:
+		crown.append(point + Vector2(5, 4))
+	plate.draw_colored_polygon(crown, UiKit.GOLD)
+	plate.draw_string(UiKit.heading_font(), Vector2(24, 15), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_FONT, ThreatPanel.TRICK_INK)
+
+
+## Its skill is locked by a Jailer: a padlock on the body.
+func set_locked(on: bool) -> void:
+	if on == _locked:
+		return
+	_locked = on
+	_overlay("Lock", _draw_lock).visible = on
+
+
+func is_locked() -> bool:
+	return _locked
+
+
+func _draw_lock(at: Control) -> void:
+	var middle := at.size / 2.0 + Vector2(0, 4)
+	for pass_color: Array in [[UiKit.OUTLINE, 3.0], [Color("d8dee2"), 0.0]]:
+		var wide: float = pass_color[1]
+		at.draw_arc(middle + Vector2(0, -6), 8.0, PI, TAU, 16, pass_color[0], 4.0 + wide * 2.0)
+		at.draw_rect(Rect2(middle + Vector2(-10, -7), Vector2(20, 4)).grow(wide), pass_color[0])
+		at.draw_rect(Rect2(middle + Vector2(-13, -4), Vector2(26, 20)).grow(wide), pass_color[0] if wide > 0.0 else UiKit.GOLD)
+	at.draw_circle(middle + Vector2(0, 4), 3.5, UiKit.OUTLINE)
+	at.draw_rect(Rect2(middle + Vector2(-1.5, 5), Vector2(3, 7)), UiKit.OUTLINE)
+
+
+## Held hostage: dark behind bars until it is let go.
+func set_captured(on: bool) -> void:
+	if on == _captured:
+		return
+	_captured = on
+	set_body_tint(CAPTURED_TINT if on else Color.WHITE)
+	_overlay("Cage", _draw_cage).visible = on
+
+
+func is_captured() -> bool:
+	return _captured
+
+
+func _draw_cage(at: Control) -> void:
+	var area := Rect2(Vector2(-7, -4), at.size + Vector2(14, 12))
+	var bars := maxi(roundi(area.size.x / 22.0), 3)
+	for wide: float in [1.0, 0.0]:
+		var color := UiKit.OUTLINE if wide > 0.0 else Color("aeb9c0")
+		for i in bars + 1:
+			var x := roundf(area.position.x + (area.size.x - 4.0) * i / bars)
+			at.draw_rect(Rect2(x, area.position.y, 4, area.size.y).grow(wide), color)
+		for y: float in [area.position.y, area.end.y - 6.0]:
+			at.draw_rect(Rect2(area.position.x - 3.0, y, area.size.x + 6.0, 6).grow(wide), color)
+
+
+## Turns until a bomb goes off, large on its body; 0 hides it.
+func set_countdown(turns: int) -> void:
+	if turns == _countdown:
+		return
+	_countdown = turns
+	_overlay("Countdown", _draw_countdown).visible = turns > 0
+
+
+func countdown() -> int:
+	return _countdown
+
+
+func _draw_countdown(at: Control) -> void:
+	var font := UiKit.title_font()
+	var words := str(_countdown)
+	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNTDOWN_FONT).x
+	var from := Vector2((at.size.x - width) / 2.0, at.size.y / 2.0 + COUNTDOWN_FONT * 0.32).round()
+	at.draw_string_outline(font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNTDOWN_FONT, 14, UiKit.OUTLINE)
+	at.draw_string(font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNTDOWN_FONT, Color("ff5340") if _countdown == 1 else Color("ffe38a"))
+
+
+## A drawing over the body, made at its first use.
+func _overlay(id: String, painter: Callable) -> Control:
+	var layer := get_node_or_null(id) as Control
+	if layer == null:
+		layer = Control.new()
+		layer.name = id
+		layer.z_index = 1
+		layer.size = size
+		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.draw.connect(func() -> void: painter.call(layer))
+		add_child(layer)
+	layer.queue_redraw()
+	return layer
 
 
 func is_marked_queued() -> bool:

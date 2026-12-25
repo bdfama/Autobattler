@@ -5,7 +5,8 @@ extends Control
 ## The battle screen gives the items with `set_items`, one per card:
 ## {"key", "card" or "unit", "element", "type", "info" (CardFace), "dimmed",
 ## "urgency" (lower is played first), "fit" (lower fits better), "outcome" ("gain", "keep",
-## "break", "detonate"), "strip" [top, bottom, color]}
+## "break", "detonate"), "strip" [top, bottom, color], "refusal" (why a ban or trick stops it),
+## "frozen", "taxed" (costs more than normal), "toll" (gold it takes)}
 
 ## A card of the deck was clicked.
 signal card_clicked(card: CardInstance)
@@ -143,6 +144,9 @@ func set_items(p_items: Array[Dictionary]) -> void:
 		view.set_face(top["info"])
 		view.set_count(stack.size())
 		view.set_dimmed(top.get("dimmed", false))
+		view.set_refusal(top.get("refusal", ""), top.get("frozen", false))
+		view.set_toll(top.get("toll", 0))
+		view.set_taxed(top.get("taxed", false))
 		view.set_short(top.get("short", ""))
 		view.set_outcome(top.get("outcome", ""))
 		var strip: Array = top.get("strip", ["", "", Color.WHITE])
@@ -301,7 +305,8 @@ func _layout() -> void:
 			at = Vector2(clampf(x - 3.0, 330.0, 1280.0 - width * HOVER_SCALE - 4.0), HOVER_TOP)
 		view.set_state(off, chosen, up)
 		# In a crowded hand only the red glow fits; the skill it sets off shows once the card is raised.
-		view.face.show_strip((step >= STRIP_ROOM or i == count - 1 or up or chosen) and not (up and view.short != ""))
+		view.face.show_strip((step >= STRIP_ROOM or i == count - 1 or up or chosen) and not (up and view.short != "") \
+			and view.refusal == "")
 		view.target = at.round()
 		if not view.has_meta(&"flying"):
 			view.position = view.target

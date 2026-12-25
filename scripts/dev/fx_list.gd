@@ -19,6 +19,7 @@ const GROUPS := {
 	"spell": "Spell cards", "player_skill": "Player skills", "skill": "Hero skills, combos and Bridges",
 	"recipe": "Secret recipes", "fusion": "Skills of merged heroes", "bond": "Bond skills",
 	"ability": "Enemy skills", "totem": "Totems", "shot": "Projectiles", "boss": "Final bosses",
+	"ban": "Boss bans", "trick": "Epic tricks",
 	"zone": "Burning, thorny and wet cells", "other": "Other",
 }
 ## A new effect costs about this many PixelLab generations, retries included.
@@ -63,6 +64,10 @@ func expected() -> Dictionary:
 	for file in ResourceLoader.list_directory("res://data/bonds"):
 		var data: BondData = load("res://data/bonds/" + file)
 		ids["bond/%s" % data.id] = data.skill_name
+	for ban: BanData in _lib.bans.values():
+		ids["ban/%s" % ban.id] = ban.title() if not ban.needs_element else "Element Lock"
+	for trick: TrickData in _lib.tricks.values():
+		ids["trick/%s" % trick.id] = trick.display_name
 	ids["other/world_end"] = "World End" # A rule of every fight, not of any content.
 	var bosses: GDScript = load("res://scripts/ui/fx/boss_fx.gd")
 	for unit: UnitData in _lib.units.values():

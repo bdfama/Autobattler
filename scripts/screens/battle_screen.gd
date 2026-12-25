@@ -119,6 +119,8 @@ var _merge_button: Button
 var _foes: Label
 var _start_button: Button
 var _boss_rule: BossRulePanel ## Null without a boss rule.
+## The bans of a boss or the trick of an Epic, under the boss rule.
+var _threats: FightThreats
 var _speed_row: HBoxContainer
 var _accumulator: float = 0.0
 ## Bench, bag and hero details.
@@ -269,6 +271,10 @@ func _build_ui() -> void:
 		_boss_rule.position = Vector2(888, 56)
 		_boss_rule.z_index = 2
 		add_child(_boss_rule)
+	_threats = FightThreats.new()
+	add_child(_threats)
+	_threats.show_plan(_enemy_look())
+	_place_threats()
 
 	_stats = FightStatsPanel.new().setup(MONITOR_WIDTH)
 	_stats.position = MONITOR_AT
@@ -379,7 +385,7 @@ func _build_ui() -> void:
 	_aim.can_play = func(card: CardInstance) -> bool:
 		if sim != null and sim.player_skills.has(card):
 			return phase == Phase.FIGHT and not _busy() and can_use_player_skill(sim.player_skills.find(card))
-		return hand.has(card) and _is_playable_now(card) and card.get_cost() <= energy and not _busy()
+		return hand.has(card) and _is_playable_now(card) and deck.cost_of(card) <= energy and not _busy()
 	_aim.covered = _ui_covers
 	_aim.cast_requested.connect(cast)
 	_aim.can_play_skill = func(unit: BattleUnit) -> bool:
@@ -450,6 +456,9 @@ func _build_hand() -> void:
 		var press := event as InputEventMouseButton
 		if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT and _can_slot_card(view.instance):
 			_slot_drag = view.instance
+		if press != null and not press.pressed and press.button_index == MOUSE_BUTTON_LEFT \
+				and not view.covers_point(press.global_position):
+			_refuse_drag(view.instance, press.global_position)
 		# A card you can't pay, let go on the field.
 		if press != null and not press.pressed and press.button_index == MOUSE_BUTTON_LEFT \
 				and _energy_short(view.instance) != "" and not view.covers_point(press.global_position) \
@@ -822,6 +831,8 @@ func _show_prep_board() -> void:
 		for unit in look.units:
 			if unit.team == BattleSim.Team.ENEMY and unit.cell == slot.cell:
 				token.set_block(UnitToken.start_block(unit), unit.max_hp)
+				if look.trick_rules != null and look.trick_rules.leader == unit:
+					token.set_title(look.trick_rules.data.display_name)
 		token.clicked.connect(_show_waiting_enemy.bind(token))
 
 
@@ -1045,14 +1056,20 @@ func _show_cards() -> void:
 	var items: Array[Dictionary] = []
 	for card in hand:
 		var data := card.data
-		var item := {"key": "c:%s:%d" % [data.id, card.level], "card": card, "element": int(data.element),
+		var refusal := _refusal(card)
+		var frozen := refusal != "" and sim.trick_rules != null and sim.trick_rules.frozen.has(card)
+		var cost := deck.cost_of(card) if fighting else card.get_cost()
+		var item := {"key": "c:%s:%d%s" % [data.id, card.level, ":frozen" if frozen else ""], "card": card, "element": int(data.element),
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
-			"dimmed": not (card.get_cost() <= energy and _is_playable_now(card)),
-			"short": _energy_short(card)}
+			"dimmed": not (cost <= energy and _is_playable_now(card)),
+			"short": _energy_short(card), "refusal": refusal, "frozen": frozen, "taxed": cost > card.get_cost(),
+			"toll": _toll_of(card)}
+		if item["taxed"]:
+			item["info"]["cost"] = str(cost)
 		if fighting and _burnable(card):
 			item["dimmed"] = false
 			item["outcome"] = "burn"
-		if fighting and data.is_castable():
+		if fighting and data.is_castable() and refusal == "":
 			_add_outlook(item, sim.outlook(card, _aimed_at() if _aim.card == card else BattleSim.NO_AIM))
 		items.append(item)
 	var charging: Array[Dictionary] = []
@@ -1065,7 +1082,7 @@ func _show_cards() -> void:
 			var unit: BattleUnit = row["unit"]
 			var item := {"key": "s:%s" % row["id"], "unit": unit, "element": row["element"], "type": int(row["combo_type"]),
 				"info": FightCards.skill_face(unit, row), "dimmed": not (row["playable"] and sim.planning),
-				"urgency": 0.0 if row["playable"] else 1.0}
+				"urgency": 0.0 if row["playable"] else 1.0, "refusal": sim.skill_refusal(unit)}
 			_add_outlook(item, sim.outlook_skill(unit, _aimed_at() if _aim.skill == unit else BattleSim.NO_AIM))
 			items.append(item)
 		for row in sim.player_skill_cards():
@@ -1073,11 +1090,13 @@ func _show_cards() -> void:
 			row["type"] = int(row["combo_type"])
 			row["aiming"] = _aim.card == skill
 			row["short"] = row["ready"] and skill.get_cost() > energy
-			if row["ready"]:
+			row["refusal"] = sim.own_skill_refusal(row["index"])
+			if row["ready"] and row["refusal"] == "":
 				_add_outlook(row, sim.outlook(skill, _aimed_at() if _aim.card == skill else BattleSim.NO_AIM))
 			own.append(row)
 	_sort.refresh(items)
 	if _slot != null:
+		_slot.closed = sim.slot_refusal(null)
 		_slot.refresh(_slot_changeable())
 	if fighting:
 		_rail_rows = charging
@@ -1129,10 +1148,24 @@ func _mark_tiles() -> void:
 		_rail.tile_of(unit).set_aim((1 if _aim.tile_valid(unit) else -1) if _aim.active() else 0)
 
 
+## The bans and tricks stand under the boss rule, or under the names of the enemies.
+func _place_threats() -> void:
+	var top := MONITOR_AT.y
+	if _boss_rule != null:
+		top = _boss_rule.bottom() + 4.0
+	elif _foes.visible:
+		top = _foes.position.y + _foes.get_minimum_size().y + 4.0
+	if not is_equal_approx(_threats.top, top):
+		_threats.top = top
+
+
 ## The rail and the damage monitor keep clear of the boss rule panel and of each other.
 func _place_side_panels() -> void:
+	_place_threats()
 	var top := _boss_rule.bottom() + 6.0 if _boss_rule != null else MONITOR_AT.y
 	_rail.set_top(maxf(top, ChargeRail.TOP))
+	if not _threats.is_empty():
+		top = _threats.bottom() + 4.0
 	_stats.position = Vector2(minf(MONITOR_AT.x, _rail.position.x - 6.0 - MONITOR_WIDTH), top)
 
 
@@ -1230,6 +1263,7 @@ func _show_turn() -> void:
 	if sim == null or phase != Phase.FIGHT:
 		return
 	_sync_queued()
+	_sync_threats()
 	_fusion.hide_spell_zones(sim.planning)
 	var running := not sim.planning
 	var shade := Color(0.55, 0.55, 0.6) if running else Color.WHITE
@@ -1245,7 +1279,7 @@ func _show_turn() -> void:
 ## True while a card or skill can still be played this turn.
 func _has_play() -> bool:
 	return sim.recipes.is_full() \
-		or hand.any(func(c: CardInstance) -> bool: return _is_playable_now(c) and c.get_cost() <= energy) \
+		or hand.any(func(c: CardInstance) -> bool: return _is_playable_now(c) and deck.cost_of(c) <= energy) \
 		or sim.skill_cards().any(func(row: Dictionary) -> bool: return row["ready"] and row["playable"]) \
 		or sim.player_skill_cards().any(func(row: Dictionary) -> bool: return can_use_player_skill(row["index"]))
 
@@ -1336,6 +1370,9 @@ func _aimed_at() -> Vector2:
 func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
 	if phase != Phase.FIGHT or _busy():
 		return false
+	if sim.skill_refusal(unit) != "":
+		_refuse(_hand_view.card_for_unit(unit), sim.next_cast(unit).get("name", ""), sim.skill_refusal(unit))
+		return false
 	if _aim.skill == unit or not _needs_pointing(unit):
 		return cast_skill(unit)
 	_aim.start_skill(unit, press_at)
@@ -1350,7 +1387,8 @@ func _needs_pointing(unit: BattleUnit) -> bool:
 ## Your own skill `index` is charged and you have the energy for it.
 func can_use_player_skill(index: int) -> bool:
 	var rows := sim.player_skill_cards()
-	return index >= 0 and index < rows.size() and rows[index]["ready"] and sim.player_skills[index].get_cost() <= energy
+	return index >= 0 and index < rows.size() and rows[index]["ready"] and sim.player_skills[index].get_cost() <= energy \
+		and sim.own_skill_refusal(index) == ""
 
 
 ## Your own skill: one that is aimed or hits one enemy waits for a click (a second press picks for you),
@@ -1360,7 +1398,9 @@ func play_player_skill(index: int) -> bool:
 		return false
 	var card := sim.player_skills[index]
 	if not can_use_player_skill(index):
-		if sim.player_skill_cards()[index]["ready"]:
+		if sim.own_skill_refusal(index) != "":
+			_refuse(null, card.data.display_name, sim.own_skill_refusal(index))
+		elif sim.player_skill_cards()[index]["ready"]:
 			_meter.deny()
 			_hint.text = "%s costs %d energy." % [card.data.display_name, card.get_cost()]
 		return false
@@ -1457,10 +1497,10 @@ func _preview_energy() -> void:
 		if card == null and _player_tiles.hovered_index() >= 0:
 			card = sim.player_skills[_player_tiles.hovered_index()]
 		var hovered := _hand_view.hovered_card()
-		if card == null and hovered != null:
+		if card == null and hovered != null and hovered.refusal == "":
 			card = hovered.instance
 		if card != null and card.data.is_castable():
-			cost = card.get_cost()
+			cost = card.get_cost() if sim.player_skills.has(card) else deck.cost_of(card)
 	_meter.preview(cost)
 
 
@@ -1474,6 +1514,8 @@ func _update_hint() -> void:
 		var hovered := _hand_view.hovered_card()
 		if not sim.planning:
 			_hint.text = "Fight!"
+		elif hovered != null and hovered.refusal != "":
+			_hint.text = _refusal_hint(hovered.info()["title"], hovered.refusal)
 		elif hovered != null and hovered.instance != null and _energy_short(hovered.instance) != "":
 			_hint.text = _short_hint(hovered.instance)
 		elif hovered != null and hovered.unit != null:
@@ -1608,14 +1650,15 @@ func _input(event: InputEvent) -> void:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_info, _boss_rule, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
+	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
 
 
 func _is_playable_now(card: CardInstance) -> bool:
-	return phase == Phase.FIGHT and sim.planning and card.data.is_castable() and _bond.allows(card)
+	return phase == Phase.FIGHT and sim.planning and card.data.is_castable() and _bond.allows(card) \
+		and _refusal(card) == ""
 
 
 func _on_card_clicked(card: CardInstance) -> void:
@@ -1627,7 +1670,9 @@ func _on_card_clicked(card: CardInstance) -> void:
 		_aim.cancel()
 	elif phase == Phase.FIGHT and not sim.planning:
 		_hint.text = "Wait for your turn."
-	elif card.get_cost() > energy:
+	elif _refusal(card) != "":
+		_refuse(_hand_view.card_of(card), card.data.display_name, _refusal(card))
+	elif deck.cost_of(card) > energy:
 		_deny(card)
 	elif phase == Phase.FIGHT:
 		_aim.cancel()
@@ -1654,9 +1699,8 @@ func _on_you_clicked() -> void:
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	if sim != null and sim.player_skills.has(card):
 		return cast_player_skill(sim.player_skills.find(card), aim, focus)
-	if phase != Phase.FIGHT or card.get_cost() > energy or not _is_playable_now(card) or _busy():
+	if phase != Phase.FIGHT or not _is_playable_now(card) or _busy() or not deck.pay(card):
 		return false
-	deck.pay(card)
 	if card.data.has_combo_type():
 		_mult_view.push_trail(card.data.element, card.data.combo_type, sim.mult.breaks(card.data.element, card.data.combo_type))
 	sim.play_spell(card, focus, aim)
@@ -1672,9 +1716,46 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 
 ## "No energy" / "Needs 2 energy" for a hand card you can't pay in your turn, else "".
 func _energy_short(card: CardInstance) -> String:
-	if phase != Phase.FIGHT or sim == null or not sim.planning or not card.data.is_castable() or card.get_cost() <= energy:
+	if phase != Phase.FIGHT or sim == null or not sim.planning or not card.data.is_castable() or deck.cost_of(card) <= energy:
 		return ""
-	return "No energy" if energy <= 0 else "Needs %d energy" % card.get_cost()
+	return "No energy" if energy <= 0 else "Needs %d energy" % deck.cost_of(card)
+
+
+## Why a boss or an Epic does not let you play this card of the hand, else "".
+func _refusal(card: CardInstance) -> String:
+	return sim.card_refusal(card) if phase == Phase.FIGHT and sim != null else ""
+
+
+func _refusal_hint(title: String, reason: String) -> String:
+	return "You can't use %s: %s." % [title, reason]
+
+
+## The card (null = none) shakes and the hint says why it stays.
+func _refuse(view: HandCard, title: String, reason: String) -> void:
+	_hint.text = _refusal_hint(title, reason)
+	if view != null:
+		view.shake()
+	Sfx.play("recipe_wrong")
+
+
+## A card that is let go away from its place while a ban or trick is against that.
+func _refuse_drag(card: CardInstance, at: Vector2) -> void:
+	if phase != Phase.FIGHT or not sim.planning or _busy():
+		return
+	if _slot != null and _slot.get_global_rect().has_point(at):
+		if sim.slot_refusal(card) != "":
+			_refuse(_hand_view.card_of(card), card.data.display_name, sim.slot_refusal(card))
+	elif _refusal(card) != "":
+		_refuse(_hand_view.card_of(card), card.data.display_name, _refusal(card))
+
+
+## Gold a toll takes when this card is played now.
+func _toll_of(card: CardInstance) -> int:
+	if phase != Phase.FIGHT or sim == null or not card.data.is_castable() or BondFight.is_bond(card):
+		return 0
+	if sim.ban_rules == null or not sim.ban_rules.status().any(func(b: Dictionary) -> bool: return b["id"] == &"toll" and not b["off"]):
+		return 0
+	return mini(int(BanRules.data_of(&"toll").value("gold")), sim.purse)
 
 
 func _short_hint(card: CardInstance) -> String:
@@ -1730,7 +1811,7 @@ func _slot_changeable() -> bool:
 ## A deck card that may go in the slot. It only does so by a drag onto the slot.
 func _can_slot_card(card: CardInstance) -> bool:
 	return card != null and _slot_open() and hand.has(card) and not deck.kept.has(card) \
-			and (card.data.is_castable() or sim.recipes.can_burn(card))
+			and (card.data.is_castable() or sim.recipes.can_burn(card)) and sim.slot_refusal(card) == ""
 
 
 ## A curse in the hand that the slot takes now: it glows.
@@ -1742,6 +1823,8 @@ func _curse_hint(card: CardInstance) -> String:
 	var rules := RunState.rules
 	if not rules.recipes_enabled:
 		return "%s is a curse: it can't be played. Remove it at a shop." % card.data.display_name
+	if sim != null and sim.slot_refusal(card) != "":
+		return "%s: you can't burn it now." % sim.slot_refusal(card)
 	if sim != null and sim.recipes.can_burn(card):
 		return "Drag it into the recipe slot to burn it for good."
 	return "At Mult %s you can burn it in the recipe slot." % RecipeKit.factor_text(rules.recipe_burn_mult)
@@ -1817,7 +1900,7 @@ func _after_slot() -> void:
 ## A skill with a shape is aimed at once. One without is cast when the button is let go, so
 ## it can still be dragged to the slot.
 func _on_skill_card_pressed(unit: BattleUnit, at: Vector2) -> void:
-	if _slot_open():
+	if _slot_open() and sim.skill_refusal(unit) == "":
 		_skill_drag = unit
 		if not _needs_pointing(unit):
 			return
@@ -1900,7 +1983,7 @@ func _brew(then_end: bool = false) -> void:
 	brew.speed = speed
 	brew.z_index = 20
 	var cost := recipes.respin_cost()
-	if cost > 0 and RunState.gold >= cost:
+	if cost > 0 and sim.purse >= cost:
 		brew.respin_cost = cost
 		brew.respin = _respin
 	add_child(brew)
@@ -1925,7 +2008,7 @@ func _brew(then_end: bool = false) -> void:
 	for card in _slotted:
 		if card.data.kind != CardData.Kind.CURSE:
 			deck.put_away(card)
-		elif brewed:
+		elif brewed and RunState.deck.has(card): # Not a curse of this fight only.
 			RunState.remove_card(card) # Burned: it leaves the run.
 	_slotted.clear()
 	_brewing = false
@@ -1942,8 +2025,10 @@ func _brew(then_end: bool = false) -> void:
 ## Pays for one more spin of the recipe wheel; the gold is gone, also when the new part is worse.
 func _respin() -> Dictionary:
 	var cost := sim.recipes.respin_cost()
-	if cost <= 0 or not RunState.spend_gold(cost):
+	if cost <= 0 or RunState.gold < cost or not sim.spend_purse(cost):
 		return {}
+	RunState.spend_gold(cost)
+	_show_gold()
 	sim.recipes.respin()
 	return sim.recipes.pending()
 
@@ -2068,7 +2153,10 @@ func _start_fight() -> void:
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills)
 	sim.use_companions(RunState.companions())
+	RunState.prepare_sim(sim)
+	deck.bind(sim)
 	_add_slot()
+	_threats.show_fight(sim)
 	_place_side_panels()
 	_marks.sim = sim
 	_charm_bar.set_fight(sim.charm_rules)
@@ -2109,6 +2197,8 @@ func _start_fight() -> void:
 	_bond_fx.you_bar = _you_bar
 	_bond_fx.you_figure = _you_figure
 	_apply_events(sim.start())
+	_freeze_hand()
+	_apply_events(sim.take_events())
 	for unit in sim.units: # Block and Strength are there from the first moment.
 		_show_statuses(unit.id)
 	for card in hand.duplicate():
@@ -2137,6 +2227,7 @@ func _process(delta: float) -> void:
 	if preparing():
 		_update_spots(_carried(), get_global_mouse_position())
 		_sync_prep_ui()
+		_place_threats()
 	_sync_left()
 	_sync_hover()
 	_number_left = maxf(_number_left - delta, 0.0)
@@ -2237,6 +2328,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"turn_start":
 				if event["turn"] > 1:
 					deck.new_hand()
+					_freeze_hand()
 					_on_new_hand()
 			"turn_end":
 				_refresh_hand.call_deferred()
@@ -2328,6 +2420,10 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_tokens[event["unit"]].pop_note(BossRulePanel.note_of(event), UiKit.GOLD)
 					if with_shots:
 						_boss_fx.rule(event)
+			"ban":
+				_on_ban(event)
+			"trick":
+				_on_trick(event)
 			"totem":
 				if _tokens.has(event["unit"]):
 					_tokens[event["unit"]].pop_note(_name_of(event["unit"]), UiKit.GOLD)
@@ -2441,9 +2537,10 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"add_curse":
 				var curse_data := CardDB.get_card(StringName(event["card_id"]))
 				if curse_data != null:
-					var curse_card := RunState.add_curse_card(curse_data)
-					deck.shuffle_in(curse_card)
-				_write("[color=#e08ab4]%s is shuffled into your deck. It stays until you remove it.[/color]" % event["name"])
+					var loose: bool = event.get("fight_only", false)
+					deck.shuffle_in(CardInstance.new(curse_data) if loose else RunState.add_curse_card(curse_data))
+				_write("[color=#e08ab4]%s is shuffled into %s[/color]" % [event["name"], "your draw pile for this fight."
+					if event.get("fight_only", false) else "your deck. It stays until you remove it."])
 			"battle_end":
 				_end_battle(event)
 	_after_events()
@@ -2597,7 +2694,13 @@ func _show_earned(amount: int) -> void:
 ## A coin and "+n" over the enemy it came from, else the hero, else the recipe slot or You.
 func _on_gold(event: Dictionary) -> void:
 	_show_earned(_earned + int(event["amount"]))
-	var pop := UiKit.stat("coin", "+%s" % UiKit.number(event["amount"]), 20, UiKit.COIN_COLOR)
+	_pop_gold(event["amount"], _gold_origin(event))
+
+
+## A coin with "+n" or "-n" that rises from `origin`.
+func _pop_gold(amount: int, origin: Vector2) -> void:
+	var pop := UiKit.stat("coin", "%s%s" % ["+" if amount > 0 else "-", UiKit.number(absi(amount))], 20,
+		UiKit.COIN_COLOR if amount > 0 else UiKit.WORSE)
 	pop.name = "GoldPop"
 	pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(pop.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2608,7 +2711,7 @@ func _on_gold(event: Dictionary) -> void:
 	pop.z_index = 30
 	add_child(pop)
 	pop.size = pop.get_combined_minimum_size()
-	pop.position = _free_pop_place(_gold_origin(event) - Vector2(pop.size.x / 2.0, pop.size.y), pop.size)
+	pop.position = _free_pop_place(origin - Vector2(pop.size.x / 2.0, pop.size.y), pop.size)
 	_gold_pops.append(pop)
 	UiKit.float_away(pop)
 	_number_left = maxf(_number_left, 1.1)
@@ -2639,6 +2742,137 @@ func _free_pop_place(from: Vector2, area: Vector2) -> Vector2:
 					and not _gold_pops.any(func(p: Control) -> bool: return rect.intersects(Rect2(p.position, p.size))):
 				return at
 	return first
+
+
+# ---------------------------------------------------------------- bans and tricks
+
+## The freezer picks its cards of this turn once they are in the hand.
+func _freeze_hand() -> void:
+	if sim.trick_rules != null:
+		sim.trick_rules.freeze(deck.hand)
+
+
+## The gold you would keep if the fight ended now.
+func _show_gold() -> void:
+	(_header.get_node("Gold/Value") as Label).text = str(RunState.gold - mini(sim.gold_lost(), RunState.gold))
+
+
+## Chips, marks on the units and the gold follow the state of the sim.
+func _sync_threats() -> void:
+	_show_gold()
+	_threats.show_fight(sim)
+	var trick := sim.trick_rules
+	var hostage := sim.ban_rules.hostage if sim.ban_rules != null else null
+	for unit in sim.units:
+		var token: UnitToken = _tokens.get(unit.id)
+		if token == null:
+			continue
+		token.set_captured(unit == hostage)
+		if trick != null:
+			token.set_locked(unit == trick.jailed)
+			token.set_countdown(trick.turns_to_blast(sim) if unit == trick.bomb else 0)
+			if unit == trick.leader:
+				token.set_title(trick.data.display_name if trick.works() else "")
+
+
+func _on_ban(event: Dictionary) -> void:
+	var data := BanRules.data_of(event["id"])
+	_threats.show_fight(sim)
+	_threats.flash(event["id"])
+	match event["step"]:
+		&"on":
+			var title := data.title(event["element"])
+			_float_note(sim.ban_rules.boss.id, title, ThreatPanel.BAN_INK)
+			_sound("recipe_wrong", -4.0, 300)
+			_write("[color=#ff8a7a]%s: %s[/color]" % [title, data.describe(event["element"])])
+		&"toll":
+			_pop_gold(-event["amount"], _you_figure.chest() + Vector2(0, -70))
+			_sound("coin", -6.0, 120)
+		&"spent":
+			_float_note("player", "No Detonates left", ThreatPanel.BAN_INK)
+			_sound("recipe_wrong", -4.0, 300)
+		&"hold":
+			_float_note(event["unit"], "Hostage!", ThreatPanel.BAN_INK)
+			_fx.rise(_token_center(event["unit"]), ThreatPanel.BAN_TRIM)
+			_write("[color=#ff8a7a]%s is held hostage.[/color]" % _name_of(event["unit"]))
+		&"free":
+			_float_note(event["unit"], "Free again!", UiKit.BETTER)
+			_fx.rise(_token_center(event["unit"]), BattleFx.LIGHT_GLOW)
+			_sound("relic")
+			_write("[color=#7fe08a]%s is free again.[/color]" % _name_of(event["unit"]))
+		&"end":
+			_write("[color=#7fe08a]%s is over.[/color]" % data.display_name.format({"element": "Element"}))
+
+
+## Dummy effects made of what other effects use.
+func _on_trick(event: Dictionary) -> void:
+	var rules := sim.trick_rules
+	var leader: String = event["unit"]
+	var amount: int = event.get("amount", 0)
+	_threats.show_fight(sim)
+	_threats.flash(event["id"])
+	if event["step"] in [&"curse", &"steal", &"freeze", &"lock", &"bomb"] and _tokens.has(leader):
+		_tokens[leader].play_cast(Vector2i(-1, -1), speed)
+	match event["step"]:
+		&"curse":
+			_float_note(leader, "+1 %s" % rules.data.curse.display_name, ThreatPanel.TRICK_INK)
+			_fx.rise(_token_center(leader), ThreatPanel.TRICK_TRIM)
+			_sound("recipe_miss", -6.0)
+		&"steal":
+			_pop_gold(-amount, _you_figure.chest() + Vector2(0, -70))
+			_float_note(leader, "Steals %d gold" % amount, UiKit.COIN_COLOR)
+			_sound("coin", -2.0)
+			_write("[color=#ffa45c]%s steals %d gold.[/color]" % [_name_of(leader), amount])
+		&"return":
+			_pop_gold(amount, _token_point(leader) + Vector2(0, -40))
+			_sound("coin", 0.0)
+			_write("[color=#7fe08a]You get %d gold back.[/color]" % amount)
+		&"lost":
+			_float_note(leader, "%d gold is gone" % amount, UiKit.WORSE)
+			_write("[color=#ff8a8a]%d gold is gone for good.[/color]" % amount)
+		&"freeze":
+			_fx.rise(_token_center(leader), HandCard.ICE)
+			_float_note(leader, "Freezes %d" % amount, HandCard.ICE)
+			_sound("reaction", -4.0)
+		&"lock", &"unlock":
+			var locks: bool = event["step"] == &"lock"
+			_float_note(event["target"], "Skill locked" if locks else "Unlocked", ThreatPanel.TRICK_INK if locks else UiKit.BETTER)
+			_fx.rise(_token_center(event["target"]), ThreatPanel.TRICK_TRIM if locks else BattleFx.LIGHT_GLOW)
+			_sound("recipe_stop")
+		&"tax":
+			_float_note("player", "Tax: %d energy" % amount, ThreatPanel.TRICK_INK)
+		&"bomb":
+			_add_bomb(event)
+		&"explode":
+			var at := _token_center(event["target"])
+			_fx.explosion(at, 1.8)
+			_fx.shake(12.0, 0.5)
+			_float_note(event["target"], "Boom!", ThreatPanel.TRICK_INK)
+			_sound("recipe_boom")
+			for id: String in event["targets"]:
+				_fx.shot_hit(_token_center(id), ThreatPanel.TRICK_INK)
+			_write("[color=#ffa45c]The bomb explodes: %d%% of max HP.[/color]" % amount)
+		&"end":
+			_write("[color=#7fe08a]The %s is stopped.[/color]" % rules.data.display_name)
+
+
+## The bomb of a Bomber stands on the field like an enemy, its turns in big digits.
+func _add_bomb(event: Dictionary) -> void:
+	var unit := _unit_by_id(event["target"])
+	if unit == null or _tokens.has(unit.id):
+		return
+	var token := UnitToken.new()
+	token.setup(unit.display_name, unit.element, unit.data.art, 1, true)
+	token.unit_id = unit.id
+	token.mouse_filter = Control.MOUSE_FILTER_PASS
+	token.tooltip_text = "%s\n%s" % [unit.display_name, sim.trick_rules.status()["text"]]
+	token.clicked.connect(show_enemy.bind(unit.id))
+	_board.add_token(token, event["cell"])
+	_tokens[unit.id] = token
+	token.set_hp(event["hp"], unit.max_hp)
+	token.fade_in()
+	_fx.rise(_token_center(unit.id), ThreatPanel.TRICK_INK)
+	_sound("recipe_put")
 
 
 ## A short word over a unit or the You bar.
@@ -3182,6 +3416,8 @@ func _end_battle(event: Dictionary) -> void:
 	for unit in sim.units:
 		if unit.team == BattleSim.Team.ENEMY and not enemy_elements.has(unit.element):
 			enemy_elements.append(unit.element)
+	_sync_threats()
+	_threats.hide()
 	_show_earned(sim.gold_earned())
 	RunState.note_fight(sim.unlock_facts())
 	var gold := RunState.roll_battle_gold(sim.gold_earned()) if won else 0
@@ -3199,7 +3435,7 @@ func _end_battle(event: Dictionary) -> void:
 	_outro = func() -> void:
 		var panel := VictoryPanel.new().setup(won, event["seconds"], gold, team,
 			sources, enemy_elements, CardDB.library, mult_best, RunState.current_encounter().kind,
-			RunState.interest(), sim.mult.rows())
+			_interest_after(), sim.mult.rows())
 		if won:
 			panel.show_gold_parts(sim.gold_rows())
 		panel.name = "VictoryPanel"
@@ -3219,6 +3455,12 @@ func _end_battle(event: Dictionary) -> void:
 		if input is InputEventMouseButton and input.pressed and input.button_index == MOUSE_BUTTON_LEFT:
 			skip_outro())
 	add_child(_outro_block)
+
+
+## Interest counts what a thief or a toll left you.
+func _interest_after() -> int:
+	var step := RunState.rules.interest_step
+	return mini(maxi(RunState.gold - sim.gold_lost(), 0) / step, RunState.rules.interest_max) if step > 0 else 0
 
 
 ## The effects of the last blow play out before the Victory screen.
@@ -3264,10 +3506,12 @@ func show_enemy(unit_id: String) -> void:
 
 ## Before the fight there is no sim yet: one without your side gives the same enemy numbers.
 func _enemy_look() -> BattleSim:
-	return BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
+	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
 		RunState.act, null, {}, _board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
+	RunState.prepare_sim(look) # The sim of the fight takes its place later.
+	return look
 
 
 func _show_waiting_enemy(token: UnitToken) -> void:
@@ -3343,9 +3587,9 @@ func _sync_preview() -> void:
 		else:
 			var hovered := _hand_view.hovered_card()
 			if hovered != null and hovered.unit != null:
-				unit = hovered.unit
+				unit = hovered.unit if hovered.refusal == "" else null
 			elif hovered != null:
-				card = hovered.instance
+				card = hovered.instance if hovered.refusal == "" else null
 			elif _hover_unit != null and sim.is_holding(_hover_unit):
 				unit = _hover_unit
 			elif _player_tiles.hovered_index() >= 0:

@@ -1,0 +1,155 @@
+class_name FightThreats
+extends VBoxContainer
+## The bans of the boss or the trick of an Epic beside the field: with their rule while you prepare, as
+## chips with a live note in the fight ("Thief  12 gold stolen, 2 turns left"). The full text is the tooltip.
+
+const PLAN_RIGHT := 1268.0
+const PLAN_WIDTH := 380.0
+## Left of the hero tiles.
+const FIGHT_RIGHT := 1140.0
+## A chip that gets wider puts its note on a second line.
+const LINE_WIDTH := 256.0
+const FONT := 15
+const PAD := 12.0
+const SIGN := 14
+const OFF_INK := Color("9aa7a8")
+
+## Distance from the top of the screen, below the panel of the boss.
+var top: float = 56.0:
+	set(value):
+		top = value
+		_place()
+var _fighting: bool = false
+## The rows as last shown, so chips are only built again when something changed.
+var _shown: Array[Dictionary] = []
+
+
+func _init() -> void:
+	name = "Threats"
+	add_theme_constant_override("separation", 3)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 2
+
+
+## The rules of the fight that is coming. `look` has not started.
+func show_plan(look: BattleSim) -> void:
+	_fighting = false
+	_clear()
+	for row in rows_of(look):
+		var panel := ThreatPanel.trick(look.trick_rules.data, RunState.act, PLAN_WIDTH) if row["trick"] \
+			else ThreatPanel.ban(row, PLAN_WIDTH)
+		panel.name = "Threat_%s" % row["id"]
+		if row["off"]:
+			var note := UiKit.label(row["note"], FONT, UiKit.BETTER)
+			note.name = "Note"
+			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			panel.get_child(0).add_child(note)
+		add_child(panel)
+	_place()
+
+
+## The state now; call it as often as you like.
+func show_fight(sim: BattleSim) -> void:
+	var rows := rows_of(sim)
+	if _fighting and rows == _shown:
+		return
+	_fighting = true
+	_shown = rows
+	_clear()
+	for row in rows:
+		add_child(_chip(row))
+	_place()
+
+
+## {"id", "name", "text", "note", "off", "trick"} of everything that works against you in this fight.
+static func rows_of(sim: BattleSim) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if sim.ban_rules != null:
+		for ban in sim.ban_rules.status():
+			var note: String = ban["note"]
+			if ban["off"] and ban["turns_left"] > 0:
+				note = "Off, starts in %s" % BanRules._turns(ban["turns_left"])
+			elif ban["off"] and ban["id"] == &"hostage" and sim.ban_rules.boss.is_alive():
+				note = "Back in the fight"
+			rows.append({"id": ban["id"], "element": ban["element"], "name": ban["name"], "text": ban["text"], "note": note,
+				"off": ban["off"], "trick": false})
+	if sim.trick_rules != null:
+		var trick := sim.trick_rules.status()
+		rows.append({"id": trick["id"], "name": trick["name"], "text": trick["text"], "note": trick["note"],
+			"off": not trick["active"], "trick": true})
+	return rows
+
+
+func is_empty() -> bool:
+	return get_child_count() == 0
+
+
+func bottom() -> float:
+	return top + (0.0 if is_empty() else get_combined_minimum_size().y)
+
+
+func chip(id: StringName) -> Control:
+	return get_node_or_null("Threat_%s" % id) as Control
+
+
+## The chip lights up: its ban or trick just did something.
+func flash(id: StringName) -> void:
+	var at := chip(id)
+	if at == null or not is_inside_tree():
+		return
+	at.modulate = Color(1.8, 1.8, 1.5)
+	at.create_tween().tween_property(at, "modulate", Color.WHITE, 0.4)
+
+
+func _chip(row: Dictionary) -> PanelContainer:
+	var off: bool = row["off"]
+	var trick: bool = row["trick"]
+	var ink := OFF_INK if off else (ThreatPanel.TRICK_INK if trick else ThreatPanel.BAN_INK)
+	var panel := PanelContainer.new()
+	panel.name = "Threat_%s" % row["id"]
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	panel.tooltip_text = "%s\n%s%s" % [row["name"], row["text"], "\n%s." % row["note"] if row["note"] != "" else ""]
+	var fill := ThreatPanel.TRICK_FILL if trick else ThreatPanel.BAN_FILL
+	var trim := ThreatPanel.TRICK_TRIM if trick else ThreatPanel.BAN_TRIM
+	var style := UiKit.panel_style(UiKit.INSET if off else fill, Color("55605f") if off else trim, 2)
+	style.content_margin_left = PAD
+	style.content_margin_right = PAD
+	style.content_margin_top = 5
+	style.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", style)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(line)
+	if not trick:
+		var mark := ThreatPanel.forbidden_sign(SIGN)
+		mark.modulate.a = 0.4 if off else 1.0
+		line.add_child(mark)
+	var words := BoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(words)
+	var title := UiKit.heading(row["name"], FONT, ink)
+	title.name = "Title"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(title)
+	if row["note"] != "":
+		var note := UiKit.label(row["note"], FONT, UiKit.INK if not off else OFF_INK)
+		note.name = "Note"
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.add_child(note)
+		words.vertical = panel.get_combined_minimum_size().x > LINE_WIDTH
+	words.add_theme_constant_override("separation", -3 if words.vertical else 8)
+	return panel
+
+
+func _clear() -> void:
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+
+func _place() -> void:
+	size = Vector2.ZERO
+	size = get_combined_minimum_size()
+	position = Vector2((FIGHT_RIGHT if _fighting else PLAN_RIGHT) - size.x, top)

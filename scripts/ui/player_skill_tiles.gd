@@ -14,6 +14,8 @@ const TILE := Vector2(68, 68)
 const GAP := 12.0
 const COVER := Color(0.04, 0.06, 0.08, 0.76)
 const SHORT_FACE := Color(0.42, 0.42, 0.46)
+## Behind the reason why a ban or trick stops a skill ("refusal" of the row).
+const REFUSED := Color("7a1a16")
 const ROUND := "shader_type canvas_item;
 void fragment() { if (distance(UV, vec2(0.5)) > 0.5) { discard; } }"
 const KEYS: Array[String] = ["Q", "W"]
@@ -71,7 +73,8 @@ func refresh(rows: Array[Dictionary]) -> void:
 			(tile.get_node("Element") as TextureRect).texture = MultView.element_icon(card.data.element, 18).texture
 			(tile.get_node("Type") as TextureRect).texture = CardFace.combo_icon(card.data.combo_type, 22).texture
 		var ready: bool = row["ready"]
-		var short: bool = row.get("short", false)
+		var refusal: String = row.get("refusal", "")
+		var short: bool = row.get("short", false) or refusal != ""
 		tile.set_meta(&"ready", ready)
 		tile.set_meta(&"short", short)
 		(tile.get_node("Picture") as TextureRect).self_modulate = SHORT_FACE if short else Color.WHITE
@@ -84,7 +87,7 @@ func refresh(rows: Array[Dictionary]) -> void:
 		var cost := card.get_cost()
 		var price := tile.get_node("Cost") as Control
 		price.visible = cost > 0
-		price.set_meta(&"short", short)
+		price.set_meta(&"short", row.get("short", false))
 		(price.get_node("Number") as Label).text = str(cost)
 		price.queue_redraw()
 		var element: CardData.Element = card.data.element
@@ -93,7 +96,7 @@ func refresh(rows: Array[Dictionary]) -> void:
 			rim = UiKit.element_color(element).lightened(0.45)
 		tile.set_meta(&"rim", rim)
 		(tile.get_node("Rim") as Control).queue_redraw()
-		_show_strip(tile, row.get("strip", ["", "", Color.WHITE]))
+		_show_strip(tile, row.get("strip", ["", "", Color.WHITE]) if refusal == "" else ["", refusal, REFUSED])
 
 
 ## The part of the medallion that is still dark, 0..1.

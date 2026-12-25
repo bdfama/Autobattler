@@ -46,6 +46,19 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 		head.add_child(UiKit.stat("block", UiKit.number(block), 15, UiKit.INK,
 			"Block" if fighting else "Block at the start"))
 
+	var bomb := unit.flags.has(TrickRules.BOMB)
+	if sim.trick_rules != null and (bomb or sim.trick_rules.leader == unit):
+		_trick(column, sim.trick_rules, fighting)
+	if bomb: # It only waits.
+		_elements(column, "Weak to", weak_to(sim.rules, unit.element))
+		return self
+	if UnitData.HUNT_TEXTS.has(unit.data.hunt) and unit.team == BattleSim.Team.ENEMY:
+		var hunt := UiKit.label(UnitData.HUNT_TEXTS[unit.data.hunt], 15, ThreatPanel.BAN_INK)
+		hunt.name = "Hunt"
+		hunt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hunt.custom_minimum_size.x = TEXT
+		column.add_child(hunt)
+
 	var stats := _row(column, 18)
 	stats.add_child(UiKit.stat("sword", UiKit.number(unit.attack), 17, UiKit.INK, "Attack"))
 	if unit.strength_total() != 0:
@@ -87,6 +100,23 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 			line.name = "Status%d" % status
 			column.add_child(line)
 	return self
+
+
+## The trick of an Epic, on its leader and on a bomb.
+func _trick(parent: Control, rules: TrickRules, fighting: bool) -> void:
+	var state := rules.status()
+	var box := VBoxContainer.new()
+	box.name = "Trick"
+	box.add_theme_constant_override("separation", 0)
+	parent.add_child(box)
+	box.add_child(UiKit.heading(state["name"], 16, ThreatPanel.TRICK_INK))
+	box.add_child(RulesText.create(state["text"], CardData.Element.NEUTRAL, TEXT, 15))
+	if fighting and state["note"] != "":
+		var note := UiKit.label(state["note"], 15, UiKit.GOLD)
+		note.name = "Note"
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.custom_minimum_size.x = TEXT
+		box.add_child(note)
 
 
 ## The extra skills of a boss in this fight; empty for everyone else.

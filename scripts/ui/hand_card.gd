@@ -22,6 +22,7 @@ const GAIN_COLOR := Color("ffd23c")
 const STRIP_BREAK := Color("b3301c")
 const STRIP_BRIDGE := Color("0f6b5d")
 const SHORT_COLOR := Color("ff3b30")
+const ICE := Color("9be4ff")
 
 ## "c:<card>:<level>" or "s:<skill>".
 var key: String = ""
@@ -52,6 +53,17 @@ var short: String = ""
 var _short := Control.new()
 var _banner := PanelContainer.new()
 var _gem := Panel.new()
+## Why a boss or an Epic does not let you play it ("Broken Bridges"), else "".
+var refusal: String = ""
+## Refused because it is frozen: ice over the card.
+var frozen: bool = false
+## Its cost is higher than normal: the gem stays red.
+var taxed: bool = false
+## Gold it costs (BanRules, toll).
+var toll: int = 0
+var _refused := Control.new()
+var _reason := PanelContainer.new()
+var _toll := PanelContainer.new()
 var _shake: Tween
 var _face_info: Dictionary = {}
 var _ghosts := Control.new()
@@ -92,6 +104,8 @@ func _init() -> void:
 
 	add_child(_count)
 	_build_short()
+	_build_refused()
+	_build_toll()
 	mouse_entered.connect(func() -> void: hovered.emit(true))
 	mouse_exited.connect(func() -> void: hovered.emit(false))
 	set_process(false)
@@ -147,6 +161,87 @@ func _build_short() -> void:
 	_short.add_child(_gem)
 
 
+## The reason lies on the card all the time, under it the ice of a frozen one.
+func _build_refused() -> void:
+	_refused.name = "Refused"
+	_refused.size = SIZE
+	_refused.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_refused.visible = false
+	_refused.draw.connect(_draw_ice)
+	add_child(_refused)
+	_reason.name = "Reason"
+	_reason.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reason.position = Vector2(4, 40)
+	_reason.custom_minimum_size.x = SIZE.x - 8
+	var text := _pixel_label(18)
+	text.name = "Text"
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size.x = SIZE.x - 20
+	text.add_theme_constant_override("line_spacing", -4)
+	_reason.add_child(text)
+	_refused.add_child(_reason)
+
+
+## The gold a toll takes for this card: a coin with "-2" on the picture.
+func _build_toll() -> void:
+	_toll.name = "Toll"
+	_toll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := _plate(Color("3a1214"))
+	style.content_margin_left = 3
+	style.content_margin_right = 4
+	_toll.add_theme_stylebox_override("panel", style)
+	var row := UiKit.stat("coin", "", 15, UiKit.COIN_COLOR)
+	row.name = "Row"
+	row.add_theme_constant_override("separation", 2)
+	(row.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toll.add_child(row)
+	_toll.position = Vector2(-6, 52) # At the left, so it also shows in a full hand.
+	_toll.visible = false
+	add_child(_toll)
+
+
+func _draw_ice() -> void:
+	if not frozen:
+		return
+	_refused.draw_rect(Rect2(Vector2.ZERO, SIZE), Color(0.45, 0.8, 1.0, 0.42))
+	for wide: float in [7.0, 3.0]:
+		_refused.draw_rect(Rect2(Vector2.ZERO, SIZE), Color(ICE, 0.45) if wide > 3.0 else Color.WHITE, false, wide)
+	# Cracks from the corners and icicles along the top.
+	for crack: Array in [[Vector2(0, 150), Vector2(26, 132), Vector2(34, 104), Vector2(52, 96)], [Vector2(26, 132), Vector2(44, 140)],
+			[Vector2(120, 84), Vector2(98, 100), Vector2(92, 126), Vector2(74, 138)], [Vector2(98, 100), Vector2(80, 98)]]:
+		_refused.draw_polyline(PackedVector2Array(crack), Color(1, 1, 1, 0.8), 2.0)
+	for i in 9:
+		var x := i * SIZE.x / 9.0
+		var drop: float = [16.0, 26.0, 13.0, 22.0, 30.0, 14.0, 24.0, 12.0, 20.0][i]
+		_refused.draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + SIZE.x / 9.0, 0), Vector2(x + SIZE.x / 18.0, drop)]),
+			Color(0.88, 0.97, 1.0, 0.92))
+
+
+func set_refusal(reason: String, p_frozen: bool = false) -> void:
+	refusal = reason
+	frozen = p_frozen
+	(_reason.get_node("Text") as Label).text = reason
+	var style := _plate(Color("1d5f8f") if frozen else Color("5c1512"))
+	style.border_color = ICE if frozen else ThreatPanel.BAN_TRIM
+	_reason.add_theme_stylebox_override("panel", style)
+	_reason.reset_size()
+	_refused.queue_redraw()
+	_apply()
+
+
+func set_toll(gold: int) -> void:
+	toll = gold
+	(_toll.get_node("Row/Value") as Label).text = "-%d" % gold
+	_toll.reset_size()
+	_apply()
+
+
+## Call before set_short(), which fills in the cost.
+func set_taxed(on: bool) -> void:
+	taxed = on
+
+
 func set_short(text: String) -> void:
 	short = text
 	(_banner.get_node("Text") as Label).text = text
@@ -167,6 +262,7 @@ func shake() -> void:
 	for x: float in [-9.0, 8.0, -6.0, 4.0, 0.0]:
 		_shake.tween_property(face, "position:x", x, 0.05)
 		_shake.parallel().tween_property(_short, "position:x", x, 0.05)
+		_shake.parallel().tween_property(_refused, "position:x", x, 0.05)
 
 
 func shaking() -> bool:
@@ -275,9 +371,13 @@ func _shine() -> void:
 func _apply() -> void:
 	if face == null:
 		return
-	face.set_dimmed(dimmed and (not is_hovered or short != ""))
-	_short.visible = short != "" and is_hovered
-	if _short.visible:
+	face.set_dimmed(dimmed and (not is_hovered or short != "" or refusal != ""))
+	_banner.visible = short != "" and is_hovered and refusal == ""
+	_gem.visible = taxed or _banner.visible
+	_short.visible = _gem.visible
+	_refused.visible = refusal != ""
+	_toll.visible = toll > 0 and refusal == ""
+	if _banner.visible or refusal != "":
 		face.show_strip(false)
 	var shining := lit() and not selected and outcome != "burn"
 	set_process(shining)
@@ -288,6 +388,8 @@ func _apply() -> void:
 		_shine()
 	elif selected:
 		face.set_glow(Color.WHITE, 1.0)
+	elif refusal != "":
+		face.set_glow(ICE, 0.9 if frozen else 0.0)
 	elif outcome == "burn":
 		face.set_glow(UiKit.element_color(CardData.Element.FIRE), 1.0)
 	elif outcome == "break":

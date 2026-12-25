@@ -25,6 +25,9 @@ const COUNTER_GAP := 10.0
 const LOCKED_FILL := Color("5a4518")
 const SIGN_FILL := Color("2a1d19")
 const WOOD_TRIM := Color("86603a")
+## The boss corner: top right, between the header and the shelves.
+const BOSS_AT := Vector2(704, 54)
+const BOSS_SIZE := Vector2(560, 78)
 
 var _offers: Dictionary = {}
 ## Origin of each offered hero; stays shown after it is sold.
@@ -131,6 +134,7 @@ func _build() -> void:
 	_add_interest(UiKit.run_header(_root))
 	for section: Array in SECTIONS:
 		_build_section(section[0], section[1], section[2], section[3])
+	_build_boss()
 	_build_after_fight()
 	_build_free()
 	_build_counter()
@@ -805,6 +809,135 @@ func _cleanse(affliction: RelicData) -> void:
 		_build()
 
 
+# ---------------------------------------------------------------- the boss ahead
+
+## Who waits at the end of this world and what it forbids, with what you can do about it.
+func _build_boss() -> void:
+	if not RunState.can_swap_boss():
+		return
+	var encounter := RunState.boss_encounter()
+	var corner := OfferTile.plate(Color(ThreatPanel.BAN_FILL, 0.94), ThreatPanel.BAN_TRIM, 8)
+	corner.name = "BossCorner"
+	corner.position = BOSS_AT
+	corner.size = BOSS_SIZE
+	_root.add_child(corner)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.add_child(row)
+	row.add_child(_boss_picture(encounter))
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(words)
+	var who := UiKit.heading(encounter.display_name, 18, UiKit.INK)
+	who.name = "BossName"
+	words.add_child(who)
+	UiKit.fit_label(who, 250.0, 15)
+	for i in RunState.bans.size():
+		words.add_child(_ban_line(i))
+	var buttons := VBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 4)
+	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(buttons)
+	var price := RunState.boss_swap_price()
+	var swap := _boss_button("Swap boss", "Free" if price == 0 else str(price), price > 0,
+			RunState.gold >= price, _swap_boss)
+	swap.name = "SwapBoss"
+	swap.tooltip_text = "Another boss with other bans for this world."
+	buttons.add_child(swap)
+	var bought := RunState.has_ban_breaker
+	var cost := RunState.rules.ban_breaker_price
+	var breaker := _boss_button("Ban Breaker", "Ready" if bought else str(cost), not bought,
+			not bought and RunState.gold >= cost, _buy_breaker)
+	breaker.name = "BanBreaker"
+	breaker.tooltip_text = "The bans do nothing in the first %d turns of this boss fight." % RunState.rules.ban_breaker_turns
+	buttons.add_child(breaker)
+
+
+func _boss_picture(encounter: EncounterData) -> TextureRect:
+	var art: Texture2D = encounter.enemies[0].unit.art
+	var rect := TextureRect.new()
+	rect.name = "BossPicture"
+	if art != null:
+		var facing := art.resource_path.get_base_dir() + "/south-west.png"
+		if ResourceLoader.exists(facing):
+			art = load(facing)
+		var crop := AtlasTexture.new()
+		crop.atlas = art
+		crop.region = art.get_image().get_used_rect()
+		rect.texture = crop
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = Vector2(62, 62)
+	rect.tooltip_text = "%s waits at the end of this world." % encounter.display_name
+	return rect
+
+
+## The forbidden sign and the ban's title; the tooltip says the rest.
+func _ban_line(index: int) -> HBoxContainer:
+	var entry := RunState.bans[index]
+	var data := ThreatPanel.ban_data(entry)
+	var line := HBoxContainer.new()
+	line.name = "Ban_%d" % index
+	line.add_theme_constant_override("separation", 6)
+	line.tooltip_text = data.describe(entry["element"])
+	line.mouse_filter = Control.MOUSE_FILTER_STOP
+	line.add_child(ThreatPanel.forbidden_sign(14))
+	var title := UiKit.label(data.title(entry["element"]), 15, ThreatPanel.BAN_INK)
+	title.name = "Title"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(title)
+	return line
+
+
+## Words on the left, coin and price (or a word) on the right.
+func _boss_button(text: String, value: String, coin: bool, can: bool, on_pressed: Callable) -> Button:
+	var button := UiKit.button("", on_pressed, 190)
+	button.custom_minimum_size = Vector2(190, 30)
+	button.disabled = not can
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(row)
+	var word := UiKit.label(text, 15, UiKit.INK if can else UiKit.DISABLED_TEXT)
+	word.add_theme_font_override("font", UiKit.medium_font())
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(word)
+	if coin:
+		row.add_child(UiKit.icon("coin", 16))
+	var color := UiKit.COIN_COLOR if can else PlaceChoice.SHORT_COLOR
+	if not coin:
+		color = UiKit.BETTER
+	var amount := UiKit.label(value, 15, color)
+	amount.name = "Value"
+	amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(amount)
+	return button
+
+
+func _swap_boss() -> void:
+	if not RunState.swap_boss():
+		return
+	_message = "%s waits for you now." % RunState.boss_encounter().display_name
+	Sfx.play("coin")
+	_build()
+
+
+func _buy_breaker() -> void:
+	if not RunState.buy_ban_breaker():
+		return
+	_message = "Ban Breaker ready for the boss."
+	Sfx.play("coin")
+	_build()
+
+
 # ---------------------------------------------------------------- after the fight
 
 ## Under the header: the fight's class (a boss: the chest, click to open it), the world that is
@@ -815,7 +948,8 @@ func _build_after_fight() -> void:
 	var line := HFlowContainer.new()
 	line.name = "AfterFight"
 	line.position = Vector2(16, 62)
-	line.size = Vector2(1248, 68)
+	# The boss corner takes the right side while the boss is ahead.
+	line.size = Vector2(BOSS_AT.x - 40.0 if RunState.can_swap_boss() else 1248.0, 68)
 	line.alignment = FlowContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override("h_separation", 28)
 	line.add_theme_constant_override("v_separation", 2)
