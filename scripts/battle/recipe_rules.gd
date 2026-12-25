@@ -214,13 +214,33 @@ func skill_worth(unit: BattleUnit) -> int:
 ## The plan of a sealed slot; empty before seal() and after the fight.
 ## {"recipe": RecipeData or null, "elements", "worth", "right" (cards in order, from the first),
 ## "order" (1, or the share left in the wrong order), "mult", "wheel", "part", "factor",
-## "damage" (one target, before Block), "level", "burned" (curses in the slot)}.
+## "damage" (one target, before Block), "level", "burned" (curses in the slot), "respun"}.
 func pending() -> Dictionary:
 	return {} if _sim().finished else _plan.duplicate()
 
 
 func is_waiting() -> bool:
 	return not pending().is_empty()
+
+
+## Gold to spin the wheel of the sealed recipe once more (relic rule "respin"); 0 when that is not
+## on offer: no such relic, no recipe, or already spun again. The caller takes the gold.
+func respin_cost() -> int:
+	var relics := _sim().relic_rules
+	if pending().is_empty() or _plan["recipe"] == null or _plan["respun"] or relics == null \
+			or not relics.has(&"respin"):
+		return 0
+	return int(relics.val(&"respin", "cost"))
+
+
+## Rolls the wheel of the sealed recipe again; the new part counts, also when it is worse.
+func respin() -> bool:
+	if respin_cost() <= 0:
+		return false
+	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "respin": true})
+	_plan["respun"] = true
+	_roll(_plan)
+	return true
 
 
 ## The wheel a recipe would get at the Mult of this moment.
@@ -314,19 +334,29 @@ func _make_plan() -> Dictionary:
 			break
 	var plan := {"recipe": recipe, "elements": found, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
 		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "level": 1, "burned": burned(),
-		"base": roundi(worth * sim.rules.recipe_miss_share)}
+		"respun": false, "base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:
-		var wheel := wheel_now()
 		plan["right"] = recipe.right_count(found)
 		plan["order"] = 1.0 if plan["right"] == SIZE else sim.rules.recipe_wrong_order
 		plan["mult"] = sim.mult.value() + sim.rules.recipe_mult
-		plan["wheel"] = wheel
-		plan["part"] = sim.rng.randi_range(0, wheel.size() - 1)
-		plan["factor"] = snappedf(wheel[plan["part"]], 0.0001)
+		plan["wheel"] = wheel_now()
 		plan["level"] = int(_levels.get(recipe.id, 1))
-		plan["base"] = roundi(worth * sim.mult.detonate_factor() * plan["factor"] * recipe.power * upgrade_factor(recipe) * _act_power() * plan["order"])
-	plan["damage"] = roundi(plan["base"] * plan["mult"])
+		_roll(plan)
+	else:
+		plan["damage"] = roundi(plan["base"] * plan["mult"])
 	return plan
+
+
+## Lands the wheel of a recipe's plan on a random part and sets its damage.
+func _roll(plan: Dictionary) -> void:
+	var sim := _sim()
+	var recipe: RecipeData = plan["recipe"]
+	var wheel: PackedFloat32Array = plan["wheel"]
+	plan["part"] = sim.rng.randi_range(0, wheel.size() - 1)
+	plan["factor"] = snappedf(wheel[plan["part"]], 0.0001)
+	plan["base"] = roundi(plan["worth"] * sim.mult.detonate_factor() * plan["factor"] * recipe.power
+			* upgrade_factor(recipe) * _act_power() * plan["order"])
+	plan["damage"] = roundi(plan["base"] * plan["mult"])
 
 
 ## Every enemy for a recipe that hits all, else the one with the most HP (first of equals).

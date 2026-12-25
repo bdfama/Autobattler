@@ -153,9 +153,13 @@ func _build(keep: bool) -> void:
 ## Where a scroll container was before the rebuild, or `otherwise`.
 func restore_scroll(scroll: ScrollContainer, otherwise: Vector2i = Vector2i.ZERO) -> void:
 	var at: Vector2i = _scrolls.get(String(scroll.name), otherwise)
+	# Weak: a rebuild in the same frame frees the container before the deferred call.
+	var ref: WeakRef = weakref(scroll)
 	var apply := func() -> void:
-		scroll.scroll_horizontal = at.x
-		scroll.scroll_vertical = at.y
+		var target: ScrollContainer = ref.get_ref()
+		if target != null:
+			target.scroll_horizontal = at.x
+			target.scroll_vertical = at.y
 	# The content has its size a frame later.
 	apply.call_deferred()
 

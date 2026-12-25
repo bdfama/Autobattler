@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/lucky_charm.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"respin"
+values = {"cost": 10.0}
+mods = Array[Dictionary]([])
+text = "When the recipe wheel stops, you may pay {cost} gold to spin it again, once per recipe."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = false
+
+[resource]
+script = ExtResource("3")
+id = &"second_spin"
+display_name = "Second Spin"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

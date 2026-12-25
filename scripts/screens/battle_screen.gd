@@ -1824,6 +1824,10 @@ func _brew(then_end: bool = false) -> void:
 	var brew := RecipeBrew.new()
 	brew.speed = speed
 	brew.z_index = 20
+	var cost := recipes.respin_cost()
+	if cost > 0 and RunState.gold >= cost:
+		brew.respin_cost = cost
+		brew.respin = _respin
 	add_child(brew)
 	brew.play(plan, note, recipes.slot.duplicate())
 	await brew.finished
@@ -1858,6 +1862,15 @@ func _brew(then_end: bool = false) -> void:
 		while _fx_hold:
 			await get_tree().process_frame
 		end_turn() # Does nothing when the fight is over.
+
+
+## Pays for one more spin of the recipe wheel; the gold is gone, also when the new part is worse.
+func _respin() -> Dictionary:
+	var cost := sim.recipes.respin_cost()
+	if cost <= 0 or not RunState.spend_gold(cost):
+		return {}
+	sim.recipes.respin()
+	return sim.recipes.pending()
 
 
 ## New cards have come into the hand: they slide in, and the curses among them strike.

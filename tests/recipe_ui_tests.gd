@@ -26,6 +26,7 @@ func run() -> void:
 	state.start_run(t.lib.classes[&"warrior"], 5)
 	await _test_slot()
 	await _test_brew()
+	await _test_respin()
 	await _test_fx()
 	await _test_book()
 	await _test_pages()
@@ -163,6 +164,42 @@ func _test_brew() -> void:
 	await t.process_frame
 	t.check(not is_instance_valid(brew), "a miss ends by itself, faster at speed 4")
 	await _test_marks()
+
+
+## The relic "Second Spin": the show waits after the wheel for one paid spin more, or Keep.
+func _test_respin() -> void:
+	var recipe := _recipe(&"warrior_elemental_crown")
+	var relics: Array[RelicData] = [load("res://data/relics/second_spin.tres")]
+	var sim := _sim()
+	sim.relic_rules = RelicRules.create(relics, {}, sim.rng)
+	_fill(sim, recipe.order.duplicate())
+	t.check(sim.recipes.respin_cost() == 0 and not sim.recipes.respin(), "no spin before the slot is sealed")
+	sim.recipes.seal()
+	t.check(sim.recipes.respin_cost() == 10, "one more spin costs 10 gold")
+	var brew: Control = load("res://scripts/ui/recipe_brew.gd").new()
+	brew.respin_cost = sim.recipes.respin_cost()
+	brew.respin = func() -> Dictionary:
+		sim.recipes.respin()
+		return sim.recipes.pending()
+	t.root.add_child(brew)
+	brew.play(sim.recipes.pending(), {"recipe": recipe, "is_new": false, "near": null}, sim.recipes.slot.duplicate())
+	var done := [0]
+	brew.finished.connect(func() -> void: done[0] += 1)
+	brew.skip()
+	brew.advance(10.0)
+	brew.skip()
+	var again: Button = brew.find_child("SpinAgain", true, false)
+	t.check(again != null and done[0] == 0, "the show waits for your choice")
+	again.pressed.emit()
+	t.check(sim.recipes.respin_cost() == 0, "once per recipe")
+	brew.skip()
+	var plan := sim.recipes.pending()
+	t.check(brew.find_child("SpinAgain", true, false) == null and brew.get_node("Wheel").lit == plan["part"]
+			and brew.find_children("Total", "", true, false).size() == 1
+			and brew.find_children("Sum_Wheel", "", true, false).size() == 1, "the new result replaces the old one")
+	brew.skip()
+	t.check(done[0] == 1, "and the next click ends it")
+	await t.process_frame
 
 
 ## The three cards of a near recipe are marked, the wrong last one is not.

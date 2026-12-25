@@ -2839,7 +2839,8 @@ func _test_rule_relics() -> void:
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
-		check(changed or relic.id == &"relic_forgers_anvil", "%s changes a fight" % relic.id)
+		# The anvil only boosts other relics; Second Spin waits for your choice (recipe_ui_tests).
+		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin"], "%s changes a fight" % relic.id)
 	check(count == 100, "the set has 100 relics")
 
 
