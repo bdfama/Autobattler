@@ -195,7 +195,7 @@
 "other/spirit": {"name":"Spirit of Spirit Kin","status":"dummy","look":"plain","made":"code","priority":3,"cost":8,"need":"small fox spirit with a mask, idle animation"},
 "other/steam_burst": {"name":"Fireball on a Water enemy","status":"dummy","look":"plain","made":"code","priority":3,"cost":5,"need":"hissing cloud of steam"},
 "other/tide_rain": {"name":"Tidal Pearl rain","status":"dummy","look":"ugly","made":"code","priority":2,"cost":6,"need":"rain over the field that gets heavier with every Water card"},
-"other/world_end": {"name":"World End","status":"dummy","look":"plain","made":"code","priority":2,"cost":8,"need":"sky cracking and a shockwave over the whole field, stronger each turn"},
+"other/world_end": {"name":"WISPHALO","status":"dummy","look":"plain","made":"code","priority":2,"cost":8,"need":"HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals"},
 "player_skill/arcane_barrier": {"name":"Mirror Moon","status":"dummy","look":"plain","made":"code","priority":2,"cost":8,"need":"silver moon of water that hangs over your side, then flares and throws the skill back at its caster"},
 "player_skill/attunement": {"name":"Totality","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"sun goes black with a white corona over the whole field for a turn"},
 "player_skill/blood_magic": {"name":"Abyssal Oath","status":"dummy","look":"plain","made":"code","priority":1,"cost":8,"need":"blood runs up from You into a huge dark spear that pierces one enemy and jumps on after a kill; dark field, epic"},

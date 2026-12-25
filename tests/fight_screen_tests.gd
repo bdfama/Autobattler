@@ -525,8 +525,8 @@ func _test_world_end() -> void:
 	var sim: BattleSim = _screen.sim
 	var words: Label = _screen._turn.get_node("Whose")
 	var from := sim.world_end_start()
-	var hits := "World End: everyone loses %d%% when this turn ends"
-	var texts := {1: "Turn 1", from - 4: "Turn %d" % (from - 4), from - 3: "World End in 3 turns", from - 1: "World End in 1 turn",
+	var hits := "WISPHALO: everyone loses %d%% when this turn ends"
+	var texts := {1: "Turn 1", from - 4: "Turn %d" % (from - 4), from - 3: "WISPHALO in 3 turns", from - 1: "WISPHALO in 1 turn",
 		from: hits % sim.world_end_percent(from), from + sim.rules.world_end_steps.size() - 1: hits % 100}
 	for turn: int in texts:
 		sim.turn = turn
@@ -539,9 +539,18 @@ func _test_world_end() -> void:
 	_screen._turn.show_turn(from, false, 0.0, false)
 	await t.process_frame
 	t.check(words.text.ends_with("Your side is spared") and words.get_line_count() <= 3, "a spared side is told")
-	_screen._apply_events([{"type": "world_end", "turn": from, "percent": 25, "spared": false}] as Array[Dictionary])
-	t.check(_screen.get_node("Banner").text == "WORLD END" and _screen.get_node("Banner/Line").text == "Everyone loses 25% of max HP"
-		and _screen.has_node("WorldEndFx") and _screen._log.get_parsed_text().contains("25% of max HP"), "World End is announced")
+	_screen._turn.show_limit(from, from, 25, false, true)
+	_screen._turn.show_turn(from, false, 0.0, false)
+	t.check(words.text.ends_with("Your side heals"), "a blessed side is told")
+	var hp := sim.commander.hp
+	_screen._apply_events([{"type": "world_end", "turn": from, "percent": 25, "spared": false, "blessed": false},
+		{"type": "lose_hp", "target": "player", "amount": 5, "cause": "WISPHALO", "hp": hp}] as Array[Dictionary])
+	var halo: Node = _screen.get_node("WorldEndFx")
+	t.check(halo.get_node("Banner").text == "WISPHALO" and halo.get_node("Banner/Line").text == "Everyone loses 25% of max HP"
+		and _screen._log.get_parsed_text().contains("25% of max HP"), "WISPHALO is announced")
+	t.check(_screen._busy(), "the fight waits for the halo")
+	halo.advance(10.0)
+	t.check(not _screen._busy(), "the halo lands and the fight goes on")
 	_close()
 
 

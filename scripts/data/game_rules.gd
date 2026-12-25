@@ -130,7 +130,7 @@ const LATE_CONTENT_FLOOR := 2
 @export var crit_multiplier: float = 1.5
 ## Most Block a unit can hold. Each point stops one whole skill; basic attacks go through it.
 @export var max_block: int = 3
-## World End: at the end of this turn everyone on both sides and the Player lose a share of their max
+## WISPHALO: at the end of this turn everyone on both sides and the Player lose a share of their max
 ## HP, and again at the end of every later turn (the last share stays). Nothing softens it.
 @export var world_end_turn: int = 10
 @export var world_end_steps: Array[float] = [0.25, 0.5, 0.75, 1.0]

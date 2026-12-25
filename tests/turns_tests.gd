@@ -23,6 +23,10 @@ func run() -> void:
 	_test_world_end_draw_and_block()
 	_test_world_end_always_ends()
 	_test_doomsday_clock()
+	_test_wisphalo_bosses()
+	_test_halo_shard()
+	_test_falling_halo()
+	_test_wisps_blessing()
 
 
 ## A fight nobody can end: no damage gets through on either side until World End.
@@ -70,7 +74,7 @@ func _test_world_end() -> void:
 func _takes(sim: BattleSim, events: Array[Dictionary], units: Array[BattleUnit], percent: int) -> bool:
 	var taken := {}
 	for event in _of(events, "lose_hp"):
-		if event["cause"] == "World End":
+		if event["cause"] == "WISPHALO":
 			taken[event["target"]] = event["amount"]
 	return units.all(func(u: BattleUnit) -> bool: return taken.get(u.id, 0) == roundi(u.max_hp * percent / 100.0))
 
@@ -157,6 +161,73 @@ func _test_doomsday_clock() -> void:
 	sim.commander.hp = sim.commander.max_hp
 	_quiet_turn(sim)
 	t.check(sim.finished and sim.turn <= start + 3, "with the Clock a fight ends by turn 10")
+
+
+func _relics(ids: Array) -> Array[RelicData]:
+	var out: Array[RelicData] = []
+	for id: StringName in ids:
+		out.append(t.lib.relics[id])
+	return out
+
+
+func _test_wisphalo_bosses() -> void:
+	var sim := _endless()
+	var boss: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	boss.is_boss = true
+	for i in sim.rules.world_end_steps.size():
+		sim.turn = sim.world_end_start() + i
+		for unit in sim.units:
+			unit.hp = unit.max_hp
+		sim.commander.hp = sim.commander.max_hp
+		var half := roundi(boss.max_hp * sim.world_end_percent(sim.turn) / 200.0)
+		var events := _quiet_turn(sim)
+		t.check(_of(events, "lose_hp").any(func(e: Dictionary) -> bool:
+			return e["cause"] == "WISPHALO" and e["target"] == boss.id and e["amount"] == half), "a boss takes half of step %d" % i)
+
+
+func _test_halo_shard() -> void:
+	var sim := _endless("slimes", _relics([&"halo_shard"]))
+	t.check(sim.world_end_start() == sim.rules.world_end_turn - 2, "the Halo Shard: 2 turns earlier")
+	var both := _endless("slimes", _relics([&"halo_shard", &"doomsday_clock"]))
+	t.check(both.world_end_start() == both.rules.world_end_turn - 5, "early relics add up")
+
+
+## Plays a Detonate card through the hand, as a player would.
+func _detonate(sim: BattleSim) -> bool:
+	for card: CardData in t.lib.cards.values():
+		if card.combo_type == CardData.ComboType.DETONATE:
+			for unit in sim.living(BattleSim.Team.ENEMY):
+				if sim.play_spell(CardInstance.new(card), unit):
+					return true
+	return false
+
+
+func _test_falling_halo() -> void:
+	var sim := _endless("slimes", _relics([&"falling_halo"]))
+	var base: int = sim.rules.world_end_turn
+	t.check(sim.world_end_start() == base and _detonate(sim) and sim.world_end_start() == base - 1,
+		"Falling Halo: a Detonate brings it 1 turn closer")
+	sim.turn = sim.world_end_start()
+	_detonate(sim)
+	t.check(sim.world_end_start() == sim.turn, "never earlier than the end of this turn")
+	sim.turn += 1
+	var from := sim.world_end_start()
+	_detonate(sim)
+	t.check(sim.world_end_start() == from, "no effect once it has struck")
+
+
+func _test_wisps_blessing() -> void:
+	var sim := _endless("slimes", _relics([&"wisps_blessing"]))
+	sim.turn = sim.world_end_start()
+	sim.commander.hp = sim.commander.max_hp / 2
+	var yours := sim.commander.hp
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	var events := _quiet_turn(sim)
+	t.check(_of(events, "world_end")[0]["blessed"] and sim.commander.hp == yours + roundi(sim.commander.max_hp * 0.25)
+		and _takes(sim, events, [foe] as Array[BattleUnit], 25), "Wisp's Blessing: your side heals, enemies are hit")
+	yours = sim.commander.hp
+	events = _quiet_turn(sim)
+	t.check(not _of(events, "world_end")[0]["blessed"] and sim.commander.hp < yours, "only the first hit")
 
 
 func _sim(seed_value: int = 3, level: int = 2) -> BattleSim:

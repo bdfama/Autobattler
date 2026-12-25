@@ -1303,7 +1303,8 @@ func _show_turn() -> void:
 	_hand_view.modulate = shade
 	_player_tiles.modulate = shade
 	_turn.show_limit(sim.turn, sim.world_end_start(), sim.world_end_percent(sim.turn),
-		sim.world_end_spares(sim.turn))
+		sim.world_end_spares(sim.turn), sim.turn == sim.world_end_start() and sim.relic_rules != null
+			and sim.relic_rules.has(&"wisps_blessing"))
 	_turn.show_turn(sim.turn, running, 1.0 - float(sim.turn_ticks_left()) / sim.turn_ticks() if running else 0.0,
 		not running and not _busy() and not _has_play())
 	_turn.show_hero_mult(0.0 if running or sim.living(BattleSim.Team.PLAYER).is_empty() else sim.mult.value())
@@ -2643,9 +2644,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_sound("relic", -8.0, 250)
 				_flash_relic(event)
 			"world_end":
-				_write("[color=#ff9d3b]World End: everyone loses %d%% of max HP.%s[/color]"
-					% [event["percent"], " Your side is spared." if event["spared"] else ""])
-				_show_world_end(event["percent"], event["spared"])
+				_show_world_end(event, events.slice(index + 1))
+				return # The rest is applied when the halo lands.
 			"draw_request":
 				var drawn := deck.draw(event["count"])
 				if deck.reshuffled:
@@ -3508,19 +3508,25 @@ func _name_of(unit_id: String) -> String:
 
 
 ## Big words over the field that fade by themselves.
-## The big moment: banner, red sky and shockwave, shake. The numbers come from its lose_hp events.
-func _show_world_end(percent: int, spared: bool) -> void:
-	_fx.shake(12.0, 0.6)
-	add_child(WorldEndFx.new(BoardView.cell_center(Vector2i(3, 5))))
-	_banner("WORLD END", TurnControl.LAST)
-	var line := UiKit.heading("%s loses %d%% of max HP" % ["Every enemy" if spared else "Everyone", percent], 24, UiKit.INK)
-	line.name = "Line"
-	line.position = Vector2(0, 80)
-	line.size = Vector2(1280, 32)
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	line.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
-	line.add_theme_constant_override("outline_size", 8)
-	get_node("Banner").add_child(line)
+## The rest waits for HaloWisp's halo to cover the field.
+func _show_world_end(event: Dictionary, rest: Array[Dictionary]) -> void:
+	for shot in _shots.duplicate(): # What still flies lands first.
+		_land_shot(shot, false)
+	_write(WorldEndFx.log_line(event))
+	var healed: Array[Vector2] = []
+	for later in rest:
+		if later["type"] == "heal" and event.get("blessed", false):
+			healed.append(_token_center(later["target"]))
+	for old in find_children("WorldEndFx*", "", false, false):
+		old.free()
+	_fx_hold = true
+	var halo := WorldEndFx.new(BoardView.cell_center(Vector2i(3, 5)), event, func() -> void:
+		_fx.shake(12.0, 0.6)
+		_sound("detonate")
+		_fx_hold = false
+		_apply_events(rest), healed)
+	halo.speed = speed
+	add_child(halo)
 
 
 func _banner(words: String, color: Color) -> void:
@@ -3599,12 +3605,12 @@ func _end_battle(event: Dictionary) -> void:
 	RunState.note_fight(sim.unlock_facts())
 	var gold := RunState.roll_battle_gold(sim.gold_earned()) if won else 0
 	RunState.log_fight(sim, won, gold)
-	RunEndView.lost_cause = "Lost to World End" if sim.lost_to_world_end else ""
+	RunEndView.lost_cause = "Lost to WISPHALO" if sim.lost_to_world_end else ""
 	if sim.lost_to_world_end:
-		_write("[color=#ff6b6b]World End took you.[/color]")
+		_write("[color=#ff6b6b]WISPHALO took you.[/color]")
 	elif won and sim.world_end_percent(sim.turn) > 0 and sim.living(BattleSim.Team.PLAYER).is_empty():
 		_write("[color=#ffd36b]Both sides fell: you win.[/color]")
-		var line := get_node_or_null("Banner/Line") as Label
+		var line := get_node_or_null("WorldEndFx/Banner/Line") as Label
 		if line != null:
 			line.text = "Both sides fell: you win"
 	var mult_best := sim.mult.best

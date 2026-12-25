@@ -1328,7 +1328,7 @@ func _test_fight_stats() -> void:
 					var target: String = event["target"]
 					if not target.begins_with("enemy"):
 						continue
-					if event.get("cause", "") == "World End": # Nobody's damage, nobody's kill.
+					if event.get("cause", "") == "WISPHALO": # Nobody's damage, nobody's kill.
 						world_ended += int(event["hp"] == 0)
 					elif event["type"] != "heal":
 						lost += left[target] - event["hp"] + event.get("blocked", 0)
@@ -2797,10 +2797,10 @@ func _test_rule_relics() -> void:
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
 		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
-		# The relics per element need cards or SKILLs too (gear_relic_tests).
+		# The relics per element need cards or SKILLs too (gear_relic_tests), Falling Halo needs a Detonate (turns_tests).
 		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
-			&"endless_fuse", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck"], "%s changes a fight" % relic.id)
+			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck"], "%s changes a fight" % relic.id)
 	check(count == 108, "the set has 108 relics")
 
 

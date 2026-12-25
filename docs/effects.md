@@ -170,7 +170,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `fusion/titan_relay` | Titanfall | plain | code | 10 | landing crater with dust |
 | `fusion/voltstrider` | Chain Blink | plain | code | 10 | blink trail of lightning |
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
-| `other/world_end` | World End | plain | code | 8 | sky cracking and a shockwave over the whole field, stronger each turn |
+| `other/world_end` | WISPHALO | plain | code | 8 | HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals |
 | `player_skill/arcane_barrier` | Mirror Moon | plain | code | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |
 | `player_skill/eclipse_form` | Eclipse Form | plain | code | 8 | sun and moon side by side to choose from; the chosen one fills the screen |
 | `player_skill/iron_thorns` | Come at Me | plain | code | 8 | ring of fire around David that pulls the enemies in, a counter flash on each hit |
