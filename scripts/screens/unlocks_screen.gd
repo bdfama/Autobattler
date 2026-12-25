@@ -69,8 +69,24 @@ func _build() -> void:
 		scroll.hide()
 		_content.add_child(UiKit.label("Everything is unlocked.", 18, UiKit.MUTED))
 	var back := UiKit.button("Back", func() -> void: EventBus.go_to("main_menu"))
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_content.add_child(back)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 14)
+	var trade := UiKit.button("Trade 3 cards", _open_trade)
+	trade.name = "Trade"
+	buttons.add_child(trade)
+	buttons.add_child(back)
+	_content.add_child(buttons)
+
+
+func _open_trade() -> void:
+	_root.hide()
+	var view := TradeView.new()
+	view.name = "TradeView"
+	view.closed.connect(func() -> void:
+		view.queue_free()
+		_build()) # A trade unlocked a card.
+	add_child(view)
 
 
 func _unlock(card: CardData) -> void:

@@ -6,6 +6,8 @@ var t: Object
 var _save: Node
 var _db: Node
 var _run: Node
+## Loaded late: CardFinds names the autoloads.
+var _finds: GDScript
 
 
 func _init(tests: Object) -> void:
@@ -16,11 +18,13 @@ func run() -> void:
 	_save = t.root.get_node("SaveManager")
 	_db = t.root.get_node("CardDB")
 	_run = t.root.get_node("RunState")
+	_finds = load("res://scripts/data/card_finds.gd")
 	var path: String = _save.SAVE_PATH
 	var had_save := FileAccess.file_exists(path)
 	var before := FileAccess.get_file_as_bytes(path) if had_save else PackedByteArray()
 	var locks: bool = _save.ignore_locks
-	var kept := [_save.unlocked_cards.duplicate(), _save.saved_decks.duplicate(true), _save.named_decks.duplicate(true), _save.gems]
+	var kept := [_save.unlocked_cards.duplicate(), _save.saved_decks.duplicate(true), _save.named_decks.duplicate(true), _save.gems,
+			_save.spares.duplicate()]
 	_save.ignore_locks = false
 	_save.unlocked_cards = PackedStringArray()
 	_save.saved_decks = {}
@@ -29,12 +33,15 @@ func run() -> void:
 	_test_decks()
 	_test_gems()
 	_test_hero_find()
+	_test_spares()
+	_test_trade()
 	_test_old_save()
 	_save.ignore_locks = locks
 	_save.unlocked_cards = kept[0]
 	_save.saved_decks = kept[1]
 	_save.named_decks = kept[2]
 	_save.gems = kept[3]
+	_save.spares = kept[4]
 	if had_save:
 		FileAccess.open(path, FileAccess.WRITE).store_buffer(before)
 	elif FileAccess.file_exists(path):
@@ -106,6 +113,67 @@ func _test_hero_find() -> void:
 		t.check(_save.is_card_unlocked(hero) == survive, "unlock: hero open after surviving: %s" % survive)
 
 
+func _beat_world() -> void:
+	for node: MapNode in _run.map:
+		if node.type == MapNode.Type.BOSS and node.floor_index == _run.act_floors() - 1:
+			_run.current_node = node.index
+	_run.finish_battle("player", PlayerHp.to_points(_run.hp))
+
+
+func _test_spares() -> void:
+	var david: PlayerClassData = _db.get_class_data(&"warrior")
+	var spell: CardData = _db.reward_pool().filter(func(c: CardData) -> bool:
+		return c.is_castable() and c.fits_class(&"warrior") and _save.owns(c) and not david.starting_deck.has(c))[0]
+	_save.spares = {}
+	for survive: bool in [false, true]:
+		_run.start_run(david, 7)
+		_run.acquire(spell)
+		_run.acquire(spell)
+		_run.acquire(david.own_cards[0])
+		t.check(_save.spares.is_empty(), "spares: none before the world is survived")
+		if survive:
+			_beat_world()
+		else:
+			_run.finish_battle("enemy", 0)
+		t.check(_save.spares == ({String(spell.id): 1} if survive else {}), "spares: one per card per world: %s" % [_save.spares])
+	_run.acquire(spell)
+	t.check(_save.spare_count(spell) == 1, "spares: the boss's own reward belongs to that world")
+	_run.start_next_act()
+	_run.acquire(spell)
+	_beat_world()
+	_save.load_game()
+	_save.ignore_locks = false
+	t.check(_save.spare_count(spell) == 2, "spares: another one in the next world, kept in the save")
+
+
+func _test_trade() -> void:
+	var common := _card(&"fire_attack")
+	var legend: CardData = _db.all_cards().filter(func(c: CardData) -> bool:
+		return c.is_castable() and c.rarity == CardData.Rarity.LEGENDARY and c.fits_class(&"warrior"))[0]
+	var epic := _card(&"inferno")
+	_save.unlocked_cards = PackedStringArray()
+	_save.spares = {String(common.id): 2, String(epic.id): 1}
+	var three: Array[CardData] = [common, common, common]
+	t.check(_finds.trade(three) == null and _save.spare_count(common) == 2, "trade: not more copies than you have")
+	three = [common, epic, common]
+	var pool: Array = _finds.trade_pool(three)
+	t.check(not pool.is_empty() and pool.all(func(c: CardData) -> bool:
+		return c.rarity == epic.rarity and not _save.owns(c) and c.fits_class(&"warrior") and not c.is_gear() \
+				and not UnlockRules.is_deed(c, _db.unlock_goals)), "trade: the highest rarity counts")
+	var got: CardData = _finds.trade(three)
+	t.check(got in pool and _save.owns(got) and _save.spares.is_empty(), "trade: a new card for three spares")
+	_save.spares = {String(legend.id): 3}
+	three = [legend, legend, legend]
+	for card: CardData in _db.all_cards():
+		if card.rarity == CardData.Rarity.LEGENDARY:
+			_save.unlock_card(card)
+	pool = _finds.trade_pool(three)
+	t.check(not pool.is_empty() and pool[0].rarity == CardData.Rarity.EPIC, "trade: a rarity you have all of goes one lower")
+	for card: CardData in _db.all_cards():
+		_save.unlock_card(card)
+	t.check(_finds.trade(three) == null and _save.spare_count(legend) == 3, "trade: refused with nothing new, nothing used")
+
+
 func _test_old_save() -> void:
 	var file := FileAccess.open(_save.SAVE_PATH, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"version": 4, "unlocked_cards": ["inferno"], "ignore_locks": false}))
@@ -114,6 +182,7 @@ func _test_old_save() -> void:
 	_save.ignore_locks = false
 	var had: Array = _db.all_cards().filter(func(c: CardData) -> bool: return c.unlocked_by_default)
 	t.check(had.all(_save.is_card_unlocked) and _save.is_card_unlocked(_card(&"inferno")), "unlock: an old save keeps what it had")
+	t.check(_save.spares.is_empty(), "spares: an old save has none")
 	t.check(not _save.is_card_unlocked(_card(&"void_avatar")), "unlock: and gets nothing it did not have")
 	var count: int = _save.unlocked_cards.size()
 	_save.load_game()

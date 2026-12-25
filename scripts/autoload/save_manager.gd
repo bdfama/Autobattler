@@ -30,6 +30,8 @@ const REPLACED_CARDS := {
 
 var gems: int = 0
 var unlocked_cards: PackedStringArray = []
+## Card id -> spare copies, traded for a new card (CardFinds.trade).
+var spares: Dictionary = {}
 ## Class id -> card ids of the deck built in "Build deck". Missing = the class's starting deck.
 var saved_decks: Dictionary = {}
 ## Class id -> the decks kept under a name, newest first: [{"name": String, "cards": Array of ids}].
@@ -106,10 +108,11 @@ func set_ignore_locks(on: bool) -> void:
 func is_card_unlocked(card: CardData) -> bool:
 	if ignore_locks and OS.is_debug_build():
 		return true
-	return _has_earned(card)
+	return owns(card)
 
 
-func _has_earned(card: CardData) -> bool:
+## Really unlocked in the save, whatever the debug unlock says.
+func owns(card: CardData) -> bool:
 	return UnlockRules.is_open(card, CardDB.rules) or unlocked_cards.has(String(card.id))
 
 
@@ -138,6 +141,19 @@ func settle_unlocks() -> void:
 	save_game()
 
 
+func spare_count(card: CardData) -> int:
+	return int(spares.get(String(card.id), 0))
+
+
+## Adds (or with a negative amount uses up) spare copies. Saves nothing.
+func change_spares(card: CardData, amount: int) -> void:
+	var count := spare_count(card) + amount
+	if count > 0:
+		spares[String(card.id)] = count
+	else:
+		spares.erase(String(card.id))
+
+
 ## Whether gems can open this card at all: it has a price and is no deed card.
 func can_buy(card: CardData) -> bool:
 	return card.unlock_cost_gems > 0 and not UnlockRules.is_deed(card, CardDB.unlock_goals)
@@ -156,7 +172,7 @@ func try_unlock(card: CardData) -> bool:
 
 ## Opens a card for free (a locked find that survived its world). False if it was open already.
 func unlock_card(card: CardData) -> bool:
-	if _has_earned(card):
+	if owns(card):
 		return false
 	unlocked_cards.append(String(card.id))
 	save_game()
@@ -588,6 +604,7 @@ func save_game() -> void:
 		"version": 5,
 		"gems": gems,
 		"unlocked_cards": Array(unlocked_cards),
+		"spares": spares,
 		"saved_decks": _decks_to_json(),
 		"named_decks": named_decks,
 		"card_looks": card_looks,
@@ -629,6 +646,11 @@ func load_game() -> void:
 	gems = int(data.get("gems", 0))
 	unlocked_cards = PackedStringArray(data.get("unlocked_cards", []))
 	_old_unlocks = int(data.get("version", 4)) < 5
+	spares.clear()
+	var saved_spares: Variant = data.get("spares", {})
+	if saved_spares is Dictionary:
+		for id: String in saved_spares:
+			spares[id] = int(saved_spares[id])
 	saved_decks.clear()
 	var decks: Variant = data.get("saved_decks", {})
 	if decks is Dictionary:
