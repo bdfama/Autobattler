@@ -16,6 +16,12 @@ static func to_points(hp: int) -> int:
 	return floori(float(hp * _POINTS) / _HP)
 
 
+## Damage announced for `unit` as it is shown: in HP for You, as it is for a hero. Nearest, not up, so that
+## several hits add up to what You really lose.
+static func shown_damage(unit: BattleUnit, points: int) -> int:
+	return points if unit == null or not unit.is_commander or points <= 0 else maxi(roundi(float(points * _HP) / _POINTS), 1)
+
+
 ## Points of a fight to the HP that is shown and kept. Anything above 0 is at least 1.
 static func to_hp(points: int) -> int:
 	return ceili(float(points * _HP) / _POINTS)

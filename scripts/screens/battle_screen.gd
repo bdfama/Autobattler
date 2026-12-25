@@ -98,6 +98,7 @@ const YOU_INTENT_UP := 96.0 ## Over the chest of the Player figure.
 var _you_bar: YouBar
 var _you_intent: IntentTag ## The skills that come for You.
 var _intent_lines: IntentLines
+var _danger: DangerView
 var _plans: Dictionary = {} ## EnemyPlans.all() of this planning turn.
 var _you_figure: PlayerFigure
 ## Aiming a card from the hand. The fight stands still meanwhile.
@@ -406,6 +407,9 @@ func _build_ui() -> void:
 	_team.equip_screen.start_pressed.connect(_start_fight)
 	_team.equip_screen.merge_pressed.connect(_open_spell_merge)
 
+	_danger = DangerView.new().setup(_you_bar, _tokens, _hint, _token_point)
+	add_child(_danger)
+	move_child(_danger, _team.get_index()) # Over the board, under panels, hand and popups.
 	_intent_lines = IntentLines.new()
 	_intent_lines.z_index = 3
 	add_child(_intent_lines)
@@ -3601,6 +3605,7 @@ func _end_battle(event: Dictionary) -> void:
 	for token: UnitToken in _tokens.values():
 		token.set_intent([])
 	_you_intent.show_parts([])
+	_danger.clear()
 	_own_marks.sync()
 	_own_marks.show_pay(0)
 	_plans.clear()
@@ -3776,8 +3781,9 @@ func _show_intents() -> void:
 		if token != null:
 			token.set_intent(IntentTag.of_plan(_plans.get(unit.id, {})) if unit.team == BattleSim.Team.ENEMY
 				else IntentTag.of_incoming(coming.get(unit.id, {})))
-	_you_intent.show_parts(IntentTag.of_incoming(coming.get(sim.commander.id, {})))
+	_you_intent.show_parts(IntentTag.of_incoming(coming.get(sim.commander.id, {}), sim.commander))
 	_you_intent.position = _token_point(sim.commander.id) + Vector2(-roundf(_you_intent.size.x / 2.0), -YOU_INTENT_UP)
+	_danger.update(sim, _plans)
 
 
 ## Arrows for the unit under the mouse: whom this enemy goes for, or who goes for this unit of yours.

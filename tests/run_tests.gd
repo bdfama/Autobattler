@@ -178,7 +178,9 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/lasting_tests.gd").new(self).run()) # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ultimate_tests.gd").new(self).run()) # ultimate: meter, ultimates, signatures
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/ultimate_ui_tests.gd").new(self).run()) # ultimate_ui: meter, show, choices, setup, popup
 	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
@@ -217,6 +219,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
+	if _mine(): load("res://tests/deck_helper_tests.gd").new(self).run() # deck_helper
+	if _mine(): await load("res://tests/deck_helper_ui_tests.gd").new(self).run() # deck_helper_ui
 	if _mine(): load("res://tests/quota_tests.gd").new(self).run() # quota: fair rarity
 	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
 	if _mine(): preload("res://tests/deed_tests.gd").new(self).run() # unlock: deed cards

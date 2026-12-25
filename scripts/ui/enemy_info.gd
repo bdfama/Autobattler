@@ -68,7 +68,12 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
 	if fighting and sim.planning:
-		_this_turn(column, EnemyPlans.all(sim)[unit.id])
+		var plan: Dictionary = EnemyPlans.all(sim)[unit.id]
+		_this_turn(column, plan)
+		if DangerView.hits_you(sim, unit, plan):
+			var goes := UiKit.label("Goes for %s this turn." % PlayerClassData.you_name(), 15, ThreatPanel.BAN_INK)
+			goes.name = "Marked"
+			column.add_child(goes)
 
 	_elements(column, "Strong against", strong_against(sim, unit.element))
 	_elements(column, "Weak to", Matchup.weak_to(sim, unit))
@@ -186,7 +191,7 @@ static func turn_lines(plan: Dictionary) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	var target: BattleUnit = plan["target"]
 	if target != null and plan["hits"] > 0:
-		lines.append("Attacks %s %d× for %s" % [_called(target), plan["hits"], UiKit.number(plan["damage"])])
+		lines.append("Attacks %s %d× for %s" % [_called(target), plan["hits"], UiKit.number(PlayerHp.shown_damage(target, plan["damage"]))])
 	elif target != null:
 		lines.append("Walks to %s" % _called(target))
 	for skill: Dictionary in plan["skills"]:
@@ -194,7 +199,7 @@ static func turn_lines(plan: Dictionary) -> PackedStringArray:
 		for entry: Dictionary in skill["targets"]:
 			var words := _called(entry["unit"])
 			if entry["damage"] > 0:
-				words += " %s" % UiKit.number(entry["damage"])
+				words += " %s" % UiKit.number(PlayerHp.shown_damage(entry["unit"], entry["damage"]))
 			seen.append(words + (" (stopped by Block)" if entry["stopped"] else ""))
 		lines.append("%s: %s" % [skill["name"], ", ".join(seen)] if not seen.is_empty() else "Casts %s" % skill["name"])
 	if lines.is_empty():
