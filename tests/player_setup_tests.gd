@@ -56,7 +56,7 @@ func _test_content() -> void:
 		t.check(player.big_art != null and player.setup_background != null, "%s has a big picture" % player.id)
 		t.check(_save.get_deck(player) == _save.starting_deck(player), "the starting deck of %s can be played" % player.id)
 	for id: StringName in _db.unlock_goals:
-		t.check(_db.library.player_skills.has(id) or _db.card_looks.has(id), "goal %s belongs to something" % id)
+		t.check(_db.library.player_skills.has(id) or _db.card_looks.has(id) or _db.library.cards.has(id), "goal %s belongs to something" % id)
 	var locked: Array = _db.all_cards().filter(func(c: CardData) -> bool: return not _save.is_card_unlocked(c))
 	t.check(locked.size() > 20 and locked.all(func(c: CardData) -> bool: return c.unlocked_by_default or c.unlock_cost_gems > 0), "gem cards have a price")
 
@@ -180,6 +180,14 @@ func _test_screen() -> void:
 		t.check(_save.is_card_unlocked(locked) and _save.gems < 60, "gems open a card")
 		t._press(screen, "Plus")
 		t.check(screen.deck.has(locked) and not (screen.find_child("Start", true, false) as Button).disabled, "and it completes the deck")
+		var deed: CardData = screen._collection().filter(func(c: CardData) -> bool:
+			return UnlockRules.is_deed(c, _db.unlock_goals) and not _save.is_card_unlocked(c))[0]
+		screen.shown_card = deed
+		screen.refresh()
+		var shown := screen.find_child("Deed", true, false)
+		t.check(shown != null and screen.find_child("Unlock", true, false) == null, "a deed card has no gem button")
+		t.check((shown.find_child("Goal", true, false) as Label).text == _save.goal_of(deed.id).text
+				and (shown.find_child("Progress", true, false) as Label).text.begins_with("0 / "), "but its deed and progress")
 		screen.show_tab(2)
 		t._press(screen, "Look_rune")
 		t.check(CardLook.for_class(player).id == player.card_look, "a locked design can't be used")
@@ -190,3 +198,12 @@ func _test_screen() -> void:
 		_save.unlocked_looks = PackedStringArray()
 		_save.card_looks = {}
 		screen.free()
+	var unlocks: Control = load("res://scenes/screens/unlocks.tscn").instantiate()
+	t.root.add_child(unlocks)
+	await t.process_frame
+	for card: CardData in _db.all_cards():
+		if UnlockRules.is_deed(card, _db.unlock_goals) and not _save.is_card_unlocked(card):
+			var slot := unlocks.find_child("Card_%s" % card.id, true, false)
+			t.check(slot.find_child("Deed", true, false) != null and slot.find_child("Unlock", true, false) == null,
+					"%s shows its deed, not a price" % card.id)
+	unlocks.free()

@@ -4,6 +4,16 @@ extends RefCounted
 ## GameRules.start_heroes and GameRules.locked_spell_rarities. Gems, finds and old saves add to
 ## SaveManager.unlocked_cards on top of this.
 
+## Keys of BattleSim.unlock_facts() that add up over all runs. A card with a goal on one of them
+## (data/unlock_goals/<card id>.tres) is a deed card: only that goal opens it, and no pack ever holds it.
+const DEED_EVENTS: Array[StringName] = [&"damage", &"taken", &"attacks", &"magic_damage", &"crits", &"healing",
+		&"thorns_damage", &"poison_damage", &"burn_damage", &"detonate_kills", &"stopped"]
+
+
+static func is_deed(card: CardData, goals: Dictionary) -> bool:
+	var goal: UnlockGoal = goals.get(card.id)
+	return goal != null and DEED_EVENTS.has(goal.event)
+
 
 ## Open for everyone from the start.
 static func is_open(card: CardData, rules: GameRules) -> bool:

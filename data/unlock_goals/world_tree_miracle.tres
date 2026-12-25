@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UnlockGoal" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unlock_goal.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"world_tree_miracle"
+text = "Heal 5,000 HP across all runs"
+event = &"healing"
+need = 5000

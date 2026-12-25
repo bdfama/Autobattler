@@ -2315,6 +2315,8 @@ func turns_until_world_end() -> int:
 func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 	_emit("attack", {"unit": unit.id, "target": foe.id})
 	unit.attacks_made += 1
+	if unit.team == Team.PLAYER:
+		counts.attacks += 1
 	var attack_source := _unit_source(unit, &"attack", &"", "Basic attack")
 	if not attack_source.is_empty():
 		_row(attack_source)["uses"] += 1
@@ -3788,6 +3790,7 @@ func _record_damage(source: BattleUnit, target: BattleUnit, removed: int, type: 
 		var by_type: Dictionary = source.stats["by_type"]
 		by_type[type] = int(by_type.get(type, 0)) + removed
 	if source.team == Team.PLAYER:
+		counts.damage += removed
 		var booked := _booked(source)
 		booked["damage"] += removed
 		if removed > 0:
@@ -3933,7 +3936,7 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 	if unit.summoned:
 		unit.target = null
 		return
-	counts.on_died(unit)
+	counts.on_died(unit, mult.is_detonating())
 	if unit.team == Team.ENEMY:
 		ultimates.on_enemy_died(self, unit)
 	if unit.team == Team.PLAYER and not unit.is_commander:
@@ -4254,6 +4257,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	_cheat_death(target)
 	_record_damage(source, target, blocked + shielded + removed, damage_type(_reaction_element if _reacting else element, _magic),
 		wheel, base_blocked + base_shielded + base_removed)
+	counts.on_hit(source, target, blocked + shielded + removed, _magic and not basic_attack, crit)
 	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked, "shielded": shielded,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit, "basic": basic_attack,
 		"effect": signi(int(signf(wheel - 1.0)))})
@@ -4649,6 +4653,7 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 		counts.you_lost += removed
 	_cheat_death(target)
 	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
+	counts.on_loss(source, target, removed, cause)
 	if relic_rules != null and (cause == "Burn" or cause == "Poison"):
 		relic_rules.after_dot(self, source, base_removed)
 	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})

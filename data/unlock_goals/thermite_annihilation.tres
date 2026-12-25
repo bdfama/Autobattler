@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UnlockGoal" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unlock_goal.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"thermite_annihilation"
+text = "Deal 20,000 Burn damage across all runs"
+event = &"burn_damage"
+need = 20000

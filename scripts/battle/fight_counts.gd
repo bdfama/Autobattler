@@ -39,12 +39,57 @@ var enemy_deaths: int = 0
 ## In points, like all HP in a fight.
 var you_lost: int = 0
 var cards_this_turn: int = 0
+## Totals of your side for the unlock goals (totals()), damage in points.
+var damage: int = 0
+var attacks: int = 0
+var magic_damage: int = 0
+var crits: int = 0
+var burn_damage: int = 0
+var poison_damage: int = 0
+var thorns_damage: int = 0
+var detonate_kills: int = 0
 
 
-func on_died(unit: BattleUnit) -> void:
+func on_died(unit: BattleUnit, detonating: bool = false) -> void:
 	deaths += 1
 	if unit.team == BattleSim.Team.ENEMY:
 		enemy_deaths += 1
+		if detonating:
+			detonate_kills += 1
+
+
+## A hit of deal_damage(); `amount` includes what Block and Shield stopped.
+func on_hit(source: BattleUnit, target: BattleUnit, amount: int, magic: bool, crit: bool) -> void:
+	if source.team != BattleSim.Team.PLAYER or target.team != BattleSim.Team.ENEMY:
+		return
+	if magic:
+		magic_damage += amount
+	if crit:
+		crits += 1
+
+
+## HP loss of lose_hp(); without a source it is yours, like in the damage monitor.
+func on_loss(source: BattleUnit, target: BattleUnit, removed: int, cause: String) -> void:
+	if target.team != BattleSim.Team.ENEMY or (source != null and source.team != BattleSim.Team.PLAYER):
+		return
+	match cause:
+		"Burn":
+			burn_damage += removed
+		"Poison":
+			poison_damage += removed
+		"Thorns", "Thorn Armor":
+			thorns_damage += removed
+
+
+## The totals of BattleSim.unlock_facts(). "taken" and "stopped" count your heroes and You.
+func totals(sim: BattleSim) -> Dictionary:
+	var own: Array = _heroes(sim, false) + [sim.commander]
+	return {"damage": damage, "attacks": attacks, "magic_damage": magic_damage, "crits": crits,
+		"burn_damage": burn_damage, "poison_damage": poison_damage, "thorns_damage": thorns_damage,
+		"detonate_kills": detonate_kills,
+		"taken": _sum(own, func(u: BattleUnit) -> int: return u.stats["taken"]),
+		"stopped": _sum(own, func(u: BattleUnit) -> int: return u.stats["blocked"]),
+		"healing": _sum(own + sim.companions, func(u: BattleUnit) -> int: return u.stats["healing"])}
 
 
 ## `target` is only used by the kinds that look at it.

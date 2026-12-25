@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UnlockGoal" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unlock_goal.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chrono_shatter"
+text = "Deal 350,000 magic damage across all runs"
+event = &"magic_damage"
+need = 350000

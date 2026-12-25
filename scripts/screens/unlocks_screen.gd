@@ -3,8 +3,8 @@ extends Control
 const FIND_TEXT := "Find it in a run and survive that world"
 const COLUMNS := 5
 const LIST_HEIGHT := 420.0
-## Every locked card with how to get it: cards with a gem price can be bought, the others are
-## found in a run.
+## Every locked card with how to get it: cards with a gem price can be bought, deed cards show
+## their goal, the others are found in a run.
 
 var _root: Control
 var _content: VBoxContainer
@@ -26,15 +26,15 @@ func _build() -> void:
 	var gems := UiKit.stat("gem", str(SaveManager.gems), 22, UiKit.GLOW, "Gems, earned in runs")
 	gems.alignment = BoxContainer.ALIGNMENT_CENTER
 	_content.add_child(gems)
-	var found := UiKit.label("Every locked card can be found in a run; survive that world to keep it.", 16, UiKit.MUTED)
+	var found := UiKit.label("Every locked card can be found in a run; survive that world to keep it. Deed cards open by what you do.", 16, UiKit.MUTED)
 	found.name = "FindHint"
 	found.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(found)
 	var locked := CardDB.all_cards().filter(func(c: CardData) -> bool:
 		return c.kind != CardData.Kind.CURSE and not SaveManager.is_card_unlocked(c))
 	# What gems buy comes first.
-	locked = locked.filter(func(c: CardData) -> bool: return c.unlock_cost_gems > 0) \
-			+ locked.filter(func(c: CardData) -> bool: return c.unlock_cost_gems <= 0)
+	locked = locked.filter(func(c: CardData) -> bool: return SaveManager.can_buy(c)) \
+			+ locked.filter(func(c: CardData) -> bool: return not SaveManager.can_buy(c))
 	var row := GridContainer.new()
 	row.name = "Locked"
 	row.columns = clampi(locked.size(), 1, COLUMNS)
@@ -50,7 +50,9 @@ func _build() -> void:
 		var slot := VBoxContainer.new()
 		slot.name = "Card_%s" % card.id
 		slot.add_child(CardView.new().setup(card, 1, false))
-		if card.unlock_cost_gems > 0:
+		if UnlockRules.is_deed(card, CardDB.unlock_goals):
+			slot.add_child(DeedProgress.new().setup(card, CardView.FULL_SIZE.x))
+		elif SaveManager.can_buy(card):
 			var unlock := UiKit.icon_button("Unlock", "gem", str(card.unlock_cost_gems), UiKit.GLOW, _unlock.bind(card), 192, "",
 				SaveManager.gems >= card.unlock_cost_gems)
 			unlock.name = "Unlock"

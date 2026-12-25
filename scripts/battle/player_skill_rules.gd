@@ -380,6 +380,8 @@ func unlock_facts(sim: BattleSim) -> Dictionary:
 			placed += 1
 			if unit.is_alive():
 				alive += 1
-	return {"won": sim.finished and sim.winner == "player", "heroes_placed": placed, "heroes_alive": alive,
+	var facts := {"won": sim.finished and sim.winner == "player", "heroes_placed": placed, "heroes_alive": alive,
 		"heroes_lost": placed - alive, "your_hp": PlayerHp.to_hp(sim.commander.hp), "element_rows": _rows,
 		"gold": sim.gold_earned()}
+	facts.merge(sim.counts.totals(sim))
+	return facts
