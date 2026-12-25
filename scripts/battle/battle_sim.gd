@@ -556,9 +556,9 @@ func use_bans(bans: Array[Dictionary], off_turns: int = 0) -> void:
 	ban_rules = BanRules.create(self, bans, off_turns)
 
 
-## Enemies that go for You, `count` a turn (MarkRules); call before start().
-func use_marks(count: int) -> void:
-	marks = MarkRules.new(self, count) if count > 0 else null
+## Enemies that go for You, `count` a turn (MarkRules), at `share` of rules.mark_damage; call before start().
+func use_marks(count: int, share: float = 1.0) -> void:
+	marks = MarkRules.new(self, count, share) if count > 0 else null
 
 
 ## The gold of the run; call before start(). gold_lost() says what is gone of it at the end.

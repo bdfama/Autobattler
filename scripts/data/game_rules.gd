@@ -116,6 +116,8 @@ const LATE_CONTENT_FLOOR := 2
 @export var attack_tempo: float = 2.2
 ## Damage factor of marked enemies on You (MarkRules), per world; the last entry also for later worlds.
 @export var mark_damage: Array[float] = [1.0]
+## The part of it in a boss fight, where a marked boss hits hard by itself.
+@export var mark_boss_share: float = 1.0
 ## Same for the time per step when walking.
 @export var move_tempo: float = 1.4
 ## Walking shares the clock of the attacks: one step costs one attack, but never more than a turn

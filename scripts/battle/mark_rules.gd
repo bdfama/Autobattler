@@ -5,6 +5,7 @@ extends RefCounted
 ## Taunts and totems draw it away again; Come at Me wins over them. No rng.
 
 var count: int
+var share: float ## Of rules.mark_damage, in this fight.
 var marked: Array[BattleUnit] = [] ## This turn's.
 ## On while EnemyPlans fixes random targets: those are stored as drawn, and redirected only when used.
 var drawing: bool = false
@@ -12,9 +13,10 @@ var _times: Dictionary = {} ## BattleUnit -> turns it was marked.
 var _sim: WeakRef ## The sim owns this.
 
 
-func _init(sim: BattleSim, p_count: int) -> void:
+func _init(sim: BattleSim, p_count: int, p_share: float = 1.0) -> void:
 	_sim = weakref(sim)
 	count = p_count
+	share = p_share
 
 
 ## The turn that is about to be planned (sim.turn).
@@ -83,7 +85,7 @@ func damage_factor(source: BattleUnit) -> float:
 	if _boss_skill() or not goes_for_you(source):
 		return 1.0
 	var list := sim.rules.mark_damage
-	return 1.0 if list.is_empty() else list[clampi(sim.world - 1, 0, list.size() - 1)]
+	return share * (1.0 if list.is_empty() else list[clampi(sim.world - 1, 0, list.size() - 1)])
 
 
 func _boss_skill() -> bool:

@@ -127,6 +127,10 @@ func enemy_attack_factor(act: int) -> float:
 	return GameRules.per_act(enemy_attack_per_act, act)
 
 
+func marks_in(kind: EncounterData.Kind) -> int:
+	return 0 if marks.is_empty() else marks[mini(int(kind), marks.size() - 1)]
+
+
 func passive_text() -> String:
 	return passive.build_description() if passive != null else ""
 
