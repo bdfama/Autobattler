@@ -16,7 +16,7 @@ const ORIGIN := Vector2(730, 124)
 const SCREEN := Vector2(1280, 720)
 const ART_SCALE := 2.0
 ## How far the bars of a unit may move up to stay clear of its neighbours'.
-const MAX_HUD_LIFT := 44.0
+const MAX_HUD_LIFT := 52.0
 ## The lines on some floors (`glow`) slowly dim and brighten: seconds per wave, lowest and highest alpha.
 const GLOW_SECONDS := 5.0
 const GLOW_MIN := 0.3
@@ -47,12 +47,16 @@ var show_spots: bool = false:
 		if show_spots != value:
 			show_spots = value
 			_redraw_cells()
-## Stripes on the middle zone row, so front, middle and back are told apart (preparation).
+## Front / Middle / Back names and stripes on the middle row; on only while a hero is being
+## moved in the preparation.
 var show_zones: bool = false:
 	set(value):
 		if show_zones != value:
 			show_zones = value
+			for tag in _zone_tags:
+				tag.visible = value
 			_redraw_cells()
+var _zone_tags: Array[Label] = []
 ## Cell where the carried hero lands when let go, or (-1, -1).
 var landing: Vector2i = Vector2i(-1, -1):
 	set(value):
@@ -205,6 +209,9 @@ func _add_zone_labels() -> void:
 		tag.size = Vector2(60, 18)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		tag.position = edge + Vector2(-70, -28)
+		tag.name = "Zone%d" % zone
+		tag.visible = show_zones
+		_zone_tags.append(tag)
 		add_child(tag)
 
 

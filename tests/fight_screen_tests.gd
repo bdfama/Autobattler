@@ -505,8 +505,9 @@ func _test_player_hp() -> void:
 	you.hp = 693
 	you.block = 3
 	_screen._refresh_from_commander()
-	var text: String = _screen._you_bar._label.text
-	t.check(text.begins_with("David  99/100  Block 1"), "the You bar shows HP: %s" % text)
+	var text: String = _screen._you_bar._label.text + " " + _screen._you_bar._hp_text.text
+	var chip: Control = _screen._you_bar._chips.get_child(0)
+	t.check(text == "David 99/100" and chip.tooltip_text == "Block 1", "the You bar shows HP: %s" % text)
 	_screen._on_hp_change("player", you.hp, -3, Color.WHITE)
 	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])
@@ -580,7 +581,8 @@ func _test_turns() -> void:
 	t.check(count.get_theme_color("font_color") != load("res://scripts/ui/ui_kit.gd").INK, "a full hand is highlighted")
 	var token = _screen._tokens[sim.units[0].id]
 	t.check(token.blocks() == sim.charge_turns(sim.units[0]) or sim.is_holding(sim.units[0]), "one block per turn of charge")
-	t.check(token.tooltip_text.contains("Ready"), "the tooltip says when the skill is ready: %s" % token.tooltip_text)
+	t.check(token.tooltip_text.begins_with("%s Lv" % sim.units[0].display_name) and token.tooltip_text.split("\n").size() <= 3,
+		"the tooltip is short, name and statuses: %s" % token.tooltip_text)
 
 	var hit: Array[Dictionary] = [{"type": "damage", "source": "x", "target": sim.units[0].id, "amount": 0, "blocked": 12,
 		"hp": sim.units[0].hp, "block": 0, "element": 0, "crit": false, "effect": 0}]
@@ -595,27 +597,21 @@ func _test_turns() -> void:
 	_close()
 
 
-## In the preparation the hand is there from the start and steps aside by itself.
+## While placing, the hand lies where the heroes are once nobody waits; the buttons switch.
 func _test_prep_hand() -> void:
 	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var view = screen._hand_view
-	screen._wish = screen.Wish.HIDDEN
-	screen._sync_prep_ui()
-	t.check(view.visible and not view.cards().is_empty() and screen._hand_button.button_pressed, "the hand shows in the preparation")
-	screen._open_chooser()
-	var chooser: Control = screen._team.chooser
-	t.check(chooser.visible != view.visible, "the hand steps aside for the chooser")
-	screen._wish = screen.Wish.HIDDEN
-	screen._sync_prep_ui()
-	t.check(view.visible, "and comes back when it closes")
-	screen._set_prep_step(screen.Phase.SKILLS)
-	t.check(view.visible != chooser.visible, "also in the next step")
-	screen._hand_button.button_pressed = false
-	screen._toggle_hand()
-	screen._set_prep_step(screen.Phase.DEPLOY)
-	screen._wish = screen.Wish.HIDDEN
-	screen._sync_prep_ui()
-	t.check(not view.visible and not screen._hand_button.button_pressed, "put away by the button, it stays away")
+	var row: Control = screen._team.row
+	t.check(not view.visible and not row.visible, "neither on the equip screen")
+	screen.open_place()
+	t.check(row.visible and not view.visible and screen._heroes_button.button_pressed, "the heroes while one can be placed")
+	screen._hand_button.pressed.emit()
+	t.check(view.visible and not view.cards().is_empty() and not row.visible and screen._hand_button.button_pressed, "Hand shows the cards")
+	screen.open_equip()
+	screen.open_place()
+	t.check(view.visible and not row.visible, "the choice holds for this preparation")
+	screen._heroes_button.pressed.emit()
+	t.check(row.visible and not view.visible, "Heroes brings the row back")
 	screen.free()
 	t.root.get_node("RunState").deck.clear()
 
@@ -674,7 +670,9 @@ func _test_first_placement() -> void:
 	var team: Node = screen._team
 	var run: Node = t.root.get_node("RunState")
 	var hero: CardInstance = run.bench()[0]
-	t.check(team.held == hero and not team.chooser.visible, "the only hero is picked up when the first fight opens")
+	t.check(team.held == null and team.equip_screen.visible, "nothing is picked up on the equip screen")
+	screen.open_place()
+	t.check(team.held == hero, "the only hero is picked up when the field opens")
 	t.check(screen._hint.text == "Click a yellow cell to place %s." % hero.data.display_name, "the hint names it: %s" % screen._hint.text)
 	t.check(screen._board.cell_at(Vector2(-1, -1)) == Vector2i(-1, -1) and not screen._valid_cells({"card": hero}).is_empty(), "cells to go to")
 	var escape := InputEventKey.new()
@@ -682,9 +680,10 @@ func _test_first_placement() -> void:
 	escape.pressed = true
 	t.root.push_input(escape)
 	await t.process_frame
-	t.check(team.held == null and team.chooser.visible, "Escape puts it down again")
+	t.check(team.held == null and team.row.visible, "Escape puts it down again")
 	screen.free()
 	screen = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	screen.open_place()
 	t.check(screen._team.held == null, "with a hero on the board nothing is picked up")
 	screen.free()
 	run.deck.clear()

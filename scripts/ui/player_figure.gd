@@ -42,6 +42,7 @@ var _idle_time: float = 0.0
 var _hurt_wait: float = 0.0
 var _death: float = 0.0
 var _highlight: bool = false
+var _outline: HoverOutline
 var _notes: int = 0
 
 
@@ -126,6 +127,23 @@ func die(speed: float = 1.0) -> void:
 func set_highlight(on: bool) -> void:
 	_highlight = on
 	queue_redraw()
+
+
+## The outline of the sprite while a click would go to You.
+func set_hover(on: bool) -> void:
+	if _outline == null:
+		if not on:
+			return
+		_outline = HoverOutline.new()
+		_outline.source = func() -> Dictionary:
+			return {"texture": _body.texture, "rect": Rect2(_body.position, _body.size)}
+		add_child(_outline)
+		move_child(_outline, 0) # Behind the body.
+	_outline.set_on(on)
+
+
+func is_hovered() -> bool:
+	return _outline != null and _outline.visible
 
 
 ## A number over the head.
