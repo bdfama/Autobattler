@@ -67,7 +67,7 @@ func _test_map_panels() -> void:
 	t.check(epic.find_child("Trick", true, false) != null, "the Epic card shows its trick")
 	t.check(epic.find_child("Choice_relic", true, false) == null, "no relic on the Epic")
 	var encounter: EncounterData = state.map[1].encounter
-	var least: int = encounter.gold_min + state.perk_bonus(&"gold_per_win") + state.rules.epic_bonus_gold
+	var least: int = roundi(encounter.gold_min * state.rules.gold_factor) + state.perk_bonus(&"gold_per_win") + state.rules.epic_bonus_gold
 	t.check((epic as DestinationCard).gold_text().begins_with("%d-" % least), "Epic gold with its bonus")
 	for i in 3:
 		_fits(screen.get_node("Card_%d" % i), "card %d" % i)

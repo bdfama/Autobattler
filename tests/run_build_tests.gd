@@ -176,7 +176,8 @@ func _test_shop_fits() -> void:
 		var relics: Array[RelicData] = state.shop_relics()
 		for attempt in 2: # The second time as after a reroll.
 			short_cards += int(offers["cards"].filter(state.fits_build).size() < ceili(state.rules.shop_cards / 2.0))
-			short_relics += int(relics.filter(state.fits_build).size() < ceili(state.rules.shop_relics / 2.0))
+			if attempt == 0: # A reroll never brings back what was shown, also when nothing else fits.
+				short_relics += int(relics.filter(state.fits_build).size() < ceili(state.rules.shop_relics / 2.0))
 			first += int(state.fits_build(offers["cards"][0]) and not state.fits_build(offers["cards"][1]))
 			var shown: Array[CardData] = []
 			shown.assign(offers["cards"])

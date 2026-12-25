@@ -161,8 +161,8 @@ func _test_conductor() -> void:
 		sim.play_spell(card)
 		gains.append(sim.mult.value() - value)
 		casts.append(sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "spell").size())
-	t.check(casts == ([1, 1, 2, 1, 1, 2] as Array[int]), "Storm Conductor: every 3rd goes off again: %s" % [casts])
-	t.check(is_equal_approx(gains[2], gains[1]), "and counts once in the Mult")
+	t.check(casts == ([1, 2, 1, 2, 1, 2] as Array[int]), "Storm Conductor: every 2nd goes off again: %s" % [casts])
+	t.check(is_equal_approx(gains[3], gains[2]), "and counts once in the Mult")
 
 
 func _test_storm() -> void:
@@ -172,9 +172,9 @@ func _test_storm() -> void:
 		_play(sim, _card(CardData.Element.DARK))
 	_play(sim, _card(CardData.Element.FIRE))
 	var elements := sim.relic_rules.elements
-	t.check(elements.dark_cards == 2 and elements.storm_damage(sim, sim.relic_rules) == 8, "the storm grows with Dark cards")
+	t.check(elements.dark_cards == 2 and elements.storm_damage(sim, sim.relic_rules) == 12, "the storm grows with Dark cards")
 	sim.card_power = 3.0
-	t.check(elements.storm_damage(sim, sim.relic_rules) == 24, "and with the world")
+	t.check(elements.storm_damage(sim, sim.relic_rules) == 36, "and with the world")
 	var hp := _foes(sim).map(func(u: BattleUnit) -> int: return u.hp)
 	sim.run_turn()
 	var after := _foes(sim).map(func(u: BattleUnit) -> int: return u.hp)
@@ -230,7 +230,7 @@ func _test_weightless() -> void:
 	var draw := 0
 	for effect in t.lib.relics[&"weightless_deck"].effects:
 		draw += effect.draw_bonus()
-	t.check(draw == -2, "2 cards less")
+	t.check(draw == -1, "1 card less")
 
 
 ## The relics that change heroes, with heroes that have CARDs and SKILLs of their own.

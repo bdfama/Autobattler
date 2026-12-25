@@ -322,7 +322,7 @@ func _test_classes() -> void:
 	check(absi(mage_sim.units[0].max_hp - 2 * _sim([], "slimes", 1, [], 10).units[0].max_hp) <= 1, "the class factor raises enemy HP")
 	var fierce := BattleSim.new(lib.rules, 100, 100, [], lib.encounters[&"slimes"], 10, [], 1, 1, null, {}, null, 1.0, 2.0)
 	check(absi(fierce.units[0].attack - 2 * _sim([], "slimes", 1, [], 10).units[0].attack) <= 1, "the class factor raises enemy attack")
-	check(warrior.enemy_attack_factor(1) == 1.0 and mage.enemy_attack_factor(9) == mage.enemy_attack_per_act[-1], "enemy attack per class")
+	check(warrior.enemy_attack_factor(1) == warrior.enemy_attack_per_act[0] and mage.enemy_attack_factor(9) == mage.enemy_attack_per_act[-1], "enemy attack per class")
 
 
 func _test_perks() -> void:

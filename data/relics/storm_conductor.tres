@@ -4,12 +4,18 @@
 [ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
 [ext_resource type="Texture2D" path="res://art/relics/storm_rod.png" id="art"]
+[ext_resource type="Script" path="res://scripts/data/relics/element_damage_relic_effect.gd" id="5"]
+
+[sub_resource type="Resource" id="more"]
+script = ExtResource("5")
+element = 6
+multiplier = 1.5
 
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &"conductor"
-values = {"every": 3.0}
-text = "Every 3rd Lightning card in a fight goes off again for free."
+values = {"every": 2.0}
+text = "Every 2nd Lightning card in a fight goes off again for free"
 needs = "element:6|cards:6"
 on_dice = false
 
@@ -21,4 +27,4 @@ art = ExtResource("art")
 rarity = 4
 start_choice = true
 element = 6
-effects = Array[ExtResource("1")]([SubResource("rule")])
+effects = Array[ExtResource("1")]([SubResource("rule"), SubResource("more")])
