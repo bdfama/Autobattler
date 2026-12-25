@@ -98,10 +98,10 @@ static func of_skill_card(data: CardData, level: int) -> Array[Dictionary]:
 			["crit", data.bonus_crit, "%"], ["up", data.bonus_strength, ""]]:
 		if entry[1] != 0:
 			parts.append(_part(entry[0], ("+%s%s" if entry[1] > 0 else "%s%s") % [Effect.number(entry[1] * level), entry[2]], RulesText.VALUE))
-	for entry: Array in [["sword", data.bonus_attack_percent], ["magic", data.bonus_magic_percent], ["heart", data.bonus_hp_percent],
-			["armor", data.bonus_defense_percent]]:
+	for entry: Array in [["sword", data.bonus_attack_per_level], ["magic", data.bonus_magic_per_level], ["heart", data.bonus_hp_per_level],
+			["armor", data.bonus_defense_per_level]]:
 		if entry[1] != 0:
-			parts.append(_part(entry[0], "%+d%%" % CardData.gear_percent(entry[1], level), RulesText.VALUE))
+			parts.append(_part(entry[0], "%+d x Lv" % CardData.gear_points(entry[1], level), RulesText.VALUE))
 	if data.gear_rule != &"":
 		parts.append(_part("up", "Special", RulesText.VALUE))
 	if data.granted_card != null:

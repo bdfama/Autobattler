@@ -10,12 +10,15 @@ display_name = "Trinity"
 kind = 5
 element = 5
 rarity = 3
-bonus_attack_percent = 20
-bonus_magic_percent = 20
-bonus_defense_percent = 20
+bonus_attack_per_level = 4
+bonus_magic_per_level = 5
+bonus_defense_per_level = 3
 bonus_crit = 10
 bonus_attacks = 1.0
+gear_values = {
+"next": 30.0
+}
 gear_rule = &"trinity"
-gear_text = "After every SKILL of this hero, its next attack hits for 250% (does not stack)"
+gear_text = "After every SKILL of this hero, its next attack deals +{next} damage per hero level (does not stack)"
 flavor_text = "Three sides, one hero."
 art = ExtResource("art")

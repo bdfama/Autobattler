@@ -557,7 +557,7 @@ func _test_spell_upgrades_and_passives() -> void:
 	check(unit.skill_casts.is_empty(), "passive skills are not cast or fused")
 	check(unit.item_on_hit.size() == 1 and unit.item_on_hit[0]["level"] == 2 and unit.item_on_hit[0]["element"] == CardData.Element.FIRE,
 		"Flame Edge hits with its own level and element")
-	check(card("flame_edge").build_description(1) == "+10% ATTACK, on attack: Apply 2 Burn", "flame edge text: " + card("flame_edge").build_description(1))
+	check(card("flame_edge").build_description(1) == "+2 ATTACK per hero level, on attack: Apply 2 Burn", "flame edge text: " + card("flame_edge").build_description(1))
 
 
 ## Cards never run out: what you play goes to the discard and is dealt again, the whole fight.
@@ -1803,9 +1803,9 @@ func _test_rules_text() -> void:
 
 
 func _test_hit_count_passives() -> void:
-	check(card("fire_attack").build_description(1) == "+25% ATTACK. Basic attacks add 50% of MAGIC as Fire damage.",
+	check(card("fire_attack").build_description(1) == "+5 ATTACK per hero level. Basic attacks deal +8 Fire damage per hero level.",
 		"fire attack text: " + card("fire_attack").build_description(1))
-	check(card("concussion").build_description(2) == "+30% ATTACK, after every 10 attacks, the next one Stuns for 1 turn",
+	check(card("concussion").build_description(2) == "+6 ATTACK per hero level, after every 10 attacks, the next one Stuns for 1 turn",
 		"concussion text: " + card("concussion").build_description(2))
 	var hero := _hero("ember_knight", Vector2i(3, 5))
 	hero["card"].items.append(CardInstance.new(card("concussion")))

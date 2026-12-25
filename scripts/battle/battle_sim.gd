@@ -945,22 +945,10 @@ func _apply_gear(unit: BattleUnit, data: CardData, level: int) -> void:
 	unit.attack += data.bonus_attack * level
 	unit.max_hp += data.bonus_hp * level
 	unit.hp += data.bonus_hp * level
-	if data.bonus_hp_percent != 0:
-		var more := roundi(unit.max_hp * CardData.gear_percent(data.bonus_hp_percent, level) / 100.0)
-		unit.max_hp += more
-		unit.hp += more
-	unit.attack += roundi(unit.attack * CardData.gear_percent(data.bonus_attack_percent, level) / 100.0)
-	unit.skill_magic += roundi(unit.skill_magic * CardData.gear_percent(data.bonus_magic_percent, level) / 100.0)
-	unit.skill_armor += roundi(unit.skill_armor * CardData.gear_percent(data.bonus_defense_percent, level) / 100.0)
-	if unit.data == null:
-		unit.strength += data.your_strength(level)
-	if data.gear_rule != &"":
-		unit.gear_rules[data.gear_rule] = maxi(int(unit.gear_rules.get(data.gear_rule, 0)), level)
+	GearStats.apply(self, unit, data, level)
 	unit.start_block += data.bonus_block
 	if data.bonus_thorns != 0:
 		unit.change_status(BattleUnit.Status.THORNS, data.bonus_thorns * level)
-	if not data.bonus_stats.is_empty():
-		add_mod(unit, "gear:%s" % data.id, data.gear_stats(level), 0.0)
 	unit.crit_chance += data.bonus_crit * level
 	unit.bonus_hits += data.bonus_attacks * level
 	unit.strength += data.bonus_strength * level
@@ -3404,11 +3392,13 @@ func _tick_regen(unit: BattleUnit) -> void:
 			unit.buffs.erase(buff)
 	if not unit.is_alive() or finished:
 		return
-	if unit.mod_of("regen") > 0.0 and wants_heal(unit):
-		var previous_source := _source
-		_source = _mod_source(unit, "regen")
-		heal(unit, maxi(int(round(unit.max_hp * unit.mod_of("regen") / 100.0)), 1), unit)
-		_source = previous_source
+	for stat: String in ["regen", "mend"]: # Percent of max HP, HP.
+		var value := unit.mod_of(stat)
+		if value > 0.0 and wants_heal(unit):
+			var previous_source := _source
+			_source = _mod_source(unit, stat)
+			heal(unit, maxi(int(round(unit.max_hp * value / 100.0 if stat == "regen" else value)), 1), unit)
+			_source = previous_source
 	var hp_regen := unit.hp_regen * maxf(1.0 + unit.bonus_of("regenp") / 100.0, 0.0) + unit.bonus_of("regen")
 	if hp_regen > 0.0 and unit.is_alive() and wants_heal(unit):
 		var previous_source := _source
@@ -4132,7 +4122,9 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		skill_rules.note_hit(self, source, target, amount)
 		return
 	if target.summoned:
-		fusion_rules.hurt_summon(self, source, target, int(round(_scaled_hit(amount) * source.strength_factor())), "", basic_attack)
+		var hit := FlatHits.add(_scaled_hit(amount) * source.strength_factor(), source, target,
+			source.element_of_hit(_current_element, basic_attack))
+		fusion_rules.hurt_summon(self, source, target, int(round(hit)), "", basic_attack)
 		return
 	if (perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target)) or _untouchable(target, source):
 		_emit("miss", {"source": source.id, "target": target.id})
@@ -4216,6 +4208,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if target == commander and skill_rules.draws(source):
 		returned = damage / maxf(damage_taken, 0.01) # In full: as it would hit a hero.
 		damage *= skill_rules.strike_share()
+	damage = FlatHits.add(damage, source, target, element)
 	var total := maxi(int(round(damage)), 0)
 	# What rounding cut off comes back under the Mult, so a hit is only rounded once.
 	var rest := damage - total
@@ -5091,8 +5084,8 @@ func _strip_mods(unit: BattleUnit, harmful: bool, count: int, done: bool = false
 	for entry in unit.mods.duplicate():
 		if done or (count > 0 and removed >= count):
 			break
-		# Buff tiles cannot be taken away.
-		if String(entry["key"]).begins_with("tile"):
+		# Buff tiles and gear cannot be taken away.
+		if String(entry["key"]).begins_with("tile") or String(entry["key"]).begins_with("gear:"):
 			continue
 		var stats: Dictionary = entry["stats"]
 		var drop := stats.keys().filter(func(stat: String) -> bool:
@@ -5138,7 +5131,7 @@ func revive(team: int, hp_percent: int) -> BattleUnit:
 		if unit.is_alive():
 			continue
 		var cell := _free_cell(Vector2(unit.cell), unit)
-		unit.mods.clear()
+		unit.mods = unit.mods.filter(func(m: Dictionary) -> bool: return String(m["key"]).begins_with("gear:"))
 		_refresh_mods(unit)
 		unit.statuses.clear()
 		unit.status_sources.clear()
