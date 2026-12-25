@@ -1,16 +1,20 @@
 extends Control
 ## Main menu: a hand of cards (MenuHand) held in front of our own floating islands
 ## (MenuScene), under a watercolor sky (MenuWash) that takes the mood of the selected card.
-## "Sound" sits quietly in the bottom right corner.
+## "Settings" (node "Sound") sits quietly in the bottom right corner. In the first game "New game"
+## starts the tutorial.
 
 const BOSS_DIR := "res://art/units/%s"
 const CARD_ART := "res://art/menu/card_%s.png"
+const REPLAY_TEXT := "Play tutorial"
+const CONFIRM_TEXT := "Replaces your run. Sure?"
 
 var _wash := MenuWash.new()
 var _scene := MenuScene.new()
 var _hand := MenuHand.new()
 var _sound: Button
 var _music: MusicControl
+var _replay: Button
 ## Resuming failed: the saved run is not offered again.
 var _broken_save: bool = false
 
@@ -52,8 +56,9 @@ func _last_player() -> PlayerClassData:
 
 ## With a saved run "Continue" comes first and is selected, else "New game".
 func _build_menu() -> void:
-	var saved := not _broken_save and RunSave.has_run()
+	var saved := _has_saved_run()
 	var new_game := _item("NewGame", "New game", "new", CardData.Element.FIRE, "class_select")
+	new_game["action"] = _on_new_game
 	var items: Array[Dictionary] = [
 		new_game,
 		_item("BuildDeck", "Build deck", "deck", CardData.Element.WATER, "deck_builder"),
@@ -82,6 +87,37 @@ func _on_selection(card_name: StringName, mood: CardData.Element) -> void:
 	_scene.react(card_name)
 
 
+func _has_saved_run() -> bool:
+	return not _broken_save and RunSave.has_run()
+
+
+func _on_new_game() -> void:
+	if SaveManager.is_first_game() and not _has_saved_run():
+		TutorialGuide.begin()
+	else:
+		EventBus.go_to("class_select")
+
+
+## With a saved run the first press only asks.
+func _on_replay() -> void:
+	if _has_saved_run() and _replay.text != CONFIRM_TEXT:
+		_replay.text = CONFIRM_TEXT
+	else:
+		TutorialGuide.begin()
+
+
+## Closing the panel forgets the question; the keys reach "Play tutorial" only while it is open.
+func _on_panel_shown() -> void:
+	var up: Control = _replay if _music.visible else _hand.main_button()
+	_sound.focus_neighbor_top = _sound.get_path_to(up)
+	if _music.visible:
+		return
+	_replay.text = REPLAY_TEXT
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused != null and _music.is_ancestor_of(focused):
+		_sound.grab_focus()
+
+
 func _on_continue() -> void:
 	var screen := RunSave.resume()
 	if screen != "":
@@ -91,12 +127,12 @@ func _on_continue() -> void:
 	_build_menu()
 
 
-## "Sound" with its MusicControl, bottom right.
+## "Settings" with its panel, bottom right: the volumes and the tutorial.
 func _build_sound() -> void:
 	_sound = Button.new()
 	_sound.name = "Sound"
-	_sound.text = "Sound"
-	_sound.tooltip_text = "Music and sound volume"
+	_sound.text = "Settings"
+	_sound.tooltip_text = "Sound and tutorial"
 	_sound.custom_minimum_size = Vector2(88, 44)
 	_sound.add_theme_font_override("font", UiKit.medium_font())
 	_sound.add_theme_font_size_override("font_size", 17)
@@ -114,10 +150,15 @@ func _build_sound() -> void:
 	# Over the raised card.
 	_music.z_index = UiKit.POPUP_Z
 	_pin(_music, Vector2(1, 1), Vector2(-16, -56))
+	_replay = UiKit.button(REPLAY_TEXT, _on_replay)
+	_replay.name = "PlayTutorial"
+	_music.add_row(_replay)
 
 	var main := _hand.main_button()
 	_sound.focus_neighbor_left = _sound.get_path_to(main)
 	_sound.focus_neighbor_top = _sound.get_path_to(main)
+	_replay.focus_neighbor_bottom = _replay.get_path_to(_sound)
+	_music.visibility_changed.connect(_on_panel_shown)
 
 
 ## Puts `control` at a corner of the screen (`anchor` 0 or 1), growing inwards.
@@ -135,7 +176,7 @@ func _pin(control: Control, anchor: Vector2, offset: Vector2) -> void:
 	add_child(control)
 
 
-## A press beside the open sound panel, or Esc, closes it.
+## A press beside the open settings panel, or Esc, closes it.
 func _input(event: InputEvent) -> void:
 	if _music == null or not _music.visible:
 		return

@@ -508,6 +508,11 @@ func beat_record(key: String, value: int) -> bool:
 	return old > 0
 
 
+## Nobody finished a run or the tutorial here yet: the first new game is the tutorial.
+func is_first_game() -> bool:
+	return runs_played == 0 and not tutorial_done
+
+
 func record_run(victory: bool, floor_reached: int) -> void:
 	runs_played += 1
 	if victory:

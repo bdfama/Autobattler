@@ -42,6 +42,15 @@ var _asking: bool = false
 var _shown: String = ""
 
 
+## Starts the tutorial run (David's) and opens its map; a saved run is replaced.
+static func begin() -> void:
+	var warrior := CardDB.get_class_data(&"warrior")
+	SaveManager.last_played = String(warrior.id)
+	SaveManager.set_last_class(warrior)
+	RunState.start_tutorial()
+	EventBus.go_to("map")
+
+
 ## True on the box, so a click there is not also one on the field below it.
 static func covers(point: Vector2) -> bool:
 	return is_instance_valid(_current) and _current._box.is_visible_in_tree() \

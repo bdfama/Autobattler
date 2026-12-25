@@ -1,5 +1,5 @@
 extends RefCounted
-## The tutorial on screen: its button, every step on a real screen, Skip, resume and the texts.
+## The tutorial on screen: its button, the first game and replay in the main menu, every step on a real screen, Skip, resume and the texts.
 
 const TEST_RUN := "user://test_tutorial_ui_run.json"
 const SCREEN := Rect2(0, 0, 1280, 720)
@@ -25,6 +25,7 @@ func run() -> void:
 	_save = t.root.get_node("SaveManager")
 	_bus = t.root.get_node("EventBus")
 	var kept := [_save.tutorial_done, _save.last_class, _save.last_played, _save.battle_speed,
+			_save.runs_played, _save.runs_won, _save.best_floor,
 			t.root.get_node("CardDB").rules.start_relic_enabled, RunSave.game_path]
 	RunSave.game_path = TEST_RUN
 	t.root.get_node("CardDB").rules.start_relic_enabled = true
@@ -32,6 +33,8 @@ func run() -> void:
 	t.root.add_child(_main)
 	await _frames(3)
 	_guide = _main.find_child("TutorialGuide", false, false)
+	await _test_first_game()
+	await _test_replay()
 	await _test_button()
 	await _test_steps()
 	_check_texts()
@@ -42,9 +45,12 @@ func run() -> void:
 	_save.last_class = kept[1]
 	_save.last_played = kept[2]
 	_save.battle_speed = kept[3]
-	t.root.get_node("CardDB").rules.start_relic_enabled = kept[4]
+	t.root.get_node("CardDB").rules.start_relic_enabled = kept[7]
+	_save.runs_played = kept[4]
+	_save.runs_won = kept[5]
+	_save.best_floor = kept[6]
 	RunSave.clear()
-	RunSave.game_path = kept[5]
+	RunSave.game_path = kept[8]
 	_run.start_run(t.lib.classes[&"warrior"], 1)
 
 
@@ -71,6 +77,87 @@ func _setup_screen(class_id: String) -> Button:
 	_save.last_class = class_id
 	var screen := await _go("player_setup")
 	return screen.find_child("Tutorial", true, false) as Button
+
+
+## Opens the main menu without a running run and presses New game; returns where it led.
+func _new_game() -> String:
+	var menu := await _go("main_menu")
+	(menu.find_child("NewGame", true, false) as Button).pressed.emit()
+	await _frames()
+	return _bus.current_screen
+
+
+func _unplayed() -> void:
+	RunSave.clear()
+	_save.tutorial_done = false
+	_save.runs_played = 0
+	_run.active = false
+
+
+func _test_first_game() -> void:
+	_unplayed()
+	var to := await _new_game()
+	t.check(to == "map" and _run.active and _run.tutorial.on and _save.last_played == "warrior"
+			and _save.last_class == "warrior", "tutorial_ui: the first New game is the tutorial")
+	_run.end_run(false) # Lost.
+	RunSave.clear()
+	t.check(await _new_game() == "class_select", "tutorial_ui: after a lost tutorial New game is normal")
+	_unplayed()
+	_save.tutorial_done = true
+	t.check(await _new_game() == "class_select", "tutorial_ui: after the tutorial New game is normal")
+	_unplayed()
+	_save.runs_played = 1
+	t.check(await _new_game() == "class_select", "tutorial_ui: after a finished run New game is normal")
+	_unplayed()
+	_run.start_run(t.lib.classes[&"warrior"], 1)
+	RunSave.checkpoint("map")
+	t.check(await _new_game() == "class_select" and not _run.tutorial.on,
+			"tutorial_ui: with a saved run New game is normal")
+
+
+func _test_replay() -> void:
+	_unplayed()
+	_save.tutorial_done = true
+	var menu := await _go("main_menu")
+	var settings := menu.find_child("Sound", true, false) as Button
+	var replay := menu.find_child("PlayTutorial", true, false) as Button
+	t.check(settings.text == "Settings" and not replay.is_visible_in_tree(), "tutorial_ui: Settings starts closed")
+	settings.pressed.emit()
+	t.check(replay.is_visible_in_tree() and settings.get_node(settings.focus_neighbor_top) == replay,
+			"tutorial_ui: it opens Play tutorial, reachable by keys")
+	replay.pressed.emit()
+	await _frames()
+	t.check(_run.active and _run.tutorial.on and _bus.current_screen == "map"
+			and not _run.tutorial.has_seen(&"m_welcome"),
+			"tutorial_ui: without a saved run one click replays it")
+	_unplayed()
+	_save.tutorial_done = true
+	_run.start_run(t.lib.classes[&"warrior"], 1)
+	RunSave.checkpoint("map")
+	menu = await _go("main_menu")
+	settings = menu.find_child("Sound", true, false)
+	replay = menu.find_child("PlayTutorial", true, false)
+	settings.pressed.emit()
+	replay.pressed.emit()
+	await _frames()
+	t.check(_bus.current_screen == "main_menu" and not _run.tutorial.on
+			and replay.text == "Replaces your run. Sure?", "tutorial_ui: with a saved run it asks first")
+	settings.pressed.emit()
+	t.check(replay.text == "Play tutorial", "tutorial_ui: closing the panel forgets the question")
+	settings.pressed.emit()
+	replay.pressed.emit()
+	replay.pressed.emit()
+	await _frames()
+	t.check(_run.tutorial.on and _bus.current_screen == "map", "tutorial_ui: the second click starts it")
+	var pause := _main.find_child("PauseMenu", true, false)
+	pause.open()
+	await _frames()
+	t.check(pause.find_child("Volume", true, false) != null and pause.find_child("PlayTutorial", true, false) == null,
+			"tutorial_ui: the pause menu has no tutorial button")
+	pause.close()
+	await _frames()
+	RunSave.clear()
+	_save.tutorial_done = false
 
 
 func _test_button() -> void:
@@ -169,7 +256,7 @@ func _test_steps() -> void:
 	await _do(&"b_start", func() -> void: screen.call("_start_fight"))
 	await _frames(5)
 	var energy: int = screen.energy
-	screen.energy = 0
+	screen.energy = -1 # A free card can be paid with 0.
 	if await _see(&"f_cards"):
 		t.check(_guide.has_next(), "tutorial_ui: without a card you can pay, the step does not block")
 	screen.energy = energy
