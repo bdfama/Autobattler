@@ -2324,7 +2324,7 @@ func _test_enemy_lists() -> void:
 	var rules: GameRules = lib.rules
 	for worlds: int in [2, 3]:
 		var three: GameRules = rules.duplicate()
-		three.worlds_per_run = worlds
+		three.use_worlds(worlds)
 		for curve: Callable in [BattleSim.enemy_hp_curve, BattleSim.enemy_attack_curve]:
 			var last := 0.0
 			var rising := true

@@ -18,6 +18,7 @@ func run() -> void:
 	save.saved_decks.clear()
 	await _test_only_bosses()
 	await _test_s_chest()
+	await _test_world_boss_order()
 	await _test_old_save()
 	await _test_map_card()
 	save.saved_decks = decks
@@ -84,6 +85,7 @@ func _test_s_chest() -> void:
 			await t.process_frame
 		t.check(screen.find_child("ChestView", true, false) == null and screen.find_child("FreeChoice", true, false) != null,
 				"chest view: then the first free offer")
+		var places: bool = state.places_heroes()
 		screen.get_node("FreeChoice").free()
 		screen._giving = false # Only the chest is tested here.
 		var button := screen.find_child("ChestClass", true, false) as Button
@@ -103,12 +105,42 @@ func _test_s_chest() -> void:
 		_click(view)
 		var take := view.find_child("TakeRewards", true, false) as Button
 		t.check(view.state == ChestView.State.OPEN and take.visible, "chest view: a click skips the opening")
-		t.check(_text(view, "Line_Relics") == "Choose 1 of 4 relics: 3 Epic, 1 Legendary" and _text(view, "Line_Cards") == "Choose 2 of 5 cards"
+		t.check(_text(view, "Line_Relics") == "Choose 1 of 4 relics: 3 Epic, 1 Legendary"
+				and _text(view, "Line_Cards") == ("" if places else "Choose 2 of 5 cards")
 				and view.find_child("NextClass", true, false) == null, "chest view: the S contents, nothing above S")
 		take.pressed.emit()
 		await t.process_frame
 		t.check(screen.find_child("ChestView", true, false) == null, "chest view: Back closes it")
 		screen.free()
+
+
+## A world's boss: chest, relic, then the one upgrade, and the new slot is said.
+func _test_world_boss_order() -> void:
+	_start()
+	for node: MapNode in state.map:
+		if node.type == MapNode.Type.BOSS:
+			state.current_node = node.index
+	state.note_pace(2, 30.0)
+	state.finish_battle("player", PlayerHp.to_points(state.hp))
+	var screen: Control = load("res://scenes/screens/rewards.tscn").instantiate()
+	t.root.add_child(screen)
+	await t.process_frame
+	var new_slot := screen.find_child("NewSlot", true, false) as Label
+	t.check(new_slot != null and new_slot.text == "New hero slot: you can now place %d heroes." % state.board_limit(),
+			"rewards: the new hero slot is said")
+	(screen.find_child("ChestView", true, false) as ChestView).finished.emit()
+	for i in 3:
+		await t.process_frame
+	var choice := screen.get_node_or_null("FreeChoice") as FreeChoice
+	t.check(choice != null and choice.offer["kind"] == &"relic" and screen.get_node_or_null("CardRaise") == null,
+			"rewards: the relic comes before the upgrade")
+	if choice != null:
+		choice.leave.call()
+		for i in 3:
+			await t.process_frame
+	t.check(screen.get_node_or_null("CardRaise") != null and screen.get_node_or_null("FreeChoice") == null
+			and state.next_pick().is_empty(), "rewards: then the one upgrade, no card or hero pick")
+	screen.free()
 
 
 func _test_old_save() -> void:
@@ -123,6 +155,9 @@ func _test_old_save() -> void:
 	view.skip()
 	t.check(view.find_child("Rows", true, false) == null and view.find_child("Line_Gold", true, false) == null
 			and _text(view, "NextClass").begins_with("B would add: +15 gold"), "chest view: C without rows, B named")
+	for grade in ChestRating.Grade.S:
+		t.check(not ChestView.next_class_text(state.rules, grade, false).contains("card")
+				and not _text(view, "NextClass").contains("card"), "chest view: no cards named above class %d" % grade)
 	screen.free()
 
 

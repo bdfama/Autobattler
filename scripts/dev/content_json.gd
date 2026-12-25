@@ -948,6 +948,7 @@ func types_of(parent: String) -> Array[String]:
 func apply(steps: Array[Dictionary]) -> PackedStringArray:
 	var changed := {} ## path -> Resource
 	var done: PackedStringArray = []
+	var plan_path := RunPlan.path_of(lib.rules.worlds_per_run) # Of the export, also if the number changes.
 	for step in steps:
 		var res: Resource = step["resource"]
 		match step["action"]:
@@ -956,6 +957,11 @@ func apply(steps: Array[Dictionary]) -> PackedStringArray:
 				done.append(res.resource_path)
 			"set":
 				_set_value(step)
+				if res is GameRules and StringName(step["property"]) in RunPlan.FIELDS:
+					var run_plan: RunPlan = load(plan_path)
+					run_plan.set(step["property"], step["value"])
+					changed[plan_path] = run_plan
+					continue
 				changed[res.resource_path] = res
 				_sync_hero(res, changed)
 			"add":
@@ -972,7 +978,7 @@ func apply(steps: Array[Dictionary]) -> PackedStringArray:
 	var paths := changed.keys()
 	paths.sort_custom(func(a: String, b: String) -> bool: return a.begins_with(HERO_UNITS) and not b.begins_with(HERO_UNITS))
 	for path: String in paths:
-		var problem := ResourceSaver.save(_without_class_stats(changed[path]), path)
+		var problem := ResourceSaver.save(_without_filled(changed[path]), path)
 		if problem != OK:
 			errors.append("Could not write %s: %s" % [path, error_string(problem)])
 		done.append(path)
@@ -999,7 +1005,14 @@ func _sync_hero(res: Resource, changed: Dictionary) -> void:
 		changed[card.unit.resource_path] = card.unit
 
 
-func _without_class_stats(res: Resource) -> Resource:
+## A copy without what the game fills in at load: hero class stats and the numbers of the run plan.
+func _without_filled(res: Resource) -> Resource:
+	if res is GameRules:
+		var rules: GameRules = res.duplicate()
+		var fresh := GameRules.new()
+		for field in RunPlan.FIELDS:
+			rules.set(field, fresh.get(field))
+		return rules
 	if not res is UnitData or res.hero_class == null:
 		return res
 	var clean := UnitData.new()

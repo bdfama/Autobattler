@@ -94,7 +94,7 @@ func _test_reasons() -> void:
 	for case: Array in [[&"deck_hero", &"start", "Select hero", "Pick your second hero"],
 			[&"deck_skill", &"start", "Select skill", "Your first skill: it goes in a hero's slot"],
 			[&"deck_hero", &"places", "Select hero", places],
-			[&"deck_hero", &"boss", "Select hero", "World 1 cleared: a new slot, and a new hero joins"],
+			[&"deck_hero", &"boss", "Select hero", ""],
 			[&"deck_spell", &"places", "Select spell", "An extra spell for your deck"],
 			[&"deck_spell", &"boss", "Select spell", "World 1 cleared: an extra spell, and room to merge one more"],
 			[&"deck_hero", &"fallen", "Select hero", "Bo fell: choose who takes the place"],

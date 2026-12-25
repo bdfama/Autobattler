@@ -46,7 +46,7 @@ const LATE_CONTENT_FLOOR := 2
 ## Different totems you can own.
 @export var max_totems: int = 3
 ## Level of a hero you pick or recruit, per world: a level 1 hero does nothing against world 2.
-@export var hero_join_levels: Array[int] = [1, 2]
+@export var hero_join_levels: Array[int] = [1]
 ## Most heroes you can own in a run.
 @export var roster_size: int = 7
 ## Heroes you can own on top of your board slots; they wait on the bench. A class that places no heroes has roster_size.
@@ -90,16 +90,17 @@ const LATE_CONTENT_FLOOR := 2
 ## Well: a blessing (temporary buff) for gold, lasting this many fights.
 @export var well_blessing_price: int = 60
 @export var well_blessing_fights: int = 3
-## Worlds in a run; after the boss of the last one the run is won and goes on as Eternal. The
-## per-world lists hold one value for each.
+## Worlds in a run; after the boss of the last one the run is won and goes on as Eternal. The only
+## setting for the length: use_worlds() fills the per-world numbers from the RunPlan of this length
+## (RunPlan.FIELDS; their defaults here are neutral, for GameRules.new()).
 @export_range(1, 3) var worlds_per_run: int = 2
-@export var act_names: Array[String] = ["The Verdant Vale", "The Ashen Wastes"]
+@export var act_names: Array[String] = []
 ## Gems for clearing all acts (on top of the per-floor gems).
 @export var victory_gems: int = 25
 
 @export_group("Bans and tricks")
 ## Bans per world (1st entry = world 1; the last one also counts for Eternal).
-@export var bans_per_world: Array[int] = [1, 2]
+@export var bans_per_world: Array[int] = []
 ## Swapping the boss of a world (and its bans) in the shop, and how much more every next swap in that world costs.
 @export var boss_swap_price: int = 50
 @export var boss_swap_price_step: int = 25
@@ -211,7 +212,7 @@ const LATE_CONTENT_FLOOR := 2
 @export var recipe_card_worth: int = 22
 @export var recipe_card_worth_per_level: int = 12
 ## Damage of recipes per world (every recipe has one fixed strength); the last value goes for all later worlds.
-@export var recipe_act_power: Array[float] = [1.0, 1.4]
+@export var recipe_act_power: Array[float] = [1.0]
 ## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
 @export var recipe_burn_mult: float = 2.0
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
@@ -316,9 +317,9 @@ const LATE_CONTENT_FLOOR := 2
 }
 ## Fair rarity (RarityQuota): Rare, Epic and Legendary offers per world of cards, items and relics
 ## together; the last value goes for all later worlds.
-@export var quota_rare: Array[int] = [5, 7]
-@export var quota_epic: Array[int] = [2, 4]
-@export var quota_legendary: Array[int] = [1, 2]
+@export var quota_rare: Array[int] = []
+@export var quota_epic: Array[int] = []
+@export var quota_legendary: Array[int] = []
 ## Free rarity draws a fight normally brings: what is owed is spread over them.
 @export var quota_draws_per_fight: int = 8
 ## Extra skill power for a merge of two heroes of the same element (they can't set off
@@ -391,10 +392,23 @@ const LATE_CONTENT_FLOOR := 2
 @export var element_pack_build_share: float = 0.75
 ## The Legendary pack, once per run: the first and last fight whose shop can bring it,
 ## its price and how often one of its cards is Legendary.
-@export var legendary_pack_first: int = 3
-@export var legendary_pack_last: int = 5
+@export var legendary_pack_first: int = 0
+@export var legendary_pack_last: int = 0
 @export var legendary_pack_price: int = 130
 @export var legendary_pack_chance: float = 1.0 / 3.0
+
+
+## Makes this a run of `count` worlds with the numbers of its plan.
+func use_worlds(count: int) -> void:
+	var path := RunPlan.path_of(count)
+	if not ResourceLoader.exists(path):
+		push_error("No run plan for %d worlds: %s" % [count, path])
+		return
+	worlds_per_run = count
+	var plan: RunPlan = load(path)
+	for field in RunPlan.FIELDS:
+		var value: Variant = plan.get(field)
+		set(field, value.duplicate() if value is Array else value)
 
 
 ## The `min_act` that cards and encounters may have on this floor of this world.

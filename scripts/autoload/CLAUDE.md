@@ -30,7 +30,7 @@
 - `CardData.on_you_text` follows the class (`player_class` setter): false leaves "On you" out of card texts.
 - A merge takes both halves out of the hero pool; the merged hero is in it instead, drawn flat (`MergedHalves`).
 - Items and skills exist once per run, at most 1 Legendary per hero (`ItemRules`).
-- The number of worlds comes only from `rules.worlds_per_run`.
+- The number of worlds comes only from `rules.worlds_per_run`; per-world numbers live in `data/run_plans/worlds_N.tres` (`rules.use_worlds()`), not in `rules.tres`.
 - Keep `choices_ahead()` in step with `finish_battle`, `_offer_*` and `_free_offers`.
 - Campfire, well, rest and treasure are not on the map; their code is only kept.
 - `rules.hearts_enabled`, `charms_enabled` and `recipes_enabled` switch those systems off; saved values stay.

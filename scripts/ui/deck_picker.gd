@@ -24,7 +24,8 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.85)
+	# The boss reward sits over the rewards screen: that must not show through.
+	dim.color = Color(0.02, 0.05, 0.06, 0.98) if mode == Mode.RAISE else Color(0, 0, 0, 0.85)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 

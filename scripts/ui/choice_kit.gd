@@ -3,9 +3,9 @@ extends RefCounted
 ## Words and icons for the choices the map announces (RunState.choices_ahead).
 
 ## The choices named on the map itself and shown in gold.
-const HEADLINE: Array[StringName] = [&"hero", &"spells"]
-const TEXTS := {&"hero": "Select hero + slot", &"spells": "Extra spell", &"totem": "Totem", &"relic": "Relic"}
-const ICONS := {&"hero": "hero", &"spells": "skill", &"totem": "magic", &"reward": "skill"}
+const HEADLINE: Array[StringName] = [&"slot", &"spells"]
+const TEXTS := {&"slot": "New hero slot", &"spells": "Extra spell", &"totem": "Totem", &"relic": "Relic"}
+const ICONS := {&"slot": "hero", &"raise": "skill", &"spells": "skill", &"totem": "magic", &"reward": "skill"}
 const RELIC_ICON := "res://art/map/node_treasure.png"
 
 
@@ -15,6 +15,8 @@ static func text(choice: Dictionary) -> String:
 			return "Cards from the chest" # How many depends on its class.
 		var count: int = choice.get("count", 1)
 		return "1 skill or card" if count == 1 else "%d skills or cards" % count
+	if choice["id"] == &"raise":
+		return "Free level-up or %d gold" % RunState.rules.card_raise_skip_gold
 	return TEXTS[choice["id"]]
 
 
@@ -37,8 +39,10 @@ static func of_node(node: MapNode, choices: Array) -> Array:
 static func sentence(choice: Dictionary) -> String:
 	var said := ""
 	match choice["id"]:
-		&"hero":
-			said = "you get one more hero slot on the board and choose a new hero."
+		&"slot":
+			said = "after you beat the boss you can place one more hero."
+		&"raise":
+			said = "after you beat the boss a hero or spell gains a level, or you take the gold."
 		&"spells":
 			said = "you choose an extra spell and can merge one more spell."
 		&"totem":

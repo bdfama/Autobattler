@@ -18,8 +18,8 @@ const LATER_DIM := Color(0.8, 0.84, 0.85)
 ## Enemy feet on the island floor, from the middle of the picture.
 const SPOTS := {1: [Vector2(0, 0)], 2: [Vector2(-52, -6), Vector2(52, 6)],
 	3: [Vector2(-68, -2), Vector2(62, -14), Vector2(2, 8)]}
-const REWARD_WORDS := {&"hero": "Hero slot + hero", &"spells": "Extra spell + merge room",
-	&"totem": "Totem", &"relic": "Relic", &"reward": "Card"}
+## Chip words that differ from ChoiceKit.text.
+const REWARD_WORDS := {&"spells": "Extra spell + merge room", &"reward": "Card"}
 
 var node: MapNode
 var state: StringName = &"later" ## &"won", &"next" or &"later".
@@ -252,14 +252,14 @@ func _add_rewards(column: VBoxContainer) -> void:
 	if boss:
 		var chest := _chip(ChoiceKit.icon(&"relic"), "Chest", UiKit.GOLD)
 		chest.name = "ChestHint"
-		chest.tooltip_text = "Relics and cards. Chest class: fewer turns and less time give more."
+		chest.tooltip_text = ("A relic and gold" if RunState.places_heroes() else "Relics and cards") + ". Chest class: fewer turns and less time give more."
 		chest.mouse_filter = Control.MOUSE_FILTER_PASS
 		flow.add_child(chest)
 	for choice: Dictionary in RunState.choices_ahead(node.index).get(node.index, []):
 		var id: StringName = choice["id"]
 		if boss and (id == &"relic" or id == &"reward"):
 			continue # In the chest.
-		var chip := _chip(ChoiceKit.icon(id), REWARD_WORDS[id], UiKit.GOLD if ChoiceKit.HEADLINE.has(id) else UiKit.INK)
+		var chip := _chip(ChoiceKit.icon(id), REWARD_WORDS.get(id, ChoiceKit.text(choice)), UiKit.GOLD if ChoiceKit.HEADLINE.has(id) else UiKit.INK)
 		chip.name = "Choice_%s" % id
 		flow.add_child(chip)
 	if not boss:

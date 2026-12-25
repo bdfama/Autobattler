@@ -53,6 +53,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	BattleSim.relic_pool.assign(relics.values())
 	var rules_path := root.path_join("rules.tres")
 	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()
+	rules.use_worlds(rules.worlds_per_run)
 	UnitData.attack_tempo = rules.attack_tempo
 	BattleSim.hero_pairs = rules.hero_element_pairs
 

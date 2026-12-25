@@ -39,6 +39,8 @@ func run() -> void:
 	_test_worlds()
 	_test_late_content()
 	_test_old_saves()
+	_test_run_plans()
+	_test_grown_saves()
 	_test_four_world_saves()
 	_test_old_routes()
 	_test_offers()
@@ -243,7 +245,7 @@ func _test_one_hero_pick() -> void:
 func _test_map() -> void:
 	run_state.start_run(warrior, 5)
 	var rules: GameRules = run_state.rules
-	t.check(rules.worlds_per_run == 2 and rules.map_floors == 3 and rules.act_names.size() == 2, "two worlds of three places")
+	t.check(rules.map_floors == 3 and rules.act_names.size() == rules.worlds_per_run, "worlds of three places")
 	var bad := {}
 	var repeats := 0
 	for p_seed in range(1, 41):
@@ -390,7 +392,8 @@ func _test_buy_heal() -> void:
 
 ## Sets the number of worlds of a run, as the rules do on load.
 func _set_worlds(worlds: int) -> void:
-	db.library.rules.worlds_per_run = worlds
+	db.library.rules.use_worlds(mini(worlds, 3))
+	db.library.rules.worlds_per_run = worlds # 4: an old game without a plan of its own.
 	BossRuleData.worlds = worlds
 
 
@@ -446,6 +449,84 @@ func _test_late_content() -> void:
 	t.check(not run_state._suits(totem) and rules.content_world(2, 4) == 2 and rules.content_world(3, 1) == 3,
 		"three worlds change nothing")
 	_set_worlds(normal)
+
+
+## Both run lengths from their plans, played through.
+func _test_run_plans() -> void:
+	var rules: GameRules = db.library.rules
+	var normal := rules.worlds_per_run
+	for worlds: int in [3, 2]:
+		_set_worlds(worlds)
+		var sizes := {}
+		for field: StringName in RunPlan.FIELDS:
+			var value: Variant = rules.get(field)
+			if value is Array and value.size() != worlds:
+				sizes[field] = value.size()
+		t.check(sizes.is_empty(), "%d worlds: one entry per world %s" % [worlds, sizes])
+		run_state.start_run(warrior, 27)
+		var names := {}
+		for world in range(1, worlds + 1):
+			names[run_state.act_name()] = true
+			t.check(run_state.act_name() == rules.act_names[world - 1] and run_state.bans.size() == rules.bans_per_world[world - 1]
+				and run_state.board_limit() == mini(rules.start_slots + world - 1, rules.max_slots)
+				and BossRuleData.form_of(world) == (2 if world == worlds else world - 1), "%d worlds: world %d" % [worlds, world])
+			_stand_on(run_state.act_floors())
+			run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+			run_state.start_next_act()
+		t.check(names.size() == worlds and run_state.is_eternal(), "%d worlds: each its own name, then Eternal" % worlds)
+		var floors := {}
+		for p_seed in range(1, 61):
+			run_state.start_run(warrior, p_seed)
+			floors[PackRules.legendary_floor(run_state)] = true
+		var window: Array = floors.keys()
+		window.sort()
+		t.check(window == range(3, 6) if worlds == 2 else window == range(4, 9), "%d worlds: Legendary pack %s" % [worlds, window])
+	_set_worlds(normal)
+
+
+## Saves of a run of two worlds in a game with three.
+func _test_grown_saves() -> void:
+	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = save_script.file_path
+	save_script.file_path = "user://run_structure_test.json"
+	var normal: int = db.library.rules.worlds_per_run
+	var floors: int = db.library.rules.map_floors
+	var gems_before: int = save.gems
+	# Unfinished, in world 2: the boss it showed stays, and one more world follows.
+	_set_worlds(2)
+	run_state.start_run(warrior, 28)
+	run_state.start_next_act()
+	var boss: EncounterData = run_state.boss_encounter()
+	save_script.checkpoint("map")
+	_set_worlds(3)
+	var gems: int = save.gems
+	t.check(save_script.resume() == "map" and run_state.act == 2 and not run_state.cleared_all_acts
+		and run_state.boss_ids.size() == 2 and not run_state.final_boss_id in run_state.boss_ids
+		and run_state.boss_encounter() == boss, "a run of two worlds keeps its world 2 boss")
+	_stand_on(run_state.act_floors())
+	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+	run_state.start_next_act()
+	t.check(run_state.act == 3 and not run_state.cleared_all_acts and save.gems == gems
+		and run_state.boss_encounter().id == run_state.final_boss_id, "and goes on into world 3")
+	# Won, in Eternal 2.
+	_set_worlds(2)
+	run_state.start_run(warrior, 29)
+	for i in 3:
+		_stand_on(run_state.act_floors())
+		run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+		run_state.start_next_act()
+	_stand_on(2)
+	var score: int = run_state.eternal_score()
+	save_script.checkpoint("map")
+	_set_worlds(3)
+	gems = save.gems
+	t.check(save_script.resume() == "map" and run_state.act_name() == "Eternal 2" and run_state.eternal_score() == score
+		and score == floors + 1 and save.gems == gems, "a won run stays in Eternal 2 with its score: %d" % run_state.eternal_score())
+	_set_worlds(normal)
+	save.gems = gems_before
+	save_script.clear()
+	save_script.file_path = file
+	run_state.owns_save = false
 
 
 ## Saves of the game with three worlds, and one that still waits with a hero pick from a boss.
@@ -590,6 +671,7 @@ func _old_map() -> void:
 
 
 func _test_old_routes() -> void:
+	var normal: int = db.library.rules.worlds_per_run
 	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
 	var file: String = save_script.file_path
 	save_script.file_path = "user://run_structure_test.json"
@@ -641,6 +723,7 @@ func _test_old_routes() -> void:
 	var gems: int = save.gems
 	t.check(save_script.resume() == "map" and run_state.act == 4 and run_state.is_eternal() and run_state.cleared_all_acts
 		and run_state.map.size() == 3 and run_state.eternal_score() == 0 and save.gems == gems, "it goes on as Eternal")
+	_set_worlds(normal)
 	save.gems = gems_before
 	save_script.clear()
 	save_script.file_path = file

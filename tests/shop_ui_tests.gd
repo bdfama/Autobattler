@@ -223,10 +223,11 @@ func _test_order() -> void:
 			var expected: Array[String] = []
 			if type == MapNode.Type.BOSS:
 				expected.append("chest")
-				if state.has_card_raise():
-					expected.append("raise")
 			for offer: Dictionary in screen._free:
 				expected.append(String(offer["kind"]))
+			# Classes that place heroes take the relic before the upgrade.
+			if type == MapNode.Type.BOSS and state.has_card_raise():
+				expected.insert(expected.size() if state.places_heroes() else 1, "raise")
 			var picks: int = state.pending_picks.size()
 			var label := "%s %s" % [class_id, MapNode.Type.keys()[type]]
 			if type == MapNode.Type.ELITE and expected.is_empty() and picks == 0 and state.rewards_done:

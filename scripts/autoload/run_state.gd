@@ -1396,16 +1396,19 @@ func _clear_all_acts() -> void:
 
 ## A save of a run with another number of worlds. A run that was won keeps its Eternal
 ## number and score. One with more worlds than a run has now keeps the boss it shows for the last
-## world, and is won and goes on as Eternal if it is past that world. True if it is won by this. A shorter run just goes on.
+## world, and is won and goes on as Eternal if it is past that world. True if it is won by this. An
+## unfinished shorter run goes on into the added world: its final boss is now that of its old last world.
 func settle_worlds() -> bool:
 	var worlds := rules.worlds_per_run
-	var gone := boss_ids.size() + 1 - worlds # Worlds the run of that save had more.
+	var gone := boss_ids.size() + 1 - worlds # Worlds the run of that save had more (fewer: below 0).
+	# A save without bosses of earlier worlds does not tell how long its run was.
+	var grown := gone < 0 and not boss_ids.is_empty()
 	if boss_ids.size() >= worlds:
 		if act == worlds:
 			final_boss_id = boss_ids[worlds - 1]
 		boss_ids.resize(worlds - 1)
 	if cleared_all_acts:
-		if gone > 0:
+		if gone > 0 or grown:
 			act -= gone
 			floor_offset -= gone * rules.map_floors
 		# Won in a shorter game: Eternal starts after the worlds of now.
@@ -1415,6 +1418,10 @@ func settle_worlds() -> bool:
 			current_node = -1
 			map.clear() # settle_route() makes the new one.
 		return false
+	if grown:
+		boss_ids.append(final_boss_id)
+		var others := CardDB.final_bosses().filter(func(id: StringName) -> bool: return not id in boss_ids)
+		final_boss_id = others[posmod(hash("worlds:%d" % seed_value), others.size())]
 	if not (is_eternal() or (act == worlds and pending_next_act)):
 		return false
 	_clear_all_acts()
