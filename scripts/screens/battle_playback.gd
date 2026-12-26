@@ -313,10 +313,6 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				# Every card with a new cost slides in again, and every new Bridge.
 				screen._hand_view.deal(screen.deck.hand.filter(func(c: CardInstance) -> bool:
 					return event["type"] == "hand_costs" or not before.has(c)))
-			"card_gone":
-				for card: CardInstance in RunState.deck.duplicate():
-					if card.uid == event["card"]:
-						RunState.remove_card(card)
 			"world_end":
 				_show_world_end(event, events.slice(index + 1))
 				return # The rest is applied when the halo lands.

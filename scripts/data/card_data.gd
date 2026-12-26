@@ -138,8 +138,6 @@ const LARGE_RADIUS := 2.0
 @export var in_reward_pool: bool = true
 ## Always level 1: no upgrades, raises or spell merges.
 @export var fixed_level: bool = false
-## Once played it leaves the run's deck (FightDeck.put_away, event `card_gone`).
-@export var once_per_run: bool = false
 
 ## Only this class (PlayerClassData.id) finds and plays the card. Empty = every class.
 @export var for_class: StringName
