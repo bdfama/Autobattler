@@ -6,12 +6,12 @@
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_script"]
 [ext_resource type="Texture2D" path="res://art/units/tidebloom/south.png" id="art_tex"]
 
-[sub_resource type="Resource" id="tide_cleric_cleanse_burn_poison"]
+[sub_resource type="Resource" id="tide_cleric_cleanse_burn"]
 script = ExtResource("cleanse_script")
 count = 0
 per_level = 0
 target = 4
-only = Array[int]([0, 1])
+only = Array[int]([0])
 
 [sub_resource type="Resource" id="tide_cleric_heal_all"]
 script = ExtResource("heal_script")
@@ -34,4 +34,4 @@ attack_interval = 1.4
 attack_range = 4
 ability_name = "Cleansing Tide"
 ability_mana = 190
-ability_effects = Array[ExtResource("effect_script")]([SubResource("tide_cleric_cleanse_burn_poison"), SubResource("tide_cleric_heal_all")])
+ability_effects = Array[ExtResource("effect_script")]([SubResource("tide_cleric_cleanse_burn"), SubResource("tide_cleric_heal_all")])

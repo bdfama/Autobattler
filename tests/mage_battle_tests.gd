@@ -307,9 +307,9 @@ func _test_solo_help() -> void:
 		var card := CardInstance.new(_spell("mend_%d" % target, CardData.Element.LIGHT, [_heal(50, target)]))
 		t.check(sim.aim_targets(card, Vector2(3, 6)).has(sim.commander), "the preview shows You")
 		sim.play_spell(card, null, Vector2(3, 6))
-		t.check(sim.commander.hp == 150 and sim.units[0].hp == 150, "help reaches You next to a totem: %d" % target)
+		t.check(sim.commander.hp == 100 + PlayerHp.to_points(50) and sim.units[0].hp == 150, "help reaches You next to a totem: %d" % target)
 		sim.play_spell(card, null, Vector2(0, 0))
-		t.check(sim.commander.hp == 200 and sim.units[0].hp == 150, "You are in every ally circle: %d" % target)
+		t.check(sim.commander.hp == 100 + 2 * PlayerHp.to_points(50) and sim.units[0].hp == 150, "You are in every ally circle: %d" % target)
 	var mixed: BattleSim = t._sim([t._hero("nullwing", Vector2i(3, 5)), {"card": _totem("taunt"), "cell": Vector2i(3, 6)}], "imp_legion")
 	t.check(not mixed.get_targets(mixed.commander, Effect.Target.ALL_ALLIES).has(mixed.commander), "with a hero the old rule stays")
 

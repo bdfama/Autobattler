@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"overdrive"
-display_name = "Overdrive"
+display_name = "Redline"
 slot = 1
 owner = &"hellcoil"
 stat = &""

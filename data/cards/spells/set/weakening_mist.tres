@@ -1,27 +1,28 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/weakening_mist.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/weakening_mist.png" id="art"]
 
-[sub_resource type="Resource" id="Spec_1"]
-script = ExtResource("apply_status_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 status = 4
 turns = 1.0
 turns_per_level = 0.5
 target = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"weakening_mist"
 display_name = "Weakening Mist"
+flavor_text = "Applies Weak to all enemies."
 element = 4
+combo_type = 0
 rarity = 0
 cost = 1
-art = ExtResource("a")
-flavor_text = "Applies Weak to all enemies."
+art = ExtResource("art")
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("Spec_1")])
-aim_radius = 1.6
+effects = Array[ExtResource("e_base")]([SubResource("E0")])
+aim_shape = 0
+aim_radius = 1.5

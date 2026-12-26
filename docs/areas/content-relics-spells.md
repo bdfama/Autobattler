@@ -19,3 +19,9 @@
   3x3 1.6, "all" 3.7 (a whole side when aimed at its middle), row or column 0.9 = two lines.
 - Offers: `spell_offer_share`, `card_rarity_weights` and `known_spell_share` in `GameRules`. A low `known_spell_share` costs the Mage wins:
   spells you own then hardly level up. Measure spells with `tests/balance/spells.py`.
+
+## Card pattern of David (Davy, 26 Dec)
+- One clear thing per card, a named status instead of loose numbers, small round numbers. One target = you click it; otherwise a row, circle, cross or everybody.
+- Rarity follows the text (Hearthstone): the harder the text, the higher the rarity. Energy is separate; most cards cost 1, a Detonate 2. No Uncommon.
+- Shock only on Lightning, Thorns only on Earth. Every element has a plain damage card and a plain heal; heal or damage plus something extra is Epic.
+- `Effect.from_level` gives a card without a growing number something at level 2.

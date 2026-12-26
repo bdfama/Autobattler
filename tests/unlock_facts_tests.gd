@@ -36,7 +36,7 @@ func _test_hits() -> void:
 	var foe := _of(sim, BattleSim.Team.ENEMY)
 	var start := sim.unlock_facts()
 	for key: String in ["damage", "taken", "attacks", "magic_damage", "crits", "healing", "thorns_damage",
-			"poison_damage", "burn_damage", "detonate_kills", "stopped"]:
+			"burn_damage", "detonate_kills", "stopped"]:
 		t.check(start[key] is int and start[key] == 0, "a new fight has no %s" % key)
 	sim.deal_damage(hero, foe, 100.0, false, {"crit": 100})
 	var facts := sim.unlock_facts()
@@ -59,13 +59,13 @@ func _test_losses() -> void:
 	var sim := _fight()
 	var hero := _of(sim, BattleSim.Team.PLAYER)
 	var foe := _of(sim, BattleSim.Team.ENEMY)
-	for cause: String in ["Burn", "Poison", "Thorns"]:
+	for cause: String in ["Burn", "Thorns"]:
 		sim.lose_hp(foe, 10, cause, hero, false)
 		sim.lose_hp(hero, 10, cause, foe, false)
 	var facts := sim.unlock_facts()
-	t.check(facts["burn_damage"] == 10 and facts["poison_damage"] == 10 and facts["thorns_damage"] == 10,
-		"only your Burn, Poison and Thorns count")
-	t.check(facts["damage"] == 30 and facts["taken"] == 30, "HP loss counts as damage and taken")
+	t.check(facts["burn_damage"] == 10 and facts["thorns_damage"] == 10,
+		"only your Burn and Thorns count")
+	t.check(facts["damage"] == 20 and facts["taken"] == 20, "HP loss counts as damage and taken")
 	t.check(facts["detonate_kills"] == 0, "no Detonate, no Detonate kills")
 
 

@@ -63,6 +63,7 @@ const STATUS_ICONS := {
 	BattleUnit.Status.WEAK: "weak", BattleUnit.Status.THORNS: "thorns",
 	BattleUnit.Status.STUN: "stun", BattleUnit.Status.SILENCE: "silence",
 	BattleUnit.Status.SHOCK: "lightning",
+	BattleUnit.Status.RAGE: "rage", BattleUnit.Status.SLOW: "slow", BattleUnit.Status.BLIND: "blind",
 }
 const STATUS_COLORS := {
 	BattleUnit.Status.BURN: Color("d9581f"), BattleUnit.Status.POISON: Color("5f8f22"),
@@ -70,10 +71,12 @@ const STATUS_COLORS := {
 	BattleUnit.Status.SILENCE: Color("4a6b9a"), BattleUnit.Status.WEAK: Color("776a8c"), BattleUnit.Status.THORNS: Color("8a6b3d"),
 	BattleUnit.Status.STUN: Color("a87f0c"),
 	BattleUnit.Status.SHOCK: Color("1f85b0"),
+	BattleUnit.Status.RAGE: Color("a8432f"), BattleUnit.Status.SLOW: Color("4f7d6d"), BattleUnit.Status.BLIND: Color("8a8550"),
 }
 
 ## Statuses that count time: their number is the turns left.
-const TIMED: Array[int] = [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN]
+const TIMED: Array[int] = [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN,
+	BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND, BattleUnit.Status.POISON]
 
 static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 
@@ -974,7 +977,7 @@ static func _status_chip(status: int, stacks: int) -> Control:
 			BattleUnit.Status.STRENGTH:
 				texture = UiKit.icon_texture("up", CHIP_ICON)
 			_:
-				texture = load(STATUS_ICON % STATUS_ICONS[status])
+				texture = UiKit.icon_texture("status/" + STATUS_ICONS[status])
 	var bright := Color.from_hsv(base.h, minf(base.s, 0.7), 1.0)
 	var chip := _number_chip(str(stacks if status < 0 else status_amount(status, stacks)), bright, CHIP_ICON - 2.0)
 	chip.add_child(_status_icon(texture))

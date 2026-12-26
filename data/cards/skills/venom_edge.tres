@@ -9,7 +9,7 @@
 script = ExtResource("3")
 status = 1
 stacks = 1
-per_level = 1
+per_level = 0
 
 [resource]
 script = ExtResource("2")

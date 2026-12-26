@@ -8,7 +8,7 @@ const MAX_HITS := 10.0
 ## Numbers are stored in data, so they never change.
 enum Status {
 	BURN = 0, ## When the turn ends: lose BURN_POWER HP per point, then all of it is gone.
-	POISON = 1, ## When the turn ends: lose POISON_POWER HP per point, then -1 point. Takes more damage meanwhile.
+	POISON = 1, ## Gains no HP from anything, for this many turns (at most GameRules.max_poison). No cleanse removes it.
 	REGEN = 2, ## When the turn ends: heal REGEN_POWER HP per point, then -1 point.
 	STRENGTH = 3, ## Points of Strength (+1 damage per hit, FlatHits). Lasts the whole fight.
 	WEAK = 4, ## Deal 35% less damage. -1 when a turn ends.
@@ -16,13 +16,22 @@ enum Status {
 	SILENCE = 6, ## The skill bar gets no progress. -1 when a turn ends.
 	STUN = 8, ## Cannot move, attack or gain skill charge. Timed in ticks (stun_ticks); shown as turns left, rounded up.
 	SHOCK = 10, ## Takes rules.shock_factor damage. -1 when a turn ends.
+	RAGE = 11, ## +RAGE_HITS attacks per turn and +RAGE_STRENGTH Strength; its SKILL can't be cast. -1 when a turn ends.
+	SLOW = 12, ## -SLOW_HITS attacks per turn (a boss: -SLOW_BOSS_HITS). -1 when a turn ends.
+	BLIND = 13, ## BLIND_MISS of its attacks miss. -1 when a turn ends.
 }
 
-## HP or damage of one point of Burn, Poison, Regen and Thorns.
+## HP or damage of one point of Burn, Regen and Thorns.
 const BURN_POWER := 3
-const POISON_POWER := 1
+## Doubling Burn never takes it above this; other Burn has no cap. Firestorm goes off here too.
+const BURN_DOUBLE_CAP := 50
 const REGEN_POWER := 2
 const THORNS_POWER := 1
+const RAGE_HITS := 3.0
+const RAGE_STRENGTH := 1
+const SLOW_HITS := 2.0
+const SLOW_BOSS_HITS := 1.0
+const BLIND_MISS := 0.5
 const STATUS_NAMES := {
 	Status.BURN: "Burn",
 	Status.POISON: "Poison",
@@ -33,6 +42,9 @@ const STATUS_NAMES := {
 	Status.SILENCE: "Silence",
 	Status.STUN: "Stun",
 	Status.SHOCK: "Shock",
+	Status.RAGE: "Rage",
+	Status.SLOW: "Slow",
+	Status.BLIND: "Blind",
 }
 
 var id: String
@@ -211,6 +223,10 @@ func attack_interval_ticks(extra: float = 0.0) -> float:
 ## The one place where attack speed is added up.
 func hits_per_turn(extra: float = 0.0) -> float:
 	var hits := turn_ticks / attack_ticks + bonus_hits + bonus_of("speed") + mod_of("speed") + extra
+	if get_status(Status.RAGE) > 0:
+		hits += RAGE_HITS
+	if get_status(Status.SLOW) > 0:
+		hits -= SLOW_BOSS_HITS if is_boss else SLOW_HITS
 	return clampf(hits, MIN_HITS, MAX_HITS)
 
 
@@ -232,7 +248,7 @@ func change_status(status: Status, amount: int) -> void:
 
 ## All Strength right now, in points.
 func strength_total() -> int:
-	return strength + get_status(Status.STRENGTH)
+	return strength + get_status(Status.STRENGTH) + (RAGE_STRENGTH if get_status(Status.RAGE) > 0 else 0)
 
 
 

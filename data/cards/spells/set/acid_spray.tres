@@ -1,35 +1,37 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="terms_apply_status_effect"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/acid_spray.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/acid_spray.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("damage_effect")
-amount = 12
-per_level = 12
+script = ExtResource("x0")
+amount = 10
+hits = 1
+per_level = 5
 target = 2
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("terms_apply_status_effect")
-status = 10
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
+status = 1
+stacks = 2
+per_level = 0
 turns = 1.0
-turns_per_level = 0.2
 target = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"acid_spray"
 display_name = "Acid Spray"
-element = 2
-rarity = 0
-cost = 1
-art = ExtResource("a")
 flavor_text = "Sprays corrosive bio-fluid over the frontline."
+element = 2
+combo_type = 0
+rarity = 4
+cost = 1
+art = ExtResource("art")
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-aim_radius = 0.9
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
 aim_shape = 1
+aim_radius = 0.9

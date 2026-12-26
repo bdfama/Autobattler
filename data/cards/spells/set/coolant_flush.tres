@@ -1,26 +1,27 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/coolant_flush.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/coolant_flush.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("heal_effect")
-amount = 17
-per_level = 4
-target = 4
+script = ExtResource("x0")
+amount = 0.0
+per_level = 0
+missing_percent = 25
+target = 10
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"coolant_flush"
 display_name = "Coolant Flush"
+flavor_text = "Restores minor HP to frontline allies."
 element = 1
+combo_type = 0
 rarity = 0
 cost = 1
-art = ExtResource("a")
-flavor_text = "Restores minor HP to frontline allies."
+art = ExtResource("art")
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0")])
-aim_radius = 0.9
-aim_shape = 1
+effects = Array[ExtResource("e_base")]([SubResource("E0")])
+not_on_player = true

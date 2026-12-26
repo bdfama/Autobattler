@@ -291,7 +291,8 @@ func oath_price(sim: BattleSim, effect: PlayerSkillEffect) -> int:
 func _give_back(sim: BattleSim) -> void:
 	var back := _refund
 	_refund = 0
-	if back <= 0 or sim.counts.enemy_deaths <= _dead_before or not sim.commander.is_alive():
+	if back <= 0 or sim.counts.enemy_deaths <= _dead_before or not sim.commander.is_alive() \
+			or StatusRules.is_poisoned(sim.commander):
 		return
 	back = mini(back, sim.commander.max_hp - sim.commander.hp)
 	sim.commander.hp += back

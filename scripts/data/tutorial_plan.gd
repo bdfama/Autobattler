@@ -17,7 +17,7 @@ const BAN := &"toll"
 const START_RELICS := {
 	&"burning_hourglass": [&"fireball", &"tidal_surge"],
 	&"iron_heart": [&"plasma_bolt", &"tidal_surge"],
-	&"thorn_crown": [&"fireball", &"steam_jet"],
+	&"thorn_crown": [&"fireball", &"tidal_surge"],
 }
 ## Card rewards of the first fight and relics of the boss chest.
 const REWARDS: Array[StringName] = [&"fireball", &"tidal_wave", &"inferno", &"dewdrop_mend"]
@@ -47,11 +47,11 @@ const MERGED_PASSIVES: Array[StringName] = [&"thick_bark", &"rising_tide"]
 const DRAW_ORDER: Array[Array] = [
 	[&"fire_strike", &"water_strike", &"fire_strike", &"tidal_guard", &"strike",
 		&"war_cry", &"water_strike", &"tidal_surge", &"fireball", &"war_cry",
-		&"berserk", &"plasma_bolt", &"steam_jet", &"tidal_surge", &"fireball"],
+		&"berserk", &"plasma_bolt", &"tidal_surge", &"tidal_surge", &"fireball"],
 	[&"fire_strike", &"water_strike", &"fire_strike", &"water_strike", &"strike",
 		&"war_cry", &"tidal_guard", &"fireball", &"tidal_surge", &"berserk",
-		&"tidal_wave", &"inferno", &"plasma_bolt", &"steam_jet", &"dewdrop_mend", &"war_cry", &"tidal_surge", &"fireball"],
+		&"tidal_wave", &"inferno", &"plasma_bolt", &"tidal_surge", &"dewdrop_mend", &"war_cry", &"tidal_surge", &"fireball"],
 	[&"fire_strike", &"water_strike", &"fire_strike", &"tidal_guard", &"strike",
 		&"war_cry", &"water_strike", &"fireball", &"tidal_surge", &"berserk",
-		&"tidal_wave", &"inferno", &"plasma_bolt", &"steam_jet", &"dewdrop_mend", &"war_cry", &"tidal_surge", &"fireball"],
+		&"tidal_wave", &"inferno", &"plasma_bolt", &"tidal_surge", &"dewdrop_mend", &"war_cry", &"tidal_surge", &"fireball"],
 ]

@@ -269,7 +269,7 @@ func _test_undying() -> void:
 	for unit: BattleUnit in [hero, sim.commander]:
 		sim.deal_damage(foe, unit, HIGH * 10, true)
 		t.check(unit.hp == 1, "a hit leaves 1 HP")
-		sim.lose_hp(unit, HIGH, "Poison")
+		sim.lose_hp(unit, HIGH, "Burn")
 		t.check(unit.hp == 1, "so does losing HP")
 	t.check(_of(sim.take_events(), "undying").map(func(e: Dictionary) -> String: return e["unit"]) == [hero.id, "player"], "told once per unit")
 	# World End: the last step takes everybody.

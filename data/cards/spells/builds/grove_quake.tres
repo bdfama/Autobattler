@@ -1,29 +1,32 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/primal_awakening.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/count_damage_effect.gd" id="count_damage_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/count_damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/primal_awakening.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("count_damage_effect")
-amount = 12
-per_level = 12
+script = ExtResource("x0")
+amount = 15.0
+hits = 1
+per_level = 7
+count = 11
+per_count = 15.0
+per_count_level = 7
+step = 1
 target = 2
-count = 8
-per_count = 9.0
-per_count_level = 9.0
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"grove_quake"
 display_name = "Grove Quake"
+flavor_text = "They all stamp at once."
 element = 2
 combo_type = 2
 rarity = 2
 cost = 2
-art = ExtResource("a")
-flavor_text = "They all stamp at once."
+art = ExtResource("art")
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0")])
-aim_radius = 2.6
+effects = Array[ExtResource("e_base")]([SubResource("E0")])
+aim_shape = 0
+aim_radius = 1.5

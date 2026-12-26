@@ -14,7 +14,7 @@ const _SAVED: Array[String] = ["_current_element", "_magic", "_caster", "_spell_
 static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = BattleSim.NO_AIM,
 		chosen: BattleUnit = null) -> Dictionary:
 	var data := card_instance.data
-	if sim == null or sim.finished or not data.is_castable():
+	if sim == null or sim.finished or not data.is_castable() or SpellPlay.plays_on_you(sim, data, chosen):
 		return {}
 	var saved := _save(sim)
 	if not data.is_aimed():
@@ -49,7 +49,7 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 		"team_hit": sim._team_hit() if from_hand and data.moves.is_empty() else 0, "helped": {}}
 	var casts := 1 + card_instance.perk_bonus(&"spell_echo") + (1 if from_hand and sim.skill_rules.is_echo_armed() else 0)
 	for _cast in casts:
-		for i in data.effects.size():
+		for i: int in SpellPlay.effect_order(data.effects):
 			var effect := data.effects[i]
 			if effect == null or not sure:
 				continue
@@ -157,10 +157,14 @@ static func _effects(sim: BattleSim, source: BattleUnit, effects: Array, level: 
 	return true
 
 
-## Shock and Poison raise the hits that follow them, so the dry run lays them too.
+## Shock, Poison (double_if) and Burn raise the hits that follow them, so the dry run lays them too; so does lost Block.
 static func _statuses(sim: BattleSim, source: BattleUnit, effect: Effect, level: int, focus: BattleUnit) -> void:
+	if effect is RemoveBlockEffect and effect.target != Effect.Target.RANDOM_ENEMY:
+		for target in sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen):
+			target.block = 0
+			sim._stopped.erase(target)
 	var status := effect as ApplyStatusEffect
-	if status == null or not status.status in [BattleUnit.Status.SHOCK, BattleUnit.Status.POISON] or not status.targets_enemies() \
+	if status == null or not status.status in [BattleUnit.Status.SHOCK, BattleUnit.Status.POISON, BattleUnit.Status.BURN] or not status.targets_enemies() \
 			or status.target == Effect.Target.RANDOM_ENEMY:
 		return
 	for target in sim.get_targets(source, status.target, focus, status.target_count, sim._chosen):
@@ -172,7 +176,8 @@ static func _statuses(sim: BattleSim, source: BattleUnit, effect: Effect, level:
 		var stacks := sim._scaled(status.get_stacks(level))
 		if sim.relic_rules != null:
 			stacks = sim.relic_rules.status_stacks(sim, source, target, status.status, stacks, sim._current_element)
-		target.statuses[status.status] = target.get_status(status.status) + stacks
+		var total := target.get_status(status.status) + stacks
+		target.statuses[status.status] = mini(total, sim.rules.max_poison) if status.status == BattleUnit.Status.POISON else total
 
 
 ## False when the targets are random.
@@ -185,7 +190,7 @@ static func _effect(sim: BattleSim, source: BattleUnit, effect: DamageEffect, le
 		return false
 	for i in effect.hits:
 		for target in sim.living(BattleSim.Team.ENEMY) if everybody \
-				else sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen):
+				else effect.chain(sim, sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen)):
 			_hit(sim, source, target, effect.amount_against(sim, target, level), sim.hit_options(effect), hits)
 	return true
 

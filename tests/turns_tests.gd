@@ -136,7 +136,7 @@ func _test_world_end_always_ends() -> void:
 	won.end_turn()
 	won.step()
 	for unit in won.living(BattleSim.Team.ENEMY):
-		won.lose_hp(unit, unit.hp * 10, "Poison")
+		won.lose_hp(unit, unit.hp * 10, "Burn")
 	won.step()
 	t.check(won.finished and won.winner == "player", "a win before the last step counts")
 

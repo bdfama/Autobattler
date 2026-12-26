@@ -35,7 +35,7 @@ const COUNTS: Array[int] = [3, 3, 5, 5]
 const DEFAULT_PICKS: Array = [[0, 1, 2], [3, 4, 5], [6, 9, 10], [11, 12, 14]]
 
 ## damage: power on enemies in the skill's shape ("area": the larger version of it).
-## status: turns of Weak, Shock and Silence (Stun: STUN_TURNS), or `dot` power for Burn and Poison.
+## status: turns of Weak, Shock and Silence (Stun: STUN_TURNS), Poison too, or `dot` power for Burn.
 ## shield: 1 Block for the support reach. heal: power on the support reach. mana: for the support reach. buff: "self" or
 ## "allies" (support reach). sap: turns of Weak for the target. trigger: sets off a mark
 ## without cooldown. amplify: that reaction at full strength. cleanse: all heroes lose the status.
@@ -185,17 +185,16 @@ static func status_stacks(status: int, turns: int, share: float) -> int:
 
 
 static func is_dot(status: int) -> bool:
-	return status == BattleUnit.Status.BURN or status == BattleUnit.Status.POISON
+	return status == BattleUnit.Status.BURN
 
 
-## Poison and Burn add up over casts, so skills that reach many (low share) give far less.
-## Points of Burn, Poison or Regen that together do about `damage`. Burn works once; n points
-## of the others do n + (n-1) + ... + 1 times their power.
+## Burn adds up over casts, so skills that reach many (low share) give far less.
+## Points of Burn or Regen that together do about `damage`. Burn works once; n points
+## of Regen do n + (n-1) + ... + 1 times their power.
 static func dot_stacks(damage: float, status: int) -> int:
 	if status == BattleUnit.Status.BURN:
 		return maxi(int(round(damage / BattleUnit.BURN_POWER)), 1)
-	var per_point := BattleUnit.REGEN_POWER if status == BattleUnit.Status.REGEN else BattleUnit.POISON_POWER
-	return maxi(int(round((sqrt(8.0 * damage / per_point + 1.0) - 1.0) / 2.0)), 1)
+	return maxi(int(round((sqrt(8.0 * damage / BattleUnit.REGEN_POWER + 1.0) - 1.0) / 2.0)), 1)
 
 
 ## Weak, Shock and Silence last shorter on skills that reach many, never under a turn.
@@ -283,6 +282,6 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		if not buff in [Buff.BLOCK, Buff.REGEN]:
 			text += " for %s" % GameRules.duration_text(BUFF_TURNS)
 		parts.append(text)
-	if skill.has("cleanse") and status != NO_STATUS:
+	if skill.has("cleanse") and status != NO_STATUS and status != BattleUnit.Status.POISON:
 		parts.append("Cleanses %s" % BattleUnit.STATUS_NAMES[status])
 	return ". ".join(parts) + "."

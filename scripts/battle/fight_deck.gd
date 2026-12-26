@@ -141,6 +141,8 @@ func give_back(card: CardInstance) -> void:
 func put_away(card: CardInstance) -> void:
 	if card.data.moves.any(func(m: HeroMoveData) -> bool: return m.is_ultimate()):
 		return # Once per fight.
+	if card.data.once_per_battle:
+		return # Gone until the next fight.
 	discard.append(card)
 
 

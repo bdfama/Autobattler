@@ -1,40 +1,33 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/gravity_well.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/pull_effect.gd" id="pull_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/pull_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/gravity_well.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("pull_effect")
+script = ExtResource("x0")
 target = 2
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("apply_status_effect")
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
 status = 8
 turns = 0.5
-turns_per_level = 0.2
-target = 2
-
-[sub_resource type="Resource" id="Terms_2"]
-script = ExtResource("apply_status_effect")
-status = 4
-turns = 1.0
-turns_per_level = 0.5
+turns_per_level = 0.25
 target = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"gravity_well"
 display_name = "Gravity Well"
-element = 4
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Pulls enemies together and Stuns them."
+element = 4
+combo_type = 0
+rarity = 2
+cost = 2
+art = ExtResource("art")
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1"), SubResource("Terms_2")])
-aim_radius = 3.7
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])

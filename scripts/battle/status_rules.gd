@@ -1,7 +1,13 @@
 class_name StatusRules
 extends RefCounted
+## Unit flag: the most Burn an add may leave (add_burn_capped()).
+const BURN_CEILING := "burn_ceiling"
+
 ## Block, healing, statuses, stat mods, stun and cleansing.
 ## Static functions on the state of BattleSim; other scripts call them through it.
+
+## Key in BattleUnit.flags: {"adds", "left"} of a Silence that Dark hits make longer.
+const DARK_SILENCE := "dark_silence"
 
 
 ## Stuns for a number of ticks (bosses: half). Ignored while stunned or just recovered,
@@ -50,7 +56,7 @@ static func gain_block(sim: BattleSim, target: BattleUnit) -> void:
 
 ## Returns what did not fit (overheal).
 static func heal(sim: BattleSim, target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
-	if target.companion:
+	if target.companion or is_poisoned(target):
 		return 0
 	amount = sim._scaled(amount)
 	if source == null:
@@ -78,8 +84,25 @@ static func heal(sim: BattleSim, target: BattleUnit, amount: int, source: Battle
 
 ## Whether healing this unit does anything now.
 static func wants_heal(sim: BattleSim, unit: BattleUnit) -> bool:
-	return unit.hp < unit.max_hp \
-		or (sim.fusion_rules != null and not sim.fusion_rules.swarm(unit).is_empty())
+	return not is_poisoned(unit) and (unit.hp < unit.max_hp \
+		or (sim.fusion_rules != null and not sim.fusion_rules.swarm(unit).is_empty()))
+
+
+## A Poisoned unit gains no HP from anything.
+static func is_poisoned(unit: BattleUnit) -> bool:
+	return unit.get_status(BattleUnit.Status.POISON) > 0
+
+
+## Burn that never takes `unit` above `ceiling`, whatever bonuses add to it.
+static func add_burn_capped(sim: BattleSim, unit: BattleUnit, stacks: int, ceiling: int) -> void:
+	unit.flags[BURN_CEILING] = ceiling
+	sim.add_status(unit, BattleUnit.Status.BURN, stacks)
+	unit.flags.erase(BURN_CEILING)
+
+
+## `extra` Burn from a doubling effect: never above the cap, and what is above it stays.
+static func double_burn(sim: BattleSim, unit: BattleUnit, extra: int) -> void:
+	add_burn_capped(sim, unit, extra, maxi(BattleUnit.BURN_DOUBLE_CAP, unit.get_status(BattleUnit.Status.BURN)))
 
 
 static func add_status(sim: BattleSim, target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
@@ -105,9 +128,22 @@ static func add_status(sim: BattleSim, target: BattleUnit, status: BattleUnit.St
 		stacks = sim.relic_rules.status_stacks(sim, sim._caster, target, status, stacks, sim._current_element)
 		if stacks <= 0:
 			return
+	if stacks > 0 and (status == BattleUnit.Status.POISON
+			or status == BattleUnit.Status.BURN and target.flags.has(BURN_CEILING)):
+		var ceiling: int = sim.rules.max_poison if status == BattleUnit.Status.POISON else target.flags[BURN_CEILING]
+		stacks = mini(stacks, ceiling - target.get_status(status))
+		if stacks <= 0:
+			return
 	if status == BattleUnit.Status.STUN:
 		stun(sim, target, stacks * sim.turn_ticks() / 2)
 		return
+	# Rage, Slow and Blind never add up: a second one keeps the longest.
+	if stacks > 0 and status in ApplyStatusEffect.LONGEST:
+		stacks = maxi(stacks - target.get_status(status), 0)
+		if stacks == 0:
+			return
+	if stacks > 0 and status == BattleUnit.Status.SILENCE and target.get_status(status) <= 0:
+		target.flags.erase(DARK_SILENCE) # Of a Silence that is over.
 	target.change_status(status, stacks)
 	if stacks > 0:
 		if sim._caster != null:
@@ -186,7 +222,7 @@ static func add_mod(sim: BattleSim, target: BattleUnit, key: String, stats: Dict
 ## Called for every status an effect applies, for the level bonuses of debuff spells.
 static func note_status(sim: BattleSim, target: BattleUnit, status: int, stacks: int) -> void:
 	if status in BattleSim.DEBUFF_STATUSES and target.get_status(status as BattleUnit.Status) > 0:
-		var turns := float(stacks) # Weak, Shock, Silence: turns; Poison: points that last a turn each.
+		var turns := float(stacks) # Timed statuses: turns.
 		if status == BattleUnit.Status.STUN:
 			turns = stacks / 2.0
 		elif status == BattleUnit.Status.BURN:
@@ -327,7 +363,9 @@ static func drain_mana(sim: BattleSim, unit: BattleUnit, amount: int) -> void:
 static func cleanse(sim: BattleSim, unit: BattleUnit, count: int = 0, only: Array[int] = []) -> void:
 	var removed := 0
 	for status: int in BattleSim.DEBUFF_STATUSES if only.is_empty() else only:
-		if (count > 0 and removed >= count) or unit.get_status(status as BattleUnit.Status) <= 0:
+		# Poison only runs out.
+		if status == BattleUnit.Status.POISON or (count > 0 and removed >= count) \
+				or unit.get_status(status as BattleUnit.Status) <= 0:
 			continue
 		if status == BattleUnit.Status.STUN:
 			unit.stun_ticks = 0
@@ -370,7 +408,8 @@ static func corrupt(sim: BattleSim, target: BattleUnit, weak_turns: int) -> void
 		sim.skill_rules.note_back([&"corrupt", 0, float(weak_turns)])
 		return
 	var kinds := 0
-	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS]:
+	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS,
+			BattleUnit.Status.RAGE]:
 		if target.get_status(status) > 0:
 			add_status(sim, target, status, -target.get_status(status))
 			kinds += 1
@@ -396,7 +435,8 @@ static func strip(sim: BattleSim, target: BattleUnit) -> void:
 		if buff["amount"] > 0:
 			target.change_stat(buff["stat"], -buff["amount"])
 			target.buffs.erase(buff)
-	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS]:
+	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS,
+			BattleUnit.Status.RAGE]:
 		var more := target.get_status(status) - int(target.own_statuses.get(status, 0))
 		if more > 0:
 			target.change_status(status, -more)
@@ -411,20 +451,44 @@ static func strip(sim: BattleSim, target: BattleUnit) -> void:
 	_strip_mods(sim, target, false, 0)
 
 
-## The "leech" stat, HP per hit; You get a third, like of relics.
-static func _mod_leech(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int) -> void:
-	var points := source.mod_of("leech")
-	if points <= 0.0 or removed <= 0 or sim._reacting or source.team == target.team or not source.is_alive():
+## The "leech" stat, HP per hit that takes HP; "leech_both" per hit given or taken that takes HP or
+## Shield. You get a third of what you give or take, like of relics.
+static func _mod_leech(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int, shielded: int = 0) -> void:
+	if sim._reacting or source.team == target.team or removed + shielded <= 0:
 		return
-	var share := RelicRules.YOU_STEAL if source.is_commander else 1.0
-	var stored: float = source.flags.get("mod_leech", 0.0) + points * share
+	if removed > 0:
+		_leech(sim, source, "leech")
+	_leech(sim, source, "leech_both")
+	_leech(sim, target, "leech_both")
+
+
+static func _leech(sim: BattleSim, unit: BattleUnit, stat: String) -> void:
+	var points := unit.mod_of(stat)
+	if points <= 0.0 or not unit.is_alive():
+		return
+	var share := RelicRules.YOU_STEAL if unit.is_commander else 1.0
+	var stored: float = unit.flags.get("mod_leech", 0.0) + points * share
 	var whole := int(stored + 0.0001)
-	source.flags["mod_leech"] = stored - whole
-	if whole > 0 and wants_heal(sim, source):
+	unit.flags["mod_leech"] = stored - whole
+	if whole > 0 and wants_heal(sim, unit):
 		var previous_source := sim._source
-		sim._source = sim._mod_source(source, "leech")
-		heal(sim, source, whole, source)
+		sim._source = sim._mod_source(unit, stat)
+		heal(sim, unit, whole, unit)
 		sim._source = previous_source
+
+
+## A Dark hit of your side makes a Silence with `dark_adds` longer, as long as it lasts.
+static func dark_hit(sim: BattleSim, target: BattleUnit) -> void:
+	if not target.is_alive() or not target.flags.has(DARK_SILENCE) or target.get_status(BattleUnit.Status.SILENCE) <= 0:
+		return
+	var entry: Dictionary = target.flags[DARK_SILENCE]
+	var adds: int = mini(entry["adds"], entry["left"])
+	if adds <= 0:
+		return
+	entry["left"] -= adds
+	target.change_status(BattleUnit.Status.SILENCE, adds)
+	sim._emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.SILENCE], "stacks": adds,
+		"text": target.status_text()})
 
 
 ## HP regeneration and buffs that run out, when the turn ends.
@@ -454,19 +518,22 @@ static func _tick_regen(sim: BattleSim, unit: BattleUnit) -> void:
 			sim._source = previous_source
 
 
-## Weak, Shock and Silence last whole turns.
+## Poison, Weak, Shock, Silence, Rage, Slow and Blind last whole turns.
 static func _count_down_statuses(sim: BattleSim) -> void:
 	for unit in sim._all_living():
-		for timed: BattleUnit.Status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE]:
+		for timed: BattleUnit.Status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE,
+				BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND, BattleUnit.Status.POISON]:
 			if unit.get_status(timed) > 0:
 				unit.change_status(timed, -1)
+		if unit.get_status(BattleUnit.Status.SILENCE) <= 0:
+			unit.flags.erase(DARK_SILENCE)
 
 
 static func is_silenced(_sim: BattleSim, unit: BattleUnit) -> bool:
 	return unit.get_status(BattleUnit.Status.SILENCE) > 0
 
 
-## Burn, Poison and Regen work once, when a turn ends.
+## Burn and Regen work once, when a turn ends.
 static func _turn_statuses(sim: BattleSim, unit: BattleUnit) -> void:
 	if not unit.is_alive() or sim.finished:
 		return
@@ -479,12 +546,6 @@ static func _turn_statuses(sim: BattleSim, unit: BattleUnit) -> void:
 		sim._source = {}
 		if unit.mod_of("endless_burn") <= 0.0 and not (sim.hero_rules != null and sim.hero_rules.burn_stays(sim, unit)):
 			unit.change_status(BattleUnit.Status.BURN, -burn)
-	var poison := unit.get_status(BattleUnit.Status.POISON)
-	if poison > 0 and unit.is_alive():
-		sim._source = unit.status_rows.get(BattleUnit.Status.POISON, {})
-		sim.lose_hp(unit, WorldGrowth.dot(sim, unit, maxi(int(round(poison * BattleUnit.POISON_POWER * factor)), 1)), "Poison", sim._status_source(unit, BattleUnit.Status.POISON))
-		sim._source = {}
-		unit.change_status(BattleUnit.Status.POISON, -1)
 	var regen := unit.get_status(BattleUnit.Status.REGEN)
 	if regen > 0 and unit.is_alive():
 		sim._source = unit.status_rows.get(BattleUnit.Status.REGEN, {})

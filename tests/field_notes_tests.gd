@@ -189,7 +189,7 @@ func _test_rail_targets() -> void:
 	hero.hp = 10
 	_screen.hand.clear()
 	_screen.energy = 10
-	_screen.hand.append(CardInstance.new(t.card("healing_potion")))
+	_screen.hand.append(CardInstance.new(t.card("genesis_flood")))
 	_screen.hand.append(CardInstance.new(t.card("fireball")))
 	_screen._refresh_hand()
 	t.check(rail.tile_of(hero) == null, "no tile without a skill")

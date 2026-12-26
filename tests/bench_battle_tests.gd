@@ -102,7 +102,7 @@ func _test_covers_you() -> void:
 	sim.start()
 	t.check(sim.play_spell(_spell([shield, block, strength])), "the ward can be played")
 	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
-	t.check(sim.commander.shield == 8 and hero.shield == 8 and sim.commander.block == 1, "area Shield and Block cover David")
+	t.check(sim.commander.shield == PlayerHp.to_points(8) and hero.shield == 8 and sim.commander.block == 1, "area Shield and Block cover David")
 	t.check(sim.commander.get_status(BattleUnit.Status.STRENGTH) == 0, "other buffs for heroes do not")
 	t.check(shield.describe(0) == "Give 8 Shield to all heroes", "Shield text: %s" % shield.describe(0))
 

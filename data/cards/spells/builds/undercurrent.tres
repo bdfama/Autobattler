@@ -1,32 +1,33 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/tidal_surge.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/draw_cards_effect.gd" id="draw_cards_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/draw_cards_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/tidal_surge.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("damage_effect")
-amount = 6
-per_level = 6
+script = ExtResource("x0")
+amount = 5
+hits = 1
+per_level = 2
 target = 0
 
 [sub_resource type="Resource" id="E1"]
-script = ExtResource("draw_cards_effect")
+script = ExtResource("x1")
 amount = 1
 per_level = 0
-target = 3
+target = 0
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"undercurrent"
 display_name = "Undercurrent"
-element = 1
-rarity = 1
-cost = 0
-art = ExtResource("a")
 flavor_text = "It pulls the next one along."
+element = 1
+combo_type = 0
+rarity = 2
+cost = 0
+art = ExtResource("art")
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
-aim_radius = 0.8
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])

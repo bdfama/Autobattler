@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"card_overdrive"
-display_name = "Overdrive"
+display_name = "Redline"
 for_items = false
 stackable = false
 card = &"overdrive"

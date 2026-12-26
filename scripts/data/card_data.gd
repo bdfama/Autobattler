@@ -23,8 +23,12 @@ const ELEMENTS: Array[Element] = [Element.FIRE, Element.WATER, Element.EARTH, El
 ## Picks the bonuses a spell gets per level (BattleSim.play_spell).
 enum SpellGroup { NONE, DAMAGE, HEALING, BUFF, DEBUFF }
 
-## Area of an aimed spell: a circle, or a horizontal or vertical line across the board.
-enum AimShape { CIRCLE, ROW, COLUMN, CONE }
+## Area of an aimed spell: a circle, a cross, or a horizontal or vertical line across the board.
+## CROSS: the aimed cell and its row and column as far as the radius.
+enum AimShape { CIRCLE, ROW, COLUMN, CONE, CROSS }
+
+## From this radius a circle is "a large circle" in texts.
+const LARGE_RADIUS := 2.0
 
 ## Unique id. Leave empty to use the file name.
 @export var id: StringName
@@ -52,6 +56,12 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var aim_radius: float = 0.0
 @export var aim_shape: AimShape = AimShape.CIRCLE
 @export var spell_group: SpellGroup = SpellGroup.NONE
+## A card for one hero that can't be put on David (DavidTarget).
+@export var not_on_player: bool = false
+## Out of the deck once played, until the next fight (FightDeck).
+@export var once_per_battle: bool = false
+## Played on David these resolve instead of `effects` and nothing lingers.
+@export var you_effects: Array[Effect] = []
 
 @export_group("Stays on the board")
 ## Turns an aimed spell stays on the cells it hit; 0 = it does not stay.
@@ -148,7 +158,7 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var shelved: bool = false
 
 ## StatModEffect keys that only matter to a unit that attacks or casts.
-const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "hit", "leech", "reaction_hit"]
+const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "hit", "leech", "leech_both", "burn_hits", "reaction_hit"]
 
 ## The level bonuses of spells in points (BattleSim); the mark points grow with card_power.
 const LEVEL_MARK := 6
@@ -236,7 +246,10 @@ func is_combat_card() -> bool:
 
 ## The card text for `level`; {you} in data texts is the figure's name (PlayerClassData.card_name()).
 func build_description(level: int = 1) -> String:
-	return PlayerClassData.fill_you(_build_description(level))
+	var text := _build_description(level)
+	if once_per_battle:
+		text = (text + " Once per battle.").strip_edges()
+	return PlayerClassData.fill_you(text)
 
 
 func _build_description(level: int) -> String:
@@ -258,17 +271,37 @@ func _build_description(level: int) -> String:
 					return "%s: %s" % [c.display_name, c.build_description(level)])))
 			var parts: PackedStringArray = []
 			var before := "" # Who the previous effect reached: not named twice.
-			for effect in effects:
-				if effect != null:
+			var skip := 0
+			for i in effects.size():
+				var effect := effects[i]
+				if skip > 0:
+					skip -= 1
+				elif effect != null and level >= effect.from_level:
 					var who := effect.noun(true) if effect.target != Effect.Target.SELF else ""
 					var part := _effect_text(effect, level)
-					parts.append(_shorten(part, who, effect.is_plural()) if who == before and who != "" else part)
+					var plain := effect.noun(is_aimed() and effect.targets_enemies() == aims_at_enemies())
+					var named := _named(effect, plain)
+					if named != plain:
+						who = named
+						if not part.contains(named):
+							part = part.replace(plain, named).replace(Effect.sentence(plain), Effect.sentence(named))
+					if who != before or who == "":
+						parts.append(part)
+					elif effect.target != Effect.Target.YOU:
+						parts.append(_shorten(part, who, effect.is_plural()))
+					elif parts[-1].begins_with(who + " gains ") and part.begins_with(who + " gains "):
+						parts[-1] += " and " + part.substr((who + " gains ").length())
+					else:
+						parts.append(part)
 					before = who
+					skip = _repeats_per_hit(i, level)
+					if skip > 0:
+						parts.append(_shorten(_effect_text(effects[i + 1], level), effects[i + 1].noun(false), false) + " each time")
 			var text := ". ".join(parts) + ("." if parts.size() > 0 else "")
 			# Effects word their area as a circle; lines rename it.
-			if is_aimed() and aim_shape != AimShape.CIRCLE:
-				text = text.replace("in the circle", "in the row" if aim_shape == AimShape.ROW else "in the column")
-			elif is_castable():
+			if is_aimed() and _area_words() != "":
+				text = text.replace("in the circle", _area_words())
+			if not is_aimed() and is_castable():
 				# One enemy without an area: the player clicks it (BattleSim.card_picks).
 				text = text.replace("the strongest enemy", "the chosen enemy").replace("the weakest enemy", "the chosen enemy")
 			if kind == Kind.CURSE:
@@ -279,7 +312,9 @@ func _build_description(level: int) -> String:
 					return cast
 				return "%s On %s: %s" % [_item_description(level), PlayerClassData.card_name(), cast] if on_you_text else _item_description(level)
 			if linger_turns > 0:
-				text += " " + linger_text(level)
+				text = (text + " " + linger_text(level)).strip_edges()
+			if not you_effects.is_empty():
+				text += " " + _you_text(level)
 			if is_merged_spell():
 				text += " " + merge_text(level)
 			for stage in range(1, mini(level, awakenings.size() + 1)):
@@ -287,6 +322,48 @@ func _build_description(level: int) -> String:
 			text = _with_gold(text, level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
+
+
+## "On DAVID: gain 3 Regen."
+func _you_text(level: int) -> String:
+	var parts: PackedStringArray = []
+	for effect in you_effects:
+		if effect != null:
+			var part := effect.describe(level - 1)
+			# "On DAVID:" already says who.
+			parts.append((part.left(1).to_lower() + part.substr(1)).trim_prefix("the chosen hero "))
+	return "On %s: %s." % [PlayerClassData.card_name(), ". ".join(parts)]
+
+
+## "in the row", "in a cross"...; "" keeps "in the circle".
+func _area_words() -> String:
+	match aim_shape:
+		AimShape.ROW:
+			return "in the row"
+		AimShape.COLUMN:
+			return "in the column"
+		AimShape.CROSS:
+			return "in a cross"
+		AimShape.CIRCLE:
+			return "in a large circle" if aim_radius >= LARGE_RADIUS else ""
+	return ""
+
+
+## Who `effect` reaches as a card says it: David is named on a protecting or healing card for all heroes and
+## on a card for one hero that he can be chosen for; a clicked hero is "a hero".
+func _named(effect: Effect, plain: String) -> String:
+	if not is_castable() or plain == "":
+		return plain
+	if effect.target == Effect.Target.ALL_ALLIES:
+		return plain + HealRules.and_you() if effect.covers_player() and not ShieldRules.names_you(effects, effect) else plain
+	if not DavidTarget.asks_click(self, effect):
+		return plain
+	# With `you_effects` David gets something else, told apart.
+	var david := you_effects.is_empty() and DavidTarget.takes(self) and not DavidTarget.hero_only(effect)
+	if is_aimed():
+		return "%s or %s" % [plain, PlayerClassData.card_name()] if david else plain
+	var one := "a hero or totem" if effect is HealEffect and (effect as HealEffect).missing_percent > 0 else "a hero"
+	return "%s or %s" % [PlayerClassData.card_name(), one] if david else one
 
 
 ## Damage a card that grows with your build does now, without the Mult; -1 = it does not grow.
@@ -328,7 +405,8 @@ func linger_text(level: int = 1) -> String:
 			parts.append("%d healing at the end of each turn to heroes in it" % (effect as HealEffect).get_amount(level - 1))
 		elif effect is BlockEffect:
 			parts.append("1 Block at the end of each turn to heroes in it")
-	return "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
+	var text := "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
+	return text.replace("to heroes in it", "to heroes in it" + HealRules.and_you()) if you_effects.is_empty() else text
 
 
 func lingering_kind() -> StringName:
@@ -371,8 +449,35 @@ func level_bonus_text(level: int) -> String:
 
 ## "They get ..." or "Apply 3 Burn" instead of naming the same targets again.
 static func _shorten(text: String, who: String, plural: bool) -> String:
-	return text.replace(Effect.sentence(who), "They" if plural else "It").replace(" to " + who, "") \
-		.replace(who, "them" if plural else "it")
+	var owner := "their" if plural else "its"
+	for mine: String in [who + "'s", who + "'"] + (["an enemy's"] if who.begins_with("the enemy") else []):
+		text = text.replace(Effect.sentence(mine), Effect.sentence(owner)).replace(mine, owner)
+	# "Deal 10 damage. Stun it for 1 turn."
+	if who == "the enemy":
+		text = text.replace(" an enemy ", " it ")
+	var subject := "They" if plural else "It"
+	var object := "them" if plural else "it"
+	if Effect.sentence(who) == who:
+		# A name ("DAVID or a hero"): capitals only where a sentence starts.
+		if text.begins_with(who):
+			text = subject + text.substr(who.length())
+		return text.replace(who, object)
+	return text.replace(Effect.sentence(who), subject).replace(" to " + who, "").replace(who, object)
+
+
+## How many effects after `i` are told as one "... each time": the same status once for every hit.
+func _repeats_per_hit(i: int, level: int) -> int:
+	var hit := effects[i] as DamageEffect
+	if hit == null or hit.hits < 2 or i + hit.hits >= effects.size():
+		return 0
+	var first := effects[i + 1] as ApplyStatusEffect
+	if first == null:
+		return 0
+	for k in range(2, hit.hits + 1):
+		var other := effects[i + k] as ApplyStatusEffect
+		if other == null or other.target != first.target or _effect_text(other, level) != _effect_text(first, level):
+			return 0
+	return hit.hits
 
 
 ## Effects on the aimed side only reach the circle, and say so.
@@ -608,6 +713,8 @@ static func merge_of(a: CardData, b: CardData, detonate := false) -> CardData:
 		aimed = b
 	card.aim_radius = aimed.aim_radius
 	card.aim_shape = aimed.aim_shape
+	card.not_on_player = a.not_on_player or b.not_on_player
+	card.once_per_battle = a.once_per_battle or b.once_per_battle
 	card.spell_group = a.spell_group if a.spell_group != SpellGroup.NONE else b.spell_group
 	card.gold_on_kill = maxi(a.gold_on_kill, b.gold_on_kill)
 	card.gold_on_kill_per_level = maxi(a.gold_on_kill_per_level, b.gold_on_kill_per_level)

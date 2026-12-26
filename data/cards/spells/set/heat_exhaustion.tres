@@ -1,31 +1,31 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/heat_exhaustion.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/remove_block_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/heat_exhaustion.png" id="art"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_block"]
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"speed": -1.5}
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+status = 12
 turns = 1.0
+turns_per_level = 0.5
 target = 0
 
-[sub_resource type="Resource" id="You_Block"]
-script = ExtResource("x_block")
-target = 11
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
+target = 0
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"heat_exhaustion"
 display_name = "Heat Exhaustion"
+flavor_text = "Reduces enemy attack speed."
 element = 3
+combo_type = 0
 rarity = 0
 cost = 1
-art = ExtResource("a")
-flavor_text = "Reduces enemy attack speed."
+art = ExtResource("art")
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("You_Block")])
-aim_radius = 0.8
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])

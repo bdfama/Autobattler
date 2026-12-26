@@ -177,9 +177,8 @@ const LATE_CONTENT_FLOOR := 2
 @export var weak_factor: float = 0.65
 ## Extra damage a shocked unit takes.
 @export var shock_factor: float = 1.25
-## Share of extra damage a poisoned unit takes per point of Poison, and the most of it.
-@export var poison_damage_taken: float = 0.03
-@export var poison_damage_cap: float = 0.45
+## Most turns of Poison a unit can have.
+@export var max_poison: int = 5
 ## Part of a combo's effects that a reaction on a marked enemy deals.
 @export var reaction_power: float = 0.5
 ## Element pairs through heroes: two skills on one hero become a combo, loose skills fuse, and a hero's

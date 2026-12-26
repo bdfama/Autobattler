@@ -12,5 +12,5 @@ text = "Burns, poisons and stuns every enemy."
 fx = &"four"
 power = 0.5
 burn = 6
-poison = 6
+poison = 2
 stun_turns = 0.5

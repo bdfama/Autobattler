@@ -20,6 +20,8 @@ func run() -> void:
 	await _test_double_click()
 	await _test_hero_skill()
 	await _test_own_skill()
+	await _test_david_cards()
+	await _test_rage_and_cross()
 
 
 func _open() -> void:
@@ -319,4 +321,78 @@ func _test_own_skill() -> void:
 	t.check(_aim.card == skill and _state() == before and _screen.hand.size() == 1, "a click on Q swaps to the skill")
 	await t._click(at)
 	t.check(not _sim.player_skill_cards()[0]["ready"] and _screen.hand.size() == 1, "a second click on its tile plays it")
+	_close()
+
+
+## The pointer over your plate: every card that lists David lights it and takes him there, no other.
+func _test_david_cards() -> void:
+	await _open()
+	var bar: Control = _screen.get("_you_bar")
+	var lit := [false]
+	bar.connect("highlight_changed", func(on: bool) -> void: lit[0] = on)
+	var clicked := 0
+	var dropped := 0
+	var move := InputEventMouseMotion.new()
+	move.global_position = bar.get_global_rect().get_center()
+	move.position = move.global_position
+	var all: Array = t.lib.cards.values()
+	all.append_array([_made("made_block", BlockEffect.new(), {}),
+		_made("made_rage", ApplyStatusEffect.new(), {"status": BattleUnit.Status.RAGE})])
+	for data: CardData in all:
+		if data.kind != CardData.Kind.SPELL or not data.is_castable():
+			continue
+		await _give([])
+		_screen.hand.append(CardInstance.new(data))
+		_screen._refresh_hand()
+		var card: CardInstance = _screen.hand[0]
+		var picks: Array = _sim.card_picks(card)
+		_aim.start(card, false)
+		if not _aim.active():
+			continue
+		_aim.handle(move)
+		var listed := picks.has(_sim.commander)
+		var area := data.is_aimed() and DavidTarget.can(_sim, card)
+		if listed or area:
+			clicked += 1 if listed else 0
+			dropped += 1 if area else 0
+			t.check(lit[0] and _aim.focus() == _sim.commander, "%s goes on David" % data.id)
+		elif not picks.is_empty() or data.is_aimed():
+			t.check(not lit[0] and _aim.focus() != _sim.commander, "%s does not go on David" % data.id)
+		_aim.cancel()
+	t.check(clicked > 0, "some cards list David")
+	_close()
+
+
+## A card for one hero with one effect: no card of this kind has to be in the content for the test.
+func _made(id: String, effect: Effect, values: Dictionary) -> CardData:
+	var data := CardData.new()
+	data.id = StringName(id)
+	data.display_name = id.capitalize()
+	data.kind = CardData.Kind.SPELL
+	effect.target = Effect.Target.ALLY
+	for key: String in values:
+		effect.set(key, values[key])
+	data.effects.append(effect)
+	return data
+
+
+func _test_rage_and_cross() -> void:
+	await _open()
+	var hero: BattleUnit = await _open_skill()
+	_sim.add_status(hero, BattleUnit.Status.RAGE, 2)
+	_screen._refresh_hand()
+	var tile: RailTile = _screen.get("_rail").tile_of(hero)
+	t.check(tile != null and tile.time_text() == "In a\nRage", "the rail says the SKILL waits")
+	var icons: Array = []
+	for status: int in [BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]:
+		var texture := UiKit.icon_texture("status/" + UnitToken.STATUS_ICONS[status])
+		t.check(texture != null and not icons.has(texture), "its own icon")
+		icons.append(texture)
+		t.check(UnitToken.status_label(status, 2).ends_with("2 turns"), "counted in turns")
+	var units: Array[BattleUnit] = _sim.living(BattleSim.Team.PLAYER) + _sim.living(BattleSim.Team.ENEMY)
+	for at: Vector2 in [Vector2(3, 4), Vector2(0, 0)]:
+		var outline := AimCircle.cross_area(at, 2.0)
+		var hit := TargetRules.in_area(units, at, 2.0, CardData.AimShape.CROSS)
+		t.check(units.all(func(u: BattleUnit) -> bool:
+			return Geometry2D.is_point_in_polygon(Vector2(u.cell), outline) == hit.has(u)), "the drawn cross is the sim's")
 	_close()

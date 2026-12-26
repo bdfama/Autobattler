@@ -1,5 +1,5 @@
 extends RefCounted
-## Block stops whole skills (Davy, 2026-12-25); Burn, Poison, Regen, Weak and Silence work per turn
+## Block stops whole skills (Davy, 2026-12-25); Burn, Regen, Weak and Silence work per turn
 ## (Davy, 2026-12-24 evening). Part of tests/run_tests.gd.
 
 const NEUTRAL := CardData.Element.NEUTRAL
@@ -16,7 +16,7 @@ func run() -> void:
 	_test_block()
 	_test_block_stops_a_skill()
 	_test_block_sources()
-	_test_burn_and_poison()
+	_test_burn()
 	_test_regen()
 	_test_silence()
 	_test_weak()
@@ -94,7 +94,7 @@ func _test_block_sources() -> void:
 		t.check(unit.block <= 2, "%s starts with little Block" % unit.id)
 
 
-func _test_burn_and_poison() -> void:
+func _test_burn() -> void:
 	var sim := _fight()
 	var foe := sim.units[2]
 	foe.block = 2
@@ -102,18 +102,6 @@ func _test_burn_and_poison() -> void:
 	sim.run_turn()
 	t.check(foe.hp == 1000 - 4 * BattleUnit.BURN_POWER and foe.get_status(BattleUnit.Status.BURN) == 0 and foe.block == 2,
 		"Burn hits once at the end of the turn, then it is gone: %d" % foe.hp)
-	foe.hp = 1000
-	foe.block = 0
-	sim.add_status(foe, BattleUnit.Status.POISON, 3)
-	t.check(_hit(sim, foe, 100) == roundi(100 * (1.0 + 3 * sim.rules.poison_damage_taken)), "Poison lowers defense")
-	foe.hp = 1000
-	for left: int in [2, 1, 0]:
-		sim.run_turn()
-		t.check(foe.get_status(BattleUnit.Status.POISON) == left, "Poison goes down by 1 a turn: %d" % left)
-	t.check(foe.hp == 1000 - (3 + 2 + 1) * BattleUnit.POISON_POWER, "Poison hurts every turn: %d" % foe.hp)
-	sim.add_status(foe, BattleUnit.Status.POISON, 99)
-	t.check(_hit(sim, foe, 100) == roundi(100 * (1.0 + sim.rules.poison_damage_cap)), "with a limit")
-	t.check(BattleUnit.POISON_POWER < BattleUnit.BURN_POWER, "Poison does less damage than Burn")
 
 
 func _test_regen() -> void:
@@ -158,7 +146,7 @@ func _test_weak() -> void:
 func _test_duration_text() -> void:
 	t.check(GameRules.duration_text(0.5) == "half a turn" and GameRules.duration_text(1.0) == "1 turn"
 		and GameRules.duration_text(2.0) == "2 turns", "durations in turns")
-	var powers := {"Burn": BattleUnit.BURN_POWER, "Poison": BattleUnit.POISON_POWER, "Regen": BattleUnit.REGEN_POWER,
+	var powers := {"Burn": BattleUnit.BURN_POWER, "Regen": BattleUnit.REGEN_POWER,
 		"Thorns": BattleUnit.THORNS_POWER}
 	for term: String in powers:
 		t.check(Terms.text_of(term).contains(" %d %s per point" % [powers[term], "damage" if term == "Thorns" else "HP"]),

@@ -438,7 +438,7 @@ static func intends_numbers(effects: Array) -> bool:
 		if effect is DamageEffect or effect is HealEffect or effect is BlockEffect:
 			return true
 		var status := effect as ApplyStatusEffect
-		return status != null and status.status in [BattleUnit.Status.BURN, BattleUnit.Status.POISON, BattleUnit.Status.REGEN])
+		return status != null and status.status in [BattleUnit.Status.BURN, BattleUnit.Status.REGEN])
 
 
 ## Whether this source should have shown numbers. Buffs, debuffs, energy and draws don't.

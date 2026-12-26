@@ -29,7 +29,15 @@ static func _cheat_death(sim: BattleSim, target: BattleUnit) -> void:
 
 
 static func _saves(sim: BattleSim, target: BattleUnit) -> void:
-	if target.is_alive() or target.team != BattleSim.Team.PLAYER or target.is_commander or sim.surges.save(target):
+	if target.is_alive() or target.team != BattleSim.Team.PLAYER or target.is_commander:
+		return
+	# A card held on this hero goes first: the saves for any hero are kept for the others.
+	if target.flags.has(RiseEffect.FLAG):
+		target.hp = clampi(target.flags[RiseEffect.FLAG], 1, target.max_hp)
+		target.flags.erase(RiseEffect.FLAG)
+		sim.report_hp(target, "Rise", target.hp)
+		return
+	if sim.surges.save(target):
 		return
 	if sim.relic_rules != null and sim.relic_rules.save(sim, target):
 		return

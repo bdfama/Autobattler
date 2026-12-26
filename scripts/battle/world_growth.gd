@@ -1,10 +1,10 @@
 class_name WorldGrowth
 extends RefCounted
-## Grows with the world like card damage (BattleSim.card_power): the Thorns, Burn and Poison damage your
+## Grows with the world like card damage (BattleSim.card_power): the Thorns and Burn damage your
 ## side does to enemies, and the Shield and Strength of cards. Stacks never grow, so it counts only once.
 
 
-## `amount` of Thorns, Burn or Poison damage on `target`, before the Mult.
+## `amount` of Thorns or Burn damage on `target`, before the Mult.
 static func dot(sim: BattleSim, target: BattleUnit, amount: int) -> int:
 	return roundi(amount * sim.card_power) if target.team == BattleSim.Team.ENEMY else amount
 

@@ -1,36 +1,29 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/symbiotic_tether.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/symbiotic_tether.png" id="art"]
 
-[sub_resource type="Resource" id="E1"]
-script = ExtResource("heal_effect")
-amount = 52
-per_level = 16
-target = 5
-target_count = 2
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"extra_heal": 10.0, "leech": 5.0}
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+stats = {"leech": 5.0}
 turns = 1.0
-target = 5
-target_count = 2
+growth = 0.34
+turns_per_level = 0.34
+target = 4
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"symbiotic_tether"
 display_name = "Symbiotic Tether"
-element = 2
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Links two allies to share healing and sustain."
+element = 2
+combo_type = 0
+rarity = 2
+cost = 1
+art = ExtResource("art")
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("E1")])
-aim_radius = 2.6
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

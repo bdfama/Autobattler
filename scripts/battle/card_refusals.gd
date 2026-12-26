@@ -19,7 +19,14 @@ static func card_refusal(sim: BattleSim, card: CardInstance) -> String:
 static func skill_refusal(sim: BattleSim, unit: BattleUnit) -> String:
 	if sim.trick_rules != null and sim.trick_rules.jailed == unit:
 		return "Locked by the %s" % sim.trick_rules.data.display_name
+	if is_enraged(unit):
+		return "In a Rage"
 	return sim.ban_rules.skill_refusal(unit) if sim.ban_rules != null else ""
+
+
+## Rage: the bar still charges, the SKILL can't be cast.
+static func is_enraged(unit: BattleUnit) -> bool:
+	return unit.get_status(BattleUnit.Status.RAGE) > 0
 
 
 static func own_skill_refusal(sim: BattleSim, index: int) -> String:

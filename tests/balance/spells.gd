@@ -41,7 +41,7 @@ func _initialize():
 # Is this a good moment for the card? Heals wait for a hero under 60%, revives for a death.
 func ready(c, sim) -> bool:
 	var t: int = sim.tick
-	var revive := false; var heal: bool = c.spell_group == 2 or c.id in [&"healing_potion", &"mending_light"]
+	var revive := false; var heal: bool = c.spell_group == 2 or c.id in [&"healing_potion", &"nano_repair"]
 	var drain := false
 	for e in c.effects: # finishers wait for a low enemy
 		if e is DamageEffect and e.execute_bonus > 0 and t < 150: return sim.living(1).any(func(u): return u.hp * 100 < e.execute_below * u.max_hp)

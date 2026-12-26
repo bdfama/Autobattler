@@ -184,6 +184,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/formula_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/lasting_tests.gd").new(self).run()) # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
+	if _mine(): preload("res://tests/poison_tests.gd").new(self).run() # poison
 	if _mine(): load("res://tests/blow_limit_tests.gd").new(self).run() # blow_limit
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
 	if _mine(): preload("res://tests/back_row_tests.gd").new(self).run() # back_row
@@ -225,6 +226,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/recipe_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/terms_tests.gd").new(self).run() # terms
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/card_rules_tests.gd").new(self).run()) # card_rules
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/card_effects_tests.gd").new(self).run()) # card_effects
 	if _mine(): preload("res://tests/gold_tests.gd").new(self).run() # gold
 	if _mine(): preload("res://tests/unlock_facts_tests.gd").new(self).run() # unlockfacts
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
@@ -316,7 +319,7 @@ func _test_content_loads() -> void:
 			CardData.Kind.HERO:
 				check(c.unit != null, "hero card %s has a unit" % c.id)
 			CardData.Kind.SPELL, CardData.Kind.PLAYER:
-				check(not c.effects.is_empty(), "castable %s has effects" % c.id)
+				check(not c.effects.is_empty() or not c.linger_effects.is_empty(), "castable %s has effects" % c.id)
 	for kind in EncounterData.Kind.values():
 		var found := false
 		for e: EncounterData in lib.encounters.values():
@@ -409,7 +412,7 @@ func _test_curses() -> void:
 	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
 	var hurt := _sim([], "slimes", 1, wound)
 	hurt.start()
-	check(hurt.commander.get_status(BattleUnit.Status.POISON) == 4, "open wound poisons the player at fight start")
+	check(hurt.commander.get_status(BattleUnit.Status.POISON) == 3, "open wound poisons the player at fight start")
 
 
 func _test_mana_and_abilities() -> void:
@@ -474,7 +477,7 @@ func _test_skills_and_combos() -> void:
 	archer.items.append(CardInstance.new(card("test_spike")))
 	var sim := _sim([hero], "golem_march")
 	var unit := sim.units[0]
-	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Magma Eruption", "Fire + Earth skills fuse into Magma Eruption")
+	check(unit.skill_casts.size() == 1 and unit.skill_casts[0]["name"] == "Molten Rift", "Fire + Earth skills fuse into Molten Rift")
 	sim.start()
 	var cast := false
 	for i in 900:
@@ -666,10 +669,10 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 36 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 53 damage to enemies in the circle.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 20 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 29 damage to enemies in the circle. Bonus: marks react +6 damage.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "+8 attack", "passive skill Lv2 text")
-	check(card("healing_potion").build_description(1).contains("heroes in the circle"), "potion mentions heroes")
+	check(card("healing_potion").build_description(1).contains("DAVID heals 10"), "potion says who it heals")
 
 
 func _test_damage_block_thorns() -> void:
@@ -1304,7 +1307,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 36, "fireball hits a slime for 36")
+	check(slime.hp == slime.max_hp - 20, "fireball hits a slime for 20")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1317,7 +1320,7 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 36, "phoenix feather adds no damage: %d" % lost)
+	check(lost == 20, "phoenix feather adds no damage: %d" % lost)
 	check(fire_sim.units.any(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.BURN) == 2), "phoenix feather gives Burn")
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
@@ -1468,7 +1471,7 @@ func _test_source_stats() -> void:
 	check(nova.size() == 1 and nova[0]["uses"] == 0 and nova[0]["damage"] == 0, "uncast skill has a zero row")
 
 	# Damage over time goes to the source that applied the status.
-	for status: BattleUnit.Status in [BattleUnit.Status.POISON, BattleUnit.Status.BURN]:
+	for status: BattleUnit.Status in [BattleUnit.Status.BURN]:
 		var sim := _sim([], "slimes")
 		sim.start()
 		for unit in sim.units:
@@ -1813,8 +1816,8 @@ func _test_aim_geometry() -> void:
 
 func _test_damage_bar() -> void:
 	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
-	var parts: Array = panel.segments({&"poison": 3, &"fire": 5, &"physical": 7, &"water": 0})
-	check(parts == [{"type": &"physical", "value": 7}, {"type": &"fire", "value": 5}, {"type": &"poison", "value": 3}],
+	var parts: Array = panel.segments({&"dark": 3, &"fire": 5, &"physical": 7, &"water": 0})
+	check(parts == [{"type": &"physical", "value": 7}, {"type": &"fire", "value": 5}, {"type": &"dark", "value": 3}],
 		"stacked bar segments follow the damage type order: %s" % [parts])
 	var colors := {}
 	for type: StringName in BattleSim.DAMAGE_TYPES:
@@ -2128,8 +2131,8 @@ func _test_skill_fusing() -> void:
 	check(nova.part == spike.data and nova.level == 3 and nova.part_level == 3 and run.bag() == [nova],
 		"two skills become one, one level above the highest")
 	check(run.has_pending_level_up(), "fusing gives a perk pick")
-	check(nova.get_display_name() == "Magma Eruption Lv3", "named after the combo: " + nova.get_display_name())
-	check(nova.get_description().contains("Magma Eruption"), "fused text: " + nova.get_description())
+	check(nova.get_display_name() == "Molten Rift Lv3", "named after the combo: " + nova.get_display_name())
+	check(nova.get_description().contains("Molten Rift"), "fused text: " + nova.get_description())
 	check(not run.can_acquire(spike.data) and not run.can_acquire(nova.data), "both halves are still owned")
 	check(nova.get_display_name().ends_with("Lv3"), "a combo shows its weakest half")
 	var fresh := CardInstance.new(card("fire_nova"))
@@ -2197,7 +2200,7 @@ func _test_combo_types() -> void:
 		check(outlook["kind"] == types[1] and cast.size() == int(types[1] != &"") and is_equal_approx(sim.mult.value(), outlook["after"]),
 			"the outlook tells what happens: %s" % types[1])
 		if not cast.is_empty():
-			check(cast[0]["name"] == outlook["skill_name"] and cast[0]["name"] == ("Magma Eruption" if types[1] == &"break" else "Molten Shell")
+			check(cast[0]["name"] == outlook["skill_name"] and cast[0]["name"] == ("Molten Rift" if types[1] == &"break" else "Molten Shell")
 				and outlook["skill_text"] != "", "Fire and Earth cast %s" % cast[0]["name"])
 		if types[1] == &"bridge":
 			check(sim.units[0].block > 0, "a Bridge effect helps your heroes")
@@ -2401,7 +2404,7 @@ func _test_mult_damage() -> void:
 	check(foe.hp == 1000 and foe.block == 0 and foe.stats["blocked"] == 20, "Block stops the whole multiplied hit")
 	sim.deal_damage(sim.commander, foe, 10)
 	check(foe.hp == 1000 - 20, "a hit is multiplied once")
-	for cause: String in ["Burn", "Poison", "Thorns", "Overcharge"]:
+	for cause: String in ["Burn", "Thorns", "Overcharge"]:
 		foe.hp = 1000
 		sim.lose_hp(foe, 10, cause)
 		check(foe.hp == 980, cause + " on enemies is multiplied")
@@ -2410,7 +2413,7 @@ func _test_mult_damage() -> void:
 		sim.lose_hp(foe, 10, cause)
 		check(foe.hp == 990, cause + " is not multiplied")
 	foe.hp = 1000
-	sim.lose_hp(foe, 10, "Poison", null, false)
+	sim.lose_hp(foe, 10, "Burn", null, false)
 	check(foe.hp == 990, "percent of max HP is not multiplied")
 	var hero := sim.units[0]
 	sim.lose_hp(hero, 10, "Burn")
@@ -2448,7 +2451,7 @@ func _test_mult_damage() -> void:
 	# Davy, 2026-12-24: the first card takes 10 to 20% of an enemy.
 	var first := _sim([], "goblins")
 	var strike: DamageEffect = card("fire_strike").effects[0]
-	var bite: float = 100.0 * strike.get_amount(0) * (lib.classes[&"warrior"] as PlayerClassData).card_power(1) / first.units[0].max_hp
+	var bite: float = 100.0 * strike.get_amount(0) * strike.hits * (lib.classes[&"warrior"] as PlayerClassData).card_power(1) / first.units[0].max_hp
 	check(bite >= 10.0 and bite <= 20.0, "the first Flame Strike takes %.1f%% of a goblin" % bite)
 
 
@@ -2731,7 +2734,7 @@ func _test_reactions() -> void:
 	sim.deal_damage(sim.commander, foe, 10)
 	var events := sim.take_events()
 	var reaction := _events_of(events, "reaction")
-	check(reaction.size() == 1 and reaction[0]["name"] == "Magma Eruption" and reaction[0]["target"] == foe.id, "fire + nature reacts")
+	check(reaction.size() == 1 and reaction[0]["name"] == "Molten Rift" and reaction[0]["target"] == foe.id, "fire + nature reacts")
 	# Magma: 7 damage and 4 burn to all, halved.
 	check(before - foe.hp == 10 + 4 and foe.get_status(BattleUnit.Status.BURN) == 2,
 		"reaction at half power: %d" % (before - foe.hp))
@@ -2808,14 +2811,14 @@ func _test_hybrids_and_fused_skills() -> void:
 	check(is_equal_approx(double.hits_per_turn(), plain.hits_per_turn() + more), "fused speed adds up")
 	check(double.nth_attacks.size() == 1, "fused keeps the hit-count passive")
 	var mixed: BattleUnit = fused.call("fire_nova", "test_spike")
-	check(mixed.skill_casts.size() == 2 and mixed.skill_casts.any(func(c: Dictionary) -> bool: return c["name"] == "Magma Eruption"),
+	check(mixed.skill_casts.size() == 2 and mixed.skill_casts.any(func(c: Dictionary) -> bool: return c["name"] == "Molten Rift"),
 		"fused actives combo and leave other skills alone: %d" % mixed.skill_casts.size())
 	var same: BattleUnit = fused.call("fire_nova", "fire_nova")
 	check(same.skill_casts.size() == 3, "same element casts both")
 
 
 func _test_prepared_cards() -> void:
-	check(card("spiked_armor").needs_target() and not card("fireball").needs_target(), "needs_target")
+	check(card("barrier").needs_target() and not card("fireball").needs_target(), "needs_target")
 	var sim := _sim([_hero("ember_knight", Vector2i(3, 5))], "slimes")
 	var knight := sim.units[0]
 	sim.play_spell(CardInstance.new(card("barrier")), knight)
@@ -2916,11 +2919,13 @@ func _test_rule_relics() -> void:
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
 		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
+		# Necrotic Compost needs enemies that die Poisoned (relic_flat_tests).
 		# The merged SKILL relics have their own test (_test_merged_skill_relics); the relics per element need cards or SKILLs too (gear_relic_tests), Falling Halo needs a Detonate (turns_tests).
 		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
 			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck",
-			&"cross_wire_module", &"two_hearts"], "%s changes a fight" % relic.id)
+			&"cross_wire_module", &"two_hearts",
+			&"necrotic_compost"], "%s changes a fight" % relic.id)
 	check(count == 111, "the set has 111 relics")
 
 
@@ -2985,14 +2990,14 @@ func _test_trigger_relics() -> void:
 	foe.hp = 9999
 	sim._attack(sim.units[0], foe)
 	sim._attack(sim.units[0], foe)
-	check(foe.get_status(BattleUnit.Status.POISON) == 6, "first attack poisons once: %d" % foe.get_status(BattleUnit.Status.POISON))
+	check(foe.get_status(BattleUnit.Status.POISON) == 2, "first attack poisons once: %d" % foe.get_status(BattleUnit.Status.POISON))
 	sim._attack(sim.units[1], foe)
-	check(foe.get_status(BattleUnit.Status.POISON) == 12, "every hero has a first attack")
+	check(foe.get_status(BattleUnit.Status.POISON) == 4, "every hero has a first attack")
 	sim = _relic_sim("venom_fang", 2)
 	foe = sim.units[2]
 	foe.hp = 9999
 	sim._attack(sim.units[0], foe)
-	check(foe.get_status(BattleUnit.Status.POISON) == 11, "relic effects grow per world")
+	check(foe.get_status(BattleUnit.Status.POISON) == 2, "Poison turns do not grow per world")
 	sim = _relic_sim("assassins_eye")
 	foe = sim.units[2]
 	foe.hp = 9999
@@ -3535,7 +3540,7 @@ func _test_merge_popup() -> void:
 	run.board.clear()
 	run.deck.assign([nova, spike, edge])
 	var fused: Array = popup.skill_changes(nova, spike)
-	check(fused.size() == 1 and fused[0]["old"].size() == 2 and fused[0]["new"][0]["text"].contains("Magma Eruption"), "two skills become their combo")
+	check(fused.size() == 1 and fused[0]["old"].size() == 2 and fused[0]["new"][0]["text"].contains("Molten Rift"), "two skills become their combo")
 	check(fused[0]["new"][0]["text"].contains(run.merge_preview(nova, spike).fused_combo().build_description(2)), "the combo has the numbers of the preview")
 	check(popup.losses(nova, spike).is_empty() and popup.losses(nova, edge).is_empty(), "a fuse loses no skill")
 	var both: Array = popup.skill_changes(nova, edge)
@@ -4216,7 +4221,7 @@ func _center(screen: Control, cell: Vector2i) -> Vector2:
 
 func _test_aimed_spells() -> void:
 	var fireball := CardInstance.new(card("fireball"))
-	var potion := CardInstance.new(card("healing_potion"))
+	var potion := CardInstance.new(card("golden_clover"))
 	check(fireball.data.is_aimed() and fireball.data.aims_at_enemies() and not potion.data.aims_at_enemies(), "aimed sides")
 	check(not card("barrier").is_aimed() and card("barrier").needs_target(), "player cards stay unaimed")
 	var sim := _sim([], "imps")
@@ -4231,8 +4236,9 @@ func _test_aimed_spells() -> void:
 	var best := sim.best_aim(fireball)
 	var picked := sim.aim_targets(fireball, best)
 	check(picked.size() == 2 and picked.has(sim.units[1]) and picked.has(sim.units[2]), "best_aim picks the group: %s" % best)
-	check(sim.aim_targets(fireball, Vector2(2.8, 2)).has(sim.units[1]), "the edge of the radius hits")
-	check(not sim.aim_targets(fireball, Vector2(2.7, 2)).has(sim.units[1]), "past the radius misses")
+	var edge := sim.units[1].cell.x - fireball.data.aim_radius
+	check(sim.aim_targets(fireball, Vector2(edge, 2)).has(sim.units[1]), "the edge of the radius hits")
+	check(not sim.aim_targets(fireball, Vector2(edge - 0.1, 2)).has(sim.units[1]), "past the radius misses")
 	sim.play_spell(fireball, null, Vector2(2, 9))
 	check(sim.units.slice(0, 3).all(func(u: BattleUnit) -> bool: return u.hp == u.max_hp), "an empty circle does nothing")
 	sim.take_events()
@@ -4244,7 +4250,7 @@ func _test_aimed_spells() -> void:
 
 	# What lights up while aiming is what gets hit: a small circle takes both, a single hit one.
 	var sweep := _spell_of([_make(DamageEffect.new(), {"target": Effect.Target.ALL_ENEMIES, "amount": 5})], 0, 1, 0.8)
-	for data: CardData in [sweep.data, card("orbital_strike"), card("abyssal_spike")]:
+	for data: CardData in [sweep.data, card("sunken_pearl"), card("eclipse_execution")]:
 		var blow := CardInstance.new(data)
 		var pair := _sim([], "imps")
 		pair.start()
@@ -4299,7 +4305,7 @@ func _test_aimed_spells() -> void:
 	check(near.hp > 10 and far.hp == 1, "a heal only reaches its circle")
 	var before := near.hp
 	heal.mult.last_element = CardData.Element.NEUTRAL # Water after Earth would set off a combo that heals.
-	heal.play_spell(CardInstance.new(card("mending_light")), null, Vector2(3, 0))
+	heal.play_spell(CardInstance.new(card("golden_clover")), null, Vector2(3, 0))
 	check(near.hp == before and far.hp == 1 and heal.commander.hp == heal.commander.max_hp, "an empty heal circle does nothing")
 
 	var solo := _solo(_you([]))
@@ -4320,9 +4326,9 @@ func _test_aimed_spells() -> void:
 		return str([run.tick, run.commander.hp, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.command_log])
 	check(fight.call() == fight.call(), "same seed and aims give the same fight")
 
-	check(card("mending_light").build_description(1).contains("to the chosen or weakest hero in the circle"), "weakest text")
+	check(card("nano_repair").build_description(1).contains("Heal 10"), "heal text")
 	var drain := card("life_drain").build_description(1)
-	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to DAVID"), "drain text: " + drain)
+	check(drain.contains("Deal 15 damage") and drain.contains("DAVID heals 15"), "drain text: " + drain)
 
 
 func _test_light_root_shock() -> void:
@@ -4552,7 +4558,7 @@ func _test_spell_effects() -> void:
 	check(hero.stun_ticks == 0 and hero.get_status(BattleUnit.Status.POISON) == 3, "cleanse counts")
 	sim.take_events()
 	sim.play_spell(_spell_of([_make(CleanseEffect.new(), {"target": t.ALL_ALLIES})]))
-	check(hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("strength") == 0.0 and hero.mod_of("crit") == 3.0, "cleanse all")
+	check(hero.get_status(BattleUnit.Status.POISON) == 3 and hero.mod_of("strength") == 0.0 and hero.mod_of("crit") == 3.0, "cleanse all, Poison stays")
 	check(not _events_of(sim.take_events(), "cleanse").is_empty(), "cleanse event")
 	foe.block = 10
 	sim.add_status(foe, BattleUnit.Status.STRENGTH, 2)
@@ -4602,9 +4608,9 @@ func _test_spell_effects() -> void:
 	sim = _spell_sim()
 	hero = sim.units[0]
 	hero.hp = 400
-	sim.add_status(hero, BattleUnit.Status.POISON, 3)
+	sim.add_status(hero, BattleUnit.Status.BURN, 3)
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 100, "per_level": 0, "target": t.WEAKEST_ALLY})], CardData.SpellGroup.HEALING, 4))
-	check(hero.hp == 508 and hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("mend") == 8.0, "healing bonuses: %d %s" % [hero.hp, hero.mod_of("mend")])
+	check(hero.hp == 508 and hero.get_status(BattleUnit.Status.BURN) == 0 and hero.mod_of("mend") == 8.0, "healing bonuses: %d %s" % [hero.hp, hero.mod_of("mend")])
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 2000, "target": t.ALL_ALLIES})], CardData.SpellGroup.HEALING, 4))
 	check(hero.hp == hero.max_hp and hero.block == 1, "overheal becomes 1 Block")
 

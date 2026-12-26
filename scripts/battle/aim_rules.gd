@@ -11,9 +11,9 @@ static func aim_targets(sim: BattleSim, card: CardInstance, aim: Vector2, chosen
 	if not card.data.is_aimed():
 		return result
 	var enemies := card.data.aims_at_enemies()
-	# A heal for one hero held over David: he gets all of it, wherever he stands (DavidHeal).
-	var on_you := chosen != null and chosen == sim.commander and DavidHeal.takes(card.data.effects)
-	if on_you and not enemies:
+	# A card for one hero held over David: he gets it, wherever he stands (DavidTarget).
+	var on_you := chosen != null and chosen == sim.commander and DavidTarget.takes(card.data)
+	if on_you and (not enemies or not card.data.you_effects.is_empty()):
 		return [sim.commander] as Array[BattleUnit]
 	var side := sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER)
 	var inside := sim._in_area(side, aim, sim.spell_radius(card), card.data.aim_shape)
@@ -66,10 +66,12 @@ static func card_picks(sim: BattleSim, card: CardInstance) -> Array[BattleUnit]:
 			result.append_array(sim.skill_rules.callable_heroes(sim))
 	elif card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty():
 		result.append_array(sim.living(BattleSim.Team.PLAYER))
-		result.append(sim.commander)
-	elif DavidHeal.takes(card.data.effects) and sim.commander.is_alive():
+		if DavidTarget.takes_self(card.data):
+			result.append(sim.commander)
+	elif DavidTarget.clicks(card.data):
 		result.append_array(sim.living(BattleSim.Team.PLAYER))
-		result.append(sim.commander)
+		if DavidTarget.takes(card.data) and sim.commander.is_alive():
+			result.append(sim.commander)
 	return result
 
 
@@ -126,7 +128,7 @@ static func best_aim(sim: BattleSim, card: CardInstance) -> Vector2:
 		return Vector2(sim.skill_rules.banner_spot(sim, card.data, BattleSim.NO_AIM))
 	var enemies := card.data.aims_at_enemies()
 	var side := sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER)
-	var heals := card.data.effects.any(func(e: Effect) -> bool:
+	var heals := (card.data.effects + card.data.linger_effects).any(func(e: Effect) -> bool:
 		return (e is HealEffect or e is ReviveEffect) and not e.targets_enemies())
 	var wanted := wanted_target(sim, card.data, side, enemies, heals)
 	var best := Vector2(BattleSim.BOARD_WIDTH / 2, 2 if enemies else BattleSim.PLAYER_FIRST_ROW + 2)

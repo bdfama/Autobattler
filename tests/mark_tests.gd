@@ -199,7 +199,7 @@ func _test_heal_on_david() -> void:
 				hero.hp = hero.max_hp / 2
 				hero_block += hero.block
 			var label := "radius %s, heroes %s" % [radius, heroes]
-			t.check(DavidHeal.can(sim, card) and DavidHeal.bot_wants(sim), "%s: David may be healed" % label)
+			t.check(DavidTarget.can(sim, card) and DavidTarget.bot_wants(sim), "%s: David may be healed" % label)
 			t.check(BattleBot.pick_focus(sim, card) == sim.commander, "%s: the bot heals him" % label)
 			var picks := sim.aim_targets(card, Vector2(sim.commander.cell), sim.commander) if radius > 0.0 else sim.card_picks(card)
 			t.check(picks.has(sim.commander), "%s: he can be picked" % label)
@@ -212,7 +212,9 @@ func _test_heal_on_david() -> void:
 				hp = sim.commander.hp
 				sim.play_spell(card)
 				t.check(sim.commander.hp == hp, "%s: without a choice it picks a hero" % label)
-	t.check(heal.describe_in(0, false).ends_with("your weakest hero or %s" % PlayerClassData.card_name()), heal.describe_in(0, false))
+	var named := CardData.new()
+	named.effects.assign([heal])
+	t.check(named.build_description().contains("%s or a hero" % PlayerClassData.card_name()), named.build_description())
 	t.check(not heal.describe(0).contains(" or "), "only card texts name David")
 
 
