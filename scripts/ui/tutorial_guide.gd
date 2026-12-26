@@ -2,7 +2,8 @@ class_name TutorialGuide
 extends CanvasLayer
 ## The guide of the tutorial (RunState.tutorial): one box beside what it explains and a gold frame
 ## around that. Steps: TutorialSteps. The game stays playable: only the box takes the mouse, no
-## keys and no dimming. A step is marked seen when it ends (Next, or the player doing it), so it
+## keys and no dimming. Where the box would cover a choice (a step's "options") it becomes a low
+## bar along an edge. A step is marked seen when it ends (Next, or the player doing it), so it
 ## comes back after a resume. Below PauseMenu, above the popups of the screens.
 
 const LAYER := 90
@@ -10,6 +11,11 @@ const WIDTH := 400.0
 const SCREEN := Rect2(0, 0, 1280, 720)
 const MARGIN := 8.0
 const GAP := 14.0
+## The box as a bar: its width and how close to the edge it lies.
+const BAR_WIDTH := 1264.0
+const BAR_EDGE := 2.0
+## Its title and buttons stand left of the words.
+const BAR_HEAD := 260.0
 const EVERY := 0.1
 ## Full popups of the game: they hide a step whose target lies under them.
 const POPUPS: Array[String] = ["PickScreen", "LevelUpPicker", "OfferPopup", "TeamScreen", "MergePopup",
@@ -32,6 +38,11 @@ var _run: TutorialRun
 var _rects: Array[Rect2] = []
 var _frame: Control
 var _box: PanelContainer
+var _style: PixelFrame
+var _column: BoxContainer
+var _head: VBoxContainer
+## The box is a bar, so it covers none of the options.
+var _bar: bool = false
 var _title: Label
 var _words: VBoxContainer
 var _buttons: HBoxContainer
@@ -69,25 +80,26 @@ func _init() -> void:
 	add_child(_frame)
 	_box = PanelContainer.new()
 	_box.name = "Box"
-	var style := UiKit.panel_style(Color(UiKit.INSET, 0.98), UiKit.GOLD, 3)
-	style.set_content_margin_all(14)
-	_box.add_theme_stylebox_override("panel", style)
-	_box.custom_minimum_size.x = WIDTH
+	_style = UiKit.panel_style(Color(UiKit.INSET, 0.98), UiKit.GOLD, 3)
+	_box.add_theme_stylebox_override("panel", _style)
 	_box.visible = false
 	add_child(_box)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	_box.add_child(column)
+	_column = BoxContainer.new()
+	_column.vertical = true
+	_box.add_child(_column)
+	_head = VBoxContainer.new()
+	_column.add_child(_head)
 	_title = UiKit.heading("", 22, UiKit.GOLD)
 	_title.name = "Title"
-	column.add_child(_title)
+	_head.add_child(_title)
 	_words = VBoxContainer.new()
 	_words.name = "Words"
-	column.add_child(_words)
+	_column.add_child(_words)
 	_buttons = HBoxContainer.new()
 	_buttons.name = "Buttons"
 	_buttons.add_theme_constant_override("separation", 8)
-	column.add_child(_buttons)
+	_buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_column.add_child(_buttons)
 
 
 ## main.gd tells which screen is up.
@@ -131,6 +143,7 @@ func update() -> void:
 			continue
 		if _step.get("id") != step["id"]:
 			_asking = false
+			_bar = false
 		_step = step
 		_rects = rects
 		if step.has("until") or step.has("left"):
@@ -209,7 +222,8 @@ func _show_box() -> void:
 	var text := "Skip the tutorial? The run goes on." if _asking else words()
 	var title := "Skip" if _asking else String(_step["title"])
 	var next_button := has_next()
-	var key := "%s|%s|%s|%s" % [_step["id"], text, next_button, _asking]
+	var key := "%s|%s|%s|%s|%s" % [_step["id"], text, next_button, _asking, _bar]
+	var width := BAR_WIDTH if _bar else WIDTH
 	if key != _shown:
 		_shown = key
 		_title.text = title
@@ -217,15 +231,45 @@ func _show_box() -> void:
 			for child in box.get_children():
 				box.remove_child(child)
 				child.queue_free()
-		_words.add_child(RulesText.create(text, CardData.Element.NEUTRAL, WIDTH - 28.0, 17))
+		_lay_out()
+		_words.add_child(RulesText.create(text, CardData.Element.NEUTRAL, width - (BAR_HEAD + 52.0 if _bar else 28.0), 17))
 		_fill_buttons(next_button)
 		_box.modulate.a = 0.0 # One frame for the text to know its height.
 	else:
 		_box.modulate.a = 1.0
 	_box.visible = true
-	_box.size = Vector2(WIDTH, 0)
+	_box.size = Vector2(width, 0)
 	_box.position = _place(_box.size)
 	_frame.queue_redraw()
+	# Only measured once the text knows its height.
+	var area := Rect2(_box.position, _box.size)
+	if not _bar and _box.modulate.a == 1.0 and _options().any(func(r: Rect2) -> bool: return r.intersects(area)):
+		_bar = true
+		_show_box()
+
+
+## The bar is low: the words stand beside the title and its buttons.
+func _lay_out() -> void:
+	_style.set_content_margin_all(6 if _bar else 14)
+	if _bar: # Low, but the words stay clear of the frame's sides.
+		_style.content_margin_left = 16
+		_style.content_margin_right = 16
+	_column.vertical = not _bar
+	_column.add_theme_constant_override("separation", 20 if _bar else 8)
+	_head.add_theme_constant_override("separation", 0)
+	_title.add_theme_font_size_override("font_size", 18 if _bar else 22)
+	_head.custom_minimum_size.x = BAR_HEAD if _bar else 0.0
+	_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_box.custom_minimum_size.x = BAR_WIDTH if _bar else WIDTH
+	var parent: Node = _head if _bar else _column
+	if _buttons.get_parent() != parent:
+		_buttons.reparent(parent, false)
+
+
+func _options() -> Array[Rect2]:
+	if not _step.has("options"):
+		return []
+	return _rects_of(_step["options"].call(_screen), _top_popup(_screen))
 
 
 func _fill_buttons(next_button: bool) -> void:
@@ -299,14 +343,26 @@ func _place(box: Vector2) -> Vector2:
 	var avoid: Array[Rect2] = []
 	if _step.has("avoid"):
 		avoid = _rects_of(_step["avoid"].call(_screen), _top_popup(_screen))
-	var low := Vector2(MARGIN, MARGIN)
+	var options := _options()
+	var edge := BAR_EDGE if _bar else MARGIN
+	var low := Vector2(MARGIN, edge)
 	var high := SCREEN.size - box - low
 	var mid := around.get_center() - box / 2.0
 	var spots: Array[Vector2] = [
 		Vector2(around.end.x + GAP, mid.y), Vector2(around.position.x - box.x - GAP, mid.y),
 		Vector2(mid.x, around.end.y + GAP), Vector2(mid.x, around.position.y - box.y - GAP),
 		Vector2(high.x, low.y), low, high, Vector2(low.x, high.y),
-		Vector2(high.x, mid.y), Vector2(low.x, mid.y), Vector2(mid.x, high.y), Vector2(mid.x, low.y)]
+		Vector2(high.x, mid.y), Vector2(low.x, mid.y), Vector2(mid.x, high.y), Vector2(mid.x, low.y),
+		Vector2(around.end.x + GAP, high.y)]
+	if _bar: # Along the top or the bottom, else just above or below the options.
+		var all := options[0] if not options.is_empty() else around
+		for rect in options:
+			all = all.merge(rect)
+		spots = [Vector2(low.x, low.y), Vector2(low.x, high.y),
+			Vector2(low.x, all.position.y - box.y - BAR_EDGE), Vector2(low.x, all.end.y + BAR_EDGE)]
+		for rect in options: # A free strip between two rows of them.
+			spots.append(Vector2(low.x, rect.end.y + BAR_EDGE))
+		mid = spots[0]
 	var best := low
 	var best_score := INF
 	for i in spots.size():
@@ -315,6 +371,8 @@ func _place(box: Vector2) -> Vector2:
 		var score := at.distance_to(mid) + i
 		for rect in _rects:
 			score += area.intersection(rect.grow(6)).get_area() * 1000.0
+		for rect in options:
+			score += area.intersection(rect).get_area() * 2000.0
 		for rect in avoid:
 			score += area.intersection(rect).get_area() * 0.1
 		if score < best_score:

@@ -8,7 +8,7 @@ extends RefCounted
 ## The pairs run in order, so what one pair writes is never swapped again by a later one.
 const OWN_WORDS: Array[Array] = [["your weakest hero", "the weakest monster"], ["your strongest hero", "the strongest monster"],
 	["the strongest enemy", "your strongest hero"], ["all heroes", "all monsters"], ["All heroes", "All monsters"], ["all enemies", "all your heroes"],
-	["All enemies", "All your heroes"], ["the weakest enemy", "your weakest hero"], ["a random enemy", "a random hero"],
+	["All enemies", "All your heroes"], ["the weakest enemy", "your weakest hero"], ["The weakest enemy", "Your weakest hero"], ["a random enemy", "a random hero"],
 	["random enemies", "random heroes"]]
 
 
@@ -238,6 +238,11 @@ static func _sized(unit: BattleUnit, effect: Effect) -> Effect:
 		heal.low_bonus = roundi(heal.get_low_bonus(unit.level - 1) * growth)
 		heal.low_bonus_per_level = 0
 		return heal
+	if effect is ShieldEffect and (effect as ShieldEffect).grows:
+		var shield: ShieldEffect = effect.duplicate()
+		shield.amount = shield.exact_amount(unit.level - 1) * HealRules.growth(shield, unit)
+		shield.per_level = 0.0
+		return shield
 	return effect
 
 

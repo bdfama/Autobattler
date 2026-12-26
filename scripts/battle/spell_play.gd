@@ -22,6 +22,7 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	sim._spell_focus = sim._chosen if sim._chosen != null and sim._chosen.team == BattleSim.Team.PLAYER and not card.data.is_aimed() else null
 	sim._emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),
 		"aim": aim, "radius": radius, "shape": card.data.aim_shape})
+	sim.blows.open()
 	var outer_skill := sim.begin_skill()
 	var from_hand := not sim.is_own_skill(card)
 	if from_hand:
@@ -68,6 +69,7 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	if sim.hero_rules != null and from_hand and not sim.finished:
 		sim.hero_rules.on_card(sim, card)
 	sim.surges.check()
+	sim.blows.close()
 	sim._check_end()
 	sim._sync_spots()
 	return true

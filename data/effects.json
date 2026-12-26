@@ -170,6 +170,7 @@
 "other/dark_storm": {"name":"Eclipse Battery storm","status":"dummy","look":"ugly","made":"code","priority":2,"cost":8,"need":"dark storm cloud that strikes all enemies when a turn ends, bigger as it grows"},
 "other/jump_puff": {"name":"Landing of an Assassin","status":"dummy","look":"ugly","made":"code","priority":3,"cost":2,"need":"puff of dust"},
 "other/merge": {"name":"Merge animation","status":"dummy","look":"plain","made":"code","priority":2,"cost":14,"need":"energy shell, clash and burst around the two heroes"},
+"other/perfect": {"name":"PERFECT!","status":"dummy","look":"plain","made":"code","priority":2,"cost":8,"need":"golden PERFECT! lettering with a flash of light"},
 "other/shot_hit": {"name":"Hit of a projectile","status":"dummy","look":"plain","made":"code","priority":1,"cost":4,"need":"small burst per element"},
 "other/spirit": {"name":"Spirit of Spirit Kin","status":"dummy","look":"plain","made":"code","priority":3,"cost":8,"need":"small fox spirit with a mask, idle animation"},
 "other/steam_burst": {"name":"Fireball on a Water enemy","status":"dummy","look":"plain","made":"code","priority":3,"cost":5,"need":"hissing cloud of steam"},

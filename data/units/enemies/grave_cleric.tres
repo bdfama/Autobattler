@@ -7,7 +7,8 @@
 
 [sub_resource type="Resource" id="grave_cleric_shield_all"]
 script = ExtResource("shield_script")
-amount = 10
+amount = 8
+grows = true
 per_level = 0.0
 target = 4
 

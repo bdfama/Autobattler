@@ -574,7 +574,9 @@ func on_tick(sim: BattleSim) -> void:
 			var unit: BattleUnit = echo["unit"]
 			if unit.is_alive() and not sim.finished:
 				_busy = true
+				sim.blows.resume(echo["blow"]) # Still the blow of the cast it repeats.
 				sim.cast_hero_skill(unit, echo["skill"], echo["strength"])
+				sim.blows.close()
 				_busy = false
 				_flash(sim, echo["rule"])
 	# Stats that follow the fight; what runs out with the turn waits for on_turn_end.
@@ -1160,7 +1162,8 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 
 ## Casts `skill` of `unit` once more a moment later; that cast sets off no echo of its own.
 func _echo(sim: BattleSim, unit: BattleUnit, skill: Dictionary, strength: float, rule: StringName) -> void:
-	_echoes.append({"tick": sim.tick + sim.ticks(0.4), "unit": unit, "skill": skill, "strength": strength, "rule": rule})
+	_echoes.append({"tick": sim.tick + sim.ticks(0.4), "unit": unit, "skill": skill, "strength": strength, "rule": rule,
+		"blow": sim.blows.snapshot()})
 
 
 ## A skill of two elements went off: a reaction, or from cards you played (BattleSim._cast_pair).

@@ -12,6 +12,7 @@ func _init(tests) -> void:
 func run() -> void:
 	print("Cleric enemies")
 	_test_grown_heal()
+	_test_grown_shield()
 	_test_unchanged()
 	_test_texts()
 	_test_cleanse()
@@ -33,6 +34,20 @@ func _test_grown_heal() -> void:
 	t.check(text.contains("Heal %d " % roundi(14 * growth)) and text.contains("+%d below" % roundi(3 * growth)),
 		"the plan shows what lands: " + text)
 	t.check(heal.amount == 14.0 and heal.low_bonus == 3, "showing the text leaves the content alone")
+
+
+func _test_grown_shield() -> void:
+	var shield := ShieldEffect.new()
+	shield.amount = 8
+	shield.per_level = 0
+	shield.grows = true
+	shield.target = Effect.Target.ALL_ALLIES
+	var sim := _sim([shield])
+	var caster := _foe(sim, 0)
+	sim.cast_all(caster)
+	var expected := roundi(8.0 * caster.max_hp / caster.data.max_hp)
+	t.check(expected > 8 and _foe(sim, 1).shield == expected, "a grown Shield is %d: %d" % [expected, _foe(sim, 1).shield])
+	t.check(EnemyPlans.ability_text(caster).contains("%d Shield" % expected), "the plan shows it")
 
 
 func _test_unchanged() -> void:

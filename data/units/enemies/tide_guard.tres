@@ -8,7 +8,8 @@
 
 [sub_resource type="Resource" id="tide_guard_shield_weakest"]
 script = ExtResource("shield_script")
-amount = 24
+amount = 14
+grows = true
 per_level = 0.0
 target = 5
 
