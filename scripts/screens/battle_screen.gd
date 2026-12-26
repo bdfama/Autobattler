@@ -4,7 +4,7 @@ extends Control
 ## Equip: the EquipScreen over the whole field, one panel per hero and the loose skills; only
 ## through the "Equip" button, the preparation starts at placing.
 ## Place: the heroes as cards below the field (HeroRow), dragged or clicked onto it.
-## Fight: in turns. The fight stands still while you play cards (drag them onto the field, SpellAim);
+## Fight: in turns. The fight stands still while you play cards (drag or click them, SpellAim);
 ## End turn lets everyone fight for one turn, 10 BattleSim ticks per second.
 ## Clicking a hero on the board shows its stats and gear at any time.
 
@@ -166,6 +166,7 @@ var _brewing: bool = false
 var _brew_events: bool = false
 ## Where the aimed card was aimed when its strip was last worked out.
 var _chip_aim: Vector2 = BattleSim.NO_AIM
+var _chip_card: CardInstance
 ## Sound id -> msec it was last asked for, to thin out fast fights.
 var _sounded: Dictionary = {}
 ## While true the sim waits (a spell is flying, or hit-stop).
@@ -418,6 +419,8 @@ func _build_ui() -> void:
 			return e["unit"] == unit and e["ready"] and e["playable"])
 	_aim.skill_requested.connect(cast_skill)
 	_aim.rail = _rail
+	_aim.tiles = _player_tiles
+	_aim.put_back.connect(_slots._drop_slot_drag)
 	_aim.changed.connect(func() -> void:
 		if _aim.active():
 			_look.close_enemy()
@@ -426,7 +429,8 @@ func _build_ui() -> void:
 		_cards._update_hint()
 		_sync_range()
 		var aim := _aimed_at()
-		if aim != _chip_aim:
+		if aim != _chip_aim or _chip_card != _aim.card: # A held own skill lights its tile.
+			_chip_card = _aim.card
 			_chip_aim = aim
 			_cards._show_cards())
 	_aim.refused.connect(func(text: String) -> void: _hint.text = text)
@@ -733,23 +737,15 @@ func _aimed_at() -> Vector2:
 	return _aim.aim_spot()
 
 
-## A press on the skill card of `unit` (at `press_at`) or its number key. A skill with a shape
-## is aimed first, a second press casts it at the best aim; others are played at once.
+## A press on the skill card of `unit` (at `press_at`) or its number key: SpellAim picks it up,
+## the second one plays it.
 func play_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
 	if phase != Phase.FIGHT or _busy():
 		return false
 	if sim.skill_refusal(unit) != "":
 		_cards._refuse(_hand_view.card_for_unit(unit), sim.next_cast(unit).get("name", ""), sim.skill_refusal(unit))
 		return false
-	if _aim.skill == unit or not _needs_pointing(unit):
-		return cast_skill(unit)
-	_aim.start_skill(unit, press_at)
-	return _aim.skill == unit
-
-
-## True if a skill card waits for a click on the field or on a unit.
-func _needs_pointing(unit: BattleUnit) -> bool:
-	return not sim.skill_aim(unit).is_empty() or not sim.skill_picks(unit).is_empty()
+	return _aim.take_skill(unit, press_at)
 
 
 ## Your own skill `index` is charged and you have the energy for it.
@@ -759,8 +755,8 @@ func can_use_player_skill(index: int) -> bool:
 		and sim.own_skill_refusal(index) == ""
 
 
-## Your own skill: one that is aimed or hits one enemy waits for a click (a second press picks for you),
-## the others work at once.
+## Your own skill: the first press picks it up, the second plays it (one that needs a unit stays
+## held). One with forms opens its menu.
 func play_player_skill(index: int) -> bool:
 	if phase != Phase.FIGHT or _busy() or index >= sim.player_skills.size():
 		return false
@@ -776,8 +772,8 @@ func play_player_skill(index: int) -> bool:
 		return false
 	if not sim.own_skill_choices(index).is_empty():
 		return _open_choice(index)
-	if _aim.card == card or (not card.data.is_aimed() and sim.card_picks(card).is_empty()):
-		return cast_player_skill(index)
+	if _aim.card == card:
+		return _aim.play()
 	_aim.start(card, false)
 	return _aim.card == card
 
@@ -965,7 +961,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 	elif preparing():
 		_hint.text = "Cards are played during the fight."
 	elif _aim.card == card:
-		_aim.cancel()
+		_aim.play()
 	elif phase == Phase.FIGHT and not sim.planning:
 		_hint.text = "Wait for your turn."
 	elif _cards._refusal(card) != "":
@@ -973,11 +969,7 @@ func _on_card_clicked(card: CardInstance) -> void:
 	elif deck.cost_of(card) > energy:
 		_cards._deny(card)
 	elif phase == Phase.FIGHT:
-		_aim.cancel()
-		if card.data.is_aimed() or not sim.card_picks(card).is_empty():
-			_aim.start(card, false)
-		else:
-			cast(card)
+		_aim.start(card, false)
 
 
 func _on_you_clicked() -> void:

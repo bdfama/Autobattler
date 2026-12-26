@@ -1,7 +1,7 @@
 class_name SpellAim
 extends Node
-## Casting a card from the hand by hand: drag it onto the field, or click it and then click
-## the field. Aimed cards show their circle; cards and skills that hit or help one unit wait for a
+## Casting a card or skill by hand: drag it onto the field, or click it (which only picks it up)
+## and then click the field, or click it again. Aimed cards show their circle; cards and skills that hit or help one unit wait for a
 ## click on it (BattleSim.card_picks / skill_picks). A unit under the pointer always gets hit: units
 ## the card can't go on are looked through, and an area moves onto it when it would miss.
 ## A skill card with a shape (`skill`, the hero whose skill it is) is aimed the same way.
@@ -13,6 +13,8 @@ signal skill_requested(unit: BattleUnit, aim: Vector2, focus: BattleUnit)
 signal changed
 ## Released without casting, with the reason.
 signal refused(text: String)
+## Right click or Esc: whatever else hangs on the held card lets go too.
+signal put_back
 
 ## Pointer travel before a press on a card becomes a drag.
 const DRAG_START := 12.0
@@ -32,6 +34,8 @@ var can_play: Callable
 var covered: Callable
 ## Its tiles count as the hero itself while aiming.
 var rail: ChargeRail
+## Your own skills lie over your plate: a press on them is theirs.
+var tiles: PlayerSkillTiles
 var _board: BoardView
 var _you_bar: YouBar
 var _hand: FightHand
@@ -42,8 +46,12 @@ var _dragging: bool = false
 var _armed: bool = false
 ## The button that pressed a skill card is still down: moving away makes it a drag.
 var _pressing: bool = false
+## That press was on the held skill: letting go plays it.
+var _again: bool = false
 var _press_view: HandCard
-var _press_at: Vector2
+var _press_at: Vector2 = Vector2.INF
+## Where the click was that picked the card up, INF for a key.
+var _picked_at: Vector2 = Vector2.INF
 var _point: Vector2
 ## Units in the circle right now.
 var _inside: Array[BattleUnit] = []
@@ -73,8 +81,42 @@ func start(p_card: CardInstance, drag: bool) -> void:
 		return
 	card = p_card
 	_dragging = drag
+	_picked_at = _press_at
+	_press_at = Vector2.INF
 	var view := _hand.card_of(card)
 	_begin(view)
+
+
+## A press on the skill card of `unit` (at `press_at`) or its number key: picks it up. On the held
+## one the key plays it at once, the button when it is let go, unless the press becomes a drag.
+func take_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
+	if skill != unit:
+		start_skill(unit, press_at)
+		return skill == unit
+	if press_at == Vector2.INF:
+		return play()
+	_pressing = true
+	_again = true
+	_press_at = press_at
+	return true
+
+
+## A second click on the held card or skill, or its key again: plays it at the best aim. One
+## that needs a chosen unit stays held.
+func play() -> bool:
+	if not active():
+		return false
+	if _wants_target():
+		changed.emit()
+		return true
+	var dropped := card
+	var caster := skill
+	cancel()
+	if caster != null:
+		skill_requested.emit(caster, BattleSim.NO_AIM, null)
+	else:
+		cast_requested.emit(dropped, null, BattleSim.NO_AIM)
+	return true
 
 
 ## `press_at` is where the mouse button went down on the skill card, INF for a number key.
@@ -85,7 +127,9 @@ func start_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> void:
 	skill = unit
 	_dragging = false
 	_pressing = press_at != Vector2.INF
+	_again = false
 	_press_at = press_at
+	_picked_at = press_at
 	_point = press_at if _pressing else _board.get_viewport().get_mouse_position()
 	_begin(_hand.card_for_unit(unit))
 
@@ -145,7 +189,10 @@ func card_input(event: InputEvent, view: HandCard) -> void:
 func handle(event: InputEvent) -> void:
 	if (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) \
 			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+		if is_instance_valid(_press_view): # Letting go of it must not pick it up again.
+			_press_view.notification(Node.NOTIFICATION_DRAG_BEGIN)
 		cancel()
+		put_back.emit()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		if _pressing and event.button_mask & MOUSE_BUTTON_MASK_LEFT and event.global_position.distance_to(_press_at) > DRAG_START:
@@ -157,7 +204,9 @@ func handle(event: InputEvent) -> void:
 		if _pressing:
 			_pressing = false
 			if not event.pressed:
-				return # A click on the skill card: now the field is clicked.
+				if _again:
+					play()
+				return # The first click on the skill card: it is picked up.
 		_point = event.global_position
 		_update()
 		if _dragging:
@@ -169,18 +218,24 @@ func handle(event: InputEvent) -> void:
 
 
 func _click(pressed: bool) -> void:
+	if pressed and tiles != null and tiles.covers(_point):
+		return
 	var tile := rail.unit_at(_point) if rail != null else null
 	# A tile that is no target takes the click; the aimed skill's own tile casts it (play_skill).
-	if pressed and tile != null and tile != skill and not tile_valid(tile):
+	if pressed and tile != null and tile != skill and not tile_valid(tile) and not can_play_skill.call(tile):
 		get_viewport().set_input_as_handled()
 		return
-	var usable := _focus_at(_point) != null if _wants_target() else _on_field(_point) or _on_david(_point)
+	var usable := _focus_at(_point) != null if _wants_target() else _on_field(_point) or _on_david(_point) or _plain_on_you(_point)
 	if pressed:
 		if usable:
 			_armed = true
 			get_viewport().set_input_as_handled()
 		elif not _wants_target() and not covered.call(_point):
-			cancel() # Off the board. Buttons there still get the click.
+			if _point.distance_to(_picked_at) <= DRAG_START: # The held card sank away from under a double click.
+				get_viewport().set_input_as_handled()
+				play()
+			else:
+				cancel() # Off the board. Buttons there still get the click.
 	elif _armed:
 		_armed = false
 		get_viewport().set_input_as_handled()
@@ -202,7 +257,7 @@ func _drop() -> void:
 		cancel()
 		cast_requested.emit(dropped, sim.commander, BattleSim.NO_AIM)
 		return
-	elif not _on_field(_point):
+	elif not _on_field(_point) and not _plain_on_you(_point):
 		cancel()
 		return
 	elif _aimed():
@@ -256,12 +311,13 @@ func hint() -> String:
 		return "%s %s to cast %s (right click: cancel)." % ["Release on" if _dragging else "Click", _pick_words(), title]
 	if _on_david(_point):
 		return "%s to cast on You." % verb
-	if not _on_field(_point):
+	if not _on_field(_point) and not _plain_on_you(_point):
 		if _dragging:
 			return "Drag %s onto the field. Release here to cancel." % title
-		if skill != null:
-			return "Click the field to cast %s (again: best aim, right click: cancel)." % title
-		return "Click the field to cast %s (right click: cancel)." % title
+		if not _aimed():
+			var held := "skill" if skill != null or sim.is_own_skill(card) else "card"
+			return "Click the field or the %s again to play %s. Right click: put it back." % [held, title]
+		return "Click the field to cast %s (again: best aim, right click: cancel)." % title
 	if not _aimed():
 		return "%s to cast %s (right click: cancel)." % [verb, title]
 	if _plants():
@@ -485,6 +541,11 @@ func _tile_target(point: Vector2) -> BattleUnit:
 ## Click-picked heals have You among _picks() already.
 func _on_david(point: Vector2) -> bool:
 	return card != null and _aimed() and _you_bar.covers(point) and DavidHeal.can(sim, card)
+
+
+## A clicked card without an area or target can be played on your figure or plate as well.
+func _plain_on_you(point: Vector2) -> bool:
+	return not _dragging and not _wants_target() and not _aimed() and _you_bar.covers(point)
 
 
 ## A body that sticks out over the edge of the board counts as the field too.
