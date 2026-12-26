@@ -250,6 +250,7 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
 	if _mine(): load("res://tests/money_passive_tests.gd").new(self).run() # money_passive
 	if _mine(): await load("res://tests/perfect_fx_tests.gd").new(self).run() # perfect
+	if _mine(): await load("res://tests/cheer_fx_tests.gd").new(self).run() # cheer
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()
@@ -921,18 +922,32 @@ func _test_player_selection() -> void:
 		_press(screen, "Player_%s" % classes[i].id)
 		await process_frame
 		await process_frame
-		check(screen.selected == i and (screen.find_child("Name", true, false) as Label).text == classes[i].display_name,
+		await create_timer(0.8).timeout # The halves slide.
+		check(screen.selected == i and (screen.find_child("Name", true, false) as Label).text == classes[i].player_name,
 			"clicking %s chooses it" % classes[i].id)
-		check(screen._figures[i].lit and not screen._figures[1 - i].lit, "only the chosen player is lit")
+		check(screen._halves[i].lit and not screen._halves[1 - i].lit, "only the chosen player is lit")
 		var info: Control = screen.find_child("Info", true, false)
-		var words: Label = info.find_child("Description", true, false)
-		check(words.get_line_count() * words.get_line_height() <= 74, "the description of %s fits" % classes[i].id)
-		for row: Control in info.find_children("*", "HBoxContainer", false, false):
-			check(row.position.x + row.size.x < (info.find_child("Play", true, false) as Control).position.x, "the numbers stay left of the buttons")
+		check((info.find_child("Kind", true, false) as Label).text == classes[i].display_name, "%s shows its class" % classes[i].id)
 		var shown := 0
 		for stat: Node in info.find_child("Deck", true, false).get_children():
 			shown += (stat.find_child("Value", true, false) as Label).text.to_int()
 		check(shown == saves.get_deck(classes[i]).size(), "every card of the deck is counted: %d" % shown)
+		# Both names, the numbers and HaloWisp's box are on screen and clear of each other.
+		var parts: Array[Control] = []
+		for part: String in ["Name", "Numbers", "Deck", "Skills", "Description", "Play", "Back", "Speech", "Wisp"]:
+			parts.append(screen.find_child(part, true, false))
+		parts.append(screen.find_child("Other", true, false).get_child(0))
+		for a in parts.size():
+			var rect := parts[a].get_global_rect()
+			check(Rect2(0, 0, 1280, 720).encloses(rect), "%s of %s is on screen: %s" % [parts[a].name, classes[i].id, rect])
+			for b in range(a + 1, parts.size()):
+				check(not rect.intersects(parts[b].get_global_rect()), "%s: %s and %s do not overlap" % [classes[i].id, parts[a].name, parts[b].name])
+		var words: Label = screen.find_child("Words", true, false)
+		for line: String in PlayerSelectLines.OF[classes[i].id] + PlayerSelectLines.LOCKED:
+			words.text = line
+			check(words.get_line_count() * words.get_line_height() <= words.size.y, "the line fits the box: %s" % line)
+		var last_line := PlayerSelectLines.LOCKED[0]
+		check(PlayerSelectLines.pick(classes[i].id, true, last_line) != last_line, "never the same line twice in a row")
 		_check_on_screen(screen, "player selection")
 	_key(KEY_LEFT)
 	check(screen.selected == 0, "left chooses the left player")

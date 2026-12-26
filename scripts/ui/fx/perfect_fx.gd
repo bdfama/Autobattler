@@ -7,18 +7,15 @@ extends Control
 
 const Letters := preload("res://scripts/ui/fx/perfect_letters.gd")
 const Looks := preload("res://scripts/ui/fx/perfect_looks.gd")
+const PixelLine := preload("res://scripts/ui/fx/pixel_line.gd")
 const LOOKS: Array[String] = ["letters", "bang", "trail", "close", "rain", "slots", "carry"]
 const WALK_SHEET := "res://art/units/halowisp/walk.png"
 const CAST_SHEET := "res://art/units/halowisp/cast.png"
 const CELL := 92 ## One frame of a sheet; the rows are UnitSprite.DIRECTIONS.
 const PIXEL := 4 ## Screen pixels of one pixel of the word.
-const DOT := 3 ## Screen pixels of one dot of the line.
 const LAYER := Vector2i(320, 180)
-const LINE_LAYER := Vector2i(428, 241)
 const DUSK := Color("140822")
 const GOLD := Color("ffd36b")
-const LINE_INK := Color("fffbe6")
-const LINE_EDGE := Color("1a0c1c")
 const TYPE_SPEED := 38.0 ## Characters of the line per second.
 const BAYER: Array[int] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
@@ -36,30 +33,23 @@ var _discs := {} ## radius -> ImageTexture
 var _layer := Image.create(LAYER.x, LAYER.y, false, Image.FORMAT_RGBA8)
 var _layer_shown: ImageTexture
 var _layer_key := ""
-var _text := Image.create(LINE_LAYER.x, LINE_LAYER.y, false, Image.FORMAT_RGBA8)
-var _text_shown: ImageTexture
+var _text: PixelLine
 var _text_key := ""
-var _dots := PackedVector2Array() ## The line, in screen pixels.
-var _dot_char := PackedInt32Array()
-var _dot_luck := PackedFloat32Array()
-var _dot_drift := PackedFloat32Array()
 var _shift := Vector2.ZERO ## Screen shake.
-var _origin := Vector2i.ZERO ## Of the line's dot grid.
 
 
 ## A look (index in LOOKS) and a line for tests and films; left out, both are random.
-func _init(p_look: int = -1, p_line: String = "") -> void:
+func _init(p_look: int = -1, p_line: String = "", target_dead: bool = false) -> void:
 	name = "PerfectFx"
 	look = p_look if p_look >= 0 else _other_look()
-	line = p_line if p_line != "" else _other_line()
+	line = p_line if p_line != "" else _other_line(target_dead)
 	_last_look = look
 	_last_line = line
 	word = Looks.build(look)
 	_walk = load(WALK_SHEET)
 	_cast = load(CAST_SHEET)
 	_layer_shown = ImageTexture.create_from_image(_layer)
-	_text_shown = ImageTexture.create_from_image(_text)
-	_set_line()
+	_text = PixelLine.new(rows_of(look, line), Looks.line_at(look), line.hash())
 	size = Vector2(1280, 720)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -71,8 +61,8 @@ static func _other_look() -> int:
 	return pick + 1 if _last_look >= 0 and pick >= _last_look else pick
 
 
-static func _other_line() -> String:
-	var lines := PerfectLines.ALL.duplicate()
+static func _other_line(target_dead: bool) -> String:
+	var lines := PerfectLines.fitting(target_dead)
 	lines.erase(_last_line)
 	return lines[_rng.randi_range(0, lines.size() - 1)]
 
@@ -84,14 +74,7 @@ static func rows_of(p_look: int, text: String) -> PackedStringArray:
 
 ## Where the line lies with this look, in screen pixels.
 static func line_rect(p_look: int, text: String) -> Rect2:
-	var rows := rows_of(p_look, text)
-	var at := Looks.line_at(p_look)
-	var rect := Rect2()
-	for j in rows.size():
-		var wide := rows[j].length() * 24.0
-		var row := Rect2(at.x - wide * 0.5 if at.x > 0 else 104.0, at.y + j * 48, wide, 16 * DOT)
-		rect = row if j == 0 else rect.merge(row)
-	return rect
+	return PixelLine.rect_of(rows_of(p_look, text), Looks.line_at(p_look))
 
 
 func seconds() -> float:
@@ -209,29 +192,6 @@ func show_layer(changed: bool = true) -> void:
 # ---------------------------------------------------------------- the line
 
 
-func _set_line() -> void:
-	var rows := rows_of(look, line)
-	var at := Looks.line_at(look)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = line.hash()
-	var count := 0
-	for j in rows.size():
-		var row := rows[j]
-		var x0 := int(at.x) - row.length() * 12 if at.x > 0 else 104
-		if j == 0:
-			_origin = Vector2i(posmod(x0, DOT) - DOT, posmod(int(at.y), DOT) - DOT)
-		for i in row.length():
-			var glyph: Array = Letters.TEXT.get(row[i], [0])
-			for k in range(1, glyph.size()):
-				for x in 12:
-					if int(glyph[k]) & (1 << x):
-						_dots.append(Vector2(x0 + i * 24 + x * DOT, at.y + j * 48 + (int(glyph[0]) + k - 1) * DOT))
-						_dot_char.append(count)
-						_dot_luck.append(rng.randf())
-						_dot_drift.append(rng.randf())
-			count += 1
-
-
 func _draw_line() -> void:
 	var say := Looks.say(look)
 	if time < say.x:
@@ -242,32 +202,7 @@ func _draw_line() -> void:
 	var key := "still" if still else str(int(time * 30.0 + 0.5))
 	if key != _text_key:
 		_text_key = key
-		_paint_line(typed, say.y)
-		_text_shown.update(_text)
-	draw_texture_rect(_text_shown, Rect2(Vector2(_origin), Vector2(LINE_LAYER * DOT)), false)
-
-
-## Typed from the left; after `gone` it leaves the way its look does.
-func _paint_line(typed: float, gone: float) -> void:
-	_text.fill(Color(0, 0, 0, 0))
-	var places: Array[Vector2i] = []
-	var colors := PackedColorArray()
-	var middle := line_rect(look, line).get_center()
-	for n in _dots.size():
-		if _dot_char[n] > typed:
-			break
-		var moved := Looks.leave(look, _dots[n], _dot_luck[n], _dot_drift[n], time, gone, middle)
-		var alpha := stepped(moved.z)
-		if alpha <= 0.0:
-			continue
-		var at := Vector2i(((Vector2(moved.x, moved.y) - Vector2(_origin)) / DOT).floor())
-		var color := GOLD if typed - _dot_char[n] < 1.5 else LINE_INK
-		color.a = alpha
-		places.append(at)
-		colors.append(color)
-		if alpha >= 1.0:
-			_text.fill_rect(Rect2i(at - Vector2i.ONE, Vector2i(3, 4)), LINE_EDGE)
-	for n in places.size():
-		var at := places[n]
-		if at.x >= 0 and at.y >= 0 and at.x < LINE_LAYER.x and at.y < LINE_LAYER.y:
-			_text.set_pixelv(at, colors[n])
+		var middle := line_rect(look, line).get_center()
+		_text.paint(typed, func(at: Vector2, luck: float, drift: float) -> Vector3:
+			return Looks.leave(look, at, luck, drift, time, say.y, middle))
+	_text.draw(self)

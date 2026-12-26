@@ -7,6 +7,9 @@ extends RefCounted
 
 ## Flag of a bomb: it stands still, never attacks and keeps no fight going.
 const BOMB := "bomb"
+const FOLDER := "res://data/tricks"
+
+static var _library: Dictionary = {} ## StringName -> TrickData
 
 var data: TrickData
 var leader: BattleUnit
@@ -32,6 +35,13 @@ var _taxed_turn: int = 0
 var _bombs: int = 0
 var _bomb_turn: int = 0 ## The turn the bomb was laid.
 var _next_bomb: int = 1 ## The first turn the next one can be laid.
+
+
+## For screens: also works once the trick itself is gone.
+static func data_of(id: StringName) -> TrickData:
+	if _library.is_empty():
+		_library = ContentLibrary._load_folder(FOLDER)
+	return _library.get(id)
 
 
 static func create(sim: BattleSim, encounter: EncounterData, act: int) -> TrickRules:

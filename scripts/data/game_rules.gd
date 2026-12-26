@@ -217,7 +217,7 @@ const LATE_CONTENT_FLOOR := 2
 ## Mult that a recipe adds for its own hit.
 @export var recipe_mult: float = 4.0
 ## A recipe in the right order is PERFECT when its Mult (with `recipe_mult`) is at least this.
-@export var recipe_perfect_mult: float = 10.0
+@export var recipe_perfect_mult: float = 7.0
 ## Damage that is left of a recipe with the right elements in the wrong order.
 @export var recipe_wrong_order: float = 0.5
 ## The wheel per Mult: from `recipe_wheel_mults[i]` on, the eight parts of `recipe_wheels[i]`.
